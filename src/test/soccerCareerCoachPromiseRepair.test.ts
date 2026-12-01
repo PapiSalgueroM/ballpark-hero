@@ -39,7 +39,7 @@ const requestWithRefusal = <T,>(run: () => T) => trackRandom(index => refusing[i
 
 function finishYear(career: CareerState, seed: number) {
   const handlers: Partial<Record<CareerState['phase'], (state: CareerState) => CareerState>> = {
-    newspaper: state => dismissNewspaper(state, clubs), season_summary: state => dismissSummary(state, clubs),
+    newspaper: dismissNewspaper, season_summary: state => dismissSummary(state, clubs),
     ballon_dor: state => dismissBallonDor(state, clubs), international_debut: state => dismissDebut(state, clubs),
     world_cup: state => dismissWorldCup(state, clubs), social_media_action: state => dismissSocialMediaPhase(state, clubs),
     moral_dilemma: state => dismissMoralDilemma(state, clubs), random_events: state => applyEventChoice(state, -1, clubs),
