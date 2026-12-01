@@ -12,13 +12,9 @@
 import './mocks';
 import { waitFor } from '@testing-library/react';
 import { defineDriver } from './driver';
-import { button, click, findButton, mountPage, type MountedPage } from './harness';
+import { button, click, findButton, findResultCard as resultCard, mountPage, type MountedPage } from './harness';
 import { getDailyGuessTheYearPuzzle } from '@/data/guessTheYearPuzzles';
 import GuessTheYear from '@/pages/GuessTheYear';
-
-function resultCard(m: MountedPage): Element | null {
-  return m.container.querySelector('[role="status"]');
-}
 
 function status(m: MountedPage): 'playing' | 'finished' {
   if (resultCard(m)) return 'finished';

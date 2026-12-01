@@ -44,6 +44,7 @@ import {
 import type { WorldCompKey } from '@/lib/worldCompetition';
 import { returnAfterJob } from '@/lib/clubManagerReturnToPlay';
 import { settleTransferInstalments } from '@/lib/clubManagerTransferInstalments';
+import { closePlayingTimeAgreements } from '@/lib/clubManagerPlayingTimeAgreement';
 import type { CareerState, CalendarEntry, Competition, FormResult, LeagueRatingChange, MatchWeekReport, PlayerMessage } from '@/lib/clubManager';
 import { BOARD_FRESH, LEGACY_BOARD_START, LEGACY_NEW_JOB_BOARD } from '@/lib/clubManagerBoardVerdict';
 import { applyNewJobDials } from '@/lib/clubManagerDifficulty';
@@ -1145,6 +1146,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
     ...(career.returnToPlay !== undefined ? {returnToPlay:returnAfterJob(career)} : {}),
     ...(career.appearanceFees !== undefined ? { appearanceFees:plainCopy(career.appearanceFees) } : {}),
     ...(career.transferInstalments !== undefined ? { transferInstalments:plainCopy(career.transferInstalments) } : {}),
+    ...(career.playingTimeAgreements !== undefined ? { playingTimeAgreements: closePlayingTimeAgreements(career, 'club-changed') } : {}),
     manager: career.manager,
     managerXp: career.managerXp,
     nationJob: career.nationJob,

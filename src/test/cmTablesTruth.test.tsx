@@ -152,7 +152,8 @@ function walkSquad(c: CareerState, look: Look) {
 }
 
 function walkRoom(c: CareerState, look: Look) {
-  const { container } = render(<RolesScreen career={c} onSetRole={vi.fn()} />);
+  const { container } = render(<RolesScreen career={c} onSetRole={vi.fn()}
+    onOfferAgreement={vi.fn(() => false)} onReviseAgreement={vi.fn(() => false)} />);
   look(container, 'dressing room');
   for (const rung of attrOf(container, 'data-cm-rung')) {
     fireEvent.click(byAttr(container, 'data-cm-rung', rung) as HTMLElement);

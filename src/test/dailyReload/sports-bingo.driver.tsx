@@ -13,16 +13,12 @@
 import './mocks';
 import { waitFor } from '@testing-library/react';
 import { defineDriver } from './driver';
-import { button, click, findButton, mountPage, type MountedPage } from './harness';
+import { button, click, findButton, findResultCard as resultCard, mountPage, type MountedPage } from './harness';
 import { setPoolFixture } from './mocks';
 import { players } from '@/data/players';
 import { getTodayET } from '@/lib/dateUtils';
 import { buildGame, claimableSquares, dailySeed, CARD_SIZE, PACK_COUNT } from '@/lib/sportsBingo';
 import SportsBingo from '@/pages/SportsBingo';
-
-function resultCard(m: MountedPage): Element | null {
-  return m.container.querySelector('[role="status"]');
-}
 
 function advanceButton(m: MountedPage): HTMLButtonElement | null {
   return findButton(m.container, /^Done with this pack|^Finish$/);

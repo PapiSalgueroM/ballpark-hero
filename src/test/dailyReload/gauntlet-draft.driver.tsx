@@ -19,17 +19,13 @@ import './mocks';
 import { vi } from 'vitest';
 import { act, waitFor } from '@testing-library/react';
 import { defineDriver } from './driver';
-import { button, click, findButton, mountPage, type MountedPage } from './harness';
+import { button, click, findButton, findResultCard as resultCard, mountPage, type MountedPage } from './harness';
 import { setPoolFixture } from './mocks';
 import { players } from '@/data/players';
 import GauntletDraft from '@/pages/GauntletDraft';
 
 /* A dealt card reads as rating, position, name, club: "88STErling Haaland...". */
 const CARD = /^\d{2,3}(GK|CB|LB|RB|LWB|RWB|CDM|CM|CAM|LM|RM|LW|RW|CF|ST)/;
-
-function resultCard(m: MountedPage): Element | null {
-  return m.container.querySelector('[role="status"]');
-}
 
 function cards(m: MountedPage): HTMLButtonElement[] {
   return Array.from(m.container.querySelectorAll('button')).filter(b => CARD.test((b.textContent ?? '').trim()));
