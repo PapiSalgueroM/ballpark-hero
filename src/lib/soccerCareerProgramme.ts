@@ -1,6 +1,7 @@
 import type { CareerState, SeasonRecord, ClubData, ContractOffer } from './soccerCareerEngine';
 import { agentWageMult } from './soccerCareerLife';
 import { readTransferBrief } from './soccerCareerTransferBrief';
+import { cupFirstAppearanceChoice, cupFirstRotationForSeason } from './soccerCareerCupRotation';
 import { chooseLoyalty, quoteLoyalty, readLoyalty, closeLoyaltyForEmployer, loyaltyForfeitEuros } from './soccerCareerLoyalty';
 
 const COACH_REPAIR_ORIGINAL = 26;
@@ -143,6 +144,7 @@ function verifiedMissedStarterPromise(career: CareerState, club: string, year: n
 }
 
 function availableCoachRepair(career: CareerState): CoachPromiseRepair | null {
+  if (cupFirstRotationForSeason(career)) return null;
   const window = career.transferSituation;
   if (career.phase !== 'transfer_window' || career.retired || career.loan || !count(career.contractYearsLeft) || career.contractYearsLeft < 1
     || !window || (window.type !== 'no_interest' && !((window.type === 'one_offer' || window.type === 'dream_club')
@@ -358,6 +360,7 @@ function allowed(career: CareerState, id: ProgrammeId, choice: string, target?: 
     return ['wage', 'shorter'].includes(choice) ? null : 'Choose a listed contract proposal.';
   }
   if (career.phase !== 'playing') return 'Plan this before the next club season.';
+  if (cupFirstAppearanceChoice(id, choice) && cupFirstRotationForSeason(career)) return 'Your cup-first plan already changes this season’s league opportunities.';
   if (id === 'promise' && activeCoachRepair(career)) return 'The revised playing-time promise is already agreed for this season.';
   const choices: Partial<Record<ProgrammeId, string[]>> = {
     tactics: ['finisher', 'creator', 'cover'], set_pieces: setPieceDuties, promise: ['rotation', 'starter'],

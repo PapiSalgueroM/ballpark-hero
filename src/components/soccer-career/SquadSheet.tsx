@@ -3,9 +3,8 @@
  *
  * An overlay with small screens and a Back button on each: the eleven, the
  * bench, his place in his own line, last season's reasons and the help. It
- * shows what the game already decided and changes none of it: this file
- * reads the save and never writes it. The one thing it stores is a per
- * viewer flag saying the one line pointer to the help has been shown
+ * reads the save and sends Squad choices to its parent. The one thing it
+ * stores directly is a per viewer flag saying the help pointer has been shown
  * (Round 1337: the first open lands on the squad, the help is one tap away).
  *
  * It loads as its own chunk (SquadTile.tsx imports it lazily), the page
@@ -20,7 +19,7 @@
  */
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
-import type { CareerState } from '@/lib/soccerCareerEngine';
+import { cupFirstRotationView, type CareerState, type ClubData } from '@/lib/soccerCareerEngine';
 import { GROUP_LABEL, squadNow } from '@/lib/soccerClubSquad';
 import type { SquadGroup, SquadMan, SquadView } from '@/lib/soccerClubSquad';
 import {
@@ -29,13 +28,16 @@ import {
 } from '@/lib/soccerClubSquadSheet';
 import { ordinal } from '@/lib/soccerCareerLeague';
 import { FlagImg } from '@/components/FlagImg';
+import { CupFirstRotationCard, CupFirstSeasonReview } from './CupFirstRotationCard';
 
-export type SquadScreen = 'home' | 'eleven' | 'bench' | 'place' | 'last' | 'help' | 'examples';
+export type SquadScreen = 'home' | 'eleven' | 'bench' | 'place' | 'cup' | 'last' | 'help' | 'examples';
 
 interface Props {
   career: CareerState;
   view: SquadView;
   onClose: () => void;
+  clubs?: ClubData[];
+  onSetCupFirst?: (enabled: boolean) => void;
   /** Opens on this screen and skips the first open pointer (no read, no write). For tests and checks. */
   initialScreen?: SquadScreen;
 }
@@ -127,7 +129,7 @@ function ManRow({ m, view, captain }: { m: SquadMan; view: SquadView; captain: b
   );
 }
 
-export default function SquadSheet({ career, view, onClose, initialScreen }: Props) {
+export default function SquadSheet({ career, view, onClose, initialScreen, clubs, onSetCupFirst }: Props) {
   const [screen, setScreen] = useState<SquadScreen>(initialScreen ?? 'home');
   /* Round 1337: the first open lands on the squad with a one line pointer to
      the ?. Read before the first paint, so the line is there in the first
@@ -136,6 +138,7 @@ export default function SquadSheet({ career, view, onClose, initialScreen }: Pro
   const [shown, setShown] = useState(0);
   const panel = useRef<HTMLDivElement | null>(null);
   const last = useMemo(() => lastSeason(career), [career]);
+  const lastRow = career.seasons.at(-1);
   const reasons = useMemo(() => {
     const at = squadNow(career);
     return at ? trustLines(career, at, view.trust) : [];
@@ -152,10 +155,10 @@ export default function SquadSheet({ career, view, onClose, initialScreen }: Pro
 
   const label = GROUP_LABEL[view.group];
   const captain = !!career.isClubCaptain;
-  const home = () => setScreen('home');
+  const backFromScreen = () => setScreen(screen === 'cup' ? 'place' : 'home');
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Escape') {
-      if (screen === 'home') onClose(); else home();
+      if (screen === 'home') onClose(); else backFromScreen();
       return;
     }
     if (e.key !== 'Tab') return;
@@ -175,7 +178,7 @@ export default function SquadSheet({ career, view, onClose, initialScreen }: Pro
   };
 
   const back = (
-    <button type="button" onClick={home} className={`${BTN} text-muted-foreground`}>← Back</button>
+    <button type="button" onClick={backFromScreen} className={`${BTN} text-muted-foreground`}>{screen === 'cup' ? '← Back to your place' : '← Back'}</button>
   );
   const mixed = isMixed(view);
 
@@ -305,6 +308,8 @@ export default function SquadSheet({ career, view, onClose, initialScreen }: Pro
     body = (
       <div data-squad-screen="place" className="flex flex-col gap-2">
         <p className="text-sm font-semibold text-foreground">The {label}, on our ratings</p>
+        {clubs && onSetCupFirst && <button type="button" data-cup-first-open onClick={() => setScreen('cup')}
+          className={`${BTN} text-left text-foreground`}>Cup-first rotation</button>}
         <ul className="flex flex-col gap-1" data-squad-queue>
           {shownRows.map(m => <ManRow key={m.me ? 'me' : m.id ?? m.name} m={m} view={view} captain={captain} />)}
         </ul>
@@ -323,6 +328,9 @@ export default function SquadSheet({ career, view, onClose, initialScreen }: Pro
       </div>
     );
   }
+  if (screen === 'cup' && clubs && onSetCupFirst) {
+    body = <div data-squad-screen="cup"><CupFirstRotationCard view={cupFirstRotationView(career, clubs)} onSet={onSetCupFirst} /></div>;
+  }
   if (screen === 'last' && last) {
     const worth = lastWorthLine(last);
     body = (
@@ -330,6 +338,7 @@ export default function SquadSheet({ career, view, onClose, initialScreen }: Pro
         <div>
           <p className="text-sm font-semibold text-foreground">Last season at {last.club}{last.loan ? ', on loan' : ''}</p>
           <p className="text-sm text-muted-foreground" data-squad-games>{lastGamesLine(last)}</p>
+        {lastRow && <CupFirstSeasonReview season={lastRow} />}
           {worth ? <p className="mt-1 text-xs leading-snug text-muted-foreground" data-squad-worth>{worth}</p> : null}
         </div>
         <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">What your record says</p>
@@ -347,6 +356,9 @@ export default function SquadSheet({ career, view, onClose, initialScreen }: Pro
         <p className="text-base font-bold text-foreground">{help.title}{examples ? ': worked examples' : ''}</p>
         <ol className="flex list-decimal flex-col gap-2 pl-5 text-xs leading-snug text-foreground" data-squad-help>
           {(examples ? help.examples : help.rules).map(r => <li key={r}>{r}</li>)}
+          {onSetCupFirst && (examples
+            ? <li>If your club exits in the opening cup tie and you played it through Cup-first rotation, one league place goes to that cup appearance.</li>
+            : <li>Open Your place and choose Cup-first rotation to exchange up to two league places for actual domestic cup appearances. You can cancel before the season.</li>)}
         </ol>
       </div>
     );

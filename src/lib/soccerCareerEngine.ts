@@ -55,7 +55,13 @@ import { ownerTail } from "./soccerOwnerGate";
 export { loadOwnerTail, ownerTailReady } from "./soccerOwnerGate";
 /* Round 1012: real club rivalries, played as league derbies each season. */
 import { resolveSeasonDerbies, applySeasonDerbies, type SeasonDerby } from "./soccerCareerDerby";
-import { cupAssociation, cupChanceFor, cupFor as domesticCupFor, cupTitle, drawCupRun, readCupRun, seasonPerformanceBoost, worldLeagueOf, type CupRun } from "./soccerCareerCup";
+import { cupAssociation, cupChanceFor, cupFor as domesticCupFor, cupTitle, drawCupRun, readCupRun, seasonPerformanceBoost, worldLeagueOf, type CupRun, type CupRunInput } from "./soccerCareerCup";
+import {
+  assessCupFirstRotation, changeCupFirstRotation, clearCupFirstRotation, cupFirstEligibleForReview, cupFirstRotationForSeason, readCupFirstView,
+  expireStaleCupFirstRotation, settleCupFirstRotation, type CupFirstRotationPlan, type CupFirstRotationReceipt, type CupFirstRotationView,
+} from './soccerCareerCupRotation';
+export { readCupFirstRotation } from './soccerCareerCupRotation';
+export type { CupFirstRotationReceipt, CupFirstRotationView } from './soccerCareerCupRotation';
 /* Round 130: the phone is a real phone now. Threads, contacts, a relationship
    that cools when you ignore people, and a sports feed driven by a world model
    that actually moves players between clubs. All of it lives in soccerPhone so
@@ -224,6 +230,7 @@ export interface SeasonRecord {
   /** Round 1190: the recorded outcome of one manager's reduced selection plan. */
   reducedRole?: ReducedRoleResult;
   programme?: SoccerProgrammeReceipt;
+  cupFirstRotation?: CupFirstRotationReceipt;
   year: number;
   age: number;
   club: string;
@@ -966,6 +973,7 @@ export interface CareerState {
   /** Round 1190: four fewer planned league games at this club next year. */
   reducedRole?: ReducedRolePlan;
   programme?: SoccerProgrammeState;
+  cupFirstRotation?: CupFirstRotationPlan;
   loyaltyContracts?: SoccerLoyaltyState;
   chanceWheel?: CareerChanceWheelReceipt;
   transferBrief?: SoccerTransferBrief;
@@ -1919,6 +1927,7 @@ export function applyRehabChoice(prev: CareerState, choiceIndex: number, clubs =
     runTournamentSummer(s, row, row.year, true);
     settleCareerAmbition(s, row);
     settleCareerPreparation(s, row);
+    settleCupFirstRotation(s, row);
     Object.assign(s, recordMentorSeason(s, row));
   }
 
@@ -4041,6 +4050,14 @@ export function projectLeagueApps(overall: number, clubTier: number, clubName: s
     ? { min: Math.min(band.min, 30), max: Math.min(band.max, 30) } : band;
 }
 
+export function cupFirstRotationView(career: CareerState, clubs: readonly ClubData[]): CupFirstRotationView {
+  return readCupFirstView(career, clubs, projectLeagueApps);
+}
+
+export function setCupFirstRotation(career: CareerState, clubs: readonly ClubData[], enabled: boolean): CareerState {
+  return changeCupFirstRotation(career, clubs, enabled, projectLeagueApps);
+}
+
 /* Round 1523: a season reads the morale he pressed on, the number the hub showed him, not the one the summer's
    texts leave behind. advanceProSeason notes it before the phone moves it; a season resumed from the retirement
    screen reads the save's own. A WeakMap, so nothing new is ever saved and nothing outlives the press. */
@@ -4333,7 +4350,7 @@ function calcSeasonRating(position: string, apps: number, goals: number, assists
 /* Round 1041: the association whose cup a season's club played (a Welsh club
    in the English leagues plays the FA Cup, Monaco the Coupe de France), and
    that cup's name where the table names it, today's "Domestic Cup" otherwise. */
-function seasonCupAssociation(season: SeasonRecord, s: CareerState): string {
+function seasonCupAssociation(season: Pick<SeasonRecord, 'club' | 'clubCountry' | 'year'>, s: CareerState): string {
   const league = season.club === s.currentClub ? s.currentLeague
     : (FALLBACK_CLUBS.find(c => c.name === season.club)?.league ?? s.currentLeague);
   return cupAssociation(season.clubCountry, league, season.year);
@@ -4343,8 +4360,24 @@ function seasonCupTitle(season: SeasonRecord, s: CareerState): string {
   return cupTitle(st.kind === "NAMED" ? st.name : undefined);
 }
 
+type CupSeasonFacts = Pick<SeasonRecord, 'club' | 'clubCountry' | 'clubTier' | 'year' | 'domesticCup' | 'ovr' | 'rating' | 'apps' | 'goals' | 'assists'>;
+
+function clubCupInput(season: CupSeasonFacts, career: CareerState, clubs: readonly ClubData[]): CupRunInput {
+  return {
+    includeOpening: true,
+    status: domesticCupFor(seasonCupAssociation(season, career), season.year), club: season.club, year: season.year, won: season.domesticCup,
+    chance: cupChanceFor({ elite: eliteInYear(ELITE_CLUBS, season.club, season.year), tier: season.clubTier,
+      performanceBoost: seasonPerformanceBoost(season.ovr ?? career.overall, season.rating) }),
+    clubs, goals: season.goals, apps: season.apps,
+    seedKey: `${career.playerName}|${season.club}|${season.year}|${season.apps}|${season.goals}|${season.assists}|${season.rating}`,
+  };
+}
+
 /* ─── Season simulation ─── */
-function generateSeasonStats(state: CareerState, clubs: ClubData[], rateSeason?: (apps: number, openingForm: number) => NonNullable<SeasonRecord['ratingPath']>): SeasonRecord {
+function generateSeasonStats(
+  state: CareerState, clubs: ClubData[], rateSeason?: (apps: number, openingForm: number) => NonNullable<SeasonRecord['ratingPath']>,
+  cupRotation?: { plan: CupFirstRotationPlan; clubs: ClubData[]; eligible: boolean },
+) {
   const { position, age, overall, currentClubTier } = state;
   const isGK = position === "GK";
   const lastYear = state.seasons.length > 0 ? state.seasons[state.seasons.length - 1].year : 0;
@@ -4437,15 +4470,24 @@ function generateSeasonStats(state: CareerState, clubs: ClubData[], rateSeason?:
      (14 of 2854 derby seasons, replayed from their rows, drew another
      answer). The same hold comes first now, so the row and its derbies are
      one season. Outside a saved world nothing changes. */
-  const worldField = state.leagueWorld?.year === seasonYear ? state.leagueWorld.leagues[state.currentLeague] : undefined;
-  const leagueGames = worldField ? Math.min(leagueApps, apps, 2 * (worldField.length - 1)) : leagueApps;
+  const fields = state.leagueWorld?.year === seasonYear ? state.leagueWorld.leagues : undefined;
+  const worldField = cupRotation && fields
+    ? Object.values(fields).find(clubs => clubs.some(club => clubKeyOf(club) === clubKeyOf(state.currentClub)))
+    : fields?.[state.currentLeague];
+  const leagueBeforeRotation = worldField ? Math.min(leagueApps, apps, 2 * (worldField.length - 1)) : leagueApps;
+  // The keyed exit is known before the draw names opponents. Set the league count before any consumer sees this season.
+  const cupReview = cupRotation && assessCupFirstRotation(cupRotation.plan, clubCupInput({
+    club: state.currentClub, clubCountry: state.currentClubCountry, clubTier: currentClubTier, year: seasonYear,
+    domesticCup: winCup, ovr: effectiveOvr, rating, apps, goals, assists,
+  }, state, cupRotation.clubs), leagueBeforeRotation, appearance.academySelectionPlaces, cupRotation.eligible, injured, served > 0);
+  const leagueGames = leagueBeforeRotation - (cupReview?.count ?? 0);
   const derbies = resolveSeasonDerbies({
     club: state.currentClub, league: state.currentLeague, year: seasonYear, clubs, elite: ELITE_CLUBS,
     position, apps, leagueApps: leagueGames, goals, leagueTitle: winLeague && !(injured && injurySevere),
     seedKey: `${state.playerName}|${state.currentClub}|${seasonYear}|${apps}|${goals}|${assists}|${rating}|derby`,
   });
 
-  return {
+  const season: SeasonRecord = {
     year: lastYear + 1, age,
     club: state.currentClub, clubCountry: state.currentClubCountry, clubTier: currentClubTier,
     apps, leagueApps: leagueGames, goals, assists, cleanSheets, yellowCards, redCards, rating,
@@ -4458,6 +4500,7 @@ function generateSeasonStats(state: CareerState, clubs: ClubData[], rateSeason?:
     type: "playing",
     intApps: 0, intGoals: 0, intAssists: 0, intRating: 0, tournament: null, tournamentResult: null,
   };
+  return { season, cupReview };
 }
 
 /* ─── Wage by tier (euros per week) ─── */
@@ -4692,6 +4735,7 @@ export function acceptLoan(prev: CareerState, offer: ContractOffer): CareerState
     delete s.seasonPreparation;
     Object.assign(s, endCareerMentorForMove(s, s.currentClub));
     closeCoachPromiseRepair(s, 'club-changed');
+    clearCupFirstRotation(s);
   }
   s.currentClubTier = offer.club.tier; s.currentClubColor = offer.club.color; s.currentLeague = offer.club.league;
   s.phase = "playing"; s.pendingOffers = []; s.transferSituation = null; s.pendingLoanOffers = null;
@@ -4720,6 +4764,7 @@ function returnFromLoan(s: CareerState, clubs: ClubData[], year: number): void {
   s.loan = null;
   Object.assign(s, endCareerMentorForMove(s, s.currentClub));
   closeCoachPromiseRepair(s, 'club-changed');
+  clearCupFirstRotation(s);
   prepareLeagueWorld(s, clubs, year + 1);
   const backSeasons = s.seasons.filter(row => row.club === back.parentClub && row.type === "playing").length;
   const nextHere = projectLeagueApps(s.overall, s.currentClubTier, back.parentClub, backSeasons, { league: s.currentLeague, year: year + 1 });
@@ -5245,6 +5290,7 @@ export function acceptOffer(prev: CareerState, offer: ContractOffer, clubDirecte
     delete s.seasonPreparation;
     Object.assign(s, endCareerMentorForMove(s, s.currentClub));
     closeCoachPromiseRepair(s, 'club-changed');
+    clearCupFirstRotation(s);
   }
   s.currentClubTier = offer.club.tier; s.currentClubColor = offer.club.color; s.currentLeague = offer.club.league;
   s.contractYearsLeft = offer.contractYears;
@@ -5499,6 +5545,7 @@ function endClubCaptaincy(s: CareerState, reason: "transfer" | "loan" | "handove
 export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonRatings = false): CareerState {
   if (readSoccerFarewell(prev) && (prev.retired || farewellSeasonComplete(prev))) return prev;
   const s = repairCareer({ ...prev }); s.age += 1; s.story = archiveSeasonStory(s); s.events = [];
+  expireStaleCupFirstRotation(s);
   if (inSeasonRatings) s.inSeasonRatings = true;
   MORALE_AT_PRESS.set(s, s.morale); /* Round 1523: the morale he pressed on, before the summer's texts */
   prepareLeagueWorld(s, clubs, (s.seasons[s.seasons.length - 1]?.year ?? 2024) + 1);
@@ -5532,6 +5579,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
       simulateSeasonFinances(s, s.pendingSummary);
       settleCareerAmbition(s, s.pendingSummary);
       settleCareerPreparation(s, s.pendingSummary);
+      settleCupFirstRotation(s, s.pendingSummary);
       Object.assign(s, recordMentorSeason(s, s.pendingSummary));
       return s;
     }
@@ -5568,6 +5616,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
     simulateSeasonFinances(s, s.pendingSummary);
     settleCareerAmbition(s, s.pendingSummary);
     settleCareerPreparation(s, s.pendingSummary);
+    settleCupFirstRotation(s, s.pendingSummary);
     Object.assign(s, recordMentorSeason(s, s.pendingSummary));
     return s;
   }
@@ -5631,6 +5680,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
     runTournamentSummer(s, s.seasons[s.seasons.length - 1], s.seasons[s.seasons.length - 1].year, true);
     settleCareerAmbition(s, s.seasons[s.seasons.length - 1]);
     settleCareerPreparation(s, s.seasons[s.seasons.length - 1]);
+    settleCupFirstRotation(s, s.seasons[s.seasons.length - 1]);
     Object.assign(s, recordMentorSeason(s, s.seasons[s.seasons.length - 1]));
     if (farewellSeasonComplete(s)) s.pendingSummary = s.seasons[s.seasons.length - 1];
     s.phase = "newspaper";
@@ -5681,6 +5731,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
       simulateSeasonFinances(s, s.pendingSummary);
       settleCareerAmbition(s, s.pendingSummary);
       settleCareerPreparation(s, s.pendingSummary);
+      settleCupFirstRotation(s, s.pendingSummary);
       Object.assign(s, recordMentorSeason(s, s.pendingSummary));
       return s;
     }
@@ -5701,6 +5752,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
   if ((s.overall < 50 && s.age >= 33) || s.age >= 45) {
     s.retired = true;
     closeCoachPromiseRepair(s, 'retired');
+    clearCupFirstRotation(s);
     delete s.seasonAmbition;
     delete s.seasonPreparation;
     Object.assign(s, endCareerMentorForRetirement(s));
@@ -5815,6 +5867,7 @@ function growProAttributes(s: CareerState, dev: number, random = Math.random): v
 }
 
 function playPendingProSeason(s: CareerState, clubs: ClubData[]): CareerState {
+  expireStaleCupFirstRotation(s);
   prepareSoccerProgramme(s);
   const worldClubs = prepareLeagueWorld(s, clubs, (s.seasons[s.seasons.length - 1]?.year ?? 2024) + 1);
   const shieldYear = (s.seasons[s.seasons.length - 1]?.year ?? 2024) + 1;
@@ -5856,7 +5909,8 @@ function playPendingProSeason(s: CareerState, clubs: ClubData[]): CareerState {
     teamStrengths: germanStrengths, englishOpening: shieldMatch,
   });
   let preparation: PreparationResult | undefined;
-  const season = generateSeasonStats(s, worldClubs, s.inSeasonRatings ? (apps, openingForm) => {
+  const cupPlan = cupFirstRotationForSeason(s, shieldYear);
+  const { season, cupReview } = generateSeasonStats(s, worldClubs, s.inSeasonRatings ? (apps, openingForm) => {
     const opening = { ...s };
     const dev = developmentRate(opening, { type: 'playing', apps, rating: openingForm });
     const random = keyedRng(`${soccerDeckIdentity(opening)}|${shieldYear}|${opening.age}|rating-development`);
@@ -5866,7 +5920,7 @@ function playPendingProSeason(s: CareerState, clubs: ClubData[]): CareerState {
     s.overall = calcOverall(s, s.position);
     preparation = developmentRow.preparation;
     return seasonRatingPath(opening, s);
-  } : undefined);
+  } : undefined, cupPlan ? { plan: cupPlan, clubs, eligible: cupFirstEligibleForReview(s, shieldYear, projectLeagueApps) } : undefined);
   if (preparation) season.preparation = preparation;
   if (shieldMatch) season.extraCups = [shieldMatch];
   if (germanMatch) season.germanSupercup = germanMatch;
@@ -5925,6 +5979,7 @@ function playPendingProSeason(s: CareerState, clubs: ClubData[]): CareerState {
       runTournamentSummer(s, injuryRow, injuryRow.year, true);
       settleCareerAmbition(s, injuryRow);
       settleCareerPreparation(s, injuryRow);
+      settleCupFirstRotation(s, injuryRow, cupReview);
       Object.assign(s, recordMentorSeason(s, injuryRow));
       s.phase = "rehab_choice";
       /* Release AQ: the league went on without him, so its season is settled
@@ -6329,14 +6384,11 @@ function playPendingProSeason(s: CareerState, clubs: ClubData[]): CareerState {
   {
     const worldLeague = worldLeagueOf(cupAssoc);
     const run = drawCupRun({
-      includeOpening: true,
-      status: domesticCupFor(cupAssoc, season.year), club: season.club, year: season.year, won: season.domesticCup,
-      chance: cupChanceFor({ elite: eliteInYear(ELITE_CLUBS, season.club, season.year), tier: season.clubTier, performanceBoost: seasonPerformanceBoost(season.ovr ?? s.overall, season.rating) }),
-      clubs, worldWinner: worldLeague ? world.cups[worldLeague] ?? null : null,
-      goals: season.goals, apps: season.apps,
-      seedKey: `${s.playerName}|${season.club}|${season.year}|${season.apps}|${season.goals}|${season.assists}|${season.rating}`,
+      ...(cupReview?.input ?? clubCupInput(season, s, clubs)),
+      worldWinner: worldLeague ? world.cups[worldLeague] ?? null : null,
     });
     if (run) season.cupRun = run;
+    settleCupFirstRotation(s, season, cupReview);
   }
   {
     const closingWorld = s.leagueWorld;
@@ -6790,6 +6842,7 @@ export function dismissNewspaper(prev: CareerState): CareerState {
       runTournamentSummer(s, s.seasons[s.seasons.length - 1], s.seasons[s.seasons.length - 1].year, true);
       settleCareerAmbition(s, s.seasons[s.seasons.length - 1]);
       settleCareerPreparation(s, s.seasons[s.seasons.length - 1]);
+      settleCupFirstRotation(s, s.seasons[s.seasons.length - 1]);
       Object.assign(s, recordMentorSeason(s, s.seasons[s.seasons.length - 1]));
     }
   }
@@ -9298,6 +9351,7 @@ export function manualRetire(prev: CareerState): CareerState {
   }
   s.retired = true;
   closeCoachPromiseRepair(s, 'retired');
+  clearCupFirstRotation(s);
   s.events = [...s.events, "👋 Announced retirement from professional football"];
   endClubCaptaincy(s, "retirement");
   if (s.rival) s.rivalrySummary = generateRivalrySummary(s);
@@ -9411,6 +9465,7 @@ export function acceptRetirementSuggestion(prev: CareerState): CareerState {
   cancelReducedRole(s);
   s.retired = true;
   closeCoachPromiseRepair(s, 'retired');
+  clearCupFirstRotation(s);
   s.events = [...s.events, "👋 Announced retirement from professional football"];
   const lastYear = s.seasons[s.seasons.length - 1].year;
   s.seasons = [...s.seasons, {

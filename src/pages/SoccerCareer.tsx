@@ -31,6 +31,7 @@ import {
   type SocialMediaAction, type SponsorshipTier,
   type MoralDilemma, type MoralDilemmaChoice,
   initCareer, advanceYouthYear, acceptOffer, advanceProSeason,
+  setCupFirstRotation,
   dismissSummary, stayAtClub, signExtension, requestTransferDecision, applyEventChoice,
   dismissDebut, dismissWorldCup, retireFromInternational, dismissRivalryEvent,
   dismissBallonDor, giveBdorSpeech, bdorSpeechOpen, type BdorSpeechChoice, SOCCER_BALLON_DOR, SOCCER_BDOR_SPEECHES, SOCCER_WORLD_CUP_SPEECHES,
@@ -70,6 +71,7 @@ import { retirementReason } from "@/lib/soccerCareerRetirementReason";
 import { FarewellSeasonCard } from "@/components/soccer-career/FarewellSeasonCard";
 import AgentBrief from '@/components/soccer-career/AgentBrief';
 import { CoachPromiseRepair } from '@/components/soccer-career/CoachPromiseRepair';
+import { CupFirstSeasonReview } from '@/components/soccer-career/CupFirstRotationCard';
 import { acceptCoachPromiseRepair, coachPromiseRepairView, type CoachPromiseRepairView } from '@/lib/soccerCareerProgramme';
 import { readTransferBrief, transferBriefResult } from '@/lib/soccerCareerTransferBrief';
 /* Round 258, his ask alongside the net worth bug: "depending where u live
@@ -657,6 +659,7 @@ function SeasonSummaryCard({ season, position, onContinue, continueRef, appearan
       <SeasonAmbitionResult season={season} />
       <PreseasonPlanResult season={season} />
       {typeof cornerReport === 'string' && <p data-corner-duty-result className="rounded-lg bg-muted/20 p-3 text-sm">{cornerReport}</p>}
+      <CupFirstSeasonReview season={season} />
       {coachRepair && coachRepair.reviewYear === season.year && coachRepair.club === season.club
         && coachRepair.status !== 'available' && coachRepair.status !== 'agreed' && <CoachPromiseRepair view={coachRepair} />}
       <ReducedRoleSeasonNote season={season} />
@@ -3983,7 +3986,10 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onAcceptOffer, on
               given season it matters more. Renders only while you are actually
               at a club. Round 1115: the Squad tile, every club and every
               year, and it says whether the squad is real, by role or invented. */}
-          {career.phase === "playing" && <SquadTile career={career} />}
+          {career.phase === "playing" && (
+            <SquadTile career={career} clubs={clubs}
+              onSetCupFirst={onCareerPatch ? enabled => onCareerPatch(prev => prev === career ? setCupFirstRotation(prev, clubs, enabled) : prev) : undefined} />
+          )}
           {career.phase === "playing" && onCareerPatch && <SeasonAmbitionTile career={career} onCareer={onCareerPatch} />}
           {career.phase === "playing" && onCareerPatch && <PreseasonPlanTile career={career} onCareer={onCareerPatch} />}
           {(career.phase === "playing" || career.phase === "retired") && <CareerMentorTile career={career} onCareer={onCareerPatch} />}
