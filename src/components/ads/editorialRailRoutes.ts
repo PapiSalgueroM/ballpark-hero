@@ -3,6 +3,7 @@
 // legal, browser error, raw search and empty scoreboard screens are excluded.
 export const EDITORIAL_RAIL_ROUTES = [
   '/whats-new',
+  '/about',
   '/records',
   '/records/super-bowl-winners',
   '/records/nba-champions',

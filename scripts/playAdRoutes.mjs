@@ -57,7 +57,7 @@ const AD_CONTROL_GAP_FLOOR = 150;
 const AD_GAP_ROUTES = ['/club-manager', '/squad-deal', '/footle'];
 
 const ZERO_REQUEST_ROUTES = [
-  { path: '/about', kind: 'trust page' },
+  { path: '/leaderboard', kind: 'personal rank and public scores' },
   { path: '/privacy', kind: 'legal' },
   { path: '/terms', kind: 'legal' },
   { path: '/accessibility', kind: 'legal' },
@@ -435,7 +435,7 @@ async function crossTabWithdrawalVisit(browser) {
   try {
     await waitForApp(game, '/footle');
     await waitForRequestCount(adRequests, 1, 5000);
-    await waitForApp(settings, '/about');
+    await waitForApp(settings, '/privacy');
 
     const gameReloaded = game.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 10000 });
     await settings.getByRole('button', { name: 'Cookie choices', exact: true }).click();
@@ -510,7 +510,7 @@ async function crossTabAcceptanceVisit(browser) {
   game.on('domcontentloaded', () => { gameLoads += 1; });
   try {
     await waitForApp(game, '/footle');
-    await waitForApp(settings, '/about');
+    await waitForApp(settings, '/privacy');
     const loadsBeforeAccept = gameLoads;
 
     await answerConsent(settings, { choice: 'accept' });
@@ -586,6 +586,8 @@ try {
     const footle = await storedConsentVisit(browser, '/footle', false, true);
     check(footle.state.mobileSlotWidth >= 250, `/footle reserved a usable mobile slot width (${footle.state.mobileSlotWidth}px)`);
     check(footle.state.desktopSlotWidth >= 500, `/footle reserved a usable desktop slot width (${footle.state.desktopSlotWidth}px)`);
+    const about = await storedConsentVisit(browser, '/about');
+    check(about.requests.length === 1 && about.state.queue === 1, '/about requested its editorial ad after consent');
     if (!footle.state.slotPresent) throw new Error('the zero-width control found no manual slot to mutate');
     if (footle.state.mobileSlotWidth !== 0 || footle.state.desktopSlotWidth !== 0) {
       throw new Error(`the zero-width control measured mobile=${footle.state.mobileSlotWidth}, desktop=${footle.state.desktopSlotWidth}`);
