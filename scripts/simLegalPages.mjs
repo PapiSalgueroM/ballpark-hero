@@ -160,7 +160,7 @@ console.log('5) the ads claims match the ads code');
   let consented = stripComments(read('src/lib/consentedScripts.ts'));
   let template = stripComments(read('index.html'));
   if (CONTROL === 'adchoice') {
-    adBanner = replaceExactlyOnce(adBanner, 'return getEffectiveConsent().advertising;', 'return true;', 'advertising choice control');
+    adBanner = replaceExactlyOnce(adBanner, 'return canRequestGoogleAds();', 'return true;', 'advertising choice control');
   }
   if (CONTROL === 'adinit') {
     adBanner = replaceExactlyOnce(adBanner, "if (!consent) { pushed.current = false; setState('unknown'); return; }", '', 'advertising initialization control');
@@ -169,7 +169,7 @@ console.log('5) the ads claims match the ads code');
     adBanner = replaceExactlyOnce(adBanner, 'if (!consent) return null;', '', 'advertising slot control');
   }
   if (CONTROL === 'adloader') {
-    consented = replaceExactlyOnce(consented, 'if (!getEffectiveConsent().advertising) return false;', '', 'advertising loader control');
+    consented = replaceExactlyOnce(consented, 'if (!canRequestGoogleAds()) return false;', '', 'advertising loader control');
   }
   if (CONTROL === 'adplacement') {
     consented = replaceExactlyOnce(consented, ' || !slot.matches(PUBLIC_AD_SLOT)', '', 'approved manual placement control');
@@ -230,15 +230,15 @@ document.head.appendChild(adScript);
   if (/adsbygoogle\.js|pagead2\.googlesyndication\.com|requestNonPersonalizedAds/.test(template)) {
     fail('index.html executable code globally loads AdSense instead of waiting for a deliberate slot');
   }
-  const choiceReader = /function readStoredConsent\(\): boolean \{\s*return getEffectiveConsent\(\)\.advertising;\s*\}/.test(adBanner)
-    && /import\s*\{[^}]*\bgetEffectiveConsent\b[^}]*\}\s*from ['"]@\/lib\/consentPreferences['"]/.test(adBanner)
+  const choiceReader = /function readStoredConsent\(\): boolean \{\s*return canRequestGoogleAds\(\);\s*\}/.test(adBanner)
+    && /import\s*\{[^}]*\bcanRequestGoogleAds\b[^}]*\}\s*from ['"]@\/lib\/consentPreferences['"]/.test(adBanner)
     && /useState<boolean>\(readStoredConsent\)/.test(adBanner);
   const initializationGate = adBanner.indexOf("if (!consent) { pushed.current = false; setState('unknown'); return; }");
   const initialization = adBanner.indexOf('if (!loadAdSense(adRef.current))');
   const slotGate = adBanner.indexOf('if (!consent) return null;');
   const slot = adBanner.indexOf('data-dukb-manual-ad=');
-  const loaderGate = /export function loadAdSense\([^)]*\): boolean \{\s*try \{\s*if \(!getEffectiveConsent\(\)\.advertising\) return false;/.test(consented)
-    && /import\s*\{[^}]*\bgetEffectiveConsent\b[^}]*\}\s*from ['"]@\/lib\/consentPreferences['"]/.test(consented);
+  const loaderGate = /export function loadAdSense\([^)]*\): boolean \{\s*try \{\s*if \(!canRequestGoogleAds\(\)\) return false;/.test(consented)
+    && /import\s*\{[^}]*\bcanRequestGoogleAds\b[^}]*\}\s*from ['"]@\/lib\/consentPreferences['"]/.test(consented);
   if (!choiceReader || initializationGate < 0 || initializationGate >= initialization
     || slotGate < 0 || slotGate >= slot || !loaderGate) {
     fail('AdBanner and its loader no longer gate explicitly on the effective advertising choice');
