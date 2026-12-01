@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { publicAdCanonical } from './fixtures/publicAdSlot';
+import { mountPublicFooterSlot, publicAdCanonical } from './fixtures/publicAdSlot';
 
 const key = 'cookie-consent-v2';
 const publisher = () => document.querySelector('script[src*="adsbygoogle.js"]');
@@ -25,9 +25,49 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear();
+  document.documentElement.removeAttribute('data-dukb-ad-load-failed');
   document.head.innerHTML = ''; document.body.innerHTML = '';
   for (const name of ['googlefc', 'adsbygoogle', 'gtag', 'dataLayer', 'dukbGaLayer']) Reflect.deleteProperty(window, name);
   Reflect.deleteProperty(navigator, 'globalPrivacyControl');
+});
+
+it('allows a delayed recovery message after publisher failure only on approved public content', async () => {
+  await visit('US');
+  const provider = Reflect.get(window, 'googlefc');
+  provider.MessageTypeEnum = { AD_BLOCKING: 4 };
+  const decide = () => {
+    const proceed = vi.fn();
+    provider.controlledMessagingFunction({ proceed });
+    return proceed.mock.calls[0];
+  };
+  expect(publisher()).not.toBeNull();
+  await act(async () => { publisher()!.dispatchEvent(new Event('error')); });
+  expect(document.documentElement).toHaveAttribute('data-dukb-ad-load-failed');
+  expect(decide()).toEqual([true]);
+  const { loadAdSense, loadPublicAdPublisher } = await import('@/lib/consentedScripts');
+  loadPublicAdPublisher();
+  expect(loadAdSense(mountPublicFooterSlot())).toBe(false);
+  expect(publisher()).toBeNull();
+  const canonical = document.querySelector('link[rel=canonical]')!;
+  for (const [path, expected] of [
+    ['/about', [true]], ['/missing-xi', [false, [4]]], ['/privacy', [false]], ['/about?slot=1', [false]],
+  ] as const) {
+    history.replaceState({}, '', path);
+    canonical.setAttribute('href', 'https://douknowball.com' + location.pathname);
+    expect(decide()).toEqual(expected);
+  }
+  history.replaceState({}, '', '/about');
+  const robots = document.createElement('meta');
+  robots.name = 'robots'; robots.content = 'noindex';
+  document.head.appendChild(robots); expect(decide()).toEqual([false]); robots.remove();
+  const privateScreen = document.createElement('section');
+  privateScreen.setAttribute('data-dukb-set-aside', '');
+  document.body.appendChild(privateScreen); expect(decide()).toEqual([false]); privateScreen.remove();
+  Object.defineProperty(navigator, 'globalPrivacyControl', { configurable: true, value: true });
+  expect(decide()).toEqual([false]);
+  Reflect.deleteProperty(navigator, 'globalPrivacyControl');
+  localStorage.setItem(key, record(false)); expect(decide()).toEqual([false]);
+  expect(publisher()).toBeNull();
 });
 
 async function visit(country: string) {
@@ -37,6 +77,26 @@ async function visit(country: string) {
   await act(async () => { render(<BrowserRouter><CookieConsent /><PublicFooterAd /></BrowserRouter>); });
   return import('@/lib/consentPreferences');
 }
+
+it('starts recovery on an eligible SPA visit after the publisher failed on a game', async () => {
+  const canonical = document.querySelector('link[rel=canonical]')!;
+  const move = (path: string) => {
+    history.pushState({}, '', path);
+    canonical.setAttribute('href', 'https://douknowball.com' + path);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  };
+  move('/missing-xi');
+  await visit('US');
+  expect(messaging()).toBeNull(); expect(publisher()).not.toBeNull();
+  await act(async () => { publisher()!.dispatchEvent(new Event('error')); });
+  expect(document.documentElement).toHaveAttribute('data-dukb-ad-load-failed');
+  await act(async () => { move('/privacy'); });
+  expect(messaging()).toBeNull();
+  await act(async () => { move('/about'); });
+  expect(messaging()).not.toBeNull();
+  expect(document.querySelectorAll('iframe[name="googlefcPresent"]')).toHaveLength(1);
+  expect(publisher()).toBeNull(); expect(document.querySelector('[data-dukb-manual-ad]')).toBeNull();
+});
 
 it.each(['DE', 'GB', 'CH'])('holds manual and automatic ads in %s through readiness, denial and withdrawal', async country => {
   let tc!: (data: object | null, success: boolean) => void;

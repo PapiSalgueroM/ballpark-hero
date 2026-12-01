@@ -29,12 +29,15 @@ export const AD_EXCLUDED_SCREEN = [
   '[data-cm-startup]', '[data-cm-save-files]', '[data-testid="cm-slots"]', '[data-testid="cm-points"]', '[data-dukb-set-aside]',
 ].join(',');
 
-export function isPublicAdDocument(): boolean {
+export function isPublicAdContent(): boolean {
   const path = normalizeRoutePath(location.pathname);
   if (!isPublicAdAddress(path, location.search, location.hash) || Reflect.get(window, '__DUKB_PRERENDER__')) return false;
   if (location.search === CLUB_MANAGER_ACTIVE_RESUME_QUERY && !document.querySelector('[data-cm-playing]')) return false;
-  if (document.documentElement.hasAttribute('data-dukb-ad-load-failed')) return false;
   if (document.querySelector('meta[name="robots"][content*="noindex" i]') || document.querySelector(AD_EXCLUDED_SCREEN)) return false;
   return Array.from(document.querySelectorAll('head link[rel="canonical"]'))
     .some(link => link.getAttribute('href') === 'https://douknowball.com' + path);
+}
+
+export function isPublicAdDocument(): boolean {
+  return !document.documentElement.hasAttribute('data-dukb-ad-load-failed') && isPublicAdContent();
 }
