@@ -261,6 +261,7 @@ describe('competitive opposition corner assignments', () => {
     const tied = structuredClone(reloaded);
     tied.calendar[tied.week] = {...tied.calendar[tied.week],type:'uclKo',uclRound:'F'};
     tied.uclDraw.F = tied.live!.opponent;
+    tied.uclKoRound = 'F';
     Object.assign(tied.live!,{myGoals:0,oppGoals:0,h2My:[],h2Opp:[]});
     const extra = seeded(98,() => startExtraTime(tied))!;
     expect(extra.live!.et).toEqual({from:90,to:120});
