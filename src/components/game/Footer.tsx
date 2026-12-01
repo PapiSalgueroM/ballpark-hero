@@ -29,9 +29,10 @@ function AdvertisingChoices() {
     };
   }, []);
   const showOptOut = region === 'us' || region === 'unknown' || region === 'pending';
-  if (!showOptOut && region !== 'outside') return null;
+  const showFundingNote = region === 'us' || region === 'outside' || region === 'opt-in';
+  if (!showOptOut && !showFundingNote) return null;
   return <div data-no-prerender="" className="mx-auto mt-2 max-w-lg">
-    {(region === 'us' || region === 'outside') && <p>Ads help keep the games free. Thanks for playing.</p>}
+    {showFundingNote && <p>Ads help keep the games free. Thanks for playing.</p>}
     {showOptOut && <button type="button" className={linkClass} onClick={() => saveAdvertisingChoice(false)}>Do Not Sell or Share My Personal Information</button>}
     {showOptOut && <span role="status" className="block">{off && 'Site advertising is off on this browser.'}</span>}
   </div>;

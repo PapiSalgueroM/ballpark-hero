@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { creditMine, openBook, openLateBook, readBook, type BookLineOf, type LeagueBook } from '@/lib/clubManagerLeagueBook';
 import {
-  AWARD_FLOOR, BOARD_ROWS, BOOK_FULL_SHARE, TEAM_LINES, TEAMS_KEPT, bestOfMine, seasonAwards, teamOfSeason, bookDecides, bookFits, bookIsWhole, bookShare, keepersOnRecord, leagueGoalRows, leaders,
+  AWARD_FLOOR, BOARD_ROWS, BOOK_FULL_SHARE, TEAM_LINES, TEAMS_KEPT, bestOfMine, seasonAwards, teamOfSeason, bookDecides, bookFits, bookIsWhole, bookShare, keepersOnRecord, leagueGoalRows, leagueGoldenBoot, leaders,
   type BoardClub, type BoardInput, type BoardMine,
 } from '@/lib/clubManagerLeagueBoards';
 
@@ -177,6 +177,93 @@ describe('the boards', () => {
     bookShare(b, CLUBS);
     keepersOnRecord(CLUBS);
     expect(JSON.stringify({ b, CLUBS, MINE })).toBe(before);
+  });
+});
+
+describe('league Golden Boot certainty', () => {
+  const context = (b: LeagueBook, ...clubs: [string, number][]): BoardInput => ({
+    ...input(b), mine: [], clubs: clubs.map(([club, gf], index) => ({ club, gf, place: index + 1, keeperOnRecord: false })),
+  });
+
+  it('withholds a 73% book’s apparent winner and accepts a decisive reveal with the same match totals', () => {
+    const b = openBook(STAMP);
+    b.c.Alpha = { m: { 'Leader A|ST': [10, 0, 0, 0] }, og: 0, u: 0 };
+    b.c.Beta = { m: { 'Chaser B|ST': [9, 0, 0, 0] }, og: 0, u: 7 };
+    const league = context(b, ['Alpha', 10], ['Beta', 16]);
+    expect(bookFits(b, league.clubs)).toBe(true);
+    expect(bookShare(b, league.clubs).share).toBe(73);
+    expect(leaders(league, 'goals', 1)[0]).toMatchObject({ name: 'Leader A', n: 10 });
+    expect(leagueGoldenBoot(league, { gf: 0 })).toEqual({ status: 'unconfirmed', reason: 'possible-challenger' });
+
+    b.c.Beta.m['Chaser B|ST'][0] += 2;
+    b.c.Beta.u -= 2;
+    expect(bookFits(b, league.clubs)).toBe(true);
+    expect(leagueGoldenBoot(league, { gf: 0 })).toEqual({ status: 'confirmed', winner: ['Chaser B', 'Beta', 11, 0], exact: false });
+  });
+
+  it('bounds each club independently and leaves the other awards’ coverage threshold in force', () => {
+    const b = openBook(STAMP);
+    b.c.Alpha = { m: { 'Leader A|ST': [10, 0, 0, 0] }, og: 0, u: 0 };
+    b.c.Beta = { m: { 'Chaser B|ST': [6, 0, 0, 0] }, og: 0, u: 3 };
+    b.c.Gamma = { m: { 'Chaser C|ST': [1, 0, 0, 0] }, og: 0, u: 8 };
+    b.c.Delta = { m: {}, og: 0, u: 9 };
+    const league = context(b, ['Alpha', 10], ['Beta', 9], ['Gamma', 9], ['Delta', 9]);
+    expect(bookDecides(league)).toBe(false);
+    expect(leagueGoldenBoot(league, { gf: 0 })).toEqual({ status: 'confirmed', winner: ['Leader A', 'Alpha', 10, 0], exact: true });
+  });
+
+  it('uses a conservative managed residual and takes verified own goals out of it', () => {
+    const b = openBook(STAMP);
+    b.c.Alpha = { m: { 'Leader A|ST': [10, 0, 0, 0] }, og: 0, u: 0 };
+    const league = { ...context(b, ['Alpha', 10]), mine: [{ ...MINE[0], goals: 4 }] };
+    expect(leagueGoldenBoot(league, { gf: 10 })).toEqual({ status: 'unconfirmed', reason: 'possible-challenger' });
+    expect(leagueGoldenBoot(league, { gf: 10, ownGoals: 1 })).toEqual({ status: 'confirmed', winner: ['Leader A', 'Alpha', 10, 0], exact: true });
+
+    const managedWins = {
+      ...league,
+      mine: [{ ...MINE[0], goals: 12 }],
+      departed: [{ ...MINE[1], club: league.myClub, goals: 2, sheets: 0 }],
+    };
+    expect(leagueGoldenBoot(managedWins, { gf: 15 })).toEqual({ status: 'confirmed', winner: ['My Striker', 'Mine FC', 12, 2], exact: false });
+    expect(leagueGoldenBoot(managedWins, { gf: 15, ownGoals: 1 })).toEqual({ status: 'confirmed', winner: ['My Striker', 'Mine FC', 12, 2], exact: true });
+  });
+
+  it('retains the existing tie order and holds when an unnamed row may reach the leaders', () => {
+    const b = openBook(STAMP);
+    b.c.Alpha = { m: { 'Leader A|ST': [10, 1, 0, 0] }, og: 1, u: 0 };
+    b.c.Beta = { m: { 'Leader B|ST': [10, 3, 0, 0] }, og: 0, u: 0 };
+    b.c.Gamma = { m: {}, og: 0, u: 2 };
+    expect(leagueGoldenBoot(context(b, ['Alpha', 11], ['Beta', 10], ['Gamma', 2]), { gf: 0 }))
+      .toEqual({ status: 'confirmed', winner: ['Leader B', 'Beta', 10, 0], exact: true });
+    b.c.Gamma.u = 10;
+    expect(leagueGoldenBoot(context(b, ['Alpha', 11], ['Beta', 10], ['Gamma', 10]), { gf: 0 }))
+      .toEqual({ status: 'unconfirmed', reason: 'possible-challenger' });
+  });
+
+  it('keeps two same-name stints separate and cannot combine them to overtake a third player', () => {
+    const b = openBook(STAMP);
+    b.c.Alpha = { m: { 'Separate Stint|ST': [6, 0, 0, 0] }, og: 0, u: 0 };
+    b.c.Beta = { m: { 'Separate Stint|ST': [7, 0, 0, 0] }, og: 0, u: 0 };
+    b.c.Gamma = { m: { 'Leader C|ST': [9, 0, 0, 0] }, og: 0, u: 0 };
+    expect(leagueGoldenBoot(context(b, ['Alpha', 6], ['Beta', 7], ['Gamma', 9]), { gf: 0 }))
+      .toEqual({ status: 'confirmed', winner: ['Leader C', 'Gamma', 9, 0], exact: true });
+  });
+
+  it('distinguishes no player goals from a missing source or unexplained score', () => {
+    const fresh = context(openBook(STAMP), ['Alpha', 0]);
+    expect(leagueGoldenBoot(fresh, { gf: 0 })).toEqual({ status: 'no-goals' });
+    expect(leagueGoldenBoot(fresh, { gf: 1 })).toEqual({ status: 'unconfirmed', reason: 'possible-challenger' });
+    expect(leagueGoldenBoot(fresh, { gf: 1, ownGoals: 1 })).toEqual({ status: 'no-goals' });
+    expect(leagueGoldenBoot(null, { gf: 0 })).toEqual({ status: 'unconfirmed', reason: 'incomplete-book' });
+    expect(leagueGoldenBoot(context(openLateBook(STAMP, 1, [{ club: 'Alpha', gf: 0 }], []), ['Alpha', 0]), { gf: 0 }))
+      .toEqual({ status: 'unconfirmed', reason: 'incomplete-book' });
+    for (const managed of [{ gf: NaN }, { gf: -1 }, { gf: 2, ownGoals: 3 }]) {
+      expect(leagueGoldenBoot(fresh, managed)).toEqual({ status: 'unconfirmed', reason: 'unreconciled' });
+    }
+    expect(leagueGoldenBoot({ ...fresh, mine: [{ ...MINE[0], goals: 1 }] }, { gf: 0 }))
+      .toEqual({ status: 'unconfirmed', reason: 'unreconciled' });
+    expect(leagueGoldenBoot(context(openBook(STAMP), ['Alpha', 1]), { gf: 0 }))
+      .toEqual({ status: 'unconfirmed', reason: 'unreconciled' });
   });
 });
 

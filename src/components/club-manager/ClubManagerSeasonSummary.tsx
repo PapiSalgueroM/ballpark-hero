@@ -9,6 +9,7 @@ import { BOOK_FULL_SHARE, type AwardMan } from '@/lib/clubManagerLeagueBoards';
 import { MadeUpTag } from '@/components/club-manager/SquadScreen';
 import { ClubSeasonHonour, CupScorerHonour, LeagueCoachHonour, LeagueKeeperShortlist, TeamLines } from '@/components/club-manager/SeasonHonoursCard';
 import { BallonDorShortlist } from '@/components/club-manager/BallonDorShortlist';
+import { LeagueGoldenBootLine } from '@/components/club-manager/LeagueLeadersCard';
 import type { CareerState, SeasonSummary } from '@/lib/clubManager';
 import type { SeasonFate } from '@/lib/clubManagerBoardVerdict';
 import type { useClubManager } from '@/hooks/useClubManager';
@@ -312,7 +313,9 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
               </p>
             )}
             {/* Round 165: the season's individual honours. */}
-            {sm.goldenBoot && (
+            {sm.leagueGoldenBoot ? (
+              <div className="cm-tick-in" style={tickIn()}><LeagueGoldenBootLine boot={sm.leagueGoldenBoot} /></div>
+            ) : sm.goldenBoot && (
               <p className="cm-tick-in text-sm text-foreground flex items-start gap-2" style={tickIn()}>
                 <span className="shrink-0">👟</span><span>Golden boot: <span className="font-bold">{sm.goldenBoot.name}</span> ({sm.goldenBoot.club}, {sm.goldenBoot.goals} goals)</span>
               </p>
@@ -343,7 +346,13 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
             {awards && awards.cov < BOOK_FULL_SHARE && (
               <p data-cm-award-thin className="text-[9px] text-yellow-500/80">The data covers only part of this league: {awards.cov} in 100 of the other clubs' goals had a name on them this season.</p>
             )}
-            {awardsBy && awardsBy.by !== 'book' && (
+            {awardsBy && awardsBy.by !== 'book' && sm.leagueGoldenBoot && (
+              <p data-cm-award-withheld className="text-[10px] text-muted-foreground">
+                {awardsBy.by === 'thin' ? `Only ${awardsBy.share} in 100 of the other clubs' goals had a name on them.` : 'The league book only covered part of this season.'}
+                {' '}Most assists, most clean sheets and team of the season need more league records.
+              </p>
+            )}
+            {awardsBy && awardsBy.by !== 'book' && !sm.leagueGoldenBoot && (
               <p data-cm-award-withheld className="text-[10px] text-muted-foreground">{awardsBy.by === 'thin'
                 ? `Only ${awardsBy.share} in 100 of the other clubs' goals had a name on them, too few to settle awards on, so the golden boot went to the scorers' race and there are no most assists, most clean sheets or team of the season awards this time.`
                 : 'The league book only covered part of this season, so the golden boot went to the scorers\' race and there are no most assists, most clean sheets or team of the season awards this time.'}</p>

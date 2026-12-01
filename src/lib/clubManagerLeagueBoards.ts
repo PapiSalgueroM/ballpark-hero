@@ -25,7 +25,7 @@
  * It imports the book module and one type; the line of a position is handed in by the engine.
  */
 import type { Position } from '@/types/game';
-import { bookClubGoals, bookRows, mineSheets, type BookLineOf, type LeagueBook } from '@/lib/clubManagerLeagueBook';
+import { bookClubGoals, bookRows, mineSheets, readBook, type BookLineOf, type LeagueBook } from '@/lib/clubManagerLeagueBook';
 
 /**
  * Round 1311, the lead's ruling: under this share on record (bookShare, in a hundred) the boards carry one
@@ -251,6 +251,66 @@ export function bookDecides(input: BoardInput): boolean {
 }
 
 const awardMan = (m: BoardMan): AwardMan => [m.name, m.club, m.n, (m.gen ? 1 : 0) + (m.mine ? 2 : 0)];
+
+export type LeagueGoldenBootDecision =
+  | { status: 'confirmed'; winner: AwardMan; exact: boolean }
+  | { status: 'unconfirmed'; reason: 'incomplete-book' | 'unreconciled' | 'possible-challenger' | 'season-incomplete' }
+  | { status: 'no-goals' };
+
+const count = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+export function isLeagueGoldenBootDecision(value: unknown): value is LeagueGoldenBootDecision {
+  if (!value || typeof value !== 'object') return false;
+  const receipt = value as Record<string, unknown>;
+  if (receipt.status === 'no-goals') return true;
+  if (receipt.status === 'unconfirmed') return ['incomplete-book', 'unreconciled', 'possible-challenger', 'season-incomplete'].some(reason => reason === receipt.reason);
+  if (receipt.status !== 'confirmed' || typeof receipt.exact !== 'boolean' || !Array.isArray(receipt.winner) || receipt.winner.length !== 4) return false;
+  const [name, club, goals, flags] = receipt.winner;
+  return typeof name === 'string' && !!name.trim() && typeof club === 'string' && !!club.trim()
+    && count(goals) && goals > 0 && count(flags) && flags <= 3;
+}
+
+/** Award a recorded club stint only if no other stint could catch it using that club's unnamed goals. */
+export function leagueGoldenBoot(input: BoardInput | null, managed: { gf: number; ownGoals?: number }): LeagueGoldenBootDecision {
+  if (!input || typeof input.book?.s !== 'string' || !input.book.s || !readBook(input.book, input.book.s)
+    || !bookIsWhole(input.book) || input.book.b !== undefined || input.book.u0 !== undefined) {
+    return { status: 'unconfirmed', reason: 'incomplete-book' };
+  }
+  const gf = managed?.gf;
+  const ownGoals = managed?.ownGoals ?? 0;
+  if (!count(gf) || !count(ownGoals) || [...input.mine, ...(input.departed ?? [])].some(row => !count(row.goals))) {
+    return { status: 'unconfirmed', reason: 'unreconciled' };
+  }
+
+  const rows = ordered(input, 'goals');
+  const named = new Map<string, number>();
+  for (const row of rows) named.set(row.club, (named.get(row.club) ?? 0) + row.goals);
+  // For older books the residual can include unrecorded own goals. Keep it as an upper bound.
+  const managedResidual = gf - ownGoals - (named.get(input.myClub) ?? 0);
+  if (!count(managedResidual)) return { status: 'unconfirmed', reason: 'unreconciled' };
+
+  const unknown = new Map([[input.myClub, managedResidual]]);
+  for (const club of input.clubs) {
+    const { rows: booked, og, u } = bookClubGoals(input.book, club.club);
+    if (!count(club.gf) || unknown.has(club.club) || (named.get(club.club) ?? 0) !== booked || booked + og + u !== club.gf) {
+      return { status: 'unconfirmed', reason: 'unreconciled' };
+    }
+    unknown.set(club.club, u);
+  }
+  if (rows.some(row => !unknown.has(row.club))) return { status: 'unconfirmed', reason: 'unreconciled' };
+
+  const [leader, ...challengers] = rows;
+  const residuals = [...unknown.values()];
+  if (!leader) return residuals.some(goals => goals > 0)
+    ? { status: 'unconfirmed', reason: 'possible-challenger' }
+    : { status: 'no-goals' };
+  if (residuals.some(goals => goals >= leader.goals) || challengers.some(row => {
+    const extra = unknown.get(row.club) ?? 0;
+    return extra > 0 && row.goals + extra >= leader.goals;
+  })) return { status: 'unconfirmed', reason: 'possible-challenger' };
+
+  return { status: 'confirmed', winner: awardMan(boardMan(leader, 'goals')), exact: unknown.get(leader.club) === 0 };
+}
 
 /** The season's top scorer, most assists and most clean sheets: the first of each board. Null when the
  *  book does not decide (a late book, or under the floor): those awards are then withheld. */

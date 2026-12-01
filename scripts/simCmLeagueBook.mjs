@@ -120,20 +120,18 @@
  *            (LeagueLeadersCard.tsx and SeasonHonoursCard.tsx), comments stripped, hold no Math.random,
  *            Date.now, new Date or localeCompare; and printed for the lead: the share and the keepers on record a
  *            league, each board's leader, and the three boards of three leagues after a full season
- *   awards   Round 1311, the season's honours, by the harness's own reading of the rule (a whole book with
- *            at least AWARD_FLOOR_RULED in 100 rival goals on record decides): (i) on every season's end of
- *            the fleet, and of a late arm (two careers whose book is taken off ten entries in), a season the
- *            book decides has the Goals board's first as its golden boot and the first of each board in its
- *            awards with the share on record, the same awards on the season's record; any other season has
- *            no awards and the old race's golden boot; (iii) with BOOK_BASE, on a season the book does not
- *            decide the WHOLE summary and record are the base commit's, on one it decides all of them but
- *            the four moved fields (goldenBoot, playerOfSeason, ballonDor, awards); step 5: the team of the
+ *   awards   On every season's end (including the late-book arm), the summary and season record agree
+ *            on Golden Boot certainty. Only exact confirmations fill the old winner fields. Other book
+ *            awards still follow the harness's own reading of the coverage rule: a whole book with at
+ *            least AWARD_FLOOR_RULED in 100 rival goals on record. They keep their board leaders and share.
+ *            (iii) With BOOK_BASE, compare the summary and record after removing scorer decision fields
+ *            and, where the book decides, the historically changed other honours. The team of the
  *            season is a keeper, four defenders, four midfielders and two forwards by the harness's own
  *            lines, nobody twice, every man on a row or in my squad; (ii) a seven season career holds the
  *            winners on seven records and the team on the newest five only; (v) the back four's mean men of
  *            one club under BACK_FOUR_LINE (on a fleet of at least BACK_FOUR_MIN_TEAMS); and printed, a league:
  *            the shares at the season's end, how many the book decided, how often one of mine won the boot.
- *            The stream face leaves those four fields and each record's awards out, and nothing else.
+ *            The stream face excludes the book and its award fields, including unreviewed scorer decisions.
  *   facts    Round 1311, the fleet's top scorers beside the real leagues' (scripts/data/cmLeagueBookFacts.json,
  *            USED figures only, read by the harness's own reading of that file's rule): printed by season
  *            length, and one band bound on 38 match seasons, judged on the full fleet only (see the section; it cannot tell the taker rule
@@ -233,9 +231,8 @@
  *   novar         the match is never told which reviews to play, so the arm with the video referee on
  *                 sees none                                          -> law, the floor of that arm
  * Round 1311 added three:
- *   awardlate     the awards are read from a late book                -> awards (oldsave with it: every late
- *                                                                        book save of oldsave then takes its
- *                                                                        golden boot from the book)
+ *   awardlate     other awards are read from a late book              -> awards (oldsave can follow if
+ *                                                                        the late-book leaderboard changes)
  *   awardthin     the awards are read from a book under the floor     -> awards (oldsave with it: a carried
  *                                                                        save that closes under the floor is
  *                                                                        then given awards)
@@ -286,6 +283,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 
@@ -383,8 +381,8 @@ const CONTROLS = {
   hotseatbook1: { patch: [{ file: HOT, from: HOT_CALL('run.state'), to: HOT_CALL_BOOKED('run.state') }], red: 'dailies' },
   hotseatbook2: { patch: [{ file: HOT, from: HOT_CALL('s'), to: HOT_CALL_BOOKED('s') }], red: 'dailies' },
   hotseatbook3: { patch: [{ file: HOT, from: HOT_CALL('ready'), to: HOT_CALL_BOOKED('ready') }], red: 'dailies' },
-  /* Round 1311: the awards are read from a late book, or from a book under the floor. awardlate moves the
-     golden boot of every late book save of section oldsave too, which judges it against the old race. */
+  /* Relaxing the other awards' coverage rule can also move the leaderboard on old saves, which
+     section oldsave compares with the reference engine. */
   /* Round 1311 step 4: every goal of a side to its taker, a leak the band of section facts must catch. */
   bookleak: { patch: [{ file: BOOK, from: "      : kind !== 'open' && taker ? taker", to: '      : taker ? taker' }], red: 'facts', also: ['shapes', 'thin'], fleet: 'full' },
   awardlate: { patch: [{ file: BOARDS, from: DECIDES, to: '  return bookShare(input.book, input.clubs).share >= AWARD_FLOOR;' }], red: 'awards', also: ['oldsave'], mentions: ['a late book'] },
@@ -685,15 +683,14 @@ function seeded(seed) {
 }
 
 /** The whole save but the book, as text: what "the engine's stream did not move" is judged on. Since Round
- *  1311 the honours a season's end reads from the book are left out with it, and nothing else: the four
- *  moved fields of the summary (goldenBoot, playerOfSeason, ballonDor, awards) and the awards of each
- *  season's record. Section awards holds those, and holds the WHOLE summary and record to the base commit
- *  on every season the book does not decide. */
-const MOVED = ['goldenBoot', 'playerOfSeason', 'ballonDor', 'awards'];
+ *  1311 the honours that read from the book are left out with it. Section awards checks those fields
+ *  and compares the unaffected summary and record fields to the base commit. */
+const SCORER_FIELDS = ['goldenBoot', 'leagueGoldenBoot'];
+const MOVED = [...SCORER_FIELDS, 'playerOfSeason', 'ballonDor', 'awards'];
 const withoutBook = s => JSON.stringify(s, (k, v) => {
-  if (k === 'leagueBook') return undefined;
+  if (k === 'leagueBook' || k === 'unreviewedLeagueGoldenBoot') return undefined;
   if (k === 'pendingSummary' && v && typeof v === 'object') { const o = { ...v }; for (const m of MOVED) delete o[m]; return o; }
-  if (k === 'history' && Array.isArray(v)) return v.map(h => { if (!h || typeof h !== 'object') return h; const { awards, ...rest } = h; void awards; return rest; });
+  if (k === 'history' && Array.isArray(v)) return v.map(h => { if (!h || typeof h !== 'object') return h; const { awards, leagueGoldenBoot, ...rest } = h; void awards; void leagueGoldenBoot; return rest; });
   return v;
 });
 const sha = text => createHash('sha256').update(text).digest('hex').slice(0, 24);
@@ -1457,9 +1454,9 @@ function readLeagueSeason(mod, s) {
 
 /**
  * Round 1311, BOOK_MEASURE=floor: the awards floor in every league of every era, on the engine as committed.
- * MEASURE_SEEDS careers a league (default 2), one season each, judged at its end: the share on record, who
- * settled the golden boot (the book, or the old race under the floor or on a late book), and how often one of
- * MY men won it, beside how often he would have on the book's board and on the old race. Gates nothing.
+ * MEASURE_SEEDS careers a league (default 2), one season each: the share on record, whether other
+ * awards were decided by the book, and how often one of MY men was confirmed for the Golden Boot,
+ * beside how often he led the book's or old race's leaderboard. Gates nothing.
  */
 async function measureFloor(mod) {
   const seeds = Number(process.env.MEASURE_SEEDS ?? 2);
@@ -1481,26 +1478,28 @@ async function measureFloor(mod) {
             const lb = cm.leagueBoardsOf(before);
             const bookTop = lb ? mod.boards.leaders(lb.input, 'goals', 1)[0] : null;
             const raceTop = cm.goldenBootTable(before, 1, null)[0];
+            const boot = fin.summary.leagueGoldenBoot;
             xs.push({
-              share: book ? shareByHand(before, book) : null, decided: Boolean(book && lb && decidesByHand(before, book)), late: Boolean(book && book.r0 !== undefined),
-              by: cm.bookAwardsState(before, lb).by, won: fin.summary.goldenBoot?.club === before.clubName, bookMine: Boolean(bookTop?.mine), raceMine: Boolean(raceTop?.mine),
+              share: book ? shareByHand(before, book) : null, decided: Boolean(book && lb && decidesByHand(before, book)),
+              status: boot?.status ?? 'missing', won: boot?.status === 'confirmed' && boot.winner[1] === before.clubName,
+              bookMine: Boolean(bookTop?.mine), raceMine: Boolean(raceTop?.mine),
             });
           },
         }, 1);
       } catch (e) { xs.push({ error: String(e?.message ?? e).slice(0, 100) }); }
     }
     const ok = xs.filter(x => !x.error);
-    const row = { era, league: league.id, n: ok.length, shares: ok.map(x => x.share), decided: ok.filter(x => x.decided).length, by: ok.map(x => x.by), won: ok.filter(x => x.won).length, bookMine: ok.filter(x => x.bookMine).length, raceMine: ok.filter(x => x.raceMine).length, errors: xs.length - ok.length };
+    const row = { era, league: league.id, n: ok.length, shares: ok.map(x => x.share), decided: ok.filter(x => x.decided).length, statuses: ok.map(x => x.status), won: ok.filter(x => x.won).length, bookMine: ok.filter(x => x.bookMine).length, raceMine: ok.filter(x => x.raceMine).length, errors: xs.length - ok.length };
     rows.push(row);
-    console.log(`floor ${era.padEnd(7)} ${league.id.padEnd(14)} on record ${row.shares.join(' ')}; settled by ${row.by.join(' ')}; decided by the book ${row.decided} of ${row.n}; one of mine won the boot ${row.won} of ${row.n} (on the book's board ${row.bookMine}, on the old race ${row.raceMine})${row.errors ? `; ${row.errors} careers did not finish` : ''}`);
+    console.log(`floor ${era.padEnd(7)} ${league.id.padEnd(14)} on record ${row.shares.join(' ')}; Golden Boot ${row.statuses.join(' ')}; other awards decided by the book ${row.decided} of ${row.n}; one of mine won the boot ${row.won} of ${row.n} (on the book's board ${row.bookMine}, on the old race ${row.raceMine})${row.errors ? `; ${row.errors} careers did not finish` : ''}`);
   });
   const under = rows.filter(r => r.decided < r.n);
   const all = rows.reduce((a, r) => ({ n: a.n + r.n, won: a.won + r.won, book: a.book + r.bookMine, race: a.race + r.raceMine }), { n: 0, won: 0, book: 0, race: 0 });
   const sub = xs => xs.reduce((a, r) => ({ n: a.n + r.n, won: a.won + r.won, book: a.book + r.bookMine, race: a.race + r.raceMine }), { n: 0, won: 0, book: 0, race: 0 });
   const u = sub(under);
   const o = sub(rows.filter(r => r.decided === r.n));
-  console.log(`floor ${rows.length} leagues, ${all.n} careers: ${rows.filter(r => r.decided === r.n).length} leagues decided by the book in every career, ${rows.filter(r => r.decided === 0).length} in none, ${rows.filter(r => r.decided > 0 && r.decided < r.n).length} split`);
-  console.log(`floor one of mine won the boot: ${all.won} of ${all.n} careers in all; where the book never or not always decides ${u.won} of ${u.n} (the book's board would give ${u.book}, the old race ${u.race}); where it always decides ${o.won} of ${o.n} (old race ${o.race})`);
+  console.log(`floor ${rows.length} leagues, ${all.n} careers: ${rows.filter(r => r.decided === r.n).length} leagues with other awards decided by the book in every career, ${rows.filter(r => r.decided === 0).length} in none, ${rows.filter(r => r.decided > 0 && r.decided < r.n).length} split`);
+  console.log(`floor one of mine won the boot: ${all.won} of ${all.n} careers in all; where the book sometimes or always withholds other awards ${u.won} of ${u.n} (the book's board would give ${u.book}, the old race ${u.race}); where it always decides ${o.won} of ${o.n} (old race ${o.race})`);
   console.log(`simCmLeagueBook: MEASURE floor done, nothing gated (${Math.round((Date.now() - T0) / 1000)}s)`);
 }
 
@@ -1981,13 +1980,25 @@ function readEverything(mod, s) {
   }
 }
 
-/* ---------- section awards (Round 1311): the season's honours from the book, and only where it decides ---------- */
-/**
- * One season's end, judged by the harness's own reading of the rule (decidesByHand). (i) On a season the book
- * decides, the summary's golden boot is the Goals board's first and its awards are the first of each board
- * with the share on record; the season's record keeps the same awards. On any other season (a late book, no
- * book that adds up, a share under the floor) nothing new is written and the golden boot is the old race's.
- */
+/* ---------- section awards: scorer certainty and the other book awards ---------- */
+function judgeGoldenBoot(mod, where, before, fin, lb, section) {
+  const { cm, boards } = mod;
+  const record = fin.state.history.find(h => h.season === before.season);
+  const gf = before.table.find(row => row.club === before.clubName)?.gf;
+  const complete = before.table.every(row => row.w + row.d + row.l === 2 * (before.leagueClubs.length - 1))
+    && !before.calendar.slice(before.week).some(entry => entry.type === 'league');
+  const decision = complete ? boards.leagueGoldenBoot(lb?.input ?? null, { gf }) : { status: 'unconfirmed', reason: 'season-incomplete' };
+  const exact = decision.status === 'confirmed' && decision.exact ? decision.winner : undefined;
+  const legacy = exact ? { name: exact[0], club: exact[1], goals: exact[2] } : null;
+  tick(section, 3);
+  if (!isDeepStrictEqual(cm.leagueGoldenBootOf(before, lb), decision) && complete) fail(section, `${where}: the settled league view differs from ${JSON.stringify(decision)}`);
+  if (!isDeepStrictEqual(fin.summary.leagueGoldenBoot, decision) || !isDeepStrictEqual(record?.leagueGoldenBoot, decision)) fail(section, `${where}: the summary or record Golden Boot differs from ${JSON.stringify(decision)}`);
+  if (!isDeepStrictEqual(fin.summary.goldenBoot, legacy) || !isDeepStrictEqual(fin.summary.awards?.boot, fin.summary.awards ? exact : undefined)
+    || !isDeepStrictEqual(record?.awards?.boot, record?.awards ? exact : undefined)) fail(section, `${where}: the legacy Golden Boot fields differ from the exact award ${JSON.stringify(legacy)}`);
+  return { decision, exact };
+}
+
+/** Other book awards are judged by the harness's own coverage rule (decidesByHand). */
 function judgeAwards(mod, label, before, fin, season) {
   const { cm, boards } = mod;
   const where = `${label} at the end of season ${season + 1}`;
@@ -1997,17 +2008,25 @@ function judgeAwards(mod, label, before, fin, season) {
   const decided = Boolean(book && lb && decidesByHand(before, book));
   const { summary } = fin;
   const record = fin.state.history.find(h => h.season === before.season) ?? null;
-  tick('awards', 3);
+  const { decision, exact } = judgeGoldenBoot(mod, where, before, fin, lb, 'awards');
+  tick('awards', 2);
   if (decided) {
-    const first = kind => boards.leaders(lb.input, kind, 1)[0] ?? null;
-    const g = first('goals');
-    const boot = g ? { name: g.name, club: g.club, goals: g.n } : null;
-    if (JSON.stringify(summary.goldenBoot ?? null) !== JSON.stringify(boot)) fail('awards', `${where}: the summary's golden boot ${JSON.stringify(summary.goldenBoot)} is not the Goals board's first ${JSON.stringify(boot)}`);
     const want = { cov: share };
-    for (const [key, kind] of [['boot', 'goals'], ['ast', 'assists'], ['glove', 'sheets']]) {
-      const m = first(kind);
-      if (m) want[key] = [m.name, m.club, m.n, (m.gen ? 1 : 0) + (m.mine ? 2 : 0)];
+    const tuple = m => [m.name, m.club, m.n, (m.gen ? 1 : 0) + (m.mine ? 2 : 0)];
+    const [assist] = boards.leaders(lb.input, 'assists', 1);
+    if (assist) want.ast = tuple(assist);
+    const sheets = boards.leaders(lb.input, 'sheets', Infinity);
+    const keepers = new Map();
+    for (const m of sheets) {
+      const key = JSON.stringify([m.name, m.club]);
+      if (!keepers.has(key)) keepers.set(key, tuple(m));
+      if (keepers.size === 5) break;
     }
+    if (keepers.size) {
+      want.gloveShortlist = [...keepers.values()];
+      want.glove = want.gloveShortlist[0];
+    }
+    if (exact) want.boot = exact;
     /* Round 1311 step 5: the team of the season, by the module, held to its shape here. */
     const xi = boards.teamOfSeason(lb.input);
     if (xi) {
@@ -2027,19 +2046,17 @@ function judgeAwards(mod, label, before, fin, season) {
       acc.backFours = acc.backFours ?? [];
       acc.backFours.push(Math.max(...counts.values()));
     } else acc.noTeam = (acc.noTeam ?? 0) + 1;
-    if (JSON.stringify(summary.awards ?? null) !== JSON.stringify(want)) fail('awards', `${where}: the summary's awards ${JSON.stringify(summary.awards)} are not the first of each board with the share on record ${JSON.stringify(want)}`);
-    if (JSON.stringify(record?.awards ?? null) !== JSON.stringify(want)) fail('awards', `${where}: the season's record keeps ${JSON.stringify(record?.awards)}, not the summary's awards`);
+    if (!isDeepStrictEqual(summary.awards, want)) fail('awards', `${where}: the summary's awards ${JSON.stringify(summary.awards)} are not the first of each board with the share on record ${JSON.stringify(want)}`);
+    if (!isDeepStrictEqual(record?.awards, want)) fail('awards', `${where}: the season's record keeps ${JSON.stringify(record?.awards)}, not the summary's awards`);
   } else {
     const why = !book || !lb ? 'no book that adds up' : book.r0 !== undefined ? 'a late book' : `under the floor: ${share} in 100 on record`;
-    if ('awards' in summary || (record && 'awards' in record)) fail('awards', `${where}: awards were written on a season the book does not decide (${why})`);
-    const race = cm.goldenBootTable(before, 1, null)[0] ?? null;
-    const boot = race && race.goals > 0 ? { name: race.name, club: race.club, goals: race.goals } : null;
-    if (JSON.stringify(summary.goldenBoot ?? null) !== JSON.stringify(boot)) fail('awards', `${where}: the summary's golden boot ${JSON.stringify(summary.goldenBoot)} is not the old race's ${JSON.stringify(boot)} (${why})`);
+    if ('awards' in summary || (record && 'awards' in record)) fail('awards', `${where}: other awards were written on a season the book does not decide (${why})`);
   }
   awardEnds.set(`${label}|${season}`, { decided, summary: JSON.stringify(summary), record: JSON.stringify(record) });
   const myRow = before.table.find(r => r.club === before.clubName);
   awardStats.push({
-    league: cm.careerLeagueOf(before).id, share, decided, late: Boolean(book && book.r0 !== undefined), mineBoot: summary.goldenBoot?.club === before.clubName,
+    league: cm.careerLeagueOf(before).id, share, decided, late: Boolean(book && book.r0 !== undefined),
+    bootStatus: decision.status, mineBoot: decision.status === 'confirmed' && decision.winner[1] === before.clubName,
     whole: Boolean(book && book.r0 === undefined), top: lb ? (boards.leaders(lb.input, 'goals', 1)[0]?.n ?? 0) : null, len: myRow ? myRow.w + myRow.d + myRow.l : 0,
   });
 }
@@ -2086,8 +2103,7 @@ function judgeAwards(mod, label, before, fin, season) {
       console.log(`awards  seven seasons of ${f.club}: awards on ${withAwards.length} records, a team on ${teams.length} (seasons ${teams.join(', ')})`);
     }
   }
-  /* (iii) WHAT WAS NOT MEANT TO CHANGE (needs BOOK_BASE): on a season the book does not decide, the WHOLE
-     summary and record are the base commit's; on one it decides, all of them but the four moved fields. */
+  /* (iii) Compare unaffected summary and record fields against BOOK_BASE. */
   let same = 0;
   let compared = 0;
   if (base) {
@@ -2096,13 +2112,15 @@ function judgeAwards(mod, label, before, fin, season) {
       if (!b) continue;
       compared += 1;
       tick('awards', 2);
-      const strip = json => JSON.stringify(json === 'null' ? null : (() => { const o = JSON.parse(json); for (const m of MOVED) delete o[m]; return o; })());
-      const sumA = c.decided ? strip(c.summary) : c.summary;
-      const sumB = c.decided ? strip(b.summary) : b.summary;
-      const recA = c.decided ? strip(c.record) : c.record;
-      const recB = c.decided ? strip(b.record) : b.record;
-      if (sumA !== sumB) fail('awards', `${key}: the summary ${c.decided ? 'but its four moved fields ' : ''}differs from the base commit's${c.decided ? '' : ' on a season the book does not decide'}`);
-      else if (recA !== recB) fail('awards', `${key}: the season's record ${c.decided ? 'but its awards ' : ''}differs from the base commit's`);
+      const strip = (json, fields) => {
+        const value = JSON.parse(json);
+        if (value) for (const field of fields) delete value[field];
+        return JSON.stringify(value);
+      };
+      const summaryFields = c.decided ? MOVED : SCORER_FIELDS;
+      const recordFields = c.decided ? ['leagueGoldenBoot', 'awards'] : ['leagueGoldenBoot'];
+      if (strip(c.summary, summaryFields) !== strip(b.summary, summaryFields)) fail('awards', `${key}: unaffected summary fields differ from the base commit's`);
+      else if (strip(c.record, recordFields) !== strip(b.record, recordFields)) fail('awards', `${key}: unaffected season record fields differ from the base commit's`);
       else same += 1;
     }
     tick('awards');
@@ -2110,10 +2128,10 @@ function judgeAwards(mod, label, before, fin, season) {
   }
   const decidedN = awardStats.filter(x => x.decided).length;
   console.log(`awards  ${checked.get('awards')} checks over ${awardStats.length} season ends: ${decidedN} decided by the book, ${awardStats.filter(x => !x.decided && !x.late).length} under the floor or with no book, ${awardStats.filter(x => x.late).length} on a late book (${lateEnds} from the late arm)`);
-  console.log(base ? `        ${same} of ${compared} season ends equal to the base commit (the whole summary and record where the book does not decide, all but the four moved fields where it does)` : '        awards (iii) NOT RUN: set BOOK_BASE to a worktree of the base commit');
+  console.log(base ? `        ${same} of ${compared} season ends match the base commit on unaffected summary and record fields` : '        awards (iii) NOT RUN: set BOOK_BASE to a worktree of the base commit');
   const byLeague = new Map();
   for (const x of awardStats) { const l = byLeague.get(x.league) ?? []; l.push(x); byLeague.set(x.league, l); }
-  for (const [league, xs] of byLeague) console.log(`        ${league.padEnd(12)} ${xs.length} season ends: on record ${xs.map(x => x.share).join(' ')}, decided by the book ${xs.filter(x => x.decided).length}, one of mine won the boot ${xs.filter(x => x.mineBoot).length}`);
+  for (const [league, xs] of byLeague) console.log(`        ${league.padEnd(12)} ${xs.length} season ends: on record ${xs.map(x => x.share).join(' ')}, decided by the book ${xs.filter(x => x.decided).length}, Golden Boot confirmed ${xs.filter(x => x.bootStatus === 'confirmed').length}, one of mine won it ${xs.filter(x => x.mineBoot).length}`);
 }
 
 /* ---------- section facts (Round 1311 step 4): the fleet's top scorers beside the real leagues' ---------- */
@@ -2332,13 +2350,13 @@ function onStream(seed, fn) {
       if (r.kind === 'seasonOver') break;
     }
     const board = JSON.stringify(mod.cm.goldenBootTable(s, 12));
-    /* Round 1311: does the book decide this season (by the harness's own reading of the rule)? Then the
-       board and the boot must be the book's Goals board, and the reference engines' old race is not asked. */
+    /* The coverage rule still chooses which source supplies the legacy leaderboard. */
     const ownBook = mod.cm.leagueBoardsOf ? mod.cm.leagueBoardsOf(s) : null;
     const decided = Boolean(ownBook && decidesByHand(s, ownBook.input.book));
     const bookBoard = decided ? JSON.stringify(mod.boards.leaders(ownBook.input, 'goals', 12).map(m => [m.name, m.club, m.n])) : null;
     const fin = mod.cm.finishSeason(s);
-    return { faces, bookAtLoad, late, wantLate: Boolean(want?.next && !want.whole), board, boot: JSON.stringify(fin.summary.goldenBoot ?? null), decided, bookBoard, next: mod.cm.startNextSeason(fin.state) };
+    if (judge) judgeGoldenBoot(mod, save.name, s, fin, ownBook, 'oldsave');
+    return { faces, bookAtLoad, late, wantLate: Boolean(want?.next && !want.whole), board, decided, bookBoard, next: mod.cm.startNextSeason(fin.state) };
   });
   const saves = [
     { name: 'the committed save of Round 1052 (Sevilla)', raw: fs.readFileSync(path.join(ROOT, 'scripts/data/cmOldSave1052Fixture.json'), 'utf8'), viaLoad: true, seed: 0x7001 },
@@ -2393,16 +2411,10 @@ function onStream(seed, fn) {
       const firstOff = a.faces.findIndex((face, i) => face !== b.faces[i]);
       tick('oldsave', a.faces.length);
       if (a.faces.length !== b.faces.length || firstOff >= 0) fail('oldsave', `${save.name}: the save but its book differs from the ${refName} engine's from entry ${firstOff} of ${a.faces.length}`);
-      tick('oldsave', 2);
+      tick('oldsave');
       if (a.decided) {
-        /* Round 1311: a season the book decides (the parked save opens a whole book): the board is the book's. */
-        const top = JSON.parse(a.bookBoard)[0] ?? null;
         if (JSON.stringify(JSON.parse(a.board).map(e => [e.name, e.club, e.goals])) !== a.bookBoard) fail('oldsave', `${save.name}: on a season the book decides the golden boot board is not the book's Goals board`);
-        if (a.boot !== JSON.stringify(top ? { name: top[0], club: top[1], goals: top[2] } : null)) fail('oldsave', `${save.name}: on a season the book decides the summary's golden boot is not the Goals board's first`);
-      } else {
-        if (a.board !== b.board) fail('oldsave', `${save.name}: the golden boot board differs from the ${refName} engine's (a late book feeds no race)`);
-        if (a.boot !== b.boot) fail('oldsave', `${save.name}: the summary's golden boot differs from the ${refName} engine's`);
-      }
+      } else if (a.board !== b.board) fail('oldsave', `${save.name}: the golden boot board differs from the ${refName} engine's (a late book feeds no race)`);
       if (first) {
         tick('oldsave', 2);
         if (save.parked && a.late) fail('oldsave', `${save.name}: no league match had been played and the season was kept on a late book`);
@@ -2577,8 +2589,8 @@ function onStream(seed, fn) {
           tick('oldsave', 2);
           if (decided !== Boolean(got)) fail('oldsave', `${name}: closed on record ${share} in 100 (${decided ? 'at or over' : 'under'} the floor of ${AWARD_FLOOR_RULED}) and was ${got ? '' : 'not '}given awards from the book`);
           if (got && got.cov !== share) fail('oldsave', `${name}: its awards keep ${got.cov} in 100 on record, the book closed on ${share}`);
-          const boot = fin.summary.goldenBoot;
-          closings.push(`${name.split(',')[0]} closed on record ${share} in 100: ${got ? `awards from the book (top scorer ${got.boot?.[0]} ${got.boot?.[2]}, team ${got.xi ? 'of 11' : 'none'})` : `no awards from the book, the golden boot from the old race (${boot ? `${boot.name} ${boot.goals}` : 'nobody'})`}`);
+          const { decision } = judgeGoldenBoot(on, name, s, fin, on.cm.leagueBoardsOf(s), 'oldsave');
+          closings.push(`${name.split(',')[0]} closed on record ${share} in 100: Golden Boot ${decision.status}, ${got ? `other book awards (team ${got.xi ? 'of 11' : 'none'})` : 'no other book awards'}`);
         }
         carried += 1;
         if (bare.length) {

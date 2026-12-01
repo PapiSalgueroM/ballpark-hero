@@ -76,7 +76,7 @@ import {
 /* Round 1601: the season archive, pure and import free. */
 import { archiveCareerSeason } from '@/lib/clubManagerCareerLines';
 /* Round 1311: the league book's pure reader (the boards). It imports the book module and one type, never this file. */
-import { TEAMS_KEPT, bookDecides, bookShare, keepersOnRecord, leaders, seasonAwards, type BoardClub, type BoardDeparted, type BoardInput, type BoardMine, type SeasonAwards } from '@/lib/clubManagerLeagueBoards';
+import { TEAMS_KEPT, bookDecides, bookShare, isLeagueGoldenBootDecision, keepersOnRecord, leaders, leagueGoldenBoot, seasonAwards, type AwardMan, type BoardClub, type BoardDeparted, type BoardInput, type BoardMine, type LeagueGoldenBootDecision, type SeasonAwards } from '@/lib/clubManagerLeagueBoards';
 import { bornNear, compactWorldRoster, nearAges, plainCopy, recordWorldRosterTransfer, snapshotWorldRosterClub, worldRosterClub, worldRosterKey, worldRosterOwner, worldRosterView } from '@/lib/clubManagerWorldRoster';
 import type { WorldRosterContext, WorldRosterState } from '@/lib/clubManagerWorldRoster';
 import {
@@ -1300,6 +1300,65 @@ export function goldenBootTable(state: CareerState, limit = 12, boards: LeagueBo
   return rows
     .sort((a, b) => b.goals - a.goals || a.name.localeCompare(b.name))
     .slice(0, limit);
+}
+
+export type LeagueGoldenBoot = LeagueGoldenBootDecision | { status: 'provisional'; leader?: AwardMan; estimated: boolean };
+
+function leagueGoldenBootReviewOf(state: CareerState): SeasonRecord | undefined {
+  const leagueId = careerLeagueOf(state).id;
+  return state.history.find(row => row.season === state.season && (row.leagueId ? row.leagueId === leagueId : row.club === state.clubName));
+}
+
+function currentLeagueGoldenBootReview(state: CareerState): SeasonSummary | null {
+  return state.pendingSummary?.season === state.season && state.pendingSummary.club === state.clubName ? state.pendingSummary : null;
+}
+
+function regulationLeagueFinished(state: CareerState): boolean {
+  const entrants = new Set(state.leagueClubs);
+  const matches = 2 * (entrants.size - 1);
+  return matches > 0 && state.table.length === entrants.size && new Set(state.table.map(row => row.club)).size === entrants.size
+    && state.table.every(({ club, w, d, l }) => entrants.has(club) && [w, d, l].every(n => Number.isSafeInteger(n) && n >= 0) && w + d + l === matches)
+    && !state.calendar.slice(state.week).some(entry => entry.type === 'league');
+}
+
+function recordedLeagueGoldenBoot(state: CareerState): LeagueGoldenBootDecision | undefined {
+  const leagueId = careerLeagueOf(state).id;
+  const carried = Array.isArray(state.unreviewedLeagueGoldenBoot) ? state.unreviewedLeagueGoldenBoot : [];
+  const receipt = currentLeagueGoldenBootReview(state)?.leagueGoldenBoot ?? leagueGoldenBootReviewOf(state)?.leagueGoldenBoot
+    ?? carried.find(row => row?.season === state.season && row.leagueId === leagueId)?.award;
+  if (receipt === undefined || isLeagueGoldenBootDecision(receipt)) return receipt;
+  return { status: 'unconfirmed', reason: 'unreconciled' };
+}
+
+function settleLeagueGoldenBoot(state: CareerState, boards: LeagueBoards | null): LeagueGoldenBootDecision {
+  if (!regulationLeagueFinished(state)) return { status: 'unconfirmed', reason: 'season-incomplete' };
+  const managed = state.table.find(row => row.club === state.clubName);
+  return managed ? leagueGoldenBoot(boards?.input ?? null, { gf: managed.gf }) : { status: 'unconfirmed', reason: 'unreconciled' };
+}
+
+/** Only settled regulation fixtures can confirm this award. A preview can still show the leader. */
+export function leagueGoldenBootOf(state: CareerState, boards: LeagueBoards | null = leagueBoardsOf(state)): LeagueGoldenBoot {
+  const recorded = recordedLeagueGoldenBoot(state);
+  if (recorded) return recorded;
+  if (regulationLeagueFinished(state)) return settleLeagueGoldenBoot(state, boards);
+  const estimated = !boards || boards.from !== null;
+  if (estimated) {
+    const [top] = goldenBootTable(state, 1, boards);
+    return { status: 'provisional', estimated, ...(top && top.goals > 0 ? { leader: [top.name, top.club, top.goals, (top.gen ? 1 : 0) | (top.mine ? 2 : 0)] } : {}) };
+  }
+  const [top] = leaders(boards.input, 'goals', 1);
+  return { status: 'provisional', estimated, ...(top ? { leader: [top.name, top.club, top.n, (top.gen ? 1 : 0) | (top.mine ? 2 : 0)] } : {}) };
+}
+
+/** Preserve a completed league when the calendar is replaced without keeping its season review. */
+export function carryLeagueGoldenBoot(state: CareerState): CareerState['unreviewedLeagueGoldenBoot'] {
+  const carried = Array.isArray(state.unreviewedLeagueGoldenBoot) ? state.unreviewedLeagueGoldenBoot : undefined;
+  const leagueId = careerLeagueOf(state).id;
+  if (carried?.some(row => row?.season === state.season && row.leagueId === leagueId)) return carried;
+  const recorded = recordedLeagueGoldenBoot(state);
+  if (!recorded && (currentLeagueGoldenBootReview(state) || leagueGoldenBootReviewOf(state) || !regulationLeagueFinished(state))) return carried;
+  const award = recorded ?? settleLeagueGoldenBoot(state, leagueBoardsOf(state));
+  return [...(carried ?? []), { season: state.season, club: state.clubName, leagueId, award }];
 }
 
 export interface PotyLine {
@@ -2630,6 +2689,7 @@ export interface SeasonRecord {
    *  season the book decided. Kept on the record, so a manager who moves club takes his past winners
    *  with him (joinClubNow copies the history). An older record has none. */
   awards?: SeasonAwards;
+  leagueGoldenBoot?: LeagueGoldenBootDecision;
   uclScorerAward?: CupScorerWinner[];
   uelScorerAward?: SeasonSummary['uelScorerAward'];
   uelScorerClub?: string;
@@ -3313,6 +3373,7 @@ export interface SeasonSummary {
   objectives?: { label: string; hit: boolean }[];
   /** Round 165: the season's individual honours, from the award races. */
   goldenBoot?: { name: string; club: string; goals: number } | null;
+  leagueGoldenBoot?: LeagueGoldenBootDecision;
   playerOfSeason?: { name: string; club: string } | null;
   ballonDor?: { name: string; club: string } | null;
   ballonDorShortlist?: BallonDorCandidate[];
@@ -3414,6 +3475,8 @@ export interface CareerState {
   cupRound: CupState;
   cupDraw: Partial<Record<CupRound, string>>;
   domesticCupScorers?: CupScorerLedger;
+  /** League decisions carried through a season skip or an appointment after regulation play. */
+  unreviewedLeagueGoldenBoot?: { season: number; club: string; leagueId: string; award: LeagueGoldenBootDecision }[];
   pendingUclScorerAward?: { club: string; winners: CupScorerWinner[] };
   /** Confirmed Champions League awards from seasons with no league review. */
   unreviewedUclScorerAwards?: { season: number; club: string; winners: CupScorerWinner[] }[];
@@ -25987,10 +26050,15 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
   /* ----- Round 165: the individual honours settle with the season ----- */
   /* Round 1311: the league book's door, asked once for every honour below. Pure reads: nothing is drawn. */
   const bookBoards = leagueBoardsOf(state);
-  const bootTop = goldenBootTable(state, 1, bookBoards)[0] ?? null;
-  const goldenBoot = bootTop && bootTop.goals > 0
-    ? { name: bootTop.name, club: bootTop.club, goals: bootTop.goals }
-    : null;
+  const previousSummary = currentLeagueGoldenBootReview(state);
+  const reviewedLeague = leagueGoldenBootReviewOf(state);
+  const leagueAward = recordedLeagueGoldenBoot(state)
+    ?? (previousSummary || reviewedLeague ? undefined : settleLeagueGoldenBoot(state, bookBoards));
+  const exactBoot = leagueAward?.status === 'confirmed' && leagueAward.exact ? leagueAward.winner : undefined;
+  const legacyBoot = reviewedLeague?.awards?.boot;
+  const boot = leagueAward ? exactBoot : legacyBoot;
+  const goldenBoot = !leagueAward && previousSummary ? previousSummary.goldenBoot ?? null
+    : boot ? { name: boot[0], club: boot[1], goals: boot[2] } : null;
   const potyTop = playerOfSeasonRace(state, 1, bookBoards)[0] ?? null;
   const playerOfSeason = potyTop && potyTop.goals > 0
     ? { name: potyTop.name, club: potyTop.club }
@@ -26003,7 +26071,12 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
   /* Round 1311: the top scorer, most assists and most clean sheets of the league, from the book. Only on
      a season the book decides; any other season writes nothing new, so its summary and its record are
      exactly what they were before the book was read. */
-  const awards = bookBoards ? seasonAwards(bookBoards.input) : null;
+  const awards = previousSummary ? previousSummary.awards : reviewedLeague ? reviewedLeague.awards
+    : bookBoards ? seasonAwards(bookBoards.input) : null;
+  if (awards && leagueAward) {
+    delete awards.boot;
+    if (exactBoot) awards.boot = exactBoot;
+  }
   const reviewed = state.history.find(row => row.season === state.season);
   const uclScorerAward = reviewed?.uclScorerAward ?? state.pendingUclScorerAward?.winners
     ?? completedChampionsLeagueScorerAward(state);
@@ -26047,6 +26120,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
     seasonScoreParts: seasonScoreParts(state),
     objectives: objectiveResults,
     goldenBoot,
+    ...(leagueAward ? { leagueGoldenBoot: leagueAward } : {}),
     playerOfSeason,
     ballonDor,
     ...(shortlist.length ? { ballonDorShortlist: shortlist } : {}),
@@ -26074,6 +26148,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
     }),
     { season: state.season, club: state.clubName, position, points: myRow.pts, trophies: seasonTrophies,
       leagueId: careerLeagueOf(state).id, leagueSize: table.length,
+      ...(leagueAward ? { leagueGoldenBoot: leagueAward } : {}),
       ...(ballonDor ? { ballonDor, ballonDorShortlist: shortlist } : {}),
       ...(leagueCoachAward ? { leagueCoachAward } : {}),
       ...(clubSeasonAward ? { clubSeasonAward } : {}),
@@ -26553,6 +26628,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     closeSeniorSeason(career);
   }
   const reviewedThisSeason = career.history.some(row => row.season === career.season);
+  const unreviewedLeagueGoldenBoot = leagueGoldenBootReviewOf(career) ? career.unreviewedLeagueGoldenBoot : carryLeagueGoldenBoot(career);
   const unreviewedUclAward = !reviewedThisSeason
     && !career.unreviewedUclScorerAwards?.some(row => row.season === career.season)
     ? career.pendingUclScorerAward?.winners ?? completedChampionsLeagueScorerAward(career) : undefined;
@@ -26994,6 +27070,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     cupBracket: undefined,
     domesticCupScorers: undefined,
     uclScorers: undefined,
+    ...(unreviewedLeagueGoldenBoot ? { unreviewedLeagueGoldenBoot } : {}),
     pendingUclScorerAward: undefined,
     ...(unreviewedUclAward?.length ? { unreviewedUclScorerAwards: [
       ...(career.unreviewedUclScorerAwards ?? []),

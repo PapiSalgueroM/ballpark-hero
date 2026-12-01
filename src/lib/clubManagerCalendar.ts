@@ -30,7 +30,7 @@ import {
   cupProgressRank, uclProgressRank, objectiveStatuses, openObjectives, seasonScoreLeaguePoints,
   /* Round 783: the mid season takeover an accepted application walks into. */
   startCareer, interimManagerName, refreshWorldRoster, worldSeedOf, livingWorldOf, customExitUclField, SAVE_CAPS,
-  completedChampionsLeagueScorerAward, completedDomesticScorerAward, completedEuropaScorerAward,
+  carryLeagueGoldenBoot, completedChampionsLeagueScorerAward, completedDomesticScorerAward, completedEuropaScorerAward,
   clubAvailableInCareer, careerHasKLeagueWorld, careerScopedLeagueId, promotionAppointmentHeld, promotionEntryLabel,
   /* Round 1335: the old season rules' switch, read by both handovers. */
   legacySeason,
@@ -1040,6 +1040,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
   const club = open.club;
   if (!clubAvailableInCareer(career, club)) return null;
   const from = career.clubName;
+  const unreviewedLeagueGoldenBoot = carryLeagueGoldenBoot(career);
   const uclWinners = completedChampionsLeagueScorerAward(career);
   const pendingUclScorerAward = career.pendingUclScorerAward ?? (uclWinners?.length ? { club: from, winners: uclWinners } : undefined);
   const award = completedDomesticScorerAward(career);
@@ -1132,6 +1133,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
     eraId: career.eraId,
     trophies: career.trophies,
     history: career.history,
+    ...(unreviewedLeagueGoldenBoot ? { unreviewedLeagueGoldenBoot } : {}),
     uclScorers: undefined,
     pendingUclScorerAward,
     pendingUelScorerAward: completedEuropaScorerAward(career),
