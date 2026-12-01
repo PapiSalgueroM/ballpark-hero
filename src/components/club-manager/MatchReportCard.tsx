@@ -18,6 +18,7 @@ import { FlankPlayReview } from '@/components/club-manager/FlankPlayReview';
 import { RehearsedCornerReview } from './RehearsedCornerReview';
 import { DefensiveCornerReview } from './DefensiveCornerReview';
 import { DismissalPlanReport } from './DismissalPlanReport';
+import { FitnessBenchReport } from './FitnessBenchReport';
 import { ReturnPressReview } from './ReturnPressReview';
 import { PhaseShapeReview } from './PhaseShapeReview';
 import { AnalystReport } from './AnalystDesk';
@@ -505,6 +506,7 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
 
         {detail && (detail.dismissalReceipt || detail.dismissalPlan) && <DismissalPlanReport receipt={detail.dismissalReceipt}
           sentOff={detail.cards.some(card => card.kind === 'red')} />}
+        {detail?.fitnessBenchReceipt !== undefined && <FitnessBenchReport receipt={detail.fitnessBenchReceipt} />}
 
         {r.trophyWon && (
           <div className="mt-4 py-2.5 px-3 rounded-xl bg-gold/10 border border-gold/40 text-gold font-bold text-sm">

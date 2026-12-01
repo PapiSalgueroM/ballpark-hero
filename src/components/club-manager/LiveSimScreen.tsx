@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { Pause, Play, FastForward, Users, ArrowLeft, ArrowLeftRight, Gauge, X } from 'lucide-react';
 import {
   FORMATIONS, MENTALITIES, slotPosition, pitchLineOf, resolveXI, extraTimeCall,
-  liveStatsAt, myOnPitchAt, oppOnPitchAt, benchFor, changeRoom, liveGoneIds, savedLiveMinutePlus, dismissalTrigger,
+  liveStatsAt, myOnPitchAt, oppOnPitchAt, benchFor, changeRoom, liveGoneIds, savedLiveMinutePlus, dismissalTrigger, fitnessBenchTrigger,
 } from '@/lib/clubManager';
 import { liveFeed, liveShapeAt, squadNumbers } from '@/lib/clubManagerLivePresentation';
 import { validShirtNumber } from '@/lib/clubManagerShirtNumbers';
@@ -44,6 +44,7 @@ import { PhaseShapeReview } from './PhaseShapeReview';
 import { RehearsedCornerReview } from './RehearsedCornerReview';
 import { DefensiveCornerReview } from './DefensiveCornerReview';
 import { DismissalPrompt } from './DismissalPrompt';
+import { FitnessBenchPrompt } from './FitnessBenchPrompt';
 
 /**
  * Round 158: the Live Sim. His words, the ones he said to really pay
@@ -155,6 +156,7 @@ interface LiveSimScreenProps {
    *  the last change. Never called on a tick. */
   onMark: (minute: number, plus?: number) => void;
   onDismissal?: (minute: number, plus: number | undefined, action: 'apply' | 'keep') => boolean;
+  onFitnessBench?: (minute: number, action: 'apply' | 'keep') => boolean;
 }
 
 const SPEEDS = [0.5, 1, 2, 4] as const;
@@ -634,14 +636,16 @@ function LiveStats({ stats, counts, clubName, opponent, mineFirst }: { stats: Ma
 }
 
 export function LiveSimScreen({
-  career, live, report, clubColor, positionNotice, onSub, onShape, onTalk, onSecondHalf, onExit, onStartSecondHalf, onStartExtraTime, onChange, onMark, onPenaltyMode, onDismissal,
+  career, live, report, clubColor, positionNotice, onSub, onShape, onTalk, onSecondHalf, onExit, onStartSecondHalf, onStartExtraTime, onChange, onMark, onPenaltyMode, onDismissal, onFitnessBench,
 }: LiveSimScreenProps) {
   /* The clock and the stage come off the save, so a match closed at the 30th
      minute opens again at the 30th. No randomness in here. */
   const [stage, setStage] = useState<Stage>(() => initialStage(career, live, report));
   const [dismissalError, setDismissalError] = useState(false);
   const dismissalAttempt = useRef<string | null>(null);
-  const skipAfterDismissal = useRef(false);
+  const [fitnessError, setFitnessError] = useState(false);
+  const fitnessAttempt = useRef<number | null>(null);
+  const skipPastDecision = useRef(false);
   const [clock, setClock] = useState<number>(() => report ? report.detail?.et?.to ?? 90
     : (live?.minute ?? 0) + (stage === 'interval' ? 0 : savedLiveMinutePlus(live) ?? 0));
   const clockRef = useRef<{ minute: number; plus?: number }>({ minute: live?.minute ?? 0 });
@@ -760,9 +764,16 @@ export function LiveSimScreen({
   const dismissalRed = running && dismissalPlan && onDismissal ? dismissalTrigger(career, stageEnd, board) : null;
   const dismissalAt = dismissalRed ? dismissalRed.minute + (dismissalRed.plus ?? 0) : null;
   const dismissalPlus = dismissalRed?.plus ?? (dismissalRed?.minute === stageEnd && board > 0 ? 0 : undefined);
-  const dismissalReached = dismissalAt !== null && clock >= dismissalAt;
-  const dismissalReady = dismissalReached && !reviewEvent && !stopped;
+  const fitnessPlan = live?.fitnessBenchPlan;
+  const fitnessTrigger = stage === 'second' && fitnessPlan && onFitnessBench ? fitnessBenchTrigger(career) : null;
+  const fitnessFirst = !!fitnessTrigger && (dismissalAt === null || fitnessTrigger.minute < dismissalAt);
+  const decisionAt = fitnessFirst ? fitnessTrigger!.minute : dismissalAt;
+  const decisionReached = decisionAt !== null && clock >= decisionAt;
+  const decisionReady = decisionReached && !reviewEvent && !stopped;
+  const dismissalReady = decisionReady && !fitnessFirst;
+  const fitnessReady = decisionReady && fitnessFirst;
   const showDismissalPrompt = dismissalReady && (dismissalPlan?.decision === 'ask' || dismissalError);
+  const showFitnessPrompt = fitnessReady && (fitnessPlan?.decision === 'ask' || fitnessError);
 
   useEffect(() => {
     if (!dismissalReady || !dismissalRed || !dismissalPlan || !onDismissal || collapsed) return;
@@ -772,10 +783,18 @@ export function LiveSimScreen({
     if (dismissalPlan.decision === 'ask') onMark(dismissalRed.minute, dismissalPlus);
     else if (!onDismissal(dismissalRed.minute, dismissalPlus, 'apply')) setDismissalError(true);
   }, [dismissalReady, dismissalRed, dismissalPlan, dismissalPlus, onDismissal, collapsed, onMark]);
+  useEffect(() => {
+    if (!fitnessReady || !fitnessTrigger || !fitnessPlan || !onFitnessBench || collapsed) return;
+    const at = fitnessTrigger.minute;
+    if (fitnessAttempt.current === at) return;
+    fitnessAttempt.current = at;
+    if (fitnessPlan.decision === 'ask') onMark(at);
+    else if (!onFitnessBench(at, 'apply')) setFitnessError(true);
+  }, [fitnessReady, fitnessTrigger, fitnessPlan, onFitnessBench, collapsed, onMark]);
   /* Round 670 review: no change while the engine is answering at 90. */
   /* Round 1302: nor during a stoppage, nor once the clock is at the whistle (it can stand there for a moment now,
      while a ruled out goal the whistle waits for is played and reviewed: the period is over for changes). */
-  const canChange = running && !finished && !dismissalReached && !reviewEvent && !stopped && clock < stageStop && !(stage === 'second' && askedAt90) && !!liveNow;
+  const canChange = running && !finished && !decisionReached && !reviewEvent && !stopped && clock < stageStop && !(stage === 'second' && askedAt90) && !!liveNow;
 
   /* ---- the truth this walk goes through ---- */
   const feed: LiveFeedEvent[] = useMemo(() => (liveNow ? liveFeed(liveNow) : []), [liveNow]);
@@ -899,8 +918,8 @@ export function LiveSimScreen({
 
   /* ---- the clock: BASE_RATE sim minutes per real second, times speed ---- */
   useEffect(() => {
-    if (clockPaused || dismissalReached || !running || finished || reviewEvent || stopped) { lastTs.current = null; return; }
-    const cap = dismissalAt === null ? stageStop : Math.min(stageStop, dismissalAt);
+    if (clockPaused || decisionReached || !running || finished || reviewEvent || stopped) { lastTs.current = null; return; }
+    const cap = decisionAt === null ? stageStop : Math.min(stageStop, decisionAt);
     const step = (ts: number) => {
       if (lastTs.current === null) lastTs.current = ts;
       const dt = Math.min(0.25, (ts - lastTs.current) / 1000);
@@ -912,7 +931,7 @@ export function LiveSimScreen({
     };
     rafRef.current = requestAnimationFrame(step);
     return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
-  }, [clockPaused, dismissalReached, dismissalAt, running, finished, stage, speed, stageStop, reviewEvent, stopped]);
+  }, [clockPaused, decisionReached, decisionAt, running, finished, stage, speed, stageStop, reviewEvent, stopped]);
   /* Round 1302: the stoppage's own clock. It runs at the match's pace while the match clock stands still, stops
      where the ball is in the net (the card opens there) and never passes it, so a slow frame cannot carry the
      action past its own end. Pause holds it like everything else. */
@@ -972,7 +991,7 @@ export function LiveSimScreen({
      Round 781: at the end of each period's board, not on its last minute.
      Round 1302: and not while a ruled out goal of the period is still to be played and reviewed (the stoppage). */
   useEffect(() => {
-    if (whistleHeld.current || dismissalReached) return;
+    if (whistleHeld.current || decisionReached) return;
     if (stage === 'first' && clock >= stageStop) {
       setClock(45);
       setStage('interval');
@@ -1027,7 +1046,7 @@ export function LiveSimScreen({
       onSecondHalf();
     }
     // settledReviews and stopped are here for the whistle that waited: it goes when the review that held it is over.
-  }, [clock, stage, stageStop, board, askedAt90, liveNow, career, onSecondHalf, onStartExtraTime, onMark, settledReviews, stopped, dismissalReached]);
+  }, [clock, stage, stageStop, board, askedAt90, liveNow, career, onSecondHalf, onStartExtraTime, onMark, settledReviews, stopped, decisionReached]);
 
   /* Where the clock stands goes to the save when the page is hidden or
      leaves (a tab switch, the app going to the background, a reload), never
@@ -1670,24 +1689,25 @@ export function LiveSimScreen({
   };
 
   useEffect(() => {
-    if (!running || !skipAfterDismissal.current || dismissalAt !== null || collapsed) return;
-    skipAfterDismissal.current = false;
-    skipTo(stageStop);
+    if (!running || !skipPastDecision.current || decisionReached || collapsed) return;
+    if (decisionAt === null) skipPastDecision.current = false;
+    skipTo(decisionAt ?? stageStop);
     // Continue a requested skip against the newly settled event list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running, dismissalAt, collapsed, stageStop]);
+  }, [running, decisionAt, decisionReached, collapsed, stageStop]);
 
   const requestSkip = () => {
-    if (dismissalAt === null) skipTo(stageStop);
-    else {
-      skipAfterDismissal.current = true;
-      skipTo(dismissalAt);
-    }
+    skipPastDecision.current = decisionAt !== null;
+    skipTo(decisionAt ?? stageStop);
   };
 
   const chooseDismissal = (action: 'apply' | 'keep') => {
     if (!dismissalRed || !onDismissal) return;
     setDismissalError(!onDismissal(dismissalRed.minute, dismissalPlus, action));
+  };
+  const chooseFitnessBench = (action: 'apply' | 'keep') => {
+    if (!fitnessTrigger || !onFitnessBench) return;
+    setFitnessError(!onFitnessBench(fitnessTrigger.minute, action));
   };
 
   /* ---- the interval: the real dressing room, embedded ---- */
@@ -1752,7 +1772,7 @@ export function LiveSimScreen({
   /* ---- match mode's own bits (Round 1101) ---- */
   const tacticsInStrip = running && !finished && !!liveNow;
   const kicksUp = panel === 'kicks' && stage === 'done' && !!report?.shootout;
-  const sidePanel: Panel | 'change' | 'dismissal' | null = dismissalReady ? 'dismissal'
+  const sidePanel: Panel | 'change' | 'dismissal' | 'fitness' | null = dismissalReady ? 'dismissal' : fitnessReady ? 'fitness'
     : sheetOpen ? 'change' : panel === 'kicks' ? (kicksUp ? 'kicks' : null) : panel;
   /* The label rules read the pitch as the eyes do: on its side, across is along. */
   const drawn = [...motion.mine, ...motion.theirs].map(p => (sideways ? { key: p.key, x: 100 - p.y, y: p.x } : p));
@@ -2121,11 +2141,11 @@ export function LiveSimScreen({
               <div data-cm-live-controls="1" className="cm-controls">
                 <button
                   onClick={() => setPaused(p => !p)}
-                  disabled={stage === 'done' || finished || dismissalReached || sheetOpen || sidePanel === 'tactics'}
-                  aria-label={clockPaused || dismissalReached ? 'Resume' : 'Pause'}
+                  disabled={stage === 'done' || finished || decisionReached || sheetOpen || sidePanel === 'tactics'}
+                  aria-label={clockPaused || decisionReached ? 'Resume' : 'Pause'}
                   className="rounded-lg border border-border bg-card text-foreground hover:border-primary/60 transition-colors disabled:opacity-40 inline-flex items-center justify-center"
                 >
-                  {clockPaused || dismissalReached ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+                  {clockPaused || decisionReached ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
                 </button>
                 {SPEEDS.map(s => (
                   <button
@@ -2159,7 +2179,7 @@ export function LiveSimScreen({
                   </button>
                 ) : finished ? null : (
                   <button
-                    disabled={sidePanel === 'tactics' || dismissalReached}
+                    disabled={sidePanel === 'tactics' || decisionReached}
                     onClick={requestSkip}
                     className="rounded-lg border border-border bg-card text-[11px] leading-tight font-bold text-foreground hover:border-primary/60 transition-colors inline-flex flex-col items-center justify-center"
                   >
@@ -2180,6 +2200,10 @@ export function LiveSimScreen({
                 <DismissalPrompt career={career} plan={dismissalPlan} red={dismissalRed}
                   onApply={() => chooseDismissal('apply')} onStandDown={() => chooseDismissal('keep')} />
               </> : <p role="status" className="rounded-lg border border-border bg-card p-3 text-sm">Applying the red-card response.</p>)}
+              {sidePanel === 'fitness' && fitnessTrigger && (showFitnessPrompt ? <>
+                {fitnessError && <p role="alert" className="text-xs text-destructive">Your decision could not be saved. Try again from this screen.</p>}
+                <FitnessBenchPrompt trigger={fitnessTrigger} onApply={() => chooseFitnessBench('apply')} onKeep={() => chooseFitnessBench('keep')} />
+              </> : <p role="status" className="rounded-lg border border-border bg-card p-3 text-sm">Checking the fitness substitution.</p>)}
               {(sidePanel === 'stats' || sidePanel === 'squad' || sidePanel === 'kicks' || sidePanel === 'tactics') && (
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-foreground">
