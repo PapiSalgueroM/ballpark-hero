@@ -9,7 +9,7 @@ import { serveClubSuspension } from '@/lib/soccerDiscipline';
 import { cancelReducedRole, queueReducedRole, reducedRoleSwing, settleReducedRole, type ReducedRolePlan, type ReducedRoleResult } from './soccerCareerRole';
 import { personalGoalMilestoneNews } from './soccerCareerMilestone';
 import { soccerExtensionQuote, soccerTransferTerms, soccerWageDemand } from '@/lib/soccerCareerContracts';
-import { programmeEffects, prepareSoccerProgramme, settleSoccerProgramme, interruptSoccerProgramme, completeProgrammeLoanBuy, programmePromiseBroken } from './soccerCareerProgramme';
+import { programmeEffects, prepareSoccerProgramme, settleSoccerProgramme, interruptSoccerProgramme, completeProgrammeLoanBuy, programmePromiseBroken, closeCoachPromiseRepair } from './soccerCareerProgramme';
 import { canAcceptLoyaltyOffer, loyaltySigningWage, commitLoyaltySigning, settleLoyaltySeason, closeLoyaltyForRetirement, closeLoyaltyForExpiry, clearLoyaltyChoice, repairLoyalty, loyaltyUncutWage, followLoyaltyWage, endLoyaltyCut, type SoccerLoyaltyState } from './soccerCareerLoyalty';
 import type { SoccerProgrammeState, SoccerProgrammeReceipt } from './soccerCareerProgramme';
 import { announceSoccerFarewell, farewellSeasonComplete, readSoccerFarewell, type SoccerFarewellPlan } from './soccerCareerFarewell';
@@ -4691,6 +4691,7 @@ export function acceptLoan(prev: CareerState, offer: ContractOffer): CareerState
     delete s.seasonAmbition;
     delete s.seasonPreparation;
     Object.assign(s, endCareerMentorForMove(s, s.currentClub));
+    closeCoachPromiseRepair(s, 'club-changed');
   }
   s.currentClubTier = offer.club.tier; s.currentClubColor = offer.club.color; s.currentLeague = offer.club.league;
   s.phase = "playing"; s.pendingOffers = []; s.transferSituation = null; s.pendingLoanOffers = null;
@@ -4718,6 +4719,7 @@ function returnFromLoan(s: CareerState, clubs: ClubData[], year: number): void {
   s.currentClubColor = back.parentColor;
   s.loan = null;
   Object.assign(s, endCareerMentorForMove(s, s.currentClub));
+  closeCoachPromiseRepair(s, 'club-changed');
   prepareLeagueWorld(s, clubs, year + 1);
   const backSeasons = s.seasons.filter(row => row.club === back.parentClub && row.type === "playing").length;
   const nextHere = projectLeagueApps(s.overall, s.currentClubTier, back.parentClub, backSeasons, { league: s.currentLeague, year: year + 1 });
@@ -5242,6 +5244,7 @@ export function acceptOffer(prev: CareerState, offer: ContractOffer, clubDirecte
     delete s.seasonAmbition;
     delete s.seasonPreparation;
     Object.assign(s, endCareerMentorForMove(s, s.currentClub));
+    closeCoachPromiseRepair(s, 'club-changed');
   }
   s.currentClubTier = offer.club.tier; s.currentClubColor = offer.club.color; s.currentLeague = offer.club.league;
   s.contractYearsLeft = offer.contractYears;
@@ -5697,6 +5700,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
   // Forced retirement: overall below 50 at 33+, OR absolute max age 45
   if ((s.overall < 50 && s.age >= 33) || s.age >= 45) {
     s.retired = true;
+    closeCoachPromiseRepair(s, 'retired');
     delete s.seasonAmbition;
     delete s.seasonPreparation;
     Object.assign(s, endCareerMentorForRetirement(s));
@@ -9293,6 +9297,7 @@ export function manualRetire(prev: CareerState): CareerState {
     s.events = [...s.events, `🔙 The loan ends. You return to ${back.parentClub} before retiring.`];
   }
   s.retired = true;
+  closeCoachPromiseRepair(s, 'retired');
   s.events = [...s.events, "👋 Announced retirement from professional football"];
   endClubCaptaincy(s, "retirement");
   if (s.rival) s.rivalrySummary = generateRivalrySummary(s);
@@ -9405,6 +9410,7 @@ export function acceptRetirementSuggestion(prev: CareerState): CareerState {
   Object.assign(s, closeLoyaltyForRetirement(s));
   cancelReducedRole(s);
   s.retired = true;
+  closeCoachPromiseRepair(s, 'retired');
   s.events = [...s.events, "👋 Announced retirement from professional football"];
   const lastYear = s.seasons[s.seasons.length - 1].year;
   s.seasons = [...s.seasons, {

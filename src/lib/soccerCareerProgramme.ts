@@ -1,6 +1,33 @@
 import type { CareerState, SeasonRecord, ClubData, ContractOffer } from './soccerCareerEngine';
 import { agentWageMult } from './soccerCareerLife';
+import { readTransferBrief } from './soccerCareerTransferBrief';
 import { chooseLoyalty, quoteLoyalty, readLoyalty, closeLoyaltyForEmployer, loyaltyForfeitEuros } from './soccerCareerLoyalty';
+
+const COACH_REPAIR_ORIGINAL = 26;
+const COACH_REPAIR_TARGET = 18;
+export const COACH_REPAIR_SELECTION_PERCENT = 8;
+
+type CoachRepairReason = 'injury' | 'suspension' | 'missing-evidence' | 'interrupted' | 'club-changed' | 'retired';
+type CoachRepairStatus = 'agreed' | 'repaired' | 'missed' | 'excused';
+
+interface CoachPromiseRepair {
+  version: 1;
+  id: string;
+  club: string;
+  previousYear: number;
+  reviewYear: number;
+  originalTarget: typeof COACH_REPAIR_ORIGINAL;
+  originalAppearances: number;
+  revisedTarget: typeof COACH_REPAIR_TARGET;
+  reviewAppearances: number | null;
+  status: CoachRepairStatus;
+  reason?: CoachRepairReason;
+}
+
+export interface CoachPromiseRepairView extends Omit<CoachPromiseRepair, 'status' | 'version'> {
+  status: 'available' | CoachRepairStatus;
+  waivesTransferGuarantee: boolean;
+}
 
 export type ProgrammeId = 'tactics' | 'position' | 'set_pieces' | 'promise' | 'negotiation' | 'bonuses' | 'adaptation' | 'fitness' | 'captain' | 'loan' | 'loyalty';
 export interface SoccerProgrammeReceipt {
@@ -14,11 +41,13 @@ export interface SoccerProgrammeReceipt {
   freeKickGoals: number;
   secondaryPosition: string | null;
   promise: 'met' | 'broken' | 'excused' | null;
+  coachRepair?: CoachPromiseRepair;
 }
 export interface SoccerProgrammeState {
   version: 1;
   plan?: { year: number; club: string; choices: Partial<Record<ProgrammeId, string>>; bonusEuros?: number };
   receipts: SoccerProgrammeReceipt[];
+  coachRepair?: CoachPromiseRepair;
   secondaryTraining?: { club: string; from: string; target: string; year: number; seasons: number };
   secondaryPosition?: { club: string; primary: string; position: string };
   negotiated?: { year: number; club: string; mode: string; accepted: boolean }[];
@@ -80,6 +109,161 @@ function planOf(career: CareerState) {
   const plan = stateOf(career)?.plan;
   return plan && plan.year === nextProgrammeYear(career) && plan.club === career.currentClub && plan.choices && typeof plan.choices === 'object' ? plan : null;
 }
+function repairId(club: string, previousYear: number) {
+  return 'coach-repair:' + previousYear + ':' + club;
+}
+
+function readCoachRepair(raw: unknown): CoachPromiseRepair | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const row = raw as CoachPromiseRepair;
+  if (row.version !== 1 || !text(row.club) || !count(row.previousYear) || !count(row.reviewYear)
+    || row.reviewYear !== row.previousYear + 1 || row.id !== repairId(row.club, row.previousYear)
+    || row.originalTarget !== COACH_REPAIR_ORIGINAL || !count(row.originalAppearances) || row.originalAppearances >= COACH_REPAIR_ORIGINAL
+    || row.revisedTarget !== COACH_REPAIR_TARGET || (row.reviewAppearances !== null && !count(row.reviewAppearances))
+    || Object.keys(row).length !== (row.reason === undefined ? 10 : 11)) return null;
+  if (row.status === 'agreed') return row.reason === undefined && row.reviewAppearances === null ? row : null;
+  if (row.status === 'repaired') return row.reason === undefined && row.reviewAppearances !== null && row.reviewAppearances >= COACH_REPAIR_TARGET ? row : null;
+  if (row.status === 'missed') return row.reason === undefined && row.reviewAppearances !== null && row.reviewAppearances < COACH_REPAIR_TARGET ? row : null;
+  return row.status === 'excused' && row.reason !== undefined
+    && ['injury', 'suspension', 'missing-evidence', 'interrupted', 'club-changed', 'retired'].includes(row.reason)
+    && (row.reviewAppearances === null || row.reviewAppearances < COACH_REPAIR_TARGET) ? row : null;
+}
+
+function verifiedMissedStarterPromise(career: CareerState, club: string, year: number): SeasonRecord | null {
+  const seasons = career.seasons.filter(row => row.year === year);
+  const receipts = stateOf(career)?.receipts.filter(row => row.year === year && row.club === club);
+  const season = seasons[0], receipt = receipts?.[0], report = season?.programme;
+  if (seasons.length !== 1 || receipts?.length !== 1 || season.club !== club || season.type !== 'playing'
+    || !leagueAppsKnown(season) || season.apps === 0 || season.leagueApps! >= COACH_REPAIR_ORIGINAL || season.injury || season.injurySevere
+    || (season.suspensionMatches !== undefined && season.suspensionMatches !== 0)
+    || !receipt || receipt.status !== 'completed' || receipt.promise !== 'broken' || receipt.choices.promise !== 'starter' || receipt.coachRepair
+    || report?.club !== club || report.year !== year || report.status !== 'completed' || report.promise !== 'broken'
+    || report.choices?.promise !== 'starter' || report.coachRepair) return null;
+  return season;
+}
+
+function availableCoachRepair(career: CareerState): CoachPromiseRepair | null {
+  const window = career.transferSituation;
+  if (career.phase !== 'transfer_window' || career.retired || career.loan || !count(career.contractYearsLeft) || career.contractYearsLeft < 1
+    || !window || (window.type !== 'no_interest' && !((window.type === 'one_offer' || window.type === 'dream_club')
+      && window.offer && validOffer(window.offer)))) return null;
+  if (career.transferBrief !== undefined) {
+    const brief = readTransferBrief(career);
+    if (!brief || brief.result) return null;
+  }
+  const year = nextProgrammeYear(career), state = stateOf(career), last = state?.receipts[state.receipts.length - 1];
+  if (year === null || !state || !last || last.year !== year - 1 || last.club !== career.currentClub
+    || last.promise !== 'broken' || last.choices.promise !== 'starter' || (state.plan && !planOf(career))) return null;
+  if (state.coachRepair !== undefined) {
+    const existing = readCoachRepair(state.coachRepair);
+    if (!existing || existing.status === 'agreed' || existing.id === repairId(career.currentClub, year - 1)) return null;
+  }
+  const season = verifiedMissedStarterPromise(career, career.currentClub, year - 1);
+  if (!season) return null;
+  return { version: 1, id: repairId(career.currentClub, season.year), club: career.currentClub, previousYear: season.year,
+    reviewYear: year, originalTarget: COACH_REPAIR_ORIGINAL, originalAppearances: season.leagueApps!,
+    revisedTarget: COACH_REPAIR_TARGET, reviewAppearances: null, status: 'agreed' };
+}
+
+function verifiedCoachRepair(career: CareerState): CoachPromiseRepair | null {
+  const row = readCoachRepair(stateOf(career)?.coachRepair);
+  if (!row) return null;
+  const original = verifiedMissedStarterPromise(career, row.club, row.previousYear);
+  return original?.leagueApps === row.originalAppearances ? row : null;
+}
+
+function activeCoachRepair(career: CareerState, reviewYear = nextProgrammeYear(career)): CoachPromiseRepair | null {
+  if (career.programme?.coachRepair?.status !== 'agreed' || career.retired || career.loan) return null;
+  const row = verifiedCoachRepair(career), plan = career.programme.plan;
+  return row?.status === 'agreed' && row.club === career.currentClub && row.reviewYear === reviewYear
+    && plan?.club === row.club && plan.year === row.reviewYear && !plan.choices.promise ? row : null;
+}
+
+function judgeCoachRepair(row: CoachPromiseRepair, season: SeasonRecord, interrupted = false): CoachPromiseRepair {
+  const recorded = leagueAppsKnown(season) ? season.leagueApps! : null;
+  const review = { ...row, reviewAppearances: recorded };
+  if (!interrupted && recorded !== null && recorded >= COACH_REPAIR_TARGET) return { ...review, status: 'repaired' };
+  const reason = interrupted ? 'interrupted' : season.injury || season.injurySevere ? 'injury'
+    : count(season.suspensionMatches) && season.suspensionMatches > 0 ? 'suspension'
+    : season.apps === 0 ? 'interrupted' : recorded === null ? 'missing-evidence' : null;
+  return reason ? { ...review, status: 'excused', reason } : { ...review, status: 'missed' };
+}
+
+function coachRepairPromise(status: CoachRepairStatus): SoccerProgrammeReceipt['promise'] {
+  return status === 'repaired' ? 'met' : status === 'missed' ? 'broken' : 'excused';
+}
+
+function verifiedCoachRepairOutcome(career: CareerState, row: CoachPromiseRepair): boolean {
+  if (row.reason === 'retired') return row.reviewAppearances === null && career.retired;
+  if (row.reason === 'club-changed') return row.reviewAppearances === null && (career.currentClub !== row.club
+    || career.seasons.some(season => season.year >= row.reviewYear && season.club !== row.club
+      && season.type === 'playing' && season.apps > 0));
+  const seasons = career.seasons.filter(season => season.year === row.reviewYear);
+  const season = seasons[0];
+  const reports = stateOf(career)?.receipts.filter(receipt => receipt.year === row.reviewYear && receipt.club === row.club);
+  const receipt = reports?.[0];
+  const story = readCoachRepair(season?.programme?.coachRepair);
+  const proof = readCoachRepair(receipt?.coachRepair);
+  if (seasons.length !== 1 || reports?.length !== 1 || !story || !proof || story.id !== row.id || proof.id !== row.id
+    || season.type !== 'playing' || !count(season.apps) || season.programme?.club !== row.club) return false;
+  const interrupted = season.club !== row.club;
+  if (interrupted && (!['BANNED', 'BANNED (PED)', 'PRISON', 'CONVICTED'].includes(season.club) || season.apps !== 0)) return false;
+  const { reason: _reason, ...base } = row;
+  const expected = judgeCoachRepair(base, season, interrupted);
+  const promise = coachRepairPromise(expected.status);
+  return receipt?.promise === promise && season.programme?.promise === promise
+    && !receipt.choices.promise && !season.programme.choices?.promise
+    && [row, story, proof].every(held => held.originalAppearances === row.originalAppearances
+      && held.status === expected.status && held.reason === expected.reason && held.reviewAppearances === expected.reviewAppearances);
+}
+
+export function coachPromiseRepairView(career: CareerState): CoachPromiseRepairView | null {
+  const offer = availableCoachRepair(career);
+  if (offer) {
+    const { version, status, ...view } = offer;
+    return { ...view, status: 'available', waivesTransferGuarantee: false };
+  }
+  const row = verifiedCoachRepair(career);
+  if (!row || (row.status === 'agreed' ? !activeCoachRepair(career) : !verifiedCoachRepairOutcome(career, row))) return null;
+  const { version, ...view } = row;
+  return { ...view, waivesTransferGuarantee: row.status === 'agreed' && career.phase === 'transfer_window' };
+}
+
+export function acceptCoachPromiseRepair(career: CareerState): CareerState {
+  const offer = availableCoachRepair(career);
+  if (!offer) return career;
+  const state = stateOf(career)!;
+  const old = planOf(career);
+  const { promise, ...choices } = old?.choices ?? {};
+  return { ...career, programme: { ...state, coachRepair: offer,
+    plan: { ...old, year: offer.reviewYear, club: offer.club, choices } } };
+}
+
+export function closeCoachPromiseRepair(career: CareerState, reason: 'club-changed' | 'retired'): void {
+  if (career.programme?.coachRepair?.status !== 'agreed') return;
+  const row = verifiedCoachRepair(career);
+  const existing = stateOf(career);
+  if (!existing || row?.status !== 'agreed' || (reason === 'club-changed' ? row.club === career.currentClub : !career.retired)) return;
+  const state: SoccerProgrammeState = { ...existing, coachRepair: { ...row, status: 'excused', reason } };
+  if (state.plan?.year === row.reviewYear && state.plan.club === row.club && !Object.keys(state.plan.choices).length) delete state.plan;
+  career.programme = state;
+}
+
+function settleCoachRepair(state: SoccerProgrammeState, career: CareerState, season: SeasonRecord, receipt: SoccerProgrammeReceipt, interrupted = false): boolean {
+  const row = activeCoachRepair(career, season.year);
+  if (!row) return false;
+  const result = judgeCoachRepair(row, season, interrupted);
+  state.coachRepair = result;
+  receipt.coachRepair = result;
+  receipt.promise = coachRepairPromise(result.status);
+  receipt.outcomes.promise = result.status === 'excused'
+    ? 'The revised promise ended without a penalty.'
+    : (result.status === 'repaired' ? 'The revised promise was kept: ' : 'The revised promise was missed: ')
+      + result.reviewAppearances + ' recorded league appearances, with 18 agreed.';
+  if (result.status === 'repaired' && finite(career.morale)) career.morale = clamp(career.morale + 3, 0, 100);
+  return true;
+}
+
 function detach(career: CareerState, state: SoccerProgrammeState): SoccerProgrammeState {
   const copy: SoccerProgrammeState = {
     ...state,
@@ -174,6 +358,7 @@ function allowed(career: CareerState, id: ProgrammeId, choice: string, target?: 
     return ['wage', 'shorter'].includes(choice) ? null : 'Choose a listed contract proposal.';
   }
   if (career.phase !== 'playing') return 'Plan this before the next club season.';
+  if (id === 'promise' && activeCoachRepair(career)) return 'The revised playing-time promise is already agreed for this season.';
   const choices: Partial<Record<ProgrammeId, string[]>> = {
     tactics: ['finisher', 'creator', 'cover'], set_pieces: setPieceDuties, promise: ['rotation', 'starter'],
     bonuses: ['appearances', 'goals', 'assists'], adaptation: ['settle', 'integrate'], fitness: ['managed', 'full'], captain: ['calm', 'rally'], loan: ['buy', 'buy_18', 'buy_26'],
@@ -213,8 +398,11 @@ export function programmeEffects(career: CareerState): ProgrammeEffects {
       effects.goalMult *= lead ? 0.92 : 0.97;
     }
   }
-  if (pick.promise === 'rotation') effects.appsMult *= 1.04;
-  if (pick.promise === 'starter') effects.appsMult *= 1.08;
+  if (activeCoachRepair(career)) effects.appsMult *= 1 + COACH_REPAIR_SELECTION_PERCENT / 100;
+  else {
+    if (pick.promise === 'rotation') effects.appsMult *= 1.04;
+    if (pick.promise === 'starter') effects.appsMult *= 1.08;
+  }
   if (pick.adaptation === 'settle' && latestSenior(career) && latestSenior(career)?.club !== career.currentClub) effects.appsMult *= 0.95;
   if (pick.adaptation === 'integrate' && latestSenior(career) && latestSenior(career)?.club !== career.currentClub) { effects.appsMult *= 1.04; effects.injuryDelta += 0.01; }
   const recentInjury = career.seriousInjuries?.some(row => row.year === plan.year - 1);
@@ -250,7 +438,7 @@ export function chooseProgramme(prev: CareerState, id: ProgrammeId, choice: stri
     if (programme.plan?.choices.position) {
       programme.plan = { ...programme.plan, choices: { ...programme.plan.choices } };
       delete programme.plan.choices.position;
-      if (!Object.keys(programme.plan.choices).length) delete programme.plan;
+      if (!Object.keys(programme.plan.choices).length && !activeCoachRepair(state)) delete programme.plan;
     }
     return state;
   }
@@ -313,6 +501,7 @@ export function interruptSoccerProgramme(career: CareerState, season: SeasonReco
   const receipt: SoccerProgrammeReceipt = { year: season.year, club: plan.club, choices: { ...plan.choices }, status: 'interrupted', outcomes: {}, bonusEuros: 0, penaltyGoals: 0, freeKickGoals: 0, secondaryPosition: null, promise: null };
   for (const id of IDS) if (plan.choices[id]) receipt.outcomes[id] = 'The year was interrupted; no progress or bonus was earned.';
   if (plan.choices.promise) receipt.promise = 'excused';
+  settleCoachRepair(state, career, season, receipt, true);
   season.programme = receipt;
   state.receipts = [...state.receipts, receipt];
   delete state.plan;
@@ -350,7 +539,7 @@ export function settleSoccerProgramme(career: CareerState, season: SeasonRecord)
       : passedCornerReview(season) ? 'You earned lead corner duty here next season.' : 'The target was missed. You can share corners again next season.';
     receipt.outcomes.set_pieces = `${duty}: ${apps}, ${season.assists} club assists. ${verdict}`;
   } else if (pick.set_pieces) receipt.outcomes.set_pieces = `${receipt.penaltyGoals} penalty goals and ${receipt.freeKickGoals} free kick goals, included in your ${season.goals} recorded goals. This is the simulation's season duty allocation.`;
-  if (pick.promise === 'rotation' || pick.promise === 'starter') {
+  if (!settleCoachRepair(state, career, season, receipt) && (pick.promise === 'rotation' || pick.promise === 'starter')) {
     const target = pick.promise === 'starter' ? 26 : 18;
     const excuse = !played || !!season.injury || (count(season.suspensionMatches) && season.suspensionMatches > 0) || !count(season.leagueApps);
     receipt.promise = count(season.leagueApps) && season.leagueApps >= target ? 'met' : excuse ? 'excused' : 'broken';
@@ -416,7 +605,12 @@ export function completeProgrammeLoanBuy(career: CareerState, club: ClubData): b
 }
 export function programmePromiseBroken(career: CareerState): boolean {
   const row = stateOf(career)?.receipts.slice(-1)[0];
-  return !!row && row.club === career.currentClub && row.year === nextProgrammeYear(career)! - 1 && row.promise === 'broken';
+  if (!row || row.club !== career.currentClub || row.year !== nextProgrammeYear(career)! - 1 || row.promise !== 'broken') return false;
+  if (row.coachRepair !== undefined) {
+    const repaired = verifiedCoachRepair(career);
+    return repaired?.status === 'missed' && repaired.reviewYear === row.year && verifiedCoachRepairOutcome(career, repaired);
+  }
+  return career.phase !== 'transfer_window' || !activeCoachRepair(career);
 }
 
 const DEFINITIONS: { id: ProgrammeId; title: string; description: string; choices: [string, string, string, string][] }[] = [

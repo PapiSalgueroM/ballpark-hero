@@ -69,6 +69,8 @@ import { farewellEligibility, readSoccerFarewell } from "@/lib/soccerCareerFarew
 import { retirementReason } from "@/lib/soccerCareerRetirementReason";
 import { FarewellSeasonCard } from "@/components/soccer-career/FarewellSeasonCard";
 import AgentBrief from '@/components/soccer-career/AgentBrief';
+import { CoachPromiseRepair } from '@/components/soccer-career/CoachPromiseRepair';
+import { acceptCoachPromiseRepair, coachPromiseRepairView, type CoachPromiseRepairView } from '@/lib/soccerCareerProgramme';
 import { readTransferBrief, transferBriefResult } from '@/lib/soccerCareerTransferBrief';
 /* Round 258, his ask alongside the net worth bug: "depending where u live
    ur currency will be diffrent". `money` rewrites the euro amounts inside
@@ -562,7 +564,7 @@ function NewspaperCard({ articles, seasonKey, onContinue, continueRef }: { artic
 }
 
 /* ─── Season Summary Card ─── */
-function SeasonSummaryCard({ season, position, onContinue, continueRef, appearance, leagueOf, world, familyContext, goalMilestone, shieldWin = false, germanSupercupWin = false }: { season: SeasonRecord; position: string; onContinue: () => void; continueRef: React.RefObject<HTMLButtonElement>; appearance?: PlayerAppearance | null; leagueOf?: { key: string; name: string } | null; world?: WorldSeason | null; familyContext?: SeasonFamilyContext; goalMilestone?: ReturnType<typeof personalGoalMilestone>; shieldWin?: boolean; germanSupercupWin?: boolean }) {
+function SeasonSummaryCard({ season, position, onContinue, continueRef, appearance, leagueOf, world, familyContext, goalMilestone, coachRepair, shieldWin = false, germanSupercupWin = false }: { season: SeasonRecord; position: string; onContinue: () => void; continueRef: React.RefObject<HTMLButtonElement>; appearance?: PlayerAppearance | null; leagueOf?: { key: string; name: string } | null; world?: WorldSeason | null; familyContext?: SeasonFamilyContext; goalMilestone?: ReturnType<typeof personalGoalMilestone>; coachRepair?: CoachPromiseRepairView | null; shieldWin?: boolean; germanSupercupWin?: boolean }) {
   /* Round 1037: the finish is printed in the league the club was in that
      season (finishLeague), the phone's world is read by its key */
   const playedWorld = readLeagueWorldSeason(season);
@@ -655,6 +657,8 @@ function SeasonSummaryCard({ season, position, onContinue, continueRef, appearan
       <SeasonAmbitionResult season={season} />
       <PreseasonPlanResult season={season} />
       {typeof cornerReport === 'string' && <p data-corner-duty-result className="rounded-lg bg-muted/20 p-3 text-sm">{cornerReport}</p>}
+      {coachRepair && coachRepair.reviewYear === season.year && coachRepair.club === season.club
+        && coachRepair.status !== 'available' && coachRepair.status !== 'agreed' && <CoachPromiseRepair view={coachRepair} />}
       <ReducedRoleSeasonNote season={season} />
       <AcademyPlacementRecord season={season} />
       {goalMilestone && <p data-career-goal-milestone className="rounded-lg bg-emerald-500/10 p-3 text-xs">
@@ -1816,6 +1820,8 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
   const uncutWage = loyaltyUncutWage(career);
   const extension = soccerExtensionQuote({ ...career, weeklyWage: uncutWage });
   const briefResult = transferBriefResult(career, projectLeagueApps);
+  const coachRepair = coachPromiseRepairView(career);
+  const hasRepairOffer = coachRepair?.status === 'available';
   const briefProjection = briefResult?.offer ? projectLeagueApps(career.overall, briefResult.offer.club.tier, briefResult.offer.club.name, 0, { league: briefResult.offer.club.league, year: nextSeasonYear(career) }) : briefResult?.projection;
   const reasons = (situation.type === 'club_move' || situation.type === 'frozen_out') && Array.isArray(situation.reasons)
     ? situation.reasons.filter(reason => typeof reason === 'string') : [];
@@ -1855,6 +1861,9 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
         </p>
       </div>
 
+      {coachRepair && (coachRepair.status === 'available' || coachRepair.status === 'agreed') && (
+        <CoachPromiseRepair view={coachRepair} onAgree={onCareer ? () => onCareer(prev => prev === career ? acceptCoachPromiseRepair(prev) : prev) : undefined} />
+      )}
       {onCareer && <AgentBrief career={career} clubs={clubs} onCareer={onCareer} />}
       {briefResult && <div data-transfer-brief-result={briefResult.status} className="space-y-2 rounded-xl border border-border bg-card p-3 text-xs">
         <p className="font-bold">{briefResult.status === 'offered' ? 'A club matched your brief' : briefResult.status === 'no_match' ? 'No clubs matched your brief' : 'No response this window'}</p>
@@ -2025,7 +2034,7 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
               Stay and fight for place 💪
             </Button>
             <Button data-request-transfer variant="outline" onClick={onRequestTransfer} className="min-h-11 h-auto flex-1 whitespace-normal px-2 text-sm">
-              Request transfer 📤
+              {hasRepairOffer ? "Request transfer with guarantee" : "Request transfer 📤"}
             </Button>
           </div>
         </div>
@@ -2040,7 +2049,7 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
               Reject & Stay
             </Button>
             <Button data-request-transfer variant="outline" onClick={onRequestTransfer} className="min-w-0 min-h-11 h-auto whitespace-normal px-2 py-2 text-sm">
-              Reject & Request Transfer 📤
+              {hasRepairOffer ? "Reject and request with guarantee" : "Reject & Request Transfer 📤"}
             </Button>
           </div>
         </div>
@@ -2088,7 +2097,7 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
               Stay at your club
             </Button>
             <Button data-request-transfer variant="outline" onClick={onRequestTransfer} className="min-w-0 min-h-11 h-auto whitespace-normal px-2 py-2 text-sm">
-              Wait for better offer 🔍
+              {hasRepairOffer ? "Request with guarantee" : "Wait for better offer 🔍"}
             </Button>
           </div>
         </div>
@@ -3644,7 +3653,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onAcceptOffer, on
 
           {/* OVERLAY: Season Summary */}
           {career.phase === "season_summary" && career.pendingSummary && (
-            <SeasonSummaryCard season={visibleCareer.pendingSummary!} position={career.position} onContinue={onDismissSummary} continueRef={centreReturnAction} appearance={career.appearance} shieldWin={shieldWinningYears.has(visibleCareer.pendingSummary!.year) && readCommunityShield(visibleCareer.pendingSummary)?.player.title === true} germanSupercupWin={germanWinningYears.has(visibleCareer.pendingSummary!.year) && readGermanSupercup(visibleCareer.pendingSummary)?.player.title === true}
+            <SeasonSummaryCard season={visibleCareer.pendingSummary!} position={career.position} onContinue={onDismissSummary} continueRef={centreReturnAction} appearance={career.appearance} coachRepair={coachPromiseRepairView(career)} shieldWin={shieldWinningYears.has(visibleCareer.pendingSummary!.year) && readCommunityShield(visibleCareer.pendingSummary)?.player.title === true} germanSupercupWin={germanWinningYears.has(visibleCareer.pendingSummary!.year) && readGermanSupercup(visibleCareer.pendingSummary)?.player.title === true}
               goalMilestone={personalGoalMilestone(career.seasons, career.seasons.find(row => row.year === career.pendingSummary!.year && row.club === career.pendingSummary!.club) ?? career.pendingSummary)}
               leagueOf={finishLeague({ name: career.pendingSummary.club, league: clubs.find(c => c.name === career.pendingSummary?.club)?.league ?? "" }, career.pendingSummary.year, readLeagueFinish(career.pendingSummary)?.size ?? null)} world={career.phone?.world} familyContext={career} />
           )}
