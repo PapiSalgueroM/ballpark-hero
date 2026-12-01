@@ -1,29 +1,46 @@
 import { useState } from 'react';
 import { appearanceFeeClubs, appearanceFeeDesk, appearanceFeeTerms, canBookAppearanceFee, moneyIn, type CareerState } from '@/lib/clubManager';
 import { currencySymbol } from '@/lib/clubManagerStart';
+import { canBookTransferInstalment, transferInstalmentTerms } from '@/lib/clubManagerTransferInstalments';
 import { formatNumber } from '@/lib/formatNumber';
 import { MadeUpTag } from './SquadScreen';
 
-export function AppearanceFeeOffer({ career, amount, threshold, cash, offerLabel, onChange }: {
+export type AddOnTiming = 'summer' | 'instalment' | 5 | 15;
+
+export function AppearanceFeeOffer({ career, amount, timing, cash, offerLabel, onChange }: {
   career: CareerState;
   amount: number;
-  threshold?: 5 | 15;
+  timing: AddOnTiming;
   cash: number;
   offerLabel: string;
-  onChange: (threshold?: 5 | 15) => void;
+  onChange: (timing: AddOnTiming) => void;
 }) {
-  const fmt = moneyIn(career), terms = appearanceFeeTerms(amount, threshold);
+  const fmt = moneyIn(career), terms = appearanceFeeTerms(amount, timing);
+  const instalment = timing === 'instalment' ? transferInstalmentTerms(amount) : null;
   const available = canBookAppearanceFee(career);
+  const canDefer = canBookTransferInstalment(career);
   return <div className="space-y-2 border-t border-border pt-2 text-xs">
     <label className="block font-semibold">When the add-on is paid
       <select className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-2"
-        value={threshold ?? 'summer'} onChange={e => onChange(e.target.value === '5' ? 5 : e.target.value === '15' ? 15 : undefined)}>
+        value={timing} onChange={e => {
+          const choice = e.currentTarget.value;
+          if (choice === 'summer' || choice === 'instalment') onChange(choice);
+          else if (choice === '5' || choice === '15') onChange(choice === '5' ? 5 : 15);
+        }}>
         <option value="summer">Summer performance review</option>
+        <option value="instalment" disabled={!canDefer}>Guaranteed next summer</option>
         <option value="5" disabled={!available}>After 5 league appearances</option>
         <option value="15" disabled={!available}>After 15 league appearances</option>
       </select>
     </label>
-    {terms ? <>
+    {instalment ? <>
+      <p>{offerLabel} offers <strong>{fmt(cash)}</strong> at signing and <strong>{fmt(instalment.amount)}</strong> at the start of season {career.season + 1}. Guaranteed transfer fee totals <strong>{fmt(cash + instalment.amount)}</strong>. Wages and the signing bonus are separate.</p>
+      <p>The seller counts the full {fmt(instalment.sellerValue)} toward your bid. You keep that much in your budget today and owe it next summer.</p>
+      <details>
+        <summary className="min-h-11 cursor-pointer py-3 font-semibold">Instalment rules and example</summary>
+        <p>If the player leaves before next summer, your club still owes {fmt(instalment.amount)}. It pays from funds above its {fmt(5)} reserve. You can track any remaining balance in Finances.</p>
+      </details>
+    </> : terms ? <>
       <p>The seller counts <strong>{fmt(terms.sellerValue)}</strong> toward your offer. The full {fmt(terms.amount)} becomes due after {terms.threshold} league appearances for {career.clubName}.</p>
       <p>{offerLabel} offers <strong>{fmt(cash)}</strong> at signing. With the appearance fee, the clubs could exchange <strong>{fmt(cash + terms.amount)}</strong> in cash.</p>
       <details>
@@ -32,6 +49,7 @@ export function AppearanceFeeOffer({ career, amount, threshold, cash, offerLabel
       </details>
     </> : <p>The performance bonus is reviewed in summer.</p>}
     {!available && <p>This save has an agreement this version cannot read. Choose the summer review to keep negotiating.</p>}
+    {!canDefer && <p>This version cannot read every saved instalment. New guaranteed instalments are unavailable.</p>}
   </div>;
 }
 

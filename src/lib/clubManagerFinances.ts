@@ -74,6 +74,7 @@ import {
 import { facilityLevel, facilitiesOf, stadiumConcessionMult } from '@/lib/clubManagerFacilities';
 import { seniorClubSpend } from '@/lib/clubManagerSecondClub';
 import { seasonAppearanceFeeSpend } from '@/lib/clubManagerAppearanceFees';
+import { seasonTransferInstalmentSpend, transferInstalmentDesk } from '@/lib/clubManagerTransferInstalments';
 /* Round 471: the four staff posts pay a wage every week and cost fees when
    you change them, so both belong in this ledger. */
 import { staffOf, staffPayrollWeekly } from '@/lib/clubManagerStaff';
@@ -590,6 +591,15 @@ export function projectFinances(state: CareerState): FinanceProjection {
     { id: 'facilities', label: 'Facilities', actual: round2(facilities), projected: round2(facilities), kitty: true },
     { id: 'staffFees', label: 'Staff fees', actual: staffFees, projected: staffFees, kitty: true, note: 'hires and pay offs' },
   ];
+  const instalmentSpend = seasonTransferInstalmentSpend(state);
+  const instalmentsDue = round2(transferInstalmentDesk(state)
+    .filter(row => row.status === 'due')
+    .reduce((sum, row) => sum + row.amount - row.paid, 0));
+  if (instalmentSpend > 0 || instalmentsDue > 0) spend.push({
+    id: 'transferInstalments', label: 'Guaranteed transfer instalments', actual: instalmentSpend,
+    projected: round2(instalmentSpend + instalmentsDue), kitty: true,
+    note: instalmentsDue > 0 ? 'projection includes the full balance currently due' : 'paid from the transfer kitty',
+  });
   const roomSpend = wageRoomSpend(state);
   const acquisition = seniorClubSpend(state);
   const youth = youthProgrammeSpend(s);
@@ -627,7 +637,7 @@ export function closeLedger(state: CareerState): ClosedLedger {
   /* Round 507: a signing on fee leaves the same kitty as the transfer fee, so
      the books count both. It is a separate field because the fee column is what the
      selling club got and the news feed prints that number. */
-  const transferOut = round2(signings.filter(t => t.dir === 'in').reduce((n, t) => n + t.fee + (t.bonus ?? 0), 0) + seasonAppearanceFeeSpend(state));
+  const transferOut = round2(signings.filter(t => t.dir === 'in').reduce((n, t) => n + t.fee + (t.bonus ?? 0), 0) + seasonAppearanceFeeSpend(state) + seasonTransferInstalmentSpend(state));
   const facilities = round2(facilitiesOf(state).seasonSpend);
   const staffFees = round2(staffOf(state).seasonSpend);
   const retail = readShirtSales(s.shirts);

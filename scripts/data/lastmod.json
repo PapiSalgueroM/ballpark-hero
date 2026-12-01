@@ -73,8 +73,8 @@
     "date": "2026-10-01"
   },
   "/cbb-grid/archive": {
-    "hash": "2188c72c1c7cd456",
-    "date": "2026-11-23"
+    "hash": "43f8cdc21ad17214",
+    "date": "2026-12-01"
   },
   "/cfb-dynasty": {
     "hash": "9a69af5ef5f5200e",
@@ -97,8 +97,8 @@
     "date": "2026-11-27"
   },
   "/club-manager": {
-    "hash": "4aab60f19da0ab04",
-    "date": "2026-11-27"
+    "hash": "78932d8861b9c90f",
+    "date": "2026-12-01"
   },
   "/clue-auction": {
     "hash": "eb595f5de269d4aa",
@@ -265,8 +265,8 @@
     "date": "2026-10-06"
   },
   "/hockey-grid/archive": {
-    "hash": "4c30aa5c5418c4a5",
-    "date": "2026-11-23"
+    "hash": "d48715fe2ec958de",
+    "date": "2026-12-01"
   },
   "/hockey-higher-lower": {
     "hash": "afe99447d0a3375f",
@@ -329,8 +329,8 @@
     "date": "2026-10-01"
   },
   "/mlb-grid/archive": {
-    "hash": "70ea4a79d1101641",
-    "date": "2026-11-23"
+    "hash": "336a384d43b0fa9c",
+    "date": "2026-12-01"
   },
   "/mlb-higher-lower": {
     "hash": "8bb21a141aed7b88",
@@ -381,8 +381,8 @@
     "date": "2026-10-01"
   },
   "/nba-grid/archive": {
-    "hash": "96fcff89ebd4ac59",
-    "date": "2026-11-23"
+    "hash": "f1d6b081279bcd66",
+    "date": "2026-12-01"
   },
   "/nba-higher-lower": {
     "hash": "c5e8d571dd910d3a",
@@ -677,7 +677,7 @@
     "date": "2026-10-06"
   },
   "/whats-new": {
-    "hash": "cb1e27c862d5b403",
+    "hash": "1a8ce082ce2be072",
     "date": "2026-12-01"
   },
   "/who-am-i": {
