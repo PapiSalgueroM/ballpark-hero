@@ -1,3 +1,13 @@
+### December 1, 2026. Chinese league prices, named trophies and About ads published
+
+Lovable published application revision `0db216118` in deployment `5c1f0a07-9b4a-48f1-b8bb-a6969d7a47e6`. The home page, Club Manager, About and What's New served `index-DW9uxxSk.js`, SHA256 `260f6810d6f9d58ba679064f77ec2b06c0b4c1237ef5f591a8c108d52b9a02c3`. All 176 sitemap URLs passed the raw production audit. IndexNow accepted the updated What's New URL with HTTP 200.
+
+Existing Chelsea saves showed Premier League Title on the season review and in the trophy cabinet without changing the saved trophy and season records. For generated Chinese Super League players the existing age and rating scale now sets their values. In the same Shanghai Shenhua save, the seller's ask for the reported 74-rated target fell from £101.9m to £8.5m, with a new £8m listing. Shanghai signed another 74-rated player for £3.6m plus a £0.8m bonus, with £3.6m left after reload. Existing player contracts and previously agreed fees remain authoritative. Three reports were marked fixed in admin after the exact production replays.
+
+The public About article brings eligible ad placement to 170 sitemap pages, including all 137 catalog games and six hubs. About's mobile footer and desktop rails passed five widths on the custom domain. The closest observed rail and footer controls were 166 px and 193 px away. Refused and withdrawn consent, and token-bearing and fragment URLs, produced zero publisher requests. Sixteen regional and opt-out cases passed, including a real US lookup. The analytics tag generated three intercepted page views for three eligible navigations through Home, About and Home. Test requests were intercepted before vendor delivery.
+
+The application TypeScript check, focused trophy and Chinese league tests, and all 15 site harnesses passed on the release. The matched-date revenue report remains scheduled for December 4.
+
 ### December 1, 2026. Injury return plans published in Club Manager
 
 Lovable published application revision `355231940` in deployment `90a43910-21d9-4033-bceb-5a484a316a93`. Home, Club Manager and What's New served `index-p1SRtHSd.js`, SHA256 `4c4a2ad360fe088ee932c1ec26eba8029d25b3a0ac62e243d84daa911b40c9e8`. Both changed public guide snapshots matched the repository. The raw production audit passed on all 176 sitemap URLs, and IndexNow accepted the two guide URLs with HTTP 200.
