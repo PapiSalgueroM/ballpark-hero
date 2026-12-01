@@ -8,14 +8,14 @@
  *
  * The whole contract: <SquadTile career={career} />. It renders nothing when
  * there is no squad to show (the academy years, a retired player), it is one
- * button, and it brings its own sheet. It is DISPLAY ONLY: it reads the save
- * and never writes it.
+ * button, and it brings its own sheet. The playing career can supply a
+ * callback for changing the cup plan. Other callers keep a read-only sheet.
  *
  * Every hook sits above the one early return (the React 310 rule).
  */
 import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { CareerState } from '@/lib/soccerCareerEngine';
+import type { CareerState, ClubData } from '@/lib/soccerCareerEngine';
 import { squadView, GROUP_LABEL } from '@/lib/soccerClubSquad';
 import type { SquadSource } from '@/lib/soccerClubSquad';
 import { ordinal } from '@/lib/soccerCareerLeague';
@@ -87,7 +87,7 @@ function Loading({ onChange }: { onChange: (busy: boolean) => void }) {
   return null;
 }
 
-export function SquadTile({ career }: { career: CareerState }) {
+export function SquadTile({ career, clubs, onSetCupFirst }: { career: CareerState; clubs?: ClubData[]; onSetCupFirst?: (enabled: boolean) => void }) {
   const view = useMemo(() => squadView(career), [career]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -148,7 +148,7 @@ export function SquadTile({ career }: { career: CareerState }) {
           onClose={close}
         >
           <Suspense fallback={<Loading onChange={setBusy} />}>
-            <Sheet career={career} view={view} onClose={close} />
+            <Sheet career={career} view={view} onClose={close} clubs={clubs} onSetCupFirst={onSetCupFirst} />
           </Suspense>
         </SheetBoundary>
       )}

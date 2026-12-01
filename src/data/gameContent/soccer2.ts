@@ -1839,6 +1839,7 @@ export const SOCCER_CONTENT_2: GameContentMap = {
           "Work the transfer windows: stay, extend, request a move, or weigh rival offers and dream club pay cuts.",
           "When the window offers it, open Set transfer priority, choose minutes, club level or home country, save the brief, then use Request transfer. Saving the brief alone does not request a move, and No Agent can use it too.",
           "If your club breaks its 26-appearance starting promise, an eligible transfer window lets you give the coach one more season. Agree an 18-game target and get more planned chances, or keep the guaranteed response to a transfer request. The season review uses actual league appearances.",
+          "If you're fighting for minutes, open Squad, then Your place and Cup-first rotation. The plan can exchange up to two league places for domestic cup appearances. An opening-round exit can leave only one place to exchange, and the season review names the ties you played.",
           "After a settled senior season, open Review representation to compare agent terms or choose No Agent before a later deal.",
           "Spend the money in 8 shop aisles: property, vehicles, investments, lifestyle, performance, flex, family, and a shady aisle that only appears once you have something to hide.",
         ],

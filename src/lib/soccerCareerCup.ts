@@ -340,6 +340,32 @@ export interface CupRunInput {
   includeOpening?: boolean;
 }
 
+/** Four full modeled stages leave an opening opponent after three named ties and the world winner. */
+export function hasCupFirstStageCoverage(status: CupStatus, year: number, club: string, clubs: readonly ClubData[]): boolean {
+  if (year < 2026 || status.kind !== 'NAMED' || !nameOk(status.name)) return false;
+  const pool = cupOpponentPool(status.association, year, club, clubs);
+  return pool.length >= 5 && pool.every(opponent => nameOk(opponent.name)
+    && typeof opponent.country === 'string' && typeof opponent.league === 'string');
+}
+
+function drawCupExit(input: Pick<CupRunInput, 'chance' | 'won'>, k: number, rng: () => number): number {
+  if (input.won) return k;
+  const p = Math.pow(Math.min(0.999, Math.max(0.001, input.chance)), 1 / k);
+  let u = rng() * (1 - Math.pow(p, k));
+  for (let i = 0; i < k; i++) {
+    const w = Math.pow(p, i) * (1 - p);
+    if (u < w) return i;
+    u -= w;
+  }
+  return k - 1;
+}
+
+/** On a full bracket the exit draw precedes all opponent and score draws. */
+export function cupFirstStageCount(input: CupRunInput): 0 | 1 | 2 {
+  if (!hasCupFirstStageCoverage(input.status, input.year, input.club, input.clubs)) return 0;
+  return drawCupExit(input, 1 + NAMED_STAGES.length, keyedRng(input.seedKey + '|cup')) === 0 ? 1 : 2;
+}
+
 function drawOpeningCupTie(input: CupRunInput, stages: readonly CupTie[], pool: readonly ClubData[]): CupRun['opening'] {
   if (!input.includeOpening || input.year < 2026 || input.status.kind !== 'NAMED' || stages[0]?.stage !== 'early') return undefined;
   const used = new Set(stages.flatMap(tie => tie.opp ? [tie.opp] : []));
@@ -377,18 +403,7 @@ export function drawCupRun(input: CupRunInput): CupRun | null {
   const stages: CupStage[] = ["early", ...NAMED_STAGES.slice(NAMED_STAGES.length - named)];
   const k = stages.length;
   const rng = keyedRng(`${input.seedKey}|cup`);
-  const p = Math.pow(Math.min(0.999, Math.max(0.001, input.chance)), 1 / k);
-  /* exit is the index of the tie he lost; k means he won every one */
-  let exit = k;
-  if (!input.won) {
-    let u = rng() * (1 - Math.pow(p, k));
-    exit = k - 1;
-    for (let i = 0; i < k; i++) {
-      const w = Math.pow(p, i) * (1 - p);
-      if (u < w) { exit = i; break; }
-      u -= w;
-    }
-  }
+  const exit = drawCupExit(input, k, rng);
   /* Opponents from the final back, the stronger tiers weighted to the later
      stages; a lost final goes to the world's winner when there is one. */
   const opps: Record<number, string> = {};

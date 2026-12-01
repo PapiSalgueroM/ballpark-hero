@@ -1,5 +1,6 @@
 import type { CareerState, SeasonRecord, UCLResult } from './soccerCareerEngine';
 import { readCupRun } from './soccerCareerCup';
+import { readCupFirstRotation } from './soccerCareerCupRotation';
 import { isFirstStageResult } from './soccerCareerContinental';
 import { readCommunityShield, communityShieldPlayerSide, readGermanSupercup, germanSupercupPlayerSide } from './soccerCareerExtraCups';
 import { readClubWorldCup } from './soccerClubWorldCup';
@@ -86,13 +87,16 @@ export function savedSeasonCompetitions(career: Pick<CareerState, 'lastUCLResult
   }
   const cup = readCupRun(row);
   if (cup) {
+    const participation = readCupFirstRotation(row);
     const end = cup.stages[cup.stages.length - 1];
     competitions.push({
       id: 'domestic', name: cup.cup ?? 'Domestic cup', result: end.stage === 'F' && end.won ? 'Winners' : end.won ? 'Through' : 'Knocked out',
       matches: cup.stages.map(tie => {
+        const cupFirstNote = participation?.fixtures.some(fixture => fixture.stage === tie.stage)
+          ? 'You played in this tie through Cup-first rotation.' : undefined;
         if (tie.stage === 'early' && cup.opening) return {
           round: 'Opening cup tie', opponent: cup.opening.opp, goalsFor: cup.opening.for, goalsAgainst: cup.opening.against, home: cup.opening.home,
-          result: cup.opening.won ? 'Through' : 'Out', note: 'Simplified simulated opening tie. Other early rounds were not recorded.',
+          result: cup.opening.won ? 'Through' : 'Out', note: ['Simplified simulated opening tie. Other early rounds were not recorded.', cupFirstNote].filter(Boolean).join(' '),
         };
         const final = tie.stage === 'F' ? cup.final : undefined;
         return {
@@ -101,7 +105,7 @@ export function savedSeasonCompetitions(career: Pick<CareerState, 'lastUCLResult
           ...(tie.home !== undefined && !final ? { home: tie.home } : {}),
           result: tie.won ? tie.stage === 'F' ? 'Winners' : 'Through' : 'Out',
           note: final?.decidedBy === 'penalties' ? `${final.pensFor}-${final.pensAgainst} on penalties`
-            : final?.legs === 2 ? 'Final score on aggregate' : tie.stage === 'early' ? 'Opponents and scores were not kept for these rounds.' : undefined,
+            : final?.legs === 2 ? 'Final score on aggregate' : tie.stage === 'early' ? 'Opponents and scores were not kept for these rounds.' : cupFirstNote,
         };
       }),
       note: cup.stages.some(tie => tie.stage === 'QF' || tie.stage === 'SF') ? 'Rounds before the final are shown as one match each.' : undefined,
