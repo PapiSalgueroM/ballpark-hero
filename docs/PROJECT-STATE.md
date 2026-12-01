@@ -1,3 +1,21 @@
+### December 1, 2026. Club Manager watched Champions League Golden Boot published
+
+Lovable published `71092919c` in deployment `258b6619-bcca-439f-8350-a45f78306254`. The ten priority routes, What's New and Privacy served `index-C32ohq4Q.js`, SHA256 `28291f517808a57bd8579599f7bd67f99e636b97f646b381c39175012ae09658`. The updated Club Manager and What's New guides and their application bundles were present. The custom-domain ads.txt seller matched. All 176 sitemap URLs passed the raw production audit. IndexNow accepted both updated guides with HTTP 200.
+
+Open Cups, Champions League and Top scorers in a new edition. Watch the race when your club is outside the field, or follow it through the final after elimination. The scorer ledger records only settled goals. Regular play and extra time count. Shootout kicks and own goals stay out of player totals. Confirmed winners flow into Season Review and Stats, then survive rollover. Earlier score-only editions keep their original results and explain why scorer history is missing.
+
+The seeded Chelsea comparison matched all 189 fixtures over 17 nights, including the same Atlético Madrid and Arsenal final. Rômulo led on ten goals, with four unnamed goals that could change the result. In a second seed, Real Madrid won 2-1 against Manchester City and Lautaro Martínez led with 16 simulated goals, five ahead of the next player with only two unnamed. The award survived reload. Tests moved named goals into the unresolved tally and separately added a false goal; neither control could produce a confirmed award. The earlier saved score-only draw stayed score-only after advancing.
+
+The production build, application TypeScript check, 16 site checks and four targeted tests passed. The broader scorer run reproduced the same 22 failures in the exact predecessor and candidate. Six exact local browser profiles at 320, 390 and 1366 px verified the opening race, earlier score-only save, midseason standings and both final conditions. The closest desktop rail cleared controls by 152 px and the footer by 415 px. Test traffic was intercepted before vendor collection. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1156)
+
+The same five gameplay profiles and one ad placement profile passed on the exact custom-domain entry. The older snapshot retained every displayed result for matchday four. The new opening and midseason views presented the correct race, and the two completed editions kept their distinct states in Season Review after reload. Controls stayed in view at 320, 390 and 1366 px. The mock desktop rails cleared the nearest control by 152 px and the footer by 415 px. No test ad or score requests were forwarded.
+
+A confirmed US route replay recorded one intercepted GA4 page view each for Home, Club Manager and Home. Six saved refusal, Global Privacy Control and regional controls sent zero Analytics requests. Vendor collection was intercepted. The matched-date AdSense comparison remains scheduled for December 4.
+
+Touchline Rehearsal, Stadium Tycoon Gate Control, the Missing XI Scouting Challenge and MLB Inherited Runners passed all 15 guarded profiles on the same release. The checks covered active and completed reloads and reached different results from different choices with no forwarded game writes. The separate historical full suite is still running.
+
+The signed admin check found the Golden Boot report already Fixed for the prior managed cup work. Its saved note covered the full-time report and Top scorers after elimination. The report supplied no named competition or save season. The separate league scorer-list report remains Investigating.
+
 ### December 1, 2026. Soccer Career playable Community Shield kick published
 
 Lovable published `bd072aec4` in deployment `6f22127a-55d1-4db4-8ed4-e6529a8861f9`. The ten priority routes, What's New and Privacy served `index-DqeQAcIZ.js`, SHA256 `42cc124bf040442dc14f5bd813c035193e684edb07c318b1631e0dddb9b095b6`. Four affected application bundles and both updated guides were present. The custom-domain ads.txt seller matched. All 176 sitemap URLs passed the raw production audit. IndexNow accepted the Soccer Career and What's New URLs with HTTP 200. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1153)
