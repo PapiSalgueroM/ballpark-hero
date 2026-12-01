@@ -4,7 +4,9 @@ import {
   leaguePhaseFootnote, leaguePhasePots, leaguePhaseZone, nextRoundTie, slateFixtureOf, slateFixtures, slateOpponents,
   sortedLeaguePhaseTable, type LeaguePhaseRow,
 } from './uclLeaguePhase';
-import { slateCost, slateFloor } from './leagueSlate';
+import { slateCost, slateFloor, swissSlate } from './leagueSlate';
+import { hash32, mulberry32 } from './leagueCore';
+import { layBalancedVenueDays } from './leagueVenueDays';
 
 /* Round 1228: the cases a reader can check by hand. The fleets are scripts/simCmLeaguePhase.mjs. */
 
@@ -62,6 +64,45 @@ describe('the pots and the slate', () => {
     }
     expect(slateFixtureOf(slate, 'Nobody', 0)).toBeNull();
     expect(slateOpponents(slate, 'Nobody')).toEqual([]);
+  });
+
+  it('balances opening and closing venues without changing the drawn opponents or hosts', () => {
+    const failures: string[] = [];
+    for (const seed of [1, 3, 5, 77, 78, 713, 1024, 2218]) {
+      const slate = draw(seed);
+      if (!slate) throw new Error('missing league phase');
+      const ids = slate.clubs.map(assocOf);
+      const spec = {
+        pots: [0, 1, 2, 3].map(p => Array.from({ length: 9 }, (_, i) => p * 9 + i)),
+        assoc: ids.map(id => ids.indexOf(id)), cap: 2,
+      };
+      const opponents = swissSlate(spec, mulberry32(hash32(seed, 1)));
+      if (!opponents) throw new Error('missing seeded opponent pairs');
+      expect(slate.fx.map(code => code % 1296).sort((a, b) => a - b))
+        .toEqual(opponents.matches.map(([h, a]) => h * 36 + a).sort((a, b) => a - b));
+      for (const club of slate.clubs) {
+        const venues = Array.from({ length: 8 }, (_, day) => slateFixtureOf(slate, club, day)?.home);
+        if (venues.includes(undefined) || venues[0] === venues[1] || venues[6] === venues[7] ||
+          venues.slice(2).some((venue, i) => venue === venues[i] && venue === venues[i + 1])) {
+          failures.push(`${seed} ${club}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('declines an impossible venue arrangement within the matching budget', () => {
+    const matches = [5, 31].flatMap((length, group) => {
+      const offset = group === 0 ? 0 : 5;
+      return Array.from({ length }, (_, club) =>
+        [1, 2, 3, 4].map(shift => [offset + club, offset + (club + shift) % length, shift - 1] as [number, number, number])).flat();
+    });
+    const before = JSON.stringify(matches);
+    const random = mulberry32(17);
+    let draws = 0;
+    expect(layBalancedVenueDays(matches, 36, () => { draws++; return random(); })).toBeNull();
+    expect(draws).toBeLessThan(1024 * 72 + 1);
+    expect(JSON.stringify(matches)).toBe(before);
   });
 
   it('tells one story about who is at home: the fixture list, a club\'s own fixture and the saved code agree', () => {

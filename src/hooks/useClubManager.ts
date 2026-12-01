@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
+import { UCL_COVER_NOTICE } from '@/lib/clubManagerUclRegistration';
 import { recordCompletion, recordActivity, recordStreakDay } from '@/lib/completions';
 import { saveMatchPlan as savePlan, applyMatchPlan as applyPlan, deleteMatchPlan as deletePlan } from '@/lib/clubManagerMatchPlansCore';
 import {
@@ -1061,6 +1062,11 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
       !!(flankPlan || phaseOrder || analystMode) && !career.live)) return;
     const res = playNextEntry(career, { skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, ...cmVarGameAsk(CM_VAR_LIVE) });
     if (res.blocked === 'position-state-invalid') { setPositionBlock({ career }); return; }
+    if (res.blocked === 'ucl-registration-cover') {
+      setCareer(res.state);
+      setPositionBlock({ career: res.state, message: UCL_COVER_NOTICE });
+      return;
+    }
     if (res.blocked === 'phase-order-unavailable') {
       setPositionBlock({ career, message: 'Your phase shapes could not start with this lineup. Check the team sheet, then choose a shape order again in Match Centre.' });
       return;
@@ -1125,6 +1131,13 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     if (heldForTactics(() => { simToWeek(targetWeek); })) return;
     const run = runSimToWeek(career, targetWeek, cmVarGameAsk(CM_VAR_LIVE));
     if (run.halt === 'position-state-invalid') { setPositionBlock({ career }); return; }
+    if (run.halt === 'ucl-registration-cover') {
+      setCareer(run.state);
+      setPositionBlock({ career: run.state, message: UCL_COVER_NOTICE });
+      setActiveTab('overview');
+      setPhase('hub');
+      return;
+    }
     if (run.halt === 'window') {
       setCareer(run.state);
       setActiveTab('transfers');

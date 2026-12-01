@@ -1,16 +1,36 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   evalWorldUcl, finishSeason, leagueBoardsOf, loadCareer, playNextEntry, saveCareer, startCareer, startNextSeason,
-  SAVE_KEY, type CareerState,
+  SAVE_KEY, uclClubCountry, type CareerState,
 } from '@/lib/clubManager';
 import { leaders } from '@/lib/clubManagerLeagueBoards';
 import { saveFence } from '@/lib/saveFence';
+import { hash32, mulberry32 } from '@/lib/leagueCore';
+import { swissSlate } from '@/lib/leagueSlate';
 
 function stream(seed: number) {
   return () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
     return seed / 2 ** 32;
   };
+}
+
+// These award scenarios start on the fixture order held by an older save.
+function restoreDraws(career: CareerState): CareerState {
+  const worldComps = { ...career.worldComps };
+  for (const comp of ['ucl', 'uel'] as const) {
+    const held = worldComps[comp];
+    if (held?.f !== 'l36') continue;
+    const countries = held.clubs.map(club => uclClubCountry(career, club));
+    const original = swissSlate({
+      pots: [0, 1, 2, 3].map(pot => Array.from({ length: 9 }, (_, i) => pot * 9 + i)),
+      assoc: countries.map(country => countries.indexOf(country)),
+    }, mulberry32(hash32(held.seed, 1)));
+    if (!original) throw new Error('Missing archived league phase');
+    const fx = original.matches.map(([home, away, day]) => day * 1296 + home * 36 + away).sort((a, b) => a - b);
+    worldComps[comp] = { ...held, fx };
+  }
+  return loadCareer(JSON.stringify({ ...career, worldComps }))!;
 }
 
 function completedSeason(club: string, seed = 2, legacyGroup = false): CareerState {
@@ -20,6 +40,8 @@ function completedSeason(club: string, seed = 2, legacyGroup = false): CareerSta
   if (legacyGroup) {
     career = loadCareer(JSON.stringify(career))!;
     expect(career.uclGroup?.opponents).toHaveLength(3);
+  } else {
+    career = restoreDraws(career);
   }
   for (let count = 0; career.week < career.calendar.length && count < 150; count++) {
     const next = playNextEntry(career, { skipHalftime: true, noCoach: true }).state;
