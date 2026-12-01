@@ -1838,6 +1838,7 @@ export const SOCCER_CONTENT_2: GameContentMap = {
         items: [
           "Work the transfer windows: stay, extend, request a move, or weigh rival offers and dream club pay cuts.",
           "When the window offers it, open Set transfer priority, choose minutes, club level or home country, save the brief, then use Request transfer. Saving the brief alone does not request a move, and No Agent can use it too.",
+          "If your club breaks its 26-appearance starting promise, an eligible transfer window lets you give the coach one more season. Agree an 18-game target and get more planned chances, or keep the guaranteed response to a transfer request. The season review uses actual league appearances.",
           "After a settled senior season, open Review representation to compare agent terms or choose No Agent before a later deal.",
           "Spend the money in 8 shop aisles: property, vehicles, investments, lifestyle, performance, flex, family, and a shady aisle that only appears once you have something to hide.",
         ],
@@ -1908,7 +1909,7 @@ export const SOCCER_CONTENT_2: GameContentMap = {
             items: [
               "A statistically dominant season cannot be snubbed at the Ballon d'Or. Outscore the whole shortlist while winning a major and the trophy is yours, and any 45 goal or 55 goal involvement season finishes on the podium at worst.",
               "After a settled senior season, ages 19 to 44 can change representation once per recorded season. Agents and No Agent affect future signings and income fees; your current wage, savings and already-paid fees stay the same.",
-              "A transfer priority searches the clubs already eligible for your age and rating. The usual response chance is 50%; a broken appearance promise guarantees a response, but not an offer. The response is saved for that window and cannot be rerolled by reloading. Projected minutes are not guaranteed starts, and club-arranged sales and loans keep their own flow.",
+              "A transfer priority searches the clubs already eligible for your age and rating. The usual response chance is 50%. A broken appearance promise guarantees a response unless you accept the one-season repair. Offers depend on eligible clubs. The response is saved for that window and cannot be rerolled by reloading. Projected minutes are estimates, and club-arranged sales and loans keep their own flow.",
             ],
           },
           {

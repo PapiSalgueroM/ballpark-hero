@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { CareerState } from "@/lib/soccerCareerEngine";
-import { programmeOptions, programmeNegotiationOffers, chooseProgramme, cancelProgramme } from "@/lib/soccerCareerProgramme";
+import { programmeOptions, programmeNegotiationOffers, chooseProgramme, cancelProgramme, coachPromiseRepairView } from "@/lib/soccerCareerProgramme";
+import { CoachPromiseRepair } from "./CoachPromiseRepair";
 
 type Mode = "help" | "list" | "detail";
 type ProgrammeId = ReturnType<typeof programmeOptions>[number]["id"];
@@ -26,6 +27,7 @@ export default function SoccerCareerProgramme({ career, onChange, onClose }: {
   const helpReturn = useRef<{ mode: "list" | "detail"; top: number } | null>(null);
   const restore = useRef<Restore | null>(null);
   const view = views.find(item => item.id === selected);
+  const coachRepair = view?.id === "promise" ? coachPromiseRepairView(career) : null;
 
   useLayoutEffect(() => {
     const pending = restore.current;
@@ -97,6 +99,7 @@ export default function SoccerCareerProgramme({ career, onChange, onClose }: {
           <p>Second position needs two consecutive played training seasons at the same club. An earned role gives 3% more planned appearances. You can keep that flexibility or adopt the learned role as your primary position, consuming the course and its 3% bonus. No skill points, overall, pay or past results are added or rewritten. Example: train LW from ST for two played seasons, then adopt LW. Future seasons use the existing winger models. Missing or outdated course proof keeps the qualification unchanged and explains why adoption is unavailable.</p>
           <p>A loan lasts one recorded season here. Make the move permanent keeps the existing unconditional option. Stay after 18 or 26 league appearances agrees a condition instead: only actual league appearances count, not cup games or a projection. At the loan review, meeting the condition can complete the same two-year, same-weekly-wage deal. A shortfall or unavailable proof prevents the permanent deal; the existing parent return runs when the loan review is reached. A severe injury can stop the year at rehab before that review. For example, 17 league appearances and two cup games do not meet an 18-appearance condition. You can replace or cancel the choice before that season.</p>
           <p>Use Cancel plan when it is offered to remove a queued choice. A completed deal or recorded season cannot be undone here.</p>
+          <p>If your club breaks its 26-appearance starting promise, an eligible transfer window lets you give it one more season. For example, 25 actual league games leave the old promise short. Accept an 18-game review and the coach plans more chances, while any transfer request that window uses the usual response chance. Check Manager promise after the season to see what happened.</p>
           <h3 className="font-bold">Example</h3>
           <p>Open Tactical role and compare the available roles. Read both the effect and the tradeoff before choosing. Your choice is kept for the eligible season; after that season, check its recorded outcome instead of assuming the preview happened.</p>
           <p>Back returns to the same tile and list position. Close or Escape returns to your career. You can reopen these rules with ?.</p>
@@ -120,6 +123,7 @@ export default function SoccerCareerProgramme({ career, onChange, onClose }: {
             </select>
           </label>}
           <p>{view.description}</p>
+          {coachRepair && <CoachPromiseRepair view={coachRepair} />}
           <p data-programme-context className="rounded-lg bg-muted/30 p-3 text-xs">{view.context}</p>
           <div data-programme-current className="rounded-lg border border-border p-3 text-xs" aria-live="polite">
             <p><strong>Current choice:</strong> {view.choices.find(choice => choice.id === view.choice)?.label ?? "No choice recorded"}</p>
