@@ -69,6 +69,37 @@ it.each([
   expect(document.querySelectorAll(ga)).toHaveLength(freshUS ? 1 : 0);
   expect(screen.queryByRole('region', { name: 'Cookie choices' })).toBeNull();
 });
+it('waits for the public footer to approach the viewport before allocating its manual slot', async () => {
+  let reportIntersection: (visible: boolean) => void = () => {};
+  const disconnect = vi.fn();
+  const observe = vi.fn();
+  const media = window.matchMedia('(min-width: 320px)');
+  vi.stubGlobal('matchMedia', () => ({ ...media, matches: true }));
+  vi.stubGlobal('IntersectionObserver', class {
+    disconnect = disconnect;
+    observe = observe;
+    constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit) {
+      expect(options.rootMargin).toBe('300px 0px');
+      reportIntersection = visible => callback([{ isIntersecting: visible }] as IntersectionObserverEntry[], this as unknown as IntersectionObserver);
+    }
+  });
+  await mount('US');
+
+  const footer = document.querySelector('[data-public-footer-ad]');
+  expect(footer).not.toBeNull();
+  expect(footer).toHaveAttribute('data-awaiting-viewport');
+  expect(observe).toHaveBeenCalledWith(footer);
+  expect(document.querySelectorAll(ad)).toHaveLength(1);
+  act(() => reportIntersection(false));
+  expect(footer!.querySelector('ins.adsbygoogle')).toBeNull();
+
+  act(() => reportIntersection(true));
+  expect(footer).not.toHaveAttribute('data-awaiting-viewport');
+  expect(footer!.querySelectorAll('ins.adsbygoogle')).toHaveLength(1);
+  expect(disconnect).toHaveBeenCalled();
+  act(() => reportIntersection(false));
+  expect(footer!.querySelectorAll('ins.adsbygoogle')).toHaveLength(1);
+});
 it('keeps renewal out of saved games and query URLs, then presents it on returning to a public screen', async () => {
   const slots = document.createElement('div');
   slots.id = 'soccer-career-slots';

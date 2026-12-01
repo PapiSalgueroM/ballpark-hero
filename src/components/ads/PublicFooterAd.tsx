@@ -4,7 +4,8 @@ import { useLocation } from 'react-router-dom';
 import { normalizeRoutePath } from '@/lib/routePath';
 import AdBanner, { AD_CONTROL_GAP_PX } from './AdBanner';
 import { usePublicAdEligibility } from './usePublicAdEligibility';
-import styles from './PublicFooterAd.module.css';
+// The reservation must exist even when the document's main stylesheet is delayed.
+import footerStyles from './PublicFooterAd.css?inline';
 
 const hubPostContentPaths = new Set(['/soccer', '/pro-basketball', '/pro-football']);
 
@@ -22,7 +23,7 @@ function EligibleEndAd({ afterHubContent }: { afterHubContent: boolean }) {
 
 function EndAd({ afterHubContent }: { afterHubContent: boolean }) {
   const host = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(!afterHubContent);
+  const [near, setNear] = useState(() => !afterHubContent && typeof IntersectionObserver === 'undefined');
   useEffect(() => {
     if (near || !host.current || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(entries => {
@@ -37,11 +38,13 @@ function EndAd({ afterHubContent }: { afterHubContent: boolean }) {
 
   if (afterHubContent && typeof IntersectionObserver === 'undefined') return null;
   return (
-    <div ref={host} data-public-footer-ad="" data-hub-post-content-ad={afterHubContent ? '' : undefined}
-      data-awaiting-viewport={near ? undefined : ''} data-no-prerender=""
-      className={`mx-auto w-full max-w-[728px] ${afterHubContent ? styles.hubEnd : 'empty:hidden'}`}
-      style={afterHubContent ? { paddingTop: near ? undefined : AD_CONTROL_GAP_PX, paddingBottom: AD_CONTROL_GAP_PX } : undefined}>
-      {near && <AdBanner placement="public-footer" slot="7540487748" format="horizontal" className="w-full" />}
-    </div>
+    <>
+      <style>{footerStyles}</style>
+      <div ref={host} data-public-footer-ad="" data-hub-post-content-ad={afterHubContent ? '' : undefined}
+        data-awaiting-viewport={near ? undefined : ''} data-no-prerender=""
+        style={{ paddingTop: near ? undefined : AD_CONTROL_GAP_PX, paddingBottom: afterHubContent ? AD_CONTROL_GAP_PX : undefined }}>
+        {near && <AdBanner placement="public-footer" slot="7540487748" format="horizontal" className="w-full" />}
+      </div>
+    </>
   );
 }
