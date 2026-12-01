@@ -140,7 +140,7 @@ import { useSaveFenceWatch } from '@/hooks/useSaveFenceWatch';
 import { useArrivalTop } from '@/hooks/useArrivalTop';
 import { TournamentCard, InternationalHistoryTile } from "@/components/soccer-career/InternationalPanel";
 import { beatStyle, debutMomentKey, legacyMomentKey, rivalryMomentKey, settleLoadedMoments, useCareerMoment } from "@/components/soccer-career/careerMoments";
-import { decodeSoccerCareerSave, isSoccerCareerSave, serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION, UnsupportedSoccerCareerSaveVersion } from '@/lib/soccerCareerSave';
+import { decodeSoccerCareerSave, isSoccerCareerSave, offersInIncompleteWindow, serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION, UnsupportedSoccerCareerSaveVersion } from '@/lib/soccerCareerSave';
 import { reloadToRetryChunk } from '@/lib/freshBuild';
 import { readSeasonMoments } from '@/lib/season/momentsSave';
 /* Round 1045: the Season Centre loads only when a person presses for it, and
@@ -3391,6 +3391,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onAcceptOffer, on
     `${career.phase}:${career.pendingEvents[0]?.id ?? ''}:${career.seasons.length}`,
   );
   const currentSeason = visibleCareer.seasons[visibleCareer.seasons.length - 1];
+  const remainingContracts = career.phase === 'transfer_window' ? offersInIncompleteWindow(career.transferSituation) : null;
   const academyReport = career.phase === "contract_offer" ? savedAcademyReport(career) : null;
 
   const statBars = getPositionStatBars(career.position, career);
@@ -3880,7 +3881,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onAcceptOffer, on
           )}
 
           {/* OVERLAY: Transfer Window */}
-          {career.phase === "transfer_window" && career.transferSituation && (
+          {career.phase === "transfer_window" && career.transferSituation && remainingContracts === null && (
             <TransferWindowCard
               situation={career.transferSituation}
               career={career}
@@ -3894,12 +3895,13 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onAcceptOffer, on
             />
           )}
 
-          {career.phase === "transfer_window" && career.transferSituation == null && (
+          {remainingContracts !== null && (
             <div className="bg-card border border-border rounded-xl p-4 space-y-3">
               <h2 className="font-bold">Transfer details unavailable</h2>
-              <p className="text-sm text-muted-foreground">This save is missing the transfer details. You can continue with your current club.</p>
-              <Button type="button" onClick={onStay} className="min-h-11 h-auto whitespace-normal text-left">
-                {career.contractYearsLeft <= 0 ? "Renew at current club" : "Stay at current club"}
+              <p className="text-sm text-muted-foreground">Some transfer details are missing from this save. You can continue with your current club.</p>
+              {remainingContracts.map((contract, index) => <OfferCard key={index} offer={contract} career={career} onAccept={() => onAcceptOffer(contract)} />)}
+              <Button type="button" onClick={career.transferSituation?.type === "contract_expiry" ? onSignExtension : onStay} className="min-h-11 h-auto whitespace-normal text-left">
+                {career.contractYearsLeft <= 0 || career.transferSituation?.type === "contract_expiry" ? "Renew at current club" : "Stay at current club"}
               </Button>
             </div>
           )}

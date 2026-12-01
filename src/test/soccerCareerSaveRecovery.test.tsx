@@ -179,9 +179,14 @@ describe('Soccer Career actual save recovery', () => {
     expect(view.container.querySelector('[data-career-action-bar] button')).toBeEnabled();
     expect(read().seasons).toEqual(saved.seasons);
   });
-  it.each<[null | undefined, number, string]>([
+  it.each<[unknown, number, string]>([
     [null, 3, 'Stay at current club'],
     [undefined, 3, 'Stay at current club'],
+    [{}, 3, 'Stay at current club'],
+    [{ type: 'one_offer' }, 3, 'Stay at current club'],
+    [{ type: 'dream_club', offer: { club: {} } }, 3, 'Stay at current club'],
+    [{ type: 'request_result', offer: {} }, 3, 'Stay at current club'],
+    [{ type: 'contract_expiry' }, 0, 'Renew at current club'],
     [null, 0, 'Renew at current club'],
     [undefined, 0, 'Renew at current club'],
   ])('offers a recovery choice for missing window details (%s, %s contract years)', (details, years, action) => {
@@ -212,6 +217,18 @@ describe('Soccer Career actual save recovery', () => {
     fireEvent.click(reopened.view.getByRole('button', { name: 'Next Season' }));
     expect(read().seasons).toHaveLength(saved.seasons.length + 1);
     expect(read().age).toBe(saved.age + 1);
+  });
+  it('can sign the surviving contract in a saved bidding war', async () => {
+    const offered = E.advanceYouthYear(nativeCareer(), E.FALLBACK_CLUBS);
+    const surviving = offered.pendingOffers[1];
+    const saved = { ...transferCareer(), transferSituation: { type: 'bidding_war', offerB: surviving } };
+    const raw = JSON.stringify(saved);
+    const { view } = mount(raw);
+    assertPlayable(view);
+    expectVersionedCopyOnly(raw);
+    fireEvent.click(await view.findByRole('button', { name: `Review contract with ${surviving.club.name}` }));
+    fireEvent.click(view.getByRole('button', { name: 'Sign contract' }));
+    expect(read()).toMatchObject({ phase: 'playing', currentClub: surviving.club.name, seasons: saved.seasons });
   });
   it('retains the healthy saved transfer window and its normal actions', () => {
     const raw = JSON.stringify(transferCareer());
