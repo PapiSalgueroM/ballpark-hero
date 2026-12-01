@@ -9,9 +9,8 @@
  * that follows ask these functions and nothing else.
  *
  * THE RULES IT HOLDS.
- *  - A rival row under the name of a man now in my squad is dropped (the rule the old scorer race
- *    follows since Round 742): he is on the boards under my club off his own league line, and what he
- *    scored for the club he left stays in that club's total.
+ *  - The goals board keeps recorded rival club goals and current club goals as separate lines, even
+ *    when names match. The other boards still skip rival rows matching a current squad name.
  *  - A LATE book (one opened after the season began, `r0` set) counts from that round for EVERYBODY: a
  *    rival off his row, my man off his league line minus what he held when the book opened (`b`),
  *    never under nought. Side by side, my striker's whole season against half of everybody else's
@@ -74,6 +73,7 @@ export interface BoardInput {
 export type BoardKind = 'goals' | 'assists' | 'sheets';
 /** One row of a board: the man, his club, and the board's own number. */
 export interface BoardMan { name: string; club: string; pos: Position; n: number; mine?: true; gen?: true; departed?: true }
+export interface LeagueGoalEntry { place: number | null; man: BoardMan; squadPlayerId?: string }
 
 /** Is this a book of the whole season? A late book carries the round it started at. */
 export function bookIsWhole(book: LeagueBook): boolean {
@@ -106,18 +106,18 @@ export function keepersOnRecord(clubs: readonly Pick<BoardClub, 'keeperOnRecord'
 }
 
 /** A man as the boards rank him: both of his counts (each board breaks its ties on the other), his place. */
-interface Ranked { name: string; club: string; pos: Position; goals: number; assists: number; sheets: number; place: number; mine: boolean; gen: boolean; departed?: BoardDeparted }
+interface Ranked { name: string; club: string; pos: Position; goals: number; assists: number; sheets: number; place: number; mine: boolean; gen: boolean; departed?: BoardDeparted; squadPlayerId?: string }
 
 const text = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-/** Every man the boards can hold: the rival rows minus my squad's names, then my men. */
-function ranked(input: BoardInput): Ranked[] {
+/** Recorded rivals and managed stints; non-goal boards keep their existing name exclusion. */
+function ranked(input: BoardInput, includeRecordedRivals = false): Ranked[] {
   const { book } = input;
   const myNames = new Set(input.mine.map(p => p.name));
   const placeOf = new Map(input.clubs.map(c => [c.club, c.place]));
   const out: Ranked[] = [];
   for (const row of bookRows(book)) {
-    if (myNames.has(row.name) || !placeOf.has(row.club)) continue;
+    if (!placeOf.has(row.club) || (!includeRecordedRivals && myNames.has(row.name))) continue;
     out.push({ name: row.name, club: row.club, pos: row.pos, goals: row.goals, assists: row.assists, sheets: row.cleanSheets, place: placeOf.get(row.club) ?? 0, mine: false, gen: row.gen });
   }
   const base = new Map((book.b ?? []).map(t => [t[0], t]));
@@ -130,7 +130,7 @@ function ranked(input: BoardInput): Ranked[] {
       name: p.name, club, pos: p.pos,
       goals: Math.max(0, p.goals - (b ? b[1] : 0)), assists: Math.max(0, p.assists - (b ? b[2] : 0)),
       sheets: departed?.sheets ?? mineSheets(book, p.id), place: club === input.myClub ? input.myPlace : placeOf.get(club) ?? 0,
-      mine: !departed, gen: p.gen === true, ...(departed ? { departed } : {}),
+      mine: !departed, gen: p.gen === true, ...(departed ? { departed } : { squadPlayerId: p.id }),
     });
   }
   return out;
@@ -138,8 +138,8 @@ function ranked(input: BoardInput): Ranked[] {
 
 /** A board's whole order. Goals: goals, then assists, then name, then club. Assists: assists, then goals,
  *  name, club. Clean sheets (keepers only): clean sheets, then the club higher in the table, then name. */
-function ordered(input: BoardInput, kind: BoardKind): Ranked[] {
-  const men = ranked(input);
+function ordered(input: BoardInput, kind: BoardKind, includeGoallessSquad = false): Ranked[] {
+  const men = ranked(input, kind === 'goals');
   if (kind === 'sheets') {
     return men.filter(m => m.pos === 'GK' && m.sheets > 0)
       .sort((a, b) => b.sheets - a.sheets || a.place - b.place || text(a.name, b.name) || text(a.club, b.club) || text(a.pos, b.pos));
@@ -148,7 +148,7 @@ function ordered(input: BoardInput, kind: BoardKind): Ranked[] {
     return men.filter(m => m.assists > 0)
       .sort((a, b) => b.assists - a.assists || b.goals - a.goals || text(a.name, b.name) || text(a.club, b.club) || text(a.pos, b.pos));
   }
-  return men.filter(m => m.goals > 0)
+  return men.filter(m => m.goals > 0 || (includeGoallessSquad && m.squadPlayerId !== undefined))
     .sort((a, b) => b.goals - a.goals || b.assists - a.assists || text(a.name, b.name) || text(a.club, b.club) || text(a.pos, b.pos));
 }
 
@@ -162,6 +162,19 @@ const boardMan = (m: Ranked, kind: BoardKind): BoardMan => ({
 export function leaders(input: BoardInput, kind: BoardKind, limit: number = BOARD_ROWS): BoardMan[] {
   const order = ordered(input, kind);
   return order.slice(0, Math.max(0, limit)).map(m => boardMan(m, kind));
+}
+
+/** Full league goal rankings and the active squad, with no rank for players on zero. */
+export function leagueGoalRows(input: BoardInput): { league: LeagueGoalEntry[]; squad: LeagueGoalEntry[] } {
+  const entries = ordered(input, 'goals', true).map<LeagueGoalEntry>((row, index) => ({
+    place: row.goals > 0 ? index + 1 : null,
+    man: boardMan(row, 'goals'),
+    ...(row.squadPlayerId !== undefined ? { squadPlayerId: row.squadPlayerId } : {}),
+  }));
+  return {
+    league: entries.filter(entry => entry.place !== null),
+    squad: entries.filter(entry => entry.squadPlayerId !== undefined),
+  };
 }
 
 /** Where the best of MY men stands on a board's whole order (1 for the leader), or null when none of

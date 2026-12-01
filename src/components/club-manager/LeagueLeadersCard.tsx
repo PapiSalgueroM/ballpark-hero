@@ -2,7 +2,7 @@
  * Round 1311: Club Manager's league leaders. Since Round 1229 the save keeps a league book (every rival
  * goal of the league season to a named man, with assists and clean sheets) and Round 1306 built its pure
  * reader. This card prints it on the Stats screen: three small tiles (Top scorers, Assists, Clean sheets)
- * that each open the league's top ten with a back button, an honest line when a league's squad data is
+ * that open with the league's top ten and a back button, an honest line when a league's squad data is
  * thin or the book started late, and a "?" with the rules and a worked example computed from the very
  * rule the book deals by (dealShares over leagueBookRules), never typed.
  *
@@ -15,7 +15,7 @@ import { ChevronLeft, ChevronRight, HelpCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { REAL_LEAGUES, careerLeagueOf, leagueBoardsOf, leagueBookRules } from '@/lib/clubManager';
 import type { CareerState, SeasonRecord } from '@/lib/clubManager';
-import { AWARD_FLOOR, BOOK_FULL_SHARE, TEAMS_KEPT, bestOfMine, leaders, type BoardKind, type BoardMan } from '@/lib/clubManagerLeagueBoards';
+import { AWARD_FLOOR, BOARD_ROWS, BOOK_FULL_SHARE, TEAMS_KEPT, bestOfMine, leaders, leagueGoalRows, type BoardKind, type BoardMan, type LeagueGoalEntry } from '@/lib/clubManagerLeagueBoards';
 import { dealShares, type BookMan } from '@/lib/clubManagerLeagueBook';
 import { MadeUpTag } from '@/components/club-manager/SquadScreen';
 import { CmCardLink, mineCard } from '@/components/club-manager/CmCardLink';
@@ -173,7 +173,15 @@ interface CardProps {
 /** Round 1311: the league leaders, tiles or one board. */
 export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
   const [help, setHelp] = useState(false);
+  const [goalView, setGoalView] = useState<'league' | 'squad'>('league');
+  const [goalPage, setGoalPage] = useState(0);
+  const changeGoalView = (next: typeof goalView) => {
+    if (next === goalView) return;
+    setGoalView(next);
+    setGoalPage(0);
+  };
   const lb = useMemo(() => leagueBoardsOf(career), [career]);
+  const goalRows = useMemo(() => lb && board === 'goals' ? leagueGoalRows(lb.input) : null, [lb, board]);
   const tops = useMemo(() => (lb ? Object.fromEntries(KINDS.map(k => [k.kind, leaders(lb.input, k.kind)])) as Record<BoardKind, BoardMan[]> : null), [lb]);
   const leagueName = careerLeagueOf(career).name;
   const leagueLeft = career.calendar.slice(career.week).some(e => e.type === 'league');
@@ -193,9 +201,16 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
     </>
   );
   const card = 'bg-card border border-border rounded-2xl p-3 space-y-2';
+  const closeBoard = () => {
+    if (board === 'goals') {
+      setGoalView('league');
+      setGoalPage(0);
+    }
+    onBoard(null);
+  };
   /* A board asked for on a save whose book went away underneath it still offers the way back. */
   const backRow = board !== null && (
-    <button type="button" onClick={() => onBoard(null)} data-cm-leaders-back
+    <button type="button" onClick={closeBoard} data-cm-leaders-back
       className="inline-flex items-center gap-1 min-h-[44px] min-w-[44px] pr-2 text-xs text-muted-foreground hover:text-foreground">
       <ChevronLeft className="w-3.5 h-3.5" /> Stats
     </button>
@@ -228,28 +243,26 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
       </div>
     );
   }
-  /* B. A book, and nothing on any board yet. */
-  if (KINDS.every(k => tops[k.kind].length === 0)) {
-    return (
-      <div data-cm-leaders data-cm-leaders-empty="nogoals" className={card}>
-        {backRow}
-        {header}
-        {help && <LeadersRules />}
-        <p className="text-xs text-muted-foreground">The boards fill up with the first league goals.</p>
-        {lines}
-        {pastTile}
-      </div>
-    );
-  }
-  /* D. One board, drawn alone, with a back button. */
+  const noLeaders = KINDS.every(k => tops[k.kind].length === 0);
+  /* One board, drawn alone, with a back button. */
   const open = KINDS.find(k => k.kind === board);
-  if (open) {
-    const rows = tops[open.kind];
-    const best = rows.some(m => m.mine) ? null : bestOfMine(lb.input, open.kind);
+  if (open && (!noLeaders || goalRows)) {
+    const squadView = goalRows !== null && goalView === 'squad';
+    const scorerList = goalRows?.[goalView];
+    const goalCount = scorerList?.length ?? 0;
+    const lastPage = Math.max(0, Math.ceil(goalCount / BOARD_ROWS) - 1);
+    const page = Math.min(goalPage, lastPage);
+    const start = page * BOARD_ROWS;
+    const rows: LeagueGoalEntry[] = scorerList
+      ? scorerList.slice(start, start + BOARD_ROWS)
+      : tops[open.kind].map((man, i) => ({ man, place: i + 1 }));
+    const best = squadView || (goalRows && page !== 0) || rows.some(({ man }) => man.mine) ? null : bestOfMine(lb.input, open.kind);
+    const squadById = new Map(career.squad.map(p => [p.id, p]));
+    const squadNames = goalRows ? new Set(career.squad.map(p => p.name)) : null;
     return (
-      <div data-cm-leaders data-cm-board={open.kind} className={card}>
+      <div data-cm-leaders data-cm-board={open.kind} data-cm-goal-view={goalRows ? goalView : undefined} className={card}>
         <div className="flex items-center justify-between gap-2">
-          <button type="button" onClick={() => onBoard(null)} data-cm-leaders-back
+          <button type="button" onClick={closeBoard} data-cm-leaders-back
             className="inline-flex items-center gap-1 min-h-[44px] min-w-[44px] pr-2 text-xs text-muted-foreground hover:text-foreground">
             <ChevronLeft className="w-3.5 h-3.5" /> Stats
           </button>
@@ -263,27 +276,66 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
           <div className="text-[10px] text-muted-foreground">{leagueName}</div>
         </div>
         {help && <LeadersRules />}
+        {goalRows && (
+          <>
+            <p className="text-xs text-muted-foreground">Cup and European goals do not count toward league rank.</p>
+            <div role="group" aria-label="Scorer view" className="grid grid-cols-2 gap-2">
+              <button type="button" aria-pressed={!squadView} onClick={() => changeGoalView('league')}
+                className={cn(stepButton, !squadView && 'border-primary text-primary')}>League table</button>
+              <button type="button" aria-pressed={squadView} onClick={() => changeGoalView('squad')}
+                className={cn(stepButton, squadView && 'border-primary text-primary')}>My squad</button>
+            </div>
+            {lastPage > 0 && (
+              <div role="group" aria-label="Scorer pages" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+                <button type="button" onClick={() => setGoalPage(page - 1)} disabled={page === 0} className={stepButton}>
+                  <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5 shrink-0" /> Earlier
+                </button>
+                <span role="status" className="text-center text-xs text-muted-foreground">Showing {start + 1} to {start + rows.length} of {goalCount}</span>
+                <button type="button" onClick={() => setGoalPage(page + 1)} disabled={page === lastPage} className={stepButton}>
+                  Next <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                </button>
+              </div>
+            )}
+          </>
+        )}
         {rows.length === 0
-          ? <p className="text-xs text-muted-foreground">Nobody on this board yet.</p>
-          : <ol className="space-y-0.5">
-            {rows.map((m, i) => (
-              <li key={`${m.name}|${m.club}|${m.pos}`} data-cm-board-row data-mine={m.mine ? '' : undefined}
-                className={cn('flex items-center gap-2 text-xs py-1 border-b border-border/30 last:border-0', m.mine && 'bg-primary/5 rounded')}>
-                {/* Round 1601: the whole row opens his card when the page's stack is above; with none it is the row it was. */}
-                <CmCardLink card={m.departed ? null : m.mine ? mineCard(career.squad, m.name, m.pos) : { k: 'man', name: m.name, pos: m.pos, club: m.club }}
-                  className="flex w-full min-h-[44px] items-center gap-2 text-left">
-                <span className="w-5 shrink-0 text-muted-foreground font-bold">{i + 1}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-1">
-                    <span data-cm-board-name className={nameClass(m)}>{m.name}</span>
-                    {m.gen && <MadeUpTag />}
-                  </span>
-                  <span data-cm-board-club className="block truncate text-[10px] text-muted-foreground">{m.club}</span>
-                </span>
-                <span data-cm-board-n className="shrink-0 font-bold text-foreground">{m.n}</span>
-                </CmCardLink>
-              </li>
-            ))}
+          ? <p className="text-xs text-muted-foreground">{squadView ? 'No squad players are on record.' : 'Nobody on this board yet.'}</p>
+          : <ol start={goalRows && !squadView ? start + 1 : undefined} className="space-y-0.5">
+            {rows.map(({ man: m, place, squadPlayerId }) => {
+              const player = squadPlayerId ? squadById.get(squadPlayerId) : undefined;
+              const fullLeague = player?.comp?.league?.goals;
+              const allGoals = player?.seasonGoals;
+              const showFullLeague = squadView && lb.from !== null && fullLeague !== undefined && fullLeague !== m.n;
+              const mine = player ? { k: 'mine' as const, id: player.id } : goalRows ? null : mineCard(career.squad, m.name, m.pos);
+              const rival = squadNames?.has(m.name) ? null : { k: 'man' as const, name: m.name, pos: m.pos, club: m.club };
+              const playerCard = m.departed ? null : m.mine ? mine : rival;
+              return (
+                <li key={squadPlayerId ?? `${m.name}|${m.club}|${m.pos}|${place}`} data-cm-board-row data-mine={m.mine ? '' : undefined}
+                  className={cn('flex items-center gap-2 text-xs py-1 border-b border-border/30 last:border-0', m.mine && 'bg-primary/5 rounded')}>
+                  <CmCardLink card={playerCard} className="flex w-full min-w-0 min-h-[44px] items-center gap-2 text-left">
+                    <span data-cm-board-place className={cn('shrink-0 text-muted-foreground font-bold', squadView ? 'w-14' : 'min-w-5')}>{place ?? 'Unranked'}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-1">
+                        <span data-cm-board-name className={cn(nameClass(m), 'min-w-0 break-words')}>{m.name}</span>
+                        {m.gen && <MadeUpTag />}
+                      </span>
+                      <span data-cm-board-club className="block truncate text-[10px] text-muted-foreground">{m.club}</span>
+                      {showFullLeague && (
+                        <span className="block text-[10px] text-muted-foreground">{fullLeague} league {fullLeague === 1 ? 'goal' : 'goals'} this season</span>
+                      )}
+                      {squadView && allGoals !== undefined && allGoals !== (fullLeague ?? m.n) && (
+                        <span className="block text-[10px] text-muted-foreground">{allGoals} in all competitions</span>
+                      )}
+                    </span>
+                    <span className="shrink-0 text-right font-bold text-foreground">
+                      <span data-cm-board-n>{m.n}</span>
+                      {squadView && (m.n === 1 ? ' league goal' : ' league goals')}
+                      {showFullLeague && <span className="block text-[10px] font-normal text-muted-foreground">on this board</span>}
+                    </span>
+                  </CmCardLink>
+                </li>
+              );
+            })}
           </ol>}
         {best && <p data-cm-leaders-best className="text-[10px] text-muted-foreground">Your best: {ordinal(best.place)}, <span className={nameClass(best.man)}>{best.man.name}</span>, {best.man.n}</p>}
         {open.kind === 'sheets' && lb.keepers.have < lb.keepers.of && <p data-cm-leaders-keepers className="text-[10px] text-muted-foreground">Keepers of {lb.keepers.have} of the {lb.keepers.of} other clubs are on record.</p>}
@@ -291,13 +343,15 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
       </div>
     );
   }
-  /* C. The tiles. */
+  /* Even before the first scorer, the goals board can show the squad's league lines. */
   return (
-    <div data-cm-leaders className={card}>
+    <div data-cm-leaders data-cm-leaders-empty={noLeaders ? 'nogoals' : undefined} className={card}>
+      {backRow}
       {header}
       {help && <LeadersRules />}
+      {noLeaders && <p className="text-xs text-muted-foreground">The boards fill up with the first league goals.</p>}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-        {KINDS.map(k => {
+        {KINDS.filter(k => !noLeaders || k.kind === 'goals').map(k => {
           const top = tops[k.kind][0];
           return (
             <button key={k.kind} type="button" data-cm-leaders-tile={k.kind} onClick={() => onBoard(k.kind)}

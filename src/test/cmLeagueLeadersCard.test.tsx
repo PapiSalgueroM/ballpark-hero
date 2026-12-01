@@ -17,7 +17,7 @@ import { EXAMPLE_ELEVEN, LeagueLeadersCard, ordinal, type LeadersBoard } from '@
 import { StatsScreen } from '@/components/club-manager/StatsScreen';
 import ClubManagerSeasonSummary from '@/components/club-manager/ClubManagerSeasonSummary';
 import { REAL_LEAGUES, bookAwardsState, finishSeason, keepTeams, leagueBoardsOf, leagueBookRules, playNextEntry, type CareerState } from '@/lib/clubManager';
-import { AWARD_FLOOR, BOOK_FULL_SHARE, bestOfMine, leaders, seasonAwards, type BoardKind } from '@/lib/clubManagerLeagueBoards';
+import { AWARD_FLOOR, BOARD_ROWS, BOOK_FULL_SHARE, bestOfMine, leaders, seasonAwards, type BoardKind } from '@/lib/clubManagerLeagueBoards';
 import { dealShares } from '@/lib/clubManagerLeagueBook';
 
 afterEach(cleanup);
@@ -97,6 +97,44 @@ describe('the league leaders card', () => {
       cleanup();
     }
     if (myScorer) expect(leaders(lb.input, 'goals', 1000).find(m => m.mine && m.name === myScorer.name)?.gen).toBe(true);
+  });
+
+  it('browses beyond the first ten without changing the actual league rank', () => {
+    const state = everton();
+    const order = leaders(leagueBoardsOf(state)!.input, 'goals', Number.MAX_SAFE_INTEGER);
+    expect(order.length).toBeGreaterThan(BOARD_ROWS);
+    const screen = draw(state, 'goals');
+    const names = () => screen.qa('[data-cm-board-name]').map(row => row.textContent);
+    expect(names()).toEqual(order.slice(0, BOARD_ROWS).map(row => row.name));
+    expect(screen.getByText('Cup and European goals do not count toward league rank.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Earlier' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(names()).toEqual(order.slice(BOARD_ROWS, BOARD_ROWS * 2).map(row => row.name));
+    expect(screen.qa('[data-cm-board-place]').map(row => row.textContent)).toEqual(
+      order.slice(BOARD_ROWS, BOARD_ROWS * 2).map((_, index) => String(BOARD_ROWS + index + 1)),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Earlier' }));
+    expect(names()).toEqual(order.slice(0, BOARD_ROWS).map(row => row.name));
+  });
+
+  it('finds a squad player with cup goals and zero recorded league goals', () => {
+    const state = everton();
+    const player = state.squad.find(row => row.comp?.league && row.comp.league.goals === 0)!;
+    expect(player).toBeDefined();
+    player.seasonGoals = 8;
+    const screen = draw(state, 'goals');
+    fireEvent.click(screen.getByRole('button', { name: 'My squad' }));
+    const find = () => screen.qa('[data-cm-board-row]').find(row => row.querySelector('[data-cm-board-name]')?.textContent === player.name);
+    for (let page = 1; page < Math.ceil(state.squad.length / BOARD_ROWS) && !find(); page++) {
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    }
+    expect(find()?.querySelector('[data-cm-board-place]')?.textContent).toBe('Unranked');
+    expect(find()?.querySelector('[data-cm-board-n]')?.textContent).toBe('0');
+    expect(find()).toHaveTextContent('8 in all competitions');
+    expect(screen.qa('[data-cm-board-row]').every(row => row.hasAttribute('data-mine'))).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'League table' }));
+    expect(screen.getByText(/Showing 1 to 10 of/)).toBeVisible();
+    expect(screen.qa('[data-cm-board-place]')[0]?.textContent).toBe('1');
   });
 
   it('a thin league carries the honest line with the save\'s own number', () => {
@@ -180,10 +218,11 @@ describe('the Stats screen with a board open', () => {
     expect(view.container.textContent).toContain('Every player');
     fireEvent.click(q('[data-cm-leaders-tile="goals"]')!);
     expect(q('[data-cm-board="goals"]')).not.toBeNull();
+    expect(view.getByRole('region', { name: 'Top scorers' })).toHaveFocus();
     expect(view.container.textContent).not.toContain('Every player');
     expect(view.container.textContent).not.toContain('Award races');
     fireEvent.click(q('[data-cm-leaders-back]')!);
-    expect(q('[data-cm-leaders-tile="goals"]')).not.toBeNull();
+    expect(q('[data-cm-leaders-tile="goals"]')).toHaveFocus();
     expect(view.container.textContent).toContain('Every player');
     expect(scrolled).toHaveBeenCalled();
     noDash(view.container);

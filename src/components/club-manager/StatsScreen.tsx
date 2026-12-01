@@ -164,18 +164,28 @@ export function StatsScreen({ career }: StatsScreenProps) {
      page stood; Back puts it there again, so the tiles are where they were and the page never jumps. */
   const [board, setBoard] = useState<LeadersBoard | null>(() => held?.board ?? null);
   const backTo = useRef<number | null>(held?.backTo ?? null);
+  const statsRef = useRef<HTMLDivElement>(null);
+  const returnToScorers = useRef(false);
   useLayoutEffect(() => { resume = null; }, []);
   const hold = () => { resume = { key: saveKey, view, sortKey, board, backTo: backTo.current }; };
   const boardRef = useRevealScroll<HTMLDivElement>(`board:${board ?? ''}`, { skipFirst: true });
   const onBoard = (next: LeadersBoard | null) => {
     if (next !== null && board === null && typeof window !== 'undefined') backTo.current = window.scrollY;
+    if (board === 'goals' && next === null) returnToScorers.current = true;
     setBoard(next);
   };
   useLayoutEffect(() => {
-    if (board !== null || backTo.current === null || typeof window === 'undefined') return;
-    window.scrollTo(0, backTo.current);
-    backTo.current = null;
-  }, [board]);
+    if (board === 'goals') boardRef.current?.focus({ preventScroll: true });
+    if (board !== null) return;
+    if (backTo.current !== null && typeof window !== 'undefined') {
+      window.scrollTo(0, backTo.current);
+      backTo.current = null;
+    }
+    if (returnToScorers.current) {
+      returnToScorers.current = false;
+      statsRef.current?.querySelector<HTMLButtonElement>('[data-cm-leaders-tile="goals"]')?.focus({ preventScroll: true });
+    }
+  }, [board, boardRef]);
 
   const cupName = careerLeagueOf(career).cupName;
   const team = useMemo(() => teamCompRecord(career, cupName), [career, cupName]);
@@ -222,7 +232,8 @@ export function StatsScreen({ career }: StatsScreenProps) {
   if (board !== null) {
     return (
       <CmHost hold={hold}>
-        <div ref={boardRef} data-cm-stats-board>
+        <div ref={boardRef} data-cm-stats-board tabIndex={board === 'goals' ? -1 : undefined}
+          role={board === 'goals' ? 'region' : undefined} aria-label={board === 'goals' ? 'Top scorers' : undefined}>
           <LeagueLeadersCard career={career} board={board} onBoard={onBoard} />
         </div>
       </CmHost>
@@ -230,7 +241,7 @@ export function StatsScreen({ career }: StatsScreenProps) {
   }
 
   return (
-    <div className="space-y-2">
+    <div ref={statsRef} className="space-y-2">
       {/* Competition filter */}
       <div className="flex gap-1.5 overflow-x-auto pb-1">
         {/* Round 832: a league with no domestic cup has no cup tab. */}

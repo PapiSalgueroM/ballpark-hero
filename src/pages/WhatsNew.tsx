@@ -27,6 +27,7 @@ const WhatsNew = () => {
         <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">December 1, 2026</h2>
           <ul className="list-disc pl-5 space-y-2">
+            <li>Browse the full league scorer list in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. Open Stats and Top scorers, then page through the league or choose My squad to see how each player ranks.</li>
             <li>Follow the Champions League Golden Boot in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. Open Cups and Top scorers in a new edition to see the race through the final, including when your club is out.</li>
             <li>Take a Community Shield penalty in <Link to="/soccer-career" className="text-primary hover:underline">Soccer Career</Link>. Choose Play the Shield after qualifying, read the keeper and take one kick if the match goes to penalties and your turn comes up.</li>
             <li>Find a route into the domestic cup in <Link to="/soccer-career" className="text-primary hover:underline">Soccer Career</Link>. Open Squad, choose Your place and compare Cup-first rotation with your league plan. The season review names the ties you played.</li>
