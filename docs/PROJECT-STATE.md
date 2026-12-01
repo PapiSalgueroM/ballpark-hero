@@ -1,3 +1,21 @@
+### December 1, 2026. League scorer pages and Analytics disclosures published
+
+Lovable published `a5955062c` in deployment `c92bd26f-0383-4b2a-9ac1-5ff4326127cc`. The ten priority URLs plus What's New, Privacy and Cookie Policy served `index-C1NyLEk6.js`, SHA256 `38cc2e16a9bf465ca3d579bcd8f5eff44c93b5eabc71047c2fd6c0a72cb0b8fa`. The Club Manager guide, What's New, both updated policies and the traced application bundles were present. The live ads.txt seller matched. All 176 sitemap URLs passed the raw production audit. IndexNow accepted the four changed URLs with HTTP 200. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1158)
+
+Club Manager Stats now opens the whole league scorer board ten at a time. My squad shows every active player's earned rank or unranked status and league goals. A different all-competition total appears on the same player row. Late books identify the tracked count and display the full recorded season league total separately when it differs. The reader keeps already-recorded rival goal rows when a player of the same name joins the squad. Club stints stay separate where the book lacks a stable identity link. Earlier save data remains readable.
+
+A controlled scorer record proved the predecessor dropped a rival's 20 goals when a namesake entered the managed squad. The 47 focused scorer and departure tests passed, and a separate rendered rerun passed keyboard focus on opening and leaving Top scorers. Six guarded local profiles read all 121 entries of the unchanged Everton book at desktop, both 20-player squad pages and ranks 1 to 20 at mobile widths. A separate synthetic cup-goal save showed Unranked with zero league goals and one goal overall. Reload preserved save bytes. Desktop mock rails cleared controls by 152 px and the footer by 415 px.
+
+Privacy and Cookie Policy now describe the browser and session cookies, measurement and location information, the linked Analytics and AdSense event reporting, and possible processing overseas. Both exact local policies showed the new passages and accessible Cookie choices. Cancel preserved the saved refusal. Regions, data collection and account settings follow the prior release. [Google Analytics cookies](https://support.google.com/analytics/answer/11397207) [AdSense reporting integration](https://support.google.com/analytics/answer/13610380)
+
+The production build, application TypeScript check, eight policy tests and 16 site checks passed. All six browser profiles repeated on the exact custom-domain entry. The phone and desktop controls stayed clear and kept keyboard focus, and both policies showed the current disclosures before and after hydration. All vendor and game requests in the replay were intercepted.
+
+The custom-domain US replay emitted one GA4 page view for each of Home, Club Manager and Home. The six saved-refusal, Global Privacy Control and regional controls made zero Analytics requests. The matched-date AdSense comparison is scheduled for December 4.
+
+Touchline Rehearsal, Stadium Tycoon Gate Control, Missing XI Scouting Challenge and MLB Inherited Runners passed all 15 guarded game profiles on the same public entry. Replays restored active and completed saves, their checkpoints and keyboard focus. No test game writes were forwarded.
+
+The signed admin update appended the verified fix and live replay to the private league scorer report. Reload retained the earlier note, existing fix reference and Investigating status. The report did not include a player, league split or save, so this release does not establish the cause of that original case.
+
 ### December 1, 2026. Club Manager watched Champions League Golden Boot published
 
 Lovable published `71092919c` in deployment `258b6619-bcca-439f-8350-a45f78306254`. The ten priority routes, What's New and Privacy served `index-C32ohq4Q.js`, SHA256 `28291f517808a57bd8579599f7bd67f99e636b97f646b381c39175012ae09658`. The updated Club Manager and What's New guides and their application bundles were present. The custom-domain ads.txt seller matched. All 176 sitemap URLs passed the raw production audit. IndexNow accepted both updated guides with HTTP 200.

@@ -4,6 +4,10 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 1, 2026. Full league scorer board
+
+CM-04 makes the existing league goal records browsable beyond the first ten. My squad exposes exact global places and explains why cup or European goals do not put a player on the league board. The scorer reader preserves past club rows when a current player's name matches, with separate records where identity cannot be established. [Club Manager](https://douknowball.com/club-manager)
+
 ## December 1, 2026. Watched Champions League Golden Boot
 
 CM-04 extends Club Manager's background Champions League with a saved scorer race. Each completed fixture contributes to the same Top scorers view and a confirmed award can carry into the season record. The simulation preserves the existing match outcomes. Earlier score-only editions explain why the race is unavailable. This round covers the watched Champions League. [Club Manager](https://douknowball.com/club-manager)
