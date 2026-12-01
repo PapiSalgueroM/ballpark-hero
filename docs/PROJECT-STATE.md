@@ -1,3 +1,13 @@
+### December 1, 2026. Injury return plans published in Club Manager
+
+Lovable published application revision `355231940` in deployment `90a43910-21d9-4033-bceb-5a484a316a93`. Home, Club Manager and What's New served `index-p1SRtHSd.js`, SHA256 `4c4a2ad360fe088ee932c1ec26eba8029d25b3a0ac62e243d84daa911b40c9e8`. Both changed public guide snapshots matched the repository. The raw production audit passed on all 176 sitemap URLs, and IndexNow accepted the two guide URLs with HTTP 200.
+
+Managers can book a late cameo or managed start during treatment. The player still waits for clearance. Once cleared, Quick Sim can carry out a legal substitution and Live Match keeps its usual controls. Time on the pitch, including added time, and recent training load affect a simulated setback. The return plan and result survive reload.
+
+Nine browser cases passed on the custom domain. Cody Gakpo played 15 minutes at 4% simulated setback risk on a late cameo and 64 minutes at 12% on a managed start. After a longer injury, Joan García's cases recorded 17 minutes at 7% and 64 minutes at 15%. A Newcastle case recorded a setback at 102 minutes and one extra recovery week. Cancellation and unused-player cases preserved the expected state. Across 512 paired simulated worlds, setbacks rose from 14 for a short appearance after light training to 86 for a full match after light training, and 112 for a full match after double training.
+
+The application TypeScript check, 41 focused tests plus the final UI check, and 18 site and release checks passed. Release tests covered five screen widths, both consent choices, delayed styles, seven analytics cases and 13 regional cases. Analytics tests intercepted one event per eligible navigation and forwarded zero publisher or analytics test traffic.
+
 ### November 27, 2026. Opposition notebook published in Club Manager
 
 Lovable published application revision `fab327b9a` in deployment `16416664-0a96-4db6-8646-d7cbc07a426d`. Home, Club Manager and What's New served `index-Dw8lqdO1.js`, SHA256 `4a98dbc14cdca9b72d85c94e90804954da2ce68da386a6badd6c362cdaed9726`. Both public guide snapshots matched the repository. All 176 sitemap URLs passed the raw production audit, and IndexNow accepted the two changed URLs with HTTP 200.
