@@ -1,0 +1,37 @@
+[data-public-footer-ad] {
+  --creative-height: 100px;
+  box-sizing: border-box;
+  margin-inline: auto;
+  max-width: 728px;
+  width: 100%;
+}
+
+/* Match the filled height while the reader approaches, including the space above the creative. */
+[data-public-footer-ad][data-awaiting-viewport]::before {
+  display: block;
+  content: '';
+  height: var(--creative-height);
+}
+
+[data-public-footer-ad]:not([data-awaiting-viewport]):empty {
+  display: none;
+}
+
+[data-public-footer-ad] > [data-dukb-manual-ad] {
+  position: relative;
+}
+
+[data-public-footer-ad] > [data-dukb-manual-ad] > span {
+  position: absolute;
+  bottom: calc(var(--creative-height) + 4px);
+}
+
+[data-public-footer-ad] > [data-dukb-manual-ad] > ins {
+  margin-inline: auto;
+}
+
+@media (min-width: 768px) {
+  [data-public-footer-ad] {
+    --creative-height: 90px;
+  }
+}
