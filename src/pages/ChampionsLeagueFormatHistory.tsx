@@ -173,7 +173,7 @@ const ChampionsLeagueFormatHistory = () => {
         <section className="mb-10">
           <h2 className="text-lg font-display font-bold text-foreground mb-1">What Club Manager plays</h2>
           <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
-            These are the competition rules each career start uses. Draws use club strength in your save, and fixtures run on your career calendar.
+            These are the competition rules each career start uses. Draws use club strength in your save, and fixtures run on your career calendar. New league draws try to pair a home game with an away game in the first two and last two matchdays.
           </p>
           <div className="space-y-3">
             {SHAPES.map(s => (

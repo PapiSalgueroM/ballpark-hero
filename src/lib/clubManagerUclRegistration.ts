@@ -59,7 +59,7 @@ export function uclMatchSelection(c: CareerState, ids?: string[]): CareerState {
 function byPriority(c: CareerState, a: CMPlayer, b: CMPlayer) {
   return Number(isAvailable(b)) - Number(isAvailable(a))
     || Number(c.xiIds.includes(b.id)) - Number(c.xiIds.includes(a.id))
-    || b.rating - a.rating || b.fitness - a.fitness || a.id.localeCompare(b.id);
+    || b.rating - a.rating || b.fitness - a.fitness || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
 function requirements(c: CareerState) {
