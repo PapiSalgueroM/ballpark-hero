@@ -101,8 +101,12 @@ function emergencyCover(c: CareerState, ids: string[]): string[] {
     .slice(0, Math.max(keeper ? 1 : 0, need.fit - selected.fit.length));
   if (!additions.length) return [];
   const removals = Math.max(0, ids.length + additions.length - UCL_SQUAD_CAP);
-  const lose = ids.filter(id => !selected.fit.some(p => p.id === id)).slice(0, removals);
-  if (lose.length < removals) lose.push(...[...selected.fit].reverse().slice(0, removals - lose.length).map(p => p.id));
+  const keeperPlaces = Math.max(0, need.keepers - additions.filter(p => p.position === 'GK').length);
+  const keepers = new Set([...selected.keepers].sort((a, b) => byPriority(c, a, b)).slice(0, keeperPlaces).map(p => p.id));
+  const fit = new Set(selected.fit.map(p => p.id));
+  const present = new Set(selected.listed.map(p => p.id));
+  const lose = [...ids].sort((a, b) => Number(keepers.has(a)) - Number(keepers.has(b))
+    || Number(fit.has(a)) - Number(fit.has(b)) || Number(present.has(a)) - Number(present.has(b))).slice(0, removals);
   return [...ids.filter(id => !lose.includes(id)), ...additions.map(p => p.id)];
 }
 

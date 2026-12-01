@@ -145,4 +145,21 @@ describe('current-era managed European squad lists', () => {
     expect(kick.live!.startXi.length).toBe(desk.required.fit);
     expect(kick.live!.startXi.every(id => !names.includes(id))).toBe(true);
   });
+
+  it('keeps registered keeper cover when one place must be released for an available outfield replacement', () => {
+    const ids = uclRegistrationDesk(opening)!.suggested;
+    const saved = submitUclList(opening, ids)!;
+    const available = new Set(ids.slice(1, 11));
+    const depleted = { ...saved, uclRegistration:{ ...saved.uclRegistration!, locked:true as const },
+      squad:saved.squad.map(p => ({ ...p, injuryWeeks:ids.includes(p.id) && !available.has(p.id) ? 4 : 0, suspendedMatches:0 })) };
+    const desk = uclRegistrationDesk(depleted)!;
+    expect(desk.status).toBe('emergency');
+    expect(desk.coverage.fit.length).toBe(10);
+    const fixed = submitUclList(depleted, desk.suggested)!;
+    const cover = uclRegistrationDesk(fixed)!;
+    expect(cover.coverage.fit).toHaveLength(11);
+    expect(cover.coverage.keepers.map(p => p.id)).toEqual(desk.coverage.keepers.map(p => p.id));
+    expect(cover.ids.filter(id => !ids.includes(id))).toHaveLength(1);
+    expect(cover.ids).toHaveLength(25);
+  });
 });
