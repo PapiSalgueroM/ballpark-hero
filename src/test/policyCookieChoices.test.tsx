@@ -28,15 +28,18 @@ describe.each([['Privacy Policy', PrivacyPolicy], ['Cookie Policy', CookiePolicy
     expect(snapshot?.textContent).toContain('Where we ask first, advertising permission lasts 30 days and we remember a refusal for 180 days. Google Analytics has its own 180-day choice.');
     for (const el of [screen.getByRole('main'), snapshot!]) {
       const text = el.textContent?.replace(/\s+/g, ' ');
-      expect(text).toMatch(/EEA\), the UK and Switzerland, Advertising stays off until you allow it/);
-      expect(text).toMatch(/ask first if we cannot confirm your region/);
-      expect(text).toMatch(/allow Advertising, we ask again every 30 days. Ads pause until you confirm/);
+      expect(text).toMatch(/EEA\), the UK and Switzerland, Google’s consent message can appear before ads/);
+      expect(text).toContain('We wait for that message to confirm permission before requesting ads.');
+      expect(text).toContain('In other confirmed locations, including Canada, we ask first.');
+      expect(text).toContain('If we cannot confirm your region, we do not request ads.');
+      expect(text).toMatch(/we ask again every 30 days if you allow Advertising. Ads pause until you confirm/);
       expect(text).toMatch(/confirm that older choice once/);
       expect(text).toMatch(/remember your refusal for 180 days/);
       expect(text).toMatch(/US and Australia, Advertising starts on unless you turn it off/);
       expect(text).toMatch(/keep your saved opt-out/);
       expect(text).toMatch(/Global Privacy Control signal from your browser keeps Advertising off/);
       expect(text).toMatch(/Renewing Advertising leaves your Google Analytics choice and its 180-day period unchanged/);
+      expect(text).toContain('With no saved analytics choice, Google Analytics starts on when we confirm a US visit.');
     }
   });
 
