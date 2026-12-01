@@ -42,6 +42,7 @@ import { FlankPlayReview } from '@/components/club-manager/FlankPlayReview';
 import { ReturnPressReview } from './ReturnPressReview';
 import { PhaseShapeReview } from './PhaseShapeReview';
 import { RehearsedCornerReview } from './RehearsedCornerReview';
+import { DefensiveCornerReview } from './DefensiveCornerReview';
 
 /**
  * Round 158: the Live Sim. His words, the ones he said to really pay
@@ -121,7 +122,7 @@ interface Banner { segs: Seg[]; club: string; tone: Side | 'none'; }
 /** Round 1101: a goal that is playing out on the pitch. The card rises with it when the ball is in the net. */
 interface GoalMoment { key: string; at: number; side: Side; segs: Seg[]; club: string; nth: number; season: number | null; line: LogLine; }
 /** Round 1101: the one panel that can be open beside (or, on a phone, over the foot of) the pitch. */
-type Panel = 'stats' | 'squad' | 'help' | 'kicks';
+type Panel = 'stats' | 'squad' | 'help' | 'kicks' | 'tactics';
 /** Round 1101: one line of the match as it was announced, for the list beside the pitch on a wide screen. */
 interface LogLine { key: string; at: string; segs: Seg[]; }
 
@@ -528,7 +529,7 @@ function LiveMatchHelp({ onClose, kinds = [] }: { onClose: () => void; kinds?: r
         <li>A goal marked (P) was a penalty. A goal marked (O.G) is an own goal: it counts for the club it is listed under, and the man named put it into his own net. On the pitch the ball goes in off him and he holds his head.</li>
         {reviews && <li>VAR here reviews {goals && penalties ? 'goals and penalties only' : goals ? 'goals only' : 'penalty calls only'}, and you only see a review that changed the call.{goals ? ' A goal that gets ruled out goes in first: the check opens with the ball in the net, the score does not move, and it adds no scorer or shot stats.' : ''}{penalties ? ' A foul the referee missed can become a penalty, and that kick can go in, be saved or miss.' : ''}</li>}
         <li>Tap one of your players to make a sub or change shape. Everything up to that minute stays. The rest of the half is played again with your change.</li>
-        <li>Tactics from here, in the same sheet, changes your team instructions, the formation and any duty for the rest of this match only. Your standing plan stays on the Tactics tab.</li>
+        <li>Open Tactics above the pitch to pause and make a change. Tactics from here in the player sheet opens the same controls. The changes last for this match.</li>
         <li>Pause, pick a speed, or Skip to the whistle. Tap a goal card to move on.</li>
       </ul>
       <p className="mt-2 text-xs text-foreground">
@@ -643,6 +644,7 @@ export function LiveSimScreen({
   /* Round 1101: match mode. One panel at a time, the kicks of a shootout open by themselves at the
      whistle, and Back folds the whole screen away to a small card in the page. */
   const [panel, setPanel] = useState<Panel | null>(() => (report?.shootout ? 'kicks' : null));
+  const clockPaused = paused || panel === 'tactics';
   const [collapsed, setCollapsed] = useState(false);
   const pausedBeforeBack = useRef(false);
   const [log, setLog] = useState<LogLine[]>([]);
@@ -752,6 +754,8 @@ export function LiveSimScreen({
   /* ---- the truth this walk goes through ---- */
   const feed: LiveFeedEvent[] = useMemo(() => (liveNow ? liveFeed(liveNow) : []), [liveNow]);
   const flankMoves = useMemo(() => [...(liveNow?.h1Play ?? []), ...(liveNow?.h2Play ?? [])].filter(e => e.flankMove), [liveNow?.h1Play, liveNow?.h2Play]);
+  const defensiveCorners = useMemo(() => [...(liveNow?.h1Play ?? []), ...(liveNow?.h2Play ?? [])]
+    .filter(e => e.defensiveCorner || e.defensiveCornerChance), [liveNow?.h1Play, liveNow?.h2Play]);
   const pressPlay = useMemo(() => liveNow?.returnPressUsed === true
     ? [...(liveNow.h1Play ?? []), ...(liveNow.h2Play ?? [])].filter(e => e.returnPress || e.pressChance)
     : [], [liveNow?.returnPressUsed, liveNow?.h1Play, liveNow?.h2Play]);
@@ -869,7 +873,7 @@ export function LiveSimScreen({
 
   /* ---- the clock: BASE_RATE sim minutes per real second, times speed ---- */
   useEffect(() => {
-    if (paused || !running || finished || reviewEvent || stopped) { lastTs.current = null; return; }
+    if (clockPaused || !running || finished || reviewEvent || stopped) { lastTs.current = null; return; }
     const cap = stageStop;
     const step = (ts: number) => {
       if (lastTs.current === null) lastTs.current = ts;
@@ -882,14 +886,14 @@ export function LiveSimScreen({
     };
     rafRef.current = requestAnimationFrame(step);
     return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
-  }, [paused, running, finished, stage, speed, stageStop, reviewEvent, stopped]);
+  }, [clockPaused, running, finished, stage, speed, stageStop, reviewEvent, stopped]);
   /* Round 1302: the stoppage's own clock. It runs at the match's pace while the match clock stands still, stops
      where the ball is in the net (the card opens there) and never passes it, so a slow frame cannot carry the
      action past its own end. Pause holds it like everything else. */
   const stoppageOpen = reducedMotion ? 0.01 : NET_AT + 0.004;
   const reviewStopped = stoppage !== null;
   useEffect(() => {
-    if (!reviewStopped || paused || !running || finished || reviewEvent) return;
+    if (!reviewStopped || clockPaused || !running || finished || reviewEvent) return;
     let frame = 0;
     let last: number | null = null;
     const step = (ts: number) => {
@@ -901,7 +905,7 @@ export function LiveSimScreen({
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [reviewStopped, paused, running, finished, reviewEvent, speed, stoppageOpen]);
+  }, [reviewStopped, clockPaused, running, finished, reviewEvent, speed, stoppageOpen]);
   /* Round 1303 fix: a real goal's stoppage has a clock of its own too (see goalStop). It runs at the match's pace
      until the ball is in the net and then at the pace every goal's card is held at (GOAL_HOLD_SECONDS for the last
      GOAL_HOLD_SPAN of the action), and when the action is over the match clock goes on. Under reduced motion the
@@ -916,7 +920,7 @@ export function LiveSimScreen({
     if (s && !s.last) setMotionEvent(current => (current && current.key === s.key ? null : current));
   };
   useEffect(() => {
-    if (!goalStopped || paused || !running || finished) return;
+    if (!goalStopped || clockPaused || !running || finished) return;
     let frame = 0;
     let last: number | null = null;
     const step = (ts: number) => {
@@ -936,7 +940,7 @@ export function LiveSimScreen({
     return () => cancelAnimationFrame(frame);
     // endGoalStop reads refs and setters only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [goalStopped, paused, running, finished, speed, reducedMotion]);
+  }, [goalStopped, clockPaused, running, finished, speed, reducedMotion]);
 
   /* Stage transitions off the clock. The whistle is called exactly once.
      Round 781: at the end of each period's board, not on its last minute.
@@ -1517,6 +1521,7 @@ export function LiveSimScreen({
   /* Back pauses the match and folds the stage away to a small card in the page. */
   const leaveStage = () => {
     pausedBeforeBack.current = picking !== null ? pausedBefore.current : paused;
+    if (panel === 'tactics') setPanel(null);
     setPicking(null);
     setPaused(true);
     setCollapsed(true);
@@ -1681,6 +1686,7 @@ export function LiveSimScreen({
     : finished ? 'Full time' : stage === 'extra' ? `ET ${minuteLabel({ minute, plus })}` : `LIVE ${minuteLabel({ minute, plus })}`;
 
   /* ---- match mode's own bits (Round 1101) ---- */
+  const tacticsInStrip = running && !finished && !!liveNow;
   const kicksUp = panel === 'kicks' && stage === 'done' && !!report?.shootout;
   const sidePanel: Panel | 'change' | null = sheetOpen ? 'change' : panel === 'kicks' ? (kicksUp ? 'kicks' : null) : panel;
   /* The label rules read the pitch as the eyes do: on its side, across is along. */
@@ -1756,7 +1762,7 @@ export function LiveSimScreen({
             <div className="cm-stage-main">
               {positionNotice && <div role="alert" data-cm-live-position-notice="1" className="shrink-0 border-b border-destructive/60 bg-destructive/10 px-3 py-2 text-xs text-foreground">{positionNotice}</div>}
               {/* The strip: Back, the help, both clubs and the score, the clock. Two rows on a phone. */}
-              <div data-cm-live-strip="1" className="cm-strip">
+              <div data-cm-live-strip="1" className={cn('cm-strip', tacticsInStrip && 'cm-strip-has-tactics')}>
                 <button
                   type="button"
                   onClick={leaveStage}
@@ -1787,7 +1793,7 @@ export function LiveSimScreen({
                 {/* The whole label, on up to three short lines beside the buttons: never cut off with dots. */}
                 <div className="cm-strip-comp text-[11px] text-muted-foreground uppercase tracking-wide">{compLabel}</div>
                 <div className={cn(
-                  'shrink-0 text-[11px] font-bold px-2 py-1 rounded-full tabular-nums',
+                  'cm-strip-clock shrink-0 text-[11px] font-bold px-2 py-1 rounded-full tabular-nums',
                   stage === 'done' || finished ? 'bg-secondary text-muted-foreground' : 'bg-red-500/15 text-red-400',
                 )}>
                   {/* Round 472: the whistle went after the board went up, so the
@@ -1805,6 +1811,19 @@ export function LiveSimScreen({
                 >
                   Stats
                 </button>
+                {tacticsInStrip && (
+                  <button
+                    type="button"
+                    onClick={() => togglePanel('tactics')}
+                    disabled={!canChange}
+                    aria-expanded={sidePanel === 'tactics'}
+                    aria-controls="cm-live-side"
+                    className={cn('h-11 min-w-11 shrink-0 rounded-lg border bg-card px-1.5 text-[11px] font-bold disabled:opacity-50',
+                      sidePanel === 'tactics' ? 'border-primary text-primary' : 'border-border text-foreground hover:border-primary/60')}
+                  >
+                    Tactics
+                  </button>
+                )}
                 {/* Round 781: the tie on a second leg, so the night's score is never read alone. */}
                 {legCtx && (
                   <div className="cm-strip-leg text-center text-[11px] text-muted-foreground tabular-nums" data-cm-live-agg={`${legCtx.aggMine}-${legCtx.aggTheirs}`}>
@@ -2037,11 +2056,11 @@ export function LiveSimScreen({
               <div data-cm-live-controls="1" className="cm-controls">
                 <button
                   onClick={() => setPaused(p => !p)}
-                  disabled={stage === 'done' || finished || sheetOpen}
-                  aria-label={paused ? 'Resume' : 'Pause'}
+                  disabled={stage === 'done' || finished || sheetOpen || sidePanel === 'tactics'}
+                  aria-label={clockPaused ? 'Resume' : 'Pause'}
                   className="rounded-lg border border-border bg-card text-foreground hover:border-primary/60 transition-colors disabled:opacity-40 inline-flex items-center justify-center"
                 >
-                  {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+                  {clockPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
                 </button>
                 {SPEEDS.map(s => (
                   <button
@@ -2075,6 +2094,7 @@ export function LiveSimScreen({
                   </button>
                 ) : finished ? null : (
                   <button
+                    disabled={sidePanel === 'tactics'}
                     onClick={() => {
                       setSettledReviews(previous => new Set([...previous, ...feed.filter(e => e.kind === 'var' && e.review && e.minute <= stageEnd).map(e => e.review!.id)]));
                       setReviewEvent(null);
@@ -2101,11 +2121,11 @@ export function LiveSimScreen({
             </div>
 
             {/* The side: beside the pitch on a wide screen, a sheet over its foot on a phone. One panel at a time. */}
-            <div data-cm-live-side={sidePanel ?? 'none'} className="cm-stage-side">
-              {(sidePanel === 'stats' || sidePanel === 'squad' || sidePanel === 'kicks') && (
+            <div id="cm-live-side" data-cm-live-side={sidePanel ?? 'none'} className="cm-stage-side">
+              {(sidePanel === 'stats' || sidePanel === 'squad' || sidePanel === 'kicks' || sidePanel === 'tactics') && (
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-foreground">
-                    {sidePanel === 'stats' ? 'Match stats' : sidePanel === 'squad' ? 'On the pitch' : 'The shootout'}
+                    {sidePanel === 'stats' ? 'Match stats' : sidePanel === 'squad' ? 'On the pitch' : sidePanel === 'tactics' ? 'Live tactics' : 'The shootout'}
                   </h3>
                   <button type="button" onClick={() => setPanel(null)} aria-label="Close the panel" className="w-11 h-11 shrink-0 rounded-lg border border-border bg-background flex items-center justify-center text-foreground">
                     <X className="w-4 h-4" />
@@ -2137,10 +2157,19 @@ export function LiveSimScreen({
               {/* the live stats, the report's own numbers counted up to this minute.
                   Round 472: with the other club's name on it rather than "Them". */}
               <LiveStats stats={stats} counts={counts} clubName={career.clubName} opponent={opponent} mineFirst={mineFirst} />
+              {stage !== 'done' && (sidePanel === 'stats' || sidePanel === 'tactics') && defensiveCorners.length > 0 && (
+                <DefensiveCornerReview live play={defensiveCorners.filter(e => happened(e) && (!e.review || settledReviews.has(e.review.id))
+                  && !cmVarPlayWaiting(e, feed, settledReviews))} />
+              )}
 
               {/* Round 782: at the whistle, the shootout kick by kick when the manager had set an order. */}
               {sidePanel === 'kicks' && report?.shootout && (
                 <ShootoutKicks shootout={report.shootout} clubName={career.clubName} opponent={opponent} />
+              )}
+
+              {sidePanel === 'tactics' && liveNow && (
+                <LiveTacticsPanel career={career} live={liveNow} onChange={change => onChange(changeMinute, change, plus)}
+                  idPrefix="stage" minute={changeMinute} plus={plus} />
               )}
 
               {/* Round 1101: how watching a match works, only while it is asked for. */}

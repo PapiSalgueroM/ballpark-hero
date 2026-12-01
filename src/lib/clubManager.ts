@@ -227,6 +227,7 @@ import { addAppearanceFee, appearanceFeeTerms, canBookAppearanceFee, recordFeeAp
 import { addTransferInstalment, canBookTransferInstalment, seasonTransferInstalmentSpend, settleTransferInstalments, transferInstalmentTerms, type TransferInstalment } from '@/lib/clubManagerTransferInstalments';
 export { appearanceFeeClubs, appearanceFeeDesk, appearanceFeeTerms, canBookAppearanceFee, type AppearanceFee } from '@/lib/clubManagerAppearanceFees';
 import { cornerAssistId, resolveCornerDeliveries, type CornerDelivery } from '@/lib/clubManagerCornerDelivery';
+import { canRestoreDefensiveCorner, defendCorners, isDefensiveCorner, type DefensiveCornerDecision, type DefensiveCornerOrder } from '@/lib/clubManagerDefensiveCorners';
 import type { FlankMove, FlankPlan } from '@/lib/clubManagerFlank';
 import type { AnalystMode, AnalystNotebook, AnalystWatch, AnalystObservation } from './clubManagerAnalyst';
 import type { PhaseOrder, PhaseStep, PhaseMove } from '@/lib/clubManagerPhaseShapes';
@@ -1231,7 +1232,7 @@ function noteBookMine(
       man = p ? { n: p.n, p: p.p, r: p.r, ...(p.g ? { g: true } : {}) } : null;
     }
     if (!creditGoal(book, opp, man) || !man || line.penalty || line.freeKick) return;
-    const assist = line.phaseChance ? (line.assist ? bookNamed(theirs, line.assist) : null) : line.pressChance && line.assist ? bookNamed(theirs, line.assist) : dealAssist(`${key}|${i}`, man, there, rules);
+    const assist = line.defensiveCornerChance ? null : line.phaseChance ? (line.assist ? bookNamed(theirs, line.assist) : null) : line.pressChance && line.assist ? bookNamed(theirs, line.assist) : dealAssist(`${key}|${i}`, man, there, rules);
     if (assist) creditAssist(book, opp, assist);
   });
   for (let i = lines.length; i < oppGoals; i++) creditGoal(book, opp, null);
@@ -2145,6 +2146,7 @@ export function weighedTrophies(list: readonly Trophy[]): Trophy[] {
 }
 
 export interface ScorerLine {
+  defensiveCornerChance?: string;
   phaseChance?: string;
   pressChance?: string;
   name: string;
@@ -2228,6 +2230,10 @@ export type PlayKind = 'shot' | 'corner' | 'throwin' | 'foul' | 'var' | 'buildup
  *  is not a goal is a save. `who` is the man on the ball (the shooter, the
  *  fouler, the taker), or '' when the opposition has no named eleven. */
 export interface PlayEvent {
+  defensiveCorner?: DefensiveCornerDecision;
+  defensiveCornerChance?: string;
+  /** Live only. The ordinary unrealized opportunity can return if its corner is still ahead of the clock. */
+  defensiveCornerReserve?: PlayEvent;
   phaseMove?: PhaseMove;
   phaseChance?: string;
   minute: number;
@@ -2260,6 +2266,7 @@ export interface PlayEvent {
  *  whether it came from the spot or a free kick, in which case `id` and
  *  `name` are the assigned taker's when he was on the pitch. */
 export interface MyGoalLine {
+  defensiveCornerChance?: string;
   phaseChance?: string;
   phaseAssistId?: string;
   pressChance?: string;
@@ -2339,6 +2346,7 @@ export interface PlayerRatingLine {
 }
 
 export interface MatchDetail {
+  defensiveCornerUsed?: true;
   returnToPlay?: ReturnReceipt;
   analystNote?: AnalystObservation;
   phaseHistory?: PhaseStep[];
@@ -3793,6 +3801,8 @@ export type NextFixtureInfo =
  * halftime and picked back up.
  */
 export interface LiveMatch {
+  defensiveCorner?: DefensiveCornerOrder;
+  defensiveCornerUsed?: true;
   uclSquad?: string[];
   returnToPlay?: string;
   analystWatch?: AnalystWatch;
@@ -3936,7 +3946,7 @@ export interface PlayResult {
   /** Round 466: 'reached' only ever comes back to a caller that passed
    *  untilWeek, when the week pointer got there without a match to play. */
   kind: 'window' | 'match' | 'seasonOver' | 'halftime' | 'reached';
-  blocked?: 'position-state-invalid' | 'phase-order-unavailable' | 'analyst-unavailable' | 'ucl-registration-cover';
+  blocked?: 'position-state-invalid' | 'phase-order-unavailable' | 'analyst-unavailable' | 'ucl-registration-cover' | 'defensive-corner-unavailable';
   report?: MatchWeekReport;
   live?: LiveMatch;
 }
@@ -18076,7 +18086,7 @@ function creditMyScorers(
       assister = state.squad.find(p => p.id === id);
     }
     // A jump that wins the return is a solo finish.
-    if (line.pressChance) assister = null;
+    if (line.pressChance || line.defensiveCornerChance) assister = null;
     if (line.phaseChance) assister = state.squad.find(p => p.id === line.phaseAssistId);
     if (assister && !own) {
       assistCounts.set(assister.id, (assistCounts.get(assister.id) ?? 0) + 1);
@@ -19451,6 +19461,83 @@ function oppAt(live: LiveMatch, minute: number): OppXiLine[] | null {
   return oppOnPitchAt(live, minute).filter(p => !gone.has(p.n));
 }
 
+/** Current legal starters, or the players still on the pitch at the live clock. */
+export function defensiveCornerPlayers(career: CareerState, minute = career.live?.minute ?? 0, plus = 0): CMPlayer[] {
+  const live = career.live;
+  if (!live) {
+    const selection = uclMatchSelection(career, career.uclRegistration ? matchFacts(career)?.uclSquad : undefined);
+    return effectiveXI(selection).filter(p => p.position !== 'GK' && isAvailable(p));
+  }
+  const gone = liveGoneIds(live, minute, plus);
+  return squadByIds(career, live.onPitch).filter(p => p.position !== 'GK' && !gone.has(p.id));
+}
+
+/** Edit future corner sequences on the already drawn pitch. All other incidents keep their original draws. */
+function replanDefensiveCorners(state: CareerState, live: LiveMatch, minute: number, plus: number): boolean {
+  const first = !live.h2Drawn, end = first ? 45 : live.et?.to ?? 90;
+  const inPeriod = (e: {minute:number}) => first ? e.minute <= 45 : e.minute > (live.et?.from ?? 45) && e.minute <= end;
+  const reached = playedBy(minute, plus);
+  const stream = first ? live.h1Play : live.h2Play;
+  if (!stream) return true;
+  const ahead = stream.filter(e => inPeriod(e) && !reached(e));
+  if (!ahead.length) return true;
+  const board = live.added?.[first ? 'h1' : live.et ? 'et' : 'h2'] ?? 0;
+  if (!ahead.every(event => canRestoreDefensiveCorner(event, end + board))) return false;
+  const fixed = stream.filter(e => !inPeriod(e) || reached(e));
+  const removedIds = new Set(ahead.flatMap(e => e.defensiveCorner ? [e.defensiveCorner.id] : []));
+  const raw: PlayEvent[] = [];
+  for (const event of ahead) {
+    if (event.defensiveCornerChance && removedIds.has(event.defensiveCornerChance)) continue;
+    const { defensiveCorner, defensiveCornerReserve, plus: added, ...original } = event;
+    original.minute += added ?? 0;
+    raw.push(original);
+    if (defensiveCornerReserve) raw.push({ ...defensiveCornerReserve });
+  }
+  raw.sort((a,b) => a.minute - b.minute || PLAY_ORDER[a.kind] - PLAY_ORDER[b.kind]);
+  const made: { mine: MyGoalLine[]; theirs: ScorerLine[] } = { mine: [], theirs: [] };
+  if (isDefensiveCorner(live.defensiveCorner)) {
+    const clock = (m: number) => ({minute: Math.min(m,end), plus: Math.max(0,m-end)});
+    const before = (m: number) => (e: {minute:number;plus?:number}) => clockOrder(e, clock(m)) < 0;
+    const stops = [...(live.subs ?? []), ...(live.oppSubs ?? []), ...(first ? live.h1Cards ?? [] : live.h2Cards ?? []),
+      ...(first ? live.h1OppCards ?? [] : live.h2OppCards ?? []), ...(first ? live.h1Injuries ?? [] : live.h2Injuries ?? [])]
+      .filter(inPeriod).map(e => e.minute + (e.plus ?? 0));
+    const previous = first ? fixed : [...(live.h1Play ?? []), ...fixed];
+    const projected = defendCorners(live.defensiveCorner, raw, previous, m => {
+      const at = clock(m), gone = liveGoneIds(live, at.minute, at.plus);
+      const ids = myOnPitchAt({ ...live, subs: (live.subs ?? []).filter(before(m)), formChanges: live.formChanges?.filter(before(m)) }, Infinity);
+      return squadByIds(state,ids).filter(p => !gone.has(p.id));
+    }, m => {
+      const at = clock(m), by = playedBy(at.minute,at.plus);
+      const reds = new Set(allOppCards(live).filter(c => c.kind === 'red' && by(c)).map(c => c.name));
+      return oppOnPitchAt({ ...live, oppSubs: live.oppSubs?.filter(before(m)) }, Infinity).filter(p => !reds.has(p.n));
+    }, stops, [worldYear(state), state.clubName, live.week, live.opponent, live.et ? 'et' : first ? 1 : 2, 'defensive-corner'].join('/'),
+    cmVarKindsOf(live).includes('goal'));
+    made.mine = projected.mine;
+    made.theirs = projected.theirs;
+  }
+  foldBoard(end, raw, made.mine, made.theirs);
+  const keepGoal = (g: {defensiveCornerChance?:string}) => !g.defensiveCornerChance || !removedIds.has(g.defensiveCornerChance);
+  const plays = [...fixed, ...raw].sort((a,b) => clockOrder(a,b) || PLAY_ORDER[a.kind] - PLAY_ORDER[b.kind]);
+  if (first) {
+    live.h1Play = plays;
+    live.h1My = [...(live.h1My ?? []).filter(keepGoal), ...made.mine].sort(clockOrder);
+    live.h1Opp = [...(live.h1Opp ?? []).filter(keepGoal), ...made.theirs].sort(clockOrder);
+    if (live.h1My.length !== live.myGoals || live.h1Opp.length !== live.oppGoals) {
+      live.myGoals = live.h1My.length;
+      live.oppGoals = live.h1Opp.length;
+      const fx = fixtureFor(state,state.calendar[live.week])!;
+      const pairs = livePairs(state,live);
+      const {mine,oppS} = firstHalfLambdas(state,fx,pairs,live.mentality,liveInstructions(live),livePositionSnapshot(live),live.oppStyle);
+      live.read = halftimeRead(state,men(pairs),live.myGoals,live.oppGoals,mine,oppS);
+    }
+  } else {
+    live.h2Play = plays;
+    live.h2My = [...(live.h2My ?? []).filter(keepGoal), ...made.mine].sort(clockOrder);
+    live.h2Opp = [...(live.h2Opp ?? []).filter(keepGoal), ...made.theirs].sort(clockOrder);
+  }
+  return true;
+}
+
 /* ---------- Round 781: the referee's board is football ---------- */
 /**
  * A player's report, 2026-09-24: "make it so goals can be scored in stoppage
@@ -19593,7 +19680,7 @@ function tagOwnGoals(state: CareerState, live: LiveMatch, fx: MyFixture, half: 1
   const keyOf = (g: { minute: number; plus?: number; name: string }, side: 'me' | 'opp'): string =>
     `${match}|${g.minute + (g.plus ?? 0)}|${side}|${g.name}`;
   /* Never a goal from the spot or a direct free kick, and never a goal already tagged. */
-  const eligible = (g: { og?: unknown; penalty?: boolean; freeKick?: boolean; cornerChance?: string; pressChance?: string; phaseChance?: string }): boolean => !g.og && !g.penalty && !g.freeKick && !g.cornerChance && !g.pressChance && !g.phaseChance;
+  const eligible = (g: { og?: unknown; penalty?: boolean; freeKick?: boolean; cornerChance?: string; pressChance?: string; phaseChance?: string; defensiveCornerChance?: string }): boolean => !g.og && !g.penalty && !g.freeKick && !g.cornerChance && !g.pressChance && !g.phaseChance && !g.defensiveCornerChance;
   for (const g of mine) {
     if (!eligible(g)) continue;
     const key = keyOf(g, 'me');
@@ -19828,6 +19915,16 @@ function drawSegment(
       if (half === 1) { live.h1My!.push(...built.mine); live.h1Opp!.push(...built.theirs); }
       else { live.h2My!.push(...built.mine); live.h2Opp!.push(...built.theirs); }
     }
+  }
+  if (isDefensiveCorner(live.defensiveCorner)) {
+    const stops = [...me.cards, ...me.injuries, ...oppCards, ...(live.subs ?? []), ...(live.oppSubs ?? [])].map(s => s.minute);
+    const key = [worldYear(state), state.clubName, live.week, live.opponent, live.et ? 'et' : half, 'defensive-corner'].join('/');
+    const made = defendCorners(live.defensiveCorner, play, [...(live.h1Play ?? []), ...(live.h2Play ?? [])],
+      mineAt, m => oppAt(live, m) ?? [], stops, key, reviewKinds.includes('goal'));
+    me.goals.push(...made.mine);
+    oppGoals.push(...made.theirs);
+    if (half === 1) { live.h1My!.push(...made.mine); live.h1Opp!.push(...made.theirs); }
+    else { live.h2My!.push(...made.mine); live.h2Opp!.push(...made.theirs); }
   }
   if (half === 1) live.h1Play = [...(live.h1Play ?? []), ...play];
   else live.h2Play = [...(live.h2Play ?? []), ...play];
@@ -21419,6 +21516,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     : {
         name: l.name, minute: l.minute, assist: assistNames[i] ?? undefined,
         ...(l.pressChance ? { pressChance: l.pressChance } : {}),
+        ...(l.defensiveCornerChance ? { defensiveCornerChance: l.defensiveCornerChance } : {}),
         ...(l.phaseChance ? { phaseChance: l.phaseChance } : {}),
         ...(l.penalty ? { penalty: true } : {}), ...(l.freeKick ? { freeKick: true } : {}), ...plusOf(l),
       }));
@@ -22252,7 +22350,11 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     // minus the men in my squad, like every other read of their roster.
     oppRoster: oppRosterFor(state, fx.opponent),
     // Round 504: the committed play, both halves, and the other dugout.
-    play: [...(live.h1Play ?? []), ...(live.h2Play ?? [])],
+    play: [...(live.h1Play ?? []), ...(live.h2Play ?? [])].map(e => {
+      if (e.defensiveCornerReserve === undefined) return e;
+      const { defensiveCornerReserve, ...record } = e;
+      return record;
+    }),
     possHalves: [live.possH1 ?? 50, live.possH2 ?? live.possH1 ?? 50],
     oppXi: live.oppXi, oppBench: live.oppBench, oppFormationIndex: live.oppFormationIndex,
     oppSubs: live.oppSubs ?? [],
@@ -22263,6 +22365,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     added: live.added,
   });
   if (live.cornerRoutine && isCornerRoutine(live.cornerRoutine)) detail.cornerRoutine = { ...live.cornerRoutine };
+  if (live.defensiveCornerUsed === true) detail.defensiveCornerUsed = true;
   if (live.returnToPlay) {
     const receipt = finishReturn(state,live);
     if (receipt) detail.returnToPlay = receipt;
@@ -23285,7 +23388,13 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
  * ties after elimination), opens the January window, or plays my next match.
  * Never mutates the input state.
  */
-export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boolean; untilWeek?: number; noCoach?: boolean; varReviews?: CmVarAsk; noBook?: boolean; benchOrder?: BenchOrder; flankPlan?: FlankPlan; phaseOrder?: PhaseOrder; analystMode?: AnalystMode }): PlayResult {
+export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boolean; untilWeek?: number; noCoach?: boolean; varReviews?: CmVarAsk; noBook?: boolean; benchOrder?: BenchOrder; flankPlan?: FlankPlan; phaseOrder?: PhaseOrder; analystMode?: AnalystMode; defensiveCorner?: DefensiveCornerOrder }): PlayResult {
+  const defensive = opts?.defensiveCorner;
+  if (defensive !== undefined && (!isDefensiveCorner(defensive) || career.live || opts?.untilWeek !== undefined
+    || career.sacked || career.wilderness || career.retired || nextFixture(career).kind !== 'match'
+    || !defensiveCornerPlayers(career).some(p => p.id === defensive.playerId))) {
+    return { state: career, kind: 'reached', blocked: 'defensive-corner-unavailable' };
+  }
   if (opts?.analystMode != null && (career.live || opts.untilWeek !== undefined || career.worldRatingRunIn || nextFixture(career).kind !== 'match'
     || !tacticsImpl()?.analystReady(career,opts.analystMode))) return {state:career,kind:'reached',blocked:'analyst-unavailable'};
   if (opts?.phaseOrder != null && (career.live || opts.untilWeek !== undefined || nextFixture(career).kind !== 'match'
@@ -23348,7 +23457,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
      daily games' (Manager Hot Seat passes it beside noCoach, for the same reason: a daily is a seed
      replayed through this function and never carries a book). */
   if (!opts?.noBook) ensureLeagueBook(state);
-  const expected = (opts?.flankPlan || opts?.phaseOrder || opts?.analystMode) && !state.live && opts.untilWeek === undefined ? nextFixture(state) : null;
+  const expected = (opts?.flankPlan || opts?.phaseOrder || opts?.analystMode || defensive) && !state.live && opts?.untilWeek === undefined ? nextFixture(state) : null;
   const flankOrder = expected?.kind === 'match' && opts?.flankPlan ? { fixture: expected, plan: opts.flankPlan } : undefined;
   while (state.week < state.calendar.length) {
     /* Round 466: a sim to a day stops at the first entry the day does not
@@ -23469,7 +23578,14 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
     if (!opts?.noBook && entry.type === 'uclGroup' && entry.round === 0) openChampionsLeagueScorers(state);
     const phase = expected?.kind === 'match' && opts?.phaseOrder ? { fixture: expected, order: opts.phaseOrder } : undefined;
     const analyst = expected?.kind === 'match' && opts?.analystMode ? { fixture:expected, mode:opts.analystMode } : undefined;
-    const live = kickOff(state, entry, opts?.varReviews, !opts?.noBook, flankOrder, phase, analyst);
+    if (defensive) {
+      const fx = fixtureFor(state, entry);
+      if (expected?.kind !== 'match' || !fx || expected.opponent !== fx.opponent || expected.compLabel !== fx.compLabel || expected.home !== fx.home
+        || !effectiveXI(uclMatchSelection(state, uclMatchIds(state, entry))).some(p => p.id === defensive.playerId && p.position !== 'GK' && isAvailable(p))) {
+        return { state: career, kind: 'reached', blocked: 'defensive-corner-unavailable' };
+      }
+    }
+    const live = kickOff(state, entry, opts?.varReviews, !opts?.noBook, flankOrder, phase, analyst, defensive);
     if (!opts?.skipHalftime) {
       state.live = live;
       return { state, kind: 'halftime', live };
@@ -23493,7 +23609,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
 function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk = false, careerMatch = false,
   flankOrder?: { fixture: Extract<NextFixtureInfo, {kind: 'match'}>; plan: FlankPlan },
   phase?: { fixture: Extract<NextFixtureInfo, {kind: 'match'}>; order: PhaseOrder },
-  analyst?: { fixture: Extract<NextFixtureInfo,{kind:'match'}>; mode:AnalystMode }): LiveMatch {
+  analyst?: { fixture: Extract<NextFixtureInfo,{kind:'match'}>; mode:AnalystMode }, defensive?: DefensiveCornerOrder): LiveMatch {
   /* Round 1303: the kinds of review the caller asked for (the game asks with the ledger's list, CM_VAR_KINDS). */
   const varKinds = cmVarKindsAsked(varReviews);
   const modernStage = entry.type === 'uclNight' && varKinds.length ? myEuropeanNight(state, entry)?.night.stage : undefined;
@@ -23523,6 +23639,7 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
      their teamsheet against me. */
   const squad = pickOppSquad(oppRosterFor(state, fx.opponent), careerMatch ? { style: oppStyle } : undefined);
   const live: LiveMatch = {
+    ...(defensive ? {defensiveCorner: { ...defensive }, defensiveCornerUsed: true as const} : {}),
     /* Round 1218: and only where the competition uses reviews in real life (scripts/data/cmVarCompetitions.json). */
     ...(uclSquad ? { uclSquad } : {}),
     ...(entry.type !== 'promotion' && varReviews && worldYear(state) >= 2026 && !isHistoricEra(state.eraId ?? DEFAULT_ERA_ID) && varKinds.length > 0
@@ -23785,6 +23902,7 @@ export function changeRoom(career: CareerState, live: LiveMatch, minute: number,
 }
 
 export type LiveChange =
+  | { kind: 'defensiveCorner'; order: DefensiveCornerOrder | null }
   | { kind: 'analystWatch'; mode: AnalystMode | null }
   | { kind: 'phaseOrder'; order: PhaseOrder | null }
   | { kind: 'returnPress'; target: string | null }
@@ -23858,7 +23976,24 @@ export function changeLive(
   }
   const rule = change.kind === 'sub' ? matchRuleOf(state) : null;
   const inPlay = !!rule && rule.stops !== null && !isBreakChange(live, m, p);
-  if (change.kind === 'sub') {
+  if (change.kind === 'defensiveCorner') {
+    if (live.penaltyCalls) return null;
+    const current = live.defensiveCorner;
+    if (current !== undefined && !isDefensiveCorner(current)) return null;
+    if (change.order === null) {
+      if (!current) return null;
+      delete live.defensiveCorner;
+    } else {
+      const order = change.order;
+      if (!isDefensiveCorner(order) || !defensiveCornerPlayers(state, m, p).some(player => player.id === order.playerId)
+        || (current?.flag === order.flag && current.mode === order.mode && current.playerId === order.playerId)) return null;
+      live.defensiveCorner = { ...order };
+      live.defensiveCornerUsed = true;
+    }
+    if (!replanDefensiveCorners(state,live,m,p)) return null;
+    live.minute = m;
+    return state;
+  } else if (change.kind === 'sub') {
     if (live.subsUsed >= rule!.subs) return null;
     if (inPlay && !sharesStop(live, m, p) && stopsUsed(live) >= rule!.stops!) return null;
     const idx = live.onPitch.indexOf(change.outId);
