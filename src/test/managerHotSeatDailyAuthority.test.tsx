@@ -36,7 +36,7 @@ beforeAll(() => {
   completed = playHotSeatMatch(afterSecondPress, 'balanced', null);
   expect(completed.verdict).toMatchObject({ kind: 'survived', points: 3, target: 3 });
   expect(completed.log.map(m => [m.opponent, m.myGoals, m.oppGoals])).toEqual([
-    ['Toluca', 1, 2], ['Necaxa', 2, 1],
+    ['Tigres UANL', 1, 2], ['Toluca', 1, 0],
   ]);
 });
 
@@ -94,7 +94,7 @@ it('shows the latest match and its pending press when an older tab presses Kick 
   fireEvent.click(view.getByRole('button', { name: 'Kick off' }));
   await flushLoad();
   expect(localStorage.getItem(key)).toBe(latest);
-  expect(view.getByTestId('hot-seat-result')).toHaveTextContent('León 1 to 2 Toluca');
+  expect(view.getByTestId('hot-seat-result')).toHaveTextContent('León 1 to 2 Tigres UANL');
   expect(view.getByTestId('hot-seat-press')).toHaveTextContent(pendingPress(afterFirstMatch)!.text);
 });
 
@@ -126,7 +126,7 @@ it('continues a normal daily across reload and keeps free play on its own replay
   const continued = board();
   fireEvent.click(continued.getByRole('button', { name: 'Back to the dugout' }));
   await flushLoad();
-  expect(continued.getByTestId('hot-seat-match')).toHaveTextContent('Necaxa');
+  expect(continued.getByTestId('hot-seat-match')).toHaveTextContent('Toluca');
   expect(continued.getByTestId('hot-seat-press')).toBeVisible();
   continued.unmount();
 
@@ -156,7 +156,7 @@ it('continues at the last playable action in an older daily log', async () => {
   fireEvent.click(view.getByRole('button', { name: 'Back to the dugout' }));
   await flushLoad();
   fireEvent.click(view.getByRole('button', { name: 'Kick off' }));
-  expect(view.getByTestId('hot-seat-result')).toHaveTextContent('León 1 to 2 Toluca');
+  expect(view.getByTestId('hot-seat-result')).toHaveTextContent('León 1 to 2 Tigres UANL');
   expect(JSON.parse(localStorage.getItem(key)!).actions).toEqual(afterFirstMatch.actions);
 });
 

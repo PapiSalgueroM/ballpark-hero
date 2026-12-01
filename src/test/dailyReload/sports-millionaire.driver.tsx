@@ -21,7 +21,7 @@ import './mocks';
 import { vi } from 'vitest';
 import { act, waitFor } from '@testing-library/react';
 import { defineDriver } from './driver';
-import { button, click, findButton, mountPage, type MountedPage } from './harness';
+import { button, click, findButton, findResultCard as resultCard, mountPage, type MountedPage } from './harness';
 import { setPoolFixture } from './mocks';
 import type { TriviaPool, TriviaQuestion } from '@/lib/triviaQuestionBank';
 import { LADDER_SIZE, buildFreshLadder } from '@/lib/sportsMillionaire';
@@ -57,10 +57,6 @@ const POOL: TriviaPool = {
     kit_number: i + 1,
   })),
 };
-
-function resultCard(m: MountedPage): Element | null {
-  return m.container.querySelector('[role="status"]');
-}
 
 function questionOnScreen(m: MountedPage): boolean {
   return Array.from(m.container.querySelectorAll('span')).some(s => /^Question \d+ of \d+/.test((s.textContent ?? '').trim()));

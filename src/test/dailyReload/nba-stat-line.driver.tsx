@@ -16,7 +16,7 @@
 import './mocks';
 import { waitFor } from '@testing-library/react';
 import { defineDriver } from './driver';
-import { button, click, findButton, mountPage, typeInto, type MountedPage } from './harness';
+import { button, click, findButton, findResultCard as resultCard, mountPage, typeInto, type MountedPage } from './harness';
 import { setPoolFixture } from './mocks';
 import { buildPool } from '@/lib/nbaStatLine';
 import NbaStatLine from '@/pages/NbaStatLine';
@@ -41,10 +41,6 @@ const ROWS = Array.from({ length: 8 }, (_, i) => ({
 }));
 
 const SEARCH = 'input[placeholder="Search any NBA player..."]';
-
-function resultCard(m: MountedPage): Element | null {
-  return m.container.querySelector('[role="status"]');
-}
 
 function status(m: MountedPage): 'playing' | 'finished' {
   if (resultCard(m)) return 'finished';

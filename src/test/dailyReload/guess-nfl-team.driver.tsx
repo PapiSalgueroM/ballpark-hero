@@ -17,17 +17,13 @@
 import './mocks';
 import { waitFor } from '@testing-library/react';
 import { defineDriver } from './driver';
-import { button, click, findButton, mountPage, typeInto, type MountedPage } from './harness';
+import { button, click, findButton, findResultCard as resultCard, mountPage, typeInto, type MountedPage } from './harness';
 import { getDailyNflTeamPuzzle } from '@/data/nflTeamPuzzles';
 import GuessNflTeam from '@/pages/GuessNflTeam';
 
 const SEARCH = 'input[placeholder="Search for a team..."]';
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-function resultCard(m: MountedPage): HTMLElement | null {
-  return m.container.querySelector('[role="status"]');
-}
 
 function status(m: MountedPage): 'playing' | 'finished' {
   if (resultCard(m)) return 'finished';

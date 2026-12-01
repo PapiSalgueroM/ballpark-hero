@@ -3,7 +3,8 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   SAVE_KEY, callLivePenalty, engineRegistrations, livePenaltyEligible, livePenaltyProgress, playNextEntry,
-  restoreEngineRegistrations, resumeMatch, startCareer, startExtraTime, startLivePenaltyCalls, startSecondHalf,
+  restoreEngineRegistrations, resumeMatch, secondLegContext, startCareer, startExtraTime, startLivePenaltyCalls,
+  startSecondHalf, worldUclNights,
   type CareerState,
 } from '@/lib/clubManager';
 import { useClubManager, type ClubManagerGame } from '@/hooks/useClubManager';
@@ -34,8 +35,9 @@ beforeAll(() => {
     for (let i = 0; i < 90; i++) {
       const entry = career.calendar[career.week];
       if (!entry) break;
-      const interesting = (!league && entry.type === 'league') || (!cup && entry.type === 'cup')
-        || (entry.type === 'uclKo' && entry.uclRound === career.uclKoRound);
+      const night = entry.type === 'uclNight' ? entry.night : undefined;
+      const leg = night && worldUclNights(career)?.[night.n]?.night.leg;
+      const interesting = (!league && entry.type === 'league') || (!cup && entry.type === 'cup') || leg;
       if (interesting) {
         const kickoff = seeded(16150 + i, () => playNextEntry(career));
         if (kickoff.kind === 'halftime' && kickoff.live?.week === career.week) {
@@ -43,11 +45,15 @@ beforeAll(() => {
           Object.assign(played.live!, { myGoals: 0, oppGoals: 0, h1My: [], h1Opp: [], h2My: [], h2Opp: [], callPenalties: true });
           if (entry.type === 'league') league = played;
           if (entry.type === 'cup') cup = played;
-          if (entry.uclLeg === 1) firstLeg = played;
-          if (entry.uclLeg === 2) {
+          if (leg === 1) firstLeg = played;
+          if (night && leg === 2) {
             secondLeg = played;
-            const tie = played.uclBracket!.find(t => t.mine && t.round === entry.uclRound)!;
-            tie.leg1 = tie.home === played.clubName ? { homeGoals: 1, awayGoals: 0 } : { homeGoals: 0, awayGoals: 1 };
+            const first = secondLegContext(played, played.week, 0, 0);
+            const ucl = played.worldComps!.ucl!;
+            expect(first, 'the first leg is already recorded for this tie').not.toBeNull();
+            expect(ucl.mine?.[night.n - 1]).toBeDefined();
+            const prior = first!.leg1Home ? { h: 1, a: 0 } : { h: 0, a: 1 };
+            played.worldComps = { ...played.worldComps, ucl: { ...ucl, mine: { ...ucl.mine, [night.n - 1]: prior } } };
             played.live!.oppGoals = 1;
             played.live!.h1Opp = [{ name: played.live!.oppXi![0].n, minute: 33 }];
             break;

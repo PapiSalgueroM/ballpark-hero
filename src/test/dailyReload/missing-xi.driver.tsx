@@ -23,7 +23,7 @@
 import './mocks';
 import { act, fireEvent, waitFor } from '@testing-library/react';
 import { defineDriver } from './driver';
-import { button, click, findButton, mountPage, typeInto, type MountedPage } from './harness';
+import { button, click, findButton, findResultCard as resultCard, mountPage, typeInto, type MountedPage } from './harness';
 import { pickDailyPuzzle } from '@/lib/missingXi';
 import MissingXi from '@/pages/MissingXi';
 
@@ -31,10 +31,6 @@ const DAILY_TOGGLE = /^📅 Daily$/;
 const UNLIMITED_TOGGLE = /^∞ Unlimited$/;
 const LOCK_IN = /^Lock in guess$/;
 const SEARCH = 'input[role="combobox"]';
-
-function resultCard(m: MountedPage): HTMLElement | null {
-  return m.container.querySelector('[role="status"]');
-}
 
 function onDaily(m: MountedPage): boolean {
   return (m.container.textContent ?? '').includes('Same puzzle for everyone');

@@ -24,6 +24,10 @@ export function mountPage(element: ReactElement, path: string): MountedPage {
   return { container: rendered.container, unmount: rendered.unmount };
 }
 
+export function findResultCard(page: MountedPage): HTMLElement | null {
+  return page.container.querySelector('[data-result-moment]')?.closest<HTMLElement>('[role="status"]') ?? null;
+}
+
 export function findButton(root: ParentNode, text: RegExp): HTMLButtonElement | null {
   return Array.from(root.querySelectorAll('button')).find(b => text.test((b.textContent ?? '').trim())) ?? null;
 }

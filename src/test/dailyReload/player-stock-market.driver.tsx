@@ -18,7 +18,7 @@
 import './mocks';
 import { waitFor } from '@testing-library/react';
 import { defineDriver } from './driver';
-import { button, click, findButton, mountPage, type MountedPage } from './harness';
+import { button, click, findButton, findResultCard as resultCard, mountPage, type MountedPage } from './harness';
 import { setTableFixture } from './mocks';
 import { getTodayET } from '@/lib/dateUtils';
 import { dailyCampaignSeed, startYearFor } from '@/lib/playerStockMarket';
@@ -60,9 +60,6 @@ function fixtures(startYear: number) {
 
 const CARD = /age (\d+|\?)/;
 
-function resultCard(m: MountedPage): Element | null {
-  return m.container.querySelector('[role="status"]');
-}
 function cards(m: MountedPage): HTMLButtonElement[] {
   return Array.from(m.container.querySelectorAll('button')).filter(b => CARD.test(b.textContent ?? '') && !b.disabled);
 }
