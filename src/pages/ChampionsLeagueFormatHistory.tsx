@@ -173,7 +173,7 @@ const ChampionsLeagueFormatHistory = () => {
         <section className="mb-10">
           <h2 className="text-lg font-display font-bold text-foreground mb-1">What Club Manager plays</h2>
           <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
-            Generated from the game engine itself. A check recomputes these lines from the engine before every release and fails if they have gone stale, so this block cannot quietly describe a game that has moved on. Where the engine stands in for a format it cannot play yet, it says so.
+            These are the competition rules each career start uses. Draws use club strength in your save, and fixtures run on your career calendar.
           </p>
           <div className="space-y-3">
             {SHAPES.map(s => (
