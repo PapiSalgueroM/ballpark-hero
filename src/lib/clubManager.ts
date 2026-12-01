@@ -23470,6 +23470,7 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
   analyst?: { fixture: Extract<NextFixtureInfo,{kind:'match'}>; mode:AnalystMode }): LiveMatch {
   /* Round 1303: the kinds of review the caller asked for (the game asks with the ledger's list, CM_VAR_KINDS). */
   const varKinds = cmVarKindsAsked(varReviews);
+  const modernStage = entry.type === 'uclNight' && varKinds.length ? myEuropeanNight(state, entry)?.night.stage : undefined;
   const fx = fixtureFor(state, entry)!;
   /* Round 505: the eleven WITH their slots, because the strength reads a
      man in his slot now. */
@@ -23499,7 +23500,8 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
     ...(entry.type !== 'promotion' && varReviews && worldYear(state) >= 2026 && !isHistoricEra(state.eraId ?? DEFAULT_ERA_ID) && varKinds.length > 0
       /* Round 1510: a night keys its own competition (`oneOff:<row>` for a super cup), which no coverage row holds. */
       && cmVarCovers(entry.night ? nightVarKey(state, entry.night) : entry.type === 'league' ? `league:${careerLeagueOf(state).id}` : entry.type === 'cup' ? `cup:${careerLeagueOf(state).cupName}` : 'ucl',
-        entry.type === 'cup' ? entry.cupRound : entry.type === 'uclGroup' ? 'group' : entry.uclRound) ? { varReviews: true as const, ...(varReviews === true ? {} : { varKinds }) } : {}),
+        modernStage ? (modernStage === 'md' || modernStage === 'PO' ? 'group' : modernStage)
+          : entry.type === 'cup' ? entry.cupRound : entry.type === 'uclGroup' ? 'group' : entry.uclRound) ? { varReviews: true as const, ...(varReviews === true ? {} : { varKinds }) } : {}),
     week: state.week,
     myGoals: 0,
     oppGoals: 0,
