@@ -4,6 +4,12 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 1, 2026. Cup-first rotation for fringe players
+
+SC-13 adds a choice under Squad and Your place. In a supported season, an eligible player can exchange up to two league places for domestic cup appearances. The club's recorded opening tie and first qualifying later named tie govern the actual selection. An exit in the opening tie can leave one exchange. Availability and existing selection commitments govern whether the plan can apply. The season review identifies the ties that counted, and the domestic competition view reads the same receipt. [Soccer Career](https://douknowball.com/soccer-career)
+
+A test for a future SC-21 playable match uses a naturally qualified Arsenal player in a 0-0 Community Shield against Newcastle. Changing one simulated kick changed the validated trophy winner while the 90-minute score and player contribution held. The untouched fast result reproduced the complete career state and season draws. The current game resolves both the shootout and league calendar automatically.
+
 ## December 1, 2026. Repairing a broken playing-time promise
 
 SC-10 and SC-13 add a choice in the next eligible Soccer Career transfer window after a failed 26-appearance deal. Use the guaranteed response to ask for a transfer or give the same club a further season with an 18-appearance target. The second choice uses starter-level selection support and the ordinary transfer response chance for that window. Actual league appearances decide what the review records. Injury, suspension, interrupted years and a change of employer can close the review separately. The original match record and promise remain in the save. [Soccer Career](https://douknowball.com/soccer-career)
