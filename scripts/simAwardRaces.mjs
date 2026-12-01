@@ -307,14 +307,35 @@ console.log('4) Golden Boot review, POTY and the world award settle at season en
   if (!summary.playerOfSeason || !summary.playerOfSeason.name) fail('no player of the season in the summary');
   if (!summary.ballonDor || !summary.ballonDor.name) fail('no world award in the summary');
   else {
-    // This race still uses the scoring leaderboard, even when the award is withheld.
-    const uclWinner = s.uclBracket?.find(t => t.round === 'F')?.winner ?? null;
-    const champs = sortedTable(s.table)[0]?.club;
-    const scoringLeader = goldenBootTable(s, 1)[0];
-    const okClubs = new Set([scoringLeader?.club, champs, uclWinner].filter(Boolean));
-    if (!okClubs.has(summary.ballonDor.club)) {
-      fail(`the world award went to ${summary.ballonDor.club}, which won nothing and leads nothing`);
-    }
+    const [winner] = summary.ballonDorShortlist ?? [];
+    if (winner?.name !== summary.ballonDor.name || winner.club !== summary.ballonDor.club) fail('the world award winner differs from the settled shortlist');
+    const ownLeague = cm.careerLeagueOf(s);
+    const leagues = [ownLeague, ...cm.worldLeagueDefs(s).filter(league => league.euro && league.id !== ownLeague.id)];
+    const goals = goldenBootTable(s, 10);
+    const playedFinal = s.uclBracket?.find(tie => tie.round === 'F' && tie.winner);
+    const watched = playedFinal ? null : cm.evalWorldUcl(s, Infinity);
+    const ties = playedFinal ? s.uclBracket : watched?.done ? watched.ties : [];
+    const final = ties.find(tie => tie.round === 'F' && tie.winner);
+    const runnerUp = tie => tie.winner === tie.home ? tie.away : tie.home;
+    const supported = winner?.evidence.some(evidence => {
+      if (evidence.kind === 'league-goals') return goals.some(row => row.name === winner.name && row.club === winner.club && row.goals === evidence.goals && row.goals > 0);
+      if (evidence.kind === 'league-winner') {
+        const league = leagues.find(row => row.name === evidence.league);
+        if (!league) return false;
+        const world = s.world?.[league.id];
+        const table = league.id === ownLeague.id ? s.table : world?.table;
+        if (!table || table.length < 2) return false;
+        const matches = 2 * (table.length - 1);
+        return (league.id === ownLeague.id || world.round === matches)
+          && table.every(row => row.w + row.d + row.l === matches)
+          && cm.sortedWorldTable(s, league.id, table)[0]?.club === winner.club;
+      }
+      if (!final || (evidence.kind !== 'played-ucl' && evidence.kind !== 'watched-ucl')) return false;
+      if (evidence.stage === 'winner') return final.winner === winner.club;
+      if (evidence.stage === 'finalist') return runnerUp(final) === winner.club;
+      return evidence.stage === 'semi-finalist' && ties.some(tie => tie.round === 'SF' && tie.winner && runnerUp(tie) === winner.club);
+    });
+    if (!supported) fail(`the world award went to ${summary.ballonDor.name} (${summary.ballonDor.club}) with no verified league or European evidence`);
   }
   console.log(`   Golden Boot: ${summary.leagueGoldenBoot?.status}, POTY: ${summary.playerOfSeason?.name}, world: ${summary.ballonDor?.name} (${summary.ballonDor?.club})`);
 }
