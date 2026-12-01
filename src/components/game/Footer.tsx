@@ -6,30 +6,32 @@ import { ReportSiteIssue } from '@/components/game/ReportSiteIssue';
 import { SoundToggle } from '@/components/game/SoundToggle';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { HUB_NAV } from '@/lib/sportHubNav';
-import { CONSENT_CHANGED_EVENT, openConsentChoices, readConsentPreferences, saveAdvertisingChoice } from '@/lib/consentPreferences';
+import { CONSENT_CHANGED_EVENT, CONSENT_EFFECTIVE_CHANGED_EVENT, mayUseRegionalDefault, openConsentChoices, saveAdvertisingChoice } from '@/lib/consentPreferences';
 import { getAdvertisingRegion } from '@/lib/advertisingRegion';
 
 const linkClass = 'inline-flex min-h-8 items-center rounded-sm underline transition-colors hover:text-foreground focus-visible:outline-ring';
 
 function AdvertisingChoices() {
   const [region, setRegion] = useState(getAdvertisingRegion);
-  const [off, setOff] = useState(() => readConsentPreferences()?.advertising === false);
+  const [off, setOff] = useState(() => !mayUseRegionalDefault());
   useEffect(() => {
-    const sync = () => { setRegion(getAdvertisingRegion()); setOff(readConsentPreferences()?.advertising === false); };
+    const sync = () => { setRegion(getAdvertisingRegion()); setOff(!mayUseRegionalDefault()); };
     sync();
     window.addEventListener('dukb-ad-region-ready', sync);
     window.addEventListener(CONSENT_CHANGED_EVENT, sync);
+    window.addEventListener(CONSENT_EFFECTIVE_CHANGED_EVENT, sync);
     window.addEventListener('storage', sync);
     return () => {
       window.removeEventListener('dukb-ad-region-ready', sync);
       window.removeEventListener(CONSENT_CHANGED_EVENT, sync);
+      window.removeEventListener(CONSENT_EFFECTIVE_CHANGED_EVENT, sync);
       window.removeEventListener('storage', sync);
     };
   }, []);
   const showOptOut = region === 'us' || region === 'unknown' || region === 'pending';
   if (!showOptOut && region !== 'outside') return null;
   return <div data-no-prerender="" className="mx-auto mt-2 max-w-lg">
-    {(region === 'us' || region === 'outside') && <p>Ads help keep the games free. You can turn them off in Cookie choices.</p>}
+    {(region === 'us' || region === 'outside') && <p>Ads help keep the games free. Thanks for playing.</p>}
     {showOptOut && <button type="button" className={linkClass} onClick={() => saveAdvertisingChoice(false)}>Do Not Sell or Share My Personal Information</button>}
     {showOptOut && <span role="status" className="block">{off && 'Site advertising is off on this browser.'}</span>}
   </div>;

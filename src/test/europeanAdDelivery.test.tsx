@@ -6,6 +6,7 @@ import { mountPublicFooterSlot, publicAdCanonical } from './fixtures/publicAdSlo
 
 const key = 'cookie-consent-v2';
 const publisher = () => document.querySelector('script[src*="adsbygoogle.js"]');
+const analyticsTag = () => document.querySelector('script[src*="googletagmanager.com/gtag/js"]');
 const messaging = () => document.querySelector<HTMLScriptElement>('script[data-dukb-privacy-messaging]');
 const record = (advertising: boolean) => JSON.stringify({ version: 2, advertising, analytics: false, updatedAt: Date.now(), advertisingConfirmedAt: Date.now() });
 // Synthetic TCData only. No live user record or provider traffic is used in tests.
@@ -70,13 +71,52 @@ it('allows a delayed recovery message after publisher failure only on approved p
   expect(publisher()).toBeNull();
 });
 
-async function visit(country: string) {
+async function visit(country: string, showFooter = false) {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('h=douknowball.com\nloc=' + country, { headers: { 'content-type': 'text/plain' } })));
   const { CookieConsent } = await import('@/components/CookieConsent');
   const { PublicFooterAd } = await import('@/components/ads/PublicFooterAd');
-  await act(async () => { render(<BrowserRouter><CookieConsent /><PublicFooterAd /></BrowserRouter>); });
+  const Footer = showFooter ? (await import('@/components/game/Footer')).Footer : null;
+  await act(async () => { render(<BrowserRouter><CookieConsent /><PublicFooterAd />{Footer && <Footer />}</BrowserRouter>); });
   return import('@/lib/consentPreferences');
 }
+
+it('uses a new Google decision alone for a returning European visitor with a bundled acceptance', async () => {
+  localStorage.setItem('cookie-consent', 'accepted');
+  const consent = await visit('GB');
+  expect(screen.queryByRole('region', { name: 'Cookie choices' })).toBeNull();
+  expect(publisher()).toBeNull();
+  expect(analyticsTag()).toBeNull();
+  let answer!: (data: typeof active, success: boolean) => void;
+  vi.stubGlobal('__tcfapi', (_command: string, _version: number, callback: typeof answer) => { answer = callback; });
+  const provider = Reflect.get(window, 'googlefc');
+  act(() => provider.callbackQueue[0].CONSENT_API_READY());
+  act(() => answer(active, true));
+  expect(consent.canRequestGoogleAds()).toBe(true);
+  expect(publisher()).not.toBeNull();
+  expect(analyticsTag()).toBeNull();
+  expect(localStorage.getItem(key)).toBeNull();
+});
+
+it.each(['legacy essential', 'saved refusal'])('still suppresses the Google prompt for %s', async refusal => {
+  localStorage.setItem('cookie-consent', refusal === 'legacy essential' ? 'essential' : 'accepted');
+  if (refusal === 'saved refusal') localStorage.setItem(key, record(false));
+  const consent = await visit('GB');
+  expect(messaging()).toBeNull();
+  expect(publisher()).toBeNull();
+  expect(analyticsTag()).toBeNull();
+  expect(consent.canRequestGoogleAds()).toBe(false);
+});
+
+it.each([[true, 31], [false, 181]] as const)('reports the US opt-out status from the effective advertising gate, with old choice %s at day %i', async (advertising, age) => {
+  const updatedAt = Date.now() - age * 86400000;
+  localStorage.setItem(key, JSON.stringify({ version: 2, advertising, analytics: false, updatedAt, advertisingConfirmedAt: updatedAt }));
+  const consent = await visit('US', true);
+  expect(screen.getByRole('button', { name: 'Do Not Sell or Share My Personal Information' })).toBeVisible();
+  expect(consent.canRequestGoogleAds()).toBe(advertising);
+  const status = screen.queryByText('Site advertising is off on this browser.');
+  if (advertising) expect(status).toBeNull();
+  else expect(status).toBeVisible();
+});
 
 it('starts recovery on an eligible SPA visit after the publisher failed on a game', async () => {
   const canonical = document.querySelector('link[rel=canonical]')!;
