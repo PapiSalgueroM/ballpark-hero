@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { currencySymbol } from '@/lib/clubManagerStart';
 import { FreeAgentPool } from '@/components/club-manager/FreeAgentPool';
 import { AppearanceFeeOffer, type AddOnTiming } from './AppearanceFeeCard';
+import { SummerBudgetForecast } from './SummerBudgetForecast';
 import { Newspaper, ArrowDownToLine, ArrowUpFromLine, Handshake, Zap, TrendingUp } from 'lucide-react';
 import { money, moneyIn, sellValue, releaseClauseOf, loanEligible, loanFeeOf, activeLoans, loanOutFee, canLeaveSquad, squadDepartureRefusal, dealPackageValue, careerLeagueOf, loanOutRefusal, shownNation, foreignRosterSlots, incomingBidRegistrationRefusal } from '@/lib/clubManager';
 import type { CareerState, CMPlayer, MarketPlayer, TransferStatus, DealExtras } from '@/lib/clubManager';
@@ -357,6 +358,7 @@ export function TransferScreen({
     && !!neg.rivalBidder && neg.rivalOffer !== null && typedBid > 0
     && typedPackage <= neg.rivalOffer;
   const bidTooBig = typedBid > career.budget;
+  const previewCash = typedBid || Math.round(closingBid * 10) / 10;
 
   /* Round 506: what his side would say to the sheet on the table right now. */
   const want = neg?.phase === 'terms' ? neg.terms?.want ?? null : null;
@@ -539,8 +541,11 @@ export function TransferScreen({
                   ))}
                 </div>
                 {addOn > 0 && <AppearanceFeeOffer career={career} amount={addOn} timing={addOnTiming}
-                  cash={typedBid || Math.round(closingBid * 10) / 10} offerLabel={typedBid ? 'Your bid' : closingLabel}
+                  cash={previewCash} offerLabel={typedBid ? 'Your bid' : closingLabel}
                   onChange={setAddOnTiming} />}
+                {addOn > 0 && addOnTiming === 'instalment' && (!bid.trim() || typedBid > 0) && previewCash > 0 && previewCash <= career.budget && (
+                  <SummerBudgetForecast career={career} offer={{ cashNow: previewCash, guaranteedNextSummer: addOn }} />
+                )}
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-[9px] text-muted-foreground uppercase tracking-wider w-14 shrink-0">Sell-on</span>
                   {[0, 10, 20, 30].map(s => (

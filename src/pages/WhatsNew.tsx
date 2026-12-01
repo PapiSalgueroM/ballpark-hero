@@ -28,6 +28,7 @@ const WhatsNew = () => {
           <h2 className="text-lg font-semibold text-foreground mb-2">December 1, 2026</h2>
           <ul className="list-disc pl-5 space-y-2">
             <li>Split a transfer fee in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. Pay part today and agree a guaranteed instalment next summer. Finances shows when it is due and keeps a receipt for each payment.</li>
+            <li>Compare the opening transfer budget at two possible league finishes in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. You can also compare paying the same fee up front or in instalments before you make an offer.</li>
           </ul>
         </div>
         <div>

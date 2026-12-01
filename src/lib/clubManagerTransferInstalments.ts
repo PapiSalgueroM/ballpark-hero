@@ -96,6 +96,11 @@ export function addTransferInstalment(career: CareerState, player: CMPlayer, sel
   return true;
 }
 
+/** Cash and unpaid balance are integer hundredths of a million. */
+export function payableInstalmentCents(cash: number, unpaid: number): number {
+  return Math.min(Math.max(0, cash - 500), unpaid);
+}
+
 /** Only a managed buyer has an actual transfer budget. Earlier guarantees are paid first, preserving £5m. */
 export function settleTransferInstalments(career: CareerState, date: PaymentDate): void {
   const rows = rowsOf(career);
@@ -106,7 +111,7 @@ export function settleTransferInstalments(career: CareerState, date: PaymentDate
     .sort((a, b) => dateOrder(a.due, b.due) || dateOrder(a.signed, b.signed));
   const changed = new Map<string, TransferInstalment>();
   for (const row of due) {
-    const payment = Math.min(cash - 500, cents(row.amount) - cents(row.paid));
+    const payment = payableInstalmentCents(cash, cents(row.amount) - cents(row.paid));
     if (payment <= 0) break;
     cash -= payment;
     const payments = [...row.payments];
