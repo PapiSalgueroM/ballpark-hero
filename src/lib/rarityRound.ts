@@ -244,8 +244,8 @@ async function fetchProminenceMap(names: string[]): Promise<Map<string, number>>
     .from('player_peak_values' as never)
     .select('player_name, peak_value_usd')
     .in('player_name', names);
-  for (const row of data ?? []) {
-    const key = normalizeName(row.player_name as string);
+  for (const row of (data as { player_name: string; peak_value_usd: number }[] | null) ?? []) {
+    const key = normalizeName(row.player_name);
     if (!key) continue;
     const val = Number(row.peak_value_usd) || 0;
     const existing = map.get(key);

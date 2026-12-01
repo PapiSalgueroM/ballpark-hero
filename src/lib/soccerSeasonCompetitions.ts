@@ -57,6 +57,7 @@ export function savedSeasonCompetitions(career: Pick<CareerState, 'lastUCLResult
     const note = [
       `Opening match in ${shield.eventYear}.`,
       shield.decidedBy === 'penalties' ? `${shield.penalties![side]}-${shield.penalties![other]} on penalties. Shootout kicks are separate from the match score and player goals.` : null,
+      shield.playerKick ? `You aimed ${shield.playerKick.direction} and ${shield.playerKick.scored ? 'scored' : 'missed'}. The keeper went ${shield.playerKick.keeperRead}.` : null,
       participation,
     ].filter(Boolean).join(' ');
     competitions.push({ id: 'shield', name: 'Community Shield', result: won ? 'Club won' : 'Club lost',
