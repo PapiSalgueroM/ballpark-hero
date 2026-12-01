@@ -1,4 +1,4 @@
-import { hasRegionalAdDefault, regionalLookupPending } from '@/lib/advertisingRegion';
+import { hasRegionalAdDefault, hasRegionalAnalyticsDefault, regionalLookupPending } from '@/lib/advertisingRegion';
 import { getStorageTrouble, safeLocalStorage, settlePendingSaves } from '@/lib/safeStorage';
 
 export const CONSENT_KEY = 'cookie-consent-v2';
@@ -72,7 +72,7 @@ export function isGlobalPrivacyControlEnabled(): boolean {
 export function needsAdvertisingRegion(): boolean {
   if (isGlobalPrivacyControlEnabled() || safeLocalStorage.getItem('cookie-consent') === 'essential') return false;
   const saved = storedPreferences(safeLocalStorage.getItem(CONSENT_KEY));
-  return !saved || !currentAdChoice(saved, Date.now());
+  return !saved || saved.advertising || !currentAdChoice(saved, Date.now());
 }
 
 export function mayUseRegionalDefault(): boolean {
@@ -92,11 +92,14 @@ export function consentPrompt(): 'choices' | 'renew' | null {
 }
 
 export function getEffectiveConsent(): ConsentPurposes {
-  const value = readConsentPreferences();
-  const legacyDenial = safeLocalStorage.getItem('cookie-consent') === 'essential';
+  const raw = safeLocalStorage.getItem(CONSENT_KEY);
+  const value = parseConsentPreferences(raw);
+  const legacy = safeLocalStorage.getItem('cookie-consent');
+  const gpc = isGlobalPrivacyControlEnabled();
+  const regionalAnalytics = hasRegionalAnalyticsDefault() && raw === null && legacy === null && getStorageTrouble() === null;
   return {
-    advertising: !pendingWithdrawal.advertising && !legacyDenial && (value?.advertising === true || (hasRegionalAdDefault() && mayUseRegionalDefault())) && !isGlobalPrivacyControlEnabled(),
-    analytics: !pendingWithdrawal.analytics && !legacyDenial && ANALYTICS_READY && value?.analytics === true,
+    advertising: !pendingWithdrawal.advertising && !gpc && legacy !== 'essential' && (value?.advertising === true || (hasRegionalAdDefault() && mayUseRegionalDefault())),
+    analytics: !pendingWithdrawal.analytics && !gpc && legacy !== 'essential' && ANALYTICS_READY && (value?.analytics === true || regionalAnalytics),
   };
 }
 
@@ -106,7 +109,7 @@ export function migrateConsentPreferences(): 'accepted' | 'essential' | null {
     safeLocalStorage.setItem(CONSENT_KEY, JSON.stringify({ version: 2, advertising: false, analytics: false, updatedAt: Date.now() }));
   }
   // Never turn the old bundled grant into permission for separate purposes.
-  if (legacy !== null && (legacy !== 'accepted' || safeLocalStorage.getItem(CONSENT_KEY) !== null)) safeLocalStorage.removeItem('cookie-consent');
+  if ((legacy === 'essential' || legacy === 'accepted') && safeLocalStorage.getItem(CONSENT_KEY) !== null) safeLocalStorage.removeItem('cookie-consent');
   return legacy === 'accepted' || legacy === 'essential' ? legacy : null;
 }
 
@@ -114,7 +117,7 @@ function writeConsentPreferences(purposes: ConsentPurposes, analyticsUpdatedAt =
   const next: ConsentPreferences = {
     version: 2,
     advertising: !pendingWithdrawal.advertising && purposes.advertising && !isGlobalPrivacyControlEnabled(),
-    analytics: !pendingWithdrawal.analytics && ANALYTICS_READY && purposes.analytics,
+    analytics: !pendingWithdrawal.analytics && !isGlobalPrivacyControlEnabled() && ANALYTICS_READY && purposes.analytics,
     updatedAt: analyticsUpdatedAt,
     advertisingConfirmedAt: Date.now(),
   };
@@ -141,8 +144,8 @@ export function saveAdvertisingChoice(advertising: boolean): void {
 
 export function enforceGlobalPrivacyControl(): void {
   const saved = storedPreferences(safeLocalStorage.getItem(CONSENT_KEY));
-  if (isGlobalPrivacyControlEnabled() && saved?.advertising) {
-    writeConsentPreferences({ advertising: false, analytics: saved.analytics }, saved.updatedAt);
+  if (isGlobalPrivacyControlEnabled() && (saved?.advertising || saved?.analytics)) {
+    writeConsentPreferences({ advertising: false, analytics: false }, saved.updatedAt);
   }
 }
 
@@ -169,6 +172,8 @@ export function canReloadAfterWithdrawal(revoked: ConsentPurposes): boolean {
     const durable = parseConsentPreferences(raw);
     if (revoked.advertising && hasRegionalAdDefault() && !isGlobalPrivacyControlEnabled() &&
       (raw === null || storedPreferences(raw)?.advertising)) return false;
+    if (revoked.analytics && hasRegionalAnalyticsDefault() && !isGlobalPrivacyControlEnabled() &&
+      raw === null && window.localStorage.getItem('cookie-consent') === null) return false;
     return !durable || ((!revoked.advertising || !durable.advertising)
       && (!revoked.analytics || !ANALYTICS_READY || !durable.analytics));
   } catch { return false; }

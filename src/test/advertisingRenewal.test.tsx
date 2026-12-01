@@ -59,9 +59,10 @@ it.each([
   ['AU', choice(false, true, 188), false], ['US', choice(false, false, 230), false], ['AU', 'essential', false],
 ] as const)('sustains the regional default or an existing refusal in %s', async (country, saved, ads) => {
   const consent = await mount(country, saved);
-  expect(consent.getEffectiveConsent()).toEqual({ advertising: ads, analytics: false });
+  const freshUS = country === 'US' && saved === undefined;
+  expect(consent.getEffectiveConsent()).toEqual({ advertising: ads, analytics: freshUS });
   expect(document.querySelectorAll(ad)).toHaveLength(ads ? 1 : 0);
-  expect(document.querySelector(ga)).toBeNull();
+  expect(document.querySelectorAll(ga)).toHaveLength(freshUS ? 1 : 0);
   expect(screen.queryByRole('region', { name: 'Cookie choices' })).toBeNull();
 });
 it('keeps renewal out of saved games and query URLs, then presents it on returning to a public screen', async () => {
@@ -90,14 +91,14 @@ it('lets the visitor renew advertising without adding analytics to an old bundle
   expect(document.querySelector(ga)).toBeNull();
   expect(localStorage.getItem('cookie-consent')).toBeNull();
 });
-it('preserves an independently granted analytics clock when GPC withdraws an old ad grant', async () => {
+it('honors GPC even with recent grants for both purposes', async () => {
   const previous = choice(true, true, 179);
   Object.defineProperty(navigator, 'globalPrivacyControl', { configurable: true, value: true });
   try {
     const consent = await mount('US', previous);
-    expect(consent.getEffectiveConsent()).toEqual({ advertising: false, analytics: true });
+    expect(consent.getEffectiveConsent()).toEqual({ advertising: false, analytics: false });
     expect(screen.queryByRole('region', { name: 'Cookie choices' })).toBeNull();
-    expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({ advertising: false, updatedAt: previous.updatedAt });
+    expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({ advertising: false, analytics: false, updatedAt: previous.updatedAt });
     vi.setSystemTime(now + day);
     expect(consent.getEffectiveConsent()).toEqual({ advertising: false, analytics: false });
   } finally { Reflect.deleteProperty(navigator, 'globalPrivacyControl'); }

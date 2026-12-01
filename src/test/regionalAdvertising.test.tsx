@@ -21,7 +21,7 @@ it('rejects ambiguous or mismatched responses', () => {
 });
 
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-it('loads a single tag on a direct public game in the US even without a manual display, and saves only a real choice', async () => {
+it('loads each eligible US tag once even without a manual display, and saves only a real choice', async () => {
   const request = vi.fn(async () => new Response(trace('US'), { headers: { 'content-type': 'text/plain' } }));
   vi.stubGlobal('fetch', request);
   vi.spyOn(window,'matchMedia').mockImplementation(query => ({
@@ -34,11 +34,12 @@ it('loads a single tag on a direct public game in the US even without a manual d
   await waitFor(() => expect(tag()).toHaveLength(1));
   expect(request).toHaveBeenCalledTimes(1);
   expect(request).toHaveBeenCalledWith('/cdn-cgi/trace', expect.objectContaining({ credentials: 'omit', referrerPolicy: 'no-referrer' }));
-  expect(document.querySelector('[data-public-footer-ad],script[src*=googletagmanager]')).toBeNull();
+  expect(document.querySelector('[data-public-footer-ad]')).toBeNull();
+  expect(document.querySelectorAll('script[src*=googletagmanager]')).toHaveLength(1);
   expect(screen.queryByRole('region', { name: 'Cookie choices' })).toBeNull();
   expect(localStorage.getItem(CONSENT_KEY)).toBeNull();
   act(() => openConsentChoices());
   expect(screen.getByRole('checkbox', { name: 'Advertising' })).toBeChecked();
-  expect(screen.getByRole('checkbox', { name: 'Google Analytics' })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'Google Analytics' })).toBeChecked();
   expect(tag()).toHaveLength(1);
 });

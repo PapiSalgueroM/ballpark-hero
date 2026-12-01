@@ -59,15 +59,15 @@ it.each([
   expect(consent.getEffectiveConsent()).toEqual({ advertising, analytics });
 });
 
-it('keeps advertising off under GPC when the visitor accepts all', async () => {
+it('keeps both purposes off under GPC when the visitor accepts all', async () => {
   Object.defineProperty(navigator, 'globalPrivacyControl', { configurable: true, value: true });
   const consent = await mount();
   expect(screen.queryByRole('region', { name: 'Cookie choices' })).toBeNull();
   act(() => consent.openConsentChoices());
   expect(checkbox('Advertising')).toBeDisabled();
-  expect(checkbox('Google Analytics')).toBeEnabled();
+  expect(checkbox('Google Analytics')).toBeDisabled();
   choose('Accept all');
-  expect(consent.readConsentPreferences()).toMatchObject({ advertising: false, analytics: true });
+  expect(consent.readConsentPreferences()).toMatchObject({ advertising: false, analytics: false });
 });
 
 it('does not upgrade an old analytics choice when GPC withdraws advertising on load', async () => {
