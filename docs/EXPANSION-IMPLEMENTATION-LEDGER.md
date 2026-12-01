@@ -4,6 +4,12 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 1, 2026. Fitness-triggered substitutions
+
+CM-19 and CM-39 add one named fitness substitution for the next first-team fixture. Match Centre offers five thresholds from 55% to 75% and shows the projected first crossing. Quick Sim applies an eligible instruction. In Play Live, the manager can opt into automatic action or pause at the crossing and decide. A saved pause returns to that minute. The earliest live decision is handled first, with a red card taking priority on a tie. Full time records the actual substitution and minutes played before counting a lower match load. The existing Fresh XI selects a fitter lineup before kickoff. [Club Manager](https://douknowball.com/club-manager)
+
+The next recovery slice can show consecutive confirmed matches across internal calendar entries. In the existing engine, Manchester City played Dortmund on August 25 and Manchester United on August 29 with a bookkeeping step on August 26. Under identical simulation rolls, Donnarumma reached the weekend at 71 fitness with Normal training and 81 with Light. Both paths counted one training session. Match Centre omitted the projection for this interval. [Existing fitness forecast tests](../src/test/clubManagerStarterFitness.test.ts)
+
 ## December 1, 2026. Playing-time agreements are live
 
 CM-36 and CM-38 add a dated agreement with a named squad player. Two starts over four league matches are judged from the actual lineup and kickoff availability. Recorded absences can reduce the target or support one replacement agreement. Earlier fixtures remain visible after a revision or club move. The final review closes the obligation and records its actual effect on morale. Squads also keep their ordinary role expectations. Board and staff commitments still need the same dated review mechanic. [Published game](https://douknowball.com/club-manager)
