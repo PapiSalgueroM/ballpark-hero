@@ -7,7 +7,8 @@ export function StarterFitnessCard({ career, onChangeLineup }: { career: CareerS
   const [compare, setCompare] = useState(false);
   const current = useMemo(() => open ? starterFitnessPreview(career) : null, [open, career]);
   const standing = career.training?.shortTurnaround;
-  const canCompare = !!current?.forecast && current.forecast.days <= SHORT_TURNAROUND_MAX_DAYS
+  const days = current?.forecast?.days;
+  const canCompare = days !== undefined && days >= 1 && days <= SHORT_TURNAROUND_MAX_DAYS
     && (!career.training || career.training.intensity !== 'light') && (standing === undefined || standing === 'light');
   const preview = useMemo(() => {
     if (!compare || !canCompare) return current;
@@ -35,14 +36,14 @@ export function StarterFitnessCard({ career, onChangeLineup }: { career: CareerS
       </> : <p className="text-muted-foreground">Current starting lineup. A projection needs a confirmed opponent and recovery interval.</p>}
       <table className="w-full table-fixed text-left text-xs tabular-nums">
         <thead className="text-muted-foreground"><tr>
-          <th className="w-[44%]">Starter</th><th>Now</th>{forecast && <><th>If played</th><th>If rested</th></>}
+          <th className="w-[40%]">Starter</th><th>Now</th>{forecast && <><th className="w-1/4">If played</th><th>If rested</th></>}
         </tr></thead>
         <tbody>{(forecast?.values ?? preview.rows).map((p, index) => {
           const projection = forecast?.values[index];
           return <tr key={p.id} className="border-t border-border">
             <th scope="row" className="break-words py-1.5 pr-1 font-medium">{p.name} <span className="text-muted-foreground">{p.slot}</span></th>
             <td>{Math.round(p.now)}%</td>
-            {projection && <><td>{Math.round(projection.low)}-{Math.round(projection.high)}%</td><td>{Math.round(projection.rest)}%</td></>}
+            {projection && <><td className="whitespace-nowrap">{Math.round(projection.low)}-{Math.round(projection.high)}%</td><td>{Math.round(projection.rest)}%</td></>}
           </tr>;
         })}</tbody>
       </table>
