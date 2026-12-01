@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useEffect, useRef, useState, type ReactElement, type RefCallback } from 'react';
+import { createPortal } from 'react-dom';
 import type { ContinueSave } from '@/data/continueSaves';
 import {
   BACKUPS_KEPT, backupDate, backupKeysOf, browserStorage, deleteBackup, dismissBackup, fightPromoterSaveAddress, offeredBackup, routeSaveEntry,
@@ -31,8 +32,8 @@ import { reopenGame, restoreNow, takeCopyTrouble, takeOutcome, type KeeperOutcom
  * way a backup goes on the player's word.
  *
  * Fixed to the bottom of the screen so its arrival never moves the page (the
- * no scroll rule), read after mount so a saved page never captures it (no
- * backups exist under the prerenderer anyway), and every storage call goes
+ * no scroll rule), except beside Soccer Career transfer decisions. Only read
+ * after mount. A saved page never captures it, and every storage call goes
  * through the library, which never throws.
  *
  * Round 1219: "Put that save back" no longer swaps the saves in the open
@@ -72,7 +73,10 @@ function outcomeWords(o: KeeperOutcome): string {
   return 'This browser would not let the site read its storage, so nothing was put back.';
 }
 
-export function BrokenSaveRestore({ pathname }: { pathname: string }) {
+export const SoccerTransferNoticeTarget = createContext<RefCallback<HTMLDivElement> | undefined>(undefined);
+
+export function BrokenSaveRestore({ pathname, transferTarget }: { pathname: string; transferTarget?: HTMLDivElement | null }) {
+  const [checkedSoccerAddress, setCheckedSoccerAddress] = useState('');
   const [offer, setOffer] = useState<Offer | null>(null);
   const [failed, setFailed] = useState<'swap' | 'delete' | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -83,6 +87,7 @@ export function BrokenSaveRestore({ pathname }: { pathname: string }) {
   const hidden = useRef(new Set<string>());
   useEffect(() => {
     const ask = () => {
+      setCheckedSoccerAddress(/^\/soccer-career\/?(?:\?|$)/.test(pathname) ? pathname : '');
       setFailed(null);
       setConfirming(false);
       const storage = browserStorage();
@@ -116,10 +121,12 @@ export function BrokenSaveRestore({ pathname }: { pathname: string }) {
   const primary = 'px-4 py-2 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 transition-opacity';
   const plain = 'px-4 py-2 rounded-lg bg-transparent border border-border text-foreground font-medium text-sm hover:bg-muted transition-colors';
   /* Round 1605 review: above the cookie choices while they are unanswered (the banner is z 60 and covered the card) */
-  const shell = 'fixed bottom-4 [body[data-consent-pending]_&]:bottom-[calc(var(--dukb-consent-height,230px)_+_1rem)] left-4 right-4 sm:left-auto sm:max-w-sm z-50 p-4 bg-card border border-border rounded-xl shadow-lg text-sm text-muted-foreground';
+  const placement = transferTarget ? 'w-full' : 'fixed bottom-4 [body[data-consent-pending]_&]:bottom-[calc(var(--dukb-consent-height,230px)_+_1rem)] left-4 right-4 sm:left-auto sm:max-w-sm z-50';
+  const shell = placement + ' p-4 bg-card border border-border rounded-xl shadow-lg text-sm text-muted-foreground';
+  const place = (card: ReactElement) => transferTarget ? createPortal(card, transferTarget) : card;
 
   if (outcome) {
-    return (
+    return place(
       <div data-dukb-set-aside="" data-dukb-put-back={outcome.ok ? 'done' : 'refused'} role="region" aria-label="Your kept aside save" className={shell}>
         <p className="font-semibold text-foreground mb-1">{outcome.ok ? (outcome.copy ? 'Back at your save point' : 'Your save is back') : 'Nothing changed'}</p>
         <p role="status" className="mb-3">{outcomeWords(outcome)}</p>
@@ -131,7 +138,7 @@ export function BrokenSaveRestore({ pathname }: { pathname: string }) {
   }
 
   if (uncopied) {
-    return (
+    return place(
       <div data-dukb-set-aside="" data-dukb-no-copy="" role="region" aria-label="Your save of this game" className={shell}>
         <p className="font-semibold text-foreground mb-1">No room to keep a copy</p>
         <p role="status" className="mb-3">
@@ -144,7 +151,8 @@ export function BrokenSaveRestore({ pathname }: { pathname: string }) {
     );
   }
 
-  if (!offer) return null;
+  if (!offer) return checkedSoccerAddress === pathname
+    ? <span hidden data-no-prerender="" data-soccer-backup-clear="" /> : null;
 
   const putBack = () => {
     if (restoreNow(offer.entry, offer.backupKey).ok) reopenGame(offer.entry.path);
@@ -160,7 +168,7 @@ export function BrokenSaveRestore({ pathname }: { pathname: string }) {
     else { setConfirming(false); setFailed('delete'); }
   };
 
-  return (
+  return place(
     <div
       data-dukb-set-aside=""
       role="region"

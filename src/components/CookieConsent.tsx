@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import { AD_EXCLUDED_SCREEN, isPublicAdDocument } from '@/components/ads/publicAdEligibility';
+import { AD_SCREEN_MARKERS, isPublicAdDocument } from '@/components/ads/publicAdEligibility';
 import { getAdvertisingRegion, hasRegionalAdDefault, hasRegionalAnalyticsDefault, regionalLookupPending, resolveAdvertisingRegion } from '@/lib/advertisingRegion';
 import { EUROPEAN_AD_DECISION_CHANGED } from '@/lib/europeanAdConsent';
 import { GoogleAdConsentReview } from '@/components/GoogleAdConsentReview';
@@ -43,7 +43,7 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
   useEffect(() => {
     if (!renewal) return;
     const check = () => setEligible(isPublicAdDocument());
-    const markers = AD_EXCLUDED_SCREEN + ',[data-cm-playing],link[rel="canonical"],meta[name="robots"]';
+    const markers = AD_SCREEN_MARKERS + ',link[rel="canonical"],meta[name="robots"]';
     const observer = new MutationObserver(records => {
       if (records.some(record => record.type === 'attributes' || [...record.addedNodes, ...record.removedNodes].some(node =>
         node instanceof Element && (node.matches(markers) || node.querySelector(markers))))) check();

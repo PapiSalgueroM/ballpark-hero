@@ -62,6 +62,7 @@ it.each([manifest.start_url, ...manifest.shortcuts.map(shortcut => shortcut.url)
   'loads one publisher tag on the installed app launch %s', async address => {
     history.replaceState({}, '', address);
     publicAdCanonical();
+    if (location.pathname === '/soccer-career') document.body.insertAdjacentHTML('beforeend', '<span data-soccer-admitted></span><span data-soccer-backup-clear></span>');
     render(<BrowserRouter><PublicFooterAd /></BrowserRouter>);
     await waitFor(() => expect(slot()).toBeInTheDocument());
     expect(tags()).toHaveLength(1);
@@ -81,6 +82,25 @@ it.each(['/privacy', '/reset-password', '/admin/login', '/unknown-area', '/footl
     expect(tags()).toHaveLength(0);
   },
 );
+
+it.each(['data-soccer-admitted', 'data-soccer-backup-clear'])('holds Soccer Career requests with only %s ready', first => {
+  history.replaceState({}, '', '/soccer-career');
+  publicAdCanonical();
+  const ad = mountPublicFooterSlot();
+  const signal = document.createElement('span');
+  signal.setAttribute(first, '');
+  document.body.append(signal);
+  expect(loadAdSense(ad)).toBe(false);
+  expect(tags()).toHaveLength(0);
+  signal.setAttribute(first === 'data-soccer-admitted' ? 'data-soccer-backup-clear' : 'data-soccer-admitted', '');
+  const backup = document.createElement('div');
+  backup.dataset.dukbSetAside = '';
+  document.body.append(backup);
+  expect(loadAdSense(ad)).toBe(false);
+  backup.remove();
+  expect(loadAdSense(ad)).toBe(true);
+  expect(tags()).toHaveLength(1);
+});
 
 it('admits the Home resume link only after the manager has loaded and keeps save-file tools private', async () => {
   history.replaceState({}, '', '/club-manager?resume=active');

@@ -29,9 +29,12 @@ export const AD_EXCLUDED_SCREEN = [
   '[data-cm-startup]', '[data-cm-save-files]', '[data-testid="cm-slots"]', '[data-testid="cm-points"]', '[data-dukb-set-aside]',
 ].join(',');
 
+export const AD_SCREEN_MARKERS = AD_EXCLUDED_SCREEN + ',[data-cm-playing],[data-soccer-admitted],[data-soccer-backup-clear]';
+
 export function isPublicAdContent(): boolean {
   const path = normalizeRoutePath(location.pathname);
   if (!isPublicAdAddress(path, location.search, location.hash) || Reflect.get(window, '__DUKB_PRERENDER__')) return false;
+  if (path === '/soccer-career' && (!document.querySelector('[data-soccer-admitted]') || !document.querySelector('[data-soccer-backup-clear]'))) return false;
   if (location.search === CLUB_MANAGER_ACTIVE_RESUME_QUERY && !document.querySelector('[data-cm-playing]')) return false;
   if (document.querySelector('meta[name="robots"][content*="noindex" i]') || document.querySelector(AD_EXCLUDED_SCREEN)) return false;
   return Array.from(document.querySelectorAll('head link[rel="canonical"]'))
