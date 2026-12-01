@@ -224,6 +224,7 @@ import { UCL_LEAGUE, drawUclLeaguePhase } from '@/lib/uclLeaguePhase';
 /* Round 781: the match clock with the board in it. The module imports nothing. */
 import { clockOrder, playedBy } from '@/lib/clubManagerClock';
 import { addAppearanceFee, appearanceFeeTerms, canBookAppearanceFee, recordFeeAppearances, seasonAppearanceFeeSpend, settleAppearanceFees, voidAppearanceFee, type AppearanceFee } from '@/lib/clubManagerAppearanceFees';
+import { addTransferInstalment, canBookTransferInstalment, seasonTransferInstalmentSpend, settleTransferInstalments, transferInstalmentTerms, type TransferInstalment } from '@/lib/clubManagerTransferInstalments';
 export { appearanceFeeClubs, appearanceFeeDesk, appearanceFeeTerms, canBookAppearanceFee, type AppearanceFee } from '@/lib/clubManagerAppearanceFees';
 import { cornerAssistId, resolveCornerDeliveries, type CornerDelivery } from '@/lib/clubManagerCornerDelivery';
 import type { FlankMove, FlankPlan } from '@/lib/clubManagerFlank';
@@ -2038,6 +2039,7 @@ export interface TransferRecord {
 /** Round 161: everything a deal can carry beyond the cash. */
 export interface DealExtras {
   appearanceTrigger?: 5 | 15;
+  guaranteedNextSummer?: true;
   /** Performance add-ons in £m: paid later if they come due, not now. */
   addOn?: number;
   /** Sell-on percentage promised to the seller, 0-30. */
@@ -3296,6 +3298,7 @@ export interface CareerState {
   uclRegistration?: UclRegistration;
   analystNotebook?: AnalystNotebook;
   appearanceFees?: AppearanceFee[];
+  transferInstalments?: TransferInstalment[];
   seniorClub?: SeniorClub;
   saveVersion: number;
   /** A career opened from a portable file keeps playing without posting scores. */
@@ -12217,9 +12220,20 @@ export function dealPackageValue(career: CareerState, ask: number, amount: numbe
   const swap = extras?.swapId ? career.squad.find(p => p.id === extras.swapId) : null;
   const swapVal = swap && canLeaveSquad(career, swap) ? Math.round(sellValue(swap) * 0.85 * 10) / 10 : 0;
   const sellOnVal = Math.round(ask * (sellOnPct / 100) * 0.35 * 10) / 10;
-  const bonusValue = extras?.appearanceTrigger === undefined ? addOn * 0.6
+  const bonusValue = extras?.guaranteedNextSummer !== undefined ? guaranteedTerms(extras)?.sellerValue ?? 0
+    : extras?.appearanceTrigger === undefined ? addOn * 0.6
     : appearanceFeeTerms(extras.addOn,extras.appearanceTrigger)?.sellerValue ?? 0;
   return Math.round((amount + bonusValue + sellOnVal + swapVal) * 10) / 10;
+}
+
+function guaranteedTerms(extras: DealExtras | undefined) {
+  return extras?.guaranteedNextSummer === true && extras.appearanceTrigger === undefined
+    ? transferInstalmentTerms(extras.addOn) : null;
+}
+
+function instalmentOfferAllowed(career: CareerState, seller: string, cash: number, extras?: DealExtras): boolean {
+  return extras?.guaranteedNextSummer === undefined || (!!guaranteedTerms(extras) && canBookTransferInstalment(career)
+    && Number.isFinite(cash) && cash >= 0 && typeof seller === 'string' && !!seller.trim() && seller !== career.clubName);
 }
 
 /**
@@ -12243,6 +12257,7 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
      open re-ran the whole fee negotiation underneath it, agreed a second time,
      and reopened the terms table with his demands reset. */
   if (neg.phase === 'terms') return null;
+  if (!instalmentOfferAllowed(career, neg.player.club, amount, extras)) return null;
   if (career.transferWindow === null) return null;
   amount = Math.round(amount * 10) / 10;
   if (amount > career.budget) {
@@ -12446,7 +12461,9 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
     if (!signed) {
       const swapId = neg.agreedExtras?.swapId;
       const swapMan = swapId ? career.squad.find(p => p.id === swapId) : undefined;
-      const why = career.squad.length >= 30
+      const why = !instalmentOfferAllowed(career, neg.player.club, fee, neg.agreedExtras)
+        ? 'The guaranteed fee or its payment record could not be verified. The signing has not gone through.'
+        : career.squad.length >= 30
         ? 'The squad is full at 30. Someone has to leave before he can sign.'
         : (swapId && !swapMan)
           ? 'The player you put in the deal is no longer here, so the fee no longer stands.'
@@ -12505,6 +12522,8 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
 function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: PersonalTerms): CareerState | null {
   const amount = neg.agreedFee ?? 0;
   const extras = neg.agreedExtras;
+  if (!instalmentOfferAllowed(career, neg.player.club, amount, extras)) return null;
+  const instalment = guaranteedTerms(extras);
   const contingent = appearanceFeeTerms(extras?.addOn,extras?.appearanceTrigger);
   if (extras?.appearanceTrigger !== undefined && (!contingent || !canBookAppearanceFee(career))) return null;
   const swap = extras?.swapId ? career.squad.find(p => p.id === extras.swapId) : null;
@@ -12558,16 +12577,18 @@ function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: Personal
       p.name === neg.player.name ? { ...p, sellOnOwed: { club: neg.player.club, pct: sellOnPct } } : p);
   }
   const addOn = clamp(Math.round((extras?.addOn ?? 0) * 10) / 10, 0, 40);
-  if (contingent) {
+  if (contingent || instalment) {
     const arrival = signed.squad.find(p => !career.squad.some(old => old.id === p.id));
     if (!arrival) return null;
-    addAppearanceFee(signed,arrival,neg.player.club,contingent.amount,contingent.threshold);
+    if (contingent) addAppearanceFee(signed,arrival,neg.player.club,contingent.amount,contingent.threshold);
+    else if (instalment && !addTransferInstalment(signed, arrival, neg.player.club, instalment.amount)) return null;
   } else if (addOn > 0) {
     signed.pendingAddOns = [...(signed.pendingAddOns ?? []), { name: neg.player.name, to: neg.player.club, amount: addOn }];
   }
-  const feeMoney = contingent ? moneyIn(signed) : money;
+  const feeMoney = contingent || instalment ? moneyIn(signed) : money;
   const bits: string[] = [`${feeMoney(amount)} up front`];
   if (contingent) bits.push(`${feeMoney(contingent.amount)} after ${contingent.threshold} senior league appearances for ${signed.clubName}`);
+  else if (instalment) bits.push(`${feeMoney(instalment.amount)} guaranteed to ${neg.player.club} at the start of season ${signed.season + 1}`);
   else if (addOn > 0) bits.push(`${money(addOn)} in add-ons`);
   if (sellOnPct > 0) bits.push(`a ${sellOnPct} percent sell-on`);
   if (swap) bits.push(`${swap.name} going the other way`);
@@ -17513,7 +17534,7 @@ export function objectiveStatuses(career: CareerState): { objective: BoardObject
          0.045, roughly 15m on a 60m target, so a board objective could be
          reported as met while the kitty said otherwise. */
       const net = (career.seasonSignings ?? []).reduce(
-        (s, x) => s + (x.dir === 'out' ? x.fee : -(x.fee + (x.bonus ?? 0))), 0) - seasonAppearanceFeeSpend(career);
+        (s, x) => s + (x.dir === 'out' ? x.fee : -(x.fee + (x.bonus ?? 0))), 0) - seasonAppearanceFeeSpend(career) - seasonTransferInstalmentSpend(career);
       if (seasonDone) {
         status = net >= 0 ? 'done' : 'failed';
       } else {
@@ -22250,6 +22271,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
   if (live.phaseHistory) detail.phaseHistory = tacticsImpl()?.phaseHistoryAt(live) ?? live.phaseHistory;
   if (live.returnPressUsed === true) detail.returnPressUsed = true;
   if (state.appearanceFees) settleAppearanceFees(state,{season:state.season,week:live.week});
+  if (state.transferInstalments) settleTransferInstalments(state, {season:state.season, week:live.week});
 
   const iAmHome = fx.home !== false; // neutral finals list us first
   return {
@@ -26068,7 +26090,8 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     : career.uclExit === 'QF' ? 2
     : career.uclExit === 'R16' ? 1
     : 0;
-  const seasonIn = career.seasonSignings.filter(t => t.dir === 'in').reduce((n, t) => n + t.fee + (t.bonus ?? 0), 0) + seasonAppearanceFeeSpend(career);
+  const seasonIn = career.seasonSignings.filter(t => t.dir === 'in').reduce((n, t) => n + t.fee + (t.bonus ?? 0), 0)
+    + seasonAppearanceFeeSpend(career) + seasonTransferInstalmentSpend(career);
   const seasonOut = career.seasonSignings.filter(t => t.dir === 'out').reduce((n, t) => n + t.fee, 0);
   const xpAward = seasonXp({
     wins: myTableRow ? myTableRow.w : 0,
@@ -26669,6 +26692,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      same reason, prepended last so they sit on top of the feed. */
   if (pr.lines.length) state.aiHeadlines = [...pr.lines, ...state.aiHeadlines].slice(0, 8);
   if (state.appearanceFees) settleAppearanceFees(state,{season,week:0});
+  if (state.transferInstalments) settleTransferInstalments(state, {season, week:0});
   if (moving) delete state.summerBudget;
   else state.summerBudget = {
     club: state.clubName, unspent, allocation, carried,

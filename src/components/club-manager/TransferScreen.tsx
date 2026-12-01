@@ -13,7 +13,7 @@ import { groupByConfederation } from '@/lib/confederationGroups';
 import { Input } from '@/components/ui/input';
 import { currencySymbol } from '@/lib/clubManagerStart';
 import { FreeAgentPool } from '@/components/club-manager/FreeAgentPool';
-import { AppearanceFeeOffer } from './AppearanceFeeCard';
+import { AppearanceFeeOffer, type AddOnTiming } from './AppearanceFeeCard';
 import { Newspaper, ArrowDownToLine, ArrowUpFromLine, Handshake, Zap, TrendingUp } from 'lucide-react';
 import { money, moneyIn, sellValue, releaseClauseOf, loanEligible, loanFeeOf, activeLoans, loanOutFee, canLeaveSquad, squadDepartureRefusal, dealPackageValue, careerLeagueOf, loanOutRefusal, shownNation, foreignRosterSlots, incomingBidRegistrationRefusal } from '@/lib/clubManager';
 import type { CareerState, CMPlayer, MarketPlayer, TransferStatus, DealExtras } from '@/lib/clubManager';
@@ -147,7 +147,7 @@ export function TransferScreen({
   const [sortKey, setSortKey] = useState<SortKey>('rating');
   /* Round 161: the deal structure being offered right now. */
   const [addOn, setAddOn] = useState(0);
-  const [appearanceTrigger, setAppearanceTrigger] = useState<5 | 15>();
+  const [addOnTiming, setAddOnTiming] = useState<AddOnTiming>('summer');
   const [sellOnPct, setSellOnPct] = useState(0);
   const [swapId, setSwapId] = useState<string | null>(null);
   /* Round 506: his "YOU type the bid". The presets below still fire straight
@@ -177,14 +177,15 @@ export function TransferScreen({
   const bids = career.incomingBids ?? [];
   const log = career.transferLog ?? [];
 
-  /* Restore a submitted appearance offer as one package when reopening its table. */
+  /* Restore the submitted package when reopening an appearance or instalment offer. */
   const table = neg ? JSON.stringify([neg.player.club, neg.player.name]) : null;
   const [lastTable, setLastTable] = useState<string | null>(null);
   if (table !== lastTable) {
     setLastTable(table);
-    const saved = neg?.lastExtras?.appearanceTrigger ? neg.lastExtras : undefined;
+    const previous = neg?.lastExtras;
+    const saved = previous?.appearanceTrigger || previous?.guaranteedNextSummer ? previous : undefined;
     setAddOn(saved?.addOn ?? 0);
-    setAppearanceTrigger(saved?.appearanceTrigger);
+    setAddOnTiming(saved?.guaranteedNextSummer ? 'instalment' : saved?.appearanceTrigger ?? 'summer');
     setSellOnPct(saved?.sellOnPct ?? 0);
     setSwapId(saved?.swapId ?? null);
     setBid('');
@@ -218,9 +219,11 @@ export function TransferScreen({
   const slipExtras: string[] = [];
   if (neg && neg.status === 'agreed' && neg.agreedExtras) {
     const x = neg.agreedExtras;
-    if (x.addOn) slipExtras.push(x.appearanceTrigger
-      ? `plus ${money(x.addOn)} after ${x.appearanceTrigger} league appearances for ${career.clubName}`
-      : `plus ${money(x.addOn)} in add-ons`);
+    if (x.addOn) {
+      if (x.guaranteedNextSummer) slipExtras.push(`plus ${money(x.addOn)} guaranteed next summer`);
+      else if (x.appearanceTrigger) slipExtras.push(`plus ${money(x.addOn)} after ${x.appearanceTrigger} league appearances for ${career.clubName}`);
+      else slipExtras.push(`plus ${money(x.addOn)} in add-ons`);
+    }
     if (x.sellOnPct) slipExtras.push(`a ${x.sellOnPct} percent sell-on`);
     if (x.swapId) {
       const rows = career.seasonSignings ?? [];
@@ -319,7 +322,8 @@ export function TransferScreen({
   const dealExtras: DealExtras | undefined =
     addOn > 0 || sellOnPct > 0 || swapId
       ? { addOn: addOn || undefined, sellOnPct: sellOnPct || undefined, swapId: swapId ?? undefined,
-          ...(addOn && appearanceTrigger ? { appearanceTrigger } : {}) }
+          ...(addOn && typeof addOnTiming === 'number' ? { appearanceTrigger: addOnTiming } : {}),
+          ...(addOn && addOnTiming === 'instalment' ? { guaranteedNextSummer: true as const } : {}) }
       : undefined;
   const structureBonus = neg && neg.status === 'open'
     ? dealPackageValue(career, neg.theirAsk, 0, dealExtras)
@@ -495,6 +499,7 @@ export function TransferScreen({
               {neg.player.name} signs from {neg.player.club} for{' '}
               <span data-testid="cm-deal-fee" className="font-bold text-gold">{money(neg.agreedFee)}</span>
               {slipExtras.map(x => `, ${x}`).join('')}.
+              {neg.agreedExtras?.guaranteedNextSummer && typeof neg.agreedExtras.addOn === 'number' && <p>Guaranteed transfer fee totals {money(neg.agreedFee + neg.agreedExtras.addOn)}. Wages and the signing bonus are separate.</p>}
             </div>
           )}
 
@@ -525,7 +530,7 @@ export function TransferScreen({
                     <button
                       key={a}
                       aria-pressed={addOn === a}
-                      onClick={() => { setAddOn(a); if (!a) setAppearanceTrigger(undefined); }}
+                      onClick={() => { setAddOn(a); if (!a) setAddOnTiming('summer'); }}
                       className={cn('min-h-11 min-w-11 px-2 py-0.5 rounded text-xs font-bold border transition-all',
                         addOn === a ? 'bg-primary/15 border-primary text-primary' : 'border-border text-muted-foreground hover:border-primary/50')}
                     >
@@ -533,9 +538,9 @@ export function TransferScreen({
                     </button>
                   ))}
                 </div>
-                {addOn > 0 && <AppearanceFeeOffer career={career} amount={addOn} threshold={appearanceTrigger}
+                {addOn > 0 && <AppearanceFeeOffer career={career} amount={addOn} timing={addOnTiming}
                   cash={typedBid || Math.round(closingBid * 10) / 10} offerLabel={typedBid ? 'Your bid' : closingLabel}
-                  onChange={setAppearanceTrigger} />}
+                  onChange={setAddOnTiming} />}
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-[9px] text-muted-foreground uppercase tracking-wider w-14 shrink-0">Sell-on</span>
                   {[0, 10, 20, 30].map(s => (
@@ -566,7 +571,7 @@ export function TransferScreen({
                 {structureBonus > 0 && (
                   <div className="text-[9px] text-muted-foreground">
                     The seller values these extras at <span className="text-gold font-bold">{money(structureBonus)}</span> on top of your cash offer.
-                    {addOn > 0 && !appearanceTrigger && ' The performance bonus is reviewed in summer.'}
+                    {addOn > 0 && addOnTiming === 'summer' && ' The performance bonus is reviewed in summer.'}
                     {sellOnPct > 0 && ' The selling club takes its cut when you resell him.'}
                   </div>
                 )}
@@ -663,6 +668,10 @@ export function TransferScreen({
               {neg.agreedExtras?.appearanceTrigger && <p className="mb-2 rounded-md border border-border p-2 text-xs">
                 {money(neg.agreedFee ?? 0)} transfer fee at signing. {money(neg.agreedExtras.addOn ?? 0)} more if {neg.player.name} makes {neg.agreedExtras.appearanceTrigger} league appearances for {career.clubName}.
                 {' '}Maximum transfer fee {money((neg.agreedFee ?? 0) + (neg.agreedExtras.addOn ?? 0))}. His signing bonus and wages are separate.
+              </p>}
+              {neg.agreedExtras?.guaranteedNextSummer && typeof neg.agreedExtras.addOn === 'number' && typeof neg.agreedFee === 'number' && <p className="mb-2 rounded-md border border-border p-2 text-xs">
+                {money(neg.agreedFee)} at signing and {money(neg.agreedExtras.addOn)} due to {neg.player.club} at the start of season {career.season + 1}.
+                {' '}Guaranteed transfer fee totals {money(neg.agreedFee + neg.agreedExtras.addOn)}. Wages and the signing bonus are separate.
               </p>}
               <div className="flex items-center gap-3 text-[11px] mb-1.5">
                 <span className="text-foreground">Fee agreed: <span className="font-bold text-gold">{money(neg.agreedFee ?? 0)}</span></span>

@@ -43,6 +43,7 @@ import {
 } from '@/lib/clubManager';
 import type { WorldCompKey } from '@/lib/worldCompetition';
 import { returnAfterJob } from '@/lib/clubManagerReturnToPlay';
+import { settleTransferInstalments } from '@/lib/clubManagerTransferInstalments';
 import type { CareerState, CalendarEntry, Competition, FormResult, LeagueRatingChange, MatchWeekReport, PlayerMessage } from '@/lib/clubManager';
 import { BOARD_FRESH, LEGACY_BOARD_START, LEGACY_NEW_JOB_BOARD } from '@/lib/clubManagerBoardVerdict';
 import { applyNewJobDials } from '@/lib/clubManagerDifficulty';
@@ -1143,6 +1144,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
     ...(career.analystNotebook !== undefined ? {analystNotebook:plainCopy(career.analystNotebook)} : {}),
     ...(career.returnToPlay !== undefined ? {returnToPlay:returnAfterJob(career)} : {}),
     ...(career.appearanceFees !== undefined ? { appearanceFees:plainCopy(career.appearanceFees) } : {}),
+    ...(career.transferInstalments !== undefined ? { transferInstalments:plainCopy(career.transferInstalments) } : {}),
     manager: career.manager,
     managerXp: career.managerXp,
     nationJob: career.nationJob,
@@ -1197,7 +1199,9 @@ export function joinClubNow(career: CareerState): CareerState | null {
   carryOneOffs(career, joined);
   /* Round 1501: the level's cheque and wage room on the new job (the identity on Normal). */
   carrySeniorClub(career, joined);
-  return applyNewJobDials(joined);
+  const appointed = applyNewJobDials(joined);
+  if (appointed.transferInstalments) settleTransferInstalments(appointed, {season:appointed.season, week:appointed.week});
+  return appointed;
 }
 
 /**

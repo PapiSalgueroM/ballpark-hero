@@ -25,6 +25,12 @@ const WhatsNew = () => {
 
       <section className="space-y-8 text-sm leading-relaxed text-muted-foreground">
         <div>
+          <h2 className="text-lg font-semibold text-foreground mb-2">December 1, 2026</h2>
+          <ul className="list-disc pl-5 space-y-2">
+            <li>Split a transfer fee in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. Pay part today and agree a guaranteed instalment next summer. Finances shows when it is due and keeps a receipt for each payment.</li>
+          </ul>
+        </div>
+        <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">November 27, 2026</h2>
           <ul className="list-disc pl-5 space-y-2">
             <li>Take charge of a shootout in the Penalty Room under <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link> Tactics. Send a starter up for each kick, try a different order on the same draw and use your tested list the next time a cup tie goes to penalties.</li>
