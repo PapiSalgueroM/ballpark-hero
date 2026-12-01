@@ -67,6 +67,9 @@ describe('qualified modern Champions League',()=>{
     const {s,scores}=season(second), phase=scores.filter(m=>m.n!==undefined && m.n<8);
     expect(new Set(phase.map(m=>m.opponent)).size).toBe(8);expect(phase.filter(m=>m.home).length).toBe(4);
     expect(phase.every(m=>!m.pens)).toBe(true);
+    expect(phase[0].home).not.toBe(phase[1].home);
+    expect(phase[6].home).not.toBe(phase[7].home);
+    expect(phase.slice(2).some((match,i)=>match.home===phase[i].home && match.home===phase[i+1].home)).toBe(false);
     const tournament=evalWorldComp(s,'ucl')!;
     expect(tournament.done).toBe(true);
     expect(tournament.table?.every(r=>r.w+r.d+r.l===8)).toBe(true);
@@ -78,7 +81,7 @@ describe('qualified modern Champions League',()=>{
     expect(scored.rows.reduce((n,r)=>n+r.goals,scored.ownGoals+scored.unresolved)).toBe(
       tournament.nights.flatMap(n=>n.fixtures).reduce((n,f)=>n+(f.hg ?? 0)+(f.ag ?? 0),0));
 
-    seeded('chelsea-europe-1');
+    seeded('chelsea-europe-2');
     const playoff = season(startNextSeason(previous.state));
     const place = evalWorldComp(playoff.s,'ucl',8)!.table!.findIndex(r=>r.club==='Chelsea')+1;
     expect(place).toBeGreaterThanOrEqual(9);expect(place).toBeLessThanOrEqual(24);

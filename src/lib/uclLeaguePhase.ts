@@ -8,8 +8,8 @@
  * shape (which play-off pairing feeds which seeded pair, which ties meet next) is not typed from memory
  * either: section 0 derives it from the two seasons that have been played and compares.
  *
- * The slate itself is drawn by leagueSlate.ts, which knows no football. Nothing in the game imports this
- * file yet: binding it to Club Manager is a later round's work.
+ * leagueSlate.ts draws the opponents and venues. New Club Manager slates try to balance
+ * the matchdays before storage. The saved schedule supplies the dates when reloading.
  *
  * WHAT STANDS IN, said here so a later round's screens can say it too. The real pots go by a five year
  * club coefficient, which the game does not keep: the caller hands in a strength instead. The real table
@@ -18,6 +18,7 @@
  */
 import { hash32, mulberry32 } from './leagueCore';
 import { swissSlate } from './leagueSlate';
+import { layBalancedVenueDays } from './leagueVenueDays';
 import { keyedRng } from './keyedRng';
 
 export interface LeaguePhaseShape {
@@ -90,7 +91,8 @@ export function drawUclLeaguePhase(input: {
   const spec = { pots: pots.map((_, p) => Array.from({ length: size }, (__, i) => p * size + i)), assoc: names.map(a => ids.indexOf(a)), cap: UCL_LEAGUE.capPerAssociation };
   const slate = swissSlate(spec, mulberry32(hash32(input.seed, 1)));
   if (!slate) return null;
-  const fx = slate.matches.map(([h, a, d]) => d * 1296 + h * 36 + a).sort((x, y) => x - y);
+  const matches = layBalancedVenueDays(slate.matches, clubs.length, mulberry32(hash32(input.seed, 2))) ?? slate.matches;
+  const fx = matches.map(([h, a, d]) => d * 1296 + h * 36 + a).sort((x, y) => x - y);
   return { v: 1, seed: input.seed, clubs, fx, breaks: slate.breaks, overCap: slate.overCap, ...(slate.fallback ? { fallback: true as const } : {}) };
 }
 
