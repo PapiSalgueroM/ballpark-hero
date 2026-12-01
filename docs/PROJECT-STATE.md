@@ -1,3 +1,21 @@
+### December 1, 2026. Soccer Career playable Community Shield kick published
+
+Lovable published `bd072aec4` in deployment `6f22127a-55d1-4db4-8ed4-e6529a8861f9`. The ten priority routes, What's New and Privacy served `index-DqeQAcIZ.js`, SHA256 `42cc124bf040442dc14f5bd813c035193e684edb07c318b1631e0dddb9b095b6`. Four affected application bundles and both updated guides were present. The custom-domain ads.txt seller matched. All 176 sitemap URLs passed the raw production audit. IndexNow accepted the Soccer Career and What's New URLs with HTTP 200. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1153)
+
+The application type check, SEO production build, 150 focused tests, 17 release checks and snapshot browser boot passed. The final kick and market-value type corrections emitted identical runtime modules. The last focused rerun passed 29 checks across both areas.
+
+After qualification, Play the Shield offers one saved kick when the player starts the match, it finishes level, and the shootout legally reaches the player's fifth-round turn. The scout reports a tendency. Choose left, centre or right, or let the simulator take it. The same saved opening result drives the season review, Season Centre and Trophy Cabinet. The shootout contribution is recorded separately from 90-minute player stats. The ordinary Next Season action uses the previous fast path.
+
+The natural Arsenal fixture held at 0-0 after 90 minutes. Arsenal trailed Newcastle 3-4 before its fifth kick. A verified left kick forced sudden death and produced a 5-4 Arsenal win. A verified right miss completed a 3-4 Arsenal loss. The same year held the same season totals in the paired arms. Eight complete default and fast-resume records matched the exact predecessor across 7,745 draws. A reloaded control preserved the pre-press morale even when opening events changed it. The deliberate receipt control admitted a forged keeper read only when the validation was removed.
+
+Four exact custom-domain browser profiles checked both player kicks and both fast paths at 320, 390 and 1366 px. All four held 38 total appearances, 22 league appearances, 12 goals and identical annual records. The pending choice survived reload, as did the trophy or loss in both saved views. The previous tab could not submit another kick.
+
+Two protected screen ad replays passed. Entering the penalty removed three mock placements and made no further ad requests. A direct load into a saved penalty had zero tags or placements. A live first-party US trace recorded one intercepted GA4 page view each for Home, Soccer Career and Home. Six refusal, regional and Global Privacy Control cases made zero Analytics requests. Test traffic was intercepted before vendor collection.
+
+Touchline Rehearsal, Stadium Tycoon Gate Control, the Missing XI Scouting Challenge and MLB Inherited Runners passed all 15 guarded profiles on the same release. Browser replays restored active and completed game states with zero forwarded writes. The separate historical full suite remains in progress. The matched-date AdSense comparison remains scheduled for December 4.
+
+Search Console's stored URL Inspection at 4:39 p.m. Eastern now shows NFL My Career is on Google. Stadium Tycoon remains crawled and unindexed. Its last recorded October 25 mobile crawl fetched successfully, allowed indexing and kept the intended canonical. Google lists sitemap.xml and Home as discovery sources. At 4:44 p.m. Eastern, Google accepted one request for the Stadium Tycoon canonical URL and added it to the priority crawl queue. [Google crawl requests](https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl)
+
 ### December 1, 2026. Soccer Career domestic cup rotation published
 
 Lovable published `d0348ed6f` in deployment `002936f1-a54a-4f4a-94bc-b5660f19e7d1`. The ten priority routes, What's New and Privacy served `index-DjBxFbKo.js`, SHA256 `fba541758d576f5aef4bc056c6897d677d4f3db4f7137218d91995046f013a38`. Five affected app bundles and both guide changes were present. The custom-domain ads.txt seller matched. IndexNow accepted the Soccer Career and What's New guide URLs with HTTP 200. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1151)
