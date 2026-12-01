@@ -4,6 +4,10 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 1, 2026. Repairing a broken playing-time promise
+
+SC-10 and SC-13 add a choice in the next eligible Soccer Career transfer window after a failed 26-appearance deal. Use the guaranteed response to ask for a transfer or give the same club a further season with an 18-appearance target. The second choice uses starter-level selection support and the ordinary transfer response chance for that window. Actual league appearances decide what the review records. Injury, suspension, interrupted years and a change of employer can close the review separately. The original match record and promise remain in the save. [Soccer Career](https://douknowball.com/soccer-career)
+
 ## December 1, 2026. Training for short turnarounds
 
 CM-31 and CM-44 add a standing choice in Training to use Light when two confirmed club fixtures are one to four days apart. The scheduler keeps every existing match, training and wage tick. The Light workload is recorded on the paid training step, and any named individual training order still applies. Starter fitness previews either intensity without writing to the career and carries the calculation through internal calendar entries. International duty and an unconfirmed next opponent limit what the forecast can show. The report records the recovery after a match and Training keeps the latest applicable receipt. The same choice can be turned off between fixtures. [Club Manager](https://douknowball.com/club-manager)
