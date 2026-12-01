@@ -7,10 +7,21 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { guardedAdBrowser, isSiteAsset, staticReply } from './lib/playwrightAdReplay.mjs';
+import { approachHubAd } from './lib/hubEndAdCheck.mjs';
 
 const published = process.argv.includes('--published');
-const origin = new URL(published ? 'https://douknowball.com' : process.env.BASE ?? 'http://127.0.0.1:4173');
-if (!published) assert(origin.protocol === 'http:' && origin.hostname === '127.0.0.1');
+const origin = new URL('https://douknowball.com');
+const source = published ? origin : new URL(process.env.BASE ?? 'http://127.0.0.1:4173');
+if (!published) assert(source.protocol === 'http:' && source.hostname === '127.0.0.1');
+function documentEntry(response) {
+  const matches = [...response.body.toString().matchAll(/<script\b[^>]*?\bsrc=["']\/assets\/(index-[\w-]+\.js)["']/g)];
+  assert.equal(matches.length, 1, 'Expected exactly one built app entry');
+  return matches[0][1];
+}
+const currentEntry = documentEntry(await staticReply(source.origin + '/'));
+const entry = process.env.AD_RELEASE_ENTRY ?? currentEntry;
+assert.equal(currentEntry, entry, 'Unexpected release entry on Home');
+console.log('Testing release ' + entry);
 const bundle = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export { ALL_GAMES } from './src/data/gameRegistry';
@@ -47,6 +58,9 @@ async function context(width) {
   await ctx.routeWebSocket('**/*', ws => ws.close());
   await ctx.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url());
+    if (req.method() === 'GET' && url.href === origin.origin + '/cdn-cgi/trace') {
+      return route.fulfill({ contentType: 'text/plain', body: 'h=douknowball.com\nloc=CA\n' });
+    }
     if (url.href === publisher) return route.fulfill({ contentType: 'application/javascript', body: `
       window.__sweepLoads = (window.__sweepLoads || 0) + 1;
       window.__sweepRequests = [];
@@ -62,7 +76,12 @@ async function context(width) {
       } };
     ` });
     if (url.origin === origin.origin && req.method() === 'GET' && (req.resourceType() === 'document' || isSiteAsset(url))) {
-      return route.fulfill(await staticReply(url.href));
+      const target = new URL(source.origin);
+      target.pathname = url.pathname;
+      target.search = url.search;
+      const response = await staticReply(target.href);
+      if (req.resourceType() === 'document') assert.equal(documentEntry(response), entry, 'Release changed on ' + url.pathname);
+      return route.fulfill(response);
     }
     return route.abort();
   });
@@ -155,6 +174,8 @@ async function verify(page, path, width, requiredDocks = 0) {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     first = await capture();
   }
+  await approachHubAd(page, process.argv.includes('--baseline'));
+  first = await capture();
   if (first.desktopRailViewport && first.placements.length === 1 && !first.reason) {
     await page.waitForTimeout(180);
     first = await capture();
