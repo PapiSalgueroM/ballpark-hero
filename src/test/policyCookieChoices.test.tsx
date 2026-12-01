@@ -40,6 +40,15 @@ describe.each([['Privacy Policy', PrivacyPolicy], ['Cookie Policy', CookiePolicy
       expect(text).toMatch(/Global Privacy Control signal from your browser keeps Advertising off/);
       expect(text).toMatch(/Renewing Advertising leaves your Google Analytics choice and its 180-day period unchanged/);
       expect(text).toContain('With no saved analytics choice, Google Analytics starts on when we confirm a US visit.');
+      if (route === 'privacy') {
+        expect(text).toContain('The page views we send omit query strings, URL fragments and the referring page.');
+        expect(text).toContain('Google uses a randomly assigned browser ID and cookies to tell browsers and visits apart.');
+        expect(text).toContain('Google can match ad impressions and clicks to Analytics events using a code for each event.');
+        expect(text).toContain('outside the country where you live.');
+      } else {
+        expect(text).toMatch(/_ga cookie holds a randomly assigned browser ID/);
+        expect(text).toMatch(/_ga_ stores information about your visit/);
+      }
     }
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { creditMine, openBook, openLateBook, readBook, type BookLineOf, type LeagueBook } from '@/lib/clubManagerLeagueBook';
 import {
-  AWARD_FLOOR, BOARD_ROWS, BOOK_FULL_SHARE, TEAM_LINES, TEAMS_KEPT, bestOfMine, seasonAwards, teamOfSeason, bookDecides, bookFits, bookIsWhole, bookShare, keepersOnRecord, leaders,
+  AWARD_FLOOR, BOARD_ROWS, BOOK_FULL_SHARE, TEAM_LINES, TEAMS_KEPT, bestOfMine, seasonAwards, teamOfSeason, bookDecides, bookFits, bookIsWhole, bookShare, keepersOnRecord, leagueGoalRows, leaders,
   type BoardClub, type BoardInput, type BoardMine,
 } from '@/lib/clubManagerLeagueBoards';
 
@@ -46,24 +46,46 @@ const names = (xs: { name: string }[]): string[] => xs.map(x => x.name);
 
 describe('the boards', () => {
   it('orders Top scorers by goals, then assists, then the name as plain text, then the club', () => {
-    const top = leaders(input(), 'goals');
+    const distinct = { ...input(), mine: MINE.map(player => player.id === 'm-signed' ? { ...player, name: 'Current Forward' } : player) };
+    const top = leaders(distinct, 'goals');
     /* Four men on twelve: five assists before three, and on five each the name decides, as plain text. */
-    expect(names(top)).toEqual(['My Striker', 'Striker B', 'Winger A', 'Striker A', 'Mid B', 'Mine Now', 'Zed', 'aaron', 'Back A']);
-    expect(top[0]).toEqual({ name: 'My Striker', club: 'Mine FC', pos: 'ST', n: 12, mine: true });
-    expect(top[1]).toEqual({ name: 'Striker B', club: 'Beta', pos: 'ST', n: 12, gen: true });
-    expect(top[2]).toEqual({ name: 'Winger A', club: 'Alpha', pos: 'RW', n: 12 });
+    expect(names(top)).toEqual(['Mine Now', 'My Striker', 'Striker B', 'Winger A', 'Striker A', 'Mid B', 'Current Forward', 'Zed', 'aaron', 'Back A']);
+    expect(top[1]).toEqual({ name: 'My Striker', club: 'Mine FC', pos: 'ST', n: 12, mine: true });
+    expect(top[2]).toEqual({ name: 'Striker B', club: 'Beta', pos: 'ST', n: 12, gen: true });
+    expect(top[3]).toEqual({ name: 'Winger A', club: 'Alpha', pos: 'RW', n: 12 });
     /* Nobody is on a board on nought, and nobody twice. */
     expect(top.every(m => m.n > 0)).toBe(true);
     expect(new Set(top.map(m => `${m.name}|${m.club}|${m.pos}`)).size).toBe(top.length);
   });
 
-  it('drops a rival row under the name of a man now in my squad: he counts for me, off my own line', () => {
+  it('keeps recorded goals under both clubs when a rival row matches a current squad name', () => {
     const top = leaders(input(), 'goals');
     const signed = top.filter(m => m.name === 'Mine Now');
-    expect(signed).toEqual([{ name: 'Mine Now', club: 'Mine FC', pos: 'ST', n: 3, mine: true }]);
-    /* Without him in my squad his old row is on the board, at the top. */
-    const without = leaders({ ...input(), mine: MINE.filter(p => p.id !== 'm-signed') }, 'goals');
-    expect(without[0]).toEqual({ name: 'Mine Now', club: 'Gamma', pos: 'ST', n: 20 });
+    expect(signed).toEqual([
+      { name: 'Mine Now', club: 'Gamma', pos: 'ST', n: 20 },
+      { name: 'Mine Now', club: 'Mine FC', pos: 'ST', n: 3, mine: true },
+    ]);
+    expect(leaders(input(), 'assists').filter(m => m.name === 'Mine Now')).toEqual([]);
+    expect(seasonAwards(input())?.boot).toEqual(['Mine Now', 'Gamma', 20, 0]);
+  });
+
+  it('keeps league ranks past the first ten and identifies distinct squad players with the same name', () => {
+    const b = book();
+    b.c.Beta.m['Reserve A|ST'] = [1, 0, 0, 0];
+    b.c.Beta.m['Reserve B|ST'] = [1, 0, 0, 0];
+    const context = {
+      ...input(b),
+      clubs: CLUBS.map(club => club.club === 'Beta' ? { ...club, gf: club.gf + 2 } : club),
+      mine: [...MINE, { ...MINE[1], id: 'm-namesake', goals: 4 }],
+    };
+    const { league, squad } = leagueGoalRows(context);
+    expect(league.map(row => row.place)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+    expect(league.slice(0, BOARD_ROWS).map(row => row.man)).toEqual(leaders(context, 'goals'));
+    expect(league.slice(BOARD_ROWS).map(row => row.man.name)).toEqual(['Back A', 'Reserve A', 'Reserve B']);
+    expect(league.filter(row => row.man.name === 'Mine Now').map(row => [row.place, row.man.n, row.squadPlayerId]))
+      .toEqual([[1, 20, undefined], [7, 4, 'm-namesake'], [8, 3, 'm-signed']]);
+    expect(squad.map(row => [row.squadPlayerId, row.place]))
+      .toEqual([['m-striker', 2], ['m-namesake', 7], ['m-signed', 8], ['m-back', null], ['m-keeper', null]]);
   });
 
   it('orders Assists by assists, then goals, then name, then club', () => {
@@ -89,7 +111,7 @@ describe('the boards', () => {
     expect(BOARD_ROWS).toBe(10);
     expect(leaders(input(), 'goals', 3).length).toBe(3);
     expect(leaders(input(), 'goals', 0)).toEqual([]);
-    expect(bestOfMine(input(), 'goals')).toEqual({ place: 1, man: { name: 'My Striker', club: 'Mine FC', pos: 'ST', n: 12, mine: true } });
+    expect(bestOfMine(input(), 'goals')).toEqual({ place: 2, man: { name: 'My Striker', club: 'Mine FC', pos: 'ST', n: 12, mine: true } });
     expect(bestOfMine(input(), 'assists')).toEqual({ place: 4, man: { name: 'My Striker', club: 'Mine FC', pos: 'ST', n: 5, mine: true } });
     expect(bestOfMine(input(), 'sheets')?.place).toBe(4);
     /* None of mine has an assist: nobody to place. */
@@ -106,8 +128,20 @@ describe('the boards', () => {
     /* My Striker holds 12 and held 10: two since. Mine Now holds 3 and the book says 5 (a line that went
        down cannot count against him): nought, so he is on no board. */
     expect(top).toEqual([{ name: 'My Striker', club: 'Mine FC', pos: 'ST', n: 2, mine: true }, { name: 'Striker A', club: 'Alpha', pos: 'ST', n: 1 }]);
+    const { league, squad } = leagueGoalRows(input(late));
+    expect(league.map(row => row.man)).toEqual(top);
+    expect(squad.find(row => row.squadPlayerId === 'm-signed')).toMatchObject({ place: null, man: { n: 0 } });
+    expect(squad.find(row => row.squadPlayerId === 'm-striker')).toMatchObject({ place: 1, man: { n: 2 } });
     expect(leaders(input(late), 'assists')).toEqual([]);
     expect(readBook(JSON.parse(JSON.stringify(late)), STAMP)).not.toBeNull();
+  });
+
+  it('lists active squad zeros without manufacturing league positions before any goals are recorded', () => {
+    const fresh = { ...input(openBook(STAMP)), mine: MINE.map(player => ({ ...player, goals: 0, assists: 0 })) };
+    const { league, squad } = leagueGoalRows(fresh);
+    expect(league).toEqual([]);
+    expect(squad.map(row => row.squadPlayerId).sort()).toEqual(MINE.map(player => player.id).sort());
+    expect(squad.every(row => row.place === null && row.man.n === 0)).toBe(true);
   });
 
   it('says whether the book adds up to the table, club by club', () => {

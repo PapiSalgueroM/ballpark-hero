@@ -10,7 +10,7 @@ const CookiePolicy = () => {
     <main id="dukb-main" tabIndex={-1} className="min-h-screen bg-background text-foreground px-4 py-12 max-w-3xl mx-auto">
       <PageSeo
         title="Cookie Policy - DoUKnowBall"
-        description="How DoUKnowBall uses cookies and browser storage, what Lovable measures, and how to change or withdraw Advertising consent."
+        description="How DoUKnowBall uses cookies and browser storage, what Lovable measures, and how to change Advertising and Google Analytics choices."
         path="/cookie-policy"
       />
       <Link to="/" className="mb-6 inline-flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
@@ -32,12 +32,21 @@ const CookiePolicy = () => {
           <RegionalAdChoices />
           <p className="mt-2">{ANALYTICS_READY && REGIONAL_ANALYTICS_NOTICE} Renewing Advertising leaves your Google Analytics choice and its 180-day period unchanged. {ANALYTICS_READY ? 'Reject all keeps both options off. Accept all turns on both available options.' : 'Reject all keeps Advertising off. Accept all turns Advertising on where available.'} Save choices applies your selection. These time limits apply to cookie choices. Game saves and provider records have their own retention periods.</p>
           <p className="mt-2">To determine which regional settings apply, our browser reads the country code from Cloudflare on this site. It keeps the regional settings in memory for this visit. We do not save the country or IP address for this check.</p>
-          <p className="mt-2">To stop Google Analytics, open Cookie choices here or in the footer, turn Google Analytics off and save. Opening the settings does not change your saved choice.</p>
+          <p className="mt-2">{ANALYTICS_READY
+            ? 'To stop Google Analytics, open Cookie choices here or in the footer, turn Google Analytics off and save.'
+            : 'Google Analytics is paused. Cookie choices shows its current status.'} Opening the settings does not change your saved choice.</p>
           <button type="button" data-no-prerender="" onClick={event => openConsentChoices(event.currentTarget)}
             className="mt-2 inline-flex min-h-11 items-center rounded-md border border-border px-3 font-medium text-foreground underline hover:bg-muted focus-visible:outline-ring">
             Open Cookie choices
           </button>
         </div>
+
+        {ANALYTICS_READY && (
+          <div>
+            <h2 className="text-lg font-semibold text-foreground mb-2">Google Analytics cookies</h2>
+            <p>When Google Analytics is on, the <strong>_ga</strong> cookie holds a randomly assigned browser ID. A separate cookie with a name that starts with <strong>_ga_</strong> stores information about your visit. See <a href="https://support.google.com/analytics/answer/11397207" className="underline hover:text-foreground transition-colors" target="_blank" rel="noopener noreferrer">Google’s Analytics cookie guide</a> for cookie expiry details.</p>
+          </div>
+        )}
 
         <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">Advertising</h2>
