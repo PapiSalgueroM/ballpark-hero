@@ -8,13 +8,13 @@
         "startYear": 2026,
         "emoji": "📅"
       },
-      "firstKo": "QF",
+      "firstKo": "PO",
       "legs": 2,
       "awayGoals": false,
       "realId": "league-phase",
-      "matchesReal": false,
+      "matchesReal": true,
       "watched": "l36",
-      "line": "Eight groups of four into the quarter-finals, two legged ties, no away goals rule. A stand in: the real 2026-27 competition runs thirty six clubs in one league table, which your own club does not play yet. The Champions League you follow from outside it plays the real format."
+      "line": "36 clubs play eight games in one table. The top eight qualify for the round of 16, and 9th to 24th play two-legged knockout play-offs. Managers play their own fixtures in this format in new draws. A modern save with a group draw already underway finishes that draw in groups."
     },
     {
       "era": {

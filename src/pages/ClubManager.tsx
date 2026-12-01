@@ -16,7 +16,7 @@ import {
   developingPlayers, INTENSITY_INFO, FOCUS_INFO,
   brokenPromises, DEFAULT_ERA_ID, eraById, projectedXIAvg, CM_BASE_YEAR,
   worldSeasonLabel, pressOf, pressHeadline, preMatchRead, cabinetTrophyLabel,
-  nationOfferFor, SHOOTOUT_MAX_ORDER, shootoutOrderOf, cupSatOutBy, leagueStarted,
+  nationOfferFor, SHOOTOUT_MAX_ORDER, shootoutOrderOf, cupSatOutBy, leagueStarted, uclProgressRank,
 } from '@/lib/clubManager';
 // Round 1035: the A-League Men's squads come from their own generated file.
 import { generatedLeagueCountClauses, generatedLeagueMonthClause } from '@/data/clubManagerWorldRosters';
@@ -859,7 +859,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
      Australia Cup), so the cupless lines name it instead of denying it exists. */
   const cupSatOut = cupSatOutBy(c);
   const cupAlive = cupName !== null && c.cupRound !== 'out' && c.cupRound !== 'won';
-  const uclAlive = (c.uclGroup !== null && c.uclKoRound === null) || (!!c.uclKoRound && c.uclKoRound !== 'out' && c.uclKoRound !== 'won');
+  const uclAlive = uclProgressRank(c).alive;
   const kLeagueModel = careerLeagueOf(c).id === K_LEAGUE_2026.id;
   const j1Model = careerLeagueOf(c).id === J1_LEAGUE_2026.id;
   const cslModel = careerLeagueOf(c).id === CSL_LEAGUE_2026.id;

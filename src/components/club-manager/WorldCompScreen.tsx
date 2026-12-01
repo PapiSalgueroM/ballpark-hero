@@ -234,7 +234,7 @@ interface ViewProps {
 }
 
 function TableView({ career, comp, view, nav, go, onClub, groupsCard }: ViewProps) {
-  if (view.mode === 'in') return <div className="space-y-2">{withClubHandler(groupsCard, onClub)}</div>;
+  if (view.mode === 'in' && view.format === 'g8') return <div className="space-y-2">{withClubHandler(groupsCard, onClub)}</div>;
   const played = view.nightsDone > 0;
   if (view.groups) {
     const letter = nav.group ?? view.groups[0]?.letter ?? 'A';
@@ -279,13 +279,13 @@ function MatchdaysView({ comp, view, nav, go, onClub }: ViewProps) {
         </div>
         <button type="button" className={step} disabled={i === last} onClick={() => go({ ...nav, night: i + 1 })} aria-label="Night after">After <ChevronRight className="w-3.5 h-3.5" /></button>
       </div>
-      <FixtureList night={n} myClub={view.myClub} onClub={onClub} participant={view.mode === 'in'} />
+      <FixtureList night={n} myClub={view.myClub} onClub={onClub} participant={view.mode === 'in' && view.format === 'g8'} />
     </div>
   );
 }
 
 function KnockoutsView({ career, view, nav, go, onClub, bracketCard }: ViewProps) {
-  if (view.mode === 'in') {
+  if (view.mode === 'in' && view.format === 'g8') {
     const ko = career.uclKoRound;
     /* Between the two legs of my tie, the next game is its second leg. */
     const mine = ko && ko !== 'out' && ko !== 'won'
@@ -349,7 +349,7 @@ function FinalView({ comp, view, onClub }: ViewProps) {
         </div>
       ) : <p className="text-xs text-muted-foreground">The two finalists are not known yet.</p>}
       <p className="text-xs text-muted-foreground">{night?.date ? `To be played on ${shortDate(night.date)}.` : 'To be played after the semi-finals.'}</p>
-      {comp === 'ucl' && view.mode === 'watching' && view.format === 'l36' && (
+      {comp === 'ucl' && view.format === 'l36' && (
         <p className="text-xs text-muted-foreground">It comes after your last league game, so the winner shows on your season review.</p>
       )}
     </div>
@@ -397,13 +397,12 @@ function headerLines(career: CareerState, view: WorldCompView): string[] {
   const lines: string[] = [];
   const modern = worldUclFormatOf(career) === 'l36';
   lines.push(view.mode === 'in'
-    ? 'You are in it: your group is Group A.'
-    : `${career.clubName} are not in it this season, so you are following it from outside.`);
+    ? view.format === 'l36' ? 'You are in the 36-club league phase. Your matches are on the calendar.' : 'You are in it: your group is Group A.'
+    : `You are following the competition from outside this season.`);
   /* fix-1509 (advice 21): a season one club whose real fifth place the game does not play says why it is in neither. */
   const fifth = view.mode === 'watching' ? realFifthNation(career) : null;
   if (fifth) lines.push(`${career.clubName} finished fifth in 2025-26. In the real 2026-27 that was a Champions League place, a one year bonus place ${fifth} earned (a European Performance Spot), which the game does not play: here ${fifth} has four places, fifth goes to the Europa League. Your first season starts after those places were assigned, so you follow it from outside.`);
-  if (modern && view.mode === 'watching') lines.push('This is the real format. In a season your club qualifies, it plays the game\'s stand in instead: eight groups of four into the quarter-finals.');
-  if (modern && view.mode === 'in') lines.push('Your club plays the game\'s stand in: eight groups of four into the quarter-finals. In a season you are not in it, the one you follow from outside plays the real 36 club format.');
+  if (modern && view.format === 'g8') lines.push('This draw was already underway when the format changed. You will finish it in groups. The next modern draw uses the 36-club league phase.');
   if (view.holder) lines.push(`Holders: ${view.holder}, top of pot one in the draw.`);
   const eraSeason = seasonOfYear(career.startYear ?? 0);
   if (view.standIn && view.mode === 'watching') lines.push(`${view.standIn.club} stand in for ${view.standIn.for}, one of the real 32 of ${eraSeason}: that place belongs to a club of yours in this save, so the strongest club in this save's leagues from outside the 32 plays it.`);
@@ -412,7 +411,7 @@ function headerLines(career: CareerState, view: WorldCompView): string[] {
   if (view.eraField) lines.push(`Every season of this save draws from the same 32 clubs, the real ${eraSeason} field, whatever the leagues do${view.standIn ? ', with the one change named above' : ''}.`);
   /* fix-1502's seam: a move from a club in it to one watching opens a fresh draw of the whole field, which leaves
      out only the new club, so the old club can be in it with games the game played for it. */
-  if (career.handover && view.mode === 'watching') lines.push('You took this job mid season. If your last club was in the Champions League, this is a fresh draw of the whole thing: your last club can be in it, with games the game played for it rather than the ones you played.');
+  if (career.handover && view.mode === 'watching' && view.format === 'g8') lines.push('You took this job mid season. If your last club was in the Champions League, this is a fresh draw of the whole thing: your last club can be in it, with games the game played for it rather than the ones you played.');
   return lines;
 }
 
@@ -702,7 +701,7 @@ export function CupsPanel({ career, onClubClick, cupTitle, cupValue, cupSub, cup
   const uscStatus = uscView ? superCupStatus(uscView) : null;
   /* The panel's old condition, word for word in effect: no group, and no knockout run still alive or won. */
   /* Round 1593: and not a season my club plays the Europa League. */
-  const noEurope = career.uclGroup === null && (career.uclKoRound === null || career.uclKoRound === 'out') && uelStatus.mode !== 'in';
+  const noEurope = status.mode !== 'in' && uelStatus.mode !== 'in';
   const euro = careerLeagueOf(career).euro;
   const intercontinentalCup = career.intercontinentalCup2025;
   const showIntercontinentalCup = !!intercontinentalCup || worldYearOf(career) === INTERCONTINENTAL_CUP_YEAR;
