@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { loanPlanRecordOf } from '@/lib/clubManagerLoanPlan';
+import { uclDepartureOutlook, uclTransferOutlook } from '@/lib/clubManagerUclRegistration';
 import type { RecruitmentCommit, RecruitmentPick } from '@/lib/clubManagerRecruitment';
 import { normalizeName } from '@/lib/playerSearch';
 import { cn } from '@/lib/utils';
@@ -172,6 +173,7 @@ export function TransferScreen({
     ? 'No bid yet. Check again after your next match week.'
     : 'No bid yet. Clubs can bid again when the next window opens.';
   const neg = career.negotiation ?? null;
+  const europeanPlaces = uclTransferOutlook(career);
   const bids = career.incomingBids ?? [];
   const log = career.transferLog ?? [];
 
@@ -446,6 +448,7 @@ export function TransferScreen({
       </div>
 
       {/* Round 71: live negotiation table */}
+      {europeanPlaces && (mode === 'buy' || mode === 'free' || neg?.status === 'open') && <p className="rounded-lg border border-border p-2 text-xs">{europeanPlaces} Manage places in Cups, Champions League.</p>}
       {neg && (
         <div className={cn(
           'rounded-xl border p-3',
@@ -1097,6 +1100,7 @@ export function TransferScreen({
                       </div>
                       {/* Round 193: a met clause is not a negotiation. */}
                       {p && b.loan && <div className="text-[10px] text-muted-foreground">The host can buy him for {money(loanOutTermsFor(sellValue(p), b.offer).optionFee)}.</div>}
+                      {p && europeanPlaces && <div className="text-xs text-muted-foreground">{uclDepartureOutlook(career, p.id)}</div>}
                       {refusal && <div id={`cm-bid-refusal-${b.playerId}`} className="text-xs text-muted-foreground">{refusal}</div>}
                       {b.clauseMet && !refusal && (
                         <div className="text-[9px] text-red-400 truncate">You signed this exit door at his renewal. It cannot be rejected, and it executes itself on deadline day.</div>
@@ -1239,6 +1243,7 @@ export function TransferScreen({
                       <span className={cn('text-sm font-bold font-display', ratingTint(p.rating))}>{p.rating}</span>
                     </div>
                     {listedUpdate && <p className="mt-1 text-xs text-muted-foreground">{listedUpdate}</p>}
+                    {europeanPlaces && career.uclRegistration?.ids.includes(p.id) && <p className="mt-1 text-xs text-muted-foreground">{uclDepartureOutlook(career, p.id)}</p>}
                     <div className="flex items-center gap-1 mt-1.5 pl-11 flex-wrap">
                       {/* Round 506: a borrowed man is not for sale and cannot be
                           listed, so his line carries the two figures agreed when

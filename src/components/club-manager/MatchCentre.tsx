@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { ChevronLeft, Play, Zap } from 'lucide-react';
 import type { BenchOrder, CareerState, MatchFacts, FormResult, TalkTone } from '@/lib/clubManager';
 import { toLeague, dugoutOf } from '@/lib/clubManager';
+import { uclMatchSelection, uclNeedsCover } from '@/lib/clubManagerUclRegistration';
 import { MadeUpTag } from '@/components/club-manager/SquadScreen';
 import { DUGOUT_MADE_UP_TITLE, DUGOUT_PARTIAL_TITLE } from '@/lib/realDugouts';
 import { StarterFitnessCard } from '@/components/club-manager/StarterFitnessCard';
@@ -61,6 +62,7 @@ interface MatchCentreProps {
   talkRead: string | null;
   talkStale: boolean;
   onChangeLineup?: () => void;
+  onOpenCups?: () => void;
   onQuickSim: (order?: BenchOrder, flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode) => void;
   /** Round 158's animated viewer, which Round 472 made the one live way in. */
   onLive: (flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode) => void;
@@ -68,13 +70,15 @@ interface MatchCentreProps {
 }
 
 export function MatchCentre({
-  career, facts, clubColor, tone, onTone, talkRead, talkStale, onQuickSim, onLive, onBack, onChangeLineup,
+  career, facts, clubColor, tone, onTone, talkRead, talkStale, onQuickSim, onLive, onBack, onChangeLineup, onOpenCups,
 }: MatchCentreProps) {
   const f = facts;
   const [flankPlan, setFlankPlan] = useState<FlankPlan | null>(null);
   const [phaseOrder, setPhaseOrder] = useState<PhaseOrder | null>(null);
   const [analystMode, setAnalystMode] = useState<AnalystMode | null>(null);
-  const pair = flankPlan && kickoffFlankPlayers(career, flankPlan.side);
+  const selection = uclMatchSelection(career, f.uclSquad);
+  const omitted = f.uclSquad ? career.squad.filter(p => career.xiIds.includes(p.id) && !f.uclSquad!.includes(p.id)) : [];
+  const pair = flankPlan && kickoffFlankPlayers(selection, flankPlan.side);
   const selected = [flankPlan ?? undefined, phaseOrder ?? undefined, analystMode ?? undefined] as const;
   const startQuick = (order?: BenchOrder) => analystMode ? onQuickSim(order, ...selected)
     : phaseOrder ? onQuickSim(order, selected[0], phaseOrder) : onQuickSim(order, selected[0]);
@@ -189,7 +193,13 @@ export function MatchCentre({
         </div>
       </div>
 
-      <StarterFitnessCard career={career} onChangeLineup={onChangeLineup} />
+      {f.uclListAvailable && <section className="rounded-xl border border-border bg-card p-3 text-xs" aria-label="European match eligibility">
+        <strong>European squad · {f.uclSquad ? `${selection.squad.length} registered at the club` : 'Automatic selection'}</strong>
+        {f.uclSquad ? <p className="mt-1">{omitted.length ? `Outside the list from your usual XI: ${omitted.map(p => p.name).join(', ')}.` : 'Your selected starters are on the list.'} Only registered players can start or come off the bench.</p> : <p className="mt-1">Play with your full squad, or submit a list in Cups, Champions League.</p>}
+        {uclNeedsCover(career, f.uclSquad) && <p className="mt-1 font-semibold">Your list needs available cover before kickoff.</p>}
+        {onOpenCups && <button type="button" className="min-h-11 font-semibold text-primary" onClick={onOpenCups}>Open Cups</button>}
+      </section>}
+      <StarterFitnessCard career={selection} onChangeLineup={onChangeLineup} />
 
       {/* Ones to watch */}
       {(f.myDanger.length > 0 || f.oppDanger.length > 0) && (
@@ -236,10 +246,10 @@ export function MatchCentre({
             </div>)}
         </dl>}
       </FlankRoutePicker>
-      <PhaseShapePicker order={phaseOrder} positionsFor={order => phasePositions(career, undefined, undefined, order)} onChange={setPhaseOrder} />
-      <AnalystDesk career={career} opponent={f.opponent} mode={analystMode ?? undefined} onMode={setAnalystMode} />
-      <ReturnToPlayMatchCard career={career} />
-      <BenchOrderCard key={career.season + ':' + career.week} career={career} onSim={startQuick} />
+      <PhaseShapePicker order={phaseOrder} positionsFor={order => phasePositions(selection, undefined, undefined, order)} onChange={setPhaseOrder} />
+      <AnalystDesk career={selection} opponent={f.opponent} mode={analystMode ?? undefined} onMode={setAnalystMode} />
+      <ReturnToPlayMatchCard career={selection} />
+      <BenchOrderCard key={career.season + ':' + career.week} career={selection} onSim={startQuick} />
 
       {/* Actions. Round 472: one match, two ways through it. There used to be
           three buttons here and two of them were the same fixture with the

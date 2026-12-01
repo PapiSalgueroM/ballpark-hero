@@ -10,6 +10,7 @@ import { leaguePhaseFootnote } from '@/lib/uclLeaguePhase';
 import type { WorldCompKey, WorldKoRound } from '@/lib/worldCompetition';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { ClubWorldCupCard } from '@/components/club-manager/ClubWorldCupCard';
+import { UclSquadDesk } from './UclSquadDesk';
 import { IntercontinentalCupCard } from '@/components/club-manager/IntercontinentalCupCard';
 import { CupScorersCard, cupScorerStatusLabel, type CupScorerScope } from '@/components/club-manager/CupScorersCard';
 import { cupScorerRace, type CupScorerRace } from '@/lib/clubManagerCupScorers';
@@ -636,6 +637,7 @@ function SuperCupCard({ view, myClub, onClub }: { view: SuperCupView; myClub: st
 
 interface CupsPanelProps {
   career: CareerState;
+  onCommit?: (change: (current: CareerState) => CareerState | null) => boolean;
   /** Opens a club page (ClubManager.tsx's setClubView). */
   onClubClick: (club: string) => void;
   cupTitle: string;
@@ -654,7 +656,7 @@ interface CupsPanelProps {
 
 /** The Cups panel: its tiles (the cup, the Champions League and, in today's world, the Europa League), then one
  *  competition at a time. */
-export function CupsPanel({ career, onClubClick, cupTitle, cupValue, cupSub, cupLine, cupBracket, uclHeading, groupsCard, bracketCard }: CupsPanelProps) {
+export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, cupSub, cupLine, cupBracket, uclHeading, groupsCard, bracketCard }: CupsPanelProps) {
   const key = saveKey(career);
   const [nav, setNav] = useState<Nav>(() => (resume && resume.key === key ? resume.nav : HOME));
   useEffect(() => { resume = null; }, []);
@@ -756,6 +758,7 @@ export function CupsPanel({ career, onClubClick, cupTitle, cupValue, cupSub, cup
     body = (
       <div className="space-y-2" data-cm-cups-view="ucl">
         {!nav.tab && !nav.run && <Back label="Cups" onClick={() => go(HOME)} />}
+        {!nav.tab && !nav.run && onCommit && <UclSquadDesk key={[career.clubName, career.season, career.week].join(':')} career={career} commit={onCommit} />}
         <WorldCompScreen career={career} nav={nav} go={go} onClubPage={clubPage} heading={uclHeading} groupsCard={groupsCard} bracketCard={bracketCard} />
       </div>
     );

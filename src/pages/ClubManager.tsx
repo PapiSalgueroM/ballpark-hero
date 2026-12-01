@@ -949,6 +949,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                 talkRead={matchRead}
                 talkStale={!!press && press.lastTone === c.teamTalk && press.toneRun >= 3}
                 onChangeLineup={() => { setTacticsTile(null); g.setActiveTab('tactics'); }}
+                onOpenCups={() => setHubPanel('cups')}
                 onQuickSim={(order, flankPlan, phaseOrder, analystMode) => { setHubPanel(null); setWatchMode(false); g.quickPlay(order, flankPlan, phaseOrder, analystMode); }}
                 onLive={(flankPlan, phaseOrder, analystMode) => { setHubPanel(null); setWatchMode(true); g.play(flankPlan, phaseOrder, analystMode); }}
                 onBack={() => setHubPanel(null)}
@@ -1253,6 +1254,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
               {hubPanel === 'cups' && (
                 <ScreenLoading><CupsPanel
                   career={c}
+                  onCommit={g.commitClubAction}
                   onClubClick={setClubView}
                   cupTitle={kLeagueModel ? 'Korea Cup' : 'Domestic cup'}
                   cupValue={kLeagueModel || j1Model || cslModel ? 'Not played' : cupName ?? cupSatOut ?? 'No domestic cup'}

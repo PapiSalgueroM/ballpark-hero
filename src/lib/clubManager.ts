@@ -1,3 +1,4 @@
+import { canRegisterUcl, lockUclList, uclMatchIds, uclMatchSelection, uclNeedsCover, type UclRegistration } from '@/lib/clubManagerUclRegistration';
 import { playYouthFixture, restoreYouthTeam } from '@/lib/clubManagerYouthTeam';
 import { recordMentoringMatch, restoreMentoring, type AcademyMentoring } from '@/lib/clubManagerMentoring';
 import { closeSeniorSeason, type SeniorClub } from '@/lib/clubManagerSecondClub';
@@ -3292,6 +3293,7 @@ export interface SeasonSummary {
 }
 
 export interface CareerState {
+  uclRegistration?: UclRegistration;
   analystNotebook?: AnalystNotebook;
   appearanceFees?: AppearanceFee[];
   seniorClub?: SeniorClub;
@@ -3788,6 +3790,7 @@ export type NextFixtureInfo =
  * halftime and picked back up.
  */
 export interface LiveMatch {
+  uclSquad?: string[];
   returnToPlay?: string;
   analystWatch?: AnalystWatch;
   phaseOrder?: PhaseOrder;
@@ -3930,7 +3933,7 @@ export interface PlayResult {
   /** Round 466: 'reached' only ever comes back to a caller that passed
    *  untilWeek, when the week pointer got there without a match to play. */
   kind: 'window' | 'match' | 'seasonOver' | 'halftime' | 'reached';
-  blocked?: 'position-state-invalid' | 'phase-order-unavailable' | 'analyst-unavailable';
+  blocked?: 'position-state-invalid' | 'phase-order-unavailable' | 'analyst-unavailable' | 'ucl-registration-cover';
   report?: MatchWeekReport;
   live?: LiveMatch;
 }
@@ -23261,7 +23264,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
   if (opts?.analystMode != null && (career.live || opts.untilWeek !== undefined || career.worldRatingRunIn || nextFixture(career).kind !== 'match'
     || !tacticsImpl()?.analystReady(career,opts.analystMode))) return {state:career,kind:'reached',blocked:'analyst-unavailable'};
   if (opts?.phaseOrder != null && (career.live || opts.untilWeek !== undefined || nextFixture(career).kind !== 'match'
-    || !tacticsImpl()?.phasePositions(career, undefined, undefined, opts.phaseOrder).available)) {
+    || !tacticsImpl()?.phasePositions(uclMatchSelection(career, career.uclRegistration ? matchFacts(career)?.uclSquad : undefined), undefined, undefined, opts.phaseOrder).available)) {
     return { state: career, kind: 'reached', blocked: 'phase-order-unavailable' };
   }
   if (career.live?.penaltyCalls) return { state: career, kind: 'halftime', live: career.live };
@@ -23431,6 +23434,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
        the game had two engines wearing one name. Everything kicks off here
        now; quick sims use the same legal changes to look after the team. */
     if (state.squad.some(p => p.majorInjury) || state.loanedOut?.some(l => l.player.majorInjury)) updateMajorInjuryClock(state, entryDatesOf(state)[state.week]);
+    if (uclNeedsCover(state, uclMatchIds(state, entry))) return { state, kind: 'reached', blocked: 'ucl-registration-cover' };
     // An older save can start tracking at its first untouched cup kickoff.
     if (entry.type === 'cup' && entry.cupRound === 'R16' && !opts?.noBook && !state.handover && !state.midSeasonStart
       && !state.worldRatingRunIn && state.domesticCupScorers === undefined && state.cupBracket?.length
@@ -23471,7 +23475,8 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
   const fx = fixtureFor(state, entry)!;
   /* Round 505: the eleven WITH their slots, because the strength reads a
      man in his slot now. */
-  const xi = effectiveXIWithSlots(state);
+  const uclSquad = lockUclList(state, entry);
+  const xi = effectiveXIWithSlots(uclMatchSelection(state, uclSquad));
   const positionFormation = Number.isSafeInteger(state.formationIndex) && state.formationIndex >= 0
     ? FORMATIONS[state.formationIndex] : undefined;
   const readPosition = positionFormation
@@ -23494,6 +23499,7 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
   const squad = pickOppSquad(oppRosterFor(state, fx.opponent), careerMatch ? { style: oppStyle } : undefined);
   const live: LiveMatch = {
     /* Round 1218: and only where the competition uses reviews in real life (scripts/data/cmVarCompetitions.json). */
+    ...(uclSquad ? { uclSquad } : {}),
     ...(entry.type !== 'promotion' && varReviews && worldYear(state) >= 2026 && !isHistoricEra(state.eraId ?? DEFAULT_ERA_ID) && varKinds.length > 0
       /* Round 1510: a night keys its own competition (`oneOff:<row>` for a super cup), which no coverage row holds. */
       && cmVarCovers(entry.night ? nightVarKey(state, entry.night) : entry.type === 'league' ? `league:${careerLeagueOf(state).id}` : entry.type === 'cup' ? `cup:${careerLeagueOf(state).cupName}` : 'ucl',
@@ -23551,7 +23557,7 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
     }
     delete state.cornerTraining;
   }
-  if (careerMatch && state.returnToPlay?.active) bindReturn(state,live);
+  if (careerMatch && state.returnToPlay?.active) bindReturn(uclMatchSelection(state, uclSquad),live);
   if (analyst && analyst.fixture.opponent===fx.opponent && analyst.fixture.compLabel===fx.compLabel && analyst.fixture.home===fx.home) {
     tacticsImpl()?.setAnalyst(state,live,analyst.mode,{minute:0});
   }
@@ -23657,7 +23663,8 @@ export function benchFor(career: CareerState, outId?: string, slotIdx?: number):
     return g === 'natural' ? 0 : g === 'family' ? 1 : 2;
   };
   return career.squad
-    .filter(p => !on.has(p.id) && !gone.has(p.id) && (!live || isAvailable(p)))
+    .filter(p => !on.has(p.id) && !gone.has(p.id) && (!live || isAvailable(p))
+      && (!Array.isArray(live?.uclSquad) || live.uclSquad.includes(p.id)))
     .sort((a, b) =>
       (isAvailable(a) ? 0 : 1) - (isAvailable(b) ? 0 : 1)
       || tierOf(a) - tierOf(b)
@@ -23832,6 +23839,7 @@ export function changeLive(
     const idx = live.onPitch.indexOf(change.outId);
     if (idx < 0) return null;
     if (live.onPitch.includes(change.inId)) return null;
+    if (Array.isArray(live.uclSquad) && !live.uclSquad.includes(change.inId)) return null;
     /* A man who has been sent off cannot be replaced; that is the rule. Only
        a red the clock has reached counts: the half is committed ahead of
        the clock, and a red drawn for later is redrawn with the rest.
@@ -24047,7 +24055,7 @@ export interface BenchOrder {
 /** Quick sim coaching uses the real clock and changes, without settling the match. */
 export function coachQuickMatch(career: CareerState, order?: BenchOrder): CareerState {
   if (!career.live || !livePositionsValid(career.live)) return career;
-  let held = !order && career.live.returnToPlay ? returnCoachCue(career) : null;
+  let held = !order && career.live.returnToPlay ? returnCoachCue(uclMatchSelection(career, career.live.uclSquad)) : null;
   if (held) order = {outId:held.outId,inId:held.inId,window:held.window,when:'any'};
   let state: CareerState = JSON.parse(JSON.stringify(career));
   const entry = state.calendar[state.live!.week];
@@ -24237,6 +24245,8 @@ export function nextFixtureFrom(career: CareerState, fromWeek: number): NextFixt
 /* ---------- Round 157: the pre-match facts screen ---------- */
 
 export interface MatchFacts {
+  uclSquad?: string[];
+  uclListAvailable?: true;
   compLabel: string;
   competition: Competition;
   opponent: string;
@@ -24277,7 +24287,9 @@ export function matchFacts(career: CareerState): MatchFacts | null {
     const fx = fixtureFor(career, entry);
     if (!fx) continue;
 
-    const xi = effectiveXIWithSlots(career);
+    const uclSquad = uclMatchIds(career, entry);
+    const selection = uclMatchSelection(career, uclSquad);
+    const xi = effectiveXIWithSlots(selection);
     const mine = myMatchStrength(career, xi);
     const oppS = oppStrengthVsMe(career, fx.opponent);
     const ment = MENT_MOD[career.mentality] ?? MENT_MOD.balanced;
@@ -24336,7 +24348,7 @@ export function matchFacts(career: CareerState): MatchFacts | null {
       }
     }
 
-    const myDanger = career.squad
+    const myDanger = selection.squad
       .filter(p => isAvailable(p) && p.position !== 'GK')
       .sort((a, b) => (b.seasonGoals - a.seasonGoals) || (b.rating - a.rating))
       .slice(0, 2)
@@ -24354,6 +24366,8 @@ export function matchFacts(career: CareerState): MatchFacts | null {
       opponent: fx.opponent,
       home: fx.home,
       myForm: clubForm[career.clubName] ?? career.form ?? [],
+      ...(uclSquad ? { uclSquad } : {}),
+      ...(entry.type === 'uclNight' && canRegisterUcl(career) ? { uclListAvailable: true as const } : {}),
       oppForm: clubForm[fx.opponent] ?? [],
       myPos,
       oppPos,
@@ -26272,6 +26286,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     }
   }
   delete state.realLeagueFixtures;
+  if (state.uclRegistration?.v === 1) delete state.uclRegistration;
   if (worldRosterView(rosterCareer)) state.worldRoster = plainCopy(rosterCareer.worldRoster);
   /* Round 154: the deep copy above carried the old spec either way, so make
      the outcome explicit: staying keeps the re-measured spec, moving drops
@@ -26577,6 +26592,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   }
   updateMajorInjuryClock(state, kickoffOf(state));
   if (clubName !== career.clubName && state.returnToPlay !== undefined) state.returnToPlay = returnAfterJob(career);
+  if (clubName !== career.clubName && state.uclRegistration?.v === 1) delete state.uclRegistration;
   state.xiIds = autoPickXI(state.squad, FORMATIONS[state.formationIndex] ?? FORMATIONS[0]);
   /* Round 1510: the season's super cup, off the season just finished (read above, before the swap), after the cup
      bracket and before the windows. The literal copied last season's map, so this key is always replaced or taken
