@@ -24895,6 +24895,12 @@ export function joinClubInSummer(career: CareerState): CareerState | null {
   return state;
 }
 
+function playedModernUclFinal(state: CareerState, cup: WorldCompResult | null): boolean {
+  if (!cup?.done || !uclParticipant(state) || (cup.winner !== state.clubName && cup.runnerUp !== state.clubName)) return false;
+  const finalNight = cup.nights.findIndex(night => night.stage === 'F');
+  return !!state.worldComps?.ucl?.mine?.[finalNight];
+}
+
 function rankClubsOfSeason(state: CareerState): ClubSeasonAward | undefined {
   if (!state.calendar.length || state.week < state.calendar.length) return undefined;
   const era = state.eraId ?? DEFAULT_ERA_ID;
@@ -24947,7 +24953,7 @@ function rankClubsOfSeason(state: CareerState): ClubSeasonAward | undefined {
     && validClub(tie.home) && validClub(tie.away) && eraEuroName(era, tie.home) !== eraEuroName(era, tie.away));
   const final = settled?.find(tie => tie.round === 'F');
   if (final?.winner) {
-    const kind = playedFinal ? 'played-ucl' : 'watched-ucl';
+    const kind = playedFinal || playedModernUclFinal(state, watched) ? 'played-ucl' : 'watched-ucl';
     const winner = eraEuroName(era, final.winner);
     const runner = eraEuroName(era, final.home === final.winner ? final.away : final.home);
     add(winner, { kind, stage: 'winner', points: 8 });
@@ -24973,7 +24979,7 @@ function rankBallonDor(state: CareerState, table: TableRow[], boards: LeagueBoar
   const watchedFinal = watched?.done ? watched.ties.find(tie => tie.round === 'F' && tie.winner) : undefined;
   const europeanFinal = final ?? watchedFinal;
   const europeanTies = final ? state.uclBracket : watched?.ties;
-  const europeanKind = final ? 'played-ucl' : 'watched-ucl';
+  const europeanKind = final || playedModernUclFinal(state, watched) ? 'played-ucl' : 'watched-ucl';
   const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
   const rosterCache = new Map<string, ProjectedPlayer[]>();
   const rivals = (club: string) => {

@@ -13,10 +13,14 @@ function stream(seed: number) {
   };
 }
 
-function completedSeason(club: string): CareerState {
+function completedSeason(club: string, seed = 2, legacyGroup = false): CareerState {
   vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 0, 15));
-  const random = vi.spyOn(Math, 'random').mockImplementation(stream(2));
-  let career = startCareer(club);
+  const random = vi.spyOn(Math, 'random').mockImplementation(stream(seed));
+  let career = startCareer(club, 'now', undefined, undefined, undefined, undefined, legacyGroup ? { noWorldComps: true } : undefined);
+  if (legacyGroup) {
+    career = loadCareer(JSON.stringify(career))!;
+    expect(career.uclGroup?.opponents).toHaveLength(3);
+  }
   for (let count = 0; career.week < career.calendar.length && count < 150; count++) {
     const next = playNextEntry(career, { skipHalftime: true, noCoach: true }).state;
     expect(next.week).toBeGreaterThan(career.week);
@@ -79,6 +83,12 @@ it('considers the watched Champions League winner when settling the simulated Ba
   const rerun = finishSeason(career).summary;
   expect(rerun.ballonDorShortlist).toEqual(shortlist);
   expect(rerun.clubSeasonAward).toEqual(clubAward);
+  vi.mocked(Math.random).mockImplementation(stream(582));
+  const withoutWatch = finishSeason({ ...career, worldComps: { ...career.worldComps, ucl: undefined } });
+  expect(withoutWatch.summary.clubSeasonAward!.winner).not.toEqual(clubAward.winner);
+  expect(withoutWatch.summary.clubSeasonAward!.winner.evidence.every(row => row.kind === 'league-winner')).toBe(true);
+  expect(withoutWatch.state.table).toEqual(state.table);
+  expect(withoutWatch.state.resultLog).toEqual(state.resultLog);
 }, 20000);
 
 it('keeps five completed shortlists and the older winner without padding a sparse season', () => {
@@ -115,7 +125,7 @@ it('keeps five completed shortlists and the older winner without padding a spars
 }, 20000);
 
 it('still uses the winner of a final the managed club played', () => {
-  const career = completedSeason('Real Madrid');
+  const career = completedSeason('Real Madrid', 1, true);
   expect(career.uclBracket?.find(tie => tie.round === 'F')).toMatchObject({ mine: true, winner: 'Barcelona' });
   expect(evalWorldUcl(career)).toBeNull();
   const { summary } = finishSeason(career);
@@ -131,6 +141,31 @@ it('still uses the winner of a final the managed club played', () => {
   });
   const partial = { ...career, week: 0 };
   expect(finishSeason(partial).summary.clubSeasonAward).toBeUndefined();
+}, 20000);
+
+it.each([
+  { club: 'Real Madrid', seed: 4, kind: 'played-ucl' },
+  { club: 'Everton', seed: 25, kind: 'watched-ucl' },
+])('credits the same modern champion correctly from the $club career', ({ club, seed, kind }) => {
+  const career = completedSeason(club, seed);
+  const saved = loadCareer(JSON.stringify(career))!;
+  const field = evalWorldUcl(saved)!;
+  expect(field).toMatchObject({ done: true, winner: 'Real Madrid', f: 'l36' });
+  const finalNight = field.nights.findIndex(n => n.stage === 'F');
+  if (kind === 'played-ucl') {
+    expect(saved.worldComps?.ucl?.me).toBe(club);
+    expect(saved.worldComps?.ucl?.mine?.[finalNight]).toEqual({ h: 1, a: 0 });
+    expect(saved.resultLog).toContainEqual(expect.objectContaining({ competition: 'uclKo', opp: 'Barcelona', score: '1-0' }));
+  } else {
+    expect(saved.worldComps?.ucl?.mine?.[finalNight]).toBeUndefined();
+  }
+  const { summary, state } = finishSeason(saved);
+  const clubs = [summary.clubSeasonAward!.winner, ...(summary.clubSeasonAward!.runnersUp ?? [])];
+  const winner = clubs.find(row => row.club === 'Real Madrid')!;
+  expect(winner.evidence).toContainEqual({ kind, stage: 'winner', points: 8 });
+  expect(summary.ballonDorShortlist!.find(row => row.club === 'Real Madrid')?.evidence).toContainEqual({ kind, stage: 'winner' });
+  expect(state.history.at(-1)?.clubSeasonAward).toEqual(summary.clubSeasonAward);
+  expect(state.history.at(-1)?.ballonDorShortlist).toEqual(summary.ballonDorShortlist);
 }, 20000);
 
 it('keeps the award already recorded in a legacy season summary', () => {
