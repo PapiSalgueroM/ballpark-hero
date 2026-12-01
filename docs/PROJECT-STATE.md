@@ -1,3 +1,13 @@
+### December 1, 2026. Soccer Career recovery stays below transfer controls
+
+Lovable published revision `5e7654f11` in deployment `f6a91b4c-7204-4efe-85cd-8e2b3366d5ff`. Home, Soccer Career, Club Manager and Privacy served `index-CHma7P7P.js`, SHA256 `980475f63ab79b3af0ef17f4f2ce9be00097127a2d744d67efe2b7d0b5a4d00f`. All 176 sitemap URLs answered cleanly and the authorized ads.txt seller line was present.
+
+The saved-copy notice sits below the transfer decisions. Protected screens wait for career admission and the backup check before requesting ads. Chrome and Firefox passed 34 exact-production cases. All twelve measured transfer surfaces had clear button centers at the reported desktop size and two phone widths. Restore opened the retained career, dismissal preserved the active career, and canceling deletion kept both. Backup screens made zero requests from opening. Normal eligible careers requested test placements. Minimum measured rail clearance was 151 px.
+
+A club-directed move with a missing sale fee can proceed using the already-settled career. The saved receipt calls the fee unavailable. The published Madrid-to-Besiktas replay retained the new terms and added no duplicate charges or events. A damaged transfer listing kept the career at Madrid and applied its recorded refusal consequence once. Both outcomes survived reload with the same completed seasons. The original transfer report remains an investigation because its exact save is unknown.
+
+The production build, application TypeScript check, 182 focused tests and 16 site harnesses passed. A real US trace produced three GA4 page views for Home, Soccer Career and Home. Six refusal, privacy signal and regional controls produced zero analytics requests. Collection was intercepted in the browser tests. During a separate US Google recovery observation after publication, the provider scripts loaded and the site allowed the callback. A visible message remained unverified after 30 seconds. The December 4 matched-date revenue check remains scheduled.
+
 ### December 1, 2026. Managed Champions League league phase and transfer fixes published
 
 Lovable published revision `d8745126d` in deployment `a1e258dc-b548-4ec4-8c91-1aa161d3d46f`. Home, Club Manager, Soccer Career and both updated guides served `index-o8gqo02M.js`, SHA256 `e5e9fde345493dfe6c721c706e5e1b5411981f16ade3bff984cb3945c8a93d00`. All 176 sitemap URLs passed the raw audit. IndexNow accepted the format guide and What's New with HTTP 200.
