@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { canRequestGoogleAds, CONSENT_CHANGED_EVENT, CONSENT_EFFECTIVE_CHANGED_EVENT } from '@/lib/consentPreferences';
 import { normalizeRoutePath } from '@/lib/routePath';
-import { AD_EXCLUDED_SCREEN, isPublicAdAddress, isPublicAdDocument } from './publicAdEligibility';
+import { AD_EXCLUDED_SCREEN, isPublicAdAddress, isPublicAdContent, isPublicAdDocument } from './publicAdEligibility';
 
 export function usePublicAdEligibility(mediaQuery: string, onPublicVisit?: () => void): boolean {
   const { pathname, search, hash } = useLocation();
@@ -31,9 +31,8 @@ export function usePublicAdEligibility(mediaQuery: string, onPublicVisit?: () =>
       watchHomeSlot = path === '/' && advertising && !home.current.hadSlot;
       rememberHomeSlot();
       if (path === '/' && home.current.hadSlot && document.querySelector('[data-home-search-active]')) home.current.retired = true;
-      const publicDocument = !home.current.retired && isPublicAdDocument();
-      if (publicDocument) onPublicVisit?.();
-      const allowed = publicDocument && advertising;
+      if (onPublicVisit && !home.current.retired && isPublicAdContent()) onPublicVisit();
+      const allowed = !home.current.retired && advertising && isPublicAdDocument();
       setAllowedAddress(allowed && media.matches ? address : null);
     };
     const head = new MutationObserver(check);

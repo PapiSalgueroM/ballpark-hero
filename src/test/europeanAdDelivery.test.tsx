@@ -78,6 +78,26 @@ async function visit(country: string) {
   return import('@/lib/consentPreferences');
 }
 
+it('starts recovery on an eligible SPA visit after the publisher failed on a game', async () => {
+  const canonical = document.querySelector('link[rel=canonical]')!;
+  const move = (path: string) => {
+    history.pushState({}, '', path);
+    canonical.setAttribute('href', 'https://douknowball.com' + path);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  };
+  move('/missing-xi');
+  await visit('US');
+  expect(messaging()).toBeNull(); expect(publisher()).not.toBeNull();
+  await act(async () => { publisher()!.dispatchEvent(new Event('error')); });
+  expect(document.documentElement).toHaveAttribute('data-dukb-ad-load-failed');
+  await act(async () => { move('/privacy'); });
+  expect(messaging()).toBeNull();
+  await act(async () => { move('/about'); });
+  expect(messaging()).not.toBeNull();
+  expect(document.querySelectorAll('iframe[name="googlefcPresent"]')).toHaveLength(1);
+  expect(publisher()).toBeNull(); expect(document.querySelector('[data-dukb-manual-ad]')).toBeNull();
+});
+
 it.each(['DE', 'GB', 'CH'])('holds manual and automatic ads in %s through readiness, denial and withdrawal', async country => {
   let tc!: (data: object | null, success: boolean) => void;
   const api = vi.fn((command, _version, callback) => { if (command === 'addEventListener') tc = callback; });
