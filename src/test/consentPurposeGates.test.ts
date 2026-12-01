@@ -1,7 +1,7 @@
 // @vitest-environment-options {"url":"https://douknowball.com/"}
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadAdSense, loadAnalytics, loadConsentedScripts, stopRevokedServices } from '@/lib/consentedScripts';
-import { mountPublicFooterSlot, publicAdCanonical } from './fixtures/publicAdSlot';
+import { confirmAdOptInRegion, mountPublicFooterSlot, publicAdCanonical } from './fixtures/publicAdSlot';
 import { safeLocalStorage } from '@/lib/safeStorage';
 
 const KEY = 'cookie-consent-v2';
@@ -12,6 +12,8 @@ const analyticsScripts = () => document.querySelectorAll('script[src*="googletag
 function record(advertising: boolean, analytics: boolean, updatedAt = Date.now()) {
   return JSON.stringify({ version: 2, advertising, analytics, ...(analytics && { analyticsOptIn: 1 }), advertisingConfirmedAt: updatedAt, updatedAt });
 }
+
+beforeAll(confirmAdOptInRegion);
 
 beforeEach(() => {
   stopRevokedServices({ advertising: false, analytics: true }, { advertising: false, analytics: false });

@@ -2,18 +2,19 @@
 import { StrictMode, createElement } from 'react';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import AdBanner from '@/components/ads/AdBanner';
 import { PublicFooterAd } from '@/components/ads/PublicFooterAd';
 import { loadAdSense } from '@/lib/consentedScripts';
 import { saveConsentPreferences } from '@/lib/consentPreferences';
-import { mountPublicFooterSlot, publicAdCanonical } from './fixtures/publicAdSlot';
+import { confirmAdOptInRegion, mountPublicFooterSlot, publicAdCanonical } from './fixtures/publicAdSlot';
 import manifest from '../../public/manifest.json';
 
 const slot = () => document.querySelector('[data-public-footer-ad] ins.adsbygoogle');
 const tags = () => document.querySelectorAll('script[src*="adsbygoogle.js"]');
 const originalMedia = window.matchMedia;
 const defaultConsent = { advertising: true, analytics: false };
+beforeAll(confirmAdOptInRegion);
 
 beforeEach(() => {
   vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ ...originalMedia(query), matches: true }));

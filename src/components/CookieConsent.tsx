@@ -2,13 +2,14 @@ import { useState, useEffect, useRef } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { AD_EXCLUDED_SCREEN, isPublicAdDocument } from '@/components/ads/publicAdEligibility';
-import { hasRegionalAdDefault, regionalLookupPending, resolveAdvertisingRegion } from '@/lib/advertisingRegion';
+import { getAdvertisingRegion, hasRegionalAdDefault, hasRegionalAnalyticsDefault, regionalLookupPending, resolveAdvertisingRegion } from '@/lib/advertisingRegion';
+import { EUROPEAN_AD_DECISION_CHANGED } from '@/lib/europeanAdConsent';
 import { GoogleAdConsentReview } from '@/components/GoogleAdConsentReview';
 import { loadConsentedScripts, pausePublisherForRegion, publisherWaitingForRegion, stopRevokedServices } from '@/lib/consentedScripts';
 import {
   AD_CONFIRMATION_MAX_AGE_MS, ANALYTICS_READY, CONSENT_CHANGED_EVENT, CONSENT_EFFECTIVE_CHANGED_EVENT, CONSENT_KEY, CONSENT_MAX_AGE_MS, CONSENT_OPEN_EVENT,
-  canReloadAfterWithdrawal, enforceGlobalPrivacyControl, getEffectiveConsent, getPendingConsentWithdrawal, isGlobalPrivacyControlEnabled,
-  consentPrompt, mayUseRegionalDefault, migrateConsentPreferences, needsAdvertisingRegion, readConsentPreferences, saveAdvertisingChoice, saveConsentPreferences, setPendingConsentWithdrawal, synchronizeConsentStorageEvent,
+  canReloadAfterWithdrawal, canRequestGoogleAds, enforceGlobalPrivacyControl, getEffectiveConsent, getPendingConsentWithdrawal, isGlobalPrivacyControlEnabled,
+  consentPrompt, mayUseRegionalAnalyticsDefault, mayUseRegionalDefault, migrateConsentPreferences, needsAdvertisingRegion, readConsentPreferences, saveAdvertisingChoice, saveConsentPreferences, setPendingConsentWithdrawal, synchronizeConsentStorageEvent,
   type ConsentPurposes,
 } from '@/lib/consentPreferences';
 import { probeStorageWrites } from '@/lib/safeStorage';
@@ -32,6 +33,8 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
   const opener = useRef<HTMLElement | null>(null);
   const explicitlyOpen = useRef(false);
   const advertisingEdited = useRef(false);
+  const analyticsEdited = useRef(false);
+  const lastDelivery = useRef(canRequestGoogleAds());
   const lastEffective = useRef(getEffectiveConsent());
   const pendingRevoked = useRef<ConsentPurposes>(getPendingConsentWithdrawal());
   const renewal = prompt === 'renew' && !explicitlyOpen.current && !pendingReload;
@@ -55,15 +58,25 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
     let expiryTimer = 0;
     let mounted = true;
     let resolving = false;
+    let pendingAnalyticsCleanup = false;
     const reconcile = () => {
       window.clearTimeout(expiryTimer);
       migrateConsentPreferences();
       enforceGlobalPrivacyControl();
       if (!resolving && regionalLookupPending() && needsAdvertisingRegion() && probeStorageWrites() === null) {
         resolving = true;
-        void resolveAdvertisingRegion().then(() => { if (mounted) reconcile(); });
+        void resolveAdvertisingRegion().then(() => {
+          if (mounted) {
+            reconcile();
+            window.dispatchEvent(new Event(CONSENT_EFFECTIVE_CHANGED_EVENT));
+          }
+        });
       }
       let next = getEffectiveConsent();
+      if (pendingAnalyticsCleanup && (!regionalLookupPending() || !mayUseRegionalAnalyticsDefault() || probeStorageWrites() !== null)) {
+        pendingAnalyticsCleanup = false;
+        if (!next.analytics) stopRevokedServices({ advertising: false, analytics: true });
+      }
       const saved = readConsentPreferences();
       const previous = lastEffective.current;
       const paused = publisherWaitingForRegion();
@@ -75,7 +88,7 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
         return;
       }
       const revoked = {
-        advertising: (previous.advertising || paused) && !next.advertising,
+        advertising: ((previous.advertising || paused) && !next.advertising) || (lastDelivery.current && !mayUseRegionalDefault()),
         analytics: previous.analytics && !next.analytics,
       };
 
@@ -86,6 +99,7 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
       setPendingConsentWithdrawal(pendingRevoked.current);
       next = getEffectiveConsent();
       lastEffective.current = next;
+      lastDelivery.current = canRequestGoogleAds();
       if ((paused && next.advertising) || previous.advertising !== next.advertising || previous.analytics !== next.analytics) {
         window.dispatchEvent(new Event(CONSENT_EFFECTIVE_CHANGED_EVENT));
       }
@@ -94,9 +108,9 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
       const nextPrompt = consentPrompt();
       setPrompt(nextPrompt);
       setVisible(nextPrompt !== null || explicitlyOpen.current);
-      if (!saved && !advertisingEdited.current) setAdvertising(next.advertising);
-      if (!saved && !explicitlyOpen.current) setAnalytics(false);
-      if (isGlobalPrivacyControlEnabled()) setAdvertising(false);
+      if (!saved && !advertisingEdited.current) setAdvertising(next.advertising || lastDelivery.current);
+      if (!analyticsEdited.current) setAnalytics(next.analytics);
+      if (isGlobalPrivacyControlEnabled()) { setAdvertising(false); setAnalytics(false); }
       if (pendingRevoked.current.advertising || pendingRevoked.current.analytics) {
         setAdvertising(next.advertising);
         setAnalytics(next.analytics);
@@ -122,7 +136,8 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
     const legacy = migrateConsentPreferences();
     // Old analytics cookies/code can survive a previous release even when the
     // new effective analytics choice is false. Pause those without loading a vendor.
-    stopRevokedServices({ advertising: legacy === 'accepted' || isGlobalPrivacyControlEnabled(), analytics: !getEffectiveConsent().analytics });
+    pendingAnalyticsCleanup = regionalLookupPending() && mayUseRegionalAnalyticsDefault() && probeStorageWrites() === null;
+    stopRevokedServices({ advertising: legacy === 'accepted' || isGlobalPrivacyControlEnabled(), analytics: !pendingAnalyticsCleanup && !getEffectiveConsent().analytics });
     reconcile();
     const onStorage = (event: StorageEvent) => {
       if (event.key === CONSENT_KEY || event.key === 'cookie-consent' || event.key === null) {
@@ -134,13 +149,22 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
       const effective = getEffectiveConsent();
       explicitlyOpen.current = true;
       advertisingEdited.current = false;
+      analyticsEdited.current = false;
       setShowDetails(true);
       opener.current = (event as CustomEvent<{ opener?: HTMLElement }>).detail?.opener ?? null;
-      setAdvertising(effective.advertising);
+      setAdvertising(effective.advertising || canRequestGoogleAds());
       setAnalytics(effective.analytics);
       setVisible(true);
       ref.current?.focus();
     };
+    const onEuropeanChoice = () => {
+      if (lastDelivery.current && !canRequestGoogleAds()) {
+        stopRevokedServices({ advertising: true, analytics: false }, { ...getEffectiveConsent(), advertising: false });
+      }
+      reconcile();
+      window.dispatchEvent(new Event(CONSENT_EFFECTIVE_CHANGED_EVENT));
+    };
+    window.addEventListener(EUROPEAN_AD_DECISION_CHANGED, onEuropeanChoice);
     window.addEventListener('storage', onStorage);
     window.addEventListener(CONSENT_CHANGED_EVENT, reconcile);
     window.addEventListener(CONSENT_OPEN_EVENT, onOpen);
@@ -152,6 +176,7 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
       window.removeEventListener('storage', onStorage);
       window.removeEventListener(CONSENT_CHANGED_EVENT, reconcile);
       window.removeEventListener(CONSENT_OPEN_EVENT, onOpen);
+      window.removeEventListener(EUROPEAN_AD_DECISION_CHANGED, onEuropeanChoice);
       window.removeEventListener('focus', reconcile);
       document.removeEventListener('visibilitychange', reconcile);
     };
@@ -217,6 +242,7 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
   const save = (choice: ConsentPurposes, advertisingOnly = false) => {
     explicitlyOpen.current = false;
     advertisingEdited.current = false;
+    analyticsEdited.current = false;
     setShowDetails(false);
     setVisible(false);
     if (advertisingOnly) saveAdvertisingChoice(choice.advertising);
@@ -226,6 +252,7 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
   const cancel = () => {
     explicitlyOpen.current = false;
     advertisingEdited.current = false;
+    analyticsEdited.current = false;
     setShowDetails(false);
     setVisible(false);
     opener.current?.focus({ preventScroll: !inlineNotice });
@@ -259,7 +286,7 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
         <p className={inlineNotice ? 'max-[369px]:min-h-[3.75rem]' : undefined}>
           {renewal ? 'Choose whether to allow advertising for the next 30 days. This choice only changes advertising.'
             : hasRegionalAdDefault() && mayUseRegionalDefault()
-            ? 'Advertising is on by default in your region. Turn it off here at any time. Google Analytics only runs if you choose it.'
+            ? (hasRegionalAnalyticsDefault() ? 'Advertising and Google Analytics can start in your region. Turn either off here.' : 'Advertising can start in your region. Google Analytics is a separate choice.')
             : ANALYTICS_READY ? COOKIE_CHOICE_INTRO : ADVERTISING_ONLY_INTRO}{' '}
           {!renewal && (hasRegionalAdDefault() ? 'You can change your choices here at any time.' : COOKIE_CHOICE_DURATION)}{' '}
           <Link to="/privacy" data-google-vignette="false" className="underline hover:text-foreground font-medium">Learn more</Link>
@@ -270,14 +297,15 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
             Advertising
           </label>
           {ANALYTICS_READY ? <label className="inline-flex min-h-11 items-center gap-2 text-foreground">
-            <input type="checkbox" checked={analytics} disabled={pendingReload} onChange={event => { explicitlyOpen.current = true; setAnalytics(event.target.checked); }} />
+            <input type="checkbox" checked={analytics && !gpc} disabled={gpc || pendingReload} onChange={event => { explicitlyOpen.current = true; analyticsEdited.current = true; setAnalytics(event.target.checked); }} />
             Google Analytics
           </label> : <p data-analytics-paused-status="">
             <strong>Google Analytics is paused.</strong> Lovable still measures basic visits.
           </p>}
         </div>}
-        {gpc && <p>Your browser's Global Privacy Control keeps advertising off.</p>}
-        {showDetails && !insideHelp && preferences?.advertising && !gpc && !pendingReload && <GoogleAdConsentReview />}
+        {gpc && <p>Your browser's Global Privacy Control keeps advertising and Google Analytics off.</p>}
+        {getAdvertisingRegion() === 'europe' && <p>Ads stay off until Google's European consent message confirms your choice.</p>}
+        {showDetails && !insideHelp && (preferences?.advertising || (getAdvertisingRegion() === 'europe' && mayUseRegionalDefault())) && !gpc && !pendingReload && <GoogleAdConsentReview />}
         {pendingReload && <p role="status">{ANALYTICS_READY ? 'Your updated choices apply to this visit.' : 'Advertising is off for this visit.'} Save your game or allow site storage, then choose Save choices to refresh. Already-loaded vendor code may keep running until then.</p>}
         <div className={inlineNotice || compact
           ? `grid ${renewal ? 'grid-cols-2' : 'grid-cols-3'} gap-2 sm:flex sm:flex-wrap sm:items-center ${inlineNotice ? 'max-[358px]:min-h-[3.5rem] [&>button]:break-words' : ''}`
@@ -286,7 +314,7 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
           <button type="button" disabled={pendingReload} onClick={() => save({ advertising: true, analytics: ANALYTICS_READY }, renewal)} className={`min-h-11 ${buttonPadding} py-2 rounded-lg border border-border text-foreground font-medium hover:bg-muted transition-colors`}>{renewal ? 'Allow advertising' : 'Accept all'}</button>
           {!renewal && (compact
             ? <button type="button" onClick={() => { explicitlyOpen.current = true; setShowDetails(true); }} className={`min-h-11 ${buttonPadding} py-2 rounded-lg border border-border text-foreground font-medium hover:bg-muted transition-colors`}>Manage choices</button>
-            : <button type="button" onClick={() => save({ advertising, analytics }, preferences !== null && analytics === getEffectiveConsent().analytics)} className={`min-h-11 ${buttonPadding} py-2 rounded-lg bg-primary text-primary-foreground font-semibold hover:opacity-90 transition-opacity`}>Save choices</button>)}
+            : <button type="button" onClick={() => save({ advertising, analytics }, !analyticsEdited.current && (hasRegionalAnalyticsDefault() || (preferences !== null && analytics === getEffectiveConsent().analytics)))} className={`min-h-11 ${buttonPadding} py-2 rounded-lg bg-primary text-primary-foreground font-semibold hover:opacity-90 transition-opacity`}>Save choices</button>)}
           {!renewal && (preferences || explicitlyOpen.current) && !pendingReload && <button type="button" onClick={cancel} className={`min-h-11 ${buttonPadding} py-2 underline hover:text-foreground`}>Cancel</button>}
         </div>
       </div>

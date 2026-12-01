@@ -1,11 +1,12 @@
 // @vitest-environment-options {"url":"https://douknowball.com/"}
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadAdSense, loadAnalytics, stopRevokedServices } from '@/lib/consentedScripts';
-import { mountPublicFooterSlot, publicAdCanonical } from './fixtures/publicAdSlot';
+import { confirmAdOptInRegion, mountPublicFooterSlot, publicAdCanonical } from './fixtures/publicAdSlot';
 import { safeLocalStorage } from '@/lib/safeStorage';
 
 const gpcDescriptor = Object.getOwnPropertyDescriptor(window.navigator, 'globalPrivacyControl');
 const originalPath = `${location.pathname}${location.search}${location.hash}`;
+beforeAll(confirmAdOptInRegion);
 const grantBoth = () => safeLocalStorage.setItem('cookie-consent-v2', JSON.stringify({
   version: 2, advertising: true, analytics: true, analyticsOptIn: 1, advertisingConfirmedAt: Date.now(), updatedAt: Date.now(),
 }));

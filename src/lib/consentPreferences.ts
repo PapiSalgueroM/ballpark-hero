@@ -1,4 +1,5 @@
-import { hasRegionalAdDefault, hasRegionalAnalyticsDefault, regionalLookupPending } from '@/lib/advertisingRegion';
+import { getAdvertisingRegion, hasRegionalAdDefault, hasRegionalAnalyticsDefault, regionalLookupPending } from '@/lib/advertisingRegion';
+import { hasEuropeanAdConsent } from '@/lib/europeanAdConsent';
 import { getStorageTrouble, safeLocalStorage, settlePendingSaves } from '@/lib/safeStorage';
 
 export const CONSENT_KEY = 'cookie-consent-v2';
@@ -103,6 +104,7 @@ export function consentPrompt(): 'choices' | 'renew' | null {
   if (getStorageTrouble() === null && (hasRegionalAdDefault() || regionalLookupPending())) return null;
   const raw = safeLocalStorage.getItem(CONSENT_KEY);
   const value = storedPreferences(raw);
+  if (getAdvertisingRegion() === 'europe' && raw === null && safeLocalStorage.getItem('cookie-consent') === null) return null;
   if (value && currentAdChoice(value, Date.now())) return null;
   return value?.advertising || (raw === null && safeLocalStorage.getItem('cookie-consent') === 'accepted') ? 'renew' : 'choices';
 }
@@ -118,6 +120,15 @@ export function getEffectiveConsent(): ConsentPurposes {
     advertising: !pendingWithdrawal.advertising && !gpc && legacy !== 'essential' && (value?.advertising === true || (hasRegionalAdDefault() && mayUseRegionalDefault())),
     analytics: !pendingWithdrawal.analytics && !gpc && legacy !== 'essential' && ANALYTICS_READY && (value?.analytics === true || regionalAnalytics),
   };
+}
+
+export function canRequestGoogleAds(): boolean {
+  if (!mayUseRegionalDefault()) return false;
+  if (hasRegionalAdDefault() || getAdvertisingRegion() === 'opt-in') return getEffectiveConsent().advertising;
+  if (getAdvertisingRegion() !== 'europe' || !hasEuropeanAdConsent()) return false;
+  // A new visitor can give Google its own decision. A saved site choice still applies.
+  return getEffectiveConsent().advertising ||
+    (safeLocalStorage.getItem(CONSENT_KEY) === null && safeLocalStorage.getItem('cookie-consent') === null);
 }
 
 export function migrateConsentPreferences(): 'accepted' | 'essential' | null {

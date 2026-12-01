@@ -7,14 +7,15 @@ const countries = new Set(('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA B
   'NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ ' +
   'TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW').split(' '));
 
-type AdvertisingRegion = 'pending' | 'europe' | 'us' | 'outside' | 'unknown';
+type AdvertisingRegion = 'pending' | 'europe' | 'us' | 'outside' | 'opt-in' | 'unknown';
 function classifyTrace(trace: string, host: string): Exclude<AdvertisingRegion, 'pending'> {
   const codes = [...trace.matchAll(/^loc=([^\r\n]*)$/gm)];
   const hosts = [...trace.matchAll(/^h=([^\r\n]*)$/gm)];
   if (hosts.length !== 1 || hosts[0][1] !== host || codes.length !== 1 || !countries.has(codes[0][1])) return 'unknown';
   const country = codes[0][1];
   if (optInCountries.has(country)) return 'europe';
-  return country === 'US' ? 'us' : 'outside';
+  if (country === 'US') return 'us';
+  return country === 'AU' ? 'outside' : 'opt-in';
 }
 
 const permitsRegionalAds = (region: AdvertisingRegion) => region === 'us' || region === 'outside';

@@ -149,18 +149,18 @@ describe.each(['blocked', 'full'] as const)('the ad slot with storage %s', kind 
     return { ...mounted, adSlot };
   }
 
-  it('Accept all: a slot already on the page appears, and so does one mounted later in the visit', async () => {
+  it('keeps current and later slots off after Accept all when storage and the region are unverified', async () => {
     breakStorage(kind);
     const { adSlot } = await mountBannerAndSlot();
     const first = render(adSlot());
     expect(slot()).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Accept all' }));
-    expect(slot()).not.toBeNull();
+    expect(slot()).toBeNull();
     /* the next page of the visit: a fresh mount, with no consent event to hear */
     first.unmount();
     expect(slot()).toBeNull();
     render(adSlot());
-    expect(slot()).not.toBeNull();
+    expect(slot()).toBeNull();
   });
 
   it('Reject all: no slot, now or on a later mount', async () => {

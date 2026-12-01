@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CONSENT_CHANGED_EVENT, getAdSenseScript, loadAdSense } from '@/lib/consentedScripts';
-import { CONSENT_EFFECTIVE_CHANGED_EVENT, CONSENT_KEY, getEffectiveConsent } from '@/lib/consentPreferences';
+import { canRequestGoogleAds, CONSENT_EFFECTIVE_CHANGED_EVENT, CONSENT_KEY } from '@/lib/consentPreferences';
 
 interface AdBannerProps {
   slot: string;
@@ -63,7 +63,7 @@ const HEAD_SETTLE_FRAMES = 2;
 type AdState = 'unknown' | 'filled' | 'empty';
 
 function readStoredConsent(): boolean {
-  return getEffectiveConsent().advertising;
+  return canRequestGoogleAds();
 }
 
 function AdBanner(props: AdBannerProps) {
