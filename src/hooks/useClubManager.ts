@@ -15,7 +15,7 @@ import {
   resumeMatch, makeHalftimeSub, setHalftimeMentality, setSquadRole,
   setTeamTalk, giveHalftimeTalk, answerPress, duckPress,
   matchFacts,
-  changeLive, startSecondHalf, startExtraTime, markLiveMinute, setInstructions, resolveDismissalPlan,
+  changeLive, startSecondHalf, startExtraTime, markLiveMinute, setInstructions, resolveDismissalPlan, resolveFitnessBench,
   setDuty, setSetPiece, autoSetPieces, startRetraining, stopRetraining,
   setShootoutOrder, startLivePenaltyCalls, callLivePenalty, livePenaltyEligible,
   DEFAULT_ERA_ID, ordinaryClubAllowed, isScopedStarterClub,
@@ -29,6 +29,7 @@ import type { MatchFacts, LiveChange, Duty, SetPieceKey, Formation } from '@/lib
 import type { FlankPlan } from '@/lib/clubManagerFlank';
 import type { DefensiveCornerOrder } from '@/lib/clubManagerDefensiveCorners';
 import type { DismissalPlan } from '@/lib/clubManagerDismissalPlan';
+import type { FitnessBenchPlan } from '@/lib/clubManagerFitnessBench';
 import type { PhaseOrder } from '@/lib/clubManagerPhaseShapes';
 import type { AnalystMode } from '@/lib/clubManagerAnalyst';
 import { bookCornerRoutine, cancelCornerRoutine, type CornerRoutine } from '@/lib/clubManager';
@@ -118,7 +119,8 @@ function carryAcross(state: CareerState, from: Formation, to: Formation): { xiId
    the effect in the hook loads it. The screens that set instructions import it themselves. */
 const needsTactics = (c: CareerState | null | undefined): boolean =>
   !!c && (!!c.instructions || !!c.live?.flankPlan || !!c.live?.phaseOrder || !!c.live?.phaseHistory?.length || !!c.live?.analystWatch ||
-    !!c.live?.returnPress || c.live?.returnPressUsed === true || !!c.live?.instrLog?.length || !!c.live?.formChanges?.length || !!c.live?.dismissalPlan);
+    !!c.live?.returnPress || c.live?.returnPressUsed === true || !!c.live?.instrLog?.length || !!c.live?.formChanges?.length ||
+    !!c.live?.dismissalPlan || !!c.live?.fitnessBenchPlan);
 const tacticsWait = (c: CareerState | null | undefined): boolean => needsTactics(c) && tacticsImpl() === null;
 const loadTactics = (): Promise<unknown> => import('@/lib/clubManagerTactics');
 
@@ -1060,11 +1062,11 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   }, [canSettle]);
 
   const runEntry = useCallback((skipHalftime: boolean, benchOrder?: BenchOrder, flankPlan?: FlankPlan, phaseOrder?: PhaseOrder,
-    analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan) => {
+    analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan) => {
     if (!career || !canSettle(career)) return;
-    if (heldForTactics(() => { runEntry(skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan); },
-      !!(flankPlan || phaseOrder || analystMode || dismissalPlan) && !career.live)) return;
-    const res = playNextEntry(career, { skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, ...cmVarGameAsk(CM_VAR_LIVE) });
+    if (heldForTactics(() => { runEntry(skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan); },
+      !!(flankPlan || phaseOrder || analystMode || dismissalPlan || fitnessBenchPlan) && !career.live)) return;
+    const res = playNextEntry(career, { skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, ...cmVarGameAsk(CM_VAR_LIVE) });
     if (res.blocked === 'position-state-invalid') { setPositionBlock({ career }); return; }
     if (res.blocked === 'ucl-registration-cover') {
       setCareer(res.state);
@@ -1077,6 +1079,10 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     }
     if (res.blocked === 'dismissal-plan-unavailable') {
       setPositionBlock({ career, message: 'Your red-card response needs an available starting attacker and, for a defensive change, a fit defender on the bench. Check the team sheet and try again.' });
+      return;
+    }
+    if (res.blocked === 'fitness-bench-unavailable') {
+      setPositionBlock({ career, message: 'Check your fitness substitution. It needs a starter and an eligible substitute for his position. Use one bench order per match.' });
       return;
     }
     if (res.blocked === 'defensive-corner-unavailable') {
@@ -1123,12 +1129,12 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   }, [career, canSettle, heldForTactics, settleSeason]);
 
   const play = useCallback((flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode,
-    defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan) =>
-    runEntry(false, undefined, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan), [runEntry]);
+    defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan) =>
+    runEntry(false, undefined, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan), [runEntry]);
   /** Round 157: the quick sim. One tap, full result, no dressing room stop. */
   const quickPlay = useCallback((order?: BenchOrder, flankPlan?: FlankPlan, phaseOrder?: PhaseOrder,
-    analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan) =>
-    runEntry(true, order, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan), [runEntry]);
+    analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan) =>
+    runEntry(true, order, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan), [runEntry]);
 
   /* Round 93: his calendar complaint. "u can click through and sim much
      faster... simulate through date or play match or whatever." Quick sim
@@ -1665,6 +1671,16 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     return true;
   }, [canSettle, persist]);
 
+  const chooseFitnessSubstitution = useCallback((minute: number, action: 'apply' | 'keep') => {
+    const now = careerRef.current;
+    if (!now?.live || !canSettle(now) || tacticsWait(now)) return false;
+    const next = resolveFitnessBench(now, minute, action);
+    if (!next || !persist(next)) return false;
+    careerRef.current = next;
+    setCareer(next);
+    return true;
+  }, [canSettle, persist]);
+
   /* Round 504: where the clock stands, so a save closed in the 30th minute
      opens again in the 30th rather than at the last change. The viewer calls
      it at the interval and when the page is hidden, never on a tick, because
@@ -1759,7 +1775,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     acceptIncomingBid, rejectIncomingBid,
     setStatus, loanOut, commitLoanPlan: commitClubAction, commitClubAction, commitRecruitment, bookCornerTraining, cancelCornerTraining, renew, renewWithClause, terminate, signFree, setRole, offerAgreement, reviseAgreement,
     upgradeFacility, openYouthTeam, fundYouthTeam, rotateYouth, sendScout, callScoutHome, promote, release, setTraining,
-    subAtHalftime, shapeAtHalftime, changeAtHalftime, secondHalf, choosePenaltyMode, choosePenaltyTaker, startSecondHalfLive, startExtraTimeLive, changeAt, chooseDismissalResponse, markMinute,
+    subAtHalftime, shapeAtHalftime, changeAtHalftime, secondHalf, choosePenaltyMode, choosePenaltyTaker, startSecondHalfLive, startExtraTimeLive, changeAt, chooseDismissalResponse, chooseFitnessSubstitution, markMinute,
     talk, halftimeTalk, sayIt, sendAssistant,
     answer,
     applyJob, joinSummer, joinNow,

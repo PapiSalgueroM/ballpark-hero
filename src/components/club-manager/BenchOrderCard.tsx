@@ -3,7 +3,9 @@ import { effectiveXIWithSlots, isAvailable, type BenchOrder, type CareerState } 
 
 const field = 'mt-1 min-h-11 w-full min-w-0 rounded-lg border border-border bg-background px-2 text-sm';
 
-export function BenchOrderCard({ career, onSim }: { career: CareerState; onSim: (order: BenchOrder) => void }) {
+export function BenchOrderCard({ career, onSim, fitnessPlanSet = false }: {
+  career: CareerState; onSim: (order: BenchOrder) => void; fitnessPlanSet?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [outId, setOutId] = useState('');
   const [inId, setInId] = useState('');
@@ -43,7 +45,8 @@ export function BenchOrderCard({ career, onSim }: { career: CareerState; onSim: 
         </label>
       </div>
       <p className="text-xs text-muted-foreground">This uses a real substitution. If the score or available players change, the match report tells you what happened.</p>
-      <button type="button" disabled={!off || !bench.some(p => p.id === inId)} className="min-h-11 rounded-lg bg-primary px-3 font-bold text-primary-foreground disabled:opacity-50"
+      {fitnessPlanSet && <p>Clear the fitness substitution to use this timed order.</p>}
+      <button type="button" disabled={fitnessPlanSet || !off || !bench.some(p => p.id === inId)} className="min-h-11 rounded-lg bg-primary px-3 font-bold text-primary-foreground disabled:opacity-50"
         onClick={() => onSim({ outId, inId, window, when })}>Sim with this order</button>
     </div>}
   </section>;
