@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptBid, appearanceFeeClubs, appearanceFeeDesk, appearanceFeeTerms, applyForJob, beginLeagueCoachSeason, canBookAppearanceFee,
+import { acceptBid, appearanceFeeClubs, appearanceFeeDesk, appearanceFeeTerms, applyForJob, beginLeagueCoachSeason, benchForHalftime, canBookAppearanceFee,
   buildMarket, dealPackageValue, finishSeason, generateIncomingBids, loanOutPlayer, makeHalftimeSub, makeOffer,
   offerTerms, playNextEntry, recallLoanedPlayer, resumeMatch, setTransferStatus, startCareer, startNegotiation,
   startNextSeason, type AppearanceFee, type CareerState, type DealExtras } from '@/lib/clubManager';
@@ -34,10 +34,15 @@ function play(state: CareerState, include: boolean, seed: number) {
   const kickoff = seeded(532+seed,() => playNextEntry(state,{ varReviews:['goal'] }));
   if (!kickoff.state.live) return kickoff;
   let active = kickoff.state;
-  const man = active.squad.find(p => p.appearanceFeeId && !p.onLoan);
-  if (man && include && !active.live!.onPitch.includes(man.id)) {
-    const out = active.live!.onPitch.find(id => active.squad.find(p => p.id === id)?.position !== 'GK')!;
-    active = makeHalftimeSub(active,out,man.id)!;
+  const man = include ? benchForHalftime(active).find(p => p.appearanceFeeId && !p.onLoan) : undefined;
+  if (man) {
+    for (const out of active.live!.onPitch) {
+      if (active.squad.find(p => p.id === out)?.position === 'GK') continue;
+      const changed = seeded(311+seed,() => makeHalftimeSub(active,out,man.id));
+      if (!changed) continue;
+      active = changed;
+      break;
+    }
   }
   return seeded(219+seed,() => resumeMatch(active));
 }
@@ -126,7 +131,7 @@ describe('negotiated senior league appearance fees', () => {
       let state = sign({addOn:5,appearanceTrigger:threshold});
       const untouched = play(state,false,0);
       expect(appearanceFeeDesk(untouched.state)[0].appearances).toBe(0);
-      let reached=0, excluded=0;
+      let reached=0, excluded=0, appearedFromBench=false;
       for (let n=0;n<35 && reached<threshold;n++) {
         const before = state.budget, prior = appearanceFeeDesk(state)[0], match = play(state,true,n);
         const noDebt = structuredClone(state);
@@ -135,7 +140,10 @@ describe('negotiated senior league appearance fees', () => {
         state = match.state;
         const row=appearanceFeeDesk(state)[0];
         const player=state.squad.find(p=>p.id===row.playerId)!;
-        if (match.report?.competition==='league' && player.comp?.league?.apps === reached+1) reached++;
+        if (match.report?.competition==='league' && player.comp?.league?.apps === reached+1) {
+          reached++;
+          appearedFromBench ||= !!match.report.detail?.subs.some(sub => sub.on === player.name);
+        }
         if (match.report && match.report.competition!=='league') {
           excluded++;
           expect(row.appearances).toBe(prior.appearances);
@@ -153,6 +161,7 @@ describe('negotiated senior league appearance fees', () => {
       }
       expect(excluded).toBeGreaterThan(0);
       expect(reached).toBe(threshold);
+      expect(appearedFromBench).toBe(true);
       const paid=appearanceFeeDesk(state)[0];
       expect(appearanceFeeDesk(play(state,true,88).state)[0]).toEqual(paid);
     }
@@ -167,13 +176,15 @@ describe('negotiated senior league appearance fees', () => {
     expect(row.paid).toBeGreaterThan(0);
     expect(row.paid).toBeLessThan(5);
     expect(charged.budget).toBe(5);
-    expect(row.payments).toEqual([{season:1,week:5,amount:row.paid}]);
+    expect(match.report?.competition).toBe('league');
+    const paymentWeek = charged.week - 1;
+    expect(row.payments).toEqual([{season:1,week:paymentWeek,amount:row.paid}]);
     const beforePayments = structuredClone(charged);
     delete beforePayments.appearanceFees;
     expect(closeLedger(charged).transferOut-closeLedger(beforePayments).transferOut).toBeCloseTo(row.paid,2);
     expect(projectFinances(charged).spendActual-projectFinances(beforePayments).spendActual).toBeCloseTo(row.paid,2);
     const noMoney = JSON.parse(JSON.stringify(charged)) as CareerState;
-    settleAppearanceFees(noMoney,{season:1,week:5});
+    settleAppearanceFees(noMoney,{season:1,week:paymentWeek});
     expect(appearanceFeeDesk(noMoney)[0]).toEqual(row);
     // A reopened transfer window permits an ordinary bid before the following match.
     const sold = listedSale({...noMoney,transferWindow:'january'},row.playerId);
