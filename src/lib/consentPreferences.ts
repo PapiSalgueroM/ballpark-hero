@@ -84,7 +84,9 @@ export function needsAdvertisingRegion(): boolean {
 }
 
 export function usesEuropeanAdChoice(): boolean {
-  if (getAdvertisingRegion() !== 'europe' || safeLocalStorage.getItem('cookie-consent') !== null) return false;
+  if (getAdvertisingRegion() !== 'europe') return false;
+  const legacy = safeLocalStorage.getItem('cookie-consent');
+  if (legacy !== null && legacy !== 'accepted') return false;
   const raw = safeLocalStorage.getItem(CONSENT_KEY);
   return raw === null || storedPreferences(raw)?.useEuropeanAdConsent === true;
 }
