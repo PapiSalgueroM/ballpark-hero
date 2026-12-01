@@ -1,5 +1,6 @@
+// @vitest-environment-options {"url":"https://douknowball.com/"}
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { mountPublicFooterSlot, publicAdCanonical } from './fixtures/publicAdSlot';
+import { confirmAdOptInRegion, mountPublicFooterSlot, publicAdCanonical } from './fixtures/publicAdSlot';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 let CookieConsent: typeof import('@/components/CookieConsent').CookieConsent;
@@ -15,6 +16,7 @@ const value = (advertising: boolean) => JSON.stringify({ version: 2, advertising
 let release: (() => void) | undefined;
 beforeEach(async () => {
   vi.resetModules();
+  await confirmAdOptInRegion();
   const seam = await import('@/lib/safeStorage');
   const preferences = await import('@/lib/consentPreferences');
   ({ CookieConsent } = await import('@/components/CookieConsent'));

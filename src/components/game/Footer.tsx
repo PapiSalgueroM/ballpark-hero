@@ -1,13 +1,39 @@
 import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import { useRoutePath } from '@/hooks/useRoutePath';
 import { isGameRoute } from '@/components/StorageNotice';
 import { ReportSiteIssue } from '@/components/game/ReportSiteIssue';
 import { SoundToggle } from '@/components/game/SoundToggle';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { HUB_NAV } from '@/lib/sportHubNav';
-import { openConsentChoices } from '@/lib/consentPreferences';
+import { CONSENT_CHANGED_EVENT, openConsentChoices, readConsentPreferences, saveAdvertisingChoice } from '@/lib/consentPreferences';
+import { getAdvertisingRegion } from '@/lib/advertisingRegion';
 
 const linkClass = 'inline-flex min-h-8 items-center rounded-sm underline transition-colors hover:text-foreground focus-visible:outline-ring';
+
+function AdvertisingChoices() {
+  const [region, setRegion] = useState(getAdvertisingRegion);
+  const [off, setOff] = useState(() => readConsentPreferences()?.advertising === false);
+  useEffect(() => {
+    const sync = () => { setRegion(getAdvertisingRegion()); setOff(readConsentPreferences()?.advertising === false); };
+    sync();
+    window.addEventListener('dukb-ad-region-ready', sync);
+    window.addEventListener(CONSENT_CHANGED_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('dukb-ad-region-ready', sync);
+      window.removeEventListener(CONSENT_CHANGED_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+  const showOptOut = region === 'us' || region === 'unknown' || region === 'pending';
+  if (!showOptOut && region !== 'outside') return null;
+  return <div data-no-prerender="" className="mx-auto mt-2 max-w-lg">
+    {(region === 'us' || region === 'outside') && <p>Ads help keep the games free. You can turn them off in Cookie choices.</p>}
+    {showOptOut && <button type="button" className={linkClass} onClick={() => saveAdvertisingChoice(false)}>Do Not Sell or Share My Personal Information</button>}
+    {showOptOut && <span role="status" className="block">{off && 'Site advertising is off on this browser.'}</span>}
+  </div>;
+}
 
 /* Opening preferences preserves the current choice until the visitor saves. */
 export function Footer({ soccerControls = false }: { soccerControls?: boolean } = {}) {
@@ -40,6 +66,7 @@ export function Footer({ soccerControls = false }: { soccerControls?: boolean } 
         </button>
         <ReportSiteIssue />
       </nav>
+      {!prerender && <AdvertisingChoices />}
       <details className="mt-1" open={prerender || undefined}>
         <summary className="mx-auto min-h-8 w-fit cursor-pointer rounded-sm px-2 py-2 font-medium text-foreground focus-visible:outline-ring">
           More links

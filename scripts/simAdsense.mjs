@@ -36,7 +36,7 @@ const CONTROL_FAILURES = {
   ],
   'script-without-slot': ['loadAdSense does not refuse pages with no explicit manual ad slot'],
   'noindex-guard': ['loadAdSense does not refuse a deliberate slot when the page is noindexed'],
-  'slot-before-consent': ['AdBanner renders before the visitor explicitly accepts consent'],
+  'slot-before-consent': ['AdBanner can render before advertising is allowed'],
   'loader-result': [
     'AdBanner no longer collapses when the guarded loader refuses the page',
     'AdBanner ignores the loader result and may push on an ineligible page',
@@ -412,9 +412,9 @@ console.log('6b) same-page consent reaches an already mounted ad');
     fail('AdBanner does not subscribe and unsubscribe from the same-page consent event');
   }
   if (!/if\s*\(\s*!consent\s*\)\s*return null/.test(bannerCode)) {
-    fail('AdBanner renders before the visitor explicitly accepts consent');
+    fail('AdBanner can render before advertising is allowed');
   }
-  console.log('   either choice notifies the current page, and an ad exists only after Accept');
+  console.log('   consent changes notify the current page, and a manual ad requires current permission');
 }
 
 /* ── 6c: the manual loader still needs a deliberate ad slot ─────────── */
@@ -422,9 +422,9 @@ console.log('6c) no global Auto Ads eligibility on non-content routes');
 {
   const bannerCode = codeOnly(banner);
   const sharedCode = codeOnly(consented + preferences);
-  const manualLoader = sharedCode.slice(sharedCode.indexOf('export function loadAdSense('), sharedCode.indexOf('function startAdSense('));
+  const manualLoader = sharedCode.slice(sharedCode.indexOf('export function loadAdSense('), sharedCode.indexOf('export function loadPublicAdPublisher('));
   const documentGuard = manualLoader.indexOf('if (!isPublicAdDocument()) return false;');
-  const consentGuard = manualLoader.indexOf('if (!getEffectiveConsent().advertising) return false;');
+  const consentGuard = manualLoader.indexOf('if (!canRequestGoogleAds()) return false;');
   const start = manualLoader.indexOf('return startAdSense()');
   if (!manualLoader.slice(0, start).includes('if (!slot?.isConnected || !slot.matches(PUBLIC_AD_SLOT)) return false;')) {
     fail('loadAdSense does not refuse pages with no explicit manual ad slot');
@@ -453,7 +453,7 @@ console.log('6c) no global Auto Ads eligibility on non-content routes');
       fail(`${name} is noindexed but still renders AdBanner`);
     }
   }
-  console.log('   the verification meta stays global, but the ad script is limited to pages with an AdBanner');
+  console.log('   manual ad requests require current permission, a public document, and an approved slot');
 }
 
 /* ── 7: every manual ad uses the real display unit ────────────────────── */

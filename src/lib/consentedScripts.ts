@@ -1,9 +1,10 @@
-import { ANALYTICS_READY, getEffectiveConsent, type ConsentPurposes } from '@/lib/consentPreferences';
+import { ANALYTICS_READY, canRequestGoogleAds, getEffectiveConsent, type ConsentPurposes } from '@/lib/consentPreferences';
 import { ALL_GAMES } from '@/data/gameRegistry';
 import { HUB_NAV } from '@/lib/sportHubNav';
 import { EDITORIAL_RAIL_ROUTES } from '@/components/ads/editorialRailRoutes';
 import { DESKTOP_RAIL_MEDIA, isPublicAdDocument } from '@/components/ads/publicAdEligibility';
 import { normalizeRoutePath } from '@/lib/routePath';
+import { prepareGooglePrivacyMessaging } from '@/lib/googlePrivacyMessaging';
 export { CONSENT_CHANGED_EVENT } from '@/lib/consentPreferences';
 
 export const ADSENSE_CLIENT = 'ca-pub-2929318086316376';
@@ -35,7 +36,7 @@ function updateGoogleConsent(purposes: ConsentPurposes): void {
     window.__DUKB_CONSENT_DEFAULTED__ = true;
   }
   window.gtag('consent', 'update', {
-    ad_storage: purposes.advertising ? 'granted' : 'denied',
+    ad_storage: purposes.advertising && canRequestGoogleAds() ? 'granted' : 'denied',
     analytics_storage: 'denied',
     ad_user_data: 'denied', ad_personalization: 'denied',
   });
@@ -68,7 +69,7 @@ const PUBLIC_AD_SLOT = [
 
 export function loadAdSense(requestedSlot?: HTMLModElement | null): boolean {
   try {
-    if (!getEffectiveConsent().advertising) return false;
+    if (!canRequestGoogleAds()) return false;
     if (!isPublicAdDocument()) return false;
     const slot = requestedSlot === undefined ? document.querySelector(PUBLIC_AD_SLOT) : requestedSlot;
     if (!slot?.isConnected || !slot.matches(PUBLIC_AD_SLOT)) return false;
@@ -79,21 +80,23 @@ export function loadAdSense(requestedSlot?: HTMLModElement | null): boolean {
 
 // The publisher can optimize an eligible page even when a manual unit cannot fit.
 export function loadPublicAdPublisher(): void {
-  if (getEffectiveConsent().advertising && isPublicAdDocument()) startAdSense();
+  prepareGooglePrivacyMessaging();
+  if (canRequestGoogleAds() && isPublicAdDocument()) startAdSense();
 }
 
 function startAdSense(): boolean {
+  prepareGooglePrivacyMessaging();
   const script = getAdSenseScript();
   if (script) {
-    if (script.hasAttribute('data-dukb-waiting-for-region') && getEffectiveConsent().advertising) {
-      updateGoogleConsent(getEffectiveConsent());
+    if (script.hasAttribute('data-dukb-waiting-for-region') && canRequestGoogleAds()) {
+      updateGoogleConsent({ ...getEffectiveConsent(), advertising: true });
       const queue = Reflect.get(window, 'adsbygoogle');
       if (queue) queue.pauseAdRequests = 0;
       delete script.dataset.dukbWaitingForRegion;
     }
     return true;
   }
-  updateGoogleConsent(getEffectiveConsent());
+  updateGoogleConsent({ ...getEffectiveConsent(), advertising: true });
   const w = window as Window & { adsbygoogle?: AdSenseQueue };
   w.adsbygoogle = w.adsbygoogle || [];
   w.adsbygoogle.requestNonPersonalizedAds = 1;
@@ -248,9 +251,9 @@ export function stopRevokedServices(revoked: ConsentPurposes, next = getEffectiv
   if (revoked.advertising) {
     document.querySelectorAll('[data-dukb-manual-ad] iframe, script[src*="adsbygoogle.js"]').forEach(el => el.remove());
     const queue = Reflect.get(window, 'adsbygoogle');
-    if (Array.isArray(queue)) {
+    if (queue && typeof queue === 'object') {
       (queue as AdSenseQueue).pauseAdRequests = 1;
-      queue.length = 0;
+      if (Array.isArray(queue)) queue.length = 0;
     }
   }
   clearPurposeCookies(revoked);

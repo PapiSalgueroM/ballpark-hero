@@ -2,18 +2,19 @@
 import { StrictMode, createElement } from 'react';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import AdBanner from '@/components/ads/AdBanner';
 import { PublicFooterAd } from '@/components/ads/PublicFooterAd';
 import { loadAdSense } from '@/lib/consentedScripts';
 import { saveConsentPreferences } from '@/lib/consentPreferences';
-import { mountPublicFooterSlot, publicAdCanonical } from './fixtures/publicAdSlot';
+import { confirmAdOptInRegion, mountPublicFooterSlot, publicAdCanonical } from './fixtures/publicAdSlot';
 import manifest from '../../public/manifest.json';
 
 const slot = () => document.querySelector('[data-public-footer-ad] ins.adsbygoogle');
 const tags = () => document.querySelectorAll('script[src*="adsbygoogle.js"]');
 const originalMedia = window.matchMedia;
 const defaultConsent = { advertising: true, analytics: false };
+beforeAll(confirmAdOptInRegion);
 
 beforeEach(() => {
   vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ ...originalMedia(query), matches: true }));
@@ -180,13 +181,47 @@ it.each(['filled', 'unfilled', 'consent during search'])('keeps Home search from
     expect(window.adsbygoogle).toHaveLength(1);
   }
   await act(async () => {
-    history.pushState({}, '', '/soccer');
-    canonical.href = 'https://douknowball.com/soccer';
+    history.pushState({}, '', '/baseball');
+    canonical.href = 'https://douknowball.com/baseball';
     window.dispatchEvent(new PopStateEvent('popstate'));
   });
   await waitFor(() => expect(slot()).toBeInTheDocument());
   expect(window.adsbygoogle).toHaveLength(2);
   expect(tags()).toHaveLength(1);
+});
+
+it.each(['/soccer', '/pro-football', '/pro-basketball'])('requests one end unit on approach to the editorial on %s', async path => {
+  history.replaceState({}, '', path);
+  publicAdCanonical();
+  let enter!: (near: boolean) => void;
+  const disconnect = vi.fn();
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback: (entries: { isIntersecting: boolean }[]) => void, options: IntersectionObserverInit) {
+      expect(options.rootMargin).toBe('300px 0px');
+      enter = near => callback([{ isIntersecting: near }]);
+    }
+    observe() {}
+    disconnect = disconnect;
+  });
+  try {
+    render(<BrowserRouter><PublicFooterAd afterHubContent /><footer /><PublicFooterAd /></BrowserRouter>);
+    expect(document.querySelectorAll('[data-public-footer-ad]')).toHaveLength(1);
+    expect(document.querySelector('[data-hub-post-content-ad]')?.nextElementSibling?.tagName).toBe('FOOTER');
+    act(() => { tags()[0].dispatchEvent(new Event('load')); enter(false); });
+    expect(slot()).toBeNull();
+    expect(window.adsbygoogle).toHaveLength(0);
+    act(() => enter(true));
+    expect(slot()).toBeInTheDocument();
+    expect(window.adsbygoogle).toHaveLength(1);
+    await act(async () => { slot()!.setAttribute('data-ad-status', 'unfilled'); });
+    expect(slot()).toBeNull();
+    expect(document.querySelector('[data-hub-post-content-ad]')).toBeEmptyDOMElement();
+    act(() => enter(true));
+    expect(disconnect).toHaveBeenCalled();
+    expect(window.adsbygoogle).toHaveLength(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it('keeps a slow-loading unit and a delayed fill, then labels it once', async () => {

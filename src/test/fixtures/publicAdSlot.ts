@@ -1,3 +1,11 @@
+import { vi } from 'vitest';
+
+export async function confirmAdOptInRegion() {
+  const { resolveAdvertisingRegion } = await import('@/lib/advertisingRegion');
+  const trace = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('h=douknowball.com\nloc=CA\n', { headers: { 'content-type': 'text/plain' } }));
+  try { await resolveAdvertisingRegion(); } finally { trace.mockRestore(); }
+}
+
 export function publicAdCanonical(path = location.pathname) {
   const canonical = document.createElement('link');
   canonical.rel = 'canonical';

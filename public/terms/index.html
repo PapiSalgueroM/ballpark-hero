@@ -3,6 +3,17 @@
 <head>
 
     
+    <script data-dukb-host-analytics-default="">
+      // Lovable reads Consent Mode before the app mounts. Queue its default without loading a tag.
+      (function () {
+        window.dataLayer = window.dataLayer || [];
+        function gtag() {
+          window.__DUKB_HOST_ANALYTICS_DEFAULT__ = arguments;
+          window.dataLayer.push(arguments);
+        }
+        gtag('consent', 'default', { analytics_storage: 'denied' });
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Round 90: index.html must never be cached. The hashed asset files
          under /assets are immutable and still cache normally; only this
@@ -238,6 +249,27 @@
        moment the app appears. The cap on the copy stays so the document
        cannot scroll during the wait. -->
   
+  <script data-dukb-home-boot="">
+    (function () {
+      var page = document.documentElement;
+      page.classList.add('dukb-js');
+      if (location.pathname !== '/' || window.__DUKB_PRERENDER__) return;
+
+      function revealGuide() {
+        window.clearTimeout(deadline);
+        window.removeEventListener('error', onEntryError, true);
+        if (document.getElementById('dukb-boot')) page.classList.add('dukb-home-boot-failed');
+      }
+
+      function onEntryError(event) {
+        if (event.target === document.querySelector('script[type="module"][src]')) revealGuide();
+      }
+
+      // Entry errors and a stalled mount both leave the original guide available.
+      var deadline = window.setTimeout(revealGuide, 12000);
+      window.addEventListener('error', onEntryError, true);
+    })();
+  </script>
   <noscript></noscript>
   
   
@@ -252,7 +284,7 @@
 <div id="dukb-boot" aria-hidden="true"><img src="/logo-mark.svg" alt="" width="72" height="72" decoding="async"></div>
 <div id="dukb-snapshot">
 <h1>Terms of Service</h1>
-<p>Last updated: November 26, 2026</p>
+<p>Last updated: December 1, 2026</p>
 <h2>1. Acceptance of Terms</h2>
 <p>By accessing or using DoUKnowBall ("the Site"), you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use the Site. The Site is owned and operated by an individual doing business as DoUKnowBall ("we", "us", "the operator").</p>
 <h2>2. Description of Service</h2>
@@ -266,7 +298,7 @@
 <p>You agree to provide accurate information when creating an account and not to create an account using someone else's identity or a name that is offensive or impersonates another person or brand. We may suspend or remove an account that violates these Terms.</p>
 <p>See our <a href="/privacy">Privacy Policy</a> for details on what account data we collect and how to request its deletion.</p>
 <h2>5. Advertising</h2>
-<p>Advertising can help cover hosting costs and keep the Site free. The Site is set up to request Google AdSense ads in non-personalized mode. Google's advertising script loads on pages with an ad slot when you turn on Advertising in Cookie choices. Google Analytics has a separate opt-in for measuring public page views. Advertising stays off if your browser exposes a Global Privacy Control signal to the site. You can leave optional purposes off and still play. See our <a href="/privacy">Privacy Policy</a> for the full advertising disclosure and how to change your choices.</p>
+<p>Advertising can help cover hosting costs and keep the Site free. The Site is set up to request Google AdSense ads in non-personalized mode. Eligible public pages can request ads when Advertising is on under your regional settings or your saved choice. Google Analytics measures public page views. It starts on for a confirmed US visit with no saved analytics choice. Elsewhere it requires your opt-in. You can turn it off in Cookie choices. A Global Privacy Control signal keeps Advertising and Google Analytics off. You can leave optional purposes off and still play. See our <a href="/privacy">Privacy Policy</a> for the full advertising disclosure and how to change your choices.</p>
 <h2>6. Intellectual Property &amp; Trademarks</h2>
 <p>The operator claims rights in DoUKnowBall's original contributions only to the extent those rights exist under applicable law. Third-party content, software and other materials remain subject to their owners' rights and applicable licenses. AI assistance does not itself establish copyright ownership or permission to use someone else's material.</p>
 <p>Third-party trademarks and other protected material remain subject to their owners' rights. Player names, team and league names, and factual records are referenced for identification and commentary. These references do not imply endorsement or transfer any rights to us or to you.</p>
@@ -299,7 +331,10 @@
 <h2>15. Contact</h2>
 <p>If you have any questions about these Terms of Service or need to reach us for legal inquiries, please contact us at <a href="mailto:douknowball1@gmail.com">douknowball1@gmail.com</a>.</p>
 <div data-site-chrome>
-<p>All team names, competition names, logos and trademarks are property of their respective owners. DoUKnowBall is an independent fan project and is not affiliated with, endorsed by or sponsored by the NFL, NBA, UFC, NHL, MLB, FIFA, UEFA, the Premier League, the English Football League, LaLiga, Serie A, the Bundesliga, Ligue 1, the Eredivisie, MLS, the Saudi Pro League, the IOC, the NCAA, F1, the PGA Tour, NASCAR, the ATP or the WTA. Player names and statistics are used for identification and commentary only. © 2026 DoUKnowBall</p>
+<a href="/about">About</a>
+<a href="/contact">Contact</a>
+<a href="/privacy">Privacy Policy</a>
+<a href="/terms">Terms of Service</a>
 <a href="/soccer">Soccer</a>
 <a href="/pro-basketball">NBA</a>
 <a href="/hockey">NHL</a>
@@ -307,16 +342,13 @@
 <a href="/baseball">MLB</a>
 <a href="/college">College</a>
 <a href="/search">Search Games</a>
-<a href="/about">About</a>
-<a href="/contact">Contact</a>
-<a href="/whats-new">What's New</a>
 <a href="/records">Record Books</a>
+<a href="/whats-new">What's New</a>
 <a href="/leaderboard">Leaderboard</a>
-<a href="/privacy">Privacy Policy</a>
 <a href="/cookie-policy">Cookie Policy</a>
-<a href="/terms">Terms of Service</a>
 <a href="/accessibility">Accessibility</a>
-<p>Ads help keep DoUKnowBall free. Google Analytics helps us see which pages people visit. You choose each separately and can still play if you reject both. We ask again in 180 days. <a href="/privacy">Learn more</a></p>
+<p>All team names, competition names, logos and trademarks are property of their respective owners. DoUKnowBall is an independent fan project and is not affiliated with, endorsed by or sponsored by the NFL, NBA, UFC, NHL, MLB, FIFA, UEFA, the Premier League, the English Football League, LaLiga, Serie A, the Bundesliga, Ligue 1, the Eredivisie, MLS, the Saudi Pro League, the IOC, the NCAA, F1, the PGA Tour, NASCAR, the ATP or the WTA. Player names and statistics are used for identification and commentary only. © 2026 DoUKnowBall</p>
+<p>Ads help keep the games free. Choose whether Google AdSense may use cookies for non-personalized ads. Google Analytics measures page visits. You can play with either or both off. Where we ask first, advertising permission lasts 30 days and we remember a refusal for 180 days. Google Analytics has its own 180-day choice. <a href="/privacy">Learn more</a></p>
 </div>
 </div>
 </div>

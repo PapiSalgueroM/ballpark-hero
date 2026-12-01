@@ -7,19 +7,28 @@ const countries = new Set(('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA B
   'NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ ' +
   'TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW').split(' '));
 
-export function allowsRegionalAds(trace: string, host: string): boolean {
+type AdvertisingRegion = 'pending' | 'europe' | 'us' | 'outside' | 'opt-in' | 'unknown';
+function classifyTrace(trace: string, host: string): Exclude<AdvertisingRegion, 'pending'> {
   const codes = [...trace.matchAll(/^loc=([^\r\n]*)$/gm)];
   const hosts = [...trace.matchAll(/^h=([^\r\n]*)$/gm)];
-  return hosts.length === 1 && hosts[0][1] === host && codes.length === 1 &&
-    countries.has(codes[0][1]) && !optInCountries.has(codes[0][1]);
+  if (hosts.length !== 1 || hosts[0][1] !== host || codes.length !== 1 || !countries.has(codes[0][1])) return 'unknown';
+  const country = codes[0][1];
+  if (optInCountries.has(country)) return 'europe';
+  if (country === 'US') return 'us';
+  return country === 'AU' ? 'outside' : 'opt-in';
 }
 
-let outside = false;
-let settled = false;
-let lookup: Promise<void> | undefined;
-export const hasRegionalAdDefault = () => outside;
+const permitsRegionalAds = (region: AdvertisingRegion) => region === 'us' || region === 'outside';
+export function allowsRegionalAds(trace: string, host: string): boolean {
+  return permitsRegionalAds(classifyTrace(trace, host));
+}
 
-export const regionalLookupPending = () => !settled && location.origin === 'https://douknowball.com' && !Reflect.get(window, '__DUKB_PRERENDER__');
+let region: AdvertisingRegion = 'pending';
+let lookup: Promise<void> | undefined;
+export const hasRegionalAdDefault = () => permitsRegionalAds(region);
+export const hasRegionalAnalyticsDefault = () => region === 'us';
+export const regionalLookupPending = () => region === 'pending' && typeof window !== 'undefined' && location.origin === 'https://douknowball.com' && !Reflect.get(window, '__DUKB_PRERENDER__');
+export const getAdvertisingRegion = (): AdvertisingRegion => region === 'pending' && !regionalLookupPending() ? 'unknown' : region;
 
 export function resolveAdvertisingRegion(): Promise<void> {
   if (lookup) return lookup;
@@ -32,10 +41,14 @@ export function resolveAdvertisingRegion(): Promise<void> {
         cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal: controller.signal,
       });
       if (response.ok && response.headers.get('content-type')?.startsWith('text/plain')) {
-        outside = allowsRegionalAds(await response.text(), location.hostname);
+        region = classifyTrace(await response.text(), location.hostname);
       }
     } catch { /* Without a confirmed region the site asks first. */ }
-    finally { settled = true; window.clearTimeout(timeout); }
+    finally {
+      if (region === 'pending') region = 'unknown';
+      window.clearTimeout(timeout);
+      window.dispatchEvent(new Event('dukb-ad-region-ready'));
+    }
   })();
   return lookup;
 }

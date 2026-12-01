@@ -24,7 +24,7 @@ export async function guardedAdBrowser() {
   const proxy = createServer(socket => socket.destroy());
   await new Promise(resolve => proxy.listen(0, '127.0.0.1', resolve));
   try {
-    const browser = await chromium.launch({ proxy: { server: 'http://127.0.0.1:' + proxy.address().port },
+    const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, proxy: { server: 'http://127.0.0.1:' + proxy.address().port },
       args: ['--disable-quic', '--disable-background-networking', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp'] });
     return { browser, async close() { try { await browser.close(); } finally { await new Promise(resolve => proxy.close(resolve)); } } };
   } catch (error) { proxy.close(); throw error; }

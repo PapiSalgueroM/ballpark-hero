@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { getEffectiveConsent } from '@/lib/consentPreferences';
+import { getEffectiveConsent, mayUseRegionalDefault } from '@/lib/consentPreferences';
+import { getAdvertisingRegion } from '@/lib/advertisingRegion';
 
 interface GooglePrivacyWindow extends Window {
   googlefc?: {
@@ -15,13 +16,14 @@ export function GoogleAdConsentReview() {
   const [available, setAvailable] = useState(false);
   const [failed, setFailed] = useState(false);
   const provider = window as GooglePrivacyWindow;
+  const canReview = () => getEffectiveConsent().advertising || (getAdvertisingRegion() === 'europe' && mayUseRegionalDefault());
 
   useEffect(() => {
     const queue = provider.googlefc?.callbackQueue;
-    if (typeof queue?.push !== 'function' || !getEffectiveConsent().advertising) return;
+    if (typeof queue?.push !== 'function' || !canReview()) return;
     let open = true;
     const check = () => {
-      if (!open || !getEffectiveConsent().advertising || typeof provider.googlefc?.showRevocationMessage !== 'function'
+      if (!open || !canReview() || typeof provider.googlefc?.showRevocationMessage !== 'function'
         || typeof provider.__tcfapi !== 'function') return;
       // The TCF ping reports applicability without reading a consent string.
       try {
@@ -38,7 +40,7 @@ export function GoogleAdConsentReview() {
   if (!available) return null;
   if (failed) return <p role="status">Google’s consent settings could not open. You can still turn off Advertising here.</p>;
   return <button type="button" className="min-h-11 text-left underline hover:text-foreground" onClick={() => {
-    if (!getEffectiveConsent().advertising) return;
+    if (!canReview()) return;
     try {
       if (typeof provider.googlefc?.showRevocationMessage === 'function') provider.googlefc.showRevocationMessage();
       else setFailed(true);

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { chromium } from './lib/playwrightLoader.mjs';
+import { approachHubAd, footerClearance } from './lib/hubEndAdCheck.mjs';
 
 const published = process.argv.includes('--published');
 const origin = new URL(published ? 'https://douknowball.com' : process.env.BASE ?? 'http://127.0.0.1:4173');
@@ -62,6 +63,7 @@ async function open(page, path) {
 }
 
 async function requested(page, previous = 0) {
+  await approachHubAd(page);
   await page.waitForFunction(() => document.querySelector('[data-public-footer-ad] ins.adsbygoogle') && window.__fixturePublisherLoads === 1);
   if (page.viewportSize().width >= 1280 && await page.locator('[data-playable-route]').count()) {
     // A game can fetch its guide after its footer mounts. Slow or unavailable
@@ -169,7 +171,8 @@ async function layout(page, path, width) {
   }
   const footer = filled.modules.find(ad => ad.role === 'footer');
   assert.equal(footer.status, 'filled');
-  assert(footer.top >= filled.footer.bottom + 149, 'Footer clearance ' + (footer.top - filled.footer.bottom));
+  const gap = await footerClearance(page);
+  assert(gap >= 149, 'Footer clearance ' + gap);
   assert(Math.abs(footer.left - (filled.viewport - footer.right)) <= 2, 'Footer banner is off center');
   if (desktop) {
     const left = filled.center.left, right = filled.viewport - filled.center.right;
@@ -199,7 +202,7 @@ async function layout(page, path, width) {
   console.log(JSON.stringify({ path, width, publisherRequests: 1, requested: count, fixtureFilled: count,
     leftEdgeWidth: desktop ? filled.tracks[0].width : null, rightEdgeWidth: desktop ? filled.tracks[1].width : null,
     gameControlGap: filled.projectedControlGap, boundedGame: filled.boundedGame, loadingGame: filled.loadingGame, mainShift: filled.main.top - pending.main.top,
-    footerGap: Math.round(footer.top - filled.footer.bottom) }));
+    footerGap: Math.round(gap) }));
 }
 
 async function skipped(path, advertising, gpc = false) {

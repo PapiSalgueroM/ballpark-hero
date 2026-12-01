@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+
+// Test the three approved moves independently of the application's route selection.
+const hubs = ['/soccer', '/pro-basketball', '/pro-football'];
+export async function approachHubAd(page, baseline = false) {
+  if (baseline || !hubs.includes(new URL(page.url()).pathname.replace(/\/$/, ''))) return;
+  const host = page.locator('[data-hub-post-content-ad]');
+  await host.waitFor({ state: 'attached' });
+  assert.equal(await page.locator('[data-public-footer-ad]').count(), 1, 'Duplicate end placement');
+  const geometry = await host.evaluate(el => ({
+    top: el.getBoundingClientRect().top,
+    boundary: innerHeight + 300,
+    afterContent: !!(document.querySelector('main [data-seo-content]')?.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING),
+    beforeFooter: !!(el.compareDocumentPosition(document.querySelector('footer[data-site-chrome]')) & Node.DOCUMENT_POSITION_FOLLOWING),
+    hasSlot: !!el.querySelector('ins.adsbygoogle'),
+  }));
+  assert(geometry.afterContent && geometry.beforeFooter, 'Expected hub editorial, ad, then footer');
+  if (geometry.top > geometry.boundary) assert(!geometry.hasSlot, 'Off-screen hub unit requested early');
+  const scrollY = await page.evaluate(() => window.scrollY);
+  await host.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await host.locator('ins.adsbygoogle').waitFor({ state: 'attached' });
+  await page.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), scrollY);
+}
+
+export async function footerClearance(page) {
+  return page.locator('[data-public-footer-ad] ins').evaluate(el => {
+    const ad = el.getBoundingClientRect();
+    const footer = document.querySelector('footer[data-site-chrome]').getBoundingClientRect();
+    return el.closest('[data-hub-post-content-ad]') ? footer.top - ad.bottom : ad.top - footer.bottom;
+  });
+}

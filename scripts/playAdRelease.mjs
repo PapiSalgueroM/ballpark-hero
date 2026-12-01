@@ -8,6 +8,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { answerConsent } from './lib/answerConsent.mjs';
+import { approachHubAd, footerClearance } from './lib/hubEndAdCheck.mjs';
 import { guardedAdBrowser, isSiteAsset, soccerCareerReplaySave, staticReply } from './lib/playwrightAdReplay.mjs';
 
 const published = process.argv.includes('--published');
@@ -459,6 +460,7 @@ async function homeSearch(width, acceptDuringSearch) {
     }
     await page.locator('#root a[href="/soccer"]:visible').first().click();
     await page.waitForURL(url => url.pathname === '/soccer');
+    await approachHubAd(page, process.argv.includes('--baseline'));
     await expectInventory(before[1]);
     assert.deepEqual(evidence.errors, []);
     console.log(JSON.stringify({ width, acceptDuringSearch, homeRequests: before[1], requestsAfterTwoSearches: before[1], destinationRequests: evidence.creatives.length - before[1] }));
@@ -491,6 +493,7 @@ async function ranked() {
           try {
             await open(page, path);
             if (path === '/career') await page.getByRole('button', { name: /for career row/ }).first().waitFor({ state: 'attached' });
+            await approachHubAd(page, process.argv.includes('--baseline'));
             await page.locator('[data-public-footer-ad] ins[data-ad-status="filled"]').waitFor();
             await page.waitForTimeout(900);
             const roles = await page.locator(slots).evaluateAll(els => els.map(el => {
@@ -512,8 +515,7 @@ async function ranked() {
             const samples = await distances(page);
             await page.locator('[data-public-footer-ad] ins').evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
             samples.push(...await distances(page));
-            const footerGap = await page.evaluate(() => document.querySelector('[data-public-footer-ad] ins').getBoundingClientRect().top -
-              document.querySelector('footer[data-site-chrome]').getBoundingClientRect().bottom);
+            const footerGap = await footerClearance(page);
             assert(footerGap >= 149.5, 'Footer clearance ' + footerGap);
             if (playable || !process.argv.includes('--baseline')) assert(samples.every(s => s.px === null || s.px >= 149.5), 'Control clearance ' + JSON.stringify(samples));
             assert.deepEqual([...new Set(samples.map(sample => sample.role))].sort(), roles, 'A placement was never in view');

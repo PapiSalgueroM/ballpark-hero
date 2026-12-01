@@ -1,0 +1,137 @@
+// @vitest-environment-options {"url":"https://douknowball.com/"}
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { BrowserRouter } from 'react-router-dom';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { publicAdCanonical } from './fixtures/publicAdSlot';
+
+const key = 'cookie-consent-v2';
+const publisher = () => document.querySelector('script[src*="adsbygoogle.js"]');
+const messaging = () => document.querySelector<HTMLScriptElement>('script[data-dukb-privacy-messaging]');
+const record = (advertising: boolean) => JSON.stringify({ version: 2, advertising, analytics: false, updatedAt: Date.now(), advertisingConfirmedAt: Date.now() });
+// Synthetic TCData only. No live user record or provider traffic is used in tests.
+const active = {
+  gdprApplies: true, cmpId: 300, cmpStatus: 'loaded', eventStatus: 'tcloaded', isServiceSpecific: true,
+  tcString: 'C' + 'A'.repeat(48), purpose: { consents: { 1: true }, legitimateInterests: { 2: true, 7: true, 9: true, 10: true } },
+  vendor: { consents: { 755: true }, legitimateInterests: { 755: true } },
+};
+beforeEach(() => {
+  vi.resetModules();
+  history.replaceState({}, '', '/');
+  publicAdCanonical('/');
+  vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+    matches: true, media: query, onchange: null, addListener: vi.fn(), removeListener: vi.fn(),
+    addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
+  }));
+});
+afterEach(() => {
+  cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear();
+  document.head.innerHTML = ''; document.body.innerHTML = '';
+  for (const name of ['googlefc', 'adsbygoogle', 'gtag', 'dataLayer', 'dukbGaLayer']) Reflect.deleteProperty(window, name);
+  Reflect.deleteProperty(navigator, 'globalPrivacyControl');
+});
+
+async function visit(country: string) {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('h=douknowball.com\nloc=' + country, { headers: { 'content-type': 'text/plain' } })));
+  const { CookieConsent } = await import('@/components/CookieConsent');
+  const { PublicFooterAd } = await import('@/components/ads/PublicFooterAd');
+  await act(async () => { render(<BrowserRouter><CookieConsent /><PublicFooterAd /></BrowserRouter>); });
+  return import('@/lib/consentPreferences');
+}
+
+it.each(['DE', 'GB', 'CH'])('holds manual and automatic ads in %s through readiness, denial and withdrawal', async country => {
+  let tc!: (data: object | null, success: boolean) => void;
+  const api = vi.fn((command, _version, callback) => { if (command === 'addEventListener') tc = callback; });
+  const consent = await visit(country);
+  expect(messaging()?.src).toBe('https://fundingchoicesmessages.google.com/i/pub-2929318086316376?ers=1');
+  expect(document.querySelector('iframe[name="googlefcPresent"]')).not.toBeNull();
+  expect(publisher()).toBeNull();
+  const provider = Reflect.get(window, 'googlefc');
+  provider.MessageTypeEnum = { AD_BLOCKING: 4 };
+  const proceed = vi.fn();
+  provider.controlledMessagingFunction({ proceed });
+  expect(proceed).toHaveBeenCalledWith(false, [4]);
+  vi.stubGlobal('__tcfapi', api);
+  act(() => provider.callbackQueue[0].CONSENT_API_READY());
+  expect(api).toHaveBeenCalledWith('addEventListener', 2, expect.any(Function));
+  for (const data of [
+    null, { ...active, cmpId: 42 }, { ...active, isServiceSpecific: false }, { ...active, gdprApplies: false },
+    { ...active, eventStatus: 'cmpuishown' }, { ...active, cmpStatus: 'stub' }, { ...active, tcString: 'invalid' },
+    { ...active, purpose: { consents: {}, legitimateInterests: active.purpose.legitimateInterests } },
+    { ...active, vendor: { consents: {}, legitimateInterests: { 755: true } } },
+    { ...active, publisher: { restrictions: { 7: { 755: 0 } } } }, { ...active, publisher: { restrictions: { 9: { 755: 1 } } } },
+  ]) {
+    act(() => tc(data, true)); expect(consent.canRequestGoogleAds()).toBe(false); expect(publisher()).toBeNull();
+  }
+  act(() => tc(active, false)); expect(publisher()).toBeNull();
+  act(() => tc(active, true)); expect(publisher()).not.toBeNull();
+  expect(document.querySelectorAll('script[data-dukb-privacy-messaging]')).toHaveLength(1);
+  expect(localStorage.getItem(key)).toBeNull();
+  act(() => tc({ ...active, eventStatus: 'useractioncomplete', vendor: { consents: {} } }, true));
+  expect(consent.canRequestGoogleAds()).toBe(false); expect(publisher()).toBeNull();
+  expect(document.querySelector('[data-dukb-manual-ad]')).toBeNull();
+  expect(Reflect.get(window, 'adsbygoogle').pauseAdRequests).toBe(1);
+});
+
+it.each(['GPC', 'denial', 'unknown', 'private page'])('keeps ad and messaging tags absent for %s', async condition => {
+  if (condition === 'GPC') Object.defineProperty(navigator, 'globalPrivacyControl', { configurable: true, value: true });
+  if (condition === 'denial' || condition === 'unknown') localStorage.setItem(key, record(condition === 'unknown'));
+  if (condition === 'private page') history.replaceState({}, '', '/?access_token=qa');
+  await visit(condition === 'unknown' ? 'XX' : 'DE');
+  expect(publisher()).toBeNull(); expect(messaging()).toBeNull();
+});
+
+it('accepts a site grant in confirmed Canada while holding the regional default off', async () => {
+  const consent = await visit('CA');
+  expect(publisher()).toBeNull(); expect(messaging()).toBeNull();
+  act(() => consent.saveAdvertisingChoice(true));
+  expect(publisher()).not.toBeNull(); expect(messaging()).not.toBeNull();
+});
+
+it('keeps a regional analytics default separate when saving only an advertising edit', async () => {
+  const consent = await visit('US');
+  act(() => consent.openConsentChoices());
+  expect(screen.getByRole('checkbox', { name: 'Google Analytics' })).toBeChecked();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Advertising' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save choices' }));
+  expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({ advertising: false, analytics: false, useAnalyticsDefault: true });
+  expect(publisher()).toBeNull();
+});
+
+it.each(['analytics only', 'withdraw advertising'])('preserves a Google-only European decision through a site settings edit: %s', async edit => {
+  const consent = await visit('DE');
+  let answer!: (data: typeof active, success: boolean) => void;
+  vi.stubGlobal('__tcfapi', (_command: string, _version: number, callback: typeof answer) => { answer = callback; });
+  const provider = Reflect.get(window, 'googlefc');
+  act(() => provider.callbackQueue[0].CONSENT_API_READY());
+  act(() => answer(active, true));
+  const tag = publisher();
+  expect(tag).not.toBeNull();
+  expect(localStorage.getItem(key)).toBeNull();
+  expect(consent.getEffectiveConsent().advertising).toBe(false);
+  act(() => consent.openConsentChoices());
+  const ad = screen.getByRole('checkbox', { name: 'Advertising' });
+  expect(ad).toBeChecked();
+  const frame = document.createElement('iframe');
+  document.querySelector('[data-dukb-manual-ad]')!.appendChild(frame);
+  document.cookie = '__gads=qa; path=/';
+  fireEvent.click(edit === 'analytics only' ? screen.getByRole('checkbox', { name: 'Google Analytics' }) : ad);
+  fireEvent.click(screen.getByRole('button', { name: 'Save choices' }));
+  if (edit === 'analytics only') {
+    expect(consent.canRequestGoogleAds()).toBe(true);
+    const saved = JSON.parse(localStorage.getItem(key)!);
+    expect(saved).toMatchObject({ advertising: false, analytics: true, useEuropeanAdConsent: true });
+    expect(saved.advertisingConfirmedAt).toBeUndefined();
+    expect(publisher()).toBe(tag); expect(frame.isConnected).toBe(true);
+    document.cookie = '__gads=; Max-Age=0; path=/';
+    cleanup();
+    vi.resetModules();
+    const nextVisit = await visit('CA');
+    expect(nextVisit.getEffectiveConsent().analytics).toBe(true);
+    expect(nextVisit.canRequestGoogleAds()).toBe(false);
+  } else {
+    expect(consent.canRequestGoogleAds()).toBe(false);
+    expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({ advertising: false, analytics: false });
+    expect(publisher()).toBeNull(); expect(frame.isConnected).toBe(false);
+    expect(document.cookie).not.toContain('__gads='); expect(Reflect.get(window, 'adsbygoogle').pauseAdRequests).toBe(1);
+  }
+});
