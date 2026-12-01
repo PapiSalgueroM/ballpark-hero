@@ -94,16 +94,22 @@ assert(domestic.every(player => player.generated), 'CSL opening squads are expli
 const peers = market.filter(player => !player.generated && !clubs.includes(player.club));
 const median = values => values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
 const priceRatios = [];
+const higherRatedRatios = [];
 for (const player of domestic) {
   const comparable = peers.filter(peer => peer.rating === player.rating && Math.abs(peer.age - player.age) <= 1);
   if (comparable.length >= 5) {
-    const listed = control === 'price' ? player.price * 10 : player.price;
-    priceRatios.push(listed / median(comparable.map(peer => peer.price)));
+    const listed = control === 'price' && player.rating >= 72 ? player.price * 10 : player.price;
+    const ratio = listed / median(comparable.map(peer => peer.price));
+    priceRatios.push(ratio);
+    if (player.rating >= 72) higherRatedRatios.push(ratio);
   }
 }
 assert(priceRatios.length > domestic.length / 2, 'match a majority of the domestic market to age and rating peers');
 const medianRatio = median(priceRatios);
 assert(medianRatio > 0.5 && medianRatio < 2, `domestic median asking price is ${medianRatio.toFixed(2)}x comparable players`);
+assert(higherRatedRatios.length >= 5, 'include the higher-rated domestic players from the feedback');
+const higherMedian = median(higherRatedRatios);
+assert(higherMedian > 0.5 && higherMedian < 2, `higher-rated median asking price is ${higherMedian.toFixed(2)}x comparable players`);
 const target = domestic.filter(player => player.rating >= 70 && player.price < career.budget / 2)
   .sort((a, b) => b.rating - a.rating)[0];
 assert(target, 'the opening budget can cover a 70+ domestic player with room to spare');
@@ -112,7 +118,7 @@ assert(signed, 'complete the domestic signing under the normal transfer rules');
 const arrival = signed.squad.find(player => player.worldRosterKey === target.worldRosterKey);
 assert(arrival?.generated && arrival.wage > 0 && arrival.value === target.value);
 assert.equal(signed.budget, Math.round((career.budget - target.price) * 10) / 10);
-console.log(`Domestic market: ${priceRatios.length} age/rating matches, median ${medianRatio.toFixed(2)}x peers. Signed generated ${target.name} for £${target.price}m from £${career.budget}m.`);
+console.log(`Domestic market: ${priceRatios.length} age/rating matches, median ${medianRatio.toFixed(2)}x peers. For ${higherRatedRatios.length} rated 72+, median ${higherMedian.toFixed(2)}x. Signed generated ${target.name} for £${target.price}m from £${career.budget}m.`);
 
 const fixtureIds = new Set();
 for (let round = 0; round < 30; round++) {
