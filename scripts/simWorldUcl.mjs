@@ -136,6 +136,8 @@ const EDITS = {
    line asserted to stand exactly once), each turning its own section's sentence red. */
 const CM = 'src/lib/clubManager.ts';
 const CAL = 'src/lib/clubManagerCalendar.ts';
+const WATCH_ROLLOVER = 'openWorldUcl(state, worldUclField(state, tables, watchHolder, watchUelHolder), watchHolder);';
+const MANAGED_ROLLOVER = '    if (!openManagedUcl(state, field, watchHolder)) ' + WATCH_ROLLOVER;
 Object.assign(CONTROLS, {
   dropnight: [1, /^1 fixtures: /, /^1 (fixtures|table|knockout|tie|winner|group): /],
   field32: [1, /^1 no competition: .*\(now/, /^1 no competition: /],
@@ -174,7 +176,7 @@ const CAREER_EDITS = {
     /* Round 1509: the start opens the Champions League only when my club is not in it, then the Europa League. */
     { file: CM, from: '  if (!state.uclGroup) {\n    try {\n      openWorldUcl(', to: '  if (true) {\n    try {\n      openWorldUcl(' },
     /* Round 1509: the open is keyed (openWorldComp); the Champions League's guard is the comp's own. */
-    { file: CM, from: "  if ((comp === 'ucl' && state.uclGroup) || !field) return;", to: '  if (!field) return;' },
+    { file: CM, from: "  if (comp === 'ucl' && state.uclGroup && !plays) return;", to: '' },
   ],
   form: [{ file: CM, from: '  memo.set(key, out);\n  return out;\n}', to: '  for (const n of out.nights) for (const fx of n.fixtures) if (fx.hg !== undefined) noteForm(state, fx.home, fx.away, fx.hg, fx.ag as number);\n  memo.set(key, out);\n  return out;\n}' }],
   ahead: [{ file: CM, from: '  else while (n < places.length && state.week > places[n].at) n += 1;', to: '  else while (n < places.length && state.week >= places[n].at) n += 1;' }],
@@ -188,7 +190,7 @@ const CAREER_EDITS = {
   /* Release BV (review cm-bv F1): the next season's field, when the holder already had a league place, loses its
      last club for the next in line, so the field changes its clubs at the very rollover where the careers part. */
   holderin: [{ file: CM, from: '  return uclFieldFromTables(tables, uclHolderOf(career), undefined, undefined, uelHolderOf(career));', to: '  { const h = uclHolderOf(career), g = uclFieldFromTables(tables, h, UCL_FIELD_SIZE + 1, undefined, uelHolderOf(career)); return h && uclDirectQualifiersFromTables(tables).includes(h) && g.length > UCL_FIELD_SIZE ? [...g.slice(0, UCL_FIELD_SIZE - 1), g[UCL_FIELD_SIZE]] : g.slice(0, UCL_FIELD_SIZE); }' }],
-  keep: [{ file: CM, from: '    openWorldUcl(state, worldUclField(state, tables, watchHolder, watchUelHolder), watchHolder);', to: '    openWorldUcl(state, worldUclField(state, tables, watchHolder, watchUelHolder), watchHolder);\n    (state as unknown as Record<string, unknown>).worldCompsKept = career.worldComps;' }],
+  keep: [{ file: CM, from: MANAGED_ROLLOVER, to: MANAGED_ROLLOVER + '\n    (state as unknown as Record<string, unknown>).worldCompsKept = career.worldComps;' }],
 };
 /* The review of 2026-10-17 (results-g/review-run-1502.md and review-read-1502.md): each mutation it showed every
    section green under, now a control of the check that answers it. */
@@ -225,7 +227,7 @@ Object.assign(CONTROLS, {
 Object.assign(CAREER_EDITS, {
   mdearly: [{ file: CM, from: '      put(night, i < 0 ? prev.at : i, i < 0 ? prev.round : roundOf(i), i >= 0);', to: '      put(night, i < 0 ? prev.at : i - 1, i < 0 ? prev.round : roundOf(i), i >= 0);' }],
   markearly: [{ file: CM, from: '      put(night, r < rounds ? blockEnd(r) : cal.length - 1, r, false);\n      return;', to: '      put(night, r < rounds ? leagueAt[r] : cal.length - 1, r, false);\n      return;' }],
-  carryentrant: [{ file: CM, from: ' && slice.s === joined.season && !names.some(c => slice.clubs.includes(c))) {', to: ' && slice.s === joined.season) {' }],
+  carryentrant: [{ file: CM, from: ' && slice.s === joined.season && (!!slice.me || !names.some(c => slice.clubs.includes(c)))) {', to: ' && slice.s === joined.season) {' }],
   nofall: [{ file: CM, from: FALL_LINE, to: `    if (slice && slice.s === career.season) return;\n${FALL_LINE}` }],
   swaphome: [{ file: CM, from: BIND_LINE, to: BIND_LINE.replace('simScore(strH, strA, 0.2', 'simScore(strA, strH, 0.2') }],
   edgeswap: [{ file: CM, from: BIND_LINE, to: BIND_LINE.replace('0.2, -0.08, scale', '-0.08, 0.2, scale') }],
@@ -236,8 +238,8 @@ Object.assign(CAREER_EDITS, {
   /* Release BK triage: Round 1509 opens the Europa League off the same tables with a copy of this line, so it stood
      twice and the control could not run (rBK-rgBJc wu-ctl-a). The edit now takes in the Champions League's open
      below it, which is the one this control always meant; the Europa League's copy is left as it is. */
-  nocustomexit: [{ file: CM, from: '    const tables = moving && watchTables ? watchTables.map(t => ({ ...t, clubs: customExitUclField(career, t.clubs) })) : watchTables;\n    openWorldUcl(state, worldUclField(', to: '    const tables = watchTables;\n    openWorldUcl(state, worldUclField(' }],
-  savedbytes: [{ file: CM, from: '      localStorage.setItem(SAVE_KEY, JSON.stringify(full));\n', to: '      localStorage.setItem(SAVE_KEY, JSON.stringify(full.worldComps?.uel ? { ...full, matchRules: 1 } : full));\n' }],
+  nocustomexit: [{ file: CM, from: '    const tables = moving && watchTables ? watchTables.map(t => ({ ...t, clubs: customExitUclField(career, t.clubs) })) : watchTables;\n    const field = tables && state.uclGroup', to: '    const tables = watchTables;\n    const field = tables && state.uclGroup' }],
+  savedbytes: [{ file: CM, from: 'try { plain = JSON.stringify(full); } catch { return false; }', to: 'try { plain = JSON.stringify(full.worldComps?.uel ? { ...full, matchRules: 1 } : full); } catch { return false; }' }],
 });
 if (CONTROL && !Object.hasOwn(CONTROLS, CONTROL)) cannot(`unknown control ${CONTROL}`);
 const runs = n => (CONTROL ? CONTROLS[CONTROL][0] === n : ONLY.length === 0 || ONLY.includes(n));
@@ -396,7 +398,12 @@ const bump = (k, n = 1) => { counts[k] = (counts[k] ?? 0) + n; };
 const careerEdits = () => CAREER_EDITS[CONTROL] ?? [];
 const byPlain = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const OPEN_LINE = '  /* Round 1502: a club not in the Champions League watches it, opened after the seed it is keyed on. */\n  openWorldUclOnStart(state, world);\n';
-const ROLL_LINE = '    openWorldUcl(state, worldUclField(state, tables, watchHolder, watchUelHolder), watchHolder);\n';
+const ROLL_LINE = '    ' + WATCH_ROLLOVER + '\n';
+/* Both arms play the legacy participant cohort. simCmModernChampionsLeague covers the managed league phase. */
+const LEGACY_PARTICIPANTS = [
+  { file: CM, from: "  if (state.uclGroup && worldUclFormatOf(state) === 'l36') {\n    openManagedUcl(state, seasonOneUclField(state.eraId ?? DEFAULT_ERA_ID, UCL_LEAGUE.clubs), CM_FINAL_TABLES_2025_26.holders);\n  } else if (!state.uclGroup) {", to: '  if (!state.uclGroup) {' },
+  { file: CM, from: "    const field = tables && state.uclGroup && worldUclFormatOf(state) === 'l36'\n      ? uclFieldFromTables(tables, watchHolder, UCL_LEAGUE.clubs, worldUclExcluded(state).slice(1), watchUelHolder) : null;\n" + MANAGED_ROLLOVER + '\n', to: ROLL_LINE },
+];
 const CARRY_LINE = '  carryWorldUcl(career, joined);\n';
 /* The binding switched off (section 2's other arm): the four calls that open, carry or repair a slice (the
    load repair since the review of 2026-10-17: with it in both arms a repair that drew or wrote elsewhere moved
@@ -929,8 +936,8 @@ async function selfRelative() {
      participant. */
   const { PLAY_EDITS } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), 'lib', 'worldUelPlay.mjs')).href);
   const holder = [...(hasE5() ? [HOLDER_EDIT] : []), ...(UEL_HOLDER_EDIT ? [UEL_HOLDER_EDIT] : []), ...PLAY_EDITS];
-  const head = await engineOf(ROOT, 'head2', { edits: [...careerEdits(), ...holder] }, cannot);
-  const off = await engineOf(ROOT, 'off', { edits: [...BINDING_OFF, ...holder] }, cannot);
+  const head = await engineOf(ROOT, 'head2', { edits: [...LEGACY_PARTICIPANTS, ...careerEdits(), ...holder] }, cannot);
+  const off = await engineOf(ROOT, 'off', { edits: [...LEGACY_PARTICIPANTS, ...BINDING_OFF, ...holder] }, cannot);
   if (careerEdits().length) changed = true;
   const fleet = pickFleet(await head.fresh(), 'all', cannot);
   /* Round 1509: the Europa League every career of today's world follows (worldComps.uel) is simWorldEuro's section 2,
