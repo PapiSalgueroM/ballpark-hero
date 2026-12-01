@@ -32,6 +32,12 @@ const isOutcome = (value: unknown): value is Outcome => value === 'started' || v
   || value === 'injured' || value === 'suspended' || value === 'injured-and-suspended';
 const missed = (outcome: Outcome) => outcome !== 'started' && outcome !== 'not-started';
 
+function reviewStatus(terms: PlayingTimeAgreementTerms): 'fulfilled' | 'broken' | 'excused' {
+  const target = playingTimeAgreementTarget(terms);
+  if (target === 0) return 'excused';
+  return terms.fixtures.filter(f => f.outcome === 'started').length >= target ? 'fulfilled' : 'broken';
+}
+
 function isTerms(value: unknown): value is PlayingTimeAgreementTerms {
   if (!value || typeof value !== 'object') return false;
   const t = value as PlayingTimeAgreementTerms;
@@ -48,9 +54,15 @@ function isAgreement(value: unknown): value is PlayingTimeAgreement {
   if (a.previousTerms !== undefined && (!isTerms(a.previousTerms) || a.previousTerms.matchCount !== 4 || a.terms.matchCount !== 2)) return false;
   if (a.status === 'active') return a.closed === undefined && a.terms.fixtures.length < a.terms.matchCount;
   const c = a.closed;
-  return (a.status === 'fulfilled' || a.status === 'broken' || a.status === 'excused') && !!c && isWeek(c.week)
-    && (c.reason === 'review' || c.reason === 'player-left' || c.reason === 'club-changed' || c.reason === 'season-ended' || c.reason === 'dismissed')
-    && Number.isFinite(c.moraleChange);
+  if (!c || !isWeek(c.week) || c.week < a.terms.startWeek || !Number.isFinite(c.moraleChange)) return false;
+  if (c.reason !== 'review') {
+    return (c.reason === 'player-left' || c.reason === 'club-changed' || c.reason === 'season-ended' || c.reason === 'dismissed')
+      && a.status === 'excused' && c.moraleChange === 0;
+  }
+  if (a.terms.fixtures.length !== a.terms.matchCount || c.week !== a.terms.fixtures.at(-1)?.week) return false;
+  const status = reviewStatus(a.terms);
+  return a.status === status && (status === 'fulfilled' ? c.moraleChange >= 0 && c.moraleChange <= 4
+    : status === 'broken' ? c.moraleChange >= -6 && c.moraleChange <= 0 : c.moraleChange === 0);
 }
 
 function keepRecent(agreements: PlayingTimeAgreement[]): PlayingTimeAgreement[] {
@@ -116,9 +128,7 @@ export function settlePlayingTimeAgreements(career: CareerState, kickoff: unknow
     const terms = { ...a.terms, fixtures };
     if (fixtures.length < terms.matchCount) return { ...a, terms };
 
-    const target = playingTimeAgreementTarget(terms);
-    const started = fixtures.filter(f => f.outcome === 'started').length;
-    const status = target === 0 ? 'excused' : started >= target ? 'fulfilled' : 'broken';
+    const status = reviewStatus(terms);
     let moraleChange = 0;
     if (status !== 'excused') {
       const morale = Math.min(99, Math.max(5, player.morale + (status === 'fulfilled' ? 4 : -6)));

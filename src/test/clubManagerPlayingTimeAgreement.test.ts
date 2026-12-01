@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  canOfferPlayingTimeAgreement, canRevisePlayingTimeAgreement, isAvailable, loadCareer,
-  offerPlayingTimeAgreement, playNextEntry, releasePlayer, resumeMatch, revisePlayingTimeAgreement,
+  canOfferPlayingTimeAgreement, canRevisePlayingTimeAgreement, isAvailable, loadCareer, loanOutPlayer,
+  offerPlayingTimeAgreement, playNextEntry, recallLoanedPlayer, releasePlayer, resumeMatch, revisePlayingTimeAgreement,
   startCareer, startSecondHalf, type CareerState,
 } from '@/lib/clubManager';
 import { simToWeek } from '@/lib/clubManagerCalendar';
@@ -189,5 +189,33 @@ describe('Club Manager playing-time agreements', () => {
     const result = listPlayingTimeAgreements(load(book(state, reserve.id)));
     expect(result.filter(item => item.status === 'active').map(item => item.playerId)).toEqual([reserve.id, starter.id]);
     expect(result.filter(item => item.status === 'excused')).toEqual(receipts.slice(0, PLAYING_TIME_AGREEMENT_HISTORY));
+  });
+
+  it('keeps the original receipt when a player returns from a loan and agrees new terms in the same week', () => {
+    const { career, reserve } = fixture();
+    const first = book(career, reserve.id);
+    const away = seeded(12207, () => loanOutPlayer(first, reserve.id, undefined, 0.4, 'straight')).result!;
+    const back = recallLoanedPlayer(away, reserve.id)!;
+    expect(back.week).toBe(first.week);
+    expect(canOfferPlayingTimeAgreement(back, reserve.id)).toBe(true);
+
+    const records = listPlayingTimeAgreements(load(book(back, reserve.id)));
+    expect(records).toHaveLength(2);
+    expect(records[0]).toMatchObject({ playerId: reserve.id, status: 'active' });
+    expect(records[1]).toMatchObject({ id: agreement(first).id, status: 'excused', closed: { reason: 'player-left', moraleChange: 0 } });
+    expect(records[0].id).not.toBe(records[1].id);
+    expect(agreement(first).status).toBe('active');
+  });
+
+  it('continues a valid agreement when a contradictory review with the same ID precedes it in the save', () => {
+    const { career, starter } = fixture();
+    const booked = book(career, starter.id);
+    const original = agreement(booked);
+    const forged: PlayingTimeAgreement = {
+      ...original, status: 'fulfilled', closed: { week: booked.week, reason: 'review', moraleChange: 4 },
+    };
+    const opened = load({ ...booked, playingTimeAgreements: [forged, original] });
+    expect(listPlayingTimeAgreements(opened)).toEqual([original]);
+    expect(agreement(playLeague(opened, 446).result.state).terms.fixtures).toMatchObject([{ outcome: 'started' }]);
   });
 });

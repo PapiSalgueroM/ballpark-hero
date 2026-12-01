@@ -10,6 +10,7 @@ import { RolesScreen } from '@/components/club-manager/RolesScreen';
 import { brokenPromises, startCareer, type CareerState } from '@/lib/clubManager';
 
 const base = startCareer('Brentford');
+const agreementActions = { onOfferAgreement: () => false, onReviseAgreement: () => false };
 /** A career in which exactly `n` players have not played any of their last six games, and nobody else has a record yet. */
 function careerWith(n: number): CareerState {
   let left = n;
@@ -28,7 +29,7 @@ describe('Club Manager: the dressing room and its broken promises', () => {
   it.each([8, 6])('counts all %i of them, lists five and says the list stopped short', n => {
     const career = careerWith(n);
     expect(brokenPromises(career)).toHaveLength(n);
-    const { container } = render(<RolesScreen career={career} onSetRole={() => {}} />);
+    const { container } = render(<RolesScreen career={career} onSetRole={() => {}} {...agreementActions} />);
     expect(container.textContent).toContain(`${n} players are not getting what you told them they would.`);
     const list = card(container);
     expect(list).not.toBeNull();
@@ -42,7 +43,7 @@ describe('Club Manager: the dressing room and its broken promises', () => {
   it.each([5, 3, 1])('lists all %i with no such line when the list is whole', n => {
     const career = careerWith(n);
     expect(brokenPromises(career)).toHaveLength(n);
-    const { container } = render(<RolesScreen career={career} onSetRole={() => {}} />);
+    const { container } = render(<RolesScreen career={career} onSetRole={() => {}} {...agreementActions} />);
     expect(container.textContent).toContain(n === 1 ? '1 player is not getting what you told him' : `${n} players are not getting what you told them they would.`);
     const list = card(container);
     expect(list!.querySelectorAll('button')).toHaveLength(n);
@@ -52,7 +53,7 @@ describe('Club Manager: the dressing room and its broken promises', () => {
   it('shows no list at all when every promise is kept', () => {
     const career = careerWith(0);
     expect(brokenPromises(career)).toHaveLength(0);
-    const { container } = render(<RolesScreen career={career} onSetRole={() => {}} />);
+    const { container } = render(<RolesScreen career={career} onSetRole={() => {}} {...agreementActions} />);
     expect(container.textContent).toContain('Everybody is getting roughly the football he was promised.');
     expect(card(container)).toBeNull();
     expect(container.querySelector('[data-broken-more]')).toBeNull();
@@ -69,7 +70,7 @@ describe('Club Manager: the last ten on the roles screen', () => {
       : { ...p, lastTen: [] as number[] }));
     const career = { ...base, squad } as CareerState;
     expect(brokenPromises(career).map(p => p.id)).toEqual([squad[0].id]);
-    const { container } = render(<RolesScreen career={career} onSetRole={() => {}} />);
+    const { container } = render(<RolesScreen career={career} onSetRole={() => {}} {...agreementActions} />);
     const row = card(container)!.querySelector('button')!;
     expect(row.textContent).toContain('1 start, 2 off the bench in last 6');
     const dots = [...row.querySelectorAll('span.rounded-full')].map(d => d.className);

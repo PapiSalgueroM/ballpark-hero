@@ -9942,12 +9942,17 @@ export function canOfferPlayingTimeAgreement(career: CareerState, playerId: stri
 export function offerPlayingTimeAgreement(career: CareerState, playerId: string): CareerState | null {
   if (!canOfferPlayingTimeAgreement(career, playerId)) return null;
   const player = career.squad.find(p => p.id === playerId)!;
+  const earlier = listPlayingTimeAgreements(career);
+  const usedIds = new Set(earlier.map(a => a.id));
+  const weekKey = JSON.stringify([career.clubName, career.season, playerId, career.week]);
+  let id = weekKey;
+  for (let attempt = 1; usedIds.has(id); attempt++) id = `${weekKey}:${attempt}`;
   const agreement: PlayingTimeAgreement = {
-    id: JSON.stringify([career.clubName, career.season, playerId, career.week]),
+    id,
     club: career.clubName, season: career.season, playerId, playerName: player.name, status: 'active',
     terms: { startWeek: career.week, matchCount: 4, startTarget: 2, fixtures: [] },
   };
-  return { ...career, playingTimeAgreements: [agreement, ...listPlayingTimeAgreements(career)] };
+  return { ...career, playingTimeAgreements: [agreement, ...earlier] };
 }
 
 export function canRevisePlayingTimeAgreement(career: CareerState, agreementId: string): boolean {
