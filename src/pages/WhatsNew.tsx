@@ -28,6 +28,7 @@ const WhatsNew = () => {
           <h2 className="text-lg font-semibold text-foreground mb-2">December 1, 2026</h2>
           <ul className="list-disc pl-5 space-y-2">
             <li>Agree league starts in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. Keep track of the fixtures that counted, offer revised terms after an absence, and see how keeping your word affects morale.</li>
+            <li>Give your squad Light training between close fixtures in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. Turn it on in Training, then check Starter fitness in Match Centre for the confirmed dates and next-match forecast.</li>
             <li>Set a fitness substitution in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. Choose a starter, a substitute and a fitness limit. Let the coach act or pause Play Live to make the call yourself.</li>
             <li>Plan for a red card in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. Set a defensive change or keep a forward high with ten players. Play Live can ask before using it, and the match report tells you what happened.</li>
             <li>Defend their corners in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. Bring an outfielder back to contest the second ball or let him stay high for the counter. Change the assignment in live tactics and see what it produced in the match report.</li>

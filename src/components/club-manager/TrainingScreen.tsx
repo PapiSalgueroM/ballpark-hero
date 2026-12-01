@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { Dumbbell, GraduationCap } from 'lucide-react';
 import {
   developmentRate, developingPlayers, recordedTraining, recoveryWeekOf, trainingFitnessIfRested,
+  lastShortTurnaroundRecovery, SHORT_TURNAROUND_MAX_DAYS,
   retrainWeeks, retrainRefusal, validRetrainingCourse, heldPositions, MAX_SECONDARY_POSITIONS, RETRAIN_MIN_WEEKS, FORMATIONS, fitPenalty,
 } from '@/lib/clubManager';
 import type {
@@ -13,11 +14,13 @@ import type { Position } from '@/types/game';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { SecondPositionChips } from '@/components/club-manager/SquadScreen';
 import { CornerTrainingCard, type CornerTrainingActions } from './CornerTrainingCard';
+import { shortDate } from '@/lib/calDate';
 
 interface TrainingScreenProps {
   career: CareerState;
   cornerActions?: CornerTrainingActions;
   onSetPlan: (plan: TrainingPlan) => void;
+  onSetMidweekRecovery?: (enabled: boolean) => void;
   /** Round 505: put a man to work on a second position, and call it off. */
   onRetrain: (playerId: string, to: Position, paused?: boolean, replace?: Position) => void;
   onStopRetrain: (playerId: string) => void;
@@ -254,12 +257,15 @@ function RetrainCard({ career, onRetrain, onStopRetrain }: { career: CareerState
  * on Saturday, and how often somebody pulls up in a session.
  * Round 505: and the third card, a second position learned over weeks.
  */
-export function TrainingScreen({ career, cornerActions, onSetPlan, onRetrain, onStopRetrain }: TrainingScreenProps) {
+export function TrainingScreen({ career, cornerActions, onSetPlan, onSetMidweekRecovery, onRetrain, onStopRetrain }: TrainingScreenProps) {
   const [recoveryId, setRecoveryId] = useState('');
   const plan: TrainingPlan = career.training ?? { intensity: 'normal' as TrainingIntensity, focus: 'balanced' as TrainingFocus };
   const growing = developingPlayers(career).slice(0, 10);
   const recovery = recoveryWeekOf(plan.recoveryWeek);
   const recoveryBlocked = plan.recoveryWeek !== undefined && !recovery;
+  const shortTurnaroundEnabled = plan.shortTurnaround === 'light';
+  const shortTurnaroundUnsupported = plan.shortTurnaround !== undefined && !shortTurnaroundEnabled;
+  const lastTurnaround = lastShortTurnaroundRecovery(career);
   const pickedRecovery = career.squad.find(p => p.id === recoveryId);
   const pendingRecovery = recovery && recovery.club === career.clubName && recovery.season === career.season
     ? career.squad.find(p => p.id === recovery.playerId) : null;
@@ -289,6 +295,22 @@ export function TrainingScreen({ career, cornerActions, onSetPlan, onRetrain, on
           ))}
         </div>
         <p className="text-xs text-muted-foreground mt-1.5">{INTENSITY_INFO[plan.intensity].desc}</p>
+        {onSetMidweekRecovery && <div className="mt-3 border-t border-border pt-3 text-xs">
+          <button type="button" aria-pressed={shortTurnaroundEnabled} disabled={shortTurnaroundUnsupported}
+            onClick={() => onSetMidweekRecovery(!shortTurnaroundEnabled)}
+            data-cm-short-turnaround={shortTurnaroundEnabled ? 'light' : 'off'}
+            className={cn('flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left font-semibold disabled:opacity-50',
+              shortTurnaroundEnabled ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:border-primary/40')}>
+            <span>Light training for short turnarounds</span><span aria-hidden="true">{shortTurnaroundEnabled ? 'On' : 'Off'}</span>
+          </button>
+          <p className="mt-1.5 text-muted-foreground">
+            Use Light when confirmed matches are {SHORT_TURNAROUND_MAX_DAYS} days apart or less. A paid session counts as Light for development. One-player orders still apply.
+          </p>
+          {shortTurnaroundUnsupported && <p className="mt-1 text-amber-400">This saved setting uses a different format. It has been kept as it was.</p>}
+          {lastTurnaround && <p className="mt-1" data-cm-short-turnaround-last={lastTurnaround.active ? 'active' : 'history'}>
+            {lastTurnaround.active ? 'Light recovery in use' : 'Last used Light recovery'} · {lastTurnaround.fromOpponent} to {lastTurnaround.opponent} · {shortDate(lastTurnaround.start)} to {shortDate(lastTurnaround.finish)}
+          </p>}
+        </div>}
       </div>
 
       <div className="bg-card border border-border rounded-xl p-3">

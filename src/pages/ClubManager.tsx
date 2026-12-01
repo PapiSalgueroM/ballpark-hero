@@ -1237,6 +1237,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
 
               {hubPanel === 'training' && (
                 <ScreenLoading><TrainingScreen career={c} onSetPlan={g.setTraining} onRetrain={g.retrain} onStopRetrain={g.stopRetrain}
+                  onSetMidweekRecovery={enabled => g.setMidweekRecovery(c, enabled)}
                   cornerActions={{ onBook: g.bookCornerTraining, onCancel: g.cancelCornerTraining,
                     onChooseTaker: () => { setTacticsTile('setpieces'); g.setActiveTab('tactics'); } }} /></ScreenLoading>
               )}
