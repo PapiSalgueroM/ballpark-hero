@@ -4,9 +4,13 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 1, 2026. Summer transfer budget forecasts are live
+
+CM-46 now lets the manager compare finishes in Finances, inspect the actual finish at Season Review and compare immediate versus deferred cash at the Buy offer. The projection uses the real rollover rules for transfer carry, board grants and signed payment priority. The manager chooses whether to stay or which fee to offer using the existing career controls. The inspection changes no save. The feature prices possible legacy and appearance fees separately from amounts already due. An operating cash forecast and multi-instalment offers remain open. [Published game](https://douknowball.com/club-manager)
+
 ## December 1, 2026. Guaranteed summer transfer payments are live
 
-CM-27 and CM-46 now support a negotiated guaranteed instalment due at the beginning of next season. The manager compares cash today and the dated balance before agreeing. In the matched production Aston Villa paths the split preserved £5m at signing and paid that same £5m to Real Betis next summer, after the player was sold. The dated receipt survived reload. Payments and amounts still due appear separately in Finances. The recorded obligation belongs to the buying club through a change of manager. Payment uses the buying club's managed funds. Multiple fixed terms per signing and an opening-budget forecast for alternate league finishes remain open. [Published game](https://douknowball.com/club-manager)
+CM-27 and CM-46 now support a negotiated guaranteed instalment due at the beginning of next season. The manager compares cash today and the dated balance before agreeing. In the matched production Aston Villa paths the split preserved £5m at signing and paid that same £5m to Real Betis next summer, after the player was sold. The dated receipt survived reload. Payments and amounts still due appear separately in Finances. The recorded obligation belongs to the buying club through a change of manager. Payment uses the buying club's managed funds. Multiple fixed terms per signing remain open. [Published game](https://douknowball.com/club-manager)
 
 ## December 1, 2026. European squad planning and balanced matchdays are live
 
