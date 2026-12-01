@@ -17,6 +17,7 @@ import { ClubWorldCupCard } from '@/components/club-manager/ClubWorldCupCard';
 import { nationalQualifierView } from '@/lib/clubManagerNationalQualifiers';
 import { nationalFinalsView } from '@/lib/clubManagerNationalFinals';
 import { type NationalMentality } from '@/lib/soccerInternational';
+import { SummerBudgetForecast } from '@/components/club-manager/SummerBudgetForecast';
 
 /* Round 633: the five terms, in the order they are worth. Kept beside the
    screen that prints them rather than in the engine, because the wording is
@@ -196,6 +197,7 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
                   <p className="text-[10px] text-muted-foreground mt-0.5">{summerMove.blurb}</p>
                 </div>
               )}
+              {!summerMove && <div className="text-left"><SummerBudgetForecast key={sm.season} career={c} /></div>}
               {!summerMove && sm.offers.length > 0 && (
                 <div data-cm-offers className="text-left bg-surface-2 border border-border/60 rounded-xl p-3">
                   <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-2">📞 Job offers on the table</div>

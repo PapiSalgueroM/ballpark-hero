@@ -3165,13 +3165,13 @@ export function signSponsorWith(career: CareerState, offer: SponsorOffer): Caree
 }
 
 /** Did the season just played earn the sponsor bonus? */
-export function sponsorBonusEarned(state: CareerState, position: number, clubs: number): boolean {
+export function sponsorBonusEarned(state: CareerState, position: number, clubs: number, leaguePlaces?: number): boolean {
   const deal = state.sponsor;
   if (!deal || !deal.bonusFor || deal.bonus <= 0) return false;
   if (deal.bonusFor === 'title') return position === 1;
   /* Round 543: a sponsor's Europe bonus pays on a real European place, so it
      follows the league's slot count like everything else. */
-  if (deal.bonusFor === 'europe') return position <= uclPlacesIn(careerLeagueOf(state));
+  if (deal.bonusFor === 'europe') return position <= (leaguePlaces ?? uclPlacesIn(careerLeagueOf(state)));
   return position <= Math.floor(clubs / 2);
 }
 
@@ -6016,6 +6016,11 @@ export function bakedXIAvg(clubName: string): number | null {
 
 let CLUB_DEF_CACHE: Map<string, ClubDef> | null = null;
 
+function clubRanking(clubs: readonly string[]) {
+  return clubs.map(name => ({ name, xi: bakedXIAvg(name) ?? STRENGTH_PRIORS[name] ?? 65 }))
+    .sort((a, b) => b.xi - a.xi);
+}
+
 /**
  * Round 70: a ClubDef for EVERY league club, synthesized from the baked
  * rosters. Budget is a slice of squad value, the board's expected finish is
@@ -6032,9 +6037,7 @@ function clubDefMap(): Map<string, ClubDef> {
      division's. The cache stays valid for exactly one registration:
      registerLeagueOverrides nulls it, so no signature machinery is needed. */
   for (const league of CLUB_MANAGER_START_LEAGUES.map(effectiveLeague)) {
-    const ranked = league.clubs
-      .map(name => ({ name, xi: bakedXIAvg(name) ?? STRENGTH_PRIORS[name] ?? 65 }))
-      .sort((a, b) => b.xi - a.xi);
+    const ranked = clubRanking(league.clubs);
     ranked.forEach((entry, i) => {
       const roster = CM_ROSTERS[entry.name] ?? [];
       const squadValue = roster.reduce((s, p) => s + p.v, 0);
@@ -25621,19 +25624,22 @@ function promotionExchange(state: CareerState, pair: typeof PYRAMIDS[number], to
 }
 
 function runPromotionRelegation(prev: CareerState): { overrides: Record<string, string[]> | null; lines: string[] } {
-  const carried = prev.leagueOverrides ?? null;
   /* The finished season resolves under ITS OWN memberships, whatever a
      screen or a harness registered last. */
-  registerLeagueOverrides(carried);
+  registerLeagueOverrides(prev.leagueOverrides ?? null);
+  return summerMemberships(prev, careerLeagueOf(prev).id);
+}
+
+function summerMemberships(prev: CareerState, myLeagueId: string): { overrides: Record<string, string[]> | null; lines: string[] } {
+  const carried = prev.leagueOverrides ?? null;
   /* Historic and unpaired custom leagues keep their existing memberships. */
   if (prev.eraId && isHistoricEra(prev.eraId)) return { overrides: carried, lines: [] };
   if (prev.customClub && !customUsesPyramid(prev.customClub, prev.eraId)) return { overrides: carried, lines: [] };
   const custom = prev.customClub;
   const mySlot = custom?.replacedClub ?? prev.clubName;
   /* Sort under the saved names first, so recorded head-to-head stays readable. */
-  const ownTable = sortedLeagueTable(prev).map(row => custom && row.club === prev.clubName
+  const ownTable = sortedWorldTable(prev, myLeagueId, prev.table).map(row => custom && row.club === prev.clubName
     ? { ...row, club: custom.replacedClub } : row);
-  const myLeagueId = careerLeagueOf(prev).id;
   const next: Record<string, string[]> = carried ? { ...carried } : {};
   const lines: string[] = [];
   /* Round 1040: the other pyramids' one line summaries wait behind the
@@ -25753,6 +25759,56 @@ export function seasonFate(state: CareerState): SeasonFate | null {
    never "to the Serie A"). */
 export function toLeague(name: string): string {
   return /^(La Liga|Serie |Ligue )/.test(name) ? name : `the ${name}`;
+}
+
+/** Read the division from this save without changing the active world's membership. */
+export function summerForecastLeague(career: CareerState): LeagueDef {
+  if (career.customClub?.name === career.clubName || eraLeagueOf(career.clubName, career.eraId)) return careerLeagueOf(career);
+  return REAL_LEAGUES.find(l => (career.leagueOverrides?.[l.id] ?? l.clubs).includes(career.clubName))
+    ?? careerLeagueOf(career);
+}
+
+export function summerForecastAssessment(career: CareerState, finish: number, playedLeague: LeagueDef) {
+  const currentClub = eraClubDefFor(career.clubName, career.eraId, career);
+  if (career.customClub?.name === career.clubName) return { club: currentClub, division: playedLeague, settled: false };
+  const review = career.pendingSummary;
+  const settled = review?.season === career.season && review.club === career.clubName && review.position === finish
+    && sortedWorldTable(career, playedLeague.id, career.table)[finish - 1]?.club === career.clubName
+    && !(career.championshipPlayoffs && !promotionWinner(career.championshipPlayoffs))
+    && !(career.bundesligaPlayoff && !career.bundesligaPlayoff.tie.winner)
+    && !(career.frenchPlayoffs && !career.frenchPlayoffs.barrage?.winner);
+  if (eraLeagueOf(career.clubName, career.eraId)) return { club: currentClub, division: playedLeague, settled };
+  const overrides = settled ? summerMemberships(career, playedLeague.id).overrides : career.leagueOverrides;
+  const division = REAL_LEAGUES.find(l => (overrides?.[l.id] ?? l.clubs).includes(career.clubName)) ?? playedLeague;
+  const members = overrides?.[division.id] ?? division.clubs;
+  const rank = clubRanking(members).findIndex(row => row.name === career.clubName);
+  const expectation = isScopedStartLeague(division.id) ? Math.ceil(members.length / 2) : rank + 1;
+  return { club: rank < 0 ? currentClub : { ...currentClub, expectation }, division, settled };
+}
+
+export function summerBoardAllocation(career: CareerState, club: ClubDef, prevPos: number,
+  seasonTrophyCount: number, legacy: boolean, moving: boolean) {
+  /* The usual allocation still follows the club and difficulty rules. For a
+     same-club season on current rules, the board reduces its top-up before
+     it would take the balance above twice that allocation. Legacy rules cap
+     the carry itself at one allocation. */
+  const usualAllocation = moving
+    ? boardCheque(career, Math.round(club.budget * 1.1))
+    : legacy ? boardCheque(career, Math.max(10, Math.round(club.budget + (club.expectation - prevPos) * 2 + seasonTrophyCount * 12)))
+    : boardCheque(career, kittyAllocation({ budget: club.budget, expectation: club.expectation, finish: prevPos, trophies: seasonTrophyCount }));
+  /* A corrupt or pre-Round 436 save can hand us anything here, so a balance
+     that is not a real number carries nothing rather than poisoning the new
+     season with NaN. */
+  const unspent = moving || !Number.isFinite(career.budget) ? 0 : Math.max(0, career.budget);
+  const retainsBank = !moving && !legacy;
+  const precision = retainsBank ? 100 : 10;
+  const roundBalance = (value: number) => Math.round(value * precision) / precision;
+  const carried = retainsBank ? unspent : Math.min(unspent, usualAllocation);
+  const allocation = retainsBank
+    ? roundBalance(Math.min(usualAllocation, Math.max(0, 2 * usualAllocation - unspent)))
+    : usualAllocation;
+  const openingBeforeAdjustments = roundBalance(allocation + carried);
+  return { usualAllocation, unspent, retainsBank, roundBalance, carried, allocation, openingBeforeAdjustments };
 }
 
 /**
@@ -26114,26 +26170,8 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      buying was deleted every August.
 
      Walking to a new job carries nothing because the balance belongs to the club. */
-  /* The usual allocation still follows the club and difficulty rules. For a
-     same-club season on current rules, the board reduces its top-up before
-     it would take the balance above twice that allocation. Legacy rules cap
-     the carry itself at one allocation. */
-  const usualAllocation = moving
-    ? boardCheque(career, Math.round(club.budget * 1.1))
-    : legacy ? boardCheque(career, Math.max(10, Math.round(club.budget + (club.expectation - prevPos) * 2 + seasonTrophyCount * 12)))
-    : boardCheque(career, kittyAllocation({ budget: club.budget, expectation: club.expectation, finish: prevPos, trophies: seasonTrophyCount }));
-  /* A corrupt or pre-Round 436 save can hand us anything here, so a balance
-     that is not a real number carries nothing rather than poisoning the new
-     season with NaN. */
-  const unspent = moving || !Number.isFinite(career.budget) ? 0 : Math.max(0, career.budget);
-  const retainsBank = !moving && !legacy;
-  const precision = retainsBank ? 100 : 10;
-  const roundBalance = (value: number) => Math.round(value * precision) / precision;
-  const carried = retainsBank ? unspent : Math.min(unspent, usualAllocation);
-  const allocation = retainsBank
-    ? roundBalance(Math.min(usualAllocation, Math.max(0, 2 * usualAllocation - unspent)))
-    : usualAllocation;
-  const openingBeforeAdjustments = roundBalance(allocation + carried);
+  const { usualAllocation, unspent, retainsBank, roundBalance, carried, allocation, openingBeforeAdjustments } =
+    summerBoardAllocation(career, club, prevPos, seasonTrophyCount, legacy, moving);
   let budget = openingBeforeAdjustments;
   /* Round 161: the summer the add-ons come due. Each promise rolls once:
      about two thirds trigger (he played, the clauses hit) and the money
