@@ -76,6 +76,7 @@ function outcomeWords(o: KeeperOutcome): string {
 export const SoccerTransferNoticeTarget = createContext<RefCallback<HTMLDivElement> | undefined>(undefined);
 
 export function BrokenSaveRestore({ pathname, transferTarget }: { pathname: string; transferTarget?: HTMLDivElement | null }) {
+  const [checkedSoccerAddress, setCheckedSoccerAddress] = useState('');
   const [offer, setOffer] = useState<Offer | null>(null);
   const [failed, setFailed] = useState<'swap' | 'delete' | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -86,6 +87,7 @@ export function BrokenSaveRestore({ pathname, transferTarget }: { pathname: stri
   const hidden = useRef(new Set<string>());
   useEffect(() => {
     const ask = () => {
+      setCheckedSoccerAddress(/^\/soccer-career\/?(?:\?|$)/.test(pathname) ? pathname : '');
       setFailed(null);
       setConfirming(false);
       const storage = browserStorage();
@@ -149,7 +151,8 @@ export function BrokenSaveRestore({ pathname, transferTarget }: { pathname: stri
     );
   }
 
-  if (!offer) return null;
+  if (!offer) return checkedSoccerAddress === pathname
+    ? <span hidden data-no-prerender="" data-soccer-backup-clear="" /> : null;
 
   const putBack = () => {
     if (restoreNow(offer.entry, offer.backupKey).ok) reopenGame(offer.entry.path);

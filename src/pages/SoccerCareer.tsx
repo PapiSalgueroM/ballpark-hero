@@ -1009,7 +1009,8 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     } else setRecordOutcome(null);
     return ack;
   }, [career, saveKey, sourceIsCurrent, checkSaveMoved]);
-  useEffect(() => { saveCurrentCareer(); }, [saveCurrentCareer]);
+  const [admittedSave, setAdmittedSave] = useState(false);
+  useEffect(() => { setAdmittedSave(!!saveCurrentCareer()); }, [saveCurrentCareer]);
   useEffect(() => {
     if (career && saveFailed && !saveMoved) {
       return holdPendingSave(() => saveCurrentCareer() !== null);
@@ -1563,6 +1564,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
 
   return (
     <>
+      {admittedSave && career && !saveError && !saveFailed && !saveMoved && <span hidden data-no-prerender="" data-soccer-admitted="" />}
       <SoccerCareerFrame active={!!career}
           reportGameContext={{
             careerRating: {

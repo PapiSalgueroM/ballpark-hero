@@ -29,6 +29,7 @@ it('loads each eligible US tag once even without a manual display, and saves onl
     addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
   }));
   publicAdCanonical('/soccer-career');
+  document.body.insertAdjacentHTML('beforeend', '<span data-soccer-admitted></span><span data-soccer-backup-clear></span>');
   render(<BrowserRouter><CookieConsent inline /><PublicFooterAd /></BrowserRouter>);
   const tag = () => document.querySelectorAll('script[src*="adsbygoogle.js?client=ca-pub-2929318086316376"]');
   await waitFor(() => expect(tag()).toHaveLength(1));
