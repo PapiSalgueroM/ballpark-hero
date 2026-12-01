@@ -1,16 +1,16 @@
-import { isPublicAdDocument } from '@/components/ads/publicAdEligibility';
+import { isPublicAdContent } from '@/components/ads/publicAdEligibility';
 import { getAdvertisingRegion } from '@/lib/advertisingRegion';
 import { canRequestGoogleAds, mayUseRegionalDefault } from '@/lib/consentPreferences';
 import { watchEuropeanAdConsent } from '@/lib/europeanAdConsent';
 
 const recoveryPages = new Set(['/', '/about', '/whats-new', '/soccer', '/pro-basketball']);
 const canShowRecovery = () => recoveryPages.has(location.pathname) && !location.search && !location.hash
-  && isPublicAdDocument() && canRequestGoogleAds();
+  && isPublicAdContent() && canRequestGoogleAds();
 const messagingTag = 'https://fundingchoicesmessages.google.com/i/pub-2929318086316376?ers=1';
 type Message = { proceed: (allowed: boolean, types?: number[]) => void };
 
 export function prepareGooglePrivacyMessaging(): void {
-  if (!isPublicAdDocument() || !mayUseRegionalDefault()) return;
+  if (!isPublicAdContent() || !mayUseRegionalDefault()) return;
   const europe = getAdvertisingRegion() === 'europe';
   if (!europe && !canRequestGoogleAds()) return;
   const provider = window as Window & {
@@ -19,7 +19,7 @@ export function prepareGooglePrivacyMessaging(): void {
   const fc = provider.googlefc ??= {};
   // Only suppress the recovery message. The certified European CMP must still be able to ask.
   fc.controlledMessagingFunction ??= message => {
-    if (!isPublicAdDocument() || !mayUseRegionalDefault()) message.proceed(false);
+    if (!isPublicAdContent() || !mayUseRegionalDefault()) message.proceed(false);
     else if (canShowRecovery()) message.proceed(true);
     else if (fc.MessageTypeEnum?.AD_BLOCKING !== undefined) message.proceed(false, [fc.MessageTypeEnum.AD_BLOCKING]);
     else message.proceed(false);
