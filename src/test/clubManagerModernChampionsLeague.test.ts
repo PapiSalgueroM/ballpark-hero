@@ -111,4 +111,3 @@ describe('qualified modern Champions League',()=>{
     expect(uclProgressRank(modern).alive).toBe(true);
   },45000);
 });
-
