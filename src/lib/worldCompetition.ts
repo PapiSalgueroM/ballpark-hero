@@ -129,7 +129,7 @@ export interface WorldCompSlice {
   /** Round 1593: `me`'s own result of night n (the nightsOf index), in that fixture's orientation, home first,
    *  after any extra time. Read by the evaluation in place of the draw. */
   mine?: Record<number, NightResult>;
-  /** Scorers recorded as this manager's Europa League edition plays. */
+  /** Goal credits recorded as the edition plays. */
   scorers?: CupScorerLedger;
 }
 

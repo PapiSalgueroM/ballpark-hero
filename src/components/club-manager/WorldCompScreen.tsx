@@ -1,4 +1,4 @@
-import { Suspense, cloneElement, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Suspense, cloneElement, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, HelpCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -57,9 +57,11 @@ const pillClass = (on: boolean): string => cn(
   on ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border text-muted-foreground hover:border-primary',
 );
 
-function Tile({ icon, title, value, sub, onClick, testId }: { icon: string; title: string; value: string; sub?: string; onClick: () => void; testId: string }) {
+function Tile({ icon, title, value, sub, onClick, testId, buttonRef }: {
+  icon: string; title: string; value: string; sub?: string; onClick: () => void; testId: string; buttonRef?: Ref<HTMLButtonElement>;
+}) {
   return (
-    <button type="button" onClick={onClick} className={tileClass} data-cm-world-tile={testId}>
+    <button ref={buttonRef} type="button" onClick={onClick} className={tileClass} data-cm-world-tile={testId}>
       <div className="text-base leading-none mb-1">{icon}</div>
       <div className="text-xs text-muted-foreground uppercase tracking-wider">{title}</div>
       <div className="text-sm font-bold font-display text-foreground break-words">{value}</div>
@@ -76,26 +78,33 @@ function Back({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
-function ScorersTile({ race, scope, onClick }: { race: CupScorerRace; scope: CupScorerScope; onClick: () => void }) {
+function ScorersTile({ race, scope, onClick, buttonRef }: {
+  race: CupScorerRace; scope: CupScorerScope; onClick: () => void; buttonRef?: Ref<HTMLButtonElement>;
+}) {
   const top = race.rows[0];
   return (
     <div className="grid">
-      <Tile icon="⚽" title="Top scorers" testId="scorers" onClick={onClick}
+      <Tile icon="⚽" title="Top scorers" testId="scorers" onClick={onClick} buttonRef={buttonRef}
         value={cupScorerStatusLabel(race.status, scope)}
         sub={top ? `${top.name}, ${top.goals} ${top.goals === 1 ? 'goal' : 'goals'}` : undefined} />
     </div>
   );
 }
 
-function ScorersView({ race, scope, myClub, competition, onBack }: {
-  race: CupScorerRace; scope: CupScorerScope; myClub: string; competition: string; onBack: () => void;
+function ScorersView({ race, scope, myClub, competition, onBack, focusOnOpen }: {
+  race: CupScorerRace; scope: CupScorerScope; myClub: string; competition: string; onBack: () => void; focusOnOpen?: boolean;
 }) {
+  const section = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (focusOnOpen) section.current?.focus({ preventScroll: true });
+  }, [focusOnOpen]);
   return (
-    <div className="space-y-2" data-cm-world-view="scorers">
+    <section ref={section} aria-label="Top scorers" tabIndex={focusOnOpen ? -1 : undefined}
+      className="space-y-2" data-cm-world-view="scorers">
       <Back label={competition} onClick={onBack} />
-      <div className="text-sm font-bold text-foreground">Top scorers</div>
+      <h3 className="text-sm font-bold text-foreground">Top scorers</h3>
       <CupScorersCard race={race} myClub={myClub} competition={competition} scope={scope} />
-    </div>
+    </section>
   );
 }
 
@@ -482,6 +491,7 @@ function HowItWorks({ view }: { view: WorldCompView }) {
         <p>The draw is the game's own, and every night sits on your own calendar, so the dates are the game's.</p>
       ) : <p>What the game plays in place of the real thing: the draw is its own, with the pots set by how strong the clubs are in this save and the holders first.{l36 ? '' : ' The quarter-finals and semi-finals follow a fixed bracket rather than an open draw.'} Every night sits on your own calendar, so the dates are the game's.{l36 ? ' The last places in the field go to the next best placed clubs of the strongest leagues, not through qualifying, and the winner is in next season\'s field as the holders.' : ''}</p>}
       {!l36 && view.mode === 'watching' && <p>In the 2015-16 and 2020-21 saves the group draw keeps Russian and Ukrainian clubs apart, as the real draws did. The round of 16 draw here does not. A save keeps its era's format for its whole life.</p>}
+      <p>When scorer records are available, Top scorers follows the race through the final, even if your club goes out. Goals in regular play and extra time count. Shootouts are separate. If two players lead with eight goals each and the records confirm the tie, they share the Golden Boot.</p>
     </div>
   );
 }
@@ -508,10 +518,19 @@ export function WorldCompScreen({ career, nav, go, onClubPage, heading, groupsCa
   const back = (to: Nav): void => go(to);
   const openRun = (club: string): void => go({ ...nav, run: club });
   const props: ViewProps | null = view ? { career, comp, view, nav, go, onClub: openRun, groupsCard, bracketCard } : null;
+  const watchingUcl = comp === 'ucl' && view?.mode === 'watching';
+  const scoresOnly = watchingUcl && !career.worldComps?.ucl?.scorers;
   const europa = comp === 'uel' ? career.worldComps?.uel : undefined;
-  const race = comp === 'ucl' && view?.mode === 'in' ? championsLeagueScorerRace(career)
+  const race = comp === 'ucl' && view ? championsLeagueScorerRace(career)
     : view && (europa?.me || europa?.scorers)
       ? cupScorerRace(europa.scorers, view.nightsDone, Boolean(view.winner)) : null;
+  const scorersButton = useRef<HTMLButtonElement>(null);
+  const returnScorersFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (nav.tab !== null || !returnScorersFocus.current) return;
+    returnScorersFocus.current = false;
+    scorersButton.current?.focus({ preventScroll: true });
+  }, [nav.tab]);
 
   if (nav.run && props) {
     return (
@@ -522,8 +541,11 @@ export function WorldCompScreen({ career, nav, go, onClubPage, heading, groupsCa
     );
   }
   if (nav.tab === 'scorers' && race) {
-    return <ScorersView race={race} scope={comp} myClub={career.clubName} competition={name}
-      onBack={() => back({ ...nav, tab: null, run: null })} />;
+    return <ScorersView race={race} scope={comp} myClub={career.clubName} competition={name} focusOnOpen={watchingUcl}
+      onBack={() => {
+        returnScorersFocus.current = watchingUcl;
+        back({ ...nav, tab: null, run: null });
+      }} />;
   }
   if (nav.tab && nav.tab !== 'scorers' && props) {
     const View = { table: TableView, matchdays: MatchdaysView, knockouts: KnockoutsView, final: FinalView }[nav.tab];
@@ -585,7 +607,11 @@ export function WorldCompScreen({ career, nav, go, onClubPage, heading, groupsCa
         <Tile icon="🏆" title="Final" testId="final" onClick={() => go({ ...nav, tab: 'final' })}
           value={view.winner ? `Won by ${view.winner}` : finalNight?.date ? `On ${shortDate(finalNight.date)}` : 'To come'} />
       </div>
-      {race && <ScorersTile race={race} scope={comp} onClick={() => go({ ...nav, tab: 'scorers' })} />}
+      {scoresOnly ? (
+        <p className="rounded-xl border border-border bg-card p-3 text-xs text-muted-foreground">
+          This edition only recorded match scores. There is no Golden Boot record.
+        </p>
+      ) : race && <ScorersTile race={race} scope={comp} onClick={() => go({ ...nav, tab: 'scorers' })} buttonRef={scorersButton} />}
       {link}
     </div>
   );

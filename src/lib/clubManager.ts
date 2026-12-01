@@ -15377,7 +15377,9 @@ const worldUclStrength = (state: CareerState, club: string): number => Math.roun
  * of different clubs, when my club is in it, or when the draw cannot be made.
  * Draws nothing from Math.random and writes nothing but the key.
  */
-export function openWorldComp(state: CareerState, comp: WorldCompKey, field: string[] | null, holder?: string | null): void {
+export function openWorldComp(
+  state: CareerState, comp: WorldCompKey, field: string[] | null, holder?: string | null, recordWatchedScorers = false,
+): void {
   setWorldComp(state, comp, null);
   if (!field) return;
   const f = worldCompFormatOf(state, comp);
@@ -15409,10 +15411,13 @@ export function openWorldComp(state: CareerState, comp: WorldCompKey, field: str
   if (slice && comp === 'uel' && tagged.via) slice.via = slice.clubs.map(c => tagged.via![c] ?? 'F').join('');
   if (slice && comp === 'uel' && tagged.earned) slice.earned = tagged.earned;
   if (slice && plays) slice.me = state.clubName;
-  if (slice && plays) slice.scorers = newCupScorerLedger();
+  if (slice && (plays || (comp === 'ucl' && recordWatchedScorers))) slice.scorers = newCupScorerLedger();
   if (slice) setWorldComp(state, comp, slice);
 }
-export function openWorldUcl(state: CareerState, field: string[] | null, holder?: string | null): void { openWorldComp(state, 'ucl', field, holder); }
+export function openWorldUcl(state: CareerState, field: string[] | null, holder?: string | null): void {
+  // Load repairs and job moves open through openWorldComp and keep older editions score-only.
+  openWorldComp(state, 'ucl', field, holder, true);
+}
 
 /**
  * startCareer's last step: a new career that is not in the Champions League
@@ -15921,12 +15926,27 @@ function recordChampionsLeagueKnockoutScorers(state: CareerState, round: UclKoRo
   if (first && decisive) state.uclScorers = recordCupScorerRound(ledger, n, [...playerCredits, ...first, ...decisive]);
 }
 
-/** The owned tournament follows the settled group scores and complete knockout rounds. */
+/** The race follows only settled Champions League results. */
 export function championsLeagueScorerRace(state: CareerState): CupScorerRace {
   const unavailable = { ...cupScorerRace(undefined, 0, false), status: 'unavailable' as const };
-  if (state.worldComps?.ucl?.me) {
+  const world = state.worldComps?.ucl;
+  if (world && (world.me || !state.uclGroup)) {
+    const ledger = world.scorers;
+    if (!world.me && !isCupScorerLedger(ledger)) return unavailable;
     const result = evalWorldComp(state, 'ucl');
-    return result ? cupScorerRace(state.worldComps.ucl.scorers, result.nightsDone, result.done) : unavailable;
+    if (!result) return unavailable;
+    if (world.me) return cupScorerRace(ledger, result.nightsDone, result.done);
+    if (!ledger || ledger.nights !== result.nightsDone) return unavailable;
+    let goals = 0;
+    for (const night of result.nights.slice(0, result.nightsDone)) {
+      if (!night.fixtures.length) return unavailable;
+      for (const { hg, ag } of night.fixtures) {
+        if (hg === undefined || ag === undefined) return unavailable;
+        goals += hg + ag;
+      }
+    }
+    const credited = ledger.players.reduce((sum, row) => sum + row[3], ledger.ownGoals + ledger.unresolved);
+    return credited === goals ? cupScorerRace(ledger, result.nightsDone, result.done) : unavailable;
   }
   const played = state.uclGroup?.matchday;
   if (played === undefined || !Number.isInteger(played) || played < 0 || played > G8_SHAPE.games) return unavailable;
@@ -16128,8 +16148,9 @@ function cupFixtureScorerCredits(
 
 function recordContinentalScorers(state: CareerState, comp: WorldCompKey, n: number, managed?: ManagedCupScorers, firstNight = false): boolean {
   const slice = state.worldComps?.[comp];
-  const ledger = slice?.scorers ?? (firstNight ? newCupScorerLedger() : undefined);
-  if (!slice?.me || ledger?.nights !== n || !isCupScorerLedger(ledger)) return false;
+  if (!slice || (!slice.me && comp !== 'ucl')) return false;
+  const ledger = slice.scorers ?? (firstNight && slice.me ? newCupScorerLedger() : undefined);
+  if (ledger?.nights !== n || !isCupScorerLedger(ledger)) return false;
   const fixtures = evalWorldComp(state, comp, n + 1)?.nights[n]?.fixtures;
   if (!fixtures?.length) return false;
   const credits = cupFixtureScorerCredits(state, fixtures, comp === 'ucl' ? 'cm-champions-scorers|' + slice.seed + '|' + n : `cm-europa-scorers|${slice.seed}|${n}`, managed);
@@ -16146,7 +16167,7 @@ function recordContinentalScorers(state: CareerState, comp: WorldCompKey, n: num
 function advanceContinentalScorers(state: CareerState, night?: WorldCompKey): void {
   for (const comp of WORLD_COMP_KEYS) {
     const slice = state.worldComps?.[comp];
-    if (!slice?.me || !slice.scorers || (comp !== night && slice.me === state.clubName)) continue;
+    if (!slice?.scorers || (!slice.me && comp !== 'ucl') || (comp !== night && slice.me === state.clubName)) continue;
     const through = worldCompNightsDone(state, comp);
     for (let n = slice.scorers.nights; n < through; n++) {
       if (slice.mine?.[n] || !recordContinentalScorers(state, comp, n)) break;
