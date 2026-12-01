@@ -1,3 +1,27 @@
+### December 1, 2026. Club Manager defensive corners published
+
+Lovable published `badca6e59` in deployment `f3432089-75f9-486c-8f02-eaca4fab6a2d`. Home, the nine other priority routes, What's New and Privacy served `index-CjFVZHz2.js`, SHA256 `86747a12b295fa852c95140a3c224c339047ebab1186c4aa9edefb4abf98f180`. The linked scripts and both updated guide snapshots contained the corner instructions. The live authorized ads.txt line matched.
+
+Match Centre and live Tactics let the manager name one available outfielder for one opposition corner flag. Contest the second ball sends the player back. Stay high leaves an outlet to counter. Quick Sim, Play Live and halftime use the same assignment. A player who leaves the pitch stops carrying out the order. The report connects the actual taker and assignment to the outcome. No more than two plausible existing shot opportunities per match can be redirected. Other matching deliveries still record the player's role.
+
+Across 1,200 matched fixtures per option, the ordinary arm conceded 12,777 shots. Contest conceded 12,445 with identical scores and produced 25 counter shots. Stay high conceded 12,574 and produced 128 counter shots and 160 opposition follow-up shots. Its tagged goals were seven for and eleven against. A surviving covered shot keeps the original xG and save or miss. All figures are simulation outcomes.
+
+The application TypeScript check, production build, 38 focused tests and 17 site and browser checks passed. Across 48 ordinary fixture paths, 204 full states and all 99,616 random draws matched the predecessor. Forcing both orders to use contest behavior failed the directional test. Five unreadable reserve cases kept the original save bytes. Club Manager's local opening and settled JavaScript each measured 208.19 KiB against 226 KiB.
+
+In the matched Brentford fixture, Savinho took the corner at 31 minutes. Contest cleared it and Brentford won 2-1. Staying high let Igor Thiago score and Brentford won 3-1. A separate Parma replay conceded to Giovanni Simeone at 45+1. A separate Brentford counter was ruled out by VAR and credited no goal. The no-order path matched the pre-release 3-0 and its saved event tape.
+
+The new live Tactics button above the pitch keeps the clock still while the user chooses. The chosen saved clock includes the minute into the added board. A reload reopened a Brentford fixture at 90+3, where Savinho's corner and Igor Thiago's shot were already recorded. Clearing the assignment left that one shot in the report. First-half and extra-time tests also verified stale clock and period boundaries.
+
+Six guarded production profiles passed 98 checks, including 90 sampled controls. Every sampled control was at least 44 px and hit its center. Visible desktop placements cleared the nearest control by at least 156 px. Phone end placements cleared by 426 px at 320 and 394 px at 390. Previously requested hub rails at 1920 remain covered during the full-screen match. A saved refusal made zero publisher or manual slot requests. The save picker made no new ad requests.
+
+The live-match usability report received a private verified note and the release reference. The broader concern is still Investigating. The queue check found 161 open reports, including 58 for Club Manager, and no critical or confirmed reports.
+
+The public route audit passed all 176 sitemap URLs. IndexNow accepted the two changed guide URLs with HTTP 200. These checks establish site crawlability. Search Console's stored indexing verdicts are tracked separately.
+
+The exact public US Home, Club Manager, Home replay emitted one GA4 page view per visit. Six refusal, Global Privacy Control and regional controls emitted zero. Test vendor traffic was intercepted. The December 4 matched revenue check remains scheduled.
+
+The original full suite remains unverified. The archived single simClubManagerScore failure expected three literal score posts from separate buttons. The hook now claims the transition and posts the reviewed score from one place. An earlier isolated behavioral check passed the four season paths and rejected wrong score posts in each. The two source assertions still need the updated contract.
+
 ### December 1, 2026. Club Manager summer budget forecasts published
 
 Lovable published `d30cbaa1a` in deployment `00765536-31a2-4711-b6cb-e8cfbe41921f`. The ten priority routes, What's New and Privacy served `index-DaIQno1H.js`, SHA256 `a5ffa6d4668cbb2b75d300949b8c900cbed262ff3de8d32cafb14ffefc1e4b0d`. The live ad seller record was exact and all 176 sitemap URLs passed the raw production audit. The forecast was present in the published dependent bundles and in both linked guides. IndexNow accepted both changed URLs with HTTP 200.
