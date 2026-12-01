@@ -24318,6 +24318,19 @@ export function matchFacts(career: CareerState): MatchFacts | null {
    can drift apart. */
 export const LEAGUE_TITLE_NAME = 'League Title';
 
+export function trophyLabel(name: string, leagueId?: string): string {
+  if (name !== LEAGUE_TITLE_NAME || !leagueId) return name;
+  const league = CLUB_MANAGER_START_LEAGUES.find(l => l.id === leagueId)
+    ?? Object.values(ERA_LEAGUES).flat().find(l => l.id === leagueId);
+  return league ? `${league.name} Title` : name;
+}
+
+export function cabinetTrophyLabel(history: SeasonRecord[], trophy: Pick<Trophy, 'name' | 'season'>): string {
+  if (trophy.name !== LEAGUE_TITLE_NAME) return trophy.name;
+  const season = history.find(row => row.season === trophy.season && row.trophies.includes(trophy.name));
+  return trophyLabel(trophy.name, season?.leagueId);
+}
+
 /**
  * Round 633: a record shape guard for the stamped handover, on the
  * ensureFreeAgents pattern. Fails closed on the CONTENTS and not just the
