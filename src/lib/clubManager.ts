@@ -12766,9 +12766,13 @@ export function loanOutFee(p: CMPlayer, kind: OutgoingLoanKind = 'option'): numb
  * selling, accepting a bid and loaning out, so all three agree.
  */
 export function canLeaveSquad(career: CareerState, p: CMPlayer): boolean {
-  if (career.squad.length <= 14) return false;
-  if (p.onLoan) return false;             // he belongs to someone else
-  if (p.position === 'GK' && career.squad.filter(x => x.position === 'GK').length <= 1) return false;
+  return squadDepartureRefusal(career, p) === null;
+}
+
+export function squadDepartureRefusal(career: CareerState, p: CMPlayer): string | null {
+  if (career.squad.length <= 14) return 'Your squad is at the minimum of 14. Nobody else can leave.';
+  if (p.onLoan) return `${p.name} is on loan to you, so he is not yours to send anywhere.`;
+  if (p.position === 'GK' && career.squad.filter(x => x.position === 'GK').length <= 1) return `${p.name} is your only keeper.`;
   /* Round 507 fix: he cannot go two places at once. Round 506 split a transfer
      into a fee table and a terms table, and the part exchange man was only
      checked at the fee. Between the two the manager sits on the same screen as
@@ -12789,8 +12793,8 @@ export function canLeaveSquad(career: CareerState, p: CMPlayer): boolean {
   const promised = career.negotiation?.status === 'open' && career.negotiation.phase === 'terms'
     ? career.negotiation.agreedExtras?.swapId
     : undefined;
-  if (promised && promised === p.id) return false;
-  return true;
+  if (promised && promised === p.id) return `${p.name} is promised in the deal on the table, so he stays until it is settled.`;
+  return null;
 }
 
 /**
@@ -12826,14 +12830,7 @@ export function loanOutRefusal(career: CareerState, playerId: string): string | 
   if (!p) return 'He is not in your squad any more.';
   if (career.transferWindow === null) return 'Loans out need an open transfer window.';
   if (p.loanOutSeason === career.season) return `${p.name} has already been out on loan once this season. One loan out a season.`;
-  if (career.squad.length <= 14) return 'Your squad is at the minimum of 14. Nobody else can leave.';
-  if (p.onLoan) return `${p.name} is on loan to you, so he is not yours to send anywhere.`;
-  if (!canLeaveSquad(career, p)) {
-    return p.position === 'GK' && career.squad.filter(x => x.position === 'GK').length <= 1
-      ? `${p.name} is your only keeper.`
-      : `${p.name} is promised in the deal on the table, so he stays until it is settled.`;
-  }
-  return null;
+  return squadDepartureRefusal(career, p);
 }
 
 export function loanOutPlayer(
