@@ -80,6 +80,20 @@ async function visit(country: string, showFooter = false) {
   return import('@/lib/consentPreferences');
 }
 
+it.each([
+  ['CA', true, false, false], ['AU', true, true, false], ['US', true, true, true],
+  ['GB', false, false, false], ['ZZ', false, false, true],
+] as const)('keeps the footer funding note independent of advertising permission in %s', async (country, note, ads, optOut) => {
+  const consent = await visit(country, true);
+  const text = screen.queryByText('Ads help keep the games free. Thanks for playing.');
+  if (note) expect(text).toBeVisible();
+  else expect(text).toBeNull();
+  expect(consent.canRequestGoogleAds()).toBe(ads);
+  expect(Boolean(publisher())).toBe(ads);
+  expect(Boolean(screen.queryByRole('button', { name: 'Do Not Sell or Share My Personal Information' }))).toBe(optOut);
+  expect(localStorage.getItem(key)).toBeNull();
+});
+
 it('uses a new Google decision alone for a returning European visitor with a bundled acceptance', async () => {
   localStorage.setItem('cookie-consent', 'accepted');
   const consent = await visit('GB');
