@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { ChevronRight, ChevronDown } from 'lucide-react';
 import { minuteLabel } from '@/lib/clubManager';
 import { majorInjuryLabel } from '@/lib/clubManagerInjuries';
+import { shortDate } from '@/lib/calDate';
 import { scorerLine } from '@/lib/clubManagerScorerLine';
 import type { CareerState, MatchWeekReport, MatchStats } from '@/lib/clubManager';
 import { MatchGoldenBoot } from '@/components/club-manager/CupScorersCard';
@@ -507,6 +508,14 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
         {detail && (detail.dismissalReceipt || detail.dismissalPlan) && <DismissalPlanReport receipt={detail.dismissalReceipt}
           sentOff={detail.cards.some(card => card.kind === 'red')} />}
         {detail?.fitnessBenchReceipt !== undefined && <FitnessBenchReport receipt={detail.fitnessBenchReceipt} />}
+        {r.shortTurnaroundRecovery && (
+          <div className="mt-3 rounded-lg border border-border p-2 text-xs" data-cm-short-turnaround-report>
+            <p className="font-semibold">Light recovery applied</p>
+            <p className="text-muted-foreground">
+              {r.shortTurnaroundRecovery.opponent} is next on {shortDate(r.shortTurnaroundRecovery.finish)}. The confirmed gap was {r.shortTurnaroundRecovery.days} {r.shortTurnaroundRecovery.days === 1 ? 'day' : 'days'}.
+            </p>
+          </div>
+        )}
 
         {r.trophyWon && (
           <div className="mt-4 py-2.5 px-3 rounded-xl bg-gold/10 border border-gold/40 text-gold font-bold text-sm">

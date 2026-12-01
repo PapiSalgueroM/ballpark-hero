@@ -11,7 +11,7 @@ import {
   enterWilderness, wildernessWeek, acceptWildernessJob, takeNationJob, leaveNationJob, setNationMentality, payClause, loanIn, acceptBid, rejectBid,
   answerMessage, setTransferStatus, loanOutPlayer, renewContract, renewContractWithClause,
   offerPlayingTimeAgreement, revisePlayingTimeAgreement,
-  upgradeAcademy, hireScout, recallScout, promoteProspect, releaseProspect, setTrainingPlan,
+  upgradeAcademy, hireScout, recallScout, promoteProspect, releaseProspect, setTrainingPlan, setShortTurnaroundRecovery,
   resumeMatch, makeHalftimeSub, setHalftimeMentality, setSquadRole,
   setTeamTalk, giveHalftimeTalk, answerPress, duckPress,
   matchFacts,
@@ -1569,6 +1569,9 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setCareer(prev => (prev ? setTrainingPlan(prev, plan) : prev));
   }, []);
 
+  const setMidweekRecovery = useCallback((expected: CareerState, enabled: boolean) =>
+    commitClubAction(current => current === expected ? setShortTurnaroundRecovery(current, enabled) : null), [commitClubAction]);
+
   /* ---------- Round 119: the dressing room ---------- */
   const subAtHalftime = useCallback((outId: string, inId: string) => {
     setCareer(prev => (prev && !tacticsWait(prev) ? makeHalftimeSub(prev, outId, inId) ?? prev : prev));
@@ -1774,7 +1777,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setCurrency, setNationJobs, setStrictness, turnOnNoSack, setDifficulty,
     acceptIncomingBid, rejectIncomingBid,
     setStatus, loanOut, commitLoanPlan: commitClubAction, commitClubAction, commitRecruitment, bookCornerTraining, cancelCornerTraining, renew, renewWithClause, terminate, signFree, setRole, offerAgreement, reviseAgreement,
-    upgradeFacility, openYouthTeam, fundYouthTeam, rotateYouth, sendScout, callScoutHome, promote, release, setTraining,
+    upgradeFacility, openYouthTeam, fundYouthTeam, rotateYouth, sendScout, callScoutHome, promote, release, setTraining, setMidweekRecovery,
     subAtHalftime, shapeAtHalftime, changeAtHalftime, secondHalf, choosePenaltyMode, choosePenaltyTaker, startSecondHalfLive, startExtraTimeLive, changeAt, chooseDismissalResponse, chooseFitnessSubstitution, markMinute,
     talk, halftimeTalk, sayIt, sendAssistant,
     answer,

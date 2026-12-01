@@ -190,6 +190,11 @@ import type { IntlDuty } from '@/lib/clubManagerInternationals';
    startCareer only, never at module scope: the calendar module imports this
    one, the same loop the internationals module already closes. */
 import { dateOfEntries, entryDatesOf, kickoffOf, lateSummerWindowWeeks, seasonPlanOf, worldYearOf } from '@/lib/clubManagerCalendar';
+import {
+  readShortTurnaroundRecovery, SHORT_TURNAROUND_MAX_DAYS, type ShortTurnaroundRecoveryReceipt, type ShortTurnaroundRecoveryState,
+} from '@/lib/clubManagerRecovery';
+export { SHORT_TURNAROUND_MAX_DAYS } from '@/lib/clubManagerRecovery';
+export type { ShortTurnaroundRecoveryReceipt } from '@/lib/clubManagerRecovery';
 /* Round 478: the Champions League orders a level group table by its own
    rule, not a league one. That module imports nothing but types from here,
    so there is no cycle at all. */
@@ -1928,6 +1933,7 @@ export interface TrainingPlan {
   intensity: TrainingIntensity;
   focus: TrainingFocus;
   recoveryWeek?: unknown;
+  shortTurnaround?: 'light';
 }
 
 export type RecoveryWeek = { club: string; season: number; playerId: string }
@@ -2428,6 +2434,7 @@ export interface MatchDetail {
 }
 
 export interface MatchWeekReport {
+  shortTurnaroundRecovery?: ShortTurnaroundRecoveryReceipt;
   competition: Competition;
   compLabel: string;
   home: string;
@@ -3585,6 +3592,7 @@ export interface CareerState {
   academy?: Academy;
   /** Round 116: how the squad is being worked this week. */
   training?: TrainingPlan;
+  shortTurnaroundRecovery?: ShortTurnaroundRecoveryState;
   returnToPlay?: ReturnBook;
   cornerTraining?: CornerTraining;
   /** Round 116: how many of your own kids you have promoted, all time. */
@@ -20782,6 +20790,84 @@ function fitnessDaysAfter(state: CareerState, week: number): number {
   return dates[week] && dates[next] ? Math.max(0, daysBetween(dates[week], dates[next])) : 7;
 }
 
+function couldFollowUnsettledMatch(current: CalendarEntry, next: CalendarEntry): boolean {
+  if (current.type === 'uclGroup' && next.type === 'uclKo') return true;
+  if (current.type !== next.type) return false;
+  return current.type === 'cup' || current.type === 'uclKo' || current.type === 'promotion'
+    || (!!current.night && current.night.k === next.night?.k);
+}
+
+/** Find the next actual club fixture. Intervening bookkeeping entries still keep their own clock. */
+function recoveryGapAfter(state: CareerState, fromWeek: number, preview = false, dates = entryDatesOf(state)) {
+  const current = state.calendar[fromWeek];
+  const start = dates[fromWeek];
+  if (!current || !start) return null;
+  for (let nextWeek = fromWeek + 1; nextWeek < state.calendar.length; nextWeek++) {
+    const entry = state.calendar[nextWeek];
+    if (entry.type === 'window') return null;
+    const fixture = fixtureFor(state, entry);
+    if (fixture) {
+      const finish = dates[nextWeek];
+      if (!finish) return null;
+      const days = daysBetween(start, finish);
+      return days >= 0 ? { fromWeek, nextWeek, start, finish, days, opponent: fixture.opponent,
+        competition: fixture.compLabel } : null;
+    }
+    if (preview && couldFollowUnsettledMatch(current, entry)) return null;
+  }
+  return null;
+}
+
+function verifiedShortTurnaroundRecovery(state: CareerState): ShortTurnaroundRecoveryState | null {
+  const row = readShortTurnaroundRecovery(state.shortTurnaroundRecovery);
+  if (!row || row.club !== state.clubName || row.season !== state.season || row.lastAppliedWeek >= state.week
+    || !Array.isArray(state.resultLog) || !state.resultLog.some(game => game?.week === row.fromWeek && game.opp === row.fromOpponent)) return null;
+  const dates = entryDatesOf(state);
+  if (!dates[row.fromWeek] || !dates[row.nextWeek] || dateKey(dates[row.fromWeek]) !== dateKey(row.start)
+    || dateKey(dates[row.nextWeek]) !== dateKey(row.finish)) return null;
+  if (state.week > row.nextWeek) {
+    return state.resultLog.some(game => game?.week === row.nextWeek && game.opp === row.opponent && game.comp === row.competition) ? row : null;
+  }
+  const fixture = fixtureFor(state, state.calendar[row.nextWeek]);
+  return fixture?.opponent === row.opponent && fixture.compLabel === row.competition ? row : null;
+}
+
+function recoveryReceipt(row: ShortTurnaroundRecoveryState, active: boolean): ShortTurnaroundRecoveryReceipt {
+  const { v, club, season, stopped, ...receipt } = row;
+  return { ...receipt, active };
+}
+
+function shortTurnaroundStillApplies(state: CareerState, row: ShortTurnaroundRecoveryState, week = state.week): boolean {
+  if (state.training?.shortTurnaround !== 'light' || row.stopped || state.retired || state.sacked || state.wilderness
+    || state.pendingSummary || week >= row.nextWeek) return false;
+  const gap = recoveryGapAfter(state, row.fromWeek);
+  return !!gap && gap.nextWeek === row.nextWeek && gap.opponent === row.opponent && gap.competition === row.competition;
+}
+
+export function lastShortTurnaroundRecovery(career: CareerState): ShortTurnaroundRecoveryReceipt | null {
+  const row = verifiedShortTurnaroundRecovery(career);
+  return row ? recoveryReceipt(row, shortTurnaroundStillApplies(career, row)) : null;
+}
+
+function openShortTurnaroundRecovery(state: CareerState, week: number, fromOpponent: string): ShortTurnaroundRecoveryReceipt | null {
+  if (state.training?.shortTurnaround !== 'light' || state.sacked) return null;
+  const gap = recoveryGapAfter(state, week);
+  if (!gap || gap.days < 1 || gap.days > SHORT_TURNAROUND_MAX_DAYS) return null;
+  const row: ShortTurnaroundRecoveryState = { v: 1, club: state.clubName, season: state.season,
+    ...gap, fromOpponent, lastAppliedWeek: week };
+  state.shortTurnaroundRecovery = row;
+  return recoveryReceipt(row, week + 1 < row.nextWeek);
+}
+
+function applyShortTurnaroundCarrier(state: CareerState, week: number): boolean {
+  if (state.training?.shortTurnaround !== 'light' || state.calendar[week]?.type === 'window') return false;
+  const row = verifiedShortTurnaroundRecovery(state);
+  if (!row || week <= row.lastAppliedWeek || week >= row.nextWeek
+    || !shortTurnaroundStillApplies(state, row, week)) return false;
+  state.shortTurnaroundRecovery = { ...row, lastAppliedWeek: week };
+  return true;
+}
+
 function fitnessAfterCost(fitness: number, cost: number, recoveryMod: number, flat: number, days: number): number {
   const weeklyRate = 0.71 * recoveryMod;
   const recovery = days === 7 ? Math.round((100 - fitness) * weeklyRate) + flat
@@ -20798,30 +20884,39 @@ function fitnessAfterWeek(fitness: number, played: boolean, recoveryMod: number,
   return fitnessAfterCost(fitness, charged, recoveryMod, flat, days);
 }
 
-/** Base fitness for the next known match with the present training orders. No match rolls are drawn. */
+/** Club fitness through the next known fixture, before external effects such as international duty. */
 export function starterFitnessPreview(state: CareerState) {
   const xi = effectiveXIWithSlots(state);
   const rows = xi.map(({ p, slot }) => ({ id: p.id, name: p.name, slot: slot.label, now: p.fitness }));
   const week = nextFitnessEntry(state, state.week - 1);
   const entry = state.calendar[week];
-  const next = nextFitnessEntry(state, week);
-  const following = state.calendar[next];
+  if (!entry || !fixtureFor(state, entry)) return { rows, forecast: null };
   const dates = entryDatesOf(state);
-  const upcoming = following && fixtureFor(state, following);
-  // A later knockout night may depend on winning the match still to play.
-  const contingent = state.calendar.slice(week + 1, next).some(e => e.type === entry?.type
-    && (e.type === 'promotion' || (e.night && e.night.k === entry.night?.k)));
-  if (!entry || !fixtureFor(state, entry) || !upcoming || contingent || !dates[week] || !dates[next]) return { rows, forecast: null };
-  const days = Math.max(0, daysBetween(dates[week], dates[next]));
+  const gap = recoveryGapAfter(state, week, true, dates);
+  if (!gap) return { rows, forecast: null };
+  const { start, finish, days, opponent, competition } = gap;
+  const usesShortTurnaround = state.training?.shortTurnaround === 'light' && days >= 1 && days <= SHORT_TURNAROUND_MAX_DAYS;
   const recovery = recoveryWeekOf(state.training?.recoveryWeek);
-  const individual = !entry.night && recovery?.club === state.clubName && recovery.season === state.season ? recovery : null;
+  const individual = recovery?.club === state.clubName && recovery.season === state.season ? recovery : null;
+  const ticks: { days: number; individual: boolean }[] = [];
+  let individualWeekFound = false;
+  for (let step = week; step < gap.nextWeek;) {
+    const next = nextFitnessEntry(state, step);
+    const individual = !state.calendar[step].night && !individualWeekFound;
+    ticks.push({ days: Math.max(0, daysBetween(dates[step], dates[next])), individual });
+    individualWeekFound ||= individual;
+    step = next;
+  }
   const values = rows.map(row => {
-    const intensity = individual?.playerId === row.id ? (individual.v === 2 ? individual.intensity : 'light') : undefined;
-    const { recoveryMod, flat } = weekRecoveryOf(state, intensity);
-    const after = (cost: number) => fitnessAfterCost(row.now, cost, recoveryMod, flat, days);
+    const after = (cost: number) => ticks.reduce((fitness, tick, i) => {
+      const intensity = tick.individual && individual?.playerId === row.id
+        ? (individual.v === 2 ? individual.intensity : 'light') : usesShortTurnaround ? 'light' : undefined;
+      const { recoveryMod, flat } = weekRecoveryOf(state, intensity);
+      return fitnessAfterCost(fitness, i === 0 ? cost : 0, recoveryMod, flat, tick.days);
+    }, row.now);
     return { ...row, low: after(MATCH_FITNESS_COST + MATCH_FITNESS_SPREAD), high: after(MATCH_FITNESS_COST), rest: after(0) };
   });
-  return { rows, forecast: { days, start: dates[week], finish: dates[next], opponent: upcoming.opponent, competition: upcoming.compLabel, values } };
+  return { rows, forecast: { days, start, finish, opponent, competition, usesShortTurnaround, carrierCount: ticks.length - 1, values } };
 }
 
 function recoverOutgoingLoans(state: CareerState, days: number): void {
@@ -20916,15 +21011,17 @@ export function cancelCornerRoutine(career: CareerState): CareerState | null {
  * facilities, no books (a night is no wage week), no severance count. Without the recovery a club with a night
  * between two Saturdays would carry the night's cost into the weekend (Round 95's fatigue collapse).
  */
-function nightSquadTick(state: CareerState, playedIds: Set<string>, relief?: FitnessBenchRelief): void {
-  const { recoveryMod, flat } = weekRecoveryOf(state);
+function nightSquadTick(state: CareerState, playedIds: Set<string>, relief?: FitnessBenchRelief, shortTurnaround = false): void {
+  const { recoveryMod, flat } = weekRecoveryOf(state, shortTurnaround ? 'light' : undefined);
   const days = fitnessDaysAfter(state, state.week);
   recoverOutgoingLoans(state, days);
   state.squad = state.squad.map(p => ({ ...p, fitness: fitnessAfterWeek(p.fitness, playedIds.has(p.id), recoveryMod, flat, days,
     p.id === relief?.playerId ? relief : undefined) }));
 }
 
-function tickWeek(state: CareerState, playedIds: Set<string> | null, settledWeek = state.week, relief?: FitnessBenchRelief): void {
+function tickWeek(
+  state: CareerState, playedIds: Set<string> | null, settledWeek = state.week, relief?: FitnessBenchRelief, shortTurnaround = false,
+): void {
   const corner = state.cornerTraining && readCornerTraining(state.cornerTraining);
   const rehearsing = corner && ownsCornerTraining(state, corner) && corner.readyWeek === undefined
     && settledWeek >= corner.bookedWeek && cornerPairReady(state, corner.order, state.squad);
@@ -20953,9 +21050,11 @@ function tickWeek(state: CareerState, playedIds: Set<string> | null, settledWeek
   const recovery = recoveryWeekOf(plan.recoveryWeek);
   const trainedId = recovery?.club === state.clubName && recovery.season === state.season ? recovery.playerId : null;
   const individualIntensity = recovery?.v === 2 ? recovery.intensity : 'light';
-  const { recoveryMod, flat } = weekRecoveryOf(state);
+  const lightGap = shortTurnaround || (playedIds === null && applyShortTurnaroundCarrier(state, settledWeek));
+  const teamIntensity = lightGap ? 'light' : plan.intensity;
+  const { recoveryMod, flat } = weekRecoveryOf(state, teamIntensity);
   const individual = weekRecoveryOf(state, individualIntensity);
-  const policy = (plan.intensity === 'light' ? 0 : plan.intensity === 'double' ? 6 : 3)
+  const policy = (teamIntensity === 'light' ? 0 : teamIntensity === 'double' ? 6 : 3)
     + (plan.focus === 'firstTeam' ? 0 : plan.focus === 'youth' ? 2 : 1);
   const individualPolicy = (individualIntensity === 'double' ? 6 : 0) + policy % 3;
   /* Round 505: anyone who finished learning a second position this week. */
@@ -20963,13 +21062,13 @@ function tickWeek(state: CareerState, playedIds: Set<string> | null, settledWeek
   state.squad = state.squad.map(p => {
     const played = playedIds ? playedIds.has(p.id) : false;
     const hasOrder = p.id === trainedId;
-    const intensity = hasOrder ? individualIntensity : plan.intensity;
+    const intensity = hasOrder ? individualIntensity : teamIntensity;
     if (state.returnToPlay?.active?.playerId === p.id) noteReturnTraining(state,p,settledWeek,intensity);
     const fitness = fitnessAfterWeek(p.fitness, played, hasOrder ? individual.recoveryMod : recoveryMod, hasOrder ? individual.flat : flat, days,
       p.id === relief?.playerId ? relief : undefined);
     let injuryWeeks = p.majorInjury ? p.injuryWeeks : Math.max(0, p.injuryWeeks - 1);
     if (intensity === 'double' && injuryWeeks === 0) {
-      const random = plan.intensity === 'double' ? Math.random
+      const random = teamIntensity === 'double' ? Math.random
         : keyedRng(`cm-extra-training|${worldSeedOf(state) ?? state.eraId}|${state.clubName}|${state.season}|${state.week}|${p.id}`);
       if (random() < 0.005) injuryWeeks = injurySpell(state, 1 + Math.floor(random() * 3));
     }
@@ -22495,8 +22594,9 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
           : { status: 'unavailable', reason: 'The planned restart was not recorded.' }) };
     }
   }
-  if (entry.night) nightSquadTick(state, new Set(xi.map(p => p.id)), fitnessBenchRelief);
-  else tickWeek(state, new Set(xi.map(p => p.id)), state.week, fitnessBenchRelief);
+  const shortTurnaroundRecovery = openShortTurnaroundRecovery(state, live.week, fx.opponent);
+  if (entry.night) nightSquadTick(state, new Set(xi.map(p => p.id)), fitnessBenchRelief, !!shortTurnaroundRecovery);
+  else tickWeek(state, new Set(xi.map(p => p.id)), state.week, fitnessBenchRelief, !!shortTurnaroundRecovery);
   if (entry.type === 'league') {
     playYouthFixture(state, entry.round, fx.opponent);
     const mentoringResult = recordMentoringMatch(state, entry.round, fx.opponent, live);
@@ -22697,6 +22797,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     confidenceDelta: confDelta,
     otherResults,
     detail,
+    ...(shortTurnaroundRecovery ? { shortTurnaroundRecovery } : {}),
     ...(tieLine ? { tie: tieLine } : {}),
     ...(shootoutKicks ? { shootout: shootoutKicks } : {}),
   };
@@ -23164,7 +23265,20 @@ export function setTrainingPlan(career: CareerState, plan: TrainingPlan): Career
     if ((before !== undefined && !recoveryWeekOf(before)) || (after !== undefined && (!r
       || r.club !== career.clubName || r.season !== career.season || !career.squad.some(p => p.id === r.playerId)))) return career;
   }
-  return { ...career, training: { ...plan } };
+  const { shortTurnaround: _uneditable, ...orders } = plan;
+  const shortTurnaround = career.training?.shortTurnaround;
+  return { ...career, training: { ...orders, ...(shortTurnaround !== undefined ? { shortTurnaround } : {}) } };
+}
+
+export function setShortTurnaroundRecovery(career: CareerState, enabled: boolean): CareerState {
+  if (career.live || career.retired || career.sacked || career.wilderness || career.pendingSummary
+    || career.week >= career.calendar.length || typeof enabled !== 'boolean') return career;
+  const { shortTurnaround, ...base } = career.training ?? DEFAULT_TRAINING;
+  if ((shortTurnaround !== undefined && shortTurnaround !== 'light') || (shortTurnaround === 'light') === enabled) return career;
+  if (enabled) return { ...career, training: { ...base, shortTurnaround: 'light' } };
+  const row = readShortTurnaroundRecovery(career.shortTurnaroundRecovery);
+  return { ...career, training: base,
+    ...(row && !row.stopped && career.week < row.nextWeek ? { shortTurnaroundRecovery: { ...row, stopped: true } } : {}) };
 }
 
 export const INTENSITY_INFO: Record<TrainingIntensity, { label: string }> = {
@@ -27598,6 +27712,9 @@ export function loadCareer(slotSave?: string): CareerState | null {
        Round 507 shipped the two legged knockout. Rounds already played stay as
        they were settled; only the ones still ahead are repaired. */
     ensureUclLegs(parsed);
+    if (parsed.shortTurnaroundRecovery !== undefined && !verifiedShortTurnaroundRecovery(parsed)) {
+      delete parsed.shortTurnaroundRecovery;
+    }
     /* Round 467: the facilities and the books, both fail closed on shape, so
        a save from before either existed (or a mangled block) opens on the
        club's day one levels and fresh books before any screen reads them. */
