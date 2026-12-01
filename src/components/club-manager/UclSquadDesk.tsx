@@ -20,7 +20,7 @@ export function UclSquadDesk({ career, commit }: { career: CareerState; commit: 
   const issue = uclListIssue(career, desk, ids);
   const emergency = desk.status === 'emergency';
   const additions = emergency ? career.squad.filter(p => desk.suggested.includes(p.id) && !desk.ids.includes(p.id)) : [];
-  const released = emergency ? desk.ids.filter(id => !desk.suggested.includes(id)).map(id => career.squad.find(p => p.id === id)?.name ?? 'a departed player') : [];
+  const removed = emergency ? desk.ids.filter(id => !desk.suggested.includes(id)).map(id => career.squad.find(p => p.id === id)?.name ?? 'a departed player') : [];
   const title = !desk.active ? 'Automatic selection' : desk.status === 'locked' ? 'Submitted and locked' : 'Submitted';
   const save = (next: string[]) => {
     const ok = commit(current => current === career ? submitUclList(current, next) : null);
@@ -47,7 +47,7 @@ export function UclSquadDesk({ career, commit }: { career: CareerState; commit: 
       <p className="font-semibold">{phase === 'knockouts' ? 'Knockout list' : 'League-phase list'} · {desk.status === 'finished' ? 'Campaign finished' : desk.status === 'live' ? 'Match in progress' : desk.status === 'locked' || emergency ? 'Locked' : 'Open until your next European kickoff'}</p>
       {desk.leagueIds && <p>{ids.filter(id => !desk.leagueIds!.includes(id)).length}/3 new knockout names selected.</p>}
       {emergency && <div className="space-y-2 rounded-lg border border-border p-2">
-        <p>Your registered squad has {desk.coverage.fit.length} available and {desk.coverage.fitKeeper ? 'a fit keeper' : 'no fit keeper'}. Emergency cover adds {additions.map(p => p.name).join(', ')}{released.length ? ` and releases ${released.join(', ')}` : ''}. The other places stay locked.</p>
+        <p>Your registered squad has {desk.coverage.fit.length} available and {desk.coverage.fitKeeper ? 'a fit keeper' : 'no fit keeper'}. Emergency cover adds {additions.map(p => p.name).join(', ')}{removed.length ? ` and takes ${removed.join(', ') + ' off the list'}` : ''}. The other places stay locked.</p>
         <button className={action} onClick={() => save(desk.suggested)}>Register emergency cover</button>
       </div>}
       <p>{editable ? 'Draft' : 'Submitted'} · {ids.length}/25 · {career.squad.filter(p => p.position === 'GK' && ids.includes(p.id)).length} keepers</p>
