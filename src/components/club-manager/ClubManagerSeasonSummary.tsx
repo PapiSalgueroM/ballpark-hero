@@ -4,7 +4,7 @@ import { ResultScreen } from '@/components/game/ResultScreen';
 import { revealDelay } from '@/components/club-manager/Celebration';
 import { cn } from '@/lib/utils';
 import { dealAnswers, ExpiringDealsCheckpoint } from '@/components/club-manager/ExpiringDealsCheckpoint';
-import { bookAwardsState, evalWorldUcl, expiringDeals, money, worldYear } from '@/lib/clubManager';
+import { bookAwardsState, cabinetTrophyLabel, evalWorldUcl, expiringDeals, money, trophyLabel, worldYear } from '@/lib/clubManager';
 import { BOOK_FULL_SHARE, type AwardMan } from '@/lib/clubManagerLeagueBoards';
 import { MadeUpTag } from '@/components/club-manager/SquadScreen';
 import { ClubSeasonHonour, CupScorerHonour, LeagueCoachHonour, LeagueKeeperShortlist, TeamLines } from '@/components/club-manager/SeasonHonoursCard';
@@ -292,7 +292,9 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
                   <Trophy className="w-3.5 h-3.5 text-gold mt-0.5 shrink-0" />
                   <span>
                     You won the{' '}
-                    <span className="cm-gold-glow font-bold rounded px-1 text-gold" style={{ animationDelay: glowAt }}>{t}</span>!
+                    <span className="cm-gold-glow font-bold rounded px-1 text-gold" style={{ animationDelay: glowAt }}>
+                      {cabinetTrophyLabel(c.history, { name: t, season: sm.season })}
+                    </span>!
                   </span>
                 </p>
               );
@@ -522,12 +524,12 @@ export function SackedCareerSummary({ c, g }: {
             {c.history.length === 0 && <p className="text-xs text-muted-foreground">Sacked before finishing a single season. Brutal.</p>}
             {c.history.map(h => (
               <p key={h.season} className="text-xs text-foreground">
-                S{h.season} · {h.club} · #{h.position} ({h.points} pts){h.fate ? ` · ${FATE_WORD[h.fate]}` : ''}{h.trophies.length ? ` · 🏆 ${h.trophies.join(', ')}` : ''}
+                S{h.season} · {h.club} · #{h.position} ({h.points} pts){h.fate ? ` · ${FATE_WORD[h.fate]}` : ''}{h.trophies.length ? ` · 🏆 ${h.trophies.map(t => trophyLabel(t, h.leagueId)).join(', ')}` : ''}
               </p>
             ))}
             {c.trophies.length > 0 && (
               <p className="text-xs text-foreground pt-1">
-                Cabinet: {c.trophies.map(t => `${t.emoji} ${t.name} (S${t.season})`).join(' · ')}
+                Cabinet: {c.trophies.map(t => `${t.emoji} ${cabinetTrophyLabel(c.history, t)} (S${t.season})`).join(' · ')}
               </p>
             )}
           </div>

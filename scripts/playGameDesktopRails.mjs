@@ -367,7 +367,7 @@ async function verifyCatalog() {
 
   for (const width of [390, 1280]) {
     const ctx = await context(width), page = await ctx.newPage();
-    for (const path of ['/about', '/privacy', '/search', '/no-such-game-rail-check', '/soccer-career?view=saves', '/club-manager?slot=1', '/footle#shared']) {
+    for (const path of ['/leaderboard', '/privacy', '/search', '/no-such-game-rail-check', '/soccer-career?view=saves', '/club-manager?slot=1', '/footle#shared']) {
       await page.goto(new URL(path, origin).href);
       await page.locator('#root footer[data-site-chrome]').waitFor({state:'attached'});
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));

@@ -925,31 +925,38 @@ const ASIAN_MODEL_CLUBS = [
 ];
 const ASIAN_POSITIONS: Position[] = ['GK', 'RB', 'CB', 'CB', 'LB', 'CDM', 'CM', 'CAM', 'RW', 'ST', 'LW',
   'GK', 'CB', 'LB', 'RB', 'CM', 'CDM', 'CAM', 'RW', 'LW', 'ST'];
-const ASIAN_OPENING = new Map<string, ProjectedPlayer[]>();
+const ASIAN_OPENINGS = new Map<string, Map<string, ProjectedPlayer[]>>();
 const ASIAN_PROJECTIONS = new Map<string, ProjectedPlayer[]>();
 
 export function asianSquadRoster(club: string, years: number, worldSeed?: number): ProjectedPlayer[] {
-  if (!ASIAN_OPENING.size) {
+  const view = cmWorldTag();
+  let clubs = ASIAN_OPENINGS.get(view);
+  if (!clubs) {
+    clubs = new Map();
+    ASIAN_OPENINGS.set(view, clubs);
     for (const league of ASIAN_MODEL_CLUBS) {
       const used = new Set<string>();
       for (const name of league.clubs) {
         const level = rndInt(`asian-opening|${name}`, 62, 71);
-        ASIAN_OPENING.set(name, ASIAN_POSITIONS.map((position, index) => {
+        clubs.set(name, ASIAN_POSITIONS.map((position, index) => {
           const seed = `asian-opening|${name}|${index}`;
           const player = asianPlayerName(seed, league.country, name, used);
           used.add(player);
           const age = rndInt(`${seed}|age`, index < 11 ? 22 : 18, index < 11 ? 33 : 29);
           const rating = level + rndInt(`${seed}|rating`, -3, 3) - (index < 11 ? 0 : 5);
-          return { n: player, p: position, a: age, r: rating, v: Math.round(rawCurveValue(rating, age) * 10) / 10,
+          const value = league.id === CSL_LEAGUE_2026.id
+            ? Math.max(0.2, bakedValueForRating(levelForShown('now', rating, age)))
+            : rawCurveValue(rating, age);
+          return { n: player, p: position, a: age, r: rating, v: Math.round(value * 10) / 10,
             g: true, anchor: rating, nation: league.country, since: 0,
             worldRosterKey: JSON.stringify(['now', name, player, position, CM_BASE_YEAR - age, 0]) };
         }));
       }
     }
   }
-  const opening = ASIAN_OPENING.get(club);
+  const opening = clubs.get(club);
   if (!opening || years <= 0) return opening ?? [];
-  const key = `${club}|${years}|${worldSeed}`;
+  const key = `${view}${club}|${years}|${worldSeed}`;
   let roster = ASIAN_PROJECTIONS.get(key);
   if (!roster) {
     roster = projectClub(club, opening, years, worldSeed, 'now', opening);

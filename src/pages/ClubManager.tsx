@@ -15,7 +15,7 @@ import {
   isHistoricEra, eraLeaguesFor, eraPlayableClubs, boardWantLabel,
   developingPlayers, INTENSITY_INFO, FOCUS_INFO,
   brokenPromises, DEFAULT_ERA_ID, eraById, projectedXIAvg, CM_BASE_YEAR,
-  worldSeasonLabel, pressOf, pressHeadline, preMatchRead,
+  worldSeasonLabel, pressOf, pressHeadline, preMatchRead, cabinetTrophyLabel,
   nationOfferFor, SHOOTOUT_MAX_ORDER, shootoutOrderOf, cupSatOutBy, leagueStarted,
 } from '@/lib/clubManager';
 // Round 1035: the A-League Men's squads come from their own generated file.
@@ -1165,7 +1165,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
               },
               c.trophies.length > 0 ? {
                 value: `${c.trophies.length} troph${c.trophies.length > 1 ? 'ies' : 'y'}`,
-                sub: c.trophies[c.trophies.length - 1].name,
+                sub: cabinetTrophyLabel(c.history, c.trophies[c.trophies.length - 1]),
                 onClick: () => setHubPanel('trophies'),
               } : null,
             ]} /></ScreenLoading>
@@ -1328,7 +1328,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                   <div className="flex flex-wrap gap-1.5">
                     {c.trophies.map((t, i) => (
                       <span key={i} className="text-[10px] bg-gold/10 border border-gold/30 text-gold rounded-full px-2 py-1 font-semibold">
-                        {t.emoji} {t.name} · S{t.season}
+                        {t.emoji} {cabinetTrophyLabel(c.history, t)} · S{t.season}
                       </span>
                     ))}
                   </div>
