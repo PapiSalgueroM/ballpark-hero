@@ -4,6 +4,10 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 1, 2026. Training for short turnarounds
+
+CM-31 and CM-44 add a standing choice in Training to use Light when two confirmed club fixtures are one to four days apart. The scheduler keeps every existing match, training and wage tick. The Light workload is recorded on the paid training step, and any named individual training order still applies. Starter fitness previews either intensity without writing to the career and carries the calculation through internal calendar entries. International duty and an unconfirmed next opponent limit what the forecast can show. The report records the recovery after a match and Training keeps the latest applicable receipt. The same choice can be turned off between fixtures. [Club Manager](https://douknowball.com/club-manager)
+
 ## December 1, 2026. Fitness-triggered substitutions
 
 CM-19 and CM-39 add one named fitness substitution for the next first-team fixture. Match Centre offers five thresholds from 55% to 75% and shows the projected first crossing. Quick Sim applies an eligible instruction. In Play Live, the manager can opt into automatic action or pause at the crossing and decide. A saved pause returns to that minute. The earliest live decision is handled first, with a red card taking priority on a tie. Full time records the actual substitution and minutes played before counting a lower match load. The existing Fresh XI selects a fitter lineup before kickoff. [Club Manager](https://douknowball.com/club-manager)
