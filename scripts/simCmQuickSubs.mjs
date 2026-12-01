@@ -67,7 +67,7 @@ const cases = {
 const controls = {
   early: { from: '.sort(clockOrder).find(line => line.id && line.minute <= to && live.onPitch.includes(line.id) && !handled.has(line.id));', to: '.sort(clockOrder).find(line => false);', test: 'early' },
   late: { from: '  injuriesThrough(90);', to: '  injuriesThrough(45);', test: 'late' },
-  extra: { from: '  if (state.live!.et) injuriesThrough(state.live!.et.to);', to: '  if (false) injuriesThrough(state.live!.et.to);', test: 'extra' },
+  extra: { from: '    injuriesThrough(state.live!.et.to);', to: '', test: 'extra' },
   clock: { from: "state = changeLive(state, minute, { kind: 'sub', outId: injury.id, inId: coming.id }, plus) ?? state;", to: "state = changeLive(state, minute, { kind: 'sub', outId: injury.id, inId: coming.id }) ?? state;", test: 'clock' },
   /* Release AL: the three anchors below follow the release's own edits to the
      coach (the injury pick skips a man who would cross the keeper line, and
@@ -75,9 +75,9 @@ const controls = {
      switches off). Each mutation is the one Round 1072 wrote. */
   loan: { from: "const coming = bench.find(p => injuredFit(p) !== 'keeper') ?? bench[0];", to: 'const coming = bench.find(p => !p.onLoan);', test: 'legal' },
   /* Round 1331: the cap is the match's rule now (three here, see freshCareer); same meaning, new line. */
-  fourth: { from: '    if (live.subsUsed >= rule!.subs) return null;', to: '    if (live.subsUsed > rule!.subs) return null;', test: 'legal' },
-  red: { from: '    if (reds.length) return null;', to: '    if (false) return null;', test: 'legal' },
-  unavailable: { from: '    if (!coming || !isAvailable(coming)) return null;', to: '    if (!coming) return null;', test: 'legal' },
+  fourth: { from: '  if (live.subsUsed >= rule.subs) return false;', to: '  if (live.subsUsed > rule.subs) return false;', test: 'legal' },
+  red: { from: '  if (reds.length) return false;', to: '', test: 'legal' },
+  unavailable: { from: '  if (!coming || !isAvailable(coming)) return false;', to: '  if (!coming) return false;', test: 'legal' },
   fresh: { from: 'for (const out of tiringAtHalftime(state)) {', to: 'for (const out of [] as CMPlayer[]) {', test: 'fatigue' },
   /* Round 1331: the break's keep back reads the match's rule (three here, see freshCareer); same meaning, new line. */
   reserve: { from: 'if (state.live!.subsUsed >= rule.subs - 1 || (rule.stops !== null && state.live!.subsUsed - atBreak >= 2)) break;', to: 'if (state.live!.subsUsed >= rule.subs || (rule.stops !== null && state.live!.subsUsed - atBreak >= 2)) break;', test: 'fatigue' },

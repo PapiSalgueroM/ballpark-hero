@@ -228,6 +228,7 @@ import { addTransferInstalment, canBookTransferInstalment, seasonTransferInstalm
 export { appearanceFeeClubs, appearanceFeeDesk, appearanceFeeTerms, canBookAppearanceFee, type AppearanceFee } from '@/lib/clubManagerAppearanceFees';
 import { cornerAssistId, resolveCornerDeliveries, type CornerDelivery } from '@/lib/clubManagerCornerDelivery';
 import { canRestoreDefensiveCorner, defendCorners, isDefensiveCorner, type DefensiveCornerDecision, type DefensiveCornerOrder } from '@/lib/clubManagerDefensiveCorners';
+import { dismissalPlayer, isDismissalPlan, type DismissalPlan, type DismissalReceipt } from '@/lib/clubManagerDismissalPlan';
 import type { FlankMove, FlankPlan } from '@/lib/clubManagerFlank';
 import type { AnalystMode, AnalystNotebook, AnalystWatch, AnalystObservation } from './clubManagerAnalyst';
 import type { PhaseOrder, PhaseStep, PhaseMove } from '@/lib/clubManagerPhaseShapes';
@@ -2346,6 +2347,8 @@ export interface PlayerRatingLine {
 }
 
 export interface MatchDetail {
+  dismissalPlan?: DismissalPlan;
+  dismissalReceipt?: DismissalReceipt;
   defensiveCornerUsed?: true;
   returnToPlay?: ReturnReceipt;
   analystNote?: AnalystObservation;
@@ -3801,6 +3804,8 @@ export type NextFixtureInfo =
  * halftime and picked back up.
  */
 export interface LiveMatch {
+  dismissalPlan?: DismissalPlan;
+  dismissalReceipt?: DismissalReceipt;
   defensiveCorner?: DefensiveCornerOrder;
   defensiveCornerUsed?: true;
   uclSquad?: string[];
@@ -3948,7 +3953,7 @@ export interface PlayResult {
   /** Round 466: 'reached' only ever comes back to a caller that passed
    *  untilWeek, when the week pointer got there without a match to play. */
   kind: 'window' | 'match' | 'seasonOver' | 'halftime' | 'reached';
-  blocked?: 'position-state-invalid' | 'phase-order-unavailable' | 'analyst-unavailable' | 'ucl-registration-cover' | 'defensive-corner-unavailable';
+  blocked?: 'position-state-invalid' | 'phase-order-unavailable' | 'analyst-unavailable' | 'ucl-registration-cover' | 'defensive-corner-unavailable' | 'dismissal-plan-unavailable';
   report?: MatchWeekReport;
   live?: LiveMatch;
 }
@@ -19474,6 +19479,106 @@ export function defensiveCornerPlayers(career: CareerState, minute = career.live
   return squadByIds(career, live.onPitch).filter(p => p.position !== 'GK' && !gone.has(p.id));
 }
 
+export function dismissalPlanPlayers(career: CareerState, registered = career.uclRegistration ? matchFacts(career)?.uclSquad : undefined) {
+  const squad = uclMatchSelection(career, registered);
+  const xi = effectiveXIWithSlots(squad);
+  const starters = new Set(xi.map(x => x.p.id));
+  return {
+    outlets: xi.filter(x => x.slot && pitchLineOf(x.slot) === 'attack' && groupOf(x.p.position) === 'ATT').map(x => x.p),
+    defenders: squad.squad.filter(p => !starters.has(p.id) && groupOf(p.position) === 'DEF'
+      && isAvailable(p) && p.fitness >= MATCH_READY_FITNESS),
+  };
+}
+
+function validDismissalSelection(state: CareerState, plan: unknown, registered?: string[]): boolean {
+  if (!isDismissalPlan(plan)) return false;
+  const {outlets, defenders} = dismissalPlanPlayers(state, registered);
+  return outlets.some(p => p.id === plan.outletId) && (plan.mode === 'outlet' || defenders.some(p => p.id === plan.defenderId));
+}
+
+/** The retained cards are the referee's final decisions, including second yellows. */
+export function dismissalTrigger(state: CareerState, minute: number, plus?: number): CardLine | null {
+  const live = state.live;
+  if (!live || !isDismissalPlan(live.dismissalPlan) || live.dismissalReceipt !== undefined || !Number.isFinite(minute)) return null;
+  const card = [...(live.h1Cards ?? []), ...(live.h2Cards ?? [])].filter(c => c.kind === 'red').sort(clockOrder)[0];
+  return card?.id && playedBy(minute, plus)(card) ? card : null;
+}
+
+/** Keep the real remaining ten in the new formation. The sent-off id marks its vacant forward slot. */
+function dismissalShape(state: CareerState, live: LiveMatch, plan: DismissalPlan, card: CardLine, anchor: CMPlayer) {
+  const rebuild = plan.mode === 'rebuild';
+  const index = FORMATIONS.findIndex(f => f.name === (rebuild ? '4-4-2' : '3-4-3'));
+  const shape = FORMATIONS[index], from = liveFormationOf(state, live);
+  const order = [...live.onPitch];
+  if (order.length !== shape.slots.length || !card.id || !order.includes(card.id)) return null;
+  if (rebuild) order[order.indexOf(plan.outletId)] = anchor.id;
+  const slots = shape.slots.map((slot,i) => ({slot,i,line:pitchLineOf(slot)}));
+  const oldSlot = from.slots[live.onPitch.indexOf(rebuild ? card.id : anchor.id)];
+  const position = slots.filter(s => s.line === (rebuild ? 'defence' : 'attack')).sort((a,b) =>
+    fitPenalty(anchor,a.slot) - fitPenalty(anchor,b.slot) || Math.abs(a.slot.x - oldSlot.x) - Math.abs(b.slot.x - oldSlot.x))[0];
+  const vacant = slots.filter(s => s.line === 'attack' && s.i !== position.i).at(-1)!;
+  const others = slots.filter(s => s.i !== position.i && s.i !== vacant.i);
+  const men = squadByIds(state, order.filter(id => id !== anchor.id && id !== card.id));
+  const filled = autoPickXI(men, {name:shape.name, slots:others.map(s => s.slot)});
+  if (filled.some(id => !id) || new Set(order).size !== shape.slots.length) return null;
+  const next = slots.map(({i}) => i === position.i ? anchor.id : i === vacant.i ? card.id! : filled.shift()!);
+  return {index, order:next, shape};
+}
+
+export function resolveDismissalPlan(career: CareerState, minute: number, plus?: number, action?: 'apply' | 'keep'): CareerState | null {
+  const card = dismissalTrigger(career,minute,plus);
+  if (!card || !livePositionsValid(career.live) || (action !== undefined && action !== 'keep' && action !== 'apply')
+    || (action === undefined && career.live?.dismissalPlan?.decision === 'ask')) return null;
+  const state: CareerState = JSON.parse(JSON.stringify(career)), live = state.live!, plan = live.dismissalPlan!;
+  const sent = state.squad.find(p => p.id === card.id), outlet = state.squad.find(p => p.id === plan.outletId);
+  const defender = plan.mode === 'rebuild' ? state.squad.find(p => p.id === plan.defenderId) : undefined;
+  const m = card.minute, p = card.plus ?? 0, period = liveBoardPeriod(live,m);
+  const pastRestart = clockOrder({minute:live.minute ?? 0,plus:savedLiveMinutePlus(live)},card) > 0;
+  const receipt: DismissalReceipt = {mode:plan.mode, status:action === 'keep' ? 'stood-down' : 'unavailable', minute:m,
+    ...plusOf(card), sentOff:sent ? dismissalPlayer(sent) : {id:card.id!,name:card.name},
+    outlet:outlet ? dismissalPlayer(outlet) : {id:plan.outletId,name:'Unavailable attacker'},
+    ...(plan.mode === 'rebuild' ? {defender:defender ? dismissalPlayer(defender) : {id:plan.defenderId,name:'Unavailable defender'}} : {})};
+  live.dismissalReceipt = receipt;
+  if (!pastRestart) writeLiveMinute(live,m,boardOffset(live,m,p));
+  const refuse = (reason: string) => { receipt.reason = reason; return state; };
+  if (action === 'keep') return state;
+  if (!sent || !outlet || (plan.mode === 'rebuild' && !defender)) return refuse('A named player was unavailable in this save.');
+  if (pastRestart) return refuse('The restart had already passed.');
+  if ((period === 'h2' || period === 'et') && p >= (live.added?.[period] ?? 0)
+    && (period === 'et' || !isExtraTimeDue(state))) return refuse('The final whistle left no restart.');
+  if (sent.position === 'GK' || liveFormationOf(state,live).slots[live.onPitch.indexOf(sent.id)]?.label === 'GK') return refuse('A goalkeeper dismissal needs a separate change.');
+  const gone = liveGoneIds(live,m,p);
+  if (!live.onPitch.includes(outlet.id) || gone.has(outlet.id)) return refuse('The named attacker was no longer on the pitch.');
+  if (live.onPitch.some(id => id !== sent.id && gone.has(id))) return refuse('The team had fewer than ten players available.');
+  if (defender && (!isAvailable(defender) || defender.fitness < MATCH_READY_FITNESS || gone.has(defender.id) || live.onPitch.includes(defender.id)
+    || (live.uclSquad && !live.uclSquad.includes(defender.id)))) return refuse('The named defender was no longer available on the bench.');
+  const rearranged = dismissalShape(state, live, plan, card, defender ?? outlet);
+  if (!rearranged) return refuse('The remaining players could not fill this shape.');
+  if (defender && !applyLiveSub(state,live,m,p,{kind:'sub',outId:outlet.id,inId:defender.id})) return refuse('The competition rules allowed no substitution at this restart.');
+  const from = liveFormationOf(state,live), priorDuties = from.slots.map((_, i) => liveDutyAt(state,live,i));
+  live.kickoffShape ??= {formationIndex:live.formationIndex ?? state.formationIndex, duties:priorDuties,
+    ...(live.customShape ? {customShape:live.customShape} : {})};
+  const duties = rearranged.shape.slots.map((slot,i) => {
+    const duty = priorDuties[live.onPitch.indexOf(rearranged.order[i])];
+    return duty && dutyOptions(slot).includes(duty) ? duty : null;
+  });
+  live.onPitch = rearranged.order;
+  live.formationIndex = rearranged.index;
+  live.duties = duties;
+  delete live.customShape;
+  live.formChanges = [...(live.formChanges ?? []), {minute:m,...plusOf(card),formationIndex:rearranged.index,order:[...live.onPitch],duties:[...duties]}];
+  const mentality = plan.mode === 'rebuild' ? 'defensive' : 'attacking';
+  if (live.mentality !== mentality) {
+    live.mentality = mentality;
+    live.shapeChanges = [...(live.shapeChanges ?? []), {minute:m,...plusOf(card),mentality}];
+  }
+  receipt.status = 'applied';
+  receipt.shape = plan.mode === 'rebuild' ? '4-4-1' : '3-4-2';
+  if (live.phaseOrder) tacticsImpl()?.recordPhase(state,live,{minute:m,...plusOf(card)});
+  redrawLiveAfterChange(state,live,m,p,period);
+  return state;
+}
+
 /** Edit future corner sequences on the already drawn pitch. All other incidents keep their original draws. */
 function replanDefensiveCorners(state: CareerState, live: LiveMatch, minute: number, plus: number): boolean {
   const first = !live.h2Drawn, end = first ? 45 : live.et?.to ?? 90;
@@ -22370,6 +22475,10 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
   });
   if (live.cornerRoutine && isCornerRoutine(live.cornerRoutine)) detail.cornerRoutine = { ...live.cornerRoutine };
   if (live.defensiveCornerUsed === true) detail.defensiveCornerUsed = true;
+  if (isDismissalPlan(live.dismissalPlan)) {
+    detail.dismissalPlan = { ...live.dismissalPlan };
+    if (live.dismissalReceipt) detail.dismissalReceipt = live.dismissalReceipt;
+  }
   if (live.returnToPlay) {
     const receipt = finishReturn(state,live);
     if (receipt) detail.returnToPlay = receipt;
@@ -23392,7 +23501,12 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
  * ties after elimination), opens the January window, or plays my next match.
  * Never mutates the input state.
  */
-export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boolean; untilWeek?: number; noCoach?: boolean; varReviews?: CmVarAsk; noBook?: boolean; benchOrder?: BenchOrder; flankPlan?: FlankPlan; phaseOrder?: PhaseOrder; analystMode?: AnalystMode; defensiveCorner?: DefensiveCornerOrder }): PlayResult {
+export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boolean; untilWeek?: number; noCoach?: boolean; varReviews?: CmVarAsk; noBook?: boolean; benchOrder?: BenchOrder; flankPlan?: FlankPlan; phaseOrder?: PhaseOrder; analystMode?: AnalystMode; defensiveCorner?: DefensiveCornerOrder; dismissalPlan?: DismissalPlan }): PlayResult {
+  const dismissal = opts?.dismissalPlan;
+  if (dismissal !== undefined && (career.live || opts?.untilWeek !== undefined || career.sacked || career.wilderness || career.retired
+    || nextFixture(career).kind !== 'match' || !validDismissalSelection(career, dismissal))) {
+    return {state: career, kind: 'reached', blocked: 'dismissal-plan-unavailable'};
+  }
   const defensive = opts?.defensiveCorner;
   if (defensive !== undefined && (!isDefensiveCorner(defensive) || career.live || opts?.untilWeek !== undefined
     || career.sacked || career.wilderness || career.retired || nextFixture(career).kind !== 'match'
@@ -23461,7 +23575,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
      daily games' (Manager Hot Seat passes it beside noCoach, for the same reason: a daily is a seed
      replayed through this function and never carries a book). */
   if (!opts?.noBook) ensureLeagueBook(state);
-  const expected = (opts?.flankPlan || opts?.phaseOrder || opts?.analystMode || defensive) && !state.live && opts?.untilWeek === undefined ? nextFixture(state) : null;
+  const expected = (opts?.flankPlan || opts?.phaseOrder || opts?.analystMode || defensive || dismissal) && !state.live && opts?.untilWeek === undefined ? nextFixture(state) : null;
   const flankOrder = expected?.kind === 'match' && opts?.flankPlan ? { fixture: expected, plan: opts.flankPlan } : undefined;
   while (state.week < state.calendar.length) {
     /* Round 466: a sim to a day stops at the first entry the day does not
@@ -23589,7 +23703,15 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
         return { state: career, kind: 'reached', blocked: 'defensive-corner-unavailable' };
       }
     }
+    if (dismissal) {
+      const fx = fixtureFor(state, entry);
+      if (expected?.kind !== 'match' || !fx || expected.opponent !== fx.opponent || expected.compLabel !== fx.compLabel
+        || expected.home !== fx.home || !validDismissalSelection(state, dismissal, uclMatchIds(state, entry))) {
+        return {state: career, kind: 'reached', blocked: 'dismissal-plan-unavailable'};
+      }
+    }
     const live = kickOff(state, entry, opts?.varReviews, !opts?.noBook, flankOrder, phase, analyst, defensive);
+    if (dismissal) live.dismissalPlan = { ...dismissal, decision: opts?.skipHalftime ? 'auto' : dismissal.decision };
     if (!opts?.skipHalftime) {
       state.live = live;
       return { state, kind: 'halftime', live };
@@ -23800,6 +23922,8 @@ function writeLiveMinute(live: LiveMatch, minute: number, plus?: number): void {
 export function markLiveMinute(career: CareerState, minute: number, plus?: number): CareerState {
   const live = career.live;
   if (!live || !livePositionsValid(live) || !Number.isFinite(minute)) return career;
+  const card = dismissalTrigger(career,minute,plus);
+  if (card) { minute = card.minute; plus = card.plus ?? 0; }
   const m = Math.floor(Math.max(0, Math.min(live.et ? live.et.to : 90, minute)));
   const previous = live.minute ?? 0;
   if (m < previous) return career;
@@ -23978,6 +24102,39 @@ export function setInstructions(career: CareerState, instructions: TeamInstructi
  * the league and season had it, see matchRuleOf), no stoppage left for a
  * change in play, the man is not on the pitch or the one coming on is not fit.
  */
+function applyLiveSub(state: CareerState, live: LiveMatch, m: number, p: number, change: Extract<LiveChange, {kind:'sub'}>): boolean {
+  const rule = matchRuleOf(state), period = liveBoardPeriod(live,m);
+  const inPlay = rule.stops !== null && !isBreakChange(live,m,p);
+  if (live.subsUsed >= rule.subs) return false;
+  if (inPlay && !sharesStop(live, m, p) && stopsUsed(live) >= rule.stops!) return false;
+  const idx = live.onPitch.indexOf(change.outId);
+  if (idx < 0) return false;
+  if (live.onPitch.includes(change.inId)) return false;
+  if (Array.isArray(live.uclSquad) && !live.uclSquad.includes(change.inId)) return false;
+  /* A man who has been sent off cannot be replaced; that is the rule. Only
+     a red the clock has reached counts: the half is committed ahead of
+     the clock, and a red drawn for later is redrawn with the rest.
+     Round 781: in a board, only a red at or before the board minute the
+     clock reads; one deeper in it is redrawn too. */
+  const reds = [...(live.h1Cards ?? []), ...(live.h2Cards ?? [])].filter(c => c.kind === 'red' && c.id === change.outId && playedBy(m, period ? p : undefined)(c));
+  if (reds.length) return false;
+  /* And nobody comes back on: not a man already taken off, not a man who
+     limped off. */
+  if (liveGoneIds(live, m, period ? p : undefined).has(change.inId)) return false;
+  const coming = state.squad.find(p => p.id === change.inId);
+  if (!coming || !isAvailable(coming)) return false;
+  const going = state.squad.find(p => p.id === change.outId);
+  live.onPitch[idx] = change.inId;
+  live.subsUsed += 1;
+  live.subs = [...(live.subs ?? []), {
+    off: going?.name ?? change.outId, on: coming.name, minute: m, offId: change.outId, onId: change.inId,
+    ...(live.returnToPlay && (change.outId === state.returnToPlay?.active?.playerId || change.inId === state.returnToPlay?.active?.playerId)
+      && isBreakChange(live,m,p) ? {returnBreak:live.h2Drawn ? 'extra' as const : 'half' as const} : {}),
+    ...plusOf({ plus: p }), ...(inPlay ? { stop: true as const } : {}),
+  }];
+  return true;
+}
+
 export function changeLive(
   career: CareerState, minute: number, change: LiveChange,
   /** Round 781: how far into the board of `minute` the change was made (a
@@ -23987,6 +24144,7 @@ export function changeLive(
   plus?: number,
 ): CareerState | null {
   if (!livePositionsValid(career.live)) return null;
+  if (dismissalTrigger(career,minute,plus ?? 0)) return null;
   const state: CareerState = JSON.parse(JSON.stringify(career));
   const live = state.live;
   if (!live) return null;
@@ -24008,8 +24166,6 @@ export function changeLive(
     writeLiveMinute(live, m, offset);
     return state;
   }
-  const rule = change.kind === 'sub' ? matchRuleOf(state) : null;
-  const inPlay = !!rule && rule.stops !== null && !isBreakChange(live, m, p);
   if (change.kind === 'defensiveCorner') {
     if (live.penaltyCalls) return null;
     const current = live.defensiveCorner;
@@ -24028,33 +24184,7 @@ export function changeLive(
     writeLiveMinute(live, m, offset);
     return state;
   } else if (change.kind === 'sub') {
-    if (live.subsUsed >= rule!.subs) return null;
-    if (inPlay && !sharesStop(live, m, p) && stopsUsed(live) >= rule!.stops!) return null;
-    const idx = live.onPitch.indexOf(change.outId);
-    if (idx < 0) return null;
-    if (live.onPitch.includes(change.inId)) return null;
-    if (Array.isArray(live.uclSquad) && !live.uclSquad.includes(change.inId)) return null;
-    /* A man who has been sent off cannot be replaced; that is the rule. Only
-       a red the clock has reached counts: the half is committed ahead of
-       the clock, and a red drawn for later is redrawn with the rest.
-       Round 781: in a board, only a red at or before the board minute the
-       clock reads; one deeper in it is redrawn too. */
-    const reds = [...(live.h1Cards ?? []), ...(live.h2Cards ?? [])].filter(c => c.kind === 'red' && c.id === change.outId && playedBy(m, period ? p : undefined)(c));
-    if (reds.length) return null;
-    /* And nobody comes back on: not a man already taken off, not a man who
-       limped off. */
-    if (liveGoneIds(live, m, period ? p : undefined).has(change.inId)) return null;
-    const coming = state.squad.find(p => p.id === change.inId);
-    if (!coming || !isAvailable(coming)) return null;
-    const going = state.squad.find(p => p.id === change.outId);
-    live.onPitch[idx] = change.inId;
-    live.subsUsed += 1;
-    live.subs = [...(live.subs ?? []), {
-      off: going?.name ?? change.outId, on: coming.name, minute: m, offId: change.outId, onId: change.inId,
-      ...(live.returnToPlay && (change.outId === state.returnToPlay?.active?.playerId || change.inId === state.returnToPlay?.active?.playerId)
-        && isBreakChange(live,m,p) ? {returnBreak:live.h2Drawn ? 'extra' as const : 'half' as const} : {}),
-      ...plusOf({ plus: p }), ...(inPlay ? { stop: true as const } : {}),
-    }];
+    if (!applyLiveSub(state,live,m,p,change)) return null;
   } else if (change.kind === 'phaseOrder') {
     if (!tacticsImpl()?.setPhase(state, live, change.order, { minute: m, ...plusOf({ plus: p }) })) return null;
   } else if (change.kind === 'returnPress') {
@@ -24092,12 +24222,27 @@ export function changeLive(
     tacticsImpl()?.recordPhase(state, live, { minute: m, ...plusOf({ plus: p }) });
   }
   writeLiveMinute(live, m, offset);
+  redrawLiveAfterChange(state,live,m,p,period);
+  return state;
+}
+
+function redrawLiveAfterChange(state: CareerState, live: LiveMatch, m: number, p: number, period: ReturnType<typeof liveBoardPeriod>) {
   const entry = state.calendar[live.week];
   if (entry && m < 45) recutFirstHalf(state, entry, live, m);
   /* Round 781: a change in a board redraws the rest of that board. */
   else if (entry && period) recutBoard(state, entry, live, period, p);
   else if (entry && m >= 46 && live.h2Drawn) recutSecondHalf(state, entry, live, m);
-  return state;
+}
+
+function reachDismissal(state: CareerState, minute: number, plus?: number): CareerState {
+  const card = dismissalTrigger(state,minute,plus);
+  if (!card) return state;
+  return state.live!.dismissalPlan!.decision === 'ask' ? markLiveMinute(state,card.minute,card.plus ?? 0)
+    : resolveDismissalPlan(state,card.minute,card.plus ?? 0) ?? state;
+}
+
+function awaitsDismissal(state: CareerState, minute: number, plus?: number): boolean {
+  return state.live?.dismissalPlan?.decision === 'ask' && !!dismissalTrigger(state,minute,plus);
 }
 
 /**
@@ -24108,6 +24253,10 @@ export function changeLive(
  */
 export function startSecondHalf(career: CareerState): CareerState | null {
   if (!livePositionsValid(career.live)) return null;
+  if (career.live?.dismissalPlan && !career.live.h2Drawn) {
+    career = reachDismissal(career,45);
+    if (awaitsDismissal(career,45)) return career;
+  }
   const state: CareerState = JSON.parse(JSON.stringify(career));
   const live = state.live;
   if (!live) return null;
@@ -24144,7 +24293,13 @@ export function isExtraTimeDue(career: CareerState): boolean {
  * the whistle draws the same stretch itself, by the same function.
  */
 export function startExtraTime(career: CareerState): CareerState | null {
-  if (!livePositionsValid(career.live) || !isExtraTimeDue(career)) return null;
+  if (!livePositionsValid(career.live)) return null;
+  const before = career;
+  if (career.live?.dismissalPlan && !career.live.et) {
+    career = reachDismissal(career,90);
+    if (awaitsDismissal(career,90)) return career;
+  }
+  if (!isExtraTimeDue(career)) return career === before ? null : career;
   const state: CareerState = JSON.parse(JSON.stringify(career));
   const live = state.live!;
   drawExtraTime(state, state.calendar[live.week], live);
@@ -24279,6 +24434,10 @@ export function coachQuickMatch(career: CareerState, order?: BenchOrder): Career
      injury; and an injury at a minute with no stoppage left is not replaced (changeLive refuses it, and
      the man plays on, as he does today with no change left). */
   const rule = matchRuleOf(state);
+  const respondThrough = (minute: number, plus?: number): boolean => {
+    state = reachDismissal(state,minute,plus);
+    return awaitsDismissal(state,minute,plus);
+  };
   const injuriesThrough = (to: number) => {
     while (state.live!.subsUsed < rule.subs) {
       const live = state.live!;
@@ -24286,6 +24445,11 @@ export function coachQuickMatch(career: CareerState, order?: BenchOrder): Career
         .map(line => ({ ...line, id: line.id ?? state.squad.find(p => p.name === line.name)?.id }))
         .sort(clockOrder).find(line => line.id && line.minute <= to && live.onPitch.includes(line.id) && !handled.has(line.id));
       if (!injury?.id) break;
+      if (dismissalTrigger(state, injury.minute, injury.plus ?? 0)) {
+        const before = state;
+        if (respondThrough(injury.minute, injury.plus ?? 0)) return;
+        if (before !== state) continue;
+      }
       handled.add(injury.id);
       const bench = benchFor(state, injury.id);
       const injuredFit = gradeFor(injury.id);
@@ -24337,6 +24501,7 @@ export function coachQuickMatch(career: CareerState, order?: BenchOrder): Career
   };
   ensureFirstHalf(state, entry, state.live!);
   injuriesThrough(45);
+  if (respondThrough(45)) return state;
   if (!state.live!.h2Drawn) {
     // Keep one change for a later injury rather than spending all three at the break.
     const atBreak = state.live!.subsUsed;
@@ -24354,6 +24519,7 @@ export function coachQuickMatch(career: CareerState, order?: BenchOrder): Career
      before each look (an injury) is dealt with first, in clock order. */
   for (const [index, at] of quickLegsMinutes(state, state.live!).entries()) {
     injuriesThrough(at);
+    if (respondThrough(at)) return state;
     if (order && order.window === (index === 0 ? 'hour' : 'late')) {
       held = null;
       const live = state.live!;
@@ -24376,8 +24542,12 @@ export function coachQuickMatch(career: CareerState, order?: BenchOrder): Career
     restLegs(at);
   }
   injuriesThrough(90);
+  if (respondThrough(90)) return state;
   if (extraTimeDue(state, entry, state.live!)) drawExtraTime(state, entry, state.live!);
-  if (state.live!.et) injuriesThrough(state.live!.et.to);
+  if (state.live!.et) {
+    injuriesThrough(state.live!.et.to);
+    respondThrough(state.live!.et.to);
+  }
   return state;
 }
 
@@ -24385,6 +24555,17 @@ export function coachQuickMatch(career: CareerState, order?: BenchOrder): Career
 export function resumeMatch(career: CareerState, finishPenalties = false): PlayResult {
   if (career.live?.penaltyCalls && !finishPenalties) return { state: career, kind: 'halftime', live: career.live };
   if (career.live && !livePositionsValid(career.live)) return { state: career, kind: 'halftime', live: career.live, blocked: 'position-state-invalid' };
+  if (isDismissalPlan(career.live?.dismissalPlan) && career.live?.dismissalReceipt === undefined) {
+    if (!career.live.h2Drawn) career = startSecondHalf(career)!;
+    if (awaitsDismissal(career,45)) return {state:career,kind:'halftime',live:career.live!};
+    career = reachDismissal(career,90);
+    if (awaitsDismissal(career,90)) return {state:career,kind:'halftime',live:career.live!};
+    if (isExtraTimeDue(career)) career = startExtraTime(career)!;
+    if (career.live?.et) {
+      career = reachDismissal(career,career.live.et.to);
+      if (awaitsDismissal(career,career.live!.et!.to)) return {state:career,kind:'halftime',live:career.live!};
+    }
+  }
   const state: CareerState = JSON.parse(JSON.stringify(career));
   const live = state.live;
   if (!live) return playNextEntry(state);

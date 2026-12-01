@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { Pause, Play, FastForward, Users, ArrowLeft, ArrowLeftRight, Gauge, X } from 'lucide-react';
 import {
   FORMATIONS, MENTALITIES, slotPosition, pitchLineOf, resolveXI, extraTimeCall,
-  liveStatsAt, myOnPitchAt, oppOnPitchAt, benchFor, changeRoom, liveGoneIds, savedLiveMinutePlus,
+  liveStatsAt, myOnPitchAt, oppOnPitchAt, benchFor, changeRoom, liveGoneIds, savedLiveMinutePlus, dismissalTrigger,
 } from '@/lib/clubManager';
 import { liveFeed, liveShapeAt, squadNumbers } from '@/lib/clubManagerLivePresentation';
 import { validShirtNumber } from '@/lib/clubManagerShirtNumbers';
@@ -43,6 +43,7 @@ import { ReturnPressReview } from './ReturnPressReview';
 import { PhaseShapeReview } from './PhaseShapeReview';
 import { RehearsedCornerReview } from './RehearsedCornerReview';
 import { DefensiveCornerReview } from './DefensiveCornerReview';
+import { DismissalPrompt } from './DismissalPrompt';
 
 /**
  * Round 158: the Live Sim. His words, the ones he said to really pay
@@ -153,6 +154,7 @@ interface LiveSimScreenProps {
    *  page going hidden), so a reload resumes from there rather than from
    *  the last change. Never called on a tick. */
   onMark: (minute: number, plus?: number) => void;
+  onDismissal?: (minute: number, plus: number | undefined, action: 'apply' | 'keep') => boolean;
 }
 
 const SPEEDS = [0.5, 1, 2, 4] as const;
@@ -266,13 +268,14 @@ function tabRoundTheStage(e: KeyboardEvent, stage: HTMLElement) {
   stops[((at % stops.length) + stops.length) % stops.length].focus();
 }
 
-function initialStage(live: LiveMatch | null, report: MatchWeekReport | null): Stage {
+function initialStage(career: CareerState, live: LiveMatch | null, report: MatchWeekReport | null): Stage {
   if (report) return 'done';
   if (!live) return 'first';
   const m = live.minute ?? 0;
   if (live.et && m >= live.et.from) return 'extra';
   if (live.h2Drawn && m >= 46) return 'second';
   const added = savedLiveMinutePlus(live);
+  if (m === 45 && live.dismissalPlan && dismissalTrigger(career, m, added)) return 'first';
   if (m === 45 && added !== undefined && added < (live.added?.h1 ?? 0)) return 'first';
   if (m >= 45) return 'interval';
   return 'first';
@@ -631,11 +634,14 @@ function LiveStats({ stats, counts, clubName, opponent, mineFirst }: { stats: Ma
 }
 
 export function LiveSimScreen({
-  career, live, report, clubColor, positionNotice, onSub, onShape, onTalk, onSecondHalf, onExit, onStartSecondHalf, onStartExtraTime, onChange, onMark, onPenaltyMode,
+  career, live, report, clubColor, positionNotice, onSub, onShape, onTalk, onSecondHalf, onExit, onStartSecondHalf, onStartExtraTime, onChange, onMark, onPenaltyMode, onDismissal,
 }: LiveSimScreenProps) {
   /* The clock and the stage come off the save, so a match closed at the 30th
      minute opens again at the 30th. No randomness in here. */
-  const [stage, setStage] = useState<Stage>(() => initialStage(live, report));
+  const [stage, setStage] = useState<Stage>(() => initialStage(career, live, report));
+  const [dismissalError, setDismissalError] = useState(false);
+  const dismissalAttempt = useRef<string | null>(null);
+  const skipAfterDismissal = useRef(false);
   const [clock, setClock] = useState<number>(() => report ? report.detail?.et?.to ?? 90
     : (live?.minute ?? 0) + (stage === 'interval' ? 0 : savedLiveMinutePlus(live) ?? 0));
   const clockRef = useRef<{ minute: number; plus?: number }>({ minute: live?.minute ?? 0 });
@@ -750,10 +756,26 @@ export function LiveSimScreen({
   const finalMy = report ? (report.home === career.clubName ? report.homeGoals : report.awayGoals) : null;
   const finalOpp = report ? (report.home === career.clubName ? report.awayGoals : report.homeGoals) : null;
   const running = stage === 'first' || stage === 'second' || stage === 'extra';
+  const dismissalPlan = live?.dismissalPlan;
+  const dismissalRed = running && dismissalPlan && onDismissal ? dismissalTrigger(career, stageEnd, board) : null;
+  const dismissalAt = dismissalRed ? dismissalRed.minute + (dismissalRed.plus ?? 0) : null;
+  const dismissalPlus = dismissalRed?.plus ?? (dismissalRed?.minute === stageEnd && board > 0 ? 0 : undefined);
+  const dismissalReached = dismissalAt !== null && clock >= dismissalAt;
+  const dismissalReady = dismissalReached && !reviewEvent && !stopped;
+  const showDismissalPrompt = dismissalReady && (dismissalPlan?.decision === 'ask' || dismissalError);
+
+  useEffect(() => {
+    if (!dismissalReady || !dismissalRed || !dismissalPlan || !onDismissal || collapsed) return;
+    const key = [dismissalRed.id, dismissalRed.minute, dismissalPlus].join(':');
+    if (dismissalAttempt.current === key) return;
+    dismissalAttempt.current = key;
+    if (dismissalPlan.decision === 'ask') onMark(dismissalRed.minute, dismissalPlus);
+    else if (!onDismissal(dismissalRed.minute, dismissalPlus, 'apply')) setDismissalError(true);
+  }, [dismissalReady, dismissalRed, dismissalPlan, dismissalPlus, onDismissal, collapsed, onMark]);
   /* Round 670 review: no change while the engine is answering at 90. */
   /* Round 1302: nor during a stoppage, nor once the clock is at the whistle (it can stand there for a moment now,
      while a ruled out goal the whistle waits for is played and reviewed: the period is over for changes). */
-  const canChange = running && !finished && !reviewEvent && !stopped && clock < stageStop && !(stage === 'second' && askedAt90) && !!liveNow;
+  const canChange = running && !finished && !dismissalReached && !reviewEvent && !stopped && clock < stageStop && !(stage === 'second' && askedAt90) && !!liveNow;
 
   /* ---- the truth this walk goes through ---- */
   const feed: LiveFeedEvent[] = useMemo(() => (liveNow ? liveFeed(liveNow) : []), [liveNow]);
@@ -877,8 +899,8 @@ export function LiveSimScreen({
 
   /* ---- the clock: BASE_RATE sim minutes per real second, times speed ---- */
   useEffect(() => {
-    if (clockPaused || !running || finished || reviewEvent || stopped) { lastTs.current = null; return; }
-    const cap = stageStop;
+    if (clockPaused || dismissalReached || !running || finished || reviewEvent || stopped) { lastTs.current = null; return; }
+    const cap = dismissalAt === null ? stageStop : Math.min(stageStop, dismissalAt);
     const step = (ts: number) => {
       if (lastTs.current === null) lastTs.current = ts;
       const dt = Math.min(0.25, (ts - lastTs.current) / 1000);
@@ -890,7 +912,7 @@ export function LiveSimScreen({
     };
     rafRef.current = requestAnimationFrame(step);
     return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
-  }, [clockPaused, running, finished, stage, speed, stageStop, reviewEvent, stopped]);
+  }, [clockPaused, dismissalReached, dismissalAt, running, finished, stage, speed, stageStop, reviewEvent, stopped]);
   /* Round 1302: the stoppage's own clock. It runs at the match's pace while the match clock stands still, stops
      where the ball is in the net (the card opens there) and never passes it, so a slow frame cannot carry the
      action past its own end. Pause holds it like everything else. */
@@ -950,7 +972,7 @@ export function LiveSimScreen({
      Round 781: at the end of each period's board, not on its last minute.
      Round 1302: and not while a ruled out goal of the period is still to be played and reviewed (the stoppage). */
   useEffect(() => {
-    if (whistleHeld.current) return;
+    if (whistleHeld.current || dismissalReached) return;
     if (stage === 'first' && clock >= stageStop) {
       setClock(45);
       setStage('interval');
@@ -1005,7 +1027,7 @@ export function LiveSimScreen({
       onSecondHalf();
     }
     // settledReviews and stopped are here for the whistle that waited: it goes when the review that held it is over.
-  }, [clock, stage, stageStop, board, askedAt90, liveNow, career, onSecondHalf, onStartExtraTime, onMark, settledReviews, stopped]);
+  }, [clock, stage, stageStop, board, askedAt90, liveNow, career, onSecondHalf, onStartExtraTime, onMark, settledReviews, stopped, dismissalReached]);
 
   /* Where the clock stands goes to the save when the page is hidden or
      leaves (a tab switch, the app going to the background, a reload), never
@@ -1635,6 +1657,39 @@ export function LiveSimScreen({
     return out;
   }, [liveNow, running, minute, plus, career]);
 
+  const skipTo = (target: number) => {
+    const reached = playedBy(Math.min(stageEnd, target), Math.max(0, target - stageEnd));
+    setSettledReviews(previous => new Set([...previous, ...feed.filter(e => e.kind === 'var' && e.review && (target === stageStop ? e.minute <= stageEnd : reached(e))).map(e => e.review!.id)]));
+    setReviewEvent(null);
+    setStoppage(null);
+    goalStopNow.current = null;
+    setGoalStop(null);
+    if (target === stageStop && liveAction && terminalAction && liveAction.event === terminalAction) lastKickDone.current = liveAction.key;
+    setMotionEvent(current => (current && current.key.startsWith('ruledout:') ? null : current));
+    setClock(target);
+  };
+
+  useEffect(() => {
+    if (!running || !skipAfterDismissal.current || dismissalAt !== null || collapsed) return;
+    skipAfterDismissal.current = false;
+    skipTo(stageStop);
+    // Continue a requested skip against the newly settled event list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, dismissalAt, collapsed, stageStop]);
+
+  const requestSkip = () => {
+    if (dismissalAt === null) skipTo(stageStop);
+    else {
+      skipAfterDismissal.current = true;
+      skipTo(dismissalAt);
+    }
+  };
+
+  const chooseDismissal = (action: 'apply' | 'keep') => {
+    if (!dismissalRed || !onDismissal) return;
+    setDismissalError(!onDismissal(dismissalRed.minute, dismissalPlus, action));
+  };
+
   /* ---- the interval: the real dressing room, embedded ---- */
   const startSecond = () => {
     onStartSecondHalf();
@@ -1697,7 +1752,8 @@ export function LiveSimScreen({
   /* ---- match mode's own bits (Round 1101) ---- */
   const tacticsInStrip = running && !finished && !!liveNow;
   const kicksUp = panel === 'kicks' && stage === 'done' && !!report?.shootout;
-  const sidePanel: Panel | 'change' | null = sheetOpen ? 'change' : panel === 'kicks' ? (kicksUp ? 'kicks' : null) : panel;
+  const sidePanel: Panel | 'change' | 'dismissal' | null = dismissalReady ? 'dismissal'
+    : sheetOpen ? 'change' : panel === 'kicks' ? (kicksUp ? 'kicks' : null) : panel;
   /* The label rules read the pitch as the eyes do: on its side, across is along. */
   const drawn = [...motion.mine, ...motion.theirs].map(p => (sideways ? { key: p.key, x: 100 - p.y, y: p.x } : p));
   const above = labelsAbove(drawn);
@@ -2065,11 +2121,11 @@ export function LiveSimScreen({
               <div data-cm-live-controls="1" className="cm-controls">
                 <button
                   onClick={() => setPaused(p => !p)}
-                  disabled={stage === 'done' || finished || sheetOpen || sidePanel === 'tactics'}
-                  aria-label={clockPaused ? 'Resume' : 'Pause'}
+                  disabled={stage === 'done' || finished || dismissalReached || sheetOpen || sidePanel === 'tactics'}
+                  aria-label={clockPaused || dismissalReached ? 'Resume' : 'Pause'}
                   className="rounded-lg border border-border bg-card text-foreground hover:border-primary/60 transition-colors disabled:opacity-40 inline-flex items-center justify-center"
                 >
-                  {clockPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+                  {clockPaused || dismissalReached ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
                 </button>
                 {SPEEDS.map(s => (
                   <button
@@ -2103,20 +2159,8 @@ export function LiveSimScreen({
                   </button>
                 ) : finished ? null : (
                   <button
-                    disabled={sidePanel === 'tactics'}
-                    onClick={() => {
-                      setSettledReviews(previous => new Set([...previous, ...feed.filter(e => e.kind === 'var' && e.review && e.minute <= stageEnd).map(e => e.review!.id)]));
-                      setReviewEvent(null);
-                      /* Round 1302: a ruled out goal that was being played when Skip was pressed stops with its review. */
-                      setStoppage(null);
-                      /* Round 1303 fix: Skip ends a real goal's stoppage too, and a last kick it passes over keeps
-                         the pill and the whistle at once, as every goal told late does. */
-                      goalStopNow.current = null;
-                      setGoalStop(null);
-                      if (liveAction && terminalAction && liveAction.event === terminalAction) lastKickDone.current = liveAction.key;
-                      setMotionEvent(current => (current && current.key.startsWith('ruledout:') ? null : current));
-                      setClock(stageStop);
-                    }}
+                    disabled={sidePanel === 'tactics' || dismissalReached}
+                    onClick={requestSkip}
                     className="rounded-lg border border-border bg-card text-[11px] leading-tight font-bold text-foreground hover:border-primary/60 transition-colors inline-flex flex-col items-center justify-center"
                   >
                     <FastForward className="w-3.5 h-3.5" /> Skip
@@ -2131,6 +2175,11 @@ export function LiveSimScreen({
 
             {/* The side: beside the pitch on a wide screen, a sheet over its foot on a phone. One panel at a time. */}
             <div id="cm-live-side" data-cm-live-side={sidePanel ?? 'none'} className="cm-stage-side">
+              {sidePanel === 'dismissal' && dismissalRed && dismissalPlan && (showDismissalPrompt ? <>
+                {dismissalError && <p role="alert" className="text-xs text-destructive">Your response could not be saved. Try again from this screen.</p>}
+                <DismissalPrompt career={career} plan={dismissalPlan} red={dismissalRed}
+                  onApply={() => chooseDismissal('apply')} onStandDown={() => chooseDismissal('keep')} />
+              </> : <p role="status" className="rounded-lg border border-border bg-card p-3 text-sm">Applying the red-card response.</p>)}
               {(sidePanel === 'stats' || sidePanel === 'squad' || sidePanel === 'kicks' || sidePanel === 'tactics') && (
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-foreground">

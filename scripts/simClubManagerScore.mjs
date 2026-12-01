@@ -107,7 +107,7 @@
  */
 /* Round 299: seeded stream. First import on purpose. */
 import './lib/seedRandom.mjs';
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -900,13 +900,22 @@ console.log('9) SAVE_VERSION did not move and the new field is optional');
     if (absent === 0) fail('the save shape check ran on a career with nothing on the board, so it cannot discriminate any implementation');
     if (absent !== nulled) fail(`an absent handover scores ${absent} and a null one ${nulled}; an older save must read the same as a new one`);
   } else fail('could not start a career for the save shape check');
-  /* And the call shapes three other harnesses string match must still exist. */
+  /* Match pings stay separate from the finished season's reviewed score. */
   const hook = codeOf(fs.readFileSync(path.join(ROOT, 'src', 'hooks', 'useClubManager.ts'), 'utf8'));
   const pings = [...hook.matchAll(/recordActivity\('\/club-manager', currentSeasonScore\(/g)].length;
-  const ends = [...hook.matchAll(/recordCompletion\('\/club-manager', sm\.seasonScore\)/g)].length;
-  console.log(`   useClubManager still has ${pings} match pings and ${ends} season end completions`);
+  console.log(`   useClubManager still has ${pings} match pings`);
   if (pings < 3) fail(`only ${pings} recordActivity pings left; simSessionMarks section 5 and simActivityNotCompletion's control both string match that literal`);
-  if (ends < 3) fail(`only ${ends} recordCompletion(sm.seasonScore) calls left; simSessionMarks section 5 expects 3`);
+  try {
+    const settlement = execFileSync(process.execPath, [
+      path.join(ROOT, 'node_modules/vitest/vitest.mjs'), 'run', 'src/test/clubManagerCheckpoint.test.tsx',
+      '-t', 'Club Manager season settlement', '--maxWorkers=1', '--minWorkers=1',
+    ], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, FORCE_COLOR: '0' } });
+    if (!/Tests\s+4 passed\b/.test(settlement)) fail('the four season review actions did not all verify their scored completion');
+    else console.log('   play, quick play, calendar fast-forward and the last report each recorded the reviewed score exactly once');
+  } catch (error) {
+    console.error(error.stdout || error.stderr || error.message);
+    fail('the season settlement behavior check failed');
+  }
 }
 
 /* ---------- 10. The help screen and the constants agree ---------- */
