@@ -17,6 +17,7 @@ export interface ConsentPreferences {
   updatedAt: number;
   advertisingConfirmedAt?: number;
   useAnalyticsDefault?: true;
+  useEuropeanAdConsent?: true;
 }
 export interface ConsentPurposes { advertising: boolean; analytics: boolean }
 let pendingWithdrawal: ConsentPurposes = { advertising: false, analytics: false };
@@ -44,6 +45,7 @@ function storedPreferences(raw: string | null, now = Date.now()): ConsentPrefere
     return { version: 2, advertising: value.advertising,
       analytics: value.analytics && value.analyticsOptIn === 1 && now - value.updatedAt < CONSENT_MAX_AGE_MS,
       updatedAt: value.updatedAt, ...(Number.isFinite(at) && at >= 0 && at <= now && { advertisingConfirmedAt: at }),
+      ...(value.useEuropeanAdConsent === true && !value.advertising && at === undefined && { useEuropeanAdConsent: true as const }),
       ...(value.useAnalyticsDefault === true && !value.analytics && value.analyticsOptIn === undefined && { useAnalyticsDefault: true as const }) };
   } catch { return null; }
 }
@@ -78,14 +80,20 @@ export function isGlobalPrivacyControlEnabled(): boolean {
 export function needsAdvertisingRegion(): boolean {
   if (isGlobalPrivacyControlEnabled() || safeLocalStorage.getItem('cookie-consent') === 'essential') return false;
   const saved = storedPreferences(safeLocalStorage.getItem(CONSENT_KEY));
-  return !saved || saved.advertising || saved.useAnalyticsDefault === true || !currentAdChoice(saved, Date.now());
+  return !saved || saved.advertising || saved.useEuropeanAdConsent === true || saved.useAnalyticsDefault === true || !currentAdChoice(saved, Date.now());
+}
+
+export function usesEuropeanAdChoice(): boolean {
+  if (getAdvertisingRegion() !== 'europe' || safeLocalStorage.getItem('cookie-consent') !== null) return false;
+  const raw = safeLocalStorage.getItem(CONSENT_KEY);
+  return raw === null || storedPreferences(raw)?.useEuropeanAdConsent === true;
 }
 
 export function mayUseRegionalDefault(): boolean {
   if (pendingWithdrawal.advertising || isGlobalPrivacyControlEnabled() || getStorageTrouble() !== null) return false;
   const raw = safeLocalStorage.getItem(CONSENT_KEY);
   const legacy = safeLocalStorage.getItem('cookie-consent');
-  return (legacy === null || legacy === 'accepted') && (raw === null || storedPreferences(raw)?.advertising === true);
+  return (legacy === null || legacy === 'accepted') && (raw === null || storedPreferences(raw)?.advertising === true || usesEuropeanAdChoice());
 }
 
 function analyticsUndecided(raw: string | null, stored: ConsentPreferences | null, legacy = safeLocalStorage.getItem('cookie-consent')): boolean {
@@ -104,7 +112,7 @@ export function consentPrompt(): 'choices' | 'renew' | null {
   if (getStorageTrouble() === null && (hasRegionalAdDefault() || regionalLookupPending())) return null;
   const raw = safeLocalStorage.getItem(CONSENT_KEY);
   const value = storedPreferences(raw);
-  if (getAdvertisingRegion() === 'europe' && raw === null && safeLocalStorage.getItem('cookie-consent') === null) return null;
+  if (usesEuropeanAdChoice()) return null;
   if (value && currentAdChoice(value, Date.now())) return null;
   return value?.advertising || (raw === null && safeLocalStorage.getItem('cookie-consent') === 'accepted') ? 'renew' : 'choices';
 }
@@ -127,8 +135,7 @@ export function canRequestGoogleAds(): boolean {
   if (hasRegionalAdDefault() || getAdvertisingRegion() === 'opt-in') return getEffectiveConsent().advertising;
   if (getAdvertisingRegion() !== 'europe' || !hasEuropeanAdConsent()) return false;
   // A new visitor can give Google its own decision. A saved site choice still applies.
-  return getEffectiveConsent().advertising ||
-    (safeLocalStorage.getItem(CONSENT_KEY) === null && safeLocalStorage.getItem('cookie-consent') === null);
+  return getEffectiveConsent().advertising || usesEuropeanAdChoice();
 }
 
 export function migrateConsentPreferences(): 'accepted' | 'essential' | null {
@@ -141,14 +148,16 @@ export function migrateConsentPreferences(): 'accepted' | 'essential' | null {
   return legacy === 'accepted' || legacy === 'essential' ? legacy : null;
 }
 
-function writeConsentPreferences(purposes: ConsentPurposes, analyticsUpdatedAt = Date.now(), keepRegionalAnalytics = false): ConsentPreferences {
+function writeConsentPreferences(purposes: ConsentPurposes, analyticsUpdatedAt = Date.now(),
+  follow?: 'regional-analytics' | 'european-ad-consent'): ConsentPreferences {
   const next: ConsentPreferences = {
     version: 2,
     advertising: !pendingWithdrawal.advertising && purposes.advertising && !isGlobalPrivacyControlEnabled(),
     analytics: !pendingWithdrawal.analytics && !isGlobalPrivacyControlEnabled() && ANALYTICS_READY && purposes.analytics,
     updatedAt: analyticsUpdatedAt,
-    advertisingConfirmedAt: Date.now(),
-    ...(keepRegionalAnalytics && !pendingWithdrawal.analytics && !isGlobalPrivacyControlEnabled() && { useAnalyticsDefault: true as const }),
+    ...(follow === 'european-ad-consent' && !pendingWithdrawal.advertising && !isGlobalPrivacyControlEnabled()
+      ? { useEuropeanAdConsent: true as const } : { advertisingConfirmedAt: Date.now() }),
+    ...(follow === 'regional-analytics' && !pendingWithdrawal.analytics && !isGlobalPrivacyControlEnabled() && { useAnalyticsDefault: true as const }),
   };
   // Removing the previous choice first frees space and prevents a durable old
   // grant surviving a replacement refused by a full store. The existing seam
@@ -170,13 +179,19 @@ export function saveAdvertisingChoice(advertising: boolean): void {
   const previous = storedPreferences(raw);
   // An advertising-only edit cannot turn a preselected US default into a worldwide grant.
   const keepRegionalAnalytics = analyticsUndecided(raw, previous);
-  writeConsentPreferences({ advertising, analytics: previous?.analytics ?? false }, previous?.updatedAt, keepRegionalAnalytics);
+  writeConsentPreferences({ advertising, analytics: previous?.analytics ?? false }, previous?.updatedAt, keepRegionalAnalytics ? 'regional-analytics' : undefined);
+  window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));
+}
+
+export function saveAnalyticsWithEuropeanAdChoice(analytics: boolean): void {
+  // Editing analytics must not convert Google's regional answer into a site-wide advertising grant.
+  writeConsentPreferences({ advertising: false, analytics }, Date.now(), 'european-ad-consent');
   window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));
 }
 
 export function enforceGlobalPrivacyControl(): void {
   const saved = storedPreferences(safeLocalStorage.getItem(CONSENT_KEY));
-  if (isGlobalPrivacyControlEnabled() && (saved?.advertising || saved?.analytics)) {
+  if (isGlobalPrivacyControlEnabled() && (saved?.advertising || saved?.analytics || saved?.useEuropeanAdConsent)) {
     writeConsentPreferences({ advertising: false, analytics: false }, saved.updatedAt);
   }
 }

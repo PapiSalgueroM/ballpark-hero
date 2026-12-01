@@ -9,7 +9,7 @@ import { loadConsentedScripts, pausePublisherForRegion, publisherWaitingForRegio
 import {
   AD_CONFIRMATION_MAX_AGE_MS, ANALYTICS_READY, CONSENT_CHANGED_EVENT, CONSENT_EFFECTIVE_CHANGED_EVENT, CONSENT_KEY, CONSENT_MAX_AGE_MS, CONSENT_OPEN_EVENT,
   canReloadAfterWithdrawal, canRequestGoogleAds, enforceGlobalPrivacyControl, getEffectiveConsent, getPendingConsentWithdrawal, isGlobalPrivacyControlEnabled,
-  consentPrompt, mayUseRegionalAnalyticsDefault, mayUseRegionalDefault, migrateConsentPreferences, needsAdvertisingRegion, readConsentPreferences, saveAdvertisingChoice, saveConsentPreferences, setPendingConsentWithdrawal, synchronizeConsentStorageEvent,
+  consentPrompt, mayUseRegionalAnalyticsDefault, mayUseRegionalDefault, migrateConsentPreferences, needsAdvertisingRegion, readConsentPreferences, saveAdvertisingChoice, saveAnalyticsWithEuropeanAdChoice, saveConsentPreferences, setPendingConsentWithdrawal, synchronizeConsentStorageEvent, usesEuropeanAdChoice,
   type ConsentPurposes,
 } from '@/lib/consentPreferences';
 import { probeStorageWrites } from '@/lib/safeStorage';
@@ -239,15 +239,23 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
     return () => observer.disconnect();
   }, [visible, helpTarget, waitingForRules]);
 
-  const save = (choice: ConsentPurposes, advertisingOnly = false) => {
+  const save = (choice: ConsentPurposes, scope: 'both' | 'advertising' | 'analytics' = 'both') => {
     explicitlyOpen.current = false;
     advertisingEdited.current = false;
     analyticsEdited.current = false;
     setShowDetails(false);
     setVisible(false);
-    if (advertisingOnly) saveAdvertisingChoice(choice.advertising);
+    if (scope === 'analytics') saveAnalyticsWithEuropeanAdChoice(choice.analytics);
+    else if (scope === 'advertising') saveAdvertisingChoice(choice.advertising);
     else saveConsentPreferences(choice);
     if (!pendingRevoked.current.advertising && !pendingRevoked.current.analytics) opener.current?.focus({ preventScroll: !inlineNotice });
+  };
+  const saveForm = () => {
+    const draft = { advertising, analytics };
+    if (!advertisingEdited.current && usesEuropeanAdChoice()) { save(draft, 'analytics'); return; }
+    const keepAnalytics = !analyticsEdited.current && (hasRegionalAnalyticsDefault() ||
+      (preferences !== null && analytics === getEffectiveConsent().analytics));
+    save(draft, keepAnalytics ? 'advertising' : 'both');
   };
   const cancel = () => {
     explicitlyOpen.current = false;
@@ -310,11 +318,11 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
         <div className={inlineNotice || compact
           ? `grid ${renewal ? 'grid-cols-2' : 'grid-cols-3'} gap-2 sm:flex sm:flex-wrap sm:items-center ${inlineNotice ? 'max-[358px]:min-h-[3.5rem] [&>button]:break-words' : ''}`
           : 'flex flex-wrap items-center gap-2'}>
-          <button type="button" onClick={() => save({ advertising: false, analytics: false }, renewal)} className={`min-h-11 ${buttonPadding} py-2 rounded-lg border border-border text-foreground font-medium hover:bg-muted transition-colors`}>{renewal ? 'Keep advertising off' : 'Reject all'}</button>
-          <button type="button" disabled={pendingReload} onClick={() => save({ advertising: true, analytics: ANALYTICS_READY }, renewal)} className={`min-h-11 ${buttonPadding} py-2 rounded-lg border border-border text-foreground font-medium hover:bg-muted transition-colors`}>{renewal ? 'Allow advertising' : 'Accept all'}</button>
+          <button type="button" onClick={() => save({ advertising: false, analytics: false }, renewal ? 'advertising' : 'both')} className={`min-h-11 ${buttonPadding} py-2 rounded-lg border border-border text-foreground font-medium hover:bg-muted transition-colors`}>{renewal ? 'Keep advertising off' : 'Reject all'}</button>
+          <button type="button" disabled={pendingReload} onClick={() => save({ advertising: true, analytics: ANALYTICS_READY }, renewal ? 'advertising' : 'both')} className={`min-h-11 ${buttonPadding} py-2 rounded-lg border border-border text-foreground font-medium hover:bg-muted transition-colors`}>{renewal ? 'Allow advertising' : 'Accept all'}</button>
           {!renewal && (compact
             ? <button type="button" onClick={() => { explicitlyOpen.current = true; setShowDetails(true); }} className={`min-h-11 ${buttonPadding} py-2 rounded-lg border border-border text-foreground font-medium hover:bg-muted transition-colors`}>Manage choices</button>
-            : <button type="button" onClick={() => save({ advertising, analytics }, !analyticsEdited.current && (hasRegionalAnalyticsDefault() || (preferences !== null && analytics === getEffectiveConsent().analytics)))} className={`min-h-11 ${buttonPadding} py-2 rounded-lg bg-primary text-primary-foreground font-semibold hover:opacity-90 transition-opacity`}>Save choices</button>)}
+            : <button type="button" onClick={saveForm} className={`min-h-11 ${buttonPadding} py-2 rounded-lg bg-primary text-primary-foreground font-semibold hover:opacity-90 transition-opacity`}>Save choices</button>)}
           {!renewal && (preferences || explicitlyOpen.current) && !pendingReload && <button type="button" onClick={cancel} className={`min-h-11 ${buttonPadding} py-2 underline hover:text-foreground`}>Cancel</button>}
         </div>
       </div>

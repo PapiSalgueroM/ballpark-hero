@@ -96,3 +96,42 @@ it('keeps a regional analytics default separate when saving only an advertising 
   expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({ advertising: false, analytics: false, useAnalyticsDefault: true });
   expect(publisher()).toBeNull();
 });
+
+it.each(['analytics only', 'withdraw advertising'])('preserves a Google-only European decision through a site settings edit: %s', async edit => {
+  const consent = await visit('DE');
+  let answer!: (data: typeof active, success: boolean) => void;
+  vi.stubGlobal('__tcfapi', (_command: string, _version: number, callback: typeof answer) => { answer = callback; });
+  const provider = Reflect.get(window, 'googlefc');
+  act(() => provider.callbackQueue[0].CONSENT_API_READY());
+  act(() => answer(active, true));
+  const tag = publisher();
+  expect(tag).not.toBeNull();
+  expect(localStorage.getItem(key)).toBeNull();
+  expect(consent.getEffectiveConsent().advertising).toBe(false);
+  act(() => consent.openConsentChoices());
+  const ad = screen.getByRole('checkbox', { name: 'Advertising' });
+  expect(ad).toBeChecked();
+  const frame = document.createElement('iframe');
+  document.querySelector('[data-dukb-manual-ad]')!.appendChild(frame);
+  document.cookie = '__gads=qa; path=/';
+  fireEvent.click(edit === 'analytics only' ? screen.getByRole('checkbox', { name: 'Google Analytics' }) : ad);
+  fireEvent.click(screen.getByRole('button', { name: 'Save choices' }));
+  if (edit === 'analytics only') {
+    expect(consent.canRequestGoogleAds()).toBe(true);
+    const saved = JSON.parse(localStorage.getItem(key)!);
+    expect(saved).toMatchObject({ advertising: false, analytics: true, useEuropeanAdConsent: true });
+    expect(saved.advertisingConfirmedAt).toBeUndefined();
+    expect(publisher()).toBe(tag); expect(frame.isConnected).toBe(true);
+    document.cookie = '__gads=; Max-Age=0; path=/';
+    cleanup();
+    vi.resetModules();
+    const nextVisit = await visit('CA');
+    expect(nextVisit.getEffectiveConsent().analytics).toBe(true);
+    expect(nextVisit.canRequestGoogleAds()).toBe(false);
+  } else {
+    expect(consent.canRequestGoogleAds()).toBe(false);
+    expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({ advertising: false, analytics: false });
+    expect(publisher()).toBeNull(); expect(frame.isConnected).toBe(false);
+    expect(document.cookie).not.toContain('__gads='); expect(Reflect.get(window, 'adsbygoogle').pauseAdRequests).toBe(1);
+  }
+});
