@@ -3,6 +3,7 @@ import type { CareerState } from '@/lib/clubManager';
 import { currencySymbol } from '@/lib/clubManagerStart';
 import { summerFinanceQuote, summerFinanceRange } from '@/lib/clubManagerSummerForecast';
 import { formatNumber } from '@/lib/formatNumber';
+import styles from './SummerBudgetForecast.module.css';
 
 type Offer = { cashNow: number; guaranteedNextSummer: number };
 type Quote = NonNullable<ReturnType<typeof summerFinanceQuote>>;
@@ -60,7 +61,7 @@ function Scenarios({ career, offer }: { career: CareerState; offer?: Offer }) {
     </div>
     {short && <p>The all-cash fee is {fmt(total - career.budget)} above your transfer budget today.</p>}
     {((!left && !short) || !right) && <p>A summer budget estimate is unavailable for this scenario.</p>}
-    {(left || right) && <table className="w-full table-fixed border-collapse text-xs">
+    {(left || right) && <table className={`${styles.comparison} w-full table-fixed border-collapse text-xs`}>
       <caption className="sr-only">Summer budget comparison</caption>
       <thead><tr><th scope="col" className="w-2/5 py-1 text-left">Transfer budget</th>{columns.map((label, i) => <th key={i} scope="col" className={cell}>{label}</th>)}</tr></thead>
       <tbody>
