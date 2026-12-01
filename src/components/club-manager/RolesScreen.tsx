@@ -8,10 +8,13 @@ import {
 import type { CareerState, CMPlayer, SquadRole } from '@/lib/clubManager';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { isRealPlayer } from '@/components/club-manager/SquadScreen';
+import { PlayingTimeAgreements } from './PlayingTimeAgreements';
 
 interface RolesScreenProps {
   career: CareerState;
   onSetRole: (playerId: string, role: SquadRole) => void;
+  onOfferAgreement: (playerId: string) => boolean;
+  onReviseAgreement: (agreementId: string) => boolean;
 }
 
 const TONE: Record<'good' | 'ok' | 'bad' | 'none', string> = {
@@ -83,16 +86,26 @@ function PlayerRow({ p, onOpen, showRole }: { p: CMPlayer; onOpen: () => void; s
  * scrolling after a tap, so the people you are letting down sit at the top of
  * the first screen, above the tiles, where your thumb already is.
  */
-export function RolesScreen({ career, onSetRole }: RolesScreenProps) {
+export function RolesScreen({ career, onSetRole, onOfferAgreement, onReviseAgreement }: RolesScreenProps) {
   /* Round 514: the money symbol follows the start option. Shadowing the
      import here is one line instead of a career argument on every call. */
   const money = moneyIn(career);
   const [openId, setOpenId] = useState<string | null>(null);
   const [openRole, setOpenRole] = useState<SquadRole | null>(null);
-  const detailRef = useRevealScroll<HTMLDivElement>(`role:${openId ?? ''}:${openRole ?? ''}`, { skipFirst: true });
+  const [agreementsOpen, setAgreementsOpen] = useState(false);
+  const detailRef = useRevealScroll<HTMLDivElement>(`role:${openId ?? ''}:${openRole ?? ''}:${agreementsOpen}`, { skipFirst: true });
 
   const open = openId ? career.squad.find(p => p.id === openId) ?? null : null;
   const groups = squadByRole(career);
+
+  if (agreementsOpen) return (
+    <div ref={detailRef} data-cm-roles="agreements" className="space-y-2">
+      <button type="button" onClick={() => setAgreementsOpen(false)} className="inline-flex min-h-11 items-center gap-1 pr-2 text-xs text-muted-foreground hover:text-foreground">
+        <ChevronLeft className="w-3.5 h-3.5" /> The dressing room
+      </button>
+      <PlayingTimeAgreements career={career} onOffer={onOfferAgreement} onRevise={onReviseAgreement} />
+    </div>
+  );
 
   /* ---------- one player ---------- */
   if (open) {
@@ -226,6 +239,10 @@ export function RolesScreen({ career, onSetRole }: RolesScreenProps) {
           {wantOut.length > 0 && ` ${wantOut.length} ${wantOut.length === 1 ? 'has' : 'have'} asked to leave.`}
         </p>
       </div>
+
+      <button type="button" onClick={() => setAgreementsOpen(true)} className="min-h-11 w-full rounded-lg border border-border bg-card px-3 text-left text-xs font-semibold text-foreground hover:border-primary">
+        Playing-time agreements
+      </button>
 
       {broken.length > 0 && (
         <div className="bg-card border border-red-500/30 rounded-xl p-3">

@@ -10,6 +10,7 @@ import {
   startNegotiation, makeOffer, offerTerms, exerciseLoanOption, breakLoan, recallLoanedPlayer, walkAway, respondApproach, expandGround, buyWageRoom, wageCapOf,
   enterWilderness, wildernessWeek, acceptWildernessJob, takeNationJob, leaveNationJob, setNationMentality, payClause, loanIn, acceptBid, rejectBid,
   answerMessage, setTransferStatus, loanOutPlayer, renewContract, renewContractWithClause,
+  offerPlayingTimeAgreement, revisePlayingTimeAgreement,
   upgradeAcademy, hireScout, recallScout, promoteProspect, releaseProspect, setTrainingPlan,
   resumeMatch, makeHalftimeSub, setHalftimeMentality, setSquadRole,
   setTeamTalk, giveHalftimeTalk, answerPress, duckPress,
@@ -1521,6 +1522,10 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   const setRole = useCallback((playerId: string, role: SquadRole) => {
     setCareer(prev => (prev ? setSquadRole(prev, playerId, role) ?? prev : prev));
   }, []);
+  const offerAgreement = useCallback((playerId: string) =>
+    commitClubAction(state => offerPlayingTimeAgreement(state, playerId)), [commitClubAction]);
+  const reviseAgreement = useCallback((agreementId: string) =>
+    commitClubAction(state => revisePlayingTimeAgreement(state, agreementId)), [commitClubAction]);
 
   /* ---------- Round 116: the academy and the training ground ---------- */
   const upgradeFacility = useCallback((kind: FacilityKind) => {
@@ -1752,7 +1757,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     appointStaff, payOffStaff, matchStaff, letStaffGo, spendPoint, updateManager,
     setCurrency, setNationJobs, setStrictness, turnOnNoSack, setDifficulty,
     acceptIncomingBid, rejectIncomingBid,
-    setStatus, loanOut, commitLoanPlan: commitClubAction, commitClubAction, commitRecruitment, bookCornerTraining, cancelCornerTraining, renew, renewWithClause, terminate, signFree, setRole,
+    setStatus, loanOut, commitLoanPlan: commitClubAction, commitClubAction, commitRecruitment, bookCornerTraining, cancelCornerTraining, renew, renewWithClause, terminate, signFree, setRole, offerAgreement, reviseAgreement,
     upgradeFacility, openYouthTeam, fundYouthTeam, rotateYouth, sendScout, callScoutHome, promote, release, setTraining,
     subAtHalftime, shapeAtHalftime, changeAtHalftime, secondHalf, choosePenaltyMode, choosePenaltyTaker, startSecondHalfLive, startExtraTimeLive, changeAt, chooseDismissalResponse, markMinute,
     talk, halftimeTalk, sayIt, sendAssistant,

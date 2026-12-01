@@ -1240,7 +1240,8 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                     onChooseTaker: () => { setTacticsTile('setpieces'); g.setActiveTab('tactics'); } }} /></ScreenLoading>
               )}
 
-              {hubPanel === 'roles' && <ScreenLoading><RolesScreen career={c} onSetRole={g.setRole} /></ScreenLoading>}
+              {hubPanel === 'roles' && <ScreenLoading><RolesScreen career={c} onSetRole={g.setRole}
+                onOfferAgreement={g.offerAgreement} onReviseAgreement={g.reviseAgreement} /></ScreenLoading>}
 
               {hubPanel === 'press' && (
                 <ScreenLoading><PressScreen career={c} onAnswer={g.sayIt} onDuck={g.sendAssistant} /></ScreenLoading>

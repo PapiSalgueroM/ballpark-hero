@@ -162,6 +162,10 @@ import {
   loanOutTermsFor, offerVerdict, patienceCost, termsNote, termsVerdict,
 } from '@/lib/clubManagerDeals';
 import type { LoanTerms, OutgoingLoanKind, PersonalTerms } from '@/lib/clubManagerDeals';
+import {
+  activePlayingTimeAgreements, closePlayingTimeAgreements, listPlayingTimeAgreements, playingTimeAgreementKickoff,
+  playingTimeAgreementTarget, settlePlayingTimeAgreements, type PlayingTimeAgreement, type PlayingTimeAgreementKickoff,
+} from '@/lib/clubManagerPlayingTimeAgreement';
 /* Round 513: manager XP and the seven trees, in their own file for the same
    reason the deals and the staff are in theirs. */
 import { addXp, askEdge, dutyEdge, ensureXp, gateEdge, levelFor, pressCushion, promiseCushion, seasonXp, xpOf, youthIntakeEdge, youthReportEdge } from '@/lib/clubManagerXp';
@@ -781,6 +785,9 @@ function actualRosterTransferSource(state: CareerState, player: CMPlayer, from: 
 function recordActualRosterTransfer(state: CareerState, player: CMPlayer, from: string, to: string | null, kind: 'permanent' | 'release' | 'retire', pack = true): CareerState {
   if (state.appearanceFees && from !== to) state = voidAppearanceFee(state,player,from);
   if (state.returnToPlay && from !== to) state = departReturn(state,player.id,from);
+  if (state.playingTimeAgreements && from === state.clubName && from !== to) {
+    state = { ...state, playingTimeAgreements: closePlayingTimeAgreements(state, 'player-left', player.id) };
+  }
   /* Release AZ, the lead's ruling Y1: a career with no world seed (every save from before this release, and a
      Hot Seat day handed over) never writes a ledger, so it plays on exactly as it did. A readable ledger alone
      turns on the same branches the seed does, so this is the one place both are kept off together.
@@ -3568,6 +3575,7 @@ export interface CareerState {
   intl?: IntlDuty;
   /** Round 73: player ids you promised a start; break it and they notice. */
   promisedStarts?: string[];
+  playingTimeAgreements?: PlayingTimeAgreement[];
   /** Round 116: the youth setup, the scouts on the road and the kids on the books. */
   academy?: Academy;
   /** Round 116: how the squad is being worked this week. */
@@ -3804,6 +3812,7 @@ export type NextFixtureInfo =
  * halftime and picked back up.
  */
 export interface LiveMatch {
+  playingTimeAgreementKickoff?: PlayingTimeAgreementKickoff[];
   dismissalPlan?: DismissalPlan;
   dismissalReceipt?: DismissalReceipt;
   defensiveCorner?: DefensiveCornerOrder;
@@ -9913,6 +9922,53 @@ export function brokenPromises(career: CareerState): CMPlayer[] {
     .sort((a, b) => promiseGap(a) - promiseGap(b));
 }
 
+function hasPlayingTimeAgreementFixtures(career: CareerState, count: number): boolean {
+  if (career.live || career.sacked || career.retired || career.wilderness || career.pendingSummary) return false;
+  let remaining = count;
+  for (let week = career.week; week < career.calendar.length; week++) {
+    const entry = career.calendar[week];
+    if (entry.type === 'league' && fixtureFor(career, entry) && --remaining === 0) return true;
+  }
+  return false;
+}
+
+export function canOfferPlayingTimeAgreement(career: CareerState, playerId: string): boolean {
+  const player = career.squad.find(p => p.id === playerId && !p.onLoan);
+  return !!player && isAvailable(player)
+    && !activePlayingTimeAgreements(career).some(a => a.playerId === playerId)
+    && hasPlayingTimeAgreementFixtures(career, 4);
+}
+
+export function offerPlayingTimeAgreement(career: CareerState, playerId: string): CareerState | null {
+  if (!canOfferPlayingTimeAgreement(career, playerId)) return null;
+  const player = career.squad.find(p => p.id === playerId)!;
+  const agreement: PlayingTimeAgreement = {
+    id: JSON.stringify([career.clubName, career.season, playerId, career.week]),
+    club: career.clubName, season: career.season, playerId, playerName: player.name, status: 'active',
+    terms: { startWeek: career.week, matchCount: 4, startTarget: 2, fixtures: [] },
+  };
+  return { ...career, playingTimeAgreements: [agreement, ...listPlayingTimeAgreements(career)] };
+}
+
+export function canRevisePlayingTimeAgreement(career: CareerState, agreementId: string): boolean {
+  const agreement = activePlayingTimeAgreements(career).find(a => a.id === agreementId);
+  return !!agreement && agreement.terms.matchCount === 4
+    && agreement.terms.fixtures.some(f => f.outcome === 'injured' || f.outcome === 'suspended' || f.outcome === 'injured-and-suspended')
+    && agreement.terms.fixtures.filter(f => f.outcome === 'started').length < playingTimeAgreementTarget(agreement.terms)
+    && career.squad.some(p => p.id === agreement.playerId && !p.onLoan)
+    && hasPlayingTimeAgreementFixtures(career, 2);
+}
+
+export function revisePlayingTimeAgreement(career: CareerState, agreementId: string): CareerState | null {
+  if (!canRevisePlayingTimeAgreement(career, agreementId)) return null;
+  return {
+    ...career,
+    playingTimeAgreements: listPlayingTimeAgreements(career).map(a => a.id === agreementId ? {
+      ...a, previousTerms: a.terms, terms: { startWeek: career.week, matchCount: 2, startTarget: 1, fixtures: [] },
+    } : a),
+  };
+}
+
 /**
  * The morale swing a match is worth to one player, purely on the gap between
  * what he was told and what he is getting.
@@ -12935,6 +12991,7 @@ export function loanOutPlayer(
     transferLog: [...(career.transferLog ?? [])],
   };
   pushNews(state, { name: p.name, from: career.clubName, to: club, fee, loan: true });
+  if (state.playingTimeAgreements) state.playingTimeAgreements = closePlayingTimeAgreements(state, 'player-left', playerId);
   return state.returnToPlay ? departReturn(state,playerId,career.clubName) : state;
 }
 
@@ -22303,6 +22360,16 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     state.sacked = true;
     events.push('📉 The board has seen enough. You are relieved of your duties.');
   }
+  if (entry.type === 'league' && fx.competition === 'league' && live.playingTimeAgreementKickoff) {
+    for (const review of settlePlayingTimeAgreements(state, live.playingTimeAgreementKickoff, live.week, fx.opponent)) {
+      const target = playingTimeAgreementTarget(review.terms);
+      const starts = review.terms.fixtures.filter(f => f.outcome === 'started').length;
+      events.push(review.status === 'excused'
+        ? `${review.playerName}'s playing-time agreement closed with no eligible matches.`
+        : `${review.playerName}'s playing-time agreement was ${review.status}: ${starts} of ${target} required starts.`);
+    }
+  }
+  if (state.sacked && state.playingTimeAgreements) state.playingTimeAgreements = closePlayingTimeAgreements(state, 'dismissed');
   // The talk only ever covered the match it was given for.
   state.teamTalk = null;
 
@@ -23757,6 +23824,7 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
   const oppStyle = careerMatch ? generatedOpponentStyle(state, fx.opponent) : undefined;
   const { lamMine, lamOpp, mine, oppS } = firstHalfLambdas(state, fx, xi, state.mentality, instructionsOf(state), positionSnapshot, oppStyle);
   const ids = xi.map(x => x.p.id);
+  const agreementKickoff = entry.type === 'league' && state.playingTimeAgreements ? playingTimeAgreementKickoff(state, ids) : [];
   /* Round 504: the other eleven, picked before anyone scores, so their
      scorers are men who are on the pitch and the report rates the same
      eleven the pitch showed. Null for a thin club, and then their scorers
@@ -23765,6 +23833,7 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
      their teamsheet against me. */
   const squad = pickOppSquad(oppRosterFor(state, fx.opponent), careerMatch ? { style: oppStyle } : undefined);
   const live: LiveMatch = {
+    ...(agreementKickoff.length ? { playingTimeAgreementKickoff: agreementKickoff } : {}),
     ...(defensive ? {defensiveCorner: { ...defensive }, defensiveCornerUsed: true as const} : {}),
     /* Round 1218: and only where the competition uses reviews in real life (scripts/data/cmVarCompetitions.json). */
     ...(uclSquad ? { uclSquad } : {}),
@@ -25451,6 +25520,7 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
     throw new Error('The season has fixtures still to play.');
   }
   const state: CareerState = JSON.parse(JSON.stringify(career));
+  if (state.playingTimeAgreements) state.playingTimeAgreements = closePlayingTimeAgreements(state, state.sacked ? 'dismissed' : 'season-ended');
   advanceIntercontinentalCup(state);
   // The fixed historical field plays after the last club fixture. Keep this cup out of board and reward calculations.
   if (!state.clubWorldCup2025 && worldYear(state) === 2024 && state.week >= state.calendar.length && !state.sacked
@@ -26653,6 +26723,9 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
        longer exists, and a card from the old club could move the new one. */
     decisions: undefined,
     promisedStarts: [],
+    ...(career.playingTimeAgreements ? {
+      playingTimeAgreements: closePlayingTimeAgreements(career, career.sacked ? 'dismissed' : moving ? 'club-changed' : 'season-ended'),
+    } : {}),
     // Round 462: the pair ledger is one season's results, so it starts empty.
     pairResults: {},
     // Round 132: a retired player never comes back, so the market has to be
