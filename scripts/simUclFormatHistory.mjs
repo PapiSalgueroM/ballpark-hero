@@ -24,7 +24,7 @@
  *     date is a real date not in the future.
  *  3. The engine agrees with the history: the generated JSON equals what the
  *     engine computes right now, every historic Club Manager era's shape
- *     matches its real season's row, the modern save is declared a stand in,
+ *     matches its real season's row and the modern draw opens the league phase,
  *     and the years typed in the module equal the years the engine exports.
  *  4. The shipped snapshot carries every row, the source list and enough of
  *     the page that a crawler receives the page rather than a shell.
@@ -209,7 +209,7 @@ console.log('2) every period rests on at least two publishers, and the provenanc
 
 /* ---------- 3. The engine agrees with history, and the JSON with the engine ---------- */
 section = '3';
-console.log('3) the generated block equals the engine, every era plays its real season, and the modern save admits it is a stand in');
+console.log('3) the generated block equals the engine and both the modern and historic starts use their own formats');
 {
   const r16 = UCL_FORMAT_PERIODS.find(p => p.stage === 'groups' && p.roundOf16);
   if (!r16) fail('no period with eight groups and a round of 16, so the engine years have nothing to match');
@@ -247,20 +247,17 @@ console.log('3) the generated block equals the engine, every era plays its real 
 
   let historic = 0;
   let matched = 0;
-  let standIns = 0;
+  let leaguePhase = 0;
   for (const s of shapes) {
     const real = periodFor(s.era.startYear);
     if (s.era.id === 'now') {
-      /* the modern save is the one place the engine does not play the real
-         format, and the page must say so rather than claim a match */
-      if (s.matchesReal) fail(`the modern save claims to match the real ${real.title}, which the engine does not play`);
-      if (!/stand in/.test(s.line)) fail(`the modern save's line does not say it is a stand in: ${s.line}`);
-      if (s.firstKo !== 'QF') fail(`the modern save's first knockout round is ${s.firstKo}, expected QF`);
-      /* Round 1503: a modern save not in it follows the real league phase (worldUclFormatOf), and the line says so */
-      if (s.watched !== 'l36' || !s.line.includes('The Champions League you follow from outside it plays the real format.')) {
-        fail(`the modern save's watched competition is ${s.watched}, not the real league phase its line promises: ${s.line}`);
+      if (!s.matchesReal || s.firstKo !== 'PO' || s.watched !== 'l36' || s.legs !== 2 || s.awayGoals) {
+        fail(`the new modern draw does not match the ${real.title} structure`);
       }
-      standIns += 1;
+      if (!s.line.includes('Managers play their own fixtures') || !s.line.includes('finishes that draw in groups')) {
+        fail(`the modern guide omits the play path or the existing-save rule: ${s.line}`);
+      }
+      leaguePhase += 1;
       continue;
     }
     if (s.watched !== 'g8') fail(`${s.era.label}: the watched competition is ${s.watched}, not the era's own eight groups`);
@@ -271,7 +268,7 @@ console.log('3) the generated block equals the engine, every era plays its real 
     }
     if (s.matchesReal && !/That is the real/.test(s.line)) fail(`${s.era.label}: the line does not state the match: ${s.line}`);
   }
-  console.log(`   ${matched} of ${historic} historic eras match their real season, ${standIns} modern save declared a stand in, generated file ${stale === 0 ? 'fresh' : 'STALE'}`);
+  console.log(`   ${matched} of ${historic} historic eras match their real season, ${leaguePhase} modern start has a league phase, generated file ${stale === 0 ? 'fresh' : 'STALE'}`);
 }
 
 /* ---------- 4. The shipped snapshot ---------- */
@@ -291,7 +288,7 @@ if (CONTROL || SOURCE_ONLY) {
       if (!text.includes(p.title)) fail(`the snapshot does not carry the row "${p.title}"`);
       else rows += 1;
     }
-    for (const must of [UCL_FORMAT_VERIFIED_ON, 'stand in', 'That is the real']) {
+    for (const must of [UCL_FORMAT_VERIFIED_ON, 'Managers play their own fixtures', 'That is the real']) {
       if (!text.includes(must)) fail(`the snapshot does not contain ${JSON.stringify(must)}`);
     }
     /* the source list itself, by URL, because the words UEFA and RSSSF occur

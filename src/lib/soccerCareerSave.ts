@@ -1,5 +1,5 @@
 import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
-import type { CareerState } from './soccerCareerEngine';
+import type { CareerState, ContractOffer } from './soccerCareerEngine';
 
 /** Version 0 is the earlier untagged save. Version 1 records the existing
  * load repair as a checked migration while keeping the same career fields. */
@@ -23,6 +23,34 @@ const season = (v: unknown) => record(v)
 const offer = (v: unknown) => record(v) && record(v.club)
   && fields(v.club, ['name', 'country', 'color', 'league'], text) && number(v.club.tier)
   && fields(v, ['contractYears', 'wage'], number);
+
+/** A complete window uses its normal screen. For an incomplete window, keep
+ * any readable contracts available until the player signs or chooses to stay. */
+export function offersInIncompleteWindow(value: unknown): ContractOffer[] | null {
+  if (!record(value)) return [];
+  let saved: unknown[];
+  switch (value.type) {
+    case 'request_result':
+      if (value.offer == null) return null;
+      saved = [value.offer];
+      break;
+    case 'one_offer':
+    case 'dream_club': saved = [value.offer]; break;
+    case 'bidding_war': saved = [value.offerA, value.offerB]; break;
+    case 'contract_expiry':
+      if (!Array.isArray(value.offers)) return [];
+      saved = value.offers;
+      break;
+    case 'no_interest':
+    case 'frozen_out':
+    case 'club_move': return null;
+    default: return [];
+  }
+  const readable = saved.filter((v): v is ContractOffer => offer(v) && record(v)
+    && (v.transferFee === undefined || number(v.transferFee)));
+  return readable.length === saved.length ? null : readable;
+}
+
 const event = (v: unknown) => record(v) && number(v.id) && fields(v, ['title', 'description'], text)
   && list(v.choices, choice => record(choice) && fields(choice, ['label', 'consequence'], text)) && v.choices.length > 0;
 

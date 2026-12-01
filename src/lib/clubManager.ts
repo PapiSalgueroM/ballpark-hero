@@ -2480,7 +2480,7 @@ export interface H2HEntry {
 }
 
 export interface CalendarEntry {
-  type: Competition | 'window';
+  type: Competition | 'window' | 'uclNight';
   /** League round index 0-37, or UCL group matchday index 0-5. 0 otherwise. */
   round: number;
   cupRound?: CupRound;
@@ -12766,9 +12766,13 @@ export function loanOutFee(p: CMPlayer, kind: OutgoingLoanKind = 'option'): numb
  * selling, accepting a bid and loaning out, so all three agree.
  */
 export function canLeaveSquad(career: CareerState, p: CMPlayer): boolean {
-  if (career.squad.length <= 14) return false;
-  if (p.onLoan) return false;             // he belongs to someone else
-  if (p.position === 'GK' && career.squad.filter(x => x.position === 'GK').length <= 1) return false;
+  return squadDepartureRefusal(career, p) === null;
+}
+
+export function squadDepartureRefusal(career: CareerState, p: CMPlayer): string | null {
+  if (career.squad.length <= 14) return 'Your squad is at the minimum of 14. Nobody else can leave.';
+  if (p.onLoan) return `${p.name} is on loan to you, so he is not yours to send anywhere.`;
+  if (p.position === 'GK' && career.squad.filter(x => x.position === 'GK').length <= 1) return `${p.name} is your only keeper.`;
   /* Round 507 fix: he cannot go two places at once. Round 506 split a transfer
      into a fee table and a terms table, and the part exchange man was only
      checked at the fee. Between the two the manager sits on the same screen as
@@ -12789,8 +12793,8 @@ export function canLeaveSquad(career: CareerState, p: CMPlayer): boolean {
   const promised = career.negotiation?.status === 'open' && career.negotiation.phase === 'terms'
     ? career.negotiation.agreedExtras?.swapId
     : undefined;
-  if (promised && promised === p.id) return false;
-  return true;
+  if (promised && promised === p.id) return `${p.name} is promised in the deal on the table, so he stays until it is settled.`;
+  return null;
 }
 
 /**
@@ -12826,14 +12830,7 @@ export function loanOutRefusal(career: CareerState, playerId: string): string | 
   if (!p) return 'He is not in your squad any more.';
   if (career.transferWindow === null) return 'Loans out need an open transfer window.';
   if (p.loanOutSeason === career.season) return `${p.name} has already been out on loan once this season. One loan out a season.`;
-  if (career.squad.length <= 14) return 'Your squad is at the minimum of 14. Nobody else can leave.';
-  if (p.onLoan) return `${p.name} is on loan to you, so he is not yours to send anywhere.`;
-  if (!canLeaveSquad(career, p)) {
-    return p.position === 'GK' && career.squad.filter(x => x.position === 'GK').length <= 1
-      ? `${p.name} is your only keeper.`
-      : `${p.name} is promised in the deal on the table, so he stays until it is settled.`;
-  }
-  return null;
+  return squadDepartureRefusal(career, p);
 }
 
 export function loanOutPlayer(
@@ -14229,7 +14226,7 @@ function playsExtraTime(state: CareerState, entry: CalendarEntry): boolean {
   /* Round 1510: a one match cup's night plays it when its row's decider is extra time ('et'), never on 'pens'. */
   if (entry.type === 'oneOff') return oneOffPlaysExtraTime(state, entry);
   /* Round 1593: a Europa League night that settles a tie (a second leg, the final). */
-  if (entry.type === 'uel') return !!uelMyNight(state, entry)?.settles;
+  if (entry.type === 'uclNight' || entry.type === 'uel') return !!myEuropeanNight(state, entry)?.settles;
   if (entry.type === 'promotion') return state.frenchPlayoffs ? entry.round === 2 : entry.round !== 1;
   if (entry.type !== 'uclKo' || !entry.uclRound) return false;
   /* A legacy week carries no uclLeg and is the whole tie (Round 507). */
@@ -15260,11 +15257,12 @@ const worldUclStrength = (state: CareerState, club: string): number => Math.roun
  */
 export function openWorldComp(state: CareerState, comp: WorldCompKey, field: string[] | null, holder?: string | null): void {
   setWorldComp(state, comp, null);
-  if ((comp === 'ucl' && state.uclGroup) || !field) return;
+  if (!field) return;
   const f = worldCompFormatOf(state, comp);
   const size = f === 'g8' ? G8_SHAPE.clubs : UCL_LEAGUE.clubs;
   /* Round 1593: a Europa League field the rollover tagged with my club as its participant holds my club. */
-  const plays = comp === 'uel' && (field as TaggedField).me === state.clubName;
+  const plays = (field as TaggedField).me === state.clubName;
+  if (comp === 'ucl' && state.uclGroup && !plays) return;
   if (field.length !== size || new Set(field).size !== size || (field.includes(state.clubName) && !plays)) return;
   const str = new Map(field.map(club => [club, worldUclStrength(state, club)]));
   const seed = worldCompSeed(state, comp);
@@ -15302,9 +15300,25 @@ export function openWorldUcl(state: CareerState, field: string[] | null, holder?
  * year are known (the critic's correction 10). Never throws: an optional
  * competition must never stop a career starting (correction 15).
  */
+function openManagedUcl(state: CareerState, field: string[] | null, holder?: string | null): boolean {
+  if (!state.uclGroup || !field || field.length !== UCL_LEAGUE.clubs || worldUclFormatOf(state) !== 'l36') return false;
+  const entrants: TaggedField = [...field];
+  // Qualification (including a title holder) is already settled. Keep it ahead of the last fill place.
+  if (!entrants.includes(state.clubName)) entrants[entrants.length - 1] = state.clubName;
+  entrants.me = state.clubName;
+  openWorldUcl(state, entrants, holder);
+  if (state.worldComps?.ucl?.me !== state.clubName) return false;
+  state.uclGroup = null;
+  delete state.uclWorld;
+  state.uclField = [...entrants];
+  return true;
+}
+
 function openWorldUclOnStart(state: CareerState, world: SeasonWorld | undefined): void {
   if (world || NO_WORLD_COMPS.has(state)) return;
-  if (!state.uclGroup) {
+  if (state.uclGroup && worldUclFormatOf(state) === 'l36') {
+    openManagedUcl(state, seasonOneUclField(state.eraId ?? DEFAULT_ERA_ID, UCL_LEAGUE.clubs), CM_FINAL_TABLES_2025_26.holders);
+  } else if (!state.uclGroup) {
     try {
       openWorldUcl(state, worldUclField(state, null), worldUclFormatOf(state) === 'l36' ? CM_FINAL_TABLES_2025_26.holders : null);
     } catch {
@@ -15377,10 +15391,10 @@ export function worldCompNights(state: CareerState, comp: WorldCompKey): WorldUc
   const bind = worldCompBind(state, comp, slice.f);
   const nights = nightsOf(slice.f, r => bind.tie(r).legs);
   /* Round 1593: a participant's nights are its own entries (dated with them, counted once each is played). */
-  if (comp === 'uel' && uelParticipant(state)) {
+  if (comp === 'ucl' ? uclParticipant(state) : uelParticipant(state)) {
     let prevAt = 0;
     return nights.map((night, n) => {
-      const i = cal.findIndex(e => e.type === 'uel' && e.night?.k === 'uel' && e.night.n === n);
+      const i = cal.findIndex(e => e.night?.k === comp && e.night.n === n);
       prevAt = i >= 0 ? i : prevAt;
       return { night, at: prevAt, round: cal.slice(0, prevAt + 1).filter(e => e.type === 'league').length - 1, entry: i >= 0 };
     });
@@ -15479,8 +15493,18 @@ function worldCompStartHolder(state: Pick<CareerState, 'eraId'>, comp: WorldComp
 export function carryWorldComp(career: CareerState, joined: CareerState, comp: WorldCompKey): void {
   try {
     setWorldComp(joined, comp, null);
-    if (comp === 'ucl' && joined.uclGroup) return;
     const held = career.worldComps?.[comp];
+    if (comp === 'ucl' && joined.uclGroup) {
+      if (!held?.me || held.s !== joined.season) return;
+      // A midseason appointment carries the tournament already underway with its recorded scores.
+      joined.uclGroup = null;
+      joined.uclKoRound = null;
+      joined.uclExit = null;
+      joined.uclDraw = {};
+      delete joined.uclWorld;
+      delete joined.uclBracket;
+      delete joined.uclScorers;
+    }
     /* fix-1509: the Europa League is carried only while it stays apart from the Champions League the joined
        season plays. A move can change that one (a club in it leaving for one outside, or a watcher joining one
        of the 36 it watched, which draws it again), and the carried field would then share clubs with it: the
@@ -15568,6 +15592,16 @@ export function wonUelThisSeason(career: CareerState): boolean {
   return !isHistoricEra(career.eraId ?? DEFAULT_ERA_ID) && career.worldComps?.uel?.me === career.clubName && worldCompWinnerOf(career, 'uel') === career.clubName;
 }
 
+export function uclParticipant(state: Pick<CareerState, 'clubName' | 'season' | 'calendar' | 'worldComps'>): boolean {
+  const slice = state.worldComps?.ucl;
+  return !!slice && slice.me === state.clubName && slice.s === state.season && state.calendar.some(e => e.type === 'uclNight');
+}
+
+/** The first eight scheduled Champions League nights are league play, followed by the knockout rounds. */
+export function uclNightCompetition(entry: CalendarEntry): 'uclGroup' | 'uclKo' {
+  return (entry.night?.n ?? 0) < UCL_LEAGUE.games ? 'uclGroup' : 'uclKo';
+}
+
 export function uelParticipant(state: Pick<CareerState, 'clubName' | 'season' | 'calendar' | 'worldComps'>): boolean {
   const slice = state.worldComps?.uel;
   return !!slice && slice.me === state.clubName && slice.s === state.season && Array.isArray(state.calendar) && state.calendar.some(e => e.type === 'uel');
@@ -15578,33 +15612,35 @@ export function uelParticipant(state: Pick<CareerState, 'clubName' | 'season' | 
  *  follows (worldCompNights, before any entry exists), on a Thursday: a free Saturday gap, the day after one of the
  *  Champions League weeks every calendar carries (my club is never in that competition too), or the tail. Only at a
  *  rollover, and no other entry's date moves. */
-function insertWorldNights(state: CareerState): void {
-  const places = worldCompNights(state, 'uel');
+function insertWorldNights(state: CareerState, comp: WorldCompKey = 'uel'): void {
+  const places = worldCompNights(state, comp);
   if (!places) return;
   const skip = new Set(state.calendar.flatMap((e, i) => (e.type === 'uclGroup' || e.type === 'uclKo' ? [i] : [])));
   const wants = places.map(p => ({ place: 'thursday' as const, after: p.at }));
-  const slots = placeNights(state.calendar, entryDatesOf(state), wants, oneOffRedate(state), skip);
-  const order = slots.map((at, n) => ({ at: at ?? state.calendar.length, n })).sort((a, b) => b.at - a.at || b.n - a.n);
-  for (const { at, n } of order) state.calendar.splice(at, 0, { type: 'uel', round: 0, night: { k: 'uel', n } });
+  const kinds: (import('@/lib/worldNights').ThursdayKind | null)[] = [];
+  const slots = placeNights(state.calendar, entryDatesOf(state), wants, oneOffRedate(state), skip, kinds);
+  const order = slots.map((at, n) => ({ at: (at ?? state.calendar.length) - (comp === 'ucl' && kinds[n] === 'cl' ? 1 : 0), n })).sort((a, b) => b.at - a.at || b.n - a.n);
+  for (const { at, n } of order) state.calendar.splice(at, 0, { type: comp === 'ucl' ? 'uclNight' : 'uel', round: 0, night: { k: comp, n } });
 }
 
 /** My match on a Europa League night, still to be played, read off the evaluation as it stands (never ahead of the
  *  nights played: a knockout round is known once it is drawn), or null. */
-function uelMyNight(state: CareerState, entry: CalendarEntry): MyWorldNight | null {
-  if (entry.type !== 'uel' || entry.night?.k !== 'uel' || !uelParticipant(state)) return null;
-  const slice = state.worldComps?.uel as WorldCompSlice;
+function myEuropeanNight(state: CareerState, entry: CalendarEntry): MyWorldNight | null {
+  const comp = entry.night?.k;
+  if (!entry.night || (comp !== 'ucl' && comp !== 'uel') || !(comp === 'ucl' ? uclParticipant(state) : uelParticipant(state))) return null;
+  const slice = state.worldComps![comp]!;
   const n = entry.night.n;
   if (slice.mine?.[n]) return null;
-  const res = evalWorldComp(state, 'uel', Math.min(n, worldCompNightsDone(state, 'uel')));
+  const res = evalWorldComp(state, comp, Math.min(n, worldCompNightsDone(state, comp)));
   return res ? myWorldNight(res, slice, n) : null;
 }
 
 const UEL_STAGE_WORDS: Record<WorldKoRound, string> = { PO: 'Knockout play-off', R16: 'Round of 16', QF: 'Quarter-final', SF: 'Semi-final', F: 'Final' };
 /** The fixture's label on the hub, the calendar and the match screens. */
-function uelNightLabel(my: MyWorldNight): string {
-  if (my.night.stage === 'md') return `Europa League · League phase, matchday ${(my.night.md ?? 0) + 1}`;
-  if (my.night.stage === 'F') return 'Europa League · Final';
-  return `Europa League · ${UEL_STAGE_WORDS[my.night.stage]}, ${my.night.leg === 2 ? 'second' : 'first'} leg`;
+function europeanNightLabel(my: MyWorldNight, name: string): string {
+  if (my.night.stage === 'md') return `${name} · League phase, matchday ${(my.night.md ?? 0) + 1}`;
+  if (my.night.stage === 'F') return name + ' · Final';
+  return `${name} · ${UEL_STAGE_WORDS[my.night.stage]}, ${my.night.leg === 2 ? 'second' : 'first'} leg`;
 }
 
 
@@ -15766,6 +15802,10 @@ function recordChampionsLeagueKnockoutScorers(state: CareerState, round: UclKoRo
 /** The owned tournament follows the settled group scores and complete knockout rounds. */
 export function championsLeagueScorerRace(state: CareerState): CupScorerRace {
   const unavailable = { ...cupScorerRace(undefined, 0, false), status: 'unavailable' as const };
+  if (state.worldComps?.ucl?.me) {
+    const result = evalWorldComp(state, 'ucl');
+    return result ? cupScorerRace(state.worldComps.ucl.scorers, result.nightsDone, result.done) : unavailable;
+  }
   const played = state.uclGroup?.matchday;
   if (played === undefined || !Number.isInteger(played) || played < 0 || played > G8_SHAPE.games) return unavailable;
   const goals = (matches: SettledCupMatch[]) => matches.reduce((sum, match) => sum + match.hg + match.ag, 0);
@@ -15964,88 +16004,96 @@ function cupFixtureScorerCredits(
   return credits;
 }
 
-function recordEuropaScorers(state: CareerState, n: number, managed?: ManagedCupScorers, firstNight = false): boolean {
-  const slice = state.worldComps?.uel;
+function recordContinentalScorers(state: CareerState, comp: WorldCompKey, n: number, managed?: ManagedCupScorers, firstNight = false): boolean {
+  const slice = state.worldComps?.[comp];
   const ledger = slice?.scorers ?? (firstNight ? newCupScorerLedger() : undefined);
   if (!slice?.me || ledger?.nights !== n || !isCupScorerLedger(ledger)) return false;
-  const fixtures = evalWorldComp(state, 'uel', n + 1)?.nights[n]?.fixtures;
+  const fixtures = evalWorldComp(state, comp, n + 1)?.nights[n]?.fixtures;
   if (!fixtures?.length) return false;
-  const credits = cupFixtureScorerCredits(state, fixtures, `cm-europa-scorers|${slice.seed}|${n}`, managed);
+  const credits = cupFixtureScorerCredits(state, fixtures, comp === 'ucl' ? 'cm-champions-scorers|' + slice.seed + '|' + n : `cm-europa-scorers|${slice.seed}|${n}`, managed);
   if (!credits) return false;
   const next = { ...slice, scorers: recordCupScorerRound(ledger, n, credits) };
   // Scorer credits leave every result intact, so the score evaluation is still current.
   const cached = WORLD_UCL_MEMO.get(slice);
   if (cached) WORLD_UCL_MEMO.set(next, cached);
-  state.worldComps = { ...state.worldComps, uel: next };
+  state.worldComps = { ...state.worldComps, [comp]: next };
   return true;
 }
 
 /** After elimination, and after a job move, background nights still count when the calendar passes them. */
-function advanceEuropaScorers(state: CareerState, europaNight = false): void {
-  const slice = state.worldComps?.uel;
-  if (!slice?.me || !slice.scorers || (!europaNight && slice.me === state.clubName)) return;
-  const through = worldCompNightsDone(state, 'uel');
-  for (let n = slice.scorers.nights; n < through; n++) {
-    if (slice.mine?.[n] || !recordEuropaScorers(state, n)) break;
+function advanceContinentalScorers(state: CareerState, night?: WorldCompKey): void {
+  for (const comp of WORLD_COMP_KEYS) {
+    const slice = state.worldComps?.[comp];
+    if (!slice?.me || !slice.scorers || (comp !== night && slice.me === state.clubName)) continue;
+    const through = worldCompNightsDone(state, comp);
+    for (let n = slice.scorers.nights; n < through; n++) {
+      if (slice.mine?.[n] || !recordContinentalScorers(state, comp, n)) break;
+    }
   }
 }
 
 function completeWorldNight(state: CareerState, night: NightRef, mine: number, theirs: number, et: boolean, shootoutWon: boolean | null, events: string[], scorers?: ManagedCupScorers): { trophy: string | null; conf: number } {
   const none = { trophy: null, conf: 0 };
-  if (night.k !== 'uel' || !uelParticipant(state)) return none;
-  const slice = state.worldComps?.uel as WorldCompSlice;
+  const comp = night.k;
+  if ((comp !== 'ucl' && comp !== 'uel') || !(comp === 'ucl' ? uclParticipant(state) : uelParticipant(state))) return none;
+  const name = comp === 'ucl' ? 'Champions League' : 'Europa League';
+  const badge = comp === 'ucl' ? '⭐' : '🟠';
+  const slice = state.worldComps![comp]!;
   const n = night.n;
   if (slice.mine?.[n]) return none;
-  const before = evalWorldComp(state, 'uel', n);
+  const before = evalWorldComp(state, comp, n);
   const my = before ? myWorldNight(before, slice, n) : null;
   if (!my) return none;
   const res: NightResult = { h: my.atHome ? mine : theirs, a: my.atHome ? theirs : mine };
   if (et) res.et = 1;
   if (shootoutWon !== null) res.pens = shootoutWon === my.atHome ? 'h' : 'a';
   const firstRecordedNight = scorers && slice.scorers === undefined && n === 0 && !Object.keys(slice.mine ?? {}).length
-    && worldCompNightsDone(state, 'uel') === 0;
-  setWorldComp(state, 'uel', { ...slice, mine: { ...(slice.mine ?? {}), [n]: res } });
-  if (scorers) recordEuropaScorers(state, n, scorers, firstRecordedNight);
+    && worldCompNightsDone(state, comp) === 0;
+  setWorldComp(state, comp, { ...slice, mine: { ...(slice.mine ?? {}), [n]: res } });
+  if (scorers) recordContinentalScorers(state, comp, n, scorers, firstRecordedNight);
   const stage = my.night.stage;
   if (stage === 'md') {
     if (my.night.md !== UCL_LEAGUE.games - 1) return none;
-    const table = evalWorldComp(state, 'uel', UCL_LEAGUE.games)?.table ?? [];
+    const table = evalWorldComp(state, comp, UCL_LEAGUE.games)?.table ?? [];
     const pos = table.findIndex(r => r.club === state.clubName) + 1;
     if (pos <= 0) return none;
-    events.push(pos <= 8 ? `🟠 League phase done, ${ordinal(pos)} of 36: straight into the Europa League round of 16.`
-      : pos <= 24 ? `🟠 League phase done, ${ordinal(pos)} of 36: into the Europa League knockout play-off.`
-        : `❌ Out of the Europa League, ${ordinal(pos)} of 36 in the league phase.`);
+    if (comp === 'ucl' && pos > 24) { state.uclKoRound = 'out'; state.uclExit = 'group'; }
+    events.push(pos <= 8 ? `${badge} League phase done, ${ordinal(pos)} of 36: straight into the ${name} round of 16.`
+      : pos <= 24 ? `${badge} League phase done, ${ordinal(pos)} of 36: into the ${name} knockout play-off.`
+        : `❌ Out of the ${name}, ${ordinal(pos)} of 36 in the league phase.`);
     return none;
   }
   const words = UEL_STAGE_WORDS[stage].toLowerCase();
   if (!my.settles) {
-    events.push(`🟠 First leg of the Europa League ${words} done, ${mine}-${theirs}. The second leg is ${my.atHome ? 'away' : 'at home'}.`);
+    events.push(`${badge} First leg of the ${name} ${words} done, ${mine}-${theirs}. The second leg is ${my.atHome ? 'away' : 'at home'}.`);
     return none;
   }
-  const tie = evalWorldComp(state, 'uel', n + 1)?.ties.find(t => t.round === stage && (t.home === state.clubName || t.away === state.clubName));
+  const tie = evalWorldComp(state, comp, n + 1)?.ties.find(t => t.round === stage && (t.home === state.clubName || t.away === state.clubName));
   const through = tie?.winner === state.clubName;
+  if (comp === 'ucl' && !through) { state.uclKoRound = 'out'; state.uclExit = stage === 'PO' ? 'group' : stage; }
   if (stage === 'F') {
     if (!through) {
-      events.push(`🟠 The Europa League goes to ${my.opponent}.`);
+      events.push(`${badge} The ${name} goes to ${my.opponent}.`);
       return { trophy: null, conf: -4.5 };
     }
-    state.trophies.push({ name: 'Europa League', emoji: '🟠', season: state.season });
-    events.push('🟠 The Europa League is yours!');
-    return { trophy: 'Europa League', conf: 12 };
+    if (comp === 'ucl') state.uclKoRound = 'won';
+    state.trophies.push({ name, emoji: badge, season: state.season });
+    events.push(badge + ' The ' + name + ' is yours!');
+    return { trophy: name, conf: comp === 'ucl' ? 18 : 12 };
   }
   if (!through) {
-    events.push(`❌ Out of the Europa League in the ${words}.`);
+    events.push(`❌ Out of the ${name} in the ${words}.`);
     return { trophy: null, conf: stage === 'PO' || stage === 'R16' ? -3 : -4.5 };
   }
   const next = stage === 'PO' ? 'R16' : stage === 'R16' ? 'QF' : stage === 'QF' ? 'SF' : 'F';
-  events.push(`🟠 Into the Europa League ${UEL_STAGE_WORDS[next].toLowerCase()}.`);
+  events.push(`${badge} Into the ${name} ${UEL_STAGE_WORDS[next].toLowerCase()}.`);
   return { trophy: null, conf: 2 };
 }
 
 /** Round 1593: tonight's leg of a two legged Europa League tie of mine (1 or 2), else 0 (the league phase, the one
  *  match final, any other night). */
 function uelLegTonight(state: CareerState, entry: CalendarEntry): 0 | 1 | 2 {
-  const my = entry.type === 'uel' ? uelMyNight(state, entry) : null;
+  const my = myEuropeanNight(state, entry);
   if (!my || my.night.stage === 'md' || my.night.stage === 'F') return 0;
   return my.night.leg === 2 ? 2 : 1;
 }
@@ -16053,7 +16101,7 @@ function uelLegTonight(state: CareerState, entry: CalendarEntry): 0 | 1 | 2 {
 /** Round 1593: my Europa League tie's first leg in MY orientation, and whether it was at my ground, read from the
  *  slice's record (never from the Champions League's bracket). Null before it is played or off a second leg. */
 function uelFirstLegMine(state: CareerState, entry: CalendarEntry): { mine: number; theirs: number; home: boolean } | null {
-  const my = entry.type === 'uel' ? uelMyNight(state, entry) : null;
+  const my = myEuropeanNight(state, entry);
   if (!my?.firstLeg) return null;
   /* firstLeg is in tonight's orientation, and leg one was at the ground of the club away tonight. */
   return my.atHome ? { mine: my.firstLeg[0], theirs: my.firstLeg[1], home: false } : { mine: my.firstLeg[1], theirs: my.firstLeg[0], home: true };
@@ -16095,7 +16143,7 @@ export function promotionAppointmentHeld(state: CareerState): boolean {
 
 /** Round 1593: my second leg tonight read with tonight's goals, in either European competition. */
 function firstLegForEntry(state: CareerState, entry: CalendarEntry): { mine: number; theirs: number; home: boolean } | null {
-  if (entry.type === 'uel') return uelFirstLegMine(state, entry);
+  if (entry.type === 'uclNight' || entry.type === 'uel') return uelFirstLegMine(state, entry);
   if (entry.type !== 'promotion') return firstLegMine(state, entry.uclRound!);
   const tie = promotionTieForEntry(state, entry);
   if (!tie?.leg1) return null;
@@ -16105,7 +16153,7 @@ function firstLegForEntry(state: CareerState, entry: CalendarEntry): { mine: num
 }
 
 function secondLegOutcomeTonight(state: CareerState, entry: CalendarEntry, myGoals: number, oppGoals: number): { iAmHome: boolean; out: ReturnType<typeof uclTieOutcome> } {
-  if (entry.type === 'uel') return uelSecondLegOutcome(state, entry, myGoals, oppGoals);
+  if (entry.type === 'uclNight' || entry.type === 'uel') return uelSecondLegOutcome(state, entry, myGoals, oppGoals);
   if (entry.type === 'promotion') {
     const tie = promotionTieForEntry(state, entry)!;
     const iAmHome = tie.home === state.clubName;
@@ -16163,6 +16211,7 @@ function oneOffPlaysExtraTime(state: CareerState, entry: CalendarEntry): boolean
 
 /** The VAR coverage key of a night's competition: `oneOff:<row>`, which no coverage row holds (none is sourced). */
 function nightVarKey(state: CareerState, night: NightRef): string {
+  if (night.k === 'ucl') return 'ucl';
   return `oneOff:${(isOneOffKey(night.k) ? state.worldComps?.[night.k]?.row : undefined) ?? night.k}`;
 }
 
@@ -16755,7 +16804,8 @@ export function entryInvolvesMe(state: CareerState, entry: CalendarEntry): boole
     /* Round 1510: a super cup night with a fixture of mine still to play (a semi final lost has no final). */
     case 'oneOff': return oneOffMyFixture(state, entry) !== null;
     /* Round 1593: a Europa League night with a match of mine still to play. */
-    case 'uel': return uelMyNight(state, entry) !== null;
+    case 'uclNight':
+    case 'uel': return myEuropeanNight(state, entry) !== null;
     case 'promotion': return !!promotionTieForEntry(state, entry);
     default: return false;
   }
@@ -16789,9 +16839,13 @@ export function cupProgressRank(state: CareerState): { rank: number; alive: bool
  */
 const UEL_STAGE_RANK: Record<WorldKoRound, number> = { PO: 1, R16: 1, QF: 1, SF: 2, F: 3 };
 export function uelProgressRank(state: CareerState): { rank: number; alive: boolean } {
-  const slice = state.worldComps?.uel;
+  return europeanProgressRank(state, 'uel');
+}
+
+function europeanProgressRank(state: CareerState, comp: WorldCompKey): { rank: number; alive: boolean } {
+  const slice = state.worldComps?.[comp];
   if (!slice || slice.me !== state.clubName || slice.s !== state.season) return { rank: 0, alive: false };
-  const res = evalWorldComp(state, 'uel');
+  const res = evalWorldComp(state, comp);
   if (!res) return { rank: 0, alive: false };
   if (res.winner === state.clubName && res.done) return { rank: 4, alive: false };
   const mine = res.ties.filter(t => t.home === state.clubName || t.away === state.clubName);
@@ -16823,6 +16877,7 @@ export function uelRunWords(state: CareerState): string | null {
 
 /** How far we got in Europe: 0 = group, 1 = knockouts ... 4 = won it. */
 export function uclProgressRank(state: CareerState): { rank: number; alive: boolean } {
+  if (uclParticipant(state)) return europeanProgressRank(state, 'ucl');
   if (state.uclKoRound === 'won') return { rank: 4, alive: false };
   if (state.uclKoRound === 'out') {
     const exit = state.uclExit;
@@ -19855,7 +19910,7 @@ function extraTimeDue(state: CareerState, entry: CalendarEntry, live: LiveMatch)
 
 /** Round 670: tonight is the second leg of a two legged tie, so the tie is read on the aggregate. */
 function secondLegTonight(state: CareerState, entry: CalendarEntry): boolean {
-  if (entry.type === 'uel') return uelLegTonight(state, entry) === 2;
+  if (entry.type === 'uclNight' || entry.type === 'uel') return uelLegTonight(state, entry) === 2;
   if (entry.type === 'promotion') return entry.round === 2;
   return !!entry.uclRound && entry.uclLeg === 2 && uclLegsFor(state.eraId, entry.uclRound) === 2;
 }
@@ -19864,7 +19919,7 @@ function secondLegTonight(state: CareerState, entry: CalendarEntry): boolean {
 function shootoutFormat(state: CareerState, entry: CalendarEntry, fx: MyFixture): 'first' | 'aggregate' | 'single' | null {
   if (secondLegTonight(state, entry)) return 'aggregate';
   if ((fx.competition === 'uclKo' && entry.uclRound && entry.uclLeg === 1 && uclLegsFor(state.eraId, entry.uclRound) === 2)
-    || (fx.competition === 'uel' && uelLegTonight(state, entry) === 1)
+    || ((fx.competition === 'uel' || entry.type === 'uclNight') && uelLegTonight(state, entry) === 1)
     || (entry.type === 'promotion' && entry.round === 1)) return 'first';
   if (fx.competition === 'cup' || fx.competition === 'uclKo' || fx.competition === 'oneOff' || fx.competition === 'promotion'
     || (fx.competition === 'uel' && playsExtraTime(state, entry))) return 'single';
@@ -20732,14 +20787,14 @@ export function fixtureFor(state: CareerState, entry: CalendarEntry): MyFixture 
     };
   }
   /* Round 1593: a Europa League night, my match of it (the final on a neutral ground). */
-  if (entry.type === 'uel') {
-    const my = uelMyNight(state, entry);
+  if (entry.type === 'uel' || entry.type === 'uclNight') {
+    const my = myEuropeanNight(state, entry);
     if (!my) return null;
     /* Like every decider (Round 670), a night that settles its tie draws its ninety minutes at the extra time
        deflator: a second leg or the final, never a league phase night or a first leg. */
     return {
-      competition: 'uel',
-      compLabel: uelNightLabel(my),
+      competition: entry.type === 'uel' ? 'uel' : my.night.stage === 'md' ? 'uclGroup' : 'uclKo',
+      compLabel: europeanNightLabel(my, entry.type === 'uel' ? 'Europa League' : 'Champions League'),
       opponent: my.opponent,
       home: my.night.stage === 'F' ? null : my.atHome,
       ...(my.settles ? { extraTime: true } : {}),
@@ -21479,7 +21534,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     }
   }
 
-  if (fx.competition === 'uclKo') {
+  if (fx.competition === 'uclKo' && entry.type !== 'uclNight') {
     const koRound = entry.uclRound!;
     const twoLegs = !!uclLeg && uclLeg.twoLegs;
     // Round 95: my result goes into the bracket, then the rest of that round
@@ -21561,7 +21616,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
   }
   /* Round 1593: a Europa League night writes my result into its slice; every other match of the night comes from
      the slice's own keyed streams. */
-  if (fx.competition === 'uel' && entry.night) {
+  if ((fx.competition === 'uel' || entry.type === 'uclNight') && entry.night) {
     const got = completeWorldNight(state, entry.night, myGoals, oppGoals, etPlayed, shootoutWon, events, {
       live, played: xi, mine: myLines, theirs: oppScorers,
     });
@@ -23185,6 +23240,7 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
   openWorldUclOnStart(state, world);
   /* Round 1510: the country's super cup, season one's edition, followed, opened after the seed it is keyed on. */
   openOneOffsOnStart(state, world);
+  if (state.worldComps?.ucl?.me === state.clubName) insertWorldNights(state, 'ucl');
   /* Round 1600 fix: a new seeded career on today's world as it reads now (never the dailies' curve 1 view) starts a stamped ledger, so its identity stays exact (nearAges). */
   if (!world && state.worldRoster === undefined && state.worldSeed !== undefined && (state.eraId ?? 'now') === 'now' && cmWorldReadsAge()) state.worldRoster = { version: 1, eraId: 'now', records: [], curve: CM_AGE_CURVE };
   if (awayOnLoan && worldRosterOwner(state, LJUBICIC_LOAN.key) === undefined) {
@@ -23290,7 +23346,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
     const entry = state.calendar[state.week];
     if (entry.type === 'window') {
       state.week += 1;
-      advanceEuropaScorers(state);
+      advanceContinentalScorers(state);
       tickWeek(state, null, state.week - 1);
       advanceIntercontinentalCup(state, state.week - 1);
       state.transferWindow = 'january';
@@ -23353,7 +23409,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
       }
       if (entry.type === 'promotion') advanceChampionshipPlayoffs(state, entry.round);
       state.week += 1;
-      advanceEuropaScorers(state, entry.type === 'uel');
+      advanceContinentalScorers(state, entry.type === 'uclNight' ? 'ucl' : entry.type === 'uel' ? 'uel' : undefined);
       /* Round 1510 (ruling 2a): a night I do not play (a semi final lost, a stub) moves the week on and ticks nothing. */
       if (!entry.night && entry.type !== 'promotion') tickWeek(state, null, state.week - 1);
       advanceIntercontinentalCup(state, state.week - 1);
@@ -23411,6 +23467,7 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
   analyst?: { fixture: Extract<NextFixtureInfo,{kind:'match'}>; mode:AnalystMode }): LiveMatch {
   /* Round 1303: the kinds of review the caller asked for (the game asks with the ledger's list, CM_VAR_KINDS). */
   const varKinds = cmVarKindsAsked(varReviews);
+  const modernStage = entry.type === 'uclNight' && varKinds.length ? myEuropeanNight(state, entry)?.night.stage : undefined;
   const fx = fixtureFor(state, entry)!;
   /* Round 505: the eleven WITH their slots, because the strength reads a
      man in his slot now. */
@@ -23440,7 +23497,8 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
     ...(entry.type !== 'promotion' && varReviews && worldYear(state) >= 2026 && !isHistoricEra(state.eraId ?? DEFAULT_ERA_ID) && varKinds.length > 0
       /* Round 1510: a night keys its own competition (`oneOff:<row>` for a super cup), which no coverage row holds. */
       && cmVarCovers(entry.night ? nightVarKey(state, entry.night) : entry.type === 'league' ? `league:${careerLeagueOf(state).id}` : entry.type === 'cup' ? `cup:${careerLeagueOf(state).cupName}` : 'ucl',
-        entry.type === 'cup' ? entry.cupRound : entry.type === 'uclGroup' ? 'group' : entry.uclRound) ? { varReviews: true as const, ...(varReviews === true ? {} : { varKinds }) } : {}),
+        modernStage ? (modernStage === 'md' || modernStage === 'PO' ? 'group' : modernStage)
+          : entry.type === 'cup' ? entry.cupRound : entry.type === 'uclGroup' ? 'group' : entry.uclRound) ? { varReviews: true as const, ...(varReviews === true ? {} : { varKinds }) } : {}),
     week: state.week,
     myGoals: 0,
     oppGoals: 0,
@@ -24132,7 +24190,7 @@ export function resumeMatch(career: CareerState, finishPenalties = false): PlayR
   state.live = null;
   const report = playMyMatch(state, entry, live);
   state.week = live.week + 1;
-  advanceEuropaScorers(state);
+  advanceContinentalScorers(state);
   if (entry.type === 'league' && entry.round === leagueRounds(state.leagueClubs.length) - 1) {
     prepareChampionshipPlayoffs(state);
     prepareBundesligaPlayoff(state);
@@ -24837,6 +24895,12 @@ export function joinClubInSummer(career: CareerState): CareerState | null {
   return state;
 }
 
+function playedModernUclFinal(state: CareerState, cup: WorldCompResult | null): boolean {
+  if (!cup?.done || !uclParticipant(state) || (cup.winner !== state.clubName && cup.runnerUp !== state.clubName)) return false;
+  const finalNight = cup.nights.findIndex(night => night.stage === 'F');
+  return !!state.worldComps?.ucl?.mine?.[finalNight];
+}
+
 function rankClubsOfSeason(state: CareerState): ClubSeasonAward | undefined {
   if (!state.calendar.length || state.week < state.calendar.length) return undefined;
   const era = state.eraId ?? DEFAULT_ERA_ID;
@@ -24889,7 +24953,7 @@ function rankClubsOfSeason(state: CareerState): ClubSeasonAward | undefined {
     && validClub(tie.home) && validClub(tie.away) && eraEuroName(era, tie.home) !== eraEuroName(era, tie.away));
   const final = settled?.find(tie => tie.round === 'F');
   if (final?.winner) {
-    const kind = playedFinal ? 'played-ucl' : 'watched-ucl';
+    const kind = playedFinal || playedModernUclFinal(state, watched) ? 'played-ucl' : 'watched-ucl';
     const winner = eraEuroName(era, final.winner);
     const runner = eraEuroName(era, final.home === final.winner ? final.away : final.home);
     add(winner, { kind, stage: 'winner', points: 8 });
@@ -24915,7 +24979,7 @@ function rankBallonDor(state: CareerState, table: TableRow[], boards: LeagueBoar
   const watchedFinal = watched?.done ? watched.ties.find(tie => tie.round === 'F' && tie.winner) : undefined;
   const europeanFinal = final ?? watchedFinal;
   const europeanTies = final ? state.uclBracket : watched?.ties;
-  const europeanKind = final ? 'played-ucl' : 'watched-ucl';
+  const europeanKind = final || playedModernUclFinal(state, watched) ? 'played-ucl' : 'watched-ucl';
   const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
   const rosterCache = new Map<string, ProjectedPlayer[]>();
   const rivals = (club: string) => {
@@ -25205,7 +25269,8 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
     topAssister,
     /* Round 543: the league's own slot count, not a hardcoded four. */
     /* Round 1593: or the Europa League won (row Q4: its winner plays the next Champions League). */
-    qualifiedUcl: position <= uclPlacesIn(careerLeagueOf(state)) || wonUelThisSeason(state),
+    qualifiedUcl: position <= uclPlacesIn(careerLeagueOf(state)) || wonUelThisSeason(state)
+      || (uclParticipant(state) && worldUclWinner(state) === state.clubName),
     /* Round 1593: the Europa League season in words, a key only a season that played one carries. */
     ...(uelRunWords(state) ? { uelRun: uelRunWords(state) as string } : {}),
     ...(uclScorerAward?.length ? { uclScorerAward } : {}),
@@ -26356,7 +26421,9 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      (customExitUclField). Never throws: a rollover always completes. */
   try {
     const tables = moving && watchTables ? watchTables.map(t => ({ ...t, clubs: customExitUclField(career, t.clubs) })) : watchTables;
-    openWorldUcl(state, worldUclField(state, tables, watchHolder, watchUelHolder), watchHolder);
+    const field = tables && state.uclGroup && worldUclFormatOf(state) === 'l36'
+      ? uclFieldFromTables(tables, watchHolder, UCL_LEAGUE.clubs, worldUclExcluded(state).slice(1), watchUelHolder) : null;
+    if (!openManagedUcl(state, field, watchHolder)) openWorldUcl(state, worldUclField(state, tables, watchHolder, watchUelHolder), watchHolder);
   } catch {
     setWorldComp(state, 'ucl', null);
   }
@@ -26526,6 +26593,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   }
   /* Round 1593: then my club's own Europa League nights, the one placer's third call (the critic's correction 6b),
      so both super cups keep their slots. The tail always has room, so a participant always gets all seventeen. */
+  if (state.worldComps?.ucl?.me === state.clubName) insertWorldNights(state, 'ucl');
   try {
     if (state.worldComps?.uel?.me === state.clubName) insertWorldNights(state);
   } catch {

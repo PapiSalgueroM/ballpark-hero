@@ -40,6 +40,9 @@ export function CalendarCard({ career, onQuickSim }: { career: CareerState; onQu
       } else if (entry.type === 'promotion') {
         const match = fixtureFor(career, entry);
         if (match) out.push({ label: match.compLabel.replace('Championship playoff ', 'Playoff '), detail: match.opponent });
+      } else if (entry.type === 'uclNight') {
+        const fx = fixtureFor(career, entry);
+        if (fx) out.push({ label: `⭐ ${fx.compLabel.replace('Champions League · ', 'UCL ')}`, detail: fx.opponent });
       } else if (entry.type === 'uel') {
         /* Round 1593: my Europa League night, once its opponent is known (a knockout night after its draw). */
         const fx = fixtureFor(career, entry);

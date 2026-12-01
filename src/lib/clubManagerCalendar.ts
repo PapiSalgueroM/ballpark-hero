@@ -26,7 +26,7 @@
  * new one or a plain description.
  */
 import {
-  playNextEntry, fixtureFor, entryInvolvesMe, careerLeagueOf, leagueRulesOf, CUP_LABELS, UCL_LABELS,
+  playNextEntry, fixtureFor, entryInvolvesMe, uclNightCompetition, careerLeagueOf, leagueRulesOf, CUP_LABELS, UCL_LABELS,
   cupProgressRank, uclProgressRank, objectiveStatuses, openObjectives, seasonScoreLeaguePoints,
   /* Round 783: the mid season takeover an accepted application walks into. */
   startCareer, interimManagerName, refreshWorldRoster, worldSeedOf, livingWorldOf, customExitUclField, SAVE_CAPS,
@@ -107,6 +107,19 @@ export function dateOfWeek(worldYear: number, weekIdx: number): CalDate {
  * date is the one this function always drew.
  */
 export function dateOfEntries(worldYear: number, calendar: { type: string }[], plan?: SeasonPlan | null): CalDate[] {
+  if (calendar.some(e => e.type === 'uclNight')) {
+    const base = calendar.filter(e => e.type !== 'uclNight');
+    const dates = dateOfEntries(worldYear, base, plan);
+    let i = 0;
+    let last = addDays(dates[0], -7);
+    return calendar.map(e => {
+      if (e.type !== 'uclNight') last = dates[i++];
+      else if (i === dates.length) last = addDays(last, 7);
+      else if (base[i].type === 'uclGroup' || base[i].type === 'uclKo') last = addDays(dates[i], -1);
+      else last = addDays(dates[i], -3);
+      return last;
+    });
+  }
   if (plan) return lateEntryDates(worldYear, calendar, plan);
   return drawEntries(seasonKickoff(worldYear), worldYear, calendar, NO_MIDWEEK_ROUNDS);
 }
@@ -514,6 +527,7 @@ function pendingLabel(state: CareerState, entry: CalendarEntry): string {
   /* Round 1510: a super cup night names its cup. */
   if (entry.type === 'oneOff') return oneOffEntryLabel(state, entry) ?? 'Super cup';
   /* Round 1593: a Europa League night whose match is not known yet. */
+  if (entry.type === 'uclNight') return 'Champions League';
   if (entry.type === 'uel') return 'Europa League';
   if (entry.type === 'promotion') return promotionEntryLabel(state, entry.round);
   const league = careerLeagueOf(state);
@@ -570,6 +584,7 @@ export function seasonDays(state: CareerState): SeasonDays {
       entryDays.set(key, { date, key, weekIdx: w, kind: 'window', windowOpens: 'january', windowOpen: true, isToday, past });
       return;
     }
+    const competition = entry.type === 'uclNight' ? uclNightCompetition(entry) : entry.type;
     const saved = played.get(w);
     const review = past && entry.type === 'league' ? leagueRatings?.[entry.round] : undefined;
     const fixture = review && !saved ? fixtureFor(state, entry) : null;
@@ -587,7 +602,7 @@ export function seasonDays(state: CareerState): SeasonDays {
     if (p) {
       entryDays.set(key, {
         date, key, weekIdx: w, kind: 'match',
-        competition: p.competition ?? entry.type,
+        competition: p.competition ?? competition,
         compLabel: p.comp, opponent: p.opp, home: p.home, res: p.res, score: p.score,
         ...(confirmed ? { ratingChanges: review.ratingChanges } : {}),
         deadline: deadlineDays.get(key), windowOpen: inWindow(key), isToday, past,
@@ -599,7 +614,7 @@ export function seasonDays(state: CareerState): SeasonDays {
       if (!potentialEntry(state, entry)) return;
       entryDays.set(key, {
         date, key, weekIdx: w, kind: 'match', potential: true,
-        competition: entry.type, compLabel: pendingLabel(state, entry), opponent: null, home: null,
+        competition, compLabel: pendingLabel(state, entry), opponent: null, home: null,
         deadline: deadlineDays.get(key), windowOpen: inWindow(key), isToday, past,
       });
       return;
@@ -607,7 +622,7 @@ export function seasonDays(state: CareerState): SeasonDays {
     const fx = fixtureFor(state, entry);
     entryDays.set(key, {
       date, key, weekIdx: w, kind: 'match',
-      competition: entry.type,
+      competition,
       compLabel: fx ? fx.compLabel : pendingLabel(state, entry),
       opponent: fx ? fx.opponent : null,
       home: fx ? fx.home : null,

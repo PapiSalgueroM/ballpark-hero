@@ -45,7 +45,7 @@ vi.mock('@/components/ui/select', () => ({
 
 import * as E from '@/lib/soccerCareerEngine';
 import { readTransferBrief, setTransferBrief, type TransferBriefResult } from '@/lib/soccerCareerTransferBrief';
-import { isSoccerCareerSave } from '@/lib/soccerCareerSave';
+import { isSoccerCareerSave, serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION } from '@/lib/soccerCareerSave';
 import { toast } from 'sonner';
 import SoccerCareer from '@/pages/SoccerCareer';
 
@@ -72,7 +72,7 @@ function windowCareer(opted = true): E.CareerState {
   career.pendingLoanOffers = null;
   career.seasons = [{ ...career.seasons[0], year: 2026, age: 24, club: club.name, clubCountry: club.country,
     clubTier: club.tier, type: 'playing', apps: 32, leagueApps: 28, goals: 8, assists: 11, rating: 7.2, ovr: 78 }];
-  const saved = copy(E.repairCareer(career));
+  const saved: E.CareerState = JSON.parse(serializeSoccerCareerSave(E.repairCareer(career), SOCCER_CAREER_SAVE_VERSION));
   return opted ? setTransferBrief(saved, 'minutes') : saved;
 }
 function mount(saved: E.CareerState) {

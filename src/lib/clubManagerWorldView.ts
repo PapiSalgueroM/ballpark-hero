@@ -4,13 +4,13 @@
  * the screen that shows it (WorldCompScreen.tsx, lazy), so the Club Manager engine chunk does not carry it.
  *
  * THE TWO CASES, ONE SHAPE.
- * - In it (career.uclGroup set): the participant engine's own state. Its groups are uclGroup (Group A, mine) and
+ * - In a group draw (career.uclGroup set): the participant engine's own state. Its groups are uclGroup (Group A, mine) and
  *   uclWorld (B on), each in its era's order (sortedUclGroup); its nights are the calendar's European weeks with
  *   their dates; a group night's fixtures are my group's two (my opponent and venue by fixtureFor's rule, the other
  *   two by playMyMatch's, both in clubManager.ts) and every other group's (groupFixtures), with the scores the
  *   group ledger holds (a save from before Round 478 has none, so those read "unrecorded"); the knockout nights
  *   are the bracket's ties, leg by leg. Nothing here is a second simulation.
- * - Watching (a slice for this season, Round 1502): evalWorldUcl's result, dated by worldUclNightDates. That result
+ * - In a modern draw or watching: evalWorldComp's result, dated by worldCompNightDates. That result
  *   is memoised and shared (fix-1502 seam 1), so it is read and copied here and never written into, and the call
  *   sits in a try: a view that cannot be built is no view, never a crash.
  *
@@ -30,7 +30,7 @@ import {
   /* Round 1514: the UEFA Super Cup, and a slice's row with its dated edition. */
   oneOffSliceRow, uefaSuperCupRowOf, type OneOffKey,
   /* Round 1593: how far my own club has gone in the Europa League it plays. */
-  uelProgressRank,
+  uclParticipant, uclProgressRank, uelProgressRank,
 } from '@/lib/clubManager';
 import { oneOffEdition, oneOffFixturesOf, oneOffPartialWhy, oneOffPlayedIn, type OneOffRow, type OneOffSkip } from '@/lib/worldOneOffs';
 import { nightDateAt } from '@/lib/worldNights';
@@ -273,7 +273,8 @@ function watcherView(career: CareerState, comp: WorldCompKey): WorldCompView | n
   }));
   const rows = (r: TableRow): TableRow => ({ club: r.club, w: r.w, d: r.d, l: r.l, gf: r.gf, ga: r.ga, pts: r.pts });
   return {
-    mode: 'watching', format: slice.f, season: seasonLabel(career), myClub: career.clubName,
+    mode: comp === 'ucl' && uclParticipant(career) ? 'in' : 'watching',
+    format: slice.f, season: seasonLabel(career), myClub: career.clubName,
     clubs: [...slice.clubs], nights, nightsDone: done,
     ...(result.groups ? { groups: result.groups.map(g => ({ letter: g.letter, rows: g.rows.map(rows) })) } : {}),
     ...(result.table ? { table: result.table.map(rows) } : {}),
@@ -287,8 +288,7 @@ function watcherView(career: CareerState, comp: WorldCompKey): WorldCompView | n
   };
 }
 
-/** A competition as this save sees it this season, in it or watching, or null when there is neither. Round 1509:
- *  keyed; my club is in the Champions League alone (the Europa League is only ever followed from outside yet). */
+/** The edition this save plays or follows, or null when there is no draw. */
 export function worldCompView(career: CareerState, comp: WorldCompKey): WorldCompView | null {
   try {
     return comp === 'ucl' && career.uclGroup ? participantView(career) : watcherView(career, comp);
@@ -332,7 +332,7 @@ const REAL_FIFTH_IN_UCL: Readonly<Record<string, string>> = { premier: 'England'
 /** The nation whose real fifth Champions League place this club held, in season one of today's world where the
  *  game's rule made that fifth place a Europa League one instead; else null. */
 export function realFifthNation(career: CareerState): string | null {
-  if (career.season !== 1 || career.uclGroup || isHistoricEra(career.eraId) || career.worldComps?.uel?.earned !== 'L') return null;
+  if (career.season !== 1 || career.uclGroup || uclParticipant(career) || isHistoricEra(career.eraId) || career.worldComps?.uel?.earned !== 'L') return null;
   for (const [id, nation] of Object.entries(REAL_FIFTH_IN_UCL)) if (CM_FINAL_TABLES_2025_26.leagues[id]?.table[4] === career.clubName) return nation;
   return null;
 }
@@ -357,6 +357,26 @@ export function worldUclStatus(career: CareerState, view: WorldCompView | null):
       mode: 'in',
       value: md === 0 ? 'Group stage, the draw is out' : `Group stage, matchday ${md} of 6`,
       sub: md > 0 && pos >= 0 ? `${ordinal(pos + 1)} in your group` : 'You are in it',
+    };
+  }
+  if (view?.mode === 'in' && view.format === 'l36') {
+    const { rank, alive } = uclProgressRank(career);
+    if (rank === 4) return { mode: 'in', value: 'Champions of Europe', sub: `${view.season} is yours` };
+    if (!alive) {
+      const exit = view.ties.find(t => t.winner && t.winner !== view.myClub && (t.home === view.myClub || t.away === view.myClub));
+      return {
+        mode: 'in',
+        value: exit ? `Out in the ${roundPlural(exit.round)}` : 'Out in the league phase',
+        sub: view.winner ? `Won by ${view.winner}` : 'Follow the rest of it',
+      };
+    }
+    const next = view.nights.find(n => !n.played && n.fixtures.some(f => f.home === view.myClub || f.away === view.myClub));
+    const pos = view.table?.findIndex(r => r.club === view.myClub) ?? -1;
+    return {
+      mode: 'in',
+      value: next ? `${nightLabel(next)} next` : 'Waiting for the next draw',
+      sub: view.nightsDone > 0 && pos >= 0 && view.nightsDone <= firstStageNights(view)
+        ? `${ordinal(pos + 1)} in the league phase` : 'Your matches are on the calendar',
     };
   }
   if (view) {

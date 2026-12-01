@@ -25,7 +25,7 @@ import engineShapes from '@/data/uclEngineShapes.json';
 
 interface EngineShape {
   era: { id: string; label: string; startYear: number; emoji: string };
-  firstKo: 'R16' | 'QF';
+  firstKo: 'PO' | 'R16' | 'QF';
   legs: 1 | 2;
   awayGoals: boolean;
   realId: string;
@@ -69,13 +69,9 @@ const RELATED = [
 /* The engine sentence in the FAQ is assembled from the generated shapes, so
    it changes when the game does and never has to be remembered. */
 function engineFaqAnswer(): string {
-  const standIns = SHAPES.filter(s => !s.matchesReal);
-  const real = SHAPES.filter(s => s.matchesReal);
-  const realLabels = real.map(s => s.era.label).join(', ');
-  const standInText = standIns.map(s => `The ${s.era.label} start is the stand in: ${s.line.replace(/ A stand in: the real/, ' The real').replace(/^Eight/, 'eight')}`).join(' ');
-  /* Round 1503: a season the club is not in it, the save follows the real league phase (the shape's `watched`). */
-  const followed = standIns.some(s => s.watched === 'l36');
-  return `Because the game does not put your own club through the league phase yet, and we would rather say so than pretend. ${standInText}${followed ? ' So in a season your club is not in it, you can follow a full season of it in the real format from the Cups tile, played by the game: the 36 club table, the play-offs, the knockouts and the final.' : ''} The ${realLabels} starts play the real format of their own seasons.`;
+  const current = SHAPES.find(s => s.firstKo === 'PO');
+  const historic = SHAPES.filter(s => s.firstKo !== 'PO').map(s => s.era.label).join(', ');
+  return `${current?.line ?? ''} The ${historic} starts keep their historic group formats.`;
 }
 
 const FAQS = [
@@ -96,7 +92,7 @@ const FAQS = [
     a: 'Thirty six clubs sit in one table. Each plays eight different opponents, four at home and four away. The top eight go straight to the round of 16, ninth to 24th play a two legged play-off for the other eight places, and 25th to 36th go out with no Europa League place. From the play-offs to the semi-finals the ties are two legged, and the final is one match.',
   },
   {
-    q: 'Why does your club play groups in a modern Club Manager save, instead of the league phase?',
+    q: 'Which Champions League format does my Club Manager save play?',
     a: engineFaqAnswer(),
   },
 ];
@@ -177,7 +173,7 @@ const ChampionsLeagueFormatHistory = () => {
         <section className="mb-10">
           <h2 className="text-lg font-display font-bold text-foreground mb-1">What Club Manager plays</h2>
           <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
-            Generated from the game engine itself. A check recomputes these lines from the engine before every release and fails if they have gone stale, so this block cannot quietly describe a game that has moved on. Where the engine stands in for a format it cannot play yet, it says so.
+            These are the competition rules each career start uses. Draws use club strength in your save, and fixtures run on your career calendar.
           </p>
           <div className="space-y-3">
             {SHAPES.map(s => (

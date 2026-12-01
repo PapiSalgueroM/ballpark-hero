@@ -14,7 +14,7 @@ import { currencySymbol } from '@/lib/clubManagerStart';
 import { FreeAgentPool } from '@/components/club-manager/FreeAgentPool';
 import { AppearanceFeeOffer } from './AppearanceFeeCard';
 import { Newspaper, ArrowDownToLine, ArrowUpFromLine, Handshake, Zap, TrendingUp } from 'lucide-react';
-import { money, moneyIn, sellValue, releaseClauseOf, loanEligible, loanFeeOf, activeLoans, loanOutFee, canLeaveSquad, dealPackageValue, careerLeagueOf, loanOutRefusal, shownNation, foreignRosterSlots, incomingBidRegistrationRefusal } from '@/lib/clubManager';
+import { money, moneyIn, sellValue, releaseClauseOf, loanEligible, loanFeeOf, activeLoans, loanOutFee, canLeaveSquad, squadDepartureRefusal, dealPackageValue, careerLeagueOf, loanOutRefusal, shownNation, foreignRosterSlots, incomingBidRegistrationRefusal } from '@/lib/clubManager';
 import type { CareerState, CMPlayer, MarketPlayer, TransferStatus, DealExtras } from '@/lib/clubManager';
 /* Round 506: the deal desk. The screen reads the SAME verdict and the SAME
    meter the engine judges with, so what the bar says while you are typing and
@@ -97,7 +97,7 @@ const STATUS_META: Record<TransferStatus, { short: string; tint: string; blurb: 
   listed: {
     short: 'Listed',
     tint: 'bg-gold text-background border-gold',
-    blurb: 'Clubs will come in for him, but they know you want him gone.',
+    blurb: 'Invite offers from other clubs during the transfer window.',
   },
   loanListed: {
     short: 'Loan',
@@ -168,6 +168,9 @@ export function TransferScreen({
   }, [deskNote]);
 
   const windowOpen = career.transferWindow !== null;
+  const noBidMessage = windowOpen && (career.windowWeeksLeft ?? 1) > 1
+    ? 'No bid yet. Check again after your next match week.'
+    : 'No bid yet. Clubs can bid again when the next window opens.';
   const neg = career.negotiation ?? null;
   const bids = career.incomingBids ?? [];
   const log = career.transferLog ?? [];
@@ -307,7 +310,6 @@ export function TransferScreen({
     if (newsPane.current) newsPane.current.scrollTop = 0;
   }, [newsCurrentPage, newsClub, newsSort, career.clubName]);
 
-  const canSell = (p: CMPlayer) => windowOpen && canLeaveSquad(career, p);
   const loansUsed = activeLoans(career);
   const out = career.loanedOut ?? [];
 
@@ -1079,8 +1081,8 @@ export function TransferScreen({
               <div className="text-[10px] text-gold uppercase tracking-wider font-bold">📥 Bids on the table</div>
               {bids.map(b => {
                 const p = career.squad.find(x => x.id === b.playerId);
-                const registration = p ? incomingBidRegistrationRefusal(career, b, p) : null;
-                const blocked = !p || !canSell(p) || !!registration;
+                const refusal = p ? squadDepartureRefusal(career, p) ?? incomingBidRegistrationRefusal(career, b, p)
+                  : 'He has already left your squad.';
                 return (
                   <div key={b.playerId} className={cn('flex items-center gap-2', b.clauseMet && 'rounded-lg border border-red-500/40 bg-red-500/5 px-2 py-1.5')}>
                     <div className="flex-1 min-w-0 text-xs text-foreground">
@@ -1095,8 +1097,8 @@ export function TransferScreen({
                       </div>
                       {/* Round 193: a met clause is not a negotiation. */}
                       {p && b.loan && <div className="text-[10px] text-muted-foreground">The host can buy him for {money(loanOutTermsFor(sellValue(p), b.offer).optionFee)}.</div>}
-                      {registration && <div className="text-[9px] text-muted-foreground">{registration}</div>}
-                      {b.clauseMet && !registration && (
+                      {refusal && <div id={`cm-bid-refusal-${b.playerId}`} className="text-xs text-muted-foreground">{refusal}</div>}
+                      {b.clauseMet && !refusal && (
                         <div className="text-[9px] text-red-400 truncate">You signed this exit door at his renewal. It cannot be rejected, and it executes itself on deadline day.</div>
                       )}
                       {b.rival && (
@@ -1110,10 +1112,11 @@ export function TransferScreen({
                     </div>
                     <button
                       onClick={() => onAcceptBid(b.playerId)}
-                      disabled={blocked}
-                      title={registration ?? (blocked ? 'Squad rules block this sale right now' : b.clauseMet ? 'Shake his hand now instead of on deadline day' : 'Accept the bid')}
+                      disabled={!!refusal}
+                      aria-describedby={refusal ? `cm-bid-refusal-${b.playerId}` : undefined}
+                      title={refusal ?? (b.clauseMet ? 'Shake his hand now instead of on deadline day' : 'Accept the bid')}
                       className={cn('shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all',
-                        !blocked ? 'bg-emerald-600 text-black hover:opacity-90' : 'bg-secondary text-muted-foreground cursor-not-allowed')}
+                        !refusal ? 'bg-emerald-600 text-black hover:opacity-90' : 'bg-secondary text-muted-foreground cursor-not-allowed')}
                     >
                       {b.clauseMet ? 'Let him go' : 'Accept'}
                     </button>
@@ -1190,16 +1193,19 @@ export function TransferScreen({
           <div className="bg-card border border-border rounded-xl p-2 max-h-[28rem] overflow-y-auto">
               <p className="text-[9px] text-muted-foreground px-1 pb-1.5 border-b border-border/40">
                 {windowOpen
-                  ? 'Nobody sells a player over the counter. Transfer list him and clubs will come to you with offers, sometimes two of them fighting over the same man, and the bids land in Incoming above.'
+                  ? 'Transfer list a player to invite offers. When a club bids, choose Accept under Bids on the table to complete the sale.'
                   : 'The window is shut, so no transfers today. Free agents are the exception: open Free agents here or use the contracts desk on the Squad tab. You can still tell the club who is available, who is off limits and who you want out on loan, and it will be waiting when it reopens.'}
               </p>
               {sellable.map(p => {
                 const st = p.transferStatus;
+                const listedUpdate = st === 'listed' && (squadDepartureRefusal(career, p)
+                  ?? (windowOpen && bids.some(b => b.playerId === p.id) ? 'See Bids on the table above.' : noBidMessage));
                 const pill =(key: TransferStatus, label: string) => (
                   <button
                     key={key}
                     onClick={() => onSetStatus(p.id, st === key ? null : key)}
                     disabled={!!p.onLoan}
+                    aria-pressed={st === key}
                     title={STATUS_META[key].blurb}
                     className={cn(
                       'px-2 py-1 rounded-md text-[9px] font-bold border transition-all',
@@ -1232,6 +1238,7 @@ export function TransferScreen({
                       </div>
                       <span className={cn('text-sm font-bold font-display', ratingTint(p.rating))}>{p.rating}</span>
                     </div>
+                    {listedUpdate && <p className="mt-1 text-xs text-muted-foreground">{listedUpdate}</p>}
                     <div className="flex items-center gap-1 mt-1.5 pl-11 flex-wrap">
                       {/* Round 506: a borrowed man is not for sale and cannot be
                           listed, so his line carries the two figures agreed when

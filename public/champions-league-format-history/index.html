@@ -3,6 +3,17 @@
 <head>
 
     
+    <script data-dukb-host-analytics-default="">
+      // Lovable reads Consent Mode before the app mounts. Queue its default without loading a tag.
+      (function () {
+        window.dataLayer = window.dataLayer || [];
+        function gtag() {
+          window.__DUKB_HOST_ANALYTICS_DEFAULT__ = arguments;
+          window.dataLayer.push(arguments);
+        }
+        gtag('consent', 'default', { analytics_storage: 'denied' });
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Round 90: index.html must never be cached. The hashed asset files
          under /assets are immutable and still cache normally; only this
@@ -238,6 +249,27 @@
        moment the app appears. The cap on the copy stays so the document
        cannot scroll during the wait. -->
   
+  <script data-dukb-home-boot="">
+    (function () {
+      var page = document.documentElement;
+      page.classList.add('dukb-js');
+      if (location.pathname !== '/' || window.__DUKB_PRERENDER__) return;
+
+      function revealGuide() {
+        window.clearTimeout(deadline);
+        window.removeEventListener('error', onEntryError, true);
+        if (document.getElementById('dukb-boot')) page.classList.add('dukb-home-boot-failed');
+      }
+
+      function onEntryError(event) {
+        if (event.target === document.querySelector('script[type="module"][src]')) revealGuide();
+      }
+
+      // Entry errors and a stalled mount both leave the original guide available.
+      var deadline = window.setTimeout(revealGuide, 12000);
+      window.addEventListener('error', onEntryError, true);
+    })();
+  </script>
   <noscript></noscript>
   
   
@@ -318,9 +350,9 @@
 <p>UEFA first used the away goals rule in 1965, in the Cup Winners' Cup, and for most of this competition's life a tie level on aggregate went to whichever side had scored more away from home. It was abolished in every UEFA club competition from 2021-22. A tie level after two legs now goes to extra time and then penalties, and a goal scored away in extra time counts the same as one at home.</p>
 <p>Sources for the away goals rule: <a href="https://www.uefa.com/uefachampionsleague/news/027d-17172d2190e2-03070c1a3001-1000--do-away-goals-count-double-in-the-champions-league-europa/">UEFA: Do away goals count double in the Champions League?</a> <a href="https://en.wikipedia.org/wiki/Away_goals_rule">Wikipedia: Away goals rule</a></p>
 <h2>What Club Manager plays</h2>
-<p>Generated from the game engine itself. A check recomputes these lines from the engine before every release and fails if they have gone stale, so this block cannot quietly describe a game that has moved on. Where the engine stands in for a format it cannot play yet, it says so.</p>
+<p>These are the competition rules each career start uses. Draws use club strength in your save, and fixtures run on your career calendar.</p>
 <h3>📅 Starting 2026-27</h3>
-<p>Eight groups of four into the quarter-finals, two legged ties, no away goals rule. A stand in: the real 2026-27 competition runs thirty six clubs in one league table, which your own club does not play yet. The Champions League you follow from outside it plays the real format.</p>
+<p>36 clubs play eight games in one table. The top eight qualify for the round of 16, and 9th to 24th play two-legged knockout play-offs. Managers play their own fixtures in this format in new draws. A modern save with a group draw already underway finishes that draw in groups.</p>
 <p>The real 2024-25 onward shape: thirty six clubs in one league table.</p>
 <h3>🏟️ Starting 2020-21</h3>
 <p>Eight groups of four into the round of 16, two legged ties, away goals count double. That is the real 2020-21 format.</p>
@@ -341,8 +373,8 @@
 <p>From 2021-22, in every UEFA club competition. A tie level after two legs now goes to extra time and then penalties. UEFA had used the rule since 1965.</p>
 <h3>How does the league phase work?</h3>
 <p>Thirty six clubs sit in one table. Each plays eight different opponents, four at home and four away. The top eight go straight to the round of 16, ninth to 24th play a two legged play-off for the other eight places, and 25th to 36th go out with no Europa League place. From the play-offs to the semi-finals the ties are two legged, and the final is one match.</p>
-<h3>Why does your club play groups in a modern Club Manager save, instead of the league phase?</h3>
-<p>Because the game does not put your own club through the league phase yet, and we would rather say so than pretend. The 2026-27 start is the stand in: eight groups of four into the quarter-finals, two legged ties, no away goals rule. The real 2026-27 competition runs thirty six clubs in one league table, which your own club does not play yet. The Champions League you follow from outside it plays the real format. So in a season your club is not in it, you can follow a full season of it in the real format from the Cups tile, played by the game: the 36 club table, the play-offs, the knockouts and the final. The 2020-21, 2015-16, 2010-11, 2005-06 starts play the real format of their own seasons.</p>
+<h3>Which Champions League format does my Club Manager save play?</h3>
+<p>36 clubs play eight games in one table. The top eight qualify for the round of 16, and 9th to 24th play two-legged knockout play-offs. Managers play their own fixtures in this format in new draws. A modern save with a group draw already underway finishes that draw in groups. The 2020-21, 2015-16, 2010-11, 2005-06 starts keep their historic group formats.</p>
 <h2>Where this comes from</h2>
 <p>Every change of format above, and the first season of the shape it opened, rests on at least two publishers agreeing: Wikipedia's page for that season against RSSSF's results archive for the same season, which lists every tie with both of its legs, and UEFA's own pages for the 2024 format and the away goals rule. The seasons inside a longer period rest on those same sources saying when the shape changed next. 40 sources across 4 publishers, last checked 2026-09-10. A season that changes format after that date is a season this page does not describe yet, and it will say so here when it is checked.</p>
 <li>Wikipedia, <a href="https://en.wikipedia.org/wiki/1955%E2%80%9356_European_Cup">1955-56 European Cup</a></li>
@@ -393,7 +425,10 @@
 <li><a href="/records">The Record Books</a>: champions by year for every competition we keep records for</li>
 <li><a href="/soccer">All the soccer games</a>: the whole section on one page</li>
 <div data-site-chrome>
-<p>All team names, competition names, logos and trademarks are property of their respective owners. DoUKnowBall is an independent fan project and is not affiliated with, endorsed by or sponsored by the NFL, NBA, UFC, NHL, MLB, FIFA, UEFA, the Premier League, the English Football League, LaLiga, Serie A, the Bundesliga, Ligue 1, the Eredivisie, MLS, the Saudi Pro League, the IOC, the NCAA, F1, the PGA Tour, NASCAR, the ATP or the WTA. Player names and statistics are used for identification and commentary only. © 2026 DoUKnowBall</p>
+<a href="/about">About</a>
+<a href="/contact">Contact</a>
+<a href="/privacy">Privacy Policy</a>
+<a href="/terms">Terms of Service</a>
 <a href="/soccer">Soccer</a>
 <a href="/pro-basketball">NBA</a>
 <a href="/hockey">NHL</a>
@@ -401,17 +436,13 @@
 <a href="/baseball">MLB</a>
 <a href="/college">College</a>
 <a href="/search">Search Games</a>
-<a href="/about">About</a>
-<a href="/contact">Contact</a>
-<a href="/whats-new">What's New</a>
 <a href="/records">Record Books</a>
+<a href="/whats-new">What's New</a>
 <a href="/leaderboard">Leaderboard</a>
-<a href="/privacy">Privacy Policy</a>
 <a href="/cookie-policy">Cookie Policy</a>
-<a href="/terms">Terms of Service</a>
 <a href="/accessibility">Accessibility</a>
-<p>Essential storage keeps games working. Advertising is optional. We ask again in 180 days. <a href="/privacy">Learn more</a></p>
-<p>Analytics is paused. Google Analytics is off while we check its privacy settings.</p>
+<p>All team names, competition names, logos and trademarks are property of their respective owners. DoUKnowBall is an independent fan project and is not affiliated with, endorsed by or sponsored by the NFL, NBA, UFC, NHL, MLB, FIFA, UEFA, the Premier League, the English Football League, LaLiga, Serie A, the Bundesliga, Ligue 1, the Eredivisie, MLS, the Saudi Pro League, the IOC, the NCAA, F1, the PGA Tour, NASCAR, the ATP or the WTA. Player names and statistics are used for identification and commentary only. © 2026 DoUKnowBall</p>
+<p>Ads help keep the games free. Choose whether Google AdSense may use cookies for non-personalized ads. Google Analytics measures page visits. You can play with either or both off. Where we ask first, advertising permission lasts 30 days and we remember a refusal for 180 days. Google Analytics has its own 180-day choice. <a href="/privacy">Learn more</a></p>
 </div>
 </div>
 </div>
