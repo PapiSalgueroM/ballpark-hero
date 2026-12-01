@@ -51,15 +51,20 @@ function isAgreement(value: unknown): value is PlayingTimeAgreement {
   if (!value || typeof value !== 'object') return false;
   const a = value as PlayingTimeAgreement;
   if (!isName(a.id) || !isName(a.club) || !isWeek(a.season) || !isName(a.playerId) || !isName(a.playerName) || !isTerms(a.terms)) return false;
-  if (a.previousTerms !== undefined && (!isTerms(a.previousTerms) || a.previousTerms.matchCount !== 4 || a.terms.matchCount !== 2)) return false;
+  if (a.terms.matchCount === 2) {
+    const previous = a.previousTerms;
+    if (!isTerms(previous) || previous.matchCount !== 4 || previous.fixtures.length === 4
+      || !previous.fixtures.some(f => missed(f.outcome)) || previous.fixtures.some(f => f.week >= a.terms.startWeek)) return false;
+  } else if (a.previousTerms !== undefined) return false;
   if (a.status === 'active') return a.closed === undefined && a.terms.fixtures.length < a.terms.matchCount;
   const c = a.closed;
-  if (!c || !isWeek(c.week) || c.week < a.terms.startWeek || !Number.isFinite(c.moraleChange)) return false;
+  const lastFixture = a.terms.fixtures.at(-1);
+  if (!c || !isWeek(c.week) || c.week < (lastFixture?.week ?? a.terms.startWeek) || !Number.isFinite(c.moraleChange)) return false;
   if (c.reason !== 'review') {
     return (c.reason === 'player-left' || c.reason === 'club-changed' || c.reason === 'season-ended' || c.reason === 'dismissed')
-      && a.status === 'excused' && c.moraleChange === 0;
+      && a.status === 'excused' && c.moraleChange === 0 && a.terms.fixtures.length < a.terms.matchCount;
   }
-  if (a.terms.fixtures.length !== a.terms.matchCount || c.week !== a.terms.fixtures.at(-1)?.week) return false;
+  if (a.terms.fixtures.length !== a.terms.matchCount || c.week !== lastFixture?.week) return false;
   const status = reviewStatus(a.terms);
   return a.status === status && (status === 'fulfilled' ? c.moraleChange >= 0 && c.moraleChange <= 4
     : status === 'broken' ? c.moraleChange >= -6 && c.moraleChange <= 0 : c.moraleChange === 0);

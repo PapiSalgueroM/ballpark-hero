@@ -211,10 +211,15 @@ describe('Club Manager playing-time agreements', () => {
     const { career, starter } = fixture();
     const booked = book(career, starter.id);
     const original = agreement(booked);
-    const forged: PlayingTimeAgreement = {
+    const earlyReview: PlayingTimeAgreement = {
       ...original, status: 'fulfilled', closed: { week: booked.week, reason: 'review', moraleChange: 4 },
     };
-    const opened = load({ ...booked, playingTimeAgreements: [forged, original] });
+    const earlyDeparture: PlayingTimeAgreement = {
+      ...original, status: 'excused', closed: { week: booked.week, reason: 'player-left', moraleChange: 0 },
+      terms: { ...original.terms, fixtures: [{ week: booked.week + 2, opponent: 'Alavés', outcome: 'started' }] },
+    };
+    const unsupportedRevision: PlayingTimeAgreement = { ...original, terms: { ...original.terms, matchCount: 2, startTarget: 1 } };
+    const opened = load({ ...booked, playingTimeAgreements: [earlyReview, earlyDeparture, unsupportedRevision, original] });
     expect(listPlayingTimeAgreements(opened)).toEqual([original]);
     expect(agreement(playLeague(opened, 446).result.state).terms.fixtures).toMatchObject([{ outcome: 'started' }]);
   });
