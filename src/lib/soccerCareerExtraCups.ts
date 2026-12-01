@@ -23,10 +23,39 @@ export type ExtraCupQualification = CommunityShieldQualification | {
   version: 1; competition: 'community-shield'; status: 'partial';
   qualifyingYear: number; eventYear: number; reason: string;
 };
+export const SHIELD_KICK_DIRECTIONS = ['left', 'centre', 'right'] as const;
+export type ShieldKickDirection = typeof SHIELD_KICK_DIRECTIONS[number];
+type ShieldKeeperLean = Exclude<ShieldKickDirection, 'centre'>;
+
+export interface CommunityShieldKickPreview {
+  id: string;
+  eventYear: number;
+  club: string;
+  opponent: string;
+  side: 0 | 1;
+  round: 5;
+  /** Entrant order, league winner first. */
+  score: [number, number];
+  penaltiesBefore: [number, number];
+  keeperLean: ShieldKeeperLean;
+}
+
+export interface CommunityShieldKickReceipt {
+  version: 1;
+  direction: ShieldKickDirection;
+  keeperLean: ShieldKeeperLean;
+  keeperRead: ShieldKickDirection;
+  side: 0 | 1;
+  round: 5;
+  penaltiesBefore: [number, number];
+  scored: boolean;
+}
+
 export interface CommunityShieldResult {
   version: 1; competition: 'community-shield'; qualifyingYear: number; eventYear: number; seed: number;
   qualification: CommunityShieldQualification;
   annualRating?: number;
+  playerKick?: CommunityShieldKickReceipt;
   entrants: [CommunityShieldEntrant, CommunityShieldEntrant];
   minutes: 90; score: [number, number];
   decidedBy: 'normal-time' | 'penalties'; penalties?: [number, number]; winner: string;
@@ -97,13 +126,15 @@ export function communityShieldPlayerSide(result: CommunityShieldResult): 0 | 1 
   if (same(result.player.club, result.entrants[1].club)) return 1;
   return null;
 }
-function shootout(rng: () => number): [number, number] {
+type RegularKickChoice = (index: number, tally: readonly [number, number], roll: number) => boolean | undefined;
+function shootout(rng: () => number, choose?: RegularKickChoice): [number, number] {
   const score: [number, number] = [0, 0];
   const taken: [number, number] = [0, 0];
   for (let kick = 0; kick < 10; kick++) {
     const side = kick % 2 as 0 | 1;
     taken[side]++;
-    if (rng() < 0.75) score[side]++;
+    const roll = rng();
+    if (choose?.(kick, score, roll) ?? (roll < 0.75)) score[side]++;
     if (score[0] > score[1] + 5 - taken[1] || score[1] > score[0] + 5 - taken[0]) return score;
   }
   while (score[0] === score[1]) {
@@ -117,20 +148,74 @@ export interface CommunityShieldOpeningInput {
   selectionChance: number; unavailableReason: 'unresolved-rehab' | 'pending-generic-suspension' | null;
   teamStrengths: readonly [number, number] | null;
 }
-export function playCommunityShield(input: CommunityShieldOpeningInput): CommunityShieldResult | null {
+function shieldKey(q: CommunityShieldQualification): string {
+  return 'extra-cup|' + JSON.stringify(['community-shield', q.eventYear, q.seed, ...q.entrants.map(e => clubKeyOf(e.club))]);
+}
+
+function isShieldDirection(value: unknown): value is ShieldKickDirection {
+  return SHIELD_KICK_DIRECTIONS.some(direction => direction === value);
+}
+
+function prepareShieldOpening(input: CommunityShieldOpeningInput) {
   const q = qualification(input.qualification, input.eventYear), strengths = input.teamStrengths;
   if (!q || !Array.isArray(strengths) || strengths.length !== 2 || !strengths.every(Number.isFinite) || !club(input.club)
     || !Number.isFinite(input.overall) || !Number.isFinite(input.selectionChance)) return null;
-  const key = 'extra-cup|' + JSON.stringify(['community-shield', q.eventYear, q.seed, ...q.entrants.map(e => clubKeyOf(e.club))]);
+  const key = shieldKey(q);
   const rng = keyedRng(key), d = (strengths[0] - strengths[1]) / 2;
   const score: [number, number] = [poissonGoals(clamp(1.32 + d, 0.25, 3.4), rng), poissonGoals(clamp(1.32 - d, 0.25, 3.4), rng)];
-  const penalties = score[0] === score[1] ? shootout(rng) : undefined;
-  const winnerSide = (penalties ? penalties[0] > penalties[1] : score[0] > score[1]) ? 0 : 1;
-  const winner = q.entrants[winnerSide].club;
-  const side = q.entrants.findIndex(e => same(e.club, input.club));
+  return { q, key, rng, score, side: q.entrants.findIndex(e => same(e.club, input.club)) };
+}
+
+function shieldPlayerSelection(input: CommunityShieldOpeningInput, key: string, side: number) {
   const availability = side < 0 ? 'unavailable' : input.unavailableReason ? 'unknown' : 'available';
   const playerRng = keyedRng(key + '|player|' + JSON.stringify([input.playerName, clubKeyOf(input.club), input.position]));
   const selected = availability === 'available' && playerRng() < clamp(input.selectionChance, 0, 1);
+  return { availability, playerRng, selected } as const;
+}
+
+const keeperLeanFor = (key: string, side: 0 | 1): ShieldKeeperLean =>
+  keyedRng(key + '|penalty-keeper|' + side)() < 0.5 ? 'left' : 'right';
+
+function shieldShootout(rng: () => number, key: string, side: 0 | 1, direction: ShieldKickDirection) {
+  const keeperLean = keeperLeanFor(key, side);
+  let playerKick: CommunityShieldKickReceipt | undefined;
+  const penalties = shootout(rng, (index, tally, roll) => {
+    if (index !== 8 + side) return;
+    const read = keyedRng(key + '|penalty-keeper-read|' + side)();
+    const keeperRead = read < 0.6 ? keeperLean : read < 0.78 ? 'centre' : keeperLean === 'left' ? 'right' : 'left';
+    const scored = roll < (direction === keeperRead ? 0.40 : direction === 'centre' ? 0.65 : 0.85);
+    playerKick = { version: 1, direction, keeperLean, keeperRead, side, round: 5, penaltiesBefore: [...tally], scored };
+    return scored;
+  });
+  return { penalties, playerKick };
+}
+
+export function previewCommunityShieldKick(input: CommunityShieldOpeningInput): CommunityShieldKickPreview | null {
+  const match = prepareShieldOpening(input);
+  if (!match || match.score[0] !== match.score[1] || (match.side !== 0 && match.side !== 1)
+    || !shieldPlayerSelection(input, match.key, match.side).selected) return null;
+  const { q, key, rng, score, side } = match;
+  let penaltiesBefore: [number, number] | undefined;
+  shootout(rng, (index, tally) => { if (index === 8 + side) penaltiesBefore = [...tally]; return undefined; });
+  if (!penaltiesBefore) return null;
+  const keeperLean = keeperLeanFor(key, side);
+  const id = 'shield-kick|' + JSON.stringify([1, q.eventYear, q.seed, ...q.entrants.map(e => clubKeyOf(e.club)), side, score, penaltiesBefore, keeperLean]);
+  return { id, eventYear: q.eventYear, club: q.entrants[side].club, opponent: q.entrants[1 - side].club,
+    side, round: 5, score, penaltiesBefore, keeperLean };
+}
+
+export function playCommunityShield(input: CommunityShieldOpeningInput, direction?: ShieldKickDirection | 'fast'): CommunityShieldResult | null {
+  const match = prepareShieldOpening(input);
+  if (!match) return null;
+  const { q, key, rng, score, side } = match;
+  const drawn = score[0] === score[1];
+  const aimed = drawn && (side === 0 || side === 1) && isShieldDirection(direction) ? { side, direction } as const : null;
+  const earlyPlayer = aimed ? shieldPlayerSelection(input, key, aimed.side) : undefined;
+  const choice = aimed && earlyPlayer?.selected ? shieldShootout(rng, key, aimed.side, aimed.direction) : undefined;
+  const penalties = choice?.penalties ?? (drawn ? shootout(rng) : undefined);
+  const winnerSide = (penalties ? penalties[0] > penalties[1] : score[0] > score[1]) ? 0 : 1;
+  const winner = q.entrants[winnerSide].club;
+  const { availability, playerRng, selected } = earlyPlayer ?? shieldPlayerSelection(input, key, side);
   let goals = 0, assists = 0, rating: number | null = null;
   if (selected) {
     const group = input.position === 'GK' ? 'GK' : ['ST', 'CAM', 'LW', 'RW'].includes(input.position) ? 'ATT'
@@ -148,6 +233,7 @@ export function playCommunityShield(input: CommunityShieldOpeningInput): Communi
     version: 1, competition: 'community-shield', qualifyingYear: q.qualifyingYear, eventYear: q.eventYear, seed: q.seed,
     qualification: saved, entrants: saved.entrants.map(e => ({ ...e })) as [CommunityShieldEntrant, CommunityShieldEntrant],
     minutes: 90, score, decidedBy: penalties ? 'penalties' : 'normal-time', ...(penalties ? { penalties } : {}), winner,
+    ...(choice?.playerKick ? { playerKick: choice.playerKick } : {}),
     player: { club: input.club, availability, ...(side < 0 ? { reason: 'not-entrant' } : input.unavailableReason ? { reason: input.unavailableReason } : {}),
       selected, apps: selected ? 1 : 0, goals, assists, cleanSheets, rating, title: selected && same(input.club, winner) },
   };
@@ -159,6 +245,21 @@ function possiblePenalties(score: [number, number]): boolean {
   const hi = Math.max(...score), lo = Math.min(...score);
   return hi > 5 ? hi - lo === 1 : ['1:0', '2:0', '2:1', '3:0', '3:1', '3:2', '4:1', '4:2', '4:3', '5:3', '5:4'].includes(hi + ':' + lo);
 }
+function validShieldKickStamp(
+  raw: unknown, qualification: CommunityShieldQualification, score: [number, number], penalties: [number, number], side: 0 | 1,
+): boolean {
+  if (!object(raw) || Object.keys(raw).length !== 8 || raw.version !== 1 || raw.side !== side || raw.round !== 5
+    || !isShieldDirection(raw.direction) || !pair(raw.penaltiesBefore, 5)) return false;
+  const key = shieldKey(qualification), rng = keyedRng(key);
+  // The Poisson sampler uses one draw beyond the goal count, including at its cap.
+  for (let i = 0; i < score[0] + score[1] + 2; i++) rng();
+  const replay = shieldShootout(rng, key, side, raw.direction);
+  const stamp = replay.playerKick;
+  return !!stamp && raw.scored === stamp.scored && raw.keeperLean === stamp.keeperLean && raw.keeperRead === stamp.keeperRead
+    && raw.penaltiesBefore[0] === stamp.penaltiesBefore[0] && raw.penaltiesBefore[1] === stamp.penaltiesBefore[1]
+    && penalties[0] === replay.penalties[0] && penalties[1] === replay.penalties[1];
+}
+
 export function readCommunityShield(row: unknown): CommunityShieldResult | null {
   if (!object(row) || row.type !== 'playing' || !integer(row.year, 2025) || !club(row.club)
     || !Array.isArray(row.extraCups) || row.extraCups.length !== 1) return null;
@@ -192,6 +293,8 @@ export function readCommunityShield(row: unknown): CommunityShieldResult | null 
       || typeof p.rating !== 'number' || !Number.isFinite(p.rating) || p.rating < 4 || p.rating > 10
       || Math.abs(p.rating * 10 - Math.round(p.rating * 10)) > 1e-8 || p.title !== same(p.club, r.winner)) return null;
   } else if (p.apps !== 0 || p.goals !== 0 || p.assists !== 0 || p.cleanSheets !== 0 || p.rating !== null || p.title) return null;
+  if (r.playerKick !== undefined && (!p.selected || (side !== 0 && side !== 1) || !pair(r.penalties)
+    || !validShieldKickStamp(r.playerKick, q, r.score, r.penalties, side))) return null;
   for (const key of ['apps', 'goals', 'assists', 'cleanSheets'] as const) {
     const total = row[key], part = p[key];
     if (!integer(total) || !integer(part) || total < part) return null;

@@ -15,7 +15,7 @@ import type { SoccerProgrammeState, SoccerProgrammeReceipt } from './soccerCaree
 import { announceSoccerFarewell, farewellSeasonComplete, readSoccerFarewell, type SoccerFarewellPlan } from './soccerCareerFarewell';
 import { clearTransferBrief, previewTransferBrief, readTransferBrief, storeTransferBriefResult, transferBriefCandidates, type SoccerTransferBrief, type TransferBriefPreview, type TransferBriefMinimum } from './soccerCareerTransferBrief';
 import { prepareLeagueWorld, projectLeagueWorldClubs, recordLeagueWorldSeason, settleLeagueWorld, leagueWorldChampions, leagueWorldOrder, settledLeagueOrder, readLeagueWorldSeason, clubKeyOf, type CareerLeagueWorld, type LeagueWorldSeason } from './soccerCareerLeagueWorld';
-import { captureCommunityShield, playCommunityShield, communityShieldSeasonStats, countCommunityShields, type ExtraCupQualification, type CommunityShieldResult } from './soccerCareerExtraCups';
+import { captureCommunityShield, playCommunityShield, previewCommunityShieldKick, SHIELD_KICK_DIRECTIONS, communityShieldSeasonStats, countCommunityShields, type ExtraCupQualification, type CommunityShieldKickPreview, type CommunityShieldOpeningInput, type CommunityShieldResult, type ShieldKickDirection } from './soccerCareerExtraCups';
 import { captureGermanSupercup, playGermanSupercup, germanSupercupSeasonStats, countGermanSupercups, type GermanSupercupQualification, type GermanSupercupResult } from './soccerCareerExtraCups';
 import { settleCareerAmbition, type CareerSeasonAmbition, type SeasonAmbitionResult } from './soccerCareerAmbitions';
 import { recentClubForm } from './soccerCareerSelection';
@@ -965,6 +965,8 @@ export interface CareerState {
   inSeasonRatings?: true;
   historicalArrivals?: SoccerHistoricalArrivals;
   extraCupQualification?: ExtraCupQualification;
+  pendingShieldKick?: PendingShieldKick;
+  shieldKickAfterRetirement?: true;
   germanSupercupQualification?: GermanSupercupQualification;
   /** Round 1180: one optional personal target for the next club season. */
   seasonAmbition?: CareerSeasonAmbition;
@@ -1032,7 +1034,7 @@ export interface CareerState {
   frozenOut?: number;
   /** Consecutive seasons that finished below the club's bar. */
   badSeasonStreak?: number;
-  phase: "youth" | "contract_offer" | "playing" | "newspaper" | "season_summary" | "transfer_window" | "random_events" | "international_debut" | "world_cup" | "rivalry_event" | "ballon_dor" | "retirement_ceremony" | "retirement_suggestion" | "post_retirement" | "manager_season" | "pundit_season" | "owner_season" | "social_media_action" | "moral_dilemma" | "red_card_appeal_result" | "rehab_choice" | "retired";
+  phase: "youth" | "contract_offer" | "playing" | "shield_kick" | "newspaper" | "season_summary" | "transfer_window" | "random_events" | "international_debut" | "world_cup" | "rivalry_event" | "ballon_dor" | "retirement_ceremony" | "retirement_suggestion" | "post_retirement" | "manager_season" | "pundit_season" | "owner_season" | "social_media_action" | "moral_dilemma" | "red_card_appeal_result" | "rehab_choice" | "retired";
   pendingAppealResult: { success: boolean; banLength: number } | null;
   /** Unserved club match bans. Absent on old saves and when no ban is pending. */
   pendingSuspensionMatches?: number;
@@ -5542,8 +5544,10 @@ function endClubCaptaincy(s: CareerState, reason: "transfer" | "loan" | "handove
   else s.events.push(n >= 1 ? `©️ Retires as a club captain: ${n} season${n === 1 ? "" : "s"} with the ${club} armband` : "©️ Hands back the armband on the way out");
 }
 
-export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonRatings = false): CareerState {
+export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonRatings = false, offerShieldKick = false): CareerState {
+  if (prev.phase === "shield_kick") return prev;
   if (readSoccerFarewell(prev) && (prev.retired || farewellSeasonComplete(prev))) return prev;
+  const requestedKick = offerShieldKick && canOfferShieldKick(prev);
   const s = repairCareer({ ...prev }); s.age += 1; s.story = archiveSeasonStory(s); s.events = [];
   expireStaleCupFirstRotation(s);
   if (inSeasonRatings) s.inSeasonRatings = true;
@@ -5781,15 +5785,17 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
     if (dropFromPeak >= 10 || s.overall <= 75) {
       s.retirementSuggested = true;
       s.phase = "retirement_suggestion";
+      if (requestedKick) s.shieldKickAfterRetirement = true;
       return s;
     }
   }
   // Also show suggestion again each season if OVR <=65 and age >=34 (body wearing out)
   if (!readSoccerFarewell(s) && s.age >= 34 && s.overall <= 65 && Math.random() < 0.4) {
     s.phase = "retirement_suggestion";
+    if (requestedKick) s.shieldKickAfterRetirement = true;
     return s;
   }
-  return playPendingProSeason(s, clubs);
+  return playPendingProSeason(s, clubs, requestedKick);
 }
 
 /* Round 1022: each nation's men's all time international scoring record, the
@@ -5866,11 +5872,81 @@ function growProAttributes(s: CareerState, dev: number, random = Math.random): v
   }
 }
 
-function playPendingProSeason(s: CareerState, clubs: ClubData[]): CareerState {
-  expireStaleCupFirstRotation(s);
-  prepareSoccerProgramme(s);
-  const worldClubs = prepareLeagueWorld(s, clubs, (s.seasons[s.seasons.length - 1]?.year ?? 2024) + 1);
-  const shieldYear = (s.seasons[s.seasons.length - 1]?.year ?? 2024) + 1;
+interface PendingShieldKick {
+  version: 1;
+  id: string;
+  eventYear: number;
+  teamStrengths: [number, number];
+  moraleAtPress: number;
+}
+type ShieldKickChoice = ShieldKickDirection | 'fast';
+
+function nextShieldYear(career: CareerState): number {
+  return (career.seasons[career.seasons.length - 1]?.year ?? 2024) + 1;
+}
+
+export function canOfferShieldKick(career: CareerState): boolean {
+  const qualification = career.extraCupQualification;
+  return career.phase === 'playing' && !career.retired && career.pendingShieldKick === undefined
+    && !career.pendingRehab && !((career.pendingSuspensionMatches ?? 0) > 0) && !(career.matchFixBanned > 1) && !career.prisonSeasons
+    && qualification?.status === 'ready' && qualification.eventYear === nextShieldYear(career)
+    && Array.isArray(qualification.entrants) && qualification.entrants.some(entrant => typeof entrant?.club === 'string'
+      && clubKeyOf(entrant.club) === clubKeyOf(career.currentClub));
+}
+
+function shieldSelectionBand(s: CareerState) {
+  return projectLeagueApps(s.overall, s.currentClubTier, s.currentClub,
+    s.seasons.filter(row => row.club === s.currentClub && row.type === 'playing').length);
+}
+
+function shieldOpeningInput(s: CareerState, year: number, teamStrengths: CommunityShieldOpeningInput['teamStrengths'], band = shieldSelectionBand(s)): CommunityShieldOpeningInput {
+  return {
+    qualification: s.extraCupQualification, eventYear: year, playerName: s.playerName, club: s.currentClub,
+    position: s.position, overall: s.overall, selectionChance: Math.max(0, Math.min(1, (band.min + band.max) / 2 / 38)),
+    unavailableReason: s.pendingRehab ? 'unresolved-rehab' : (s.pendingSuspensionMatches ?? 0) > 0 ? 'pending-generic-suspension' : null,
+    teamStrengths,
+  };
+}
+
+export function canRecoverPendingShieldKick(career: CareerState): boolean {
+  const held = career.pendingShieldKick;
+  return career.phase === 'shield_kick' && !career.retired && held?.version === 1
+    && held.eventYear === nextShieldYear(career);
+}
+
+function pendingShieldSetup(career: CareerState) {
+  if (!canRecoverPendingShieldKick(career)) return null;
+  const held = career.pendingShieldKick!;
+  if (typeof held.id !== 'string' || !Number.isFinite(held.moraleAtPress) || held.moraleAtPress < 0 || held.moraleAtPress > 100
+    || !Array.isArray(held.teamStrengths) || held.teamStrengths.length !== 2 || !held.teamStrengths.every(Number.isFinite)) return null;
+  const opening = shieldOpeningInput(career, held.eventYear, held.teamStrengths);
+  const preview = previewCommunityShieldKick(opening);
+  return preview?.id === held.id ? { opening, preview } : null;
+}
+
+export function readPendingShieldKick(career: CareerState): CommunityShieldKickPreview | null {
+  return pendingShieldSetup(career)?.preview ?? null;
+}
+
+export function resolvePendingShieldKick(prev: CareerState, clubs: ClubData[], id: string | null, direction: ShieldKickChoice): CareerState {
+  if (!canRecoverPendingShieldKick(prev) || (direction !== 'fast' && !SHIELD_KICK_DIRECTIONS.includes(direction))) return prev;
+  const setup = pendingShieldSetup(prev);
+  if (setup ? id !== setup.preview.id : id !== null || direction !== 'fast') return prev;
+  const s: CareerState = { ...prev, events: [...prev.events], phase: 'playing' };
+  const savedMorale = s.pendingShieldKick!.moraleAtPress;
+  MORALE_AT_PRESS.set(s, Number.isFinite(savedMorale) && savedMorale >= 0 && savedMorale <= 100 ? savedMorale : s.morale);
+  delete s.pendingShieldKick;
+  return playPendingProSeason(s, clubs, false, { opening: setup?.opening, direction });
+}
+
+function playPendingProSeason(s: CareerState, clubs: ClubData[], offerShieldKick = false,
+  resumed?: { opening?: CommunityShieldOpeningInput; direction: ShieldKickChoice }): CareerState {
+  const shieldYear = nextShieldYear(s);
+  if (!resumed) {
+    expireStaleCupFirstRotation(s);
+    prepareSoccerProgramme(s);
+  }
+  const worldClubs = resumed ? projectLeagueWorldClubs(s, clubs, shieldYear) : prepareLeagueWorld(s, clubs, shieldYear);
   const shieldEntry = s.extraCupQualification;
   const shieldEntrants = shieldEntry?.status === 'ready' && Array.isArray(shieldEntry.entrants) ? shieldEntry.entrants : [];
   const shieldClubs = adjustClubsForYear(worldClubs, shieldYear);
@@ -5883,13 +5959,17 @@ function playPendingProSeason(s: CareerState, clubs: ClubData[]): CareerState {
     }) : [];
   const shieldStrengths: [number, number] | null = shieldValues.length === 2 && typeof shieldValues[0] === 'number' && typeof shieldValues[1] === 'number'
     ? [shieldValues[0], shieldValues[1]] : null;
-  const shieldBand = projectLeagueApps(s.overall, s.currentClubTier, s.currentClub, s.seasons.filter(row => row.club === s.currentClub && row.type === 'playing').length);
-  const shieldMatch = playCommunityShield({
-    qualification: shieldEntry, eventYear: shieldYear, playerName: s.playerName, club: s.currentClub,
-    position: s.position, overall: s.overall, selectionChance: Math.max(0, Math.min(1, (shieldBand.min + shieldBand.max) / 2 / 38)),
-    unavailableReason: s.pendingRehab ? 'unresolved-rehab' : (s.pendingSuspensionMatches ?? 0) > 0 ? 'pending-generic-suspension' : null,
-    teamStrengths: shieldStrengths,
-  });
+  const shieldBand = shieldSelectionBand(s);
+  const shieldOpening = resumed?.opening ?? shieldOpeningInput(s, shieldYear, shieldStrengths, shieldBand);
+  if (offerShieldKick && shieldStrengths) {
+    const preview = previewCommunityShieldKick(shieldOpening);
+    if (preview) {
+      s.pendingShieldKick = { version: 1, id: preview.id, eventYear: shieldYear, teamStrengths: shieldStrengths, moraleAtPress: moraleAtPress(s) };
+      s.phase = 'shield_kick';
+      return s;
+    }
+  }
+  const shieldMatch = playCommunityShield(shieldOpening, resumed?.direction);
   const germanEntry = s.germanSupercupQualification;
   const germanEntrants = germanEntry?.status === 'ready' && Array.isArray(germanEntry.entrants) ? germanEntry.entrants : [];
   const germanValues = germanEntrants.length === 2 && germanEntrants.every(e => e && typeof e.club === 'string')
@@ -9458,6 +9538,7 @@ function applyRetirementMoneySeason(s: CareerState, seasonsSinceRetiring: number
 export function acceptRetirementSuggestion(prev: CareerState): CareerState {
   if (readSoccerFarewell(prev) && (prev.retired || farewellSeasonComplete(prev))) return prev;
   const s = { ...prev };
+  if (s.shieldKickAfterRetirement === true) delete s.shieldKickAfterRetirement;
   delete s.seasonAmbition;
   delete s.seasonPreparation;
   Object.assign(s, endCareerMentorForRetirement(s));
@@ -9503,7 +9584,9 @@ export function declineRetirementSuggestion(prev: CareerState, clubs: ClubData[]
     if (!s.retired) s.phase = "playing";
     return s;
   }
-  return playPendingProSeason(s, clubs);
+  const requestedKick = s.shieldKickAfterRetirement === true && s.pendingShieldKick === undefined;
+  if (s.shieldKickAfterRetirement === true) delete s.shieldKickAfterRetirement;
+  return playPendingProSeason(s, clubs, requestedKick);
 }
 
 /* ─── Manager Career ─── */

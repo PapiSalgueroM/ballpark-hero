@@ -102,6 +102,24 @@ it.each(['data-soccer-admitted', 'data-soccer-backup-clear'])('holds Soccer Care
   expect(tags()).toHaveLength(1);
 });
 
+it('holds Soccer Career ads on a saved Shield penalty and removes the slot if the decision opens during play', async () => {
+  history.replaceState({}, '', '/soccer-career');
+  publicAdCanonical();
+  document.body.insertAdjacentHTML('beforeend', '<span data-soccer-admitted></span><span data-soccer-backup-clear></span>');
+  const penalty = document.createElement('section');
+  penalty.dataset.soccerShieldKick = 'ready';
+  document.body.append(penalty);
+  render(<BrowserRouter><PublicFooterAd /></BrowserRouter>);
+  expect(slot()).toBeNull();
+  expect(tags()).toHaveLength(0);
+  penalty.remove();
+  await waitFor(() => expect(slot()).not.toBeNull());
+  expect(tags()).toHaveLength(1);
+  document.body.append(penalty);
+  await waitFor(() => expect(slot()).toBeNull());
+  expect(tags()).toHaveLength(1);
+});
+
 it('admits the Home resume link only after the manager has loaded and keeps save-file tools private', async () => {
   history.replaceState({}, '', '/club-manager?resume=active');
   publicAdCanonical();
