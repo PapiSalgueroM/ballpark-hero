@@ -70,22 +70,30 @@ afterEach(() => {
 });
 
 describe('Club Manager season settlement', () => {
-  it('records one completion when the review action is pressed twice before the season end renders', () => {
+  it.each(['play', 'quickPlay', 'simToWeek', 'continueFromReport'] as const)('records the reviewed score once when %s is pressed twice', action => {
     const starting = loadCareer(JSON.stringify(everton))!;
-    const unreviewed = { ...starting, week: starting.calendar.length, live: undefined, pendingSummary: null };
+    // A calendar fast-forward settles the season when the last date is a cup final Everton watches.
+    const final = starting.calendar.find(entry => entry.type === 'uclKo' && entry.uclRound === 'F')!;
+    expect(final).toBeDefined();
+    const calendar = action === 'simToWeek' ? [...starting.calendar.filter(entry => entry !== final), final] : starting.calendar;
+    const week = action === 'simToWeek' ? calendar.length - 1 : calendar.length;
+    const unreviewed = { ...starting, calendar, week, live: undefined, pendingSummary: null };
     localStorage.setItem(SAVE_KEY, JSON.stringify(trimCareer(unreviewed)));
     const hook = renderHook(() => useClubManager());
     act(() => hook.result.current.resume());
     expect(hook.result.current.phase).toBe('hub');
 
-    const reviewSeason = hook.result.current.play;
+    const controls = hook.result.current;
+    const reviewSeason = action === 'simToWeek' ? () => controls.simToWeek(calendar.length) : controls[action];
     act(() => {
       reviewSeason();
       reviewSeason();
     });
 
     expect(hook.result.current.phase).toBe('seasonEnd');
-    expect(vi.mocked(recordCompletion).mock.calls).toEqual([['/club-manager', expect.any(Number)]]);
+    const reviewedScore = hook.result.current.summary?.seasonScore;
+    expect(reviewedScore).toEqual(expect.any(Number));
+    expect(vi.mocked(recordCompletion).mock.calls).toEqual([['/club-manager', reviewedScore]]);
     const saved = loadCareer()!;
     expect(saved.pendingSummary).toEqual(hook.result.current.summary);
     expect(saved.history.filter(row => row.season === saved.season)).toHaveLength(1);

@@ -724,6 +724,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           onStartSecondHalf={g.startSecondHalfLive}
           onStartExtraTime={g.startExtraTimeLive}
           onChange={g.changeAt}
+          onDismissal={g.chooseDismissalResponse}
           onMark={g.markMinute}
           onExit={() => setWatchMode(false)}
         /></ScreenLoading>
@@ -950,11 +951,11 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                 talkStale={!!press && press.lastTone === c.teamTalk && press.toneRun >= 3}
                 onChangeLineup={() => { setTacticsTile(null); g.setActiveTab('tactics'); }}
                 onOpenCups={() => setHubPanel('cups')}
-                onQuickSim={(order, flankPlan, phaseOrder, analystMode, defensiveCorner) => {
-                  setHubPanel(null); setWatchMode(false); g.quickPlay(order, flankPlan, phaseOrder, analystMode, defensiveCorner);
+                onQuickSim={(order, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan) => {
+                  setHubPanel(null); setWatchMode(false); g.quickPlay(order, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan);
                 }}
-                onLive={(flankPlan, phaseOrder, analystMode, defensiveCorner) => {
-                  setHubPanel(null); setWatchMode(true); g.play(flankPlan, phaseOrder, analystMode, defensiveCorner);
+                onLive={(flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan) => {
+                  setHubPanel(null); setWatchMode(true); g.play(flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan);
                 }}
                 onBack={() => setHubPanel(null)}
               /></ScreenLoading>

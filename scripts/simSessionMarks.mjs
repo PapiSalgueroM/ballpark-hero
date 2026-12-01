@@ -80,7 +80,7 @@ const BOARDS = [
      its sport binding names, so the mark is written once, as a template,
      and the four routes are proven below it: each binding must name its own
      route and each sport's page must be on this board. */
-  [US_CAREER_BOARD, null, 'playSeason', 'if (!career || teamQuality == null || practiceOpen) return;', 'recordActivity(`/${sport.gameSlug}`'],
+  [US_CAREER_BOARD, null, 'playSeason', 'if (!career || teamQuality == null || practiceOpen || tradeSaveMoved || teamPlanSaveChanged(false) || careerSaveMoved(true)) return;', 'recordActivity(`/${sport.gameSlug}`'],
 ];
 const TYCOON = 'src/hooks/useStadiumTycoon.ts';
 
@@ -139,7 +139,7 @@ if (!stripComments(readUsSource(ROOT, US_CAREER_BOARD)).includes('useGameComplet
 /* ---------- 3. The tycoon: once per session, by ref ---------- */
 console.log('3) Stadium Tycoon marks once per session, on the first real action');
 {
-  const t = read(TYCOON);
+  const t = stripComments(read(TYCOON));
   if (!t.includes("import { recordCompletion } from '@/lib/completions';")) {
     fail('tycoon: no recordCompletion import');
   }
@@ -159,27 +159,38 @@ console.log('3) Stadium Tycoon marks once per session, on the first real action'
     at = i;
   }
   if (!ok) fail('tycoon: the sessionMarkedRef guard shape is broken (guard, latch, mark, in order)');
-  /* first line of each meaningful action. Round 196 added the boardroom:
-     spending legacy points is playing too, so doLegacyPerk marks as well. */
-  for (const action of ['doBuy', 'doHire', 'doTap', 'doLegacyPerk']) {
-    const i = t.indexOf(`const ${action} = useCallback(`);
-    if (i < 0) { fail(`tycoon: ${action} not found`); continue; }
-    const head = t.slice(i, i + 200);
-    if (!head.includes('markSessionPlay();')) fail(`tycoon: ${action} does not mark the session first`);
+  function actionBody(action) {
+    const start = t.indexOf(`const ${action} = useCallback(`);
+    if (start < 0) return '';
+    const end = t.indexOf('\n  }, [', start);
+    return end < 0 ? '' : t.slice(start, end);
   }
-  /* Round 1080 added the ticket office: switching the offer is a choice the
-     player makes, so it marks as well, but only when the offer really
-     changed. Picking the offer you already have is not playing, so this one
-     mark sits behind that test and is not the first line. */
-  {
-    const i = t.indexOf('const doSetTicketPolicy = useCallback(');
-    if (i < 0) fail('tycoon: doSetTicketPolicy not found');
-    else if (!t.slice(i, i + 260).includes('if (next !== before) markSessionPlay();')) {
-      fail('tycoon: doSetTicketPolicy does not mark the session on a real offer change, and only on one');
-    }
+
+  const markedActions = [
+    'doBuy', 'doHire', 'doTap', 'doLegacyPerk', 'doSetTicketPolicy',
+    'doSignSponsor', 'doReserveSeasonTickets', 'doSetMatchPlan', 'doBookJuniorDay',
+    'doOrderProgrammes', 'doBookScouting', 'doBookGraduateAttack', 'doBookStandsConstruction',
+  ];
+  for (const action of markedActions) {
+    const count = actionBody(action).split('markSessionPlay();').length - 1;
+    if (count !== 1) fail(`tycoon: ${action} should have one session mark, found ${count}`);
   }
   const invocations = t.split('markSessionPlay();').length - 1;
-  if (invocations !== 5) fail(`tycoon: markSessionPlay() invoked ${invocations} times, expected exactly doBuy + doHire + doTap + doLegacyPerk + a real ticket offer change`);
+  if (invocations !== markedActions.length) fail('tycoon: a session mark sits outside the documented play actions');
+
+  for (const action of ['doBuy', 'doHire', 'doTap']) {
+    if (!/if \(stadiumActionsBlocked\(\)\) return(?: false)?;\s*markSessionPlay\(\);/.test(actionBody(action))) {
+      fail(`tycoon: ${action} must mark after the active-save check`);
+    }
+  }
+  const ticket = actionBody('doSetTicketPolicy');
+  if (!/if \(saveTicketState\(next\) === 'moved'\) return;\s*if \(next !== before\) markSessionPlay\(\);/.test(ticket)) {
+    fail('tycoon: a ticket choice must mark only when it changed in the active save');
+  }
+  const legacy = actionBody('doLegacyPerk');
+  if (!/if \(after === before\) return false;\s*if \(writeStadium\(after\) !== 'written'\) return false;\s*markSessionPlay\(\);/.test(legacy)) {
+    fail('tycoon: a legacy purchase must mark only after a successful write');
+  }
 }
 
 /* ---------- 4. Every marked path is a real route ---------- */
@@ -198,12 +209,15 @@ console.log('4) The marked paths are routes App.tsx actually serves');
 /* ---------- 5. The precedents still stand, in their Round 392 shape ---------- */
 console.log('5) Club Manager pings a match and completes a season; Soccer Career pings a season');
 {
-  const cm = read('src/hooks/useClubManager.ts');
+  const cm = stripComments(read('src/hooks/useClubManager.ts'));
   const pings = [...cm.matchAll(/recordActivity\('\/club-manager', currentSeasonScore\(/g)].length;
-  const seasons = [...cm.matchAll(/recordCompletion\('\/club-manager', sm\.seasonScore\)/g)].length;
+  const seasonPosts = [...cm.matchAll(/recordCompletion\('\/club-manager', review\.seasonScore\)/g)].length;
+  const seasonPaths = new Set([...cm.matchAll(/\bsettleSeason\(career, (res\.state|run\.state|career)\)/g)].map(match => match[1]));
   const perMatch = [...cm.matchAll(/recordCompletion\('\/club-manager', currentSeasonScore\((res\.)?state\)\)/g)].length;
   if (pings < 3) fail(`useClubManager: only ${pings} match pings (recordActivity with the running score), Round 392 expects the match, the quick sim run and the second half`);
-  if (seasons < 3) fail(`useClubManager: only ${seasons} season end completions (recordCompletion with sm.seasonScore), Round 157 expects the season over, the quick sim season over and the report's season end`);
+  if (seasonPosts !== 1 || seasonPaths.size !== 3) {
+    fail(`useClubManager: expected one reviewed-score completion shared by three season completion paths, got ${seasonPosts} posts and ${seasonPaths.size} paths`);
+  }
   if (perMatch > 0) fail(`useClubManager: ${perMatch} match result(s) recorded as a full completion, which adds the running season score to a signed in player's points every match (the Round 392 regression)`);
   const soccer = read('src/pages/SoccerCareer.tsx');
   if (!soccer.includes("recordActivity('/soccer-career');")) {

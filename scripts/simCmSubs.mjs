@@ -99,7 +99,7 @@ const SECTIONS = {};
 const CONTROLS = {
   onesource: { part: 'ledger' },
   oldcap: { part: 'rule', from: '  return subsRuleFor(subsLeagueBase(careerLeagueOf(career).id), worldYear(career));', to: '  return { subs: MAX_SUBS, stops: null, partial: false };' },
-  nostops: { part: 'rule', from: '    if (inPlay && !sharesStop(live, m, p) && stopsUsed(live) >= rule!.stops!) return null;', to: '' },
+  nostops: { part: 'rule', from: '  if (inPlay && !sharesStop(live, m, p) && stopsUsed(live) >= rule.stops!) return false;', to: '' },
   htstop: { part: 'rule', from: '  if (!live.h2Drawn && minute >= 46) return true;', to: '  if (false) return true;' },
   ht45: { part: 'rule', from: '  if (!live.h2Drawn && minute >= 46) return true;', to: '  if (!live.h2Drawn && minute >= 45) return true;' },
   yearplus: { part: 'rule', from: '  return subsRuleFor(subsLeagueBase(careerLeagueOf(career).id), worldYear(career));', to: '  return subsRuleFor(subsLeagueBase(careerLeagueOf(career).id), worldYear(career) + 1);' },
