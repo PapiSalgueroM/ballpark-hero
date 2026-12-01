@@ -16,7 +16,7 @@ import path from 'node:path';
 import { EXAMPLE_ELEVEN, LeagueLeadersCard, ordinal, type LeadersBoard } from '@/components/club-manager/LeagueLeadersCard';
 import { StatsScreen } from '@/components/club-manager/StatsScreen';
 import ClubManagerSeasonSummary from '@/components/club-manager/ClubManagerSeasonSummary';
-import { REAL_LEAGUES, bookAwardsState, finishSeason, keepTeams, leagueBoardsOf, leagueBookRules, playNextEntry, type CareerState } from '@/lib/clubManager';
+import { REAL_LEAGUES, bookAwardsState, finishSeason, keepTeams, leagueBoardsOf, leagueBookRules, leagueGoldenBootOf, loadCareer, playNextEntry, startNextSeason, type CareerState } from '@/lib/clubManager';
 import { AWARD_FLOOR, BOARD_ROWS, BOOK_FULL_SHARE, bestOfMine, leaders, seasonAwards, type BoardKind } from '@/lib/clubManagerLeagueBoards';
 import { dealShares } from '@/lib/clubManagerLeagueBook';
 
@@ -240,9 +240,8 @@ describe('the Stats screen with a board open', () => {
     delete s.leagueBook;
     const none = render(<StatsScreen career={s} />);
     expect(none.container.querySelector('[data-cm-leaders-empty="nobook"]')).not.toBeNull();
-    const note = none.container.querySelector('[data-cm-boot-race-note]');
-    expect(note).not.toBeNull();
-    expect(note?.textContent).not.toContain(POINTER);
+    expect(none.container.querySelector('[data-cm-boot-race-note]')).toBeNull();
+    expect(none.container.querySelector('[data-cm-league-golden-boot="provisional"]')).toHaveTextContent(/Estimated/);
     noDash(none.container);
   });
 });
@@ -275,7 +274,8 @@ describe('the season review', () => {
     const glove = leaders(lb.input, 'sheets', 1)[0];
     expect(a.container.querySelector('[data-cm-award="ast"]')?.textContent).toContain(`${ast.name} (${ast.club}, ${ast.n})`);
     expect(a.container.querySelector('[data-cm-award="glove"]')?.textContent).toContain(`${glove.name} (${glove.club}, ${glove.n})`);
-    expect(a.container.textContent).toContain(`Golden boot: ${summary.goldenBoot!.name}`);
+    expect(summary.leagueGoldenBoot).toEqual(leagueGoldenBootOf(end, lb));
+    expect(a.container.querySelector('[data-cm-league-golden-boot]')).toHaveAttribute('data-cm-league-golden-boot', summary.leagueGoldenBoot?.status);
     expect(a.container.querySelector('[data-cm-award-withheld]')).toBeNull();
     const shortlist = a.container.querySelector('[data-cm-ballon-dor-shortlist]')!;
     expect(shortlist.querySelector('summary')?.textContent).toContain('Ballon d\'Or shortlist (10)');
@@ -311,12 +311,72 @@ describe('the season review', () => {
     noDash(a.container);
     cleanup();
     /* A summary from before the awards: no awards field, and it prints what it always did. */
-    const old = { ...summary };
+    const old = { ...summary, goldenBoot: { name: 'Legacy scorer', club: 'Everton', goals: 18 } };
     delete old.awards;
+    delete old.leagueGoldenBoot;
     const b = render(<ClubManagerSeasonSummary sm={old} c={state} g={g} />);
     expect(b.container.querySelector('[data-cm-award]')).toBeNull();
     expect(b.container.querySelector('[data-cm-award-withheld]')).toBeNull();
-    expect(b.container.textContent).toContain(`Golden boot: ${summary.goldenBoot!.name}`);
+    expect(b.container.textContent).toContain('Golden boot: Legacy scorer');
+  });
+
+  it('withholds a Golden Boot when existing league goals can change the winner and archives the decision', () => {
+    const opening = everton();
+    expect(leagueGoldenBootOf(opening)).toMatchObject({ status: 'provisional', estimated: false });
+    const ended = toSeasonEnd(opening, 13111);
+    try {
+      expect(leagueGoldenBootOf(ended).status).not.toBe('provisional');
+      const before = JSON.stringify(ended.table);
+      const book = leagueBoardsOf(ended)!;
+      const leader = leaders(book.input, 'goals', 1)[0];
+      const rival = book.input.clubs.find(club => club.club !== leader.club && club.gf > leader.n && ended.leagueBook?.c[club.club]);
+      expect(rival).toBeDefined();
+      const record = ended.leagueBook!.c[rival!.club];
+      const previouslyNamed = Object.values(record.m).reduce((sum, row) => sum + row[0], 0);
+      expect(previouslyNamed).toBeGreaterThan(0);
+      record.u += previouslyNamed;
+      for (const row of Object.values(record.m)) row[0] = 0;
+      expect(JSON.stringify(ended.table)).toBe(before);
+      const decision = { status: 'unconfirmed', reason: 'possible-challenger' };
+      expect(leagueGoldenBootOf(ended)).toEqual(decision);
+      const { state, summary } = finishSeason(ended);
+      expect(summary.leagueGoldenBoot).toEqual(decision);
+      expect(summary.goldenBoot).toBeNull();
+      expect(summary.awards?.boot).toBeUndefined();
+      expect(summary.awards?.glove).toBeDefined();
+      expect(state.history.find(row => row.season === ended.season)?.leagueGoldenBoot).toEqual(decision);
+      const loaded = loadCareer(JSON.stringify(state))!;
+      expect(leagueGoldenBootOf(loaded)).toEqual(decision);
+      expect(draw(loaded, 'past').q('[data-cm-league-golden-boot="unconfirmed"]')).toBeVisible();
+      cleanup();
+      const next = startNextSeason(ended);
+      expect(next.season).toBe(ended.season + 1);
+      expect(next.unreviewedLeagueGoldenBoot?.filter(row => row.season === ended.season))
+        .toEqual([{ season: ended.season, club: ended.clubName, leagueId: 'premier', award: decision }]);
+      expect(draw(next, 'past').q('[data-cm-league-golden-boot="unconfirmed"]')).toBeVisible();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('keeps a stored legacy review and does not award a league stopped early', () => {
+    const early = everton();
+    const { state, summary } = finishSeason(early);
+    expect(summary.leagueGoldenBoot).toEqual({ status: 'unconfirmed', reason: 'season-incomplete' });
+    expect(summary.goldenBoot).toBeNull();
+    const legacy = { name: 'Saved scorer', club: 'Everton', goals: 17 };
+    const [record] = state.history.filter(row => row.season === early.season);
+    delete record.leagueGoldenBoot;
+    delete state.pendingSummary!.leagueGoldenBoot;
+    state.pendingSummary!.goldenBoot = legacy;
+    const result = finishSeason(loadCareer(JSON.stringify(state))!);
+    expect(result.summary.goldenBoot).toEqual(legacy);
+    expect(result.summary.leagueGoldenBoot).toBeUndefined();
+    expect(result.state.history.find(row => row.season === early.season)?.leagueGoldenBoot).toBeUndefined();
+    const malformed = loadCareer(JSON.stringify({ ...state, pendingSummary: { ...state.pendingSummary, leagueGoldenBoot: { status: 'confirmed', exact: true } } }))!;
+    expect(leagueGoldenBootOf(malformed)).toEqual({ status: 'unconfirmed', reason: 'unreconciled' });
+    const view = render(<ClubManagerSeasonSummary sm={malformed.pendingSummary!} c={malformed} g={{ nextSeason: vi.fn(), startNew: vi.fn() }} />);
+    expect(view.container.querySelector('[data-cm-league-golden-boot]')).toHaveAttribute('data-cm-league-golden-boot', 'unconfirmed');
   });
 
   it('shows the recorded coach award in both the season review and Past winners', () => {

@@ -14,15 +14,12 @@
  * AWARD_FLOOR in 100 rival goals on record) goldenBootTable reads the book's
  * Goals board, so section 2 measures THAT board and its leak control (leak)
  * gives every goal of a side to its taker inside the book's deal. The old
- * race still settles every other season (a late book, no book, a thin
- * league, and every Manager Hot Seat handover), so it keeps its own witness:
- * section 2b plays the same ten clubs with no book at all (the Hot Seat's own
- * path: the book taken off the save and noBook passed), with the old band and
- * the old leak control, now named oldleak. Section 8 holds the summary to the
- * book on a season it decides and to the old race on one it does not. Since
- * step 5 the awards also carry the team of the season (xi): section 8 expects
- * the pure module's teamOfSeason over the same input, and simCmLeagueBook's
- * section awards checks how that team is picked (controls teamsheets, nocap).
+ * race still estimates the leaderboard on a late, missing or thin book.
+ * Section 2b plays the same ten clubs with no book at all (the Hot Seat path),
+ * with the old band and oldleak control. Section 8 checks the independently
+ * gated Golden Boot receipt, and still checks assists, clean sheets and the
+ * team of the season under the book's coverage rule. simCmLeagueBook's awards
+ * section checks how that team is picked (controls teamsheets, nocap).
  *
  * Controls (each prints CONTROL FIRED and exits 0 when its section went red,
  * CONTROL DID NOT FIRE and exits 1 when not, 2 when its anchor is missing):
@@ -35,6 +32,7 @@
  */
 import { execSync } from 'node:child_process';
 import os from 'node:os';
+import { isDeepStrictEqual } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -298,27 +296,27 @@ console.log('3) The POTY formula favours nobody');
   console.log(`   leader: ${race[0]?.name} (${race[0]?.goals} goals, score ${race[0]?.score})`);
 }
 
-/* ---------- 4. The season review names all three honours ---------- */
+/* ---------- 4. The season review settles the league scorer decision, POTY and world award ---------- */
 section = '4';
-console.log('4) Golden boot, POTY and the world award settle at season end');
+console.log('4) Golden Boot review, POTY and the world award settle at season end');
 {
   const s = runSeason(startCareer('Real Madrid'));
   const { summary } = finishSeason(s);
-  if (!summary.goldenBoot || !summary.goldenBoot.name) fail('no golden boot in the summary');
-  else if (summary.goldenBoot.goals <= 0) fail('a zero goal golden boot');
+  if (!summary.leagueGoldenBoot || summary.leagueGoldenBoot.reason === 'season-incomplete') fail('no finished league scorer decision in the summary');
+  else if (summary.leagueGoldenBoot.status === 'confirmed' && summary.leagueGoldenBoot.winner[2] <= 0) fail('a zero goal Golden Boot');
   if (!summary.playerOfSeason || !summary.playerOfSeason.name) fail('no player of the season in the summary');
   if (!summary.ballonDor || !summary.ballonDor.name) fail('no world award in the summary');
   else {
-    // The winner must be the settled best of something: the boot winner, or
-    // the star of the champions, or the star of Europe's winner.
+    // This race still uses the scoring leaderboard, even when the award is withheld.
     const uclWinner = s.uclBracket?.find(t => t.round === 'F')?.winner ?? null;
     const champs = sortedTable(s.table)[0]?.club;
-    const okClubs = new Set([summary.goldenBoot?.club, champs, uclWinner].filter(Boolean));
+    const scoringLeader = goldenBootTable(s, 1)[0];
+    const okClubs = new Set([scoringLeader?.club, champs, uclWinner].filter(Boolean));
     if (!okClubs.has(summary.ballonDor.club)) {
       fail(`the world award went to ${summary.ballonDor.club}, which won nothing and leads nothing`);
     }
   }
-  console.log(`   boot: ${summary.goldenBoot?.name} (${summary.goldenBoot?.goals}), POTY: ${summary.playerOfSeason?.name}, world: ${summary.ballonDor?.name} (${summary.ballonDor?.club})`);
+  console.log(`   Golden Boot: ${summary.leagueGoldenBoot?.status}, POTY: ${summary.playerOfSeason?.name}, world: ${summary.ballonDor?.name} (${summary.ballonDor?.club})`);
 }
 
 /* ---------- 5. The era race is the era's ---------- */
@@ -392,47 +390,63 @@ console.log('7) A new season starts a new race');
   console.log('   zeroed board, quiet watch, ready for round one');
 }
 
-/* ---------- 8. The season review settles on the book where it decides, and on the race where not ---------- */
+/* ---------- 8. The league scorer decision and the book's other honours ---------- */
 section = '8';
-console.log('8) The summary\'s golden boot is the Goals board\'s first where the book decides; the old race\'s where not');
+console.log('8) The summary and season record keep the Golden Boot decision and the other book awards');
 {
   const seen = { book: 0, other: 0 };
+  const tuple = m => [m.name, m.club, m.n, (m.gen ? 1 : 0) + (m.mine ? 2 : 0)];
   for (const [club, noBook] of [['Everton', false], ['Real Madrid', false], ['Ajax', false], ['Napoli', true]]) {
     const s = runSeason(startCareer(club), noBook);
     const lb = cm.leagueBoardsOf(s);
     const by = cm.bookAwardsState(s, lb).by;
-    const race = goldenBootTable(s, 1, null)[0] ?? null;
     const { state, summary } = finishSeason(s);
     const record = state.history.find(h => h.season === s.season);
-    const where = `${club} (${noBook ? 'no book' : 'with its book'}, settled by ${by})`;
+    const where = `${club} (${noBook ? 'no book' : 'with its book'}, other awards by ${by})`;
+    const gf = s.table.find(row => row.club === s.clubName)?.gf;
+    const decision = boards.leagueGoldenBoot(lb?.input ?? null, { gf });
+    if (noBook && (decision.status !== 'unconfirmed' || decision.reason !== 'incomplete-book')) fail(`${where}: the no-book fixture did not prove a withheld Golden Boot`);
+    if (!isDeepStrictEqual(summary.leagueGoldenBoot, decision) || !isDeepStrictEqual(record?.leagueGoldenBoot, decision)) fail(`${where}: the summary or record Golden Boot differs from ${JSON.stringify(decision)}`);
+    const exactBoot = decision.status === 'confirmed' && decision.exact ? decision.winner : undefined;
+    const legacy = exactBoot ? { name: exactBoot[0], club: exactBoot[1], goals: exactBoot[2] } : null;
+    if (!isDeepStrictEqual(summary.goldenBoot, legacy)) fail(`${where}: the legacy Golden Boot field should be ${JSON.stringify(legacy)}`);
     if (by === 'book') {
       seen.book += 1;
-      const first = kind => boards.leaders(lb.input, kind, 1)[0] ?? null;
-      const g = first('goals');
-      if (!g || !summary.goldenBoot || summary.goldenBoot.name !== g.name || summary.goldenBoot.club !== g.club || summary.goldenBoot.goals !== g.n) fail(`${where}: the summary's golden boot ${JSON.stringify(summary.goldenBoot)} is not the Goals board's first ${JSON.stringify(g)}`);
-      const flags = m => (m.gen ? 1 : 0) + (m.mine ? 2 : 0);
       const want = { cov: lb.share };
-      for (const [key, kind] of [['boot', 'goals'], ['ast', 'assists'], ['glove', 'sheets']]) { const m = first(kind); if (m) want[key] = [m.name, m.club, m.n, flags(m)]; }
+      const [assist] = boards.leaders(lb.input, 'assists', 1);
+      if (assist) want.ast = tuple(assist);
+      const sheets = boards.leaders(lb.input, 'sheets', Infinity);
+      const keeperKeys = new Set();
+      const gloveShortlist = sheets.filter(m => {
+        const key = JSON.stringify([m.name, m.club]);
+        if (keeperKeys.has(key)) return false;
+        keeperKeys.add(key);
+        return keeperKeys.size <= 5;
+      }).map(tuple);
+      if (gloveShortlist.length) {
+        want.glove = gloveShortlist[0];
+        want.gloveShortlist = gloveShortlist;
+      }
       const xi = boards.teamOfSeason(lb.input);
       if (xi) want.xi = xi;
-      if (JSON.stringify(summary.awards) !== JSON.stringify(want)) fail(`${where}: the summary's awards ${JSON.stringify(summary.awards)} are not the first of each board ${JSON.stringify(want)}`);
-      if (JSON.stringify(record?.awards) !== JSON.stringify(want)) fail(`${where}: the season's record keeps ${JSON.stringify(record?.awards)}, not the summary's awards`);
-      if (JSON.stringify(JSON.parse(JSON.stringify(record))) !== JSON.stringify(record)) fail(`${where}: the record does not survive a JSON round trip`);
+      if (exactBoot) want.boot = exactBoot;
+      if (!isDeepStrictEqual(summary.awards, want)) fail(`${where}: the summary's awards ${JSON.stringify(summary.awards)} differ from ${JSON.stringify(want)}`);
+      if (!isDeepStrictEqual(record?.awards, want)) fail(`${where}: the season's record keeps ${JSON.stringify(record?.awards)}, wanted ${JSON.stringify(want)}`);
     } else {
       seen.other += 1;
-      if ('awards' in summary || (record && 'awards' in record)) fail(`${where}: awards were written on a season the book did not decide`);
-      if (!race || !summary.goldenBoot || summary.goldenBoot.name !== race.name || summary.goldenBoot.goals !== race.goals) fail(`${where}: the summary's golden boot ${JSON.stringify(summary.goldenBoot)} is not the old race's first ${JSON.stringify(race)}`);
+      if ('awards' in summary || (record && 'awards' in record)) fail(`${where}: other awards were written on a season the book did not decide`);
     }
-    console.log(`   ${where}: boot ${summary.goldenBoot?.name} (${summary.goldenBoot?.goals})${summary.awards ? `, assists ${summary.awards.ast?.[0]} (${summary.awards.ast?.[2]}), clean sheets ${summary.awards.glove?.[0]} (${summary.awards.glove?.[2]}), team ${summary.awards.xi ? `of ${summary.awards.xi.length}` : 'none'}, on record ${summary.awards.cov}`: ', no awards from the book'}`);
+    if (!record || !isDeepStrictEqual(JSON.parse(JSON.stringify(record)), record)) fail(`${where}: the record does not survive a JSON round trip`);
+    console.log(`   ${where}: Golden Boot ${decision.status}${exactBoot ? ` (${exactBoot[0]}, ${exactBoot[2]})` : ''}${summary.awards ? `, assists ${summary.awards.ast?.[0]} (${summary.awards.ast?.[2]}), clean sheets ${summary.awards.glove?.[0]} (${summary.awards.glove?.[2]}), team ${summary.awards.xi ? `of ${summary.awards.xi.length}` : 'none'}, on record ${summary.awards.cov}` : ', no other book awards'}`);
   }
-  if (!seen.book) fail('no season of section 8 was decided by the book, so the book side was never checked');
-  if (!seen.other) fail('every season of section 8 was decided by the book, so the old race side was never checked');
+  if (!seen.book) fail('no season of section 8 had other awards from its book');
+  if (!seen.other) fail('every season of section 8 had other awards from its book, so the coverage limit was never checked');
 }
 
 if (CONTROL) {
   const own = CONTROL === 'leak' ? '2' : '2b';
   /* oldleak may also move section 2: one of its ten seasons (Ajax's league sits under the floor) is still
-     settled by the old race. Nothing else may go red. */
+     shown on the old leaderboard. Nothing else may go red. */
   const allowed = CONTROL === 'oldleak' ? ['2'] : [];
   const others = [...redSections].filter(x => x !== own && !allowed.includes(x));
   if (redSections.has(own) && !others.length) { console.log(`\n   CONTROL FIRED: ${CONTROL} turned section ${own} red and no other`); process.exit(0); }

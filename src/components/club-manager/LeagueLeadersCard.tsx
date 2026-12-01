@@ -13,9 +13,9 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, HelpCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { REAL_LEAGUES, careerLeagueOf, leagueBoardsOf, leagueBookRules } from '@/lib/clubManager';
-import type { CareerState, SeasonRecord } from '@/lib/clubManager';
-import { AWARD_FLOOR, BOARD_ROWS, BOOK_FULL_SHARE, TEAMS_KEPT, bestOfMine, leaders, leagueGoalRows, type BoardKind, type BoardMan, type LeagueGoalEntry } from '@/lib/clubManagerLeagueBoards';
+import { REAL_LEAGUES, careerLeagueOf, leagueBoardsOf, leagueBookRules, leagueGoldenBootOf } from '@/lib/clubManager';
+import type { CareerState, LeagueGoldenBoot, SeasonRecord } from '@/lib/clubManager';
+import { AWARD_FLOOR, BOARD_ROWS, BOOK_FULL_SHARE, TEAMS_KEPT, bestOfMine, isLeagueGoldenBootDecision, leaders, leagueGoalRows, type BoardKind, type BoardMan, type LeagueGoalEntry } from '@/lib/clubManagerLeagueBoards';
 import { dealShares, type BookMan } from '@/lib/clubManagerLeagueBook';
 import { MadeUpTag } from '@/components/club-manager/SquadScreen';
 import { CmCardLink, mineCard } from '@/components/club-manager/CmCardLink';
@@ -82,7 +82,8 @@ function LeadersRules() {
       <p data-cm-leaders-example>Worked example: a side with a striker on {ratings('striker')[0]}, a winger on {ratings('winger')[0]}, a number ten on {ratings('number ten')[0]}, central midfielders on {mids.join(' and ')}, a holder on {ratings('holder')[0]} and a back four on {Math.min(...backs)} to {Math.max(...backs)}. Of every 100 goals it scores, {parts.join(', ')}, and the back four {ex.backFour} between them. About {ex.ownGoals} are own goals.</p>
       <p>Your own players are counted off their own league lines. A man you sign in mid season starts from nought here, and what he scored for his old club stays in that club's total. If a player leaves, the numbers he earned for your club stay with that club. Separate club rows can appear when the records cannot link the two spells.</p>
       <p>The Clean sheets board is the keepers': one for every league match his side keeps everybody out.</p>
-      <p data-cm-leaders-awards>When the season ends, the first man on each board wins it: the golden boot, the most assists and the most clean sheets, all in your season review, with a team of the season: a 4-4-2 picked on goals plus assists (clean sheets for the keeper), so a holder or a centre back gets in on what he scored and set up. Your own players count the same way. That takes a book of the whole season with at least {AWARD_FLOOR} in 100 of the other clubs' goals on record. Short of that the golden boot goes to the older scorers' race, and there is no most assists, most clean sheets or team of the season that year. In a league where the data on most squads is thin, that can be every year.</p>
+      <p data-cm-leaders-awards>The league Golden Boot is provisional until the season ends. Only league goals count. When the full counts are known, a goals tie follows the board order by assists, then by name, club and position. The award stays unconfirmed if missing goals could change the winner. A confirmed winner can have an <strong>at least</strong> tally when the records prove who won but leave their final total open.</p>
+      <p>Most assists, most clean sheets and the team of the season need a book of the whole season with at least {AWARD_FLOOR} in 100 of the other clubs' goals on record. The team uses a 4-4-2 picked on goals and assists, with clean sheets for the keeper.</p>
       <p>Where the data on a squad is thin, the goals of the places it does not cover count for the club and no name. A save that had no book when its season began starts one at its next league match, and the boards count from that round for everybody.</p>
     </div>
   );
@@ -92,15 +93,63 @@ const nameClass = (m: BoardMan) => cn('font-bold', m.mine ? 'text-primary' : 'te
 
 const stepButton = 'inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-3 rounded-lg border border-border text-xs disabled:opacity-40';
 
+const bootReasons: Record<Extract<LeagueGoldenBoot, { status: 'unconfirmed' }>['reason'], string> = {
+  'incomplete-book': 'The league scorer records do not cover the full season.',
+  unreconciled: 'The scorer records do not match the league results.',
+  'possible-challenger': 'Goals without a player credit could change who wins.',
+  'season-incomplete': 'Some league fixtures are still unplayed.',
+};
+
+const bootLabels: Record<LeagueGoldenBoot['status'], string> = {
+  provisional: 'Provisional league Golden Boot leader',
+  confirmed: 'League Golden Boot winner',
+  unconfirmed: 'League Golden Boot unconfirmed',
+  'no-goals': 'No league Golden Boot this season',
+};
+
+export function LeagueGoldenBootLine({ boot, edition }: { boot: LeagueGoldenBoot; edition?: string }) {
+  if (boot?.status !== 'provisional' && !isLeagueGoldenBootDecision(boot)) boot = { status: 'unconfirmed', reason: 'unreconciled' };
+  const leader = boot.status === 'provisional' && boot.leader && boot.leader[2] > 0 ? boot.leader : undefined;
+  const row = boot.status === 'confirmed' ? boot.winner : leader;
+  const label = boot.status === 'provisional' && !leader ? 'League Golden Boot race' : bootLabels[boot.status];
+  const countPrefix = boot.status === 'confirmed' && !boot.exact ? 'at least ' : boot.status === 'provisional' && boot.estimated ? 'Estimated ' : '';
+  return (
+    <section aria-label={edition ? `League Golden Boot in ${edition}` : 'League Golden Boot'} data-cm-league-golden-boot={boot.status}
+      data-cm-league-golden-boot-reason={boot.status === 'unconfirmed' ? boot.reason : undefined}
+      className="space-y-0.5 text-left">
+      {edition && <p className="break-words text-xs text-muted-foreground">{edition}</p>}
+      <p className="text-xs font-bold text-foreground">👟 {label}</p>
+      {row && (
+        <p className="break-words text-xs text-foreground">
+          <strong className={(row[3] & 2) !== 0 ? 'text-primary' : undefined}>{row[0]}</strong>
+          {(row[3] & 1) !== 0 && <MadeUpTag className="ml-1" />}
+          {' · '}{row[1]}{' · '}{countPrefix}{row[2]} league {row[2] === 1 ? 'goal' : 'goals'}
+        </p>
+      )}
+      {boot.status === 'provisional' && !row && <p className="text-xs text-muted-foreground">No league scoring leader is recorded yet.</p>}
+      {boot.status === 'unconfirmed' && <p className="text-xs text-muted-foreground">{bootReasons[boot.reason]}</p>}
+      {boot.status === 'no-goals' && <p className="text-xs text-muted-foreground">No league goals were credited to a player.</p>}
+    </section>
+  );
+}
+
 /** Round 1311: the past winners, one season at a time, newest first, read from the save's own records. */
 function PastWinners({ career, onBack }: { career: CareerState; onBack: () => void }) {
   const seasons = useMemo(() => {
+    type UnreviewedBoot = NonNullable<CareerState['unreviewedLeagueGoldenBoot']>[number];
     type AwardRecord = Pick<SeasonRecord, 'season' | 'club'> & Partial<SeasonRecord> & {
-      domesticAwardClub?: string; uclAwardClub?: string;
+      domesticAwardClub?: string; uclAwardClub?: string; unreviewedBoots?: UnreviewedBoot[];
     };
-    const reviewed = career.history.filter(h => h.awards || h.ballonDor || h.leagueCoachAward || h.clubSeasonAward
+    const reviewed = career.history.filter(h => h.awards || h.leagueGoldenBoot || h.ballonDor || h.leagueCoachAward || h.clubSeasonAward
       || h.uclScorerAward?.length || h.uelScorerAward?.length || h.domesticScorerAward?.winners?.length);
     const records = new Map<number, AwardRecord>(reviewed.map(rec => [rec.season, rec]));
+    for (const receipt of Array.isArray(career.unreviewedLeagueGoldenBoot) ? career.unreviewedLeagueGoldenBoot : []) {
+      if (!receipt || !Number.isSafeInteger(receipt.season) || typeof receipt.club !== 'string' || typeof receipt.leagueId !== 'string') continue;
+      const { season, club, leagueId } = receipt;
+      const rec = records.get(season) ?? { season, club };
+      if ((rec.leagueGoldenBoot && rec.leagueId === leagueId) || rec.unreviewedBoots?.some(boot => boot.leagueId === leagueId)) continue;
+      records.set(season, { ...rec, unreviewedBoots: [...(rec.unreviewedBoots ?? []), receipt] });
+    }
     for (const { season, club, award } of Array.isArray(career.unreviewedDomesticScorerAwards) ? career.unreviewedDomesticScorerAwards : []) {
       const rec = records.get(season) ?? { season, club };
       if (!rec.domesticScorerAward) records.set(season, { ...rec, domesticScorerAward: award, domesticAwardClub: club });
@@ -114,7 +163,7 @@ function PastWinners({ career, onBack }: { career: CareerState; onBack: () => vo
       if (!rec.uelScorerAward?.length) records.set(season, { ...rec, uelScorerAward: winners, uelScorerClub: club });
     }
     return [...records.values()].sort((a, b) => b.season - a.season);
-  }, [career.history, career.unreviewedDomesticScorerAwards, career.unreviewedUclScorerAwards, career.unreviewedUelScorerAwards]);
+  }, [career.history, career.unreviewedLeagueGoldenBoot, career.unreviewedDomesticScorerAwards, career.unreviewedUclScorerAwards, career.unreviewedUelScorerAwards]);
   const [at, setAt] = useState(0);
   const i = Math.min(at, Math.max(0, seasons.length - 1));
   const rec = seasons[i];
@@ -134,7 +183,13 @@ function PastWinners({ career, onBack }: { career: CareerState; onBack: () => vo
         : (
           <div data-cm-past-season={rec.season} className="space-y-1">
             <div className="text-xs text-muted-foreground">Season {rec.season} · {rec.club}{leagueName && <span data-cm-past-league> · {leagueName}</span>}</div>
-            {aw && <SeasonHonoursCard awards={aw} recent={career.history.filter(h => h.awards && h.season > rec.season).length < TEAMS_KEPT} />}
+            {rec.leagueGoldenBoot && <LeagueGoldenBootLine boot={rec.leagueGoldenBoot} />}
+            {rec.unreviewedBoots?.map(({ club, leagueId, award }) => {
+              const league = REAL_LEAGUES.find(l => l.id === leagueId);
+              return <LeagueGoldenBootLine key={leagueId} boot={award} edition={league ? `${league.name} · ${club}` : club} />;
+            })}
+            {aw && <SeasonHonoursCard awards={rec.leagueGoldenBoot ? { ...aw, boot: undefined } : aw}
+              recent={career.history.filter(h => h.awards && h.season > rec.season).length < TEAMS_KEPT} />}
             <CupScorerHonour award={rec.uclScorerAward} myClub={rec.uclAwardClub ?? rec.club} competition="Champions League" scope="ucl" />
             <CupScorerHonour award={rec.uelScorerAward} myClub={rec.uelScorerClub ?? rec.club} competition="Europa League" scope="uel" />
             {rec.domesticScorerAward && <CupScorerHonour award={rec.domesticScorerAward.winners} myClub={rec.domesticAwardClub ?? rec.club}
@@ -182,6 +237,7 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
   };
   const lb = useMemo(() => leagueBoardsOf(career), [career]);
   const goalRows = useMemo(() => lb && board === 'goals' ? leagueGoalRows(lb.input) : null, [lb, board]);
+  const boot = useMemo(() => board === 'goals' ? leagueGoldenBootOf(career, lb) : undefined, [career, lb, board]);
   const tops = useMemo(() => (lb ? Object.fromEntries(KINDS.map(k => [k.kind, leaders(lb.input, k.kind)])) as Record<BoardKind, BoardMan[]> : null), [lb]);
   const leagueName = careerLeagueOf(career).name;
   const leagueLeft = career.calendar.slice(career.week).some(e => e.type === 'league');
@@ -220,7 +276,8 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
   const hasPast = (Array.isArray(career.unreviewedDomesticScorerAwards) && career.unreviewedDomesticScorerAwards.length > 0)
     || (Array.isArray(career.unreviewedUclScorerAwards) && career.unreviewedUclScorerAwards.length > 0)
     || (Array.isArray(career.unreviewedUelScorerAwards) && career.unreviewedUelScorerAwards.length > 0)
-    || career.history.some(h => h.awards || h.ballonDor || h.leagueCoachAward || h.uclScorerAward?.length || h.uelScorerAward?.length
+    || (Array.isArray(career.unreviewedLeagueGoldenBoot) && career.unreviewedLeagueGoldenBoot.length > 0)
+    || career.history.some(h => h.awards || h.leagueGoldenBoot || h.ballonDor || h.leagueCoachAward || h.uclScorerAward?.length || h.uelScorerAward?.length
       || h.domesticScorerAward?.winners?.length);
   const pastTile = hasPast && (
     <button type="button" data-cm-leaders-tile="past" onClick={() => onBoard('past')}
@@ -236,6 +293,7 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
         {backRow}
         {header}
         {help && <LeadersRules />}
+        {boot && <LeagueGoldenBootLine boot={boot} />}
         <p className="text-xs text-muted-foreground">{leagueLeft
           ? 'No league book for this season yet. It starts with your next league match and counts from there.'
           : 'No league book for this season, and no league match is left. A new book opens next season.'}</p>
@@ -276,6 +334,7 @@ export function LeagueLeadersCard({ career, board, onBoard }: CardProps) {
           <div className="text-[10px] text-muted-foreground">{leagueName}</div>
         </div>
         {help && <LeadersRules />}
+        {boot && <LeagueGoldenBootLine boot={boot} />}
         {goalRows && (
           <>
             <p className="text-xs text-muted-foreground">Cup and European goals do not count toward league rank.</p>

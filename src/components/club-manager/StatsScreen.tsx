@@ -1,14 +1,13 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { teamCompRecord, careerLeagueOf, goldenBootTable, playerOfSeasonRace, ballonDorWatch, bookAwardsState, leagueBoardsOf } from '@/lib/clubManager';
+import { teamCompRecord, careerLeagueOf, goldenBootTable, playerOfSeasonRace, ballonDorWatch, leagueBoardsOf, leagueGoldenBootOf } from '@/lib/clubManager';
 import type { CareerState, CMPlayer, CompBucket, CompStatLine } from '@/lib/clubManager';
 import { MadeUpTag } from '@/components/club-manager/SquadScreen';
-import { LeagueLeadersCard, type LeadersBoard } from '@/components/club-manager/LeagueLeadersCard';
+import { LeagueGoldenBootLine, LeagueLeadersCard, type LeadersBoard } from '@/components/club-manager/LeagueLeadersCard';
 import { CmHost } from '@/components/club-manager/CmCardLink';
 
 /* Round 1601: the state a player card's trip leaves behind (see StatsScreen). */
 let resume: { key: string; view: View; sortKey: SortKey; board: LeadersBoard | null; backTo: number | null } | null = null;
-import { leaders } from '@/lib/clubManagerLeagueBoards';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 
 interface StatsScreenProps {
@@ -75,46 +74,17 @@ const avg = (l: Line): number => (l.apps > 0 ? l.ratingSum / l.apps : 0);
 function AwardRacesCard({ career }: { career: CareerState }) {
   /* Round 1311: the league book's door asked once for the three readers below. */
   const boards = useMemo(() => leagueBoardsOf(career), [career]);
-  const byBook = useMemo(() => bookAwardsState(career, boards).by === 'book', [career, boards]);
-  /* The race's note points at the boards only when the card above draws them (review-read m4): with no
-     readable book, or nothing on any board yet, the card says so and holds no Top scorers board. */
-  const boardsShown = useMemo(() => boards !== null && (['goals', 'assists', 'sheets'] as const).some(k => leaders(boards.input, k, 1).length > 0), [boards]);
-  const boot = useMemo(() => goldenBootTable(career, 8, boards), [career, boards]);
+  const boot = useMemo(() => leagueGoldenBootOf(career, boards), [career, boards]);
   const poty = useMemo(() => playerOfSeasonRace(career, 3, boards), [career, boards]);
   const watch = useMemo(() => ballonDorWatch(career, 4), [career]);
-  const anyGoals = boot.some(e => e.goals > 0);
-  if (!anyGoals) {
-    return (
-      <div className="bg-card border border-border rounded-2xl p-3">
-        <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">🏅 Award races</div>
-        <p className="text-xs text-muted-foreground">The golden boot, the player of the season and the world award watch all start counting with the first league goals.</p>
-      </div>
-    );
-  }
+  const anyGoals = useMemo(() => goldenBootTable(career, 1, boards).some(e => e.goals > 0), [career, boards]);
   return (
     <div className="bg-card border border-border rounded-2xl p-3 space-y-2">
       <div className="text-[10px] text-muted-foreground uppercase tracking-wider">🏅 Award races</div>
-      {/* Round 1311: on a season the league book decides, the Top scorers board above IS the golden
-          boot, so its lines are not printed twice. On any other season the old race settles it, and its
-          lines say what they are. */}
-      {byBook ? (
-        <p data-cm-boot-by-book className="text-[10px] text-muted-foreground">👟 The golden boot this season is the Top scorers board above.</p>
-      ) : (
-        <div data-cm-boot-race>
-          <div className="text-[9px] text-muted-foreground uppercase tracking-wider">👟 Golden boot race</div>
-          <p data-cm-boot-race-note className="text-[9px] text-muted-foreground mb-1">The award race this season follows two main scorers a club and all of yours.{boardsShown && ' The Top scorers board above is the league book\'s own count.'}</p>
-          {boot.filter(e => e.goals > 0).map((e, i) => (
-            <div key={`${e.name}-${e.club}`} className="flex items-center gap-1.5 text-xs py-0.5">
-              <span className="w-4 text-muted-foreground font-bold shrink-0">{i + 1}</span>
-              <span className={cn('truncate', e.mine ? 'text-primary font-bold' : 'text-foreground')}>{e.name}</span>
-              {e.gen && <MadeUpTag />}
-              <span className="text-[10px] text-muted-foreground truncate">{e.club}</span>
-              <span className="ml-auto font-bold text-foreground shrink-0">{e.goals}</span>
-            </div>
-          ))}
-        </div>
-      )}
-      {poty.length > 0 && poty[0].goals > 0 && (
+      <LeagueGoldenBootLine boot={boot} />
+      {boards && <p data-cm-boot-race-note className="text-[9px] text-muted-foreground">The Top scorers board above shows the recorded league counts.</p>}
+      {!anyGoals && <p className="text-xs text-muted-foreground">The player of the season and the world award watch start with the first league goals.</p>}
+      {anyGoals && poty.length > 0 && poty[0].goals > 0 && (
         <div>
           <div className="text-[9px] text-muted-foreground uppercase tracking-wider mb-1">🎖️ Player of the season watch</div>
           {poty.map(e => (
@@ -128,7 +98,7 @@ function AwardRacesCard({ career }: { career: CareerState }) {
           <p className="text-[8px] text-muted-foreground mt-0.5">One formula for everyone: goals plus a lift for playing high in the table.</p>
         </div>
       )}
-      {watch.length > 0 && (
+      {anyGoals && watch.length > 0 && (
         <div>
           <div className="text-[9px] text-muted-foreground uppercase tracking-wider mb-1">🌍 Ballon d'Or watch</div>
           {watch.map(e => (
