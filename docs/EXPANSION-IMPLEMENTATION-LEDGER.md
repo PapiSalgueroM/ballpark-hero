@@ -4,6 +4,10 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 1, 2026. Red-card responses are live
+
+CM-19 covers a real own dismissal in Quick Sim and Play Live. Before kickoff, name the attacker to keep high or choose the attacker and defender to make a legal change. Compare the same sending-off with a 4-4-1 rebuild or a 3-4-2 outlet. The watch can ask at the card, preserve the pending choice through reload and settle the actual result into the same career. The report shows a used order, stand-down or unavailable change. Extra time follows its own competition limits. Other types of conditional orders remain open. [Published game](https://douknowball.com/club-manager)
+
 ## December 1, 2026. Defensive corner assignments are live
 
 CM-15 now covers both taking a rehearsed corner and defending a named opposition flag. A manager can contest the second ball or keep a named outfielder upfield, then switch or clear the order while time is held. It can redirect existing shot opportunities without increasing their overall number. Only future deliveries change, including after an added-time reload. Full-time reports retain the taker, player, shot and any review. Training a full defensive scheme or assigning multiple blockers remains open. [Published game](https://douknowball.com/club-manager)
