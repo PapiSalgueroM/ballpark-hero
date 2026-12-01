@@ -13,6 +13,7 @@
  * is not a hypothetical, it is Round 260.
  */
 import type { ReactNode } from 'react';
+import { PublicFooterAd } from '@/components/ads/PublicFooterAd';
 import { Link, Navigate } from 'react-router-dom';
 import { GameNavbar } from '@/components/game/GameNavbar';
 import PageSeo from '@/components/seo/PageSeo';
@@ -141,6 +142,7 @@ const SportHub = ({ route }: { route: string }) => {
         />
         </div>
       </main>
+      <PublicFooterAd afterHubContent />
     </div>
   );
 };

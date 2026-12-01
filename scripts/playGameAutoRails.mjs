@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { chromium } from './lib/playwrightLoader.mjs';
+import { approachHubAd, footerClearance } from './lib/hubEndAdCheck.mjs';
 
 const base = new URL(process.env.BASE ?? 'http://127.0.0.1:4173');
 assert.equal(base.protocol, 'http:');
@@ -55,6 +56,7 @@ async function check(path, { width = 1280, advertising = true, expected = 1, gpc
       const attributes = await page.locator('script[src*="adsbygoogle.js"]').evaluate(el => ({ async: el.async, crossOrigin: el.crossOrigin }));
       assert.deepEqual(attributes, { async: true, crossOrigin: 'anonymous' }, path + ': standard publisher tag settings');
       await page.waitForTimeout(450);
+      await approachHubAd(page);
       const inventory = await page.waitForFunction(() => {
         const slots = document.querySelectorAll('[data-dukb-manual-ad] ins.adsbygoogle').length;
         return slots > 0 && slots === window.adsbygoogle?.length && {
@@ -78,8 +80,8 @@ async function check(path, { width = 1280, advertising = true, expected = 1, gpc
       const slot = page.locator('[data-public-footer-ad] ins.adsbygoogle[data-ad-slot="7540487748"]');
       await slot.waitFor({ state: 'visible' });
       assert.equal(await slot.count(), 1);
-      const box = await slot.boundingBox(), footer = await page.locator('footer').boundingBox();
-      assert(box && footer && box.y >= footer.y + footer.height + 149, path + ': footer safety gap');
+      const box = await slot.boundingBox();
+      assert(box && await footerClearance(page) >= 149, path + ': footer safety gap');
       assert(box.x >= 0 && box.x + box.width <= width, path + ': footer slot is within viewport');
     }
   } finally {

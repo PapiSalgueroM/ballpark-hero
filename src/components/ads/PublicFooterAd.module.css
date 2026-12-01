@@ -1,0 +1,29 @@
+.hubEnd {
+  --creative-height: 100px;
+}
+
+/* Match the filled height while the reader approaches, including the space above the creative. */
+.hubEnd[data-awaiting-viewport]::before {
+  display: block;
+  content: '';
+  height: var(--creative-height);
+}
+
+.hubEnd:not([data-awaiting-viewport]):empty {
+  display: none;
+}
+
+.hubEnd > [data-dukb-manual-ad] {
+  position: relative;
+}
+
+.hubEnd > [data-dukb-manual-ad] > span {
+  position: absolute;
+  bottom: calc(var(--creative-height) + 4px);
+}
+
+@media (min-width: 768px) {
+  .hubEnd {
+    --creative-height: 90px;
+  }
+}
