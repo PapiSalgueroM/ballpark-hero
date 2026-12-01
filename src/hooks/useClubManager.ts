@@ -1657,10 +1657,10 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
      made, from the latest state and through the engine's own pure function,
      so nothing about the in-page behaviour changes; the disk write just no
      longer depends on a render that may not happen. */
-  const markMinute = useCallback((minute: number) => {
+  const markMinute = useCallback((minute: number, plus?: number) => {
     const now = careerRef.current;
     if (!now) return;
-    const next = markLiveMinute(now, minute);
+    const next = markLiveMinute(now, minute, plus);
     if (next === now) return;
     careerRef.current = next;
     /* Round 928 review: the live clock of a page whose slot another tab has
@@ -1669,7 +1669,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
       const write = rollover.current ? persist : saveCareer;
       write(next);
     }
-    setCareer(prev => (prev ? markLiveMinute(prev, minute) : prev));
+    setCareer(prev => (prev ? markLiveMinute(prev, minute, plus) : prev));
   }, [holdsActiveSlot, persist]);
 
   /* ---------- Round 135: the microphone and the dressing room ---------- */

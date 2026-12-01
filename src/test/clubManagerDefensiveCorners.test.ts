@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  benchForHalftime, changeLive, defensiveCornerPlayers, liveStatsAt, playNextEntry, resumeMatch, startCareer, startSecondHalf,
+  benchForHalftime, changeLive, defensiveCornerPlayers, liveStatsAt, markLiveMinute, playNextEntry, resumeMatch,
+  savedLiveMinutePlus, startCareer, startExtraTime, startSecondHalf,
   type CareerState, type PlayEvent,
 } from '@/lib/clubManager';
 import { defendCorners } from '@/lib/clubManagerDefensiveCorners';
@@ -221,6 +222,50 @@ describe('competitive opposition corner assignments', () => {
       const after = seeded(911,() => startSecondHalf(JSON.parse(JSON.stringify(changed))))!;
       expect(sources(after.live!.h2Play!)).toHaveLength(0);
     }
+  });
+
+  it('saves the actual added minute and protects a reached 90+3 counter after a reload and stale edit', () => {
+    const h1 = first(fresh('Brentford'),72,{flag:'left',playerId:'p-igor-thiago',mode:'outlet'}).state;
+    const half = markLiveMinute(h1,45);
+    expect(half.live).not.toHaveProperty('minutePlus');
+    expect(savedLiveMinutePlus(half.live)).toBeUndefined();
+    const shown = markLiveMinute(half,45,0);
+    expect(savedLiveMinutePlus(JSON.parse(JSON.stringify(shown.live)))).toBe(0);
+    const firstBoard = markLiveMinute(shown,45,1);
+    expect(savedLiveMinutePlus(firstBoard.live)).toBe(1);
+    const second = seeded(204429183,() => startSecondHalf(firstBoard))!;
+    expect(second.live!.minute).toBe(46);
+    expect(second.live).not.toHaveProperty('minutePlus');
+    const saved = markLiveMinute(second,90,3);
+    const reloaded: CareerState = JSON.parse(JSON.stringify(saved));
+    const events = reloaded.live!.h2Play!;
+    const source = sources(events).find(e => e.minute===90 && e.plus===3 && e.who==='Savinho')!;
+    expect(source.defensiveCorner!.outcome).toBe('counter-shot');
+    expect(opportunities(events).filter(e=>e.defensiveCornerChance===source.defensiveCorner!.id)).toHaveLength(1);
+    expect(savedLiveMinutePlus(reloaded.live)).toBe(3);
+    for (const invalid of [-1,0.5,5,NaN]) {
+      expect(savedLiveMinutePlus({...reloaded.live!,minutePlus:invalid})).toBeUndefined();
+    }
+    expect(savedLiveMinutePlus({...reloaded.live!,minute:89})).toBeUndefined();
+    expect(markLiveMinute(reloaded,89)).toBe(reloaded);
+    expect(markLiveMinute(reloaded,90,0)).toBe(reloaded);
+    expect(savedLiveMinutePlus(markLiveMinute(reloaded,90,999).live)).toBe(4);
+    const off = changeLive(reloaded,90,{kind:'defensiveCorner',order:null},0)!;
+    expect(savedLiveMinutePlus(off.live)).toBe(3);
+    expect(off.live!.h2Play!.filter(e=>clock(e)<=9003)).toEqual(events.filter(e=>clock(e)<=9003));
+    const result = seeded(45,() => resumeMatch(off));
+    expect(result.report!.detail!.play!.filter(e=>e.kind==='shot' && e.defensiveCornerChance===source.defensiveCorner!.id)).toHaveLength(1);
+    expect(result.state.week).toBe(second.week+1);
+
+    // A tied final reaches a new period at the same base minute as the previous board.
+    const tied = structuredClone(reloaded);
+    tied.calendar[tied.week] = {...tied.calendar[tied.week],type:'uclKo',uclRound:'F'};
+    tied.uclDraw.F = tied.live!.opponent;
+    Object.assign(tied.live!,{myGoals:0,oppGoals:0,h2My:[],h2Opp:[]});
+    const extra = seeded(98,() => startExtraTime(tied))!;
+    expect(extra.live!.et).toEqual({from:90,to:120});
+    expect(extra.live).not.toHaveProperty('minutePlus');
+    expect(savedLiveMinutePlus(extra.live)).toBeUndefined();
   });
 
   it('settles two different decisions on the identical corner and restores an unspent future shot when the assignment ends', () => {

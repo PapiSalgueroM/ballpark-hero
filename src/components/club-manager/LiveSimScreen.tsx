@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { Pause, Play, FastForward, Users, ArrowLeft, ArrowLeftRight, Gauge, X } from 'lucide-react';
 import {
   FORMATIONS, MENTALITIES, slotPosition, pitchLineOf, resolveXI, extraTimeCall,
-  liveStatsAt, myOnPitchAt, oppOnPitchAt, benchFor, changeRoom, liveGoneIds,
+  liveStatsAt, myOnPitchAt, oppOnPitchAt, benchFor, changeRoom, liveGoneIds, savedLiveMinutePlus,
 } from '@/lib/clubManager';
 import { liveFeed, liveShapeAt, squadNumbers } from '@/lib/clubManagerLivePresentation';
 import { validShirtNumber } from '@/lib/clubManagerShirtNumbers';
@@ -152,7 +152,7 @@ interface LiveSimScreenProps {
   /** Round 504: tells the save where the clock stands (the interval, the
    *  page going hidden), so a reload resumes from there rather than from
    *  the last change. Never called on a tick. */
-  onMark: (minute: number) => void;
+  onMark: (minute: number, plus?: number) => void;
 }
 
 const SPEEDS = [0.5, 1, 2, 4] as const;
@@ -272,6 +272,8 @@ function initialStage(live: LiveMatch | null, report: MatchWeekReport | null): S
   const m = live.minute ?? 0;
   if (live.et && m >= live.et.from) return 'extra';
   if (live.h2Drawn && m >= 46) return 'second';
+  const added = savedLiveMinutePlus(live);
+  if (m === 45 && added !== undefined && added < (live.added?.h1 ?? 0)) return 'first';
   if (m >= 45) return 'interval';
   return 'first';
 }
@@ -634,7 +636,9 @@ export function LiveSimScreen({
   /* The clock and the stage come off the save, so a match closed at the 30th
      minute opens again at the 30th. No randomness in here. */
   const [stage, setStage] = useState<Stage>(() => initialStage(live, report));
-  const [clock, setClock] = useState<number>(() => (report ? report.detail?.et?.to ?? 90 : live?.minute ?? 0));
+  const [clock, setClock] = useState<number>(() => report ? report.detail?.et?.to ?? 90
+    : (live?.minute ?? 0) + (stage === 'interval' ? 0 : savedLiveMinutePlus(live) ?? 0));
+  const clockRef = useRef<{ minute: number; plus?: number }>({ minute: live?.minute ?? 0 });
   const openedAt = useRef(clock);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(2);
   const [paused, setPaused] = useState(false);
@@ -953,8 +957,9 @@ export function LiveSimScreen({
       clearAction();
       setPicking(null);
       setEventLine(null);
-      /* The save stands at the break now, so a reload opens the dressing room. */
-      onMark(45);
+      /* Mark the whole board so a reload at the break opens the dressing room. */
+      clockRef.current = board > 0 ? { minute: 45, plus: board } : { minute: 45 };
+      if (board > 0) onMark(45, board); else onMark(45);
     }
     if (stage === 'second' && clock >= stageStop && !finishedRef.current) {
       /* Round 670: the engine says whether a level decider goes on, and the
@@ -1000,20 +1005,23 @@ export function LiveSimScreen({
       onSecondHalf();
     }
     // settledReviews and stopped are here for the whistle that waited: it goes when the review that held it is over.
-  }, [clock, stage, stageStop, askedAt90, liveNow, career, onSecondHalf, onStartExtraTime, onMark, settledReviews, stopped]);
+  }, [clock, stage, stageStop, board, askedAt90, liveNow, career, onSecondHalf, onStartExtraTime, onMark, settledReviews, stopped]);
 
   /* Where the clock stands goes to the save when the page is hidden or
      leaves (a tab switch, the app going to the background, a reload), never
      on a tick: every career write is a localStorage write. The ref keeps the
      listener off the clock's own dependency list. */
-  const clockRef = useRef(clock);
-  /* Round 781: capped at the period's last minute, so a save hidden at 90+2
-     stands at 90 and resumes through its board, and the save's own clock
-     stays in minutes the engine knows. */
-  useEffect(() => { clockRef.current = Math.min(stageEnd, clock); }, [clock, stageEnd]);
+  useEffect(() => {
+    const whole = Math.floor(clock), minute = Math.min(stageEnd, whole);
+    clockRef.current = running && minute === stageEnd && board > 0
+      ? { minute, plus: Math.min(board, whole - stageEnd) } : { minute };
+  }, [clock, stageEnd, running, board]);
   useEffect(() => {
     if (!running || finished || !live) return;
-    const mark = () => onMark(Math.floor(clockRef.current));
+    const mark = () => {
+      const { minute, plus } = clockRef.current;
+      if (plus === undefined) onMark(minute); else onMark(minute, plus);
+    };
     const onVisibility = () => { if (document.visibilityState === 'hidden') mark(); };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', mark);
@@ -1044,7 +1052,8 @@ export function LiveSimScreen({
   });
   useEffect(() => () => {
     if (runningRef.current && !finishedRef.current && liveRef.current) {
-      onMarkRef.current(Math.floor(clockRef.current));
+      const { minute, plus } = clockRef.current;
+      if (plus === undefined) onMarkRef.current(minute); else onMarkRef.current(minute, plus);
     }
   }, []);
 

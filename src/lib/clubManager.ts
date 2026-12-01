@@ -3900,6 +3900,8 @@ export interface LiveMatch {
   /** The clock the match stands at: the last minute the manager acted at,
    *  or the restart. The viewer resumes a paused save from here. */
   minute?: number;
+  /** Offset into the active period's board. Zero means its first instant. */
+  minutePlus?: number;
   /** The formation the eleven kicked off in, so a paused match keeps its
    *  shape whatever the tactics tab is set to in the meantime. */
   formationIndex?: number;
@@ -20011,6 +20013,7 @@ function drawSecondHalf(state: CareerState, entry: CalendarEntry, live: LiveMatc
   drawSegment(state, live, fx, 2, 45, 90, lamMine, lamOpp);
   live.possH2 = possessionOf(lamMine, lamOpp, live.possNoise?.[1], possShiftOf(live, 2));
   live.h2Drawn = true;
+  delete live.minutePlus;
 }
 
 /** Score on the night at a second-half checkpoint, including the whole first half. */
@@ -20208,6 +20211,7 @@ function drawExtraTime(state: CareerState, entry: CalendarEntry, live: LiveMatch
   const from = 90;
   const to = from + ET_MINUTES;
   live.et = { from, to };
+  delete live.minutePlus;
   const before = live.h2Segs ?? [{ from: 45, to: 90, lamMine: live.lam2Mine ?? lamMine, lamOpp: live.lam2Opp ?? lamOpp }];
   live.h2Segs = [...before, { from, to, lamMine, lamOpp }];
   ({ lamMine: live.lam2Mine, lamOpp: live.lam2Opp } = effectiveLambdas(live.h2Segs));
@@ -23760,16 +23764,49 @@ export function liveGoneIds(
   return gone;
 }
 
-/** Round 504: the clock only ever moves forward, and this is how the
- *  viewer tells the save where it stands (the interval, a pause) so a
- *  reload picks the match up there rather than at kick off. */
-export function markLiveMinute(career: CareerState, minute: number): CareerState {
+function liveBoardPeriod(live: LiveMatch, minute: number) {
+  if (live.et) return minute === live.et.to ? 'et' : null;
+  if (live.h2Drawn) return minute === 90 ? 'h2' : null;
+  return minute === 45 ? 'h1' : null;
+}
+
+function boardOffset(live: LiveMatch, minute: number, plus?: number): number | undefined {
+  const period = liveBoardPeriod(live, minute);
+  const board = period && live.added?.[period];
+  if (typeof board !== 'number' || !Number.isSafeInteger(board) || board < 1
+    || typeof plus !== 'number' || !Number.isFinite(plus) || plus < 0) return undefined;
+  return Math.min(Math.floor(plus), board);
+}
+
+export function savedLiveMinutePlus(live: LiveMatch | null | undefined): number | undefined {
+  if (!live || live.minute === undefined || typeof live.minutePlus !== 'number') return undefined;
+  return boardOffset(live, live.minute, live.minutePlus) === live.minutePlus ? live.minutePlus : undefined;
+}
+
+/** Earlier marks and edits cannot reopen an incident already reached on this board. */
+function nextLivePlus(live: LiveMatch, minute: number, plus?: number): number | undefined {
+  const saved = minute === live.minute ? savedLiveMinutePlus(live) : undefined;
+  const requested = boardOffset(live, minute, plus);
+  return requested === undefined ? saved : Math.max(saved ?? 0, requested);
+}
+
+function writeLiveMinute(live: LiveMatch, minute: number, plus?: number): void {
+  live.minute = minute;
+  if (plus === undefined) delete live.minutePlus;
+  else live.minutePlus = plus;
+}
+
+/** Store the reached clock when the viewer leaves or pauses. */
+export function markLiveMinute(career: CareerState, minute: number, plus?: number): CareerState {
   const live = career.live;
   if (!live || !livePositionsValid(live) || !Number.isFinite(minute)) return career;
   const m = Math.floor(Math.max(0, Math.min(live.et ? live.et.to : 90, minute)));
-  if (m <= (live.minute ?? 0)) return career;
+  const previous = live.minute ?? 0;
+  if (m < previous) return career;
+  const offset = nextLivePlus(live, m, Math.floor(minute) === m ? plus : undefined);
+  if (m === previous && offset === savedLiveMinutePlus(live)) return career;
   const state: CareerState = JSON.parse(JSON.stringify(career));
-  if (state.live) state.live.minute = m;
+  writeLiveMinute(state.live!, m, offset);
   return state;
 }
 
@@ -23960,18 +23997,15 @@ export function changeLive(
   /* Round 781: which board the clock stands in, if any, and how far into it.
      Only a change made at the period's last minute has one, and never past
      the board the period drew; a match drawn before this round has none. */
-  const period: 'h1' | 'h2' | 'et' | null = m === 45 && !live.h2Drawn ? 'h1'
-    : m === 90 && live.h2Drawn && !live.et ? 'h2'
-      : live.et && m === live.et.to ? 'et' : null;
-  const boardNow = period ? live.added?.[period] ?? 0 : 0;
-  const p = boardNow > 0 && Math.floor(minute) === m && plus !== undefined && Number.isFinite(plus) && plus > 0
-    ? Math.min(Math.floor(plus), boardNow) : 0;
+  const period = liveBoardPeriod(live, m);
+  const offset = nextLivePlus(live, m, Math.floor(minute) === m ? plus : undefined);
+  const p = offset ?? 0;
   /* Round 1331: the match's own rule. Under five in three, a change in play that opens a new stoppage
      needs one left; a change at a break, or at a stoppage already used, does not. */
   // Recording is observational. Changing the watch must never redraw a committed half or disturb its random stream.
   if (change.kind === 'analystWatch') {
     if (!tacticsImpl()?.setAnalyst(state,live,change.mode,{minute:m,...plusOf({plus:p})})) return null;
-    live.minute=m;
+    writeLiveMinute(live, m, offset);
     return state;
   }
   const rule = change.kind === 'sub' ? matchRuleOf(state) : null;
@@ -23991,7 +24025,7 @@ export function changeLive(
       live.defensiveCornerUsed = true;
     }
     if (!replanDefensiveCorners(state,live,m,p)) return null;
-    live.minute = m;
+    writeLiveMinute(live, m, offset);
     return state;
   } else if (change.kind === 'sub') {
     if (live.subsUsed >= rule!.subs) return null;
@@ -24057,7 +24091,7 @@ export function changeLive(
   if (live.phaseOrder && ['sub','shape','formation'].includes(change.kind)) {
     tacticsImpl()?.recordPhase(state, live, { minute: m, ...plusOf({ plus: p }) });
   }
-  live.minute = m;
+  writeLiveMinute(live, m, offset);
   const entry = state.calendar[live.week];
   if (entry && m < 45) recutFirstHalf(state, entry, live, m);
   /* Round 781: a change in a board redraws the rest of that board. */
@@ -24220,10 +24254,10 @@ export function coachQuickMatch(career: CareerState, order?: BenchOrder): Career
   let state: CareerState = JSON.parse(JSON.stringify(career));
   const entry = state.calendar[state.live!.week];
   const savedMinute = state.live!.minute ?? 46;
-  // A saved base minute has no board position, so keep that whole board.
-  const savedBoard = savedMinute === 45 ? state.live!.added?.h1 ?? 0
+  // Older saves carried only the base minute and kept that whole board.
+  const savedBoard = savedLiveMinutePlus(state.live) ?? (savedMinute === 45 ? state.live!.added?.h1 ?? 0
     : savedMinute === 90 ? state.live!.added?.h2 ?? 0
-      : savedMinute === state.live!.et?.to ? state.live!.added?.et ?? 0 : 0;
+      : savedMinute === state.live!.et?.to ? state.live!.added?.et ?? 0 : 0);
   const handled = new Set<string>();
   /* Release AL: how a bench man fits the place the man coming off holds.
      benchFor puts every out of position man in one tier, and a reserve keeper

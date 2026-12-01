@@ -97,8 +97,12 @@ export function defendCorners(order: DefensiveCornerOrder, play: PlayEvent[], ea
     record.outcome = counter ? 'counter-shot' : 'second-shot';
     record.finisher = finisher;
     if (generated) record.finisherGenerated = true;
-    const xg = Math.min(0.24, Math.max(0.06, chance.xg ?? 0.1));
-    const finish = roll(), goal = finish < xg;
+    // With cover in place, their surviving shot keeps the ordinary save or miss it replaced.
+    const coveredShot = contest && !counter;
+    const xg = coveredShot ? chance.xg ?? 0.1 : Math.min(0.24, Math.max(0.06, chance.xg ?? 0.1));
+    const finish = roll();
+    const goal = !coveredShot && finish < xg;
+    const on = coveredShot ? chance.on : goal || finish < xg + 0.28;
     const line = { minute: corner.minute, name: finisher, defensiveCornerChance: id };
     if (goal && reviewGoals) {
       const review = settleGoalReviews([line], side, id);
@@ -109,7 +113,7 @@ export function defendCorners(order: DefensiveCornerOrder, play: PlayEvent[], ea
       if (counter) mine.push({ ...line, id: runner!.id });
       else theirs.push({ ...line, ...(generated ? { gen: true as const } : {}) });
     }
-    play.push({ minute: corner.minute, who: finisher, side, kind: 'shot', xg, on: goal || finish < xg + 0.28,
+    play.push({ minute: corner.minute, who: finisher, side, kind: 'shot', xg, on,
       defensiveCornerChance: id, ...(goal ? { goal: true } : {}), ...(generated ? { whoGenerated: true as const } : {}) });
   }
   return { mine, theirs };
