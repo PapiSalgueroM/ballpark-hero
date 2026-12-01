@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  championsLeagueScorerRace, engineRegistrations, finishSeason, loadCareer, playNextEntry, REAL_LEAGUES,
+  championsLeagueScorerRace, completedChampionsLeagueScorerAward, engineRegistrations, evalWorldUcl, finishSeason, loadCareer, playNextEntry, REAL_LEAGUES,
   restoreEngineRegistrations, resumeMatch, saveCareer, startCareer, startNextSeason, uclHolderOf, worldRosterFor,
+  worldUclNightsDone,
   type CareerState, type MatchWeekReport,
 } from './clubManager';
 import { joinClubNow } from './clubManagerCalendar';
 import { ensureEraRosters } from './clubManagerEras';
+import { turnOnNoSack } from './clubManagerStart';
 import { UCL_GROUP_LEDGER } from './clubManagerUclGroups';
 import { serializeParkedCareer } from './clubManagerParkedSave';
 import { recordWorldRosterTransfer, worldRosterOwner } from './clubManagerWorldRoster';
@@ -89,6 +91,37 @@ function scoreOnly(state: CareerState): CareerState {
   const older = JSON.parse(JSON.stringify(state)) as CareerState;
   delete older.uclScorers;
   return older;
+}
+
+function withoutWatchedScorers(state: CareerState): CareerState {
+  const older = JSON.parse(JSON.stringify(state)) as CareerState;
+  delete older.worldComps?.ucl?.scorers;
+  return older;
+}
+
+function watchedComparisonState(state: CareerState): CareerState {
+  const copy = withoutWatchedScorers(state);
+  // These two sequences belong to the running module, so interleaving two careers changes only their ordinals.
+  for (const [index, message] of copy.inbox.entries()) {
+    message.id = message.id.replace(/^(msg-\d+-\d+)-\d+$/, (_id, prefix) => prefix + '-' + index);
+  }
+  const question = copy.press?.pending;
+  if (question) question.id = question.id.replace(/^(pq-\d+-\d+)-\d+$/, '$1-0');
+  return copy;
+}
+
+function expectWatchedScorersReconciled(state: CareerState, nights: number, matches: number) {
+  const played = evalWorldUcl(state)!;
+  expect(played.nightsDone).toBe(nights);
+  const settled = played.nights.slice(0, nights).flatMap(night => night.fixtures);
+  expect(settled).toHaveLength(matches);
+  expect(settled.every(fixture => Number.isInteger(fixture.hg) && Number.isInteger(fixture.ag))).toBe(true);
+  const goals = settled.reduce((total, fixture) => total + fixture.hg! + fixture.ag!, 0);
+  const ledger = state.worldComps?.ucl?.scorers;
+  expect(ledger).toMatchObject({ v: 1, nights });
+  expect(ledger!.players.reduce((total, row) => total + row[3], ledger!.ownGoals + ledger!.unresolved)).toBe(goals);
+  expect(ledger!.players.every(([, , club]) => club !== state.clubName)).toBe(true);
+  expect(ledger!.players.length).toBeGreaterThan(0);
 }
 
 function decisiveMadridFinal() {
@@ -190,14 +223,14 @@ describe('Owned Champions League scorer settlement', () => {
     expect(championsLeagueScorerRace(resumed.state)).toMatchObject({ status: 'unavailable', leaders: [] });
   });
 
-  it('reopens an old watched draw without opening an owned scorer ledger', () => {
+  it('reopens an old watched draw without opening a scorer ledger', () => {
     const observer = tape(BRUGGE, () => startCareer('Everton')).value;
     expect(observer.uclGroup).toBeNull();
     expect(observer.worldComps?.ucl?.clubs).toHaveLength(36);
     const legacy = playTo(observer, BRUGGE, 3).state;
     delete legacy.worldComps!.ucl;
     const reopened = loadCareer(JSON.stringify(legacy))!;
-    expect(reopened.worldComps?.ucl).toEqual(observer.worldComps?.ucl);
+    expect(reopened.worldComps?.ucl).toEqual(withoutWatchedScorers(observer).worldComps?.ucl);
 
     const skipped = next(reopened, BRUGGE).value.state;
     expect(skipped.uclGroup).toBeNull();
@@ -205,6 +238,91 @@ describe('Owned Champions League scorer settlement', () => {
     expect(skipped.uclScorers).toBeUndefined();
     expect(championsLeagueScorerRace(skipped)).toMatchObject({ status: 'unavailable', leaders: [] });
   });
+
+  it('records a new Chelsea spectator edition from its first night without changing the football', () => {
+    // Adjacent to the existing 0x1503a spectator replay, with a settled winner despite two unresolved goals.
+    const seed = 0x1503b;
+    const quick = { skipHalftime: true, noCoach: true };
+    let tracked = turnOnNoSack(tape(seed, () => startCareer('Chelsea')).value)!;
+    expect(tracked.uclGroup).toBeNull();
+    expect(tracked.worldComps?.ucl?.clubs).toHaveLength(36);
+    expect(tracked.worldComps?.ucl?.me).toBeUndefined();
+    expect(tracked.worldComps?.ucl?.scorers).toMatchObject({ v: 1, nights: 0, players: [] });
+    expect(championsLeagueScorerRace(tracked).status).toBe('ahead');
+    let scoreOnlySave = withoutWatchedScorers(tracked);
+    let first = false, loaded = false;
+    for (let index = 0; tracked.week < tracked.calendar.length && index < 160; index++) {
+      const nextSeed = seed + index + 1;
+      const scored = tape(nextSeed, () => playNextEntry(tracked, quick));
+      const legacy = tape(nextSeed, () => playNextEntry(scoreOnlySave, quick));
+      expect(scored.draws).toEqual(legacy.draws);
+      expect(scored.value.report).toEqual(legacy.value.report);
+      tracked = scored.value.state;
+      scoreOnlySave = legacy.value.state;
+      expect(tracked.week).toBe(scoreOnlySave.week);
+      const nights = worldUclNightsDone(tracked);
+      if (nights === 1 && !first) {
+        expectWatchedScorersReconciled(tracked, 1, 18);
+        first = true;
+      }
+      if (nights === 4 && !loaded) {
+        expectWatchedScorersReconciled(tracked, 4, 72);
+        expect(championsLeagueScorerRace(tracked)).toMatchObject({ status: 'racing', leaders: [] });
+        const beforeRead = JSON.stringify(tracked.worldComps!.ucl!.scorers);
+        expect(championsLeagueScorerRace(tracked)).toEqual(championsLeagueScorerRace(tracked));
+        expect(JSON.stringify(tracked.worldComps!.ucl!.scorers)).toBe(beforeRead);
+        expect(evalWorldUcl(tracked)).toEqual(evalWorldUcl(scoreOnlySave));
+        expect(watchedComparisonState(tracked)).toEqual(watchedComparisonState(scoreOnlySave));
+        expect(saveCareer(tracked)).toBe(true);
+        tracked = loadCareer()!;
+        scoreOnlySave = loadCareer(JSON.stringify(scoreOnlySave))!;
+        expect(JSON.stringify(tracked.worldComps!.ucl!.scorers)).toBe(beforeRead);
+        expect(scoreOnlySave.worldComps?.ucl?.scorers).toBeUndefined();
+        loaded = true;
+      }
+    }
+
+    expect(first && loaded).toBe(true);
+    expect(tracked.week).toBe(tracked.calendar.length);
+    expectWatchedScorersReconciled(tracked, 17, 189);
+    expect(evalWorldUcl(tracked)).toEqual(evalWorldUcl(scoreOnlySave));
+    expect(evalWorldUcl(tracked)).toMatchObject({ done: true, winner: 'Real Madrid', runnerUp: 'Manchester City' });
+    expect(watchedComparisonState(tracked)).toEqual(watchedComparisonState(scoreOnlySave));
+    expect(scoreOnlySave.worldComps?.ucl?.scorers).toBeUndefined();
+    expect(championsLeagueScorerRace(scoreOnlySave)).toMatchObject({ status: 'unavailable', leaders: [] });
+    expect(completedChampionsLeagueScorerAward(scoreOnlySave)).toBeUndefined();
+    expect(tape(seed + 100, () => finishSeason(scoreOnlySave)).value.summary.uclScorerAward).toBeUndefined();
+
+    const award = [{ name: 'Lautaro Martínez', club: 'Inter Milan', goals: 16 }];
+    expect(championsLeagueScorerRace(tracked)).toMatchObject({ status: 'winner', unresolved: 2, leaders: award });
+    expect(completedChampionsLeagueScorerAward(tracked)).toEqual(award);
+    const reviewed = tape(seed + 100, () => finishSeason(tracked)).value;
+    expect(reviewed.summary.uclScorerAward).toEqual(award);
+    expect(reviewed.state.history.filter(row => row.season === tracked.season && row.uclScorerAward))
+      .toMatchObject([{ club: 'Chelsea', uclScorerAward: award }]);
+    const directRollover = tape(seed + 101, () => startNextSeason(tracked)).value;
+    const archived = directRollover.unreviewedUclScorerAwards?.filter(row => row.season === tracked.season) ?? [];
+    expect(archived).toEqual([{ season: tracked.season, club: 'Chelsea', winners: award }]);
+    if (directRollover.worldComps?.ucl) {
+      expect(directRollover.worldComps.ucl).toMatchObject({
+        s: directRollover.season, scorers: { v: 1, nights: 0, players: [] },
+      });
+    }
+
+    // Preserve the real competition goal totals while making the same leading player's credit uncertain.
+    const uncertain = JSON.parse(JSON.stringify(tracked)) as CareerState;
+    const tally = uncertain.worldComps!.ucl!.scorers!;
+    const top = tally.players.find(([, name, club]) => name === award[0].name && club === award[0].club)!;
+    const disputed = top[3] - 1;
+    top[3] -= disputed;
+    tally.unresolved += disputed;
+    expectWatchedScorersReconciled(uncertain, 17, 189);
+    expect(championsLeagueScorerRace(uncertain)).toMatchObject({ status: 'undecided', leaders: [] });
+    expect(completedChampionsLeagueScorerAward(uncertain)).toBeUndefined();
+    expect(tape(seed + 100, () => finishSeason(uncertain)).value.summary.uclScorerAward).toBeUndefined();
+    tally.unresolved++;
+    expect(championsLeagueScorerRace(uncertain)).toMatchObject({ status: 'unavailable', rows: [], leaders: [] });
+  }, 30000);
 
   it('settles all 109 matches after Club Brugge leaves at the group stage', () => {
     const brugge = tape(BRUGGE, () => startCareer('Club Brugge')).value;
