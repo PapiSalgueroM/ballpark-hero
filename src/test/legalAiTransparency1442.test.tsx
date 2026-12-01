@@ -30,7 +30,8 @@ describe('legal and story transparency', () => {
     expect(within(section).getByText('Global Privacy Control')).toBeVisible();
     expect(within(section).getByText(/turn Google Analytics on or off separately in Cookie choices/)).toBeVisible();
     expect(within(section).getByText(/180 days/)).toBeVisible();
-    expect(screen.getByText(/If you opt in, Google Analytics 4 receives the public page address and title/)).toBeVisible();
+    expect(screen.getByText(/When it is on, Google Analytics 4 receives the public page address and title/)).toBeVisible();
+    expect(within(section).getByText(/With no saved analytics choice, Google Analytics starts on when we confirm a US visit/)).toBeVisible();
     expect(screen.getByText(/permanently delete your account and the data linked to it within 30 days/)).toBeVisible();
     expect(screen.getByText(/we will respond within 30 days/)).toBeVisible();
     expect(screen.getByText(/we answer within 30 days/i)).toBeVisible();

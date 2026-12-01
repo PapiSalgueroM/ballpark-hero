@@ -15,6 +15,7 @@ export interface ConsentPreferences {
   analytics: boolean;
   updatedAt: number;
   advertisingConfirmedAt?: number;
+  useAnalyticsDefault?: true;
 }
 export interface ConsentPurposes { advertising: boolean; analytics: boolean }
 let pendingWithdrawal: ConsentPurposes = { advertising: false, analytics: false };
@@ -41,7 +42,8 @@ function storedPreferences(raw: string | null, now = Date.now()): ConsentPrefere
     const at = value.advertisingConfirmedAt;
     return { version: 2, advertising: value.advertising,
       analytics: value.analytics && value.analyticsOptIn === 1 && now - value.updatedAt < CONSENT_MAX_AGE_MS,
-      updatedAt: value.updatedAt, ...(Number.isFinite(at) && at >= 0 && at <= now && { advertisingConfirmedAt: at }) };
+      updatedAt: value.updatedAt, ...(Number.isFinite(at) && at >= 0 && at <= now && { advertisingConfirmedAt: at }),
+      ...(value.useAnalyticsDefault === true && !value.analytics && value.analyticsOptIn === undefined && { useAnalyticsDefault: true as const }) };
   } catch { return null; }
 }
 
@@ -51,12 +53,15 @@ function currentAdChoice(value: ConsentPreferences, now: number): boolean {
     : now - (value.advertisingConfirmedAt ?? value.updatedAt) < CONSENT_MAX_AGE_MS;
 }
 
-export function parseConsentPreferences(raw: string | null, now = Date.now()): ConsentPreferences | null {
-  const value = storedPreferences(raw, now);
+function currentPreferences(value: ConsentPreferences | null, now: number): ConsentPreferences | null {
   if (!value) return null;
   const current = currentAdChoice(value, now);
   if (!current && now - value.updatedAt >= CONSENT_MAX_AGE_MS) return null;
   return { ...value, advertising: value.advertising && current };
+}
+
+export function parseConsentPreferences(raw: string | null, now = Date.now()): ConsentPreferences | null {
+  return currentPreferences(storedPreferences(raw, now), now);
 }
 
 export function readConsentPreferences(): ConsentPreferences | null {
@@ -72,7 +77,7 @@ export function isGlobalPrivacyControlEnabled(): boolean {
 export function needsAdvertisingRegion(): boolean {
   if (isGlobalPrivacyControlEnabled() || safeLocalStorage.getItem('cookie-consent') === 'essential') return false;
   const saved = storedPreferences(safeLocalStorage.getItem(CONSENT_KEY));
-  return !saved || saved.advertising || !currentAdChoice(saved, Date.now());
+  return !saved || saved.advertising || saved.useAnalyticsDefault === true || !currentAdChoice(saved, Date.now());
 }
 
 export function mayUseRegionalDefault(): boolean {
@@ -80,6 +85,17 @@ export function mayUseRegionalDefault(): boolean {
   const raw = safeLocalStorage.getItem(CONSENT_KEY);
   const legacy = safeLocalStorage.getItem('cookie-consent');
   return (legacy === null || legacy === 'accepted') && (raw === null || storedPreferences(raw)?.advertising === true);
+}
+
+function analyticsUndecided(raw: string | null, stored: ConsentPreferences | null, legacy = safeLocalStorage.getItem('cookie-consent')): boolean {
+  return (raw === null || stored?.useAnalyticsDefault === true) &&
+    legacy === null && getStorageTrouble() === null;
+}
+
+// A pending country check must neither start GA nor erase a returning visitor's cookie.
+export function mayUseRegionalAnalyticsDefault(): boolean {
+  const raw = safeLocalStorage.getItem(CONSENT_KEY);
+  return !pendingWithdrawal.analytics && !isGlobalPrivacyControlEnabled() && analyticsUndecided(raw, storedPreferences(raw));
 }
 
 export function consentPrompt(): 'choices' | 'renew' | null {
@@ -93,10 +109,11 @@ export function consentPrompt(): 'choices' | 'renew' | null {
 
 export function getEffectiveConsent(): ConsentPurposes {
   const raw = safeLocalStorage.getItem(CONSENT_KEY);
-  const value = parseConsentPreferences(raw);
+  const stored = storedPreferences(raw);
+  const value = currentPreferences(stored, Date.now());
   const legacy = safeLocalStorage.getItem('cookie-consent');
   const gpc = isGlobalPrivacyControlEnabled();
-  const regionalAnalytics = hasRegionalAnalyticsDefault() && raw === null && legacy === null && getStorageTrouble() === null;
+  const regionalAnalytics = hasRegionalAnalyticsDefault() && analyticsUndecided(raw, stored, legacy);
   return {
     advertising: !pendingWithdrawal.advertising && !gpc && legacy !== 'essential' && (value?.advertising === true || (hasRegionalAdDefault() && mayUseRegionalDefault())),
     analytics: !pendingWithdrawal.analytics && !gpc && legacy !== 'essential' && ANALYTICS_READY && (value?.analytics === true || regionalAnalytics),
@@ -113,13 +130,14 @@ export function migrateConsentPreferences(): 'accepted' | 'essential' | null {
   return legacy === 'accepted' || legacy === 'essential' ? legacy : null;
 }
 
-function writeConsentPreferences(purposes: ConsentPurposes, analyticsUpdatedAt = Date.now()): ConsentPreferences {
+function writeConsentPreferences(purposes: ConsentPurposes, analyticsUpdatedAt = Date.now(), keepRegionalAnalytics = false): ConsentPreferences {
   const next: ConsentPreferences = {
     version: 2,
     advertising: !pendingWithdrawal.advertising && purposes.advertising && !isGlobalPrivacyControlEnabled(),
     analytics: !pendingWithdrawal.analytics && !isGlobalPrivacyControlEnabled() && ANALYTICS_READY && purposes.analytics,
     updatedAt: analyticsUpdatedAt,
     advertisingConfirmedAt: Date.now(),
+    ...(keepRegionalAnalytics && !pendingWithdrawal.analytics && !isGlobalPrivacyControlEnabled() && { useAnalyticsDefault: true as const }),
   };
   // Removing the previous choice first frees space and prevents a durable old
   // grant surviving a replacement refused by a full store. The existing seam
@@ -137,8 +155,11 @@ export function saveConsentPreferences(purposes: ConsentPurposes): ConsentPrefer
 }
 
 export function saveAdvertisingChoice(advertising: boolean): void {
-  const previous = storedPreferences(safeLocalStorage.getItem(CONSENT_KEY));
-  writeConsentPreferences({ advertising, analytics: previous?.analytics ?? false }, previous?.updatedAt);
+  const raw = safeLocalStorage.getItem(CONSENT_KEY);
+  const previous = storedPreferences(raw);
+  // An advertising-only edit cannot turn a preselected US default into a worldwide grant.
+  const keepRegionalAnalytics = analyticsUndecided(raw, previous);
+  writeConsentPreferences({ advertising, analytics: previous?.analytics ?? false }, previous?.updatedAt, keepRegionalAnalytics);
   window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));
 }
 
@@ -173,7 +194,7 @@ export function canReloadAfterWithdrawal(revoked: ConsentPurposes): boolean {
     if (revoked.advertising && hasRegionalAdDefault() && !isGlobalPrivacyControlEnabled() &&
       (raw === null || storedPreferences(raw)?.advertising)) return false;
     if (revoked.analytics && hasRegionalAnalyticsDefault() && !isGlobalPrivacyControlEnabled() &&
-      raw === null && window.localStorage.getItem('cookie-consent') === null) return false;
+      (raw === null || storedPreferences(raw)?.useAnalyticsDefault === true) && window.localStorage.getItem('cookie-consent') === null) return false;
     return !durable || ((!revoked.advertising || !durable.advertising)
       && (!revoked.analytics || !ANALYTICS_READY || !durable.analytics));
   } catch { return false; }

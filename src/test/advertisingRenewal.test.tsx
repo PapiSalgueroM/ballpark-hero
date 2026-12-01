@@ -26,10 +26,13 @@ afterEach(() => {
   document.head.querySelectorAll('script,link[rel="canonical"]').forEach(node => node.remove());
   for (const name of ['gtag', 'dataLayer', 'dukbGaLayer', 'adsbygoogle']) Reflect.deleteProperty(window, name);
 });
-async function mount(country: string, saved?: ReturnType<typeof choice> | 'accepted' | 'essential') {
+type PendingTrace = { resolve?: (response: Response) => void };
+async function mount(country: string, saved?: ReturnType<typeof choice> | 'accepted' | 'essential', pending?: PendingTrace) {
   if (typeof saved === 'string') localStorage.setItem('cookie-consent', saved);
   else if (saved) localStorage.setItem(key, JSON.stringify(saved));
-  vi.stubGlobal('fetch', vi.fn(async () => new Response('h=douknowball.com\nloc=' + country + '\n', { headers: { 'Content-Type': 'text/plain' } })));
+  vi.stubGlobal('fetch', vi.fn(async () => pending
+    ? new Promise<Response>(resolve => { pending.resolve = resolve; })
+    : new Response('h=douknowball.com\nloc=' + country + '\n', { headers: { 'Content-Type': 'text/plain' } })));
   const { CookieConsent } = await import('@/components/CookieConsent');
   const { PublicFooterAd } = await import('@/components/ads/PublicFooterAd');
   const preferences = await import('@/lib/consentPreferences');
@@ -111,29 +114,29 @@ it('rejects a future ad timestamp while preserving independently granted analyti
 });
 it.each([
   [choice(true, false, 179, 29), true], [choice(false, true, 179), false],
-] as const)('skips the country lookup while an existing decision settles advertising everywhere', async (saved, allowed) => {
+] as const)('resolves the country for a saved ad grant and skips it for a settled ad refusal', async (saved, allowed) => {
   const consent = await mount('US', saved);
-  expect(fetch).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledTimes(allowed ? 1 : 0);
   expect(consent.getEffectiveConsent().advertising).toBe(allowed);
   expect(screen.queryByRole('region', { name: 'Cookie choices' })).toBeNull();
   expect(document.querySelectorAll(ad)).toHaveLength(allowed ? 1 : 0);
 });
 it('keeps an open game and the same publisher when a current ad grant expires outside the opt-in area', async () => {
-  const consent = await mount('US', choice(true, true, 29, 29));
+  const pending: PendingTrace = {};
+  const consent = await mount('US', choice(true, true, 29, 29), pending);
   const tag = document.querySelector(ad);
   const analyticsTag = document.querySelector(ga);
   const queue = Reflect.get(window, 'adsbygoogle');
   const { holdPendingSave } = await import('@/lib/safeStorage');
   const release = holdPendingSave(() => false);
   try {
-    let answer!: (response: Response) => void;
-    vi.mocked(fetch).mockImplementation(() => new Promise(resolve => { answer = resolve; }));
     vi.setSystemTime(now + day);
     act(() => window.dispatchEvent(new Event('focus')));
     expect(consent.getEffectiveConsent().advertising).toBe(false);
     expect(consent.getEffectiveConsent().analytics).toBe(true);
     expect(queue.pauseAdRequests).toBe(1);
-    await act(async () => { answer(new Response('h=douknowball.com\nloc=US\n', { headers: { 'Content-Type': 'text/plain' } })); });
+    expect(pending.resolve).toBeTypeOf('function');
+    await act(async () => { pending.resolve!(new Response('h=douknowball.com\nloc=US\n', { headers: { 'Content-Type': 'text/plain' } })); });
     expect(consent.getEffectiveConsent().advertising).toBe(true);
     expect(queue.pauseAdRequests).toBe(0);
     expect(document.querySelector(ad)).toBe(tag);
@@ -142,13 +145,12 @@ it('keeps an open game and the same publisher when a current ad grant expires ou
   } finally { release(); }
 });
 it.each(['protected region', 'withdrawal while waiting'] as const)('never resumes a paused publisher after %s', async reason => {
-  const consent = await mount('DE', choice(true, true, 29, 29));
+  const pending: PendingTrace = {};
+  const consent = await mount('DE', choice(true, true, 29, 29), pending);
   const queue = Reflect.get(window, 'adsbygoogle');
   const { holdPendingSave } = await import('@/lib/safeStorage');
   const release = holdPendingSave(() => false);
   try {
-    let answer!: (response: Response) => void;
-    vi.mocked(fetch).mockImplementation(() => new Promise(resolve => { answer = resolve; }));
     vi.setSystemTime(now + day);
     act(() => window.dispatchEvent(new Event('focus')));
     expect(queue.pauseAdRequests).toBe(1);
@@ -158,7 +160,8 @@ it.each(['protected region', 'withdrawal while waiting'] as const)('never resume
       act(() => window.dispatchEvent(new StorageEvent('storage', { key, newValue: raw })));
     }
     const country = reason === 'protected region' ? 'DE' : 'US';
-    await act(async () => { answer(new Response('h=douknowball.com\nloc=' + country, { headers: { 'Content-Type': 'text/plain' } })); });
+    expect(pending.resolve).toBeTypeOf('function');
+    await act(async () => { pending.resolve!(new Response('h=douknowball.com\nloc=' + country, { headers: { 'Content-Type': 'text/plain' } })); });
     expect(consent.getEffectiveConsent()).toEqual({ advertising: false, analytics: true });
     expect(queue.pauseAdRequests).toBe(1);
     expect(document.querySelector(ad)).toBeNull();

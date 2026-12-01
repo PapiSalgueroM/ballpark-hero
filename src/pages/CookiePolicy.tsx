@@ -2,6 +2,7 @@ import { ANALYTICS_READY, openConsentChoices } from '@/lib/consentPreferences';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import PageSeo from '@/components/seo/PageSeo';
+import { REGIONAL_ANALYTICS_NOTICE } from '@/lib/cookieChoiceCopy';
 import { RegionalAdChoices } from '@/components/legal/RegionalAdChoices';
 
 const CookiePolicy = () => {
@@ -18,7 +19,7 @@ const CookiePolicy = () => {
       </Link>
       <h1 className="text-3xl font-bold mb-8">Cookie Policy</h1>
 
-      <p className="text-sm text-muted-foreground mb-6">Last updated: November 27, 2026</p>
+      <p className="text-sm text-muted-foreground mb-6">Last updated: December 1, 2026</p>
 
       <section className="space-y-6 text-sm leading-relaxed text-muted-foreground">
         <div>
@@ -29,9 +30,9 @@ const CookiePolicy = () => {
         <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">Your choices</h2>
           <RegionalAdChoices />
-          <p className="mt-2">Google Analytics always requires a separate opt-in. Renewing Advertising leaves your Google Analytics choice and its 180-day period unchanged. {ANALYTICS_READY ? 'Reject all keeps both options off. Accept all turns on both available options.' : 'Reject all keeps Advertising off. Accept all turns Advertising on where available.'} Save choices applies your selection. These time limits apply to cookie choices. Game saves and provider records have their own retention periods.</p>
-          <p className="mt-2">To determine which advertising choice applies, our browser code reads the country code from Cloudflare on this site. It keeps only the applicable ad setting in memory for this visit. We do not save the country or IP address for this check.</p>
-          <p className="mt-2">Open Cookie choices here or in the footer whenever you want. Opening the settings does not change your saved choice.</p>
+          <p className="mt-2">{ANALYTICS_READY && REGIONAL_ANALYTICS_NOTICE} Renewing Advertising leaves your Google Analytics choice and its 180-day period unchanged. {ANALYTICS_READY ? 'Reject all keeps both options off. Accept all turns on both available options.' : 'Reject all keeps Advertising off. Accept all turns Advertising on where available.'} Save choices applies your selection. These time limits apply to cookie choices. Game saves and provider records have their own retention periods.</p>
+          <p className="mt-2">To determine which regional settings apply, our browser reads the country code from Cloudflare on this site. It keeps the regional settings in memory for this visit. We do not save the country or IP address for this check.</p>
+          <p className="mt-2">To stop Google Analytics, open Cookie choices here or in the footer, turn Google Analytics off and save. Opening the settings does not change your saved choice.</p>
           <button type="button" data-no-prerender="" onClick={event => openConsentChoices(event.currentTarget)}
             className="mt-2 inline-flex min-h-11 items-center rounded-md border border-border px-3 font-medium text-foreground underline hover:bg-muted focus-visible:outline-ring">
             Open Cookie choices

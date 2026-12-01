@@ -64,6 +64,7 @@ it.each([
   localStorage.setItem(storedKey, raw);
   const consent = await resolve(trace('US'));
   consent.migrateConsentPreferences();
+  expect(consent.mayUseRegionalAnalyticsDefault()).toBe(false);
   expect(consent.getEffectiveConsent().analytics).toBe(false);
   expect(document.querySelector('script[src*="googletagmanager"]')).toBeNull();
 });
@@ -71,6 +72,7 @@ it.each([
 it('honors GPC over regional eligibility and an existing express grant', async () => {
   Object.defineProperty(navigator, 'globalPrivacyControl', { configurable: true, value: true });
   const consent = await resolve(trace('US'));
+  expect(consent.mayUseRegionalAnalyticsDefault()).toBe(false);
   expect(consent.getEffectiveConsent().analytics).toBe(false);
   localStorage.setItem(key, saved(true));
   expect(consent.getEffectiveConsent().analytics).toBe(false);
@@ -78,12 +80,40 @@ it('honors GPC over regional eligibility and an existing express grant', async (
   expect(consent.readConsentPreferences()?.analytics).toBe(false);
 });
 
-it('requires a durable refusal before reloading a withdrawal from default US analytics', async () => {
+it('keeps an advertising-only choice regional after a US visit, including a trip to Europe and back', async () => {
+  let consent = await resolve(trace('US'));
+  consent.saveAdvertisingChoice(false);
+  const record = JSON.parse(localStorage.getItem(key)!);
+  expect(consent.mayUseRegionalAnalyticsDefault()).toBe(true);
+  expect(record).toMatchObject({ analytics: false, advertising: false, useAnalyticsDefault: true });
+  expect(record).not.toHaveProperty('analyticsOptIn');
+  expect(consent.getEffectiveConsent()).toEqual({ advertising: false, analytics: true });
+  expect(consent.needsAdvertisingRegion()).toBe(true);
+  consent = await resolve(trace('DE'));
+  expect(consent.getEffectiveConsent()).toEqual({ advertising: false, analytics: false });
+  consent = await resolve(trace('US'));
+  expect(consent.getEffectiveConsent()).toEqual({ advertising: false, analytics: true });
+  consent.saveConsentPreferences({ analytics: false, advertising: false });
+  expect(consent.getEffectiveConsent().analytics).toBe(false);
+  expect(JSON.parse(localStorage.getItem(key)!)).not.toHaveProperty('useAnalyticsDefault');
+});
+
+it.each([false, true])('requires a durable refusal before reloading a withdrawal, including after an ad-only edit (%s)', async adOnly => {
   const consent = await resolve(trace('US'));
+  if (adOnly) consent.saveAdvertisingChoice(false);
   const revoked = { advertising: false, analytics: true };
   consent.setPendingConsentWithdrawal(revoked);
   expect(consent.getEffectiveConsent().analytics).toBe(false);
   expect(consent.canReloadAfterWithdrawal(revoked)).toBe(false);
   consent.saveConsentPreferences({ advertising: false, analytics: false });
   expect(consent.canReloadAfterWithdrawal(revoked)).toBe(true);
+});
+
+it.each([
+  { analytics: false, analyticsOptIn: 1 }, { analytics: true }, { analytics: false, version: 3 },
+])('rejects an inconsistent or unrecognized regional marker', async extra => {
+  localStorage.setItem(key, JSON.stringify({
+    version: 2, advertising: false, updatedAt: Date.now(), useAnalyticsDefault: true, ...extra,
+  }));
+  expect((await resolve(trace('US'))).getEffectiveConsent().analytics).toBe(false);
 });
