@@ -935,7 +935,10 @@ async function selfRelative() {
      arm only, and a played place moves the calendar and the board, not just worldComps.uel. simCmEuroPlay holds the
      participant. */
   const { PLAY_EDITS } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), 'lib', 'worldUelPlay.mjs')).href);
-  const holder = [...(hasE5() ? [HOLDER_EDIT] : []), ...(UEL_HOLDER_EDIT ? [UEL_HOLDER_EDIT] : []), ...PLAY_EDITS];
+  // The club award also reads the watched winner. Give it the same played-final-only
+  // holder as the player award in these arms. clubManagerWatchedAward tests the live awards.
+  const holder = [...(hasE5() ? [HOLDER_EDIT] : []), ...(UEL_HOLDER_EDIT ? [UEL_HOLDER_EDIT] : []), ...PLAY_EDITS,
+    { file: CM, from: '!playedFinal && worldUclWinner(state)', to: '!playedFinal && uclHolderOf(state)' }];
   const head = await engineOf(ROOT, 'head2', { edits: [...LEGACY_PARTICIPANTS, ...careerEdits(), ...holder] }, cannot);
   const off = await engineOf(ROOT, 'off', { edits: [...LEGACY_PARTICIPANTS, ...BINDING_OFF, ...holder] }, cannot);
   if (careerEdits().length) changed = true;
