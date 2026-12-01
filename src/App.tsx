@@ -8,7 +8,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncEx
 import { loadAnalytics } from "@/lib/consentedScripts";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType } from "react-router-dom";
 import RouteErrorBoundary from "@/components/RouteErrorBoundary";
-import BrokenSaveRestore from "@/components/BrokenSaveRestore";
+import BrokenSaveRestore, { SoccerTransferNoticeTarget } from "@/components/BrokenSaveRestore";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { Header } from "@/components/layout/Header";
 import { SiteMenu } from "@/components/layout/SiteMenu";
@@ -377,6 +377,7 @@ function LiveTickerRail({ home }: { home: boolean }) {
 }
 
 const AppContent = () => {
+  const [transferNoticeTarget, setTransferNoticeTarget] = useState<HTMLDivElement | null>(null);
   const { pathname, search, hash } = useLocation();
   useLayoutEffect(protectVignetteLinks, [pathname, search, hash]);
   useLayoutEffect(loadAnalytics, [pathname, search, hash]);
@@ -409,6 +410,7 @@ const AppContent = () => {
           root and the visitor got a white page with no way off it. Changing
           routes or switching Soccer Career slots clears it. */}
       <RouteErrorBoundary resetKey={boundaryKey}>
+      <SoccerTransferNoticeTarget.Provider value={setTransferNoticeTarget}>
       <GameDesktopRails active={gameRoute || isPublicDesktopRailRoute(pathname)}>
       <Routes>
         <Route path="/" element={<Index />} />
@@ -634,8 +636,9 @@ const AppContent = () => {
       {/* Round 958: the way back from a fresh start. On a long game's page,
           while a save it set aside exists, offers to put it back. Inside the
           boundary, so a throw here costs the page and not the site. */}
-      <BrokenSaveRestore pathname={/^\/(?:soccer-career|nrl-team-manager|fight-promoter)\/*$/.test(pathname) ? pathname + search : pathname} />
+      <BrokenSaveRestore transferTarget={transferNoticeTarget} pathname={/^\/(?:soccer-career|nrl-team-manager|fight-promoter)\/*$/.test(pathname) ? pathname + search : pathname} />
       </GameDesktopRails>
+      </SoccerTransferNoticeTarget.Provider>
       {/* Round 49: one global footer on every page (legal disclaimer, About/Contact/
           What's New links, and the Report a bug button), instead of 33 pages
           importing their own copy and 95 pages having none.

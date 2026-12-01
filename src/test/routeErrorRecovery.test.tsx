@@ -294,6 +294,30 @@ describe('BrokenSaveRestore, the way back (Round 958 review)', () => {
   const OLD = '{"g":{"name":"Old Gym"}}';
   const backup = `fight-gym-save-v1${BROKEN_SAVE_MARK}2026-10-04T09-00-00`;
 
+  it('keeps the same backup decision when the transfer window places it beside its controls', () => {
+    const key = 'soccerCareerSave';
+    const kept = key + BROKEN_SAVE_MARK + '2026-10-04T09-00-00';
+    localStorage.setItem(key, 'current career');
+    localStorage.setItem(kept, 'previous career');
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    try {
+      const card = render(<BrokenSaveRestore pathname="/soccer-career" />);
+      fireEvent.click(screen.getByRole('button', { name: 'Delete it' }));
+      card.rerender(<BrokenSaveRestore pathname="/soccer-career" transferTarget={target} />);
+      const notice = screen.getByRole('region', { name: 'Your kept aside save' });
+      expect(notice.parentElement).toBe(target);
+      expect(notice).toHaveAttribute('data-dukb-set-aside');
+      fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+      expect(screen.getByRole('button', { name: 'Put that save back' })).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Leave it aside' }));
+      card.rerender(<BrokenSaveRestore pathname="/soccer-career" />);
+      expect(screen.queryByRole('region', { name: 'Your kept aside save' })).toBeNull();
+      expect(localStorage.getItem(key)).toBe('current career');
+      expect(localStorage.getItem(kept)).toBe('previous career');
+    } finally { target.remove(); }
+  });
+
   it('a fresh start is reversible end to end: crash, start fresh, put it back', () => {
     localStorage.setItem('fight-gym-save-v1', OLD);
     const crashed = crash('/fight-gym');

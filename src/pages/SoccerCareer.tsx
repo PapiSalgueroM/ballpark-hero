@@ -1,10 +1,11 @@
+import { SoccerTransferNoticeTarget } from "@/components/BrokenSaveRestore";
 import { SoccerCareerFrame } from "@/components/soccer-career/SoccerCareerFrame";
 import { CentreMountBoundary, keepTabInside, completedRecordsStorage, SaveMovedNotice, useSoccerPastCareers } from "@/components/soccer-career/SoccerCareerOverlays";
 import { SAVE_KEY, adoptSoccerCareerSave } from "@/lib/soccerCareerSaveEntry";
 import { SoccerCareerCreator, POSITIONS, FAMILY_COLORS, getPositionStatBars, StatBarGame, type CareerCreationSupport, type SoccerCareerDraft } from "@/components/soccer-career/SoccerCareerCreator";
 import { acknowledgeChanceWheel, validChanceWheel } from '@/lib/careerChanceWheel';
 import { soccerEventChoiceConsequence } from '@/lib/soccerCareerContracts';
-import { Fragment, lazy, Suspense, useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo, type ComponentType, type ComponentProps, type ReactNode, type RefObject } from "react";
+import { Fragment, lazy, Suspense, useState, useCallback, useContext, useRef, useEffect, useLayoutEffect, useMemo, type ComponentType, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatNumber } from '@/lib/formatNumber';
 import { completedRecordCandidate, readCompletedRecords, retainCompletedRecord, recordRetentionStatus, type CompletedRecordCandidate, type RetainResult } from '@/lib/soccerCareerCompletedRecords';
@@ -3414,6 +3415,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onAcceptOffer, on
   const revealRef = useRevealScroll<HTMLDivElement>(
     `${career.phase}:${career.pendingEvents[0]?.id ?? ''}:${career.seasons.length}`,
   );
+  const setTransferNoticeTarget = useContext(SoccerTransferNoticeTarget);
   const currentSeason = visibleCareer.seasons[visibleCareer.seasons.length - 1];
   const remainingContracts = career.phase === 'transfer_window' ? offersInIncompleteWindow(career.transferSituation) : null;
   const academyReport = career.phase === "contract_offer" ? savedAcademyReport(career) : null;
@@ -3930,6 +3932,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onAcceptOffer, on
               </Button>
             </div>
           )}
+          {career.phase === "transfer_window" && <div ref={setTransferNoticeTarget} data-transfer-save-notice="" className="empty:hidden" />}
 
           {/* Club card */}
           {(career.phase === "youth" || career.phase === "playing" || career.phase === "retired") && (
