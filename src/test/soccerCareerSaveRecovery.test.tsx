@@ -2,7 +2,7 @@ import { Component, type ReactNode } from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HelmetProvider } from 'react-helmet-async';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 
 vi.mock('@/lib/completions', async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -72,12 +72,16 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   static getDerivedStateFromError() { return { failed: true }; }
   render() { return this.state.failed ? <p>TEST: route crashed</p> : this.props.children; }
 }
-function mount(raw: string | null) {
+function SaveLocation() {
+  const location = useLocation();
+  return <output data-testid="save-location">{location.pathname + location.search}</output>;
+}
+function mount(raw: string | null, observeLocation = false) {
   if (raw !== null) localStorage.setItem(KEY, raw);
   localStorage.setItem(OTHER, 'unrelated progress');
   const writes = vi.spyOn(Storage.prototype, 'setItem');
   const removes = vi.spyOn(Storage.prototype, 'removeItem');
-  const view = render(<HelmetProvider><MemoryRouter><Boundary><SoccerCareer /></Boundary></MemoryRouter></HelmetProvider>);
+  const view = render(<HelmetProvider><MemoryRouter>{observeLocation && <SaveLocation />}<Boundary><SoccerCareer /></Boundary></MemoryRouter></HelmetProvider>);
   return { view, writes, removes };
 }
 function assertPlayable(view: ReturnType<typeof render>) {
@@ -229,6 +233,76 @@ describe('Soccer Career actual save recovery', () => {
     fireEvent.click(await view.findByRole('button', { name: `Review contract with ${surviving.club.name}` }));
     fireEvent.click(view.getByRole('button', { name: 'Sign contract' }));
     expect(read()).toMatchObject({ phase: 'playing', currentClub: surviving.club.name, seasons: saved.seasons });
+  });
+  it.each(['sale', 'loan'] as const)('acknowledges a damaged completed %s without executing it again', mode => {
+    const career = transferCareer();
+    const offered = E.advanceYouthYear(nativeCareer(), E.FALLBACK_CLUBS).pendingOffers.find(o => o.club.name !== career.currentClub)!;
+    const settled = E.completeClubVerdictMove({ ...career, transferSituation: {
+      type: 'frozen_out', mode: mode === 'loan' ? 'loan_listed' : 'transfer_listed',
+      reasons: ['Season review'], offers: [{ ...offered, isLoan: mode === 'loan', transferFee: mode === 'loan' ? 0 : 8 }],
+    } });
+    expect(settled.currentClub).toBe(offered.club.name);
+    const saved = { ...settled, transferSituation: { type: 'club_move', mode, fromClub: career.currentClub } };
+    const raw = JSON.stringify(saved);
+    const { view } = mount(raw);
+    assertPlayable(view);
+    expectVersionedCopyOnly(raw);
+    if (mode === 'sale') expect(view.getByText(/Transfer fee unavailable/)).toBeInTheDocument();
+    fireEvent.click(view.getByRole('button', { name: 'Continue at ' + settled.currentClub + ' →' }));
+    expect(read()).toMatchObject({ phase: 'playing', transferSituation: null, currentClub: settled.currentClub,
+      weeklyWage: settled.weeklyWage, contractYearsLeft: settled.contractYearsLeft, loan: settled.loan,
+      agentFeesPaid: settled.agentFeesPaid, events: settled.events, seasons: settled.seasons });
+  });
+
+  it('preserves the reserve penalty on a transfer listing with no readable offers', () => {
+    const saved = { ...transferCareer(), transferSituation: { type: 'frozen_out', mode: 'transfer_listed' } };
+    const raw = JSON.stringify(saved);
+    const { view } = mount(raw);
+    assertPlayable(view);
+    expectVersionedCopyOnly(raw);
+    expect(view.getByText(/Some offer details are missing/)).toBeInTheDocument();
+    fireEvent.click(view.getByRole('button', { name: /Refuse to leave/ }));
+    expect(read()).toMatchObject({ phase: 'playing', currentClub: saved.currentClub, weeklyWage: saved.weeklyWage,
+      contractYearsLeft: saved.contractYearsLeft, frozenOut: 1, morale: Math.max(0, saved.morale - 10), seasons: saved.seasons });
+  });
+
+  it('retains the parent contract when a saved listing contains one readable loan', () => {
+    const career = transferCareer();
+    const buyer = E.FALLBACK_CLUBS.find(row => row.name !== career.currentClub)!;
+    const saved = { ...career, transferSituation: { type: 'frozen_out', mode: 'loan_listed', reasons: [null, 'Season review'],
+      offers: [null, { club: buyer, isLoan: true, contractYears: 1, wage: career.weeklyWage }] } };
+    const { view } = mount(JSON.stringify(saved));
+    assertPlayable(view);
+    fireEvent.click(view.getByRole('button', { name: /Go on loan/ }));
+    expect(read()).toMatchObject({ phase: 'playing', currentClub: buyer.name, loan: { parentClub: career.currentClub },
+      weeklyWage: career.weeklyWage, contractYearsLeft: career.contractYearsLeft, agentFeesPaid: career.agentFeesPaid });
+  });
+
+  it('keeps the real free transfer when one released-player offer is damaged', async () => {
+    const career = transferCareer();
+    const offer = { ...E.advanceYouthYear(nativeCareer(), E.FALLBACK_CLUBS).pendingOffers.find(o => o.club.name !== career.currentClub)!, transferFee: 0 };
+    const saved = { ...career, transferSituation: { type: 'frozen_out', mode: 'released', offers: [null, offer] } };
+    const { view } = mount(JSON.stringify(saved));
+    assertPlayable(view);
+    expect(view.queryByRole('button', { name: /Refuse to leave|Open Career saves/ })).toBeNull();
+    fireEvent.click(await view.findByRole('button', { name: 'Review contract with ' + offer.club.name }));
+    fireEvent.click(view.getByRole('button', { name: 'Sign contract' }));
+    expect(read()).toMatchObject({ phase: 'playing', currentClub: offer.club.name, loan: null,
+      contractYearsLeft: offer.contractYears, agentFeesPaid: career.agentFeesPaid, seasons: career.seasons });
+  });
+
+  it.each(['released', 'unreadable'])('opens career saves without renewing a damaged %s verdict', mode => {
+    const career = transferCareer();
+    const incomplete = { club: E.FALLBACK_CLUBS[0], isLoan: true, contractYears: 1, wage: 300, transferFee: 0 };
+    const saved = { ...career, transferSituation: { type: 'frozen_out', mode, offers: [{}, incomplete] } };
+    const { view } = mount(JSON.stringify(saved), true);
+    assertPlayable(view);
+    expect(view.queryByRole('button', { name: /Refuse to leave|Renew at current club|Sign contract/ })).toBeNull();
+    const before = localStorage.getItem(KEY);
+    expect(view.queryByRole('button', { name: /Go on loan/ })).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'Open Career saves' }));
+    expect(view.getByTestId('save-location')).toHaveTextContent('/soccer-career?view=saves');
+    expect(localStorage.getItem(KEY)).toBe(before);
   });
   it('retains the healthy saved transfer window and its normal actions', () => {
     const raw = JSON.stringify(transferCareer());

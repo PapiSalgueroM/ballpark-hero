@@ -24,6 +24,15 @@ const offer = (v: unknown) => record(v) && record(v.club)
   && fields(v.club, ['name', 'country', 'color', 'league'], text) && number(v.club.tier)
   && fields(v, ['contractYears', 'wage'], number);
 
+/** A club listing can contain both readable terms and a damaged offer. */
+export function isSavedClubVerdictOffer(value: unknown, mode: 'released' | 'transfer_listed' | 'loan_listed'): boolean {
+  if (!record(value) || !offer(value) || typeof value.wage !== 'number' || value.wage <= 0
+    || typeof value.contractYears !== 'number' || !Number.isInteger(value.contractYears) || value.contractYears < 1) return false;
+  if (mode === 'loan_listed') return value.isLoan === true && (value.transferFee === undefined || value.transferFee === 0);
+  return (value.isLoan === false || value.isLoan === undefined) && typeof value.transferFee === 'number'
+    && Number.isFinite(value.transferFee) && value.transferFee >= 0 && (mode !== 'released' || value.transferFee === 0);
+}
+
 /** A complete window uses its normal screen. For an incomplete window, keep
  * any readable contracts available until the player signs or chooses to stay. */
 export function offersInIncompleteWindow(value: unknown): ContractOffer[] | null {
