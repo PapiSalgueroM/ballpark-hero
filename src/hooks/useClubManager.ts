@@ -26,6 +26,7 @@ import {
 import type { MarketDoor } from '@/lib/clubManager';
 import type { MatchFacts, LiveChange, Duty, SetPieceKey, Formation } from '@/lib/clubManager';
 import type { FlankPlan } from '@/lib/clubManagerFlank';
+import type { DefensiveCornerOrder } from '@/lib/clubManagerDefensiveCorners';
 import type { PhaseOrder } from '@/lib/clubManagerPhaseShapes';
 import type { AnalystMode } from '@/lib/clubManagerAnalyst';
 import { bookCornerRoutine, cancelCornerRoutine, type CornerRoutine } from '@/lib/clubManager';
@@ -1056,11 +1057,12 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setPhase('seasonEnd');
   }, [canSettle]);
 
-  const runEntry = useCallback((skipHalftime: boolean, benchOrder?: BenchOrder, flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode) => {
+  const runEntry = useCallback((skipHalftime: boolean, benchOrder?: BenchOrder, flankPlan?: FlankPlan, phaseOrder?: PhaseOrder,
+    analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder) => {
     if (!career || !canSettle(career)) return;
-    if (heldForTactics(() => { runEntry(skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode); },
+    if (heldForTactics(() => { runEntry(skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner); },
       !!(flankPlan || phaseOrder || analystMode) && !career.live)) return;
-    const res = playNextEntry(career, { skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, ...cmVarGameAsk(CM_VAR_LIVE) });
+    const res = playNextEntry(career, { skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner, ...cmVarGameAsk(CM_VAR_LIVE) });
     if (res.blocked === 'position-state-invalid') { setPositionBlock({ career }); return; }
     if (res.blocked === 'ucl-registration-cover') {
       setCareer(res.state);
@@ -1069,6 +1071,10 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     }
     if (res.blocked === 'phase-order-unavailable') {
       setPositionBlock({ career, message: 'Your phase shapes could not start with this lineup. Check the team sheet, then choose a shape order again in Match Centre.' });
+      return;
+    }
+    if (res.blocked === 'defensive-corner-unavailable') {
+      setPositionBlock({ career, message: 'Your corner assignment needs an available outfielder in the starting eleven. Reopen Match Centre to choose again.' });
       return;
     }
     if (res.blocked === 'analyst-unavailable') {
@@ -1110,11 +1116,12 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     }
   }, [career, canSettle, heldForTactics, settleSeason]);
 
-  const play = useCallback((flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode) =>
-    runEntry(false, undefined, flankPlan, phaseOrder, analystMode), [runEntry]);
+  const play = useCallback((flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder) =>
+    runEntry(false, undefined, flankPlan, phaseOrder, analystMode, defensiveCorner), [runEntry]);
   /** Round 157: the quick sim. One tap, full result, no dressing room stop. */
-  const quickPlay = useCallback((order?: BenchOrder, flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode) =>
-    runEntry(true, order, flankPlan, phaseOrder, analystMode), [runEntry]);
+  const quickPlay = useCallback((order?: BenchOrder, flankPlan?: FlankPlan, phaseOrder?: PhaseOrder,
+    analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder) =>
+    runEntry(true, order, flankPlan, phaseOrder, analystMode, defensiveCorner), [runEntry]);
 
   /* Round 93: his calendar complaint. "u can click through and sim much
      faster... simulate through date or play match or whatever." Quick sim
@@ -1650,10 +1657,10 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
      made, from the latest state and through the engine's own pure function,
      so nothing about the in-page behaviour changes; the disk write just no
      longer depends on a render that may not happen. */
-  const markMinute = useCallback((minute: number) => {
+  const markMinute = useCallback((minute: number, plus?: number) => {
     const now = careerRef.current;
     if (!now) return;
-    const next = markLiveMinute(now, minute);
+    const next = markLiveMinute(now, minute, plus);
     if (next === now) return;
     careerRef.current = next;
     /* Round 928 review: the live clock of a page whose slot another tab has
@@ -1662,7 +1669,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
       const write = rollover.current ? persist : saveCareer;
       write(next);
     }
-    setCareer(prev => (prev ? markLiveMinute(prev, minute) : prev));
+    setCareer(prev => (prev ? markLiveMinute(prev, minute, plus) : prev));
   }, [holdsActiveSlot, persist]);
 
   /* ---------- Round 135: the microphone and the dressing room ---------- */

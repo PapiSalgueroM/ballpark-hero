@@ -16,6 +16,7 @@ import { MatchTimeline } from '@/components/club-manager/MatchTimeline';
 import { ShootoutKicks } from '@/components/club-manager/ShootoutKicks';
 import { FlankPlayReview } from '@/components/club-manager/FlankPlayReview';
 import { RehearsedCornerReview } from './RehearsedCornerReview';
+import { DefensiveCornerReview } from './DefensiveCornerReview';
 import { ReturnPressReview } from './ReturnPressReview';
 import { PhaseShapeReview } from './PhaseShapeReview';
 import { AnalystReport } from './AnalystDesk';
@@ -521,6 +522,7 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
             <StatsBlock stats={detail.stats} counts={detailCounts} mineFirst={mineFirst} />
             {detail.play && <FlankPlayReview play={detail.play} opponent={opponent} />}
             {detail.cornerRoutine && <RehearsedCornerReview routine={detail.cornerRoutine} play={detail.play ?? []} />}
+            {detail.defensiveCornerUsed === true && <DefensiveCornerReview play={detail.play ?? []} />}
             {detail.returnPressUsed === true && <ReturnPressReview play={detail.play ?? []} />}
             {detail.phaseHistory && <PhaseShapeReview play={detail.play ?? []} history={detail.phaseHistory} />}
             {detail.analystNote && <AnalystReport note={detail.analystNote} />}

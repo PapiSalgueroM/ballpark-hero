@@ -28,6 +28,11 @@
 .cm-strip-comp{flex:1 1 0%;min-width:0;padding:0 4px;line-height:13px;max-height:39px;overflow:hidden;overflow-wrap:anywhere;text-wrap:balance}
 .cm-strip-score{order:5;flex:0 0 100%;display:flex;align-items:center;justify-content:center;gap:10px;min-width:0;height:32px}
 .cm-strip-leg{order:6;flex:0 0 100%;line-height:16px}
+/* Keep the full competition label when the live tactics button joins the narrow strip. */
+@media(max-width:1023px),(orientation:landscape) and (max-height:499px){
+  .cm-strip-has-tactics .cm-strip-comp{order:4;flex:0 0 100%;max-height:none;text-align:center}
+  .cm-strip-has-tactics .cm-strip-clock{margin-left:auto}
+}
 
 /* The pitch takes what is left. On a phone it fills the box edge to edge, and it is never drawn more than
    one and three quarter times as tall as it is wide (a narrow column on a tall screen would stretch it). */

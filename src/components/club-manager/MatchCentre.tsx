@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { ChevronLeft, Play, Zap } from 'lucide-react';
 import type { BenchOrder, CareerState, MatchFacts, FormResult, TalkTone } from '@/lib/clubManager';
-import { toLeague, dugoutOf } from '@/lib/clubManager';
+import { toLeague, dugoutOf, defensiveCornerPlayers } from '@/lib/clubManager';
 import { uclMatchSelection, uclNeedsCover } from '@/lib/clubManagerUclRegistration';
 import { MadeUpTag } from '@/components/club-manager/SquadScreen';
 import { DUGOUT_MADE_UP_TITLE, DUGOUT_PARTIAL_TITLE } from '@/lib/realDugouts';
@@ -18,6 +18,8 @@ import { phasePositions, type PhaseOrder } from '@/lib/clubManagerPhaseShapes';
 import { AnalystDesk } from './AnalystDesk';
 import { ReturnToPlayMatchCard } from './ReturnToPlayCard';
 import type { AnalystMode } from '@/lib/clubManagerAnalyst';
+import type { DefensiveCornerOrder } from '@/lib/clubManagerDefensiveCorners';
+import { DefensiveCornerPicker } from './DefensiveCornerPicker';
 
 /**
  * Round 157: the pre-match facts screen, modelled on what a matchday app
@@ -63,9 +65,9 @@ interface MatchCentreProps {
   talkStale: boolean;
   onChangeLineup?: () => void;
   onOpenCups?: () => void;
-  onQuickSim: (order?: BenchOrder, flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode) => void;
+  onQuickSim: (order?: BenchOrder, flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder) => void;
   /** Round 158's animated viewer, which Round 472 made the one live way in. */
-  onLive: (flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode) => void;
+  onLive: (flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder) => void;
   onBack: () => void;
 }
 
@@ -76,14 +78,17 @@ export function MatchCentre({
   const [flankPlan, setFlankPlan] = useState<FlankPlan | null>(null);
   const [phaseOrder, setPhaseOrder] = useState<PhaseOrder | null>(null);
   const [analystMode, setAnalystMode] = useState<AnalystMode | null>(null);
+  const [cornerOrder, setCornerOrder] = useState<DefensiveCornerOrder | null>(null);
   const selection = uclMatchSelection(career, f.uclSquad);
+  const cornerPlayers = defensiveCornerPlayers(selection);
   const omitted = f.uclSquad ? career.squad.filter(p => career.xiIds.includes(p.id) && !f.uclSquad!.includes(p.id)) : [];
   const pair = flankPlan && kickoffFlankPlayers(selection, flankPlan.side);
-  const selected = [flankPlan ?? undefined, phaseOrder ?? undefined, analystMode ?? undefined] as const;
-  const startQuick = (order?: BenchOrder) => analystMode ? onQuickSim(order, ...selected)
-    : phaseOrder ? onQuickSim(order, selected[0], phaseOrder) : onQuickSim(order, selected[0]);
-  const startLive = () => analystMode ? onLive(...selected)
-    : phaseOrder ? onLive(selected[0], phaseOrder) : onLive(selected[0]);
+  const selected: [FlankPlan?, PhaseOrder?, AnalystMode?, DefensiveCornerOrder?] = [flankPlan ?? undefined];
+  if (phaseOrder) selected[1] = phaseOrder;
+  if (analystMode) selected[2] = analystMode;
+  if (cornerOrder && cornerPlayers.some(p => p.id === cornerOrder.playerId)) selected[3] = cornerOrder;
+  const startQuick = (order?: BenchOrder) => onQuickSim(order, ...selected);
+  const startLive = () => onLive(...selected);
   /* Round 1522: the style they play (keyed, no draw), the one the engine reads. */
   const style = career?.clubStrengths ? opponentStyle(career, f.opponent) : null;
   const venue = f.home === true ? 'Home' : f.home === false ? 'Away' : 'Neutral venue';
@@ -247,6 +252,7 @@ export function MatchCentre({
         </dl>}
       </FlankRoutePicker>
       <PhaseShapePicker order={phaseOrder} positionsFor={order => phasePositions(selection, undefined, undefined, order)} onChange={setPhaseOrder} />
+      <DefensiveCornerPicker players={cornerPlayers} order={cornerOrder} onChange={setCornerOrder} />
       <AnalystDesk career={selection} opponent={f.opponent} mode={analystMode ?? undefined} onMode={setAnalystMode} />
       <ReturnToPlayMatchCard career={selection} />
       <BenchOrderCard key={career.season + ':' + career.week} career={selection} onSim={startQuick} />

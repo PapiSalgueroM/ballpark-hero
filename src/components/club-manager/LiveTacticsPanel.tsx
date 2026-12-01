@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
-  FORMATIONS, dutyOptions, liveGoneIds, liveInstructions,
+  FORMATIONS, dutyOptions, liveGoneIds, liveInstructions, defensiveCornerPlayers,
   type CareerState, type Duty, type LiveChange, type LiveMatch,
 } from '@/lib/clubManager';
 import { DUTY_INFO } from '@/lib/clubManagerUiInfo';
@@ -15,6 +15,7 @@ import { InstructionsPicker } from '@/components/club-manager/InstructionsPicker
 import { opponentStyle } from '@/lib/clubManagerTactics';
 import { FlankRoutePicker } from './FlankRoutePicker';
 import { ReturnPressPicker } from './ReturnPressPicker';
+import { DefensiveCornerPicker } from './DefensiveCornerPicker';
 import { PhaseShapePicker } from './PhaseShapePicker';
 import { phasePositions } from '@/lib/clubManagerPhaseShapes';
 import { AnalystDesk } from './AnalystDesk';
@@ -43,6 +44,8 @@ export function LiveTacticsPanel({ career, live, onChange, idPrefix = 'live', mi
         <FlankRoutePicker title="Flank buildup" plan={live.flankPlan} onChange={plan => onChange({ kind: 'flank', plan })} />
       <ReturnPressPicker career={career} live={live} minute={minute ?? 46} plus={plus}
         onSelect={target => onChange({ kind: 'returnPress', target })} />
+      <DefensiveCornerPicker players={defensiveCornerPlayers(career, minute, plus)} order={live.defensiveCorner}
+        onChange={order => onChange({ kind: 'defensiveCorner', order })} />
       <PhaseShapePicker order={live.phaseOrder}
         positionsFor={order => phasePositions(career, live, minute === undefined ? undefined : { minute, plus }, order)}
         onChange={order => onChange({ kind: 'phaseOrder', order })} />

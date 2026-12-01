@@ -950,8 +950,12 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                 talkStale={!!press && press.lastTone === c.teamTalk && press.toneRun >= 3}
                 onChangeLineup={() => { setTacticsTile(null); g.setActiveTab('tactics'); }}
                 onOpenCups={() => setHubPanel('cups')}
-                onQuickSim={(order, flankPlan, phaseOrder, analystMode) => { setHubPanel(null); setWatchMode(false); g.quickPlay(order, flankPlan, phaseOrder, analystMode); }}
-                onLive={(flankPlan, phaseOrder, analystMode) => { setHubPanel(null); setWatchMode(true); g.play(flankPlan, phaseOrder, analystMode); }}
+                onQuickSim={(order, flankPlan, phaseOrder, analystMode, defensiveCorner) => {
+                  setHubPanel(null); setWatchMode(false); g.quickPlay(order, flankPlan, phaseOrder, analystMode, defensiveCorner);
+                }}
+                onLive={(flankPlan, phaseOrder, analystMode, defensiveCorner) => {
+                  setHubPanel(null); setWatchMode(true); g.play(flankPlan, phaseOrder, analystMode, defensiveCorner);
+                }}
                 onBack={() => setHubPanel(null)}
               /></ScreenLoading>
             </div>
