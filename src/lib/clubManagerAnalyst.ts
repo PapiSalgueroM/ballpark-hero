@@ -1,6 +1,6 @@
 import type { Position } from '@/types/game';
 import { ALL_POSITIONS } from './positionFit';
-import { FORMATIONS, eligiblePressTargets, oppOnPitchAt, returnPressWinger } from './clubManager';
+import { FORMATIONS, eligiblePressTargets, oppOnPitchAt, returnPressWinger, uclNightCompetition } from './clubManager';
 import type { CareerState, Competition, LiveMatch, OppXiLine } from './clubManager';
 import { clockOrder, type ClockPoint } from './clubManagerClock';
 
@@ -75,12 +75,16 @@ export function analystHistory(career: CareerState, opponent: string, club = car
   return validBook(b) ? b.rows.filter(r=>r.club===club && r.opponent===opponent && (r.season<career.season || (r.season===career.season && r.week<=career.week))).reverse() : [];
 }
 const player = (p: OppXiLine): AnalystPlayer => ({name:p.n,position:p.p,...(p.g ? {generated:true} : {})});
+function competitionAt(career: CareerState, week: number) {
+  const entry = career.calendar[week];
+  return entry?.type === 'uclNight' ? uclNightCompetition(entry) : entry?.type;
+}
 function sameFixture(career: CareerState, live: LiveMatch, w: AnalystWatch): boolean {
   return w.club===career.clubName && career.week===live.week && w.opponent===live.opponent && w.home===live.home && w.week===live.week
-    && w.season===career.season && w.competition===career.calendar[live.week]?.type;
+    && w.season===career.season && w.competition===competitionAt(career,live.week);
 }
 export function setAnalystWatch(career: CareerState, live: LiveMatch, mode: AnalystMode | null, from: ClockPoint): boolean {
-  const old=live.analystWatch, comp=career.calendar[live.week]?.type;
+  const old=live.analystWatch, comp=competitionAt(career,live.week);
   if (!canUseAnalyst(career) || live.penaltyCalls || career.week!==live.week || !comp || comp==='window' || !validClock(from) || career.worldRatingRunIn
     || (old !== undefined && (!isAnalystWatch(old) || !sameFixture(career,live,old) || clockOrder(from,old.from)<0))) return false;
   if (mode === null) {

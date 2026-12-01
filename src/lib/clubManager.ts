@@ -15600,6 +15600,11 @@ export function uclParticipant(state: Pick<CareerState, 'clubName' | 'season' | 
   return !!slice && slice.me === state.clubName && slice.s === state.season && state.calendar.some(e => e.type === 'uclNight');
 }
 
+/** The first eight scheduled Champions League nights are league play, followed by the knockout rounds. */
+export function uclNightCompetition(entry: CalendarEntry): 'uclGroup' | 'uclKo' {
+  return (entry.night?.n ?? 0) < UCL_LEAGUE.games ? 'uclGroup' : 'uclKo';
+}
+
 export function uelParticipant(state: Pick<CareerState, 'clubName' | 'season' | 'calendar' | 'worldComps'>): boolean {
   const slice = state.worldComps?.uel;
   return !!slice && slice.me === state.clubName && slice.s === state.season && Array.isArray(state.calendar) && state.calendar.some(e => e.type === 'uel');
