@@ -30,6 +30,15 @@ it('shows the voluntary choice and validates named places before the manager sub
   view.unmount();
   render(<UclSquadDesk career={restored} commit={commit} />);
   fireEvent.click(screen.getByRole('button', { name:/Submitted.*25\/25/ }));
+  expect(screen.getByText('Submitted · 25/25 · 2 keepers')).toBeVisible();
   expect(screen.getByRole('checkbox', {name:starter.name})).not.toBeChecked();
   expect(screen.getByRole('checkbox', {name:reserve.name})).toBeChecked();
+});
+
+it('describes an unregistered finished campaign as automatic', () => {
+  const career = { ...startCareer('Real Madrid'), sacked:true };
+  render(<UclSquadDesk career={career} commit={() => false} />);
+  fireEvent.click(screen.getByRole('button', {name:/European squad list/}));
+  expect(screen.getByText('Automatic selection uses the available squad.')).toBeVisible();
+  expect(screen.queryByText('Out')).toBeNull();
 });

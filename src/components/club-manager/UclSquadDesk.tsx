@@ -37,7 +37,7 @@ export function UclSquadDesk({ career, commit }: { career: CareerState; commit: 
       <span aria-hidden="true">{open ? '−' : '+'}</span>
     </button>
     {open && <div className="mt-2 space-y-3 text-xs">
-      <p>{desk.active ? 'Your submitted list applies to Champions League starters and substitutes. Domestic selection stays open.' : 'You currently play with your full squad. Submitting a list turns on registration for this Champions League campaign.'}</p>
+      <p>{desk.active ? 'Your submitted list applies to Champions League starters and substitutes. Domestic selection stays open.' : editable ? 'You currently play with your full squad. Submitting a list turns on registration for this Champions League campaign.' : 'This campaign has no submitted European squad list.'}</p>
       <details>
         <summary className="min-h-11 cursor-pointer py-3 font-semibold">Squad rules and example</summary>
         <p>Choose up to 25. Include two keepers if your squad has them, one available keeper if possible, and enough available players for an eleven. You can register injured players for later.</p>
@@ -50,13 +50,15 @@ export function UclSquadDesk({ career, commit }: { career: CareerState; commit: 
         <p>Your registered squad has {desk.coverage.fit.length} available and {desk.coverage.fitKeeper ? 'a fit keeper' : 'no fit keeper'}. Emergency cover adds {additions.map(p => p.name).join(', ')}{removed.length ? ` and takes ${removed.join(', ') + ' off the list'}` : ''}. The other places stay locked.</p>
         <button className={action} onClick={() => save(desk.suggested)}>Register emergency cover</button>
       </div>}
-      <p>{editable ? 'Draft' : 'Submitted'} · {ids.length}/25 · {career.squad.filter(p => p.position === 'GK' && ids.includes(p.id)).length} keepers</p>
+      {editable || desk.active
+        ? <p>{editable && (!desk.active || draft) ? 'Draft' : 'Submitted'} · {ids.length}/25 · {career.squad.filter(p => p.position === 'GK' && ids.includes(p.id)).length} keepers</p>
+        : <p>Automatic selection uses the available squad.</p>}
       {editable && !desk.active && <p>The starting suggestion keeps your chosen eleven and keeper cover where possible. Change it before submitting.</p>}
       {departed.length > 0 && <p>{departed.length} registered {departed.length === 1 ? 'player has' : 'players have'} left the squad.
         {editable && <button className={action + ' ml-1'} onClick={() => setDraft(ids.filter(id => !departed.includes(id)))}>Clear departed places</button>}</p>}
       <div className="max-h-64 overflow-y-auto rounded-lg border border-border px-2" role="group" aria-label="European squad players">
         {career.squad.map(p => <label key={p.id} className="flex min-h-11 items-center gap-2 border-b border-border/40 py-1 last:border-0">
-          {editable ? <input type="checkbox" checked={ids.includes(p.id)} onChange={() => toggle(p.id)} aria-label={p.name} /> : <span className="w-10 shrink-0 text-[10px]">{submitted.has(p.id) ? 'Listed' : 'Out'}</span>}
+          {editable ? <input type="checkbox" checked={ids.includes(p.id)} onChange={() => toggle(p.id)} aria-label={p.name} /> : <span className="w-10 shrink-0 text-[10px]">{!desk.active ? 'Auto' : submitted.has(p.id) ? 'Listed' : 'Out'}</span>}
           <span className="min-w-0 break-words"><b>{p.name}</b>{(p.generated || p.isYouth || p.academyGrad) && ' · Made up'}<span className="block text-muted-foreground">{p.position} · {p.rating} OVR{career.xiIds.includes(p.id) ? ' · Selected XI' : ''}{isAvailable(p) ? '' : ' · Unavailable'}</span></span>
         </label>)}
       </div>
