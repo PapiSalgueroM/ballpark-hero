@@ -4,6 +4,10 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 2, 2026. Build Your XI defensive assignments
+
+Build Your XI ranked third among Google Search landing pages and ninth in the November 26 host report. The Tactical Cup applies XI-05, XI-06 and XI-11 to a completed draft. The upcoming opponent's attacking pattern determines which passes a pair can interrupt. Closing the byline leaves a central runner, while screening through balls leaves a wide player free to set up a cutback. The cup uses positions in the XI and their recorded fit, with no new real-player attributes. [Traffic report](TRAFFIC-PRIORITIES-2026-11-26.md)
+
 ## December 2, 2026. Club Manager Premier League run-in
 
 The manager can preview three outcomes for the club's real final fixture. Points, games in hand and opponents who play each other affect what a manager needs. The signed-out standings explain the finished tiebreak and keep the projected results out of the career save. This follows the player report about an apparent Premier League survival changing after a return visit. [Club Manager](https://douknowball.com/club-manager)

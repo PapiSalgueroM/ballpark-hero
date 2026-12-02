@@ -27,6 +27,7 @@ const WhatsNew = () => {
         <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">December 2, 2026</h2>
           <ul className="list-disc pl-5 space-y-2">
+            <li>Give two starters a defensive job in the <Link to="/build-your-xi" className="text-primary hover:underline">Build Your XI</Link> Tactical Cup. Close down cutbacks or screen the through ball. At halftime, see which passes they cut out and who got a shot in the space they left.</li>
             <li>Play for a rotation spot in <Link to="/nba-my-career" className="text-primary hover:underline">NBA My Career</Link>. Read the defense on four preseason possessions. Win a close contest and your player can enter the season as a starter. Your season log keeps the plays that decided it.</li>
             <li>Plan your final day in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. If your Premier League club is fighting the drop, open Table. Try a win, draw or loss to see what would keep you up and which other games to follow.</li>
             <li>Turn a <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link> save into a Sandbox from Options. Give your club a bigger budget, move a player to a rival or create a striker of your own. That save stops posting scores. The Ballon d'Or shortlist also shows the performances behind each player's vote.</li>

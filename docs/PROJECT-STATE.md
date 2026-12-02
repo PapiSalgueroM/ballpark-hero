@@ -1,3 +1,9 @@
+### December 2, 2026. Build Your XI defensive assignments
+
+The Tactical Cup lets a drafted XI double up against cutbacks or screen through balls. The pair comes from the positions actually deployed. Pulling the left-sided player and centre-back toward the byline gives the central runner a shot. Screening the through ball frees the wide player to set up a cutback. Two exact recorded roles can stop two matching passes per half. Sparse records support one. The halftime and full-time receipts identify shots, passes stopped and goals from the exposed space.
+
+On candidate `index-B6RYXsDm.js`, a fresh 2024 Club year draft filled all eleven slots and submitted the usual league report. In draw 10, Álvaro Carreras and Cameron Carter-Vickers cut out two first-half cutbacks from Overlapping Backs. The free runner had one shot and missed. The 2 to 1 win became a 2 to 3 defeat when the same XI replayed the draw with its starting assignments. Four browser widths from 320 to 1920 pixels kept the draft and league report byte-identical through both cups and a reload. Simulated wide-screen rails reserved space before play and cleared the dialog. The offline replay matched all 5,184 old match scores and halves. Across 9,072 paired defensive assignments, 1,363 earned more points and 902 fewer. Three deliberate changes to role fit, exposure and the old rolls all failed the guard.
+
 ### December 2, 2026. Club Manager Premier League run-in
 
 Open Table in the last five rounds of a current Premier League relegation fight. The table checks every club's remaining matches. On the last matchday it uses the actual ten fixtures to preview a win, draw or loss. When two contenders meet, their results depend on each other. Level points stay open until the scores settle the table.
