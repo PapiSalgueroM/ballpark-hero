@@ -51,7 +51,7 @@ function CupFixtures({ report }: { report: Report | null }) {
         {fixtures.map(({ id, date, venue, home, away, label }) => {
           const result = scores.find(score => score.id === id);
           return <li key={id} className="py-2.5 text-sm">
-            <p className="font-semibold">{result ? `${nationNames[result.home]} ${result.homeScore}–${result.awayScore} ${nationNames[result.away]}`
+            <p className="font-semibold">{result ? `${nationNames[result.home]} ${result.homeScore}-${result.awayScore} ${nationNames[result.away]}`
               : home && away ? `${nationNames[home]} vs ${nationNames[away]}` : label}
               {result?.goldenPoint && <span className="ml-2 text-xs font-normal text-muted-foreground">Golden Point</span>}
             </p>
@@ -97,7 +97,7 @@ function stageSummary(run: NrlWorldCupRun, report: Report) {
     if (report.semifinals.some(match => match.winner === run.nation)) return `${nationNames[run.nation]} reach the final.`;
   }
   const match = report.poolMatches.slice(-5).find(({ home, away }) => home === run.nation || away === run.nation);
-  if (match) return `${nationNames[match.home]} ${match.homeScore}–${match.awayScore} ${nationNames[match.away]}${match.goldenPoint ? ' in Golden Point' : ''}.`;
+  if (match) return `${nationNames[match.home]} ${match.homeScore}-${match.awayScore} ${nationNames[match.away]}${match.goldenPoint ? ' in Golden Point' : ''}.`;
   return 'Ready for pool round 1.';
 }
 
