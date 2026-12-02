@@ -34,12 +34,12 @@ export interface WorldRosterState {
 }
 export type WorldRosterCareer = CareerState & { squad: WorldRosterPlayer[]; worldRoster?: WorldRosterState };
 export type WorldRosterContext = Pick<WorldRosterCareer, 'eraId' | 'startYear' | 'season' | 'worldRoster'>;
-type WorldRosterWriteContext = WorldRosterContext & Pick<WorldRosterCareer, 'clubName' | 'squad'>;
+type WorldRosterWriteContext = WorldRosterContext & Pick<WorldRosterCareer, 'clubName' | 'squad' | 'sandbox'>;
 export interface WorldRosterTransfer {
   player: WorldRosterPlayer;
   from: string | null;
   to: string | null;
-  kind: 'permanent' | 'loan' | 'loan-return' | 'release' | 'retire' | 'snapshot';
+  kind: 'permanent' | 'loan' | 'loan-return' | 'release' | 'retire' | 'snapshot' | 'sandbox';
   key?: string;
   since?: number;
   /** Original position certified by the actual projected source, before retraining. */
@@ -294,10 +294,11 @@ export function recordWorldRosterTransfer<T extends WorldRosterWriteContext>(
   if (year === null || !validPlayer(transfer.player) || (transfer.from !== null && !text(transfer.from))
     || (transfer.originPosition !== undefined && !positions.has(transfer.originPosition))
     || transfer.player.onLoan === true || transfer.kind === 'loan' || transfer.kind === 'loan-return') return career;
-  const snapshot = transfer.kind === 'snapshot';
+  const editing = transfer.kind === 'sandbox' && career.sandbox === true;
+  const snapshot = transfer.kind === 'snapshot' || editing;
   const owned = transfer.kind === 'permanent' || snapshot;
   if (!owned && transfer.kind !== 'release' && transfer.kind !== 'retire') return career;
-  if (snapshot ? transfer.from !== career.clubName || transfer.to !== transfer.from
+  if (snapshot ? !text(transfer.from) || (!editing && transfer.from !== career.clubName) || transfer.to !== transfer.from
     : owned ? !text(transfer.to) || transfer.to === transfer.from : transfer.to !== null) return career;
   const matches = (held?.records ?? []).filter(record => samePlayer(transfer.player, record.origin, year));
   const carried = transfer.key ?? transfer.player.worldRosterKey;

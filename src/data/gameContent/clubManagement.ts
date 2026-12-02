@@ -252,6 +252,14 @@ export const CLUB_MANAGEMENT_CONTENT: GameContentMap = {
         a: "The verified squads use real players and market values from their stated dates. K League 1, J1 League and the Chinese Super League have generated opening squads. Invented players are marked as such, including youth padding, deep-future projections and the starting squad of a club you create yourself.",
       },
       {
+        q: "Can I edit a Club Manager career in Sandbox?",
+        a: "Open Options, choose Sandbox and confirm to turn your current career into an unranked save. You can add transfer funds, move players between clubs, change their overall or create a fictional player for any available club. For example, give a rival a 19-year-old striker and face him in your next match. Edits save on this device. This career stops posting leaderboard scores as soon as you enable Sandbox. Scores you already earned stay on the board.",
+      },
+      {
+        q: "How does the Ballon d'Or vote work?",
+        a: "Open the shortlist to see what each player did this season. Recorded league goals, assists, defensive clean sheets and named cup goals build each player's case. A great European campaign can win on its own. Club honours give the player a small bonus. When a competition has no individual records, the ballot uses the competitions that do.",
+      },
+      {
         q: "What are relegation terms at the contracts desk?",
         a: "When you renew an eligible senior player in his final year, you can agree what happens if your club goes down. The offer shows his wage now, his lower wage after relegation and the fee that would let him leave that summer. Stay up and his ordinary wage continues. Go down and an eligible buyer can meet the agreed fee. If nobody completes the deal before the summer deadline, he stays on the lower wage and that exit closes. You can also renew on ordinary terms or choose the regular release clause.",
       },

@@ -76,14 +76,14 @@ function AwardRacesCard({ career }: { career: CareerState }) {
   const boards = useMemo(() => leagueBoardsOf(career), [career]);
   const boot = useMemo(() => leagueGoldenBootOf(career, boards), [career, boards]);
   const poty = useMemo(() => playerOfSeasonRace(career, 3, boards), [career, boards]);
-  const watch = useMemo(() => ballonDorWatch(career, 4), [career]);
+  const watch = useMemo(() => ballonDorWatch(career, 4, boards), [career, boards]);
   const anyGoals = useMemo(() => goldenBootTable(career, 1, boards).some(e => e.goals > 0), [career, boards]);
   return (
     <div className="bg-card border border-border rounded-2xl p-3 space-y-2">
       <div className="text-[10px] text-muted-foreground uppercase tracking-wider">🏅 Award races</div>
       <LeagueGoldenBootLine boot={boot} />
       {boards && <p data-cm-boot-race-note className="text-[9px] text-muted-foreground">The Top scorers board above shows the recorded league counts.</p>}
-      {!anyGoals && <p className="text-xs text-muted-foreground">The player of the season and the world award watch start with the first league goals.</p>}
+      {!anyGoals && <p className="text-xs text-muted-foreground">The player of the season watch starts with the first league goals.</p>}
       {anyGoals && poty.length > 0 && poty[0].goals > 0 && (
         <div>
           <div className="text-[9px] text-muted-foreground uppercase tracking-wider mb-1">🎖️ Player of the season watch</div>
@@ -98,7 +98,7 @@ function AwardRacesCard({ career }: { career: CareerState }) {
           <p className="text-[8px] text-muted-foreground mt-0.5">One formula for everyone: goals plus a lift for playing high in the table.</p>
         </div>
       )}
-      {anyGoals && watch.length > 0 && (
+      {watch.length > 0 && (
         <div>
           <div className="text-[9px] text-muted-foreground uppercase tracking-wider mb-1">🌍 Ballon d'Or watch</div>
           {watch.map(e => (
@@ -108,7 +108,7 @@ function AwardRacesCard({ career }: { career: CareerState }) {
               <span className="text-[10px] text-muted-foreground truncate">{e.club} · {e.note}</span>
             </div>
           ))}
-          <p className="text-[8px] text-muted-foreground mt-0.5">Settled at the end of the season, when Europe has a winner and the leagues have champions.</p>
+          <p className="text-[8px] text-muted-foreground mt-0.5">Based on recorded goals, assists and clean sheets. Completed league titles and Champions League runs can lift a close finish.</p>
         </div>
       )}
     </div>

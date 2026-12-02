@@ -19,7 +19,7 @@
       the CODE (comments stripped by esbuild, JSX kept) of
       src/lib/clubManager*.ts and src/components/club-manager/*.tsx: no
       template or JSX text that puts a literal "the " before an interpolation
-      naming a league, except two allowlisted shapes, each counted exactly.
+      naming a league, except the one counted title-and-cup objective.
       Control CM_COPY_CONTROL=article: leagueDemand's title line back to
       `Win the ${league.name}`.
    2. DRAMA (cm p4). Every DRAMA_POOL entry with every ordered pair of
@@ -281,7 +281,6 @@ async function sectionArticles() {
   /* The source guard: code only, JSX kept, every file of the engine and the screens. */
   const ALLOW = [
     { shape: /^Win the \$\{league\.name\} and \$\{cupName\} double$/, why: 'the article belongs to "double"', want: 1 },
-    { shape: /^carrying the \$\{l\.league\} leaders$/, why: 'the article belongs to "leaders"', want: 2 },
   ];
   const counts = ALLOW.map(() => 0);
   const files = [

@@ -81,7 +81,7 @@ export const WRITERS = {
     'resolveContinueSave(NRL_SAVE_ENTRY, search)', 'const raw = JSON.stringify(next);',
     'const before = committed.current;', 'writeNrlSaveSlot(entry.saveKey, before, raw)',
   ] },
-  '/fight-career': { kind: 'literal', file: 'src/components/fight-career/FightCareerBoard.tsx', unset: { offerId: 'only set while a camp is being run for one fight (SaveShape, Round 916)' } },
+  '/fight-career': { kind: 'literal', file: 'src/components/fight-career/FightCareerBoard.tsx', literalWriter: 'writeSave', unset: { offerId: 'only set while a camp is being run for one fight (SaveShape, Round 916)' } },
   '/fight-promoter': { kind: 'literal', file: 'src/components/fight-promoter/FightPromoterBoard.tsx' },
   '/fight-gym': { kind: 'literal', file: 'src/components/fight-gym/FightGymBoard.tsx' },
   '/hall-of-champions': { kind: 'serializer', file: 'src/hooks/useHallOfChampions.ts', fn: 'serialize' },
