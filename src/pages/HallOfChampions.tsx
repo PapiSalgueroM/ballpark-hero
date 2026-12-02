@@ -343,6 +343,7 @@ const HallOfChampions = () => {
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <div data-dukb-help-cookie-choices="" className="mb-3 empty:hidden" />
             <div className="space-y-3 text-sm text-muted-foreground leading-snug">
               <p>You run a sports museum, and every single exhibit in it is a real championship. Visitors pay admission every second, and admission money buys more history.</p>
               <p className="font-semibold text-foreground">The rules:</p>
