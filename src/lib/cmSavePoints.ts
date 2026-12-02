@@ -218,7 +218,7 @@ export function restorePoint(slot: number, id: string, career: CareerState, stor
   const idx = indexOf(slot, storage);
   const marked = idx.blocked.includes(opened.meta.season);
   if (!marked && !writePointsIndex(slot, { ...idx, blocked: [...idx.blocked, opened.meta.season] }, storage)) return { ok: false, why: 'no-room' };
-  const staged = stage(entry, career.sandbox ? JSON.stringify({ ...JSON.parse(opened.text), sandbox: true }) : opened.text);
+  const staged = stage(entry, opened.text);
   if (staged.ok) return { ok: true };
   if (!marked) writePointsIndex(slot, idx, storage);
   return { ok: false, why: 'why' in staged && staged.why === 'blocked' ? 'blocked' : 'no-room' };
