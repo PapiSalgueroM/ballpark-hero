@@ -4,6 +4,10 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 1, 2026. Respond to a late equalizer in Club Manager
+
+CM-19 lets you prepare one match response from Match Centre. If the other team draws level between minutes 60 and 85 after you led, choose whether to play defensively, attack or keep your setup. Play Live can pause at the confirmed score and offers the same choice after reload. Quick Sim uses the prepared answer, including when continuing a watched match from that stop. The change affects open play for that fixture. The match report records the response and when it was used. [Club Manager](https://douknowball.com/club-manager)
+
 ## December 1, 2026. Fixed summer buybacks in Club Manager
 
 CM-27 and CM-46 add a sell-side choice on eligible permanent bids. Take the full amount or keep a fixed option for next summer. Opening personal talks takes the exact player and agreed purchase fee from the save. The selling club keeps the option through appointments. The transfer and signing bonus are charged once if the player signs. A player who leaves the buyer or a window that closes ends the opportunity. The Finances forecast shows the optional cost alongside the ordinary opening budget. [Club Manager](https://douknowball.com/club-manager)
