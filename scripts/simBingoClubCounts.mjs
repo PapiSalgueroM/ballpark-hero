@@ -99,6 +99,7 @@
      BINGO_CLUBS_CONTROL=rule      the Round 669 lists dropped from the rule:
                                    the committed candidates disagree, red.
      BINGO_CLUBS_CONTROL=onesource one sourced entry loses a source: red.
+     BINGO_CLUBS_CONTROL=wrong-dismissal adds an unverified dismissal: sections 2 and 9 red.
      BINGO_CLUBS_CONTROL=pending   one judged man put back in pending, so
                                    pending grows past PENDING_MAX: red.
      BINGO_CLUBS_CONTROL=forgot    both ratchets read one more than their
@@ -569,6 +570,24 @@ for (const p of baseData.pool) {
 const CLUB_SQUARES = id => id === 'one-club-man' || id === 'journeyman-4-clubs' || id.startsWith('club-');
 const baseCriteria = base.buildCriteria(baseData);
 const headCriteria = head.buildCriteria(headData);
+// Both historical revisions predate these verified senior dismissals.
+// The club audit still fences every other change in support.
+const verifiedDismissalGains = ['Cole Palmer', 'Enzo Fernández'];
+function checkDismissalGains(from, gained, lost) {
+  if (lost.length || JSON.stringify([...gained].sort()) !== JSON.stringify(verifiedDismissalGains)) {
+    fail(`season-red-card support differs from the verified additions against ${from} (gained ${gained.join(', ')}; lost ${lost.join(', ')})`);
+  } else {
+    console.log(`   ${from} verified dismissal additions: ${gained.join(', ')}`);
+  }
+}
+if (CONTROL === 'wrong-dismissal') {
+  const red = headCriteria.find(c => c.id === 'season-red-card');
+  const victim = headData.pool.find(p => red && !red.support.includes(p.name));
+  if (victim) {
+    red.support.push(victim.name);
+    changed(`${victim.name} incorrectly gains support on the dismissal square`);
+  }
+}
 const verdictMoves = [];
 if (JSON.stringify(baseCriteria.map(c => c.id)) !== JSON.stringify(headCriteria.map(c => c.id))) fail('the criterion list differs from BASE');
 for (const hc of headCriteria) {
@@ -576,6 +595,10 @@ for (const hc of headCriteria) {
   if (!bc) continue;
   const gained = hc.support.filter(n => !bc.support.includes(n));
   const lost = bc.support.filter(n => !hc.support.includes(n));
+  if (hc.id === 'season-red-card') {
+    checkDismissalGains('BASE', gained, lost);
+    continue;
+  }
   if (!gained.length && !lost.length) continue;
   if (!CLUB_SQUARES(hc.id)) fail(`${hc.id} support moved though it is not a club square (gained ${gained.join(', ')}; lost ${lost.join(', ')})`);
   for (const n of [...gained, ...lost]) {
@@ -1132,6 +1155,10 @@ for (const hc of headCriteria) {
   if (!pc) continue;
   const gained = hc.support.filter(n => !pc.support.includes(n));
   const lost = pc.support.filter(n => !hc.support.includes(n));
+  if (hc.id === 'season-red-card') {
+    checkDismissalGains('PREV', gained, lost);
+    continue;
+  }
   if (!gained.length && !lost.length) continue;
   if (!CLUB_SQUARES(hc.id)) fail(`${hc.id} support moved against PREV though it is not a club square`);
   for (const n of [...gained, ...lost]) {

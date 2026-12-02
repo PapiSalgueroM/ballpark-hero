@@ -369,6 +369,14 @@ const PlayerBingo = () => {
                 </p>
               </section>
               <section>
+                <h3 className="font-bold text-foreground mb-2">Cards and trophies</h3>
+                <p className="text-muted-foreground">
+                  A verified straight red or second yellow in a senior club or international match counts for
+                  Sent off in a senior match. Squares that combine appearances or cards in a season use club
+                  season totals. World Cup winner means a player was on a winning senior men’s World Cup squad.
+                </p>
+              </section>
+              <section>
                 <h3 className="font-bold text-foreground mb-2">Skipping</h3>
                 <p className="text-muted-foreground">
                   Skips are free and unlimited. If a player fits nowhere useful, skip and wait for a better

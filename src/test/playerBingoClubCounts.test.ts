@@ -103,6 +103,7 @@ describe('Player Bingo club additions, through fetchBingoData', () => {
     [{ id: 1, player_name: 'Kevin De Bruyne', nationality: 'Belgium', position: 'Attacking Midfield', club: 'SSC Napoli', year: 2026, age: 34, market_value_usd: 11_000_000 }, 'club-chelsea-fc'],
     [{ id: 2, player_name: 'Andrey Santos', nationality: 'Brazil', position: 'Central Midfield', club: 'Manchester United', year: 2026, age: 21, market_value_usd: 49_000_000 }, 'club-chelsea-fc'],
     [{ id: 3, player_name: 'Mykhaylo Mudryk', nationality: 'Ukraine', position: 'Left Winger', club: 'Chelsea FC', year: 2025, age: 23, market_value_usd: 19_000_000 }, 'club-tottenham-hotspur'],
+    [{ id: 15, player_name: 'James Trafford', nationality: 'England', position: 'Goalkeeper', club: 'Leeds United', year: 2026, age: 23, market_value_usd: 27_000_000 }, 'club-manchester-city'],
   ] as const)('accepts the reported club for $player_name even when the history row is missing', async (row, criterion) => {
     const data = await load([{ ...nulls, ...row }]);
     const player = data.pool.find(p => p.name === row.player_name)!;
@@ -110,5 +111,20 @@ describe('Player Bingo club additions, through fetchBingoData', () => {
     expect(buildCriteria(data).find(c => c.id === criterion)!.test(player, data)).toBe(true);
     expect(verdicts(data, player.name).oneClub).toBe(false);
     expect(data.clubYears.get(player.name)).toEqual([{ key: row.club.toLowerCase(), year: row.year }]);
+  });
+
+  it('restricts the verified City spell to Trafford and his club squares', async () => {
+    const row = { ...nulls, id: 15, player_name: 'James Trafford', nationality: 'England', position: 'Goalkeeper', club: 'Leeds United', year: 2026, age: 23, market_value_usd: 27_000_000 };
+    const data = await load([row]);
+    const player = data.pool.find(p => p.name === row.player_name)!;
+    const criteria = buildCriteria(data);
+    expect(criteria.find(c => c.id === 'club-manchester-city')?.support).toContain(player.name);
+    for (const wrongSquare of ['club-manchester-united', 'ucl-winner']) {
+      expect(criteria.find(c => c.id === wrongSquare)?.test(player, data)).toBe(false);
+    }
+    for (const change of [{ nationality: 'Wales' }, { position: 'Centre-Back' }, { age: 26 }]) {
+      const namesake = await load([{ ...row, ...change }]);
+      expect(namesake.clubHistory.get(player.name)?.has('manchester city')).toBe(false);
+    }
   });
 });

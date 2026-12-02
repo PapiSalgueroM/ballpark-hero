@@ -127,6 +127,25 @@ function reachableLine(board: BingoCriterion[], deck: BingoPlayer[], data: Bingo
 afterEach(() => vi.restoreAllMocks());
 
 describe('Player Bingo categories', () => {
+  it('counts a verified senior international dismissal without changing club-season totals', () => {
+    // Only the captured identity is real. These rows isolate the international dismissal from club stats.
+    const enzo = player({ name: 'Enzo Fernández', nationality: 'Argentina', age: 24, year: 2026, club: 'Manchester City' });
+    const rows = [season({ yellowCards: 10, redCards: 0, matches: 40 })];
+    const data = emptyData();
+    data.pool = [enzo];
+    data.seasonStats.set(enzo.name, rows);
+    const criteria = buildCriteria(data);
+    const red = criteria.find(c => c.id === 'season-red-card')!;
+    expect(red.test(enzo, data)).toBe(true);
+    expect(red.support).toEqual([enzo.name]);
+    expect(criteria.find(c => c.id === 'season-yellows-10-red')?.test(enzo, data)).toBe(false);
+    expect(criteria.find(c => c.id === 'season-matches-40-no-red')?.test(enzo, data)).toBe(true);
+    expect(data.seasonStats.get(enzo.name)).toEqual(rows);
+    for (const change of [{ name: 'Enzo Fernández Jr' }, { nationality: 'Spain' }, { position: 'Defensive Midfield' }, { age: 23 }, { age: 0 }]) {
+      expect(accepts('season-red-card', rows, { ...enzo, ...change }), JSON.stringify(change)).toBe(false);
+    }
+  });
+
   it('preserves all 52 original fixed IDs and the board and support rules', () => {
     const retained = buildCriteria(emptyData()).filter(c => !addedIds.includes(c.id));
     expect(oldIds).toHaveLength(52);

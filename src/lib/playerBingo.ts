@@ -696,13 +696,25 @@ const UCL_WINNER_KEYS: Set<string> = new Set(
   UCL_WINNER_PAIRS.flatMap(p => p.keys.flatMap(k => p.years.map(y => `${k}|${y}`))),
 );
 
-// Chelsea recorded Palmer's second-yellow dismissal against Tottenham on 24 October 2026.
+const VERIFIED_SENIOR_DISMISSALS = [
+  // Chelsea recorded Palmer's second-yellow dismissal against Tottenham on 24 October 2026.
+  { name: 'cole palmer', nationality: 'england', position: 'attacking midfield', birthYear: 2002 },
+  // Fernández received his second yellow in the 2026 senior World Cup final.
+  // https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/spain-argentina-final-report-highlights
+  // https://rfef.es/es/noticias/espana-vuelve-a-dominar-el-mundo
+  { name: 'enzo fernandez', nationality: 'argentina', position: 'central midfield', birthYear: 2001 },
+] as const;
+
 function hasVerifiedDismissal(p: BingoPlayer): boolean {
-  return normalizeName(p.name) === 'cole palmer' &&
-    primaryNationality(p.nationality) === 'england' &&
-    normalizeName(p.position) === 'attacking midfield' &&
-    Number.isInteger(p.age) && p.age > 0 && Number.isInteger(p.year) && p.year > 0 &&
-    p.year - p.age >= 2002 && p.year - p.age <= 2003;
+  if (!Number.isInteger(p.age) || p.age <= 0 || !Number.isInteger(p.year) || p.year <= 0) return false;
+  const name = normalizeName(p.name);
+  const nationality = primaryNationality(p.nationality);
+  const position = normalizeName(p.position);
+  const listedYear = p.year - p.age;
+  return VERIFIED_SENIOR_DISMISSALS.some(fact =>
+    name === fact.name && nationality === fact.nationality && position === fact.position &&
+    listedYear >= fact.birthYear && listedYear <= fact.birthYear + 1,
+  );
 }
 
 // Rodri won in 2023. Title and identity sources: docs/audits/player-bingo-rodri-ucl-2026-10-16.md.
@@ -1081,7 +1093,7 @@ export function buildCriteria(data: BingoData): BingoCriterion[] {
       id: 'season-red-card',
       kind: 'season-stat',
       group: 'season-discipline',
-      label: 'Sent off in a season',
+      label: 'Sent off in a senior match',
       icon: '🟥',
       test: (p, d) => hasVerifiedDismissal(p) || anySeasonMatches(d, p, s => (s.redCards ?? 0) >= 1),
     }),
