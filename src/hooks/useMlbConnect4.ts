@@ -3,7 +3,7 @@ import { makeFirstDraw } from '@/lib/firstDraw';
 import { getRandomConnect4Board } from '@/data/mlbConnect4Boards';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { normalizeName } from '@/lib/playerSearch';
-import { normalizeValidationReason } from '@/lib/validationReason';
+import { readConnect4Decision } from '@/lib/connect4Validation';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '@/integrations/supabase/client';
 import type {
   Connect4Team,
@@ -163,26 +163,20 @@ export function useMlbConnect4() {
           }
         );
 
-        const result = await resp.json();
-
-        if (!result.valid) {
-          /* The reason may be an object keyed by the two attributes (a
-             records or cache decided refusal), never render it raw. */
-          setValidationError(
-            normalizeValidationReason(result.reason, `${trimmed} doesn't match both "${colAttr}" and "${rowAttr}"`)
-          );
+        const decision = await readConnect4Decision(resp, trimmed, colAttr, rowAttr);
+        if (decision.kind !== 'match') {
+          setValidationError(decision.message);
           setIsValidating(false);
+          if (decision.kind === 'retry') return 'retry' as const;
           return;
         }
-
-        // Use the full proper name from AI if available
-        if (result.fullName) displayName = result.fullName;
+        displayName = decision.playerName;
       } catch {
         // FAIL CLOSED: a network/parse failure must NOT let an unchecked answer
         // through, reject with a retry message instead of placing the piece.
         setValidationError("Couldn't verify your answer right now, please try again.");
         setIsValidating(false);
-        return;
+        return 'retry' as const;
       }
 
       // Re-check duplicate against the resolved display name too, in case the

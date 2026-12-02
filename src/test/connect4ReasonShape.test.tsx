@@ -33,7 +33,7 @@ type Hook = () => {
   board: { columnAttributes: string[]; rowAttributes: string[] };
   validationError: string | null;
   selectColumn: (col: number) => void;
-  submitPlayer: (name: string) => Promise<void>;
+  submitPlayer: (name: string) => Promise<'retry' | void>;
 };
 
 const HOOKS: Array<[string, Hook]> = [
@@ -95,6 +95,48 @@ type FullHook = ReturnType<Hook> & {
   getTargetRow: (col: number) => number | null;
   skipTurn: () => void;
 };
+
+const unavailableChecks = [
+  ['forbidden JSON', () => new Response('{}', { status: 403 })],
+  ['unavailable with a verdict in the body', () => Response.json({ valid: true }, { status: 503 })],
+  ['rate limit', () => new Response('', { status: 429 })],
+  ['missing decision', () => Response.json({ reason: 'Some other response.' })],
+  ['nonboolean decision', () => Response.json({ valid: 'false' })],
+  ['conflicting decision', () => Response.json({ valid: true, unverified: true })],
+  ['unverified refusal', () => Response.json({ valid: false, unverified: true, reason: 'Not a match.' })],
+  ['malformed uncertainty flag', () => Response.json({ valid: true, unverified: 'false' })],
+  ['malformed player identity', () => Response.json({ valid: true, fullName: {} })],
+  ['empty JSON', () => Response.json(null)],
+  ['invalid JSON', () => new Response('invalid JSON')],
+  ['offline', () => { throw new TypeError('Network unavailable'); }],
+] as const;
+
+describe('an unavailable checker preserves the move for retry', () => {
+  for (const [sport, useHook] of HOOKS) {
+    it.each(unavailableChecks)(sport + ': %s', async (_, response) => {
+      const { result } = renderHook(() => (useHook as unknown as typeof useNhlConnect4)());
+      const originalGrid = result.current.grid;
+      const originalTeam = result.current.currentTeam;
+      const originalUsed = result.current.usedPlayers;
+      act(() => result.current.selectColumn(2));
+      vi.stubGlobal('fetch', vi.fn(async () => response()));
+      await act(async () => { await result.current.submitPlayer('Test Player'); });
+      expect(result.current.validationError).toMatch(/try again/i);
+      expect(result.current.grid).toBe(originalGrid);
+      expect(result.current.currentTeam).toBe(originalTeam);
+      expect(result.current.selectedCol).toBe(2);
+      expect(result.current.usedPlayers).toBe(originalUsed);
+      expect(result.current.isValidating).toBe(false);
+
+      answer({ valid: true, fullName: 'Official Test Player' });
+      await act(async () => { await result.current.submitPlayer('Test Player'); });
+      expect(result.current.grid.flat().filter(Boolean)).toEqual([{ team: originalTeam, playerName: 'Official Test Player' }]);
+      expect(result.current.currentTeam).not.toBe(originalTeam);
+      expect(result.current.selectedCol).toBeNull();
+      expect(result.current.validationError).toBeNull();
+    });
+  }
+});
 
 function acceptEverything() {
   vi.stubGlobal('fetch', vi.fn(async (_url: string, init: { body: string }) => ({
