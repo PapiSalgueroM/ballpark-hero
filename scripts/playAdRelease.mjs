@@ -24,7 +24,8 @@ const { browser } = guard;
 const widths = [320, 390, 1280, 1366, 1920];
 const initialCareer = await soccerCareerReplaySave();
 
-async function profile(width, { soccer = false, gpc = false, returning = false } = {}) {
+async function profile(width, { soccer = false, gpc = false, returning = false, rankedVisit = false } = {}) {
+  const visitOrigin = rankedVisit ? 'https://douknowball.com' : origin.origin;
   const ctx = await browser.newContext({ viewport: { width, height: width === 320 ? 640 : width === 390 ? 844 : 960 },
     isMobile: width < 640, hasTouch: width < 640, serviceWorkers: 'block', reducedMotion: 'reduce' });
   const evidence = { loader: 0, creatives: [], errors: [] };
@@ -65,16 +66,19 @@ async function profile(width, { soccer = false, gpc = false, returning = false }
         };
       ` });
     }
-    if (url.origin === origin.origin && url.pathname === localCreative) {
+    if (rankedVisit && url.origin === visitOrigin && url.pathname === '/cdn-cgi/trace' && req.method() === 'GET') {
+      return route.fulfill({ contentType: 'text/plain', body: 'h=douknowball.com\nloc=US\n' });
+    }
+    if (url.origin === visitOrigin && url.pathname === localCreative) {
       evidence.creatives.push(Object.fromEntries(url.searchParams));
       return route.fulfill({ status: 204, body: '' });
     }
-    if (url.origin === origin.origin && req.method() === 'GET') {
+    if (url.origin === visitOrigin && req.method() === 'GET') {
       const document = req.isNavigationRequest() && req.resourceType() === 'document'
         && /^\/(?:[a-z0-9-]+\/?)*$/.test(url.pathname) && !url.search;
       if (document || isSiteAsset(url)) {
         try {
-          const response = await staticReply(url.href);
+          const response = await staticReply(new URL(url.pathname + url.search, origin).href);
           if (document && process.env.AD_RELEASE_ENTRY) {
             assert(response.body.toString().includes('src="/assets/' + process.env.AD_RELEASE_ENTRY + '"'), 'Unexpected release entry');
           }
@@ -484,16 +488,17 @@ async function ranked() {
   const previousPriorities = ['/front-office', '/soccer-perfect-season', '/records', '/records/nba-champions'];
   const routes = [...new Set([...search, ...host, ...hubs, ...previousPriorities])];
   const results = [], failures = [];
+  const workers = process.platform === 'win32' ? [0] : [0, 1, 2];
   for (const width of [320, 390, 1280, 1366, 1920]) {
-    await Promise.all([0, 1, 2].map(async worker => {
-      const { ctx, page, evidence } = await profile(width, { returning: true });
+    await Promise.all(workers.map(async worker => {
+      const { ctx, page, evidence } = await profile(width, { returning: true, rankedVisit: true });
       try {
-        for (const path of routes.filter((_, i) => i % 3 === worker)) {
+        for (const path of routes.filter((_, i) => i % workers.length === worker)) {
           const before = counts(evidence);
           try {
-            await open(page, path);
+            await page.goto(new URL(path, 'https://douknowball.com').href, { waitUntil: 'domcontentloaded' });
             if (path === '/career') await page.getByRole('button', { name: /for career row/ }).first().waitFor({ state: 'attached' });
-            await approachHubAd(page, process.argv.includes('--baseline'));
+            await approachHubAd(page, process.argv.includes('--baseline'), true);
             await page.locator('[data-public-footer-ad] ins[data-ad-status="filled"]').waitFor();
             await page.waitForTimeout(900);
             const roles = await page.locator(slots).evaluateAll(els => els.map(el => {
@@ -537,7 +542,7 @@ async function ranked() {
   }
   assert.deepEqual(failures, []);
   assert.equal(results.length, routes.length * 5);
-  console.log('PASS: ' + search.length + ' Google and ' + host.length + ' host rankings, ' + routes.length + ' distinct routes with hubs, five widths, ' + results.length + ' direct cases.');
+  console.log('PASS: ' + search.length + ' Google and ' + host.length + ' host rankings, ' + routes.length + ' distinct routes with hubs, five widths, ' + results.length + ' direct cases using a US region fixture.');
 }
 
 async function run() {

@@ -6,6 +6,8 @@ The owner's ongoing instruction is to keep improving the most popular pages, esp
 
 ## December 2, 2026. Soccer Career Defend the break
 
+The public build passed eight new defensive profiles and six original played-league profiles. Both defensive roles converted a draw into a win and retained the resulting two-point swing across a save and reload. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1184)
+
 The played league extends the masterplan's positional decisions to keepers and defenders. Read the attack on the pitch and choose whether to close the ball or cover a passing option. Your choice can change that fixture, your clean sheets and the league standings. The route led the November 25 through December 1 Lovable report with 10,399 page views. [Soccer Career](https://douknowball.com/soccer-career)
 
 ## December 2, 2026. Soccer Connections Lineup Links
