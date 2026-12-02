@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils';
 import type { MidSeasonEntry } from '@/lib/clubManagerCalendar';
 import { ChevronRight, ChevronLeft, Trophy, Briefcase } from 'lucide-react';
 import { useClubManager } from '@/hooks/useClubManager';
+import { clubManagerSeasonReport } from '@/lib/clubManagerSeasonReport';
+import { registerClubManagerReport } from '@/lib/reportContext';
 import type { HubTab } from '@/hooks/useClubManager';
 import {
   TIER_INFO, clubDefFor, clubPreviewRating, careerLeagueOf, money, livePenaltyEligible,
@@ -188,6 +190,7 @@ type HubPanel = 'board' | 'inbox' | 'calendar' | 'manager' | 'treatment' | 'cups
 
 const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null; requestedSlot?: ClubManagerSlotRequest }) => {
   const g = useClubManager(requestedSlot);
+  useLayoutEffect(() => registerClubManagerReport(() => clubManagerSeasonReport(g)), [g]);
   // Round 65: the owner's no scroll rule. Full time and season end screens are
   // what you were waiting for after pressing Play, so they pull themselves into
   // view rather than rendering below where your thumb just was.
@@ -346,10 +349,12 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
         <div role="alert" data-testid="cm-save-failed" className="mb-4 rounded-xl border border-destructive/60 bg-destructive/10 px-4 py-3 text-sm text-foreground">
           <div className="font-bold">Your career is not being saved right now.</div>
           <div className="mt-1 text-muted-foreground">
-            This browser has no storage left for douknowball.com, or is blocking it (private browsing does that).
-            Whatever you do here will be gone when you leave the page. To fix it, free up space in your browser's
-            site settings or open the game in a normal window, then play a week and this notice will go away.
+            Keep this tab open. Make space or allow site storage in this browser, then retry here to keep your progress.
+            Clearing this site's data deletes its saved careers.
           </div>
+          <button type="button" className="mt-2 min-h-11 rounded-lg border border-current px-3 font-semibold" onClick={g.retrySave}>
+            Retry saving
+          </button>
         </div>
       )}
       {/* Round 1522 review: this career's tactics did not load (a dropped connection, or a deploy since the

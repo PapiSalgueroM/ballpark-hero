@@ -3,11 +3,22 @@ import { getTodayET } from '@/lib/dateUtils';
 const CONTEXT_LIMIT = 1500;
 const RESERVED = new Set(['path', 'date', 'submittedAt', 'source', 'diagnostics', 'contextTruncated']);
 
+let readClubManagerReport: (() => Record<string, unknown>) | undefined;
+
+// Both report buttons use the currently mounted career only when the player submits.
+export function registerClubManagerReport(reader: () => Record<string, unknown>) {
+  readClubManagerReport = reader;
+  return () => { if (readClubManagerReport === reader) readClubManagerReport = undefined; };
+}
+
 /** Only caller-supplied game details and these small diagnostics enter a report. */
 export function buildReportContext(
   gameContext: Record<string, unknown> = {},
   source: 'game-report-button' | 'footer-report-button' = 'game-report-button',
 ): Record<string, unknown> {
+  if (/^\/club-manager\/?$/.test(window.location.pathname) && readClubManagerReport) {
+    try { gameContext = { ...gameContext, clubManagerSeason: readClubManagerReport() }; } catch { /* An unreadable career can still be reported. */ }
+  }
   let shortened = false;
   const compact = (value: unknown, depth = 0): unknown => {
     if (typeof value === 'string') {

@@ -379,6 +379,14 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     if (ok || !movedOn()) note(ok);
     return ok;
   }, [note, movedOn, forgetRollover, holdsActiveSlot]);
+  const retrySave = useCallback(() => {
+    const current = careerRef.current;
+    return !current || !holdsActiveSlot() || movedOn() || persist(current);
+  }, [holdsActiveSlot, movedOn, persist]);
+  useEffect(() => {
+    // Rollover holds its checkpoint immediately. Ordinary writes use the same reload protection while refused.
+    if (saveFailed && !saveMoved && !rollover.current?.release) return holdPendingSave(retrySave);
+  }, [saveFailed, saveMoved, retrySave]);
   /* Round 634 review: why the last press on the transfer desk did nothing, in
      the engine's own words (doorRefusal, loanOutRefusal), or null when it went
      through. A refused press used to be a dead button. */
@@ -1803,7 +1811,8 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
 
   return {
     simToWeek,
-    saveFailed, saveMoved, deskNote, clearDeskNote: () => setDeskNote(null), positionNotice,
+    saveFailed, saveMoved, retrySave,
+    deskNote, clearDeskNote: () => setDeskNote(null), positionNotice,
     tacticsFailed, retryTactics: () => { reloadToRetryChunk(); },
     bootError, bootNoun, retryBoot,
     startWait, retryStart, startWithoutList,
