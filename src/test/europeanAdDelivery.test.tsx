@@ -194,11 +194,22 @@ it.each(['GPC', 'denial', 'unknown', 'private page'])('keeps ad and messaging ta
   expect(publisher()).toBeNull(); expect(messaging()).toBeNull();
 });
 
-it('accepts a site grant in confirmed Canada while holding the regional default off', async () => {
-  const consent = await visit('CA');
+it.each(['CA', 'BR'])('offers nonblocking, separate choices in %s while holding the defaults off', async country => {
+  await visit(country, true);
   expect(publisher()).toBeNull(); expect(messaging()).toBeNull();
-  act(() => consent.saveAdvertisingChoice(true));
+  expect(analyticsTag()).toBeNull();
+  expect(screen.getByText('Ads help keep the games free. Thanks for playing.')).toBeVisible();
+  expect(screen.queryByRole('region', { name: 'Cookie choices' })).toBeNull();
+  expect(localStorage.getItem(key)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Cookie choices' }));
+  const advertising = screen.getByRole('checkbox', { name: 'Advertising' });
+  expect(advertising).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'Google Analytics' })).not.toBeChecked();
+  fireEvent.click(advertising);
+  fireEvent.click(screen.getByRole('button', { name: 'Save choices' }));
   expect(publisher()).not.toBeNull(); expect(messaging()).not.toBeNull();
+  expect(analyticsTag()).toBeNull();
+  expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({ advertising: true, analytics: false });
 });
 
 it('keeps a regional analytics default separate when saving only an advertising edit', async () => {

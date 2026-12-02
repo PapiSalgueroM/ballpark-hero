@@ -30,11 +30,11 @@ describe.each([['Privacy Policy', PrivacyPolicy], ['Cookie Policy', CookiePolicy
       const text = el.textContent?.replace(/\s+/g, ' ');
       expect(text).toMatch(/EEA\), the UK and Switzerland, Google’s consent message can appear before ads/);
       expect(text).toContain('We wait for that message to confirm permission before requesting ads.');
-      expect(text).toContain('In other confirmed locations, including Canada, we ask first.');
+      expect(text).toContain('In other confirmed locations, including Canada, ads stay off until you turn on Advertising in Cookie choices.');
       expect(text).toContain('If we cannot confirm your region, we do not request ads.');
-      expect(text).toMatch(/we ask again every 30 days if you allow Advertising. Ads pause until you confirm/);
-      expect(text).toMatch(/confirm that older choice once/);
-      expect(text).toMatch(/remember your refusal for 180 days/);
+      expect(text).toContain('Where site permission is required, allowing Advertising in Cookie choices lasts 30 days.');
+      expect(text).toContain('After that, ads stay off until you turn Advertising on again.');
+      expect(text).toContain('We remember a refusal in Cookie choices for 180 days in those locations.');
       expect(text).toMatch(/US and Australia, Advertising starts on unless you turn it off/);
       expect(text).toMatch(/keep your saved opt-out/);
       expect(text).toMatch(/Global Privacy Control signal from your browser keeps Advertising off/);
