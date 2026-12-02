@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import ConquestRegionMap from '@/components/conquest/ConquestRegionMap';
 import { SOCCER_CLUB_MAP, SOCCER_CLUBS, SOCCER_CONQUEST_MAP, SOCCER_LEAGUE_OF, SOCCER_REGIONS } from '@/data/soccerConquest';
 import { safeLocalStorage } from '@/lib/safeStorage';
-import { contestFront, frontierBoard, FRONTIER_KEY, LAND_GOAL, MATCH_LIMIT, readFrontier, type FrontierRun } from '@/lib/soccerFrontier';
+import { contestFront, frontierBoard, frontPreparationChance, FRONTIER_KEY, LAND_GOAL, MATCH_LIMIT, PREPARATION_SESSIONS, readFrontier, type FrontierRun, type PreparationSpend } from '@/lib/soccerFrontier';
 
 const changed = 'soccer-frontier-changed';
 const read = () => safeLocalStorage.getItem(FRONTIER_KEY);
@@ -16,6 +16,11 @@ function subscribe(update: () => void) {
 const clubName = (id: string) => SOCCER_CLUB_MAP.get(id)!.name;
 const button = 'rounded-lg border border-border px-4 py-2.5 text-sm font-semibold hover:bg-muted';
 const primary = 'rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground';
+const preparationChoices = [
+  { sessions: 0, label: 'Save sessions' },
+  { sessions: 1, label: 'Use one session' },
+  { sessions: 2, label: 'Use both sessions' },
+] as const;
 
 export function SoccerFrontier() {
   const raw = useSyncExternalStore(subscribe, read, () => null);
@@ -27,6 +32,8 @@ export function SoccerFrontier() {
   const [choosing, setChoosing] = useState(false);
   const [club, setClub] = useState(SOCCER_CLUBS[0].id);
   const [mapOpen, setMapOpen] = useState(false);
+  const [planned, setPlanned] = useState<PreparationSpend>(0);
+  const sessions = board && planned <= board.sessionsLeft ? planned : 0;
 
   const write = (next: FrontierRun) => {
     if (read() === raw) safeLocalStorage.setItem(FRONTIER_KEY, JSON.stringify(next));
@@ -37,11 +44,12 @@ export function SoccerFrontier() {
     write({ club, seed: draw === run?.seed ? (draw + 1) >>> 0 : draw, games: [] });
     setChoosing(false);
     setMapOpen(false);
+    setPlanned(0);
   };
 
   return <Dialog open={open} onOpenChange={setOpen}>
       <div className="mb-3 text-center"><DialogTrigger asChild>
-        <button ref={opener} className={button} onClick={() => setChoosing(false)}>
+        <button ref={opener} className={button} onClick={() => { setChoosing(false); setPlanned(0); }}>
           {board?.finished ? 'Review frontier campaign' : run ? 'Resume frontier campaign' : 'Play frontier campaign'}
         </button>
       </DialogTrigger></div>
@@ -53,6 +61,10 @@ export function SoccerFrontier() {
           <DialogTitle>Frontier campaign</DialogTitle>
           <DialogDescription>Capture {LAND_GOAL} extra regions in up to {MATCH_LIMIT} away matches. A defeat costs your entire empire.</DialogDescription>
         </DialogHeader>
+        <details open={!run || undefined} className="text-sm text-muted-foreground">
+          <summary className="cursor-pointer py-1 font-semibold">Rules and example</summary>
+          <p>Choose a border rival for each away match. Take a three-region empire and one more region wins the campaign. You get {PREPARATION_SESSIONS} training sessions for the whole campaign. Use one now and save one for later, or use both in the same match for a smaller second boost. The cards show your new win chances before you commit. This campaign saves on this device and earns no daily points.</p>
+        </details>
         {(!run || !board || choosing) ? <>
           <label className="grid gap-1 text-sm font-semibold">Starting club
             <select className="w-full rounded-lg border border-border bg-background px-2 py-3" value={club} onChange={e => setClub(e.target.value)}>
@@ -72,15 +84,18 @@ export function SoccerFrontier() {
           {previous && run.previous && <section aria-label="Previous run on this draw" className="rounded-lg border border-border p-2 text-sm">
             <h4 className="font-semibold">Previous run · {previous.won ? 'Campaign won' : previous.regions.length ? 'Out of matches' : 'Eliminated'}</h4>
             <p className="text-xs text-muted-foreground">{run.previous.map(g => clubName(g.home)).join(' → ')} · {previous.regions.length} regions held at the finish</p>
+            {previous.sessionsLeft < PREPARATION_SESSIONS && <p className="text-xs text-muted-foreground">Trained for {run.previous.filter(g => g.preparation).map(g => clubName(g.home)).join(' and ')}.</p>}
           </section>}
           {run.games.length > 0 && <ol aria-label="Campaign results" className="space-y-1 text-sm">
             {run.games.map((g, i) => <li key={i} className="rounded-lg border border-border p-2">
               <strong>Match {i + 1} · {g.winner === run.club ? 'Win' : 'Loss'} · {g.awayScore} to {g.homeScore}{g.overtime ? ' (decided on penalties)' : ''}</strong><br />
               {clubName(g.winner)} took {g.swing} {g.swing === 1 ? 'region' : 'regions'} from {clubName(g.winner === run.club ? g.home : run.club)}.
+              {g.preparation && <p className="mt-1 text-xs text-muted-foreground">{g.preparation.sessions} {g.preparation.sessions === 1 ? 'session' : 'sessions'} used · win chance {g.preparation.from}% to {g.preparation.to}%</p>}
               <details>
                 <summary className="cursor-pointer py-2 text-xs font-semibold">Territory after match {i + 1}</summary>
                 <ul className="space-y-1 text-xs">{g.flipped.map(id => <li key={id}>
-                  {SOCCER_REGIONS.find(r => r.id === id)?.name} · now held by {clubName(board.owners[id])}
+                  {SOCCER_REGIONS.find(r => r.id === id)?.name} · won by {clubName(g.winner)}
+                  {board.owners[id] !== g.winner && ` · now held by ${clubName(board.owners[id])}`}
                 </li>)}</ul>
               </details>
             </li>)}
@@ -91,12 +106,28 @@ export function SoccerFrontier() {
               <p className="text-muted-foreground">{board.ferry ? 'You have no land border. You can sail to one of the three closest empires on this map.' :
                 'Win to take their land. New borders can put more rivals within reach.'}</p>
             </div>
-            <div className="grid gap-2">{board.fronts.map(front => <button key={front.id}
-              aria-label={'Challenge ' + clubName(front.id)} className="rounded-lg border border-border px-3 py-2 text-left hover:border-primary focus-visible:outline-primary"
-              onClick={() => { const next = contestFront(run, front.id); if (next) write(next); }}>
-              <span className="flex items-center justify-between gap-2 text-sm"><strong>{clubName(front.id)}</strong><span>{Math.round(front.chance * 100)}% win chance</span></span>
-              <span className="text-xs text-muted-foreground">{front.regions} {front.regions === 1 ? 'region' : 'regions'} at stake · {front.opens} new {front.opens === 1 ? 'rival' : 'rivals'} within reach on a win</span>
-            </button>)}</div>
+            <fieldset className="rounded-lg border border-border px-2 pb-2 text-sm">
+              <legend className="px-1 font-semibold">{board.sessionsLeft} training {board.sessionsLeft === 1 ? 'session' : 'sessions'} left</legend>
+              {board.sessionsLeft === 0 ? <p className="px-1 text-muted-foreground">Training was spent on earlier fixtures.</p> :
+                preparationChoices.filter(choice => choice.sessions <= board.sessionsLeft).map(choice => <label key={choice.sessions} className="flex min-h-9 cursor-pointer items-center gap-2 rounded px-1 hover:bg-muted">
+                  <input type="radio" name="frontier-training" className="size-4 accent-primary" value={choice.sessions} checked={sessions === choice.sessions} onChange={() => setPlanned(choice.sessions)} />
+                  {choice.label}
+                </label>)}
+            </fieldset>
+            <div className="grid gap-2">{board.fronts.map(front => {
+              const regular = Math.round(front.chance * 100);
+              const odds = sessions ? `${regular}% to ${Math.round(frontPreparationChance(run, board, front.id, sessions) * 100)}%` : `${regular}%`;
+              return <button key={front.id} aria-label={'Challenge ' + clubName(front.id)}
+                aria-describedby={`frontier-odds-${front.id}`}
+                className="rounded-lg border border-border px-3 py-2 text-left hover:border-primary focus-visible:outline-primary"
+                onClick={() => {
+                  const next = contestFront(run, front.id, sessions);
+                  if (next) { write(next); setPlanned(0); }
+                }}>
+                <span className="flex items-center justify-between gap-2 text-sm"><strong>{clubName(front.id)}</strong><span id={`frontier-odds-${front.id}`}>{odds} win chance</span></span>
+                <span className="text-xs text-muted-foreground">{front.regions} {front.regions === 1 ? 'region' : 'regions'} at stake · {front.opens} new {front.opens === 1 ? 'rival' : 'rivals'} within reach on a win</span>
+              </button>;
+            })}</div>
           </>}
           <button className={button} aria-expanded={mapOpen} onClick={() => setMapOpen(!mapOpen)}>{mapOpen ? 'Hide territory map' : 'View territory map'}</button>
           {mapOpen && <ConquestRegionMap sport={SOCCER_CONQUEST_MAP} owners={board.owners} highlightTeam={run.club} showLegend={false} />}
@@ -104,15 +135,12 @@ export function SoccerFrontier() {
             <button className={primary} onClick={() => {
               write({ club: run.club, seed: run.seed, previous: run.games, games: [] });
               setMapOpen(false);
+              setPlanned(0);
             }}>Replay the same draw</button>
             <p className="text-xs text-muted-foreground">Same club and match rolls. Try a different border and compare your route.</p>
             <button className={button} onClick={() => { setClub(run.club); setChoosing(true); }}>Play another campaign</button>
           </>}
         </>}
-        <details className="text-sm text-muted-foreground">
-          <summary className="cursor-pointer py-1 font-semibold">Rules and example</summary>
-          <p>Each turn offers up to three rivals bordering your land. The hosts defend with the same club strength and momentum as Soccer Conquest. Only your match moves the borders. Take a three-region empire and one more region wins the campaign. Running out of matches ends it. This campaign saves on this device and earns no daily points.</p>
-        </details>
         <button className={button} onClick={() => setOpen(false)}>Back to Soccer Conquest</button>
       </DialogContent>
     </Dialog>;
