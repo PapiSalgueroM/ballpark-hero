@@ -765,6 +765,10 @@ export function LiveSimScreen({
   const finalMy = report ? (report.home === career.clubName ? report.homeGoals : report.awayGoals) : null;
   const finalOpp = report ? (report.home === career.clubName ? report.awayGoals : report.homeGoals) : null;
   const running = stage === 'first' || stage === 'second' || stage === 'extra';
+  const feed: LiveFeedEvent[] = useMemo(() => (liveNow ? liveFeed(liveNow) : []), [liveNow]);
+  const nextReview = feed.find(e => e.kind === 'var' && e.review && !settledReviews.has(e.review.id)
+    && e.minute >= (stage === 'first' ? 0 : stage === 'extra' ? 91 : 46) && e.minute <= stageEnd
+    && placeOf(e) >= openedAt.current);
   const dismissalPlan = live?.dismissalPlan;
   const dismissalRed = running && dismissalPlan && onDismissal ? dismissalTrigger(career, stageEnd, board) : null;
   const dismissalAt = dismissalRed ? dismissalRed.minute + (dismissalRed.plus ?? 0) : null;
@@ -775,13 +779,18 @@ export function LiveSimScreen({
   const benchDecisionAt = fitnessFirst ? fitnessTrigger!.minute : dismissalAt;
   const equalizerPlan = live?.lateEqualizerPlan;
   const equalizer = stage === 'second' && equalizerPlan && onLateEqualizer ? lateEqualizerTrigger(career, stageEnd) : null;
+  const equalizerReceipt = live?.lateEqualizerReceipt;
+  const equalizerMinute = stage === 'second'
+    ? equalizer?.minute ?? (equalizerReceipt && equalizerReceipt.status !== 'not-triggered' ? equalizerReceipt.minute : undefined)
+    : undefined;
   const equalizerFirst = !!equalizer && (benchDecisionAt === null || equalizer.minute < benchDecisionAt);
+  const reviewBeforeEqualizer = equalizerFirst && equalizer && nextReview && placeOf(nextReview) <= equalizer.minute;
   const decisionAt = equalizerFirst ? equalizer!.minute : benchDecisionAt;
   const decisionReached = decisionAt !== null && clock >= decisionAt;
   const decisionReady = decisionReached && !reviewEvent && !stopped;
   const dismissalReady = decisionReady && !equalizerFirst && !fitnessFirst;
   const fitnessReady = decisionReady && !equalizerFirst && fitnessFirst;
-  const equalizerReady = decisionReady && equalizerFirst;
+  const equalizerReady = decisionReady && equalizerFirst && !reviewBeforeEqualizer;
   const showDismissalPrompt = dismissalReady && (dismissalPlan?.decision === 'ask' || dismissalError);
   const showFitnessPrompt = fitnessReady && (fitnessPlan?.decision === 'ask' || fitnessError);
   const showEqualizerPrompt = equalizerReady && (equalizerPlan?.decision === 'ask' || equalizerError);
@@ -816,7 +825,6 @@ export function LiveSimScreen({
   const canChange = running && !finished && !decisionReached && !reviewEvent && !stopped && clock < stageStop && !(stage === 'second' && askedAt90) && !!liveNow;
 
   /* ---- the truth this walk goes through ---- */
-  const feed: LiveFeedEvent[] = useMemo(() => (liveNow ? liveFeed(liveNow) : []), [liveNow]);
   const flankMoves = useMemo(() => [...(liveNow?.h1Play ?? []), ...(liveNow?.h2Play ?? [])].filter(e => e.flankMove), [liveNow?.h1Play, liveNow?.h2Play]);
   const defensiveCorners = useMemo(() => [...(liveNow?.h1Play ?? []), ...(liveNow?.h2Play ?? [])]
     .filter(e => e.defensiveCorner || e.defensiveCornerChance), [liveNow?.h1Play, liveNow?.h2Play]);
@@ -829,9 +837,6 @@ export function LiveSimScreen({
   const phasePlay = useMemo(() => liveNow?.phaseHistory?.length
     ? [...(liveNow.h1Play ?? []), ...(liveNow.h2Play ?? [])].filter(e => e.phaseMove || e.phaseChance)
     : [], [liveNow?.phaseHistory, liveNow?.h1Play, liveNow?.h2Play]);
-  const nextReview = feed.find(e => e.kind === 'var' && e.review && !settledReviews.has(e.review.id)
-    && e.minute >= (stage === 'first' ? 0 : stage === 'extra' ? 91 : 46) && e.minute <= stageEnd
-    && placeOf(e) >= openedAt.current);
   /* Round 1218 fix: WHEN that review opens is worked out further down, where the plan of the period is known
      (see "when a review opens"): it reads what the pitch is playing, so a card never opens over an action. */
   /* Round 781: the whistle goes at the end of the board, and the last action is the one deepest in it. */
@@ -1194,10 +1199,12 @@ export function LiveSimScreen({
      This period's feed staged once: open play on a keyed generator, and every chance, kick off and dead
      ball of the feed. It is rebuilt only when what it reads changes (a sub, a red card, a redraw), never
      on a tick, and the scene only when the clock crosses into the plan's next stretch. */
-  const pitchInput = useMemo(
-    () => stagePitchInput(career, liveNow, report, stage, castMinute, castPlus, stageStop, openedAt.current, minute, settledReviews),
-    [career, liveNow, report, stage, castMinute, castPlus, stageStop, minute, settledReviews],
-  );
+  const pitchInput = useMemo(() => {
+    const input = stagePitchInput(career, liveNow, report, stage, castMinute, castPlus, stageStop, openedAt.current, minute, settledReviews);
+    if (equalizerMinute === undefined) return input;
+    // Its announcement and score still use the full feed. At the tactical stop there is no running clock for a goal animation.
+    return { ...input, feed: input.feed.filter(e => e.kind !== 'goal' || e.side !== 'opp' || placeOf(e) !== equalizerMinute) };
+  }, [career, liveNow, report, stage, castMinute, castPlus, stageStop, minute, settledReviews, equalizerMinute]);
   const pitchKey = useMemo(() => JSON.stringify(pitchInput), [pitchInput]);
   // The key is the input's whole content, so the plan survives a minute tick that changed nothing.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1274,7 +1281,9 @@ export function LiveSimScreen({
     }
     return Math.max(floor, Math.min(t, stageStop - 0.05));
   };
-  reviewCap.current = nextReview ? reviewOpensAt(nextReview) : Infinity;
+  /* A tactical stop holds the match clock, so a review due by that stop must be able to open there. */
+  const reviewAt = nextReview ? reviewOpensAt(nextReview) : Infinity;
+  reviewCap.current = reviewBeforeEqualizer ? Math.min(reviewAt, equalizer!.minute) : reviewAt;
   whistleHeld.current = running && !finished && (stopped || (nextStopped && reviewCap.current >= stageStop - 1e-9));
   /* No slack here: the clock is set to exactly this value when it would pass it (see the clock's own step). With
      a thousandth of slack a frame that landed just short of a whole minute opened the review one minute early on
