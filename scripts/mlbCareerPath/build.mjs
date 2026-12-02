@@ -1,12 +1,10 @@
 // Build the committed record from the two raw sources. Every shown line is derived here and
 // only from values both sources agree on; anything they disagree on goes to held[].
 import fs from 'node:fs';
-import { WORK } from './paths.mjs';
+import { READ_ON as ON, SEASON_END, WORK } from './paths.mjs';
 import { bbDrafts, blingCount, BLING, bbDate } from './compare.mjs';
 const F = JSON.parse(fs.readFileSync(new URL('facts.json', WORK), 'utf8'));
 const FR = JSON.parse(fs.readFileSync(new URL('franchises.json', WORK), 'utf8'));
-const ON = '2026-10-03';
-const SEASON_END = '2026-09-27';
 const ord = (n) => { n = Number(n); const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 const fmt = (n) => Number(n).toLocaleString('en-US');
 const POS = { Centerfielder: 'Center Fielder', Rightfielder: 'Right Fielder', Leftfielder: 'Left Fielder', Outfielder: 'Outfielder', 'First Baseman': 'First Baseman', 'Second Baseman': 'Second Baseman', 'Third Baseman': 'Third Baseman', Shortstop: 'Shortstop', Catcher: 'Catcher', 'Designated Hitter': 'Designated Hitter', Pitcher: 'Pitcher' };
