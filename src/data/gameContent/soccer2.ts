@@ -1377,8 +1377,8 @@ export const SOCCER_CONTENT_2: GameContentMap = {
 
   '/soccer-grid': {
     intro: [
-      "Soccer Grid is the team grid idea rebuilt for football: a daily 3x3 board where every cell needs a player who satisfies its row and its column at once.",
-      "Filling it is half the game. Every correct answer shows how many others picked the same name, and the flex is a low rarity score from picks nobody thought of.",
+      "Starting XIs gives you nine guesses for nine squares. Match the club or country in the row and both parts of the column using verified starting lineups from selected matches.",
+      "Classic keeps its own daily board with clubs, leagues, achievements and optional timers. In Classic, correct picks can earn a rarity percentage.",
     ],
     headings: {
       howToPlay: "How to play Soccer Grid, a free daily soccer grid puzzle",
@@ -1389,15 +1389,15 @@ export const SOCCER_CONTENT_2: GameContentMap = {
     },
     howToPlaySections: [
       {
-        heading: "Locking your tier and timer on guess one",
+        heading: "Locking your Classic tier and timer on guess one",
         items: [
-          "Pick a difficulty tier and optional timer; your first guess locks both for the day.",
+          "In Classic, pick a difficulty tier and optional timer. Your first guess locks both for the day.",
         ],
       },
       {
-        heading: "Reading a cell's two requirements",
+        heading: "Reading the full clue",
         items: [
-          "Tap a cell to see its two requirements, like a club crossed with a nationality.",
+          "Tap a cell to see the whole clue. In Starting XIs, a World Cup start and a Champions League final start can be in separate matches.",
         ],
       },
       {
@@ -1491,7 +1491,11 @@ export const SOCCER_CONTENT_2: GameContentMap = {
     faqs: [
       {
         q: "When does a new grid come out?",
-        a: "Every day at midnight Eastern Time, and everyone on your difficulty tier sees the same grid.",
+        a: "Both modes refresh at midnight Eastern. Everyone gets the same Starting XIs board, and Classic follows your chosen difficulty.",
+      },
+      {
+        q: "Which matches count in Starting XIs?",
+        a: "The game checks 143 selected lineups from June 30, 2002 through July 19, 2026. It uses listed starters. A substitute appearance or a match outside the archive cannot fill a square.",
       },
       {
         q: "What counts as a rare answer?",
