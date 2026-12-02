@@ -1,0 +1,27 @@
+name: College Grid first-tap proof
+
+on:
+  push:
+    branches:
+      - codex/college-grid-timing-proof-20261202
+
+permissions:
+  contents: read
+
+jobs:
+  classic-first-tap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4779852fec7ac787fecbfad820749bee0acf4769
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: node scripts/playCollegeGridFirstTap.mjs
