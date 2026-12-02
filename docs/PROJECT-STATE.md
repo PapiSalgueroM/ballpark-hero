@@ -1,5 +1,13 @@
 ### December 2, 2026. Scout’s Shortlist in four career quizzes
 
+Scout’s Shortlist and the Confidence challenge shipped together from `e7ade5301f9024541760af2bf8a91d5a38d1cfc1` in Lovable deployment `9109a135-8958-4c8d-889e-dd1ab36288b0`. All fourteen game guides and What's New served entry `index-BiOkBR9h.js` with SHA256 `d2bf0678e4e92bb523dbbf6c4aba0ea8c005d9fd23fb769c9adde5f27cda64eb`. The integrated production build, app type check and all 24 selected site, gameplay and archive checks passed. [Scout’s Shortlist](https://github.com/PapiSalgueroM/ballpark-hero/pull/1199) [Confidence challenge](https://github.com/PapiSalgueroM/ballpark-hero/pull/1198)
+
+Signed Google Search Console confirmed that all fifteen release URLs were indexed. The expanded last-crawl records were November 24 for NFL Career Path, November 23 for NBA Career Path and December 1 for NHL Higher or Lower. IndexNow accepted the fifteen changed URLs for recrawl.
+
+Public Shortlist replays covered 12 cases across all four games, a separate twelve-case clue-only run, a second-tab stale purchase and a refused save. The original Daily saves stayed byte-identical. Public Confidence replays completed 20 full rounds across the ten sports at 390 and 1366 px, then reloaded and rematched. Both modes attempted zero score submissions. The 341 and 1920 px checks also exercised filled placements and safe dismiss controls.
+
+The public 2031 Soccer Career archive could be explored with a keyboard and left the career save unchanged. The four previously published games passed all 15 protected profiles, both defensive positions passed all eight profiles, and Club Manager passed five regional publisher cases. All 176 sitemap documents and five aliases served without an off-pin response over a complete crawler pass. The eligible GA4 replay emitted one page view on NBA Career Path, zero when locking a scouting pick, and one after navigating Home. Six regional or privacy veto cases emitted none.
+
 In MLB, NBA, NFL and NHL Career Path, identify three players from shortlists of six. Clues share a six-credit budget. A player can spend on a draft record now or keep those credits for the next case. A wrong pick shows a career fact that separates the two players. Rematches draw three different answers. MLB franchise counts are dated to the end of the 2026 regular season. The separate postseason reread updated awards on four MLB cards. [MLB source audit](audits/MLB-CAREER-PATH-2026-12-02.md)
 
 On local entry `index-CbLQsPDF.js`, all 248 archived players appeared as possible answers across 36,000 dealt cases. Every free clue left at least two candidates. Buying a clue always removed a candidate. Across 3,072 cases, 3,002 offered a choice of at least two informative clues before spending. A second player using only the displayed clues and the candidate archive identified nine of twelve. A forced stale tab could not spend the same credit twice. Ordinary Daily saves survived byte for byte and Unlimited kept its clues. Phone Close controls measured 44 by 44 px. An eligible desktop hid both filled rails during play, and refusal profiles attempted no publisher requests. The four classic career paths remain accessible.
@@ -12,7 +20,7 @@ Local build `index-BLYSF4oD.js` passed a complete round, reload and rematch on a
 
 The guide build `index-Bteeq9vt.js` passed the same 20 complete games. All ten guides and What's New expose the rules or launch links in both the committed snapshots and the built pages. The sitemap generator updated those eleven entries and the 18 selected gameplay and site harnesses passed.
 
-Fresh entry also exposed the hockey rules dialog's Close button above a 341 by 608 screen. The instructions now scroll inside the dialog, both dismiss buttons fit and a new player opened the confidence board by touch. Publication is pending.
+Fresh entry also exposed the hockey rules dialog's Close button above a 341 by 608 screen. The instructions now scroll inside the dialog, both dismiss buttons fit and a new player opened the confidence board by touch.
 
 ### December 2, 2026. Club Manager Premier League run-in
 

@@ -2,6 +2,8 @@
 
 ## December 2, 2026. Higher or Lower, HL-08
 
+All ten games shipped from `e7ade5301` on the public entry `index-BiOkBR9h.js`. The ten crawlable guides and the public mode launch were included in the same build. [Confidence release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1198)
+
 The optional confidence challenge gives each player two boosts to spend across eight comparisons. It uses the established sport statistic and displays each recorded total's cutoff. Soccer draws from the two-source international caps list. College football admits the 34 existing quarterback totals and final seasons that match both the Sports Reference-derived table and the NCAA FBS record book. The local candidate passed all ten sports on phone and desktop. The completed challenge has its own unranked score. The ten sport guides explain the scoring and save rules. Their crawlable snapshots and the linked What's New entry were regenerated on December 2.
 
 Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November 4, 2026, 444117 bytes, SHA256 fda0f7eef07d41f2ba91e89dff3542fef98cd3bd9aabcbe02f70b649797d357a. The supplied book describes twenty games and 409 recommendations. It reviewed public guides rather than this repository. Its absence claims and real-world research are not treated as verified source facts.
@@ -9,6 +11,8 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
 ## December 2, 2026. Scout’s Shortlist
+
+All four games shipped from `e7ade5301` on public entry `index-BiOkBR9h.js`. Each game guide explains the mode's scoring and clue budget. [Scout’s Shortlist release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1199)
 
 Four career quizzes adapt the scouting budget, informative reveal and postgame explanation ideas from CRQ-05 through CRQ-07. Choosing a fact spends credits needed for later cases. A free fact always leaves more than one possible player, including players with rare positions. The NBA archive can open a Tim Duncan case on San Antonio. A wrong pick gets a side-by-side comparison using the actual two careers. The report rewards correct picks first, then remaining credits. The November 26 search landing report placed NFL Career Path 16th and NBA Career Path 23rd. [NFL Career Path](https://douknowball.com/nfl-career) [NBA Career Path](https://douknowball.com/nba-career)
 
