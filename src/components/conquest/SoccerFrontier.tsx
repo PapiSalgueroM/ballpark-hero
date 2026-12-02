@@ -109,10 +109,13 @@ export function SoccerFrontier() {
             <fieldset className="rounded-lg border border-border px-2 pb-2 text-sm">
               <legend className="px-1 font-semibold">{board.sessionsLeft} training {board.sessionsLeft === 1 ? 'session' : 'sessions'} left</legend>
               {board.sessionsLeft === 0 ? <p className="px-1 text-muted-foreground">Training was spent on earlier fixtures.</p> :
-                preparationChoices.filter(choice => choice.sessions <= board.sessionsLeft).map(choice => <label key={choice.sessions} className="flex min-h-9 cursor-pointer items-center gap-2 rounded px-1 hover:bg-muted">
-                  <input type="radio" name="frontier-training" className="size-4 accent-primary" value={choice.sessions} checked={sessions === choice.sessions} onChange={() => setPlanned(choice.sessions)} />
-                  {choice.label}
-                </label>)}
+                <div className={`grid gap-1 ${board.sessionsLeft === 1 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                  {preparationChoices.filter(choice => choice.sessions <= board.sessionsLeft).map(choice => <label key={choice.sessions}
+                    className="flex min-h-11 cursor-pointer flex-wrap items-center justify-center gap-1 rounded-md px-1 py-1 text-center text-xs hover:bg-muted has-[:checked]:bg-muted">
+                    <input type="radio" name="frontier-training" className="size-4 accent-primary" value={choice.sessions} checked={sessions === choice.sessions} onChange={() => setPlanned(choice.sessions)} />
+                    {choice.sessions === 0 && board.sessionsLeft === 1 ? 'Save session' : choice.label}
+                  </label>)}
+                </div>}
             </fieldset>
             <div className="grid gap-2">{board.fronts.map(front => {
               const regular = Math.round(front.chance * 100);
