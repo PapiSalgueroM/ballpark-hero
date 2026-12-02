@@ -1,3 +1,11 @@
+### December 2, 2026. Club Manager Premier League run-in
+
+Open Table in the last five rounds of a current Premier League relegation fight. The table checks every club's remaining matches. On the last matchday it uses the actual ten fixtures to preview a win, draw or loss. When two contenders meet, their results depend on each other. Level points stay open until the scores settle the table.
+
+On local entry `index-CaphrnNL.js`, Hull's 17th place on 38 points still left Ipswich a way in. A win against Newcastle guaranteed survival on 41. A draw on 39 depended on Ipswich against Everton. The played finish put Ipswich ahead on goal difference, -18 to -23. Nine native profiles covered provisional, mathematically settled and final standings, cut-line ties, games in hand, failed writes and reload. The full career stayed byte-identical while exploring outcomes. The reporter's 341 by 608 Seoul configuration was reproduced in Chromium. The original player's save was unavailable, and the report remains under investigation.
+
+The permanent offline check enumerates 177,147 matchday outcomes. An independent reader covered 4,546,773 over 77 profiles and detected four deliberately incorrect forecasts. On the reported source and its successor, 35 additional complete seasons apiece produced the same 1,378 unfinished standings, including 416 ties at the drop line. None awarded a completed survival objective early.
+
 ### December 2, 2026. Soccer Career academy invitations
 
 An eligible youth career can book a trial for a one-year offer or play a team showcase so an academy teammate gets the host's place. The showcase can add a passing point within the player's development limit. The two fictional teammates keep their identities and senior placements for two seasons. Their group records a reunion only when the save supports a shared club or a completed match between their clubs. The booking stores the offered club and both names. If the booked host disappears, graduation keeps the usual offers and explains the cancellation.
