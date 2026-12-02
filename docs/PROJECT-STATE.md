@@ -10,6 +10,8 @@ The XI rating now groups players by their actual recorded leagues. Players with 
 
 The stat and assigned-team wheels now reveal the game's selected result after 1.2 seconds and 1 second, respectively. The wheel animation and the deadline use separate timers, so slowing the wheel no longer postpones the controls needed to play. Reduced motion reveals the result on the next turn of the browser. Eight focused tests checked deadlines, unchanged selected results, a canceled wheel and a callback changing halfway through the spin. The predecessor missed both deadlines and both reduced-motion cases.
 
+On a signed-out public 390 px visit, the predecessor spent 4,165 ms between the visible stat wheel and the button that starts the draft.
+
 ### December 2, 2026. Tennis Player and NASCAR Driver daily hints
 
 Both games recover the displayed hint total from an existing daily round. Winning guesses and final misses each use the current clue. A last-clue surrender and a final wrong guess can leave identical older records, so those archived results show the saved clue and guess totals. New losses retain the final action when the distinction matters. The first visit opens each game's rules and worked example. The help button reopens them during play, and pending cookie choices stay within that dialog.
