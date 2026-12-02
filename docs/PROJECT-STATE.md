@@ -4,6 +4,8 @@ The ten Higher or Lower games offer an optional eight-matchup challenge. Two con
 
 Local build `index-BLYSF4oD.js` passed a complete round, reload and rematch on all ten routes at 390px and 1366px. The 20 profiles preserved their previous classic saves and attempted zero score submissions. Two browser tabs choosing opposite players settled one round. A refused save displayed a warning and the player could advance. The confidence oracle checked 7,168 scorecards and 89 existing classic tests passed.
 
+The guide build `index-Bteeq9vt.js` passed the same 20 complete games. All ten guides and What's New expose the rules or launch links in both the committed snapshots and the built pages. The sitemap generator updated those eleven entries and the 18 selected gameplay and site harnesses passed.
+
 Fresh entry also exposed the hockey rules dialog's Close button above a 341 by 608 screen. The instructions now scroll inside the dialog, both dismiss buttons fit and a new player opened the confidence board by touch. Publication is pending.
 
 ### December 2, 2026. Club Manager Premier League run-in

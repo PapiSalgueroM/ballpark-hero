@@ -623,6 +623,14 @@ export const COLLEGE_CONTENT: GameContentMap = {
     ],
     ruleSections: [
       {
+        heading: "Confidence challenge: eight matchups and two boosts",
+        items: [
+          "Compare FBS career passing yards from the checked quarterback pool. Each total and final season agrees with the NCAA record book.",
+          "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+          "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
+        ],
+      },
+      {
         heading: "Ten points for every correct round",
         items: [
           "10 rounds, 10 points per correct answer.",
