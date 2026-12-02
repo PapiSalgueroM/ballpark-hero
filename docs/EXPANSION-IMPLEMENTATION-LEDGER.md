@@ -6,6 +6,8 @@ The owner's ongoing instruction is to keep improving the most popular pages, esp
 
 ## December 2, 2026. Club Manager relegation terms
 
+The contracts and corrected transfer deadlines are public. The four browser calendar games checked the deadline while the window was open, played the actual closing fixture and verified the saved result after reload. [Contracts](https://github.com/PapiSalgueroM/ballpark-hero/pull/1186) [Transfer dates](https://github.com/PapiSalgueroM/ballpark-hero/pull/1188)
+
 Managers can trade a conditional wage reduction for a fixed-price summer exit while negotiating an expiring contract. The saved season result decides whether the terms activate. Actual buyer funds, registration and squad depth determine whether a transfer goes through. The decision connects contract negotiations to squad planning and relegation finances on a route with 5,097 Lovable page views from November 25 through December 1. [Club Manager](https://douknowball.com/club-manager)
 
 ## December 2, 2026. Soccer Career Defend the break
