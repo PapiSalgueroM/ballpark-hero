@@ -15,7 +15,7 @@ import {
   resumeMatch, makeHalftimeSub, setHalftimeMentality, setSquadRole,
   setTeamTalk, giveHalftimeTalk, answerPress, duckPress,
   matchFacts,
-  changeLive, startSecondHalf, startExtraTime, markLiveMinute, setInstructions, resolveDismissalPlan, resolveFitnessBench,
+  changeLive, startSecondHalf, startExtraTime, markLiveMinute, setInstructions, resolveDismissalPlan, resolveFitnessBench, resolveLateEqualizer,
   setDuty, setSetPiece, autoSetPieces, startRetraining, stopRetraining,
   setShootoutOrder, startLivePenaltyCalls, callLivePenalty, livePenaltyEligible,
   DEFAULT_ERA_ID, ordinaryClubAllowed, isScopedStarterClub,
@@ -30,6 +30,7 @@ import type { FlankPlan } from '@/lib/clubManagerFlank';
 import type { DefensiveCornerOrder } from '@/lib/clubManagerDefensiveCorners';
 import type { DismissalPlan } from '@/lib/clubManagerDismissalPlan';
 import type { FitnessBenchPlan } from '@/lib/clubManagerFitnessBench';
+import type { LateEqualizerChoice, LateEqualizerPlan } from '@/lib/clubManagerLateEqualizer';
 import type { PhaseOrder } from '@/lib/clubManagerPhaseShapes';
 import type { AnalystMode } from '@/lib/clubManagerAnalyst';
 import { bookCornerRoutine, cancelCornerRoutine, type CornerRoutine } from '@/lib/clubManager';
@@ -1062,11 +1063,12 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   }, [canSettle]);
 
   const runEntry = useCallback((skipHalftime: boolean, benchOrder?: BenchOrder, flankPlan?: FlankPlan, phaseOrder?: PhaseOrder,
-    analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan) => {
+    analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan,
+    lateEqualizerPlan?: LateEqualizerPlan) => {
     if (!career || !canSettle(career)) return;
-    if (heldForTactics(() => { runEntry(skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan); },
-      !!(flankPlan || phaseOrder || analystMode || dismissalPlan || fitnessBenchPlan) && !career.live)) return;
-    const res = playNextEntry(career, { skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, ...cmVarGameAsk(CM_VAR_LIVE) });
+    if (heldForTactics(() => { runEntry(skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan); },
+      !!(flankPlan || phaseOrder || analystMode || dismissalPlan || fitnessBenchPlan || lateEqualizerPlan) && !career.live)) return;
+    const res = playNextEntry(career, { skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan, ...cmVarGameAsk(CM_VAR_LIVE) });
     if (res.blocked === 'position-state-invalid') { setPositionBlock({ career }); return; }
     if (res.blocked === 'ucl-registration-cover') {
       setCareer(res.state);
@@ -1083,6 +1085,10 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     }
     if (res.blocked === 'fitness-bench-unavailable') {
       setPositionBlock({ career, message: 'Check your fitness substitution. It needs a starter and an eligible substitute for his position. Use one bench order per match.' });
+      return;
+    }
+    if (res.blocked === 'late-equalizer-unavailable') {
+      setPositionBlock({ career, message: 'This response needs the upcoming first-team match. Reopen Match Centre and try again.' });
       return;
     }
     if (res.blocked === 'defensive-corner-unavailable') {
@@ -1129,12 +1135,13 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   }, [career, canSettle, heldForTactics, settleSeason]);
 
   const play = useCallback((flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode,
-    defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan) =>
-    runEntry(false, undefined, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan), [runEntry]);
+    defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan, lateEqualizerPlan?: LateEqualizerPlan) =>
+    runEntry(false, undefined, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan), [runEntry]);
   /** Round 157: the quick sim. One tap, full result, no dressing room stop. */
   const quickPlay = useCallback((order?: BenchOrder, flankPlan?: FlankPlan, phaseOrder?: PhaseOrder,
-    analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan) =>
-    runEntry(true, order, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan), [runEntry]);
+    analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan,
+    lateEqualizerPlan?: LateEqualizerPlan) =>
+    runEntry(true, order, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan), [runEntry]);
 
   /* Round 93: his calendar complaint. "u can click through and sim much
      faster... simulate through date or play match or whatever." Quick sim
@@ -1712,6 +1719,16 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     return true;
   }, [canSettle, persist]);
 
+  const chooseLateEqualizer = useCallback((minute: number, choice: LateEqualizerChoice) => {
+    const now = careerRef.current;
+    if (!now?.live || !canSettle(now) || tacticsWait(now)) return false;
+    const next = resolveLateEqualizer(markLiveMinute(now, minute), minute, choice);
+    if (!next || !persist(next)) return false;
+    careerRef.current = next;
+    setCareer(next);
+    return true;
+  }, [canSettle, persist]);
+
   /* Round 504: where the clock stands, so a save closed in the 30th minute
      opens again in the 30th rather than at the last change. The viewer calls
      it at the interval and when the page is hidden, never on a tick, because
@@ -1806,7 +1823,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     acceptIncomingBid, rejectIncomingBid, negotiateBuyback,
     setStatus, loanOut, commitLoanPlan: commitClubAction, commitClubAction, commitRecruitment, bookCornerTraining, cancelCornerTraining, renew, renewWithClause, terminate, signFree, setRole, offerAgreement, reviseAgreement,
     upgradeFacility, openYouthTeam, fundYouthTeam, rotateYouth, sendScout, callScoutHome, promote, release, setTraining, setMidweekRecovery,
-    subAtHalftime, shapeAtHalftime, changeAtHalftime, secondHalf, choosePenaltyMode, choosePenaltyTaker, startSecondHalfLive, startExtraTimeLive, changeAt, chooseDismissalResponse, chooseFitnessSubstitution, markMinute,
+    subAtHalftime, shapeAtHalftime, changeAtHalftime, secondHalf, choosePenaltyMode, choosePenaltyTaker, startSecondHalfLive, startExtraTimeLive, changeAt, chooseDismissalResponse, chooseFitnessSubstitution, chooseLateEqualizer, markMinute,
     talk, halftimeTalk, sayIt, sendAssistant,
     answer,
     applyJob, joinSummer, joinNow,

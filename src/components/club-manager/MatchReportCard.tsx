@@ -20,6 +20,7 @@ import { RehearsedCornerReview } from './RehearsedCornerReview';
 import { DefensiveCornerReview } from './DefensiveCornerReview';
 import { DismissalPlanReport } from './DismissalPlanReport';
 import { FitnessBenchReport } from './FitnessBenchReport';
+import { LateEqualizerReport } from './LateEqualizerPanel';
 import { ReturnPressReview } from './ReturnPressReview';
 import { PhaseShapeReview } from './PhaseShapeReview';
 import { AnalystReport } from './AnalystDesk';
@@ -508,6 +509,7 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
         {detail && (detail.dismissalReceipt || detail.dismissalPlan) && <DismissalPlanReport receipt={detail.dismissalReceipt}
           sentOff={detail.cards.some(card => card.kind === 'red')} />}
         {detail?.fitnessBenchReceipt !== undefined && <FitnessBenchReport receipt={detail.fitnessBenchReceipt} />}
+        {detail?.lateEqualizerReceipt !== undefined && <LateEqualizerReport receipt={detail.lateEqualizerReceipt} />}
         {r.shortTurnaroundRecovery && (
           <div className="mt-3 rounded-lg border border-border p-2 text-xs" data-cm-short-turnaround-report>
             <p className="font-semibold">Light recovery applied</p>

@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { Pause, Play, FastForward, Users, ArrowLeft, ArrowLeftRight, Gauge, X } from 'lucide-react';
 import {
   FORMATIONS, MENTALITIES, slotPosition, pitchLineOf, resolveXI, extraTimeCall,
-  liveStatsAt, myOnPitchAt, oppOnPitchAt, benchFor, changeRoom, liveGoneIds, savedLiveMinutePlus, dismissalTrigger, fitnessBenchTrigger,
+  liveStatsAt, myOnPitchAt, oppOnPitchAt, benchFor, changeRoom, liveGoneIds, savedLiveMinutePlus, dismissalTrigger, fitnessBenchTrigger, lateEqualizerTrigger,
 } from '@/lib/clubManager';
 import { liveFeed, liveShapeAt, squadNumbers } from '@/lib/clubManagerLivePresentation';
 import { validShirtNumber } from '@/lib/clubManagerShirtNumbers';
@@ -45,6 +45,8 @@ import { RehearsedCornerReview } from './RehearsedCornerReview';
 import { DefensiveCornerReview } from './DefensiveCornerReview';
 import { DismissalPrompt } from './DismissalPrompt';
 import { FitnessBenchPrompt } from './FitnessBenchPrompt';
+import { LateEqualizerPrompt } from './LateEqualizerPanel';
+import type { LateEqualizerChoice } from '@/lib/clubManagerLateEqualizer';
 
 /**
  * Round 158: the Live Sim. His words, the ones he said to really pay
@@ -157,6 +159,7 @@ interface LiveSimScreenProps {
   onMark: (minute: number, plus?: number) => void;
   onDismissal?: (minute: number, plus: number | undefined, action: 'apply' | 'keep') => boolean;
   onFitnessBench?: (minute: number, action: 'apply' | 'keep') => boolean;
+  onLateEqualizer?: (minute: number, choice: LateEqualizerChoice) => boolean;
 }
 
 const SPEEDS = [0.5, 1, 2, 4] as const;
@@ -636,7 +639,7 @@ function LiveStats({ stats, counts, clubName, opponent, mineFirst }: { stats: Ma
 }
 
 export function LiveSimScreen({
-  career, live, report, clubColor, positionNotice, onSub, onShape, onTalk, onSecondHalf, onExit, onStartSecondHalf, onStartExtraTime, onChange, onMark, onPenaltyMode, onDismissal, onFitnessBench,
+  career, live, report, clubColor, positionNotice, onSub, onShape, onTalk, onSecondHalf, onExit, onStartSecondHalf, onStartExtraTime, onChange, onMark, onPenaltyMode, onDismissal, onFitnessBench, onLateEqualizer,
 }: LiveSimScreenProps) {
   /* The clock and the stage come off the save, so a match closed at the 30th
      minute opens again at the 30th. No randomness in here. */
@@ -645,6 +648,8 @@ export function LiveSimScreen({
   const dismissalAttempt = useRef<string | null>(null);
   const [fitnessError, setFitnessError] = useState(false);
   const fitnessAttempt = useRef<number | null>(null);
+  const [equalizerError, setEqualizerError] = useState(false);
+  const equalizerAttempt = useRef<number | null>(null);
   const skipPastDecision = useRef(false);
   const [clock, setClock] = useState<number>(() => report ? report.detail?.et?.to ?? 90
     : (live?.minute ?? 0) + (stage === 'interval' ? 0 : savedLiveMinutePlus(live) ?? 0));
@@ -767,13 +772,19 @@ export function LiveSimScreen({
   const fitnessPlan = live?.fitnessBenchPlan;
   const fitnessTrigger = stage === 'second' && fitnessPlan && onFitnessBench ? fitnessBenchTrigger(career) : null;
   const fitnessFirst = !!fitnessTrigger && (dismissalAt === null || fitnessTrigger.minute < dismissalAt);
-  const decisionAt = fitnessFirst ? fitnessTrigger!.minute : dismissalAt;
+  const benchDecisionAt = fitnessFirst ? fitnessTrigger!.minute : dismissalAt;
+  const equalizerPlan = live?.lateEqualizerPlan;
+  const equalizer = stage === 'second' && equalizerPlan && onLateEqualizer ? lateEqualizerTrigger(career, stageEnd) : null;
+  const equalizerFirst = !!equalizer && (benchDecisionAt === null || equalizer.minute < benchDecisionAt);
+  const decisionAt = equalizerFirst ? equalizer!.minute : benchDecisionAt;
   const decisionReached = decisionAt !== null && clock >= decisionAt;
   const decisionReady = decisionReached && !reviewEvent && !stopped;
-  const dismissalReady = decisionReady && !fitnessFirst;
-  const fitnessReady = decisionReady && fitnessFirst;
+  const dismissalReady = decisionReady && !equalizerFirst && !fitnessFirst;
+  const fitnessReady = decisionReady && !equalizerFirst && fitnessFirst;
+  const equalizerReady = decisionReady && equalizerFirst;
   const showDismissalPrompt = dismissalReady && (dismissalPlan?.decision === 'ask' || dismissalError);
   const showFitnessPrompt = fitnessReady && (fitnessPlan?.decision === 'ask' || fitnessError);
+  const showEqualizerPrompt = equalizerReady && (equalizerPlan?.decision === 'ask' || equalizerError);
 
   useEffect(() => {
     if (!dismissalReady || !dismissalRed || !dismissalPlan || !onDismissal || collapsed) return;
@@ -791,6 +802,14 @@ export function LiveSimScreen({
     if (fitnessPlan.decision === 'ask') onMark(at);
     else if (!onFitnessBench(at, 'apply')) setFitnessError(true);
   }, [fitnessReady, fitnessTrigger, fitnessPlan, onFitnessBench, collapsed, onMark]);
+  useEffect(() => {
+    if (!equalizerReady || !equalizer || !equalizerPlan || !onLateEqualizer || collapsed) return;
+    const at = equalizer.minute;
+    if (equalizerAttempt.current === at) return;
+    equalizerAttempt.current = at;
+    if (equalizerPlan.decision === 'ask') onMark(at);
+    else if (!onLateEqualizer(at, equalizerPlan.fallback)) setEqualizerError(true);
+  }, [equalizerReady, equalizer, equalizerPlan, onLateEqualizer, collapsed, onMark]);
   /* Round 670 review: no change while the engine is answering at 90. */
   /* Round 1302: nor during a stoppage, nor once the clock is at the whistle (it can stand there for a moment now,
      while a ruled out goal the whistle waits for is played and reviewed: the period is over for changes). */
@@ -1709,6 +1728,10 @@ export function LiveSimScreen({
     if (!fitnessTrigger || !onFitnessBench) return;
     setFitnessError(!onFitnessBench(fitnessTrigger.minute, action));
   };
+  const chooseEqualizer = (choice: LateEqualizerChoice) => {
+    if (!equalizer || !onLateEqualizer) return;
+    setEqualizerError(!onLateEqualizer(equalizer.minute, choice));
+  };
 
   /* ---- the interval: the real dressing room, embedded ---- */
   const startSecond = () => {
@@ -1772,7 +1795,8 @@ export function LiveSimScreen({
   /* ---- match mode's own bits (Round 1101) ---- */
   const tacticsInStrip = running && !finished && !!liveNow;
   const kicksUp = panel === 'kicks' && stage === 'done' && !!report?.shootout;
-  const sidePanel: Panel | 'change' | 'dismissal' | 'fitness' | null = dismissalReady ? 'dismissal' : fitnessReady ? 'fitness'
+  const sidePanel: Panel | 'change' | 'dismissal' | 'fitness' | 'late-equalizer' | null = dismissalReady ? 'dismissal' : fitnessReady ? 'fitness'
+    : equalizerReady ? 'late-equalizer'
     : sheetOpen ? 'change' : panel === 'kicks' ? (kicksUp ? 'kicks' : null) : panel;
   /* The label rules read the pitch as the eyes do: on its side, across is along. */
   const drawn = [...motion.mine, ...motion.theirs].map(p => (sideways ? { key: p.key, x: 100 - p.y, y: p.x } : p));
@@ -2204,6 +2228,10 @@ export function LiveSimScreen({
                 {fitnessError && <p role="alert" className="text-xs text-destructive">Your decision could not be saved. Try again from this screen.</p>}
                 <FitnessBenchPrompt trigger={fitnessTrigger} onApply={() => chooseFitnessBench('apply')} onKeep={() => chooseFitnessBench('keep')} />
               </> : <p role="status" className="rounded-lg border border-border bg-card p-3 text-sm">Checking the fitness substitution.</p>)}
+              {sidePanel === 'late-equalizer' && equalizer && (showEqualizerPrompt ? <>
+                {equalizerError && <p role="alert" className="text-xs text-destructive">Your response could not be saved. Try again from this screen.</p>}
+                <LateEqualizerPrompt trigger={equalizer} onChoose={chooseEqualizer} />
+              </> : <p role="status" className="rounded-lg border border-border bg-card p-3 text-sm">Applying your late equalizer response.</p>)}
               {(sidePanel === 'stats' || sidePanel === 'squad' || sidePanel === 'kicks' || sidePanel === 'tactics') && (
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-foreground">

@@ -24,6 +24,8 @@ import { DismissalPlanPicker } from './DismissalPlanPicker';
 import type { DismissalPlan } from '@/lib/clubManagerDismissalPlan';
 import { FitnessBenchPicker } from './FitnessBenchPicker';
 import type { FitnessBenchPlan } from '@/lib/clubManagerFitnessBench';
+import { LateEqualizerPicker } from './LateEqualizerPanel';
+import type { LateEqualizerPlan } from '@/lib/clubManagerLateEqualizer';
 
 /**
  * Round 157: the pre-match facts screen, modelled on what a matchday app
@@ -70,10 +72,11 @@ interface MatchCentreProps {
   onChangeLineup?: () => void;
   onOpenCups?: () => void;
   onQuickSim: (order?: BenchOrder, flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode,
-    defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan) => void;
+    defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan,
+    lateEqualizerPlan?: LateEqualizerPlan) => void;
   /** Round 158's animated viewer, which Round 472 made the one live way in. */
   onLive: (flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder,
-    dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan) => void;
+    dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan, lateEqualizerPlan?: LateEqualizerPlan) => void;
   onBack: () => void;
 }
 
@@ -87,16 +90,18 @@ export function MatchCentre({
   const [cornerOrder, setCornerOrder] = useState<DefensiveCornerOrder | null>(null);
   const [dismissalPlan, setDismissalPlan] = useState<DismissalPlan | null>(null);
   const [fitnessBenchPlan, setFitnessBenchPlan] = useState<FitnessBenchPlan | null>(null);
+  const [lateEqualizerPlan, setLateEqualizerPlan] = useState<LateEqualizerPlan | null>(null);
   const selection = uclMatchSelection(career, f.uclSquad);
   const cornerPlayers = defensiveCornerPlayers(selection);
   const omitted = f.uclSquad ? career.squad.filter(p => career.xiIds.includes(p.id) && !f.uclSquad!.includes(p.id)) : [];
   const pair = flankPlan && kickoffFlankPlayers(selection, flankPlan.side);
-  const selected: [FlankPlan?, PhaseOrder?, AnalystMode?, DefensiveCornerOrder?, DismissalPlan?, FitnessBenchPlan?] = [flankPlan ?? undefined];
+  const selected: [FlankPlan?, PhaseOrder?, AnalystMode?, DefensiveCornerOrder?, DismissalPlan?, FitnessBenchPlan?, LateEqualizerPlan?] = [flankPlan ?? undefined];
   if (phaseOrder) selected[1] = phaseOrder;
   if (analystMode) selected[2] = analystMode;
   if (cornerOrder && cornerPlayers.some(p => p.id === cornerOrder.playerId)) selected[3] = cornerOrder;
   if (dismissalPlan) selected[4] = dismissalPlan;
   if (fitnessBenchPlan) selected[5] = fitnessBenchPlan;
+  if (lateEqualizerPlan) selected[6] = lateEqualizerPlan;
   const startQuick = (order?: BenchOrder) => onQuickSim(order, ...selected);
   const startLive = () => onLive(...selected);
   /* Round 1522: the style they play (keyed, no draw), the one the engine reads. */
@@ -267,6 +272,7 @@ export function MatchCentre({
       <ReturnToPlayMatchCard career={selection} />
       <DismissalPlanPicker career={selection} plan={dismissalPlan} onChange={setDismissalPlan} />
       <FitnessBenchPicker career={selection} plan={fitnessBenchPlan} onChange={setFitnessBenchPlan} />
+      <LateEqualizerPicker plan={lateEqualizerPlan} onChange={setLateEqualizerPlan} />
       <BenchOrderCard key={career.season + ':' + career.week} career={selection} onSim={startQuick} fitnessPlanSet={fitnessBenchPlan !== null} />
 
       {/* Actions. Round 472: one match, two ways through it. There used to be
