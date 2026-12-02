@@ -9,6 +9,7 @@
 import UsCareerBoard, { type UsCareerStart } from '@/components/us-career/UsCareerBoard';
 import { RotationCampContext } from '@/components/us-career/RotationCampContext';
 import { NBA_CAREER_SPORT } from '@/lib/nbaCareerSport';
+import { nbaCampSaveRevision } from '@/lib/nbaCampSaveRevision';
 import { NBA_ROTATION_CAMP, readNbaRotationCampReceipt } from '@/lib/nbaRotationCamp';
 import { nbaSeasonCampBattle } from '@/lib/nbaMyCareer';
 import { NbaRotationCamp, RotationCampReceipt } from './NbaRotationCamp';
@@ -25,6 +26,7 @@ export const FIRST_ROUND_END = NBA_CAREER_SPORT.firstRoundEnd;
 const rotation = {
   ...NBA_ROTATION_CAMP,
   Panel: NbaRotationCamp,
+  saveRevision: nbaCampSaveRevision,
   annual: nbaSeasonCampBattle,
   review(line: UsCareerSeason) {
     const view = readNbaRotationCampReceipt(line);

@@ -51,7 +51,7 @@ export function UsSeasonCentreEntry({ sport, career, busy, onPlay, played }: {
   /** The hub is busy (practice is open): the button is disabled like the rest. */
   busy: boolean;
   /** The board's own playSeason. */
-  onPlay: () => void;
+  onPlay: () => void | Promise<void>;
   /** The career the board's last Play left a played season on, or null when
    *  that press played none. Asked only when the save does not hold the season. */
   played?: () => UsCareerCore | null;
@@ -83,7 +83,8 @@ export function UsSeasonCentreEntry({ sport, career, busy, onPlay, played }: {
     /* the hub may have moved on while the viewer loaded (he pressed Play, or opened practice) */
     const at = now.current;
     if (at.busy || at.career.seasons.length !== before || at.career.year !== year) return;
-    at.onPlay();
+    const playing = at.onPlay();
+    if (playing) await playing;
     if (!centre) return;
     const saved = readSavedCareer(sport.saveKey);
     const row = saved && Array.isArray(saved.seasons) && saved.seasons.length === before + 1 ? saved.seasons[before] : null;

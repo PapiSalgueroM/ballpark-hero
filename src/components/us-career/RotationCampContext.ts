@@ -5,6 +5,7 @@ import type { UsCareerSeason, UsCareerSport } from '@/lib/usCareerSport';
 
 export const RotationCampContext = createContext<(typeof NBA_ROTATION_CAMP & {
   Panel: typeof NbaRotationCamp;
+  saveRevision: typeof import('@/lib/nbaCampSaveRevision').nbaCampSaveRevision;
   annual: UsCareerSport['campBattle'];
   review: (season: UsCareerSeason) => ReactNode;
 }) | null>(null);
