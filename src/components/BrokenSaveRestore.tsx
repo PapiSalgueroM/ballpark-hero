@@ -162,6 +162,7 @@ export function BrokenSaveRestore({ pathname, transferTarget }: { pathname: stri
     hidden.current.add(offer.backupKey);
     dismissBackup(offer.entry, offer.backupKey, browserStorage());
     setOffer(null);
+    document.querySelector<HTMLElement>('[data-soccer-continental-final] h2')?.focus({ preventScroll: true });
   };
   const deleteForGood = () => {
     if (deleteBackup(offer.entry, offer.backupKey, browserStorage()).ok) setOffer(null);

@@ -25,6 +25,12 @@ const WhatsNew = () => {
 
       <section className="space-y-8 text-sm leading-relaxed text-muted-foreground">
         <div>
+          <h2 className="text-lg font-semibold text-foreground mb-2">December 2, 2026</h2>
+          <ul className="list-disc pl-5 space-y-2">
+            <li>Call a kick for your club in <Link to="/soccer-career" className="text-primary hover:underline">Soccer Career</Link>. Choose Play for the final to pause an eligible Champions League shootout, read the keeper and decide where your club aims.</li>
+          </ul>
+        </div>
+        <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">December 1, 2026</h2>
           <ul className="list-disc pl-5 space-y-2">
             <li>Set a Late equalizer response in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. When the other team draws level late, protect the point or chase a winner. Play Live can pause for your call, and Quick Sim can use the response you set.</li>

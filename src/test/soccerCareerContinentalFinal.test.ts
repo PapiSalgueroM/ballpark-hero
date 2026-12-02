@@ -1,0 +1,163 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  acceptOffer, advanceProSeason, advanceYouthYear, applyEventChoice, applyRehabChoice, canOfferContinentalFinal,
+  canRecoverPendingContinentalFinal, dismissAppealResult, dismissBallonDor, dismissDebut, dismissMoralDilemma,
+  dismissNewspaper, dismissRivalryEvent, dismissSocialMediaPhase, dismissSummary, dismissWorldCup, FALLBACK_CLUBS,
+  getCareerTotals, initCareer, readContinentalFinalKick, readPendingContinentalFinal, repairCareer,
+  resolvePendingContinentalFinal, stayAtClub, type CareerState,
+} from '@/lib/soccerCareerEngine';
+import { previewContinentalFinal } from '@/lib/soccerCareerContinentalShootout';
+import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
+
+const clubs = FALLBACK_CLUBS;
+const finalSeed = 1388345438;
+const last = (career: CareerState) => career.seasons.at(-1)!;
+let opening: CareerState;
+
+function seeded<T>(seed: number, run: () => T, time = Date.parse('2026-10-31T12:00:00Z')) {
+  const tape: number[] = [];
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(time);
+  const random = vi.spyOn(Math, 'random').mockImplementation(() => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    tape.push(seed);
+    return seed / 4294967296;
+  });
+  try { return { result: run(), tape }; }
+  finally { random.mockRestore(); clock.mockRestore(); }
+}
+
+function reload(career: CareerState): CareerState {
+  const saved = parseSoccerCareerSave(serializeSoccerCareerSave(career, 1));
+  expect(isSoccerCareerSave(saved)).toBe(true);
+  return repairCareer(saved as CareerState);
+}
+
+function stayAtArsenal(annual: CareerState, seed: number): CareerState {
+  const handlers: Partial<Record<CareerState['phase'], (state: CareerState) => CareerState>> = {
+    newspaper: dismissNewspaper, season_summary: state => dismissSummary(state, clubs),
+    ballon_dor: state => dismissBallonDor(state, clubs), world_cup: state => dismissWorldCup(state, clubs),
+    international_debut: state => dismissDebut(state, clubs), transfer_window: stayAtClub,
+    social_media_action: state => dismissSocialMediaPhase(state, clubs), moral_dilemma: state => dismissMoralDilemma(state, clubs),
+    random_events: state => applyEventChoice(state, -1, clubs), rivalry_event: state => dismissRivalryEvent(state, clubs),
+    red_card_appeal_result: state => dismissAppealResult(state, clubs), rehab_choice: state => applyRehabChoice(state, 0, clubs),
+  };
+  return seeded(seed, () => {
+    let state = reload(annual);
+    for (let step = 0; step < 15 && state.phase !== 'playing'; step++) {
+      const progress = handlers[state.phase];
+      expect(progress, `Continue from ${state.phase}`).toBeDefined();
+      state = progress!(state);
+    }
+    expect(state).toMatchObject({ phase: 'playing', currentClub: 'Arsenal' });
+    return state;
+  }).result;
+}
+
+beforeAll(() => {
+  const overall = 67;
+  const stats = { pace: overall, shooting: overall, passing: overall, dribbling: overall, defending: overall, physical: overall, reflexes: overall };
+  const academy = seeded(2311597295, () => initCareer('Cup Route Proof', 'England', 'ST', '2020s', stats,
+    overall, 2026, clubs, null, 88), 1793000000000).result;
+  const window = seeded(12309, () => advanceYouthYear(academy, clubs), 1793000000000).result;
+  const offer = window.pendingOffers.find(item => item.isHomegrown)!;
+  expect(offer.club.name).toBe('Arsenal');
+  opening = seeded(12310, () => acceptOffer(window, offer), 1793000000000).result;
+  for (const seed of [1274149178, 1274149771, 1274150364]) {
+    const annual = seeded(seed, () => advanceProSeason(reload(opening), clubs)).result;
+    opening = stayAtArsenal(annual, seed + 2);
+  }
+  expect(last(opening)).toMatchObject({ year: 2030, club: 'Arsenal' });
+  expect(canOfferContinentalFinal(opening)).toBe(true);
+});
+
+const playToFinal = () => seeded(finalSeed, () => advanceProSeason(reload(opening), clubs, true, false, true)).result;
+
+describe('Soccer Career continental final shootout', () => {
+  it('holds one genuine fifth kick, reloads it unchanged, and Fast follows the exact usual season tape', () => {
+    const fast = seeded(finalSeed, () => advanceProSeason(reload(opening), clubs, true));
+    const skipped = seeded(finalSeed, () => {
+      const hold = advanceProSeason(reload(opening), clubs, true, false, true);
+      expect(hold.phase).toBe('continental_final');
+      expect(hold.seasons).toEqual(opening.seasons);
+      expect(hold.age).toBe(opening.age + 1);
+      expect(canOfferContinentalFinal(hold)).toBe(false);
+      const loaded = reload(hold);
+      const preview = readPendingContinentalFinal(loaded)!;
+      expect(preview).toEqual(readPendingContinentalFinal(hold));
+      expect(preview).toMatchObject({
+        year: 2031, club: 'Arsenal', opponent: 'Napoli', round: 5,
+        scoreAt90: [2, 2], scoreAfterExtraTime: [2, 2], penaltiesBefore: [3, 3],
+      });
+      expect(preview).not.toHaveProperty('keeperRead');
+      expect(advanceProSeason(loaded, clubs, true, false, true)).toBe(loaded);
+      return resolvePendingContinentalFinal(loaded, clubs, preview.id, 'fast');
+    });
+    expect(skipped.tape).toEqual(fast.tape);
+    expect(JSON.stringify(skipped.result)).toBe(JSON.stringify(fast.result));
+    expect(last(skipped.result).clubCupRun?.matches.at(-1)).toMatchObject({ won: true, pensFor: 4, pensAgainst: 3 });
+    expect(readContinentalFinalKick(last(skipped.result))).toBeNull();
+  });
+
+  it('settles both winners from one draft and uses the same winner in the cabinet, phone and season record', () => {
+    const held = playToFinal();
+    const before = JSON.stringify(held);
+    const preview = readPendingContinentalFinal(held)!;
+    const settle = (choice: 'left' | 'right', seed: number) => seeded(seed,
+      () => resolvePendingContinentalFinal(reload(held), clubs, preview.id, choice)).result;
+    const win = settle('right', 8109);
+    const loss = settle('left', 8109);
+    expect(JSON.stringify(held)).toBe(before);
+    const initialTrophies = getCareerTotals(opening.seasons).championsLeagues;
+    for (const [result, direction, champion, pens] of [
+      [win, 'right', 'Arsenal', [4, 3]], [loss, 'left', 'Napoli', [7, 8]],
+    ] as const) {
+      const row = last(result);
+      const won = champion === 'Arsenal';
+      expect(result.seasons).toHaveLength(opening.seasons.length + 1);
+      expect(result.age).toBe(held.age);
+      expect(result.contractYearsLeft).toBe(held.contractYearsLeft);
+      expect(result.pendingContinentalFinal).toBeUndefined();
+      expect(result.phone?.world).toMatchObject({ year: 2031, ucl: champion });
+      expect(row).toMatchObject({ year: 2031, club: 'Arsenal', championsLeague: won });
+      expect(result.events).toContain(won ? '⭐ Won the Champions League!' : '⭐ Reached the Champions League Final');
+      expect(result.pendingSummary?.clubCupRun).toEqual(row.clubCupRun);
+      expect(result.lastUCLResult).toEqual(row.clubCupRun);
+      expect(getCareerTotals(result.seasons).championsLeagues).toBe(initialTrophies + Number(won));
+      expect(readContinentalFinalKick(last(reload(result)))).toMatchObject({ choice: direction, won, penalties: pens, scored: won });
+      expect(row.clubCupRun?.matches.at(-1)).toMatchObject({ goalsFor: 2, goalsAgainst: 2, playerGoals: 1, won });
+      expect(resolvePendingContinentalFinal(result, clubs, preview.id, direction)).toBe(result);
+    }
+    expect([last(win).apps, last(win).leagueApps, last(win).goals]).toEqual([last(loss).apps, last(loss).leagueApps, last(loss).goals]);
+    expect(readContinentalFinalKick(last(settle('left', 31040)))).toEqual(readContinentalFinalKick(last(loss)));
+  });
+
+  it('refuses a stale choice, unsupported edition or damaged checkpoint and verifies the saved receipt', () => {
+    const held = playToFinal();
+    const preview = readPendingContinentalFinal(held)!;
+    expect(resolvePendingContinentalFinal(held, clubs, 'old-final', 'left')).toBe(held);
+    const wrongDisplay = reload(held);
+    wrongDisplay.pendingContinentalFinal!.id = 'old-final';
+    expect(readPendingContinentalFinal(wrongDisplay)).toBeNull();
+    expect(canRecoverPendingContinentalFinal(wrongDisplay)).toBe(true);
+    expect(resolvePendingContinentalFinal(wrongDisplay, clubs, null, 'left')).toBe(wrongDisplay);
+    expect(seeded(900, () => resolvePendingContinentalFinal(wrongDisplay, clubs, null, 'fast')).result.phase).not.toBe('continental_final');
+
+    const damaged = reload(held);
+    damaged.pendingContinentalFinal!.draft.season.goals += 10;
+    expect(canRecoverPendingContinentalFinal(damaged)).toBe(false);
+    expect(resolvePendingContinentalFinal(damaged, clubs, null, 'fast')).toBe(damaged);
+    const future = reload(held);
+    Object.assign(future.pendingContinentalFinal!, { version: 2, futureData: 'kept' });
+    const opaque = reload(future);
+    expect(opaque.pendingContinentalFinal).toEqual(future.pendingContinentalFinal);
+    expect(readPendingContinentalFinal(opaque)).toBeNull();
+    expect(resolvePendingContinentalFinal(opaque, clubs, null, 'fast')).toBe(opaque);
+    const campaign = held.pendingContinentalFinal!.campaign;
+    expect(previewContinentalFinal({ ...campaign, cup: 'libertadores' }, preview.year, preview.club, 0)).toBeNull();
+    expect(previewContinentalFinal({ ...campaign, matches: campaign.matches.slice(0, -1) }, preview.year, preview.club, 0)).toBeNull();
+    const settled = seeded(8109, () => resolvePendingContinentalFinal(held, clubs, preview.id, 'right')).result;
+    const fake = last(reload(settled));
+    fake.clubCupRun!.finalKick!.scored = false;
+    expect(readContinentalFinalKick(fake)).toBeNull();
+  });
+});

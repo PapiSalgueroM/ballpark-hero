@@ -318,6 +318,24 @@ describe('BrokenSaveRestore, the way back (Round 958 review)', () => {
     } finally { target.remove(); }
   });
 
+  it('returns focus to a held continental final when the player leaves a different backup aside', () => {
+    const key = 'soccerCareerSave';
+    const kept = key + BROKEN_SAVE_MARK + '2026-10-04T09-00-00';
+    localStorage.setItem(key, 'current continental final');
+    localStorage.setItem(kept, 'previous career');
+    render(<>
+      <section data-soccer-continental-final="ready"><h2 tabIndex={-1}>Choose the kick for your club</h2></section>
+      <BrokenSaveRestore pathname="/soccer-career" />
+    </>);
+    const leave = screen.getByRole('button', { name: 'Leave it aside' });
+    leave.focus();
+    fireEvent.click(leave);
+    expect(screen.getByRole('heading', { name: 'Choose the kick for your club' })).toHaveFocus();
+    expect(screen.queryByRole('region', { name: 'Your kept aside save' })).not.toBeInTheDocument();
+    expect(localStorage.getItem(key)).toBe('current continental final');
+    expect(localStorage.getItem(kept)).toBe('previous career');
+  });
+
   it('a fresh start is reversible end to end: crash, start fresh, put it back', () => {
     localStorage.setItem('fight-gym-save-v1', OLD);
     const crashed = crash('/fight-gym');

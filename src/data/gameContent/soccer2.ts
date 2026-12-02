@@ -1996,6 +1996,10 @@ export const SOCCER_CONTENT_2: GameContentMap = {
         a: "Each career saves in this browser after every decision. Open Career saves to resume a player, restore your last season checkpoint, or download a backup. You can also sign in and choose Save to account, then open the copy from Account saves on another device.",
       },
       {
+        q: "Can I decide a continental final in Soccer Career?",
+        a: "Choose Play for the final when it appears before your season. If your club reaches an eligible Champions League final shootout, the career can pause at its fifth kick. Read the keeper, call a direction for your club or simulate the kick. A saved pause returns to that same score. The chosen result goes into the season and personal career history. Regular Next Season still plays the fast format.",
+      },
+      {
         q: "How do I win the Ballon d'Or?",
         a: "Post the best season in the world and the voters have to give it to you. If you outscore every player on the shortlist and win a league, Champions League, or World Cup, you win it outright, and any season of 45 goals or 55 goal involvements finishes top 3 at worst. Trophies still decide the close years, and a second place finish becomes next season's fuel.",
       },

@@ -27,6 +27,7 @@ export function isPublicAdAddress(path: string, search: string, hash: string): b
 export const AD_EXCLUDED_SCREEN = [
   '[data-home-search-active]', '#soccer-career-slots', '#nrl-save-slots',
   '[data-cm-startup]', '[data-cm-save-files]', '[data-testid="cm-slots"]', '[data-testid="cm-points"]', '[data-dukb-set-aside]', '[data-soccer-shield-kick]',
+  '[data-soccer-continental-final]',
 ].join(',');
 
 export const AD_SCREEN_MARKERS = AD_EXCLUDED_SCREEN + ',[data-cm-playing],[data-soccer-admitted],[data-soccer-backup-clear]';

@@ -15,7 +15,7 @@ const text = (v: unknown) => typeof v === 'string';
 const number = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
 const list = (v: unknown, check: (item: unknown) => boolean): v is unknown[] => Array.isArray(v) && v.every(check);
 const fields = (v: Record<string, unknown>, names: string[], check: (item: unknown) => boolean) => names.every(name => check(v[name]));
-const phases = ['youth', 'contract_offer', 'playing', 'shield_kick', 'newspaper', 'season_summary', 'transfer_window', 'random_events', 'international_debut', 'world_cup', 'rivalry_event', 'ballon_dor', 'retirement_ceremony', 'retirement_suggestion', 'post_retirement', 'manager_season', 'pundit_season', 'owner_season', 'social_media_action', 'moral_dilemma', 'red_card_appeal_result', 'rehab_choice', 'retired'];
+const phases = ['youth', 'contract_offer', 'playing', 'shield_kick', 'continental_final', 'newspaper', 'season_summary', 'transfer_window', 'random_events', 'international_debut', 'world_cup', 'rivalry_event', 'ballon_dor', 'retirement_ceremony', 'retirement_suggestion', 'post_retirement', 'manager_season', 'pundit_season', 'owner_season', 'social_media_action', 'moral_dilemma', 'red_card_appeal_result', 'rehab_choice', 'retired'];
 
 const season = (v: unknown) => record(v)
   && fields(v, ['club', 'clubCountry', 'type'], text)
