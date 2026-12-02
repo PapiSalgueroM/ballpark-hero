@@ -21,7 +21,8 @@
    than one person is flagged dup so the page can disambiguate before it
    lets a guess through.
 
-   COVERAGE, STATED ON THE FILE. Rosters 1970 to 2025; stats 1999 to 2024
+   COVERAGE, STATED ON THE FILE. Rosters 1970 to 2025 plus individually
+   verified later appearances; stats 1999 to 2024
    (the weekly stats table starts in 1999), so a 1,000 yard season before
    1999 is not in the data and the file says so; colleges and draft data
    thin out before the 1990s and stay null rather than guessed.
@@ -87,9 +88,16 @@ export const DRAFT_TABLE_COMPLETE_FROM = 1990;
    https://www.neworleanssaints.com/news/john-deshazier-coach-sean-payton-calls-adrian-peterson-trade-a-win-win-19549661
    https://www.tennesseetitans.com/news/titans-make-13-roster-moves-on-the-active-roster-practice-squad-and-injured-rese
    https://www.seahawks.com/news/instant-lookback-adrian-peterson-gets-first-start-first-touchdown-for-seattle */
-const VERIFIED_ROSTER_APPEARANCES = [
+/* Both 2026 stints are confirmed in the team career log and the NFL record.
+   https://www.steelers.com/team/players-roster/rico-dowdle/career
+   https://static.clubs.nfl.com/image/upload/steelers/bqfc6j2bqdwiiozr9rru#page=3
+   https://www.chargers.com/team/players-roster/dalvin-tomlinson/career
+   https://www.nfl.com/players/dalvin-tomlinson/stats/career */
+export const VERIFIED_ROSTER_APPEARANCES = [
   { id: '00-0025394', season: 2017, teams: ['NO'] },
   { id: '00-0025394', season: 2021, teams: ['SEA', 'TEN'] },
+  { id: '00-0036139', season: 2026, teams: ['PIT'] },
+  { id: '00-0033546', season: 2026, teams: ['LAC'] },
 ];
 
 const client = fs.readFileSync(path.join(ROOT, 'src', 'integrations', 'supabase', 'config.ts'), 'utf8');
@@ -356,7 +364,7 @@ export function renderFile(players, sources) {
     generatedOn: new Date().toISOString().slice(0, 10),
     round: 404,
     coverage: {
-      rosters: '1970 to 2025 (nflverse season roster files 1970 to 2001, the site roster table 2002 to 2025)',
+      rosters: '1970 to 2025 (nflverse season roster files 1970 to 2001, the site roster table 2002 to 2025) plus individually verified later regular season appearances',
       stats: '1999 to 2024 regular season weekly rows',
       draft: 'nfl_draft_picks 1936 to 2025, treated as complete from 1990',
     },

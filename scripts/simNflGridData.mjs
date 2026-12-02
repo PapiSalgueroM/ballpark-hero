@@ -110,7 +110,11 @@ console.log(`1) Shape and rules over ${players.length} players (${CURRENT.size} 
     if (!p.name || !p.name.trim()) bad(`${p.id}: no name`);
     if (!Array.isArray(p.teams) || p.teams.length === 0) bad(`${p.name}: no team`);
     for (const t of p.teams ?? []) if (!CURRENT.has(t)) bad(`${p.name}: team code ${t} is not a current franchise code`);
-    if (!(p.seasons?.[0] >= 1970 && p.seasons?.[1] <= 2025 && p.seasons[0] <= p.seasons[1])) bad(`${p.name}: seasons ${JSON.stringify(p.seasons)} outside 1970 to 2025 or reversed`);
+    const laterAppearance = gen.VERIFIED_ROSTER_APPEARANCES.some(appearance =>
+      appearance.id === p.id && appearance.season === p.seasons?.[1] && Array.isArray(p.teams)
+      && appearance.teams.every(team => p.teams.includes(team)));
+    if (!(p.seasons?.[0] >= 1970 && p.seasons[0] <= 2025 && p.seasons[0] <= p.seasons?.[1]
+      && (p.seasons[1] <= 2025 || laterAppearance))) bad(`${p.name}: seasons ${JSON.stringify(p.seasons)} outside verified roster coverage or reversed`);
     for (const c of p.pos ?? []) if (!POSITIONS.has(c)) bad(`${p.name}: position code ${c} is not one the roster files use`);
     const d = p.draft;
     const okDraft = d === null || d === 'undrafted' || (d && typeof d === 'object' && Number.isFinite(d.pick) && d.pick > 0 && (d.year === null || d.year >= 1936) && (d.round === null || Number.isFinite(d.round)));
@@ -195,6 +199,8 @@ console.log('3) The record: famous careers inside the coverage window');
     { who: 'Art Monk', expect: { teams: ['NYJ', 'PHI', 'WAS'], sbWins: 3 } },
     { who: 'Adrian Peterson', id: PETERSON_ID, expect: { teams: ['ARI', 'DET', 'MIN', 'NO', 'SEA', 'TEN', 'WAS'], seasons: [2007, 2021], display: 'Adrian Peterson (2007-2021)' } },
     { who: 'Adrian Peterson (Chicago)', id: '00-0021306', expect: { teams: ['CHI'], seasons: [2002, 2009], display: 'Adrian Peterson (2002-2009)' } },
+    { who: 'Rico Dowdle', id: '00-0036139', expect: { teams: ['CAR', 'DAL', 'PIT'], seasons: [2020, 2026], rush1k: 1 } },
+    { who: 'Dalvin Tomlinson', id: '00-0033546', expect: { teams: ['ARI', 'CLE', 'LAC', 'MIN', 'NYG'], seasons: [2017, 2026] } },
   ];
   let controlled = false;
   for (const c of cases) {
@@ -225,6 +231,7 @@ section = 4;
 console.log('4) Coverage said out loud');
 {
   if (!file.coverage?.rosters?.includes('1970')) fail('the file does not state its 1970 roster floor');
+  if (!file.coverage?.rosters?.includes('individually verified later')) fail('the file does not state its scoped later roster coverage');
   if (!file.coverage?.stats?.includes('1999')) fail('the file does not state its 1999 stats floor');
   if (!file.rules?.teams || !file.rules?.sbWins || !file.rules?.draft || !file.rules?.identity) fail('the file does not carry its derivation rules');
   console.log(`   generated ${file.generatedOn}, rosters "${file.coverage?.rosters}"`);
