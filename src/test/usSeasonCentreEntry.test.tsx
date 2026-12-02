@@ -421,10 +421,13 @@ describe.each(BOUND)('$name My Career: watching changes nothing', ({ Board, spor
   }, 60000);
 
   /** From here on the browser refuses every write of this career's save, as a full storage does. */
-  function refuseTheSave() {
+  function refuseTheSave(peerSave?: string) {
     const real = Storage.prototype.setItem;
     return vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
-      if (k === sport.saveKey) throw new Error('QuotaExceededError');
+      if (k === sport.saveKey) {
+        if (peerSave !== undefined) real.call(this, k, peerSave);
+        throw new Error('QuotaExceededError');
+      }
       real.call(this, k, v);
     });
   }
@@ -549,7 +552,7 @@ describe.each(BOUND)('$name My Career: watching changes nothing', ({ Board, spor
     seedSave(sport, pos, `tab|${sport.slug}`);
     render(<MemoryRouter><Board /></MemoryRouter>);
     await flush();
-    /* another tab has saved this career one season on, in a different year, and this tab's own write is refused */
+    /* The peer saves after this tab plays but before its write can succeed. */
     const other = JSON.parse(localStorage.getItem(sport.saveKey)!) as { c: UsCareerCore; teamQuality: number };
     const year = other.c.year;
     other.c.year = year + 3;
@@ -559,9 +562,9 @@ describe.each(BOUND)('$name My Career: watching changes nothing', ({ Board, spor
     expect(other.c.seasons).toHaveLength(1);
     expect(other.c.seasons[0].year).toBe(year + 3);
     expect(other.c.seasons[0].games).toBeGreaterThan(0);
-    localStorage.setItem(sport.saveKey, JSON.stringify(other));
-    const stored = localStorage.getItem(sport.saveKey);
-    refuseTheSave();
+    const stored = JSON.stringify(other);
+    expect(localStorage.getItem(sport.saveKey)).not.toBe(stored);
+    refuseTheSave(stored);
     await pressWatch();
     /* this tab played its own season in memory (the curtain is up under the viewer) and the stored line is
        still the other tab's. Since Release AN the viewer opens, on this tab's own season: the one line the
@@ -589,10 +592,12 @@ describe.each(BOUND)('$name My Career: watching changes nothing', ({ Board, spor
     const rng = keyedRng(`tab|other|${sport.slug}`);
     sport.campBattle(other.c as never, other.teamQuality, rng);
     sport.simSeason(other.c as never, other.teamQuality, rng);
-    localStorage.setItem(sport.saveKey, JSON.stringify(other));
-    refuseTheSave();
+    const stored = JSON.stringify(other);
+    expect(localStorage.getItem(sport.saveKey)).not.toBe(stored);
+    refuseTheSave(stored);
     await pressWatch();
     ctl.noHandOver = false;
+    expect(localStorage.getItem(sport.saveKey)).toBe(stored);
     /* the read back alone turns the other tab's line away (its year is not the year he pressed for) */
     expect(q('[data-season-reveal]')).not.toBeNull();
     expect(q('[data-us-centre-cover]')).toBeNull();

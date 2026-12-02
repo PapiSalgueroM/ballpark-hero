@@ -1,7 +1,10 @@
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import NbaMyCareerBoard from '@/components/nba-my-career/NbaMyCareerBoard';
+import { UsSeasonCentreEntry } from '@/components/us-career/season/UsSeasonCentreEntry';
+import { UsSeasonCentreOpen } from '@/components/us-career/season/UsSeasonCentreHost';
+import { keyedRng } from '@/lib/keyedRng';
 import { NBA_CAREER_SPORT as sport } from '@/lib/nbaCareerSport';
 import { NBA_ROTATION_CAMP } from '@/lib/nbaRotationCamp';
 import { nbaCampSaveRevision } from '@/lib/nbaCampSaveRevision';
@@ -22,7 +25,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
 async function openPossession() {
-  const career = sport.startCareer('Camp Guard', 'PG', sport.create.archetypes.PG[0], () => 0.5);
+  const career = sport.startCareer('Camp Guard', 'PG', sport.create.archetypes.PG[0], () => 0.5, null, 'now');
   Object.assign(career, { year: 2026, team: 'BOS', ovr: 74, role: 'backup' });
   expect(NBA_ROTATION_CAMP.open(career, 80, () => 0.5)).toBe(true);
   const before = JSON.stringify({ c: career, phase: 'season', teamQuality: 80, coach: null });
@@ -63,4 +66,21 @@ it.each([false, true])('checks the winning revision again on a refused write ret
     await waitFor(() => expect(JSON.parse(localStorage.getItem(sport.saveKey)!).c.rotationCamp.picks).toEqual(['rim']));
   }
   expect(nbaCampSaveRevision).toHaveBeenCalledWith(1);
+});
+
+it.each([false, true])('only opens the season played by the queued Watch games press (won %s)', async won => {
+  const career = sport.startCareer('My guard', 'PG', sport.create.archetypes.PG[0], keyedRng('watch'), null, 'now');
+  const mine = structuredClone(career);
+  sport.simSeason(mine, 80, keyedRng('my season'));
+  const peer = { ...mine, name: 'Other tab' };
+  const open = vi.fn();
+  const screen = render(<UsSeasonCentreOpen.Provider value={{ ready: async () => true, open }}>
+    <UsSeasonCentreEntry sport={sport} career={career} busy={false}
+      onPlay={async () => { localStorage.setItem(sport.saveKey, JSON.stringify({ c: peer })); }}
+      played={() => won ? mine : null} />
+  </UsSeasonCentreOpen.Provider>);
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Watch games/ })); });
+  expect(JSON.parse(localStorage.getItem(sport.saveKey)!).c.seasons[0].year).toBe(career.year);
+  expect(open).toHaveBeenCalledTimes(won ? 1 : 0);
+  if (won) expect(open.mock.calls[0][0].career.name).toBe('My guard');
 });
