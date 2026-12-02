@@ -51,9 +51,8 @@ export function UsSeasonCentreEntry({ sport, career, busy, onPlay, played }: {
   /** The hub is busy (practice is open): the button is disabled like the rest. */
   busy: boolean;
   /** The board's own playSeason. */
-  onPlay: () => void;
-  /** The career the board's last Play left a played season on, or null when
-   *  that press played none. Asked only when the save does not hold the season. */
+  onPlay: () => void | Promise<void>;
+  /** The career played by this tab, or null when its press played no season. */
   played?: () => UsCareerCore | null;
 }) {
   const centre = useContext(UsSeasonCentreOpen);
@@ -83,13 +82,15 @@ export function UsSeasonCentreEntry({ sport, career, busy, onPlay, played }: {
     /* the hub may have moved on while the viewer loaded (he pressed Play, or opened practice) */
     const at = now.current;
     if (at.busy || at.career.seasons.length !== before || at.career.year !== year) return;
-    at.onPlay();
+    const playing = at.onPlay();
+    if (playing) await playing;
     if (!centre) return;
-    const saved = readSavedCareer(sport.saveKey);
+    // Another tab can win a queued play and save the very same season year.
+    // For a queued press only the board's own played season can open a viewer.
+    const saved = playing ? null : readSavedCareer(sport.saveKey);
     const row = saved && Array.isArray(saved.seasons) && saved.seasons.length === before + 1 ? saved.seasons[before] : null;
     if (saved && playable(row) && row.year === year) { centre.open({ career: saved, row, from }); return; }
-    /* the save does not hold the season (storage refused the write): the career the board just played,
-       through the same JSON round trip a save and a read would have given it */
+    /* The board's own season, through the same JSON round trip as a save and read. */
     const mine = copyOf(at.played?.());
     const own = mine && Array.isArray(mine.seasons) && mine.seasons.length === before + 1 ? mine.seasons[before] : null;
     if (mine && playable(own) && own.year === year) centre.open({ career: mine, row: own, from });

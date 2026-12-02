@@ -200,7 +200,7 @@ function CentreBody({ sport, career, row, playoffsOnly, onClose }: UsSeasonCentr
   if (failed) return <CentreTile title={TITLE} text="The season could not be loaded. Your career is safe." exitLabel={EXIT} onClose={onClose} onRetry={() => setTries(n => n + 1)} />;
   if (!bind) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-background p-4" data-season-centre-loading>
+      <div data-ad-blocking-backdrop="" className="fixed inset-0 z-50 flex items-center justify-center bg-background p-4" data-season-centre-loading>
         <div className="space-y-3 rounded-2xl border border-border bg-card px-4 py-3 text-center">
           <div role="status" className="text-sm font-semibold">📺 Getting your season ready...</div>
           <button type="button" onClick={onClose} className="h-11 w-full rounded-lg border border-border px-3 text-xs font-semibold">{EXIT}</button>

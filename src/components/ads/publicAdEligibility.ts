@@ -32,6 +32,21 @@ export const AD_EXCLUDED_SCREEN = [
 
 export const AD_SCREEN_MARKERS = AD_EXCLUDED_SCREEN + ',[data-cm-playing],[data-soccer-admitted],[data-soccer-backup-clear]';
 
+export const AD_BLOCKING_MODAL = '[data-ad-blocking-backdrop],[role="dialog"][aria-modal="true"],[role="alertdialog"][aria-modal="true"]';
+export const FOOTER_AD_REQUESTED = 'dukb-footer-ad-requested';
+
+export function hasBlockingAdModal(): boolean {
+  return Array.from(document.querySelectorAll<HTMLElement>(AD_BLOCKING_MODAL)).some(el => {
+    if (el.closest('[hidden]')) return false;
+    if (el.checkVisibility) return el.checkVisibility({ visibilityProperty: true });
+    for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+    }
+    return true;
+  });
+}
+
 export function isPublicAdContent(): boolean {
   const path = normalizeRoutePath(location.pathname);
   if (!isPublicAdAddress(path, location.search, location.hash) || Reflect.get(window, '__DUKB_PRERENDER__')) return false;
@@ -44,4 +59,8 @@ export function isPublicAdContent(): boolean {
 
 export function isPublicAdDocument(): boolean {
   return !document.documentElement.hasAttribute('data-dukb-ad-load-failed') && isPublicAdContent();
+}
+
+export function isPublicAdPlacementAllowed(): boolean {
+  return isPublicAdDocument() && !hasBlockingAdModal();
 }

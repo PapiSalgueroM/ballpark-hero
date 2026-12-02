@@ -20,11 +20,12 @@ function difference(value: unknown, prior: unknown, hasPrior: boolean) {
 const tabs = ['Overview', 'Regular season', 'Postseason'] as const;
 type Tab = typeof tabs[number];
 
-export default function CareerSeasonReview({ career, sport, onBack, backLabel }: {
+export default function CareerSeasonReview({ career, sport, onBack, backLabel, campReview }: {
   career: UsCareerCore;
   sport: UsCareerSport;
   onBack: () => void;
   backLabel: string;
+  campReview?: (season: UsCareerCore['seasons'][number]) => React.ReactNode;
 }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab>('Overview');
@@ -122,6 +123,7 @@ export default function CareerSeasonReview({ career, sport, onBack, backLabel }:
             {overviewStat && <div data-season-extra-stat className="col-span-2 rounded-xl bg-secondary/50 p-3"><dt className="text-xs text-muted-foreground">{overviewStat.label}</dt><dd className="font-semibold">{overviewStat.value}</dd></div>}
           </dl>
           <SeasonRating rating={season.seasonRating} />
+          {campReview?.(season)}
           <div><h3 className="text-xs font-semibold text-muted-foreground">Team result</h3><p data-season-result="" className="mt-1 break-words text-sm font-semibold">{season.teamResult || 'Not recorded'}</p></div>
           <div><h3 className="text-xs font-semibold text-muted-foreground">Awards</h3><p data-season-awards="" className="mt-1 break-words text-sm">{Array.isArray(season.awards) ? season.awards.length ? season.awards.join(', ') : 'No awards that season' : 'Not recorded'}</p></div>
         </> : <>

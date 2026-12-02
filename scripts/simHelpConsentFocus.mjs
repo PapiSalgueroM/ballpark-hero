@@ -26,9 +26,9 @@ try {
   delete env.NO_DOUBLE_SWAP;
   if (control) {
     const source = original[0][1].toString('utf8');
-    const anchor = "document.querySelector<HTMLElement>('[data-dukb-help-cookie-choices]')";
+    const anchor = 'insideHelp ? helpTarget! : document.body';
     assert.equal(source.split(anchor).length - 1, 1, 'Control changes the actual portal target once');
-    const changed = source.replace(anchor, 'null');
+    const changed = source.replace(anchor, 'document.body');
     assert.notEqual(changed, source);
     const copy = path.join(folder, 'CookieConsent.tsx');
     await writeFile(copy, changed);
@@ -44,18 +44,19 @@ try {
   const report = JSON.parse(await readFile(reportFile, 'utf8'));
   assert.equal(Number(report.numUnhandledErrors ?? 0), 0);
   const rows = report.testResults.flatMap(file => file.assertionResults);
-  assert.equal(rows.length, 7);
+  assert.equal(rows.length, 11);
   assert.equal(report.numPendingTests, 0);
   if (control) {
     assert.equal(run.status, 1);
-    assert.equal(report.numFailedTests, 5);
-    assert.equal(report.numPassedTests, 2);
+    assert.equal(report.numFailedTests, 8);
+    assert.equal(report.numPassedTests, 3);
     const intended = [
       'Reject all receives focus inside initial rules and keeps its original consent behavior',
       'Accept all receives focus inside initial rules and keeps its original consent behavior',
       'keeps its single pending banner reachable when initial help is dismissed',
       'reuses the banner and its choices when help is reopened without a decision',
       'honors storage choices and restores pending choices within the same open rules',
+      'uses one consent region inside rules and restores its inline placement on close',
     ];
     let coloured = 0;
     for (const title of intended) {
@@ -69,15 +70,24 @@ try {
     console.log(`simHelpConsentFocus external: ${coloured} of ${intended.length} failure messages carried colour codes, read with them taken out.`);
     assert.equal(rows.find(row => row.title.startsWith('preserves the normal modal trap'))?.status, 'passed');
     assert.equal(rows.find(row => row.title.startsWith('keeps the original focused bottom banner'))?.status, 'passed');
-    console.log('simHelpConsentFocus external: five actual focus-scope assertions reject the outside portal; two independent answered-consent and ordinary-banner baselines pass.');
+    assert.equal(rows.find(row => row.title.startsWith('shows pending choices in flow'))?.status, 'passed');
+    for (const [title, reason] of [
+      ['lets a new Build Your XI player reject inside the guide and keep reading', /Unable to find role="region" and name "Cookie choices"/],
+      ['places pending choices inside a newly opened rules dialog before its first paint', /expected false to be true/],
+    ]) {
+      const row = rows.find(candidate => candidate.title === title);
+      assert.equal(row?.status, 'failed');
+      assert.match(plain(row.failureMessages.join('\n')), reason);
+    }
+    console.log('simHelpConsentFocus external: eight rules-dialog assertions reject the outside portal. Three independent consent baselines pass.');
     for (const title of intended) console.log(`simHelpConsentFocus external: rejected ${title}.`);
     console.log('simHelpConsentFocus external: answered-consent trapping and the ordinary bottom banner still pass independently.');
   } else {
     if (run.status !== 0) process.stdout.write(output);
     assert.equal(run.status, 0);
-    assert.equal(report.numPassedTests, 7);
+    assert.equal(report.numPassedTests, 11);
     assert.equal(report.numFailedTests, 0);
-    console.log('simHelpConsentFocus: seven real-dialog outcomes pass for both choices, unchanged script gate, one region, dismissal, reopening, storage updates and normal trap.');
+    console.log('simHelpConsentFocus: eleven outcomes pass, including the first rules paint, both choices and the inline placement after dismissal.');
     console.log('simHelpConsentFocus: both initial-rules choices preserve their storage value, script gate and single consent-change event.');
     console.log('simHelpConsentFocus: three pending-choice lifecycle cases pass for dismissal, reopening and cross-tab storage updates.');
     console.log('simHelpConsentFocus: two independent baselines pass for the answered-consent modal trap and focused ordinary bottom banner.');

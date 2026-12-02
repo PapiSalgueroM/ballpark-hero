@@ -36,6 +36,7 @@ const CONTROL_FAILURES = {
   ],
   'script-without-slot': ['loadAdSense does not refuse pages with no explicit manual ad slot'],
   'noindex-guard': ['loadAdSense does not refuse a deliberate slot when the page is noindexed'],
+  'blocking-dialog': ['ad placements must check both the public document and blocking dialogs'],
   'slot-before-consent': ['AdBanner can render before advertising is allowed'],
   'loader-result': [
     'AdBanner no longer collapses when the guarded loader refuses the page',
@@ -87,6 +88,7 @@ let termsSource = read('src/pages/TermsOfService.tsx');
    src/lib/consentedScripts.ts, which is where both gated scripts live now. */
 let consented = read('src/lib/consentedScripts.ts');
 let eligibility = read('src/components/ads/publicAdEligibility.ts');
+eligibility = mutateOnce(eligibility, 'return isPublicAdDocument() && !hasBlockingAdModal();', 'return isPublicAdDocument();', 'blocking-dialog');
 let preferences = read('src/lib/consentPreferences.ts');
 consented = mutateOnce(
   consented,
@@ -423,7 +425,11 @@ console.log('6c) no global Auto Ads eligibility on non-content routes');
   const bannerCode = codeOnly(banner);
   const sharedCode = codeOnly(consented + preferences);
   const manualLoader = sharedCode.slice(sharedCode.indexOf('export function loadAdSense('), sharedCode.indexOf('export function loadPublicAdPublisher('));
-  const documentGuard = manualLoader.indexOf('if (!isPublicAdDocument()) return false;');
+  const documentGuard = manualLoader.indexOf('if (!isPublicAdPlacementAllowed()) return false;');
+  const placementGuard = codeOnly(eligibility).match(/export function isPublicAdPlacementAllowed\(\): boolean \{([^}]+)\}/)?.[1];
+  if (!placementGuard?.includes('return isPublicAdDocument() && !hasBlockingAdModal();')) {
+    fail('ad placements must check both the public document and blocking dialogs');
+  }
   const consentGuard = manualLoader.indexOf('if (!canRequestGoogleAds()) return false;');
   const start = manualLoader.indexOf('return startAdSense()');
   if (!manualLoader.slice(0, start).includes('if (!slot?.isConnected || !slot.matches(PUBLIC_AD_SLOT)) return false;')) {

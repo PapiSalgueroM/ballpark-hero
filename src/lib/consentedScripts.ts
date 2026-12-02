@@ -2,7 +2,7 @@ import { ANALYTICS_READY, canRequestGoogleAds, getEffectiveConsent, type Consent
 import { ALL_GAMES } from '@/data/gameRegistry';
 import { HUB_NAV } from '@/lib/sportHubNav';
 import { EDITORIAL_RAIL_ROUTES } from '@/components/ads/editorialRailRoutes';
-import { DESKTOP_RAIL_MEDIA, isPublicAdDocument } from '@/components/ads/publicAdEligibility';
+import { DESKTOP_RAIL_MEDIA, isPublicAdPlacementAllowed } from '@/components/ads/publicAdEligibility';
 import { normalizeRoutePath } from '@/lib/routePath';
 import { prepareGooglePrivacyMessaging } from '@/lib/googlePrivacyMessaging';
 export { CONSENT_CHANGED_EVENT } from '@/lib/consentPreferences';
@@ -70,7 +70,7 @@ const PUBLIC_AD_SLOT = [
 export function loadAdSense(requestedSlot?: HTMLModElement | null): boolean {
   try {
     if (!canRequestGoogleAds()) return false;
-    if (!isPublicAdDocument()) return false;
+    if (!isPublicAdPlacementAllowed()) return false;
     const slot = requestedSlot === undefined ? document.querySelector(PUBLIC_AD_SLOT) : requestedSlot;
     if (!slot?.isConnected || !slot.matches(PUBLIC_AD_SLOT)) return false;
     if (slot.closest('[data-ad-rail]') ? !window.matchMedia(DESKTOP_RAIL_MEDIA).matches : window.innerWidth < 320) return false;
@@ -81,7 +81,7 @@ export function loadAdSense(requestedSlot?: HTMLModElement | null): boolean {
 // The publisher can optimize an eligible page even when a manual unit cannot fit.
 export function loadPublicAdPublisher(): void {
   prepareGooglePrivacyMessaging();
-  if (canRequestGoogleAds() && isPublicAdDocument()) startAdSense();
+  if (canRequestGoogleAds() && isPublicAdPlacementAllowed()) startAdSense();
 }
 
 function startAdSense(): boolean {

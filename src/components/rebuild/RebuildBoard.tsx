@@ -1112,7 +1112,7 @@ function RebuildPlay({ game }: { game: RebuildState }) {
 
       {/* Live bidding war (owner 2026-08-05: rivals hijack deals in real time) */}
       {war && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+        <div data-ad-blocking-backdrop="" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <div className="w-full max-w-md rounded-2xl border border-gold/50 bg-card p-5 shadow-2xl">
             <p className="text-center text-xs font-bold uppercase tracking-widest text-gold">⚔️ Bidding war</p>
             <p className="mt-2 text-center font-display text-2xl font-black text-foreground">{war.player.name}</p>

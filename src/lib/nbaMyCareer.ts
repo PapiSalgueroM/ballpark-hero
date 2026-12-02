@@ -33,6 +33,7 @@ import { buildFaWindow, contactFaTeam } from './usCareerFreeAgency';
 import type { FaBuildArgs, FaWindow, FaPushArgs } from './usCareerFreeAgency';
 import { keyedRng } from './keyedRng';
 import { playNbaLateClock, type LateClockResult } from './nbaLateClock';
+import { applyNbaRotationCamp, applyRotationRole, drawNbaCampIncumbent, drawRotationComparison, ordinaryRotationRole, readNbaRotationCampReceipt, takeNbaRotationCampReceipt, type NbaRotationCamp } from './nbaRotationCamp';
 import { summerCareerKey } from './usCareerSummer';
 import { isFarewellSeason } from './careerRetirement';
 import { buildExtension, type ExtensionTalk, type ExtPushArgs } from './usCareerExtension';
@@ -108,6 +109,7 @@ export interface NbaSeasonLine {
   /** Appearances from an opted-in regular-season second-unit assignment. */
   benchAppearances?: number;
   lateClock?: LateClockResult;
+  rotationCamp?: NbaRotationCamp;
   ppg: number;
   rpg: number;
   apg: number;
@@ -154,6 +156,7 @@ export interface NbaCareerState {
   tradeRequest?: { year: number; from: string; to: string | null; requestedTeam?: string; release?: 'granted' | 'declined' };
   rosterPriority?: { year: number; team: string; before: number; boost: number };
   restPlan?: { year: number; team: string };
+  rotationCamp?: NbaRotationCamp;
   seasons: NbaSeasonLine[];
   rings: number;
   mvps: number;
@@ -548,13 +551,9 @@ export function clearNbaRosterPriority(c: NbaCareerState, quality: number | null
    says. An absent role (pre-182 saves, harness careers) means starter,
    byte for byte. */
 
-function nbaIncumbentOvr(teamQuality: number, rng: () => number): number {
-  return Math.round(teamQuality - 7 + rng() * 8);
-}
-
 /** Draft-night rotation spot. Mutates c.role, returns the feed line. */
 export function nbaAssignRole(c: NbaCareerState, teamQuality: number, rng: () => number = Math.random): string {
-  const incumbent = nbaIncumbentOvr(teamQuality, rng);
+  const incumbent = drawNbaCampIncumbent(teamQuality, rng);
   if (c.draftPick > 0 && c.draftPick <= 5) {
     c.role = 'starter';
     return '📋 Top five picks do not sit. You open in the starting five.';
@@ -567,26 +566,35 @@ export function nbaAssignRole(c: NbaCareerState, teamQuality: number, rng: () =>
   return '📋 The veteran keeps the spot for now. You open with the second unit.';
 }
 
+function ordinaryCampNote(before: 'starter' | 'backup', after: 'starter' | 'backup'): string | null {
+  if (before === 'starter') return after === 'starter' ? null : '🪑 Moved to the second unit. The new arrival took your spot in camp.';
+  return after === 'starter' ? '🚀 You cracked the starting five. Opening night, your name gets called.' : '🪑 Still the second unit. The minutes will come, keep pushing.';
+}
+
 /** The training camp fight. Mutates c.role, returns a line or null. */
 export function nbaCampBattle(c: NbaCareerState, teamQuality: number, rng: () => number = Math.random): string | null {
   if (!c.role) c.role = 'starter'; /* pre-182 save repair */
   const before: { role: 'starter' | 'backup'; morale: number } = { role: c.role, morale: c.morale };
-  const incumbent = nbaIncumbentOvr(teamQuality, rng);
-  if (c.role === 'starter') {
-    if (c.ovr < incumbent - 5) {
-      c.role = 'backup';
-      c.morale = Math.max(20, c.morale - 10);
-      return finishNbaDraft2004Camp(c, incumbent, before, '🪑 Moved to the second unit. The new arrival took your spot in camp.');
-    }
-    return finishNbaDraft2004Camp(c, incumbent, before, null);
-  }
-  const p = Math.max(0.05, Math.min(0.9, 0.1 + (c.ovr - incumbent) * 0.07));
-  if (c.ovr >= incumbent - 1 || rng() < p) {
-    c.role = 'starter';
-    c.morale = Math.min(100, c.morale + 10);
-    return finishNbaDraft2004Camp(c, incumbent, before, '🚀 You cracked the starting five. Opening night, your name gets called.');
-  }
-  return finishNbaDraft2004Camp(c, incumbent, before, '🪑 Still the second unit. The minutes will come, keep pushing.');
+  const comparison = drawRotationComparison(c.ovr, c.role, teamQuality, rng);
+  applyRotationRole(c, before.role, ordinaryRotationRole(c.ovr, before.role, comparison));
+  return finishNbaDraft2004Camp(c, comparison.incumbent, before, ordinaryCampNote(before.role, c.role));
+}
+
+/** Signing evaluates a new club separately. Only the opening camp consumes a held scrimmage. */
+export function nbaSeasonCampBattle(c: NbaCareerState, teamQuality: number, rng: () => number = Math.random): string | null {
+  if (completedRotationCampSeason(c)) return null;
+  if (c.rotationCamp === undefined) return nbaCampBattle(c, teamQuality, rng);
+  const camp = applyNbaRotationCamp(c, teamQuality);
+  if (!camp) return null;
+  if (camp.status === 'simmed') return ordinaryCampNote(camp.roleBefore, camp.ordinaryRole);
+  const role = camp.roleAfter === 'starter' ? 'starting five' : 'second unit';
+  return `You made ${camp.correct} of 4 reads in rotation camp. You open with the ${role}.`;
+}
+
+function completedRotationCampSeason(c: NbaCareerState): NbaSeasonLine | null {
+  const last = c.seasons[c.seasons.length - 1];
+  return last?.rotationCamp && last.year === c.year && last.team === c.team &&
+    last.rotationCamp.key === summerCareerKey(c) && readNbaRotationCampReceipt(last) ? last : null;
 }
 
 export function nbaMarketSalary(c: NbaCareerState): number {
@@ -821,6 +829,10 @@ export function simNbaSeason(
   programme?: ProgrammePreparation | null,
 ): { line: NbaSeasonLine; notes: string[] } {
   const notes: string[] = [];
+  const completed = completedRotationCampSeason(c);
+  if (completed) return { line: completed, notes };
+  if (c.rotationCamp && !c.rotationCamp.applied) applyNbaRotationCamp(c, teamQuality);
+  const rotationCamp = takeNbaRotationCampReceipt(c, teamQuality);
   /* Round 1103: the All-Star vote is in February, so it reads the fanbase he tipped off with, before a title's
      bump lands. */
   const fansAtTipOff = c.fanbase;
@@ -886,6 +898,7 @@ export function simNbaSeason(
     ppg, rpg, apg, awards: [], teamResult: '', salary: c.salary,
     mpg: stat.mpg, spg: stat.spg, bpg: stat.bpg,
     ...(lateClock ? { lateClock } : {}),
+    ...(rotationCamp ? { rotationCamp } : {}),
   };
   if (secondUnit) {
     line.benchAppearances = games;

@@ -4,6 +4,10 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 2, 2026. NBA My Career rotation camp
+
+NBA My Career received 733 Lovable page views from November 25 through December 1. Players asked for clearer basketball matches. Rotation camp applies the positional decisions in SC-21, SC-22 and SC-23 to an existing basketball preseason contest. Four reads can change who starts and how many minutes the season simulation assigns. The five positions draw from eight offensive and defensive situations with 24 different coverages. Each possession has a court diagram and text controls. Skipping preserves the usual simulation. [NBA My Career](https://douknowball.com/nba-my-career)
+
 ## December 2, 2026. Club Manager Sandbox and Ballon d'Or
 
 Published and replayed on `index-YdTgpIT0.js`. The edited striker played, Sandbox scores stayed off the board, previously completed votes kept their winners and the new shortlist showed each candidate's season record. All 27 feature and ad profiles passed on the public domain. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1191)

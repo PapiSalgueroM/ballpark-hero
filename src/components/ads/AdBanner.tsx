@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { FOOTER_AD_REQUESTED } from './publicAdEligibility';
 import { CONSENT_CHANGED_EVENT, getAdSenseScript, loadAdSense } from '@/lib/consentedScripts';
 import { canRequestGoogleAds, CONSENT_EFFECTIVE_CHANGED_EVENT, CONSENT_KEY } from '@/lib/consentPreferences';
 
 interface AdBannerProps {
   slot: string;
   placement?: 'public-footer' | 'left-rail' | 'right-rail';
+  onRequested?: (unit: HTMLModElement) => void;
   format?: 'auto' | 'fluid' | 'rectangle' | 'horizontal' | 'vertical';
   layout?: string;
   layoutKey?: string;
@@ -71,7 +73,7 @@ function AdBanner(props: AdBannerProps) {
   return <PublicDisplayAd {...props} placement={props.placement} />;
 }
 
-function PublicDisplayAd({ slot, placement, className = '' }: AdBannerProps & { placement: NonNullable<AdBannerProps['placement']> }) {
+function PublicDisplayAd({ slot, placement, onRequested, className = '' }: AdBannerProps & { placement: NonNullable<AdBannerProps['placement']> }) {
   const adRef = useRef<HTMLModElement>(null);
   const pushed = useRef(false);
   const [consent, setConsent] = useState<boolean>(readStoredConsent);
@@ -138,6 +140,8 @@ function PublicDisplayAd({ slot, placement, className = '' }: AdBannerProps & { 
       try {
         (window.adsbygoogle = window.adsbygoogle || []).push({});
         pushed.current = true;
+        if (placement === 'public-footer') window.dispatchEvent(new Event(FOOTER_AD_REQUESTED));
+        if (adRef.current) onRequested?.(adRef.current);
       } catch {
         setState('empty');
       }
@@ -148,7 +152,7 @@ function PublicDisplayAd({ slot, placement, className = '' }: AdBannerProps & { 
       stopWaiting();
       if (retryFrame) window.cancelAnimationFrame(retryFrame);
     };
-  }, [consent]);
+  }, [consent, placement, onRequested]);
 
   /* AdSense writes data-ad-status onto the ins element when it answers. */
   useEffect(() => {
