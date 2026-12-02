@@ -1,5 +1,5 @@
 {
- "about": "Round 924. Every line MLB Career Path (/baseball-career) shows a player, read on 2026-10-03 from two sources on two different hosts: the league's own data service (statsapi.mlb.com, the people endpoint with awards, draft and career and season by season stats) and baseball-reference.com (the player page: the Positions and Draft lines, the career row of the standard tables, the season rows and the award list at the top). Wikipedia and other wikis are never a source. A line ships only where both sources give the same value; anything they disagree on is listed under held and kept off the card. scripts/simMlbCareerPathFacts.mjs holds src/data/baseballCareerPlayers.ts to this record line for line.",
+ "about": "Round 924. Every line MLB Career Path (/baseball-career) shows a player, read on the recorded date from two sources on two different hosts: the league's own data service (statsapi.mlb.com, the people endpoint with awards, draft and career and season by season stats) and baseball-reference.com (the player page: the Positions and Draft lines, the career row of the standard tables, the season rows and the award list at the top). Wikipedia and other wikis are never a source. A line ships only where both sources give the same value; anything they disagree on is listed under held and kept off the card. scripts/simMlbCareerPathFacts.mjs holds src/data/baseballCareerPlayers.ts to this record line for line.",
  "rules": {
   "position": "baseball-reference's first listed position, which must also be the position with the most career games in the field in the league data (outfield grouped when baseball-reference groups it). A pitcher is a Starting Pitcher when at least half his games were starts in both sources, else a Relief Pitcher. A second listed Pitcher with 100 or more games pitched makes it Hitter / Pitcher.",
   "draftInfo": "the last draft both sources list (the one he signed). The overall pick is shown only where baseball-reference prints it too. With no draft in either source: Before the draft (first season Y) when his first big league season is before the first draft in 1965, else Not drafted (first season Y).",
@@ -7,28 +7,31 @@
   "stats": "regular season career totals, identical in both sources. Hitters: AVG, HR, and Hits when 3,000 or more (or when the two disagree on RBI), else RBI. Pitchers: W (SV for a closer with 300 or more), ERA, SO. For a player still active a count is shown as a floor (rounded down to 10, or to 5 under 100) with a plus, true for every later season; a rate (AVG, ERA) carries asOf, the last day of the 2026 regular season (2026-09-27, the league's own regularSeasonEndDate).",
   "awards": "at most four, in the order MVP, Cy Young, World Series titles, World Series MVP, Rookie of the Year, Hall of Fame, All-Star, Gold Glove, Silver Slugger, and only where the league's award list and baseball-reference's count agree. All-Star counts selections (two games a year from 1959 to 1962). Hall of Fame is the induction class year, the same in both. A line on an active player carries asOf because November awards can move a count.",
   "titles": "wsTitles is the league's own World Series Championship list for the player, with the club he played for that season. titleExceptions lists every season a pool teammate won it with him on the roster while his own sources leave it out; the harness fails on any teammate disagreement not listed here.",
-  "currentTeam": "for an active player, his 2026 club in the league data, which must match scripts/data/mlbRosters2026.json (the 40 man rosters on the last day of the 2026 regular season).",
+  "currentTeam": "the last club the player appeared for in the 2026 regular season. Offseason signings only enter the path after an MLB appearance. The recorded club must match scripts/data/mlbRosters2026.json (the 40 man rosters on the last day of the 2026 regular season).",
   "franchises": "the card counts franchises, not club names, so the Brooklyn and Los Angeles Dodgers are one. teams.mlbIds is the league's team id for each club (the league keeps one id through a move); teams.bbrefFranchise is the baseball-reference franchise page that club's first season sits on (bbrefFranchisePages), or the club's own code when it sits on none of them. The two must group the clubs the same way, and teams.franchises is the number of groups."
  },
- "read": "2026-10-03",
+ "read": "2026-12-02",
  "seasonEnd": "2026-09-27",
- "rereadBy": "2026-11-23",
- "rereadWhy": "Read after the 2026 regular season and before its postseason. The 2026 World Series (done by about 1 November) and the November awards (Gold Glove, Silver Slugger, Rookie of the Year, Cy Young and MVP, all announced by about 21 November) can each make an exact title or award line on an active player stale, and the card shows no date. The harness fails from the day after rereadBy until the chain in scripts/mlbCareerPath/ is rerun with fresh pages and this date moves on.",
+ "rereadBy": "2027-01-19",
+ "rereadWhy": "The November awards and World Series have been checked. Reread after the January 19, 2027 BBWAA Hall of Fame election, which can change an award clue.",
  "bbrefFranchisePages": {
   "LAD": {
    "url": "https://www.baseball-reference.com/teams/LAD/",
    "title": "Los Angeles Dodgers Team History & Encyclopedia | Baseball-Reference.com",
-   "on": "2026-10-03"
+   "on": "2026-12-02",
+   "sourceSha256": "3927dcae748d7db0c5ddd086431a7d8bb1f650147a4af4ee1325d5a30dc7c197"
   },
   "ATL": {
    "url": "https://www.baseball-reference.com/teams/ATL/",
    "title": "Atlanta Braves Team History & Encyclopedia | Baseball-Reference.com",
-   "on": "2026-10-03"
+   "on": "2026-12-02",
+   "sourceSha256": "91af6e0b1c871ea5ee6df62986ae5ef602faf4cbd13b313ed5ee114b83568d9f"
   },
   "SFG": {
    "url": "https://www.baseball-reference.com/teams/SFG/",
    "title": "San Francisco Giants Team History & Encyclopedia | Baseball-Reference.com",
-   "on": "2026-10-03"
+   "on": "2026-12-02",
+   "sourceSha256": "ed55817d455dc15b4aa5c2ffc166c9d69b008f1d522d63e979a34d2b6b794b90"
   }
  },
  "removedDuplicates": [
@@ -84,12 +87,12 @@
    "mlbName": "Mike Trout",
    "bbrefName": "Mike Trout",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/545361?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/t/troutmi01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2011-07-08",
     "bbref": "2011-07-08"
@@ -252,7 +255,7 @@
       "ALMVP"
      ],
      "bbref": 3,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "roy",
@@ -265,7 +268,7 @@
       "ALROY"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -289,7 +292,7 @@
       "ALAS"
      ],
      "bbref": 12,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "silverSlugger",
@@ -310,7 +313,7 @@
       "ALSS"
      ],
      "bbref": 9,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [],
@@ -319,7 +322,11 @@
     "team": "Los Angeles Angels",
     "season": 2026,
     "roster2026": "Los Angeles Angels"
-   }
+   },
+   "sourceSha256": [
+    "77028174e7245f08bd8d05c2c10ef151351bf9566e4540f12294dd9b4d9f7a26",
+    "0cbd0b90b4dc98871ad3f4765dafdd1ad087c4c6dadb660eedce8c887eca0313"
+   ]
   },
   {
    "id": "bc-002",
@@ -331,7 +338,7 @@
     "https://statsapi.mlb.com/api/v1/people/477132?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/k/kershcl01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2008-05-25",
     "bbref": "2008-05-25"
@@ -567,6 +574,10 @@
      "bbrefCount": 2,
      "why": "on the Los Angeles Dodgers in 2024 but both sources leave that title out of his count, so the card does too"
     }
+   ],
+   "sourceSha256": [
+    "2f371c0598a0ef5c485cc753474f9a465b1138981408b4558acf08003228ac62",
+    "b11e222674dc228465e5a1df953e5c19ccffe8490ff298ac587976e87e788a61"
    ]
   },
   {
@@ -579,7 +590,7 @@
     "https://statsapi.mlb.com/api/v1/people/116539?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/j/jeterde01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1995-05-29",
     "bbref": "1995-05-29"
@@ -813,7 +824,11 @@
      "team": "New York Yankees"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "adb7e80d960bff197e164ddecf603fd68029bdc507e8f792805f495ec061f467",
+    "2ef06c2870c362a316267ca84c920b460444096407503695d8e565c6609efe9a"
+   ]
   },
   {
    "id": "bc-004",
@@ -825,7 +840,7 @@
     "https://statsapi.mlb.com/api/v1/people/405395?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/p/pujolal01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2001-04-02",
     "bbref": "2001-04-02"
@@ -1085,7 +1100,11 @@
      "team": "St. Louis Cardinals"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "a02d37b5cd12bcf1ee9e1aed29a56f57ff4619e8cd57253e66654d8985105cd9",
+    "e73d0284918cedc171c899cef53ac2aa7cfdf7f3b83b5223e8fc496af328c6bd"
+   ]
   },
   {
    "id": "bc-005",
@@ -1093,12 +1112,12 @@
    "mlbName": "Shohei Ohtani",
    "bbrefName": "Shohei Ohtani",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/660271?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/o/ohtansh01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2018-03-29",
     "bbref": "2018-03-29"
@@ -1249,7 +1268,7 @@
       "NLMVP"
      ],
      "bbref": 4,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "ws",
@@ -1263,7 +1282,7 @@
       "WSCHAMP"
      ],
      "bbref": 2,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "roy",
@@ -1276,7 +1295,7 @@
       "ALROY"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -1295,7 +1314,7 @@
       "NLAS"
      ],
      "bbref": 6,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [
@@ -1313,7 +1332,11 @@
     "team": "Los Angeles Dodgers",
     "season": 2026,
     "roster2026": "Los Angeles Dodgers"
-   }
+   },
+   "sourceSha256": [
+    "0d7559dfb7fbd6c9b7be1898e7054f42937dcb2e375512199a5fe6fad6e1b36b",
+    "7a6e7a90028bc67ff41424479c86979ef5cf460d980adbe645bf601b49b920e7"
+   ]
   },
   {
    "id": "bc-006",
@@ -1325,7 +1348,7 @@
     "https://statsapi.mlb.com/api/v1/people/121250?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/r/riverma01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1995-05-23",
     "bbref": "1995-05-23"
@@ -1568,7 +1591,11 @@
      "team": "New York Yankees"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "fbf8644d502f058d2464675adfe4c3b7a332a7b0db798c0b3df24050d835768f",
+    "64a7d481dd0e8b3c2bded141b0d53fe16b9319ea20f014f465d8b520af5e434f"
+   ]
   },
   {
    "id": "bc-007",
@@ -1576,12 +1603,12 @@
    "mlbName": "Mookie Betts",
    "bbrefName": "Mookie Betts",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/605141?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/b/bettsmo01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2014-06-29",
     "bbref": "2014-06-29"
@@ -1735,7 +1762,7 @@
       "ALMVP"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "ws",
@@ -1751,7 +1778,7 @@
       "WSCHAMP"
      ],
      "bbref": 4,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -1772,7 +1799,7 @@
       "NLAS"
      ],
      "bbref": 8,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "goldGlove",
@@ -1791,7 +1818,7 @@
       "NLGG"
      ],
      "bbref": 6,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [
@@ -1817,7 +1844,11 @@
     "team": "Los Angeles Dodgers",
     "season": 2026,
     "roster2026": "Los Angeles Dodgers"
-   }
+   },
+   "sourceSha256": [
+    "f569d4b77898fa6b1bb098a580a9a6b115a8c9ebbecf038b69e2d1a1adc5e363",
+    "0b980694296bf06c4d588b53a6371a556561944acb3f82379ff3c9e7d3a5cc5a"
+   ]
   },
   {
    "id": "bc-008",
@@ -1829,7 +1860,7 @@
     "https://statsapi.mlb.com/api/v1/people/118377?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/m/martipe02.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1992-09-24",
     "bbref": "1992-09-24"
@@ -2063,7 +2094,11 @@
      "team": "Boston Red Sox"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "5911990315fe117a85c2d5c4a48b7572ff5b8044aefa0edeccd05aa538363b58",
+    "62b425c1df5ed369fe74c72a36012e8f018cb4965532fa05b0ad1a54286fa401"
+   ]
   },
   {
    "id": "bc-009",
@@ -2075,7 +2110,7 @@
     "https://statsapi.mlb.com/api/v1/people/400085?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/s/suzukic01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2001-04-02",
     "bbref": "2001-04-02"
@@ -2306,7 +2341,11 @@
     }
    ],
    "wsTitles": [],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "0121225c6f5142f506ddc80383cff26f5b9079622cb0fa0af30272612397758e",
+    "5ca87db532b07f394ffce80d9a94763202acf99d8cd453ba6c61f87ee8482c3a"
+   ]
   },
   {
    "id": "bc-010",
@@ -2314,12 +2353,12 @@
    "mlbName": "Aaron Judge",
    "bbrefName": "Aaron Judge",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/592450?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/j/judgeaa01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2016-08-13",
     "bbref": "2016-08-13"
@@ -2462,7 +2501,7 @@
       "ALMVP"
      ],
      "bbref": 3,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "roy",
@@ -2475,7 +2514,7 @@
       "ALROY"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -2495,7 +2534,7 @@
       "ALAS"
      ],
      "bbref": 8,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "silverSlugger",
@@ -2512,7 +2551,7 @@
       "ALSS"
      ],
      "bbref": 5,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [],
@@ -2521,7 +2560,11 @@
     "team": "New York Yankees",
     "season": 2026,
     "roster2026": "New York Yankees"
-   }
+   },
+   "sourceSha256": [
+    "1ef52570099fca14bb41b365e71d5df268f51a4317e9d1b21e7b16ebe43811b5",
+    "a1b34247c29013a0c436c810969e83e4abd547086960530981e6254847ca0212"
+   ]
   },
   {
    "id": "bc-011",
@@ -2529,12 +2572,12 @@
    "mlbName": "Justin Verlander",
    "bbrefName": "Justin Verlander",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/434378?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/v/verlaju01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2005-07-04",
     "bbref": "2005-07-04"
@@ -2734,7 +2777,7 @@
       "ALMVP"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "cy",
@@ -2749,7 +2792,7 @@
       "ALCY"
      ],
      "bbref": 3,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "ws",
@@ -2763,7 +2806,7 @@
       "WSCHAMP"
      ],
      "bbref": 2,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "roy",
@@ -2776,7 +2819,7 @@
       "ALROY"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [
@@ -2794,7 +2837,11 @@
     "team": "Detroit Tigers",
     "season": 2026,
     "roster2026": "Detroit Tigers"
-   }
+   },
+   "sourceSha256": [
+    "71575324a1bf1a35d5bf9aedb4e30eb37660483ef3ce0a5fdd0bc5cbe20b7e7c",
+    "b5f8cb2b6f1162c0b6c5f89cca69f8224468f441a86c55613740866d2c46e235"
+   ]
   },
   {
    "id": "bc-012",
@@ -2806,7 +2853,7 @@
     "https://statsapi.mlb.com/api/v1/people/120074?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/o/ortizda01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1997-09-02",
     "bbref": "1997-09-02"
@@ -3043,7 +3090,11 @@
      "team": "Boston Red Sox"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "bfced88709a11e8385eaa59c4744130f9b5692defe64f377bad5f9e93c245250",
+    "f785340ba2c0c0b2c2f3edb198e3980a0663e75127db7b5c001471b398f688ff"
+   ]
   },
   {
    "id": "bc-013",
@@ -3051,12 +3102,12 @@
    "mlbName": "Max Scherzer",
    "bbrefName": "Max Scherzer",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/453286?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/s/scherma01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2008-04-29",
     "bbref": "2008-04-29"
@@ -3263,7 +3314,7 @@
       "NLCY"
      ],
      "bbref": 3,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "ws",
@@ -3277,7 +3328,7 @@
       "WSCHAMP"
      ],
      "bbref": 2,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -3298,7 +3349,7 @@
       "NLAS"
      ],
      "bbref": 8,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [
@@ -3316,7 +3367,11 @@
     "team": "Toronto Blue Jays",
     "season": 2026,
     "roster2026": "Toronto Blue Jays"
-   }
+   },
+   "sourceSha256": [
+    "a6de4061dce4a2df5b44dc61db420e9075894dbca868f41ddaccbaeb2d5ed69c",
+    "0919275f53d07997ebd04dabbb32be4c4470de86a7c9a3c2bf0b7daaa4722e72"
+   ]
   },
   {
    "id": "bc-014",
@@ -3324,12 +3379,12 @@
    "mlbName": "Bryce Harper",
    "bbrefName": "Bryce Harper",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/547180?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/h/harpebr03.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2012-04-28",
     "bbref": "2012-04-28"
@@ -3492,7 +3547,7 @@
       "NLMVP"
      ],
      "bbref": 2,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "roy",
@@ -3505,7 +3560,7 @@
       "NLROY"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -3526,7 +3581,7 @@
       "NLAS"
      ],
      "bbref": 9,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "silverSlugger",
@@ -3542,7 +3597,7 @@
       "NLSS"
      ],
      "bbref": 4,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [],
@@ -3551,7 +3606,11 @@
     "team": "Philadelphia Phillies",
     "season": 2026,
     "roster2026": "Philadelphia Phillies"
-   }
+   },
+   "sourceSha256": [
+    "f3c762be24d2f7ff9460339e0262768dab5846ac704d5af88620a852ebb933ca",
+    "cf29a3f1d7055c7599c9fbe721c515846ada2af6b06fa2dc9f706ca25e32c134"
+   ]
   },
   {
    "id": "bc-015",
@@ -3563,7 +3622,7 @@
     "https://statsapi.mlb.com/api/v1/people/115135?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/g/griffke02.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1989-04-03",
     "bbref": "1989-04-03"
@@ -3817,7 +3876,11 @@
     }
    ],
    "wsTitles": [],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "872d4fde3c10eb877e57b38107b01c7616e9047b7c975b661cdb4f5044b3f17d",
+    "c0f0f3046666aed518f523b0f2a832738ec2b3c118dffeda1ea6bc60121a81fd"
+   ]
   },
   {
    "id": "bc-016",
@@ -3825,12 +3888,12 @@
    "mlbName": "Juan Soto",
    "bbrefName": "Juan Soto",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/665742?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/s/sotoju01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2018-05-15",
     "bbref": "2018-05-20"
@@ -3978,7 +4041,7 @@
       "WSCHAMP"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -3996,7 +4059,7 @@
       "ALAS"
      ],
      "bbref": 5,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "silverSlugger",
@@ -4015,7 +4078,7 @@
       "ALSS"
      ],
      "bbref": 6,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [
@@ -4029,7 +4092,11 @@
     "team": "New York Mets",
     "season": 2026,
     "roster2026": "New York Mets"
-   }
+   },
+   "sourceSha256": [
+    "e6da9fd550439f7b57ddc6b52421df97a34d1e9b956f5152a38e9ff434ab2182",
+    "43ad7b00b5748d783a63664642cfdc244b4fbdac90b03906acca69bab664a33d"
+   ]
   },
   {
    "id": "bc-017",
@@ -4037,12 +4104,12 @@
    "mlbName": "Ronald Acuña Jr.",
    "bbrefName": "Ronald Acuña Jr.",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/660670?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/a/acunaro01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2018-04-25",
     "bbref": "2018-04-25"
@@ -4175,7 +4242,7 @@
       "NLMVP"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "roy",
@@ -4188,7 +4255,7 @@
       "NLROY"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -4205,7 +4272,7 @@
       "NLAS"
      ],
      "bbref": 5,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "silverSlugger",
@@ -4220,7 +4287,7 @@
       "NLSS"
      ],
      "bbref": 3,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [],
@@ -4238,7 +4305,11 @@
     "team": "Atlanta Braves",
     "season": 2026,
     "roster2026": "Atlanta Braves"
-   }
+   },
+   "sourceSha256": [
+    "132e7fca8bbc12bb77a80dffdcda151320693a79b9a0b87657138d267ea99cf7",
+    "94810830389c46ab1a981aa8d3ac7f04439addeb33b75092cafe4af7787c5669"
+   ]
   },
   {
    "id": "bc-018",
@@ -4246,12 +4317,12 @@
    "mlbName": "Freddie Freeman",
    "bbrefName": "Freddie Freeman",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/518692?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/f/freemfr01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2010-09-01",
     "bbref": "2010-09-01"
@@ -4419,7 +4490,7 @@
       "NLMVP"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "ws",
@@ -4434,7 +4505,7 @@
       "WSCHAMP"
      ],
      "bbref": 3,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "wsMvp",
@@ -4447,7 +4518,7 @@
       "WSMVP"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -4469,7 +4540,7 @@
       "NLAS"
      ],
      "bbref": 10,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [
@@ -4491,7 +4562,11 @@
     "team": "Los Angeles Dodgers",
     "season": 2026,
     "roster2026": "Los Angeles Dodgers"
-   }
+   },
+   "sourceSha256": [
+    "0f06c98f8e05c9ca6bcfe9130ab4ddf9b14416d96ebd5dc6d6eee79248fc1a71",
+    "dbc4e78770f7e1fa8cd4dbcd2e8a6bab7c7152848e5634c141adfe549c430427"
+   ]
   },
   {
    "id": "bc-019",
@@ -4499,12 +4574,12 @@
    "mlbName": "Trea Turner",
    "bbrefName": "Trea Turner",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/607208?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/t/turnetr01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2015-08-21",
     "bbref": "2015-08-21"
@@ -4661,7 +4736,7 @@
       "WSCHAMP"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -4676,7 +4751,7 @@
       "NLAS"
      ],
      "bbref": 3,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "silverSlugger",
@@ -4689,7 +4764,7 @@
       "NLSS"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [
@@ -4703,7 +4778,11 @@
     "team": "Philadelphia Phillies",
     "season": 2026,
     "roster2026": "Philadelphia Phillies"
-   }
+   },
+   "sourceSha256": [
+    "c06b9033344894c64b6b2bcceaddc2647b4508aec80f6669f243eb3715fab74a",
+    "b7bb7f58f230c81685a6509c3c1a487dc61a585047ebc4cf2c4c3c38bf753991"
+   ]
   },
   {
    "id": "bc-020",
@@ -4711,12 +4790,12 @@
    "mlbName": "Corey Seager",
    "bbrefName": "Corey Seager",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/608369?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/s/seageco01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2015-09-03",
     "bbref": "2015-09-03"
@@ -4865,7 +4944,7 @@
       "WSCHAMP"
      ],
      "bbref": 2,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "wsMvp",
@@ -4879,7 +4958,7 @@
       "WSMVP"
      ],
      "bbref": 2,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "roy",
@@ -4892,7 +4971,7 @@
       "NLROY"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -4910,7 +4989,7 @@
       "ALAS"
      ],
      "bbref": 5,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [
@@ -4928,7 +5007,11 @@
     "team": "Texas Rangers",
     "season": 2026,
     "roster2026": "Texas Rangers"
-   }
+   },
+   "sourceSha256": [
+    "a6ee3c812a85818b01a96c7db33c9df5f09f3ebe06da86765383309d9c1d164d",
+    "20806599a2946e2eb9e89dff8d694fee81b78d9c1fabef86746962c3f369f28d"
+   ]
   },
   {
    "id": "bc-021",
@@ -4940,7 +5023,7 @@
     "https://statsapi.mlb.com/api/v1/people/121578?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/r/ruthba01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1914-07-11",
     "bbref": "1914-07-11"
@@ -5204,6 +5287,10 @@
      "bbref": 1,
      "why": "award counts differ"
     }
+   ],
+   "sourceSha256": [
+    "7c02fdbc4fe31cda1c9b719c5d4fd256b5b04b12c3df7543a9d0fc7a52a54583",
+    "37305cc8fdca9dfc3a76084d2e4706d64aeb192430d0c999f3b0060d28aa0fc4"
    ]
   },
   {
@@ -5216,7 +5303,7 @@
     "https://statsapi.mlb.com/api/v1/people/118495?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/m/mayswi01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1951-05-25",
     "bbref": null
@@ -5463,7 +5550,11 @@
      "team": "New York Giants"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "46e87e3859dbacce420be7acfa10425b61022e6219fe43cf6bcb8644495b4320",
+    "e214cc51027bb0ff216e79c8a7ca7ab146801ecb7bd09197b34c992936537935"
+   ]
   },
   {
    "id": "bc-023",
@@ -5475,7 +5566,7 @@
     "https://statsapi.mlb.com/api/v1/people/110001?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/a/aaronha01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1954-04-13",
     "bbref": "1954-04-13"
@@ -5735,7 +5826,11 @@
      "team": "Milwaukee Braves"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "375aff6d45141cce2dde12c23f62b81fade2b9483912469755af8084da4317a1",
+    "4c95890f71bf8dc6050b6a34d193f88cc901782be8c1b4b7a4d7cfe9006f92fb"
+   ]
   },
   {
    "id": "bc-024",
@@ -5747,7 +5842,7 @@
     "https://statsapi.mlb.com/api/v1/people/124341?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/w/willite01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1939-04-20",
     "bbref": "1939-04-20"
@@ -5960,7 +6055,11 @@
     }
    ],
    "wsTitles": [],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "c19e4cd552e33080d892418a60c7c85847a7668228823df3404bdca27def6c78",
+    "d97cc4edadf332e41330ad2e007ddaf4907db0b7b59b2fdf391a1d923eecb38d"
+   ]
   },
   {
    "id": "bc-025",
@@ -5972,7 +6071,7 @@
     "https://statsapi.mlb.com/api/v1/people/118258?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/m/mantlmi01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1951-04-17",
     "bbref": "1951-04-17"
@@ -6230,7 +6329,11 @@
      "team": "New York Yankees"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "a7c33e73d0f05887f01eb8119bd39f6b12aa5899f1be1f6477f94006274cb38f",
+    "13b79cc7fea7d725b1d24dd01bb4cbb9717b550508dcdab2d7f065a53b4edbb2"
+   ]
   },
   {
    "id": "bc-026",
@@ -6242,7 +6345,7 @@
     "https://statsapi.mlb.com/api/v1/people/117277?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/k/koufasa01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1955-06-24",
     "bbref": "1955-06-24"
@@ -6454,6 +6557,10 @@
      "bbrefCount": 4,
      "why": "the two sources disagree on his titles, so the card shows no title line at all"
     }
+   ],
+   "sourceSha256": [
+    "9d76a08faabe848f918f532e40aa40db5fb05f8378c6108f9fdc6cc22de44797",
+    "dcbe099dc0d08a8ae6ca66f479c3bf035d632899a834149e4fa91d1dedfeb5db"
    ]
   },
   {
@@ -6466,7 +6573,7 @@
     "https://statsapi.mlb.com/api/v1/people/118120?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/m/maddugr01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1986-09-03",
     "bbref": "1986-09-02"
@@ -6723,7 +6830,11 @@
      "team": "Atlanta Braves"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "c5d1c1a809accd1022bcd90f368d261e66edb9cca19aed85ad626850eacdd144",
+    "d5c96b0e1b49ea7779dcf5cd6cdad5dc19cb0e6d7359be4cdaa174a2f8557039"
+   ]
   },
   {
    "id": "bc-030",
@@ -6735,7 +6846,7 @@
     "https://statsapi.mlb.com/api/v1/people/116615?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/j/johnsra05.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1988-09-15",
     "bbref": "1988-09-15"
@@ -6992,7 +7103,11 @@
      "team": "Arizona Diamondbacks"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "38d77f64af11e6693f8161d721e4702accc7c6d6a67b526aa14aab4d86bbf305",
+    "1f9e2f7210a7a431202fca84353d030fb35dfcbe584e14a267c7c8f537ed6e59"
+   ]
   },
   {
    "id": "bc-031",
@@ -7004,7 +7119,7 @@
     "https://statsapi.mlb.com/api/v1/people/121597?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/r/ryanno01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1966-09-11",
     "bbref": "1966-09-11"
@@ -7255,7 +7370,11 @@
      "team": "New York Mets"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "4cf4995a4aed85152e8463c992efda7105267f2208e4d8b6dee27c34b25dd197",
+    "b9ff760b467e2ee2a2898dc740837b3973adabc861b8c05c94c88eac49ee2014"
+   ]
   },
   {
    "id": "bc-033",
@@ -7267,7 +7386,7 @@
     "https://statsapi.mlb.com/api/v1/people/112391?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/c/clemero01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1955-04-17",
     "bbref": "1955-04-17"
@@ -7481,7 +7600,11 @@
      "team": "Pittsburgh Pirates"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "5693361ea610e83a1bd55c4db79d89d251ca7bc58ef13b355396b968712b081a",
+    "be97a18b1fc8f7b3ce317961c3144b00b2c8b773c402ffd723e171e805d8fbc0"
+   ]
   },
   {
    "id": "bc-034",
@@ -7493,7 +7616,7 @@
     "https://statsapi.mlb.com/api/v1/people/121222?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/r/ripkeca01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1981-08-10",
     "bbref": "1981-08-10"
@@ -7713,7 +7836,11 @@
      "team": "Baltimore Orioles"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "30dfd7439eb89258c48aedf65f5277e335409a2a8795901e1f3416b2d587ff43",
+    "13904f56fcfc424ff3f6ed26cc74b1170aff2d59438871b63425b7470a623514"
+   ]
   },
   {
    "id": "bc-035",
@@ -7725,7 +7852,7 @@
     "https://statsapi.mlb.com/api/v1/people/110925?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/b/berrayo01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1946-09-22",
     "bbref": "1946-09-22"
@@ -8003,7 +8130,11 @@
      "team": "New York Yankees"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "0ce9de43863b6664624547c35b389cf257cef9bab662d799ad993cee1b821ca5",
+    "ab3909c381d375d4697a5c933056ee07c095dcc2eb1ecdc474105ce4b9867cf1"
+   ]
   },
   {
    "id": "bc-036",
@@ -8015,7 +8146,7 @@
     "https://statsapi.mlb.com/api/v1/people/114680?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/g/gehrilo01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1923-06-15",
     "bbref": "1923-06-15"
@@ -8338,6 +8469,10 @@
      "bbrefCount": 7,
      "why": "the two sources disagree on his titles, so the card shows no title line at all"
     }
+   ],
+   "sourceSha256": [
+    "f680e550c36f99ef5bf8cfeb94e12ace97bc077419403d9e497350cfba235068",
+    "3de87f33e94a652aafa3d0749f11229e994a4c2b8d6bd245173cd38414abdfc5"
    ]
   },
   {
@@ -8350,7 +8485,7 @@
     "https://statsapi.mlb.com/api/v1/people/121314?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/r/robinja02.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1947-04-15",
     "bbref": null
@@ -8553,6 +8688,10 @@
      "bbref": 7,
      "why": "award counts differ"
     }
+   ],
+   "sourceSha256": [
+    "32ca073d780a368d67432709dce032675fc33d3da82083395a28a88ace5c2e28",
+    "3fa065e132661224c8da3c37e1d6e30d906710b2d73474170588d5407f648f88"
    ]
   },
   {
@@ -8565,7 +8704,7 @@
     "https://statsapi.mlb.com/api/v1/people/119602?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/m/musiast01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1941-09-17",
     "bbref": "1941-09-17"
@@ -8823,7 +8962,11 @@
      "team": "St. Louis Cardinals"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "e90815cd88da12d4258aaf29aa122a3de077c567b1980bd0607c040c30bbefc3",
+    "4bbf8e233a0f73500b9b40a534b6393af90d82ced30fa894a4d3e51e3286be4a"
+   ]
   },
   {
    "id": "bc-039",
@@ -8835,7 +8978,7 @@
     "https://statsapi.mlb.com/api/v1/people/113376?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/d/dimagjo01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1936-05-03",
     "bbref": "1936-05-03"
@@ -9077,7 +9220,11 @@
      "team": "New York Yankees"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "19a22e913b004d23af7eed64a1a51b5b0313fbd557e74269e89a57e97b44d335",
+    "8c62b627439c1b85889fac14e00f1ea6d02ec1e288ae8ce62cce5add08ba2b00"
+   ]
   },
   {
    "id": "bc-040",
@@ -9089,7 +9236,7 @@
     "https://statsapi.mlb.com/api/v1/people/115270?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/g/gwynnto01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1982-07-19",
     "bbref": "1982-07-19"
@@ -9324,7 +9471,11 @@
     }
    ],
    "wsTitles": [],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "042256676e7758ae0fc23530eff241b79bc62b262dc8756fdce379e88cbf458f",
+    "2c91ac90bf96a4252b34fb5cc013301356a07e70e02a1bcb0ca4084954d6742b"
+   ]
   },
   {
    "id": "bc-041",
@@ -9336,7 +9487,7 @@
     "https://statsapi.mlb.com/api/v1/people/115749?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/h/henderi01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1979-06-24",
     "bbref": "1979-06-24"
@@ -9634,7 +9785,11 @@
      "team": "Toronto Blue Jays"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "8f5cc7ecdb8d482f79957e0bd06d844cf8c4e36c7ef4f9ddd5ffdc14619f98d2",
+    "9adf01ce0f32565a47f71324b72b8bfe9ada43c0eb508c50e358f3b2f0a1ffdd"
+   ]
   },
   {
    "id": "bc-042",
@@ -9646,7 +9801,7 @@
     "https://statsapi.mlb.com/api/v1/people/116706?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/j/jonesch06.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1993-09-11",
     "bbref": "1993-09-11"
@@ -9866,7 +10021,11 @@
      "team": "Atlanta Braves"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "807b0423ca426aa67d4292b523373cb38a256d8051ff994c329a48c3995869cf",
+    "285d37f944fb6711477bb88d12ba93fbd1a530a2b96cfe1db3c9123aa6b6c5e9"
+   ]
   },
   {
    "id": "bc-043",
@@ -9878,7 +10037,7 @@
     "https://statsapi.mlb.com/api/v1/people/408234?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/c/cabremi01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2003-06-20",
     "bbref": "2003-06-20"
@@ -10123,7 +10282,11 @@
      "team": "Florida Marlins"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "cd8c02600d50da38fddfbd2965f1438abdbef602b10ea8022885f09b4df53d74",
+    "ef669d83b9418c867eca6a822bdce148cee175f93a42b174e2cf417cdc9f7d98"
+   ]
   },
   {
    "id": "bc-044",
@@ -10135,7 +10298,7 @@
     "https://statsapi.mlb.com/api/v1/people/134181?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/b/beltrad01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1998-06-24",
     "bbref": "1998-06-24"
@@ -10373,7 +10536,11 @@
     }
    ],
    "wsTitles": [],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "5ff85dd7213ce2e5155c866cd80557582ea72fac768b36e1b92a6ed4f12f635a",
+    "e87c3c50d1f065596d5aa99ca72c87aba37d04516b452e7f4adc1453f85ae5ef"
+   ]
   },
   {
    "id": "bc-045",
@@ -10385,7 +10552,7 @@
     "https://statsapi.mlb.com/api/v1/people/457763?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/p/poseybu01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2009-09-11",
     "bbref": "2009-09-11"
@@ -10584,7 +10751,11 @@
      "team": "San Francisco Giants"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "36fd92e3576c1822ff1e161cffaa0abb749912abf001d2033e72b521b4212baa",
+    "76481ad80053add491a54ceadb01e70707d7ee1fb271fb31b660db051e83c59f"
+   ]
   },
   {
    "id": "bc-046",
@@ -10596,7 +10767,7 @@
     "https://statsapi.mlb.com/api/v1/people/458015?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/v/vottojo01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2007-09-04",
     "bbref": "2007-09-04"
@@ -10787,7 +10958,11 @@
     }
    ],
    "wsTitles": [],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "7344f882063235c381f492c6884c0795cd290ee573e9691fdc82f9e248fb996c",
+    "b5c8a452429e8856524b23a5015cf35964163f10aa973c65854630fcf5ca3051"
+   ]
   },
   {
    "id": "bc-047",
@@ -10799,7 +10974,7 @@
     "https://statsapi.mlb.com/api/v1/people/136880?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/h/hallaro01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1998-09-20",
     "bbref": "1998-09-20"
@@ -10995,7 +11170,11 @@
     }
    ],
    "wsTitles": [],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "878c8481e66e9a145957c52fb2d1f6e9ca725f83a4196a0204bc19ec60f15801",
+    "4fe6be12aa7c91b4262cbddc9d97f43f73ea1469f6b0230cd2430a19cabe6c15"
+   ]
   },
   {
    "id": "bc-048",
@@ -11007,7 +11186,7 @@
     "https://statsapi.mlb.com/api/v1/people/110849?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/b/benchjo01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1967-08-28",
     "bbref": "1967-08-28"
@@ -11219,7 +11398,11 @@
      "team": "Cincinnati Reds"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "22fc6c3669fa2f00c93b635fe9ef8f98cc81eb89d4ecaa26fb053cdf9b2eca10",
+    "9f5c130bb52fe50859dce87cac2bcbe30270fa0b8e79b4699a2f9e955d736aa5"
+   ]
   },
   {
    "id": "bc-049",
@@ -11231,7 +11414,7 @@
     "https://statsapi.mlb.com/api/v1/people/114756?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/g/gibsobo01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "1959-04-15",
     "bbref": "1959-04-15"
@@ -11441,7 +11624,11 @@
      "team": "St. Louis Cardinals"
     }
    ],
-   "held": []
+   "held": [],
+   "sourceSha256": [
+    "a1485c349dedfacb3e425296dcdb10789e5dde78e44ad10b059dade270e849fe",
+    "c920b12fe486abe8b54e4fe0009536a75162065a2aacd24d5f1afbc55fc794a7"
+   ]
   },
   {
    "id": "bc-050",
@@ -11449,12 +11636,12 @@
    "mlbName": "Jose Altuve",
    "bbrefName": "Jose Altuve",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/514888?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/a/altuvjo01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2011-07-20",
     "bbref": "2011-07-20"
@@ -11615,7 +11802,7 @@
       "ALMVP"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "ws",
@@ -11629,7 +11816,7 @@
       "WSCHAMP"
      ],
      "bbref": 2,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -11651,7 +11838,7 @@
       "ALAS"
      ],
      "bbref": 9,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "goldGlove",
@@ -11664,7 +11851,7 @@
       "ALGG"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [
@@ -11682,7 +11869,11 @@
     "team": "Houston Astros",
     "season": 2026,
     "roster2026": "Houston Astros"
-   }
+   },
+   "sourceSha256": [
+    "371aab064b970e1cbc90e9ffa1be8ecc42afaa2c578408f36213f9868fb55d11",
+    "2f5caf941d64530585be0bc6345845d6c6d9532c3d7d35e601a984c761798169"
+   ]
   },
   {
    "id": "bc-051",
@@ -11690,12 +11881,12 @@
    "mlbName": "Paul Goldschmidt",
    "bbrefName": "Paul Goldschmidt",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/502671?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/g/goldspa01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2011-08-01",
     "bbref": "2011-08-01"
@@ -11863,7 +12054,7 @@
       "NLMVP"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -11882,7 +12073,7 @@
       "NLAS"
      ],
      "bbref": 7,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "goldGlove",
@@ -11898,7 +12089,7 @@
       "NLGG"
      ],
      "bbref": 4,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "silverSlugger",
@@ -11915,7 +12106,7 @@
       "NLSS"
      ],
      "bbref": 5,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [],
@@ -11924,7 +12115,11 @@
     "team": "New York Yankees",
     "season": 2026,
     "roster2026": "New York Yankees"
-   }
+   },
+   "sourceSha256": [
+    "9500ca81a4103675a048605e7394d6b53c79cbf99f93986a97930af65c139a83",
+    "07a6fc1fe1c872d427d99c7df18dde690f29c553ab995b8b7d7d536eb05984a7"
+   ]
   },
   {
    "id": "bc-052",
@@ -11932,12 +12127,12 @@
    "mlbName": "Gerrit Cole",
    "bbrefName": "Gerrit Cole",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/543037?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/c/colege01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2013-06-11",
     "bbref": "2013-06-11"
@@ -12093,7 +12288,7 @@
       "ALCY"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -12112,7 +12307,7 @@
       "ALAS"
      ],
      "bbref": 6,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [],
@@ -12121,7 +12316,11 @@
     "team": "New York Yankees",
     "season": 2026,
     "roster2026": "New York Yankees"
-   }
+   },
+   "sourceSha256": [
+    "30159e54754f9789a736033971b6c7daf472776c128f774cc1ed8a79321ade50",
+    "3124ba897cfc3655c5b5fcb5e5996257ac78670be59cd0f31e2ace36cc502805"
+   ]
   },
   {
    "id": "bc-053",
@@ -12129,12 +12328,12 @@
    "mlbName": "Jacob deGrom",
    "bbrefName": "Jacob deGrom",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/594798?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/d/degroja01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2014-05-15",
     "bbref": "2014-05-15"
@@ -12287,7 +12486,7 @@
       "NLCY"
      ],
      "bbref": 2,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "roy",
@@ -12300,7 +12499,7 @@
       "NLROY"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -12318,7 +12517,7 @@
       "ALAS"
      ],
      "bbref": 5,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [],
@@ -12336,7 +12535,11 @@
     "team": "Texas Rangers",
     "season": 2026,
     "roster2026": "Texas Rangers"
-   }
+   },
+   "sourceSha256": [
+    "6626e566c24d0aba632cc6bb3e98ea8388fc5aa792798ecc865fa8c4bb9173aa",
+    "359ba6e145f1929bf3bf6e310d7158ea2c49b5d8c0ec4622cd3ff947950bb626"
+   ]
   },
   {
    "id": "bc-054",
@@ -12344,12 +12547,12 @@
    "mlbName": "Vladimir Guerrero Jr.",
    "bbrefName": "Vladimir Guerrero Jr.",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/665489?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/g/guerrvl02.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2019-04-26",
     "bbref": "2019-04-26"
@@ -12482,7 +12685,7 @@
       "ALAS"
      ],
      "bbref": 6,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "goldGlove",
@@ -12495,7 +12698,7 @@
       "ALGG"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "silverSlugger",
@@ -12509,7 +12712,7 @@
       "ALSS"
      ],
      "bbref": 2,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [],
@@ -12518,7 +12721,11 @@
     "team": "Toronto Blue Jays",
     "season": 2026,
     "roster2026": "Toronto Blue Jays"
-   }
+   },
+   "sourceSha256": [
+    "d25dedbb1677e4002169bdfec95a7ca5df60e0e22a9ff4d0d6f4e96f79c5c8ad",
+    "349317f35b03acf6631ee614e806e4cc6e71bebda22b150d9ecf21d635aaf737"
+   ]
   },
   {
    "id": "bc-055",
@@ -12526,12 +12733,12 @@
    "mlbName": "Francisco Lindor",
    "bbrefName": "Francisco Lindor",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/596019?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/l/lindofr01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2015-06-14",
     "bbref": "2015-06-14"
@@ -12683,7 +12890,7 @@
       "NLAS"
      ],
      "bbref": 5,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "goldGlove",
@@ -12697,7 +12904,7 @@
       "ALGG"
      ],
      "bbref": 2,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "silverSlugger",
@@ -12714,7 +12921,7 @@
       "NLSS"
      ],
      "bbref": 4,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [],
@@ -12723,7 +12930,11 @@
     "team": "New York Mets",
     "season": 2026,
     "roster2026": "New York Mets"
-   }
+   },
+   "sourceSha256": [
+    "3bcfc42ab90c8df647ad5a6616acd99274508399f72d10126f8ff2c725d1b8f0",
+    "61165cbe12d88565081c36a408a1ed7d96dd10eea6349facaa0d1877eecc92e6"
+   ]
   },
   {
    "id": "bc-056",
@@ -12731,12 +12942,12 @@
    "mlbName": "Manny Machado",
    "bbrefName": "Manny Machado",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/592518?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/m/machama01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2012-08-09",
     "bbref": "2012-08-09"
@@ -12911,7 +13122,7 @@
       "NLAS"
      ],
      "bbref": 7,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "goldGlove",
@@ -12925,7 +13136,7 @@
       "ALGG"
      ],
      "bbref": 2,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "silverSlugger",
@@ -12940,7 +13151,7 @@
       "NLSS"
      ],
      "bbref": 3,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [],
@@ -12949,7 +13160,11 @@
     "team": "San Diego Padres",
     "season": 2026,
     "roster2026": "San Diego Padres"
-   }
+   },
+   "sourceSha256": [
+    "a2433b6f29dc069abd08023b3ab5bcecea643fa56c0d49f1a210f47dca7abb49",
+    "02f767d7158fcade76dec86432de8ea18c9dab255f4cadcd5f4d6a8b8898f858"
+   ]
   },
   {
    "id": "bc-057",
@@ -12957,12 +13172,12 @@
    "mlbName": "Nolan Arenado",
    "bbrefName": "Nolan Arenado",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/571448?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/a/arenano01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2013-04-28",
     "bbref": "2013-04-28"
@@ -13128,7 +13343,7 @@
       "NLAS"
      ],
      "bbref": 8,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "goldGlove",
@@ -13150,7 +13365,7 @@
       "NLGG"
      ],
      "bbref": 10,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "silverSlugger",
@@ -13167,7 +13382,7 @@
       "NLSS"
      ],
      "bbref": 5,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [],
@@ -13176,7 +13391,11 @@
     "team": "Arizona Diamondbacks",
     "season": 2026,
     "roster2026": "Arizona Diamondbacks"
-   }
+   },
+   "sourceSha256": [
+    "6f3dfac688b1b11a19dedd2b1153c0439455f9830a40263f8de633c1d3dec86b",
+    "e0563ed0d885663bc4350ba764d6835f8b4352d65c0d3a4655d5e9cfb9160406"
+   ]
   },
   {
    "id": "bc-058",
@@ -13184,12 +13403,12 @@
    "mlbName": "Pete Alonso",
    "bbrefName": "Pete Alonso",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/624413?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/a/alonspe01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2019-03-28",
     "bbref": "2019-03-28"
@@ -13320,7 +13539,7 @@
       "NLROY"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -13337,20 +13556,22 @@
       "NLAS"
      ],
      "bbref": 5,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "silverSlugger",
-     "text": "Silver Slugger (2025)",
-     "n": 1,
+     "text": "2× Silver Slugger",
+     "n": 2,
      "years": [
-      "2025"
+      "2025",
+      "2026"
      ],
      "mlbIds": [
-      "NLSS"
+      "NLSS",
+      "ALSS"
      ],
-     "bbref": 1,
-     "asOf": "2026-10-03"
+     "bbref": 2,
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [],
@@ -13359,7 +13580,11 @@
     "team": "Baltimore Orioles",
     "season": 2026,
     "roster2026": "Baltimore Orioles"
-   }
+   },
+   "sourceSha256": [
+    "cc10498641643cba47ee74d3454a31aa74b2e00dae49c04944ced587da5ab5b4",
+    "6cc52f085f8a80732c87fda122d2e7a3e49f790ff52ae50942de4b5d411cf40f"
+   ]
   },
   {
    "id": "bc-059",
@@ -13367,12 +13592,12 @@
    "mlbName": "Bobby Witt Jr.",
    "bbrefName": "Bobby Witt Jr.",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/677951?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/w/wittbo02.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2022-04-07",
     "bbref": "2022-04-07"
@@ -13490,7 +13715,7 @@
       "ALAS"
      ],
      "bbref": 3,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "goldGlove",
@@ -13504,21 +13729,22 @@
       "ALGG"
      ],
      "bbref": 2,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "silverSlugger",
-     "text": "2× Silver Slugger",
-     "n": 2,
+     "text": "3× Silver Slugger",
+     "n": 3,
      "years": [
       "2024",
-      "2025"
+      "2025",
+      "2026"
      ],
      "mlbIds": [
       "ALSS"
      ],
-     "bbref": 2,
-     "asOf": "2026-10-03"
+     "bbref": 3,
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [],
@@ -13527,7 +13753,11 @@
     "team": "Kansas City Royals",
     "season": 2026,
     "roster2026": "Kansas City Royals"
-   }
+   },
+   "sourceSha256": [
+    "1086421690a57b8e69ea43bea7a81ebf5ca02c0a89aabcb48aad0eb07aea0eb5",
+    "0791549bf00025017701a42060b5f4aa60877f9cda40e439d8dd4fb5817f5a1b"
+   ]
   },
   {
    "id": "bc-060",
@@ -13535,12 +13765,12 @@
    "mlbName": "Julio Rodríguez",
    "bbrefName": "Julio Rodríguez",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/677594?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/r/rodriju01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2022-04-08",
     "bbref": "2022-04-08"
@@ -13655,7 +13885,7 @@
       "ALROY"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -13670,7 +13900,7 @@
       "ALAS"
      ],
      "bbref": 3,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "silverSlugger",
@@ -13684,7 +13914,7 @@
       "ALSS"
      ],
      "bbref": 2,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [],
@@ -13693,7 +13923,11 @@
     "team": "Seattle Mariners",
     "season": 2026,
     "roster2026": "Seattle Mariners"
-   }
+   },
+   "sourceSha256": [
+    "523aa50b45d6bfe69a23593235c82788a4211dd625e4f33dff390ef300af85d3",
+    "fabeb7fad39665e7ed06539f05cfc425b876efb3be0f0ad397fdca15029677b1"
+   ]
   },
   {
    "id": "bc-061",
@@ -13701,12 +13935,12 @@
    "mlbName": "Kyle Schwarber",
    "bbrefName": "Kyle Schwarber",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/656941?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/s/schwaky01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2015-06-16",
     "bbref": "2015-06-16"
@@ -13868,7 +14102,7 @@
       "WSCHAMP"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -13884,20 +14118,21 @@
       "NLAS"
      ],
      "bbref": 4,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "silverSlugger",
-     "text": "Silver Slugger (2022)",
-     "n": 1,
+     "text": "2× Silver Slugger",
+     "n": 2,
      "years": [
-      "2022"
+      "2022",
+      "2026"
      ],
      "mlbIds": [
       "NLSS"
      ],
-     "bbref": 1,
-     "asOf": "2026-10-03"
+     "bbref": 2,
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [
@@ -13911,7 +14146,11 @@
     "team": "Philadelphia Phillies",
     "season": 2026,
     "roster2026": "Philadelphia Phillies"
-   }
+   },
+   "sourceSha256": [
+    "e39d82ff6082044594dd1bf56bbb943cc1a9cccae43146c5be8dee2149ca5da8",
+    "24939ddc298da7d217cdcbd8b5ab8741711bf08f74176b415af19063024bfe17"
+   ]
   },
   {
    "id": "bc-062",
@@ -13919,12 +14158,12 @@
    "mlbName": "Yordan Alvarez",
    "bbrefName": "Yordan Alvarez",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/670541?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/a/alvaryo01.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2019-06-09",
     "bbref": "2019-06-09"
@@ -14041,6 +14280,19 @@
    ],
    "awards": [
     {
+     "key": "mvp",
+     "text": "AL MVP (2026)",
+     "n": 1,
+     "years": [
+      "2026"
+     ],
+     "mlbIds": [
+      "ALMVP"
+     ],
+     "bbref": 1,
+     "asOf": "2026-12-02"
+    },
+    {
      "key": "ws",
      "text": "2022 World Series Champion",
      "n": 1,
@@ -14051,7 +14303,7 @@
       "WSCHAMP"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "roy",
@@ -14064,7 +14316,7 @@
       "ALROY"
      ],
      "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "allStar",
@@ -14080,20 +14332,7 @@
       "ALAS"
      ],
      "bbref": 4,
-     "asOf": "2026-10-03"
-    },
-    {
-     "key": "silverSlugger",
-     "text": "Silver Slugger (2022)",
-     "n": 1,
-     "years": [
-      "2022"
-     ],
-     "mlbIds": [
-      "ALSS"
-     ],
-     "bbref": 1,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [
@@ -14107,7 +14346,11 @@
     "team": "Houston Astros",
     "season": 2026,
     "roster2026": "Houston Astros"
-   }
+   },
+   "sourceSha256": [
+    "3c7b05fe301ecac7b1cdf779990048a34c5f796cb38edc0ada6540eb478cc401",
+    "21ad19d23192362977b3520e487234184d9111bad6896e64e4c7a91c8a020ec0"
+   ]
   },
   {
    "id": "bc-063",
@@ -14115,12 +14358,12 @@
    "mlbName": "Fernando Tatis Jr.",
    "bbrefName": "Fernando Tatis Jr.",
    "status": "active",
-   "asOf": "2026-10-03",
+   "asOf": "2026-12-02",
    "src": [
     "https://statsapi.mlb.com/api/v1/people/665487?hydrate=awards,draft,xrefId,stats(group=[hitting,pitching,fielding],type=[career,yearByYear])",
     "https://www.baseball-reference.com/players/t/tatisfe02.shtml"
    ],
-   "on": "2026-10-03",
+   "on": "2026-12-02",
    "debut": {
     "mlb": "2019-03-28",
     "bbref": "2019-03-28"
@@ -14248,7 +14491,7 @@
       "NLAS"
      ],
      "bbref": 3,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "goldGlove",
@@ -14262,7 +14505,7 @@
       "NLGG"
      ],
      "bbref": 2,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     },
     {
      "key": "silverSlugger",
@@ -14276,7 +14519,7 @@
       "NLSS"
      ],
      "bbref": 2,
-     "asOf": "2026-10-03"
+     "asOf": "2026-12-02"
     }
    ],
    "wsTitles": [],
@@ -14285,7 +14528,11 @@
     "team": "San Diego Padres",
     "season": 2026,
     "roster2026": "San Diego Padres"
-   }
+   },
+   "sourceSha256": [
+    "321001f50e479bfe8553664e79afcd3d370686aa11e1f77bd8807cdd19b85a29",
+    "3a5700ae140ce7571585b124104592232fdd607c2e4283517129b6daaf084afb"
+   ]
   }
  ]
 }

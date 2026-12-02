@@ -11,7 +11,7 @@
 //   build       applies the record's rules, writes <work>/record.players.json
 //   writeRecord writes scripts/data/mlbCareerPathVerified2026-10.json
 //   genData     writes src/data/baseballCareerPlayers.ts from the record alone
-// Re-read due: after the 2026 World Series and the November 2026 awards (the record's rereadBy date,
+// Re-read due: after the January 2027 Hall of Fame election (the record's rereadBy date,
 // which scripts/simMlbCareerPathFacts.mjs enforces). Delete <work>/raw first so the pages are fetched fresh.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,4 +20,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const dir = path.resolve(process.env.MLBCP_WORK || path.join(root, '.tmp-fx', 'mlbcp'));
 fs.mkdirSync(path.join(dir, 'raw'), { recursive: true });
+export const READ_ON = '2026-12-02';
+export const SEASON_END = '2026-09-27';
 export const WORK = pathToFileURL(dir + path.sep);

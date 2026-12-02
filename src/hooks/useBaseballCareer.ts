@@ -80,7 +80,7 @@ export function useBaseballCareer() {
     if (cl >= 2) clues.push({ label: 'First Team', value: player.firstTeam });
     if (cl >= 3) {
       const teamsToShow = player.teams.slice(0, Math.min(player.teams.length, cl - 2));
-      clues.push({ label: 'Career Teams', value: teamsToShow.join(' → ') || player.teams[0] });
+      clues.push({ label: 'Teams played for (through Sep 27, 2026)', value: teamsToShow.join(' → ') || player.teams[0] });
     }
     if (cl >= 4) clues.push({ label: 'Career Stats', value: player.stats.join(', ') });
     if (cl >= 5) clues.push({ label: 'Awards', value: player.awards.join(', ') });
