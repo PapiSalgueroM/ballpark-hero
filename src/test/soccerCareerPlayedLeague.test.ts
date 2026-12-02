@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import {
   advancePlayedLeague, openPlayedLeague, playedLeagueFinalOrder, playedLeagueView,
-  readPlayedLeague, resolvePlayedLeagueGoal, settlePlayedLeagueTiebreak,
+  readPlayedLeague, resolvePlayedLeagueDefense, resolvePlayedLeagueGoal, settlePlayedLeagueTiebreak,
   type PlayedLeague, type PlayedLeagueInput, type PlayedLeagueName,
 } from '@/lib/soccerCareerPlayedLeague';
 
@@ -18,12 +19,139 @@ function input(league: PlayedLeagueName, seed = 1): PlayedLeagueInput {
 function regularSeason(start: PlayedLeague): PlayedLeague {
   let current = start;
   const total = (start.members.length - 1) * 2;
-  for (let i = 0; i < total + 2 && current.rounds.length < total; i++) {
-    current = current.pending ? resolvePlayedLeagueGoal(current, current.pending.id, 'fast') : advancePlayedLeague(current);
+  for (let i = 0; i < total + 4 && current.rounds.length < total; i++) {
+    current = current.pending?.kind === 'defense' ? resolvePlayedLeagueDefense(current, current.pending.id, 'fast')
+      : current.pending ? resolvePlayedLeagueGoal(current, current.pending.id, 'fast') : advancePlayedLeague(current);
   }
   expect(current.rounds).toHaveLength(total);
   return current;
 }
+
+function nextBreak(start: PlayedLeague) {
+  let current = start;
+  for (let i = 0; i < 38 && !current.pending; i++) current = advancePlayedLeague(current);
+  expect(current.pending?.kind).toBe('defense');
+  return current;
+}
+
+describe('played league defensive breaks', () => {
+  it('changes one earned keeper fixture and its points without giving a late substitute a clean sheet', () => {
+    const raw = input('Premier League', 1);
+    raw.player.position = 'GK';
+    const first = nextBreak(openPlayedLeague(raw, true)!);
+    const held = nextBreak(resolvePlayedLeagueDefense(first, first.pending!.id, 'fast'));
+    const loaded = readPlayedLeague(JSON.parse(JSON.stringify(held)))!;
+    const moment = playedLeagueView(loaded)!.defensePending!;
+    expect(moment).toMatchObject({ round: 13, minute: 74, opponent: 'Test club 8', score: [0, 0], role: 'keeper', situation: 'loose-touch' });
+    expect(resolvePlayedLeagueGoal(loaded, moment.id, 'left')).toBe(loaded);
+    expect(resolvePlayedLeagueDefense(loaded, 'previous break', 'narrow-angle')).toBe(loaded);
+    expect(resolvePlayedLeagueDefense(loaded, moment.id, 'press-carrier')).toBe(loaded);
+    const stopped = resolvePlayedLeagueDefense(loaded, moment.id, 'narrow-angle');
+    const conceded = resolvePlayedLeagueDefense(loaded, moment.id, 'guard-cutback');
+    const skipped = resolvePlayedLeagueDefense(loaded, moment.id, 'fast');
+    expect(conceded.rounds).toEqual(skipped.rounds);
+    expect(stopped.defenseReceipts!.at(-1)).toMatchObject({ outcome: 'stopped', finalScore: [0, 0] });
+    expect(conceded.defenseReceipts!.at(-1)).toMatchObject({ outcome: 'conceded', finalScore: [0, 1] });
+    expect(resolvePlayedLeagueDefense(stopped, moment.id, 'fast')).toBe(stopped);
+    const end = completed(stopped);
+    const baseline = completed(openPlayedLeague(raw)!);
+    const changes = end.rounds.flatMap((round, i) => round.scores.filter((score, j) => score.join() !== baseline.rounds[i].scores[j].join()));
+    expect(changes).toEqual([[0, 0]]);
+    const view = playedLeagueView(readPlayedLeague(JSON.parse(JSON.stringify(end)))!)!;
+    const old = playedLeagueView(baseline)!;
+    expect(held.player.appearances[12]).toEqual({ onAt: 72, offAt: 91 });
+    expect(view.stats).toEqual(old.stats);
+    expect(view.table.find(row => row.club === end.club)!.points).toBe(old.table.find(row => row.club === end.club)!.points + 1);
+    expect(view.rounds[12].matches.filter(m => m.defense).map(m => m.defense)).toEqual([stopped.defenseReceipts!.at(-1)]);
+    // The real round 32 goal remains on the clock after the third opportunity was played.
+    expect(view.rounds[31].matches.find(m => m.away === end.club)).toMatchObject({
+      home: 'Test club 8', homeGoals: 1, awayGoals: 0, goals: [{ side: 'home', minute: 62 }],
+    });
+
+    const extra = structuredClone(stopped);
+    extra.rounds[12].scores[1][0]++;
+    for (const bad of [
+      { ...held, pending: { ...held.pending, round: 12 } },
+      { ...held, pending: { ...held.pending, kind: undefined } },
+      { ...stopped, version: 1 }, { ...stopped, defenseReceipts: [] },
+      { ...stopped, defenseReceipts: conceded.defenseReceipts },
+      { ...stopped, defenseReceipts: [...stopped.defenseReceipts!, stopped.defenseReceipts![0]] },
+      { ...stopped, rounds: skipped.rounds }, extra,
+    ]) expect(readPlayedLeague(bad)).toBeNull();
+  });
+
+  it('awards one clean sheet for a stopped cutback to the keeper who played all 90 minutes', () => {
+    const raw = input('Premier League', 12);
+    raw.player.position = 'GK';
+    const held = nextBreak(openPlayedLeague(raw, true)!);
+    const moment = playedLeagueView(held)!.defensePending!;
+    expect(moment).toMatchObject({ round: 2, minute: 75, situation: 'open-channel' });
+    const saved = resolvePlayedLeagueDefense(held, moment.id, 'guard-cutback');
+    const missed = resolvePlayedLeagueDefense(held, moment.id, 'narrow-angle');
+    expect(saved.rounds[1].appearance).toEqual({ onAt: 1, offAt: 91 });
+    expect(saved.defenseReceipts![0]).toMatchObject({ outcome: 'stopped', finalScore: [0, 0] });
+    expect(missed.defenseReceipts![0]).toMatchObject({ outcome: 'conceded', finalScore: [0, 1] });
+    const heldStats = playedLeagueView(completed(saved))!.stats;
+    const missedStats = playedLeagueView(completed(missed))!.stats;
+    expect(heldStats).toEqual({ ...missedStats, cleanSheets: missedStats.cleanSheets + 1 });
+  });
+
+  it('lets a fullback protect the runner or confront the carrier as the shape changes', () => {
+    const raw = input('Premier League', 4);
+    raw.player.position = 'RB';
+    const first = nextBreak(openPlayedLeague(raw, true)!);
+    const second = nextBreak(resolvePlayedLeagueDefense(first, first.pending!.id, 'fast'));
+    const moment = playedLeagueView(second)!.defensePending!;
+    expect(moment).toMatchObject({ role: 'defender', round: 12, situation: 'free-runner' });
+    expect(resolvePlayedLeagueDefense(second, moment.id, 'narrow-angle')).toBe(second);
+    const covered = resolvePlayedLeagueDefense(second, moment.id, 'cover-runner');
+    const pressed = resolvePlayedLeagueDefense(second, moment.id, 'press-carrier');
+    expect(covered.defenseReceipts!.at(-1)).toMatchObject({ outcome: 'stopped', finalScore: [1, 1] });
+    expect(pressed.defenseReceipts!.at(-1)).toMatchObject({ outcome: 'conceded', finalScore: [1, 2] });
+    const third = nextBreak(covered);
+    const id = third.pending!.id;
+    expect(playedLeagueView(third)!.defensePending).toMatchObject({ round: 26, situation: 'recovering-cover' });
+    expect(resolvePlayedLeagueDefense(third, id, 'cover-runner').defenseReceipts!.at(-1)!.outcome).toBe('conceded');
+    expect(resolvePlayedLeagueDefense(third, id, 'press-carrier').defenseReceipts!.at(-1)!.outcome).toBe('stopped');
+  });
+
+  it.each([['GK', 1], ['CB', 16], ['LB', 3], ['RB', 4]] as const)('keeps all baseline results when %s lets every break play', (position, seed) => {
+    const raw = input('Premier League', seed);
+    raw.player.position = position;
+    const baseline = completed(openPlayedLeague(raw)!);
+    const end = completed(openPlayedLeague(raw, true)!);
+    expect(end.version).toBe(2);
+    expect(end.rounds).toEqual(baseline.rounds);
+    expect(end.receipt).toEqual(baseline.receipt);
+    const receipts = end.defenseReceipts!;
+    expect(receipts.length).toBeGreaterThan(0);
+    expect(new Set(receipts.map(r => r.situation)).size).toBe(receipts.length);
+    for (const receipt of receipts) {
+      const app = end.rounds[receipt.round - 1].appearance!;
+      expect(receipt.minute).toBeGreaterThanOrEqual(app.onAt);
+      expect(receipt.minute).toBeLessThan(app.offAt);
+      expect(receipt.outcome).toBe('skipped');
+    }
+  });
+
+  it('reads legacy seasons byte for byte and opens other positions under the original rules', () => {
+    const raw = input('Premier League', 16);
+    expect(openPlayedLeague(raw, true)).toEqual(openPlayedLeague(raw));
+    raw.player.position = 'GK';
+    const old = openPlayedLeague(raw)!;
+    let week8 = old;
+    for (let i = 0; i < 8; i++) week8 = advancePlayedLeague(week8);
+    const digest = (ledger: PlayedLeague) => createHash('sha256').update(JSON.stringify(ledger)).digest('hex');
+    expect(digest(readPlayedLeague(JSON.parse(JSON.stringify(week8)))!)).toBe('2651be2bf56f28312734c181999850f177f7b5bdba0d25aad0d4d739c085585f');
+    expect(digest(regularSeason(week8))).toBe('afea493f4334f1891660b25db8f218813cb5133a56f570c458d061db9453a0c2');
+    raw.player.position = 'CB';
+    let held = openPlayedLeague(raw)!;
+    for (let i = 0; i < 38 && !held.pending; i++) held = advancePlayedLeague(held);
+    const restored = readPlayedLeague(JSON.parse(JSON.stringify(held)))!;
+    expect(digest(restored)).toBe('87116449ca107ecb722398768eca71530665412abb0dff2f9faaca72df700de1');
+    expect(playedLeagueView(restored)!.pending).toMatchObject({ round: 34, minute: 82, keeperLean: 'right' });
+  });
+});
 
 function completed(start: PlayedLeague): PlayedLeague {
   let current = regularSeason(start);

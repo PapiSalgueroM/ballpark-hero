@@ -73,6 +73,47 @@ beforeAll(() => {
 
 const playToFinal = () => seeded(finalSeed, () => advanceProSeason(reload(opening), clubs, true, false, true)).result;
 
+it('resumes the keeper decision from a saved career and carries its receipt through season review', () => {
+  const rating = 76;
+  const skills = { pace: rating, shooting: rating, passing: rating, dribbling: rating, defending: rating, physical: rating, reflexes: rating };
+  const youth = seeded(2311597295, () => initCareer('League Keeper', 'England', 'GK', '2020s', skills, rating, 2026, clubs, null, 88)).result;
+  const offers = seeded(12309, () => advanceYouthYear(youth, clubs)).result;
+  const offer = offers.pendingOffers.find(item => item.club.league === 'Premier League')!;
+  expect(offer).toBeDefined();
+  const pro = seeded(12310, () => acceptOffer(offers, offer)).result;
+  const active = seeded(finalSeed, () => advanceProSeason(reload(pro), clubs, true, false, false, true)).result;
+  const held = reload(advanceCareerPlayedLeague(active, clubs, { kind: 'next-decision' }));
+  const moment = readPendingPlayedLeague(held)!.defensePending!;
+  expect(moment).toMatchObject({ role: 'keeper' });
+  const downgraded = reload(held);
+  downgraded.pendingPlayedLeague!.ledger.version = 1;
+  delete downgraded.pendingPlayedLeague!.ledger.pending;
+  expect(readPendingPlayedLeague(downgraded)).toBeNull();
+  const choice = { kind: 'defense' as const, id: moment.id, choice: 'guard-cutback' as const };
+  const decided = reload(advanceCareerPlayedLeague(held, clubs, choice));
+  expect(advanceCareerPlayedLeague(decided, clubs, choice)).toBe(decided);
+  let state = decided;
+  for (let i = 0; i < 10; i++) {
+    state = advanceCareerPlayedLeague(state, clubs, { kind: 'next-decision' });
+    const view = readPendingPlayedLeague(state)!;
+    if (view.defensePending) state = advanceCareerPlayedLeague(state, clubs, { kind: 'defense', id: view.defensePending.id, choice: 'fast' });
+    else if (view.tiebreak) state = advanceCareerPlayedLeague(state, clubs, { kind: 'tiebreak', id: view.tiebreak.id });
+    else break;
+  }
+  const final = readPendingPlayedLeague(state)!;
+  expect(final.state).toBe('finished');
+  const season = reload(seeded(19, () => advanceCareerPlayedLeague(state, clubs, { kind: 'finish' })).result);
+  const record = last(season);
+  expect(season.playedLeagueCareer).toBe(true);
+  expect(record.leagueApps).toBe(final.stats.apps);
+  expect(record.cleanSheets).toBe(active.pendingPlayedLeague!.baseline.otherSheets + final.stats.cleanSheets);
+  const archived = playedLeagueView(readCareerPlayedLeague(record)!)!;
+  expect(archived).toEqual(final);
+  const fixture = archived.rounds[moment.round - 1].matches.find(m => m.defense);
+  expect(fixture?.defense).toMatchObject({ id: moment.id, choice: choice.choice, role: 'keeper' });
+  expect(archived.table.find(row => row.club === archived.club)?.place).toBe(record.leagueFinish);
+});
+
 it('carries a late goal from its league fixture into the archive and the following Champions League field', () => {
   const active = seeded(finalSeed, () => advanceProSeason(reload({ ...opening, playerName: 'League Proof 26' }), clubs, true, false, false, true)).result;
   expect(active.phase).toBe('played_league');

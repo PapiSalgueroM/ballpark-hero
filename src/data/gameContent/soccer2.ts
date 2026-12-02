@@ -2016,6 +2016,10 @@ export const SOCCER_CONTENT_2: GameContentMap = {
         a: "Choose Play league before a Premier League season from 2026 onward. The game saves all 38 simulated matchdays. Play each round or run to your next decision. A late goal can turn a draw into a win, move your club up the actual table and change its base Champions League qualification for the following season. The saved fixtures and table are available later in Season replays. You can still choose the fast season before kickoff.",
       },
       {
+        q: "How do I stop a break as a keeper or defender?",
+        a: "Start a new Play league season as a goalkeeper or defender. When your opponent breaks through, the match pauses with the score, the minute and a picture of the attack. If a teammate is tracking the runner, try closing the angle in goal or pressing the ball in defense. If the runner is free, you can protect the cutback or cover the run. Choose Make the play to commit, or Let it play to see how the attack was going to finish. A stop takes that goal off the final score. You can see your decision again in the match report.",
+      },
+      {
         q: "Can I decide a continental final in Soccer Career?",
         a: "Choose Play for the final when it appears before your season. If your club reaches an eligible Champions League final shootout, the career can pause at its fifth kick. Read the keeper, call a direction for your club or simulate the kick. A saved pause returns to that same score. The chosen result goes into the season and personal career history. Regular Next Season still plays the fast format.",
       },

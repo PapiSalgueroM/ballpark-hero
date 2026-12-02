@@ -15,7 +15,7 @@ import type { SoccerProgrammeState, SoccerProgrammeReceipt } from './soccerCaree
 import { announceSoccerFarewell, farewellSeasonComplete, readSoccerFarewell, type SoccerFarewellPlan } from './soccerCareerFarewell';
 import { clearTransferBrief, previewTransferBrief, readTransferBrief, storeTransferBriefResult, transferBriefCandidates, type SoccerTransferBrief, type TransferBriefPreview, type TransferBriefMinimum } from './soccerCareerTransferBrief';
 import { prepareLeagueWorld, projectLeagueWorldClubs, recordLeagueWorldSeason, settleLeagueWorld, leagueWorldChampions, leagueWorldOrder, leagueWorldForYear, settledLeagueOrder, readLeagueWorldSeason, clubKeyOf, type CareerLeagueWorld, type LeagueWorldSeason } from './soccerCareerLeagueWorld';
-import { advancePlayedLeague, openPlayedLeague, playedLeagueFinalOrder, playedLeagueOwnResults, playedLeagueStandings, playedLeagueStats, playedLeagueView, readPlayedLeague, resolvePlayedLeagueGoal, settlePlayedLeagueTiebreak, type PlayedLeague, type PlayedLeagueGoalChoice } from './soccerCareerPlayedLeague';
+import { advancePlayedLeague, openPlayedLeague, playedLeagueFinalOrder, playedLeagueOwnResults, playedLeagueStandings, playedLeagueStats, playedLeagueView, readPlayedLeague, resolvePlayedLeagueDefense, resolvePlayedLeagueGoal, settlePlayedLeagueTiebreak, type PlayedLeague, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice } from './soccerCareerPlayedLeague';
 import { captureCommunityShield, playCommunityShield, previewCommunityShieldKick, SHIELD_KICK_DIRECTIONS, communityShieldSeasonStats, countCommunityShields, type ExtraCupQualification, type CommunityShieldKickPreview, type CommunityShieldOpeningInput, type CommunityShieldResult, type ShieldKickDirection } from './soccerCareerExtraCups';
 import { captureGermanSupercup, playGermanSupercup, germanSupercupSeasonStats, countGermanSupercups, type GermanSupercupQualification, type GermanSupercupResult } from './soccerCareerExtraCups';
 import { settleCareerAmbition, type CareerSeasonAmbition, type SeasonAmbitionResult } from './soccerCareerAmbitions';
@@ -6013,7 +6013,8 @@ export function canOfferPlayedLeague(career: CareerState, clubs: ClubData[]): bo
 }
 
 function playedLeagueCheckpoint(career: CareerState, held: Omit<PendingCareerPlayedLeague, 'checkpoint'>): string {
-  const inputs = JSON.stringify([soccerDeckIdentity(career), held.ledger.edition, held.season, held.cupReview, held.baseline, held.moraleAtPress]);
+  const edition = held.ledger.version === 2 ? held.ledger.edition + '|defend-breaks-2' : held.ledger.edition;
+  const inputs = JSON.stringify([soccerDeckIdentity(career), edition, held.season, held.cupReview, held.baseline, held.moraleAtPress]);
   return Math.floor(keyedRng('played-league|' + inputs)() * 0x100000000).toString(36);
 }
 
@@ -6043,7 +6044,7 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
       assistShare: clamp(perTeamGoal(season.assists, baseline.otherAssists), 0, 0.45),
       appearances: fixtures.map(({ index }) => selected.has(index) ? { onAt: random() < clamp((rating - 30) / 65, 0.35, 0.95) || career.position === 'GK' ? 1 : 66, offAt: 91 } : null),
     },
-  });
+  }, true);
   if (!ledger) return null;
   const held = { version: 1 as const, season, cupReview, baseline, ledger, moraleAtPress: moraleAtPress(career) };
   return { ...held, checkpoint: playedLeagueCheckpoint(career, held) };
@@ -6076,6 +6077,7 @@ export function readCareerPlayedLeague(season: SeasonRecord): PlayedLeague | nul
 }
 
 export type PlayedCareerAction = { kind: 'round' } | { kind: 'next-decision' } | { kind: 'goal'; id: string; choice: PlayedLeagueGoalChoice }
+  | { kind: 'defense'; id: string; choice: PlayedLeagueDefenseChoice }
   | { kind: 'tiebreak'; id: string } | { kind: 'finish' };
 
 function playToLeagueDecision(ledger: PlayedLeague): PlayedLeague {
@@ -6098,6 +6100,7 @@ export function advanceCareerPlayedLeague(prev: CareerState, clubs: ClubData[], 
       case 'round': next = advancePlayedLeague(held.ledger); break;
       case 'next-decision': next = playToLeagueDecision(held.ledger); break;
       case 'goal': next = resolvePlayedLeagueGoal(held.ledger, action.id, action.choice); break;
+      case 'defense': next = resolvePlayedLeagueDefense(held.ledger, action.id, action.choice); break;
       case 'tiebreak': next = settlePlayedLeagueTiebreak(held.ledger, action.id); break;
     }
     return next !== held.ledger ? { ...prev, pendingPlayedLeague: { ...held, ledger: next } } : prev;
