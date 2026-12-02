@@ -3,6 +3,17 @@
 <head>
 
     
+    <script data-dukb-host-analytics-default="">
+      // Lovable reads Consent Mode before the app mounts. Queue its default without loading a tag.
+      (function () {
+        window.dataLayer = window.dataLayer || [];
+        function gtag() {
+          window.__DUKB_HOST_ANALYTICS_DEFAULT__ = arguments;
+          window.dataLayer.push(arguments);
+        }
+        gtag('consent', 'default', { analytics_storage: 'denied' });
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Round 90: index.html must never be cached. The hashed asset files
          under /assets are immutable and still cache normally; only this
@@ -56,7 +67,7 @@
          KEEP THIS IN STEP WITH SITE_JSON_LD in src/lib/pageSchema.ts.
          scripts/simSchema.mjs parses this block and compares it against that
          export, so the two cannot drift apart quietly. -->
-    <script type="application/ld+json">[{"@context":"https://schema.org","@type":"WebSite","@id":"https://douknowball.com/#website","name":"DoUKnowBall","alternateName":"Do U Know Ball","url":"https://douknowball.com/","inLanguage":"en","publisher":{"@id":"https://douknowball.com/#org"}},{"@context":"https://schema.org","@type":"Organization","@id":"https://douknowball.com/#org","name":"DoUKnowBall","url":"https://douknowball.com/","logo":"https://douknowball.com/icon-512.png"},{"@context":"https://schema.org","@type":"WebApplication","@id":"https://douknowball.com/#webapp","name":"DoUKnowBall","url":"https://douknowball.com/","applicationCategory":"GameApplication","operatingSystem":"Web Browser","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@id":"https://douknowball.com/#org"}}]</script><script type="application/ld+json" data-rh="true">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DoUKnowBall","item":"https://douknowball.com"},{"@type":"ListItem","position":2,"name":"Soccer Games","item":"https://douknowball.com/soccer"},{"@type":"ListItem","position":3,"name":"Soccer Connections","item":"https://douknowball.com/connections"}]}</script><script type="application/ld+json" data-rh="true">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is there a new puzzle every day?","acceptedAnswer":{"@type":"Answer","text":"Yes, the shared daily changes at midnight Eastern Time, and unlimited mode serves more puzzles from the full pool whenever you want."}},{"@type":"Question","name":"Do hints cost a life?","acceptedAnswer":{"@type":"Answer","text":"No, hints and lives are separate budgets of 4 each. A hint names a category; finding its four players is still on you."}},{"@type":"Question","name":"How does the streak work?","acceptedAnswer":{"@type":"Answer","text":"Each solve adds 1, any loss resets it to zero, and it is stored in your browser between visits."}},{"@type":"Question","name":"Is Soccer Connections free to play?","acceptedAnswer":{"@type":"Answer","text":"Yes. Soccer Connections is free to play on DoUKnowBall, right in your browser. No download and no signup needed."}}]}</script><script type="application/ld+json" data-rh="true">{"@context":"https://schema.org","@type":"Game","name":"Soccer Connections: Football Player Puzzle | DoUKnowBall","description":"Sixteen soccer players, four hidden groups of four. Sort every name into its secret category before your lives run out. A free football trivia puzzle.","url":"https://douknowball.com/connections","isAccessibleForFree":true,"gamePlatform":"Web Browser","publisher":{"@id":"https://douknowball.com/#org"}}</script>
+    <script type="application/ld+json">[{"@context":"https://schema.org","@type":"WebSite","@id":"https://douknowball.com/#website","name":"DoUKnowBall","alternateName":"Do U Know Ball","url":"https://douknowball.com/","inLanguage":"en","publisher":{"@id":"https://douknowball.com/#org"}},{"@context":"https://schema.org","@type":"Organization","@id":"https://douknowball.com/#org","name":"DoUKnowBall","url":"https://douknowball.com/","logo":"https://douknowball.com/icon-512.png"},{"@context":"https://schema.org","@type":"WebApplication","@id":"https://douknowball.com/#webapp","name":"DoUKnowBall","url":"https://douknowball.com/","applicationCategory":"GameApplication","operatingSystem":"Web Browser","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@id":"https://douknowball.com/#org"}}]</script><script type="application/ld+json" data-rh="true">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DoUKnowBall","item":"https://douknowball.com"},{"@type":"ListItem","position":2,"name":"Soccer Games","item":"https://douknowball.com/soccer"},{"@type":"ListItem","position":3,"name":"Soccer Connections","item":"https://douknowball.com/connections"}]}</script><script type="application/ld+json" data-rh="true">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Which guesses cost a miss in Lineup Links?","acceptedAnswer":{"@type":"Answer","text":"You spend one miss when your four players do not fit any open match pair. Trying the same four again costs nothing. If they really did start both games but locking them in would strand another clue, you can try another group for free."}},{"@type":"Question","name":"Is there a new puzzle every day?","acceptedAnswer":{"@type":"Answer","text":"Lineup Links and Classic Daily change at midnight Eastern. Each keeps its own progress. Open Classic and choose Unlimited for another board whenever you want."}},{"@type":"Question","name":"Do hints cost a life?","acceptedAnswer":{"@type":"Answer","text":"No, hints and lives are separate budgets of 4 each. A hint names a category; finding its four players is still on you."}},{"@type":"Question","name":"How does the streak work?","acceptedAnswer":{"@type":"Answer","text":"Each solve adds 1, any loss resets it to zero, and it is stored in your browser between visits."}},{"@type":"Question","name":"Is Soccer Connections free to play?","acceptedAnswer":{"@type":"Answer","text":"Yes. Soccer Connections is free to play on DoUKnowBall, right in your browser. No download and no signup needed."}}]}</script><script type="application/ld+json" data-rh="true">{"@context":"https://schema.org","@type":"Game","name":"Soccer Connections: Football Player Puzzle | DoUKnowBall","description":"Sixteen soccer players, four hidden groups of four. Sort every name into its secret category before your lives run out. A free football trivia puzzle.","url":"https://douknowball.com/connections","isAccessibleForFree":true,"gamePlatform":"Web Browser","publisher":{"@id":"https://douknowball.com/#org"}}</script>
     
     
     <!-- Round 286: the site's own social image, on its own domain. The old
@@ -238,6 +249,27 @@
        moment the app appears. The cap on the copy stays so the document
        cannot scroll during the wait. -->
   
+  <script data-dukb-home-boot="">
+    (function () {
+      var page = document.documentElement;
+      page.classList.add('dukb-js');
+      if (location.pathname !== '/' || window.__DUKB_PRERENDER__) return;
+
+      function revealGuide() {
+        window.clearTimeout(deadline);
+        window.removeEventListener('error', onEntryError, true);
+        if (document.getElementById('dukb-boot')) page.classList.add('dukb-home-boot-failed');
+      }
+
+      function onEntryError(event) {
+        if (event.target === document.querySelector('script[type="module"][src]')) revealGuide();
+      }
+
+      // Entry errors and a stalled mount both leave the original guide available.
+      var deadline = window.setTimeout(revealGuide, 12000);
+      window.addEventListener('error', onEntryError, true);
+    })();
+  </script>
   <noscript></noscript>
   
   
@@ -252,15 +284,20 @@
 <div id="dukb-boot" aria-hidden="true"><img src="/logo-mark.svg" alt="" width="72" height="72" decoding="async"></div>
 <div id="dukb-snapshot">
 <div data-site-chrome>
+<p>Ads help keep the games free. Choose whether Google AdSense may use cookies for non-personalized ads. Google Analytics measures page visits. You can play with either or both off. Where we ask first, advertising permission lasts 30 days and we remember a refusal for 180 days. Google Analytics has its own 180-day choice. <a href="/privacy">Learn more</a></p>
 <a href="/">DOUKNOWBALL</a>
 </div>
 <h1>SOCCER CONNECTIONS</h1>
-<p>Group 16 soccer players into 4 secret categories. Can you crack the connection?</p>
+<p>Match 16 players to four pairs of starting lineups.</p>
 <h2>Soccer Connections: Football Player Puzzle</h2>
-<p>Sixteen soccer players hide four groups of four, tied by a club, a country, a trophy or a record. Pick four that belong together, and every wrong guess costs one of your four lives.</p>
-<p>Sixteen players, four secret groups, and a board built to trick you. Sort all 16 names into their hidden categories of four before your lives run out.</p>
-<p>The connections range from friendly, like a shared club, to evil, like a common shirt number or award. Each solved group shows a difficulty color, and purple is usually the trap.</p>
+<p>Match players to pairs of starting lineups in Lineup Links, or find four hidden football categories in Classic.</p>
+<p>Sixteen players, four groups of four. In Lineup Links you can see all four clues from the start. Each shows two matches. Find four players who started for the team listed first in each match.</p>
+<p>Classic hides the categories. They range from a shared club to a common shirt number or award. Each solved group shows a difficulty color, and purple is usually the trap.</p>
 <h2>How to play Soccer Connections, a free football players grouping puzzle</h2>
+<h3>Reading the two matches in Lineup Links</h3>
+<li>Check the teams, opponents and dates on each clue. The first team can change between matches. A player who came off the bench in either match does not fit that pair.</li>
+<li>Use every name once. If five players fit one clue, look at the other three clues to work out who is needed elsewhere. There is one way to finish the full board.</li>
+<li>When you find a group, you can open the match records and check the two starting lineups. The remaining answers open after your fourth distinct miss.</li>
 <h3>Tapping four players and submitting</h3>
 <li>Tap four players you think belong together and hit Submit.</li>
 <h3>Locking in a correct category</h3>
@@ -272,9 +309,9 @@
 <h3>Finding all four groups to win</h3>
 <li>Find all four groups before the lives run out.</li>
 <h2>Soccer Connections rules: lives, hints and the four difficulty colors</h2>
-<h3>Sixteen players in four hidden groups</h3>
+<h3>Four groups in Classic</h3>
 <li>Always 16 players forming exactly 4 groups of 4.</li>
-<h3>Four lives and what a miss costs</h3>
+<h3>Four lives in Classic</h3>
 <li>You have 4 lives, and every wrong submission costs one.</li>
 <h3>Hints reveal names, and the difficulty colors</h3>
 <li>Up to 4 hints, and they reveal category names only, never players.</li>
@@ -294,8 +331,10 @@
 <h3>Saving hints for the trickiest groups</h3>
 <li>Save hints for the last two groups, where the categories get strange.</li>
 <h2>Soccer Connections FAQ: daily puzzles, hints and your win streak</h2>
+<h3>Which guesses cost a miss in Lineup Links?</h3>
+<p>You spend one miss when your four players do not fit any open match pair. Trying the same four again costs nothing. If they really did start both games but locking them in would strand another clue, you can try another group for free.</p>
 <h3>Is there a new puzzle every day?</h3>
-<p>Yes, the shared daily changes at midnight Eastern Time, and unlimited mode serves more puzzles from the full pool whenever you want.</p>
+<p>Lineup Links and Classic Daily change at midnight Eastern. Each keeps its own progress. Open Classic and choose Unlimited for another board whenever you want.</p>
 <h3>Do hints cost a life?</h3>
 <p>No, hints and lives are separate budgets of 4 each. A hint names a category; finding its four players is still on you.</p>
 <h3>How does the streak work?</h3>
@@ -310,7 +349,10 @@
 <a href="/perfect-season-nhl">🏆 82-0 NHL Perfect Season Spin franchises and eras, chase 82-0</a>
 <a href="/perfect-season-nba">🏆 82-0 NBA Perfect Season Spin team seasons, draft a six man rotation</a>
 <div data-site-chrome>
-<p>All team names, competition names, logos and trademarks are property of their respective owners. DoUKnowBall is an independent fan project and is not affiliated with, endorsed by or sponsored by the NFL, NBA, UFC, NHL, MLB, FIFA, UEFA, the Premier League, the English Football League, LaLiga, Serie A, the Bundesliga, Ligue 1, the Eredivisie, MLS, the Saudi Pro League, the IOC, the NCAA, F1, the PGA Tour, NASCAR, the ATP or the WTA. Player names and statistics are used for identification and commentary only. © 2026 DoUKnowBall</p>
+<a href="/about">About</a>
+<a href="/contact">Contact</a>
+<a href="/privacy">Privacy Policy</a>
+<a href="/terms">Terms of Service</a>
 <a href="/soccer">Soccer</a>
 <a href="/pro-basketball">NBA</a>
 <a href="/hockey">NHL</a>
@@ -318,17 +360,12 @@
 <a href="/baseball">MLB</a>
 <a href="/college">College</a>
 <a href="/search">Search Games</a>
-<a href="/about">About</a>
-<a href="/contact">Contact</a>
-<a href="/whats-new">What's New</a>
 <a href="/records">Record Books</a>
+<a href="/whats-new">What's New</a>
 <a href="/leaderboard">Leaderboard</a>
-<a href="/privacy">Privacy Policy</a>
 <a href="/cookie-policy">Cookie Policy</a>
-<a href="/terms">Terms of Service</a>
 <a href="/accessibility">Accessibility</a>
-<p>Essential storage keeps games working. Advertising is optional. We ask again in 180 days. <a href="/privacy">Learn more</a></p>
-<p>Analytics is paused. Google Analytics is off while we check its privacy settings.</p>
+<p>All team names, competition names, logos and trademarks are property of their respective owners. DoUKnowBall is an independent fan project and is not affiliated with, endorsed by or sponsored by the NFL, NBA, UFC, NHL, MLB, FIFA, UEFA, the Premier League, the English Football League, LaLiga, Serie A, the Bundesliga, Ligue 1, the Eredivisie, MLS, the Saudi Pro League, the IOC, the NCAA, F1, the PGA Tour, NASCAR, the ATP or the WTA. Player names and statistics are used for identification and commentary only. © 2026 DoUKnowBall</p>
 </div>
 </div>
 </div>

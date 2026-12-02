@@ -980,8 +980,8 @@ export const SOCCER_CONTENT_2: GameContentMap = {
 
   '/connections': {
     intro: [
-      "Sixteen players, four secret groups, and a board built to trick you. Sort all 16 names into their hidden categories of four before your lives run out.",
-      "The connections range from friendly, like a shared club, to evil, like a common shirt number or award. Each solved group shows a difficulty color, and purple is usually the trap.",
+      "Sixteen players, four groups of four. In Lineup Links you can see all four clues from the start. Each shows two matches. Find four players who started for the team listed first in each match.",
+      "Classic hides the categories. They range from a shared club to a common shirt number or award. Each solved group shows a difficulty color, and purple is usually the trap.",
     ],
     headings: {
       howToPlay: "How to play Soccer Connections, a free football players grouping puzzle",
@@ -991,6 +991,14 @@ export const SOCCER_CONTENT_2: GameContentMap = {
       faq: "Soccer Connections FAQ: daily puzzles, hints and your win streak",
     },
     howToPlaySections: [
+      {
+        heading: "Reading the two matches in Lineup Links",
+        items: [
+          "Check the teams, opponents and dates on each clue. The first team can change between matches. A player who came off the bench in either match does not fit that pair.",
+          "Use every name once. If five players fit one clue, look at the other three clues to work out who is needed elsewhere. There is one way to finish the full board.",
+          "When you find a group, you can open the match records and check the two starting lineups. The remaining answers open after your fourth distinct miss.",
+        ],
+      },
       {
         heading: "Tapping four players and submitting",
         items: [
@@ -1026,13 +1034,13 @@ export const SOCCER_CONTENT_2: GameContentMap = {
     ],
     ruleSections: [
       {
-        heading: "Sixteen players in four hidden groups",
+        heading: "Four groups in Classic",
         items: [
           "Always 16 players forming exactly 4 groups of 4.",
         ],
       },
       {
-        heading: "Four lives and what a miss costs",
+        heading: "Four lives in Classic",
         items: [
           "You have 4 lives, and every wrong submission costs one.",
         ],
@@ -1087,8 +1095,12 @@ export const SOCCER_CONTENT_2: GameContentMap = {
     ],
     faqs: [
       {
+        q: "Which guesses cost a miss in Lineup Links?",
+        a: "You spend one miss when your four players do not fit any open match pair. Trying the same four again costs nothing. If they really did start both games but locking them in would strand another clue, you can try another group for free.",
+      },
+      {
         q: "Is there a new puzzle every day?",
-        a: "Yes, the shared daily changes at midnight Eastern Time, and unlimited mode serves more puzzles from the full pool whenever you want.",
+        a: "Lineup Links and Classic Daily change at midnight Eastern. Each keeps its own progress. Open Classic and choose Unlimited for another board whenever you want.",
       },
       {
         q: "Do hints cost a life?",
