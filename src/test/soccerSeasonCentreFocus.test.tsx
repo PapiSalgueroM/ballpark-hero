@@ -105,6 +105,32 @@ async function closeAndCheck(view: ReturnType<typeof render>, opener: HTMLButton
 }
 
 describe('Soccer Career Season Centre return focus', () => {
+  it('lets the keyboard move past the league tab and back out of an unavailable saved replay', async () => {
+    const career = fixture(false);
+    Object.assign(career.seasons[0], { playedLeague: { version: 0 } });
+    const view = mount(career);
+    const opener = await screen.findByRole('button', { name: /Season replays/i });
+    fireEvent.click(opener);
+    const row = await waitFor(() => {
+      const button = view.container.querySelector<HTMLButtonElement>('[data-replay-row="0"]');
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    fireEvent.click(row);
+    const dialog = await screen.findByRole('dialog', { name: 'Saved league season' });
+    const buttons = within(dialog).getAllByRole('button');
+    expect(buttons.length).toBeGreaterThan(1);
+    const first = buttons[0], last = buttons[buttons.length - 1];
+    first.focus();
+    expect(fireEvent.keyDown(first, { key: 'Tab' })).toBe(true);
+    expect(fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })).toBe(false);
+    expect(document.activeElement).toBe(last);
+    expect(fireEvent.keyDown(last, { key: 'Tab' })).toBe(false);
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: 'Escape' });
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  }, 20000);
+
   it.each([
     ['season_summary', /^Continue →$/],
     ['rehab_choice', /Rush it back/],

@@ -14,7 +14,7 @@
 
    Negative control: SIM_A11Y_CONTROL=strip deletes the skip target id from
    an in memory copy of GameShell and the run must fail. SIM_A11Y_CONTROL=dialog
-   drops one dialog's Escape handler from SoccerCareer.tsx in memory and
+   drops one career dialog's Escape handler in memory and
    section 7 must fail (2026-10-07: "2 Escape handlers for 3 dialogs"). A
    control run prints "fired as expected" and exits 0, or exits 1 when dead.
 
@@ -28,8 +28,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let failures = 0;
 const fail = m => { failures += 1; console.error('  FAIL: ' + m); };
 const CONTROL = process.env.SIM_A11Y_CONTROL === 'strip';
-/* Round 1045 review: SIM_A11Y_CONTROL=dialog drops the Escape handler from
-   one dialog of SoccerCareer.tsx in memory; section 7 must go red. */
+/* The dialog control removes the mount boundary's Escape handler. */
 const DIALOG_CONTROL = process.env.SIM_A11Y_CONTROL === 'dialog';
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 /* Guards read code, not comments: the four-in-one-day lesson. */
@@ -130,10 +129,11 @@ console.log('7) the hand rolled dialogs behave, the banner takes focus, the tick
     /* Round 1045: two confirms and the Season Centre's mount boundary; PR 421: the training
        ground's loading layer; PR 415: the career phone's loading layer; Release BS fix: the Season
        Centre's and the trophy cabinet's loading layers */
-    ['src/pages/SoccerCareer.tsx', 7],
+    ['src/pages/SoccerCareer.tsx', 6],
+    ['src/components/soccer-career/SoccerCareerOverlays.tsx', 2],
     /* Round 1045: the Season Centre overlay, its entry's plain tile and the "?" sheet */
     ['src/components/season-centre/SeasonCentre.tsx', 1],
-    ['src/components/soccer-career/SoccerSeasonCentre.tsx', 1],
+    ['src/components/soccer-career/SoccerSeasonCentre.tsx', 2],
     ['src/components/season-centre/SeasonCentreHelp.tsx', 1],
     /* Round 1046: the list of seasons to watch again */
     ['src/components/season-centre/SeasonPicker.tsx', 1],
@@ -144,7 +144,7 @@ console.log('7) the hand rolled dialogs behave, the banner takes focus, the tick
   let dialogsSeen = 0;
   for (const [f, n] of OVERLAYS) {
     let s = strip(read(f));
-    if (DIALOG_CONTROL && f === 'src/pages/SoccerCareer.tsx') {
+    if (DIALOG_CONTROL && f === 'src/components/soccer-career/SoccerCareerOverlays.tsx') {
       const needle = 'onKeyDown={escapeCloses(this.props.onClose)}';
       if (!s.includes(needle)) { console.error('control run: the Escape handler the control drops is not there, refusing a dead control'); process.exit(1); }
       s = s.replace(needle, '');
@@ -155,7 +155,7 @@ console.log('7) the hand rolled dialogs behave, the banner takes focus, the tick
     const esc = (s.match(/escapeCloses\(/g) || []).length;
     if (esc < dialogs) fail(`${f}: ${esc} Escape handlers for ${dialogs} dialogs`);
     const foc = (s.match(/focusDialogOnMount/g) || []).length;
-    if (!s.includes("from '@/lib/dialogA11y'") || foc < dialogs + 1) fail(`${f}: ${foc - 1} focus calls for ${dialogs} dialogs`);
+    if (!/from ['"]@\/lib\/dialogA11y['"]/.test(s) || foc < dialogs + 1) fail(`${f}: ${foc - 1} focus calls for ${dialogs} dialogs`);
   }
   const banner = strip(read('src/components/CookieConsent.tsx'));
   if (!banner.includes('aria-label="Cookie choices"')) fail('the cookie banner lost its region name');
