@@ -1,5 +1,7 @@
 ### December 2, 2026. Soccer Grid Starting XIs
 
+Lovable published revision `7b3700e30` in deployment `93cb07a9-3de2-4603-badd-e32c87422ea0`. On the custom domain, all ten priority pages, the three grids, What's New and Privacy served `index-CwX9loPR.js`, SHA256 `0fa2d6c60b0d1ff04c184cb5792d3c402436ce56cc9c7832c52ebfb666499d5d`. The three playable grid chunks and both updated page guides were present. Ads.txt carried the authorized seller. The raw crawler audit passed all 176 sitemap URLs, and IndexNow accepted Soccer Grid and What's New with HTTP 200. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1180)
+
 Starting XIs adds a nine-guess daily based on 143 selected starting lineups from June 30, 2002 through July 19, 2026. The row is a club or country. Each column combines two archive facts such as separate World Cup and Champions League starts. The player picker uses verified identity IDs. The game explains what its archive can check, gives a free retry for unknown or already tried players and distinguishes a start from a substitute appearance. Classic keeps its own saved daily, optional timer, rarity and Overtime. Players who opened Classic rules or started Classic today still land in Classic unless they choose another mode.
 
 The archive certificate checked 629 confirmed identities while holding seven ambiguous display names. It verified 2,304 squares across 256 distinct boards, with two to nine qualifying names per square and a median of three. Every board has a nine-player solution. Negative controls checked the pinned dates, missing lineup proof, shared-answer collisions, a substitute and club versus country. The gameplay asset is 25,587 bytes before compression. The capture used for verification stays separate from the gameplay asset.
@@ -7,6 +9,14 @@ The archive certificate checked 629 confirmed identities while holding seven amb
 Eight guarded browser loads on local entry `index-FbBwhqCp.js` verified all nine selected player IDs, saved results, a charged archive miss, keyboard selection without a scroll jump, and free unknown or repeated picks. A Classic timer without a saved guess reopened and restored 1:06. A Classic rules flag alone also opened Classic. After switching modes across Eastern midnight, the report carried the next day's exact board ID. The 320, 390 and 1366 px tests showed no horizontal overflow and controls stayed at least 44 px.
 
 Two guarded ad layout tests on the same build confirmed a lazy footer at 320 px and two rails plus a lazy footer at 1366 px. The desktop rails stayed at least 316 px from the open answer controls. Tests used mock creatives and forwarded no vendor writes.
+
+The production build, app TypeScript, all 16 site checks and 68 focused Classic tests passed. The seven settings race assertions passed in isolation for both the candidate and its predecessor. Both exceeded the default 5-second timeout on this Windows host. The isolated rerun used a 30-second timeout without changing the tests.
+
+The eight guarded public browser loads repeated the complete nine-player run, saved results, mobile and desktop sizes, keyboard navigation, both Classic restorations and the next-day report ID. The public placement replay verified the same lazy units, at least 316 px of rail clearance, no duplicate requests, and no overflow with the actual archive suggestion open. The first placement run timed out on startup. A clean retry with a longer startup wait reached all ad assertions. No analytics, vendor or game writes were forwarded in the play and placement tests.
+
+The same public entry passed all 15 protected profiles. Touchline Rehearsal passed two, Gate Control three, Scouting Challenge six and Inherited Runners four. The first MLB browser reached the site menu but timed out before the player form at 15 seconds. A clean run with a 45-second startup allowance passed all four MLB profiles. The full historical simulation suite remains open.
+
+The confirmed US replay intercepted one GA4 page view on Soccer Grid and one when opening Home on stream `G-KZQK2G68YC`. Switching from Starting XIs to Classic emitted zero extra views. The six refusal, Global Privacy Control and regional profiles made zero Analytics requests on the same entry. No collection requests were forwarded. The matched-date revenue comparison remains scheduled for December 4.
 
 ### December 2, 2026. College Grid Draft Windows
 
