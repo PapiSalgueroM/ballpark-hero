@@ -118,14 +118,15 @@ it('keeps renewal out of saved games and query URLs, then presents it on returni
   expect(consent.consentPrompt()).toBe('choices');
   expect(consent.getEffectiveConsent().advertising).toBe(false);
 });
-it('lets the visitor renew advertising without adding analytics to an old bundled choice', async () => {
+it('asks through Google without adding analytics to an old European bundled choice', async () => {
   const consent = await mount('DE', 'accepted');
-  fireEvent.click(await screen.findByRole('button', { name: 'Allow advertising' }));
+  expect(screen.queryByRole('region', { name: 'Cookie choices' })).toBeNull();
+  expect(document.querySelector('script[data-dukb-privacy-messaging]')).not.toBeNull();
   expect(document.querySelectorAll(ad)).toHaveLength(0);
   expect(consent.canRequestGoogleAds()).toBe(false);
-  expect(consent.getEffectiveConsent()).toEqual({ advertising: true, analytics: false });
+  expect(consent.getEffectiveConsent()).toEqual({ advertising: false, analytics: false });
   expect(document.querySelector(ga)).toBeNull();
-  expect(localStorage.getItem('cookie-consent')).toBeNull();
+  expect(localStorage.getItem(key)).toBeNull();
 });
 it('honors GPC even with recent grants for both purposes', async () => {
   const previous = choice(true, true, 179);

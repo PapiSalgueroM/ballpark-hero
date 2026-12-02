@@ -111,6 +111,8 @@ export function mayUseRegionalAnalyticsDefault(): boolean {
 
 export function consentPrompt(): 'choices' | 'renew' | null {
   if (isGlobalPrivacyControlEnabled() || safeLocalStorage.getItem('cookie-consent') === 'essential') return null;
+  // The footer offers a voluntary choice in countries where services stay off by default.
+  if (getAdvertisingRegion() === 'opt-in') return null;
   if (getStorageTrouble() === null && (hasRegionalAdDefault() || regionalLookupPending())) return null;
   const raw = safeLocalStorage.getItem(CONSENT_KEY);
   const value = storedPreferences(raw);

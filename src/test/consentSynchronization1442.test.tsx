@@ -40,6 +40,7 @@ const mount = () => render(<MemoryRouter><CookieConsent /></MemoryRouter>);
 describe('consent synchronization cannot resurrect an old permission', () => {
   it('explains ad funding and cookies before a guest chooses either optional service', () => {
     mount();
+    act(() => openConsentChoices());
     const notice = screen.getByRole('region', { name: 'Cookie choices' });
     expect(notice).toHaveTextContent('Ads help keep the games free.');
     expect(notice).toHaveTextContent('Google AdSense may use cookies for non-personalized ads.');
