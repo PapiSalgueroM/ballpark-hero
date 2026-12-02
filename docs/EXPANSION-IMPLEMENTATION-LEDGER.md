@@ -10,7 +10,7 @@ SC-21 adds an optional senior Premier League season from 2026 onward. A career c
 
 ## December 2, 2026. Call a Champions League final kick
 
-SC-21 extends the optional watched season to a genuine single-leg Champions League final. Arm Play for the final in an eligible season, then take the club's modeled fifth kick after a tied final or let the simulator resolve it. The saved score feeds the season review, competition replay and trophy cabinet. Reload offers the same decision and a second tab cannot settle it twice. The full interactive league calendar, standings, qualification and relegation remain open. [Soccer Career](https://douknowball.com/soccer-career)
+SC-21 extends the optional watched season to a genuine single-leg Champions League final. Arm Play for the final in an eligible season, then take the club's modeled fifth kick after a tied final or let the simulator resolve it. The saved score feeds the season review, competition replay and trophy cabinet. Reload offers the same decision and a second tab cannot settle it twice. The later playable league release extends this work to the Premier League calendar and table. [Soccer Career](https://douknowball.com/soccer-career)
 
 ## December 1, 2026. Respond to a late equalizer in Club Manager
 
