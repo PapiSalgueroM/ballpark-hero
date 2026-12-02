@@ -30,7 +30,7 @@ try {
     const row = { width, writes: [], requests: [], errors: [], assets: [], screenshots: [] };
     report.cases.push(row);
     const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block', storageState: {
-      cookies: [], origins: [{ origin: base, localStorage: [{ name: 'cookie-consent', value: 'essential' }] }],
+      cookies: [], origins: [{ origin: base, localStorage: [{ name: 'cookie-consent', value: 'essential' }, { name: 'rules-gate-seen:/guess-tennis-player', value: '1' }] }],
     } });
     await context.route('**/*', route => {
       const req = route.request(), url = new URL(req.url());

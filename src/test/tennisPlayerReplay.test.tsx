@@ -36,6 +36,8 @@ const quiet = (view: View) => {
 async function start(daily = false) {
   const view = render(<MemoryRouter><TennisPlayerBoard /></MemoryRouter>);
   await act(async () => {});
+  const rules = view.queryByRole('button', { name: "Let's Play!" });
+  if (rules) fireEvent.click(rules);
   await act(async () => { click(view, daily ? /Daily Challenge/ : /Unlimited Mode/); });
   return view;
 }
@@ -61,7 +63,7 @@ describe('actual Tennis Player surrender prompt across replay', () => {
     expect(view.queryByRole('button', { name: 'Yes, Give Up' }), 'A replay must not inherit the previous surrender decision').toBeNull();
     quiet(view);
     expect(view.queryByRole('button', { name: /^🏳️ Give Up$/ })).toBeNull();
-    expect(localStorage.length).toBe(0);
+    expect(Object.keys(localStorage).filter(key => key.startsWith('guess-tennis-player-daily-'))).toEqual([]);
     expect(fixture.inserts).toEqual([scorePost(2, 800)]);
     expect(recordCompletion).toHaveBeenCalledTimes(1);
   });
@@ -75,7 +77,7 @@ describe('actual Tennis Player surrender prompt across replay', () => {
     correct(view); expect(view.getByText('800 pts')).toBeVisible();
     expect(fixture.inserts).toEqual([scorePost(2, 800)]);
     expect(recordCompletion).toHaveBeenCalledExactlyOnceWith('/guess-tennis-player', 800, 'FixtureBaller', 0);
-    expect(localStorage.length).toBe(0);
+    expect(Object.keys(localStorage).filter(key => key.startsWith('guess-tennis-player-daily-'))).toEqual([]);
   });
 
   it('confirms a fresh surrender for zero points without a winning score post', async () => {
@@ -84,7 +86,7 @@ describe('actual Tennis Player surrender prompt across replay', () => {
     expect(view.getByText('Better luck next time!')).toBeVisible(); quiet(view);
     expect(view.queryByRole('button', { name: 'Fixture correct guess' })).toBeNull();
     expect(recordCompletion).toHaveBeenCalledExactlyOnceWith('/guess-tennis-player', 0, 'FixtureBaller', 0);
-    expect(fixture.inserts).toEqual([]); expect(localStorage.length).toBe(0);
+    expect(fixture.inserts).toEqual([]); expect(Object.keys(localStorage).filter(key => key.startsWith('guess-tennis-player-daily-'))).toEqual([]);
   });
 
   it('keeps an active surrender decision open through hints and further guesses', async () => {
@@ -108,6 +110,6 @@ describe('actual Tennis Player surrender prompt across replay', () => {
     expect(view.getByText('600 pts')).toBeVisible();
     expect(fixture.inserts).toEqual([scorePost(1, 1000), scorePost(3, 600)]);
     expect(vi.mocked(recordCompletion).mock.calls).toEqual([['/guess-tennis-player', 1000, 'FixtureBaller', 0], ['/guess-tennis-player', 600, 'FixtureBaller', 0]]);
-    expect(localStorage.length).toBe(0);
+    expect(Object.keys(localStorage).filter(key => key.startsWith('guess-tennis-player-daily-'))).toEqual([]);
   });
 });

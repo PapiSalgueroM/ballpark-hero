@@ -30,7 +30,7 @@ const controls = {
   finite: { test: 'binds finite once-only cues', css: true, edits: [['nascarReply 420ms ease-out 1;', 'nascarReply 420ms ease-out infinite;'], ['nascarWon 420ms ease-out 1;', 'nascarWon 420ms ease-out infinite;'], ['nascarLost 420ms ease-out 1;', 'nascarLost 420ms ease-out infinite;']] },
   reduced: { test: 'binds finite once-only cues', css: true, edits: [['.reply, .won, .lost { animation: none; }', '.reply, .won, .lost { animation: nascarReply 420ms ease-out 1; }']] },
   payout: { test: 'shows exact next hint payouts', edits: [['const nextHintPoints = POINTS_BY_CLUE[revealedClues] ?? 0;', 'const nextHintPoints = 100;']] },
-  count: { test: 'shows exact next hint payouts', edits: [["{hintsUsed} hint{hintsUsed > 1 ? 's' : ''} used", "{hintsUsed} hint{hintsUsed > 1 ? 's' : ''} used (-{hintsUsed * 100} pts)"]] },
+  count: { test: 'shows exact next hint payouts', edits: [["{hintsUsed} hint{hintsUsed !== 1 ? 's' : ''} used", "{hintsUsed} hint{hintsUsed !== 1 ? 's' : ''} used (-{hintsUsed * 100} pts)"]] },
   names: { test: 'binds complete previous-guess text', edits: [['${feedbackStyles.guessName} px-3 py-1', 'px-3 py-1']] },
 };
 assert.ok(!control || Object.hasOwn(controls, control), 'Unknown NASCAR driver feedback control');

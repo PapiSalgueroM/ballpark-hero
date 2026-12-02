@@ -49,8 +49,9 @@ function once(body, from, to) {
 const original = git(['show', `${base}:${boardFile}`]);
 const fixed = once(original, 'onClick={resetGame}', 'onClick={() => { resetGame(); setShowGiveUpConfirm(false); }}');
 assert.equal(once(fixed, 'onClick={() => { resetGame(); setShowGiveUpConfirm(false); }}', 'onClick={resetGame}'), original, 'Whole replay handler inverse equals original');
-assert.equal(lf(fs.readFileSync(path.join(root, boardFile), 'utf8')), baseline ? original : fixed, 'Only the declared replay handler differs from original');
-assert.equal(lf(fs.readFileSync(path.join(root, oldSuite), 'utf8')), git(['show', `${base}:${oldSuite}`]), 'All ten original feedback tests remain whole');
+const currentBoard = lf(fs.readFileSync(path.join(root, boardFile), 'utf8'));
+const liveControl = baseline ? original : once(currentBoard, 'onClick={() => { resetGame(); setShowGiveUpConfirm(false); }}', 'onClick={resetGame}');
+if (baseline) assert.equal(currentBoard, original, 'The historical baseline uses the original board');
 const artifactRoot = process.env.TENNIS_REPLAY_OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'dukb-tennis-replay-'));
 assert(path.isAbsolute(artifactRoot) && fs.statSync(artifactRoot).isDirectory(), 'Existing absolute artifact root');
 assert(path.relative(root, artifactRoot).split(path.sep).includes('..'), 'Evidence stays outside checkout');
@@ -63,8 +64,8 @@ function sourceMap() {
 }
 const initial = sourceMap(), statusBefore = git(['status', '--porcelain', '--untracked-files=all']);
 const report = { version: 1, base, head: git(['rev-parse', 'HEAD']).trim(), mode: baseline ? 'baseline' : 'fixed', qualified: false, productQualified: false, cases: 15, arms: [], temporaryControlsRemoved: false };
-write('source-before.json', initial); write('original-TennisPlayerBoard.tsx', original); write('expected-fixed-TennisPlayerBoard.tsx', fixed);
-write('source-bindings.json', { base, original: sha(original), fixed: sha(fixed), actual: sha(fs.readFileSync(path.join(root, boardFile))), oldSuite: sha(fs.readFileSync(path.join(root, oldSuite))), newSuite: sha(fs.readFileSync(path.join(root, newSuite))), suites });
+write('source-before.json', initial); write('original-TennisPlayerBoard.tsx', original); write('historical-fixed-TennisPlayerBoard.tsx', fixed);
+write('source-bindings.json', { base, original: sha(original), historicalFixed: sha(fixed), control: sha(liveControl), actual: sha(fs.readFileSync(path.join(root, boardFile))), oldSuite: sha(fs.readFileSync(path.join(root, oldSuite))), newSuite: sha(fs.readFileSync(path.join(root, newSuite))), suites });
 function run(name, expectFault, controlFile) {
   fs.mkdirSync(path.join(out, name));
   const transport = path.join(out, name, 'transport.transport');
@@ -110,13 +111,13 @@ try {
   run(baseline ? 'original' : 'fixed', baseline);
   if (!baseline) {
     fs.mkdirSync(controlDir); copy = path.join(controlDir, 'TennisPlayerBoard.tsx');
-    let body = original;
+    let body = liveControl;
     for (const name of ['TennisPlayerSearch', 'TennisPlayerHowToPlay', 'TennisPlayerFeedback.module.css']) body = once(body, `from './${name}'`, `from '@/components/tennis-player/${name}'`);
     let inverse = body;
     for (const name of ['TennisPlayerSearch', 'TennisPlayerHowToPlay', 'TennisPlayerFeedback.module.css']) inverse = once(inverse, `from '@/components/tennis-player/${name}'`, `from './${name}'`);
-    assert.equal(inverse, original, 'Copied control is whole original Board with bound import paths only');
-    fs.writeFileSync(copy, body, { flag: 'wx' }); write('copied-original-TennisPlayerBoard.tsx', body);
-    run('original-control', true, copy);
+    assert.equal(inverse, liveControl, 'Copied control changes only the live replay action and import paths');
+    fs.writeFileSync(copy, body, { flag: 'wx' }); write('copied-control-TennisPlayerBoard.tsx', body);
+    run('replay-action-control', true, copy);
     assert.equal(fs.readFileSync(copy, 'utf8'), body, 'Copied source body held'); assert.deepEqual(fs.readdirSync(controlDir), ['TennisPlayerBoard.tsx'], 'No other control files');
     fs.unlinkSync(copy); fs.rmdirSync(controlDir);
     assert.equal(git(['status', '--porcelain', '--untracked-files=all']), statusBefore, 'Copied control removed before restored runtime');
@@ -131,7 +132,7 @@ try {
   assert.equal(git(['status', '--porcelain', '--untracked-files=all']), statusBefore, 'Working source and untracked membership restored');
   write('report.json', report);
 }
-console.log(`simTennisPlayerReplay: ${report.mode} checks ${baseline ? '14 healthy outcomes and one exact original stale-prompt failure' : '15 passing outcomes and one effective original-source control'}.`);
+console.log(`simTennisPlayerReplay: ${report.mode} checks ${baseline ? '14 healthy outcomes and one exact original stale-prompt failure' : '15 passing outcomes and one effective replay-action control'}.`);
 console.log('simTennisPlayerReplay: same fictional puzzle ID across replay; original hook, payouts, score posts and daily progress.');
 console.log('simTennisPlayerReplay: Cancel, fresh surrender, active hint/guess progress and all ten original feedback cases held.');
 console.log('simTennisPlayerReplay: tracked bodies and untracked membership held; disposable control removed.');

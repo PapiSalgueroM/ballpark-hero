@@ -26,7 +26,11 @@ vi.mock('@/lib/badges', () => ({ getNewlyEarnedBadges: async () => [] }));
 const board = () => <MemoryRouter><NascarDriverBoard /></MemoryRouter>;
 const mount = () => render(board());
 const click = (view: ReturnType<typeof render>, name: string | RegExp) => fireEvent.click(view.getByRole('button', { name }));
-const start = (view: ReturnType<typeof render>, daily = false) => click(view, daily ? /Daily Challenge/ : /Unlimited Mode/);
+const start = (view: ReturnType<typeof render>, daily = false) => {
+  const rules = view.queryByRole('button', { name: "Let's Play!" });
+  if (rules) fireEvent.click(rules);
+  click(view, daily ? /Daily Challenge/ : /Unlimited Mode/);
+};
 const correct = (view: ReturnType<typeof render>) => click(view, 'Fixture correct guess');
 const wrong = (view: ReturnType<typeof render>) => click(view, 'Fixture wrong guess');
 const tick = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
@@ -70,7 +74,7 @@ describe('actual NASCAR driver committed feedback', () => {
     const view = mount(); start(view); click(view, /Hint/); expect(cue(view)).toBeNull(); expect(view.getByText(/Clue 2\/6/)).toBeVisible();
     wrong(view); const reply = cue(view); tick(300); view.rerender(board()); expect(cue(view)).toBe(reply);
     tick(300); expect(cue(view)).toBeNull(); view.rerender(board()); tick(50); expect(cue(view)).toBeNull();
-    expect(recordCompletion).not.toHaveBeenCalled(); expect(localStorage.length).toBe(0);
+    expect(recordCompletion).not.toHaveBeenCalled(); expect(Object.keys(localStorage).filter(key => key.startsWith('guess-nascar-driver-daily-'))).toEqual([]);
   });
 
   it('restores completed and partial dailies quietly without paying a restored finish', () => {

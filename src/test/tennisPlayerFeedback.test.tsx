@@ -28,7 +28,17 @@ vi.mock('@/lib/badges', () => ({ getNewlyEarnedBadges: async () => [] }));
 
 const board = () => <MemoryRouter><TennisPlayerBoard /></MemoryRouter>;
 const click = (view: ReturnType<typeof render>, name: string | RegExp) => fireEvent.click(view.getByRole('button', { name }));
-async function start(daily = false) { const view = render(board()); await act(async () => {}); await act(async () => { click(view, daily ? /Daily Challenge/ : /Unlimited Mode/); }); return view; }
+async function start(daily = false) {
+  const view = render(board());
+  await act(async () => {});
+  const rules = view.queryByRole('button', { name: "Let's Play!" });
+  if (rules) {
+    fireEvent.click(rules);
+    act(() => { vi.advanceTimersByTime(250); });
+  }
+  await act(async () => { click(view, daily ? /Daily Challenge/ : /Unlimited Mode/); });
+  return view;
+}
 const correct = (view: ReturnType<typeof render>) => click(view, 'Fixture correct guess');
 const wrong = (view: ReturnType<typeof render>) => click(view, 'Fixture wrong guess');
 const tick = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
@@ -65,7 +75,7 @@ describe('actual Tennis Player committed feedback', () => {
   it('keeps hints and clones quiet without restarting or extending a live cue', async () => {
     const view = await start(); click(view, /Hint/); expect(cue(view)).toBeNull(); expect(view.getByText('1 hint used')).toBeVisible(); expect(view.getByRole('button', { name: '💡 Hint (600 pts next)' })).toBeVisible();
     wrong(view); const reply = cue(view); tick(300); view.rerender(board()); expect(cue(view)).toBe(reply); tick(300); expect(cue(view)).toBeNull(); view.rerender(board()); tick(100); expect(cue(view)).toBeNull();
-    expect(recordCompletion).not.toHaveBeenCalled(); expect(fixture.inserts).toEqual([]); expect(localStorage.length).toBe(0);
+    expect(recordCompletion).not.toHaveBeenCalled(); expect(fixture.inserts).toEqual([]); expect(Object.keys(localStorage).filter(key => key.startsWith('guess-tennis-player-daily-'))).toEqual([]);
   });
 
   it('restores completed and partial dailies quietly without paying a restored finish', async () => {

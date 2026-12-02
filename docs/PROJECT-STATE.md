@@ -1,3 +1,9 @@
+### December 2, 2026. Tennis Player and NASCAR Driver daily hints
+
+Both games recover the displayed hint total from an existing daily round. Winning guesses and final misses each use the current clue. A last-clue surrender and a final wrong guess can leave identical older records, so those archived results show the saved clue and guess totals. New losses retain the final action when the distinction matters. The first visit opens each game's rules and worked example. The help button reopens them during play, and pending cookie choices stay within that dialog.
+
+The prior production entry `index-BiOkBR9h.js` reproduced both missing hint labels on reload. On the local candidate `index-DsDx9onz.js`, six keyboard and touch journeys covered both sports. A clue-three win restored one hint and 600 points. A final miss restored four hints and a surrender on the same clue restored three. Consent acceptance and refusal were exercised with an unavailable location lookup. Gameplay requests were intercepted locally. Both finished saves reloaded without issuing another completion.
+
 ### December 2, 2026. Scout’s Shortlist in four career quizzes
 
 Scout’s Shortlist and the Confidence challenge shipped together from `e7ade5301f9024541760af2bf8a91d5a38d1cfc1` in Lovable deployment `9109a135-8958-4c8d-889e-dd1ab36288b0`. All fourteen game guides and What's New served entry `index-BiOkBR9h.js` with SHA256 `d2bf0678e4e92bb523dbbf6c4aba0ea8c005d9fd23fb769c9adde5f27cda64eb`. The integrated production build, app type check and all 24 selected site, gameplay and archive checks passed. [Scout’s Shortlist](https://github.com/PapiSalgueroM/ballpark-hero/pull/1199) [Confidence challenge](https://github.com/PapiSalgueroM/ballpark-hero/pull/1198)

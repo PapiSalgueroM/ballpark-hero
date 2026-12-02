@@ -43,7 +43,9 @@ function restoreDaily(f: Record<string, unknown>, puzzle: NascarDriverPuzzle): N
   if (!Array.isArray(guesses) || !guesses.every(g => typeof g === 'string')) return null;
   if (gameStatus !== 'playing' && gameStatus !== 'won' && gameStatus !== 'lost') return null;
   if (typeof score !== 'number' || !Number.isFinite(score)) return null;
-  return { puzzle, revealedClues, guesses: guesses as string[], gameStatus, score, mode: 'daily' };
+  const finish = gameStatus === 'lost' && revealedClues === MAX_CLUES && guesses.length < MAX_CLUES && typeof f.finalClueMiss === 'boolean'
+    ? { finalClueMiss: f.finalClueMiss } : {};
+  return { ...finish, puzzle, revealedClues, guesses: guesses as string[], gameStatus, score, mode: 'daily' };
 }
 
 export function useNascarDriver() {
@@ -140,6 +142,7 @@ export function useNascarDriver() {
           guesses: newGuesses,
           revealedClues: Math.min(newRevealed, MAX_CLUES),
           gameStatus: isLost ? 'lost' : 'playing',
+          ...(isLost && newGuesses.length < MAX_CLUES && { finalClueMiss: true }),
           score: 0,
         } : null
       );
@@ -153,7 +156,7 @@ export function useNascarDriver() {
 
   const giveUp = useCallback(() => {
     if (!gameState || gameState.gameStatus !== 'playing') return;
-    setGameState(prev => prev ? { ...prev, gameStatus: 'lost', score: 0 } : null);
+    setGameState(prev => prev ? { ...prev, gameStatus: 'lost', score: 0, ...(prev.revealedClues === MAX_CLUES && { finalClueMiss: false }) } : null);
   }, [gameState]);
 
   const resetGame = useCallback(() => setGameState(null), []);
@@ -172,7 +175,7 @@ export function useNascarDriver() {
   useEffect(() => {
     if (gameState?.mode !== 'daily') return;
     const { puzzle, revealedClues, guesses, gameStatus, score } = gameState;
-    writeDailyRecord(SLUG, todayStr, { puzzleId: puzzle.id, revealedClues, guesses, gameStatus, score });
+    writeDailyRecord(SLUG, todayStr, { puzzleId: puzzle.id, revealedClues, guesses, gameStatus, score, finalClueMiss: gameState.finalClueMiss });
   }, [gameState]);
 
   /* `status` stays in the shape and stays 'ready': the pool is bundled, so
