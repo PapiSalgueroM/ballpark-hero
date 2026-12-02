@@ -1,3 +1,4 @@
+import { earnedKillRole, isKillWinger, killReadLabel, validKillLine } from './nhlPenaltyKill';
 import type { CareerPos, SeasonLine } from '@/lib/nflMyCareer';
 import type { NbaSeasonLine } from '@/lib/nbaMyCareer';
 import type { MlbCareerPos, MlbSeasonLine } from '@/lib/mlbMyCareer';
@@ -187,6 +188,7 @@ export function mlbSeasonReview(s: MlbSeasonLine, pos: MlbCareerPos): CareerRevi
 
 export function nhlSeasonReview(s: NhlSeasonLine, pos: NhlCareerPos): CareerReviewStats {
   const draws = pos === 'C' ? s.defensiveDraws : undefined;
+  const kill = isKillWinger(pos) && validKillLine(s) ? s.penaltyKill : undefined;
   const tandem = pos === 'G' && recorded(s.tandemStarts);
   const shootout = pos === 'G' ? s.shootout : undefined;
   const { poGames, poStarts } = s;
@@ -206,6 +208,9 @@ export function nhlSeasonReview(s: NhlSeasonLine, pos: NhlCareerPos): CareerRevi
         ...(recorded(shootout.recoveries) ? [number('Wins saved by a practiced stance', shootout.recoveries)] : [])] : [])]
       : [number('Goals', s.goals), number('Assists', s.assists), number('Points', s.points),
         ...perOpportunity('Points per game', s.points, s.games),
+        ...(kill ? [text('Penalty-kill unit', kill.unit === 'first' ? 'First unit' : 'Second unit'), text('Coverage', killReadLabel[kill.coverage]),
+          number('Penalty-kill shifts', kill.shifts), number('Clears', kill.clears), number('Goals against on your shifts', kill.goalsAgainst),
+          text('Next season with this club', earnedKillRole(s) ? 'First-unit priority and a raise on a club offer' : 'Second-unit audition')] : []),
         ...(draws ? [number('Defensive draws won', draws.won), number('Defensive draws lost', draws.taken - draws.won),
           text('Next camp with this club', earnedDrawTrust(draws) ? 'Faceoff edge earned' : 'Usual evaluation')] : [])],
     pos === 'G' ? goaliePostseason

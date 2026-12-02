@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { currentUsCareerProgramme, formatUsProgrammeValue, saveUsCareerProgramme, usProgrammeDefaults, usProgrammeMenus, usProgrammeResults, usProgrammeStateValid, type ProgrammeCareer, type ProgrammeChoice, type ProgrammeChoices, type ProgrammeSection } from '@/lib/usCareerProgramme';
 import type { UsSport } from '@/lib/usCoachCareer';
+import { KILL_LABEL, type KillBooking } from '@/lib/nhlPenaltyKill';
+import NhlPenaltyKillAudition from './NhlPenaltyKillAudition';
 
 /** A gross bonus the way a player reads money: thousands under a tenth of a million, millions above. */
 const grossMoney = (millions: number) => millions < 0.095 ? '$' + Math.round(millions * 1000) + 'K' : '$' + millions.toFixed(2) + 'M';
@@ -42,8 +44,12 @@ export default function UsCareerProgramme({ career, sport, saveMoved = false, on
       (restore.target === 'help' ? helpButton.current : tiles.current[restore.target])?.focus({ preventScroll: true });
     } else { if (body.current) body.current.scrollTop = 0; heading.current?.focus({ preventScroll: true }); }
   }, [open, mode, previewing]);
-  const choose = (section: ProgrammeSection, choice: ProgrammeChoice) => {
+  const choose = (section: ProgrammeSection, choice: ProgrammeChoice, booking?: KillBooking) => {
     const next = { ...(choices ?? usProgrammeDefaults()), [section]: choice };
+    if (section === 'tactics') {
+      if (booking) next.penaltyKill = booking;
+      else delete next.penaltyKill;
+    }
     if (preview) setDraft({ ...preview, choices: next });
     else onChange(saveUsCareerProgramme(career, sport, next));
   };
@@ -56,7 +62,7 @@ export default function UsCareerProgramme({ career, sport, saveMoved = false, on
     <p className="mt-1 text-xs text-muted-foreground">{held ? 'Programme saved for ' + career.year + ' at ' + career.team + '.' : 'Choose how to approach the season. Your usual routine stays available.'}</p>
     {last && <div data-us-programme-result className="mt-2 text-xs">
       <p className="font-bold">{last.year}: {last.outcome === 'interrupted' ? 'Programme interrupted' : 'Programme completed'}</p>
-      {last.decisions.map(d => <p key={d.section}>{d.label}: {d.outcome === 'unused' ? 'not used, it had nothing to add and cost nothing' : d.outcome}{d.target !== undefined ? ' (' + (d.actual === undefined ? 'not recorded' : formatUsProgrammeValue(d.actual, d.unit)) + '/' + formatUsProgrammeValue(d.target, d.unit) + ' ' + d.unit + ')' : d.actual !== undefined && d.unit ? ' (' + d.actual.toFixed(1) + ' ' + d.unit + ')' : ''}.
+      {last.decisions.map(d => <p key={d.section}>{d.label}: {d.outcome === 'unused' ? 'not used, it had nothing to add and cost nothing' : d.outcome}{d.target !== undefined ? ' (' + (d.actual === undefined ? 'not recorded' : formatUsProgrammeValue(d.actual, d.unit)) + '/' + formatUsProgrammeValue(d.target, d.unit) + ' ' + d.unit + ')' : d.actual !== undefined && d.unit ? ' (' + (d.label === KILL_LABEL ? String(d.actual) : d.actual.toFixed(1)) + ' ' + d.unit + ')' : ''}.
         {d.games && <span className="block">{d.games.played} {d.games.played === 1 ? 'game' : 'games'} played, {d.games.minimum} required.</span>}
       </p>)}
       {last.bonusGross > 0 && <p data-us-programme-bonus>Bonus: {grossMoney(last.bonusGross)} gross, {last.bonusNet >= 0.05 ? '$' + last.bonusNet.toFixed(1) + 'M banked.' : 'none of it banked (the 45% share was under the $0.1M the bank counts in).'}</p>}
@@ -95,6 +101,7 @@ export default function UsCareerProgramme({ career, sport, saveMoved = false, on
           {mode === 'help' ? <div className="space-y-2 text-sm">
             <p>These are choices for your generated career. Nothing changes until you play the season. Moving teams cancels the pending programme.</p>
             <p>Workload trades form against injury risk. Tactical preparation changes existing simulation inputs. Your real season decides stats, awards and injuries together.</p>
+            {sport === 'nhl' && (career.pos === 'LW' || career.pos === 'RW') && <p>Wingers can audition for the penalty kill under Tactical approach. When the puck carrier pulls you wide and a teammate opens up across the slot, protect the seam. Two good reads earn a season assignment. A second-unit winger who plays 60 games gets 20 shifts. Fifteen clears earn first-unit priority and a raise on a same-club offer the following year.</p>}
             {sport === 'nfl' && (career.pos === 'LB' || career.pos === 'EDGE') && <p>Third-down rush sends you after the quarterback on snaps where you would usually make a run stop. With eight calls and three sacks, the sacks still count as tackles, so teammates finish the other five tackles. Your regular-season line gains three sacks and gives up five tackles.</p>}
             {sport === 'nba' && <p>Pressure the ball gives PG, SG and SF more steals. Protect the rim gives PF and C more blocks. The trade only applies in the regular season. A guard averaging 20.0 points and 1.5 steals per game on their usual plan would get 18.4 points and 1.8 steals. If the defensive stat is already capped, scoring stays the same.</p>}
             {sport === 'nba' && <p>Late in the shot clock, practice taking the shot against one defender or passing to the cutter against two. The scouting report forecasts which look you will see more often. Your games and minutes determine how many sets you get. For example, passing on 30 of your own two-point finishes over 60 games trades 1.0 point per game for 0.5 assists. The team scores the same number of baskets.</p>}
@@ -119,7 +126,9 @@ export default function UsCareerProgramme({ career, sport, saveMoved = false, on
               <p data-us-programme-current>Current plan: <b>{currentOption?.label}</b>. {currentOption?.effect}</p>
               <p data-us-programme-preview-selection className="mt-2">Preview: <b>{previewOption?.label}</b>. {previewOption?.effect}</p>
             </div>}
-            {selectedMenu?.options.map(option => <button key={option.id} disabled={disabled} aria-pressed={(choices?.[selectedMenu.id] ?? 'normal') === option.id} data-us-programme-choice={selectedMenu.id + ':' + option.id} className={button + ' w-full text-left disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10'} onClick={() => choose(selectedMenu.id, option.id)}><span className="block">{option.label}</span><span className="mt-1 block text-xs font-normal">{option.effect}</span></button>)}
+            {selectedMenu?.options.map(option => option.id === 'penalty-kill'
+              ? <NhlPenaltyKillAudition key={option.id} career={career} saved={choices?.penaltyKill} disabled={disabled} onBook={booking => choose('tactics', option.id, booking)} />
+              : <button key={option.id} disabled={disabled} aria-pressed={(choices?.[selectedMenu.id] ?? 'normal') === option.id} data-us-programme-choice={selectedMenu.id + ':' + option.id} className={button + ' w-full text-left disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10'} onClick={() => choose(selectedMenu.id, option.id)}><span className="block">{option.label}</span><span className="mt-1 block text-xs font-normal">{option.effect}</span></button>)}
             {unavailable && <p className="text-xs text-muted-foreground">Choices are unavailable while retired, suspended or when the saved programme record is incomplete.</p>}
             {!saveMoved && <p className="text-xs text-muted-foreground">{preview ? 'These choices only change your preview. Apply the whole plan when ready.' : 'Each choice saves immediately. You can change it before playing.'}</p>}
           </div>}
