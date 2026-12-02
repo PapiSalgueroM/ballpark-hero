@@ -210,7 +210,7 @@ const CONTROLS = {
      shipped with (4th for the summer, 3rd for January), which is false for
      every 2020-21 save. Section 3's strip check must go red on those. */
   fourth: {
-    fixed: '  const n = myMatchWeeks(state).filter(w => w >= from && w <= deadline).length;',
+    fixed: '  const n = myMatchWeeks(state, true, deadline).filter(w => w >= from).length;',
     broken: '  const n = span.kind === \'summer\' ? WINDOW_MATCH_WEEKS.summer : WINDOW_MATCH_WEEKS.january;',
     say: 'NEGATIVE CONTROL ON: the window strip names the 4th match for every summer deadline again',
   },

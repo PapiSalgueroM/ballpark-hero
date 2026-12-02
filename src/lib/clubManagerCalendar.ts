@@ -335,20 +335,20 @@ export interface WindowSpan {
 }
 
 /**
- * Every calendar index that is, or was, a match of mine this season: the
- * result log for what has been played, the engine's own fixture resolution
- * for what is ahead. Sorted, no duplicates.
+ * Match weeks that advance the transfer window, or all confirmed fixtures
+ * when counting the match number a player sees on the calendar.
  */
-export function myMatchWeeks(state: CareerState): number[] {
+export function myMatchWeeks(state: CareerState, includeNights = false, through = state.calendar.length - 1): number[] {
   const weeks = new Set<number>();
-  /* Round 1510: a night (a super cup) is a match but never a window week (the engine's countdown skips it), so it
-     is left out on both sides. */
   for (const r of state.resultLog ?? []) {
-    if (r.week < state.week && r.competition !== 'oneOff' && r.competition !== 'uel') weeks.add(r.week);
+    if (r.week >= state.week || r.week > through) continue;
+    // A modern Champions League night logs the same competition as a legacy midweek round.
+    const night = state.calendar[r.week]?.night || r.competition === 'oneOff' || r.competition === 'uel';
+    if (includeNights || !night) weeks.add(r.week);
   }
-  for (let w = state.week; w < state.calendar.length; w++) {
+  for (let w = state.week; w < state.calendar.length && w <= through; w++) {
     const entry = state.calendar[w];
-    if (entry.type === 'window' || entry.night) continue;
+    if (entry.type === 'window' || (!includeNights && entry.night)) continue;
     if (fixtureFor(state, entry)) weeks.add(w);
   }
   return [...weeks].sort((a, b) => a - b);
@@ -396,18 +396,15 @@ function ordinal(n: number): string {
 
 /**
  * The calendar strip's line for a day inside an open window: deadline day,
- * and which match of mine that is. Round 1021 review: the match is counted
- * off the very match weeks the deadline day is placed on (from kickoff for
- * the summer, from the window entry for January), so the number can never
- * contradict the date beside it. A 2020-21 save's summer deadline is its 5th
- * to 9th match, where every other season's is the 4th.
+ * and which confirmed match of mine that is. Extra competition nights
+ * count towards the match number shown to the player.
  */
 export function windowOpenLine(state: CareerState, span: WindowSpan, entryDates: CalDate[]): string {
   const name = span.kind === 'summer' ? 'summer' : 'January';
   const deadline = span.deadlineWeek;
   if (deadline === null) return `The ${name} window is open.`;
   const from = span.kind === 'summer' ? 0 : span.openWeek + 1;
-  const n = myMatchWeeks(state).filter(w => w >= from && w <= deadline).length;
+  const n = myMatchWeeks(state, true, deadline).filter(w => w >= from).length;
   return `The ${name} window is open. Deadline day is ${shortDate(entryDates[deadline])}, your ${ordinal(n)} match ${span.kind === 'january' ? 'after it opens' : 'of the season'}.`;
 }
 
