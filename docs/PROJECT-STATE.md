@@ -1,3 +1,9 @@
+### December 2, 2026. NHL winger penalty-kill audition
+
+NHL My Career has a three-shift audition in Plan your season, under Tactical approach. Two practice clears unlock a choice of season coverage for signed left and right wingers. Each assigned shift uses one attacking opportunity. The season review keeps the unit, coverage, clears, shifts and goals against. At least 12 shifts with a 75% clear rate earn first-unit priority and a salary increase on a same-club offer the following season.
+
+The new sim compares complete ordinary careers, season lines and random draw counts with the pre-feature engine across 80 cases. Another 128 paired seasons cover actual games lost to injury, modern and short slates, fourth-line and starting roles, both season coverages and the cost in scoring. It checks the stint after a trade, both incumbent contract paths, signing, historical saves and malformed receipts. Run `node scripts/simNhlPenaltyKill.mjs`. The ice, role and pay controls each remove a real consequence and must fail independently.
+
 ### December 2, 2026. Dart Draft keyboard aim
 
 The aim button takes focus when a player chooses a position. Space or Enter locks each axis, then focus moves to the landing result. The page leaves Space available for scrolling or other controls outside the aim. The sweeping line now folds back onto the board after long frames, including when a browser pauses animation in another tab.
