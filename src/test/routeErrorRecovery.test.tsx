@@ -318,21 +318,24 @@ describe('BrokenSaveRestore, the way back (Round 958 review)', () => {
     } finally { target.remove(); }
   });
 
-  it('returns focus to a held continental final when the player leaves a different backup aside', () => {
+  it.each([
+    ['continental final', 'Choose the kick for your club', <section data-soccer-continental-final="ready"><h2 tabIndex={-1}>Choose the kick for your club</h2></section>],
+    ['played league', 'Take the late chance', <section data-soccer-played-league="goal"><h2 tabIndex={-1}>Arsenal</h2><div data-played-league-decision="late"><h3 tabIndex={-1}>Take the late chance</h3></div></section>],
+  ] as const)('returns focus to the held %s decision when the player leaves a different backup aside', (mode, heading, game) => {
     const key = 'soccerCareerSave';
     const kept = key + BROKEN_SAVE_MARK + '2026-10-04T09-00-00';
-    localStorage.setItem(key, 'current continental final');
+    localStorage.setItem(key, `current ${mode}`);
     localStorage.setItem(kept, 'previous career');
     render(<>
-      <section data-soccer-continental-final="ready"><h2 tabIndex={-1}>Choose the kick for your club</h2></section>
+      {game}
       <BrokenSaveRestore pathname="/soccer-career" />
     </>);
     const leave = screen.getByRole('button', { name: 'Leave it aside' });
     leave.focus();
     fireEvent.click(leave);
-    expect(screen.getByRole('heading', { name: 'Choose the kick for your club' })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: heading })).toHaveFocus();
     expect(screen.queryByRole('region', { name: 'Your kept aside save' })).not.toBeInTheDocument();
-    expect(localStorage.getItem(key)).toBe('current continental final');
+    expect(localStorage.getItem(key)).toBe(`current ${mode}`);
     expect(localStorage.getItem(kept)).toBe('previous career');
   });
 

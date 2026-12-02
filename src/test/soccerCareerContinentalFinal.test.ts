@@ -1,12 +1,13 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-  acceptOffer, advanceProSeason, advanceYouthYear, applyEventChoice, applyRehabChoice, canOfferContinentalFinal,
+  acceptOffer, advanceCareerPlayedLeague, advanceProSeason, advanceYouthYear, applyEventChoice, applyRehabChoice, canOfferContinentalFinal,
   canRecoverPendingContinentalFinal, dismissAppealResult, dismissBallonDor, dismissDebut, dismissMoralDilemma,
   dismissNewspaper, dismissRivalryEvent, dismissSocialMediaPhase, dismissSummary, dismissWorldCup, FALLBACK_CLUBS,
-  getCareerTotals, initCareer, readContinentalFinalKick, readPendingContinentalFinal, repairCareer,
-  resolvePendingContinentalFinal, stayAtClub, type CareerState,
+  getCareerTotals, initCareer, playedLeagueChampionsLeagueEntry, readCareerPlayedLeague, readContinentalFinalKick,
+  readPendingContinentalFinal, readPendingPlayedLeague, repairCareer, resolvePendingContinentalFinal, simulateUCL, stayAtClub, type CareerState,
 } from '@/lib/soccerCareerEngine';
 import { previewContinentalFinal } from '@/lib/soccerCareerContinentalShootout';
+import { playedLeagueView } from '@/lib/soccerCareerPlayedLeague';
 import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 
 const clubs = FALLBACK_CLUBS;
@@ -71,6 +72,64 @@ beforeAll(() => {
 });
 
 const playToFinal = () => seeded(finalSeed, () => advanceProSeason(reload(opening), clubs, true, false, true)).result;
+
+it('carries a late goal from its league fixture into the archive and the following Champions League field', () => {
+  const active = seeded(finalSeed, () => advanceProSeason(reload({ ...opening, playerName: 'League Proof 26' }), clubs, true, false, false, true)).result;
+  expect(active.phase).toBe('played_league');
+  expect(readPendingPlayedLeague(active)).toMatchObject({ roundsPlayed: 0, totalRounds: 38 });
+  const held = reload(advanceCareerPlayedLeague(active, clubs, { kind: 'next-decision' }));
+  const decision = readPendingPlayedLeague(held)?.pending;
+  expect(decision).toMatchObject({ round: 34, minute: 82, score: [1, 1], opponent: 'Tottenham' });
+  expect(advanceProSeason(held, clubs, true)).toBe(held);
+  expect(advanceCareerPlayedLeague(held, clubs, { kind: 'goal', id: 'a previous season', choice: 'left' })).toBe(held);
+  const damaged = reload(held);
+  damaged.pendingPlayedLeague!.season.goals++;
+  expect(readPendingPlayedLeague(damaged)).toBeNull();
+  expect(advanceCareerPlayedLeague(damaged, clubs, { kind: 'goal', id: decision!.id, choice: 'left' })).toBe(damaged);
+  const outcomes = (['right', 'left'] as const).map(choice => {
+    const decided = advanceCareerPlayedLeague(reload(held), clubs, { kind: 'goal', id: decision!.id, choice });
+    const closed = advanceCareerPlayedLeague(decided, clubs, { kind: 'next-decision' });
+    const final = readPendingPlayedLeague(closed)!;
+    expect(final.rounds.flatMap(round => round.matches).filter(match => match.homeGoals !== null)).toHaveLength(380);
+    expect(advanceCareerPlayedLeague(closed, clubs, { kind: 'goal', id: decision!.id, choice })).toBe(closed);
+    const settled = reload(seeded(19, () => advanceCareerPlayedLeague(reload(closed), clubs, { kind: 'finish' })).result);
+    const row = last(settled);
+    expect(settled.playedLeagueCareer).toBe(true);
+    expect(settled.seasons).toHaveLength(opening.seasons.length + 1);
+    expect(playedLeagueView(readCareerPlayedLeague(row)!)).toEqual(final);
+    expect(row.leagueApps).toBe(final.stats.apps);
+    expect(row.leagueWorld?.champion).toBe(final.table[0].club);
+    expect(row.leagueWorld?.movements?.map(move => move.club)).toEqual(final.table.slice(-3).map(entry => entry.club));
+    expect(settled.phone?.world?.leagues['Premier League']).toBe(row.leagueWorld?.champion);
+    const derby = row.derbies?.find(match => match.rival === 'Tottenham')?.meetings.find(match => !match.home);
+    expect([derby?.gf, derby?.ga]).toEqual(final.receipt?.finalScore);
+    const year = row.year + 1;
+    const next = seeded(1, () => simulateUCL(settled, { ...row, year })).result;
+    expect(next.qualified).toBe(playedLeagueChampionsLeagueEntry(settled, year));
+    return [final.receipt?.finalScore, row.leagueFinish, row.goals, next.qualified];
+  });
+  expect(outcomes).toEqual([[[2, 1], 4, 20, true], [[1, 1], 5, 19, false]]);
+});
+
+it('moves the club to the Championship only if its completed table puts it in the bottom three', () => {
+  const club = clubs.find(item => item.name === 'Portsmouth')!;
+  const active = seeded(finalSeed, () => {
+    const prospect = acceptOffer(reload({ ...opening, playerName: 'League Proof 35' }), { club, contractYears: 3, wage: 14000, transferFee: 4 });
+    return advanceProSeason(prospect, clubs, true, false, false, true);
+  }).result;
+  const held = reload(advanceCareerPlayedLeague(active, clubs, { kind: 'next-decision' }));
+  const moment = readPendingPlayedLeague(held)?.pending;
+  expect(moment).toMatchObject({ round: 35, minute: 82, score: [0, 0], opponent: 'Brighton' });
+  for (const [choice, place, division] of [['left', 16, 'Premier League'], ['right', 18, 'Championship']] as const) {
+    const decided = advanceCareerPlayedLeague(reload(held), clubs, { kind: 'goal', id: moment!.id, choice });
+    const closed = advanceCareerPlayedLeague(decided, clubs, { kind: 'next-decision' });
+    const result = reload(seeded(19, () => advanceCareerPlayedLeague(closed, clubs, { kind: 'finish' })).result);
+    expect(last(result).leagueFinish).toBe(place);
+    expect(result.currentLeague).toBe(division);
+    expect(result.leagueWorld?.leagues[division]).toContain('Portsmouth');
+    expect(last(result).leagueWorld?.movement?.kind).toBe(place > 17 ? 'relegated' : undefined);
+  }
+});
 
 describe('Soccer Career continental final shootout', () => {
   it('holds one genuine fifth kick, reloads it unchanged, and Fast follows the exact usual season tape', () => {

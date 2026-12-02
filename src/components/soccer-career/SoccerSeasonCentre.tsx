@@ -24,6 +24,10 @@
    play on a little pitch (MiniPitch, its own chunk) and the table slides. */
 import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { CareerState, ClubData, SeasonRecord } from '@/lib/soccerCareerEngine';
+import { readCareerPlayedLeague } from '@/lib/soccerCareerEngine';
+import { playedLeagueView } from '@/lib/soccerCareerPlayedLeague';
+import { PlayedLeagueSeason, PlayedLeagueUnavailable } from './PlayedLeagueSeason';
+import { keepTabInside } from './SoccerCareerOverlays';
 import { applyDecisions, deriveSeason, planMoments, tableAt } from '@/lib/season/core';
 import { SOCCER, buildSoccerSeasonCtx, soccerSeasonKey, type SoccerSeasonCtx } from '@/lib/season/soccer';
 import { ledgerOf, readSeasonMoments } from '@/lib/season/momentsSave';
@@ -299,7 +303,7 @@ const LOCKED_WORDS = 'The game did not keep who won the league that season, so i
 function Replays({ career, clubs, onPick, onClose }: { career: CareerState; clubs: ClubData[]; onPick: (row: SeasonRecord) => void; onClose: () => void }) {
   const rows = useMemo<PickerRow[]>(() => career.seasons
     .map((row, at) => ({ row, at }))
-    .filter(x => x.row.type === 'playing' && (x.row.apps > 0 || savedSeasonCompetitions(career, x.row).some(item => item.id === 'shield' || item.id === 'german-supercup')))
+    .filter(x => x.row.type === 'playing' && (x.row.apps > 0 || x.row.playedLeague !== undefined || savedSeasonCompetitions(career, x.row).some(item => item.id === 'shield' || item.id === 'german-supercup')))
     .reverse()
     .map(({ row, at }) => {
       const ctx = buildSoccerSeasonCtx(career, clubs, row);
@@ -325,7 +329,11 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
   const ctx = useMemo(() => buildSoccerSeasonCtx(career, clubs, row), [career.playerName, career.position, career.phone, career.awards, career.seasons, clubs, row]);
   const key = SOCCER.seasonKey(row, ctx);
   const leagueAvailable = seasonReplays(ctx.mode, ctx.finish?.finish, career.phone?.world?.year, row.year) || !!readLeagueWorldSeason(row);
-  const plan = useMemo(() => (key && leagueAvailable ? deriveSeason(SOCCER, row, ctx) : null), [key, leagueAvailable, row, ctx]);
+  const played = useMemo(() => {
+    const ledger = row.playedLeague && readCareerPlayedLeague(row);
+    return ledger ? playedLeagueView(ledger) : null;
+  }, [row]);
+  const plan = useMemo(() => (row.playedLeague === undefined && key && leagueAvailable ? deriveSeason(SOCCER, row, ctx) : null), [key, leagueAvailable, row, ctx]);
   /* moments are the latest season's only: its key is the one the ledger and the bank answer to */
   const latest = career.seasons[career.seasons.length - 1];
   const canPlay = offer !== false && !!onCareer && !!plan && !!key && !!latest && soccerSeasonKey(career.playerName, latest) === key;
@@ -345,7 +353,10 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
   const [screen, setScreen] = useState<CentreScreen>('league');
   const competitions = useMemo(() => savedSeasonCompetitions(career, row), [career, row]);
   const select = useCallback((next: CentreScreen) => setScreen(next), []);
-  const calendar = useMemo(() => season ? cupCalendar(competitions, season.games.length, row.ratingPath) : [], [competitions, season, row.ratingPath]);
+  const calendar = useMemo(() => {
+    const rounds = played?.totalRounds ?? season?.games.length;
+    return rounds === undefined ? [] : cupCalendar(competitions, rounds, row.ratingPath);
+  }, [competitions, played, season, row.ratingPath]);
   const model = useMemo(() => {
     if (!season) return null;
     const shieldWin = readCommunityShield(row)?.player.title === true && communityShieldWinningSeasons(career.seasons).some(win => win.year === row.year);
@@ -368,6 +379,17 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
   }, [key, row.year, stable, resumeGame]);
   const navigation = <CompetitionNavigation league={ctx.league?.name ?? 'League'} competitions={competitions} screen={screen} onSelect={select} />;
   const leave = () => { moments?.bank(false); onClose(); };
+  if (row.playedLeague !== undefined && screen === 'league') return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-background/90 p-2 sm:p-5" data-season-centre>
+      <div role="dialog" aria-modal="true" aria-label="Saved league season" tabIndex={-1} ref={focusDialogOnMount}
+        onKeyDown={event => { if (!keepTabInside(event)) escapeCloses(leave)(event); }} className="w-full max-w-4xl space-y-3 rounded-xl border border-border bg-card p-3">
+        {navigation}
+        {played ? <PlayedLeagueSeason view={played} disabled={false} readOnly onBack={leave} /> : <>
+          <PlayedLeagueUnavailable /><button type="button" className="min-h-11 px-3 underline" onClick={leave}>{exitLabel}</button>
+        </>}
+      </div>
+    </div>
+  );
   if (!model && screen === 'league') return <SeasonCompetitionPanel key="unavailable" career={career} row={row} competition={null} navigation={navigation} exitLabel={exitLabel} onClose={leave}
     leagueUnavailable={leagueAvailable ? 'This season cannot be shown match by match.' : LOCKED_WORDS} />;
   const resume = stored && stored.key === key && stored.year === row.year ? stored : null;
