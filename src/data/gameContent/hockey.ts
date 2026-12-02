@@ -920,6 +920,7 @@ export const HOCKEY_CONTENT: GameContentMap = {
         heading: "Play seasons, offseasons and free agency",
         items: [
           "Play each season: skaters post goals, assists and points, goalies post wins and save percentage.",
+          "Signed left and right wingers can open Plan your season, then Tactical approach and Penalty-kill audition. Read three practice shifts, clear two and choose whether to pressure the point or protect the seam in games. A second-unit spot gives one shift per three games played. Each shift replaces one attacking turn. Clear at least three quarters of 12 or more shifts for first-unit priority and a raise on an offer from the same team next season. The season review keeps your shifts, clears and goals against.",
           "After playing an NHL season, a signed player can request one trade before playing the next season. Choose Any team or a club from your era. A named request shows the simulated odds and receiving roster quality. If it succeeds, your salary and contract term carry over and any workload plan for the old crease clears.",
           "Select Week by week to watch simulated regular-season games built from your saved totals. Open a finished fixture for its game report and any OVR change. You can also replay older seasons through the Regular season tab in Career Log.",
           "The current 84-game schedule uses the verified opponent and home and away counts. Other saved schedules keep their original length and can use unnamed opponents.",
