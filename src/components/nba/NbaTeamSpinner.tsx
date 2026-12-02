@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
 import type { NbaTeam } from '@/data/nbaTeams';
 import { NBA_TEAMS } from '@/data/nbaTeams';
+import { useNbaSpinner } from '@/hooks/useNbaSpinner';
 
 interface NbaTeamSpinnerProps {
   teams: NbaTeam[];
@@ -12,40 +12,7 @@ interface NbaTeamSpinnerProps {
 const displayTeams = NBA_TEAMS.map(t => t.name);
 
 const NbaTeamSpinner = ({ teams, targetIndex, isSpinning, onFinish }: NbaTeamSpinnerProps) => {
-  const [displayIndex, setDisplayIndex] = useState(0);
-  const [speed, setSpeed] = useState(60);
-  const [settled, setSettled] = useState(!isSpinning);
-
-  useEffect(() => {
-    if (!isSpinning) {
-      setSettled(true);
-      return;
-    }
-
-    setSettled(false);
-    setSpeed(60);
-
-    let elapsed = 0;
-    const totalDuration = 1000;
-    let frame: number;
-
-    const tick = () => {
-      elapsed += speed;
-      if (elapsed >= totalDuration) {
-        setSettled(true);
-        onFinish();
-        return;
-      }
-      setDisplayIndex((prev) => (prev + 1) % displayTeams.length);
-      const progress = elapsed / totalDuration;
-      const newSpeed = 60 + progress * 300;
-      setSpeed(newSpeed);
-      frame = window.setTimeout(tick, newSpeed);
-    };
-
-    frame = window.setTimeout(tick, speed);
-    return () => clearTimeout(frame);
-  }, [isSpinning]);
+  const { displayIndex, settled } = useNbaSpinner(isSpinning, 1000, displayTeams.length, onFinish);
 
   const target = teams[targetIndex];
   const displayName = settled ? target?.name : displayTeams[displayIndex];
