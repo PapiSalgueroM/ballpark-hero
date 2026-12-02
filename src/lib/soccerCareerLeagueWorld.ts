@@ -185,7 +185,7 @@ export function prepareLeagueWorld(career: CareerState, clubs: ClubData[], year:
   return pool;
 }
 
-export function recordLeagueWorldSeason(career: CareerState, clubs: ClubData[], row: SeasonRecord): void {
+export function recordLeagueWorldSeason(career: CareerState, clubs: ClubData[], row: SeasonRecord, tableOrder?: string[]): void {
   const world = career.leagueWorld;
   if (!world || world.year !== row.year) return;
   const league = Object.entries(world.leagues).find(([, names]) => names.some(n => same(n, row.club)))?.[0];
@@ -196,7 +196,7 @@ export function recordLeagueWorldSeason(career: CareerState, clubs: ClubData[], 
     row.leagueFinish = drawLeagueWorldFinish(row, career.playerName, members.length);
     row.leagueSize = members.length;
   }
-  const crowned = leagueWorldOrder(world, league, career.playerName, clubs, row.injurySevere ? undefined : row).find(n => !row.injurySevere || !same(n, row.club))!;
+  const crowned = tableOrder?.[0] ?? leagueWorldOrder(world, league, career.playerName, clubs, row.injurySevere ? undefined : row).find(n => !row.injurySevere || !same(n, row.club))!;
   const champion = same(crowned, row.club) ? row.club : crowned;
   row.leagueWorld = { league, members, champion, simulation: pyramidFor(league)?.upper === 'La Liga' ? 'simulated-partial' : 'simulated' };
 }

@@ -1996,6 +1996,10 @@ export const SOCCER_CONTENT_2: GameContentMap = {
         a: "Each career saves in this browser after every decision. Open Career saves to resume a player, restore your last season checkpoint, or download a backup. You can also sign in and choose Save to account, then open the copy from Account saves on another device.",
       },
       {
+        q: "Can a goal change the final league table in Soccer Career?",
+        a: "Choose Play league before a Premier League season from 2026 onward. The game saves all 38 simulated matchdays. Play each round or run to your next decision. A late goal can turn a draw into a win, move your club up the actual table and change its base Champions League qualification for the following season. The saved fixtures and table are available later in Season replays. You can still choose the fast season before kickoff.",
+      },
+      {
         q: "Can I decide a continental final in Soccer Career?",
         a: "Choose Play for the final when it appears before your season. If your club reaches an eligible Champions League final shootout, the career can pause at its fifth kick. Read the keeper, call a direction for your club or simulate the kick. A saved pause returns to that same score. The chosen result goes into the season and personal career history. Regular Next Season still plays the fast format.",
       },

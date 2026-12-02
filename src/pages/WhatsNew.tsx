@@ -27,6 +27,7 @@ const WhatsNew = () => {
         <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">December 2, 2026</h2>
           <ul className="list-disc pl-5 space-y-2">
+            <li>Play a full Premier League season in <Link to="/soccer-career" className="text-primary hover:underline">Soccer Career</Link>. Play one matchday at a time or run to the next decision. A late chance can change the final table, relegation and next season's Champions League places.</li>
             <li>Call a kick for your club in <Link to="/soccer-career" className="text-primary hover:underline">Soccer Career</Link>. Choose Play for the final to pause an eligible Champions League shootout, read the keeper and decide where your club aims.</li>
           </ul>
         </div>

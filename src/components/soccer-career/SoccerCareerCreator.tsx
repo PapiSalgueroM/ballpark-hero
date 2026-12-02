@@ -30,6 +30,7 @@ export type SoccerCareerDraft = {
   playerName: string; nationality: string; position: string; era: string;
   stats: Stats; overall: number; potential?: number; startYear: number; clubs: ClubData[];
   appearance: PlayerAppearance; physique: PlayerPhysique; attrShape: AttrShape; academyPreview: string | null;
+  preferPlayedLeague?: true;
 };
 
 const NATIONALITIES = [
@@ -198,6 +199,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   const [nationalityOpen, setNationalityOpen] = useState(false);
   const [position, setPosition] = useState("");
   const [era, setEra] = useState("");
+  const [preferPlayedLeague, setPreferPlayedLeague] = useState(false);
   const [previewStats, setPreviewStats] = useState<Stats | null>(null);
   const [appearance, setAppearance] = useState(() => defaultAppearance());
   const [physique, setPhysique] = useState(() => defaultPhysique("ST"));
@@ -320,7 +322,8 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
     if (!canGenerate || !support || !previewStats || rolledOvr === null || isRolling) return;
     onBegin({ playerName: playerName.trim(), nationality, position, era, stats: previewStats,
       overall: rolledOvr, potential: rolledPot ?? undefined, startYear: ERAS.find(e => e.value === era)?.startYear ?? 2020,
-      clubs: support.clubs, appearance, physique, attrShape, academyPreview: academyClub?.name ?? null });
+      clubs: support.clubs, appearance, physique, attrShape, academyPreview: academyClub?.name ?? null,
+      ...(preferPlayedLeague && { preferPlayedLeague: true as const }) });
   };
 
   const tier = rolledOvr !== null ? getOverallTier(rolledOvr) : (isRolling ? getOverallTier(displayOvr) : null);
@@ -547,6 +550,15 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
         </div>
       ) : rollPending ? <div aria-hidden="true" className="min-h-[420px]" /> : null}
 
+      {rolledOvr !== null && !rollPending && (
+        <div className="rounded-xl border border-border px-3 py-2">
+          <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" checked={preferPlayedLeague} onChange={event => setPreferPlayedLeague(event.target.checked)} aria-describedby="played-league-creation" />
+            Prefer played league seasons
+          </label>
+          <p id="played-league-creation" className="text-xs text-muted-foreground">At Premier League clubs from 2026 onward, play one matchday at a time. A late chance can change the score, the table and next year's Champions League places. Fast season is always available before kickoff.</p>
+        </div>
+      )}
       <Button onClick={beginCareer} disabled={!canGenerate || rolledOvr === null || !previewStats || isRolling || !support}
         className="w-full h-12 text-lg font-bold bg-emerald-600 hover:bg-emerald-500 text-black disabled:opacity-40">
         ⚽ Begin Career

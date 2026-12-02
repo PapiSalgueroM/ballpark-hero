@@ -1,0 +1,607 @@
+import { clubKeyOf } from '@/data/clubRivalries';
+import { keyedRng } from './keyedRng';
+import { roundRobinCalendar, tableOrder } from './leagueCore';
+import { goalLambda, LAW, poissonDraw } from './leagueScoreLaw';
+
+export type PlayedLeagueName = 'Premier League' | 'Championship';
+export type PlayedLeagueGoalChoice = 'left' | 'centre' | 'right' | 'fast';
+export type PlayedLeagueChoice = PlayedLeagueGoalChoice;
+type Score = [number, number];
+type Pair = [number, number];
+
+export interface PlayedLeagueAppearance {
+  /** Inclusive entry and exclusive exit. A full match is [1, 91). */
+  onAt: number;
+  offAt: number;
+}
+
+interface PlayedLeagueMember { club: string; strength: number }
+interface PlayedLeaguePlayer {
+  position: string;
+  goalShare: number;
+  assistShare: number;
+  appearances: readonly (PlayedLeagueAppearance | null)[];
+}
+
+export interface PlayedLeagueInput {
+  league: PlayedLeagueName;
+  year: number;
+  club: string;
+  members: readonly PlayedLeagueMember[];
+  seed: number;
+  player: PlayedLeaguePlayer;
+}
+
+export interface PlayedLeagueGoalEvent {
+  minute: number;
+  side: 'home' | 'away';
+  credit?: 'player' | 'assist';
+}
+
+export interface PlayedLeagueRoundRecord {
+  scores: Score[];
+  appearance: PlayedLeagueAppearance | null;
+  goals: PlayedLeagueGoalEvent[];
+}
+
+export interface PlayedLeagueMoment {
+  id: string;
+  round: number;
+  minute: number;
+  opponent: string;
+  home: boolean;
+  score: Score;
+  keeperLean: 'left' | 'right';
+}
+
+export interface PlayedLeagueGoalReceipt extends PlayedLeagueMoment {
+  choice: PlayedLeagueGoalChoice;
+  outcome: 'goal' | 'saved' | 'skipped';
+  finalScore: Score;
+}
+
+export interface PlayedLeagueTiebreak {
+  id: string;
+  clubs: string[];
+  firstPlace: number;
+  lastPlace: number;
+}
+
+interface NeutralMatch {
+  clubs: Pair;
+  score: Score;
+  penalties?: Score;
+  winner: number;
+}
+
+interface TiebreakReceipt {
+  id: string;
+  order: number[];
+  matches: NeutralMatch[];
+}
+
+export interface PlayedLeague extends PlayedLeagueInput {
+  version: 1;
+  edition: string;
+  rounds: PlayedLeagueRoundRecord[];
+  pending?: { id: string; round: number };
+  receipt?: PlayedLeagueGoalReceipt;
+  tiebreaks?: TiebreakReceipt[];
+}
+
+export interface PlayedLeagueStanding {
+  club: string;
+  place: number;
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  goalDifference: number;
+  points: number;
+}
+
+export interface PlayedLeagueFixture {
+  id: string;
+  round: number;
+  home: string;
+  away: string;
+  homeGoals: number | null;
+  awayGoals: number | null;
+  appearance?: PlayedLeagueAppearance | null;
+  goals?: PlayedLeagueGoalEvent[];
+}
+
+export interface PlayedLeagueStats { apps: number; starts: number; goals: number; assists: number; cleanSheets: number }
+
+export interface PlayedLeagueView {
+  league: PlayedLeagueName;
+  year: number;
+  club: string;
+  roundsPlayed: number;
+  totalRounds: number;
+  state: 'playing' | 'goal' | 'tiebreak' | 'finished';
+  table: PlayedLeagueStanding[];
+  rounds: { round: number; matches: PlayedLeagueFixture[] }[];
+  nextOwn: PlayedLeagueFixture | null;
+  pending: PlayedLeagueMoment | null;
+  tiebreak: PlayedLeagueTiebreak | null;
+  receipt: PlayedLeagueGoalReceipt | null;
+  tiebreakResults: { clubs: [string, string]; score: Score; penalties?: Score; winner: string }[];
+  stats: PlayedLeagueStats;
+  ownPlace: number | null;
+  qualifiedPlaces: number;
+  relegationPlaces: number;
+  promotionPlaces: number;
+}
+
+const FORMAT = {
+  'Premier League': { clubs: 20, qualifiedPlaces: 4, relegationPlaces: 3, promotionPlaces: 0, cutoffs: [1, 4, 17] },
+  Championship: { clubs: 24, qualifiedPlaces: 0, relegationPlaces: 3, promotionPlaces: 2, cutoffs: [1, 2, 8, 21] },
+} as const;
+const CHANCE_MINUTE = 82;
+const KEEPS_SHEETS = new Set(['GK', 'CB', 'LB', 'RB']);
+const isInteger = (value: unknown, min: number, max: number): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
+const isLabel = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= 100;
+const isClubLabel = (value: unknown): value is string => isLabel(value) && !Object.prototype.hasOwnProperty.call(Object.prototype, value);
+const isShare = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1;
+const isChoice = (value: unknown): value is PlayedLeagueGoalChoice =>
+  value === 'left' || value === 'centre' || value === 'right' || value === 'fast';
+const roundCount = (league: PlayedLeague) => (league.members.length - 1) * 2;
+const ownSlot = (league: PlayedLeague) => league.members.findIndex(member => member.club === league.club);
+const shortKey = (key: string) => Math.floor(keyedRng(key)() * 0x100000000).toString(36);
+const isScore = (value: unknown, max: number = LAW.cap): value is Score =>
+  Array.isArray(value) && value.length === 2 && isInteger(value[0], 0, max) && isInteger(value[1], 0, max);
+const sameScore = (a: Score, b: Score) => a[0] === b[0] && a[1] === b[1];
+const sameAppearance = (a: PlayedLeagueAppearance | null, b: PlayedLeagueAppearance | null) =>
+  a === null || b === null ? a === b : a.onAt === b.onAt && a.offAt === b.offAt;
+
+function isAppearance(value: unknown): value is PlayedLeagueAppearance | null {
+  if (value === null) return true;
+  if (!value || typeof value !== 'object') return false;
+  const app = value as Partial<PlayedLeagueAppearance>;
+  return isInteger(app.onAt, 1, 90) && isInteger(app.offAt, app.onAt + 1, 91);
+}
+
+function validInput(input: PlayedLeagueInput): boolean {
+  if (!input || (input.league !== 'Premier League' && input.league !== 'Championship') || !isInteger(input.year, 2026, 2200)
+    || !isClubLabel(input.club) || !isInteger(input.seed, 0, 0xffffffff)
+    || !Array.isArray(input.members) || input.members.length !== FORMAT[input.league].clubs) return false;
+  if (Array.from(input.members).some(member => !member || !isClubLabel(member.club) || typeof member.strength !== 'number'
+    || !Number.isFinite(member.strength) || member.strength < 1 || member.strength > 100)) return false;
+  const names = input.members.map(member => clubKeyOf(member.club));
+  if (new Set(names).size !== names.length || !names.includes(clubKeyOf(input.club))) return false;
+  const { player } = input;
+  return !!player && isLabel(player.position) && isShare(player.goalShare) && isShare(player.assistShare)
+    && Array.isArray(player.appearances) && player.appearances.length === (input.members.length - 1) * 2
+    && Array.from(player.appearances).every(isAppearance);
+}
+
+function editionOf(input: PlayedLeagueInput): string {
+  return 'played-league-1-' + shortKey(JSON.stringify([
+    input.league, input.year, input.club, input.seed, input.members.map(m => [m.club, m.strength]),
+    input.player.position, input.player.goalShare, input.player.assistShare,
+    input.player.appearances.map(app => app && [app.onAt, app.offAt]),
+  ]));
+}
+
+export function openPlayedLeague(input: PlayedLeagueInput): PlayedLeague | null {
+  if (!validInput(input)) return null;
+  const opened: PlayedLeagueInput = {
+    league: input.league, year: input.year, seed: input.seed,
+    club: input.members.find(member => clubKeyOf(member.club) === clubKeyOf(input.club))!.club,
+    members: input.members.map(({ club, strength }) => ({ club, strength })),
+    player: { ...input.player, appearances: input.player.appearances.map(app => app && { onAt: app.onAt, offAt: app.offAt }) },
+  };
+  return { version: 1, edition: editionOf(opened), ...opened, rounds: [] };
+}
+
+function roundAt(league: PlayedLeague, round: number, calendar = roundRobinCalendar(league.members.length)): Pair[] {
+  const width = league.members.length / 2;
+  return calendar.slice((round - 1) * width, round * width);
+}
+
+function drawScore(league: PlayedLeague, pair: Pair, rng: () => number, neutral = false, span = 1): Score {
+  const edge = league.members[pair[0]].strength - league.members[pair[1]].strength;
+  return [
+    poissonDraw(goalLambda(edge, neutral ? 0 : LAW.home) * span, rng),
+    poissonDraw(goalLambda(-edge, neutral ? 0 : LAW.away) * span, rng),
+  ];
+}
+
+function drawRound(league: PlayedLeague, round: number, fixtures = roundAt(league, round)): PlayedLeagueRoundRecord {
+  const scores = fixtures.map((pair, index) => drawScore(league, pair, keyedRng(`${league.edition}|week|${round}|${index}`)));
+  const mine = ownSlot(league);
+  const ownIndex = fixtures.findIndex(pair => pair.includes(mine));
+  const ownHome = fixtures[ownIndex][0] === mine;
+  const appearance = league.player.appearances[round - 1];
+  const rng = keyedRng(`${league.edition}|timeline|${round}`);
+  const goals: PlayedLeagueGoalEvent[] = [];
+  const sides = ['home', 'away'] as const;
+  for (const [index, side] of sides.entries()) {
+    for (let i = 0; i < scores[ownIndex][index]; i++) {
+      const minute = 1 + Math.floor(rng() * 90);
+      let credit: PlayedLeagueGoalEvent['credit'];
+      if ((side === 'home') === ownHome && appearance && minute >= appearance.onAt && minute < appearance.offAt) {
+        if (league.player.position !== 'GK' && rng() < league.player.goalShare) credit = 'player';
+        else if (rng() < league.player.assistShare) credit = 'assist';
+      }
+      goals.push({ minute, side, ...(credit ? { credit } : {}) });
+    }
+  }
+  return { scores, appearance: appearance && { ...appearance }, goals: goals.sort((a, b) => a.minute - b.minute) };
+}
+
+function possibleMoment(league: PlayedLeague, round: number, row = drawRound(league, round)): PlayedLeagueMoment | null {
+  if (round < roundCount(league) - 4 || league.player.position === 'GK' || !row.appearance
+    || row.appearance.onAt > CHANCE_MINUTE || row.appearance.offAt <= CHANCE_MINUTE || row.goals.some(g => g.minute >= CHANCE_MINUTE)) return null;
+  const mine = ownSlot(league);
+  const fixtures = roundAt(league, round);
+  const index = fixtures.findIndex(pair => pair.includes(mine));
+  const pair = fixtures[index];
+  const home = pair[0] === mine;
+  const [us, them] = home ? row.scores[index] : [row.scores[index][1], row.scores[index][0]];
+  if (us > them || them - us > 1 || us >= LAW.cap) return null;
+  const id = `${league.edition}-goal-${round}`;
+  return {
+    id, round, minute: CHANCE_MINUTE, opponent: league.members[home ? pair[1] : pair[0]].club, home, score: [us, them],
+    keeperLean: keyedRng(id + '|tendency')() < 0.5 ? 'left' : 'right',
+  };
+}
+
+function resolveMoment(league: PlayedLeague, moment: PlayedLeagueMoment, choice: PlayedLeagueGoalChoice) {
+  const reaction = keyedRng(moment.id + '|keeper')();
+  const dive = reaction < 0.60 ? moment.keeperLean
+    : reaction < 0.78 ? 'centre' : moment.keeperLean === 'left' ? 'right' : 'left';
+  const scored = choice !== 'fast' && keyedRng(moment.id + '|strike')() < (choice === dive ? 0.40 : choice === 'centre' ? 0.65 : 0.85);
+  const row = drawRound(league, moment.round);
+  if (scored) {
+    const index = roundAt(league, moment.round).findIndex(pair => pair.includes(ownSlot(league)));
+    row.scores[index][moment.home ? 0 : 1]++;
+    row.goals.push({ minute: moment.minute, side: moment.home ? 'home' : 'away', credit: 'player' });
+  }
+  const receipt: PlayedLeagueGoalReceipt = {
+    ...moment, choice, outcome: choice === 'fast' ? 'skipped' : scored ? 'goal' : 'saved',
+    finalScore: [moment.score[0] + Number(scored), moment.score[1]],
+  };
+  return { row, receipt };
+}
+
+interface TableLine { slot: number; pts: number; gf: number; ga: number; w: number; d: number; l: number; awayGoals: number }
+interface MatchResult { pair: Pair; score: Score }
+interface TieGroup extends PlayedLeagueTiebreak { slots: number[] }
+
+function blankLine(slot: number): TableLine { return { slot, pts: 0, gf: 0, ga: 0, w: 0, d: 0, l: 0, awayGoals: 0 }; }
+
+function addMatch(table: Map<number, TableLine>, { pair: [home, away], score: [h, a] }: MatchResult) {
+  const host = table.get(home);
+  const visitor = table.get(away);
+  if (!host || !visitor) return;
+  host.gf += h;
+  host.ga += a;
+  visitor.gf += a;
+  visitor.ga += h;
+  visitor.awayGoals += a;
+  if (h === a) {
+    host.pts++;
+    host.d++;
+    visitor.pts++;
+    visitor.d++;
+  } else {
+    const [winner, loser] = h > a ? [host, visitor] : [visitor, host];
+    winner.pts += 3;
+    winner.w++;
+    loser.l++;
+  }
+}
+
+function groupEquals<T>(sorted: T[], compare: (first: T, second: T) => number): T[][] {
+  const groups: T[][] = [];
+  for (const item of sorted) {
+    const last = groups[groups.length - 1];
+    if (last && compare(last[0], item) === 0) last.push(item);
+    else groups.push([item]);
+  }
+  return groups;
+}
+
+function shootout(rng: () => number): Score {
+  const score: Score = [0, 0];
+  for (let kick = 0; kick < 10; kick++) {
+    if (rng() < 0.75) score[kick % 2]++;
+    const homeRemaining = 5 - Math.ceil((kick + 1) / 2);
+    const awayRemaining = 5 - Math.floor((kick + 1) / 2);
+    if (score[0] - score[1] > awayRemaining || score[1] - score[0] > homeRemaining) return score;
+  }
+  for (let pair = 0; score[0] === score[1]; pair++) {
+    if (pair === 24) {
+      score[rng() < 0.5 ? 0 : 1]++;
+      break;
+    }
+    if (rng() < 0.75) score[0]++;
+    if (rng() < 0.75) score[1]++;
+  }
+  return score;
+}
+
+function neutralMatch(league: PlayedLeague, id: string, pair: Pair): NeutralMatch {
+  const rng = keyedRng(`${id}|${pair[0]}|${pair[1]}`);
+  const score = drawScore(league, pair, rng, true);
+  if (score[0] === score[1]) {
+    const extra = drawScore(league, pair, rng, true, 1 / 3);
+    score[0] += extra[0];
+    score[1] += extra[1];
+  }
+  const penalties = score[0] === score[1] ? shootout(rng) : undefined;
+  const decision = penalties ?? score;
+  return { clubs: pair, score, ...(penalties ? { penalties } : {}), winner: pair[decision[0] > decision[1] ? 0 : 1] };
+}
+
+function playNeutralTiebreak(league: PlayedLeague, group: TieGroup): TiebreakReceipt {
+  const rng = keyedRng(group.id + '|draw');
+  const draw = group.slots.map(slot => ({ slot, seed: rng() })).sort((a, b) => a.seed - b.seed).map(({ slot }) => slot);
+  const order = [draw[0]];
+  const matches: NeutralMatch[] = [];
+  // The neutral draw also supports a rare unresolved group of more than two clubs.
+  for (const challenger of draw.slice(1)) {
+    let position = 0;
+    for (; position < order.length; position++) {
+      const result = neutralMatch(league, group.id, [challenger, order[position]]);
+      matches.push(result);
+      if (result.winner === challenger) break;
+    }
+    order.splice(position, 0, challenger);
+  }
+  return { id: group.id, order, matches };
+}
+
+function rankLeague(league: PlayedLeague) {
+  const calendar = roundRobinCalendar(league.members.length);
+  const finished = league.rounds.length === roundCount(league);
+  const format = FORMAT[league.league];
+  const matches = league.rounds.flatMap((row, index) => roundAt(league, index + 1, calendar).map((pair, match) => ({ pair, score: row.scores[match] })));
+  const table = new Map(league.members.map((_, slot) => [slot, blankLine(slot)]));
+  for (const match of matches) addMatch(table, match);
+  const groups = groupEquals([...table.values()].sort(tableOrder), tableOrder);
+  const ties: TieGroup[] = [];
+  const standings: PlayedLeagueStanding[] = [];
+  const addRows = (separated: TableLine[], place: number) => {
+    for (const line of separated) {
+      standings.push({
+        club: league.members[line.slot].club, place, played: line.w + line.d + line.l, wins: line.w, draws: line.d, losses: line.l,
+        goalsFor: line.gf, goalsAgainst: line.ga, goalDifference: line.gf - line.ga, points: line.pts,
+      });
+    }
+  };
+  const isMaterial = (offset: number, length: number) => format.cutoffs.some(cutoff => offset < cutoff && cutoff < offset + length);
+  for (const group of groups) {
+    const offset = standings.length;
+    const relevant = isMaterial(offset, group.length);
+    if (group.length < 2 || !finished || (!relevant && league.league === 'Premier League')) {
+      addRows(group, offset + 1);
+      continue;
+    }
+    const h2h = new Map(group.map(line => [line.slot, blankLine(line.slot)]));
+    for (const match of matches) addMatch(h2h, match);
+    const compare = (a: TableLine, b: TableLine) => {
+      const first = h2h.get(a.slot)!;
+      const second = h2h.get(b.slot)!;
+      return league.league === 'Premier League' ? second.pts - first.pts || second.awayGoals - first.awayGoals
+        : tableOrder(first, second) || b.w - a.w || b.awayGoals - a.awayGoals;
+    };
+    for (const stillLevel of groupEquals(group.sort(compare), compare)) {
+      const start = standings.length;
+      if (!isMaterial(start, stillLevel.length)) {
+        addRows(stillLevel, start + 1);
+        continue;
+      }
+      const slots = stillLevel.map(line => line.slot).sort((a, b) => a - b);
+      const id = `${league.edition}-neutral-${start + 1}-${slots.join('-')}`;
+      ties.push({ id, slots, clubs: slots.map(slot => league.members[slot].club), firstPlace: start + 1, lastPlace: start + slots.length });
+      const decided = league.tiebreaks?.find(receipt => receipt.id === id);
+      if (!decided) addRows(stillLevel, start + 1);
+      else decided.order.forEach((slot, position) => addRows([table.get(slot)!], start + position + 1));
+    }
+  }
+  return { standings, ties };
+}
+
+function ownFixture(league: PlayedLeague, round: number, calendar?: Pair[]) {
+  const slot = ownSlot(league);
+  const fixtures = roundAt(league, round, calendar);
+  const index = fixtures.findIndex(pair => pair.includes(slot));
+  return { index, home: fixtures[index][0] === slot };
+}
+
+function validRound(league: PlayedLeague, row: PlayedLeagueRoundRecord, round: number, calendar: Pair[]): boolean {
+  if (!row || !Array.isArray(row.scores) || row.scores.length !== league.members.length / 2
+    || !Array.from(row.scores).every(score => isScore(score)) || !isAppearance(row.appearance)
+    || !sameAppearance(row.appearance, league.player.appearances[round - 1]) || !Array.isArray(row.goals)) return false;
+  const own = ownFixture(league, round, calendar);
+  const score = row.scores[own.index];
+  if (row.goals.length !== score[0] + score[1]) return false;
+  const counted: Score = [0, 0];
+  let priorMinute = 0;
+  for (const event of row.goals) {
+    if (!event || !isInteger(event.minute, Math.max(1, priorMinute), 90) || (event.side !== 'home' && event.side !== 'away')) return false;
+    if (event.credit !== undefined) {
+      if ((event.credit !== 'player' && event.credit !== 'assist') || (event.side === 'home') !== own.home
+        || !row.appearance || event.minute < row.appearance.onAt || event.minute >= row.appearance.offAt
+        || (event.credit === 'player' && league.player.position === 'GK')) return false;
+    }
+    priorMinute = event.minute;
+    counted[event.side === 'home' ? 0 : 1]++;
+  }
+  return sameScore(score, counted);
+}
+
+function validGoalReceipt(league: PlayedLeague, receipt: PlayedLeagueGoalReceipt, calendar: Pair[]): boolean {
+  if (!isInteger(receipt.round, 1, league.rounds.length) || !isChoice(receipt.choice)
+    || !isScore(receipt.score) || !isScore(receipt.finalScore)) return false;
+  const moment = possibleMoment(league, receipt.round);
+  if (!moment || receipt.id !== moment.id || receipt.minute !== moment.minute || receipt.opponent !== moment.opponent
+    || receipt.home !== moment.home || receipt.keeperLean !== moment.keeperLean || !sameScore(receipt.score, moment.score)) return false;
+  const expected = resolveMoment(league, moment, receipt.choice);
+  const stored = league.rounds[receipt.round - 1];
+  const own = ownFixture(league, receipt.round, calendar);
+  return receipt.outcome === expected.receipt.outcome && sameScore(receipt.finalScore, expected.receipt.finalScore)
+    && sameScore(stored.scores[own.index], expected.row.scores[own.index]) && stored.goals.length === expected.row.goals.length
+    && stored.goals.every((goal, index) => {
+      const match = expected.row.goals[index];
+      return goal.minute === match.minute && goal.side === match.side && goal.credit === match.credit;
+    });
+}
+
+function validTiebreak(held: TiebreakReceipt, expected: TiebreakReceipt): boolean {
+  return !!held && held.id === expected.id && Array.isArray(held.order) && held.order.length === expected.order.length
+    && Array.from(held.order).every((slot, index) => slot === expected.order[index])
+    && Array.isArray(held.matches) && held.matches.length === expected.matches.length
+    && Array.from(held.matches).every((match, index) => {
+      const result = expected.matches[index];
+      return !!match && isScore(match.clubs, 23) && sameScore(match.clubs, result.clubs) && match.winner === result.winner
+        && isScore(match.score, 2 * LAW.cap) && sameScore(match.score, result.score)
+        && (result.penalties ? isScore(match.penalties, 30) && sameScore(match.penalties, result.penalties) : match.penalties === undefined);
+    });
+}
+
+export function readPlayedLeague(raw: unknown): PlayedLeague | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const league = raw as PlayedLeague;
+  if (league.version !== 1 || !validInput(league) || ownSlot(league) < 0 || league.edition !== editionOf(league)
+    || !Array.isArray(league.rounds) || league.rounds.length > roundCount(league)) return null;
+  const calendar = roundRobinCalendar(league.members.length);
+  if (!Array.from(league.rounds).every((row, index) => validRound(league, row, index + 1, calendar))) return null;
+  if (league.pending !== undefined) {
+    const { pending } = league;
+    if (!pending || league.receipt !== undefined || pending.round !== league.rounds.length + 1 || pending.round > roundCount(league)
+      || typeof pending.id !== 'string' || possibleMoment(league, pending.round)?.id !== pending.id) return null;
+  }
+  if (league.receipt !== undefined && (!league.receipt || !validGoalReceipt(league, league.receipt, calendar))) return null;
+  // A held late chance must be the first one earned, and no committed week may silently pass it.
+  const recordedChanceRound = league.pending?.round ?? league.receipt?.round;
+  const mustBeClearThrough = recordedChanceRound === undefined ? league.rounds.length : recordedChanceRound - 1;
+  for (let round = roundCount(league) - 4; round <= mustBeClearThrough; round++) {
+    if (possibleMoment(league, round)) return null;
+  }
+  if (league.tiebreaks !== undefined) {
+    if (!Array.isArray(league.tiebreaks) || league.rounds.length !== roundCount(league)) return null;
+    const { ties } = rankLeague({ ...league, tiebreaks: undefined });
+    if (league.tiebreaks.length > ties.length || !Array.from(league.tiebreaks).every((match, index) =>
+      validTiebreak(match, playNeutralTiebreak(league, ties[index])))) return null;
+  }
+  return league;
+}
+
+export function advancePlayedLeague(ledger: PlayedLeague): PlayedLeague {
+  const league = readPlayedLeague(ledger);
+  if (!league || league.pending || league.rounds.length >= roundCount(league)) return ledger;
+  const round = league.rounds.length + 1;
+  const row = drawRound(league, round);
+  const moment = league.receipt ? null : possibleMoment(league, round, row);
+  return moment ? { ...league, pending: { id: moment.id, round } } : { ...league, rounds: [...league.rounds, row] };
+}
+
+export function resolvePlayedLeagueGoal(ledger: PlayedLeague, id: string, choice: PlayedLeagueGoalChoice): PlayedLeague {
+  const league = readPlayedLeague(ledger);
+  if (!league?.pending || league.pending.id !== id || !isChoice(choice)) return ledger;
+  const moment = possibleMoment(league, league.pending.round);
+  if (!moment) return ledger;
+  const { row, receipt } = resolveMoment(league, moment, choice);
+  const { pending: _pending, ...settled } = league;
+  return { ...settled, rounds: [...league.rounds, row], receipt };
+}
+
+export function settlePlayedLeagueTiebreak(ledger: PlayedLeague, id: string): PlayedLeague {
+  const league = readPlayedLeague(ledger);
+  if (!league || league.rounds.length !== roundCount(league)) return ledger;
+  const settled = league.tiebreaks ?? [];
+  const next = rankLeague(league).ties[settled.length];
+  if (!next || next.id !== id) return ledger;
+  return { ...league, tiebreaks: [...settled, playNeutralTiebreak(league, next)] };
+}
+
+function fixturesOf(league: PlayedLeague) {
+  const calendar = roundRobinCalendar(league.members.length);
+  const mine = ownSlot(league);
+  return Array.from({ length: roundCount(league) }, (_, index) => {
+    const round = index + 1;
+    const held = league.rounds[index];
+    const matches = roundAt(league, round, calendar).map(([home, away], match): PlayedLeagueFixture => ({
+      id: `${league.edition}-week-${round}-${match}`, round, home: league.members[home].club, away: league.members[away].club,
+      homeGoals: held?.scores[match][0] ?? null, awayGoals: held?.scores[match][1] ?? null,
+      ...(held && (home === mine || away === mine) ? { appearance: held.appearance, goals: held.goals } : {}),
+    }));
+    return { round, matches };
+  });
+}
+
+function leagueStats(league: PlayedLeague): PlayedLeagueStats {
+  const totals = { apps: 0, starts: 0, goals: 0, assists: 0, cleanSheets: 0 };
+  const calendar = roundRobinCalendar(league.members.length);
+  league.rounds.forEach((row, index) => {
+    const { appearance } = row;
+    if (!appearance) return;
+    totals.apps++;
+    if (appearance.onAt === 1) totals.starts++;
+    if (KEEPS_SHEETS.has(league.player.position) && appearance.offAt - appearance.onAt >= 60) {
+      const { home } = ownFixture(league, index + 1, calendar);
+      const conceded = row.goals.some(goal => (goal.side === 'home') !== home
+        && goal.minute >= appearance.onAt && goal.minute < appearance.offAt);
+      if (!conceded) totals.cleanSheets++;
+    }
+    for (const goal of row.goals) {
+      if (goal.credit === 'player') totals.goals++;
+      if (goal.credit === 'assist') totals.assists++;
+    }
+  });
+  return totals;
+}
+
+export function playedLeagueOwnResults(ledger: PlayedLeague): PlayedLeagueFixture[] {
+  const league = readPlayedLeague(ledger);
+  return league ? fixturesOf(league).slice(0, league.rounds.length).map(({ matches }) =>
+    matches.find(match => match.home === league.club || match.away === league.club)!) : [];
+}
+
+export function playedLeagueStandings(ledger: PlayedLeague): PlayedLeagueStanding[] {
+  const league = readPlayedLeague(ledger);
+  return league ? rankLeague(league).standings : [];
+}
+
+export function playedLeagueStats(ledger: PlayedLeague): PlayedLeagueStats | null {
+  const league = readPlayedLeague(ledger);
+  return league ? leagueStats(league) : null;
+}
+
+export function playedLeagueFinalOrder(ledger: PlayedLeague): string[] | null {
+  const league = readPlayedLeague(ledger);
+  if (!league || league.rounds.length !== roundCount(league)) return null;
+  const { standings, ties } = rankLeague(league);
+  return ties.length === (league.tiebreaks?.length ?? 0) ? standings.map(row => row.club) : null;
+}
+
+export function playedLeagueView(ledger: PlayedLeague): PlayedLeagueView | null {
+  const league = readPlayedLeague(ledger);
+  if (!league) return null;
+  const { standings: table, ties } = rankLeague(league);
+  const rounds = fixturesOf(league);
+  const roundsPlayed = league.rounds.length;
+  const totalRounds = roundCount(league);
+  const { qualifiedPlaces, relegationPlaces, promotionPlaces } = FORMAT[league.league];
+  const pending = league.pending ? possibleMoment(league, league.pending.round) : null;
+  const heldTiebreak = ties[league.tiebreaks?.length ?? 0];
+  const tiebreak = heldTiebreak ? { id: heldTiebreak.id, clubs: heldTiebreak.clubs, firstPlace: heldTiebreak.firstPlace, lastPlace: heldTiebreak.lastPlace } : null;
+  const tiebreakResults = league.tiebreaks?.flatMap(receipt => receipt.matches.map(({ clubs, score, penalties, winner }) => ({
+    clubs: clubs.map(slot => league.members[slot].club) as [string, string], score, penalties, winner: league.members[winner].club,
+  }))) ?? [];
+  return {
+    league: league.league, year: league.year, club: league.club, totalRounds, roundsPlayed,
+    state: pending ? 'goal' : tiebreak ? 'tiebreak' : roundsPlayed === totalRounds ? 'finished' : 'playing',
+    table, rounds, nextOwn: rounds[roundsPlayed]?.matches.find(match => match.home === league.club || match.away === league.club) ?? null,
+    pending, tiebreak, tiebreakResults, receipt: league.receipt ?? null, stats: leagueStats(league),
+    ownPlace: roundsPlayed ? table.find(row => row.club === league.club)!.place : null,
+    qualifiedPlaces, relegationPlaces, promotionPlaces,
+  };
+}

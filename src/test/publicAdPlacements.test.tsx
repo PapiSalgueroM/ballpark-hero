@@ -106,6 +106,8 @@ it.each([
   ['data-soccer-shield-kick', 'ready'],
   ['data-soccer-continental-final', 'ready'],
   ['data-soccer-continental-final', 'unavailable'],
+  ['data-soccer-played-league', 'goal'],
+  ['data-soccer-played-league', 'unavailable'],
 ])('holds Soccer Career ads for %s=%s and removes the slot if the decision opens during play', async (marker, state) => {
   history.replaceState({}, '', '/soccer-career');
   publicAdCanonical();

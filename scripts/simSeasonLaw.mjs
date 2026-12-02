@@ -1,7 +1,7 @@
 /**
  * Round 1045: one scoring law (DESIGN 1045 section 9.4).
  *
- * src/lib/season/law.ts restates Club Manager's scoring law so the Season
+ * src/lib/leagueScoreLaw.ts restates Club Manager's scoring law so the Season
  * Centre never pulls clubManager.ts into /soccer-career. A restatement is a
  * copy, and a copy drifts, so this harness holds the two together:
  *
@@ -9,15 +9,15 @@
  *     (a guard reads code, never prose), must still score with
  *     clamp(1.25 + edge * 0.055 + boost, 0.12, 4.2) in simScore, cap its
  *     Poisson at 7, and give simAiMatch's home and away sides 0.2 and -0.08.
- *     law.ts's LAW must carry the same seven numbers.
+ *     The shared LAW must carry the same seven numbers.
  *  2. Behaviour. clubManager.ts's own `poisson` body (cut from the file,
- *     Math.random swapped for a counted generator) and law.ts's poissonDraw
+ *     Math.random swapped for a counted generator) and the shared poissonDraw
  *     (bundled from the file) are fed the same stream over 10,000 lambdas
  *     spread over the law's whole range: the same goals, the same number of
  *     draws, every time. goalLambda against the clamp formula over 2,000
  *     edges and both venues: equal to 1e-12.
  *
- * Control SEASON_LAW_CONTROL=perpoint rewrites 0.055 in law.ts as it is
+ * Control SEASON_LAW_CONTROL=perpoint rewrites 0.055 in leagueScoreLaw.ts as it is
  * bundled (the file on disk is never written; the control refuses to run if
  * the needle is missing) and must turn sections 1 and 2 red.
  *
@@ -57,11 +57,11 @@ function stripCode(src) {
 }
 
 const cmSrc = stripCode(fs.readFileSync(path.join(ROOT, 'src/lib/clubManager.ts'), 'utf8'));
-let lawSrc = fs.readFileSync(path.join(ROOT, 'src/lib/season/law.ts'), 'utf8');
+let lawSrc = fs.readFileSync(path.join(ROOT, 'src/lib/leagueScoreLaw.ts'), 'utf8');
 if (CONTROL === 'perpoint') {
-  if (!lawSrc.includes('perPoint: 0.055,')) throw new Error('control refused: law.ts has no "perPoint: 0.055,"');
+  if (!lawSrc.includes('perPoint: 0.055,')) throw new Error('control refused: leagueScoreLaw.ts has no "perPoint: 0.055,"');
   lawSrc = lawSrc.replace('perPoint: 0.055,', 'perPoint: 0.056,');
-  console.log('CONTROL perpoint: law.ts perPoint rewritten to 0.056 in the bundle only');
+  console.log('CONTROL perpoint: leagueScoreLaw.ts perPoint rewritten to 0.056 in the bundle only');
 }
 const lawCode = stripCode(lawSrc);
 
@@ -89,8 +89,8 @@ for (const k of ['base', 'perPoint', 'min', 'max', 'cap', 'home', 'away']) {
   lawNums[k] = m ? Number(m[1]) : NaN;
 }
 const want = { base: 1.25, perPoint: 0.055, min: 0.12, max: 4.2, cap: 7, home: 0.2, away: -0.08 };
-for (const [k, v] of Object.entries(want)) check(lawNums[k] === v, `law.ts LAW.${k} is ${v} (read ${lawNums[k]})`);
-check(!/\bimport\b/.test(lawCode), 'law.ts imports nothing');
+for (const [k, v] of Object.entries(want)) check(lawNums[k] === v, `leagueScoreLaw.ts LAW.${k} is ${v} (read ${lawNums[k]})`);
+check(!/\bimport\b/.test(lawCode), 'leagueScoreLaw.ts imports nothing');
 
 /* ─── 2. Behaviour ─── */
 const built = esbuild.transformSync(lawSrc, { loader: 'ts', format: 'cjs' }).code;

@@ -4,6 +4,10 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 2, 2026. Play a full Premier League season in Soccer Career
+
+SC-21 adds an optional senior Premier League season from 2026 onward. A career can prefer the mode at creation or open it later from an eligible club. The game saves 38 matchdays, 380 results and exact appearances and goal events for the player's club. Play one matchday or play to the next decision. An eligible late chance can change the real fixture, the player's totals, the final table, the clubs relegated and access to the next Champions League through the four modeled league places. A saved Champions League holder can also qualify. The recorded table and fixtures stay available under Season replays. The completed career stays in personal records. The Championship remains a simulated destination until its own playable promotion and tiebreak rules are ready. [Soccer Career](https://douknowball.com/soccer-career) [Premier League material tiebreaks](https://www.premierleague.com/en/news/4657245/202526-premier-league-relegation-faq)
+
 ## December 2, 2026. Call a Champions League final kick
 
 SC-21 extends the optional watched season to a genuine single-leg Champions League final. Arm Play for the final in an eligible season, then take the club's modeled fifth kick after a tied final or let the simulator resolve it. The saved score feeds the season review, competition replay and trophy cabinet. Reload offers the same decision and a second tab cannot settle it twice. The full interactive league calendar, standings, qualification and relegation remain open. [Soccer Career](https://douknowball.com/soccer-career)
