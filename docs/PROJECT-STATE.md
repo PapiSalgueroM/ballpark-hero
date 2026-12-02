@@ -1,3 +1,24 @@
+### December 2, 2026. Tactical Cup, quick starts and practice resumes are public
+
+Release [#1211](https://github.com/PapiSalgueroM/ballpark-hero/pull/1211) merged at `8fca8b66f` and published as deployment `f6a06327-8fa7-4713-81ae-2cde58f510f3`. The served entry was `index-CEU6zflI.js`, SHA256 `8430d3469b4c9ddac919d795b2b8f5671430c5ee3815fe1c7b6f93bc9d490231`.
+
+- The four original release modes passed 15 native profiles. Eight Soccer Career defending fixtures, the fresh eleven-player draft and four matched Tactical Cups also passed. The prepared eleven earned nine points and the same eleven holding shape earned three. All six Tennis and NASCAR journeys restored the old rounds and their known hint history. Two Dart Draft profiles made two normal picks each and reached their third throw.
+- NBA Starting 5 revealed the stat in 1,204 and 1,219 ms. The team wheel took 1,008 ms on both widths. Both guests drafted a real eligible player. College Basketball Grid reached the same English Daily board in 818 and 2,392 ms on mobile and 889 ms on desktop, with one school read each. The legacy mobile load took 10,545 ms and 44 reads. A Czech browser reopened the actual older save in 946 ms, and the repair path recovered after a partial or failed data response.
+- Home restored all 14 practice modes on two widths, kept the save bytes and reopened one interactive dialog in four first-entry cases. The 26 eligible journeys emitted exactly one page view per game, Home and return navigation. Both refused journeys emitted zero. The separate browser running Google's actual tag observed the same three page views and no event from a sealed pick. Six regional or preference veto controls emitted zero collection requests. Thirty simulated Home ad fills left at least 154.78 px beside Continue playing.
+- A signed Search Console inspection reported Build Your XI and What's New indexed. The raw crawler read all 176 sitemap URLs and five aliases on the same entry. All responses passed the crawl checks, including canonicals and index directives. IndexNow accepted the three changed guide URLs with HTTP 200. IndexNow acceptance queues discovery.
+
+### December 2, 2026. Soccer Conquest frontier training
+
+Frontier gives each campaign two sessions across up to three away games. Spending the second on the same fixture yields a smaller gain. The pre-match card shows the odds the resolver uses. The receipt keeps the odds and lists who won each region at the time and who holds it now. The same draw can compare a different spending plan.
+
+Across 2,304 matched campaigns per plan, no training won 540, spending both early won 616 and splitting them won 612. Spending both early won 24 draws that splitting lost. Splitting won 20 that spending both early lost. In phone and desktop replays using the same pinned build, two sessions lifted Aston Villa's Bournemouth win chance from 48% to 55%. The trained side won 4 to 1 and took two regions. The untrained side lost on penalties and gave up three regions. Both outcomes restored after reload and the Classic save stayed intact. [Soccer Conquest changes](https://github.com/PapiSalgueroM/ballpark-hero/pull/1213)
+
+### December 2, 2026. NHL winger penalty-kill audition
+
+NHL My Career has a three-shift audition in Plan your season, under Tactical approach. Two practice clears unlock a choice of season coverage for signed left and right wingers. Each assigned shift uses one attacking opportunity. The season review keeps the unit, coverage, clears, shifts and goals against. At least 12 shifts with a 75% clear rate earn first-unit priority and a salary increase on a same-club offer the following season.
+
+The new sim compares complete ordinary careers, season lines and random draw counts with the pre-feature engine across 80 cases. Another 128 paired seasons cover actual games lost to injury, modern and short slates, fourth-line and starting roles, both season coverages and the cost in scoring. It checks the stint after a trade, both incumbent contract paths, signing, historical saves and malformed receipts. Run `node scripts/simNhlPenaltyKill.mjs`. The ice, role and pay controls each remove a real consequence and must fail independently.
+
 ### December 2, 2026. Dart Draft keyboard aim
 
 The aim button takes focus when a player chooses a position. Space or Enter locks each axis, then focus moves to the landing result. The page leaves Space available for scrolling or other controls outside the aim. The sweeping line now folds back onto the board after long frames, including when a browser pauses animation in another tab.

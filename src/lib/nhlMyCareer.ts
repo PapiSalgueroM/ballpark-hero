@@ -14,6 +14,7 @@ import { NHL_PLAYOFF_FORMAT } from '@/data/usSeasonLedgerNhl';
 import { isShootoutStance, playGoalieShootouts, type NhlShootoutResult } from '@/lib/nhlShootout';
 import { earnedDrawTrust, NHL_DRAW_CAMP_EDGE, NHL_DRAW_ICE_COST, playDefensiveDraws, type NhlDefensiveDraws } from './nhlDefensiveDraws';
 import { nhlCheckingForward, NHL_CHECKING_SERIES_POINTS, NHL_CHECKING_SCORING_COST, NHL_SHUTDOWN_BERTH_POINTS, NHL_SHUTDOWN_OFFENSIVE_COST, type ProgrammePreparation } from './usCareerProgramme';
+import { bookedKill, earnedKillRole, isKillWinger, killRetentionSalary, playKillShifts, retainedKillRole, type KillLine } from './nhlPenaltyKill';
 import { seasonSwing, swingNote, playoffDepthOf, playoffGames, clutchSwing, clutchNote } from './careerVariance';
 import { nhlSeasonScore, wonAward } from './careerAwards';
 import { US_ENGINE_SEASON, seasonLength, toSlate, fullSeasonOf } from './usSeasonShape';
@@ -134,6 +135,7 @@ export interface NhlSeasonLine {
   /** Planned starts on the actual slate before any injury, when the goalie shared the crease. */
   tandemStarts?: number;
   defensiveDraws?: NhlDefensiveDraws;
+  penaltyKill?: KillLine;
   shootout?: NhlShootoutResult;
   /** Round 103: the run to the Cup, or the four games that ended it. */
   poGames?: number; poGoals?: number; poAssists?: number; poPoints?: number;
@@ -539,6 +541,12 @@ export function simNhlSeason(
   const usualOdds = Math.max(0.05, Math.min(0.9, (strength - 66) / 28));
   let playoffOdds = usualOdds;
   let offensiveIceShare = iceShare;
+  const plan = programme?.plan;
+  const gamesPlayed = cut(fullGames);
+  const penaltyKill = plan?.sport === 'nhl' && plan.tactics === 'penalty-kill' && plan.team === c.team && plan.year === c.year
+    && isKillWinger(c.pos) && c.contractYears > 0 && !c.retired && !c.suspendedSeasons && bookedKill(c, plan.penaltyKill)
+    ? playKillShifts(c, plan.penaltyKill, gamesPlayed, form) : undefined;
+  if (penaltyKill) offensiveIceShare *= 1 - penaltyKill.shifts / (5 * gamesPlayed);
   const zoneDraws = c.pos === 'C' && programme?.plan.sport === 'nhl' && programme.plan.tactics === 'zone-draws';
   if (zoneDraws) offensiveIceShare *= 1 - NHL_DRAW_ICE_COST / 100;
   if (c.pos === 'D' && programme?.plan.sport === 'nhl' && programme.plan.tactics === 'defend') {
@@ -563,7 +571,10 @@ export function simNhlSeason(
   if (slate !== US_ENGINE_SEASON.nhl) full.slate = slate;
   Object.assign(full, nhlStatLineFor({ form, pos: c.pos, scoringMult: c.archetype.scoringMult, games: fullGames, iceShare: offensiveIceShare }, rng));
   const line = nhlLineOnSlate(full, work);
-  const plan = programme?.plan;
+  if (penaltyKill) {
+    line.penaltyKill = penaltyKill;
+    notes.push(`Penalty kill, ${penaltyKill.unit} unit. ${penaltyKill.clears} clears and ${penaltyKill.goalsAgainst} goals against in ${penaltyKill.shifts} shifts. ${earnedKillRole(line) ? 'You earned first-unit priority and a raise on your next offer from this club next season.' : 'Your next audition is for the second unit.'}`);
+  }
   if (c.pos === 'G' && c.contractYears > 0 && !c.retired && !(c.suspendedSeasons ?? 0)
     && plan?.sport === 'nhl' && plan.year === c.year && plan.team === c.team && isShootoutStance(plan.tactics)
     && line.games >= 6 && line.wins !== undefined && line.wins <= line.games) {
@@ -937,7 +948,7 @@ export function nhlProgress(c: NhlCareerState, rng: () => number, seasonRating?:
    the event deck; the board now guarantees this screen before any season
    starts with no deal. */
 export function buildNhlFaWindow(c: NhlCareerState, incumbentQuality: number, rng: () => number = Math.random): FaWindow {
-  return buildFaWindow({
+  const window = buildFaWindow({
     sport: 'nhl',
     currentTeam: c.team,
     pool: nhlEraTeamIds(c.eraId).map(id => ({ id, label: nhlTeamLabelOf(id, c.eraId) })),
@@ -951,6 +962,12 @@ export function buildNhlFaWindow(c: NhlCareerState, incumbentQuality: number, rn
     incumbentQuality,
     rng,
   });
+  const incumbent = retainedKillRole(c) && window.offers.find(offer => offer.incumbent);
+  if (incumbent) {
+    incumbent.salary = killRetentionSalary(incumbent.salary);
+    incumbent.pitch += ' Your penalty-kill results earned a raise on this offer.';
+  }
+  return window;
 }
 
 export function nhlFaPushArgs(c: NhlCareerState, rng: () => number = Math.random): FaPushArgs {
@@ -961,7 +978,7 @@ export function nhlFaPushArgs(c: NhlCareerState, rng: () => number = Math.random
    agency. Same wrapper shape as the window above: this file owns the
    sport's numbers, usCareerExtension.ts owns the rules. */
 export function buildNhlExtension(c: NhlCareerState, rng: () => number = Math.random): ExtensionTalk {
-  return buildExtension({
+  const talk = buildExtension({
     sport: 'nhl',
     team: c.team,
     label: nhlTeamLabelOf(c.team, c.eraId),
@@ -973,6 +990,11 @@ export function buildNhlExtension(c: NhlCareerState, rng: () => number = Math.ra
     cliffAge: (NHL_POS_PROFILE[c.pos] ?? NHL_POS_PROFILE.C).cliff,
     rng,
   });
+  if (talk.offer && retainedKillRole(c)) {
+    talk.offer.salary = killRetentionSalary(talk.offer.salary);
+    talk.offer.line += ' Your penalty-kill results earned a raise on this offer.';
+  }
+  return talk;
 }
 
 export function nhlExtPushArgs(c: NhlCareerState, rng: () => number = Math.random): ExtPushArgs {

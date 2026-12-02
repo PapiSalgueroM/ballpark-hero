@@ -1,5 +1,13 @@
 # Expansion implementation ledger
 
+## December 2, 2026. Soccer Conquest frontier training, CQ-02, CQ-03 and CQ-05
+
+Frontier applies the masterplan's limited preparation budget to Soccer Conquest. Two sessions lift the real pre-match win probability for the chosen opponent, with less extra benefit when both are used together. Preserving a session enables a later push if the campaign survives. Match receipts show preparation actually used and the regions won. Classic keeps its fixed match predictions and scoring. The paired campaign and native results are in Project State. [Change and tests](https://github.com/PapiSalgueroM/ballpark-hero/pull/1213)
+
+## December 2, 2026. NHL special teams, NHL-07
+
+Signed wingers can audition for a penalty-kill unit, read three simulated practice shifts and choose which lane to cover in games. The club assigns shifts on games actually played. Each recorded shift costs one of five attacking turns in that game. The season review records clean exits and goals against. The same team uses the prior season's clear rate and number of shifts for first-unit priority and its next extension or re-signing offer. A trade resets that priority. The power-play portion of NHL-07 remains open.
+
 ## December 2, 2026. Home resumes for Confidence and Scout’s Shortlist
 
 Continue playing can reopen an unfinished match on any of the ten Higher or Lower pages or a scouting case on any of the four career quizzes. The card shows the sport, mode and matchup or case number. A saved boost, answer, clue purchase or case decision makes a run eligible. The last reveal remains available until its final report opens. The browser reads its own save when the player follows the existing game link.

@@ -5,12 +5,14 @@ import { NHL_DRAW_ASSIGNMENT, NHL_DRAW_CAMP_EDGE, NHL_DRAW_CAMP_MINIMUM, NHL_DRA
 import { nbaLateClockOptions, type LateClockRead, type LateClockResult } from './nbaLateClock';
 import { isShootoutStance, nhlShootoutOptions, NHL_SHOOTOUT_STANCES, type ShootoutStance, type NhlShootoutResult } from '@/lib/nhlShootout';
 import { CHANGEUP_LABEL, CHANGEUP_REPS, changeupExperience, type MlbChangeupLine } from './mlbChangeup';
+import { bookedKill, isKillWinger, KILL_LABEL, type KillBooking, type KillLine } from './nhlPenaltyKill';
 
 export type ProgrammeSection = 'workload' | 'tactics' | 'expectation' | 'partnership' | 'bonus' | 'reinvention';
-export type ProgrammeChoice = 'normal' | 'push' | 'recover' | 'attack' | 'support' | 'defend' | 'third-down-rush' | 'inside' | 'playoff-minutes' | 'second-unit' | 'spot-starts' | 'extra-relief' | 'two-strike-changeup' | 'playoff-checking' | 'zone-draws' | 'steady' | 'stretch' | 'alternate' | 'build' | 'maintain' | LateClockRead | ShootoutStance;
+export type ProgrammeChoice = 'normal' | 'push' | 'recover' | 'attack' | 'support' | 'defend' | 'third-down-rush' | 'inside' | 'playoff-minutes' | 'second-unit' | 'spot-starts' | 'extra-relief' | 'two-strike-changeup' | 'playoff-checking' | 'zone-draws' | 'penalty-kill' | 'steady' | 'stretch' | 'alternate' | 'build' | 'maintain' | LateClockRead | ShootoutStance;
 export interface ProgrammeChoices {
   workload: 'normal' | 'push' | 'recover';
-  tactics: 'normal' | 'attack' | 'support' | 'defend' | 'third-down-rush' | 'inside' | 'playoff-minutes' | 'second-unit' | 'spot-starts' | 'extra-relief' | 'two-strike-changeup' | 'playoff-checking' | 'zone-draws' | LateClockRead | ShootoutStance;
+  tactics: 'normal' | 'attack' | 'support' | 'defend' | 'third-down-rush' | 'inside' | 'playoff-minutes' | 'second-unit' | 'spot-starts' | 'extra-relief' | 'two-strike-changeup' | 'playoff-checking' | 'zone-draws' | 'penalty-kill' | LateClockRead | ShootoutStance;
+  penaltyKill?: KillBooking;
   expectation: 'normal' | 'steady' | 'stretch';
   partnership: 'normal' | 'build';
   bonus: 'normal' | 'steady' | 'stretch' | 'alternate';
@@ -180,6 +182,7 @@ function validPlan(c: UsCareerCore, sport: UsSport, plan: UsCareerProgramme): bo
       if (key === 'tactics' && plan.tactics === 'spot-starts') return sport === 'mlb' && c.pos === 'SP';
       if (key === 'tactics' && plan.tactics === 'playoff-checking') return sport === 'nhl' && nhlCheckingForward(c.pos);
       if (key === 'tactics' && plan.tactics === 'zone-draws') return sport === 'nhl' && c.pos === 'C';
+      if (key === 'tactics' && plan.tactics === 'penalty-kill') return sport === 'nhl' && isKillWinger(c.pos) && bookedKill(c, plan.penaltyKill);
       if (key === 'tactics' && isShootoutStance(plan.tactics)) return sport === 'nhl' && c.pos === 'G';
       if (key === 'tactics' && plan.tactics === 'extra-relief') return sport === 'mlb' && c.pos === 'RP';
       if (key === 'tactics' && plan.tactics === 'two-strike-changeup') return sport === 'mlb' && (c.pos === 'SP' || c.pos === 'RP');
@@ -363,6 +366,9 @@ export function usProgrammeMenus(c: UsCareerCore, sport: UsSport, chosen: Partia
       }] : []),
       ...(sport === 'nba' ? nbaLateClockOptions(c) : []),
       ...(sport === 'nhl' ? nhlShootoutOptions(c) : []),
+      ...(sport === 'nhl' && isKillWinger(c.pos) && c.contractYears > 0 && !c.retired && !c.suspendedSeasons ? [{
+        id: 'penalty-kill' as const, label: KILL_LABEL, effect: 'Read three shifts in practice, then choose your coverage for the season.',
+      }] : []),
       ...(sport === 'nba' && nbaExtraPlayoffMinutesAvailable(c) ? [{
         id: 'playoff-minutes' as const,
         label: NBA_PLAYOFF_MINUTES_LABEL,
@@ -404,9 +410,13 @@ export function saveUsCareerProgramme<T extends UsCareerCore>(c: T, sport: UsSpo
   const held = c as T & ProgrammeCareer;
   if (!usProgrammeStateValid(held) || c.retired || (c.suspendedSeasons ?? 0) > 0) return held;
   if (choices && !sections.every(key => usProgrammeMenus(c, sport).find(menu => menu.id === key)?.options.some(o => o.id === choices[key]))) return held;
+  if (choices?.tactics === 'penalty-kill' && !bookedKill(c, choices.penaltyKill)) return held;
   const next = { ...held };
   if (!choices || sections.every(key => choices[key] === 'normal')) delete next.programme;
-  else next.programme = { ...choices, sport, year: c.year, team: c.team };
+  else {
+    next.programme = { ...choices, sport, year: c.year, team: c.team };
+    if (choices.tactics !== 'penalty-kill') delete next.programme.penaltyKill;
+  }
   return JSON.stringify(next) === JSON.stringify(held) ? held : next;
 }
 export function expireUsCareerProgramme(c: ProgrammeCareer): void {
@@ -484,6 +494,14 @@ export function settleUsCareerProgramme(c: ProgrammeCareer, line: UsCareerSeason
       : spotStarts ? MLB_SPOT_START_LABEL : secondUnitRequest ? NBA_SECOND_UNIT_LABEL
         : menus.find(m => m.id === section)?.options.find(o => o.id === choice)?.label ?? section;
     const decision: ProgrammeDecision = { section, label, outcome: played ? 'completed' : 'interrupted' };
+    if (sport === 'nhl' && section === 'tactics' && choice === 'penalty-kill') {
+      const kill = (line as UsCareerSeason & { penaltyKill?: KillLine }).penaltyKill;
+      decision.label = KILL_LABEL;
+      if (played && kill) {
+        decision.actual = kill.clears;
+        decision.unit = `clears in ${kill.shifts} shifts, ${kill.goalsAgainst} goals against (${kill.unit} unit)`;
+      } else if (played) decision.outcome = 'unused';
+    }
     if (played && sport === 'nba' && section === 'tactics' && (choice === 'late-shot' || choice === 'late-pass')) {
       const sets = (line as UsCareerSeason & { lateClock?: LateClockResult }).lateClock;
       if (sets?.read === choice && sets.baskets > 0) {
