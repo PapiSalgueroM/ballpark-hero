@@ -42,6 +42,28 @@ function recipePools(teams, clues) { return clues.flatMap(clue => teams.map(team
 function containsAllClues(clues) { return new Set(clues.map(i => cols[i]?.stat)).size === 3; }
 function readRecipe(code) { return Array.from(code, char => parseInt(char, 36)); }
 
+function checkCorrectedClassicStints() {
+  const cases = [
+    { id: '00-0036139', name: 'Rico Dowdle', seed: 20261201, rowId: 'PIT', colId: 'CAR', addedTeam: 'PIT' },
+    { id: '00-0033546', name: 'Dalvin Tomlinson', seed: 20261123, rowId: 'pos:DL', colId: 'LAC', addedTeam: 'LAC' },
+  ];
+  for (const { id, name, seed, rowId, colId, addedTeam } of cases) {
+    const index = source.players.findIndex(player => player.id === id);
+    const player = players[index];
+    assert.equal(player?.name, name);
+    assert.equal(source.players[index].seasons[1], 2026);
+    const puzzle = grid.buildGridPuzzle(seed);
+    const row = puzzle.rows.find(category => category.id === rowId);
+    const col = puzzle.cols.find(category => category.id === colId);
+    assert(row && col, `the Classic board for ${seed} changed`);
+    assert(grid.playerMatchesCell(player, { row, col }), `rejected verified ${name} stint`);
+    const withoutStint = { ...player, franchises: new Set([...player.franchises].filter(team => team !== addedTeam)) };
+    assert(!grid.playerMatchesCell(withoutStint, { row, col }), `missing ${addedTeam} stint should reject ${name}`);
+    const support = players.filter(p => grid.playerMatchesCell(p, { row, col })).length;
+    console.log(`Classic ${puzzle.id} ${row.id} × ${col.id}: ${support - 1} → ${support} answers with the verified ${addedTeam} stint.`);
+  }
+}
+
 function generate() {
   const rng = grid.mulberry32(20261202);
   const teamUsage = rows.map(() => 0);
@@ -92,6 +114,7 @@ function generate() {
 }
 
 function validate() {
+  checkCorrectedClassicStints();
   const recipes = JSON.parse(fs.readFileSync(manifest, 'utf8'));
   assert.equal(recipes.length, recipeCount);
   const canonical = new Set();
