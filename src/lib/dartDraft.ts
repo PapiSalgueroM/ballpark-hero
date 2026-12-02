@@ -262,12 +262,17 @@ export function squadRating(players: (Player | null)[]): number {
   // chemistry: reward league/nation clusters (max +4). Generated fillers
   // (fixedOverall set) never count toward chemistry.
   const chemPool = real.filter(p => p.fixedOverall === undefined);
-  const count = (key: (p: Player) => string) => {
+  const count = (key: (p: Player) => string | undefined) => {
     const m = new Map<string, number>();
-    chemPool.forEach(p => m.set(key(p), (m.get(key(p)) ?? 0) + 1));
+    for (const player of chemPool) {
+      const group = key(player);
+      if (group !== undefined) m.set(group, (m.get(group) ?? 0) + 1);
+    }
     return m.size ? Math.max(...m.values()) : 0;
   };
-  const chem = Math.min(4, Math.max(0, count(p => p.league) - 3) + Math.max(0, count(p => p.nationality) - 3));
+  const sameLeague = count(p => p.league === 'Other' ? undefined : p.league);
+  const sameNation = count(p => p.nationality);
+  const chem = Math.min(4, Math.max(0, sameLeague - 3) + Math.max(0, sameNation - 3));
   return Math.min(99, Math.round(avg + chem));
 }
 

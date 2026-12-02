@@ -467,6 +467,7 @@ export const SOCCER_CONTENT_1: GameContentMap = {
         heading: "Scoring the series and the letter grade bands",
         items: [
           "Final score is accuracy plus XI rating plus 120 for a series win or 60 for a draw. Grades run S at 85 down to F below 54.",
+          "League chemistry needs a recorded league. Players with an unknown league can still build chemistry through their nationality.",
         ],
       },
     ],
