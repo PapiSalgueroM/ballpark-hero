@@ -2,7 +2,9 @@
 
 The ten Higher or Lower games offer an optional eight-matchup challenge. Two confidence boosts make a correct pick worth 20 and a miss cost 10. A tie pays 10 and returns the boost. A new challenge avoids the previous eight pairings. Each sport saves its own deck, decisions and revealed totals in the browser.
 
-Local build `index-D6Qw-tM-.js` passed a complete round, reload and rematch on all ten routes at 390px and 1366px. The 20 profiles preserved their previous classic saves and attempted zero score submissions. Two browser tabs choosing opposite players settled one round. A refused save displayed a warning and the player could advance. The confidence oracle checked 7,168 scorecards and 89 existing classic tests passed. Publication is pending.
+Local build `index-BLYSF4oD.js` passed a complete round, reload and rematch on all ten routes at 390px and 1366px. The 20 profiles preserved their previous classic saves and attempted zero score submissions. Two browser tabs choosing opposite players settled one round. A refused save displayed a warning and the player could advance. The confidence oracle checked 7,168 scorecards and 89 existing classic tests passed.
+
+Fresh entry also exposed the hockey rules dialog's Close button above a 341 by 608 screen. The instructions now scroll inside the dialog, both dismiss buttons fit and a new player opened the confidence board by touch. Publication is pending.
 
 ### December 2, 2026. Club Manager Premier League run-in
 
