@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useConnections } from '@/hooks/useConnections';
 import { ConnectionsBoard, GroupLabel } from '@/components/connections/ConnectionsBoard';
 import { ConnectionsHowToPlay } from '@/components/connections/ConnectionsHowToPlay';
+import { LineupLinksBoard } from '@/components/connections/LineupLinksBoard';
 import { GameNav } from '@/components/game/GameNav';
 import { GiveUpButton } from '@/components/game/GiveUpButton';
 import { GameShell } from '@/components/game/GameShell';
@@ -14,7 +15,9 @@ import AdBanner from '@/components/ads/AdBanner';
 import ReportQuestion from '@/components/game/ReportQuestion';
 import PageSeo from '@/components/seo/PageSeo';
 import GameSeoContent from '@/components/seo/GameSeoContent';
-import { safeSetItem } from '@/lib/safeStorage';
+import { safeLocalStorage, safeSetItem } from '@/lib/safeStorage';
+import { getTodayET } from '@/lib/dateUtils';
+import { getLineupLinksPuzzle } from '@/lib/soccerConnectionsLineupLinks';
 
 const difficultyColors: Record<ConnectionDifficulty, string> = {
   easy: 'bg-correct',
@@ -23,7 +26,20 @@ const difficultyColors: Record<ConnectionDifficulty, string> = {
   insane: 'bg-purple-500',
 };
 
-const Connections = () => {
+type ConnectionsVariant = 'lineup-links' | 'classic';
+const MODE_KEY = 'soccer-connections-mode';
+
+function initialVariant(): ConnectionsVariant {
+  const choice = safeLocalStorage.getItem(MODE_KEY);
+  if (choice === 'classic' || choice === 'lineup-links') return choice;
+  if (safeLocalStorage.getItem('connections-rules-seen') || safeLocalStorage.getItem('connections-streak')) return 'classic';
+  for (let i = 0; i < safeLocalStorage.length; i++) {
+    if (safeLocalStorage.key(i)?.startsWith('connections-daily-')) return 'classic';
+  }
+  return 'lineup-links';
+}
+
+function ClassicConnections({ active }: { active: boolean }) {
   const {
     mode,
     switchMode,
@@ -61,19 +77,10 @@ const Connections = () => {
     }
   }, []);
 
+  if (!active) return null;
   return (
     <>
-      <PageSeo
-        title="Soccer Connections - Football Trivia Puzzle | DoUKnowBall"
-        description="Group 16 soccer players into 4 categories. Daily football connections puzzle."
-        path="/connections"
-      />
-      <GameShell
-        width="wide"
-        title="SOCCER CONNECTIONS"
-        subtitle="Group 16 soccer players into 4 secret categories. Can you crack the connection?"
-        headerExtra={
-          <>
+          <div className="mb-6 text-center">
             {mode === 'unlimited' && (
               <p className="text-xs text-muted-foreground mt-1">
                 Puzzle {(puzzleIndex % totalPuzzles) + 1} of {totalPuzzles}
@@ -87,7 +94,7 @@ const Connections = () => {
                   key={m}
                   onClick={() => switchMode(m)}
                   className={cn(
-                    'px-5 py-1.5 rounded-full text-sm font-semibold transition-all',
+                    'min-h-11 px-5 py-1.5 rounded-full text-sm font-semibold transition-all',
                     mode === m
                       ? 'bg-background text-foreground shadow-sm'
                       : 'text-muted-foreground hover:text-foreground',
@@ -122,14 +129,12 @@ const Connections = () => {
 
             <button
               onClick={() => setShowRules(true)}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-primary"
+              className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-primary"
               aria-label="How to play"
             >
               <HelpCircle className="w-4 h-4" /> How to play
             </button>
-          </>
-        }
-      >
+          </div>
         {/* Loading guard */}
         {(isLoading || isLoadingPool) && (
           <div className="flex justify-center py-10">
@@ -276,13 +281,22 @@ const Connections = () => {
           <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-purple-500" /> Insane</span>
         </div>
 
+        <ConnectionsGuide puzzleId={puzzle?.id} />
+        <ConnectionsHowToPlay open={showRules} onOpenChange={setShowRules} />
+    </>
+  );
+}
+
+function ConnectionsGuide({ puzzleId }: { puzzleId?: string }) {
+  return (
         <GameSeoContent
-          reportControl={<ReportQuestion gameType="connections" gameContext={{ puzzleId: puzzle?.id }} />}
+          reportControl={<ReportQuestion gameType="connections" gameContext={{ puzzleId }} />}
           pageHasOwnH1
           title="Soccer Connections | DoUKnowBall"
-          description="Sixteen soccer players hide four groups of four, tied by a club, a country, a trophy or a record. Pick four that belong together, and every wrong guess costs one of your four lives."
+          description="Match players to pairs of starting lineups in Lineup Links, or find four hidden football categories in Classic."
           howToPlay={[
-            'Select four players you think belong to the same group',
+            'In Lineup Links, find four players who started both fixtures for the sides listed first.',
+            'In Classic, select four players you think belong to the same hidden group.',
             'Hit Submit to check your guess. Correct groups are revealed',
             'Use hints to reveal a group\'s category name',
             'You have 4 lives. Lose one for each wrong guess',
@@ -296,16 +310,46 @@ const Connections = () => {
             'Left-footed legends: Messi, Maradona, Nedvěd, Robben',
           ]}
         />
-
-        <AdBanner slot="7540487748" format="horizontal" className="mt-8" />
-
-
-        <GameNav />
-
-        <ConnectionsHowToPlay open={showRules} onOpenChange={setShowRules} />
-      </GameShell>
-    </>
   );
-};
+}
+
+function DailyLineupLinks() {
+  const [puzzle] = useState(() => getLineupLinksPuzzle(getTodayET()));
+  return <>
+    {puzzle ? <LineupLinksBoard puzzle={puzzle} /> : <p role="status">Today's Lineup Links board is unavailable.</p>}
+    <ConnectionsGuide puzzleId={puzzle?.id} />
+  </>;
+}
+
+function Connections() {
+  const [variant, setVariant] = useState(initialVariant);
+  const [openedClassic, setOpenedClassic] = useState(variant === 'classic');
+  function chooseVariant(next: ConnectionsVariant) {
+    if (next === 'classic') setOpenedClassic(true);
+    setVariant(next);
+    safeSetItem(MODE_KEY, next);
+  }
+  return <>
+    <PageSeo title="Soccer Connections - Football Trivia Puzzle | DoUKnowBall"
+      description="Match 16 players to four pairs of verified starting lineups, or play Classic Soccer Connections daily and unlimited puzzles."
+      path="/connections" />
+    <GameShell help="none" width="wide" title="SOCCER CONNECTIONS"
+      subtitle={variant === 'lineup-links' ? 'Match 16 players to four pairs of starting lineups.' : 'Group 16 soccer players into 4 secret categories. Can you crack the connection?'}
+      headerExtra={
+        <div role="group" aria-label="Soccer Connections mode" className="mx-auto mt-3 grid max-w-xs grid-cols-2 gap-1 rounded-xl border border-border bg-muted/40 p-1">
+          {(['lineup-links', 'classic'] as const).map(option =>
+            <button key={option} type="button" aria-pressed={variant === option} onClick={() => chooseVariant(option)}
+              className="min-h-11 rounded-lg px-3 text-sm font-bold text-muted-foreground hover:text-foreground aria-pressed:bg-[#203b53] aria-pressed:text-[#e0f4ff]">
+              {option === 'lineup-links' ? 'Lineup Links' : 'Classic'}
+            </button>)}
+        </div>
+      }>
+      {openedClassic && <ClassicConnections active={variant === 'classic'} />}
+      {variant === 'lineup-links' && <DailyLineupLinks />}
+      <AdBanner slot="7540487748" format="horizontal" className="mt-8" />
+      <GameNav />
+    </GameShell>
+  </>;
+}
 
 export default Connections;

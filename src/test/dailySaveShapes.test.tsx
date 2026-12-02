@@ -246,6 +246,7 @@ async function settle() {
 const normalise = (html: string) => html.replace(/:r[0-9a-z]+:/g, ':r:').replace(/radix-[^"\s]+/g, 'radix-');
 
 async function mount(row: Row) {
+  if (row.route === '/connections') localStorage.setItem('soccer-connections-mode', 'classic');
   const Page = (await row.page()).default;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(
