@@ -775,6 +775,7 @@ export const FOOTBALL_CONTENT: GameContentMap = {
       "One mystery pro football player, six career clues, and a score that shrinks every time you need another hint. You start with nothing but a draft round and a year, and it becomes a staring contest with your own memory.",
       "The clue order is the difficulty curve. Draft info could be thousands of guys. The full team history should feel obvious, which is exactly why solving early feels so good.",
       "Want to see which team drafts you? Create a prospect in NFL My Career.",
+      "In Scout's Shortlist you get six names, one free clue and one pick per case. The archive gives you the draft round, draft year, first NFL club and listed college. Spend six credits across three cases. If you solve all three, see how many credits you can keep on your next run.",
     ],
     introLinks: [{ paragraph: 2, text: "NFL My Career", to: "/nfl-my-career" }],
     headings: {

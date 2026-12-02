@@ -3,6 +3,9 @@ import { useBaseballCareer } from '@/hooks/useBaseballCareer';
 import { GameNav } from '@/components/game/GameNav';
 import { GiveUpButton } from '@/components/game/GiveUpButton';
 import { GameShell } from '@/components/game/GameShell';
+import { CareerShortlist } from '@/components/game/CareerShortlist';
+import { baseballScout } from '@/lib/careerShortlistFacts';
+import { baseballCareerPuzzles } from '@/data/baseballCareerPlayers';
 import { ResultScreen } from '@/components/game/ResultScreen';
 import AdBanner from '@/components/ads/AdBanner';
 import ReportQuestion from '@/components/game/ReportQuestion';
@@ -76,6 +79,8 @@ const BaseballCareer = () => {
         subtitle="Guess the mystery baseball player from progressive clues"
         headerExtra={
           <>
+            <CareerShortlist sport="mlb" labels={["Position", "Franchise count", "First major-league club", "Draft or entry record"]}
+              players={() => baseballCareerPuzzles.map(baseballScout)} />
             <button
               onClick={() => setShowRules(true)}
               className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs text-muted-foreground hover:text-[hsl(var(--bb-red-ink))] transition-colors"

@@ -120,6 +120,7 @@ export const BASEBALL_CONTENT: GameContentMap = {
     intro: [
       "One mystery player, six clues, and a score that shrinks every time you peek. Career Path starts you with nothing but a position and dares you to name the player before the easy clues arrive.",
       "The ladder runs from draft info through teams, stats and awards. Diehards nail it in two clues. The rest of us wait for the trophy case.",
+      "In Scout's Shortlist you get six names, one free clue and one pick per case. The archive gives you the listed position, franchise count through September 27, 2026, first major-league club and draft or entry record. Spend six credits across three cases. If you solve all three, see how many credits you can keep on your next run.",
     ],
     headings: {
       howToPlay: "How to play MLB Career Path, a free guess the baseball player game",

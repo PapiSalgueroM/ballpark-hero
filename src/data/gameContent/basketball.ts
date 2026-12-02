@@ -1267,6 +1267,7 @@ export const BASKETBALL_CONTENT: GameContentMap = {
     intro: [
       "A mystery NBA player is hiding behind a stack of clues, and the first one is nearly useless on purpose. You start with just a position and 1,000 points on the table.",
       "Every clue you flip makes the answer easier and the payout smaller. The whole game is one question: how early do you dare to guess?",
+      "In Scout's Shortlist you get six names, one free clue and one pick per case. The archive gives you the listed position, country of birth, first NBA club and draft record. Spend six credits across three cases. If you solve all three, see how many credits you can keep on your next run.",
     ],
     headings: {
       howToPlay: "How to play NBA Career Path, a free NBA guessing game",

@@ -1,3 +1,9 @@
+### December 2, 2026. Scout’s Shortlist in four career quizzes
+
+In MLB, NBA, NFL and NHL Career Path, identify three players from shortlists of six. Clues share a six-credit budget. A player can spend on a draft record now or keep those credits for the next case. A wrong pick shows a career fact that separates the two players. Rematches draw three different answers. MLB franchise counts are dated to the end of the 2026 regular season. The separate postseason reread updated awards on four MLB cards. [MLB source audit](audits/MLB-CAREER-PATH-2026-12-02.md)
+
+On local entry `index-CbLQsPDF.js`, all 248 archived players appeared as possible answers across 36,000 dealt cases. Every free clue left at least two candidates. Buying a clue always removed a candidate. Across 3,072 cases, 3,002 offered a choice of at least two informative clues before spending. A second player using only the displayed clues and the candidate archive identified nine of twelve. A forced stale tab could not spend the same credit twice. Ordinary Daily saves survived byte for byte and Unlimited kept its clues. Phone Close controls measured 44 by 44 px. An eligible desktop hid both filled rails during play, and refusal profiles attempted no publisher requests. The four classic career paths remain accessible.
+
 ### December 2, 2026. Higher or Lower confidence challenge
 
 The ten Higher or Lower games offer an optional eight-matchup challenge. Two confidence boosts make a correct pick worth 20 and a miss cost 10. A tie pays 10 and returns the boost. A new challenge avoids the previous eight pairings. Each sport saves its own deck, decisions and revealed totals in the browser.
