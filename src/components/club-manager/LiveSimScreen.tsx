@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { Pause, Play, FastForward, Users, ArrowLeft, ArrowLeftRight, Gauge, X } from 'lucide-react';
 import {
   FORMATIONS, MENTALITIES, slotPosition, pitchLineOf, resolveXI, extraTimeCall,
-  liveStatsAt, myOnPitchAt, oppOnPitchAt, benchFor, changeRoom, liveGoneIds, savedLiveMinutePlus, dismissalTrigger, fitnessBenchTrigger,
+  liveStatsAt, myOnPitchAt, oppOnPitchAt, benchFor, changeRoom, liveGoneIds, savedLiveMinutePlus, dismissalTrigger, fitnessBenchTrigger, lateEqualizerTrigger,
 } from '@/lib/clubManager';
 import { liveFeed, liveShapeAt, squadNumbers } from '@/lib/clubManagerLivePresentation';
 import { validShirtNumber } from '@/lib/clubManagerShirtNumbers';
@@ -45,6 +45,8 @@ import { RehearsedCornerReview } from './RehearsedCornerReview';
 import { DefensiveCornerReview } from './DefensiveCornerReview';
 import { DismissalPrompt } from './DismissalPrompt';
 import { FitnessBenchPrompt } from './FitnessBenchPrompt';
+import { LateEqualizerPrompt } from './LateEqualizerPanel';
+import type { LateEqualizerChoice } from '@/lib/clubManagerLateEqualizer';
 
 /**
  * Round 158: the Live Sim. His words, the ones he said to really pay
@@ -157,6 +159,7 @@ interface LiveSimScreenProps {
   onMark: (minute: number, plus?: number) => void;
   onDismissal?: (minute: number, plus: number | undefined, action: 'apply' | 'keep') => boolean;
   onFitnessBench?: (minute: number, action: 'apply' | 'keep') => boolean;
+  onLateEqualizer?: (minute: number, choice: LateEqualizerChoice) => boolean;
 }
 
 const SPEEDS = [0.5, 1, 2, 4] as const;
@@ -636,7 +639,7 @@ function LiveStats({ stats, counts, clubName, opponent, mineFirst }: { stats: Ma
 }
 
 export function LiveSimScreen({
-  career, live, report, clubColor, positionNotice, onSub, onShape, onTalk, onSecondHalf, onExit, onStartSecondHalf, onStartExtraTime, onChange, onMark, onPenaltyMode, onDismissal, onFitnessBench,
+  career, live, report, clubColor, positionNotice, onSub, onShape, onTalk, onSecondHalf, onExit, onStartSecondHalf, onStartExtraTime, onChange, onMark, onPenaltyMode, onDismissal, onFitnessBench, onLateEqualizer,
 }: LiveSimScreenProps) {
   /* The clock and the stage come off the save, so a match closed at the 30th
      minute opens again at the 30th. No randomness in here. */
@@ -645,6 +648,8 @@ export function LiveSimScreen({
   const dismissalAttempt = useRef<string | null>(null);
   const [fitnessError, setFitnessError] = useState(false);
   const fitnessAttempt = useRef<number | null>(null);
+  const [equalizerError, setEqualizerError] = useState(false);
+  const equalizerAttempt = useRef<number | null>(null);
   const skipPastDecision = useRef(false);
   const [clock, setClock] = useState<number>(() => report ? report.detail?.et?.to ?? 90
     : (live?.minute ?? 0) + (stage === 'interval' ? 0 : savedLiveMinutePlus(live) ?? 0));
@@ -760,6 +765,10 @@ export function LiveSimScreen({
   const finalMy = report ? (report.home === career.clubName ? report.homeGoals : report.awayGoals) : null;
   const finalOpp = report ? (report.home === career.clubName ? report.awayGoals : report.homeGoals) : null;
   const running = stage === 'first' || stage === 'second' || stage === 'extra';
+  const feed: LiveFeedEvent[] = useMemo(() => (liveNow ? liveFeed(liveNow) : []), [liveNow]);
+  const nextReview = feed.find(e => e.kind === 'var' && e.review && !settledReviews.has(e.review.id)
+    && e.minute >= (stage === 'first' ? 0 : stage === 'extra' ? 91 : 46) && e.minute <= stageEnd
+    && placeOf(e) >= openedAt.current);
   const dismissalPlan = live?.dismissalPlan;
   const dismissalRed = running && dismissalPlan && onDismissal ? dismissalTrigger(career, stageEnd, board) : null;
   const dismissalAt = dismissalRed ? dismissalRed.minute + (dismissalRed.plus ?? 0) : null;
@@ -767,13 +776,24 @@ export function LiveSimScreen({
   const fitnessPlan = live?.fitnessBenchPlan;
   const fitnessTrigger = stage === 'second' && fitnessPlan && onFitnessBench ? fitnessBenchTrigger(career) : null;
   const fitnessFirst = !!fitnessTrigger && (dismissalAt === null || fitnessTrigger.minute < dismissalAt);
-  const decisionAt = fitnessFirst ? fitnessTrigger!.minute : dismissalAt;
+  const benchDecisionAt = fitnessFirst ? fitnessTrigger!.minute : dismissalAt;
+  const equalizerPlan = live?.lateEqualizerPlan;
+  const equalizer = stage === 'second' && equalizerPlan && onLateEqualizer ? lateEqualizerTrigger(career, stageEnd) : null;
+  const equalizerReceipt = live?.lateEqualizerReceipt;
+  const equalizerMinute = stage === 'second'
+    ? equalizer?.minute ?? (equalizerReceipt && equalizerReceipt.status !== 'not-triggered' ? equalizerReceipt.minute : undefined)
+    : undefined;
+  const equalizerFirst = !!equalizer && (benchDecisionAt === null || equalizer.minute < benchDecisionAt);
+  const reviewBeforeEqualizer = equalizerFirst && equalizer && nextReview && placeOf(nextReview) <= equalizer.minute;
+  const decisionAt = equalizerFirst ? equalizer!.minute : benchDecisionAt;
   const decisionReached = decisionAt !== null && clock >= decisionAt;
   const decisionReady = decisionReached && !reviewEvent && !stopped;
-  const dismissalReady = decisionReady && !fitnessFirst;
-  const fitnessReady = decisionReady && fitnessFirst;
+  const dismissalReady = decisionReady && !equalizerFirst && !fitnessFirst;
+  const fitnessReady = decisionReady && !equalizerFirst && fitnessFirst;
+  const equalizerReady = decisionReady && equalizerFirst && !reviewBeforeEqualizer;
   const showDismissalPrompt = dismissalReady && (dismissalPlan?.decision === 'ask' || dismissalError);
   const showFitnessPrompt = fitnessReady && (fitnessPlan?.decision === 'ask' || fitnessError);
+  const showEqualizerPrompt = equalizerReady && (equalizerPlan?.decision === 'ask' || equalizerError);
 
   useEffect(() => {
     if (!dismissalReady || !dismissalRed || !dismissalPlan || !onDismissal || collapsed) return;
@@ -791,13 +811,20 @@ export function LiveSimScreen({
     if (fitnessPlan.decision === 'ask') onMark(at);
     else if (!onFitnessBench(at, 'apply')) setFitnessError(true);
   }, [fitnessReady, fitnessTrigger, fitnessPlan, onFitnessBench, collapsed, onMark]);
+  useEffect(() => {
+    if (!equalizerReady || !equalizer || !equalizerPlan || !onLateEqualizer || collapsed) return;
+    const at = equalizer.minute;
+    if (equalizerAttempt.current === at) return;
+    equalizerAttempt.current = at;
+    if (equalizerPlan.decision === 'ask') onMark(at);
+    else if (!onLateEqualizer(at, equalizerPlan.fallback)) setEqualizerError(true);
+  }, [equalizerReady, equalizer, equalizerPlan, onLateEqualizer, collapsed, onMark]);
   /* Round 670 review: no change while the engine is answering at 90. */
   /* Round 1302: nor during a stoppage, nor once the clock is at the whistle (it can stand there for a moment now,
      while a ruled out goal the whistle waits for is played and reviewed: the period is over for changes). */
   const canChange = running && !finished && !decisionReached && !reviewEvent && !stopped && clock < stageStop && !(stage === 'second' && askedAt90) && !!liveNow;
 
   /* ---- the truth this walk goes through ---- */
-  const feed: LiveFeedEvent[] = useMemo(() => (liveNow ? liveFeed(liveNow) : []), [liveNow]);
   const flankMoves = useMemo(() => [...(liveNow?.h1Play ?? []), ...(liveNow?.h2Play ?? [])].filter(e => e.flankMove), [liveNow?.h1Play, liveNow?.h2Play]);
   const defensiveCorners = useMemo(() => [...(liveNow?.h1Play ?? []), ...(liveNow?.h2Play ?? [])]
     .filter(e => e.defensiveCorner || e.defensiveCornerChance), [liveNow?.h1Play, liveNow?.h2Play]);
@@ -810,9 +837,6 @@ export function LiveSimScreen({
   const phasePlay = useMemo(() => liveNow?.phaseHistory?.length
     ? [...(liveNow.h1Play ?? []), ...(liveNow.h2Play ?? [])].filter(e => e.phaseMove || e.phaseChance)
     : [], [liveNow?.phaseHistory, liveNow?.h1Play, liveNow?.h2Play]);
-  const nextReview = feed.find(e => e.kind === 'var' && e.review && !settledReviews.has(e.review.id)
-    && e.minute >= (stage === 'first' ? 0 : stage === 'extra' ? 91 : 46) && e.minute <= stageEnd
-    && placeOf(e) >= openedAt.current);
   /* Round 1218 fix: WHEN that review opens is worked out further down, where the plan of the period is known
      (see "when a review opens"): it reads what the pitch is playing, so a card never opens over an action. */
   /* Round 781: the whistle goes at the end of the board, and the last action is the one deepest in it. */
@@ -1175,10 +1199,12 @@ export function LiveSimScreen({
      This period's feed staged once: open play on a keyed generator, and every chance, kick off and dead
      ball of the feed. It is rebuilt only when what it reads changes (a sub, a red card, a redraw), never
      on a tick, and the scene only when the clock crosses into the plan's next stretch. */
-  const pitchInput = useMemo(
-    () => stagePitchInput(career, liveNow, report, stage, castMinute, castPlus, stageStop, openedAt.current, minute, settledReviews),
-    [career, liveNow, report, stage, castMinute, castPlus, stageStop, minute, settledReviews],
-  );
+  const pitchInput = useMemo(() => {
+    const input = stagePitchInput(career, liveNow, report, stage, castMinute, castPlus, stageStop, openedAt.current, minute, settledReviews);
+    if (equalizerMinute === undefined) return input;
+    // Its announcement and score still use the full feed. At the tactical stop there is no running clock for a goal animation.
+    return { ...input, feed: input.feed.filter(e => e.kind !== 'goal' || e.side !== 'opp' || placeOf(e) !== equalizerMinute) };
+  }, [career, liveNow, report, stage, castMinute, castPlus, stageStop, minute, settledReviews, equalizerMinute]);
   const pitchKey = useMemo(() => JSON.stringify(pitchInput), [pitchInput]);
   // The key is the input's whole content, so the plan survives a minute tick that changed nothing.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1255,7 +1281,9 @@ export function LiveSimScreen({
     }
     return Math.max(floor, Math.min(t, stageStop - 0.05));
   };
-  reviewCap.current = nextReview ? reviewOpensAt(nextReview) : Infinity;
+  /* A tactical stop holds the match clock, so a review due by that stop must be able to open there. */
+  const reviewAt = nextReview ? reviewOpensAt(nextReview) : Infinity;
+  reviewCap.current = reviewBeforeEqualizer ? Math.min(reviewAt, equalizer!.minute) : reviewAt;
   whistleHeld.current = running && !finished && (stopped || (nextStopped && reviewCap.current >= stageStop - 1e-9));
   /* No slack here: the clock is set to exactly this value when it would pass it (see the clock's own step). With
      a thousandth of slack a frame that landed just short of a whole minute opened the review one minute early on
@@ -1709,6 +1737,10 @@ export function LiveSimScreen({
     if (!fitnessTrigger || !onFitnessBench) return;
     setFitnessError(!onFitnessBench(fitnessTrigger.minute, action));
   };
+  const chooseEqualizer = (choice: LateEqualizerChoice) => {
+    if (!equalizer || !onLateEqualizer) return;
+    setEqualizerError(!onLateEqualizer(equalizer.minute, choice));
+  };
 
   /* ---- the interval: the real dressing room, embedded ---- */
   const startSecond = () => {
@@ -1772,7 +1804,8 @@ export function LiveSimScreen({
   /* ---- match mode's own bits (Round 1101) ---- */
   const tacticsInStrip = running && !finished && !!liveNow;
   const kicksUp = panel === 'kicks' && stage === 'done' && !!report?.shootout;
-  const sidePanel: Panel | 'change' | 'dismissal' | 'fitness' | null = dismissalReady ? 'dismissal' : fitnessReady ? 'fitness'
+  const sidePanel: Panel | 'change' | 'dismissal' | 'fitness' | 'late-equalizer' | null = dismissalReady ? 'dismissal' : fitnessReady ? 'fitness'
+    : equalizerReady ? 'late-equalizer'
     : sheetOpen ? 'change' : panel === 'kicks' ? (kicksUp ? 'kicks' : null) : panel;
   /* The label rules read the pitch as the eyes do: on its side, across is along. */
   const drawn = [...motion.mine, ...motion.theirs].map(p => (sideways ? { key: p.key, x: 100 - p.y, y: p.x } : p));
@@ -2204,6 +2237,10 @@ export function LiveSimScreen({
                 {fitnessError && <p role="alert" className="text-xs text-destructive">Your decision could not be saved. Try again from this screen.</p>}
                 <FitnessBenchPrompt trigger={fitnessTrigger} onApply={() => chooseFitnessBench('apply')} onKeep={() => chooseFitnessBench('keep')} />
               </> : <p role="status" className="rounded-lg border border-border bg-card p-3 text-sm">Checking the fitness substitution.</p>)}
+              {sidePanel === 'late-equalizer' && equalizer && (showEqualizerPrompt ? <>
+                {equalizerError && <p role="alert" className="text-xs text-destructive">Your response could not be saved. Try again from this screen.</p>}
+                <LateEqualizerPrompt trigger={equalizer} onChoose={chooseEqualizer} />
+              </> : <p role="status" className="rounded-lg border border-border bg-card p-3 text-sm">Applying your late equalizer response.</p>)}
               {(sidePanel === 'stats' || sidePanel === 'squad' || sidePanel === 'kicks' || sidePanel === 'tactics') && (
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-foreground">

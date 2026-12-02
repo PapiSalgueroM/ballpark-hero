@@ -255,6 +255,10 @@ import {
   AI_STYLE_IDS, BALANCED, isBalanced, logEverSet, readInstructions, tacticsImpl,
   type AiStyleId, type InstructionStep, type TacticStats, type TeamInstructions,
 } from '@/lib/clubManagerTacticsCore';
+import {
+  LATE_EQUALIZER_LAST, findLateEqualizer, isLateEqualizerPlan, isLateEqualizerReceipt, lateEqualizerMentality,
+  type LateEqualizerChoice, type LateEqualizerPlan, type LateEqualizerReceipt, type LateEqualizerTrigger,
+} from '@/lib/clubManagerLateEqualizer';
 
 /**
  * Club Manager engine.
@@ -2433,6 +2437,7 @@ export interface PlayerRatingLine {
 
 export interface MatchDetail {
   fitnessBenchReceipt?: FitnessBenchReceipt;
+  lateEqualizerReceipt?: LateEqualizerReceipt;
   dismissalPlan?: DismissalPlan;
   dismissalReceipt?: DismissalReceipt;
   defensiveCornerUsed?: true;
@@ -3898,6 +3903,8 @@ export type NextFixtureInfo =
  * halftime and picked back up.
  */
 export interface LiveMatch {
+  lateEqualizerPlan?: LateEqualizerPlan;
+  lateEqualizerReceipt?: LateEqualizerReceipt;
   fitnessBenchPlan?: FitnessBenchPlan;
   fitnessBenchBaseline?: number;
   fitnessBenchReceipt?: FitnessBenchReceipt;
@@ -4051,7 +4058,7 @@ export interface PlayResult {
   /** Round 466: 'reached' only ever comes back to a caller that passed
    *  untilWeek, when the week pointer got there without a match to play. */
   kind: 'window' | 'match' | 'seasonOver' | 'halftime' | 'reached';
-  blocked?: 'position-state-invalid' | 'phase-order-unavailable' | 'analyst-unavailable' | 'ucl-registration-cover' | 'defensive-corner-unavailable' | 'dismissal-plan-unavailable' | 'fitness-bench-unavailable';
+  blocked?: 'position-state-invalid' | 'phase-order-unavailable' | 'analyst-unavailable' | 'ucl-registration-cover' | 'defensive-corner-unavailable' | 'dismissal-plan-unavailable' | 'fitness-bench-unavailable' | 'late-equalizer-unavailable';
   report?: MatchWeekReport;
   live?: LiveMatch;
 }
@@ -19807,10 +19814,45 @@ export function fitnessBenchTrigger(career: CareerState, throughMinute = FITNESS
   return minute !== null && minute <= throughMinute ? fitnessBenchMoment(career, live, live.fitnessBenchPlan, minute) : null;
 }
 
+function recordedLateEqualizer(live: LiveMatch, through = LATE_EQUALIZER_LAST): LateEqualizerTrigger | null {
+  return live.h2Drawn ? findLateEqualizer(live.myGoals, live.oppGoals, live.h2My ?? [], live.h2Opp ?? [], through) : null;
+}
+
+export function lateEqualizerTrigger(career: CareerState, through = LATE_EQUALIZER_LAST): LateEqualizerTrigger | null {
+  const live = career.live;
+  if (!live || !isLateEqualizerPlan(live.lateEqualizerPlan) || live.lateEqualizerReceipt !== undefined
+    || live.et || live.penaltyCalls || live.week !== career.week || career.sacked || career.wilderness || career.retired) return null;
+  const trigger = recordedLateEqualizer(live, through);
+  return trigger && (live.minute ?? 0) <= trigger.minute ? trigger : null;
+}
+
+/** A decision takes effect at the recorded restart and belongs to this match alone. */
+export function resolveLateEqualizer(career: CareerState, minute: number, choice: LateEqualizerChoice): CareerState | null {
+  const trigger = lateEqualizerTrigger(career, minute);
+  const current = career.live;
+  if (!trigger || trigger.minute !== minute || current?.minute !== minute || !livePositionsValid(current)
+    || dismissalTrigger(career, minute, 0) || fitnessBenchTrigger(career, minute)
+    || (choice !== 'hold' && choice !== 'chase' && choice !== 'keep')) return null;
+  const before = current.mentality;
+  if (before !== 'defensive' && before !== 'balanced' && before !== 'attacking') return null;
+  const after = lateEqualizerMentality(choice, before);
+  const state: CareerState = JSON.parse(JSON.stringify(career));
+  const live = state.live!;
+  live.lateEqualizerReceipt = { ...trigger, choice, before, after,
+    status: choice === 'keep' ? 'kept' : before === after ? 'already-set' : 'used' };
+  if (before !== after) {
+    live.mentality = after;
+    live.shapeChanges = [...(live.shapeChanges ?? []), { minute, mentality: after }];
+    if (live.phaseOrder) tacticsImpl()?.recordPhase(state, live, { minute });
+    redrawLiveAfterChange(state, live, minute, 0, null);
+  }
+  return state;
+}
+
 export function resolveFitnessBench(career: CareerState, minute: number, action: 'apply' | 'keep'): CareerState | null {
   const crossing = fitnessBenchTrigger(career, minute);
   if (!crossing || crossing.minute !== minute || !livePositionsValid(career.live) || dismissalTrigger(career, minute, 0)
-    || (action !== 'apply' && action !== 'keep')) return null;
+    || lateEqualizerTrigger(career, minute - 1) || (action !== 'apply' && action !== 'keep')) return null;
   const state: CareerState = JSON.parse(JSON.stringify(career));
   const live = state.live!, plan = live.fitnessBenchPlan!;
   const receipt: FitnessBenchReceipt = { ...crossing, status: action === 'keep' ? 'stood-down' : 'unavailable' };
@@ -19875,7 +19917,8 @@ function dismissalShape(state: CareerState, live: LiveMatch, plan: DismissalPlan
 
 export function resolveDismissalPlan(career: CareerState, minute: number, plus?: number, action?: 'apply' | 'keep'): CareerState | null {
   const card = dismissalTrigger(career,minute,plus);
-  if (!card || fitnessBenchTrigger(career, card.minute - 1) || !livePositionsValid(career.live) || (action !== undefined && action !== 'keep' && action !== 'apply')
+  if (!card || fitnessBenchTrigger(career, card.minute - 1) || lateEqualizerTrigger(career, card.minute - 1)
+    || !livePositionsValid(career.live) || (action !== undefined && action !== 'keep' && action !== 'apply')
     || (action === undefined && career.live?.dismissalPlan?.decision === 'ask')) return null;
   const state: CareerState = JSON.parse(JSON.stringify(career)), live = state.live!, plan = live.dismissalPlan!;
   const sent = state.squad.find(p => p.id === card.id), outlet = state.squad.find(p => p.id === plan.outletId);
@@ -20526,7 +20569,7 @@ function livePenaltyTie(career: CareerState, live: LiveMatch): string | null {
 
 export function startLivePenaltyCalls(career: CareerState): CareerState | null {
   const live = career.live;
-  if (!live?.callPenalties || live.penaltyCalls || fitnessBenchTrigger(career)) return null;
+  if (!live?.callPenalties || live.penaltyCalls || fitnessBenchTrigger(career) || lateEqualizerTrigger(career)) return null;
   const fixture = livePenaltyTie(career, live);
   if (!fixture) return null;
   const penaltyCalls = { fixture, draw: Math.floor(Math.random() * 0x100000000), picks: [] };
@@ -22958,6 +23001,17 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     if (live.dismissalReceipt) detail.dismissalReceipt = live.dismissalReceipt;
   }
   if (fitnessBenchReceipt) detail.fitnessBenchReceipt = fitnessBenchReceipt;
+  if (isLateEqualizerPlan(live.lateEqualizerPlan)) {
+    const trigger = recordedLateEqualizer(live);
+    const receipt = live.lateEqualizerReceipt;
+    if (trigger && isLateEqualizerReceipt(receipt) && receipt.status !== 'not-triggered'
+      && receipt.minute === trigger.minute && receipt.goals === trigger.goals
+      && (receipt.status !== 'used' || live.shapeChanges?.some(step => step.minute === receipt.minute && step.mentality === receipt.after))) {
+      detail.lateEqualizerReceipt = receipt;
+    } else if (!trigger && receipt === undefined) {
+      detail.lateEqualizerReceipt = { status: 'not-triggered' };
+    }
+  }
   if (live.returnToPlay) {
     const receipt = finishReturn(state,live);
     if (receipt) detail.returnToPlay = receipt;
@@ -23994,7 +24048,12 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
  * ties after elimination), opens the January window, or plays my next match.
  * Never mutates the input state.
  */
-export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boolean; untilWeek?: number; noCoach?: boolean; varReviews?: CmVarAsk; noBook?: boolean; benchOrder?: BenchOrder; flankPlan?: FlankPlan; phaseOrder?: PhaseOrder; analystMode?: AnalystMode; defensiveCorner?: DefensiveCornerOrder; dismissalPlan?: DismissalPlan; fitnessBenchPlan?: FitnessBenchPlan }): PlayResult {
+export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boolean; untilWeek?: number; noCoach?: boolean; varReviews?: CmVarAsk; noBook?: boolean; benchOrder?: BenchOrder; flankPlan?: FlankPlan; phaseOrder?: PhaseOrder; analystMode?: AnalystMode; defensiveCorner?: DefensiveCornerOrder; dismissalPlan?: DismissalPlan; fitnessBenchPlan?: FitnessBenchPlan; lateEqualizerPlan?: LateEqualizerPlan }): PlayResult {
+  const equalizer = opts?.lateEqualizerPlan;
+  if (equalizer !== undefined && (!isLateEqualizerPlan(equalizer) || career.live || opts?.untilWeek !== undefined
+    || career.sacked || career.wilderness || career.retired || nextFixture(career).kind !== 'match')) {
+    return { state: career, kind: 'reached', blocked: 'late-equalizer-unavailable' };
+  }
   const fitnessBench = opts?.fitnessBenchPlan;
   if (fitnessBench !== undefined && (opts?.benchOrder || career.live || opts?.untilWeek !== undefined || career.sacked || career.wilderness || career.retired
     || nextFixture(career).kind !== 'match' || !validFitnessBenchSelection(career, fitnessBench))) {
@@ -24073,7 +24132,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
      daily games' (Manager Hot Seat passes it beside noCoach, for the same reason: a daily is a seed
      replayed through this function and never carries a book). */
   if (!opts?.noBook) ensureLeagueBook(state);
-  const expected = (opts?.flankPlan || opts?.phaseOrder || opts?.analystMode || defensive || dismissal || fitnessBench) && !state.live && opts?.untilWeek === undefined ? nextFixture(state) : null;
+  const expected = (opts?.flankPlan || opts?.phaseOrder || opts?.analystMode || defensive || dismissal || fitnessBench || equalizer) && !state.live && opts?.untilWeek === undefined ? nextFixture(state) : null;
   const flankOrder = expected?.kind === 'match' && opts?.flankPlan ? { fixture: expected, plan: opts.flankPlan } : undefined;
   while (state.week < state.calendar.length) {
     /* Round 466: a sim to a day stops at the first entry the day does not
@@ -24215,7 +24274,14 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
         return {state: career, kind: 'reached', blocked: 'fitness-bench-unavailable'};
       }
     }
+    if (equalizer) {
+      const fx = fixtureFor(state, entry);
+      if (expected?.kind !== 'match' || !fx || expected.opponent !== fx.opponent || expected.compLabel !== fx.compLabel || expected.home !== fx.home) {
+        return { state: career, kind: 'reached', blocked: 'late-equalizer-unavailable' };
+      }
+    }
     const live = kickOff(state, entry, opts?.varReviews, !opts?.noBook, flankOrder, phase, analyst, defensive);
+    if (equalizer) live.lateEqualizerPlan = { ...equalizer, decision: opts?.skipHalftime ? 'auto' : equalizer.decision };
     if (dismissal) live.dismissalPlan = { ...dismissal, decision: opts?.skipHalftime ? 'auto' : dismissal.decision };
     if (fitnessBench) {
       live.fitnessBenchPlan = { ...fitnessBench, decision: opts?.skipHalftime ? 'auto' : fitnessBench.decision };
@@ -24433,10 +24499,8 @@ function writeLiveMinute(live: LiveMatch, minute: number, plus?: number): void {
 export function markLiveMinute(career: CareerState, minute: number, plus?: number): CareerState {
   const live = career.live;
   if (!live || !livePositionsValid(live) || !Number.isFinite(minute)) return career;
-  const card = dismissalTrigger(career,minute,plus);
-  const fitness = fitnessBenchTrigger(career, minute);
-  if (card && (!fitness || card.minute <= fitness.minute)) { minute = card.minute; plus = card.plus ?? 0; }
-  else if (fitness) { minute = fitness.minute; plus = undefined; }
+  const pending = nextPreparedDecision(career, minute, plus);
+  if (pending) { minute = pending.minute; plus = pending.plus; }
   const m = Math.floor(Math.max(0, Math.min(live.et ? live.et.to : 90, minute)));
   const previous = live.minute ?? 0;
   if (m < previous) return career;
@@ -24666,7 +24730,8 @@ export function changeLive(
   // Never earlier than the last thing that happened; a clock only runs forward.
   const m = Math.floor(Math.max(minute, live.minute ?? 0));
   const crossing = fitnessBenchTrigger(career, m);
-  if (crossing && crossing.minute < m) return null;
+  const equalizer = lateEqualizerTrigger(career, change.kind === 'sub' ? m - 1 : m);
+  if ((crossing && crossing.minute < m) || equalizer) return null;
   /* Round 781: which board the clock stands in, if any, and how far into it.
      Only a change made at the period's last minute has one, and never past
      the board the period drew; a match drawn before this round has none. */
@@ -24760,24 +24825,61 @@ function awaitsDismissal(state: CareerState, minute: number, plus?: number): boo
   return state.live?.dismissalPlan?.decision === 'ask' && !!dismissalTrigger(state,minute,plus);
 }
 
+type PreparedDecision = { kind: 'dismissal' | 'fitness' | 'late-equalizer'; minute: number; plus?: number };
+
+/** Earliest confirmed prepared order. Dismissals win ties, then fitness relief. */
+export function nextPreparedDecision(career: CareerState, minute: number, plus?: number, tacticsThrough = minute): PreparedDecision | null {
+  const card = dismissalTrigger(career, minute, plus);
+  const fitness = fitnessBenchTrigger(career, tacticsThrough);
+  const equalizer = lateEqualizerTrigger(career, tacticsThrough);
+  let pending: PreparedDecision | null = card ? { kind: 'dismissal', minute: card.minute, plus: card.plus ?? 0 } : null;
+  if (fitness && (!pending || fitness.minute < pending.minute)) pending = { kind: 'fitness', minute: fitness.minute };
+  if (equalizer && (!pending || equalizer.minute < pending.minute)) pending = { kind: 'late-equalizer', minute: equalizer.minute };
+  return pending;
+}
+
 function reachPreparedChanges(state: CareerState, minute: number, plus?: number, fitnessThrough = minute): CareerState {
-  const fitness = fitnessBenchTrigger(state, fitnessThrough);
-  if (!fitness) return reachDismissal(state, minute, plus);
-  const card = dismissalTrigger(state, minute, plus);
-  if (card && card.minute <= fitness.minute) {
-    state = reachDismissal(state, card.minute, card.plus ?? 0);
-    if (dismissalTrigger(state, card.minute, card.plus ?? 0)) return state;
+  if (!state.live?.lateEqualizerPlan || state.live.lateEqualizerReceipt !== undefined) {
+    const fitness = fitnessBenchTrigger(state, fitnessThrough);
+    if (!fitness) return reachDismissal(state, minute, plus);
+    const card = dismissalTrigger(state, minute, plus);
+    if (card && card.minute <= fitness.minute) {
+      state = reachDismissal(state, card.minute, card.plus ?? 0);
+      if (dismissalTrigger(state, card.minute, card.plus ?? 0)) return state;
+    }
+    if (state.live?.fitnessBenchPlan?.decision === 'ask' && !state.live.et && (state.live.minute ?? 0) <= fitness.minute) {
+      return markLiveMinute(state, fitness.minute);
+    }
+    state = resolveFitnessBench(state, fitness.minute, 'apply') ?? state;
+    return reachDismissal(state, minute, plus);
   }
-  if (state.live?.fitnessBenchPlan?.decision === 'ask' && !state.live.et && (state.live.minute ?? 0) <= fitness.minute) {
-    return markLiveMinute(state, fitness.minute);
+  for (let i = 0; i < 3; i++) {
+    const pending = nextPreparedDecision(state, minute, plus, fitnessThrough);
+    if (!pending) break;
+    const previous = state;
+    if (pending.kind === 'dismissal') {
+      if (state.live!.dismissalPlan!.decision === 'ask') return markLiveMinute(state, pending.minute, pending.plus);
+      state = reachDismissal(state, pending.minute, pending.plus);
+    } else if (pending.kind === 'fitness') {
+      if (state.live!.fitnessBenchPlan!.decision === 'ask' && !state.live!.et && (state.live!.minute ?? 0) <= pending.minute) {
+        return markLiveMinute(state, pending.minute);
+      }
+      state = resolveFitnessBench(state, pending.minute, 'apply') ?? state;
+    } else {
+      state = markLiveMinute(state, pending.minute);
+      const plan = state.live!.lateEqualizerPlan!;
+      if (plan.decision === 'ask') return state;
+      state = resolveLateEqualizer(state, pending.minute, plan.fallback) ?? state;
+    }
+    if (state === previous) break;
   }
-  state = resolveFitnessBench(state, fitness.minute, 'apply') ?? state;
-  return reachDismissal(state, minute, plus);
+  return state;
 }
 
 function awaitsPreparedChange(state: CareerState, minute: number, plus?: number, fitnessThrough = minute): boolean {
   return awaitsDismissal(state, minute, plus)
-    || (state.live?.fitnessBenchPlan?.decision === 'ask' && !!fitnessBenchTrigger(state, fitnessThrough));
+    || (state.live?.fitnessBenchPlan?.decision === 'ask' && !!fitnessBenchTrigger(state, fitnessThrough))
+    || (state.live?.lateEqualizerPlan?.decision === 'ask' && !!lateEqualizerTrigger(state, fitnessThrough));
 }
 
 /**
@@ -24830,7 +24932,7 @@ export function isExtraTimeDue(career: CareerState): boolean {
 export function startExtraTime(career: CareerState): CareerState | null {
   if (!livePositionsValid(career.live)) return null;
   const before = career;
-  if (career.live && !career.live.et && (career.live.dismissalPlan || career.live.fitnessBenchPlan)) {
+  if (career.live && !career.live.et && (career.live.dismissalPlan || career.live.fitnessBenchPlan || career.live.lateEqualizerPlan)) {
     career = reachPreparedChanges(career, 90);
     if (awaitsPreparedChange(career, 90)) return career;
   }
@@ -24943,6 +25045,7 @@ export function coachQuickMatch(career: CareerState, order?: BenchOrder): Career
   if (held) order = {outId:held.outId,inId:held.inId,window:held.window,when:'any'};
   let state: CareerState = JSON.parse(JSON.stringify(career));
   if (isFitnessBenchPlan(state.live!.fitnessBenchPlan)) state.live!.fitnessBenchPlan!.decision = 'auto';
+  if (isLateEqualizerPlan(state.live!.lateEqualizerPlan)) state.live!.lateEqualizerPlan!.decision = 'auto';
   const entry = state.calendar[state.live!.week];
   const savedMinute = state.live!.minute ?? 46;
   // Older saves carried only the base minute and kept that whole board.
@@ -24987,7 +25090,7 @@ export function coachQuickMatch(career: CareerState, order?: BenchOrder): Career
         .map(line => ({ ...line, id: line.id ?? state.squad.find(p => p.name === line.name)?.id }))
         .sort(clockOrder).find(line => line.id && line.minute <= to && live.onPitch.includes(line.id) && !handled.has(line.id));
       if (!injury?.id) break;
-      if (dismissalTrigger(state, injury.minute, injury.plus ?? 0) || fitnessBenchTrigger(state, injury.minute - 1)) {
+      if (nextPreparedDecision(state, injury.minute, injury.plus ?? 0, injury.minute - 1)) {
         const before = state;
         if (respondThrough(injury.minute, injury.plus ?? 0, injury.minute - 1)) return;
         if (before !== state) continue;
@@ -25100,7 +25203,8 @@ export function resumeMatch(career: CareerState, finishPenalties = false): PlayR
   if (career.live?.penaltyCalls && !finishPenalties) return { state: career, kind: 'halftime', live: career.live };
   if (career.live && !livePositionsValid(career.live)) return { state: career, kind: 'halftime', live: career.live, blocked: 'position-state-invalid' };
   if (career.live && ((isDismissalPlan(career.live.dismissalPlan) && career.live.dismissalReceipt === undefined)
-    || (isFitnessBenchPlan(career.live.fitnessBenchPlan) && career.live.fitnessBenchReceipt === undefined))) {
+    || (isFitnessBenchPlan(career.live.fitnessBenchPlan) && career.live.fitnessBenchReceipt === undefined)
+    || (isLateEqualizerPlan(career.live.lateEqualizerPlan) && career.live.lateEqualizerReceipt === undefined))) {
     if (!career.live.h2Drawn) career = startSecondHalf(career)!;
     if (awaitsDismissal(career,45)) return {state:career,kind:'halftime',live:career.live!};
     career = reachPreparedChanges(career, 90);

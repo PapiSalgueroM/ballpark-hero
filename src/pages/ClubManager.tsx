@@ -726,6 +726,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           onChange={g.changeAt}
           onDismissal={g.chooseDismissalResponse}
           onFitnessBench={g.chooseFitnessSubstitution}
+          onLateEqualizer={g.chooseLateEqualizer}
           onMark={g.markMinute}
           onExit={() => setWatchMode(false)}
         /></ScreenLoading>
@@ -952,11 +953,11 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                 talkStale={!!press && press.lastTone === c.teamTalk && press.toneRun >= 3}
                 onChangeLineup={() => { setTacticsTile(null); g.setActiveTab('tactics'); }}
                 onOpenCups={() => setHubPanel('cups')}
-                onQuickSim={(order, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan) => {
-                  setHubPanel(null); setWatchMode(false); g.quickPlay(order, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan);
+                onQuickSim={(order, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan) => {
+                  setHubPanel(null); setWatchMode(false); g.quickPlay(order, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan);
                 }}
-                onLive={(flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan) => {
-                  setHubPanel(null); setWatchMode(true); g.play(flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan);
+                onLive={(flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan) => {
+                  setHubPanel(null); setWatchMode(true); g.play(flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan);
                 }}
                 onBack={() => setHubPanel(null)}
               /></ScreenLoading>
