@@ -2,8 +2,8 @@
 /**
  * simMlbCareerPathFacts (Round 924): MLB Career Path (/baseball-career) shows only what two sources say.
  *
- * The record is scripts/data/mlbCareerPathVerified2026-10.json: every line the game shows a player, read on
- * 2026-10-03 from the league's own data service (statsapi.mlb.com) and from baseball-reference.com, kept only
+ * The record is scripts/data/mlbCareerPathVerified2026-10.json: every line the game shows a player, read
+ * on the date in the record from the league's own data service (statsapi.mlb.com) and from baseball-reference.com, kept only
  * where the two agree. This harness holds src/data/baseballCareerPlayers.ts to that record and the record to
  * itself. It reads files only: no network, no database.
  *
@@ -22,14 +22,11 @@
  *      pool player on that club that season holds it too, or the record lists him in titleExceptions with
  *      both sources' counts. A listed exception that no longer applies fails as well. Every card that shows
  *      a title line shows exactly the record's titles.
- *   5. Current clubs: every active player's last club is the club scripts/data/mlbRosters2026.json (the 40 man
+ *   5. Last clubs played for: every active player's last club is the club scripts/data/mlbRosters2026.json (the 40 man
  *      rosters on 2026-09-27) lists him under, and his card's teams include it. A row classed retired must have
  *      no 2026 season and no place on those rosters, so a current player cannot slip out of his floors that way.
- *   6. The read is still current: today (Eastern time) is on or before the record's rereadBy, the day after the
- *      November 2026 awards, and every active row, award and total is dated to the read or the season's end.
- *      This one is a clock on purpose: the 2026 World Series and the awards can make an exact line on an active
- *      player stale while every file stays the same, and the card shows no date. From the day after rereadBy
- *      it stays red until the chain in scripts/mlbCareerPath/ is rerun on fresh pages and the date moves on.
+ *   6. Today (Eastern time) is on or before the record's next scheduled source check. Active players'
+ *      regular season stats run through seasonEnd and their awards run through the read date.
  *
  * Baseline (the file on main at 5f2622fd, before this round): 35 rows of which 3 were second copies (Griffey,
  * Rivera, Pedro Martinez), so 32 players; measured against this record, 145 of the 396 lines it showed for
@@ -48,6 +45,7 @@
  *   SIM_MLBCP_CONTROL=maysfranchises   Mays's card counts 4 club names as 4 franchises    -> section 2
  *   SIM_MLBCP_CONTROL=floor            Trout's HR floor raised above his total, card and record together -> section 3
  *   SIM_MLBCP_CONTROL=onehost          Trout's two sources both on baseball-reference     -> section 3
+ *   SIM_MLBCP_CONTROL=draftidentity    combine two different Randy Johnson draft records -> section 3
  *   SIM_MLBCP_CONTROL=bbrefteam        Judge's baseball-reference club NYY becomes NYM (same count) -> section 3
  *   SIM_MLBCP_CONTROL=franchisesplit   baseball-reference puts Koufax's two Dodgers clubs on two franchises -> section 3
  *   SIM_MLBCP_CONTROL=freeman2025      Freeman's 2025 title dropped from card and record together -> section 4
@@ -69,7 +67,7 @@ const RECORD = path.join(ROOT, 'scripts/data/mlbCareerPathVerified2026-10.json')
 const ROSTERS = path.join(ROOT, 'scripts/data/mlbRosters2026.json');
 const CONTROL = process.env.SIM_MLBCP_CONTROL || '';
 const CONTROL_SECTION = {
-  dup: 1, harper2022: 2, verlander2cy: 2, maysfranchises: 2, floor: 3, onehost: 3, bbrefteam: 3, franchisesplit: 3,
+  dup: 1, harper2022: 2, verlander2cy: 2, maysfranchises: 2, floor: 3, onehost: 3, draftidentity: 3, bbrefteam: 3, franchisesplit: 3,
   freeman2025: 4, missingexception: 4, staleexception: 4, exccount: 4, roster: 5, retiredjudge: 5, stale: 6,
 };
 // the harness's own clock, in Eastern time like the site's daily; the stale control moves it past rereadBy
@@ -116,6 +114,14 @@ if (CONTROL === 'floor') {
   mustHave(i >= 0 && r.stats[i].key === 'hr' && r.stats[i].floor != null, "Trout's HR floor");
   const raised = r.stats[i].value + 4; // above the total: not a floor any more
   t.player.stats[i] = `${raised}+ HR`; r.stats[i].floor = raised; r.stats[i].text = `${raised}+ HR`;
+}
+if (CONTROL === 'draftidentity') {
+  const r = byId(record.players, 'bc-030');
+  const card = byId(pool, 'bc-030');
+  mustHave(r?.draftInfo.text === '2nd Round (1985)' && r.draftInfo.bbref.includes('1982') &&
+    card?.player.name === 'Randy Johnson', 'Johnson with his two separate drafts');
+  r.draftInfo.mlb.year = '1982';
+  card.player.draftInfo = r.draftInfo.text = '2nd Round (1982)';
 }
 if (CONTROL === 'onehost') {
   const r = byId(record.players, 'bc-001'); mustHave(r && r.src.some((u) => u.includes('statsapi.mlb.com')), "Trout's league source");
@@ -255,7 +261,8 @@ section(3, 'the record holds together: two hosts, both sides equal, every text r
     let wantDraft;
     if (d && d.round) {
       const pickShown = typeof r.draftInfo.bbref === 'string' && r.draftInfo.bbref.includes(`in the ${ord(d.round)} round (${ord(d.pick)}) of the ${d.year}`);
-      if (!r.draftInfo.bbref.includes(`in the ${ord(d.round)} round`) || !r.draftInfo.bbref.includes(`of the ${d.year} `)) fail(`${tag}: draft round or year not on baseball-reference's line`);
+      const roundShown = r.draftInfo.bbref.includes(`in the ${ord(d.round)} round of the ${d.year} `);
+      if (!roundShown && !pickShown) fail(`${tag}: draft round and year do not match a single baseball-reference draft`);
       wantDraft = pickShown ? `${ord(d.round)} Round, ${ord(d.pick)} Pick (${d.year})` : `${ord(d.round)} Round (${d.year})`;
     } else {
       wantDraft = `${firstSeason < 1965 ? 'Before the draft' : 'Not drafted'} (first season ${firstSeason})`;
@@ -328,7 +335,7 @@ section(4, 'teammates agree on every World Series title', (fail) => {
   }
 });
 
-section(5, 'every active player is on the club the 2026 rosters list him under, and no retired one is on them', (fail) => {
+section(5, 'last clubs played for match the September 27 roster for every active player', (fail) => {
   const clubOf = new Map();
   for (const t of Object.values(rosters.teams)) for (const x of t.players || []) clubOf.set(x.name, t.club);
   for (const r of record.players) {
@@ -354,7 +361,7 @@ section(5, 'every active player is on the club the 2026 rosters list him under, 
 section(6, 'the read is still current: today is on or before rereadBy, and every active line is dated to the read', (fail) => {
   const day = /^\d{4}-\d{2}-\d{2}$/;
   if (!day.test(record.read || '') || !day.test(record.rereadBy || '') || !(record.rereadBy > record.read)) fail(`read ${record.read} and rereadBy ${record.rereadBy} are not two dates in order`);
-  if (TODAY > record.rereadBy) fail(`today is ${TODAY}, past rereadBy ${record.rereadBy}: the 2026 World Series and the November awards may have made exact lines on active players stale. Rerun the chain in scripts/mlbCareerPath/ with fresh pages, then move rereadBy on.`);
+  if (TODAY > record.rereadBy) fail(`today is ${TODAY}, past rereadBy ${record.rereadBy}: the scheduled source check is due. Rerun the chain in scripts/mlbCareerPath/ with fresh pages, then move rereadBy on.`);
   for (const r of record.players) {
     if (r.on !== record.read) fail(`${r.name}: read on ${r.on}, the record on ${record.read}`);
     if (r.status !== 'active') continue;

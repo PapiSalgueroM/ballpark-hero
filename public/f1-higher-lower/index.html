@@ -3,6 +3,17 @@
 <head>
 
     
+    <script data-dukb-host-analytics-default="">
+      // Lovable reads Consent Mode before the app mounts. Queue its default without loading a tag.
+      (function () {
+        window.dataLayer = window.dataLayer || [];
+        function gtag() {
+          window.__DUKB_HOST_ANALYTICS_DEFAULT__ = arguments;
+          window.dataLayer.push(arguments);
+        }
+        gtag('consent', 'default', { analytics_storage: 'denied' });
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Round 90: index.html must never be cached. The hashed asset files
          under /assets are immutable and still cache normally; only this
@@ -238,6 +249,27 @@
        moment the app appears. The cap on the copy stays so the document
        cannot scroll during the wait. -->
   
+  <script data-dukb-home-boot="">
+    (function () {
+      var page = document.documentElement;
+      page.classList.add('dukb-js');
+      if (location.pathname !== '/' || window.__DUKB_PRERENDER__) return;
+
+      function revealGuide() {
+        window.clearTimeout(deadline);
+        window.removeEventListener('error', onEntryError, true);
+        if (document.getElementById('dukb-boot')) page.classList.add('dukb-home-boot-failed');
+      }
+
+      function onEntryError(event) {
+        if (event.target === document.querySelector('script[type="module"][src]')) revealGuide();
+      }
+
+      // Entry errors and a stalled mount both leave the original guide available.
+      var deadline = window.setTimeout(revealGuide, 12000);
+      window.addEventListener('error', onEntryError, true);
+    })();
+  </script>
   <noscript></noscript>
   
   
@@ -252,6 +284,7 @@
 <div id="dukb-boot" aria-hidden="true"><img src="/logo-mark.svg" alt="" width="72" height="72" decoding="async"></div>
 <div id="dukb-snapshot">
 <div data-site-chrome>
+<p>Ads help keep the games free. Choose whether Google AdSense may use cookies for non-personalized ads. Google Analytics measures page visits. You can play with either or both off. Where we ask first, advertising permission lasts 30 days and we remember a refusal for 180 days. Google Analytics has its own 180-day choice. <a href="/privacy">Learn more</a></p>
 <a href="/">DOUKNOWBALL</a>
 </div>
 <h1>🏎️ F1 HIGHER OR LOWER</h1>
@@ -272,6 +305,10 @@
 <h4>Stringing wins together for a streak bonus</h4>
 <li>String correct answers together to grow the streak bonus.</li>
 <h2>F1 Higher or Lower rules for rounds, streaks and ties</h2>
+<h3>Confidence challenge: eight matchups and two boosts</h3>
+<li>Compare Grand Prix wins across drivers. The challenge uses the same race cutoff for every driver in the deal.</li>
+<li>Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.</li>
+<li>The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.</li>
 <h3>Ten rounds worth ten points each</h3>
 <li>10 rounds per game, 10 points per correct answer.</li>
 <h3>How the streak bonus climbs to 325</h3>
@@ -315,7 +352,10 @@
 <a href="/tennis-higher-lower">📊 Tennis Higher or Lower Which legend won more Grand Slam titles?</a>
 <a href="/guess-tennis-player">🎾 Guess The Player Guess the mystery tennis player from clues</a>
 <div data-site-chrome>
-<p>All team names, competition names, logos and trademarks are property of their respective owners. DoUKnowBall is an independent fan project and is not affiliated with, endorsed by or sponsored by the NFL, NBA, UFC, NHL, MLB, FIFA, UEFA, the Premier League, the English Football League, LaLiga, Serie A, the Bundesliga, Ligue 1, the Eredivisie, MLS, the Saudi Pro League, the IOC, the NCAA, F1, the PGA Tour, NASCAR, the ATP or the WTA. Player names and statistics are used for identification and commentary only. © 2026 DoUKnowBall</p>
+<a href="/about">About</a>
+<a href="/contact">Contact</a>
+<a href="/privacy">Privacy Policy</a>
+<a href="/terms">Terms of Service</a>
 <a href="/soccer">Soccer</a>
 <a href="/pro-basketball">NBA</a>
 <a href="/hockey">NHL</a>
@@ -323,17 +363,12 @@
 <a href="/baseball">MLB</a>
 <a href="/college">College</a>
 <a href="/search">Search Games</a>
-<a href="/about">About</a>
-<a href="/contact">Contact</a>
-<a href="/whats-new">What's New</a>
 <a href="/records">Record Books</a>
+<a href="/whats-new">What's New</a>
 <a href="/leaderboard">Leaderboard</a>
-<a href="/privacy">Privacy Policy</a>
 <a href="/cookie-policy">Cookie Policy</a>
-<a href="/terms">Terms of Service</a>
 <a href="/accessibility">Accessibility</a>
-<p>Essential storage keeps games working. Advertising is optional. We ask again in 180 days. <a href="/privacy">Learn more</a></p>
-<p>Analytics is paused. Google Analytics is off while we check its privacy settings.</p>
+<p>All team names, competition names, logos and trademarks are property of their respective owners. DoUKnowBall is an independent fan project and is not affiliated with, endorsed by or sponsored by the NFL, NBA, UFC, NHL, MLB, FIFA, UEFA, the Premier League, the English Football League, LaLiga, Serie A, the Bundesliga, Ligue 1, the Eredivisie, MLS, the Saudi Pro League, the IOC, the NCAA, F1, the PGA Tour, NASCAR, the ATP or the WTA. Player names and statistics are used for identification and commentary only. © 2026 DoUKnowBall</p>
 </div>
 </div>
 </div>

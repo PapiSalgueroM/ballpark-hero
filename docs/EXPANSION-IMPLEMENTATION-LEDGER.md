@@ -1,5 +1,9 @@
 # Expansion implementation ledger
 
+## December 2, 2026. Higher or Lower, HL-08
+
+The optional confidence challenge gives each player two boosts to spend across eight comparisons. It uses the established sport statistic and displays each recorded total's cutoff. Soccer draws from the two-source international caps list. College football admits the 34 existing quarterback totals and final seasons that match both the Sports Reference-derived table and the NCAA FBS record book. The local candidate passed all ten sports on phone and desktop. The completed challenge has its own unranked score. The ten sport guides explain the scoring and save rules. Their crawlable snapshots and the linked What's New entry were regenerated on December 2.
+
 Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November 4, 2026, 444117 bytes, SHA256 fda0f7eef07d41f2ba91e89dff3542fef98cd3bd9aabcbe02f70b649797d357a. The supplied book describes twenty games and 409 recommendations. It reviewed public guides rather than this repository. Its absence claims and real-world research are not treated as verified source facts.
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
@@ -10,9 +14,13 @@ Four career quizzes adapt the scouting budget, informative reveal and postgame e
 
 ## December 2, 2026. Club Manager Premier League run-in
 
+Published in [PR #1196](https://github.com/PapiSalgueroM/ballpark-hero/pull/1196). Nine public profiles on `index-ClDFSxTs.js` checked the outcome forecasts, clinched finishes and reload. The reported Hull survival reset still needs the original career or another reproducible example.
+
 The manager can preview three outcomes for the club's real final fixture. Points, games in hand and opponents who play each other affect what a manager needs. The signed-out standings explain the finished tiebreak and keep the projected results out of the career save. This follows the player report about an apparent Premier League survival changing after a return visit. [Club Manager](https://douknowball.com/club-manager)
 
 ## December 2, 2026. Soccer Career academy invitations
+
+Published in [PR #1193](https://github.com/PapiSalgueroM/ballpark-hero/pull/1193). Seven public profiles on `index-ClDFSxTs.js` covered a trial offer, a showcase, cancellation and a later encounter between West Ham and Millwall.
 
 This first part of SC-02 gives two fictional academy teammates separate paths through the first two senior seasons. The trial or showcase changes a contract offer or a teammate's placement, and completed fixtures can bring their clubs together later. The existing academy focus and first-team training decisions remain available. Soccer Career led the November 25 through December 1 hourly Lovable figures with 10,399 of 47,998 page views. [Soccer Career](https://douknowball.com/soccer-career)
 

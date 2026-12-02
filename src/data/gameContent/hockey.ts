@@ -523,6 +523,14 @@ export const HOCKEY_CONTENT: GameContentMap = {
     ],
     ruleSections: [
       {
+        heading: "Confidence challenge: eight matchups and two boosts",
+        items: [
+          "Pick the higher NHL regular-season career points total. Goals and assists both count, and the reveal shows the season each player's total runs through.",
+          "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+          "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
+        ],
+      },
+      {
         heading: "Ten rounds worth ten points each",
         items: [
           "10 rounds per game and 10 points per correct answer.",

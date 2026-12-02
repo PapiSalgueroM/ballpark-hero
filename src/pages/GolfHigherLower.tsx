@@ -1,3 +1,5 @@
+import { ConfidenceChallenge } from '@/components/higher-lower/ConfidenceChallenge';
+import { golfLegends } from '@/data/golfLegends';
 import { useGolfHL } from '@/hooks/useGolfHL';
 import { GameNav } from '@/components/game/GameNav';
 import { GameShell } from '@/components/game/GameShell';
@@ -38,6 +40,9 @@ const GolfHigherLower = () => {
         subtitle="Which golfer won more major championships?"
         headerExtra={
           <>
+            <ConfidenceChallenge sport="golf" metric="Men's golf major championships" cards={() => golfLegends.map(p => ({
+              name: p.name, value: p.majors, through: 'the 2026 majors', clue: p.nationality,
+            }))} />
             <div className="flex items-center justify-center gap-2 mt-3">
               <button
                 onClick={() => switchMode('daily')}
