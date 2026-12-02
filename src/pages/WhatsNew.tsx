@@ -27,6 +27,7 @@ const WhatsNew = () => {
         <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">December 2, 2026</h2>
           <ul className="list-disc pl-5 space-y-2">
+            <li>Open Groundshare Calendar in <Link to="/stadium-tycoon" className="text-primary hover:underline">Stadium Tycoon</Link> Matchday Director. Hire out the pitches, plan repairs around the rain and keep all four fixtures at home. The forecast shows what today's booking could cost at the next kickoff.</li>
             <li>Plan training in the <Link to="/soccer-conquest" className="text-primary hover:underline">Soccer Conquest</Link> frontier campaign. Use both sessions before a big away match or save one for later. Each rival card shows the new odds, and the match report records the sessions you used and the regions that changed hands.</li>
             <li>Earn a penalty-kill spot as a winger in <Link to="/nhl-my-career" className="text-primary hover:underline">NHL My Career</Link>. Read three practice shifts, pick your coverage and see how many clears you earn in games. Your own results can earn first-unit shifts and a raise with the same team next season.</li>
             <li>Give two starters a defensive job in the <Link to="/build-your-xi" className="text-primary hover:underline">Build Your XI</Link> Tactical Cup. Close down cutbacks or screen the through ball. At halftime, see which passes they cut out and who got a shot in the space they left.</li>

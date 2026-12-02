@@ -1,5 +1,9 @@
 # Expansion implementation ledger
 
+## December 2, 2026. Stadium Tycoon Groundshare Calendar, venue congestion and maintenance
+
+Groundshare Calendar adapts CM-44 and CM-47 to Stadium Tycoon. The Director can schedule a hire, rest the grass or pay for a repair around real fixtures in the mode's fictional calendar. The forecast ties each booking to pitch condition and the next kickoff. A forced relocation and the booking fees affect the same eight-day result. The diary shows the recorded consequences, and the older Stadium Tycoon and Gate Control saves are available alongside it.
+
 ## December 2, 2026. Soccer Conquest frontier training, CQ-02, CQ-03 and CQ-05
 
 Frontier applies the masterplan's limited preparation budget to Soccer Conquest. Two sessions lift the real pre-match win probability for the chosen opponent, with less extra benefit when both are used together. Preserving a session enables a later push if the campaign survives. Match receipts show preparation actually used and the regions won. Classic keeps its fixed match predictions and scoring. The paired campaign and native results are in Project State. [Change and tests](https://github.com/PapiSalgueroM/ballpark-hero/pull/1213)

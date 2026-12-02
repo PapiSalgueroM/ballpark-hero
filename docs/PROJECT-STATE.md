@@ -1,3 +1,9 @@
+### December 2, 2026. Stadium Tycoon Groundshare Calendar
+
+Matchday Director adds an eight-day booking contract. Earn $180 net while holding all four home matches. The main field pays more for bigger groups. Wet grass wears faster, home fixtures reserve the main field and a paid repair can prevent a relocation charge. The preview uses the same rules that settle the day. Each day's income, wear and kickoff condition live in the diary on their own local save.
+
+All 64 calendars were solvable. Twelve required a main-pitch booking to reach the target. Every calendar required a practice-pitch booking and at least one repair. On the matched browser draw, active planning hosted all four matches and earned $260, while resting every day hosted three and lost $80. Phone touch and desktop keyboard replays used the pinned build. Two competing tabs committed only one booking and kept the old pre-league backup, active club and saved Director and Gate Control campaigns. The 341 px test kept the full 44 px confirmation button visible.
+
 ### December 2, 2026. Tactical Cup, quick starts and practice resumes are public
 
 Release [#1211](https://github.com/PapiSalgueroM/ballpark-hero/pull/1211) merged at `8fca8b66f` and published as deployment `f6a06327-8fa7-4713-81ae-2cde58f510f3`. The served entry was `index-CEU6zflI.js`, SHA256 `8430d3469b4c9ddac919d795b2b8f5671430c5ee3815fe1c7b6f93bc9d490231`.
@@ -5,6 +11,7 @@ Release [#1211](https://github.com/PapiSalgueroM/ballpark-hero/pull/1211) merged
 - The four original release modes passed 15 native profiles. Eight Soccer Career defending fixtures, the fresh eleven-player draft and four matched Tactical Cups also passed. The prepared eleven earned nine points and the same eleven holding shape earned three. All six Tennis and NASCAR journeys restored the old rounds and their known hint history. Two Dart Draft profiles made two normal picks each and reached their third throw.
 - NBA Starting 5 revealed the stat in 1,204 and 1,219 ms. The team wheel took 1,008 ms on both widths. Both guests drafted a real eligible player. College Basketball Grid reached the same English Daily board in 818 and 2,392 ms on mobile and 889 ms on desktop, with one school read each. The legacy mobile load took 10,545 ms and 44 reads. A Czech browser reopened the actual older save in 946 ms, and the repair path recovered after a partial or failed data response.
 - Home restored all 14 practice modes on two widths, kept the save bytes and reopened one interactive dialog in four first-entry cases. The 26 eligible journeys emitted exactly one page view per game, Home and return navigation. Both refused journeys emitted zero. The separate browser running Google's actual tag observed the same three page views and no event from a sealed pick. Six regional or preference veto controls emitted zero collection requests. Thirty simulated Home ad fills left at least 154.78 px beside Continue playing.
+- The new exact public placement sweep passed all 940 cases on its first attempt. It recorded 850 filled placements across 170 pages and 1,020 desktop rails. The smallest rail-to-control gap was 151 px. Adjacent footer controls were at least 150 px away and hub links at least 203 px away. None of the 80 protected checks requested inventory. The overlap control measured 0 px and the restored run measured 152 px.
 - A signed Search Console inspection reported Build Your XI and What's New indexed. The raw crawler read all 176 sitemap URLs and five aliases on the same entry. All responses passed the crawl checks, including canonicals and index directives. IndexNow accepted the three changed guide URLs with HTTP 200. IndexNow acceptance queues discovery.
 
 ### December 2, 2026. Soccer Conquest frontier training
@@ -30,6 +37,8 @@ An older Soccer Connect 4 test issued 147 cache-only requests before it was stop
 ### December 2, 2026. Cookie controls in first-play idle guides
 
 Hall of Champions, Idle Arena and Stadium Tycoon had initial rule overlays that could cover the pending cookie controls at narrow widths. They now use the same cookie panel inside their rules. Closing leaves the pending choice available on the page. Reopening returns the same choices to the guide until the visitor decides. The existing game saves, first-visit rules and dismiss buttons still drive these journeys.
+
+All three stock routes reproduced the covered Reject all button at 341 px. The shared consent and idle-game tests then passed 19 cases. In the combined Stadium browser, one panel moved from the first-play rules to the page and into Groundshare, saved a refusal, and kept both the setting and the day's progress after reload. It made zero ad or analytics requests.
 
 ### December 2, 2026. Dart Draft keyboard aim
 
