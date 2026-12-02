@@ -27,6 +27,7 @@ const WhatsNew = () => {
         <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">December 1, 2026</h2>
           <ul className="list-disc pl-5 space-y-2">
+            <li>Set a Late equalizer response in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. When the other team draws level late, protect the point or chase a winner. Play Live can pause for your call, and Quick Sim can use the response you set.</li>
             <li>James Trafford now fits Man City in <Link to="/player-bingo" className="text-primary hover:underline">Player Bingo</Link>, and Enzo Fernández fits the sending-off square for his second yellow in the World Cup final.</li>
             <li>Keep a buyback option on an eligible sale in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. Compare the money today, then decide next summer whether to bring the player back at the agreed fee.</li>
             <li>See whether the league Golden Boot can be confirmed in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. Stats shows the current leader, and Season Review shows whether the saved goals settled the award.</li>

@@ -260,6 +260,10 @@ export const CLUB_MANAGEMENT_CONTENT: GameContentMap = {
         a: "No. The projected finances screen lists player wages, staff wages and travel because a club pays them, but the board covers them and holds you to a wage ceiling on the contracts desk instead. Tickets, food and drink, paid net shirt sales, the sponsor, transfers, facility upgrades and the fees and pay offs on the staff desk are the lines that move the kitty.",
       },
       {
+        q: "Can I change tactics when the other team draws level late?",
+        a: "In Match Centre, set a Late equalizer response for the next match. If the other team levels the score from minute 60 through 85, Protect the point switches to defensive and Chase a winner switches to attacking. Play Live can pause and let you choose, including keeping your setup. Quick Sim uses your automatic response. The change applies for that match, and the final report records the decision.",
+      },
+      {
         q: "Does quick simming a match give me a worse result than playing it?",
         a: "There is no quick sim penalty. Both ways use the same match engine, but quick sim now makes legal substitutions for injuries, for tired players at the break and for fresh legs after it. Those changes can affect the result, just as your own substitutions can in a live match. Play live if you want to choose the changes, shape and team talk yourself.",
       },
