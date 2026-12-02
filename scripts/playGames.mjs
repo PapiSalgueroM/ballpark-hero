@@ -21,9 +21,13 @@
  *   npm run build && npx serve -s dist -l 4173
  * Then: node scripts/playGames.mjs
  * ONLY=/route chases a single game, VERBOSE=1 prints every press.
+ * PLAY_GAMES_CONTROL=include-site-controls with ONLY=/afl-higher-lower
+ * reproduces presses on recommendations outside the game.
  */
 import pw from './lib/playwrightLoader.mjs';
 import { answerConsent } from './lib/answerConsent.mjs';
+import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
 const { chromium } = pw;
 import fs from 'node:fs';
 
@@ -37,8 +41,12 @@ const VH = Number(process.env.HEIGHT || 900);
 
 /* Routes come straight from the registry so a new game is covered the day it
    ships, with no list to keep in step. Same source as sweepGames.mjs. */
-const registry = fs.readFileSync(new URL('../src/data/gameRegistry.ts', import.meta.url), 'utf8');
-const ALL = [...new Set([...registry.matchAll(/path: '([^']+)'/g)].map(m => m[1]))].sort();
+const registry = await build({
+  entryPoints: [fileURLToPath(new URL('../src/data/gameRegistry.ts', import.meta.url))],
+  bundle: true, format: 'esm', write: false,
+});
+const { ALL_GAMES } = await import('data:text/javascript;base64,' + Buffer.from(registry.outputFiles[0].contents).toString('base64'));
+const ALL = [...new Set(ALL_GAMES.map(game => game.path))].sort();
 /* Round 330: FROM=/route resumes an interrupted full run at that route (the
    list is alphabetical), so a run cut off by a session cap can continue
    instead of starting over. */
@@ -104,12 +112,10 @@ const LEAKS = [
    Clear the room before judging it, and do it every step, because a dialog
    can open again later in a run. */
 async function clearOverlays(page) {
-  // Consent first: the dialog overlay covers the banner, so it has to be
-  // answered before anything opens on top of it, and again afterwards in
-  // case the dialog won the race.
-  await answerConsent(page, { wait: 1200 });
+  // On first visit a rules backdrop can cover the consent banner. Dismiss
+  // the game overlay before asking the shared helper to press Reject all.
+  const open = page.locator('[data-state="open"]:is([role="dialog"],[role="alertdialog"]):not([aria-label="Cookie choices"]):visible');
   for (let i = 0; i < 3; i++) {
-    const open = page.locator('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]');
     if (await open.count().catch(() => 0) === 0) break;
     const closer = open.first().getByRole('button', { name: /^(close|got it|start|play|ok|done|let's go)/i });
     if (await closer.count().catch(() => 0) > 0) {
@@ -165,13 +171,14 @@ const IGNORE_CONSOLE = /ERR_CERT|ERR_QUIC|ERR_NAME|Failed to load resource|block
 
 const PREFIXES = ['mar', 'ro', 'de'];
 const PLAY_GAMES_CONTROL = process.env.PLAY_GAMES_CONTROL || '';
-if (PLAY_GAMES_CONTROL && PLAY_GAMES_CONTROL !== 'skip-search-answer') {
+if (PLAY_GAMES_CONTROL && !['skip-search-answer', 'include-site-controls'].includes(PLAY_GAMES_CONTROL)) {
   throw new Error(`Unknown PLAY_GAMES_CONTROL: ${PLAY_GAMES_CONTROL}`);
 }
 let searchAnswerControlHits = 0;
+let recommendationControlHits = 0;
+const SITE_CONTROLS = '[aria-label="Play Next"], [data-site-chrome], footer';
 
-async function answerInput(page, tryClick, step) {
-  const inputs = page.locator('input[type="text"]:visible, input:not([type]):visible');
+async function answerInput(page, inputs, buttons, tryClick, step) {
   const count = Math.min(await inputs.count().catch(() => 0), 3);
   for (let i = 0; i < count; i++) {
     const inp = inputs.nth(i);
@@ -199,9 +206,8 @@ async function answerInput(page, tryClick, step) {
        question, which is whether typing into this box unlocked anything. */
     const snap = async () => {
       const out = [];
-      const bs = page.locator('button:visible');
-      for (let k = 0; k < Math.min(await bs.count().catch(() => 0), 60); k++) {
-        const b = bs.nth(k);
+      for (let k = 0; k < Math.min(await buttons.count().catch(() => 0), 60); k++) {
+        const b = buttons.nth(k);
         out.push({
           label: ((await b.innerText().catch(() => '')) || '').trim(),
           off: await b.isDisabled().catch(() => false),
@@ -232,7 +238,7 @@ async function answerInput(page, tryClick, step) {
          newline while its accessible name has that collapsed to a space, and
          getByRole({name, exact:true}) therefore matches nothing at all. That
          silently cost /transfer-path its whole run. */
-      const pick = page.locator('button:visible').nth(freshIndex);
+      const pick = buttons.nth(freshIndex);
       const label = afterButtons[freshIndex].replace(/\s+/g, ' ');
       if (await tryClick(pick, `answer:${label.slice(0, 28)}`)) return true;
     }
@@ -333,6 +339,14 @@ async function playOnce(game) {
     ctx = await browser.newContext({ viewport: { width: VW, height: VH }, ignoreHTTPSErrors: true });
   }
   const page = await ctx.newPage();
+  // This includes game dialogs and their options portaled outside main.
+  const gameControls = page.locator(PLAY_GAMES_CONTROL === 'include-site-controls'
+    ? '*' : `:not(:is(${SITE_CONTROLS}), :is(${SITE_CONTROLS}) *)`);
+  const buttons = page.locator('button:visible').and(gameControls);
+  const inputs = page.locator('input[type="text"]:visible, input:not([type]):visible').and(gameControls);
+  const combos = page.getByRole('combobox').and(gameControls);
+  const options = page.getByRole('option').and(gameControls);
+  const wanted = page.getByRole('button', { name: WANT }).and(gameControls);
   const errs = [];
   page.on('pageerror', e => errs.push(String(e).split('\n')[0].slice(0, 150)));
   page.on('console', m => {
@@ -391,20 +405,27 @@ async function playOnce(game) {
         const m = before.replace(/DOUKNOWBALL|Track stats/g, '').match(rx);
         if (m) { note('COPY   ', `${why} at step ${s}: "${before.slice(Math.max(0, m.index - 40), m.index + 50).trim()}"`); break; }
       }
-      const buttons = page.locator('button:visible');
       const n = await buttons.count();
       if (n === 0) { note('DEAD   ', `no clickable control at step ${s}`); break; }
       let clicked = false, pressed = '';
       const tryClick = async (loc, label) => {
-        try { await loc.click({ timeout: 3000 }); clicked = true; pressed = label; acted += 1; return true; } catch { return false; }
+        try {
+          const fromRecommendations = PLAY_GAMES_CONTROL === 'include-site-controls'
+            && await loc.evaluate(el => !!el.closest('[aria-label="Play Next"]'));
+          await loc.click({ timeout: 3000 });
+          if (fromRecommendations) recommendationControlHits++;
+          clicked = true;
+          pressed = label;
+          acted += 1;
+          return true;
+        } catch { return false; }
       };
       /* Creation and answer screens can gate the primary button behind text.
          answerInput distinguishes those from a filter by what typing changes,
          and restores a true filter before this loop chooses a control. */
-      if (!clicked) clicked = await answerInput(page, tryClick, s);
+      if (!clicked) clicked = await answerInput(page, inputs, buttons, tryClick, s);
       // A shadcn Select is a combobox, not a button, and several creation
       // screens gate progress behind one. Open it and take the first option.
-      const combos = page.getByRole('combobox');
       if (await combos.count() > 0) {
         for (let i = 0; i < await combos.count(); i++) {
           const c = combos.nth(i);
@@ -412,15 +433,14 @@ async function playOnce(game) {
           if (!/^choose|^select|^pick/i.test(val)) continue;
           if (await tryClick(c, `select:${val}`)) {
             await page.waitForTimeout(350);
-            if (await page.getByRole('option').count() > 0) {
-              await page.getByRole('option').first().click({ timeout: 2500 }).catch(() => {});
+            if (await options.count() > 0) {
+              await options.first().click({ timeout: 2500 }).catch(() => {});
             }
             await page.waitForTimeout(300);
             break;
           }
         }
       }
-      const wanted = page.getByRole('button', { name: WANT });
       if (!clicked && await wanted.count() > 0) {
         for (let i = 0; i < Math.min(await wanted.count(), 6); i++) {
           const w = wanted.nth(i);
@@ -482,7 +502,7 @@ async function playOnce(game) {
            both had been passing as "14 interactions clean" purely because a
            countdown made every press look like progress. Stuck and waiting are
            different things and the report should not confuse them. */
-        const answerBox = await page.locator('input:visible:not([type=checkbox]):not([type=radio]), textarea:visible').count().catch(() => 0);
+        const answerBox = await page.locator('input:visible:not([type=checkbox]):not([type=radio]), textarea:visible').and(gameControls).count().catch(() => 0);
         if (answerBox > 0) {
           skip(`played ${acted} press${acted === 1 ? '' : 'es'} then ran out of controls with an answer box still open, so the way on is a real answer the harness cannot invent`);
         } else if (duds.size >= MIN_TRIED && progressSeen.size < 2) {
@@ -599,6 +619,10 @@ for (const game of GAMES) {
 }
 
 await browser.close();
+if (PLAY_GAMES_CONTROL === 'include-site-controls') {
+  if (!recommendationControlHits) throw new Error('The negative control did not press a Play Next recommendation control.');
+  console.log(`Control pressed ${recommendationControlHits} recommendation controls.`);
+}
 if (PLAY_GAMES_CONTROL === 'skip-search-answer') {
   if (searchAnswerControlHits === 0) {
     throw new Error('PLAY_GAMES_CONTROL=skip-search-answer did not reach a matching input');
