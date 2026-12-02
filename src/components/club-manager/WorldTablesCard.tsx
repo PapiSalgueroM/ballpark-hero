@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { worldLeagueDefs, careerLeagueOf, sortedWorldTable, leagueRounds, leagueTiebreak, tiebreakFootnote, LEAGUE_NATIONS } from '@/lib/clubManager';
 import type { CareerState, TableRow } from '@/lib/clubManager';
 import { LeagueTableCard } from '@/components/club-manager/LeagueTableCard';
+import PremierRunIn from '@/components/club-manager/PremierRunIn';
 import { FlagImg } from '@/components/FlagImg';
 import { CSL_LEAGUE_2026 } from '@/data/cslLeague2026';
 import { K_LEAGUE_2026 } from '@/data/kLeague2026';
@@ -125,6 +126,7 @@ export function WorldTablesCard({ career, myRows, onClubClick }: WorldTablesCard
 
       {!browsing && (rows.length > 0 ? (
         <>
+          {mine && <PremierRunIn career={career} rows={rows} leagueId={active.id} />}
           {kLeagueModel && <p data-cm-kleague-table className="text-xs text-muted-foreground">This is the game's 22-match league on the shared August to May calendar. The real 2026 K League 1 played 33 matches then five split matches. The split, Korea Cup, AFC places and promotion/relegation are not played here; table order uses the game's sorting rules.</p>}
           <LeagueTableCard
             rows={rows}
