@@ -131,7 +131,7 @@ export interface SavedGame {
   game: GameDef;
   slot?: number;
   description?: string | null;
-  resumeState?: { resumeTwoMinute: true } | { resumeClosingTime: true };
+  resumeState?: { resumeTwoMinute: true } | { resumeClosingTime: true } | { resumePractice: 'confidence' | 'shortlist' };
 }
 
 /**

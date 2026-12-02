@@ -1,5 +1,4 @@
 import { TextWithFlags } from '@/components/FlagImg';
-import { useState, useEffect } from 'react';
 import { FlagImg } from '@/components/FlagImg';
 import { useHockeyCareer } from '@/hooks/useHockeyCareer';
 import { GameNav } from '@/components/game/GameNav';
@@ -17,7 +16,7 @@ import { HelpCircle, Eye, Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { HockeyCareerHowToPlay } from '@/components/hockey-career/HockeyCareerHowToPlay';
 import { Skeleton } from '@/components/ui/skeleton';
-import { safeSetItem } from '@/lib/safeStorage';
+import { usePracticePageRules } from '@/components/game/HomePracticeResume';
 
 const HockeyCareer = () => {
   const {
@@ -28,7 +27,7 @@ const HockeyCareer = () => {
     hard, toggleHard,
   } = useHockeyCareer();
 
-  const [showRules, setShowRules] = useState(false);
+  const { showRules, setShowRules, resumedFromHome } = usePracticePageRules('hkc-rules-seen');
 
   const suggestions =
     guessInput.trim().length >= 2
@@ -40,11 +39,6 @@ const HockeyCareer = () => {
           )
           .slice(0, 8)
       : [];
-
-  useEffect(() => {
-    const seen = localStorage.getItem('hkc-rules-seen');
-    if (!seen) { setShowRules(true); safeSetItem('hkc-rules-seen', '1'); }
-  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,7 +58,7 @@ const HockeyCareer = () => {
         subtitle="Guess the mystery hockey player from progressive clues"
         headerExtra={
           <>
-            <CareerShortlist sport="nhl" labels={["Position", "Country of birth", "First NHL club", "Draft or entry record"]}
+            <CareerShortlist resumedFromHome={resumedFromHome} sport="nhl" labels={["Position", "Country of birth", "First NHL club", "Draft or entry record"]}
               players={() => hockeyCareerPuzzles.map(basketballOrHockeyScout)} />
             <button onClick={() => setShowRules(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs text-muted-foreground hover:text-[hsl(var(--hk-silver))] transition-colors" aria-label="How to play">
               <HelpCircle className="w-4 h-4" /> How to play

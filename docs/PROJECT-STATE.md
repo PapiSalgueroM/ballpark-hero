@@ -1,3 +1,9 @@
+### December 2, 2026. Home resumes for fourteen practice modes
+
+Continue playing now offers unfinished Confidence challenges across ten sports and Scout’s Shortlist across four. An existing career stays ahead of the new cards. Players return directly to their own matchup or case. On NHL Higher or Lower and the three career quizzes with first-visit dialogs, resuming practice leaves any unread classic instructions available for a later visit. Home uses its existing link, ad and consent behavior and shows numerical progress from local storage.
+
+Local build `index-DzwcGgZW.js` restored all 14 modes on both 390px and 1366px screens. Each of the 26 consented runs queued one page view at game entry, one at Home and one on the return to play. The two refused runs queued none. Storage held the original decisions, and the replays attempted zero score submissions. Four additional cases removed the classic rules flag before resuming. Each opened one usable mode dialog and left classic instructions unread. The Home source and browser checks used intercepted services.
+
 ### December 2, 2026. Scout’s Shortlist in four career quizzes
 
 In MLB, NBA, NFL and NHL Career Path, identify three players from shortlists of six. Clues share a six-credit budget. A player can spend on a draft record now or keep those credits for the next case. A wrong pick shows a career fact that separates the two players. Rematches draw three different answers. MLB franchise counts are dated to the end of the 2026 regular season. The separate postseason reread updated awards on four MLB cards. [MLB source audit](audits/MLB-CAREER-PATH-2026-12-02.md)

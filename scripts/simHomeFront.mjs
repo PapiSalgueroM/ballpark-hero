@@ -68,6 +68,7 @@
  *   continuefield  the Stadium Tycoon card reads a field the save does not have
  *   continueguard  a card prints a save's name at any length
  *   continuecold   the row renders its heading with no save in the browser
+ *   fightwrapper   Fight Career serializes only the inner state and drops its wrapper
  *   xiwrongkey     the XI card reads a key the draft never writes
  *   aussiemissing  the new manager's real save has no registered card
  *   aussiekey      the manager card reads a key its hook never writes
@@ -90,7 +91,7 @@ import { US_CAREER_BOARD, US_CAREER_SPORTS, allWrapperProblems } from './lib/usC
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTROLS = {
   stage: 1, savekey: 2, nocolour: 3, noglyph: 3, rail: 4, shipped: 5, progress: 6,
-  continuekey: 7, continuefield: 7, continueguard: 7, continuecold: 7, favfirst: 8, favtrust: 8,
+  continuekey: 7, continuefield: 7, continueguard: 7, continuecold: 7, fightwrapper: 7, favfirst: 8, favtrust: 8,
   aussiemissing: 7, aussiekey: 7, aussiefield: 7, aussieround: 7, xiwrongkey: 7,
 };
 const CONTROL = process.env.HOME_FRONT_CONTROL || '';
@@ -681,7 +682,14 @@ console.log('7) Continue playing: the right keys, real fields, hostile saves, on
         /* a one or two letter wrapper is what the board hands JSON.stringify */
         if (i === 0 && seg.length <= 2) {
           const writer = WRITER[e.path] ?? files[0];
-          if (!new RegExp(`JSON\\.stringify\\(\\{\\s*${seg}\\b`).test(code(writer))) fail(7, `${e.path} reads the save through ${JSON.stringify(seg)}, and ${writer} does not write a save wrapped in it`);
+          const board = code(writer);
+          let wrapped = new RegExp(`JSON\\.stringify\\(\\{\\s*${seg}\\b`).test(board);
+          if (e.path === '/fight-career') {
+            const source = controlled('fightwrapper', board, 'JSON.stringify(save)', 'JSON.stringify(save.st)');
+            wrapped = new RegExp(`writeSave\\(\\{\\s*${seg}:`).test(source) &&
+              /const writeSave = \(save: SaveShape\) => \{\s*try \{\s*const raw = JSON\.stringify\(save\);\s*localStorage\.setItem\(SAVE_KEY, raw\)/.test(source);
+          }
+          if (!wrapped) fail(7, `${e.path} reads the save through ${JSON.stringify(seg)}, and ${writer} does not write a save wrapped in it`);
           return;
         }
         if (!new RegExp(`\\b${seg}\\??\\s*:`).test(src)) fail(7, `${e.path} reads ${JSON.stringify(fieldPath.join('.'))} and ${JSON.stringify(seg)} is not a property ${files.join(' or ')} declares`);
@@ -769,6 +777,10 @@ console.log('7) Continue playing: the right keys, real fields, hostile saves, on
     leagueClubs: ['Planted FC'], squad: [], calendar: [], xiIds: [], table: [] });
   const defaultTarget = entry => entry.slots ? entry.path + '?slot=1' : continueSaveEntries(entry)[0].path;
   const allowedReads = [...allKeys, FIGHT_PROMOTER_MODE_KEY, SLOTS_INDEX_KEY, BUILD_XI_DRAFT_KEY, whoRoundKey,
+    'dukb-nba-closing-time-v1', 'dukb-two-minute-playoff-v1',
+    ...['pressure', 'range', 'boundary', 'last'].map(id => 'dukb-two-minute-v1:' + id),
+    ...['soccer', 'nfl', 'nba', 'nhl', 'mlb', 'cfb', 'f1', 'tennis', 'golf', 'afl'].map(sport => 'dukb-higher-lower-confidence-v1:' + sport),
+    ...['nfl', 'nba', 'mlb', 'nhl'].map(sport => 'dukb-career-shortlist-v1:' + sport),
     ...Array.from({ length: SLOT_COUNT }, (_, i) => parkedKey(i + 1))];
   if (reads.some(k => !allowedReads.includes(k))) fail(7, `the row asks storage for an unregistered key: ${reads.filter(k => !allowedReads.includes(k)).join(', ')}`);
   if (reads.filter(key => key === BUILD_XI_DRAFT_KEY).length !== 1) fail(7, 'the row must read the exact XI draft key once');

@@ -1,5 +1,9 @@
 # Expansion implementation ledger
 
+## December 2, 2026. Home resumes for Confidence and Scout’s Shortlist
+
+Continue playing can reopen an unfinished match on any of the ten Higher or Lower pages or a scouting case on any of the four career quizzes. The card shows the sport, mode and matchup or case number. A saved boost, answer, clue purchase or case decision makes a run eligible. The last reveal remains available until its final report opens. The browser reads its own save when the player follows the existing game link.
+
 ## December 2, 2026. Higher or Lower, HL-08
 
 The optional confidence challenge gives each player two boosts to spend across eight comparisons. It uses the established sport statistic and displays each recorded total's cutoff. Soccer draws from the two-source international caps list. College football admits the 34 existing quarterback totals and final seasons that match both the Sports Reference-derived table and the NCAA FBS record book. The local candidate passed all ten sports on phone and desktop. The completed challenge has its own unranked score. The ten sport guides explain the scoring and save rules. Their crawlable snapshots and the linked What's New entry were regenerated on December 2.

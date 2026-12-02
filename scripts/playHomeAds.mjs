@@ -5,10 +5,12 @@
  */
 import assert from 'node:assert/strict';
 import { chromium } from './lib/playwrightLoader.mjs';
+import { isSiteAsset, staticReply } from './lib/playwrightAdReplay.mjs';
 
 const base = new URL(process.env.BASE ?? 'http://127.0.0.1:4173');
 assert.equal(base.protocol, 'http:', 'Use the local HTTP preview');
 assert.equal(base.hostname, '127.0.0.1', 'This replay only accepts a loopback preview');
+const site = 'https://douknowball.com';
 const loader = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js';
 const placement = '[data-public-footer-ad]';
 const manualSlot = '[data-dukb-manual-ad] ins.adsbygoogle';
@@ -21,6 +23,7 @@ async function withHome(width, advertising, run) {
     serviceWorkers: 'block',
   });
   try {
+    await context.routeWebSocket('**/*', socket => socket.close());
     if (advertising !== null) {
       await context.addInitScript(value => {
         const now = Date.now();
@@ -31,10 +34,15 @@ async function withHome(width, advertising, run) {
     }
 
     const requestedAds = [];
-    await context.route('**/*', route => {
+    await context.route('**/*', async route => {
       const request = route.request();
       const url = new URL(request.url());
-      if (url.origin === base.origin && ['GET', 'HEAD'].includes(request.method())) return route.continue();
+      if (url.origin === site && request.method() === 'GET') {
+        if (url.pathname === '/cdn-cgi/trace') return route.fulfill({ contentType: 'text/plain', body: 'h=douknowball.com\nloc=CA\n' });
+        if ((!url.search && url.pathname === '/') || isSiteAsset(url)) {
+          return route.fulfill(await staticReply(new URL(url.pathname, base).href));
+        }
+      }
       if (url.origin + url.pathname === loader) {
         requestedAds.push(request.url());
         return route.fulfill({
@@ -45,7 +53,7 @@ async function withHome(width, advertising, run) {
     });
 
     const page = await context.newPage();
-    const response = await page.goto(base.origin, { waitUntil: 'domcontentloaded' });
+    const response = await page.goto(site + '/', { waitUntil: 'domcontentloaded' });
     assert.equal(response?.ok(), true, 'Local homepage did not load');
     await page.locator('[data-home-about]').waitFor({ state: 'visible' });
     await run(page, requestedAds);
@@ -56,6 +64,7 @@ async function withHome(width, advertising, run) {
 
 async function pendingSlot(page, requestedAds) {
   const ad = page.locator(placement);
+  await ad.scrollIntoViewIfNeeded();
   const slot = ad.locator(manualSlot);
   await slot.waitFor({ state: 'attached', timeout: 6000 });
   await page.waitForFunction(() => window.__homeAdFixtureLoaded && (window.adsbygoogle?.length ?? 0) >= 1);
@@ -121,6 +130,7 @@ try {
   });
 
   await withHome(390, null, async (page, requestedAds) => {
+    await page.locator('footer[data-site-chrome]').getByRole('button', { name: 'Cookie choices', exact: true }).click();
     const choices = page.getByRole('region', { name: 'Cookie choices', exact: true });
     await choices.waitFor({ state: 'visible' });
     assert.equal(await page.locator(manualSlot).count(), 0, 'Unanswered consent must not mount a manual slot');
