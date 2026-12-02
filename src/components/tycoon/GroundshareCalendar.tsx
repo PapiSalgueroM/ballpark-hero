@@ -126,7 +126,6 @@ export default function GroundshareCalendar() {
               <p>By morning the main pitch is {quote.next.main}/10 and practice is {quote.next.practice}/10. Net {money(quote.next.net)}.</p>
               {nextHome && projected !== null && <p>If the main pitch rests until day {nextHome.day + 1}, kickoff is at {projected}/10. {projected >= 6 ? 'The fixture can stay here.' : 'It needs a repair to stay here.'}</p>}
             </section>}
-            <button type="button" className={primary + ' w-full disabled:opacity-50'} disabled={!picked} onClick={() => picked && save({ ...saved.run, moves: [...saved.run.moves, picked] })}>Confirm day {s.day + 1}</button>
           </>}
           {finished && <>
             <p className="font-bold">{s.hosted === 4 && s.net >= reserveTarget ? 'Contract won.' : 'Contract missed.'} You kept {s.hosted} of 4 fixtures at home. Final net income was {money(s.net)} against a {money(reserveTarget)} target.</p>
@@ -142,6 +141,10 @@ export default function GroundshareCalendar() {
         {notice && <p role="alert">{notice}</p>}
         {open && <div data-dukb-help-cookie-choices="" className="empty:hidden" />}
       </div>
+      {saved && today && <button type="button" className={primary + ' w-full shrink-0 disabled:opacity-50'}
+        disabled={!picked} onClick={() => picked && save({ ...saved.run, moves: [...saved.run.moves, picked] })}>
+        Confirm day {today.day + 1}
+      </button>}
     </DialogContent>
   </Dialog>;
 }
