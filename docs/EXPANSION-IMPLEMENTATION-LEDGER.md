@@ -4,6 +4,10 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 2, 2026. Scout’s Shortlist
+
+Four career quizzes adapt the scouting budget, informative reveal and postgame explanation ideas from CRQ-05 through CRQ-07. Choosing a fact spends credits needed for later cases. A free fact always leaves more than one possible player, including players with rare positions. The NBA archive can open a Tim Duncan case on San Antonio. A wrong pick gets a side-by-side comparison using the actual two careers. The report rewards correct picks first, then remaining credits. The November 26 search landing report placed NFL Career Path 16th and NBA Career Path 23rd. [NFL Career Path](https://douknowball.com/nfl-career) [NBA Career Path](https://douknowball.com/nba-career)
+
 ## December 2, 2026. Club Manager Premier League run-in
 
 The manager can preview three outcomes for the club's real final fixture. Points, games in hand and opponents who play each other affect what a manager needs. The signed-out standings explain the finished tiebreak and keep the projected results out of the career save. This follows the player report about an apparent Premier League survival changing after a return visit. [Club Manager](https://douknowball.com/club-manager)

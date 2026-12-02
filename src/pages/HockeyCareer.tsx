@@ -5,6 +5,9 @@ import { useHockeyCareer } from '@/hooks/useHockeyCareer';
 import { GameNav } from '@/components/game/GameNav';
 import { GiveUpButton } from '@/components/game/GiveUpButton';
 import { GameShell } from '@/components/game/GameShell';
+import { CareerShortlist } from '@/components/game/CareerShortlist';
+import { basketballOrHockeyScout } from '@/lib/careerShortlistFacts';
+import { hockeyCareerPuzzles } from '@/data/hockeyCareerPlayers';
 import { ResultScreen } from '@/components/game/ResultScreen';
 import AdBanner from '@/components/ads/AdBanner';
 import ReportQuestion from '@/components/game/ReportQuestion';
@@ -61,6 +64,8 @@ const HockeyCareer = () => {
         subtitle="Guess the mystery hockey player from progressive clues"
         headerExtra={
           <>
+            <CareerShortlist sport="nhl" labels={["Position", "Country of birth", "First NHL club", "Draft or entry record"]}
+              players={() => hockeyCareerPuzzles.map(basketballOrHockeyScout)} />
             <button onClick={() => setShowRules(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs text-muted-foreground hover:text-[hsl(var(--hk-silver))] transition-colors" aria-label="How to play">
               <HelpCircle className="w-4 h-4" /> How to play
             </button>

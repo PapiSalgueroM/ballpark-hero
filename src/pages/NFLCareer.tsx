@@ -4,6 +4,9 @@ import { NFLCareerHowToPlay } from '@/components/nfl-career/NFLCareerHowToPlay';
 import { GameNav } from '@/components/game/GameNav';
 import { GiveUpButton } from '@/components/game/GiveUpButton';
 import { GameShell } from '@/components/game/GameShell';
+import { CareerShortlist } from '@/components/game/CareerShortlist';
+import { footballScout } from '@/lib/careerShortlistFacts';
+import { nflCareerPlayers } from '@/data/nflCareerPlayers';
 import { ResultScreen } from '@/components/game/ResultScreen';
 import { PlayerAutocomplete } from '@/components/game/PlayerAutocomplete';
 import { NFL_ROSTER_SOURCE, type PlayerEntity } from '@/lib/playerSearch';
@@ -57,6 +60,8 @@ const NFLCareer = () => {
         subtitle="Guess the mystery NFL player from career clues!"
         headerExtra={
           <>
+            <CareerShortlist sport="nfl" labels={["Draft round", "Draft year", "First NFL club", "Listed college"]}
+              players={() => nflCareerPlayers.map(footballScout)} />
             <button
               onClick={() => setShowHelp(true)}
               className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-primary"

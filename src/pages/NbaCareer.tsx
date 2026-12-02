@@ -6,6 +6,9 @@ import { nbaFranchisesPlayed, nbaFranchiseJoined } from '@/data/nbaCareerPlayers
 import { GameNav } from '@/components/game/GameNav';
 import { GiveUpButton } from '@/components/game/GiveUpButton';
 import { GameShell } from '@/components/game/GameShell';
+import { CareerShortlist } from '@/components/game/CareerShortlist';
+import { basketballOrHockeyScout } from '@/lib/careerShortlistFacts';
+import { nbaCareerPuzzles } from '@/data/nbaCareerPlayers';
 import { ResultScreen } from '@/components/game/ResultScreen';
 import AdBanner from '@/components/ads/AdBanner';
 import ReportQuestion from '@/components/game/ReportQuestion';
@@ -66,6 +69,8 @@ const NbaCareer = () => {
         subtitle="Guess the mystery NBA player from progressive clues"
         headerExtra={
           <>
+            <CareerShortlist sport="nba" labels={["Position", "Country of birth", "First NBA club", "Draft record"]}
+              players={() => nbaCareerPuzzles.map(basketballOrHockeyScout)} />
             <button onClick={() => setShowRules(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-primary" aria-label="How to play">
               <HelpCircle className="w-4 h-4" /> How to play
             </button>

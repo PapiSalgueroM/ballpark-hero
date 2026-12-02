@@ -358,6 +358,7 @@ export const HOCKEY_CONTENT: GameContentMap = {
     intro: [
       "One mystery player, a stack of clues and a score that shrinks every time you peek.",
       "Career Path opens with just the position. From there you choose: swing early for the full 1000 points, or buy clues about country, draft, teams, stats and awards until the answer is staring at you.",
+      "In Scout's Shortlist you get six names, one free clue and one pick per case. The archive gives you the listed position, country of birth, first NHL club and draft or entry record. Spend six credits across three cases. If you solve all three, see how many credits you can keep on your next run.",
     ],
     headings: {
       howToPlay: "How to play NHL Career Path, a free mystery hockey player guessing game",
