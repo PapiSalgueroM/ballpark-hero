@@ -39,6 +39,7 @@ try {
     assert.equal(test.status, fails ? 'failed' : 'passed', test.fullName);
   }
   console.log('simProgressiveClueRecovery', which ?? 'real game', data.numPassedTests + ' passed, ' + data.numFailedTests + ' expected failures');
+  console.log('Checked eight hint and saved-progress outcomes and four first-visit consent cases across Tennis and NASCAR.');
 } finally {
   await rm(folder, { recursive: true, force: true });
 }

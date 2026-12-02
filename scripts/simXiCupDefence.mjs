@@ -80,3 +80,4 @@ const actual = digest.digest('hex');
 assert.equal(actual, '1c62827384ba31a901d346c51470f67c3ee14990393f676c6de437be8680633c', 'Unassigned saves must preserve the original fixture');
 assert(helped > 0 && hurt > 0, 'Preparation can win and cost points on the same draw');
 console.log(JSON.stringify({ oldGames, unchangedDigest: actual, paired, helped, hurt }));
+console.log(`Verified ${oldGames} saved match replays and ${paired} paired defensive choices, including ${helped} gains and ${hurt} losses in match points.`);

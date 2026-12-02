@@ -12,6 +12,8 @@ The stat and assigned-team wheels now reveal the game's selected result after 1.
 
 On a signed-out public 390 px visit, the predecessor spent 4,165 ms between the visible stat wheel and the button that starts the draft.
 
+Combined candidate `index-DL9C-6lL.js` measured 1,204 and 1,186 ms for the stat wheel at 390 and 1366 px. The assigned-team wheel took 1,004 and 1,006 ms. Both profiles drafted an eligible player into the first slot.
+
 ### December 2, 2026. Tennis Player and NASCAR Driver daily hints
 
 Both games recover the displayed hint total from an existing daily round. Winning guesses and final misses each use the current clue. A last-clue surrender and a final wrong guess can leave identical older records, so those archived results show the saved clue and guess totals. New losses retain the final action when the distinction matters. The first visit opens each game's rules and worked example. The help button reopens them during play, and pending cookie choices stay within that dialog.

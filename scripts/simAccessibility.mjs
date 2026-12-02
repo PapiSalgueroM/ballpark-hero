@@ -124,7 +124,6 @@ console.log('7) the hand rolled dialogs behave, the banner takes focus, the tick
   const OVERLAYS = [
     ['src/components/soccer-career/TrainingPanel.tsx', 1],
     ['src/components/soccer-career/PhonePanel.tsx', 1],
-    ['src/components/nascar-driver/NascarDriverHowToPlay.tsx', 1],
     ['src/pages/StadiumTycoon.tsx', 2],
     /* Round 1045: two confirms and the Season Centre's mount boundary; PR 421: the training
        ground's loading layer; PR 415: the career phone's loading layer; Release BS fix: the Season
@@ -156,6 +155,12 @@ console.log('7) the hand rolled dialogs behave, the banner takes focus, the tick
     if (esc < dialogs) fail(`${f}: ${esc} Escape handlers for ${dialogs} dialogs`);
     const foc = (s.match(/focusDialogOnMount/g) || []).length;
     if (!/from ['"]@\/lib\/dialogA11y['"]/.test(s) || foc < dialogs + 1) fail(`${f}: ${foc - 1} focus calls for ${dialogs} dialogs`);
+  }
+  for (const file of ['nascar-driver/NascarDriverHowToPlay', 'tennis-player/TennisPlayerHowToPlay']) {
+    const rules = strip(read('src/components/' + file + '.tsx'));
+    if (!rules.includes("from '@/components/game/RulesGate'") || !/<RulesGate\b/.test(rules) || /role="dialog"/.test(rules)) {
+      fail(file + ': rules should use the shared keyboard and consent dialog');
+    }
   }
   const banner = strip(read('src/components/CookieConsent.tsx'));
   if (!banner.includes('aria-label="Cookie choices"')) fail('the cookie banner lost its region name');
