@@ -6,7 +6,7 @@ The owner's ongoing instruction is to keep improving the most popular pages, esp
 
 ## December 2, 2026. Club Manager Sandbox and Ballon d'Or
 
-Published and replayed on `index-YdTgpIT0.js`. The edited striker played, Sandbox scores stayed off the board, the regular votes preserved their existing winners and the new shortlist showed each candidate's season record. All 27 feature and ad profiles passed on the public domain. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1191)
+Published and replayed on `index-YdTgpIT0.js`. The edited striker played, Sandbox scores stayed off the board, previously completed votes kept their winners and the new shortlist showed each candidate's season record. All 27 feature and ad profiles passed on the public domain. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1191)
 
 Two player reports put save recovery, editable careers and individual awards next on this flagship. Sandbox lets a manager change budgets and squads, including opponents, in a career that gives up future leaderboard scores. The regular simulation uses those edits in matches. The season award now shows each contender's recorded contributions and can go to a player who led a European campaign outside the manager's league. The underlying fixture and season results stayed identical in eight paired seasons. [Club Manager](https://douknowball.com/club-manager)
 
