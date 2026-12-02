@@ -79,8 +79,23 @@ function Scenarios({ career, offer }: { career: CareerState; offer?: Offer }) {
             <td className={cell}>{left ? fmt(left[key]) : 'Unavailable'}</td><td className={cell}>{right ? fmt(right[key]) : 'Unavailable'}</td>
           </tr>;
         })}
+        {commitments && commitments.nextSummerBuybacks > 0 && <>
+          <tr>
+            <th scope="row" className="py-1 text-left font-normal">Optional buyback fees</th>
+            {[left, right].map((quote, i) => <td key={i} className={cell}>{quote ? fmt(quote.nextSummerBuybacks) : 'Unavailable'}</td>)}
+          </tr>
+          <tr data-cm-forecast-buybacks="">
+            <th scope="row" className="py-1 text-left font-normal">Budget after all buyback fees</th>
+            {[left, right].map((quote, i) => {
+              if (!quote) return <td key={i} className={cell}>Unavailable</td>;
+              const balance = quote.opening - quote.nextSummerBuybacks;
+              return <td key={i} className={cell}>{balance < 0 ? fmt(-balance) + ' short' : fmt(balance)}</td>;
+            })}
+          </tr>
+        </>}
       </tbody>
     </table>}
+    {commitments && commitments.nextSummerBuybacks > 0 && <p>Buybacks are optional. The opening budget includes the cash you can choose to spend on them. The comparison uses transfer fees, with wages and signing bonuses separate.</p>}
     {offer && left && right && <p aria-live="polite">{Math.round((right.opening - left.opening) * 1_000_000) === 0
       ? 'Both deals leave the same opening budget.'
       : `The split leaves ${fmt(Math.abs(right.opening - left.opening))} ${right.opening > left.opening ? 'more' : 'less'} when next season opens.`}</p>}

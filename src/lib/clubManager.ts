@@ -79,6 +79,7 @@ import { archiveCareerSeason } from '@/lib/clubManagerCareerLines';
 import { TEAMS_KEPT, bookDecides, bookShare, isLeagueGoldenBootDecision, keepersOnRecord, leaders, leagueGoldenBoot, seasonAwards, type AwardMan, type BoardClub, type BoardDeparted, type BoardInput, type BoardMine, type LeagueGoldenBootDecision, type SeasonAwards } from '@/lib/clubManagerLeagueBoards';
 import { bornNear, compactWorldRoster, nearAges, plainCopy, recordWorldRosterTransfer, snapshotWorldRosterClub, worldRosterClub, worldRosterKey, worldRosterOwner, worldRosterView } from '@/lib/clubManagerWorldRoster';
 import type { WorldRosterContext, WorldRosterState } from '@/lib/clubManagerWorldRoster';
+import { buybackId, priceBuyback, readBuybackOptions, saleProceeds, type BuybackOption, type BuybackSaleTerms, type BuybackStatus } from '@/lib/clubManagerBuybacks';
 import {
   cupScorerRace, isCupScorerLedger, newCupScorerLedger, recordCupScorerRound,
   type CupScorerCredit, type CupScorerLedger, type CupScorerRace, type CupScorerWinner,
@@ -816,7 +817,14 @@ function recordActualRosterTransfer(state: CareerState, player: CMPlayer, from: 
   }
   const source = actualRosterTransferSource(state, player, from);
   if (!source) return state;
-  return recordWorldRosterTransfer(state, { player, from, to, kind, ...source }, pack);
+  const moved = recordWorldRosterTransfer(state, { player, from, to, kind, ...source }, pack);
+  if (!state.buybackOptions || moved === state) return moved;
+  const ended = readBuybackOptions(state)?.filter(row => !row.outcome && row.buyer === from && row.playerName === player.name
+    && (row.availableSeason > state.season || row.availableSeason === state.season && state.transferWindow === 'summer')
+    && worldRosterOwner(state, row.worldKey) === from
+    && worldRosterOwner(moved, row.worldKey) !== from);
+  if (!ended?.length) return moved;
+  return { ...moved, buybackOptions: state.buybackOptions.map(row => ended.includes(row) ? {...row, outcome: 'ended'} : row) };
 }
 
 /** Round 1344: one deal closed between two clubs that are not mine. `mp.club` is the seller. */
@@ -2128,6 +2136,7 @@ export interface DealExtras {
 
 /** One live fee negotiation with a selling club. */
 export interface Negotiation {
+  buybackId?: string;
   /** Snapshot of the target so the deal survives market rebuilds. */
   player: MarketPlayer;
   /** Haggle rounds used so far. */
@@ -3386,6 +3395,7 @@ export interface SeasonSummary {
 }
 
 export interface CareerState {
+  buybackOptions?: BuybackOption[];
   uclRegistration?: UclRegistration;
   analystNotebook?: AnalystNotebook;
   appearanceFees?: AppearanceFee[];
@@ -12585,10 +12595,23 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
  * which is the same shape makeOffer uses.
  */
 export function offerTerms(career: CareerState, offer: PersonalTerms): CareerState | null {
-  const neg = career.negotiation;
+  let neg = career.negotiation;
   if (!neg || neg.status !== 'open' || neg.phase !== 'terms' || !neg.terms) return null;
   if (career.transferWindow === null) return null;
   const talk = neg.terms;
+  let buyback: BuybackOption | undefined;
+  if (neg.buybackId !== undefined) {
+    const id = neg.buybackId;
+    const row = readBuybackOptions(career)?.find(option => option.id === id && option.club === career.clubName);
+    const option = row && availableBuyback(career, row, true);
+    if (!row || !option?.player || neg.player?.worldRosterKey !== row.worldKey || neg.player.name !== row.playerName
+      || neg.player.club !== row.buyer || neg.agreedFee !== row.price || neg.agreedExtras !== undefined
+      || neg.rivalBidder !== null || neg.rivalOffer !== null || ![offer.wage, offer.bonus, offer.years].every(Number.isFinite) || !ROLE_LADDER.includes(offer.role)) {
+      return { ...career, negotiation: { ...neg, terms: { ...talk, note: option?.refusal ?? 'These buyback terms could not be verified.' } } };
+    }
+    buyback = row;
+    neg = {...neg, player: option.player};
+  }
   const clean: PersonalTerms = {
     years: clamp(Math.round(offer.years), MIN_TERMS_YEARS, MAX_TERMS_YEARS),
     wage: Math.max(1, Math.round(offer.wage)),
@@ -12611,7 +12634,7 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
   const verdict = termsVerdict(talk.want, clean);
 
   if (verdict === 'agreed') {
-    const signed = settleAgreedDeal(career, neg, clean);
+    const signed = settleAgreedDeal(career, neg, clean, buyback);
     /* Round 507 fix: a refusal has to SAY something. This returned null, and
        the hook does `offerTerms(prev, terms) ?? prev`, so the button did
        nothing at all: no note, no patience spent, no explanation, on a screen
@@ -12679,7 +12702,7 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
  * add-ons join the queue, and the signing bonus comes off the budget on top of
  * the fee. Not exported: the only way to reach it is through the terms table.
  */
-function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: PersonalTerms): CareerState | null {
+function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: PersonalTerms, buyback?: BuybackOption): CareerState | null {
   const amount = neg.agreedFee ?? 0;
   const extras = neg.agreedExtras;
   if (!instalmentOfferAllowed(career, neg.player.club, amount, extras)) return null;
@@ -12703,6 +12726,10 @@ function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: Personal
   if (swap && (!squadCanSpare(career, swap) || !rivalHasForeignRoom(career, neg.player.club, swap, neg.player))) return null;
   const signed = completeSigning(career, neg.player, amount, false, terms);
   if (!signed) return null;
+  if (buyback) {
+    if (worldRosterOwner(signed, buyback.worldKey) !== career.clubName) return null;
+    signed.buybackOptions = signed.buybackOptions!.map(row => row.id === buyback.id ? {...row, outcome: 'exercised'} : row);
+  }
   if (terms.bonus > 0) {
     signed.budget = Math.round((signed.budget - terms.bonus) * 10) / 10;
     /* Round 507 fix: the signing on fee left the kitty and appeared in no line
@@ -12745,7 +12772,7 @@ function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: Personal
   } else if (addOn > 0) {
     signed.pendingAddOns = [...(signed.pendingAddOns ?? []), { name: neg.player.name, to: neg.player.club, amount: addOn }];
   }
-  const feeMoney = contingent || instalment ? moneyIn(signed) : money;
+  const feeMoney = contingent || instalment || buyback ? moneyIn(signed) : money;
   const bits: string[] = [`${feeMoney(amount)} up front`];
   if (contingent) bits.push(`${feeMoney(contingent.amount)} after ${contingent.threshold} senior league appearances for ${signed.clubName}`);
   else if (instalment) bits.push(`${feeMoney(instalment.amount)} guaranteed to ${neg.player.club} at the start of season ${signed.season + 1}`);
@@ -12787,11 +12814,97 @@ export function walkAway(career: CareerState): CareerState {
 
 /* ---------- Round 71: AI clubs bid for MY players ---------- */
 
+function buybackSale(career: CareerState, playerId: string): BuybackOption | null {
+  const bid = career.incomingBids?.find(b => b.playerId === playerId);
+  const p = career.squad.find(man => man.id === playerId);
+  if (!bid || !p || !career.transferWindow || career.sacked || p.name !== bid.playerName || bid.loan || bid.clauseMet
+    || (bid.status !== 'open' && bid.status !== 'improved') || !canLeaveSquad(career, p)
+    || !livingWorldOf(career) || incomingBidRegistrationRefusal(career, bid, p)) return null;
+  const rows = readBuybackOptions(career);
+  const held = worldRosterView(career);
+  if (!rows || (career.worldRoster !== undefined && !held)) return null;
+  const sheet = priceBuyback(bid.offer, p.sellOnOwed?.pct ?? 0, career.season);
+  const buyer = aiBidderClub(career, bid.club);
+  if (!sheet || bid.club === career.clubName || !buyer || sheet.grossSaleFee > buyer.budget) return null;
+  const source = actualRosterTransferSource(career, p, career.clubName);
+  if (!source) return null;
+  const key = worldRosterKey(career, career.clubName, {...p, position: source.originPosition ?? p.position}, source.since);
+  if (!key) return null;
+  const matches = held?.records.filter(row => row.origin.name === p.name && row.origin.birthYear === worldYear(career) - p.age) ?? [];
+  if (!p.worldRosterKey && (matches.length > 1 || matches.length === 1 && matches[0].key !== key)) return null;
+  const owner = worldRosterOwner(career, key);
+  if (owner !== undefined && owner !== career.clubName) return null;
+  const id = buybackId(career.clubName, bid.club, key, sheet.availableSeason);
+  if (rows.some(row => row.id === id)) return null;
+  return { version: 1, id, worldKey: key, playerName: p.name, club: career.clubName, buyer: bid.club,
+    originalBid: bid.offer, ...(madeUp(p) ? {generated: true} : {}), ...sheet };
+}
+
+export function buybackSaleTerms(career: CareerState, playerId: string): BuybackSaleTerms | null {
+  const row = buybackSale(career, playerId);
+  if (!row) return null;
+  const {grossSaleFee, netSaleFee, price, availableSeason} = row;
+  return {grossSaleFee, netSaleFee, price, availableSeason};
+}
+
+function availableBuyback(career: CareerState, row: BuybackOption, forSettlement = false):
+  { status: BuybackStatus; refusal: string | null; player?: MarketPlayer } {
+  if (row.outcome === 'exercised') return {status: 'exercised', refusal: 'You signed him back on personal terms.'};
+  if (row.outcome === 'ended') return {status: 'ended', refusal: `His permanent registration left ${row.buyer}.`};
+  if (career.season > row.availableSeason || career.season === row.availableSeason && career.transferWindow !== 'summer')
+    return {status: 'expired', refusal: `The summer window in season ${row.availableSeason} has closed.`};
+  const current = refreshWorldRoster(career);
+  const record = worldRosterView(current)?.records.find(r => r.key === row.worldKey);
+  if (!record || record.origin.name !== row.playerName || record.player.name !== row.playerName)
+    return {status: 'unavailable', refusal: 'The saved player registration could not be verified.'};
+  if (record.status !== 'owned' || record.owner !== row.buyer)
+    return {status: 'ended', refusal: `His permanent registration left ${row.buyer}.`};
+  if (career.season < row.availableSeason)
+    return {status: 'waiting', refusal: `Personal terms open in the summer of season ${row.availableSeason}.`};
+  if (career.clubName !== row.club || career.sacked) return {status: 'unavailable', refusal: `Only the manager of ${row.club} can use this option.`};
+  if (!Number.isFinite(career.budget)) return {status: 'unavailable', refusal: 'The available transfer funds could not be verified.'};
+  const projected = worldRosterFor(current, row.buyer).filter(p => p.worldRosterKey === row.worldKey && p.n === row.playerName);
+  if (projected.length !== 1) return {status: 'unavailable', refusal: 'The current player could not be verified at the buying club.'};
+  const [p] = projected;
+  const player: MarketPlayer = { name: p.n, club: row.buyer, position: p.p, age: p.a, rating: p.r, value: p.v,
+    price: askingPrice(p.v, p.a), worldRosterKey: row.worldKey, worldRosterSince: p.since, potential: p.potential,
+    lv: p.lv, ...(p.g ? {generated: true} : {}), ...listedNation(p, row.buyer, current.eraId) };
+  const talks = forSettlement ? {...career, negotiation: null} : career;
+  const refusal = doorRefusal(talks, player, 'talk') ?? signingRefusal(career, player, row.price);
+  return refusal ? {status: 'unavailable', refusal} : {status: 'available', refusal: null, player};
+}
+
+export function buybackOptionsOf(career: CareerState) {
+  return (readBuybackOptions(career) ?? []).filter(row => row.club === career.clubName).reverse().map(row => {
+    const {status, refusal} = availableBuyback(career, row);
+    return {...row, status, refusal};
+  });
+}
+
+export function startBuybackNegotiation(career: CareerState, id: string): CareerState | null {
+  const row = readBuybackOptions(career)?.find(option => option.id === id && option.club === career.clubName);
+  if (!row) return null;
+  const {player} = availableBuyback(career, row);
+  if (!player) return null;
+  const note = `Buyback fee fixed at ${money(row.price, career)}. Agree personal terms to sign him.`;
+  return { ...career, negotiation: { buybackId: row.id, player, stage: 0, patience: 3, myOffer: null, theirAsk: row.price,
+    status: 'open', rivalBidder: null, rivalOffer: null, note, phase: 'terms', agreedFee: row.price,
+    terms: {want: askingTerms(player), offer: null, patience: 3, note} } };
+}
+
 /** Accept an incoming bid: the player leaves at the bid price. */
-export function acceptBid(career: CareerState, playerId: string): CareerState | null {
+export function acceptBid(career: CareerState, playerId: string, choice?: 'buyback'): CareerState | null {
   const bids = career.incomingBids ?? [];
   const bid = bids.find(b => b.playerId === playerId);
   if (!bid) return null;
+  if (choice !== undefined) {
+    const option = choice === 'buyback' ? buybackSale(career, playerId) : null;
+    if (!option) return null;
+    const discounted = bids.map(b => b === bid ? {...b, offer: option.grossSaleFee} : b);
+    const sold = acceptBid({...career, incomingBids: discounted}, playerId);
+    if (!sold || worldRosterOwner(sold, option.worldKey) !== bid.club) return null;
+    return {...sold, buybackOptions: [...(sold.buybackOptions ?? []), option]};
+  }
   if (career.transferWindow === null) return null;
   const p = career.squad.find(x => x.id === playerId);
   if (!p) return null;
@@ -12805,9 +12918,7 @@ export function acceptBid(career: CareerState, playerId: string): CareerState | 
   }
   /* Round 161: the sell-on his old club took when you signed him comes off
      the top of the fee, exactly as promised at that table. */
-  const cutPct = p.sellOnOwed?.pct ?? 0;
-  const cut = cutPct > 0 ? Math.round(bid.offer * (cutPct / 100) * 10) / 10 : 0;
-  const netFee = Math.round((bid.offer - cut) * 10) / 10;
+  const {cut, netFee} = saleProceeds(bid.offer, p.sellOnOwed?.pct ?? 0);
   const departureLines = recordLeagueDeparture(career, p);
   const state: CareerState = {
     ...career,
@@ -27032,6 +27143,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   const state: CareerState = {
     ...JSON.parse(JSON.stringify(career)) as CareerState,
     ...(career.analystNotebook !== undefined ? {analystNotebook:career.analystNotebook} : {}),
+    ...(rosterCareer.buybackOptions !== undefined ? {buybackOptions: rosterCareer.buybackOptions} : {}),
     ...(Array.isArray(rosterCareer.appearanceFees) ? {appearanceFees:rosterCareer.appearanceFees.map(row =>
       row?.status === 'void' && career.appearanceFees?.some(old => old?.id === row.id && old.status === 'tracking')
         ? { ...row, closed:{season,week:0} } : row)} : {}),

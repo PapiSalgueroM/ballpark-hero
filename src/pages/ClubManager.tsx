@@ -1410,6 +1410,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             onClause={g.clause}
             onLoan={g.loan}
             onAcceptBid={g.acceptIncomingBid}
+            onStartBuybackNegotiation={g.negotiateBuyback}
             onRejectBid={g.rejectIncomingBid}
             onSetStatus={g.setStatus}
             onLoanOut={g.loanOut}

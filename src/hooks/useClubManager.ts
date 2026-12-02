@@ -7,7 +7,7 @@ import {
   FORMATIONS, startCareer, playNextEntry, finishSeason, startNextSeason, beginLeagueCoachSeason,
   marketForScreen, buyPlayer, autoPickXI, nextFixture, sortedLeagueTable,
   leaguePosition, currentSeasonScore, saveCareer, loadCareer, clearCareer, savedCareerEraId, savedCareerFixtureKey, leagueOf,
-  startNegotiation, makeOffer, offerTerms, exerciseLoanOption, breakLoan, recallLoanedPlayer, walkAway, respondApproach, expandGround, buyWageRoom, wageCapOf,
+  startNegotiation, startBuybackNegotiation, buybackOptionsOf, makeOffer, offerTerms, exerciseLoanOption, breakLoan, recallLoanedPlayer, walkAway, respondApproach, expandGround, buyWageRoom, wageCapOf,
   enterWilderness, wildernessWeek, acceptWildernessJob, takeNationJob, leaveNationJob, setNationMentality, payClause, loanIn, acceptBid, rejectBid,
   answerMessage, setTransferStatus, loanOutPlayer, renewContract, renewContractWithClause,
   offerPlayingTimeAgreement, revisePlayingTimeAgreement,
@@ -1279,7 +1279,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
 
   /* Round 506: the second table. A fee being agreed no longer signs anybody,
      so this is the call that actually finishes a transfer. */
-  const proposeTerms = useCallback((terms: PersonalTerms) => {
+  const proposeOrdinaryTerms = useCallback((terms: PersonalTerms) => {
     setCareer(prev => (prev ? offerTerms(prev, terms) ?? prev : prev));
   }, []);
 
@@ -1445,7 +1445,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setCareer(prev => (prev ? loanIn(prev, mp) ?? prev : prev));
   }, [explain]);
 
-  const acceptIncomingBid = useCallback((playerId: string) => {
+  const acceptCashBid = useCallback((playerId: string) => {
     /* Round 634 review: a loan approach goes through loanOutPlayer, so it is
        refused on the same one-a-season rule and says so. */
     const now = careerRef.current;
@@ -1482,6 +1482,34 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setDeskNote(null);
     return true;
   }, [phase, holdsActiveSlot, movedOn, persist]);
+
+  const acceptIncomingBid = useCallback((playerId: string, structure?: 'buyback') => {
+    if (structure === undefined) {
+      acceptCashBid(playerId);
+      return;
+    }
+    if (!commitClubAction(now => acceptBid(now, playerId, structure))) {
+      setDeskNote('The sale could not be saved. Check the current bid and try again.');
+    }
+  }, [acceptCashBid, commitClubAction]);
+
+  const negotiateBuyback = useCallback((id: string) => {
+    if (commitClubAction(now => startBuybackNegotiation(now, id))) return;
+    const now = careerRef.current;
+    const option = now && buybackOptionsOf(now).find(row => row.id === id);
+    setDeskNote(option?.refusal ?? 'The buyback terms could not be opened. Check the current option and try again.');
+  }, [commitClubAction]);
+
+  const proposeTerms = useCallback((terms: PersonalTerms) => {
+    const optionId = careerRef.current?.negotiation?.buybackId;
+    if (optionId === undefined) {
+      proposeOrdinaryTerms(terms);
+      return;
+    }
+    if (!commitClubAction(now => now.negotiation?.buybackId === optionId ? offerTerms(now, terms) : null)) {
+      setDeskNote('The buyback could not be saved. Check the option and try again.');
+    }
+  }, [commitClubAction, proposeOrdinaryTerms]);
 
   const bookCornerTraining = useCallback((order: CornerRoutine, expected: CareerState) =>
     commitClubAction(c => c === expected ? bookCornerRoutine(c, order) : null), [commitClubAction]);
@@ -1775,7 +1803,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     negotiate, offer, walk, proposeTerms, buyLoanee, endLoanEarly, recallLoanee, answerApproach, setTickets, setConcessions, addWageRoom, expandStadium, takeSponsor, pushSponsorOffer, buyFacility, waitAWeek, takeJob, acceptNation, resignNation, setNationalTactics, saveNationalXI, saveNationalSquad, dismissNegotiation, clause, loan,
     appointStaff, payOffStaff, matchStaff, letStaffGo, spendPoint, updateManager,
     setCurrency, setNationJobs, setStrictness, turnOnNoSack, setDifficulty,
-    acceptIncomingBid, rejectIncomingBid,
+    acceptIncomingBid, rejectIncomingBid, negotiateBuyback,
     setStatus, loanOut, commitLoanPlan: commitClubAction, commitClubAction, commitRecruitment, bookCornerTraining, cancelCornerTraining, renew, renewWithClause, terminate, signFree, setRole, offerAgreement, reviseAgreement,
     upgradeFacility, openYouthTeam, fundYouthTeam, rotateYouth, sendScout, callScoutHome, promote, release, setTraining, setMidweekRecovery,
     subAtHalftime, shapeAtHalftime, changeAtHalftime, secondHalf, choosePenaltyMode, choosePenaltyTaker, startSecondHalfLive, startExtraTimeLive, changeAt, chooseDismissalResponse, chooseFitnessSubstitution, markMinute,

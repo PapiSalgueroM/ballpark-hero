@@ -1148,6 +1148,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
     ...(career.returnToPlay !== undefined ? {returnToPlay:returnAfterJob(career)} : {}),
     ...(career.appearanceFees !== undefined ? { appearanceFees:plainCopy(career.appearanceFees) } : {}),
     ...(career.transferInstalments !== undefined ? { transferInstalments:plainCopy(career.transferInstalments) } : {}),
+    ...(career.buybackOptions !== undefined ? { buybackOptions: plainCopy(career.buybackOptions) } : {}),
     ...(career.playingTimeAgreements !== undefined ? { playingTimeAgreements: closePlayingTimeAgreements(career, 'club-changed') } : {}),
     manager: career.manager,
     managerXp: career.managerXp,
