@@ -546,7 +546,10 @@ function refreshWorldRosterOnce(career: CareerState, held: WorldRosterState, yea
          What's New's "stay where they went". The club that holds him keeps him the way the projected world keeps
          its own men until they retire: at zero it signs him again on the engine's renewal length (renewalTerms,
          what a club would offer him). No random draw is taken. scripts/simCmLedgerBound.mjs holds it. */
-      if (status === 'owned' && (player.contractYears ?? 1) <= 0) player = { ...player, contractYears: renewalTerms(player).years };
+      if (status === 'owned' && (player.contractYears ?? 1) <= 0) {
+        player = { ...player, contractYears: renewalTerms(player).years };
+        delete player.relegationTerms;
+      }
     }
     return { ...plainCopy(record), year: record.origin.birthYear + player.age, player, status, owner };
   });
@@ -797,6 +800,10 @@ function actualRosterTransferSource(state: CareerState, player: CMPlayer, from: 
 }
 
 function recordActualRosterTransfer(state: CareerState, player: CMPlayer, from: string, to: string | null, kind: 'permanent' | 'release' | 'retire', pack = true): CareerState {
+  if (player.relegationTerms && player.relegationTerms.club !== to && from !== to) {
+    player = { ...player };
+    delete player.relegationTerms;
+  }
   if (state.appearanceFees && from !== to) state = voidAppearanceFee(state,player,from);
   if (state.returnToPlay && from !== to) state = departReturn(state,player.id,from);
   if (state.playingTimeAgreements && from === state.clubName && from !== to) {
@@ -1694,6 +1701,7 @@ export interface CMPlayer {
       A plain renewal deletes it, which is the counter-move once his value
       has grown past the number. */
   releaseClause?: number;
+  relegationTerms?: { club: string; relegatedWage: number; exitFee: number; activatedSeason?: number };
   /** Round 73: full per-season stat line. */
   apps?: number;
   seasonYellows?: number;
@@ -2211,6 +2219,7 @@ export interface IncomingBid {
       decimal, reject is impossible, and an unanswered one executes itself
       on deadline day. You signed the exit door, they walked through it. */
   clauseMet?: boolean;
+  relegationExit?: true;
 }
 
 /** A line in the Latest Transfers feed. */
@@ -7477,7 +7486,7 @@ function rescaleSaleFigures(state: CareerState, playerId: string, oldSell: numbe
   if (p && p.releaseClause !== undefined && p.releaseClause > 0) p.releaseClause = scaled(p.releaseClause, 0.5);
   if (Array.isArray(state.incomingBids)) {
     state.incomingBids = state.incomingBids.map((b) => {
-      if (b.playerId !== playerId) return b;
+      if (b.playerId !== playerId || b.relegationExit) return b;
       const offer = b.clauseMet && p?.releaseClause ? p.releaseClause : scaled(b.offer, b.loan ? 0.2 : 0.3);
       return { ...b, offer };
     });
@@ -9440,6 +9449,7 @@ export function signFreeAgent(career: CareerState, name: string): CareerState | 
   if (restored) {
     delete restored.signedTerms;
     delete restored.releaseClause;
+    delete restored.relegationTerms;
     delete restored.sellOnOwed;
     delete restored.onLoan;
     delete restored.loanFrom;
@@ -9688,37 +9698,107 @@ function withDealRewritten(career: CareerState, playerId: string, edit: (p: CMPl
   return { squad: career.squad, loanedOut: (career.loanedOut ?? []).map(l => (l.player.id === playerId ? { ...l, player: edit(l.player) } : l)) };
 }
 
+export function ownedRelegationTerms(career: CareerState, p: CMPlayer) {
+  const t = p.relegationTerms;
+  return !p.onLoan && !p.releaseClause && t?.club === career.clubName
+    && Number.isSafeInteger(t.relegatedWage) && t.relegatedWage > 0
+    && Number.isFinite(t.exitFee) && t.exitFee > 0
+    && (t.activatedSeason === undefined || Number.isSafeInteger(t.activatedSeason) && t.activatedSeason > 0)
+    ? t : null;
+}
+
+export function activeRelegationExit(career: CareerState, p: CMPlayer): number | null {
+  if (!p.relegationTerms || career.transferWindow !== 'summer') return null;
+  const t = ownedRelegationTerms(career, p);
+  return t?.activatedSeason === career.season ? t.exitFee : null;
+}
+
+function confirmedRelegation(career: CareerState, top: string, memberships?: Record<string, string[]> | null): boolean {
+  const pair = PYRAMIDS.find(row => row.top === top);
+  if (!pair || !regulationLeagueFinished(career)) return false;
+  if (top === 'bundesliga' && career.bundesligaPlayoffRules
+    && (career.bundesligaPlayoff?.season !== career.season || !career.bundesligaPlayoff.tie.winner)) return false;
+  if (top === 'ligue1' && career.frenchPlayoffRules
+    && (career.frenchPlayoffs?.season !== career.season || !career.frenchPlayoffs.barrage?.winner)) return false;
+  const secondClubs = career.leagueOverrides?.[pair.second] ?? REAL_LEAGUES.find(row => row.id === pair.second)!.clubs;
+  const secondTable = career.world?.[pair.second]?.table ?? [];
+  const rounds = leagueRounds(secondClubs.length);
+  if (secondTable.length !== secondClubs.length || new Set(secondTable.map(row => row.club)).size !== secondClubs.length
+    || !secondTable.every(row => secondClubs.includes(row.club) && [row.w, row.d, row.l].every(n => Number.isSafeInteger(n) && n >= 0)
+      && row.w + row.d + row.l === rounds)) return false;
+  const next = memberships === undefined ? summerMemberships(career, top).overrides : memberships;
+  const slot = career.customClub?.replacedClub ?? career.clubName;
+  return !!next?.[pair.second]?.includes(slot) && !next[top]?.includes(slot);
+}
+
+export function relegationRenewalLocked(career: CareerState, p: CMPlayer): boolean {
+  if (!p.relegationTerms) return false;
+  if (activeRelegationExit(career, p) !== null) return true;
+  const t = ownedRelegationTerms(career, p);
+  // A deal that expires at rollover ends before the next summer's terms can apply.
+  return !!t && t.activatedSeason === undefined && (p.contractYears ?? 0) > 1
+    && confirmedRelegation(career, summerForecastLeague(career).id);
+}
+
+export function relegationRenewalTerms(career: CareerState, playerId: string) {
+  const p = dealHolder(career, playerId);
+  if (!p || p.onLoan || p.isYouth || career.sacked || career.retired || career.wilderness || career.live
+    || (career.loanedOut?.filter(loan => loan.player.id === playerId).length ?? 0) + career.squad.filter(man => man.id === playerId).length !== 1
+    || career.pendingSummary || regulationLeagueFinished(career) || activeRelegationExit(career, p) !== null
+    || career.incomingBids?.some(b => b.playerId === playerId && b.clauseMet)
+    || isHistoricEra(career.eraId) || !PYRAMIDS.some(pair => pair.top === summerForecastLeague(career).id)) return null;
+  const terms = renewalTerms(p);
+  const relegatedWage = Math.max(1, Math.round(terms.wage * 0.75));
+  const value = sellValue(p);
+  const exitFee = Math.round(value * 0.8 * 10) / 10;
+  if (!(relegatedWage < terms.wage && exitFee > 0 && exitFee < value)) return null;
+  return { ...terms, relegatedWage, exitFee };
+}
+
+function signRenewal(career: CareerState, p: CMPlayer, terms: ReturnType<typeof renewalTerms>, releaseClause?: number,
+  rider?: CMPlayer['relegationTerms']): CareerState | null {
+  if (p.onLoan || terms.fee > career.budget || relegationRenewalLocked(career, p)) return null;
+  const state = {
+    ...career,
+    budget: Math.round((career.budget - terms.fee) * 10) / 10,
+    ...withDealRewritten(career, p.id, x => {
+      const renewed = { ...x, contractYears: terms.years, wage: terms.wage, morale: clamp(x.morale + 9, 5, 99), releaseClause };
+      if (rider) renewed.relegationTerms = rider;
+      else delete renewed.relegationTerms;
+      return renewed;
+    }),
+  };
+  // Keep the signed contract with its registered club when the manager changes jobs.
+  if ((rider || p.relegationTerms) && livingWorldOf(state)) {
+    const player = dealHolder(state, p.id)!;
+    const source = actualRosterTransferSource(state, player, state.clubName);
+    if (source) return recordWorldRosterTransfer(state, { player, from: state.clubName, to: state.clubName, kind: 'snapshot', ...source });
+  }
+  return state;
+}
+
+export function renewContractWithRelegationTerms(career: CareerState, playerId: string): CareerState | null {
+  const terms = relegationRenewalTerms(career, playerId);
+  const p = dealHolder(career, playerId);
+  if (!terms || !p) return null;
+  return signRenewal(career, p, terms, undefined, { club: career.clubName, relegatedWage: terms.relegatedWage, exitFee: terms.exitFee });
+}
+
 /** Sign him again. Costs the fee up front and resets his deal. A plain
     renewal DELETES any release clause he carried: that is the counter-move
     once his value has grown past the number, and it costs full wage. */
 export function renewContract(career: CareerState, playerId: string): CareerState | null {
   const p = dealHolder(career, playerId);
-  if (!p || p.onLoan) return null;
-  const terms = renewalTerms(p);
-  if (terms.fee > career.budget) return null;
-  return {
-    ...career,
-    budget: Math.round((career.budget - terms.fee) * 10) / 10,
-    ...withDealRewritten(career, playerId, x => (
-      { ...x, contractYears: terms.years, wage: terms.wage, morale: clamp(x.morale + 9, 5, 99), releaseClause: undefined }
-    )),
-  };
+  return p ? signRenewal(career, p, renewalTerms(p)) : null;
 }
 
 /** Sign him again WITH the clause: the discounted wage, and the exit door
     written into the deal at 1.5x today's sell value. */
 export function renewContractWithClause(career: CareerState, playerId: string): CareerState | null {
   const p = dealHolder(career, playerId);
-  if (!p || p.onLoan) return null;
+  if (!p) return null;
   const terms = renewalTermsWithClause(p);
-  if (terms.fee > career.budget) return null;
-  return {
-    ...career,
-    budget: Math.round((career.budget - terms.fee) * 10) / 10,
-    ...withDealRewritten(career, playerId, x => (
-      { ...x, contractYears: terms.years, wage: terms.wage, morale: clamp(x.morale + 9, 5, 99), releaseClause: terms.clause }
-    )),
-  };
+  return signRenewal(career, p, terms, terms.clause);
 }
 
 /** Everyone in the last year of his deal, worst case first. */
@@ -12915,7 +12995,7 @@ export function acceptBid(career: CareerState, playerId: string, choice?: 'buyba
   if (career.transferWindow === null) return null;
   const p = career.squad.find(x => x.id === playerId);
   if (!p) return null;
-  if (!canLeaveSquad(career, p)) return null;
+  if (squadDepartureRefusal(career, p, bid.relegationExit)) return null;
   if (incomingBidRegistrationRefusal(career, bid, p)) return null;
   // Round 94: a loan approach sends him out for the season instead of selling.
   if (bid.loan) {
@@ -12959,6 +13039,11 @@ export function acceptBid(career: CareerState, playerId: string, choice?: 'buyba
 }
 
 export function incomingBidRegistrationRefusal(career: CareerState, bid: IncomingBid, player: CMPlayer): string | null {
+  if (bid.relegationExit && (!bid.clauseMet || bid.loan || !Number.isFinite(bid.offer) || bid.offer <= 0 || player.name !== bid.playerName
+    || activeRelegationExit(career, player) !== bid.offer
+    || !buyerPool(career).some(club => club.name === bid.club && club.budget >= bid.offer))) {
+    return 'This offer does not meet the current relegation exit terms.';
+  }
   return rivalHasForeignRoom(career, bid.club, player) ? null : `${bid.club} have no foreign player slots left.`;
 }
 
@@ -12976,12 +13061,16 @@ export function rejectBid(career: CareerState, playerId: string): CareerState {
   if (bid.clauseMet) return career;
   const target = career.squad.find(p => p.id === playerId);
   if (bid.status === 'open' && Math.random() < 0.5) {
-    const offer = Math.round(bid.offer * 1.15 * 10) / 10;
+    const higher = Math.round(bid.offer * 1.15 * 10) / 10;
+    const exit = !bid.loan && target ? activeRelegationExit(career, target) : null;
+    const meetsExit = exit !== null && higher >= exit;
+    const offer = meetsExit ? exit : higher;
     const listedSale = !bid.loan && (bid.listedSale || (bid.fromListing && target?.transferStatus === 'listed'));
-    const clubs = listedSale ? actingClubsByLeague(career).flat() : null;
+    const clubs = meetsExit ? buyerPool(career) : listedSale ? actingClubsByLeague(career).flat() : null;
     const canPay = (name: string) => !clubs || clubs.some(club => club.name === name && club.budget >= offer);
     if (canPay(bid.club)) {
       const improved: IncomingBid = { ...bid, offer, status: 'improved' };
+      if (meetsExit) { improved.clauseMet = true; improved.relegationExit = true; }
       if (bid.rival && !canPay(bid.rival)) delete improved.rival;
       return { ...career, incomingBids: bids.map(b => (b.playerId === playerId ? improved : b)) };
     }
@@ -13071,10 +13160,14 @@ export function canLeaveSquad(career: CareerState, p: CMPlayer): boolean {
   return squadDepartureRefusal(career, p) === null;
 }
 
-export function squadDepartureRefusal(career: CareerState, p: CMPlayer): string | null {
+export function squadDepartureRefusal(career: CareerState, p: CMPlayer, settlingRelegationExit = false): string | null {
   if (career.squad.length <= 14) return 'Your squad is at the minimum of 14. Nobody else can leave.';
   if (p.onLoan) return `${p.name} is on loan to you, so he is not yours to send anywhere.`;
   if (p.position === 'GK' && career.squad.filter(x => x.position === 'GK').length <= 1) return `${p.name} is your only keeper.`;
+  if (!settlingRelegationExit && activeRelegationExit(career, p) !== null
+    && career.incomingBids?.some(b => b.playerId === p.id && b.relegationExit)) {
+    return 'A club has met his relegation exit fee. Settle that offer at the transfer desk.';
+  }
   /* Round 507 fix: he cannot go two places at once. Round 506 split a transfer
      into a fee table and a terms table, and the part exchange man was only
      checked at the fee. Between the two the manager sits on the same screen as
@@ -13326,20 +13419,24 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
      third of windows, and a clause his value has left behind (ratio 1.5)
      is met three windows in four. Formula: 0.9 x (ratio - 0.6), clamped
      to [0.03, 0.75], a third of that on the weekly top-up. */
-  for (const p of state.squad.filter(x => !x.onLoan && (x.releaseClause ?? 0) > 0)) {
+  for (const p of state.squad) {
+    const relegationExit = activeRelegationExit(state, p);
+    const clause = relegationExit ?? p.releaseClause;
+    if (p.onLoan || !(clause && clause > 0)) continue;
     if (taken.has(p.id)) continue;
-    const ratio = sellValue(p) / (p.releaseClause as number);
+    const ratio = sellValue(p) / clause;
     const shot = Math.min(0.75, Math.max(0.03, 0.9 * (ratio - 0.6)));
     if (Math.random() > (topUp ? shot / 3 : shot)) continue;
-    const buyers = buyersFor(p);
+    const buyers = buyersFor(p).filter(c => relegationExit === null || c.budget >= clause);
     if (!buyers.length) continue;
     bids.push({
       playerId: p.id,
       playerName: p.name,
       club: pick(buyers).name,
-      offer: p.releaseClause as number,
+      offer: clause,
       status: 'open',
       clauseMet: true,
+      ...(relegationExit === null ? {} : { relegationExit: true }),
     });
     taken.add(p.id);
   }
@@ -13444,7 +13541,14 @@ export function generateIncomingBids(state: CareerState, topUp = false): void {
       status: 'open',
     });
   }
-  state.incomingBids = bids;
+  // A normal transfer-list or unsolicited offer can also reach the agreed fee.
+  state.incomingBids = bids.flatMap(b => {
+    const p = state.squad.find(x => x.id === b.playerId);
+    const exit = !b.loan && !b.clauseMet && p ? activeRelegationExit(state, p) : null;
+    if (exit === null || b.offer < exit) return [b];
+    if (!buyerClubs.some(club => club.name === b.club && club.budget >= exit)) return [];
+    return [{ ...b, offer: exit, clauseMet: true, relegationExit: true }];
+  });
 }
 
 /* Round 141: sellPlayer is GONE, on the owner's review: "U shouldnt be able
@@ -22898,8 +23002,11 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
             ...state.aiHeadlines,
           ].slice(0, 8);
         } else {
+          const p = b.relegationExit && state.squad.find(man => man.id === b.playerId);
+          const refusal = p && (squadDepartureRefusal(state, p, true) ?? incomingBidRegistrationRefusal(state, b, p));
           state.aiHeadlines = [
-            `\u{23F0} ${b.club} met ${b.playerName}'s release clause, but the move collapsed on deadline day: the squad could not legally spare him.`,
+            b.relegationExit ? `${b.playerName}'s relegation exit to ${b.club} fell through on deadline day. ${refusal || 'The offer could not be settled.'}`
+              : `\u{23F0} ${b.club} met ${b.playerName}'s release clause, but the move collapsed on deadline day: the squad could not legally spare him.`,
             ...state.aiHeadlines,
           ].slice(0, 8);
         }
@@ -27010,16 +27117,30 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      sale on the record, so it is settled here rather than inside the return. */
   const loanReturn = returnLoanedPlayers(career);
   const homeFromLoan = loanReturn.home;
+  // The paired division actually receives the club. A table prediction or an early review cannot change a contract.
+  const activateRiders = [...afterLoans, ...homeFromLoan].some(p => p.relegationTerms && p.relegationTerms.activatedSeason === undefined)
+    && summary?.season === career.season && summary.club === career.clubName
+    && sortedWorldTable(career, playedLeague.id, career.table)[summary.position - 1]?.club === career.clubName
+    && confirmedRelegation(career, playedLeague.id, pr.overrides);
+  const applyRelegationTerms = (p: CMPlayer): CMPlayer => {
+    const t = ownedRelegationTerms(career, p);
+    return activateRiders && t && t.activatedSeason === undefined && (p.contractYears ?? 0) > 1
+      ? { ...p, wage: t.relegatedWage, relegationTerms: { ...t, activatedSeason: season } } : p;
+  };
   let rosterCareer: CareerState = career;
   for (const sale of loanReturn.bought) rosterCareer = recordActualRosterTransfer(rosterCareer, sale.player, career.clubName, sale.club, 'permanent');
   const rosterExits: { player: CMPlayer; kind: 'release' | 'retire' }[] = [];
   if (moving) {
+    if (activateRiders) {
+      const atOldClub = [...afterLoans, ...homeFromLoan].map(applyRelegationTerms);
+      rosterCareer = snapshotWorldRosterClub(rosterCareer, career.clubName, atOldClub);
+    }
     rosterCareer = refreshWorldRoster({ ...rosterCareer, season, clubName, squad: [] });
     squad = buildSquad(clubName, nextYearsOn, eraId, rosterCareer);
   } else {
     // Round 105: deals run down over the summer and the expired walk for
     // nothing. This is the price of never sitting down with your own players.
-    const aged = [...afterLoans, ...homeFromLoan].map(p => agePlayer(p, career, undefined, career.inSeasonRatings));
+    const aged = [...afterLoans, ...homeFromLoan].map(p => agePlayer(applyRelegationTerms(p), career, undefined, career.inSeasonRatings));
     /* Round 132: and some of them stop playing altogether. Before this the
        ONLY way a player ever left on age was the line below, "age < 38 or
        rated 70 plus", which meant a good veteran simply never went: measured

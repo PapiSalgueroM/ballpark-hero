@@ -252,6 +252,10 @@ export const CLUB_MANAGEMENT_CONTENT: GameContentMap = {
         a: "The verified squads use real players and market values from their stated dates. K League 1, J1 League and the Chinese Super League have generated opening squads. Invented players are marked as such, including youth padding, deep-future projections and the starting squad of a club you create yourself.",
       },
       {
+        q: "What are relegation terms at the contracts desk?",
+        a: "When you renew an eligible senior player in his final year, you can agree what happens if your club goes down. The offer shows his wage now, his lower wage after relegation and the fee that would let him leave that summer. Stay up and his ordinary wage continues. Go down and an eligible buyer can meet the agreed fee. If nobody completes the deal before the summer deadline, he stays on the lower wage and that exit closes. You can also renew on ordinary terms or choose the regular release clause.",
+      },
+      {
         q: "When do the transfer windows close?",
         a: "The calendar marks both. The summer window is open from kickoff and shuts at the final whistle of your fourth match (in 2020-21, which really kicked off late, it stays open until your last match before the real deadline of 5 October, a few matches longer); the January window opens in January and shuts after your third match from there, on the first Saturday of the new year in most leagues and a little later in a long one like the 24 club Championship, whose fixture list reaches January on its own. Deadline day wears a padlock on the grid, and every fast forward is a tap on a day that goes through the same rule.",
       },

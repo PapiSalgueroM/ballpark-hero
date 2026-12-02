@@ -1363,7 +1363,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                mounted until now, so renewals were unreachable for 88 rounds.
                Plain renewal or the cheaper clause deal, and every clause you
                have granted stays in view with its bargain warning. */}
-            <ScreenLoading><DeskInView jump={deskJump} served={deskServed}><ContractsCard career={c} onRelease={g.terminate} onSignFreeAgent={g.signFree} onRenew={g.renew} onRenewWithClause={g.renewWithClause} /></DeskInView></ScreenLoading>
+            <ScreenLoading><DeskInView jump={deskJump} served={deskServed}><ContractsCard career={c} onRelease={g.terminate} onSignFreeAgent={g.signFree} onRenew={g.renew} onRenewWithClause={g.renewWithClause} onCommit={g.commitClubAction} /></DeskInView></ScreenLoading>
           </div>
         </TabsContent>
 
