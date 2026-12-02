@@ -22,6 +22,7 @@ export const STADIUM_MANAGEMENT_CONTENT: GameContentMap = {
           "Watch the money counter climb. Every fan in the ground pays you every second.",
           "Tap the stadium for instant cash. The Megaphone track makes every tap stronger.",
           "In Matchday Director, open Gate Control to staff four entrances over three fixtures. If North has ten fans and East is empty, a second scanner at North seats seven. Sending four fans East seats eight. Look ahead before choosing a permanent turnstile. You can hold kickoff once across the three matches.",
+          "In Matchday Director, open Groundshare Calendar to hire out two pitches around four home fixtures. Keep all four games at home and earn $180 net over eight days. The main pitch fits eight squads and the practice pitch fits four. Each booking pays per squad, and wet grass wears faster. Before a home kickoff the main pitch needs at least 6 out of 10. Check the forecast and schedule a repair if taking today's booking would move tomorrow's match.",
         ],
         subsections: [
           {

@@ -33,8 +33,8 @@
  *   4. The shipped code is confirm-only in shape: the helper never returns a
  *      denial, it returns the name or null, and it sits after the fact lookup
  *      and before the cacheOnly guard so both keep behaving as they did.
- *   5. The DEPLOYED function really does it, tested against production with
- *      cacheOnly on so it can never spend an AI request.
+ *   5. With --probe-deployed, exercise the deployed function. Cache-only
+ *      requests skip AI but can write proven facts and use the rate limit.
  *
  * NEGATIVE CONTROLS, all three fire on correct code:
  *   C4_RECORDS_CONTROL=substring switches section 3 to the loose rule, which
@@ -55,8 +55,13 @@ import { stintPages, stintPageUrl } from './lib/stintPages.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FN = path.join(ROOT, 'supabase', 'functions', 'football-connect4-validate', 'index.ts');
 const CONTROL = process.env.C4_RECORDS_CONTROL || '';
+const probeDeployed = process.argv.includes('--probe-deployed');
 if (CONTROL && !['substring', 'dropmap', 'denyonmiss'].includes(CONTROL)) {
   console.error(`C4_RECORDS_CONTROL=${CONTROL} is not a control this harness knows (substring, dropmap, denyonmiss)`);
+  process.exit(1);
+}
+if (CONTROL === 'denyonmiss' && !probeDeployed) {
+  console.error('C4_RECORDS_CONTROL=denyonmiss requires the explicit --probe-deployed option.');
   process.exit(1);
 }
 
@@ -214,8 +219,10 @@ console.log('4) the shipped code is confirm-only, and sits between the fact look
   console.log(`   order: facts@${posFacts} -> records@${posRecords} -> cacheOnly@${posCacheOnly}`);
 }
 
-console.log('5) the DEPLOYED function answers club squares from records, and a miss still falls through');
-{
+if (!probeDeployed) {
+  console.log('5) deployed validator probe skipped. Use --probe-deployed to verify the live endpoint.');
+} else {
+  console.log('5) the DEPLOYED function answers club squares from records, and a miss still falls through');
   /* cacheOnly is checked AFTER the records pass, so this exercises the live
      path and can never spend a single AI request. A harness that burned the
      daily quota to prove the quota is being saved would be absurd.
@@ -270,36 +277,26 @@ console.log('5) the DEPLOYED function answers club squares from records, and a m
   console.log(`   ${candidates.length} players in the table played for 2 or more mapped clubs, ${accentedCount} of them with a character the fold changes`);
   if (candidates.length < 10) fail(`only ${candidates.length} candidate players, which is too few to conclude anything`);
 
-  /* THE FOURTH DESIGN, AND WHY THE THIRD EXPIRED ON A TIMER.
-     The third asked the function rather than the table, which was right, but it
-     always asked about the FIRST 40 candidates and required one of them to come
-     back "records". That worked once and then rotted, because of something
-     structural rather than incidental: the records pass WRITES every attribute
-     it proves into the fact cache, so a given player-and-attribute can exercise
-     that path exactly ONCE, EVER. Every run of this harness therefore burns the
-     subjects it used and makes the next run likelier to fail. Measured
-     2026-09-08 on correct code: 40 pairs tried, 0 from records, 40 from cache,
-     0 unanswered. Nothing was broken. The prefix was simply spent.
-     So the scan now WALKS instead of retrying a burnt prefix: it keeps going
-     down the candidate list until it has seen the records pass work, skipping
-     cache hits cheaply (they are a cacheOnly call and spend no AI). The pool is
-     the whole candidate list rather than a fixed 40, which is why the count is
-     printed: when it starts creeping toward the cap, the pool is running low. */
-  /* 2026-09-17: the first 250 candidates were spent. The release suite for
-     Rounds 619 and 628 to 630 found every one of them cached, on this tree and
-     on the tree before it, with about 700 unused subjects further down the
-     list. Cache hits spend no AI, so the walk now covers the whole list, and
-     the pool only runs out when every candidate has been used once. */
-  const SCAN_CAP = candidates.length;
+  // Proven facts are cached permanently. Spread the bounded sample across the
+  // pool because the first 250 candidates were already cached in September.
+  const SCAN_CAP = Math.min(candidates.length, 19);
+  const sample = Array.from({ length: SCAN_CAP }, (_, index) =>
+    candidates[Math.floor(index * candidates.length / SCAN_CAP)]);
   const WANT_RECORDS = 3;
   let fromRecords = 0, fromCache = 0, missed = 0, tried = 0;
+  let refused = false;
   let subject = null;
   const missNames = [];
-  for (const [name, clubLabels] of candidates.slice(0, SCAN_CAP)) {
+  for (const [name, clubLabels] of sample) {
     const rowA = `Played for ${labelText.get(clubLabels[0]) ?? clubLabels[0]}`;
     const colA = `Played for ${labelText.get(clubLabels[1]) ?? clubLabels[1]}`;
     const res = await call(name, rowA, colA);
     tried += 1;
+    if (res.status !== 200) {
+      fail(`deployed probe stopped after HTTP ${res.status} on request ${tried}`);
+      refused = true;
+      break;
+    }
     if (res.body.source === 'records' && res.body.valid === true) {
       fromRecords += 1;
       if (!subject) subject = { name, rowA };
@@ -317,14 +314,14 @@ console.log('5) the DEPLOYED function answers club squares from records, and a m
      it. This one is not weakened by anything above. */
   missNames.forEach(n => fail(`the table proves both clubs and the deployed function still could not answer: ${n}`));
   if (missed > missNames.length) fail(`and ${missed - missNames.length} more unanswered pairs`);
-  if (fromRecords === 0) {
-    fail(`the records pass never ran across ${tried} pairs, all of which were already cached. Either the pass is broken, or this harness has burned every subject it can reach and the scan cap of ${SCAN_CAP} needs raising against ${candidates.length} candidates. Check which: a broken pass shows unanswered pairs above, an exhausted pool shows none.`);
+  if (fromRecords === 0 && !refused) {
+    fail(`the bounded sample of ${tried} pairs did not prove that the deployed records pass was used. Check cache hits and unanswered pairs above.`);
   }
 
   /* ONE half missing: the miss must NOT become a denial. Repeatable by
      construction: a records miss writes no pair verdict, so nothing this call
      does changes what the next run sees. */
-  if (subject) {
+  if (subject && !refused) {
     const notHis = [...CLUB_MAP.keys()].find(k => !byPlayer.get(subject.name).has(k));
     const missAttr = `Played for ${labelText.get(notHis) ?? notHis}`;
     const mixed = await call(subject.name, subject.rowA, missAttr);
@@ -347,7 +344,7 @@ if (CONTROL) {
   process.exitCode = failures > 0 ? 0 : 1;
 } else {
   console.log(failures === 0
-    ? '\nsimConnect4ClubRecords: green. Every club label resolves exactly, no impostor gets in, and production answers from records.'
+    ? `\nsimConnect4ClubRecords: green. Every club label resolves exactly and no impostor gets in.${probeDeployed ? ' The deployed probe answered from records.' : ''}`
     : `\nsimConnect4ClubRecords: ${failures} finding(s).`);
   process.exitCode = failures === 0 ? 0 : 1;
 }

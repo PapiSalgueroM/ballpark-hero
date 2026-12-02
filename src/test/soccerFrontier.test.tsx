@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { SoccerFrontier } from '@/components/conquest/SoccerFrontier';
 import { INITIAL_TERRITORIES_SOCCER, SOCCER_ADJACENCY, SOCCER_CLUBS, SOCCER_IMPERIALISM, SOCCER_REGIONS } from '@/data/soccerConquest';
 import { homeWinProb, matchupMomentum, statesOf } from '@/lib/imperialismEngine';
-import { contestFront, frontierBoard, FRONTIER_KEY, readFrontier, type FrontierRun } from '@/lib/soccerFrontier';
+import { contestFront, frontierBoard, FRONTIER_KEY, frontPreparationChance, readFrontier, type FrontierRun } from '@/lib/soccerFrontier';
 
 const start = (club = 'MUN', seed = 6): FrontierRun => ({ club, seed, games: [] });
 const play = (run: FrontierRun, rivals: string[]) => rivals.reduce((s, id) => contestFront(s, id)!, run);
@@ -90,6 +90,59 @@ it('restores actual match receipts and rejects forged borders, scores or extra m
   }
 });
 
+it('spends preparation on a real matched draw, keeps clean old saves, and rejects a third session', () => {
+  const unprepared = start();
+  const board = frontierBoard(unprepared);
+  const rival = 'AVL';
+  const originalOdds = board.fronts.find(front => front.id === rival)!.chance;
+  const one = frontPreparationChance(unprepared, board, rival, 1);
+  const two = frontPreparationChance(unprepared, board, rival, 2);
+  expect(one).toBeGreaterThan(originalOdds + 0.03);
+  expect(two - one).toBeGreaterThan(0.015);
+  expect(two - one).toBeLessThan(one - originalOdds);
+  const paired = Array.from({ length: 128 }, (_, seed) => start('MUN', seed)).map(run => ({
+    plain: contestFront(run, rival)!,
+    prepared: contestFront(run, rival, 2)!,
+  }));
+  const swings = paired.filter(pair => pair.plain.games[0].winner === rival && pair.prepared.games[0].winner === 'MUN');
+  expect(swings.length).toBeGreaterThan(5);
+  expect(paired.every(pair => pair.plain.games[0].winner !== 'MUN' || pair.prepared.games[0].winner === 'MUN')).toBe(true);
+  const { plain, prepared } = swings[0];
+  expect(readFrontier(JSON.stringify(plain))).toEqual(plain);
+  expect(readFrontier(JSON.stringify(prepared))).toEqual(prepared);
+  expect(frontierBoard(plain).regions).toHaveLength(0);
+  const next = frontierBoard(prepared);
+  expect(next.gained).toBe(3);
+  expect(next.sessionsLeft).toBe(0);
+  expect(contestFront(prepared, next.fronts[0].id, 1)).toBeNull();
+  const cleanSecond = contestFront(prepared, next.fronts[0].id)!;
+  const changed = { ...cleanSecond.games[1], preparation: { sessions: 1, from: 48, to: 52 } };
+  expect(readFrontier(JSON.stringify({ ...cleanSecond, games: [prepared.games[0], changed] }))).toBeNull();
+  const receipt = { ...prepared.games[0], preparation: 3 };
+  expect(readFrontier(JSON.stringify({ ...prepared, games: [receipt] }))).toBeNull();
+});
+
+it('shows the changed odds before committing and saves one session at a time across reloads', () => {
+  const run = start();
+  localStorage.setItem(FRONTIER_KEY, JSON.stringify(run));
+  const first = render(<SoccerFrontier />);
+  fireEvent.click(screen.getByText('Resume frontier campaign'));
+  const everton = screen.getByRole('button', { name: 'Challenge Everton' });
+  expect(everton).toHaveTextContent('62% win chance');
+  fireEvent.click(screen.getByRole('radio', { name: /Use one session/ }));
+  expect(everton).toHaveTextContent('62% to 66% win chance');
+  expect(readFrontier(localStorage.getItem(FRONTIER_KEY))).toEqual(run);
+  fireEvent.click(everton);
+  const saved = readFrontier(localStorage.getItem(FRONTIER_KEY))!;
+  expect(saved.games[0]).toMatchObject({ home: 'EVE', preparation: { sessions: 1, from: 62, to: 66 } });
+  first.unmount();
+  render(<SoccerFrontier />);
+  fireEvent.click(screen.getByText('Resume frontier campaign'));
+  expect(screen.getByText('1 training session left')).toBeInTheDocument();
+  expect(screen.getByText(/1 session used.*62% to 66%/)).toBeInTheDocument();
+  expect(screen.queryByRole('radio', { name: /Use both sessions/ })).toBeNull();
+});
+
 it('replays a completed draw, compares only the previous route after reload, and keeps a fresh campaign separate', () => {
   const original = play(start(), ['EVE','LEE','HUL']);
   localStorage.setItem(FRONTIER_KEY, JSON.stringify(original));
@@ -167,7 +220,9 @@ it('resumes from the chosen front, plays through elimination and starts a new ca
   fireEvent.click(screen.getByText('Territory after match 1'));
   const firstCapture = readFrontier(raw)!.games[0].flipped[0];
   const capturedName = SOCCER_REGIONS.find(r => r.id === firstCapture)!.name;
-  expect(screen.getAllByText(capturedName + ' · now held by Aston Villa').length).toBeGreaterThan(0);
+  expect(screen.getByRole('list', { name: 'Campaign results' })).toHaveTextContent(
+    capturedName + ' · won by Manchester United · now held by Aston Villa',
+  );
   expect(screen.queryByRole('button', { name: /^Challenge / })).toBeNull();
   expect(Object.keys(localStorage).sort()).toEqual([FRONTIER_KEY, 'dukb-conquest-soccer-daily-history'].sort());
   expect(localStorage.getItem('dukb-conquest-soccer-daily-history')).toBe('saved daily');

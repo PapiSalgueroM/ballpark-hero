@@ -39,8 +39,8 @@ const NbaConnect4 = () => {
 
   const handleSelectPlayer = async (entity: PlayerEntity) => {
     if (isValidating) return;
-    await submitPlayer(entity.name);
-    setPlayerInput('');
+    const outcome = await submitPlayer(entity.name);
+    if (outcome !== 'retry') setPlayerInput('');
   };
 
   const targetRow = selectedCol !== null ? getTargetRow(selectedCol) : null;

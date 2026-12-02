@@ -478,6 +478,7 @@ const IdleArena = () => {
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <div data-dukb-help-cookie-choices="" className="mb-3 empty:hidden" />
             <div className="space-y-3 text-sm text-muted-foreground leading-snug">
               <p>Tap the ball and the number goes up. Spend the number on a squad and the number goes up on its own. That is the whole game, and it does not stop.</p>
               <p className="font-semibold text-foreground">The rules:</p>
