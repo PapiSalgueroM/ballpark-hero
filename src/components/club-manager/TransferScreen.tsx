@@ -1129,18 +1129,18 @@ export function TransferScreen({
               <div className="text-[10px] text-gold uppercase tracking-wider font-bold">📥 Bids on the table</div>
               {bids.map(b => {
                 const p = career.squad.find(x => x.id === b.playerId);
-                const refusal = p ? squadDepartureRefusal(career, p) ?? incomingBidRegistrationRefusal(career, b, p)
+                const refusal = p ? squadDepartureRefusal(career, p, b.relegationExit) ?? incomingBidRegistrationRefusal(career, b, p)
                   : 'He has already left your squad.';
                 const buyback = refusal ? null : buybackSaleTerms(career, b.playerId);
                 return (
                   <div key={b.playerId} className={buyback ? 'space-y-1' : undefined}>
                     <div className={cn('flex items-center gap-2', b.clauseMet && 'rounded-lg border border-red-500/40 bg-red-500/5 px-2 py-1.5')}>
                       <div className="flex-1 min-w-0 text-xs text-foreground">
-                        <div className="truncate">
+                        <div className={b.relegationExit ? 'break-words' : 'truncate'}>
                           <span className="font-bold">{b.club}</span>
                           {b.clauseMet ? ' trigger the ' : b.loan ? ' want ' : ' bid '}
                           <span className="font-bold text-gold">{money(b.offer)}</span>
-                          {b.clauseMet ? ' release clause in ' : b.loan ? ' to take ' : ' for '}{b.playerName}
+                          {b.relegationExit ? ' relegation exit in ' : b.clauseMet ? ' release clause in ' : b.loan ? ' to take ' : ' for '}{b.playerName}
                           {b.clauseMet ? "'s contract" : ''}
                           {b.loan && <span className="text-[9px] text-sky-400 ml-1">(season loan)</span>}
                           {b.status === 'improved' && <span className="text-[9px] text-emerald-400 ml-1">(improved, final)</span>}
@@ -1149,7 +1149,9 @@ export function TransferScreen({
                         {p && b.loan && <div className="text-[10px] text-muted-foreground">The host can buy him for {money(loanOutTermsFor(sellValue(p), b.offer).optionFee)}.</div>}
                         {p && europeanPlaces && <div className="text-xs text-muted-foreground">{uclDepartureOutlook(career, p.id)}</div>}
                         {refusal && <div id={`cm-bid-refusal-${b.playerId}`} className="text-xs text-muted-foreground">{refusal}</div>}
-                        {b.clauseMet && !refusal && (
+                        {b.relegationExit ? <p data-cm-rider-bid={b.playerId} className="text-xs text-muted-foreground">
+                          Relegation opened this fixed fee for the summer. {refusal ? 'Squad and registration rules still apply.' : 'Agree the sale now or it goes through on deadline day.'}
+                        </p> : b.clauseMet && !refusal && (
                           <div className="text-[9px] text-red-400 truncate">You signed this exit door at his renewal. It cannot be rejected, and it executes itself on deadline day.</div>
                         )}
                         {b.rival && (
@@ -1167,7 +1169,7 @@ export function TransferScreen({
                         aria-describedby={refusal ? `cm-bid-refusal-${b.playerId}` : undefined}
                         title={refusal ?? (b.clauseMet ? 'Shake his hand now instead of on deadline day' : 'Accept the bid')}
                         className={cn('shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all',
-                          buyback && 'min-h-11 min-w-11', !refusal ? 'bg-emerald-600 text-black hover:opacity-90' : 'bg-secondary text-muted-foreground cursor-not-allowed')}
+                          (buyback || b.relegationExit) && 'min-h-11 min-w-11', !refusal ? 'bg-emerald-600 text-black hover:opacity-90' : 'bg-secondary text-muted-foreground cursor-not-allowed')}
                       >
                         {b.clauseMet ? 'Let him go' : 'Accept'}
                       </button>

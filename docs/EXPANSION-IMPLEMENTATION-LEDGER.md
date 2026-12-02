@@ -4,6 +4,10 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 2, 2026. Club Manager relegation terms
+
+Managers can trade a conditional wage reduction for a fixed-price summer exit while negotiating an expiring contract. The saved season result decides whether the terms activate. Actual buyer funds, registration and squad depth determine whether a transfer goes through. The decision connects contract negotiations to squad planning and relegation finances on a route with 5,097 Lovable page views from November 25 through December 1. [Club Manager](https://douknowball.com/club-manager)
+
 ## December 2, 2026. Soccer Career Defend the break
 
 The public build passed eight new defensive profiles and six original played-league profiles. Both defensive roles converted a draw into a win and retained the resulting two-point swing across a save and reload. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1184)

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { money, moneyIn, wageBill, wageCapFrom, wageCapOf, renewalTerms, renewalTermsWithClause, renewContract, renewContractWithClause, expiringPlayers, sellValue, severanceFor, severanceBill, releaseBlock, releasePlayer, signFreeAgent } from '@/lib/clubManager';
 import type { CareerState, CMPlayer, ReleaseBlock } from '@/lib/clubManager';
@@ -8,6 +8,8 @@ import { FreeAgentPool } from '@/components/club-manager/FreeAgentPool';
 import { DeskCueLine, useDeskCue } from '@/components/club-manager/deskCue';
 import type { DeskCueRead } from '@/components/club-manager/deskCue';
 import { expiringDeals } from '@/lib/clubManager';
+import { relegationRenewalLocked, renewContractWithRelegationTerms } from '@/lib/clubManager';
+import { RelegationRenewalOffer, RelegationTermsList } from './RelegationRenewal';
 
 /* Round 619 review: what the button says when the engine would refuse, so a
    disabled button always says why. Keyed on the engine's own reason codes, so
@@ -42,6 +44,7 @@ interface ContractsCardProps {
   career: CareerState;
   onRenew: (playerId: string) => void;
   onRenewWithClause: (playerId: string) => void;
+  onCommit?: (make: (current: CareerState) => CareerState | null) => boolean;
   /** Round 619: end a deal early. The cost is shown before it is agreed. */
   onRelease?: (playerId: string) => void;
   /** Round 619: sign a man with no club. Works with the window shut. */
@@ -71,7 +74,7 @@ const dealOf = (s: CareerState, id: string): CMPlayer | undefined =>
  * way to delete it. The clause section below the expiring list keeps every
  * door you have signed in plain sight.
  */
-export function ContractsCard({ career, onRenew, onRenewWithClause, onRelease, onSignFreeAgent }: ContractsCardProps) {
+export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, onRelease, onSignFreeAgent }: ContractsCardProps) {
   /* Round 619 review: the man whose release is waiting on a second tap. */
   const [confirmId, setConfirmId] = useState<string | null>(null);
   /* Round 1325: whether the rest of each long list has been asked for. One
@@ -80,6 +83,13 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onRelease, o
   const [allClaused, setAllClaused] = useState(false);
   /* Round 982: the line that says what a press just did. */
   const { cue, press } = useDeskCue<string, CareerState>(career);
+  const signedRider = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (signedRider.current) {
+      document.getElementById(`cm-relegation-terms-${signedRider.current}`)?.focus({ preventScroll: true });
+      signedRider.current = null;
+    }
+  }, [career]);
   /* Round 514: the money symbol follows the start option. Shadowing the
      import here is one line instead of a career argument on every call. */
   const money = moneyIn(career);
@@ -97,8 +107,10 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onRelease, o
     return after => {
       const got = dealOf(after, id);
       if (!got || got.contractYears !== want.contractYears || got.wage !== want.wage
-        || (got.releaseClause ?? 0) !== (want.releaseClause ?? 0) || after.budget !== next.budget) return null;
-      const clause = (got.releaseClause ?? 0) > 0 ? `exit clause ${money(got.releaseClause as number)}`
+        || (got.releaseClause ?? 0) !== (want.releaseClause ?? 0) || got.relegationTerms?.exitFee !== want.relegationTerms?.exitFee
+        || got.relegationTerms?.relegatedWage !== want.relegationTerms?.relegatedWage || after.budget !== next.budget) return null;
+      const clause = got.relegationTerms ? `relegation wage ${got.relegationTerms.relegatedWage}k, summer exit ${money(got.relegationTerms.exitFee)}`
+        : (got.releaseClause ?? 0) > 0 ? `exit clause ${money(got.releaseClause as number)}`
         : (before.releaseClause ?? 0) > 0 ? 'clause deleted' : 'no release clause';
       return `Renewed: ${got.name}. ${got.contractYears} years at ${got.wage}k a week, ${clause}, ${paid(after)} to sign.`;
     };
@@ -154,6 +166,7 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onRelease, o
       <div data-contract-preview={kind} data-contract-player-id={p.id} className="mt-1 rounded-lg border border-border/40 bg-secondary/30 p-2 text-[10px] leading-relaxed text-muted-foreground break-words">
         <p className="font-bold text-foreground">{terms.years} years at {terms.wage}k a week. {money(terms.fee)} to sign.</p>
         <p>{terms.clause === undefined ? 'No release clause.' : `Exit clause ${money(terms.clause)}. Any club can pay it.`}</p>
+        {p.relegationTerms && <p>This deal replaces his existing relegation terms.</p>}
         {next ? (
           <>
             <p>Leaves <span className="font-bold text-foreground">{money(next.budget)}</span> in the transfer kitty.</p>
@@ -183,6 +196,7 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onRelease, o
           </div>
           <span className={cn('text-sm font-bold font-display', ratingTint(p.rating))}>{p.rating}</span>
         </div>
+        {relegationRenewalLocked(career, p) ? <p className="py-2 text-xs text-muted-foreground">Relegation terms are locked through the summer deadline.</p> : <>
         <div className="mt-1 grid grid-cols-2 gap-1.5">
           <div className="min-w-0">
             <button
@@ -213,6 +227,15 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onRelease, o
             {forecast(p, 'clause', withClause, renewContractWithClause(career, p.id))}
           </div>
         </div>
+        {onCommit && <RelegationRenewalOffer career={career} player={p} onSign={() => {
+          const next = renewContractWithRelegationTerms(career, p.id);
+          if (!next) return false;
+          let saved = false;
+          press(p.id, renewRead(p.id, next), () => { saved = onCommit(current => current === career ? next : null); });
+          if (saved) signedRider.current = p.id;
+          return saved;
+        }} />}
+        </>}
       </div>
     );
   };
@@ -265,6 +288,7 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onRelease, o
         </>
       )}
 
+      <RelegationTermsList career={career} />
       {claused.length > 0 && (
         <>
           <div className="text-[10px] uppercase tracking-wider font-bold pt-1 text-muted-foreground">
