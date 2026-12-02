@@ -546,6 +546,9 @@
     },
     "/connections": {
       "howToPlay": [
+        "Check the teams, opponents and dates on each clue. The first team can change between matches. A player who came off the bench in either match does not fit that pair.",
+        "Use every name once. If five players fit one clue, look at the other three clues to work out who is needed elsewhere. There is one way to finish the full board.",
+        "When you find a group, you can open the match records and check the two starting lineups. The remaining answers open after your fourth distinct miss.",
         "Tap four players you think belong together and hit Submit.",
         "Correct sets lock in with their category name and color.",
         "Wrong sets cost one of your 4 lives. If 3 of the 4 were right, the game says you were one away.",
