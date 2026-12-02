@@ -32,13 +32,14 @@ const markers = { route: 'COOKIE_BROWSER_ROUTE', footer: 'COOKIE_BROWSER_FOOTER_
   privacy: 'COOKIE_BROWSER_PRIVACY_LINK', copy: 'COOKIE_BROWSER_COPY', choices: 'COOKIE_BROWSER_CHOICES' };
 const analyticsCopy = 'Renewing Advertising leaves your Google Analytics choice and its 180-day period unchanged.';
 const claims = [analyticsCopy,
-  'If you allow Advertising, we ask again every 30 days. Ads pause until you confirm.',
-  'If you decline, we remember your refusal for 180 days.',
+  'Where site permission is required, allowing Advertising in Cookie choices lasts 30 days. After that, ads stay off until you turn Advertising on again.',
+  'We remember a refusal in Cookie choices for 180 days in those locations.',
   'Lovable still measures basic visits, engagement, performance, and browser errors after Reject all.',
   'Withdrawal does not erase information already received by a provider or remove cookies on another site or outside our code\'s access.',
 ];
 const sourceFiles = ['src/App.tsx', 'src/pages/CookiePolicy.tsx', 'src/pages/PrivacyPolicy.tsx',
   'src/components/game/Footer.tsx', 'src/components/CookieConsent.tsx', 'src/lib/consentPreferences.ts',
+  'src/components/legal/RegionalAdChoices.tsx',
   'src/lib/consentedScripts.ts', 'src/components/ads/AdBanner.tsx', 'src/lib/pageSchema.ts',
   'src/lib/liveScores.ts', 'src/hooks/useMostPlayed.ts', 'scripts/genSitemap.mjs', 'scripts/simIndexNow.mjs',
   'public/llms.txt', 'package.json', 'package-lock.json', 'scripts/lib/offlineTransport.cjs', 'scripts/playCookiePolicy1446.mjs'];
@@ -255,7 +256,8 @@ async function assertChoices(view) {
       assert.match(await status.innerText(), /Analytics is paused\.\s+Google Analytics is off while we check its privacy settings\./, markers.choices + ': original paused status');
       assert.equal(await analytics.count(), 0, markers.choices + ': original has no Analytics control');
     } else {
-      assert(await analytics.isEnabled(), markers.choices + ': independent Analytics control');
+      assert.equal(await analytics.isDisabled(), row.gpc, markers.choices + ': independent Analytics control respects GPC');
+      if (row.gpc) assert.equal(await analytics.isChecked(), false, markers.choices + ': GPC keeps Analytics off');
     }
     for (const name of ['Reject all', 'Accept all', 'Save choices']) {
       const button = region(page).getByRole('button', { name, exact: true });
@@ -284,17 +286,19 @@ async function consentWalk(view) {
   await region(page).waitFor({ state: 'hidden' }); await choiceRecord(view, false, false);
   await assertChoices(view);
   await region(page).getByRole('button', { name: 'Accept all', exact: true }).click();
-  await region(page).waitFor({ state: 'hidden' }); await choiceRecord(view, !row.gpc, true); await clean(view);
+  await region(page).waitFor({ state: 'hidden' }); await choiceRecord(view, !row.gpc, !row.gpc); await clean(view);
   await assertChoices(view);
-  if (!row.gpc) await region(page).getByRole('checkbox', { name: 'Advertising', exact: true }).uncheck();
-  const analytics = region(page).getByRole('checkbox', { name: 'Google Analytics', exact: true });
-  assert(await analytics.isChecked(), markers.choices + ': saved Analytics grant reopens checked');
-  await analytics.uncheck();
-  const reloaded = page.waitForEvent('framenavigated', { predicate: frame => frame === page.mainFrame(), timeout: 15000 });
-  await region(page).getByRole('button', { name: 'Save choices', exact: true }).click();
-  await reloaded; await settled(page); await page.getByRole('heading', { name: 'Cookie Policy', exact: true }).waitFor();
-  await choiceRecord(view, false, false); await clean(view);
-  await assertChoices(view);
+  if (!row.gpc) {
+    await region(page).getByRole('checkbox', { name: 'Advertising', exact: true }).uncheck();
+    const analytics = region(page).getByRole('checkbox', { name: 'Google Analytics', exact: true });
+    assert(await analytics.isChecked(), markers.choices + ': saved Analytics grant reopens checked');
+    await analytics.uncheck();
+    const reloaded = page.waitForEvent('framenavigated', { predicate: frame => frame === page.mainFrame(), timeout: 15000 });
+    await region(page).getByRole('button', { name: 'Save choices', exact: true }).click();
+    await reloaded; await settled(page); await page.getByRole('heading', { name: 'Cookie Policy', exact: true }).waitFor();
+    await choiceRecord(view, false, false); await clean(view);
+    await assertChoices(view);
+  }
   const before = await page.evaluate(key => localStorage.getItem(key), KEY);
   await region(page).getByRole('button', { name: 'Cancel', exact: true }).click();
   await region(page).waitFor({ state: 'hidden' });
