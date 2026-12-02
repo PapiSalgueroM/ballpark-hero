@@ -89,6 +89,7 @@
  *   partrow       Soccer Career's season plan row is left out of
  *                 PART_VERSIONS                                        (1)
  *   soccerslot    Soccer Career writes to its legacy key from each slot (0)
+ *   fightwriter   Fight Career saves the inner fighter without its phase (0)
  *   soccerversion Soccer Career drops the version on writes            (0)
  *   partshield    the Community Shield qualification row is left out   (1)
  *   partgerman    the German Supercup qualification row is left out     (1)
@@ -194,7 +195,7 @@ const WRITER_ROUTE = process.env.SIM_SAVE_KEEPER_WRITER_ROUTE || '';
 const CONTROLS = ['dropkey', 'versiontable', 'norow', 'onebyte', 'bootwrite', 'noaside', 'journalfirst', 'pileup',
   'nocopycheck', 'hidebehind', 'twins', 'numberonly', 'nomaincall', 'assign', 'partrow', 'partrowus',
   'partbrief', 'partagent', 'partreturn', 'partfarewell', 'partpress', 'partgamelog', 'partballon', 'partplayoffs',
-  'soccerslot', 'soccerversion', 'partshield', 'partgerman'];
+  'soccerslot', 'soccerversion', 'fightwriter', 'partshield', 'partgerman'];
 if (CONTROL && !CONTROLS.includes(CONTROL)) { console.error(`SIM_SAVE_KEEPER_CONTROL=${CONTROL} is not a control this harness knows`); process.exit(2); }
 if (WRITER_ROUTE && !Object.hasOwn(WRITERS, WRITER_ROUTE)) { console.error(`SIM_SAVE_KEEPER_WRITER_ROUTE=${WRITER_ROUTE} is not a writer this harness knows`); process.exit(2); }
 const SEEDS = [0, 1, 2, 3];
@@ -216,6 +217,7 @@ const KEEPER = 'src/lib/saveKeeper.ts';
 const RECOVERY = 'src/lib/brokenSaveRecovery.ts';
 const MAIN = 'src/main.tsx';
 const SOCCER_CAREER_WRITER = WRITERS['/soccer-career'].file;
+const FIGHT_CAREER_WRITER = WRITERS['/fight-career'].file;
 const SWAPS = {
   versiontable: ["'/club-manager': { at: ['saveVersion'], current: 3, oldest: 3, other: 'refuses' },", "'/club-manager': { at: ['saveVersion'], current: 4, oldest: 4, other: 'refuses' },"],
   norow: ["  '/stadium-tycoon': { at: ['v'], current: 1, oldest: 1, other: 'refuses' },\n", ''],
@@ -234,10 +236,11 @@ const SWAPS_ELSEWHERE = {
   twins: [RECOVERY, '      if (kept !== null && storage.getItem(k) === kept) storage.removeItem(k);\n      else others.push(k);\n', '      others.push(k);\n'],
   nomaincall: [MAIN, 'runSaveKeeper();\n', ''],
   soccerslot: [SOCCER_CAREER_WRITER, 'localStorage.setItem(saveKey, raw);', 'localStorage.setItem(SAVE_KEY, raw);'],
+  fightwriter: [FIGHT_CAREER_WRITER, 'const raw = JSON.stringify(save);', 'const raw = JSON.stringify(save.st);'],
   soccerversion: [SOCCER_CAREER_WRITER, 'const raw = serializeSoccerCareerSave(career, SOCCER_CAREER_SAVE_VERSION);', 'const raw = serializeSoccerCareerSave(career);'],
 };
 /* Every source file a section reads or the bundle loads, as the control left it. */
-const sources = { [KEEPER]: readLF(KEEPER), [RECOVERY]: readLF(RECOVERY), [MAIN]: readLF(MAIN), [SOCCER_CAREER_WRITER]: readLF(SOCCER_CAREER_WRITER) };
+const sources = { [KEEPER]: readLF(KEEPER), [RECOVERY]: readLF(RECOVERY), [MAIN]: readLF(MAIN), [SOCCER_CAREER_WRITER]: readLF(SOCCER_CAREER_WRITER), [FIGHT_CAREER_WRITER]: readLF(FIGHT_CAREER_WRITER) };
 if (CONTROL in SWAPS || CONTROL in SWAPS_ELSEWHERE) {
   const [file, from, to] = CONTROL in SWAPS ? [KEEPER, ...SWAPS[CONTROL]] : SWAPS_ELSEWHERE[CONTROL];
   if (!sources[file].includes(from)) { console.error(`simSaveKeeper control ${CONTROL}: CANNOT RUN. The text it rewrites is not in ${file}, so the control would change nothing.`); process.exit(2); }
@@ -358,7 +361,7 @@ const topKeys = raw => { const o = JSON.parse(raw); return o && typeof o === 'ob
    game's key (a string, or a constant that resolves to it in that file or in
    the module it is imported from). Read on the TypeScript tree, so a comment
    or a string that merely mentions the key finds nothing. */
-const parse = rel => ts.createSourceFile(rel, readLF(rel), ts.ScriptTarget.Latest, true, rel.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+const parse = rel => ts.createSourceFile(rel, sources[rel] ?? readLF(rel), ts.ScriptTarget.Latest, true, rel.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 const walkTree = (node, visit) => { visit(node); ts.forEachChild(node, c => walkTree(c, visit)); };
 const unwrap = n => { let c = n; while (c && (ts.isParenthesizedExpression(c) || ts.isAsExpression(c) || ts.isSatisfiesExpression(c) || ts.isNonNullExpression(c))) c = c.expression; return c; };
 const constsOf = sf => {
@@ -399,9 +402,25 @@ function setItemKeys(rel) {
   });
   return out;
 }
-/** Every object literal this file hands to JSON.stringify: its direct keys and the keys inside its spreads. */
-function stringifiedLiterals(rel) {
+/** Read literals handed to JSON.stringify, including a registered writer that stores its serialized argument. */
+function stringifiedLiterals(rel, writer, saveKey) {
   const sf = parse(rel);
+  if (writer) {
+    const keys = constsOf(sf);
+    let stored = false;
+    walkTree(sf, n => {
+      if (!ts.isVariableDeclaration(n) || n.name.getText(sf) !== writer || !n.initializer || !ts.isArrowFunction(n.initializer)) return;
+      const param = n.initializer.parameters[0]?.name.getText(sf);
+      const values = new Set();
+      walkTree(n.initializer.body, node => {
+        if (ts.isVariableDeclaration(node) && node.initializer && ts.isCallExpression(node.initializer)
+          && node.initializer.expression.getText(sf) === 'JSON.stringify' && node.initializer.arguments[0]?.getText(sf) === param) values.add(node.name.getText(sf));
+        if (ts.isCallExpression(node) && node.expression.getText(sf) === 'localStorage.setItem'
+          && keys.get(node.arguments[0]?.getText(sf)) === saveKey && values.has(node.arguments[1]?.getText(sf))) stored = true;
+      });
+    });
+    if (!stored) return [];
+  }
   /* A literal declared under a name and stringified by that name (const base = {...}; JSON.stringify(base)).
      A name can be declared more than once in a file, so every such literal is a candidate. */
   const declared = new Map();
@@ -412,7 +431,7 @@ function stringifiedLiterals(rel) {
   });
   const out = [];
   walkTree(sf, n => {
-    if (!ts.isCallExpression(n) || n.expression.getText(sf) !== 'JSON.stringify' || n.arguments.length < 1) return;
+    if (!ts.isCallExpression(n) || n.expression.getText(sf) !== (writer ?? 'JSON.stringify') || n.arguments.length < 1) return;
     const arg = unwrap(n.arguments[0]);
     const lits = ts.isObjectLiteralExpression(arg) ? [arg] : ts.isIdentifier(arg) ? (declared.get(arg.text) ?? []) : [];
     for (const lit of lits) {
@@ -466,7 +485,7 @@ function stringifiedLiterals(rel) {
       continue;
     }
     if (row.kind === 'literal') {
-      const lits = stringifiedLiterals(row.file);
+      const lits = stringifiedLiterals(row.file, row.literalWriter, e.saveKey);
       const unset = Object.keys(row.unset ?? {});
       const bad = [];
       for (const raw of shapeFleet[e.path] ?? []) {
@@ -959,7 +978,7 @@ const red = [...failed].sort();
 console.log('');
 const OWN = { dropkey: '0', versiontable: '1', norow: '1', onebyte: '2', bootwrite: '2', noaside: '3', journalfirst: '3', pileup: '4',
   nocopycheck: '3', hidebehind: '3', twins: '3', numberonly: '4', nomaincall: '6', assign: '6', partrow: '1', partrowus: '1', partbrief: '1', partagent: '1', partreturn: '1', partfarewell: '1', partpress: '1', partgamelog: '1', partballon: '1', partplayoffs: '1',
-  soccerslot: '0', soccerversion: '0', partshield: '1', partgerman: '1' };
+  soccerslot: '0', soccerversion: '0', fightwriter: '0', partshield: '1', partgerman: '1' };
 /* A lie in the table or a write on every boot is also seen by the sections that boot the keeper. A card that hides
    behind the save being played is also seen where the quiet copy sits in front of older backups. */
 const ALSO = { versiontable: ['2', '3', '4', '5'], bootwrite: ['3', '4', '5'], norow: ['4'], hidebehind: ['4'] };
@@ -969,6 +988,10 @@ if (CONTROL) {
      out, and on no other part. A red section alone would also be what a broken fixture gives. */
   const ownPart = PART_CONTROLS[CONTROL]?.[1];
   const ownLine = ownPart ? failLines.find(line => line.includes(`(${ownPart}=`) && line.includes('has a row for it')) : null;
+  if (CONTROL === 'fightwriter' && !failLines.some(line => line.startsWith('/fight-career: a fixture\'s top level keys'))) {
+    console.error('simSaveKeeper control fightwriter: DID NOT FIRE on the Fight Career save shape.');
+    process.exit(2);
+  }
   if (ownPart && !ownLine) {
     console.log(`simSaveKeeper control ${CONTROL}: DID NOT FIRE on its own sentence. No failure names ${ownPart} as a version number without a row. Failures: ${failLines.join(' | ') || 'none'}`);
     process.exit(2);

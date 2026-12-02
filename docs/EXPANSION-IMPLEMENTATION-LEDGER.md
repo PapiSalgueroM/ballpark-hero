@@ -8,6 +8,10 @@ The owner's ongoing instruction is to keep improving the most popular pages, esp
 
 NBA My Career received 733 Lovable page views from November 25 through December 1. Players asked for clearer basketball matches. Rotation camp applies the positional decisions in SC-21, SC-22 and SC-23 to an existing basketball preseason contest. Four reads can change who starts and how many minutes the season simulation assigns. The five positions draw from eight offensive and defensive situations with 24 different coverages. Each possession has a court diagram and text controls. Skipping preserves the usual simulation. [NBA My Career](https://douknowball.com/nba-my-career)
 
+## December 2, 2026. Club Manager Sandbox and Ballon d'Or
+
+Two player reports put save recovery, editable careers and individual awards next on this flagship. Sandbox lets a manager change budgets and squads, including opponents, in a career that gives up future leaderboard scores. The regular simulation uses those edits in matches. The season award now shows each contender's recorded contributions and can go to a player who led a European campaign outside the manager's league. The underlying fixture and season results stayed identical in eight paired seasons. [Club Manager](https://douknowball.com/club-manager)
+
 ## December 2, 2026. Club Manager relegation terms
 
 The contracts and corrected transfer deadlines are public. The four browser calendar games checked the deadline while the window was open, played the actual closing fixture and verified the saved result after reload. [Contracts](https://github.com/PapiSalgueroM/ballpark-hero/pull/1186) [Transfer dates](https://github.com/PapiSalgueroM/ballpark-hero/pull/1188)

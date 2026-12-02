@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SandboxDesk, type SandboxDeskProps } from './SandboxDesk';
 import { cn } from '@/lib/utils';
 import type { CareerState } from '@/lib/clubManager';
 import {
@@ -13,6 +14,7 @@ import type { DifficultyLevel } from '@/lib/managerDifficulty';
 
 interface StartOptionsScreenProps {
   career: CareerState;
+  onSandbox?: SandboxDeskProps['onEdit'];
   onCurrency: (code: CurrencyCode) => void;
   onNationJobs: (on: boolean) => void;
   onStrictness: (level: number) => void;
@@ -86,8 +88,8 @@ export function DifficultyOption({ career, onDifficulty }: { career: CareerState
           </p>
         </div>
         {/* Review of 2026-10-19: No sacking stops the scores too (postsScore), so a No sacking career is told so here. */}
-        <p className="text-[10px] text-muted-foreground" data-cm-level-scores={easySince !== null || noSackFrom(career) !== null ? 'off' : seasonOff ? 'season' : 'on'}>
-          {easySince !== null
+        <p className="text-[10px] text-muted-foreground" data-cm-level-scores={career.sandbox || easySince !== null || noSackFrom(career) !== null ? 'off' : seasonOff ? 'season' : 'on'}>
+          {career.sandbox ? 'Sandbox is on. This career plays unranked at every difficulty.' : easySince !== null
             ? `This career went easy${easySince > 1 ? ` in season ${easySince}` : ''}, so it posts no leaderboard scores now, whatever the level.`
             : noSackFrom(career) !== null
               ? 'No sacking is on, so this career posts no leaderboard scores at any level.'
@@ -111,17 +113,22 @@ export function DifficultyOption({ career, onDifficulty }: { career: CareerState
  * touches anything already recorded, so changing one mid career is safe.
  * Round 1342: No sacking is the exception, it only ever goes on, never off.
  */
-export function StartOptionsScreen({ career, onCurrency, onNationJobs, onStrictness, onNoSack, onDifficulty }: StartOptionsScreenProps) {
+export function StartOptionsScreen({ career, onCurrency, onNationJobs, onStrictness, onNoSack, onDifficulty, onSandbox }: StartOptionsScreenProps) {
   const opts = startOptionsOf(career);
   const levels = [];
   for (let i = STRICTNESS_MIN; i <= STRICTNESS_MAX; i++) levels.push(i);
   /* Round 1342: the first tap asks, the second switches it on. */
   const [arming, setArming] = useState(false);
+  const [editing, setEditing] = useState(false);
   const noSackSince = noSackFrom(career);
   const outOfWork = career.sacked || !!career.wilderness;
 
+  if (editing && onSandbox) return <SandboxDesk career={career} onEdit={onSandbox} onBack={() => setEditing(false)} />;
   return (
     <div className="space-y-3" data-cm-start-options>
+        {onSandbox && <button type="button" data-cm-sandbox-open className="block min-h-12 w-full rounded-xl border border-border bg-card p-3 text-left" onClick={() => setEditing(true)}>
+          <strong>Sandbox</strong><span className="block text-xs text-muted-foreground">{career.sandbox ? 'Unranked career · Edit funds, players and ratings' : 'Edit funds, players and ratings in an unranked career'}</span>
+        </button>}
       <DifficultyOption career={career} onDifficulty={onDifficulty} />
 
       {/* Round 1342: No sacking. On for good once it is on; refused while out of work, so it can never undo a sack. */}

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import {
-  evalWorldUcl, finishSeason, leagueBoardsOf, loadCareer, playNextEntry, saveCareer, startCareer, startNextSeason,
+  ballonDorWatch, evalWorldUcl, finishSeason, leagueBoardsOf, loadCareer, playNextEntry, saveCareer, startCareer, startNextSeason,
   SAVE_KEY, uclClubCountry, type CareerState,
 } from '@/lib/clubManager';
 import { leaders } from '@/lib/clubManagerLeagueBoards';
@@ -66,16 +66,17 @@ it('considers the watched Champions League winner when settling the simulated Ba
   expect(career.uclBracket?.find(tie => tie.round === 'F')?.winner).toBeFalsy();
   expect(evalWorldUcl(career)).toMatchObject({ done: true, winner: 'Bayern Munich' });
   const { state, summary } = finishSeason(career);
-  expect(summary.ballonDor).toEqual({ name: 'Michael Olise', club: 'Bayern Munich' });
+  expect(ballonDorWatch(career, 1)[0]).toMatchObject(summary.ballonDor!);
   const shortlist = summary.ballonDorShortlist!;
   expect(shortlist).toHaveLength(10);
   expect(shortlist[0]).toMatchObject(summary.ballonDor!);
-  expect(shortlist[0].evidence).toEqual(expect.arrayContaining([
-    expect.objectContaining({ kind: 'watched-ucl', stage: 'winner' }),
-  ]));
+  expect(shortlist.every(row => row.evidence.some(item => item.kind === 'league-performance' || item.kind === 'cup-goals'))).toBe(true);
+  for (const row of shortlist.filter(row => row.evidence.some(item => item.kind === 'watched-ucl' && item.stage === 'winner'))) {
+    expect(row.club).toBe('Bayern Munich');
+  }
   expect(shortlist.flatMap(row => row.evidence)).toEqual(expect.arrayContaining([
     expect.objectContaining({ kind: 'league-winner' }),
-    expect.objectContaining({ kind: 'league-goals' }),
+    expect.objectContaining({ kind: 'league-performance' }),
   ]));
   expect(shortlist.map(row => row.score)).toEqual(shortlist.map(row => row.score).sort((a, b) => b - a));
   expect(new Set(shortlist.map(row => row.club + '|' + row.name)).size).toBe(10);
@@ -121,13 +122,12 @@ it('keeps five completed shortlists and the older winner without padding a spars
     ...initial, season: 6, worldComps: undefined,
     world: { laliga: { ...spanish, table: spanish.table.map((row, i) => i === 0 ? { ...row, w: row.w - 1 } : row) } },
     uclBracket: [{ round: 'F' as const, slot: 0, home: 'Synthetic Club', away: 'Arsenal', homeGoals: null, awayGoals: null, winner: null, mine: false }],
-    leagueBook: undefined, scorerRace: [], squad: initial.squad.map(p => ({ ...p, comp: undefined })),
+    leagueBook: undefined, scorerRace: [], domesticCupScorers: undefined, uclScorers: undefined, departedLeagueLines: undefined, squad: initial.squad.map(p => ({ ...p, comp: undefined })),
     history: Array.from({ length: 5 }, (_, i) => ({ ...one, season: i + 1 })),
   };
   const { state, summary } = finishSeason(sparse);
-  expect(summary.ballonDorShortlist).toHaveLength(1);
-  expect(summary.ballonDorShortlist?.[0]).toMatchObject(summary.ballonDor!);
-  expect(summary.ballonDorShortlist?.[0].evidence).toEqual([{ kind: 'league-winner', league: 'Premier League' }]);
+  expect(summary.ballonDorShortlist).toBeUndefined();
+  expect(summary.ballonDor).toBeNull();
   expect(summary.clubSeasonAward).toEqual({
     leagues: 1,
     winner: { club: summary.champion, points: 4, evidence: [{ kind: 'league-winner', league: 'Premier League', points: 4 }] },
@@ -138,7 +138,7 @@ it('keeps five completed shortlists and the older winner without padding a spars
   expect(state.history[0].awards?.gloveShortlist).toBeUndefined();
   expect(state.history[0].awards?.glove).toEqual(one.awards?.glove);
   expect(state.history.slice(1, 5).map(row => row.awards?.gloveShortlist)).toEqual(Array(4).fill(one.awards?.gloveShortlist));
-  expect(state.history.filter(row => row.ballonDorShortlist).map(row => row.season)).toEqual([2, 3, 4, 5, 6]);
+  expect(state.history.filter(row => row.ballonDorShortlist).map(row => row.season)).toEqual([2, 3, 4, 5]);
   expect(state.history[0].ballonDor).toEqual(one.ballonDor);
   expect(state.history[0].ballonDorShortlist).toBeUndefined();
   expect(sparse.history[0].ballonDorShortlist).toEqual(one.ballonDorShortlist);
@@ -151,11 +151,10 @@ it('still uses the winner of a final the managed club played', () => {
   expect(career.uclBracket?.find(tie => tie.round === 'F')).toMatchObject({ mine: true, winner: 'Barcelona' });
   expect(evalWorldUcl(career)).toBeNull();
   const { summary } = finishSeason(career);
-  expect(summary.ballonDor).toEqual({ name: 'Lamine Yamal', club: 'Barcelona' });
+  expect(ballonDorWatch(career, 1)[0]).toMatchObject(summary.ballonDor!);
   expect(summary.ballonDorShortlist?.[0]).toMatchObject(summary.ballonDor!);
-  expect(summary.ballonDorShortlist?.[0].evidence).toEqual(expect.arrayContaining([
-    expect.objectContaining({ kind: 'played-ucl', stage: 'winner' }),
-  ]));
+  const europeanGoals = summary.ballonDorShortlist!.flatMap(row => row.evidence).filter(item => item.kind === 'cup-goals' && item.competition === 'ucl');
+  expect(europeanGoals.length).toBeGreaterThan(0);
   const clubAward = summary.clubSeasonAward!;
   const clubs = [clubAward.winner, ...(clubAward.runnersUp ?? [])];
   expect(clubs.find(row => row.club === 'Barcelona')?.evidence).toContainEqual({
@@ -185,7 +184,9 @@ it.each([
   const clubs = [summary.clubSeasonAward!.winner, ...(summary.clubSeasonAward!.runnersUp ?? [])];
   const winner = clubs.find(row => row.club === 'Real Madrid')!;
   expect(winner.evidence).toContainEqual({ kind, stage: 'winner', points: 8 });
-  expect(summary.ballonDorShortlist!.find(row => row.club === 'Real Madrid')?.evidence).toContainEqual({ kind, stage: 'winner' });
+  const madrid = summary.ballonDorShortlist!.filter(row => row.club === 'Real Madrid');
+  for (const row of madrid) expect(row.evidence).toContainEqual({ kind, stage: 'winner' });
+  expect(summary.ballonDorShortlist!.every(row => row.evidence.some(item => item.kind === 'league-performance' || item.kind === 'cup-goals'))).toBe(true);
   expect(state.history.at(-1)?.clubSeasonAward).toEqual(summary.clubSeasonAward);
   expect(state.history.at(-1)?.ballonDorShortlist).toEqual(summary.ballonDorShortlist);
 }, 20000);
@@ -206,4 +207,7 @@ it('keeps the award already recorded in a legacy season summary', () => {
   expect(loadCareer()?.history.at(-1)?.awards?.glove).toEqual(oldLeagueAwards?.glove);
   expect(loadCareer()?.history.at(-1)?.awards?.gloveShortlist).toBeUndefined();
   expect(JSON.parse(localStorage.getItem(SAVE_KEY)!).pendingSummary.ballonDor).toEqual(legacyAward);
+  const repeated = finishSeason(loadCareer()!).summary;
+  expect(repeated.ballonDor).toEqual(legacyAward);
+  expect(repeated.ballonDorShortlist).toBeUndefined();
 }, 20000);

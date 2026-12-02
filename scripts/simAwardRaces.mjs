@@ -317,7 +317,19 @@ console.log('4) Golden Boot review, POTY and the world award settle at season en
     const ties = playedFinal ? s.uclBracket : watched?.done ? watched.ties : [];
     const final = ties.find(tie => tie.round === 'F' && tie.winner);
     const runnerUp = tie => tie.winner === tie.home ? tie.away : tie.home;
-    const supported = winner?.evidence.some(evidence => {
+    const book = cm.leagueBoardsOf(s);
+    const subject = row => row.name === winner.name && row.club === winner.club;
+    const supported = winner?.evidence.every(evidence => {
+      if (evidence.kind === 'league-performance') {
+        return book && boards.recordedLeaguePlayers(book.input, true).some(row => subject(row)
+          && row.goals === evidence.goals && row.assists === evidence.assists && row.sheets === evidence.sheets);
+      }
+      if (evidence.kind === 'cup-goals') {
+        if (evidence.competition === 'uel') return s.worldComps?.uel?.scorers?.players.some(([, name, club, goals]) =>
+          name === winner.name && club === winner.club && goals === evidence.goals);
+        const race = evidence.competition === 'ucl' ? cm.championsLeagueScorerRace(s) : cm.domesticCupScorerRace(s);
+        return race.status !== 'unavailable' && race.rows.some(row => subject(row) && row.goals === evidence.goals);
+      }
       if (evidence.kind === 'league-goals') return goals.some(row => row.name === winner.name && row.club === winner.club && row.goals === evidence.goals && row.goals > 0);
       if (evidence.kind === 'league-winner') {
         const league = leagues.find(row => row.name === evidence.league);
@@ -335,6 +347,7 @@ console.log('4) Golden Boot review, POTY and the world award settle at season en
       if (evidence.stage === 'finalist') return runnerUp(final) === winner.club;
       return evidence.stage === 'semi-finalist' && ties.some(tie => tie.round === 'SF' && tie.winner && runnerUp(tie) === winner.club);
     });
+    if (!winner?.evidence.some(row => row.kind === 'league-performance' || row.kind === 'cup-goals')) fail('no individual record behind world player award');
     if (!supported) fail(`the world award went to ${summary.ballonDor.name} (${summary.ballonDor.club}) with no verified league or European evidence`);
   }
   console.log(`   Golden Boot: ${summary.leagueGoldenBoot?.status}, POTY: ${summary.playerOfSeason?.name}, world: ${summary.ballonDor?.name} (${summary.ballonDor?.club})`);

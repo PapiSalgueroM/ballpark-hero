@@ -66,6 +66,62 @@ function store(seed: Record<string, string> = {}, m = new Map<string, string>(Ob
 }
 const backups = (m: Map<string, string>, saveKey: string) => [...m.keys()].filter(k => k.startsWith(`${saveKey}${BROKEN_SAVE_MARK}`));
 
+describe('Club Manager sandbox backup isolation', () => {
+  const backup = bk(cm.saveKey, '2026-10-04T09-00-00');
+  const career = { saveVersion: 3, clubName: 'Everton', season: 1, week: 4, startYear: 2026, eraId: 'now',
+    leagueClubs: ['Everton'], calendar: [], xiIds: [], table: [], squad: [], worldSeed: 710, budget: 54 };
+  const before = JSON.stringify(career);
+  const sandbox = JSON.stringify({ ...career, week: 7, budget: 79, sandbox: true });
+
+  it('restores the same sandbox manager without editing the kept-aside bytes or reopening a score', () => {
+    const { m, api } = store({ [cm.saveKey]: sandbox, [backup]: before });
+    expect(stageRestore(cm, backup, api, T0).ok).toBe(true);
+    const journal = m.get(PENDING_RESTORE_KEY)!;
+    expect(applyPending(api, T0)?.ok).toBe(true);
+    expect(JSON.parse(m.get(cm.saveKey)!)).toEqual({ ...career, sandbox: true });
+    expect(m.get(backup)).toBe(before);
+    expect(offeredBackup(cm, api)).not.toBe(backup);
+    const copies = backups(m, cm.saveKey);
+    m.set(PENDING_RESTORE_KEY, journal);
+    expect(applyPending(api, later(STAGED_FOR_MS + 1))?.ok).toBe(true);
+    expect(backups(m, cm.saveKey)).toEqual(copies);
+  });
+
+  it('keeps a separate clean manager ranked and carries the flag from a held copy if the sandbox is no longer active', () => {
+    const other = JSON.stringify({ ...career, worldSeed: 711 });
+    const oldSandbox = bk(cm.saveKey, '2026-10-01T09-00-00');
+    const { m, api } = store({ [cm.saveKey]: sandbox, [backup]: other });
+    expect(stageRestore(cm, backup, api, T0).ok).toBe(true);
+    expect(applyPending(api, T0)?.ok).toBe(true);
+    expect(m.get(cm.saveKey)).toBe(other);
+    m.set(oldSandbox, before);
+    expect(stageRestore(cm, oldSandbox, api, T0).ok).toBe(true);
+    expect(applyPending(api, T0)?.ok).toBe(true);
+    expect(JSON.parse(m.get(cm.saveKey)!)).toEqual({ ...career, sandbox: true });
+  });
+
+  it('identifies an older world from its original scout pool or played history without transferring edits into unidentified saves', () => {
+    const old = { ...career, worldSeed: undefined };
+    const academy = { candidates: [{ id: 'sc-ab3-4581' }, { id: 'sc-ab3-6802' }], scouts: [] };
+    const season = { season: 1, club: 'Everton', position: 8, points: 55, trophies: [] };
+    for (const [activeDetails, savedDetails, known] of [
+      [{ academy }, { academy }, true],
+      [{ history: [season] }, { history: [season] }, true],
+      [{ history: [season] }, { history: [{ ...season, points: 53 }] }, false],
+      [{}, {}, false],
+    ] as const) {
+      const archived = JSON.stringify({ ...old, ...savedDetails });
+      const { m, api } = store({ [cm.saveKey]: JSON.stringify({ ...old, ...activeDetails, sandbox: true, budget: 99 }), [backup]: archived });
+      expect(stageRestore(cm, backup, api, T0).ok).toBe(true);
+      expect(applyPending(api, T0)?.ok).toBe(true);
+      const playing = JSON.parse(m.get(cm.saveKey)!);
+      expect(playing.sandbox === true).toBe(known);
+      expect(playing.budget).toBe(old.budget);
+      expect(m.get(backup)).toBe(archived);
+    }
+  });
+});
+
 describe('staging a put back (Round 1219)', () => {
   it('writes one journal record and never touches the game\'s key or the backup', () => {
     const { m, s, api } = store({ [gym.saveKey]: B, [bk(gym.saveKey, '2026-10-04T09-00-00')]: A });

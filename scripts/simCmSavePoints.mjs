@@ -47,7 +47,7 @@
  * changes is in the file first, changes a copy only, and must turn its
  * section red: unpacked (1), lossy (1), noindexback (2), noreadback (2),
  * nosum (2), noaside (3), evict (4), orphan (5), blocked (6), nocredit (6),
- * unguarded (7), noclear (7), pointless (8).
+ * unguarded (7), unguardedactivity (7), skipreview (7), noclear (7), pointless (8).
  *
  * MEASURED (section 1, GitHub runners, runs r1513-f and r1513-fx3; the
  * careers are seeded and their lengths repeat exactly, the points move by a
@@ -126,6 +126,10 @@ const CONTROLS = {
   unguarded: { file: 'src/hooks/useClubManager.ts', section: 7,
     from: 'return careerPostsScore(s) && seasonPosts(activeSlot(), s.season);',
     to: 'return careerPostsScore(s);' },
+  unguardedactivity: { file: 'src/hooks/useClubManager.ts', section: 7,
+    from: 'if (postsScore(run.state)) recordActivity', to: 'if (true) recordActivity' },
+  skipreview: { file: 'src/hooks/useClubManager.ts', section: 7,
+    from: 'settleSeason(career, run.state);', to: 'setCareer(run.state);' },
   noclear: { file: 'src/hooks/useClubManager.ts', section: 7,
     from: '    /* Round 1513: the career\'s save points and its score record go with it. */\n    clearSlotPoints(slot);\n',
     to: '' },
@@ -505,13 +509,27 @@ console.log('\n7. the hook, read as code');
   if (!wrapper || !wrapper.includes('careerPostsScore(s)') || !wrapper.includes('seasonPosts(activeSlot(), s.season)')) fail(`the wrapper does not ask both the engine and the record: ${wrapper}`);
   const credit = between('function creditSeason(s: CareerState): void {', '}');
   if (!credit || !credit.includes('noteSeasonCredited(activeSlot(), s.season)')) fail('creditSeason does not note the season');
-  let scored = 0, credited = 0;
-  for (const m of hook.matchAll(/if \(postsScore\(([\w.]+)\)\) recordCompletion\('\/club-manager', /g)) {
+  let scored = 0, credited = 0, activities = 0;
+  for (const m of hook.matchAll(/record(Completion|Activity)\('\/club-manager',\s*/g)) {
+    const guard = /if\s*\(postsScore\(([\w.]+)\)\)\s*$/.exec(hook.slice(0, m.index));
+    if (!guard) { fail(`a scored ${m[1]} call bypasses postsScore`); continue; }
+    if (m[1] === 'Activity') { activities += 1; continue; }
     scored += 1;
     const after = hook.slice(m.index, m.index + 260);
-    if (after.includes(`creditSeason(${m[1]});`)) credited += 1; else fail(`a scored completion on ${m[1]} is not followed by creditSeason(${m[1]})`);
+    if (after.includes(`creditSeason(${guard[1]});`)) credited += 1; else fail(`a scored completion on ${guard[1]} is not followed by creditSeason(${guard[1]})`);
   }
-  if (scored < 4) fail(`only ${scored} scored completions found (four expected)`);
+  // A played finish, a fast-forward and Continue share the season review. The sack records its own completion.
+  const paths = [
+    ['runEntry', 'settleSeason(career, res.state);', "recordActivity('/club-manager',"],
+    ['simToWeek', 'settleSeason(career, run.state);', "recordActivity('/club-manager',"],
+    ['continueFromReport', 'settleSeason(career, career);', "recordCompletion('/club-manager',"],
+    ['settleSeason', "recordCompletion('/club-manager',"],
+    ['secondHalf', "recordActivity('/club-manager',"],
+  ];
+  for (const [name, ...calls] of paths) {
+    const body = between(`const ${name} = useCallback(`, '}, [');
+    for (const call of calls) if (!body?.includes(call)) fail(`${name} is missing ${call}`);
+  }
   const slotsCleared = [
     ['removeSlot', between('const removeSlot = useCallback(', '}, ['), 'clearSlotPoints(slot)'],
     ['newInSlot', between('const newInSlot = useCallback(', '}, ['), 'clearSlotPoints(slot)'],
@@ -519,7 +537,7 @@ console.log('\n7. the hook, read as code');
     ['confirmCustomClub', between('const confirmCustomClub = useCallback(', '}, ['), 'clearSlotPoints(activeSlot())'],
   ];
   for (const [name, body, call] of slotsCleared) if (!body || !body.includes(call)) fail(`${name} does not call ${call}`);
-  console.log(`   ${scored} scored completions, ${credited} credited; slot clears in ${slotsCleared.filter(([, b, c]) => b && b.includes(c)).length} of 4`);
+  console.log(`   ${scored} scored completions, ${credited} credited, ${activities} guarded activity calls; slot clears in ${slotsCleared.filter(([, b, c]) => b && b.includes(c)).length} of 4`);
 }
 
 /* ---------- 8. a career that never makes a point ---------- */

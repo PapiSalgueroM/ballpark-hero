@@ -185,6 +185,31 @@ describe('Club Manager: one of him', () => {
 });
 
 describe('Club Manager: the save', () => {
+  it('keeps an ordinary refused write pending through app-managed reload checks until the exact career is saved', async () => {
+    const { hasPendingSaves, settlePendingSaves } = await import('@/lib/safeStorage');
+    await booted();
+    const before = localStorage.getItem(KEY);
+    const set = Storage.prototype.setItem;
+    const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === KEY) throw new DOMException('Storage limit', 'QuotaExceededError');
+      return set.call(this, key, value);
+    });
+    try {
+      act(() => api.setTraining({ intensity: 'hard', focus: 'fitness' }));
+      expect(api.saveFailed).toBe(true);
+      expect(localStorage.getItem(KEY)).toBe(before);
+      expect(hasPendingSaves()).toBe(true);
+      act(() => { expect(settlePendingSaves()).toBe(false); });
+      expect(localStorage.getItem(KEY)).toBe(before);
+      refuse.mockRestore();
+      act(() => { expect(settlePendingSaves()).toBe(true); });
+      expect(api.saveFailed).toBe(false);
+      expect(hasPendingSaves()).toBe(false);
+      expect(disk().training).toEqual(api.career.training);
+      expect(disk().week).toBe(JSON.parse(before!).week);
+    } finally { refuse.mockRestore(); }
+  });
+
   it('every transition is on disk, and a reload loses nothing', async () => {
     await booted();
     const steps: [string, () => void][] = [

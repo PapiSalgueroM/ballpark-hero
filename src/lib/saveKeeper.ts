@@ -1,11 +1,12 @@
 import { CONTINUE_SAVES, SOCCER_CAREER_SAVE, continueSaveEntries, type ContinueSave, type SavePath } from '@/data/continueSaves';
 import {
-  BACKUPS_KEPT, BROKEN_SAVE_MARK, backupKeysOf, browserStorage, copyAside, dismissBackup, routeSaveEntry, type ListableStorage,
+  BACKUPS_KEPT, BROKEN_SAVE_MARK, backupKeysOf, browserStorage, copyAside, dismissBackup, routeSaveEntry, slotMarks, type ListableStorage,
 } from '@/lib/brokenSaveRecovery';
 import { getStorageTrouble, settlePendingSaves } from '@/lib/safeStorage';
-import { SAVE_KEY as CLUB_MANAGER_SAVE_KEY } from '@/lib/clubManagerSaveKeys';
+import { SAVE_KEY as CLUB_MANAGER_SAVE_KEY, readableClubManagerSave } from '@/lib/clubManagerSaveKeys';
 import { restoreParkedCareer } from '@/lib/clubManagerParkedSave';
 import { createSaveFence } from '@/lib/saveFence';
+import type { CareerState } from '@/lib/clubManager';
 
 /**
  * Round 1219: a put back that survives, and a copy before a game refuses or
@@ -253,11 +254,37 @@ function tidy(entry: ContinueSave, storage: ListableStorage, made: string | null
   return dropped;
 }
 
-/**
- * Applies the staged put back, if one is waiting. Called before React mounts
- * (runSaveKeeper), so no game is in memory. Returns what happened, or null
- * when nothing was staged. See the header for what it promises. Never throws.
- */
+function managerBackupToPlay(entry: ContinueSave, storage: ListableStorage, active: string | null, raw: string) {
+  const read = (text: string | null): CareerState | null => {
+    try {
+      const parsed: unknown = text ? JSON.parse(text) : null;
+      return readableClubManagerSave(parsed, true) ? parsed as CareerState : null;
+    } catch { return null; }
+  };
+  const saved = read(raw);
+  if (!saved || saved.sandbox === true) return raw;
+  const sameSandbox = (text: string | null) => {
+    const c = read(text);
+    if (c?.sandbox !== true || c.startYear !== saved.startYear
+      || (c.eraId ?? 'now') !== (saved.eraId ?? 'now')) return false;
+    if (Number.isSafeInteger(saved.worldSeed)) return c.worldSeed === saved.worldSeed;
+    if (c.worldSeed !== undefined || saved.worldSeed !== undefined) return false;
+    // Legacy worlds can share a completed season or members of their originally generated scout pool.
+    const scoutIds = (s: CareerState) => [s.academy?.candidates, s.academy?.scouts].flatMap(group => Array.isArray(group)
+      ? group.map(scout => scout?.id).filter(id => typeof id === 'string' && /^sc-[a-z0-9]+-\d+$/.test(id)) : []);
+    const scouts = new Set(scoutIds(c));
+    return new Set(scoutIds(saved).filter(id => scouts.has(id))).size >= 2 || (Array.isArray(c.history) && Array.isArray(saved.history)
+      && saved.history.some(season => Number.isSafeInteger(season?.season)
+        && typeof season.club === 'string' && Number.isSafeInteger(season.position)
+        && c.history.some(played => JSON.stringify(played) === JSON.stringify(season))));
+  };
+  const [slot, marks] = slotMarks(entry, storage);
+  const known = sameSandbox(active) || backupKeysOf(entry, storage).some(key =>
+    (!marks[key] || marks[key] === slot) && sameSandbox(storage.getItem(key)));
+  return known ? JSON.stringify({ ...saved, sandbox: true }) : raw;
+}
+
+/** Applies a staged restore before React mounts, when no game is in memory. */
 export function applyPending(storage: ListableStorage | null, now: Date = new Date()): KeeperOutcome | null {
   if (!storage) return null;
   const staged = readStaged(storage);
@@ -274,9 +301,12 @@ export function applyPending(storage: ListableStorage | null, now: Date = new Da
   const isStaged = (t: string): boolean => t.length === rec.len && sumOf(t) === rec.sum;
   let cur: string | null;
   let incoming: string | null;
+  let replacement: string | null;
   try {
     cur = storage.getItem(entry.saveKey);
     incoming = storage.getItem(rec.backupKey);
+    replacement = entry.saveKey === CLUB_MANAGER_SAVE_KEY && incoming !== null && isStaged(incoming)
+      ? managerBackupToPlay(entry, storage, cur, incoming) : incoming;
   } catch {
     /* A store that stopped answering: nothing is removed on a read failure. */
     return { path: entry.path, ok: false, why: 'blocked' };
@@ -284,13 +314,15 @@ export function applyPending(storage: ListableStorage | null, now: Date = new Da
   /* Already done, answered from the journal alone: a crash after the write.
      Asked BEFORE the journal's age, or a load that comes back late would say
      the save was not put back while the key holds it. */
-  if (cur !== null && isStaged(cur)) {
-    const dropped = tidy(entry, storage, null, cur);
+  const protectedBackup = replacement !== incoming;
+  if (cur !== null && (protectedBackup ? cur === replacement : isStaged(cur))) {
+    if (protectedBackup && !fromCopy) dismissBackup(entry, rec.backupKey, storage);
+    const dropped = tidy(entry, storage, null, incoming ?? cur);
     return done(true, dropped ? { dropped } : {});
   }
   const age = now.getTime() - rec.at;
   if (age > STAGED_FOR_MS || age < -CLOCK_SLACK_MS) return done(false, { why: 'stale' });
-  if (incoming === null || !isStaged(incoming)) return done(false, { why: 'gone' });
+  if (incoming === null || replacement === null || !isStaged(incoming)) return done(false, { why: 'gone' });
 
   let made: string | null = null;
   let kept = false;
@@ -315,16 +347,16 @@ export function applyPending(storage: ListableStorage | null, now: Date = new Da
       const wrote = claim.write(entry.saveKey, () => {
         moved = storage.getItem(entry.saveKey) !== cur;
         if (moved) return false;
-        storage.setItem(entry.saveKey, incoming);
+        storage.setItem(entry.saveKey, replacement);
         return true;
       }, true);
       if (moved) return done(false, { why: 'moved' });
       if (wrote !== 'written') throw new Error('put back could not claim the career');
     } else {
-      storage.setItem(entry.saveKey, incoming);
+      storage.setItem(entry.saveKey, replacement);
     }
     // A lost readback must not rewind a generation if the replacement landed.
-    if (storage.getItem(entry.saveKey) !== incoming) throw new Error('put back did not read back');
+    if (storage.getItem(entry.saveKey) !== replacement) throw new Error('put back did not read back');
   } catch {
     /* A write that throws leaves the old save at the key. Only when it is
        really still there is the copy just made taken back out. */
@@ -335,6 +367,7 @@ export function applyPending(storage: ListableStorage | null, now: Date = new Da
     }
     return done(false, { why: 'no-room' });
   }
+  if (protectedBackup && !fromCopy) dismissBackup(entry, rec.backupKey, storage);
   const dropped = tidy(entry, storage, made, incoming);
   return done(true, dropped ? { kept, dropped } : { kept });
 }
