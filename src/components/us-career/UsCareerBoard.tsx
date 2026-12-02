@@ -1,5 +1,6 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { RotationCampContext } from './RotationCampContext';
 import { toast } from 'sonner';
 import { Crown, Dumbbell, RotateCcw, Sparkles } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
@@ -163,6 +164,9 @@ export interface UsCareerStart {
 }
 
 export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: { sport: UsCareerSport; entry?: UsCareerStart; inSeasonRating?: boolean }) {
+  const rotation = useContext(RotationCampContext);
+  const [campOpen, setCampOpen] = useState(false);
+  const pendingCampSave = useRef<CareerState | null>(null);
   const pendingSave = useRef<{ key: string; value: string | null } | null>(null);
   const savedBytes = useRef<string | null>(null);
   const unconfirmedWrite = useRef<{ key: string; value: string | null } | null>(null);
@@ -583,6 +587,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   }, []);
 
   const refuseMovedSave = useCallback(() => {
+    pendingCampSave.current = null;
     saveOwnerLost.current = true;
     pendingSave.current = null;
     unconfirmedWrite.current = null;
@@ -609,6 +614,10 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
         if (localStorage.getItem(pending.key) !== pending.value) throw new Error('career save did not read back');
       }
       savedBytes.current = pending.value;
+      if (pendingCampSave.current) {
+        setCareer(pendingCampSave.current);
+        pendingCampSave.current = null;
+      }
       unconfirmedWrite.current = null;
       pendingSave.current = null;
       setSaveFailure(null);
@@ -813,6 +822,8 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
 
   const playSeason = () => {
     playedRef.current = null;
+    if (pendingCampSave.current || (career && teamQuality != null && rotation?.held(career)
+      && !rotation.view(career, teamQuality)?.roleAfter)) return;
     if (!career || teamQuality == null || practiceOpen || tradeSaveMoved || teamPlanSaveChanged(false) || careerSaveMoved(true)) return;
     /* Round 195: a played season counts as playing TODAY, the Round 159
        soccer rule reaching the American careers. Unscored on purpose: the
@@ -883,7 +894,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     }
 
     /* Round 182: every season starts with a camp, and camps have losers. */
-    const campNote = sport.campBattle(c, teamQuality, Math.random);
+    const campNote = rotation?.held(c) ? rotation.annual(c, teamQuality, Math.random) : sport.campBattle(c, teamQuality, Math.random);
     const programmePreparation = prepareUsCareerProgramme(c, sport.slug);
     const { line, notes } = sport.simSeason(c, teamQuality, Math.random, inSeasonRating, programmePreparation);
     playedRef.current = c;
@@ -1321,6 +1332,8 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
 
   const reset = () => {
     if (careerSaveMoved(true)) return;
+    pendingCampSave.current = null;
+    setCampOpen(false);
     setMarketTalk(null);
     extDeclinedRef.current = false;
     setCreatorReturnRefused(false);
@@ -1418,10 +1431,42 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   /* The wall's "did not keep" line: this career's write was refused (or its save was, which holds the plaque
      back). Not while the rules load, and not for a plaque never built (a key past the bound refuses nothing). */
   const hallRefused = hallWallKeyNow !== null && !hallKept && (wallRefused === hallWallKeyNow || !!saveFailure);
+  const camp = career && teamQuality != null && rotation?.held(career) ? rotation.view(career, teamQuality) : null;
+  const campHeld = !!career && !!rotation?.held(career);
+  const campReady = !!rotation && !!career && phase === 'season' && teamQuality != null && !practiceOpen
+    && (!marketTalk || (marketTalk.kind === 'extension' && marketTalk.declined))
+    && (!extensionDue(career) || extDeclinedRef.current) && rotation.available(career, teamQuality);
+  const campBytes = savedBytes.current;
+  const withCampSave = (action: () => void) => {
+    const commit = () => {
+      if (campBytes !== savedBytes.current || pendingSave.current || careerSaveMoved(true)) return;
+      action();
+    };
+    if (navigator.locks) void navigator.locks.request(sport.saveKey, commit).catch(() => {
+      toast.error('Camp could not take the save lock. Try again.');
+    });
+    else commit();
+  };
+  const closeCamp = () => {
+    setCampOpen(false);
+    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[data-rotation-camp-open]')?.focus({ preventScroll: true }));
+  };
   const withSaveStatus = (content: ReactNode) => <div ref={boardTop}>
     {saveFailure && <UsCareerSaveNotice operation={saveFailure} onRetry={retrySave} />}
     {startOver && <UsCareerStartOver sport={sport.label} onConfirm={reset} hallCard={hallOnRestart} hallKept={hallKept} />}
     {content}
+    {campOpen && rotation && career && phase === 'season' && teamQuality != null && <rotation.Panel view={camp}
+      year={career.year} position={career.pos} disabled={!!saveFailure || tradeSaveMoved} onBack={closeCamp} onRetry={saveFailure ? retrySave : undefined}
+      onPlay={() => withCampSave(() => { setCampOpen(false); playSeason(); })}
+      onAction={action => withCampSave(() => {
+        const next: CareerState = structuredClone(career);
+        const changed = action.kind === 'open' ? campReady && rotation.open(next, teamQuality, Math.random)
+          : action.kind === 'choose' ? rotation.choose(next, teamQuality, action.index, action.id) : rotation.finish(next, teamQuality);
+        if (changed) {
+          pendingCampSave.current = next;
+          persist(next, 'season', teamQuality);
+        }
+      })} />}
   </div>;
 
   if (writeMoved) return <SaveMovedNotice message="This career changed in another tab. Reload to continue." />;
@@ -1621,7 +1666,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
 
   if ((phase === 'retired' && retiredReview) || (phase !== 'retired' && phase !== 'coach' && phase !== 'freeagency' && panel === 'log')) {
     return withSaveStatus(<Suspense fallback={<p role="status">Loading season review...</p>}>
-      <CareerSeasonReview career={career} sport={sport} backLabel={phase === 'retired' ? 'Back to retirement' : 'Back to career'} onBack={() => {
+      <CareerSeasonReview career={career} sport={sport} campReview={rotation?.review} backLabel={phase === 'retired' ? 'Back to retirement' : 'Back to career'} onBack={() => {
         reviewReturn.current = phase === 'retired' ? 'retired' : 'log';
         if (phase === 'retired') setRetiredReview(false);
         else setPanel('none');
@@ -1961,6 +2006,17 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   const restPlan = sport.restPlan;
 
   /* ------------------------------ season hub ------------------------------ */
+  if (phase === 'season' && campHeld) return withSaveStatus(
+    <section className="space-y-2 rounded-xl border border-border bg-card p-3">
+      <h2 className="font-bold">Rotation camp · {career.year}</h2>
+      {camp ? <>
+        <p className="text-sm">{career.name} · {career.pos}. {camp.status === 'playing' ? `${camp.index} of 4 possessions recorded.` : 'Your camp decision is ready for the season.'}</p>
+        <button type="button" data-rotation-camp-open="" className="min-h-11 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground" onClick={() => setCampOpen(true)}>
+          {camp.status === 'playing' ? 'Resume rotation camp' : 'View camp decision'}
+        </button>
+      </> : <p role="alert" className="text-sm">This saved camp could not be read. Your career is preserved in this browser.</p>}
+    </section>
+  );
   return withSaveStatus(
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
@@ -2095,6 +2151,10 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
             <Dumbbell className="h-4 w-4" /> Play the {career.year} season
           </button>
           <UsSeasonCentreEntry sport={sport} career={career} busy={practiceOpen || tradeSaveMoved} onPlay={playSeason} played={() => playedRef.current} />
+          {campReady && <button type="button" data-rotation-camp-open="" disabled={!!saveFailure || tradeSaveMoved}
+            className="mt-2 min-h-11 w-full rounded-xl border border-border px-3 text-sm font-bold hover:border-primary" onClick={() => setCampOpen(true)}>
+            Play rotation camp
+          </button>}
           <p className="mt-2 text-xs text-muted-foreground">
             Career so far: {sport.careerSoFar(career)}
           </p>

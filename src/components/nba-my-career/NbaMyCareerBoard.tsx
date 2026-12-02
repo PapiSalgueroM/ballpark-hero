@@ -7,7 +7,12 @@
    data still reaches every route through the coach career
    (usCareerToCoach.ts), as it did before Round 900. */
 import UsCareerBoard, { type UsCareerStart } from '@/components/us-career/UsCareerBoard';
+import { RotationCampContext } from '@/components/us-career/RotationCampContext';
 import { NBA_CAREER_SPORT } from '@/lib/nbaCareerSport';
+import { NBA_ROTATION_CAMP, readNbaRotationCampReceipt } from '@/lib/nbaRotationCamp';
+import { nbaSeasonCampBattle } from '@/lib/nbaMyCareer';
+import { NbaRotationCamp, RotationCampReceipt } from './NbaRotationCamp';
+import type { UsCareerSeason } from '@/lib/usCareerSport';
 /* Round 1048: the host owns the Season Center's overlay, because the board
    shows only the season curtain once a season is played. */
 import { UsSeasonCentreHost } from '@/components/us-career/season/UsSeasonCentreHost';
@@ -17,6 +22,16 @@ import { UsSeasonCentreHost } from '@/components/us-career/season/UsSeasonCentre
    disagree about the same pick. The NBA drafts 30 in round one. */
 export const FIRST_ROUND_END = NBA_CAREER_SPORT.firstRoundEnd;
 
+const rotation = {
+  ...NBA_ROTATION_CAMP,
+  Panel: NbaRotationCamp,
+  annual: nbaSeasonCampBattle,
+  review(line: UsCareerSeason) {
+    const view = readNbaRotationCampReceipt(line);
+    return view ? <RotationCampReceipt view={view} season /> : null;
+  },
+};
+
 export default function NbaMyCareerBoard({ entry }: { entry?: UsCareerStart } = {}) {
-  return <UsSeasonCentreHost sport={NBA_CAREER_SPORT}><UsCareerBoard sport={NBA_CAREER_SPORT} entry={entry} inSeasonRating /></UsSeasonCentreHost>;
+  return <RotationCampContext.Provider value={rotation}><UsSeasonCentreHost sport={NBA_CAREER_SPORT}><UsCareerBoard sport={NBA_CAREER_SPORT} entry={entry} inSeasonRating /></UsSeasonCentreHost></RotationCampContext.Provider>;
 }

@@ -10,8 +10,8 @@ export function usePublicAdEligibility(mediaQuery: string, onPublicVisit?: () =>
   const publicAddress = isPublicAdAddress(path, search, hash);
   const address = path + search;
   const [allowedAddress, setAllowedAddress] = useState<string | null>(null);
-  const home = useRef({ hadSlot: false, retired: false });
-  useLayoutEffect(() => { home.current = { hadSlot: false, retired: false }; }, [path]);
+  const visit = useRef({ hadSlot: false, retired: false });
+  useLayoutEffect(() => { visit.current = { hadSlot: false, retired: false }; }, [path]);
 
   useLayoutEffect(() => {
     if (!publicAddress) {
@@ -19,27 +19,30 @@ export function usePublicAdEligibility(mediaQuery: string, onPublicVisit?: () =>
       return;
     }
     const media = window.matchMedia(mediaQuery);
-    let watchHomeSlot = false;
-    const rememberHomeSlot = () => {
-      if (watchHomeSlot && document.querySelector('[data-dukb-manual-ad]')) {
-        home.current.hadSlot = true;
-        watchHomeSlot = false;
+    const retireOn = path === '/' ? '[data-home-search-active]' :
+      path === '/nba-my-career' && onPublicVisit ? '[data-rotation-camp-dialog]' : null;
+    const slotSelector = path === '/nba-my-career' ? '[data-dukb-manual-ad="public-footer"]' : '[data-dukb-manual-ad]';
+    let watchSlot = false;
+    const rememberSlot = () => {
+      if (watchSlot && document.querySelector(slotSelector)) {
+        visit.current.hadSlot = true;
+        watchSlot = false;
       }
     };
     const check = () => {
       const advertising = canRequestGoogleAds();
-      watchHomeSlot = path === '/' && advertising && !home.current.hadSlot;
-      rememberHomeSlot();
-      if (path === '/' && home.current.hadSlot && document.querySelector('[data-home-search-active]')) home.current.retired = true;
-      if (onPublicVisit && !home.current.retired && isPublicAdContent()) onPublicVisit();
-      const allowed = !home.current.retired && advertising && isPublicAdDocument();
+      watchSlot = !!retireOn && advertising && !visit.current.hadSlot;
+      rememberSlot();
+      if (retireOn && visit.current.hadSlot && document.querySelector(retireOn)) visit.current.retired = true;
+      if (onPublicVisit && !visit.current.retired && isPublicAdContent()) onPublicVisit();
+      const allowed = !visit.current.retired && advertising && isPublicAdDocument();
       setAllowedAddress(allowed && media.matches ? address : null);
     };
     const head = new MutationObserver(check);
     head.observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ['href', 'content', 'name', 'rel'] });
     const screen = new MutationObserver(records => {
       // Preserve the first allocation even if the publisher later reports it unfilled.
-      rememberHomeSlot();
+      rememberSlot();
       for (const record of records) {
         if (record.type === 'attributes' || [...record.addedNodes, ...record.removedNodes].some(node =>
           node instanceof Element && (node.matches(AD_SCREEN_MARKERS) || node.querySelector(AD_SCREEN_MARKERS)))) {

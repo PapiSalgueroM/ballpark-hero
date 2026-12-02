@@ -248,6 +248,7 @@ export const NBA_MY_CAREER_CONTENT: GameContentMap = {
       },
     ],
     faqs: [
+      { q: "Can I play for a spot in the starting five?", a: "In a close modern preseason contest, you can play four possessions for your rotation spot. Read where the defenders are and choose what your player does next. Three or four good reads earn a starting spot. Zero or one puts you in the second unit. Two leave the ordinary camp result in place. You can leave and resume between possessions. Your rotation spot feeds into the minutes and numbers on your season card." },
       { q: "Can I play as a real NBA star?", a: "No, your player is fictional by design. The teams around you are real, 30 of them today and 29 in the throwback, but the career is yours to invent." },
       { q: "Can I start in a different era?", a: "Yes. The create screen has a 2003-04 throwback: the 29 team league with the Seattle SuperSonics, the New Jersey Nets and the New Orleans Hornets, and no Charlotte franchise yet. An era career never meets a team that did not exist then." },
       { q: "How does free agency work?", a: "An expired deal opens a window of real offers: your team's re-sign number plus named suitors, each with its own salary, years and roster quality. You can push any offer for more once. A weak case can get an offer pulled, but your own team never walks, so there is always a deal to sign." },

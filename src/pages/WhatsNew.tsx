@@ -27,6 +27,7 @@ const WhatsNew = () => {
         <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">December 2, 2026</h2>
           <ul className="list-disc pl-5 space-y-2">
+            <li>Play for a rotation spot in <Link to="/nba-my-career" className="text-primary hover:underline">NBA My Career</Link>. Read the defense on four preseason possessions. Win a close contest and your player can enter the season as a starter. Your season log keeps the plays that decided it.</li>
             <li>Agree relegation terms in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. A senior player can take a lower wage if you go down in exchange for a fixed-price exit that summer. The contracts desk shows both figures before you sign.</li>
             <li>Defend the break in <Link to="/soccer-career" className="text-primary hover:underline">Soccer Career</Link>. Start a played league season as a keeper or defender, read the runner and decide who to cover. A stop can save a point or win the match.</li>
             <li>Play Lineup Links in <Link to="/connections" className="text-primary hover:underline">Soccer Connections</Link>. Each clue gives you two matches. Find four players who started both, then open the lineups to check your answer.</li>

@@ -1,3 +1,13 @@
+### December 2, 2026. NBA My Career rotation camp
+
+Rotation camp gives each of the five basketball positions four optional possessions before the regular season. Read the ball and players on the half court, pick a spot and commit. A player within four rating points of the incumbent can win the starting job with three good reads. Two leave the decision to the usual camp battle. One or fewer put the player on the bench. A larger gap follows the original rules. Camp records progress after each committed decision, and its result follows the player into the season review. Going straight to the season preserves the original simulation.
+
+Matched point guards played 80 games and recorded 480 or 288 points at 23.0 or 14.0 minutes per game after winning or losing camp. Matched centers finished with 608 or 360 points at 24.0 or 14.6 minutes. Independent comparisons matched the predecessor across 172 ordinary seasons in four sports and 232 saved action frames. All 24 basketball cues kept the ball, players and three 44 px targets legible across four widths. Two browsers trying to record opposite moves on the same save committed a single choice.
+
+A wide-screen test found both filled rails showing through the camp backdrop. On the corrected local entry `index-2IV_jS8b.js`, all 24 ad profiles passed across five widths. The two wide rails disappeared when rules opened, stayed absent through the court and receipt, and returned on a fresh eligible visit. A phone footer already shown stayed retired for that visit. An untouched footer first requested when approached after camp closed. All 46 public-placement unit checks passed. Ad and analytics requests in the browser checks used local intercepts.
+
+Google Search Console reports the NBA page indexed with its own canonical and one valid breadcrumb. The reported successful smartphone crawl was September 9 at 3:37 a.m., before rotation camp. The sitemap field in that inspection showed a temporary processing error.
+
 ### December 2, 2026. Club Manager relegation terms and transfer deadlines
 
 Lovable published revision `29207874c` in deployment `bedd62f8-23e6-4cb3-afb6-9797d19454c0`. The 35 priority URLs served `index-bfLLxew6.js`, SHA256 `d85b0ee8a339a1a3464e32776491a4fa877150695d43b0af3e5ccc394b859190`. The 54 traced chunks, contracts guide, What's New, authorized ads.txt seller and 176 raw sitemap URLs passed. IndexNow accepted Club Manager and What's New. [Contracts](https://github.com/PapiSalgueroM/ballpark-hero/pull/1186) [Calendar fix](https://github.com/PapiSalgueroM/ballpark-hero/pull/1188)

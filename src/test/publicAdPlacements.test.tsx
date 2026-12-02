@@ -234,6 +234,42 @@ it.each(['filled', 'unfilled', 'consent during search'])('keeps Home search from
   expect(tags()).toHaveLength(1);
 });
 
+it.each(['filled', 'unfilled'])('holds the NBA camp footer and preserves its %s auction on repeated visits to the court', async status => {
+  history.replaceState({}, '', '/nba-my-career');
+  const canonical = publicAdCanonical();
+  const dialog = document.createElement('section');
+  dialog.dataset.rotationCampDialog = '';
+  document.body.append(dialog);
+  render(<BrowserRouter><PublicFooterAd /></BrowserRouter>);
+  expect(slot()).toBeNull();
+  expect(tags()).toHaveLength(0);
+  await act(async () => { dialog.remove(); });
+  await waitFor(() => expect(slot()).toBeInTheDocument());
+  act(() => { tags()[0].dispatchEvent(new Event('load')); });
+  await act(async () => { slot()!.setAttribute('data-ad-status', status); });
+  expect(window.adsbygoogle).toHaveLength(1);
+  for (let i = 0; i < 2; i++) {
+    await act(async () => { document.body.append(dialog); });
+    expect(slot()).toBeNull();
+    await act(async () => { dialog.remove(); });
+    expect(slot()).toBeNull();
+    expect(window.adsbygoogle).toHaveLength(1);
+  }
+  await act(async () => {
+    history.pushState({}, '', '/pro-football');
+    canonical.href = 'https://douknowball.com/pro-football';
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await act(async () => {
+    history.pushState({}, '', '/nba-my-career');
+    canonical.href = 'https://douknowball.com/nba-my-career';
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await waitFor(() => expect(slot()).toBeInTheDocument());
+  expect(window.adsbygoogle).toHaveLength(2);
+  expect(tags()).toHaveLength(1);
+});
+
 it.each(['/soccer', '/pro-football', '/pro-basketball'])('requests one end unit on approach to the editorial on %s', async path => {
   history.replaceState({}, '', path);
   publicAdCanonical();
