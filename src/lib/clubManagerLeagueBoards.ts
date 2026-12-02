@@ -111,7 +111,7 @@ interface Ranked { name: string; club: string; pos: Position; goals: number; ass
 const text = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Recorded rivals and managed stints; non-goal boards keep their existing name exclusion. */
-function ranked(input: BoardInput, includeRecordedRivals = false): Ranked[] {
+export function recordedLeaguePlayers(input: BoardInput, includeRecordedRivals = false): Ranked[] {
   const { book } = input;
   const myNames = new Set(input.mine.map(p => p.name));
   const placeOf = new Map(input.clubs.map(c => [c.club, c.place]));
@@ -139,7 +139,7 @@ function ranked(input: BoardInput, includeRecordedRivals = false): Ranked[] {
 /** A board's whole order. Goals: goals, then assists, then name, then club. Assists: assists, then goals,
  *  name, club. Clean sheets (keepers only): clean sheets, then the club higher in the table, then name. */
 function ordered(input: BoardInput, kind: BoardKind, includeGoallessSquad = false): Ranked[] {
-  const men = ranked(input, kind === 'goals');
+  const men = recordedLeaguePlayers(input, kind === 'goals');
   if (kind === 'sheets') {
     return men.filter(m => m.pos === 'GK' && m.sheets > 0)
       .sort((a, b) => b.sheets - a.sheets || a.place - b.place || text(a.name, b.name) || text(a.club, b.club) || text(a.pos, b.pos));
@@ -217,7 +217,7 @@ export const TEAMS_KEPT = 5;
  * A man is picked once. A line that cannot be filled means no team that season: never padded.
  */
 export function teamOfSeason(input: BoardInput): TeamMan[] | null {
-  const men = ranked(input);
+  const men = recordedLeaguePlayers(input);
   const myIds = new Map(input.mine.map(p => [p.name, p]));
   const managedLine = (m: Ranked) => m.departed ?? (m.mine ? myIds.get(m.name) : undefined);
   const pool = men.filter(m => (!m.mine && !m.departed) || (managedLine(m)?.apps ?? 0) > 0)

@@ -281,7 +281,7 @@ describe('the season review', () => {
     expect(shortlist.querySelector('summary')?.textContent).toContain('Ballon d\'Or shortlist (10)');
     expect(shortlist.querySelectorAll('li')).toHaveLength(10);
     expect(shortlist.querySelector('li')?.textContent).toContain(summary.ballonDor!.name);
-    expect(shortlist.textContent).toContain('Game ratings help choose contenders where individual stats are missing');
+    expect(shortlist.textContent).toContain('Goals, assists and personal clean sheets earn points');
     const past = draw(state, 'past');
     expect(past.q('[data-cm-ballon-dor-shortlist]')?.textContent).toBe(shortlist.textContent);
     const club = a.container.querySelector('[data-cm-club-season-award]')!;

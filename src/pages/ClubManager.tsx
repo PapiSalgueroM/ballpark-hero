@@ -1100,7 +1100,8 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                 })(),
                 sub: (() => {
                   const o = startOptionsOf(c);
-                  return o.nationJobs ? 'Currency, nation job, haggling' : 'International job off';
+                  if (c.sandbox) return 'Sandbox on · Unranked';
+                  return o.nationJobs ? 'Currency, haggling, sandbox' : 'International job off · Sandbox';
                 })(),
                 onClick: () => setHubPanel('options'),
               },
@@ -1322,6 +1323,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                   onStrictness={g.setStrictness}
                   onNoSack={g.turnOnNoSack}
                   onDifficulty={g.setDifficulty}
+                  onSandbox={g.applySandboxEdit}
                 /></ScreenLoading>
               )}
 

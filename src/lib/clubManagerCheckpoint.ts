@@ -137,7 +137,9 @@ export function restoreClubManagerCheckpoint(
     const generation = nextGeneration(target.generation);
     const entry = routeSaveEntry('/club-manager');
     if (generation === null || !entry) return 'failed';
-    const replacement = JSON.stringify({ ...JSON.parse(target.checkpoint.raw), restoredFromCheckpoint: true });
+    const sandbox = storedCareer(target.raw)?.sandbox === true;
+    const replacement = JSON.stringify({ ...JSON.parse(target.checkpoint.raw), restoredFromCheckpoint: true,
+      ...(sandbox ? { sandbox: true } : {}) });
     const [, marks] = slotMarks(entry, storage);
     let backup = backupKeysOf(entry, storage).find(key => marks[key] === target.slot && storage.getItem(key) === target.raw);
     if (!backup) {

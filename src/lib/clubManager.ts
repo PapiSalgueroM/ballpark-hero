@@ -76,7 +76,8 @@ import {
 /* Round 1601: the season archive, pure and import free. */
 import { archiveCareerSeason } from '@/lib/clubManagerCareerLines';
 /* Round 1311: the league book's pure reader (the boards). It imports the book module and one type, never this file. */
-import { TEAMS_KEPT, bookDecides, bookShare, isLeagueGoldenBootDecision, keepersOnRecord, leaders, leagueGoldenBoot, seasonAwards, type AwardMan, type BoardClub, type BoardDeparted, type BoardInput, type BoardMine, type LeagueGoldenBootDecision, type SeasonAwards } from '@/lib/clubManagerLeagueBoards';
+import { performanceBallonDor, ballonDorReason } from '@/lib/clubManagerBallonDor';
+import { TEAMS_KEPT, bookDecides, bookShare, isLeagueGoldenBootDecision, keepersOnRecord, leaders, recordedLeaguePlayers, leagueGoldenBoot, seasonAwards, type AwardMan, type BoardClub, type BoardDeparted, type BoardInput, type BoardMine, type LeagueGoldenBootDecision, type SeasonAwards } from '@/lib/clubManagerLeagueBoards';
 import { bornNear, compactWorldRoster, nearAges, plainCopy, recordWorldRosterTransfer, snapshotWorldRosterClub, worldRosterClub, worldRosterKey, worldRosterOwner, worldRosterView } from '@/lib/clubManagerWorldRoster';
 import type { WorldRosterContext, WorldRosterState } from '@/lib/clubManagerWorldRoster';
 import { buybackId, priceBuyback, readBuybackOptions, saleProceeds, type BuybackOption, type BuybackSaleTerms, type BuybackStatus } from '@/lib/clubManagerBuybacks';
@@ -799,7 +800,7 @@ function actualRosterTransferSource(state: CareerState, player: CMPlayer, from: 
   };
 }
 
-function recordActualRosterTransfer(state: CareerState, player: CMPlayer, from: string, to: string | null, kind: 'permanent' | 'release' | 'retire', pack = true): CareerState {
+export function recordActualRosterTransfer(state: CareerState, player: CMPlayer, from: string, to: string | null, kind: 'permanent' | 'release' | 'retire', pack = true): CareerState {
   if (player.relegationTerms && player.relegationTerms.club !== to && from !== to) {
     player = { ...player };
     delete player.relegationTerms;
@@ -1069,7 +1070,7 @@ function departedLeagueLines(state: CareerState): DepartedLeagueLine[] {
   return Array.isArray(state.departedLeagueLines) ? state.departedLeagueLines : [];
 }
 
-function recordLeagueDeparture(state: CareerState, player: CMPlayer): DepartedLeagueLine[] | undefined {
+export function recordLeagueDeparture(state: CareerState, player: CMPlayer): DepartedLeagueLine[] | undefined {
   const book = leagueBookOf(state);
   const line = leagueLineOf(player);
   const sheets = book ? mineSheets(book, player.id) : 0;
@@ -1424,7 +1425,9 @@ export interface BallonWatchLine {
 export type BallonDorEvidence =
   | { kind: 'played-ucl' | 'watched-ucl'; stage: 'winner' | 'finalist' | 'semi-finalist' }
   | { kind: 'league-winner'; league: string }
-  | { kind: 'league-goals'; goals: number; estimated?: true };
+  | { kind: 'league-goals'; goals: number; estimated?: true }
+  | { kind: 'league-performance'; goals: number; assists: number; sheets: number; from?: number }
+  | { kind: 'cup-goals'; competition: 'ucl' | 'uel' | 'cup'; goals: number };
 
 export interface BallonDorCandidate {
   name: string;
@@ -1469,44 +1472,14 @@ export interface LeagueCoachAward {
   mine?: true;
 }
 
-/**
- * The world's individual award conversation, era aware because every name
- * comes from the save's own projected rosters and simulated tables: the
- * boot race leaders, then the star of every league's current leaders.
- */
-export function ballonDorWatch(state: CareerState, limit = 5): BallonWatchLine[] {
-  const out: BallonWatchLine[] = [];
-  const seen = new Set<string>();
-  const push = (name: string, club: string, note: string, gen?: boolean, mine?: boolean): void => {
-    if (!name || seen.has(name) || out.length >= limit) return;
-    seen.add(name);
-    out.push({ name, club, note, gen: gen || undefined, mine: mine || undefined });
-  };
-  for (const e of goldenBootTable(state, 3)) {
-    if (e.goals > 0) push(e.name, e.club, `${e.goals} league goals`, e.gen, e.mine);
-  }
-  const leaders: { club: string; league: string }[] = [];
-  const myTable = sortedLeagueTable(state);
-  if (myTable.length && myTable[0].w + myTable[0].d + myTable[0].l > 0) {
-    leaders.push({ club: myTable[0].club, league: careerLeagueOf(state).name });
-  }
-  for (const [id, w] of Object.entries(state.world ?? {})) {
-    if (!w || w.round <= 0) continue;
-    const top = sortedWorldTable(state, id, w.table)[0];
-    const lg = REAL_LEAGUES.find(l => l.id === id);
-    if (top && lg) leaders.push({ club: top.club, league: lg.name });
-  }
-  for (const l of leaders) {
-    if (out.length >= limit) break;
-    if (l.club === state.clubName) {
-      const best = [...state.squad].sort((a, b) => b.rating - a.rating)[0];
-      if (best) push(best.name, l.club, `carrying the ${l.league} leaders`, best.generated, true);
-    } else {
-      const star = [...oppRosterFor(state, l.club)].sort((a, b) => b.r - a.r)[0];
-      if (star) push(star.n, l.club, `carrying the ${l.league} leaders`, star.g);
-    }
-  }
-  return out;
+/** The live watch and completed vote share the same recorded performances. */
+export function ballonDorWatch(state: CareerState, limit = 5, boards: LeagueBoards | null = leagueBoardsOf(state)): BallonWatchLine[] {
+  const settled = currentLeagueGoldenBootReview(state) ?? leagueGoldenBootReviewOf(state);
+  const rows = settled ? settled.ballonDorShortlist ?? [] : rankBallonDor(state, boards, rankClubsOfSeason(state, Infinity));
+  return rows.slice(0, limit).map(row => ({
+    name: row.name, club: row.club, gen: row.generated, mine: row.club === state.clubName,
+    note: row.evidence.map(ballonDorReason).join(' · '),
+  }));
 }
 export type CupRound = 'R16' | 'QF' | 'SF' | 'F';
 export type CupState = CupRound | 'out' | 'won';
@@ -3418,6 +3391,7 @@ export interface CareerState {
   saveVersion: number;
   /** A career opened from a portable file keeps playing without posting scores. */
   importedFromFile?: true;
+  sandbox?: true;
   restoredFromCheckpoint?: true;
   clubName: string;
   season: number;
@@ -6289,7 +6263,7 @@ function slug(name: string): string {
  * than filtered afterwards, because a filter would have to choose which of two
  * real footballers to throw away.
  */
-function freeSquadId(squad: readonly { id: string }[], base: string): string {
+export function freeSquadId(squad: readonly { id: string }[], base: string): string {
   const taken = new Set(squad.map(p => p.id));
   if (!taken.has(base)) return base;
   /* Bounded by the squad, which the engine caps at 30. */
@@ -6639,7 +6613,7 @@ function toCMPlayer(p: Player): CMPlayer {
  * footballer aged forward or a player this game invented. `g` rides all the
  * way through to the squad screen either way.
  */
-function bakedToCMPlayer(b: BakedPlayer | ProjectedPlayer): CMPlayer {
+export function bakedToCMPlayer(b: BakedPlayer | ProjectedPlayer): CMPlayer {
   const gen = (b as ProjectedPlayer).g === true;
   return {
     id: `p-${slug(b.n)}`,
@@ -13774,11 +13748,22 @@ function genClubStrengths(myLeague: LeagueDef, yearsOnNow = 0, eraId: string = '
 
 const WORLD_STRENGTH_MEMO = new WeakMap<CareerState, { progress: number; ledger: CareerState['worldRoster']; deltas: Map<string, number> }>();
 
-function strengthOf(state: CareerState, club: string): number {
+function openingClubStrength(state: CareerState, club: string): number {
   /* Round 342: a historic save meeting a verified foreign participant reads
      the finish derived era prior, never a 2026 preview rating. */
   const eraPrior = state.eraId && isHistoricEra(state.eraId) ? eraEuroPrior(state.eraId, club) : null;
-  const baseline = state.clubStrengths[club] ?? eraPrior ?? STRENGTH_PRIORS[club] ?? Math.max(clubPreviewRating(club), 64);
+  return state.clubStrengths[club] ?? eraPrior ?? STRENGTH_PRIORS[club] ?? Math.max(clubPreviewRating(club), 64);
+}
+
+export function sandboxClubStrength(before: CareerState, after: CareerState, club: string): number {
+  const years = yearsOn(after);
+  const oldXI = rosterXIAvg(worldRosterFor(before, club, years, 0)) ?? 60;
+  const newXI = rosterXIAvg(worldRosterFor(after, club, years, 0)) ?? 60;
+  return clamp(openingClubStrength(before, club) + newXI - oldXI, 1, 99);
+}
+
+function strengthOf(state: CareerState, club: string): number {
+  const baseline = openingClubStrength(state, club);
   const progress = worldRatingProgress(state);
   if (!progress || club === state.clubName) return baseline;
   const year = yearsOn(state);
@@ -26046,7 +26031,7 @@ function playedModernUclFinal(state: CareerState, cup: WorldCompResult | null): 
   return !!state.worldComps?.ucl?.mine?.[finalNight];
 }
 
-function rankClubsOfSeason(state: CareerState): ClubSeasonAward | undefined {
+function rankClubsOfSeason(state: CareerState, limit = 5): ClubSeasonAward | undefined {
   if (!state.calendar.length || state.week < state.calendar.length) return undefined;
   const era = state.eraId ?? DEFAULT_ERA_ID;
   const historic = isHistoricEra(era);
@@ -26113,85 +26098,25 @@ function rankClubsOfSeason(state: CareerState): ClubSeasonAward | undefined {
 
   const [winner, ...runnersUp] = [...candidates.values()]
     .sort((a, b) => b.points - a.points || (a.club < b.club ? -1 : a.club > b.club ? 1 : 0))
-    .slice(0, 5);
+    .slice(0, limit);
   return winner ? { leagues, winner, ...(runnersUp.length ? { runnersUp } : {}) } : undefined;
 }
 
-function rankBallonDor(state: CareerState, table: TableRow[], boards: LeagueBoards | null): BallonDorCandidate[] {
-  if (state.week < state.calendar.length) return [];
-  const final = state.uclBracket?.find(tie => tie.round === 'F' && tie.winner);
-  const watched = !final && uclHolderOf(state) ? evalWorldUcl(state, Infinity) : null;
-  const watchedFinal = watched?.done ? watched.ties.find(tie => tie.round === 'F' && tie.winner) : undefined;
-  const europeanFinal = final ?? watchedFinal;
-  const europeanTies = final ? state.uclBracket : watched?.ties;
-  const europeanKind = final || playedModernUclFinal(state, watched) ? 'played-ucl' : 'watched-ucl';
-  const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
-  const rosterCache = new Map<string, ProjectedPlayer[]>();
-  const rivals = (club: string) => {
-    const cached = rosterCache.get(club);
-    if (cached) return cached;
-    const roster = oppRosterFor(state, club);
-    rosterCache.set(club, roster);
-    return roster;
-  };
-  const candidates = new Map<string, BallonDorCandidate>();
-  const add = (name: string, club: string, rating: number | undefined, generated: boolean | undefined,
-    evidence: BallonDorEvidence, bonus: number) => {
-    // The scorer book does not link identities across clubs.
-    const key = JSON.stringify([club, name]);
-    const row = candidates.get(key) ?? {
-      name, club, score: rating ?? 0, ...(rating !== undefined ? { rating } : {}),
-      ...(generated ? { generated: true as const } : {}), evidence: [],
-    };
-    row.score += bonus;
-    row.evidence.push(evidence);
-    candidates.set(key, row);
-  };
-  const star = (club: string, evidence: BallonDorEvidence, bonus: number) => {
-    if (club === state.clubName) {
-      const p = [...state.squad].sort((a, b) => b.rating - a.rating || compare(a.name, b.name))[0];
-      if (p) add(p.name, club, p.rating, madeUp(p), evidence, bonus);
-    } else {
-      const p = [...rivals(club)].sort((a, b) => b.r - a.r || compare(a.n, b.n))[0];
-      if (p) add(p.n, club, p.r, p.g, evidence, bonus);
-    }
-  };
-  if (europeanFinal?.winner) {
-    const winner = europeanFinal.winner;
-    const runnerUp = europeanFinal.home === winner ? europeanFinal.away : europeanFinal.home;
-    star(winner, { kind: europeanKind, stage: 'winner' }, 6);
-    star(runnerUp, { kind: europeanKind, stage: 'finalist' }, 3);
-    for (const tie of europeanTies ?? []) {
-      if (tie.round !== 'SF' || !tie.winner) continue;
-      const loser = tie.home === tie.winner ? tie.away : tie.home;
-      if (loser !== winner && loser !== runnerUp) star(loser, { kind: europeanKind, stage: 'semi-finalist' }, 1.5);
-    }
+function rankBallonDor(state: CareerState, boards: LeagueBoards | null, clubs?: ClubSeasonAward): BallonDorCandidate[] {
+  const league = boards ? recordedLeaguePlayers(boards.input, true) : [
+    ...state.squad.map(p => ({ ...leagueLineOf(p), club: state.clubName, sheets: 0 })),
+    ...departedLeagueLines(state).filter(p => p.leagueId === careerLeagueOf(state).id),
+  ];
+  const cups: { competition: 'ucl' | 'uel' | 'cup'; race: CupScorerRace }[] = [
+    { competition: 'ucl', race: championsLeagueScorerRace(state) },
+    { competition: 'cup', race: domesticCupScorerRace(state) },
+  ];
+  const europa = state.worldComps?.uel;
+  if (europa?.scorers) {
+    const edition = evalWorldComp(state, 'uel');
+    if (edition) cups.push({ competition: 'uel', race: cupScorerRace(europa.scorers, edition.nightsDone, edition.done) });
   }
-  const league = careerLeagueOf(state);
-  if (table[0] && table.length > 1 && table.every(row => row.w + row.d + row.l === 2 * (table.length - 1))) {
-    star(table[0].club, { kind: 'league-winner', league: league.name }, 3);
-  }
-  for (const other of worldLeagueDefs(state)) {
-    if (!other.euro || other.id === league.id) continue;
-    const world = state.world?.[other.id];
-    if (!world || world.table.length < 2 || world.round !== leagueRounds(world.table.length)
-      || !world.table.every(row => row.w + row.d + row.l === 2 * (world.table.length - 1))) continue;
-    const leader = sortedWorldTable(state, other.id, world.table)[0];
-    star(leader.club, { kind: 'league-winner', league: other.name }, 1.5);
-  }
-  const leaders = goldenBootTable(state, 10, boards).filter(p => p.goals > 0);
-  const byBook = !!boards && bookDecides(boards.input);
-  for (const [index, p] of leaders.entries()) {
-    const rating = p.club === state.clubName
-      ? state.squad.find(player => player.name === p.name)?.rating
-      : rivals(p.club).find(player => player.n === p.name)?.r;
-    const estimated = !p.mine && !byBook;
-    add(p.name, p.club, rating, p.gen, { kind: 'league-goals', goals: p.goals, ...(estimated ? { estimated: true } : {}) },
-      index === 0 ? 2 + p.goals * 0.15 : Math.min(1, p.goals * 0.05));
-  }
-  return [...candidates.values()].map(row => ({ ...row, score: Math.round(row.score * 100) / 100 }))
-    .sort((a, b) => b.score - a.score || compare(a.name, b.name) || compare(a.club, b.club))
-    .slice(0, 10);
+  return performanceBallonDor(league, cups, clubs, boards?.from ?? null);
 }
 
 /**
@@ -26385,11 +26310,14 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
   const playerOfSeason = potyTop && potyTop.goals > 0
     ? { name: potyTop.name, club: potyTop.club }
     : null;
-  const shortlist = rankBallonDor(state, table, bookBoards);
+  const clubResults = rankClubsOfSeason(state, Infinity);
+  const clubSeasonAward = clubResults?.runnersUp ? { ...clubResults, runnersUp: clubResults.runnersUp.slice(0, 4) } : clubResults;
+  const priorAward = previousSummary ?? reviewedLeague;
+  const shortlist = priorAward ? priorAward.ballonDorShortlist ?? []
+    : state.week >= state.calendar.length ? rankBallonDor(state, bookBoards, clubResults) : [];
   const best = shortlist[0];
-  const ballonDor = best ? { name: best.name, club: best.club } : null;
+  const ballonDor = priorAward ? priorAward.ballonDor ?? null : best ? { name: best.name, club: best.club } : null;
   const leagueCoachAward = leagueCoachWinner(state, table);
-  const clubSeasonAward = rankClubsOfSeason(state);
   /* Round 1311: the top scorer, most assists and most clean sheets of the league, from the book. Only on
      a season the book decides; any other season writes nothing new, so its summary and its record are
      exactly what they were before the book was read. */
@@ -26471,7 +26399,8 @@ export function finishSeason(career: CareerState): { state: CareerState; summary
     { season: state.season, club: state.clubName, position, points: myRow.pts, trophies: seasonTrophies,
       leagueId: careerLeagueOf(state).id, leagueSize: table.length,
       ...(leagueAward ? { leagueGoldenBoot: leagueAward } : {}),
-      ...(ballonDor ? { ballonDor, ballonDorShortlist: shortlist } : {}),
+      ...(ballonDor ? { ballonDor } : {}),
+      ...(shortlist.length ? { ballonDorShortlist: shortlist } : {}),
       ...(leagueCoachAward ? { leagueCoachAward } : {}),
       ...(clubSeasonAward ? { clubSeasonAward } : {}),
       ...(uclScorerAward?.length ? { uclScorerAward } : {}),
