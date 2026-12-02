@@ -1,3 +1,47 @@
+### December 2, 2026. Dart Draft keyboard aim
+
+The aim button takes focus when a player chooses a position. Space or Enter locks each axis, then focus moves to the landing result. The page leaves Space available for scrolling or other controls outside the aim. The sweeping line now folds back onto the board after long frames, including when a browser pauses animation in another tab.
+
+On the public predecessor `index-BiOkBR9h.js`, Space was canceled before a mode was selected. The local candidate completed two selections each at 341 and 1366 px with touch and keyboard, respectively. Both advanced to the third throw. The tests covered boundary coordinates after several missed frames, repeat activation and the existing full showdown.
+
+The XI rating now groups players by their actual recorded leagues. Players with unknown leagues can still earn the nationality bonus. On the preceding scoring code, treating each unknown league independently changed 30.8% of 8,000 sampled drafts from the current player pool. Giving the same unknowns separate labels changed none of 16,000 paired draft ratings after the repair. A control that restores the old grouping changed 105 of 400 current-pool ratings. All 27 Dart Draft unit cases and the full pool simulation passed.
+
+### December 2, 2026. NBA Starting 5 wheel timing
+
+The stat and assigned-team wheels now reveal the game's selected result after 1.2 seconds and 1 second, respectively. The wheel animation and the deadline use separate timers, so slowing the wheel no longer postpones the controls needed to play. Reduced motion reveals the result on the next turn of the browser. Eight focused tests checked deadlines, unchanged selected results, a canceled wheel and a callback changing halfway through the spin. The predecessor missed both deadlines and both reduced-motion cases.
+
+On a signed-out public 390 px visit, the predecessor spent 4,165 ms between the visible stat wheel and the button that starts the draft.
+
+Combined candidate `index-DL9C-6lL.js` measured 1,204 and 1,186 ms for the stat wheel at 390 and 1366 px. The assigned-team wheel took 1,004 and 1,006 ms. Both profiles drafted an eligible player into the first slot.
+
+### December 2, 2026. Tennis Player and NASCAR Driver daily hints
+
+Both games recover the displayed hint total from an existing daily round. Winning guesses and final misses each use the current clue. A last-clue surrender and a final wrong guess can leave identical older records, so those archived results show the saved clue and guess totals. New losses retain the final action when the distinction matters. The first visit opens each game's rules and worked example. The help button reopens them during play, and pending cookie choices stay within that dialog.
+
+The prior production entry `index-BiOkBR9h.js` reproduced both missing hint labels on reload. On the local candidate `index-DsDx9onz.js`, six keyboard and touch journeys covered both sports. A clue-three win restored one hint and 600 points. A final miss restored four hints and a surrender on the same clue restored three. Consent acceptance and refusal were exercised with an unavailable location lookup. Gameplay requests were intercepted locally. Both finished saves reloaded without issuing another completion.
+
+### December 2, 2026. Home resumes for fourteen practice modes
+
+Continue playing now offers unfinished Confidence challenges across ten sports and Scout’s Shortlist across four. An existing career stays ahead of the new cards. Players return directly to their own matchup or case. On NHL Higher or Lower and the three career quizzes with first-visit dialogs, resuming practice leaves any unread classic instructions available for a later visit. Home uses its existing link, ad and consent behavior and shows numerical progress from local storage.
+
+Local build `index-DzwcGgZW.js` restored all 14 modes on both 390px and 1366px screens. Each of the 26 consented runs queued one page view at game entry, one at Home and one on the return to play. The two refused runs queued none. Storage held the original decisions, and the replays attempted zero score submissions. Four additional cases removed the classic rules flag before resuming. Each opened one usable mode dialog and left classic instructions unread. The Home source and browser checks used intercepted services.
+
+### December 2, 2026. Build Your XI defensive assignments
+
+The Tactical Cup lets a drafted XI double up against cutbacks or screen through balls. The pair comes from the positions actually deployed. Pulling the left-sided player and centre-back toward the byline gives the central runner a shot. Screening the through ball frees the wide player to set up a cutback. Two exact recorded roles can stop two matching passes per half. Sparse records support one. The halftime and full-time receipts identify shots, passes stopped and goals from the exposed space.
+
+On candidate `index-B6RYXsDm.js`, a fresh 2024 Club year draft filled all eleven slots and submitted the usual league report. In draw 10, Álvaro Carreras and Cameron Carter-Vickers cut out two first-half cutbacks from Overlapping Backs. The free runner had one shot and missed. The 2 to 1 win became a 2 to 3 defeat when the same XI replayed the draw with its starting assignments. Four browser widths from 320 to 1920 pixels kept the draft and league report byte-identical through both cups and a reload. Simulated wide-screen rails reserved space before play and cleared the dialog. The offline replay matched all 5,184 old match scores and halves. Across 9,072 paired defensive assignments, 1,363 earned more points and 902 fewer. Three deliberate changes to role fit, exposure and the old rolls all failed the guard.
+
+On the integrated candidate `index-BENioFwX.js` (SHA256 `8e3d9b0186f8cf080885f361d2d3d4355510524ed1c8c1ec38a6cf654fbbb5f5`), a new eleven-player draft and all four screen sizes reproduced those results. The three prepared matches earned nine points. Keeping the same XI in position earned three. The cup sent zero score or analytics events in those replays. Build Your XI and What's New were the only two of the 176 sitemap records whose content hashes changed.
+
+### December 2, 2026. College Basketball Grid startup
+
+The candidate loads the three schools on a board and checks each roster against its published SHA-256 fingerprint. The school list contains the archive's 106 eligible schools. The page orders them with the same browser collation as previous saves. A missing or changed cohort falls back to the complete live roster. If that read fails or stops short of its reported total, the game offers a retry before a guess can be submitted.
+
+On the December 2 Daily board, a fresh 390px browser reached the cells in 11.85s with the legacy loader and 0.77s and 0.56s in two candidate visits. The candidate read 165,795 bytes in one request, down from 7,155,803 bytes in 44 requests. A historical Czech visit went from 10.47s to 0.61s and restored its earlier Daily save byte for byte. A correct pick, a wrong pick, a reload, Unlimited, an omitted roster row, a source refusal and a successful retry passed on candidate `index-C-hSwj4O.js`.
+
+After a verified college roster update, run `node scripts/simCbbGrid.mjs --refresh-schools`, then `node scripts/simCbbGrid.mjs`. The first command recomputes eligibility from the live roster and checks the archive order before writing fingerprints. The second checks the scoped board against all normalized names, including shared names. Review and ship any changed fingerprints with the roster refresh. If eligibility changes, the archive guard requires reconciling old daily boards first.
+
 ### December 2, 2026. Scout’s Shortlist in four career quizzes
 
 Scout’s Shortlist and the Confidence challenge shipped together from `e7ade5301f9024541760af2bf8a91d5a38d1cfc1` in Lovable deployment `9109a135-8958-4c8d-889e-dd1ab36288b0`. All fourteen game guides and What's New served entry `index-BiOkBR9h.js` with SHA256 `d2bf0678e4e92bb523dbbf6c4aba0ea8c005d9fd23fb769c9adde5f27cda64eb`. The integrated production build, app type check and all 24 selected site, gameplay and archive checks passed. [Scout’s Shortlist](https://github.com/PapiSalgueroM/ballpark-hero/pull/1199) [Confidence challenge](https://github.com/PapiSalgueroM/ballpark-hero/pull/1198)
@@ -7,6 +51,10 @@ Signed Google Search Console confirmed that all fifteen release URLs were indexe
 Public Shortlist replays covered 12 cases across all four games, a separate twelve-case clue-only run, a second-tab stale purchase and a refused save. The original Daily saves stayed byte-identical. Public Confidence replays completed 20 full rounds across the ten sports at 390 and 1366 px, then reloaded and rematched. Both modes attempted zero score submissions. The 341 and 1920 px checks also exercised filled placements and safe dismiss controls.
 
 The public 2031 Soccer Career archive could be explored with a keyboard and left the career save unchanged. The four previously published games passed all 15 protected profiles, both defensive positions passed all eight profiles, and Club Manager passed five regional publisher cases. All 176 sitemap documents and five aliases served without an off-pin response over a complete crawler pass. The eligible GA4 replay emitted one page view on NBA Career Path, zero when locking a scouting pick, and one after navigating Home. Six regional or privacy veto cases emitted none.
+
+All 940 public ad-placement profiles passed on the first attempt. The 850 filled profiles covered 170 eligible routes and 1,020 placements on desktop rails. The closest rail was 151 px from a game control. The closest footer control was 150 px away. All 80 protected profiles detected zero eligible inventory. The overlap control reached 0 px and returned to 152 px. Ad delivery was intercepted and the matched-date paid impression check remains scheduled for December 4.
+
+The separate NBA camp sweep passed all 24 ad profiles, including 12 refusals. The public instructions replays sampled 789 visible frames without ads. The practice, consent, first-visit and returning profiles also passed. Browser replays forwarded zero vendor and score writes.
 
 In MLB, NBA, NFL and NHL Career Path, identify three players from shortlists of six. Clues share a six-credit budget. A player can spend on a draft record now or keep those credits for the next case. A wrong pick shows a career fact that separates the two players. Rematches draw three different answers. MLB franchise counts are dated to the end of the 2026 regular season. The separate postseason reread updated awards on four MLB cards. [MLB source audit](audits/MLB-CAREER-PATH-2026-12-02.md)
 

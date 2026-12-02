@@ -1,5 +1,13 @@
 # Expansion implementation ledger
 
+## December 2, 2026. Home resumes for Confidence and Scout’s Shortlist
+
+Continue playing can reopen an unfinished match on any of the ten Higher or Lower pages or a scouting case on any of the four career quizzes. The card shows the sport, mode and matchup or case number. A saved boost, answer, clue purchase or case decision makes a run eligible. The last reveal remains available until its final report opens. The browser reads its own save when the player follows the existing game link.
+
+## December 2, 2026. Build Your XI defensive assignments
+
+Build Your XI ranked third among Google Search landing pages and ninth in the November 26 host report. The Tactical Cup applies XI-05, XI-06 and XI-11 to a completed draft. The upcoming opponent's attacking pattern determines which passes a pair can interrupt. Closing the byline leaves a central runner, while screening through balls leaves a wide player free to set up a cutback. The cup uses positions in the XI and their recorded fit, with no new real-player attributes. [Traffic report](TRAFFIC-PRIORITIES-2026-11-26.md)
+
 ## December 2, 2026. Higher or Lower, HL-08
 
 All ten games shipped from `e7ade5301` on the public entry `index-BiOkBR9h.js`. The ten crawlable guides and the public mode launch were included in the same build. [Confidence release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1198)

@@ -16,6 +16,7 @@ export interface NascarDriverState {
   revealedClues: number;
   guesses: string[];
   gameStatus: 'playing' | 'won' | 'lost';
+  finalClueMiss?: boolean;
   score: number;
   mode: 'daily' | 'unlimited';
 }

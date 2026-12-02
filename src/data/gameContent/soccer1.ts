@@ -420,7 +420,7 @@ export const SOCCER_CONTENT_1: GameContentMap = {
       {
         heading: "Locking the sweeping line left to right and top to bottom",
         items: [
-          "Lock the sweeping line twice, left to right then top to bottom. Tap or press space.",
+          "Lock the sweeping line twice, left to right then top to bottom. Tap the map or press Space or Enter on the aim button.",
         ],
       },
       {
@@ -467,6 +467,7 @@ export const SOCCER_CONTENT_1: GameContentMap = {
         heading: "Scoring the series and the letter grade bands",
         items: [
           "Final score is accuracy plus XI rating plus 120 for a series win or 60 for a draw. Grades run S at 85 down to F below 54.",
+          "League chemistry needs a recorded league. Players with an unknown league can still build chemistry through their nationality.",
         ],
       },
     ],

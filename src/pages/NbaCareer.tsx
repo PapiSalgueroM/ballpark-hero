@@ -1,5 +1,4 @@
 import { TextWithFlags } from '@/components/FlagImg';
-import { useState, useEffect } from 'react';
 import { FlagImg } from '@/components/FlagImg';
 import { useNbaCareer } from '@/hooks/useNbaCareer';
 import { nbaFranchisesPlayed, nbaFranchiseJoined } from '@/data/nbaCareerPlayers';
@@ -18,7 +17,7 @@ import { HelpCircle, Eye, Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { NbaCareerHowToPlay } from '@/components/nba-career/NbaCareerHowToPlay';
 import { Skeleton } from '@/components/ui/skeleton';
-import { safeSetItem } from '@/lib/safeStorage';
+import { usePracticePageRules } from '@/components/game/HomePracticeResume';
 
 /**
  * NBA Career Path, direct port of HockeyCareer.tsx (task #25) on the
@@ -33,7 +32,7 @@ const NbaCareer = () => {
     hard, toggleHard,
   } = useNbaCareer();
 
-  const [showRules, setShowRules] = useState(false);
+  const { showRules, setShowRules, resumedFromHome } = usePracticePageRules('nbac-rules-seen');
 
   const suggestions =
     guessInput.trim().length >= 2
@@ -45,11 +44,6 @@ const NbaCareer = () => {
           )
           .slice(0, 8)
       : [];
-
-  useEffect(() => {
-    const seen = localStorage.getItem('nbac-rules-seen');
-    if (!seen) { setShowRules(true); safeSetItem('nbac-rules-seen', '1'); }
-  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,7 +63,7 @@ const NbaCareer = () => {
         subtitle="Guess the mystery NBA player from progressive clues"
         headerExtra={
           <>
-            <CareerShortlist sport="nba" labels={["Position", "Country of birth", "First NBA club", "Draft record"]}
+            <CareerShortlist resumedFromHome={resumedFromHome} sport="nba" labels={["Position", "Country of birth", "First NBA club", "Draft record"]}
               players={() => nbaCareerPuzzles.map(basketballOrHockeyScout)} />
             <button onClick={() => setShowRules(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-primary" aria-label="How to play">
               <HelpCircle className="w-4 h-4" /> How to play

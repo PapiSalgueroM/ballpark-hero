@@ -1,3 +1,4 @@
+import { progressiveClueHints } from '@/lib/progressiveClueHints';
 import { useEffect, useRef, useState } from 'react';
 import { useScrollToGame } from '@/hooks/useScrollToGame';
 import { useTennisPlayer } from '@/hooks/useTennisPlayer';
@@ -17,7 +18,6 @@ export function TennisPlayerBoard() {
   const gameRef = useScrollToGame(gameState);
   const [feedback, setFeedback] = useState<{ kind: 'correct' | 'wrong'; turn: number; status: 'playing' | 'won' | 'lost' } | null>(null);
   const previous = useRef(gameState);
-  const [hintsUsed, setHintsUsed] = useState(0);
   const [showGiveUpConfirm, setShowGiveUpConfirm] = useState(false);
 
   useEffect(() => {
@@ -41,11 +41,6 @@ export function TennisPlayerBoard() {
   /* Round 953: the result moment plays only for a finish this mount watched happen. */
   const liveFinish = useLiveFinish(gameState ? `${gameState.mode}:${gameState.puzzle.id}` : null, gameState ? gameState.gameStatus !== 'playing' : false);
 
-  const handleHint = () => {
-    revealHint();
-    setHintsUsed(h => h + 1);
-  };
-
   const handleGiveUp = () => {
     giveUp();
     setShowGiveUpConfirm(false);
@@ -67,14 +62,14 @@ export function TennisPlayerBoard() {
 
           <div className="space-y-3 max-w-xs mx-auto">
             <button
-              onClick={() => { startGame('daily'); setHintsUsed(0); }}
+              onClick={() => startGame('daily')}
               disabled={loading || allPlayers.length === 0}
               className="w-full py-3 rounded-xl bg-purple-700 hover:bg-purple-800 font-bold text-white transition-colors disabled:opacity-50"
             >
               🎾 Daily Challenge
             </button>
             <button
-              onClick={() => { startGame('unlimited'); setHintsUsed(0); }}
+              onClick={() => startGame('unlimited')}
               disabled={loading || allPlayers.length === 0}
               className="w-full py-3 rounded-xl border border-green-800 hover:bg-green-900 font-bold text-green-300 transition-colors disabled:opacity-50"
             >
@@ -102,6 +97,7 @@ export function TennisPlayerBoard() {
 
   const { puzzle, revealedClues, guesses, gameStatus, score } = gameState;
   const isOver = gameStatus !== 'playing';
+  const hintsUsed = progressiveClueHints(gameState, MAX_CLUES);
   const hasGuessed = guesses.length > 0;
   const canHint = revealedClues < MAX_CLUES;
   const nextHintPoints = POINTS_BY_CLUE[revealedClues] ?? 0;
@@ -171,7 +167,7 @@ export function TennisPlayerBoard() {
             <div className="flex items-center justify-center gap-4">
               {canHint && (
                 <button
-                  onClick={handleHint}
+                  onClick={revealHint}
                   className={`${feedbackStyles.action} text-sm text-yellow-500/70 hover:text-yellow-400 transition-colors`}
                 >
                   💡 Hint ({nextHintPoints} pts next)
@@ -186,10 +182,6 @@ export function TennisPlayerBoard() {
                 </button>
               )}
             </div>
-            {hintsUsed > 0 && (
-              <p className="text-center text-xs text-yellow-600">{hintsUsed} hint{hintsUsed > 1 ? 's' : ''} used</p>
-            )}
-
             {showGiveUpConfirm && (
               <div className="text-center space-y-2 p-3 rounded-xl border border-red-500/20 bg-green-900">
                 <p className="text-sm text-green-400">Are you sure? You'll reveal the answer and score 0 points.</p>
@@ -204,6 +196,10 @@ export function TennisPlayerBoard() {
               </div>
             )}
           </>
+        )}
+
+        {hintsUsed !== null && (hintsUsed > 0 || isOver) && (
+          <p className="text-center text-xs text-yellow-500">{hintsUsed} hint{hintsUsed !== 1 ? 's' : ''} used</p>
         )}
 
         {guesses.length > 0 && !isOver && (
@@ -233,6 +229,7 @@ export function TennisPlayerBoard() {
               </>
             )}
 
+            {gameStatus === 'lost' && <p className="text-sm">Round ended on clue {revealedClues} of {MAX_CLUES} after {guesses.length} guess{guesses.length === 1 ? '' : 'es'}.</p>}
             <ShareButtons score={shareScore} gameName="Guess The Tennis Player" gamePath="/guess-tennis-player" />
 
             {gameState.mode === 'unlimited' && (

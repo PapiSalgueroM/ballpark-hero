@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { HomePracticeResume } from '@/components/game/HomePracticeResume';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { HigherLowerThrough } from '@/components/game/HigherLowerThrough';
 import { withBingoLock } from '@/lib/playerBingoRecall';
-import { CONFIDENCE_ROUNDS, confidenceLedger, dealConfidence, parseConfidence, pickConfidence, type ConfidenceCard, type ConfidenceRun } from '@/lib/higherLowerConfidence';
+import { CONFIDENCE_ROUNDS, confidenceLedger, confidenceSaveKey, dealConfidence, unfinishedConfidence, parseConfidence, pickConfidence, type ConfidenceCard, type ConfidenceRun } from '@/lib/higherLowerConfidence';
 
 interface Props {
   sport: string;
+  resumedFromHome?: MutableRefObject<boolean>;
   metric: string;
   cards: () => ConfidenceCard[];
 }
@@ -27,8 +29,8 @@ function readSaved(key: string) {
   return { raw, run: parseConfidence(raw) };
 }
 
-export function ConfidenceChallenge({ sport, metric, cards }: Props) {
-  const key = `dukb-higher-lower-confidence-v1:${sport}`;
+export function ConfidenceChallenge({ sport, metric, cards, resumedFromHome }: Props) {
+  const key = confidenceSaveKey(sport);
   const [saved, setSaved] = useState(() => readSaved(key));
   const latest = useRef(saved);
   const inMemory = useRef(false);
@@ -75,6 +77,7 @@ export function ConfidenceChallenge({ sport, metric, cards }: Props) {
     if (value && !inMemory.current) adopt(readSaved(key));
     setOpen(value);
   }}>
+    <HomePracticeResume mode="confidence" eligible={unfinishedConfidence(run)} resumedFromHome={resumedFromHome} setOpen={setOpen} />
     <DialogTrigger asChild><button type="button" className={`${button} mt-2`}>{run && !done ? 'Resume confidence challenge' : 'Confidence challenge'}</button></DialogTrigger>
     <DialogContent className="max-h-[90dvh] w-[calc(100%-1rem)] max-w-md gap-3 overflow-y-auto rounded-xl p-4 sm:p-5">
       <DialogHeader className="pr-7 text-left">

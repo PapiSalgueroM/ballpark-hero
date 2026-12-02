@@ -1,4 +1,3 @@
-import { useState, useEffect } from 'react';
 import { useBaseballCareer } from '@/hooks/useBaseballCareer';
 import { GameNav } from '@/components/game/GameNav';
 import { GiveUpButton } from '@/components/game/GiveUpButton';
@@ -15,7 +14,7 @@ import { HelpCircle, Eye, Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { BaseballCareerHowToPlay } from '@/components/baseball-career/BaseballCareerHowToPlay';
 import { Skeleton } from '@/components/ui/skeleton';
-import { safeSetItem } from '@/lib/safeStorage';
+import { usePracticePageRules } from '@/components/game/HomePracticeResume';
 
 const BaseballCareer = () => {
   const {
@@ -40,7 +39,7 @@ const BaseballCareer = () => {
     hard, toggleHard,
   } = useBaseballCareer();
 
-  const [showRules, setShowRules] = useState(false);
+  const { showRules, setShowRules, resumedFromHome } = usePracticePageRules('bbc-rules-seen');
 
   const suggestions =
     guessInput.trim().length >= 2
@@ -52,14 +51,6 @@ const BaseballCareer = () => {
           )
           .slice(0, 8)
       : [];
-
-  useEffect(() => {
-    const seen = localStorage.getItem('bbc-rules-seen');
-    if (!seen) {
-      setShowRules(true);
-      safeSetItem('bbc-rules-seen', '1');
-    }
-  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,7 +70,7 @@ const BaseballCareer = () => {
         subtitle="Guess the mystery baseball player from progressive clues"
         headerExtra={
           <>
-            <CareerShortlist sport="mlb" labels={["Position", "Franchise count", "First major-league club", "Draft or entry record"]}
+            <CareerShortlist resumedFromHome={resumedFromHome} sport="mlb" labels={["Position", "Franchise count", "First major-league club", "Draft or entry record"]}
               players={() => baseballCareerPuzzles.map(baseballScout)} />
             <button
               onClick={() => setShowRules(true)}

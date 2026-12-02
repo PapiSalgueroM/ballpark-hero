@@ -3,8 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { players } from '@/data/players';
 import { GEO_COUNTRIES } from '@/data/worldMapGeo';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
-import { fetchDartDraftPool, simulateSeries } from '@/lib/dartDraft';
-import { academyProspect, countryChoices, DART_SLOTS, type MapHit, resolveMapThrow } from '@/lib/dartMap';
+import { fetchDartDraftPool, simulateSeries, squadRating } from '@/lib/dartDraft';
+import { academyProspect, countryChoices, dartSweepProgress, DART_SLOTS, type MapHit, resolveMapThrow } from '@/lib/dartMap';
+import { playerRating } from '@/lib/squadDeal';
 import DartDraft from '@/pages/DartDraft';
 
 vi.mock('@/components/game/GameNavbar', () => ({ GameNavbar: () => null }));
@@ -50,6 +51,41 @@ async function throwDart(hit: MapHit) {
   await act(async () => { vi.advanceTimersByTime(850); });
 }
 const pickSlot = () => fireEvent.click(screen.getAllByRole('button', { name: / throw$/ })[0]);
+
+it('leaves Space available outside the aim button and guides focus through the throw', async () => {
+  await start();
+  expect(fireEvent.keyDown(document.body, { key: ' ', code: 'Space' })).toBe(true);
+  pickSlot();
+  const lock = button('LOCK LEFT-RIGHT');
+  expect(document.activeElement).toBe(lock);
+  expect(fireEvent.keyDown(document.body, { key: ' ', code: 'Space' })).toBe(true);
+  expect(button('LOCK LEFT-RIGHT')).toBeVisible();
+  vi.mocked(resolveMapThrow).mockClear();
+  vi.mocked(resolveMapThrow).mockReturnValueOnce(ocean);
+  fireEvent.click(lock);
+  const release = button('THROW');
+  expect(document.activeElement).toBe(release);
+  fireEvent.click(release);
+  expect(release).toBeDisabled();
+  fireEvent.click(release);
+  expect(resolveMapThrow).toHaveBeenCalledTimes(1);
+  await act(async () => { vi.advanceTimersByTime(850); });
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'LOST AT SEA' }));
+});
+
+it('keeps the old sweep pace on each leg and folds every edge crossed during a long frame', () => {
+  expect([0, 0.25, 1, 1.25, 1.75, 2.25, 5.75, 40.25].map(dartSweepProgress))
+    .toEqual([0, 0.25, 1, 0.75, 0.25, 0.25, 0.25, 0.25]);
+});
+
+it('requires a recorded league for league chemistry and still rewards players from the same nation', () => {
+  const picked = players.slice(0, 4).map((player, i) => ({ ...player, league: 'Other' as const, nationality: 'Nation ' + i, marketValue: 25 }));
+  const base = Math.round(picked.reduce((total, player) => total + playerRating(player), 0) / picked.length);
+  expect(squadRating(picked)).toBe(base);
+  expect(squadRating(picked.map(player => ({ ...player, league: 'Premier League' })))).toBe(base + 1);
+  expect(squadRating(picked.map(player => ({ ...player, nationality: 'England' })))).toBe(base + 1);
+});
+
 async function start() {
   render(<DartDraft />);
   fireEvent.click(button(/Current Stars/));

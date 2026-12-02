@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
 import type { StatChallenge } from '@/types/nba';
 import { STAT_DISPLAY_NAMES } from '@/data/nbaStats';
+import { useNbaSpinner } from '@/hooks/useNbaSpinner';
 
 interface NbaStatSpinnerProps {
   challenge: StatChallenge | null;
@@ -9,40 +9,7 @@ interface NbaStatSpinnerProps {
 }
 
 const NbaStatSpinner = ({ challenge, isSpinning, onFinish }: NbaStatSpinnerProps) => {
-  const [displayIndex, setDisplayIndex] = useState(0);
-  const [speed, setSpeed] = useState(60);
-  const [settled, setSettled] = useState(!isSpinning);
-
-  useEffect(() => {
-    if (!isSpinning) {
-      setSettled(true);
-      return;
-    }
-
-    setSettled(false);
-    setSpeed(60);
-
-    let elapsed = 0;
-    const totalDuration = 1200;
-    let frame: number;
-
-    const tick = () => {
-      elapsed += speed;
-      if (elapsed >= totalDuration) {
-        setSettled(true);
-        onFinish();
-        return;
-      }
-      setDisplayIndex((prev) => (prev + 1) % STAT_DISPLAY_NAMES.length);
-      const progress = elapsed / totalDuration;
-      const newSpeed = 60 + progress * 300;
-      setSpeed(newSpeed);
-      frame = window.setTimeout(tick, newSpeed);
-    };
-
-    frame = window.setTimeout(tick, speed);
-    return () => clearTimeout(frame);
-  }, [isSpinning]);
+  const { displayIndex, settled } = useNbaSpinner(isSpinning, 1200, STAT_DISPLAY_NAMES.length, onFinish);
 
   const directionLabel = challenge?.direction === 'highest' ? '⬆️ HIGHEST' : '⬇️ LOWEST';
 

@@ -7,6 +7,11 @@ export interface ScoutRun { cases: ScoutCase[]; stage: number; best?: { correct:
 export type ScoutAction = { buy: number } | { pick: number };
 export const scoutCosts = [0, 1, 2, 3];
 export const scoutBudget = 6;
+export const shortlistSaveKey = (sport: string) => 'dukb-career-shortlist-v1:' + sport;
+
+export function unfinishedShortlist(run: ScoutRun | null): boolean {
+  return !!run && run.stage < run.cases.length && run.cases.some(card => card.bought.length > 0 || card.pick !== undefined);
+}
 
 function shuffle<T>(items: T[], rng: () => number) {
   const order = [...items];

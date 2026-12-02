@@ -49,6 +49,7 @@ import './lib/seedRandom.mjs';
      DART_POOL_CONTROL=fixed8          the map copy draws nothing in a gold zone: the old fixed eight
      DART_POOL_CONTROL=impure          the map copy draws a gold zone from a counter of its own, not from the seeded stream
      DART_POOL_CONTROL=anyslot         the map copy stops checking the position in a gold zone
+     DART_POOL_CONTROL=unknownleague   the rating treats all missing leagues as a shared league again
 */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -57,7 +58,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTROL = process.env.DART_POOL_CONTROL || '';
-const CONTROLS = ['pool900', 'nofloor', 'nobest', 'onepage', 'pagefloor', 'nomysteryfloor', 'pagemystery', 'machinehalf', 'lasttile', 'nobest3', 'fixed8', 'impure', 'anyslot'];
+const CONTROLS = ['pool900', 'nofloor', 'nobest', 'onepage', 'pagefloor', 'nomysteryfloor', 'pagemystery', 'machinehalf', 'lasttile', 'nobest3', 'fixed8', 'impure', 'anyslot', 'unknownleague'];
 if (CONTROL && !CONTROLS.includes(CONTROL)) { console.error(`DART_POOL_CONTROL=${CONTROL} is not a control this harness knows`); process.exit(1); }
 let failures = 0;
 const fail = m => { failures += 1; console.error('  FAIL: ' + m); };
@@ -147,6 +148,12 @@ if (CONTROL === 'onepage') {
   libEntry = fwd(path.join(tmp, 'dartDraft.ts'));
   fs.writeFileSync(libEntry, changed);
   console.log('NEGATIVE CONTROL ON: the lib copy asks for one page of the pool');
+}
+if (CONTROL === 'unknownleague') {
+  const changed = swap(read(LIB_FILE), "count(p => p.league === 'Other' ? undefined : p.league)", 'count(p => p.league)', LIB_FILE);
+  libEntry = fwd(path.join(tmp, 'dartDraft.ts'));
+  fs.writeFileSync(libEntry, changed);
+  console.log('NEGATIVE CONTROL ON: unknown leagues count as one group');
 }
 if (CONTROL === 'pagefloor') {
   pageSource = swap(pageSource, 'stormChoices(topicPool, slot, usedNames, stormFloor)', 'stormChoices(topicPool, slot, usedNames)', PAGE_FILE);
@@ -515,7 +522,9 @@ console.log('8) clubs the league lookup does not know');
   for (const label of ['before', 'after']) {
     const ds = chem[label];
     const paid = ds.filter(d => d.rating !== d.apart);
-    console.log(`   ${label}: ${ds.length} aimed drafts carry ${mean(ds.map(d => d.unknown)).toFixed(2)} such players each; in ${(100 * paid.length / ds.length).toFixed(1)}% of them the chemistry bonus counts unknown clubs as one league (${mean(paid.map(d => d.rating - d.apart)).toFixed(2)} rating points when it does)`);
+    if (!ds.some(d => d.unknown >= 4)) fail(`${label} has no aimed drafts with four clubs of unknown league`);
+    if (paid.length) fail(`${label}: treating the unknown leagues as distinct changed ${paid.length} of ${ds.length} aimed draft ratings`);
+    console.log(`   ${label}: ${ds.length} aimed drafts, ${mean(ds.map(d => d.unknown)).toFixed(2)} players with unknown leagues each, ${paid.length} changed ratings when those leagues were split`);
   }
 }
 
