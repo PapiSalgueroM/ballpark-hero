@@ -6,9 +6,13 @@ The owner's ongoing instruction is to keep improving the most popular pages, esp
 
 ## December 2, 2026. Club Manager Premier League run-in
 
+Published in [PR #1196](https://github.com/PapiSalgueroM/ballpark-hero/pull/1196). Nine public profiles on `index-ClDFSxTs.js` checked the outcome forecasts, clinched finishes and reload. The reported Hull survival reset still needs the original career or another reproducible example.
+
 The manager can preview three outcomes for the club's real final fixture. Points, games in hand and opponents who play each other affect what a manager needs. The signed-out standings explain the finished tiebreak and keep the projected results out of the career save. This follows the player report about an apparent Premier League survival changing after a return visit. [Club Manager](https://douknowball.com/club-manager)
 
 ## December 2, 2026. Soccer Career academy invitations
+
+Published in [PR #1193](https://github.com/PapiSalgueroM/ballpark-hero/pull/1193). Seven public profiles on `index-ClDFSxTs.js` covered a trial offer, a showcase, cancellation and a later encounter between West Ham and Millwall.
 
 This first part of SC-02 gives two fictional academy teammates separate paths through the first two senior seasons. The trial or showcase changes a contract offer or a teammate's placement, and completed fixtures can bring their clubs together later. The existing academy focus and first-team training decisions remain available. Soccer Career led the November 25 through December 1 hourly Lovable figures with 10,399 of 47,998 page views. [Soccer Career](https://douknowball.com/soccer-career)
 
