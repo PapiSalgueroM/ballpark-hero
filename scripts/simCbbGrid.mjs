@@ -25,8 +25,12 @@
  * passing because every board happens to be easy.
  *
  * Run: node scripts/simCbbGrid.mjs   (needs the database)
+ * After a verified roster refresh, pass --refresh-schools to regenerate the
+ * school's fingerprints. The archived school rotation must still agree.
  */
-import { execSync } from 'node:child_process';
+import { build } from 'esbuild';
+import { writeFileAtomic } from './lib/atomicWrite.mjs';
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -53,15 +57,19 @@ fs.writeFileSync(ENTRY, [
   'globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };',
   `const g = await import('${rel('src/lib/cbbGrid.ts')}');`,
   `const d = await import('${rel('src/lib/dateUtils.ts')}');`,
+  `export const { supabase } = await import('${rel('src/integrations/supabase/client.ts')}');`,
   'export const fetchCbbGridData = g.fetchCbbGridData;',
   'export const eligibleSchools = g.eligibleSchools;',
+  'export const cbbSchoolHash = g.cbbSchoolHash;',
+  'export const loadCbbBoard = g.loadCbbBoard;',
+  `export const { pickNamesake } = await import('${rel('src/lib/gridEngine.ts')}');`,
   'export const buildCbbGridPuzzle = g.buildCbbGridPuzzle;',
   'export const playerMatchesCell = g.playerMatchesCell;',
   'export const CBB_ACHIEVEMENTS = g.CBB_ACHIEVEMENTS;',
   'export const CBB_MIN_PER_CELL = g.CBB_MIN_PER_CELL;',
   'export const dateSeed = d.dateSeed;',
 ].join('\n'));
-execSync(`"${path.join(ROOT, 'node_modules', '.bin', 'esbuild')}" "${ENTRY}" --bundle --format=esm --platform=node --outfile="${BUNDLE}" --log-level=error`);
+await build({ entryPoints: [ENTRY], bundle: true, format: 'esm', platform: 'node', outfile: BUNDLE, logLevel: 'error', tsconfig: rel('tsconfig.app.json') });
 const lib = await import(pathToFileURL(BUNDLE).href);
 
 console.log('1) the pool loads');
@@ -157,6 +165,48 @@ if (CONTROL === 'nofloor') {
   if (failures > 0) { console.log(`simCbbGrid control: green. Dropping the eligibility floor produced unanswerable cells and section 3 caught them (${failures} finding${failures === 1 ? '' : 's'}).`); process.exit(0); }
   console.error('simCbbGrid control: RED. The floor was removed and every board still passed, so section 3 proves nothing.');
   process.exit(1);
+}
+if (!failures) {
+  console.log('6) the certified rotation, row order and namesake decisions match the full live index');
+  const count = await lib.supabase.from('ncaa_player_stats').select('id', { head: true, count: 'exact' })
+    .not('schools', 'is', null).not('player_name', 'is', null);
+  assert.equal(count.error, null);
+  assert.equal(data.players.length, count.count, 'Every named roster row with a school must be accounted for before certifying the pool.');
+  const manifest = path.join(ROOT, 'src/data/cbbGridSchools.json');
+  const archived = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/gridArchive.json'))).sports.cbb.schoolPool;
+  assert.deepEqual(schools.map(s => s.id), archived, 'The archive protects the historical school order.');
+  const hashes = {};
+  for (const school of schools) hashes[school.id] = await lib.cbbSchoolHash(data, school.id);
+  const body = JSON.stringify(hashes, null, 2) + '\n';
+  const refreshing = process.argv.includes('--refresh-schools');
+  if (!refreshing) assert.equal(fs.readFileSync(manifest, 'utf8').replaceAll('\r\n', '\n'), body, 'Verify the changed roster, then run --refresh-schools.');
+  // Removing a real row must invalidate the affected school, even if a namesake remains.
+  const first = data.players.find(p => p.schools.has(schools[0].id));
+  assert.ok(first);
+  const partial = { ...data, players: data.players.filter(p => p !== first) };
+  assert.notEqual(await lib.cbbSchoolHash(partial, schools[0].id), hashes[schools[0].id]);
+  if (refreshing) {
+    writeFileAtomic(manifest, body);
+    console.log('School fingerprints refreshed. Run again to verify the new manifest in the compiled engine.');
+  } else {
+    const seed = 20260815;
+    const board = await lib.loadCbbBoard(seed, null, new AbortController().signal);
+    assert.ok(board && !board.full, 'The school query must independently certify this board.');
+    assert.deepEqual(board.puzzle, lib.buildCbbGridPuzzle(seed, schools));
+    let judgments = 0, sharedNames = 0;
+    for (const row of board.puzzle.rows) for (const col of board.puzzle.cols) {
+      const fits = p => lib.playerMatchesCell(p, {row, col});
+      for (const [key, players] of data.byNormalizedName) {
+        const full = lib.pickNamesake(players, fits);
+        const scoped = lib.pickNamesake(board.data.byNormalizedName.get(key), fits);
+        assert.equal(scoped && fits(scoped) ? scoped.name : null, full && fits(full) ? full.name : null);
+        judgments++;
+        if (players.length > 1) sharedNames++;
+      }
+    }
+    assert.ok(sharedNames > 0, 'The namesake control requires ambiguous names.');
+    console.log(`   ${schools.length} school hashes, ${judgments} judgments including ${sharedNames} namesake choices`);
+  }
 }
 if (failures > 0) { console.error(`simCbbGrid: ${failures} failure${failures === 1 ? '' : 's'}`); process.exit(1); }
 console.log('simCbbGrid: green. Every board is solvable and the school pool is true of the data.');

@@ -17,16 +17,10 @@
  * school and 120+ games runs 53 to 83. The board was designed around what the
  * data actually supports, which is why it was measured before it was built.
  *
- * WHY THE SCHOOL POOL IS DERIVED AT RUNTIME AND NOT LISTED HERE. The obvious
- * shape would be a constant list of famous schools, the way FRANCHISE_POOL
- * works in nbaGrid.ts. That is right for the NBA, where the thirty franchises
- * are fixed forever. It is wrong here: 407 schools qualify to different degrees,
- * the table grows, and a hand kept list of "schools with enough players" is
- * exactly the stale allowlist this repo has already paid for twice (the
- * leaderboard caps in Round 360, the Transfer Path hints in Round 294). The
- * pool is computed from the loaded data every time instead, so it cannot
- * disagree with the table it came from.
+ * The archive pins the ordered school rotation. simCbbGrid verifies it and
+ * each eligible school's ordered stats against the full table on roster refresh.
  */
+import schoolHashes from '@/data/cbbGridSchools.json';
 import { supabase } from '@/integrations/supabase/client';
 import { normalizeGridName, type GridFetchOptions } from '@/lib/gridEngine';
 import type { PlayerSourceConfig } from '@/lib/playerSearch';
@@ -152,34 +146,52 @@ function seasonYear(v: string | null): number {
  *  small league, so the page shows its error state instead of a thin grid. */
 export const CBB_MIN_POOL_SIZE = 30000;
 
-export async function fetchCbbGridData(opts: GridFetchOptions = {}): Promise<CbbGridData | null> {
+export function fetchCbbGridData(opts: GridFetchOptions = {}): Promise<CbbGridData | null> {
+  return readCbbPlayers(opts);
+}
+
+async function readCbbPlayers(opts: GridFetchOptions, boardSchools?: CbbCategory[], signal?: AbortSignal): Promise<CbbGridData | null> {
   const COLUMNS = 'player_name, schools, points, trb, ast, games, position, year_from, year_to';
   const select = opts.withIds ? `player_slug, ${COLUMNS}` : COLUMNS;
   try {
     const PAGE_SIZE = 1000;
     const rows: RawCbbRow[] = [];
+    let expectedRows: number | null = null;
     for (let from = 0; ; from += PAGE_SIZE) {
       /* Paged because PostgREST caps every select at 1,000 rows, and retried
          because each page is a query the database sometimes cancels under load
          (Postgres 57014). Round 358 found that one dropped page meant an
          unplayable grid, silently, and Round 359 found the same shape in the
          shared paging helper. */
-      const page = async () => await supabase
-        .from('ncaa_player_stats' as never)
-        .select(select)
-        .not('schools', 'is', null)
-        .order('id', { ascending: true })
-        .range(from, from + PAGE_SIZE - 1);
-      let { data, error } = await page();
-      for (let attempt = 1; attempt <= 2 && (error || !data); attempt++) {
+      const page = () => {
+        const verifyFullCount = !!signal && !boardSchools && from === 0;
+        let query = supabase.from('ncaa_player_stats' as never).select(select, verifyFullCount ? { count: 'exact' } : undefined);
+        if (boardSchools) {
+          // A substring also finds transfers listed under multiple schools.
+          const filters = boardSchools.map(s => 'schools.like.' + JSON.stringify('%' + s.id + '%'));
+          query = query.or(filters.join(','));
+        } else {
+          query = query.not('schools', 'is', null);
+        }
+        const pageQuery = query.order('id', { ascending: true }).range(from, from + PAGE_SIZE - 1);
+        return signal ? pageQuery.abortSignal(signal) : pageQuery;
+      };
+      let { data, error, count } = await page();
+      for (let attempt = 1; attempt <= 2 && !signal?.aborted && (error || !data); attempt++) {
         await new Promise((r) => setTimeout(r, 400 * attempt));
-        ({ data, error } = await page());
+        ({ data, error, count } = await page());
       }
       if (error || !data) return null;
+      if (signal && !boardSchools && from === 0) {
+        if (count === null) return null;
+        expectedRows = count;
+      }
       rows.push(...(data as unknown as RawCbbRow[]));
-      if (data.length < PAGE_SIZE) break;
+      if (data.length < PAGE_SIZE || rows.length === expectedRows) break;
     }
 
+    if (expectedRows !== null && rows.length !== expectedRows) return null;
+    const requested = boardSchools && new Set(boardSchools.map(row => row.id));
     const players: CbbPlayer[] = [];
     const byNormalizedName = new Map<string, CbbPlayer[]>();
 
@@ -189,7 +201,7 @@ export async function fetchCbbGridData(opts: GridFetchOptions = {}): Promise<Cbb
       if (!name || !schoolsStr) continue;
 
       const schools = new Set(schoolsStr.split(',').map((t) => t.trim()).filter(Boolean));
-      if (schools.size === 0) continue;
+      if (schools.size === 0 || (requested && ![...schools].some(id => requested.has(id)))) continue;
 
       const entry: CbbPlayer = {
         name,
@@ -209,7 +221,7 @@ export async function fetchCbbGridData(opts: GridFetchOptions = {}): Promise<Cbb
       if (under) under.push(entry); else byNormalizedName.set(key, [entry]);
     }
 
-    return players.length >= CBB_MIN_POOL_SIZE ? { players, byNormalizedName } : null;
+    return boardSchools || players.length >= CBB_MIN_POOL_SIZE ? { players, byNormalizedName } : null;
   } catch {
     return null;
   }
@@ -251,8 +263,46 @@ export function eligibleSchools(data: CbbGridData, minPerCell = CBB_MIN_PER_CELL
      order, which follows the order rows arrived in. Round 362 is the reason
      that distinction is taken seriously here: a date indexed pick over an
      unordered pool is not stable. */
-  out.sort((a, b) => a.id.localeCompare(b.id));
-  return out;
+  return out.sort(compareSchools);
+}
+
+function compareSchools(a: CbbCategory, b: CbbCategory) {
+  return a.id.localeCompare(b.id);
+}
+
+const hashesBySchool: Record<string, string> = schoolHashes;
+// Old saves use the browser's collation, which can differ from the archive generator's.
+const certifiedSchools = Object.keys(hashesBySchool)
+  .map<CbbCategory>(id => ({ kind: 'school', id, label: id }))
+  .sort(compareSchools);
+
+/** Covers every field used to select a namesake or judge a cell, in original row order. */
+export async function cbbSchoolHash(data: CbbGridData, school: string): Promise<string> {
+  const rows = data.players.filter(p => p.schools.has(school)).map(p => [
+    p.name, p.points, p.rebounds, p.assists, p.games, p.position, p.fromYear, p.toYear, [...p.schools],
+  ]);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(rows)));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function loadCbbBoard(seed: number, fullData: CbbGridData | null, signal: AbortSignal) {
+  if (!fullData) {
+    const puzzle = buildCbbGridPuzzle(seed, certifiedSchools);
+    if (puzzle && globalThis.crypto?.subtle) {
+      const data = await readCbbPlayers({}, puzzle.rows, signal);
+      if (data && !signal.aborted) {
+        const hashes = await Promise.all(puzzle.rows.map(row => cbbSchoolHash(data, row.id))).catch(() => null);
+        if (hashes && puzzle.rows.every((row, i) => hashes[i] === hashesBySchool[row.id])) {
+          return { puzzle, data, full: false };
+        }
+      }
+    }
+    if (signal.aborted) return null;
+    fullData = await readCbbPlayers({}, undefined, signal);
+  }
+  if (!fullData || signal.aborted) return null;
+  const puzzle = buildCbbGridPuzzle(seed, eligibleSchools(fullData));
+  return puzzle ? { puzzle, data: fullData, full: true } : null;
 }
 
 export const CBB_PLAYER_SOURCE: PlayerSourceConfig = {
