@@ -57,14 +57,14 @@ const NflConnect4 = () => {
 
   const handleSelectPlayer = async (entity: PlayerEntity) => {
     if (isValidating) return;
-    await submitPlayer(entity.rawName || entity.name);
-    setPlayerInput('');
+    const outcome = await submitPlayer(entity.rawName || entity.name);
+    if (outcome !== 'retry') setPlayerInput('');
   };
 
   const handleFreeText = async (value: string) => {
     if (isValidating) return;
-    await submitPlayer(value);
-    setPlayerInput('');
+    const outcome = await submitPlayer(value);
+    if (outcome !== 'retry') setPlayerInput('');
   };
 
   const targetRow = selectedCol !== null ? getTargetRow(selectedCol) : null;

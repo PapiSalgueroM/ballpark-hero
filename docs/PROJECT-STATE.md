@@ -1,3 +1,9 @@
+### December 2, 2026. Connect 4 checker retries
+
+NBA, NFL, NHL and MLB Connect 4 keep the player name, selected column and turn when the answer checker is unavailable. A successful verified mismatch still explains which attribute failed. A successful match uses the returned player name and places one disc. The client handles a rate limit, unavailable service, network failure, incomplete JSON and an unverified answer as retries.
+
+The original hooks failed 32 of 48 outage and malformed-response cases. All 48 passed after the fix, including a subsequent accepted move for every case. Page tests verified four auto-complete retries and the three sports that allow a typed name. The deployed validator sources matched the repository across all four sports. No backend deployment is required.
+
 ### December 2, 2026. Dart Draft keyboard aim
 
 The aim button takes focus when a player chooses a position. Space or Enter locks each axis, then focus moves to the landing result. The page leaves Space available for scrolling or other controls outside the aim. The sweeping line now folds back onto the board after long frames, including when a browser pauses animation in another tab.

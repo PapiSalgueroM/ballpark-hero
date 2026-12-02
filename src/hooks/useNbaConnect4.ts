@@ -3,7 +3,8 @@ import { makeFirstDraw } from '@/lib/firstDraw';
 import { getRandomConnect4Board } from '@/data/nbaConnect4Boards';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { normalizeName } from '@/lib/playerSearch';
-import { normalizeValidationReason } from '@/lib/validationReason';
+import { readConnect4Decision } from '@/lib/connect4Validation';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '@/integrations/supabase/client';
 import type {
   Connect4Team,
   Connect4Grid,
@@ -142,12 +143,12 @@ export function useNbaConnect4() {
 
       try {
         const resp = await fetch(
-          `${"https://flawuiqbvjobmkfkauhw.supabase.co"}/functions/v1/nba-connect4-validate`,
+          `${SUPABASE_URL}/functions/v1/nba-connect4-validate`,
           {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZsYXd1aXFidmpvYm1rZmthdWh3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU4NTUwNzYsImV4cCI6MjA5MTQzMTA3Nn0.L8xWIXikPIaXC0XOL-FLOuPQb6idws2NdliARxBgk_Y"}`,
+              Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
             },
             body: JSON.stringify({
               playerName: trimmed,
@@ -157,26 +158,20 @@ export function useNbaConnect4() {
           }
         );
 
-        const result = await resp.json();
-
-        if (!result.valid) {
-          /* The reason may be an object keyed by the two attributes (a
-             records or cache decided refusal), never render it raw. */
-          setValidationError(
-            normalizeValidationReason(result.reason, `${trimmed} doesn't match both "${colAttr}" and "${rowAttr}"`)
-          );
+        const decision = await readConnect4Decision(resp, trimmed, colAttr, rowAttr);
+        if (decision.kind !== 'match') {
+          setValidationError(decision.message);
           setIsValidating(false);
+          if (decision.kind === 'retry') return 'retry' as const;
           return;
         }
-
-        // Use the full proper name from AI if available
-        if (result.fullName) displayName = result.fullName;
+        displayName = decision.playerName;
       } catch {
         // FAIL CLOSED: a network/parse failure must NOT let an unchecked answer
         // through, reject with a retry message instead of placing the piece.
         setValidationError("Couldn't verify your answer right now, please try again.");
         setIsValidating(false);
-        return;
+        return 'retry' as const;
       }
 
       // Re-check duplicate against the resolved display name too, in case the

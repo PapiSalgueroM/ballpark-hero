@@ -22,10 +22,11 @@
  * Nothing here reaches the network: the hooks are mocked, the supabase
  * client is a stub that throws on any use, and fetch rejects.
  */
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import type { ComponentType, ReactNode } from 'react';
+import * as playerSearch from '@/lib/playerSearch';
 import NbaConnect4 from '@/pages/NbaConnect4';
 import MlbConnect4 from '@/pages/MlbConnect4';
 import NflConnect4 from '@/pages/NflConnect4';
@@ -101,6 +102,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** Every column header keeps its arrow's room: an invisible arrow, never a hidden or missing one. */
@@ -114,6 +116,46 @@ function expectHeaderArrowsKeepTheirRoom(root: HTMLElement) {
     expect(arrow!.classList.contains('hidden'), `${name} arrow is not display none`).toBe(false);
   }
 }
+
+describe('an unavailable checker keeps the submitted name in the box', () => {
+  for (const [sport, Page] of PAGES) {
+    it(`${sport}: the same selected player can be retried`, async () => {
+      const player: playerSearch.PlayerEntity = {
+        key: 'test player', name: 'Test Player', rawName: 'Test Player', meta: {}, matchRank: 0, prominence: 0,
+      };
+      vi.spyOn(playerSearch, 'searchPlayers').mockResolvedValue({ results: [player], error: null });
+      const submitPlayer = vi.fn().mockResolvedValueOnce('retry').mockResolvedValueOnce(undefined);
+      hook.current = { ...endState('playing'), selectedCol: 0, usedPlayers: new Set(), submitPlayer };
+      mount(Page);
+      const input = screen.getByRole('combobox') as HTMLInputElement;
+      fireEvent.change(input, { target: { value: 'Test' } });
+      fireEvent.click(await screen.findByRole('option'));
+      await waitFor(() => expect(submitPlayer).toHaveBeenCalledTimes(1));
+      expect(input.value).toBe('Test Player');
+      fireEvent.click(input);
+      fireEvent.click(await screen.findByRole('option'));
+      await waitFor(() => expect(input.value).toBe(''));
+      expect(submitPlayer.mock.calls).toEqual([['Test Player'], ['Test Player']]);
+    });
+
+    if (sport !== 'NBA') {
+      it(`${sport}: a free-text answer survives an outage and Enter retries it`, async () => {
+        vi.spyOn(playerSearch, 'searchPlayers').mockResolvedValue({ results: [], error: null });
+        const submitPlayer = vi.fn().mockResolvedValueOnce('retry').mockResolvedValueOnce(undefined);
+        hook.current = { ...endState('playing'), selectedCol: 0, usedPlayers: new Set(), submitPlayer };
+        mount(Page);
+        const input = screen.getByRole('combobox') as HTMLInputElement;
+        fireEvent.change(input, { target: { value: 'Typed Name' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        await waitFor(() => expect(submitPlayer).toHaveBeenCalledTimes(1));
+        expect(input.value).toBe('Typed Name');
+        fireEvent.keyDown(input, { key: 'Enter' });
+        await waitFor(() => expect(input.value).toBe(''));
+        expect(submitPlayer.mock.calls).toEqual([['Typed Name'], ['Typed Name']]);
+      });
+    }
+  }
+});
 
 describe('Round 952: every US Connect 4 page mounts the shared finish', () => {
   for (const [sport, Page, sportKey] of PAGES) {
