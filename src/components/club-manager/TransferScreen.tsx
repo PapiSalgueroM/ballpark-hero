@@ -5,6 +5,7 @@ import type { RecruitmentCommit, RecruitmentPick } from '@/lib/clubManagerRecrui
 import { normalizeName } from '@/lib/playerSearch';
 import { cn } from '@/lib/utils';
 import { bannerClearance } from '@/components/club-manager/deskCue';
+import { useRevealScroll } from '@/hooks/useRevealScroll';
 /* Round 194: the nationality filter, CM-7's last open line. Per-world maps
    so a 2010 name never wears a 2026 flag. Round 1520: a made up man reads his
    own country (shownNation), so the filter finds him under it. */
@@ -15,8 +16,9 @@ import { currencySymbol } from '@/lib/clubManagerStart';
 import { FreeAgentPool } from '@/components/club-manager/FreeAgentPool';
 import { AppearanceFeeOffer, type AddOnTiming } from './AppearanceFeeCard';
 import { SummerBudgetForecast } from './SummerBudgetForecast';
+import { BuybackOptionsCard, BuybackSalePreview } from './TransferBuybackCard';
 import { Newspaper, ArrowDownToLine, ArrowUpFromLine, Handshake, Zap, TrendingUp } from 'lucide-react';
-import { money, moneyIn, sellValue, releaseClauseOf, loanEligible, loanFeeOf, activeLoans, loanOutFee, canLeaveSquad, squadDepartureRefusal, dealPackageValue, careerLeagueOf, loanOutRefusal, shownNation, foreignRosterSlots, incomingBidRegistrationRefusal } from '@/lib/clubManager';
+import { money, moneyIn, sellValue, releaseClauseOf, loanEligible, loanFeeOf, activeLoans, loanOutFee, canLeaveSquad, squadDepartureRefusal, dealPackageValue, careerLeagueOf, loanOutRefusal, shownNation, foreignRosterSlots, incomingBidRegistrationRefusal, buybackOptionsOf, buybackSaleTerms } from '@/lib/clubManager';
 import type { CareerState, CMPlayer, MarketPlayer, TransferStatus, DealExtras } from '@/lib/clubManager';
 /* Round 506: the deal desk. The screen reads the SAME verdict and the SAME
    meter the engine judges with, so what the bar says while you are typing and
@@ -75,8 +77,9 @@ interface TransferScreenProps {
   onDismissNegotiation: () => void;
   onClause: (mp: MarketPlayer) => void;
   onLoan: (mp: MarketPlayer) => void;
-  onAcceptBid: (playerId: string) => void;
+  onAcceptBid: (playerId: string, structure?: 'buyback') => void;
   onRejectBid: (playerId: string) => void;
+  onStartBuybackNegotiation?: (id: string) => void;
   /* Round 94: the transfer-status controls. */
   onSetStatus: (playerId: string, status: TransferStatus | null) => void;
   onLoanOut: (playerId: string) => void;
@@ -117,7 +120,7 @@ const STATUS_META: Record<TransferStatus, { short: string; tint: string; blurb: 
 export function TransferScreen({
   career, market,
   onNegotiate, onOffer, onWalk, onDismissNegotiation, onClause, onLoan,
-  onAcceptBid, onRejectBid, onSetStatus, onLoanOut,
+  onAcceptBid, onRejectBid, onStartBuybackNegotiation, onSetStatus, onLoanOut,
   onProposeTerms, onBuyLoanee, onEndLoanEarly, onRecallLoanee, onSignFreeAgent,
   deskNote, onClearNote, onCommitLoanPlan, onCommitRecruitment,
 }: TransferScreenProps) {
@@ -177,6 +180,27 @@ export function TransferScreen({
   const europeanPlaces = uclTransferOutlook(career);
   const bids = career.incomingBids ?? [];
   const log = career.transferLog ?? [];
+  const buybacks = useMemo(() => buybackOptionsOf(career), [career]);
+  const openingBuyback = useRef<string | null>(null);
+  const sellingWithBuyback = useRef<string | null>(null);
+  const sellTab = useRef<HTMLButtonElement>(null);
+  const termsHeading = useRef<HTMLSpanElement>(null);
+  const buybackTermsId = neg?.status === 'open' && neg.phase === 'terms' ? neg.buybackId : undefined;
+  const revealBuyback = buybackTermsId !== undefined && openingBuyback.current === buybackTermsId;
+  const buybackTermsRef = useRevealScroll<HTMLDivElement>(buybackTermsId, { enabled: revealBuyback, skipFirst: false });
+  useLayoutEffect(() => {
+    if (revealBuyback) termsHeading.current?.focus({ preventScroll: true });
+  }, [buybackTermsId, revealBuyback]);
+  useLayoutEffect(() => {
+    if (!sellingWithBuyback.current || bids.some(b => b.playerId === sellingWithBuyback.current)) return;
+    sellingWithBuyback.current = null;
+    sellTab.current?.focus({ preventScroll: true });
+  }, [bids]);
+
+  const openBuyback = onStartBuybackNegotiation && ((id: string) => {
+    openingBuyback.current = id;
+    onStartBuybackNegotiation(id);
+  });
 
   /* Restore the submitted package when reopening an appearance or instalment offer. */
   const table = neg ? JSON.stringify([neg.player.club, neg.player.name]) : null;
@@ -456,7 +480,7 @@ export function TransferScreen({
       {/* Round 71: live negotiation table */}
       {europeanPlaces && (mode === 'buy' || mode === 'free' || neg?.status === 'open') && <p className="rounded-lg border border-border p-2 text-xs">{europeanPlaces} Manage places in Cups, Champions League.</p>}
       {neg && (
-        <div className={cn(
+        <div ref={buybackTermsRef} className={cn(
           'rounded-xl border p-3',
           neg.status === 'agreed' ? 'border-emerald-500/50 bg-emerald-500/10'
             : neg.status === 'open' ? 'border-gold/50 bg-gold/5'
@@ -467,7 +491,7 @@ export function TransferScreen({
              box is the same size with the class as without it. */
           landed && 'cm-win-pulse',
           stung && 'cm-loss-shake',
-        )} data-testid="cm-deal-card" data-deal-moment={dealMoment ? dealMoment.status : undefined}>
+        )} data-testid="cm-deal-card" data-deal-moment={dealMoment ? dealMoment.status : undefined} data-cm-buyback-terms={buybackTermsId}>
           <div className="flex items-center justify-between gap-2 mb-1">
             <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
               <Handshake className="w-3.5 h-3.5" />
@@ -475,7 +499,8 @@ export function TransferScreen({
                   left edge, so at 1.6 scale it stays inside the card on a 320
                   phone whatever the length of the name beside it. */}
               <span>
-                <span data-testid="cm-deal-status" className={cn('inline-block origin-left', landed && 'cm-slam')}>
+                <span ref={termsHeading} tabIndex={buybackTermsId ? -1 : undefined}
+                  data-testid="cm-deal-status" className={cn('inline-block origin-left', landed && 'cm-slam')}>
                   {neg.status === 'open'
                     ? (neg.phase === 'terms' ? 'Personal terms' : 'Negotiating')
                     : neg.status === 'agreed' ? 'DEAL DONE' : neg.status === 'hijacked' ? 'HIJACKED' : 'DEAL COLLAPSED'}
@@ -670,6 +695,9 @@ export function TransferScreen({
           {neg.status === 'open' && neg.phase === 'terms' && want && terms && (
             <>
               <p className="text-[11px] italic text-muted-foreground mb-2">"{neg.terms?.note}"</p>
+              {buybackTermsId && <p className="mb-2 rounded-md border border-border p-2 text-xs">
+                The buyback fee is fixed. Your club pays the fee and signing bonus if he signs.
+              </p>}
               {neg.agreedExtras?.appearanceTrigger && <p className="mb-2 rounded-md border border-border p-2 text-xs">
                 {money(neg.agreedFee ?? 0)} transfer fee at signing. {money(neg.agreedExtras.addOn ?? 0)} more if {neg.player.name} makes {neg.agreedExtras.appearanceTrigger} league appearances for {career.clubName}.
                 {' '}Maximum transfer fee {money((neg.agreedFee ?? 0) + (neg.agreedExtras.addOn ?? 0))}. His signing bonus and wages are separate.
@@ -858,6 +886,8 @@ export function TransferScreen({
         </div>
       )}
 
+      <BuybackOptionsCard options={buybacks} money={money} onTalk={openBuyback} />
+
       {onCommitRecruitment && <button data-cm-shortlist-open className="min-h-11 min-w-11 w-full rounded-lg border border-border px-3 text-sm font-bold" onClick={e => { shortlistOpener.current = e.currentTarget; marketPlace.current = null; setShortlist(null); }}>Shortlist</button>}
 
       {/* Mode toggle */}
@@ -881,6 +911,7 @@ export function TransferScreen({
           </button>
         )}
         <button
+          ref={sellTab}
           onClick={() => setMode('sell')}
           className={cn('rounded-lg border py-2 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all',
             mode === 'sell' ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border text-foreground hover:border-primary')}
@@ -1100,52 +1131,58 @@ export function TransferScreen({
                 const p = career.squad.find(x => x.id === b.playerId);
                 const refusal = p ? squadDepartureRefusal(career, p) ?? incomingBidRegistrationRefusal(career, b, p)
                   : 'He has already left your squad.';
+                const buyback = refusal ? null : buybackSaleTerms(career, b.playerId);
                 return (
-                  <div key={b.playerId} className={cn('flex items-center gap-2', b.clauseMet && 'rounded-lg border border-red-500/40 bg-red-500/5 px-2 py-1.5')}>
-                    <div className="flex-1 min-w-0 text-xs text-foreground">
-                      <div className="truncate">
-                        <span className="font-bold">{b.club}</span>
-                        {b.clauseMet ? ' trigger the ' : b.loan ? ' want ' : ' bid '}
-                        <span className="font-bold text-gold">{money(b.offer)}</span>
-                        {b.clauseMet ? ' release clause in ' : b.loan ? ' to take ' : ' for '}{b.playerName}
-                        {b.clauseMet ? "'s contract" : ''}
-                        {b.loan && <span className="text-[9px] text-sky-400 ml-1">(season loan)</span>}
-                        {b.status === 'improved' && <span className="text-[9px] text-emerald-400 ml-1">(improved, final)</span>}
-                      </div>
-                      {/* Round 193: a met clause is not a negotiation. */}
-                      {p && b.loan && <div className="text-[10px] text-muted-foreground">The host can buy him for {money(loanOutTermsFor(sellValue(p), b.offer).optionFee)}.</div>}
-                      {p && europeanPlaces && <div className="text-xs text-muted-foreground">{uclDepartureOutlook(career, p.id)}</div>}
-                      {refusal && <div id={`cm-bid-refusal-${b.playerId}`} className="text-xs text-muted-foreground">{refusal}</div>}
-                      {b.clauseMet && !refusal && (
-                        <div className="text-[9px] text-red-400 truncate">You signed this exit door at his renewal. It cannot be rejected, and it executes itself on deadline day.</div>
-                      )}
-                      {b.rival && (
-                        <div className="text-[9px] text-emerald-400 truncate">
-                          {b.rival} are in the race too, which is why the number is that high.
+                  <div key={b.playerId} className={buyback ? 'space-y-1' : undefined}>
+                    <div className={cn('flex items-center gap-2', b.clauseMet && 'rounded-lg border border-red-500/40 bg-red-500/5 px-2 py-1.5')}>
+                      <div className="flex-1 min-w-0 text-xs text-foreground">
+                        <div className="truncate">
+                          <span className="font-bold">{b.club}</span>
+                          {b.clauseMet ? ' trigger the ' : b.loan ? ' want ' : ' bid '}
+                          <span className="font-bold text-gold">{money(b.offer)}</span>
+                          {b.clauseMet ? ' release clause in ' : b.loan ? ' to take ' : ' for '}{b.playerName}
+                          {b.clauseMet ? "'s contract" : ''}
+                          {b.loan && <span className="text-[9px] text-sky-400 ml-1">(season loan)</span>}
+                          {b.status === 'improved' && <span className="text-[9px] text-emerald-400 ml-1">(improved, final)</span>}
                         </div>
-                      )}
-                      {b.fromListing && !b.rival && (
-                        <div className="text-[9px] text-muted-foreground truncate">They know he is listed, so this is a market price.</div>
+                        {/* Round 193: a met clause is not a negotiation. */}
+                        {p && b.loan && <div className="text-[10px] text-muted-foreground">The host can buy him for {money(loanOutTermsFor(sellValue(p), b.offer).optionFee)}.</div>}
+                        {p && europeanPlaces && <div className="text-xs text-muted-foreground">{uclDepartureOutlook(career, p.id)}</div>}
+                        {refusal && <div id={`cm-bid-refusal-${b.playerId}`} className="text-xs text-muted-foreground">{refusal}</div>}
+                        {b.clauseMet && !refusal && (
+                          <div className="text-[9px] text-red-400 truncate">You signed this exit door at his renewal. It cannot be rejected, and it executes itself on deadline day.</div>
+                        )}
+                        {b.rival && (
+                          <div className="text-[9px] text-emerald-400 truncate">
+                            {b.rival} are in the race too, which is why the number is that high.
+                          </div>
+                        )}
+                        {b.fromListing && !b.rival && (
+                          <div className="text-[9px] text-muted-foreground truncate">They know he is listed, so this is a market price.</div>
+                        )}
+                      </div>
+                      <button
+                        onClick={() => onAcceptBid(b.playerId)}
+                        disabled={!!refusal}
+                        aria-describedby={refusal ? `cm-bid-refusal-${b.playerId}` : undefined}
+                        title={refusal ?? (b.clauseMet ? 'Shake his hand now instead of on deadline day' : 'Accept the bid')}
+                        className={cn('shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all',
+                          buyback && 'min-h-11 min-w-11', !refusal ? 'bg-emerald-600 text-black hover:opacity-90' : 'bg-secondary text-muted-foreground cursor-not-allowed')}
+                      >
+                        {b.clauseMet ? 'Let him go' : 'Accept'}
+                      </button>
+                      {!b.clauseMet && (
+                        <button
+                          onClick={() => onRejectBid(b.playerId)}
+                          className={cn('shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-secondary text-foreground hover:bg-secondary/70 transition-all',
+                            buyback && 'min-h-11 min-w-11')}
+                        >
+                          Reject
+                        </button>
                       )}
                     </div>
-                    <button
-                      onClick={() => onAcceptBid(b.playerId)}
-                      disabled={!!refusal}
-                      aria-describedby={refusal ? `cm-bid-refusal-${b.playerId}` : undefined}
-                      title={refusal ?? (b.clauseMet ? 'Shake his hand now instead of on deadline day' : 'Accept the bid')}
-                      className={cn('shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all',
-                        !refusal ? 'bg-emerald-600 text-black hover:opacity-90' : 'bg-secondary text-muted-foreground cursor-not-allowed')}
-                    >
-                      {b.clauseMet ? 'Let him go' : 'Accept'}
-                    </button>
-                    {!b.clauseMet && (
-                      <button
-                        onClick={() => onRejectBid(b.playerId)}
-                        className="shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-secondary text-foreground hover:bg-secondary/70 transition-all"
-                      >
-                        Reject
-                      </button>
-                    )}
+                    {buyback && <BuybackSalePreview playerId={b.playerId} offer={b.offer} terms={buyback} money={money}
+                      onAccept={() => { sellingWithBuyback.current = b.playerId; onAcceptBid(b.playerId, 'buyback'); }} />}
                   </div>
                 );
               })}

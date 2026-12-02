@@ -27,6 +27,7 @@ const WhatsNew = () => {
         <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">December 1, 2026</h2>
           <ul className="list-disc pl-5 space-y-2">
+            <li>Keep a buyback option on an eligible sale in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. Compare the money today, then decide next summer whether to bring the player back at the agreed fee.</li>
             <li>See whether the league Golden Boot can be confirmed in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. Stats shows the current leader, and Season Review shows whether the saved goals settled the award.</li>
             <li>Browse the full league scorer list in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. Open Stats and Top scorers, then page through the league or choose My squad to see how each player ranks.</li>
             <li>Follow the Champions League Golden Boot in <Link to="/club-manager" className="text-primary hover:underline">Club Manager</Link>. Open Cups and Top scorers in a new edition to see the race through the final, including when your club is out.</li>

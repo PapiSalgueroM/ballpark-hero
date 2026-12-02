@@ -1,5 +1,5 @@
 import {
-  type CareerState, legacySeason, sponsorBonusEarned, summerBoardAllocation, summerForecastAssessment,
+  type CareerState, buybackOptionsOf, legacySeason, sponsorBonusEarned, summerBoardAllocation, summerForecastAssessment,
   summerForecastLeague, uclPlacesIn, weighedTrophies,
 } from './clubManager';
 import { appearanceFeeDesk, canBookAppearanceFee, settleAppearanceFees } from './clubManagerAppearanceFees';
@@ -68,6 +68,8 @@ export function summerFinanceQuote(career: CareerState, finish: number, proposal
   const extraPaid = payableInstalmentCents(afterSigned, cents(guaranteedNextSummer));
   const guaranteesDue = signedDue + cents(guaranteedNextSummer);
   const guaranteesPaid = afterAppearance - afterSigned + extraPaid;
+  const nextSummerBuybacks = buybackOptionsOf(career).reduce((total, option) =>
+    option.status === 'waiting' && option.availableSeason === date.season ? total + cents(option.price) : total, 0);
 
   return {
     ...range, finish, currentCash, cashNow, closingCash, guaranteedNextSummer,
@@ -80,5 +82,6 @@ export function summerFinanceQuote(career: CareerState, finish: number, proposal
     legacyConditional: (career.pendingAddOns ?? []).reduce((n, row) => n + cents(row.amount), 0) / 100,
     loanOptions: (career.loanedOut ?? []).reduce((n, row) => n + cents(row.optionFee ?? 0), 0) / 100,
     opening: (afterSigned - extraPaid) / 100,
+    nextSummerBuybacks: nextSummerBuybacks / 100,
   };
 }

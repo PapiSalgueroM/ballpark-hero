@@ -145,6 +145,24 @@ describe('next summer finance forecast', () => {
     expect(actual).toEqual(new Set([Math.round(quote.opening * 100), Math.round((quote.opening - 5) * 100)]));
   });
 
+  it('forecasts an actual buyback option outside the opening transfer budget', () => {
+    const rules = { championshipPlayoffs: true, bundesligaPlayoff: true, frenchPlayoffs: true, inSeasonRatings: true,
+      worldRatingTiming: true, opening2026Loans: true, opening2026Transfers: true } as const;
+    const opening = seeded(2, () => beginLeagueCoachSeason(startCareer('Aston Villa', 'now', undefined, undefined, undefined, undefined, rules)));
+    const bid = opening.incomingBids?.find(row => row.playerName === 'Ibrahim Mbaye');
+    expect(bid).toMatchObject({ club: 'Manchester City', offer: 12.7, status: 'open' });
+    const sold = acceptBid(opening, bid!.playerId, 'buyback')!;
+    expect(sold.budget).toBe(83.2);
+    const withoutRight = { ...sold };
+    delete withoutRight.buybackOptions;
+    const saved = JSON.stringify(sold);
+    const withOption = summerFinanceQuote(sold, 6)!;
+    const withoutOption = summerFinanceQuote(withoutRight, 6)!;
+    expect(withOption).toEqual({ ...withoutOption, nextSummerBuybacks: 15.9 });
+    expect(withOption.guaranteesDue).toBe(0);
+    expect(JSON.stringify(sold)).toBe(saved);
+  });
+
   it('uses the confirmed division and its board grant when the reviewed club moves up or down', () => {
     for (const [club, promoted, division] of [
       ['Everton', false, 'EFL Championship'], ['Norwich City', true, 'Premier League'],
