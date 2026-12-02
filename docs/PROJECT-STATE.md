@@ -32,6 +32,14 @@ On candidate `index-B6RYXsDm.js`, a fresh 2024 Club year draft filled all eleven
 
 On the integrated candidate `index-BENioFwX.js` (SHA256 `8e3d9b0186f8cf080885f361d2d3d4355510524ed1c8c1ec38a6cf654fbbb5f5`), a new eleven-player draft and all four screen sizes reproduced those results. The three prepared matches earned nine points. Keeping the same XI in position earned three. The cup sent zero score or analytics events in those replays. Build Your XI and What's New were the only two of the 176 sitemap records whose content hashes changed.
 
+### December 2, 2026. College Basketball Grid startup
+
+The candidate loads the three schools on a board and checks each roster against its published SHA-256 fingerprint. The school list contains the archive's 106 eligible schools. The page orders them with the same browser collation as previous saves. A missing or changed cohort falls back to the complete live roster. If that read fails or stops short of its reported total, the game offers a retry before a guess can be submitted.
+
+On the December 2 Daily board, a fresh 390px browser reached the cells in 11.85s with the legacy loader and 0.77s and 0.56s in two candidate visits. The candidate read 165,795 bytes in one request, down from 7,155,803 bytes in 44 requests. A historical Czech visit went from 10.47s to 0.61s and restored its earlier Daily save byte for byte. A correct pick, a wrong pick, a reload, Unlimited, an omitted roster row, a source refusal and a successful retry passed on candidate `index-C-hSwj4O.js`.
+
+After a verified college roster update, run `node scripts/simCbbGrid.mjs --refresh-schools`, then `node scripts/simCbbGrid.mjs`. The first command recomputes eligibility from the live roster and checks the archive order before writing fingerprints. The second checks the scoped board against all normalized names, including shared names. Review and ship any changed fingerprints with the roster refresh. If eligibility changes, the archive guard requires reconciling old daily boards first.
+
 ### December 2, 2026. Scout’s Shortlist in four career quizzes
 
 Scout’s Shortlist and the Confidence challenge shipped together from `e7ade5301f9024541760af2bf8a91d5a38d1cfc1` in Lovable deployment `9109a135-8958-4c8d-889e-dd1ab36288b0`. All fourteen game guides and What's New served entry `index-BiOkBR9h.js` with SHA256 `d2bf0678e4e92bb523dbbf6c4aba0ea8c005d9fd23fb769c9adde5f27cda64eb`. The integrated production build, app type check and all 24 selected site, gameplay and archive checks passed. [Scout’s Shortlist](https://github.com/PapiSalgueroM/ballpark-hero/pull/1199) [Confidence challenge](https://github.com/PapiSalgueroM/ballpark-hero/pull/1198)

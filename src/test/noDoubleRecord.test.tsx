@@ -222,10 +222,10 @@ vi.mock('@/lib/nflGrid', async (importOriginal) => ({
   },
   playerMatchesCell: () => false,
 }));
-vi.mock('@/lib/cbbGrid', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/cbbGrid')>()),
-  fetchCbbGridData: async () => F.CBB_GRID(),
-}));
+vi.mock('@/lib/cbbGrid', async (importOriginal) => {
+  const grid = await importOriginal<typeof import('@/lib/cbbGrid')>();
+  return { ...grid, loadCbbBoard: (seed: number, _data: unknown, signal: AbortSignal) => grid.loadCbbBoard(seed, F.CBB_GRID(), signal) };
+});
 /* The search box is a network autocomplete, and it is not what is under
    test. The stand in hands the page one name: by default one nobody in the
    (empty) grid data matches, which a grid scores as a wrong guess, or the
@@ -293,7 +293,7 @@ async function mountEl(el: ReactElement, path: string, ready: (c: HTMLElement) =
 }
 
 const textOf = (el: ParentNode) => (el as HTMLElement).textContent ?? '';
-const resultCard = (c: HTMLElement) => c.querySelector('[role="status"]');
+const resultCard = (c: HTMLElement) => c.querySelector('[data-result-moment]');
 
 /* ------------------------------------------------------------------------ */
 /* The table                                                                 */

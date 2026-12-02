@@ -1,4 +1,4 @@
-import { Fragment, useState, useCallback, useEffect, useMemo } from 'react';
+import { Fragment, useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { GameShell } from '@/components/game/GameShell';
@@ -16,15 +16,11 @@ import { normalizeName, type PlayerEntity } from '@/lib/playerSearch';
 import { dateSeed, getTodayET } from '@/lib/dateUtils';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import {
-  CbbCategory,
   CbbCellStatus,
   CbbGridData,
-  CbbGridPuzzle,
   CBB_PLAYER_SOURCE,
-  buildCbbGridPuzzle,
   cbbGridToEmoji,
-  eligibleSchools,
-  fetchCbbGridData,
+  loadCbbBoard,
   playerMatchesCell,
 } from '@/lib/cbbGrid';
 import { pickNamesake } from '@/lib/gridEngine';
@@ -43,7 +39,6 @@ import { pickNamesake } from '@/lib/gridEngine';
  * than the NBA one rather than accidentally missing a control.
  */
 
-type Phase = 'boot' | 'error' | 'playing';
 type Mode = 'daily' | 'unlimited';
 
 const GUESS_LIMIT = 9;
@@ -57,51 +52,29 @@ function normalize(name: string): string {
 }
 
 const CbbGrid = () => {
-  const [phase, setPhase] = useState<Phase>('boot');
-  const [gridData, setGridData] = useState<CbbGridData | null>(null);
   const [mode, setMode] = useState<Mode>('daily');
-
-  const boot = useCallback(async () => {
-    setPhase('boot');
-    const d = await fetchCbbGridData();
-    if (!d) {
-      setPhase('error');
-      return;
-    }
-    setGridData(d);
-    setPhase('playing');
-  }, []);
-
-  useEffect(() => { boot(); }, [boot]);
-
-  /* The school pool is DERIVED FROM THE LOADED DATA rather than listed in
-     source. 407 schools qualify to different degrees, the table grows, and a
-     hand kept list of "schools with enough players" is the stale allowlist this
-     repo has already paid for twice. Only schools where every achievement
-     clears the floor are eligible, so a board cannot be built with an
-     unanswerable cell in it. */
-  const schools = useMemo<CbbCategory[]>(
-    () => (gridData ? eligibleSchools(gridData) : []),
-    [gridData],
-  );
-
   const todayStr = useMemo(() => getTodayET(), []);
-  const dailyPuzzle = useMemo<CbbGridPuzzle | null>(
-    () => (schools.length >= 3 ? buildCbbGridPuzzle(dateSeed(todayStr), schools) : null),
-    [todayStr, schools],
-  );
-  const [unlimitedPuzzle, setUnlimitedPuzzle] = useState<CbbGridPuzzle | null>(null);
-
-  const newUnlimitedPuzzle = useCallback(() => {
-    if (schools.length < 3) return;
-    setUnlimitedPuzzle(buildCbbGridPuzzle(Math.floor(Math.random() * 1_000_000_000), schools));
-  }, [schools]);
+  const [unlimitedSeed, setUnlimitedSeed] = useState<number | null>(null);
+  const seed = mode === 'daily' ? dateSeed(todayStr) : unlimitedSeed;
+  const [attempt, setAttempt] = useState(0);
+  const fullData = useRef<CbbGridData | null>(null);
+  const [loaded, setLoaded] = useState<{ seed: number; board: Awaited<ReturnType<typeof loadCbbBoard>> } | null>(null);
 
   useEffect(() => {
-    if (mode === 'unlimited' && !unlimitedPuzzle) newUnlimitedPuzzle();
-  }, [mode, unlimitedPuzzle, newUnlimitedPuzzle]);
+    if (seed === null) return;
+    const controller = new AbortController();
+    loadCbbBoard(seed, fullData.current, controller.signal).then(board => {
+      if (controller.signal.aborted) return;
+      if (board?.full) fullData.current = board.data;
+      setLoaded({ seed, board });
+    });
+    return () => controller.abort();
+  }, [seed, attempt]);
 
-  const puzzle = mode === 'daily' ? dailyPuzzle : unlimitedPuzzle;
+  const board = loaded?.seed === seed ? loaded?.board : undefined;
+  const puzzle = board?.puzzle;
+  const gridData = board?.data;
+  const newUnlimitedPuzzle = useCallback(() => setUnlimitedSeed(Math.floor(Math.random() * 1_000_000_000)), []);
 
   const dailyStorageKey = `cbb-grid-daily-${todayStr}`;
 
@@ -146,8 +119,8 @@ const CbbGrid = () => {
     setMode(m);
     setActiveCell(null);
     setQuery('');
-    if (m === 'unlimited' && !unlimitedPuzzle) newUnlimitedPuzzle();
-  }, [unlimitedPuzzle, newUnlimitedPuzzle]);
+    if (m === 'unlimited' && unlimitedSeed === null) newUnlimitedPuzzle();
+  }, [unlimitedSeed, newUnlimitedPuzzle]);
 
   const resetUnlimited = useCallback(() => {
     setUnlimitedCells({});
@@ -210,7 +183,6 @@ const CbbGrid = () => {
     [cells],
   );
 
-  const isLoading = phase === 'boot' || !puzzle || !gridData;
   const emojiGrid = cbbGridToEmoji(cellStatuses);
 
   return (
@@ -284,20 +256,20 @@ const CbbGrid = () => {
           </>
         }
       >
-        {isLoading && phase !== 'error' && (
+        {board === undefined && (
           <GridBoardSkeleton variant="franchise" />
         )}
 
-        {phase === 'error' && (
+        {board === null && (
           <div className="text-center py-12">
             <p className="text-destructive font-semibold mb-3">Couldn't load college basketball career data right now.</p>
-            <button onClick={boot} className="px-6 py-2.5 bg-primary text-primary-foreground rounded-full font-semibold">
+            <button onClick={() => { setLoaded(null); setAttempt(n => n + 1); }} className="px-6 py-2.5 bg-primary text-primary-foreground rounded-full font-semibold">
               Try again
             </button>
           </div>
         )}
 
-        {!isLoading && puzzle && (
+        {puzzle && (
           <>
             <div className="max-w-2xl mx-auto">
               <div className="grid grid-cols-[80px_repeat(3,1fr)] sm:grid-cols-[110px_repeat(3,1fr)] gap-1.5 sm:gap-2">
