@@ -1,5 +1,9 @@
 # Expansion implementation ledger
 
+## December 2, 2026. Higher or Lower, HL-08
+
+The optional confidence challenge gives each player two boosts to spend across eight comparisons. It uses the established sport statistic and displays each recorded total's cutoff. Soccer draws from the two-source international caps list. College football admits the 34 existing quarterback totals and final seasons that match both the Sports Reference-derived table and the NCAA FBS record book. The local candidate passed all ten sports on phone and desktop. The completed challenge has its own unranked score.
+
 Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November 4, 2026, 444117 bytes, SHA256 fda0f7eef07d41f2ba91e89dff3542fef98cd3bd9aabcbe02f70b649797d357a. The supplied book describes twenty games and 409 recommendations. It reviewed public guides rather than this repository. Its absence claims and real-world research are not treated as verified source facts.
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.

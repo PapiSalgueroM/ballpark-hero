@@ -1,3 +1,9 @@
+### December 2, 2026. Higher or Lower confidence challenge
+
+The ten Higher or Lower games offer an optional eight-matchup challenge. Two confidence boosts make a correct pick worth 20 and a miss cost 10. A tie pays 10 and returns the boost. A new challenge avoids the previous eight pairings. Each sport saves its own deck, decisions and revealed totals in the browser.
+
+Local build `index-D6Qw-tM-.js` passed a complete round, reload and rematch on all ten routes at 390px and 1366px. The 20 profiles preserved their previous classic saves and attempted zero score submissions. Two browser tabs choosing opposite players settled one round. A refused save displayed a warning and the player could advance. The confidence oracle checked 7,168 scorecards and 89 existing classic tests passed. Publication is pending.
+
 ### December 2, 2026. Club Manager Premier League run-in
 
 Open Table in the last five rounds of a current Premier League relegation fight. The table checks every club's remaining matches. On the last matchday it uses the actual ten fixtures to preview a win, draw or loss. When two contenders meet, their results depend on each other. Level points stay open until the scores settle the table.
