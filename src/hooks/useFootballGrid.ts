@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { CellState, FootballGridGameStatus, GridAttribute, GridPuzzle } from '@/types/footballGrid';
 import { supabase } from '@/integrations/supabase/client';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
@@ -7,7 +7,8 @@ import { toast } from 'sonner';
 import { rarityPercent } from '@/lib/gridRarity';
 import { dateSeed, getTodayET } from '@/lib/dateUtils';
 import { normalizeGridName, pickNamesake, type GridCategory } from '@/lib/gridEngine';
-import { buildGridPuzzle, fetchNflGridData, playerMatchesCell, type NflGridData } from '@/lib/nflGrid';
+import { buildGridPuzzle, buildNflDeepCutsPuzzle, canSolveNflDeepCutsPuzzle, fetchNflGridData, playerMatchesCell, type NflGridData } from '@/lib/nflGrid';
+import { safeLocalStorage } from '@/lib/safeStorage';
 
 /**
  * The NFL grid, on the shared engine (Round 406, phase 3 of
@@ -28,16 +29,32 @@ import { buildGridPuzzle, fetchNflGridData, playerMatchesCell, type NflGridData 
  * an empty module level array as the fallback its contract requires.
  */
 
-type GridAction =
-  | { t: 'ok'; cellIndex: number; playerName: string; rarity: number }
-  | { t: 'x' };
+type GridPick = { t: 'ok'; cellIndex: number; playerName: string; rarity: number | null };
+type GridAction = GridPick | { t: 'x' };
 
-const GUESS_LIMIT = 15;
+const CLASSIC_GUESS_LIMIT = 15;
+const DEEP_CUT_GUESS_LIMIT = 9;
+
+export type FootballGridMode = 'classic' | 'deep';
 
 function selectionKey(name: string): string {
   const key = name.toLowerCase();
   // The career span changed. Saved picks and rarity still use the same identity.
   return key === 'adrian peterson (2007-2021)' ? 'adrian peterson (2007-2020)' : key;
+}
+
+function filledSquares(actions: GridAction[]): GridPick[] {
+  const cells = new Set<number>();
+  const players = new Set<string>();
+  return actions.filter((action): action is GridPick => {
+    if (action.t !== 'ok' || !Number.isInteger(action.cellIndex) || action.cellIndex < 0 || action.cellIndex > 8
+      || typeof action.playerName !== 'string' || cells.has(action.cellIndex)) return false;
+    const player = selectionKey(action.playerName);
+    if (players.has(player)) return false;
+    players.add(player);
+    cells.add(action.cellIndex);
+    return true;
+  });
 }
 
 /** The board the page renders, with the engine's categories kept beside the labels for matching. */
@@ -49,14 +66,16 @@ const NO_POOL: DailyBoard[] = [];
 
 function attributeOf(c: GridCategory): GridAttribute {
   if (c.kind === 'franchise') return { label: `Played for ${c.label}`, type: 'team' };
+  if (c.id.startsWith('deep:')) return { label: c.label, type: 'misc' };
   if (c.id.startsWith('pos:')) return { label: c.label, type: 'position' };
   if (c.id === 'sb') return { label: c.label, type: 'superbowl' };
   return { label: c.label, type: 'draft' };
 }
 
 /** Today's board from the date seed: the same nine questions for everyone on the same Eastern date. */
-export function dailyBoardFor(todayStr: string): DailyBoard {
-  const built = buildGridPuzzle(dateSeed(todayStr));
+export function dailyBoardFor(todayStr: string, mode: FootballGridMode = 'classic'): DailyBoard {
+  const seed = dateSeed(todayStr);
+  const built = mode === 'deep' ? buildNflDeepCutsPuzzle(seed) : buildGridPuzzle(seed);
   return {
     id: built.id,
     rows: built.rows.map(attributeOf),
@@ -65,10 +84,13 @@ export function dailyBoardFor(todayStr: string): DailyBoard {
   };
 }
 
-export function useFootballGrid() {
-  const [unlimited, setUnlimited] = useState<boolean>(() => {
+export function useFootballGrid(mode: FootballGridMode = 'classic') {
+  const deep = mode === 'deep';
+  const guessLimit = deep ? DEEP_CUT_GUESS_LIMIT : CLASSIC_GUESS_LIMIT;
+  const [classicUnlimited, setUnlimited] = useState<boolean>(() => {
     try { return localStorage.getItem('football-grid-unlimited') === '1'; } catch { return false; }
   });
+  const unlimited = !deep && classicUnlimited;
 
   const toggleUnlimited = useCallback(() => {
     setUnlimited((prev) => {
@@ -93,35 +115,37 @@ export function useFootballGrid() {
   }, []);
 
   const todayStr = useMemo(() => getTodayET(), []);
-  const board = useMemo(() => dailyBoardFor(todayStr), [todayStr]);
+  const board = useMemo(() => dailyBoardFor(todayStr, mode), [todayStr, mode]);
+  const dailySlug = deep ? 'football-grid-deep-cuts' : 'football-grid';
+  const saveKey = `${dailySlug}-daily-${todayStr}`;
 
   const {
     puzzle: dailyPuzzle,
     guesses: dailyActions,
     addGuess: addDailyGuess,
+    takeNewerSave,
     gameStatus: rawDailyStatus,
     isLoading: dailyLoading,
   } = useDailyPuzzle<DailyBoard, GridAction>({
-    gameSlug: 'football-grid',
+    gameSlug: dailySlug,
     puzzles: NO_POOL,
     supabasePuzzle: board,
     getPuzzleId: (p) => p.id,
-    maxGuesses: unlimited ? Infinity : GUESS_LIMIT,
-    isWon: (g) => g.filter((a) => a.t === 'ok').length >= 9,
+    maxGuesses: unlimited ? Infinity : guessLimit,
+    isWon: (g) => filledSquares(g).length === 9,
     deserializeGuesses: (raw) => raw as GridAction[],
   });
 
   const puzzle = dailyPuzzle ?? board;
   const isLoading = dailyLoading || (!gridData && !dataError);
+  const boardError = useMemo(() => deep && gridData !== null && !canSolveNflDeepCutsPuzzle({ id: puzzle.id, ...puzzle.engine }, gridData.players), [deep, gridData, puzzle]);
 
   const [activeCell, setActiveCell] = useState<number | null>(null);
   const [validating, setValidating] = useState(false);
+  const checking = useRef(false);
   const [wrongFlash, setWrongFlash] = useState<{ cellIndex: number; playerName: string } | null>(null);
 
-  const correctActions = useMemo(
-    () => dailyActions.filter((a): a is { t: 'ok'; cellIndex: number; playerName: string; rarity: number } => a.t === 'ok'),
-    [dailyActions],
-  );
+  const correctActions = useMemo(() => filledSquares(dailyActions), [dailyActions]);
 
   const cells = useMemo<CellState[]>(
     () =>
@@ -136,13 +160,13 @@ export function useFootballGrid() {
   );
 
   const correctCount = correctActions.length;
-  const guessesLeft = unlimited ? null : Math.max(0, GUESS_LIMIT - dailyActions.length);
+  const guessesLeft = unlimited ? null : Math.max(0, guessLimit - dailyActions.length);
   const gameStatus: FootballGridGameStatus = rawDailyStatus !== 'playing' ? 'complete' : 'playing';
 
   const rarityScore = useMemo(() => {
-    if (correctActions.length === 0) return null;
-    const avg = correctActions.reduce((sum, a) => sum + Math.min(a.rarity, 100), 0) / correctActions.length;
-    return Math.round(avg);
+    const scores = correctActions.map((action) => action.rarity);
+    if (scores.length === 0 || !scores.every((score): score is number => typeof score === 'number' && Number.isFinite(score))) return null;
+    return Math.round(scores.reduce((sum, score) => sum + Math.min(score, 100), 0) / scores.length);
   }, [correctActions]);
 
   const getRowCol = useCallback(
@@ -155,22 +179,23 @@ export function useFootballGrid() {
   );
 
   const fetchRarity = useCallback(
-    async (puzzleId: string, cellIndex: number, playerKey: string): Promise<number> => {
+    async (puzzleId: string, cellIndex: number, playerKey: string): Promise<number | null> => {
       try {
-        const { count: totalCount } = await supabase
+        const { count: totalCount, error: totalError } = await supabase
           .from('football_grid_selections')
           .select('*', { count: 'exact', head: true })
           .eq('puzzle_id', puzzleId)
           .eq('cell_index', cellIndex);
-        const { count: playerCount } = await supabase
+        const { count: playerCount, error: playerError } = await supabase
           .from('football_grid_selections')
           .select('*', { count: 'exact', head: true })
           .eq('puzzle_id', puzzleId)
           .eq('cell_index', cellIndex)
           .eq('player_name', playerKey);
-        return rarityPercent(totalCount ?? 0, playerCount ?? 0);
+        if (totalError || playerError || totalCount == null || playerCount == null || playerCount > totalCount) return null;
+        return rarityPercent(totalCount, playerCount);
       } catch {
-        return 50;
+        return null;
       }
     },
     [],
@@ -178,7 +203,7 @@ export function useFootballGrid() {
 
   const submitGuess = useCallback(
     async (playerName: string) => {
-      if (activeCell === null || gameStatus !== 'playing' || validating || !gridData) return;
+      if (activeCell === null || gameStatus !== 'playing' || checking.current || !gridData || boardError || takeNewerSave()) return;
       if (cells[activeCell].status === 'correct') return;
 
       /* Judged here, against the key: no network round trip, no quota. The
@@ -199,6 +224,7 @@ export function useFootballGrid() {
         return;
       }
 
+      checking.current = true;
       setValidating(true);
       const capturedCell = activeCell;
       const fits = playerMatchesCell(player, engineCell);
@@ -208,35 +234,34 @@ export function useFootballGrid() {
           /* Round 401: measure the crowd BEFORE this row joins it. The
              formula adds the player's own row itself; inserting first counted
              it twice (a first pick read 100 instead of the unicorn 101). */
+          const saveAtSubmission = safeLocalStorage.getItem(saveKey);
           const rarity = await fetchRarity(puzzle.id, capturedCell, playerKey);
-          await supabase.from('football_grid_selections').insert({
-            puzzle_id: puzzle.id,
-            cell_index: capturedCell,
-            player_name: playerKey,
-          });
+          if (takeNewerSave() || safeLocalStorage.getItem(saveKey) !== saveAtSubmission) return;
           addDailyGuess({ t: 'ok', cellIndex: capturedCell, playerName: player.name, rarity });
+          try {
+            await supabase.from('football_grid_selections').insert({
+              puzzle_id: puzzle.id, cell_index: capturedCell, player_name: playerKey,
+            });
+          } catch { /* The local verdict was already saved. */ }
         } else {
           setWrongFlash({ cellIndex: capturedCell, playerName: player.name });
           setTimeout(() => setWrongFlash(null), 1500);
           addDailyGuess({ t: 'x' });
         }
-      } catch {
-        /* The verdict is already in hand; only the rarity write can fail,
-           and a correct pick still counts without its crowd number. */
-        if (fits) addDailyGuess({ t: 'ok', cellIndex: capturedCell, playerName: player.name, rarity: 50 });
       } finally {
+        checking.current = false;
         setValidating(false);
         setActiveCell(null);
       }
     },
-    [activeCell, gameStatus, validating, gridData, cells, puzzle, getRowCol, fetchRarity, addDailyGuess],
+    [activeCell, gameStatus, gridData, boardError, takeNewerSave, cells, puzzle, getRowCol, fetchRarity, addDailyGuess, saveKey],
   );
 
-  useGameCompletion('football-grid', rawDailyStatus !== 'playing', correctCount * 100);
+  useGameCompletion('football-grid', !deep && rawDailyStatus !== 'playing', correctCount * 100);
 
   return {
     puzzle, cells, activeCell, setActiveCell, submitGuess,
-    validating, gameStatus, guessesLeft, correctCount, rarityScore, getRowCol, isLoading, dataError,
+    validating, gameStatus, guessesLeft, correctCount, rarityScore, getRowCol, isLoading, dataError, boardError,
     unlimited, toggleUnlimited,
   };
 }

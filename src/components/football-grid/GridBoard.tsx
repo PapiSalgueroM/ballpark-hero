@@ -2,12 +2,14 @@ import { CellState, GridPuzzle } from '@/types/footballGrid';
 import { cn } from '@/lib/utils';
 import motion from '@/components/game/GridCellMotion.module.css';
 import layout from '@/components/game/GridCellLayout.module.css';
+import styles from './GridBoard.module.css';
 
 interface Props {
   puzzle: GridPuzzle;
   cells: CellState[];
   activeCell: number | null;
   onCellClick: (index: number) => void;
+  variant?: 'nfl';
   accentVar?: string; // CSS variable name like '--fg-gold' or '--cg-green'
   headerBgVar?: string; // CSS variable for header bg like '--fg-navy'
 }
@@ -24,57 +26,88 @@ function RarityBadge({ rarity }: { rarity: number }) {
   return null;
 }
 
-export function GridBoard({ puzzle, cells, activeCell, onCellClick, accentVar = '--fg-gold', headerBgVar = '--fg-navy' }: Props) {
-  const accent = `hsl(var(${accentVar}))`;
+function nflCluePart(label: string) {
+  return label.replace(/^Played for /, '')
+    .replace('passing yards', 'pass yds').replace('rushing yards', 'rush yds').replace('receiving yards', 'rec yds')
+    .replace(/round (\d+) or later pick/i, 'Round $1+ pick');
+}
+
+function NflClue({ label }: { label: string }) {
+  const parts = label.split(' + ');
+  return <>
+    <span className="sr-only">{parts.join(' and ')}</span>
+    <span aria-hidden="true" className={styles.clue}>
+      {parts.map((part, index) => (
+        <span className={styles.cluePart} key={index}>
+          {index > 0 && <span className={styles.cluePlus}>+</span>}
+          {nflCluePart(part)}
+        </span>
+      ))}
+    </span>
+  </>;
+}
+
+export function GridBoard({ puzzle, cells, activeCell, onCellClick, variant, accentVar = '--fg-gold', headerBgVar = '--fg-navy' }: Props) {
+  const nfl = variant === 'nfl';
+  const accent = (opacity = 1) => `hsl(var(${accentVar}) / ${opacity})`;
   const headerBg = `hsl(var(${headerBgVar}))`;
+  const activeRow = activeCell === null ? null : Math.floor(activeCell / 3);
+  const activeColumn = activeCell === null ? null : activeCell % 3;
+  const defaultClue = 'flex items-center justify-center p-2 rounded-lg border text-center';
+  const defaultClueStyle = { backgroundColor: headerBg, borderColor: accent(0.2), color: accent() };
 
   return (
-    <div className={cn('w-full max-w-lg mx-auto', layout.board)}>
-      <div className="grid grid-cols-4 gap-1.5">
-        <div />
+    <div className={cn('w-full max-w-lg mx-auto', layout.board, nfl && styles.nflBoard)} data-nfl-grid-board={nfl || undefined}>
+      <div className={nfl ? styles.nflGrid : 'grid grid-cols-4 gap-1.5'}>
+        <div aria-hidden="true" className={nfl ? styles.intersection : undefined}>{nfl && '↘'}</div>
 
         {puzzle.cols.map((col, i) => (
           <div
             key={`col-${i}`}
-            className="flex items-center justify-center p-2 rounded-lg border text-center"
-            style={{ backgroundColor: `${headerBg}`, borderColor: `${accent}33` }}
+            className={nfl ? styles.axis : defaultClue}
+            style={nfl ? undefined : defaultClueStyle}
+            data-nfl-axis={nfl ? 'column' : undefined}
+            data-nfl-highlighted={nfl && activeColumn === i || undefined}
           >
-            <span className="text-[11px] md:text-xs font-semibold leading-tight" style={{ color: accent }}>
-              {col.label}
-            </span>
+            {nfl ? <NflClue label={col.label} /> : <span className="text-[11px] md:text-xs font-semibold leading-tight">{col.label}</span>}
           </div>
         ))}
 
         {puzzle.rows.map((row, rowIdx) => (
           <div key={`row-group-${rowIdx}`} className="contents">
             <div
-              className="flex items-center justify-center p-2 rounded-lg border text-center"
-              style={{ backgroundColor: `${headerBg}`, borderColor: `${accent}33` }}
+              className={nfl ? styles.axis : defaultClue}
+              style={nfl ? undefined : defaultClueStyle}
+              data-nfl-axis={nfl ? 'row' : undefined}
+              data-nfl-highlighted={nfl && activeRow === rowIdx || undefined}
             >
-              <span className="text-[11px] md:text-xs font-semibold leading-tight" style={{ color: accent }}>
-                {row.label}
-              </span>
+              {nfl ? <NflClue label={row.label} /> : <span className="text-[11px] md:text-xs font-semibold leading-tight">{row.label}</span>}
             </div>
 
             {[0, 1, 2].map((colIdx) => {
               const cellIndex = rowIdx * 3 + colIdx;
               const cell = cells[cellIndex];
               const isActive = activeCell === cellIndex;
-              const clues = `${row.label} and ${puzzle.cols[colIdx].label}`;
+              const combinedClues = `${row.label} and ${puzzle.cols[colIdx].label}`;
+              const clues = nfl ? combinedClues.replace(/ \+ /g, ' and ') : combinedClues;
               const cellLabel = cell.status === 'correct' ? `Correct for ${clues}.`
                 : cell.status === 'wrong' ? `Try again for ${clues}` : `Answer for ${clues}`;
 
               return (
                 <button
+                  type="button"
                   key={`cell-${cellIndex}`}
                   data-grid-cell-status={cell.status}
+                  data-grid-cell-active={nfl && isActive || undefined}
+                  data-nfl-path={nfl && (activeRow === rowIdx || activeColumn === colIdx) || undefined}
+                  aria-pressed={nfl && cell.status !== 'correct' ? isActive : undefined}
                   onClick={() => cell.status !== 'correct' && onCellClick(cellIndex)}
                   disabled={cell.status === 'correct'}
                   className={cn(
                     'aspect-square rounded-lg border-2 flex flex-col items-center justify-center p-1 transition-all text-center',
                     layout.cell,
                     cell.status === 'correct' && motion.correct,
-                    cell.status === 'correct'
+                    nfl ? styles.nflCell : cell.status === 'correct'
                       ? 'bg-correct/20 border-correct cursor-default'
                       : cell.status === 'wrong'
                         ? 'bg-destructive/20 border-destructive'
@@ -82,18 +115,15 @@ export function GridBoard({ puzzle, cells, activeCell, onCellClick, accentVar = 
                           ? 'ring-2'
                           : 'bg-card border-border cursor-pointer'
                   )}
-                  style={
-                    cell.status === 'empty' && isActive
-                      ? { borderColor: accent, boxShadow: `0 0 0 2px ${accent}4D`, backgroundColor: `${accent}1A` }
-                      : cell.status === 'empty' && !isActive
-                        ? {}
-                        : undefined
-                  }
+                  style={!nfl && cell.status === 'empty' && isActive
+                    ? { borderColor: accent(), boxShadow: `0 0 0 2px ${accent(0.3)}`, backgroundColor: accent(0.1) }
+                    : undefined}
                 >
                   <span className="sr-only">{cellLabel}</span>
                   {cell.status === 'correct' && cell.playerName ? (
-                    <div className={cn('flex flex-col items-center gap-0.5', motion.correctContent, layout.content)}>
+                    <div className={cn('flex flex-col items-center gap-0.5', motion.correctContent, layout.content, nfl && styles.nflResult)}>
                       <span title={cell.playerName} className={cn('text-[11px] md:text-xs font-bold text-foreground leading-tight', layout.name)}>
+                        {nfl && <span aria-hidden="true" className="mr-1">✓</span>}
                         {cell.playerName}
                       </span>
                       {cell.rarity !== null && (
@@ -106,9 +136,9 @@ export function GridBoard({ puzzle, cells, activeCell, onCellClick, accentVar = 
                       )}
                     </div>
                   ) : cell.status === 'wrong' ? (
-                    <span aria-hidden="true" className={cn('text-xs text-destructive font-semibold', motion.wrongContent)}>✗</span>
+                    <span aria-hidden="true" className={cn(nfl ? 'text-base font-bold' : 'text-xs text-destructive font-semibold', motion.wrongContent)}>✗</span>
                   ) : (
-                    <span aria-hidden="true" className="text-lg text-muted-foreground/30">+</span>
+                    <span aria-hidden="true" className={nfl ? 'text-xl font-semibold' : 'text-lg text-muted-foreground/30'}>+</span>
                   )}
                 </button>
               );

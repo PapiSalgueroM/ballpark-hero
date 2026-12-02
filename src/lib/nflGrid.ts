@@ -3,6 +3,7 @@ import {
   buildFranchisePuzzle,
   fetchFranchiseGridData,
   loadGridDifficultyFor,
+  normalizeGridName,
   playerMatchesFranchiseCell,
   saveGridDifficultyFor,
   type FranchiseGridConfig,
@@ -10,7 +11,9 @@ import {
   type GridCategory,
   type GridCell,
   type GridDifficulty,
+  type GridPuzzle,
 } from '@/lib/gridEngine';
+import deepCutsRecipes from './nflGridDeepCutsRecipes.json';
 
 /**
  * Data layer for the NFL grid on the shared engine (Round 405, phase 3 of
@@ -29,8 +32,8 @@ import {
  * franchise (the floor is a Ravens or Texans quarterback, the two youngest
  * franchises). Stat seasons (1,000 yard rushing, 4,000 yard passing) were
  * measured too thin per franchise for a cell (seven Chargers with a 1,000
- * yard rushing season, two Eagles with a 4,000 yard passing season) and are
- * not offered; they stay in the key for the archive and for later boards.
+ * yard rushing season, two Eagles with a 4,000 yard passing season). Classic
+ * leaves them out while Deep Cuts uses only verified combinations.
  * scripts/simNflGrid.mjs recomputes both floors from the key file.
  *
  * MUTUALLY EXCLUSIVE CRITERIA. Unlike the other three franchise grids,
@@ -132,6 +135,70 @@ export const ACHIEVEMENT_POOL: GridCategory[] = [
   { kind: 'achievement', id: 'pos:DB', label: 'Defensive Back' },
 ];
 
+const DEEP_CUTS_YARDS = {
+  pass4k: '4,000+ passing yards', rush1k: '1,000+ rushing yards', rec1k: '1,000+ receiving yards',
+} as const;
+const DEEP_CUTS_FILTERS = {
+  first: { label: 'first-round pick', matches: (p: IndexedPlayer) => p.draftRound === 1 },
+  top10: { label: 'top-10 pick', matches: (p: IndexedPlayer) => p.draftPick != null && p.draftPick >= 1 && p.draftPick <= 10 },
+  rounds23: { label: 'round 2 or 3 pick', matches: (p: IndexedPlayer) => p.draftRound === 2 || p.draftRound === 3 },
+  rounds25: { label: 'round 2 to 5 pick', matches: (p: IndexedPlayer) => p.draftRound != null && p.draftRound >= 2 && p.draftRound <= 5 },
+  round4plus: { label: 'round 4 or later pick', matches: (p: IndexedPlayer) => p.draftRound != null && p.draftRound >= 4 },
+  round6plus: { label: 'round 6 or later pick', matches: (p: IndexedPlayer) => p.draftRound != null && p.draftRound >= 6 },
+  undrafted: { label: 'undrafted', matches: (p: IndexedPlayer) => p.undrafted },
+  champion: { label: 'Super Bowl winner', matches: (p: IndexedPlayer) => p.sbWins >= 1 },
+  twoRings: { label: 'won 2+ Super Bowls', matches: (p: IndexedPlayer) => p.sbWins >= 2 },
+  twoTeams: { label: '2+ franchises', matches: (p: IndexedPlayer) => p.franchises.size >= 2 },
+  threeTeams: { label: '3+ franchises', matches: (p: IndexedPlayer) => p.franchises.size >= 3 },
+} as const;
+
+type DeepCutsStat = keyof typeof DEEP_CUTS_YARDS;
+type DeepCutsFilter = keyof typeof DEEP_CUTS_FILTERS;
+interface DeepCutsCategory extends GridCategory { stat: DeepCutsStat; seasons: number; filter: DeepCutsFilter }
+
+function deepCutsCategory(stat: DeepCutsStat, seasons: number, filter: DeepCutsFilter): DeepCutsCategory {
+  const period = seasons === 1 ? 'in a season' : `in ${seasons}+ seasons`;
+  return { kind: 'achievement', id: `deep:${stat}:${seasons}:${filter}`, stat, seasons, filter,
+    label: `${DEEP_CUTS_YARDS[stat]} ${period} + ${DEEP_CUTS_FILTERS[filter].label}` };
+}
+
+// Recipe indices are part of v1. Keep their meaning stable once published.
+export const NFL_DEEP_CUTS_CATEGORIES = [
+  deepCutsCategory('pass4k', 1, 'first'),
+  deepCutsCategory('pass4k', 1, 'rounds23'),
+  deepCutsCategory('pass4k', 1, 'round4plus'),
+  deepCutsCategory('pass4k', 1, 'champion'),
+  deepCutsCategory('pass4k', 1, 'threeTeams'),
+  deepCutsCategory('pass4k', 2, 'top10'),
+  deepCutsCategory('pass4k', 2, 'champion'),
+  deepCutsCategory('pass4k', 2, 'twoTeams'),
+  deepCutsCategory('pass4k', 3, 'threeTeams'),
+  deepCutsCategory('rush1k', 1, 'undrafted'),
+  deepCutsCategory('rush1k', 1, 'round6plus'),
+  deepCutsCategory('rush1k', 1, 'top10'),
+  deepCutsCategory('rush1k', 1, 'rounds23'),
+  deepCutsCategory('rush1k', 1, 'champion'),
+  deepCutsCategory('rush1k', 2, 'first'),
+  deepCutsCategory('rush1k', 2, 'champion'),
+  deepCutsCategory('rush1k', 3, 'rounds25'),
+  deepCutsCategory('rush1k', 3, 'twoTeams'),
+  deepCutsCategory('rec1k', 1, 'undrafted'),
+  deepCutsCategory('rec1k', 1, 'round4plus'),
+  deepCutsCategory('rec1k', 1, 'twoRings'),
+  deepCutsCategory('rec1k', 1, 'rounds23'),
+  deepCutsCategory('rec1k', 2, 'first'),
+  deepCutsCategory('rec1k', 2, 'champion'),
+  deepCutsCategory('rec1k', 2, 'rounds23'),
+  deepCutsCategory('rec1k', 3, 'rounds25'),
+  deepCutsCategory('rec1k', 3, 'threeTeams'),
+];
+
+const deepCutsById = new Map(NFL_DEEP_CUTS_CATEGORIES.map(category => [category.id, category]));
+
+export function isNflDeepCutsCategory(category: GridCategory): boolean {
+  return category.kind === 'achievement' && deepCutsById.has(category.id);
+}
+
 /** The roster position codes (raw on the key, coarse in the old files) to the
  * eight groups a board can ask for. Codes not listed (K, P, LS, SPEC, KR, PR)
  * fold to ST and are not offered as a criterion. */
@@ -156,7 +223,8 @@ function achievement(player: IndexedPlayer, id: string): boolean {
   if (id === 'undrafted') return player.undrafted;
   if (id === 'late') return player.draftRound !== null && player.draftRound >= 6;
   if (id.startsWith('pos:')) return player.groups.has(id.slice(4));
-  return false;
+  const compound = deepCutsById.get(id);
+  return !!compound && player[compound.stat] >= compound.seasons && DEEP_CUTS_FILTERS[compound.filter].matches(player);
 }
 
 export function playerMatchesCell(player: IndexedPlayer, cell: GridCell): boolean {
@@ -238,6 +306,60 @@ export function saveGridDifficulty(next: GridDifficulty): void {
  */
 export function buildGridPuzzle(seed: number, difficulty: GridDifficulty = 'normal') {
   return buildFranchisePuzzle(FRANCHISE_POOL, ACHIEVEMENT_POOL, seed, difficulty, true);
+}
+
+export const NFL_DEEP_CUTS_MIN_ANSWERS = 2;
+export const NFL_DEEP_CUTS_MAX_ANSWERS = 12;
+
+function deepCutsDay(seed: number): number {
+  if (seed < 10_000_000 || seed > 99_991_231) return seed;
+  const year = Math.floor(seed / 10_000);
+  const month = Math.floor(seed / 100) % 100;
+  const day = seed % 100;
+  return Date.UTC(year, month - 1, day) / 86_400_000;
+}
+
+/** A frozen recipe cycle, selected by calendar day so month and year boundaries advance once. */
+export function buildNflDeepCutsPuzzle(seed: number): GridPuzzle {
+  const versionedSeed = Number.isSafeInteger(seed) ? seed : 0;
+  const day = deepCutsDay(versionedSeed);
+  const length = deepCutsRecipes.length;
+  const recipe = deepCutsRecipes[((day % length) + length) % length];
+  const indices = Array.from(recipe, char => parseInt(char, 36));
+  return { id: `grid-deep-v1-${versionedSeed}`, rows: indices.slice(0, 3).map(index => FRANCHISE_POOL[index]),
+    cols: indices.slice(3).map(index => NFL_DEEP_CUTS_CATEGORIES[index]) };
+}
+
+/** One usable display identity per square across the whole grid (an augmenting-path matching). */
+export function hasDistinctNflDeepCutsAnswers(pools: readonly (readonly string[])[]): boolean {
+  const cells = [...pools].sort((a, b) => a.length - b.length);
+  const assignments = new Map<string, number>();
+  const assign = (cell: number, visited: Set<string>): boolean => {
+    for (const player of cells[cell]) {
+      if (visited.has(player)) continue;
+      visited.add(player);
+      const previous = assignments.get(player);
+      if (previous === undefined || assign(previous, visited)) {
+        assignments.set(player, cell);
+        return true;
+      }
+    }
+    return false;
+  };
+  return cells.length === 9 && cells.every((_, index) => assign(index, new Set()));
+}
+
+/** Recheck the selected recipe against the live key before revealing a playable Deep Cuts board. */
+export function canSolveNflDeepCutsPuzzle(puzzle: GridPuzzle, players: readonly IndexedPlayer[]): boolean {
+  if (!puzzle.id.startsWith('grid-deep-v1-') || puzzle.rows.length !== 3 || puzzle.cols.length !== 3
+    || puzzle.rows.some(category => category.kind !== 'franchise') || !puzzle.cols.every(isNflDeepCutsCategory)
+    || new Set(puzzle.rows.map(row => row.id)).size !== 3 || new Set(puzzle.cols.map(col => deepCutsById.get(col.id)?.stat)).size !== 3) return false;
+  const pools = puzzle.cols.flatMap(col => {
+    const qualified = players.filter(player => achievement(player, col.id));
+    return puzzle.rows.map(row => Array.from(new Set(qualified.filter(player => player.franchises.has(row.id)).map(player => normalizeGridName(player.name)))));
+  });
+  return pools.every(pool => pool.length >= NFL_DEEP_CUTS_MIN_ANSWERS && pool.length <= NFL_DEEP_CUTS_MAX_ANSWERS)
+    && hasDistinctNflDeepCutsAnswers(pools);
 }
 
 export { gridToEmoji } from '@/lib/gridEngine';

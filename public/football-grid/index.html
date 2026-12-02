@@ -3,6 +3,17 @@
 <head>
 
     
+    <script data-dukb-host-analytics-default="">
+      // Lovable reads Consent Mode before the app mounts. Queue its default without loading a tag.
+      (function () {
+        window.dataLayer = window.dataLayer || [];
+        function gtag() {
+          window.__DUKB_HOST_ANALYTICS_DEFAULT__ = arguments;
+          window.dataLayer.push(arguments);
+        }
+        gtag('consent', 'default', { analytics_storage: 'denied' });
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Round 90: index.html must never be cached. The hashed asset files
          under /assets are immutable and still cache normally; only this
@@ -56,7 +67,7 @@
          KEEP THIS IN STEP WITH SITE_JSON_LD in src/lib/pageSchema.ts.
          scripts/simSchema.mjs parses this block and compares it against that
          export, so the two cannot drift apart quietly. -->
-    <script type="application/ld+json">[{"@context":"https://schema.org","@type":"WebSite","@id":"https://douknowball.com/#website","name":"DoUKnowBall","alternateName":"Do U Know Ball","url":"https://douknowball.com/","inLanguage":"en","publisher":{"@id":"https://douknowball.com/#org"}},{"@context":"https://schema.org","@type":"Organization","@id":"https://douknowball.com/#org","name":"DoUKnowBall","url":"https://douknowball.com/","logo":"https://douknowball.com/icon-512.png"},{"@context":"https://schema.org","@type":"WebApplication","@id":"https://douknowball.com/#webapp","name":"DoUKnowBall","url":"https://douknowball.com/","applicationCategory":"GameApplication","operatingSystem":"Web Browser","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@id":"https://douknowball.com/#org"}}]</script><script type="application/ld+json" data-rh="true">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DoUKnowBall","item":"https://douknowball.com"},{"@type":"ListItem","position":2,"name":"NFL Football Games","item":"https://douknowball.com/pro-football"},{"@type":"ListItem","position":3,"name":"NFL Grid","item":"https://douknowball.com/football-grid"}]}</script><script type="application/ld+json" data-rh="true">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How does the rarity score work?","acceptedAnswer":{"@type":"Answer","text":"Every correct cell shows the percentage of players who picked that same name there, based on real picks on the same puzzle. Your score averages those numbers, so lower means rarer, and rarer is the brag."}},{"@type":"Question","name":"Do correct answers use up guesses too?","acceptedAnswer":{"@type":"Answer","text":"Yes. The 15 guess budget counts every submission, so a perfect game spends 9 and leaves room for exactly 6 mistakes."}},{"@type":"Question","name":"What categories show up?","acceptedAnswer":{"@type":"Answer","text":"All 32 franchises, with relocations folded in so the Oilers count as the Titans, plus position groups, draft stories like undrafted or first round, and Super Bowl winners. Every one is answered from a career record of 22,000 players going back to 1970, so a cell never depends on a guess about a guess."}},{"@type":"Question","name":"What happens when I run out of guesses?","acceptedAnswer":{"@type":"Answer","text":"The grid ends and you keep the cells you filled plus their rarity score. A fresh grid lands at midnight Eastern."}},{"@type":"Question","name":"Is this the same as the baseball grid?","acceptedAnswer":{"@type":"Answer","text":"Same core idea, pointed at football history instead, with crowd sourced rarity built in and an unlimited mode for practice."}},{"@type":"Question","name":"Is NFL Grid free to play?","acceptedAnswer":{"@type":"Answer","text":"Yes. NFL Grid is free to play on DoUKnowBall, right in your browser. No download and no signup needed."}}]}</script><script type="application/ld+json" data-rh="true">{"@context":"https://schema.org","@type":"Game","name":"NFL Grid: Daily Pro Football Trivia Grid | DoUKnowBall","description":"Name a player for each cell of the daily 3x3 NFL grid who fits both the row and the column. Rarity scores reward deep cuts. Free football trivia.","url":"https://douknowball.com/football-grid","isAccessibleForFree":true,"gamePlatform":"Web Browser","publisher":{"@id":"https://douknowball.com/#org"}}</script>
+    <script type="application/ld+json">[{"@context":"https://schema.org","@type":"WebSite","@id":"https://douknowball.com/#website","name":"DoUKnowBall","alternateName":"Do U Know Ball","url":"https://douknowball.com/","inLanguage":"en","publisher":{"@id":"https://douknowball.com/#org"}},{"@context":"https://schema.org","@type":"Organization","@id":"https://douknowball.com/#org","name":"DoUKnowBall","url":"https://douknowball.com/","logo":"https://douknowball.com/icon-512.png"},{"@context":"https://schema.org","@type":"WebApplication","@id":"https://douknowball.com/#webapp","name":"DoUKnowBall","url":"https://douknowball.com/","applicationCategory":"GameApplication","operatingSystem":"Web Browser","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@id":"https://douknowball.com/#org"}}]</script><script type="application/ld+json" data-rh="true">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DoUKnowBall","item":"https://douknowball.com"},{"@type":"ListItem","position":2,"name":"NFL Football Games","item":"https://douknowball.com/pro-football"},{"@type":"ListItem","position":3,"name":"NFL Grid","item":"https://douknowball.com/football-grid"}]}</script><script type="application/ld+json" data-rh="true">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How does the rarity score work?","acceptedAnswer":{"@type":"Answer","text":"Every correct cell shows the percentage of players who picked that same name there, based on real picks on the same puzzle. Your score averages those numbers, so lower means rarer, and rarer is the brag."}},{"@type":"Question","name":"Do correct answers use up guesses too?","acceptedAnswer":{"@type":"Answer","text":"Yes. A perfect board takes all nine Deep Cuts guesses. Classic starts with 15, so you can miss up to six times and still fill the board."}},{"@type":"Question","name":"What categories show up?","acceptedAnswer":{"@type":"Answer","text":"Deep Cuts uses passing, rushing and receiving milestones, paired with draft rounds, Super Bowls or how many franchises the player joined. Classic also uses position groups. Both cover all 32 franchises and follow franchise history, so the Oilers count as the Titans."}},{"@type":"Question","name":"What happens when I run out of guesses?","acceptedAnswer":{"@type":"Answer","text":"The grid ends and you keep the cells you filled plus their rarity score. A fresh grid lands at midnight Eastern."}},{"@type":"Question","name":"Do the yardage and team have to match the same season?","acceptedAnswer":{"@type":"Answer","text":"The player can qualify with different teams or in different years. A season counts toward a yardage clue if it was an NFL regular season from 1999 through 2024 and the player reached that yardage in that season."}},{"@type":"Question","name":"Is NFL Grid free to play?","acceptedAnswer":{"@type":"Answer","text":"Yes. NFL Grid is free to play on DoUKnowBall, right in your browser. No download and no signup needed."}}]}</script><script type="application/ld+json" data-rh="true">{"@context":"https://schema.org","@type":"Game","name":"NFL Grid: Daily Pro Football Trivia Grid | DoUKnowBall","description":"Name a player for each cell of the daily 3x3 NFL grid who fits both the row and the column. Rarity scores reward deep cuts. Free football trivia.","url":"https://douknowball.com/football-grid","isAccessibleForFree":true,"gamePlatform":"Web Browser","publisher":{"@id":"https://douknowball.com/#org"}}</script>
     
     
     <!-- Round 286: the site's own social image, on its own domain. The old
@@ -238,6 +249,27 @@
        moment the app appears. The cap on the copy stays so the document
        cannot scroll during the wait. -->
   
+  <script data-dukb-home-boot="">
+    (function () {
+      var page = document.documentElement;
+      page.classList.add('dukb-js');
+      if (location.pathname !== '/' || window.__DUKB_PRERENDER__) return;
+
+      function revealGuide() {
+        window.clearTimeout(deadline);
+        window.removeEventListener('error', onEntryError, true);
+        if (document.getElementById('dukb-boot')) page.classList.add('dukb-home-boot-failed');
+      }
+
+      function onEntryError(event) {
+        if (event.target === document.querySelector('script[type="module"][src]')) revealGuide();
+      }
+
+      // Entry errors and a stalled mount both leave the original guide available.
+      var deadline = window.setTimeout(revealGuide, 12000);
+      window.addEventListener('error', onEntryError, true);
+    })();
+  </script>
   <noscript></noscript>
   
   
@@ -252,37 +284,39 @@
 <div id="dukb-boot" aria-hidden="true"><img src="/logo-mark.svg" alt="" width="72" height="72" decoding="async"></div>
 <div id="dukb-snapshot">
 <div data-site-chrome>
+<p>Ads help keep the games free. Choose whether Google AdSense may use cookies for non-personalized ads. Google Analytics measures page visits. You can play with either or both off. Where we ask first, advertising permission lasts 30 days and we remember a refusal for 180 days. Google Analytics has its own 180-day choice. <a href="/privacy">Learn more</a></p>
 <a href="/">DOUKNOWBALL</a>
 </div>
 <h1>🏈NFL GRID</h1>
-<p>Fill the 3×3 grid. Each cell needs a player matching both the row and column. Daily challenge!</p>
+<p>Pick a different player for each square. Each one has to match the row and the full column clue.</p>
+<p>Stats use NFL regular seasons from 1999 to 2024. The team and milestones can come from different years.</p>
 <h2>NFL Grid: Daily Pro Football Trivia Grid</h2>
-<p>A daily 3×3 grid puzzle where each cell requires a pro football player matching both the row and column criteria. Features a rarity scoring system based on real player selections.</p>
-<p>The grid looks harmless: three rows, three columns, nine cells. Each row and column is a pro football criterion, a franchise, a position group, a draft story, a Super Bowl ring, and every cell needs a player who satisfies both. Then you learn that naming an undrafted Cowboys quarterback is harder than it sounds.</p>
-<p>If daily team grids ever owned your mornings, this is that same itch with a twist: a rarity score that rewards deep cuts over obvious answers. Anyone can finish a grid with superstars. Finishing it with the forgotten third receiver from 2009 is the flex.</p>
-<p>A new puzzle drops at midnight Eastern, and everyone plays the same one.</p>
+<p>Daily pro football grids with real player records. Deep Cuts gives you nine guesses for combinations of career teams, yardage seasons, draft facts and achievements. Classic has its own separate board and progress.</p>
+<p>Deep Cuts gives you nine guesses for nine squares. Each player has to match a franchise, a passing, rushing or receiving milestone, and another career fact. The extra clue might ask for a late draft pick, a Super Bowl win or time with several franchises.</p>
+<p>Classic keeps the original franchises, positions, draft and Super Bowl clues. Both modes show how often other players picked the same answer for that square.</p>
+<p>New Deep Cuts and Classic puzzles drop at midnight Eastern. Each mode saves its own board.</p>
 <h2>How to play NFL Grid, a free online NFL trivia grid puzzle</h2>
 <h3>Reading the row and column criteria</h3>
-<li>Read the three row and three column criteria. A cell crossing Played for Packers with Won Super Bowl needs a player who did both.</li>
+<li>Read every part of the column clue, then check the franchise in its row. For a Colts square with 1,000 rushing yards in a season and Round 6 or later, find a player who played for the Colts, hit that rushing total in a qualifying season and was picked in Round 6 or later.</li>
 <h3>Typing a name into each cell</h3>
 <li>Tap a cell, start typing a name, and pick the player from the suggestions.</li>
-<h3>Watching cells lock green or flash red</h3>
-<li>Correct answers lock in green with a rarity percentage. Wrong ones flash red.</li>
-<h3>Budgeting your 15 guesses</h3>
-<li>Budget carefully: you get 15 guesses for all 9 cells, and every submission counts, so you can only afford 6 misses.</li>
+<h3>Checking each answer</h3>
+<li>Correct answers show a check mark and rarity percentage. A wrong answer flashes and uses one guess.</li>
+<h3>Budgeting your guesses</h3>
+<li>Deep Cuts gives you nine guesses. Classic gives you 15 or lets you switch on unlimited guesses. A valid player pick uses one guess, right or wrong. A name the game does not recognise or one you already used costs nothing.</li>
 <h4>Finishing the grid and sharing your score</h4>
 <li>Fill all nine cells to complete the grid, then share the emoji board and your rarity score.</li>
 <h2>NFL Grid rules: guesses, rarity scores and the daily puzzle</h2>
-<h3>Why every answer must fit twice</h3>
-<li>Every answer must match its row and its column at the same time.</li>
-<h3>The 15 guess budget and unlimited practice</h3>
-<li>You get 15 total guesses, right or wrong. An unlimited guesses toggle exists for stress-free practice.</li>
+<h3>How the career clues combine</h3>
+<li>The franchise, yardage season and other career fact can come from different years. If a clue asks for multiple seasons, the player has to hit the stated yardage in each of them. Deep Cuts includes NFL regular-season yardage from 1999 to 2024.</li>
+<h3>Nine guesses in Deep Cuts</h3>
+<li>A full Deep Cuts board takes nine correct guesses. Classic has a 15-guess budget and an unlimited practice option.</li>
 <h3>How your Rarity Score gets calculated</h3>
 <li>Each correct pick shows what percent of players chose that same name for that cell. Your Rarity Score is the average across your correct cells, and lower is better.</li>
 <h3>Checking answers against 22,000 careers</h3>
 <li>Every answer is checked against a career record of 22,000 players going back to 1970, right in your browser, so a guess is judged the instant you pick it.</li>
 <h4>One shared daily puzzle with saved progress</h4>
-<li>One shared puzzle per day, with your progress saved if you leave and come back.</li>
+<li>Everyone gets the same puzzle each day in each mode. You can leave and come back to the progress you saved in either one.</li>
 <h2>NFL Grid walkthrough: chasing rarity across nine cells</h2>
 <h3>The trap of a double eligible answer</h3>
 <p>Suppose one player fits both a franchise plus Quarterback cell and that franchise plus Undrafted. If you know another quarterback for the same franchise, use that second name for Quarterback and save the flexible answer for Undrafted. You cannot use the same name in two cells.</p>
@@ -296,20 +330,20 @@
 <h3>Why journeymen cover more cells</h3>
 <li>A player who has played for several franchises can give you more options. Check both criteria and keep a short list, because a name already filled on your board cannot be used again.</li>
 <h3>Changing angles after a missed guess</h3>
-<li>After a miss, check both criteria and use the player list before trying again. In standard mode, 15 guesses must cover 9 correct entries, leaving room for 6 misses.</li>
+<li>After a miss, check the player’s full clue and use the player list before trying again. In Classic, 15 guesses leave room for six misses on a complete board.</li>
 <h3>Choosing a finished grid over rare picks</h3>
-<li>Aim to fill the board before chasing a smaller rarity score. A familiar correct answer uses one guess; an uncertain pick can spend one of your six allowed misses.</li>
+<li>Aim to fill the board before chasing a smaller rarity score. In Deep Cuts, check the draft or Super Bowl clue as carefully as the yardage.</li>
 <h2>NFL Grid FAQ: rarity scores, guesses and categories</h2>
 <h3>How does the rarity score work?</h3>
 <p>Every correct cell shows the percentage of players who picked that same name there, based on real picks on the same puzzle. Your score averages those numbers, so lower means rarer, and rarer is the brag.</p>
 <h3>Do correct answers use up guesses too?</h3>
-<p>Yes. The 15 guess budget counts every submission, so a perfect game spends 9 and leaves room for exactly 6 mistakes.</p>
+<p>Yes. A perfect board takes all nine Deep Cuts guesses. Classic starts with 15, so you can miss up to six times and still fill the board.</p>
 <h3>What categories show up?</h3>
-<p>All 32 franchises, with relocations folded in so the Oilers count as the Titans, plus position groups, draft stories like undrafted or first round, and Super Bowl winners. Every one is answered from a career record of 22,000 players going back to 1970, so a cell never depends on a guess about a guess.</p>
+<p>Deep Cuts uses passing, rushing and receiving milestones, paired with draft rounds, Super Bowls or how many franchises the player joined. Classic also uses position groups. Both cover all 32 franchises and follow franchise history, so the Oilers count as the Titans.</p>
 <h3>What happens when I run out of guesses?</h3>
 <p>The grid ends and you keep the cells you filled plus their rarity score. A fresh grid lands at midnight Eastern.</p>
-<h3>Is this the same as the baseball grid?</h3>
-<p>Same core idea, pointed at football history instead, with crowd sourced rarity built in and an unlimited mode for practice.</p>
+<h3>Do the yardage and team have to match the same season?</h3>
+<p>The player can qualify with different teams or in different years. A season counts toward a yardage clue if it was an NFL regular season from 1999 through 2024 and the player reached that yardage in that season.</p>
 <h3>Is NFL Grid free to play?</h3>
 <p>Yes. NFL Grid is free to play on DoUKnowBall, right in your browser. No download and no signup needed.</p>
 <h2>More games to play</h2>
@@ -320,7 +354,10 @@
 <a href="/mlb-front-office">🏢 MLB Front Office Full GM sim with real 2026 rosters: the tax line, trades, October, dynasties</a>
 <a href="/gauntlet-draft">⚔️ Gauntlet Draft: Soccer Pick your XI five cards at a time, then survive a five round cup</a>
 <div data-site-chrome>
-<p>All team names, competition names, logos and trademarks are property of their respective owners. DoUKnowBall is an independent fan project and is not affiliated with, endorsed by or sponsored by the NFL, NBA, UFC, NHL, MLB, FIFA, UEFA, the Premier League, the English Football League, LaLiga, Serie A, the Bundesliga, Ligue 1, the Eredivisie, MLS, the Saudi Pro League, the IOC, the NCAA, F1, the PGA Tour, NASCAR, the ATP or the WTA. Player names and statistics are used for identification and commentary only. © 2026 DoUKnowBall</p>
+<a href="/about">About</a>
+<a href="/contact">Contact</a>
+<a href="/privacy">Privacy Policy</a>
+<a href="/terms">Terms of Service</a>
 <a href="/soccer">Soccer</a>
 <a href="/pro-basketball">NBA</a>
 <a href="/hockey">NHL</a>
@@ -328,17 +365,12 @@
 <a href="/baseball">MLB</a>
 <a href="/college">College</a>
 <a href="/search">Search Games</a>
-<a href="/about">About</a>
-<a href="/contact">Contact</a>
-<a href="/whats-new">What's New</a>
 <a href="/records">Record Books</a>
+<a href="/whats-new">What's New</a>
 <a href="/leaderboard">Leaderboard</a>
-<a href="/privacy">Privacy Policy</a>
 <a href="/cookie-policy">Cookie Policy</a>
-<a href="/terms">Terms of Service</a>
 <a href="/accessibility">Accessibility</a>
-<p>Essential storage keeps games working. Advertising is optional. We ask again in 180 days. <a href="/privacy">Learn more</a></p>
-<p>Analytics is paused. Google Analytics is off while we check its privacy settings.</p>
+<p>All team names, competition names, logos and trademarks are property of their respective owners. DoUKnowBall is an independent fan project and is not affiliated with, endorsed by or sponsored by the NFL, NBA, UFC, NHL, MLB, FIFA, UEFA, the Premier League, the English Football League, LaLiga, Serie A, the Bundesliga, Ligue 1, the Eredivisie, MLS, the Saudi Pro League, the IOC, the NCAA, F1, the PGA Tour, NASCAR, the ATP or the WTA. Player names and statistics are used for identification and commentary only. © 2026 DoUKnowBall</p>
 </div>
 </div>
 </div>

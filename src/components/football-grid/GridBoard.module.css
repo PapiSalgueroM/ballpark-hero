@@ -1,0 +1,141 @@
+.nflBoard {
+  --row-fill: #15304a;
+  --row-ink: #cae8ff;
+  --column-fill: #362735;
+  --column-ink: #ffe7ab;
+  --cell-fill: #101d29;
+  --cell-ink: #aec5dc;
+  --cell-edge: #577690;
+  --active-fill: #1f4254;
+  --active-ink: #8ee7ff;
+  --correct-fill: #15533f;
+  --correct-ink: #d9fff3;
+  --wrong-fill: #412836;
+  --wrong-ink: #ffdae1;
+  padding: clamp(5px, 1.35vw, 9px);
+  border: 1px solid var(--cell-edge);
+  border-radius: 0.875rem;
+  background: hsl(var(--surface-2));
+}
+
+:global(.light) .nflBoard {
+  --row-fill: #e6f3ff;
+  --row-ink: #173f68;
+  --column-fill: #f9efe2;
+  --column-ink: #563815;
+  --cell-fill: #fff;
+  --cell-ink: #396787;
+  --cell-edge: #718496;
+  --active-fill: #d4ebf8;
+  --active-ink: #145e82;
+  --correct-fill: #e1f7ed;
+  --correct-ink: #14523d;
+  --wrong-fill: #fce8eb;
+  --wrong-ink: #7f2339;
+}
+
+.nflGrid {
+  display: grid;
+  grid-template-columns: minmax(44px, 0.82fr) repeat(3, minmax(0, 1fr));
+  gap: clamp(4px, 1.3vw, 8px);
+}
+
+.axis, .intersection {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 0.3rem 0.2rem;
+  border: 1px solid var(--cell-edge);
+  border-radius: 0.5rem;
+  text-align: center;
+}
+
+.intersection {
+  background: var(--cell-fill);
+  color: var(--cell-ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.axis[data-nfl-axis='row'] {
+  background: var(--row-fill);
+  color: var(--row-ink);
+}
+
+.axis[data-nfl-axis='column'] {
+  background: var(--column-fill);
+  color: var(--column-ink);
+}
+
+.axis[data-nfl-highlighted] {
+  outline: 2px solid var(--active-ink);
+  outline-offset: -2px;
+}
+
+.clue {
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.625rem;
+  font-size: clamp(0.625rem, 3.3cqi, 0.8125rem);
+  line-height: 1.16;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cluePart, .cluePlus {
+  display: block;
+}
+
+.cluePlus {
+  padding-block: 0.08rem;
+  font-size: 0.6875rem;
+}
+
+.nflGrid .nflCell {
+  min-height: 44px;
+  background: var(--cell-fill);
+  border-color: var(--cell-edge);
+  color: var(--cell-ink);
+  transition-property: background-color, border-color;
+}
+
+.nflGrid .nflCell[data-nfl-path]:not(:disabled),
+.nflGrid .nflCell:hover:not(:disabled) {
+  background: var(--row-fill);
+  color: var(--row-ink);
+}
+
+.nflGrid .nflCell[data-grid-cell-active] {
+  background: var(--active-fill);
+  border-color: var(--active-ink);
+  color: var(--active-ink);
+}
+
+.nflGrid .nflCell[data-grid-cell-status='correct'] {
+  background: var(--correct-fill);
+  border-color: var(--correct-ink);
+  color: var(--correct-ink);
+}
+
+.nflGrid .nflCell[data-grid-cell-status='wrong'] {
+  background: var(--wrong-fill);
+  border-color: var(--wrong-ink);
+  color: var(--wrong-ink);
+}
+
+.nflGrid .nflCell:focus-visible {
+  outline: 2px solid var(--active-ink);
+  outline-offset: 1px;
+}
+
+.nflResult > span {
+  background: none;
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nflGrid .nflCell {
+    transition: none;
+  }
+}
