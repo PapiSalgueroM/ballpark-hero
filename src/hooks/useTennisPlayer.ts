@@ -44,7 +44,9 @@ function validate(f: Record<string, unknown>): TennisPlayerState | null {
   if (!isStringArray(guesses)) return null;
   if (gameStatus !== 'playing' && gameStatus !== 'won' && gameStatus !== 'lost') return null;
   if (typeof score !== 'number' || !Number.isFinite(score)) return null;
-  return { puzzle: { id, player_name, common_names, clues }, revealedClues, guesses, gameStatus, score, mode: 'daily' };
+  const finish = gameStatus === 'lost' && revealedClues === MAX_CLUES && guesses.length < MAX_CLUES && typeof f.finalClueMiss === 'boolean'
+    ? { finalClueMiss: f.finalClueMiss } : {};
+  return { ...finish, puzzle: { id, player_name, common_names, clues }, revealedClues, guesses, gameStatus, score, mode: 'daily' };
 }
 
 export function useTennisPlayer() {
@@ -169,6 +171,7 @@ export function useTennisPlayer() {
           guesses: newGuesses,
           revealedClues: Math.min(newRevealed, MAX_CLUES),
           gameStatus: isLost ? 'lost' : 'playing',
+          ...(isLost && newGuesses.length < MAX_CLUES && { finalClueMiss: true }),
           score: 0,
         } : null
       );
@@ -182,7 +185,7 @@ export function useTennisPlayer() {
 
   const giveUp = useCallback(() => {
     if (!gameState || gameState.gameStatus !== 'playing') return;
-    setGameState(prev => prev ? { ...prev, gameStatus: 'lost', score: 0 } : null);
+    setGameState(prev => prev ? { ...prev, gameStatus: 'lost', score: 0, ...(prev.revealedClues === MAX_CLUES && { finalClueMiss: false }) } : null);
   }, [gameState]);
 
   const resetGame = useCallback(() => setGameState(null), []);
@@ -207,6 +210,7 @@ export function useTennisPlayer() {
       guesses: gameState.guesses,
       gameStatus: gameState.gameStatus,
       score: gameState.score,
+      finalClueMiss: gameState.finalClueMiss,
     });
   }, [gameState]);
 
