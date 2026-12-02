@@ -621,9 +621,9 @@ export const FOOTBALL_CONTENT: GameContentMap = {
 
   '/football-grid': {
     intro: [
-      "The grid looks harmless: three rows, three columns, nine cells. Each row and column is a pro football criterion, a franchise, a position group, a draft story, a Super Bowl ring, and every cell needs a player who satisfies both. Then you learn that naming an undrafted Cowboys quarterback is harder than it sounds.",
-      "If daily team grids ever owned your mornings, this is that same itch with a twist: a rarity score that rewards deep cuts over obvious answers. Anyone can finish a grid with superstars. Finishing it with the forgotten third receiver from 2009 is the flex.",
-      "A new puzzle drops at midnight Eastern, and everyone plays the same one.",
+      "Deep Cuts gives you nine guesses for nine squares. Each player has to match a franchise, a passing, rushing or receiving milestone, and another career fact. The extra clue might ask for a late draft pick, a Super Bowl win or time with several franchises.",
+      "Classic keeps the original franchises, positions, draft and Super Bowl clues. Both modes show how often other players picked the same answer for that square.",
+      "New Deep Cuts and Classic puzzles drop at midnight Eastern. Each mode saves its own board.",
     ],
     headings: {
       howToPlay: "How to play NFL Grid, a free online NFL trivia grid puzzle",
@@ -636,7 +636,7 @@ export const FOOTBALL_CONTENT: GameContentMap = {
       {
         heading: "Reading the row and column criteria",
         items: [
-          "Read the three row and three column criteria. A cell crossing Played for Packers with Won Super Bowl needs a player who did both.",
+          "Read every part of the column clue, then check the franchise in its row. For a Colts square with 1,000 rushing yards in a season and Round 6 or later, find a player who played for the Colts, hit that rushing total in a qualifying season and was picked in Round 6 or later.",
         ],
       },
       {
@@ -646,15 +646,15 @@ export const FOOTBALL_CONTENT: GameContentMap = {
         ],
       },
       {
-        heading: "Watching cells lock green or flash red",
+        heading: "Checking each answer",
         items: [
-          "Correct answers lock in green with a rarity percentage. Wrong ones flash red.",
+          "Correct answers show a check mark and rarity percentage. A wrong answer flashes and uses one guess.",
         ],
       },
       {
-        heading: "Budgeting your 15 guesses",
+        heading: "Budgeting your guesses",
         items: [
-          "Budget carefully: you get 15 guesses for all 9 cells, and every submission counts, so you can only afford 6 misses.",
+          "Deep Cuts gives you nine guesses. Classic gives you 15 or lets you switch on unlimited guesses. A valid player pick uses one guess, right or wrong. A name the game does not recognise or one you already used costs nothing.",
         ],
         subsections: [
           {
@@ -668,15 +668,15 @@ export const FOOTBALL_CONTENT: GameContentMap = {
     ],
     ruleSections: [
       {
-        heading: "Why every answer must fit twice",
+        heading: "How the career clues combine",
         items: [
-          "Every answer must match its row and its column at the same time.",
+          "The franchise, yardage season and other career fact can come from different years. If a clue asks for multiple seasons, the player has to hit the stated yardage in each of them. Deep Cuts includes NFL regular-season yardage from 1999 to 2024.",
         ],
       },
       {
-        heading: "The 15 guess budget and unlimited practice",
+        heading: "Nine guesses in Deep Cuts",
         items: [
-          "You get 15 total guesses, right or wrong. An unlimited guesses toggle exists for stress-free practice.",
+          "A full Deep Cuts board takes nine correct guesses. Classic has a 15-guess budget and an unlimited practice option.",
         ],
       },
       {
@@ -694,7 +694,7 @@ export const FOOTBALL_CONTENT: GameContentMap = {
           {
             heading: "One shared daily puzzle with saved progress",
             items: [
-              "One shared puzzle per day, with your progress saved if you leave and come back.",
+              "Everyone gets the same puzzle each day in each mode. You can leave and come back to the progress you saved in either one.",
             ],
           },
         ],
@@ -736,13 +736,13 @@ export const FOOTBALL_CONTENT: GameContentMap = {
       {
         heading: "Changing angles after a missed guess",
         items: [
-          "After a miss, check both criteria and use the player list before trying again. In standard mode, 15 guesses must cover 9 correct entries, leaving room for 6 misses.",
+          "After a miss, check the player’s full clue and use the player list before trying again. In Classic, 15 guesses leave room for six misses on a complete board.",
         ],
       },
       {
         heading: "Choosing a finished grid over rare picks",
         items: [
-          "Aim to fill the board before chasing a smaller rarity score. A familiar correct answer uses one guess; an uncertain pick can spend one of your six allowed misses.",
+          "Aim to fill the board before chasing a smaller rarity score. In Deep Cuts, check the draft or Super Bowl clue as carefully as the yardage.",
         ],
       },
     ],
@@ -753,19 +753,19 @@ export const FOOTBALL_CONTENT: GameContentMap = {
       },
       {
         q: "Do correct answers use up guesses too?",
-        a: "Yes. The 15 guess budget counts every submission, so a perfect game spends 9 and leaves room for exactly 6 mistakes.",
+        a: "Yes. A perfect board takes all nine Deep Cuts guesses. Classic starts with 15, so you can miss up to six times and still fill the board.",
       },
       {
         q: "What categories show up?",
-        a: "All 32 franchises, with relocations folded in so the Oilers count as the Titans, plus position groups, draft stories like undrafted or first round, and Super Bowl winners. Every one is answered from a career record of 22,000 players going back to 1970, so a cell never depends on a guess about a guess.",
+        a: "Deep Cuts uses passing, rushing and receiving milestones, paired with draft rounds, Super Bowls or how many franchises the player joined. Classic also uses position groups. Both cover all 32 franchises and follow franchise history, so the Oilers count as the Titans.",
       },
       {
         q: "What happens when I run out of guesses?",
         a: "The grid ends and you keep the cells you filled plus their rarity score. A fresh grid lands at midnight Eastern.",
       },
       {
-        q: "Is this the same as the baseball grid?",
-        a: "Same core idea, pointed at football history instead, with crowd sourced rarity built in and an unlimited mode for practice.",
+        q: "Do the yardage and team have to match the same season?",
+        a: "The player can qualify with different teams or in different years. A season counts toward a yardage clue if it was an NFL regular season from 1999 through 2024 and the player reached that yardage in that season.",
       },
     ],
   },
