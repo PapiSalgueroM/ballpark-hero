@@ -1,6 +1,5 @@
 import { ConfidenceChallenge } from '@/components/higher-lower/ConfidenceChallenge';
 import { hockeyHLPlayers } from '@/data/hockeyHLPlayers';
-import { useState, useEffect } from 'react';
 import { FlagImg } from '@/components/FlagImg';
 import { useHockeyHL } from '@/hooks/useHockeyHL';
 import { GameNav } from '@/components/game/GameNav';
@@ -17,7 +16,7 @@ import { HelpCircle, ArrowUp, Flame } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { HockeyHLHowToPlay } from '@/components/hockey-hl/HockeyHLHowToPlay';
 import { HockeyMissPractice } from '@/components/hockey-hl/HockeyMissPractice';
-import { safeSetItem } from '@/lib/safeStorage';
+import { usePracticePageRules } from '@/components/game/HomePracticeResume';
 
 function roundVerdict(tie: boolean, correct: boolean, points: number) {
   const verdict = tie ? 'Tie. Either pick counts.' : correct ? 'Correct!' : 'Missed.';
@@ -32,12 +31,7 @@ const HockeyHigherLower = () => {
     hard, toggleHard,
   } = useHockeyHL();
 
-  const [showRules, setShowRules] = useState(false);
-
-  useEffect(() => {
-    const seen = localStorage.getItem('hkhl-rules-seen');
-    if (!seen) { setShowRules(true); safeSetItem('hkhl-rules-seen', '1'); }
-  }, []);
+  const { showRules, setShowRules, resumedFromHome } = usePracticePageRules('hkhl-rules-seen');
 
   return (
     <>
@@ -52,7 +46,7 @@ const HockeyHigherLower = () => {
         subtitle="Which player has more career points?"
         headerExtra={
           <>
-            <ConfidenceChallenge sport="nhl" metric="NHL regular-season career points" cards={() => hockeyHLPlayers.map(p => ({
+            <ConfidenceChallenge resumedFromHome={resumedFromHome} sport="nhl" metric="NHL regular-season career points" cards={() => hockeyHLPlayers.map(p => ({
               name: p.name, value: p.careerPoints, through: p.lastSeason, clue: p.position,
             }))} />
             {/* Mode toggle */}

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { HomePracticeResume } from '@/components/game/HomePracticeResume';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { withBingoLock } from '@/lib/playerBingoRecall';
-import { advanceShortlist, canBuyClue, dealShortlist, playShortlist, readShortlist, scoutBudget, scoutCosts, scoutCredits, scoutField, type ScoutFacts, type ScoutPlayer, type ScoutRun } from '@/lib/careerShortlist';
+import { advanceShortlist, canBuyClue, dealShortlist, playShortlist, readShortlist, scoutBudget, scoutCosts, scoutCredits, scoutField, shortlistSaveKey, unfinishedShortlist, type ScoutFacts, type ScoutPlayer, type ScoutRun } from '@/lib/careerShortlist';
 
 const button = 'min-h-11 rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:border-primary focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50';
 const action = 'min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground';
@@ -11,21 +12,21 @@ const rules = <div className="space-y-2 text-sm text-muted-foreground">
   <p>Try to get all three right, then beat your total of unspent credits. This is unranked practice.</p>
 </div>;
 
-interface Props { sport: string; labels: ScoutFacts; players: () => ScoutPlayer[] }
+interface Props { sport: string; resumedFromHome?: MutableRefObject<boolean>; labels: ScoutFacts; players: () => ScoutPlayer[] }
 const readRaw = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 
-export function CareerShortlist({ sport, labels, players }: Props) {
-  const key = 'dukb-career-shortlist-v1:' + sport;
+export function CareerShortlist({ sport, labels, players, resumedFromHome }: Props) {
+  const key = shortlistSaveKey(sport);
   const [raw, setRaw] = useState(() => readRaw(key));
   const latest = useRef(raw);
   const inMemory = useRef(false);
+  const run = readShortlist(raw);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const result = useRef<HTMLParagraphElement>(null);
-  const run = readShortlist(raw);
   const index = run?.stage ?? 0;
   const card = run?.cases[index];
   const target = card?.names[card.answer];
@@ -80,6 +81,7 @@ export function CareerShortlist({ sport, labels, players }: Props) {
     if (value && !inMemory.current) { latest.current = readRaw(key); setRaw(latest.current); setSelected(null); setNotice(''); }
     setOpen(value);
   }}>
+    <HomePracticeResume mode="shortlist" eligible={unfinishedShortlist(run)} resumedFromHome={resumedFromHome} setOpen={setOpen} />
     <DialogTrigger asChild><button type="button" className={button}>{run && !complete ? 'Resume Scout’s Shortlist' : 'Scout’s Shortlist'}</button></DialogTrigger>
     <DialogContent className="flex max-h-[90dvh] w-[calc(100%_-_1rem)] max-w-md flex-col gap-3 rounded-xl p-4 sm:p-5 [&>button:last-child]:right-1 [&>button:last-child]:top-1 [&>button:last-child]:flex [&>button:last-child]:min-h-11 [&>button:last-child]:min-w-11 [&>button:last-child]:items-center [&>button:last-child]:justify-center"
       onOpenAutoFocus={event => { event.preventDefault(); heading.current?.focus({ preventScroll: true }); }}>

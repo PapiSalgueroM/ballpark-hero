@@ -1,5 +1,9 @@
 # Expansion implementation ledger
 
+## December 2, 2026. Home resumes for Confidence and Scout’s Shortlist
+
+Continue playing can reopen an unfinished match on any of the ten Higher or Lower pages or a scouting case on any of the four career quizzes. The card shows the sport, mode and matchup or case number. A saved boost, answer, clue purchase or case decision makes a run eligible. The last reveal remains available until its final report opens. The browser reads its own save when the player follows the existing game link.
+
 ## December 2, 2026. Higher or Lower, HL-08
 
 All ten games shipped from `e7ade5301` on the public entry `index-BiOkBR9h.js`. The ten crawlable guides and the public mode launch were included in the same build. [Confidence release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1198)

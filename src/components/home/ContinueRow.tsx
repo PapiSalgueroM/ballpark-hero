@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, ChevronLeft, ChevronRight, History } from 'lucide-react';
 import { CONTINUE_SAVES, continueSaveEntries, describeSave, savedGames, type SavedGame } from '@/data/continueSaves';
 import { ALL_GAMES } from '@/data/gameRegistry';
+import { homePracticeSaves, practiceSaveKeys } from '@/data/homePracticeSaves';
 import { sportOf } from '@/data/homeFront';
 import { BUILD_XI_DRAFT_KEY, readBuildXiDraft } from '@/lib/buildXiDraft';
 import { readWhoAmIRound, readWhoAmIRoundBytes, WHO_AM_I_ROUND_KEY } from '@/lib/whoAmIRoundSave';
@@ -22,6 +23,7 @@ const xiGame = ALL_GAMES.find(game => game.path === xiEntry.path);
 const whoEntry = { path: '/who-am-i', saveKey: WHO_AM_I_ROUND_KEY };
 const whoGame = ALL_GAMES.find(game => game.path === whoEntry.path);
 const continueKeys = new Set([
+  ...practiceSaveKeys,
   playoffSaveKey,
   ...drives.map(practiceSaveKey),
   ...CONTINUE_SAVES.flatMap(entry => continueSaveEntries(entry).map(save => save.saveKey)),
@@ -51,7 +53,7 @@ function homeSavedGames(storage: Storage | null): SavedGame[] {
       description: `${round.guesses.length}/${round.budget} guesses used`,
     });
   }
-  return saved;
+  return saved.concat(homePracticeSaves(storage));
 }
 
 /**

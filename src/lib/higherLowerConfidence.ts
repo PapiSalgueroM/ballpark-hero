@@ -9,6 +9,11 @@ export interface ConfidenceRun {
 
 export const CONFIDENCE_ROUNDS = 8;
 export const CONFIDENCE_BOOSTS = 2;
+export const confidenceSaveKey = (sport: string) => `dukb-higher-lower-confidence-v1:${sport}`;
+
+export function unfinishedConfidence(run: ConfidenceRun | null): boolean {
+  return !!run && (run.armed || run.answers.length > 0) && (run.answers.length < CONFIDENCE_ROUNDS || run.reveal);
+}
 
 function validCard(card: ConfidenceCard): boolean {
   return !!card && typeof card.name === 'string' && !!card.name.trim() && typeof card.clue === 'string'
