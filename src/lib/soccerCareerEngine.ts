@@ -58,8 +58,12 @@ import { resolveSeasonDerbies, applySeasonDerbies, type SeasonDerby } from "./so
 import { cupAssociation, cupChanceFor, cupFor as domesticCupFor, cupTitle, drawCupRun, readCupRun, seasonPerformanceBoost, worldLeagueOf, type CupRun, type CupRunInput } from "./soccerCareerCup";
 import {
   assessCupFirstRotation, changeCupFirstRotation, clearCupFirstRotation, cupFirstEligibleForReview, cupFirstRotationForSeason, readCupFirstView,
-  expireStaleCupFirstRotation, settleCupFirstRotation, type CupFirstRotationPlan, type CupFirstRotationReceipt, type CupFirstRotationView,
+  expireStaleCupFirstRotation, settleCupFirstRotation, type CupFirstReview, type CupFirstRotationPlan, type CupFirstRotationReceipt, type CupFirstRotationView,
 } from './soccerCareerCupRotation';
+import {
+  isContinentalFinalDirection, playContinentalFinal, previewContinentalFinal, verifiedContinentalFinalKick,
+  type ContinentalFinalDirection, type ContinentalFinalPreview, type ContinentalFinalReceipt,
+} from './soccerCareerContinentalShootout';
 export { readCupFirstRotation } from './soccerCareerCupRotation';
 export type { CupFirstRotationReceipt, CupFirstRotationView } from './soccerCareerCupRotation';
 /* Round 130: the phone is a real phone now. Threads, contacts, a relationship
@@ -506,6 +510,7 @@ export interface UCLResult {
   /** Round 972: what this game plays differently from the real cup, shown on
    *  the card. Set for every cup outside UEFA. */
   simplified?: string;
+  finalKick?: ContinentalFinalReceipt;
 }
 
 /* ─── Individual Awards ─── */
@@ -967,6 +972,8 @@ export interface CareerState {
   extraCupQualification?: ExtraCupQualification;
   pendingShieldKick?: PendingShieldKick;
   shieldKickAfterRetirement?: true;
+  pendingContinentalFinal?: PendingContinentalFinal;
+  continentalFinalAfterRetirement?: true;
   germanSupercupQualification?: GermanSupercupQualification;
   /** Round 1180: one optional personal target for the next club season. */
   seasonAmbition?: CareerSeasonAmbition;
@@ -1034,7 +1041,7 @@ export interface CareerState {
   frozenOut?: number;
   /** Consecutive seasons that finished below the club's bar. */
   badSeasonStreak?: number;
-  phase: "youth" | "contract_offer" | "playing" | "shield_kick" | "newspaper" | "season_summary" | "transfer_window" | "random_events" | "international_debut" | "world_cup" | "rivalry_event" | "ballon_dor" | "retirement_ceremony" | "retirement_suggestion" | "post_retirement" | "manager_season" | "pundit_season" | "owner_season" | "social_media_action" | "moral_dilemma" | "red_card_appeal_result" | "rehab_choice" | "retired";
+  phase: "youth" | "contract_offer" | "playing" | "shield_kick" | "continental_final" | "newspaper" | "season_summary" | "transfer_window" | "random_events" | "international_debut" | "world_cup" | "rivalry_event" | "ballon_dor" | "retirement_ceremony" | "retirement_suggestion" | "post_retirement" | "manager_season" | "pundit_season" | "owner_season" | "social_media_action" | "moral_dilemma" | "red_card_appeal_result" | "rehab_choice" | "retired";
   pendingAppealResult: { success: boolean; banLength: number } | null;
   /** Unserved club match bans. Absent on old saves and when no ban is pending. */
   pendingSuspensionMatches?: number;
@@ -5544,10 +5551,12 @@ function endClubCaptaincy(s: CareerState, reason: "transfer" | "loan" | "handove
   else s.events.push(n >= 1 ? `©️ Retires as a club captain: ${n} season${n === 1 ? "" : "s"} with the ${club} armband` : "©️ Hands back the armband on the way out");
 }
 
-export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonRatings = false, offerShieldKick = false): CareerState {
-  if (prev.phase === "shield_kick") return prev;
+export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonRatings = false, offerShieldKick = false,
+  offerContinentalFinal = false): CareerState {
+  if (prev.phase === "shield_kick" || prev.phase === "continental_final") return prev;
   if (readSoccerFarewell(prev) && (prev.retired || farewellSeasonComplete(prev))) return prev;
   const requestedKick = offerShieldKick && canOfferShieldKick(prev);
+  const requestedFinal = !requestedKick && offerContinentalFinal && canOfferContinentalFinal(prev);
   const s = repairCareer({ ...prev }); s.age += 1; s.story = archiveSeasonStory(s); s.events = [];
   expireStaleCupFirstRotation(s);
   if (inSeasonRatings) s.inSeasonRatings = true;
@@ -5786,6 +5795,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
       s.retirementSuggested = true;
       s.phase = "retirement_suggestion";
       if (requestedKick) s.shieldKickAfterRetirement = true;
+      if (requestedFinal) s.continentalFinalAfterRetirement = true;
       return s;
     }
   }
@@ -5793,9 +5803,10 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
   if (!readSoccerFarewell(s) && s.age >= 34 && s.overall <= 65 && Math.random() < 0.4) {
     s.phase = "retirement_suggestion";
     if (requestedKick) s.shieldKickAfterRetirement = true;
+    if (requestedFinal) s.continentalFinalAfterRetirement = true;
     return s;
   }
-  return playPendingProSeason(s, clubs, requestedKick);
+  return playPendingProSeason(s, clubs, requestedKick, undefined, requestedFinal);
 }
 
 /* Round 1022: each nation's men's all time international scoring record, the
@@ -5939,8 +5950,87 @@ export function resolvePendingShieldKick(prev: CareerState, clubs: ClubData[], i
   return playPendingProSeason(s, clubs, false, { opening: setup?.opening, direction });
 }
 
+interface ProSeasonSettlement {
+  season: SeasonRecord;
+  thisYear: number;
+  firstInternationalSeason: boolean;
+  firstCallUp: boolean;
+  cupReview?: CupFirstReview;
+}
+
+interface PendingContinentalFinal {
+  version: 1;
+  id: string;
+  checkpoint: string;
+  draft: ProSeasonSettlement;
+  campaign: UCLResult;
+}
+
+export function canOfferContinentalFinal(career: CareerState): boolean {
+  return career.phase === 'playing' && !career.retired && career.pendingContinentalFinal === undefined
+    && !career.pendingRehab && !career.prisonSeasons && (career.matchFixBanned ?? 0) <= 1
+    && career.currentClubTier <= 2 && clubCupFor(career.currentClubCountry, nextShieldYear(career))?.cup === 'ucl';
+}
+
+function continentalFinalSeed(career: CareerState): number {
+  return Math.floor(keyedRng(`career-continent-final|${soccerDeckIdentity(career)}|${career.seasons[0]?.year ?? 0}`)() * 0x100000000);
+}
+
+function continentalFinalCheckpoint(seed: number, draft: ProSeasonSettlement, campaign: UCLResult): string {
+  return Math.floor(keyedRng('continental-final-checkpoint|' + JSON.stringify([seed, draft, campaign]))() * 0x100000000).toString(36);
+}
+
+function pendingContinentalFinalSetup(career: CareerState): { held: PendingContinentalFinal; preview: ContinentalFinalPreview } | null {
+  const held = career.pendingContinentalFinal;
+  if (career.phase !== 'continental_final' || career.retired || held?.version !== 1 || held.campaign?.finalKick !== undefined) return null;
+  const { draft, campaign } = held;
+  const row = draft?.season;
+  if (!row || row.type !== 'playing' || row.injurySevere || row.club !== career.currentClub || row.age !== career.age
+    || row.year !== draft.thisYear || row.year !== nextShieldYear(career) || row.clubCupRun !== undefined
+    || row.championsLeague !== false || typeof row.leagueTitle !== 'boolean' || typeof row.domesticCup !== 'boolean'
+    || ![row.apps, row.goals, row.assists, row.rating, row.clubTier, row.intApps, row.intGoals, row.intAssists].every(Number.isFinite)
+    || typeof draft.firstInternationalSeason !== 'boolean' || typeof draft.firstCallUp !== 'boolean'
+    || !campaign || !Number.isFinite(campaign.playerGoals) || typeof campaign.isTopScorer !== 'boolean') return null;
+  const seed = continentalFinalSeed(career);
+  if (held.checkpoint !== continentalFinalCheckpoint(seed, draft, campaign)) return null;
+  const preview = previewContinentalFinal(campaign, row.year, row.club, seed);
+  return preview ? { held, preview } : null;
+}
+
+export function canRecoverPendingContinentalFinal(career: CareerState): boolean {
+  return pendingContinentalFinalSetup(career) !== null;
+}
+
+export function readPendingContinentalFinal(career: CareerState): ContinentalFinalPreview | null {
+  const setup = pendingContinentalFinalSetup(career);
+  return setup && setup.held.id === setup.preview.id ? setup.preview : null;
+}
+
+export function resolvePendingContinentalFinal(
+  prev: CareerState, clubs: ClubData[], id: string | null, choice: ContinentalFinalDirection | 'fast',
+): CareerState {
+  const setup = pendingContinentalFinalSetup(prev);
+  if (!setup || (choice !== 'fast' && !isContinentalFinalDirection(choice))) return prev;
+  const visible = setup.held.id === setup.preview.id;
+  if (visible ? id !== setup.preview.id : id !== null || choice !== 'fast') return prev;
+  // Settlement edits the pending season and several nested records. Work on a separate copy from the saved stop.
+  const s = JSON.parse(JSON.stringify(prev)) as CareerState;
+  const { draft, campaign } = s.pendingContinentalFinal!;
+  const result = choice === 'fast' ? campaign
+    : playContinentalFinal(campaign, draft.thisYear, draft.season.club, continentalFinalSeed(s), id!, choice);
+  if (!result) return prev;
+  s.phase = 'playing';
+  delete s.pendingContinentalFinal;
+  return settleProSeason(s, clubs, projectLeagueWorldClubs(s, clubs, draft.thisYear), draft, result);
+}
+
+export function readContinentalFinalKick(season: SeasonRecord): ContinentalFinalReceipt | null {
+  return season?.type === 'playing' && season.clubCupRun && season.championsLeague === (season.clubCupRun.result === 'Winner')
+    ? verifiedContinentalFinalKick(season.clubCupRun, season.year, season.club) : null;
+}
+
 function playPendingProSeason(s: CareerState, clubs: ClubData[], offerShieldKick = false,
-  resumed?: { opening?: CommunityShieldOpeningInput; direction: ShieldKickChoice }): CareerState {
+  resumed?: { opening?: CommunityShieldOpeningInput; direction: ShieldKickChoice }, offerContinentalFinal = false): CareerState {
   const shieldYear = nextShieldYear(s);
   if (!resumed) {
     expireStaleCupFirstRotation(s);
@@ -6198,6 +6288,28 @@ function playPendingProSeason(s: CareerState, clubs: ClubData[], offerShieldKick
 
   // UCL Simulation
   const uclResult = simulateUCL(s, season);
+  const draft: ProSeasonSettlement = { season, thisYear, firstInternationalSeason, firstCallUp, cupReview };
+  if (offerContinentalFinal) {
+    const seed = continentalFinalSeed(s);
+    const preview = previewContinentalFinal(uclResult, thisYear, season.club, seed);
+    if (preview) {
+      const pendingContinentalFinal: PendingContinentalFinal = {
+        version: 1, id: preview.id, checkpoint: continentalFinalCheckpoint(seed, draft, uclResult), draft, campaign: uclResult,
+      };
+      const waiting: CareerState = { ...s, pendingContinentalFinal, phase: 'continental_final' };
+      if (canRecoverPendingContinentalFinal(waiting)) return waiting;
+    }
+  }
+  return settleProSeason(s, clubs, worldClubs, draft, uclResult);
+}
+
+function settleProSeason(
+  s: CareerState, clubs: ClubData[], worldClubs: ClubData[], draft: ProSeasonSettlement, uclResult: UCLResult,
+): CareerState {
+  const { season, thisYear, firstInternationalSeason, firstCallUp, cupReview } = draft;
+  const shieldMatch = season.extraCups?.[0];
+  const germanMatch = season.germanSupercup;
+  const clubWorldCup = season.clubWorldCup;
   s.lastUCLResult = { ...uclResult, seasonYear: season.year, club: season.club };
   /* Release AQ: a plain copy. structuredClone is not in the browsers this
      build still serves (it arrived in Chrome 98 and Safari 15.4, the build
@@ -9539,6 +9651,7 @@ export function acceptRetirementSuggestion(prev: CareerState): CareerState {
   if (readSoccerFarewell(prev) && (prev.retired || farewellSeasonComplete(prev))) return prev;
   const s = { ...prev };
   if (s.shieldKickAfterRetirement === true) delete s.shieldKickAfterRetirement;
+  if (s.continentalFinalAfterRetirement === true) delete s.continentalFinalAfterRetirement;
   delete s.seasonAmbition;
   delete s.seasonPreparation;
   Object.assign(s, endCareerMentorForRetirement(s));
@@ -9585,8 +9698,10 @@ export function declineRetirementSuggestion(prev: CareerState, clubs: ClubData[]
     return s;
   }
   const requestedKick = s.shieldKickAfterRetirement === true && s.pendingShieldKick === undefined;
+  const requestedFinal = !requestedKick && s.continentalFinalAfterRetirement === true && s.pendingContinentalFinal === undefined;
   if (s.shieldKickAfterRetirement === true) delete s.shieldKickAfterRetirement;
-  return playPendingProSeason(s, clubs, requestedKick);
+  if (s.continentalFinalAfterRetirement === true) delete s.continentalFinalAfterRetirement;
+  return playPendingProSeason(s, clubs, requestedKick, undefined, requestedFinal);
 }
 
 /* ─── Manager Career ─── */

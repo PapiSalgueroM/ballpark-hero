@@ -32,6 +32,8 @@ import {
   type MoralDilemma, type MoralDilemmaChoice,
   initCareer, advanceYouthYear, acceptOffer, advanceProSeason,
   canOfferShieldKick, canRecoverPendingShieldKick, readPendingShieldKick, resolvePendingShieldKick,
+  canOfferContinentalFinal, canRecoverPendingContinentalFinal, readPendingContinentalFinal,
+  resolvePendingContinentalFinal, readContinentalFinalKick,
   setCupFirstRotation,
   dismissSummary, stayAtClub, signExtension, requestTransferDecision, applyEventChoice,
   dismissDebut, dismissWorldCup, retireFromInternational, dismissRivalryEvent,
@@ -74,6 +76,8 @@ import AgentBrief from '@/components/soccer-career/AgentBrief';
 import { CoachPromiseRepair } from '@/components/soccer-career/CoachPromiseRepair';
 import { CupFirstSeasonReview } from '@/components/soccer-career/CupFirstRotationCard';
 import { ShieldKickCard, ShieldKickOffer, ShieldKickReview } from '@/components/soccer-career/ShieldKickCard';
+import { ContinentalFinalCard, ContinentalFinalOffer, ContinentalFinalReview } from '@/components/soccer-career/ContinentalFinalCard';
+import type { ContinentalFinalDirection } from '@/lib/soccerCareerContinentalShootout';
 import { acceptCoachPromiseRepair, coachPromiseRepairView, type CoachPromiseRepairView } from '@/lib/soccerCareerProgramme';
 import { readTransferBrief, transferBriefResult } from '@/lib/soccerCareerTransferBrief';
 /* Round 258, his ask alongside the net worth bug: "depending where u live
@@ -572,6 +576,7 @@ function SeasonSummaryCard({ season, position, onContinue, continueRef, appearan
   /* Round 1037: the finish is printed in the league the club was in that
      season (finishLeague), the phone's world is read by its key */
   const playedWorld = readLeagueWorldSeason(season);
+  const continentalKick = readContinentalFinalKick(season);
   const duty = season.programme?.choices?.set_pieces;
   const cornerReport = (duty === 'share_corners' || duty === 'lead_corners') && season.programme?.outcomes?.set_pieces;
   const league = playedWorld?.league ?? leagueOf?.key;
@@ -663,6 +668,7 @@ function SeasonSummaryCard({ season, position, onContinue, continueRef, appearan
       {typeof cornerReport === 'string' && <p data-corner-duty-result className="rounded-lg bg-muted/20 p-3 text-sm">{cornerReport}</p>}
       <CupFirstSeasonReview season={season} />
       <ShieldKickReview season={season} />
+      {continentalKick && <ContinentalFinalReview kick={continentalKick} />}
       {coachRepair && coachRepair.reviewYear === season.year && coachRepair.club === season.club
         && coachRepair.status !== 'available' && coachRepair.status !== 'agreed' && <CoachPromiseRepair view={coachRepair} />}
       <ReducedRoleSeasonNote season={season} />
@@ -874,8 +880,10 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
      creation screen scores 16 to 24 points less than the same record climbed
      from 55. scripts/simScoreShown.mjs holds both halves. */
   const isRetired = career?.retired === true && career?.phase === "retired";
+  const kickPending = career?.phase === 'shield_kick' || career?.phase === 'continental_final';
   const legacyScore = isRetired && career?.legacy ? career.legacy.score : 0;
-  const canPostScore = isRetired && !career?.importedFromFile && !career?.restoredFromCheckpoint && !career?.restoredFromAccount;
+  const canPostScore = isRetired && !career?.importedFromFile && !career?.restoredFromCheckpoint && !career?.restoredFromAccount
+    && !career?.seasons.some(season => readContinentalFinalKick(season) !== null);
   useGameCompletion('soccer-career', canPostScore, legacyScore);
 
   // Club roster comes from the bundled FALLBACK_CLUBS list, deliberately.
@@ -1094,8 +1102,8 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
       });
   };
 
-  const shieldKickPress = useRef<CareerState | null>(null);
-  const advanceSeason = (playShieldKick: boolean) => {
+  const matchDecisionPress = useRef<CareerState | null>(null);
+  const advanceSeason = (moment: 'fast' | 'shield' | 'continental') => {
     if (!career) return;
     if (readSoccerFarewell(career)) {
       if (farewellAdvance.current === career) return;
@@ -1104,7 +1112,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     if (career.phase === "youth") {
       setCareer(advanceYouthYear(career, clubs, true));
     } else if (career.phase === "playing") {
-      stepWithMomentsBanked(c => advanceProSeason(c, clubs, true, playShieldKick));
+      stepWithMomentsBanked(c => advanceProSeason(c, clubs, true, moment === 'shield', moment === 'continental'));
     }
     /* Round 159: a played season counts as playing TODAY. The header's games
        played, points and rank only ever moved at retirement, so a whole
@@ -1116,17 +1124,33 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     recordActivity('/soccer-career');
     recordStreakDay('/soccer-career');
   };
-  const handleNextSeason = () => advanceSeason(false);
+  const handleNextSeason = () => advanceSeason('fast');
   const handlePlayShieldKick = () => {
-    if (!career || !canOfferShieldKick(career) || shieldKickPress.current === career || saveMoved || saveFailed) return;
-    shieldKickPress.current = career;
-    advanceSeason(true);
+    if (!career || !canOfferShieldKick(career) || matchDecisionPress.current === career || saveMoved || saveFailed) return;
+    matchDecisionPress.current = career;
+    advanceSeason('shield');
   };
   const handleResolveShieldKick = (id: string | null, choice: ShieldKickDirection | 'fast') => {
-    if (!career || shieldKickPress.current === career || saveMoved || saveFailed) return;
+    if (!career || matchDecisionPress.current === career || saveMoved || saveFailed) return;
     const next = resolvePendingShieldKick(career, clubs, id, choice);
     if (next === career) return;
-    shieldKickPress.current = career;
+    matchDecisionPress.current = career;
+    mainRef.current?.focus({ preventScroll: true });
+    setCareer(prev => prev === career ? next : prev);
+  };
+  const handlePlayContinentalFinal = () => {
+    if (!career || !canOfferContinentalFinal(career) || matchDecisionPress.current === career || saveMoved || saveFailed || checkSaveMoved()) return;
+    matchDecisionPress.current = career;
+    advanceSeason('continental');
+  };
+  const handleResolveContinentalFinal = (id: string | null, choice: ContinentalFinalDirection | 'fast') => {
+    if (!career || matchDecisionPress.current === career || saveMoved || saveFailed || checkSaveMoved()) return;
+    const saved = acknowledgedCareer.current;
+    if (!saved || saved.career !== career) return;
+    if (!sourceIsCurrent(saved)) { setRawMoved(true); return; }
+    const next = resolvePendingContinentalFinal(career, clubs, id, choice);
+    if (next === career) return;
+    matchDecisionPress.current = career;
     mainRef.current?.focus({ preventScroll: true });
     setCareer(prev => prev === career ? next : prev);
   };
@@ -1649,7 +1673,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               }}>Delete unusable save</Button>
             </div>
           )}
-          {career && career.phase !== 'shield_kick' && (
+          {career && !kickPending && (
             <div data-career-utilities className="mb-3 flex gap-2 min-[1200px]:contents">
               {!career.retired && (
                 <button type="button" ref={trainingTriggerRef} data-career-utility="training"
@@ -1695,6 +1719,9 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
           ) : career.phase === 'shield_kick' ? (
             <ShieldKickCard preview={readPendingShieldKick(career)} canRecover={canRecoverPendingShieldKick(career)}
               disabled={saveMoved || saveFailed} onResolve={handleResolveShieldKick} />
+          ) : career.phase === 'continental_final' ? (
+            <ContinentalFinalCard preview={readPendingContinentalFinal(career)} canRecover={canRecoverPendingContinentalFinal(career)}
+              disabled={saveMoved || saveFailed || !admittedSave} onResolve={handleResolveContinentalFinal} />
           ) : (
             <GameScreen
               career={career}
@@ -1708,6 +1735,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               onAgentChange={handleChangeAgent}
               onNextSeason={handleNextSeason}
               onPlayShieldKick={handlePlayShieldKick}
+              onPlayContinentalFinal={handlePlayContinentalFinal}
               onAcceptOffer={handleAcceptOffer}
               onDismissSummary={handleDismissSummary}
               onDismissNewspaper={handleDismissNewspaper}
@@ -1756,7 +1784,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
         </main>
 
         {/* The utilities open these existing panels without changing the save. */}
-        {career && career.phase !== 'shield_kick' && (
+        {career && !kickPending && (
           <>
             {phoneOpen && (
               <PhoneSurface
@@ -3381,7 +3409,7 @@ function SocialMediaActionCard({ career, onAction, onCoverAthlete, onDismiss }: 
 }
 
 /* ─── Game Screen ─── */
-function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick, onAcceptOffer, onDismissSummary, onDismissNewspaper, onStay, onSignExtension, onRequestTransfer, onAcceptLoan, onEventChoice, onDismissDebut, onDismissWorldCup, onWorldCupSpeech, onRetireInternational, onReturnInternational, onDismissRivalryEvent, onDismissBallonDor, onBdorSpeech, onManualRetire, onPostRetirement, onCoachingStart, onAdvanceManager, onManagerReviewModeChange, onManagerJobResolve, onAcceptManagerOffer, onEndManager, onShare, onNewCareer, onOpenSaves, onOpenPhone, onSocialMediaAction, onCoverAthlete, onDismissSocialMedia, onMoralDilemmaChoice, onRehabChoice, onDismissMoralDilemma, onDismissAppeal, onAcceptRetirement, onDeclineRetirement, onAnnounceFarewell, onPunditAction, onEndPundit, onAdvanceOwner, onEndOwner, onCurrencyChange, onAgentChange, timelineRef, signedNote, onAcademyFocus, onCareerPatch, arrival }: {
+function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick, onPlayContinentalFinal, onAcceptOffer, onDismissSummary, onDismissNewspaper, onStay, onSignExtension, onRequestTransfer, onAcceptLoan, onEventChoice, onDismissDebut, onDismissWorldCup, onWorldCupSpeech, onRetireInternational, onReturnInternational, onDismissRivalryEvent, onDismissBallonDor, onBdorSpeech, onManualRetire, onPostRetirement, onCoachingStart, onAdvanceManager, onManagerReviewModeChange, onManagerJobResolve, onAcceptManagerOffer, onEndManager, onShare, onNewCareer, onOpenSaves, onOpenPhone, onSocialMediaAction, onCoverAthlete, onDismissSocialMedia, onMoralDilemmaChoice, onRehabChoice, onDismissMoralDilemma, onDismissAppeal, onAcceptRetirement, onDeclineRetirement, onAnnounceFarewell, onPunditAction, onEndPundit, onAdvanceOwner, onEndOwner, onCurrencyChange, onAgentChange, timelineRef, signedNote, onAcademyFocus, onCareerPatch, arrival }: {
   /** Round 1330: set once per Begin Career ("begin-" and a count), null otherwise; the hub lands on the player card when it changes. */
   arrival?: string | null;
   career: CareerState;
@@ -3394,6 +3422,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   onCareerPatch?: (fn: (prev: CareerState) => CareerState) => void;
   onNextSeason: () => void;
   onPlayShieldKick: () => void;
+  onPlayContinentalFinal: () => void;
   onAcceptOffer: (offer: ContractOffer) => void;
   onDismissSummary: () => void;
   onDismissNewspaper: () => void;
@@ -3646,6 +3675,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
 
       {/* Main panels */}
       {canOfferShieldKick(career) && <ShieldKickOffer onStart={onPlayShieldKick} />}
+      {canOfferContinentalFinal(career) && <ContinentalFinalOffer onStart={onPlayContinentalFinal} />}
       {(career.phase === "playing" || (career.phase !== "retirement_suggestion" && readSoccerFarewell(career))) && <FarewellSeasonCard career={career} onAnnounce={onAnnounceFarewell} />}
       <div data-career-panels="" className="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-3">
         {/* LEFT, Timeline. md:self-start (Release AM): the card ends where its

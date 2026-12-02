@@ -102,12 +102,16 @@ it.each(['data-soccer-admitted', 'data-soccer-backup-clear'])('holds Soccer Care
   expect(tags()).toHaveLength(1);
 });
 
-it('holds Soccer Career ads on a saved Shield penalty and removes the slot if the decision opens during play', async () => {
+it.each([
+  ['data-soccer-shield-kick', 'ready'],
+  ['data-soccer-continental-final', 'ready'],
+  ['data-soccer-continental-final', 'unavailable'],
+])('holds Soccer Career ads for %s=%s and removes the slot if the decision opens during play', async (marker, state) => {
   history.replaceState({}, '', '/soccer-career');
   publicAdCanonical();
   document.body.insertAdjacentHTML('beforeend', '<span data-soccer-admitted></span><span data-soccer-backup-clear></span>');
   const penalty = document.createElement('section');
-  penalty.dataset.soccerShieldKick = 'ready';
+  penalty.setAttribute(marker, state);
   document.body.append(penalty);
   render(<BrowserRouter><PublicFooterAd /></BrowserRouter>);
   expect(slot()).toBeNull();
