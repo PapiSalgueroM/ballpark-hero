@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { normalizeRoutePath } from '@/lib/routePath';
@@ -108,15 +108,12 @@ export function GameDesktopRails({ active, children }: { active: boolean; childr
   const content = useRef<HTMLDivElement>(null);
   const [fits, setFits] = useState(false);
   const [clearPath, setClearPath] = useState<string | null>(null);
-  const visit = useRef({ allocated: false, retired: false, issuedWidth: 0 });
-  useLayoutEffect(() => { visit.current = { allocated: false, retired: false, issuedWidth: 0 }; }, [path]);
-  useLayoutEffect(() => {
-    const unit = frame.current?.querySelector('[data-ad-rail] ins');
-    if (clearPath === path && unit && !visit.current.allocated) {
-      visit.current.issuedWidth = unit.getBoundingClientRect().width;
-      visit.current.allocated = true;
-    }
-  }, [clearPath, eligible, fits, path]);
+  const visit = useRef({ issued: false, retired: false, issuedWidth: 0 });
+  useLayoutEffect(() => { visit.current = { issued: false, retired: false, issuedWidth: 0 }; }, [path]);
+  const recordRailRequest = useCallback((unit: HTMLModElement) => {
+    visit.current.issued = true;
+    visit.current.issuedWidth = Math.max(visit.current.issuedWidth, unit.getBoundingClientRect().width);
+  }, []);
   useLayoutEffect(() => {
     const element = frame.current;
     if (!element || typeof ResizeObserver === 'undefined') return;
@@ -138,7 +135,7 @@ export function GameDesktopRails({ active, children }: { active: boolean; childr
   useLayoutEffect(() => {
     const container = frame.current, game = content.current;
     if (!eligible || !fits || !container || !game) {
-      if (visit.current.allocated) visit.current.retired = true;
+      if (visit.current.issued) visit.current.retired = true;
       setClearPath(null);
       return;
     }
@@ -147,7 +144,7 @@ export function GameDesktopRails({ active, children }: { active: boolean; childr
       const menuOpen = document.querySelector(`${menuPanel}, ${menuTrigger}[aria-expanded="true"], ${toolbarMenu}[aria-expanded="true"]`);
       if (menuOpen && container.querySelector('[data-ad-rail]')) visit.current.retired = true;
       const offset = visit.current.retired || menuOpen ? null : safeRailOffset(container, game, path);
-      if (offset === null && visit.current.allocated) {
+      if (offset === null && visit.current.issued) {
         visit.current.retired = true;
         if (beforePaint) {
           flushSync(() => setClearPath(null));
@@ -173,7 +170,7 @@ export function GameDesktopRails({ active, children }: { active: boolean; childr
     if (edge) resized.observe(edge);
     const changed = new MutationObserver(() => {
       // A newly rendered board can cover a filled rail before the next animation frame.
-      if (visit.current.allocated && !visit.current.retired) measure(true);
+      if (visit.current.issued && !visit.current.retired) measure(true);
       else schedule();
     });
     changed.observe(game, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open', 'aria-busy', 'data-seo-content'] });
@@ -216,7 +213,7 @@ export function GameDesktopRails({ active, children }: { active: boolean; childr
       {(['left', 'right'] as const).map(side => (
         <div key={side} data-rail-edge={side} data-no-prerender="" className={styles.rail}>
           {showRails && <div key={path} data-ad-rail={side}>
-            <AdBanner placement={side === 'left' ? 'left-rail' : 'right-rail'} slot="7540487748" format="vertical" />
+            <AdBanner placement={side === 'left' ? 'left-rail' : 'right-rail'} slot="7540487748" format="vertical" onRequested={recordRailRequest} />
           </div>}
         </div>
       ))}

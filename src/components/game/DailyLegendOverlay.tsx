@@ -19,7 +19,7 @@ export function DailyLegendOverlay({ streakDays, onDismiss }: DailyLegendOverlay
   const twitterUrl = `https://twitter.com/intent/tweet?text=${tweetText}`;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-300">
+    <div data-ad-blocking-backdrop="" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-300">
       <div className="relative bg-card border border-[hsl(var(--ft-gold)/0.4)] rounded-2xl p-8 md:p-12 max-w-md w-[90%] text-center shadow-2xl animate-in zoom-in-95 duration-500">
         {/* Close button */}
         <button

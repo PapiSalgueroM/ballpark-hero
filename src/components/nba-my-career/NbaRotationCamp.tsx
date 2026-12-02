@@ -57,7 +57,7 @@ export function NbaRotationCamp({ view, position, year, disabled, onAction, onBa
   useLayoutEffect(() => { heading.current?.focus({ preventScroll: true }); }, [view?.index, view?.status, help]);
 
   return <Dialog open onOpenChange={open => { if (!open) onBack(); }}>
-    <DialogContent data-rotation-camp-dialog="" onOpenAutoFocus={event => { event.preventDefault(); heading.current?.focus({ preventScroll: true }); }}
+    <DialogContent onOpenAutoFocus={event => { event.preventDefault(); heading.current?.focus({ preventScroll: true }); }}
       onCloseAutoFocus={event => event.preventDefault()}
       className="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-md gap-2 overflow-y-auto rounded-xl p-3 sm:p-4 motion-reduce:animate-none [&>button:last-child]:hidden">
       <div className="flex items-center justify-between gap-2">

@@ -4,6 +4,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import AdBanner from '@/components/ads/AdBanner';
+import { GameDesktopRails } from '@/components/ads/GameDesktopRails';
 import { PublicFooterAd } from '@/components/ads/PublicFooterAd';
 import { loadAdSense } from '@/lib/consentedScripts';
 import { saveConsentPreferences } from '@/lib/consentPreferences';
@@ -234,11 +235,11 @@ it.each(['filled', 'unfilled', 'consent during search'])('keeps Home search from
   expect(tags()).toHaveLength(1);
 });
 
-it.each(['filled', 'unfilled'])('holds the NBA camp footer and preserves its %s auction on repeated visits to the court', async status => {
+it.each(['filled', 'unfilled'])('holds the footer behind a backdrop and preserves its %s auction after reopening', async status => {
   history.replaceState({}, '', '/nba-my-career');
   const canonical = publicAdCanonical();
   const dialog = document.createElement('section');
-  dialog.dataset.rotationCampDialog = '';
+  dialog.dataset.adBlockingBackdrop = '';
   document.body.append(dialog);
   render(<BrowserRouter><PublicFooterAd /></BrowserRouter>);
   expect(slot()).toBeNull();
@@ -268,6 +269,87 @@ it.each(['filled', 'unfilled'])('holds the NBA camp footer and preserves its %s 
   await waitFor(() => expect(slot()).toBeInTheDocument());
   expect(window.adsbygoogle).toHaveLength(2);
   expect(tags()).toHaveLength(1);
+});
+
+it.each(['dialog', 'alertdialog'])('restores unissued inventory after hiding a mounted %s', async role => {
+  history.replaceState({}, '', '/nba-my-career');
+  publicAdCanonical();
+  const layer = document.createElement('section');
+  const modal = document.createElement('div');
+  modal.setAttribute('role', role);
+  modal.setAttribute('aria-modal', 'true');
+  layer.append(modal);
+  document.body.append(layer);
+  render(<BrowserRouter><PublicFooterAd /></BrowserRouter>);
+  expect(tags()).toHaveLength(0);
+  expect(slot()).toBeNull();
+  await act(async () => { layer.style.display = 'none'; });
+  await waitFor(() => expect(slot()).toBeInTheDocument());
+  expect(tags()).toHaveLength(1);
+  await act(async () => { layer.style.display = ''; });
+  expect(slot()).toBeNull();
+  act(() => { tags()[0].dispatchEvent(new Event('load')); });
+  expect(window.adsbygoogle).toHaveLength(0);
+  await act(async () => { layer.hidden = true; });
+  await waitFor(() => expect(window.adsbygoogle).toHaveLength(1));
+  await act(async () => { layer.hidden = false; });
+  expect(slot()).toBeNull();
+  await act(async () => { layer.remove(); });
+  expect(slot()).toBeNull();
+  expect(window.adsbygoogle).toHaveLength(1);
+  expect(tags()).toHaveLength(1);
+});
+
+it('keeps public inventory available beside a nonmodal dialog', async () => {
+  history.replaceState({}, '', '/connections');
+  publicAdCanonical();
+  const popover = document.createElement('div');
+  popover.setAttribute('role', 'dialog');
+  document.body.append(popover);
+  render(<BrowserRouter><PublicFooterAd /></BrowserRouter>);
+  await waitFor(() => expect(slot()).toBeInTheDocument());
+  act(() => { tags()[0].dispatchEvent(new Event('load')); });
+  expect(window.adsbygoogle).toHaveLength(1);
+});
+
+it('restores unrequested desktop rails after initial rules and retires the pair once requested', async () => {
+  history.replaceState({}, '', '/nba-my-career');
+  publicAdCanonical();
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1920);
+  const rect = (x: number, y: number, width: number, height: number): DOMRect => ({
+    x, y, width, height, left: x, right: x + width, top: y, bottom: y + height, toJSON: () => ({}),
+  });
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const edge = this.closest('[data-rail-edge]')?.getAttribute('data-rail-edge');
+    if (edge) return rect(edge === 'left' ? 0 : 1760, 0, 160, 600);
+    if (this.matches('button')) return rect(900, 200, 120, 44);
+    return rect(0, 0, 1920, 1200);
+  });
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  const rails = () => document.querySelectorAll('[data-ad-rail] ins');
+  const rules = document.createElement('section');
+  rules.setAttribute('role', 'dialog');
+  rules.setAttribute('aria-modal', 'true');
+  try {
+    render(<BrowserRouter><GameDesktopRails active><main><button>Play season</button></main></GameDesktopRails></BrowserRouter>);
+    await waitFor(() => expect(rails()).toHaveLength(2));
+    expect(window.adsbygoogle).toHaveLength(0);
+    await act(async () => { document.body.append(rules); });
+    expect(rails()).toHaveLength(0);
+    act(() => { tags()[0].dispatchEvent(new Event('load')); });
+    expect(window.adsbygoogle).toHaveLength(0);
+    await act(async () => { rules.remove(); });
+    await waitFor(() => expect(rails()).toHaveLength(2));
+    expect(window.adsbygoogle).toHaveLength(2);
+    await act(async () => { document.body.append(rules); });
+    expect(rails()).toHaveLength(0);
+    await act(async () => { rules.remove(); });
+    expect(rails()).toHaveLength(0);
+    expect(window.adsbygoogle).toHaveLength(2);
+    expect(tags()).toHaveLength(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it.each(['/soccer', '/pro-football', '/pro-basketball'])('requests one end unit on approach to the editorial on %s', async path => {
