@@ -29,12 +29,14 @@ import { STARTING_XIS_MODE_ID, buildStartingXisPuzzle } from '@/lib/soccerGridSt
 
 type GridMode = 'classic' | 'starting-xis';
 const MODE_KEY = 'soccer-grid-mode';
+const CLASSIC_RULES_KEY = 'sg-rules-seen';
 
 function initialMode(): GridMode {
   const preferred = safeLocalStorage.getItem(MODE_KEY);
   if (preferred === 'classic' || preferred === 'starting-xis') return preferred;
   const today = getTodayET();
   const started = loadTimerStartedAt(today);
+  if (safeLocalStorage.getItem(CLASSIC_RULES_KEY) === '1') return 'classic';
   if (safeLocalStorage.getItem(`soccer-grid-daily-${today}`) || loadTimerExpired(today) || Number.isFinite(started)) return 'classic';
   return 'starting-xis';
 }
@@ -74,10 +76,10 @@ function SoccerGridClassic({ onMode }: { onMode: (mode: GridMode) => void }) {
   const [showRules, setShowRules] = useState(false);
 
   useEffect(() => {
-    const seen = localStorage.getItem('sg-rules-seen');
+    const seen = safeLocalStorage.getItem(CLASSIC_RULES_KEY);
     if (!seen) {
       setShowRules(true);
-      safeSetItem('sg-rules-seen', '1');
+      safeSetItem(CLASSIC_RULES_KEY, '1');
     }
   }, []);
 

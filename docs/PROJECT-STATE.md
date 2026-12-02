@@ -1,3 +1,13 @@
+### December 2, 2026. Soccer Grid Starting XIs
+
+Starting XIs adds a nine-guess daily based on 143 selected starting lineups from June 30, 2002 through July 19, 2026. The row is a club or country. Each column combines two archive facts such as separate World Cup and Champions League starts. The player picker uses verified identity IDs. The game explains what its archive can check, gives a free retry for unknown or already tried players and distinguishes a start from a substitute appearance. Classic keeps its own saved daily, optional timer, rarity and Overtime. Players who opened Classic rules or started Classic today still land in Classic unless they choose another mode.
+
+The archive certificate checked 629 confirmed identities while holding seven ambiguous display names. It verified 2,304 squares across 256 distinct boards, with two to nine qualifying names per square and a median of three. Every board has a nine-player solution. Negative controls checked the pinned dates, missing lineup proof, shared-answer collisions, a substitute and club versus country. The gameplay asset is 25,587 bytes before compression. The capture used for verification stays separate from the gameplay asset.
+
+Eight guarded browser loads on local entry `index-FbBwhqCp.js` verified all nine selected player IDs, saved results, a charged archive miss, keyboard selection without a scroll jump, and free unknown or repeated picks. A Classic timer without a saved guess reopened and restored 1:06. A Classic rules flag alone also opened Classic. After switching modes across Eastern midnight, the report carried the next day's exact board ID. The 320, 390 and 1366 px tests showed no horizontal overflow and controls stayed at least 44 px.
+
+Two guarded ad layout tests on the same build confirmed a lazy footer at 320 px and two rails plus a lazy footer at 1366 px. The desktop rails stayed at least 316 px from the open answer controls. Tests used mock creatives and forwarded no vendor writes.
+
 ### December 2, 2026. College Grid Draft Windows
 
 Lovable published source `faa6ee334` as deployment `23746e16-f0a8-4b1b-bd73-16293865a0a8`. The custom domain served `index-DAIlBO0m.js`, SHA256 `bb4c2eea7f9408b2ee64e872cc602dfdea5797d166cfbb24819275b22dd4c4f2`. Both hashed player-key assets match the checked files byte for byte and carry stamp `cf90e69d60395171`. This entry served the ten priority pages, College Grid, NFL Grid, What's New and Privacy. The ads.txt direct seller matched the account. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1177)
@@ -20,13 +30,13 @@ All 15 protected game profiles passed again on the same entry. Touchline Rehears
 
 College Grid ranked fifth in the November 26 Search Console report. Soccer Grid ranked nineteenth in that report. The host data exposed only the ten leading routes, so those are search ranks. [Traffic priorities](TRAFFIC-PRIORITIES-2026-11-26.md)
 
-A separate Soccer Grid Starting XIs prototype found 256 solvable compounds across 143 corroborated starting lineups. It has a nine-guess board, lookup by confirmed player identity and separate saved progress. The same date supplies its board and report ID. Existing same-day Classic saves and timed sessions still open Classic by default. Its scope is the recorded archive. Full release verification belongs to the next round.
-
 ### December 2, 2026. Soccer Grid manager clue correction
 
 Supabase deployed `soccer-grid-validate` v28 with JWT verification and bundle SHA256 `e420251358f07c3ebc44fd8af4634d4ed82f340dbae6b0a3e78e586607083cb7`. The two deployed files match the merged source. The live validator accepted the independently verified Phil Foden, Jude Bellingham and Antoine Griezmann answers for the reported manager and nationality combinations. The previous parser read manager names as nationalities. The new version uses a separate cache for manager clues and leaves the guess available when the coaching evidence is unverified. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1178) [Primary source records](audits/soccer-grid-managers-2026-12-02.md)
 
 The archived v27 handler reproduced the three wrong refusals. The shipped handler passed 24 guarded cases and all 60 neighbouring namesake checks. The Admin Reports note, fix reference and Fixed status all persisted after a signed-in reload.
+
+The November 7 Classic report names Miroslav Klose and the Forward column. The 2014 World Cup Winner and Forward square accepted him on the reported board and has an accepted selection on that date. The report stayed open because it does not identify the selected row. The private investigation note persisted after reload.
 
 ### December 2, 2026. NFL Grid Deep Cuts
 
