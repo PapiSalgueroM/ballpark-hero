@@ -6,6 +6,8 @@ The owner's ongoing instruction is to keep improving the most popular pages, esp
 
 ## December 2, 2026. NBA My Career rotation camp
 
+A fresh signed-out player drafted into the NBA, won the public camp and played a 78-game rookie season. The 940-case public ad sweep covered all 137 games, with a minimum of 151 px between a filled rail and a game control. The live build was `index-DbWh4Wu8.js`. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1190)
+
 NBA My Career received 733 Lovable page views from November 25 through December 1. Players asked for clearer basketball matches. Rotation camp applies the positional decisions in SC-21, SC-22 and SC-23 to an existing basketball preseason contest. Four reads can change who starts and how many minutes the season simulation assigns. The five positions draw from eight offensive and defensive situations with 24 different coverages. Each possession has a court diagram and text controls. Skipping preserves the usual simulation. [NBA My Career](https://douknowball.com/nba-my-career)
 
 ## December 2, 2026. Club Manager Sandbox and Ballon d'Or
