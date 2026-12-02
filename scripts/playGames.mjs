@@ -25,7 +25,7 @@
  * reproduces presses on recommendations outside the game.
  */
 import pw from './lib/playwrightLoader.mjs';
-import { answerConsent } from './lib/answerConsent.mjs';
+import { answerConsent, consentBanner } from './lib/answerConsent.mjs';
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 const { chromium } = pw;
@@ -114,7 +114,8 @@ const LEAKS = [
 async function clearOverlays(page) {
   // On first visit a rules backdrop can cover the consent banner. Dismiss
   // the game overlay before asking the shared helper to press Reject all.
-  const open = page.locator('[data-state="open"]:is([role="dialog"],[role="alertdialog"]):not([aria-label="Cookie choices"]):visible');
+  const state = await consentBanner(page).isVisible() ? ':is([data-state="open"], [aria-modal="true"])' : '[data-state="open"]';
+  const open = page.locator(`${state}:is([role="dialog"],[role="alertdialog"]):not([aria-label="Cookie choices"]):visible`);
   for (let i = 0; i < 3; i++) {
     if (await open.count().catch(() => 0) === 0) break;
     const closer = open.first().getByRole('button', { name: /^(close|got it|start|play|ok|done|let's go)/i });
