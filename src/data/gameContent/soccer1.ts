@@ -1010,6 +1010,10 @@ export const SOCCER_CONTENT_1: GameContentMap = {
         q: "Do loans count on the club squares?",
         a: "Yes. Club squares count senior first teams, loans included, and each club only once. Tyler Morton (Liverpool, then Blackburn Rovers and Hull City on loan, then Lyon) has played for four clubs. Youth and B teams do not count.",
       },
+      {
+        q: "Which red cards count on the sending-off square?",
+        a: "A verified straight red or second yellow in a senior club or international match counts. Squares that combine appearances or cards in a season use club season totals.",
+      },
     ],
   },
 
