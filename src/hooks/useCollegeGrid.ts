@@ -17,6 +17,15 @@ import {
   type CollegeJudgeEntry,
 } from '@/lib/collegeGrid';
 import { COLLEGE_KEY_URLS } from '@/lib/collegeGridKey';
+import { getTodayET } from '@/lib/dateUtils';
+import {
+  DRAFT_WINDOWS_GAME_SLUG,
+  DRAFT_WINDOWS_GUESS_LIMIT,
+  draftWindowsBoardFor,
+  draftWindowsBoardPlayable,
+  draftWindowsKeyMatches,
+  judgeDraftWindow,
+} from '@/lib/collegeGridDraftWindows';
 
 /**
  * College Grid, judged in memory against its answer key (Round 611), in the
@@ -48,6 +57,8 @@ type GridAction =
   | { t: 'x'; board: string; cellIndex?: number; playerName?: string };
 
 const GUESS_LIMIT = 15;
+const NO_DRAFT_POOL: GridPuzzle[] = [];
+export type CollegeGridMode = 'classic' | 'draft';
 
 /** How long a pick made before the key landed waits for it before it is called unverified. */
 export const KEY_WAIT_MS = 8000;
@@ -90,33 +101,43 @@ function onRecord(entry: CollegeJudgeEntry, attrs: GridAttribute[]): string {
   return [...new Set(facts)].join(' ');
 }
 
-export function useCollegeGrid() {
+export function useCollegeGrid(mode: CollegeGridMode = 'classic') {
+  const draft = mode === 'draft';
+  const draftBoard = useMemo(() => draft ? draftWindowsBoardFor(getTodayET()) : null, [draft]);
+  const guessLimit = draft ? DRAFT_WINDOWS_GUESS_LIMIT : GUESS_LIMIT;
   /* The answer key (Round 1105: two files that ship with the page). null
      until it lands. The board does NOT wait for it: the nine labels are in the
      bundle, so the board is up at once and the key loads behind it. A load
      that fails is forgotten, so the next call starts a fresh one. */
   const [gridData, setGridData] = useState<CollegeGridData | null>(null);
+  const [draftLoadFailed, setDraftLoadFailed] = useState(false);
   const keyLoad = useRef<Promise<CollegeGridData | null> | null>(null);
   const mounted = useRef(true);
   const loadKey = useCallback((): Promise<CollegeGridData | null> => {
     if (keyLoad.current) return keyLoad.current;
-    const load: Promise<CollegeGridData | null> = fetchCollegeGridData(COLLEGE_KEY_URLS).then(
+    const source = draft
+      ? Promise.all([fetchCollegeGridData(COLLEGE_KEY_URLS), draftWindowsKeyMatches(COLLEGE_KEY_URLS)])
+        .then(([data, verified]) => verified ? data : null)
+      : fetchCollegeGridData(COLLEGE_KEY_URLS);
+    const load: Promise<CollegeGridData | null> = source.then(
       (d) => {
         if (d) {
           if (mounted.current) setGridData(d);
         } else if (keyLoad.current === load) {
           keyLoad.current = null;
+          if (draft && mounted.current) setDraftLoadFailed(true);
         }
         return d;
       },
       () => {
         if (keyLoad.current === load) keyLoad.current = null;
+        if (draft && mounted.current) setDraftLoadFailed(true);
         return null;
       },
     );
     keyLoad.current = load;
     return load;
-  }, []);
+  }, [draft]);
   useEffect(() => {
     mounted.current = true;
     void loadKey();
@@ -132,14 +153,15 @@ export function useCollegeGrid() {
     isLoading: dailyLoading,
     reset,
   } = useDailyPuzzle<GridPuzzle, GridAction>({
-    gameSlug: 'college-grid',
-    puzzles: collegeGridPuzzles,
-    maxGuesses: GUESS_LIMIT,
+    gameSlug: draft ? DRAFT_WINDOWS_GAME_SLUG : 'college-grid',
+    puzzles: draft ? NO_DRAFT_POOL : collegeGridPuzzles,
+    supabasePuzzle: draftBoard ?? undefined,
+    maxGuesses: guessLimit,
     isWon: (g) => g.filter((a) => a.t === 'ok').length >= 9,
     deserializeGuesses: (raw) => raw as GridAction[],
   });
 
-  const puzzle = dailyPuzzle ?? collegeGridPuzzles[0];
+  const puzzle = dailyPuzzle ?? draftBoard ?? collegeGridPuzzles[0];
   const latestActions = useRef(dailyActions);
   latestActions.current = dailyActions;
 
@@ -150,7 +172,10 @@ export function useCollegeGrid() {
     if (staleLog) reset();
   }, [staleLog, reset]);
 
-  const isLoading = dailyLoading || staleLog;
+  const draftBoardError = useMemo(() => draftBoard !== null && gridData !== null
+    && !draftWindowsBoardPlayable(draftBoard, gridData), [draftBoard, gridData]);
+  const dataError = draftLoadFailed || draftBoardError;
+  const isLoading = dailyLoading || staleLog || (draft && !gridData && !dataError);
 
   const [activeCell, setActiveCellNow] = useState<number | null>(null);
   /* Keep the prompt on this cell while the key or community counts are pending. */
@@ -179,7 +204,7 @@ export function useCollegeGrid() {
   );
 
   const correctCount = correctActions.length;
-  const guessesLeft = Math.max(0, GUESS_LIMIT - dailyActions.length);
+  const guessesLeft = Math.max(0, guessLimit - dailyActions.length);
   const gameStatus: FootballGridGameStatus = rawDailyStatus !== 'playing' ? 'complete' : 'playing';
 
   const rarityScore = useMemo(() => {
@@ -196,6 +221,10 @@ export function useCollegeGrid() {
     },
     [puzzle],
   );
+  const judgePick = useCallback((player: CollegeJudgeEntry, cellIndex: number) => {
+    const { col, rowAttr, colAttr } = getRowCol(cellIndex);
+    return draftBoard ? judgeDraftWindow(player, rowAttr, draftBoard.windows[col]) : judgeCollegeCell(player, rowAttr, colAttr);
+  }, [draftBoard, getRowCol]);
 
   const missedExamples = useMemo(() => {
     if (isLoading || rawDailyStatus !== 'lost' || guessesLeft !== 0 || correctCount >= 9 || !gridData) return [];
@@ -206,7 +235,7 @@ export function useCollegeGrid() {
       const seen = new Set(used);
       const names: string[] = [];
       for (const player of gridData.players) {
-        if (judgeCollegeCell(player, rowAttr, colAttr) !== 'yes') continue;
+        if (judgePick(player, index) !== 'yes') continue;
         const name = normalizeGridName(player.name);
         if (seen.has(name)) continue;
         seen.add(name);
@@ -219,7 +248,7 @@ export function useCollegeGrid() {
       }
       return { index, school: rowAttr.label, criterion: colAttr.label, names, missedPicks: [...missedPicks] };
     });
-  }, [correctActions, correctCount, dailyActions, getRowCol, gridData, guessesLeft, isLoading, rawDailyStatus]);
+  }, [correctActions, correctCount, dailyActions, getRowCol, gridData, guessesLeft, isLoading, judgePick, rawDailyStatus]);
 
   const fetchRarity = useCallback(
     async (puzzleId: string, cellIndex: number, playerName: string): Promise<number | null> => {
@@ -247,7 +276,7 @@ export function useCollegeGrid() {
 
   const submitGuess = useCallback(
     async (playerName: string) => {
-      if (activeCell === null || gameStatus !== 'playing' || pickWaits.current || staleLog) return;
+      if (activeCell === null || gameStatus !== 'playing' || pickWaits.current || staleLog || dataError) return;
       if (cells[activeCell].status === 'correct' || takeNewerSave()) return;
 
       /* The cell and its two labels are captured before anything is awaited,
@@ -297,7 +326,7 @@ export function useCollegeGrid() {
          among them stands (a yes over an unknown over a no), so a name two
          players share is never a no because of the wrong one. */
       const namesakes = data.byNormalizedName.get(normalizeGridName(playerName)) ?? [];
-      const verdictOf = (p: CollegeJudgeEntry) => judgeCollegeCell(p, rowAttr, colAttr);
+      const verdictOf = (p: CollegeJudgeEntry) => judgePick(p, capturedCell);
       const player = namesakes.find((p) => verdictOf(p) === 'yes')
         ?? namesakes.find((p) => verdictOf(p) === 'unknown')
         ?? namesakes[0];
@@ -310,11 +339,14 @@ export function useCollegeGrid() {
         return;
       }
 
-      const verdict = judgeCollegeCell(player, rowAttr, colAttr);
+      const verdict = verdictOf(player);
       if (verdict === 'unknown') {
         /* The records cannot settle this cell for him either way, so the
            guess is not spent; say what they do hold. */
-        const held = onRecord(player, [rowAttr, colAttr]);
+        const window = draftBoard?.windows[capturedCell % 3];
+        const held = window
+          ? [onRecord(player, [rowAttr, window.position]), player.bestPick === null ? 'No draft pick on record.' : `Best recorded pick: No. ${player.bestPick}.`].filter(Boolean).join(' ')
+          : onRecord(player, [rowAttr, colAttr]);
         toast(`No guess used. The records can't settle ${player.name} for this cell.`, held ? { description: held } : undefined);
         return;
       }
@@ -352,17 +384,15 @@ export function useCollegeGrid() {
         }
       }
     },
-    [activeCell, gameStatus, gridData, staleLog, cells, puzzle, getRowCol, fetchRarity, addDailyGuess, dailyActions, takeNewerSave, loadKey],
+    [activeCell, gameStatus, gridData, staleLog, dataError, cells, puzzle, getRowCol, judgePick, draftBoard, fetchRarity, addDailyGuess, dailyActions, takeNewerSave, loadKey],
   );
 
-  useGameCompletion('college-grid', rawDailyStatus !== 'playing', correctCount * 100);
+  useGameCompletion('college-grid', !draft && rawDailyStatus !== 'playing', correctCount * 100);
 
   return {
     puzzle, cells, activeCell, setActiveCell, submitGuess,
     validating, gameStatus, guessesLeft, correctCount, rarityScore, getRowCol, isLoading, missedExamples,
-    /* Round 1105: the board never waits for the key, so there is no error card
-       to show. The page still reads this, so it stays, always false. */
-    dataError: false,
+    dataError,
     keyReady: gridData !== null,
     gridData, loadKey,
   };

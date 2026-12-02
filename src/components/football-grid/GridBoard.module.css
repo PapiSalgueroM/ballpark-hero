@@ -12,6 +12,9 @@
   --correct-ink: #d9fff3;
   --wrong-fill: #412836;
   --wrong-ink: #ffdae1;
+}
+
+.nflBoard, .draftBoard {
   padding: clamp(5px, 1.35vw, 9px);
   border: 1px solid var(--cell-edge);
   border-radius: 0.875rem;
@@ -32,6 +35,54 @@
   --correct-ink: #14523d;
   --wrong-fill: #fce8eb;
   --wrong-ink: #7f2339;
+}
+
+.draftBoard, .draftAnswer {
+  --row-fill: #223b30;
+  --row-ink: #e1f4df;
+  --column-fill: #442f24;
+  --column-ink: #ffe4bd;
+  --cell-fill: #162721;
+  --cell-ink: #bed2bd;
+  --cell-edge: #839f87;
+  --active-fill: #34482a;
+  --active-ink: #d8f4a3;
+  --correct-fill: #1d4a38;
+  --correct-ink: #d5f5ce;
+  --wrong-fill: #482c28;
+  --wrong-ink: #ffdbce;
+}
+
+:global(.light) :is(.draftBoard, .draftAnswer) {
+  --row-fill: #eaf5e7;
+  --row-ink: #234533;
+  --column-fill: #faefdc;
+  --column-ink: #613e26;
+  --cell-fill: #fdfbf4;
+  --cell-ink: #35563d;
+  --cell-edge: #60745e;
+  --active-fill: #e4efcf;
+  --active-ink: #315823;
+  --correct-fill: #e0f2de;
+  --correct-ink: #245137;
+  --wrong-fill: #f9e8e1;
+  --wrong-ink: #803d2c;
+}
+
+.draftAnswer {
+  padding: 0.75rem;
+  border: 1px solid var(--cell-edge);
+  border-radius: 0.875rem;
+  background: var(--row-fill);
+  color: var(--row-ink);
+}
+
+.draftAnswer input {
+  min-height: 44px;
+}
+
+.draftAnswer [aria-busy] > :first-child {
+  min-width: 0;
 }
 
 .nflGrid {
@@ -57,17 +108,17 @@
   font-weight: 600;
 }
 
-.axis[data-nfl-axis='row'] {
+.axis:is([data-nfl-axis='row'], [data-college-draft-axis='row']) {
   background: var(--row-fill);
   color: var(--row-ink);
 }
 
-.axis[data-nfl-axis='column'] {
+.axis:is([data-nfl-axis='column'], [data-college-draft-axis='column']) {
   background: var(--column-fill);
   color: var(--column-ink);
 }
 
-.axis[data-nfl-highlighted] {
+.axis:is([data-nfl-highlighted], [data-college-draft-highlighted]) {
   outline: 2px solid var(--active-ink);
   outline-offset: -2px;
 }
@@ -100,7 +151,7 @@
   transition-property: background-color, border-color;
 }
 
-.nflGrid .nflCell[data-nfl-path]:not(:disabled),
+.nflGrid .nflCell:is([data-nfl-path], [data-college-draft-path]):not(:disabled),
 .nflGrid .nflCell:hover:not(:disabled) {
   background: var(--row-fill);
   color: var(--row-ink);

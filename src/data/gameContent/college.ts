@@ -158,9 +158,9 @@ export const COLLEGE_CONTENT: GameContentMap = {
   },
   '/college-grid': {
     intro: [
-      "The College Football Grid is a daily 3x3 puzzle for fans who remember where guys played on Saturdays. Rows are schools like Alabama, LSU or Notre Dame. Columns are positions, the Heisman and draft picks. Each of the 9 cells needs one player who fits both.",
+      "Draft Windows gives you nine guesses for nine squares. Each answer needs the school, a career position and its best recorded NFL draft pick within the range shown. Classic has its own grid of schools, positions, Heisman winners and draft clues.",
       "If you came looking for a college football grid, this is that idea built on where players went to school. Every answer is checked against our own records: NFL draft picks back to 1936, NFL careers from 1970 on, and every Heisman winner since 1935. The columns run from Quarterback and Defensive Back to Heisman Winner, First Round Pick and Top 5 Pick.",
-      "One grid a day, the same for everyone, 15 guesses, and a rarity score for style points. A fresh college football grid game lands every day at midnight Eastern.",
+      "Both boards change at midnight Eastern. Classic keeps 15 guesses and its Scouting Challenge. Your progress and rarity stay separate in each mode.",
     ],
     headings: {
       howToPlay: "How to play College Grid, a free daily football guessing game",
@@ -171,9 +171,9 @@ export const COLLEGE_CONTENT: GameContentMap = {
     },
     howToPlaySections: [
       {
-        heading: "Tapping a cell for its two requirements",
+        heading: "Reading the full clue",
         items: [
-          "Tap an empty cell. The game spells out both requirements, like Alabama plus Heisman Winner.",
+          "Tap an empty square to see the full clue. For LSU plus Quarterback plus picks 1 to 10, find a quarterback with LSU on his record and a best overall NFL draft pick from 1 through 10.",
         ],
       },
       {
@@ -212,9 +212,9 @@ export const COLLEGE_CONTENT: GameContentMap = {
     ],
     ruleSections: [
       {
-        heading: "Fifteen guesses to fill nine cells",
+        heading: "The guess limit for each mode",
         items: [
-          "You get 15 guesses to fill 9 cells, and correct answers use a guess too.",
+          "Draft Windows gives you nine guesses for nine cells. Classic gives you 15. Correct answers use a guess too.",
         ],
       },
       {
@@ -226,7 +226,7 @@ export const COLLEGE_CONTENT: GameContentMap = {
       {
         heading: "When a guess costs you nothing",
         items: [
-          "A guess costs a turn only when the records say no. If they can't tell, it's free.",
+          "A verified answer uses one guess whether it fits or misses. A pick the records cannot settle is free.",
         ],
       },
       {
@@ -299,6 +299,10 @@ export const COLLEGE_CONTENT: GameContentMap = {
       },
     ],
     faqs: [
+      {
+        q: "What counts in a Draft Windows pick range?",
+        a: "Both ends of the overall NFL draft-pick range count. For picks 33 to 75, pick 75 qualifies. Someone drafted twice uses his best recorded overall pick. His school and position must fit the square too.",
+      },
       {
         q: "How is this different from the NFL grid?",
         a: "Same 3x3 bones, different angle. The NFL grid asks which team a player suited up for. This one asks where he went to school, crossed with his position, the Heisman or where he went in the draft.",

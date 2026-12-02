@@ -4,6 +4,10 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 2, 2026. College Grid Draft Windows
+
+Draft Windows applies the owner's request for harder, narrower clues to the highest-placed literal grid in the November 26 search evidence. Use a school, career position and exact draft-pick range in each square. Nine guesses must cover nine separate players. The new game checks its stamped answer key and daily deck before opening the board, keeps progress apart from Classic and keeps the existing Scouting Challenge available from Classic. [College Grid](https://douknowball.com/college-grid)
+
 ## December 2, 2026. NFL Grid Deep Cuts
 
 The owner's grid difficulty request adds a separate daily that requires a team stint, a season yardage threshold and another career fact for each square. Deep Cuts spends nine guesses, uses a verified nine-person solution per day and keeps Classic progress and rarity separate. Teams and achievements can come from different years in one career. The redesigned board highlights the active clues and exposes the full text beside player search. The stronger pattern can carry to other grids when their player keys can verify compound clues and distinct answers. [NFL Grid](https://douknowball.com/football-grid)
