@@ -1,0 +1,872 @@
+harness,status,exit_code,shard,observed_log_signals
+simALeagueSquads.mjs,EMPTY,1,0,
+simAcademy.mjs,PASS,0,1,
+simAcademyFilters.mjs,PASS,0,2,
+simAccessibility.mjs,FAIL,1,3,assertion output
+simAccountPrivacy.mjs,PASS,0,4,
+simAchievements.mjs,FAIL,1,5,assertion output
+simActivityNotCompletion.mjs,PASS,0,6,
+simAdminAccess.mjs,FAIL,1,7,database access blocked
+simAdsense.mjs,PASS,0,8,
+simAflClubNames.mjs,FAIL,1,9,assertion output
+simAflHL.mjs,PASS,0,10,
+simAllPlayersValue.mjs,FAIL,1,11,assertion output
+simAllocation.mjs,PASS,0,0,
+simAlphabetSprint.mjs,PASS,0,1,
+simAnswerFromRecords.mjs,FAIL,1,2,database access blocked
+simAppearanceCategoryScroll.mjs,FAIL,1,3,assertion output
+simApproaches.mjs,PASS,0,4,
+simArcadeHoldRelease.mjs,PASS,0,5,
+simArcadePause.mjs,PASS,0,6,
+simArcadeShotFeedback.mjs,PASS,0,7,
+simAuctionRoom.mjs,PASS,0,8,
+simAussieRulesLeagueBoard.mjs,FAIL,1,9,assertion output
+simAussieRulesManager.mjs,PASS,0,10,
+simAussieRulesManagerBoard.mjs,PASS,0,11,
+simAussieRulesSeason.mjs,PASS,0,0,
+simAuthModalFocus.mjs,PASS,0,1,
+simAuthModalLoading1442.mjs,PASS,0,2,
+simAuthSave.mjs,FAIL,1,3,database access blocked | assertion output
+simAwardRaces.mjs,FAIL,1,4,
+simAwards.mjs,PASS,0,5,
+simBadges.mjs,FAIL,1,6,assertion output
+simBallIqFeedback.mjs,PASS,0,7,
+simBallonDor.mjs,PASS,0,8,
+simBallonDorFairness.mjs,PASS,0,9,
+simBallonDorRoles.mjs,PASS,0,10,
+simBallonDorTruth.mjs,PASS,0,11,
+simBingoClubCounts.mjs,FAIL,1,0,assertion output
+simBingoSeats.mjs,PASS,0,1,
+simBoard.mjs,FAIL,1,2,assertion output
+simBoardAsks.mjs,PASS,0,3,
+simBoardObjectives.mjs,PASS,0,4,
+simBooks.mjs,PASS,0,5,
+simBoxingShowForecast.mjs,PASS,0,6,
+simBracketMoment.mjs,FAIL,1,7,assertion output
+simBrand.mjs,PASS,0,8,
+simBrowserHarnessDiscovery.mjs,PASS,0,9,
+simBudgetSigning.mjs,PASS,0,10,
+simBuildXiNamesakeEvaluation.mjs,PASS,0,11,
+simBuildXiNationalNamesakeValidator.mjs,PASS,0,0,
+simBuildYourXiFit.mjs,PASS,0,1,
+simBuzzerBeater.mjs,PASS,0,2,
+simBuzzerContestRecap.mjs,PASS,0,3,
+simBuzzerCourtPresentation.mjs,PASS,0,4,
+simBuzzerPractice.mjs,PASS,0,5,
+simBuzzerShotLab.mjs,PASS,0,6,
+simCageCircuit.mjs,PASS,0,7,
+simCageClash.mjs,PASS,0,8,
+simCageFightStats.mjs,PASS,0,9,
+simCageGrappleMotion.mjs,PASS,0,10,
+simCagePractice.mjs,PASS,0,11,
+simCagePracticeFeedback.mjs,PASS,0,0,
+simCageReadiness.mjs,PASS,0,1,
+simCageStrikeMotion.mjs,PASS,0,2,
+simCalendar.mjs,PASS,0,3,
+simCalendarCurrentDate.mjs,PASS,0,4,
+simCareerAcademy.mjs,PASS,0,5,
+simCareerAwardsNight.mjs,FAIL,1,6,assertion output
+simCareerBadgeMotion.mjs,PASS,0,7,
+simCareerBanking.mjs,PASS,0,8,
+simCareerCleanSheets.mjs,PASS,0,9,
+simCareerClubPool.mjs,PASS,0,10,
+simCareerContinental.mjs,PASS,0,11,
+simCareerDecisionOutcome.mjs,FAIL,1,0,assertion output
+simCareerDerbies.mjs,FAIL,1,1,assertion output
+simCareerDilemmaReach.mjs,FAIL,1,2,
+simCareerDilemmaTruth.mjs,PASS,0,3,
+simCareerDomesticCup.mjs,PASS,0,4,
+simCareerDrills.mjs,PASS,0,5,
+simCareerEngaged.mjs,PASS,0,6,
+simCareerEntryGuide.mjs,PASS,0,7,
+simCareerEras.mjs,PASS,0,8,
+simCareerFacts.mjs,FAIL,1,9,
+simCareerFallback.mjs,FAIL,1,10,database access blocked
+simCareerForm.mjs,FAIL,1,11,
+simCareerHall.mjs,FAIL,1,0,
+simCareerHub.mjs,PASS,0,1,
+simCareerInbox.mjs,PASS,0,2,
+simCareerInboxBeats.mjs,PASS,0,3,
+simCareerIntl.mjs,FAIL,1,4,
+simCareerKeepPlaying.mjs,PASS,0,5,
+simCareerLadderRotation.mjs,FAIL,1,6,database access blocked
+simCareerLeagueFinish.mjs,FAIL,1,7,assertion output
+simCareerLeagueSeasons.mjs,FAIL,1,8,
+simCareerLeagueWorld.mjs,FAIL,1,9,
+simCareerLife.mjs,PASS,0,10,
+simCareerLifeCooldowns.mjs,PASS,0,11,
+simCareerMoneyAfterRetirement.mjs,PASS,0,0,
+simCareerNoDeadEnd.mjs,PASS,0,1,
+simCareerParity.mjs,PASS,0,2,
+simCareerPendingMoneyGates.mjs,FAIL,1,3,assertion output
+simCareerPendingOverallGates.mjs,FAIL,1,4,assertion output
+simCareerPendingPopularityGates.mjs,FAIL,1,5,assertion output
+simCareerPositionRatings.mjs,FAIL,1,6,assertion output
+simCareerPracticeLifecycle.mjs,EMPTY,1,7,
+simCareerPreDraft.mjs,PASS,0,8,
+simCareerPress.mjs,PASS,0,9,
+simCareerPressMarket.mjs,FAIL,1,10,
+simCareerProgramme.mjs,FAIL,1,11,
+simCareerRealism.mjs,PASS,0,0,
+simCareerRecordedStats.mjs,PASS,0,1,
+simCareerRivalryEvents.mjs,PASS,0,2,
+simCareerSeasonRatings.mjs,FAIL,1,3,
+simCareerSeasonReview.mjs,PASS,0,4,
+simCareerSeasonTruth.mjs,SKIP,0,5,database access blocked
+simCareerSocialBrands.mjs,FAIL,1,6,
+simCareerSquad.mjs,FAIL,1,7,
+simCareerStory.mjs,FAIL,1,8,
+simCareerStoryRole.mjs,FAIL,1,9,
+simCareerTraining.mjs,PASS,0,10,
+simCareerTransferBrief.mjs,FAIL,1,11,
+simCareerTrophyRuns.mjs,FAIL,1,0,
+simCareerWallShotFriendly.mjs,PASS,0,1,
+simCbbGrid.mjs,SKIP,0,2,database access blocked
+simCbbProgramFeedback.mjs,PASS,0,3,
+simCbbPrograms.mjs,SKIP,0,4,database access blocked
+simCbbRecruitFilters.mjs,PASS,0,5,
+simCbbStaff.mjs,PASS,0,6,
+simCfbDynasty.mjs,PASS,0,7,
+simCfbRecruitFilters.mjs,PASS,0,8,
+simCfbSlate.mjs,PASS,0,9,
+simCfbStaff.mjs,PASS,0,10,
+simChainFailClosed.mjs,FAIL,1,11,database access blocked | assertion output
+simChainRequestOwnership.mjs,PASS,0,0,
+simChainTimelineMotion.mjs,PASS,0,1,
+simChampOrNot.mjs,FAIL,1,2,database access blocked
+simChampOrNotReveal.mjs,PASS,0,3,
+simClosingTime.mjs,PASS,0,4,
+simClubCaptaincy.mjs,PASS,0,5,
+simClubDetailCurrentRoster.mjs,FAIL,1,6,assertion output
+simClubDetailFixtures.mjs,PASS,0,7,
+simClubManager.mjs,FAIL,1,8,assertion output
+simClubManagerALeague.mjs,FAIL,1,9,assertion output
+simClubManagerBudget.mjs,PASS,0,10,
+simClubManagerCalendar.mjs,FAIL,1,11,assertion output
+simClubManagerClubList.mjs,PASS,0,0,
+simClubManagerCsl.mjs,PASS,0,1,
+simClubManagerDeals.mjs,PASS,0,2,
+simClubManagerDecisionDeadline.mjs,FAIL,1,3,assertion output
+simClubManagerDecisions.mjs,PASS,0,4,
+simClubManagerDeskCues.mjs,PASS,0,5,
+simClubManagerDugouts.mjs,PASS,0,6,
+simClubManagerEraMidSeason.mjs,PASS,0,7,
+simClubManagerEraUcl.mjs,FAIL,1,8,
+simClubManagerFacilities.mjs,PASS,0,9,
+simClubManagerFinances.mjs,FAIL,1,10,assertion output
+simClubManagerGathered.mjs,FAIL,1,11,
+simClubManagerJ1.mjs,PASS,0,0,
+simClubManagerMeters.mjs,FAIL,1,1,assertion output
+simClubManagerNewLeagues.mjs,PASS,0,2,
+simClubManagerOpening.mjs,PASS,0,3,
+simClubManagerSave.mjs,PASS,0,4,
+simClubManagerSaveSize.mjs,PASS,0,5,
+simClubManagerScore.mjs,FAIL,1,6,assertion output
+simClubManagerSlots.mjs,PASS,0,7,
+simClubManagerStaff.mjs,FAIL,1,8,assertion output
+simClubManagerStart.mjs,PASS,0,9,
+simClubNamesakes.mjs,PASS,0,10,
+simClubSquads.mjs,PASS,0,11,
+simClubVerdict.mjs,PASS,0,0,
+simClueAuctionFeedback.mjs,FAIL,1,1,assertion output
+simClueGameHelp.mjs,PASS,0,2,
+simClueGameHintPoints.mjs,PASS,0,3,
+simCmAnalyst.mjs,PASS,0,4,
+simCmAppearanceFees.mjs,PASS,0,5,
+simCmApplications.mjs,PASS,0,6,
+simCmBenchOrders.mjs,PASS,0,7,
+simCmBoardVerdict.mjs,FAIL,1,8,
+simCmCopy.mjs,FAIL,1,9,assertion output
+simCmCornerDeliveries.mjs,PASS,0,10,
+simCmDailyView.mjs,PASS,0,11,
+simCmDataOnDemand.mjs,PASS,0,0,
+simCmDecidingLeg.mjs,PASS,0,1,
+simCmDefensiveCorners.mjs,PASS,0,2,
+simCmDifficulty.mjs,FAIL,1,3,assertion output
+simCmDismissalPlan.mjs,PASS,0,4,
+simCmEuroPlay.mjs,FAIL,1,5,
+simCmFitnessBench.mjs,PASS,0,6,
+simCmFixtureFleet.mjs,PASS,0,7,
+simCmFlankBalance.mjs,PASS,0,8,
+simCmFreeAgencyFleet.mjs,PASS,0,9,
+simCmHandoverDesk.mjs,FAIL,1,10,assertion output
+simCmInternationals.mjs,PASS,0,11,
+simCmLeagueBook.mjs,FAIL,1,0,
+simCmLeagueBookFacts.mjs,PASS,0,1,
+simCmLeagueFixtures.mjs,PASS,0,2,
+simCmLeaguePhase.mjs,PASS,0,3,
+simCmLeagueRules.mjs,FAIL,1,4,assertion output
+simCmLedgerBound.mjs,FAIL,1,5,
+simCmLedgerJourney.mjs,PASS,0,6,
+simCmLevelReads.mjs,FAIL,1,7,
+simCmMadeUpNations.mjs,FAIL,1,8,
+simCmManagedReturn.mjs,PASS,0,9,
+simCmMatchCentre.mjs,PASS,0,10,
+simCmMatchDay.mjs,FAIL,1,11,assertion output
+simCmModernChampionsLeague.mjs,PASS,0,0,
+simCmNoSack.mjs,FAIL,1,1,
+simCmOldCareersWorld.mjs,FAIL,1,2,
+simCmOldLedger.mjs,PASS,0,3,
+simCmOwnClubMarket.mjs,FAIL,1,4,
+simCmOwnGoals.mjs,FAIL,1,5,
+simCmPenaltyRoom.mjs,PASS,0,6,
+simCmPhaseShapes.mjs,PASS,0,7,
+simCmPlayerCard.mjs,FAIL,1,8,
+simCmPlayingTimeAgreements.mjs,PASS,0,9,
+simCmQuickLegs.mjs,PASS,0,10,
+simCmQuickSubs.mjs,PASS,0,11,
+simCmRealFixtures.mjs,FAIL,1,0,assertion output
+simCmRetire.mjs,PASS,0,1,
+simCmReturnPress.mjs,PASS,0,2,
+simCmSavePoints.mjs,FAIL,1,3,
+simCmShirtSales.mjs,PASS,0,4,
+simCmShootoutOrder.mjs,FAIL,1,5,
+simCmShootoutResults.mjs,FAIL,1,6,
+simCmShortTurnaroundRecovery.mjs,PASS,0,7,
+simCmStoppageTime.mjs,FAIL,1,8,
+simCmSubs.mjs,FAIL,1,9,assertion output
+simCmSummerFinanceForecast.mjs,PASS,0,10,
+simCmTablesTruth.mjs,EMPTY,1,11,
+simCmTactics.mjs,FAIL,1,0,
+simCmUnseededWorld.mjs,FAIL,1,1,
+simCmVar.mjs,FAIL,1,2,
+simCmVarLedger.mjs,FAIL,1,3,
+simCmWorldMoves.mjs,FAIL,1,4,
+simCoachCalls.mjs,PASS,0,5,
+simCollegeDynastyBoard.mjs,FAIL,1,6,assertion output
+simCollegeGridKey.mjs,SKIP,0,7,database access blocked
+simCollegeGridPage.mjs,PASS,0,8,
+simCollegeGridShipped.mjs,PASS,0,9,
+simCollegeRecruiting.mjs,PASS,0,10,
+simCollegeSeat.mjs,PASS,0,11,
+simCollegeTables.mjs,FAIL,1,0,database access blocked
+simColleges.mjs,PASS,0,1,
+simCompletionOnce.mjs,PASS,0,2,
+simCompletionSlugs.mjs,FAIL,1,3,database access blocked
+simConnect4ClubRecords.mjs,FAIL,1,4,database access blocked
+simConnect4FranchiseCodes.mjs,FAIL,1,5,database access blocked
+simConnectionsDatedCopy.mjs,PASS,0,6,
+simConnectionsFacts.mjs,PASS,0,7,
+simConnectionsLoss.mjs,PASS,0,8,
+simConnectionsShake.mjs,PASS,0,9,
+simConquest.mjs,PASS,0,10,
+simConquestDaily.mjs,PASS,0,11,
+simConquestExplore.mjs,PASS,0,0,
+simConquestMap.mjs,PASS,0,1,
+simConquestNbaArcade.mjs,PASS,0,2,
+simConquestPeople.mjs,EMPTY,1,3,
+simConquestRegionDetails.mjs,PASS,0,4,
+simConquestRoadTrip.mjs,EMPTY,1,5,
+simConquestScenes.mjs,PASS,0,6,
+simConsentWithdrawal1442.mjs,FAIL,1,7,assertion output
+simConstructorFeedback.mjs,PASS,0,8,
+simContractChaos.mjs,PASS,0,9,
+simContractPreview.mjs,PASS,0,10,
+simContracts.mjs,PASS,0,11,
+simCreateClub.mjs,FAIL,1,0,assertion output
+simCreation.mjs,PASS,0,1,
+simCup.mjs,PASS,0,2,
+simCustomClubValues.mjs,FAIL,1,3,
+simDaily.mjs,PASS,0,4,
+simDailyClubPool.mjs,PASS,0,5,
+simDailyDeals.mjs,FAIL,1,6,
+simDailyLegend.mjs,FAIL,1,7,database access blocked | assertion output
+simDailyPoolOrder.mjs,SKIP,0,8,database access blocked | assertion output
+simDailyPuzzleContract.mjs,PASS,0,9,
+simDailyRecord.mjs,PASS,0,10,
+simDailyReload.mjs,PASS,0,11,
+simDailySaveHardening.mjs,FAIL,1,0,assertion output
+simDailyStanding.mjs,PASS,0,1,
+simDartDraftPool.mjs,PASS,0,2,
+simDatabaseReadEfficiency.mjs,PASS,0,3,
+simDateDraws.mjs,FAIL,1,4,
+simDeadlineDay.mjs,PASS,0,5,
+simDealDepth.mjs,PASS,0,6,
+simDepthChart.mjs,PASS,0,7,
+simDraftNight.mjs,PASS,0,8,
+simDraftPoolFilters.mjs,PASS,0,9,
+simDraftRosterMotion.mjs,PASS,0,10,
+simDraftShowdown.mjs,PASS,0,11,
+simDraftWinnerFeedback.mjs,PASS,0,0,
+simEarlyReturnScope.mjs,PASS,0,1,
+simEdgeSync.mjs,PASS,0,2,
+simEditorBadge.mjs,EMPTY,1,3,
+simEmojiGuessFeedback.mjs,PASS,0,4,
+simEngineIds.mjs,PASS,0,5,
+simEra2005.mjs,PASS,0,6,
+simEra2010.mjs,PASS,0,7,
+simEra2015.mjs,PASS,0,8,
+simEra2020.mjs,PASS,0,9,
+simEraBakeExtend.mjs,PASS,0,10,
+simEraWorldTables.mjs,PASS,0,11,
+simEras.mjs,TIMEOUT,124,0,30-minute time limit
+simErrorBoundary.mjs,FAIL,1,1,
+simEventDeck.mjs,PASS,0,2,
+simExtension.mjs,PASS,0,3,
+simExtensionResponseMotion.mjs,PASS,0,4,
+simExtraTime.mjs,FAIL,1,5,
+simF1Champions.mjs,PASS,0,6,
+simF1ConstructorGuideScore.mjs,PASS,0,7,
+simF1DriverFeedback.mjs,PASS,0,8,
+simF1DriverHintPoints.mjs,PASS,0,9,
+simF1DriverSearchNavigation.mjs,PASS,0,10,
+simFaceOff.mjs,PASS,0,11,
+simFaceOffDeadline.mjs,PASS,0,0,
+simFacilitiesPreview.mjs,PASS,0,1,
+simFairPuzzles.mjs,PASS,0,2,
+simFantasyDraftPool.mjs,PASS,0,3,
+simFetchRetry.mjs,PASS,0,4,
+simFightCareer.mjs,PASS,0,5,
+simFightCareerRetire.mjs,PASS,0,6,
+simFightGym.mjs,PASS,0,7,
+simFightIds.mjs,PASS,0,8,
+simFightPromoter.mjs,PASS,0,9,
+simFightRingPlayback.mjs,FAIL,1,10,assertion output
+simFinance.mjs,PASS,0,11,
+simFirstTeamPage.mjs,FAIL,1,0,assertion output
+simFirstTouchDrill.mjs,PASS,0,1,
+simFixtureBalance.mjs,PASS,0,2,
+simFlagshipWeight.mjs,PASS,0,3,
+simFoHub.mjs,PASS,0,4,
+simFoLazyDesk.mjs,PASS,0,5,
+simFoRatingOrder.mjs,PASS,0,6,
+simFootballConnect4Namesakes.mjs,PASS,0,7,
+simFootleAtomicPool.mjs,PASS,0,8,
+simFootleClueDesk.mjs,EMPTY,1,9,
+simFootleCurrency.mjs,PASS,0,10,
+simFootleDaily.mjs,FAIL,1,11,database access blocked
+simFootleKitNumbers.mjs,SKIP,0,0,database access blocked
+simFootleLeagues.mjs,PASS,0,1,
+simFootlePractice995.mjs,PASS,0,2,
+simFootleStatImport.mjs,PASS,0,3,
+simFootleUnlimited.mjs,EMPTY,1,4,
+simFreeAgency.mjs,PASS,0,5,
+simFreeAgencyFeedback.mjs,PASS,0,6,
+simFreeAgents.mjs,PASS,0,7,
+simFreeKick.mjs,PASS,0,8,
+simFreeKickLab.mjs,PASS,0,9,
+simFreeKickPractice.mjs,PASS,0,10,
+simFreeKickRange.mjs,PASS,0,11,
+simFrontOfficeCuts.mjs,PASS,0,0,
+simFrontOfficeRoster.mjs,PASS,0,1,
+simFrontOfficeSaveRecovery.mjs,PASS,0,2,
+simFrontOfficeSchedule.mjs,PASS,0,3,
+simGamePicks.mjs,PASS,0,4,
+simGauntletDraft.mjs,PASS,0,5,
+simGauntletEngine.mjs,PASS,0,6,
+simGauntletGuideLadder.mjs,PASS,0,7,
+simGmBooks.mjs,PASS,0,8,
+simGmCalendar.mjs,FAIL,1,9,assertion output
+simGmCareer.mjs,FAIL,1,10,
+simGmContracts.mjs,FAIL,1,11,
+simGmDealTableFixture.mjs,FAIL,1,0,assertion output
+simGmDesk.mjs,PASS,0,1,
+simGmDeskHost.mjs,PASS,0,2,
+simGmDraftOrder.mjs,PASS,0,3,
+simGmFacilities.mjs,PASS,0,4,
+simGmFarm.mjs,PASS,0,5,
+simGmGameDay.mjs,PASS,0,6,
+simGmInbox.mjs,PASS,0,7,
+simGmLineup.mjs,FAIL,1,8,assertion output
+simGmPicks.mjs,PASS,0,9,
+simGmPress.mjs,PASS,0,10,
+simGmReload.mjs,PASS,0,11,
+simGmSeat.mjs,PASS,0,0,
+simGmStaff.mjs,FAIL,1,1,assertion output
+simGmTradePackage.mjs,PASS,0,2,
+simGmXp.mjs,FAIL,1,3,assertion output
+simGolfMajors.mjs,PASS,0,4,
+simGoogleIdentity.mjs,PASS,0,5,
+simGoogleOnlyReturn.mjs,PASS,0,6,
+simGridArchive.mjs,SKIP,0,7,database access blocked
+simGridCellLayout.mjs,PASS,0,8,
+simGridCellMotion.mjs,PASS,0,9,
+simGridCells.mjs,FAIL,1,10,database access blocked
+simGridEngine.mjs,PASS,0,11,
+simGridPuzzlePool.mjs,PASS,0,0,
+simGridRarity.mjs,PASS,0,1,
+simGuessFinish.mjs,FAIL,1,2,assertion output
+simGuessSoccerClubHints.mjs,FAIL,1,3,database access blocked
+simGuessTheNationFeedback.mjs,PASS,0,4,
+simGuideHeadings.mjs,FAIL,1,5,assertion output
+simHalftime.mjs,PASS,0,6,
+simHallLongPlay.mjs,PASS,0,7,
+simHallOfChampions.mjs,SKIP,0,8,database access blocked | assertion output
+simHandleNames.mjs,PASS,0,9,
+simHarnessAnchors.mjs,PASS,0,10,
+simHeadTags.mjs,PASS,0,11,
+simHeaderAccountLoading1442.mjs,FAIL,1,0,assertion output
+simHeadlines.mjs,PASS,0,1,
+simHeisman.mjs,PASS,0,2,
+simHelpConsentFocus.mjs,FAIL,1,3,assertion output
+simHelpDialogFocus.mjs,PASS,0,4,
+simHiddenPages.mjs,PASS,0,5,
+simHigherLower.mjs,PASS,0,6,
+simHigherLowerFacts.mjs,PASS,0,7,
+simHigherLowerReveal.mjs,FAIL,1,8,assertion output
+simHomeCopy.mjs,PASS,0,9,
+simHomeFront.mjs,FAIL,1,10,
+simHomePersonalReads.mjs,PASS,0,11,
+simHomeSearchRecovery.mjs,PASS,0,0,
+simHubDepth.mjs,PASS,0,1,
+simHubExperience.mjs,FAIL,1,2,missing file, dependency or executable | assertion output
+simHubs.mjs,PASS,0,3,
+simIdleArena.mjs,PASS,0,4,
+simIdleArenaCap.mjs,PASS,0,5,
+simIdleTimers.mjs,PASS,0,6,
+simInboxCard.mjs,PASS,0,7,
+simIndexNow.mjs,PASS,0,8,
+simIndexing.mjs,PASS,0,9,
+simInjuryArc.mjs,PASS,0,10,
+simInternalLinks.mjs,PASS,0,11,
+simInternational.mjs,PASS,0,0,
+simIntlFormatHistory.mjs,PASS,0,1,
+simInventedNames.mjs,FAIL,1,2,assertion output
+simJobMarket.mjs,PASS,0,3,
+simLeaderboardCache.mjs,FAIL,1,4,database access blocked
+simLeaderboardCaps.mjs,FAIL,1,5,database access blocked
+simLeaderboardEligibility.mjs,FAIL,1,6,assertion output
+simLeagueCaps.mjs,PASS,0,7,
+simLegalPages.mjs,PASS,0,8,
+simLineupPickerFilters.mjs,PASS,0,9,
+simLineupPickerFocus.mjs,PASS,0,10,
+simLineupPositions.mjs,SKIP,0,11,database access blocked
+simLineupRecordPositions.mjs,PASS,0,0,
+simLineupValidatorClient.mjs,PASS,0,1,
+simLineupVerifiedPositions.mjs,FAIL,1,2,database access blocked
+simListQuizFeedback.mjs,PASS,0,3,
+simListQuizSources.mjs,FAIL,1,4,database access blocked
+simLiveBoards.mjs,FAIL,1,5,database access blocked
+simLiveHarnessRetry.mjs,PASS,0,6,
+simLiveIndexability.mjs,PASS,0,7,
+simLiveMatch.mjs,FAIL,1,8,
+simLiveScoreOwnership.mjs,PASS,0,9,
+simLiveScores.mjs,PASS,0,10,
+simLiveSim.mjs,PASS,0,11,
+simLiveSimCelebration.mjs,PASS,0,0,
+simLiveSimMotion.mjs,FAIL,1,1,assertion output
+simLoanSpell.mjs,FAIL,1,2,assertion output
+simLoginReturn.mjs,FAIL,1,3,assertion output
+simManagerAppealIsolation.mjs,FAIL,1,4,assertion output
+simManagerCareer.mjs,FAIL,1,5,assertion output
+simManagerCustomPromotion.mjs,PASS,0,6,
+simManagerEpilogue.mjs,PASS,0,7,
+simManagerEraWorldOracles.mjs,EMPTY,1,8,
+simManagerHalftimeLineups.mjs,FAIL,1,9,assertion output
+simManagerHotSeat.mjs,PASS,0,10,
+simManagerLiveLineups.mjs,FAIL,1,11,assertion output
+simManagerMatchPlans.mjs,PASS,0,0,
+simManagerOffers.mjs,PASS,0,1,
+simManagerSpec.mjs,FAIL,1,2,assertion output
+simManagerWorldBrowser.mjs,PASS,0,3,
+simManagerWorldContinuity.mjs,FAIL,1,4,
+simManagerXp.mjs,FAIL,1,5,assertion output
+simManagers.mjs,FAIL,1,6,assertion output
+simMarketYearScope.mjs,PASS,0,7,
+simMatchDetail.mjs,PASS,0,8,
+simMatchScreen.mjs,FAIL,1,9,
+simMidSeasonStart.mjs,FAIL,1,10,assertion output
+simMissingElevenSources.mjs,PASS,0,11,
+simMissingFiveSources.mjs,PASS,0,0,
+simMissingNineFeedback.mjs,PASS,0,1,
+simMissingNineSources.mjs,PASS,0,2,
+simMissingXi.mjs,PASS,0,3,
+simMissingXiLayout.mjs,PASS,0,4,
+simMissingXiReach.mjs,SKIP,0,5,database access blocked
+simMlbCareer.mjs,PASS,0,6,
+simMlbCareerPathFacts.mjs,FAIL,1,7,
+simMlbDraftCapital.mjs,FAIL,1,8,assertion output
+simMlbFullRosters.mjs,PASS,0,9,
+simMlbGmDesk.mjs,PASS,0,10,
+simMlbGridPool.mjs,SKIP,0,11,database access blocked
+simMlbHlReveal.mjs,PASS,0,0,
+simMlbOpeningRatingInputs.mjs,PASS,0,1,
+simMlbOpeningRatingModel.mjs,FAIL,1,2,
+simMlbPostseasonFormatHistory.mjs,PASS,0,3,
+simMlbTradeRoster.mjs,PASS,0,4,
+simMmaBoutRecap.mjs,PASS,0,5,
+simMmaPromotion.mjs,PASS,0,6,
+simMoney.mjs,FAIL,1,7,assertion output
+simMoneyAppFeedback.mjs,PASS,0,8,
+simMostPlayed.mjs,FAIL,1,9,database access blocked
+simMysteryBoxMotion.mjs,PASS,0,10,
+simNascarChainSpans.mjs,FAIL,1,11,database access blocked | assertion output
+simNascarChampions.mjs,FAIL,1,0,database access blocked
+simNascarDriver.mjs,FAIL,1,1,database access blocked
+simNascarDriverFeedback.mjs,PASS,0,2,
+simNationJob.mjs,PASS,0,3,
+simNationalPools.mjs,PASS,0,4,
+simNationalities.mjs,PASS,0,5,
+simNationalityFlags.mjs,FAIL,1,6,assertion output
+simNavbarStatsReads.mjs,PASS,0,7,
+simNbaAwardsSense.mjs,PASS,0,8,
+simNbaCareer.mjs,PASS,0,9,
+simNbaCareerPathFacts.mjs,PASS,0,10,
+simNbaChainFeedback.mjs,PASS,0,11,
+simNbaChainNames.mjs,FAIL,1,0,database access blocked
+simNbaChainRosterAliases.mjs,PASS,0,1,
+simNbaCourtRecap.mjs,PASS,0,2,
+simNbaCourtSelection.mjs,PASS,0,3,
+simNbaDraftBoard.mjs,FAIL,1,4,
+simNbaDraftCapital.mjs,FAIL,1,5,missing file, dependency or executable | assertion output
+simNbaEarnedDraft.mjs,PASS,0,6,
+simNbaGmDesk.mjs,PASS,0,7,
+simNbaHistoricalDraft.mjs,FAIL,1,8,
+simNbaLineupSearch.mjs,FAIL,1,9,database access blocked | assertion output
+simNbaLuxuryTax.mjs,PASS,0,10,
+simNbaOpeningRatingInputs.mjs,EMPTY,1,11,
+simNbaOpeningRatings.mjs,PASS,0,0,
+simNbaPlanningBench.mjs,PASS,0,1,
+simNbaPlayoffFormatHistory.mjs,PASS,0,2,
+simNbaRatingEvidence.mjs,FAIL,1,3,assertion output
+simNbaRotation.mjs,PASS,0,4,
+simNbaRotationReset.mjs,PASS,0,5,
+simNbaRotationUi.mjs,FAIL,1,6,assertion output
+simNbaSeasonStats.mjs,PASS,0,7,
+simNbaStartingFive.mjs,PASS,0,8,
+simNbaStatLine.mjs,PASS,0,9,
+simNbaStatLinePicker.mjs,PASS,0,10,
+simNbaTipOffForecast.mjs,FAIL,1,11,missing file, dependency or executable | assertion output
+simNewBadge.mjs,FAIL,1,0,assertion output
+simNflCareer.mjs,PASS,0,1,
+simNflCareerPathFacts.mjs,PASS,0,2,
+simNflCoachStaffRecovery.mjs,FAIL,1,3,assertion output
+simNflDraftCapital.mjs,FAIL,1,4,assertion output
+simNflFullRosters.mjs,PASS,0,5,
+simNflGmDesk.mjs,PASS,0,6,
+simNflGrid.mjs,PASS,0,7,
+simNflGridData.mjs,SKIP,0,8,database access blocked
+simNflGridPage.mjs,PASS,0,9,
+simNflOpeningRatings.mjs,FAIL,1,10,assertion output
+simNflPlayoffFormatHistory.mjs,PASS,0,11,
+simNflPracticePromotion.mjs,PASS,0,0,
+simNflRatingEvidence.mjs,EMPTY,1,1,
+simNflSeasonStats.mjs,PASS,0,2,
+simNflTagDepth.mjs,PASS,0,3,
+simNflTruth.mjs,PASS,0,4,
+simNhlCareer.mjs,PASS,0,5,
+simNhlCareerPathFacts.mjs,PASS,0,6,
+simNhlContributors.mjs,PASS,0,7,
+simNhlContributorsBoard.mjs,FAIL,1,8,assertion output
+simNhlCpuRosters.mjs,PASS,0,9,
+simNhlDraftCapital.mjs,FAIL,1,10,assertion output
+simNhlGmDesk.mjs,FAIL,1,11,
+simNhlImportRepair.mjs,PASS,0,0,
+simNhlOpeningRatingInputs.mjs,PASS,0,1,
+simNhlOpeningRatings.mjs,PASS,0,2,
+simNhlPlanningBench.mjs,PASS,0,3,
+simNhlPlayoffFormatHistory.mjs,PASS,0,4,
+simNhlRatingEvidence.mjs,PASS,0,5,
+simNhlRosterLimit.mjs,FAIL,1,6,missing file, dependency or executable | assertion output
+simNhlWaiverReceipt.mjs,FAIL,1,7,missing file, dependency or executable | assertion output
+simNoDoubleRecord.mjs,FAIL,1,8,assertion output
+simNoInventedConduct.mjs,PASS,0,9,
+simNoInventedQuotes.mjs,PASS,0,10,
+simNoRedirectLinks.mjs,PASS,0,11,
+simNoRivalNames.mjs,PASS,0,0,
+simNoZeroFacts.mjs,SKIP,0,1,database access blocked
+simNotCurrentPlayers.mjs,PASS,0,2,
+simNumberFormatting.mjs,PASS,0,3,
+simOneOffCups.mjs,TIMEOUT,124,4,30-minute time limit
+simOpposition.mjs,PASS,0,5,
+simOwnGoalMotion.mjs,FAIL,1,6,assertion output
+simOwnerMandate.mjs,PASS,0,7,
+simOwnerMandateMotion.mjs,PASS,0,8,
+simPerfectSeason.mjs,FAIL,1,9,database access blocked
+simPerfectSeasonOdds.mjs,PASS,0,10,
+simPerfectSeasonWheel.mjs,FAIL,1,11,database access blocked
+simPhone.mjs,PASS,0,0,
+simPhone2.mjs,FAIL,1,1,assertion output
+simPhonePanelFocus.mjs,PASS,0,2,
+simPhonePanelLifeStories.mjs,FAIL,1,3,assertion output
+simPhoneSeasonBudget.mjs,FAIL,1,4,assertion output
+simPitchRestartContinuity.mjs,FAIL,1,5,assertion output
+simPlayerAutocompleteInteraction.mjs,PASS,0,6,
+simPlayerAutocompleteTouchScroll.mjs,FAIL,1,7,assertion output
+simPlayerBingoCategories.mjs,FAIL,1,8,assertion output
+simPlayerBingoHonours.mjs,FAIL,1,9,assertion output
+simPlayerBingoLineFeedback.mjs,PASS,0,10,
+simPlayerBingoLoad.mjs,PASS,0,11,
+simPlayerBingoPool.mjs,SKIP,0,0,database access blocked
+simPlayerBingoRodriHonour.mjs,FAIL,1,1,assertion output
+simPlayerBingoWorldCupAlias.mjs,FAIL,1,2,assertion output
+simPlayerSearchAccents.mjs,SKIP,0,3,database access blocked
+simPlayerSearchFailure.mjs,PASS,0,4,
+simPlayerSearchKeyboard.mjs,PASS,0,5,
+simPlayersPool.mjs,SKIP,0,6,database access blocked
+simPollCharacter.mjs,PASS,0,7,
+simPotential.mjs,PASS,0,8,
+simPreloadWait.mjs,PASS,0,9,
+simPrerender.mjs,PASS,0,10,
+simPrerenderCalendarAnchor.mjs,PASS,0,11,
+simPrerenderTables.mjs,PASS,0,0,
+simPress.mjs,TIMEOUT,124,1,30-minute time limit
+simPromotion.mjs,PASS,0,2,
+simPublicWrites.mjs,FAIL,1,3,database access blocked
+simPuckDetectiveFeedback.mjs,FAIL,1,4,assertion output
+simQuizBoardAccess.mjs,PASS,0,5,
+simQuotaHonesty.mjs,PASS,0,6,
+simRankEmCircuit.mjs,PASS,0,7,
+simRankEmOrder.mjs,PASS,0,8,
+simRarityAgreement.mjs,SKIP,0,9,database access blocked | assertion output
+simRarityPoolRecovery.mjs,PASS,0,10,
+simRarityPools.mjs,SKIP,0,11,database access blocked | assertion output
+simRebuildEconomy.mjs,PASS,0,0,
+simRebuildLoop.mjs,PASS,0,1,
+simRebuildSave.mjs,PASS,0,2,
+simRebuildSeats.mjs,PASS,0,3,
+simRecordBooks.mjs,FAIL,1,4,database access blocked | assertion output
+simRecordPages.mjs,PASS,0,5,
+simRecords.mjs,FAIL,1,6,database access blocked
+simRelatedGames.mjs,PASS,0,7,
+simReleaseClause.mjs,PASS,0,8,
+simReportContext.mjs,PASS,0,9,
+simReportDraftLifecycle.mjs,FAIL,1,10,assertion output
+simReportRelay.mjs,FAIL,1,11,database access blocked
+simReportRelayDiagnostics.mjs,PASS,0,0,
+simReportedGamePools.mjs,PASS,0,1,
+simReservedNames.mjs,PASS,0,2,
+simRetiredRoutes.mjs,PASS,0,3,
+simRetirementToManager.mjs,PASS,0,4,
+simRevealMoments.mjs,PASS,0,5,
+simRoles.mjs,TIMEOUT,124,6,30-minute time limit
+simRosterAdjudication.mjs,PASS,0,7,
+simRugbyLeagueChallenge.mjs,PASS,0,8,
+simRugbyLeagueReview.mjs,EMPTY,1,9,
+simRulesGateConsentFocus.mjs,PASS,0,10,
+simRunnerTransport.mjs,PASS,0,11,
+simRussiaCareerBridge.mjs,PASS,0,0,
+simSafari.mjs,PASS,0,1,
+simSaveFence.mjs,FAIL,1,2,
+simSaveKeeper.mjs,FAIL,1,3,
+simSchema.mjs,PASS,0,4,
+simSchemaNames.mjs,SKIP,0,5,database access blocked
+simScoreShown.mjs,PASS,0,6,
+simScoringCoverage.mjs,PASS,0,7,
+simSearchAndDiscardFeedback.mjs,PASS,0,8,
+simSearchDiscard.mjs,PASS,0,9,
+simSeasonCentreAgreement.mjs,FAIL,1,10,
+simSeasonCentreMotion.mjs,FAIL,1,11,
+simSeasonCentreNeutral.mjs,PASS,0,0,
+simSeasonCentreTable.mjs,PASS,0,1,
+simSeasonDue.mjs,FAIL,1,2,assertion output
+simSeasonFamilySummary.mjs,PASS,0,3,
+simSeasonLaw.mjs,PASS,0,4,
+simSeasonMoments.mjs,FAIL,1,5,
+simSeasonReveal.mjs,PASS,0,6,
+simSeedRandom.mjs,PASS,0,7,
+simSeoDiscovery1444.mjs,FAIL,1,8,assertion output
+simSeoTitles.mjs,PASS,0,9,
+simSessionMarks.mjs,PASS,0,10,
+simSharedResultChallenge.mjs,PASS,0,11,
+simSignThePlayerAuction.mjs,PASS,0,0,
+simSilverwareReveal.mjs,PASS,0,1,
+simSilverwareSort.mjs,FAIL,1,2,database access blocked
+simSingleFooter.mjs,FAIL,1,3,assertion output
+simSiteSearch.mjs,FAIL,1,4,assertion output
+simSitemap.mjs,PASS,0,5,
+simSnapshotAssets.mjs,PASS,0,6,
+simSoccerAcademyPlacement.mjs,PASS,0,7,
+simSoccerAgentReview.mjs,FAIL,1,8,
+simSoccerAgentReviewPageControl.mjs,FAIL,1,9,assertion output
+simSoccerAppearanceOptions.mjs,PASS,0,10,
+simSoccerAwardGenerations.mjs,FAIL,1,11,assertion output
+simSoccerAwardReveal.mjs,PASS,0,0,
+simSoccerAwardsShape.mjs,FAIL,1,1,database access blocked
+simSoccerCareer.mjs,PASS,0,2,
+simSoccerCareerAmbitions.mjs,PASS,0,3,
+simSoccerCareerColdContext.mjs,FAIL,1,4,assertion output
+simSoccerCareerDevelopment.mjs,FAIL,1,5,
+simSoccerCareerDocumentaryReview.mjs,FAIL,1,6,assertion output
+simSoccerCareerEndings.mjs,FAIL,1,7,assertion output
+simSoccerCareerLeagueWorld.mjs,PASS,0,8,
+simSoccerCareerLifeReviews.mjs,PASS,0,9,
+simSoccerCareerLoyalty.mjs,FAIL,1,10,assertion output
+simSoccerCareerOpponents.mjs,PASS,0,11,
+simSoccerCareerPendingLife.mjs,FAIL,1,0,assertion output
+simSoccerCareerPendingMorale.mjs,FAIL,1,1,assertion output
+simSoccerCareerPendingPopularity.mjs,FAIL,1,2,assertion output
+simSoccerCareerRecords.mjs,FAIL,1,3,
+simSoccerCareerRoutineEvents.mjs,PASS,0,4,
+simSoccerCareerSaveRecovery.mjs,FAIL,1,5,assertion output
+simSoccerCareerSaveRetry.mjs,PASS,0,6,
+simSoccerCareerSaveSize.mjs,PASS,0,7,
+simSoccerCareerSavedLoan.mjs,FAIL,1,8,assertion output
+simSoccerCareerStatRewards.mjs,FAIL,1,9,assertion output
+simSoccerCareerUcl.mjs,PASS,0,10,
+simSoccerCompetitionNavigation.mjs,PASS,0,11,
+simSoccerConquest.mjs,FAIL,1,0,database access blocked | assertion output
+simSoccerContractMoves.mjs,PASS,0,1,
+simSoccerCurrency.mjs,PASS,0,2,
+simSoccerDeck.mjs,FAIL,1,3,
+simSoccerDeckFairness.mjs,FAIL,1,4,
+simSoccerDerbyHistory.mjs,FAIL,1,5,
+simSoccerDiscipline.mjs,FAIL,1,6,assertion output
+simSoccerEventPromises.mjs,PASS,0,7,
+simSoccerFarewell.mjs,FAIL,1,8,
+simSoccerFarewellPageControl.mjs,FAIL,1,9,assertion output
+simSoccerGridBlurOwnership.mjs,FAIL,1,10,assertion output
+simSoccerGridLabels.mjs,FAIL,1,11,database access blocked | assertion output
+simSoccerGridNamesakes.mjs,PASS,0,0,
+simSoccerGridSearchAccessibility.mjs,FAIL,1,1,assertion output
+simSoccerGridSearchDiscovery.mjs,FAIL,1,2,assertion output
+simSoccerGridTiers.mjs,SKIP,0,3,database access blocked
+simSoccerHigherLowerReveal.mjs,PASS,0,4,
+simSoccerHistoricalArrivals.mjs,EMPTY,1,5,
+simSoccerInternationalReturn.mjs,FAIL,1,6,
+simSoccerInternationalReturnPageControl.mjs,FAIL,1,7,assertion output
+simSoccerLeagueWorldLookup.mjs,FAIL,1,8,assertion output
+simSoccerLineupPicker.mjs,PASS,0,9,
+simSoccerLoanBite.mjs,PASS,0,10,
+simSoccerLoanMinutes.mjs,PASS,0,11,
+simSoccerOfferReview.mjs,PASS,0,0,
+simSoccerOwnGoals.mjs,PASS,0,1,
+simSoccerOwnerTail.mjs,FAIL,1,2,
+simSoccerPerfectSeason.mjs,PASS,0,3,
+simSoccerPracticeLifecycle.mjs,PASS,0,4,
+simSoccerSeasonAvailability.mjs,PASS,0,5,
+simSoccerSeasonAwards.mjs,FAIL,1,6,
+simSoccerSeasonCompetitions.mjs,PASS,0,7,
+simSoccerSeasonHistory.mjs,FAIL,1,8,
+simSoccerStintNameFold.mjs,FAIL,1,9,database access blocked
+simSoccerStints.mjs,FAIL,1,10,database access blocked
+simSoccerVeteranOffers.mjs,FAIL,1,11,assertion output
+simSoccerVeteranTalks.mjs,FAIL,1,0,assertion output
+simSoccerWorldTruth.mjs,FAIL,1,1,
+simSound.mjs,PASS,0,2,
+simSponsors.mjs,PASS,0,3,
+simSportEras.mjs,PASS,0,4,
+simSportsBingo.mjs,PASS,0,5,
+simSportsFacts.mjs,PASS,0,6,
+simSquadDealTopic.mjs,FAIL,1,7,database access blocked
+simSquadRows.mjs,FAIL,1,8,
+simStadiumGateControl.mjs,PASS,0,9,
+simStadiumTycoon.mjs,PASS,0,10,
+simStaffScreen.mjs,PASS,0,11,
+simStaleChunk.mjs,FAIL,1,0,
+simStartingXi.mjs,PASS,0,1,
+simStatDetectiveMotion.mjs,PASS,0,2,
+simStatsCentre.mjs,PASS,0,3,
+simStockCampaign.mjs,PASS,0,4,
+simStockFormat.mjs,PASS,0,5,
+simStockLive.mjs,SKIP,0,6,database access blocked
+simStockScoring.mjs,PASS,0,7,
+simStorageWrites.mjs,FAIL,1,8,
+simStreakHistory.mjs,PASS,0,9,
+simTacticsEngine.mjs,PASS,0,10,
+simTeammatesRecord.mjs,PASS,0,11,
+simTennisChainScoreOwnership.mjs,FAIL,1,0,assertion output
+simTennisPlayerFeedback.mjs,PASS,0,1,
+simTennisPlayerReplay.mjs,PASS,0,2,
+simTennisSlams.mjs,PASS,0,3,
+simThreePointContest.mjs,PASS,0,4,
+simThroughBallDrill.mjs,PASS,0,5,
+simTicker.mjs,PASS,0,6,
+simTickerDepth.mjs,PASS,0,7,
+simTopDailies.mjs,FAIL,1,8,database access blocked
+simTournamentWinners.mjs,PASS,0,9,
+simTradeFinder.mjs,PASS,0,10,
+simTradeTalks.mjs,PASS,0,11,
+simTradeTalksMotion.mjs,PASS,0,0,
+simTraining.mjs,PASS,0,1,
+simTrainingFeedbackMotion.mjs,PASS,0,2,
+simTransferBriefPageControl.mjs,EMPTY,1,3,
+simTransferOverlay.mjs,SKIP,0,4,database access blocked
+simTransferPathActiveIdentity.mjs,FAIL,1,5,assertion output
+simTransferPathEmptyState.mjs,PASS,0,6,
+simTransferPathGuidance.mjs,PASS,0,7,
+simTransferPathHints.mjs,FAIL,1,8,database access blocked
+simTransferPathModes.mjs,FAIL,1,9,database access blocked
+simTransferPathRepeat.mjs,PASS,0,10,
+simTransferPathSeasons.mjs,FAIL,1,11,assertion output
+simTransfers.mjs,PASS,0,0,
+simTriviaBank.mjs,FAIL,1,1,assertion output
+simTriviaFacts.mjs,PASS,0,2,
+simTrophyCabinet.mjs,PASS,0,3,
+simTrustCopy.mjs,PASS,0,4,
+simTwoMinuteDrive.mjs,PASS,0,5,
+simTycoonAway.mjs,PASS,0,6,
+simTycoonAwayMatchdays.mjs,PASS,0,7,
+simTycoonClock.mjs,PASS,0,8,
+simTycoonDrawResult.mjs,PASS,0,9,
+simTycoonGear.mjs,PASS,0,10,
+simTycoonGearPage.mjs,PASS,0,11,
+simTycoonHelp.mjs,FAIL,1,0,assertion output
+simTycoonLeague.mjs,PASS,0,1,
+simTycoonLoads.mjs,FAIL,1,2,assertion output
+simTycoonMoneyDisplay.mjs,PASS,0,3,
+simTycoonPackPace.mjs,PASS,0,4,
+simTycoonPacks.mjs,FAIL,1,5,assertion output
+simTycoonPitch.mjs,PASS,0,6,
+simTycoonPitchRunner.mjs,PASS,0,7,
+simTycoonRooms.mjs,PASS,0,8,
+simTycoonSaleReview.mjs,FAIL,1,9,assertion output
+simTycoonScorelines.mjs,FAIL,1,10,assertion output
+simTycoonSeasonReview.mjs,FAIL,1,11,assertion output
+simTycoonSetPiece.mjs,FAIL,1,0,
+simTycoonSetPiecePage.mjs,PASS,0,1,
+simTycoonTicketPolicy.mjs,PASS,0,2,
+simUclField.mjs,FAIL,1,3,assertion output
+simUclFormatHistory.mjs,PASS,0,4,
+simUclLegMigration.mjs,PASS,0,5,
+simUclLegs.mjs,PASS,0,6,
+simUclPlaces.mjs,PASS,0,7,
+simUclSeasonOne.mjs,FAIL,1,8,assertion output
+simUfcFacts.mjs,PASS,0,9,
+simUnboundedSelects.mjs,FAIL,1,10,database access blocked
+simUsBoardParity.mjs,FAIL,1,11,assertion output
+simUsCareerActionConfirm.mjs,PASS,0,0,
+simUsCareerAnnualBenefits.mjs,FAIL,1,1,assertion output
+simUsCareerBank.mjs,PASS,0,2,
+simUsCareerDeckC.mjs,PASS,0,3,
+simUsCareerDefects.mjs,PASS,0,4,
+simUsCareerHallWall.mjs,FAIL,1,5,
+simUsCareerPractice.mjs,FAIL,1,6,assertion output
+simUsCareerProspect.mjs,PASS,0,7,
+simUsCareerRecovery.mjs,PASS,0,8,
+simUsCareerReports.mjs,PASS,0,9,
+simUsCareerSaveRetry.mjs,PASS,0,10,
+simUsCareerSkips.mjs,PASS,0,11,
+simUsCareerSummer.mjs,TIMEOUT,124,0,30-minute time limit
+simUsCareerWeight.mjs,FAIL,1,1,assertion output
+simUsCoachCareer.mjs,PASS,0,2,
+simUsCoachPoaching.mjs,PASS,0,3,
+simUsCoachRetirement.mjs,PASS,0,4,
+simUsCoaching.mjs,PASS,0,5,
+simUsConnectionsFacts.mjs,PASS,0,6,
+simUsDirtyMoney.mjs,PASS,0,7,
+simUsPlanSeason.mjs,PASS,0,8,
+simUsPostseason.mjs,PASS,0,9,
+simUsRivalSense.mjs,PASS,0,10,
+simUsSeasonCentre.mjs,PASS,0,11,
+simUsSeasonLedger.mjs,PASS,0,0,
+simUsShopPromises.mjs,PASS,0,1,
+simValidatePlayerRecords.mjs,FAIL,1,2,database access blocked | assertion output
+simValidatorCache.mjs,FAIL,1,3,database access blocked | assertion output
+simValidatorRefusalHold.mjs,PASS,0,4,
+simValidatorsFailClosed.mjs,PASS,0,5,
+simValueFreshness.mjs,SKIP,0,6,database access blocked
+simWc2026Results.mjs,PASS,0,7,
+simWc2026ResultsPage.mjs,PASS,0,8,
+simWhoAmIAccuracy.mjs,SKIP,0,9,database access blocked
+simWhoAmINamesakes.mjs,SKIP,0,10,database access blocked
+simWhodTheyBeat.mjs,FAIL,1,11,database access blocked
+simWhodTheyBeatReveal.mjs,PASS,0,0,
+simWilderness.mjs,PASS,0,1,
+simWindow2026Bundesliga.mjs,SKIP,0,2,database access blocked
+simWindow2026Integration.mjs,FAIL,1,3,database access blocked
+simWindow2026LaLiga.mjs,SKIP,0,4,database access blocked
+simWindow2026Ligue1.mjs,SKIP,0,5,database access blocked
+simWindow2026PremierLeague.mjs,SKIP,0,6,database access blocked
+simWindow2026SerieA.mjs,SKIP,0,7,database access blocked
+simWonderkid.mjs,PASS,0,8,
+simWorld.mjs,FAIL,1,9,assertion output
+simWorldCupSquads.mjs,SKIP,0,10,database access blocked
+simWorldEditor.mjs,PASS,0,11,
+simWorldEuro.mjs,FAIL,1,0,
+simWorldUcl.mjs,FAIL,1,1,
+simWorldXiDefensiveMids.mjs,SKIP,0,2,database access blocked
+simWorldXiPositions.mjs,SKIP,0,3,database access blocked
+simWorldXiReport.mjs,PASS,0,4,
+simWorldXiSeasonReport.mjs,PASS,0,5,
+simYouthPadding.mjs,FAIL,1,6,
