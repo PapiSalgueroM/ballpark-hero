@@ -1,14 +1,32 @@
 ### December 2, 2026. College Grid Draft Windows
 
+Lovable published source `faa6ee334` as deployment `23746e16-f0a8-4b1b-bd73-16293865a0a8`. The custom domain served `index-DAIlBO0m.js`, SHA256 `bb4c2eea7f9408b2ee64e872cc602dfdea5797d166cfbb24819275b22dd4c4f2`. Both hashed player-key assets match the checked files byte for byte and carry stamp `cf90e69d60395171`. This entry served the ten priority pages, College Grid, NFL Grid, What's New and Privacy. The ads.txt direct seller matched the account. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1177)
+
 Draft Windows adds a daily grid with schools down the side and a position plus overall NFL draft-pick range across the top. Both ends of the range count. The game uses the best recorded pick where a player was drafted twice. Each run has nine guesses and nine distinct squares. An answer without enough evidence costs nothing. The new green and cream board highlights the selected row and column and spells out the full clue above the player search. Classic retains its 15-guess daily and Scouting Challenge retains its own save. The new mode uses its own puzzle ID, saved attempts and rarity.
 
 The key stamp, 35,598 paired player records and all 256 boards were checked together. The certified boards cover 23 schools and 26 compound clues. Each of 2,304 squares has three to ten two-source answers and three to eighteen accepted answers from the shipped key. Every board can be filled with nine different players. Controls rejected a mismatched key stamp, an insufficient answer pool, missing proof and a board whose nine squares shared only eight players. Seven Classic and Scouting tests covered 75 daily boards and kept their original wins, losses, examples and saves.
 
 Local Chrome playback on `index-pPdpxwMq.js` filled nine different players, charged one guess for a definite miss, left an unverified pick free and kept the separate Draft Windows, Classic and Scouting saves through mode changes and reload. The 320, 390 and 1366 px boards showed the full clue without horizontal overflow. Two mock-filled ad checks verified that the footer waits for approach and that desktop rails stayed at least 244 px from open answer controls. The College source guard passed all eight sections and fifteen negative controls, including separate startup rules for both modes.
 
+Application types, the targeted SEO build, all 16 site checks and the compact-key regression passed. The same seven-section Classic first-tap check had variable Windows timing, including a later run where both the older and experimental builds missed the ceiling. A clean Ubuntu runner built the exact PR head and passed the full check. Five fresh Classic loads at four times CPU throttle had a median of 526 ms, against the existing 3,150 ms ceiling. [Clean runner](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/46839006946)
+
+Guarded Draft Windows gameplay passed again on the exact public entry. All nine players were accepted, known misses used one guess, an unverified pick was free and all three saves survived. A matching but wrong key stamp disabled Draft while Classic and Scouting stayed playable. The 320, 390 and 1366 px boards had no title or document overflow. Two mock-filled ad replays showed one lazy footer at 320 px, plus the two rails on desktop. The desktop rails stayed 244.6 px from the open search controls. Six NFL Grid regressions passed on the same public entry after the shared board styling change. The tests forwarded no vendor writes.
+
+All 176 sitemap URLs answered cleanly in the raw public audit. The first URL submission could not reach the key. A fresh key read matched and IndexNow then accepted College Grid and What's New with HTTP 200.
+
+The US route replay on the published entry intercepted one GA4 page view on College Grid and one when navigating to Home. Switching from Draft Windows to Classic on the same route produced zero additional views. Six refusal, Global Privacy Control and regional profiles produced zero analytics requests. The browser forwarded no vendor collection.
+
+All 15 protected game profiles passed again on the same entry. Touchline Rehearsal passed two, Gate Control three, Scouting Challenge six and Inherited Runners four. The checks forwarded no game or vendor writes.
+
 College Grid ranked fifth in the November 26 Search Console report. Soccer Grid ranked nineteenth in that report. The host data exposed only the ten leading routes, so those are search ranks. [Traffic priorities](TRAFFIC-PRIORITIES-2026-11-26.md)
 
-A separate Soccer Grid Starting XIs prototype found 256 solvable compounds across 143 corroborated starting lineups. Its scope is the recorded archive. The recipe and identity check belong to the next round.
+A separate Soccer Grid Starting XIs prototype found 256 solvable compounds across 143 corroborated starting lineups. It has a nine-guess board, lookup by confirmed player identity and separate saved progress. The same date supplies its board and report ID. Existing same-day Classic saves and timed sessions still open Classic by default. Its scope is the recorded archive. Full release verification belongs to the next round.
+
+### December 2, 2026. Soccer Grid manager clue correction
+
+Supabase deployed `soccer-grid-validate` v28 with JWT verification and bundle SHA256 `e420251358f07c3ebc44fd8af4634d4ed82f340dbae6b0a3e78e586607083cb7`. The two deployed files match the merged source. The live validator accepted the independently verified Phil Foden, Jude Bellingham and Antoine Griezmann answers for the reported manager and nationality combinations. The previous parser read manager names as nationalities. The new version uses a separate cache for manager clues and leaves the guess available when the coaching evidence is unverified. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1178) [Primary source records](audits/soccer-grid-managers-2026-12-02.md)
+
+The archived v27 handler reproduced the three wrong refusals. The shipped handler passed 24 guarded cases and all 60 neighbouring namesake checks. The Admin Reports note, fix reference and Fixed status all persisted after a signed-in reload.
 
 ### December 2, 2026. NFL Grid Deep Cuts
 
