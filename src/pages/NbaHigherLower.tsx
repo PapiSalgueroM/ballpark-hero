@@ -1,3 +1,5 @@
+import { ConfidenceChallenge } from '@/components/higher-lower/ConfidenceChallenge';
+import { nbaHLPlayers } from '@/data/nbaHLPlayers';
 import { useNbaHL } from '@/hooks/useNbaHL';
 import { GameNav } from '@/components/game/GameNav';
 import { GameShell } from '@/components/game/GameShell';
@@ -39,6 +41,9 @@ const NbaHigherLower = () => {
         subtitle="Which player scored more career points?"
         headerExtra={
           <>
+            <ConfidenceChallenge sport="nba" metric="NBA regular-season career points" cards={() => nbaHLPlayers.map(p => ({
+              name: p.name, value: p.careerPoints, through: p.lastSeason, clue: p.position,
+            }))} />
             <div className="flex items-center justify-center gap-2 mt-3">
               <button
                 onClick={() => switchMode('daily')}

@@ -13,8 +13,8 @@
     "date": "2026-11-13"
   },
   "/afl-higher-lower": {
-    "hash": "9faf859db582af34",
-    "date": "2026-10-31"
+    "hash": "4686e4af40a97fbc",
+    "date": "2026-12-02"
   },
   "/alphabet-sprint": {
     "hash": "fab0d64fd6f0ae74",
@@ -81,8 +81,8 @@
     "date": "2026-11-14"
   },
   "/cfb-higher-lower": {
-    "hash": "58cc3b373c79a019",
-    "date": "2026-09-30"
+    "hash": "ff544d8a3e615544",
+    "date": "2026-12-02"
   },
   "/champ-or-not": {
     "hash": "3808433ca367b752",
@@ -165,8 +165,8 @@
     "date": "2026-10-23"
   },
   "/f1-higher-lower": {
-    "hash": "cf38e505c03f8ee5",
-    "date": "2026-10-23"
+    "hash": "68304430d28f3b74",
+    "date": "2026-12-02"
   },
   "/face-off": {
     "hash": "0406b6fb7583c2ab",
@@ -213,8 +213,8 @@
     "date": "2026-11-14"
   },
   "/golf-higher-lower": {
-    "hash": "3d1cc41d320c0d2c",
-    "date": "2026-10-31"
+    "hash": "288f073868fd35a1",
+    "date": "2026-12-02"
   },
   "/guess-cbb-team": {
     "hash": "9598e629323813ba",
@@ -249,8 +249,8 @@
     "date": "2026-09-19"
   },
   "/higher-lower": {
-    "hash": "8c429f10c85efd2e",
-    "date": "2026-11-14"
+    "hash": "079c84438f0a86d2",
+    "date": "2026-12-02"
   },
   "/hockey": {
     "hash": "cd111c46dc818ab9",
@@ -269,8 +269,8 @@
     "date": "2026-12-01"
   },
   "/hockey-higher-lower": {
-    "hash": "afe99447d0a3375f",
-    "date": "2026-11-14"
+    "hash": "219ecd5d8f49b5b1",
+    "date": "2026-12-02"
   },
   "/hof-or-bust": {
     "hash": "62469eeba2a58629",
@@ -333,8 +333,8 @@
     "date": "2026-12-01"
   },
   "/mlb-higher-lower": {
-    "hash": "8bb21a141aed7b88",
-    "date": "2026-09-30"
+    "hash": "e1881d3cf3d3538a",
+    "date": "2026-12-02"
   },
   "/mlb-my-career": {
     "hash": "2e9208a735b5c3a7",
@@ -385,8 +385,8 @@
     "date": "2026-12-01"
   },
   "/nba-higher-lower": {
-    "hash": "c5e8d571dd910d3a",
-    "date": "2026-10-23"
+    "hash": "876142c7f09011ee",
+    "date": "2026-12-02"
   },
   "/nba-my-career": {
     "hash": "7a456f25150d722d",
@@ -421,8 +421,8 @@
     "date": "2026-11-13"
   },
   "/nfl-higher-lower": {
-    "hash": "b2c6a4f99fb69b20",
-    "date": "2026-10-23"
+    "hash": "a627bb99372bc75d",
+    "date": "2026-12-02"
   },
   "/nfl-my-career": {
     "hash": "8f8eeff4511be54b",
@@ -653,8 +653,8 @@
     "date": "2026-09-19"
   },
   "/tennis-higher-lower": {
-    "hash": "cee45f4ea3b6cb9b",
-    "date": "2026-10-23"
+    "hash": "56b17a4d4961ceb9",
+    "date": "2026-12-02"
   },
   "/terms": {
     "hash": "4e565fae3df33588",
@@ -677,7 +677,7 @@
     "date": "2026-10-06"
   },
   "/whats-new": {
-    "hash": "cf5d7fbba736861a",
+    "hash": "250c0d3e32c974bd",
     "date": "2026-12-02"
   },
   "/who-am-i": {

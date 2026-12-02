@@ -936,6 +936,14 @@ export const FOOTBALL_CONTENT: GameContentMap = {
     ],
     ruleSections: [
       {
+        heading: "Confidence challenge: eight matchups and two boosts",
+        items: [
+          "Choose who scored more regular-season touchdowns. A quarterback's passing touchdowns do not count as touchdowns he scored.",
+          "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+          "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
+        ],
+      },
+      {
         heading: "Scoring points and the streak bonus",
         items: [
           "Each correct answer scores 10 points, and consecutive correct answers stack a growing streak bonus of 5 points per extra step.",

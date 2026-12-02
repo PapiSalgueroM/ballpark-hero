@@ -1,3 +1,13 @@
+### December 2, 2026. Higher or Lower confidence challenge
+
+The ten Higher or Lower games offer an optional eight-matchup challenge. Two confidence boosts make a correct pick worth 20 and a miss cost 10. A tie pays 10 and returns the boost. A new challenge avoids the previous eight pairings. Each sport saves its own deck, decisions and revealed totals in the browser.
+
+Local build `index-BLYSF4oD.js` passed a complete round, reload and rematch on all ten routes at 390px and 1366px. The 20 profiles preserved their previous classic saves and attempted zero score submissions. Two browser tabs choosing opposite players settled one round. A refused save displayed a warning and the player could advance. The confidence oracle checked 7,168 scorecards and 89 existing classic tests passed.
+
+The guide build `index-Bteeq9vt.js` passed the same 20 complete games. All ten guides and What's New expose the rules or launch links in both the committed snapshots and the built pages. The sitemap generator updated those eleven entries and the 18 selected gameplay and site harnesses passed.
+
+Fresh entry also exposed the hockey rules dialog's Close button above a 341 by 608 screen. The instructions now scroll inside the dialog, both dismiss buttons fit and a new player opened the confidence board by touch. Publication is pending.
+
 ### December 2, 2026. Club Manager Premier League run-in
 
 The run-in and academy invitations shipped together from `41d9ad09d18eb10bddff04ac0f44c776a79da801` on Lovable deployment `88b15606-dab4-4a0c-8c04-19875c6273da`. The public entry was `index-ClDFSxTs.js` with SHA256 `d274ac2f937849985bfc0270dbdb5e3d1b7ce5b1d516b9e1d7935cc75d245706`. All nine public run-in profiles, seven survival/save profiles and seven academy profiles passed. Hull could clinch with a win or check Ipswich's result after a draw. The academy trial produced a one-year Sunderland offer. Both decisions survived reload. [Club Manager release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1196) [Soccer Career release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1193)

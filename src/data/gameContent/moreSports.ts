@@ -238,6 +238,14 @@ export const MORE_SPORTS_CONTENT: GameContentMap = {
     ],
     ruleSections: [
       {
+        heading: "Confidence challenge: eight matchups and two boosts",
+        items: [
+          "Compare Grand Prix wins across drivers. The challenge uses the same race cutoff for every driver in the deal.",
+          "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+          "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
+        ],
+      },
+      {
         heading: "Ten rounds worth ten points each",
         items: [
           "10 rounds per game, 10 points per correct answer.",
@@ -906,6 +914,14 @@ export const MORE_SPORTS_CONTENT: GameContentMap = {
     ],
     ruleSections: [
       {
+        heading: "Confidence challenge: eight matchups and two boosts",
+        items: [
+          "Pick the player with more Grand Slam singles titles. Men's and women's champions share the deal, using the same tournament cutoff.",
+          "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+          "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
+        ],
+      },
+      {
         heading: "Ten rounds and ten points a pick",
         items: [
           "10 rounds, 10 points per correct pick.",
@@ -1172,6 +1188,14 @@ export const MORE_SPORTS_CONTENT: GameContentMap = {
     ],
     ruleSections: [
       {
+        heading: "Confidence challenge: eight matchups and two boosts",
+        items: [
+          "Pick the golfer who won more men's major championships. The totals cover all four majors through the 2026 season.",
+          "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+          "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
+        ],
+      },
+      {
         heading: "Ten rounds and a growing streak bonus",
         items: [
           "10 rounds, 10 points per correct answer, plus a streak bonus growing by 5 with each straight correct after the first. A perfect game is 325.",
@@ -1288,6 +1312,14 @@ export const MORE_SPORTS_CONTENT: GameContentMap = {
       },
     ],
     ruleSections: [
+      {
+        heading: "Confidence challenge: eight matchups and two boosts",
+        items: [
+          "Pick the player who kicked more career goals across the VFL and AFL. The pool covers retired players and each reveal names the final season.",
+          "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+          "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
+        ],
+      },
       {
         heading: "Scoring ten rounds and a growing streak bonus",
         items: ["10 rounds, 10 points per correct answer, plus a streak bonus growing by 5 with each straight correct after the first. A perfect game is 325."],

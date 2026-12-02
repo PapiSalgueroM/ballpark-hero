@@ -1,3 +1,5 @@
+import { ConfidenceChallenge } from '@/components/higher-lower/ConfidenceChallenge';
+import { higherLowerPlayers, hlNoteFor, HL_VERIFIED_ON } from '@/data/higherLowerPlayers';
 import { useHigherLower } from '@/hooks/useHigherLower';
 import { FlagImg } from '@/components/FlagImg';
 import { GameNav } from '@/components/game/GameNav';
@@ -55,6 +57,9 @@ const HigherLowerGame = () => {
         subtitle="Pick a stat where the left player is higher. Build your streak!"
         headerExtra={
           <>
+            <ConfidenceChallenge sport="soccer" metric="Soccer senior international caps" cards={() => higherLowerPlayers.filter(p => !hlNoteFor(p.name, 'internationalCaps')).map(p => ({
+              name: p.name, value: p.stats.internationalCaps, through: HL_VERIFIED_ON, clue: p.nationality,
+            }))} />
             <div className="flex items-center justify-center gap-4 mt-2 text-xs text-muted-foreground">
               <span>Streak: <span className="text-primary font-bold text-base">{streak}</span></span>
               <span>Best: <span className="text-foreground font-semibold">{bestStreak}</span></span>
