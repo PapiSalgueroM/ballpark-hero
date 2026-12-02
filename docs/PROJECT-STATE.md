@@ -1,3 +1,9 @@
+### December 2, 2026. Club Manager Sandbox and season awards
+
+The Sandbox option converts the active manager's career to permanently unranked play. Its budget editor and club rosters use the actual save. Managers can create a fictional player, move an existing player between clubs or change a player's overall. Improving an opposing starter changed the strength used by the match engine. Reducing his rating weakened that opponent, another club kept its previous strength, and reloading preserved the change. Existing leaderboard entries were recorded by game and player account. Sandbox stops new scores from this career and leaves prior entries in place.
+
+The Ballon d'Or watch and final shortlist share a ballot based on named league goals, assists, personal clean sheets and cup goals, with small bonuses for club honours. Other domestic leagues in this simulation have team tables only. A player there can still win on a recorded European campaign. Finished saves keep their original award. Eight paired full seasons across 530 weeks preserved the predecessor's fixture results and club awards. Four winners played outside the managed league, including a winner with 15 Champions League goals. The separate survival and reload investigation is recorded below.
+
 ### December 2, 2026. Club Manager relegation terms and transfer deadlines
 
 Lovable published revision `29207874c` in deployment `bedd62f8-23e6-4cb3-afb6-9797d19454c0`. The 35 priority URLs served `index-bfLLxew6.js`, SHA256 `d85b0ee8a339a1a3464e32776491a4fa877150695d43b0af3e5ccc394b859190`. The 54 traced chunks, contracts guide, What's New, authorized ads.txt seller and 176 raw sitemap URLs passed. IndexNow accepted Club Manager and What's New. [Contracts](https://github.com/PapiSalgueroM/ballpark-hero/pull/1186) [Calendar fix](https://github.com/PapiSalgueroM/ballpark-hero/pull/1188)

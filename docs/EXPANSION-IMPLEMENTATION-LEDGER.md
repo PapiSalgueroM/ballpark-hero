@@ -4,6 +4,10 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 2, 2026. Club Manager Sandbox and Ballon d'Or
+
+Two player reports put save recovery, editable careers and individual awards next on this flagship. Sandbox lets a manager change budgets and squads, including opponents, in a career that gives up future leaderboard scores. The regular simulation uses those edits in matches. The season award now shows each contender's recorded contributions and can go to a player who led a European campaign outside the manager's league. The underlying fixture and season results stayed identical in eight paired seasons. [Club Manager](https://douknowball.com/club-manager)
+
 ## December 2, 2026. Club Manager relegation terms
 
 The contracts and corrected transfer deadlines are public. The four browser calendar games checked the deadline while the window was open, played the actual closing fixture and verified the saved result after reload. [Contracts](https://github.com/PapiSalgueroM/ballpark-hero/pull/1186) [Transfer dates](https://github.com/PapiSalgueroM/ballpark-hero/pull/1188)

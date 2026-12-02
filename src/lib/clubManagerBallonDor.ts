@@ -6,18 +6,20 @@ type LeagueLine = { name: string; club: string; goals: number; assists: number; 
 const cupNames = { ucl: 'Champions League', uel: 'Europa League', cup: 'domestic cup' };
 const cupWeight = { ucl: 3, uel: 2.5, cup: 1 };
 
+const count = (value: number, label: string) => `${value} ${label}${value === 1 ? '' : 's'}`;
+
 export function ballonDorReason(item: BallonDorEvidence): string {
   switch (item.kind) {
     case 'league-performance': {
       const counts = [
-        item.goals && `${item.goals} league goals`,
-        item.assists && `${item.assists} league assists`,
-        item.sheets && `${item.sheets} league clean sheets`,
+        item.goals && count(item.goals, 'league goal'),
+        item.assists && count(item.assists, 'league assist'),
+        item.sheets && count(item.sheets, 'league clean sheet'),
       ].filter(Boolean).join(', ');
       return item.from === undefined ? counts : counts + ' since league tracking began';
     }
-    case 'cup-goals': return `${item.goals} ${cupNames[item.competition]} goals`;
-    case 'league-goals': return `${item.goals} ${item.estimated ? 'estimated' : 'recorded'} league goals`;
+    case 'cup-goals': return count(item.goals, `${cupNames[item.competition]} goal`);
+    case 'league-goals': return count(item.goals, `${item.estimated ? 'estimated' : 'recorded'} league goal`);
     case 'league-winner': return `${item.league} champion`;
     default: return `Champions League ${item.stage} (${item.kind === 'played-ucl' ? 'played campaign' : 'watched campaign'})`;
   }

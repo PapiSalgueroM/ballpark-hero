@@ -748,7 +748,7 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
         <div className="bg-card border border-border rounded-xl p-3 text-xs text-muted-foreground">
           🏅 {cupSatOut
             ? <>{c.clubName} do not enter the {cupSatOut}, so the season is the league{careerLeagueOf(c).euro ? ' and Europe' : ''}.</>
-            : <>There is no domestic cup in the {careerLeagueOf(c).name}, so the season is the league{careerLeagueOf(c).euro ? ' and Europe' : ''}.</>}
+            : <>Your {careerLeagueOf(c).name} season has no domestic cup. You play league fixtures{careerLeagueOf(c).euro ? ' and can qualify for Europe' : ''}.</>}
         </div>
       ) : (<>
       <div className="text-[10px] text-muted-foreground uppercase tracking-wider px-1">

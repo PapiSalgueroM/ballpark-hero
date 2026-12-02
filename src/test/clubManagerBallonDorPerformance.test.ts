@@ -16,6 +16,14 @@ function europeanGoals(name: string, club: string, goals: number) {
 }
 
 describe('season performances decide the world player vote', () => {
+  it('names a single goal, assist or clean sheet in current and saved ballots', () => {
+    const line = { kind: 'league-performance', goals: 1, assists: 1, sheets: 1 } as const;
+    expect(ballonDorReason(line)).toBe('1 league goal, 1 league assist, 1 league clean sheet');
+    expect(ballonDorReason({ ...line, goals: 2, assists: 2, sheets: 2 })).toBe('2 league goals, 2 league assists, 2 league clean sheets');
+    expect(ballonDorReason({ kind: 'cup-goals', competition: 'ucl', goals: 1 })).toBe('1 Champions League goal');
+    expect(ballonDorReason({ kind: 'league-goals', goals: 1, estimated: true })).toBe('1 estimated league goal');
+  });
+
   it('a prolific runner-up beats the champion, whose unused star receives no votes', () => {
     const rows = performanceBallonDor([
       league('Finisher', 'Town', 29, 4), league('Regular', 'City', 8, 4), league('Unused', 'City', 0, 0),
