@@ -1,3 +1,6 @@
+import { ConfidenceChallenge } from '@/components/higher-lower/ConfidenceChallenge';
+import { cfbHLPlayers } from '@/data/cfbHLPlayers';
+import { CFB_CONFIDENCE_CHECKED } from '@/data/cfbConfidenceChecked';
 import { useCfbHL } from '@/hooks/useCfbHL';
 import { GameNav } from '@/components/game/GameNav';
 import { GameShell } from '@/components/game/GameShell';
@@ -38,6 +41,10 @@ const CfbHigherLower = () => {
         subtitle="Which QB threw for more career college yards?"
         headerExtra={
           <>
+            <ConfidenceChallenge sport="cfb" metric="FBS career passing yards" cards={() => cfbHLPlayers
+                .filter(p => CFB_CONFIDENCE_CHECKED[p.name]?.[0] === p.careerPassYds && CFB_CONFIDENCE_CHECKED[p.name][1] === p.lastYear).map(p => ({
+              name: p.name, value: p.careerPassYds, through: String(p.lastYear), clue: p.schools,
+            }))} />
             <div className="flex items-center justify-center gap-2 mt-3">
               <button
                 onClick={() => switchMode('daily')}

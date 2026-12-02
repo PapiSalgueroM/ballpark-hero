@@ -1,3 +1,5 @@
+import { ConfidenceChallenge } from '@/components/higher-lower/ConfidenceChallenge';
+import { hockeyHLPlayers } from '@/data/hockeyHLPlayers';
 import { useState, useEffect } from 'react';
 import { FlagImg } from '@/components/FlagImg';
 import { useHockeyHL } from '@/hooks/useHockeyHL';
@@ -50,6 +52,9 @@ const HockeyHigherLower = () => {
         subtitle="Which player has more career points?"
         headerExtra={
           <>
+            <ConfidenceChallenge sport="nhl" metric="NHL regular-season career points" cards={() => hockeyHLPlayers.map(p => ({
+              name: p.name, value: p.careerPoints, through: p.lastSeason, clue: p.position,
+            }))} />
             {/* Mode toggle */}
             <div className="flex items-center justify-center gap-2 mt-3">
               <button

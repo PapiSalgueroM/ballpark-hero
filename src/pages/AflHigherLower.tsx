@@ -1,3 +1,5 @@
+import { ConfidenceChallenge } from '@/components/higher-lower/ConfidenceChallenge';
+import { aflGoalKickers } from '@/data/aflGoalKickers';
 import { useAflHL } from '@/hooks/useAflHL';
 import { GameNav } from '@/components/game/GameNav';
 import { GameShell } from '@/components/game/GameShell';
@@ -37,6 +39,9 @@ const AflHigherLower = () => {
         subtitle="Which legend kicked more career goals?"
         headerExtra={
           <>
+            <ConfidenceChallenge sport="afl" metric="VFL/AFL career goals" cards={() => aflGoalKickers.map(p => ({
+              name: p.name, value: p.goals, through: String(p.lastYear), clue: p.clubs,
+            }))} />
             <div className="flex items-center justify-center gap-2 mt-3">
               <button
                 onClick={() => switchMode('daily')}
