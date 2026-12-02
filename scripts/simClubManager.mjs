@@ -1,8 +1,7 @@
 /**
- * Round 70 harness: headless Club Manager careers across all five real
- * leagues. Bundles the engine with esbuild and drives full seasons the way
- * the page would, asserting the things tsc can't see:
- *  - every one of the 96 clubs starts a valid career (squad, XI, objectives)
+ * Headless Club Manager careers across the current league picker. Bundles the
+ * engine with esbuild and drives full seasons the way the page would:
+ *  - every selectable club starts a valid career (squad, XI, objectives)
  *  - full seasons run to the summary with no crash, NaN or nameless cup
  *  - cup draws only produce real league clubs (the "grilna" class of bug)
  *  - the market is the full baked universe with sane real-value prices
@@ -32,7 +31,8 @@ execSync(`${ROOT}/node_modules/.bin/esbuild ${ENTRY} --bundle --format=esm --pla
 
 const cm = (await import(pathToFileURL(BUNDLE).href)).engine;
 const {
-  REAL_LEAGUES, NATIONS, playableClubs, clubPreviewRating, startCareer, playNextEntry,
+  CLUB_MANAGER_START_LEAGUES: leagues, CLUB_MANAGER_START_NATIONS: nations,
+  playableClubs, clubPreviewRating, startCareer, playNextEntry,
   finishSeason, startNextSeason, buildMarket, buyPlayer, objectiveStatuses,
   xiAverageRating, sortedTable, leagueOf, nextFixture,
   startNegotiation, makeOffer, offerTerms, walkAway, payClause, releaseClauseOf, loanIn, loanEligible,
@@ -45,23 +45,25 @@ const isNum = v => typeof v === 'number' && Number.isFinite(v);
 
 /* ---------- 1. Static shape ---------- */
 console.log('1) Nations and leagues');
-/* Round 140 added Portugal, Scotland and Turkey. Every nation must map to
-   real leagues and every league to a nation, so the count is derived rather
-   than pinned, and a nation with no playable league is the failure mode. */
-if (NATIONS.length !== 21) fail(`expected 21 nations, got ${NATIONS.length}`);  // Round 177: Austria and Greece; Round 185: Denmark and Switzerland; Round 189: Croatia; Round 876: Brazil; Round 883: Mexico; Round 1035: Australia; Round 1052: Russia
-const mappedLeagueIds = new Set(NATIONS.flatMap(n => n.leagueIds));
-for (const lg of REAL_LEAGUES) {
+const mappedLeagueIds = new Set(nations.flatMap(n => n.leagueIds));
+for (const lg of leagues) {
   if (!mappedLeagueIds.has(lg.id)) fail(`league ${lg.id} belongs to no nation, it is unreachable from the picker`);
 }
-let totalClubs = 0;
-for (const n of NATIONS) {
+const allClubNames = new Set();
+for (const n of nations) {
+  if (!n.leagueIds.length) fail(`${n.name}: no league in the picker`);
   for (const leagueId of n.leagueIds) {
     const clubs = playableClubs(leagueId);
-    totalClubs += clubs.length;
-    const lg = REAL_LEAGUES.find(l => l.id === leagueId);
+    const lg = leagues.find(l => l.id === leagueId);
     if (!lg) { fail(`nation ${n.name} points at missing league ${leagueId}`); continue; }
-    if (clubs.length !== lg.clubs.length) fail(`${lg.name}: ${clubs.length} playable vs ${lg.clubs.length} in league`);
+    const offered = new Set(clubs.map(c => c.name));
+    if (offered.size !== clubs.length || clubs.some(c => !lg.clubs.includes(c.name))) fail(`${lg.name}: invalid picker membership`);
+    for (const member of lg.clubs) {
+      if (offered.has(member) !== cm.ordinaryClubAllowed(member)) fail(`${lg.name}: unexpected access for ${member}`);
+    }
     for (const c of clubs) {
+      if (allClubNames.has(c.name)) fail(`${c.name}: offered twice`);
+      allClubNames.add(c.name);
       if (!isNum(c.budget) || c.budget < 5) fail(`${c.name}: bad budget ${c.budget}`);
       if (!isNum(c.expectation) || c.expectation < 1 || c.expectation > lg.clubs.length) fail(`${c.name}: bad expectation ${c.expectation}`);
       if (![1, 2, 3, 4].includes(c.tier)) fail(`${c.name}: bad tier ${c.tier}`);
@@ -70,7 +72,17 @@ for (const n of NATIONS) {
     }
   }
 }
-if (totalClubs !== 454) fail(`expected 454 playable clubs (186, plus 48 in Round 140, 18 in Round 142, 18 in Round 143, 12 plus 14 in Round 177, 12 plus 12 in Round 185, 10 in Round 189, 20 in Round 876, 18 in Round 883, 12 in Round 1035, 20 in Round 1040's Serie B, 18 in its Ligue 2, 20 in its Segunda División, 16 in Round 1052's Russian Premier League), got ${totalClubs}`);
+// A whole missing league can stay internally consistent. Keep the shipped picker as a minimum.
+if (nations.length < 24 || allClubNames.size < 501) fail('the picker lost a released nation or club');
+const militaryClub = 'Gimcheon Sangmu';
+if (!leagues.some(l => l.clubs.includes(militaryClub)) || allClubNames.has(militaryClub)) fail('Korean military club lost its opponent-only access');
+try {
+  startCareer(militaryClub);
+  fail('Korean military club accepted a direct start');
+} catch (error) {
+  if (error.message !== 'CM_CLUB_ACCESS_HELD') throw error;
+}
+console.log(`   ${nations.length} nations, ${leagues.length} leagues, ${allClubNames.size} selectable clubs`);
 const ordering = [
   ['Real Madrid', 'Racing Santander'], ['Bayern Munich', 'Paderborn'], ['PSG', 'Le Havre'],
   ['Liverpool', 'Hull City'], ['Wolves', 'Lincoln City'], ['Al-Hilal', 'Al-Riyadh'],
@@ -88,16 +100,13 @@ if (!rosterHas('Al-Nassr', 'Ronaldo')) fail('Ronaldo not at Al-Nassr in bake');
 if (rosterHas('Barcelona', 'Lewandowski')) fail('Lewandowski still at Barcelona in bake');
 // UCL gating: European leagues only.
 {
-  const rm = startCareer('Real Madrid');
-  if (!rm.uclGroup) fail('Real Madrid did not start in the UCL');
-  const hilal = startCareer('Al-Hilal');
-  if (hilal.uclGroup) fail('Al-Hilal started in the UCL (non-euro league)');
-  /* Round 1052: the Russian Premier League hands out no European places (its clubs are suspended).
-     simClubManagerNewLeagues part H holds the title winner's next season too. */
-  const zenit = startCareer('Zenit');
-  if (zenit.uclGroup) fail('Zenit started in the UCL (the Russian league has no European places)');
-  const miami = startCareer('Inter Miami');
-  if (miami.uclGroup) fail('Inter Miami started in the UCL (non-euro league)');
+  for (const [club, entered] of [['Real Madrid', true], ['Al-Hilal', false], ['Zenit', false], ['Inter Miami', false]]) {
+    const career = startCareer(club);
+    const campaign = career.worldComps?.ucl;
+    if (!campaign || campaign.clubs.length !== 36) fail(`${club}: missing modern Champions League field`);
+    if ((campaign?.me === club) !== entered || campaign?.clubs.includes(club) !== entered) fail(`${club}: incorrect European qualification`);
+    if (career.calendar.some(f => f.night?.k === 'ucl') !== entered) fail(`${club}: incorrect European fixtures`);
+  }
   // Round 72: every league length now fits a full cup run.
   // Round 1040: and second tier clubs of the new pyramids (Serie B's Palermo, the Segunda's Almería).
   for (const probe of ['Inter Miami', 'Wolves', 'Ajax', 'Al-Nassr', 'Arsenal', 'Palermo', 'Almería']) {
@@ -108,8 +117,7 @@ if (rosterHas('Barcelona', 'Lewandowski')) fail('Lewandowski still at Barcelona 
 }
 
 /* ---------- 2. Every club can start ---------- */
-console.log('2) startCareer for all 186 clubs');
-const allClubNames = REAL_LEAGUES.flatMap(l => l.clubs);
+console.log(`2) Start a career at all ${allClubNames.size} selectable clubs`);
 for (const name of allClubNames) {
   const s = startCareer(name);
   if (s.clubName !== name) fail(`${name}: career started as ${s.clubName}`);
@@ -123,9 +131,9 @@ for (const name of allClubNames) {
   // Round 102: the cup draws from the whole COUNTRY, not just my division,
   // so an English club can and should be drawn against a Championship side.
   const cup = s.cupDraw.R16;
-  const myLeagueId = leagueOf(name).id;
-  const nation = cm.NATIONS.find(n => n.leagueIds.includes(myLeagueId));
-  const countryClubs = new Set((nation ? nation.leagueIds : [myLeagueId]).flatMap(id => cm.playableClubs(id).map(c => c.name)));
+  const myLeagueId = cm.careerLeagueOf(s).id;
+  const nation = nations.find(n => n.leagueIds.includes(myLeagueId));
+  const countryClubs = new Set((nation ? nation.leagueIds : [myLeagueId]).flatMap(id => leagues.find(l => l.id === id).clubs));
   /* Round 883: Liga MX is the first real league with no domestic cup. A
      cupless club must have no draw at all; every other club keeps the
      Round 102 rule. Round 1035: read through careerLeagueOf, the career's own
@@ -186,7 +194,7 @@ let cupLabelsSeen = 0;
 for (const clubName of SAMPLE) {
   let s = startCareer(clubName);
   const knownNames = new Set([
-    ...REAL_LEAGUES.flatMap(l => l.clubs),
+    ...leagues.flatMap(l => l.clubs),
     'Benfica', 'Porto', 'Sporting CP', 'Celtic', 'Rangers',
     'Galatasaray', 'Fenerbahçe', 'Club Brugge', 'RB Salzburg', 'Olympiacos', 'Galacticos XI',
   ]);
