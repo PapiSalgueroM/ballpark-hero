@@ -252,6 +252,12 @@ const ZONE_SCHEDULE: ZoneKind[][] = [
   ['legend', 'mystery'], ['wildcard', 'shark'],
 ];
 
+/** Fold elapsed travel back onto the board, even after several edges pass between frames. */
+export function dartSweepProgress(distance: number): number {
+  const lap = Math.max(0, distance) % 2;
+  return lap <= 1 ? lap : 2 - lap;
+}
+
 function mulberry(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
