@@ -15,7 +15,7 @@ import {
 } from '@/lib/dartDraft';
 import { GEO_COUNTRIES, WORLD_H, WORLD_W, type GeoCountry } from '@/data/worldMapGeo';
 import {
-  DART_SLOTS, MAP_TOPICS, ROUND_VIEWS, VIEW_LABEL, accuracyPoints, countryAt,
+  DART_SLOTS, MAP_TOPICS, ROUND_VIEWS, VIEW_LABEL, accuracyPoints, countryAt, dartSweepProgress,
   countryChoices, countryFill, dbNamesFor, isWcNation, legendChoices,
   machineMapDraft, mysteryChoices, oceanTrialist, pathOf, resolveMapThrow,
   rollZones, stormChoices, viewBoxOf, wildcardChoices, wonderkidChoices,
@@ -86,8 +86,9 @@ const DartDraft = () => {
   const [machineXi, setMachineXi] = useState<(Player | null)[]>([]);
   const seedRef = useRef(Math.floor(Math.random() * 1e9));
   const rafRef = useRef<number | null>(null);
-  const dirRef = useRef(1);
   const sweepRef = useRef(0);
+  const aimButton = useRef<HTMLButtonElement>(null);
+  const landingHeading = useRef<HTMLHeadingElement>(null);
   const withdrawnLanding = useRef<MapHit | null>(null);
 
   const throwIndex = useMemo(() => xi.filter(Boolean).length, [xi]);
@@ -119,15 +120,11 @@ const DartDraft = () => {
   const runSweep = useCallback(() => {
     stopSweep();
     const speed = Math.min(0.0021, 0.0011 + throwIndex * 0.00009); // per ms, faster late game
-    let last = performance.now();
+    const started = performance.now();
     const step = (now: number) => {
-      const dt = now - last;
-      last = now;
-      let v = sweepRef.current + dirRef.current * speed * dt;
-      if (v > 1) { v = 2 - v; dirRef.current = -1; }
-      if (v < 0) { v = -v; dirRef.current = 1; }
-      sweepRef.current = v;
-      setSweep(v);
+      const position = dartSweepProgress((now - started) * speed);
+      sweepRef.current = position;
+      setSweep(position);
       rafRef.current = requestAnimationFrame(step);
     };
     rafRef.current = requestAnimationFrame(step);
@@ -170,7 +167,6 @@ const DartDraft = () => {
     setBlocked(false);
     setChoices(null);
     sweepRef.current = 0;
-    dirRef.current = 1;
     setPhase('aim');
   };
 
@@ -228,7 +224,6 @@ const DartDraft = () => {
     if (stage === 'x') {
       setLockedX(box.x + sweepRef.current * box.w);
       sweepRef.current = 0;
-      dirRef.current = 1;
       setStage('y');
       return;
     }
@@ -242,12 +237,9 @@ const DartDraft = () => {
   }, [phase, stage, lockedX, box, resolveLanding, stopSweep]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'Space') { e.preventDefault(); lockIn(); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [lockIn]);
+    if (phase === 'aim' && stage !== 'landed') aimButton.current?.focus({ preventScroll: true });
+    if (phase === 'draft') landingHeading.current?.focus({ preventScroll: true });
+  }, [phase, stage]);
 
   const pickPlayer = (choice: DraftChoice) => {
     if (slotIdx === null || hit === withdrawnLanding.current) return;
@@ -513,17 +505,17 @@ const DartDraft = () => {
 
                 {phase === 'aim' && (
                   <div className="space-y-2">
-                    <Button size="lg" className="text-lg px-10 py-6 font-black" onClick={lockIn}>
+                    <Button ref={aimButton} type="button" disabled={stage === 'landed'} size="lg" className="text-lg px-10 py-6 font-black" onClick={lockIn}>
                       <Crosshair className="w-5 h-5 mr-2" />
                       {stage === 'x' ? 'LOCK LEFT-RIGHT' : 'THROW'}
                     </Button>
-                    <p className="text-xs text-muted-foreground">Tap the map, the button, or press Space</p>
+                    <p className="text-xs text-muted-foreground">Tap the map or use Space or Enter on the aim button.</p>
                   </div>
                 )}
 
                 {phase === 'draft' && (
                   <div className="space-y-3">
-                    <h2 className="text-xl sm:text-2xl font-extrabold text-foreground flex items-center justify-center gap-2">
+                    <h2 ref={landingHeading} tabIndex={-1} className="text-xl sm:text-2xl font-extrabold text-foreground flex items-center justify-center gap-2">
                       {hit?.kind === 'country' && !blocked && <FlagImg name={dbNamesFor(hit.country)[0]} size={26} />}
                       {hitTitle()}
                     </h2>

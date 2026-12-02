@@ -1,3 +1,9 @@
+### December 2, 2026. Dart Draft keyboard aim
+
+The aim button takes focus when a player chooses a position. Space or Enter locks each axis, then focus moves to the landing result. The page leaves Space available for scrolling or other controls outside the aim. The sweeping line now folds back onto the board after long frames, including when a browser pauses animation in another tab.
+
+On the public predecessor `index-BiOkBR9h.js`, Space was canceled before a mode was selected. The local candidate completed two selections each at 341 and 1366 px with touch and keyboard, respectively. Both advanced to the third throw. The tests covered boundary coordinates after several missed frames, repeat activation and the existing full showdown. All 26 Dart Draft tests passed.
+
 ### December 2, 2026. Scout’s Shortlist in four career quizzes
 
 In MLB, NBA, NFL and NHL Career Path, identify three players from shortlists of six. Clues share a six-credit budget. A player can spend on a draft record now or keep those credits for the next case. A wrong pick shows a career fact that separates the two players. Rematches draw three different answers. MLB franchise counts are dated to the end of the 2026 regular season. The separate postseason reread updated awards on four MLB cards. [MLB source audit](audits/MLB-CAREER-PATH-2026-12-02.md)

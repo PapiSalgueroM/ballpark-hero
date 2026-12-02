@@ -420,7 +420,7 @@ export const SOCCER_CONTENT_1: GameContentMap = {
       {
         heading: "Locking the sweeping line left to right and top to bottom",
         items: [
-          "Lock the sweeping line twice, left to right then top to bottom. Tap or press space.",
+          "Lock the sweeping line twice, left to right then top to bottom. Tap the map or press Space or Enter on the aim button.",
         ],
       },
       {
