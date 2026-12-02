@@ -1,3 +1,7 @@
+### December 2, 2026. NBA Starting 5 wheel timing
+
+The stat and assigned-team wheels now reveal the game's selected result after 1.2 seconds and 1 second, respectively. The wheel animation and the deadline use separate timers, so slowing the wheel no longer postpones the controls needed to play. Reduced motion reveals the result on the next turn of the browser. Eight focused tests checked deadlines, unchanged selected results, a canceled wheel and a callback changing halfway through the spin. The predecessor missed both deadlines and both reduced-motion cases.
+
 ### December 2, 2026. Scout’s Shortlist in four career quizzes
 
 Scout’s Shortlist and the Confidence challenge shipped together from `e7ade5301f9024541760af2bf8a91d5a38d1cfc1` in Lovable deployment `9109a135-8958-4c8d-889e-dd1ab36288b0`. All fourteen game guides and What's New served entry `index-BiOkBR9h.js` with SHA256 `d2bf0678e4e92bb523dbbf6c4aba0ea8c005d9fd23fb769c9adde5f27cda64eb`. The integrated production build, app type check and all 24 selected site, gameplay and archive checks passed. [Scout’s Shortlist](https://github.com/PapiSalgueroM/ballpark-hero/pull/1199) [Confidence challenge](https://github.com/PapiSalgueroM/ballpark-hero/pull/1198)
