@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { XiTacticalCup } from '@/components/lineup/XiTacticalCup';
 import { clubYearClubs } from '@/data/lineupTeams';
 import { BUILD_XI_DRAFT_KEY } from '@/lib/buildXiDraft';
-import { CUP_KEY, callRoute, coachHalf, cupMatchReport, cupOpponents, cupSquadId, readCup, routeSupport, startCup, type Adjustment } from '@/lib/xiTacticalCup';
+import { CUP_KEY, callRoute, coachHalf, cupMatchReport, cupOpponents, cupSquadId, defensivePair, readCup, routeSupport, startCup, wideDuty, type Adjustment } from '@/lib/xiTacticalCup';
 import { FORMATIONS, type FilledSlot, type Formation } from '@/types/lineupBuilder';
 
 function lineup(formation: Formation = '4-4-2'): FilledSlot[] {
@@ -86,6 +86,58 @@ describe('Tactical Cup', () => {
     expect(callRoute(tucked, 'central').tuckIn).toBeUndefined();
     expect(readCup(JSON.stringify({ ...callRoute(tucked, 'central'), tuckIn: true }), squad)).toBeNull();
     expect(slots.find(s => s.playerName === after.tucked)?.role).toBe('LM');
+  });
+
+  it('uses the deployed pair and their recorded primary or secondary roles, including after a wide player tucks in', () => {
+    const shape = lineup('3-4-3');
+    const left = shape.find(s => s.role === 'LM')!;
+    const back = shape.find(s => s.role === 'CB')!;
+    expect(defensivePair(shape, 'flank')).toEqual({ partner: left, back, limit: 2 });
+    left.pick = { position: 'LW' };
+    expect(defensivePair(shape, 'flank')?.limit).toBe(1);
+    left.pick.played = ['LM'];
+    expect(defensivePair(shape, 'flank')?.limit).toBe(2);
+    const tucked = wideDuty(shape, true);
+    expect(defensivePair(tucked.slots, 'flank')).toBeNull();
+    expect(defensivePair(tucked.slots, 'screen')?.partner.playerName).not.toBe(left.playerName);
+    back.pick = undefined;
+    expect(defensivePair(shape, 'flank')?.limit).toBe(1);
+    expect(left.role).toBe('LM');
+  });
+
+  it('holds the assignment across a reload, clears it for the next opponent and rejects ambiguous saves', () => {
+    const setup = { ...startCup(squad, 10), preparation: 'flank' as const };
+    expect(readCup(JSON.stringify(setup), squad)).toEqual(setup);
+    const half = callRoute(setup, 'wide');
+    expect(half.preparation).toBeUndefined();
+    expect(half.matches[0].preparation).toBe('flank');
+    const resumed = readCup(JSON.stringify(half), squad)!;
+    expect(cupMatchReport(resumed, 0, slots)).toEqual(cupMatchReport(half, 0, slots));
+    const next = callRoute(coachHalf(resumed, 'cover'), 'central');
+    expect(next.matches[1].preparation).toBeUndefined();
+    for (const invalid of ['unknown', 'constructor', ['screen'], null]) {
+      expect(readCup(JSON.stringify({ ...setup, preparation: invalid }), squad)).toBeNull();
+      expect(readCup(JSON.stringify({ ...half, matches: [{ route: 'wide', preparation: invalid }] }), squad)).toBeNull();
+    }
+    expect(readCup(JSON.stringify({ ...half, preparation: 'screen' }), squad)).toBeNull();
+  });
+
+  it('removes an unavailable assignment before kickoff without changing the original draft', async () => {
+    const shape = lineup('3-4-3');
+    const draft = JSON.stringify({ formation: '3-4-3', draftChoice: { mode: 'mixed' }, teamAssignments: shape.map(s => ({ name: s.assignedTeam, isNation: false })), slots: shape.map((s, i) => [i, s]) });
+    localStorage.setItem(BUILD_XI_DRAFT_KEY, draft);
+    localStorage.setItem(CUP_KEY, JSON.stringify(startCup(cupSquadId('3-4-3', shape), 10)));
+    render(<XiTacticalCup slots={shape} formation="3-4-3"/>);
+    fireEvent.click(screen.getByRole('button', { name: 'Resume Tactical Cup' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const choice = dialog.getByLabelText('Defensive assignment');
+    fireEvent.change(choice, { target: { value: 'flank' } });
+    expect(choice).toHaveValue('flank');
+    fireEvent.click(dialog.getByRole('checkbox'));
+    expect(choice).toHaveValue('');
+    expect(dialog.getByRole('option', { name: /Double up/ })).toBeDisabled();
+    expect(JSON.parse(localStorage.getItem(CUP_KEY)!).preparation).toBeUndefined();
+    expect(localStorage.getItem(BUILD_XI_DRAFT_KEY)).toBe(draft);
   });
 
   it('keeps another tab’s halftime call and the original saved XI, including after a damaged cup is replaced', async () => {

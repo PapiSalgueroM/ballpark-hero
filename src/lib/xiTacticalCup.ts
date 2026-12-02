@@ -16,10 +16,14 @@ export const adjustments = {
 };
 export type Adjustment = keyof typeof adjustments;
 
+type Threat = 'through' | 'cutback';
+export const preparations = { flank: 'Double up on the flank', screen: 'Screen the through ball' };
+export type Preparation = keyof typeof preparations;
+
 const opponents = [
-  { name: 'High Press', loose: 'direct', guarded: 'central', scout: 'They crowd the midfield. Hit the forwards early to get behind the press.' },
-  { name: 'Narrow Block', loose: 'wide', guarded: 'direct', scout: 'They sit close together in the box. Stretch them wide before delivering the ball.' },
-  { name: 'Overlapping Backs', loose: 'central', guarded: 'wide', scout: 'Their fullbacks hunt in pairs. Work through the middle to leave them outside the play.' },
+  { name: 'High Press', loose: 'direct', guarded: 'central', scout: 'They crowd the midfield. Hit the forwards early to get behind the press.', attacks: ['through', 'through', 'cutback'], threat: 'After a regain they look for the through ball first.' },
+  { name: 'Narrow Block', loose: 'wide', guarded: 'direct', scout: 'They sit close together in the box. Stretch them wide before delivering the ball.', attacks: ['cutback', 'through'], threat: 'On the break they alternate a cutback with a through ball.' },
+  { name: 'Overlapping Backs', loose: 'central', guarded: 'wide', scout: 'Their fullbacks hunt in pairs. Work through the middle to leave them outside the play.', attacks: ['cutback', 'cutback', 'through'], threat: 'Their overlap usually ends with a cutback from the byline.' },
 ] as const;
 
 export function cupSquadId(formation: Formation, slots: FilledSlot[]) {
@@ -41,8 +45,20 @@ export function wideDuty(slots: FilledSlot[], tuckIn: boolean) {
   return { left, slots: left && tuckIn ? slots.map(slot => slot === left ? { ...slot, role: 'CM' as const } : slot) : slots };
 }
 
-export interface CupMatch { route: CupRoute; tuckIn?: true; adjustment?: Adjustment }
-export interface TacticalCup { version: 1; squad: string; seed: number; matches: CupMatch[]; tuckIn?: true }
+export function defensivePair(slots: FilledSlot[], preparation: Preparation) {
+  const roles: readonly PositionRole[] = preparation === 'flank' ? ['LB', 'LWB', 'LM'] : ['CDM', 'CM'];
+  const natural = (s: FilledSlot) => !!s.pick?.position
+    && gradeFit([s.pick.position, ...s.pick.played ?? []], [s.role]) === 'natural';
+  const partners = slots.filter(s => roles.includes(s.role));
+  const partner = partners.find(natural) ?? partners[0];
+  const backs = slots.filter(s => s.role === 'CB');
+  const back = preparation === 'flank' ? backs[0] : backs[Math.floor(backs.length / 2)];
+  if (!back || !partner) return null;
+  return { back, partner, limit: natural(partner) && natural(back) ? 2 : 1 };
+}
+
+export interface CupMatch { route: CupRoute; tuckIn?: true; preparation?: Preparation; adjustment?: Adjustment }
+export interface TacticalCup { version: 1; squad: string; seed: number; matches: CupMatch[]; tuckIn?: true; preparation?: Preparation }
 
 export function startCup(squad: string, seed: number): TacticalCup {
   return { version: 1, squad, seed, matches: [] };
@@ -57,11 +73,14 @@ export function readCup(raw: string | null, squad: string): TacticalCup | null {
     const matches: CupMatch[] = [];
     for (const [i, match] of value.matches.entries()) {
       if (!match || (match.tuckIn !== undefined && match.tuckIn !== true) || !Object.keys(routes).includes(match.route)
+        || (match.preparation !== undefined && !Object.keys(preparations).includes(match.preparation))
         || (match.adjustment === undefined ? i !== value.matches.length - 1 : !Object.keys(adjustments).includes(match.adjustment))) return null;
-      matches.push({ route: match.route, ...(match.tuckIn && { tuckIn: true }), adjustment: match.adjustment });
+      matches.push({ route: match.route, ...(match.tuckIn && { tuckIn: true }), ...(match.preparation && { preparation: match.preparation }), adjustment: match.adjustment });
     }
-    if (value.tuckIn !== undefined && (value.tuckIn !== true || matches.length === 3 || matches.some(match => !match.adjustment))) return null;
-    return { ...startCup(squad, value.seed), matches, ...(value.tuckIn && { tuckIn: true }) };
+    if (value.tuckIn !== undefined && value.tuckIn !== true) return null;
+    if (value.preparation !== undefined && !Object.keys(preparations).includes(value.preparation)) return null;
+    if ((value.tuckIn || value.preparation) && (matches.length === 3 || matches.some(match => !match.adjustment))) return null;
+    return { ...startCup(squad, value.seed), matches, ...(value.tuckIn && { tuckIn: true }), ...(value.preparation && { preparation: value.preparation }) };
   } catch {
     return null;
   }
@@ -79,7 +98,7 @@ export function cupOpponents(seed: number) {
 
 export function callRoute(cup: TacticalCup, route: CupRoute): TacticalCup {
   if (cup.matches.length === 3 || cup.matches.some(match => !match.adjustment)) return cup;
-  return { ...startCup(cup.squad, cup.seed), matches: [...cup.matches, { route, ...(cup.tuckIn && { tuckIn: true }) }] };
+  return { ...startCup(cup.squad, cup.seed), matches: [...cup.matches, { route, ...(cup.tuckIn && { tuckIn: true }), ...(cup.preparation && { preparation: cup.preparation }) }] };
 }
 
 export function coachHalf(cup: TacticalCup, adjustment: Adjustment): TacticalCup {
@@ -89,19 +108,39 @@ export function coachHalf(cup: TacticalCup, adjustment: Adjustment): TacticalCup
 }
 
 export function cupMatchReport(cup: TacticalCup, index: number, slots: FilledSlot[]) {
-  const { route, adjustment, tuckIn } = cup.matches[index];
+  const { route, adjustment, tuckIn, preparation } = cup.matches[index];
   const opponent = cupOpponents(cup.seed)[index];
   const duty = wideDuty(slots, !!tuckIn);
   const support = routeSupport(duty.slots, route);
   const matchup = route === opponent.loose ? 2 : route === opponent.guarded ? -1 : 0;
   const created = 2 + support.shapeBonus + support.fitBonus + matchup;
-  const conceded = 3 + Number(route === opponent.guarded) + Number(!!tuckIn && opponent.name === 'Overlapping Backs');
+  const openFlank = !!tuckIn && opponent.name === 'Overlapping Backs';
+  const conceded = 3 + Number(route === opponent.guarded) + Number(openFlank);
+  const pair = preparation && defensivePair(duty.slots, preparation);
   function half(period: number, own: number, against: number) {
-    function finish(side: string, chances: number) {
-      const rng = keyedRng('xi-cup/' + [cup.seed, index, period, side].join('/'));
-      return Array.from({ length: chances }, () => rng()).filter(roll => roll < 0.28).length;
+    const rolls = (side: string) => keyedRng('xi-cup/' + [cup.seed, index, period, side].join('/'));
+    const attack = rolls('for');
+    const defence = rolls('against');
+    const gf = Array.from({ length: own }, () => attack()).filter(roll => roll < 0.28).length;
+    const shots = { cutback: 0, through: 0 };
+    const covered: Threat = preparation === 'flank' ? 'cutback' : 'through';
+    const exposed: Threat = covered === 'cutback' ? 'through' : 'cutback';
+    let stopped = 0;
+    let ga = 0;
+    for (let i = 0; i < against; i++) {
+      // Draw every original roll so cutting out one pass never rerolls the next shot.
+      const goalRoll = defence() < 0.28;
+      const threat = openFlank && i === conceded - 1 ? 'cutback' : opponent.attacks[i % opponent.attacks.length];
+      if (pair && threat === covered && stopped < pair.limit) stopped++;
+      else { shots[threat]++; ga += Number(goalRoll); }
     }
-    return { own, against, gf: finish('for', own), ga: finish('against', against) };
+    let exposedGoal = false;
+    if (pair) {
+      shots[exposed]++;
+      exposedGoal = rolls('unmarked/' + exposed)() < 0.28;
+      ga += Number(exposedGoal);
+    }
+    return { own, against: shots.cutback + shots.through, gf, ga, shots, stopped, exposedGoal };
   }
   const first = half(1, created, conceded);
   const oppositionPush = Math.sign(first.gf - first.ga);
@@ -109,5 +148,5 @@ export function cupMatchReport(cup: TacticalCup, index: number, slots: FilledSlo
   const second = adjustment ? half(2, Math.max(1, created + risk + oppositionPush), Math.max(1, conceded + risk + oppositionPush)) : null;
   const gf = first.gf + (second?.gf ?? 0);
   const ga = first.ga + (second?.ga ?? 0);
-  return { opponent, support, matchup, tucked: tuckIn ? duty.left?.playerName : undefined, first, second, gf, ga, points: second ? (gf > ga ? 3 : gf === ga ? 1 : 0) : 0 };
+  return { opponent, support, matchup, pair, preparation: pair ? preparation : undefined, tucked: tuckIn ? duty.left?.playerName : undefined, first, second, gf, ga, points: second ? (gf > ga ? 3 : gf === ga ? 1 : 0) : 0 };
 }
