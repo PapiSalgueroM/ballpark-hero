@@ -6,6 +6,8 @@ The owner's ongoing instruction is to keep improving the most popular pages, esp
 
 ## December 2, 2026. Soccer Connections Lineup Links
 
+Published in PR #1182. The custom-domain build passed all nine Lineup Links browser profiles, including answer reveals, free retries, a Classic restore and an uninterrupted Unlimited run. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1182)
+
 Lineup Links applies NC-01 through NC-03 to Soccer Connections. Players can see four pairs of dated fixtures and must place each of the 16 starters once. A player can fit more than one clue. A group that fits a pair but prevents a complete solution gets a free retry. Each revealed pair opens the match records. Classic Daily and Unlimited retain their own puzzles and scoring. [Soccer Connections](https://douknowball.com/connections)
 
 ## December 2, 2026. Soccer Grid Starting XIs
