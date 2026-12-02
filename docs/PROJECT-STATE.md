@@ -1,3 +1,9 @@
+### December 2, 2026. Soccer Career academy invitations
+
+An eligible youth career can book a trial for a one-year offer or play a team showcase so an academy teammate gets the host's place. The showcase can add a passing point within the player's development limit. The two fictional teammates keep their identities and senior placements for two seasons. Their group records a reunion only when the save supports a shared club or a completed match between their clubs. The booking stores the offered club and both names. If the booked host disappears, graduation keeps the usual offers and explains the cancellation.
+
+In 100 paired simulation runs, 400 ordinary career states through the first senior season and 58,298 random draws matched the previous engine. Ninety-five intakes had eligible invitations across 68 hosts. All 95 trial takers received the promised offer. The matched showcases produced 95 same-club reunions and 12 opponent meetings in the first senior season. The controlled cases also cover a capped passing attribute, a disappeared host and old senior careers.
+
 ### December 2, 2026. NBA My Career rotation camp
 
 Rotation camp gives each of the five basketball positions four optional possessions before the regular season. Read the ball and players on the half court, pick a spot and commit. A player within four rating points of the incumbent can win the starting job with three good reads. Two leave the decision to the usual camp battle. One or fewer put the player on the bench. A larger gap follows the original rules. Camp records progress after each committed decision, and its result follows the player into the season review. Going straight to the season preserves the original simulation.

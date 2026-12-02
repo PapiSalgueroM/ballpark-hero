@@ -179,6 +179,7 @@ import { getCriticEvents, soccerCriticArticle, soccerCriticDisgraceArticle } fro
 import { getBootEvents } from "./soccerCareerBoot";
 /* Round 973: the academy focus. soccerCareerAcademy imports nothing from
    here, so this is a one way edge. */
+import { academyCohortPreview, bookedAcademyCohort, settleAcademyCohort, type AcademyCohortCancellation, type AcademyCohortChoice, type AcademyCohortPreview, type AcademyCohortReceipt } from './soccerCareerAcademyCohort';
 import { academyPlacementOf, academyReportReceipt, applyAcademyFocus, hasFirstTeamPlacement, PLACEMENT_SENIOR_GAMES, PLACEMENT_YOUTH_GAMES, type AcademyReportReceipt } from "./soccerCareerAcademy";
 /* Round 1047: the Season Centre's moments ledger. momentsSave imports
    nothing, so this is a one way edge too. */
@@ -225,6 +226,8 @@ export interface SeasonRecord {
   ratingPath?: [opening: number, early: number, middle: number, late: number, closing: number];
   rehabOverall?: [before: number, after: number];
   academyReport?: AcademyReportReceipt;
+  academyCohort?: AcademyCohortReceipt;
+  academyCohortCancellation?: AcademyCohortCancellation;
   academyPlacement?: { club: string; signedWith?: string };
   academySelectionPlaces?: number;
   extraCups?: CommunityShieldResult[];
@@ -1224,6 +1227,8 @@ export interface CareerState {
   prisonSeasons?: number;    // >0 = doing time. Season is skipped, stats rot, papers feast
   academyClubName?: string;  // parent club of the academy you came up at (no " Youth" suffix)
   academyPlacementBooked?: true;
+  academyCohortChoice?: AcademyCohortChoice;
+  academyCohortBooking?: AcademyCohortPreview;
 }
 
 /* ─── Moral Dilemma System ─── */
@@ -4529,26 +4534,26 @@ function generateSeasonStats(
 }
 
 /* ─── Wage by tier (euros per week) ─── */
-function wageForTier(tier: number, overall: number): number {
+function wageForTier(tier: number, overall: number, draw = rand): number {
   if (tier === 1) {
-    if (overall >= 95) return rand(380000, 550000);
-    if (overall >= 90) return rand(250000, 380000);
-    if (overall >= 85) return rand(150000, 250000);
-    if (overall >= 80) return rand(80000, 150000);
-    return rand(30000, 80000);
+    if (overall >= 95) return draw(380000, 550000);
+    if (overall >= 90) return draw(250000, 380000);
+    if (overall >= 85) return draw(150000, 250000);
+    if (overall >= 80) return draw(80000, 150000);
+    return draw(30000, 80000);
   }
   if (tier === 2) {
-    if (overall >= 85) return rand(70000, 120000);
-    if (overall >= 80) return rand(40000, 80000);
-    if (overall >= 75) return rand(20000, 50000);
-    return rand(8000, 20000);
+    if (overall >= 85) return draw(70000, 120000);
+    if (overall >= 80) return draw(40000, 80000);
+    if (overall >= 75) return draw(20000, 50000);
+    return draw(8000, 20000);
   }
   if (tier === 3) {
-    if (overall >= 75) return rand(10000, 25000);
-    return rand(5000, 15000);
+    if (overall >= 75) return draw(10000, 25000);
+    return draw(5000, 15000);
   }
   // Tier 4
-  return rand(500, 5000);
+  return draw(500, 5000);
 }
 
 export function formatWage(wage: number): string {
@@ -5254,6 +5259,10 @@ export function advanceYouthYear(prev: CareerState, clubs: ClubData[], inSeasonR
      natural growth draws and draws nothing itself, so every other stat is
      exactly what it would have been, and with no focus it writes nothing. */
   if (applyAcademyFocus(s, pot) > 0) s.overall = calcOverall(s, s.position);
+  const choice = prev.academyCohortChoice;
+  const cohort = choice === 'trial' || choice === 'showcase' ? academyCohortPreview(prev, clubs) : null;
+  const trainingGain = cohort && choice === 'showcase' && s.overall < pot && s.passing < 99 ? 1 : 0;
+  if (trainingGain) { s.passing += trainingGain; s.overall = calcOverall(s, s.position); }
   const lastYear = s.seasons[s.seasons.length - 1].year;
   const path = inSeasonRatings ? seasonRatingPath(prev, s, calcOverall(prev, s.position)) : undefined;
   const development = path ? seasonAverageOvr(path) - path[0] : 0;
@@ -5278,7 +5287,28 @@ export function advanceYouthYear(prev: CareerState, clubs: ClubData[], inSeasonR
     // Round 54: old saves predate academyClubName, so recover it from the
     // "<Club> Youth" naming convention on the fly.
     const academyName = s.academyClubName || (s.currentClub.endsWith(" Youth") ? s.currentClub.slice(0, -6) : undefined);
-    s.pendingOffers = generateContractOffers(adjustClubsForYear(clubs, lastYear + 1), s.overall, s.age, academyName);
+    const offerClubs = adjustClubsForYear(clubs, lastYear + 1);
+    s.pendingOffers = generateContractOffers(offerClubs, s.overall, s.age, academyName);
+    if (cohort && choice) {
+      const row = s.seasons[s.seasons.length - 1];
+      row.academyCohort = settleAcademyCohort(cohort, choice, row.year, trainingGain);
+      if (choice === 'trial') {
+        const host = offerClubs.find(club => club.name === cohort.trialClub)!;
+        const offered = s.pendingOffers.find(offer => offer.club.name === host.name);
+        if (offered) offered.contractYears = 1;
+        else {
+          const random = keyedRng(cohort.peers[0].id + '-trial-wage');
+          const wage = wageForTier(host.tier, s.overall, (low, high) => low + Math.floor(random() * (high - low + 1)));
+          s.pendingOffers.push({ club: host, contractYears: 1, wage, transferFee: 0 });
+        }
+      }
+    } else if (prev.phase === 'youth' && choice) {
+      const booked = bookedAcademyCohort(prev);
+      const row = s.seasons[s.seasons.length - 1];
+      if (booked) row.academyCohortCancellation = { year: row.year, trialClub: booked.trialClub, choice };
+    }
+    delete s.academyCohortChoice;
+    delete s.academyCohortBooking;
     if (prev.phase === "youth" && s.academyPlacementBooked === true) {
       const home = s.pendingOffers.find(offer => offer.isHomegrown);
       if (home) {

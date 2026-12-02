@@ -135,6 +135,7 @@ const SoccerOfferReview = lazy(() => import("@/components/soccer-career/SoccerOf
 import { buildSoccerOfferReview } from "@/lib/soccerOfferReview";
 import type { SignedNote } from "@/components/soccer-career/SignedSlip";
 import { AcademyFocusPicker, AcademyPlacementRecord, AcademyReportCard } from "@/components/soccer-career/AcademyReportCard";
+import { AcademyInvitations } from "@/components/soccer-career/AcademyInvitations";
 import { InternationalReturnCard } from "@/components/soccer-career/InternationalReturnCard";
 import { internationalReturnEligibility, makeInternationallyAvailable } from "@/lib/soccerInternationalReturn";
 import { savedAcademyReport, academyFocusOf, academyPlacementOf, hasFirstTeamPlacement, PLACEMENT_SENIOR_GAMES, PLACEMENT_YOUTH_GAMES, withAcademyFocus, withFirstTeamTraining, type AcademyFocus } from "@/lib/soccerCareerAcademy";
@@ -3768,6 +3769,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
           {career.phase === "contract_offer" && career.pendingOffers.length > 0 && (
             <div className="space-y-3">
               {academyReport && <AcademyReportCard report={academyReport} />}
+              <AcademyInvitations career={career} clubs={clubs} />
               <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-center">
                 <h3 className="text-lg font-black">📩 Contract Offers</h3>
                 <p className="text-xs text-muted-foreground mt-1">Choose a club to start your professional career</p>
@@ -4064,6 +4066,9 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
           )}
 
           {/* Round 973: one optional focus for the academy year about to be played. */}
+          {(career.phase === "youth" || career.phase === "playing" || career.phase === "retired") && (
+            <AcademyInvitations career={career} clubs={clubs} onCareer={onCareerPatch} />
+          )}
           {career.phase === "youth" && onAcademyFocus && (
             <AcademyFocusPicker position={career.position} focus={academyFocusOf(career)} onPick={onAcademyFocus} />
           )}

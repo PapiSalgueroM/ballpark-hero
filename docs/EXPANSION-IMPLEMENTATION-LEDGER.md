@@ -4,6 +4,10 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 2, 2026. Soccer Career academy invitations
+
+This first part of SC-02 gives two fictional academy teammates separate paths through the first two senior seasons. The trial or showcase changes a contract offer or a teammate's placement, and completed fixtures can bring their clubs together later. The existing academy focus and first-team training decisions remain available. Soccer Career led the November 25 through December 1 hourly Lovable figures with 10,399 of 47,998 page views. [Soccer Career](https://douknowball.com/soccer-career)
+
 ## December 2, 2026. NBA My Career rotation camp
 
 NBA My Career received 733 Lovable page views from November 25 through December 1. Players asked for clearer basketball matches. Rotation camp applies the positional decisions in SC-21, SC-22 and SC-23 to an existing basketball preseason contest. Four reads can change who starts and how many minutes the season simulation assigns. The five positions draw from eight offensive and defensive situations with 24 different coverages. Each possession has a court diagram and text controls. Skipping preserves the usual simulation. [NBA My Career](https://douknowball.com/nba-my-career)
