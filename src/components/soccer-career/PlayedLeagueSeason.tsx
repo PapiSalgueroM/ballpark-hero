@@ -1,7 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
-import type { PlayedLeagueGoalChoice, PlayedLeagueView } from '@/lib/soccerCareerPlayedLeague';
+import type { PlayedLeagueDefenseChoice, PlayedLeagueGoalChoice, PlayedLeagueView } from '@/lib/soccerCareerPlayedLeague';
+import { DefendTheBreak, DefenseReport } from './DefendTheBreak';
 
 const aims = ['left', 'centre', 'right'] as const;
 type Aim = typeof aims[number];
@@ -18,6 +19,7 @@ function LeagueHelp({ roundCount }: { roundCount: number }) {
       <div className="space-y-2 pb-3 text-muted-foreground">
         <p>Play {roundCount} simulated matchdays. Each matchday saves every club’s result. Fixtures and Table show what has happened so far. A win earns three points and a draw earns one.</p>
         <p>When you get a late chance, aim and take the shot or let the game play on. For example, if the keeper shades left at 1-1 and you score to win 2-1, your club takes three points from that match.</p>
+        <p>In goal or defense, read the carrier and the runner before committing. If your teammate follows the runner, stepping toward the carrier can shut down the shot. A stop keeps that goal off the scoreboard. Let it play takes the simulated result.</p>
       </div>
     </details>
   );
@@ -66,6 +68,14 @@ function Scoreboard({ fixture, label }: { fixture: Pick<Fixture, 'home' | 'away'
   );
 }
 
+function MomentScore({ club, moment }: { club: string; moment: Pick<Moment, 'round' | 'minute' | 'score' | 'home' | 'opponent'> }) {
+  const [ours, theirs] = moment.score;
+  const fixture = moment.home
+    ? { home: club, away: moment.opponent, homeGoals: ours, awayGoals: theirs }
+    : { home: moment.opponent, away: club, homeGoals: theirs, awayGoals: ours };
+  return <Scoreboard fixture={fixture} label={`Matchday ${moment.round} · ${moment.minute}′`} />;
+}
+
 function GoalDecision({ club, moment, disabled, onResolve }: {
   club: string;
   moment: Moment;
@@ -75,14 +85,10 @@ function GoalDecision({ club, moment, disabled, onResolve }: {
   const [aim, setAim] = useState<Aim | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
-  const [ours, theirs] = moment.score;
-  const fixture = moment.home
-    ? { home: club, away: moment.opponent, homeGoals: ours, awayGoals: theirs }
-    : { home: moment.opponent, away: club, homeGoals: theirs, awayGoals: ours };
   return (
     <div data-played-league-decision={moment.id} className="space-y-3">
       <h3 ref={heading} tabIndex={-1} className="text-lg font-black outline-none">Your chance to score</h3>
-      <Scoreboard fixture={fixture} label={`Matchday ${moment.round} · ${moment.minute}′`} />
+      <MomentScore club={club} moment={moment} />
       <div aria-hidden="true" className="grid h-20 grid-cols-3 overflow-hidden rounded-t-xl border-x-4 border-t-4 border-white bg-emerald-950 shadow-inner">
         {aims.map(lane => (
           <div className={`flex items-end justify-center border-r border-white/20 p-2 last:border-r-0 ${aim === lane ? 'bg-emerald-400/25' : ''}`} key={lane}>
@@ -134,6 +140,7 @@ function Fixtures({ view }: { view: PlayedLeagueView }) {
         <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Your match report</summary>
         <div className="space-y-2 pb-3">
           <p>{played.appearance ? `${played.appearance.offAt - played.appearance.onAt} minutes played` : 'You did not make an appearance.'}</p>
+          {played.defense && <DefenseReport receipt={played.defense} />}
           {played.goals && played.goals.length > 0 ? <ol className="space-y-1" aria-label="Goals">
             {played.goals.map((goal, index) => <li key={index}>
               <span className="mr-2 tabular-nums text-muted-foreground">{goal.minute}′</span>
@@ -199,13 +206,14 @@ function Table({ view }: { view: PlayedLeagueView }) {
   );
 }
 
-export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance, onNextDecision, onResolve, onTiebreak, onFinish, onBack }: {
+export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance, onNextDecision, onResolve, onDefend, onTiebreak, onFinish, onBack }: {
   view: PlayedLeagueView;
   disabled: boolean;
   readOnly?: boolean;
   onAdvance?: () => void;
   onNextDecision?: () => void;
   onResolve?: (id: string, choice: PlayedLeagueGoalChoice) => void;
+  onDefend?: (id: string, choice: PlayedLeagueDefenseChoice) => void;
   onTiebreak?: (id: string) => void;
   onFinish?: () => void;
   onBack?: () => void;
@@ -221,14 +229,15 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
   const latest = view.rounds.find(round => round.round === view.roundsPlayed)?.matches.find(match => match.home === view.club || match.away === view.club);
   const myStanding = view.table.find(row => row.club === view.club);
   const goal = view.pending;
+  const defense = view.defensePending;
   const tiebreak = view.tiebreak;
   const receipt = view.receipt;
   const canPlayToDecision = !readOnly && view.state === 'playing' && Boolean(onNextDecision);
   useLayoutEffect(() => {
-    if (previous.current === null && view.state !== 'goal') heading.current?.focus({ preventScroll: true });
+    if (previous.current === null && view.state !== 'goal' && view.state !== 'defense') heading.current?.focus({ preventScroll: true });
     if (previous.current === 'playing' && (view.state === 'tiebreak' || view.state === 'finished')) {
       stopHeading.current?.focus({ preventScroll: true });
-    } else if ((previous.current === 'goal' || previous.current === 'tiebreak') && previous.current !== view.state) {
+    } else if ((previous.current === 'goal' || previous.current === 'defense' || previous.current === 'tiebreak') && previous.current !== view.state) {
       result.current?.focus({ preventScroll: true });
     }
     previous.current = view.state;
@@ -253,13 +262,18 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
         {screen === 'Table' && <Table view={view} />}
         {screen === 'Matchday' && (
           <>
-            {goal && !readOnly ? (
+            {defense && !readOnly ? (
+              <DefendTheBreak key={defense.id} moment={defense} disabled={disabled} onResolve={onDefend}>
+                <MomentScore club={view.club} moment={defense} />
+              </DefendTheBreak>
+            ) : goal && !readOnly ? (
               <GoalDecision key={goal.id} club={view.club} moment={goal} disabled={disabled} onResolve={onResolve} />
             ) : (
               <>
                 {latest && <div ref={result} tabIndex={-1} role="group" aria-label={`${latest.home} ${latest.homeGoals}-${latest.awayGoals} ${latest.away} at full time`} className="outline-none" data-played-league-result="">
                   <Scoreboard fixture={latest} label={`Full time · Matchday ${latest.round}`} />
                 </div>}
+                {latest?.defense && <div aria-live="polite"><DefenseReport receipt={latest.defense} /></div>}
                 {receipt && <p aria-live="polite" className="text-sm" data-played-league-receipt="">
                   {receipt.outcome === 'goal' ? `You scored on matchday ${receipt.round}.` : receipt.outcome === 'saved' ? `The keeper saved your shot on matchday ${receipt.round}.` : `You let the chance play out on matchday ${receipt.round}.`}
                 </p>}
@@ -281,7 +295,7 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
                         data-played-league-next-decision="" aria-describedby={nextDecisionDescription} onClick={onNextDecision}>Play to next decision</Button>}
                     </div>}
                   </div>
-                  {canPlayToDecision && <p id={nextDecisionDescription} className="text-xs text-muted-foreground">Simulates and saves each matchday. Stops for a late chance, a playoff that affects the final table, or the end of the season.</p>}
+                  {canPlayToDecision && <p id={nextDecisionDescription} className="text-xs text-muted-foreground">Simulates and saves each matchday. Stops for a late chance, a break to defend, a playoff that affects the final table, or the end of the season.</p>}
                 </div>}
                 {view.state === 'finished' && !readOnly && <div className="space-y-2">
                   <h3 ref={stopHeading} tabIndex={-1} className="text-sm font-bold outline-none">League season complete</h3>

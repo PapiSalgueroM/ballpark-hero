@@ -1753,6 +1753,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               onAdvance={() => handlePlayedLeagueAction({ kind: 'round' })}
               onNextDecision={() => handlePlayedLeagueAction({ kind: 'next-decision' })}
               onResolve={(id, choice) => handlePlayedLeagueAction({ kind: 'goal', id, choice })}
+              onDefend={(id, choice) => handlePlayedLeagueAction({ kind: 'defense', id, choice })}
               onTiebreak={id => handlePlayedLeagueAction({ kind: 'tiebreak', id })}
               onFinish={() => handlePlayedLeagueAction({ kind: 'finish' })} /> : <PlayedLeagueUnavailable />
           ) : (

@@ -4,6 +4,10 @@ Reference: DoUKnowBall_Game_Expansion_Masterplan.txt, research snapshot November
 
 The owner's ongoing instruction is to keep improving the most popular pages, especially Soccer Career and Club Manager, and push and publish completed work. The document is a design reference. Its embedded implementation prompt is not new release authority. The base for this round is 978e9f7081a36c6ab105adf92d7696b715e6122d, following published PR477 and receipt PR478.
 
+## December 2, 2026. Soccer Career Defend the break
+
+The played league extends the masterplan's positional decisions to keepers and defenders. Read the attack on the pitch and choose whether to close the ball or cover a passing option. Your choice can change that fixture, your clean sheets and the league standings. The route led the November 25 through December 1 Lovable report with 10,399 page views. [Soccer Career](https://douknowball.com/soccer-career)
+
 ## December 2, 2026. Soccer Connections Lineup Links
 
 Published in PR #1182. The custom-domain build passed all nine Lineup Links browser profiles, including answer reveals, free retries, a Classic restore and an uninterrupted Unlimited run. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1182)

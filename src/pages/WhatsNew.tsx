@@ -27,6 +27,7 @@ const WhatsNew = () => {
         <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">December 2, 2026</h2>
           <ul className="list-disc pl-5 space-y-2">
+            <li>Defend the break in <Link to="/soccer-career" className="text-primary hover:underline">Soccer Career</Link>. Start a played league season as a keeper or defender, read the runner and decide who to cover. A stop can save a point or win the match.</li>
             <li>Play Lineup Links in <Link to="/connections" className="text-primary hover:underline">Soccer Connections</Link>. Each clue gives you two matches. Find four players who started both, then open the lineups to check your answer.</li>
             <li>Try Starting XIs in <Link to="/soccer-grid" className="text-primary hover:underline">Soccer Grid</Link>. Find nine players who match a team and two clues from our lineup archive. Classic has its own board, timer and progress.</li>
             <li>Try Draft Windows in <Link to="/college-grid" className="text-primary hover:underline">College Grid</Link>. Match a school, a position and an NFL draft-pick range in every square. You get nine guesses, and Classic and Scouting Challenge keep their own progress.</li>
