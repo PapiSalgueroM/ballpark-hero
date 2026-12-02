@@ -117,10 +117,12 @@ interface Stint {
   first_year: number; last_year: number; debut_year: number | null; debut_age: number | null;
 }
 
-interface Criterion { kind: "club" | "league" | "position" | "nationality" | "wc_winner" | "honour"; value: string }
+interface Criterion { kind: "club" | "league" | "position" | "nationality" | "wc_winner" | "honour" | "manager"; value: string }
 
 function parseCriterion(label: string): Criterion {
   const l = label.trim();
+  const manager = l.match(/^played under\s+(.+)$/i);
+  if (manager) return { kind: "manager", value: manager[1] };
   const club = l.match(/^played for\s+(.+)$/i);
   if (club) return { kind: "club", value: club[1] };
   const league = l.match(/^played in\s+(.+)$/i);
@@ -137,6 +139,13 @@ function parseCriterion(label: string): Criterion {
   }
   return { kind: "nationality", value: l };
 }
+
+// Exact senior appearances and nationalities are sourced in docs/audits/soccer-grid-managers-2026-12-02.md.
+const reviewedManagerPairs = [
+  { player: "Phil Foden", manager: "Pep Guardiola", nationality: "English" },
+  { player: "Jude Bellingham", manager: "Carlo Ancelotti", nationality: "English" },
+  { player: "Antoine Griezmann", manager: "Diego Simeone", nationality: "French" },
+];
 
 function positionBucket(pos: string | null): string | null {
   const p = norm(pos ?? "");
@@ -650,9 +659,21 @@ serve(async (req) => {
 
   // The old cache and model share a name-level key. Neither can prove that
   // two facts under an audited nickname belong to the same player.
-  const namesake = verifyNamesake(sanitized.player, parseCriterion(sanitized.row), parseCriterion(sanitized.col));
+  const rowCrit = parseCriterion(sanitized.row);
+  const colCrit = parseCriterion(sanitized.col);
+  const namesake = verifyNamesake(sanitized.player, rowCrit, colCrit);
   if (namesake) return json(namesake);
 
+  const manager = rowCrit.kind === "manager" ? rowCrit : colCrit.kind === "manager" ? colCrit : null;
+  if (manager) {
+    const other = manager === rowCrit ? colCrit : rowCrit;
+    const reviewed = other.kind === "nationality" && reviewedManagerPairs.find(pair =>
+      norm(pair.player) === norm(sanitized.player) && norm(pair.manager) === norm(manager.value)
+      && norm(pair.nationality) === norm(other.value));
+    if (reviewed) return json({ valid: true, reason: "Verified from match records.", fullName: reviewed.player });
+  }
+  // Earlier manager labels were judged as countries. Recompute only those pairs.
+  const cacheGame = manager ? "soccer-grid-manager-v1" : CACHE_GAME;
   const cacheKey = cacheKeyOf(sanitized.player, sanitized.row, sanitized.col);
   /* ROUND 703: a stored YES answers at once. A stored NO is HELD until the
      records pass below has had its say, and is returned only when the records
@@ -662,7 +683,7 @@ serve(async (req) => {
   let cachedRefusal: Record<string, unknown> | null = null;
   try {
     const { data: hit } = await sb.from("ai_validation_cache").select("verdict")
-      .eq("game", CACHE_GAME).eq("cache_key", cacheKey).maybeSingle();
+      .eq("game", cacheGame).eq("cache_key", cacheKey).maybeSingle();
     /* ROUND 707: A REFUSAL THIS FUNCTION'S OWN RECORDS PASS WROTE IS WORKED OUT
        AGAIN, NOT SERVED. It is deterministic and cheap to redo, and serving it
        is how a data fix never reaches the player: Round 489 had to delete seven
@@ -705,8 +726,6 @@ serve(async (req) => {
       if (names.size === 1) stints = (bySurname ?? []) as Stint[];
     }
 
-    const rowCrit = parseCriterion(sanitized.row);
-    const colCrit = parseCriterion(sanitized.col);
 
     const debutYear = stints.length ? (stints[0].debut_year ?? Math.min(...stints.map((s) => s.first_year))) : 0;
     const debutAge = stints.length ? stints[0].debut_age : null;
@@ -736,6 +755,12 @@ serve(async (req) => {
 
     let rowV = evaluate(rowCrit, stints, careerComplete, overlayClubs);
     let colV = evaluate(colCrit, stints, careerComplete, overlayClubs);
+    // A companion label such as "African" cannot be disproved by comparing it
+    // with a single country. Only known nationality labels can settle that half.
+    if (manager) {
+      if (rowCrit.kind === "nationality" && !Object.hasOwn(DEMONYM, norm(rowCrit.value))) rowV = "unknown";
+      if (colCrit.kind === "nationality" && !Object.hasOwn(DEMONYM, norm(colCrit.value))) colV = "unknown";
+    }
     let properName = stints.length ? stints[0].player_name : (overlayClubs.length ? TRANSFER_OVERLAY_2026[overlayKey].name : null);
 
     // v12: deterministic World Cup winner resolution, independent of stints.
@@ -764,14 +789,14 @@ serve(async (req) => {
 
     if (rowV === true && colV === true) {
       const verdict = { valid: true, reason: "Verified from career records.", fullName: properName };
-      try { await sb.from("ai_validation_cache").upsert({ game: CACHE_GAME, cache_key: cacheKey, verdict }); } catch { /* non-fatal */ }
+      try { await sb.from("ai_validation_cache").upsert({ game: cacheGame, cache_key: cacheKey, verdict }); } catch { /* non-fatal */ }
       return json(verdict);
     }
     if (rowV === false || colV === false) {
       const which = rowV === false ? sanitized.row : sanitized.col;
       const shown = properName ?? sanitized.player;
       const verdict = { valid: false, reason: recordsRefusalReason(shown, which), fullName: properName };
-      try { await sb.from("ai_validation_cache").upsert({ game: CACHE_GAME, cache_key: cacheKey, verdict }); } catch { /* non-fatal */ }
+      try { await sb.from("ai_validation_cache").upsert({ game: cacheGame, cache_key: cacheKey, verdict }); } catch { /* non-fatal */ }
       return json(verdict);
     }
     const byOverlay = (c: Criterion) => c.kind === "club" && overlayClubs.some((o) => clubMatches(o, c.value));
@@ -844,6 +869,9 @@ serve(async (req) => {
     const m = content.match(/\{[\s\S]*\}/);
     if (!m) { console.log(`ai no verdict: status ${resp.status} body ${content.slice(0, 160)}`); return unverified(); }
     const result = JSON.parse(m[0]);
+    // The partial stint records cannot disprove a coach relationship. A model
+    // refusal or an unnamed answer leaves the guess available for another try.
+    if (manager && (result.valid !== true || typeof result.fullName !== "string")) return unverified();
     /* Round 407: the prompt asks the model to be lenient with spelling, and
        a probe with a nonsense name came back valid with a real player's
        name attached. A verdict only counts when the name the model settled
@@ -851,6 +879,7 @@ serve(async (req) => {
        is a miss, never a match handed to a stranger. */
     const guessTokens = norm(sanitized.player).split(" ").filter((t) => t.length > 2);
     const nameTokens = norm(String(result.fullName || "")).split(" ").filter((t) => t.length > 2);
+    if (manager && (!guessTokens.length || !guessTokens.every(token => nameTokens.includes(token)))) return unverified();
     const sameName = nameTokens.length === 0 || nameTokens.some((t) => guessTokens.includes(t));
     /* ROUND 501: A NAME WE COULD NOT AGREE ON IS NOT A DEFINITE NO, AND IT MUST
        NOT BE REMEMBERED AS ONE.
@@ -869,7 +898,7 @@ serve(async (req) => {
       return json({ valid: false, unverified: true, reason: "That name did not match a player we could verify.", fullName: null });
     }
     const verdict = { valid: !!result.valid, reason: result.reason || null, fullName: result.fullName || null };
-    try { await sb.from("ai_validation_cache").upsert({ game: CACHE_GAME, cache_key: cacheKey, verdict }); } catch { /* non-fatal */ }
+    try { await sb.from("ai_validation_cache").upsert({ game: cacheGame, cache_key: cacheKey, verdict }); } catch { /* non-fatal */ }
     return json(verdict);
   } catch (err) {
     console.log(`ai threw: ${String(err).slice(0, 160)}`);
