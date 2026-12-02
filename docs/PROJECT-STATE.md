@@ -19,6 +19,18 @@ NHL My Career has a three-shift audition in Plan your season, under Tactical app
 
 The new sim compares complete ordinary careers, season lines and random draw counts with the pre-feature engine across 80 cases. Another 128 paired seasons cover actual games lost to injury, modern and short slates, fourth-line and starting roles, both season coverages and the cost in scoring. It checks the stint after a trade, both incumbent contract paths, signing, historical saves and malformed receipts. Run `node scripts/simNhlPenaltyKill.mjs`. The ice, role and pay controls each remove a real consequence and must fail independently.
 
+### December 2, 2026. Connect 4 checker retries
+
+NBA, NFL, NHL and MLB Connect 4 keep the player name, selected column and turn when the answer checker is unavailable. A successful verified mismatch still explains which attribute failed. A successful match uses the returned player name and places one disc. The client handles a rate limit, unavailable service, network failure, incomplete JSON and an unverified answer as retries.
+
+The original hooks failed 32 of 48 outage and malformed-response cases. All 48 passed after the fix, including a subsequent accepted move for every case. Page tests verified four auto-complete retries and the three sports that allow a typed name. The deployed validator sources matched the repository across all four sports. No backend deployment is required.
+
+An older Soccer Connect 4 test issued 147 cache-only requests before it was stopped. The audit showed 20 HTTP 200 and 127 HTTP 429, zero new validation cache rows and no API cache mutations. The default harness now requires explicit opt-in for the deployed validator section and limits that section to 20 requests, stopping on a failed response. The guarded default run completed all four read-only checks using 80 catalog GETs and zero validator calls.
+
+### December 2, 2026. Cookie controls in first-play idle guides
+
+Hall of Champions, Idle Arena and Stadium Tycoon had initial rule overlays that could cover the pending cookie controls at narrow widths. They now use the same cookie panel inside their rules. Closing leaves the pending choice available on the page. Reopening returns the same choices to the guide until the visitor decides. The existing game saves, first-visit rules and dismiss buttons still drive these journeys.
+
 ### December 2, 2026. Dart Draft keyboard aim
 
 The aim button takes focus when a player chooses a position. Space or Enter locks each axis, then focus moves to the landing result. The page leaves Space available for scrolling or other controls outside the aim. The sweeping line now folds back onto the board after long frames, including when a browser pauses animation in another tab.
