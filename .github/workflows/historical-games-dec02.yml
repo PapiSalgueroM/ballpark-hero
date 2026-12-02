@@ -55,7 +55,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sudo --preserve-env unshare --net -- bash -c 'ip link set lo up; exec sudo --preserve-env -u runner bash -s' <<'SUITE'
+          sudo unshare --net -- bash -c 'ip link set lo up; exec sudo -H -u runner env "$@" bash -s' _ \
+            "PATH=$PATH" "RUNNER_TEMP=$RUNNER_TEMP" "PART=$PART" "FREE_KICK_FONT_CACHE=$FREE_KICK_FONT_CACHE" \
+            "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" SIM_NETWORK=offline SIM_FULL_OUTPUT=1 CI=true TZ=UTC <<'SUITE'
           set -euo pipefail
           failed=0
           completed=0
