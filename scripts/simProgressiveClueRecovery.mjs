@@ -39,7 +39,10 @@ try {
     assert.equal(test.status, fails ? 'failed' : 'passed', test.fullName);
   }
   console.log('simProgressiveClueRecovery', which ?? 'real game', data.numPassedTests + ' passed, ' + data.numFailedTests + ' expected failures');
-  console.log('Checked eight hint and saved-progress outcomes and four first-visit consent cases across Tennis and NASCAR.');
+  for (const suite of data.testResults) {
+    const actualPasses = suite.assertionResults.filter(test => test.status === 'passed').length;
+    console.log(`${path.basename(suite.name)}: ${actualPasses} passed out of ${suite.assertionResults.length}.`);
+  }
 } finally {
   await rm(folder, { recursive: true, force: true });
 }
