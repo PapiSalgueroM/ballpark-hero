@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { useCollegeGrid } from '@/hooks/useCollegeGrid';
+import { useCollegeGrid, type CollegeGridMode } from '@/hooks/useCollegeGrid';
 import { GridBoard } from '@/components/football-grid/GridBoard';
+import gridStyles from '@/components/football-grid/GridBoard.module.css';
 import { CollegeGridSearch } from '@/components/college-grid/CollegeGridSearch';
 import { CollegeGridHowToPlay } from '@/components/college-grid/CollegeGridHowToPlay';
 import { CollegeGridScouting } from '@/components/college-grid/CollegeGridScouting';
@@ -14,10 +15,22 @@ import ReportQuestion from '@/components/game/ReportQuestion';
 import PageSeo from '@/components/seo/PageSeo';
 import GameSeoContent from '@/components/seo/GameSeoContent';
 import { HelpCircle, Trophy } from 'lucide-react';
+import { getTodayET } from '@/lib/dateUtils';
+import { SCOUT_KEY } from '@/lib/collegeGridScouting';
+import { safeLocalStorage, safeSetItem } from '@/lib/safeStorage';
 
 const RULES_SEEN_KEY = 'cg-rules-seen-611';
+const MODE_KEY = 'college-grid-mode';
 
-const CollegeGrid = () => {
+function initialMode(): CollegeGridMode {
+  const preferred = safeLocalStorage.getItem(MODE_KEY);
+  if (preferred === 'classic' || preferred === 'draft') return preferred;
+  if (safeLocalStorage.getItem(`college-grid-daily-${getTodayET()}`) || safeLocalStorage.getItem(SCOUT_KEY)) return 'classic';
+  return 'draft';
+}
+
+function CollegeGridGame({ mode, onMode }: { mode: CollegeGridMode; onMode: (mode: CollegeGridMode) => void }) {
+  const draft = mode === 'draft';
   const {
     puzzle,
     cells,
@@ -33,45 +46,47 @@ const CollegeGrid = () => {
     dataError,
     missedExamples,
     gridData, loadKey,
-  } = useCollegeGrid();
+  } = useCollegeGrid(mode);
 
   const [showRules, setShowRules] = useState(false);
 
-  /* Round 611 rewrote the rules (the columns and what costs a guess), so the
-     seen flag is new and every player gets the new rules once. */
   useEffect(() => {
-    try {
-      if (!localStorage.getItem(RULES_SEEN_KEY)) {
-        setShowRules(true);
-        localStorage.setItem(RULES_SEEN_KEY, '1');
-      }
-    } catch {
+    const rulesKey = draft ? 'cg-draft-windows-rules-seen' : RULES_SEEN_KEY;
+    if (!safeLocalStorage.getItem(rulesKey)) {
       setShowRules(true);
+      safeSetItem(rulesKey, '1');
     }
-  }, []);
+  }, [draft]);
 
   return (
     <>
       <PageSeo
         title="College Football Grid Game - Daily CFB Grid | DoUKnowBall"
-        description="The college football grid game. Name players who attended each school and match NFL criteria. Free daily CFB puzzle."
+        description="Play the daily free College Football Grid. Draft Windows asks for a college, position and NFL draft-pick range in every square."
         path="/college-grid"
       />
       <GameShell
         width="narrow"
         emoji="🏈"
         title="COLLEGE FOOTBALL GRID"
-        subtitle="Fill the 3×3 grid with college football players matching both criteria. Daily challenge!"
+        subtitle={draft ? 'Find nine players who match the school, position and draft-pick range.' : 'Fill the 3×3 grid with college football players matching the row and column.'}
+        help="none"
         headerExtra={
           <>
+            <div className="mx-auto mt-3 grid max-w-xs grid-cols-2 gap-1 rounded-xl border border-border bg-muted/40 p-1" role="group" aria-label="College Football Grid mode">
+              <button type="button" aria-pressed={draft} disabled={validating} onClick={() => onMode('draft')}
+                className="min-h-11 rounded-lg px-3 text-sm font-bold text-muted-foreground hover:text-foreground aria-pressed:bg-[#19453e] aria-pressed:text-[#d4fcec]">Draft Windows</button>
+              <button type="button" aria-pressed={!draft} disabled={validating} onClick={() => onMode('classic')}
+                className="min-h-11 rounded-lg px-3 text-sm font-bold text-muted-foreground hover:text-foreground aria-pressed:bg-[#362735] aria-pressed:text-[#ffe7ab]">Classic</button>
+            </div>
             <button
               onClick={() => setShowRules(true)}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs text-muted-foreground hover:text-[hsl(var(--cg-green))] transition-colors"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground transition-colors"
               aria-label="How to play"
             >
               <HelpCircle className="w-4 h-4" /> How to play
             </button>
-            <div className="flex items-center justify-center gap-4 mt-3 text-sm">
+            <div className="flex items-center justify-center gap-4 text-sm" aria-live="polite">
               <span className="text-muted-foreground">
                 Correct: <span className="font-semibold text-correct">{correctCount}</span>/9
               </span>
@@ -83,9 +98,10 @@ const CollegeGrid = () => {
         }
       >
         {dataError ? (
-          <p className="text-center text-sm text-muted-foreground py-10">
-            The player records could not load. Refresh the page to try again.
-          </p>
+          <div className="space-y-3 py-8 text-center text-sm text-muted-foreground" role="status">
+            <p>We couldn't verify every square in today's Draft Windows board.</p>
+            <button type="button" onClick={() => onMode('classic')} className="min-h-11 rounded-lg border border-border px-4 font-semibold text-foreground">Play Classic</button>
+          </div>
         ) : isLoading ? (
           <GridBoardSkeleton variant="square" />
         ) : (
@@ -95,16 +111,30 @@ const CollegeGrid = () => {
               cells={cells}
               activeCell={activeCell}
               onCellClick={setActiveCell}
+              variant={draft ? 'college-draft' : undefined}
               accentVar="--cg-green"
               headerBgVar="--cg-header"
             />
 
             {activeCell !== null && gameStatus === 'playing' && (
-              <div className="mt-6">
-                <p className="text-center text-xs text-muted-foreground mb-2">
-                  Find a player who: <span className="text-[hsl(var(--cg-green))] font-semibold">{puzzle.rows[Math.floor(activeCell / 3)].label}</span>{' '}
-                  + <span className="text-[hsl(var(--cg-green))] font-semibold">{puzzle.cols[activeCell % 3].label}</span>
-                </p>
+              <div
+                className={draft ? `mt-6 ${gridStyles.draftAnswer}` : 'mt-6'}
+                role={draft ? 'region' : undefined}
+                aria-labelledby={draft ? 'college-draft-answer-clue' : undefined}
+              >
+                {draft ? (
+                  <p id="college-draft-answer-clue" className="mb-2 text-center text-sm leading-snug" aria-live="polite">
+                    <span className="block text-xs">Find a player matching</span>
+                    <strong>{puzzle.rows[Math.floor(activeCell / 3)].label}</strong>
+                    {' and '}
+                    <strong>{puzzle.cols[activeCell % 3].label.replace(' + ', ' and ')}</strong>
+                  </p>
+                ) : (
+                  <p className="text-center text-xs text-muted-foreground mb-2">
+                    Find a player who: <span className="text-[hsl(var(--cg-green))] font-semibold">{puzzle.rows[Math.floor(activeCell / 3)].label}</span>{' '}
+                    + <span className="text-[hsl(var(--cg-green))] font-semibold">{puzzle.cols[activeCell % 3].label}</span>
+                  </p>
+                )}
                 <CollegeGridSearch onSelect={submitGuess} disabled={validating} />
               </div>
             )}
@@ -127,7 +157,7 @@ const CollegeGrid = () => {
                   emojiGrid={gridCellsToEmoji(cells)}
                   share={{
                     score: rarityScore !== null ? `a Rarity Score of ${rarityScore}% (${correctCount}/9)` : `${correctCount}/9 cells`,
-                    gameName: 'College Football Grid',
+                    gameName: draft ? 'College Grid Draft Windows' : 'College Football Grid',
                     gamePath: '/college-grid',
                   }}
                   playNext={<p className="text-sm text-muted-foreground">Come back tomorrow for a new puzzle!</p>}
@@ -160,19 +190,19 @@ const CollegeGrid = () => {
           </>
         )}
 
-        {!isLoading && <CollegeGridScouting puzzle={puzzle} data={gridData} loadKey={loadKey} />}
+        {!draft && !isLoading && <CollegeGridScouting puzzle={puzzle} data={gridData} loadKey={loadKey} />}
 
         <GameSeoContent
           reportControl={<ReportQuestion gameType="college-grid" gameContext={{ puzzleId: puzzle.id }} />}
           pageHasOwnH1
           title="College Football Grid | DoUKnowBall"
-          description="A daily 3×3 grid puzzle where each cell needs a college football player who fits both the row and the column: a school, plus a position, the Heisman or a draft pick."
+          description="Two daily college football grids. Draft Windows asks for a school, a position and an NFL draft-pick range. Classic has its own puzzle and Scouting Challenge."
           howToPlay={[
-            'Each cell needs a player who fits both the row and the column',
-            'Rows are schools. Columns are positions, Heisman Winner, or draft picks like First Round Pick and Top 10 Pick',
-            'A guess only costs a turn when the records say no. If they cannot settle it, it is free',
+            'In Draft Windows, match the school, career position and best recorded NFL draft pick. Both ends of the displayed pick range count.',
+            'Classic columns ask for positions, Heisman winners or draft picks like First Round Pick and Top 10 Pick.',
+            'A verified pick costs one guess. If the records cannot settle it, it is free.',
             'Correct answers show a rarity percentage. Rarer picks earn a better overall score',
-            'New grid at midnight, same challenge for everyone. 15 guesses to fill it, and each player goes on the board once.',
+            'Each mode gets a fresh board at midnight Eastern. Draft Windows has nine guesses, and Classic has 15. Use each player once.',
           ]}
           examples={[
             "Alabama + Heisman Winner = Derrick Henry, DeVonta Smith",
@@ -194,9 +224,18 @@ const CollegeGrid = () => {
         <GameNav />
       </GameShell>
 
-      <CollegeGridHowToPlay open={showRules} onOpenChange={setShowRules} />
+      <CollegeGridHowToPlay open={showRules} onOpenChange={setShowRules} draft={draft} />
     </>
   );
+}
+
+const CollegeGrid = () => {
+  const [mode, setMode] = useState(initialMode);
+  const chooseMode = (next: CollegeGridMode) => {
+    setMode(next);
+    safeSetItem(MODE_KEY, next);
+  };
+  return <CollegeGridGame key={mode} mode={mode} onMode={chooseMode} />;
 };
 
 export default CollegeGrid;

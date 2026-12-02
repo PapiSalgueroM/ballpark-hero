@@ -9,7 +9,7 @@
 
    WHAT THIS HOLDS:
      1. JUDGED IN MEMORY. src/hooks/useCollegeGrid.ts imports @/lib/collegeGrid,
-        calls judgeCollegeCell and fetchCollegeGridData, and carries no
+        calls the local judge for each mode and fetchCollegeGridData, and carries no
         functions.invoke(, no exhausted and no checkingDown. The page carries
         no checkingDown either. Round 1105: the key comes through the static
         door. The hook calls fetchCollegeGridData(COLLEGE_KEY_URLS), the lib's
@@ -43,19 +43,18 @@
         board id, every addDailyGuess call passes it, and a restored log with
         a different id is compared, cleared with reset(), held off the screen
         while it clears, and cannot be played on.
-     6. RETURNING PLAYERS SEE THE REWRITTEN RULES ONCE. The page marks its
-        rules dialog seen under RULES_SEEN_KEY, which is not 'cg-rules-seen'
+     6. RETURNING PLAYERS SEE THE REWRITTEN RULES ONCE. The page marks the
+        Classic rules seen under RULES_SEEN_KEY, which is not 'cg-rules-seen'
         (the flag players already hold from the pre-611 rules), and reads
-        and writes it inside a try.
+        and writes both modes' separate flags through safe storage.
      7. THE HEISMAN UNKNOWN TOAST ONLY SAYS WHAT IS TRUE. The sentence the hook
         prints when Heisman Winner cannot be settled is read out of the hook,
         and its claim is tested on every player in the key the toast can show
         for (heismanOpen). A winner's surname at one of his schools opens the
         label too, so "shares his name" is false for DaShaun White.
-     8. THE BOARD DOES NOT WAIT FOR THE KEY (Round 1105). The hook's
-        const isLoading statement names dailyLoading and staleLog and neither
-        gridData nor keyReady. The nine labels are in the bundle, so holding
-        the board for the key buys nothing.
+     8. KEY READINESS BY MODE. Classic opens immediately once daily progress
+        is ready (Round 1105). Draft Windows waits for its verified key. A key
+        error releases the loader so the page can show its fallback.
 
    NEGATIVE CONTROLS. Every one runs on EVERY invocation, in memory, and each
    refuses to run unless its target text appears exactly once:
@@ -72,7 +71,8 @@
      noboardid      removes the board id comparison from the hook                    section 5
      oldseenkey     sets the rules flag back to 'cg-rules-seen'                      section 6
      heismanname    sets the Heisman sentence back to "shares his name"              section 7
-     gateboard      plants || !gridData on the isLoading line                        section 8
+     gateboard      makes Classic wait for gridData                                   section 8
+     unverifieddraft removes the Draft Windows key gate                               section 8
    SIM_CGPAGE_CONTROL=<name> runs just that control and exits 0 only if it fired.
 
    Run: node scripts/simCollegeGridPage.mjs
@@ -93,7 +93,7 @@ const GUIDE = 'src/data/gameContent/college.ts';
 const LIB = 'src/lib/collegeGrid.ts';
 const ENGINE = 'src/lib/gridEngine.ts';
 
-const CONTROLS = { invoke: 1, pagedread: 1, chargeunknown: 2, notfound: 2, duplicate: 2, acceptmissing: 2, typedlist: 3, remotesearch: 3, copy: 4, undealt: 4, noboardid: 5, oldseenkey: 6, heismanname: 7, gateboard: 8 };
+const CONTROLS = { invoke: 1, pagedread: 1, chargeunknown: 2, notfound: 2, duplicate: 2, acceptmissing: 2, typedlist: 3, remotesearch: 3, copy: 4, undealt: 4, noboardid: 5, oldseenkey: 6, heismanname: 7, gateboard: 8, unverifieddraft: 8 };
 const ONLY = process.env.SIM_CGPAGE_CONTROL || '';
 if (ONLY && !CONTROLS[ONLY]) {
   console.error(`SIM_CGPAGE_CONTROL=${ONLY} is not a control this harness knows (${Object.keys(CONTROLS).join(', ')})`);
@@ -152,7 +152,7 @@ if (!source.guide) abort(`${GUIDE} has no '/college-grid' entry; NOTHING WAS CHE
 function sectionOne(hook, page, lib, engine) {
   const out = [];
   if (!/from '@\/lib\/collegeGrid'/.test(hook)) out.push('the hook does not import @/lib/collegeGrid');
-  if (!/judgeCollegeCell\(/.test(hook)) out.push('the hook does not judge with judgeCollegeCell');
+  if (!/return draftBoard \? judgeDraftWindow\([^;]+\) : judgeCollegeCell\([^;]+\);/.test(hook)) out.push('the hook does not route each mode to its local judge');
   /* Round 1105: the key comes through the static door, by the two addresses
      src/lib/collegeGridKey.ts hands over, and never out of the table. */
   if (!/fetchCollegeGridData\(COLLEGE_KEY_URLS\)/.test(hook)) out.push('the hook does not load the key through its two shipped files (fetchCollegeGridData(COLLEGE_KEY_URLS))');
@@ -175,6 +175,7 @@ function sectionOne(hook, page, lib, engine) {
 
 const KEY_BRANCH_GONE = 'submitGuess no longer returns on a missing key after awaiting the key load (if (!data) after await Promise.race)';
 const KEY_BRANCH_CHARGES = 'the missing key branch calls addDailyGuess: a pick nobody checked is put on the guess log (accept on error)';
+const FINAL_VERDICT = 'const verdict = verdictOf(player);';
 
 function sectionTwo(hook) {
   const out = [];
@@ -182,9 +183,9 @@ function sectionTwo(hook) {
   const submit = at >= 0 ? blockFrom(hook, hook.indexOf('async (playerName', at)) : null;
   if (!submit) return ['no submitGuess body found in the hook'];
   const body = submit.body;
-  const verdicts = [...body.matchAll(/\bconst verdict = judgeCollegeCell\(/g)];
-  if (verdicts.length !== 1) return ['submitGuess must have one final judgeCollegeCell verdict'];
-  const judgeAt = verdicts[0].index;
+  const judgeAt = body.indexOf(FINAL_VERDICT);
+  if (judgeAt < 0 || body.lastIndexOf(FINAL_VERDICT) !== judgeAt) return ['submitGuess must have one final verdict from the same judge used for namesakes'];
+  if (!/const verdictOf = \(p: CollegeJudgeEntry\) => judgePick\(p, capturedCell\);/.test(body)) out.push('submitGuess does not judge the captured square through the shared mode dispatcher');
   const before = body.slice(0, judgeAt);
   if (!/if \(!player\) \{[^}]*return;/.test(before)) out.push('a name the key does not carry no longer returns before judging');
   if (!/already on your board[\s\S]*?return;/.test(before)) out.push('a player already on the board no longer returns before judging');
@@ -368,8 +369,9 @@ function sectionSix(page) {
   if (!m) return ['the page has no RULES_SEEN_KEY constant for its rules dialog'];
   if (m[1] === OLD_RULES_SEEN_KEY) out.push(`the rules dialog is marked seen under '${OLD_RULES_SEEN_KEY}', the flag players set on the pre-611 rules, so returning players never see the new ones`);
   if (page.split(`'${OLD_RULES_SEEN_KEY}'`).length > 1) out.push(`the page still reads or writes '${OLD_RULES_SEEN_KEY}'`);
-  const effect = page.match(/useEffect\(\(\) => \{\s*try \{[\s\S]*?localStorage\.getItem\(RULES_SEEN_KEY\)[\s\S]*?localStorage\.setItem\(RULES_SEEN_KEY, '1'\)[\s\S]*?\} catch/);
-  if (!effect) out.push('the rules flag is not read and written inside a try, so blocked storage throws on load');
+  const effect = page.match(/useEffect\(\(\) => \{\s*const rulesKey = draft \? '([^']+)' : RULES_SEEN_KEY;\s*if \(!safeLocalStorage\.getItem\(rulesKey\)\) \{\s*setShowRules\(true\);\s*safeSetItem\(rulesKey, '1'\);\s*\}\s*\}, \[draft\]\);/);
+  if (!effect) out.push('the rules effect does not open once per mode using the safe storage helpers');
+  else if (effect[1] === m[1]) out.push('Classic and Draft Windows share a rules flag');
   return out;
 }
 
@@ -410,15 +412,24 @@ function sectionFive(hook) {
   return out;
 }
 
-/* Round 1105: the board does not wait for the key. */
+const CLASSIC_WAITS = 'Classic waits for the player key again';
+const DRAFT_BYPASSES = 'Draft Windows can open before the player key is verified';
+const LOADING_LINE = 'const isLoading = dailyLoading || staleLog || (draft && !gridData && !dataError);';
+
 function sectionEight(hook) {
   const out = [];
   const m = hook.match(/const isLoading = ([^;]+);/);
   if (!m) return ['the hook has no const isLoading statement'];
-  if (!/\bdailyLoading\b/.test(m[1])) out.push('isLoading no longer names dailyLoading');
-  if (!/\bstaleLog\b/.test(m[1])) out.push('isLoading no longer names staleLog');
-  if (/\bgridData\b/.test(m[1])) out.push('isLoading names gridData: the board waits for the key again');
-  if (/\bkeyReady\b/.test(m[1])) out.push('isLoading names keyReady: the board waits for the key again');
+  const flags = ['dailyLoading', 'staleLog', 'draft', 'gridData', 'dataError'];
+  const knownTokens = /\b(?:dailyLoading|staleLog|draft|gridData|dataError)\b|[\s!&|()]/g;
+  if (m[1].replace(knownTokens, '')) return ['isLoading no longer uses only the known readiness flags'];
+  const loading = new Function(...flags, `return Boolean(${m[1]});`);
+  if (!loading(true, false, false, null, false)) out.push('Classic can open while daily progress is loading');
+  if (!loading(false, true, false, null, false)) out.push('Classic can show a stale board while its save is clearing');
+  if (loading(false, false, false, null, false)) out.push(CLASSIC_WAITS);
+  if (!loading(false, false, true, null, false)) out.push(DRAFT_BYPASSES);
+  if (loading(false, false, true, {}, false)) out.push('Draft Windows stays loading after the verified key arrives');
+  if (loading(false, false, true, null, true)) out.push('Draft Windows stays loading when it needs to show the key error');
   return out;
 }
 
@@ -438,10 +449,10 @@ if (!ONLY) {
   const four = sectionFour(source);
   report(4, 'The copy only asks what the pool offers', four.out, `${four.parsed} example claims parsed from the page and ${PROSE_CLAIMS.length} prose claims, ${four.judged} judged against the ${judge.size} row key; ${PROSE_FACTS.length} stated facts read; ${four.named} criteria named in the copy, each checked against the labels the ${judge.boards} boards deal`);
   report(5, 'A save from another board is not shown', sectionFive(source.hook), 'action shapes, guesses and the stale log read');
-  report(6, 'Returning players see the rewritten rules once', sectionSix(source.page), `the rules flag is not '${OLD_RULES_SEEN_KEY}' and storage is read inside a try`);
+  report(6, 'Returning players see the rewritten rules once', sectionSix(source.page), `both modes have safe, independent flags and ignore '${OLD_RULES_SEEN_KEY}'`);
   const seven = sectionSeven(source.hook);
   report(7, 'The Heisman unknown toast only says what is true', Array.isArray(seven) ? seven : seven.out, Array.isArray(seven) ? '' : `"${seven.sentence}" checked against all ${seven.open} players it can show for`);
-  report(8, 'The board does not wait for the key', sectionEight(source.hook), 'the isLoading statement read');
+  report(8, 'Classic opens immediately and Draft Windows waits for its verified key', sectionEight(source.hook), 'the loading rule exercised for each mode and the Draft fallback');
 }
 
 const fired = [];
@@ -453,8 +464,8 @@ console.log('\nNegative controls');
 
 if (want('invoke')) {
   console.log('\ninvoke) a functions.invoke of college-grid-validate planted in the hook');
-  const hook = mustReplace(source.hook, 'const verdict = judgeCollegeCell(player, rowAttr, colAttr);',
-    "const verdict = judgeCollegeCell(player, rowAttr, colAttr);\n      const { data } = await supabase.functions.invoke('college-grid-validate', { body: { playerName } });", HOOK);
+  const hook = mustReplace(source.hook, FINAL_VERDICT,
+    `${FINAL_VERDICT}\n      await supabase.functions.invoke('college-grid-validate', { body: { playerName } });`, HOOK);
   grade('invoke', sectionOne(hook, source.page, source.lib, source.engine));
 }
 if (want('pagedread')) {
@@ -530,10 +541,16 @@ if (want('noboardid')) {
   const hook = mustReplace(source.hook, 'dailyActions.some((a) => a.board !== puzzle.id)', 'false', HOOK);
   grade('noboardid', sectionFive(hook));
 }
-if (want('gateboard')) {
-  console.log('\ngateboard) || !gridData planted on the isLoading line, so the board waits for the key');
-  const hook = mustReplace(source.hook, 'const isLoading = dailyLoading || staleLog;', 'const isLoading = dailyLoading || staleLog || !gridData;', HOOK);
-  grade('gateboard', sectionEight(hook));
+for (const [name, replacement, expected] of [
+  ['gateboard', LOADING_LINE.replace(' || (draft', ' || (!draft && !gridData) || (draft'), CLASSIC_WAITS],
+  ['unverifieddraft', 'const isLoading = dailyLoading || staleLog;', DRAFT_BYPASSES],
+]) {
+  if (!want(name)) continue;
+  console.log(`\n${name}) ${expected}`);
+  const hook = mustReplace(source.hook, LOADING_LINE, replacement, HOOK);
+  const out = sectionEight(hook);
+  if (out.length !== 1 || out[0] !== expected) abort(`control ${name} did not fail only its intended mode's key assertion`);
+  grade(name, out);
 }
 
 console.log('');
@@ -546,4 +563,4 @@ if (failures > 0) {
   console.error(`simCollegeGridPage: red, ${failures} failure${failures === 1 ? '' : 's'} above.`);
   process.exit(1);
 }
-console.log(`simCollegeGridPage: green. The page judges in memory, charges only a no, offers the key's names from memory, says only what the key holds, drops another board's save, loads the key through the static door and shows the board without it; all ${fired.length} of ${Object.keys(CONTROLS).length} controls fired.`);
+console.log(`simCollegeGridPage: green. The page judges in memory, offers the key's names, drops another board's save, opens Classic immediately and requires the key for Draft Windows. All ${fired.length} of ${Object.keys(CONTROLS).length} controls fired.`);

@@ -1,6 +1,6 @@
 /* scripts/playCollegeGridFirstTap.mjs  (Round 1105)
 
-   College Grid opens at once, searches from memory, and fails closed. A browser
+   Classic College Grid opens at once, searches from memory, and fails closed. A browser
    walk on dist/ (chromium), served by scripts/lib/hostLikeServer.mjs.
 
    WHAT WAS LIVE BEFORE (main, measured against the live site 2026-10-07): the
@@ -9,11 +9,11 @@
    decoded, the board tappable after 9,528 to 15,553 ms, and two more queries
    for every settled search. This walk prints those numbers beside its own.
 
-   THE DATABASE HOST IS ABORTED ON EVERY PAGE. Nothing here reaches production:
+   OFF-ORIGIN REQUESTS ARE ABORTED ON EVERY PAGE. Nothing here reaches production:
    the page's rarity read and write are refused at the browser, and the walk
    counts any request that names college_grid_players (an aborted one counts).
-   cookie-consent and cg-rules-seen-611 are preset so the board is what is
-   measured.
+   Classic mode, essential consent and cg-rules-seen-611 are preset so the
+   board is what is measured.
 
    WHAT THIS HOLDS (phone 390 by 844 for all seven; desktop 1280 by 900 for 1,
    2 and the rectangle half of 7):
@@ -225,7 +225,7 @@ const browser = await chromium.launch();
  * (ok, abort, html or stamp) and can be changed while the page is open.
  */
 async function open({ viewport = PHONE, hold = [], mode = {}, throttle = 0, lateCells = false, pagedReads = false, holdDocumentMs = 0 } = {}) {
-  const ctx = await browser.newContext({ viewport, isMobile: viewport.width < 700, hasTouch: viewport.width < 700 });
+  const ctx = await browser.newContext({ viewport, isMobile: viewport.width < 700, hasTouch: viewport.width < 700, serviceWorkers: 'block' });
   const world = { ctx, mode: { search: 'ok', judge: 'ok', ...mode }, keyRequests: { search: 0, judge: 0 }, keyDone: { search: 0, judge: 0 }, dbRequests: 0, dbKeyRequests: 0, requests: 0 };
   const gates = {};
   for (const k of ['search', 'judge']) {
@@ -238,7 +238,11 @@ async function open({ viewport = PHONE, hold = [], mode = {}, throttle = 0, late
   world.release = () => { for (const k of ['search', 'judge']) { gates[k].held = false; gates[k].open(); } };
 
   await ctx.addInitScript(() => {
-    try { localStorage.setItem('cookie-consent', 'essential'); localStorage.setItem('cg-rules-seen-611', '1'); } catch { /* ignored */ }
+    try {
+      localStorage.setItem('college-grid-mode', 'classic');
+      localStorage.setItem('cookie-consent', 'essential');
+      localStorage.setItem('cg-rules-seen-611', '1');
+    } catch { /* ignored */ }
     window.__nine = null;
     window.__cls = 0;
     window.__longest = 0;
@@ -259,12 +263,13 @@ async function open({ viewport = PHONE, hold = [], mode = {}, throttle = 0, late
   const settled = (req) => { if (KEY_URL.test(req.url())) world.keyDone[/collegeGridSearch-/.test(req.url()) ? 'search' : 'judge'] += 1; };
   ctx.on('requestfinished', settled);
   ctx.on('requestfailed', settled);
+  await ctx.route(url => url.origin !== ORIGIN, route => route.abort());
   await ctx.route(/supabase\.co/, (route) => {
     world.dbRequests += 1;
     if (route.request().url().includes('college_grid_players')) world.dbKeyRequests += 1;
     return route.abort();
   });
-  await ctx.route(KEY_URL, async (route) => {
+  await ctx.route(url => url.origin === ORIGIN && KEY_URL.test(url.href), async (route) => {
     const k = /collegeGridSearch-/.test(route.request().url()) ? 'search' : 'judge';
     world.keyRequests[k] += 1;
     await gates[k].promise;
@@ -278,7 +283,7 @@ async function open({ viewport = PHONE, hold = [], mode = {}, throttle = 0, late
     } catch { /* the page went away while the file was held */ }
   });
   if (holdDocumentMs) {
-    await ctx.route((url) => url.pathname === ROUTE, async (route) => { await sleep(holdDocumentMs); await route.continue(); });
+    await ctx.route(url => url.origin === ORIGIN && url.pathname === ROUTE, async (route) => { await sleep(holdDocumentMs); await route.continue(); });
   }
   const page = await ctx.newPage();
   world.page = page;

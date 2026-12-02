@@ -27,6 +27,7 @@ const WhatsNew = () => {
         <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">December 2, 2026</h2>
           <ul className="list-disc pl-5 space-y-2">
+            <li>Try Draft Windows in <Link to="/college-grid" className="text-primary hover:underline">College Grid</Link>. Match a school, a position and an NFL draft-pick range in every square. You get nine guesses, and Classic and Scouting Challenge keep their own progress.</li>
             <li>Try Deep Cuts in <Link to="/football-grid" className="text-primary hover:underline">NFL Grid</Link>. Each square asks for a team, a yardage milestone and another career fact. You get nine guesses, and the Classic board keeps its own progress.</li>
             <li>Play a full Premier League season in <Link to="/soccer-career" className="text-primary hover:underline">Soccer Career</Link>. Play one matchday at a time or run to the next decision. A late chance can change the final table, relegation and next season's Champions League places.</li>
             <li>Call a kick for your club in <Link to="/soccer-career" className="text-primary hover:underline">Soccer Career</Link>. Choose Play for the final to pause an eligible Champions League shootout, read the keeper and decide where your club aims.</li>

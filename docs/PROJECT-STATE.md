@@ -1,3 +1,15 @@
+### December 2, 2026. College Grid Draft Windows
+
+Draft Windows adds a daily grid with schools down the side and a position plus overall NFL draft-pick range across the top. Both ends of the range count. The game uses the best recorded pick where a player was drafted twice. Each run has nine guesses and nine distinct squares. An answer without enough evidence costs nothing. The new green and cream board highlights the selected row and column and spells out the full clue above the player search. Classic retains its 15-guess daily and Scouting Challenge retains its own save. The new mode uses its own puzzle ID, saved attempts and rarity.
+
+The key stamp, 35,598 paired player records and all 256 boards were checked together. The certified boards cover 23 schools and 26 compound clues. Each of 2,304 squares has three to ten two-source answers and three to eighteen accepted answers from the shipped key. Every board can be filled with nine different players. Controls rejected a mismatched key stamp, an insufficient answer pool, missing proof and a board whose nine squares shared only eight players. Seven Classic and Scouting tests covered 75 daily boards and kept their original wins, losses, examples and saves.
+
+Local Chrome playback on `index-pPdpxwMq.js` filled nine different players, charged one guess for a definite miss, left an unverified pick free and kept the separate Draft Windows, Classic and Scouting saves through mode changes and reload. The 320, 390 and 1366 px boards showed the full clue without horizontal overflow. Two mock-filled ad checks verified that the footer waits for approach and that desktop rails stayed at least 244 px from open answer controls. The College source guard passed all eight sections and fifteen negative controls, including separate startup rules for both modes.
+
+College Grid ranked fifth in the November 26 Search Console report. Soccer Grid ranked nineteenth in that report. The host data exposed only the ten leading routes, so those are search ranks. [Traffic priorities](TRAFFIC-PRIORITIES-2026-11-26.md)
+
+A separate Soccer Grid Starting XIs prototype found 256 solvable compounds across 143 corroborated starting lineups. Its scope is the recorded archive. The recipe and identity check belong to the next round.
+
 ### December 2, 2026. NFL Grid Deep Cuts
 
 Lovable published source `621f96975` as deployment `3c5cd768-0dff-4995-a504-0954ca956842`. The custom domain served `index-ZttO8aGz.js` with SHA256 `b5ac9ef915d4c9c7295fa4f42a8ba87ddd47a966160381d433ef4d1d1c157bbd` on the ten priority pages, NFL Grid, What's New and Privacy. The NFL and What's New copy had the new mode. All 176 raw sitemap URLs passed and IndexNow accepted NFL Grid and What's New with HTTP 200. The live ads.txt direct seller matched the account. [Release](https://github.com/PapiSalgueroM/ballpark-hero/pull/1174)
