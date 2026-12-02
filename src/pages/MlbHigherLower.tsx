@@ -1,3 +1,5 @@
+import { ConfidenceChallenge } from '@/components/higher-lower/ConfidenceChallenge';
+import { mlbHLPlayers } from '@/data/mlbHLPlayers';
 import { useMlbHL } from '@/hooks/useMlbHL';
 import { GameNav } from '@/components/game/GameNav';
 import { GameShell } from '@/components/game/GameShell';
@@ -38,6 +40,9 @@ const MlbHigherLower = () => {
         subtitle="Which legend hit more career home runs?"
         headerExtra={
           <>
+            <ConfidenceChallenge sport="mlb" metric="MLB regular-season home runs" cards={() => mlbHLPlayers.map(p => ({
+              name: p.name, value: p.careerHrs, through: String(p.lastSeason), clue: p.firstSeason + ' to ' + p.lastSeason,
+            }))} />
             <div className="flex items-center justify-center gap-2 mt-3">
               <button
                 onClick={() => switchMode('daily')}

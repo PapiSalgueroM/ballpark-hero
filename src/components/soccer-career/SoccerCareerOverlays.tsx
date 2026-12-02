@@ -37,11 +37,15 @@ export class CentreMountBoundary extends Component<{ onClose: () => void; what?:
   }
 }
 
-/* Release BS fix: a loading layer has one control, so Tab stays on it, the phone layer's rule below */
-export function keepTabInside(event: { key: string; preventDefault(): void; stopPropagation(): void; currentTarget: HTMLElement }): boolean {
+export function keepTabInside(event: { key: string; shiftKey: boolean; preventDefault(): void; stopPropagation(): void; currentTarget: HTMLElement }): boolean {
   if (event.key !== "Tab") return false;
+  const dialog = event.currentTarget;
+  const controls = Array.from(dialog.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], select:not(:disabled), summary"))
+    .filter(control => control.tabIndex >= 0 && !control.closest('[hidden], [inert], [aria-hidden="true"]'));
+  const edge = event.shiftKey ? controls[0] : controls.at(-1);
+  if (document.activeElement !== dialog && document.activeElement !== edge) return false;
   event.preventDefault(); event.stopPropagation();
-  event.currentTarget.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+  (event.shiftKey ? controls.at(-1) : controls[0])?.focus({ preventScroll: true });
   return true;
 }
 

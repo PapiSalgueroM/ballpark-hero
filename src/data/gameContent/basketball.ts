@@ -916,6 +916,14 @@ export const BASKETBALL_CONTENT: GameContentMap = {
     ],
     ruleSections: [
       {
+        heading: "Confidence challenge: eight matchups and two boosts",
+        items: [
+          "Compare NBA regular-season career points. Both point totals and the final season each covers appear after your pick.",
+          "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+          "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
+        ],
+      },
+      {
         heading: "Ten rounds worth ten points each",
         items: [
           "Each game is 10 rounds, and every correct answer is worth 10 points.",
@@ -1259,6 +1267,7 @@ export const BASKETBALL_CONTENT: GameContentMap = {
     intro: [
       "A mystery NBA player is hiding behind a stack of clues, and the first one is nearly useless on purpose. You start with just a position and 1,000 points on the table.",
       "Every clue you flip makes the answer easier and the payout smaller. The whole game is one question: how early do you dare to guess?",
+      "In Scout's Shortlist you get six names, one free clue and one pick per case. The archive gives you the listed position, country of birth, first NBA club and draft record. Spend six credits across three cases. If you solve all three, see how many credits you can keep on your next run.",
     ],
     headings: {
       howToPlay: "How to play NBA Career Path, a free NBA guessing game",

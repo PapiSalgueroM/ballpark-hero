@@ -1,9 +1,10 @@
+import { ConfidenceChallenge } from '@/components/higher-lower/ConfidenceChallenge';
+import { f1HLDrivers, F1_HL_THROUGH } from '@/data/f1HLDrivers';
 import { useF1HL } from '@/hooks/useF1HL';
 import { GameNav } from '@/components/game/GameNav';
 import { GameShell } from '@/components/game/GameShell';
 import { ResultScreen } from '@/components/game/ResultScreen';
 import { HigherLowerThrough } from '@/components/game/HigherLowerThrough';
-import { F1_HL_THROUGH } from '@/data/f1HLDrivers';
 import PostGameStats from '@/components/game/PostGameStats';
 import { HIGHER_LOWER_SCORE_BUCKETS } from '@/lib/higherLowerScore';
 import AdBanner from '@/components/ads/AdBanner';
@@ -39,6 +40,9 @@ const F1HigherLower = () => {
         subtitle="Which driver won more Grands Prix?"
         headerExtra={
           <>
+            <ConfidenceChallenge sport="f1" metric="Formula 1 Grand Prix wins" cards={() => f1HLDrivers.map(p => ({
+              name: p.name, value: p.careerWins, through: F1_HL_THROUGH, clue: p.constructors,
+            }))} />
             <div className="flex items-center justify-center gap-2 mt-3">
               <button
                 onClick={() => switchMode('daily')}

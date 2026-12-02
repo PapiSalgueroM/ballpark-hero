@@ -1,3 +1,5 @@
+import { ConfidenceChallenge } from '@/components/higher-lower/ConfidenceChallenge';
+import { nflHLPlayers } from '@/data/nflHLPlayers';
 import { useNflHL } from '@/hooks/useNflHL';
 import { GameNav } from '@/components/game/GameNav';
 import { GameShell } from '@/components/game/GameShell';
@@ -40,6 +42,9 @@ const NflHigherLower = () => {
         subtitle="A new stat every round. Who has the bigger career number?"
         headerExtra={
           <>
+            <ConfidenceChallenge sport="nfl" metric="NFL regular-season touchdowns scored" cards={() => nflHLPlayers.map(p => ({
+              name: p.name, value: p.careerTds, through: String(p.lastSeason), clue: p.position,
+            }))} />
             <div className="flex items-center justify-center gap-2 mt-3">
               <button
                 onClick={() => switchMode('daily')}

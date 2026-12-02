@@ -1,9 +1,10 @@
+import { ConfidenceChallenge } from '@/components/higher-lower/ConfidenceChallenge';
+import { tennisHLPlayers, TENNIS_HL_THROUGH } from '@/data/tennisHLPlayers';
 import { useTennisHL } from '@/hooks/useTennisHL';
 import { GameNav } from '@/components/game/GameNav';
 import { GameShell } from '@/components/game/GameShell';
 import { ResultScreen } from '@/components/game/ResultScreen';
 import { HigherLowerThrough } from '@/components/game/HigherLowerThrough';
-import { TENNIS_HL_THROUGH } from '@/data/tennisHLPlayers';
 import PostGameStats from '@/components/game/PostGameStats';
 import { HIGHER_LOWER_SCORE_BUCKETS } from '@/lib/higherLowerScore';
 import AdBanner from '@/components/ads/AdBanner';
@@ -41,6 +42,9 @@ const TennisHigherLower = () => {
         subtitle="Which legend won more Grand Slam singles titles?"
         headerExtra={
           <>
+            <ConfidenceChallenge sport="tennis" metric="Grand Slam singles titles" cards={() => tennisHLPlayers.map(p => ({
+              name: p.name, value: p.slams, through: TENNIS_HL_THROUGH, clue: p.tour === 'M' ? "Men's singles" : "Women's singles",
+            }))} />
             <div className="flex items-center justify-center gap-2 mt-3">
               <button
                 onClick={() => switchMode('daily')}
