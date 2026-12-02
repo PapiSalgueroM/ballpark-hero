@@ -22,6 +22,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - run: npm install --no-save --no-audit --no-fund playwright@1.64.0
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: node scripts/playCollegeGridFirstTap.mjs
