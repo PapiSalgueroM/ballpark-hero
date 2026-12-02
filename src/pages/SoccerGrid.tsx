@@ -3,6 +3,7 @@ import { useSoccerGrid } from '@/hooks/useSoccerGrid';
 import { fetchCareerPlayers } from '@/lib/fetchCareerPlayers';
 import { SoccerGridBoard } from '@/components/soccer-grid/SoccerGridBoard';
 import { SoccerGridSearch } from '@/components/soccer-grid/SoccerGridSearch';
+import { SoccerStartingXis } from '@/components/soccer-grid/SoccerStartingXis';
 import { GameShell } from '@/components/game/GameShell';
 import { GridBoardSkeleton } from '@/components/game/GridBoardSkeleton';
 import { ResultScreen } from '@/components/game/ResultScreen';
@@ -19,10 +20,37 @@ import {
   DIFFICULTY_TIERS,
   TIMER_MODES,
   formatTimeLeft,
+  loadTimerExpired,
+  loadTimerStartedAt,
 } from '@/lib/soccerGridDifficulty';
-import { safeSetItem } from '@/lib/safeStorage';
+import { safeLocalStorage, safeSetItem } from '@/lib/safeStorage';
+import { getTodayET } from '@/lib/dateUtils';
+import { STARTING_XIS_MODE_ID, buildStartingXisPuzzle } from '@/lib/soccerGridStartingXis';
 
-const SoccerGrid = () => {
+type GridMode = 'classic' | 'starting-xis';
+const MODE_KEY = 'soccer-grid-mode';
+
+function initialMode(): GridMode {
+  const preferred = safeLocalStorage.getItem(MODE_KEY);
+  if (preferred === 'classic' || preferred === 'starting-xis') return preferred;
+  const today = getTodayET();
+  const started = loadTimerStartedAt(today);
+  if (safeLocalStorage.getItem(`soccer-grid-daily-${today}`) || loadTimerExpired(today) || Number.isFinite(started)) return 'classic';
+  return 'starting-xis';
+}
+
+function ModeSwitch({ mode, onMode, disabled = false }: { mode: GridMode; onMode: (mode: GridMode) => void; disabled?: boolean }) {
+  return (
+    <div className="mx-auto mt-3 grid max-w-xs grid-cols-2 gap-1 rounded-xl border border-border bg-muted/40 p-1" role="group" aria-label="Soccer Grid mode">
+      <button type="button" aria-pressed={mode === 'starting-xis'} disabled={disabled} onClick={() => onMode('starting-xis')}
+        className="min-h-11 rounded-lg px-3 text-sm font-bold text-muted-foreground hover:text-foreground aria-pressed:bg-[#343049] aria-pressed:text-[#fff0bf]">Starting XIs</button>
+      <button type="button" aria-pressed={mode === 'classic'} disabled={disabled} onClick={() => onMode('classic')}
+        className="min-h-11 rounded-lg px-3 text-sm font-bold text-muted-foreground hover:text-foreground aria-pressed:bg-[#203b53] aria-pressed:text-[#dff0ff]">Classic</button>
+    </div>
+  );
+}
+
+function SoccerGridClassic({ onMode }: { onMode: (mode: GridMode) => void }) {
   const {
     puzzle, cells, mainCells, activeCell, setActiveCell, submitGuess,
     validating, gameStatus, guessesLeft, correctCount, rarityScore, isLoading, isLoadingPool,
@@ -70,11 +98,6 @@ const SoccerGrid = () => {
 
   return (
     <>
-      <PageSeo
-        title="Soccer Grid - Daily Football Team Grid Game | DoUKnowBall"
-        description="Fill the 3x3 soccer grid by naming players who match two criteria. Daily football trivia grid game."
-        path="/soccer-grid"
-      />
       <GameShell help="none"
         width="narrow"
         emoji="⚽"
@@ -82,6 +105,7 @@ const SoccerGrid = () => {
         subtitle="Fill the 3×3 grid. Each cell needs a player matching both the row and column. Daily challenge!"
         headerExtra={
           <>
+            <ModeSwitch mode="classic" onMode={onMode} disabled={validating} />
             <HowToPlayPopover title="How to Play Soccer Grid" open={showRules} onOpenChange={setShowRules}>
               <p className="text-muted-foreground text-center">
                 Fill the 3×3 soccer grid with valid players!
@@ -282,34 +306,71 @@ const SoccerGrid = () => {
           </>
         )}
 
-        <GameSeoContent
-          reportControl={<ReportQuestion gameType="soccer-grid" gameContext={{ puzzleId: puzzle.id }} />}
-          pageHasOwnH1
-          title="Soccer Grid | DoUKnowBall"
-          description="A daily 3×3 grid puzzle where each cell requires a soccer player matching both the row and column criteria. Features clubs, leagues, nationalities, and achievements."
-          howToPlay={[
-            'Each cell in the 3×3 grid requires a player who satisfies both the row and column attribute',
-            'Attributes include clubs, leagues, positions, nationalities, and achievements',
-            'Correct answers show a rarity percentage. Rarer picks earn a better score.',
-            'You have 15 guesses to complete the grid. Wrong answers cost a guess.',
-            'Pick a difficulty tier and an optional timer before your first guess of the day.',
-            'If cells remain after the round ends, Overtime lets you keep filling them without changing your recorded score.',
-          ]}
-          examples={[
-            "Real Madrid + France = Karim Benzema, Zinedine Zidane",
-            "Barcelona + Brazil = Neymar, Ronaldinho, Rivaldo",
-            "Premier League + Golden Boot = Mohamed Salah, Harry Kane",
-            "Serie A + Goalkeeper = Gianluigi Buffon, Alisson",
-            "Bundesliga + Netherlands = Arjen Robben, Memphis Depay",
-            "Champions League Winner + Argentina = Lionel Messi, Di María"
-          ]}
-        />
+        <SoccerGridGuide puzzleId={puzzle.id} />
 
         <AdBanner slot="7540487748" format="horizontal" className="mt-8" />
 
 
         <GameNav />
       </GameShell>
+    </>
+  );
+}
+
+function SoccerGridGuide({ puzzleId }: { puzzleId: string }) {
+  return (
+    <GameSeoContent
+      reportControl={<ReportQuestion gameType="soccer-grid" gameContext={{ puzzleId }} />}
+      pageHasOwnH1
+      title="Soccer Grid | DoUKnowBall"
+      description="Play Starting XIs for compound clues from verified football lineups. Classic has its own daily puzzle, difficulty settings and optional timer."
+      howToPlay={[
+        'Starting XIs asks for a player who matches the row team and both parts of the column in the selected lineup archive.',
+        'Starting XIs gives you nine guesses. Substitutes do not count as starters.',
+        'Classic uses clubs, leagues, positions, nationalities and achievements. You have 15 guesses, with an optional timer.',
+        'If Classic ends with empty squares, play Overtime without changing your recorded score.',
+        'Both modes reset at midnight Eastern and keep separate progress.',
+      ]}
+      examples={[
+        "Real Madrid + France = Karim Benzema, Zinedine Zidane",
+        "Barcelona + Brazil = Neymar, Ronaldinho, Rivaldo",
+        "Premier League + Golden Boot = Mohamed Salah, Harry Kane",
+        "Serie A + Goalkeeper = Gianluigi Buffon, Alisson",
+        "Bundesliga + Netherlands = Arjen Robben, Memphis Depay",
+        "Champions League Winner + Argentina = Lionel Messi, Di María"
+      ]}
+    />
+  );
+}
+
+function SoccerGridArchive({ onMode }: { onMode: (mode: GridMode) => void }) {
+  const [puzzle] = useState(() => buildStartingXisPuzzle(getTodayET()));
+  return (
+    <GameShell help="none" width="narrow" emoji="⚽" title="SOCCER GRID"
+      subtitle="Find starters who match the team and both parts of each clue."
+      headerExtra={<ModeSwitch mode="starting-xis" onMode={onMode} />}>
+      <SoccerStartingXis puzzle={puzzle} />
+      <SoccerGridGuide puzzleId={puzzle?.id ?? STARTING_XIS_MODE_ID} />
+      <GameNav />
+    </GameShell>
+  );
+}
+
+const SoccerGrid = () => {
+  const [mode, setMode] = useState(initialMode);
+  function chooseMode(next: GridMode) {
+    setMode(next);
+    safeSetItem(MODE_KEY, next);
+  }
+
+  return (
+    <>
+      <PageSeo
+        title="Soccer Grid - Daily Football Team Grid Game | DoUKnowBall"
+        description="Play Starting XIs with verified lineup clues, or match clubs, leagues and achievements in Classic Soccer Grid."
+        path="/soccer-grid"
+      />
+      {mode === 'classic' ? <SoccerGridClassic onMode={chooseMode} /> : <SoccerGridArchive onMode={chooseMode} />}
     </>
   );
 };
