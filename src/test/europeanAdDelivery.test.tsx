@@ -194,6 +194,89 @@ it.each(['GPC', 'denial', 'unknown', 'private page'])('keeps ad and messaging ta
   expect(publisher()).toBeNull(); expect(messaging()).toBeNull();
 });
 
+it('requires both an explicit site opt-in and Google CMP consent for European personalization', async () => {
+  let answer!: (data: object, success: boolean) => void;
+  const consent = await visit('DE');
+  const provider = Reflect.get(window, 'googlefc');
+  vi.stubGlobal('__tcfapi', (_command: string, _version: number, callback: typeof answer) => { answer = callback; });
+  act(() => provider.callbackQueue[0].CONSENT_API_READY());
+  const personalized = { ...active, purpose: { ...active.purpose, consents: { 1: true, 3: true, 4: true } } };
+  act(() => answer(personalized, true));
+  const tag = publisher();
+  expect(tag).not.toBeNull();
+  expect(window.adsbygoogle.requestNonPersonalizedAds).toBe(1);
+
+  act(() => consent.openConsentChoices());
+  const choice = screen.getByRole('checkbox', { name: 'Personalized ads' });
+  expect(choice).not.toBeChecked();
+  fireEvent.click(choice);
+  fireEvent.click(screen.getByRole('button', { name: 'Save choices' }));
+  expect(localStorage.getItem(key)).toBeNull();
+  expect(window.adsbygoogle.requestNonPersonalizedAds).toBe(0);
+
+  act(() => answer({ ...personalized, publisher: { restrictions: { 4: { 755: 0 } } } }, true));
+  expect(window.adsbygoogle.requestNonPersonalizedAds).toBe(1);
+  expect(publisher()).toBe(tag);
+  act(() => answer(personalized, true));
+  expect(window.adsbygoogle.requestNonPersonalizedAds).toBe(0);
+  act(() => answer(active, true));
+  expect(window.adsbygoogle.requestNonPersonalizedAds).toBe(1);
+  expect(publisher()).toBe(tag);
+});
+
+it('saves and withdraws personalization without renewing advertising or analytics', async () => {
+  const recordTime = Date.now() - 86400000;
+  const saved = JSON.stringify({ version: 2, advertising: true, analytics: false, updatedAt: recordTime, advertisingConfirmedAt: recordTime });
+  localStorage.setItem(key, saved);
+  const consent = await visit('US');
+  const tag = publisher();
+  expect(tag).not.toBeNull();
+  const choosePersonalization = () => {
+    act(() => consent.openConsentChoices());
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Personalized ads' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save choices' }));
+  };
+  choosePersonalization();
+  expect(localStorage.getItem(key)).toBe(saved);
+  expect(window.adsbygoogle.requestNonPersonalizedAds).toBe(0);
+  choosePersonalization();
+  expect(localStorage.getItem(key)).toBe(saved);
+  expect(window.adsbygoogle.requestNonPersonalizedAds).toBe(1);
+  expect(publisher()).toBe(tag);
+  expect(analyticsTag()).toBeNull();
+});
+
+it('keeps personalization separate from regional defaults and clears the grant when GPC appears', async () => {
+  const consent = await visit('US');
+  expect(window.adsbygoogle.requestNonPersonalizedAds).toBe(1);
+  act(() => consent.openConsentChoices());
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Personalized ads' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save choices' }));
+  expect(localStorage.getItem(key)).toBeNull();
+  expect(window.adsbygoogle.requestNonPersonalizedAds).toBe(0);
+  expect(localStorage.getItem('dukb-ad-personalization-v1')).not.toBeNull();
+
+  Object.defineProperty(navigator, 'globalPrivacyControl', { value: true, configurable: true });
+  act(() => window.dispatchEvent(new Event('focus')));
+  expect(localStorage.getItem('dukb-ad-personalization-v1')).toBeNull();
+  expect(publisher()).toBeNull();
+  expect(window.adsbygoogle.requestNonPersonalizedAds).toBe(1);
+});
+
+it('keeps an expired advertising confirmation expired when choosing analytics alone', async () => {
+  const adDecision = Date.now() - 31 * 86400000;
+  localStorage.setItem(key, JSON.stringify({
+    version: 2, advertising: true, analytics: false, updatedAt: adDecision, advertisingConfirmedAt: adDecision,
+  }));
+  const consent = await visit('CA');
+  act(() => consent.openConsentChoices());
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Google Analytics' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save choices' }));
+  expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({ advertisingConfirmedAt: adDecision, analytics: true });
+  expect(publisher()).toBeNull();
+  expect(analyticsTag()).not.toBeNull();
+});
+
 it.each(['CA', 'BR'])('offers nonblocking, separate choices in %s while holding the defaults off', async country => {
   await visit(country, true);
   expect(publisher()).toBeNull(); expect(messaging()).toBeNull();

@@ -7,7 +7,7 @@ import { CookieConsent } from '@/components/CookieConsent';
 
 vi.mock('@/lib/consentedScripts', () => ({
   CONSENT_CHANGED_EVENT: 'dukb-consent-changed', loadConsentedScripts: vi.fn(), stopRevokedServices: vi.fn(),
-  publisherWaitingForRegion: () => false, pausePublisherForRegion: vi.fn(),
+  publisherWaitingForRegion: () => false, pausePublisherForRegion: vi.fn(), syncPublisherPersonalization: vi.fn(),
 }));
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);

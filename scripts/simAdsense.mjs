@@ -73,7 +73,7 @@ const executableScripts = source => [...source.matchAll(/<script\b([^>]*)>[\s\S]
   })
   .map(match => codeOnly(match[0]))
   .join('\n');
-const PRIVACY_NPA_BRIDGE = "The first two bullets below are Google's general publisher disclosure. The prior-visit and cross-site personalization described in them are not the ad-selection mode this Site requests. Before Google's advertising script loads, this Site sets Google's non-personalized ads flag. Google may still use cookies and identifiers for frequency capping, aggregate reporting, fraud prevention, and similar purposes.";
+const PRIVACY_NPA_BRIDGE = "We request non-personalized ads by default. Google may use cookies and identifiers for frequency limits, measurement and fraud prevention. If you separately allow Personalized ads in Cookie choices, Google may also use information about your activity on this site and other sites to select ads for you.";
 
 /* ── 1: the publisher id is one id, in every place it appears ─────────── */
 console.log('1) one publisher id, everywhere');
@@ -89,7 +89,8 @@ let termsSource = read('src/pages/TermsOfService.tsx');
 let consented = read('src/lib/consentedScripts.ts');
 let eligibility = read('src/components/ads/publicAdEligibility.ts');
 eligibility = mutateOnce(eligibility, 'return isPublicAdDocument() && !hasBlockingAdModal();', 'return isPublicAdDocument();', 'blocking-dialog');
-let preferences = read('src/lib/consentPreferences.ts');
+let preferences = read('src/lib/consentPreferences.ts').replace(/\r\n/g, '\n');
+const consentSaveDispatch = 'const next = writeConsentPreferences(purposes);\n  window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));';
 consented = mutateOnce(
   consented,
   'send_page_view: false',
@@ -99,8 +100,8 @@ consented = mutateOnce(
 
 preferences = mutateOnce(
   preferences,
-  'window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));',
-  'void CONSENT_CHANGED_EVENT;',
+  consentSaveDispatch,
+  'const next = writeConsentPreferences(purposes);',
   'same-page-consent',
 );
 privacySource = mutateOnce(
@@ -407,7 +408,7 @@ console.log('6b) same-page consent reaches an already mounted ad');
   if (!/export const CONSENT_CHANGED_EVENT\s*=\s*'[^']+'/.test(sharedCode)) {
     fail('consentedScripts.ts does not export one event name for same-page consent changes');
   }
-  if (!/window\.dispatchEvent\(new Event\(CONSENT_CHANGED_EVENT\)\)/.test(consentCode)) {
+  if (!consentCode.includes(consentSaveDispatch)) {
     fail('CookieConsent stores the answer but does not notify already mounted ad slots in the same tab');
   }
   if (!/addEventListener\(CONSENT_CHANGED_EVENT/.test(bannerCode) || !/removeEventListener\(CONSENT_CHANGED_EVENT/.test(bannerCode)) {

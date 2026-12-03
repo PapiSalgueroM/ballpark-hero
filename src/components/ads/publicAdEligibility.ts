@@ -1,5 +1,6 @@
 import { CLUB_MANAGER_ACTIVE_RESUME_QUERY } from '@/lib/clubManagerSaveKeys';
 import { ALL_GAMES } from '@/data/gameRegistry';
+import { CATEGORY_SPORT } from '@/data/homeFront';
 import { normalizeRoutePath } from '@/lib/routePath';
 import { HUB_NAV } from '@/lib/sportHubNav';
 import { EDITORIAL_RAIL_ROUTES } from './editorialRailRoutes';
@@ -17,10 +18,39 @@ export function isPublicDesktopRailRoute(pathname: string): boolean {
 // These four manifest launch addresses carry the same fixed public marker.
 const installedLaunchPages = new Set(['/', '/soccer-career', '/club-manager', '/face-off']);
 
-export function isPublicAdAddress(path: string, search: string, hash: string): boolean {
-  return !hash && isPublicDesktopRailRoute(path) &&
-    (!search || (search === '?source=pwa' && installedLaunchPages.has(normalizeRoutePath(path))) ||
-      (search === CLUB_MANAGER_ACTIVE_RESUME_QUERY && normalizeRoutePath(path) === '/club-manager'));
+const hubRoutes = new Set(HUB_NAV.map(hub => hub.route));
+const homeContentAnchors = new Set([
+  '#browse-sports', '#home-dailies', '#home-game-picks', '#home-career-sims',
+  ...Object.values(CATEGORY_SPORT).map(sport => '#sport-' + sport),
+]);
+const campaignLabels = new Set([
+  'utm_source', 'utm_medium', 'utm_campaign', 'utm_id', 'utm_content', 'utm_term',
+  'utm_source_platform', 'utm_creative_format', 'utm_marketing_tactic',
+]);
+const campaignClickIds = new Set(['gclid', 'dclid', 'gbraid', 'wbraid', 'fbclid', 'msclkid', 'ttclid', 'igshid']);
+
+function hasPublicQuery(path: string, search: string): boolean {
+  if (!search) return true;
+  if (search === '?source=pwa') return installedLaunchPages.has(path);
+  if (search === CLUB_MANAGER_ACTIVE_RESUME_QUERY) return path === '/club-manager';
+  const seen = new Set<string>();
+  for (const [name, value] of new URLSearchParams(search)) {
+    if (seen.has(name)) return false;
+    seen.add(name);
+    if (campaignLabels.has(name) && /^[\p{L}\p{N}_.~ +\-]{1,200}$/u.test(value.trim())) continue;
+    if (campaignClickIds.has(name) && /^[a-z0-9_.~-]{1,200}$/i.test(value)) continue;
+    if (name === 'filter' && hubRoutes.has(path) && (value === 'daily' || value === 'sim')) continue;
+    if (name === 'mode' && path === '/fight-promoter' && (value === 'mma' || value === 'boxing')) continue;
+    return false;
+  }
+  return seen.size > 0 && !/[?&](?:&|$)/.test(search);
+}
+
+export function isPublicAdAddress(pathname: string, search: string, hash: string): boolean {
+  const path = normalizeRoutePath(pathname);
+  return routes.has(path) &&
+    (!hash || hash === '#dukb-main' || (path === '/' && homeContentAnchors.has(hash))) &&
+    hasPublicQuery(path, search);
 }
 
 // These screens can open without changing the address.

@@ -22,7 +22,7 @@ const PrivacyPolicy = () => {
       </button>
       <h1 className="text-3xl font-bold mb-8">Privacy Policy</h1>
 
-      <p className="text-sm text-muted-foreground mb-6">Last updated: December 1, 2026</p>
+      <p className="text-sm text-muted-foreground mb-6">Last updated: December 3, 2026</p>
 
       <section className="space-y-6 text-sm leading-relaxed text-muted-foreground">
         <div>
@@ -42,14 +42,14 @@ const PrivacyPolicy = () => {
           <h2 className="text-lg font-semibold text-foreground mb-2">2. Cookies &amp; Local Storage</h2>
           <p>This site uses browser local storage to save your game progress, best scores, preferences, and UI state, and to remember your optional cookie choices. Local storage data stays on your device and is not transmitted to our servers except as described in Section 1.</p>
           <RegionalAdChoices />
-          <p className="mt-2">{ANALYTICS_READY && REGIONAL_ANALYTICS_NOTICE} Renewing Advertising leaves your Google Analytics choice and its 180-day period unchanged. <strong>Accept all</strong> enables both available options, <strong>Reject all</strong> keeps them off, and <strong>Save choices</strong> applies your selection. {ANALYTICS_READY ? 'You can turn Google Analytics on or off separately in Cookie choices.' : 'Google Analytics 4 stays paused.'} Lovable's basic visitor analytics continues under either choice, as described in Section 10. You can play the games with Advertising off.</p>
+          <p className="mt-2">{ANALYTICS_READY && REGIONAL_ANALYTICS_NOTICE} <strong>Accept all</strong> enables Advertising and available Google Analytics. <strong>Reject all</strong> turns off optional purposes. To allow Personalized ads, open Cookie choices in the footer, turn on the separate setting and select <strong>Save choices</strong>. That permission lasts 30 days. Renewing one purpose leaves the other permissions and their expiry dates unchanged. Lovable's basic visitor analytics continues under either choice, as described in Section 10. You can play the games with Advertising off.</p>
           <p className="mt-2">You can open <strong>Cookie choices</strong> here or in the footer without changing your saved setting. You can turn Advertising off and choose <strong>Save choices</strong>. Saving a withdrawal clears the relevant optional cookies our code can access on this site. We normally reload to stop scripts that are already loaded. If your choice cannot be saved or a game has unsaved progress, new advertising requests stay off and a notice asks you to refresh when it is safe. Your Google Analytics choice stays separate. This does not erase information already received by a provider or remove cookies controlled by another site or inaccessible to our code. You can also manage cookies and clear stored site data in your browser settings. For requests concerning data already collected, see Section 6.</p>
           <p className="mt-2">Read our <Link to="/cookie-policy" className="underline hover:text-foreground transition-colors">Cookie Policy</Link> for a focused guide to browser storage and changing your choices.</p>
           <button type="button" data-no-prerender="" onClick={event => openConsentChoices(event.currentTarget)}
             className="mt-2 inline-flex min-h-11 items-center rounded-md border border-border px-3 font-medium text-foreground underline hover:bg-muted focus-visible:outline-ring">
             Open Cookie choices
           </button>
-          <p className="mt-2">Third-party services (such as Google AdSense) use cookies and similar technologies to serve ads. If ads are served on this site, we request non-personalized ads. Those cookies are governed by the third party's own privacy policy, and Section 5 explains what they do.</p>
+          <p className="mt-2">Third-party services (such as Google AdSense) use cookies and similar technologies to serve ads. We request non-personalized ads by default. Those cookies are governed by the third party's own privacy policy, and Section 5 explains what they do.</p>
         </div>
 
         <div>
@@ -58,7 +58,7 @@ const PrivacyPolicy = () => {
           <ul className="list-disc pl-5 mt-2 space-y-1">
             <li>Let you sign in, keep your scores and streaks, and show leaderboards and profiles</li>
             <li>Calculate rarity scores and community statistics for grid-based games</li>
-            <li>Show ads (non-personalized on this site) to support the free games on this Site</li>
+            <li>Show ads to support the free games on this Site</li>
             <li>Understand aggregate site usage patterns and game popularity</li>
             <li>Review and fix reported wrong or outdated answers</li>
             <li>Improve game content, difficulty balancing, and user experience</li>
@@ -74,7 +74,7 @@ const PrivacyPolicy = () => {
             {OAUTH_PROVIDERS.google && (
               <li><strong>Google Sign-In:</strong> If you choose to sign in with Google, Google shares your name, email address, and profile picture with us to create your account. Google's own privacy policy applies to that sign-in process.</li>
             )}
-            <li><strong>Google AdSense:</strong> The Site is set up to request Google AdSense ads when Advertising is on and you open an eligible public page. We request non-personalized ads. Google still uses cookies for things like frequency capping and fraud prevention. Section 5 has the full advertising disclosure and every opt-out link, including <a href="https://www.google.com/settings/ads" className="underline hover:text-foreground transition-colors" target="_blank" rel="noopener noreferrer">Google's Ads Settings</a>.</li>
+            <li><strong>Google AdSense:</strong> The Site is set up to request Google AdSense ads when Advertising is on and you open an eligible public page. We request non-personalized ads by default. Google still uses cookies for things like frequency capping and fraud prevention. Section 5 has the full advertising disclosure and every opt-out link, including <a href="https://www.google.com/settings/ads" className="underline hover:text-foreground transition-colors" target="_blank" rel="noopener noreferrer">Google's Ads Settings</a>.</li>
             <li>
               <strong>Google Analytics:</strong>{' '}
               {ANALYTICS_READY ? (
@@ -94,8 +94,8 @@ const PrivacyPolicy = () => {
 
         <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">5. Advertising and Your Choices</h2>
-          <p>Advertising can help cover hosting costs and keep the games free. We request non-personalized Google AdSense ads on eligible public pages, including games and sports hubs, when Advertising is on under the regional or saved setting described above. Google may not show an ad on every visit. Here is what using Google advertising means in practice:</p>
-          <p className="mt-2">The first two bullets below are Google's general publisher disclosure. The prior-visit and cross-site personalization described in them are not the ad-selection mode this Site requests. Before Google's advertising script loads, this Site sets Google's non-personalized ads flag. Google may still use cookies and identifiers for frequency capping, aggregate reporting, fraud prevention, and similar purposes.</p>
+          <p>Advertising can help cover hosting costs and keep the games free. We request Google AdSense ads on eligible public pages, including games and sports hubs, when Advertising is on under the regional or saved setting described above. Google may not show an ad on every visit. Here is what using Google advertising means in practice:</p>
+          <p className="mt-2">We request non-personalized ads by default. Google may use cookies and identifiers for frequency limits, measurement and fraud prevention. If you separately allow Personalized ads in Cookie choices, Google may also use information about your activity on this site and other sites to select ads for you.</p>
           <ul className="list-disc pl-5 mt-2 space-y-1">
             <li>Third party vendors, including Google, use cookies to serve ads based on a user's prior visits to this website or to other websites.</li>
             <li>Google's use of advertising cookies enables it and its partners to serve ads to you based on your visit to this site and/or other sites on the Internet.</li>
@@ -105,7 +105,7 @@ const PrivacyPolicy = () => {
             <li>See <a href="https://policies.google.com/technologies/partner-sites" className="underline hover:text-foreground transition-colors" target="_blank" rel="noopener noreferrer">how Google uses information from partner sites</a>.</li>
           </ul>
           {ANALYTICS_READY && <p className="mt-2">When Google Analytics and AdSense are both active, Google can match ad impressions and clicks to Analytics events using a code for each event. We use these reports to see how ads perform and what the site earns. Read <a href="https://support.google.com/analytics/answer/13610380" className="underline hover:text-foreground transition-colors" target="_blank" rel="noopener noreferrer">how Google links Analytics and AdSense reports</a>.</p>}
-          <p className="mt-2">In the EEA, the UK and Switzerland, Google’s consent message can load before permission. There we request ads only after the message confirms permission. Turning off site Advertising stops ad requests. {ANALYTICS_READY ? 'Google Analytics has its own setting.' : 'Google Analytics 4 is paused.'} Advertising also stays off when your browser exposes Global Privacy Control to the site. Non-personalized ad requests can still use cookies and identifiers as described above. You can change your Advertising setting through Cookie choices in the footer.</p>
+          <p className="mt-2">In the EEA, the UK and Switzerland, Google’s consent message can load before permission. There we request ads only after the message confirms permission. Google must also confirm your separate permission for personalized ads. Turn off Personalized ads in Cookie choices to request non-personalized ads on future requests. Turning off Advertising stops ad requests. {ANALYTICS_READY ? 'Google Analytics has its own setting.' : 'Google Analytics 4 is paused.'} Advertising and personalization stay off when your browser exposes Global Privacy Control to the site.</p>
         </div>
 
         <div>
@@ -127,7 +127,7 @@ const PrivacyPolicy = () => {
           <p>Wherever you live, you can ask us what data we hold about you, ask us to correct it, or ask us to delete it, by emailing <a href="mailto:douknowball1@gmail.com" className="underline hover:text-foreground transition-colors">douknowball1@gmail.com</a>. We answer within 30 days and we do not charge for it.</p>
           <p className="mt-2"><strong>Where the EU General Data Protection Regulation (GDPR), the UK GDPR or Swiss data protection law applies,</strong> you may also have rights to restrict or object to processing, receive a portable copy of your data, withdraw consent and complain to your local data protection authority. You can withdraw advertising consent at any time in Cookie choices. Where these laws apply, we rely on consent for optional advertising technologies, performance of a contract for account services where applicable, and legitimate interests in operating and securing the site where that basis is appropriate. For details on EU rights, see the <a href="https://commission.europa.eu/law/law-topic/data-protection/information-individuals_en" className="underline hover:text-foreground transition-colors" target="_blank" rel="noopener noreferrer">European Commission guide to GDPR rights</a>.</p>
           <p className="mt-2"><strong>California residents:</strong> Where the California Consumer Privacy Act (CCPA) applies, you can ask to know what personal information is collected, used, disclosed, sold or shared, ask to correct or delete it, and exercise your rights without unlawful discrimination. Where applicable, you can also opt out of sale or sharing for cross-context behavioral advertising and limit certain uses of sensitive personal information. To submit a request, email the address above.</p>
-          <p className="mt-2">We do not sell personal information. We request non-personalized ads, as described in Section 5. In the US, select <strong>Do Not Sell or Share My Personal Information</strong> in the footer to turn off site advertising. You can also select <strong>Reject all</strong> or turn off Advertising and select <strong>Save choices</strong> in Cookie choices. If your browser exposes a Global Privacy Control signal to the site, we honor it by keeping Advertising and Google Analytics off. Learn more from the <a href="https://www.cppa.ca.gov/faq.html" className="underline hover:text-foreground transition-colors" target="_blank" rel="noopener noreferrer">California Privacy Protection Agency guide</a>.</p>
+          <p className="mt-2">If you enable Personalized ads, Google's use of data to select ads across sites may be considered sharing under applicable privacy law. In the US, select <strong>Do Not Sell or Share My Personal Information</strong> in the footer to turn off site advertising. You can also select <strong>Reject all</strong> or turn off Advertising or Personalized ads and select <strong>Save choices</strong> in Cookie choices. If your browser exposes a Global Privacy Control signal to the site, we keep Advertising, Personalized ads and Google Analytics off. Learn more from the <a href="https://www.cppa.ca.gov/faq.html" className="underline hover:text-foreground transition-colors" target="_blank" rel="noopener noreferrer">California Privacy Protection Agency guide</a>.</p>
         </div>
 
         <div>

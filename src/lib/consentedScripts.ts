@@ -1,4 +1,4 @@
-import { ANALYTICS_READY, canRequestGoogleAds, getEffectiveConsent, type ConsentPurposes } from '@/lib/consentPreferences';
+import { ANALYTICS_READY, canPersonalizeGoogleAds, canRequestGoogleAds, getEffectiveConsent, type ConsentPurposes } from '@/lib/consentPreferences';
 import { ALL_GAMES } from '@/data/gameRegistry';
 import { HUB_NAV } from '@/lib/sportHubNav';
 import { EDITORIAL_RAIL_ROUTES } from '@/components/ads/editorialRailRoutes';
@@ -35,10 +35,15 @@ function updateGoogleConsent(purposes: ConsentPurposes): void {
     });
     window.__DUKB_CONSENT_DEFAULTED__ = true;
   }
+  const advertising = purposes.advertising && canRequestGoogleAds();
+  const personalized = advertising && canPersonalizeGoogleAds();
+  const queue = Reflect.get(window, 'adsbygoogle');
+  if (queue) queue.requestNonPersonalizedAds = personalized ? 0 : 1;
   window.gtag('consent', 'update', {
-    ad_storage: purposes.advertising && canRequestGoogleAds() ? 'granted' : 'denied',
+    ad_storage: advertising ? 'granted' : 'denied',
     analytics_storage: 'denied',
-    ad_user_data: 'denied', ad_personalization: 'denied',
+    ad_user_data: personalized ? 'granted' : 'denied',
+    ad_personalization: personalized ? 'granted' : 'denied',
   });
 }
 
@@ -50,6 +55,15 @@ export function getAdSenseScript(): HTMLScriptElement | null {
 
 export function publisherWaitingForRegion(): boolean {
   return getAdSenseScript()?.hasAttribute('data-dukb-waiting-for-region') === true;
+}
+
+export function syncPublisherPersonalization(): void {
+  if (!getAdSenseScript()) return;
+  const advertising = !publisherWaitingForRegion() && canRequestGoogleAds();
+  const personalized = advertising && canPersonalizeGoogleAds();
+  if (Reflect.get(window, 'adsbygoogle')?.requestNonPersonalizedAds !== (personalized ? 0 : 1)) {
+    updateGoogleConsent({ ...getEffectiveConsent(), advertising });
+  }
 }
 
 export function pausePublisherForRegion(): void {
@@ -93,13 +107,12 @@ function startAdSense(): boolean {
       const queue = Reflect.get(window, 'adsbygoogle');
       if (queue) queue.pauseAdRequests = 0;
       delete script.dataset.dukbWaitingForRegion;
-    }
+    } else syncPublisherPersonalization();
     return true;
   }
-  updateGoogleConsent({ ...getEffectiveConsent(), advertising: true });
   const w = window as Window & { adsbygoogle?: AdSenseQueue };
   w.adsbygoogle = w.adsbygoogle || [];
-  w.adsbygoogle.requestNonPersonalizedAds = 1;
+  updateGoogleConsent({ ...getEffectiveConsent(), advertising: true });
   if (w.adsbygoogle.pauseAdRequests === 1) w.adsbygoogle.pauseAdRequests = 0;
   const s = document.createElement('script');
   s.async = true;

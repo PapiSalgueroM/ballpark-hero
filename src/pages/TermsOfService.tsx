@@ -20,7 +20,7 @@ const TermsOfService = () => {
       </button>
       <h1 className="text-3xl font-bold mb-8">Terms of Service</h1>
 
-      <p className="text-sm text-muted-foreground mb-6">Last updated: December 1, 2026</p>
+      <p className="text-sm text-muted-foreground mb-6">Last updated: December 3, 2026</p>
 
       <section className="space-y-6 text-sm leading-relaxed text-muted-foreground">
         <div>
@@ -49,7 +49,7 @@ const TermsOfService = () => {
 
         <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">5. Advertising</h2>
-          <p>Advertising can help cover hosting costs and keep the Site free. The Site is set up to request Google AdSense ads in non-personalized mode. Eligible public pages can request ads when Advertising is on under your regional settings or your saved choice. {ANALYTICS_READY ? 'Google Analytics measures public page views. It starts on for a confirmed US visit with no saved analytics choice. Elsewhere it requires your opt-in. You can turn it off in Cookie choices.' : 'Analytics is a separate purpose and is currently paused.'} A Global Privacy Control signal keeps Advertising and Google Analytics off. You can leave optional purposes off and still play. See our <Link to="/privacy" className="underline hover:text-foreground transition-colors">Privacy Policy</Link> for the full advertising disclosure and how to change your choices.</p>
+          <p>Advertising can help cover hosting costs and keep the Site free. Eligible public pages can request ads when Advertising is on under your regional settings or your saved choice. We request non-personalized ads by default. Personalized ads require a separate choice and, where applicable, confirmation through Google's European consent message. {ANALYTICS_READY ? 'Google Analytics measures public page views. It starts on for a confirmed US visit with no saved analytics choice. Elsewhere it requires your opt-in. You can turn it off in Cookie choices.' : 'Analytics is a separate purpose and is currently paused.'} A Global Privacy Control signal keeps Advertising, Personalized ads and Google Analytics off. You can leave optional purposes off and still play. See our <Link to="/privacy" className="underline hover:text-foreground transition-colors">Privacy Policy</Link> for the full advertising disclosure and how to change your choices.</p>
         </div>
 
         <div>

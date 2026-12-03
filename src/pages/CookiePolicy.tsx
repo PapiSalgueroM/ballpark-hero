@@ -19,7 +19,7 @@ const CookiePolicy = () => {
       </Link>
       <h1 className="text-3xl font-bold mb-8">Cookie Policy</h1>
 
-      <p className="text-sm text-muted-foreground mb-6">Last updated: December 1, 2026</p>
+      <p className="text-sm text-muted-foreground mb-6">Last updated: December 3, 2026</p>
 
       <section className="space-y-6 text-sm leading-relaxed text-muted-foreground">
         <div>
@@ -30,7 +30,7 @@ const CookiePolicy = () => {
         <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">Your choices</h2>
           <RegionalAdChoices />
-          <p className="mt-2">{ANALYTICS_READY && REGIONAL_ANALYTICS_NOTICE} Renewing Advertising leaves your Google Analytics choice and its 180-day period unchanged. {ANALYTICS_READY ? 'Reject all keeps both options off. Accept all turns on both available options.' : 'Reject all keeps Advertising off. Accept all turns Advertising on where available.'} Save choices applies your selection. These time limits apply to cookie choices. Game saves and provider records have their own retention periods.</p>
+          <p className="mt-2">{ANALYTICS_READY && REGIONAL_ANALYTICS_NOTICE} Reject all turns off optional purposes. Accept all enables Advertising and available Google Analytics. To allow Personalized ads for 30 days, use the separate setting in Cookie choices and select Save choices. Renewing any of these permissions leaves the others unchanged. Game saves and provider records have their own retention periods.</p>
           <p className="mt-2">To determine which regional settings apply, our browser reads the country code from Cloudflare on this site. It keeps the regional settings in memory for this visit. We do not save the country or IP address for this check.</p>
           <p className="mt-2">{ANALYTICS_READY
             ? 'To stop Google Analytics, open Cookie choices here or in the footer, turn Google Analytics off and save.'
@@ -50,7 +50,7 @@ const CookiePolicy = () => {
 
         <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">Advertising</h2>
-          <p>Ads help pay for the free games. When Advertising is on, the site can request Google AdSense ads on eligible public pages, including games and sports hubs. Google may not show an ad on every visit. We request non-personalized ads. These may still use cookies and identifiers for delivery, frequency limits, measurement and fraud prevention. They are not anonymous ads. See the <Link to="/privacy" className="underline hover:text-foreground transition-colors">Privacy Policy</Link>'s advertising section and <a href="https://policies.google.com/technologies/partner-sites" className="underline hover:text-foreground transition-colors" target="_blank" rel="noopener noreferrer">Google's linked privacy information</a> for more detail.</p>
+          <p>Ads help pay for the free games. When Advertising is on, the site can request Google AdSense ads on eligible public pages, including games and sports hubs. Google may not show an ad on every visit. We request non-personalized ads by default. These may still use cookies and identifiers for delivery, frequency limits, measurement and fraud prevention. If you allow Personalized ads, Google may use information about your activity to select ads. Where Google's European consent message applies, Google must confirm that permission too. See the <Link to="/privacy" className="underline hover:text-foreground transition-colors">Privacy Policy</Link>'s advertising section and <a href="https://policies.google.com/technologies/partner-sites" className="underline hover:text-foreground transition-colors" target="_blank" rel="noopener noreferrer">Google's linked privacy information</a> for more detail.</p>
         </div>
 
         <div>

@@ -38,7 +38,9 @@ describe.each([['Privacy Policy', PrivacyPolicy], ['Cookie Policy', CookiePolicy
       expect(text).toMatch(/US and Australia, Advertising starts on unless you turn it off/);
       expect(text).toMatch(/keep your saved opt-out/);
       expect(text).toMatch(/Global Privacy Control signal from your browser keeps Advertising off/);
-      expect(text).toMatch(/Renewing Advertising leaves your Google Analytics choice and its 180-day period unchanged/);
+      expect(text).toMatch(/Renewing (one purpose|any of these permissions) leaves the other/);
+      expect(text).toMatch(/Personalized ads.{0,140}30 days/);
+      expect(text).toMatch(/non-personalized ads by default/i);
       expect(text).toContain('With no saved analytics choice, Google Analytics starts on when we confirm a US visit.');
       if (route === 'privacy') {
         expect(text).toContain('The page views we send omit query strings, URL fragments and the referring page.');
