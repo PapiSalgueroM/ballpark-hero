@@ -1,10 +1,11 @@
 import { HUB_NAV } from '@/lib/sportHubNav';
 import { normalizeRoutePath } from '@/lib/routePath';
 import { EDITORIAL_RAIL_ROUTES } from './editorialRailRoutes';
+import { significantSearch } from './publicAdEligibility';
 
 const browsingPages = new Set(['/', ...HUB_NAV.map(hub => hub.route), ...EDITORIAL_RAIL_ROUTES]);
 const browsingPage = (url: Pick<Location, 'search' | 'hash' | 'pathname'>) =>
-  !url.search && !url.hash && browsingPages.has(normalizeRoutePath(url.pathname));
+  significantSearch(url.search) === '' && !url.hash && browsingPages.has(normalizeRoutePath(url.pathname));
 
 // Only transitions between public browsing pages could ever use a vignette.
 // An ordinary game URL can open an existing save without a query parameter.

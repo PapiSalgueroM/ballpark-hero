@@ -1,5 +1,5 @@
 import { getAdvertisingRegion, hasRegionalAdDefault, hasRegionalAnalyticsDefault, regionalLookupPending } from '@/lib/advertisingRegion';
-import { hasEuropeanAdConsent } from '@/lib/europeanAdConsent';
+import { hasEuropeanAdConsent, hasEuropeanPersonalizedAdConsent } from '@/lib/europeanAdConsent';
 import { getStorageTrouble, safeLocalStorage, settlePendingSaves } from '@/lib/safeStorage';
 
 export const CONSENT_KEY = 'cookie-consent-v2';
@@ -18,8 +18,10 @@ export interface ConsentPreferences {
   advertisingConfirmedAt?: number;
   useAnalyticsDefault?: true;
   useEuropeanAdConsent?: true;
+  /** Explicit, separate permission for personalized ads. Absent on every record saved before it existed. */
+  personalizedAds?: true;
 }
-export interface ConsentPurposes { advertising: boolean; analytics: boolean }
+export interface ConsentPurposes { advertising: boolean; analytics: boolean; personalizedAds?: boolean }
 let pendingWithdrawal: ConsentPurposes = { advertising: false, analytics: false };
 
 // Latched for this document. A component remount must not resume vendor code.
@@ -44,7 +46,8 @@ function storedPreferences(raw: string | null, now = Date.now()): ConsentPrefere
     const at = value.advertisingConfirmedAt;
     return { version: 2, advertising: value.advertising,
       analytics: value.analytics && value.analyticsOptIn === 1 && now - value.updatedAt < CONSENT_MAX_AGE_MS,
-      updatedAt: value.updatedAt, ...(Number.isFinite(at) && at >= 0 && at <= now && { advertisingConfirmedAt: at }),
+      updatedAt: value.updatedAt, ...(value.personalizedAds === true && value.advertising && { personalizedAds: true as const }),
+      ...(Number.isFinite(at) && at >= 0 && at <= now && { advertisingConfirmedAt: at }),
       ...(value.useEuropeanAdConsent === true && !value.advertising && at === undefined && { useEuropeanAdConsent: true as const }),
       ...(value.useAnalyticsDefault === true && !value.analytics && value.analyticsOptIn === undefined && { useAnalyticsDefault: true as const }) };
   } catch { return null; }
@@ -60,7 +63,9 @@ function currentPreferences(value: ConsentPreferences | null, now: number): Cons
   if (!value) return null;
   const current = currentAdChoice(value, now);
   if (!current && now - value.updatedAt >= CONSENT_MAX_AGE_MS) return null;
-  return { ...value, advertising: value.advertising && current };
+  const advertising = value.advertising && current;
+  const { personalizedAds, ...rest } = value;
+  return { ...rest, advertising, ...(advertising && personalizedAds && { personalizedAds }) };
 }
 
 export function parseConsentPreferences(raw: string | null, now = Date.now()): ConsentPreferences | null {
@@ -111,8 +116,6 @@ export function mayUseRegionalAnalyticsDefault(): boolean {
 
 export function consentPrompt(): 'choices' | 'renew' | null {
   if (isGlobalPrivacyControlEnabled() || safeLocalStorage.getItem('cookie-consent') === 'essential') return null;
-  // The footer offers a voluntary choice in countries where services stay off by default.
-  if (getAdvertisingRegion() === 'opt-in') return null;
   if (getStorageTrouble() === null && (hasRegionalAdDefault() || regionalLookupPending())) return null;
   const raw = safeLocalStorage.getItem(CONSENT_KEY);
   const value = storedPreferences(raw);
@@ -142,6 +145,17 @@ export function canRequestGoogleAds(): boolean {
   return getEffectiveConsent().advertising || usesEuropeanAdChoice();
 }
 
+/**
+ * Whether ad requests may be personalized. Europe follows Google's certified
+ * CMP (TCF purposes 3 and 4). Elsewhere only a saved, explicit site choice
+ * counts; a regional default or an older "advertising allowed" never does.
+ */
+export function canPersonalizeGoogleAds(): boolean {
+  if (!canRequestGoogleAds() || pendingWithdrawal.advertising || isGlobalPrivacyControlEnabled()) return false;
+  if (getAdvertisingRegion() === 'europe') return hasEuropeanPersonalizedAdConsent();
+  return readConsentPreferences()?.personalizedAds === true;
+}
+
 export function migrateConsentPreferences(): 'accepted' | 'essential' | null {
   const legacy = safeLocalStorage.getItem('cookie-consent');
   if (legacy === 'essential') {
@@ -159,6 +173,8 @@ function writeConsentPreferences(purposes: ConsentPurposes, analyticsUpdatedAt =
     advertising: !pendingWithdrawal.advertising && purposes.advertising && !isGlobalPrivacyControlEnabled(),
     analytics: !pendingWithdrawal.analytics && !isGlobalPrivacyControlEnabled() && ANALYTICS_READY && purposes.analytics,
     updatedAt: analyticsUpdatedAt,
+    ...(purposes.personalizedAds === true && purposes.advertising && !pendingWithdrawal.advertising && !isGlobalPrivacyControlEnabled()
+      && getAdvertisingRegion() !== 'europe' && { personalizedAds: true as const }),
     ...(follow === 'european-ad-consent' && !pendingWithdrawal.advertising && !isGlobalPrivacyControlEnabled()
       ? { useEuropeanAdConsent: true as const } : { advertisingConfirmedAt: Date.now() }),
     ...(follow === 'regional-analytics' && !pendingWithdrawal.analytics && !isGlobalPrivacyControlEnabled() && { useAnalyticsDefault: true as const }),
@@ -178,12 +194,14 @@ export function saveConsentPreferences(purposes: ConsentPurposes): ConsentPrefer
   return next;
 }
 
-export function saveAdvertisingChoice(advertising: boolean): void {
+export function saveAdvertisingChoice(advertising: boolean, personalizedAds?: boolean): void {
   const raw = safeLocalStorage.getItem(CONSENT_KEY);
   const previous = storedPreferences(raw);
   // An advertising-only edit cannot turn a preselected US default into a worldwide grant.
   const keepRegionalAnalytics = analyticsUndecided(raw, previous);
-  writeConsentPreferences({ advertising, analytics: previous?.analytics ?? false }, previous?.updatedAt, keepRegionalAnalytics ? 'regional-analytics' : undefined);
+  // A renewal keeps an earlier explicit personalization answer; it never creates one.
+  const personalized = advertising && (personalizedAds ?? previous?.personalizedAds === true);
+  writeConsentPreferences({ advertising, analytics: previous?.analytics ?? false, personalizedAds: personalized }, previous?.updatedAt, keepRegionalAnalytics ? 'regional-analytics' : undefined);
   window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));
 }
 

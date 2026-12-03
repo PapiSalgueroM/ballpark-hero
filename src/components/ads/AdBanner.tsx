@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FOOTER_AD_REQUESTED } from './publicAdEligibility';
+import { notePlacement } from '@/lib/adDiagnostics';
 import { CONSENT_CHANGED_EVENT, getAdSenseScript, loadAdSense } from '@/lib/consentedScripts';
 import { canRequestGoogleAds, CONSENT_EFFECTIVE_CHANGED_EVENT, CONSENT_KEY } from '@/lib/consentPreferences';
 
@@ -140,6 +141,7 @@ function PublicDisplayAd({ slot, placement, onRequested, className = '' }: AdBan
       try {
         (window.adsbygoogle = window.adsbygoogle || []).push({});
         pushed.current = true;
+        notePlacement(placement, 'initialized');
         if (placement === 'public-footer') window.dispatchEvent(new Event(FOOTER_AD_REQUESTED));
         if (adRef.current) onRequested?.(adRef.current);
       } catch {
@@ -160,14 +162,14 @@ function PublicDisplayAd({ slot, placement, onRequested, className = '' }: AdBan
     if (!consent || !el || state !== 'unknown') return;
     const read = () => {
       const status = el.getAttribute('data-ad-status');
-      if (status === 'filled') setState('filled');
-      else if (status === 'unfilled') setState('empty');
+      if (status === 'filled') { setState('filled'); notePlacement(placement, 'filled'); }
+      else if (status === 'unfilled') { setState('empty'); notePlacement(placement, 'unfilled'); }
     };
     read();
     const mo = new MutationObserver(read);
     mo.observe(el, { attributes: true, attributeFilter: ['data-ad-status'] });
     return () => mo.disconnect();
-  }, [consent, state]);
+  }, [consent, state, placement]);
 
   // Keep pending inventory mounted until the publisher reports its outcome.
   if (!consent) return null;

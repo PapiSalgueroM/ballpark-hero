@@ -3,13 +3,14 @@ import { flushSync } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { canRequestGoogleAds, CONSENT_CHANGED_EVENT, CONSENT_EFFECTIVE_CHANGED_EVENT } from '@/lib/consentPreferences';
 import { normalizeRoutePath } from '@/lib/routePath';
-import { AD_BLOCKING_MODAL, AD_SCREEN_MARKERS, FOOTER_AD_REQUESTED, hasBlockingAdModal, isPublicAdAddress, isPublicAdContent, isPublicAdDocument } from './publicAdEligibility';
+import { AD_BLOCKING_MODAL, AD_SCREEN_MARKERS, FOOTER_AD_REQUESTED, hasBlockingAdModal, isPublicAdAddress, isPublicAdContent, isPublicAdDocument, significantSearch } from './publicAdEligibility';
 
 export function usePublicAdEligibility(mediaQuery: string, onPublicVisit?: () => void): boolean {
   const { pathname, search, hash } = useLocation();
   const path = normalizeRoutePath(pathname);
   const publicAddress = isPublicAdAddress(path, search, hash);
-  const address = path + search;
+  // Tracking values changing on the same page must not tear down and re-request a unit.
+  const address = path + (significantSearch(search) ?? search);
   const [allowedAddress, setAllowedAddress] = useState<string | null>(null);
   const visit = useRef({ hadHomeSlot: false, issuedFooter: false, retired: false });
   useLayoutEffect(() => { visit.current = { hadHomeSlot: false, issuedFooter: false, retired: false }; }, [path]);

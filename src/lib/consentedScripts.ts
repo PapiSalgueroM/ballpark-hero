@@ -1,4 +1,5 @@
-import { ANALYTICS_READY, canRequestGoogleAds, getEffectiveConsent, type ConsentPurposes } from '@/lib/consentPreferences';
+import { noteLibrary, notePersonalized, notePlacement } from '@/lib/adDiagnostics';
+import { ANALYTICS_READY, canPersonalizeGoogleAds, canRequestGoogleAds, getEffectiveConsent, type ConsentPurposes } from '@/lib/consentPreferences';
 import { ALL_GAMES } from '@/data/gameRegistry';
 import { HUB_NAV } from '@/lib/sportHubNav';
 import { EDITORIAL_RAIL_ROUTES } from '@/components/ads/editorialRailRoutes';
@@ -35,11 +36,22 @@ function updateGoogleConsent(purposes: ConsentPurposes): void {
     });
     window.__DUKB_CONSENT_DEFAULTED__ = true;
   }
+  const ads = purposes.advertising && canRequestGoogleAds();
+  const personal = ads && canPersonalizeGoogleAds();
   window.gtag('consent', 'update', {
-    ad_storage: purposes.advertising && canRequestGoogleAds() ? 'granted' : 'denied',
+    ad_storage: ads ? 'granted' : 'denied',
     analytics_storage: 'denied',
-    ad_user_data: 'denied', ad_personalization: 'denied',
+    ad_user_data: personal ? 'granted' : 'denied', ad_personalization: personal ? 'granted' : 'denied',
   });
+  applyPersonalization(personal);
+}
+
+// Non-personalized unless this visitor's own informed choice (or Google's CMP in Europe) allows it.
+function applyPersonalization(personal = canPersonalizeGoogleAds()): void {
+  const w = window as Window & { adsbygoogle?: AdSenseQueue };
+  if (!w.adsbygoogle) return;
+  w.adsbygoogle.requestNonPersonalizedAds = personal ? 0 : 1;
+  notePersonalized(personal);
 }
 
 type AdSenseQueue = unknown[] & { requestNonPersonalizedAds?: number; pauseAdRequests?: number };
@@ -68,14 +80,16 @@ const PUBLIC_AD_SLOT = [
 ].map(placement => placement + ' ins.adsbygoogle[data-ad-slot="7540487748"]').join(',');
 
 export function loadAdSense(requestedSlot?: HTMLModElement | null): boolean {
+  const placement = requestedSlot?.closest<HTMLElement>('[data-dukb-manual-ad]')?.dataset.dukbManualAd ?? 'page';
+  const refuse = (reason: string) => { notePlacement(placement, 'suppressed', reason); return false; };
   try {
-    if (!canRequestGoogleAds()) return false;
-    if (!isPublicAdPlacementAllowed()) return false;
+    if (!canRequestGoogleAds()) return refuse('no-ad-consent');
+    if (!isPublicAdPlacementAllowed()) return refuse('page-not-eligible');
     const slot = requestedSlot === undefined ? document.querySelector(PUBLIC_AD_SLOT) : requestedSlot;
-    if (!slot?.isConnected || !slot.matches(PUBLIC_AD_SLOT)) return false;
-    if (slot.closest('[data-ad-rail]') ? !window.matchMedia(DESKTOP_RAIL_MEDIA).matches : window.innerWidth < 320) return false;
+    if (!slot?.isConnected || !slot.matches(PUBLIC_AD_SLOT)) return refuse('slot-missing');
+    if (slot.closest('[data-ad-rail]') ? !window.matchMedia(DESKTOP_RAIL_MEDIA).matches : window.innerWidth < 320) return refuse('too-narrow');
     return startAdSense();
-  } catch { return false; }
+  } catch { return refuse('error'); }
 }
 
 // The publisher can optimize an eligible page even when a manual unit cannot fit.
@@ -94,22 +108,29 @@ function startAdSense(): boolean {
       if (queue) queue.pauseAdRequests = 0;
       delete script.dataset.dukbWaitingForRegion;
     }
+    applyPersonalization();
     return true;
   }
   updateGoogleConsent({ ...getEffectiveConsent(), advertising: true });
   const w = window as Window & { adsbygoogle?: AdSenseQueue };
   w.adsbygoogle = w.adsbygoogle || [];
-  w.adsbygoogle.requestNonPersonalizedAds = 1;
+  applyPersonalization();
   if (w.adsbygoogle.pauseAdRequests === 1) w.adsbygoogle.pauseAdRequests = 0;
   const s = document.createElement('script');
   s.async = true;
   s.crossOrigin = 'anonymous';
   s.dataset.dukbAdLoading = '';
+  // Google's documented switch: anchor ads may only use the bottom edge, away
+  // from the header menu. Whether anchors run at all is an account setting.
+  s.dataset.overlays = 'bottom';
+  noteLibrary('loading');
   s.onload = () => {
+    noteLibrary('loaded');
     delete s.dataset.dukbAdLoading;
     s.onload = s.onerror = null;
   };
   s.onerror = () => {
+    noteLibrary('failed');
     if (s.isConnected) document.documentElement.setAttribute('data-dukb-ad-load-failed', '');
     s.onload = s.onerror = null;
     s.remove();

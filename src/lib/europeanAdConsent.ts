@@ -21,9 +21,12 @@ interface ConsentWindow extends Window {
 }
 let watching = false;
 let permitted = false;
+let personalized = false;
 export const hasEuropeanAdConsent = () => permitted;
+/** Google's own CMP answer for personalized ads: purposes 3 and 4 by consent, on top of the basic grant. */
+export const hasEuropeanPersonalizedAdConsent = () => permitted && personalized;
 
-function allowsNonPersonalizedAds(data: TCData): boolean {
+export function allowsNonPersonalizedAds(data: TCData): boolean {
   if (data.cmpId !== 300 || data.gdprApplies !== true || data.isServiceSpecific !== true || data.cmpStatus !== 'loaded'
     || (data.eventStatus !== 'tcloaded' && data.eventStatus !== 'useractioncomplete')
     || !data.tcString || !/^C[A-Za-z0-9_-]{35,}(?:\.[A-Za-z0-9_-]+)*$/.test(data.tcString)) return false;
@@ -38,6 +41,14 @@ function allowsNonPersonalizedAds(data: TCData): boolean {
   });
 }
 
+export function allowsPersonalizedAds(data: TCData): boolean {
+  if (!allowsNonPersonalizedAds(data)) return false;
+  return [3, 4].every(purpose => {
+    const required = data.publisher?.restrictions?.[purpose]?.[googleVendor];
+    return required !== 0 && required !== 2 && data.purpose?.consents?.[purpose] === true;
+  });
+}
+
 export function watchEuropeanAdConsent(): void {
   if (watching) return;
   watching = true;
@@ -47,8 +58,10 @@ export function watchEuropeanAdConsent(): void {
     try {
       provider.__tcfapi('addEventListener', 2, (data, success) => {
         const allowed = success === true && !!data && allowsNonPersonalizedAds(data);
-        if (allowed === permitted) return;
+        const personal = allowed && !!data && allowsPersonalizedAds(data);
+        if (allowed === permitted && personal === personalized) return;
         permitted = allowed;
+        personalized = personal;
         window.dispatchEvent(new Event(EUROPEAN_AD_DECISION_CHANGED));
       });
     } catch { /* The publisher remains off without a provider decision. */ }
