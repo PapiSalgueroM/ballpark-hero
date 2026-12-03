@@ -64,6 +64,13 @@ const HEAD_SETTLE_FRAMES = 2;
 
 type AdState = 'unknown' | 'filled' | 'empty';
 
+// These document-local counters reflect the manual units the browser observes.
+function countDisplayObservation(outcome: 'requested' | 'filled' | 'unfilled'): void {
+  const attribute = 'data-dukb-display-' + outcome;
+  const root = document.documentElement;
+  root.setAttribute(attribute, String(Number(root.getAttribute(attribute)) + 1));
+}
+
 function readStoredConsent(): boolean {
   return canRequestGoogleAds();
 }
@@ -140,6 +147,7 @@ function PublicDisplayAd({ slot, placement, onRequested, className = '' }: AdBan
       try {
         (window.adsbygoogle = window.adsbygoogle || []).push({});
         pushed.current = true;
+        countDisplayObservation('requested');
         if (placement === 'public-footer') window.dispatchEvent(new Event(FOOTER_AD_REQUESTED));
         if (adRef.current) onRequested?.(adRef.current);
       } catch {
@@ -160,12 +168,14 @@ function PublicDisplayAd({ slot, placement, onRequested, className = '' }: AdBan
     if (!consent || !el || state !== 'unknown') return;
     const read = () => {
       const status = el.getAttribute('data-ad-status');
-      if (status === 'filled') setState('filled');
-      else if (status === 'unfilled') setState('empty');
+      if (status !== 'filled' && status !== 'unfilled') return;
+      mo.disconnect();
+      countDisplayObservation(status);
+      setState(status === 'filled' ? 'filled' : 'empty');
     };
-    read();
     const mo = new MutationObserver(read);
     mo.observe(el, { attributes: true, attributeFilter: ['data-ad-status'] });
+    read();
     return () => mo.disconnect();
   }, [consent, state]);
 

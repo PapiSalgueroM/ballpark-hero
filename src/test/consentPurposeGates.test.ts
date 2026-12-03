@@ -165,4 +165,24 @@ describe('each optional loader requires its own current affirmative purpose', ()
     expect(analyticsScripts()).toHaveLength(1);
     expect(Reflect.get(Reflect.get(window, 'adsbygoogle'), 'requestNonPersonalizedAds')).toBe(1);
   });
+
+  it('uses a current personalization opt-in and downgrades an already loaded publisher when it expires', () => {
+    const now = Date.now();
+    safeLocalStorage.setItem(KEY, record(true, false, now));
+    safeLocalStorage.setItem('dukb-ad-personalization-v1', JSON.stringify({ allowed: true, updatedAt: now }));
+    const slot = mountPublicFooterSlot();
+    expect(loadAdSense(slot)).toBe(true);
+    expect(window.adsbygoogle.requestNonPersonalizedAds).toBe(0);
+    expect(Array.from(window.dataLayer!.at(-1) as ArrayLike<unknown>)[2]).toMatchObject({
+      ad_personalization: 'granted', ad_user_data: 'granted', analytics_storage: 'denied',
+    });
+
+    safeLocalStorage.setItem('dukb-ad-personalization-v1', JSON.stringify({ allowed: true, updatedAt: now - 30 * 86400000 }));
+    expect(loadAdSense(slot)).toBe(true);
+    expect(adScripts()).toHaveLength(1);
+    expect(window.adsbygoogle.requestNonPersonalizedAds).toBe(1);
+    expect(Array.from(window.dataLayer!.at(-1) as ArrayLike<unknown>)[2]).toMatchObject({
+      ad_personalization: 'denied', ad_user_data: 'denied', ad_storage: 'granted',
+    });
+  });
 });

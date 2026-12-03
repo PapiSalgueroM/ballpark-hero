@@ -3,13 +3,15 @@ import { flushSync } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { canRequestGoogleAds, CONSENT_CHANGED_EVENT, CONSENT_EFFECTIVE_CHANGED_EVENT } from '@/lib/consentPreferences';
 import { normalizeRoutePath } from '@/lib/routePath';
+import { CLUB_MANAGER_ACTIVE_RESUME_QUERY } from '@/lib/clubManagerSaveKeys';
 import { AD_BLOCKING_MODAL, AD_SCREEN_MARKERS, FOOTER_AD_REQUESTED, hasBlockingAdModal, isPublicAdAddress, isPublicAdContent, isPublicAdDocument } from './publicAdEligibility';
 
 export function usePublicAdEligibility(mediaQuery: string, onPublicVisit?: () => void): boolean {
   const { pathname, search, hash } = useLocation();
   const path = normalizeRoutePath(pathname);
   const publicAddress = isPublicAdAddress(path, search, hash);
-  const address = path + search;
+  // Public campaign tags and browsing filters belong to the same page visit.
+  const address = search === CLUB_MANAGER_ACTIVE_RESUME_QUERY ? path + search : path;
   const [allowedAddress, setAllowedAddress] = useState<string | null>(null);
   const visit = useRef({ hadHomeSlot: false, issuedFooter: false, retired: false });
   useLayoutEffect(() => { visit.current = { hadHomeSlot: false, issuedFooter: false, retired: false }; }, [path]);

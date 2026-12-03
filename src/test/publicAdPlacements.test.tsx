@@ -7,6 +7,9 @@ import AdBanner from '@/components/ads/AdBanner';
 import { GameDesktopRails } from '@/components/ads/GameDesktopRails';
 import { PublicFooterAd } from '@/components/ads/PublicFooterAd';
 import { loadAdSense } from '@/lib/consentedScripts';
+import { isPublicAdAddress } from '@/components/ads/publicAdEligibility';
+import { ALL_GAMES } from '@/data/gameRegistry';
+import { HUB_NAV } from '@/lib/sportHubNav';
 import { saveConsentPreferences } from '@/lib/consentPreferences';
 import { confirmAdOptInRegion, mountPublicFooterSlot, publicAdCanonical } from './fixtures/publicAdSlot';
 import manifest from '../../public/manifest.json';
@@ -30,6 +33,7 @@ afterEach(() => {
   document.head.innerHTML = '';
   document.body.innerHTML = '';
   document.documentElement.removeAttribute('data-dukb-ad-load-failed');
+  for (const observation of ['requested', 'filled', 'unfilled']) document.documentElement.removeAttribute('data-dukb-display-' + observation);
   for (const name of ['adsbygoogle', 'gtag', 'dataLayer', '__DUKB_CONSENT_DEFAULTED__']) Reflect.deleteProperty(window, name);
 });
 
@@ -59,6 +63,12 @@ it.each([true, false])('requires desktop pointer and hover in the extra rail wid
   viewport.mockRestore();
 });
 
+it('admits each registered game and sport hub by its ordinary campaign URL', () => {
+  const paths = [...ALL_GAMES.map(game => game.path), ...HUB_NAV.map(hub => hub.route)];
+  expect(paths.length).toBeGreaterThan(100);
+  expect(paths.filter(path => !isPublicAdAddress(path, '?utm_source=newsletter', ''))).toEqual([]);
+});
+
 it.each([manifest.start_url, ...manifest.shortcuts.map(shortcut => shortcut.url)])(
   'loads one publisher tag on the installed app launch %s', async address => {
     history.replaceState({}, '', address);
@@ -73,6 +83,56 @@ it.each([manifest.start_url, ...manifest.shortcuts.map(shortcut => shortcut.url)
   },
 );
 
+
+it.each([
+  '/footle?utm_source=instagram',
+  '/?utm_source=newsletter&utm_medium=email&utm_campaign=winter%20sports#home-dailies',
+  '/#sport-soccer',
+  '/soccer?filter=daily',
+  '/college?filter=sim&utm_source=newsletter',
+  '/fight-promoter?mode=mma',
+  '/fight-promoter?mode=boxing',
+])('loads one publisher for the public URL %s', address => {
+  history.replaceState({}, '', address);
+  publicAdCanonical(location.pathname);
+  expect(loadAdSense(mountPublicFooterSlot())).toBe(true);
+  expect(tags()).toHaveLength(1);
+});
+
+it.each([
+  '/footle?utm_source=instagram&slot=1',
+  '/footle?utm_source=instagram&utm_source=email',
+  '/footle?utm_source=',
+  '/footle?utm_source=%C3',
+  '/footle?utm_source=name%40example.com',
+  '/?utm_source=instagram#shared',
+  '/soccer?filter=saved',
+  '/college?filter=sim&q=personal',
+  '/footle?filter=sim',
+  '/fight-promoter?mode=other',
+])('keeps protected or malformed URLs ineligible %s', address => {
+  history.replaceState({}, '', address);
+  publicAdCanonical(location.pathname);
+  expect(loadAdSense(mountPublicFooterSlot())).toBe(false);
+  expect(tags()).toHaveLength(0);
+});
+
+it('keeps the original slot when campaign tags change within a visit', async () => {
+  history.replaceState({}, '', '/footle');
+  publicAdCanonical(location.pathname);
+  render(<BrowserRouter><PublicFooterAd /></BrowserRouter>);
+  await waitFor(() => expect(slot()).toBeTruthy());
+  act(() => tags()[0].dispatchEvent(new Event('load')));
+  const original = slot();
+  expect(window.adsbygoogle).toHaveLength(1);
+  act(() => {
+    history.replaceState({}, '', '/footle?utm_source=newsletter');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  expect(slot()).toBe(original);
+  expect(tags()).toHaveLength(1);
+  expect(window.adsbygoogle).toHaveLength(1);
+});
 it.each(['/privacy', '/reset-password', '/admin/login', '/unknown-area', '/footle?slot=1', '/footle#shared',
   '/footle?source=pwa', '/soccer-career?source=pwa&slot=1', '/soccer-career?source=pwa#saves',
   '/club-manager?view=saves&source=pwa', '/?source=pwa&q=secret', '/?source=pwa&source=pwa'])(
@@ -401,6 +461,8 @@ it('keeps a slow-loading unit and a delayed fill, then labels it once', async ()
   expect(document.body.textContent).not.toContain('Advertisement');
   await act(async () => { pending.setAttribute('data-ad-status', 'filled'); });
   expect(document.body.textContent).toContain('Advertisement');
+  expect(document.documentElement).toHaveAttribute('data-dukb-display-requested', '1');
+  expect(document.documentElement).toHaveAttribute('data-dukb-display-filled', '1');
   expect(window.adsbygoogle).toHaveLength(1);
 });
 
@@ -410,6 +472,8 @@ it('collapses an explicitly unfilled unit', async () => {
   act(() => { tags()[0].dispatchEvent(new Event('load')); });
   await act(async () => { slot()!.setAttribute('data-ad-status', 'unfilled'); });
   expect(slot()).toBeNull();
+  expect(document.documentElement).toHaveAttribute('data-dukb-display-requested', '1');
+  expect(document.documentElement).toHaveAttribute('data-dukb-display-unfilled', '1');
   expect(window.adsbygoogle).toHaveLength(1);
 });
 

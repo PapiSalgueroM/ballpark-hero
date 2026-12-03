@@ -21,7 +21,9 @@ interface ConsentWindow extends Window {
 }
 let watching = false;
 let permitted = false;
+let personalized = false;
 export const hasEuropeanAdConsent = () => permitted;
+export const hasEuropeanPersonalizationConsent = () => personalized;
 
 function allowsNonPersonalizedAds(data: TCData): boolean {
   if (data.cmpId !== 300 || data.gdprApplies !== true || data.isServiceSpecific !== true || data.cmpStatus !== 'loaded'
@@ -47,8 +49,13 @@ export function watchEuropeanAdConsent(): void {
     try {
       provider.__tcfapi('addEventListener', 2, (data, success) => {
         const allowed = success === true && !!data && allowsNonPersonalizedAds(data);
-        if (allowed === permitted) return;
+        const allowPersonalization = allowed && [3, 4].every(purpose => {
+          const restriction = data.publisher?.restrictions?.[purpose]?.[googleVendor];
+          return data.purpose?.consents?.[purpose] === true && (restriction === undefined || restriction === 1);
+        });
+        if (allowed === permitted && allowPersonalization === personalized) return;
         permitted = allowed;
+        personalized = allowPersonalization;
         window.dispatchEvent(new Event(EUROPEAN_AD_DECISION_CHANGED));
       });
     } catch { /* The publisher remains off without a provider decision. */ }

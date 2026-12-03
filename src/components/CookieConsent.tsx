@@ -5,11 +5,11 @@ import { AD_SCREEN_MARKERS, isPublicAdDocument } from '@/components/ads/publicAd
 import { getAdvertisingRegion, hasRegionalAdDefault, hasRegionalAnalyticsDefault, regionalLookupPending, resolveAdvertisingRegion } from '@/lib/advertisingRegion';
 import { EUROPEAN_AD_DECISION_CHANGED } from '@/lib/europeanAdConsent';
 import { GoogleAdConsentReview } from '@/components/GoogleAdConsentReview';
-import { loadConsentedScripts, pausePublisherForRegion, publisherWaitingForRegion, stopRevokedServices } from '@/lib/consentedScripts';
+import { loadConsentedScripts, pausePublisherForRegion, publisherWaitingForRegion, stopRevokedServices, syncPublisherPersonalization } from '@/lib/consentedScripts';
 import {
-  AD_CONFIRMATION_MAX_AGE_MS, ANALYTICS_READY, CONSENT_CHANGED_EVENT, CONSENT_EFFECTIVE_CHANGED_EVENT, CONSENT_KEY, CONSENT_MAX_AGE_MS, CONSENT_OPEN_EVENT,
+  AD_CONFIRMATION_MAX_AGE_MS, AD_PERSONALIZATION_KEY, ANALYTICS_READY, CONSENT_CHANGED_EVENT, CONSENT_EFFECTIVE_CHANGED_EVENT, CONSENT_KEY, CONSENT_MAX_AGE_MS, CONSENT_OPEN_EVENT,
   canReloadAfterWithdrawal, canRequestGoogleAds, enforceGlobalPrivacyControl, getEffectiveConsent, getPendingConsentWithdrawal, isGlobalPrivacyControlEnabled,
-  consentPrompt, mayUseRegionalAnalyticsDefault, mayUseRegionalDefault, migrateConsentPreferences, needsAdvertisingRegion, readConsentPreferences, saveAdvertisingChoice, saveAnalyticsWithEuropeanAdChoice, saveConsentPreferences, setPendingConsentWithdrawal, synchronizeConsentStorageEvent, usesEuropeanAdChoice,
+  adPersonalizationDeadline, consentPrompt, mayUseRegionalAnalyticsDefault, mayUseRegionalDefault, migrateConsentPreferences, needsAdvertisingRegion, readConsentPreferences, saveAdPersonalizationChoice, saveAdvertisingChoice, saveAnalyticsChoice, saveAnalyticsWithEuropeanAdChoice, saveConsentPreferences, setPendingConsentWithdrawal, synchronizeConsentStorageEvent, usesEuropeanAdChoice,
   type ConsentPurposes,
 } from '@/lib/consentPreferences';
 import { probeStorageWrites } from '@/lib/safeStorage';
@@ -27,6 +27,7 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
   const [helpTarget, setHelpTarget] = useState<HTMLElement | null>(null);
   const [advertising, setAdvertising] = useState(false);
   const [analytics, setAnalytics] = useState(false);
+  const [personalization, setPersonalization] = useState(false);
   const [gpc, setGpc] = useState(isGlobalPrivacyControlEnabled);
   const [pendingReload, setPendingReload] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -34,6 +35,7 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
   const explicitlyOpen = useRef(false);
   const advertisingEdited = useRef(false);
   const analyticsEdited = useRef(false);
+  const personalizationEdited = useRef(false);
   const lastDelivery = useRef(canRequestGoogleAds());
   const lastEffective = useRef(getEffectiveConsent());
   const pendingRevoked = useRef<ConsentPurposes>(getPendingConsentWithdrawal());
@@ -98,6 +100,7 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
       };
       setPendingConsentWithdrawal(pendingRevoked.current);
       next = getEffectiveConsent();
+      syncPublisherPersonalization();
       lastEffective.current = next;
       lastDelivery.current = canRequestGoogleAds();
       if ((paused && next.advertising) || previous.advertising !== next.advertising || previous.analytics !== next.analytics) {
@@ -110,6 +113,8 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
       setVisible(nextPrompt !== null || explicitlyOpen.current);
       if (!saved && !advertisingEdited.current) setAdvertising(next.advertising || lastDelivery.current);
       if (!analyticsEdited.current) setAnalytics(next.analytics);
+      const personalizationExpires = adPersonalizationDeadline();
+      if (!personalizationEdited.current) setPersonalization(personalizationExpires !== null);
       if (isGlobalPrivacyControlEnabled()) { setAdvertising(false); setAnalytics(false); }
       if (pendingRevoked.current.advertising || pendingRevoked.current.analytics) {
         setAdvertising(next.advertising);
@@ -124,14 +129,13 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
       } else if (next.advertising || next.analytics) {
         loadConsentedScripts();
       }
-      if (saved) {
-        // Native timers cannot hold a 180-day delay. Recheck in bounded steps.
-        const now = Date.now();
-        const deadlines = [saved.updatedAt + CONSENT_MAX_AGE_MS];
-        if (saved.advertisingConfirmedAt !== undefined) deadlines.push(saved.advertisingConfirmedAt + (saved.advertising ? AD_CONFIRMATION_MAX_AGE_MS : CONSENT_MAX_AGE_MS));
-        const nextDeadline = Math.min(...deadlines.filter(at => at > now));
-        if (Number.isFinite(nextDeadline)) expiryTimer = window.setTimeout(reconcile, Math.min(2147483647, Math.max(50, nextDeadline - now)));
-      }
+      // Native timers cannot hold a 180-day delay. Recheck in bounded steps.
+      const now = Date.now();
+      const deadlines = personalizationExpires === null ? [] : [personalizationExpires];
+      if (saved) deadlines.push(saved.updatedAt + CONSENT_MAX_AGE_MS);
+      if (saved?.advertisingConfirmedAt !== undefined) deadlines.push(saved.advertisingConfirmedAt + (saved.advertising ? AD_CONFIRMATION_MAX_AGE_MS : CONSENT_MAX_AGE_MS));
+      const nextDeadline = Math.min(...deadlines.filter(at => at > now));
+      if (Number.isFinite(nextDeadline)) expiryTimer = window.setTimeout(reconcile, Math.min(2147483647, Math.max(50, nextDeadline - now)));
     };
     const legacy = migrateConsentPreferences();
     // Old analytics cookies/code can survive a previous release even when the
@@ -140,7 +144,7 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
     stopRevokedServices({ advertising: legacy === 'accepted' || isGlobalPrivacyControlEnabled(), analytics: !pendingAnalyticsCleanup && !getEffectiveConsent().analytics });
     reconcile();
     const onStorage = (event: StorageEvent) => {
-      if (event.key === CONSENT_KEY || event.key === 'cookie-consent' || event.key === null) {
+      if (event.key === CONSENT_KEY || event.key === AD_PERSONALIZATION_KEY || event.key === 'cookie-consent' || event.key === null) {
         synchronizeConsentStorageEvent(event);
         reconcile();
       }
@@ -150,10 +154,12 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
       explicitlyOpen.current = true;
       advertisingEdited.current = false;
       analyticsEdited.current = false;
+      personalizationEdited.current = false;
       setShowDetails(true);
       opener.current = (event as CustomEvent<{ opener?: HTMLElement }>).detail?.opener ?? null;
       setAdvertising(effective.advertising || canRequestGoogleAds());
       setAnalytics(effective.analytics);
+      setPersonalization(adPersonalizationDeadline() !== null);
       setVisible(true);
       ref.current?.focus();
     };
@@ -239,28 +245,38 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
     return () => observer.disconnect();
   }, [visible, helpTarget, waitingForRules]);
 
-  const save = (choice: ConsentPurposes, scope: 'both' | 'advertising' | 'analytics' = 'both') => {
+  const save = (choice: ConsentPurposes, scope: 'both' | 'advertising' | 'analytics' | 'european-analytics' | 'personalization' = 'both', personalized?: boolean) => {
     explicitlyOpen.current = false;
     advertisingEdited.current = false;
     analyticsEdited.current = false;
+    personalizationEdited.current = false;
     setShowDetails(false);
     setVisible(false);
-    if (scope === 'analytics') saveAnalyticsWithEuropeanAdChoice(choice.analytics);
+    if (personalized !== undefined) saveAdPersonalizationChoice(personalized, scope === 'personalization');
+    if (scope === 'analytics') saveAnalyticsChoice(choice.analytics);
+    else if (scope === 'european-analytics') saveAnalyticsWithEuropeanAdChoice(choice.analytics);
     else if (scope === 'advertising') saveAdvertisingChoice(choice.advertising);
-    else saveConsentPreferences(choice);
+    else if (scope === 'both') saveConsentPreferences(choice);
     if (!pendingRevoked.current.advertising && !pendingRevoked.current.analytics) opener.current?.focus({ preventScroll: !inlineNotice });
   };
   const saveForm = () => {
     const draft = { advertising, analytics };
-    if (!advertisingEdited.current && usesEuropeanAdChoice()) { save(draft, 'analytics'); return; }
+    const personalized = personalizationEdited.current ? advertising && personalization : undefined;
+    if (personalized !== undefined && !advertisingEdited.current && !analyticsEdited.current) {
+      save(draft, 'personalization', personalized);
+      return;
+    }
+    if (!advertisingEdited.current && usesEuropeanAdChoice()) { save(draft, 'european-analytics', personalized); return; }
+    if (!advertisingEdited.current && analyticsEdited.current) { save(draft, 'analytics', personalized); return; }
     const keepAnalytics = !analyticsEdited.current && (hasRegionalAnalyticsDefault() ||
       (preferences !== null && analytics === getEffectiveConsent().analytics));
-    save(draft, keepAnalytics ? 'advertising' : 'both');
+    save(draft, keepAnalytics ? 'advertising' : 'both', personalized);
   };
   const cancel = () => {
     explicitlyOpen.current = false;
     advertisingEdited.current = false;
     analyticsEdited.current = false;
+    personalizationEdited.current = false;
     setShowDetails(false);
     setVisible(false);
     opener.current?.focus({ preventScroll: !inlineNotice });
@@ -310,6 +326,14 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
           </label> : <p data-analytics-paused-status="">
             <strong>Google Analytics is paused.</strong> Lovable still measures basic visits.
           </p>}
+        </div>}
+        {showDetails && !renewal && <div>
+          <label className="inline-flex min-h-11 items-center gap-2 text-foreground">
+            <input type="checkbox" checked={advertising && personalization && !gpc} disabled={gpc || pendingReload || !advertising}
+              onChange={event => { personalizationEdited.current = true; setPersonalization(event.target.checked); }} />
+            Personalized ads
+          </label>
+          <p>Choose whether Google may use data about your activity to select ads for you for up to 30 days. Save choices to apply this setting.</p>
         </div>}
         {gpc && <p>Your browser's Global Privacy Control keeps advertising and Google Analytics off.</p>}
         {getAdvertisingRegion() === 'europe' && <p>Ads stay off until Google's European consent message confirms your choice.</p>}

@@ -1,3 +1,11 @@
+### December 3, 2026. Campaign links and advertising choices
+
+Public game, hub and reading pages accept recognized campaign tags. Home section anchors, public hub filters and the two Fight Promoter modes stay eligible within the same visit. Unknown parameters, saved-game screens, refusal and Global Privacy Control still keep those requests off. The publisher reads a separate, opt-in personalization choice without renewing advertising or analytics. European personalization also needs Google's consent response. The Privacy Policy, Cookie Policy and Terms snapshots now explain the choice, and those were the only three sitemap dates that changed.
+
+Manual placements record requested, filled and unfilled outcomes in the current document for QA. The values stay in browser memory. They measure the test fixture or browser placement and carry no claim of paid delivery.
+
+The production build, 313 focused tests and sixteen site checks passed locally. The 374-case browser replay used the same built application at 390 and 1366 px and forwarded zero requests to Google. It covered all 170 eligible routes, including all 137 games, five campaign and filter entry variants, and twelve protected addresses. Three first-visit rules dialogs required their own dismiss action to verify that the game becomes eligible after the dialog closes. The privacy-copy and same-page consent controls each triggered the intended failure.
+
 ### December 2, 2026. Dart Draft keyboard aim
 
 The aim button takes focus when a player chooses a position. Space or Enter locks each axis, then focus moves to the landing result. The page leaves Space available for scrolling or other controls outside the aim. The sweeping line now folds back onto the board after long frames, including when a browser pauses animation in another tab.
