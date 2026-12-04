@@ -50,6 +50,22 @@ beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('CFB recruiting position and minimum-star targeting', () => {
+  it('uses the remaining NIL budget for both boards and shows the current position benchmark', () => {
+    const { original, st } = mount(highSchool, portal, 29);
+    filter('QB', '3');
+    const top = Math.max(...st.teams[st.myTeam].players.filter(player => player.pos === 'QB').map(player => player.ovr));
+    const affordable = screen.getByRole('checkbox', { name: 'Within NIL budget' });
+    expectCounts(3, 5, 2, 3);
+    fireEvent.click(affordable);
+    expect(screen.getByText(`Your top QB is rated ${top} OVR`)).toBeVisible();
+    expectCounts(1, 5, 2, 3);
+    expect(localStorage.getItem(saveKey)).toBe(original);
+    fireEvent.click(screen.getByRole('button', { name: /Fixture Portal Quarterback QB · 4⭐ · rated 86/ }));
+    expect(read().st.nil).toBe(0);
+    expect(read().portal.map(player => player.id)).not.toContain('fixture-portal-four-quarterback');
+    expectCounts(0, 5, 0, 2);
+  });
+
   it('combines position and inclusive star threshold across both boards in source order', () => {
     mount();
     expectCounts(5, 5, 3, 3);
