@@ -34,9 +34,10 @@ async function mountBanner() {
   vi.resetModules();
   const seam = await import('@/lib/safeStorage');
   const { CookieConsent } = await import('@/components/CookieConsent');
+  const { openConsentChoices } = await import('@/lib/consentPreferences');
   let view!: ReturnType<typeof render>;
   await act(async () => { view = render(<MemoryRouter><CookieConsent /></MemoryRouter>); });
-  return { seam, view, CookieConsent };
+  return { seam, view, CookieConsent, openConsentChoices };
 }
 const banner = () => screen.queryByRole('region', { name: 'Cookie choices' });
 
@@ -101,8 +102,9 @@ describe.each(['blocked', 'full'] as const)('the cookie banner with storage %s',
 
 describe('the cookie banner, the cases around those two', () => {
   it('storage that fills up after the page loaded: Reject all still dismisses and nothing loads', async () => {
-    const { seam, view, CookieConsent } = await mountBanner();
+    const { seam, view, CookieConsent, openConsentChoices } = await mountBanner();
     expect(seam.getStorageTrouble()).toBeNull();
+    act(() => openConsentChoices());
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(quota);
     fireEvent.click(screen.getByRole('button', { name: 'Reject all' }));
     expect(banner()).toBeNull();
@@ -123,7 +125,8 @@ describe('the cookie banner, the cases around those two', () => {
   });
 
   it('a browser that stores normally: the answer goes to the real storage, exactly as before', async () => {
-    const { seam } = await mountBanner();
+    const { seam, openConsentChoices } = await mountBanner();
+    act(() => openConsentChoices());
     fireEvent.click(screen.getByRole('button', { name: 'Reject all' }));
     expect(banner()).toBeNull();
     expect(JSON.parse(window.localStorage.getItem('cookie-consent-v2')!)).toMatchObject({ version: 2, advertising: false, analytics: false });

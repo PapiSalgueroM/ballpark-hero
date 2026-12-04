@@ -29,7 +29,7 @@ function AdvertisingChoices() {
     };
   }, []);
   const showOptOut = region === 'us' || region === 'unknown' || region === 'pending';
-  const showFundingNote = region === 'us' || region === 'outside' || region === 'opt-in';
+  const showFundingNote = region === 'us' || region === 'outside' || region === 'india' || region === 'opt-in';
   if (!showOptOut && !showFundingNote) return null;
   return <div data-no-prerender="" className="mx-auto mt-2 max-w-lg">
     {showFundingNote && <p>Ads help keep the games free. Thanks for playing.</p>}

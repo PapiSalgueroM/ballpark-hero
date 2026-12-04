@@ -7,7 +7,9 @@ const countries = new Set(('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA B
   'NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ ' +
   'TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW').split(' '));
 
-type AdvertisingRegion = 'pending' | 'europe' | 'us' | 'outside' | 'opt-in' | 'unknown';
+type AdvertisingRegion = 'pending' | 'europe' | 'us' | 'outside' | 'india' | 'opt-in' | 'unknown';
+// India's broader DPDP provisions take effect on May 13, 2027, local time.
+const indiaDefaultEnd = Date.parse('2027-05-12T18:30:00Z');
 function classifyTrace(trace: string, host: string): Exclude<AdvertisingRegion, 'pending'> {
   const codes = [...trace.matchAll(/^loc=([^\r\n]*)$/gm)];
   const hosts = [...trace.matchAll(/^h=([^\r\n]*)$/gm)];
@@ -15,10 +17,12 @@ function classifyTrace(trace: string, host: string): Exclude<AdvertisingRegion, 
   const country = codes[0][1];
   if (optInCountries.has(country)) return 'europe';
   if (country === 'US') return 'us';
-  return country === 'AU' ? 'outside' : 'opt-in';
+  if (country === 'AU' || country === 'NZ') return 'outside';
+  return country === 'IN' ? 'india' : 'opt-in';
 }
 
-const permitsRegionalAds = (region: AdvertisingRegion) => region === 'us' || region === 'outside';
+const permitsRegionalAds = (region: AdvertisingRegion) => region === 'us' || region === 'outside' ||
+  (region === 'india' && Date.now() < indiaDefaultEnd);
 export function allowsRegionalAds(trace: string, host: string): boolean {
   return permitsRegionalAds(classifyTrace(trace, host));
 }
@@ -27,8 +31,14 @@ let region: AdvertisingRegion = 'pending';
 let lookup: Promise<void> | undefined;
 export const hasRegionalAdDefault = () => permitsRegionalAds(region);
 export const hasRegionalAnalyticsDefault = () => region === 'us';
+export const regionalAdDefaultDeadline = () => region === 'india' ? indiaDefaultEnd : null;
+export const requiresRegionalAdNotice = () => region !== 'us' && hasRegionalAdDefault();
+export const regionalLookupFailed = () => region === 'unknown';
 export const regionalLookupPending = () => region === 'pending' && typeof window !== 'undefined' && location.origin === 'https://douknowball.com' && !Reflect.get(window, '__DUKB_PRERENDER__');
-export const getAdvertisingRegion = (): AdvertisingRegion => region === 'pending' && !regionalLookupPending() ? 'unknown' : region;
+export function getAdvertisingRegion(): AdvertisingRegion {
+  if (region === 'india' && Date.now() >= indiaDefaultEnd) return 'opt-in';
+  return region === 'pending' && !regionalLookupPending() ? 'unknown' : region;
+}
 
 export function resolveAdvertisingRegion(): Promise<void> {
   if (lookup) return lookup;
@@ -43,7 +53,7 @@ export function resolveAdvertisingRegion(): Promise<void> {
       if (response.ok && response.headers.get('content-type')?.startsWith('text/plain')) {
         region = classifyTrace(await response.text(), location.hostname);
       }
-    } catch { /* Without a confirmed region the site asks first. */ }
+    } catch { /* A failed country check leaves ads off. */ }
     finally {
       if (region === 'pending') region = 'unknown';
       window.clearTimeout(timeout);

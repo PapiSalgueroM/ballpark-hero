@@ -1,5 +1,6 @@
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { CookieConsent } from "@/components/CookieConsent";
+import { RegionalAdNotice } from "@/components/legal/RegionalAdNotice";
 import { StorageNotice, isGameRoute } from "@/components/StorageNotice";
 import { PublicFooterAd } from "@/components/ads/PublicFooterAd";
 import { GameDesktopRails, isPublicDesktopRailRoute } from "@/components/ads/GameDesktopRails";
@@ -397,6 +398,7 @@ const AppContent = () => {
       <SiteMenu />
       <LiveTickerRail home={pathname === "/"} />
       {shouldShowHeader(pathname) && <Header />}
+      <RegionalAdNotice />
       {pathname === "/" && <CookieConsent inline compactInitial />}
       {/* Round 1142: one line, game routes only, and only in a browser that
           will not keep anything. Renders nothing for everybody else. */}
