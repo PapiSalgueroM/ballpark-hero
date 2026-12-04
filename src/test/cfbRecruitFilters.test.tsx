@@ -50,6 +50,24 @@ beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('CFB recruiting position and minimum-star targeting', () => {
+  it('unlocks recruiting badges once for a five-star signing and restores them next season', () => {
+    const view = mount();
+    const badges = () => screen.getByText(/^Career badges/);
+    expect(badges()).toHaveTextContent('0 of 7');
+    const prospect = screen.getByRole('button', { name: /Fixture Twin Quarterback QB · scouted 88/ });
+    fireEvent.click(prospect);
+    expect(badges()).toHaveTextContent('2 of 7');
+    expect(read().st).toMatchObject({ recruitingRecord: { highSchool: 1, portal: 0, fiveStar: 1 } });
+    fireEvent.click(prospect);
+    expect(read().st).toMatchObject({ recruitingRecord: { highSchool: 1, portal: 0, fiveStar: 1 } });
+    fireEvent.click(screen.getByRole('button', { name: /Close the class, run it back/ }));
+    const saved = localStorage.getItem(saveKey);
+    view.unmount();
+    render(<CfbDynastyBoard />);
+    expect(badges()).toHaveTextContent('2 of 7');
+    expect(localStorage.getItem(saveKey)).toBe(saved);
+  });
+
   it('uses the remaining NIL budget for both boards and shows the current position benchmark', () => {
     const { original, st } = mount(highSchool, portal, 29);
     filter('QB', '3');
@@ -207,7 +225,7 @@ describe('CFB recruiting position and minimum-star targeting', () => {
     expect({ ...actual, id: expected.id }).toEqual(expected);
     expect(originalRoster.some(p => p.id === actual.id)).toBe(false);
     expected.id = actual.id;
-    expect(committed.st).toEqual(reference);
+    expect(committed.st).toEqual({ ...reference, recruitingRecord: { highSchool: 1, portal: 0, fiveStar: 0 } });
     expect(committed.recruits).toEqual(highSchool.filter(p => p.id !== highSchool[2].id));
     expect(committed.portal).toEqual(portal); expect(committed.phase).toBe('recruit');
     expect(random).toHaveBeenCalledTimes(1); expect(write).toHaveBeenCalledTimes(1); expect(recordCompletion).not.toHaveBeenCalled();
