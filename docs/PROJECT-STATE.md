@@ -1,3 +1,9 @@
+### December 3, 2026. Trade Finder filters across the four front offices
+
+NFL, NBA, MLB and NHL Trade Finder can target a position and avoid increasing the annual player salary. League modes that allow pick sweeteners can also keep draft picks. Listed offers show the salary change and pick cost. The NFL desk checks dead cap before choosing a club's best offer, so a prohibited player cannot hide a legal alternative. The season and draft engines keep the same entry points.
+
+All eight browser journeys at 390 and 1366 px accepted a filtered offer, received the requested position, preserved the picks and reopened the changed roster after reload. The four engines accepted 119 filtered offers in a separate check. The existing oracle and transaction harness accepted all 160 unfiltered offers, and all three focused finder tests passed. Application TypeScript and the production build passed. In the broader 347-case front office suite, 325 passed. The same 22 failures reproduced without these changes, including older draft and career-save expectations.
+
 ### December 3, 2026. Campaign links and advertising choices
 
 Public game, hub and reading pages accept recognized campaign tags. Home section anchors, public hub filters and the two Fight Promoter modes stay eligible within the same visit. Unknown parameters, saved-game screens, refusal and Global Privacy Control still keep those requests off. The publisher reads a separate, opt-in personalization choice without renewing advertising or analytics. European personalization also needs Google's consent response. The Privacy Policy, Cookie Policy and Terms snapshots now explain the choice, and those were the only three sitemap dates that changed.

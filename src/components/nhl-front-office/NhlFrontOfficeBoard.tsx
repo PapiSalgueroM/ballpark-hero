@@ -26,7 +26,8 @@ import { deadMoneyFor, deadCapUsed, signRefusal, cutRefusal, rosterFullRefusal, 
 /* Round 531: the cap on screen says which day its figure was read. */
 import { capNote } from '@/lib/leagueCaps';
 import { leagueNames } from '@/lib/foNames';
-import { findTrades, type FinderOffer } from '@/lib/tradeFinder';
+import { findTrades, type FinderFilters, type FinderOffer } from '@/lib/tradeFinder';
+import { TradeFinderFilters, TradeFinderOfferDetails } from '@/components/front-office-shared/TradeFinderFilters';
 /* Round 190: true negotiations, shared engine and shared card. The direct
    propose is a phone call now, not a coin flip. */
 import { openTalks, standFirm, type TalksState } from '@/lib/foTradeTalks';
@@ -366,6 +367,7 @@ export default function NhlFrontOfficeBoard() {
   // Round 82: trade finder
   const [shopOffers, setShopOffers] = useState<FinderOffer[]>([]);
   const [shopTried, setShopTried] = useState(false);
+  const [shopFilters, setShopFilters] = useState<FinderFilters>({});
   const [myTradePiece, setMyTradePiece] = useState('');
   /* Round 631: the man whose Waive button has been tapped once. The second
      tap is only offered once the dead money is on screen. Transient. */
@@ -1054,9 +1056,19 @@ export default function NhlFrontOfficeBoard() {
   };
 
   // Round 82: shop a player league-wide with the real trade rules
+  const selectTradePlayer = (id: string) => {
+    setMyTradePiece(id);
+    setShopOffers([]);
+    setShopTried(false);
+  };
+  const changeShopFilters = (filters: FinderFilters) => {
+    setShopFilters(filters);
+    setShopOffers([]);
+    setShopTried(false);
+  };
   const doShop = () => {
     if (!league || !myTradePiece || deadlineBlock()) return;
-    const offers = findTrades(league.teams, myTeam, myTradePiece, league.cap, nhlTrade, nhlTradeValue);
+    const offers = findTrades(league.teams, myTeam, myTradePiece, league.cap, nhlTrade, nhlTradeValue, { filters: shopFilters });
     setShopOffers(offers); setShopTried(true);
   };
   const acceptShopOffer = (o: FinderOffer) => {
@@ -1730,22 +1742,27 @@ export default function NhlFrontOfficeBoard() {
                 cut), in a list that scrolls inside the card, as on the NBA board. */}
             <div data-trade-shop-list className="grid max-h-60 grid-cols-2 gap-1 overflow-y-auto">
               {[...my.players].sort((a, b) => b.ovr - a.ovr).map(p => (
-                <button key={p.id} onClick={() => { setMyTradePiece(p.id); setShopOffers([]); setShopTried(false); }} className={cn('flex items-center justify-between rounded-lg border px-2 py-1 text-[11px]', myTradePiece === p.id ? 'border-gold bg-gold/10' : 'border-border/60 bg-background')}>
+                <button key={p.id} onClick={() => selectTradePlayer(p.id)} className={cn('flex items-center justify-between rounded-lg border px-2 py-1 text-[11px]', myTradePiece === p.id ? 'border-gold bg-gold/10' : 'border-border/60 bg-background')}>
                   <span className="min-w-0 text-left"><span className="block truncate text-foreground">{p.name} ({p.pos})</span>{ratingNote(p)}</span><b className="shrink-0 text-primary">{p.ovr}{ratingMarker(p)}</b>
                 </button>
               ))}
             </div>
+            <TradeFinderFilters teams={league.teams} myTeam={myTeam} filters={shopFilters} onChange={changeShopFilters} />
             <button onClick={doShop} disabled={!myTradePiece} className="w-full rounded-full bg-primary px-4 py-1.5 text-[11px] font-bold text-primary-foreground disabled:opacity-40">
               Shop him around the league
             </button>
             {shopTried && shopOffers.length === 0 && (
-              <p className="text-center text-[10px] text-muted-foreground">📵 Nobody bit. Shop a better player or build a deal yourself below.</p>
+              <p role="status" className="text-center text-[10px] text-muted-foreground">
+                {shopFilters.position || shopFilters.noSalaryIncrease || shopFilters.keepPicks
+                  ? 'No offers match your filters. Try changing them or shop another player.'
+                  : 'Nobody bit. Shop another player or build a deal below.'}
+              </p>
             )}
             {shopOffers.map(o => (
               <div key={o.teamId + o.playerId} className="flex items-center justify-between gap-1 rounded-lg border border-border/60 bg-background px-2 py-1.5 text-[11px]">
                 <span className="min-w-0">
                   <span className="block truncate text-foreground"><b>{o.teamId}</b> offer: {o.playerName} ({o.playerPos}) <b className="text-primary">{o.playerOvr}</b></span>
-                  <span className="block text-[9px] text-muted-foreground">age {o.playerAge} · ${o.playerSalary}M{o.sweeten ? ' · costs one of your picks' : ''}</span>
+                  <TradeFinderOfferDetails offer={o} outgoingSalary={my.players.find(p => p.id === myTradePiece)?.salary ?? o.playerSalary} />
                 </span>
                 <button onClick={() => acceptShopOffer(o)} className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-[9px] font-bold text-primary-foreground">Accept</button>
               </div>
@@ -1781,7 +1798,7 @@ export default function NhlFrontOfficeBoard() {
                   <p className="text-center text-[10px] font-bold uppercase text-muted-foreground">You send</p>
                   <div data-trade-send-list className="max-h-80 space-y-1 overflow-y-auto">
                   {[...my.players].sort((a, b) => b.ovr - a.ovr).map(p => (
-                    <button key={p.id} onClick={() => setMyTradePiece(p.id)} className={cn('flex w-full items-center justify-between rounded-lg border px-2 py-1 text-[11px]', myTradePiece === p.id ? 'border-gold bg-gold/10' : 'border-border/60 bg-background')}>
+                    <button key={p.id} onClick={() => selectTradePlayer(p.id)} className={cn('flex w-full items-center justify-between rounded-lg border px-2 py-1 text-[11px]', myTradePiece === p.id ? 'border-gold bg-gold/10' : 'border-border/60 bg-background')}>
                       <span className="min-w-0 text-left"><span className="block truncate text-foreground">{p.name} ({p.pos})</span>{ratingNote(p)}</span><b className="shrink-0 text-primary">{p.ovr}{ratingMarker(p)}</b>
                     </button>
                   ))}

@@ -7,6 +7,12 @@
    screen, a listed offer can never be rejected when you accept it on the
    same league state. */
 
+export interface FinderFilters {
+  position?: string;
+  noSalaryIncrease?: boolean;
+  keepPicks?: boolean;
+}
+
 export interface FinderOffer {
   teamId: string;      // who is offering
   playerId: string;    // the player you would receive
@@ -38,7 +44,13 @@ export function findTrades<T extends FinderTeam>(
   cap: number,
   tradeFn: TradeFn<T>,
   valueFn: (p: FinderPlayer) => number,
-  opts?: { maxOffers?: number; pickPenalty?: number; cloneTeam?: (t: T) => T },
+  opts?: {
+    maxOffers?: number;
+    pickPenalty?: number;
+    cloneTeam?: (t: T) => T;
+    filters?: FinderFilters;
+    isEligible?: (teamId: string, playerId: string) => boolean;
+  },
 ): FinderOffer[] {
   const maxOffers = opts?.maxOffers ?? 4;
   const pickPenalty = opts?.pickPenalty ?? 8; // gain discount when a deal costs you a pick
@@ -48,6 +60,7 @@ export function findTrades<T extends FinderTeam>(
      finder from about 40 ms to about 700 ms on a desktop. Without it, the
      deep copy, exactly as before. */
   const cheap = opts?.cloneTeam;
+  const filters = opts?.filters;
   const myTeam = teams[myTeamId];
   const mine = myTeam?.players.find(p => p.id === myPlayerId);
   if (!myTeam || !mine) return [];
@@ -68,15 +81,19 @@ export function findTrades<T extends FinderTeam>(
     const sorted = [...theirTeam.players].sort((a, b) => b.ovr - a.ovr);
     const theirJson = cheap ? null : JSON.stringify(theirTeam);
     for (const target of sorted) {
+      if (filters?.position && target.pos !== filters.position) continue;
+      if (filters?.noSalaryIncrease && target.salary > mine.salary) continue;
       // try the pickless deal first; only spend a pick when we must
       for (const sweeten of [false, true]) {
-        if (sweeten && myTeam.picks.length === 0) continue;
+        if (sweeten && (filters?.keepPicks || myTeam.picks.length === 0)) continue;
         /* Round 828 and 829 together: a sport's own cheap copy when it hands
            one in (the NFL), otherwise a fresh deep copy of each club written
            out once per shop. */
         const myClone = cheap ? cheap(myTeam) : JSON.parse(myJson!) as T;
         const theirClone = cheap ? cheap(theirTeam) : JSON.parse(theirJson!) as T;
         if (tradeFn(myClone, theirClone, myPlayerId, target.id, sweeten, cap) === 'accepted') {
+          // A club-specific cap check applies to the players even if a pick is included.
+          if (opts?.isEligible && !opts.isEligible(teamId, target.id)) break;
           const gain = valueFn(target) - myValue - (sweeten ? pickPenalty : 0);
           if (!best || gain > best.gain) {
             best = {
