@@ -1,3 +1,9 @@
+### December 4, 2026. College manager career badges
+
+Both college dynasties display seven career badges in the roster, recruiting office and season recap. The awards cover a completed season, a first high school recruit, a first portal signing, a five-star signing, ten recruits, a first national title, and consecutive national titles at the same school. Recruiting awards are earned only on accepted signings. Titles and seasons come from the existing career record. New signings add three counters to that career, and old saves start tracking from their next signing.
+
+All 43 recruiting page and engine tests passed. The new cases prove that a five-star signing unlocks two badges once and carries them into the following season, and that a refused portal offer leaves the save intact. A valid portal signing survives reload and earns its badge.
+
 ### December 3, 2026. College recruiting budget filter
 
 College Football and College Basketball Dynasty can show only recruits within the current NIL budget. The filter works with the existing position and star filters across the high school board and transfer portal. Selecting a position also shows the best current roster rating for comparison. The boards update their counts and offers after a signing without changing the order or the saved class format.

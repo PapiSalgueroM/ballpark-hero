@@ -29,10 +29,12 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
 import { holdPendingSave } from '@/lib/safeStorage';
 import type { CollegeRatingReview, CollegeRoundRating } from '@/lib/collegeSeasonRating';
-import { type ProgramPitchContext, type RecruitingSport, type RosterMan, type TrailAction, type TrailRecruit } from '@/lib/collegeRecruiting';
+import type { ProgramPitchContext, RecruitingSport, RosterMan, TrailAction, TrailRecruit } from '@/lib/collegeRecruiting';
 import { advanceCollegeRecruiting, beginCollegePortal, createCollegeRecruiting, finishCollegeRecruiting, readCollegeRecruiting, type CollegeRecruitingCycle } from '@/lib/collegeRecruitingCycle';
 import { keyedRng } from '@/lib/keyedRng';
 import CollegeRecruitingOffice from './CollegeRecruitingOffice';
+import { recordCollegeSignings, type CollegeRecruitingRecord } from '@/lib/collegeCareerBadges';
+import CollegeCareerBadges from '@/components/college-dynasty/CollegeCareerBadges';
 /* Round 1320: the athletic director. Every write into the state is the glue's
    (src/lib/collegeSeatBind.ts), every word the seat's (src/lib/collegeSeat.ts),
    and every node it draws carries data-college-seat. */
@@ -64,6 +66,7 @@ export interface CollegeState<T extends CollegeTeam> {
   ratingReview?: CollegeRatingReview;
   ratingHistory?: CollegeRoundRating[];
   recruitingCycle?: CollegeRecruitingCycle;
+  recruitingRecord?: CollegeRecruitingRecord;
 }
 export interface CollegeGame { home: string; away: string; hs: number; as: number; winner: string }
 export interface CollegeRecruit { id: string; name: string; pos: string; stars: number; grade: number; nilAsk: number }
@@ -569,6 +572,10 @@ export default function CollegeDynastyBoard<
         if (!sport.signRecruit(team, binding.recruit(player, cost), source === 'highSchool' ? 'FR' : 'SO', rng)) return null;
       }
       if (next.nil !== result.budgetLeft) return null;
+      const ownSignings = result.signings.filter(signed => signed.player.signedWith === myTeam);
+      for (const source of ['highSchool', 'portal'] as const) {
+        recordCollegeSignings(next, source, ownSignings.filter(signed => signed.source === source).map(signed => signed.player));
+      }
       delete next.recruitingCycle;
       return next;
     }, 'season', () => {
@@ -629,6 +636,7 @@ export default function CollegeDynastyBoard<
       setFeed(f => [`❌ Not enough NIL for ${r.name} (asks ${r.nilAsk}).`, ...f].slice(0, 5));
       return;
     }
+    recordCollegeSignings(state, fromPortal ? 'portal' : 'highSchool', [r]);
     const nextRec = recruits?.filter(x => x.id !== r.id) ?? null;
     const nextPor = portal?.filter(x => x.id !== r.id) ?? null;
     setRecruits(nextRec); setPortal(nextPor);
@@ -827,6 +835,7 @@ export default function CollegeDynastyBoard<
           </div>
         </div>
         {advancedError && <p role="alert" className="rounded-lg border border-destructive/50 p-3 text-sm">{advancedError}</p>}
+        <CollegeCareerBadges facts={st} />
         {roundReview}
       </div>
     );
@@ -853,9 +862,12 @@ export default function CollegeDynastyBoard<
     const binding = sport.trail;
     const cycle = readCollegeRecruiting(st.recruitingCycle, binding.sport, st.myTeam, st.season + 1);
     if (!cycle) return <p role="alert">This recruiting save could not be read. Your last save is still in this browser.</p>;
-    return <CollegeRecruitingOffice cycle={cycle} sport={binding.sport} roster={trailVisit(st, binding).roster} schoolName={label}
-      onAdvance={actions => playAdvancedWeek(binding, cycle, actions)} onOpenPortal={keep => openAdvancedPortal(binding, cycle, keep)}
-      onFinish={() => finishAdvanced(binding, cycle)} error={advancedError} />;
+    return <div className="space-y-3">
+      <CollegeRecruitingOffice cycle={cycle} sport={binding.sport} roster={trailVisit(st, binding).roster} schoolName={label}
+        onAdvance={actions => playAdvancedWeek(binding, cycle, actions)} onOpenPortal={keep => openAdvancedPortal(binding, cycle, keep)}
+        onFinish={() => finishAdvanced(binding, cycle)} error={advancedError} />
+      <CollegeCareerBadges facts={st} />
+    </div>;
   }
 
   if (phase === 'recruit' && (recruits || portal)) {
@@ -962,6 +974,7 @@ export default function CollegeDynastyBoard<
             </div>
           </div>
         )}
+        <CollegeCareerBadges facts={st} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <p className="mb-1 text-center text-[10px] font-bold uppercase tracking-wider text-muted-foreground">High school board</p>
@@ -1056,6 +1069,7 @@ export default function CollegeDynastyBoard<
 
       {seatCard && <SeatCard block={st.seat!} view={seatView!} onBack={() => setSeatOpen(false)} />}
 
+      {!seatCard && tab === 'team' && <CollegeCareerBadges facts={st} />}
       {!seatCard && tab === 'team' && (
         <div className="rounded-2xl border border-border bg-card p-3">
           <p className="mb-2 text-center text-xs text-muted-foreground">{school.name} {w.depthChart}, prestige {school.prestige}</p>
