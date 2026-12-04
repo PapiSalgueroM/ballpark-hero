@@ -22,12 +22,15 @@ import { openLedger } from './gmContracts';
 import { rollLedger } from './gmPicks';
 import { HOST_BLOCK_RULES, type HostBlockRule } from './gmCareerFace';
 import { leagueNames } from './foNames';
+import { createNflDraftRoom } from './nflSevenRoundDraft';
+import { resolveNflOpeningPicks } from './nflOpeningDraftRights';
+import { nflDraftOrdersForSeason, runNflDraftToHuman } from './nflSevenRoundDraftEngine';
 import type { GmAwayHost, HostLegacy } from './gmDeskHost';
 import { careerLegacy, careerTakeSeat, type GmCareerSport } from './gmCareerBind';
 import type { SeatOffer, SeatSave } from './gmSeat';
 import { nflDeskHost } from './gmDeskHostNfl';
 import { nflPostseason, type FoSeasonOutcome, type OwnerMandate } from './foOwnerMandate';
-import { NFL_DESK_KEYS, freshStaff, nflGamePickRules, nflPicksOf, openNflDesk, syncNflPicks } from './nflGmDesk';
+import { NFL_DESK_KEYS, freshStaff, nflGamePickRules, nflPicksOf, openNflDesk, readNflFullDraftLedger, syncNflPicks } from './nflGmDesk';
 
 /**
  * Round 1559: the NFL's four facts for the shared bind (gmCareerBind.ts): the season read for the grade, the
@@ -116,9 +119,22 @@ export function nflDeskBlockRules(): HostBlockRule<LeagueState>[] {
  */
 export function nflAwayHost(oldTeam: string): GmAwayHost<LeagueState> {
   return {
-    awayDraft(league, rng) {
+    awayDraft(league, rng, desk) {
       const old = league.teams[oldTeam];
       if (old) for (const pos of DEPTH_GROUPS) resetDepth(old, pos);
+      if (league.fullDraft === 1) {
+        const ledger = readNflFullDraftLedger(desk, league);
+        if (!ledger || !league.fullDraftOrder) throw new Error('The saved NFL draft order could not be read.');
+        const resolved = league.openingDraftRights ? resolveNflOpeningPicks(ledger, league.season, league.fullDraftOrder) : ledger;
+        const room = createNflDraftRoom(resolved, league.season, league.fullDraftOrder);
+        if (!room) throw new Error('The saved NFL draft order is missing a pick.');
+        const cls = generateDraftClass(rng, room.queue.length + 32, leagueNames(league));
+        const draft = runNflDraftToHuman(league, room, cls, null, rng);
+        if (!draft || draft.room.results.length !== room.queue.length) throw new Error('The NFL draft could not be finished.');
+        league.lastFullDraft = draft.room;
+        delete league.fullDraftOrder;
+        return;
+      }
       const batches = 3;
       const capital = Object.values(league.teams).reduce((sum, t) => sum + t.picks.length, 0);
       let cls = generateDraftClass(rng, Math.max(40, Math.min(capital, batches * 6)), leagueNames(league));
@@ -129,7 +145,7 @@ export function nflAwayHost(oldTeam: string): GmAwayHost<LeagueState> {
       const ids = Object.keys(league.teams);
       const before = nflPicksOf(desk, league);
       runOffseason(league, rng);
-      const picks = rollLedger(before, ids, closed, nflGamePickRules());
+      const picks = rollLedger(before, ids, closed, nflGamePickRules(league));
       syncNflPicks(league, picks);
       return withGmBlock(desk, NFL_DESK_KEYS.picks, picks);
     },
@@ -137,13 +153,16 @@ export function nflAwayHost(oldTeam: string): GmAwayHost<LeagueState> {
     playRound(league, rng) {
       injuryPass(league.teams, rng);
       aiWeeklyMoves(league, '', rng);
-      for (const g of league.schedule[league.week - 1]) simGame(g, league.teams, rng);
+      const games = league.schedule[league.week - 1];
+      if (league.fullDraft === 1) league.schedule[league.week - 1] = games.map(game => simGame(game, league.teams, rng));
+      else for (const game of games) simGame(game, league.teams, rng);
       reviewNflWeekRatings(league);
       if (league.week < REGULAR_WEEKS) league.week += 1;
     },
     playoffs(league, rng) {
-      const { champion } = runPlayoffs(league.teams, rng);
+      const { champion, rounds } = runPlayoffs(league.teams, rng);
       league.champions.push({ season: league.season, team: champion });
+      if (league.fullDraft === 1) league.fullDraftOrder = nflDraftOrdersForSeason(league, rounds) ?? undefined;
       return champion;
     },
   };

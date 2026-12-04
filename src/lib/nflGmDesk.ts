@@ -1,3 +1,4 @@
+import { isNflLinkedOpeningPick, isNflLinkedOpeningPickKey, seedNflOpeningDraftRights } from './nflOpeningDraftRights';
 /**
  * Round 1019: the NFL Front Office takes the GM desk, the way the NHL did in
  * Round 987 (src/lib/nhlGmDesk.ts is the model, and this file has its shape).
@@ -37,7 +38,7 @@ import {
 import { nflContractHost } from './gmContractsHostNfl';
 import {
   type GmPickLedger, type GmPickRules, NFL_PICK_RULES, findPick, migrateLegacyPicks, movePicks, pickKey,
-  picksHeldBy, rollLedger, validateLedger,
+  picksHeldBy, rollLedger, validateLedger, newLedger, ledgerProblems,
 } from './gmPicks';
 import {
   NFL_DEADLINE, type DeadlineStance, deadlineStances, stanceValue, tradeWindow, type TradeWindow,
@@ -81,13 +82,22 @@ export const NFL_GAME_DRAFT_ROUNDS = 3;
  * night deals. No compensatory picks, because the game does not award them.
  * A function, not a constant, so nothing imported is read at module scope.
  */
-export function nflGamePickRules(): GmPickRules {
+export function nflGamePickRules(league?: Pick<LeagueState, 'fullDraft' | 'openingDraftRights' | 'season'>): GmPickRules {
+  if (league?.fullDraft === 1) return {
+    ...NFL_PICK_RULES,
+    comp: null,
+    partial: [
+      'The draft plays all seven rounds. Each pick stays in its original slot when traded.',
+      'The draft includes ordinary selections. Compensatory awards are outside this simulation.',
+      ...(league.openingDraftRights && league.season === 2026 ? ['2027 rights use the December 4, 2026 snapshot. Provisional slots use the last documented holder or their original club. Conditional swaps settle when the order is set.'] : []),
+    ],
+  };
   return {
     ...NFL_PICK_RULES,
     rounds: NFL_GAME_DRAFT_ROUNDS,
     comp: null,
     partial: [
-      'The real draft runs seven rounds. This game drafts three, so the ledger carries three.',
+      'This saved career switches to seven rounds after the current offseason.',
       'This game awards no compensatory picks, so none are in the ledger.',
       'Draft night here is the game\'s own short draft: you pick, then the other clubs go in reverse standings.',
     ],
@@ -122,10 +132,13 @@ export function nflStaffCtx(league: LeagueState, team: string): GmStaffCtx<NflSt
   };
 }
 
-const freshPicks = (league: LeagueState): GmPickLedger =>
-  /* Every marker on every club's old list is kept: the draft for this season
-     is the year the old list was for, and the two later years start whole. */
-  migrateLegacyPicks(league.teams, league.season, nflGamePickRules(), NFL_GAME_DRAFT_ROUNDS).ledger;
+function freshPicks(league: LeagueState): GmPickLedger {
+  if (league.fullDraft !== 1) {
+    return migrateLegacyPicks(league.teams, league.season, nflGamePickRules(), NFL_GAME_DRAFT_ROUNDS).ledger;
+  }
+  const ledger = newLedger(Object.keys(league.teams), league.season, nflGamePickRules(league));
+  return league.openingDraftRights ? seedNflOpeningDraftRights(ledger) : ledger;
+}
 
 /** A club's staff the day it is opened. Exported for the block rules a move reads (nflGmCareer.ts). */
 export const freshStaff = (league: LeagueState, team: string): NflStaffState => ({
@@ -148,7 +161,26 @@ export function nflContractsOf(desk: GmDesk, league: LeagueState, team: string):
 
 export function nflPicksOf(desk: GmDesk, league: LeagueState): GmPickLedger {
   const ids = Object.keys(league.teams);
-  return gmBlock(desk, NFL_DESK_KEYS.picks, v => validateLedger(v, ids, nflGamePickRules()) !== null, () => freshPicks(league));
+  return gmBlock(desk, NFL_DESK_KEYS.picks, v => validateLedger(v, ids, nflGamePickRules(league)) !== null, () => freshPicks(league));
+}
+
+export function readNflFullDraftLedger(desk: GmDesk, league: LeagueState): GmPickLedger | null {
+  const ids = Object.keys(league.teams);
+  const rules = nflGamePickRules(league);
+  const ledger = validateLedger(desk.blocks[NFL_DESK_KEYS.picks], ids, rules);
+  return ledger && !ledgerProblems(ledger, ids, league.season, rules).length ? ledger : null;
+}
+
+/** Extend the untouched future rounds after a legacy draft ends. */
+export function expandNflFutureDrafts(league: LeagueState, desk: GmDesk): GmDesk {
+  if (league.fullDraft === 1 || Object.keys(league.teams).length !== 32) return desk;
+  const existing = nflPicksOf(desk, league);
+  const full = newLedger(Object.keys(league.teams), league.season, nflGamePickRules({ ...league, fullDraft: 1 }));
+  const prior = new Map(existing.picks.map(pick => [pickKey(pick), pick]));
+  const picks: GmPickLedger = { v: 1, picks: full.picks.map(pick => prior.get(pickKey(pick)) ?? pick) };
+  league.fullDraft = 1;
+  syncNflPicks(league, picks);
+  return withGmBlock(desk, NFL_DESK_KEYS.picks, picks);
 }
 
 export function nflStaffOf(desk: GmDesk, league: LeagueState, team: string): NflStaffState {
@@ -232,9 +264,10 @@ export function nflScoutRead(p: Pick<Prospect, 'id' | 'trueOvr'>, team: string, 
  * spends markers there and the summer drops that year.
  */
 export function syncNflPicks(league: LeagueState, ledger: GmPickLedger): void {
+  const maxRound = league.fullDraft === 1 ? NFL_PICK_RULES.rounds : NFL_GAME_DRAFT_ROUNDS;
   for (const [abbr, t] of Object.entries(league.teams)) {
     t.picks = picksHeldBy(ledger, abbr, league.season)
-      .filter(p => p.round <= NFL_GAME_DRAFT_ROUNDS)
+      .filter(p => p.round <= maxRound)
       .map(p => p.round)
       .sort((a, b) => a - b);
   }
@@ -245,9 +278,16 @@ export function syncNflPicks(league: LeagueState, ledger: GmPickLedger): void {
  * move the last marker on the list. With the desk on, the same pick moves in
  * the ledger: the club's own in that round if it still has it.
  */
-export function nflMirrorPickMove(ledger: GmPickLedger, from: string, to: string, round: number, season: number): GmPickLedger {
-  const held = picksHeldBy(ledger, from, season).filter(p => p.round === round);
-  const p = held.find(x => x.orig === from) ?? held[0];
+export function nflQuickTradePick(ledger: GmPickLedger, from: string, season: number, modern = false, round?: number) {
+  const held = picksHeldBy(ledger, from, season).filter(pick =>
+    (!modern || !isNflLinkedOpeningPick(pick)) && (round === undefined || round === pick.round));
+  const highestRound = held.at(-1)?.round;
+  const eligible = held.filter(pick => pick.round === highestRound);
+  return eligible.find(pick => pick.orig === from) ?? eligible[0];
+}
+
+export function nflMirrorPickMove(ledger: GmPickLedger, from: string, to: string, round: number, season: number, modern = false): GmPickLedger {
+  const p = nflQuickTradePick(ledger, from, season, modern, round);
   return p ? movePicks(ledger, [pickKey(p)], to) : ledger;
 }
 
@@ -404,7 +444,7 @@ export function nflPackageContext(league: LeagueState, desk: GmDesk, team: strin
   const ledger = nflPicksOf(desk, league);
   const stance = nflStances(league)[partner] ?? 'holding';
   return {
-    ledger, pickRules: nflGamePickRules(), tradeRules: NFL_TRADE_RULES, season: league.season,
+    ledger, pickRules: nflGamePickRules(league), tradeRules: NFL_TRADE_RULES, season: league.season,
     clock: { rules: NFL_DEADLINE, periods: REGULAR_WEEKS, periodsPlayed: nflWeeksPlayed(league), seasonClosed: false },
     valueOf: (a: TradeAsset) => {
       if (a.kind === 'player') { const p = playerIn(league, a.id); return p ? stanceValue(stance, tradeValue(p), p.age) : 0; }
@@ -414,7 +454,10 @@ export function nflPackageContext(league: LeagueState, desk: GmDesk, team: strin
       }
       return 0;
     },
-    capCheck: pkg => nflPackageCapCheck(league, pkg),
+    capCheck: pkg => league.openingDraftRights === true &&
+      [...pkg.give, ...pkg.get].some(asset => asset.kind === 'pick' && isNflLinkedOpeningPickKey(asset.key))
+      ? 'This pick is tied to a conditional swap and locks when the draft order is set.'
+      : nflPackageCapCheck(league, pkg),
     premium: NFL_PACKAGE_PREMIUM,
   };
 }
@@ -544,7 +587,8 @@ export interface NflDeskSummer {
 export function nflDeskOffseason(league: LeagueState, desk: GmDesk, team: string, rng: () => number): NflDeskSummer {
   const closed = league.season;
   const ids = Object.keys(league.teams);
-  const picksBefore = nflPicksOf(desk, league);
+  const picksBefore = league.fullDraft === 1 ? readNflFullDraftLedger(desk, league) : nflPicksOf(desk, league);
+  if (!picksBefore) return { ok: false, desk, news: null, lines: ['The draft pick ledger could not be read. Reload the last saved career.'], autoSettled: [], applied: [] };
   const staffBefore = nflStaffOf(desk, league, team);
   const ledger = deskCopy(nflContractsOf(desk, league, team));
   // Older paused drafts can identify the GM's unstamped picks from this season's ledger.
@@ -560,7 +604,7 @@ export function nflDeskOffseason(league: LeagueState, desk: GmDesk, team: string
     return { ok: false, desk, news: null, lines: [`Still waiting on: ${run.undecided.map(u => u.name).join(', ')}.`], autoSettled: [], applied: [] };
   }
 
-  const picks = rollLedger(picksBefore, ids, closed, nflGamePickRules());
+  const picks = rollLedger(picksBefore, ids, closed, nflGamePickRules(league));
   syncNflPicks(league, picks);
 
   const walk = gmSummerWalk(NFL_STAFF_PACK.rules, staffBefore.block);
@@ -637,7 +681,7 @@ export function nflPicksTile(desk: GmDesk, league: LeagueState, team: string): G
   const years = new Set(mine.map(p => p.year)).size;
   return {
     icon: '🎟️',
-    value: `${plural(now, 'pick')} in the ${league.season} draft`,
+    value: `${plural(now, 'pick')} in the ${league.season + (league.fullDraft === 1 ? 1 : 0)} draft`,
     sub: `${plural(mine.length, 'pick')} over ${plural(Math.max(years, 1), 'draft')}`,
     accent: false,
   };

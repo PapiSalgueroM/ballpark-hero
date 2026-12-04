@@ -1,3 +1,5 @@
+import { type GmPick } from '@/lib/gmPicks';
+import { resolveNflOpeningPicks, nflOpeningPickNote } from '@/lib/nflOpeningDraftRights';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Briefcase, ChevronLeft, Crown, RotateCcw, ShieldHalf } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
@@ -5,8 +7,11 @@ import SaveMovedNotice from '@/components/SaveMovedNotice';
 import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
 import { FO_TEAMS, FO_TEAM_MAP } from '@/data/frontOfficePlayers';
 import { DraftNightCard } from '@/components/front-office-shared/DraftNightCard';
+import { NflFullDraftResults } from '@/components/front-office/NflFullDraftResults';
 import { buildDraftNight } from '@/lib/draftNight';
 import type { DraftNight } from '@/lib/draftNight';
+import { createNflDraftRoom, readNflDraftArchive, readNflDraftRoom } from '@/lib/nflSevenRoundDraft';
+import { nflDraftOrdersForSeason, runNflDraftToHuman } from '@/lib/nflSevenRoundDraftEngine';
 import {
   initLeague, simGame, injuryPass, standings, runPlayoffs, runOffseason, reviewNflWeekRatings,
   generateDraftClass, prospectToPlayer, consumeDraftPick, nflAiDraftPicks, nflDraftContractYears, teamStrength, capUsed, capRoom,
@@ -90,8 +95,8 @@ import { gmStaffLevel } from '@/lib/gmStaff';
 import {
   deskCopy, nflApplyTradeDeadMoney, nflContractsOf, nflDeadlineRefusal, nflDecideFifthYearOption, nflDeskAfterWeek,
   nflDeskEdges, nflDeskOffseason, nflDeskWeekOptions, nflFifthYearCases,
-  nflMirrorPickMove, nflNoteArrivals, nflPackageCapCheck, nflPicksOf, nflScoutRead, nflSignDraftee, nflStaffOf, nflTradeDeadMoney,
-  nflTradeWindow, openNflDesk, syncNflPicks, NFL_DESK_KEYS,
+  expandNflFutureDrafts, nflMirrorPickMove, nflQuickTradePick, nflNoteArrivals, nflPackageCapCheck, nflPicksOf, nflScoutRead, nflSignDraftee, nflStaffOf, nflTradeDeadMoney,
+  nflTradeWindow, openNflDesk, syncNflPicks, NFL_DESK_KEYS, readNflFullDraftLedger,
   nflSeasonCounted, NFL_XP_LIVE, NFL_XP_SOURCES,
 } from '@/lib/nflGmDesk';
 /* By its full path, not './': harnesses bundle a copy of this board from a temp folder. */
@@ -244,7 +249,7 @@ export default function FrontOfficeBoard() {
       draftOpener.current = null;
     }
   }, [draftReview]);
-  useEffect(() => { setDraftPosition('all'); setDraftPage(0); setDraftReview(null); }, [phase, league, draftClass]);
+  useEffect(() => { setDraftPosition('all'); setDraftPage(0); setDraftReview(null); }, [phase, league?.season]);
   /* Round 515: draft night. Transient on the board and never persisted, the
      Round 186 rule for reveals: reload mid reveal and the save opens on the
      same screen it always did. */
@@ -252,6 +257,8 @@ export default function FrontOfficeBoard() {
   const [picksLeft, setPicksLeft] = useState(0);
   const [draftBatchesLeft, setDraftBatchesLeft] = useState<number | null>(null);
   const draftAction = useRef(false);
+  const fullDraftBusy = useRef(false);
+  const [fullDraftError, setFullDraftError] = useState('');
   useEffect(() => { draftAction.current = false; }, [league, draftClass, picksLeft, draftBatchesLeft]);
   // Round 64: the owner's no scroll rule. You press Play Week at the top and
   // the scoreboard renders underneath it, often below the fold on a phone, so
@@ -419,6 +426,21 @@ export default function FrontOfficeBoard() {
       const parsed: unknown = JSON.parse(raw);
       if (!isFrontOfficeSave(parsed, 'NFL', REGULAR_WEEKS)) { setSaveError(true); return; }
       const s = parsed as SaveShape;
+      if (s.league.fullDraft === 1) {
+        const ledger = readNflFullDraftLedger(readGmDesk(s.gm), s.league);
+        const room = ledger && s.phase === 'draft' ? readNflDraftRoom(s.league.fullDraftRoom, ledger, s.league.season) : null;
+        const remaining = room?.queue.slice(room.results.length);
+        const held = remaining?.filter(slot => slot.pick.holder === s.myTeam);
+        if (!ledger || (s.phase === 'draft' && (!room || !held || s.picksLeft !== held.length ||
+            (remaining?.[0] && remaining[0].pick.holder !== s.myTeam) ||
+            (s.draftClass?.length ?? 0) < room.queue.length - room.results.length))) {
+          setSaveError(true);
+          return;
+        }
+        if (s.league.lastFullDraft && !readNflDraftArchive(s.league.lastFullDraft, Object.keys(s.league.teams), s.league.season - 1)) {
+          delete s.league.lastFullDraft;
+        }
+      }
       if (s.draftBatchesLeft !== undefined && (!Number.isInteger(s.draftBatchesLeft) || s.draftBatchesLeft < 0
         || s.draftBatchesLeft > Math.max(3, s.league.teams[s.myTeam].picks.length)
         || (s.phase === 'draft' && s.draftBatchesLeft === 0))) { setSaveError(true); return; }
@@ -492,10 +514,10 @@ export default function FrontOfficeBoard() {
          this round has nothing to draw, so it opens on the draft, which is
          where the recap's only button leads. */
       if (s.postseason) { setPlayoffRounds(s.postseason.rounds); setChampion(s.postseason.champion); setGradeLine(s.postseason.gradeLine ?? null); }
-      if (!s.fired && s.phase === 'recap' && !s.postseason) legacyRecap.current = { raw, draft: null, attempted: false };
+      if (!s.fired && s.phase === 'recap' && !s.postseason && s.league.fullDraft !== 1) legacyRecap.current = { raw, draft: null, attempted: false };
       if (s.fired) setPhase('fired');
       else if (s.phase !== 'recap') setPhase(s.phase);
-      else if (s.postseason) setPhase('recap');
+      else if (s.postseason || s.league.fullDraft === 1) setPhase('recap');
       else openDraft(s.league, s.myTeam, s);
       /* Round 1309: the bracket started again, and its log, go to storage now
          (the save's own fields as the patch, as the draft's restore does) */
@@ -640,7 +662,7 @@ export default function FrontOfficeBoard() {
     setSaveError(false);
     /* Round 828 follow up: every other club over 53 cuts itself before Week 1;
        yours is never cut behind your back and owes its cut on the board. */
-    const lg = initLeague(Math.random, { depth, userTeam: abbr });
+    const lg = initLeague(Math.random, { depth, userTeam: abbr, fullDraft: true });
     const m = mandateFor(lg, abbr, false);
     const owed = deepOverLimit(lg.teams[abbr]);
     setLeague(lg);
@@ -669,7 +691,9 @@ export default function FrontOfficeBoard() {
     setSeasonTradeLine(null);
     /* Round 1019: a new front office opens with the desk on. Only a save from
        before it waits for the GM to open a desk box. */
-    setGm(openNflDesk(lg, abbr)); setGmOpen(null);
+    const startingDesk = openNflDesk(lg, abbr);
+    syncNflPicks(lg, nflPicksOf(startingDesk, lg));
+    setGm(startingDesk); setGmOpen(null);
     /* Round 1533: and his record from the first day, so the Career box knows the tier he took over at (only a
        record built from an older save leaves the tier off). */
     setGm(withGmBlock(gmLive.current!, GM_HOST_KEYS.seat, hostNewSeat(abbr, leagueTiers(hostSeatTeams(nflDeskHost, lg, label)).get(abbr) ?? 4, lg.season)));
@@ -755,6 +779,7 @@ export default function FrontOfficeBoard() {
     if (!kit) return;
     const { hostSeasonVerdict, hostXpRecapLine, nflDeskHost, nflOutcome, nflCloseSeasonStats } = kit;
     lg.champions.push({ season: lg.season, team: champ });
+    if (lg.fullDraft === 1) lg.fullDraftOrder = nflDraftOrdersForSeason(lg, rounds) ?? undefined;
     /* Round 1542: the season's awards, named once from its regular season lines and written on the winners' cards
        (src/lib/foSeasonClose.ts: a second close changes nothing). The feed says so when one of his men won. */
     const closedStats = nflCloseSeasonStats(lg);
@@ -958,6 +983,27 @@ export default function FrontOfficeBoard() {
      passes the save's own fields as the patch, because persist's closure still
      holds the first render's defaults while the load effect runs. */
   const openDraft = (lg: LeagueState, team: string, patch: Partial<SaveShape> = {}) => {
+    if (lg.fullDraft === 1) {
+      const desk = gmLive.current ?? readGmDesk(patch.gm);
+      const ledger = readNflFullDraftLedger(desk, lg);
+      const order = lg.fullDraftOrder ?? nflDraftOrdersForSeason(lg, patch.postseason?.rounds ?? playoffRounds);
+      if (!ledger || !order) { setFullDraftError('The draft order could not be verified. Reload your season to try again.'); return; }
+      const next = deskCopy(lg);
+      const resolved = next.openingDraftRights ? resolveNflOpeningPicks(ledger, next.season, order) : ledger;
+      const room = createNflDraftRoom(resolved, next.season, order);
+      if (!room) { setFullDraftError('The draft order is missing a pick. Reload your season to try again.'); return; }
+      const cls = generateDraftClass(Math.random, room.queue.length + 32, leagueNames(next));
+      const opened = runNflDraftToHuman(next, room, cls, team, Math.random);
+      if (!opened) { setFullDraftError('The draft could not be opened. Reload your season to try again.'); return; }
+      next.fullDraftRoom = opened.room;
+      const nextDesk = withGmBlock(desk, NFL_DESK_KEYS.picks, resolved);
+      setGm(nextDesk);
+      const remaining = opened.room.queue.slice(opened.room.results.length).filter(slot => slot.pick.holder === team).length;
+      setLeague(next); setDraftClass(opened.remaining); setPicksLeft(remaining); setDraftBatchesLeft(1);
+      setDraftNight(null); setPhase('draft'); setFullDraftError('');
+      persist({ ...patch, league: next, gm: nextDesk, phase: 'draft', draftClass: opened.remaining, picksLeft: remaining, draftBatchesLeft: 1 }, next, team);
+      return;
+    }
     const count = lg.teams[team].picks.length;
     const batches = Math.max(3, count);
     const rivalCapital = Object.values(lg.teams).filter(t => t.abbr !== team).reduce((sum, t) => sum + t.picks.length, 0);
@@ -975,7 +1021,26 @@ export default function FrontOfficeBoard() {
     persist({ ...patch, phase: 'draft', draftClass: cls, picksLeft: count, draftBatchesLeft: batches }, lg, team);
   };
 
-  const startDraft = () => {
+  const runFullDraftWrite = async (action: () => void) => {
+    if (draftAction.current || fullDraftBusy.current || pendingSave.current !== null || savedBytes.current === null) return;
+    fullDraftBusy.current = true;
+    const expected = savedBytes.current;
+    const write = () => {
+      if (savedBytes.current !== expected || localStorage.getItem(SAVE_KEY) !== expected) {
+        setReserveSaveChanged(true);
+        return;
+      }
+      reserveSaveBase.current = expected;
+      action();
+    };
+    try {
+      if (typeof navigator.locks?.request === 'function') await navigator.locks.request(`dukb-nfl-draft:${SAVE_KEY}`, write);
+      else write();
+    } catch { setFullDraftError('The draft could not be saved. Reload your season to try again.'); }
+    finally { fullDraftBusy.current = false; }
+  };
+
+  const beginDraft = () => {
     if (!league) return;
     const ledger = nflContractsOf(gm ?? readGmDesk(undefined), league, myTeam);
     const options = nflFifthYearCases(league, ledger, true).filter(({ player }) => !player.fifthYearOption);
@@ -992,7 +1057,41 @@ export default function FrontOfficeBoard() {
     openDraft(lg, myTeam);
   };
 
+  const startDraft = () => {
+    if (league?.fullDraft === 1) void runFullDraftWrite(beginDraft);
+    else beginDraft();
+  };
+
+  const advanceFullDraft = (id?: string) => runFullDraftWrite(() => {
+    if (!league?.fullDraftRoom || !draftClass || !gm) return;
+    const lg = deskCopy(league);
+    const room = runNflDraftToHuman(lg, league.fullDraftRoom, draftClass, myTeam, Math.random, id);
+    if (!room) { setFullDraftError('That selection could not be completed. Check the current pick and try again.'); return; }
+    draftAction.current = true;
+    lg.fullDraftRoom = room.room;
+    const owned = room.room.queue.slice(room.room.results.length).filter(slot => slot.pick.holder === myTeam).length;
+    const human = room.choices.find(choice => choice.slot.pick.holder === myTeam);
+    const selected = id ? draftClass.find(prospect => prospect.id === id) : undefined;
+    const updatedDesk = human ? nflNoteArrivals(gm, lg, myTeam, [human.player.id], 'draft', human.slot.round) : gm;
+    if (updatedDesk !== gm) setGm(updatedDesk);
+    const note = human && selected
+      ? `Drafted ${selected.name} at No. ${human.slot.overall}. True rating ${human.player.ovr}.`
+      : 'Every remaining pick is in the draft results.';
+    const choice = human && selected ? { team: myTeam, playerName: selected.name, pos: human.player.pos, grade: gradeOf(selected) } : null;
+    setFullDraftError('');
+    setDraftClass(room.remaining);
+    setPicksLeft(owned);
+    setDraftNight(choice ? buildDraftNight(choice, []) : null);
+    setNewsFeed(lines => [note, ...lines].slice(0, 6));
+    if (room.room.results.length === room.room.queue.length) finishDraft(lg, note, updatedDesk);
+    else {
+      setLeague(lg);
+      persist({ draftClass: room.remaining, picksLeft: owned, draftBatchesLeft: 1 }, lg, myTeam);
+    }
+  });
+
   const draftProspect = (id: string) => {
+    if (league?.fullDraft === 1) { void advanceFullDraft(id); return; }
     if (!league || !draftClass || picksLeft <= 0 || draftAction.current) return;
     const lg: LeagueState = JSON.parse(JSON.stringify(league));
     const pr = draftClass.find(p => p.id === id);
@@ -1073,9 +1172,15 @@ export default function FrontOfficeBoard() {
          tagged is held by the tag exactly as before. */
       const summer = deskNow ? nflDeskOffseason(lg, deskNow, myTeam, Math.random) : null;
       if (summer && (!summer.ok || !summer.news)) { setNewsFeed(f => [...summer.lines, ...f].slice(0, 6)); return; }
-      if (summer) setGm(summer.desk);
       const deskSummerLines = summer?.lines ?? [];
       const news = summer?.news ?? runOffseason(lg, Math.random, myTeam);
+      if (lg.fullDraft !== 1) setGm(expandNflFutureDrafts(lg, summer?.desk ?? openNflDesk(lg, myTeam)));
+      else if (summer) setGm(summer.desk);
+      if (lg.fullDraftRoom) {
+        lg.lastFullDraft = lg.fullDraftRoom;
+        delete lg.fullDraftRoom;
+        delete lg.fullDraftOrder;
+      }
       const myTagged = lg.teams[myTeam].players.find(p => p.tagSeason === lg.season);
       /* Round 180: ownership re-reads the roster after the offseason churn
          and sets next season's ask. A defending champ is never asked for
@@ -1128,6 +1233,7 @@ export default function FrontOfficeBoard() {
   };
 
   const draftWithoutPicks = () => {
+    if (league?.fullDraft === 1) { void advanceFullDraft(); return; }
     if (!league || !draftClass || (picksLeft > 0 && league.teams[myTeam].picks.length > 0) || draftBatchesLeft === 0 || draftAction.current) return;
     draftAction.current = true;
     const lg: LeagueState = JSON.parse(JSON.stringify(league));
@@ -1242,7 +1348,7 @@ export default function FrontOfficeBoard() {
     if (!mine || !want) return null;
     return {
       mine, want, theirRoster,
-      myPickCount: my.picks.length, pickValue: 14, value: tradeValue,
+      myPickCount: league.fullDraft === 1 ? Number(!!modernQuickPick(league)) : my.picks.length, pickValue: 14, value: tradeValue,
       theirCoverAtMyPos: theirRoster.filter(p => p.pos === mine.pos && p.ovr >= mine.ovr - 2).length,
       openPremium: 1.08,
     };
@@ -1275,7 +1381,7 @@ export default function FrontOfficeBoard() {
     if (!gm) return null;
     let d = gm;
     if (pickRound !== null) {
-      const ledger = nflMirrorPickMove(nflPicksOf(d, lg), myTeam, partner, pickRound, lg.season);
+      const ledger = nflMirrorPickMove(nflPicksOf(d, lg), myTeam, partner, pickRound, lg.season, lg.openingDraftRights);
       d = withGmBlock(d, NFL_DESK_KEYS.picks, ledger);
       syncNflPicks(lg, ledger);
     }
@@ -1286,9 +1392,15 @@ export default function FrontOfficeBoard() {
       line: mine > 0 ? `💸 $${Math.round(mine * 10) / 10}M stays on your cap this season as dead money.` : null,
     };
   };
+  const modernQuickPick = (lg: LeagueState) =>
+    lg.fullDraft === 1 && gm ? nflQuickTradePick(nflPicksOf(gm, lg), myTeam, lg.season, lg.openingDraftRights) : undefined;
+  const pickLabel = (pick?: GmPick) => pick
+    ? `${pick.year + 1} round ${pick.round} (${pick.orig === myTeam ? 'your own' : `via ${pick.orig}`})${league?.openingDraftRights && nflOpeningPickNote(pick) ? ' · Provisional' : ''}`
+    : undefined;
   const lastPickRound = (lg: LeagueState, moving: boolean): number | null => {
-    const list = lg.teams[myTeam].picks;
-    return moving && list.length ? list[list.length - 1] : null;
+    if (!moving) return null;
+    if (lg.fullDraft === 1) return modernQuickPick(lg)?.round ?? null;
+    return lg.teams[myTeam].picks.at(-1) ?? null;
   };
   const openTradeTalks = (theirPid: string) => {
     if (!tradePartner || !myTradePiece || deadlineBlock()) return;
@@ -1308,6 +1420,7 @@ export default function FrontOfficeBoard() {
     const pkg = talks.state.pkg;
     const lg: LeagueState = JSON.parse(JSON.stringify(league));
     const pickRound = lastPickRound(lg, pkg.addPick);
+    if (lg.fullDraft === 1 && pkg.addPick && pickRound === null) { setTalks(null); return; }
     if (deskCapBlock(lg, talks.partner, talks.myPieceId, pkg.theirPlayerId)) { setTalks(null); return; }
     const res = executeTalksTrade(lg.teams[myTeam], lg.teams[talks.partner], talks.myPieceId, pkg.theirPlayerId, pkg.addPick, lg.cap);
     if (res === 'done') {
@@ -1343,7 +1456,7 @@ export default function FrontOfficeBoard() {
     /* Round 828: the cheap probe copy, so fifty men a club does not freeze the button */
     const offers = findTrades(league.teams, myTeam, myTradePiece, league.cap, proposeTrade, tradeValue, {
       cloneTeam: tradeProbeCopy,
-      filters: shopFilters,
+      filters: league.fullDraft === 1 && !modernQuickPick(league) ? { ...shopFilters, keepPicks: true } : shopFilters,
       isEligible: gm ? (teamId, playerId) => !deskCapRefusal(league, teamId, myTradePiece, playerId) : undefined,
     });
     setShopOffers(offers); setShopTried(true);
@@ -1352,6 +1465,7 @@ export default function FrontOfficeBoard() {
     if (!league || !myTradePiece || deadlineBlock()) return;
     const lg: LeagueState = JSON.parse(JSON.stringify(league));
     const pickRound = lastPickRound(lg, o.sweeten);
+    if (lg.fullDraft === 1 && o.sweeten && pickRound === null) { setShopOffers([]); setShopTried(false); return; }
     if (deskCapBlock(lg, o.teamId, myTradePiece, o.playerId)) { setShopOffers([]); setShopTried(false); return; }
     const res = proposeTrade(lg.teams[myTeam], lg.teams[o.teamId], myTradePiece, o.playerId, o.sweeten, lg.cap);
     if (res === 'accepted') {
@@ -1799,6 +1913,7 @@ export default function FrontOfficeBoard() {
             </div>
           )}
         </div>
+        {fullDraftError && <p role="alert" className="rounded-xl border border-destructive/50 px-3 py-2 text-sm">{fullDraftError}</p>}
         {/* Round 1542: the season in numbers, the season he ran (not on the day he takes another club's seat: the
             season on this screen was not his, and Standings carries it) */}
         {!arriving && <NflSeasonCard league={league} myTeam={myTeam} label={label} mode="close" />}
@@ -1822,6 +1937,8 @@ export default function FrontOfficeBoard() {
        one on from it, and the board is put away: no picks, no grid, just the
        card and its Continue button. */
     const draftDone = picksLeft <= 0 && draftBatchesLeft === 0;
+    const draftRoom = league.fullDraftRoom ?? league.lastFullDraft;
+    const currentPick = league.fullDraftRoom?.queue[league.fullDraftRoom.results.length];
     const orderedProspects = gm ? [...draftClass].sort((a, b) => gradeOf(b) - gradeOf(a) || a.id.localeCompare(b.id)) : draftClass;
     const filteredProspects = orderedProspects.filter(pr => draftPosition === 'all' || pr.pos === draftPosition);
     const pages = Math.max(1, Math.ceil(filteredProspects.length / 18));
@@ -1832,6 +1949,7 @@ export default function FrontOfficeBoard() {
     return (
       <div ref={draftArea} style={{ overflowAnchor: 'none', height: draftReview ? draftHeight.current : undefined, overflowY: draftReview ? 'auto' : undefined }} className="space-y-4">
         {saveNotice}
+        {fullDraftError && <p role="alert" className="rounded-xl border border-destructive/50 px-3 py-2 text-sm">{fullDraftError}</p>}
         <CelebrationStyles />
         <div className="rounded-2xl border border-border bg-card p-4 text-center">
           <p className="font-display text-lg font-bold text-foreground">The {draftDone ? league.season : league.season + 1} Draft</p>
@@ -1847,6 +1965,11 @@ export default function FrontOfficeBoard() {
             </p>
           )}
         </div>
+        {currentPick && <p className="rounded-xl border border-border bg-card p-3 text-sm" aria-label="Current draft pick">
+          Round {currentPick.round} · Pick #{currentPick.overall} · {label(currentPick.pick.holder)}{currentPick.pick.orig !== currentPick.pick.holder ? ` via ${label(currentPick.pick.orig)}` : ''}
+        </p>}
+        {currentPick && league.openingDraftRights && nflOpeningPickNote(currentPick.pick) && <p className="text-xs text-muted-foreground">Provisional ownership. {nflOpeningPickNote(currentPick.pick)}</p>}
+        {draftRoom && <NflFullDraftResults key={draftRoom.season} room={draftRoom} teamName={label} openingRights={league.openingDraftRights} />}
         {draftNight && <DraftNightCard night={draftNight} onContinue={draftDone ? leaveDraft : undefined} />}
         {draftDone && !draftNight?.picks.length && <button onClick={leaveDraft} className="min-h-11 w-full rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">Continue to the hub</button>}
         {/* Round 723: the franchise tag, before the last pick opens free agency. */}
@@ -1882,7 +2005,7 @@ export default function FrontOfficeBoard() {
                         <span className="ml-2 flex shrink-0 items-center gap-1.5">
                           <b className="text-primary">{p.ovr}</b>
                           <button
-                            onClick={() => doTag(p.id)}
+                            onClick={() => { if (league.fullDraft === 1) void runFullDraftWrite(() => doTag(p.id)); else doTag(p.id); }}
                             disabled={!!refusal}
                             title={refusal ?? `Tag ${p.name} at $${price}M`}
                             className="rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-bold text-primary-foreground disabled:opacity-40"
@@ -1904,7 +2027,7 @@ export default function FrontOfficeBoard() {
             <button onClick={draftWithoutPicks} className="min-h-11 w-full rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">Run the league draft and offseason</button>
           </div>
         )}
-        {!draftDone && picksLeft > 0 && my.picks.length > 0 && draftClass.length === 0 && (
+        {!draftDone && league.fullDraft !== 1 && picksLeft > 0 && my.picks.length > 0 && draftClass.length === 0 && (
           <div role="alert" className="rounded-2xl border border-border bg-card p-4 text-center space-y-3">
             <p className="text-sm text-muted-foreground">This saved draft has no prospects left. Replace the remaining board to use your {picksLeft} pick{picksLeft === 1 ? '' : 's'}. Your earlier selections stay on their teams.</p>
             <button onClick={replaceDraftBoard} className="min-h-11 w-full rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">Replace the remaining prospect board</button>
@@ -2304,6 +2427,7 @@ export default function FrontOfficeBoard() {
         </div>
       )}
 
+      {tab === 'team' && league.lastFullDraft && <NflFullDraftResults key={league.lastFullDraft.season} room={league.lastFullDraft} teamName={label} openingRights={league.openingDraftRights} />}
       {tab === 'team' && (
         <div className="rounded-2xl border border-border bg-card p-3">
           <p className="mb-2 text-center text-xs text-muted-foreground">
@@ -2666,6 +2790,7 @@ export default function FrontOfficeBoard() {
               <div key={o.teamId + o.playerId} className="flex items-center justify-between gap-1 rounded-lg border border-border/60 bg-background px-2 py-1.5 text-[11px]">
                 <span className="min-w-0">
                   <span className="block truncate text-foreground"><b>{o.teamId}</b> offer: {o.playerName} ({o.playerPos}) <b className="text-primary">{o.playerOvr}{draftMark(league.teams[o.teamId]?.players.find(p => p.id === o.playerId))}</b></span>
+                  {o.sweeten && pickLabel(modernQuickPick(league)) && <span className="block text-[10px]">You send {pickLabel(modernQuickPick(league))}</span>}
                   <TradeFinderOfferDetails offer={o} outgoingSalary={my.players.find(p => p.id === myTradePiece)?.salary ?? o.playerSalary} />
                 </span>
                 <button onClick={() => acceptShopOffer(o)} className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-[9px] font-bold text-primary-foreground">Accept</button>
@@ -2695,6 +2820,7 @@ export default function FrontOfficeBoard() {
                 talks={talks.state}
                 partnerLabel={label(talks.partner)}
                 mine={mine}
+                outgoingPick={pickLabel(modernQuickPick(league))}
                 onAccept={acceptTalks}
                 onStandFirm={standFirmTalks}
                 onWalkAway={() => setTalks(null)}

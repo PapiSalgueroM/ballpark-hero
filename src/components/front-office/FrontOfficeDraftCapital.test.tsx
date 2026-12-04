@@ -294,6 +294,7 @@ describe('NFL draft capital outcomes', () => {
     const draftAges = new Map<string, number>();
     const addProspect = (team: string, prospect: engine.Prospect) => {
       const player = prospectToPlayer(prospect, rng)!;
+      if (reference.teams[team].picks.shift() === 1) player.rookieOptionEligible = true;
       draftAges.set(player.id, player.age);
       reference.teams[team].players.push(player);
     };
@@ -315,7 +316,12 @@ describe('NFL draft capital outcomes', () => {
     vi.mocked(Math.random).mockImplementation(() => { const value = actualRandom(); actualTape.push(value); return value; });
     mount(originalSave); open(); pick(); pick(); pick();
     const withoutIds = (value: unknown) => JSON.parse(JSON.stringify(value, (key, item) => key === 'id' ? undefined : item));
-    expect(withoutIds(read().league)).toEqual(withoutIds(reference)); expect(actualTape).toEqual(expectedTape);
+    const leagueAfterDraft = read().league;
+    const teams = Object.fromEntries(Object.entries(leagueAfterDraft.teams).map(([id, team]) => [
+      id, { ...team, picks: team.picks.filter(round => round <= 3) },
+    ]));
+    expect(withoutIds({ ...leagueAfterDraft, teams, fullDraft: undefined })).toEqual(withoutIds(reference));
+    expect(actualTape).toEqual(expectedTape);
   });
 
   it('spends rival tokens once and moves to the next eligible clubs after exhaustion', () => {

@@ -1,4 +1,4 @@
-import { NFL_PICK_RULES, pickKey, roundSlots, type DraftSlot, type GmPickLedger } from './gmPicks';
+import { NFL_PICK_RULES, pickKey, roundSlots, validateLedger, type DraftSlot, type GmPickLedger } from './gmPicks';
 
 const FINISH_GROUPS = ['missed', 'wildcard', 'divisional', 'conference', 'runnerUp', 'champion'] as const;
 type Finish = typeof FINISH_GROUPS[number];
@@ -114,4 +114,15 @@ export function readNflDraftRoom(raw: unknown, ledger: GmPickLedger, season: num
     }
   }
   return expected.size === 0 && round === NFL_PICK_RULES.rounds ? room : null;
+}
+
+export function readNflDraftArchive(raw: unknown, clubs: string[], season: number): NflDraftRoom | null {
+  if (!raw || typeof raw !== 'object' || clubs.length !== NFL_DRAFT_TEAM_COUNT) return null;
+  const room = raw as Partial<NflDraftRoom>;
+  const count = NFL_DRAFT_TEAM_COUNT * NFL_PICK_RULES.rounds;
+  if (!Array.isArray(room.queue) || room.queue.length !== count || !Array.isArray(room.results) ||
+      room.results.length !== count || room.results.some(result => !result?.detail)) return null;
+  const ledger = validateLedger({ v: 1, picks: room.queue.map(row => row?.pick) }, clubs, NFL_PICK_RULES);
+  if (!ledger || ledger.picks.some(pick => pick.year !== season || pick.kind || pick.seq || pick.origUnknown)) return null;
+  return readNflDraftRoom(room, ledger, season);
 }

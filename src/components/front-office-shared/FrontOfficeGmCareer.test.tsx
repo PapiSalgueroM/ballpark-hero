@@ -11,15 +11,15 @@
  * take the first prospect at each pick. At each checkpoint the save in
  * storage is hashed (sha1 of its JSON, the id epoch taken out, and
  * gm.blocks.seat and gm.blocks.xp set aside: the two blocks this round adds).
- * Twice a seed: desk on (a new save opens with it) and desk off (gm deleted
- * from the save right after the start, then a reload). Trust starts at 60
- * and two seasons can cost at most 56, so no walk is fired.
+ * Twice a seed: a new career and a save reloaded from before the desk.
+ * Trust starts at 60 and two seasons can cost at most 56, so no walk is fired.
  *
  * THE RECORD. FrontOfficeGmCareer.fixture.json beside this file was written
  * ONCE, on a GitHub runner, from the commit this round started on (before a
  * line of the board moved), with FO_GM_CAREER=record; never again. With no
  * recording for a case the file fails: a digest test with nothing recorded
- * proves nothing.
+ * proves nothing. The current NFL path checks the complete sequence against
+ * its separate digest, including the legacy career's upgrade after its draft.
  *
  * Round 1559: the NHL board joins as a row of the default path alone (its
  * career block joins in Round 1561, with the bind that gives it one). The
@@ -37,6 +37,9 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ComponentType } from 'react';
+import type { LeagueState } from '@/lib/frontOffice';
+import type { GmPickLedger } from '@/lib/gmPicks';
+import type { NflDraftRoom } from '@/lib/nflSevenRoundDraft';
 
 /* The real completion hook, with a spy where it records (the career block counts the finishes it records). Nothing
    it does touches the save, so the default path's digests are what they were with the hook stubbed. */
@@ -63,6 +66,15 @@ const REAL_RANDOM = Math.random;
 const RECORDING = process.env.FO_GM_CAREER === 'record';
 const FIXTURE = path.join(process.cwd(), 'src', 'components', 'front-office-shared', 'FrontOfficeGmCareer.fixture.json');
 const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
+// Each value hashes all ordered checkpoint labels and saved-state digests for one two-season walk.
+const NFL_DRAFT_CHECKPOINTS: Record<string, string> = {
+  'seed 1|desk on': '8629d80db5a658cf7b9a2527fc119fbf518600ae',
+  'seed 1|desk off': '7411c7e14beef7e22f6fb017ae608212a24c6ac4',
+  'seed 2|desk on': '5ef4dea9b2a5d4e48bcb8a33cbe7c99ce9c3e98e',
+  'seed 2|desk off': '3990e22c8403d41d2b31c85dbd6f5e93d88bf2a9',
+  'seed 3|desk on': 'fb855ca0d2e728c31925a130a395c4967be9c942',
+  'seed 3|desk off': '9f36a89f37db111b1d8bea2445affadbdc817258',
+};
 
 interface BoardRow {
   sport: string;
@@ -148,6 +160,16 @@ const readSave = (row: BoardRow): any => {
   return raw ? JSON.parse(raw) : null;
 };
 
+function plantLegacyDeskOff(row: BoardRow, save: { league: LeagueState; gm?: unknown }) {
+  delete save.gm;
+  if (row.sport === 'nfl' && save.league.fullDraft === 1) {
+    delete save.league.fullDraft;
+    delete save.league.openingDraftRights;
+    delete save.league.fullDraftOrder;
+    for (const club of Object.values(save.league.teams)) club.picks = [1, 2, 3];
+  }
+}
+
 /** The save with the epoch taken out and the two blocks this round adds set aside. */
 function digest(row: BoardRow, epoch: string): string {
   const s = readSave(row);
@@ -229,7 +251,7 @@ function runDraft(row: BoardRow) {
   for (let n = 0; n < 20 && readSave(row).phase === 'draft'; n += 1) {
     const rows = screen.queryAllByText(/· age \d+/);
     if (rows.length) { fireEvent.click(rows[0]); fireEvent.click(screen.getByRole('button', { name: /^Confirm draft$/ })); continue; }
-    const skip = buttons().find(b => /no picks|without/i.test(b.textContent ?? '') && !b.disabled);
+    const skip = buttons().find(b => /no picks|without|run the league draft and offseason/i.test(b.textContent ?? '') && !b.disabled);
     if (!skip) throw new Error('the draft shows no prospect and no way on');
     fireEvent.click(skip);
   }
@@ -290,9 +312,10 @@ async function walk(row: BoardRow, seed: number, deskOn: boolean): Promise<strin
   clickText(row.clubLabel);
   await waitFor(() => expect(readSave(row)?.phase).toBe('hub'), { timeout: 120_000 });
   at('start');
+  const currentNfl = row.sport === 'nfl' && readSave(row).league.fullDraft === 1;
   if (!deskOn) {
     const s = readSave(row);
-    delete s.gm;
+    plantLegacyDeskOff(row, s);
     localStorage.setItem(row.saveKey, JSON.stringify(s));
     view.unmount();
     view = render(<Board />);
@@ -311,8 +334,28 @@ async function walk(row: BoardRow, seed: number, deskOn: boolean): Promise<strin
     if (answerPresser()) at('answered');
     fireEvent.click(buttonNamed(/Go to the draft/)!);
     at('draft');
+    const drafting = readSave(row);
+    const room = drafting.league.fullDraftRoom as NflDraftRoom | undefined;
+    if (currentNfl && (deskOn || season > 1)) {
+      expect(room?.queue).toHaveLength(224);
+      expect(new Set(room?.queue.map(slot => slot.pick.orig)).size).toBe(32);
+      for (let round = 1; round <= 7; round++) expect(room?.queue.filter(slot => slot.round === round)).toHaveLength(32);
+      expect(drafting.picksLeft).toBe(room?.queue.filter(slot => slot.pick.holder === drafting.myTeam).length);
+    } else if (currentNfl) expect(room).toBeUndefined();
     row.drive.runDraft(row);
     expect(readSave(row).phase).toBe('hub');
+    if (currentNfl) {
+      const after = readSave(row);
+      expect(after.league.fullDraft).toBe(1);
+      expect(after.league.season).toBe(closed.league.season + 1);
+      const ledger = after.gm.blocks.picks as GmPickLedger;
+      expect(ledger.picks.filter(pick => pick.year === after.league.season)).toHaveLength(224);
+      if (room) {
+        const complete = after.league.lastFullDraft as NflDraftRoom;
+        expect(complete.queue).toEqual(room.queue);
+        expect(complete.results.map(result => result.key)).toEqual(room.queue.map(slot => `${room.season}:${slot.round}:${slot.pick.orig}`));
+      } else expect(after.league.lastFullDraft).toBeUndefined();
+    }
     at('summer');
     /* the next season opens on a reload, which is where the save says it is */
     view.unmount();
@@ -333,6 +376,11 @@ for (const row of BOARDS) {
           const got = await walk(row, seed, deskOn);
           console.log(`FO_GM_CAREER|${row.sport}|${id}|${got.length} checkpoints|${got.map(g => g.split(':')[0]).join(',')}`);
           if (RECORDING) { printed[id] = got; return; }
+          if (row.sport === 'nfl') {
+            expect(NFL_DRAFT_CHECKPOINTS[id], `nothing is recorded for current NFL ${id}`).toBeDefined();
+            expect(sha1(got.join('\n'))).toBe(NFL_DRAFT_CHECKPOINTS[id]);
+            return;
+          }
           expect(recorded?.cases?.[id], `nothing is recorded for ${row.sport} ${id}: record on the base with FO_GM_CAREER=record`).toBeDefined();
           expect(got).toEqual(recorded.cases[id]);
         });
@@ -599,7 +647,7 @@ for (const row of BOARDS.filter(b => b.career)) {
       view.unmount();
       const s = readSave(row);
       const spec = row.career!;
-      delete s.gm;
+      plantLegacyDeskOff(row, s);
       s.trust = 5;
       s.mandate = spec.titleAsk(s.league.season);
       for (const p of s.league.teams[s.myTeam].players) p.ovr = 60;
@@ -744,7 +792,7 @@ for (const row of BOARDS.filter(b => b.career)) {
       answerPresser();
       view.unmount();
       const s = readSave(row);
-      delete s.gm;
+      plantLegacyDeskOff(row, s);
       localStorage.setItem(row.saveKey, JSON.stringify(s));
       view = render(<Board />);
       const before = localStorage.getItem(row.saveKey);
@@ -760,7 +808,7 @@ for (const row of BOARDS.filter(b => b.career)) {
       const view = await doomedSave(row, Board);
       view.unmount();
       const s = readSave(row);
-      delete s.gm;
+      plantLegacyDeskOff(row, s);
       localStorage.setItem(row.saveKey, JSON.stringify(s));
       render(<Board />);
       expect(outScreen(), 'a fired save whose desk is off opens out of work').not.toBeNull();

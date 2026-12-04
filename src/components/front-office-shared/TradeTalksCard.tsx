@@ -9,10 +9,11 @@ import { cn } from '@/lib/utils';
 import type { TalksState, TalksPlayer } from '@/lib/foTradeTalks';
 import motion from './TradeTalksMotion.module.css';
 
-export function TradeTalksCard({ talks, partnerLabel, mine, onAccept, onStandFirm, onWalkAway }: {
+export function TradeTalksCard({ talks, partnerLabel, mine, outgoingPick, onAccept, onStandFirm, onWalkAway }: {
   talks: TalksState;
   partnerLabel: string;
   mine: TalksPlayer;
+  outgoingPick?: string;
   onAccept: () => void;
   onStandFirm: () => void;
   onWalkAway: () => void;
@@ -25,9 +26,10 @@ export function TradeTalksCard({ talks, partnerLabel, mine, onAccept, onStandFir
         <span className="min-w-0 max-w-full break-words rounded-lg border border-border bg-background px-2 py-1 text-foreground">
           You send: <b>{mine.name}</b> ({mine.pos} {mine.ovr})
         </span>
+        {talks.pkg?.addPick && outgoingPick && <span className="w-full text-center text-muted-foreground">You also send {outgoingPick}</span>}
         {talks.pkg && (
           <span className="min-w-0 max-w-full break-words rounded-lg border border-border bg-background px-2 py-1 text-foreground">
-            On the table: <b>{talks.pkg.theirPlayerName}</b>{talks.pkg.addPick ? ' + your pick' : ''}
+            On the table: <b>{talks.pkg.theirPlayerName}</b>{talks.pkg.addPick && !outgoingPick ? ' + your pick' : ''}
           </span>
         )}
       </div>

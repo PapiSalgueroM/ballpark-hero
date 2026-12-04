@@ -1,3 +1,11 @@
+### December 4, 2026. NFL draft order, ownership and position filters
+
+New NFL franchises play seven rounds and 224 ordinary picks. Each slot follows its original club's simulated finish and the team that owns the slot makes the selection. The order groups teams by playoff exit, then uses record, opponent strength and tie rotation. A team code breaks a tie when record and opponent strength both match. The Draft picks desk can show every franchise. The prospect board filters all available players by position. Completed picks retain overall number, original team, selecting team, player and actual rating.
+
+The opening 2027 rights snapshot includes 56 verified transfers and three linked pairs that resolve when the relevant round's order is set. Six late-round slots remain provisional, using a documented fallback. The 2027 order is simulated. Compensatory awards are outside this release. Older franchises finish their saved draft first and gain the four additional rounds after rollover without altering the next years' traded selections. See [the opening pick audit](NFL-2027-PICK-OWNERSHIP.md).
+
+The phone and desktop browser journeys completed all 224 picks, returned to the exact owned pick on reload, and checked the drafted players and new season ledger. Mounted tests cover stale saves and a team with zero picks. The legacy round-by-round outcomes and random draw sequence match the original loop.
+
 ### December 3, 2026. College recruiting budget filter
 
 College Football and College Basketball Dynasty can show only recruits within the current NIL budget. The filter works with the existing position and star filters across the high school board and transfer portal. Selecting a position also shows the best current roster rating for comparison. The boards update their counts and offers after a signing without changing the order or the saved class format.

@@ -23,6 +23,7 @@ import {
   type DeskCase, type GmTerms, type Made, type PushResult,
 } from '@/lib/gmContracts';
 import { nflContractHost } from '@/lib/gmContractsHostNfl';
+import { isNflLinkedOpeningPick, nflOpeningPickNote } from '@/lib/nflOpeningDraftRights';
 import { pickKey, pickRefusal, picksHeldBy } from '@/lib/gmPicks';
 import { assetKey, evaluatePackage, type TradeAsset, type TradePackage } from '@/lib/gmTradePackage';
 import { NFL_STAFF_PACK } from '@/data/gmStaff/packs';
@@ -160,15 +161,26 @@ function ContractsPanel({ desk, facts, onDesk }: Props) {
 
 function PicksPanel({ desk, facts }: Props) {
   const { league, teamId } = facts;
+  const [club, setClub] = useState(teamId);
   return (
+    <div className="space-y-2">
+    {league.fullDraft === 1 && <label className="flex items-center gap-3 text-xs font-bold">
+      Draft capital team
+      <select className="min-h-11 min-w-0 rounded-lg border border-border bg-background px-2 text-sm" value={club} onChange={event => setClub(event.target.value)}>
+        {Object.keys(league.teams).map(team => <option key={team} value={team}>{facts.clubName(team)}</option>)}
+      </select>
+    </label>}
     <GmPicksCard
       ledger={nflPicksOf(desk, league)}
-      club={teamId}
+      club={league.fullDraft === 1 ? club : teamId}
       season={league.season}
-      rules={nflGamePickRules()}
+      rules={nflGamePickRules(league)}
+      calendarYearOffset={league.fullDraft === 1 ? 1 : 0}
       clubName={facts.clubName}
+      pickNote={league.openingDraftRights ? pick => nflOpeningPickNote(pick, true) : undefined}
       window={{ ...nflTradeWindow(league), periodWord: 'week' }}
     />
+    </div>
   );
 }
 
@@ -183,7 +195,7 @@ function DealsPanel({ desk, facts }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const stances = nflStances(league);
   const ledger = nflPicksOf(desk, league);
-  const rules = nflGamePickRules();
+  const rules = nflGamePickRules(league);
   const win = nflTradeWindow(league);
   const them = league.teams[partner];
   const me = league.teams[teamId];
@@ -192,11 +204,12 @@ function DealsPanel({ desk, facts }: Props) {
     .slice().sort((a, b) => tradeValue(b) - tradeValue(a))
     .map(p => ({ asset: { kind: 'player', id: p.id }, label: p.name, sub: `${p.pos} ${p.ovr}, age ${p.age}, $${p.salary}M x ${p.years}` }));
   const pickTiles = (abbr: string): BuilderTile[] => picksHeldBy(ledger, abbr).map(p => {
-    const blocked = pickRefusal(ledger, rules, league.season, abbr, pickKey(p));
+    const linked = league.openingDraftRights && isNflLinkedOpeningPick(p);
+    const blocked = linked ? nflOpeningPickNote(p, true) : pickRefusal(ledger, rules, league.season, abbr, pickKey(p));
     return {
       asset: { kind: 'pick', key: pickKey(p) },
-      label: `${p.year} round ${p.round}`,
-      sub: p.orig === abbr ? 'their own' : `from ${p.orig}`,
+      label: `${p.year + (league.fullDraft === 1 ? 1 : 0)} round ${p.round}`,
+      sub: [p.orig === abbr ? 'their own' : `from ${p.orig}`, league.openingDraftRights && nflOpeningPickNote(p, true) ? 'Provisional' : ''].filter(Boolean).join(' · '),
       ...(blocked ? { blocked } : {}),
     };
   });

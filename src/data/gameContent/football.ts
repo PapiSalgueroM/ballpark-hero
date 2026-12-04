@@ -221,7 +221,8 @@ export const FOOTBALL_CONTENT: GameContentMap = {
       {
         heading: "Drafting rookies after the Super Bowl",
         items: [
-          "After the Super Bowl, use the draft picks your team still owns. Trading a pick away costs a selection in your next draft. If you traded them all away, decide the franchise tag, then run the league draft and offseason. Scout grades can lie. Defensive picks join your roster like every other selection.",
+          "After the Super Bowl, new franchises play all seven rounds with 224 regular picks. Existing saves switch formats after their current offseason. The original team's finish sets each slot, and the team holding the pick makes the selection. The order uses your simulated season. Open Draft picks to inspect any club. 2027 starts from the December 4, 2026 rights snapshot, and unresolved rights are marked provisional. Compensatory picks are outside the simulation.",
+          "Need a linebacker? Choose LB on the prospect board, open a scouting card, and compare him with the players you already have. Confirm to sign him, then use Draft results to see his actual rating and which team used each pick.",
         ],
       },
       {
