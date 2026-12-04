@@ -11,7 +11,7 @@
  * every man's case before it checks), so (j) plants the state such a refusal leaves.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { initNbaLeague, runNbaPlayoffs, NBA_ROUNDS, type NbaLeague, type SeriesResult } from '@/lib/nbaFrontOffice';
 import { nbaPicksOf, openNbaDesk, syncNbaPicks } from '@/lib/nbaGmDesk';
 import { withGmBlock, type GmDesk } from '@/lib/gmDesk';
@@ -95,6 +95,46 @@ const ownText = (): string => {
 const spoils = (text: string, overall: number): boolean => new RegExp(`\\b${ordinal(overall)}\\b|\\bat ${overall}\\b|\\bpick ${overall}\\b`, 'i').test(text);
 
 describe('the earned draft night on the NBA board', () => {
+  it('finds centers across the full earned class and signs the selected prospect', async () => {
+    const b = closedSave(11, ids => ids[2]);
+    mount(b.save);
+    await goToDraft();
+    expect(screen.queryByRole('combobox', { name: 'Filter prospects by position' })).toBeNull();
+    press('[data-lottery-continue]');
+    const before = localStorage.getItem(KEY);
+    const allChoices = [...document.querySelectorAll('[data-gm-draft-choice]')].map(node => node.getAttribute('data-gm-draft-choice'));
+    const available = saved().draftClass.filter((p: { pos: string }) => p.pos === 'C');
+    const hidden = available.find((p: { id: string }) => !allChoices.includes(p.id));
+    expect(hidden).toBeTruthy();
+    const filter = screen.getByRole('combobox', { name: 'Filter prospects by position' });
+    fireEvent.change(filter, { target: { value: 'C' } });
+    const matches = [...document.querySelectorAll('[data-gm-draft-choice]')].map(node => node.getAttribute('data-gm-draft-choice'));
+    expect(matches.sort()).toEqual(available.map((p: { id: string }) => p.id).sort());
+    expect(localStorage.getItem(KEY)).toBe(before);
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${hidden.name} C`) }));
+    expect(saved().league.teams[b.me].players.some((p: { name: string; pos: string }) => p.name === hidden.name && p.pos === 'C')).toBe(true);
+    expect(filter).toHaveValue('C');
+  });
+
+  it('finds a center below the initial legacy board and keeps the filter after the pick', () => {
+    const b = closedSave(12, ids => ids[20]);
+    const draftClass = nbaEarnedDraftClass(lehmer(5), 20, new Set()).slice(0, 22)
+      .map((p, index) => ({ ...p, name: `Fictional NBA prospect ${index + 1}`, pos: index === 17 ? 'C' : 'G' }));
+    const prospect = draftClass[17];
+    mount({ ...b.save, gm: undefined, phase: 'draft', draftClass, picksLeft: 2, draftAiBatchesLeft: 2 });
+    const before = localStorage.getItem(KEY);
+    expect(screen.queryByRole('button', { name: new RegExp(`^${prospect.name} C`) })).toBeNull();
+    const filter = screen.getByRole('combobox', { name: 'Filter prospects by position' });
+    fireEvent.change(filter, { target: { value: 'C' } });
+    expect(localStorage.getItem(KEY)).toBe(before);
+    const pick = screen.getByRole('button', { name: new RegExp(`^${prospect.name} C`) });
+    expect(document.querySelector('.grid.max-h-96')?.querySelectorAll('button')).toHaveLength(1);
+    fireEvent.click(pick);
+    expect(saved().league.teams[b.me].players.some((p: { name: string; pos: string }) => p.name === prospect.name && p.pos === 'C')).toBe(true);
+    expect(screen.getByRole('combobox', { name: 'Filter prospects by position' })).toHaveValue('C');
+    expect(screen.getByText('No available prospects at this position.')).toBeVisible();
+  });
+
   it('(a) from the recap: the chances first and no spoiler, Continue to his slot, his two picks, the summer, the hub', async () => {
     const b = closedSave(11, ids => ids[2]);
     mount(b.save);

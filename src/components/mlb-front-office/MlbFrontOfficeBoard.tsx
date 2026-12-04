@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DraftNightCard } from '@/components/front-office-shared/DraftNightCard';
+import { DraftProspectPositionFilter } from '@/components/front-office-shared/DraftProspectPositionFilter';
 import { buildDraftNight } from '@/lib/draftNight';
 import type { DraftNight } from '@/lib/draftNight';
 import { Briefcase, Crown, RotateCcw, ShieldHalf } from 'lucide-react';
@@ -209,6 +210,8 @@ export default function MlbFrontOfficeBoard() {
   const [series, setSeries] = useState<MlbSeriesResult[]>([]);
   const [champion, setChampion] = useState('');
   const [draftClass, setDraftClass] = useState<MlbProspect[] | null>(null);
+  const [draftPosition, setDraftPosition] = useState('');
+  useEffect(() => { if (phase !== 'draft') setDraftPosition(''); }, [phase]);
   /* Round 515: draft night. Transient on the board and never persisted,
      the Round 186 rule for reveals. */
   const [draftNight, setDraftNight] = useState<DraftNight | null>(null);
@@ -1105,6 +1108,10 @@ export default function MlbFrontOfficeBoard() {
     const draftDone = draftCompleted;
     const ownedPicks = mlbDraftCapital(my!) ?? 0;
     const availablePicks = Math.min(picksLeft, ownedPicks);
+    const matchingProspects = draftPosition ? draftClass.filter(prospect => prospect.pos === draftPosition) : draftClass;
+    // With the desk on, the board follows your scout's order.
+    const orderedProspects = gm ? [...matchingProspects].sort((a, b) => gradeOf(b) - gradeOf(a) || a.id.localeCompare(b.id)) : matchingProspects;
+    const board = draftPosition ? orderedProspects : orderedProspects.slice(0, 14);
     return (
       <div className="space-y-4">
         <CelebrationStyles />
@@ -1132,10 +1139,11 @@ export default function MlbFrontOfficeBoard() {
           <p className="text-xs text-muted-foreground">This saved draft has no prospects left. Replace the remaining board to use your picks. Earlier selections stay on their teams.</p>
           <button type="button" onClick={replaceDraftBoard} className="min-h-[44px] w-full rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Replace remaining draft board</button>
         </div>}
-        {!draftDone && picksLeft > 0 && ownedPicks > 0 && <div className="grid max-h-96 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
-          {/* Round 1020: with the desk on, the board is your scout's, in his order. */}
-          {(gm ? [...draftClass].sort((a, b) => gradeOf(b) - gradeOf(a) || a.id.localeCompare(b.id)) : draftClass).slice(0, 14).map(pr => (
-            <button key={pr.id} onClick={() => draftPick(pr.id)} className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2 text-left hover:border-primary/60">
+        {!draftDone && availablePicks > 0 && draftClass.length > 0 && <DraftProspectPositionFilter
+          positions={draftClass.map(prospect => prospect.pos)} value={draftPosition} onChange={setDraftPosition} matches={matchingProspects.length} />}
+        {!draftDone && availablePicks > 0 && <div key={draftPosition} className="grid max-h-96 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+          {board.map(pr => (
+            <button key={pr.id} onClick={() => draftPick(pr.id)} className="flex min-h-11 items-center justify-between rounded-lg border border-border bg-card px-3 py-2 text-left hover:border-primary/60">
               <span>
                 <span className="block text-sm font-bold text-foreground">{pr.name}</span>
                 <span className="block text-[10px] text-muted-foreground">{pr.pos} · age {pr.age}</span>

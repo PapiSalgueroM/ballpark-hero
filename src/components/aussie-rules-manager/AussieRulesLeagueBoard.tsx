@@ -5,7 +5,7 @@ import { HubPanelHeader, HubTiles } from '@/components/hub/HubTiles';
 import VictoryMoment from '@/components/game/VictoryMoment';
 import { DraftNightCard } from '@/components/front-office-shared/DraftNightCard';
 import { buildDraftNight } from '@/lib/draftNight';
-import { lineupStrength, prepareClubs, PREPARATIONS, ROLE_LABELS, ROLES, TACTICS, type Score, type Tactic } from '@/lib/aussieRulesManager';
+import { lineupStrength, prepareClubs, PREPARATIONS, ROLE_LABELS, ROLES, TACTICS, type Role, type Score, type Tactic } from '@/lib/aussieRulesManager';
 import { EXIT_LABELS } from '@/lib/aussieRulesFormat';
 import {
   CLUBS, clubFull, clubIdentities, clubOf, clubShort, CURRENT_CLUB_SET, draftPool, hubTiles, injuryAbsence, lastWeek, leagueLadder, leaguePlayer, myFinalsTie, nextSeasonLineupPreview, opponentPlays, ordinal, pickRefusal, picksLeft, retirees,
@@ -291,6 +291,7 @@ function TradeReceipt({ state }: { state: LeagueState }) {
 function DraftPanel({ state, act }: { state: LeagueState; act: (action: LeagueAction) => boolean }) {
   const [refusal, setRefusal] = useState<string | null>(null);
   const [nightFrom, setNightFrom] = useState<number | null>(null);
+  const [position, setPosition] = useState<Role | ''>('');
   if (state.phase === 'summer') return <div className={styles.card}><h3>Draft night is next</h3><p className={styles.muted}>Retirements leave the lists first, then every club drafts back up to 36.</p></div>;
   if (state.phase !== 'draft' || !state.draft) return <div className={styles.card}><h3>The national draft</h3><p className={styles.muted}>The draft runs in the summer, after the Grand Final.</p></div>;
   const draft = state.draft;
@@ -311,7 +312,8 @@ function DraftPanel({ state, act }: { state: LeagueState; act: (action: LeagueAc
     const at = draft.made.length;
     if (act({ type: 'pick', prospectId: id })) { setRefusal(null); setNightFrom(at); }
   };
-  const pool = [...draftPool(state)].sort((a, b) => scoutedPotential(state, b).mid - scoutedPotential(state, a).mid || a.skill - b.skill);
+  const pool = draftPool(state).filter(prospect => !position || prospect.role === position)
+    .sort((a, b) => scoutedPotential(state, b).mid - scoutedPotential(state, a).mid || a.skill - b.skill);
   return <div className={styles.card} data-arl-draft>
     <h3>{draft.at >= draft.order.length ? 'The draft is done' : myTurn ? `Your pick: number ${draft.at + 1} of ${draft.order.length}` : 'The other clubs are picking'}</h3>
     <p className={styles.muted}>Picks go to clubs that missed the finals first, worst first, then finalists by the week they went out, the premier last. Ceilings are your scouts' read, a range, not a promise.</p>
@@ -319,7 +321,18 @@ function DraftPanel({ state, act }: { state: LeagueState; act: (action: LeagueAc
     {night && <DraftNightCard night={night} onContinue={() => setNightFrom(null)} />}
     {refusal && <p role="alert" data-arl-refusal className={own.refusal}>{refusal}</p>}
     {myTurn && <><div className={styles.actions}><button className={styles.secondary} data-arl-draftauto onClick={() => act({ type: 'draftAuto' })}>Let the list manager make all {mineLeft} {mineLeft === 1 ? 'pick' : 'picks'}</button></div>
-      <div className={styles.players}>{pool.map(p => { const read = scoutedPotential(state, p); return <button key={p.id} className={styles.player} data-arl-prospect={p.id} onClick={() => pick(p.id)}>
+      <label className="block text-xs font-semibold">
+        Filter prospects by position
+        <select className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm"
+          value={position} onChange={event => { setPosition(event.target.value as Role | ''); setRefusal(null); }}>
+          <option value="">All positions</option>
+          {ROLES.map(role => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
+        </select>
+      </label>
+      {position && <p role="status" className={styles.muted}>
+        {pool.length === 0 ? 'No available prospects at this position.' : `${pool.length} ${pool.length === 1 ? 'prospect' : 'prospects'} available.`}
+      </p>}
+      <div key={position} className={styles.players}>{pool.map(p => { const read = scoutedPotential(state, p); return <button key={p.id} className={styles.player} data-arl-prospect={p.id} onClick={() => pick(p.id)}>
         <strong>{p.name}</strong><span>{ROLE_LABELS[p.role]} · Age {p.age} · Skill {p.skill} · Ceiling {read.low} to {read.high}</span></button>; })}</div></>}
     {draft.at >= draft.order.length && <button className={styles.action} data-arl-next onClick={() => act({ type: 'next' })}>Start season {state.season + 1}</button>}
     {carry && <details className={styles.events} data-arl-carry-lineup>
