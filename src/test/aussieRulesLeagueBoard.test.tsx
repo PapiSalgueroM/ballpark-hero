@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import AussieRulesLeagueBoard from '@/components/aussie-rules-manager/AussieRulesLeagueBoard';
 import AussieRulesManager from '@/pages/AussieRulesManager';
-import { clubOf, clubShort, createLeague, draftPool, lastWeek, LEGACY_SAVE_KEY, opponentPlays, picksLeft, readLeagueSave, reduceLeague, SAVE_KEY, summerDelistCandidates, type LeagueAction, type LeagueState } from '@/lib/aussieRulesLeague';
-import { effectiveSkill, TACTICS } from '@/lib/aussieRulesManager';
+import { clubOf, clubShort, createLeague, draftPool, lastWeek, LEGACY_SAVE_KEY, opponentPlays, picksLeft, readLeagueSave, reduceLeague, SAVE_KEY, summerDelistCandidates, summerTradeOffers, type LeagueAction, type LeagueState } from '@/lib/aussieRulesLeague';
+import { effectiveSkill, ROLE_LABELS, TACTICS } from '@/lib/aussieRulesManager';
 
 vi.mock('@/lib/completions', () => ({ recordCompletion: vi.fn(), getCurrentPlayerName: () => null }));
 vi.mock('@/lib/badges', () => ({ getNewlyEarnedBadges: async () => [] }));
@@ -336,6 +336,28 @@ describe('AussieRulesLeagueBoard', () => {
     expect(saved().phase).toBe('draft');
     expect(picksLeft(saved(), state.myClub)).toBe(10);
     expect(clubOf(saved(), state.myClub)!.players.some(candidate => candidate.id === player.id)).toBe(false);
+  });
+
+  it('filters Summer Trade Finder offers by role and club and saves the selected trade', () => {
+    const state = until(createLeague(16, 'club-04', 'afl2026')!, s => s.phase === 'summer');
+    store(state);
+    const view = draw();
+    const finder = within(view.getByText('Trade Finder', { exact: false, selector: 'summary' }).closest('details')!);
+    fireEvent.click(finder.getByText('Trade Finder', { exact: false, selector: 'summary' }));
+    const offers = summerTradeOffers(state);
+    const target = offers.find(offer => offer.fromClub !== offers[0].fromClub && offer.player.role !== offers[0].player.role)!;
+    fireEvent.change(finder.getByLabelText('Role'), { target: { value: target.player.role } });
+    fireEvent.change(finder.getByLabelText('Club'), { target: { value: target.fromClub } });
+    const players = finder.getByLabelText<HTMLSelectElement>('Available player');
+    expect([...players.options].map(option => option.value)).toEqual(offers
+      .filter(offer => offer.fromClub === target.fromClub && offer.player.role === target.player.role).map(offer => offer.player.id));
+    fireEvent.change(players, { target: { value: target.player.id } });
+    expect(finder.getByText(ROLE_LABELS[target.player.role], { exact: false, selector: 'p' })).toHaveTextContent(`Skill ${target.player.skill}`);
+    expect(saved().phase).toBe('summer');
+    fireEvent.click(finder.getByRole('button', { name: `Trade pick ${target.pick} and open the draft` }));
+    const accepted = saved();
+    expect(accepted.phase).toBe('draft');
+    expect(accepted.history.at(-1)?.trade).toMatchObject({ fromClub: target.fromClub, pick: target.pick, playerId: target.player.id });
   });
 
   it('starts season two after the draft', () => {

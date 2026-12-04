@@ -9,7 +9,7 @@ import { lineupStrength, prepareClubs, PREPARATIONS, ROLE_LABELS, ROLES, TACTICS
 import { EXIT_LABELS } from '@/lib/aussieRulesFormat';
 import {
   CLUBS, clubFull, clubIdentities, clubOf, clubShort, CURRENT_CLUB_SET, draftPool, hubTiles, injuryAbsence, lastWeek, leagueLadder, leaguePlayer, myFinalsTie, nextSeasonLineupPreview, opponentPlays, ordinal, pickRefusal, picksLeft, retirees,
-  LIST_SIZE, roleDeficits, ROUNDS, scoutedPotential, summerDelistCandidates, summerTradeOffer, tieName, type LeagueAction, type LeagueState,
+  LIST_SIZE, roleDeficits, ROUNDS, scoutedPotential, summerDelistCandidates, summerTradeOffers, tieName, type LeagueAction, type LeagueState,
 } from '@/lib/aussieRulesLeague';
 import styles from './AussieRulesManagerBoard.module.css';
 import own from './AussieRulesLeagueBoard.module.css';
@@ -338,6 +338,46 @@ function DraftPanel({ state, act }: { state: LeagueState; act: (action: LeagueAc
   </div>;
 }
 
+function SummerTradeFinder({ state, act }: { state: LeagueState; act: (action: LeagueAction) => boolean }) {
+  const [role, setRole] = useState('');
+  const [club, setClub] = useState('');
+  const [playerId, setPlayerId] = useState('');
+  const offers = summerTradeOffers(state);
+  const clubIds = new Set(offers.map(offer => offer.fromClub));
+  const clubs = state.clubs.filter(candidate => clubIds.has(candidate.id));
+  const matches = offers.filter(offer => (!role || offer.player.role === role) && (!club || offer.fromClub === club));
+  const offer = matches.find(candidate => candidate.player.id === playerId) ?? matches[0];
+  return <details className={styles.events} data-arl-trade>
+    <summary>Trade Finder{offers.length > 0 && ` for pick ${offers[0].pick}`}</summary>
+    <div className={styles.swap}>
+      {offers.length > 0 && <>
+        <p>Trade your first available draft pick for a senior player, or keep the pick and choose a rookie.</p>
+        <div className="grid grid-cols-2 gap-2">
+          <label>Role<select value={role} onChange={event => { setRole(event.target.value); setPlayerId(''); }}>
+            <option value="">All roles</option>
+            {ROLES.map(value => <option key={value} value={value}>{ROLE_LABELS[value]}</option>)}
+          </select></label>
+          <label>Club<select value={club} onChange={event => { setClub(event.target.value); setPlayerId(''); }}>
+            <option value="">All clubs</option>
+            {clubs.map(value => <option key={value.id} value={value.id}>{clubFull(state, value.id)}</option>)}
+          </select></label>
+        </div>
+      </>}
+      {offer ? <>
+        <label>Available player<select value={offer.player.id} onChange={event => setPlayerId(event.target.value)}>
+          {matches.map(candidate => <option key={candidate.player.id} value={candidate.player.id}>
+            {candidate.player.name} ({clubShort(state, candidate.fromClub)}, skill {candidate.player.skill})
+          </option>)}
+        </select></label>
+        <p><strong>{offer.player.name}</strong> · {ROLE_LABELS[offer.player.role]} · Age {offer.player.age} · Skill {offer.player.skill}</p>
+        <p>{clubFull(state, offer.fromClub)} receives pick {offer.pick}. {offer.player.name} joins your senior list.</p>
+        <button type="button" className={styles.secondary} onClick={() => act({ type: 'tradePick', season: state.season,
+          fromClub: offer.fromClub, playerId: offer.player.id, pick: offer.pick })}>Trade pick {offer.pick} and open the draft</button>
+      </> : <p role="status">{offers.length ? 'No players match those filters.' : 'No trades are available this summer. Open the draft to continue.'}</p>}
+    </div>
+  </details>;
+}
+
 function StatusCard({ state, act }: { state: LeagueState; act: (action: LeagueAction) => boolean }) {
   const last = state.history[state.history.length - 1];
   const [selection, setSelection] = useState<{ season: number; playerId: string }>();
@@ -355,7 +395,6 @@ function StatusCard({ state, act }: { state: LeagueState; act: (action: LeagueAc
     const out = retirees(state);
     const mine = clubOf(state, state.myClub)!.players.filter(p => out.has(p.id));
     const candidates = summerDelistCandidates(state);
-    const offer = summerTradeOffer(state);
     const player = selection?.season === state.season ? candidates.find(candidate => candidate.id === selection.playerId) : undefined;
     const deficits = player && roleDeficits({ players: candidates.filter(candidate => candidate.id !== player.id) });
     const needs = deficits && ROLES.filter(role => deficits[role] > 0)
@@ -381,15 +420,7 @@ function StatusCard({ state, act }: { state: LeagueState; act: (action: LeagueAc
               onClick={() => player && act({ type: 'delist', season: state.season, playerId: player.id })}>Confirm delisting</button>
           </div>
         </details>}
-      {offer && <details className={styles.events} data-arl-trade>
-        <summary>Trade offer for pick {offer.pick}</summary>
-        <div className={styles.swap}>
-          <p><strong>{offer.player.name}</strong> · {ROLE_LABELS[offer.player.role]} · Age {offer.player.age} · Skill {offer.player.skill}</p>
-          <p>{clubShort(state, offer.fromClub)} will take your pick {offer.pick}. Their player has agreed to join your senior list. Opening the draft without accepting keeps the pick.</p>
-          <button type="button" className={styles.secondary} onClick={() => act({ type: 'tradePick', season: state.season,
-            fromClub: offer.fromClub, playerId: offer.player.id, pick: offer.pick })}>Trade pick {offer.pick} and open the draft</button>
-        </div>
-      </details>}
+      <SummerTradeFinder key={`${state.season}|${!!last?.delisted}`} state={state} act={act} />
       <button className={styles.action} data-arl-next onClick={() => act({ type: 'next' })}>Open the draft</button></div>;
   }
   if (state.phase === 'draft') return <div className={styles.card}><p>Draft night. Open the Draft box to make your picks.</p></div>;
