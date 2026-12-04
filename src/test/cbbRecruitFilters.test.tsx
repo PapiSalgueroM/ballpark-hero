@@ -46,6 +46,21 @@ beforeEach(() => localStorage.clear());
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('CBB recruiting position and minimum-star targeting', () => {
+  it('uses the remaining NIL budget for both boards and resets the filter without writing a save', () => {
+    const { original, st } = mount(highSchool, portal, 29);
+    filter('PG', '3');
+    const top = Math.max(...st.teams[st.myTeam].players.filter(player => player.pos === 'PG').map(player => player.ovr));
+    const affordable = screen.getByRole('checkbox', { name: 'Within NIL budget' });
+    fireEvent.click(affordable);
+    expect(screen.getByText(`Your top PG is rated ${top} OVR`)).toBeVisible();
+    expectCounts(1, 5, 2, 3);
+    expect(localStorage.getItem(saveKey)).toBe(original);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(affordable).not.toBeChecked();
+    expectCounts(5, 5, 3, 3);
+    expect(localStorage.getItem(saveKey)).toBe(original);
+  });
+
   it('combines position and inclusive star threshold across both boards in source order', () => {
     mount();
     expectCounts(5, 5, 3, 3);
