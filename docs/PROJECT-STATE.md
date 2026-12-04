@@ -1,3 +1,11 @@
+### December 4, 2026. NFL draft order, ownership and position filters
+
+New NFL franchises play seven rounds and 224 ordinary picks. Each slot follows its original club's simulated finish and the team that owns the slot makes the selection. The order groups teams by playoff exit, then uses record, opponent strength and tie rotation. A team code breaks a tie when record and opponent strength both match. The Draft picks desk can show every franchise. The prospect board filters all available players by position. Completed picks retain overall number, original team, selecting team, player and actual rating.
+
+The opening 2027 rights snapshot includes 56 verified transfers and three linked pairs that resolve when the relevant round's order is set. Six late-round slots remain provisional, using a documented fallback. The 2027 order is simulated. Compensatory awards are outside this release. Older franchises finish their saved draft first and gain the four additional rounds after rollover without altering the next years' traded selections. See [the opening pick audit](NFL-2027-PICK-OWNERSHIP.md).
+
+The 46 focused tests passed. The production browser journeys at 320, 390 and 1366 pixels completed all 224 picks, returned to the exact owned pick on reload, and checked the drafted players and new season ledger. Mounted tests cover stale saves and a team with zero picks. The legacy round-by-round outcomes and random draw sequence match the original loop.
+
 ### December 4, 2026. Full college recruiting seasons
 
 Both college dynasties now offer a full recruiting office from the season recap. Football has ten high school recruiting weeks, and basketball has eight. Both have position and star filters, scouting, recruiting pitches, official visits and standing NIL offers. Signing day shows who joined and what they cost. Retention meetings follow high school signing, then the two-week transfer portal uses the same remaining NIL budget. Both classes enroll at season rollover. College basketball traits discovered on the trail carry onto signed players and affect the rotation. The quick offseason option is still available.

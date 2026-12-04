@@ -32,13 +32,16 @@ export interface GmPicksCardProps {
   club: string;
   season: number;
   rules: GmPickRules;
+  /** Some leagues save a draft under the season that precedes it. */
+  calendarYearOffset?: number;
+  pickNote?: (pick: GmPick) => string | undefined;
   /** A club id to the name the board shows. Defaults to the id. */
   clubName?: (id: string) => string;
   /** The trade window as the board sees it now, with its word for a period ('week', 'round'). */
   window?: TradeWindow & { periodWord: string };
 }
 
-export function GmPicksCard({ ledger, club, season, rules, clubName, window: win }: GmPicksCardProps) {
+export function GmPicksCard({ ledger, club, season, rules, calendarYearOffset = 0, clubName, pickNote, window: win }: GmPicksCardProps) {
   const name = clubName ?? ((id: string) => id);
   const years = ledgerYears(season, rules);
   const held = picksHeldBy(ledger, club).filter(p => years.includes(p.year));
@@ -51,11 +54,13 @@ export function GmPicksCard({ ledger, club, season, rules, clubName, window: win
 
   const chip = (p: GmPick, away = false) => {
     const kind = pickKind(p);
+    const note = pickNote?.(p);
     const from = p.orig !== club ? (p.origUnknown ? 'from a trade' : `via ${name(p.orig)}`) : null;
     return (
       <li
         key={pickKey(p) + (away ? ':away' : '')}
         data-gm-pick={pickKey(p)}
+        title={note}
         className={cn(
           'rounded-md border px-1.5 py-0.5 text-[11px] leading-tight',
           away ? 'border-dashed border-border text-muted-foreground line-through'
@@ -67,6 +72,7 @@ export function GmPicksCard({ ledger, club, season, rules, clubName, window: win
         {KIND_TAG[kind] ? <span className="ml-1 text-[9px] uppercase text-muted-foreground">{KIND_TAG[kind]}</span> : null}
         {away ? <span className="ml-1 text-[9px]">to {name(p.holder)}</span> : null}
         {!away && from ? <span className="ml-1 text-[9px] text-muted-foreground">{from}</span> : null}
+        {note && <span className="ml-1 text-[9px]">Provisional</span>}
       </li>
     );
   };
@@ -96,7 +102,7 @@ export function GmPicksCard({ ledger, club, season, rules, clubName, window: win
           const away = gone.filter(p => p.year === y);
           return (
             <div key={y} className="rounded-xl border border-border bg-background/40 p-2">
-              <p className="text-[11px] font-bold text-foreground">{y}{y === season ? ' (this year)' : ''}</p>
+              <p className="text-[11px] font-bold text-foreground">{y + calendarYearOffset}{y === season ? (calendarYearOffset ? ' (next draft)' : ' (this year)') : ''}</p>
               {mine.length === 0 && away.length === 0 ? (
                 <p className="text-[11px] text-muted-foreground">No picks</p>
               ) : (
@@ -110,6 +116,9 @@ export function GmPicksCard({ ledger, club, season, rules, clubName, window: win
         })}
       </div>
 
+      {[...new Set([...held, ...gone].map(pick => pickNote?.(pick)))].filter(Boolean).map(note => (
+        <p key={note} className="mt-1 text-xs text-muted-foreground">{note}</p>
+      ))}
       {rules.partial.length > 0 ? (
         <ul className="mt-2 space-y-0.5 text-[10px] text-muted-foreground">
           {rules.partial.map(line => <li key={line}>{line}</li>)}

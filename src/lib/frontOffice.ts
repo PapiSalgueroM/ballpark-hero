@@ -9,6 +9,8 @@ import { NFL_SALARY_CAP_2026 } from './leagueCaps';
 import { makeIdMinter, ensureLeagueEntityIds } from './entityIds';
 import { keyedRng } from './keyedRng';
 import { NFL_OPTION_ROUND, NFL_ROOKIE_DEAL_YEARS } from './gmContractRules';
+import { NFL_PICK_RULES } from './gmPicks';
+import type { NflDraftRoom } from './nflSevenRoundDraft';
 /* Round 631: dead money and the no way back rule, shared by the four GM sims. */
 import { type CutLedger, type CutPlayer, type DeadCapEntry, cutPlayer, cutRefusal, payrollWithDeadCap, rollDeadCap, signRefusal, tradeRefusal, rosterFullRefusal } from './frontOfficeCuts';
 /* Round 1542: the season's lines and awards are the board's (src/lib/nflSeasonStats.ts); the engine carries their
@@ -157,6 +159,14 @@ export interface LeagueState {
   ratingReview?: { week: number; team?: string; changes: NflRatingChange[] };
   /** Round 828: present on a league started with full rosters. Absent on every older save. */
   rosterDepth?: 2;
+  /** The full draft uses the GM ledger's exact slots. */
+  fullDraft?: 1;
+  /** New franchises start with the sourced opening draft rights. */
+  openingDraftRights?: true;
+  /** Original clubs by round, fixed when the postseason closes. */
+  fullDraftOrder?: string[][];
+  fullDraftRoom?: NflDraftRoom;
+  lastFullDraft?: NflDraftRoom;
   /* Round 1542. Both absent on every older save (src/lib/nflSeasonStats.ts). */
   /** One season of lines, opened at the press of a season's Week 1. */
   stats?: NflSeasonStats;
@@ -222,6 +232,11 @@ export interface InitLeagueOptions {
       way the offseason does; the GM's club is never cut behind his back and
       owes its cut on the board instead. Absent, nobody is cut. */
   userTeam?: string;
+  fullDraft?: boolean;
+}
+
+function initialDraftRounds(full: boolean): number[] {
+  return full ? Array.from({ length: NFL_PICK_RULES.rounds }, (_, index) => index + 1) : [1, 2, 3];
 }
 
 export function initLeague(rng: () => number = Math.random, opts: InitLeagueOptions = {}): LeagueState {
@@ -234,7 +249,7 @@ export function initLeague(rng: () => number = Math.random, opts: InitLeagueOpti
       defense: t.defense,
       wins: 0,
       losses: 0,
-      picks: [1, 2, 3],
+      picks: initialDraftRounds(!!opts.fullDraft),
     };
   }
   const taken = leagueNames({ teams, freeAgents: [] });
@@ -253,6 +268,7 @@ export function initLeague(rng: () => number = Math.random, opts: InitLeagueOpti
     week: 1,
     champions: [],
   };
+  if (opts.fullDraft) { league.fullDraft = 1; league.openingDraftRights = true; }
   if (depth) {
     league.rosterDepth = 2;
     for (const t of FO_TEAMS) {
@@ -1711,7 +1727,7 @@ export function runOffseason(league: LeagueState, rng: () => number, userTeam?: 
     }
     t.wins = 0;
     t.losses = 0;
-    t.picks = [1, 2, 3];
+    t.picks = initialDraftRounds(league.fullDraft === 1);
     rollDeadCap(t);
     /* Round 723: a saved chart order forgets the men who have gone, and one
        that now reads like the order by rating is handed back to the sim. The
