@@ -46,6 +46,21 @@ beforeEach(() => localStorage.clear());
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('CBB recruiting position and minimum-star targeting', () => {
+  it('keeps badges locked after a refused offer and earns a portal badge on a valid signing', () => {
+    const { original, unmount } = mount(highSchool, portal, 21);
+    const badges = () => screen.getByText(/^Career badges/);
+    expect(badges()).toHaveTextContent('0 of 7');
+    fireEvent.click(screen.getByRole('button', { name: /Fixture Portal Guard PG · rated 86/ }));
+    expect(badges()).toHaveTextContent('0 of 7');
+    expect(localStorage.getItem(saveKey)).toBe(original);
+    fireEvent.click(screen.getByRole('button', { name: /Fixture Portal Guard PG · rated 80/ }));
+    expect(badges()).toHaveTextContent('1 of 7');
+    expect(read().st).toMatchObject({ recruitingRecord: { highSchool: 0, portal: 1, fiveStar: 0 } });
+    unmount();
+    render(<CbbDynastyBoard />);
+    expect(badges()).toHaveTextContent('1 of 7');
+  });
+
   it('uses the remaining NIL budget for both boards and resets the filter without writing a save', () => {
     const { original, st } = mount(highSchool, portal, 29);
     filter('PG', '3');

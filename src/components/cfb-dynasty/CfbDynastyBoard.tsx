@@ -10,7 +10,7 @@ import CollegeDynastyBoard, {
 } from '@/components/college-dynasty/CollegeDynastyBoard';
 import { revealDelay } from '@/components/club-manager/Celebration';
 import {
-  CFB_SCHOOLS, CFB_SCHOOL_MAP, CFB_CONFS, CFB_ROUNDS, CFB_RIVALRY_ROUND,
+  CFB_SCHOOLS, CFB_SCHOOL_MAP, CFB_SCHOOL_STATES, CFB_CONFS, CFB_ROUNDS, CFB_RIVALRY_ROUND, cfbGenName,
   initCfb, simCfbRound, cfbRankings, confStandings, runCfbPostseason, cfbPlayoffSize,
   heismanRace, cfbRecruitClass, cfbPortalPool, signRecruit, cfbOffseason,
   cfbStrength, cfbEnableDepth, cfbOpenOffseason, cfbHireCoordinator, cfbFireCoordinator,
@@ -19,6 +19,7 @@ import {
   ensureCfbIds,
 } from '@/lib/cfbDynasty';
 import type { StaffRole } from '@/lib/collegeProgram';
+import { CFB_RECRUITING } from '@/lib/collegeRecruiting';
 /* Round 1320: the athletic director, bound once in its own file. */
 import { cfbSeatBinding } from '@/lib/cfbSeatBind';
 
@@ -190,6 +191,11 @@ function cfbSport(): CollegeSport<CfbTeam, CfbState, CfbGame, CfbRecruit, Postse
     rivalryRound: CFB_RIVALRY_ROUND,
     rivalOf: cfbRivalOf,
     positions: ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'DB', 'K'],
+    trail: {
+      sport: CFB_RECRUITING, states: CFB_SCHOOL_STATES, genName: cfbGenName,
+      depth: { QB: 1, RB: 1, WR: 2, TE: 1, OL: 2, DL: 2, LB: 1, DB: 2, K: 1 },
+      recruit: (player, cost) => ({ ...player, pos: player.pos as CfbRecruit['pos'], grade: player.trueOvr, nilAsk: cost }),
+    },
 
     init: (id, rng, opts) => initCfb(id, rng, opts),
     /* Round 1554: a save loaded before its season's first kickoff gets its slate here, so the Schedule tab shows it. */
