@@ -1,3 +1,9 @@
+### December 3, 2026. AFL offseason Trade Finder
+
+Aussie Rules Manager lists the legal senior players available for the club's first draft pick during Summer. Filter by role and club, compare the player's skill and age, and take one deal or keep the pick for a rookie. Sellers still keep enough players at each role, the receiving club can still complete a legal draft, and the old default offer is listed first.
+
+All 50 focused engine, board and save tests passed. The negative control that limited acceptance to the old first offer failed the alternate-deal test as intended. On the production build at 320, 390 and 1366 px, a finished-season save surfaced 185 legal deals. Filtering returned the two exact matches and accepting a non-default player transferred the real pick, advanced to the draft and restored the trade after reload. Only the AFL route's sitemap date changed.
+
 ### December 3, 2026. College recruiting budget filter
 
 College Football and College Basketball Dynasty can show only recruits within the current NIL budget. The filter works with the existing position and star filters across the high school board and transfer portal. Selecting a position also shows the best current roster rating for comparison. The boards update their counts and offers after a signing without changing the order or the saved class format.
