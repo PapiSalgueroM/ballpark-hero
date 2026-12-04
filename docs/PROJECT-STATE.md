@@ -4,6 +4,12 @@ NFL, NBA, MLB and NHL Trade Finder can target a position and avoid increasing th
 
 All eight browser journeys at 390 and 1366 px accepted a filtered offer, received the requested position, preserved the picks and reopened the changed roster after reload. The four engines accepted 119 filtered offers in a separate check. The existing oracle and transaction harness accepted all 160 unfiltered offers, and all three focused finder tests passed. Application TypeScript and the production build passed. In the broader 347-case front office suite, 325 passed. The same 22 failures reproduced without these changes, including older draft and career-save expectations.
 
+### December 3, 2026. Soccer Career dock clearance
+
+The floating career controls use the first visible end-ad or footer edge as the parking boundary. At 320 px the public predecessor `index-DlPs2htG.js` put Next Year 72 px into a filled ad in a fixture that moves the end placement before the footer. Candidate `index-DQTQOjpp.js` went through the same fixture at 320, 390, 1280, 1366 and 1920 px. It kept at least 168 px of clearance with the moved placement and 386 px with the ordinary placement. Next Year advanced the saved age by one at every width.
+
+The application type check, production build and all 15 built-site checks passed on the dock candidate.
+
 ### December 3, 2026. Campaign links and advertising choices
 
 Public game, hub and reading pages accept recognized campaign tags. Home section anchors, public hub filters and the two Fight Promoter modes stay eligible within the same visit. Unknown parameters, saved-game screens, refusal and Global Privacy Control still keep those requests off. The publisher reads a separate, opt-in personalization choice without renewing advertising or analytics. European personalization also needs Google's consent response. The Privacy Policy, Cookie Policy and Terms snapshots now explain the choice, and those were the only three sitemap dates that changed.
