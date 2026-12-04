@@ -5,6 +5,33 @@ import { createNflDraftRoom, nflDraftOriginalRounds, takeNflDraftSlot, readNflDr
 const ids = Array.from({ length: 32 }, (_, index) => `T${String(index + 1).padStart(2, '0')}`);
 
 describe('seven-round NFL draft', () => {
+  it('seals every pick identity, original club and holder in all seven rounds', () => {
+    const ledger = newLedger(ids, 2026, NFL_PICK_RULES);
+    const orders = Array.from({ length: 7 }, (_, index) => [...ids.slice(index), ...ids.slice(0, index)]);
+    const room = createNflDraftRoom(ledger, 2026, orders)!;
+    expect(room.queue).toHaveLength(224);
+    for (const [index, originalOrder] of orders.entries()) {
+      const round = index + 1;
+      const selections = room.queue.filter(slot => slot.round === round);
+      expect(new Set(selections.map(slot => slot.pick.holder)).size).toBe(32);
+      expect(selections.map((slot) => [slot.overall, slot.slot, slot.pick.orig, slot.pick.holder, pickKey(slot.pick)])).toEqual(
+        originalOrder.map((team, offset) => [index * 32 + offset + 1, offset + 1, team, team, `2026:${round}:${team}`]),
+      );
+    }
+    expect(readNflDraftRoom(room, ledger, 2026)).toEqual(room);
+  });
+
+  it('refuses incomplete, duplicated, extra or unrecognized originals in the saved order before opening the draft', () => {
+    const ledger = newLedger(ids, 2026, NFL_PICK_RULES);
+    const orders = Array.from({ length: 7 }, () => ids);
+    expect(createNflDraftRoom(ledger, 2026, orders)).not.toBeNull();
+    expect(createNflDraftRoom(ledger, 2026, orders.slice(1))).toBeNull();
+    expect(createNflDraftRoom(ledger, 2026, [...orders, ids])).toBeNull();
+    expect(createNflDraftRoom(ledger, 2026, [...orders.slice(0, 6), ids.slice(1)])).toBeNull();
+    expect(createNflDraftRoom(ledger, 2026, [...orders.slice(0, 6), [ids[1], ...ids.slice(1)]])).toBeNull();
+    expect(createNflDraftRoom(ledger, 2026, [...orders.slice(0, 6), ['unknown', ...ids.slice(1)]])).toBeNull();
+  });
+
   it('moves the original slot rather than relocating it to the trading team', () => {
     const next = movePicks(newLedger(ids, 2026, NFL_PICK_RULES), ['2026:1:T01', '2026:6:T20'], 'T32');
     const room = createNflDraftRoom(next, 2026, Array.from({ length: 7 }, () => ids));

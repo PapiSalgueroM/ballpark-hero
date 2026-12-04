@@ -3,6 +3,8 @@ import { NFL_PICK_RULES, pickKey, roundSlots, type DraftSlot, type GmPickLedger 
 const FINISH_GROUPS = ['missed', 'wildcard', 'divisional', 'conference', 'runnerUp', 'champion'] as const;
 type Finish = typeof FINISH_GROUPS[number];
 
+export const NFL_DRAFT_TEAM_COUNT = 32;
+
 export interface NflDraftStanding {
   team: string;
   wins: number;
@@ -56,10 +58,15 @@ export function nflDraftOriginalRounds(standings: NflDraftStanding[]): string[][
   }));
 }
 
-export function createNflDraftRoom(ledger: GmPickLedger, season: number, orders: string[][]): NflDraftRoom {
-  const queue = orders.slice(0, NFL_PICK_RULES.rounds).flatMap((order, index) => roundSlots(ledger, season, index + 1, order))
+export function createNflDraftRoom(ledger: GmPickLedger, season: number, orders: unknown): NflDraftRoom | null {
+  const originals = new Set(ledger.picks.map(pick => pick.orig));
+  if (originals.size !== NFL_DRAFT_TEAM_COUNT || !Array.isArray(orders) || orders.length !== NFL_PICK_RULES.rounds ||
+      orders.some(order => !Array.isArray(order) || order.length !== originals.size ||
+        new Set(order).size !== originals.size || order.some(team => !originals.has(team)))) return null;
+
+  const queue = orders.flatMap((order, index) => roundSlots(ledger, season, index + 1, order))
     .map((slot, index) => ({ ...slot, pick: { ...slot.pick }, overall: index + 1 }));
-  return { v: 1, season, queue, results: [] };
+  return readNflDraftRoom({ v: 1, season, queue, results: [] }, ledger, season);
 }
 
 export function takeNflDraftSlot(room: NflDraftRoom, holder: string, prospectId: string, detail?: NflDraftResultDetail): NflDraftRoom | null {

@@ -1,6 +1,6 @@
 import { conferenceOf, prospectToPlayer, type GmPlayer, type LeagueState, type PlayoffRound, type Prospect } from './frontOffice';
 import { NFL_OPTION_ROUND } from './gmContractRules';
-import { nflDraftOriginalRounds, takeNflDraftSlot, type NflDraftResult, type NflDraftRoom, type NflDraftSlot, type NflDraftStanding } from './nflSevenRoundDraft';
+import { NFL_DRAFT_TEAM_COUNT, nflDraftOriginalRounds, takeNflDraftSlot, type NflDraftResult, type NflDraftRoom, type NflDraftSlot, type NflDraftStanding } from './nflSevenRoundDraft';
 
 const CONFERENCES = ['AFC', 'NFC'] as const;
 const PLAYOFF_STAGES = [
@@ -13,7 +13,7 @@ const PLAYOFF_STAGES = [
 export function nflDraftOrdersForSeason(league: LeagueState, rounds: readonly PlayoffRound[]): string[][] | null {
   const teams = Object.keys(league.teams);
   const bracket = new Map(rounds.map(round => [round.name, round.games]));
-  if (teams.length !== 32 || rounds.length !== 7 || bracket.size !== 7) return null;
+  if (teams.length !== NFL_DRAFT_TEAM_COUNT || rounds.length !== 7 || bracket.size !== 7) return null;
 
   const finishes = new Map<string, NflDraftStanding['finish']>();
   const finalists = new Set<string>();
