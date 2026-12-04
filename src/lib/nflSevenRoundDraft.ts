@@ -14,9 +14,17 @@ export interface NflDraftStanding {
 
 export interface NflDraftSlot extends DraftSlot { overall: number }
 
+export interface NflDraftResultDetail {
+  playerId: string;
+  playerName: string;
+  pos: string;
+  grade: number;
+}
+
 export interface NflDraftResult {
   key: string;
   prospectId: string;
+  detail?: NflDraftResultDetail;
 }
 
 export interface NflDraftRoom {
@@ -54,10 +62,12 @@ export function createNflDraftRoom(ledger: GmPickLedger, season: number, orders:
   return { v: 1, season, queue, results: [] };
 }
 
-export function takeNflDraftSlot(room: NflDraftRoom, holder: string, prospectId: string): NflDraftRoom | null {
+export function takeNflDraftSlot(room: NflDraftRoom, holder: string, prospectId: string, detail?: NflDraftResultDetail): NflDraftRoom | null {
   const next = room.queue[room.results.length];
   if (!next || next.pick.holder !== holder || !prospectId || room.results.some(result => result.prospectId === prospectId)) return null;
-  return { ...room, results: [...room.results, { key: pickKey(next.pick), prospectId }] };
+  const result: NflDraftResult = { key: pickKey(next.pick), prospectId };
+  if (detail) result.detail = { ...detail };
+  return { ...room, results: [...room.results, result] };
 }
 
 export function readNflDraftRoom(raw: unknown, ledger: GmPickLedger, season: number): NflDraftRoom | null {
@@ -69,6 +79,7 @@ export function readNflDraftRoom(raw: unknown, ledger: GmPickLedger, season: num
   let round = 0;
   let slot = 0;
   const choices = new Set<string>();
+  const players = new Set<string>();
   for (let index = 0; index < room.queue.length; index++) {
     const row = room.queue[index];
     if (!row?.pick || row.overall !== index + 1 || row.round !== row.pick.round) return null;
@@ -86,6 +97,13 @@ export function readNflDraftRoom(raw: unknown, ledger: GmPickLedger, season: num
       const result = room.results[index];
       if (result?.key !== key || typeof result.prospectId !== 'string' || !result.prospectId || choices.has(result.prospectId)) return null;
       choices.add(result.prospectId);
+      if (result.detail !== undefined) {
+        const detail = result.detail;
+        if (!detail || typeof detail.playerId !== 'string' || !detail.playerId || players.has(detail.playerId) ||
+            typeof detail.playerName !== 'string' || !detail.playerName || typeof detail.pos !== 'string' || !detail.pos ||
+            !Number.isFinite(detail.grade) || detail.grade < 0 || detail.grade > 100) return null;
+        players.add(detail.playerId);
+      }
     }
   }
   return expected.size === 0 && round === NFL_PICK_RULES.rounds ? room : null;
