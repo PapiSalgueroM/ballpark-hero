@@ -585,8 +585,9 @@ export function reduceLeague(state: LeagueState, action: LeagueAction): LeagueSt
   if (action.type === 'simWeek') return state.stage === 'finals' && state.phase === 'prepare' && !state.match ? playRestOfWeek(state, null, false) : state;
   if (action.type === 'tradePick') {
     if (state.phase !== 'summer' || action.season !== state.season) return state;
-    const offer = summerTradeOffer(state);
-    if (!offer || offer.fromClub !== action.fromClub || offer.pick !== action.pick || offer.player.id !== action.playerId) return state;
+    const offer = summerTradeOffers(state).find(candidate => candidate.fromClub === action.fromClub
+      && candidate.pick === action.pick && candidate.player.id === action.playerId);
+    if (!offer) return state;
     const { fromClub, pick, player } = offer;
     const trade = { fromClub, pick, playerId: player.id, playerName: player.name, role: player.role };
     return openDraft(state, trade);
@@ -738,25 +739,32 @@ function summerOrder(state: LeagueState, clubs: LeagueClub[]): string[] {
   return expandOrder(draftBaseOrder(state), new Map(clubs.map(c => [c.id, LIST_SIZE - c.players.length])));
 }
 
-/** In this game the rival offers a returning senior player who consents to a move for more opportunity. */
-export function summerTradeOffer(state: LeagueState) {
-  if (state.phase !== 'summer' || state.history.at(-1)?.season !== state.season) return null;
+/** Returning seniors willing to move for more opportunities if both lists can still cover their roles. */
+export function summerTradeOffers(state: LeagueState) {
+  if (state.phase !== 'summer' || state.history.at(-1)?.season !== state.season) return [];
   const clubs = returningClubs(state);
   const mine = clubs.find(c => c.id === state.myClub)!;
   const pick = summerOrder(state, clubs).indexOf(mine.id) + 1;
-  if (!pick) return null;
+  if (!pick) return [];
   const remainingPicks = LIST_SIZE - mine.players.length - 1;
   const deficits = roleDeficits(mine);
   const totalNeeded = Object.values(deficits).reduce((sum, count) => sum + count, 0);
-  const offers = clubs.filter(c => c.id !== mine.id).flatMap(club => {
+  const offersByClub = clubs.filter(c => c.id !== mine.id).map(club => {
     const counts = roleCounts(club.players);
     const regulars = new Set(ROLES.flatMap(role => club.players.filter(p => p.role === role)
       .sort((a, b) => b.skill - a.skill).slice(0, ROLE_COUNTS[role]).map(p => p.id)));
-    const player = club.players.filter(p => p.age < 30 && !regulars.has(p.id) && counts[p.role] > ROLE_FLOORS[p.role]
-      && totalNeeded - Math.min(1, deficits[p.role]) <= remainingPicks).sort((a, b) => b.skill - a.skill)[0];
-    return player ? [{ fromClub: club.id, pick, player }] : [];
-  });
-  return offers.length ? offers[hashLabel(`${state.seed}|${state.season}|trade|${mine.id}`) % offers.length] : null;
+    return club.players.filter(p => p.age < 30 && !regulars.has(p.id) && counts[p.role] > ROLE_FLOORS[p.role]
+      && totalNeeded - Math.min(1, deficits[p.role]) <= remainingPicks).sort((a, b) => b.skill - a.skill)
+      .map(player => ({ fromClub: club.id, pick, player }));
+  }).filter(offers => offers.length);
+  if (!offersByClub.length) return [];
+
+  const first = offersByClub[hashLabel(`${state.seed}|${state.season}|trade|${mine.id}`) % offersByClub.length][0];
+  return [first, ...offersByClub.flat().filter(offer => offer !== first).sort((a, b) => b.player.skill - a.player.skill)];
+}
+
+export function summerTradeOffer(state: LeagueState) {
+  return summerTradeOffers(state)[0] ?? null;
 }
 
 const idNumber = (id: string) => Number(id.slice(2));
