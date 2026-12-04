@@ -1,3 +1,9 @@
+### December 3, 2026. NRL offseason Trade Finder
+
+Contracts now lets a manager filter legal offseason swaps by incoming position and by whether a swap preserves next year's cap room. Each accepted move takes both players' agreed wages and remaining terms to their new clubs. The existing rules still check position cover and the cap in both clubs' affected seasons.
+
+The NRL page regression finishes a Storm season, removes wrong-position and lower-cap offers independently, and verifies that filtering does not write the save. Accepting an offer writes once. Both signed terms and the quoted cap room survive reopening the career. The app type check and all ten contract and trade tests passed.
+
 ### December 3, 2026. Trade Finder filters across the four front offices
 
 NFL, NBA, MLB and NHL Trade Finder can target a position and avoid increasing the annual player salary. League modes that allow pick sweeteners can also keep draft picks. Listed offers show the salary change and pick cost. The NFL desk checks dead cap before choosing a club's best offer, so a prohibited player cannot hide a legal alternative. The season and draft engines keep the same entry points.
