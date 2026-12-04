@@ -553,9 +553,11 @@ function playSeries(
   name: string, home: NbaGmTeam, away: NbaGmTeam, rng: () => number, toWins = 4,
   edges?: Record<string, number>, onGame?: (game: NbaPostseasonGame) => void,
 ): SeriesResult {
-  const p = edges ? nbaWinProb(home, away, edges[home.abbr] ?? 0, edges[away.abbr] ?? 0) : nbaWinProb(home, away);
+  const winProbability = () => edges ? nbaWinProb(home, away, edges[home.abbr] ?? 0, edges[away.abbr] ?? 0) : nbaWinProb(home, away);
+  const openingProbability = winProbability();
   let hw = 0, aw = 0;
   while (hw < toWins && aw < toWins) {
+    const p = onGame && hw + aw > 0 ? winProbability() : openingProbability;
     const draw = rng();
     const seriesHomeWon = draw < p;
     if (seriesHomeWon) hw += 1; else aw += 1;
@@ -574,16 +576,36 @@ function playSeries(
     1018: `edges` are strength points a GM desk adds (src/lib/nbaGmDesk.ts);
     absent, every series is played exactly as before. */
 export function runNbaPlayoffs(
-  league: NbaLeague, rng: () => number, edges?: Record<string, number>, onGame?: (game: NbaPostseasonGame) => void,
+  league: NbaLeague, rng: () => number, edges?: Record<string, number>,
+  onGame?: (game: NbaPostseasonGame) => void, seedOrder?: readonly string[],
 ): { series: SeriesResult[]; champion: string } {
-  const playEdged = (name: string, home: NbaGmTeam, away: NbaGmTeam, r: () => number, toWins = 4) =>
-    onGame && toWins > 1 && away.wins > home.wins
-      ? playSeries(name, away, home, r, toWins, edges, onGame)
-      : playSeries(name, home, away, r, toWins, edges, onGame);
+  const seedRank = seedOrder && new Map(seedOrder.map((team, index) => [team, index]));
+  const played = new Map<string, number>();
+  const recordGame = onGame && ((game: NbaPostseasonGame) => {
+    onGame(game);
+    for (const team of [game.home, game.away]) {
+      const count = (played.get(team.abbr) ?? 0) + 1;
+      played.set(team.abbr, count);
+      if (count % 2 === 0) {
+        for (const player of team.players) {
+          if (player.out > 0) player.out = nbaTickInjury(player.out);
+        }
+      }
+    }
+  });
+  const playEdged = (name: string, home: NbaGmTeam, away: NbaGmTeam, r: () => number, toWins = 4) => {
+    const awayHigher = seedRank
+      ? (seedRank.get(away.abbr) ?? Infinity) < (seedRank.get(home.abbr) ?? Infinity)
+      : away.wins > home.wins;
+    return onGame && toWins > 1 && awayHigher
+      ? playSeries(name, away, home, r, toWins, edges, recordGame)
+      : playSeries(name, home, away, r, toWins, edges, recordGame);
+  };
   const series: SeriesResult[] = [];
   const confWinners: string[] = [];
   for (const conf of ['East', 'West'] as const) {
-    const table = nbaStandings(league, conf).map(t => t.abbr);
+    const conference = conf === 'East' ? EAST : WEST;
+    const table = seedOrder?.filter(team => conference.includes(team)) ?? nbaStandings(league, conf).map(t => t.abbr);
     // play-in: 7v8 (winner = 7 seed), 9v10, loser78 vs winner910 for 8 seed
     const g78 = playEdged(`${conf} Play-In 7v8`, league.teams[table[6]], league.teams[table[7]], rng, 1);
     const g910 = playEdged(`${conf} Play-In 9v10`, league.teams[table[8]], league.teams[table[9]], rng, 1);

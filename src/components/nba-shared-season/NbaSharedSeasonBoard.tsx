@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import { NBA_TEAM_MAP, NBA_TEAMS } from '@/data/conquestDataNba';
 import { useNbaSharedSeason } from '@/hooks/useNbaSharedSeason';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
-import { nbaCapUsed, nbaStandings, type NbaPos } from '@/lib/nbaFrontOffice';
+import { nbaCapUsed, type NbaPos } from '@/lib/nbaFrontOffice';
 import { NBA_ROTATION_MINUTES, nbaRotationPreferences, nbaRotationSlots } from '@/lib/nbaRotation';
 import {
-  advanceNbaSharedSeason, createNbaSharedSeason, setNbaSharedRotation,
+  advanceNbaSharedSeason, createNbaSharedSeason, nbaSharedStandings, setNbaSharedRotation,
   tradeNbaSharedPlayers, trainNbaSharedAthlete, NBA_SHARED_ROUNDS,
   NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_TRAINING_LIMIT,
   type NbaSharedGame, type NbaSharedSeason,
@@ -222,6 +222,7 @@ function Schedule({ world }: { world: NbaSharedSeason }) {
 function Standings({ world }: { world: NbaSharedSeason }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
+      <p className="text-xs text-muted-foreground sm:col-span-2">Tied records use point differential, then team abbreviation.</p>
       {(['East', 'West'] as const).map(conference => (
         <table key={conference} className="w-full table-fixed text-left text-sm tabular-nums">
           <caption className="pb-2 text-left font-semibold">{conference}</caption>
@@ -233,7 +234,7 @@ function Standings({ world }: { world: NbaSharedSeason }) {
             </tr>
           </thead>
           <tbody>
-            {nbaStandings(world.league, conference).map((team, rank) => (
+            {nbaSharedStandings(world, conference).map((team, rank) => (
               <tr key={team.abbr} className={team.abbr === world.team ? 'bg-primary/10 font-bold' : 'border-b border-border/60'}>
                 <th scope="row" className="break-words py-1 pr-1 text-xs font-medium">{rank + 1}. {teamName(team.abbr)}</th>
                 <td className="text-right">{team.wins}</td>
@@ -286,24 +287,23 @@ function Rotation({ world, pending, onPick }: {
 function Trades({ world, pending, onOffer }: {
   world: NbaSharedSeason;
   pending: boolean;
-  onOffer: (partner: string, outgoing: string, incoming: string) => Promise<void>;
+  onOffer: (partner: string, outgoing: string, incoming: string) => Promise<boolean>;
 }) {
   const [partner, setPartner] = useState('');
   const [outgoing, setOutgoing] = useState('');
   const [incoming, setIncoming] = useState('');
-  const [receipt, setReceipt] = useState<{ incomingId: string; incomingName: string; outgoingName: string } | null>(null);
+  const [receipt, setReceipt] = useState<{ accepted: boolean; incomingName: string; outgoingName: string } | null>(null);
   const from = world.league.teams[world.team];
   const to = world.league.teams[partner];
   const tradeable = from.players.filter(player => player.id !== world.athleteId);
   const yourPick = tradeable.find(player => player.id === outgoing);
   const theirPick = to?.players.find(player => player.id === incoming);
-  const accepted = receipt && tradeable.some(player => player.id === receipt.incomingId);
 
   const offer = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!yourPick || !theirPick || pending) return;
-    setReceipt({ incomingId: incoming, incomingName: theirPick.name, outgoingName: yourPick.name });
-    await onOffer(partner, outgoing, incoming);
+    const accepted = await onOffer(partner, outgoing, incoming);
+    setReceipt({ accepted, incomingName: theirPick.name, outgoingName: yourPick.name });
   };
 
   return (
@@ -337,7 +337,7 @@ function Trades({ world, pending, onOffer }: {
         <button type="submit" className={primaryButtonClass} disabled={!yourPick || !theirPick}>Offer trade</button>
       </fieldset>
       {receipt && !pending && <p role="status" className="text-sm">
-        {accepted ? `Trade complete. Acquired ${receipt.incomingName} for ${receipt.outgoingName}.`
+        {receipt.accepted ? `Trade complete. Acquired ${receipt.incomingName} for ${receipt.outgoingName}.`
           : 'Trade did not go through. Check the player values and salary fit, then try another offer.'}
       </p>}
     </form>
@@ -382,7 +382,7 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
     ...(!career ? [
       { id: 'rotation', label: 'Rotation', note: 'Five starters, three bench slots' },
       { id: 'trades', label: 'Trades', note: 'One-for-one offers' },
-    ] : []),
+    ] as const : []),
   ] as const;
   const activePanel = panels.find(item => item.id === panel);
   const canTrain = world?.phase === 'regular' && world.trainedRound !== world.league.round

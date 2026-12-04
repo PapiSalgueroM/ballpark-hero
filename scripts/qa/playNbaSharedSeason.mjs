@@ -152,6 +152,25 @@ try {
     await page.getByText(legacy.name).first().waitFor();
     await page.goto(origin + office);
     await page.getByText('Roster', { exact: true }).first().waitFor();
+    if (width === 320) {
+      const damaged = { ...finished, league: { ...finished.league, schedule: [] } };
+      await page.evaluate(value => new Promise((resolve, reject) => {
+        const open = indexedDB.open('dukb-nba-shared-season', 1);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction('worlds', 'readwrite');
+          tx.objectStore('worlds').put(value, 'active');
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.onabort = () => { db.close(); reject(tx.error); };
+        };
+      }), damaged);
+      await page.goto(origin + office + '?season=shared');
+      await page.getByRole('alert').filter({ hasText: 'could not be opened' }).waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Start shared season' }).count(), 0);
+      assert.deepEqual((await readShared(page)).league.schedule, []);
+      console.log('320px: damaged slot cannot overwrite its schedule.');
+    }
     assert.deepEqual(errors, []);
     console.log(width + 'px: 82 games, ' + finished.results.length + ' total results, champion ' + finished.champion
       + ', shared boxes and reload, stale write rejected, failed write retried, both legacy saves restored.');

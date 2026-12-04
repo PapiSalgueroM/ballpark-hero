@@ -126,6 +126,36 @@ function recordGame(world: NbaSharedSeason, game: NbaSharedGame): void {
   if (box.home.team === world.team || box.away.team === world.team) world.games.push(game);
 }
 
+export function nbaSharedStandings(world: NbaSharedSeason, conference?: 'East' | 'West'): NbaGmTeam[] {
+  const differential = new Map<string, number>();
+  for (const result of world.results) {
+    if (result.stage !== 'regular') continue;
+    const margin = result.homePoints - result.awayPoints;
+    differential.set(result.home, (differential.get(result.home) ?? 0) + margin);
+    differential.set(result.away, (differential.get(result.away) ?? 0) - margin);
+  }
+  const clubs = conference === 'East' ? EAST : conference === 'West' ? WEST : TEAM_IDS;
+  return clubs.map(team => world.league.teams[team]).sort((a, b) =>
+    b.wins - a.wins || (differential.get(b.abbr) ?? 0) - (differential.get(a.abbr) ?? 0) || a.abbr.localeCompare(b.abbr));
+}
+
+export function isNbaSharedSlate(slate: unknown): slate is string[] {
+  if (!Array.isArray(slate) || slate.length !== TEAM_IDS.length * NBA_SHARED_GAMES_PER_ROUND / 2) return false;
+  const appearances = new Map<string, number>();
+  const pairs = new Set<string>();
+  for (const fixture of slate) {
+    if (typeof fixture !== 'string') return false;
+    const [home, away, extra] = fixture.split('-');
+    if (extra !== undefined || home === away || !TEAM_IDS.includes(home) || !TEAM_IDS.includes(away)) return false;
+    const pair = [home, away].sort().join('-');
+    if (pairs.has(pair)) return false;
+    pairs.add(pair);
+    appearances.set(home, (appearances.get(home) ?? 0) + 1);
+    appearances.set(away, (appearances.get(away) ?? 0) + 1);
+  }
+  return TEAM_IDS.every(team => appearances.get(team) === NBA_SHARED_GAMES_PER_ROUND);
+}
+
 export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaSharedSeason {
   if (world.phase === 'complete' || !Number.isInteger(rounds) || rounds < 1) return world;
   const next = { ...world, league: structuredClone(world.league), games: [...world.games], results: [...world.results] };
@@ -133,6 +163,7 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
   if (next.phase === 'postseason') {
     const rng = mulberry32(hash32(next.seed, 2));
     let gameNumber = 0;
+    const seedOrder = nbaSharedStandings(next).map(team => team.abbr);
     const final = runNbaPlayoffs(next.league, rng, undefined, game => {
       gameNumber += 1;
       const minutes: Record<string, number> = {};
@@ -141,7 +172,7 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
       recordGame(next, {
         id: `p${gameNumber}`, stage: 'postseason', round: next.league.round, label: game.label, box, minutes,
       });
-    });
+    }, seedOrder);
     next.postseason = final.series;
     next.champion = final.champion;
     next.league.champions.push({ season: next.league.season, team: final.champion });
@@ -153,6 +184,7 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
 
   for (let i = 0; i < rounds && next.league.round <= NBA_SHARED_ROUNDS; i += 1) {
     const round = next.league.round;
+    if (!isNbaSharedSlate(next.league.schedule?.[round - 1])) throw new Error('Shared season schedule has an invalid slate for round ' + round + '.');
     const rng = mulberry32(hash32(next.seed, 1, round));
     simRound(next.league, next.team, rng, {
       onGame: (box, minutes, index) => recordGame(next, {

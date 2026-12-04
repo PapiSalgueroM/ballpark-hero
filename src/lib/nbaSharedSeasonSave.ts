@@ -1,4 +1,4 @@
-import type { NbaSharedSeason } from './nbaSharedSeason';
+import { isNbaSharedSlate, NBA_SHARED_ROUNDS, type NbaSharedSeason } from './nbaSharedSeason';
 
 const DATABASE = 'dukb-nba-shared-season';
 const STORE = 'worlds';
@@ -25,7 +25,8 @@ function readWorld(value: unknown): NbaSharedSeason | null {
     || typeof value.team !== 'string' || typeof value.athleteId !== 'string'
     || !isRecord(value.league) || !isRecord(value.league.teams)
     || !Number.isInteger(value.league.round) || !Number.isInteger(value.league.season)
-    || !Array.isArray(value.league.schedule) || !Array.isArray(value.league.freeAgents)
+    || !Array.isArray(value.league.schedule) || value.league.schedule.length !== NBA_SHARED_ROUNDS
+    || !value.league.schedule.every(isNbaSharedSlate) || !Array.isArray(value.league.freeAgents)
     || !Array.isArray(value.games) || !Array.isArray(value.results) || !Array.isArray(value.postseason)
     || !['regular', 'postseason', 'complete'].includes(String(value.phase))) {
     throw new Error('This shared season could not be read. Its saved data is still on this device.');

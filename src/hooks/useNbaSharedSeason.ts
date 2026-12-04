@@ -54,18 +54,20 @@ export function useNbaSharedSeason() {
   }, []);
 
   const commit = async (change: NbaSharedSeasonChange) => {
-    if (pending || saving.current || (error && !world)) return;
+    if (pending || saving.current || (error && !world)) return false;
     saving.current = true;
     setPending(true);
     try {
       const next = await commitNbaSharedSeason(world, change);
       setWorld(previous => newest(previous, next));
       setError(null);
-      if (next && next.revision !== world?.revision && typeof BroadcastChannel !== 'undefined') {
+      const changed = !!next && next.revision !== world?.revision;
+      if (changed && typeof BroadcastChannel !== 'undefined') {
         const publisher = channel.current ?? new BroadcastChannel(CHANNEL);
-        publisher.postMessage(next.revision);
+        publisher.postMessage(next?.revision);
         if (publisher !== channel.current) publisher.close();
       }
+      return changed;
     } catch (failure) {
       if (failure instanceof NbaSharedSeasonConflict) {
         const latest = await loadNbaSharedSeason().catch(() => world);
@@ -74,6 +76,7 @@ export function useNbaSharedSeason() {
       } else {
         setError('The change could not be saved. Your previous season is safe. Try the action again.');
       }
+      return false;
     } finally {
       saving.current = false;
       setPending(false);

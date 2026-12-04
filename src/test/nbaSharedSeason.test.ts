@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '@/lib/leagueCore';
-import { initNbaLeague, simRound } from '@/lib/nbaFrontOffice';
+import { initNbaLeague, nbaStrength, simRound } from '@/lib/nbaFrontOffice';
 import { NBA_ROTATION_MINUTES } from '@/lib/nbaRotation';
 import { nbaFoStats, nbaLiveStats, NBA_STAT_COLS } from '@/lib/nbaSeasonStats';
 import {
   advanceNbaSharedSeason,
   createNbaSharedSeason,
+  NBA_SHARED_ROUNDS,
+  nbaSharedStandings,
   setNbaSharedRotation,
   tradeNbaSharedPlayers,
   trainNbaSharedAthlete,
@@ -62,6 +64,26 @@ describe('NBA shared season', () => {
     expect(observedReport).toEqual(expectedReport);
     expect(observed).toEqual(ordinary);
     expect(observedRng()).toBe(ordinaryRng());
+  });
+
+  it('refuses a missing second slate without committing any part of a two-round advance', () => {
+    const source = createNbaSharedSeason(options);
+    source.league.schedule!.length = 1;
+    const before = JSON.stringify(source);
+
+    expect(() => advanceNbaSharedSeason(source, 2)).toThrow('Shared season schedule has an invalid slate for round 2.');
+    expect(JSON.stringify(source)).toBe(before);
+  });
+
+  it('rejects repeated matchups even when every club is booked for two games', () => {
+    const source = createNbaSharedSeason(options);
+    const slate = source.league.schedule![0];
+    const firstMatching = slate.slice(0, slate.length / 2);
+    source.league.schedule![0] = [...firstMatching, ...firstMatching];
+    const before = JSON.stringify(source);
+
+    expect(() => advanceNbaSharedSeason(source)).toThrow('Shared season schedule has an invalid slate for round 1.');
+    expect(JSON.stringify(source)).toBe(before);
   });
 
   it('uses the selected rotation for the same athlete in the box score and the minutes ledger', () => {
@@ -141,6 +163,44 @@ describe('NBA shared season', () => {
     expect(after.results.slice(0, held.results.length)).toEqual(held.results);
     for (const game of after.games.slice(held.games.length)) {
       expect(clubSide(game, held.team)?.men.map(player => player.id)).not.toContain(outgoing.id);
+    }
+  });
+
+  it('seeds tied clubs from regular scores even when a playoff rotation reverses their strength', () => {
+    const source = createNbaSharedSeason(options);
+    source.phase = 'postseason';
+    source.league.round = NBA_SHARED_ROUNDS + 1;
+    const boston = source.league.teams.BOS;
+    const newYork = source.league.teams.NYK;
+    Object.assign(boston, { wins: 1, losses: 1 });
+    Object.assign(newYork, { wins: 1, losses: 1 });
+    source.results = [
+      { id: 'first', stage: 'regular', round: 1, home: 'BOS', away: 'NYK', homePoints: 103, awayPoints: 106 },
+      { id: 'second', stage: 'regular', round: 2, home: 'NYK', away: 'BOS', homePoints: 96, awayPoints: 111 },
+    ];
+    for (const player of boston.players) player.ovr = 79;
+    for (const player of newYork.players) player.ovr = 80;
+    const reserve = boston.players.find(player => !boston.rotation?.includes(player.id))!;
+    reserve.ovr = 99;
+
+    expect(nbaStrength(boston)).toBeLessThan(nbaStrength(newYork));
+    const rotated = setNbaSharedRotation(source, 0, reserve.id);
+    expect(nbaStrength(rotated.league.teams.BOS)).toBeGreaterThan(nbaStrength(newYork));
+
+    const withPlayoffScore = {
+      ...rotated,
+      results: [
+        ...rotated.results,
+        { id: 'playoff', stage: 'postseason' as const, round: source.league.round, home: 'BOS', away: 'NYK', homePoints: 60, awayPoints: 140 },
+      ],
+    };
+    for (const world of [source, rotated, withPlayoffScore]) {
+      expect(nbaSharedStandings(world, 'East').slice(0, 2).map(club => club.abbr)).toEqual(['BOS', 'NYK']);
+    }
+    for (const world of [source, rotated]) {
+      const postseason = advanceNbaSharedSeason(world).postseason;
+      const topSeedSeries = postseason.find(series => series.name === 'East R1');
+      expect(topSeedSeries?.home).toBe('BOS');
     }
   });
 
