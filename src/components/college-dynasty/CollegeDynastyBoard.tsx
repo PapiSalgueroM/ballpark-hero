@@ -173,9 +173,9 @@ export interface CollegeWords<T extends CollegeTeam, S extends CollegeState<T>, 
   upNext: (st: S, note: string) => string | null;
   scheduleNote: string;
   scheduleBeforeDepth: string;
-  rankCut: number;
+  rankCut: number | ((st: S) => number);
   rankMark: string;
-  rankingsNote: (depth: boolean) => string;
+  rankingsNote: (depth: boolean, st: S) => string;
   standingsCut: number;
   standingsMark: string;
   standingsNote: (depth: boolean, st: S) => string;
@@ -1035,10 +1035,11 @@ export default function CollegeDynastyBoard<
           <p className="mb-1 text-center text-[10px] font-bold uppercase tracking-wider text-muted-foreground">The Top 25</p>
           {(() => {
             const sosTable = st.depth ? sport.sosTable(st) : null;
+            const rankCut = typeof w.rankCut === 'function' ? w.rankCut(st) : w.rankCut;
             return sport.rankings(st).slice(0, 25).map((t, i) => (
               <div key={t.id} className={cn('flex items-center justify-between rounded px-2 py-0.5 text-[11px]', t.id === st.myTeam ? 'bg-gold/10' : '')}>
-                <span className={cn(i < w.rankCut ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
-                  {i + 1}. {label(t.id)}{i < w.rankCut ? w.rankMark : ''}
+                <span className={cn(i < rankCut ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
+                  {i + 1}. {label(t.id)}{i < rankCut ? w.rankMark : ''}
                 </span>
                 <span className="text-muted-foreground">
                   {t.wins}-{t.losses}
@@ -1047,7 +1048,7 @@ export default function CollegeDynastyBoard<
               </div>
             ));
           })()}
-          <p className="mt-2 text-center text-[10px] text-muted-foreground">{w.rankingsNote(!!st.depth)}</p>
+          <p className="mt-2 text-center text-[10px] text-muted-foreground">{w.rankingsNote(!!st.depth, st)}</p>
         </div>
       )}
 

@@ -3,7 +3,7 @@
  * one (src/components/college-dynasty/CollegeDynastyBoard.tsx), also driving
  * CBB Dynasty. This file says what is football about it: the engine, the
  * save, the words, the 12 game slate with rivalry week, and the recap of the
- * conference title games and the 12 team Playoff.
+ * conference title games and national playoff.
  */
 import CollegeDynastyBoard, {
   type CollegePhase, type CollegeRecapView, type CollegeSport,
@@ -11,7 +11,7 @@ import CollegeDynastyBoard, {
 import { revealDelay } from '@/components/club-manager/Celebration';
 import {
   CFB_SCHOOLS, CFB_SCHOOL_MAP, CFB_CONFS, CFB_ROUNDS, CFB_RIVALRY_ROUND,
-  initCfb, simCfbRound, cfbRankings, confStandings, runCfbPostseason,
+  initCfb, simCfbRound, cfbRankings, confStandings, runCfbPostseason, cfbPlayoffSize,
   heismanRace, cfbRecruitClass, cfbPortalPool, signRecruit, cfbOffseason,
   cfbStrength, cfbEnableDepth, cfbOpenOffseason, cfbHireCoordinator, cfbFireCoordinator,
   cfbPayroll, cfbUnits, cfbSosTable, cfbRivalOf, cfbFixtures, ensureCfbSlate, CFB_LEAGUES,
@@ -25,7 +25,7 @@ import { cfbSeatBinding } from '@/lib/cfbSeatBind';
 const SAVE_KEY = 'cfb-dynasty-save-v1';
 
 /* Round 1554: `fifth` is the Group of Five school that took the fifth automatic spot. Absent on older saves. */
-type Postseason = { ccgs: CfbPlayoffGame[]; bracket: CfbPlayoffGame[]; champion: string; heisman: HeismanFinalist[]; fifth?: string };
+type Postseason = { ccgs: CfbPlayoffGame[]; bracket: CfbPlayoffGame[]; champion: string; heisman: HeismanFinalist[]; fifth?: string; field?: string[] };
 
 interface SaveShape {
   st: CfbState; phase: CollegePhase;
@@ -43,10 +43,11 @@ const ROLE_NAME: Record<StaffRole, string> = { OC: 'Offensive coordinator', DC: 
    after, the order the engine played them. */
 function PlayoffRecap({ st, my, recap: postseason, isChamp, label }: CollegeRecapView<CfbTeam, CfbState, Postseason>) {
   const title = postseason.bracket[postseason.bracket.length - 1];
+  const seeds = Array.isArray(postseason.field) && postseason.field.length === 24 ? postseason.field : null;
   const ledger = [
     ...postseason.ccgs.map(g => `${g.name}: ${label(g.winner)} ${Math.max(g.hs, g.as)}-${Math.min(g.hs, g.as)}`),
     ...(postseason.fifth ? [`Group of Five spot: ${label(postseason.fifth)}, the best ranked of the four`] : []),
-    ...postseason.bracket.slice(0, -1).map(g => `${g.name}: ${label(g.winner)} beat ${label(g.winner === g.home ? g.away : g.home)} ${Math.max(g.hs, g.as)}-${Math.min(g.hs, g.as)}`),
+    ...postseason.bracket.slice(0, -1).map(g => `${g.name}: ${label(g.winner)} beat ${label(g.winner === g.home ? g.away : g.home)} ${Math.max(g.hs, g.as)}-${Math.min(g.hs, g.as)}${g.venue === 'campus' ? ` at ${label(g.home)}` : g.venue === 'neutral' ? ' at a neutral site' : ''}`),
   ];
   return (
     <>
@@ -64,6 +65,12 @@ function PlayoffRecap({ st, my, recap: postseason, isChamp, label }: CollegeReca
       <p className="cm-tick-in mt-2 text-xs text-muted-foreground" style={{ animationDelay: revealDelay(0) }}>
         Title game: {label(title.winner)} beat {label(title.winner === title.home ? title.away : title.home)} {Math.max(title.hs, title.as)}-{Math.min(title.hs, title.as)}
       </p>
+      {seeds && <details className="mt-2 rounded-lg border border-border p-2 text-left text-xs">
+        <summary className="cursor-pointer font-semibold">24-team Playoff seeds</summary>
+        <ol aria-label="Playoff seeds" className="mt-2 grid list-decimal gap-x-6 gap-y-1 pl-5 sm:grid-cols-2">
+          {seeds.map((id, i) => <li key={id}>{label(id)}{i < 8 ? ' · First-round bye' : ''}</li>)}
+        </ol>
+      </details>}
       <div className="mt-2 max-h-44 space-y-0.5 overflow-y-auto text-[11px] text-muted-foreground">
         {ledger.map((line, i) => (
           <p key={`${st.season}:${i}`} className="cm-tick-in" style={{ animationDelay: revealDelay(i + 1) }}>{line}</p>
@@ -78,21 +85,22 @@ const confName = (conf: string) => conf === 'B1G' ? 'Big Ten' : conf === 'B12' ?
 /* Round 1554: the groups that play a conference schedule and a title game. */
 const LEAGUES: ReadonlySet<string> = new Set(CFB_LEAGUES);
 /** What a program plays for, in the welcome line. */
-const chase = (id: string) => {
+const chase = (id: string, playoffSize: number) => {
   const conf = CFB_SCHOOL_MAP.get(id)?.conf ?? '';
   if (LEAGUES.has(conf)) return 'a conference title to defend';
   return conf === 'IND'
-    ? 'no conference to win (Notre Dame is independent: finish top 12 and you are in the Playoff)'
+    ? (playoffSize === 24 ? 'an at-large bid to chase as an independent' : 'no conference to win (Notre Dame is independent: finish top 12 and you are in the Playoff)')
     : 'the Group of Five\'s automatic Playoff spot to chase';
 };
 const rivalryLine = (note: string) => `🔥 Week ${CFB_RIVALRY_ROUND} is rivalry week: ${note}.`;
 
 const CFB_WORDS: CollegeSport<CfbTeam, CfbState, CfbGame, CfbRecruit, Postseason>['words'] = {
-  pickIntro: '44 real schools in the post-realignment landscape. Recruit with NIL, survive the conference, make the 12-team Playoff, win the natty, then do it again with a new roster. Classes graduate, stars declare early, dynasties are earned. Saves automatically.',
+  pickIntro: '44 real schools in the post-realignment landscape. Recruit with NIL, survive the conference, make the Playoff, win the natty, then do it again with a new roster. Classes graduate, stars declare early, dynasties are earned. Saves automatically.',
   welcome: (st, id, { label, rivalry }) => {
     const staff = st.teams[id].staff;
+    const size = cfbPlayoffSize(st);
     return [
-      `Welcome to ${label(id)}. The ${st.season} season kicks off with a 12-game slate, ${chase(id)}, and a 12-team Playoff waiting in December.`,
+      `Welcome to ${label(id)}. The ${st.season} season kicks off with a 12-game slate, ${chase(id, size)}, and a ${size}-team Playoff waiting in December.`,
       ...(staff?.OC && staff.DC ? [`📋 Your staff: ${staff.OC.name} runs the offense (${staff.OC.rating}), ${staff.DC.name} the defense (${staff.DC.rating}).`] : []),
       rivalryLine(rivalry(id)),
     ];
@@ -127,7 +135,7 @@ const CFB_WORDS: CollegeSport<CfbTeam, CfbState, CfbGame, CfbRecruit, Postseason
   playIntro: (depth, st) => (st.format
     ? `All 12 games are set before kickoff and nobody plays the same team twice in the regular season. ${
       CFB_SCHOOL_MAP.get(st.myTeam)?.conf === 'IND'
-        ? 'Notre Dame is in no conference, so every game is non-conference and the chase is a top 12 ranking for the Playoff'
+        ? `Notre Dame is in no conference, so every game is non-conference and the chase is ${cfbPlayoffSize(st) === 24 ? 'an at-large bid' : 'a top 12 ranking for the Playoff'}`
         : CFB_SCHOOL_MAP.get(st.myTeam)?.conf === 'G5'
           ? 'You are in no conference here, so every game is non-conference and the chase is the Group of Five\'s automatic Playoff spot'
           : 'Weeks 1-4 are out of conference, weeks 5-11 are the conference race with a non-conference date or two mixed in'
@@ -137,7 +145,9 @@ const CFB_WORDS: CollegeSport<CfbTeam, CfbState, CfbGame, CfbRecruit, Postseason
       : 'Weeks 1-4 are the non-conference gauntlet, 5-12 decide the conference race.'),
   rivalryNow: now => (now ? 'This is rivalry week' : `Week ${CFB_RIVALRY_ROUND} is rivalry week`),
   playButton: (round, final) => (final ? 'Final week + the Playoff' : `Play Week ${round}`),
-  playFootnote: st => (st.format
+  playFootnote: st => (cfbPlayoffSize(st) === 24
+    ? 'Four conference champs and the highest-ranked Group of Five school get automatic spots. Nineteen at-large teams fill the field. Seeds 1 through 8 get a bye and host in the second round.'
+    : st.format
     ? 'Four conference champs and the best ranked Group of Five school get automatic spots, and Notre Dame is in if it ranks top 12. Twelve teams, straight seeding, byes for the top four.'
     : 'Five conference champs auto-qualify; twelve teams, straight seeding, byes for the top four.'),
   sosPending: 'shows up after week 1',
@@ -150,12 +160,12 @@ const CFB_WORDS: CollegeSport<CfbTeam, CfbState, CfbGame, CfbRecruit, Postseason
     : null),
   scheduleNote: 'Same record at the end? The tougher schedule plus the better team ranks higher, and the Playoff\'s at-large spots come off that ranking.',
   scheduleBeforeDepth: 'This dynasty started before the schedule log existed. It starts with next season, along with coordinators and rivalry week.',
-  rankCut: 12,
+  rankCut: cfbPlayoffSize,
   rankMark: ' •',
-  rankingsNote: () => '• the twelve in the Playoff picture right now',
+  rankingsNote: (_depth, st) => cfbPlayoffSize(st) === 24 ? '• the top 24 in the Playoff picture. Automatic bids can move the cut.' : '• the twelve in the Playoff picture right now',
   standingsCut: 2,
   standingsMark: ' (CCG)',
-  standingsNote: (depth, st) => `${depth ? `Ranked by conference win percentage, since rivalry week ${st.format ? 'adds a league game for' : 'takes a league game off'} some teams. ` : ''}Top two in each conference meet in the championship game; the winner books a Playoff spot.${st.format ? ' The four Group of Five schools here are not one conference, so they play no title game: the best ranked of them takes the fifth automatic spot. Notre Dame is independent and gets in if it ranks in the top 12.' : ''}`,
+  standingsNote: (depth, st) => `${depth ? `Ranked by conference win percentage, since rivalry week ${st.format ? 'adds a league game for' : 'takes a league game off'} some teams. ` : ''}Top two in each conference meet in the championship game; the winner books a Playoff spot.${st.format ? ` The four Group of Five schools here are not one conference, so they play no title game: the best ranked of them takes the fifth automatic spot. ${cfbPlayoffSize(st) === 24 ? 'Independent Notre Dame can earn an at-large spot.' : 'Notre Dame is independent and gets in if it ranks in the top 12.'}` : ''}`,
 };
 
 /* Built on first use rather than at import, so nothing imported is read
@@ -221,6 +231,7 @@ function cfbSport(): CollegeSport<CfbTeam, CfbState, CfbGame, CfbRecruit, Postse
         state.heismanWinners = [...(state.heismanWinners ?? []), heismanWinner.name];
       }
       state.natties.push({ season: state.season, team: post.champion });
+      if (post.field.length === 24) return { ccgs: post.ccgs, bracket: post.bracket, champion: post.champion, heisman, fifth: post.fifth, field: post.field };
       return post.fifth
         ? { ccgs: post.ccgs, bracket: post.bracket, champion: post.champion, heisman, fifth: post.fifth }
         : { ccgs: post.ccgs, bracket: post.bracket, champion: post.champion, heisman };

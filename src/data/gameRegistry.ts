@@ -179,7 +179,7 @@ export const CATEGORIES: GameCategory[] = [
       { path: '/guess-cbb-team', label: 'Guess The CBB Program', emoji: '🏀', description: 'Guess the college basketball program', daily: true, addedOn: '2026-03-09' },
       { path: '/cbb-grid', label: 'College Basketball Grid', emoji: '🔲', description: 'Fill the 3×3 with players who match the school and the achievement', daily: true, addedOn: '2026-07-03' },
       { path: '/cfb-higher-lower', label: 'CFB Higher or Lower', emoji: '📊', description: 'Which QB threw for more college yards?', daily: true, addedOn: '2026-03-08' },
-      { path: '/cfb-dynasty', label: 'CFB Dynasty', emoji: '🏟️', description: 'Full program sim: NIL recruiting, the portal, the 12-team Playoff, dynasties', addedOn: '2026-08-11', featured: true },
+      { path: '/cfb-dynasty', label: 'CFB Dynasty', emoji: '🏟️', description: 'Build a program with NIL recruiting, the transfer portal and the expanded Playoff', addedOn: '2026-08-11', featured: true },
       { path: '/cbb-dynasty', label: 'CBB Dynasty', emoji: '🏀', description: 'College hoops sim: one-and-dones, conference tournaments, 32-team March, Cinderella', addedOn: '2026-08-11', featured: true },
     ],
   },
