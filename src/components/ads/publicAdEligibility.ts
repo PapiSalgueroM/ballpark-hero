@@ -1,4 +1,5 @@
 import { CLUB_MANAGER_ACTIVE_RESUME_QUERY } from '@/lib/clubManagerSaveKeys';
+import { requiresRegionalAdNotice } from '@/lib/advertisingRegion';
 import { ALL_GAMES } from '@/data/gameRegistry';
 import { CATEGORY_SPORT } from '@/data/homeFront';
 import { normalizeRoutePath } from '@/lib/routePath';
@@ -89,6 +90,7 @@ export function isPublicPrivacyMessagingContent(): boolean {
 
 export function isPublicAdContent(): boolean {
   return isPublicPrivacyMessagingContent() &&
+    (!requiresRegionalAdNotice() || !!document.querySelector('[data-regional-ad-notice]')) &&
     (normalizeRoutePath(location.pathname) !== '/soccer-career' || !!document.querySelector('[data-soccer-backup-clear]'));
 }
 

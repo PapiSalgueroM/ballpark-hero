@@ -34,12 +34,13 @@ async function mount(country: string, saved?: ReturnType<typeof choice> | 'accep
     ? new Promise<Response>(resolve => { pending.resolve = resolve; })
     : new Response('h=douknowball.com\nloc=' + country + '\n', { headers: { 'Content-Type': 'text/plain' } })));
   const { CookieConsent } = await import('@/components/CookieConsent');
+  const { RegionalAdNotice } = await import('@/components/legal/RegionalAdNotice');
   const { PublicFooterAd } = await import('@/components/ads/PublicFooterAd');
   const preferences = await import('@/lib/consentPreferences');
-  await act(async () => { render(<BrowserRouter><CookieConsent inline /><PublicFooterAd /></BrowserRouter>); });
+  await act(async () => { render(<BrowserRouter><RegionalAdNotice /><CookieConsent inline /><PublicFooterAd /></BrowserRouter>); });
   return preferences;
 }
-it.each(['DE', 'GB', 'CH', 'XX'])('renews a previous yes exactly for advertising in %s', async country => {
+it.each(['DE', 'GB', 'CH'])('renews a previous yes exactly for advertising in %s', async country => {
   const previous = choice(true, true, 170);
   const consent = await mount(country, previous);
   expect(document.querySelector(ad)).toBeNull();
@@ -57,6 +58,17 @@ it.each(['DE', 'GB', 'CH', 'XX'])('renews a previous yes exactly for advertising
   vi.setSystemTime(now + 30 * day);
   expect(consent.getEffectiveConsent()).toEqual({ advertising: false, analytics: false });
   expect(consent.consentPrompt()).toBe('renew');
+});
+it('keeps a saved choice and analytics during a failed country check without requesting ads or a new choice', async () => {
+  const previous = choice(true, true, 170);
+  const consent = await mount('XX', previous);
+  expect(screen.queryByRole('region', { name: 'Cookie choices' })).toBeNull();
+  expect(consent.canRequestGoogleAds()).toBe(false);
+  expect(document.querySelector(ad)).toBeNull();
+  expect(document.querySelectorAll(ga)).toHaveLength(1);
+  expect(localStorage.getItem(key)).toBe(JSON.stringify(previous));
+  act(() => consent.openConsentChoices());
+  expect(screen.getByRole('region', { name: 'Cookie choices' })).toBeVisible();
 });
 it.each([
   ['AU', choice(true, true, 181), true], ['US', 'accepted', true], ['US', undefined, true],

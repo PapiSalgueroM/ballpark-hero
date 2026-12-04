@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { AD_SCREEN_MARKERS, isPublicAdDocument } from '@/components/ads/publicAdEligibility';
-import { getAdvertisingRegion, hasRegionalAdDefault, hasRegionalAnalyticsDefault, regionalLookupPending, resolveAdvertisingRegion } from '@/lib/advertisingRegion';
+import { getAdvertisingRegion, hasRegionalAdDefault, hasRegionalAnalyticsDefault, regionalAdDefaultDeadline, regionalLookupFailed, regionalLookupPending, resolveAdvertisingRegion } from '@/lib/advertisingRegion';
 import { EUROPEAN_AD_DECISION_CHANGED } from '@/lib/europeanAdConsent';
 import { GoogleAdConsentReview } from '@/components/GoogleAdConsentReview';
 import { loadConsentedScripts, pausePublisherForRegion, publisherWaitingForRegion, stopRevokedServices, syncPublisherPersonalization } from '@/lib/consentedScripts';
@@ -132,6 +132,8 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
       // Native timers cannot hold a 180-day delay. Recheck in bounded steps.
       const now = Date.now();
       const deadlines = personalizationExpires === null ? [] : [personalizationExpires];
+      const regionalDeadline = regionalAdDefaultDeadline();
+      if (regionalDeadline !== null) deadlines.push(regionalDeadline);
       if (saved) deadlines.push(saved.updatedAt + CONSENT_MAX_AGE_MS);
       if (saved?.advertisingConfirmedAt !== undefined) deadlines.push(saved.advertisingConfirmedAt + (saved.advertising ? AD_CONFIRMATION_MAX_AGE_MS : CONSENT_MAX_AGE_MS));
       const nextDeadline = Math.min(...deadlines.filter(at => at > now));
@@ -336,6 +338,7 @@ export function CookieConsent({ inline = false, compactInitial = false, waitForR
           <p>Choose whether Google may use data about your activity to select ads for you for up to 30 days. Save choices to apply this setting.</p>
         </div>}
         {gpc && <p>Your browser's Global Privacy Control keeps advertising and Google Analytics off.</p>}
+        {regionalLookupFailed() && <p>We couldn't confirm your region, so ads are off for this visit.</p>}
         {getAdvertisingRegion() === 'europe' && <p>Ads stay off until Google's European consent message confirms your choice.</p>}
         {showDetails && !insideHelp && (preferences?.advertising || (getAdvertisingRegion() === 'europe' && mayUseRegionalDefault())) && !gpc && !pendingReload && <GoogleAdConsentReview />}
         {pendingReload && <p role="status">{ANALYTICS_READY ? 'Your updated choices apply to this visit.' : 'Advertising is off for this visit.'} Save your game or allow site storage, then choose Save choices to refresh. Already-loaded vendor code may keep running until then.</p>}

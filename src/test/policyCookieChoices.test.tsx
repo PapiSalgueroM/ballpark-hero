@@ -35,7 +35,8 @@ describe.each([['Privacy Policy', PrivacyPolicy], ['Cookie Policy', CookiePolicy
       expect(text).toContain('Where site permission is required, allowing Advertising in Cookie choices lasts 30 days.');
       expect(text).toContain('After that, ads stay off until you turn Advertising on again.');
       expect(text).toContain('We remember a refusal in Cookie choices for 180 days in those locations.');
-      expect(text).toMatch(/US and Australia, Advertising starts on unless you turn it off/);
+      expect(text).toContain('In the US, Australia and New Zealand, Advertising starts on unless you turn it off in Cookie choices.');
+      expect(text).toContain('The same default applies in India until May 13, 2027, local time.');
       expect(text).toMatch(/keep your saved opt-out/);
       expect(text).toMatch(/Global Privacy Control signal from your browser keeps Advertising off/);
       expect(text).toMatch(/Renewing (one purpose|any of these permissions) leaves the other/);

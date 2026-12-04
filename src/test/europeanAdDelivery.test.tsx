@@ -74,14 +74,15 @@ it('allows a delayed recovery message after publisher failure only on approved p
 async function visit(country: string, showFooter = false) {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('h=douknowball.com\nloc=' + country, { headers: { 'content-type': 'text/plain' } })));
   const { CookieConsent } = await import('@/components/CookieConsent');
+  const { RegionalAdNotice } = await import('@/components/legal/RegionalAdNotice');
   const { PublicFooterAd } = await import('@/components/ads/PublicFooterAd');
   const Footer = showFooter ? (await import('@/components/game/Footer')).Footer : null;
-  await act(async () => { render(<BrowserRouter><CookieConsent /><PublicFooterAd />{Footer && <Footer />}</BrowserRouter>); });
+  await act(async () => { render(<BrowserRouter><RegionalAdNotice /><CookieConsent /><PublicFooterAd />{Footer && <Footer />}</BrowserRouter>); });
   return import('@/lib/consentPreferences');
 }
 
 it.each([
-  ['CA', true, false, false], ['AU', true, true, false], ['US', true, true, true],
+  ['CA', true, false, false], ['AU', true, true, false], ['NZ', true, true, false], ['US', true, true, true],
   ['GB', false, false, false], ['ZZ', false, false, true],
 ] as const)('keeps the footer funding note independent of advertising permission in %s', async (country, note, ads, optOut) => {
   const consent = await visit(country, true);

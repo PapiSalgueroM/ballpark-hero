@@ -10,11 +10,18 @@ import { publicAdCanonical } from './fixtures/publicAdSlot';
 
 const host = 'douknowball.com';
 const trace = (code: string) => 'h=' + host + '\nloc=' + code + '\n';
-it.each(['IE', 'DE', 'GB', 'CH', 'NO', 'IS', 'LI', 'AX', 'GF', 'CA', 'BR', 'NZ', 'JP', 'MX', 'XX', 'T1', 'ZZ', 'EU', 'AA', ''])(
+it.each(['IE', 'DE', 'GB', 'CH', 'NO', 'IS', 'LI', 'AX', 'GF', 'CA', 'BR', 'CN', 'ZA', 'ID', 'JP', 'MX', 'SG', 'PH', 'XX', 'T1', 'ZZ', 'EU', 'AA', ''])(
   'keeps advertising off without a choice for %s', code => expect(allowsRegionalAds(trace(code), host)).toBe(false)
 );
-it.each(['US','AU'])('recognizes a reviewed regional default: %s', code =>
+it.each(['US', 'AU', 'NZ'])('recognizes a reviewed regional default: %s', code =>
   expect(allowsRegionalAds(trace(code), host)).toBe(true));
+it('ends the India default when the new data protection provisions take effect', () => {
+  const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-05-12T18:29:59.999Z'));
+  expect(allowsRegionalAds(trace('IN'), host)).toBe(true);
+  now.mockReturnValue(Date.parse('2027-05-12T18:30:00.000Z'));
+  expect(allowsRegionalAds(trace('IN'), host)).toBe(false);
+  expect(allowsRegionalAds(trace('NZ'), host)).toBe(true);
+});
 it('rejects ambiguous or mismatched responses', () => {
   for (const value of [trace('US') + 'loc=DE', trace('US') + 'loc=unknown', trace('US') + 'h=', trace('US') + 'h=elsewhere', '<html>US</html>', trace('US').replace(host, 'elsewhere')])
     expect(allowsRegionalAds(value, host)).toBe(false);
