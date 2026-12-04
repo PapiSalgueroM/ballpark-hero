@@ -36,6 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -62,4 +63,4 @@ jobs:
       - name: Standalone simulation and built-site regression checks
         env:
           ONLY: simNbaSeasonStats,simNbaRotation,simNbaRotationReset,simFrontOfficeSchedule,simCareerParity,simAdsense,simBrand,simHeadTags,simHiddenPages,simHubs,simIndexNow,simIndexing,simInternalLinks,simNoRivalNames,simPrerender,simPrerenderBoot,simRetiredRoutes,simSchema,simSitemap,simSnapshotAssets
-        run: node scripts/runAllSims.mjs
+        run: node scripts/runAllSims.mjs --browser
