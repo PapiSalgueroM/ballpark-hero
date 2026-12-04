@@ -10,7 +10,7 @@ import CollegeDynastyBoard, {
 } from '@/components/college-dynasty/CollegeDynastyBoard';
 import { revealDelay } from '@/components/club-manager/Celebration';
 import {
-  CBB_SCHOOLS, CBB_SCHOOL_MAP, CBB_CONFS, CBB_ROUNDS, CBB_RIVALRY_ROUND,
+  CBB_SCHOOLS, CBB_SCHOOL_MAP, CBB_SCHOOL_STATES, CBB_CONFS, CBB_ROUNDS, CBB_RIVALRY_ROUND, cbbGenName,
   initCbb, simCbbRound, cbbRankings, cbbConfStandings, runMarch,
   poyRace, cbbRecruitClass, cbbPortalPool, cbbSignRecruit, cbbOffseason,
   cbbStrength, cbbEnableDepth, cbbOpenOffseason, cbbHireCoordinator, cbbFireCoordinator,
@@ -19,6 +19,7 @@ import {
   ensureCbbIds,
 } from '@/lib/cbbDynasty';
 import type { StaffRole } from '@/lib/collegeProgram';
+import { CBB_RECRUITING } from '@/lib/collegeRecruiting';
 /* Round 1320: the athletic director, bound once in its own file. */
 import { cbbSeatBinding } from '@/lib/cbbSeatBind';
 
@@ -167,6 +168,11 @@ function cbbSport(): CollegeSport<CbbTeam, CbbState, CbbGame, CbbRecruit, Recap>
     rivalryRound: CBB_RIVALRY_ROUND,
     rivalOf: cbbRivalOf,
     positions: ['PG', 'SG', 'SF', 'PF', 'C'],
+    trail: {
+      sport: CBB_RECRUITING, states: CBB_SCHOOL_STATES, genName: cbbGenName,
+      depth: { PG: 1, SG: 1, SF: 1, PF: 1, C: 1 },
+      recruit: (player, cost) => ({ ...player, pos: player.pos as CbbRecruit['pos'], grade: player.trueOvr, nilAsk: cost }),
+    },
 
     init: (id, rng, opts) => initCbb(id, rng, opts),
     ensureIds: (st, recruits, portal) => { ensureCbbIds(st, recruits, portal); },

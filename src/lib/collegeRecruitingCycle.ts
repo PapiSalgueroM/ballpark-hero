@@ -98,5 +98,7 @@ export function readCollegeRecruiting(raw: unknown, sport: RecruitingSport, scho
     if (!highSchool.done || portal.phase !== 'portal' || portal.mySchool !== schoolId || portal.season !== season
       || portal.nilLeft + reserved !== highSchool.nilLeft) return null;
   } else if (cycle.portal !== null || cycle.retained.length || cycle.lost.length) return null;
+  if (highSchool.recruits.some(player => !sport.positions.includes(player.pos))
+    || portal?.recruits.some(player => !sport.portalPositions.includes(player.pos))) return null;
   return { ...cycle, highSchool, portal };
 }
