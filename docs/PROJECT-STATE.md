@@ -1,3 +1,9 @@
+### December 4, 2026. Full college recruiting seasons
+
+Both college dynasties now offer a full recruiting office from the season recap. Football has ten high school recruiting weeks, and basketball has eight. Both have position and star filters, scouting, recruiting pitches, official visits and standing NIL offers. Signing day shows who joined and what they cost. Retention meetings follow high school signing, then the two-week transfer portal uses the same remaining NIL budget. Both classes enroll at season rollover. College basketball traits discovered on the trail carry onto signed players and affect the rotation. The quick offseason option is still available.
+
+The combined recruiting, player traits and expanded football playoff checks passed 37 focused tests. They covered both signing windows, exact NIL accounting, retention, reloads, graduating class years, and stale-tab saves.
+
 ### December 4, 2026. College manager career badges
 
 Both college dynasties display seven career badges in the roster, recruiting office and season recap. The awards cover a completed season, a first high school recruit, a first portal signing, a five-star signing, ten recruits, a first national title, and consecutive national titles at the same school. Recruiting awards are earned only on accepted signings. Titles and seasons come from the existing career record. New signings add three counters to that career, and old saves start tracking from their next signing.

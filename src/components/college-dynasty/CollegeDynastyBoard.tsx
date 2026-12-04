@@ -32,7 +32,7 @@ import type { CollegeRatingReview, CollegeRoundRating } from '@/lib/collegeSeaso
 import type { ProgramPitchContext, RecruitingSport, RosterMan, TrailAction, TrailRecruit } from '@/lib/collegeRecruiting';
 import { advanceCollegeRecruiting, beginCollegePortal, createCollegeRecruiting, finishCollegeRecruiting, readCollegeRecruiting, type CollegeRecruitingCycle } from '@/lib/collegeRecruitingCycle';
 import { keyedRng } from '@/lib/keyedRng';
-import CollegeRecruitingOffice from './CollegeRecruitingOffice';
+import CollegeRecruitingOffice from '@/components/college-dynasty/CollegeRecruitingOffice';
 import { recordCollegeSignings, type CollegeRecruitingRecord } from '@/lib/collegeCareerBadges';
 import CollegeCareerBadges from '@/components/college-dynasty/CollegeCareerBadges';
 /* Round 1320: the athletic director. Every write into the state is the glue's

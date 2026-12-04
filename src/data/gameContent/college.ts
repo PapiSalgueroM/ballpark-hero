@@ -758,7 +758,10 @@ export const COLLEGE_CONTENT: GameContentMap = {
       {
         heading: "Spending NIL points on recruits and the portal",
         items: [
-          "Spend NIL points across an 18-player high school board and an 8-player portal, then start the next season.",
+          "Use Offseason for quick signings or choose Open full recruiting office in the season recap. The full office has ten high school recruiting weeks, retention meetings and a two-week transfer portal.",
+          "Filter by position or minimum stars. Evaluate players to narrow their ratings, contact them to learn what matters, then queue pitches, visits and NIL offers. Run the week to see results and any rival commitments.",
+          "Up to five high school players can sign on the last week. Check the signing receipt, meet with up to three potential transfers, then spend what's left of the same NIL budget in the portal.",
+          "Career badges record milestones like your first five-star signing, ten signings and back-to-back national titles at one school.",
           "The same offseason screen holds your two coordinators, one for the offense and one for the defense. Each moves his side of the ball by up to 3 rating points either way: 70 is neutral, 95 is the full plus 3, 45 the full minus 3, and an empty chair is called by a grad assistant who counts as a 50.",
           "In a game each side scores 1.5 more points for every point its offensive coordinator's edge beats the other side's defensive coordinator's.",
           "Keep your coordinators, let one go and get his pay back, or shop three candidates per chair, one rated below your program's level, one around it and one above it. A hire costs the difference between his pay and the pay of the man he replaces, and is refused if the pot cannot cover it.",
@@ -779,7 +782,7 @@ export const COLLEGE_CONTENT: GameContentMap = {
       {
         heading: "Scouting error on high school grades",
         items: [
-          "High school grades carry scouting error of up to 4 points either way. Portal transfers show true ratings and arrive as sophomores.",
+          "High school grades can be off by up to four points on the quick board. The full office starts with a rating range and narrows it when you evaluate. Portal players show true ratings and arrive as sophomores.",
         ],
       },
       {
@@ -894,8 +897,9 @@ export const COLLEGE_CONTENT: GameContentMap = {
       {
         heading: "Recruiting each spring from two boards",
         items: [
-          "Recruit each spring from a 14-player high school board and a 7-player portal, then run it back.",
-          "A prospect can have a specialty badge. It changes offense or defense when they make your eight-player rotation. Starters count more than the bench. The badge stays visible on the roster after signing.",
+          "Use Offseason for quick signings or choose Open full recruiting office in the season recap. Filter the full board by position or minimum stars and plan eight high school recruiting weeks of evaluations, contacts, pitches, visits and NIL offers.",
+          "Up to three high school players can sign in the last week. Review the receipts, use up to two retention meetings and spend your remaining NIL during the two-week transfer portal.",
+          "Keep evaluating until the rating range is four points wide to reveal any player trait. It carries to the roster after signing and affects offense or defense if the player cracks the eight-player rotation. Career badges track milestones such as your first signing and national title.",
           "The same offseason screen holds your two assistant coaches, one for the offense and one for the defense. Each moves his end of the floor by up to 3 rating points either way: 70 is neutral, 95 is the full plus 3, 45 the full minus 3, and an empty chair is covered by a grad assistant who counts as a 50.",
           "In a game each side scores 1.5 more points for every point its offensive assistant's edge beats the other side's defensive assistant's.",
           "Keep your assistants, let one go and get his pay back, or shop three candidates per chair, one rated below your program's level, one around it and one above it. A hire costs the difference between his pay and the pay of the man he replaces, and is refused if the pot cannot cover it.",
@@ -922,7 +926,7 @@ export const COLLEGE_CONTENT: GameContentMap = {
       {
         heading: "High school grades carry real scouting error",
         items: [
-          "High school grades can be off by up to 4 points either way; portal players show true ratings and arrive as sophomores.",
+          "High school grades can be off by up to four points on the quick board. Evaluation narrows the full office's rating ranges. Portal players show true ratings and arrive as sophomores.",
         ],
       },
       {

@@ -3,8 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import CfbDynastyBoard from '@/components/cfb-dynasty/CfbDynastyBoard';
 import CbbDynastyBoard from '@/components/cbb-dynasty/CbbDynastyBoard';
 import { initCfb, runCfbPostseason } from '@/lib/cfbDynasty';
-import { initCbb, poyRace, runMarch } from '@/lib/cbbDynasty';
+import { cbbPlayerBadge, cbbTrailRecruitTrait, initCbb, poyRace, runMarch, type CbbRecruit } from '@/lib/cbbDynasty';
 import { keyedRng } from '@/lib/keyedRng';
+import type { TrailRecruit } from '@/lib/collegeRecruiting';
 import { finishCollegeRecruiting, type CollegeRecruitingCycle } from '@/lib/collegeRecruitingCycle';
 
 vi.mock('@/hooks/useGameCompletion', () => ({ useGameCompletion: vi.fn() }));
@@ -12,6 +13,9 @@ vi.mock('@/hooks/useRevealScroll', () => ({ useRevealScroll: () => ({ current: n
 vi.mock('@/components/game/ShareButtons', () => ({ default: () => null }));
 
 const rng = () => keyedRng('closing-season');
+const cbbTrait = (player: TrailRecruit) => cbbTrailRecruitTrait({
+  ...player, pos: player.pos as CbbRecruit['pos'], grade: player.trueOvr, nilAsk: player.nilOffer,
+});
 const sports = [
   { id: 'cfb', Board: CfbDynastyBoard, seed: () => {
     const rolls = rng();
@@ -59,16 +63,26 @@ describe.each(sports)('$id mounted recruiting season', ({ id, Board, seed }) => 
     expect(within(list).getAllByRole('button')).toHaveLength(cycle().highSchool.recruits.filter(player => player.pos === position).length);
     expect(raw()).toBe(original);
     fireEvent.change(screen.getByLabelText('Position'), { target: { value: '' } });
-    fireEvent.click(within(list).getAllByRole('button')[0]);
+    const prospect = id === 'cbb'
+      ? cycle().highSchool.recruits.find(player => cbbPlayerBadge(cbbTrait(player)))!
+      : cycle().highSchool.recruits[0];
+    const specialty = id === 'cbb' ? cbbPlayerBadge(cbbTrait(prospect)) : null;
+    fireEvent.click(within(list).getByRole('button', { name: `Open ${prospect.name}` }));
+    if (specialty) {
+      expect(screen.getByText(/evaluate this prospect to learn/i)).toBeVisible();
+      expect(screen.queryByText(specialty.name, { exact: false })).not.toBeInTheDocument();
+    }
     fireEvent.click(screen.getByRole('button', { name: 'Queue contact' }));
     fireEvent.click(screen.getByRole('button', { name: 'Queue evaluation' }));
     for (let week = 0; week < cycle().highSchool.weeks; week++) {
       fireEvent.click(screen.getByRole('button', { name: /^Run (recruiting|signing) week$/ }));
       await waitFor(() => expect(cycle().highSchool.week).toBe(week + 1));
       if (week === 0) {
-        expect(cycle().highSchool.recruits[0].known).toBe(1);
+        expect(cycle().highSchool.recruits.find(player => player.id === prospect.id)?.known).toBe(1);
         expect(screen.getByRole('status', { name: 'Last recruiting week' })).toHaveTextContent('Week 1 results');
+        if (specialty) fireEvent.click(screen.getByRole('button', { name: 'Queue evaluation' }));
       }
+      if (specialty && week === 1) expect(screen.getByText(specialty.name, { exact: false })).toBeVisible();
     }
     const retention = screen.getAllByRole('checkbox').find(input => input.closest('fieldset')?.textContent?.startsWith('Retention meetings'))!;
     fireEvent.click(retention);
@@ -96,7 +110,9 @@ describe.each(sports)('$id mounted recruiting season', ({ id, Board, seed }) => 
     expect(state.nil).toBe(finished.budgetLeft);
     for (const { source, player } of finished.signings) {
       const cls = source === 'highSchool' ? 'FR' : 'SO';
-      expect(state.teams[player.signedWith!].players).toContainEqual(expect.objectContaining({ name: player.name, ovr: player.trueOvr, cls }));
+      const expected = { name: player.name, ovr: player.trueOvr, cls };
+      const badge = id === 'cbb' ? cbbTrait(player).badge : undefined;
+      expect(state.teams[player.signedWith!].players).toContainEqual(expect.objectContaining(badge ? { ...expected, badge } : expected));
     }
     expect(state.teams[state.myTeam].players.some((p: { id: string }) => lost.includes(p.id))).toBe(false);
   });
