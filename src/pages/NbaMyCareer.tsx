@@ -1,5 +1,6 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { GameNavbar } from '@/components/game/GameNavbar';
+import NbaSharedSeasonEntry, { NbaSharedSeasonLink } from '@/components/nba-shared-season/NbaSharedSeasonEntry';
 import { GameHelp } from '@/components/game/GameHelp';
 import { nbaHallHelpRules } from '@/lib/nbaCareerHallRules';
 import { nbaAwardHelpRules } from '@/lib/nbaCareerAwards';
@@ -61,7 +62,7 @@ function NbaCareerEntry() {
     draftStatus={status === 'loading' ? 'Opening the draft…' : status === 'error' ? 'The draft could not load. Try again.' : undefined} />;
 }
 
-const NbaMyCareer = () => {
+function NbaMyCareerPage() {
   return (
     <>
       <PageSeo
@@ -79,6 +80,7 @@ const NbaMyCareer = () => {
               Draft night to jersey retirement. Every summer bends the career.
             </p>
           </div>
+          <NbaSharedSeasonLink role="career" />
           <NbaCareerEntry />
           <GameSeoContent
           pageHasOwnH1
@@ -108,6 +110,8 @@ const NbaMyCareer = () => {
       </div>
     </>
   );
-};
+}
 
-export default NbaMyCareer;
+export default function NbaMyCareer() {
+  return <NbaSharedSeasonEntry role="career"><NbaMyCareerPage /></NbaSharedSeasonEntry>;
+}

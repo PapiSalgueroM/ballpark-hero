@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { GameNavbar } from '@/components/game/GameNavbar';
+import NbaSharedSeasonEntry, { NbaSharedSeasonLink } from '@/components/nba-shared-season/NbaSharedSeasonEntry';
 import { GameHelp } from '@/components/game/GameHelp';
 import NbaFrontOfficeBoard from '@/components/nba-front-office/NbaFrontOfficeBoard';
 import { GameNav } from '@/components/game/GameNav';
@@ -8,7 +9,7 @@ import GameSeoContent from '@/components/seo/GameSeoContent';
 
 const REST_RULE = 'Rest a healthy starter for one regular-season round. The backup rotation plays while that starter avoids new simulated injuries, and the usual rotation returns for the next round or playoffs.';
 
-const NbaFrontOffice = () => {
+function NbaFrontOfficePage() {
   return (
     <>
       <PageSeo
@@ -26,6 +27,7 @@ const NbaFrontOffice = () => {
               Curated rosters, original ratings, simulated contracts. The play-in is waiting for your mistakes.
             </p>
           </div>
+          <NbaSharedSeasonLink role="front-office" />
           <NbaFrontOfficeBoard />
           <GameSeoContent
           pageHasOwnH1
@@ -63,6 +65,8 @@ const NbaFrontOffice = () => {
       </div>
     </>
   );
-};
+}
 
-export default NbaFrontOffice;
+export default function NbaFrontOffice() {
+  return <NbaSharedSeasonEntry role="front-office"><NbaFrontOfficePage /></NbaSharedSeasonEntry>;
+}
