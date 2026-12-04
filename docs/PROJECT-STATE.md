@@ -4,6 +4,8 @@ Both college dynasties now offer a full recruiting office from the season recap.
 
 The combined recruiting, player traits and expanded football playoff checks passed 37 focused tests and all 15 built-site checks. Both games passed production-build browser replays at 320, 390 and 1366 px, including signing receipts, enrollment and exact NIL accounting after reload. Blocking the position change made the filter check fail. In separate browser signings at 390 px, Alabama paid exactly 41 NIL for its target and Duke paid exactly 46. Both players joined their new schools' rosters.
 
+The prospect panel gives pitch choices the width left after the action buttons. The shipped CSS measured 56 px of text space at 1366 px before applying that layout and 236 px after. The updated grid also fits the longest pitch at 320 px and keeps both pages inside the viewport.
+
 ### December 4, 2026. College manager career badges
 
 Both college dynasties display seven career badges in the roster, recruiting office and season recap. The awards cover a completed season, a first high school recruit, a first portal signing, a five-star signing, ten recruits, a first national title, and consecutive national titles at the same school. Recruiting awards are earned only on accepted signings. Titles and seasons come from the existing career record. New signings add three counters to that career, and old saves start tracking from their next signing.

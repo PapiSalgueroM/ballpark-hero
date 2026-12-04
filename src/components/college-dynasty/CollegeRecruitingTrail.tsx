@@ -139,7 +139,7 @@ function Prospect({ recruit, trail, schoolName, trait, actions, hoursLeft, visit
         {actionButton('visit', recruit.visited || visitsLeft <= 0)}
       </div>
       {recruit.visited && <p className="text-xs text-muted-foreground">Official visit completed.</p>}
-      <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto]">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
         <label className="min-w-0 text-xs font-semibold">
           Pitch topic
           <select className={INPUT} value={pitch?.priority ?? priority} disabled={disabled || !!pitch}
