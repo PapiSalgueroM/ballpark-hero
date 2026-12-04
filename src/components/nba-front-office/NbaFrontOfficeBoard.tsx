@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NbaRotationPanel } from './NbaRotationPanel';
 import { nbaSetRotationSlot, nbaAutoRotation } from '@/lib/nbaRotation';
 import { DraftNightCard } from '@/components/front-office-shared/DraftNightCard';
+import { DraftProspectPositionFilter } from '@/components/front-office-shared/DraftProspectPositionFilter';
 import { buildDraftNight } from '@/lib/draftNight';
 import type { DraftNight } from '@/lib/draftNight';
 import { Briefcase, Crown, RotateCcw, ShieldHalf } from 'lucide-react';
@@ -229,6 +230,8 @@ export default function NbaFrontOfficeBoard() {
   const [series, setSeries] = useState<SeriesResult[]>([]);
   const [champion, setChampion] = useState('');
   const [draftClass, setDraftClass] = useState<NbaProspect[] | null>(null);
+  const [draftPosition, setDraftPosition] = useState('');
+  useEffect(() => { if (phase !== 'draft') setDraftPosition(''); }, [phase]);
   /* Round 515: draft night. Transient on the board and never persisted,
      the Round 186 rule for reveals. */
   const [draftNight, setDraftNight] = useState<DraftNight | null>(null);
@@ -1287,9 +1290,17 @@ export default function NbaFrontOfficeBoard() {
        draws the earned screen; a block that breaks mid draft answers null with the round still 20, and the old
        screen below runs the draft the old way. */
     const earnedStage = earnedUi.stage(earnedNight, league.round === 1);
+    const matchingProspects = draftPosition ? draftClass.filter(prospect => prospect.pos === draftPosition) : draftClass;
+    const orderedProspects = earnedStage || gm
+      ? [...matchingProspects].sort((a, b) => gradeOf(b) - gradeOf(a) || a.id.localeCompare(b.id))
+      : matchingProspects;
+    const board = draftPosition ? orderedProspects : orderedProspects.slice(0, 14);
+    const positionFilter = draftClass.length > 0 ? {
+      positions: draftClass.map(prospect => prospect.pos), value: draftPosition, onChange: setDraftPosition,
+      matches: matchingProspects.length, labels: { C: 'Center', F: 'Forward', G: 'Guard' },
+    } : undefined;
     if (earnedStage) {
       const left = earnedNight ? slotsLeftFor(earnedNight.slots, earnedNight.made, myTeam).length : 0;
-      const board = [...draftClass].sort((a, b) => gradeOf(b) - gradeOf(a) || a.id.localeCompare(b.id)).slice(0, 14);
       const done = earnedUi.done;
       return (
         <div className="space-y-4">
@@ -1309,6 +1320,7 @@ export default function NbaFrontOfficeBoard() {
             } : null}
             run={earnedUi.run}
             choices={board.map(pr => ({ id: pr.id, name: pr.name, sub: `${pr.pos} · age ${pr.age}`, grade: gradeOf(pr) }))}
+            positionFilter={positionFilter}
             onPick={pressPick}
             staff={left > 0 ? { label: `Let your staff make your ${left === 1 ? 'pick' : `${left} picks`}`, onPress: pressStaff } : null}
             finish={earnedNight && left === 0 ? { label: 'Finish the draft and the summer', onPress: pressStaff } : null}
@@ -1358,9 +1370,9 @@ export default function NbaFrontOfficeBoard() {
           <p role="alert" className="text-xs text-muted-foreground">This saved draft has no prospects left. Generate a new simulated class to use your remaining rights.</p>
           <button onClick={recoverDraftClass} className="mt-3 min-h-11 rounded-full bg-primary px-5 py-2 text-sm font-bold text-primary-foreground">Generate replacement class</button>
         </div>}
-        {!draftDone && !noRights && <div className="grid max-h-96 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
-          {/* Round 1018: with the desk on, the board is your scout's, in his order. */}
-          {(gm ? [...draftClass].sort((a, b) => gradeOf(b) - gradeOf(a) || a.id.localeCompare(b.id)) : draftClass).slice(0, 14).map(pr => (
+        {!draftDone && !noRights && positionFilter && <DraftProspectPositionFilter {...positionFilter} />}
+        {!draftDone && !noRights && <div key={draftPosition} className="grid max-h-96 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+          {board.map(pr => (
             <button key={pr.id} onClick={() => draftPick(pr.id)} className="flex min-h-11 items-center justify-between rounded-lg border border-border bg-card px-3 py-2 text-left hover:border-primary/60">
               <span>
                 <span className="block text-sm font-bold text-foreground">{pr.name}</span>

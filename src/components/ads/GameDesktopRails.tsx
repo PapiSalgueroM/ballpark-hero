@@ -109,7 +109,10 @@ export function GameDesktopRails({ active, children }: { active: boolean; childr
   const [fits, setFits] = useState(false);
   const [clearPath, setClearPath] = useState<string | null>(null);
   const visit = useRef({ issued: false, retired: false, issuedWidth: 0 });
-  useLayoutEffect(() => { visit.current = { issued: false, retired: false, issuedWidth: 0 }; }, [path]);
+  useLayoutEffect(() => {
+    visit.current = { issued: false, retired: false, issuedWidth: 0 };
+    frame.current?.removeAttribute('data-wide-rails');
+  }, [path]);
   const recordRailRequest = useCallback((unit: HTMLModElement) => {
     visit.current.issued = true;
     visit.current.issuedWidth = Math.max(visit.current.issuedWidth, unit.getBoundingClientRect().width);
@@ -139,11 +142,24 @@ export function GameDesktopRails({ active, children }: { active: boolean; childr
       setClearPath(null);
       return;
     }
+    const wide = window.matchMedia('(min-width: 1366px)');
     const measure = (beforePaint = false) => {
       // The edge drawer covers a rail. Closing it must not buy another impression.
       const menuOpen = document.querySelector(`${menuPanel}, ${menuTrigger}[aria-expanded="true"], ${toolbarMenu}[aria-expanded="true"]`);
       if (menuOpen && container.querySelector('[data-ad-rail]')) visit.current.retired = true;
-      const offset = visit.current.retired || menuOpen ? null : safeRailOffset(container, game, path);
+      const canPlace = !visit.current.retired && !menuOpen;
+      let offset = canPlace ? safeRailOffset(container, game, path) : null;
+      if (canPlace && !visit.current.issued && wide.matches && path !== '/') {
+        if (offset !== null && !container.hasAttribute('data-wide-rails')) {
+          container.setAttribute('data-wide-rails', '');
+          const wideOffset = safeRailOffset(container, game, path);
+          if (wideOffset !== null) offset = wideOffset;
+          else container.removeAttribute('data-wide-rails');
+        } else if (offset === null && container.hasAttribute('data-wide-rails')) {
+          container.removeAttribute('data-wide-rails');
+          offset = safeRailOffset(container, game, path);
+        }
+      }
       if (offset === null && visit.current.issued) {
         visit.current.retired = true;
         if (beforePaint) {
@@ -212,7 +228,7 @@ export function GameDesktopRails({ active, children }: { active: boolean; childr
       </div>
       {(['left', 'right'] as const).map(side => (
         <div key={side} data-rail-edge={side} data-no-prerender="" className={styles.rail}>
-          {showRails && <div key={path} data-ad-rail={side}>
+          {showRails && <div key={path} data-ad-rail={side} google-side-rail-overlap="false">
             <AdBanner placement={side === 'left' ? 'left-rail' : 'right-rail'} slot="7540487748" format="vertical" onRequested={recordRailRequest} />
           </div>}
         </div>

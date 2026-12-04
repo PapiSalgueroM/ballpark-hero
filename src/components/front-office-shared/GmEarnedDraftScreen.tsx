@@ -26,6 +26,7 @@ import { cn } from '@/lib/utils';
 import type { LotteryHelpBlock } from '@/lib/gmEarnedDraft';
 import type { DraftNight } from '@/lib/draftNight';
 import { DraftNightCard } from './DraftNightCard';
+import { DraftProspectPositionFilter, type DraftProspectPositionFilterProps } from './DraftProspectPositionFilter';
 import { lazyPart } from './gmLazyPanel';
 import type { GmLotteryCardProps } from './GmLotteryCard';
 
@@ -58,6 +59,7 @@ export interface GmEarnedDraftScreenProps {
   run?: { night: DraftNight; headline: string } | null;
   /** On the clock: his board, best first on his scout's read. */
   choices?: EarnedDraftChoice[];
+  positionFilter?: DraftProspectPositionFilterProps;
   onPick?: (id: string) => void;
   /** On the clock: "Let your staff make your 2 picks". */
   staff?: EarnedDraftButton | null;
@@ -71,7 +73,7 @@ export interface GmEarnedDraftScreenProps {
 }
 
 export function GmEarnedDraftScreen({
-  year, stage, lotteryLine = '', chances = [], lines = [], help = [], lottery = null, run = null, choices = [], onPick,
+  year, stage, lotteryLine = '', chances = [], lines = [], help = [], lottery = null, run = null, choices = [], positionFilter, onPick,
   staff = null, finish = null, finishLine = '', onLeave, error = '',
 }: GmEarnedDraftScreenProps) {
   const [helpOpen, setHelpOpen] = useState(false);
@@ -129,8 +131,9 @@ export function GmEarnedDraftScreen({
                 </div>
               ) : (
                 <>
+                  {positionFilter && <DraftProspectPositionFilter {...positionFilter} />}
                   {choices.length > 0 && (
-                    <div data-gm-draft-board className="grid max-h-96 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+                    <div key={positionFilter?.value} data-gm-draft-board className="grid max-h-96 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
                       {choices.map(c => (
                         <button
                           key={c.id}

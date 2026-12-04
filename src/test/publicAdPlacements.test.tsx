@@ -372,6 +372,46 @@ it('keeps public inventory available beside a nonmodal dialog', async () => {
   expect(window.adsbygoogle).toHaveLength(1);
 });
 
+it.each([
+  [1366, 330, 160],
+  [1366, 280, 120],
+  [1280, 330, 120],
+  [1366, 260, 0],
+])('fits a supported pair at %ipx with a pinned control at %ipx', async (viewport, controlLeft, creativeWidth) => {
+  history.replaceState({}, '', '/nba-my-career');
+  publicAdCanonical();
+  const frameWidth = viewport - 15;
+  const rect = (x: number, y: number, width: number, height: number): DOMRect => ({
+    x, y, width, height, left: x, right: x + width, top: y, bottom: y + height, toJSON: () => ({}),
+  });
+  vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+    ...originalMedia(query), matches: query !== '(min-width: 1366px)' || viewport >= 1366,
+  }));
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(frameWidth);
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const edge = this.closest('[data-rail-edge]')?.getAttribute('data-rail-edge');
+    const width = this.closest('[data-wide-rails]') ? 160 : 120;
+    if (edge) return rect(edge === 'left' ? 0 : frameWidth - width, 0, width, 600);
+    if (this.matches('button')) return rect(controlLeft, 260, 44, 44);
+    return rect(0, 0, frameWidth, 1200);
+  });
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  try {
+    render(<BrowserRouter><GameDesktopRails active><main>
+      <button style={{ position: 'fixed' }}>Play season</button>
+    </main></GameDesktopRails></BrowserRouter>);
+    const rails = () => Array.from(document.querySelectorAll('[data-ad-rail] ins'));
+    await waitFor(() => expect(rails()).toHaveLength(creativeWidth ? 2 : 0));
+    expect(rails().map(rail => rail.getBoundingClientRect().width)).toEqual(creativeWidth ? [creativeWidth, creativeWidth] : []);
+    expect(document.querySelectorAll('[data-ad-rail][google-side-rail-overlap="false"]')).toHaveLength(rails().length);
+    if (creativeWidth) {
+      expect(tags()).toHaveLength(1);
+      act(() => { tags()[0].dispatchEvent(new Event('load')); });
+      expect(window.adsbygoogle).toHaveLength(2);
+    } else expect(tags()).toHaveLength(0);
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it('restores unrequested desktop rails after initial rules and retires the pair once requested', async () => {
   history.replaceState({}, '', '/nba-my-career');
   publicAdCanonical();
