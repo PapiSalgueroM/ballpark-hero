@@ -1,3 +1,9 @@
+### December 4, 2026. Shared basketball season
+
+The basketball shared-season branch adds an optional game mode to NBA My Career and NBA Front Office. A new browser-local world uses fictional players, 82 scheduled games per team, one result ledger, shared lineup minutes, training, trades, play-ins, playoffs and a season recap. The existing modes load through their original routes and save formats. The connected season is one modern season, with an awards and payroll close after the postseason.
+
+See [the source audit and verification plan](audits/nba-shared-season-2026-12-04.md) for the implementation boundary and save protections. This entry records branch work pending integration and publication.
+
 ### December 4, 2026. Full college recruiting seasons
 
 Both college dynasties now offer a full recruiting office from the season recap. Football has ten high school recruiting weeks, and basketball has eight. Both have position and star filters, scouting, recruiting pitches, official visits and standing NIL offers. Signing day shows who joined and what they cost. Retention meetings follow high school signing, then the two-week transfer portal uses the same remaining NIL budget. Both classes enroll at season rollover. College basketball traits discovered on the trail carry onto signed players and affect the rotation. The quick offseason option is still available.

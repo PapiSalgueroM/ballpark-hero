@@ -16,7 +16,7 @@ export { NBA_TIPOFF_MIN, NBA_MIN_CONTRACT, nbaTaxLine, nbaFirstApron, nbaSecondA
 /* Round 824: season lines and awards. The stats file imports only types from
    this one, so there is no cycle at run time. */
 import { type FoSavedStats, foNewSaved } from './foStatsCodec';
-import { type NbaSeasonAwards, nbaBoxScore, nbaRecordBox, nbaLiveStats } from './nbaSeasonStats';
+import { type NbaBox, type NbaSeasonAwards, nbaBoxScore, nbaRecordBox, nbaLiveStats } from './nbaSeasonStats';
 import { nbaRotationSlots, nbaReconcileRotation } from './nbaRotation';
 /* Round 851: a booked, balanced schedule, shared with MLB and the NHL. */
 import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
@@ -463,6 +463,8 @@ export interface NbaRoundOptions {
   edges?: Record<string, number>;
   /** The rounds a man is really out, given the rounds the engine drew. Draws nothing from rng. */
   injuryRounds?: (abbr: string, p: NbaGmPlayer, rounds: number) => number;
+  /** The same box that updates the league's season totals. */
+  onGame?: (box: NbaBox, minutes: Record<string, number>, index: number) => void;
 }
 
 /** Simulate one round: every team plays its GAMES_PER_ROUND booked games. */
@@ -514,6 +516,13 @@ export function simRound(league: NbaLeague, myTeam: string, rng: () => number, o
     const homeWon = draw < p;
     if (homeWon) { me.wins += 1; them.losses += 1; if (abbr === myTeam) myW += 1; if (opp === myTeam) myL += 1; }
     else { me.losses += 1; them.wins += 1; if (abbr === myTeam) myL += 1; if (opp === myTeam) myW += 1; }
+    if (opts?.onGame) {
+      const minutes: Record<string, number> = {};
+      const box = nbaBoxScore(playingHome, playingAway, homeWon, draw, p, league.round * 1000 + k, league.season, minutes);
+      if (stats) nbaRecordBox(stats, box);
+      opts.onGame(box, minutes, k);
+      return;
+    }
     if (stats) nbaRecordBox(stats, nbaBoxScore(playingHome, playingAway, homeWon, draw, p, league.round * 1000 + k, league.season));
   }, () => nbaBookSeason(league, rng));
   if (league.inSeasonRatings) reviewFoRoundRatings(league, {
@@ -531,11 +540,34 @@ export function nbaStandings(league: NbaLeague, conf?: 'East' | 'West'): NbaGmTe
 
 export interface SeriesResult { name: string; home: string; away: string; homeWins: number; awayWins: number; winner: string }
 
-function playSeries(name: string, home: NbaGmTeam, away: NbaGmTeam, rng: () => number, toWins = 4, edges?: Record<string, number>): SeriesResult {
-  const p = edges ? nbaWinProb(home, away, edges[home.abbr] ?? 0, edges[away.abbr] ?? 0) : nbaWinProb(home, away);
+interface NbaPostseasonGame {
+  label: string;
+  home: NbaGmTeam;
+  away: NbaGmTeam;
+  homeWon: boolean;
+  draw: number;
+  probability: number;
+}
+
+function playSeries(
+  name: string, home: NbaGmTeam, away: NbaGmTeam, rng: () => number, toWins = 4,
+  edges?: Record<string, number>, onGame?: (game: NbaPostseasonGame) => void,
+): SeriesResult {
+  const winProbability = () => edges ? nbaWinProb(home, away, edges[home.abbr] ?? 0, edges[away.abbr] ?? 0) : nbaWinProb(home, away);
+  const openingProbability = winProbability();
   let hw = 0, aw = 0;
   while (hw < toWins && aw < toWins) {
-    if (rng() < p) hw += 1; else aw += 1;
+    const p = onGame && hw + aw > 0 ? winProbability() : openingProbability;
+    const draw = rng();
+    const seriesHomeWon = draw < p;
+    if (seriesHomeWon) hw += 1; else aw += 1;
+    if (onGame) {
+      const game = hw + aw;
+      const homeHosts = game <= 2 || game === 5 || game === 7;
+      onGame(homeHosts
+        ? { label: name, home, away, homeWon: seriesHomeWon, draw, probability: p }
+        : { label: name, home: away, away: home, homeWon: !seriesHomeWon, draw: 1 - draw, probability: 1 - p });
+    }
   }
   return { name, home: home.abbr, away: away.abbr, homeWins: hw, awayWins: aw, winner: hw === toWins ? home.abbr : away.abbr };
 }
@@ -543,12 +575,37 @@ function playSeries(name: string, home: NbaGmTeam, away: NbaGmTeam, rng: () => n
 /** Play-in (7-10) then three rounds per conference, then the Finals. Round
     1018: `edges` are strength points a GM desk adds (src/lib/nbaGmDesk.ts);
     absent, every series is played exactly as before. */
-export function runNbaPlayoffs(league: NbaLeague, rng: () => number, edges?: Record<string, number>): { series: SeriesResult[]; champion: string } {
-  const playEdged = (name: string, home: NbaGmTeam, away: NbaGmTeam, r: () => number, toWins = 4) => playSeries(name, home, away, r, toWins, edges);
+export function runNbaPlayoffs(
+  league: NbaLeague, rng: () => number, edges?: Record<string, number>,
+  onGame?: (game: NbaPostseasonGame) => void, seedOrder?: readonly string[],
+): { series: SeriesResult[]; champion: string } {
+  const seedRank = seedOrder && new Map(seedOrder.map((team, index) => [team, index]));
+  const played = new Map<string, number>();
+  const recordGame = onGame && ((game: NbaPostseasonGame) => {
+    onGame(game);
+    for (const team of [game.home, game.away]) {
+      const count = (played.get(team.abbr) ?? 0) + 1;
+      played.set(team.abbr, count);
+      if (count % 2 === 0) {
+        for (const player of team.players) {
+          if (player.out > 0) player.out = nbaTickInjury(player.out);
+        }
+      }
+    }
+  });
+  const playEdged = (name: string, home: NbaGmTeam, away: NbaGmTeam, r: () => number, toWins = 4) => {
+    const awayHigher = seedRank
+      ? (seedRank.get(away.abbr) ?? Infinity) < (seedRank.get(home.abbr) ?? Infinity)
+      : away.wins > home.wins;
+    return onGame && toWins > 1 && awayHigher
+      ? playSeries(name, away, home, r, toWins, edges, recordGame)
+      : playSeries(name, home, away, r, toWins, edges, recordGame);
+  };
   const series: SeriesResult[] = [];
   const confWinners: string[] = [];
   for (const conf of ['East', 'West'] as const) {
-    const table = nbaStandings(league, conf).map(t => t.abbr);
+    const conference = conf === 'East' ? EAST : WEST;
+    const table = seedOrder?.filter(team => conference.includes(team)) ?? nbaStandings(league, conf).map(t => t.abbr);
     // play-in: 7v8 (winner = 7 seed), 9v10, loser78 vs winner910 for 8 seed
     const g78 = playEdged(`${conf} Play-In 7v8`, league.teams[table[6]], league.teams[table[7]], rng, 1);
     const g910 = playEdged(`${conf} Play-In 9v10`, league.teams[table[8]], league.teams[table[9]], rng, 1);
