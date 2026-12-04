@@ -1,0 +1,208 @@
+import { hashLabel } from './careerEngine';
+import { buildFoSchedule } from './foSchedule';
+import { foNewSaved } from './foStatsCodec';
+import { hash32, mulberry32 } from './leagueCore';
+import {
+  EAST, NBA_CAP_BASE, NBA_TIPOFF_MIN, WEST, nbaAssessTax, nbaCalibrateLeagueTax,
+  nbaGenName, nbaSalaryFor, nbaTrade, runNbaPlayoffs, simRound,
+  type NbaGmPlayer, type NbaGmTeam, type NbaLeague, type NbaPos, type SeriesResult,
+} from './nbaFrontOffice';
+import { nbaSetRotationSlot } from './nbaRotation';
+import { nbaBoxScore, nbaCloseSeasonStats, type NbaBox } from './nbaSeasonStats';
+
+export const NBA_SHARED_ROUNDS = 41;
+export const NBA_SHARED_GAMES_PER_ROUND = 2;
+export const NBA_SHARED_TRAINING_LIMIT = 6;
+
+const rosterPositions: NbaPos[] = ['G', 'F', 'C', 'G', 'F', 'G', 'F', 'C', 'G', 'F', 'C', 'G', 'F', 'C'];
+const TEAM_IDS = [...EAST, ...WEST];
+
+export interface NbaSharedGame {
+  id: string;
+  stage: 'regular' | 'postseason';
+  round: number;
+  box: NbaBox;
+  minutes: Record<string, number>;
+  label?: string;
+}
+
+export interface NbaSharedResult {
+  id: string;
+  stage: NbaSharedGame['stage'];
+  round: number;
+  home: string;
+  away: string;
+  homePoints: number;
+  awayPoints: number;
+  label?: string;
+}
+
+export interface NbaSharedSeason {
+  version: 1;
+  id: string;
+  revision: number;
+  seed: number;
+  team: string;
+  athleteId: string;
+  league: NbaLeague;
+  games: NbaSharedGame[];
+  results: NbaSharedResult[];
+  phase: 'regular' | 'postseason' | 'complete';
+  champion: string | null;
+  postseason: SeriesResult[];
+  trainedRound: number | null;
+  trainingSessions: number;
+}
+
+interface CreateNbaSharedSeason {
+  name: string;
+  position: NbaPos;
+  team: string;
+  seed: number;
+}
+
+export function createNbaSharedSeason({ name, position, team, seed }: CreateNbaSharedSeason): NbaSharedSeason {
+  const playerName = name.trim().slice(0, 48);
+  if (!playerName || !TEAM_IDS.includes(team) || !['G', 'F', 'C'].includes(position) || !Number.isInteger(seed)) {
+    throw new Error('A name, position, team and integer seed are required to start a shared season.');
+  }
+
+  const normalizedSeed = seed >>> 0;
+  const rng = mulberry32(hash32(normalizedSeed, 0));
+  const id = `nba-shared-${team}-${hash32(normalizedSeed, hashLabel(playerName), hashLabel(position)).toString(36)}`;
+  const athleteId = `${team}-athlete`;
+  const season = 2026;
+  const taken = new Set([playerName]);
+  const teams: Record<string, NbaGmTeam> = {};
+
+  for (const abbr of TEAM_IDS) {
+    const strength = Math.floor(rng() * 11) - 5;
+    const players = Array.from({ length: NBA_TIPOFF_MIN }, (_, index): NbaGmPlayer => {
+      const age = 21 + Math.floor(rng() * 14);
+      const ovr = Math.max(65, 88 - index * 1.7 + strength + Math.floor(rng() * 5) - 2);
+      const rating = Math.round(ovr);
+      return {
+        id: `${abbr}-${index + 1}`, name: nbaGenName(rng, taken), pos: rosterPositions[index],
+        age, ovr: rating, salary: nbaSalaryFor(rating), years: 1 + Math.floor(rng() * 4), out: 0,
+        pot: Math.min(99, rating + (age <= 24 ? 4 : 0)),
+      };
+    });
+
+    if (abbr === team) {
+      const athlete: NbaGmPlayer = {
+        id: athleteId, name: playerName, pos: position, age: 21, ovr: 81,
+        salary: nbaSalaryFor(81), years: 4, out: 0, pot: 90, rookieSeason: season,
+      };
+      players[players.length - 1] = athlete;
+      const rankedTeammates = players.filter(player => player.id !== athleteId).sort((a, b) => b.ovr - a.ovr);
+      const rotation = rankedTeammates.slice(0, 7).map(player => player.id);
+      rotation.splice(4, 0, athleteId);
+      teams[abbr] = { abbr, players, rotation, wins: 0, losses: 0, picks: [1, 2] };
+    } else {
+      teams[abbr] = { abbr, players, wins: 0, losses: 0, picks: [1, 2] };
+    }
+  }
+
+  const league: NbaLeague = {
+    season, cap: NBA_CAP_BASE, teams, freeAgents: [], champions: [], round: 1,
+    stats: foNewSaved(season),
+    schedule: buildFoSchedule(TEAM_IDS, NBA_SHARED_ROUNDS, NBA_SHARED_GAMES_PER_ROUND, rng),
+  };
+  nbaCalibrateLeagueTax(league);
+  return {
+    version: 1, id, revision: 0, seed: normalizedSeed, team, athleteId, league,
+    games: [], results: [], phase: 'regular', champion: null, postseason: [],
+    trainedRound: null, trainingSessions: 0,
+  };
+}
+
+/** Keep every score and the featured club's detailed boxes from the same game generation. */
+function recordGame(world: NbaSharedSeason, game: NbaSharedGame): void {
+  const { id, stage, round, label, box } = game;
+  world.results.push({
+    id, stage, round, ...(label ? { label } : {}),
+    home: box.home.team, away: box.away.team, homePoints: box.home.pts, awayPoints: box.away.pts,
+  });
+  if (box.home.team === world.team || box.away.team === world.team) world.games.push(game);
+}
+
+export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaSharedSeason {
+  if (world.phase === 'complete' || !Number.isInteger(rounds) || rounds < 1) return world;
+  const next = { ...world, league: structuredClone(world.league), games: [...world.games], results: [...world.results] };
+
+  if (next.phase === 'postseason') {
+    const rng = mulberry32(hash32(next.seed, 2));
+    let gameNumber = 0;
+    const final = runNbaPlayoffs(next.league, rng, undefined, game => {
+      gameNumber += 1;
+      const minutes: Record<string, number> = {};
+      const box = nbaBoxScore(game.home, game.away, game.homeWon, game.draw, game.probability,
+        (NBA_SHARED_ROUNDS + 1) * 1000 + gameNumber, next.league.season, minutes);
+      recordGame(next, {
+        id: `p${gameNumber}`, stage: 'postseason', round: next.league.round, label: game.label, box, minutes,
+      });
+    });
+    next.postseason = final.series;
+    next.champion = final.champion;
+    next.league.champions.push({ season: next.league.season, team: final.champion });
+    nbaAssessTax(next.league);
+    nbaCloseSeasonStats(next.league);
+    next.phase = 'complete';
+    return next;
+  }
+
+  for (let i = 0; i < rounds && next.league.round <= NBA_SHARED_ROUNDS; i += 1) {
+    const round = next.league.round;
+    const rng = mulberry32(hash32(next.seed, 1, round));
+    simRound(next.league, next.team, rng, {
+      onGame: (box, minutes, index) => recordGame(next, {
+        id: `r${round}-${index + 1}`, stage: 'regular', round, box, minutes,
+      }),
+    });
+    next.league.round += 1;
+  }
+  if (next.league.round > NBA_SHARED_ROUNDS) next.phase = 'postseason';
+  return next;
+}
+
+export function setNbaSharedRotation(world: NbaSharedSeason, slot: number, id: string): NbaSharedSeason {
+  if (world.phase === 'complete') return world;
+  const team = { ...world.league.teams[world.team] };
+  if (!nbaSetRotationSlot(team, slot, id)) return world;
+  return { ...world, league: { ...world.league, teams: { ...world.league.teams, [world.team]: team } } };
+}
+
+export function trainNbaSharedAthlete(world: NbaSharedSeason): NbaSharedSeason {
+  if (world.phase !== 'regular' || world.trainedRound === world.league.round
+    || world.trainingSessions >= NBA_SHARED_TRAINING_LIMIT) return world;
+
+  const team = world.league.teams[world.team];
+  const athlete = team.players.find(player => player.id === world.athleteId);
+  if (!athlete || athlete.out > 0 || athlete.ovr >= athlete.pot) return world;
+
+  const players = team.players.map(player => player.id === world.athleteId ? { ...player, ovr: player.ovr + 1 } : player);
+  return {
+    ...world,
+    trainedRound: world.league.round,
+    trainingSessions: world.trainingSessions + 1,
+    league: { ...world.league, teams: { ...world.league.teams, [world.team]: { ...team, players } } },
+  };
+}
+
+export function tradeNbaSharedPlayers(
+  world: NbaSharedSeason, partner: string, outgoingId: string, incomingId: string,
+): NbaSharedSeason {
+  if (world.phase !== 'regular' || partner === world.team || outgoingId === world.athleteId) return world;
+  const other = world.league.teams[partner];
+  if (!other) return world;
+
+  const home = { ...world.league.teams[world.team] };
+  const away = { ...other };
+  const outcome = nbaTrade(home, away, outgoingId, incomingId, false, world.league.cap, world.league.taxScale);
+  if (outcome !== 'accepted') return world;
+
+  return {
+    ...world,
+    league: { ...world.league, teams: { ...world.league.teams, [world.team]: home, [partner]: away } },
+  };
+}

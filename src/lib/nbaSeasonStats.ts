@@ -98,13 +98,41 @@ const POS_STL: Record<string, number> = { G: 1.3, F: 1.0, C: 0.7 };
 const POS_BLK: Record<string, number> = { G: 0.35, F: 1.0, C: 2.6 };
 const usage = (ovr: number): number => Math.max(0.5, 1 + (ovr - 72) * 0.1);
 
-function boxSide(t: NbaGmTeam, pts: number, r: () => number, season: number): NbaBoxSide {
-  /* The original no-healthy emergency box still puts its eight best on the floor. */
+function boxSide(t: NbaGmTeam, pts: number, r: () => number, season: number, minutes?: Record<string, number>): NbaBoxSide {
   const slots = nbaRotationSlots(t);
-  const rotation = slots.some(p => !!p) ? slots : [...t.players].sort((a, b) => b.ovr - a.ovr).slice(0, NBA_ROTATION_MINUTES.length);
+  /* The original no-healthy emergency box still puts its eight best on the floor. */
+  const rotation = minutes || slots.some(p => !!p) ? slots : [...t.players].sort((a, b) => b.ovr - a.ovr).slice(0, NBA_ROTATION_MINUTES.length);
+  if (minutes) {
+    const healthyCount = rotation.filter(Boolean).length;
+    if (healthyCount < 5) {
+      const emergency = [...t.players].filter(player => !rotation.includes(player)).sort((a, b) => b.ovr - a.ovr);
+      for (const player of emergency.slice(0, 5 - healthyCount)) {
+        const open = rotation.findIndex(slot => !slot);
+        rotation[open < 0 ? rotation.length : open] = player;
+      }
+    }
+    for (let i = 0; i < 5; i += 1) {
+      if (rotation[i]) continue;
+      const bench = rotation.findIndex((player, slot) => slot >= 5 && player !== undefined);
+      if (bench < 0) break;
+      rotation[i] = rotation[bench];
+      rotation[bench] = undefined;
+    }
+  }
   const playing = rotation.flatMap((player, slot) => player ? [{ player, slot }] : []);
   const rot = playing.map(p => p.player);
   const mins = playing.map(p => NBA_ROTATION_MINUTES[p.slot]);
+  if (minutes) {
+    /* Fill any vacant rotation time without giving anyone over 48 minutes. */
+    let unassigned = Math.min(240, 48 * mins.length) - mins.reduce((total, minute) => total + minute, 0);
+    for (let i = 0; unassigned > 0; i = (i + 1) % mins.length) {
+      if (mins[i] < 48) {
+        mins[i] += 1;
+        unassigned -= 1;
+      }
+    }
+    rot.forEach((player, i) => { minutes[player.id] = mins[i]; });
+  }
   const wobble = () => 0.55 + 0.9 * r();
   const reb = 40 + Math.floor(r() * 9);
   const ast = 22 + Math.floor(r() * 9);
@@ -131,6 +159,7 @@ function boxSide(t: NbaGmTeam, pts: number, r: () => number, season: number): Nb
  */
 export function nbaBoxScore(
   home: NbaGmTeam, away: NbaGmTeam, homeWon: boolean, draw: number, p: number, salt: number, season: number,
+  minutes?: Record<string, number>,
 ): NbaBox {
   const r = foBoxRng(draw, salt);
   /* How clearly the draw fell on the winner's side, 0 to 1. */
@@ -139,8 +168,8 @@ export function nbaBoxScore(
   const total = 2 * NBA_TEAM_POINTS + Math.round((r() + r() + r() - 1.5) * 16);
   const loser = Math.round((total - margin) / 2);
   const winner = loser + margin;
-  const h = boxSide(home, homeWon ? winner : loser, r, season);
-  const a = boxSide(away, homeWon ? loser : winner, r, season);
+  const h = boxSide(home, homeWon ? winner : loser, r, season, minutes);
+  const a = boxSide(away, homeWon ? loser : winner, r, season, minutes);
   return { home: h, away: a, margin };
 }
 

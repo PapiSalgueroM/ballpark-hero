@@ -1,0 +1,519 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { NBA_TEAM_MAP, NBA_TEAMS } from '@/data/conquestDataNba';
+import { useNbaSharedSeason } from '@/hooks/useNbaSharedSeason';
+import { useRevealScroll } from '@/hooks/useRevealScroll';
+import { nbaCapUsed, nbaStandings, type NbaPos } from '@/lib/nbaFrontOffice';
+import { NBA_ROTATION_MINUTES, nbaRotationPreferences, nbaRotationSlots } from '@/lib/nbaRotation';
+import {
+  advanceNbaSharedSeason, createNbaSharedSeason, setNbaSharedRotation,
+  tradeNbaSharedPlayers, trainNbaSharedAthlete, NBA_SHARED_ROUNDS,
+  NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_TRAINING_LIMIT,
+  type NbaSharedGame, type NbaSharedSeason,
+} from '@/lib/nbaSharedSeason';
+
+type Role = 'career' | 'front-office';
+type Panel = 'home' | 'schedule' | 'standings' | 'rotation' | 'trades';
+
+const CAREER_PATH = '/nba-my-career';
+const OFFICE_PATH = '/nba-front-office';
+const REGULAR_GAMES = NBA_SHARED_ROUNDS * NBA_SHARED_GAMES_PER_ROUND;
+const cardClass = 'min-w-0 rounded-xl border border-border bg-card p-3 sm:p-4';
+const buttonClass = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50';
+const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-3 py-2 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary disabled:opacity-50';
+const fieldClass = 'block w-full min-w-0 min-h-11 rounded-lg border border-border bg-background px-2 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50';
+const leagueClubs = [...NBA_TEAMS].sort((a, b) => `${a.city} ${a.name}`.localeCompare(`${b.city} ${b.name}`));
+
+function teamName(id: string) {
+  const team = NBA_TEAM_MAP.get(id);
+  return team ? `${team.city} ${team.name}` : id;
+}
+
+function score(game: NbaSharedGame) {
+  const { away, home } = game.box;
+  return `${away.team} ${away.pts}, ${home.team} ${home.pts}`;
+}
+
+function playerLine(game: NbaSharedGame, playerId: string) {
+  return [...game.box.home.men, ...game.box.away.men].find(player => player.id === playerId);
+}
+
+function BoxScore({ game, athleteId }: { game: NbaSharedGame; athleteId: string }) {
+  return (
+    <details className="mt-2 text-sm">
+      <summary className="flex min-h-11 cursor-pointer list-item items-center py-3 font-semibold text-primary">Full box score</summary>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {[game.box.away, game.box.home].map(side => (
+          <table key={side.team} className="w-full table-fixed text-left text-xs tabular-nums">
+            <caption className="py-2 text-left font-semibold">{teamName(side.team)}</caption>
+            <thead className="border-b border-border text-muted-foreground">
+              <tr>
+                <th scope="col" className="w-[43%]">Player</th>
+                <th scope="col" className="text-right">MIN</th>
+                <th scope="col" className="text-right">PTS</th>
+                <th scope="col" className="text-right">REB</th>
+                <th scope="col" className="text-right">AST</th>
+              </tr>
+            </thead>
+            <tbody>
+              {side.men.map(player => (
+                <tr key={player.id} className={player.id === athleteId ? 'bg-primary/10 font-bold' : 'border-b border-border/60'}>
+                  <th scope="row" className="break-words py-1 pr-1 font-medium">{player.name}</th>
+                  <td className="text-right">{game.minutes[player.id] ?? 0}</td>
+                  <td className="text-right">{player.pts}</td>
+                  <td className="text-right">{player.reb}</td>
+                  <td className="text-right">{player.ast}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function LatestGame({ game, athleteId }: { game: NbaSharedGame; athleteId: string }) {
+  const athlete = playerLine(game, athleteId);
+  return (
+    <section aria-label="Latest game" className={cardClass} data-shared-latest-result>
+      <div aria-live="polite" aria-atomic="true">
+        <h2 className="text-sm font-semibold">Latest game</h2>
+        <p className="mt-1 font-display text-xl font-bold tabular-nums" data-shared-score>{score(game)}</p>
+        <p className="text-xs text-muted-foreground">{game.label ?? `Round ${game.round}`}</p>
+        <p className="mt-1 break-words text-sm" data-shared-athlete-line>
+          {athlete
+            ? `${athlete.name} ${game.minutes[athleteId] ?? 0} min, ${athlete.pts} pts, ${athlete.reb} reb, ${athlete.ast} ast`
+            : 'Your player did not play.'}
+        </p>
+      </div>
+      <BoxScore game={game} athleteId={athleteId} />
+    </section>
+  );
+}
+
+function SeasonLine({ world }: { world: NbaSharedSeason }) {
+  const totals = world.games.reduce((line, game) => {
+    if (game.stage !== 'regular') return line;
+    const player = playerLine(game, world.athleteId);
+    if (!player) return line;
+    line.games += 1;
+    line.minutes += game.minutes[world.athleteId] ?? 0;
+    line.points += player.pts;
+    line.rebounds += player.reb;
+    line.assists += player.ast;
+    return line;
+  }, { games: 0, minutes: 0, points: 0, rebounds: 0, assists: 0 });
+  const perGame = (value: number) => totals.games ? (value / totals.games).toFixed(1) : '0.0';
+
+  return (
+    <section aria-label="Player season line" className={cardClass} data-shared-season-line>
+      <h2 className="text-sm font-semibold">Player season line</h2>
+      <dl className="mt-2 grid grid-cols-3 gap-x-2 gap-y-2 text-xs sm:grid-cols-5">
+        {[
+          ['Games', totals.games],
+          ['Minutes per game', perGame(totals.minutes)],
+          ['Points per game', perGame(totals.points)],
+          ['Rebounds per game', perGame(totals.rebounds)],
+          ['Assists per game', perGame(totals.assists)],
+        ].map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="text-sm font-bold tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function SeasonRecap({ world }: { world: NbaSharedSeason }) {
+  const awards = world.league.awards?.find(entry => entry.season === world.league.season);
+  const team = world.league.teams[world.team];
+  const tax = team.taxHistory?.find(entry => entry.season === world.league.season);
+  return (
+    <section aria-label="Season recap" className={cardClass}>
+      <h2 className="text-sm font-semibold">Season recap</h2>
+      {world.champion && <p className="mt-1 font-display text-lg font-bold">Champions · {teamName(world.champion)}</p>}
+      {awards && (
+        <dl className="mt-2 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+          {[
+            ['MVP', awards.mvp],
+            ['Rookie of the Year', awards.roy],
+            ['Defensive Player of the Year', awards.dpoy],
+            ['Sixth Man of the Year', awards.sixth],
+          ].map(([title, pick]) => (
+            <div key={String(title)}>
+              <dt className="text-xs text-muted-foreground">{String(title)}</dt>
+              <dd className="break-words">{typeof pick === 'object' && pick ? `${pick.name} (${pick.team})` : 'No qualified player'}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <p className="mt-2 text-sm">Payroll ${nbaCapUsed(team).toFixed(1)}M · Cap ${world.league.cap.toFixed(1)}M{tax ? ` · Tax bill $${tax.bill.toFixed(1)}M` : ''}</p>
+    </section>
+  );
+}
+
+function Schedule({ world }: { world: NbaSharedSeason }) {
+  const [selectedId, setSelectedId] = useState('');
+  const latest = world.games[world.games.length - 1];
+  const selected = world.games.find(game => game.id === selectedId) ?? latest;
+  const upcoming = (world.league.schedule ?? []).flatMap((fixtures, index) => (
+    index < world.league.round - 1 ? [] : fixtures.flatMap(fixture => {
+      const [home, away] = fixture.split('-');
+      if (home !== world.team && away !== world.team) return [];
+      return [{ fixture, round: index + 1, opponent: home === world.team ? away : home, home: home === world.team }];
+    })
+  ));
+
+  return (
+    <div className="space-y-3">
+      {selected && (
+        <label className="block text-sm font-semibold">
+          Completed games
+          <select className={`mt-1 ${fieldClass}`} value={selected.id} onChange={event => setSelectedId(event.target.value)}>
+            {[...world.games].reverse().map(game => (
+              <option key={game.id} value={game.id}>{game.label ?? `Round ${game.round}`} · {score(game)}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {selected && (
+        <div className="rounded-lg border border-border bg-background px-3 pt-3">
+          <p className="font-bold tabular-nums">{score(selected)}</p>
+          <BoxScore game={selected} athleteId={world.athleteId} />
+        </div>
+      )}
+      {upcoming.length > 0 && (
+        <section aria-label="Upcoming games">
+          <h3 className="mb-1 text-sm font-semibold">Upcoming games</h3>
+          <ul tabIndex={0} aria-label="Remaining fixtures" className="max-h-52 overflow-y-auto rounded-lg border border-border divide-y divide-border">
+            {upcoming.map(({ fixture, round, opponent, home }) => (
+              <li key={`${round}-${fixture}`} className="flex flex-wrap justify-between gap-x-3 px-3 py-2 text-sm">
+                <span>{home ? 'vs' : 'at'} {teamName(opponent)}</span>
+                <span className="text-xs text-muted-foreground">Round {round}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {world.postseason.length > 0 && (
+        <details>
+          <summary className="cursor-pointer py-2 text-sm font-semibold text-primary">All playoff series</summary>
+          <ol className="max-h-60 overflow-y-auto rounded-lg border border-border divide-y divide-border">
+            {world.postseason.map(series => (
+              <li key={`${series.name}-${series.home}-${series.away}`} className="px-3 py-2 text-sm">
+                <p className="text-xs text-muted-foreground">{series.name}</p>
+                <p>{series.home} {series.homeWins}, {series.away} {series.awayWins}</p>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function Standings({ world }: { world: NbaSharedSeason }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {(['East', 'West'] as const).map(conference => (
+        <table key={conference} className="w-full table-fixed text-left text-sm tabular-nums">
+          <caption className="pb-2 text-left font-semibold">{conference}</caption>
+          <thead className="border-b border-border text-xs text-muted-foreground">
+            <tr>
+              <th scope="col" className="w-[68%]">Team</th>
+              <th scope="col" className="text-right" aria-label="Wins">W</th>
+              <th scope="col" className="text-right" aria-label="Losses">L</th>
+            </tr>
+          </thead>
+          <tbody>
+            {nbaStandings(world.league, conference).map((team, rank) => (
+              <tr key={team.abbr} className={team.abbr === world.team ? 'bg-primary/10 font-bold' : 'border-b border-border/60'}>
+                <th scope="row" className="break-words py-1 pr-1 text-xs font-medium">{rank + 1}. {teamName(team.abbr)}</th>
+                <td className="text-right">{team.wins}</td>
+                <td className="text-right">{team.losses}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ))}
+    </div>
+  );
+}
+
+function Rotation({ world, pending, onPick }: {
+  world: NbaSharedSeason;
+  pending: boolean;
+  onPick: (slot: number, id: string) => void;
+}) {
+  const id = useId();
+  const team = world.league.teams[world.team];
+  const preferred = nbaRotationPreferences(team);
+  const active = nbaRotationSlots(team);
+  const roster = [...team.players].sort((a, b) => b.ovr - a.ovr);
+
+  return (
+    <>
+      <p className="mb-3 text-sm text-muted-foreground">Picking someone already in the rotation swaps their slots. A healthy teammate covers an injured player when available.</p>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {preferred.map((player, slot) => (
+          <div key={slot} className="min-w-0">
+            <label htmlFor={`${id}-${slot}`} className="mb-1 block text-sm font-semibold">
+              {slot < 5 ? `Starter ${slot + 1}` : `Bench ${slot - 4}`}
+              <span className="font-normal text-muted-foreground"> · {NBA_ROTATION_MINUTES[slot]} min</span>
+            </label>
+            <select id={`${id}-${slot}`} className={fieldClass} value={player.id} disabled={pending || world.phase === 'complete'} onChange={event => onPick(slot, event.target.value)}>
+              {roster.map(candidate => (
+                <option key={candidate.id} value={candidate.id} disabled={candidate.out > 0}>
+                  {candidate.name} ({candidate.pos}, {candidate.ovr}{candidate.out > 0 ? ', injured' : ''})
+                </option>
+              ))}
+            </select>
+            {player.out > 0 && <p className="mt-1 text-xs text-muted-foreground">{active[slot] ? `Cover: ${active[slot]?.name}` : 'No healthy cover'}</p>}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Trades({ world, pending, onOffer }: {
+  world: NbaSharedSeason;
+  pending: boolean;
+  onOffer: (partner: string, outgoing: string, incoming: string) => Promise<boolean>;
+}) {
+  const [partner, setPartner] = useState('');
+  const [outgoing, setOutgoing] = useState('');
+  const [incoming, setIncoming] = useState('');
+  const [declined, setDeclined] = useState(false);
+  const from = world.league.teams[world.team];
+  const to = world.league.teams[partner];
+  const tradeable = from.players.filter(player => player.id !== world.athleteId);
+  const yourPick = tradeable.find(player => player.id === outgoing);
+  const theirPick = to?.players.find(player => player.id === incoming);
+
+  const offer = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!yourPick || !theirPick) return;
+    const accepted = await onOffer(partner, outgoing, incoming);
+    setDeclined(!accepted);
+    if (accepted) {
+      setOutgoing('');
+      setIncoming('');
+    }
+  };
+
+  return (
+    <form className="space-y-3" onSubmit={offer}>
+      <p className="text-sm text-muted-foreground">Offer one teammate for one opposing player. The other team weighs value, and the trade must fit the salary rules. Your created player stays with your team this season.</p>
+      {world.phase !== 'regular' && <p className="text-sm font-semibold">Trades are closed for this season.</p>}
+      <fieldset className="min-w-0 space-y-3" disabled={pending || world.phase !== 'regular'}>
+        <label className="block text-sm font-semibold">
+          Trade partner
+          <select className={`mt-1 ${fieldClass}`} value={partner} onChange={event => { setPartner(event.target.value); setIncoming(''); setDeclined(false); }}>
+            <option value="">Pick a team</option>
+            {leagueClubs.filter(club => club.id !== world.team).map(club => <option key={club.id} value={club.id}>{teamName(club.id)}</option>)}
+          </select>
+        </label>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="block min-w-0 text-sm font-semibold">
+            Offer player
+            <select className={`mt-1 ${fieldClass}`} value={outgoing} onChange={event => { setOutgoing(event.target.value); setDeclined(false); }}>
+              <option value="">Pick a teammate</option>
+              {tradeable.map(player => <option key={player.id} value={player.id}>{player.name} · {player.ovr} · ${player.salary.toFixed(1)}M</option>)}
+            </select>
+          </label>
+          <label className="block min-w-0 text-sm font-semibold">
+            Request player
+            <select className={`mt-1 ${fieldClass}`} value={incoming} disabled={!to} onChange={event => { setIncoming(event.target.value); setDeclined(false); }}>
+              <option value="">Pick a player</option>
+              {to?.players.map(player => <option key={player.id} value={player.id}>{player.name} · {player.ovr} · ${player.salary.toFixed(1)}M</option>)}
+            </select>
+          </label>
+        </div>
+        <button type="submit" className={primaryButtonClass} disabled={!yourPick || !theirPick}>Offer trade</button>
+      </fieldset>
+      {declined && <p role="status" className="text-sm">Trade did not go through. Check the player values and salary fit, then try another offer.</p>}
+    </form>
+  );
+}
+
+export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
+  const { world, error, pending, commit } = useNbaSharedSeason();
+  const [name, setName] = useState('');
+  const [position, setPosition] = useState<NbaPos>('G');
+  const [selectedTeam, setSelectedTeam] = useState('BOS');
+  const [panel, setPanel] = useState<Panel>('home');
+  const panelHeading = useRef<HTMLHeadingElement>(null);
+  const previousPanel = useRef<Panel>('home');
+  const panelButtons = useRef<Partial<Record<Panel, HTMLButtonElement | null>>>({});
+  const panelRef = useRevealScroll<HTMLDivElement>(panel);
+  const career = role === 'career';
+  const homePath = career ? CAREER_PATH : OFFICE_PATH;
+
+  useEffect(() => {
+    if (panel !== 'home') panelHeading.current?.focus({ preventScroll: true });
+    else if (previousPanel.current !== 'home') panelButtons.current[previousPanel.current]?.focus({ preventScroll: true });
+    previousPanel.current = panel;
+  }, [panel]);
+
+  const start = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const playerName = name.trim();
+    if (!playerName || pending || world || error) return;
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    void commit(current => current ?? createNbaSharedSeason({ name: playerName, position, team: selectedTeam, seed }));
+  };
+
+  const team = world?.league.teams[world.team];
+  const athlete = team?.players.find(player => player.id === world?.athleteId);
+  const latest = world?.games.at(-1);
+  const played = team ? team.wins + team.losses : 0;
+  const panels = [
+    { id: 'schedule', label: 'Schedule and results', note: `${played} of ${REGULAR_GAMES} regular-season games played` },
+    { id: 'standings', label: 'Standings', note: 'East and West' },
+    ...(!career ? [
+      { id: 'rotation', label: 'Rotation', note: 'Five starters, three bench slots' },
+      { id: 'trades', label: 'Trades', note: 'One-for-one offers' },
+    ] : []),
+  ] as const;
+  const activePanel = panels.find(item => item.id === panel);
+  const canTrain = world?.phase === 'regular' && world.trainedRound !== world.league.round
+    && world.trainingSessions < NBA_SHARED_TRAINING_LIMIT && athlete && athlete.out === 0 && athlete.ovr < athlete.pot;
+  const nextFixture = world?.phase === 'regular'
+    ? world.league.schedule?.[world.league.round - 1]?.find(game => game.split('-').includes(world.team))
+    : undefined;
+  const [home, away] = nextFixture?.split('-') ?? [];
+  const nextOpponent = world && home && away
+    ? `${home === world.team ? 'vs' : 'at'} ${teamName(home === world.team ? away : home)}`
+    : '';
+  const perform = (change: (current: NbaSharedSeason) => NbaSharedSeason) =>
+    commit(current => current ? change(current) : current);
+
+  return (
+    <div className="space-y-3" data-nba-shared-season>
+      <header className="space-y-2">
+        <Link to={homePath} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary">Back to {career ? 'NBA My Career' : 'NBA Front Office'}</Link>
+        <h1 className="font-display text-2xl font-bold">Shared NBA Season</h1>
+        <nav aria-label="Season role" className="grid grid-cols-2 gap-2">
+          <Link to={`${CAREER_PATH}?season=shared`} aria-current={career ? 'page' : undefined} className={career ? primaryButtonClass : buttonClass}>Player career</Link>
+          <Link to={`${OFFICE_PATH}?season=shared`} aria-current={career ? undefined : 'page'} className={career ? buttonClass : primaryButtonClass}>Front office</Link>
+        </nav>
+      </header>
+
+      {error && <p role="alert" className={`text-sm ${cardClass}`}>{error}</p>}
+      <p role="status" className={pending ? 'text-sm text-muted-foreground' : 'sr-only'}>
+        {pending ? world ? 'Saving season…' : 'Opening shared season…' : ''}
+      </p>
+
+      {!world && (
+        <details className="rounded-xl border border-border px-3">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary">How to play</summary>
+          <div className="space-y-2 pb-3 text-sm text-muted-foreground">
+            <p>Create a fictional player and pick a team. Play two games per round through an {REGULAR_GAMES}-game season, then settle the play-in and playoffs.</p>
+            <p>For example, move your player to the bench in Front office. Switch to Player career and play a round. Both views show the same score and the minutes your player actually played.</p>
+          </div>
+        </details>
+      )}
+
+      {!world && !pending && !error && (
+        <form className={`space-y-3 ${cardClass}`} onSubmit={start}>
+          <h2 className="font-display text-lg font-bold">Create your player</h2>
+          <p className="text-sm text-muted-foreground">This starts a separate save in this browser. Both roles use the same fictional rosters, season and results.</p>
+          <label className="block text-sm font-semibold">
+            Player name
+            <input className={`mt-1 ${fieldClass}`} value={name} onChange={event => setName(event.target.value)} required maxLength={48} />
+          </label>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="block min-w-0 text-sm font-semibold">
+              Position
+              <select className={`mt-1 ${fieldClass}`} value={position} onChange={event => setPosition(event.target.value as NbaPos)}>
+                <option value="G">Guard</option>
+                <option value="F">Forward</option>
+                <option value="C">Center</option>
+              </select>
+            </label>
+            <label className="block min-w-0 text-sm font-semibold">
+              Team
+              <select className={`mt-1 ${fieldClass}`} value={selectedTeam} onChange={event => setSelectedTeam(event.target.value)}>
+                {leagueClubs.map(club => <option key={club.id} value={club.id}>{teamName(club.id)}</option>)}
+              </select>
+            </label>
+          </div>
+          <button type="submit" className={primaryButtonClass} disabled={!name.trim()}>Start shared season</button>
+        </form>
+      )}
+
+      {world && team && activePanel && (
+        <div ref={panelRef} className={cardClass}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 ref={panelHeading} tabIndex={-1} className="font-display text-lg font-bold outline-none">{activePanel.label}</h2>
+            <button type="button" className={buttonClass} onClick={() => setPanel('home')}>Back to season</button>
+          </div>
+          {activePanel.id === 'schedule' && <Schedule world={world} />}
+          {activePanel.id === 'standings' && <Standings world={world} />}
+          {activePanel.id === 'rotation' && <Rotation world={world} pending={pending} onPick={(slot, id) => { void perform(current => setNbaSharedRotation(current, slot, id)); }} />}
+          {activePanel.id === 'trades' && (
+            <Trades world={world} pending={pending} onOffer={(partner, outgoing, incoming) =>
+              perform(current => tradeNbaSharedPlayers(current, partner, outgoing, incoming))} />
+          )}
+        </div>
+      )}
+
+      {world && team && !activePanel && (
+        <div ref={panelRef} className="space-y-3">
+          <section aria-label="Team record" className={`border-t-2 border-t-primary ${cardClass}`}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+              <h2 className="min-w-0 break-words font-display text-lg font-bold">{teamName(world.team)}</h2>
+              <p className="font-display text-lg font-bold tabular-nums" data-shared-team-record>
+                <span className="sr-only">Wins and losses </span>{team.wins}-{team.losses}
+              </p>
+            </div>
+            {athlete && <p className="mt-1 break-words text-sm text-muted-foreground">{athlete.name} · {athlete.pos} · {athlete.ovr} OVR{athlete.out > 0 ? ' · Injured' : ''}</p>}
+            <p className="mt-1 text-sm" data-shared-season-phase>
+              {world.phase === 'regular' ? `Round ${world.league.round} of ${NBA_SHARED_ROUNDS}${nextOpponent ? ` · Next ${nextOpponent}` : ''}`
+                : world.phase === 'postseason' ? 'Regular season finished · Postseason ready' : 'Season complete'}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {world.phase === 'regular' && <>
+                <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => { void perform(current => current.phase === 'regular' ? advanceNbaSharedSeason(current) : current); }}>Play next round</button>
+                <button type="button" className={buttonClass} disabled={pending} onClick={() => { void perform(current => current.phase === 'regular' ? advanceNbaSharedSeason(current, NBA_SHARED_ROUNDS) : current); }}>Sim regular season</button>
+              </>}
+              {world.phase === 'postseason' && <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => { void perform(current => current.phase === 'postseason' ? advanceNbaSharedSeason(current) : current); }}>Play postseason</button>}
+              {career && world.phase === 'regular' && (
+                <button type="button" className={buttonClass} disabled={pending || !canTrain}
+                  onClick={() => { void perform(trainNbaSharedAthlete); }}>Train player</button>
+              )}
+            </div>
+            {career && world.phase === 'regular' && <p className="mt-2 text-xs text-muted-foreground">
+              {world.trainingSessions} of {NBA_SHARED_TRAINING_LIMIT} training sessions used. Training gives +1 OVR once per round when healthy and below your ceiling.
+            </p>}
+          </section>
+
+          {latest && <LatestGame game={latest} athleteId={world.athleteId} />}
+          {world.phase === 'complete' && <SeasonRecap world={world} />}
+          <div className="grid grid-cols-2 gap-2">
+            {panels.map(item => (
+              <button key={item.id} ref={element => { panelButtons.current[item.id] = element; }}
+                type="button" onClick={() => setPanel(item.id)}
+                className={`${cardClass} text-left text-sm font-semibold hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}>
+                <span className="block">{item.label}</span>
+                <span className="mt-1 block text-xs font-normal text-muted-foreground">{item.note}</span>
+              </button>
+            ))}
+          </div>
+          <SeasonLine world={world} />
+          <details className="rounded-xl border border-border px-3">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary">How to play</summary>
+            <div className="space-y-2 pb-3 text-sm text-muted-foreground">
+              <p>Each round plays two regular-season games. Front office controls rotation and trades. Player career controls training.</p>
+              <p>For example, switch a starter with a bench player in Front office. Then play a round from Player career to see the same result and minutes in both views.</p>
+            </div>
+          </details>
+        </div>
+      )}
+    </div>
+  );
+}
