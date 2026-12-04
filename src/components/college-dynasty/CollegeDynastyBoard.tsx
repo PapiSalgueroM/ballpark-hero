@@ -128,6 +128,8 @@ export interface CollegeSport<T extends CollegeTeam, S extends CollegeState<T>, 
   openOffseason: (st: S, rng: () => number) => string[];
   recruitClass: (rng: () => number) => Rc[];
   portalPool: (rng: () => number) => Rc[];
+  recruitBadge?: (recruit: Rc) => ReactNode;
+  rosterBadge?: (player: T['players'][number]) => ReactNode;
   payroll: (st: S) => number;
   signRecruit: (st: S, r: Rc, cls: 'FR' | 'SO', rng: () => number) => boolean;
   hireCoordinator: (st: S, id: string) => boolean;
@@ -986,6 +988,7 @@ export default function CollegeDynastyBoard<
                   <span className="min-w-0">
                     <span className={sk.rowName}>{'⭐'.repeat(r.stars)} {r.name}</span>
                     <span className="block text-[10px] text-muted-foreground">{r.pos} · scouted {r.grade} · asks {r.nilAsk} NIL</span>
+                    {sport.recruitBadge?.(r)}
                   </span>
                   <span className="ml-2 shrink-0 rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-bold text-primary-foreground">Sign</span>
                 </button>
@@ -1002,6 +1005,7 @@ export default function CollegeDynastyBoard<
                   <span className="min-w-0">
                     <span className={sk.rowName}>{w.portalName(r)}</span>
                     <span className="block text-[10px] text-muted-foreground">{w.portalDetail(r)}</span>
+                    {sport.recruitBadge?.(r)}
                   </span>
                   <span className="ml-2 shrink-0 rounded-full border border-gold px-2.5 py-0.5 text-[10px] font-bold text-gold">Sign</span>
                 </button>
@@ -1098,6 +1102,7 @@ export default function CollegeDynastyBoard<
                 <span className="min-w-0">
                   <span className="block truncate font-bold text-foreground">{p.name}</span>
                   <span className="block text-[10px] text-muted-foreground">{p.pos} · {p.cls} · {'⭐'.repeat(p.stars)}</span>
+                  {sport.rosterBadge?.(p)}
                 </span>
                 <b className="ml-2 shrink-0 text-primary">
                   {p.ovr}

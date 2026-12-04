@@ -894,6 +894,7 @@ export const COLLEGE_CONTENT: GameContentMap = {
         heading: "Recruiting each spring from two boards",
         items: [
           "Recruit each spring from a 14-player high school board and a 7-player portal, then run it back.",
+          "A prospect can have a specialty badge. It changes offense or defense when they make your eight-player rotation. Starters count more than the bench. The badge stays visible on the roster after signing.",
           "The same offseason screen holds your two assistant coaches, one for the offense and one for the defense. Each moves his end of the floor by up to 3 rating points either way: 70 is neutral, 95 is the full plus 3, 45 the full minus 3, and an empty chair is covered by a grad assistant who counts as a 50.",
           "In a game each side scores 1.5 more points for every point its offensive assistant's edge beats the other side's defensive assistant's.",
           "Keep your assistants, let one go and get his pay back, or shop three candidates per chair, one rated below your program's level, one around it and one above it. A hire costs the difference between his pay and the pay of the man he replaces, and is refused if the pot cannot cover it.",

@@ -4,6 +4,12 @@ Both college dynasties display seven career badges in the roster, recruiting off
 
 All 43 recruiting page and engine tests passed. The new cases prove that a five-star signing unlocks two badges once and carries them into the following season, and that a refused portal offer leaves the save intact. A valid portal signing survives reload and earns its badge.
 
+### December 4, 2026. College basketball player specialties
+
+The high school and portal boards show position-specific player traits and their offense or defense effects. The signed player's trait stays on the roster. The starting five contribute three quarters of the rotation's total effect, and the next three contribute the remaining quarter. New AI roster additions use the same traits. Old players keep the traits recorded in their saves.
+
+All 37 focused recruiting and trait tests passed, along with app TypeScript, the production build, and the 600-season CBB staff balance check. In production-build browser replays at 320, 390 and 1366 px, the portal charged exactly 28 NIL points for a center with Rim anchor. The signing added 0.42 team defense, held offense steady, and kept the trait through season rollover and reload. The paired engine test also held the other games in the round steady. The College Basketball Dynasty entry was the only sitemap date that changed.
+
 ### December 3, 2026. College recruiting budget filter
 
 College Football and College Basketball Dynasty can show only recruits within the current NIL budget. The filter works with the existing position and star filters across the high school board and transfer portal. Selecting a position also shows the best current roster rating for comparison. The boards update their counts and offers after a signing without changing the order or the saved class format.

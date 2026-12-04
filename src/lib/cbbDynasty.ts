@@ -1,4 +1,5 @@
 import { makeIdMinter, ensureLeagueEntityIds } from './entityIds';
+import { hashLabel } from './careerEngine';
 import {
   buildRivalries, enableProgramLayer, openProgramOffseason, recordProgramRound, rivalOf, seasonRivalries, sosTable,
   staffEdges, staffPayroll, strengthOfSchedule, windowFire, windowHire,
@@ -158,7 +159,43 @@ export const CBB_PROGRAM: ProgramSport = {
   chairName: { OC: 'offense', DC: 'defense' },
 };
 
-export interface CbbPlayer {
+const CBB_BADGES = {
+  'tempo-guard': { name: 'Pace setter', off: 2.6, def: 0 },
+  'backcourt-hawk': { name: 'Backcourt hawk', off: 0.5, def: 2.0 },
+  'corner-threat': { name: 'Corner threat', off: 3.2, def: -0.8 },
+  'screen-tracker': { name: 'Screen tracker', off: 0, def: 2.4 },
+  'lane-cutter': { name: 'Lane cutter', off: 2.1, def: 0.3 },
+  'wing-stopper': { name: 'Wing stopper', off: 0, def: 2.5 },
+  'pick-pop': { name: 'Pick-and-pop', off: 2.4, def: 0.4 },
+  'weakside-help': { name: 'Weak-side help', off: 0.3, def: 2.3 },
+  'post-hub': { name: 'Post hub', off: 1.8, def: 0.8 },
+  'rim-anchor': { name: 'Rim anchor', off: 0, def: 2.8 },
+} as const;
+type CbbBadge = keyof typeof CBB_BADGES;
+
+const POSITION_BADGES: Record<CbbPos, readonly CbbBadge[]> = {
+  PG: ['tempo-guard', 'backcourt-hawk'],
+  SG: ['corner-threat', 'screen-tracker'],
+  SF: ['lane-cutter', 'wing-stopper'],
+  PF: ['pick-pop', 'weakside-help'],
+  C: ['post-hub', 'rim-anchor'],
+};
+
+type CbbBadgeHolder = { pos: CbbPos; badge?: CbbBadge };
+
+export function cbbPlayerBadge({ pos, badge }: CbbBadgeHolder) {
+  return badge && POSITION_BADGES[pos]?.includes(badge) ? CBB_BADGES[badge] : undefined;
+}
+
+function withCbbBadge<P extends CbbBadgeHolder & { name: string }>(player: P, enabled: boolean, salt: string): P {
+  if (!enabled) return player;
+  // Independent of the simulation draws and of the storage ID assigned to this player.
+  const roll = hashLabel(`${salt}|${player.pos}|${player.name}`);
+  const options = POSITION_BADGES[player.pos];
+  return roll % 5 === 0 ? player : { ...player, badge: options[(roll >>> 12) % options.length] };
+}
+
+export interface CbbPlayer extends CbbBadgeHolder {
   id: string;
   name: string;
   pos: CbbPos;
@@ -248,8 +285,8 @@ function starsFor(prestige: number, rng: () => number): number {
   return roll > 91 ? 5 : roll > 68 ? 4 : roll > 32 ? 3 : 2;
 }
 
-export function initCbb(myTeam: string, rng: () => number = Math.random, opts: { depth?: boolean } = {}): CbbState {
-  const st = initCbbLegacy(myTeam, rng);
+export function initCbb(myTeam: string, rng: () => number = Math.random, opts: { depth?: boolean; badges?: boolean } = {}): CbbState {
+  const st = initCbbLegacy(myTeam, rng, opts.badges ?? false);
   /* Round 823: every draw the pre-823 start made is made first and in the
      same order, so a legacy start is the same league it always was. */
   if (opts.depth) cbbEnableDepth(st, rng);
@@ -280,15 +317,16 @@ export function ensureCbbFormat(st: CbbState): void {
   for (const t of Object.values(st.teams)) { t.confWins = 0; t.confLosses = 0; }
 }
 
-function initCbbLegacy(myTeam: string, rng: () => number): CbbState {
+function initCbbLegacy(myTeam: string, rng: () => number, badges: boolean): CbbState {
   const teams: Record<string, CbbTeam> = {};
   for (const s of CBB_SCHOOLS) {
-    const players: CbbPlayer[] = ROSTER_SHAPE.map(pos => {
+    const players: CbbPlayer[] = ROSTER_SHAPE.map((pos, index) => {
       const stars = starsFor(s.prestige, rng);
       const cls = CLASSES[Math.floor(rng() * 4)];
       const base = s.prestige - 13 + stars * 1.7 + (cls === 'FR' ? -1 : cls === 'SO' ? 0 : cls === 'JR' ? 1 : 2);
       const ovr = clampi(Math.round(base + rng() * 6 - 3), 55, 96);
-      return { id: fid(), name: cbbGenName(rng), pos, cls, ovr, pot: clampi(ovr + (4 - CLASSES.indexOf(cls)) * 2 + Math.floor(rng() * 6), ovr, 99), stars };
+      const player: CbbPlayer = { id: fid(), name: cbbGenName(rng), pos, cls, ovr, pot: clampi(ovr + (4 - CLASSES.indexOf(cls)) * 2 + Math.floor(rng() * 6), ovr, 99), stars };
+      return withCbbBadge(player, badges, `${s.id}|${index}`);
     });
     teams[s.id] = { id: s.id, players, wins: 0, losses: 0, confChamp: false };
   }
@@ -296,12 +334,19 @@ function initCbbLegacy(myTeam: string, rng: () => number): CbbState {
 }
 
 /** The rotation on its own: the top five carry three quarters of it. */
-function cbbRotation(t: CbbTeam): number {
+function cbbRotation(t: CbbTeam) {
   const sorted = [...t.players].sort((a, b) => b.ovr - a.ovr);
   const five = sorted.slice(0, 5);
   const bench = sorted.slice(5, 8);
   const avg = (xs: CbbPlayer[], f: number) => (xs.length ? xs.reduce((s, p) => s + p.ovr, 0) / xs.length : f);
-  return avg(five, 60) * 0.75 + avg(bench, 60) * 0.25;
+  const badgeEdge = (players: CbbPlayer[], side: 'off' | 'def') => players.reduce(
+    (sum, player) => sum + (cbbPlayerBadge(player)?.[side] ?? 0), 0,
+  ) / (players.length || 1);
+  return {
+    base: avg(five, 60) * 0.75 + avg(bench, 60) * 0.25,
+    off: badgeEdge(five, 'off') * 0.75 + badgeEdge(bench, 'off') * 0.25,
+    def: badgeEdge(five, 'def') * 0.75 + badgeEdge(bench, 'def') * 0.25,
+  };
 }
 
 export function cbbStrength(t: CbbTeam): number {
@@ -310,16 +355,17 @@ export function cbbStrength(t: CbbTeam): number {
      absent on a pre-823 save, which therefore rates exactly as it did. */
   const staff = t.staff ? staffEdges(t.staff) : null;
   const staffPart = staff ? (staff.off + staff.def) / 2 : 0;
-  return cbbRotation(t) + staffPart + (t.morale ?? 0);
+  const rotation = cbbRotation(t);
+  return rotation.base + staffPart + (rotation.off + rotation.def) / 2 + (t.morale ?? 0);
 }
 
 /** Round 823: each end of the floor. Everybody plays both ends, so both start
  *  from the rotation and each assistant moves his end by at most
  *  STAFF_UNIT_EDGE_MAX; the team (before morale) is the two ends averaged. */
 export function cbbUnits(t: CbbTeam): { off: number; def: number; offEdge: number; defEdge: number } {
-  const base = cbbRotation(t);
+  const rotation = cbbRotation(t);
   const e = staffEdges(t.staff);
-  return { off: base + e.off, def: base + e.def, offEdge: e.off, defEdge: e.def };
+  return { off: rotation.base + e.off + rotation.off, def: rotation.base + e.def + rotation.def, offEdge: e.off, defEdge: e.def };
 }
 
 export function cbbWinProb(a: CbbTeam, b: CbbTeam): number {
@@ -348,8 +394,10 @@ function hoopsScore(win: boolean, rng: () => number): number {
 function depthScores(home: CbbTeam, away: CbbTeam, homeWins: boolean, rng: () => number): [number, number] {
   const h = staffEdges(home.staff);
   const a = staffEdges(away.staff);
-  const hs = Math.max(0, Math.round(hoopsScore(homeWins, rng) + CBB_POINTS_PER_EDGE * (h.off - a.def)));
-  const as = Math.max(0, Math.round(hoopsScore(!homeWins, rng) + CBB_POINTS_PER_EDGE * (a.off - h.def)));
+  const hr = cbbRotation(home);
+  const ar = cbbRotation(away);
+  const hs = Math.max(0, Math.round(hoopsScore(homeWins, rng) + CBB_POINTS_PER_EDGE * (h.off + hr.off - a.def - ar.def)));
+  const as = Math.max(0, Math.round(hoopsScore(!homeWins, rng) + CBB_POINTS_PER_EDGE * (a.off + ar.off - h.def - hr.def)));
   const finish = 1 + Math.floor(rng() * 3);
   return homeWins ? [hs, Math.max(0, Math.min(as, hs - finish))] : [Math.max(0, Math.min(hs, as - finish)), as];
 }
@@ -591,38 +639,38 @@ export function poyRace(st: CbbState, rng: () => number): PoyFinalist[] {
 
 // ---- Recruiting ----
 
-export interface CbbRecruit { id: string; name: string; pos: CbbPos; stars: number; grade: number; trueOvr: number; nilAsk: number }
+export interface CbbRecruit extends CbbBadgeHolder { id: string; name: string; stars: number; grade: number; trueOvr: number; nilAsk: number }
 
 export function cbbNilFor(prestige: number, winsLastSeason: number): number {
   return Math.round(36 + (prestige - 72) * 2.2 + winsLastSeason * 1.6);
 }
 
-export function cbbRecruitClass(rng: () => number, size = 14): CbbRecruit[] {
+export function cbbRecruitClass(rng: () => number, size = 14, badges = false): CbbRecruit[] {
   const POS: CbbPos[] = ['PG', 'SG', 'SF', 'PF', 'C'];
   const out: CbbRecruit[] = [];
   for (let i = 0; i < size; i++) {
     const roll = rng() * 100;
     const stars = roll > 92 ? 5 : roll > 70 ? 4 : roll > 32 ? 3 : 2;
     const trueOvr = 56 + stars * 5 + Math.floor(rng() * 9);
-    out.push({
+    out.push(withCbbBadge({
       id: fid(), name: cbbGenName(rng), pos: POS[Math.floor(rng() * POS.length)],
       stars, grade: clampi(trueOvr + Math.floor(rng() * 9) - 4, 50, 94), trueOvr,
       nilAsk: stars * 8 + Math.floor(rng() * 7),
-    });
+    }, badges, `high-school|${i}`));
   }
   return out.sort((a, b) => b.stars - a.stars || b.grade - a.grade);
 }
 
-export function cbbPortalPool(rng: () => number, size = 7): CbbRecruit[] {
+export function cbbPortalPool(rng: () => number, size = 7, badges = false): CbbRecruit[] {
   const POS: CbbPos[] = ['PG', 'SG', 'SF', 'PF', 'C', 'SG', 'PF'];
   const out: CbbRecruit[] = [];
   for (let i = 0; i < size; i++) {
     const trueOvr = 72 + Math.floor(rng() * 15);
-    out.push({
+    out.push(withCbbBadge({
       id: fid(), name: cbbGenName(rng), pos: POS[i % POS.length],
       stars: trueOvr >= 83 ? 4 : 3, grade: trueOvr, trueOvr,
       nilAsk: Math.round((trueOvr - 64) * 1.3),
-    });
+    }, badges, `portal|${i}`));
   }
   return out.sort((a, b) => b.grade - a.grade);
 }
@@ -634,6 +682,7 @@ export function cbbSignRecruit(st: CbbState, r: CbbRecruit, cls: CbbClass, rng: 
     id: fid(), name: r.name, pos: r.pos, cls,
     ovr: r.trueOvr, pot: clampi(r.trueOvr + 5 + Math.floor(rng() * 9), r.trueOvr, 99),
     stars: r.stars,
+    ...(cbbPlayerBadge(r) ? { badge: r.badge } : {}),
   });
   return true;
 }
@@ -667,7 +716,7 @@ export function cbbPayroll(st: CbbState): number {
 }
 
 /** Offseason: one-and-dones leave, seniors graduate, classes advance, AI reloads. */
-export function cbbOffseason(st: CbbState, rng: () => number, inSeasonRatings = false): string[] {
+export function cbbOffseason(st: CbbState, rng: () => number, inSeasonRatings = false, badges = false): string[] {
   const notes: string[] = [];
   for (const t of Object.values(st.teams)) {
     const prestige = CBB_SCHOOL_MAP.get(t.id)!.prestige;
@@ -710,11 +759,12 @@ export function cbbOffseason(st: CbbState, rng: () => number, inSeasonRatings = 
     while (t.players.length < 8) {
       const stars = starsFor(prestige, rng);
       const ovr = clampi(prestige - 15 + stars * 1.7 + Math.floor(rng() * 5), 55, 92);
-      t.players.push({
+      const player: CbbPlayer = {
         id: fid(), name: cbbGenName(rng),
         pos: need.shift() ?? ROSTER_SHAPE[t.players.length % ROSTER_SHAPE.length],
         cls: 'FR', ovr, pot: clampi(ovr + 6 + Math.floor(rng() * 8), ovr, 99), stars,
-      });
+      };
+      t.players.push(withCbbBadge(player, badges, `${t.id}|${st.season + 1}|${t.players.length}`));
     }
     t.wins = 0; t.losses = 0; t.confChamp = false;
     /* Round 823: a new season's log, and rivalry night's morale is spent. */
