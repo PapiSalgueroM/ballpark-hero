@@ -61,7 +61,11 @@ export function useNbaSharedSeason() {
       const next = await commitNbaSharedSeason(world, change);
       setWorld(previous => newest(previous, next));
       setError(null);
-      if (next?.revision !== world?.revision) channel.current?.postMessage(next?.revision);
+      if (next && next.revision !== world?.revision && typeof BroadcastChannel !== 'undefined') {
+        const publisher = channel.current ?? new BroadcastChannel(CHANNEL);
+        publisher.postMessage(next.revision);
+        if (publisher !== channel.current) publisher.close();
+      }
     } catch (failure) {
       if (failure instanceof NbaSharedSeasonConflict) {
         const latest = await loadNbaSharedSeason().catch(() => world);

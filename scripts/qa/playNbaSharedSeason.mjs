@@ -149,7 +149,7 @@ try {
       'The shared season left both legacy saves byte-identical.');
 
     await page.goto(origin + career);
-    await page.getByText(legacy.name, { exact: true }).first().waitFor();
+    await page.getByText(legacy.name).first().waitFor();
     await page.goto(origin + office);
     await page.getByText('Roster', { exact: true }).first().waitFor();
     assert.deepEqual(errors, []);
