@@ -41,18 +41,20 @@ function playerLine(game: NbaSharedGame, playerId: string) {
 function BoxScore({ game, athleteId }: { game: NbaSharedGame; athleteId: string }) {
   return (
     <details className="mt-2 text-sm">
-      <summary className="flex min-h-11 cursor-pointer list-item items-center py-3 font-semibold text-primary">Full box score</summary>
+      <summary className="min-h-11 cursor-pointer py-3 font-semibold text-primary">Full box score</summary>
       <div className="grid gap-3 sm:grid-cols-2">
         {[game.box.away, game.box.home].map(side => (
           <table key={side.team} className="w-full table-fixed text-left text-xs tabular-nums">
             <caption className="py-2 text-left font-semibold">{teamName(side.team)}</caption>
             <thead className="border-b border-border text-muted-foreground">
               <tr>
-                <th scope="col" className="w-[43%]">Player</th>
+                <th scope="col" className="w-[36%]">Player</th>
                 <th scope="col" className="text-right">MIN</th>
                 <th scope="col" className="text-right">PTS</th>
                 <th scope="col" className="text-right">REB</th>
                 <th scope="col" className="text-right">AST</th>
+                <th scope="col" className="text-right">STL</th>
+                <th scope="col" className="text-right">BLK</th>
               </tr>
             </thead>
             <tbody>
@@ -63,6 +65,8 @@ function BoxScore({ game, athleteId }: { game: NbaSharedGame; athleteId: string 
                   <td className="text-right">{player.pts}</td>
                   <td className="text-right">{player.reb}</td>
                   <td className="text-right">{player.ast}</td>
+                  <td className="text-right">{player.stl}</td>
+                  <td className="text-right">{player.blk}</td>
                 </tr>
               ))}
             </tbody>
@@ -137,15 +141,15 @@ function SeasonRecap({ world }: { world: NbaSharedSeason }) {
       {world.champion && <p className="mt-1 font-display text-lg font-bold">Champions · {teamName(world.champion)}</p>}
       {awards && (
         <dl className="mt-2 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-          {[
+          {([
             ['MVP', awards.mvp],
             ['Rookie of the Year', awards.roy],
             ['Defensive Player of the Year', awards.dpoy],
             ['Sixth Man of the Year', awards.sixth],
-          ].map(([title, pick]) => (
-            <div key={String(title)}>
-              <dt className="text-xs text-muted-foreground">{String(title)}</dt>
-              <dd className="break-words">{typeof pick === 'object' && pick ? `${pick.name} (${pick.team})` : 'No qualified player'}</dd>
+          ] as const).map(([title, pick]) => (
+            <div key={title}>
+              <dt className="text-xs text-muted-foreground">{title}</dt>
+              <dd className="break-words">{pick ? `${pick.name} (${pick.team})` : 'No qualified player'}</dd>
             </div>
           ))}
         </dl>
@@ -282,27 +286,24 @@ function Rotation({ world, pending, onPick }: {
 function Trades({ world, pending, onOffer }: {
   world: NbaSharedSeason;
   pending: boolean;
-  onOffer: (partner: string, outgoing: string, incoming: string) => Promise<boolean>;
+  onOffer: (partner: string, outgoing: string, incoming: string) => Promise<void>;
 }) {
   const [partner, setPartner] = useState('');
   const [outgoing, setOutgoing] = useState('');
   const [incoming, setIncoming] = useState('');
-  const [declined, setDeclined] = useState(false);
+  const [receipt, setReceipt] = useState<{ incomingId: string; incomingName: string; outgoingName: string } | null>(null);
   const from = world.league.teams[world.team];
   const to = world.league.teams[partner];
   const tradeable = from.players.filter(player => player.id !== world.athleteId);
   const yourPick = tradeable.find(player => player.id === outgoing);
   const theirPick = to?.players.find(player => player.id === incoming);
+  const accepted = receipt && tradeable.some(player => player.id === receipt.incomingId);
 
   const offer = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!yourPick || !theirPick) return;
-    const accepted = await onOffer(partner, outgoing, incoming);
-    setDeclined(!accepted);
-    if (accepted) {
-      setOutgoing('');
-      setIncoming('');
-    }
+    if (!yourPick || !theirPick || pending) return;
+    setReceipt({ incomingId: incoming, incomingName: theirPick.name, outgoingName: yourPick.name });
+    await onOffer(partner, outgoing, incoming);
   };
 
   return (
@@ -312,7 +313,7 @@ function Trades({ world, pending, onOffer }: {
       <fieldset className="min-w-0 space-y-3" disabled={pending || world.phase !== 'regular'}>
         <label className="block text-sm font-semibold">
           Trade partner
-          <select className={`mt-1 ${fieldClass}`} value={partner} onChange={event => { setPartner(event.target.value); setIncoming(''); setDeclined(false); }}>
+          <select className={`mt-1 ${fieldClass}`} value={partner} onChange={event => { setPartner(event.target.value); setIncoming(''); setReceipt(null); }}>
             <option value="">Pick a team</option>
             {leagueClubs.filter(club => club.id !== world.team).map(club => <option key={club.id} value={club.id}>{teamName(club.id)}</option>)}
           </select>
@@ -320,14 +321,14 @@ function Trades({ world, pending, onOffer }: {
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="block min-w-0 text-sm font-semibold">
             Offer player
-            <select className={`mt-1 ${fieldClass}`} value={outgoing} onChange={event => { setOutgoing(event.target.value); setDeclined(false); }}>
+            <select className={`mt-1 ${fieldClass}`} value={yourPick?.id ?? ''} onChange={event => { setOutgoing(event.target.value); setReceipt(null); }}>
               <option value="">Pick a teammate</option>
               {tradeable.map(player => <option key={player.id} value={player.id}>{player.name} · {player.ovr} · ${player.salary.toFixed(1)}M</option>)}
             </select>
           </label>
           <label className="block min-w-0 text-sm font-semibold">
             Request player
-            <select className={`mt-1 ${fieldClass}`} value={incoming} disabled={!to} onChange={event => { setIncoming(event.target.value); setDeclined(false); }}>
+            <select className={`mt-1 ${fieldClass}`} value={theirPick?.id ?? ''} disabled={!to} onChange={event => { setIncoming(event.target.value); setReceipt(null); }}>
               <option value="">Pick a player</option>
               {to?.players.map(player => <option key={player.id} value={player.id}>{player.name} · {player.ovr} · ${player.salary.toFixed(1)}M</option>)}
             </select>
@@ -335,7 +336,10 @@ function Trades({ world, pending, onOffer }: {
         </div>
         <button type="submit" className={primaryButtonClass} disabled={!yourPick || !theirPick}>Offer trade</button>
       </fieldset>
-      {declined && <p role="status" className="text-sm">Trade did not go through. Check the player values and salary fit, then try another offer.</p>}
+      {receipt && !pending && <p role="status" className="text-sm">
+        {accepted ? `Trade complete. Acquired ${receipt.incomingName} for ${receipt.outgoingName}.`
+          : 'Trade did not go through. Check the player values and salary fit, then try another offer.'}
+      </p>}
     </form>
   );
 }
@@ -346,6 +350,7 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
   const [position, setPosition] = useState<NbaPos>('G');
   const [selectedTeam, setSelectedTeam] = useState('BOS');
   const [panel, setPanel] = useState<Panel>('home');
+  const panelLabelId = useId();
   const panelHeading = useRef<HTMLHeadingElement>(null);
   const previousPanel = useRef<Panel>('home');
   const panelButtons = useRef<Partial<Record<Panel, HTMLButtonElement | null>>>({});
@@ -369,7 +374,7 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
 
   const team = world?.league.teams[world.team];
   const athlete = team?.players.find(player => player.id === world?.athleteId);
-  const latest = world?.games.at(-1);
+  const latest = world?.games[world.games.length - 1];
   const played = team ? team.wins + team.losses : 0;
   const panels = [
     { id: 'schedule', label: 'Schedule and results', note: `${played} of ${REGULAR_GAMES} regular-season games played` },
@@ -391,6 +396,15 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
     : '';
   const perform = (change: (current: NbaSharedSeason) => NbaSharedSeason) =>
     commit(current => current ? change(current) : current);
+  const help = (
+    <details className="rounded-xl border border-border px-3">
+      <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary">How to play</summary>
+      <div className="space-y-2 pb-3 text-sm text-muted-foreground">
+        <p>Play two games per round through an {REGULAR_GAMES}-game season, then settle the play-in and playoffs. Train in Player career and set rotations or trade in Front office.</p>
+        <p>For example, move your player to the bench in Front office. Switch to Player career and play a round. Both views show the same score and the minutes your player played.</p>
+      </div>
+    </details>
+  );
 
   return (
     <div className="space-y-3" data-nba-shared-season>
@@ -408,15 +422,7 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
         {pending ? world ? 'Saving season…' : 'Opening shared season…' : ''}
       </p>
 
-      {!world && (
-        <details className="rounded-xl border border-border px-3">
-          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary">How to play</summary>
-          <div className="space-y-2 pb-3 text-sm text-muted-foreground">
-            <p>Create a fictional player and pick a team. Play two games per round through an {REGULAR_GAMES}-game season, then settle the play-in and playoffs.</p>
-            <p>For example, move your player to the bench in Front office. Switch to Player career and play a round. Both views show the same score and the minutes your player actually played.</p>
-          </div>
-        </details>
-      )}
+      {!world && help}
 
       {!world && !pending && !error && (
         <form className={`space-y-3 ${cardClass}`} onSubmit={start}>
@@ -497,21 +503,15 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
           <div className="grid grid-cols-2 gap-2">
             {panels.map(item => (
               <button key={item.id} ref={element => { panelButtons.current[item.id] = element; }}
-                type="button" onClick={() => setPanel(item.id)}
+                type="button" aria-label={item.label} aria-describedby={`${panelLabelId}-${item.id}`} onClick={() => setPanel(item.id)}
                 className={`${cardClass} text-left text-sm font-semibold hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}>
                 <span className="block">{item.label}</span>
-                <span className="mt-1 block text-xs font-normal text-muted-foreground">{item.note}</span>
+                <span id={`${panelLabelId}-${item.id}`} className="mt-1 block text-xs font-normal text-muted-foreground">{item.note}</span>
               </button>
             ))}
           </div>
           <SeasonLine world={world} />
-          <details className="rounded-xl border border-border px-3">
-            <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary">How to play</summary>
-            <div className="space-y-2 pb-3 text-sm text-muted-foreground">
-              <p>Each round plays two regular-season games. Front office controls rotation and trades. Player career controls training.</p>
-              <p>For example, switch a starter with a bench player in Front office. Then play a round from Player career to see the same result and minutes in both views.</p>
-            </div>
-          </details>
+          {help}
         </div>
       )}
     </div>
