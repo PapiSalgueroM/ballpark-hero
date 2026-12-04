@@ -340,7 +340,7 @@
         "The rivalry winner carries 0.5 to 1.5 points of extra strength into the title games and the Playoff, the loser drops the same, and a margin of 21 or more swings the full 1.5.",
         "Finish top two in your conference to reach its title game; win it for an automatic Playoff bid.",
         "The conference table goes by conference winning percentage, not raw wins, because not everyone plays the same number of league games: a program whose rival is in another conference spends week 12 outside the league.",
-        "Survive the 12-team bracket, single elimination from the first round to the national championship.",
+        "The bracket is single elimination. For example, in the expanded field the No. 1 seed skips the first round and hosts the winner of No. 16 versus No. 17.",
         "Spend NIL points across an 18-player high school board and an 8-player portal, then start the next season.",
         "The same offseason screen holds your two coordinators, one for the offense and one for the defense. Each moves his side of the ball by up to 3 rating points either way: 70 is neutral, 95 is the full plus 3, 45 the full minus 3, and an empty chair is called by a grad assistant who counts as a 50.",
         "In a game each side scores 1.5 more points for every point its offensive coordinator's edge beats the other side's defensive coordinator's.",
@@ -348,7 +348,8 @@
         "A coordinator rated 85 or better can be hired away as a head coach after any season, and his chair stays empty until you fill it."
       ],
       "rules": [
-        "The Playoff field is 12: the 4 conference champions, the best ranked Group of Five school, Notre Dame if it ranks in the top 12, and at-larges to fill it, seeded by ranking, byes for the top four.",
+        "In 2026 the field has 12 teams and four byes. The four conference champions and the highest-ranked Group of Five school qualify automatically, as does Notre Dame if ranked in the top 12. At-large teams fill the rest of the field.",
+        "From 2027 the game uses the 24-team bracket with five automatic spots and 19 at-large spots. The top eight get a first-round bye. The higher seed hosts round one and round two, with neutral sites from the quarterfinals onward.",
         "Notre Dame plays as an independent, the way it really does, so it has no conference title game; here it meets five ACC teams a season, the average its real ACC deal sets. The four Group of Five schools are not one conference, so they play no title game either.",
         "On the same record the better resume ranks higher: strength of schedule, the average strength of every opponent actually played, title game included, plus the team's own strength. The at-large spots and the seeds come off that ranking, and the Schedule tab shows your number and where it ranks.",
         "High school grades carry scouting error of up to 4 points either way. Portal transfers show true ratings and arrive as sophomores.",

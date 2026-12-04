@@ -10,6 +10,18 @@ The high school and portal boards show position-specific player traits and their
 
 All 37 focused recruiting and trait tests passed, along with app TypeScript, the production build, and the 600-season CBB staff balance check. In production-build browser replays at 320, 390 and 1366 px, the portal charged exactly 28 NIL points for a center with Rim anchor. The signing added 0.42 team defense, held offense steady, and kept the trait through season rollover and reload. The paired engine test also held the other games in the round steady. The College Basketball Dynasty entry was the only sitemap date that changed.
 
+### December 4, 2026. College Football Dynasty playoffs
+
+College Football Dynasty uses a 12-team national playoff in 2026 and expands to 24 teams from 2027. The top eight seeds receive a first-round bye. The first two rounds use campus sites, and the quarterfinals onward use neutral sites. The 2027 bracket follows the official seed paths for all 23 games. [2026 playoff format](https://collegefootballplayoff.com/sports/2024/5/29/12-team-format) [Expanded playoff format](https://collegefootballplayoff.com/sports/2026/11/9/24-team-format)
+
+The application type check, both production builds and all 48 focused tests passed. The final bundle showed the correct playoff size at phone and desktop widths for both seasons, reopened the save with the original bytes, and let recruiting open. The game guide and search description now give both season formats. Only the College Football Dynasty sitemap entry received a new lastmod date. Seventeen of 18 scoped site and game checks passed. The guide-heading check reported the same 12 existing findings on the baseline and candidate.
+
+### December 3, 2026. AFL offseason Trade Finder
+
+Aussie Rules Manager lists the legal senior players available for the club's first draft pick during Summer. Filter by role and club, compare the player's skill and age, and take one deal or keep the pick for a rookie. Sellers still keep enough players at each role, the receiving club can still complete a legal draft, and the old default offer is listed first.
+
+All 50 focused engine, board and save tests passed. The negative control that limited acceptance to the old first offer failed the alternate-deal test as intended. On the production build at 320, 390 and 1366 px, a finished-season save surfaced 185 legal deals. Filtering returned the two exact matches and accepting a non-default player transferred the real pick, advanced to the draft and restored the trade after reload. Only the AFL route's sitemap date changed.
+
 ### December 3, 2026. College recruiting budget filter
 
 College Football and College Basketball Dynasty can show only recruits within the current NIL budget. The filter works with the existing position and star filters across the high school board and transfer portal. Selecting a position also shows the best current roster rating for comparison. The boards update their counts and offers after a signing without changing the order or the saved class format.

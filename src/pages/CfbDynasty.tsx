@@ -10,7 +10,7 @@ const CfbDynasty = () => {
     <>
       <PageSeo
         title="CFB Dynasty - College Football Program Sim | DoUKnowBall"
-        description="Run a real college program: NIL recruiting with scouting error, the transfer portal, conference title races, the 12-team Playoff, Heisman winners and dynasty tracking across unlimited seasons."
+        description="Run a real college program with NIL recruiting, the transfer portal, conference title races, Heisman winners and a Playoff that expands from 12 to 24 teams in 2027."
         path="/cfb-dynasty"
       />
       <div className="min-h-screen bg-background text-foreground">
@@ -27,14 +27,14 @@ const CfbDynasty = () => {
           <GameSeoContent
           pageHasOwnH1
             title="CFB Dynasty: the College Program Sim"
-            description="Take over one of 44 real programs in the post-realignment landscape: the loaded SEC and Big Ten, the ACC and Big 12 cores, and a Group of Five path for giant killers. Every player is a generated recruit with a class year, so rosters actually churn: freshmen develop, seniors graduate, elite juniors declare early, and the transfer portal giveth and taketh. Recruit with an NIL budget that grows with prestige and winning, sweat scouting error on high school grades, chase conference championships, and fight through the real 12-team College Football Playoff with byes for the top four seeds. Win Heismans, stack natties, build the dynasty."
+            description="Take over one of 44 real programs across the SEC, Big Ten, ACC, Big 12 and beyond. Every player is a generated recruit with a class year. Freshmen develop, seniors graduate, elite juniors declare early, and the transfer portal gives you another way to reload. Manage an NIL budget, chase conference championships and play a 12-team national bracket in 2026 before the field expands to 24 in 2027."
             howToPlay={[
               'Pick a real program; its prestige sets your talent pipeline and NIL power.',
               'Play the 12-week season: four non-conference games, then the conference race.',
               'Check the results or Roster after weeks 3, 6, 9 and 12. Player ratings can rise with development or fall if form dips, and the new ratings carry into the next game.',
               'Use Played week to reopen a score and any recorded rating changes from this regular season.',
               'Finish top two in the conference to reach the title game and lock a Playoff bid.',
-              'Survive the 12-team bracket: first round on campus, quarters, semis, the natty.',
+              'Play for a national title. The starting season has 12 teams and four byes. From 2027 the field has 24 teams and eight byes.',
               'Recruit every offseason: high school stars carry scouting error, portal players do not.',
             ]}
             examples={[

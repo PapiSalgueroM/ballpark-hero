@@ -442,8 +442,8 @@ export function cfbUnits(t: CfbTeam): { off: number; def: number; offEdge: numbe
   };
 }
 
-export function cfbWinProb(a: CfbTeam, b: CfbTeam): number {
-  const gap = cfbStrength(a) - cfbStrength(b);
+export function cfbWinProb(a: CfbTeam, b: CfbTeam, homeEdge = 0): number {
+  const gap = cfbStrength(a) - cfbStrength(b) + homeEdge;
   return 1 / (1 + Math.pow(10, -gap / 9)); // college blowout variance: steeper than pro
 }
 
@@ -489,10 +489,10 @@ function resolveScores(st: CfbState, home: CfbTeam, away: CfbTeam, homeWins: boo
   return homeWins ? [hs, Math.max(0, Math.min(as, hs - 3))] : [Math.max(0, Math.min(hs, as - 3)), as];
 }
 
-function playCfbGame(st: CfbState, homeId: string, awayId: string, rng: () => number): { hs: number; as: number; winner: string } {
+function playCfbGame(st: CfbState, homeId: string, awayId: string, rng: () => number, homeEdge = 0): { hs: number; as: number; winner: string } {
   const home = st.teams[homeId];
   const away = st.teams[awayId];
-  const homeWins = rng() < cfbWinProb(home, away);
+  const homeWins = rng() < cfbWinProb(home, away, homeEdge);
   const [hs, as] = resolveScores(st, home, away, homeWins, rng);
   return { hs, as, winner: homeWins ? homeId : awayId };
 }
@@ -600,14 +600,19 @@ export function confStandings(st: CfbState, conf: string): CfbTeam[] {
   return teams.sort((a, b) => pct(b) - pct(a) || b.confWins - a.confWins || a.confLosses - b.confLosses || b.wins - a.wins || cfbStrength(b) - cfbStrength(a));
 }
 
-export interface CfbPlayoffGame { name: string; home: string; away: string; hs: number; as: number; winner: string }
+export interface CfbPlayoffGame {
+  name: string; home: string; away: string; hs: number; as: number; winner: string;
+  venue?: 'campus' | 'neutral';
+}
 
-/** Conference title games, then the real 12-team CFP (5 champs + 7 at-large, straight seeding, byes for 1-4).
- *  Round 1554, under the real format: four title games (no Group of Five
- *  one, no Notre Dame in the ACC's), the four champions plus the best ranked
- *  Group of Five school plus Notre Dame if it ranks in the top 12, at-larges
- *  to twelve. `fifth` is the Group of Five school that took its spot. */
+export function cfbPlayoffSize(st: Pick<CfbState, 'format' | 'season'>): 12 | 24 {
+  return st.format && st.season >= 2027 ? 24 : 12;
+}
+
+/** Four league winners and the top Group of Five team qualify in the modern format.
+ *  Notre Dame's top-12 guarantee applies through 2026. The expanded field uses 19 at-large bids. */
 export function runCfbPostseason(st: CfbState, rng: () => number): { ccgs: CfbPlayoffGame[]; bracket: CfbPlayoffGame[]; champion: string; field: string[]; fifth?: string } {
+  const size = cfbPlayoffSize(st);
   const ccgs: CfbPlayoffGame[] = [];
   const champs: string[] = [];
   for (const conf of st.format ? CFB_LEAGUES : LEGACY_CONFS) {
@@ -627,13 +632,29 @@ export function runCfbPostseason(st: CfbState, rng: () => number): { ccgs: CfbPl
   if (st.format) {
     fifth = ranked.find(id => CFB_SCHOOL_MAP.get(id)!.conf === 'G5');
     if (fifth && !champs.includes(fifth)) champs.push(fifth);
-    for (const id of ranked.slice(0, CFB_INDEPENDENT_CUT)) {
-      if (CFB_SCHOOL_MAP.get(id)!.conf === 'IND' && !champs.includes(id)) champs.push(id);
+    if (size === 12) {
+      for (const id of ranked.slice(0, CFB_INDEPENDENT_CUT)) {
+        if (CFB_SCHOOL_MAP.get(id)!.conf === 'IND' && !champs.includes(id)) champs.push(id);
+      }
     }
   }
   const champSet = new Set(champs);
-  const atLarge = ranked.filter(id => !champSet.has(id)).slice(0, 12 - champs.length);
-  const field = ranked.filter(id => champSet.has(id) || atLarge.includes(id)).slice(0, 12);
+  const atLarge = ranked.filter(id => !champSet.has(id)).slice(0, size - champs.length);
+  const field = ranked.filter(id => champSet.has(id) || atLarge.includes(id)).slice(0, size);
+
+  if (size === 24) {
+    const bracket: CfbPlayoffGame[] = [];
+    const firstRound = [16, 9, 12, 13, 11, 14, 10, 15].map(host =>
+      playPair('CFP First Round', field[host - 1], field[32 - host], st, rng, bracket, 'campus'));
+    const secondRound = [1, 8, 5, 4, 6, 3, 7, 2].map((host, index) =>
+      playPair('CFP Second Round', field[host - 1], firstRound[index], st, rng, bracket, 'campus'));
+    const quarters = [0, 2, 4, 6].map(index =>
+      playPair('CFP Quarterfinal', secondRound[index], secondRound[index + 1], st, rng, bracket, 'neutral'));
+    const semis = [0, 2].map(index =>
+      playPair('CFP Semifinal', quarters[index], quarters[index + 1], st, rng, bracket, 'neutral'));
+    const champion = playPair('National Championship', semis[0], semis[1], st, rng, bracket, 'neutral');
+    return { ccgs, bracket, champion, field, fifth };
+  }
   const seed = (i: number) => st.teams[field[i]];
 
   const bracket: CfbPlayoffGame[] = [];
@@ -664,9 +685,9 @@ export function runCfbPostseason(st: CfbState, rng: () => number): { ccgs: CfbPl
   return fifth ? { ccgs, bracket, champion, field, fifth } : { ccgs, bracket, champion, field };
 }
 
-function playPair(name: string, aId: string, bId: string, st: CfbState, rng: () => number, out: CfbPlayoffGame[]): string {
-  const { hs, as: as2, winner } = playCfbGame(st, aId, bId, rng);
-  out.push({ name, home: aId, away: bId, hs, as: as2, winner });
+function playPair(name: string, aId: string, bId: string, st: CfbState, rng: () => number, out: CfbPlayoffGame[], venue?: CfbPlayoffGame['venue']): string {
+  const { hs, as: as2, winner } = playCfbGame(st, aId, bId, rng, venue === 'campus' ? 1 : 0);
+  out.push({ name, home: aId, away: bId, hs, as: as2, winner, ...(venue ? { venue } : {}) });
   return winner;
 }
 
