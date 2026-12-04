@@ -54,7 +54,8 @@ try {
   for (const width of [320, 1366]) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
     await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
-    await context.addInitScript(({ key, data }) => {
+    await context.addInitScript(({ key, data, siteOrigin }) => {
+      if (window.top !== window || location.origin !== siteOrigin) return;
       localStorage.setItem('cookie-consent', 'essential');
       if (!localStorage.getItem(key)) localStorage.setItem(key, data);
       // Force the competing tab to keep its observed revision until it tries to write.
@@ -67,7 +68,7 @@ try {
         }
         return random(value);
       };
-    }, { key: careerKey, data: JSON.stringify({ c: legacy, phase: 'season', teamQuality: 70 }) });
+    }, { key: careerKey, data: JSON.stringify({ c: legacy, phase: 'season', teamQuality: 70 }), siteOrigin: origin });
     const errors = [];
     context.on('page', page => page.on('pageerror', error => errors.push(error.message)));
     const page = await context.newPage();
