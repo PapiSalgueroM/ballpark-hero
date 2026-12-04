@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FO_TEAMS } from './frontOfficePlayers';
-import { NFL_2027_FIXED_TRANSFERS, NFL_2027_LINKED_FIRST_ROUND, NFL_2027_PENDING_PICKS } from './nfl2027PickOwnership';
+import { NFL_2027_FIXED_TRANSFERS, NFL_2027_LINKED_PICKS, NFL_2027_PENDING_PICKS } from './nfl2027PickOwnership';
 
 describe('2027 NFL opening draft rights', () => {
   const teams = FO_TEAMS.map(team => team.abbr);
@@ -15,7 +15,9 @@ describe('2027 NFL opening draft rights', () => {
     const updatedSlots = [
       ...NFL_2027_FIXED_TRANSFERS.map(([round, origin]) => `${round}:${origin}`),
       ...NFL_2027_PENDING_PICKS.map(([round, origin]) => `${round}:${origin}`),
-      ...NFL_2027_LINKED_FIRST_ROUND.originalTeams.map(origin => `1:${origin}`),
+      ...NFL_2027_LINKED_PICKS.flatMap(({ round, originalTeams }) =>
+        originalTeams.map(origin => `${round}:${origin}`),
+      ),
     ];
     expect(regularSlots.size).toBe(224);
     expect(new Set(updatedSlots).size).toBe(updatedSlots.length);
@@ -25,6 +27,9 @@ describe('2027 NFL opening draft rights', () => {
     )).toBe(true);
     expect(NFL_2027_PENDING_PICKS.every(([, , reason, fallback]) =>
       reason && (!fallback || teams.includes(fallback)),
+    )).toBe(true);
+    expect(NFL_2027_LINKED_PICKS.every(({ earlierOwner, laterOwner }) =>
+      teams.includes(earlierOwner) && teams.includes(laterOwner),
     )).toBe(true);
   });
 
@@ -43,12 +48,12 @@ describe('2027 NFL opening draft rights', () => {
     ]);
   });
 
-  it('preserves the early first-round right and representative multi-trade chains', () => {
-    expect(NFL_2027_LINKED_FIRST_ROUND).toEqual({
-      originalTeams: ['DAL', 'GB'],
-      earlierOwner: 'NYJ',
-      laterOwner: 'DAL',
-    });
+  it('preserves linked rights and representative multi-trade chains', () => {
+    expect(NFL_2027_LINKED_PICKS).toEqual([
+      { round: 1, originalTeams: ['DAL', 'GB'], earlierOwner: 'NYJ', laterOwner: 'DAL' },
+      { round: 5, originalTeams: ['CHI', 'NE'], earlierOwner: 'PHI', laterOwner: 'NE' },
+      { round: 6, originalTeams: ['GB', 'PHI'], earlierOwner: 'NYJ', laterOwner: 'GB' },
+    ]);
     expect(fixedOwners.get('1:IND')).toBe('NYJ');
     expect(fixedOwners.get('6:SF')).toBe('NYJ');
     expect(fixedOwners.get('7:BAL')).toBe('CAR');

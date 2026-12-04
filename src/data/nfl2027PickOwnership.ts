@@ -29,11 +29,9 @@ export const NFL_2027_FIXED_TRANSFERS = [
   [5, "ATL", "CHI"],
   [5, "BAL", "PHI"],
   [5, "CAR", "MIN"],
-  [5, "CHI", "NE"],
   [5, "DAL", "PIT"],
   [5, "HOU", "CLE"],
   [5, "KC", "IND"],
-  [5, "NE", "PHI"],
   [5, "NYG", "MIN"],
   [5, "PIT", "MIA"],
   [5, "TEN", "BUF"],
@@ -71,12 +69,16 @@ export const NFL_2027_LINKED_FIRST_ROUND = {
   laterOwner: "DAL",
 } as const;
 
+export const NFL_2027_LINKED_PICKS = [
+  { round: 1, ...NFL_2027_LINKED_FIRST_ROUND },
+  { round: 5, originalTeams: ["CHI", "NE"], earlierOwner: "PHI", laterOwner: "NE" },
+  { round: 6, originalTeams: ["GB", "PHI"], earlierOwner: "NYJ", laterOwner: "GB" },
+] as const;
+
 // [round, original club, reason, last documented holder when it differs from the origin].
 // The last documented holder is a simulation fallback, and these rights stay provisional.
 export const NFL_2027_PENDING_PICKS = [
-  [6, "GB", "Return to Green Bay was conditional in the Wicks trade.", "PHI"],
   [6, "KC", "Raiders rights depend on the earlier Nnadi trade condition.", undefined],
-  [6, "PHI", "The Jets' claim depends on the Eagles and Packers sixths.", undefined],
   [7, "ATL", "Seattle's claim depends on the Jerrell trade condition.", undefined],
   [7, "DAL", "Philadelphia sent Baltimore an unidentified seventh.", "PHI"],
   [7, "KC", "The original seventh in the Morris trade is unconfirmed.", "SF"],
