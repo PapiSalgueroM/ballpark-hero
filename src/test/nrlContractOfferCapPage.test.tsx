@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   createNrlCareer, nrlAcademyReports, nrlCareerCap, nrlCareerMarket, nrlContractCounteroffer, nrlContractOffer, nrlRenewalHoldOptions,
-  readNrlCareerSave, reduceNrlCareer, type NrlCareerState,
+  nrlContractSwapOptions, nrlContractSwapPlayers, readNrlCareerSave, reduceNrlCareer, type NrlCareerState,
 } from '@/lib/nrlCareer';
 import { NRL_SAVE_KEY } from '@/lib/nrlManager';
 import { fenceKeyOf, saveFence } from '@/lib/saveFence';
@@ -54,6 +54,56 @@ afterEach(() => {
   cleanup();
   saveFence.release(NRL_SAVE_KEY);
   localStorage.clear();
+});
+
+it('filters later contracts by position and cap room, then saves and restores the chosen swap', () => {
+  let initial = createNrlCareer('storm', 4, 2026);
+  while (initial.season.phase !== 'complete') initial = reduceNrlCareer(initial, { type: 'advance' });
+  const capRoom = nrlCareerCap(initial, 2027).available;
+  const candidate = nrlContractSwapPlayers(initial).map(outgoing => {
+    const offers = nrlContractSwapOptions(initial, outgoing.id);
+    const fit = offers.find(offer => offer.capRoom >= capRoom && offers.some(other =>
+      other.incoming.role === offer.incoming.role && other.capRoom < capRoom));
+    return { outgoing, offers, fit };
+  }).find(({ fit, offers }) => fit && offers.some(offer => offer.incoming.role !== fit.incoming.role));
+  expect(candidate?.fit).toBeDefined();
+  const { outgoing, offers, fit } = candidate!;
+  const chosen = fit!;
+  const view = open(initial);
+  const summary = screen.getByText('Trade Finder', { exact: true });
+  fireEvent.click(summary);
+  const panel = within(summary.closest('details')!);
+  fireEvent.change(panel.getByLabelText('Your player to swap'), { target: { value: outgoing.id } });
+  const incoming = () => panel.getByLabelText('Rival player to receive') as HTMLSelectElement;
+  const optionIds = () => Array.from(incoming().options).map(option => option.value).filter(Boolean).sort();
+  const selectOffer = () => fireEvent.change(incoming(), { target: { value: chosen.incoming.id } });
+  const confirm = { name: 'Confirm contract swap' };
+  expect(optionIds()).toEqual(offers.map(offer => offer.incoming.id).sort());
+
+  selectOffer();
+  expect(panel.getByRole('button', confirm)).toBeEnabled();
+  fireEvent.change(panel.getByLabelText('Incoming position'), { target: { value: chosen.incoming.role } });
+  expect(panel.queryByRole('button', confirm)).toBeNull();
+  const sameRole = offers.filter(offer => offer.incoming.role === chosen.incoming.role);
+  expect(optionIds()).toEqual(sameRole.map(offer => offer.incoming.id).sort());
+  selectOffer();
+  fireEvent.click(panel.getByLabelText('Keep cap room'));
+  expect(panel.queryByRole('button', confirm)).toBeNull();
+  expect(optionIds()).toEqual(sameRole.filter(offer => offer.capRoom >= capRoom).map(offer => offer.incoming.id).sort());
+  expect(raw()).toBe(JSON.stringify(initial));
+
+  selectOffer();
+  fireEvent.click(panel.getByRole('button', confirm));
+  const savedBytes = raw();
+  expect(localStorage.getItem(fence)).toBe('5');
+  view.unmount();
+  show();
+  openContracts();
+  expect(raw()).toBe(savedBytes);
+  const saved = readNrlCareerSave(raw())!;
+  expect(saved.players.find(player => player.id === chosen.incoming.id)?.futureContract).toEqual(chosen.toOwnClub);
+  expect(saved.players.find(player => player.id === outgoing.id)?.futureContract).toEqual(chosen.toRivalClub);
+  expect(nrlCareerCap(saved, 2027).available).toBe(chosen.capRoom);
 });
 
 it('previews the entered salary and term then agrees exactly those seasons and cap amounts', () => {
