@@ -1,3 +1,9 @@
+### December 4, 2026. College Football Dynasty playoffs
+
+College Football Dynasty uses a 12-team national playoff in 2026 and expands to 24 teams from 2027. The top eight seeds receive a first-round bye. The first two rounds use campus sites, and the quarterfinals onward use neutral sites. The 2027 bracket follows the official seed paths for all 23 games. [2026 playoff format](https://collegefootballplayoff.com/sports/2024/5/29/12-team-format) [Expanded playoff format](https://collegefootballplayoff.com/sports/2026/11/9/24-team-format)
+
+Both production builds and all 48 focused tests passed. The final bundle showed the correct playoff size at phone and desktop widths for both seasons, reopened the save with the original bytes, and let recruiting open. The game guide and search description now give both season formats. Only the College Football Dynasty sitemap entry received a new lastmod date. Seventeen of 18 scoped site and game checks passed. The guide-heading check reported the same 12 existing findings on the baseline and candidate.
+
 ### December 3, 2026. College recruiting budget filter
 
 College Football and College Basketball Dynasty can show only recruits within the current NIL budget. The filter works with the existing position and star filters across the high school board and transfer portal. Selecting a position also shows the best current roster rating for comparison. The boards update their counts and offers after a signing without changing the order or the saved class format.
