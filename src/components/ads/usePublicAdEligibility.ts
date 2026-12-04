@@ -4,7 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { canRequestGoogleAds, CONSENT_CHANGED_EVENT, CONSENT_EFFECTIVE_CHANGED_EVENT } from '@/lib/consentPreferences';
 import { normalizeRoutePath } from '@/lib/routePath';
 import { CLUB_MANAGER_ACTIVE_RESUME_QUERY } from '@/lib/clubManagerSaveKeys';
-import { AD_BLOCKING_MODAL, AD_SCREEN_MARKERS, FOOTER_AD_REQUESTED, hasBlockingAdModal, isPublicAdAddress, isPublicAdContent, isPublicAdDocument } from './publicAdEligibility';
+import { AD_BLOCKING_MODAL, AD_SCREEN_MARKERS, FOOTER_AD_REQUESTED, hasBlockingAdModal, isPublicAdAddress, isPublicAdDocument } from './publicAdEligibility';
 
 export function usePublicAdEligibility(mediaQuery: string, onPublicVisit?: () => void): boolean {
   const { pathname, search, hash } = useLocation();
@@ -40,7 +40,7 @@ export function usePublicAdEligibility(mediaQuery: string, onPublicVisit?: () =>
       const modal = hasModalNodes && hasBlockingAdModal();
       if ((modal && visit.current.issuedFooter) ||
           (visit.current.hadHomeSlot && document.querySelector('[data-home-search-active]'))) visit.current.retired = true;
-      if (onPublicVisit && !visit.current.retired && isPublicAdContent()) onPublicVisit();
+      if (onPublicVisit && !visit.current.retired) onPublicVisit();
       const allowed = !modal && !visit.current.retired && advertising && isPublicAdDocument();
       setAllowedAddress(allowed && media.matches ? address : null);
     };

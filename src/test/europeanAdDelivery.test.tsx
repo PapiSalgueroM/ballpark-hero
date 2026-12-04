@@ -35,7 +35,7 @@ afterEach(() => {
 it('allows a delayed recovery message after publisher failure only on approved public content', async () => {
   await visit('US');
   const provider = Reflect.get(window, 'googlefc');
-  provider.MessageTypeEnum = { AD_BLOCKING: 4 };
+  provider.MessageTypeEnum = { AD_BLOCKING: 'ad_blocking' };
   const decide = () => {
     const proceed = vi.fn();
     provider.controlledMessagingFunction({ proceed });
@@ -51,7 +51,7 @@ it('allows a delayed recovery message after publisher failure only on approved p
   expect(publisher()).toBeNull();
   const canonical = document.querySelector('link[rel=canonical]')!;
   for (const [path, expected] of [
-    ['/about', [true]], ['/missing-xi', [false, [4]]], ['/privacy', [false]], ['/about?slot=1', [false]],
+    ['/about', [true]], ['/missing-xi', [false, ['ad_blocking']]], ['/privacy', [false]], ['/about?slot=1', [false]],
   ] as const) {
     history.replaceState({}, '', path);
     canonical.setAttribute('href', 'https://douknowball.com' + location.pathname);
@@ -160,10 +160,10 @@ it.each(['DE', 'GB', 'CH'])('holds manual and automatic ads in %s through readin
   expect(document.querySelector('iframe[name="googlefcPresent"]')).not.toBeNull();
   expect(publisher()).toBeNull();
   const provider = Reflect.get(window, 'googlefc');
-  provider.MessageTypeEnum = { AD_BLOCKING: 4 };
+  provider.MessageTypeEnum = { AD_BLOCKING: 'ad_blocking' };
   const proceed = vi.fn();
   provider.controlledMessagingFunction({ proceed });
-  expect(proceed).toHaveBeenCalledWith(false, [4]);
+  expect(proceed).toHaveBeenCalledWith(false, ['ad_blocking']);
   vi.stubGlobal('__tcfapi', api);
   act(() => provider.callbackQueue[0].CONSENT_API_READY());
   expect(api).toHaveBeenCalledWith('addEventListener', 2, expect.any(Function));
@@ -184,6 +184,57 @@ it.each(['DE', 'GB', 'CH'])('holds manual and automatic ads in %s through readin
   expect(consent.canRequestGoogleAds()).toBe(false); expect(publisher()).toBeNull();
   expect(document.querySelector('[data-dukb-manual-ad]')).toBeNull();
   expect(Reflect.get(window, 'adsbygoogle').pauseAdRequests).toBe(1);
+});
+
+it('starts the certified message on a direct Soccer Career visit before the ad surface is ready', async () => {
+  history.replaceState({}, '', '/soccer-career/?utm_source=search');
+  publicAdCanonical('/soccer-career');
+  const placeholder = vi.fn();
+  vi.stubGlobal('__tcfapi', placeholder);
+  const consent = await visit('DE');
+  expect(messaging()).toBeNull();
+  expect(publisher()).toBeNull();
+
+  await act(async () => {
+    document.body.insertAdjacentHTML('beforeend', '<span data-soccer-admitted></span>');
+  });
+  expect(messaging()).not.toBeNull();
+  expect(publisher()).toBeNull();
+  expect(placeholder).not.toHaveBeenCalled();
+
+  const provider = Reflect.get(window, 'googlefc');
+  const proceed = vi.fn();
+  provider.controlledMessagingFunction({ proceed });
+  expect(proceed).toHaveBeenCalledWith(true);
+  provider.MessageTypeEnum = { AD_BLOCKING: 'ad_blocking' };
+  provider.controlledMessagingFunction({ proceed });
+  expect(proceed).toHaveBeenLastCalledWith(false, ['ad_blocking']);
+
+  let answer!: (data: object, success: boolean) => void;
+  vi.stubGlobal('__tcfapi', (_command: string, _version: number, callback: typeof answer) => { answer = callback; });
+  act(() => provider.callbackQueue[0].CONSENT_API_READY());
+  act(() => answer({ ...active, eventStatus: 'cmpuishown' }, true));
+  expect(consent.canRequestGoogleAds()).toBe(false);
+  expect(publisher()).toBeNull();
+  act(() => answer(active, true));
+  expect(consent.canRequestGoogleAds()).toBe(true);
+  expect(publisher()).toBeNull();
+
+  await act(async () => {
+    document.body.insertAdjacentHTML('beforeend', '<span data-soccer-backup-clear></span>');
+  });
+  expect(publisher()).not.toBeNull();
+  expect(window.adsbygoogle.requestNonPersonalizedAds).toBe(1);
+  expect(localStorage.getItem(key)).toBeNull();
+});
+
+it('keeps the European message and ads off the Soccer Career saves address', async () => {
+  history.replaceState({}, '', '/soccer-career?view=saves');
+  publicAdCanonical('/soccer-career');
+  document.body.insertAdjacentHTML('beforeend', '<span data-soccer-admitted></span><span data-soccer-backup-clear></span>');
+  await visit('GB');
+  expect(messaging()).toBeNull();
+  expect(publisher()).toBeNull();
 });
 
 it.each(['GPC', 'denial', 'unknown', 'private page'])('keeps ad and messaging tags absent for %s', async condition => {
