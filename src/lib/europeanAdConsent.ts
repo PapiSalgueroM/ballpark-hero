@@ -60,11 +60,9 @@ export function watchEuropeanAdConsent(): void {
       });
     } catch { /* The publisher remains off without a provider decision. */ }
   };
-  if (typeof provider.__tcfapi === 'function') subscribe();
-  else {
-    // This official readiness queue has no network side effects of its own.
-    const fc = provider.googlefc ??= {};
-    try { (fc.callbackQueue ??= []).push({ CONSENT_API_READY: subscribe }); }
-    catch { /* An unavailable CMP leaves advertising off. */ }
-  }
+  // A function named __tcfapi may be a stub. Register with Google's readiness queue.
+  // It also invokes the callback synchronously if the CMP is already ready.
+  const fc = provider.googlefc ??= {};
+  try { (fc.callbackQueue ??= []).push({ CONSENT_API_READY: subscribe }); }
+  catch { /* An unavailable CMP leaves advertising off. */ }
 }
