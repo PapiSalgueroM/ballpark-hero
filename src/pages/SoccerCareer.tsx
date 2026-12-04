@@ -715,7 +715,7 @@ function SeasonSummaryCard({ season, position, onContinue, continueRef, appearan
   );
 }
 
-/** Lift fixed career controls above the footer, clearing controls that would
+/** Lift fixed career controls above the end ad or footer, clearing controls that would
  * otherwise pass behind the top navigation on a short or enlarged viewport. */
 function useCareerDock(mainRef: RefObject<HTMLElement>, active: boolean, phase?: CareerState["phase"]) {
   useLayoutEffect(() => {
@@ -728,21 +728,23 @@ function useCareerDock(mainRef: RefObject<HTMLElement>, active: boolean, phase?:
     const measure = () => {
       raf = 0;
       const vh = window.innerHeight;
-      const footerTop = footer.getBoundingClientRect().top;
-      const offset = footerTop < vh ? topInset() : 0;
+      const endAd = document.querySelector<HTMLElement>('[data-public-footer-ad]');
+      const endTop = Math.min(footer.getBoundingClientRect().top,
+        endAd?.offsetHeight ? endAd.getBoundingClientRect().top : vh);
+      const offset = endTop < vh ? topInset() : 0;
       const controls = [...main.querySelectorAll<HTMLElement>('[data-career-action-bar], [data-career-utility]')];
-      const edges = footerTop < vh ? controls.map(control => {
+      const edges = endTop < vh ? controls.map(control => {
         const style = getComputedStyle(control);
         return style.position === 'fixed' ? vh - (parseFloat(style.bottom) || 0) : 0;
       }) : [];
-      const lift = Math.max(0, Math.ceil(Math.max(0, ...edges) - Math.max(0, footerTop)));
+      const lift = Math.max(0, Math.ceil(Math.max(0, ...edges) - Math.max(0, endTop)));
       if (lift !== lastLift) {
         main.style.setProperty('--career-footer-lift', `${-lift}px`);
         lastLift = lift;
       }
       for (const [index, control] of controls.entries()) {
         const edge = edges[index];
-        const pastTop = edge > 0 && footerTop < vh && (footerTop <= 0 || (lift > 0 && edge - lift - control.offsetHeight < offset));
+        const pastTop = edge > 0 && endTop < vh && (endTop <= 0 || (lift > 0 && edge - lift - control.offsetHeight < offset));
         if (pastTop && control.contains(document.activeElement)) returnLink?.focus();
         control.toggleAttribute('data-career-dock-parked', pastTop);
       }
@@ -752,7 +754,7 @@ function useCareerDock(mainRef: RefObject<HTMLElement>, active: boolean, phase?:
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
     const size = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
-    [main, footer, ...main.querySelectorAll('[data-career-action-bar], [data-career-utility]')].forEach(el => size?.observe(el));
+    [main, footer, document.body, ...main.querySelectorAll('[data-career-action-bar], [data-career-utility]')].forEach(el => size?.observe(el));
     const consent = new MutationObserver(schedule);
     consent.observe(document.body, { attributes: true, attributeFilter: ['data-consent-pending', 'style'] });
     return () => {

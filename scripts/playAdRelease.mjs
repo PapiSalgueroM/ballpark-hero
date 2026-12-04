@@ -1,5 +1,5 @@
 /* Run against a built loopback site with BASE=http://127.0.0.1:4173.
- * --ranked, --careers, --mlb-saved, --saved-shelf or --home-search run the selected checks. HOST_TOP25 may name
+ * --ranked, --careers, --soccer-next-year, --mlb-saved, --saved-shelf or --home-search run the selected checks. HOST_TOP25 may name
  * a verified host export containing exactly 25 ranked public paths, one per line.
  * The publisher script and its creative requests are intercepted local fixtures.
  * Nothing from this replay is sent to an advertising or analytics provider. */
@@ -297,6 +297,49 @@ async function clearanceControl(page) {
   assert((await distances(page)).every(sample => sample.px !== 0), 'Restoring the placement did not clear the collision');
 }
 
+async function soccerNextYear(width) {
+  const { ctx, page, evidence } = await profile(width, { soccer: true, returning: true, rankedVisit: true });
+  try {
+    await page.goto('https://douknowball.com/soccer-career', { waitUntil: 'domcontentloaded' });
+    const next = page.getByRole('button', { name: 'Next Year', exact: true });
+    await next.waitFor();
+    await approachHubAd(page, false, true);
+    const host = page.locator('[data-public-footer-ad]');
+    const creative = host.locator('ins[data-ad-status=filled]');
+    await creative.waitFor();
+    const layout = async placement => {
+      const boxes = [];
+      for (const visible of [1, 40, 90]) {
+        await creative.evaluate((el, px) => scrollTo({ top: scrollY + el.getBoundingClientRect().top - innerHeight + px, behavior: 'instant' }), visible);
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const sample = await next.evaluate(el => {
+          const ad = document.querySelector('[data-public-footer-ad] ins[data-ad-status=filled]').getBoundingClientRect();
+          const button = el.getBoundingClientRect();
+          return { adOnScreen: ad.top < innerHeight && ad.bottom > 0, buttonOnScreen: button.bottom > 0 && button.top < innerHeight && el.checkVisibility({ visibilityProperty: true }), gap: ad.top - button.bottom };
+        });
+        assert(sample.adOnScreen, placement + ': fixture creative never came into view');
+        if (sample.buttonOnScreen) boxes.push(Math.round(sample.gap));
+      }
+      const nearest = boxes.length ? Math.min(...boxes) : null;
+      assert(nearest === null || nearest >= 149.5, placement + ': Next Year is only ' + nearest + 'px from the footer ad');
+      return nearest;
+    };
+    const ordinary = await layout('After footer');
+    await host.evaluate(el => document.querySelector('footer[data-site-chrome]').before(el));
+    const early = await layout('Before footer');
+    assert(early !== null, 'The before-footer fixture must exercise a visible Next Year button');
+    await host.evaluate(el => document.querySelector('footer[data-site-chrome]').after(el));
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const start = await stored(page, 'soccerCareerSave');
+    await next.click();
+    await page.waitForFunction(age => JSON.parse(localStorage.getItem('soccerCareerSave')).age === age + 1, start.age);
+    assert.equal(evidence.loader, 1);
+    assert.deepEqual(evidence.errors, []);
+    console.log(JSON.stringify({ width, ordinaryFooterGap: ordinary, earlyFooterGap: early, nextYearSaved: true }));
+  } finally { await ctx.close(); }
+}
+
 async function soccer(width) {
   const {ctx, page, evidence} = await profile(width, { soccer: true });
   try {
@@ -547,6 +590,11 @@ async function ranked() {
 
 async function run() {
   if (process.argv.includes('--saved-shelf')) return savedShelf();
+  if (process.argv.includes('--soccer-next-year')) {
+    for (const width of widths) await soccerNextYear(width);
+    console.log('PASS: Soccer Career Next Year cleared a filled end ad and advanced the save at five widths.');
+    return;
+  }
   if (process.argv.includes('--mlb-saved')) {
     for (const width of [390, 1280, 1366]) await savedMlb(width);
     return;
