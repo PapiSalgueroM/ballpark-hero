@@ -10,6 +10,12 @@ Aussie Rules Manager lists the legal senior players available for the club's fir
 
 All 50 focused engine, board and save tests passed. The negative control that limited acceptance to the old first offer failed the alternate-deal test as intended. On the production build at 320, 390 and 1366 px, a finished-season save surfaced 185 legal deals. Filtering returned the two exact matches and accepting a non-default player transferred the real pick, advanced to the draft and restored the trade after reload. Only the AFL route's sitemap date changed.
 
+### December 4, 2026. Position filters on NBA, MLB and Aussie Rules draft boards
+
+Filter every remaining prospect by position in the NBA earned draft and standard draft, the MLB front office draft and the Aussie Rules Manager draft. The selected position stays active while players are taken. Browsing the filter does not spend a pick or save the season.
+
+All 79 focused tests passed, including roster checks for the chosen player and an existing NHL test that keeps a shortlisted goalie through reload.
+
 ### December 3, 2026. College recruiting budget filter
 
 College Football and College Basketball Dynasty can show only recruits within the current NIL budget. The filter works with the existing position and star filters across the high school board and transfer portal. Selecting a position also shows the best current roster rating for comparison. The boards update their counts and offers after a signing without changing the order or the saved class format.

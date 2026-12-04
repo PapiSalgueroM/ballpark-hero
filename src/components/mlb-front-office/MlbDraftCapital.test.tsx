@@ -54,6 +54,25 @@ describe('966 MLB real draft-capital consequences', () => {
   beforeEach(() => { localStorage.clear(); localStorage.setItem(OTHER, 'held exact unrelated bytes'); random = vi.spyOn(Math, 'random').mockImplementation(rng(966).draw); });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
 
+  it('filters the full draft class by position and signs a shortstop below the first 14', () => {
+    const lg = league();
+    const draftClass = draft(lg, 24).map((p, index) => ({ ...p, pos: index === 19 ? 'SS' : 'SP' }));
+    const prospect = draftClass[19];
+    const raw = seed(lg, 'ARI', { draftClass });
+    render(<MlbFrontOfficeBoard />);
+    expect(screen.queryByRole('button', { name: new RegExp(`^${prospect.name} SS`) })).toBeNull();
+    const filter = screen.getByRole('combobox', { name: 'Filter prospects by position' });
+    fireEvent.change(filter, { target: { value: 'SS' } });
+    expect(document.querySelector('.grid.max-h-96')?.querySelectorAll('button')).toHaveLength(1);
+    expect(localStorage.getItem(KEY)).toBe(raw);
+    expect(random).not.toHaveBeenCalled();
+    fireEvent.click(select(prospect.name));
+    expect(saved().picksLeft).toBe(1);
+    expect(saved().league.teams.ARI.players.some((p: { name: string; pos: string }) => p.name === prospect.name && p.pos === 'SS')).toBe(true);
+    expect(screen.getByRole('combobox', { name: 'Filter prospects by position' })).toHaveValue('SS');
+    expect(screen.getByText('No available prospects at this position.')).toBeVisible();
+  });
+
   it('validates dense current round tokens and shifts each right once without mutation on refusal', () => {
     expect(engine.mlbDraftCapital).toBeTypeOf('function'); expect(engine.mlbConsumeDraftPick).toBeTypeOf('function');
     for (const value of [undefined, null, [3], [-1], ['1'], [NaN], [1, , 2], Array(61).fill(1)]) {
