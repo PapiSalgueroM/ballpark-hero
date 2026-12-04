@@ -290,16 +290,21 @@ function ContractSwap({ career, onAction, disabled }: { career: NrlCareerState; 
   const clubName = useNrlClubName('full');
   const [outgoingId, setOutgoingId] = useState('');
   const [incomingId, setIncomingId] = useState('');
+  const [position, setPosition] = useState('');
+  const [keepCapRoom, setKeepCapRoom] = useState(false);
   const [agreed, setAgreed] = useState('');
   const { year, clubId } = career.season;
   const outgoing = nrlContractSwapPlayers(career);
-  const pairs = useMemo(() => outgoingId ? nrlContractSwapOptions(career, outgoingId) : [], [career, outgoingId]);
+  const offers = useMemo(() => outgoingId ? nrlContractSwapOptions(career, outgoingId) : [], [career, outgoingId]);
+  const positions = Array.from(new Set(offers.map(offer => offer.incoming.role))).sort();
+  const currentCapRoom = keepCapRoom && offers.length ? nrlCareerCap(career, year + 1).available : 0;
+  const pairs = offers.filter(offer => (!position || offer.incoming.role === position) && (!keepCapRoom || offer.capRoom >= currentCapRoom));
   const pair = pairs.find(row => row.incoming.id === incomingId);
   if (!outgoing.length && !agreed) return null;
   return (
     <details className="group mt-3 rounded-lg border border-border">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-semibold">
-        Swap contracted players<ChevronDown size={16} aria-hidden="true" className="shrink-0 group-open:rotate-180" />
+        Trade Finder<ChevronDown size={16} aria-hidden="true" className="shrink-0 group-open:rotate-180" />
       </summary>
       <div className="space-y-3 border-t border-border p-3 text-sm">
         <p className="text-muted-foreground">Both players move in {year + 1} on their current wages and terms. Rivals accept a higher-rated player, or an equal rating at the same or lower wage. Both clubs need cap room and position cover.</p>
@@ -309,12 +314,32 @@ function ContractSwap({ career, onAction, disabled }: { career: NrlCareerState; 
           <select className={control} value={outgoingId} disabled={disabled} onChange={event => {
             setOutgoingId(event.target.value);
             setIncomingId('');
+            setPosition('');
             setAgreed('');
           }}>
             <option value="">Choose a player</option>
             {outgoing.map(player => <option key={player.id} value={player.id}>{player.name} · {player.role} · {player.rating} OVR</option>)}
           </select>
         </label>}
+        {offers.length > 0 && <div className="flex flex-wrap items-end gap-3">
+          <label className="block min-w-36 space-y-1 font-semibold">
+            <span>Incoming position</span>
+            <select className={control} value={position} disabled={disabled} onChange={event => {
+              setPosition(event.target.value);
+              setIncomingId('');
+            }}>
+              <option value="">Any position</option>
+              {positions.map(role => <option key={role} value={role}>{role}</option>)}
+            </select>
+          </label>
+          <label className="flex min-h-11 items-center gap-2 font-semibold">
+            <input type="checkbox" checked={keepCapRoom} disabled={disabled} onChange={event => {
+              setKeepCapRoom(event.target.checked);
+              setIncomingId('');
+            }} />
+            Keep cap room
+          </label>
+        </div>}
         {outgoingId && (pairs.length ? <label className="block space-y-1 font-semibold">
           <span>Rival player to receive</span>
           <select className={control} value={incomingId} disabled={disabled} onChange={event => setIncomingId(event.target.value)}>
@@ -326,7 +351,7 @@ function ContractSwap({ career, onAction, disabled }: { career: NrlCareerState; 
               </optgroup>;
             })}
           </select>
-        </label> : <p className="text-muted-foreground">There are no swaps that fit for this player.</p>)}
+        </label> : <p className="text-muted-foreground">{offers.length ? 'No swaps match your filters.' : 'There are no swaps that fit for this player.'}</p>)}
         {pair && <>
           <div className="space-y-1 text-muted-foreground" role="status">
             <p>{pair.incoming.name} joins on {money(pair.toOwnClub.salary)} per season through {pair.toOwnClub.endYear}.</p>

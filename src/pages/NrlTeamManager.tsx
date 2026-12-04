@@ -3259,7 +3259,7 @@ function NrlManagerScreen({ entry, showSlots, rules }: {
               <li>Choose Rugby League World Cup beside Career saves to coach a national team. In Set matchday lineup, you can swap any of the six reserves with a starter. Out-of-position starts carry a rating penalty.</li>
               <li>After finishing a 2026 club season, take a national appointment from the Club office before starting 2027. It saves inside your career.</li>
               <li>Review each season, manage contracts and recruit for the next year. An offer or counteroffer shows the change in cap room and open squad places for each year of the deal.</li>
-              <li>After the Grand Final, swap two contracted players in Contracts. Both finish the current season at their own clubs and take their existing wages and remaining terms with them.</li>
+              <li>After the Grand Final, open Trade Finder in Contracts. Filter by the position you need or by swaps that preserve your cap room. Both players finish the season at their own clubs and take their existing wages and terms with them.</li>
               <li>Before next season’s squads fill, each rival can renew one expiring player for a year if he rates higher than their signed cover at his position and fits the cap.</li>
               <li>In the offseason, use Approach a contracted rival in Contracts to take over one deal. The club pays half the annual wage as a fee, then takes on the remaining wages and term next season if the cap fits.</li>
               <li>Before inviting a rival approach in Contracts, check next season’s position cover and the current clubs that can take over the deal.</li>
