@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import {
@@ -10,6 +10,7 @@ export interface CollegeRecruitingTrailProps {
   trail: RecruitingTrail;
   schoolName: (id: string) => string;
   result?: TrailWeekResult | null;
+  trait?: (recruit: TrailRecruit) => ReactNode;
   onAdvance: (actions: TrailAction[]) => boolean | Promise<boolean>;
   disabled?: boolean;
 }
@@ -41,7 +42,7 @@ function WeekResults({ result, week }: { result: TrailWeekResult; week: number }
   );
 }
 
-function SigningReceipt({ trail }: { trail: RecruitingTrail }) {
+function SigningReceipt({ trail, trait }: Pick<CollegeRecruitingTrailProps, 'trail' | 'trait'>) {
   const signees = signeesOf(trail, trail.mySchool);
   return (
     <section aria-label="Signing day results" className="space-y-2 rounded-xl border border-border bg-secondary/40 p-3">
@@ -55,6 +56,7 @@ function SigningReceipt({ trail }: { trail: RecruitingTrail }) {
             <li key={recruit.id} className="rounded-lg bg-card px-3 py-2 text-xs">
               <p className="font-semibold">{recruit.name}</p>
               <p className="text-muted-foreground">{recruit.pos} · {recruit.stars} stars · {recruit.trueOvr} OVR · {recruit.nilOffer} NIL</p>
+              {trait?.(recruit)}
             </li>
           ))}
         </ul>
@@ -67,6 +69,7 @@ interface ProspectProps {
   recruit: TrailRecruit;
   trail: RecruitingTrail;
   schoolName: CollegeRecruitingTrailProps['schoolName'];
+  trait?: CollegeRecruitingTrailProps['trait'];
   actions: TrailAction[];
   hoursLeft: number;
   visitsLeft: number;
@@ -75,7 +78,7 @@ interface ProspectProps {
   onQueue: (action: TrailAction) => void;
 }
 
-function Prospect({ recruit, trail, schoolName, actions, hoursLeft, visitsLeft, nilLeft, disabled, onQueue }: ProspectProps) {
+function Prospect({ recruit, trail, schoolName, trait, actions, hoursLeft, visitsLeft, nilLeft, disabled, onQueue }: ProspectProps) {
   const [priority, setPriority] = useState<RecruitPriority>('playing-time');
   const [enteredAmount, setEnteredAmount] = useState<string | null>(null);
   const queued = (kind: TrailActionKind) => actions.find(action => action.kind === kind && action.recruitId === recruit.id);
@@ -105,6 +108,7 @@ function Prospect({ recruit, trail, schoolName, actions, hoursLeft, visitsLeft, 
         <div className="space-y-0.5">
           <h3 className="text-base font-bold">{recruit.name}</h3>
           <p className="text-xs text-muted-foreground">{recruit.pos} · {recruit.stars} stars{recruit.home ? ` · ${recruit.home}` : ''}</p>
+          {trait && (recruit.hi - recruit.lo <= 4 ? trait(recruit) : <p className="text-xs text-muted-foreground">Evaluate this prospect to learn their trait.</p>)}
         </div>
         <div className="space-y-0.5 text-right text-xs">
           <p className="font-semibold">{recruit.lo === recruit.hi ? recruit.lo : `${recruit.lo} to ${recruit.hi}`} OVR</p>
@@ -162,7 +166,7 @@ export function CollegeRecruitingTrail(props: CollegeRecruitingTrailProps) {
   return <RecruitingWindow key={`${trail.sport}:${trail.phase}:${trail.mySchool}:${trail.season}`} {...props} />;
 }
 
-function RecruitingWindow({ trail, schoolName, result, onAdvance, disabled = false }: CollegeRecruitingTrailProps) {
+function RecruitingWindow({ trail, schoolName, result, trait, onAdvance, disabled = false }: CollegeRecruitingTrailProps) {
   const heading = useId();
   const [position, setPosition] = useState('');
   const [minimumStars, setMinimumStars] = useState('');
@@ -207,7 +211,7 @@ function RecruitingWindow({ trail, schoolName, result, onAdvance, disabled = fal
         </p>}
       </header>
       {trail.done ? <div ref={resultRef} className="space-y-2">
-        <SigningReceipt trail={trail} />
+        <SigningReceipt trail={trail} trait={trait} />
         {result && <WeekResults result={result} week={trail.week} />}
       </div> : <>
         <div className="flex flex-wrap gap-x-3 gap-y-1 rounded-lg bg-secondary/60 p-2 text-xs font-semibold" role="status" aria-label="Recruiting resources">
@@ -253,7 +257,7 @@ function RecruitingWindow({ trail, schoolName, result, onAdvance, disabled = fal
               </ul>
             ) : <p className="text-xs text-muted-foreground">{trail.recruits.length ? 'No prospects match those filters.' : 'No prospects are available this week.'}</p>}
           </div>
-          {selected && <Prospect key={selected.id} recruit={selected} trail={trail} schoolName={schoolName} actions={plan}
+          {selected && <Prospect key={selected.id} recruit={selected} trail={trail} schoolName={schoolName} trait={trait} actions={plan}
             hoursLeft={hoursLeft} visitsLeft={visitsLeft} nilLeft={nilLeft} disabled={locked}
             onQueue={action => setPlan(current => [...current, action])} />}
         </div>

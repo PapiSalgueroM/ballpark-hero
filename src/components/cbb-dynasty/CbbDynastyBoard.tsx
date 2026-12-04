@@ -10,7 +10,7 @@ import CollegeDynastyBoard, {
 } from '@/components/college-dynasty/CollegeDynastyBoard';
 import { revealDelay } from '@/components/club-manager/Celebration';
 import {
-  CBB_SCHOOLS, CBB_SCHOOL_MAP, CBB_SCHOOL_STATES, CBB_CONFS, CBB_ROUNDS, CBB_RIVALRY_ROUND, cbbGenName,
+  CBB_SCHOOLS, CBB_SCHOOL_MAP, CBB_SCHOOL_STATES, CBB_CONFS, CBB_ROUNDS, CBB_RIVALRY_ROUND, cbbGenName, cbbTrailRecruitTrait,
   initCbb, simCbbRound, cbbRankings, cbbConfStandings, runMarch,
   poyRace, cbbRecruitClass, cbbPortalPool, cbbSignRecruit, cbbOffseason,
   cbbStrength, cbbEnableDepth, cbbOpenOffseason, cbbHireCoordinator, cbbFireCoordinator,
@@ -182,7 +182,7 @@ function cbbSport(): CollegeSport<CbbTeam, CbbState, CbbGame, CbbRecruit, Recap>
     trail: {
       sport: CBB_RECRUITING, states: CBB_SCHOOL_STATES, genName: cbbGenName,
       depth: { PG: 1, SG: 1, SF: 1, PF: 1, C: 1 },
-      recruit: (player, cost) => ({ ...player, pos: player.pos as CbbRecruit['pos'], grade: player.trueOvr, nilAsk: cost }),
+      recruit: (player, cost) => cbbTrailRecruitTrait({ ...player, pos: player.pos as CbbRecruit['pos'], grade: player.trueOvr, nilAsk: cost }),
     },
 
     init: (id, rng, opts) => initCbb(id, rng, { ...opts, badges: true }),

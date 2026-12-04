@@ -195,6 +195,10 @@ function withCbbBadge<P extends CbbBadgeHolder & { name: string }>(player: P, en
   return roll % 5 === 0 ? player : { ...player, badge: options[(roll >>> 12) % options.length] };
 }
 
+export function cbbTrailRecruitTrait(player: CbbRecruit): CbbRecruit {
+  return withCbbBadge(player, true, player.id);
+}
+
 export interface CbbPlayer extends CbbBadgeHolder {
   id: string;
   name: string;

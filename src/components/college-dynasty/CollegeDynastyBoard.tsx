@@ -866,6 +866,7 @@ export default function CollegeDynastyBoard<
     if (!cycle) return <p role="alert">This recruiting save could not be read. Your last save is still in this browser.</p>;
     return <div className="space-y-3">
       <CollegeRecruitingOffice cycle={cycle} sport={binding.sport} roster={trailVisit(st, binding).roster} schoolName={label}
+        trait={sport.recruitBadge ? player => sport.recruitBadge?.(binding.recruit(player, player.nilOffer)) : undefined}
         onAdvance={actions => playAdvancedWeek(binding, cycle, actions)} onOpenPortal={keep => openAdvancedPortal(binding, cycle, keep)}
         onFinish={() => finishAdvanced(binding, cycle)} error={advancedError} />
       <CollegeCareerBadges facts={st} />

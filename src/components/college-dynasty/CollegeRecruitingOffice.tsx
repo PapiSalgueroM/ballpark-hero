@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CollegeRecruitingTrail } from './CollegeRecruitingTrail';
+import { CollegeRecruitingTrail, type CollegeRecruitingTrailProps } from './CollegeRecruitingTrail';
 import { portalRisk, type RecruitingSport, type RosterMan, type TrailAction } from '@/lib/collegeRecruiting';
 import type { CollegeRecruitingCycle } from '@/lib/collegeRecruitingCycle';
 
@@ -10,13 +10,14 @@ interface Props {
   sport: RecruitingSport;
   roster: RosterMan[];
   schoolName: (id: string) => string;
+  trait?: CollegeRecruitingTrailProps['trait'];
   onAdvance: (actions: TrailAction[]) => Promise<boolean>;
   onOpenPortal: (keep: string[]) => Promise<boolean>;
   onFinish: () => Promise<boolean>;
   error: string;
 }
 
-export default function CollegeRecruitingOffice({ cycle, sport, roster, schoolName, onAdvance, onOpenPortal, onFinish, error }: Props) {
+export default function CollegeRecruitingOffice({ cycle, sport, roster, schoolName, trait, onAdvance, onOpenPortal, onFinish, error }: Props) {
   const [retention, setRetention] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const trail = cycle.portal ?? cycle.highSchool;
@@ -29,7 +30,7 @@ export default function CollegeRecruitingOffice({ cycle, sport, roster, schoolNa
 
   return (
     <div className="space-y-3">
-      <CollegeRecruitingTrail key={trail.phase} trail={trail} schoolName={schoolName} result={cycle.lastWeek} onAdvance={onAdvance} disabled={busy} />
+      <CollegeRecruitingTrail key={trail.phase} trail={trail} schoolName={schoolName} result={cycle.lastWeek} trait={trait} onAdvance={onAdvance} disabled={busy} />
       {error && <p role="alert" className="rounded-lg border border-destructive/50 p-3 text-sm">{error}</p>}
       {cycle.portal && (cycle.lost.length > 0 || cycle.retained.length > 0) && (
         <div className="space-y-1 rounded-xl border border-border bg-card p-3 text-sm text-muted-foreground">
