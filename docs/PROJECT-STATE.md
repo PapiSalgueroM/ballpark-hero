@@ -1,3 +1,9 @@
+### December 3, 2026. College recruiting budget filter
+
+College Football and College Basketball Dynasty can show only recruits within the current NIL budget. The filter works with the existing position and star filters across the high school board and transfer portal. Selecting a position also shows the best current roster rating for comparison. The boards update their counts and offers after a signing without changing the order or the saved class format.
+
+All 17 recruiting page tests and 24 recruiting engine tests passed. The two new cases failed before the budget checkbox existed. The older full-dynasty fixtures diverge from their recording on the first played week or round on both the parent and candidate, before recruiting opens.
+
 ### December 3, 2026. NRL offseason Trade Finder
 
 Contracts now lets a manager filter legal offseason swaps by incoming position and by whether a swap preserves next year's cap room. Each accepted move takes both players' agreed wages and remaining terms to their new clubs. The existing rules still check position cover and the cap in both clubs' affected seasons.
