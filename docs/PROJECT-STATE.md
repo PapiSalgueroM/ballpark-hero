@@ -6,6 +6,34 @@ The opening 2027 rights snapshot includes 56 verified transfers and three linked
 
 The phone and desktop browser journeys completed all 224 picks, returned to the exact owned pick on reload, and checked the drafted players and new season ledger. Mounted tests cover stale saves and a team with zero picks. The legacy round-by-round outcomes and random draw sequence match the original loop.
 
+### December 4, 2026. Earlier European consent and standard desktop ads
+
+Google's European consent message can initialize on the public Soccer Career setup while the career backup check is still running. The AdSense publisher waits for both the safe screen and Google's completed consent response. The shared consent hook waits for Google's API readiness event. Games let the European message proceed when the optional ad recovery format enum has not initialized. The confirmed US and Australian defaults, existing choices, Global Privacy Control and protected screens follow the previous rules.
+
+At 1366 CSS pixels and up, eligible desktop pages try one 160 by 600 display unit per side. The shared layout checks both against nearby controls and uses a 120 by 600 pair when clearance requires it. It never retries a no-fill to request another impression. Each manual rail is marked so Google's automatic side rails can avoid overlapping it.
+
+For Nov 27 through Dec 3, AdSense received 48,733 desktop requests and matched 21,532 (44.18%). In-page ads accounted for 21,203 of the 27,201 unmatched desktop requests. The Limited ads category matched 819 of 10,306 desktop requests (7.95%). On Dec 3 the country breakdown assigned all 1,444 reported Limited ads requests to the United Kingdom, with 194 matches. Policy center flagged missing European consent signals. The report cannot assign a cause to each no-fill or predict how much the change will earn. [Device and format report](https://adsense.google.com/adsense/u/1/pub-2929318086316376/reporting/?d=20261127-20261203&ag=platform%2Cadpresentation&dd=1YsiteY1Ydouknowball.comYdouknowball.com) [Dec 3 country report](https://adsense.google.com/adsense/u/1/pub-2929318086316376/reporting/?d=20261203-20261203&ag=servingrestriction%2Ccountry&dd=1YsiteY1Ydouknowball.comYdouknowball.com)
+
+The production build served local entry `index-vUUOtn1Q.js`. All 189 targeted tests passed. The old public script failed the early European consent check at Soccer Career's pending backup step and used the global message block when the recovery enum was absent. All 30 native top-ten desktop cases used one publisher and one pair with room for gameplay, plus the footer on approach. The actual Google publisher made two 120 by 600 Soccer Career requests at 1280 and two 160 by 600 requests at 1366 in a confirmed US test without a cookie click. All auctions were intercepted before transmission.
+
+### December 4, 2026. College Football Dynasty playoffs
+
+College Football Dynasty uses a 12-team national playoff in 2026 and expands to 24 teams from 2027. The top eight seeds receive a first-round bye. The first two rounds use campus sites, and the quarterfinals onward use neutral sites. The 2027 bracket follows the official seed paths for all 23 games. [2026 playoff format](https://collegefootballplayoff.com/sports/2024/5/29/12-team-format) [Expanded playoff format](https://collegefootballplayoff.com/sports/2026/11/9/24-team-format)
+
+The application type check, both production builds and all 48 focused tests passed. The final bundle showed the correct playoff size at phone and desktop widths for both seasons, reopened the save with the original bytes, and let recruiting open. The game guide and search description now give both season formats. Only the College Football Dynasty sitemap entry received a new lastmod date. Seventeen of 18 scoped site and game checks passed. The guide-heading check reported the same 12 existing findings on the baseline and candidate.
+
+### December 3, 2026. AFL offseason Trade Finder
+
+Aussie Rules Manager lists the legal senior players available for the club's first draft pick during Summer. Filter by role and club, compare the player's skill and age, and take one deal or keep the pick for a rookie. Sellers still keep enough players at each role, the receiving club can still complete a legal draft, and the old default offer is listed first.
+
+All 50 focused engine, board and save tests passed. The negative control that limited acceptance to the old first offer failed the alternate-deal test as intended. On the production build at 320, 390 and 1366 px, a finished-season save surfaced 185 legal deals. Filtering returned the two exact matches and accepting a non-default player transferred the real pick, advanced to the draft and restored the trade after reload. Only the AFL route's sitemap date changed.
+
+### December 4, 2026. Position filters on NBA, MLB and Aussie Rules draft boards
+
+Filter every remaining prospect by position in the NBA earned draft and standard draft, the MLB front office draft and the Aussie Rules Manager draft. The selected position stays active while players are taken. Browsing the filter does not spend a pick or save the season.
+
+All 79 focused tests passed, including roster checks for the chosen player and an existing NHL test that keeps a shortlisted goalie through reload.
+
 ### December 3, 2026. College recruiting budget filter
 
 College Football and College Basketball Dynasty can show only recruits within the current NIL budget. The filter works with the existing position and star filters across the high school board and transfer portal. Selecting a position also shows the best current roster rating for comparison. The boards update their counts and offers after a signing without changing the order or the saved class format.

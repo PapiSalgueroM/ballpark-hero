@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createLeague, clubOf, readLeagueSave, reduceLeague, summerTradeOffer, summerDelistCandidates, roleDeficits, picksLeft, LIST_SIZE, type LeagueState, type LeagueAction } from '@/lib/aussieRulesLeague';
+import { createLeague, clubOf, readLeagueSave, reduceLeague, summerTradeOffer, summerTradeOffers, summerDelistCandidates, roleDeficits, picksLeft, LIST_SIZE, type LeagueState, type LeagueAction } from '@/lib/aussieRulesLeague';
 
 function until(s: LeagueState, done: (s: LeagueState) => boolean) {
   let state = s;
@@ -25,6 +25,37 @@ function deal(state: LeagueState) {
   expect(offer).not.toBeNull();
   return { type: 'tradePick', season: state.season, fromClub: offer!.fromClub, playerId: offer!.player.id, pick: offer!.pick } as const;
 }
+
+it('finds executable offers across clubs and roles and transfers the exact listing selected', () => {
+  const start = resume(summer());
+  const offers = summerTradeOffers(start);
+  const first = offers[0];
+  const selected = offers.find(offer => offer.fromClub !== first.fromClub && offer.player.role !== first.player.role)!;
+  expect(first).toEqual(summerTradeOffer(start));
+  expect(selected).toBeDefined();
+  expect(new Set(offers.map(offer => offer.player.id)).size).toBe(offers.length);
+  const baseline = reduceLeague(start, next);
+  for (const { fromClub, player, pick } of offers) {
+    expect(baseline.draft!.order[pick - 1]).toBe(start.myClub);
+    expect(clubOf(baseline, fromClub)!.players).toContainEqual(player);
+    expect(player.age).toBeLessThan(30);
+  }
+
+  const action = { type: 'tradePick', season: start.season, fromClub: selected.fromClub, playerId: selected.player.id, pick: selected.pick } as const;
+  expect(reduceLeague(start, { ...action, fromClub: first.fromClub })).toBe(start);
+  const accepted = resume(reduceLeague(start, action));
+  expect(summerTradeOffers(accepted)).toEqual([]);
+  expect(accepted.history[0].trade?.playerId).toBe(selected.player.id);
+  expect(accepted.draft!.order[selected.pick - 1]).toBe(selected.fromClub);
+  expect(clubOf(accepted, start.myClub)!.players).toContainEqual(selected.player);
+
+  const drafted = resume(reduceLeague(accepted, { type: 'draftAuto' }));
+  expect(drafted.history[0].trade?.drafted?.id).toBe(drafted.draft!.made[selected.pick - 1].prospectId);
+  for (const club of drafted.clubs) {
+    expect(club.players).toHaveLength(LIST_SIZE);
+    expect(Object.values(roleDeficits(club))).toEqual([0, 0, 0, 0]);
+  }
+});
 
 it('trades a returning player for the original selection and archives who both clubs received across two seasons', () => {
   const start = resume(summer()), action = deal(start);

@@ -8,7 +8,7 @@
 
 @media (min-width: 1280px), (min-width: 1254px) and (hover: hover) and (pointer: fine) {
   :global(#root):has(.frame[data-desktop-room]) {
-    --game-ad-rail: clamp(160px, calc((100vw - 1152px) / 2), 200px);
+    --game-ad-rail: 160px;
     --creative-width: calc(var(--game-ad-rail) - 40px);
     --browse-rail-space: calc(var(--creative-width) + 150px);
   }
@@ -288,8 +288,8 @@
 }
 
 @media (min-width: 1366px) {
-  :global(#root):has(.frame[data-desktop-room] [data-career-utilities]) {
-    --creative-width: 160px;
+  :global(#root):has(.frame[data-desktop-room][data-wide-rails]) {
+    --game-ad-rail: 200px;
   }
 }
 

@@ -251,7 +251,7 @@ export const SEO_META: Record<string, SeoMeta> = {
   },
   '/cfb-dynasty': {
     title: 'CFB Dynasty: College Football Program Sim',
-    description: 'Run a real college football program: NIL recruiting, the transfer portal, conference title races and the 12 team Playoff, across unlimited seasons. Free.',
+    description: 'Run a college football program with NIL recruiting, the transfer portal and conference title races. Play with 12 playoff teams in 2026 and 24 from 2027.',
   },
   '/cbb-dynasty': {
     title: 'CBB Dynasty: College Basketball Program Sim',

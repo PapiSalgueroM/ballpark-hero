@@ -316,7 +316,7 @@ describe('NFL draft capital outcomes', () => {
     vi.mocked(Math.random).mockImplementation(() => { const value = actualRandom(); actualTape.push(value); return value; });
     mount(originalSave); open(); pick(); pick(); pick();
     const withoutIds = (value: unknown) => JSON.parse(JSON.stringify(value, (key, item) => key === 'id' ? undefined : item));
-    const leagueAfterDraft = read().league;
+    const leagueAfterDraft: engine.LeagueState = read().league;
     const teams = Object.fromEntries(Object.entries(leagueAfterDraft.teams).map(([id, team]) => [
       id, { ...team, picks: team.picks.filter(round => round <= 3) },
     ]));
