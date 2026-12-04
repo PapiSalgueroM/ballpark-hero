@@ -714,7 +714,7 @@ export const COLLEGE_CONTENT: GameContentMap = {
   '/cfb-dynasty': {
     intro: [
       "CFB Dynasty hands you a real college football program and an open-ended job: win now, recruit forever, stack championships. The 44 schools are real. The players are not: every athlete is a generated recruit with a class year, so rosters age and churn.",
-      "Each season runs into conference championships and the 12-team Playoff, then an NIL and portal offseason before you run it back.",
+      "Finish the regular season, compete for a conference title and make the Playoff. The national field grows from 12 teams in 2026 to 24 in 2027. Then recruit through the high school board and the transfer portal.",
     ],
     headings: {
       howToPlay: "How to play CFB Dynasty, a free college football GM sim",
@@ -748,9 +748,9 @@ export const COLLEGE_CONTENT: GameContentMap = {
         ],
         subsections: [
           {
-            heading: "Surviving the twelve team Playoff bracket",
+            heading: "Advancing through the Playoff bracket",
             items: [
-              "Survive the 12-team bracket, single elimination from the first round to the national championship.",
+              "The bracket is single elimination. For example, in the expanded field the No. 1 seed skips the first round and hosts the winner of No. 16 versus No. 17.",
             ],
           },
         ],
@@ -768,9 +768,10 @@ export const COLLEGE_CONTENT: GameContentMap = {
     ],
     ruleSections: [
       {
-        heading: "Twelve teams make the Playoff field",
+        heading: "The national Playoff expands in 2027",
         items: [
-          "The Playoff field is 12: the 4 conference champions, the best ranked Group of Five school, Notre Dame if it ranks in the top 12, and at-larges to fill it, seeded by ranking, byes for the top four.",
+          "In 2026 the field has 12 teams and four byes. The four conference champions and the highest-ranked Group of Five school qualify automatically, as does Notre Dame if ranked in the top 12. At-large teams fill the rest of the field.",
+          "From 2027 the game uses the 24-team bracket with five automatic spots and 19 at-large spots. The top eight get a first-round bye. The higher seed hosts round one and round two, with neutral sites from the quarterfinals onward.",
           "Notre Dame plays as an independent, the way it really does, so it has no conference title game; here it meets five ACC teams a season, the average its real ACC deal sets. The four Group of Five schools are not one conference, so they play no title game either.",
           "On the same record the better resume ranks higher: strength of schedule, the average strength of every opponent actually played, title game included, plus the team's own strength. The at-large spots and the seeds come off that ranking, and the Schedule tab shows your number and where it ranks.",
         ],
