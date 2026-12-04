@@ -35,7 +35,9 @@ const CbbDynasty = () => {
               'Use Played round to reopen the scores and any recorded rating changes from this regular season.',
               'Finish top four in your league for the conference tournament; win it to dance automatically.',
               'Survive five single-elimination rounds from the Round of 32 to the title game.',
-              'Recruit every offseason knowing your best freshman might be gone in one year.',
+              'Open the full recruiting office from the recap. Filter by position or stars, then evaluate high school players to narrow their ratings and discover traits.',
+              'Review signing day results, meet with players who might transfer and use the rest of your NIL budget in the portal.',
+              'Player traits affect offense or defense in your eight-player rotation. Career badges track milestones such as your first signing and first title.',
             ]}
             examples={[
               'Take VCU on a 12-seed run to the Final Four',

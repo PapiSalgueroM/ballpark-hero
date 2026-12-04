@@ -35,7 +35,8 @@ const CfbDynasty = () => {
               'Use Played week to reopen a score and any recorded rating changes from this regular season.',
               'Finish top two in the conference to reach the title game and lock a Playoff bid.',
               'Play for a national title. The starting season has 12 teams and four byes. From 2027 the field has 24 teams and eight byes.',
-              'Recruit every offseason: high school stars carry scouting error, portal players do not.',
+              'Open the full recruiting office from the recap. Filter by position or stars, evaluate high school players and make offers before signing week.',
+              'Meet with potential transfers and spend the rest of the same NIL budget in the portal. Check career badges for completed recruiting and title milestones.',
             ]}
             examples={[
               'Take Boise State from the Group of Five to a national title',

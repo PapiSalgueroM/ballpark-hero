@@ -4,7 +4,27 @@ New NFL franchises play seven rounds and 224 ordinary picks. Each slot follows i
 
 The opening 2027 rights snapshot includes 56 verified transfers and three linked pairs that resolve when the relevant round's order is set. Six late-round slots remain provisional, using a documented fallback. The 2027 order is simulated. Compensatory awards are outside this release. Older franchises finish their saved draft first and gain the four additional rounds after rollover without altering the next years' traded selections. See [the opening pick audit](NFL-2027-PICK-OWNERSHIP.md).
 
-The phone and desktop browser journeys completed all 224 picks, returned to the exact owned pick on reload, and checked the drafted players and new season ledger. Mounted tests cover stale saves and a team with zero picks. The legacy round-by-round outcomes and random draw sequence match the original loop.
+The 46 focused tests passed. The production browser journeys at 320, 390 and 1366 pixels completed all 224 picks, returned to the exact owned pick on reload, and checked the drafted players and new season ledger. Mounted tests cover stale saves and a team with zero picks. The legacy round-by-round outcomes and random draw sequence match the original loop.
+
+### December 4, 2026. Full college recruiting seasons
+
+Both college dynasties now offer a full recruiting office from the season recap. Football has ten high school recruiting weeks, and basketball has eight. Both have position and star filters, scouting, recruiting pitches, official visits and standing NIL offers. Signing day shows who joined and what they cost. Retention meetings follow high school signing, then the two-week transfer portal uses the same remaining NIL budget. Both classes enroll at season rollover. College basketball traits discovered on the trail carry onto signed players and affect the rotation. The quick offseason option is still available.
+
+The combined recruiting, player traits and expanded football playoff checks passed 37 focused tests and all 15 built-site checks. Both games passed production-build browser replays at 320, 390 and 1366 px, including signing receipts, enrollment and exact NIL accounting after reload. Blocking the position change made the filter check fail. In separate browser signings at 390 px, Alabama paid exactly 41 NIL for its target and Duke paid exactly 46. Both players joined their new schools' rosters.
+
+The prospect panel gives pitch choices the width left after the action buttons. The shipped CSS measured 56 px of text space at 1366 px before applying that layout and 236 px after. The updated grid also fits the longest pitch at 320 px and keeps both pages inside the viewport.
+
+### December 4, 2026. College manager career badges
+
+Both college dynasties display seven career badges in the roster, recruiting office and season recap. The awards cover a completed season, a first high school recruit, a first portal signing, a five-star signing, ten recruits, a first national title, and consecutive national titles at the same school. Recruiting awards are earned only on accepted signings. Titles and seasons come from the existing career record. New signings add three counters to that career, and old saves start tracking from their next signing.
+
+All 43 recruiting page and engine tests passed. The new cases prove that a five-star signing unlocks two badges once and carries them into the following season, and that a refused portal offer leaves the save intact. A valid portal signing survives reload and earns its badge.
+
+### December 4, 2026. College basketball player specialties
+
+The high school and portal boards show position-specific player traits and their offense or defense effects. The signed player's trait stays on the roster. The starting five contribute three quarters of the rotation's total effect, and the next three contribute the remaining quarter. New AI roster additions use the same traits. Old players keep the traits recorded in their saves.
+
+All 37 focused recruiting and trait tests passed, along with app TypeScript, the production build, and the 600-season CBB staff balance check. In production-build browser replays at 320, 390 and 1366 px, the portal charged exactly 28 NIL points for a center with Rim anchor. The signing added 0.42 team defense, held offense steady, and kept the trait through season rollover and reload. The paired engine test also held the other games in the round steady. The College Basketball Dynasty entry was the only sitemap date that changed.
 
 ### December 4, 2026. Earlier European consent and standard desktop ads
 

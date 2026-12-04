@@ -10,15 +10,16 @@ import CollegeDynastyBoard, {
 } from '@/components/college-dynasty/CollegeDynastyBoard';
 import { revealDelay } from '@/components/club-manager/Celebration';
 import {
-  CBB_SCHOOLS, CBB_SCHOOL_MAP, CBB_CONFS, CBB_ROUNDS, CBB_RIVALRY_ROUND,
+  CBB_SCHOOLS, CBB_SCHOOL_MAP, CBB_SCHOOL_STATES, CBB_CONFS, CBB_ROUNDS, CBB_RIVALRY_ROUND, cbbGenName, cbbTrailRecruitTrait,
   initCbb, simCbbRound, cbbRankings, cbbConfStandings, runMarch,
   poyRace, cbbRecruitClass, cbbPortalPool, cbbSignRecruit, cbbOffseason,
   cbbStrength, cbbEnableDepth, cbbOpenOffseason, cbbHireCoordinator, cbbFireCoordinator,
-  cbbPayroll, cbbUnits, cbbSosTable, cbbRivalOf,
+  cbbPayroll, cbbUnits, cbbSosTable, cbbRivalOf, cbbPlayerBadge,
   type CbbState, type CbbTeam, type CbbGame, type CbbRecruit, type MarchResult, type PoyFinalist,
   ensureCbbIds,
 } from '@/lib/cbbDynasty';
 import type { StaffRole } from '@/lib/collegeProgram';
+import { CBB_RECRUITING } from '@/lib/collegeRecruiting';
 /* Round 1320: the athletic director, bound once in its own file. */
 import { cbbSeatBinding } from '@/lib/cbbSeatBind';
 
@@ -146,6 +147,17 @@ const CBB_WORDS: CollegeSport<CbbTeam, CbbState, CbbGame, CbbRecruit, Recap>['wo
 /* Built on first use rather than at import, so nothing imported is read
    while the modules are still loading, and kept, so the board sees one
    descriptor for the life of the page. */
+function badgeDetails(player: Parameters<typeof cbbPlayerBadge>[0]) {
+  const badge = cbbPlayerBadge(player);
+  if (!badge) return null;
+  const rating = (value: number) => value > 0 ? `+${value}` : String(value);
+  const effects = [
+    badge.off ? `Offense ${rating(badge.off)}` : null,
+    badge.def ? `Defense ${rating(badge.def)}` : null,
+  ].filter(Boolean).join(' · ');
+  return <span className="mt-1 block text-[11px] font-semibold text-primary">{badge.name} <span className="font-normal text-muted-foreground">· {effects}</span></span>;
+}
+
 let sport: CollegeSport<CbbTeam, CbbState, CbbGame, CbbRecruit, Recap> | null = null;
 
 function cbbSport(): CollegeSport<CbbTeam, CbbState, CbbGame, CbbRecruit, Recap> {
@@ -167,8 +179,13 @@ function cbbSport(): CollegeSport<CbbTeam, CbbState, CbbGame, CbbRecruit, Recap>
     rivalryRound: CBB_RIVALRY_ROUND,
     rivalOf: cbbRivalOf,
     positions: ['PG', 'SG', 'SF', 'PF', 'C'],
+    trail: {
+      sport: CBB_RECRUITING, states: CBB_SCHOOL_STATES, genName: cbbGenName,
+      depth: { PG: 1, SG: 1, SF: 1, PF: 1, C: 1 },
+      recruit: (player, cost) => cbbTrailRecruitTrait({ ...player, pos: player.pos as CbbRecruit['pos'], grade: player.trueOvr, nilAsk: cost }),
+    },
 
-    init: (id, rng, opts) => initCbb(id, rng, opts),
+    init: (id, rng, opts) => initCbb(id, rng, { ...opts, badges: true }),
     ensureIds: (st, recruits, portal) => { ensureCbbIds(st, recruits, portal); },
     playRound: (state, rng, { label }) => {
       const { games, myGames } = simCbbRound(state, rng, true);
@@ -196,13 +213,15 @@ function cbbSport(): CollegeSport<CbbTeam, CbbState, CbbGame, CbbRecruit, Recap>
       return { result, poy: race };
     },
     openOffseason: (st, rng) => cbbOpenOffseason(st, rng),
-    recruitClass: rng => cbbRecruitClass(rng),
-    portalPool: rng => cbbPortalPool(rng),
+    recruitClass: rng => cbbRecruitClass(rng, undefined, true),
+    portalPool: rng => cbbPortalPool(rng, undefined, true),
+    recruitBadge: badgeDetails,
+    rosterBadge: badgeDetails,
     payroll: st => cbbPayroll(st),
     signRecruit: (st, r, cls, rng) => cbbSignRecruit(st, r, cls, rng),
     hireCoordinator: (st, id) => cbbHireCoordinator(st, id),
     fireCoordinator: (st, role) => cbbFireCoordinator(st, role),
-    offseason: (st, rng) => cbbOffseason(st, rng, true),
+    offseason: (st, rng) => cbbOffseason(st, rng, true, true),
     enableDepth: (st, rng) => cbbEnableDepth(st, rng),
     strength: t => cbbStrength(t),
     units: t => cbbUnits(t),

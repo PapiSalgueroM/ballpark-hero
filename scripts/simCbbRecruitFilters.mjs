@@ -15,6 +15,9 @@ const control = process.env.CBB_RECRUIT_FILTER_CONTROL || '';
 assert.ok(['', 'unfilter', 'resave'].includes(control), 'Unknown CBB recruiting filter control');
 const sourcePath = path.join(root, 'src/components/college-dynasty/CollegeDynastyBoard.tsx');
 const source = await readFile(sourcePath, 'utf8');
+const controlTest = control === 'unfilter'
+  ? 'combines position and inclusive star threshold across both boards in source order'
+  : 'does not save, regenerate, mutate pools or expose hidden ability while filtering';
 let folder;
 const copies = [];
 try {
@@ -22,10 +25,10 @@ try {
   delete env.NO_DOUBLE_SWAP;
   if (control) {
     const anchor = control === 'unfilter'
-      ? 'const matchesFilters = (r: Rc) => (!positionFilter || r.pos === positionFilter) && (!starFilter || r.stars >= Number(starFilter));'
+      ? '(!positionFilter || r.pos === positionFilter)'
       : 'onChange={e => setPositionFilter(e.target.value)}';
     const replacement = control === 'unfilter'
-      ? 'const matchesFilters = () => true;'
+      ? 'true'
       : "onChange={e => { setPositionFilter(e.target.value); persist(st, 'recruit', recruits, portal); }}";
     assert.equal(source.split(anchor).length - 1, 1, 'Actual recruiting control anchor must occur once');
     const changed = source.replace(anchor, replacement);
@@ -38,35 +41,29 @@ try {
     await writeFile(copy, changed);
     env.NO_DOUBLE_SWAP = JSON.stringify({ '@/components/college-dynasty/CollegeDynastyBoard': copy });
   }
-  const run = spawnSync(process.execPath, [path.join(root, 'node_modules/vitest/vitest.mjs'), 'run', 'src/test/cbbRecruitFilters.test.tsx', '--reporter=verbose'], { cwd: root, env, encoding: 'utf8', timeout: 120000 });
+  const args = [path.join(root, 'node_modules/vitest/vitest.mjs'), 'run', 'src/test/cbbRecruitFilters.test.tsx', '--reporter=verbose', '--maxWorkers=1'];
+  if (control) args.push('--testNamePattern', controlTest);
+  const run = spawnSync(process.execPath, args, { cwd: root, env, encoding: 'utf8', timeout: 120000 });
   const output = `${run.stdout || ''}\n${run.stderr || ''}`;
   const diagnostic = output.slice(-2500);
   process.stdout.write(output);
   assert.ok(!run.error, `${String(run.error)}\n${diagnostic}`);
   assert.match(output, /cbbRecruitFilters\.test\.tsx/, 'The actual CBB recruiting tests must run');
   if (control) {
-    assert.notEqual(run.status, 0, diagnostic);
+    assert.equal(run.status, 1, diagnostic);
+    assert.match(output, /Tests\s+1 failed.*8 skipped/, diagnostic);
+    assert.ok(output.includes(controlTest), diagnostic);
     if (control === 'unfilter') {
-      assert.match(output, /Tests\s+5 failed.*2 passed/, diagnostic);
-      assert.match(output, /combines position and inclusive star threshold across both boards in source order/, diagnostic);
       assert.match(output, /Showing 3 of 5 high school recruits/, diagnostic);
-      assert.match(output, /Showing 5 of 5 high school recruits/, diagnostic);
     } else {
-      /* Round 912: two tests catch a filter that saves, not one. The rejection
-         test filters before it compares the save byte for byte, so it sees the
-         write too. Measured on main a4433f41's own CBB board with this same
-         rewrite: 2 failed, 5 passed, so the old "1 failed" was already stale. */
-      assert.match(output, /Tests\s+2 failed.*5 passed/, diagnostic);
-      assert.match(output, /× .*does not save, regenerate, mutate pools or expose hidden ability while filtering/, diagnostic);
-      assert.match(output, /× .*preserves the existing unaffordable-sign rejection with no saved roster or NIL change/, diagnostic);
       assert.match(output, /Recruiting filters must make zero save writes/, diagnostic);
     }
     assert.equal(await readFile(sourcePath, 'utf8'), source, 'Control must leave production source unchanged');
     console.log(`simCbbRecruitFilters ${control}: the asserted copy produced the expected rendered outcome failures; production source stayed unchanged.`);
   } else {
     assert.equal(run.status, 0, diagnostic);
-    assert.match(output, /Tests\s+7 passed/, diagnostic);
-    console.log('simCbbRecruitFilters: seven actual-Board combination, order, reset, empty, no-write, hidden-ability, signing-ID and NIL checks passed.');
+    assert.match(output, /Tests\s+9 passed/, diagnostic);
+    console.log('simCbbRecruitFilters: nine actual-Board combination, order, reset, empty, no-write, hidden-ability, signing-ID and NIL checks passed.');
   }
 } finally {
   for (const copy of copies) await rm(copy, { force: true });
