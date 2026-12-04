@@ -4,6 +4,12 @@ Aussie Rules Manager lists the legal senior players available for the club's fir
 
 All 50 focused engine, board and save tests passed. The negative control that limited acceptance to the old first offer failed the alternate-deal test as intended. On the production build at 320, 390 and 1366 px, a finished-season save surfaced 185 legal deals. Filtering returned the two exact matches and accepting a non-default player transferred the real pick, advanced to the draft and restored the trade after reload. Only the AFL route's sitemap date changed.
 
+### December 3, 2026. College recruiting budget filter
+
+College Football and College Basketball Dynasty can show only recruits within the current NIL budget. The filter works with the existing position and star filters across the high school board and transfer portal. Selecting a position also shows the best current roster rating for comparison. The boards update their counts and offers after a signing without changing the order or the saved class format.
+
+All 17 recruiting page tests and 24 recruiting engine tests passed. The two new cases failed before the budget checkbox existed. The older full-dynasty fixtures diverge from their recording on the first played week or round on both the parent and candidate, before recruiting opens.
+
 ### December 3, 2026. NRL offseason Trade Finder
 
 Contracts now lets a manager filter legal offseason swaps by incoming position and by whether a swap preserves next year's cap room. Each accepted move takes both players' agreed wages and remaining terms to their new clubs. The existing rules still check position cover and the cap in both clubs' affected seasons.

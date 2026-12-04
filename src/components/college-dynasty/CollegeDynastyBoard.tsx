@@ -243,6 +243,7 @@ export default function CollegeDynastyBoard<
   const [portal, setPortal] = useState<Rc[] | null>(null);
   const [positionFilter, setPositionFilter] = useState('');
   const [starFilter, setStarFilter] = useState('');
+  const [withinBudget, setWithinBudget] = useState(false);
   const [wonNow, setWonNow] = useState(false);
   /* Round 728: which chair's market is open in the hiring window, one at a
      time so the offseason screen stays short. */
@@ -703,9 +704,12 @@ export default function CollegeDynastyBoard<
 
   if (phase === 'recruit' && (recruits || portal)) {
     const sk = sport.skin;
-    const matchesFilters = (r: Rc) => (!positionFilter || r.pos === positionFilter) && (!starFilter || r.stars >= Number(starFilter));
+    const matchesFilters = (r: Rc) => (!positionFilter || r.pos === positionFilter)
+      && (!starFilter || r.stars >= Number(starFilter)) && (!withinBudget || r.nilAsk <= st.nil);
     const visibleRecruits = (recruits ?? []).filter(matchesFilters);
     const visiblePortal = (portal ?? []).filter(matchesFilters);
+    const topRating = my.players.reduce<number | null>((top, player) =>
+      player.pos === positionFilter ? Math.max(top ?? player.ovr, player.ovr) : top, null);
     /* Round 530: a signing slams in at the top of the class feed; a refused
        one ticks in. Older lines keep their key and stay put. */
     const feedLines = feed.slice(0, 4).map((n, i) => (
@@ -736,9 +740,16 @@ export default function CollegeDynastyBoard<
               {[2, 3, 4, 5].map(stars => <option key={stars} value={stars}>{stars}+ stars</option>)}
             </select>
           </label>
-          <button onClick={() => { setPositionFilter(''); setStarFilter(''); }} disabled={!positionFilter && !starFilter} className={`min-h-11 rounded-lg border border-border px-3 text-xs font-bold text-foreground hover:bg-secondary disabled:opacity-50${sk.focus}`}>
+          <label className="flex min-h-11 items-center gap-2 text-xs font-bold text-foreground">
+            <input type="checkbox" checked={withinBudget} onChange={e => setWithinBudget(e.target.checked)} />
+            Within NIL budget
+          </label>
+          <button onClick={() => { setPositionFilter(''); setStarFilter(''); setWithinBudget(false); }} disabled={!positionFilter && !starFilter && !withinBudget} className={`min-h-11 rounded-lg border border-border px-3 text-xs font-bold text-foreground hover:bg-secondary disabled:opacity-50${sk.focus}`}>
             Reset filters
           </button>
+          {positionFilter && <p className="basis-full text-xs text-muted-foreground">
+            {topRating === null ? `No ${positionFilter} on your current roster` : `Your top ${positionFilter} is rated ${topRating} OVR`}
+          </p>}
         </div>
         {sk.feedBox === 'live' ? (
           <div aria-label="Recruiting updates" aria-live="polite" className="h-28 overflow-y-auto rounded-2xl border border-border bg-card p-3 text-xs text-muted-foreground [overflow-anchor:none]">
