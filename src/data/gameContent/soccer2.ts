@@ -1722,6 +1722,7 @@ export const SOCCER_CONTENT_2: GameContentMap = {
         items: [
           "Wiped out clubs keep playing, and one win takes back a whole empire.",
           "Level games go to penalties, so there are no draws, ever.",
+          "In the separate Frontier campaign, you get two training sessions for up to three away matches. Spend one or both on a border rival to improve the win chance shown on its card. Saving a session keeps it available for a later fixture. Replay the same draw to compare your opponents and training choices.",
         ],
       },
       {
