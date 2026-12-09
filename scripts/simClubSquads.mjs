@@ -296,8 +296,9 @@ const codeOf = file => readFileSync(path.join(ROOT, file), 'utf8')
   .replace(/^\s*\/\/.*$/gm, '');
 const page = codeOf('src/pages/SoccerCareer.tsx');
 if (!page.includes('depthChart(')) fail('the career page never builds a depth chart');
-const tileMounts = page.split('<SquadTile career={career} />').length - 1;
-if (tileMounts !== 1) fail(`the career page mounts the Squad tile ${tileMounts} times, not once`);
+const tileMounts = [...page.matchAll(/<SquadTile\b[\s\S]*?\/>/g)];
+if (tileMounts.length !== 1) fail(`the career page mounts the Squad tile ${tileMounts.length} times, not once`);
+if (!tileMounts[0]?.[0].includes('career={career}')) fail('the Squad tile needs the active career');
 if (page.includes('SquadDepthCard')) fail('the career page still names the old squad card');
 const tileCode = codeOf('src/components/soccer-career/SquadTile.tsx');
 if (!tileCode.includes('const view = useMemo(() => squadView(career), [career]);')) {

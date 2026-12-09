@@ -1,3 +1,15 @@
+### December 9, 2026. Simulation blueprint and Soccer baseline
+
+Work through [BLUEPRINT.md](BLUEPRINT.md) in order. Finish Soccer, then NFL, NBA, MLB and NHL. Use fresh route-level traffic to order the rest after that. The blueprint compares five career and franchise references and gives each sport or discipline a named ruleset and acceptance checklist.
+
+The first Soccer audit checked Arsenal's 25 opening rows. Six ages were one year too high on August 1, and one Argentine player appeared at English Arsenal. The two roster producers now use source evidence to prevent the wrong association in Club Manager and Soccer Career. Club Manager's squad list labels ratings, wages and deal lengths as game estimates. [Arsenal audit](audits/ARSENAL-OPENING-2026-12-09.md)
+
+The 1,000-season Club Manager baseline reconciled 380,000 league results, 38,000 managed matches and 983 confirmed scoring leaders. The named scoring edition lifts goals from 2.618 to 2.835 per match and the points gap from first to last from 48.078 to 60.449. Scoring, standings and leader checks passed the matched run and a separate 100-season seed block. Fresh modern Premier League careers pin the new edition. Older saves, cup fixtures and other leagues use their original scoring. [Premier League comparison](audits/SOCCER-REALISM-2026-12-09.md)
+
+Production browser playthroughs at 320, 390, 768 and 1366 pixels covered the Club Manager guide, corrected Arsenal ages, a quick-sim entry, a new save reload, the old Everton week 15 save, and Soccer Career Arsenal starters and bench in both affected seasons. The application typecheck passed. The pre-existing frozen-guide and College Football Dynasty description findings appeared in the built-site suite.
+
+The overall realism screen still fails the managed match injury target. The new score run recorded 14.246 injury events per 1,000 nominal player-hours. Continue with calendar-based recovery and comparable time-loss measurement before adding more Soccer features. Manchester City's next roster review checked 22 players and found five opening ages to correct. That review has made no roster changes yet.
+
 ### December 4, 2026. Shared basketball season
 
 The basketball shared-season branch adds an optional game mode to NBA My Career and NBA Front Office. A new browser-local world uses fictional players, 82 scheduled games per team, one result ledger, shared lineup minutes, training, trades, play-ins, playoffs and a season recap. The existing modes load through their original routes and save formats. The connected season is one modern season, with an awards and payroll close after the postseason.

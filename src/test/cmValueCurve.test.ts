@@ -408,7 +408,7 @@ describe('levelFrom: the age read run backwards, total', () => {
    once the age read is live. The library has to give every row from the files as main ships them. */
 type World = { rosters: Record<string, { n: string; a: number; r: number }[]>; top: number; rawTop: number; rows: number; changed: number; onTheTop: string[] };
 const ERAS: Record<string, World> = {
-  era2005: { rosters: ERA2005_ROSTERS, top: 96, rawTop: 86, rows: 1727, changed: 829, onTheTop: ['Ronaldinho', 'Thierry Henry'] },
+  era2005: { rosters: ERA2005_ROSTERS, top: 96, rawTop: 86, rows: 1723, changed: 828, onTheTop: ['Ronaldinho', 'Thierry Henry'] },
   era2010: { rosters: ERA2010_ROSTERS, top: 97, rawTop: 90, rows: 1751, changed: 890, onTheTop: ['Cristiano Ronaldo', 'Lionel Messi'] },
   era2015: { rosters: ERA2015_ROSTERS, top: 98, rawTop: 91, rows: 1659, changed: 738, onTheTop: ['Cristiano Ronaldo', 'Lionel Messi'] },
   era2020: { rosters: ERA2020_ROSTERS, top: 94, rawTop: 93, rows: 1774, changed: 862, onTheTop: ['Kylian Mbappé', 'Lionel Messi'] },
@@ -833,15 +833,15 @@ describe('the birth date ledger: two publishers of two kinds a man, neither a wi
     expect(birthRowProblems({ ...good, sources: [good.sources[0]] }).join(' | ')).toMatch(/under two publishers/);
   });
 
-  it('every one of the 109 rows meets the rule, and none is thin', () => {
+  it('every one of the 115 rows meets the rule, and none is thin', () => {
     expect(birthLedger.asOf).toBe(AGES_AS_OF);
-    expect(birthLedger.rows.length).toBe(109);
+    expect(birthLedger.rows.length).toBe(115);
     const problems = birthLedger.rows.flatMap(birthRowProblems);
     expect(problems).toEqual([]);
     expect(birthLedger.rows.filter((r: any) => r.thin).map((r: any) => r.name)).toEqual([]);
     /* one man a row, and a publisher is one kind of publisher everywhere in the file */
     const keys = birthLedger.rows.map((r: any) => `${r.name}|${r.club}`);
-    expect(new Set(keys).size).toBe(109);
+    expect(new Set(keys).size).toBe(115);
     const kind = new Map<string, Set<string>>();
     for (const r of birthLedger.rows) for (const s of r.sources) kind.set(s.publisher, (kind.get(s.publisher) ?? new Set()).add(s.family));
     expect([...kind.entries()].filter(([, set]) => set.size !== 1).map(([p]) => p)).toEqual([]);
@@ -886,12 +886,12 @@ describe('the birth date ledger: two publishers of two kinds a man, neither a wi
       if (table.age !== exact && table.age !== exact + 1) off.push(`${r.name}: moved to ${table.age}, exact ${exact}`);
     }
     expect(off).toEqual([]);
-    expect([bulk, written]).toEqual([82, 27]);
+    expect([bulk, written]).toEqual([88, 27]);
   });
 
   it('the three ledgers join with no two dates for one man, and every ledger man is in his squad once', () => {
     const births = realBirths();
-    expect(births.size).toBe(525);
+    expect(births.size).toBe(531);
     const lost: string[] = [];
     for (const r of birthLedger.rows) {
       const rows = (CM_ROSTERS[r.club] ?? []).filter(p => p.n === r.name);
@@ -921,7 +921,7 @@ describe('what every 2026 age will stand on (the basis file), man for man agains
     const uneven = stocked.filter(([club, list]) => agesBasis.clubs[club].length !== list.length).map(([club]) => club);
     expect(uneven).toEqual([]);
     const men = stocked.reduce((sum, [, list]) => sum + list.length, 0);
-    expect([agesBasis.players, men, CM_ROSTER_META.players]).toEqual([4401, 4401, 4401]);
+    expect([agesBasis.players, men, CM_ROSTER_META.players]).toEqual([4400, 4400, 4400]);
   });
 
   it('every line is what the ages rule resolves from the committed ledgers, and its last item is the value rating', () => {
@@ -959,13 +959,13 @@ describe('what every 2026 age will stand on (the basis file), man for man agains
     /* These restate the value table as the lead pulled it (2026-10-07): how each age is known, and
        how far the August age sits from the age main ships today. A new pull recounts them, and
        scripts/genCmAgesBasis2026.mjs prints all three. */
-    expect(basisCount).toEqual({ born: 427, moved: 3974 });
+    expect(basisCount).toEqual({ born: 433, moved: 3967 });
     /* Round 1600: the squads file ships these August ages now (before it, one over for 4,221 men, the same
        for 176 and one under for 4). The one input proof (Round 1600's fixer, remote check r1600-rr, line rr3-proof,
        head 178a1fd8c): with the squads file put back to the base's (14a9af704) the old count replays green. */
-    expect(againstShipped).toEqual({ '0': 4401 });
-    expect(changed).toBe(2078);
-    console.log(`2026 at the flip: ${changed} of 4401 ratings change; by points ${JSON.stringify(swing)}`);
+    expect(againstShipped).toEqual({ '0': 4400 });
+    expect(changed).toBe(2077);
+    console.log(`2026 at the flip: ${changed} of 4400 ratings change; by points ${JSON.stringify(swing)}`);
   });
 
   it('the eight 2026 men of the brief table come out of the files alone: squads file, basis, ages rule, age read', () => {

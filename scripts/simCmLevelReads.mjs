@@ -273,7 +273,7 @@ console.log('4. the past seasons, read at load: the stretch (the level), then th
   const { eras } = B2;
   /* Round 1214's counts of the rows the read changes in each season, and its 2005 to 2020 table rows (the notes'
      table, two other people's arithmetic on the same files). */
-  const CHANGED = { era2005: 829, era2010: 890, era2015: 738, era2020: 862 };
+  const CHANGED = { era2005: 828, era2010: 890, era2015: 738, era2020: 862 };
   const TABLE = [
     ['era2005', 'Barcelona', 'Ronaldinho', 96], ['era2005', 'Arsenal', 'Thierry Henry', 96], ['era2005', 'Barcelona', 'Lionel Messi', 67],
     ['era2005', 'Manchester United', 'Cristiano Ronaldo', 84], ['era2010', 'Barcelona', 'Lionel Messi', 97], ['era2010', 'Real Madrid', 'Cristiano Ronaldo', 97],
@@ -316,8 +316,8 @@ console.log('4. the past seasons, read at load: the stretch (the level), then th
    file's men in the engine's world, a RECORDED BASELINE (counts exact, means to two decimals): measured by the run
    reviewer on cd95e82f4 (r1600-run4, popProbe) and again here (r1600-fix2). It moves only when a file moves; re-take
    it then, with the cause. (c) The shape R1 rules: every man of 24 to 29 shows his level, the under 24s read below
-   theirs, the men of 30 and over above theirs, no row past the ceiling. 4,400 men, not 4,401: Ryan Fraser leaves
-   Southampton at join time (CM_ALEAGUE_SUPERSEDES), on the base too. */
+   theirs, the men of 30 and over above theirs, no row past the ceiling. The Dec 2026 Arsenal audit removes
+   one man from the main file. Ryan Fraser leaves Southampton at join time (CM_ALEAGUE_SUPERSEDES). */
 section = 5;
 console.log('5. today\'s world as shipped: every row on the read, and the age band table');
 {
@@ -338,7 +338,7 @@ console.log('5. today\'s world as shipped: every row on the read, and the age ba
     `today's world: ${offRead} rows off the read, ${offLevel} levels off, ${unaligned} unaligned, ${over} past the ceiling`);
   const men = Object.keys(B2.ro.CM_ROSTERS).flatMap(club => (worldB[club] ?? []).map(b => ({ n: b.n, age: b.a, level: b.lv ?? b.r, shown: b.r })));
   const mean = xs => +(xs.reduce((s, x) => s + x, 0) / Math.max(1, xs.length)).toFixed(2);
-  const BANDS = [[14, 20, 327, 74.63, 70.09], [21, 23, 924, 74.55, 72.70], [24, 29, 2322, 74.62, 74.62],
+  const BANDS = [[14, 20, 326, 74.66, 70.12], [21, 23, 924, 74.55, 72.70], [24, 29, 2322, 74.62, 74.62],
     [30, 32, 553, 72.94, 74.52], [33, 35, 230, 70.94, 74.66], [36, 99, 44, 68.64, 75.48]];
   let bandsOff = 0;
   for (const [lo, hi, n, level, shown] of BANDS) {
@@ -351,7 +351,7 @@ console.log('5. today\'s world as shipped: every row on the read, and the age ba
   check(bandsOff === 0, `the age band table: ${bandsOff} of ${BANDS.length} bands off the recorded baseline`);
   const vets = men.filter(m => m.age >= 30);
   const top100 = [...men].sort((x, y) => y.shown - x.shown || x.n.localeCompare(y.n)).slice(0, 100);
-  const VETS = [['men of the main file', men.length, 4400], ['rows the read changes', men.filter(m => m.shown !== m.level).length, 2077],
+  const VETS = [['men of the main file', men.length, 4399], ['rows the read changes', men.filter(m => m.shown !== m.level).length, 2076],
     ['veterans', vets.length, 827], ['veteran level', mean(vets.map(m => m.level)), 72.16], ['veteran shown', mean(vets.map(m => m.shown)), 74.61],
     ['veterans shown 75 up', vets.filter(m => m.shown >= 75).length, 394], ['80 up', vets.filter(m => m.shown >= 80).length, 118],
     ['85 up', vets.filter(m => m.shown >= 85).length, 17], ['veterans in the top 100', top100.filter(m => m.age >= 30).length, 7]];

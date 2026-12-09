@@ -2,7 +2,7 @@
 // Source: Supabase player_market_values_dedup (2026 rows, 2025 fallback at a
 // 5% discount) PLUS the verified summer 2026 transfer overlay
 // (scripts/transferOverlay2026.mjs), so squads reflect August 2026 after the
-// window. 4401 players, 426 clubs across the big five leagues
+// window. 4400 players, 426 clubs across the big five leagues
 // (2026-27 memberships), EFL Championship, Saudi Pro League, MLS East and
 // West, Eredivisie, Primeira Liga, Scottish Premiership, Süper Lig,
 // 2. Bundesliga, Belgian Pro League, Austrian Bundesliga, Super League
@@ -40,7 +40,7 @@ export const CM_ROSTER_META = {
   curve: 2,
   generated: '2026-10-07',
   asOf: 'August 2026, after the summer window',
-  players: 4401,
+  players: 4400,
   clubs: 426,
   overlayMoves: 734,
 };
@@ -454,17 +454,16 @@ export const CM_ROSTERS: Record<string, BakedPlayer[]> = {
     { n: 'Noni Madueke', p: 'RW', a: 24, v: 40.5, r: 86 },
     { n: 'Piero Hincapié', p: 'CB', a: 24, v: 40.5, r: 86 },
     { n: 'Riccardo Calafiori', p: 'LB', a: 24, v: 40.5, r: 86 },
-    { n: 'Ezri Konsa', p: 'CB', a: 29, v: 32.3, r: 85 },
+    { n: 'Ezri Konsa', p: 'CB', a: 28, v: 32.3, r: 85 },
     { n: 'Cristhian Mosquera', p: 'CB', a: 22, v: 28.5, r: 84 },
-    { n: 'David Raya', p: 'GK', a: 31, v: 28.5, r: 84 },
-    { n: 'Myles Lewis-Skelly', p: 'LB', a: 20, v: 28.5, r: 84 },
-    { n: 'Ben White', p: 'RB', a: 29, v: 24, r: 83 },
+    { n: 'David Raya', p: 'GK', a: 30, v: 28.5, r: 84 },
+    { n: 'Myles Lewis-Skelly', p: 'LB', a: 19, v: 28.5, r: 84 },
+    { n: 'Ben White', p: 'RB', a: 28, v: 24, r: 83 },
     { n: 'Christos Tzolis', p: 'LW', a: 24, v: 24, r: 83 },
     { n: 'Mikel Merino', p: 'CM', a: 30, v: 24, r: 83 },
-    { n: 'Max Dowman', p: 'RW', a: 17, v: 16.5, r: 81 },
+    { n: 'Max Dowman', p: 'RW', a: 16, v: 16.5, r: 81 },
     { n: 'Illan Meslier', p: 'GK', a: 26, v: 8.3, r: 77 },
-    { n: 'Kepa Arrizabalaga', p: 'GK', a: 32, v: 6, r: 76 },
-    { n: 'Valentín Serrano', p: 'LM', a: 20, v: 0.8, r: 64 },
+    { n: 'Kepa Arrizabalaga', p: 'GK', a: 31, v: 6, r: 76 },
   ],
   'Ascoli': [
     { n: 'Andrea Oliveri', p: 'RM', a: 23, v: 0.8, r: 64 },

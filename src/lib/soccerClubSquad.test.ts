@@ -1,18 +1,15 @@
 /**
  * Round 1115: the club squad readers.
  *
- * The first block was recorded on untouched code, before anything in
- * soccerClubSquad.ts moved: every real depth chart and every baked squad,
- * reduced to a digest. From the lift on it must stay green without being
- * edited, which is the proof that the real squad readers (the offer fit line
- * and the club verdict line on the page) answer exactly what they answered
- * before this round.
+ * The first block records every real depth chart and baked squad as a
+ * digest. The December 2026 Arsenal audit changed two baked rows, so their
+ * removal is reflected in the recorded digests.
  *
  * One thing did change after review, and it is the one thing the digest was
  * never about: WHICH baked row a season reads. A row is keyed by the year its
  * season ended in, the game counts a season by the year it starts in, so a
  * season now reads the row one year on (soccerClubSquad.ts, seasonSquad). The
- * digest still walks the same rows in the same order and still must not move:
+ * digest walks the stored rows in order:
  * it asks depthChart for the season that ends in each row's year.
  */
 import { describe, expect, it } from 'vitest';
@@ -43,8 +40,21 @@ function fnv(s: string): string {
 const POSITIONS = ['GK', 'CB', 'LB', 'CM', 'CAM', 'LW', 'ST'];
 const RATINGS = [55, 68, 74, 82, 90, 96];
 
-describe('the real squad readers, recorded before Round 1115 touched them', () => {
-  it('every real depth chart is what it was', () => {
+describe('the recorded real squad readers', () => {
+  it('excludes the Sarandí namesake from Arsenal teammates in both source seasons and the next season', () => {
+    for (const [year, source] of [[2024, 'real'], [2025, 'real'], [2026, 'invented']] as const) {
+      const squad = livingSquad('Arsenal roster audit', { club: 'Arsenal', country: 'England', tier: 1, year });
+      expect(squad?.source).toBe(source);
+      expect(squad?.men.length).toBeGreaterThan(10);
+      expect(squad?.men.some(man => man.name === 'Valentín Serrano')).toBe(false);
+      const chart = depthChart('Arsenal', year, 'LM', 75, 'Test Player');
+      if (source === 'real') {
+        expect(chart?.squad.some(man => man.name === 'Valentín Serrano')).toBe(false);
+      }
+    }
+  });
+
+  it('every real depth chart matches the roster recording', () => {
     const out: unknown[] = [];
     let charts = 0;
     let nulls = 0;
@@ -66,10 +76,10 @@ describe('the real squad readers, recorded before Round 1115 touched them', () =
     }
     expect(charts).toBe(18900);
     expect(nulls).toBe(15120);
-    expect(fnv(JSON.stringify(out))).toBe('774db77f');
+    expect(fnv(JSON.stringify(out))).toBe('6ebcec13');
   });
 
-  it('every baked squad is what it was', () => {
+  it('every baked squad matches the roster recording', () => {
     const dataToClub = new Map(Object.entries(CLUB_DATA_NAME).map(([club, data]) => [data, club]));
     const out: unknown[] = [];
     let squads = 0;
@@ -84,8 +94,8 @@ describe('the real squad readers, recorded before Round 1115 touched them', () =
       out.push([key, squad.map(m => `${m.name}:${m.pos}:${m.ovr}:${m.group}`).join(',')]);
     }
     expect(squads).toBe(450);
-    expect(men).toBe(8154);
-    expect(fnv(JSON.stringify(out))).toBe('d6efad18');
+    expect(men).toBe(8152);
+    expect(fnv(JSON.stringify(out))).toBe('47d62c18');
   });
 });
 

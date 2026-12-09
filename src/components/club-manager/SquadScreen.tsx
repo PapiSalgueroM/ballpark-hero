@@ -655,6 +655,11 @@ export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onS
           </button>
         </span>
       </div>
+      {squad.some(isRealPlayer) && (
+        <p data-cm-deal-note="squad" className="pb-1.5 pt-1 text-[11px] text-muted-foreground">
+          Ratings, wages and deal lengths are game estimates.
+        </p>
+      )}
       {/* The column heads, 768 up. Tap one to sort by it, again to flip it. */}
       <div className={cn('hidden border-b border-border/60 pb-1', GRID)}>
         {DESK_HEADS.map((key, i) => {
@@ -701,11 +706,6 @@ export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onS
       <p className="text-[9px] text-muted-foreground pt-2">
         Tap a player for the full picture. The ceiling is the scouts' read, never the real number, and a better lead scout narrows it.
       </p>
-      {squad.some(isRealPlayer) && (
-        <p data-cm-deal-note="squad" className="text-xs text-muted-foreground pt-1">
-          Wages and deal lengths are this game's numbers. No real player's real contract is in the game.
-        </p>
-      )}
     </div>
     </RestoredOpen.Provider></CmHost>
   );
