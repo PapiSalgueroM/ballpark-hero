@@ -1,0 +1,651 @@
+{
+  "date": "2026-09-03",
+  "openingRegistration": "https://www.premierleague.com/en/news/4706139",
+  "activeAdoptable": [
+    {
+      "player": "Aarón Anselmino",
+      "cmId": "p-aaron-anselmino",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2031,
+      "exactEndDate": "2031-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/1494947/aaron-anselmino",
+        "https://capology.com/club/chelsea/salarissen/"
+      ],
+      "dateSnapshotSHA256": "1096e56a7df85164c4bc271884ed62fa39fc0572d7202ea76bb81614f02aeb21",
+      "termSource": "https://www.chelseafc.com/en/news/article/anselmino-completes-chelsea-move"
+    },
+    {
+      "player": "Cole Palmer",
+      "cmId": "p-cole-palmer",
+      "ownerClub": "Chelsea",
+      "endSummerYear": 2033,
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.chelseafc.com/en/news/article/cole-palmer-signs-new-chelsea-contract",
+        "https://www.skysports.com/transfer/news/11668/13196429/cole-palmer-chelsea-forward-signs-two-year-contract-extension-at-stamford-bridge-until-summer-2033",
+        "https://www.chelseafc.com/en/news/article/cole-palmer-signs-new-chelsea-contract-2034"
+      ],
+      "cutoffNote": "2033 opening term. The 2034 renewal was signed in October."
+    },
+    {
+      "player": "Danny Welbeck",
+      "cmId": "p-danny-welbeck",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2028,
+      "exactEndDate": "2028-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/113836/danny-welbeck",
+        "https://www.capology.com/player/danny-welbeck-33203/"
+      ],
+      "dateSnapshotSHA256": "3edeb8eb9cc7eee2ece1c8614ce069b4cec460567ffa8ead6a1781e417b2f825",
+      "termSource": "https://www.skysports.com/football/news/13568440/chelsea-transfer-news-danny-welbeck-completes-move-to-stamford-bridge-from-brighton-for-undisclosed-fee"
+    },
+    {
+      "player": "Emiliano Martínez",
+      "cmId": "p-emiliano-martinez",
+      "ownerClub": "Chelsea",
+      "endSummerYear": 2028,
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.theguardian.com/football/2026/aug/29/xabi-alonso-chelsea-keepers-robert-sanchez-emiliano-martinez",
+        "https://www.footballtransfers.com/en/transfer-news/uk-premier-league/2026/08/fabrizio-romano-enzo-fernandez-julian-alvarez-jack-grealish",
+        "https://www.chelseafc.com/en/news/article/emiliano-martinez-signs-for-chelsea"
+      ],
+      "cutoffNote": "Two-year signed base plus one option. Chelsea announces the maximum 2029 date. Guardian and Romano independently report the 2028 base. The exact base day and option holder remain unpublished.",
+      "reportedExtensionYears": 1
+    },
+    {
+      "player": "Emmanuel Emegha",
+      "cmId": "p-emmanuel-emegha",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2033,
+      "exactEndDate": "2033-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/1183148/emanuel-emegha",
+        "https://capology.com/club/chelsea/salarissen/"
+      ],
+      "dateSnapshotSHA256": "21c4605c6dba7fd88834f653d7174658689f8111bab4f8531168775f00017f64",
+      "termSource": "https://www.fourfourtwo.com/news/chelsea-beat-transfer-rivals-to-sign-huge-new-striker-on-seven-year-deal-report"
+    },
+    {
+      "player": "Estêvão",
+      "cmId": "p-estevao",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2033,
+      "exactEndDate": "2033-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/1580774/estevao",
+        "https://capology.com/jogador/estevao-39196/"
+      ],
+      "dateSnapshotSHA256": "a030d1fe4a2b25efa6e6e504bcdb72107fe45f6fd5102c519903e9b7286b9e94",
+      "termSource": "https://www.transfermarkt.us/estevao/profil/spieler/1056993"
+    },
+    {
+      "player": "Geovany Quenda",
+      "cmId": "p-geovany-quenda",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2034,
+      "exactEndDate": "2034-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/1530314/geovany-quenda",
+        "https://capology.com/player/geovany-quenda-39202/"
+      ],
+      "dateSnapshotSHA256": "037b174a63bf3f0d66372ad6cbd20f1f60dee4697e1360672bbbe59e806fc9aa",
+      "termSource": "https://www.chelseafc.com/en/news/article/geovany-quenda-joins-chelsea"
+    },
+    {
+      "player": "Jamie Gittens",
+      "cmId": "p-jamie-gittens",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2032,
+      "exactEndDate": "2032-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/1113692/jamie-gittens",
+        "https://www.transfermarkt.us/jamie-gittens/marktwertverlauf/spieler/670882"
+      ],
+      "dateSnapshotSHA256": "210b432b9a70fbba8dc0e3115eb9d3aeee0e4696f5c377a90c0c2b0e4ade49d1",
+      "termSource": "https://www.chelseafc.com/en/news/article/jamie-gittens-signs-for-chelsea"
+    },
+    {
+      "player": "João Pedro",
+      "cmId": "p-joao-pedro",
+      "ownerClub": "Chelsea",
+      "endSummerYear": 2032,
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.bbc.com/sport/football/articles/c79g2z11r81o",
+        "https://as.com/futbol/internacional/xabi-presume-del-benzema-fallido-del-barca-f202609-n/",
+        "https://www.chelseafc.com/en/news/article/joao-pedro-signs-new-chelsea-contract"
+      ],
+      "cutoffNote": "August 22 new terms have a 2032 base and two optional years. Chelsea announces 2034, which is the outer date. BBC confirms that the previous deal was 2032 plus one. The precise base day and exercise mechanics remain unpublished.",
+      "reportedExtensionYears": 2
+    },
+    {
+      "player": "Jordan Henderson",
+      "cmId": "p-jordan-henderson",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2028,
+      "exactEndDate": "2028-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/156008/jordan-henderson",
+        "https://www.capology.com/jugador/jordan-henderson-33041/"
+      ],
+      "dateSnapshotSHA256": "c00651c82c3c416861d3ed2c7e91e49ead925c45ad2d6809576c5226206e4842",
+      "termSource": "https://www.chelseafc.com/en/news/article/jordan-henderson-joins-chelsea-transfer"
+    },
+    {
+      "player": "Jorrel Hato",
+      "cmId": "p-jorrel-hato",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2032,
+      "exactEndDate": "2032-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/1413846/jorrel-hato",
+        "https://www.transfermarkt.us/jorrel-hato/profil/spieler/904802"
+      ],
+      "dateSnapshotSHA256": "cc54721b574d82bcbb2bad9ad2d471f3e15acd024b4739687003bf728fba515d",
+      "termSource": "https://www.chelseafc.com/en/news/article/jorrel-hato-joins-chelsea"
+    },
+    {
+      "player": "Josh Acheampong",
+      "cmId": "p-josh-acheampong",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2029,
+      "exactEndDate": "2029-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/1400216/josh-acheampong",
+        "https://www.transfermarkt.us/josh-acheampong/marktwertverlauf/spieler/1004708"
+      ],
+      "dateSnapshotSHA256": "4ad22218b3db782f6a0cafed8b9a2995136d66a00a13a60c57526d45cebc78af",
+      "termSource": "https://www.chelseafc.com/en/news/article/josh-acheampong-signs-new-chelsea-contract"
+    },
+    {
+      "player": "Levi Colwill",
+      "cmId": "p-levi-colwill",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2029,
+      "exactEndDate": "2029-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/1096400/levi-colwill",
+        "https://www.transfermarkt.co.uk/levi-colwill/profil/spieler/614258/from/"
+      ],
+      "dateSnapshotSHA256": "27e19e8cf06c2c24a832b992a25ba0dffb7192743979c8c8385d01c40ecaf875",
+      "termSource": "https://www.chelseafc.com/en/news/article/levi-colwill-new-chelsea-contract",
+      "reportedExtensionYears": 1,
+      "reportedExtensionHolder": "club"
+    },
+    {
+      "player": "Malo Gusto",
+      "cmId": "p-malo-gusto",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2030,
+      "exactEndDate": "2030-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/1197250/malo-gusto",
+        "https://www.capology.com/player/malo-gusto-37760/"
+      ],
+      "dateSnapshotSHA256": "94f16fd0b9baca7208a0dc238d9ca622b6344d65f398fb5415cd16d5f6d62f5d",
+      "termSource": "https://www.chelseafc.com/en/news/article/gusto-signs-for-chelsea"
+    },
+    {
+      "player": "Marco Palestra",
+      "cmId": "p-marco-palestra",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2033,
+      "exactEndDate": "2033-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/1473806/marco-palestra",
+        "https://www.transfermarkt.us/marco-palestra/profil/spieler/895937"
+      ],
+      "dateSnapshotSHA256": "d9b5f321a4aff848380f20b723c15a2024ba9ae28e5acacf144a69f0f68e048d",
+      "termSource": "https://www.independent.co.uk/sport/football/chelsea-marco-palestra-atalanta-signing-b3006865.html"
+    },
+    {
+      "player": "Maxence Lacroix",
+      "cmId": "p-maxence-lacroix",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2032,
+      "exactEndDate": "2032-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/950485/maxence-lacroix",
+        "https://www.capology.com/player/maxence-lacroix-36622/"
+      ],
+      "dateSnapshotSHA256": "3d529f11177b459fa0166cc64243caa6a8a8157c00d24146ae1b4e724d177139",
+      "termSource": "https://www.skysports.com/transfer/news/13566543/maxence-lacroix-transfer-news-chelsea-complete-signing-of-france-defender-from-crystal-palace"
+    },
+    {
+      "player": "Mike Penders",
+      "cmId": "p-mike-penders",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2032,
+      "exactEndDate": "2032-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "resolved move",
+      "join": "Strasbourg origin, dated Chelsea move",
+      "sources": [
+        "https://www.fotmob.com/players/1319972/mike-penders",
+        "https://www.capology.com/player/mike-penders-38564/"
+      ],
+      "dateSnapshotSHA256": "ccbe47460c1cfc225489ae477be6bc9bd4995fafb62498d8df86b6d54ea10998",
+      "termSource": "https://www.chelseafc.com/en/news/article/penders-to-join-chelsea",
+      "cutoffNote": "Chelsea playing registration uses the existing Strasbourg-origin dated move."
+    },
+    {
+      "player": "Moisés Caicedo",
+      "cmId": "p-moises-caicedo",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2033,
+      "exactEndDate": "2033-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/1137668/moises-caicedo",
+        "https://www.capology.com/jugador/moises-caicedo-37197/"
+      ],
+      "dateSnapshotSHA256": null,
+      "termSource": "https://www.chelseafc.com/en/news/article/moises-caicedo-signs-new-chelsea-contract"
+    },
+    {
+      "player": "Morgan Rogers",
+      "cmId": "p-morgan-rogers",
+      "ownerClub": "Chelsea",
+      "endSummerYear": 2032,
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.tntsports.co.uk/football/transfers/2026-2027/morgan-rogers-aston-villa-chelsea-transfer_sto23320756/story.shtml",
+        "https://en.as.com/soccer/chelsea-sign-morgan-rogers-only-three-players-have-ever-cost-more-f202607-n/",
+        "https://www.chelseafc.com/en/news/article/morgan-rogers-signs-for-chelsea"
+      ],
+      "cutoffNote": "Six signed seasons plus one reported optional year to 2033. Chelsea announces the outer date. Follow the supported base year.",
+      "reportedExtensionYears": 1
+    },
+    {
+      "player": "Pedro Neto",
+      "cmId": "p-pedro-neto",
+      "ownerClub": "Chelsea",
+      "endSummerYear": 2031,
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.chelseafc.com/en/news/article/chelsea-complete-pedro-neto-signing",
+        "https://www.theguardian.com/football/article/2024/aug/11/pedro-neto-chelsea-wolves-54m-transfer-news",
+        "https://www.theguardian.com/football/2026/sep/11/chelsea-pedro-neto-new-contract-xabi-alonso"
+      ],
+      "cutoffNote": "Original August 2024 seven-year term. The 2032 renewal was signed September 11."
+    },
+    {
+      "player": "Pep Chavarría",
+      "cmId": "p-pep-chavarria",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2031,
+      "exactEndDate": "2031-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/988805/pep-chavarria",
+        "https://www.capology.com/jugador/pep-chavarria-35895/"
+      ],
+      "dateSnapshotSHA256": "0729e09b9795547d8440826387625a084e02b031844ea88f32844295131fba30",
+      "termSource": "https://amp.rtve.es/deportes/20260812/pep-chavarria-ficha-por-chelsea-fc-hasta-2031/17188508.shtml"
+    },
+    {
+      "player": "Reece James",
+      "cmId": "p-reece-james",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2032,
+      "exactEndDate": "2032-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/807729/reece-james",
+        "https://www.capology.com/jogador/reece-james-36502/"
+      ],
+      "dateSnapshotSHA256": "affccb1eacfbe39e7f7d895edc083a951f9fcf0b77e44f39e81c00c516177af5",
+      "termSource": "https://www.chelseafc.com/en/news/article/reece-james-signs-new-chelsea-contract"
+    },
+    {
+      "player": "Roméo Lavia",
+      "cmId": "p-romeo-lavia",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2030,
+      "exactEndDate": "2030-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/1190867/romeo-lavia",
+        "https://www.capology.com/giocatore/romeo-lavia-37992/"
+      ],
+      "dateSnapshotSHA256": "f8108c268bf98666bf6a0356f5c0812451ba721fcceb50fd66cf32dafdb7187a",
+      "termSource": "https://www.chelseafc.com/en/news/article/lavia-joins-chelsea"
+    },
+    {
+      "player": "Teddy Sharman-Lowe",
+      "cmId": "p-teddy-sharman-lowe",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2028,
+      "exactEndDate": "2028-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "verified reserve",
+      "join": "Chelsea reserve",
+      "sources": [
+        "https://www.fotmob.com/players/1117871/teddy-sharman-lowe",
+        "https://capology.com/club/chelsea/salarissen/"
+      ],
+      "dateSnapshotSHA256": "7c0b05a54b5ceaec100efce21422406616b483bccf9f20e984f151c2575c6678",
+      "termSource": "https://www.chelseafc.com/en/news/article/new-deal-and-loan-move-for-teddy-sharman-lowe",
+      "cutoffNote": "Keep the September 3 reserve activation."
+    },
+    {
+      "player": "Valentín Barco",
+      "cmId": "p-valentin-barco",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2033,
+      "exactEndDate": "2033-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/1272440/valentin-barco",
+        "https://www.capology.com/player/valentin-barco-38191/"
+      ],
+      "dateSnapshotSHA256": "94d19097c210db3f37a1c2b265012b8d842b600a74aa4d826d3ad684e171e319",
+      "termSource": "https://www.theguardian.com/football/2026/aug/02/chelsea-sign-argentina-international-valentin-barco-from-strasbourg"
+    },
+    {
+      "player": "Wesley Fofana",
+      "cmId": "p-wesley-fofana",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2029,
+      "exactEndDate": "2029-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "baked",
+      "join": "raw Chelsea",
+      "sources": [
+        "https://www.fotmob.com/players/917802/wesley-fofana",
+        "https://www.capology.com/spieler/wesley-fofana-36877/"
+      ],
+      "dateSnapshotSHA256": "774d6a2708c6eb3b5fc7dd8cde0bd0a0498bf9f652e215413ee70b19e5f61b3f",
+      "termSource": "https://www.chelseafc.com/en/news/article/fofana-signs-for-chelsea"
+    }
+  ],
+  "unavailableOrHold": [
+    {
+      "player": "Alejandro Garnacho",
+      "cmId": "p-alejandro-garnacho",
+      "ownerClub": "Chelsea",
+      "openingBorrower": "Aston Villa",
+      "loanEnd": "2026/27 season",
+      "reportedExactLoanEndDate": null,
+      "managedMode": "borrower-baked hold",
+      "join": "Borrower raw row",
+      "cutoffNote": "Borrower raw row. Playing row is already at Villa.",
+      "sources": [
+        "https://www.chelseafc.com/en/news/article/summer-transfers-2026-all-the-chelsea-ins-outs-and-new-contracts-so-far",
+        "https://www.bbc.com/sport/football/articles/c1d1g6k51l7o",
+        "https://www.premierleague.com/en/news/4680905/villa-confirm-garnacho-signing"
+      ]
+    },
+    {
+      "player": "Axel Disasi",
+      "cmId": "p-axel-disasi",
+      "ownerClub": "Chelsea",
+      "openingBorrower": "Crystal Palace",
+      "loanEnd": "2026/27 season",
+      "reportedExactLoanEndDate": null,
+      "managedMode": "borrower-baked hold",
+      "join": "Borrower raw row",
+      "cutoffNote": "Borrower raw row. A six-year Chelsea term dated 2023 supports a 2029 base. Palace registration is the existing raw row.",
+      "sources": [
+        "https://www.chelseafc.com/en/news/article/axel-disasi-completes-crystal-palace-loan-switch",
+        "https://www.cpfc.co.uk/news/announcement/axel-disasi-joins-crystal-palace-on-loan/",
+        "https://www.chelseafc.com/en/news/article/disasi-completes-chelsea-move",
+        "https://www.theguardian.com/football/2023/aug/04/axel-disasi-signs-chelsea-monaco"
+      ]
+    },
+    {
+      "player": "Benoît Badiashile",
+      "cmId": "p-benoit-badiashile",
+      "ownerClub": "Chelsea",
+      "openingBorrower": "Napoli",
+      "loanEnd": "2026/27 season",
+      "reportedExactLoanEndDate": null,
+      "managedMode": "borrower-baked hold",
+      "join": "Borrower raw row",
+      "cutoffNote": "Borrower raw row. Chelsea retains the player contract. The playing row is Napoli, separate from Disasi.",
+      "sources": [
+        "https://www.chelseafc.com/en/news/article/badiashile-loaned-to-napoli",
+        "https://sscnapoli.it/en/news/sscn-ufficiale-lingaggio-di-badiashile"
+      ]
+    },
+    {
+      "player": "Dário Essugo",
+      "cmId": "p-dario-essugo",
+      "ownerClub": "Chelsea",
+      "openingBorrower": "Strasbourg",
+      "loanEnd": "2026/27 season",
+      "reportedExactLoanEndDate": null,
+      "managedMode": "borrower-baked hold",
+      "join": "Borrower raw row",
+      "cutoffNote": "Borrower raw row. Chelsea announces the 2033 permanent term. The outgoing playing registration is Strasbourg.",
+      "sources": [
+        "https://www.chelseafc.com/en/news/article/dario-essugo-completes-loan-switch",
+        "https://www.standard.co.uk/sport/football/essugo-transfer-latest-chelsea-fc-strasbourg-b1295425.html",
+        "https://www.chelseafc.com/en/news/article/dario-essugo-completes-chelsea-move",
+        "https://as.com/futbol/internacional/doble-millonada-del-chelsea-essugo-y-quenda-por-75m-n/"
+      ]
+    },
+    {
+      "player": "Dastan Satpaev",
+      "cmId": "p-dastan-satpaev",
+      "ownerClub": "Chelsea",
+      "openingBorrower": "Burnley",
+      "loanEnd": "2026/27 season",
+      "reportedExactLoanEndDate": null,
+      "managedMode": "borrower-baked hold",
+      "join": "Borrower raw row",
+      "cutoffNote": "Borrower raw row. Chelsea uses Satpayev. Preserve the existing Club Manager slug Satpaev.",
+      "sources": [
+        "https://www.chelseafc.com/en/news/article/dastan-satpayev-completes-chelsea-transfer-and-seals-loan-switch",
+        "https://www.burnleyfootballclub.com/media-article/satpayev-makes-burnley-move"
+      ]
+    },
+    {
+      "player": "Filip Jørgensen",
+      "cmId": "p-filip-jorgensen",
+      "ownerClub": "Chelsea",
+      "openingBorrower": "Strasbourg",
+      "loanEnd": "2026/27 season",
+      "reportedExactLoanEndDate": null,
+      "managedMode": "borrower-baked hold",
+      "join": "Borrower raw row",
+      "cutoffNote": "Borrower raw row. Current borrower row is Strasbourg, separate from Penders, who returned to Chelsea.",
+      "sources": [
+        "https://www.chelseafc.com/en/news/article/chelsea-filip-jorgensen-completes-loan-switch",
+        "https://www.11v11.com/teams/chelsea/option/transfers/"
+      ]
+    },
+    {
+      "player": "Gabriel Slonina",
+      "cmId": "p-gabriel-slonina",
+      "ownerClub": "Chelsea",
+      "openingBorrower": null,
+      "endSummerYear": 2028,
+      "exactEndDate": "2028-06-30",
+      "exactEndDateEvidence": "two independent published player data fields",
+      "managedMode": "hold",
+      "join": "No CM row, hold",
+      "sources": [
+        "https://www.fotmob.com/players/1031220/gabriel-sonina",
+        "https://capology.com/club/chelsea/salarissen/"
+      ],
+      "dateSnapshotSHA256": "2010ccd7a42ca4be6f81583cd8d88a9418f383fdb70a23588a089bad3ff44704",
+      "termSource": "https://www.chelseafc.com/en/news/article/summer-transfers-2022-all-the-chelsea-ins-outs-and-new-contracts-so-far",
+      "cutoffNote": "No Club Manager baked or reserve identity currently joins."
+    },
+    {
+      "player": "Jesse Derry",
+      "cmId": "p-jesse-derry",
+      "ownerClub": "Chelsea",
+      "openingBorrower": "Sporting CP",
+      "loanEnd": "2026/27 season",
+      "reportedExactLoanEndDate": null,
+      "managedMode": "borrower-baked hold",
+      "join": "Borrower raw row",
+      "cutoffNote": "Borrower raw row. Sporting regulatory report puts 30 June 2027 in his row. Opposite club and reporting corroborate season only. Keep reported day distinct from a two-source exact field. The purchase option on the next line belongs to Djibril Gueye. Chelsea permanent deal through 2032 also supported by FotMob.",
+      "sources": [
+        "https://www.chelseafc.com/en/news/article/derry-joins-sporting-lisbon-on-loan",
+        "https://cdn.cmjornal.pt/files/comunicado-cmvm-mercado-de-verao-2026-002-vf-pdf#page=2",
+        "https://www.abola.pt/noticias/sporting-sera-rampa-de-lancamento-para-extremo-2026070809522305778",
+        "https://www.fotmob.com/players/1526704/jesse-derry"
+      ]
+    },
+    {
+      "player": "Kendry Páez",
+      "cmId": "p-kendry-paez",
+      "ownerClub": "Chelsea",
+      "openingBorrower": "River Plate",
+      "loanEnd": "Remainder of calendar 2026",
+      "reportedExactLoanEndDate": null,
+      "managedMode": "hold",
+      "join": "Stale borrower row",
+      "cutoffNote": "Stale borrower row. Original seasonal timing is December 2026. Leave the exact day unset. TyC reports no purchase option. The current Club Manager row is stale Strasbourg and should stay out of the first import until the playing roster location can be corrected.",
+      "sources": [
+        "https://www.chelseafc.com/en/news/article/kendry-paez-makes-loan-switch-to-river-plate",
+        "https://www.tycsports.com/river-plate/bombazo-river-cerro-a-kendry-paez-id710185.html",
+        "https://as.com/futbol/internacional/kendry-paez-el-fichaje-estrella-de-river-f202601-n/"
+      ]
+    },
+    {
+      "player": "Mamadou Sarr",
+      "cmId": "p-mamadou-sarr",
+      "ownerClub": "Chelsea",
+      "openingBorrower": "Real Sociedad",
+      "loanEnd": "2026/27 season",
+      "reportedExactLoanEndDate": null,
+      "managedMode": "borrower-baked hold",
+      "join": "Borrower raw row",
+      "cutoffNote": "Borrower raw row. The two clubs explicitly say end of season. A calendar day and any exercise terms remain unpinned.",
+      "sources": [
+        "https://www.chelseafc.com/en/news/article/mamadou-sarr-completes-loan-switch",
+        "https://www.realsociedad.eus/es/noticias/detalle/acuerdo-para-la-cesion-de-mamadou-sarr"
+      ]
+    },
+    {
+      "player": "Mykhaylo Mudryk",
+      "cmId": "p-mykhaylo-mudryk",
+      "ownerClub": "Chelsea",
+      "openingBorrower": "Tottenham",
+      "loanEnd": "2026/27 season",
+      "reportedExactLoanEndDate": "2027-06-30",
+      "managedMode": "borrower-baked hold",
+      "join": "Borrower raw row",
+      "cutoffNote": "Borrower raw row. Chelsea retains contract, reported purchase option. Leave amount and exercise mechanics out.",
+      "sources": [
+        "https://www.chelseafc.com/en/news/article/mykhailo-mudryk-completes-season-long-loan-switch-tottenham",
+        "https://www.tottenhamhotspur.com/news/1088045/mudryk-arrives-on-loan",
+        "https://www.capology.com/player/mykhailo-mudryk-36896/",
+        "https://futbal.app/players/mykhaylo-mudryk"
+      ]
+    },
+    {
+      "player": "Robert Sánchez",
+      "cmId": "p-robert-sanchez",
+      "ownerClub": "Chelsea",
+      "openingBorrower": "Como",
+      "loanEnd": "2026/27 season",
+      "reportedExactLoanEndDate": null,
+      "managedMode": "borrower-baked hold",
+      "join": "Borrower raw row",
+      "cutoffNote": "Borrower raw row. Playing row is already at Como. Chelsea confirms a season-long loan.",
+      "sources": [
+        "https://www.chelseafc.com/en/news/article/summer-transfers-2026-all-the-chelsea-ins-outs-and-new-contracts-so-far",
+        "https://www.westlondonsport.com/chelsea/chelsea-keeper-sanchez-joins-como-on-loan"
+      ]
+    },
+    {
+      "player": "Shumaira Mheuka",
+      "cmId": "p-shumaira-mheuka",
+      "ownerClub": "Chelsea",
+      "openingBorrower": "Celtic",
+      "loanEnd": "2026/27 season",
+      "reportedExactLoanEndDate": null,
+      "managedMode": "hold",
+      "join": "No CM row",
+      "cutoffNote": "No CM row. Chelsea signed him through 2031 and loaned him to Celtic just before the snapshot. One independent publisher gives June 30 2027. His exact loan end needs a second source and no current CM baked row supports the identity.",
+      "sources": [
+        "https://www.chelseafc.com/en/news/article/shumaira-mheuka-signs-new-chelsea-contract-and-joins-celtic-on-loan",
+        "https://www.standard.co.uk/sport/football/chelsea-fc-transfer-news-mheuka-celtic-b1295365.html",
+        "https://africasoccer.com/shumaira-mheuka-england-and-zimbabwe-forward-joins-celtic-from-chelsea-u21-on-loan/"
+      ]
+    }
+  ]
+}

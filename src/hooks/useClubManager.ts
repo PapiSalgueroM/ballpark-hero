@@ -18,7 +18,7 @@ import {
   changeLive, startSecondHalf, startExtraTime, markLiveMinute, setInstructions, resolveDismissalPlan, resolveFitnessBench, resolveLateEqualizer,
   setDuty, setSetPiece, autoSetPieces, startRetraining, stopRetraining,
   setShootoutOrder, startLivePenaltyCalls, callLivePenalty, livePenaltyEligible,
-  DEFAULT_ERA_ID, OPENING_CONTRACT_EDITION, PL_OPENING_RESERVES_2026, PREMIER_LEAGUE_SCORING_2026_V1, PREMIER_LEAGUE_AVAILABILITY_2026_V1, PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1, ordinaryClubAllowed, isScopedStarterClub, withUpcomingMatchAvailability,
+  DEFAULT_ERA_ID, OPENING_CONTRACT_EDITION_V2, PL_OPENING_RESERVES_2026, PREMIER_LEAGUE_SCORING_2026_V1, PREMIER_LEAGUE_AVAILABILITY_2026_V1, PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1, ordinaryClubAllowed, isScopedStarterClub, withUpcomingMatchAvailability,
   releasePlayer, signFreeAgent,
   doorRefusal, loanOutRefusal,
   applyForJob, joinClubInSummer,
@@ -89,7 +89,7 @@ const CAREER_RULES = {
   opening2026Loans: true, opening2026Transfers: true, premierLeagueScoring: PREMIER_LEAGUE_SCORING_2026_V1,
   premierLeagueAvailability: PREMIER_LEAGUE_AVAILABILITY_2026_V1,
   premierLeagueRivalAvailability: PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1,
-  openingContractTerms: OPENING_CONTRACT_EDITION,
+  openingContractTerms: OPENING_CONTRACT_EDITION_V2,
   premierLeagueReserves: PL_OPENING_RESERVES_2026,
 } as const;
 

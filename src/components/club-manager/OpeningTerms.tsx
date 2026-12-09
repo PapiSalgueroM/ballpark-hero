@@ -31,9 +31,9 @@ export function OpeningContractEnd({ player, parent }: { player: CMPlayer; paren
 
 export function OpeningContractOption({ player }: { player: CMPlayer }) {
   const term = player.openingContract;
-  const years = term?.status === 'verified' ? term.reportedOptionYears : undefined;
-  if (years === undefined) return null;
-  return <span className="block">Reported option for {years} more {years === 1 ? 'year' : 'years'} (for reference).</span>;
+  if (term?.status !== 'verified' || term.reportedOptionYears === undefined) return null;
+  const years = term.reportedOptionYears;
+  return <span className="block">Reported{term.reportedOptionHolder === 'club' ? ' club' : ''} option for {years} more {years === 1 ? 'year' : 'years'} (for reference).</span>;
 }
 
 export function OpeningLoanTerms({ player }: { player: CMPlayer }) {
