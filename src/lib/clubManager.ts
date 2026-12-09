@@ -2396,7 +2396,7 @@ export interface MyGoalLine {
 }
 
 /** Round 504: one opposition player on the day, from the era roster. */
-export interface OppXiLine { n: string; p: Position; r: number; g?: boolean; key?: string; emergencyKeeper?: true; }
+export interface OppXiLine { n: string; p: Position; r: number; g?: boolean; key?: string; emergencyKeeper?: true; emergencyOutfield?: true; }
 
 export interface MatchStats {
   /** My share of the ball, 0-100. Theirs is 100 minus this. */
@@ -18768,7 +18768,7 @@ interface OppSquad { xi: OppXiLine[]; bench: OppXiLine[]; formationIndex: number
 
 function pickOppSquad(roster: ProjectedPlayer[], match?: {
   style?: AiStyleId;
-  rival?: { preference: ReadonlyMap<string, number>; benchSize: number; emergencyKeeper?: string };
+  rival?: { preference: ReadonlyMap<string, number>; benchSize: number; emergencyKeeper?: string; emergencyOutfield: ReadonlySet<string> };
 }): OppSquad | null {
   const rival = match?.rival;
   const identity = (p: ProjectedPlayer) => rival && p.worldRosterKey ? p.worldRosterKey : p.n;
@@ -18778,6 +18778,7 @@ function pickOppSquad(roster: ProjectedPlayer[], match?: {
     n: pl.n, p: pl.p, r: pl.r, ...(pl.g ? { g: true } : {}),
     ...(rival && pl.worldRosterKey ? { key: pl.worldRosterKey } : {}),
     ...(rival?.emergencyKeeper && pl.worldRosterKey === rival.emergencyKeeper ? { emergencyKeeper: true as const } : {}),
+    ...(pl.worldRosterKey && rival?.emergencyOutfield.has(pl.worldRosterKey) ? { emergencyOutfield: true as const } : {}),
   });
   const taken = new Set<string>();
   const take = (into: OppXiLine[], want: (p: ProjectedPlayer) => boolean, count: number, cap: number): void => {
@@ -18904,15 +18905,23 @@ function rivalTeamSheet(
   }, roster);
   const preferences = new Map(ready.map(row => [row.player.key, row.preference]));
   const available: ProjectedPlayer[] = ready.map(row => row.player);
+  const keepers = available.filter(player => player.p === 'GK');
   let emergencyKeeper: string | undefined;
-  if (available.length >= 7 && !available.some(p => p.p === 'GK')) {
+  const emergencyOutfield = new Set<string>();
+  if (available.length >= 7 && keepers.length === 0) {
     const replacement = available.reduce((best, player) => player.r < best.r ? player : best);
     emergencyKeeper = replacement.worldRosterKey;
     available[available.indexOf(replacement)] = { ...replacement, p: 'GK', r: Math.max(25, replacement.r - 25) };
+  } else {
+    const places = Math.max(0, 10 - (available.length - keepers.length));
+    for (const backup of keepers.slice(1, places + 1)) {
+      emergencyOutfield.add(backup.worldRosterKey!);
+      available[available.indexOf(backup)] = { ...backup, p: 'CB', r: Math.max(25, backup.r - 25) };
+    }
   }
   const sheet = pickOppSquad(available, {
     style: generatedOpponentStyle(state, club),
-    rival: { preference: preferences, benchSize: premierLeague ? 9 : 7, emergencyKeeper },
+    rival: { preference: preferences, benchSize: premierLeague ? 9 : 7, emergencyKeeper, emergencyOutfield },
   });
   if (!sheet) return null;
   const expected = rosterXIAvg(roster) ?? strengthOf(state, club);

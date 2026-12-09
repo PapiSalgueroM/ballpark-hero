@@ -4,7 +4,7 @@ import { addDays, isoDate } from '@/lib/calDate';
 import {
   buildMarket, buyPlayer, fixtureFor, loadCareer, playNextEntry, PREMIER_LEAGUE_AVAILABILITY_2026_V1,
   PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1, PREMIER_LEAGUE_SCORING_2026_V1,
-  resumeMatch, startCareer, worldRosterFor, type CareerState,
+  resumeMatch, rivalRosterKey, startCareer, worldRosterFor, type CareerState,
 } from '@/lib/clubManager';
 import { entryDatesOf } from '@/lib/clubManagerCalendar';
 import { keyedRng } from '@/lib/keyedRng';
@@ -71,6 +71,26 @@ describe('Premier League rival team sheets', () => {
     expect(settled.report?.rivalTeams).toBeUndefined();
     expect(settled.state.rivalAvailability).toBeUndefined();
     expect(settled.state.leagueBook?.fullSquads).toBeUndefined();
+  });
+
+  it('fills the eleven with a registered spare keeper if only nine outfield players are available', () => {
+    const career = opening();
+    const opponent = fixtureFor(career, career.calendar[0])!.opponent;
+    const roster = worldRosterFor(career, opponent);
+    const healthy = [...roster.filter(row => row.p === 'GK').slice(0, 2), ...roster.filter(row => row.p !== 'GK').slice(0, 9)];
+    expect(healthy.filter(row => row.p === 'GK')).toHaveLength(2);
+    const date = entryDatesOf(career)[0];
+    const injuredOn = isoDate(addDays(date, -1));
+    const injury = { injuredOn, returnDate: isoDate(addDays(date, 5)), days: 5 };
+    career.rivalAvailability = {
+      ...career.rivalAvailability!,
+      players: roster.filter(row => !healthy.includes(row)).map(row => [rivalRosterKey(career, opponent, row)!, injuredOn, 0, injury]),
+    };
+    const { live } = kick(career);
+    const starterKeys = live!.oppXi!.map(row => row.key).sort();
+    expect(starterKeys).toEqual(healthy.map(row => rivalRosterKey(career, opponent, row)).sort());
+    expect(live?.oppXi?.filter(row => row.p === 'GK')).toHaveLength(1);
+    expect(live?.oppXi?.filter(row => row.emergencyOutfield)).toHaveLength(1);
   });
 
   it('carries a market signing’s injury onto the new club and keeps him out until cleared', () => {
