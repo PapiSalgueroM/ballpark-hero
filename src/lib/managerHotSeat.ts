@@ -101,7 +101,7 @@ import { LEGACY_BOARD_START } from '@/lib/clubManagerBoardVerdict';
 import type { SeasonHandover } from '@/lib/clubManagerScore';
 import { dailyIndex, dailyPrngSeed } from '@/lib/dateUtils';
 import DAILY_CLUB_POOL from '@/data/dailyClubPool.json';
-import { onCurve1View } from '@/data/clubManagerWorldRosters';
+import { onBeforeOpeningAgeAudit, onCurve1View } from '@/data/clubManagerWorldRosters';
 import { CM_CURVE1_VIEW } from '@/data/clubManagerCurve1View';
 
 /* ---------------- the numbers ---------------- */
@@ -195,6 +195,7 @@ export function onStaticWorld<T>(fn: () => T, daily?: string): T {
     fn = () => withLegacyFullbackSelection(play);
   }
   if (daily !== undefined && daily < CM_DAILY_NEW_NUMBERS_FROM) return onCurve1View(CM_CURVE1_VIEW, () => onStaticWorld(fn));
+  if (daily !== undefined && daily < CM_DAILY_OPENING_AGES_FROM) return onBeforeOpeningAgeAudit(() => onStaticWorld(fn));
   const had = engineRegistrations();
   const swap = had.custom !== null || had.overrides !== null;
   if (!swap) return fn();
@@ -350,6 +351,9 @@ export const HOT_SEAT_RULES_FROM = '2026-10-24';
  * second Eastern day after the release is live, never earlier. Free play has no date and plays the live world.
  * scripts/simCmDailyView.mjs proves every earlier date deals what the base dealt. */
 export const CM_DAILY_NEW_NUMBERS_FROM = '2026-11-16';
+
+/** The first full Eastern edition after the verified Liverpool and Chelsea age audit. */
+export const CM_DAILY_OPENING_AGES_FROM = '2026-12-11';
 
 /** The first complete Eastern day after the specialist fullback release. */
 export const CM_DAILY_SPECIALIST_FULLBACKS_FROM = '2026-11-14';

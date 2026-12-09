@@ -284,7 +284,8 @@ Each title is the label a user should see on setup, history and save info. The i
 - [ ] Prepare, rotate and give instructions over three fixtures, with actual match events and a post-match receipt. Use the player's minutes and role to settle selection feedback.
 - [ ] Tie position-specific training, physical load, rehab, recovery, aging, morale and squad chemistry to role performance and future availability.
   - [x] Pin managed Premier League match injury recovery to calendar dates, show expected returns, and test availability and duration with 1,000 seasons plus an independent sample. [Managed injury comparison](audits/SOCCER-REALISM-2026-12-09.md#managed-premier-league-match-availability)
-  - [ ] Track league match availability and rotation on background teams. Make the opponent's actual selected eleven and the league's scorer and standings records consume that same selection. Measure training, other competitions and wider workload on their own exposure once tracked.
+  - [x] Track league match availability and rotation for Premier League rivals. The opponent's team sheet drives kickoff and the record book, and a 1,000-season sample measures lineup changes, match minutes and time loss. [Opponent selection comparison](audits/SOCCER-AI-SELECTION-2026-12-09.md)
+  - [ ] Add verified reserve depth and compare training, other competitions and wider workload with observations at their own exposure.
 - [ ] Take an academy player through training, loan or reserve appearances, evaluation and first-team competition.
 - [ ] Finish a season with financial, owner and supporter objectives, action-based media, job offers, discipline and sensible exits.
 - [ ] Keep team, player, standings, awards, legacy and retired-to-manager histories aligned over at least ten seasons.
