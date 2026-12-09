@@ -35,7 +35,7 @@ function FreshSoccerCareer({ saveKey, savesPath, onBegin }: { saveKey: string; s
 
   return (
     <>
-      <SoccerCareerFrame reportGameContext={{ careerRating: {
+      <SoccerCareerFrame showPromotion reportGameContext={{ careerRating: {
         phase: "creation", age: null, position: null, overall: null, derivedOverall: null, skills: null,
         seasonCount: 0, lastSeason: null, saveFailed: false, saveMoved, saveError: false,
       } }}>

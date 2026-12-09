@@ -48,6 +48,7 @@ export interface CentreReview {
   title: boolean;
   /** Extra lines (the Golden Boot in all competitions, the derby record). */
   notes: string[];
+  extra?: ReactNode;
   /** Round 1048: a playoff run round by round (a US season), then one line of his own playoff numbers. */
   path?: { head: string; steps: { label: string; text: string; won: boolean }[]; line: string | null };
 }
@@ -176,16 +177,17 @@ function resultOf(g: DerivedGame): 'W' | 'D' | 'L' {
 const PILL = { W: 'bg-emerald-500/20 text-emerald-400', D: 'bg-muted text-muted-foreground', L: 'bg-red-500/20 text-red-400' } as const;
 
 /** Desktop (the three column modal) or the phone column, so only one table is drawn. */
-function useWide(): boolean {
-  const query = '(min-width: 768px)';
+function useWide(minWidth: number): boolean {
+  const query = `(min-width: ${minWidth}px)`;
   const [wide, setWide] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches);
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return;
     const m = window.matchMedia(query);
     const on = () => setWide(m.matches);
+    on();
     m.addEventListener('change', on);
     return () => m.removeEventListener('change', on);
-  }, []);
+  }, [query]);
   return wide;
 }
 
@@ -496,6 +498,7 @@ function Review({ model, reduced }: { model: CentreModel; reduced: boolean }) {
         </div>
       )}
       {review.notes.map(n => <div key={n} className="text-xs text-muted-foreground">{n}</div>)}
+      {review.extra}
       {(model.moments?.review ?? []).map(n => <div key={n} className="text-xs" data-review-moments>🎯 {n}</div>)}
       {review.trophies.length > 0 && (
         <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-2 text-center text-amber-400">
@@ -547,8 +550,9 @@ export function SeasonCentre({ model, exitLabel, onClose, resume, onProgress, na
   const M = s.games.length;
   const start = resume && Number.isInteger(resume.md) && resume.md >= 1 && resume.md <= M - 1 ? resume : null;
   const reduced = useReducedMotion();
-  const wide = useWide();
   const [stage, setStage] = useState<Stage>({ kind: 'kickoff' });
+  const expandedReview = stage.kind === 'review' && !!model.review.extra;
+  const wide = useWide(expandedReview ? 1024 : 768);
   const [played, setPlayed] = useState(() => start?.md ?? 0);
   const [cupSeen, setCupSeen] = useState<Set<string>>(() => new Set((model.calendar?.games ?? []).filter(game => game.afterLeague < (start?.md ?? 0)).map(game => game.id)));
   const [speed, setSpeed] = useState<ClockSpeed>(() => start?.speed ?? 1);
@@ -705,8 +709,8 @@ export function SeasonCentre({ model, exitLabel, onClose, resume, onProgress, na
           <button type="button" onClick={leave} className="h-11 shrink-0 rounded-lg border border-border px-3 text-xs font-semibold" data-centre-exit>{exitLabel}</button>
         </div>
         {active && hosting === null && navigation}
-        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[260px_1fr_380px]">
-          <aside className="hidden min-h-0 overflow-y-auto border-r border-border p-2 md:block" aria-label={copy.list}>
+        <div className={`grid min-h-0 flex-1 grid-cols-1 ${expandedReview ? 'lg:grid-cols-[260px_1fr_380px]' : 'md:grid-cols-[260px_1fr_380px]'}`}>
+          <aside className={`hidden min-h-0 overflow-y-auto border-r border-border p-2 ${expandedReview ? 'lg:block' : 'md:block'}`} aria-label={copy.list}>
             <FixtureList model={model} played={played} current={current} short={model.sport.clock.short} cupSeen={cupSeen} cupCurrent={stage.kind === 'cup' ? stage.id : null} onReport={openReport} />
           </aside>
           <main ref={stageRef} className="min-h-0 overflow-y-auto p-3 md:p-4" data-centre-stage>
@@ -718,19 +722,19 @@ export function SeasonCentre({ model, exitLabel, onClose, resume, onProgress, na
             )}
             {fixtureReports ? <div className={fixturesShown ? 'hidden' : 'contents'}>{stageBody}</div> : !fixturesShown && stageBody}
             {!fixturesShown && (
-              <div className="mt-3 space-y-3 md:hidden">
+              <div className={`mt-3 space-y-3 ${expandedReview ? 'lg:hidden' : 'md:hidden'}`}>
                 {!wide && <TablePanel model={model} played={played} compact />}
                 {!wide && s.mode === 'record' && <RecordPanel model={model} played={played} compact reduced={reduced} tie={copy.tie} groups={model.groups} short={model.sport.clock.short} />}
                 {hosting === null && <button type="button" onClick={() => setFixturesOpen(true)} className="h-11 w-full rounded-lg border border-border text-xs font-semibold" data-centre-fixtures>🗓 {copy.list}</button>}
               </div>
             )}
-            <div className="mt-3 grid grid-cols-4 gap-2 text-center md:hidden" data-so-far>
+            <div className={`mt-3 grid grid-cols-4 gap-2 text-center ${expandedReview ? 'lg:hidden' : 'md:hidden'}`} data-so-far>
               {soTiles.map(([label, value]) => (
                 <div key={label}><div className="text-sm font-black tabular-nums">{value}</div><div className="text-xs text-muted-foreground">{label}</div></div>
               ))}
             </div>
           </main>
-          <aside className="hidden min-h-0 overflow-y-auto border-l border-border p-2 md:block" aria-label={copy.side}>
+          <aside className={`hidden min-h-0 overflow-y-auto border-l border-border p-2 ${expandedReview ? 'lg:block' : 'md:block'}`} aria-label={copy.side}>
             {s.mode === 'table'
               ? (wide && <TablePanel model={model} played={played} compact={false} />)
               : s.mode === 'record'

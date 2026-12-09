@@ -1,3 +1,11 @@
+### December 9, 2026. Soccer Career Championship promotion
+
+Fresh modern careers pin `championship-promotion-2026-27-v1`. Two Championship clubs go up directly and six enter the play-offs. The season review shows both eliminators, both legs of the reseeded semi-finals, and the Wembley final, with extra time and penalties when needed. The saved winner moves into the Premier League and keeps their original regular-season place in the archive. Premier League careers can see the three incoming clubs. Older saves keep their rules. [Promotion rules and results](audits/SOCCER-CAREER-CHAMPIONSHIP-PLAYOFFS-2026-12-09.md)
+
+All 1,000 main and 100 independent Championship seasons reopened with their original qualification table and bracket. Regulation goals averaged 1.58 in semi-final first legs, 2.38 in second legs and 1.40 in finals against 1.45, 2.36 and 1.36 observed. The model simulated 44 eighth-place winners in the main sample. Finals go to extra time more often than the limited historical sample. Verified all 24 opening clubs and 21 Wolves players against published sources. Three conflicting birth dates were held out. [Individual player checks](audits/WOLVES-CHAMPIONSHIP-PLAYER-CHECK-2026-12-09.md)
+
+Fast Season simulates the play-off matches. The Championship still needs playable fixtures and match books, including the player's play-off minutes, league goal leaders and injury exposure. Its regular-season replay averaged 22.77% draws against 26.03% across three recent seasons. [Reproducible checks](../scripts/simCareerChampionshipPromotion.mjs)
+
 ### December 9, 2026. Soccer Career verified Premier League opening field
 
 New modern careers pin `premier-league-squad-depth-v2`. The September 3 roster now holds 593 checked players across 20 clubs. The round adds 451 players across 15 clubs and computes opening ages on August 1. The registered names appear in the match book and the Squad preview. The ordinary modern career projects its first professional squads from this anchor. Returning players keep their identity and age into the next season. Seventeen temporary or dated outgoing assignments end before the following projected season. [Opening field audit](audits/SOCCER-CAREER-VERIFIED-FIELD-2026-12-09.md)

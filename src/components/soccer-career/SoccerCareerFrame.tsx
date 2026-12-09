@@ -6,6 +6,7 @@ import { GameHelp } from "@/components/game/GameHelp";
 import { REDUCED_ROLE_GAMES } from "@/lib/soccerCareerRole";
 import { DERBY_HELP_RULES } from "@/lib/soccerCareerDerbyHelp";
 import { SOCCER_DECK_HELP_RULES } from "@/lib/soccerDeckGate";
+import { championshipPromotionExample } from "@/lib/soccerCareerChampionshipPromotionHelp";
 
 const STORY_ROLE_HELP_RULES = [
   'At 16 you can give up two academy matchdays to train with the senior team. Sign your first contract there and up to three league appearances are added to your first season plan. For example, 18 planned games can become 21 before injury or suspension. Sign elsewhere and the place goes to someone else.',
@@ -14,8 +15,9 @@ const STORY_ROLE_HELP_RULES = [
   'Personal goal milestones count the goals of your recorded senior club seasons, excluding academy and international goals. Example: 99 senior club goals plus 2 this season takes you past 100, with a new total of 101. The summary shows that crossing.',
 ];
 
-export function SoccerCareerFrame({ active = false, children, reportGameContext }: {
+export function SoccerCareerFrame({ active = false, showPromotion = false, children, reportGameContext }: {
   active?: boolean;
+  showPromotion?: boolean;
   children: ReactNode;
   reportGameContext: Record<string, unknown>;
 }) {
@@ -47,6 +49,7 @@ export function SoccerCareerFrame({ active = false, children, reportGameContext 
             'Preseason plan: choose development (+1 position skill after growth, 3 percentage points more injury risk), recovery (-1 skill, 4 points less risk), or balanced. Example: 20% injury risk becomes 23% or 16%, within existing limits. A serious injury or no appearances interrupts development; a move cancels the plan.',
             'Academy mentoring: the Youth Mentor event starts one generated player. Ten senior appearances at your shared club adds one mentoring year. Example: 12 appearances moves 0/3 to 1/3; six appearances pauses it. Three qualifying years complete it, a move ends it, and its history stays in the mentor tile.',
             'When two clubs bid for you, compare weekly pay, contract length and estimated league games before you review and sign an offer.',
+            ...(showPromotion ? [`New modern careers use the six-club Championship play-offs from 2026/27. ${championshipPromotionExample} See the results in your season summary.`] : []),
             ...STORY_ROLE_HELP_RULES,
             ...SOCCER_DECK_HELP_RULES,
             'Career saves holds up to three careers in this browser. To keep your first player and start another, choose an empty slot.',

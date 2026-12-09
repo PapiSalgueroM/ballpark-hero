@@ -63,7 +63,7 @@ import type { FirstStageStage } from "@/lib/soccerCareerContinental";
 import { DugoutTableBlock } from "@/components/soccer-career/DugoutTableBlock";
 import { loadOwnerTail } from "@/lib/soccerOwnerGate";
 import { careerBeforeBallonDorReveal, revealBallonDorResult, ballonDorAwaitingReveal } from "@/lib/soccerAwardReveal";
-import { readLeagueWorldSeason } from "@/lib/soccerCareerLeagueWorld";
+import { readChampionshipPromotion, readLeagueWorldSeason } from "@/lib/soccerCareerLeagueWorld";
 import { readNationsLeagueCampaign, wonNationsLeague } from "@/lib/soccerNationsLeague";
 import { wonClubWorldCup } from "@/lib/soccerClubWorldCup";
 import { NationsLeagueHistory } from "@/components/soccer-career/NationsLeagueCampaign";
@@ -82,6 +82,7 @@ import { PlayedLeagueOffer, PlayedLeagueSeason, PlayedLeagueUnavailable } from '
 import { PLAYED_LEAGUE_PREPARATION } from '@/lib/soccerCareerMatchPreparation';
 import { isPlayedPremierDepth, PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V2 } from '@/lib/soccerCareerPlayedLeagueBook';
 import { PLAYED_PREMIER_SCORING_2026_V2 } from '@/lib/soccerCareerPlayedLeague';
+import { CHAMPIONSHIP_PROMOTION_2026 } from '@/lib/soccerCareerChampionshipPromotion';
 import type { ContinentalFinalDirection } from '@/lib/soccerCareerContinentalShootout';
 import { acceptCoachPromiseRepair, coachPromiseRepairView, type CoachPromiseRepairView } from '@/lib/soccerCareerProgramme';
 import { readTransferBrief, transferBriefResult } from '@/lib/soccerCareerTransferBrief';
@@ -95,6 +96,7 @@ import { localizeMoney as money, localizeMoneyGrouped as moneyLine, CURRENCIES, 
    nothing at all when we have no honest answer for that club and season. */
 import { depthChart, GROUP_LABEL } from "@/lib/soccerClubSquad";
 import { SquadTile } from "@/components/soccer-career/SquadTile";
+import { ChampionshipPromotionPanel } from '@/components/soccer-career/ChampionshipPromotionPanel';
 import { ReducedRolePlanNote, ReducedRoleSeasonNote } from "@/components/soccer-career/ReducedRoleNote";
 import { personalGoalMilestone } from "@/lib/soccerCareerMilestone";
 import PressRoomTile from "@/components/soccer-career/PressRoomTile";
@@ -582,6 +584,7 @@ function SeasonSummaryCard({ season, position, onContinue, continueRef, appearan
   /* Round 1037: the finish is printed in the league the club was in that
      season (finishLeague), the phone's world is read by its key */
   const playedWorld = readLeagueWorldSeason(season);
+  const promotion = readChampionshipPromotion(season);
   const continentalKick = readContinentalFinalKick(season);
   const duty = season.programme?.choices?.set_pieces;
   const cornerReport = (duty === 'share_corners' || duty === 'lead_corners') && season.programme?.outcomes?.set_pieces;
@@ -661,10 +664,11 @@ function SeasonSummaryCard({ season, position, onContinue, continueRef, appearan
         </div>
       )}
 
-      {playedWorld && <p data-summary-league-world className="text-xs text-muted-foreground">{playedWorld.simulation === "simulated-partial" ? "Your career's simulated league world. The lower division uses a partial club pool." : "Your career's simulated league world. Promotion and relegation use a simplified two-division model."}</p>}
+      {playedWorld && <p data-summary-league-world className="text-xs text-muted-foreground">{promotion ? "Promotion and relegation follow your career's simulated league results." : playedWorld.simulation === "simulated-partial" ? "Your career's simulated league world. The lower division uses a partial club pool." : "Your career's simulated league world. Promotion and relegation use a simplified two-division model."}</p>}
       {playedWorld?.movement && <p data-summary-club-movement className="text-xs font-semibold">
         {playedWorld.movement.kind === "relegated" ? "🔻" : "🟢"} {playedWorld.movement.club} {playedWorld.movement.kind} to {playedWorld.movement.to} for next season.
       </p>}
+      {promotion && <ChampionshipPromotionPanel promotion={promotion} club={season.club} league={leagueName} />}
       {/* Round 1012: how each derby went, at most three lines, nothing on old saves. */}
       <SeasonDerbyLines season={season} />
       {/* Round 1041: a cup run that ended early, one line; nothing on old saves. */}
@@ -804,6 +808,7 @@ export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
     career.playedLeagueBook = PLAYED_PREMIER_BOOK_V1;
     career.playedLeagueDepth = PLAYED_PREMIER_DEPTH_V2;
     career.playedLeagueScoring = PLAYED_PREMIER_SCORING_2026_V2;
+    career.championshipPromotionRules = CHAMPIONSHIP_PROMOTION_2026;
   }
   if (startYear < 2009) career.historicalArrivals = { version: 2, players: [] };
   else if (startYear === 2010 || startYear === 2015) career.historicalArrivals = { version: 3, startYear, players: [] };
@@ -1652,7 +1657,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   return (
     <>
       {admittedSave && career && !saveError && !saveFailed && !saveMoved && <span hidden data-no-prerender="" data-soccer-admitted="" />}
-      <SoccerCareerFrame active={!!career}
+      <SoccerCareerFrame active={!!career} showPromotion={!career || career.championshipPromotionRules === CHAMPIONSHIP_PROMOTION_2026}
           reportGameContext={{
             careerRating: {
               phase: career?.phase ?? "creation",
@@ -3733,6 +3738,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
       {playedLeagueAvailable && !playedLeaguePreferred && <PlayedLeagueOffer league="Premier League" roundCount={38}
         disabled={playedLeagueDisabled} showBook={career.playedLeagueBook === PLAYED_PREMIER_BOOK_V1}
         showDepth={isPlayedPremierDepth(career.playedLeagueDepth)}
+        showPromotion={career.championshipPromotionRules === CHAMPIONSHIP_PROMOTION_2026}
         showPreparation={career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION && !career.playedLeagueCareer}
         onStart={onPlayPlayedLeague} />}
       {(career.phase === "playing" || (career.phase !== "retirement_suggestion" && readSoccerFarewell(career))) && <FarewellSeasonCard career={career} onAnnounce={onAnnounceFarewell} />}

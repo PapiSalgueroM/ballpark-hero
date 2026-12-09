@@ -1,0 +1,1 @@
+export const championshipPromotionExample = 'The top two go up automatically. Fifth hosts eighth and sixth hosts seventh. If eighth and sixth win, third plays eighth and fourth plays sixth over two legs. The final winner claims the third promotion place.';
