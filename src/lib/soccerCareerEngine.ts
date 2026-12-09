@@ -15,7 +15,7 @@ import type { SoccerProgrammeState, SoccerProgrammeReceipt } from './soccerCaree
 import { announceSoccerFarewell, farewellSeasonComplete, readSoccerFarewell, type SoccerFarewellPlan } from './soccerCareerFarewell';
 import { clearTransferBrief, previewTransferBrief, readTransferBrief, storeTransferBriefResult, transferBriefCandidates, type SoccerTransferBrief, type TransferBriefPreview, type TransferBriefMinimum } from './soccerCareerTransferBrief';
 import { prepareLeagueWorld, projectLeagueWorldClubs, recordLeagueWorldSeason, settleLeagueWorld, leagueWorldChampions, leagueWorldOrder, leagueWorldForYear, settledLeagueOrder, readLeagueWorldSeason, clubKeyOf, type CareerLeagueWorld, type LeagueWorldSeason } from './soccerCareerLeagueWorld';
-import { advancePlayedLeague, openPlayedLeague, playedLeagueBookInjuries, playedLeagueFinalOrder, playedLeagueOwnResults, playedLeagueStandings, playedLeagueStats, playedLeagueView, readPlayedLeague, preparePlayedLeagueMatch, resolvePlayedLeaguePreparation, resolvePlayedLeagueDefense, resolvePlayedLeagueGoal, settlePlayedLeagueTiebreak, PLAYED_PREMIER_SCORING_2026_V1, type PlayedLeague, type PlayedLeaguePreparationChoice, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice } from './soccerCareerPlayedLeague';
+import { advancePlayedLeague, openPlayedLeague, playedLeagueBookInjuries, playedLeagueFinalOrder, playedLeagueOwnResults, playedLeagueStandings, playedLeagueStats, playedLeagueView, readPlayedLeague, preparePlayedLeagueMatch, resolvePlayedLeaguePreparation, resolvePlayedLeagueDefense, resolvePlayedLeagueGoal, settlePlayedLeagueTiebreak, PLAYED_PREMIER_SCORING_2026_V1, PLAYED_PREMIER_SCORING_2026_V2, type PlayedLeague, type PlayedLeaguePreparationChoice, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice } from './soccerCareerPlayedLeague';
 import { PLAYED_LEAGUE_PREPARATION, PLAYER_PREPARATION_ROUNDS, type PlayerPreparationChoice } from './soccerCareerMatchPreparation';
 import { capturePlayedBook } from './soccerCareerPlayedLeagueBookCapture';
 import { PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V1 } from './soccerCareerPlayedLeagueBook';
@@ -987,6 +987,7 @@ export interface CareerState {
   playedLeaguePreparation?: typeof PLAYED_LEAGUE_PREPARATION;
   playedLeagueBook?: typeof PLAYED_PREMIER_BOOK_V1;
   playedLeagueDepth?: typeof PLAYED_PREMIER_DEPTH_V1;
+  playedLeagueScoring?: typeof PLAYED_PREMIER_SCORING_2026_V2;
   playedLeagueCareer?: true;
   pendingPlayedLeague?: PendingCareerPlayedLeague;
   playedLeagueAfterRetirement?: true;
@@ -6072,6 +6073,8 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
   const eligibleAt = (index: number) => index >= unavailable && (index < injuryStart || index >= injuryStart + injuryLength);
   const available = fixtures.filter(({ index }) => eligibleAt(index));
   const modernPlayedLeague = career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION;
+  const scoring = career.playedLeagueScoring === PLAYED_PREMIER_SCORING_2026_V2 ? career.playedLeagueScoring
+    : modernPlayedLeague ? PLAYED_PREMIER_SCORING_2026_V1 : undefined;
   const preparation = modernPlayedLeague && !career.playedLeagueCareer
     ? Array.from({ length: PLAYER_PREPARATION_ROUNDS }, (_, index) => eligibleAt(index)) : undefined;
   const selected = new Set(available.sort((a, b) => a.draw - b.draw).slice(0, season.leagueApps).map(({ index }) => index));
@@ -6097,7 +6100,7 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
   ) : undefined;
   const ledger = openPlayedLeague({ league: 'Premier League', year: season.year, club: season.club,
     members: snapshot.members.map(club => ({ club, strength: Math.round(46 + 5 * strengthFor(club)) })), seed,
-    ...(modernPlayedLeague ? { scoring: PLAYED_PREMIER_SCORING_2026_V1 } : {}),
+    ...(scoring ? { scoring } : {}),
     ...(book ? { book } : {}),
     player: { position: career.position, goalShare: clamp(perTeamGoal(season.goals, baseline.otherGoals), 0, 0.55),
       assistShare: clamp(perTeamGoal(season.assists, baseline.otherAssists), 0, 0.45),

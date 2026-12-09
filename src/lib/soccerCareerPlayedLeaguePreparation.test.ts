@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   advancePlayedLeague, openPlayedLeague, playedLeagueView, preparePlayedLeagueMatch, readPlayedLeague, resolvePlayedLeaguePreparation,
-  PLAYED_PREMIER_SCORING_2026_V1,
+  PLAYED_PREMIER_SCORING_2026_V1, PLAYED_PREMIER_SCORING_2026_V2,
   type PlayedLeague, type PlayedLeagueInput,
 } from './soccerCareerPlayedLeague';
 
@@ -132,8 +132,9 @@ it('keeps the chapter out of Championship and rejects malformed Premier League f
   expect(openPlayedLeague(input(), true, [true, true])).toBeNull();
 });
 
-it('reconciles the first three scores and timeline to the edition and then advances without preparation', () => {
-  const fixture = { ...input(), scoring: PLAYED_PREMIER_SCORING_2026_V1 } as const;
+it.each([PLAYED_PREMIER_SCORING_2026_V1, PLAYED_PREMIER_SCORING_2026_V2] as const)(
+  'reconciles the first three scores and timeline before regular play in %s', scoring => {
+  const fixture = { ...input(), scoring };
   const original = openPlayedLeague(fixture, true)!;
   let legacy = original;
   let chapter = openPlayedLeague(fixture, true, [true, true, true])!;

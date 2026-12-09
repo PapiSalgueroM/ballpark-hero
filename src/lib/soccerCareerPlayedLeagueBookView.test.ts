@@ -4,8 +4,9 @@ import { daysBetween, parseIsoDate } from './calDate';
 import { capturePlayedBook } from './soccerCareerPlayedLeagueBookCapture';
 import { PLAYED_PREMIER_DEPTH_V1 } from './soccerCareerPlayedLeagueBook';
 import {
-  advancePlayedLeague, openPlayedLeague, playedLeagueView, readPlayedLeague, resolvePlayedLeagueGoal,
-  settlePlayedLeagueTiebreak, PLAYED_PREMIER_SCORING_2026_V1, type PlayedLeague, type PlayedLeagueInput,
+  advancePlayedLeague, openPlayedLeague, playedLeagueView, readPlayedLeague, resolvePlayedLeagueDefense, resolvePlayedLeagueGoal,
+  settlePlayedLeagueTiebreak, PLAYED_PREMIER_SCORING_2026_V1, PLAYED_PREMIER_SCORING_2026_V2,
+  type PlayedLeague, type PlayedLeagueInput,
 } from './soccerCareerPlayedLeague';
 
 const members = PREMIER_FIXTURES_2026.clubs.map((club, index) => ({
@@ -39,14 +40,16 @@ function finish(open: PlayedLeague): PlayedLeague {
   return league;
 }
 
-it('keeps one score and time ledger across the entire played season and reloads all match credits', () => {
-  const fixture = input(2028);
+it.each([PLAYED_PREMIER_SCORING_2026_V1, PLAYED_PREMIER_SCORING_2026_V2] as const)(
+  'keeps one score and time ledger across the season and reloads credits in %s', scoring => {
+  const fixture = { ...input(2028), scoring };
   const manifest = capturePlayedBook('book save', fixture.year, members, avatar)!;
   const marked = openPlayedLeague({ ...fixture, book: manifest })!;
   const noBook = openPlayedLeague(fixture)!;
   expect(marked.edition).toBe(noBook.edition);
   const first = playedLeagueView(marked)!;
   expect(first.book?.fixture(first.nextOwn!.id)).toMatchObject({ played: false, date: first.nextOwn!.date, goals: [] });
+  expect(first.book?.fixture(first.nextOwn!.id)?.halfTime).toBeUndefined();
   const closed = finish(marked);
   const reopened = readPlayedLeague(JSON.parse(JSON.stringify(closed)))!;
   const final = playedLeagueView(reopened)!;
@@ -62,6 +65,10 @@ it('keeps one score and time ledger across the entire played season and reloads 
     const report = final.book!.fixture(match.id)!;
     expect(report.played).toBe(true);
     expect(report.goals).toHaveLength(match.homeGoals! + match.awayGoals!);
+    const sides = ['home', 'away'] as const;
+    expect(sides.map(side => report.goals.filter(goal => goal.side === side).length)).toEqual([match.homeGoals, match.awayGoals]);
+    const halfTime = sides.map(side => report.goals.filter(goal => goal.side === side && goal.minute <= 45).length);
+    expect(report.halfTime).toEqual(scoring === PLAYED_PREMIER_SCORING_2026_V2 ? halfTime : undefined);
     expect(report.home.starters).toHaveLength(11);
     expect(report.away.starters).toHaveLength(11);
     if (match.goals) expect(report.goals.map(({ minute, side }) => ({ minute, side })))
@@ -70,6 +77,45 @@ it('keeps one score and time ledger across the entire played season and reloads 
   const damaged = structuredClone(closed);
   Object.assign(damaged.book!.rosters[0].players[0], { 1: 'Wrong saved name' });
   expect(readPlayedLeague(damaged)).toBeNull();
+});
+
+it('keeps the half-time result when an on-pitch decision stops a second-half goal', () => {
+  const keeper = { ...avatar, position: 'GK' };
+  const fixture = input(2028);
+  const clockLeague = openPlayedLeague({
+    ...fixture, scoring: PLAYED_PREMIER_SCORING_2026_V2,
+    player: { ...fixture.player, position: keeper.position, appearances: Array.from({ length: 38 }, () => ({ onAt: 1, offAt: 91 })) },
+    book: capturePlayedBook('keeper book', 2028, members, keeper)!,
+  }, true)!;
+  let pending = advancePlayedLeague(clockLeague);
+  for (let round = 1; !pending.pending && round < 33; round++) pending = advancePlayedLeague(pending);
+  const moment = playedLeagueView(pending)!.defensePending!;
+  expect(moment.minute).toBeGreaterThanOrEqual(60);
+  const saved = (['narrow-angle', 'guard-cutback'] as const)
+    .map(choice => resolvePlayedLeagueDefense(pending, moment.id, choice))
+    .find(result => result.defenseReceipts?.at(-1)?.outcome === 'stopped');
+  expect(saved).toBeDefined();
+  const skipped = resolvePlayedLeagueDefense(pending, moment.id, 'fast');
+  const fixtureId = playedLeagueView(pending)!.nextOwn!.id;
+  const report = (result: PlayedLeague) => playedLeagueView(readPlayedLeague(structuredClone(result))!)!.book!.fixture(fixtureId)!;
+  expect(report(saved!).halfTime).toEqual(report(skipped).halfTime);
+  expect(report(saved!).goals).toHaveLength(report(skipped).goals.length - 1);
+});
+
+it('withholds a replayed clock if its events disagree with the recorded opponent score', () => {
+  const fixture = input(2028);
+  const league = advancePlayedLeague(openPlayedLeague({
+    ...fixture, scoring: PLAYED_PREMIER_SCORING_2026_V2,
+    book: capturePlayedBook('opponent result check', fixture.year, members, avatar)!,
+  })!);
+  const view = playedLeagueView(league)!;
+  const otherMatch = view.rounds[0].matches.findIndex(match => match.home !== fixture.club && match.away !== fixture.club);
+  const id = view.rounds[0].matches[otherMatch].id;
+  expect(view.book!.fixture(id)?.halfTime).toBeDefined();
+  const inconsistent = structuredClone(league);
+  const score = inconsistent.rounds[0].scores[otherMatch];
+  score[0] = (score[0] + 1) % 8;
+  expect(playedLeagueView(inconsistent)!.book!.fixture(id)).toBeNull();
 });
 
 it('uses the published venue and holds September identities until the opening roster date', () => {
