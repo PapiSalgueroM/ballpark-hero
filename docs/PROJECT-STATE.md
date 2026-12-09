@@ -1,3 +1,11 @@
+### December 9, 2026. Premier League reserve registration and call-ups
+
+The `premier-league-opening-reserves-2026-v1` opening pack adds 26 verified reserves from eight clubs. Seventeen are listed as U21 and nine as seniors. The match pool uses the published September 3 registration date. The reserve desk shows that date, gives the projected wage and rating, and lets a manager use an open first-team squad slot. A call-up preserves the player's identity on the team sheet and across loans, sales, job changes and saves. [Reserve source audit](audits/PREMIER-LEAGUE-OPENING-RESERVES-2026-12-09.md)
+
+Across 1,000 seasons the added reserves recorded 50,697 rival appearances, including 24,634 starts. Rival clubs used 23.24 players per season compared with 22.93 before the pack. The observed seasons used 27.55 to 28.70. The scoring, standings, leading scorers, injuries and rotation checks passed, including in a separate 100-season sample. The release still has partial registration coverage. Senior squad limits and homegrown decisions need complete registration inputs. [Season comparison](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48298567882/job/148288315454)
+
+The new call-up, tactics selection and reload passed in the production browser at 320, 390, 768 and 1366 pixels. Older Everton reopens at week 15. Eight older careers matched exact main through 64 play steps and eight rollovers. A called-up Braiden Graham kept the same identity across 386 league fixtures and ten saved seasons. Next is the player's preparation, appearance and coach feedback across the first three played fixtures in Soccer Career.
+
 ### December 9, 2026. Published Premier League opening contracts
 
 A fresh modern Premier League Club Manager save pins `club-contracts-2026-v1`. Opening deals use verified published terms for 36 permanent players from Arsenal, Manchester City and Liverpool, plus Ronald Araújo's Barcelona deal and separate Liverpool loan. The contract desk shows published season or calendar dates where supported. Unpublished opening ends cannot trigger a release, and wages in the game are estimates. The desk offers new agreements for players whose original expiry is unpublished. A transfer or signed renewal starts a new game contract. [Opening contract audit](audits/SOCCER-OPENING-CONTRACTS-2026-12-09.md)

@@ -105,6 +105,7 @@ const PlayerCardScreen = lazy(() => import('@/components/club-manager/PlayerCard
 import { CmCardsProvider, useCmCards } from '@/components/club-manager/CmCards';
 const SquadScreen = lazy(() => import('@/components/club-manager/SquadScreen').then(m => ({ default: m.SquadScreen })));
 const ContractsCard = lazy(() => import('@/components/club-manager/ContractsCard').then(m => ({ default: m.ContractsCard })));
+const PremierLeagueReserves = lazy(() => import('@/components/club-manager/PremierLeagueReserves').then(m => ({ default: m.PremierLeagueReserves })));
 const TacticsScreen = lazy(() => import('@/components/club-manager/TacticsScreen').then(m => ({ default: m.TacticsScreen })));
 const TransferScreen = lazy(() => import('@/components/club-manager/TransferScreen').then(m => ({ default: m.TransferScreen })));
 const HalftimeScreen = lazy(() => import('@/components/club-manager/HalftimeScreen').then(m => ({ default: m.HalftimeScreen })));
@@ -1365,6 +1366,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
         {/* -------- Squad -------- */}
         <TabsContent value="squad">
           <div className="space-y-3">
+            {c.premierLeagueReserves && <ScreenLoading><PremierLeagueReserves career={c} onCommit={g.commitClubAction} /></ScreenLoading>}
             <ScreenLoading><SquadScreen squad={c.squad} xiIds={c.xiIds} eraId={c.eraId} captainId={c.setPieces?.captain ?? null} career={c} onShirtNumber={g.setShirtNumber} /></ScreenLoading>
             {/* Round 193: the contracts desk, built in Round 105 and never
                mounted until now, so renewals were unreachable for 88 rounds.
