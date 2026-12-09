@@ -87,8 +87,15 @@ function TeamSheet({ side, played }: { side: PlayedBookSide; played: boolean }) 
 }
 
 function SettledReport({ fixture, children }: { fixture: PlayedBookFixtureView; children?: ReactNode }) {
+  const halfTime = fixture.halfTime;
   return <div className="space-y-3 text-sm" data-played-book-report="">
-    <p className="text-xs text-muted-foreground">Simulated match · <LeagueBookDate date={fixture.date} /></p>
+    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+      <span>Simulated match · <LeagueBookDate date={fixture.date} /></span>
+      {halfTime && <span className="font-semibold tabular-nums" data-played-book-half-time={halfTime.join('-')}>
+        Half-time <span aria-hidden="true">{halfTime.join('-')}</span>
+        <span className="sr-only">{fixture.home.club} {halfTime[0]}, {fixture.away.club} {halfTime[1]}</span>
+      </span>}
+    </p>
     <section className="space-y-1" aria-label="Goals">
       <h4 className="font-bold">Goals</h4>
       {fixture.goals.length ? <ol className="divide-y divide-border">

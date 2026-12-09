@@ -399,6 +399,7 @@ export interface PlayedBookFixtureView {
   played: boolean;
   home: PlayedBookSide;
   away: PlayedBookSide;
+  halfTime?: [number, number];
   goals: (PlayedBookGoal & { minute: number; side: 'home' | 'away' })[];
   injuries: { club: string; player: PlayedBookPlayer; returnDate: string; days: number }[];
 }

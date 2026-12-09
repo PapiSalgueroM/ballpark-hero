@@ -5,6 +5,7 @@ import { goalLambda, LAW, poissonDraw, premierLeagueGoalRates } from './leagueSc
 import { playedPremierCalendar } from './soccerCareerPlayedLeagueCalendar';
 import { validBookManifest, type PlayedBookManifest, type PlayedLeagueBookView } from './soccerCareerPlayedLeagueBook';
 import { readPlayedBookProjection } from './soccerCareerPlayedLeagueBookView';
+import { playedPremierMatchClock } from './soccerCareerPremierMatchClock';
 import {
   choosePreparedAppearance, PLAYED_LEAGUE_PREPARATION, PLAYER_PREPARATION_ROUNDS, PLAYER_PREPARATION_TRUST_LIMIT,
   type PlayerPreparationChoice, type PlayerPreparationResult,
@@ -12,6 +13,7 @@ import {
 
 export type PlayedLeagueName = 'Premier League' | 'Championship';
 export const PLAYED_PREMIER_SCORING_2026_V1 = 'played-premier-league-scoring-2026-v1';
+export const PLAYED_PREMIER_SCORING_2026_V2 = 'played-premier-league-scoring-2026-v2';
 export type PlayedLeagueGoalChoice = 'left' | 'centre' | 'right' | 'fast';
 export type PlayedLeagueDefenseChoice = 'narrow-angle' | 'guard-cutback' | 'press-carrier' | 'cover-runner' | 'fast';
 export type PlayedLeagueChoice = PlayedLeagueGoalChoice;
@@ -39,7 +41,7 @@ export interface PlayedLeagueInput {
   members: readonly PlayedLeagueMember[];
   seed: number;
   player: PlayedLeaguePlayer;
-  scoring?: typeof PLAYED_PREMIER_SCORING_2026_V1;
+  scoring?: typeof PLAYED_PREMIER_SCORING_2026_V1 | typeof PLAYED_PREMIER_SCORING_2026_V2;
   book?: PlayedBookManifest;
 }
 
@@ -275,7 +277,8 @@ function validInput(input: PlayedLeagueInput): boolean {
   if (!input || (input.league !== 'Premier League' && input.league !== 'Championship') || !isInteger(input.year, 2026, 2200)
     || !isClubLabel(input.club) || !isInteger(input.seed, 0, 0xffffffff)
     || !Array.isArray(input.members) || input.members.length !== FORMAT[input.league].clubs) return false;
-  if (input.scoring !== undefined && (input.league !== 'Premier League' || input.scoring !== PLAYED_PREMIER_SCORING_2026_V1)) return false;
+  if (input.scoring !== undefined && (input.league !== 'Premier League'
+    || (input.scoring !== PLAYED_PREMIER_SCORING_2026_V1 && input.scoring !== PLAYED_PREMIER_SCORING_2026_V2))) return false;
   if (Array.from(input.members).some(member => !member || !isClubLabel(member.club) || typeof member.strength !== 'number'
     || !Number.isFinite(member.strength) || member.strength < 1 || member.strength > 100)) return false;
   const names = input.members.map(member => clubKeyOf(member.club));
@@ -326,30 +329,46 @@ function drawScore(league: PlayedLeague, pair: Pair, rng: () => number, neutral 
   const edge = league.members[pair[0]].strength - league.members[pair[1]].strength;
   const homeBoost = neutral ? 0 : LAW.home;
   const awayBoost = neutral ? 0 : LAW.away;
-  const [homeRate, awayRate] = league.scoring === PLAYED_PREMIER_SCORING_2026_V1
+  const [homeRate, awayRate] = league.scoring
     ? premierLeagueGoalRates(edge, homeBoost, awayBoost)
     : [goalLambda(edge, homeBoost), goalLambda(-edge, awayBoost)];
   return [poissonDraw(homeRate * span, rng), poissonDraw(awayRate * span, rng)];
 }
 
+function drawMatchClock(league: PlayedLeague, pair: Pair, round: number, index: number) {
+  const key = `${league.edition}|week|${round}|${index}`;
+  return playedPremierMatchClock(
+    league.members[pair[0]].strength, league.members[pair[1]].strength,
+    keyedRng(key), keyedRng(key + '|minutes'),
+  );
+}
+
 function drawRound(league: PlayedLeague, round: number, fixtures = roundAt(league, round)): PlayedLeagueRoundRecord {
-  const scores = fixtures.map((pair, index) => drawScore(league, pair, keyedRng(`${league.edition}|week|${round}|${index}`)));
   const mine = ownSlot(league);
   const ownIndex = fixtures.findIndex(pair => pair.includes(mine));
   const ownHome = fixtures[ownIndex][0] === mine;
   const appearance = league.player.appearances[round - 1];
   const rng = keyedRng(`${league.edition}|timeline|${round}`);
+  const goalEvent = (minute: number, side: PlayedLeagueGoalEvent['side']): PlayedLeagueGoalEvent => {
+    if ((side === 'home') === ownHome && appearance && minute >= appearance.onAt && minute < appearance.offAt) {
+      if (league.player.position !== 'GK' && rng() < league.player.goalShare) return { minute, side, credit: 'player' };
+      if (rng() < league.player.assistShare) return { minute, side, credit: 'assist' };
+    }
+    return { minute, side };
+  };
+  if (league.scoring === PLAYED_PREMIER_SCORING_2026_V2) {
+    const matches = fixtures.map((pair, index) => drawMatchClock(league, pair, round, index));
+    return {
+      scores: matches.map(match => match.score), appearance: appearance && { ...appearance },
+      goals: matches[ownIndex].goals.map(({ minute, side }) => goalEvent(minute, side)),
+    };
+  }
+  const scores = fixtures.map((pair, index) => drawScore(league, pair, keyedRng(`${league.edition}|week|${round}|${index}`)));
   const goals: PlayedLeagueGoalEvent[] = [];
   const sides = ['home', 'away'] as const;
   for (const [index, side] of sides.entries()) {
     for (let i = 0; i < scores[ownIndex][index]; i++) {
-      const minute = 1 + Math.floor(rng() * 90);
-      let credit: PlayedLeagueGoalEvent['credit'];
-      if ((side === 'home') === ownHome && appearance && minute >= appearance.onAt && minute < appearance.offAt) {
-        if (league.player.position !== 'GK' && rng() < league.player.goalShare) credit = 'player';
-        else if (rng() < league.player.assistShare) credit = 'assist';
-      }
-      goals.push({ minute, side, ...(credit ? { credit } : {}) });
+      goals.push(goalEvent(1 + Math.floor(rng() * 90), side));
     }
   }
   return { scores, appearance: appearance && { ...appearance }, goals: goals.sort((a, b) => a.minute - b.minute) };
@@ -937,6 +956,15 @@ function fixturesOf(league: PlayedLeague) {
   });
 }
 
+function projectMatchBook(league: PlayedLeague, rounds: PlayedLeagueView['rounds']) {
+  if (!league.book || league.scoring !== PLAYED_PREMIER_SCORING_2026_V2) return readPlayedBookProjection(league, rounds);
+  const calendar = calendarOf(league);
+  const roundWidth = league.members.length / 2;
+  return readPlayedBookProjection(league, rounds, (round, index) => (
+    drawMatchClock(league, calendar[(round - 1) * roundWidth + index], round, index).goals
+  ));
+}
+
 function leagueStats(league: PlayedLeague): PlayedLeagueStats {
   const totals = { apps: 0, starts: 0, goals: 0, assists: 0, cleanSheets: 0 };
   const calendar = calendarOf(league);
@@ -967,7 +995,7 @@ export function playedLeagueOwnResults(ledger: PlayedLeague): PlayedLeagueFixtur
 
 export function playedLeagueBookInjuries(ledger: PlayedLeague) {
   const league = readPlayedLeague(ledger);
-  return league?.book ? readPlayedBookProjection(league, fixturesOf(league))?.close() ?? [] : [];
+  return league?.book ? projectMatchBook(league, fixturesOf(league))?.close() ?? [] : [];
 }
 
 export function playedLeagueStandings(ledger: PlayedLeague): PlayedLeagueStanding[] {
@@ -1003,7 +1031,7 @@ export function playedLeagueView(ledger: PlayedLeague): PlayedLeagueView | null 
     clubs: clubs.map(slot => league.members[slot].club) as [string, string], score, penalties, winner: league.members[winner].club,
   }))) ?? [];
   const preparation = preparationView(league);
-  const book = readPlayedBookProjection(league, rounds)?.view;
+  const book = projectMatchBook(league, rounds)?.view;
   return {
     league: league.league, year: league.year, club: league.club, totalRounds, roundsPlayed,
     state: defensePending ? 'defense' : pending ? 'goal' : tiebreak ? 'tiebreak' : roundsPlayed === totalRounds ? 'finished' : 'playing',

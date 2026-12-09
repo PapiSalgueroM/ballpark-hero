@@ -81,6 +81,7 @@ import { ContinentalFinalCard, ContinentalFinalOffer, ContinentalFinalReview } f
 import { PlayedLeagueOffer, PlayedLeagueSeason, PlayedLeagueUnavailable } from '@/components/soccer-career/PlayedLeagueSeason';
 import { PLAYED_LEAGUE_PREPARATION } from '@/lib/soccerCareerMatchPreparation';
 import { PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V1 } from '@/lib/soccerCareerPlayedLeagueBook';
+import { PLAYED_PREMIER_SCORING_2026_V2 } from '@/lib/soccerCareerPlayedLeague';
 import type { ContinentalFinalDirection } from '@/lib/soccerCareerContinentalShootout';
 import { acceptCoachPromiseRepair, coachPromiseRepairView, type CoachPromiseRepairView } from '@/lib/soccerCareerProgramme';
 import { readTransferBrief, transferBriefResult } from '@/lib/soccerCareerTransferBrief';
@@ -802,6 +803,7 @@ export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
     career.playedLeaguePreparation = PLAYED_LEAGUE_PREPARATION;
     career.playedLeagueBook = PLAYED_PREMIER_BOOK_V1;
     career.playedLeagueDepth = PLAYED_PREMIER_DEPTH_V1;
+    career.playedLeagueScoring = PLAYED_PREMIER_SCORING_2026_V2;
   }
   if (startYear < 2009) career.historicalArrivals = { version: 2, players: [] };
   else if (startYear === 2010 || startYear === 2015) career.historicalArrivals = { version: 3, startYear, players: [] };
