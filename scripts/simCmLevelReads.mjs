@@ -338,8 +338,8 @@ console.log('5. today\'s world as shipped: every row on the read, and the age ba
     `today's world: ${offRead} rows off the read, ${offLevel} levels off, ${unaligned} unaligned, ${over} past the ceiling`);
   const men = Object.keys(B2.ro.CM_ROSTERS).flatMap(club => (worldB[club] ?? []).map(b => ({ n: b.n, age: b.a, level: b.lv ?? b.r, shown: b.r })));
   const mean = xs => +(xs.reduce((s, x) => s + x, 0) / Math.max(1, xs.length)).toFixed(2);
-  const BANDS = [[14, 20, 326, 74.66, 70.12], [21, 23, 925, 74.56, 72.71], [24, 29, 2321, 74.62, 74.62],
-    [30, 32, 553, 72.94, 74.52], [33, 35, 230, 70.94, 74.66], [36, 99, 44, 68.64, 75.48]];
+  const BANDS = [[14, 20, 327, 74.65, 70.11], [21, 23, 924, 74.57, 72.72], [24, 29, 2321, 74.62, 74.62],
+    [30, 32, 553, 72.94, 74.52], [33, 35, 230, 70.94, 74.65], [36, 99, 44, 68.64, 75.48]];
   let bandsOff = 0;
   for (const [lo, hi, n, level, shown] of BANDS) {
     const band = men.filter(m => m.age >= lo && m.age <= hi);

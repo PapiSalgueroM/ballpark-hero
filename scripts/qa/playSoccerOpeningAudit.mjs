@@ -48,6 +48,11 @@ try {
       await waitFor(availabilityRule);
       assert.match(await availabilityRule.innerText(), /out for Wednesday.*could play Saturday/);
     }
+    if (process.env.DUKB_VERIFY_PREMIER_RIVALS === 'yes') {
+      const rivalRule = page.locator('[data-cm-help="rival-availability"]');
+      await waitFor(rivalRule);
+      assert.match(await rivalRule.innerText(), /keeper is out.*check the backup/);
+    }
     await page.keyboard.press('Escape');
     await tap(button(/2026-27/i));
     await tap(button(/England/i));
@@ -67,6 +72,9 @@ try {
     }
     if (process.env.DUKB_VERIFY_PREMIER_AVAILABILITY === 'yes') {
       assert.equal(opening.premierLeagueAvailability, 'premier-league-availability-2026-v1');
+    }
+    if (process.env.DUKB_VERIFY_PREMIER_RIVALS === 'yes') {
+      assert.equal(opening.premierLeagueRivalAvailability, 'premier-league-rival-availability-2026-v1');
     }
     if (process.env.DUKB_VERIFY_ESTIMATE_LABEL === 'yes') {
       await waitFor(page.locator('[data-cm-deal-note="squad"]'));
@@ -114,6 +122,7 @@ try {
     assert(await compareViewport(legacy),'Legacy hub horizontal overflow at '+width);
     assert.equal(reopened.premierLeagueScoring, oldCareer.premierLeagueScoring);
     assert.equal(reopened.premierLeagueAvailability, oldCareer.premierLeagueAvailability);
+    assert.equal(reopened.premierLeagueRivalAvailability, oldCareer.premierLeagueRivalAvailability);
     if (process.env.DUKB_VERIFY_CAREER_SQUAD === 'yes') {
       await legacy.close();
       const career = JSON.parse(readFileSync(path.join(project,'scripts/data/careerLeagueWorldSaves1100.json'),'utf8')).saves.find(s=>s.id==='ere'&&s.kind==='player').state;

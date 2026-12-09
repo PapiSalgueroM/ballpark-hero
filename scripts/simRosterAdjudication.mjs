@@ -85,6 +85,8 @@
  *   ROSTER_ADJ_CONTROL=arsenal-club  Foreign Arsenal namesake restored to the London club. Section 14.
  *   ROSTER_ADJ_CONTROL=arsenal-age   David Raya restored to the age fallback. Section 14.
  *   ROSTER_ADJ_CONTROL=mancity-age  Rico Lewis restored to the age fallback. Section 15.
+ *   ROSTER_ADJ_CONTROL=liverpool-age  Rio Ngumoha restored to the age fallback. Section 16.
+ *   ROSTER_ADJ_CONTROL=chelsea-age  Emiliano Martínez restored to the age fallback. Section 17.
  * A control refuses to run unless every block and row it touches appears exactly
  * once, and unless the edit really changes the source.
  *
@@ -105,6 +107,12 @@ const begin = (id, title) => { section = id; console.log(title); };
 /* Each control puts back rows exactly as they shipped before the round that
    fixed them, and names the section that must catch it. */
 const CONTROLS = {
+  'chelsea-age': { expect: '17', what: 'Emiliano Martínez put back at his fallback age of 34',
+    remove: [['Chelsea', 'Emiliano Martínez']],
+    add: [['Chelsea', "    { n: 'Emiliano Martínez', p: 'GK', a: 34, v: 12, r: 79 },"]] },
+  'liverpool-age': { expect: '16', what: 'Rio Ngumoha put back at his fallback age of 18',
+    remove: [['Liverpool', 'Rio Ngumoha']],
+    add: [['Liverpool', "    { n: 'Rio Ngumoha', p: 'LW', a: 18, v: 16.5, r: 81 },"]] },
   'mancity-age': { expect: '15', what: 'Rico Lewis put back at his fallback age of 22',
     remove: [['Manchester City', 'Rico Lewis']],
     add: [['Manchester City', `    { n: 'Rico Lewis', p: 'RB', a: 22, v: 26.3, r: 84 },`]] },
@@ -428,6 +436,34 @@ before = failures;
   }
 }
 if (failures === before) console.log('   five exact Manchester City ages agree with the audit');
+
+begin('16', '16) Liverpool keeps the verified opening ages');
+before = failures;
+{
+  const ages = new Map(ROSTERS.Liverpool.map(row => [row.n, row.a]));
+  for (const [player, age] of [
+    ['Milos Kerkez', 22], ['Jeremie Frimpong', 25], ['Giorgi Mamardashvili', 25],
+    ['Giovanni Leoni', 19], ['Rio Ngumoha', 17], ['Alisson', 33],
+    ['Federico Chiesa', 28], ['Lewis Koumas', 20],
+  ]) {
+    const actual = ages.get(player);
+    if (actual !== age) fail(`${player}: expected age ${age} on 2026-08-01, got ${actual ?? 'absent'}`);
+  }
+}
+if (failures === before) console.log('   eight exact Liverpool ages agree with the audit');
+
+begin('17', '17) The keeper ages agree with the audited 2026 opening');
+before = failures;
+{
+  const source = ROSTERS.Strasbourg.find(row => row.n === 'Mike Penders');
+  if (source?.p !== 'GK' || source.a !== 21 || clubsOf('Mike Penders').join(', ') !== 'Strasbourg') {
+    fail('The verified 21-year-old Mike Penders source row must stay at Strasbourg for older editions');
+  }
+  if (!ROSTERS.Chelsea.some(row => row.n === 'Emiliano Martínez' && row.p === 'GK' && row.a === 33)) {
+    fail('Emiliano Martínez must be 33 in the Chelsea opening squad');
+  }
+}
+if (failures === before) console.log('   both age records match the goalkeeper audit');
 
 /* ------------------------------------------------------------------ */
 if (CONTROL) {

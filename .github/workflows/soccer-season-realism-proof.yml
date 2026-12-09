@@ -1,8 +1,8 @@
-name: Soccer availability realism proof
+name: Soccer opponent rotation realism proof
 
 on:
   push:
-    branches: [codex/soccer-availability-proof-20261209]
+    branches: [codex/soccer-rotation-proof-20261209]
 
 permissions:
   contents: read
@@ -34,7 +34,7 @@ jobs:
           set -euo pipefail
           mkdir realism
           git rev-parse HEAD > realism/source.txt
-          node scripts/simSoccerSeasonRealism.mjs --smoke --seasons=100 --workers=2 --seed=1729 --offset="$SAMPLE_OFFSET" | tee realism/run.txt
+          node scripts/auditSoccerSeasonRealism.mjs --rivals --smoke --seasons=100 --workers=2 --seed=1729 --offset="$SAMPLE_OFFSET" | tee realism/run.txt
           grep '^{' realism/run.txt > realism/result.json
       - uses: actions/upload-artifact@v4
         if: always()
@@ -46,6 +46,9 @@ jobs:
     needs: season-sample
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           pattern: soccer-season-*
@@ -55,6 +58,8 @@ jobs:
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import fs from 'node:fs';
+          import { rivalScreeningFailures, summarizeRivalAudit } from './scripts/lib/clubManagerRivalAudit.mjs';
+          const rivalEdition = 'premier-league-rival-availability-2026-v1';
           const reports = Array.from({ length: 10 }, (_, shard) => {
             const offset = shard * 100;
             const dir = `evidence/soccer-season-${offset}`;
@@ -65,6 +70,9 @@ jobs:
             assert.equal(report.baseSeed, 1729);
             assert.equal(report.scoring, 'premier-league-scoring-2026-v1');
             assert.equal(report.availability, 'premier-league-availability-2026-v1');
+            assert.equal(report.rivals.rules, rivalEdition);
+            assert.equal(report.rivals.counts.teamMatches, 72200);
+            assert.equal(report.rivals.counts.transitions, 70300);
             return report;
           });
           const sum = read => reports.reduce((total, report) => total + read(report), 0);
@@ -102,6 +110,9 @@ jobs:
             [1000, 100, 1729, 'premier-league-scoring-2026-v1', 'premier-league-availability-2026-v1']);
           assert.equal(holdout.league.matches, 38000);
           assert.equal(holdout.injuries.managedMatches, 3800);
+          assert.equal(holdout.rivals.rules, rivalEdition);
+          assert.equal(holdout.rivals.counts.teamMatches, 72200);
+          assert.equal(holdout.rivals.counts.transitions, 70300);
           const cohorts = reports[0].injuries.cohorts.map((band, index) => {
             const incidents = sum(sample => {
               const row = sample.injuries.cohorts[index];
@@ -112,10 +123,14 @@ jobs:
             return { days: band.days, incidents, window: band.window, per1000NominalMatchHours: incidents * 1000 / injuryHours };
           });
           assert.equal(cohorts.reduce((total, row) => total + row.incidents, 0), injuries);
+          const rivals = summarizeRivalAudit(reports.map(sample => sample.rivals.counts), rivalEdition);
+          assert.equal(rivals.counts.teamMatches, 722000);
+          assert.equal(rivals.counts.transitions, 703000);
           const report = { seasons, fixtures, managedFixtures, confirmed, histogram, injuries, injuryHours, metrics, windows: reports[0].windows,
             cohorts, expectedDays: sum(sample => sample.injuries.expectedDays),
             unavailableAtLeagueSelection: sum(sample => sample.injuries.unavailableAtLeagueSelection),
-            independentSeasons: holdout.seasons, independentMetrics: holdout.metrics, independentCohorts: holdout.injuries.cohorts };
+            independentSeasons: holdout.seasons, independentMetrics: holdout.metrics, independentCohorts: holdout.injuries.cohorts,
+            rivals, independentRivals: holdout.rivals };
           console.log(JSON.stringify(report, null, 2));
           fs.writeFileSync('soccer-realism-summary.json', JSON.stringify(report, null, 2) + '\n');
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '## 1,000 Premier League seasons\n\n```json\n' + JSON.stringify(report, null, 2) + '\n```\n');
@@ -133,6 +148,12 @@ jobs:
             if (row.per1000NominalMatchHours >= low && row.per1000NominalMatchHours <= high) continue;
             console.error(`Injuries lasting ${row.days}: ${row.per1000NominalMatchHours} outside ${low} to ${high}`);
             process.exitCode = 1;
+          }
+          for (const results of [rivals, holdout.rivals]) {
+            for (const failure of rivalScreeningFailures(results)) {
+              console.error(failure);
+              process.exitCode = 1;
+            }
           }
           JS
       - uses: actions/upload-artifact@v4
@@ -157,7 +178,7 @@ jobs:
         run: |
           set -euo pipefail
           node_modules/.bin/tsc --noEmit -p tsconfig.app.json
-          node_modules/.bin/vitest run src/test/clubManagerCalendarInjuries.test.ts src/test/clubManagerPremierLeagueScoring.test.ts src/test/cmTablesTruth.test.tsx src/test/cmValueCurve.test.ts src/lib/soccerClubSquad.test.ts --maxWorkers=2 --no-file-parallelism
+          node_modules/.bin/vitest run src/test/clubManagerRivalAvailability.test.ts src/test/clubManagerRivalIntegration.test.ts src/test/clubManagerPremierLeagueCalendar.test.ts src/lib/clubManagerLeagueBook.test.ts src/lib/clubManagerOpeningDepartures.test.ts src/test/clubManagerCalendarInjuries.test.ts src/test/clubManagerPremierLeagueScoring.test.ts src/test/cmTablesTruth.test.tsx src/test/cmValueCurve.test.ts src/lib/soccerClubSquad.test.ts --maxWorkers=2 --no-file-parallelism
           node scripts/simRosterAdjudication.mjs
           node scripts/simSeasonLaw.mjs
       - run: npm run build
@@ -169,6 +190,7 @@ jobs:
           DUKB_ARSENAL_SMOKE_SHOTS: soccer-browser-evidence
           DUKB_VERIFY_PREMIER_SCORING: 'yes'
           DUKB_VERIFY_PREMIER_AVAILABILITY: 'yes'
+          DUKB_VERIFY_PREMIER_RIVALS: 'yes'
           DUKB_VERIFY_ESTIMATE_LABEL: 'yes'
           DUKB_VERIFY_CAREER_SQUAD: 'yes'
         run: |
@@ -180,6 +202,7 @@ jobs:
           curl --retry 12 --retry-connrefused --retry-delay 1 --fail --silent --output /dev/null http://127.0.0.1:4192/robots.txt
           node scripts/qa/playSoccerOpeningAudit.mjs | tee soccer-browser-evidence/browser.log
           node scripts/qa/playSoccerAvailabilityAudit.mjs | tee soccer-browser-evidence/availability.log
+          node scripts/qa/playSoccerRivalRotationAudit.mjs | tee soccer-browser-evidence/rivals.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

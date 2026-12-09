@@ -33,7 +33,7 @@ import { assistWeight, goalWeight } from '@/lib/clubManagerGoalWeight';
 /** A man of an eleven, the shape the engine's opposition line already has: name, position, rating, made up.
  *  `e` marks an EMPTY SHIRT (Round 1306, partialEleven): a place of an eleven the data has no man for. It
  *  takes its share of a deal like any man and is never given a row: its goals are counted unnamed. */
-export interface BookMan { n: string; p: Position; r: number; g?: boolean; e?: true }
+export interface BookMan { n: string; p: Position; r: number; g?: boolean; e?: true; key?: string }
 
 /** The line a position plays in. The engine hands its own grouping in (groupOf): never a second copy here. */
 export type BookLineOf = (pos: Position) => 'GK' | 'DEF' | 'MID' | 'ATT';
@@ -59,6 +59,8 @@ export interface LeagueBook {
   s: string;
   /** One entry a rival club, created on its first credit. */
   c: Record<string, BookClub>;
+  /** The fixture-based edition can credit the whole playing squad over a season. */
+  fullSquads?: true;
   /** MY men's league clean sheets (the squad keeps one count for every competition): a list of
    *  [player id, clean sheets] in the order each man first kept one. A LIST, not a map by id, on purpose:
    *  no map in a save is keyed by a player's id, an academy boy's id carries the clock and a counter of the
@@ -96,10 +98,11 @@ export interface BookGoal { kind: BookGoalKind; scorer: BookMan | null; assist: 
 
 /** The most rows one club can hold. Only reachable by buying half a rival's team: the eleven is eleven. */
 export const BOOK_ROWS_PER_CLUB = 16;
+const FULL_SQUAD_BOOK_ROWS_PER_CLUB = 40;
 
 /** A fresh book for one season. */
-export function openBook(stamp: string): LeagueBook {
-  return { s: stamp, c: {}, my: [] };
+export function openBook(stamp: string, fullSquads = false): LeagueBook {
+  return { s: stamp, c: {}, my: [], ...(fullSquads ? { fullSquads: true } : {}) };
 }
 
 /**
@@ -111,8 +114,9 @@ export function openBook(stamp: string): LeagueBook {
  */
 export function openLateBook(
   stamp: string, round: number, clubs: readonly { club: string; gf: number }[], mine: readonly (readonly [id: string, goals: number, assists: number])[],
+  fullSquads = false,
 ): LeagueBook {
-  const book: LeagueBook = { s: stamp, c: {}, my: [], r0: round, b: [], u0: 0 };
+  const book: LeagueBook = { ...openBook(stamp, fullSquads), r0: round, b: [], u0: 0 };
   let before = 0;
   for (const c of clubs) {
     book.c[c.club] = { m: {}, og: 0, u: c.gf };
@@ -157,6 +161,7 @@ export function liveBook(raw: unknown, stamp: string): LeagueBook | null {
 export function readBook(raw: unknown, stamp: string): LeagueBook | null {
   const book = liveBook(raw, stamp);
   if (!book) return null;
+  if (book.fullSquads !== undefined && book.fullSquads !== true) return null;
   for (const club of Object.values(book.c) as unknown[]) {
     if (!isRecord(club) || !isRecord(club.m) || !isCount(club.og) || !isCount(club.u)) return null;
     for (const row of Object.values(club.m)) {
@@ -358,7 +363,7 @@ function clubOf(book: LeagueBook, club: string): BookClub | null {
 
 /** The row of a man, made on his first credit. Null at the row cap, unless he is exempt (a keeper always
  *  gets his), and null when the save holds something under his key that is not a row (see clubOf). */
-function rowOf(entry: BookClub, man: BookMan, exempt = false): BookRow | null {
+function rowOf(book: LeagueBook, entry: BookClub, man: BookMan, exempt = false): BookRow | null {
   /* An empty shirt is nobody, whatever a caller does with it: no goal, no assist and no clean sheet of
      its own ever finds a row (creditGoal then counts the goal unnamed and pays no assist for it). */
   if (man.e) return null;
@@ -366,7 +371,8 @@ function rowOf(entry: BookClub, man: BookMan, exempt = false): BookRow | null {
   const have = entry.m[key] as unknown;
   if (Array.isArray(have)) return have as BookRow;
   if (have !== undefined && have !== null) return null;
-  if (!exempt && Object.keys(entry.m).length >= BOOK_ROWS_PER_CLUB) return null;
+  const limit = book.fullSquads ? FULL_SQUAD_BOOK_ROWS_PER_CLUB : BOOK_ROWS_PER_CLUB;
+  if (!exempt && Object.keys(entry.m).length >= limit) return null;
   const row: BookRow = [0, 0, 0, man.g ? 1 : 0];
   entry.m[key] = row;
   return row;
@@ -376,7 +382,7 @@ function rowOf(entry: BookClub, man: BookMan, exempt = false): BookRow | null {
 export function creditGoal(book: LeagueBook, club: string, man: BookMan | null): boolean {
   const entry = clubOf(book, club);
   if (!entry) return false;
-  const row = man ? rowOf(entry, man) : null;
+  const row = man ? rowOf(book, entry, man) : null;
   if (!row) { entry.u += 1; return false; }
   row[0] += 1;
   return true;
@@ -391,7 +397,7 @@ export function creditOwnGoal(book: LeagueBook, club: string): void {
 /** One assist. Dropped, never counted elsewhere, when the row cap leaves him no row. */
 export function creditAssist(book: LeagueBook, club: string, man: BookMan): void {
   const entry = clubOf(book, club);
-  const row = entry ? rowOf(entry, man) : null;
+  const row = entry ? rowOf(book, entry, man) : null;
   if (row) row[1] += 1;
 }
 
@@ -407,10 +413,10 @@ export function creditDeal(book: LeagueBook, club: string, deal: readonly BookGo
 export function creditCleanSheet(book: LeagueBook, club: string, keeper: BookMan | null, defenders: readonly BookMan[]): void {
   const entry = clubOf(book, club);
   if (!entry) return;
-  const keeperRow = keeper ? rowOf(entry, keeper, true) : null;
+  const keeperRow = keeper ? rowOf(book, entry, keeper, true) : null;
   if (keeperRow) keeperRow[2] += 1;
   for (const d of defenders) {
-    const row = rowOf(entry, d);
+    const row = rowOf(book, entry, d);
     if (row) row[2] += 1;
   }
 }
