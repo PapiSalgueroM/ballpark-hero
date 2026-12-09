@@ -18,7 +18,7 @@ import type { IntlCallUp } from '@/lib/clubManagerInternationals';
 import { ALL_POSITIONS } from '@/lib/positionFit';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { validShirtNumber } from '@/lib/clubManagerShirtNumbers';
-import { majorInjuryLabel } from '@/lib/clubManagerInjuries';
+import { majorInjuryLabel, matchInjuryLabel } from '@/lib/clubManagerInjuries';
 
 /**
  * Round 132: the one label this round is really about.
@@ -258,11 +258,11 @@ const DESK_HEADS: (SquadSortKey | null)[] = ['pos', 'name', 'age', 'ovr', 'pot',
 
 /* ---------- Round 715: the tap open detail ---------- */
 
-function Tile({ cell, label, value, sub, tone }: { cell: string; label: string; value: string; sub?: string; tone?: 'good' | 'warn' | 'bad' }) {
+function Tile({ cell, label, value, sub, tone, injuryReturn }: { cell: string; label: string; value: string; sub?: string; tone?: 'good' | 'warn' | 'bad'; injuryReturn?: string }) {
   return (
     <div data-cm-detail={cell} className="min-w-0 rounded-lg border border-border/50 bg-secondary/40 px-2 py-1.5">
       <div className="text-[9px] uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className={cn('text-[11px] font-bold break-words leading-snug',
+      <div data-cm-match-injury-return={injuryReturn} className={cn('text-[11px] font-bold break-words leading-snug',
         tone === 'good' ? 'text-emerald-400' : tone === 'warn' ? 'text-yellow-400' : tone === 'bad' ? 'text-red-400' : 'text-foreground')}
       >
         {value}
@@ -311,8 +311,9 @@ export function SquadRowDetail({ p, career, scoutLevel, money }: { p: CMPlayer; 
   const years = p.contractYears;
   const next = p.onLoan ? null : renewalTerms(p);
   const isBack = p.position === 'GK' || ['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(p.position);
+  const datedInjury = matchInjuryLabel(p.matchInjury, p.majorInjury);
   const availability = p.injuryWeeks > 0
-    ? majorInjuryLabel(p.majorInjury) ?? `Injured, ${p.injuryWeeks} week${p.injuryWeeks === 1 ? '' : 's'}`
+    ? datedInjury ?? majorInjuryLabel(p.majorInjury) ?? `Injured, ${p.injuryWeeks} week${p.injuryWeeks === 1 ? '' : 's'}`
     : p.suspendedMatches > 0
       ? `Banned, ${p.suspendedMatches} match${p.suspendedMatches === 1 ? '' : 'es'}`
       : 'Available';
@@ -363,6 +364,7 @@ export function SquadRowDetail({ p, career, scoutLevel, money }: { p: CMPlayer; 
         cell="condition"
         label="Condition"
         value={availability}
+        injuryReturn={datedInjury && p.injuryWeeks > 0 ? p.matchInjury?.returnDate : undefined}
         sub={`Fitness ${Math.round(p.fitness)}, morale ${Math.round(p.morale)} of 100${p.retraining ? `. Learning ${p.retraining.to}, ${p.retraining.weeksLeft}w left` : ''}`}
         tone={p.injuryWeeks > 0 || p.suspendedMatches > 0 ? 'bad' : undefined}
       />
@@ -530,7 +532,7 @@ function SquadRow({ p, career, eraId, inXI, isCaptain, isOpen, onToggle, sortKey
             </span>
             {(p.seasonYellows ?? 0) > 0 && <span className="hidden md:inline text-[9px] text-yellow-400">🟨{p.seasonYellows}</span>}
             {(p.seasonReds ?? 0) > 0 && <span className="hidden md:inline text-[9px] text-red-400">🟥{p.seasonReds}</span>}
-            {p.injuryWeeks > 0 && <span className="text-[9px] font-bold text-red-400">🩹 {p.injuryWeeks}w</span>}
+            {p.injuryWeeks > 0 && <span className="text-[9px] font-bold text-red-400" title={matchInjuryLabel(p.matchInjury, p.majorInjury) ?? undefined}>🩹{p.matchInjury ? '' : ` ${p.injuryWeeks}w`}</span>}
             {p.suspendedMatches > 0 && <span className="text-[9px] font-bold text-yellow-400">⛔ {p.suspendedMatches}</span>}
             {p.retraining && <span className="hidden md:inline text-[9px] text-sky-300">learning {p.retraining.to}, {p.retraining.weeksLeft}w left</span>}
           </span>

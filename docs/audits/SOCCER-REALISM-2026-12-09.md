@@ -33,7 +33,7 @@ Count fresh time-loss events for the managed club in completed Premier League ma
 
 ## Advance gates
 
-Run `node scripts/auditSoccerSeasonRealism.mjs` for the full, strict 1,000-season comparison. `--smoke --seasons=4` checks structure and reports a smaller sample. `--legacy` selects the earlier scoring formula on the same roster snapshot.
+Run `node scripts/auditSoccerSeasonRealism.mjs` for the full, strict 1,000-season comparison. `--smoke --seasons=4` checks structure and reports a smaller sample. `--legacy` selects the earlier scoring and availability formulas on the same roster snapshot.
 
 The 1,000-season record reports completed seasons, seed range, managed-club sampling, all league matches, point distribution, scoring leader distribution and injury numerator and denominator. Review the mean and tails together. A failed target identifies a calibration task before a new gameplay feature. Repeat with an independent seed range after tuning. Causal tests compare a legitimate management choice with its neutral policy and an effective negative control.
 
@@ -68,9 +68,30 @@ After preserving the original legacy formula at its original call sites, the ful
 
 The pooled FA match rates per 1,000 player-hours are 6.14 for 1 to 7 days, 10.05 for 8 to 28, 6.54 for 29 to 89 and 1.87 for 90 or more. Training is a separate exposure and has lower rates in each band. Premier Injuries recorded 593 and 553 injuries causing at least one competitive fixture missed in the two comparison seasons. Those reports cover all club competitions and use club playing minutes. They describe overall availability burden, alongside the surveillance sample's player-hour incidence. [FA surveillance, Table 5](https://doi.org/10.1111/sms.70378) · [Premier Injuries two-season comparison](https://www.premierinjuries.com/article/2025-26-epl-season-review-analysis)
 
-The engine can currently assign the number of injury weeks at match settlement and immediately decrement it with weekly recovery. A reported one-week injury can therefore be gone at the same whistle. The baseline counted the event. It could not verify calendar days unavailable from that event alone.
+In the baseline, match settlement could assign an injury and immediately decrement it with weekly recovery. A reported one-week injury could clear at the same whistle. The baseline counted the event. It could not verify calendar days unavailable from that event alone.
 
 1. Trace exposure and availability through the same fixture day, the next game, an international break, a two-match week and an offseason. Record newly assigned events, positive time loss, missed fixtures and effective days as separate outcomes. With fixed seeds, a clock-only change should retain the same injury rolls and intended durations until availability changes who actually plays.
 2. Give new saves a dated availability model once it has source and regression checks. Existing weeks-only saves need a proven interpretation and a stable legacy path. An event starts on the fixture date and recovery is counted once against elapsed days. A player with a legitimate short absence can return between matches.
 3. Compare match incidence and duration cohorts together on the exact same populations. Preserve relevant distinctions in training, reserve and other competitions. Recheck the expected healthy availability of teams across the schedule before changing any injury probability.
 4. Verify effective absence, squad coverage, practice, substitutions and proper return from injury in loaded and new saves. The screen should report when an athlete is expected back and how that differs from actual eligibility on the next match date.
+
+### Managed Premier League match availability
+
+Fresh ordinary modern Premier League careers pin `premier-league-availability-2026-v1`. An injury receipt starts on the simulated fixture date. Its stored time loss is the number of full calendar days after that match, followed by the first eligible return date. Selection clears the injury at kickoff once that date arrives. Medical facilities can shorten non-diagnosed recovery within the assigned duration band. Existing saved editions keep their previous match injury rolls. Cup and international injury draws keep their existing rules, and a player with an active league injury still needs clearance to play in those fixtures.
+
+The comparison audits the managed side only. Nominal player-hours use 11 players for 90 minutes. The FA comparison pools four English divisions and is an incidence benchmark. It uses observed player-hours and covers training separately. The duration ledger records assigned time lost, including recovery after the end of a season. The selection check counts player-fixture cases in which a dated injury remained active and the player recorded no league appearance. Background teams, training injury incidence and league-wide missed games need their own evidence.
+
+The matched 1,000 seasons settled 380,000 league results with 990 confirmed Golden Boots. Goals averaged 2.832, draws 22.58 percent, scoreless games 5.80 percent and five-goal games or higher 15.71 percent. Mean points standard deviation was 15.994, the first-to-last gap was 60.662 and the median top scorer had 29 goals. Each measure passed its original screening range. The independent 100 seasons also passed, with 2.835 goals per match, a 58.47 point gap and a 30-goal median top scorer. [Matched and independent seed evidence](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48279997175/job/148221897980)
+
+The measured rate rose from 14.246 to 26.099 over 627,000 nominal player-hours, with 16,364 recorded injuries and 464,878 assigned days out. Across the 38,000 managed matches there were 47,128 dated player-fixture absences checked against actual league appearances. The independent sample recorded 25.486 injuries per 1,000 nominal player-hours. All four severity bands passed in both samples.
+
+| Days out | Matched events | Game rate | FA rate |
+| --- | ---: | ---: | ---: |
+| 1 to 7 | 4,107 | 6.55 | 6.14 |
+| 8 to 28 | 6,693 | 10.67 | 10.05 |
+| 29 to 89 | 4,319 | 6.89 | 6.54 |
+| 90 or more | 1,245 | 1.99 | 1.87 |
+
+A same-day return fault failed the recorded-date audit. A second fault advanced the whistle to the next fixture and cleared a short injury too early. The healthy copy kept the injury. The pinned older engine replay matched all 380 league scores, 40 managed match reports, the final standings and 51,650 random draws.
+
+Four production-browser playthroughs loaded an engine-generated save ahead of an August 15 match. The Squad panel showed an August 17 return, Quick Sim left the injured player without a league appearance, and reopening kept the availability edition. The pre-play guide includes a worked example. The official checks also reopened the older Everton save and passed 161 focused tests. [Application and four-width replay](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48280449843/job/148221291765)

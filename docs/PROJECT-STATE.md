@@ -1,3 +1,13 @@
+### December 9, 2026. Premier League match injury recovery
+
+In a fresh modern Premier League Club Manager career, a league match injury now has its own expected return date. Match reports record the date and modeled time out, the Squad tab shows when the player is due back, and each kickoff checks eligibility on that date. The original whistle leaves the injury active. Time elapses on the saved calendar, including between two games in a week or across the summer. Older saves keep their previous match injury rules.
+
+The 1,000-season rerun passed the goals, standings, top-scorer and managed injury checks. It settled 380,000 league fixtures and recorded 16,364 injuries in 38,000 managed league matches. The pooled English match benchmark was 24.9 per 1,000 player-hours. The simulation reached 26.10 over its nominal exposure and 25.49 in 100 independent seasons. All four duration bands passed. Continue with background team availability and selection on the same calendar, then compare who actually starts or misses a fixture across the league. [Season comparison](audits/SOCCER-REALISM-2026-12-09.md)
+
+We checked 22 Manchester City opening players against league and club registrations and two birth date records. Five August 1 ages were one year high and now match their sources. Opening wages and deal lengths remain labeled as game estimates. [Manchester City opening audit](audits/MANCHESTER-CITY-OPENING-2026-12-09.md)
+
+The application type check, production build and 161 focused tests passed. At 320, 390, 768 and 1366 pixels, the guide example opened before setup, a simulated injured player had a readable expected return and missed the next league lineup after Quick Sim. Each width reopened the dated save and the legacy Everton week 15 save. Both affected Soccer Career opening seasons still loaded their Arsenal squads. [Browser and application proof](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48280449843/job/148221291765)
+
 ### December 9, 2026. Simulation blueprint and Soccer baseline
 
 Work through [BLUEPRINT.md](BLUEPRINT.md) in order. Finish Soccer, then NFL, NBA, MLB and NHL. Use fresh route-level traffic to order the rest after that. The blueprint compares five career and franchise references and gives each sport or discipline a named ruleset and acceptance checklist.
@@ -8,7 +18,7 @@ The 1,000-season Club Manager baseline reconciled 380,000 league results, 38,000
 
 Production browser playthroughs at 320, 390, 768 and 1366 pixels covered the Club Manager guide, corrected Arsenal ages, a quick-sim entry, a new save reload, the old Everton week 15 save, and Soccer Career Arsenal starters and bench in both affected seasons. The application typecheck passed. The pre-existing frozen-guide and College Football Dynasty description findings appeared in the built-site suite.
 
-The overall realism screen still fails the managed match injury target. The new score run recorded 14.246 injury events per 1,000 nominal player-hours. Continue with calendar-based recovery and comparable time-loss measurement before adding more Soccer features. Manchester City's next roster review checked 22 players and found five opening ages to correct. That review has made no roster changes yet.
+The scoring round still recorded 14.246 injury events per 1,000 nominal player-hours. The separate availability round above follows that baseline with calendar-based recovery and tracks modeled time loss.
 
 ### December 4, 2026. Shared basketball season
 

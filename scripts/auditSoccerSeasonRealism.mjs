@@ -19,10 +19,17 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { build } from 'esbuild';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const controls = ['missing-injuries', 'missing-fixture', 'missing-scorers'];
+const controls = ['missing-injuries', 'missing-fixture', 'missing-scorers', 'same-day-return'];
 const matchesPerClub = 38;
 const matchesPerLeague = 380;
 const nominalHoursPerClubMatch = 11 * 90 / 60;
+// FA surveillance, Table 5. Durations use calendar time lost, not matches missed.
+const durationBands = [
+  { label: '1 to 7 days', through: 7, comparator: 6.14, window: [4.5, 8.5] },
+  { label: '8 to 28 days', through: 28, comparator: 10.05, window: [7.5, 13] },
+  { label: '29 to 89 days', through: 89, comparator: 6.54, window: [4.3, 9] },
+  { label: '90 days or more', through: Infinity, comparator: 1.87, window: [1.1, 2.8] },
+];
 const sources = {
   league2425: 'https://www.football-data.co.uk/mmz4281/2425/E0.csv',
   league2526: 'https://www.football-data.co.uk/mmz4281/2526/E0.csv',
@@ -77,12 +84,16 @@ function runSeason(game, index, baseSeed, control, legacy) {
   assert.equal(league?.clubs.length, 20, 'current Premier League field');
   const club = league.clubs[index % league.clubs.length];
   const scoring = legacy ? undefined : game.PREMIER_LEAGUE_SCORING_2026_V1;
+  const availability = legacy ? undefined : game.PREMIER_LEAGUE_AVAILABILITY_2026_V1;
+  if (!legacy) assert(availability, 'the current ruleset must include dated injury availability');
   const start = game.startCareer(club, game.DEFAULT_ERA_ID, undefined, undefined, undefined, undefined, {
     championshipPlayoffs: true, bundesligaPlayoff: true, frenchPlayoffs: true, inSeasonRatings: true,
     worldRatingTiming: true, opening2026Loans: true, opening2026Transfers: true,
     ...(scoring ? { premierLeagueScoring: scoring } : {}),
+    ...(availability ? { premierLeagueAvailability: availability } : {}),
   });
   assert.equal(start.premierLeagueScoring, scoring, 'opening career pins the requested scoring rules');
+  assert.equal(start.premierLeagueAvailability, availability, 'opening career pins the requested availability rules');
   let state = game.turnOnNoSack(game.beginLeagueCoachSeason(start));
   assert(state && state.realLeagueFixtures === game.REAL_PREMIER_FIXTURE_KEY, 'opening career must hold the published Premier League fixture list');
 
@@ -90,9 +101,13 @@ function runSeason(game, index, baseSeed, control, legacy) {
   let injuries = 0;
   let injuryWeeks = 0;
   let majorInjuries = 0;
+  let expectedInjuryDays = 0;
+  let missedLeagueSelections = 0;
+  const injuryDurations = durationBands.map(() => 0);
   let appliedControl = false;
   const quick = { skipHalftime: true, ...game.cmVarGameAsk(game.CM_VAR_LIVE) };
   while (true) {
+    const before = state;
     const oldWeek = state.week;
     const step = game.playNextEntry(state, quick);
     assert(!step.blocked, `engine blocked at week ${oldWeek}: ${step.blocked}`);
@@ -104,6 +119,12 @@ function runSeason(game, index, baseSeed, control, legacy) {
     const report = step.report;
     if (report.competition !== 'league') continue;
     const key = `${report.home}|${report.away}`;
+    // Quick Sim may skip cup entries before settling the next league match.
+    const playedWeek = state.week - 1;
+    assert.equal(before.calendar[playedWeek]?.type, 'league', `expected league calendar entry for ${key}`);
+    const fixtureDay = availability ? game.isoDate(game.entryDatesOf(before)[playedWeek]) : null;
+    const injuredBefore = fixtureDay
+      ? before.squad.filter(player => player.matchInjury && player.matchInjury.returnDate > fixtureDay) : [];
     assert(!played.has(key), `duplicate managed league match ${key}`);
     played.set(key, [report.homeGoals, report.awayGoals]);
     let lines = report.detail?.injuries;
@@ -112,11 +133,31 @@ function runSeason(game, index, baseSeed, control, legacy) {
       appliedControl = true;
     }
     assert(Array.isArray(lines), `missing managed league injury ledger for ${key}`);
+    for (const injury of injuredBefore) {
+      const player = state.squad.find(member => member.id === injury.id);
+      if (!player) continue;
+      assert.equal(player.comp?.league?.apps ?? 0, injury.comp?.league?.apps ?? 0, `unavailable player appeared in ${key}`);
+      missedLeagueSelections += 1;
+    }
     for (const injury of lines) {
       assert(injury.id && Number.isInteger(injury.weeks) && injury.weeks >= 1, `unattributed or unclassified time-loss injury for ${key}`);
       injuries += 1;
       injuryWeeks += injury.weeks;
       if (injury.majorInjury) majorInjuries += 1;
+      if (availability) {
+        let recorded = injury.matchInjury;
+        assert(recorded && Number.isInteger(recorded.days) && recorded.days > 0, `missing positive time loss for ${key}`);
+        if (control === 'same-day-return' && !appliedControl) {
+          assert.notEqual(recorded.returnDate, recorded.injuredOn, 'same-day return control must change a date');
+          recorded = { ...recorded, returnDate: recorded.injuredOn };
+          appliedControl = true;
+        }
+        assert.equal(recorded.injuredOn, fixtureDay, `wrong onset date in ${key}`);
+        assert.equal(game.isoDate(game.addDays(game.parseIsoDate(fixtureDay), recorded.days + 1)), recorded.returnDate,
+          `expected return does not agree with the days lost in ${key}`);
+        expectedInjuryDays += recorded.days;
+        injuryDurations[durationBands.findIndex(band => recorded.days <= band.through)] += 1;
+      }
     }
   }
   assert.equal(played.size, matchesPerClub, 'managed league matches with injury exposure');
@@ -183,12 +224,13 @@ function runSeason(game, index, baseSeed, control, legacy) {
   const points = table.map(row => row.pts);
   const average = mean(points);
   return {
-    club, scoring: scoring ?? 'legacy', matches: fixtures.length, managedMatches: played.size, goals, draws, scoreless, fivePlus,
+    club, scoring: scoring ?? 'legacy', availability: availability ?? 'legacy',
+    matches: fixtures.length, managedMatches: played.size, goals, draws, scoreless, fivePlus,
     pointsSd: Math.sqrt(mean(points.map(p => (p - average) ** 2))), pointsGap: points[0] - points.at(-1),
     goldenBoot: goldenBoot.status === 'confirmed' ? goldenBoot.winner[2] : null,
     recordedLeader: recordedLeader.n, namedGoals: rivalGoals.named + managedNamed,
     ownGoals: rivalGoals.own, unnamedGoals: rivalGoals.unnamed, managedResidual,
-    injuries, injuryWeeks, majorInjuries,
+    injuries, injuryWeeks, majorInjuries, injuryDurations, expectedInjuryDays, missedLeagueSelections,
   };
 }
 
@@ -219,6 +261,7 @@ async function main() {
   assert(Number.isSafeInteger(workers) && workers > 0 && workers <= seasons, '--workers must be between 1 and the sample count');
   assert(Number.isInteger(baseSeed) && baseSeed >= 0 && baseSeed <= 0xffffffff, '--seed must be an unsigned 32-bit integer');
   assert(values.control === undefined || (values.smoke && controls.includes(values.control)), '--control must name a supported smoke control');
+  assert(!values.legacy || values.control !== 'same-day-return', 'same-day return control requires dated injuries');
 
   const started = performance.now();
   const tmp = await mkdtemp(path.join(tmpdir(), 'dukb-soccer-season-'));
@@ -238,6 +281,8 @@ async function main() {
       export { REAL_PREMIER_FIXTURE_KEY } from '@/lib/clubManagerFixtures';
       export { CM_VAR_LIVE } from '@/lib/clubManagerVarLive';
       export { cmVarGameAsk } from '@/lib/clubManagerVar';
+      export { entryDatesOf } from '@/lib/clubManagerCalendar';
+      export { addDays, isoDate, parseIsoDate } from '@/lib/calDate';
     ` } });
     console.log(`Production engine bundled with current rosters and fixture list in ${seconds()}s.`);
     await Promise.all(Array.from({ length: workers }, (_, slot) => new Promise((resolve, reject) => {
@@ -280,13 +325,23 @@ async function main() {
   };
   const rules = new Set(samples.map(sample => sample.scoring));
   assert.equal(rules.size, 1, 'sample uses one scoring ruleset');
+  const availability = new Set(samples.map(sample => sample.availability));
+  assert.equal(availability.size, 1, 'sample uses one availability ruleset');
+  const cohorts = values.legacy ? null : durationBands.map((band, index) => {
+    const incidents = samples.reduce((total, sample) => total + sample.injuryDurations[index], 0);
+    return { days: band.label, incidents, per1000NominalMatchHours: incidents * 1000 / nominalMatchHours,
+      faMatchComparatorPer1000Hours: band.comparator, window: band.window };
+  });
+  if (cohorts) assert.equal(cohorts.reduce((total, band) => total + band.incidents, 0), sum('injuries'));
   console.log(JSON.stringify({
-    seasons, offset, baseSeed, scoring: [...rules][0], managedClubs: [...new Set(samples.map(sample => sample.club))], elapsedSeconds: seconds(),
+    seasons, offset, baseSeed, scoring: [...rules][0], availability: [...availability][0],
+    managedClubs: [...new Set(samples.map(sample => sample.club))], elapsedSeconds: seconds(),
     league: { matches, goals: sum('goals'), draws: sum('draws'), scoreless: sum('scoreless'), fivePlus: sum('fivePlus'),
       namedGoals: sum('namedGoals'), rivalOwnGoals: sum('ownGoals'), rivalUnnamedGoals: sum('unnamedGoals'), managedResidual: sum('managedResidual'),
       pointsSdSum: sum('pointsSd'), pointsGapSum: sum('pointsGap'), confirmedGoldenBoots: confirmed.length,
       confirmedGoldenBootGoalsHistogram: histogram(confirmed), recordedLeaderGoalsHistogram: histogram(leaders), medianRecordedLeaderGoals: median(leaders) },
     injuries: { managedMatches, nominalMatchHours, incidents: sum('injuries'), weeks: sum('injuryWeeks'), major: sum('majorInjuries'),
+      cohorts, expectedDays: cohorts ? sum('expectedInjuryDays') : null, unavailableAtLeagueSelection: cohorts ? sum('missedLeagueSelections') : null,
       faMatchComparatorPer1000Hours: 24.9, scope: 'Managed league matches only, 11 x 90 minutes per team-match. Excludes training and other competitions and does not adjust for stoppage time or dismissals.' },
     metrics, windows, sources,
   }));
@@ -299,6 +354,12 @@ async function main() {
     const value = metrics[field];
     return Number.isFinite(value) && value >= low && value <= high ? [] : [`${field} ${value} outside ${low} to ${high}`];
   });
+  for (const band of cohorts ?? []) {
+    const [low, high] = band.window;
+    if (band.per1000NominalMatchHours < low || band.per1000NominalMatchHours > high) {
+      failures.push(`Injuries lasting ${band.days}: ${band.per1000NominalMatchHours} outside ${low} to ${high}`);
+    }
+  }
   if (confirmed.length < seasons * 0.95) failures.push(`Golden Boot confirmed in ${confirmed.length}/${seasons} seasons (need 95% coverage)`);
   assert.equal(failures.length, 0, `realism screening failed:\n${failures.join('\n')}`);
   console.log('PASS realism: all measured season outcomes are inside the screening windows.');

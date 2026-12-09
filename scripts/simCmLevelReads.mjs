@@ -338,7 +338,7 @@ console.log('5. today\'s world as shipped: every row on the read, and the age ba
     `today's world: ${offRead} rows off the read, ${offLevel} levels off, ${unaligned} unaligned, ${over} past the ceiling`);
   const men = Object.keys(B2.ro.CM_ROSTERS).flatMap(club => (worldB[club] ?? []).map(b => ({ n: b.n, age: b.a, level: b.lv ?? b.r, shown: b.r })));
   const mean = xs => +(xs.reduce((s, x) => s + x, 0) / Math.max(1, xs.length)).toFixed(2);
-  const BANDS = [[14, 20, 326, 74.66, 70.12], [21, 23, 924, 74.55, 72.70], [24, 29, 2322, 74.62, 74.62],
+  const BANDS = [[14, 20, 326, 74.66, 70.12], [21, 23, 925, 74.56, 72.71], [24, 29, 2321, 74.62, 74.62],
     [30, 32, 553, 72.94, 74.52], [33, 35, 230, 70.94, 74.66], [36, 99, 44, 68.64, 75.48]];
   let bandsOff = 0;
   for (const [lo, hi, n, level, shown] of BANDS) {
@@ -351,7 +351,7 @@ console.log('5. today\'s world as shipped: every row on the read, and the age ba
   check(bandsOff === 0, `the age band table: ${bandsOff} of ${BANDS.length} bands off the recorded baseline`);
   const vets = men.filter(m => m.age >= 30);
   const top100 = [...men].sort((x, y) => y.shown - x.shown || x.n.localeCompare(y.n)).slice(0, 100);
-  const VETS = [['men of the main file', men.length, 4399], ['rows the read changes', men.filter(m => m.shown !== m.level).length, 2076],
+  const VETS = [['men of the main file', men.length, 4399], ['rows the read changes', men.filter(m => m.shown !== m.level).length, 2077],
     ['veterans', vets.length, 827], ['veteran level', mean(vets.map(m => m.level)), 72.16], ['veteran shown', mean(vets.map(m => m.shown)), 74.61],
     ['veterans shown 75 up', vets.filter(m => m.shown >= 75).length, 394], ['80 up', vets.filter(m => m.shown >= 80).length, 118],
     ['85 up', vets.filter(m => m.shown >= 85).length, 17], ['veterans in the top 100', top100.filter(m => m.age >= 30).length, 7]];

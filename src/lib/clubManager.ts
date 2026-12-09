@@ -61,7 +61,7 @@ import { bindReturn, departReturn, finishReturn, noteReturnTraining, returnAfter
 /* Round 1510: the shared night of a participant and the one match cups. Pure modules: no cycle. */
 import { nightsDoneAt, placeNights, tickingWeeksDone, tickingWeeksIn } from '@/lib/worldNights';
 import { addDays, dateKey, daysBetween, isoDate, type CalDate } from '@/lib/calDate';
-import { majorInjuryLabel, readMajorInjury, type MajorInjury } from '@/lib/clubManagerInjuries';
+import { majorInjuryLabel, matchInjuryLabel, modelMatchInjury, readMajorInjury, readMatchInjury, type MajorInjury, type MatchInjury } from '@/lib/clubManagerInjuries';
 import type { NightRef, NightResult } from '@/lib/worldNights';
 import { entrantsFrom, evaluateOneOff, myOneOffFixture, oneOffNightsOf, oneOffPartial, oneOffPlayedIn, oneOffRowAt, oneOffRowFor } from '@/lib/worldOneOffs';
 import type { OneOffFixture, OneOffResult, OneOffRow, OneOffSkip, OneOffSlice, OneOffTables } from '@/lib/worldOneOffs';
@@ -139,7 +139,7 @@ import { nationalityOf } from '@/data/playerNationalities';
    file and this file calls into them; nothing on either side runs at module
    scope, which is the house rule for a cycle. */
 import {
-  ensureFacilities, injurySpell, rolloverFacilities, tickFacilities, trainingGroundGrowthMult,
+  ensureFacilities, injuryDurationMultiplier, injurySpell, rolloverFacilities, tickFacilities, trainingGroundGrowthMult,
 } from '@/lib/clubManagerFacilities';
 import type { ClubFacilities } from '@/lib/clubManagerFacilities';
 import {
@@ -1619,9 +1619,10 @@ export interface CMPlayer {
   fitness: number;
   /** 0-100, swings with results. */
   morale: number;
-  /** Weeks (calendar entries) remaining out injured. */
+  /** Legacy counter, or a whole-week display of the dated injury's current availability. */
   injuryWeeks: number;
   majorInjury?: MajorInjury;
+  matchInjury?: MatchInjury;
   /** Matches of ours remaining suspended. */
   suspendedMatches: number;
   isYouth: boolean;
@@ -2292,7 +2293,7 @@ export interface SubLine {
    *  written under a rule with no limit, so a three change match saves what it always did. */
   stop?: true;
 }
-export interface InjuryLine { name: string; minute: number; weeks: number; id?: string; plus?: number; majorInjury?: MajorInjury; }
+export interface InjuryLine { name: string; minute: number; weeks: number; id?: string; plus?: number; majorInjury?: MajorInjury; matchInjury?: MatchInjury; }
 
 export type PlayKind = 'shot' | 'corner' | 'throwin' | 'foul' | 'var' | 'buildup';
 
@@ -3397,6 +3398,7 @@ export interface CareerState {
   season: number;
   /** The Premier League model sealed when this modern career first opened. */
   premierLeagueScoring?: PremierLeagueScoring;
+  premierLeagueAvailability?: PremierLeagueAvailability;
   /** Fresh Club Manager careers use the verified 2026-27 opening loan. */
   opening2026Loans?: true;
   inSeasonRatings?: true;
@@ -3889,6 +3891,8 @@ export type NextFixtureInfo =
  */
 export interface LiveMatch {
   premierLeagueScoring?: PremierLeagueScoring;
+  premierLeagueAvailability?: PremierLeagueAvailability;
+  matchInjuryDate?: CalDate;
   lateEqualizerPlan?: LateEqualizerPlan;
   lateEqualizerReceipt?: LateEqualizerReceipt;
   fitnessBenchPlan?: FitnessBenchPlan;
@@ -10780,7 +10784,7 @@ export function matchEdge(career: CareerState, fixture?: NextFixtureInfo): numbe
   /* Round 1331: the press at the whistle hands in the fixture it is asking about. */
   const fx = fixture ?? nextFixture(career);
   if (fx.kind !== 'match') return null;
-  const xi = effectiveXIWithSlots(career);
+  const xi = effectiveXIWithSlots(withUpcomingMatchAvailability(career));
   const venue = fx.home === true ? 3 : fx.home === false ? -1.5 : 0;
   return myMatchStrength(career, xi) + venue - fx.oppStrength;
 }
@@ -13353,7 +13357,7 @@ export function recallLoanedPlayer(career: CareerState, playerId: string): Caree
     loanedOut: list.filter(l => l.player.id !== playerId),
     transferLog: [...(career.transferLog ?? [])],
   };
-  updateMajorInjuryClock(state);
+  updateInjuryClock(state);
   pushNews(state, { name: back.name, from: entry.club, to: state.clubName, fee: 0, loan: true });
   return state;
 }
@@ -15569,7 +15573,7 @@ function worldUelField(state: CareerState, tables: { league: Pick<LeagueDef, 'id
  * stripped of worldComps anyway; this skips opening them, which cost a daily start a median of 55 ms a date on a
  * runner (simWorldEuro section 6). Opening draws nothing, so no deal moves either way.
  */
-export interface StartCareerOptions { noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring }
+export interface StartCareerOptions { noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring; premierLeagueAvailability?: PremierLeagueAvailability }
 /** The options both dailies start a career with. */
 export const DAILY_START: StartCareerOptions = { noWorldComps: true };
 /* The states a start was asked to open nothing on, read by openWorldUclOnStart (a set of objects, never saved). */
@@ -18759,6 +18763,10 @@ function pickOppScorerLines(onPitch: OppXiLine[], count: number, lo: number, hi:
 
 /** (1 - 0.1168)^2 = 0.78: the 22 percent injury chance a match the sim has always carried, per half. */
 const INJURY_PER_HALF = 0.1168;
+export const PREMIER_LEAGUE_AVAILABILITY_2026_V1 = 'premier-league-availability-2026-v1';
+type PremierLeagueAvailability = typeof PREMIER_LEAGUE_AVAILABILITY_2026_V1;
+// A full half at 0.204 is 24.73 events per 1,000 nominal player-hours before splitting play into segments.
+const PREMIER_LEAGUE_INJURY_PER_HALF = 0.204;
 /** Round 205 trimmed the straight red to 6 percent a match; half of that a half. */
 const STRAIGHT_RED_PER_HALF = 0.03;
 
@@ -18869,10 +18877,10 @@ function drawSegmentOppCards(
 /** One injury roll for the minutes (from, to] of a half, at the match's long standing rate. */
 function drawSegmentInjury(state: CareerState, onPitch: CMPlayer[], from: number, to: number, hi: number = to,
   /** Round 1522: the instructions' knock factor (a high press runs more risk); 1 reads the old line. */
-  knock = 1): InjuryLine | null {
+  knock = 1, availability?: PremierLeagueAvailability): InjuryLine | null {
   const len = (to - from) / 45;
   if (!onPitch.length) return null;
-  const perHalf = INJURY_PER_HALF * knock;
+  const perHalf = (availability === PREMIER_LEAGUE_AVAILABILITY_2026_V1 ? PREMIER_LEAGUE_INJURY_PER_HALF : INJURY_PER_HALF) * knock;
   if (Math.random() >= 1 - Math.pow(1 - perHalf, len)) return null;
   const victim = pick(onPitch);
   // Round 467: the medical staff read the same draw and write it shorter.
@@ -18883,6 +18891,16 @@ function drawSegmentInjury(state: CareerState, onPitch: CMPlayer[], from: number
 
 /** Classify an existing injury without drawing from the match's random stream. */
 function classifyMatchInjury(state: CareerState, live: LiveMatch, injury: InjuryLine, half: number): void {
+  if (live.premierLeagueAvailability === PREMIER_LEAGUE_AVAILABILITY_2026_V1) {
+    const date = live.matchInjuryDate ?? entryDatesOf(state)[live.week];
+    if (!date) return;
+    const random = keyedRng(`cm-premier-time-loss|${worldSeedOf(state) ?? state.eraId}|${state.clubName}|${state.season}|${live.week}|${live.opponent}|${injury.id}|${half}`);
+    const modeled = modelMatchInjury(date, random, injuryDurationMultiplier(state));
+    injury.matchInjury = modeled.matchInjury;
+    injury.weeks = Math.ceil((modeled.matchInjury.days + 1) / 7);
+    if (modeled.majorInjury) injury.majorInjury = modeled.majorInjury;
+    return;
+  }
   if (!live.majorInjuryRules) return;
   const random = keyedRng(`cm-injury|${worldSeedOf(state) ?? state.eraId}|${state.clubName}|${state.season}|${live.week}|${live.opponent}|${injury.id}|${half}`);
   const roll = random();
@@ -18894,24 +18912,44 @@ function classifyMatchInjury(state: CareerState, live: LiveMatch, injury: Injury
   injury.majorInjury = { kind, returnDate: isoDate(addDays(date, injury.weeks * 7)) };
 }
 
-function updateMajorInjuryClock(state: CareerState, date?: CalDate): void {
-  const inSquad = state.squad.some(p => p.majorInjury), away = state.loanedOut?.some(l => l.player.majorInjury);
+function hasDatedInjury(p: CMPlayer): boolean {
+  return !!(p.matchInjury || p.majorInjury);
+}
+
+function recoverInjuryOn(p: CMPlayer, date: CalDate): CMPlayer {
+  if (!hasDatedInjury(p)) return p;
+  const expected = readMatchInjury(p.matchInjury) ?? readMajorInjury(p.majorInjury);
+  const injuryWeeks = expected ? Math.max(0, Math.ceil(daysBetween(date, expected) / 7)) : p.injuryWeeks;
+  if (expected && injuryWeeks > 0) return injuryWeeks === p.injuryWeeks ? p : { ...p, injuryWeeks };
+  const ready = { ...p, injuryWeeks };
+  delete ready.majorInjury;
+  delete ready.matchInjury;
+  return ready;
+}
+
+function updateInjuryClock(state: CareerState, date?: CalDate): void {
+  const inSquad = state.squad.some(hasDatedInjury), away = state.loanedOut?.some(l => hasDatedInjury(l.player));
   if (!inSquad && !away) return;
   if (!date) {
     const dates = entryDatesOf(state);
     date = dates[state.week - 1] ?? kickoffOf(state);
   }
-  const update = (p: CMPlayer): CMPlayer => {
-    if (!p.majorInjury) return p;
-    const expected = readMajorInjury(p.majorInjury);
-    const injuryWeeks = expected ? Math.max(0, Math.ceil(daysBetween(date!, expected) / 7)) : p.injuryWeeks;
-    if (expected && injuryWeeks > 0) return { ...p, injuryWeeks };
-    const ready = { ...p, injuryWeeks };
-    delete ready.majorInjury;
-    return ready;
-  };
-  if (inSquad) state.squad = state.squad.map(update);
-  if (away) state.loanedOut = state.loanedOut!.map(l => l.player.majorInjury ? { ...l, player: update(l.player) } : l);
+  if (inSquad) state.squad = state.squad.map(p => recoverInjuryOn(p, date!));
+  if (away) state.loanedOut = state.loanedOut!.map(l => hasDatedInjury(l.player) ? { ...l, player: recoverInjuryOn(l.player, date!) } : l);
+}
+
+/** Preview who can play the next fixture without advancing the medical clock on the saved squad. */
+export function withUpcomingMatchAvailability(career: CareerState): CareerState {
+  if (career.live || !career.squad.some(p => p.matchInjury)) return career;
+  for (let week = career.week; week < career.calendar.length; week += 1) {
+    const entry = career.calendar[week];
+    if (entry.type === 'window') break;
+    if (!fixtureFor(career, entry)) continue;
+    const date = entryDatesOf(career)[week];
+    if (!date) break;
+    return { ...career, squad: career.squad.map(p => p.matchInjury ? recoverInjuryOn(p, date) : p) };
+  }
+  return career;
 }
 
 /**
@@ -19817,7 +19855,7 @@ function drawMySegment(
   const dismissed = dismissedOf(allCards, c => c.id);
   /* The injury first, after his last goal, so the cards below can be drawn
      off whoever is still standing at the booking's minute. */
-  const inj = drawSegmentInjury(state, xi.filter(p => !dismissed.has(p.id)), from, to, hi, knock);
+  const inj = drawSegmentInjury(state, xi.filter(p => !dismissed.has(p.id)), from, to, hi, knock, live.premierLeagueAvailability);
   if (inj) classifyMatchInjury(state, live, inj, Math.trunc(from / 45));
   const injuries = inj ? [inj] : [];
   fixExits([], injuries, goals, hi);
@@ -19881,7 +19919,7 @@ function oppAt(live: LiveMatch, minute: number): OppXiLine[] | null {
 export function defensiveCornerPlayers(career: CareerState, minute = career.live?.minute ?? 0, plus = 0): CMPlayer[] {
   const live = career.live;
   if (!live) {
-    const selection = uclMatchSelection(career, career.uclRegistration ? matchFacts(career)?.uclSquad : undefined);
+    const selection = uclMatchSelection(withUpcomingMatchAvailability(career), career.uclRegistration ? matchFacts(career)?.uclSquad : undefined);
     return effectiveXI(selection).filter(p => p.position !== 'GK' && isAvailable(p));
   }
   const gone = liveGoneIds(live, minute, plus);
@@ -19889,7 +19927,7 @@ export function defensiveCornerPlayers(career: CareerState, minute = career.live
 }
 
 export function dismissalPlanPlayers(career: CareerState, registered = career.uclRegistration ? matchFacts(career)?.uclSquad : undefined) {
-  const squad = uclMatchSelection(career, registered);
+  const squad = uclMatchSelection(withUpcomingMatchAvailability(career), registered);
   const xi = effectiveXIWithSlots(squad);
   const starters = new Set(xi.map(x => x.p.id));
   return {
@@ -19906,7 +19944,7 @@ function validDismissalSelection(state: CareerState, plan: unknown, registered?:
 }
 
 export function fitnessBenchPlayers(career: CareerState, outId?: string, registered = career.uclRegistration ? matchFacts(career)?.uclSquad : undefined) {
-  const selection = uclMatchSelection(career, registered);
+  const selection = uclMatchSelection(withUpcomingMatchAvailability(career), registered);
   const xi = effectiveXIWithSlots(selection);
   const eligible = xi.filter(({ p, slot }) => p.position !== 'GK' && !slot.allowed.includes('GK') && isFitnessBenchBaseline(p.fitness));
   const slot = eligible.find(({ p }) => p.id === outId)?.slot;
@@ -21287,7 +21325,7 @@ export function starterFitnessPreview(state: CareerState) {
 }
 
 function recoverOutgoingLoans(state: CareerState, days: number): void {
-  const needsRecovery = (p: CMPlayer) => p.fitness < MATCH_READY_FITNESS || (!p.majorInjury && p.injuryWeeks > 0);
+  const needsRecovery = (p: CMPlayer) => p.fitness < MATCH_READY_FITNESS || (!hasDatedInjury(p) && p.injuryWeeks > 0);
   if (days <= 0 || !state.loanedOut?.some(l => needsRecovery(l.player))) return;
   const { recoveryMod, flat } = weekRecoveryOf(state, 'normal');
   state.loanedOut = state.loanedOut.map(loan => {
@@ -21298,9 +21336,9 @@ function recoverOutgoingLoans(state: CareerState, days: number): void {
       ? Math.min(MATCH_READY_FITNESS, fitnessAfterWeek(p.fitness, false, recoveryMod, flat, days)) : p.fitness;
     const partial = loan.injuryRecoveryDays ?? 0;
     const elapsed = days + (Number.isInteger(partial) && partial >= 0 && partial < 7 ? partial : 0);
-    const injuryWeeks = !p.majorInjury && p.injuryWeeks > 0 ? Math.max(0, p.injuryWeeks - Math.floor(elapsed / 7)) : p.injuryWeeks;
+    const injuryWeeks = !hasDatedInjury(p) && p.injuryWeeks > 0 ? Math.max(0, p.injuryWeeks - Math.floor(elapsed / 7)) : p.injuryWeeks;
     const next = { ...loan, player: { ...p, fitness, injuryWeeks } };
-    if (!p.majorInjury && injuryWeeks > 0 && elapsed % 7) next.injuryRecoveryDays = elapsed % 7;
+    if (!hasDatedInjury(p) && injuryWeeks > 0 && elapsed % 7) next.injuryRecoveryDays = elapsed % 7;
     else delete next.injuryRecoveryDays;
     return next;
   });
@@ -21433,7 +21471,7 @@ function tickWeek(
     if (state.returnToPlay?.active?.playerId === p.id) noteReturnTraining(state,p,settledWeek,intensity);
     const fitness = fitnessAfterWeek(p.fitness, played, hasOrder ? individual.recoveryMod : recoveryMod, hasOrder ? individual.flat : flat, days,
       p.id === relief?.playerId ? relief : undefined);
-    let injuryWeeks = p.majorInjury ? p.injuryWeeks : Math.max(0, p.injuryWeeks - 1);
+    let injuryWeeks = hasDatedInjury(p) ? p.injuryWeeks : Math.max(0, p.injuryWeeks - 1);
     if (intensity === 'double' && injuryWeeks === 0) {
       const random = teamIntensity === 'double' ? Math.random
         : keyedRng(`cm-extra-training|${worldSeedOf(state) ?? state.eraId}|${state.clubName}|${state.season}|${state.week}|${p.id}`);
@@ -22724,10 +22762,12 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     const p = inj.id ? state.squad.find(x => x.id === inj.id) : state.squad.find(x => x.name === inj.name);
     if (!p) continue;
     p.injuryWeeks = inj.weeks;
+    if (inj.matchInjury) p.matchInjury = inj.matchInjury;
     const major = majorInjuryLabel(inj.majorInjury);
     if (major) p.majorInjury = inj.majorInjury;
-    events.push(major
-      ? `🩹 ${p.name}: ${major}.`
+    const dated = matchInjuryLabel(inj.matchInjury, inj.majorInjury) ?? major;
+    events.push(dated
+      ? `🩹 ${p.name}: ${dated}.`
       : `🩹 ${p.name} limped off, out for ~${p.injuryWeeks} week${p.injuryWeeks > 1 ? 's' : ''}.`);
   }
 
@@ -23966,6 +24006,10 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
       && (world ? world.rosterCareer?.premierLeagueScoring === PREMIER_LEAGUE_SCORING_2026_V1
         : league.id === 'premier' && opts?.premierLeagueScoring === PREMIER_LEAGUE_SCORING_2026_V1)
       ? { premierLeagueScoring: PREMIER_LEAGUE_SCORING_2026_V1 } : {}),
+    ...(era.id === DEFAULT_ERA_ID && !custom && !worldEdit && !opts?.noWorldComps
+      && (world ? world.rosterCareer?.premierLeagueAvailability === PREMIER_LEAGUE_AVAILABILITY_2026_V1
+        : league.id === 'premier' && opts?.premierLeagueAvailability === PREMIER_LEAGUE_AVAILABILITY_2026_V1)
+      ? { premierLeagueAvailability: PREMIER_LEAGUE_AVAILABILITY_2026_V1 } : {}),
     ...(opening2026Loans ? { opening2026Loans: true } : {}),
     ...(openingRoster?.worldRoster ? { worldRoster: openingRoster.worldRoster } : {}),
     ...(!historic && (world?.rosterCareer?.asianSquadLeague || isAsianSquadLeague(league.id))
@@ -24210,7 +24254,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
   if (opts?.analystMode != null && (career.live || opts.untilWeek !== undefined || career.worldRatingRunIn || nextFixture(career).kind !== 'match'
     || !tacticsImpl()?.analystReady(career,opts.analystMode))) return {state:career,kind:'reached',blocked:'analyst-unavailable'};
   if (opts?.phaseOrder != null && (career.live || opts.untilWeek !== undefined || nextFixture(career).kind !== 'match'
-    || !tacticsImpl()?.phasePositions(uclMatchSelection(career, career.uclRegistration ? matchFacts(career)?.uclSquad : undefined), undefined, undefined, opts.phaseOrder).available)) {
+    || !tacticsImpl()?.phasePositions(uclMatchSelection(withUpcomingMatchAvailability(career), career.uclRegistration ? matchFacts(career)?.uclSquad : undefined), undefined, undefined, opts.phaseOrder).available)) {
     return { state: career, kind: 'reached', blocked: 'phase-order-unavailable' };
   }
   if (career.live?.penaltyCalls) return { state: career, kind: 'halftime', live: career.live };
@@ -24276,7 +24320,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
        cover. The entries before it have been played or skipped through this
        same loop, so a tap on a quiet Tuesday never plays the match after it. */
     if (opts?.untilWeek !== undefined && state.week >= opts.untilWeek) {
-      if (!state.live) updateMajorInjuryClock(state);
+      if (!state.live) updateInjuryClock(state);
       return { state, kind: 'reached' };
     }
     /* Round 978: an international window my next match has reached is
@@ -24305,7 +24349,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
       // Round 135: a January window is exactly when somebody gets asked whether
       // his best player is going anywhere.
       maybeAskPress(state);
-      updateMajorInjuryClock(state);
+      updateInjuryClock(state);
       return { state, kind: 'window' };
     }
     if (!entryInvolvesMe(state, entry) || !fixtureFor(state, entry)) {
@@ -24380,7 +24424,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
        fixture on the same seed could end 2-1 one way and 0-0 the other and
        the game had two engines wearing one name. Everything kicks off here
        now; quick sims use the same legal changes to look after the team. */
-    if (state.squad.some(p => p.majorInjury) || state.loanedOut?.some(l => l.player.majorInjury)) updateMajorInjuryClock(state, entryDatesOf(state)[state.week]);
+    if (state.squad.some(hasDatedInjury) || state.loanedOut?.some(l => hasDatedInjury(l.player))) updateInjuryClock(state, entryDatesOf(state)[state.week]);
     if (uclNeedsCover(state, uclMatchIds(state, entry))) return { state, kind: 'reached', blocked: 'ucl-registration-cover' };
     // An older save can start tracking at its first untouched cup kickoff.
     if (entry.type === 'cup' && entry.cupRound === 'R16' && !opts?.noBook && !state.handover && !state.midSeasonStart
@@ -24432,7 +24476,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
     state.live = live;
     return resumeMatch(coached(state));
   }
-  updateMajorInjuryClock(state);
+  updateInjuryClock(state);
   return { state, kind: 'seasonOver' };
 }
 
@@ -24469,6 +24513,9 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
      xG line is read off the exact process that produced these goals. */
   const oppStyle = careerMatch ? generatedOpponentStyle(state, fx.opponent) : undefined;
   const scoring = careerMatch && entry.type === 'league' ? premierLeagueScoringOf(state, careerLeagueOf(state).id) : undefined;
+  const calendarInjuries = careerMatch && !state.worldRatingRunIn && entry.type === 'league' && state.eraId === DEFAULT_ERA_ID
+    && !state.customClub && careerLeagueOf(state).id === 'premier' && state.premierLeagueAvailability === PREMIER_LEAGUE_AVAILABILITY_2026_V1;
+  const matchInjuryDate = calendarInjuries ? entryDatesOf(state)[state.week] : undefined;
   const { lamMine, lamOpp, mine, oppS } = firstHalfLambdas(state, fx, xi, state.mentality, instructionsOf(state), positionSnapshot, oppStyle, scoring);
   const ids = xi.map(x => x.p.id);
   const agreementKickoff = entry.type === 'league' && state.playingTimeAgreements ? playingTimeAgreementKickoff(state, ids) : [];
@@ -24481,6 +24528,7 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
   const squad = pickOppSquad(oppRosterFor(state, fx.opponent), careerMatch ? { style: oppStyle } : undefined);
   const live: LiveMatch = {
     ...(scoring ? { premierLeagueScoring: scoring } : {}),
+    ...(matchInjuryDate ? { premierLeagueAvailability: PREMIER_LEAGUE_AVAILABILITY_2026_V1, matchInjuryDate } : {}),
     ...(agreementKickoff.length ? { playingTimeAgreementKickoff: agreementKickoff } : {}),
     ...(defensive ? {defensiveCorner: { ...defensive }, defensiveCornerUsed: true as const} : {}),
     /* Round 1218: and only where the competition uses reviews in real life (scripts/data/cmVarCompetitions.json). */
@@ -25373,7 +25421,7 @@ export function resumeMatch(career: CareerState, finishPenalties = false): PlayR
       report.events.push(`You qualified for the ${competition}. The fixtures are on your calendar.`);
     }
   }
-  updateMajorInjuryClock(state);
+  updateInjuryClock(state, live.matchInjuryDate);
   /* Round 978: same hook as the quick sim's, see playNextEntry. */
   runIntlBreaks(state);
   advanceIntercontinentalCup(state, live.week);
@@ -25452,7 +25500,7 @@ export function matchFacts(career: CareerState): MatchFacts | null {
     if (!fx) continue;
 
     const uclSquad = uclMatchIds(career, entry);
-    const selection = uclMatchSelection(career, uclSquad);
+    const selection = uclMatchSelection(withUpcomingMatchAvailability(career), uclSquad);
     const xi = effectiveXIWithSlots(selection);
     const mine = myMatchStrength(career, xi);
     const oppS = oppStrengthVsMe(career, fx.opponent);
@@ -26518,7 +26566,7 @@ function agePlayer(p: CMPlayer, career: CareerState, random?: () => number, pres
     value,
     fitness: 100,
     morale: 70,
-    injuryWeeks: p.majorInjury ? p.injuryWeeks : 0,
+    injuryWeeks: hasDatedInjury(p) ? p.injuryWeeks : 0,
     suspendedMatches: 0,
     seasonGoals: 0,
     seasonAssists: 0,
@@ -27767,7 +27815,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     // Round 1035: last season's byes do not follow a manager into a cupless one.
     delete state.cupByes;
   }
-  updateMajorInjuryClock(state, kickoffOf(state));
+  updateInjuryClock(state, kickoffOf(state));
   if (clubName !== career.clubName && state.returnToPlay !== undefined) state.returnToPlay = returnAfterJob(career);
   if (clubName !== career.clubName && state.uclRegistration?.v === 1) delete state.uclRegistration;
   state.xiIds = autoPickXI(state.squad, FORMATIONS[state.formationIndex] ?? FORMATIONS[0]);
