@@ -236,10 +236,12 @@ export function mlbCapRoom(t: MlbGmTeam, cap: number): number {
 export const MLB_STRENGTH_SLOTS = { bats: 8, rot: 3, pen: 2 } as const;
 export const MLB_REPLACEMENT_RATING = 62;
 
+const isMlbRegularRound = (round: number): boolean => Number.isInteger(round) && round >= 1 && round <= MLB_ROUNDS;
+
 export function mlbIsInTripleA(p: Pick<MlbGmPlayer, 'farmAssignment' | 'draftedBy'>, team: string | undefined): boolean {
   const assignment = p.farmAssignment;
-  return !!team && p.draftedBy?.team === team
-    && assignment?.round === 1 && Number.isInteger(assignment.season) && !assignment.recalled;
+  return !!team && p.draftedBy?.team === team && !!assignment
+    && isMlbRegularRound(assignment.round) && Number.isInteger(assignment.season) && !assignment.recalled;
 }
 
 export function mlbActivePlayers<T extends Pick<MlbGmPlayer, 'pos' | 'farmAssignment' | 'draftedBy'>>(team: { abbr?: string; players: T[] }): T[] {
@@ -749,6 +751,7 @@ export function mlbFarmChoice(league: MlbLeague, team: string, player: MlbGmPlay
   const assignment = player.farmAssignment;
   if (assignment && mlbIsInTripleA(player, team)) {
     const readyRound = assignment.round + (isPitcher(player) ? 3 : 2);
+    const recallWindow = readyRound > MLB_ROUNDS ? 'next season' : `from Round ${readyRound}`;
     const waiting = assignment.season === league.season && league.round < readyRound;
     // One early recall covers one injury until the player is due back.
     const injured = waiting ? active.find(p => p.out > 1 && mlbRosterRole(p) === mlbRosterRole(player)
@@ -759,12 +762,12 @@ export function mlbFarmChoice(league: MlbLeague, team: string, player: MlbGmPlay
       })) : undefined;
     const reason = closed ? 'Recalls reopen before Round 1 next season.'
       : active.length >= mlbRosterMax(club) ? 'Open an active roster spot before recalling him.'
-      : waiting && !injured ? `Recall from Round ${readyRound}, or sooner for an injured player in his role.` : null;
+      : waiting && !injured ? `Recall ${recallWindow}, or sooner for an injured player in his role.` : null;
     return { move: 'recall' as const, reason, injured };
   }
 
   if (league.season <= drafted.season || league.season > drafted.season + 3) return null;
-  const reason = closed || league.round !== 1 ? 'Triple-A options are available before Round 1.'
+  const reason = closed || !isMlbRegularRound(league.round) ? 'Triple-A options are available before regular-season rounds.'
     : assignment?.season === league.season ? 'He has already used his Triple-A assignment this season.'
     : player.out > 0 ? 'Wait until he is healthy to option him.'
     : active.length <= mlbRosterMin(club) ? `Keep at least ${mlbRosterMin(club)} active players.` : null;

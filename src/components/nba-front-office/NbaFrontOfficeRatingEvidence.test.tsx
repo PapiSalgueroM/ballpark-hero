@@ -87,6 +87,7 @@ describe('NBA actual opening ratings and readable saved evidence', () => {
       const expected = NBA_OPENING_RATINGS[team.id][`${original.name}|${original.position}`];
       const player = league.teams[team.id].players.find(p => p.name === original.name)!;
       expect({ ovr: player.ovr, salary: player.salary, evidence: player.openingRatingEvidence }).toEqual(expected);
+      expect(player.openingAgeVerified).toBe(true);
       count++;
     }
     expect(count).toBe(300); roster();
@@ -94,6 +95,27 @@ describe('NBA actual opening ratings and readable saved evidence', () => {
     expect(document.querySelectorAll('[data-roster-row]')).toHaveLength(10);
     expect(document.querySelectorAll('[data-rating-partial]')).toHaveLength(10);
     expect(localStorage.getItem(SENTINEL)).toBe('exact unrelated payload');
+  });
+
+  it('starts verified NBA players at their opening-day age and retains the age label after reload', async () => {
+    const view = render(<NbaFrontOfficeBoard />);
+    await start('SAS');
+    const league = saved().league;
+    const wembanyama = league.teams.SAS.players.find(p => p.name === 'Victor Wembanyama')!;
+    const jokic = league.teams.DEN.players.find(p => p.name === 'Nikola Jokic')!;
+    const durant = league.teams.HOU.players.find(p => p.name === 'Kevin Durant')!;
+    const ball = league.teams.UTA.players.find(p => p.name === 'Lonzo Ball')!;
+    expect([wembanyama.age, jokic.age, durant.age, ball.age]).toEqual([22, 31, 38, 28]);
+    expect(wembanyama.pot).toBeGreaterThan(wembanyama.ovr);
+    expect(durant.pot).toBe(durant.ovr);
+    view.unmount();
+    const raw = localStorage.getItem(KEY);
+    render(<NbaFrontOfficeBoard />);
+    roster();
+    expect(row(wembanyama)).toHaveTextContent('22y');
+    expect(row(wembanyama).querySelector('[aria-label="Verified starting age"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-rating-legend]')).toHaveTextContent('Oct 20, 2026');
+    expect(localStorage.getItem(KEY)).toBe(raw);
   });
 
   it('settles two same-frame franchise clicks with one initializer and one save', async () => {
@@ -117,6 +139,7 @@ describe('NBA actual opening ratings and readable saved evidence', () => {
     render(<NbaFrontOfficeBoard />); roster();
     expect(row(player)).toHaveTextContent('66');
     expect(row(player)).toHaveTextContent('$13.4M x3');
+    expect(row(player).querySelector('[aria-label="Verified starting age"]')).toBeNull();
     expect(row(player).querySelector('[data-rating-evidence]')).toBeNull();
     expect(init).not.toHaveBeenCalled();
     expect(localStorage.getItem(KEY)).toBe(raw);

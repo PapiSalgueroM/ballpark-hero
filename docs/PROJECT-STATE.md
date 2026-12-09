@@ -1,3 +1,13 @@
+### December 9, 2026. Opening roster facts and in-season roster decisions
+
+New NBA Front Office saves use verified opening ages for all 300 players in the curated roster, measured on October 20, 2026. A check mark on the roster identifies an age that started from a verified birth date. The game advances those ages from its own season calendar. Contracts and potential are simulated, and ratings are original estimates. Older saves retain their stored ages. See the [NBA age audit](audits/NBA-OPENING-AGES-2026-12-09.md).
+
+New Perth Bears named-roster saves open with Corey Horsburgh and Nick Meaney aged 29 and signed through 2029, and Toby Sexton aged 26 and signed through 2028. Ages are measured at Perth's opening fixture on March 7, 2027. Pay and ratings remain game estimates. [Opening fixture](https://www.nrl.com/draw/nrl-premiership/2027/round-1/bears-v-sea-eagles/) · [Horsburgh club profile](https://www.perthbears.com.au/team/players/corey-horsburgh/) · [Meaney signing](https://www.nrl.com/news/2026/01/10/wishart-and-meaney-sign-with-perth-bears/) · [Sexton signing](https://www.nrl.com/news/2025/12/02/sexton-newman-confirmed-as-perth-bears-first-signings/) · [Horsburgh cross-check](https://www.zerotackle.com/players/corey-horsburgh/) · [Meaney cross-check](https://www.zerotackle.com/players/nick-meaney/) · [Sexton cross-check](https://www.zerotackle.com/players/toby-sexton/)
+
+MLB Front Office lets you option an eligible homegrown prospect to Triple-A before any regular-season round. The existing one-per-season use, recall waits, salary accounting and roster requirements apply. An assignment too late for an ordinary in-season recall carries through to the next season.
+
+The focused NBA, MLB and NRL cases passed 49 tests. App TypeScript, the production build and all 15 built-site checks passed. The boot check ran separately with its own loopback-only browser routing. At 390 and 1366 pixels the NBA verified age, MLB setup and Perth contract screens loaded without overflow or page errors. The rebuilt sitemap dated only these three games, and the other 173 dates stayed as recorded in the ledger. This round is prepared for review before integration and publication.
+
 ### December 4, 2026. Shared basketball season
 
 The basketball shared-season branch adds an optional game mode to NBA My Career and NBA Front Office. A new browser-local world uses fictional players, 82 scheduled games per team, one result ledger, shared lineup minutes, training, trades, play-ins, playoffs and a season recap. The existing modes load through their original routes and save formats. The connected season is one modern season, with an awards and payroll close after the postseason.

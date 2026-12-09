@@ -278,7 +278,8 @@ export interface NrlCareerState {
 type HalvesHonour = readonly [year: 2024 | 2025, role: 'Halfback' | 'Five-eighth'];
 type NrlOpeningMatchdayPlayer = readonly [id: number, name: string, age: number, role: NrlRole, recentDallyM?: HalvesHonour];
 export type NrlOpeningMatchdayRoster = Readonly<Record<string, readonly NrlOpeningMatchdayPlayer[]>>;
-type NrlOpeningRosterPlayer = readonly [id: number | string, name: string, age: number | undefined, role: NrlRole, recentDallyM?: HalvesHonour];
+type NrlOpeningRosterPlayer = readonly [id: number | string, name: string, age: number | undefined,
+  role: NrlRole, recentDallyM?: HalvesHonour, contractEndYear?: number];
 const PERTH_SIGNINGS_COUNT = 27;
 export const isNrlNamedPlayer = (id: string): boolean => /^nrl-real-(?:\d+|perth-[a-z]+(?:-[a-z]+)*)$/.test(id);
 
@@ -520,6 +521,8 @@ function initialSquad(club: NrlClub, year: number, seed: number, taken: Set<stri
     const rating = honour ? Math.max(drawnRating, honoursFloor) : drawnRating;
     const secondaryRole = honour && honour[1] !== role ? honour[1] : undefined;
     const playerId = typeof id === 'number' ? `nrl-real-${id}` : `nrl-real-perth-${id}`;
+    // New Perth facts replace a generated age. Keep that draw so opening ratings and wages stay aligned.
+    if (year === 2027 && age !== undefined) rng();
     return enrichPlayer({ id: playerId, name, role, rating, fitness: 100, ...(secondaryRole && { secondaryRole }) }, rng, false, age);
   }) : starting.map(player => enrichPlayer(player, rng));
   for (let index = players.length; index < SQUAD_SIZE; index++) {
@@ -537,7 +540,7 @@ function initialSquad(club: NrlClub, year: number, seed: number, taken: Set<stri
     ...player,
     contract: {
       clubId: club.id, startYear: year,
-      endYear: Math.min(NRL_LAST_YEAR, year + (index % 3)),
+      endYear: openingTeam?.[index]?.[5] ?? Math.min(NRL_LAST_YEAR, year + (index % 3)),
       salary: floor + Math.floor(extra * weights[index] / weightTotal),
     },
   }));
@@ -1685,8 +1688,13 @@ export async function loadNrlOpeningMatchdayCareer(clubId: string, seed: number,
 }
 
 export async function loadNrlPerthSigningsCareer(seed: number, boardChallenge: boolean): Promise<NrlCareerState> {
-  const { NRL_PERTH_SIGNINGS_2027 } = await import('@/data/nrlPerthSignings2027');
-  const bears = NRL_PERTH_SIGNINGS_2027.map(([id, name, role]) => [id, name, undefined, role] as const);
+  const { NRL_PERTH_OPENING_DAY, NRL_PERTH_SIGNINGS_2027 } = await import('@/data/nrlPerthSignings2027');
+  const bears = NRL_PERTH_SIGNINGS_2027.map(([id, name, role, facts]): NrlOpeningRosterPlayer => {
+    if (!facts) return [id, name, undefined, role];
+    const [dateOfBirth, contractEndYear] = facts;
+    const age = 2027 - Number(dateOfBirth.slice(0, 4)) - Number(dateOfBirth.slice(5) > NRL_PERTH_OPENING_DAY.slice(5));
+    return [id, name, age, role, undefined, contractEndYear];
+  });
   const career = careerFrom(createNrlSeason('bears', seed, 2027), 2027, false, { kind: 'perth-signings-2027', teams: { bears } });
   return boardChallenge ? { ...career, boardChallenge: true } : career;
 }

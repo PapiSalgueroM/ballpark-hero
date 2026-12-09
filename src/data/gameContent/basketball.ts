@@ -1863,7 +1863,7 @@ export const BASKETBALL_CONTENT: GameContentMap = {
       {
         heading: "Inheriting a roster from 30 franchises",
         items: [
-          "Pick any of the 30 franchises. New games use original opening estimates from 2024-25 and 2025-26 regular-season inputs. The e marker means defense and role evidence is limited; unmatched players use a marked game prior. Ages, potential and contracts are simulated. Existing saves keep their ratings and development.",
+          "Pick any of the 30 franchises. New games use original opening estimates from 2024-25 and 2025-26 regular-season inputs. The e marker means defense and role evidence is limited. A check mark on the roster means the starting age is verified for the 2026-27 opener. Unmarked ages, potential and contracts are simulated. Existing saves keep their ages, ratings and development.",
         ],
       },
       {
@@ -1993,7 +1993,7 @@ export const BASKETBALL_CONTENT: GameContentMap = {
       },
     ],
     faqs: [
-      { q: "Are the rosters real?", a: "The players are real, about ten curated per franchise in a roster snapshot. OVR is an original simulation estimate, with limited box-score defense and unchanged seed roles. Prior-only and unmeasured estimates are marked separately. Contracts, salaries and ages are simulated, and later ratings come from your saved career." },
+      { q: "Are the rosters real?", a: "The players are real, about ten curated per franchise in a roster snapshot. A check mark means the starting age comes from a verified birth date. OVR is an original simulation estimate, with limited box-score defense and unchanged seed roles. Contracts, salaries and unmarked ages are simulated. Later ages and ratings come from your saved career." },
       { q: "Why did my trade get rejected?", a: "The engine values rating adjusted for age and wants to come out ahead. Offer youth, take back age, or add a pick." },
       { q: "Can I get fired?", a: "Yes. Ownership grades the mandate every season and tracks trust from 0 to 100. Losing the play-in when the ask was a banner costs real trust, a luxury tax bill costs a point per 6 million of it, and at zero the save ends and you take another job." },
       { q: "What happens if I start the season with 12 players?", a: "The league fills you to 14 at tip off with the lowest rated free agents in the pool on one year minimum deals (2 million each in a new league, rising with the cap), and the feed names them. Sign who you actually want before you press play. With 16 or more you cannot start until you waive down to 15." },

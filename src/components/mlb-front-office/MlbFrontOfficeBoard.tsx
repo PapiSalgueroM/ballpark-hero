@@ -1291,8 +1291,7 @@ export default function MlbFrontOfficeBoard() {
               /* Round 631: the cost is on screen before the second tap. */
               const cost = deadMoneyFor(p);
               const inFarm = mlbIsInTripleA(p, myTeam);
-              const farmMove = league.round === 1 || inFarm
-                ? mlbFarmChoice(league, myTeam, { ...p, draftedBy: rookieRights(p) }) : null;
+              const farmMove = mlbFarmChoice(league, myTeam, { ...p, draftedBy: rookieRights(p) });
               const recall = p.draftedBy?.team === myTeam ? p.farmAssignment?.recalled : undefined;
               const arming = !inFarm && cutArmed === p.id;
               return (
