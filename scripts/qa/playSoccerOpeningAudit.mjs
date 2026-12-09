@@ -78,7 +78,9 @@ try {
     }
     if (process.env.DUKB_VERIFY_ESTIMATE_LABEL === 'yes') {
       await waitFor(page.locator('[data-cm-deal-note="squad"]'));
-      assert.match(await page.locator('[data-cm-deal-note="squad"]').innerText(), /ratings, wages and deal lengths are game estimates/i);
+      const expected = opening.openingContractTerms === 'club-contracts-2026-v1'
+        ? /ratings and wages are game estimates.*published opening term/i : /ratings, wages and deal lengths are game estimates/i;
+      assert.match(await page.locator('[data-cm-deal-note="squad"]').innerText(), expected);
     }
     assert(!opening.squad.some(p=>/Valent[ií]n Serrano/i.test(p.name)),'foreign club record leaked into Arsenal');
     for (const [name,age] of Object.entries(actual)) {

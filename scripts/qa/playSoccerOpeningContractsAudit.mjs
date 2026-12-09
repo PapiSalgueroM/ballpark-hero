@@ -202,7 +202,10 @@ try {
       assert.match(await chosen.innerText(), /Opening end unpublished/);
       assert.equal(await chosen.getByRole('button',{name:/^\+Clause/}).count(), 1);
       const unpublishedFit=await fit(page,width,'Unpublished renewal desk',9);
-      await section.screenshot({path:path.join(fixtureDir,`unpublished-${width}.png`)});
+      await chosen.scrollIntoViewIfNeeded();
+      const skipLinkIsHidden = await page.locator('.dukb-skip-link').evaluate(node => node.getBoundingClientRect().bottom <= 0);
+      assert(skipLinkIsHidden, 'The keyboard skip link covered the scrolled pointer view');
+      await page.screenshot({path:path.join(fixtureDir,`unpublished-${width}.png`)});
       await tap(chosen.getByRole('button',{name:/^Renew/}));
       await page.waitForFunction(([key,id])=> {
         const found=JSON.parse(localStorage.getItem(key)??'null')?.squad.find(p=>p.id===id);
