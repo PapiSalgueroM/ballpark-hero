@@ -833,15 +833,15 @@ describe('the birth date ledger: two publishers of two kinds a man, neither a wi
     expect(birthRowProblems({ ...good, sources: [good.sources[0]] }).join(' | ')).toMatch(/under two publishers/);
   });
 
-  it('every one of the 120 rows meets the rule, and none is thin', () => {
+  it('all 130 rows meet the rule, and none is thin', () => {
     expect(birthLedger.asOf).toBe(AGES_AS_OF);
-    expect(birthLedger.rows.length).toBe(120);
+    expect(birthLedger.rows.length).toBe(130);
     const problems = birthLedger.rows.flatMap(birthRowProblems);
     expect(problems).toEqual([]);
     expect(birthLedger.rows.filter((r: any) => r.thin).map((r: any) => r.name)).toEqual([]);
     /* one man a row, and a publisher is one kind of publisher everywhere in the file */
     const keys = birthLedger.rows.map((r: any) => `${r.name}|${r.club}`);
-    expect(new Set(keys).size).toBe(120);
+    expect(new Set(keys).size).toBe(130);
     const kind = new Map<string, Set<string>>();
     for (const r of birthLedger.rows) for (const s of r.sources) kind.set(s.publisher, (kind.get(s.publisher) ?? new Set()).add(s.family));
     expect([...kind.entries()].filter(([, set]) => set.size !== 1).map(([p]) => p)).toEqual([]);
@@ -886,12 +886,12 @@ describe('the birth date ledger: two publishers of two kinds a man, neither a wi
       if (table.age !== exact && table.age !== exact + 1) off.push(`${r.name}: moved to ${table.age}, exact ${exact}`);
     }
     expect(off).toEqual([]);
-    expect([bulk, written]).toEqual([93, 27]);
+    expect([bulk, written]).toEqual([103, 27]);
   });
 
   it('the three ledgers join with no two dates for one man, and every ledger man is in his squad once', () => {
     const births = realBirths();
-    expect(births.size).toBe(536);
+    expect(births.size).toBe(546);
     const lost: string[] = [];
     for (const r of birthLedger.rows) {
       const rows = (CM_ROSTERS[r.club] ?? []).filter(p => p.n === r.name);
@@ -959,7 +959,7 @@ describe('what every 2026 age will stand on (the basis file), man for man agains
     /* These restate the value table as the lead pulled it (2026-10-07): how each age is known, and
        how far the August age sits from the age main ships today. A new pull recounts them, and
        scripts/genCmAgesBasis2026.mjs prints all three. */
-    expect(basisCount).toEqual({ born: 438, moved: 3962 });
+    expect(basisCount).toEqual({ born: 448, moved: 3952 });
     /* Round 1600: the squads file ships these August ages now (before it, one over for 4,221 men, the same
        for 176 and one under for 4). The one input proof (Round 1600's fixer, remote check r1600-rr, line rr3-proof,
        head 178a1fd8c): with the squads file put back to the base's (14a9af704) the old count replays green. */

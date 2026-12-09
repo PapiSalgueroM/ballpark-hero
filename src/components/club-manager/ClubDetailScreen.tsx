@@ -6,9 +6,12 @@ import {
   money, moneyIn, sortedLeagueTable, isPartialClub, TIER_INFO,
   oppRosterFor, worldRosterXIAvg, worldSeasonLabel, yearsOn,
   boardWantLabel, careerLeagueOf, eraClubDefFor, isHistoricEra, careerHasKLeagueWorld,
-  dugoutOf, sellValue,
+  dugoutOf, PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1, rivalRosterKey, sellValue,
 } from '@/lib/clubManager';
 import type { CareerState } from '@/lib/clubManager';
+import { entryDatesOf, kickoffOf } from '@/lib/clubManagerCalendar';
+import { isoDate, parseIsoDate, shortDate } from '@/lib/calDate';
+import { readRivalAvailability } from '@/lib/clubManagerRivalAvailability';
 import { ratingTint, MadeUpTag } from '@/components/club-manager/SquadScreen';
 import { realDugoutSince, DUGOUT_MADE_UP_TITLE, DUGOUT_PARTIAL_TITLE } from '@/lib/realDugouts';
 import { K_LEAGUE_2026, kLeagueMember } from '@/data/kLeague2026';
@@ -18,6 +21,15 @@ interface ClubDetailScreenProps {
   clubName: string;
   career: CareerState;
   onBack: () => void;
+}
+
+function savedStarterName(key: string): string | undefined {
+  try {
+    const row: unknown = JSON.parse(key);
+    return Array.isArray(row) && typeof row[2] === 'string' ? row[2] : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -55,6 +67,7 @@ export function ClubDetailScreen({ clubName, career, onBack }: ClubDetailScreenP
      at a fixed share of his value, so the viewer shows what a sale would pay
      (sellValue, the figure the transfer and contracts screens quote) beside
      what he is worth, for him and for the squad. */
+  const projected = fromMySquad ? [] : oppRosterFor(career, clubName);
   const roster: { n: string; p: string; a: number; v: number; r: number; g?: boolean; s?: number }[] = fromMySquad
     ? career.squad.map(p => ({
       n: p.name, p: p.position, a: p.age, v: p.value ?? 0, r: p.rating, g: p.generated,
@@ -66,7 +79,7 @@ export function ClubDetailScreen({ clubName, career, onBack }: ClubDetailScreenP
        the end of that list, so a 162m signing sat under a 3m keeper. The list
        is sorted by worth here, a stable sort, so a projected roster (already in
        that order) shows exactly as it always did. */
-    : [...oppRosterFor(career, clubName)].sort((a, b) => b.v - a.v);
+    : [...projected].sort((a, b) => b.v - a.v);
   const saleRatioMen = isMyCustom && career.squad.some(p => p.founderSaleRatio !== undefined);
   const salePays = saleRatioMen ? career.squad.reduce((s, p) => s + sellValue(p), 0) : 0;
   const xiAvg = fromMySquad
@@ -87,6 +100,19 @@ export function ClubDetailScreen({ clubName, career, onBack }: ClubDetailScreenP
   const rowIdx = table.findIndex(r => r.club === clubName);
   const row = rowIdx >= 0 ? table[rowIdx] : null;
   const inMyLeague = careerLeagueOf(career).clubs.includes(clubName);
+  const rivalLedger = !fromMySquad && career.premierLeagueRivalAvailability === PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1
+    ? readRivalAvailability(career.rivalAvailability) : null;
+  const lastLeagueMatch = rivalLedger?.season === career.season
+    ? rivalLedger.clubs.find(match => match[0] === clubName) : undefined;
+  const rosterByKey = new Map(lastLeagueMatch ? projected.flatMap(player => {
+    const key = rivalRosterKey(career, clubName, player);
+    return key ? [[key, player] as const] : [];
+  }) : []);
+  const day = lastLeagueMatch ? isoDate(entryDatesOf(career)[career.week - 1] ?? kickoffOf(career)) : '';
+  const rivalInjuries = lastLeagueMatch ? (rivalLedger?.players ?? []).flatMap(([key, , , injury]) => {
+    const member = rosterByKey.get(key);
+    return member && injury && injury.injuredOn <= day && day < injury.returnDate ? [{ key, member, injury }] : [];
+  }) : [];
 
   if (fixturesClub === clubName) {
     const fixtures = clubLeagueFixtures(career, clubName);
@@ -188,6 +214,34 @@ export function ClubDetailScreen({ clubName, career, onBack }: ClubDetailScreenP
         </div>
         <button type="button" onClick={() => setFixturesClub(clubName)} className="mt-2 min-h-11 rounded-lg border border-border px-3 text-sm font-semibold">Fixtures</button>
       </div>
+
+      {lastLeagueMatch && (
+        <details className="mb-3 rounded-2xl border border-border bg-card px-3" data-cm-rival-availability={clubName}>
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">
+            Last league lineup {rivalInjuries.length > 0 ? `· ${rivalInjuries.length} out injured` : ''}
+          </summary>
+          <p className="pb-2 text-xs text-muted-foreground">
+            Matchday {lastLeagueMatch[1] + 1} · {shortDate(parseIsoDate(lastLeagueMatch[2]))}
+          </p>
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-1 break-words pb-3 text-xs">
+            {lastLeagueMatch[3].map(key => {
+              const member = rosterByKey.get(key);
+              const name = member?.n ?? savedStarterName(key);
+              return name ? <li key={key}>{name}{member?.g && <MadeUpTag className="ml-1" />}</li> : null;
+            })}
+          </ul>
+          {rivalInjuries.length > 0 && <>
+            <h3 className="text-xs font-semibold">Out injured</h3>
+            <ul className="space-y-1 break-words pb-3 text-xs">
+              {rivalInjuries.map(({ key, member, injury }) => (
+                <li key={key} data-cm-rival-return={injury.returnDate}>
+                  {member.n}{member.g && <MadeUpTag className="ml-1" />} · expected back {shortDate(parseIsoDate(injury.returnDate))}
+                </li>
+              ))}
+            </ul>
+          </>}
+        </details>
+      )}
 
       {/* Full squad */}
       <div className="bg-card border border-border rounded-2xl p-3">

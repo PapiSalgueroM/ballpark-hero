@@ -7,7 +7,8 @@ import {
 import { serializeParkedCareer } from '@/lib/clubManagerParkedSave';
 import { SAVE_KEY } from '@/lib/clubManagerSaveKeys';
 import { recordWorldRosterTransfer, worldRosterOwner } from '@/lib/clubManagerWorldRoster';
-import { withSeed } from '@/lib/managerHotSeat';
+import { onStaticWorld, withSeed } from '@/lib/managerHotSeat';
+import { projectedRoster } from '@/lib/clubManagerEras';
 import { saveFence } from '@/lib/saveFence';
 
 const meichtry = 'Franz-Ethan Meichtry';
@@ -110,4 +111,38 @@ it('reopens a Robert-era save with both prior transfers at Porto and preserves d
     expect(named(loaded, thun, vasic)).toEqual([]);
     expect(named(loaded, biel, vasic)).toEqual([]);
   }
+});
+
+it('registers Penders at Chelsea once in fresh careers and keeps earlier saves and daily squads', () => {
+  const penders = 'Mike Penders';
+  const key = JSON.stringify(['now', 'Strasbourg', penders, 'GK', 2005, 0]);
+  const chelsea = start('Chelsea');
+  const strasbourg = start('Strasbourg');
+  expect(chelsea.squad.filter(row => row.name === penders)).toEqual([expect.objectContaining({
+    position: 'GK', age: 21, worldRosterKey: key,
+  })]);
+  expect(strasbourg.squad.some(row => row.name === penders)).toBe(false);
+  expect(named(chelsea, 'Strasbourg', penders)).toEqual([]);
+  expect(worldRosterOwner(chelsea, key)).toBe('Chelsea');
+  expect(worldRosterOwner(loadCareer(serializeParkedCareer(chelsea))!, key)).toBe('Chelsea');
+  expect(chelsea.transferLog?.some(row => row.name === penders)).toBeFalsy();
+  expect(buildMarket(start('Arsenal')).filter(row => row.name === penders)).toEqual([
+    expect.objectContaining({ club: 'Chelsea', worldRosterKey: key }),
+  ]);
+  const legacy = start('Strasbourg', rules);
+  expect(legacy.squad.some(row => row.name === penders)).toBe(true);
+  const daily = start('Strasbourg', { ...updatedRules, noWorldComps: true });
+  expect(daily.squad.some(row => row.name === penders)).toBe(true);
+  expect(worldRosterOwner(daily, key)).toBeUndefined();
+});
+
+it('uses older opening ages on already dated Daily editions without leaking into Club Manager', () => {
+  const ages = () => ['Emiliano Martínez', 'Rio Ngumoha'].map(name => {
+    const club = name === 'Rio Ngumoha' ? 'Liverpool' : 'Chelsea';
+    return projectedRoster(club, 0, 'now').find(row => row.n === name)?.a;
+  });
+  expect(ages()).toEqual([33, 17]);
+  expect(onStaticWorld(ages, '2026-12-08')).toEqual([34, 18]);
+  expect(onStaticWorld(ages, '2026-12-11')).toEqual([33, 17]);
+  expect(ages()).toEqual([33, 17]);
 });
