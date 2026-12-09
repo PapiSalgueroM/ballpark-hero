@@ -4,8 +4,8 @@
  * The real squads in clubSquads.ts cover the seasons 2015/16 to 2025/26 for
  * the clubs in its map. Everywhere else the Squad tile used to show nothing,
  * which in the default era is every single season. This file builds the 22
- * men who stand in for that squad. It is pure and it is DISPLAY ONLY: nothing in the
- * simulation reads it, and it never draws from the season's random stream.
+ * men who stand in for that squad in the Squad tile and the versioned played
+ * league match book. It is pure and never draws from the season's random stream.
  *
  * THE SAME ON EVERY RELOAD. Nothing is stored. A squad is rebuilt from a key
  * the save has always held (soccerClubSquad.ts builds it) plus the club, so
@@ -32,7 +32,7 @@
  */
 import { keyedRng } from './keyedRng';
 import { NAME_FAMILIES, NATION_FAMILY, allIntlNames } from './intlNames';
-import type { SquadMan, SquadGroup } from './soccerClubSquad';
+import { SQUAD_SOURCE_RECORD, type SquadMan, type SquadGroup } from './soccerClubSquadTypes';
 
 export type GenKind = 'first' | 'cover' | 'prospect';
 
@@ -219,6 +219,9 @@ function carriedOn(seed: string, base: { men: SquadMan[]; year: number }, y: num
   for (const real of base.men) {
     const left = base.year + 1 + Math.floor(stream(`${seed}|r|${real.name}`)() * CARRY_SEASONS);
     const man: SquadMan | null = y < left ? { name: real.name, pos: real.pos, ovr: real.ovr, group: real.group } : null;
+    if (man && real[SQUAD_SOURCE_RECORD]) {
+      Object.defineProperty(man, SQUAD_SOURCE_RECORD, { value: real[SQUAD_SOURCE_RECORD] });
+    }
     let seen = 0;
     let slot = -1;
     for (let i = 0; i < SQUAD_SLOTS.length; i += 1) {

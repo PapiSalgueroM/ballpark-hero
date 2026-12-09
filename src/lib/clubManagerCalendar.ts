@@ -53,6 +53,8 @@ import type { CmVarAsk } from '@/lib/clubManagerVar';
 import { CM_BASE_YEAR, DEFAULT_ERA_ID, eraById, isHistoricEra } from '@/lib/clubManagerEras';
 import { closeOnJoiningNow, jobHuntOf, leavingLine } from '@/lib/clubManagerJobHunt';
 import { plainCopy, worldRosterView } from '@/lib/clubManagerWorldRoster';
+import { premierLeagueKickoff, premierLeagueRoundDates } from '@/lib/premierLeagueCalendar';
+export { premierLeagueRoundDates } from '@/lib/premierLeagueCalendar';
 
 /* ================================================================== */
 /* Dates                                                              */
@@ -128,30 +130,6 @@ export function dateOfEntries(worldYear: number, calendar: { type: string }[], p
 }
 
 const NO_MIDWEEK_ROUNDS: ReadonlySet<number> = new Set();
-
-// Simulated round slots, relative to the first January Saturday and the final May Sunday.
-// The opening weekend, five midweeks and seven short turnarounds follow the shape of 2026/27.
-// See https://www.premierleague.com/en/news/4468487/dates-for-202627-premier-league-season-confirmed
-// and https://www.premierleague.com/en/news/4675097/all-380-fixtures-for-2026-27
-const PREMIER_LEAGUE_WINTER_OFFSETS = [
-  -133, -126, -119, -112, -105, -84, -77, -70, -63, -56, -42, -35, -31, -28, -21,
-  -14, -7, -3, 0, 4, 14, 21, 28, 35, 39, 49, 56, 60, 70, 77,
-];
-const PREMIER_LEAGUE_RUN_IN_OFFSETS = [-50, -43, -36, -29, -22, -15, -7, 0];
-
-function premierLeagueJanuary(worldYear: number): CalDate {
-  return saturdayAfter({ y: worldYear, m: 12, d: 31 });
-}
-
-export function premierLeagueRoundDates(worldYear: number): CalDate[] {
-  const january = premierLeagueJanuary(worldYear);
-  const mayDay = { y: worldYear + 1, m: 5, d: 31 };
-  const finale = addDays(mayDay, -dayOfWeek(mayDay.y, mayDay.m, mayDay.d));
-  return [
-    ...PREMIER_LEAGUE_WINTER_OFFSETS.map(days => addDays(january, days)),
-    ...PREMIER_LEAGUE_RUN_IN_OFFSETS.map(days => addDays(finale, days)),
-  ];
-}
 
 const PREMIER_EUROPE_MINIMUM_REST = 3;
 const isPremierEuropeanNight = (type: string): boolean => type === 'uclNight' || type === 'uel';
@@ -340,7 +318,7 @@ export function worldUclNightDates(state: CareerState): CalDate[] | null { retur
 export function kickoffOf(state: CalendarCareer): CalDate {
   const year = worldYearOf(state);
   return usesPremierLeagueCalendar(state)
-    ? addDays(premierLeagueJanuary(year), PREMIER_LEAGUE_WINTER_OFFSETS[0])
+    ? premierLeagueKickoff(year)
     : seasonPlanOf(state)?.kickoff ?? seasonKickoff(year);
 }
 

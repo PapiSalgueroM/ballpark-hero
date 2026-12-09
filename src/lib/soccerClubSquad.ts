@@ -37,97 +37,23 @@
  *             and named from the fenced name families.
  * Still display only: nothing below is read by the simulation.
  */
-import { CLUB_SQUADS, CLUB_DATA_NAME, CLUB_SQUAD_YEARS } from '@/data/clubSquads';
-import { MAN_UNITED_OPENING_2026 } from '@/data/soccerCareerManUnitedOpening2026';
+import { PREMIER_FIXTURES_2026 } from '@/data/clubManagerPremierFixtures2026';
+import { clubKeyOf } from '@/data/clubRivalries';
 import type { CareerState } from './soccerCareerEngine';
 import { projectLeagueApps } from './soccerCareerEngine';
 import { phoneAppsSwing } from './soccerPhone';
 import { dressingRoomApps } from './careerForm';
 import { recentClubForm, type RecentClubForm } from './soccerCareerSelection';
 import { reducedRoleForSeason, reducedRoleSwing, type ReducedRolePlan } from './soccerCareerRole';
-import { genClubSquad, roleName, ELEVEN_SHAPE } from './soccerClubSquadGen';
 import { PLAYED_LEAGUE_PREPARATION } from './soccerCareerMatchPreparation';
+import { PLAYED_PREMIER_BOOK_V1 } from './soccerCareerPlayedLeagueBook';
+import { roleName, ELEVEN_SHAPE } from './soccerClubSquadGen';
+import { groupOf, livingSquad, seasonSquad, squadClubAlias, type SquadAt, type LivingSquad, type SquadSource } from './soccerClubSquadRoster';
+import type { SquadGroup, SquadMan } from './soccerClubSquadTypes';
 
-export type SquadGroup = 'GK' | 'DEF' | 'MID' | 'ATT';
-
-export interface SquadMan {
-  name: string;
-  pos: string;
-  ovr: number;
-  group: SquadGroup;
-  /** True for the one row that is the player himself. */
-  me?: boolean;
-  /** "<slot>:<run>", the same for as long as he is at the club. */
-  id?: string;
-  /** Age on August 1 of the displayed season, when available. */
-  age?: number;
-  nation?: string;
-  /** The season start year of the summer he arrived. */
-  since?: number;
-  /** Set on a sheet drawn by role only, where `name` holds the role too. */
-  role?: string;
-}
-
-const GROUP_OF: Record<string, SquadGroup> = {
-  GK: 'GK',
-  CB: 'DEF', LB: 'DEF', RB: 'DEF',
-  CDM: 'MID', CM: 'MID', CAM: 'MID', LM: 'MID', RM: 'MID',
-  LW: 'ATT', RW: 'ATT', ST: 'ATT', CF: 'ATT',
-};
-
-export function groupOf(pos: string): SquadGroup {
-  return GROUP_OF[pos] ?? 'MID';
-}
-
-const cache = new Map<string, SquadMan[] | null>();
-
-/**
- * One baked row, best first, or null when we have no honest answer. Never
- * throws and never invents. `year` is the row's own key, which is the year
- * its season ENDED in (see seasonSquad): callers that hold a season use
- * seasonSquad, and only the checks that walk the baked rows call this.
- */
-export function clubSquad(club: string, year: number): SquadMan[] | null {
-  if (!club || !Number.isFinite(year)) return null;
-  if (year < CLUB_SQUAD_YEARS.first || year > CLUB_SQUAD_YEARS.last) return null;
-  const dataName = CLUB_DATA_NAME[club];
-  if (!dataName) return null;
-  const key = `${dataName}|${year}`;
-  if (cache.has(key)) return cache.get(key) ?? null;
-  const blob = CLUB_SQUADS[key];
-  if (!blob) { cache.set(key, null); return null; }
-  const men: SquadMan[] = [];
-  for (const entry of blob.split(',')) {
-    const [name, pos, ovr] = entry.split(':');
-    if (!name || !pos || !ovr) continue;
-    men.push({ name, pos, ovr: Number(ovr), group: groupOf(pos) });
-  }
-  men.sort((a, b) => b.ovr - a.ovr || a.name.localeCompare(b.name));
-  const value = men.length ? men : null;
-  cache.set(key, value);
-  return value;
-}
-
-/**
- * WHICH ROW IS A SEASON. The rows in clubSquads.ts are keyed by the calendar
- * year a season ends in: "Manchester City|2023" is the squad of 2022/23 (the
- * striker who signed in the summer of 2022 is in it and is not in the 2022
- * row), and "Real Madrid|2025" is 2024/25. The game counts a season by the
- * year it STARTS in, so a season reads the row one year on. Until the review
- * of Round 1115 the rows were read with no step, and every real squad was
- * shown under the label of the season after its own.
- */
-export const SEASON_TO_KEY = 1;
-
-/** The seasons, by the year they start in, a real squad can exist for. */
-export function realSeasons(): { first: number; last: number } {
-  return { first: CLUB_SQUAD_YEARS.first - SEASON_TO_KEY, last: CLUB_SQUAD_YEARS.last - SEASON_TO_KEY };
-}
-
-/** The real squad a club had in the season that starts in `startYear`, or null. */
-export function seasonSquad(club: string, startYear: number): SquadMan[] | null {
-  return Number.isFinite(startYear) ? clubSquad(club, startYear + SEASON_TO_KEY) : null;
-}
+export { clubSquad, groupOf, livingSquad, realSeasons, seasonSquad, SEASON_TO_KEY } from './soccerClubSquadRoster';
+export type { SquadAt, LivingSquad, SquadSource } from './soccerClubSquadRoster';
+export type { SquadGroup, SquadMan } from './soccerClubSquadTypes';
 
 export interface DepthChart {
   club: string;
@@ -196,19 +122,6 @@ export const GROUP_LABEL: Record<SquadGroup, string> = {
 
 /* ─── Round 1115: the living squad ──────────────────────────────────────── */
 
-export type SquadSource = 'real' | 'invented' | 'roles';
-
-export interface SquadAt { club: string; country: string; tier: number; year: number }
-
-export interface LivingSquad {
-  club: string;
-  year: number;
-  source: SquadSource;
-  openingSnapshot?: '2026-09-03';
-  /** Best first, the player not in it. */
-  men: SquadMan[];
-}
-
 /** The manager's plan for his league games, read from the engine's own inputs. */
 export interface Trust {
   /** Planned league games as a share of the 38. */
@@ -273,33 +186,6 @@ export function squadNow(c: CareerState): SquadAt | null {
   return { club: c.currentClub, country: c.currentClubCountry, tier: c.currentClubTier, year: comingYear };
 }
 
-const openingUnitedEstimates: Record<string, number> = { 'Karl Darlow': 73, 'Dermot Mee': 64, 'Shea Lacey': 59 };
-const openingUnited: SquadMan[] = MAN_UNITED_OPENING_2026.map(({ name, pos, birthDate, rating }) => ({
-  name, pos, group: groupOf(pos),
-  age: 2026 - Number(birthDate.slice(0, 4)) - Number(birthDate.slice(5) > '08-01'),
-  ovr: rating ?? openingUnitedEstimates[name],
-})).sort((a, b) => b.ovr - a.ovr || a.name.localeCompare(b.name));
-
-export function livingSquad(saveKey: string, at: SquadAt, useOpeningSnapshot = false): LivingSquad | null {
-  if (!at.club || !Number.isFinite(at.year) || !Number.isFinite(at.tier)) return null;
-  if (useOpeningSnapshot && at.year >= 2026 && CLUB_DATA_NAME[at.club] === 'Manchester United') {
-    const info = { club: at.club, year: at.year, openingSnapshot: '2026-09-03' } as const;
-    if (at.year === 2026) return { ...info, source: 'real', men: openingUnited };
-    const base = { men: openingUnited, year: 2026 };
-    return { ...info, source: 'invented', men: genClubSquad({ ...at, saveKey, base }) };
-  }
-  const real = seasonSquad(at.club, at.year);
-  if (real) return { club: at.club, year: at.year, source: 'real', men: real };
-  const q = { saveKey, club: at.club, country: at.country ?? '', tier: at.tier, year: at.year };
-  const lastReal = realSeasons().last;
-  if (at.year > lastReal) {
-    const last = seasonSquad(at.club, lastReal);
-    const base = last ? { men: last, year: lastReal } : null;
-    return { club: at.club, year: at.year, source: 'invented', men: genClubSquad({ ...q, base }) };
-  }
-  return { club: at.club, year: at.year, source: 'roles', men: genClubSquad({ ...q, named: false }) };
-}
-
 const clampN = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
 /**
@@ -347,7 +233,10 @@ const GROUPS: SquadGroup[] = ['GK', 'DEF', 'MID', 'ATT'];
  */
 export function squadView(c: CareerState, at: SquadAt | null = squadNow(c), myOverall: number = c.overall): SquadView | null {
   if (!at) return null;
-  const squad = livingSquad(squadSaveKey(c), at, c.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION);
+  const useBook = c.playedLeagueBook === PLAYED_PREMIER_BOOK_V1 && at.country === 'England'
+    && (at.year !== PREMIER_FIXTURES_2026.seasonStartYear
+      || PREMIER_FIXTURES_2026.clubs.some(club => clubKeyOf(club) === clubKeyOf(squadClubAlias(at.club))));
+  const squad = livingSquad(squadSaveKey(c), at, useBook ? 'book' : c.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION);
   if (!squad) return null;
   const men = squad.source === 'roles' ? rolesWithHim(squad.men, groupOf(c.position), myOverall) : squad.men;
   const chart = chartFrom(men, at.club, at.year, c.position, myOverall, c.playerName);
