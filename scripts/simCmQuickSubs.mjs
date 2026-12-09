@@ -83,7 +83,7 @@ const controls = {
   reserve: { from: 'if (state.live!.subsUsed >= rule.subs - 1 || (rule.stops !== null && state.live!.subsUsed - atBreak >= 2)) break;', to: 'if (state.live!.subsUsed >= rule.subs || (rule.stops !== null && state.live!.subsUsed - atBreak >= 2)) break;', test: 'fatigue' },
   paused: { from: "      return resumeMatch(coached(state));", to: '      return resumeMatch(state);', test: 'paths' },
   entry: { from: '    state.live = live;\n    return resumeMatch(coached(state));', to: '    state.live = live;\n    return resumeMatch(state);', test: 'manual' },
-  immutable: { from: '  let state: CareerState = JSON.parse(JSON.stringify(career));\n  const entry = state.calendar[state.live!.week];', to: '  let state: CareerState = career;\n  const entry = state.calendar[state.live!.week];', test: 'immutable' },
+  immutable: { from: '  let state: CareerState = JSON.parse(JSON.stringify(career));\n  if (isFitnessBenchPlan(state.live!.fitnessBenchPlan))', to: '  let state: CareerState = career;\n  if (isFitnessBenchPlan(state.live!.fitnessBenchPlan))', test: 'immutable' },
 };
 
 function forced(cm, phase, minute, clock = phase === 'early' ? 8 : 46) {

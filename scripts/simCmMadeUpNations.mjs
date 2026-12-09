@@ -56,13 +56,16 @@ const ok = m => console.log(`  ok: ${m}`);
 const cannot = why => { console.log(`simCmMadeUpNations: CANNOT RUN: ${why}`); process.exit(2); };
 
 const N = 'clubManagerMadeUpNations.ts', E = 'clubManager.ts', A = 'clubManagerBoardAsks.ts';
+const asEdit = ([file, , from, to]) => ({ file: path.basename(file), from, to });
+const promoteEdit = BRIDGE_EDITS_1520.find(([, label]) => label === 'a scouted boy takes no country');
+if (!promoteEdit) cannot('the bridge holds no scout country edit');
 const CONTROLS = {
   mainstream: [{ file: N, from: '  const rng = keyedRng(`cm-made-up-nation|${name}`);', to: '  const rng = Math.random;' }],
   flat: [{ file: N, from: '  if (rng() * count.known < count.home) return home;', to: '  if (rng() < 0.5) return home;' }],
   realtouched: [{ file: E, from: '  return !!(p.generated || p.isYouth || p.academyGrad);', to: '  return !!p;' }],
   nocarry: [{ file: E, from: '    ...(mp.generated ? { generated: true, ...(mp.nation ? { nation: mp.nation } : {}) } : {}),', to: '    ...(mp.generated ? { generated: true } : {}),' }],
   noledger: [{ file: E, from: '      ...(p.nation ? { nation: p.nation } : {}),\n', to: '' }],
-  nopromote: [{ file: E, from: "pr.source !== 'Academy' && pr.source ? mapSpelling(pr.source) : ", to: '' }],
+  nopromote: [asEdit(promoteEdit)],
   noload: [{ file: E, from: ' so the squad screen shows it before a ball is kicked. */\n    ensureMadeUpNations(parsed);', to: ' so the squad screen shows it before a ball is kicked. */' }],
   askoff: [{ file: A, from: '  return squad.filter(p => !p.onLoan && shownNation(eraId, p) === country).length;', to: '  return squad.filter(p => !p.onLoan && p.nation === undefined && shownNation(eraId, p) === country).length;' }],
   leak: [{ file: E, from: '    return nation ? { ...p, nation } : p;', to: '    return nation ? { ...p, nation, morale: 71 } : p;' }],
@@ -83,7 +86,6 @@ if (CONTROL && !CONTROLS[CONTROL]) cannot(`CM_NATIONS_CONTROL=${CONTROL} is not 
 /* NONATION is the bridge every kit pinned to an older engine composes (scripts/lib/cmNoMadeUpNations1520.mjs): no
    country drawn, the board's old count, the old marks. NOASK is the same bridge with the countries left on, so the two
    differ by the countries alone. */
-const asEdit = ([file, , from, to]) => ({ file: path.basename(file), from, to });
 const DRAWS_OFF = new Set(['no country is drawn', 'a scouted boy takes no country']);
 const NONATION = BRIDGE_EDITS_1520.map(asEdit);
 const NOASK = BRIDGE_EDITS_1520.filter(([, label]) => !DRAWS_OFF.has(label)).map(asEdit);
