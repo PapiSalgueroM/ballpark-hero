@@ -37,6 +37,17 @@ export function goalLambda(edge: number, venue: number): number {
   return raw < LAW.min ? LAW.min : raw > LAW.max ? LAW.max : raw;
 }
 
+/** Modern Premier League rates. The manager's match engine also supplies roster strength before selection. */
+export function premierLeagueGoalRates(
+  matchStrengthGap: number, homeBoost: number, awayBoost: number, rosterStrengthGap = 0,
+): [number, number] {
+  const edge = matchStrengthGap * LAW.perPoint + rosterStrengthGap * 0.03;
+  return [
+    Math.max(LAW.min, Math.min(1.36 + edge + homeBoost, LAW.max)),
+    Math.max(LAW.min, Math.min(1.36 - edge + awayBoost, LAW.max)),
+  ];
+}
+
 /** One Poisson draw by Knuth's loop, capped like Club Manager's. */
 export function poissonDraw(lambda: number, rng: () => number): number {
   const L = Math.exp(-lambda);

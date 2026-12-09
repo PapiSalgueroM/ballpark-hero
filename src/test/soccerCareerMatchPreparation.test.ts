@@ -1,0 +1,144 @@
+import { beforeAll, expect, it, vi } from 'vitest';
+import {
+  acceptOffer, advanceCareerPlayedLeague, advanceProSeason, advanceYouthYear, FALLBACK_CLUBS, initCareer,
+  readCareerPlayedLeague, readPendingPlayedLeague, repairCareer, type CareerState, type PlayedCareerAction,
+} from '@/lib/soccerCareerEngine';
+import { PLAYED_LEAGUE_PREPARATION } from '@/lib/soccerCareerMatchPreparation';
+import { playedLeagueView, PLAYED_PREMIER_SCORING_2026_V1 } from '@/lib/soccerCareerPlayedLeague';
+import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
+
+const clubs = FALLBACK_CLUBS;
+const seasonSeed = 1388345438;
+let signed: CareerState;
+
+function seeded<T>(seed: number, run: () => T): { value: T; draws: number } {
+  let draws = 0;
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-31T12:00:00Z'));
+  const random = vi.spyOn(Math, 'random').mockImplementation(() => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    draws++;
+    return seed / 4294967296;
+  });
+  try { return { value: run(), draws }; }
+  finally { random.mockRestore(); clock.mockRestore(); }
+}
+
+function reload(career: CareerState): CareerState {
+  const data = parseSoccerCareerSave(serializeSoccerCareerSave(career, 1));
+  expect(isSoccerCareerSave(data)).toBe(true);
+  return repairCareer(data as CareerState);
+}
+
+beforeAll(() => {
+  const overall = 76;
+  const stats = { pace: overall, shooting: overall, passing: overall, dribbling: overall, defending: overall, physical: overall, reflexes: overall };
+  const youth = seeded(2311597295, () => initCareer('Match Preparation Proof', 'England', 'CM', '2020s', stats,
+    overall, 2026, clubs, null, 88, null, null, 'Arsenal')).value;
+  const offers = seeded(12309, () => advanceYouthYear(youth, clubs)).value;
+  const contract = offers.pendingOffers.find(offer => offer.club.name === 'Arsenal')!;
+  expect(contract).toBeDefined();
+  signed = seeded(12310, () => acceptOffer(offers, contract)).value;
+  expect(signed).toMatchObject({ phase: 'playing', currentClub: 'Arsenal' });
+});
+
+function begin(career: CareerState) {
+  return seeded(seasonSeed, () => advanceProSeason(reload(career), clubs, true, false, false, true));
+}
+
+it('opens a saved preparation chapter only in a flagged played season and waits for a choice', () => {
+  const ordinary = begin(signed);
+  const flagged = begin({ ...signed, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION });
+  const career = reload(flagged.value);
+  const view = readPendingPlayedLeague(career);
+  expect(ordinary.value.phase).toBe('played_league');
+  expect(readPendingPlayedLeague(ordinary.value)?.preparation).toBeUndefined();
+  expect(view).toMatchObject({ roundsPlayed: 0, totalRounds: 38, preparation: { phase: 'choose', round: 1, trust: 0 } });
+  expect(flagged.draws).toBe(ordinary.draws);
+  expect(ordinary.value.pendingPlayedLeague?.ledger.scoring).toBeUndefined();
+  expect(career.pendingPlayedLeague?.ledger.scoring).toBe(PLAYED_PREMIER_SCORING_2026_V1);
+  expect(career.pendingPlayedLeague?.ledger.edition).not.toBe(ordinary.value.pendingPlayedLeague?.ledger.edition);
+  expect(advanceCareerPlayedLeague(career, clubs, { kind: 'round' })).toBe(career);
+  expect(advanceCareerPlayedLeague(career, clubs, { kind: 'next-decision' })).toBe(career);
+  expect(advanceCareerPlayedLeague(career, clubs, { kind: 'finish' })).toBe(career);
+
+  const selected = reload(advanceCareerPlayedLeague(career, clubs, { kind: 'prepare', choice: 'train' }));
+  expect(readPendingPlayedLeague(selected)?.preparation?.current?.choice).toBe('train');
+  expect(advanceCareerPlayedLeague(selected, clubs, { kind: 'prepare', choice: 'recover' })).toBe(selected);
+  expect(selected.weeklyWage).toBe(career.weeklyWage);
+  expect(selected.contractYearsLeft).toBe(career.contractYearsLeft);
+});
+
+it('protects the opening eligibility and keeps Fast Season byte-stable apart from the opt-in flag', () => {
+  const flagged = { ...signed, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION } as const;
+  const opening = begin(flagged).value;
+  const damaged = reload(opening);
+  const chapter = damaged.pendingPlayedLeague!.ledger.preparation!;
+  expect(chapter.eligible).toHaveLength(3);
+  chapter.eligible = [!chapter.eligible[0], chapter.eligible[1], chapter.eligible[2]];
+  expect(readPendingPlayedLeague(damaged)).toBeNull();
+
+  const damagedScoring = reload(opening);
+  delete damagedScoring.pendingPlayedLeague!.ledger.scoring;
+  expect(readPendingPlayedLeague(damagedScoring)).toBeNull();
+
+  const fastCurrent = seeded(seasonSeed, () => advanceProSeason(reload(flagged), clubs, true));
+  const fastPrevious = seeded(seasonSeed, () => advanceProSeason(reload(signed), clubs, true));
+  const { playedLeaguePreparation, ...sameCareer } = fastCurrent.value;
+  expect(playedLeaguePreparation).toBe(PLAYED_LEAGUE_PREPARATION);
+  expect(fastCurrent.draws).toBe(fastPrevious.draws);
+  expect(sameCareer).toEqual(fastPrevious.value);
+});
+
+it('reopens the match choice, settles the full league once and keeps the match receipts in the career history', () => {
+  const opening = reload(begin({ ...signed, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION }).value);
+  let career = opening;
+  let answered = 0;
+  for (let round = 1; round <= 3; round++) {
+    career = reload(advanceCareerPlayedLeague(career, clubs, { kind: 'prepare', choice: round === 1 ? 'train' : 'recover' }));
+    const view = readPendingPlayedLeague(career)!;
+    expect(view.preparation?.round).toBe(round);
+    const moment = view.preparation?.current?.moment;
+    if (moment) {
+      expect(view.preparation?.phase).toBe('moment');
+      expect(advanceCareerPlayedLeague(career, clubs, { kind: 'next-decision' })).toBe(career);
+      const decision = { kind: 'preparation-decision', id: moment.id, choice: moment.choices[0] } as const;
+      career = reload(advanceCareerPlayedLeague(career, clubs, decision));
+      expect(advanceCareerPlayedLeague(career, clubs, decision)).toBe(career);
+      expect(readPendingPlayedLeague(career)?.preparation?.current?.decision?.choice).toBe(decision.choice);
+      answered++;
+    }
+    expect(readPendingPlayedLeague(career)?.preparation?.phase).toBe('ready');
+    career = reload(advanceCareerPlayedLeague(career, clubs, { kind: 'next-decision' }));
+    const result = readPendingPlayedLeague(career)!;
+    expect(result.roundsPlayed).toBe(round);
+    expect(result.preparation?.last?.round).toBe(round);
+    expect(career.weeklyWage).toBe(opening.weeklyWage);
+    expect(career.contractYearsLeft).toBe(opening.contractYearsLeft);
+  }
+  expect(answered).toBeGreaterThan(0);
+  expect(readPendingPlayedLeague(career)?.preparation?.phase).toBe('complete');
+
+  for (let step = 0; step < 60; step++) {
+    const view = readPendingPlayedLeague(career)!;
+    if (view.state === 'finished') break;
+    let action: PlayedCareerAction = { kind: 'next-decision' };
+    if (view.pending) action = { kind: 'goal', id: view.pending.id, choice: 'fast' };
+    else if (view.defensePending) action = { kind: 'defense', id: view.defensePending.id, choice: 'fast' };
+    else if (view.tiebreak) action = { kind: 'tiebreak', id: view.tiebreak.id };
+    const advanced = advanceCareerPlayedLeague(career, clubs, action);
+    expect(advanced).not.toBe(career);
+    career = advanced;
+  }
+  const final = readPendingPlayedLeague(career)!;
+  expect(final).toMatchObject({ state: 'finished', roundsPlayed: 38 });
+  const settled = reload(seeded(19, () => advanceCareerPlayedLeague(career, clubs, { kind: 'finish' })).value);
+  expect(opening.age).toBe(signed.age + 1);
+  expect(settled.age).toBe(opening.age);
+  expect(settled.contractYearsLeft).toBe(Math.max(0, opening.contractYearsLeft - 1));
+  expect(settled.pendingPlayedLeague).toBeUndefined();
+  expect(settled.playedLeagueCareer).toBe(true);
+  expect(advanceCareerPlayedLeague(settled, clubs, { kind: 'finish' })).toBe(settled);
+  const row = settled.seasons.at(-1)!;
+  expect(row.leagueApps).toBe(final.stats.apps);
+  expect(playedLeagueView(readCareerPlayedLeague(row)!)).toEqual(final);
+});

@@ -95,6 +95,11 @@ export function seasonLabel(startYear: number): string {
 export function sourceLine(view: SquadView): string {
   const season = seasonLabel(view.year);
   const lastReal = realSeasons().last;
+  if (view.openingSnapshot) {
+    if (view.source === 'real') return 'Squad checked on September 3, 2026. Ages are for August 1. Ratings are game estimates.';
+    const carry = view.carried > 0 ? `${view.carried} players from the September 2026 squad are still here. ` : '';
+    return `${carry}The squad changes as your career unfolds. Ratings are game estimates.`;
+  }
   if (view.source === 'real') {
     /* Release AN, after review: a real row is a selection, never the whole squad list. The bake keeps
        the highest rated men at each exact position, four at most (scripts/bakeClubSquads.mjs, KEEP),

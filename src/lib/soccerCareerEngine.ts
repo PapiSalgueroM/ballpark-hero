@@ -15,7 +15,8 @@ import type { SoccerProgrammeState, SoccerProgrammeReceipt } from './soccerCaree
 import { announceSoccerFarewell, farewellSeasonComplete, readSoccerFarewell, type SoccerFarewellPlan } from './soccerCareerFarewell';
 import { clearTransferBrief, previewTransferBrief, readTransferBrief, storeTransferBriefResult, transferBriefCandidates, type SoccerTransferBrief, type TransferBriefPreview, type TransferBriefMinimum } from './soccerCareerTransferBrief';
 import { prepareLeagueWorld, projectLeagueWorldClubs, recordLeagueWorldSeason, settleLeagueWorld, leagueWorldChampions, leagueWorldOrder, leagueWorldForYear, settledLeagueOrder, readLeagueWorldSeason, clubKeyOf, type CareerLeagueWorld, type LeagueWorldSeason } from './soccerCareerLeagueWorld';
-import { advancePlayedLeague, openPlayedLeague, playedLeagueFinalOrder, playedLeagueOwnResults, playedLeagueStandings, playedLeagueStats, playedLeagueView, readPlayedLeague, resolvePlayedLeagueDefense, resolvePlayedLeagueGoal, settlePlayedLeagueTiebreak, type PlayedLeague, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice } from './soccerCareerPlayedLeague';
+import { advancePlayedLeague, openPlayedLeague, playedLeagueFinalOrder, playedLeagueOwnResults, playedLeagueStandings, playedLeagueStats, playedLeagueView, readPlayedLeague, preparePlayedLeagueMatch, resolvePlayedLeaguePreparation, resolvePlayedLeagueDefense, resolvePlayedLeagueGoal, settlePlayedLeagueTiebreak, PLAYED_PREMIER_SCORING_2026_V1, type PlayedLeague, type PlayedLeaguePreparationChoice, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice } from './soccerCareerPlayedLeague';
+import { PLAYED_LEAGUE_PREPARATION, PLAYER_PREPARATION_ROUNDS, type PlayerPreparationChoice } from './soccerCareerMatchPreparation';
 import { captureCommunityShield, playCommunityShield, previewCommunityShieldKick, SHIELD_KICK_DIRECTIONS, communityShieldSeasonStats, countCommunityShields, type ExtraCupQualification, type CommunityShieldKickPreview, type CommunityShieldOpeningInput, type CommunityShieldResult, type ShieldKickDirection } from './soccerCareerExtraCups';
 import { captureGermanSupercup, playGermanSupercup, germanSupercupSeasonStats, countGermanSupercups, type GermanSupercupQualification, type GermanSupercupResult } from './soccerCareerExtraCups';
 import { settleCareerAmbition, type CareerSeasonAmbition, type SeasonAmbitionResult } from './soccerCareerAmbitions';
@@ -980,6 +981,7 @@ export interface CareerState {
   pendingContinentalFinal?: PendingContinentalFinal;
   continentalFinalAfterRetirement?: true;
   preferPlayedLeague?: true;
+  playedLeaguePreparation?: typeof PLAYED_LEAGUE_PREPARATION;
   playedLeagueCareer?: true;
   pendingPlayedLeague?: PendingCareerPlayedLeague;
   playedLeagueAfterRetirement?: true;
@@ -6044,7 +6046,10 @@ export function canOfferPlayedLeague(career: CareerState, clubs: ClubData[]): bo
 
 function playedLeagueCheckpoint(career: CareerState, held: Omit<PendingCareerPlayedLeague, 'checkpoint'>): string {
   const edition = held.ledger.version === 2 ? held.ledger.edition + '|defend-breaks-2' : held.ledger.edition;
-  const inputs = JSON.stringify([soccerDeckIdentity(career), edition, held.season, held.cupReview, held.baseline, held.moraleAtPress]);
+  const preparation = held.ledger.preparation;
+  const inputs = JSON.stringify([soccerDeckIdentity(career), edition, held.season, held.cupReview, held.baseline, held.moraleAtPress,
+    ...(preparation ? [[preparation.version, preparation.eligible]] : []),
+  ]);
   return Math.floor(keyedRng('played-league|' + inputs)() * 0x100000000).toString(36);
 }
 
@@ -6058,7 +6063,11 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
   const unavailable = Math.min(totalRounds - season.leagueApps, season.suspensionMatches ?? 0);
   const injuryLength = Math.min(totalRounds - season.leagueApps - unavailable, Math.round((season.injuryWeeks ?? 0) * totalRounds / 46));
   const injuryStart = unavailable + Math.floor(random() * Math.max(1, totalRounds - unavailable - injuryLength + 1));
-  const available = fixtures.filter(({ index }) => index >= unavailable && (index < injuryStart || index >= injuryStart + injuryLength));
+  const eligibleAt = (index: number) => index >= unavailable && (index < injuryStart || index >= injuryStart + injuryLength);
+  const available = fixtures.filter(({ index }) => eligibleAt(index));
+  const modernPlayedLeague = career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION;
+  const preparation = modernPlayedLeague && !career.playedLeagueCareer
+    ? Array.from({ length: PLAYER_PREPARATION_ROUNDS }, (_, index) => eligibleAt(index)) : undefined;
   const selected = new Set(available.sort((a, b) => a.draw - b.draw).slice(0, season.leagueApps).map(({ index }) => index));
   const rating = season.ovr ?? career.overall;
   const strengthFor = (name: string) => {
@@ -6070,11 +6079,12 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
   const perTeamGoal = (total: number, other: number) => Math.max(0, total - other) / Math.max(1, season.leagueApps! * expectedGoals);
   const ledger = openPlayedLeague({ league: 'Premier League', year: season.year, club: season.club,
     members: snapshot.members.map(club => ({ club, strength: Math.round(46 + 5 * strengthFor(club)) })), seed,
+    ...(modernPlayedLeague ? { scoring: PLAYED_PREMIER_SCORING_2026_V1 } : {}),
     player: { position: career.position, goalShare: clamp(perTeamGoal(season.goals, baseline.otherGoals), 0, 0.55),
       assistShare: clamp(perTeamGoal(season.assists, baseline.otherAssists), 0, 0.45),
       appearances: fixtures.map(({ index }) => selected.has(index) ? { onAt: random() < clamp((rating - 30) / 65, 0.35, 0.95) || career.position === 'GK' ? 1 : 66, offAt: 91 } : null),
     },
-  }, true);
+  }, true, preparation);
   if (!ledger) return null;
   const held = { version: 1 as const, season, cupReview, baseline, ledger, moraleAtPress: moraleAtPress(career) };
   return { ...held, checkpoint: playedLeagueCheckpoint(career, held) };
@@ -6107,10 +6117,13 @@ export function readCareerPlayedLeague(season: SeasonRecord): PlayedLeague | nul
 }
 
 export type PlayedCareerAction = { kind: 'round' } | { kind: 'next-decision' } | { kind: 'goal'; id: string; choice: PlayedLeagueGoalChoice }
+  | { kind: 'prepare'; choice: PlayerPreparationChoice }
+  | { kind: 'preparation-decision'; id: string; choice: PlayedLeaguePreparationChoice }
   | { kind: 'defense'; id: string; choice: PlayedLeagueDefenseChoice }
   | { kind: 'tiebreak'; id: string } | { kind: 'finish' };
 
 function playToLeagueDecision(ledger: PlayedLeague): PlayedLeague {
+  if (ledger.preparation && ledger.rounds.length < PLAYER_PREPARATION_ROUNDS) return advancePlayedLeague(ledger);
   const rounds = (ledger.members.length - 1) * 2;
   let current = ledger;
   while (!current.pending && current.rounds.length < rounds) {
@@ -6129,6 +6142,8 @@ export function advanceCareerPlayedLeague(prev: CareerState, clubs: ClubData[], 
     switch (action.kind) {
       case 'round': next = advancePlayedLeague(held.ledger); break;
       case 'next-decision': next = playToLeagueDecision(held.ledger); break;
+      case 'prepare': next = preparePlayedLeagueMatch(held.ledger, action.choice); break;
+      case 'preparation-decision': next = resolvePlayedLeaguePreparation(held.ledger, action.id, action.choice); break;
       case 'goal': next = resolvePlayedLeagueGoal(held.ledger, action.id, action.choice); break;
       case 'defense': next = resolvePlayedLeagueDefense(held.ledger, action.id, action.choice); break;
       case 'tiebreak': next = settlePlayedLeagueTiebreak(held.ledger, action.id); break;
