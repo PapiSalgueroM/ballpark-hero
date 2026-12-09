@@ -45,6 +45,7 @@ const projections = new WeakMap<PlayedLeague, BookProjection>();
 /** A save has its original lineups' inputs and only one score result. Reconstruct readable match records as requested. */
 export function readPlayedBookProjection(
   league: PlayedLeague, rounds: PlayedLeagueView['rounds'],
+  matchClock?: (round: number, index: number) => readonly PlayedLeagueGoalEvent[],
 ): BookProjection | undefined {
   const manifest = league.book;
   if (!manifest) return;
@@ -62,7 +63,7 @@ export function readPlayedBookProjection(
   catalog.set(avatar.id, avatar);
   const accumulated = openBook(league.edition, true);
   const receipts = new Map<string, PlayedBookFixtureView>();
-  const scheduled = new Map(rounds.flatMap(round => round.matches.map(match => [match.id, match] as const)));
+  const scheduled = new Map(rounds.flatMap(round => round.matches.map((match, index) => [match.id, { match, index }] as const)));
   const scoreGoals = new Map(league.members.map(({ club }) => [club, 0]));
   const usage = manifest.depth ? new Map<string, PlayedBookUse>() : undefined;
   let availability = { ...createRivalAvailability(league.year), players: manifest.carry ?? [] };
@@ -88,7 +89,7 @@ export function readPlayedBookProjection(
     }
   }
 
-  function project(match: PlayedLeagueFixture): PlayedBookFixtureView | null {
+  function project(match: PlayedLeagueFixture, matchIndex: number): PlayedBookFixtureView | null {
     if (!match.date) return null;
     const day = match.date;
     const date = parseIsoDate(day);
@@ -106,6 +107,18 @@ export function readPlayedBookProjection(
     if (!home || !away) return null;
     if (!played) return { date: day, played, home, away, goals: [], injuries: [] };
 
+    const timeline = match.goals ?? matchClock?.(match.round, matchIndex) ?? timedGoals(league, match);
+    const halfTime: [number, number] = [0, 0];
+    if (matchClock) {
+      const fullTime = [0, 0];
+      for (const { minute, side } of timeline) {
+        const slot = side === 'home' ? 0 : 1;
+        fullTime[slot]++;
+        if (minute <= 45) halfTime[slot]++;
+      }
+      if (fullTime[0] !== match.homeGoals || fullTime[1] !== match.awayGoals) return null;
+    }
+
     function onField(side: PlayedBookSide) {
       return {
         club: side.club,
@@ -119,7 +132,6 @@ export function readPlayedBookProjection(
     });
     if (!reduction.settled) return null;
     const goals: PlayedBookFixtureView['goals'] = [];
-    const timeline = timedGoals(league, match);
     for (let index = 0; index < timeline.length; index++) {
       const { minute, side: sideName, credit } = timeline[index];
       const side = sideName === 'home' ? home : away;
@@ -146,14 +158,14 @@ export function readPlayedBookProjection(
       const player = catalog.get(key);
       return player ? [{ club, player, returnDate: matchInjury.returnDate, days: matchInjury.days }] : [];
     });
-    return { date: day, played, home, away, goals, injuries };
+    return { date: day, played, home, away, goals, injuries, ...(matchClock ? { halfTime } : {}) };
   }
 
   function through(round: number) {
     const limit = Math.min(round, league.rounds.length);
     while (!unavailable && roundsRead < limit) {
-      for (const fixture of rounds[roundsRead].matches) {
-        const result = project(fixture);
+      for (const [index, fixture] of rounds[roundsRead].matches.entries()) {
+        const result = project(fixture, index);
         if (!result) { unavailable = true; break; }
         receipts.set(fixture.id, result);
       }
@@ -163,10 +175,10 @@ export function readPlayedBookProjection(
 
   function fixture(id: string) {
     const known = scheduled.get(id);
-    if (!known || known.round > league.rounds.length + 1) return null;
-    through(known.round);
-    if (known.round <= league.rounds.length) return receipts.get(id) ?? null;
-    return unavailable ? null : project(known);
+    if (!known || known.match.round > league.rounds.length + 1) return null;
+    through(known.match.round);
+    if (known.match.round <= league.rounds.length) return receipts.get(id) ?? null;
+    return unavailable ? null : project(known.match, known.index);
   }
 
   function leaders(): PlayedBookLeaders {

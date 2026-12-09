@@ -1,3 +1,11 @@
+### December 9, 2026. Soccer Career match clock and scored draws
+
+New modern careers pin `played-premier-league-scoring-2026-v2`. The league sim draws goals in six 15-minute intervals and accounts for the lead in the second half. Settled team sheets show the half-time score from the same goal timeline used for the final result and player credit. The new ruleset carries across the career. Earlier editions retain their match clock and records. [Match clock audit](audits/SOCCER-CAREER-MATCH-CLOCK-2026-12-09.md)
+
+In 1,000 full simulated seasons, scoring draws rose from 58.86 to 73.98 per season against 77 in each of the two recent real editions. Scoreless draws held near 22 and second-half goals rose from 49.98% to 54.67%. Goals per match averaged 2.814, the median Golden Boot was 26 and NPC match injuries were 24.90 per 1,000 match player-hours. A separate 100-season sample and 20 published-field runs passed. The gaps that remain include too few 2-2 results, more 3-3 draws than recent seasons and a 63-point first-to-last gap against the 65 to 75 observed range. [League book harness](../scripts/auditSoccerCareerLeagueBook.mjs)
+
+Rechecked all 31 Chelsea opening names, September 3 registration and August 1 ages. The squad shows the rating as a game estimate. The production browser passed at 320, 390, 768 and 1366 pixels, with a scored draw, a scoreless draw, a reload and a settled archive. Fresh setup saved the new ruleset. Nine previous saves replayed exactly at 391 checkpoints across 3,420 fixtures. [Individual Chelsea records](audits/CHELSEA-SOCCER-CAREER-OPENING-2026-12-09.md)
+
 ### December 9, 2026. Soccer Career squad depth and academy call-ups
 
 `premier-league-squad-depth-v1` gives a new played career 29 to 31 available or developing squad players per simulated club. A coach can bring in a natural replacement for a dated injury, rest a heavily used player when comparable cover is ready, and use the bench for planned late minutes. Matchday and the settled team sheet show why academy players were selected, who came off and when someone entered. The opening chapter shows selected teammates in the player's role group. [Squad depth audit](audits/SOCCER-CAREER-SQUAD-DEPTH-2026-12-09.md)

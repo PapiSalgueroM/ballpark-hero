@@ -3,6 +3,10 @@
  * node scripts/auditSoccerCareerLeagueBook.mjs --seasons=1000 --opening=20
  * node scripts/auditSoccerCareerLeagueBook.mjs --seasons=100 --offset=1000 --opening=0
  * node scripts/auditSoccerCareerLeagueBook.mjs --depth --seasons=1000 --opening=20
+ * node scripts/auditSoccerCareerLeagueBook.mjs --clock --seasons=1000 --opening=20
+ * node scripts/auditSoccerCareerLeagueBook.mjs --clock --seasons=100 --offset=1000 --opening=0
+ * node scripts/auditSoccerCareerLeagueBook.mjs --clock --seasons=1 --opening=0 --control=wrong-halftime
+ * node scripts/auditSoccerCareerLeagueBook.mjs --clock --seasons=4 --opening=0 --control=no-clock-improvement
  * node scripts/auditSoccerCareerLeagueBook.mjs --seasons=2 --control=off-pitch
  * Fresh professional game setup supplies the rosters, strengths and playing-time inputs.
  * The audit advances the played league directly and performs no account or save writes.
@@ -30,6 +34,38 @@ const seedOf = index => (1729 + Math.imul(index + 1, 0x9e3779b9)) >>> 0;
 const sum = values => values.reduce((total, value) => total + value, 0);
 const mean = values => sum(values) / values.length;
 const goalsKey = (club, id) => JSON.stringify([club, id]);
+
+// Full-time goals from the three pinned 380-match Football-Data E0 files.
+// Rows index home goals and columns index away goals. 2023/24 is the historical comparison.
+const realScores = {
+  '2324': [[11, 20, 19, 7, 5, 3, 2, 0, 1], [22, 38, 24, 17, 7, 1], [24, 31, 27, 10, 4, 1],
+    [18, 26, 13, 4, 2], [5, 9, 6, 4, 2], [8, 5, 1], [1, 2], []],
+  '2425': [[16, 26, 28, 12, 5, 3, 1], [29, 45, 29, 11, 4, 2], [21, 33, 31, 5, 2, 1, 1],
+    [11, 17, 11, 1, 1, 0, 1], [7, 10, 6, 3], [2, 2, 1, 1], [], [1]],
+  '2526': [[27, 31, 15, 10, 2, 1], [22, 47, 27, 9, 4, 1], [29, 37, 26, 10, 1],
+    [27, 20, 11, 3, 2], [2, 6, 3, 2, 1, 1], [1, 1, 1], [], []],
+};
+const halfTimeStates = ['scoreless', 'scoringTie', 'homeOneAhead', 'awayOneAhead', 'homeTwoPlus', 'awayTwoPlus'];
+const recentHalfTime = [[198, 82], [81, 26], [204, 52], [142, 30], [83, 3], [52, 4]];
+
+function halfTimeGroup(home, away) {
+  if (home === away) return home ? 1 : 0;
+  if (home - away === 1) return 2;
+  if (away - home === 1) return 3;
+  return home > away ? 4 : 5;
+}
+
+function clockLoss(scorelines, real) {
+  let loss = 0;
+  for (let home = 0; home <= 8; home++) for (let away = 0; away <= 8; away++) {
+    const observed = real[home]?.[away] ?? 0;
+    const simulated = scorelines[`${home}-${away}`] ?? 0;
+    loss += (simulated - observed) ** 2 / Math.max(3, observed);
+  }
+  const overflow = sum(Object.entries(scorelines).filter(([key]) => key.split('-').some(goals => Number(goals) > 8))
+    .map(([, count]) => count));
+  return loss + overflow ** 2 / 3;
+}
 
 function seeded(seed, action) {
   const oldRandom = Math.random;
@@ -140,7 +176,7 @@ function checkParity(withBook, withoutBook) {
   assert.equal(withoutBook.view.book, undefined, 'old score ledger unexpectedly gained a book');
 }
 
-function inspectSeason({ state, view }, control) {
+function inspectSeason({ state, view }, control, clock) {
   const { book } = view;
   assert(book, 'finished played league is missing its book');
   assert.equal(view.roundsPlayed, rounds);
@@ -181,7 +217,11 @@ function inspectSeason({ state, view }, control) {
   let turns = 0;
   let academyStarts = 0;
   let academyCameos = 0;
+  let secondHalfGoals = 0;
+  let lateGoals = 0;
   let previousDay = '';
+  const halfTime = Array.from({ length: 6 }, () => [0, 0]);
+  const intervals = Array.from({ length: 6 }, () => [0, 0]);
 
   const track = (map, club, key) => {
     if (!map.has(club)) map.set(club, new Set());
@@ -199,6 +239,30 @@ function inspectSeason({ state, view }, control) {
     assert.equal(receipt.date, match.date);
     assert(receipt.date >= previousDay, 'fixture precedes the elapsed simulation date');
     previousDay = receipt.date;
+    if (clock) {
+      let previousMinute = 0;
+      const fromTimeline = [0, 0];
+      for (const { side, minute } of receipt.goals) {
+        assert(Number.isInteger(minute) && minute >= 1 && minute <= 90 && minute >= previousMinute, 'clock events are out of order');
+        assert(side === 'home' || side === 'away');
+        const team = side === 'home' ? 0 : 1;
+        intervals[Math.floor((minute - 1) / 15)][team]++;
+        fromTimeline[team] += Number(minute <= 45);
+        previousMinute = minute;
+      }
+      if (clock === 'v2') {
+        let booked = receipt.halfTime;
+        assert(Array.isArray(booked) && booked.length === 2 && booked.every(Number.isInteger), 'marked fixture needs its half-time score');
+        if (control === 'wrong-halftime' && !appliedControl) {
+          booked = [booked[0] + 1, booked[1]];
+          appliedControl = true;
+        }
+        assert.deepEqual(booked, fromTimeline, `${match.home} R${match.round} half-time score and goal minutes disagree`);
+      } else assert.equal(receipt.halfTime, undefined, 'old book unexpectedly acquired a recorded half-time');
+      const status = halfTime[halfTimeGroup(...fromTimeline)];
+      status[0]++;
+      status[1] += Number(match.homeGoals === match.awayGoals);
+    }
     const selected = new Map();
     for (const [label, recordedSide] of [['home', receipt.home], ['away', receipt.away]]) {
       let side = recordedSide;
@@ -301,6 +365,8 @@ function inspectSeason({ state, view }, control) {
     assert.equal(receipt.goals.filter(goal => goal.side === 'away').length, match.awayGoals, 'away score and events must match');
     for (const original of receipt.goals) {
       let { side, minute, scorer, assist, kind } = original;
+      secondHalfGoals += Number(minute > 45);
+      lateGoals += Number(minute > 75);
       const sideView = receipt[side];
       const intervals = selected.get(side);
       if (control === 'off-pitch' && !appliedControl && scorer?.identity !== 'you' && kind !== 'og') {
@@ -370,10 +436,55 @@ function inspectSeason({ state, view }, control) {
   if (state.year === 2026) assert.deepEqual([...verifiedClubs].sort(), state.book.depth ? depthOpeningClubs : provedOpeningClubs);
   const raw = JSON.stringify(state);
   const compressed = lzString.compressToUTF16(raw);
+  const scorelines = {};
+  let homeWins = 0;
+  let awayWins = 0;
+  let homeGoals = 0;
+  let awayGoals = 0;
+  let highScoring = 0;
+  let homeZero = 0;
+  let awayZero = 0;
+  const skill = Array.from({ length: 3 }, () => [0, 0, 0, 0]);
+  const strengths = new Map(state.members.map(({ club, strength }) => [club, strength]));
+  for (const match of matches) {
+    const { homeGoals: home, awayGoals: away } = match;
+    const key = `${home}-${away}`;
+    scorelines[key] = (scorelines[key] ?? 0) + 1;
+    homeWins += Number(home > away);
+    awayWins += Number(away > home);
+    highScoring += Number(home + away >= 5);
+    homeGoals += home;
+    awayGoals += away;
+    homeZero += Number(home === 0);
+    awayZero += Number(away === 0);
+    if (clock) {
+      const edge = strengths.get(match.home) - strengths.get(match.away);
+      if (!edge) continue;
+      const gap = Math.abs(edge);
+      const bin = skill[gap <= 3 ? 0 : gap <= 10 ? 1 : 2];
+      const strongerMargin = (home - away) * Math.sign(edge);
+      bin[0]++;
+      bin[1] += Number(strongerMargin > 0);
+      bin[2] += Number(strongerMargin === 0);
+      bin[3] += strongerMargin;
+    }
+  }
+  if (clock) {
+    assert.equal(sum(halfTime.map(row => row[0])), fixtures);
+    assert.equal(sum(halfTime.map(row => row[1])), fixtures - homeWins - awayWins);
+    assert.equal(sum(intervals.map(row => row[0])), homeGoals);
+    assert.equal(sum(intervals.map(row => row[1])), awayGoals);
+  }
+  const points = view.table.map(row => row.points);
+  const pointsMean = mean(points);
+  const pointsSd = Math.sqrt(mean(points.map(value => (value - pointsMean) ** 2)));
+  const pointsGap = Math.max(...points) - Math.min(...points);
   return { year: state.year, club: state.club, draws: matches.filter(row => row.homeGoals === row.awayGoals).length,
     goals: named + unnamed + ownGoals, top: state.year === 2026 ? 0 : leaders.players[0]?.goals ?? 0, injuries, npcMinutes,
     duration, named, unnamed, ownGoals, excluded, avatarMinutes, appearances, substitutions, starterSheets,
     changes, turns, shortChanges, shortTurns, academyStarts, academyCameos, depth: Boolean(state.book.depth),
+    scorelines, homeWins, awayWins, homeGoals, awayGoals, highScoring, pointsSd, pointsGap, secondHalfGoals, lateGoals,
+    ...(clock ? { halfTime, intervals, skill, homeZero, awayZero } : {}),
     used: mean([...usedByClub.values()].map(value => value.size)), starters: mean([...startsByClub.values()].map(value => value.size)),
     rawChars: raw.length, packedChars: compressed.length, packedBytes: Buffer.byteLength(compressed) };
 }
@@ -406,8 +517,9 @@ function compareNextCampaign(game, profile, previous, input) {
   return expected.length;
 }
 
-function runSeason(game, profile, sample, published, control) {
-  const input = { ...profile.input, seed: seedOf(sample) };
+function runSeason(game, profile, sample, published, control, clock) {
+  const input = { ...profile.input, seed: seedOf(sample),
+    ...(clock ? { scoring: game.PLAYED_PREMIER_SCORING_2026_V2 } : {}) };
   try {
     const complete = finish(game, input, profile.eligible);
     assert.equal(complete.view.book.schedule, published ? 'published-2026-27-pairs-v1' : 'premier-simulated-rounds-v1');
@@ -424,16 +536,35 @@ function runSeason(game, profile, sample, published, control) {
       const actual = complete.view.rounds.flatMap(({ matches }) => matches.map(match => [match.home, match.away]));
       assert.deepEqual(actual, game.PREMIER_FIXTURES_2026.rounds.flat(), 'published pairings do not match the released rounds and venues');
     }
-    return { ...inspectSeason(complete, control), yearTwo, carried };
+    const result = { ...inspectSeason(complete, control, clock ? 'v2' : undefined), yearTwo, carried };
+    if (clock) {
+      const prior = finish(game, { ...input, scoring: game.PLAYED_PREMIER_SCORING_2026_V1 }, profile.eligible);
+      const schedule = view => view.rounds.flatMap(({ matches }) => matches.map(({ home, away, date }) => [home, away, date]));
+      assert.equal(complete.state.scoring, game.PLAYED_PREMIER_SCORING_2026_V2);
+      assert.equal(prior.state.scoring, game.PLAYED_PREMIER_SCORING_2026_V1);
+      assert.deepEqual(complete.state.book, prior.state.book, 'score edition changed the captured rosters');
+      assert.deepEqual(schedule(complete.view), schedule(prior.view), 'score edition changed fixtures or dates');
+      result.clockBaseline = inspectSeason(prior, undefined, 'v1');
+      if (sample % 100 === 0) {
+        const saved = game.readPlayedLeague(JSON.parse(JSON.stringify(complete.state)));
+        assert.deepEqual(saved, complete.state, 'marked clock ledger did not round-trip');
+        const replay = game.playedLeagueView(saved);
+        assert.deepEqual(schedule(replay), schedule(complete.view));
+        for (const round of [0, 2, rounds - 1]) for (const { id } of replay.rounds[round].matches) {
+          assert.deepEqual(replay.book.fixture(id), complete.view.book.fixture(id), 'reloaded timing receipt changed');
+        }
+      }
+    }
+    return result;
   } catch (error) {
     throw new Error(`Season index ${sample}, seed ${input.seed}, ${input.year} ${input.club} ${input.player.position}: ${error.message}`, { cause: error });
   }
 }
 
-function runBatch(game, profiles, rows, control) {
+function runBatch(game, profiles, rows, control, clock) {
   return rows.map(({ index, opening }) => {
     const cohort = opening ? profiles.published : profiles.future;
-    return runSeason(game, cohort[index % cohort.length], index, opening, control);
+    return runSeason(game, cohort[index % cohort.length], index, opening, control, clock);
   });
 }
 
@@ -451,10 +582,23 @@ function report(rows, opening) {
   const shortChanges = total('shortChanges') / total('shortTurns');
   const substitutes = total('substitutions') / total('starterSheets');
   const depth = rows[0].depth;
+  const totalMatches = rows.length * fixtures;
+  const scorelines = new Map();
+  for (const row of rows) for (const [score, count] of Object.entries(row.scorelines)) {
+    scorelines.set(score, (scorelines.get(score) ?? 0) + count);
+  }
+  const perSeasonScorelines = Object.fromEntries([...scorelines].sort().map(([score, count]) => [score, count / rows.length]));
   console.log(players, { seasons: rows.length, matches: rows.length * fixtures, sheets: total('starterSheets'),
     sameScoresAndAvatarTimelines: opening ? 'published opponents differ from the baseline' : rows.length,
     yearTwoPaired: total('yearTwo'), injuriesCarried: total('carried'),
-    goalsPerMatch: total('goals') / (rows.length * fixtures), draws: total('draws') / (rows.length * fixtures),
+    goalsPerMatch: total('goals') / totalMatches, draws: total('draws') / totalMatches,
+    scorelessDrawsPerSeason: perSeasonScorelines['0-0'] ?? 0,
+    scoringDrawsPerSeason: (total('draws') / rows.length) - (perSeasonScorelines['0-0'] ?? 0),
+    homeWinsPerSeason: total('homeWins') / rows.length, awayWinsPerSeason: total('awayWins') / rows.length,
+    homeGoalsPerMatch: total('homeGoals') / totalMatches, awayGoalsPerMatch: total('awayGoals') / totalMatches,
+    fivePlusGoalsShare: total('highScoring') / totalMatches,
+    secondHalfGoalShare: total('secondHalfGoals') / total('goals'), lastFifteenGoalShare: total('lateGoals') / total('goals'),
+    pointsSd: total('pointsSd') / rows.length, pointsGap: total('pointsGap') / rows.length,
     named: total('named'), unnamed: total('unnamed'), ownGoals: total('ownGoals'),
     avatarHours: total('avatarMinutes') / 60, playerHours: exposure, freshNPCInjuries: total('injuries'),
     injuryRatePer1000NPCMatchHours: 1000 * total('injuries') / exposure,
@@ -466,6 +610,7 @@ function report(rows, opening) {
     averageSingleLeagueCompressedChars: mean(rows.map(row => row.packedChars)),
     averageSingleLeagueCompressedUTF8Bytes: mean(rows.map(row => row.packedBytes)),
   });
+  console.log('Score frequencies per season', perSeasonScorelines);
   const observedRate = 1000 * total('injuries') / exposure;
   if (rows.length >= 100) {
     assert(observedRate >= 22 && observedRate <= 28, `NPC match injury incidence ${observedRate} outside the predeclared 22 to 28 screen`);
@@ -489,20 +634,109 @@ function report(rows, opening) {
   }
 }
 
+function clockSummary(rows) {
+  const total = field => sum(rows.map(row => row[field]));
+  const perSeason = field => total(field) / rows.length;
+  const scores = {};
+  for (const row of rows) for (const [key, count] of Object.entries(row.scorelines)) {
+    scores[key] = (scores[key] ?? 0) + count / rows.length;
+  }
+  const fromRows = (field, index, column) => sum(rows.map(row => row[field][index][column]));
+  const intervals = Array.from({ length: 6 }, (_, index) => [fromRows('intervals', index, 0), fromRows('intervals', index, 1)]);
+  const halfTime = Object.fromEntries(halfTimeStates.map((state, index) => {
+    const matches = fromRows('halfTime', index, 0);
+    return [state, { matches: matches / rows.length, drawShare: fromRows('halfTime', index, 1) / matches }];
+  }));
+  const skill = ['1-3', '4-10', '11+'].map((difference, index) => {
+    const matches = fromRows('skill', index, 0);
+    const wins = fromRows('skill', index, 1);
+    const draws = fromRows('skill', index, 2);
+    return { difference, matches, wins: wins / matches, draws: draws / matches, upsets: (matches - wins - draws) / matches,
+      margin: fromRows('skill', index, 3) / matches };
+  });
+  return {
+    scoreless: scores['0-0'] ?? 0, scoringDraws: perSeason('draws') - (scores['0-0'] ?? 0),
+    commonScores: Object.fromEntries(['1-0', '0-1', '1-1', '2-2', '1-2', '2-1', '3-3'].map(key => [key, scores[key] ?? 0])),
+    weightedScoreLoss: Object.fromEntries(Object.entries(realScores).map(([year, actual]) => [year, clockLoss(scores, actual)])),
+    goalsPerMatch: perSeason('goals') / fixtures, homeGoals: perSeason('homeGoals'), awayGoals: perSeason('awayGoals'),
+    homeWins: perSeason('homeWins'), awayWins: perSeason('awayWins'), homeZero: perSeason('homeZero'), awayZero: perSeason('awayZero'),
+    fivePlus: perSeason('highScoring') / fixtures, pointsSd: perSeason('pointsSd'), pointsGap: perSeason('pointsGap'),
+    secondHalf: total('secondHalfGoals') / total('goals'), finalFifteen: total('lateGoals') / total('goals'),
+    homeBeforeHalf: sum(intervals.slice(0, 3).map(row => row[0])) / total('homeGoals'),
+    awayBeforeHalf: sum(intervals.slice(0, 3).map(row => row[1])) / total('awayGoals'),
+    byFifteen: intervals.map(row => row.map(goals => goals / rows.length)),
+    halfTime, skill,
+  };
+}
+
+function reportClock(rows, opening, control) {
+  if (!rows.length) return;
+  const observed = clockSummary(rows);
+  const prior = clockSummary(rows.map(row => row.clockBaseline));
+  const noImprovement = control === 'no-clock-improvement';
+  if (noImprovement) assert.notDeepEqual(observed.commonScores, prior.commonScores, 'score distribution control needs different production results');
+  const current = noImprovement ? prior : observed;
+  console.log(opening ? 'Published 2026 field, paired score editions' : 'Generated future field, paired score editions');
+  console.dir({ seasons: rows.length, matchesPerEdition: rows.length * fixtures, requiredScreen: rows.length >= 100 || noImprovement,
+    splitGoalMinutesV1: prior, scoreStateV2: current }, { depth: null });
+  if (rows.length < 100 && !noImprovement) return;
+  const within = (value, low, high, label) => assert(value >= low && value <= high, `${label} ${value} outside ${low} to ${high}`);
+  const recentLoss = totals => totals['2425'] + totals['2526'];
+  assert(recentLoss(current.weightedScoreLoss) <= 0.92 * recentLoss(prior.weightedScoreLoss),
+    'recent weighted full score distribution must improve by 8%');
+  assert(current.weightedScoreLoss['2324'] <= 1.10 * prior.weightedScoreLoss['2324'], 'older high-scoring season is materially farther away');
+  within(current.scoringDraws, 70, 82, 'scoring draws per season');
+  assert(current.scoringDraws >= prior.scoringDraws + 10, 'scoring draws barely moved');
+  within(current.scoreless, 14, 28, 'scoreless draws per season');
+  assert(current.scoreless <= prior.scoreless + 3, 'draw improvement inflated 0-0');
+  for (const [score, low, high] of [['1-1', 42, 51], ['2-2', 21, 32], ['1-2', 23, 31], ['2-1', 29, 39]]) {
+    within(current.commonScores[score], low, high, `${score} per season`);
+  }
+  for (const score of ['1-2', '2-1']) {
+    assert(current.commonScores[score] >= prior.commonScores[score] - 1, `new score law depleted already sparse ${score}`);
+  }
+  within(current.goalsPerMatch, 2.68, 3.02, 'goals per match');
+  within(Math.abs(current.goalsPerMatch - prior.goalsPerMatch), 0, .12, 'paired goals per match movement');
+  within(current.homeGoals, 545, 620, 'home goals per season');
+  within(current.awayGoals, 450, 555, 'away goals per season');
+  within(current.homeWins, 150, 170, 'home wins per season');
+  within(current.awayWins, 110, 139, 'away wins per season');
+  within(current.fivePlus, .11, Math.min(.175, prior.fivePlus + .005), 'five-or-more share');
+  within(current.secondHalf, .54, .59, 'second-half goal share');
+  within(current.finalFifteen, .18, .22, '76-90 goal share');
+  assert(current.secondHalf >= prior.secondHalf + .04, 'second-half timing barely moved');
+  within(current.homeBeforeHalf, .40, .52, 'first-half share of home goals');
+  within(current.awayBeforeHalf, .37, .48, 'first-half share of away goals');
+  for (const [state, low, high] of [['scoreless', .29, .48], ['scoringTie', .25, .46],
+    ['homeOneAhead', .17, .32], ['awayOneAhead', .16, .32]]) {
+    within(current.halfTime[state].drawShare, low, high, `full-time draw from ${state}`);
+  }
+  within(current.pointsSd, 15, 20.75, 'points standard deviation');
+  within(current.pointsGap, 55, 80, 'champion to bottom points gap');
+  within(current.pointsGap - prior.pointsGap, -5, 7, 'paired standings gap movement');
+  const stronger = current.skill[2];
+  const strongerBefore = prior.skill[2];
+  within(stronger.wins, Math.max(.66, strongerBefore.wins - .075), 1, 'win rate for an 11+ strength advantage');
+  within(stronger.margin, Math.max(1.1, strongerBefore.margin - .4), strongerBefore.margin + .4, 'goal margin for an 11+ strength advantage');
+}
+
 if (!isMainThread) {
   const game = await import(workerData.bundle);
-  parentPort.postMessage(runBatch(game, workerData.profiles, workerData.rows, workerData.control));
+  parentPort.postMessage(runBatch(game, workerData.profiles, workerData.rows, workerData.control, workerData.clock));
 } else {
   const started = performance.now();
   const { values } = parseArgs({ options: {
     seasons: { type: 'string', default: '1000' }, opening: { type: 'string', default: '20' }, offset: { type: 'string', default: '0' },
     workers: { type: 'string', default: String(Math.min(4, availableParallelism())) }, control: { type: 'string' },
-    depth: { type: 'boolean', default: false },
+    depth: { type: 'boolean', default: false }, clock: { type: 'boolean', default: false },
   } });
   const [count, opening, offset, requestedWorkers] = [values.seasons, values.opening, values.offset, values.workers].map(Number);
   assert([count, opening, offset].every(number => Number.isSafeInteger(number) && number >= 0) && count + opening > 0);
   assert(Number.isSafeInteger(requestedWorkers) && requestedWorkers > 0);
-  assert([undefined, 'missing-fixture', 'off-pitch', 'missing-starter', 'missing-injury', 'wrong-call-up'].includes(values.control));
+  const clockControls = ['wrong-halftime', 'no-clock-improvement'];
+  assert([undefined, 'missing-fixture', 'off-pitch', 'missing-starter', 'missing-injury', 'wrong-call-up', ...clockControls].includes(values.control));
+  assert(!clockControls.includes(values.control) || values.clock, 'selected control requires --clock');
+  const fixtureControl = values.control === 'no-clock-improvement' ? undefined : values.control;
   const rows = [
     ...Array.from({ length: count }, (_, local) => ({ index: offset + local, opening: false })),
     ...Array.from({ length: opening }, (_, local) => ({ index: 50000 + offset + local, opening: true })),
@@ -524,22 +758,40 @@ if (!isMainThread) {
         "export { clubKeyOf } from '@/data/clubRivalries';",
       ].join('\n') } });
     const bundle = pathToFileURL(outFile).href;
-    const profiles = profileInputs(await import(bundle), values.depth);
-    console.log('League book profile and seed receipt', { count, opening, offset, workers, depth: values.depth, futureProfiles: profiles.future.length,
+    const game = await import(bundle);
+    if (values.clock) assert(game.PLAYED_PREMIER_SCORING_2026_V2, 'six-interval score edition is unavailable');
+    const depth = values.depth || values.clock;
+    const profiles = profileInputs(game, depth);
+    console.log('League book profile and seed receipt', { count, opening, offset, workers, depth, clock: values.clock, futureProfiles: profiles.future.length,
       clubs: [...new Set(profiles.future.map(profile => profile.input.club))], positions: [...new Set(profiles.future.map(profile => profile.input.player.position))] });
-    const results = workers === 1 ? runBatch(await import(bundle), profiles, rows, values.control) : (await Promise.all(
+    const results = workers === 1 ? runBatch(game, profiles, rows, fixtureControl, values.clock) : (await Promise.all(
       Array.from({ length: workers }, (_, slot) => new Promise((resolve, reject) => {
         const left = Math.floor(slot * rows.length / workers);
         const right = Math.floor((slot + 1) * rows.length / workers);
-        const thread = new Worker(new URL(import.meta.url), { workerData: { bundle, profiles, rows: rows.slice(left, right), control: values.control } });
+        const thread = new Worker(new URL(import.meta.url), { workerData: { bundle, profiles, rows: rows.slice(left, right), control: fixtureControl, clock: values.clock } });
         thread.once('message', resolve);
         thread.once('error', reject);
         thread.once('exit', code => { if (code !== 0) reject(new Error(`Audit worker exited ${code}`)); });
       })),
     )).flat();
     assert.equal(results.length, rows.length);
-    report(results.filter(row => row.year > 2026), false);
-    report(results.filter(row => row.year === 2026), true);
+    const future = results.filter(row => row.year > 2026);
+    const published = results.filter(row => row.year === 2026);
+    report(future, false);
+    report(published, true);
+    if (values.clock) {
+      reportClock(future, false, values.control);
+      reportClock(published, true, values.control);
+      console.log('Observed half-time states in 2024/25 and 2025/26 combined: matches and eventual draws',
+        Object.fromEntries(halfTimeStates.map((name, index) => [name, recentHalfTime[index]])));
+      console.log('Score and goal timing evidence', {
+        season2324: 'https://www.football-data.co.uk/mmz4281/2324/E0.csv',
+        season2425: 'https://www.football-data.co.uk/mmz4281/2425/E0.csv',
+        season2526: 'https://www.football-data.co.uk/mmz4281/2526/E0.csv',
+        goalWindows: 'https://www.premierleague.com/en/news/4763290/fast-starts-or-big-finishes-when-every-club-scores-the-most-goals/',
+        secondHalf2526: 'https://planetefootball.com/research/premier-league-2025-26-when-goals-are-scored',
+      });
+    }
     console.log('Actual Premier League Golden Boots: 29 in 2024/25 and 27 in 2025/26. FA reference: 24.9 match injuries per 1,000 player-hours, pooled four divisions. No training exposures.');
     console.log('Evidence', { top2025: 'https://www.premierleague.com/en/news/4314803', top2026: 'https://www.premierleague.com/en/news/4591856',
       incidence: 'https://doi.org/10.1111/sms.70378', elapsedSeconds: (performance.now() - started) / 1000 });
