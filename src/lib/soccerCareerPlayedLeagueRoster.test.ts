@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PREMIER_FIXTURES_2026 } from '@/data/clubManagerPremierFixtures2026';
+import { VERIFIED_FIELD_OPENING_2026 } from '@/data/soccerCareerVerifiedFieldOpening2026';
 import { livingSquad } from './soccerClubSquad';
+import { PLAYED_PREMIER_DEPTH_V2 } from './soccerCareerPlayedLeagueBook';
 import { playedLeagueRoster } from './soccerCareerPlayedLeagueRoster';
 
 const save = 'A Player|CM|2025|Chelsea';
@@ -133,6 +135,67 @@ describe('played Premier League roster sources', () => {
     expect(deeper.players.filter(row => !row.id.startsWith('academy:'))).toEqual(legacy.players);
     expect(deeper.players.some(row => row.id.startsWith('academy:') && !row.academy && row.ovr >= 64)).toBe(true);
     expect(deeper.players.some(row => row.academy)).toBe(true);
+  });
+
+  it('keeps the earlier opening field sealed and shows verified names for every club after September 3 in v2', () => {
+    const clubs = PREMIER_FIXTURES_2026.clubs;
+    expect(clubs.filter(club => playedLeagueRoster(save, { ...request(club), depth: true })?.source === 'verified-opening')).toHaveLength(5);
+    const ids = new Set<string>();
+    for (const club of clubs) {
+      const query = { ...request(club), depth: PLAYED_PREMIER_DEPTH_V2 } as const;
+      const current = playedLeagueRoster(save, query)!;
+      const early = playedLeagueRoster(save, { ...query, beforeOpeningSnapshot: true })!;
+      expect(current.openingSnapshot, club).toBe('2026-09-03');
+      expect(current.players.some(player => player.source === 'verified-opening'), club).toBe(true);
+      expect(current.players.every(player => player.source === 'verified-opening' || player.source === 'roles'), club).toBe(true);
+      expect(current.players.length, club).toBeLessThanOrEqual(32);
+      expect(current.players.filter(player => player.pos === 'GK').length, club).toBeGreaterThanOrEqual(2);
+      expect(early.players.every(player => player.source === 'roles'), club).toBe(true);
+      for (const player of current.players) {
+        expect(ids.has(player.id)).toBe(false);
+        ids.add(player.id);
+      }
+    }
+  });
+
+  it('reads the same dated records and ratings in Squad and the v2 book, and ends opening-only availability', () => {
+    const additions = Object.entries(VERIFIED_FIELD_OPENING_2026);
+    expect(additions).toHaveLength(15);
+    let ended = 0;
+    let carried = 0;
+    for (const [club, players] of additions) {
+      const query = { ...request(club), country: 'England' };
+      const preview = livingSquad(save, query, 'verified-field')!;
+      const book = playedLeagueRoster(save, { ...query, depth: PLAYED_PREMIER_DEPTH_V2 })!;
+      const real = book.players.filter(player => player.source === 'verified-opening');
+      expect(preview.openingCoverage).toEqual({ verified: players.length, unnamed: preview.men.filter(player => player.role).length });
+      expect(real.map(player => player.id).sort()).toEqual(players.map(player => `opening:2026-09-03:${club}:${player.sourceId}`).sort());
+      for (const row of players) {
+        const man = preview.men.find(player => player.name === row.name)!;
+        expect(man).toMatchObject({ pos: row.pos, ovr: row.rating,
+          age: 2026 - Number(row.birthDate.slice(0, 4)) - Number(row.birthDate.slice(5) > '08-01') });
+      }
+      const later = playedLeagueRoster(save, { ...query, year: 2028, depth: PLAYED_PREMIER_DEPTH_V2 })!;
+      const laterPreview = livingSquad(save, { ...query, year: 2028 }, 'verified-field')!;
+      for (const row of later.players.filter(player => player.source === 'verified-opening')) {
+        const original = real.find(player => player.id === row.id)!;
+        const age = preview.men.find(player => player.name === row.name)!.age! + 2;
+        expect(original.name).toBe(row.name);
+        expect(laterPreview.men.find(player => player.name === row.name)?.age).toBe(age);
+        expect(row.academy).toBe(original.academy && age <= 21 ? true : undefined);
+        carried++;
+      }
+      for (const row of players.filter(player => player.endsAfterOpeningSeason)) {
+        const id = `opening:2026-09-03:${club}:${row.sourceId}`;
+        for (const year of [2027, 2028]) {
+          const future = playedLeagueRoster(save, { ...query, year, depth: PLAYED_PREMIER_DEPTH_V2 })!;
+          expect(future.players.some(player => player.id === id), `${club} ${row.name} ${year}`).toBe(false);
+        }
+        ended++;
+      }
+    }
+    expect(ended).toBeGreaterThan(0);
+    expect(carried).toBeGreaterThan(0);
   });
 
   it('keeps a graduating academy player on the same name and identity', () => {

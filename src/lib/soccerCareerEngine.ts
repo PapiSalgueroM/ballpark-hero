@@ -18,7 +18,7 @@ import { prepareLeagueWorld, projectLeagueWorldClubs, recordLeagueWorldSeason, s
 import { advancePlayedLeague, openPlayedLeague, playedLeagueBookInjuries, playedLeagueFinalOrder, playedLeagueOwnResults, playedLeagueStandings, playedLeagueStats, playedLeagueView, readPlayedLeague, preparePlayedLeagueMatch, resolvePlayedLeaguePreparation, resolvePlayedLeagueDefense, resolvePlayedLeagueGoal, settlePlayedLeagueTiebreak, PLAYED_PREMIER_SCORING_2026_V1, PLAYED_PREMIER_SCORING_2026_V2, type PlayedLeague, type PlayedLeaguePreparationChoice, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice } from './soccerCareerPlayedLeague';
 import { PLAYED_LEAGUE_PREPARATION, PLAYER_PREPARATION_ROUNDS, type PlayerPreparationChoice } from './soccerCareerMatchPreparation';
 import { capturePlayedBook } from './soccerCareerPlayedLeagueBookCapture';
-import { PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V1 } from './soccerCareerPlayedLeagueBook';
+import { isPlayedPremierDepth, PLAYED_PREMIER_BOOK_V1, type PlayedPremierDepth } from './soccerCareerPlayedLeagueBook';
 import { squadSaveKey } from './soccerClubSquad';
 import { captureCommunityShield, playCommunityShield, previewCommunityShieldKick, SHIELD_KICK_DIRECTIONS, communityShieldSeasonStats, countCommunityShields, type ExtraCupQualification, type CommunityShieldKickPreview, type CommunityShieldOpeningInput, type CommunityShieldResult, type ShieldKickDirection } from './soccerCareerExtraCups';
 import { captureGermanSupercup, playGermanSupercup, germanSupercupSeasonStats, countGermanSupercups, type GermanSupercupQualification, type GermanSupercupResult } from './soccerCareerExtraCups';
@@ -986,7 +986,7 @@ export interface CareerState {
   preferPlayedLeague?: true;
   playedLeaguePreparation?: typeof PLAYED_LEAGUE_PREPARATION;
   playedLeagueBook?: typeof PLAYED_PREMIER_BOOK_V1;
-  playedLeagueDepth?: typeof PLAYED_PREMIER_DEPTH_V1;
+  playedLeagueDepth?: PlayedPremierDepth;
   playedLeagueScoring?: typeof PLAYED_PREMIER_SCORING_2026_V2;
   playedLeagueCareer?: true;
   pendingPlayedLeague?: PendingCareerPlayedLeague;
@@ -6096,7 +6096,7 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
     }),
     { name: career.playerName, rating, position: career.position },
     priorPlayedSeason ? playedLeagueBookInjuries(priorPlayedSeason) : [],
-    career.playedLeagueDepth === PLAYED_PREMIER_DEPTH_V1 ? career.playedLeagueDepth : undefined,
+    isPlayedPremierDepth(career.playedLeagueDepth) ? career.playedLeagueDepth : undefined,
   ) : undefined;
   const ledger = openPlayedLeague({ league: 'Premier League', year: season.year, club: season.club,
     members: snapshot.members.map(club => ({ club, strength: Math.round(46 + 5 * strengthFor(club)) })), seed,
