@@ -51,7 +51,7 @@ describe('Club Manager Premier League calendar injuries', () => {
     ];
     for (const { roll, low, high } of outcomes) {
       const sample = (multiplier: number) => {
-        const draws = [roll, 0.99, 0.99];
+        const draws = [roll, 0.999, 0.999];
         return modelMatchInjury(date, () => draws.shift()!, multiplier).matchInjury;
       };
       const base = sample(1);

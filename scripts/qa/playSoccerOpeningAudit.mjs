@@ -43,6 +43,11 @@ try {
     const guide = page.locator('[data-cm-help="instructions"]');
     await waitFor(guide);
     assert((await page.getByRole('region',{name:'Game instructions'}).innerText()).includes('Example'));
+    if (process.env.DUKB_VERIFY_PREMIER_AVAILABILITY === 'yes') {
+      const availabilityRule = page.locator('[data-cm-help="dated-availability"]');
+      await waitFor(availabilityRule);
+      assert.match(await availabilityRule.innerText(), /out for Wednesday.*could play Saturday/);
+    }
     await page.keyboard.press('Escape');
     await tap(button(/2026-27/i));
     await tap(button(/England/i));
