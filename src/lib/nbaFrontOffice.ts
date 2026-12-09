@@ -58,6 +58,8 @@ export interface NbaGmPlayer {
   awards?: string[];
   /** Original opening simulation estimate, retained through this saved career. */
   openingRatingEvidence?: NbaOpeningRatingEvidence;
+  /** This career started from a verified opening-day age. */
+  openingAgeVerified?: true;
 }
 
 /* Round 631: CutLedger is the optional deadCap and releasedThisSeason pair,
@@ -167,7 +169,7 @@ export function nbaMinContract(cap: number = NBA_CAP_BASE): number {
   return Math.round(NBA_MIN_CONTRACT * nbaPayScale(cap) * 10) / 10;
 }
 
-/** Ages are editorial (no birth dates in the source data): stars get primes. */
+/** Simulated starting ages for the legacy constructor and unverified players. */
 function ageFor(ovr: number, rng: () => number): number {
   if (ovr >= 93) return 25 + Math.floor(rng() * 7);
   if (ovr >= 85) return 24 + Math.floor(rng() * 9);
@@ -234,6 +236,23 @@ export function initNbaLeague(rng: () => number = Math.random, opening?: Record<
     }
   }
   return league;
+}
+
+/** Apply verified ages to a new roster after its contracts and schedule have been generated. */
+export function nbaApplyOpeningAges(league: NbaLeague, birthDates: Readonly<Record<string, string>>, openingDate: string): void {
+  const openingYear = Number(openingDate.slice(0, 4));
+  const openingBirthday = openingDate.slice(5);
+  for (const team of Object.values(league.teams)) {
+    for (const player of team.players) {
+      const key = player.openingRatingEvidence?.originKey;
+      const birthDate = key && birthDates[key];
+      if (!birthDate) continue;
+      player.age = openingYear - Number(birthDate.slice(0, 4)) - Number(birthDate.slice(5) > openingBirthday);
+      player.openingAgeVerified = true;
+      // Use the low end of the existing young-player bonus if the older estimate gave no room to grow.
+      player.pot = player.age <= 24 ? Math.min(99, Math.max(player.pot, player.ovr + 3)) : player.ovr;
+    }
+  }
 }
 
 /** Round 851: every club plays NBA_ROUNDS x GAMES_PER_ROUND games, half at home. */

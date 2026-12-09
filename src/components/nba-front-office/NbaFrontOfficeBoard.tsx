@@ -8,8 +8,9 @@ import type { DraftNight } from '@/lib/draftNight';
 import { Briefcase, Crown, RotateCcw, ShieldHalf } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
 import { NBA_TEAMS, NBA_TEAM_MAP } from '@/data/conquestDataNba';
+import { NBA_OPENING_AGE_DATE, NBA_OPENING_BIRTH_DATES } from '@/data/nbaOpeningAges';
 import {
-  initNbaLeague, simRound, nbaStandings, runNbaPlayoffs, nbaOffseason,
+  initNbaLeague, nbaApplyOpeningAges, simRound, nbaStandings, runNbaPlayoffs, nbaOffseason,
   nbaDraftClass, nbaProspectToPlayer, nbaStrength, nbaCapUsed, nbaCapRoom,
   nbaRelease, nbaSign, nbaTrade, nbaTradeValue, EAST,
   NBA_ROUNDS,
@@ -455,6 +456,7 @@ export default function NbaFrontOfficeBoard() {
     const { NBA_OPENING_RATINGS } = await import('@/data/nbaOpeningRatings');
     if (!alive.current) return;
     const lg = initNbaLeague(Math.random, NBA_OPENING_RATINGS);
+    nbaApplyOpeningAges(lg, NBA_OPENING_BIRTH_DATES, NBA_OPENING_AGE_DATE);
     lg.inSeasonRatings = true;
     lastRound.current = null;
     roundHistory.current = null;
@@ -1055,7 +1057,7 @@ export default function NbaFrontOfficeBoard() {
           <p className="font-display text-lg font-bold text-foreground">Take over a front office</p>
           <p className="mt-1 text-xs text-muted-foreground">
             Curated NBA roster snapshot with original simulation ratings. Run the cap, work the phones,
-            survive the play-in, draft the future. Ages and contracts are simulated. Saves automatically.
+            survive the play-in, draft the future. Contracts are simulated. Saves automatically.
           </p>
           <p className="mt-2 text-xs text-muted-foreground">Opening estimates use 2024-25 and 2025-26 regular seasons. Box scores only partly measure defense and roles; missing matches use a marked game prior.</p>
         </div>
@@ -1486,9 +1488,12 @@ export default function NbaFrontOfficeBoard() {
           )}
           <button ref={rotationOpener} type="button" onClick={() => setRotationOpen(true)} className="mb-3 min-h-[44px] w-full rounded-lg border border-primary/50 bg-primary/10 px-3 text-xs font-bold text-primary">Set rotation</button>
           <p data-rating-legend className="mb-3 text-[11px] text-muted-foreground">
-            OVR, ages, potential and contracts are simulated. {my.players.some(p => openingEvidence(p))
+            OVR, potential and contracts are simulated. {my.players.some(p => openingEvidence(p))
               ? 'Opening estimates use 2024-25 and 2025-26 regular-season inputs. e means limited defense and role evidence. Later changes come from this save.'
               : 'Existing save ratings and progression are kept. Generated players use game ratings.'}
+            {my.players.some(p => p.openingAgeVerified === true)
+              ? <> ✓ marks players who began at their verified age for {new Date(NBA_OPENING_AGE_DATE).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })}. Ages advance with your save.</>
+              : ' Ages are simulated.'}
           </p>
           {cutBlock && <p data-cut-block className="mb-2 text-center text-[10px] text-destructive">{cutBlock}</p>}
           <div className="grid max-h-96 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
@@ -1501,7 +1506,9 @@ export default function NbaFrontOfficeBoard() {
                 <div className="flex items-center justify-between">
                 <span className="min-w-0">
                   <span className={cn('block truncate font-bold', p.out > 0 ? 'text-destructive' : 'text-foreground')}>{p.name} {p.out > 0 ? `(out ${p.out}r)` : ''}</span>
-                  <span className="block text-[10px] text-muted-foreground">{p.pos} · {p.age}y · ${p.salary}M x{p.years}</span>
+                  <span className="block text-[10px] text-muted-foreground">
+                    {p.pos} · {p.age}y{p.openingAgeVerified === true && <> <span role="img" aria-label="Verified starting age">✓</span></>} · ${p.salary}M x{p.years}
+                  </span>
                   {ratingNote(p)}
                   {/* Round 824: this save's awards, on his card. The names are
                       real, so each one says it is a sim award, never the real one.

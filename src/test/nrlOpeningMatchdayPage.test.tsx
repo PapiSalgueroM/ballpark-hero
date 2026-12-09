@@ -90,6 +90,11 @@ describe('NRL opening matchday chooser', () => {
     expect(screen.getByText(/2027 Perth Bears signings snapshot/)).toBeVisible();
     click('Squad');
     expect(within(screen.getByLabelText('Halfback')).getByRole('option', { name: /Toby Sexton/ })).toBeInTheDocument();
+    click('Club office');
+    expect(screen.getByRole('heading', { name: 'Squad contracts' })).toBeVisible();
+    const horsburgh = within(screen.getByText('Corey Horsburgh', { exact: true }).closest('li')!);
+    expect(horsburgh.getByText(/Age 29/)).toBeVisible();
+    expect(horsburgh.getByText(/per season through 2029/)).toBeVisible();
     const saved = raw();
     first.unmount();
     page();

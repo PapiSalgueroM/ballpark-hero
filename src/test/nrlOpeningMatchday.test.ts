@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { nrlSeasonPlan } from '@/data/nrlManagerSeasons';
 import { NRL_OPENING_MATCHDAY_2026 } from '@/data/nrlOpeningMatchday2026';
 import {
@@ -127,6 +127,32 @@ describe('NRL 2026 opening matchday names', () => {
 });
 
 describe('NRL 2027 Perth confirmed signings', () => {
+  it('keeps the opening rating and pay draws and round-trips the older simulated save', async () => {
+    const seed = 16;
+    const current = await loadNrlPerthSigningsCareer(seed, false);
+    vi.doMock('@/data/nrlPerthSignings2027', async importOriginal => {
+      const roster = await importOriginal<typeof import('@/data/nrlPerthSignings2027')>();
+      return { ...roster, NRL_PERTH_SIGNINGS_2027: roster.NRL_PERTH_SIGNINGS_2027.map(([id, name, role]) => [id, name, role]) };
+    });
+    try {
+      const earlier = await loadNrlPerthSigningsCareer(seed, false);
+      expect(earlier.players.find(player => player.id === real(506018)))
+        .toMatchObject({ age: 20, contract: { endYear: 2027 } });
+      expect(bytes(readNrlCareerSave(bytes(earlier)))).toBe(bytes(earlier));
+      const updated = new Set([real(505537), real(506018), 'nrl-real-perth-toby-sexton']);
+      expect(current.players).toEqual(earlier.players.map(player => updated.has(player.id)
+        ? expect.objectContaining({ ...player, age: expect.any(Number), potential: expect.any(Number),
+          contract: { ...player.contract, endYear: expect.any(Number) } })
+        : player));
+      expect(nrlCareerCap(current)).toEqual(nrlCareerCap(earlier));
+      const new2029Wages = current.players.filter(player => player.id === real(505537) || player.id === real(506018))
+        .reduce((total, player) => total + player.contract!.salary, 0);
+      expect(nrlCareerCap(current, 2029).committed).toBe(nrlCareerCap(earlier, 2029).committed + new2029Wages);
+    } finally {
+      vi.doUnmock('@/data/nrlPerthSignings2027');
+    }
+  });
+
   it('starts Perth with the sourced names and roles, generated depth and legal caps', async () => {
     const career = await loadNrlPerthSigningsCareer(16, true);
     expect(career).toMatchObject({ openingYear: 2027, openingRoster: 'perth-signings-2027', boardChallenge: true });
@@ -138,9 +164,10 @@ describe('NRL 2027 Perth confirmed signings', () => {
     expect(new Set(career.players.map(player => player.name)).size).toBe(career.players.length);
     expect(new Set(career.players.map(player => player.id)).size).toBe(career.players.length);
     expect(squad).toEqual(expect.arrayContaining([
-      expect.objectContaining({ name: 'Toby Sexton', role: 'Halfback' }),
+      expect.objectContaining({ name: 'Toby Sexton', role: 'Halfback', age: 26, contract: expect.objectContaining({ endYear: 2028 }) }),
       expect.objectContaining({ name: 'Mikolaj Oledzki', role: 'Prop 10' }),
-      expect.objectContaining({ name: 'Nick Meaney', id: real(505537), role: 'Fullback' }),
+      expect.objectContaining({ name: 'Nick Meaney', id: real(505537), role: 'Fullback', age: 29, contract: expect.objectContaining({ endYear: 2029 }) }),
+      expect.objectContaining({ name: 'Corey Horsburgh', id: real(506018), role: 'Prop 8', age: 29, contract: expect.objectContaining({ endYear: 2029 }) }),
       expect.objectContaining({ name: 'Gehamat Shibasaki', id: real(504371), role: 'Left Wing' }),
     ]));
     const sexton = squad.find(player => player.name === 'Toby Sexton')!;

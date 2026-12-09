@@ -102,6 +102,59 @@ describe('MLB Front Office Triple-A options', () => {
     expect(mlbOverLimit(saved().league.teams[team])).toBe(0);
   });
 
+  it('options a prospect from the roster after Opening Day and restores the move', () => {
+    const rookie = draftRookie('OF');
+    const opening = saved().league;
+    opening.teams[team].players = opening.teams[team].players.filter(p => p.id !== 'extra-27');
+    saveLeague(opening);
+    reload();
+    fireEvent.click(play(1));
+    const before = saved().league;
+    expect(before.round).toBe(2);
+    expect(mlbActivePlayers(before.teams[team])).toContainEqual(own(before, rookie.id));
+
+    reload();
+    roster();
+    expect(option(rookie)).toBeEnabled();
+    fireEvent.click(option(rookie));
+    const after = saved().league;
+    expect(own(after, rookie.id)).toEqual({ ...own(before, rookie.id), farmAssignment: { season: after.season, round: 2 } });
+    expect(mlbActivePlayers(after.teams[team])).toHaveLength(27);
+    expect(mlbSimReads(after.teams[team])).not.toContain(rookie.id);
+    expect(mlbCapUsed(after.teams[team])).toBe(mlbCapUsed(before.teams[team]));
+    expect(after.teams[team].deadCap).toEqual(before.teams[team].deadCap);
+    expect(after.freeAgents).toEqual(before.freeAgents);
+
+    reload();
+    roster();
+    expect(recall(rookie)).toBeDisabled();
+    expect(rowFor(rookie).getByText('Recall from Round 4, or sooner for an injured player in his role.')).toBeInTheDocument();
+    after.round = 4;
+    saveLeague(after);
+    reload();
+    roster();
+    expect(recall(rookie)).toBeEnabled();
+    fireEvent.click(recall(rookie));
+    expect(mlbActivePlayers(saved().league.teams[team])).toHaveLength(28);
+    expect(option(rookie)).toBeDisabled();
+  });
+
+  it('accepts an option before the last regular-season round and blocks it after the season closes', () => {
+    const rookie = draftRookie();
+    const league = saved().league;
+    league.teams[team].players = league.teams[team].players.filter(p => p.id !== 'extra-27');
+    league.round = MLB_ROUNDS;
+    const closed = structuredClone(league);
+    closed.champions.push({ season: league.season, team: 'ATL' });
+    expect(mlbMoveFarmPlayer(closed, team, rookie.id, 'option')).toBe(false);
+    expect(own(closed, rookie.id).farmAssignment).toBeUndefined();
+
+    expect(mlbMoveFarmPlayer(league, team, rookie.id, 'option')).toBe(true);
+    expect(mlbActivePlayers(league.teams[team]).some(p => p.id === rookie.id)).toBe(false);
+    expect(mlbFarmChoice(league, team, own(league, rookie.id))?.reason).toBe('Recall next season, or sooner for an injured player in his role.');
+    expect(mlbMoveFarmPlayer(league, team, rookie.id, 'recall')).toBe(false);
+  });
+
   it.each([['OF', 3], ['SP', 4]] as const)('%s regular recall waits until Round %i and carries the option through rollover', (pos, ready) => {
     const rookie = draftRookie(pos);
     fireEvent.click(option(rookie));

@@ -32,7 +32,7 @@ function NbaFrontOfficePage() {
           <GameSeoContent
           pageHasOwnH1
             title="NBA Front Office: the GM Sim"
-            description="Take over an NBA franchise from a curated roster snapshot. New games use original 2024-25 and 2025-26 regular-season rating estimates with limited defensive and role evidence; ages, potential and contracts are simulated. Manage the cap, waive and sign, trade, survive the play-in for seeds 7 to 10, then draft and develop across saved seasons."
+            description="Take over an NBA franchise from a curated roster snapshot. New games use verified opening-day ages where marked and original rating estimates from two regular seasons. Potential and contracts are simulated. Manage the cap, waive and sign, trade, survive the play-in for seeds 7 to 10, then draft and develop across saved seasons."
             howToPlay={[
               'Pick a franchise from the curated roster snapshot. New opening ratings use retained regular-season inputs; e marks limited evidence, and unmatched players use an explicit game prior. Existing saves keep their ratings.',
               'Work the roster: waive contracts, sign free agents, swing trades with pick sweeteners.',

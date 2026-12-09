@@ -144,7 +144,7 @@ function ClubChooser({ year, onYear, onStart, disabled, loading, loadFailed }: {
             <span className="block font-semibold">{year === 2026 ? '2026 opening matchday names' : 'Perth Bears confirmed signings'}</span>
             <span className="block text-muted-foreground">{year === 2026
               ? 'Start each club with 19 verified names and opening ages, plus 11 generated players. Ratings, wages and contracts are simulated. Halves who won their position at the 2024 or 2025 Dally M Awards start at least as high as the top quarter of club strength ratings.'
-              : 'Start as Perth with 27 confirmed signings and three generated players. Ages, ratings, contracts and the draw are simulated. Other clubs use generated squads.'}</span>
+              : 'Start as Perth with 27 confirmed signings and three generated players. Nick Meaney, Corey Horsburgh and Toby Sexton have verified opening ages and contract end years. Other ages and terms, all ratings and wages, and the draw are simulated. Other clubs use generated squads.'}</span>
           </span>
         </label>
         <label className="mt-3 flex min-h-11 items-start gap-2 rounded-lg border border-border bg-background p-2 text-sm">
@@ -3166,7 +3166,7 @@ function NrlManagerScreen({ entry, showSlots, rules }: {
               </div>
             ) : <p className="mt-1 text-sm text-muted-foreground">{season ? `${nrlClubName(season.year, season.clubId)} · ${season.year} season${retired ? ' · Retired' : ''}` : 'Take charge of a rugby league club across seasons.'}</p>}
             {career?.openingRoster === 'matchday-2026' && <p className="mt-1 text-xs text-muted-foreground">2026 opening matchday snapshot. Ratings, contracts, wages and later squads are simulated.</p>}
-            {career?.openingRoster === 'perth-signings-2027' && <p className="mt-1 text-xs text-muted-foreground">2027 Perth Bears signings snapshot. The lineup, ages, ratings, contracts and later squads are simulated.</p>}
+            {career?.openingRoster === 'perth-signings-2027' && <p className="mt-1 text-xs text-muted-foreground">2027 Perth Bears signings snapshot. The lineup, ratings, wages and later squads are simulated. Ages and contracts follow your save.</p>}
             {!showSlots && !cupOpen && <div className="mt-1 flex flex-wrap gap-x-2">
               <Button type="button" size="lg" variant="ghost" className="px-2" onClick={openSlots}>Career saves</Button>
               <Button ref={cupLaunch} type="button" size="lg" variant="ghost" className="max-w-full whitespace-normal px-2" onClick={() => openWorldCup('standalone')}
@@ -3175,7 +3175,7 @@ function NrlManagerScreen({ entry, showSlots, rules }: {
           </div>
           <RulesGate title="How to play NRL Team Manager" floatingTrigger={false} className="min-h-11 min-w-11" state={rules}>
             <ul className="list-disc space-y-2 pl-5">
-              <li>Choose 2026 or 2027, then pick a club. You can use opening matchday names in 2026 or confirmed Perth Bears signings when starting with Perth in 2027. Ratings, contracts, fixtures and results are simulated.</li>
+              <li>Choose 2026 or 2027, then pick a club. You can use opening matchday names in 2026 or confirmed Perth Bears signings when starting with Perth in 2027. New Perth signings saves use verified opening ages and contract end years for three players. Ratings, wages, fixtures and results are simulated.</li>
               <li>Name 13 starters and six reserves in Squad. Quick sim can use up to four of the reserves. Before a game, choose a tactic and train or recover.</li>
               <li>Goal-kicking drills add eight percentage points to your conversion chance for one match. They carry the same fitness cost and injury risk as Train.</li>
               <li>In Squad, use Swap starters when two available starters can cover each other’s position. The same players keep the kicking and captaincy duties.</li>
