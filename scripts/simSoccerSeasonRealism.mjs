@@ -3,6 +3,7 @@
  * through settlement, with a different deterministic seed for every season.
  *   node scripts/simSoccerSeasonRealism.mjs [--workers=2] [--seed=1729]
  *   node scripts/simSoccerSeasonRealism.mjs --seasons=100 --offset=100
+ *   node scripts/simSoccerSeasonRealism.mjs --legacy
  *   node scripts/simSoccerSeasonRealism.mjs --smoke [--seasons=4]
  *   node scripts/simSoccerSeasonRealism.mjs --smoke --control=missing-injuries
  * The smoke checks records and prints the metrics without applying the full
@@ -63,7 +64,7 @@ function sampleSeed(base, index) {
   return (base + Math.imul(index + 1, 0x9e3779b9)) >>> 0;
 }
 
-function runSeason(game, index, baseSeed, control) {
+function runSeason(game, index, baseSeed, control, legacy) {
   let seed = sampleSeed(baseSeed, index);
   Math.random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -75,10 +76,13 @@ function runSeason(game, index, baseSeed, control) {
   const league = game.REAL_LEAGUES.find(({ id }) => id === 'premier');
   assert.equal(league?.clubs.length, 20, 'current Premier League field');
   const club = league.clubs[index % league.clubs.length];
+  const scoring = legacy ? undefined : game.PREMIER_LEAGUE_SCORING_2026_V1;
   const start = game.startCareer(club, game.DEFAULT_ERA_ID, undefined, undefined, undefined, undefined, {
     championshipPlayoffs: true, bundesligaPlayoff: true, frenchPlayoffs: true, inSeasonRatings: true,
     worldRatingTiming: true, opening2026Loans: true, opening2026Transfers: true,
+    ...(scoring ? { premierLeagueScoring: scoring } : {}),
   });
+  assert.equal(start.premierLeagueScoring, scoring, 'opening career pins the requested scoring rules');
   let state = game.turnOnNoSack(game.beginLeagueCoachSeason(start));
   assert(state && state.realLeagueFixtures === game.REAL_PREMIER_FIXTURE_KEY, 'opening career must hold the published Premier League fixture list');
 
@@ -179,7 +183,7 @@ function runSeason(game, index, baseSeed, control) {
   const points = table.map(row => row.pts);
   const average = mean(points);
   return {
-    club, matches: fixtures.length, managedMatches: played.size, goals, draws, scoreless, fivePlus,
+    club, scoring: scoring ?? 'legacy', matches: fixtures.length, managedMatches: played.size, goals, draws, scoreless, fivePlus,
     pointsSd: Math.sqrt(mean(points.map(p => (p - average) ** 2))), pointsGap: points[0] - points.at(-1),
     goldenBoot: goldenBoot.status === 'confirmed' ? goldenBoot.winner[2] : null,
     recordedLeader: recordedLeader.n, namedGoals: rivalGoals.named + managedNamed,
@@ -189,12 +193,12 @@ function runSeason(game, index, baseSeed, control) {
 }
 
 async function sampleWorker() {
-  const { bundle, start, end, baseSeed, control } = workerData;
+  const { bundle, start, end, baseSeed, control, legacy } = workerData;
   globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
   const game = await import(pathToFileURL(bundle).href);
   for (let index = start; index < end; index += 1) {
     try {
-      parentPort.postMessage({ index, sample: runSeason(game, index, baseSeed, control) });
+      parentPort.postMessage({ index, sample: runSeason(game, index, baseSeed, control, legacy) });
     } catch (error) {
       throw new Error(`season ${index + 1}, seed ${sampleSeed(baseSeed, index)}: ${error.message}`, { cause: error });
     }
@@ -204,7 +208,7 @@ async function sampleWorker() {
 async function main() {
   const { values } = parseArgs({ options: {
     seasons: { type: 'string' }, workers: { type: 'string' }, seed: { type: 'string' },
-    offset: { type: 'string' }, smoke: { type: 'boolean' }, control: { type: 'string' },
+    offset: { type: 'string' }, smoke: { type: 'boolean' }, control: { type: 'string' }, legacy: { type: 'boolean' },
   } });
   const seasons = Number(values.seasons ?? (values.smoke ? 4 : 1000));
   const offset = Number(values.offset ?? 0);
@@ -238,7 +242,7 @@ async function main() {
     console.log(`Production engine bundled with current rosters and fixture list in ${seconds()}s.`);
     await Promise.all(Array.from({ length: workers }, (_, slot) => new Promise((resolve, reject) => {
       const thread = new Worker(new URL(import.meta.url), { workerData: {
-        bundle, start: offset + Math.floor(slot * seasons / workers), end: offset + Math.floor((slot + 1) * seasons / workers), baseSeed, control: values.control,
+        bundle, start: offset + Math.floor(slot * seasons / workers), end: offset + Math.floor((slot + 1) * seasons / workers), baseSeed, control: values.control, legacy: values.legacy,
       } });
       threads.push(thread);
       thread.on('message', ({ index, sample }) => {
@@ -274,8 +278,10 @@ async function main() {
     medianGoldenBootGoals: confirmed.length ? median(confirmed) : null,
     injuriesPer1000NominalMatchHours: sum('injuries') * 1000 / nominalMatchHours,
   };
+  const rules = new Set(samples.map(sample => sample.scoring));
+  assert.equal(rules.size, 1, 'sample uses one scoring ruleset');
   console.log(JSON.stringify({
-    seasons, offset, baseSeed, managedClubs: [...new Set(samples.map(sample => sample.club))], elapsedSeconds: seconds(),
+    seasons, offset, baseSeed, scoring: [...rules][0], managedClubs: [...new Set(samples.map(sample => sample.club))], elapsedSeconds: seconds(),
     league: { matches, goals: sum('goals'), draws: sum('draws'), scoreless: sum('scoreless'), fivePlus: sum('fivePlus'),
       namedGoals: sum('namedGoals'), rivalOwnGoals: sum('ownGoals'), rivalUnnamedGoals: sum('unnamedGoals'), managedResidual: sum('managedResidual'),
       pointsSdSum: sum('pointsSd'), pointsGapSum: sum('pointsGap'), confirmedGoldenBoots: confirmed.length,

@@ -3395,6 +3395,8 @@ export interface CareerState {
   restoredFromCheckpoint?: true;
   clubName: string;
   season: number;
+  /** The Premier League model sealed when this modern career first opened. */
+  premierLeagueScoring?: PremierLeagueScoring;
   /** Fresh Club Manager careers use the verified 2026-27 opening loan. */
   opening2026Loans?: true;
   inSeasonRatings?: true;
@@ -3886,6 +3888,7 @@ export type NextFixtureInfo =
  * halftime and picked back up.
  */
 export interface LiveMatch {
+  premierLeagueScoring?: PremierLeagueScoring;
   lateEqualizerPlan?: LateEqualizerPlan;
   lateEqualizerReceipt?: LateEqualizerReceipt;
   fitnessBenchPlan?: FitnessBenchPlan;
@@ -14128,13 +14131,14 @@ function syncWorld(state: CareerState, myPlayed: number): void {
   for (const lg of worldLeagueDefs(state)) {
     const w = state.world[lg.id];
     if (!w) continue;
+    const scoring = premierLeagueScoringOf(state, lg.id);
     const total = leagueRounds(lg.clubs.length);
     const target = Math.min(total, Math.round(total * frac));
     let guard = 0;
     while (w.round < target && guard < 200) {
       guard += 1;
       for (const [h, a] of careerRoundPairs(state, w.round, lg.clubs, lg.id)) {
-        const [hg, ag] = simAiMatch(state, h, a);
+        const [hg, ag] = simAiLeagueMatch(state, h, a, scoring);
         applyResult(w.table, h, a, hg, ag);
         notePair(state, lg.id, h, a, hg, ag);
         noteForm(state, h, a, hg, ag);
@@ -15565,7 +15569,7 @@ function worldUelField(state: CareerState, tables: { league: Pick<LeagueDef, 'id
  * stripped of worldComps anyway; this skips opening them, which cost a daily start a median of 55 ms a date on a
  * runner (simWorldEuro section 6). Opening draws nothing, so no deal moves either way.
  */
-export interface StartCareerOptions { noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true }
+export interface StartCareerOptions { noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring }
 /** The options both dailies start a career with. */
 export const DAILY_START: StartCareerOptions = { noWorldComps: true };
 /* The states a start was asked to open nothing on, read by openWorldUclOnStart (a set of objects, never saved). */
@@ -17961,6 +17965,23 @@ const MENT_MOD: Record<Mentality, { atk: number; def: number }> = {
   attacking: { atk: 0.42, def: 0.34 },
 };
 
+export const PREMIER_LEAGUE_SCORING_2026_V1 = 'premier-league-scoring-2026-v1';
+type PremierLeagueScoring = typeof PREMIER_LEAGUE_SCORING_2026_V1;
+
+function premierLeagueScoringOf(state: CareerState, leagueId: string): PremierLeagueScoring | undefined {
+  if (leagueId === 'premier' && state.eraId === DEFAULT_ERA_ID && !state.customClub
+    && state.premierLeagueScoring === PREMIER_LEAGUE_SCORING_2026_V1) return state.premierLeagueScoring;
+}
+
+function goalRates(sA: number, sB: number, boostA: number, boostB: number, leagueStrengthGap?: number): [number, number] {
+  const base = leagueStrengthGap === undefined ? 1.25 : 1.36;
+  // Raise the effect of the established club rating gap from .055 to .085.
+  // Selected XI, condition, difficulty and other match adjustments retain their weights.
+  const leagueEdge = (leagueStrengthGap ?? 0) * 0.03;
+  const edge = (sA - sB) * 0.055 + leagueEdge;
+  return [clamp(base + edge + boostA, 0.12, 4.2), clamp(base - edge + boostB, 0.12, 4.2)];
+}
+
 /* Round 1347 E2: `rand` is the stream the draw reads. Every existing call
    passes nothing and reads Math.random at call time (a default is evaluated
    then, so withSeed's swap in the dailies still holds); the watched
@@ -17978,9 +17999,8 @@ export function poisson(lambda: number, rand: () => number = Math.random): numbe
 }
 
 /** Score for A vs B given strengths + extra xG boosts for each side. */
-function simScore(sA: number, sB: number, boostA: number, boostB: number, scale = 1, rand: () => number = Math.random): [number, number] {
-  const lA = clamp(1.25 + (sA - sB) * 0.055 + boostA, 0.12, 4.2);
-  const lB = clamp(1.25 + (sB - sA) * 0.055 + boostB, 0.12, 4.2);
+function simScore(sA: number, sB: number, boostA: number, boostB: number, scale = 1, rand: () => number = Math.random, leagueStrengthGap?: number): [number, number] {
+  const [lA, lB] = goalRates(sA, sB, boostA, boostB, leagueStrengthGap);
   /* Round 670: `scale` is 1 for every ninety minutes that cannot go to extra
      time, ET_DEFLATOR for a decider, and that times 30/90 for its extra time. */
   return [poisson(lA * scale, rand), poisson(lB * scale, rand)];
@@ -18036,11 +18056,9 @@ function oppositionShape(oppGoals: number, myGoals: number): { atk: number; def:
 /** Round 157: the half's lambdas on their own, so the xG line on the report
  *  is read off the exact process the goals were drawn from. Same formula
  *  simHalf has always used, split out rather than duplicated. */
-function halfLambdas(sA: number, sB: number, boostA: number, boostB: number): [number, number] {
-  return [
-    clamp(1.25 + (sA - sB) * 0.055 + boostA, 0.12, 4.2) / 2,
-    clamp(1.25 + (sB - sA) * 0.055 + boostB, 0.12, 4.2) / 2,
-  ];
+function halfLambdas(sA: number, sB: number, boostA: number, boostB: number, leagueStrengthGap?: number): [number, number] {
+  const [a, b] = goalRates(sA, sB, boostA, boostB, leagueStrengthGap);
+  return [a / 2, b / 2];
 }
 
 function simHalf(sA: number, sB: number, boostA: number, boostB: number): [number, number] {
@@ -18051,6 +18069,13 @@ function simHalf(sA: number, sB: number, boostA: number, boostB: number): [numbe
 /** Quick AI-vs-AI league result (small home edge). */
 function simAiMatch(state: CareerState, home: string, away: string, scale = 1): [number, number] {
   return simScore(strengthOf(state, home), strengthOf(state, away), 0.2, -0.08, scale);
+}
+
+function simAiLeagueMatch(state: CareerState, home: string, away: string, scoring?: PremierLeagueScoring): [number, number] {
+  if (scoring !== PREMIER_LEAGUE_SCORING_2026_V1) return simAiMatch(state, home, away);
+  const homeStrength = strengthOf(state, home);
+  const awayStrength = strengthOf(state, away);
+  return simScore(homeStrength, awayStrength, 0.2, -0.08, 1, Math.random, homeStrength - awayStrength);
 }
 
 function advanceChampionshipPlayoffs(state: CareerState, round: number): void {
@@ -19693,7 +19718,14 @@ function positionEdge(xi: XiSlot[], mentality: Mentality, snapshot: PositionSnap
 /** The first half's lambdas, the kick off formula: the talk, the press, the shape, the venue. Round 1522 review:
  *  `instr` has no default, so a caller that forgets the instructions in force fails the type gate rather than
  *  playing balanced football while the log says otherwise. */
-function firstHalfLambdas(state: CareerState, fx: MyFixture, xi: XiSlot[], mentality: Mentality, instr: TeamInstructions, snapshot: PositionSnapshot | null, oppStyle?: AiStyleId): { lamMine: number; lamOpp: number; mine: number; oppS: number } {
+function leagueGapForMatch(state: CareerState, fx: MyFixture, scoring?: PremierLeagueScoring): number | undefined {
+  if (scoring === PREMIER_LEAGUE_SCORING_2026_V1 && fx.competition === 'league'
+    && premierLeagueScoringOf(state, careerLeagueOf(state).id)) {
+    return strengthOf(state, state.clubName) - strengthOf(state, fx.opponent);
+  }
+}
+
+function firstHalfLambdas(state: CareerState, fx: MyFixture, xi: XiSlot[], mentality: Mentality, instr: TeamInstructions, snapshot: PositionSnapshot | null, oppStyle?: AiStyleId, scoring?: PremierLeagueScoring): { lamMine: number; lamOpp: number; mine: number; oppS: number } {
   const talk = talkEdgeFor(state, xi, fx, state.teamTalk ?? null);
   const press = state.press;
   const mine = myMatchStrength(state, xi) + talk + (press?.nextSharpen ?? 0);
@@ -19706,9 +19738,10 @@ function firstHalfLambdas(state: CareerState, fx: MyFixture, xi: XiSlot[], menta
   /* Round 1522: and the instructions; on balanced they add exactly zero. */
   const tac = tacticEdge(state, fx, xi, instr, 1, oppStyle);
   const geometry = positionEdge(xi, mentality, snapshot);
+  const leagueGap = leagueGapForMatch(state, fx, scoring);
   const [lamMine, lamOpp] = geometry
-    ? halfLambdas(mine, oppS, ment.atk + homeAtk + duty.atk + (tac ? tac.atk : 0) + geometry.atk, ment.def + oppAtk + duty.def + (tac ? tac.def : 0) + geometry.conceded)
-    : halfLambdas(mine, oppS, ment.atk + homeAtk + duty.atk + (tac ? tac.atk : 0), ment.def + oppAtk + duty.def + (tac ? tac.def : 0));
+    ? halfLambdas(mine, oppS, ment.atk + homeAtk + duty.atk + (tac ? tac.atk : 0) + geometry.atk, ment.def + oppAtk + duty.def + (tac ? tac.def : 0) + geometry.conceded, leagueGap)
+    : halfLambdas(mine, oppS, ment.atk + homeAtk + duty.atk + (tac ? tac.atk : 0), ment.def + oppAtk + duty.def + (tac ? tac.def : 0), leagueGap);
   /* Round 670: a match that can go to extra time draws at the deflator. */
   const k = etScale(fx);
   return { lamMine: lamMine * k, lamOpp: lamOpp * k, mine, oppS };
@@ -19723,7 +19756,7 @@ function etScale(fx: MyFixture): number { return fx.extraTime ? ET_DEFLATOR : 1;
  * shape is whatever the manager sent them out in.
  */
 export function secondHalfLambdas(
-  state: CareerState, fx: MyFixture, live: Pick<LiveMatch, 'myGoals' | 'oppGoals' | 'talk' | 'mentality' | 'instrLog' | 'oppStyle' | 'positionRules' | 'formationIndex' | 'customShape'>, xi: XiSlot[], scoreMine: number, scoreOpp: number,
+  state: CareerState, fx: MyFixture, live: Pick<LiveMatch, 'myGoals' | 'oppGoals' | 'talk' | 'mentality' | 'instrLog' | 'oppStyle' | 'positionRules' | 'formationIndex' | 'customShape' | 'premierLeagueScoring'>, xi: XiSlot[], scoreMine: number, scoreOpp: number,
 ): { lamMine: number; lamOpp: number; mine: number; oppS: number } {
   const oppS = oppStrengthVsMe(state, fx.opponent);
   const homeAtk = fx.home === true ? 0.28 : fx.home === false ? -0.12 : 0.08;
@@ -19748,9 +19781,10 @@ export function secondHalfLambdas(
   /* Round 1522: the instructions in force now, half two's costs included; on balanced they add exactly zero. */
   const tac = tacticEdge(state, fx, xi, liveInstructions(live), 2, live.oppStyle);
   const geometry = positionEdge(xi, live.mentality, livePositionSnapshot(live));
+  const leagueGap = leagueGapForMatch(state, fx, live.premierLeagueScoring);
   const [lamMine, lamOpp] = geometry
-    ? halfLambdas(mine, oppS + fire, ment2.atk + homeAtk + opp2.def + duty.atk + (tac ? tac.atk : 0) + geometry.atk, ment2.def + oppAtk + opp2.atk + duty.def + (tac ? tac.def : 0) + geometry.conceded)
-    : halfLambdas(mine, oppS + fire, ment2.atk + homeAtk + opp2.def + duty.atk + (tac ? tac.atk : 0), ment2.def + oppAtk + opp2.atk + duty.def + (tac ? tac.def : 0));
+    ? halfLambdas(mine, oppS + fire, ment2.atk + homeAtk + opp2.def + duty.atk + (tac ? tac.atk : 0) + geometry.atk, ment2.def + oppAtk + opp2.atk + duty.def + (tac ? tac.def : 0) + geometry.conceded, leagueGap)
+    : halfLambdas(mine, oppS + fire, ment2.atk + homeAtk + opp2.def + duty.atk + (tac ? tac.atk : 0), ment2.def + oppAtk + opp2.atk + duty.def + (tac ? tac.def : 0), leagueGap);
   /* Round 670: the same deflator as the first half, and extra time's too. */
   const k = etScale(fx);
   return { lamMine: lamMine * k, lamOpp: lamOpp * k, mine, oppS };
@@ -20114,7 +20148,7 @@ function replanDefensiveCorners(state: CareerState, live: LiveMatch, minute: num
       live.oppGoals = live.h1Opp.length;
       const fx = fixtureFor(state,state.calendar[live.week])!;
       const pairs = livePairs(state,live);
-      const {mine,oppS} = firstHalfLambdas(state,fx,pairs,live.mentality,liveInstructions(live),livePositionSnapshot(live),live.oppStyle);
+      const {mine,oppS} = firstHalfLambdas(state,fx,pairs,live.mentality,liveInstructions(live),livePositionSnapshot(live),live.oppStyle,live.premierLeagueScoring);
       live.read = halftimeRead(state,men(pairs),live.myGoals,live.oppGoals,mine,oppS);
     }
   } else {
@@ -20835,7 +20869,7 @@ function ensureFirstHalf(state: CareerState, entry: CalendarEntry, live: LiveMat
   const started = men(startedSlots);
   const dutyOf = dutyLookup(startedSlots);
   if (live.lamMine === undefined || live.lamOpp === undefined) {
-    const { lamMine, lamOpp } = firstHalfLambdas(state, fx, startedSlots, live.mentality, liveInstructions(live), live.positionRules === 1 ? live.kickoffShape ?? null : null, live.oppStyle);
+    const { lamMine, lamOpp } = firstHalfLambdas(state, fx, startedSlots, live.mentality, liveInstructions(live), live.positionRules === 1 ? live.kickoffShape ?? null : null, live.oppStyle, live.premierLeagueScoring);
     if (live.lamMine === undefined) live.lamMine = lamMine;
     if (live.lamOpp === undefined) live.lamOpp = lamOpp;
   }
@@ -20890,7 +20924,7 @@ function recutFirstHalf(state: CareerState, entry: CalendarEntry, live: LiveMatc
   live.h1Injuries = keepUpTo(live.h1Injuries, minute);
   const off = offPitchIds(live);
   const xi = livePairs(state, live).filter(x => !off.has(x.p.id));
-  const { lamMine, lamOpp, mine, oppS } = firstHalfLambdas(state, fx, xi, live.mentality, liveInstructions(live), livePositionSnapshot(live), live.oppStyle);
+  const { lamMine, lamOpp, mine, oppS } = firstHalfLambdas(state, fx, xi, live.mentality, liveInstructions(live), livePositionSnapshot(live), live.oppStyle, live.premierLeagueScoring);
   const share = (45 - minute) / 45;
   live.h1Segs = recutSegments(live.h1Segs, { from: 0, to: 45, lamMine: live.lamMine ?? lamMine, lamOpp: live.lamOpp ?? lamOpp }, minute, 45, lamMine, lamOpp);
   ({ lamMine: live.lamMine, lamOpp: live.lamOpp } = effectiveLambdas(live.h1Segs));
@@ -20979,7 +21013,7 @@ function recutBoard(state: CareerState, entry: CalendarEntry, live: LiveMatch, p
   }
   const off = offPitchIds(live);
   const xi = livePairs(state, live).filter(x => !off.has(x.p.id));
-  const first = period === 'h1' ? firstHalfLambdas(state, fx, xi, live.mentality, liveInstructions(live), livePositionSnapshot(live), live.oppStyle) : null;
+  const first = period === 'h1' ? firstHalfLambdas(state, fx, xi, live.mentality, liveInstructions(live), livePositionSnapshot(live), live.oppStyle, live.premierLeagueScoring) : null;
   const { lamMine, lamOpp } = first
     ?? secondHalfLambdas(state, fx, live, xi, live.myGoals + (live.h2My ?? []).length, live.oppGoals + (live.h2Opp ?? []).length);
   /* A minute of the board counts `weight` times an ordinary one (see BOARD). */
@@ -22235,6 +22269,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
     ensureScorerRace(state);
     // Round 462: every result of the round goes into the pair ledger too.
     const myLeagueId = careerLeagueOf(state).id;
+    const scoring = live.premierLeagueScoring === premierLeagueScoringOf(state, myLeagueId) ? live.premierLeagueScoring : undefined;
     for (const [h, a] of pairs) {
       if (h === state.clubName || a === state.clubName) {
         const hg = fx.home ? myGoals : oppGoals;
@@ -22244,7 +22279,7 @@ function playMyMatch(state: CareerState, entry: CalendarEntry, live: LiveMatch):
         noteBookMine(state, myLeagueId, entry.round, fx, live, xi, myGoals, oppGoals, oppScorers);
         /* My own form entry is written once, below, for every competition. */
       } else {
-        const [hg, ag] = simAiMatch(state, h, a);
+        const [hg, ag] = simAiLeagueMatch(state, h, a, scoring);
         applyLeagueResult(state, h, a, hg, ag);
         notePair(state, myLeagueId, h, a, hg, ag);
         noteForm(state, h, a, hg, ag);
@@ -23921,6 +23956,10 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
     saveVersion: SAVE_VERSION,
     clubName: club.name,
     season: 1,
+    ...(era.id === DEFAULT_ERA_ID && !custom && !worldEdit && !opts?.noWorldComps
+      && (world ? world.rosterCareer?.premierLeagueScoring === PREMIER_LEAGUE_SCORING_2026_V1
+        : league.id === 'premier' && opts?.premierLeagueScoring === PREMIER_LEAGUE_SCORING_2026_V1)
+      ? { premierLeagueScoring: PREMIER_LEAGUE_SCORING_2026_V1 } : {}),
     ...(opening2026Loans ? { opening2026Loans: true } : {}),
     ...(openingRoster?.worldRoster ? { worldRoster: openingRoster.worldRoster } : {}),
     ...(!historic && (world?.rosterCareer?.asianSquadLeague || isAsianSquadLeague(league.id))
@@ -24270,9 +24309,10 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
         const pairs = careerRoundPairs(state, entry.round);
         ensureScorerRace(state);
         const myLeagueId = careerLeagueOf(state).id;
+        const scoring = premierLeagueScoringOf(state, myLeagueId);
         for (const [h, a] of pairs) {
           if (h === state.clubName || a === state.clubName) continue;
-          const [hg, ag] = simAiMatch(state, h, a);
+          const [hg, ag] = simAiLeagueMatch(state, h, a, scoring);
           applyLeagueResult(state, h, a, hg, ag);
           notePair(state, myLeagueId, h, a, hg, ag);
           noteForm(state, h, a, hg, ag);
@@ -24422,7 +24462,8 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
      Round 157: keep the half's lambdas on the live match, so the full time
      xG line is read off the exact process that produced these goals. */
   const oppStyle = careerMatch ? generatedOpponentStyle(state, fx.opponent) : undefined;
-  const { lamMine, lamOpp, mine, oppS } = firstHalfLambdas(state, fx, xi, state.mentality, instructionsOf(state), positionSnapshot, oppStyle);
+  const scoring = careerMatch && entry.type === 'league' ? premierLeagueScoringOf(state, careerLeagueOf(state).id) : undefined;
+  const { lamMine, lamOpp, mine, oppS } = firstHalfLambdas(state, fx, xi, state.mentality, instructionsOf(state), positionSnapshot, oppStyle, scoring);
   const ids = xi.map(x => x.p.id);
   const agreementKickoff = entry.type === 'league' && state.playingTimeAgreements ? playingTimeAgreementKickoff(state, ids) : [];
   /* Round 504: the other eleven, picked before anyone scores, so their
@@ -24433,6 +24474,7 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
      their teamsheet against me. */
   const squad = pickOppSquad(oppRosterFor(state, fx.opponent), careerMatch ? { style: oppStyle } : undefined);
   const live: LiveMatch = {
+    ...(scoring ? { premierLeagueScoring: scoring } : {}),
     ...(agreementKickoff.length ? { playingTimeAgreementKickoff: agreementKickoff } : {}),
     ...(defensive ? {defensiveCorner: { ...defensive }, defensiveCornerUsed: true as const} : {}),
     /* Round 1218: and only where the competition uses reviews in real life (scripts/data/cmVarCompetitions.json). */

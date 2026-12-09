@@ -62,6 +62,7 @@ jobs:
             assert.equal(report.offset, offset);
             assert.equal(report.seasons, 100);
             assert.equal(report.baseSeed, 1729);
+            assert.equal(report.scoring, 'premier-league-scoring-2026-v1');
             return report;
           });
           const sum = read => reports.reduce((total, report) => total + read(report), 0);
