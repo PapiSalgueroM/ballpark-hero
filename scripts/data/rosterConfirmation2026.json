@@ -1,7 +1,7 @@
 {
  "measuredOn": "2026-09-11",
  "rule": "A baked Club Manager player whose newest row in public.player_market_values_dedup is year 2025, with no year-2026 row at any club the game models and none anywhere else either. The bake falls back to the 2025 row for these, which carries the 2025 CLUB, so the player ships at last season's club with nothing saying so.",
- "population": 564,
+ "population": 565,
  "populationRound876": "Round 876 mapped the table's 1.FC Nuremberg spelling to Nürnberg and re-baked from the 2026-10-02 dump. Three Nürnberg players came in on a 2025 row with no 2026 row anywhere (Berkay Yilmaz, Oliver Villadsen, Tim Janisch), so they joined the population and wait in pending like the rest. No other new fallback row appeared that an overlay row does not already source. Then Brazil's Serie A was mapped (twenty table spellings) and the bake re-run from the same dump. Twenty players at those clubs came in on a 2025 row with no 2026 row anywhere (Luiz Araújo, Gustavo Gómez, Weverton, Lima, Júnior Alonso, Everson, Zé Rafael, Lucas Ronier, Juninho Capixaba, Ignacio Laquintana, Matheus Martins, Nathan Fernandes, Matheus Nascimento, Rafael Lobato, Memphis Depay, Talles Magno, Pedro Raul, Jean Meneses, Alexander Aravena, Gustavo Prado), so they joined the population. The same day a review found two of them false, and all twenty were then checked on the web (adjudicatorWeb2026_10_02): nineteen settled, Pedro Raul still pending. Two rows that sat in removedClubNotModelled because the World Cup table put them at Vasco da Gama and Palmeiras (Andrés Gómez, Ramón Sosa) moved to movedTo on that same evidence, since both clubs are modelled now.",
  "populationRound883": "Round 883 mapped Liga MX (seventeen table spellings, Atlante having none) and re-baked from the 2026-10-02 dump. Twenty nine players at those clubs came in on a 2025 row (Esteban Andrada, Nathan Silva, Robert Ergas, Alejandro Mayorga, Dagoberto Espinoza, Pablo Bennevendo, Sebastián Santos, Pablo Monroy, Gustavo Ferrareis, Diego Valdés, Piero Quispe, Mateo Klimowicz, Lorenzo Faravelli, Luka Romero, Jairo Torres, Diego Valoyes, Hugo Camberos, Oussama Idrissi, Ronaldo Nájera, Amaury Morales, Josué Colmán, Yairo Moreno, Fernando González, Fernando Beltrán, Richard Sánchez, Érick Gutiérrez, Andrés Montaño, Emiliano Gómez, Franco Fagúndez), so they joined the population. All twenty nine were then checked on the web the same day (adjudicatorWeb2026_10_02_ligamx) and none is left pending. Nine of them do have a 2026 row, but at a club the bake does not map: four at their own club's U21 side (Dagoberto Espinoza, Pablo Bennevendo, Sebastián Santos, Pablo Monroy) and five elsewhere (Diego Valdés at Vélez Sarsfield, Mateo Klimowicz at Cerro Porteño, Diego Valoyes at Talleres, Yairo Moreno at Independiente Medellín, Fernando González at Dorados de Sinaloa), so the bake falls back to their 2025 club just the same, and they are counted here with the rest rather than trusted.",
  "populationRound883Namesakes": "The Round 883 review found the bake keyed players by name alone, so a newer row of one man deleted an older row of a different man with the same name. The bake now keeps them apart (an age move of -1 to 3 and the same position group, or they are two men), which restored six 2025 rows that had been silently dropped: Paulinho (Palmeiras), Jose Luis Rodriguez (FC Juarez), Alan Franco (Sao Paulo), Matheus Pereira (Santa Clara), Dudu (Cruzeiro) and Allan (Palmeiras). All six were read on the web on 2026-10-02: two confirmed, four moved to the modelled club they play for. Each row names the club of the other man in namesakeAt.",
@@ -8570,6 +8570,47 @@
   }
  ],
  "removedClubNotModelled": [
+  {
+   "name": "Valentín Serrano",
+   "from": "Arsenal",
+   "realClub": "Acassuso",
+   "misclassifiedSourceRows": [
+    {"id": 121827, "club": "Arsenal FC"},
+    {"id": 125364, "club": "Arsenal FC"}
+   ],
+   "adjudicatedOn": "2026-12-09",
+   "note": "Argentina-born player (2004-02-23), not registered for Arsenal of England. The committed namesake evidence records the source club as Arsenal FC for rows 121827 (2026) and 125364 (2025), both Arsenal de Sarandí. Multiple sources place him at Acassuso by 2026-08-01. Loan and transfer terms differ across sources.",
+   "sources": [
+    {
+     "family": "A",
+     "url": "https://www.arsenalfc.com.ar/index.php/el-club/novedades/76-deportes?start=5",
+     "publisher": "Arsenal de Sarandí",
+     "readOn": "2026-12-09",
+     "says": "Valentín Serrano, 2/23/2004, 25 de Mayo, left back."
+    },
+    {
+     "family": "A",
+     "url": "https://www.premierleague.com/en/news/4706139",
+     "publisher": "Premier League",
+     "readOn": "2026-12-09",
+     "says": "Absent from Arsenal’s 2026-27 senior and Under-21 registration lists."
+    },
+    {
+     "family": "B",
+     "url": "https://www.soloascenso.com.ar/perfil/valentin-serrano/28928",
+     "publisher": "Solo Ascenso",
+     "readOn": "2026-12-09",
+     "says": "Acassuso and DOB 23.02.2004. Listed in Acassuso’s match against Colón on 1 August 2026."
+    },
+    {
+     "family": "B",
+     "url": "https://www.sofascore.com/football/player/valentin-serrano/1613988",
+     "publisher": "Sofascore",
+     "readOn": "2026-12-09",
+     "says": "Acassuso and DOB 23 February 2004. Transfer history shows Arsenal de Sarandí before Acassuso."
+    }
+   ]
+  },
   {
    "name": "Conor Chaplin",
    "from": "Ipswich Town",

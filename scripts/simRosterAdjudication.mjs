@@ -82,6 +82,8 @@
  *                              shipped before its review. Section 12.
  *   ROSTER_ADJ_CONTROL=johnsen   Dennis Johnsen out of Palermo and back in the
  *                              Cremonese block. Section 13.
+ *   ROSTER_ADJ_CONTROL=arsenal-club  Foreign Arsenal namesake restored to the London club. Section 14.
+ *   ROSTER_ADJ_CONTROL=arsenal-age   David Raya restored to the age fallback. Section 14.
  * A control refuses to run unless every block and row it touches appears exactly
  * once, and unless the edit really changes the source.
  *
@@ -102,6 +104,11 @@ const begin = (id, title) => { section = id; console.log(title); };
 /* Each control puts back rows exactly as they shipped before the round that
    fixed them, and names the section that must catch it. */
 const CONTROLS = {
+  'arsenal-club': { expect: '14', what: 'Valentín Serrano put back in the English Arsenal block',
+    add: [['Arsenal', `    { n: 'Valentín Serrano', p: 'LM', a: 20, v: 0.8, r: 64 },`]] },
+  'arsenal-age': { expect: '14', what: 'David Raya put back at his fallback age of 31',
+    remove: [['Arsenal', 'David Raya']],
+    add: [['Arsenal', `    { n: 'David Raya', p: 'GK', a: 31, v: 28.5, r: 84 },`]] },
   stale: { expect: '1', what: 'Joao Felix put back in the Chelsea block',
     add: [['Chelsea', `    { n: 'João Félix', p: 'CF', a: 26, v: 19.2, r: 82 },`]] },
   enciso: { expect: '9', what: 'Julio Enciso taken out of Ipswich Town and put back in the Strasbourg block',
@@ -384,6 +391,25 @@ before = failures;
   if (at.length !== 1 || at[0] !== 'Palermo') fail(`Dennis Johnsen should be at Palermo alone, who signed him permanently from Cremonese on 2026-02-02, and is at ${at.join(', ') || 'no club'}`);
 }
 if (failures === before) console.log('   at Palermo, not Cremonese');
+
+begin('14', '14) Arsenal keeps the verified ages and excludes the Arsenal de Sarandí namesake');
+before = failures;
+{
+  const name = 'Valentín Serrano';
+  const at = clubsOf(name);
+  const adjudicated = L.removedClubNotModelled.some(row => row.name === name && row.from === 'Arsenal' && row.realClub === 'Acassuso');
+  if (!adjudicated) fail('The 2026 bake must withhold Valentín Serrano through the roster ledger');
+  if (at.length) fail(`Valentín Serrano should be in no Club Manager squad, but is in ${at.join(', ')}`);
+  const ages = new Map(ROSTERS.Arsenal.map(row => [row.n, row.a]));
+  for (const [player, age] of [
+    ['Ezri Konsa', 28], ['David Raya', 30], ['Myles Lewis-Skelly', 19],
+    ['Ben White', 28], ['Max Dowman', 16], ['Kepa Arrizabalaga', 31],
+  ]) {
+    const actual = ages.get(player);
+    if (actual !== age) fail(`${player}: expected age ${age} on 2026-08-01, got ${actual ?? 'absent'}`);
+  }
+}
+if (failures === before) console.log('   six exact ages and the foreign-club exclusion agree with the audit');
 
 /* ------------------------------------------------------------------ */
 if (CONTROL) {

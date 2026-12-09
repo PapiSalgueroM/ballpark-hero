@@ -71,18 +71,40 @@ export function agedSquads(text, basis) {
   return got;
 }
 
-/** The curve 1 file again from a curve 2 one: no stamp, and every man at the age the curve 1 view holds for him
- *  (src/data/clubManagerCurve1View.ts, read as text: club -> [names digest, ages two digits a man]). */
+/** Restore frozen curve 1 ages for clubs whose roster still matches the view.
+ *  Clubs changed since the cut keep their current ages, as buildViewWorld does. */
 export function unflippedSquads(text, viewText) {
   const lf = text.replaceAll('\r\n', '\n');
+  const namesByClub = new Map();
+  let names = [];
+  for (const line of lf.split('\n')) {
+    const club = CLUB_LINE.exec(line);
+    if (club) {
+      names = [];
+      namesByClub.set(clubOf(club[1]), names);
+      continue;
+    }
+    const row = ROW_LINE.exec(line);
+    if (row) names.push(clubOf(row[2]));
+  }
+
   const view = new Map();
-  for (const m of viewText.replaceAll('\r\n', '\n').matchAll(/^  '(.*)': \['([0-9a-f]{8})', '(\d*)'\],$/gm)) view.set(clubOf(m[1]), m[3]);
-  const got = reage(lf.replace(`${META_OPEN}${STAMP}`, META_OPEN), (club, i, name) => {
+  for (const [, rawClub, expectedDigest, ages] of viewText.replaceAll('\r\n', '\n').matchAll(/^  '(.*)': \['([0-9a-f]{8})', '(\d*)'\],$/gm)) {
+    const club = clubOf(rawClub);
+    const roster = namesByClub.get(club);
+    if (!roster || ages.length !== roster.length * 2) continue;
+    const joinedNames = roster.join('|');
+    let hash = 2166136261;
+    for (let i = 0; i < joinedNames.length; i++) {
+      hash = Math.imul(hash ^ joinedNames.charCodeAt(i), 16777619) >>> 0;
+    }
+    if (hash.toString(16).padStart(8, '0') === expectedDigest) view.set(club, ages);
+  }
+
+  return reage(lf.replace(`${META_OPEN}${STAMP}`, META_OPEN), (club, i, _name, _rating, age) => {
     const ages = view.get(club);
-    if (!ages || ages.length < 2 * (i + 1)) throw new Error(`cmSquadAges: the curve 1 view has no age for ${name}, man ${i + 1} of ${club}`);
-    return Number(ages.slice(2 * i, 2 * i + 2));
+    return ages ? Number(ages.slice(2 * i, 2 * i + 2)) : age;
   });
-  return got;
 }
 
 /** A generated league's file (A-League, Russia) with its curve 2 stamp taken off, for a curve 1 arm. */

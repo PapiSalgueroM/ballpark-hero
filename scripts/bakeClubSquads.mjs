@@ -143,6 +143,11 @@ function ratingOf(usd) {
 }
 
 const wanted = new Set(Object.values(CLUB_MAP));
+const adjudication = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/data/rosterConfirmation2026.json'), 'utf8'));
+// These input rows use an ambiguous club alias. Match their IDs and the
+// original club field so a corrected source record can use its own club.
+const misclassifiedClubs = new Map(adjudication.removedClubNotModelled.flatMap(row =>
+  (row.misclassifiedSourceRows ?? []).map(({ id, club }) => [id, club])));
 
 async function fetchYear(year) {
   const rows = [];
@@ -150,7 +155,7 @@ async function fetchYear(year) {
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
       .from('player_market_values_dedup')
-      .select('player_name, position, club, market_value_usd')
+      .select('id, player_name, position, club, market_value_usd')
       .eq('year', year)
       .gt('market_value_usd', 0)
       .order('market_value_usd', { ascending: false })
@@ -173,7 +178,7 @@ for (let year = FIRST_YEAR; year <= LAST_YEAR; year++) {
   for (const r of rows) {
     /* EXACT match against the mapped name, never a contains or a startsWith:
        that is what keeps Rangers FC and Queens Park Rangers apart. */
-    if (!wanted.has(r.club)) continue;
+    if (!wanted.has(r.club) || misclassifiedClubs.get(r.id) === r.club) continue;
     const pos = POS_MAP[r.position];
     if (!pos || !r.player_name) continue;
     if (!byClub.has(r.club)) byClub.set(r.club, []);
