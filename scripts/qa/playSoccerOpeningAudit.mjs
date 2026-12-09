@@ -124,7 +124,7 @@ try {
         await waitFor(bench);
         assert(await bench.locator('[data-squad-man]').count()>0, 'The saved squad bench was empty');
         assert(!/Valent[ií]n Serrano/i.test(await bench.innerText()), 'the wrong club leaked to Soccer Career');
-        await tap(bench.getByRole('button',{name:/back/i}).first());
+        await athlete.keyboard.press('Escape');
         await tap(athlete.locator('[data-squad-open="eleven"]'));
         const xi=athlete.locator('[data-squad-screen="eleven"]');
         await waitFor(xi);
