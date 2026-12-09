@@ -1,4 +1,5 @@
 import { NHL_FO_ROSTERS } from '@/data/nhlFoPlayers';
+import type { NhlOpeningContract } from '@/data/nhlOpeningContracts';
 import type { NhlOpeningRating, NhlOpeningRatingEvidence } from '@/data/nhlOpeningRatings';
 /* Round 211: no two men in one league share a name. */
 import { leagueNames, uniqueName } from './foNames';
@@ -16,8 +17,8 @@ import { type CutLedger, cutPlayer, payrollWithDeadCap, rollDeadCap, rosterFullR
  * MLB GM engines, built over the existing curated roster snapshot (see
  * src/data/nhlFoPlayers.ts). New careers can apply original simulation
  * estimates from a versioned 2024-25 and 2025-26 regular-season model.
- * Defensive and goalie proxies remain partial. Every salary, contract
- * and transaction the engine produces is explicitly fictional.
+ * Defensive and goalie proxies remain partial. The classic board may
+ * seed verified terms. Payroll and future transactions are simulated.
  *
  * Season model: 20 rounds of 4 games (80 games a club, booked by foSchedule since Round 851) with real NHL points
  * (2 for a win, 1 for an overtime loss; about a quarter of losses go to OT).
@@ -60,6 +61,8 @@ export interface NhlGmPlayer {
   pot: number;
   /** Original simulation estimate, retained as this player develops or moves. */
   openingRatingEvidence?: NhlOpeningRatingEvidence;
+  /** Announced deal at the start of this career. Only its term seeds the simulation. */
+  openingContract?: NhlOpeningContract;
 }
 
 /** Selected ratings for this simulation, not full NHL lines or ice time. */

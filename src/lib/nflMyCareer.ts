@@ -58,7 +58,7 @@ import { careerRecoveryRisk } from './usCareerRecovery';
 import { hallCalibrationOf, legacyRead, type HallCalibration, type LegacyRead, type LegacyWeights } from './careerHallOfFame';
 import { moraleForm } from './careerForm';
 import { stageUsSeasonRating, type UsSeasonRating } from './usInSeasonRating';
-import { NFL_INSIDE_CATCH_GAIN, NFL_INSIDE_TD_COST, NFL_WR_REC_CAP, nflInsideRoutesAvailable, type ProgrammePreparation } from './usCareerProgramme';
+import { NFL_INSIDE_CATCH_GAIN, NFL_INSIDE_TD_COST, NFL_WR_REC_CAP, nflInsideRoutesAvailable, nflLongRangeKicksAvailable, type ProgrammePreparation } from './usCareerProgramme';
 
 export type CareerPos = 'QB' | 'RB' | 'WR' | 'TE' | 'LB' | 'CB' | 'EDGE' | 'K';
 
@@ -208,6 +208,13 @@ export const POS_CLIFF_AGE: Record<CareerPos, number> = {
   QB: 34, RB: 28, WR: 31, TE: 32, LB: 31, CB: 30, EDGE: 32, K: 39,
 };
 
+export interface NflLongRangeKicks {
+  attempts: number;
+  made: number;
+  replacedMakes: number;
+  longestMade?: number;
+}
+
 export interface SeasonLine {
   seasonRating?: UsSeasonRating;
   year: number;
@@ -228,6 +235,7 @@ export interface SeasonLine {
   thirdDownRush?: { calls: number; sacks: number };
   // Round 56 kicker
   fgMade?: number; fgAtt?: number; longFg?: number;
+  longRangeKicks?: NflLongRangeKicks;
   /** The team's playoff game count and the player's postseason stats for display. */
   poGames?: number; poLine?: string;
   poStats?: Partial<Record<'passYds' | 'passTd' | 'ints' | 'rushYds' | 'rushTd' | 'rec' | 'recYds' |
@@ -622,6 +630,15 @@ export function simSeason(
       ? `Third-down rush: ${countOf(rush.sacks, 'extra sack', 'extra sacks')} on ${countOf(rush.calls, 'rush', 'rushes')}. Teammates took ${countOf(rush.calls - rush.sacks, 'tackle', 'tackles')} you would usually make.`
       : 'Third-down rush went unused. Your line had no room for another full sack or run stop.');
   }
+  if (programme?.plan.sport === 'nfl' && programme.plan.tactics === 'long-range-kicks' && nflLongRangeKicksAvailable(c)) {
+    const kickRng = keyedRng(JSON.stringify(['long-range kicks', c.name, c.team, c.year]));
+    const kicks = applyNflLongRangeKicks(line, form, kickRng);
+    if (kicks) {
+      line.longRangeKicks = kicks;
+      const longest = kicks.longestMade === undefined ? '' : ` Longest make on the plan was ${kicks.longestMade} yards.`;
+      notes.push(`Long-range kicks: ${kicks.made} of ${kicks.attempts} from 50 yards or more.${longest}`);
+    }
+  }
   if (c.pos === 'WR' && programme?.plan.sport === 'nfl' && programme.plan.tactics === 'inside') {
     const catches = line.rec ?? 0;
     const adjusted = Math.min(NFL_WR_REC_CAP, Math.round(catches * (1 + NFL_INSIDE_CATCH_GAIN / 100)));
@@ -847,6 +864,39 @@ export function applyNflThirdDownRush(line: Pick<SeasonLine, 'games' | 'sacks' |
   line.sacks = sacks + extraSacks;
   line.tackles = tackles - calls + extraSacks;
   return { calls, sacks: extraSacks };
+}
+
+function applyNflLongRangeKicks(line: Pick<SeasonLine, 'games' | 'fgAtt' | 'fgMade' | 'longFg'>, form: number, rng: () => number): NflLongRangeKicks | undefined {
+  const baselineMakes = line.fgMade ?? 0;
+  // Only the longest make has a known distance. Keep it and sample the remaining outcomes without replacement.
+  const heldLongest = baselineMakes > 0 ? 1 : 0;
+  let availableAttempts = (line.fgAtt ?? 0) - heldLongest;
+  let availableMakes = baselineMakes - heldLongest;
+  const attempts = Math.min(3, Math.ceil(line.games / 6), availableAttempts);
+  if (attempts <= 0) return undefined;
+
+  const kicks: NflLongRangeKicks = { attempts, made: 0, replacedMakes: 0 };
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    if (rng() < availableMakes / availableAttempts) {
+      kicks.replacedMakes++;
+      availableMakes--;
+    }
+    availableAttempts--;
+
+    const yards = 50 + Math.floor(rng() * 13);
+    const chance = Math.max(0.2, Math.min(0.9, 0.73 + (form - 75) * 0.008 - (yards - 50) * 0.03));
+    if (rng() < chance) {
+      kicks.made++;
+      kicks.longestMade = Math.max(kicks.longestMade ?? 0, yards);
+    }
+  }
+  line.fgMade = baselineMakes - kicks.replacedMakes + kicks.made;
+  if (kicks.longestMade !== undefined) {
+    line.longFg = Math.max(heldLongest ? line.longFg ?? 0 : 0, kicks.longestMade);
+  } else if (!heldLongest) {
+    delete line.longFg;
+  }
+  return kicks;
 }
 
 export function nflStatLineFor(x: NflLineInput, rng: () => number): NflStatLine {

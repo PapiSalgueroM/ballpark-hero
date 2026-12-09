@@ -8,6 +8,7 @@ import SaveMovedNotice from '@/components/SaveMovedNotice';
 import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
 import { holdPendingSave } from '@/lib/safeStorage';
 import { NHL_TEAMS, NHL_TEAM_MAP } from '@/data/conquestDataNhl';
+import { NHL_OPENING_CONTRACTS } from '@/data/nhlOpeningContracts';
 import {
   initNhlLeague, simNhlRound, nhlFoStandings, runNhlFoPlayoffs, nhlOffseason,
   nhlDraftClass, nhlProspectToPlayer, nhlStrength, nhlCapUsed, nhlCapRoom,
@@ -99,6 +100,12 @@ function openingEvidence(p: NhlGmPlayer) {
     && Number.isInteger(e.openingOvr) && e.openingOvr >= 0 && e.openingOvr <= 99 && typeof e.partial === 'boolean'
     && (e.basis === basis || e.basis === 'unmeasured-prior')
     && (e.basis === 'offensive-production' || e.partial) ? e : null;
+}
+function openingDeal(p: NhlGmPlayer) {
+  const key = p.openingRatingEvidence?.originKey;
+  const known = typeof key === 'string' && key.split('|')[1] === p.name ? NHL_OPENING_CONTRACTS[key] : undefined;
+  const saved = p.openingContract;
+  return known && saved?.endSeason === known.endSeason && saved.capHit === known.capHit ? known : undefined;
 }
 function ratingNote(p: NhlGmPlayer) {
   if (!p.openingRatingEvidence) return null;
@@ -573,6 +580,14 @@ export default function NhlFrontOfficeBoard() {
     careerKit.arrived(k);
     const { hostNewSeat, hostSeatTeams, leagueTiers, nhlDeskHost } = k;
     const lg = initNhlLeague(Math.random, NHL_OPENING_RATINGS);
+    for (const team of Object.values(lg.teams)) for (const player of team.players) {
+      const key = player.openingRatingEvidence?.originKey;
+      const deal = key ? NHL_OPENING_CONTRACTS[key] : undefined;
+      if (deal) {
+        player.years = deal.endSeason - lg.season + 1;
+        player.openingContract = { ...deal };
+      }
+    }
     lg.inSeasonRatings = true;
     setSaveError(false);
     const m = mandateFor(lg, abbr, false);
@@ -1638,7 +1653,8 @@ export default function NhlFrontOfficeBoard() {
           </p>
           <p className="mb-2 text-center text-[10px] text-muted-foreground">{capNote()}</p>
           <p data-rating-legend className="mb-3 text-[10px] text-muted-foreground">
-            OVR, potential and contracts are simulation values. The player list stays at its roster snapshot.
+            OVR, potential and payroll use simulation values. The player list stays at its roster snapshot.
+            {my.players.some(openingDeal) && ' When an NHL opening deal is shown, its announced term set the starting contract length. Its real cap hit is shown for reference.'}
             {league.ratingModelVersion === NHL_RATING_MODEL_VERSION
               ? ' Opening estimates use 2024-25 and 2025-26 regular-season inputs: forwards measure offensive production, defensemen use offense and usage proxies, and goalies use save-rate proxies. The e marker means limited evidence. These do not measure every skill. Later ratings come from this saved simulation.'
               : ' This franchise keeps its saved grades, contracts and development.'}
@@ -1649,12 +1665,18 @@ export default function NhlFrontOfficeBoard() {
               /* Round 631: the cost is on screen before the second tap. */
               const cost = deadMoneyFor(p);
               const arming = cutArmed === p.id;
+              const deal = openingDeal(p);
               return (
               <div key={p.id} data-roster-row={p.id} className="rounded-lg border border-border/60 bg-background px-2.5 py-1.5 text-xs">
                 <div className="flex items-center justify-between">
                 <span className="min-w-0">
                   <span className={cn('block truncate font-bold', p.out > 0 ? 'text-destructive' : 'text-foreground')}>{p.name} {p.out > 0 ? `(out ${p.out}r)` : ''}</span>
-                  <span className="block text-[10px] text-muted-foreground">{p.pos} · {p.age}y · ${p.salary}M x{p.years}</span>
+                  <span className="block text-[10px] text-muted-foreground">{p.pos} · {p.age}y · {deal && 'Sim: '}${p.salary}M x{p.years}</span>
+                  {deal && (
+                    <span className="block text-[10px] text-muted-foreground">
+                      NHL opening deal: US${deal.capHit}M cap hit through {deal.endSeason}-{String(deal.endSeason + 1).slice(-2)}
+                    </span>
+                  )}
                   {ratingNote(p)}
                 </span>
                 <span className="ml-2 flex shrink-0 items-center gap-1.5">
