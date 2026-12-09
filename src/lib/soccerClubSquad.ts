@@ -46,7 +46,7 @@ import { dressingRoomApps } from './careerForm';
 import { recentClubForm, type RecentClubForm } from './soccerCareerSelection';
 import { reducedRoleForSeason, reducedRoleSwing, type ReducedRolePlan } from './soccerCareerRole';
 import { PLAYED_LEAGUE_PREPARATION } from './soccerCareerMatchPreparation';
-import { PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V1 } from './soccerCareerPlayedLeagueBook';
+import { PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V1, PLAYED_PREMIER_DEPTH_V2 } from './soccerCareerPlayedLeagueBook';
 import { roleName, ELEVEN_SHAPE } from './soccerClubSquadGen';
 import { groupOf, livingSquad, seasonSquad, squadClubAlias, type SquadAt, type LivingSquad, type SquadSource } from './soccerClubSquadRoster';
 import type { SquadGroup, SquadMan } from './soccerClubSquadTypes';
@@ -145,6 +145,7 @@ export interface SquadView {
   year: number;
   source: SquadSource;
   openingSnapshot?: LivingSquad['openingSnapshot'];
+  openingCoverage?: LivingSquad['openingCoverage'];
   /** How many men of the club's last real squad are still here (invented squads only). */
   carried: number;
   group: SquadGroup;
@@ -236,8 +237,9 @@ export function squadView(c: CareerState, at: SquadAt | null = squadNow(c), myOv
   const useBook = c.playedLeagueBook === PLAYED_PREMIER_BOOK_V1 && at.country === 'England'
     && (at.year !== PREMIER_FIXTURES_2026.seasonStartYear
       || PREMIER_FIXTURES_2026.clubs.some(club => clubKeyOf(club) === clubKeyOf(squadClubAlias(at.club))));
-  const squadEdition = useBook ? (c.playedLeagueDepth === PLAYED_PREMIER_DEPTH_V1 ? 'depth' : 'book')
-    : c.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION;
+  const squadEdition = !useBook ? c.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION
+    : c.playedLeagueDepth === PLAYED_PREMIER_DEPTH_V2 ? 'verified-field'
+      : c.playedLeagueDepth === PLAYED_PREMIER_DEPTH_V1 ? 'depth' : 'book';
   const squad = livingSquad(squadSaveKey(c), at, squadEdition);
   if (!squad) return null;
   const men = squad.source === 'roles' ? rolesWithHim(squad.men, groupOf(c.position), myOverall) : squad.men;
@@ -260,6 +262,7 @@ export function squadView(c: CareerState, at: SquadAt | null = squadNow(c), myOv
     year: at.year,
     source: squad.source,
     ...(squad.openingSnapshot ? { openingSnapshot: squad.openingSnapshot } : {}),
+    ...(squad.openingCoverage ? { openingCoverage: squad.openingCoverage } : {}),
     carried: squad.source === 'invented' ? men.filter(m => !m.id).length : 0,
     group: chart.group,
     queue: chart.men,

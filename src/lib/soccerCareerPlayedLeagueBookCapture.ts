@@ -1,6 +1,6 @@
 import { playedPremierCalendar } from './soccerCareerPlayedLeagueCalendar';
 import {
-  bookPlayerRow, bookPosition, PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V1, type PlayedBookManifest,
+  bookPlayerRow, bookPosition, PLAYED_PREMIER_BOOK_V1, type PlayedBookManifest, type PlayedPremierDepth,
 } from './soccerCareerPlayedLeagueBook';
 import { playedLeagueRoster, type PlayedLeagueRosterPlayer } from './soccerCareerPlayedLeagueRoster';
 import type { RivalPlayerAvailability } from './clubManagerRivalAvailability';
@@ -15,13 +15,13 @@ function capturePlayer(player: PlayedLeagueRosterPlayer) {
 export function capturePlayedBook(
   saveKey: string, year: number, members: readonly { club: string; tier: number; country: string }[],
   avatar: { name: string; position: string; rating: number }, priorInjuries: readonly RivalPlayerAvailability[] = [],
-  depth?: typeof PLAYED_PREMIER_DEPTH_V1,
+  depth?: PlayedPremierDepth,
 ): PlayedBookManifest | undefined {
   const calendar = playedPremierCalendar(members, year);
   if (!calendar) return;
   const rosters: PlayedBookManifest['rosters'][number][] = [];
   for (const member of members) {
-    const query = { ...member, year, ...(depth ? { depth: true } : {}) };
+    const query = { ...member, year, depth };
     const roster = playedLeagueRoster(saveKey, query);
     if (!roster) return;
     const players = roster.players.flatMap(capturePlayer);

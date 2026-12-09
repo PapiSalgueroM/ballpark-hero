@@ -11,6 +11,12 @@ import type { PlayedLeagueAppearance, PlayedLeagueGoalEvent } from './soccerCare
 
 export const PLAYED_PREMIER_BOOK_V1 = 'premier-league-match-book-v1';
 export const PLAYED_PREMIER_DEPTH_V1 = 'premier-league-squad-depth-v1';
+export const PLAYED_PREMIER_DEPTH_V2 = 'premier-league-squad-depth-v2';
+export type PlayedPremierDepth = typeof PLAYED_PREMIER_DEPTH_V1 | typeof PLAYED_PREMIER_DEPTH_V2;
+
+export function isPlayedPremierDepth(value: unknown): value is PlayedPremierDepth {
+  return value === PLAYED_PREMIER_DEPTH_V1 || value === PLAYED_PREMIER_DEPTH_V2;
+}
 
 export interface PlayedBookPlayer {
   id: string;
@@ -36,7 +42,7 @@ export interface PlayedBookManifest {
   avatar: BookPlayerRow;
   rosters: readonly PlayedBookRoster[];
   carry?: readonly RivalPlayerAvailability[];
-  depth?: typeof PLAYED_PREMIER_DEPTH_V1;
+  depth?: PlayedPremierDepth;
 }
 
 const positions: readonly Position[] = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'CF', 'ST'];
@@ -70,7 +76,7 @@ function validRosterRows(rows: unknown, depth: boolean): rows is readonly BookPl
 export function validBookManifest(raw: unknown, clubs: number, year: number): raw is PlayedBookManifest {
   if (!raw || typeof raw !== 'object') return false;
   const book = raw as PlayedBookManifest;
-  const depth = book.depth === PLAYED_PREMIER_DEPTH_V1;
+  const depth = isPlayedPremierDepth(book.depth);
   if (book.version !== PLAYED_PREMIER_BOOK_V1 || (book.depth !== undefined && !depth) || !validPlayerRow(book.avatar, true)
     || !Array.isArray(book.rosters) || book.rosters.length !== clubs) return false;
   if (!Array.from(book.rosters).every(roster => {
@@ -155,7 +161,9 @@ function naturalCover(candidate: PlayedBookPlayer, incumbent: PlayedBookPlayer):
 }
 
 function rotateStarter(availability: RivalAvailability, match: RivalSelectionContext,
-  ranked: ReturnType<typeof readyPlayers>, starters: PlayedBookPlayer[], usage?: ReadonlyMap<string, PlayedBookUse>) {
+  ranked: ReturnType<typeof readyPlayers>, starters: PlayedBookPlayer[], usage: ReadonlyMap<string, PlayedBookUse> | undefined,
+  verifiedField: boolean,
+) {
   const prior = availability.clubs.find(row => row[0] === match.club && row[1] < match.round);
   if (!prior) return;
   const short = daysBetween(parseIsoDate(prior[2]), match.date) <= 4;
@@ -165,10 +173,12 @@ function rotateStarter(availability: RivalAvailability, match: RivalSelectionCon
   const rotate = keyedRng(`${match.seed}|depth-start|${match.round}|${match.club}`);
   // A vacancy may have more than one competitive natural cover. This does not add another XI change.
   const vacancies = ranked.filter(({ player }) => selected.has(player.key) && !oldXI.has(player.key) && player.role !== 'GK');
+  const ratingGap = verifiedField ? 16 : 7;
+  const preferenceGap = verifiedField ? 15 : 7;
   const alternatives = vacancies.flatMap(incumbent => ranked.flatMap(alternate => {
     const fresh = alternate.player.player;
     if (selected.has(fresh.id) || oldXI.has(fresh.id) || !naturalCover(fresh, incumbent.player.player)
-      || fresh.ovr < incumbent.player.rating - 7 || alternate.preference < incumbent.preference - 7) return [];
+      || fresh.ovr < incumbent.player.rating - ratingGap || alternate.preference < incumbent.preference - preferenceGap) return [];
     const priorStarts = (usage?.get(incumbent.player.key)?.starts ?? 0) - (usage?.get(fresh.id)?.starts ?? 0);
     if (priorStarts < 1) return [];
     return [{ incumbent: incumbent.player.player, fresh, preference: Math.min(priorStarts, 5) + rotate() * 2 }];
@@ -256,7 +266,9 @@ function chooseBench(ready: readonly PlayedBookPlayer[], starters: readonly Play
 }
 
 function addBenchCover(match: RivalSelectionContext, ranked: ReturnType<typeof readyPlayers>,
-  starters: readonly PlayedBookPlayer[], bench: PlayedBookPlayer[], usage?: ReadonlyMap<string, PlayedBookUse>) {
+  starters: readonly PlayedBookPlayer[], bench: PlayedBookPlayer[], usage: ReadonlyMap<string, PlayedBookUse> | undefined,
+  verifiedField: boolean,
+) {
   if (bench.length < 9) return;
   const selected = new Set([...starters, ...bench].map(player => player.id));
   const rotation = keyedRng(`${match.seed}|depth-bench|${match.round}|${match.club}`);
@@ -264,13 +276,16 @@ function addBenchCover(match: RivalSelectionContext, ranked: ReturnType<typeof r
     const player = row.player.player;
     const ahead = starters.find(starter => naturalCover(player, starter));
     const support = bench.find(sub => naturalCover(player, sub));
+    const firstMinutes = verifiedField && !usage?.get(player.id)?.matches;
+    const gap = support && !firstMinutes ? 9 : 18;
     return !selected.has(player.id) && player.pos !== 'GK' && ahead
-      && player.ovr >= (support?.ovr ?? ahead.ovr) - (support ? 9 : 18);
+      && player.ovr >= (support?.ovr ?? ahead.ovr) - gap;
   });
   const extras = cover.map(row => ({ player: row.player.player,
     preference: row.preference - row.recentLoad * 0.035 - Math.min(10, (usage?.get(row.player.key)?.minutes ?? 0) / 30) + rotation() * 8 }))
     .sort((a, b) => b.preference - a.preference);
-  const first = extras[0]?.player;
+  const unused = verifiedField ? extras.find(row => !usage?.get(row.player.id)?.matches) : undefined;
+  const first = unused?.player ?? extras[0]?.player;
   if (!first) return;
   bench[bench.length - 1] = first;
   const second = extras.find(row => roleOf(row.player.pos) !== roleOf(first.pos))?.player;
@@ -278,7 +293,9 @@ function addBenchCover(match: RivalSelectionContext, ranked: ReturnType<typeof r
 }
 
 function playedMinutes(match: RivalSelectionContext, starters: readonly PlayedBookPlayer[], bench: readonly PlayedBookPlayer[],
-  avatar?: PlayedBookAvatar, substitutions?: PlayedBookSubstitution[], usage?: ReadonlyMap<string, PlayedBookUse>): PlayedBookAppearance[] {
+  avatar?: PlayedBookAvatar, substitutions?: PlayedBookSubstitution[], usage?: ReadonlyMap<string, PlayedBookUse>,
+  verifiedField = false,
+): PlayedBookAppearance[] {
   const rows: PlayedBookAppearance[] = starters.map(player => ({ player, onAt: 1, offAt: 91 }));
   const benchPool = [...bench];
   const windows = new Set<number>();
@@ -338,6 +355,15 @@ function playedMinutes(match: RivalSelectionContext, starters: readonly PlayedBo
           replacement = pool.map(player => ({ player, priority: late() * 5 - Math.min(8, (usage?.get(player.id)?.minutes ?? 0) / 32) }))
             .sort((a, b) => b.priority - a.priority)[0].player;
         }
+        if (verifiedField) {
+          const firstMinutes = (player: PlayedBookPlayer) => !usage?.get(player.id)?.matches;
+          const hasNewAppearance = rows.some(row => row.onAt > 1 && row.player.id !== avatarId && firstMinutes(row.player));
+          if (!hasNewAppearance) {
+            const options = candidates.filter(candidate => firstMinutes(candidate) && available.some(({ player }) =>
+              roleOf(candidate.pos) === roleOf(player.pos) && candidate.ovr >= player.ovr - 20));
+            replacement = options.find(candidate => natural.includes(candidate)) ?? options[0] ?? replacement;
+          }
+        }
       }
       const natural = substitutions ? available.find(row => naturalCover(replacement, row.player)) : undefined;
       const removed = natural ?? available.filter(row => roleOf(row.player.pos) === roleOf(replacement.pos)).at(-1) ?? available.at(-1);
@@ -352,18 +378,19 @@ function playedMinutes(match: RivalSelectionContext, starters: readonly PlayedBo
 }
 
 export function playedBookSide(availability: RivalAvailability, match: RivalSelectionContext,
-  roster: readonly PlayedBookPlayer[], avatar?: PlayedBookAvatar, depth?: typeof PLAYED_PREMIER_DEPTH_V1,
+  roster: readonly PlayedBookPlayer[], avatar?: PlayedBookAvatar, depth?: PlayedPremierDepth,
   usage?: ReadonlyMap<string, PlayedBookUse>,
 ): PlayedBookSide | null {
   const ranked = readyPlayers(availability, match, roster);
   const ready = ranked.map(row => row.player.player);
+  const verifiedField = depth === PLAYED_PREMIER_DEPTH_V2;
   const avatarStarts = avatar?.appearance?.onAt === 1;
   const starters = startersOf(ready, avatarStarts ? avatar?.player : undefined);
   if (starters.length < 7) return null;
-  const change = depth ? rotateStarter(availability, match, ranked, starters, usage) : undefined;
+  const change = depth ? rotateStarter(availability, match, ranked, starters, usage, verifiedField) : undefined;
   const avatarOnBench = !avatarStarts && (avatar?.appearance || avatar?.unusedSubstitute);
   const bench = chooseBench(ready, starters, avatarOnBench ? avatar?.player : undefined);
-  if (depth) addBenchCover(match, ranked, starters, bench, usage);
+  if (depth) addBenchCover(match, ranked, starters, bench, usage, verifiedField);
   const day = isoDate(match.date);
   const dates = new Map(availability.players.flatMap(([id, , , injury]) => (
     injury && injury.injuredOn <= day && day < injury.returnDate ? [[id, injury.returnDate] as const] : []
@@ -373,7 +400,7 @@ export function playedBookSide(availability: RivalAvailability, match: RivalSele
     return returnDate ? [{ id, name, identity, returnDate }] : [];
   });
   const substitutions: PlayedBookSubstitution[] | undefined = depth ? [] : undefined;
-  const appearances = playedMinutes(match, starters, bench, avatar, substitutions, usage);
+  const appearances = playedMinutes(match, starters, bench, avatar, substitutions, usage, verifiedField);
   if (!depth) return { club: match.club, starters, bench, appearances, unavailable };
   const callUps: PlayedBookCallUp[] = [];
   for (const player of starters.filter(player => player.academy)) {
@@ -421,7 +448,7 @@ export interface PlayedBookLeaders {
 
 export interface PlayedLeagueBookView {
   schedule: 'published-2026-27-pairs-v1' | 'premier-simulated-rounds-v1';
-  depth?: typeof PLAYED_PREMIER_DEPTH_V1;
+  depth?: PlayedPremierDepth;
   avatarPosition?: Position;
   fixture: (id: string) => PlayedBookFixtureView | null;
   leaders: () => PlayedBookLeaders;

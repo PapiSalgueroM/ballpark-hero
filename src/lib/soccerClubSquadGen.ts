@@ -203,7 +203,7 @@ export interface GenQuery {
   /** The club's last real squad, best first, and its season: from the summer
    *  after it the world is the game's own, and these men carry on until each
    *  one leaves. Ignored on a sheet with no names. */
-  base?: { men: SquadMan[]; year: number } | null;
+  base?: { men: SquadMan[]; year: number; carryDetails?: true } | null;
 }
 
 /** A real man stays between zero and five more seasons after the last real squad. */
@@ -212,13 +212,17 @@ export const CARRY_SEASONS = 6;
 /* The real men still at the club in season y, each in the slot his rank in
    his line gives him. A real man carries only what the bake holds: name,
    position, rating. When he leaves, the slot's own invented man steps in. */
-function carriedOn(seed: string, base: { men: SquadMan[]; year: number }, y: number) {
+function carriedOn(seed: string, base: NonNullable<GenQuery['base']>, y: number) {
   const bySlot: Record<number, { man: SquadMan | null; left: number }> = {};
   const extras: SquadMan[] = [];
   const taken: Record<string, number> = { GK: 0, DEF: 0, MID: 0, ATT: 0 };
   for (const real of base.men) {
     const left = base.year + 1 + Math.floor(stream(`${seed}|r|${real.name}`)() * CARRY_SEASONS);
     const man: SquadMan | null = y < left ? { name: real.name, pos: real.pos, ovr: real.ovr, group: real.group } : null;
+    if (man && base.carryDetails && real.age !== undefined) {
+      man.age = real.age + y - base.year;
+      if (real.academy && man.age <= 21) man.academy = true;
+    }
     if (man && real[SQUAD_SOURCE_RECORD]) {
       Object.defineProperty(man, SQUAD_SOURCE_RECORD, { value: real[SQUAD_SOURCE_RECORD] });
     }
@@ -246,7 +250,7 @@ export function genClubSquad(q: GenQuery): SquadMan[] {
   const seed = `${q.saveKey}|${q.club}`;
   const y = clamp(Math.floor(q.year), GEN_EPOCH, YEAR_CAP);
   const base = named && q.base && y > q.base.year ? q.base : null;
-  const key = `${seed}|${q.country}|${q.tier}|${y}|${named ? 'n' : 'r'}|${base ? base.year : '-'}`;
+  const key = `${seed}|${q.country}|${q.tier}|${y}|${named ? 'n' : 'r'}|${base ? base.year : '-'}${base?.carryDetails ? '|details' : ''}`;
   const hit = memo.get(key);
   if (hit) return hit;
   const centre = squadCentre(q.tier);
