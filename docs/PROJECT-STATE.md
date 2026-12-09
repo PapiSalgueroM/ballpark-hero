@@ -1,3 +1,13 @@
+### December 9, 2026. NFL kicking decisions and NHL opening terms
+
+In NFL My Career, a signed kicker can ask for long-range kicks in Plan your season. The sim moves up to three regular-season field goal attempts to 50 yards or farther. It keeps the baseline longest make and records the long-range makes and attempts in the programme result. The adjusted totals feed awards and supported Week by week replays. The season's main random sequence and playoff stats are preserved. Distance makes the attempt harder in the game's own probability model. [NFL field goal analysis](https://aaronwj.engin.umich.edu/wp-content/uploads/sites/546/2021/09/Clark-Johnson-Stimpson-2013.pdf) · [How a special teams coach sets range](https://www.baltimoreravens.com/video/rosburg-ravens-draw-a-line-to-mark-justin-tucker-s-range-19375823)
+
+New classic NHL Front Office saves give Connor McDavid two seasons and Leon Draisaitl seven from the 2026-27 opener. Their cards show the real NHL cap hits separately. McDavid's is US$12.5M through 2027-28 and Draisaitl's is US$14M through 2032-33. Edmonton's simulated payroll still opens at $87.6M. Earlier saves retain their stored terms. [McDavid announcement](https://www.nhl.com/news/connor-mcdavid-signs-2-year-deal-with-edmonton) · [Draisaitl announcement](https://www.nhl.com/oilers/news/release-oilers-sign-draisaitl-to-eight-year-extension) · [Independent cap tracker](https://puckpedia.com/team/edmonton-oilers/draftpicks)
+
+The seven focused suites passed 108 tests. In 96 paired low-rated kicker seasons, the regular attempts selected for replacement produced 218 makes and the longer attempts produced 167. Fifteen seasons recorded a longer best and all seven all-miss seasons kept their prior long. The NHL checks covered a fresh save, earlier save bytes, simulated payroll and a damaged contract receipt.
+
+App TypeScript, the production build and all 15 built-site checks passed. The browser boot check ran with its own loopback-only routing. Native play at 390 and 1366 pixels verified the NFL plan after a reload and the resulting season receipt, and both announced NHL deals alongside simulated pay. Only the two changed pages received new sitemap dates. This round is prepared for review before integration and publication.
+
 ### December 4, 2026. Shared basketball season
 
 The basketball shared-season branch adds an optional game mode to NBA My Career and NBA Front Office. A new browser-local world uses fictional players, 82 scheduled games per team, one result ledger, shared lineup minutes, training, trades, play-ins, playoffs and a season recap. The existing modes load through their original routes and save formats. The connected season is one modern season, with an awards and payroll close after the postseason.

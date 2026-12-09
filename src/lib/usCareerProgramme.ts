@@ -5,12 +5,13 @@ import { NHL_DRAW_ASSIGNMENT, NHL_DRAW_CAMP_EDGE, NHL_DRAW_CAMP_MINIMUM, NHL_DRA
 import { nbaLateClockOptions, type LateClockRead, type LateClockResult } from './nbaLateClock';
 import { isShootoutStance, nhlShootoutOptions, NHL_SHOOTOUT_STANCES, type ShootoutStance, type NhlShootoutResult } from '@/lib/nhlShootout';
 import { CHANGEUP_LABEL, CHANGEUP_REPS, changeupExperience, type MlbChangeupLine } from './mlbChangeup';
+import type { NflLongRangeKicks } from './nflMyCareer';
 
 export type ProgrammeSection = 'workload' | 'tactics' | 'expectation' | 'partnership' | 'bonus' | 'reinvention';
-export type ProgrammeChoice = 'normal' | 'push' | 'recover' | 'attack' | 'support' | 'defend' | 'third-down-rush' | 'inside' | 'playoff-minutes' | 'second-unit' | 'spot-starts' | 'extra-relief' | 'two-strike-changeup' | 'playoff-checking' | 'zone-draws' | 'steady' | 'stretch' | 'alternate' | 'build' | 'maintain' | LateClockRead | ShootoutStance;
+export type ProgrammeChoice = 'normal' | 'push' | 'recover' | 'attack' | 'support' | 'defend' | 'third-down-rush' | 'inside' | 'long-range-kicks' | 'playoff-minutes' | 'second-unit' | 'spot-starts' | 'extra-relief' | 'two-strike-changeup' | 'playoff-checking' | 'zone-draws' | 'steady' | 'stretch' | 'alternate' | 'build' | 'maintain' | LateClockRead | ShootoutStance;
 export interface ProgrammeChoices {
   workload: 'normal' | 'push' | 'recover';
-  tactics: 'normal' | 'attack' | 'support' | 'defend' | 'third-down-rush' | 'inside' | 'playoff-minutes' | 'second-unit' | 'spot-starts' | 'extra-relief' | 'two-strike-changeup' | 'playoff-checking' | 'zone-draws' | LateClockRead | ShootoutStance;
+  tactics: 'normal' | 'attack' | 'support' | 'defend' | 'third-down-rush' | 'inside' | 'long-range-kicks' | 'playoff-minutes' | 'second-unit' | 'spot-starts' | 'extra-relief' | 'two-strike-changeup' | 'playoff-checking' | 'zone-draws' | LateClockRead | ShootoutStance;
   expectation: 'normal' | 'steady' | 'stretch';
   partnership: 'normal' | 'build';
   bonus: 'normal' | 'steady' | 'stretch' | 'alternate';
@@ -63,6 +64,7 @@ export const NFL_WR_REC_CAP = 145;
 export const NFL_INSIDE_CATCH_GAIN = 12;
 export const NFL_INSIDE_TD_COST = 10;
 const NFL_INSIDE_ROUTES_LABEL = 'Inside routes';
+const NFL_LONG_RANGE_KICKS_LABEL = 'Ask for long-range kicks';
 export const MLB_SPOT_START_INJURY_POINTS = 10;
 const MLB_SPOT_START_LABEL = 'Stretch out for spot starts';
 const MLB_EXTRA_RELIEF_LABEL = 'Take one extra playoff outing';
@@ -70,6 +72,10 @@ export const MLB_EXTRA_RELIEF_HEALTH = 3;
 
 export function nflInsideRoutesAvailable(c: UsCareerCore): boolean {
   return c.pos === 'WR' && c.role !== 'backup' && c.contractYears > 0 && !c.retired && !(c.suspendedSeasons ?? 0);
+}
+
+export function nflLongRangeKicksAvailable(c: UsCareerCore): boolean {
+  return c.pos === 'K' && c.contractYears > 0 && !c.retired && !(c.suspendedSeasons ?? 0);
 }
 
 function nbaSeasonRotationAvailable(c: UsCareerCore): boolean {
@@ -176,6 +182,7 @@ function validPlan(c: UsCareerCore, sport: UsSport, plan: UsCareerProgramme): bo
     && typeof plan.team === 'string' && sections.every(key => {
       // A booked receiver plan still needs settling if camp benches him or the deal expires after the season.
       if (key === 'tactics' && plan.tactics === 'inside') return sport === 'nfl' && c.pos === 'WR';
+      if (key === 'tactics' && plan.tactics === 'long-range-kicks') return sport === 'nfl' && c.pos === 'K';
       if (key === 'tactics' && plan.tactics === 'playoff-minutes') return sport === 'nba';
       if (key === 'tactics' && plan.tactics === 'spot-starts') return sport === 'mlb' && c.pos === 'SP';
       if (key === 'tactics' && plan.tactics === 'playoff-checking') return sport === 'nhl' && nhlCheckingForward(c.pos);
@@ -314,7 +321,7 @@ export function usProgrammeMenus(c: UsCareerCore, sport: UsSport, chosen: Partia
     const banked = bankShare(bonusGrossOf(c.salary, stretch));
     return ' At your salary of $' + c.salary.toFixed(1) + 'M, ' + (banked > 0 ? '$' + banked.toFixed(1) + 'M of it reaches the bank.' : 'none of it reaches the bank: your 45% share is under the $0.1M the bank counts in. It still counts in career earnings.');
   };
-  const attack = sport === 'nba' ? 'Scoring focus' : sport === 'nhl' ? c.pos === 'G' ? 'Aggressive crease work' : 'Finishing focus' : sport === 'mlb' ? c.pos === 'SP' || c.pos === 'RP' ? 'Attack the zone' : 'Attack at the plate' : c.pos === 'QB' ? 'Big-play preparation' : c.pos === 'K' ? 'Long-kick preparation' : 'Aggressive preparation';
+  const attack = sport === 'nba' ? 'Scoring focus' : sport === 'nhl' ? c.pos === 'G' ? 'Aggressive crease work' : 'Finishing focus' : sport === 'mlb' ? c.pos === 'SP' || c.pos === 'RP' ? 'Attack the zone' : 'Attack at the plate' : c.pos === 'QB' ? 'Big-play preparation' : c.pos === 'K' ? 'Push kicking practice' : 'Aggressive preparation';
   const support = sport === 'nba' ? c.pos === 'PF' || c.pos === 'C' ? 'Rebounding focus' : 'Playmaking focus' : sport === 'nhl' ? c.pos === 'G' ? 'Controlled crease work' : 'Playmaking focus' : sport === 'mlb' ? c.pos === 'SP' || c.pos === 'RP' ? 'Controlled pitching routine' : 'Patient preparation' : 'Controlled preparation';
   const nbaSupport = c.pos === 'PF' || c.pos === 'C' ? 'rebounding' : 'playmaking';
   const attackEffect = kind === 'nba' ? 'Season scoring multiplier +8%, ' + nbaSupport + ' multiplier -8%. Your position stays the same.' : kind === 'nhl' ? 'Season scoring multiplier +0.08, favoring goals over assists.' : tradeText('attack', 'More form, more injury risk.');
@@ -345,6 +352,11 @@ export function usProgrammeMenus(c: UsCareerCore, sport: UsSport, chosen: Partia
         id: 'inside' as const,
         label: NFL_INSIDE_ROUTES_LABEL,
         effect: `Use shorter targets for about ${NFL_INSIDE_CATCH_GAIN}% more regular-season receptions at the same total yards. Give up about ${NFL_INSIDE_TD_COST}% of your receiving touchdowns, at least one if you score. The ${NFL_WR_REC_CAP}-reception cap applies, and if you gain no catches, you give up nothing. Camp still decides who starts.`,
+      }] : []),
+      ...(sport === 'nfl' && nflLongRangeKicksAvailable(c) ? [{
+        id: 'long-range-kicks' as const,
+        label: NFL_LONG_RANGE_KICKS_LABEL,
+        effect: 'Swap up to three regular-season attempts for kicks from 50 yards or farther. Longer tries are harder to make. A make can set a new season long, and total attempts stay the same.',
       }] : []),
       ...(sport === 'nfl' && (c.pos === 'LB' || c.pos === 'EDGE') ? [{
         id: 'third-down-rush' as const,
@@ -474,6 +486,7 @@ export function settleUsCareerProgramme(c: ProgrammeCareer, line: UsCareerSeason
     const choice = plan[section];
     if (choice === 'normal') continue;
     const insideRoutes = section === 'tactics' && choice === 'inside';
+    const longRangeKicks = section === 'tactics' && choice === 'long-range-kicks';
     const playoffMinutes = section === 'tactics' && choice === 'playoff-minutes';
     const spotStarts = section === 'tactics' && choice === 'spot-starts';
     const secondUnitRequest = section === 'tactics' && secondUnit;
@@ -482,6 +495,7 @@ export function settleUsCareerProgramme(c: ProgrammeCareer, line: UsCareerSeason
     const zoneDraws = sport === 'nhl' && section === 'tactics' && choice === 'zone-draws';
     const label = zoneDraws ? NHL_DRAW_ASSIGNMENT : checking ? NHL_CHECKING_LABEL : extraRelief ? MLB_EXTRA_RELIEF_LABEL : insideRoutes ? NFL_INSIDE_ROUTES_LABEL : playoffMinutes ? NBA_PLAYOFF_MINUTES_LABEL
       : spotStarts ? MLB_SPOT_START_LABEL : secondUnitRequest ? NBA_SECOND_UNIT_LABEL
+        : longRangeKicks ? NFL_LONG_RANGE_KICKS_LABEL
         : menus.find(m => m.id === section)?.options.find(o => o.id === choice)?.label ?? section;
     const decision: ProgrammeDecision = { section, label, outcome: played ? 'completed' : 'interrupted' };
     if (played && sport === 'nba' && section === 'tactics' && (choice === 'late-shot' || choice === 'late-pass')) {
@@ -528,6 +542,13 @@ export function settleUsCareerProgramme(c: ProgrammeCareer, line: UsCareerSeason
     if (played && insideRoutes && preparation?.nflInsideRoutesGain !== undefined) {
       decision.actual = preparation.nflInsideRoutesGain;
       decision.unit = 'additional receptions';
+    }
+    if (played && longRangeKicks) {
+      const kicks = (line as UsCareerSeason & { longRangeKicks?: NflLongRangeKicks }).longRangeKicks;
+      if (kicks) {
+        decision.actual = kicks.made;
+        decision.unit = `of ${kicks.attempts} from 50+ yards`;
+      } else decision.outcome = 'unused';
     }
     if (played && sport === 'nfl' && section === 'tactics' && choice === 'third-down-rush') {
       const rush = (line as UsCareerSeason & { thirdDownRush?: { calls: number; sacks: number } }).thirdDownRush;

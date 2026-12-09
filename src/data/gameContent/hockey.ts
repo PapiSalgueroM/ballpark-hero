@@ -1077,7 +1077,7 @@ export const HOCKEY_CONTENT: GameContentMap = {
   '/nhl-front-office': {
     intro: [
       "Running an NHL club is a math problem with feelings, and now the math is yours.",
-      "You get a curated roster snapshot, original simulation ratings, a points race and a divisional bracket. New opening estimates use 2024-25 and 2025-26 regular-season inputs: offensive production for forwards, offense and usage proxies for defensemen, and save-rate proxies for goalies. Contracts, potential and future events are simulated.",
+      "You get a curated roster snapshot, original simulation ratings, a points race and a divisional bracket. New opening estimates use 2024-25 and 2025-26 regular-season inputs: offensive production for forwards, offense and usage proxies for defensemen, and save-rate proxies for goalies. New classic games give Connor McDavid and Leon Draisaitl their announced starting terms. Their NHL cap hits are shown separately from the simulated payroll. Other opening contracts, potential and future events are simulated.",
     ],
     headings: {
       howToPlay: "How to play NHL Front Office, a free hockey GM simulation game",
