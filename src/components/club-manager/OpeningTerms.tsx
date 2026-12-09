@@ -1,0 +1,52 @@
+import { MONTH_NAMES, parseIsoDate } from '@/lib/calDate';
+import type { CMPlayer } from '@/lib/clubManager';
+
+function dateText(value: string): string {
+  const { y, m, d } = parseIsoDate(value);
+  return `${d} ${MONTH_NAMES[m - 1]} ${y}`;
+}
+
+export function OpeningContractEnd({ player, parent }: { player: CMPlayer; parent?: string }) {
+  const term = player.openingContract;
+  if (!term) return null;
+  if (term.status === 'undisclosed') {
+    return <span data-cm-deal-label data-cm-opening-contract="undisclosed">Opening end unpublished</span>;
+  }
+  const end = term.endSummerYear;
+  return (
+    <span data-cm-deal-label data-cm-opening-contract="verified" data-cm-opening-contract-end={term.exactEnd ?? end}>
+      {parent ? `${parent} contract` : 'Published contract'}{' '}
+      {term.exactEnd
+        ? <>ends <time dateTime={term.exactEnd}>{dateText(term.exactEnd)}</time></>
+        : `through ${end - 1}/${String(end).slice(-2)}`}
+    </span>
+  );
+}
+
+export function OpeningContractOption({ player }: { player: CMPlayer }) {
+  const term = player.openingContract;
+  const years = term?.status === 'verified' ? term.reportedOptionYears : undefined;
+  if (years === undefined) return null;
+  return <span className="block">Reported option for {years} more {years === 1 ? 'year' : 'years'} (for reference).</span>;
+}
+
+export function OpeningLoanTerms({ player }: { player: CMPlayer }) {
+  const loan = player.openingLoan;
+  if (!loan) return null;
+  return (
+    <>
+      <span className="block" data-cm-opening-loan-end={loan.endDate}>
+        Loan ends <time dateTime={loan.endDate}>{dateText(loan.endDate)}</time>
+      </span>
+      {loan.reportedPurchaseOptionEuro !== undefined && (
+        <span className="block" data-cm-opening-purchase-option-eur={loan.reportedPurchaseOptionEuro}>
+          Reported purchase option €{loan.reportedPurchaseOptionEuro}m (for reference).
+        </span>
+      )}
+    </>
+  );
+}
+
+export function gameWageText(player: CMPlayer): string {
+  return player.wage === undefined ? 'Game wage not set' : `Game wage ${player.wage}k a week`;
+}

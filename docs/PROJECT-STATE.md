@@ -1,3 +1,9 @@
+### December 9, 2026. Published Premier League opening contracts
+
+A fresh modern Premier League Club Manager save pins `club-contracts-2026-v1`. Opening deals use verified published terms for 36 permanent players from Arsenal, Manchester City and Liverpool, plus Ronald Araújo's Barcelona deal and separate Liverpool loan. The contract desk shows published season or calendar dates where supported. Unpublished opening ends cannot trigger a release, and wages in the game are estimates. A transfer or signed renewal starts a new game contract. [Opening contract audit](audits/SOCCER-OPENING-CONTRACTS-2026-12-09.md)
+
+Araújo plays for Liverpool until the end of the 2026/27 loan while Barcelona holds his contract through June 30, 2031. His reported €55m purchase option is informational because the notice and other exercise terms are unpublished. The same player returns to Barcelona with four seasons remaining. Known expiring terms feed the existing summer renewal or release decision. Terms survive job changes, active saves and parked saves. The next contracts work is broader opening coverage, registration deadlines and AI retention decisions.
+
 ### December 9, 2026. Premier League opponent injuries and lineup rotation
 
 New modern Premier League careers pin `premier-league-rival-availability-2026-v1`. Rivals choose from eligible players using recent minutes and calendar recovery. The preview and kickoff use the same team sheet. Background scores use the selected players and the league book credits the players on the pitch at each goal. Open a team from Table and expand Last league lineup to see who started and who's due back. The simulated calendar includes five Wednesday league rounds. Older saves keep their original fixture dates and opponent logic.

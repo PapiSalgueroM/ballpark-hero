@@ -280,6 +280,9 @@ Each title is the label a user should see on setup, history and save info. The i
 **Premier League 2026-27, 38 matches** · `soccer-premier-league-2026-27`. Other countries, historical leagues and UEFA competitions use their own packs.
 
 - [ ] Negotiate salary, duration, bonuses, transfer fees, installments and loan clauses. Test accounting, domestic squad eligibility and continental sustainability at their deadlines.
+  - [x] Seed published opening terms for 36 permanent players and the distinct loan and parent dates for Ronald Araújo in `club-contracts-2026-v1`. Mark unpublished opening ends, keep wages labeled as estimates, and carry signed deals and expiry decisions through job changes and saves. [Opening contract audit](audits/SOCCER-OPENING-CONTRACTS-2026-12-09.md)
+  - [ ] Expand verified contract and loan coverage to every club. Add sourced clause exercise, pre-contract rules and deliberate AI renewal, expiry and free-agency decisions.
+
 - [ ] Recruit for a logged role and evidence range. Let dated interest, bids, rivals, registrations, loans and free agents compete for it until the player signs or the window closes.
 - [ ] Prepare, rotate and give instructions over three fixtures, with actual match events and a post-match receipt. Use the player's minutes and role to settle selection feedback.
 - [ ] Tie position-specific training, physical load, rehab, recovery, aging, morale and squad chemistry to role performance and future availability.

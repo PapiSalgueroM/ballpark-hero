@@ -10,6 +10,7 @@ import type { DeskCueRead } from '@/components/club-manager/deskCue';
 import { expiringDeals } from '@/lib/clubManager';
 import { relegationRenewalLocked, renewContractWithRelegationTerms } from '@/lib/clubManager';
 import { RelegationRenewalOffer, RelegationTermsList } from './RelegationRenewal';
+import { gameWageText, OpeningContractEnd, OpeningContractOption, OpeningLoanTerms } from './OpeningTerms';
 
 /* Round 619 review: what the button says when the engine would refuse, so a
    disabled button always says why. Keyed on the engine's own reason codes, so
@@ -151,6 +152,10 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
   const deals = expiringDeals(career);
   const expiring = deals.map(d => d.player);
   const loanClub = new Map(deals.filter(d => d.loanClub).map(d => [d.player.id, d.loanClub as string]));
+  const openingLoans = [
+    ...career.squad.filter(p => p.onLoan && p.openingLoan).map(player => ({ player, parent: player.loanFrom, borrower: career.clubName })),
+    ...(career.loanedOut ?? []).filter(l => l.player.openingLoan).map(l => ({ player: l.player, parent: career.clubName, borrower: l.club })),
+  ];
   /* Round 619: who the Let somebody go list offers. Round 1325: the desk's
      note shows when a list that prints a wage and years holds a real man. */
   const releasable = career.squad.filter(p => !p.onLoan && !p.isYouth && p.age >= 20);
@@ -189,9 +194,12 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
           <span className="w-9 shrink-0 text-[10px] font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">{p.position}</span>
           <div className="flex-1 min-w-0">
             <div className="text-xs text-foreground truncate" title={p.name}>{p.name}</div>
-            {/* Round 1325: a real man's wage and years are this game's, and the line says so. */}
             <div className="text-xs text-muted-foreground break-words">
-              {p.age}y · {isRealPlayer(p) && <><span data-cm-deal-label>this game's deal</span>: </>}{p.wage ?? 0}k a week, final year{(p.releaseClause ?? 0) > 0 ? ` · clause ${money(p.releaseClause as number)}` : ''}{loanClub.has(p.id) ? ` · on loan at ${loanClub.get(p.id)}` : ''}
+              {p.age}y · {p.openingContract
+                ? <><OpeningContractEnd player={p} /> · {gameWageText(p)}</>
+                : <>{isRealPlayer(p) && <><span data-cm-deal-label>{career.openingContractTerms ? 'deal in this save' : "this game's deal"}</span>: </>}{p.wage ?? 0}k a week, final year</>}
+              {(p.releaseClause ?? 0) > 0 ? ` · clause ${money(p.releaseClause as number)}` : ''}{loanClub.has(p.id) ? ` · on loan at ${loanClub.get(p.id)}` : ''}
+              <OpeningContractOption player={p} />
             </div>
           </div>
           <span className={cn('text-sm font-bold font-display', ratingTint(p.rating))}>{p.rating}</span>
@@ -261,9 +269,23 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
       )}
       {deskHasReal && (
         <p data-cm-deal-note="desk" className="text-xs text-muted-foreground">
-          A real player's wage and years left here are this game's numbers, not his real contract.
+          {career.openingContractTerms
+            ? 'Published opening terms are marked. The wages below are game estimates.'
+            : "A real player's wage and years left here are this game's numbers, not his real contract."}
         </p>
       )}
+
+      {openingLoans.map(({ player, parent, borrower }) => (
+        <div key={player.id} data-cm-opening-loan={player.id} className="min-w-0 border-b border-border/40 py-1.5 text-xs break-words">
+          <div className="font-medium">{player.name}</div>
+          <div className="text-muted-foreground">
+            <span className="block">{parent ? `On loan from ${parent} to ${borrower}` : `On loan at ${borrower}`}</span>
+            <span className="block"><OpeningContractEnd player={player} parent={parent} /></span>
+            <OpeningLoanTerms player={player} />
+            <span className="block">{gameWageText(player)}</span>
+          </div>
+        </div>
+      ))}
 
       {expiring.length === 0 ? (
         <p className="text-[10px] text-muted-foreground">Nobody is in the last year of his deal. Nothing needs signing today.</p>
@@ -377,7 +399,10 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
                     <div className="flex-1 min-w-0">
                       <div className="text-xs text-foreground truncate" title={p.name}>{p.name}</div>
                       <div className="text-xs text-muted-foreground break-words">
-                        {p.rating} rated, {isRealPlayer(p) && <><span data-cm-deal-label>this game's deal</span>: </>}{p.wage ?? 0}k a week, {p.contractYears ?? 0} year{(p.contractYears ?? 0) === 1 ? '' : 's'} left
+                        {p.rating} rated{p.openingContract
+                          ? <> · <OpeningContractEnd player={p} /> · {gameWageText(p)}</>
+                          : <>, {isRealPlayer(p) && <><span data-cm-deal-label>{career.openingContractTerms ? 'deal in this save' : "this game's deal"}</span>: </>}{p.wage ?? 0}k a week, {p.contractYears ?? 0} year{(p.contractYears ?? 0) === 1 ? '' : 's'} left</>}
+                        <OpeningContractOption player={p} />
                       </div>
                     </div>
                     <button
