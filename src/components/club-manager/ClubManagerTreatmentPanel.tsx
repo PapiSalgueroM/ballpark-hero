@@ -1,6 +1,6 @@
 import { ShieldAlert } from 'lucide-react';
 import type { CareerState } from '@/lib/clubManager';
-import { majorInjuryLabel } from '@/lib/clubManagerInjuries';
+import { majorInjuryLabel, matchInjuryLabel } from '@/lib/clubManagerInjuries';
 import { ReturnToPlayDeskCard } from './ReturnToPlayCard';
 
 export default function ClubManagerTreatmentPanel({ career, unavailable, onCommit }: {
@@ -18,7 +18,7 @@ export default function ClubManagerTreatmentPanel({ career, unavailable, onCommi
                   <div className="flex flex-wrap gap-1.5">
                     {unavailable.map(p => (
                       <span key={p.id} className="text-[10px] bg-secondary rounded-full px-2 py-1 text-foreground">
-                        {p.injuryWeeks > 0 ? `🩹 ${p.name} (${majorInjuryLabel(p.majorInjury) ?? `${p.injuryWeeks}w`})` : `🟥 ${p.name} (${p.suspendedMatches})`}
+                        {p.injuryWeeks > 0 ? `🩹 ${p.name} (${matchInjuryLabel(p.matchInjury, p.majorInjury) ?? majorInjuryLabel(p.majorInjury) ?? `${p.injuryWeeks}w`})` : `🟥 ${p.name} (${p.suspendedMatches})`}
                       </span>
                     ))}
                   </div>

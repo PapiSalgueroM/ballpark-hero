@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { ChevronRight, ChevronDown } from 'lucide-react';
 import { minuteLabel } from '@/lib/clubManager';
-import { majorInjuryLabel } from '@/lib/clubManagerInjuries';
+import { majorInjuryLabel, matchInjuryLabel } from '@/lib/clubManagerInjuries';
 import { shortDate } from '@/lib/calDate';
 import { scorerLine } from '@/lib/clubManagerScorerLine';
 import type { CareerState, MatchWeekReport, MatchStats } from '@/lib/clubManager';
@@ -482,7 +482,7 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
             ))}
             {detail.injuries.map((inj, i) => (
               <span key={`i${i}`} style={chipIn()} className="cm-tick-in text-[10px] rounded-full px-2 py-0.5 border bg-secondary border-border text-foreground">
-                🩹 {inj.name} {minuteLabel(inj)} ({majorInjuryLabel(inj.majorInjury) ?? `${inj.weeks}w`})
+                🩹 {inj.name} {minuteLabel(inj)} ({matchInjuryLabel(inj.matchInjury, inj.majorInjury) ?? majorInjuryLabel(inj.majorInjury) ?? `${inj.weeks}w`})
               </span>
             ))}
             {detail.subs.map((s, i) => (

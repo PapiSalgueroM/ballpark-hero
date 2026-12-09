@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { minuteLabel, type CareerState } from '@/lib/clubManager';
-import { majorInjuryLabel } from '@/lib/clubManagerInjuries';
+import { majorInjuryLabel, matchInjuryLabel } from '@/lib/clubManagerInjuries';
 import {
   bookReturnToPlay, cancelReturnToPlay, isReturnReceipt, returnToPlayDesk,
   type ReturnPlan, type ReturnTraining,
@@ -23,6 +23,7 @@ function TrainingRecord({ training }: { training: readonly ReturnTraining[] }) {
 
 function ActiveReturn({ active, career, duringMatch = false }: { active: Active; career: CareerState; duringMatch?: boolean }) {
   const { player, plan, status, cue, forecast } = active;
+  const datedInjury = matchInjuryLabel(career.squad.find(p => p.id === player.id)?.matchInjury, player.major);
   const named = (id: string, name: string) => {
     const man = career.squad.find(row => row.id === id);
     return <>{name}{(man?.generated || man?.isYouth || man?.academyGrad) && <MadeUpTag className="ml-1" />}</>;
@@ -31,8 +32,8 @@ function ActiveReturn({ active, career, duringMatch = false }: { active: Active;
     <p><strong>{player.name}</strong>{player.generated && <MadeUpTag className="ml-1" />} · {planName[plan]}</p>
     <p>{statusText[status]}</p>
     {status === 'recovering' && !duringMatch && <p>Clearance is checked again at kickoff.</p>}
-    {player.major && <p>{status === 'recovering' ? majorInjuryLabel(player.major) : `Original injury · ${majorInjuryLabel(player.major)}`}</p>}
-    {!player.major && player.injuryWeeks > 0 && <p>{player.injuryWeeks} {player.injuryWeeks === 1 ? 'week' : 'weeks'} on the injury list</p>}
+    {datedInjury ? <p>{datedInjury}</p> : player.major && <p>{status === 'recovering' ? majorInjuryLabel(player.major) : `Original injury · ${majorInjuryLabel(player.major)}`}</p>}
+    {!datedInjury && !player.major && player.injuryWeeks > 0 && <p>{player.injuryWeeks} {player.injuryWeeks === 1 ? 'week' : 'weeks'} on the injury list</p>}
     <p>Simulated setback estimate for the target window is <strong>{forecast[0]}% to {forecast[1]}%</strong>. Added time, the next training session and an unavailable substitute can change the workload.</p>
     {status === 'ready' && !duringMatch && <p>
       {plan === 'late-cameo' ? 'Pick a bench role for this return.' : 'Pick him to start, with a substitute ready.'}
@@ -109,7 +110,7 @@ export function ReturnToPlayDeskCard({ career, onCommit }: {
           {candidates.map(candidate => <option value={candidate.id} key={candidate.id}>{candidate.name} · {candidate.position}{candidate.generated ? ' · Generated' : ''}</option>)}
         </select>
       </label>
-      <p>{majorInjuryLabel(player.major) ?? `${player.injuryWeeks} ${player.injuryWeeks === 1 ? 'week' : 'weeks'} on the injury list`}</p>
+      <p>{matchInjuryLabel(career.squad.find(p => p.id === player.id)?.matchInjury, player.major) ?? majorInjuryLabel(player.major) ?? `${player.injuryWeeks} ${player.injuryWeeks === 1 ? 'week' : 'weeks'} on the injury list`}</p>
       <fieldset className="space-y-1">
         <legend className="font-semibold">First appearance after clearance</legend>
         <label className="flex min-h-11 items-center gap-2">

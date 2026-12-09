@@ -60,6 +60,9 @@ try {
     if (process.env.DUKB_VERIFY_PREMIER_SCORING === 'yes') {
       assert.equal(opening.premierLeagueScoring, 'premier-league-scoring-2026-v1');
     }
+    if (process.env.DUKB_VERIFY_PREMIER_AVAILABILITY === 'yes') {
+      assert.equal(opening.premierLeagueAvailability, 'premier-league-availability-2026-v1');
+    }
     if (process.env.DUKB_VERIFY_ESTIMATE_LABEL === 'yes') {
       await waitFor(page.locator('[data-cm-deal-note="squad"]'));
       assert.match(await page.locator('[data-cm-deal-note="squad"]').innerText(), /ratings, wages and deal lengths are game estimates/i);
@@ -105,6 +108,7 @@ try {
     assert.deepEqual([reopened.clubName,reopened.season,reopened.week],[oldCareer.clubName,oldCareer.season,oldCareer.week]);
     assert(await compareViewport(legacy),'Legacy hub horizontal overflow at '+width);
     assert.equal(reopened.premierLeagueScoring, oldCareer.premierLeagueScoring);
+    assert.equal(reopened.premierLeagueAvailability, oldCareer.premierLeagueAvailability);
     if (process.env.DUKB_VERIFY_CAREER_SQUAD === 'yes') {
       await legacy.close();
       const career = JSON.parse(readFileSync(path.join(project,'scripts/data/careerLeagueWorldSaves1100.json'),'utf8')).saves.find(s=>s.id==='ere'&&s.kind==='player').state;
