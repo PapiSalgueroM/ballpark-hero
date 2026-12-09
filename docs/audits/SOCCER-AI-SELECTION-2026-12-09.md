@@ -29,8 +29,28 @@ The 2026/27 handbook permits up to nine substitute players on a league team shee
 
 ## Calendar and integration checks
 
-The new save edition is `premier-league-rival-availability-2026-v1`. The calendar draws five Wednesday rounds and seven three- or four-day gaps between league fixtures. It uses the Saturday of the opening weekend and the final Sunday in May. All clubs share the same simulated league dates. The placement check covered all 20 club calendars, retaining all 68 scheduled European nights and at least three days between playable opening entries. A potential March domestic semifinal has its own date one day before the next league match if reached. This audit measures league-only rotation and match injury exposure. It does not include training, international games or concurrent continental match load in the rotation figures.
+The new save edition is `premier-league-rival-availability-2026-v1`. The calendar draws five Wednesday rounds and seven three- or four-day gaps between league fixtures. It uses the Saturday of the opening weekend and the final Sunday in May. All clubs share the same simulated league dates. The placement check covered all 20 club calendars, retaining all 68 scheduled European nights and at least three days between playable opening entries. A potential March domestic semifinal has its own date one day before the next league match if reached. This audit measures league-only rotation and match injury exposure. Training, international games and concurrent continental workloads have separate exposures.
 
 A four-season replay managed Arsenal, Liverpool and Real Madrid and then returned to Arsenal. It settled 38 league matches each season and preserved the new save edition through each reload and job change. Each managed Premier League season recorded 722 rival team sheets. While managing in Spain the Premier League still completed 38 rounds and kept dated squad selection for all 20 clubs. In separate controlled fixtures an opponent's injury kept him out of the actual lineup and a transfer carried his existing return date to his new club.
 
-The existing scorer book can keep 16 named outfield rows per club. The fresh edition raises that capacity to 40 for a rotated league squad. Each simulated background goal uses the players on the pitch at its minute and the report reads the same result. A first trial with the previous cap counted 1,179 unnamed rival goals in 20 seasons and could confirm seven Golden Boots. After using the full-squad book, the tuning run confirmed all 20 and gave every non-own goal a name wherever a lineup was available.
+The existing scorer book can keep 16 named outfield rows per club. The fresh edition raises that capacity to 40 for a rotated league squad. Each simulated background goal uses the players on the pitch at its minute and the report reads the same result. A first trial with the previous cap counted 1,179 unnamed rival goals in 20 seasons and could confirm seven Golden Boots. After using the full-squad book, the tuning run confirmed all 20 with zero unnamed rival goals.
+
+The large sample found a specific emergency at Hull City. Eleven players were eligible, with two keepers and nine outfield players. The prior selection used only ten. The new rule put Jack Butland at centre-back, kept Konstantinos Tzolakis in goal and gave each player the correct registered identity. Replaying the original season reconciled all 722 rival team sheets.
+
+## Season comparison
+
+The completed 1,000-season sample recorded 722,000 complete rival team sheets and 703,000 consecutive-lineup comparisons. The 100 independent seasons recorded another 72,200 full sheets. Every originally screened goal, standings, leading scorer and managed injury measure passed with 976 confirmed Golden Boots. Match goals averaged 2.841, the points gap averaged 59.612, and the median top scorer had 26 goals. [Full league comparison](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48288321551/job/148250243048)
+
+| Rival measure | 1,000 seasons | 100 independent seasons |
+| --- | ---: | ---: |
+| Starting lineup changes | 2.209 | 2.220 |
+| Unchanged starting elevens | 13.87% | 13.85% |
+| Four or more changes | 19.65% | 19.77% |
+| Changes after one to four days | 2.721 | 2.736 |
+| Changes after five or more days | 2.090 | 2.100 |
+| Substitute appearances per team match | 4.104 | 4.100 |
+| Match injuries per 1,000 nominal player-hours | 24.962 | 25.063 |
+| Unique players used per club | 22.925 | 22.976 |
+| Unique starters per club | 20.817 | 20.844 |
+
+The season sample averaged 24.92 opening players per club. Real clubs used an average of 27.55 to 28.70 over the observed seasons. The smaller simulated player pool limits who can make a start. A mean of 90.82 percent of used players started at least one match, above the observed 87.31 to 87.94 percent. Further registered reserve coverage is needed for the raw season totals. League-only short-gap rotation ran about 0.63 changes higher than longer gaps, compared with about 0.35 in the observed seasons. Both stayed within the predeclared screening ranges.

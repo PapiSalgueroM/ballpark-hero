@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@/lib/clubManagerTactics';
 import { addDays, isoDate } from '@/lib/calDate';
 import {
-  buildMarket, buyPlayer, fixtureFor, loadCareer, playNextEntry, PREMIER_LEAGUE_AVAILABILITY_2026_V1,
+  buildMarket, buyPlayer, fixtureFor, loadCareer, matchFacts, playNextEntry, PREMIER_LEAGUE_AVAILABILITY_2026_V1,
   PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1, PREMIER_LEAGUE_SCORING_2026_V1,
   resumeMatch, rivalRosterKey, startCareer, worldRosterFor, type CareerState,
 } from '@/lib/clubManager';
@@ -35,7 +35,8 @@ describe('Premier League rival team sheets', () => {
     const date = entryDatesOf(career)[0];
     expect(career.premierLeagueRivalAvailability).toBe(PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1);
     const healthy = kick(career);
-    const striker = healthy.live!.oppXi!.filter(player => player.p !== 'GK').sort((a, b) => b.r - a.r)[0];
+    const healthyThreat = matchFacts(career)?.oppDanger[0];
+    const striker = healthy.live!.oppXi!.find(player => player.n === healthyThreat)!;
     expect(striker?.key).toBeTruthy();
     const injuredOn = isoDate(addDays(date, -1));
     const returnDate = isoDate(addDays(date, 10));
@@ -46,6 +47,7 @@ describe('Premier League rival team sheets', () => {
     const paused = kick(career);
     expect(paused.live?.rivalSelectionDate).toEqual(date);
     expect([...paused.live!.oppXi!, ...paused.live!.oppBench!].map(player => player.key)).not.toContain(striker.key);
+    expect(matchFacts(career)?.oppDanger).not.toContain(striker.n);
     expect(paused.live!.lamOpp).toBeLessThan(healthy.live!.lamOpp);
     const loaded = loadCareer(JSON.stringify(paused));
     expect(loaded?.live?.oppXi).toEqual(paused.live?.oppXi);
