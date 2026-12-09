@@ -16,8 +16,8 @@ type Moment = NonNullable<PlayedLeagueView['pending']>;
 const screens: Screen[] = ['Matchday', 'Fixtures', 'Table'];
 const control = 'h-auto min-h-11 whitespace-normal px-3 py-2';
 
-function LeagueHelp({ roundCount, showPreparation = false, showBook = false, showDepth = false, showPromotion = false }: {
-  roundCount: number; showPreparation?: boolean; showBook?: boolean; showDepth?: boolean; showPromotion?: boolean;
+function LeagueHelp({ roundCount, showPreparation = false, showBook = false, showDepth = false, showPromotion = false, showClubEstimates = false }: {
+  roundCount: number; showPreparation?: boolean; showBook?: boolean; showDepth?: boolean; showPromotion?: boolean; showClubEstimates?: boolean;
 }) {
   return (
     <details className="rounded-lg border border-border px-3 text-sm" data-played-league-help="">
@@ -30,12 +30,13 @@ function LeagueHelp({ roundCount, showPreparation = false, showBook = false, sho
         {showBook && <p>Check Opponent squad before kickoff and open any finished score in Fixtures for the goals and team sheets. For example, if the opposing striker is out until Saturday, they can be picked again for Saturday’s match. Scoring leaders is under Table.</p>}
         {showDepth && <p>Academy call-up means the coach picked a reserve for this match. If a young fullback covers an injury and stays on the bench, the match report lists them as unused. Your place shows who else the coach picked in your group after preparation.</p>}
         {showPromotion && <p>{championshipPromotionExample} After the season, open Table in its replay for the results.</p>}
+        {showClubEstimates && <p>Open Preseason club estimates on Matchday. For example, an attack estimate 12% above league average and 8% fewer goals allowed suggest a club that starts the season strong at both ends. These are game estimates for the start of the season.</p>}
       </div>
     </details>
   );
 }
 
-export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBook = false, showPreparation = false, showDepth = false, showPromotion = false, onStart }: {
+export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBook = false, showPreparation = false, showDepth = false, showPromotion = false, showClubEstimates = false, onStart }: {
   league: string;
   roundCount: number;
   disabled?: boolean;
@@ -43,6 +44,7 @@ export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBo
   showPreparation?: boolean;
   showDepth?: boolean;
   showPromotion?: boolean;
+  showClubEstimates?: boolean;
   onStart: () => void;
 }) {
   return (
@@ -51,7 +53,7 @@ export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBo
         <h3 className="font-bold">Play the {league} season</h3>
         <p className="text-muted-foreground">Play one matchday at a time. Your results decide where the club finishes.</p>
       </div>
-      <LeagueHelp roundCount={roundCount} showPreparation={showPreparation} showBook={showBook} showDepth={showDepth} showPromotion={showPromotion} />
+      <LeagueHelp roundCount={roundCount} showPreparation={showPreparation} showBook={showBook} showDepth={showDepth} showPromotion={showPromotion} showClubEstimates={showClubEstimates} />
       <Button type="button" className={control} disabled={disabled} data-played-league-start="" onClick={onStart}>Play the league</Button>
     </section>
   );
@@ -64,6 +66,34 @@ export function PlayedLeagueUnavailable() {
     <section data-soccer-played-league="unavailable" data-no-prerender="" className="mx-auto max-w-3xl space-y-2 rounded-2xl border border-border bg-card p-4">
       <h2 tabIndex={-1} ref={heading} className="text-xl font-black outline-none">League season unavailable</h2>
       <p className="text-sm text-muted-foreground">This saved league season could not be opened. Use Career saves to switch slots or open a backup.</p>
+    </section>
+  );
+}
+
+type ClubEstimate = NonNullable<PlayedLeagueView['clubEstimates']>['own'];
+
+const estimateBasis = {
+  'prior-results': 'Prior Premier League results through 2025/26, with simulated preseason form.',
+  promoted: 'Pooled promoted-team baseline, with simulated preseason form.',
+  'league-baseline': 'Pooled top-flight entry baseline, with simulated preseason form. No verified prior Premier League season.',
+} satisfies Record<ClubEstimate['basis'], string>;
+
+function ClubEstimateCard({ estimate }: { estimate: ClubEstimate }) {
+  const { club, attack, allowed, basis } = estimate;
+  return (
+    <section aria-label={club} className="min-w-0 space-y-2 rounded-lg bg-muted/40 p-2" data-played-league-club-estimate={basis}>
+      <h3 className="break-words font-bold">{club}</h3>
+      <dl className="grid grid-cols-2 gap-2 text-xs">
+        <div>
+          <dt className="text-muted-foreground">Attack</dt>
+          <dd className="font-semibold">{attack === 0 ? 'League average' : `${Math.abs(attack)}% ${attack > 0 ? 'above' : 'below'} league average`}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Defence</dt>
+          <dd className="font-semibold">{allowed === 0 ? 'League average' : `${Math.abs(allowed)}% ${allowed > 0 ? 'more' : 'fewer'} goals allowed than average`}</dd>
+        </div>
+      </dl>
+      <p className="text-xs text-muted-foreground">{estimateBasis[basis]}</p>
     </section>
   );
 }
@@ -286,6 +316,7 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
   const defense = view.defensePending;
   const tiebreak = view.tiebreak;
   const book = view.book;
+  const estimates = view.clubEstimates;
   const opponent = view.nextOwn && (view.nextOwn.home === view.club ? view.nextOwn.away : view.nextOwn.home);
   const receipt = view.receipt;
   const preparation = view.preparation;
@@ -381,6 +412,12 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
                   <h3 ref={stopHeading} tabIndex={-1} className="text-sm font-bold outline-none">League season complete</h3>
                   <Button type="button" className={control} disabled={disabled || !onFinish} data-played-league-finish="" onClick={onFinish}>Finish season</Button>
                 </div>}
+                {estimates && !tiebreak && <BookDisclosure label="Preseason club estimates" marker="club-estimates">
+                  <div className={`grid gap-2 ${estimates.opponent ? 'sm:grid-cols-2' : ''}`}>
+                    <ClubEstimateCard estimate={estimates.own} />
+                    {estimates.opponent && <ClubEstimateCard estimate={estimates.opponent} />}
+                  </div>
+                </BookDisclosure>}
               </>
             )}
             <dl className="grid grid-cols-3 gap-2 rounded-lg bg-muted/50 p-3 text-center text-xs sm:grid-cols-6 sm:text-sm">
@@ -394,7 +431,7 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
           </>
         )}
       </section>
-      <LeagueHelp roundCount={view.totalRounds} showPreparation={!!preparation} showBook={!!book} showDepth={!!book?.depth} showPromotion={!!promotionPanel} />
+      <LeagueHelp roundCount={view.totalRounds} showPreparation={!!preparation} showBook={!!book} showDepth={!!book?.depth} showPromotion={!!promotionPanel} showClubEstimates={!!estimates} />
     </section>
   );
 }
