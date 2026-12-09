@@ -18930,6 +18930,22 @@ function rivalTeamSheet(
   return { ...sheet, lineupDelta: clamp(average - expected, -7, 0) };
 }
 
+function rivalSheetForFixture(state: CareerState, entry: CalendarEntry, opponent: string, week: number):
+  { sheet: RivalTeamSheet; leagueDate?: CalDate } | null {
+  const ledger = rivalAvailabilityOf(state);
+  if (!ledger) return null;
+  const last = ledger.clubs.find(row => row[0] === opponent);
+  const premier = entry.type === 'league' && careerLeagueOf(state).id === 'premier';
+  if (premier ? (last?.[1] ?? -1) >= entry.round : !last) return null;
+  const date = entryDatesOf(state)[week];
+  if (!date) return null;
+  const round = premier ? entry.round : Math.min(37, (last?.[1] ?? -1) + 1);
+  const sheet = rivalTeamSheet(state, ledger, { round, date }, opponent, premier) ?? {
+    xi: [], bench: [], formationIndex: 0, lineupDelta: -7,
+  };
+  return { sheet, ...(premier ? { leagueDate: date } : {}) };
+}
+
 /** Nominal minutes are used for the league exposure comparison. The full event clock remains in the report. */
 function rivalAppearances(starters: OppXiLine[], bench: OppXiLine[], subs: readonly SubLine[], cards: readonly CardLine[]) {
   const start = new Map<string, number>(starters.flatMap(player => player.key ? [[player.key, 0] as const] : []));
@@ -24800,16 +24816,9 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
   const scoring = careerMatch && entry.type === 'league' ? premierLeagueScoringOf(state, careerLeagueOf(state).id) : undefined;
   const calendarInjuries = careerMatch && !state.worldRatingRunIn && entry.type === 'league' && state.eraId === DEFAULT_ERA_ID
     && !state.customClub && careerLeagueOf(state).id === 'premier' && state.premierLeagueAvailability === PREMIER_LEAGUE_AVAILABILITY_2026_V1;
-  const rivalLedger = careerMatch ? rivalAvailabilityOf(state) : null;
-  const premierLeague = entry.type === 'league' && careerLeagueOf(state).id === 'premier';
-  const date = calendarInjuries || rivalLedger ? entryDatesOf(state)[state.week] : undefined;
-  const matchInjuryDate = calendarInjuries ? date : undefined;
-  const lastRival = rivalLedger?.clubs.find(row => row[0] === fx.opponent);
-  const rivalSelectionDate = rivalLedger && premierLeague && (lastRival?.[1] ?? -1) < entry.round ? date : undefined;
-  const rivalRound = rivalSelectionDate ? entry.round : Math.min(37, (lastRival?.[1] ?? -1) + 1);
-  const useRivalSheet = rivalLedger && date && (rivalSelectionDate || lastRival && !premierLeague);
-  const rivalSheet = useRivalSheet ? rivalTeamSheet(state, rivalLedger, { round: rivalRound, date }, fx.opponent, premierLeague) : null;
-  const rivalDelta = useRivalSheet ? rivalSheet?.lineupDelta ?? -7 : undefined;
+  const rival = careerMatch ? rivalSheetForFixture(state, entry, fx.opponent, state.week) : null;
+  const matchInjuryDate = calendarInjuries ? rival?.leagueDate ?? entryDatesOf(state)[state.week] : undefined;
+  const rivalDelta = rival?.sheet.lineupDelta;
   const { lamMine, lamOpp, mine, oppS } = firstHalfLambdas(state, fx, xi, state.mentality, instructionsOf(state), positionSnapshot, oppStyle, scoring, rivalDelta);
   const ids = xi.map(x => x.p.id);
   const agreementKickoff = entry.type === 'league' && state.playingTimeAgreements ? playingTimeAgreementKickoff(state, ids) : [];
@@ -24819,12 +24828,11 @@ function kickOff(state: CareerState, entry: CalendarEntry, varReviews: CmVarAsk 
      come from the roster the way they always did. Round 742: the roster is
      read minus the men in my squad, so a man I signed off them is not on
      their teamsheet against me. */
-  const squad = useRivalSheet ? rivalSheet ?? { xi: [], bench: [], formationIndex: 0 }
-    : pickOppSquad(oppRosterFor(state, fx.opponent), careerMatch ? { style: oppStyle } : undefined);
+  const squad = rival?.sheet ?? pickOppSquad(oppRosterFor(state, fx.opponent), careerMatch ? { style: oppStyle } : undefined);
   const live: LiveMatch = {
     ...(scoring ? { premierLeagueScoring: scoring } : {}),
     ...(matchInjuryDate ? { premierLeagueAvailability: PREMIER_LEAGUE_AVAILABILITY_2026_V1, matchInjuryDate } : {}),
-    ...(rivalSelectionDate ? { rivalSelectionDate } : {}),
+    ...(rival?.leagueDate ? { rivalSelectionDate: rival.leagueDate } : {}),
     ...(rivalDelta !== undefined ? { rivalLineupDelta: rivalDelta } : {}),
     ...(agreementKickoff.length ? { playingTimeAgreementKickoff: agreementKickoff } : {}),
     ...(defensive ? {defensiveCorner: { ...defensive }, defensiveCornerUsed: true as const} : {}),
@@ -25800,7 +25808,8 @@ export function matchFacts(career: CareerState): MatchFacts | null {
     const selection = uclMatchSelection(withUpcomingMatchAvailability(career), uclSquad);
     const xi = effectiveXIWithSlots(selection);
     const mine = myMatchStrength(career, xi);
-    const oppS = oppStrengthVsMe(career, fx.opponent);
+    const rival = rivalSheetForFixture(career, entry, fx.opponent, w)?.sheet;
+    const oppS = oppStrengthVsMe(career, fx.opponent) + (rival?.lineupDelta ?? 0);
     const ment = MENT_MOD[career.mentality] ?? MENT_MOD.balanced;
     const homeAtk = fx.home === true ? 0.28 : fx.home === false ? -0.12 : 0.08;
     const oppAtk = fx.home === true ? -0.12 : fx.home === false ? 0.28 : 0.08;
@@ -25818,8 +25827,12 @@ export function matchFacts(career: CareerState): MatchFacts | null {
     const t1 = tacticEdge(career, fx, xi, instructions, 1, oppStyle);
     const t2 = tacticEdge(career, fx, xi, instructions, 2, oppStyle);
     const { atk = 0, conceded = 0 } = positionEdge(xi, career.mentality, career) ?? {};
-    const lamMe = clamp(1.25 + (mine - oppS) * 0.055 + ment.atk + homeAtk + duty.atk + (t1 && t2 ? (t1.atk + t2.atk) / 2 : 0) + atk, 0.12, 4.2) * k;
-    const lamOpp = clamp(1.25 + (oppS - mine) * 0.055 + ment.def + oppAtk + duty.def + (t1 && t2 ? (t1.def + t2.def) / 2 : 0) + conceded, 0.12, 4.2) * k;
+    const myBoost = ment.atk + homeAtk + duty.atk + (t1 && t2 ? (t1.atk + t2.atk) / 2 : 0) + atk;
+    const oppBoost = ment.def + oppAtk + duty.def + (t1 && t2 ? (t1.def + t2.def) / 2 : 0) + conceded;
+    const leagueGap = rival ? leagueGapForMatch(career, fx, premierLeagueScoringOf(career, careerLeagueOf(career).id)) : undefined;
+    const [firstMe, firstOpp] = halfLambdas(mine, oppS, myBoost, oppBoost, leagueGap);
+    const lamMe = firstMe * 2 * k;
+    const lamOpp = firstOpp * 2 * k;
     const mass = [0, 0, 0];
     for (let a = 0, pa = Math.exp(-lamMe); a <= 9; a++, pa *= lamMe / a) {
       for (let b = 0, pb = Math.exp(-lamOpp); b <= 9; b++, pb *= lamOpp / b) {
@@ -25862,7 +25875,7 @@ export function matchFacts(career: CareerState): MatchFacts | null {
       .sort((a, b) => (b.seasonGoals - a.seasonGoals) || (b.rating - a.rating))
       .slice(0, 2)
       .map(p => p.name);
-    const oppDanger = oppRosterFor(career, fx.opponent)
+    const oppDanger = (rival ? [...rival.xi].sort((a, b) => b.r - a.r) : oppRosterFor(career, fx.opponent))
       .filter(p => groupOf(p.p) === 'ATT' || groupOf(p.p) === 'MID')
       .slice(0, 2)
       .map(p => p.n);
