@@ -254,6 +254,15 @@ describe('the book', () => {
     ]);
   });
 
+  it('credits the entire rotating squad in the new book while retaining the original book cap', () => {
+    const book = openBook('full-squad', true);
+    const men = Array.from({ length: 41 }, (_, index): BookMan => ({ n: `Rival ${index + 1}`, p: 'CM', r: 72 }));
+    for (const man of men) creditGoal(book, 'Rivals', man);
+    expect(bookClubGoals(book, 'Rivals')).toEqual({ rows: 40, og: 0, u: 1 });
+    expect(readBook(JSON.parse(JSON.stringify(book)), 'full-squad')).toEqual(book);
+    expect(openBook('legacy').fullSquads).toBeUndefined();
+  });
+
   it('reads a damaged book, or the book of another season, as no book', () => {
     const good = fresh();
     creditDeal(good, 'Rivals', dealGoals('damage', 5, XI, RULES));

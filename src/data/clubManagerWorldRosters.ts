@@ -66,6 +66,34 @@ function joinWorld(baked: Record<string, BakedPlayer[]> = CM_ROSTERS_BAKED, read
 
 export const CM_WORLD_ROSTERS: Record<string, BakedPlayer[]> = joinWorld();
 
+// Ages on the December 9 predecessor, for saved Daily editions played before the roster audit.
+const dailyAgesBeforeOpeningAudit: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  Chelsea: { 'Emiliano Martínez': 34 },
+  Liverpool: {
+    'Milos Kerkez': 23, 'Jeremie Frimpong': 26, 'Giorgi Mamardashvili': 26, 'Giovanni Leoni': 20,
+    'Rio Ngumoha': 18, Alisson: 34, 'Federico Chiesa': 29, 'Lewis Koumas': 21,
+  },
+};
+let previousDailyRoster: Record<string, BakedPlayer[]> | undefined;
+let activePreviousDailyRoster: Record<string, BakedPlayer[]> | undefined;
+
+export function onBeforeOpeningAgeAudit<T>(fn: () => T): T {
+  if (activePreviousDailyRoster) return fn();
+  if (!previousDailyRoster) {
+    const before = { ...CM_ROSTERS_BAKED };
+    for (const [club, ages] of Object.entries(dailyAgesBeforeOpeningAudit)) {
+      before[club] = before[club].map(row => ages[row.n] === undefined ? row : { ...row, a: ages[row.n] });
+    }
+    previousDailyRoster = joinWorld(before);
+  }
+  activePreviousDailyRoster = previousDailyRoster;
+  try {
+    return fn();
+  } finally {
+    activePreviousDailyRoster = undefined;
+  }
+}
+
 /* ---------- Round 1600: the curve 1 view, for the two dailies (Proposal 2) ----------
    Manager Hot Seat and Deadline Day deal from this world, and a daily must never re-deal a day people already
    played. So a day dealt before the date the age read reaches the dailies (CM_DAILY_NEW_NUMBERS_FROM in
@@ -112,7 +140,7 @@ const VIEW_WORLDS = new WeakMap<Curve1View, Record<string, BakedPlayer[]> | null
 
 /** The modern world the engine reads now: the live one, or the curve 1 view inside onCurve1View. */
 export function cmWorld(): Record<string, BakedPlayer[]> {
-  return ACTIVE_WORLD ?? CM_WORLD_ROSTERS;
+  return ACTIVE_WORLD ?? activePreviousDailyRoster ?? CM_WORLD_ROSTERS;
 }
 
 /** True while the engine reads the live world and its main squads file is read with age (curve 2): never inside
@@ -123,6 +151,7 @@ export function cmWorldReadsAge(): boolean {
 
 /** What every engine cache keyed on the modern world puts in front of its key: '' for the live world. */
 export function cmWorldTag(): string {
+  if (!ACTIVE_WORLD && activePreviousDailyRoster) return 'daily-before-opening-audit|';
   return ACTIVE_WORLD ? 'curve1|' : '';
 }
 

@@ -39,7 +39,7 @@ import {
   /* Round 1510: the domestic super cup across a move. */
   carryOneOffs, oneOffEntryLabel, oneOffPotential,
   /* Round 1597: the free agent list across a move. */
-  freeAgencyCarry, worldRatingHandover, snapshotRatingDeparture,
+  freeAgencyCarry, restoreRivalInjuries, worldRatingHandover, snapshotRatingDeparture, PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1,
 } from '@/lib/clubManager';
 import type { WorldCompKey } from '@/lib/worldCompetition';
 import { returnAfterJob } from '@/lib/clubManagerReturnToPlay';
@@ -108,7 +108,8 @@ export function dateOfWeek(worldYear: number, weekIdx: number): CalDate {
  * its plan, and only then does anything below change; with no plan every
  * date is the one this function always drew.
  */
-export function dateOfEntries(worldYear: number, calendar: { type: string }[], plan?: SeasonPlan | null): CalDate[] {
+export function dateOfEntries(worldYear: number, calendar: { type: string }[], plan?: SeasonPlan | null, premierLeague = false): CalDate[] {
+  if (premierLeague) return drawPremierEntries(worldYear, calendar);
   if (calendar.some(e => e.type === 'uclNight')) {
     const base = calendar.filter(e => e.type !== 'uclNight');
     const dates = dateOfEntries(worldYear, base, plan);
@@ -127,6 +128,97 @@ export function dateOfEntries(worldYear: number, calendar: { type: string }[], p
 }
 
 const NO_MIDWEEK_ROUNDS: ReadonlySet<number> = new Set();
+
+// Simulated round slots, relative to the first January Saturday and the final May Sunday.
+// The opening weekend, five midweeks and seven short turnarounds follow the shape of 2026/27.
+// See https://www.premierleague.com/en/news/4468487/dates-for-202627-premier-league-season-confirmed
+// and https://www.premierleague.com/en/news/4675097/all-380-fixtures-for-2026-27
+const PREMIER_LEAGUE_WINTER_OFFSETS = [
+  -133, -126, -119, -112, -105, -84, -77, -70, -63, -56, -42, -35, -31, -28, -21,
+  -14, -7, -3, 0, 4, 14, 21, 28, 35, 39, 49, 56, 60, 70, 77,
+];
+const PREMIER_LEAGUE_RUN_IN_OFFSETS = [-50, -43, -36, -29, -22, -15, -7, 0];
+
+function premierLeagueJanuary(worldYear: number): CalDate {
+  return saturdayAfter({ y: worldYear, m: 12, d: 31 });
+}
+
+export function premierLeagueRoundDates(worldYear: number): CalDate[] {
+  const january = premierLeagueJanuary(worldYear);
+  const mayDay = { y: worldYear + 1, m: 5, d: 31 };
+  const finale = addDays(mayDay, -dayOfWeek(mayDay.y, mayDay.m, mayDay.d));
+  return [
+    ...PREMIER_LEAGUE_WINTER_OFFSETS.map(days => addDays(january, days)),
+    ...PREMIER_LEAGUE_RUN_IN_OFFSETS.map(days => addDays(finale, days)),
+  ];
+}
+
+const PREMIER_EUROPE_MINIMUM_REST = 3;
+const isPremierEuropeanNight = (type: string): boolean => type === 'uclNight' || type === 'uel';
+const occupiesPremierMatchDay = (type: string): boolean => isPremierEuropeanNight(type)
+  || type === 'league' || type === 'cup' || type === 'oneOff' || type === 'promotion';
+
+/** Place other entries inside the room left by the shared league dates. */
+function drawPremierEntries(worldYear: number, calendar: { type: string }[]): CalDate[] {
+  const roundDates = premierLeagueRoundDates(worldYear);
+  const leagueEntries = calendar.flatMap((entry, index) => entry.type === 'league' ? [index] : []);
+  let round = 0;
+  let previous: CalDate | undefined;
+  return calendar.map(({ type }, index) => {
+    const nextLeague = roundDates[round];
+    if (type === 'league') {
+      round += 1;
+      previous = nextLeague;
+    } else if (!previous) {
+      // Leave the three days the opening one-off placer expects before kickoff.
+      previous = addDays(nextLeague, -3 - (leagueEntries[round] ?? index) + index + 1);
+    } else {
+      const dow = dayOfWeek(previous.y, previous.m, previous.d);
+      const midweek = ((type === 'uel' ? 4 : 3) - dow + 7) % 7 || 7;
+      const preferred = type === 'window' ? 1 : type === 'promotion' ? 7 : midweek;
+      const room = leagueEntries[round] === undefined ? preferred : Math.max(1,
+        daysBetween(previous, nextLeague) - Math.max(leagueEntries[round] - index, isPremierEuropeanNight(type) ? PREMIER_EUROPE_MINIMUM_REST : 1));
+      previous = addDays(previous, Math.min(preferred, room));
+    }
+    return previous;
+  });
+}
+
+/** Seat each European night after its phase anchor, keeping other played matches and the window in place. */
+export function placePremierEuropeanNights(
+  calendar: readonly { type: string }[], anchors: readonly number[], type: 'uclNight' | 'uel',
+  redate: (entries: { type: string }[]) => CalDate[],
+): number[] {
+  const entries = calendar.slice();
+  const slots: number[] = [];
+  let dates = redate(entries);
+  let nextSlot = 1;
+  for (const anchor of anchors) {
+    const anchorIsPlaceholder = calendar[anchor]?.type === 'uclGroup' || calendar[anchor]?.type === 'uclKo';
+    let slot = Math.min(entries.length, Math.max(nextSlot, anchor + slots.length + (anchorIsPlaceholder ? 0 : 1)));
+    let acceptedDates: CalDate[] | undefined;
+    for (; slot < entries.length; slot += 1) {
+      const candidate = entries.slice();
+      candidate.splice(slot, 0, { type });
+      const drawn = redate(candidate);
+      const target = drawn[slot];
+      let left = slot - 1;
+      while (left >= 0 && !occupiesPremierMatchDay(entries[left].type)) left -= 1;
+      const right = entries.findIndex((entry, i) => i >= slot && occupiesPremierMatchDay(entry.type));
+      if (left >= 0 && daysBetween(drawn[left], target) < PREMIER_EUROPE_MINIMUM_REST) continue;
+      if (right >= 0 && daysBetween(target, drawn[right + 1]) < PREMIER_EUROPE_MINIMUM_REST) continue;
+      if (entries.some((entry, i) => (occupiesPremierMatchDay(entry.type) || entry.type === 'window')
+        && dateKey(dates[i]) !== dateKey(drawn[i < slot ? i : i + 1]))) continue;
+      acceptedDates = drawn;
+      break;
+    }
+    entries.splice(slot, 0, { type });
+    dates = acceptedDates ?? redate(entries);
+    slots.push(slot - slots.length);
+    nextSlot = slot + 1;
+  }
+  return slots;
+}
 
 /** The drawing rule above from a given opening Saturday, with the league
  *  rounds named in `midweek` played on the Wednesday after a Saturday. */
@@ -202,9 +294,17 @@ export function seasonPlanOf(state: Pick<CareerState, 'startYear' | 'season' | '
   return late && late.kickoff.y === worldYearOf(state) ? { kickoff: late.kickoff, summerClose: late.summerClose } : null;
 }
 
+type CalendarCareer = Pick<CareerState, 'startYear' | 'season' | 'eraId' | 'clubName' | 'customClub' | 'premierLeagueRivalAvailability' | 'worldRatingRunIn'>;
+
+export function usesPremierLeagueCalendar(state: CalendarCareer): boolean {
+  return state.premierLeagueRivalAvailability === PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1
+    && state.eraId === DEFAULT_ERA_ID && !state.customClub && !state.worldRatingRunIn
+    && careerLeagueOf(state).id === 'premier';
+}
+
 /** Every entry's date for the save's current season, late start included. */
-export function entryDatesOf(state: Pick<CareerState, 'startYear' | 'season' | 'eraId' | 'clubName' | 'customClub' | 'calendar'>): CalDate[] {
-  return dateOfEntries(worldYearOf(state), state.calendar, seasonPlanOf(state));
+export function entryDatesOf(state: CalendarCareer & Pick<CareerState, 'calendar'>): CalDate[] {
+  return dateOfEntries(worldYearOf(state), state.calendar, seasonPlanOf(state), usesPremierLeagueCalendar(state));
 }
 
 /**
@@ -236,9 +336,12 @@ export function worldCompNightDates(state: CareerState, comp: WorldCompKey): Cal
 }
 export function worldUclNightDates(state: CareerState): CalDate[] | null { return worldCompNightDates(state, 'ucl'); }
 
-/** The opening Saturday of the save's current season. */
-export function kickoffOf(state: Pick<CareerState, 'startYear' | 'season' | 'eraId' | 'clubName' | 'customClub'>): CalDate {
-  return seasonPlanOf(state)?.kickoff ?? seasonKickoff(worldYearOf(state));
+/** The opening day of the save's current season. */
+export function kickoffOf(state: CalendarCareer): CalDate {
+  const year = worldYearOf(state);
+  return usesPremierLeagueCalendar(state)
+    ? addDays(premierLeagueJanuary(year), PREMIER_LEAGUE_WINTER_OFFSETS[0])
+    : seasonPlanOf(state)?.kickoff ?? seasonKickoff(year);
 }
 
 /**
@@ -1120,6 +1223,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
     /* A new appointment's mandate, the same opening the rollover gives a move. */
     boardConfidence: legacySeason(career) ? LEGACY_NEW_JOB_BOARD : BOARD_FRESH,
     season: career.season,
+    ...(career.rivalAvailability ? { rivalAvailability: plainCopy(career.rivalAvailability) } : {}),
     /* Round 978: the new club's international block, played through the
        run-in in the fresh save's season one, carried onto this season's
        number so the breaks still to come are not lost with the move. The
@@ -1201,6 +1305,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
   carryOneOffs(career, joined);
   /* Round 1501: the level's cheque and wage room on the new job (the identity on Normal). */
   carrySeniorClub(career, joined);
+  restoreRivalInjuries(joined);
   const appointed = applyNewJobDials(joined);
   if (appointed.transferInstalments) settleTransferInstalments(appointed, {season:appointed.season, week:appointed.week});
   return appointed;
