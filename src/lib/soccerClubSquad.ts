@@ -38,6 +38,7 @@
  * Still display only: nothing below is read by the simulation.
  */
 import { CLUB_SQUADS, CLUB_DATA_NAME, CLUB_SQUAD_YEARS } from '@/data/clubSquads';
+import { MAN_UNITED_OPENING_2026 } from '@/data/soccerCareerManUnitedOpening2026';
 import type { CareerState } from './soccerCareerEngine';
 import { projectLeagueApps } from './soccerCareerEngine';
 import { phoneAppsSwing } from './soccerPhone';
@@ -45,6 +46,7 @@ import { dressingRoomApps } from './careerForm';
 import { recentClubForm, type RecentClubForm } from './soccerCareerSelection';
 import { reducedRoleForSeason, reducedRoleSwing, type ReducedRolePlan } from './soccerCareerRole';
 import { genClubSquad, roleName, ELEVEN_SHAPE } from './soccerClubSquadGen';
+import { PLAYED_LEAGUE_PREPARATION } from './soccerCareerMatchPreparation';
 
 export type SquadGroup = 'GK' | 'DEF' | 'MID' | 'ATT';
 
@@ -55,9 +57,9 @@ export interface SquadMan {
   group: SquadGroup;
   /** True for the one row that is the player himself. */
   me?: boolean;
-  /* Round 1115: invented men only. A real man never has any of these. */
   /** "<slot>:<run>", the same for as long as he is at the club. */
   id?: string;
+  /** Age on August 1 of the displayed season, when available. */
   age?: number;
   nation?: string;
   /** The season start year of the summer he arrived. */
@@ -202,6 +204,7 @@ export interface LivingSquad {
   club: string;
   year: number;
   source: SquadSource;
+  openingSnapshot?: '2026-09-03';
   /** Best first, the player not in it. */
   men: SquadMan[];
 }
@@ -228,6 +231,7 @@ export interface SquadView {
   club: string;
   year: number;
   source: SquadSource;
+  openingSnapshot?: LivingSquad['openingSnapshot'];
   /** How many men of the club's last real squad are still here (invented squads only). */
   carried: number;
   group: SquadGroup;
@@ -269,8 +273,21 @@ export function squadNow(c: CareerState): SquadAt | null {
   return { club: c.currentClub, country: c.currentClubCountry, tier: c.currentClubTier, year: comingYear };
 }
 
-export function livingSquad(saveKey: string, at: SquadAt): LivingSquad | null {
+const openingUnitedEstimates: Record<string, number> = { 'Karl Darlow': 73, 'Dermot Mee': 64, 'Shea Lacey': 59 };
+const openingUnited: SquadMan[] = MAN_UNITED_OPENING_2026.map(({ name, pos, birthDate, rating }) => ({
+  name, pos, group: groupOf(pos),
+  age: 2026 - Number(birthDate.slice(0, 4)) - Number(birthDate.slice(5) > '08-01'),
+  ovr: rating ?? openingUnitedEstimates[name],
+})).sort((a, b) => b.ovr - a.ovr || a.name.localeCompare(b.name));
+
+export function livingSquad(saveKey: string, at: SquadAt, useOpeningSnapshot = false): LivingSquad | null {
   if (!at.club || !Number.isFinite(at.year) || !Number.isFinite(at.tier)) return null;
+  if (useOpeningSnapshot && at.year >= 2026 && CLUB_DATA_NAME[at.club] === 'Manchester United') {
+    const info = { club: at.club, year: at.year, openingSnapshot: '2026-09-03' } as const;
+    if (at.year === 2026) return { ...info, source: 'real', men: openingUnited };
+    const base = { men: openingUnited, year: 2026 };
+    return { ...info, source: 'invented', men: genClubSquad({ ...at, saveKey, base }) };
+  }
   const real = seasonSquad(at.club, at.year);
   if (real) return { club: at.club, year: at.year, source: 'real', men: real };
   const q = { saveKey, club: at.club, country: at.country ?? '', tier: at.tier, year: at.year };
@@ -330,7 +347,7 @@ const GROUPS: SquadGroup[] = ['GK', 'DEF', 'MID', 'ATT'];
  */
 export function squadView(c: CareerState, at: SquadAt | null = squadNow(c), myOverall: number = c.overall): SquadView | null {
   if (!at) return null;
-  const squad = livingSquad(squadSaveKey(c), at);
+  const squad = livingSquad(squadSaveKey(c), at, c.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION);
   if (!squad) return null;
   const men = squad.source === 'roles' ? rolesWithHim(squad.men, groupOf(c.position), myOverall) : squad.men;
   const chart = chartFrom(men, at.club, at.year, c.position, myOverall, c.playerName);
@@ -351,6 +368,7 @@ export function squadView(c: CareerState, at: SquadAt | null = squadNow(c), myOv
     club: at.club,
     year: at.year,
     source: squad.source,
+    ...(squad.openingSnapshot ? { openingSnapshot: squad.openingSnapshot } : {}),
     carried: squad.source === 'invented' ? men.filter(m => !m.id).length : 0,
     group: chart.group,
     queue: chart.men,
