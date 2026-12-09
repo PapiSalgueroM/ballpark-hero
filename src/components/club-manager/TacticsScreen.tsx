@@ -7,8 +7,9 @@ import {
   slotPosition, defensiveLineY, lineLabel,
   benchFor, dutyOptions, slotDuty,
   SET_PIECE_KEYS, setPieceCandidates,
-  SHOOTOUT_MAX_ORDER, shootoutOrderOf, instructionsOf,
+  SHOOTOUT_MAX_ORDER, shootoutOrderOf, instructionsOf, withUpcomingMatchAvailability,
 } from '@/lib/clubManager';
+import { matchInjuryLabel } from '@/lib/clubManagerInjuries';
 import { SET_PIECE_INFO, DUTY_INFO } from '@/lib/clubManagerUiInfo';
 import type { CareerState, CMPlayer, Mentality, Duty, SetPieceKey, FitGrade, HalftimePlan } from '@/lib/clubManager';
 import { instructionsSummary, opponentStyle, type TeamInstructions } from '@/lib/clubManagerTactics';
@@ -125,9 +126,10 @@ interface TacticsScreenProps {
  * takers with the same-position-first lists the engine ranks.
  */
 export function TacticsScreen({
-  career, onFormation, onMentality, onInstructions, theirOpponent, onSlot, onSwap, onAutoPick, onDuty, onSetPiece, onAutoSetPieces,
+  career: savedCareer, onFormation, onMentality, onInstructions, theirOpponent, onSlot, onSwap, onAutoPick, onDuty, onSetPiece, onAutoSetPieces,
   onShootoutOrder, openTileRequest, onOpenTileRequestDone, onSaveMatchPlan, onApplyMatchPlan, onDeleteMatchPlan, onHalftimePlan, onCustomShape,
 }: TacticsScreenProps) {
+  const career = useMemo(() => withUpcomingMatchAvailability(savedCareer), [savedCareer]);
   const [openSlot, setOpenSlot] = useState<number | null>(null);
   /* Round 1522: the instructions tile, folded until asked for. */
   const [instrOpen, setInstrOpen] = useState(false);
@@ -962,7 +964,7 @@ export function TacticsScreen({
             const avail = isAvailable(p);
             const grade = benchSlot ? fitGrade(p, benchSlot) : null;
             const why = p.injuryWeeks > 0
-              ? `injured, ${p.injuryWeeks} week${p.injuryWeeks === 1 ? '' : 's'}`
+              ? matchInjuryLabel(p.matchInjury, p.majorInjury) ?? `injured, ${p.injuryWeeks} week${p.injuryWeeks === 1 ? '' : 's'}`
               : p.suspendedMatches > 0 ? `suspended, ${p.suspendedMatches} match${p.suspendedMatches === 1 ? '' : 'es'}` : '';
             return (
               <button

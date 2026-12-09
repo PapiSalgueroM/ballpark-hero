@@ -84,6 +84,7 @@
  *                              Cremonese block. Section 13.
  *   ROSTER_ADJ_CONTROL=arsenal-club  Foreign Arsenal namesake restored to the London club. Section 14.
  *   ROSTER_ADJ_CONTROL=arsenal-age   David Raya restored to the age fallback. Section 14.
+ *   ROSTER_ADJ_CONTROL=mancity-age  Rico Lewis restored to the age fallback. Section 15.
  * A control refuses to run unless every block and row it touches appears exactly
  * once, and unless the edit really changes the source.
  *
@@ -104,6 +105,9 @@ const begin = (id, title) => { section = id; console.log(title); };
 /* Each control puts back rows exactly as they shipped before the round that
    fixed them, and names the section that must catch it. */
 const CONTROLS = {
+  'mancity-age': { expect: '15', what: 'Rico Lewis put back at his fallback age of 22',
+    remove: [['Manchester City', 'Rico Lewis']],
+    add: [['Manchester City', `    { n: 'Rico Lewis', p: 'RB', a: 22, v: 26.3, r: 84 },`]] },
   'arsenal-club': { expect: '14', what: 'Valentín Serrano put back in the English Arsenal block',
     add: [['Arsenal', `    { n: 'Valentín Serrano', p: 'LM', a: 20, v: 0.8, r: 64 },`]] },
   'arsenal-age': { expect: '14', what: 'David Raya put back at his fallback age of 31',
@@ -410,6 +414,20 @@ before = failures;
   }
 }
 if (failures === before) console.log('   six exact ages and the foreign-club exclusion agree with the audit');
+
+begin('15', '15) Manchester City keeps the verified opening ages');
+before = failures;
+{
+  const ages = new Map(ROSTERS['Manchester City'].map(row => [row.n, row.a]));
+  for (const [player, age] of [
+    ['Rayan Cherki', 22], ['Elliot Anderson', 23], ['Ayyoub Bouaddi', 18],
+    ['Matheus Nunes', 27], ['Rico Lewis', 21],
+  ]) {
+    const actual = ages.get(player);
+    if (actual !== age) fail(`${player}: expected age ${age} on 2026-08-01, got ${actual ?? 'absent'}`);
+  }
+}
+if (failures === before) console.log('   five exact Manchester City ages agree with the audit');
 
 /* ------------------------------------------------------------------ */
 if (CONTROL) {

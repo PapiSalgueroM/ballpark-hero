@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { ChevronLeft, Play, Zap } from 'lucide-react';
 import type { BenchOrder, CareerState, MatchFacts, FormResult, TalkTone } from '@/lib/clubManager';
-import { toLeague, dugoutOf, defensiveCornerPlayers } from '@/lib/clubManager';
+import { toLeague, dugoutOf, defensiveCornerPlayers, withUpcomingMatchAvailability } from '@/lib/clubManager';
 import { uclMatchSelection, uclNeedsCover } from '@/lib/clubManagerUclRegistration';
 import { MadeUpTag } from '@/components/club-manager/SquadScreen';
 import { DUGOUT_MADE_UP_TITLE, DUGOUT_PARTIAL_TITLE } from '@/lib/realDugouts';
@@ -91,7 +91,7 @@ export function MatchCentre({
   const [dismissalPlan, setDismissalPlan] = useState<DismissalPlan | null>(null);
   const [fitnessBenchPlan, setFitnessBenchPlan] = useState<FitnessBenchPlan | null>(null);
   const [lateEqualizerPlan, setLateEqualizerPlan] = useState<LateEqualizerPlan | null>(null);
-  const selection = uclMatchSelection(career, f.uclSquad);
+  const selection = uclMatchSelection(withUpcomingMatchAvailability(career), f.uclSquad);
   const cornerPlayers = defensiveCornerPlayers(selection);
   const omitted = f.uclSquad ? career.squad.filter(p => career.xiIds.includes(p.id) && !f.uclSquad!.includes(p.id)) : [];
   const pair = flankPlan && kickoffFlankPlayers(selection, flankPlan.side);
