@@ -1,3 +1,9 @@
+### December 9, 2026. Premier League reserve registration and call-ups
+
+The `premier-league-opening-reserves-2026-v1` opening pack adds 26 verified reserves from eight clubs. Seventeen are listed as U21 and nine as seniors. The match pool uses the published September 3 registration date. The reserve desk shows that date, gives the projected wage and rating, and lets a manager use an open first-team squad slot. A call-up preserves the player's identity on the team sheet and across loans, sales, job changes and saves. [Reserve source audit](audits/PREMIER-LEAGUE-OPENING-RESERVES-2026-12-09.md)
+
+The 20-season paired comparison recorded 992 appearances for the added reserves. The average number of rival players used rose from 23.02 to 23.28. The full checks are in qualification. Coverage is still partial, and senior squad limits and homegrown decisions need their own complete registration inputs.
+
 ### December 9, 2026. Published Premier League opening contracts
 
 A fresh modern Premier League Club Manager save pins `club-contracts-2026-v1`. Opening deals use verified published terms for 36 permanent players from Arsenal, Manchester City and Liverpool, plus Ronald Araújo's Barcelona deal and separate Liverpool loan. The contract desk shows published season or calendar dates where supported. Unpublished opening ends cannot trigger a release, and wages in the game are estimates. The desk offers new agreements for players whose original expiry is unpublished. A transfer or signed renewal starts a new game contract. [Opening contract audit](audits/SOCCER-OPENING-CONTRACTS-2026-12-09.md)

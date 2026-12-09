@@ -6,6 +6,7 @@
  *   node scripts/auditSoccerSeasonRealism.mjs --legacy
  *   node scripts/auditSoccerSeasonRealism.mjs --rivals [--seasons=1000]
  *   node scripts/auditSoccerSeasonRealism.mjs --rivals --contracts [--seasons=1000]
+ *   node scripts/auditSoccerSeasonRealism.mjs --rivals --contracts --reserves [--seasons=1000]
  *   node scripts/auditSoccerSeasonRealism.mjs --smoke [--seasons=4]
  *   node scripts/auditSoccerSeasonRealism.mjs --smoke --control=missing-injuries
  * The smoke checks records and prints the metrics without applying the full
@@ -75,7 +76,7 @@ function sampleSeed(base, index) {
   return (base + Math.imul(index + 1, 0x9e3779b9)) >>> 0;
 }
 
-function runSeason(game, index, baseSeed, control, legacy, rivals, contracts) {
+function runSeason(game, index, baseSeed, control, legacy, rivals, contracts, reserves) {
   let seed = sampleSeed(baseSeed, index);
   Math.random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -91,6 +92,8 @@ function runSeason(game, index, baseSeed, control, legacy, rivals, contracts) {
   const availability = legacy ? undefined : game.PREMIER_LEAGUE_AVAILABILITY_2026_V1;
   const rivalRules = rivals ? game.PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1 : undefined;
   const contractRules = contracts ? game.OPENING_CONTRACT_EDITION : undefined;
+  const reserveRules = reserves ? game.PL_OPENING_RESERVES_2026 : undefined;
+  if (reserves) assert(reserveRules, 'verified opening reserve rules');
   if (contracts) assert(contractRules, 'verified opening contract rules');
   if (!legacy) assert(availability, 'the current ruleset must include dated injury availability');
   if (rivals) assert(rivalRules, 'the current ruleset must include rival availability');
@@ -101,6 +104,7 @@ function runSeason(game, index, baseSeed, control, legacy, rivals, contracts) {
     ...(availability ? { premierLeagueAvailability: availability } : {}),
     ...(rivalRules ? { premierLeagueRivalAvailability: rivalRules } : {}),
     ...(contractRules ? { openingContractTerms: contractRules } : {}),
+    ...(reserveRules ? { premierLeagueReserves: reserveRules } : {}),
   });
   assert.equal(start.premierLeagueScoring, scoring, 'opening career pins the requested scoring rules');
   assert.equal(start.premierLeagueAvailability, availability, 'opening career pins the requested availability rules');
@@ -119,6 +123,13 @@ function runSeason(game, index, baseSeed, control, legacy, rivals, contracts) {
     assert.equal(game.worldRosterFor(start, 'Barcelona').some(row => row.worldRosterKey === araujo.key), false,
       'no active player registration at the parent club');
   }
+  assert.equal(start.premierLeagueReserves, reserveRules, 'opening career reserve edition');
+  const openingReserveRecords = reserves
+    ? game.worldRosterView(start)?.records.filter(record => record.player.openingReserve) ?? [] : [];
+  if (reserves) assert.equal(openingReserveRecords.length, 26, 'audited opening reserve count');
+  const reserveKind = new Map(openingReserveRecords.map(record => [record.key, record.player.openingReserve.kind]));
+  const reserveEvidence = { held: openingReserveRecords.length, fixturePlayers: 0, appearances: 0, seniorAppearances: 0,
+    youthAppearances: 0, starts: 0, minutes: 0, distinct: new Set() };
   let state = game.turnOnNoSack(game.beginLeagueCoachSeason(start));
   assert(state && state.realLeagueFixtures === game.REAL_PREMIER_FIXTURE_KEY, 'opening career must hold the published Premier League fixture list');
 
@@ -153,6 +164,31 @@ function runSeason(game, index, baseSeed, control, legacy, rivals, contracts) {
     if (rivalAudit) {
       const rivalControl = !appliedControl && rivalAuditControls.includes(control) ? control : undefined;
       if (observeRivalRound(game, rivalAudit, before, state, report, entry.round, fixtureDay, rivalControl)) appliedControl = true;
+      if (reserveRules) for (const team of report.rivalTeams) {
+        const starts = new Set(team.starters.map(p => p.key));
+        const played = new Set([...starts, ...team.substitutions.map(p => p.onId)]);
+        const selected = new Set([...team.starters, ...team.bench].map(p => p.key));
+        if (control === 'early-reserve' && entry.round === 0 && !appliedControl) {
+          const firstKey = openingReserveRecords[0].key;
+          assert(!selected.has(firstKey), 'early reserve control must alter a team sheet');
+          selected.add(firstKey);
+          appliedControl = true;
+        }
+        for (const key of selected) {
+          if (!reserveKind.has(key)) continue;
+          assert(fixtureDay >= '2026-09-03', 'reserve appeared on a team sheet before September registration');
+          reserveEvidence.fixturePlayers++;
+        }
+        for (const key of played) {
+          const kind = reserveKind.get(key);
+          if (!kind) continue;
+          reserveEvidence.distinct.add(key);
+          reserveEvidence.appearances++;
+          reserveEvidence[kind === 'senior' ? 'seniorAppearances' : 'youthAppearances']++;
+          if (starts.has(key)) reserveEvidence.starts++;
+          reserveEvidence.minutes += team.appearances.find(row => row.key === key)?.minutes ?? 0;
+        }
+      }
     }
     const injuredBefore = fixtureDay
       ? before.squad.filter(player => player.matchInjury && player.matchInjury.returnDate > fixtureDay) : [];
@@ -263,16 +299,17 @@ function runSeason(game, index, baseSeed, control, legacy, rivals, contracts) {
     ownGoals: rivalGoals.own, unnamedGoals: rivalGoals.unnamed, managedResidual,
     injuries, injuryWeeks, majorInjuries, injuryDurations, expectedInjuryDays, missedLeagueSelections,
     ...(rivalAudit ? { rivalAudit: finishRivalAudit(rivalAudit, matchesPerClub, league.clubs.length - 1), rivalRules } : {}),
+    ...(reserveRules ? { reserveEvidence: { ...reserveEvidence, distinct: reserveEvidence.distinct.size } } : {}),
   };
 }
 
 async function sampleWorker() {
-  const { bundle, start, end, baseSeed, control, legacy, rivals, contracts } = workerData;
+  const { bundle, start, end, baseSeed, control, legacy, rivals, contracts, reserves } = workerData;
   globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
   const game = await import(pathToFileURL(bundle).href);
   for (let index = start; index < end; index += 1) {
     try {
-      parentPort.postMessage({ index, sample: runSeason(game, index, baseSeed, control, legacy, rivals, contracts) });
+      parentPort.postMessage({ index, sample: runSeason(game, index, baseSeed, control, legacy, rivals, contracts, reserves) });
     } catch (error) {
       throw new Error(`season ${index + 1}, seed ${sampleSeed(baseSeed, index)}: ${error.message}`, { cause: error });
     }
@@ -282,7 +319,7 @@ async function sampleWorker() {
 async function main() {
   const { values } = parseArgs({ options: {
     seasons: { type: 'string' }, workers: { type: 'string' }, seed: { type: 'string' },
-    offset: { type: 'string' }, smoke: { type: 'boolean' }, control: { type: 'string' }, legacy: { type: 'boolean' }, rivals: { type: 'boolean' }, contracts: { type: 'boolean' },
+    offset: { type: 'string' }, smoke: { type: 'boolean' }, control: { type: 'string' }, legacy: { type: 'boolean' }, rivals: { type: 'boolean' }, contracts: { type: 'boolean' }, reserves: { type: 'boolean' },
   } });
   const seasons = Number(values.seasons ?? (values.smoke ? 4 : 1000));
   const offset = Number(values.offset ?? 0);
@@ -294,10 +331,12 @@ async function main() {
   assert(Number.isInteger(baseSeed) && baseSeed >= 0 && baseSeed <= 0xffffffff, '--seed must be an unsigned 32-bit integer');
   assert(values.control === undefined || (values.smoke && (controls.includes(values.control)
     || (values.rivals && rivalAuditControls.includes(values.control))
-    || (values.contracts && values.control === 'missing-opening-contract'))), '--control must name a supported smoke control');
+    || (values.contracts && values.control === 'missing-opening-contract')
+    || (values.reserves && values.control === 'early-reserve'))), '--control must name a supported smoke control');
   assert(!values.legacy || values.control !== 'same-day-return', 'same-day return control requires dated injuries');
   assert(!values.legacy || !values.rivals, '--rivals requires the current ruleset');
   assert(!values.contracts || values.rivals, '--contracts requires --rivals');
+  assert(!values.reserves || values.contracts, '--reserves requires --contracts');
 
   const started = performance.now();
   const tmp = await mkdtemp(path.join(tmpdir(), 'dukb-soccer-season-'));
@@ -324,7 +363,7 @@ async function main() {
     console.log(`Production engine bundled with current rosters and fixture list in ${seconds()}s.`);
     await Promise.all(Array.from({ length: workers }, (_, slot) => new Promise((resolve, reject) => {
       const thread = new Worker(new URL(import.meta.url), { workerData: {
-        bundle, start: offset + Math.floor(slot * seasons / workers), end: offset + Math.floor((slot + 1) * seasons / workers), baseSeed, control: values.control, legacy: values.legacy, rivals: values.rivals, contracts: values.contracts,
+        bundle, start: offset + Math.floor(slot * seasons / workers), end: offset + Math.floor((slot + 1) * seasons / workers), baseSeed, control: values.control, legacy: values.legacy, rivals: values.rivals, contracts: values.contracts, reserves: values.reserves,
       } });
       threads.push(thread);
       thread.on('message', ({ index, sample }) => {
@@ -389,6 +428,8 @@ async function main() {
     metrics, windows, sources,
     ...(rivalReport ? { rivals: rivalReport } : {}),
     ...(values.contracts ? { openingContracts: { verifiedPerSeason: 37, seasonsChecked: completed } } : {}),
+    ...(values.reserves ? { reserves: Object.fromEntries(Object.keys(samples[0].reserveEvidence).map(key =>
+      [key, samples.reduce((total, sample) => total + sample.reserveEvidence[key], 0)])) } : {}),
   }));
   assert(!values.control, 'negative control unexpectedly passed');
   if (values.smoke) {

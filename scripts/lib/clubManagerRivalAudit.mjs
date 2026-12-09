@@ -141,7 +141,7 @@ export function observeRivalRound(game, audit, before, state, report, round, dat
     const eligible = new Set([...keys, ...team.bench.map(player => player.key)]);
     assert.equal(eligible.size, keys.length + team.bench.length, `duplicate rival team sheet key for ${label}`);
     const roster = new Map();
-    for (const player of game.worldRosterFor(before, team.club)) {
+    for (const player of game.worldRosterFor(before, team.club, undefined, undefined, game.parseIsoDate(date))) {
       const key = player.worldRosterKey ?? game.worldRosterKey(before, team.club, game.bakedToCMPlayer(player), player.since);
       if (key && !managedKeys.has(key) && !managedNamesWithoutKey.has(player.n)) roster.set(key, player);
     }
