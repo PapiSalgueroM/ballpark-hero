@@ -6,6 +6,8 @@ import { CAREER_CLUB_POOL, CAREER_LEAGUE_LADDER } from '../data/soccerCareerClub
 import { CAREER_LOWER_CLUBS } from '../data/soccerCareerLowerClubs';
 import { clubKeyOf as clubKey } from '../data/clubRivalries';
 import { keyedRng } from './keyedRng';
+import { CHAMPIONSHIP_PROMOTION_2026, readPromotionReceipt, simulateChampionshipPromotion, type ChampionshipPromotion, type ChampionshipPromotionReceipt } from './soccerCareerChampionshipPromotion';
+import { promotionWinner } from './clubManagerChampionshipPlayoffs';
 
 export interface LeagueMovement { club: string; from: string; to: string; kind: 'promoted' | 'relegated' }
 export interface LeagueWorldSeason {
@@ -19,8 +21,15 @@ export interface LeagueWorldSeason {
    *  The whole world's moves, about 26 a season, were written on every row
    *  and read by nothing, which alone added 34 to 40 KB to a long save. */
   movements?: LeagueMovement[];
+  englishPromotion?: ChampionshipPromotionReceipt;
 }
-export interface CareerLeagueWorld { year: number; leagues: Record<string, string[]>; movements: LeagueMovement[] }
+export interface CareerLeagueWorld {
+  year: number;
+  leagues: Record<string, string[]>;
+  movements: LeagueMovement[];
+  championshipPromotionRules?: typeof CHAMPIONSHIP_PROMOTION_2026;
+  englishPromotion?: ChampionshipPromotionReceipt;
+}
 
 /** Each count is also Club Manager's LEAGUE_RULES drop for the same league
  *  (src/lib/clubManager.ts); src/test/soccerCareerLeagueWorld.test.ts holds
@@ -52,10 +61,33 @@ export function readLeagueWorldSeason(row: SeasonRecord): LeagueWorldSeason | nu
   return held;
 }
 
-function initialWorld(year: number): CareerLeagueWorld {
+export function readChampionshipPromotion(row: SeasonRecord): ChampionshipPromotion | null {
+  const held = readLeagueWorldSeason(row);
+  const promotion = readPromotionReceipt(held?.englishPromotion, row.year);
+  if (!held || !promotion || (held.league !== 'Championship' && held.league !== 'Premier League')) return null;
+  const qualifiers = [...promotion.automatic, ...promotion.seeds];
+  if (held.league === 'Championship') {
+    if (!qualifiers.every(club => held.members.some(member => same(member, club))) || !same(held.champion, qualifiers[0])) return null;
+    const winner = promotionWinner(promotion.playoffs);
+    const movements = Array.isArray(held.movements) ? held.movements : [];
+    if (!winner || movements.length !== 3 || ![...promotion.automatic, winner].every((club, index) => {
+      const move = movements[index];
+      return typeof move?.club === 'string' && same(move.club, club) && move.from === 'Championship'
+        && move.to === 'Premier League' && move.kind === 'promoted';
+    })) return null;
+    const rank = qualifiers.findIndex(club => same(club, row.club)) + 1;
+    if (row.leagueFinish && (rank > 0 ? row.leagueFinish !== rank : row.leagueFinish <= qualifiers.length)) return null;
+  } else {
+    const known = [...initialMembers('Championship'), ...initialMembers('Premier League')].map(clubKey);
+    if (qualifiers.some(club => !known.includes(clubKey(club)) || held.members.some(member => same(member, club)))) return null;
+  }
+  return promotion;
+}
+
+function initialWorld(year: number, rules: CareerState['championshipPromotionRules']): CareerLeagueWorld {
   const leagues: Record<string, string[]> = {};
   for (const p of PYRAMIDS) for (const league of [p.upper, p.lower]) leagues[league] = initialMembers(league);
-  return { year, leagues, movements: [] };
+  return { year, leagues, movements: [], ...(rules === CHAMPIONSHIP_PROMOTION_2026 ? { championshipPromotionRules: rules } : {}) };
 }
 
 /** Non-player tables use independent yearly form on the game's existing
@@ -85,6 +117,7 @@ export function leagueWorldOrder(world: CareerLeagueWorld, league: string, playe
 export function finishLeagueWorld(world: CareerLeagueWorld, playerName: string, clubs: ClubData[], played?: { league: string; order: string[] }): CareerLeagueWorld {
   const leagues = Object.fromEntries(Object.entries(world.leagues).map(([league, members]) => [league, [...members]]));
   const movements: LeagueMovement[] = [];
+  let englishPromotion: ChampionshipPromotionReceipt | undefined;
   const orderFor = (league: string) => {
     const supplied = played?.league === league ? played.order : null;
     const members = world.leagues[league];
@@ -93,13 +126,26 @@ export function finishLeagueWorld(world: CareerLeagueWorld, playerName: string, 
   };
   for (const p of PYRAMIDS) {
     const down = orderFor(p.upper).slice(-p.count);
-    const up = orderFor(p.lower).slice(0, p.count);
+    const lowerOrder = orderFor(p.lower);
+    let up = lowerOrder.slice(0, p.count);
+    if (p.lower === 'Championship' && world.championshipPromotionRules === CHAMPIONSHIP_PROMOTION_2026) {
+      const receipt = simulateChampionshipPromotion(lowerOrder, playerName, world.year);
+      const winner = promotionWinner(readPromotionReceipt(receipt, world.year)?.playoffs);
+      if (receipt && winner) {
+        englishPromotion = receipt;
+        up = [...receipt.automatic, winner];
+      }
+    }
     leagues[p.upper] = [...world.leagues[p.upper].filter(n => !down.includes(n)), ...up];
     leagues[p.lower] = [...world.leagues[p.lower].filter(n => !up.includes(n)), ...down];
     for (const club of down) movements.push({ club, from: p.upper, to: p.lower, kind: 'relegated' });
     for (const club of up) movements.push({ club, from: p.lower, to: p.upper, kind: 'promoted' });
   }
-  return { year: world.year + 1, leagues, movements };
+  return {
+    year: world.year + 1, leagues, movements,
+    ...(world.championshipPromotionRules === CHAMPIONSHIP_PROMOTION_2026 ? { championshipPromotionRules: world.championshipPromotionRules } : {}),
+    ...(englishPromotion ? { englishPromotion } : {}),
+  };
 }
 
 /** Old future saves start their own world at the next unplayed season.
@@ -116,7 +162,8 @@ function wholeWorld(world: CareerLeagueWorld | undefined): world is CareerLeague
   if (!world || typeof world !== 'object' || !Number.isInteger(world.year) || !world.leagues || typeof world.leagues !== 'object') return false;
   return PYRAMIDS.every(p => [p.upper, p.lower].every(league => {
     const names = world.leagues[league];
-    return Array.isArray(names) && names.length === initialMembers(league).length && names.every(n => typeof n === 'string' && !!n.trim());
+    return Array.isArray(names) && names.length === initialMembers(league).length && names.every(n => typeof n === 'string' && !!n.trim())
+      && (world.championshipPromotionRules !== CHAMPIONSHIP_PROMOTION_2026 || new Set(names.map(clubKey)).size === names.length);
   }));
 }
 
@@ -125,7 +172,7 @@ function wholeWorld(world: CareerLeagueWorld | undefined): world is CareerLeague
  *  so the season that follows can say so (prepareLeagueWorld). */
 function catchUpLeagueWorld(career: CareerState, clubs: ClubData[], year: number, onOwnMove?: (m: LeagueMovement) => void): CareerLeagueWorld | null {
   if (year < 2026) return null;
-  let world = wholeWorld(career.leagueWorld) ? career.leagueWorld : initialWorld(year);
+  let world = wholeWorld(career.leagueWorld) ? career.leagueWorld : initialWorld(year, career.championshipPromotionRules);
   if (world.year > year) return null;
   while (world.year < year) {
     world = finishLeagueWorld(world, career.playerName, clubs);
@@ -240,6 +287,9 @@ export function settleLeagueWorld(career: CareerState, clubs: ClubData[], row: S
   const next = finishLeagueWorld(world, career.playerName, clubs, snapshot && order ? { league: snapshot.league, order } : undefined);
   if (snapshot) {
     snapshot.movements = next.movements.map(m => ({ ...m, club: snapshot.members.find(n => same(n, m.club)) ?? m.club })).filter(m => m.from === snapshot.league);
+    if (next.englishPromotion && (snapshot.league === 'Championship' || snapshot.league === 'Premier League')) {
+      snapshot.englishPromotion = next.englishPromotion;
+    }
     const movement = snapshot.movements.find(m => same(m.club, row.club));
     if (movement) snapshot.movement = { ...movement };
   }
@@ -251,9 +301,12 @@ export function settleLeagueWorld(career: CareerState, clubs: ClubData[], row: S
  *  the top two or three of a second division. Null before the settle and for
  *  a saved list that is not exactly that many clubs. The Season Centre's
  *  table is drawn to hold these clubs in these places. */
-export function leagueWorldZone(held: LeagueWorldSeason): { side: 'top' | 'bottom'; count: number; clubs: string[] } | null {
+export function leagueWorldZone(held: LeagueWorldSeason, promotion?: ChampionshipPromotion | null): { side: 'top' | 'bottom'; count: number; clubs: string[] } | null {
   const pyramid = pyramidFor(held.league);
   if (!pyramid || !Array.isArray(held.movements)) return null;
+  if (held.league === 'Championship' && held.englishPromotion) {
+    return promotion ? { side: 'top', count: 2, clubs: promotion.automatic } : null;
+  }
   const clubs = held.movements.filter(m => m.from === held.league).map(m => m.club);
   if (clubs.length !== pyramid.count || clubs.some(n => !held.members.some(m => same(m, n)))) return null;
   return { side: pyramid.upper === held.league ? 'bottom' : 'top', count: pyramid.count, clubs };

@@ -1,8 +1,9 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import type { PlayedLeagueDefenseChoice, PlayedLeagueGoalChoice, PlayedLeaguePreparationChoice, PlayedLeagueView } from '@/lib/soccerCareerPlayedLeague';
 import type { PlayerPreparationChoice } from '@/lib/soccerCareerMatchPreparation';
+import { championshipPromotionExample } from '@/lib/soccerCareerChampionshipPromotionHelp';
 import { DefendTheBreak, DefenseReport } from './DefendTheBreak';
 import { BookDisclosure, LeagueBookDate, LeagueBookFixture, LeagueBookLeaders, LeagueBookRole } from './PlayedLeagueBook';
 import { PreparationChapter, PreparationReceipt } from './PlayedLeaguePreparation';
@@ -15,8 +16,8 @@ type Moment = NonNullable<PlayedLeagueView['pending']>;
 const screens: Screen[] = ['Matchday', 'Fixtures', 'Table'];
 const control = 'h-auto min-h-11 whitespace-normal px-3 py-2';
 
-function LeagueHelp({ roundCount, showPreparation = false, showBook = false, showDepth = false }: {
-  roundCount: number; showPreparation?: boolean; showBook?: boolean; showDepth?: boolean;
+function LeagueHelp({ roundCount, showPreparation = false, showBook = false, showDepth = false, showPromotion = false }: {
+  roundCount: number; showPreparation?: boolean; showBook?: boolean; showDepth?: boolean; showPromotion?: boolean;
 }) {
   return (
     <details className="rounded-lg border border-border px-3 text-sm" data-played-league-help="">
@@ -28,18 +29,20 @@ function LeagueHelp({ roundCount, showPreparation = false, showBook = false, sho
         <p>In goal or defense, read the carrier and the runner before committing. If your teammate follows the runner, stepping toward the carrier can shut down the shot. A stop keeps that goal off the scoreboard. Let it play takes the simulated result.</p>
         {showBook && <p>Check Opponent squad before kickoff and open any finished score in Fixtures for the goals and team sheets. For example, if the opposing striker is out until Saturday, they can be picked again for Saturday’s match. Scoring leaders is under Table.</p>}
         {showDepth && <p>Academy call-up means the coach picked a reserve for this match. If a young fullback covers an injury and stays on the bench, the match report lists them as unused. Your place shows who else the coach picked in your group after preparation.</p>}
+        {showPromotion && <p>{championshipPromotionExample} After the season, open Table in its replay for the results.</p>}
       </div>
     </details>
   );
 }
 
-export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBook = false, showPreparation = false, showDepth = false, onStart }: {
+export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBook = false, showPreparation = false, showDepth = false, showPromotion = false, onStart }: {
   league: string;
   roundCount: number;
   disabled?: boolean;
   showBook?: boolean;
   showPreparation?: boolean;
   showDepth?: boolean;
+  showPromotion?: boolean;
   onStart: () => void;
 }) {
   return (
@@ -48,7 +51,7 @@ export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBo
         <h3 className="font-bold">Play the {league} season</h3>
         <p className="text-muted-foreground">Play one matchday at a time. Your results decide where the club finishes.</p>
       </div>
-      <LeagueHelp roundCount={roundCount} showPreparation={showPreparation} showBook={showBook} showDepth={showDepth} />
+      <LeagueHelp roundCount={roundCount} showPreparation={showPreparation} showBook={showBook} showDepth={showDepth} showPromotion={showPromotion} />
       <Button type="button" className={control} disabled={disabled} data-played-league-start="" onClick={onStart}>Play the league</Button>
     </section>
   );
@@ -195,7 +198,7 @@ function Fixtures({ view, choice, chooseRound, selected, selectFixture }: {
   );
 }
 
-function Table({ view }: { view: PlayedLeagueView }) {
+function Table({ view, promotionPanel }: { view: PlayedLeagueView; promotionPanel?: ReactNode }) {
   const hasResults = view.roundsPlayed > 0;
   const caption = hasResults ? `${view.league} standings after ${view.roundsPlayed} matchdays` : `${view.league} clubs before matchday 1`;
   return (
@@ -247,14 +250,16 @@ function Table({ view }: { view: PlayedLeagueView }) {
           </li>)}
         </ul>
       </div>}
+      {promotionPanel}
     </div>
   );
 }
 
-export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance, onNextDecision, onResolve, onDefend, onPrepare, onPreparationDecision, onTiebreak, onFinish, onBack }: {
+export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance, onNextDecision, onResolve, onDefend, onPrepare, onPreparationDecision, onTiebreak, onFinish, onBack, promotionPanel }: {
   view: PlayedLeagueView;
   disabled: boolean;
   readOnly?: boolean;
+  promotionPanel?: ReactNode;
   onAdvance?: () => void;
   onNextDecision?: () => void;
   onResolve?: (id: string, choice: PlayedLeagueGoalChoice) => void;
@@ -322,7 +327,7 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
       </div>
       <section ref={panel} id={panelId} className="space-y-3" aria-label={screen}>
         {screen === 'Fixtures' && <Fixtures view={view} choice={fixtureRound} chooseRound={setFixtureRound} selected={selectedFixture} selectFixture={setSelectedFixture} />}
-        {screen === 'Table' && <Table view={view} />}
+        {screen === 'Table' && <Table view={view} promotionPanel={promotionPanel} />}
         {screen === 'Matchday' && (
           <>
             {defense && !readOnly ? (
@@ -389,7 +394,7 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
           </>
         )}
       </section>
-      <LeagueHelp roundCount={view.totalRounds} showPreparation={!!preparation} showBook={!!book} showDepth={!!book?.depth} />
+      <LeagueHelp roundCount={view.totalRounds} showPreparation={!!preparation} showBook={!!book} showDepth={!!book?.depth} showPromotion={!!promotionPanel} />
     </section>
   );
 }

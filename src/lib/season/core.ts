@@ -69,7 +69,12 @@ export interface FixedGame {
  *  Soccer hands this over for a season whose promotion and relegation are
  *  already saved, so a derby rival can never be drawn into, or out of, the
  *  places the save says changed hands. Absent everywhere else. */
-export interface TableZone { from: number; to: number; fixed: [key: string, inside: boolean][] }
+export interface TableZone {
+  from: number;
+  to: number;
+  fixed: [key: string, inside: boolean][];
+  ranks?: [key: string, rank: number][];
+}
 
 export type TeamTarget =
   | { kind: 'finish'; finish: number; title: boolean; champion: 'mine' | 'other' | { key: string }; zone?: TableZone }
@@ -633,6 +638,15 @@ function zoneViolation(rows: StandingRow[], zone: TableZone | undefined, slotOf:
   if (!zone) return null;
   const fixedSlots = new Set(slotOf.values());
   const free = (slot: number | undefined) => slot !== undefined && slot !== 0 && !fixedSlots.has(slot);
+  for (const [key, rank] of zone.ranks ?? []) {
+    const slot = slotOf.get(key);
+    if (slot === undefined) continue;
+    const at = rows.findIndex(row => row.slot === slot) + 1;
+    if (at === rank) continue;
+    const dir = at > rank ? 1 : -1;
+    const displaced = rows[rank - 1]?.slot;
+    return { slot, dir, ...(displaced !== undefined && free(displaced) ? { alt: { slot: displaced, dir: dir === 1 ? -1 : 1 } } : {}) };
+  }
   for (const [key, inside] of zone.fixed) {
     const ks = slotOf.get(key);
     if (ks === undefined) continue;

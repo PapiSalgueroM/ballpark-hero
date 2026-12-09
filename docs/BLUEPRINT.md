@@ -279,6 +279,11 @@ Each title is the label a user should see on setup, history and save info. The i
 
 **Premier League 2026-27, 38 matches** · `soccer-premier-league-2026-27`. Other countries, historical leagues and UEFA competitions use their own packs.
 
+**Championship 2026-27, 46 matches and six-team promotion play-offs** · `championship-promotion-2026-27-v1`.
+
+- [x] Settle two automatic places and a seven-match Championship promotion bracket in a modern Soccer Career. Apply reseeding, both semi-final legs, extra time, penalties and next-season membership. Keep the original eight seeds in the season replay and the old format on older saves. [Promotion audit](audits/SOCCER-CAREER-CHAMPIONSHIP-PLAYOFFS-2026-12-09.md)
+- [ ] Play the full 46-match Championship season and the player's qualifying play-off matches. Use dated squads, playable role decisions, and one match book for player stats, fitness, leaders and promotion. Calibrate points spread and draws from checked league results.
+
 - [ ] Negotiate salary, duration, bonuses, transfer fees, installments and loan clauses. Test accounting, domestic squad eligibility and continental sustainability at their deadlines.
   - [x] Seed published opening terms for 36 permanent players and the distinct loan and parent dates for Ronald Araújo in `club-contracts-2026-v1`. Mark unpublished opening ends, keep wages labeled as estimates, and carry signed deals and expiry decisions through job changes and saves. [Opening contract audit](audits/SOCCER-OPENING-CONTRACTS-2026-12-09.md)
   - [ ] Expand verified contract and loan coverage to every club. Add sourced clause exercise, pre-contract rules and deliberate AI renewal, expiry and free-agency decisions.
