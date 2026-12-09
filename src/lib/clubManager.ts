@@ -17973,13 +17973,11 @@ function premierLeagueScoringOf(state: CareerState, leagueId: string): PremierLe
     && state.premierLeagueScoring === PREMIER_LEAGUE_SCORING_2026_V1) return state.premierLeagueScoring;
 }
 
-function goalRates(sA: number, sB: number, boostA: number, boostB: number, leagueStrengthGap?: number): [number, number] {
-  const base = leagueStrengthGap === undefined ? 1.25 : 1.36;
+function premierLeagueGoalRates(sA: number, sB: number, boostA: number, boostB: number, leagueStrengthGap: number): [number, number] {
   // Raise the effect of the established club rating gap from .055 to .085.
   // Selected XI, condition, difficulty and other match adjustments retain their weights.
-  const leagueEdge = (leagueStrengthGap ?? 0) * 0.03;
-  const edge = (sA - sB) * 0.055 + leagueEdge;
-  return [clamp(base + edge + boostA, 0.12, 4.2), clamp(base - edge + boostB, 0.12, 4.2)];
+  const edge = (sA - sB) * 0.055 + leagueStrengthGap * 0.03;
+  return [clamp(1.36 + edge + boostA, 0.12, 4.2), clamp(1.36 - edge + boostB, 0.12, 4.2)];
 }
 
 /* Round 1347 E2: `rand` is the stream the draw reads. Every existing call
@@ -17999,8 +17997,9 @@ export function poisson(lambda: number, rand: () => number = Math.random): numbe
 }
 
 /** Score for A vs B given strengths + extra xG boosts for each side. */
-function simScore(sA: number, sB: number, boostA: number, boostB: number, scale = 1, rand: () => number = Math.random, leagueStrengthGap?: number): [number, number] {
-  const [lA, lB] = goalRates(sA, sB, boostA, boostB, leagueStrengthGap);
+function simScore(sA: number, sB: number, boostA: number, boostB: number, scale = 1, rand: () => number = Math.random): [number, number] {
+  const lA = clamp(1.25 + (sA - sB) * 0.055 + boostA, 0.12, 4.2);
+  const lB = clamp(1.25 + (sB - sA) * 0.055 + boostB, 0.12, 4.2);
   /* Round 670: `scale` is 1 for every ninety minutes that cannot go to extra
      time, ET_DEFLATOR for a decider, and that times 30/90 for its extra time. */
   return [poisson(lA * scale, rand), poisson(lB * scale, rand)];
@@ -18057,8 +18056,14 @@ function oppositionShape(oppGoals: number, myGoals: number): { atk: number; def:
  *  is read off the exact process the goals were drawn from. Same formula
  *  simHalf has always used, split out rather than duplicated. */
 function halfLambdas(sA: number, sB: number, boostA: number, boostB: number, leagueStrengthGap?: number): [number, number] {
-  const [a, b] = goalRates(sA, sB, boostA, boostB, leagueStrengthGap);
-  return [a / 2, b / 2];
+  if (leagueStrengthGap !== undefined) {
+    const [a, b] = premierLeagueGoalRates(sA, sB, boostA, boostB, leagueStrengthGap);
+    return [a / 2, b / 2];
+  }
+  return [
+    clamp(1.25 + (sA - sB) * 0.055 + boostA, 0.12, 4.2) / 2,
+    clamp(1.25 + (sB - sA) * 0.055 + boostB, 0.12, 4.2) / 2,
+  ];
 }
 
 function simHalf(sA: number, sB: number, boostA: number, boostB: number): [number, number] {
@@ -18075,7 +18080,8 @@ function simAiLeagueMatch(state: CareerState, home: string, away: string, scorin
   if (scoring !== PREMIER_LEAGUE_SCORING_2026_V1) return simAiMatch(state, home, away);
   const homeStrength = strengthOf(state, home);
   const awayStrength = strengthOf(state, away);
-  return simScore(homeStrength, awayStrength, 0.2, -0.08, 1, Math.random, homeStrength - awayStrength);
+  const [homeRate, awayRate] = premierLeagueGoalRates(homeStrength, awayStrength, 0.2, -0.08, homeStrength - awayStrength);
+  return [poisson(homeRate), poisson(awayRate)];
 }
 
 function advanceChampionshipPlayoffs(state: CareerState, round: number): void {
