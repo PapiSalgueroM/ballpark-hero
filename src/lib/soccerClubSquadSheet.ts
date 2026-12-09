@@ -95,6 +95,11 @@ export function seasonLabel(startYear: number): string {
 export function sourceLine(view: SquadView): string {
   const season = seasonLabel(view.year);
   const lastReal = realSeasons().last;
+  if (view.openingCoverage) {
+    const { verified, unnamed } = view.openingCoverage;
+    const roles = unnamed ? ` ${unnamed} ${unnamed === 1 ? 'spot uses an unnamed role' : 'spots use unnamed roles'}.` : '';
+    return `${verified} names checked against the September 3, 2026 squad list.${roles} Listed ages are for August 1, 2026. Ratings are game estimates.`;
+  }
   if (view.openingSnapshot) {
     if (view.source === 'real') return 'Squad checked on September 3, 2026. Ages are for August 1. Ratings are game estimates.';
     const carry = view.carried > 0 ? `${view.carried} players from the September 2026 squad are still here. ` : '';
@@ -130,6 +135,7 @@ export function isMixed(view: SquadView): boolean {
 
 /** The chip in the sheet's header: what kind of squad this is. */
 export function sourceChip(view: SquadView): string {
+  if (view.openingCoverage?.unnamed) return 'CHECKED NAMES AND ROLES';
   return isMixed(view) ? 'REAL AND INVENTED' : SOURCE_CHIP[view.source];
 }
 

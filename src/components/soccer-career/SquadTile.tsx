@@ -117,7 +117,7 @@ export function SquadTile({ career, clubs, onSetCupFirst }: { career: CareerStat
       >
         <span className="min-w-0">
           <span className="block text-sm font-semibold text-foreground">👥 Squad</span>
-          <span className="block text-xs leading-snug text-muted-foreground">{TILE_SOURCE[view.source]}</span>
+          <span className="block text-xs leading-snug text-muted-foreground">{view.openingCoverage?.unnamed ? 'Checked names and roles' : TILE_SOURCE[view.source]}</span>
           <span className="block text-xs leading-snug text-muted-foreground" data-squad-plan-label>
             The plan: {view.trust.label}
           </span>
