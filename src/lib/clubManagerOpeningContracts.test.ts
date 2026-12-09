@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   acceptBid, buildMarket, doorRefusal, engineRegistrations, exerciseLoanOption, expiringDeals, expiringPlayers,
-  freeAgentBlock, loadCareer, loanOutPlayer, releasePlayer, renewContract, renewalTerms, restoreEngineRegistrations,
+  freeAgentBlock, loadCareer, loanOutPlayer, playNextEntry, releasePlayer, renewContract, renewalTerms, restoreEngineRegistrations,
   saveCareer, setTransferStatus, startCareer, startNextSeason, wageBill, wageFor, worldRosterFor,
   type CareerState, type CustomClubSpec, type StartCareerOptions,
 } from '@/lib/clubManager';
@@ -145,8 +145,6 @@ it('keeps the paid transfer receipt in both editions and replaces the opening te
   expect(squadMember(original, name).openingContract).toEqual({ status: 'verified', endSummerYear: 2030 });
   for (const career of [original, start(borrower, legacyRules)]) {
     const player = squadMember(career, name);
-    const key = player.worldRosterKey!;
-    expect(key).toBeTruthy();
     const sold = acceptBid({ ...career, incomingBids: [{
       playerId: player.id, playerName: name, club: buyer, offer: price, status: 'open',
     }] }, player.id)!;
@@ -155,6 +153,11 @@ it('keeps the paid transfer receipt in both editions and replaces the opening te
       ...(career.transferLog ?? []), expect.objectContaining({ name, from: borrower, to: buyer, fee: price }),
     ]);
     expect(atClub(sold, borrower, name)).toEqual([]);
+    const transferred = atClub(sold, buyer, name);
+    expect(transferred).toHaveLength(1);
+    const key = transferred[0].worldRosterKey!;
+    expect(key).toBeTruthy();
+    if (career === original) expect(key).toBe(player.worldRosterKey);
     expect(worldRosterOwner(sold, key)).toBe(buyer);
     const bought = squadMember(join(sold, buyer, 'Premier League'), name);
     expect(bought.worldRosterKey).toBe(key);
@@ -187,6 +190,35 @@ it('releases a verified expiring deal once and preserves the player when the man
   expect(held.openingContract).toBeUndefined();
   expect(worldRosterOwner(renewedNext, key)).toBe(borrower);
   expect(renewedNext.freeAgents?.some(player => player.name === vanDijk.name)).toBe(false);
+});
+
+it('honors expiry and paid renewal at the old club when the manager takes a summer job', () => {
+  const liverpool = start(borrower);
+  const player = squadMember(liverpool, 'Virgil van Dijk');
+  const key = player.worldRosterKey!;
+  expect(key).toBeTruthy();
+  const terms = renewalTerms(player);
+  const renewed = renewContract(liverpool, player.id)!;
+  const destination = 'Everton';
+  const released = withSeed(4905, () => startNextSeason(liverpool, destination));
+  const held = withSeed(4905, () => startNextSeason(renewed, destination));
+  for (const moved of [released, held]) {
+    expect(moved.clubName).toBe(destination);
+    expect(moved.season).toBe(2);
+    expect(moved.squad.some(p => p.name === player.name)).toBe(false);
+  }
+  expect(atClub(released, borrower, player.name)).toEqual([]);
+  expect(worldRosterOwner(released, key)).toBeNull();
+  expect(released.freeAgents?.filter(p => p.name === player.name)).toEqual([
+    expect.objectContaining({ reason: 'expired', since: 2, worldRosterKey: key }),
+  ]);
+
+  expect(held.freeAgents?.some(p => p.name === player.name)).toBe(false);
+  expect(worldRosterOwner(held, key)).toBe(borrower);
+  const returnToLiverpool = join(held, borrower, 'Premier League');
+  const rejoined = squadMember(returnToLiverpool, player.name);
+  expect(rejoined).toMatchObject({ worldRosterKey: key, contractYears: terms.years - 1, wage: terms.wage });
+  expect(rejoined.openingContract).toBeUndefined();
 });
 
 it('separates the verified Liverpool loan from Barcelona ownership through active and parked saves', () => {
@@ -225,6 +257,43 @@ it('separates the verified Liverpool loan from Barcelona ownership through activ
   const rival = join(liverpool, 'Everton', 'Premier League');
   expect(buildMarket(rival).some(player => player.name === araujo)).toBe(false);
   expect(doorRefusal(rival, stale!, 'loan')).toContain('on loan at Liverpool');
+});
+
+it('credits a Champions League goal at Liverpool to the player Barcelona owns', () => {
+  const seed = 116137;
+  const opening = start(borrower);
+  // Supply a test draw during the opening loan, when the normal Liverpool start has no playable UEFA fixture.
+  let career = withSeed(seed, () => startCareer(borrower, 'now', undefined, undefined, {
+    yearsOn: 0, keepLeagueOverrides: false, rosterCareer: opening,
+    uclField: [borrower, 'Real Madrid', 'Feyenoord', 'Porto', 'Inter', 'PSG', 'Bayern Munich', 'Juventus'],
+  }));
+  const play = (from: CareerState, matchSeed: number) => {
+    const untilWeek = from.week + 1;
+    const advance = (state: CareerState) => playNextEntry(state, { skipHalftime: true, untilWeek });
+    const first = withSeed(matchSeed, () => advance(from));
+    return first.kind === 'window' && first.state.week === from.week
+      ? withSeed(matchSeed + 0x1000000, () => advance(first.state)) : first;
+  };
+  while (career.week < 3) {
+    const next = play(career, seed + career.week + 1).state;
+    expect(next.week).toBeGreaterThan(career.week);
+    career = next;
+  }
+  const player = squadMember(career, araujo);
+  const key = player.worldRosterKey!;
+  expect(player).toMatchObject({ onLoan: true, loanFrom: parent });
+  expect(key).toBe(squadMember(opening, araujo).worldRosterKey);
+  expect(worldRosterOwner(career, key)).toBe(parent);
+  const centreBack = career.xiIds.findIndex(id => career.squad.some(p => p.id === id && p.position === 'CB'));
+  expect(centreBack).toBeGreaterThanOrEqual(0);
+  const xiIds = career.xiIds.map((id, slot) => slot === centreBack ? player.id : id);
+  const played = play({ ...career, xiIds }, 116196);
+  expect(played.report).toMatchObject({
+    competition: 'uclGroup', home: borrower, away: 'PSG', homeGoals: 3, awayGoals: 1,
+    myScorers: expect.arrayContaining([expect.objectContaining({ name: araujo, minute: 36 })]),
+  });
+  expect(played.state.uclScorers?.players.filter(([, name]) => name === araujo)).toEqual([[key, araujo, borrower, 1]]);
+  expect(worldRosterOwner(played.state, key)).toBe(parent);
 });
 
 it('ends the Liverpool registration once and leaves four seasons on the Barcelona deal', () => {

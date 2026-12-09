@@ -72,6 +72,7 @@ jobs:
             assert.equal(report.availability, 'premier-league-availability-2026-v1');
             assert.equal(report.rivals.rules, rivalEdition);
             assert.equal(report.rivals.counts.teamMatches, 72200);
+            assert.deepEqual(report.openingContracts, { verifiedPerSeason: 37, seasonsChecked: 100 });
             assert.equal(report.rivals.counts.transitions, 70300);
             return report;
           });
@@ -197,6 +198,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir soccer-browser-evidence
+          DUKB_CONTRACT_PROOF_DIST=dist DUKB_CONTRACT_PROOF_EVIDENCE=soccer-browser-evidence/contracts node scripts/qa/playSoccerOpeningContractsAudit.mjs | tee soccer-browser-evidence/contracts.log
           node scripts/lib/hostLikeServer.mjs dist 4192 > soccer-browser-evidence/server.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT

@@ -16451,10 +16451,6 @@ function cupScorerCredit(state: CareerState, club: string, player: CMPlayer, pro
   if (club === LJUBICIC_LOAN.borrower && player.worldRosterKey === LJUBICIC_LOAN.key && openingLoanActive(state)) {
     return { id: LJUBICIC_LOAN.key, name: player.name, club };
   }
-  if (club === OPENING_2026_ARAUJO_LOAN.borrowerClub && player.id === OPENING_2026_ARAUJO_LOAN.playerId
-    && player.worldRosterKey === activeAraujoLoan(state)?.key && player.worldRosterKey !== undefined) {
-    return { id: player.worldRosterKey, name: player.name, club };
-  }
   const source = projected ? { since: projected.since, originPosition: projected.p } : actualRosterTransferSource(state, player, club);
   if (!source) return null;
   const id = worldRosterKey(state, club, { ...player, position: source.originPosition ?? player.position }, source.since);
@@ -27588,12 +27584,37 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   let rosterCareer: CareerState = career;
   for (const sale of loanReturn.bought) rosterCareer = recordActualRosterTransfer(rosterCareer, sale.player, career.clubName, sale.club, 'permanent');
   const rosterExits: { player: CMPlayer; kind: 'release' | 'retire' }[] = [];
+  const noteExpiry = (p: CMPlayer) => {
+    freeAgentNews.push(p.name);
+    rosterExits.push({ player: p, kind: 'release' });
+    walkedFree619.push({
+      name: p.name, position: p.position, age: p.age, rating: p.rating,
+      value: p.value, generated: madeUp(p) || undefined, ...(p.nation ? { nation: p.nation } : {}),
+      since: season, founderSaleRatio: p.founderSaleRatio, reason: 'expired', fromMyClub: true,
+    });
+  };
   if (moving) {
     if (activateRiders || career.openingContractTerms === OPENING_CONTRACT_EDITION) {
       const atOldClub = [...afterLoans, ...homeFromLoan].map(applyRelegationTerms);
       rosterCareer = snapshotWorldRosterClub(rosterCareer, career.clubName, atOldClub);
     }
-    rosterCareer = refreshWorldRoster({ ...rosterCareer, season, clubName, squad: [] });
+    rosterCareer = { ...rosterCareer, season, clubName, squad: [] };
+    if (career.openingContractTerms === OPENING_CONTRACT_EDITION) {
+      // The outgoing manager already decided which final-year deals to renew.
+      for (const p of [...afterLoans, ...homeFromLoan].filter(contractExpiresThisSummer)) {
+        const random = keyedRng(`world-roster|${worldSeedOf(career) ?? 'legacy'}|${p.worldRosterKey ?? p.id}|${worldYear(rosterCareer)}`);
+        const aged = agePlayer(p, career, random, career.inSeasonRatings);
+        if (random() < retireChance(aged.age, aged.rating, aged.position, eraId, madeUp(aged) ? undefined : aged.name)) {
+          retiredNow.push({ name: aged.name, age: aged.age, rating: aged.rating });
+          rosterExits.push({ player: aged, kind: 'retire' });
+          rosterCareer = recordActualRosterTransfer(rosterCareer, aged, career.clubName, null, 'retire');
+        } else {
+          noteExpiry(aged);
+          rosterCareer = recordActualRosterTransfer(rosterCareer, aged, career.clubName, null, 'release');
+        }
+      }
+    }
+    rosterCareer = refreshWorldRoster(rosterCareer);
     squad = buildSquad(clubName, nextYearsOn, eraId, rosterCareer);
   } else {
     // Round 105: deals run down over the summer and the expired walk for
@@ -27617,22 +27638,10 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
       }
     }
     const walked = stillPlaying.filter(p => (p.contractYears ?? 1) <= 0);
-    for (const p of walked) { freeAgentNews.push(p.name); rosterExits.push({ player: p, kind: 'release' }); }
+    for (const p of walked) noteExpiry(p);
     /* Round 619: a deal that ran out does not delete the man. He walks for
        nothing, which is what Round 105 always said, and now there is somewhere
        for him to walk TO. No severance, because nothing was broken early. */
-    walkedFree619.push(...walked.map(p => ({
-      name: p.name, position: p.position, age: p.age, rating: p.rating,
-      /* Round 1520: marked and with his country, as on a release. */
-      value: p.value, generated: madeUp(p) || undefined, ...(p.nation ? { nation: p.nation } : {}), since: career.season + 1,
-      /* Round 640 review: a founder's sale ratio walks with him, or letting a
-         deal run out and signing him back would strip it for nothing. */
-      founderSaleRatio: p.founderSaleRatio,
-      reason: 'expired' as const,
-      /* Natural expiry can return on paid-renewal terms once its verified
-         canonical record is linked below. Manual release keeps its embargo. */
-      fromMyClub: true as const,
-    })));
     squad = stillPlaying.filter(p => (p.contractYears ?? 1) > 0);
     /* Round 132: the club replaces what it lost. The old intake was a flat two
        or three kids a summer whatever happened, so a squad that lost six
@@ -27665,7 +27674,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
   }
 
   rosterCareer = { ...rosterCareer, season, clubName, squad };
-  for (const exit of rosterExits) rosterCareer = recordActualRosterTransfer(rosterCareer, exit.player, career.clubName, null, exit.kind);
+  if (!moving) for (const exit of rosterExits) rosterCareer = recordActualRosterTransfer(rosterCareer, exit.player, career.clubName, null, exit.kind);
   if (worldRosterView(rosterCareer) || worldSeedOf(rosterCareer) !== undefined) {
     for (const [name, club] of emergencyFrom) {
       const man = squad.find(p => p.name === name);
