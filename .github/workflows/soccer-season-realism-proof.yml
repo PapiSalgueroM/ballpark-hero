@@ -1,0 +1,112 @@
+name: Soccer season realism proof
+
+on:
+  push:
+    branches: [codex/soccer-realism-proof-20261209]
+
+permissions:
+  contents: read
+
+jobs:
+  season-sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        offset: [0, 100, 200, 300, 400, 500, 600, 700, 800, 900]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Settle 100 Club Manager seasons
+        env:
+          SAMPLE_OFFSET: ${{ matrix.offset }}
+          SIM_NETWORK: offline
+          TZ: UTC
+        run: |
+          set -euo pipefail
+          mkdir realism
+          git rev-parse HEAD > realism/source.txt
+          node scripts/simSoccerSeasonRealism.mjs --smoke --seasons=100 --workers=2 --seed=1729 --offset="$SAMPLE_OFFSET" | tee realism/run.txt
+          grep '^{' realism/run.txt > realism/result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soccer-season-${{ matrix.offset }}
+          path: realism/
+
+  compare:
+    needs: season-sample
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: soccer-season-*
+          path: evidence
+      - name: Compare 1,000 completed seasons
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const reports = Array.from({ length: 10 }, (_, shard) => {
+            const offset = shard * 100;
+            const dir = `evidence/soccer-season-${offset}`;
+            const report = JSON.parse(fs.readFileSync(`${dir}/result.json`, 'utf8'));
+            assert.equal(fs.readFileSync(`${dir}/source.txt`, 'utf8').trim(), process.env.GITHUB_SHA);
+            assert.equal(report.offset, offset);
+            assert.equal(report.seasons, 100);
+            assert.equal(report.baseSeed, 1729);
+            return report;
+          });
+          const sum = read => reports.reduce((total, report) => total + read(report), 0);
+          const seasons = sum(row => row.seasons);
+          const fixtures = sum(row => row.league.matches);
+          const managedFixtures = sum(row => row.injuries.managedMatches);
+          assert.equal(seasons, 1000);
+          assert.equal(fixtures, 380000);
+          assert.equal(managedFixtures, 38000);
+          const injuries = sum(row => row.injuries.incidents);
+          const injuryHours = sum(row => row.injuries.nominalMatchHours);
+          const confirmed = sum(row => row.league.confirmedGoldenBoots);
+          const histogram = {};
+          for (const report of reports) {
+            for (const [goals, count] of Object.entries(report.league.confirmedGoldenBootGoalsHistogram)) {
+              histogram[goals] = (histogram[goals] ?? 0) + count;
+            }
+          }
+          const leaders = Object.keys(histogram).map(Number).sort((a,b)=>a-b).flatMap(goals=>Array(histogram[goals]).fill(goals));
+          assert.equal(leaders.length, confirmed, 'confirmed leader histogram');
+          const median = leaders.length ? (leaders[Math.floor((leaders.length-1)/2)] + leaders[Math.floor(leaders.length/2)])/2 : null;
+          const metrics = {
+            goalsPerMatch: sum(row => row.league.goals)/fixtures,
+            drawShare: sum(row => row.league.draws)/fixtures,
+            scorelessShare: sum(row => row.league.scoreless)/fixtures,
+            fivePlusGoalsShare: sum(row => row.league.fivePlus)/fixtures,
+            averagePointsSd: sum(row => row.league.pointsSdSum)/seasons,
+            averagePointsGap: sum(row => row.league.pointsGapSum)/seasons,
+            medianGoldenBootGoals: median,
+            injuriesPer1000NominalMatchHours: injuries*1000/injuryHours,
+          };
+          const report = { seasons, fixtures, managedFixtures, confirmed, histogram, injuries, injuryHours, metrics, windows: reports[0].windows };
+          console.log(JSON.stringify(report, null, 2));
+          fs.writeFileSync('soccer-realism-summary.json', JSON.stringify(report, null, 2) + '\n');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '## 1,000 Premier League seasons\n\n```json\n' + JSON.stringify(report, null, 2) + '\n```\n');
+          for (const [metric, [low, high]] of Object.entries(report.windows)) {
+            const value = metrics[metric];
+            if (Number.isFinite(value) && value >= low && value <= high) continue;
+            console.error(`${metric} ${value} outside ${low} to ${high}`);
+            process.exitCode = 1;
+          }
+          if (confirmed < seasons * 0.95) process.exitCode = 1;
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soccer-realism-summary
+          path: soccer-realism-summary.json
