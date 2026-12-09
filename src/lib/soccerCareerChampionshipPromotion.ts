@@ -42,6 +42,14 @@ function isScore(value: unknown): value is Score {
 }
 
 const margin = ([home, away]: Score) => home - away;
+const isGoals = (score: unknown): score is Score => isScore(score) && score.every(n => n <= LAW.cap);
+
+function isShootout(score: unknown): score is Score {
+  if (!isScore(score)) return false;
+  const gap = Math.abs(margin(score));
+  const winner = Math.max(...score);
+  return gap > 0 && gap <= (winner > 5 ? 1 : Math.min(3, 7 - winner));
+}
 
 function playBracket(season: number, seeds: string[], result: (fixture: Fixture, carriedMargin: number) => ChampionshipPlayoffMatch | undefined): ChampionshipPlayoffs | null {
   const playoffs = openChampionshipPlayoffs(season, seeds);
@@ -56,15 +64,15 @@ function playBracket(season: number, seeds: string[], result: (fixture: Fixture,
       const leg = stage === 'semi' ? secondLeg ? 2 : 1 : undefined;
       const carriedMargin = secondLeg ? tie.leg1!.awayGoals - tie.leg1!.homeGoals : 0;
       const match = result({ stage, home, away, ...(leg ? { leg } : {}) }, carriedMargin);
-      if (!match || match.stage !== stage || match.home !== home || match.away !== away || match.leg !== leg || !isScore(match.regulation)) return null;
+      if (!match || match.stage !== stage || match.home !== home || match.away !== away || match.leg !== leg || !isGoals(match.regulation)) return null;
 
       const afterRegulation = carriedMargin + margin(match.regulation);
       const needsExtraTime = leg !== 1 && afterRegulation === 0;
-      if (needsExtraTime ? !isScore(match.extraTime) : match.extraTime !== undefined) return null;
+      if (needsExtraTime ? !isGoals(match.extraTime) : match.extraTime !== undefined) return null;
       const [extraHome, extraAway] = match.extraTime ?? [0, 0];
       const afterExtraTime = afterRegulation + extraHome - extraAway;
       const needsPenalties = needsExtraTime && afterExtraTime === 0;
-      if (needsPenalties ? !isScore(match.penalties) || margin(match.penalties) === 0 : match.penalties !== undefined) return null;
+      if (needsPenalties ? !isShootout(match.penalties) : match.penalties !== undefined) return null;
 
       const won = (match.penalties ? margin(match.penalties) : afterExtraTime) > 0;
       recordPromotionResult(tie, round, home, match.regulation[0] + extraHome, match.regulation[1] + extraAway, won, needsExtraTime, needsPenalties);

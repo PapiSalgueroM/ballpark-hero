@@ -58,6 +58,8 @@ describe('Championship 2026/27 six-team promotion', () => {
       { ...receipt, automatic: [one, eight] },
       { ...receipt, fixtures: receipt.fixtures.slice(0, -1) },
       { ...receipt, fixtures: receipt.fixtures.map((match, index) => index === 4 ? { ...match, penalties: [4, 4] } : match) },
+      { ...receipt, fixtures: receipt.fixtures.map((match, index) => index === 4 ? { ...match, penalties: [5, 2] } : match) },
+      { ...receipt, fixtures: receipt.fixtures.map((match, index) => index === 0 ? { ...match, regulation: [0, 25] } : match) },
       { ...receipt, fixtures: receipt.fixtures.map((match, index) => index === 0 ? { ...match, extraTime: [1, 0] } : match) },
       { ...receipt, fixtures: receipt.fixtures.map((match, index) => index === 2 ? { ...match, home: six } : match) },
     ];
@@ -120,6 +122,22 @@ describe('Championship 2026/27 six-team promotion', () => {
     expect(readChampionshipPromotion(stale)).toBeNull();
     expect(buildSoccerSeasonCtx(career, FALLBACK_CLUBS, stale)).not.toHaveProperty('zone');
     expect(buildSoccerSeasonCtx(career, FALLBACK_CLUBS, contradictory)).not.toHaveProperty('zone');
+  });
+
+  it('rejects a final that disagrees with the incoming Premier League field', () => {
+    const { career, row } = example();
+    row.club = career.currentClub = 'Arsenal';
+    row.leagueSize = 20;
+    recordLeagueWorldSeason(career, FALLBACK_CLUBS, row);
+    settleLeagueWorld(career, FALLBACK_CLUBS, row);
+    const saved = readChampionshipPromotion(row)!;
+    const last = row.leagueWorld!.englishPromotion!.fixtures.at(-1)!;
+    expect(saved.playoffs.ties.at(-1)?.winner).toBeTruthy();
+    last.regulation = saved.playoffs.ties.at(-1)!.winner === last.home ? [0, 1] : [1, 0];
+    delete last.extraTime;
+    delete last.penalties;
+    expect(readPromotionReceipt(row.leagueWorld!.englishPromotion, row.year)).toBeTruthy();
+    expect(readChampionshipPromotion(row)).toBeNull();
   });
 
   it('retains legacy promotion and settles skipped seasons under pinned rules', () => {

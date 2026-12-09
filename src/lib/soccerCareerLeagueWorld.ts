@@ -16,10 +16,7 @@ export interface LeagueWorldSeason {
   champion: string;
   simulation: 'simulated' | 'simulated-partial';
   movement?: LeagueMovement;
-  /** Release AQ: the clubs that LEFT his division at the end of this season
-   *  (two or three), and nothing else. Present once the season is settled.
-   *  The whole world's moves, about 26 a season, were written on every row
-   *  and read by nothing, which alone added 34 to 40 KB to a long save. */
+  /** Clubs that left this division, plus confirmed arrivals for the modern Premier League. */
   movements?: LeagueMovement[];
   englishPromotion?: ChampionshipPromotionReceipt;
 }
@@ -66,15 +63,13 @@ export function readChampionshipPromotion(row: SeasonRecord): ChampionshipPromot
   const promotion = readPromotionReceipt(held?.englishPromotion, row.year);
   if (!held || !promotion || (held.league !== 'Championship' && held.league !== 'Premier League')) return null;
   const qualifiers = [...promotion.automatic, ...promotion.seeds];
+  const winner = promotionWinner(promotion.playoffs);
+  const promoted = Array.isArray(held.movements) ? held.movements.filter(move => (
+    move?.from === 'Championship' && move.to === 'Premier League' && move.kind === 'promoted' && typeof move.club === 'string'
+  )) : [];
+  if (!winner || promoted.length !== 3 || ![...promotion.automatic, winner].every((club, index) => same(promoted[index].club, club))) return null;
   if (held.league === 'Championship') {
     if (!qualifiers.every(club => held.members.some(member => same(member, club))) || !same(held.champion, qualifiers[0])) return null;
-    const winner = promotionWinner(promotion.playoffs);
-    const movements = Array.isArray(held.movements) ? held.movements : [];
-    if (!winner || movements.length !== 3 || ![...promotion.automatic, winner].every((club, index) => {
-      const move = movements[index];
-      return typeof move?.club === 'string' && same(move.club, club) && move.from === 'Championship'
-        && move.to === 'Premier League' && move.kind === 'promoted';
-    })) return null;
     const rank = qualifiers.findIndex(club => same(club, row.club)) + 1;
     if (row.leagueFinish && (rank > 0 ? row.leagueFinish !== rank : row.leagueFinish <= qualifiers.length)) return null;
   } else {
@@ -289,6 +284,7 @@ export function settleLeagueWorld(career: CareerState, clubs: ClubData[], row: S
     snapshot.movements = next.movements.map(m => ({ ...m, club: snapshot.members.find(n => same(n, m.club)) ?? m.club })).filter(m => m.from === snapshot.league);
     if (next.englishPromotion && (snapshot.league === 'Championship' || snapshot.league === 'Premier League')) {
       snapshot.englishPromotion = next.englishPromotion;
+      if (snapshot.league === 'Premier League') snapshot.movements.push(...next.movements.filter(move => move.to === 'Premier League'));
     }
     const movement = snapshot.movements.find(m => same(m.club, row.club));
     if (movement) snapshot.movement = { ...movement };
