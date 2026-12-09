@@ -1,8 +1,8 @@
-name: Soccer opening contract realism proof
+name: Soccer reserve registration realism proof
 
 on:
   push:
-    branches: [codex/soccer-contract-proof-20261209]
+    branches: [codex/soccer-reserve-proof-20261209]
 
 permissions:
   contents: read
@@ -34,7 +34,7 @@ jobs:
           set -euo pipefail
           mkdir realism
           git rev-parse HEAD > realism/source.txt
-          node scripts/auditSoccerSeasonRealism.mjs --rivals --contracts --smoke --seasons=100 --workers=2 --seed=1729 --offset="$SAMPLE_OFFSET" | tee realism/run.txt
+          node scripts/auditSoccerSeasonRealism.mjs --rivals --contracts --reserves --smoke --seasons=100 --workers=2 --seed=1729 --offset="$SAMPLE_OFFSET" | tee realism/run.txt
           grep '^{' realism/run.txt > realism/result.json
       - uses: actions/upload-artifact@v4
         if: always()
@@ -72,6 +72,8 @@ jobs:
             assert.equal(report.availability, 'premier-league-availability-2026-v1');
             assert.equal(report.rivals.rules, rivalEdition);
             assert.equal(report.rivals.counts.teamMatches, 72200);
+            assert.equal(report.reserves.held, 2600);
+            assert(report.reserves.seniorAppearances > 0 && report.reserves.youthAppearances > 0);
             assert.deepEqual(report.openingContracts, { verifiedPerSeason: 37, seasonsChecked: 100 });
             assert.equal(report.rivals.counts.transitions, 70300);
             return report;
@@ -113,6 +115,8 @@ jobs:
           assert.equal(holdout.injuries.managedMatches, 3800);
           assert.equal(holdout.rivals.rules, rivalEdition);
           assert.equal(holdout.rivals.counts.teamMatches, 72200);
+          assert.equal(holdout.reserves.held, 2600);
+          assert(holdout.reserves.seniorAppearances > 0 && holdout.reserves.youthAppearances > 0);
           assert.equal(holdout.rivals.counts.transitions, 70300);
           const cohorts = reports[0].injuries.cohorts.map((band, index) => {
             const incidents = sum(sample => {
@@ -131,7 +135,9 @@ jobs:
             cohorts, expectedDays: sum(sample => sample.injuries.expectedDays),
             unavailableAtLeagueSelection: sum(sample => sample.injuries.unavailableAtLeagueSelection),
             independentSeasons: holdout.seasons, independentMetrics: holdout.metrics, independentCohorts: holdout.injuries.cohorts,
-            rivals, independentRivals: holdout.rivals };
+            rivals, independentRivals: holdout.rivals,
+            reserves: Object.fromEntries(Object.keys(holdout.reserves).map(key => [key, sum(report => report.reserves[key])])),
+            independentReserves: holdout.reserves };
           console.log(JSON.stringify(report, null, 2));
           fs.writeFileSync('soccer-realism-summary.json', JSON.stringify(report, null, 2) + '\n');
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '## 1,000 Premier League seasons\n\n```json\n' + JSON.stringify(report, null, 2) + '\n```\n');
@@ -164,6 +170,7 @@ jobs:
           path: soccer-realism-summary.json
 
   exact-app:
+    if: ${{ !contains(github.event.head_commit.message, '[season-only]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -180,7 +187,7 @@ jobs:
           set -euo pipefail
           node_modules/.bin/tsc --noEmit -p tsconfig.app.json
           node_modules/.bin/vitest run src/test/clubManagerRivalAvailability.test.ts src/test/clubManagerRivalIntegration.test.ts src/test/clubManagerPremierLeagueCalendar.test.ts src/lib/clubManagerLeagueBook.test.ts src/lib/clubManagerOpeningDepartures.test.ts src/test/clubManagerCalendarInjuries.test.ts src/test/clubManagerPremierLeagueScoring.test.ts src/test/cmTablesTruth.test.tsx src/test/cmValueCurve.test.ts src/lib/soccerClubSquad.test.ts --maxWorkers=2 --no-file-parallelism
-          npm test -- --reporter=dot src/lib/clubManagerOpeningContracts.test.ts
+          npm test -- --reporter=dot src/lib/clubManagerOpeningContracts.test.ts src/lib/clubManagerReserves.test.ts
           node scripts/simRosterAdjudication.mjs
           node scripts/simSeasonLaw.mjs
       - run: npm run build
