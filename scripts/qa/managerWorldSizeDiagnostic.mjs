@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 
-// Diagnostic copies keep every historical case, assertion, seed and budget.
+// Diagnostic copies keep every historical case, assertion, seed and budget, plus the recorded current harnesses.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = 'b6eb78e799b12c851e4e8e583e9e926aed117f1c';
 const OUT = path.resolve(process.env.MANAGER_SIZE_DIAGNOSTICS || path.join(ROOT, 'manager-world-size-diagnostics'));
@@ -178,10 +178,40 @@ function historicalHarnessContract(name, source) {
   assert.equal(restored, historical, 'Removing only the exact two additions restores the entire historical source');
   return { representationAdapter, sectionFiveHandover, ownClubFollow, round1311Budget, round1344Budget, measuredSha256: sha(source), restoredHistoricalSha256: sha(restored) };
 }
+/* The active save codec and the Slots seed repair expanded the real harnesses
+   beyond budget edits. Each current comparison uses the exact published harness
+   blob that introduced the new measurement. The original and control-input
+   arms still use the historical comparison above. */
+const MEASURED_HARNESSES = {
+  'simClubManagerSaveSize.mjs': {
+    ref: 'f4dcb8582347806242214f9383786a5ed4a868a1',
+    blob: 'dfd9ddbebe8e6262333f7a597bb699a408ab8fc1',
+  },
+  'simClubManagerSlots.mjs': {
+    ref: '584c7b8a9998a9eb1b14052227b88a3c4cf3e0d6',
+    blob: '492ff33230ff14900ac9e2496e8e6b01488658e2',
+  },
+};
+function currentHarnessContract(name, source) {
+  const measuredRelease = MEASURED_HARNESSES[name];
+  assert.equal(git(['rev-parse', `${measuredRelease.ref}:scripts/${name}`]), measuredRelease.blob,
+    `Exact recorded current ${name} blob`);
+  if (source !== harnessSource(measuredRelease.ref, name)) return historicalHarnessContract(name, source);
+
+  const representationAdapter = name === 'simClubManagerSlots.mjs';
+  if (representationAdapter) {
+    assert.equal(source.split(SLOT_IMPORT).length - 1, 1, 'One exact independent decoder import');
+    assert.equal(source.split(SLOT_ADAPTER).length - 1, 1, 'One exact representation initializer');
+    assert.equal(source.split(SLOT_INITIALIZER).length - 1, 0, 'The original initializer is replaced once');
+  }
+  return { representationAdapter, measuredRelease, measuredSha256: sha(source), restoredHistoricalSha256: null };
+}
+
 const harnessBlobs = Object.fromEntries(['simClubManagerSaveSize.mjs','simClubManagerSlots.mjs'].map(name => {
   const original = git(['rev-parse', `${BASE}:scripts/${name}`]), current = git(['rev-parse', `${HEAD}:scripts/${name}`]);
-  const contract = historicalHarnessContract(name, harnessSource(HEAD, name));
-  if (name === 'simClubManagerSaveSize.mjs' && !contract.sectionFiveHandover) assert.equal(current, original, 'Historical SaveSize Git blob stays unchanged');
+  const contract = currentHarnessContract(name, harnessSource(HEAD, name));
+  if (contract.measuredRelease) assert.equal(current, contract.measuredRelease.blob, 'Current harness is the exact recorded Git blob');
+  else if (name === 'simClubManagerSaveSize.mjs' && !contract.sectionFiveHandover) assert.equal(current, original, 'Historical SaveSize Git blob stays unchanged');
   return [name, { original, current, ...contract }];
 }));
 fs.mkdirSync(OUT, { recursive: true });
@@ -508,7 +538,7 @@ try {
       const evidence = path.join(OUT,arm,name);fs.mkdirSync(evidence,{recursive:true});
       const file = path.join(directory,'scripts',name);
       const original = fs.readFileSync(file,'utf8').replaceAll('\r\n','\n'); let source=original;
-      const contract = historicalHarnessContract(name, original);
+      const contract = arm === 'current' ? currentHarnessContract(name, original) : historicalHarnessContract(name, original);
       assert.equal(original, harnessSource(ref, name), 'The archived actual source matches its Git ref');
       fs.writeFileSync(path.join(evidence, 'measured-harness.mjs'), original);
       const prefix = `import {createRequire as __diagnosticRequire} from 'node:module';\nconst __diagnostic = __diagnosticRequire(import.meta.url)(${JSON.stringify(observer)})(${JSON.stringify(evidence)},${JSON.stringify(arm+'/'+name)});\n__diagnostic.begin();\n`;
@@ -539,7 +569,7 @@ try {
       fs.writeFileSync(path.join(evidence,'observer-source.json'),JSON.stringify({arm,ref,tree:git(['rev-parse',`${ref}^{tree}`]),sourceManifest,
         sourceArchive:{file:path.basename(archive),sha256:sha(fs.readFileSync(archive))},
         harness:{file:'scripts/'+name,retainedFile:name,measuredFile:'measured-harness.mjs',normalizedOriginalSha256:sha(original),
-          restoredHistoricalSha256:contract.restoredHistoricalSha256,representationAdapter:contract.representationAdapter,compiledObserverSha256:sha(source)},
+          restoredHistoricalSha256:contract.restoredHistoricalSha256,measuredRelease:contract.measuredRelease,representationAdapter:contract.representationAdapter,compiledObserverSha256:sha(source)},
         patches:patches.filter(row=>row.file===arm+'/'+name),observerFile:'../../observer.cjs',observerSha256:sha(fs.readFileSync(observer))},null,2));
       const run=spawnSync(process.execPath,[file],{cwd:directory,encoding:'utf8',maxBuffer:64*1024*1024,timeout:45*60*1000,
         env:{...process.env,CI:'1',FORCE_COLOR:'0',NO_COLOR:'1',CM_SLOTS_ARTIFACTS:path.join(evidence,'slots-receipts')}});
@@ -576,7 +606,7 @@ try {
   console.log('DIAGNOSTIC control-input red: the section 2 storage budget alone (the ledger before the prune); a second failure, a clean exit and a broken section 1 are each refused');
   fs.writeFileSync(path.join(OUT,'report.json'),JSON.stringify({head:HEAD,tree:TREE,base:BASE,baseTree:BASE_TREE,harnessBlobs,simSeed:process.env.SIM_SEED??null,
     scope:'diagnostic only, historical budget failures remain failures',sourceBefore:before,sourceAfter:after,sourceHeld:true,observerStopControl,digestExpansion,results,patches},null,2));
-  console.log('DIAGNOSTIC complete: original/current unchanged historical budgets, full raw states, storage and unfiltered action vectors retained');
+  console.log('DIAGNOSTIC complete: original and recorded current budgets, full raw states, storage and unfiltered action vectors retained');
   }
 } finally {
   assert.equal(path.dirname(fs.realpathSync(TEMP)),fs.realpathSync(parent));
