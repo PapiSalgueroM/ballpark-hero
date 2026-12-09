@@ -39,7 +39,7 @@ The large sample found a specific emergency at Hull City. Eleven players were el
 
 ## Season comparison
 
-The completed 1,000-season sample recorded 722,000 complete rival team sheets and 703,000 consecutive-lineup comparisons. The 100 independent seasons recorded another 72,200 full sheets. Every originally screened goal, standings, leading scorer and managed injury measure passed with 976 confirmed Golden Boots. Match goals averaged 2.841, the points gap averaged 59.612, and the median top scorer had 26 goals. [Full league comparison](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48288321551/job/148250243048)
+The completed 1,000-season sample recorded 722,000 complete rival team sheets and 703,000 consecutive-lineup comparisons. The 100 independent seasons recorded another 72,200 full sheets. Every originally screened goal, standings, leading scorer and managed injury measure passed with 976 confirmed Golden Boots. Match goals averaged 2.841, the points gap averaged 59.612, and the median top scorer had 26 goals. Using the same eligible lineup for pre-match forecasts reproduced the entire aggregate exactly. [First successful comparison](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48288321551/job/148250243048) · [Final source comparison](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48289039365/job/148253467351)
 
 | Rival measure | 1,000 seasons | 100 independent seasons |
 | --- | ---: | ---: |

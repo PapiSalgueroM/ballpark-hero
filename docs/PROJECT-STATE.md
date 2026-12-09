@@ -6,7 +6,7 @@ The 1,000-season comparison passed the goal, standings, leading scorer, injury a
 
 The Liverpool source audit covers 26 opening players and corrects eight ages. The Chelsea check corrects Emiliano Martínez's age and restores Mike Penders to the fresh-career registration. Older Daily games held their original inputs through 204 paired replays. Published contract terms are recorded where verifiable in the roster audits. The next round can apply verified opening expiries and loan rights to contract decisions and keep simulated wages clearly labeled. [Opening roster audit](audits/LIVERPOOL-OPENING-2026-12-09.md)
 
-At 320, 390, 768 and 1366 pixels, the production browser checks opened a real simulated opponent report, matched all eleven names and the expected return, reopened the save, and played the next fixture. They also reopened the legacy Everton save at each width. The application type check, production build and 206 focused tests passed in the browser qualification. [Browser qualification](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48288321551/job/148248814761) · [Final source qualification](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48289039365)
+At 320, 390, 768 and 1366 pixels, the production browser checks opened a simulated opponent's team sheet, matched all eleven names and the expected return, reopened the save, and played the next fixture. They also reopened the legacy Everton save at each width. The application type check, production build and 206 focused tests passed. [Browser qualification](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48289039365/job/148251324922)
 
 ### December 9, 2026. Premier League match injury recovery
 
