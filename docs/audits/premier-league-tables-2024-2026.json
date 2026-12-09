@@ -1,0 +1,62 @@
+{
+  "2024/25": {
+    "rows": [
+      {"position": 1, "club": "Liverpool", "leagueLabel": "Liverpool", "played": 38, "wins": 25, "draws": 9, "losses": 4, "gf": 86, "ga": 41, "earnedPoints": 84, "officialPoints": 84, "pointsDeducted": 0},
+      {"position": 2, "club": "Arsenal", "leagueLabel": "Arsenal", "played": 38, "wins": 20, "draws": 14, "losses": 4, "gf": 69, "ga": 34, "earnedPoints": 74, "officialPoints": 74, "pointsDeducted": 0},
+      {"position": 3, "club": "Man City", "leagueLabel": "Manchester City", "played": 38, "wins": 21, "draws": 8, "losses": 9, "gf": 72, "ga": 44, "earnedPoints": 71, "officialPoints": 71, "pointsDeducted": 0},
+      {"position": 4, "club": "Chelsea", "leagueLabel": "Chelsea", "played": 38, "wins": 20, "draws": 9, "losses": 9, "gf": 64, "ga": 43, "earnedPoints": 69, "officialPoints": 69, "pointsDeducted": 0},
+      {"position": 5, "club": "Newcastle", "leagueLabel": "Newcastle United", "played": 38, "wins": 20, "draws": 6, "losses": 12, "gf": 68, "ga": 47, "earnedPoints": 66, "officialPoints": 66, "pointsDeducted": 0},
+      {"position": 6, "club": "Aston Villa", "leagueLabel": "Aston Villa", "played": 38, "wins": 19, "draws": 9, "losses": 10, "gf": 58, "ga": 51, "earnedPoints": 66, "officialPoints": 66, "pointsDeducted": 0},
+      {"position": 7, "club": "Nottingham Forest", "leagueLabel": "Nottingham Forest", "played": 38, "wins": 19, "draws": 8, "losses": 11, "gf": 58, "ga": 46, "earnedPoints": 65, "officialPoints": 65, "pointsDeducted": 0},
+      {"position": 8, "club": "Brighton", "leagueLabel": "Brighton & Hove Albion", "played": 38, "wins": 16, "draws": 13, "losses": 9, "gf": 66, "ga": 59, "earnedPoints": 61, "officialPoints": 61, "pointsDeducted": 0},
+      {"position": 9, "club": "Bournemouth", "leagueLabel": "AFC Bournemouth", "played": 38, "wins": 15, "draws": 11, "losses": 12, "gf": 58, "ga": 46, "earnedPoints": 56, "officialPoints": 56, "pointsDeducted": 0},
+      {"position": 10, "club": "Brentford", "leagueLabel": "Brentford", "played": 38, "wins": 16, "draws": 8, "losses": 14, "gf": 66, "ga": 57, "earnedPoints": 56, "officialPoints": 56, "pointsDeducted": 0},
+      {"position": 11, "club": "Fulham", "leagueLabel": "Fulham", "played": 38, "wins": 15, "draws": 9, "losses": 14, "gf": 54, "ga": 54, "earnedPoints": 54, "officialPoints": 54, "pointsDeducted": 0},
+      {"position": 12, "club": "Crystal Palace", "leagueLabel": "Crystal Palace", "played": 38, "wins": 13, "draws": 14, "losses": 11, "gf": 51, "ga": 51, "earnedPoints": 53, "officialPoints": 53, "pointsDeducted": 0},
+      {"position": 13, "club": "Everton", "leagueLabel": "Everton", "played": 38, "wins": 11, "draws": 15, "losses": 12, "gf": 42, "ga": 44, "earnedPoints": 48, "officialPoints": 48, "pointsDeducted": 0},
+      {"position": 14, "club": "West Ham", "leagueLabel": "West Ham United", "played": 38, "wins": 11, "draws": 10, "losses": 17, "gf": 46, "ga": 62, "earnedPoints": 43, "officialPoints": 43, "pointsDeducted": 0},
+      {"position": 15, "club": "Man United", "leagueLabel": "Manchester United", "played": 38, "wins": 11, "draws": 9, "losses": 18, "gf": 44, "ga": 54, "earnedPoints": 42, "officialPoints": 42, "pointsDeducted": 0},
+      {"position": 16, "club": "Wolves", "leagueLabel": "Wolverhampton Wanderers", "played": 38, "wins": 12, "draws": 6, "losses": 20, "gf": 54, "ga": 69, "earnedPoints": 42, "officialPoints": 42, "pointsDeducted": 0},
+      {"position": 17, "club": "Tottenham", "leagueLabel": "Tottenham Hotspur", "played": 38, "wins": 11, "draws": 5, "losses": 22, "gf": 64, "ga": 65, "earnedPoints": 38, "officialPoints": 38, "pointsDeducted": 0},
+      {"position": 18, "club": "Leicester City", "leagueLabel": "Leicester City", "played": 38, "wins": 6, "draws": 7, "losses": 25, "gf": 33, "ga": 80, "earnedPoints": 25, "officialPoints": 25, "pointsDeducted": 0},
+      {"position": 19, "club": "Ipswich Town", "leagueLabel": "Ipswich Town", "played": 38, "wins": 4, "draws": 10, "losses": 24, "gf": 36, "ga": 82, "earnedPoints": 22, "officialPoints": 22, "pointsDeducted": 0},
+      {"position": 20, "club": "Southampton", "leagueLabel": "Southampton", "played": 38, "wins": 2, "draws": 6, "losses": 30, "gf": 26, "ga": 86, "earnedPoints": 12, "officialPoints": 12, "pointsDeducted": 0}
+    ],
+    "regular": {"matches": 380, "goals": 1115, "draws": 93},
+    "sources": {
+      "espn": {"url": "https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings?season=2024", "sha256": "e31a22e253917ea4cd42b728ce66d52f531c37044d0936abbd36431893624a42"},
+      "footballData": {"url": "https://www.football-data.co.uk/mmz4281/2425/E0.csv", "sha256": "d0c8ce4a96d886cf60cf101f570f4a3893844226f91c7bd769eb568c49edbfa4"},
+      "rsssf": {"url": "https://www.rsssf.org/tablese/eng2025.html", "sha256": "f54445817c76f542e317505d1fa51f476edd8d60a014b2180e3abf4792120d13"}
+    }
+  },
+  "2025/26": {
+    "rows": [
+      {"position": 1, "club": "Arsenal", "leagueLabel": "Arsenal", "played": 38, "wins": 26, "draws": 7, "losses": 5, "gf": 71, "ga": 27, "earnedPoints": 85, "officialPoints": 85, "pointsDeducted": 0},
+      {"position": 2, "club": "Man City", "leagueLabel": "Manchester City", "played": 38, "wins": 23, "draws": 9, "losses": 6, "gf": 77, "ga": 35, "earnedPoints": 78, "officialPoints": 78, "pointsDeducted": 0},
+      {"position": 3, "club": "Man United", "leagueLabel": "Manchester United", "played": 38, "wins": 20, "draws": 11, "losses": 7, "gf": 69, "ga": 50, "earnedPoints": 71, "officialPoints": 71, "pointsDeducted": 0},
+      {"position": 4, "club": "Aston Villa", "leagueLabel": "Aston Villa", "played": 38, "wins": 19, "draws": 8, "losses": 11, "gf": 56, "ga": 49, "earnedPoints": 65, "officialPoints": 65, "pointsDeducted": 0},
+      {"position": 5, "club": "Liverpool", "leagueLabel": "Liverpool", "played": 38, "wins": 17, "draws": 9, "losses": 12, "gf": 63, "ga": 53, "earnedPoints": 60, "officialPoints": 60, "pointsDeducted": 0},
+      {"position": 6, "club": "Bournemouth", "leagueLabel": "AFC Bournemouth", "played": 38, "wins": 13, "draws": 18, "losses": 7, "gf": 58, "ga": 54, "earnedPoints": 57, "officialPoints": 57, "pointsDeducted": 0},
+      {"position": 7, "club": "Sunderland", "leagueLabel": "Sunderland", "played": 38, "wins": 14, "draws": 12, "losses": 12, "gf": 42, "ga": 48, "earnedPoints": 54, "officialPoints": 54, "pointsDeducted": 0},
+      {"position": 8, "club": "Brighton", "leagueLabel": "Brighton & Hove Albion", "played": 38, "wins": 14, "draws": 11, "losses": 13, "gf": 52, "ga": 46, "earnedPoints": 53, "officialPoints": 53, "pointsDeducted": 0},
+      {"position": 9, "club": "Brentford", "leagueLabel": "Brentford", "played": 38, "wins": 14, "draws": 11, "losses": 13, "gf": 55, "ga": 52, "earnedPoints": 53, "officialPoints": 53, "pointsDeducted": 0},
+      {"position": 10, "club": "Chelsea", "leagueLabel": "Chelsea", "played": 38, "wins": 14, "draws": 10, "losses": 14, "gf": 58, "ga": 52, "earnedPoints": 52, "officialPoints": 52, "pointsDeducted": 0},
+      {"position": 11, "club": "Fulham", "leagueLabel": "Fulham", "played": 38, "wins": 15, "draws": 7, "losses": 16, "gf": 47, "ga": 51, "earnedPoints": 52, "officialPoints": 52, "pointsDeducted": 0},
+      {"position": 12, "club": "Newcastle", "leagueLabel": "Newcastle United", "played": 38, "wins": 14, "draws": 7, "losses": 17, "gf": 53, "ga": 55, "earnedPoints": 49, "officialPoints": 49, "pointsDeducted": 0},
+      {"position": 13, "club": "Everton", "leagueLabel": "Everton", "played": 38, "wins": 13, "draws": 10, "losses": 15, "gf": 47, "ga": 50, "earnedPoints": 49, "officialPoints": 49, "pointsDeducted": 0},
+      {"position": 14, "club": "Leeds United", "leagueLabel": "Leeds United", "played": 38, "wins": 11, "draws": 14, "losses": 13, "gf": 49, "ga": 56, "earnedPoints": 47, "officialPoints": 47, "pointsDeducted": 0},
+      {"position": 15, "club": "Crystal Palace", "leagueLabel": "Crystal Palace", "played": 38, "wins": 11, "draws": 12, "losses": 15, "gf": 41, "ga": 51, "earnedPoints": 45, "officialPoints": 45, "pointsDeducted": 0},
+      {"position": 16, "club": "Nottingham Forest", "leagueLabel": "Nottingham Forest", "played": 38, "wins": 11, "draws": 11, "losses": 16, "gf": 48, "ga": 51, "earnedPoints": 44, "officialPoints": 44, "pointsDeducted": 0},
+      {"position": 17, "club": "Tottenham", "leagueLabel": "Tottenham Hotspur", "played": 38, "wins": 10, "draws": 11, "losses": 17, "gf": 48, "ga": 57, "earnedPoints": 41, "officialPoints": 41, "pointsDeducted": 0},
+      {"position": 18, "club": "West Ham", "leagueLabel": "West Ham United", "played": 38, "wins": 10, "draws": 9, "losses": 19, "gf": 46, "ga": 65, "earnedPoints": 39, "officialPoints": 39, "pointsDeducted": 0},
+      {"position": 19, "club": "Burnley", "leagueLabel": "Burnley", "played": 38, "wins": 4, "draws": 10, "losses": 24, "gf": 38, "ga": 75, "earnedPoints": 22, "officialPoints": 22, "pointsDeducted": 0},
+      {"position": 20, "club": "Wolves", "leagueLabel": "Wolverhampton Wanderers", "played": 38, "wins": 3, "draws": 11, "losses": 24, "gf": 27, "ga": 68, "earnedPoints": 20, "officialPoints": 20, "pointsDeducted": 0}
+    ],
+    "regular": {"matches": 380, "goals": 1045, "draws": 104},
+    "sources": {
+      "espn": {"url": "https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings?season=2025", "sha256": "53b071579c20676356434f511ac376a2cf5e19851acead1ba25567dd5f6c41c4"},
+      "footballData": {"url": "https://www.football-data.co.uk/mmz4281/2526/E0.csv", "sha256": "3e3a8352f9ada6789c508d6ca184424421fed56a30400904a4a327c583407e62"},
+      "rsssf": {"url": "https://www.rsssf.org/tablese/eng2026.html", "sha256": "2e2f341df3ddc1b9b5108a3315f216d04fc657d37acce658aa65072d786890ca"}
+    }
+  }
+}

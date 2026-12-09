@@ -1,3 +1,11 @@
+### December 9, 2026. Soccer Career Premier League club strength
+
+New modern played careers pin `played-premier-club-strength-2026-v1`. Matchday shows how your club and the next opponent compare with the league's attack and defensive averages. The estimate combines verified results through 2025/26 with modeled preseason form or a pooled promoted-team baseline. Both sides' estimates now affect the six-interval score and carry through save reloads and the finished season. The next Premier League field uses the committed promotion result, including a simulated eighth-place play-off winner. [Strength and source audit](audits/SOCCER-CAREER-PREMIER-STRENGTH-2026-12-09.md)
+
+The 1,000-season generated audit averaged 2.828 goals per match, 78.62 scoring draws, a 62.01-point top-to-bottom gap, a median Golden Boot of 25 and 24.95 NPC match injuries per 1,000 player-hours. One hundred 2026/27 opening seasons and another 100 generated seasons passed independently. The model narrows some generated tables compared with the previous rules. Projected scoring leaders still trail the real totals. [Production qualification](../scripts/auditSoccerCareerLeagueBook.mjs)
+
+Two 150-career samples per fixed field kept distinct club-strength profiles over 20 years. Nine earlier careers matched 391 checkpoints across 3,420 fixtures, and twenty new archives reopened. The production browser passed 320, 390, 768 and 1366 pixels. Verified 40 club-season records and rechecked all 29 Nottingham Forest players against opening registration and two date-of-birth sources. [20-year replay](../scripts/auditSoccerCareerStrengthHistory.mjs) · [Forest player checks](audits/NOTTINGHAM-FOREST-SOCCER-CAREER-OPENING-2026-12-09.md)
+
 ### December 9, 2026. Soccer Career Championship promotion
 
 Fresh modern careers pin `championship-promotion-2026-27-v1`. Two Championship clubs go up directly and six enter the play-offs. The season review shows both eliminators, both legs of the reseeded semi-finals, and the Wembley final, with extra time and penalties when needed. The saved winner moves into the Premier League and keeps their original regular-season place in the archive. Premier League careers can see the three incoming clubs. Older saves keep their rules. [Promotion rules and results](audits/SOCCER-CAREER-CHAMPIONSHIP-PLAYOFFS-2026-12-09.md)

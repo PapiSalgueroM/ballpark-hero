@@ -10,12 +10,15 @@
  * node scripts/auditSoccerCareerLeagueBook.mjs --field --seasons=1000 --opening=20
  * node scripts/auditSoccerCareerLeagueBook.mjs --field --seasons=100 --offset=1000 --opening=0
  * node scripts/auditSoccerCareerLeagueBook.mjs --field --seasons=0 --opening=1 --control=missing-opening-names
+ * node scripts/auditSoccerCareerLeagueBook.mjs --strength --seasons=1000 --opening=100
+ * node scripts/auditSoccerCareerLeagueBook.mjs --strength --seasons=100 --offset=1000 --opening=0
+ * node scripts/auditSoccerCareerLeagueBook.mjs --strength --seasons=4 --opening=0 --control=no-strength-effect
  * node scripts/auditSoccerCareerLeagueBook.mjs --seasons=2 --control=off-pitch
  * Fresh professional game setup supplies the rosters, strengths and playing-time inputs.
  * The audit advances the played league directly and performs no account or save writes.
  */
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -90,7 +93,7 @@ function bookMembers(game, members) {
   });
 }
 
-function profileInputs(game, depth, field) {
+function profileInputs(game, depth, field, strength) {
   const clubs = game.FALLBACK_CLUBS;
   const overall = 76;
   const attributes = Object.fromEntries(['pace', 'shooting', 'passing', 'dribbling', 'defending', 'physical', 'reflexes']
@@ -99,8 +102,9 @@ function profileInputs(game, depth, field) {
   const openingMembers = opening.clubs.map(club => {
     const row = clubs.find(entry => game.clubKeyOf(entry.name) === game.clubKeyOf(club));
     assert(row, '2026 field is missing a product club');
-    const strength = Math.round(46 + 5 * (5 - row.tier + (game.eliteInYear(game.ELITE_CLUBS, club, 2026) ? 0.5 : 0)));
-    return { club, strength, tier: row.tier, country: row.country };
+    const elite = game.eliteInYear(game.ELITE_CLUBS, strength ? row.name : club, 2026);
+    const tierStrength = Math.round(46 + 5 * (5 - row.tier + (elite ? 0.5 : 0)));
+    return { club, strength: tierStrength, tier: row.tier, country: row.country };
   });
   const future = [];
   const published = [];
@@ -117,30 +121,39 @@ function profileInputs(game, depth, field) {
     }
     assert(offer, `the academy did not produce an actual ${homeClub} offer for ${position}`);
     const signed = seeded(12310, () => game.acceptOffer(offers, offer));
-    const depthRule = field ? game.PLAYED_PREMIER_DEPTH_V2 : depth ? game.PLAYED_PREMIER_DEPTH_V1 : undefined;
+    const depthRule = field || strength ? game.PLAYED_PREMIER_DEPTH_V2 : depth ? game.PLAYED_PREMIER_DEPTH_V1 : undefined;
     const career = { ...signed, playedLeaguePreparation: game.PLAYED_LEAGUE_PREPARATION, playedLeagueBook: game.PLAYED_PREMIER_BOOK_V1,
       ...(depthRule ? { playedLeagueDepth: depthRule } : {}),
-      ...(field ? { playedLeagueScoring: game.PLAYED_PREMIER_SCORING_2026_V2 } : {}) };
+      ...(field || strength ? { playedLeagueScoring: game.PLAYED_PREMIER_SCORING_2026_V2 } : {}),
+      ...(strength ? { playedPremierStrength: game.PREMIER_STRENGTH_V1 } : {}) };
     let accepted = 0;
     for (const seed of [1388345438, ...Array.from({ length: 15 }, (_, index) => seedOf(2000 + index))]) {
-      const pending = seeded(seed, () => game.advanceProSeason(career, clubs, true, false, false, true)).pendingPlayedLeague;
+      const opened = seeded(seed, () => game.advanceProSeason(career, clubs, true, false, false, true));
+      const pending = opened.pendingPlayedLeague;
       if (!pending) continue;
       const { ledger, season } = pending;
       assert(ledger.book && ledger.preparation && ledger.scoring && ledger.year > 2026, 'normal product path did not bind future league rules');
       const { league, year, club, members, player, scoring, book } = ledger;
       assert.equal(book.depth, depthRule);
-      if (field) assert.equal(scoring, game.PLAYED_PREMIER_SCORING_2026_V2);
+      if (field || strength) assert.equal(scoring, game.PLAYED_PREMIER_SCORING_2026_V2);
+      const promoted = strength ? (opened.leagueWorld?.movements ?? []).filter(move =>
+        move.to === 'Premier League' && move.kind === 'promoted').map(move => move.club) : [];
+      if (strength) {
+        assert.equal(ledger.strength?.version, game.PREMIER_STRENGTH_V1, 'normal product entry did not capture strengths');
+        assert(ledger.strengthSeal, 'normal product entry did not seal the strength capture');
+        assert.deepEqual(ledger.strength, game.capturePremierStrength(members, year, ledger.seed, promoted));
+      }
       const saveKey = game.squadSaveKey(career);
       const avatar = { name, position, rating: season.ovr ?? career.overall };
       const eligible = ledger.preparation.eligible;
-      const profile = (input, rosterMembers) => {
+      const profile = (input, rosterMembers, arrivals = []) => {
         const fieldBaseline = field
           ? game.capturePlayedBook(saveKey, input.year, rosterMembers, avatar, [], game.PLAYED_PREMIER_DEPTH_V1)
           : undefined;
         if (field) assert.equal(fieldBaseline?.depth, game.PLAYED_PREMIER_DEPTH_V1);
-        return { input, eligible, saveKey, avatar, fieldBaseline };
+        return { input, eligible, saveKey, avatar, fieldBaseline, arrivals };
       };
-      future.push(profile({ league, year, club, members, player, scoring, book }, bookMembers(game, members)));
+      future.push(profile({ league, year, club, members, player, scoring, book }, bookMembers(game, members), promoted));
       if (accepted++ === 0) {
         const openingBook = game.capturePlayedBook(saveKey, opening.seasonStartYear, openingMembers, avatar, [], depthRule);
         assert(openingBook, 'published date coverage arm failed to capture its rosters');
@@ -625,10 +638,49 @@ function checkReopened(game, complete, useCompression) {
   }
 }
 
-function runSeason(game, profile, sample, published, control, clock, field) {
+function compareStrengthPair(game, complete, prior, reopen) {
+  assert.equal(complete.state.scoring, game.PLAYED_PREMIER_SCORING_2026_V2);
+  assert.equal(prior.state.scoring, complete.state.scoring);
+  assert.equal(complete.state.book.depth, game.PLAYED_PREMIER_DEPTH_V2);
+  assert.deepEqual(complete.state.book, prior.state.book, 'strength changed the opening book');
+  assert.deepEqual(complete.state.members, prior.state.members, 'strength changed the tier inputs');
+  assert.deepEqual(complete.state.player, prior.state.player, 'strength changed the player input');
+  assert.deepEqual(complete.state.preparation, prior.state.preparation, 'strength changed the preparation choices or coach trust');
+  assert.equal(complete.state.edition, prior.state.edition, 'strength changed the fixture or avatar RNG edition');
+  assert.deepEqual(schedule(complete.view), schedule(prior.view), 'strength changed the fixtures or dates');
+  assert.equal(complete.state.strength?.version, game.PREMIER_STRENGTH_V1);
+  assert(complete.state.strengthSeal, 'marked league did not keep its strength seal');
+  assert.equal(prior.state.strength, undefined, 'opt-out league gained a strength context');
+  assert.equal(prior.state.strengthSeal, undefined, 'opt-out league gained a strength seal');
+  const left = complete.view.rounds.flatMap(round => round.matches);
+  const right = prior.view.rounds.flatMap(round => round.matches);
+  assert.equal(left.length, fixtures);
+  assert.equal(right.length, fixtures);
+  let changedScores = 0;
+  let changedOutcomes = 0;
+  for (const [index, match] of left.entries()) {
+    const original = right[index];
+    const changed = match.homeGoals !== original.homeGoals || match.awayGoals !== original.awayGoals;
+    changedScores += Number(changed);
+    changedOutcomes += Number(Math.sign(match.homeGoals - match.awayGoals) !== Math.sign(original.homeGoals - original.awayGoals));
+  }
+  if (reopen) {
+    checkReopened(game, complete, true);
+    const altered = structuredClone(complete.state);
+    const row = altered.strength.clubs[0];
+    row[0] += row[0] === 1050 ? -1 : 1;
+    assert.equal(game.readPlayedLeague(altered), null, 'archive accepted a changed rate with the original seal');
+  }
+  return { changedScores, changedOutcomes, changedChampion: Number(complete.view.table[0].club !== prior.view.table[0].club),
+    avatar: complete.view.stats, priorAvatar: prior.view.stats };
+}
+
+function runSeason(game, profile, sample, published, control, clock, field, strength) {
   const input = { ...profile.input, seed: seedOf(sample),
-    ...(clock || field ? { scoring: game.PLAYED_PREMIER_SCORING_2026_V2 } : {}) };
+    ...(clock || field || strength ? { scoring: game.PLAYED_PREMIER_SCORING_2026_V2 } : {}) };
   try {
+    const strengthContext = strength ? game.capturePremierStrength(input.members, input.year, input.seed, profile.arrivals) : undefined;
+    if (strength) assert(strengthContext, 'the marked field did not produce a strength context');
     if (control === 'missing-opening-names' && published) {
       const index = input.members.findIndex(member => member.club === 'Bournemouth');
       const verified = input.book.rosters[index];
@@ -639,15 +691,15 @@ function runSeason(game, profile, sample, published, control, clock, field) {
       rosters[index] = { ...verified, players: formerlyUnnamed.players };
       input.book = { ...input.book, rosters };
     }
-    const complete = finish(game, input, profile.eligible);
+    const complete = finish(game, strength ? { ...input, strength: strengthContext } : input, profile.eligible);
     assert.equal(complete.view.book.schedule, published ? 'published-2026-27-pairs-v1' : 'premier-simulated-rounds-v1');
-    if (field && published) checkFieldOpeningManifest(game, complete.state);
+    if ((field || strength) && published) checkFieldOpeningManifest(game, complete.state);
     let yearTwo = 0;
     let carried = 0;
     if (!published) {
       const { book, ...baseline } = input;
-      checkParity(complete, finish(game, baseline, profile.eligible));
-      if (sample % 100 === 0 && !control) {
+      checkParity(complete, finish(game, strength ? { ...baseline, strength: strengthContext } : baseline, profile.eligible));
+      if (sample % 100 === 0 && !control && !strength) {
         carried = compareNextCampaign(game, profile, complete, input);
         yearTwo = 1;
       }
@@ -656,7 +708,7 @@ function runSeason(game, profile, sample, published, control, clock, field) {
       assert.deepEqual(actual, game.PREMIER_FIXTURES_2026.rounds.flat(), 'published pairings do not match the released rounds and venues');
     }
     const inspectControl = control === 'missing-opening-names' ? undefined : control;
-    const result = { ...inspectSeason(complete, inspectControl, clock || field ? 'v2' : undefined, field), yearTwo, carried };
+    const result = { ...inspectSeason(complete, inspectControl, clock || field || strength ? 'v2' : undefined, field || strength), yearTwo, carried };
     if (clock) {
       const prior = finish(game, { ...input, scoring: game.PLAYED_PREMIER_SCORING_2026_V1 }, profile.eligible);
       assert.equal(complete.state.scoring, game.PLAYED_PREMIER_SCORING_2026_V2);
@@ -681,20 +733,26 @@ function runSeason(game, profile, sample, published, control, clock, field) {
         result.reopened = true;
       }
     }
+    if (strength) {
+      const prior = finish(game, input, profile.eligible);
+      const reopen = published || sample % 100 === 0;
+      result.strengthPair = compareStrengthPair(game, complete, prior, reopen);
+      result.strengthBaseline = inspectSeason(prior, undefined, 'v2', true);
+    }
     return result;
   } catch (error) {
     throw new Error(`Season index ${sample}, seed ${input.seed}, ${input.year} ${input.club} ${input.player.position}: ${error.message}`, { cause: error });
   }
 }
 
-function runBatch(game, profiles, rows, control, clock, field) {
+function runBatch(game, profiles, rows, control, clock, field, strength) {
   return rows.map(({ index, opening }) => {
     const cohort = opening ? profiles.published : profiles.future;
-    return runSeason(game, cohort[index % cohort.length], index, opening, control, clock, field);
+    return runSeason(game, cohort[index % cohort.length], index, opening, control, clock, field, strength);
   });
 }
 
-function report(rows, opening, field = false) {
+function report(rows, opening, field = false, strength = false) {
   if (!rows.length) return;
   const total = name => sum(rows.map(row => row[name]));
   const players = opening ? '2026/27 published opponents and modeled dates' : 'Career-generated future field';
@@ -715,7 +773,7 @@ function report(rows, opening, field = false) {
   }
   const perSeasonScorelines = Object.fromEntries([...scorelines].sort().map(([score, count]) => [score, count / rows.length]));
   console.log(players, { seasons: rows.length, matches: rows.length * fixtures, sheets: total('starterSheets'),
-    sameScoresAndAvatarTimelines: opening && !field ? 'published opponents differ from the baseline' : rows.length,
+    ...(strength ? {} : { sameScoresAndAvatarTimelines: opening && !field ? 'published opponents differ from the baseline' : rows.length }),
     yearTwoPaired: total('yearTwo'), injuriesCarried: total('carried'),
     goalsPerMatch: total('goals') / totalMatches, draws: total('draws') / totalMatches,
     scorelessDrawsPerSeason: perSeasonScorelines['0-0'] ?? 0,
@@ -840,6 +898,74 @@ function clockSummary(rows) {
   };
 }
 
+function checkClockBands(current, fivePlusMax = .175) {
+  const within = (value, low, high, label) => assert(value >= low && value <= high, `${label} ${value} outside ${low} to ${high}`);
+  within(current.scoringDraws, 70, 82, 'scoring draws per season');
+  within(current.scoreless, 14, 28, 'scoreless draws per season');
+  for (const [score, low, high] of [['1-1', 42, 51], ['2-2', 21, 32], ['1-2', 23, 31], ['2-1', 29, 39]]) {
+    within(current.commonScores[score], low, high, `${score} per season`);
+  }
+  within(current.goalsPerMatch, 2.68, 3.02, 'goals per match');
+  within(current.homeGoals, 545, 620, 'home goals per season');
+  within(current.awayGoals, 450, 555, 'away goals per season');
+  within(current.homeWins, 150, 170, 'home wins per season');
+  within(current.awayWins, 110, 139, 'away wins per season');
+  within(current.fivePlus, .11, fivePlusMax, 'five-or-more share');
+  within(current.secondHalf, .54, .59, 'second-half goal share');
+  within(current.finalFifteen, .18, .22, '76-90 goal share');
+  within(current.homeBeforeHalf, .40, .52, 'first-half share of home goals');
+  within(current.awayBeforeHalf, .37, .48, 'first-half share of away goals');
+  for (const [state, low, high] of [['scoreless', .29, .48], ['scoringTie', .25, .46],
+    ['homeOneAhead', .17, .32], ['awayOneAhead', .16, .32]]) {
+    within(current.halfTime[state].drawShare, low, high, `full-time draw from ${state}`);
+  }
+  within(current.pointsSd, 15, 20.75, 'points standard deviation');
+  within(current.pointsGap, 55, 80, 'champion to bottom points gap');
+}
+
+function reportStrength(rows, opening, control) {
+  if (!rows.length) return;
+  const priorRows = rows.map(row => row.strengthBaseline);
+  const prior = clockSummary(priorRows);
+  const current = clockSummary(rows);
+  const avg = (list, field) => mean(list.map(row => row[field]));
+  const avatar = field => Object.fromEntries(Object.keys(rows[0].strengthPair[field]).map(stat =>
+    [stat, mean(rows.map(row => row.strengthPair[field][stat]))]));
+  const playerStats = (list, avatarKey) => {
+    const top = list.map(row => row.top).sort((a, b) => a - b);
+    const exposure = sum(list.map(row => row.npcMinutes)) / 60;
+    return {
+      injuriesPer1000Hours: 1000 * sum(list.map(row => row.injuries)) / exposure,
+      injuryRatesByDuration: [0, 1, 2, 3].map(band => 1000 * sum(list.map(row => row.duration[band])) / exposure),
+      activePlayerHours: exposure / list.length,
+      playersUsedPerClub: avg(list, opening ? 'verifiedWindowUsed' : 'used'),
+      startersPerClub: avg(list, opening ? 'verifiedWindowStarted' : 'starters'),
+      goldenBootMedian: (top[Math.floor((top.length - 1) / 2)] + top[Math.floor(top.length / 2)]) / 2,
+      avatar: avatar(avatarKey),
+    };
+  };
+  const changedScores = avg(rows.map(row => row.strengthPair), 'changedScores');
+  const changedOutcomes = avg(rows.map(row => row.strengthPair), 'changedOutcomes');
+  const changedChampions = sum(rows.map(row => row.strengthPair.changedChampion));
+  console.log(opening ? 'Published 2026 field, paired preseason strength' : 'Generated future field, paired preseason strength');
+  console.dir({ seasons: rows.length, matchesPerEdition: rows.length * fixtures, requiredScreen: rows.length >= 100,
+    tierV2: { ...prior, players: playerStats(priorRows, 'priorAvatar') },
+    strengthV1: { ...current, players: playerStats(rows, 'avatar') },
+    paired: { changedScoresPerSeason: changedScores, changedOutcomesPerSeason: changedOutcomes, changedChampions,
+      pointsGapChange: current.pointsGap - prior.pointsGap, goalsPerMatchChange: current.goalsPerMatch - prior.goalsPerMatch,
+      scoringDrawsChange: current.scoringDraws - prior.scoringDraws, fivePlusShareChange: current.fivePlus - prior.fivePlus },
+  }, { depth: null });
+  if (control === 'no-strength-effect') assert.equal(changedScores, 0, 'no-effect control did not neutralize regulation strength rates');
+  assert(changedScores >= .10 * fixtures && changedOutcomes >= .05 * fixtures,
+    'marked preseason strength must change paired fixture scores and outcomes');
+  if (rows.length < 100) return;
+  checkClockBands(current);
+  const gapLoss = prior.pointsGap - current.pointsGap;
+  assert(gapLoss <= (opening ? 1.5 : 5), `paired points gap lost ${gapLoss} points`);
+  assert(Math.abs(current.goalsPerMatch - prior.goalsPerMatch) <= .12, 'strength moved aggregate goals by more than .12 per match');
+  assert(current.fivePlus - prior.fivePlus <= .01, 'strength raised the five-plus share by more than one percentage point');
+}
+
 function reportClock(rows, opening, control) {
   if (!rows.length) return;
   const observed = clockSummary(rows);
@@ -856,34 +982,14 @@ function reportClock(rows, opening, control) {
   assert(recentLoss(current.weightedScoreLoss) <= 0.92 * recentLoss(prior.weightedScoreLoss),
     'recent weighted full score distribution must improve by 8%');
   assert(current.weightedScoreLoss['2324'] <= 1.10 * prior.weightedScoreLoss['2324'], 'older high-scoring season is materially farther away');
-  within(current.scoringDraws, 70, 82, 'scoring draws per season');
+  checkClockBands(current, Math.min(.175, prior.fivePlus + .005));
   assert(current.scoringDraws >= prior.scoringDraws + 10, 'scoring draws barely moved');
-  within(current.scoreless, 14, 28, 'scoreless draws per season');
   assert(current.scoreless <= prior.scoreless + 3, 'draw improvement inflated 0-0');
-  for (const [score, low, high] of [['1-1', 42, 51], ['2-2', 21, 32], ['1-2', 23, 31], ['2-1', 29, 39]]) {
-    within(current.commonScores[score], low, high, `${score} per season`);
-  }
   for (const score of ['1-2', '2-1']) {
     assert(current.commonScores[score] >= prior.commonScores[score] - 1, `new score law depleted already sparse ${score}`);
   }
-  within(current.goalsPerMatch, 2.68, 3.02, 'goals per match');
   within(Math.abs(current.goalsPerMatch - prior.goalsPerMatch), 0, .12, 'paired goals per match movement');
-  within(current.homeGoals, 545, 620, 'home goals per season');
-  within(current.awayGoals, 450, 555, 'away goals per season');
-  within(current.homeWins, 150, 170, 'home wins per season');
-  within(current.awayWins, 110, 139, 'away wins per season');
-  within(current.fivePlus, .11, Math.min(.175, prior.fivePlus + .005), 'five-or-more share');
-  within(current.secondHalf, .54, .59, 'second-half goal share');
-  within(current.finalFifteen, .18, .22, '76-90 goal share');
   assert(current.secondHalf >= prior.secondHalf + .04, 'second-half timing barely moved');
-  within(current.homeBeforeHalf, .40, .52, 'first-half share of home goals');
-  within(current.awayBeforeHalf, .37, .48, 'first-half share of away goals');
-  for (const [state, low, high] of [['scoreless', .29, .48], ['scoringTie', .25, .46],
-    ['homeOneAhead', .17, .32], ['awayOneAhead', .16, .32]]) {
-    within(current.halfTime[state].drawShare, low, high, `full-time draw from ${state}`);
-  }
-  within(current.pointsSd, 15, 20.75, 'points standard deviation');
-  within(current.pointsGap, 55, 80, 'champion to bottom points gap');
   within(current.pointsGap - prior.pointsGap, -5, 7, 'paired standings gap movement');
   const stronger = current.skill[2];
   const strongerBefore = prior.skill[2];
@@ -893,23 +999,27 @@ function reportClock(rows, opening, control) {
 
 if (!isMainThread) {
   const game = await import(workerData.bundle);
-  parentPort.postMessage(runBatch(game, workerData.profiles, workerData.rows, workerData.control, workerData.clock, workerData.field));
+  parentPort.postMessage(runBatch(game, workerData.profiles, workerData.rows, workerData.control, workerData.clock, workerData.field, workerData.strength));
 } else {
   const started = performance.now();
   const { values } = parseArgs({ options: {
     seasons: { type: 'string', default: '1000' }, opening: { type: 'string', default: '20' }, offset: { type: 'string', default: '0' },
     workers: { type: 'string', default: String(Math.min(4, availableParallelism())) }, control: { type: 'string' },
     depth: { type: 'boolean', default: false }, clock: { type: 'boolean', default: false }, field: { type: 'boolean', default: false },
+    strength: { type: 'boolean', default: false },
   } });
   const [count, opening, offset, requestedWorkers] = [values.seasons, values.opening, values.offset, values.workers].map(Number);
   assert([count, opening, offset].every(number => Number.isSafeInteger(number) && number >= 0) && count + opening > 0);
   assert(Number.isSafeInteger(requestedWorkers) && requestedWorkers > 0);
   const clockControls = ['wrong-halftime', 'no-clock-improvement'];
-  assert([undefined, 'missing-fixture', 'off-pitch', 'missing-starter', 'missing-injury', 'wrong-call-up', 'missing-opening-names', ...clockControls].includes(values.control));
+  const noStrength = values.control === 'no-strength-effect';
+  assert([undefined, 'missing-fixture', 'off-pitch', 'missing-starter', 'missing-injury', 'wrong-call-up', 'missing-opening-names',
+    'no-strength-effect', ...clockControls].includes(values.control));
   assert(!clockControls.includes(values.control) || values.clock, 'selected control requires --clock');
-  assert(!values.field || !values.clock, 'the field comparison already uses clock V2 in both arms');
+  assert([values.field, values.clock, values.strength].filter(Boolean).length <= 1, 'choose one of --field, --clock or --strength');
+  assert(!noStrength || values.strength, 'no-effect control requires --strength');
   assert(values.control !== 'missing-opening-names' || (values.field && opening > 0), 'opening names control requires --field and a published season');
-  const fixtureControl = values.control === 'no-clock-improvement' ? undefined : values.control;
+  const fixtureControl = values.control === 'no-clock-improvement' || noStrength ? undefined : values.control;
   const rows = [
     ...Array.from({ length: count }, (_, local) => ({ index: offset + local, opening: false })),
     ...Array.from({ length: opening }, (_, local) => ({ index: 50000 + offset + local, opening: true })),
@@ -918,7 +1028,17 @@ if (!isMainThread) {
   const folder = await mkdtemp(join(tmpdir(), 'dukb-career-league-book-'));
   try {
     const outFile = join(folder, 'engine.mjs');
+    let neutralized = false;
     await build({ absWorkingDir: root, bundle: true, platform: 'node', format: 'esm', outfile: outFile, logLevel: 'error',
+      plugins: noStrength ? [{ name: 'neutralize-strength-scoring', setup: ({ onLoad }) => {
+        onLoad({ filter: /soccerCareerPlayedLeague\.ts$/ }, async ({ path }) => {
+          const source = await readFile(path, 'utf8');
+          const clockRate = 'league.strength ? premierMatchRates(league.strength, pair[0], pair[1]) : undefined';
+          assert.equal(source.split(clockRate).length, 2, 'no-effect control must find the exact regulation strength call');
+          neutralized = true;
+          return { contents: source.replace(clockRate, 'undefined'), loader: 'ts' };
+        });
+      } }] : [],
       stdin: { resolveDir: root, contents: [
         "export * from '@/lib/soccerCareerPlayedLeague';",
         "export * from '@/lib/soccerCareerMatchPreparation';",
@@ -933,20 +1053,22 @@ if (!isMainThread) {
         "export { VERIFIED_FIELD_OPENING_2026 } from '@/data/soccerCareerVerifiedFieldOpening2026';",
         "export { eliteInYear } from '@/lib/soccerCareerLeague';",
         "export { clubKeyOf } from '@/data/clubRivalries';",
+        ...(values.strength ? ["export { capturePremierStrength, PREMIER_STRENGTH_V1 } from '@/lib/soccerCareerPremierStrength';"] : []),
       ].join('\n') } });
+    assert(!noStrength || neutralized, 'no-effect control did not replace a production rate call');
     const bundle = pathToFileURL(outFile).href;
     const game = await import(bundle);
     if (values.clock) assert(game.PLAYED_PREMIER_SCORING_2026_V2, 'six-interval score edition is unavailable');
-    const depth = values.depth || values.clock || values.field;
-    const profiles = profileInputs(game, depth, values.field);
-    console.log('League book profile and seed receipt', { count, opening, offset, workers, depth, clock: values.clock, field: values.field, futureProfiles: profiles.future.length,
+    const depth = values.depth || values.clock || values.field || values.strength;
+    const profiles = profileInputs(game, depth, values.field, values.strength);
+    console.log('League book profile and seed receipt', { count, opening, offset, workers, depth, clock: values.clock, field: values.field, strength: values.strength, futureProfiles: profiles.future.length,
       clubs: [...new Set(profiles.future.map(profile => profile.input.club))], positions: [...new Set(profiles.future.map(profile => profile.input.player.position))] });
-    const results = workers === 1 ? runBatch(game, profiles, rows, fixtureControl, values.clock, values.field) : (await Promise.all(
+    const results = workers === 1 ? runBatch(game, profiles, rows, fixtureControl, values.clock, values.field, values.strength) : (await Promise.all(
       Array.from({ length: workers }, (_, slot) => new Promise((resolve, reject) => {
         const left = Math.floor(slot * rows.length / workers);
         const right = Math.floor((slot + 1) * rows.length / workers);
         const thread = new Worker(new URL(import.meta.url), { workerData: { bundle, profiles, rows: rows.slice(left, right),
-          control: fixtureControl, clock: values.clock, field: values.field } });
+          control: fixtureControl, clock: values.clock, field: values.field, strength: values.strength } });
         thread.once('message', resolve);
         thread.once('error', reject);
         thread.once('exit', code => { if (code !== 0) reject(new Error(`Audit worker exited ${code}`)); });
@@ -955,8 +1077,12 @@ if (!isMainThread) {
     assert.equal(results.length, rows.length);
     const future = results.filter(row => row.year > 2026);
     const published = results.filter(row => row.year === 2026);
-    report(future, false, values.field);
-    report(published, true, values.field);
+    report(future, false, values.field || values.strength, values.strength);
+    report(published, true, values.field || values.strength, values.strength);
+    if (values.strength) {
+      reportStrength(future, false, values.control);
+      reportStrength(published, true, values.control);
+    }
     if (values.field) {
       reportField(future, false);
       reportField(published, true);

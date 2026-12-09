@@ -6,6 +6,7 @@ import { playedPremierCalendar } from './soccerCareerPlayedLeagueCalendar';
 import { validBookManifest, type PlayedBookManifest, type PlayedLeagueBookView } from './soccerCareerPlayedLeagueBook';
 import { readPlayedBookProjection } from './soccerCareerPlayedLeagueBookView';
 import { playedPremierMatchClock } from './soccerCareerPremierMatchClock';
+import { premierClubEstimates, premierMatchRates, validPremierStrength, type PremierClubEstimate, type PremierStrength } from './soccerCareerPremierStrength';
 import {
   choosePreparedAppearance, PLAYED_LEAGUE_PREPARATION, PLAYER_PREPARATION_ROUNDS, PLAYER_PREPARATION_TRUST_LIMIT,
   type PlayerPreparationChoice, type PlayerPreparationResult,
@@ -43,6 +44,7 @@ export interface PlayedLeagueInput {
   player: PlayedLeaguePlayer;
   scoring?: typeof PLAYED_PREMIER_SCORING_2026_V1 | typeof PLAYED_PREMIER_SCORING_2026_V2;
   book?: PlayedBookManifest;
+  strength?: PremierStrength;
 }
 
 export interface PlayedLeagueGoalEvent {
@@ -170,6 +172,7 @@ export interface PlayedLeague extends PlayedLeagueInput {
   tiebreaks?: TiebreakReceipt[];
   preparation?: PlayedLeaguePreparation;
   bookSeal?: string;
+  strengthSeal?: string;
 }
 
 export interface PlayedLeagueStanding {
@@ -223,6 +226,7 @@ export interface PlayedLeagueView {
   promotionPlaces: number;
   preparation?: PlayedLeaguePreparationView;
   book?: PlayedLeagueBookView;
+  clubEstimates?: { own: PremierClubEstimate; opponent?: PremierClubEstimate };
 }
 
 const FORMAT = {
@@ -285,6 +289,8 @@ function validInput(input: PlayedLeagueInput): boolean {
   if (new Set(names).size !== names.length || !names.includes(clubKeyOf(input.club))) return false;
   if (input.book !== undefined && (input.league !== 'Premier League' || !validBookManifest(input.book, input.members.length, input.year)
     || bookCalendar(input)?.schedule !== input.book.schedule)) return false;
+  if (input.strength !== undefined && (input.league !== 'Premier League' || input.scoring !== PLAYED_PREMIER_SCORING_2026_V2
+    || !validPremierStrength(input.strength))) return false;
   const { player } = input;
   return !!player && isLabel(player.position) && isShare(player.goalShare) && isShare(player.assistShare)
     && Array.isArray(player.appearances) && player.appearances.length === (input.members.length - 1) * 2
@@ -314,9 +320,12 @@ export function openPlayedLeague(input: PlayedLeagueInput, defendBreaks = false,
     player: { ...input.player, appearances: input.player.appearances.map(app => app && { onAt: app.onAt, offAt: app.offAt }) },
     ...(input.scoring ? { scoring: input.scoring } : {}),
     ...(input.book ? { book: structuredClone(input.book) } : {}),
+    ...(input.strength ? { strength: structuredClone(input.strength) } : {}),
   };
-  return { version: defendBreaks && KEEPS_SHEETS.has(opened.player.position) ? 2 : 1, edition: editionOf(opened), ...opened, rounds: [],
+  const edition = editionOf(opened);
+  return { version: defendBreaks && KEEPS_SHEETS.has(opened.player.position) ? 2 : 1, edition, ...opened, rounds: [],
     ...(opened.book ? { bookSeal: shortKey(JSON.stringify(opened.book)) } : {}),
+    ...(opened.strength ? { strengthSeal: shortKey(JSON.stringify([edition, opened.strength])) } : {}),
     ...(preparation ? { preparation } : {}) };
 }
 
@@ -329,7 +338,7 @@ function drawScore(league: PlayedLeague, pair: Pair, rng: () => number, neutral 
   const edge = league.members[pair[0]].strength - league.members[pair[1]].strength;
   const homeBoost = neutral ? 0 : LAW.home;
   const awayBoost = neutral ? 0 : LAW.away;
-  const [homeRate, awayRate] = league.scoring
+  const [homeRate, awayRate] = league.strength ? premierMatchRates(league.strength, pair[0], pair[1], neutral) : league.scoring
     ? premierLeagueGoalRates(edge, homeBoost, awayBoost)
     : [goalLambda(edge, homeBoost), goalLambda(-edge, awayBoost)];
   return [poissonDraw(homeRate * span, rng), poissonDraw(awayRate * span, rng)];
@@ -340,6 +349,7 @@ function drawMatchClock(league: PlayedLeague, pair: Pair, round: number, index: 
   return playedPremierMatchClock(
     league.members[pair[0]].strength, league.members[pair[1]].strength,
     keyedRng(key), keyedRng(key + '|minutes'),
+    league.strength ? premierMatchRates(league.strength, pair[0], pair[1]) : undefined,
   );
 }
 
@@ -845,6 +855,7 @@ export function readPlayedLeague(raw: unknown): PlayedLeague | null {
   if ((league.version !== 1 && league.version !== 2) || !validInput(league) || ownSlot(league) < 0 || league.edition !== editionOf(league)
     || !Array.isArray(league.rounds) || league.rounds.length > roundCount(league)) return null;
   if (league.bookSeal !== (league.book ? shortKey(JSON.stringify(league.book)) : undefined)) return null;
+  if (league.strengthSeal !== (league.strength ? shortKey(JSON.stringify([league.edition, league.strength])) : undefined)) return null;
   const calendar = calendarOf(league);
   if (!Array.from(league.rounds).every((row, index) => validRound(league, row, index + 1, calendar))) return null;
   if (!validPreparation(league, calendar)) return null;
@@ -1032,14 +1043,18 @@ export function playedLeagueView(ledger: PlayedLeague): PlayedLeagueView | null 
   }))) ?? [];
   const preparation = preparationView(league);
   const book = projectMatchBook(league, rounds)?.view;
+  const nextOwn = rounds[roundsPlayed]?.matches.find(match => match.home === league.club || match.away === league.club) ?? null;
+  const estimates = league.strength ? premierClubEstimates(league.strength, league.members) : undefined;
+  const opponent = estimates?.find(entry => entry.club === (nextOwn?.home === league.club ? nextOwn.away : nextOwn?.home));
   return {
     league: league.league, year: league.year, club: league.club, totalRounds, roundsPlayed,
     state: defensePending ? 'defense' : pending ? 'goal' : tiebreak ? 'tiebreak' : roundsPlayed === totalRounds ? 'finished' : 'playing',
-    table, rounds, nextOwn: rounds[roundsPlayed]?.matches.find(match => match.home === league.club || match.away === league.club) ?? null,
+    table, rounds, nextOwn,
     pending, defensePending, defenseReceipts: league.defenseReceipts ?? [], tiebreak, tiebreakResults, receipt: league.receipt ?? null, stats: leagueStats(league),
     ownPlace: roundsPlayed ? table.find(row => row.club === league.club)!.place : null,
     qualifiedPlaces, relegationPlaces, promotionPlaces,
     ...(preparation ? { preparation } : {}),
     ...(book ? { book } : {}),
+    ...(estimates ? { clubEstimates: { own: estimates[ownSlot(league)], ...(opponent ? { opponent } : {}) } } : {}),
   };
 }

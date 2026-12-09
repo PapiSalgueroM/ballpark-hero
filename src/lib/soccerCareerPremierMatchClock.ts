@@ -14,8 +14,9 @@ export function regulationRates(baseline: readonly [number, number], difference:
     : [baseline[0] * chasing, baseline[1] * leader];
 }
 
-export function playedPremierMatchClock(homeStrength: number, awayStrength: number, scoreRng: () => number, timeRng: () => number) {
-  const baseline = premierLeagueGoalRates(homeStrength - awayStrength, LAW.home - VENUE_ADJUSTMENT, LAW.away + VENUE_ADJUSTMENT);
+export function playedPremierMatchClock(homeStrength: number, awayStrength: number, scoreRng: () => number, timeRng: () => number,
+  estimate?: readonly [number, number]) {
+  const baseline = estimate ?? premierLeagueGoalRates(homeStrength - awayStrength, LAW.home - VENUE_ADJUSTMENT, LAW.away + VENUE_ADJUSTMENT);
   const score: [number, number] = [0, 0];
   const halfTime: [number, number] = [0, 0];
   const goals: { minute: number; side: 'home' | 'away' }[] = [];
