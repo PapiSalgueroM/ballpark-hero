@@ -1,4 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 /* Round 194: real players wear their real flag, from this world's map.
@@ -19,6 +20,7 @@ import { ALL_POSITIONS } from '@/lib/positionFit';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { validShirtNumber } from '@/lib/clubManagerShirtNumbers';
 import { majorInjuryLabel, matchInjuryLabel } from '@/lib/clubManagerInjuries';
+import { gameWageText, OpeningContractEnd, OpeningContractOption, OpeningLoanTerms } from './OpeningTerms';
 
 /**
  * Round 132: the one label this round is really about.
@@ -43,10 +45,7 @@ export function MadeUpTag({ className, title }: { className?: string; title?: st
 
 /**
  * Round 1325: a real footballer, as opposed to a man this game made up: a
- * generated player, a youth pad or a kid out of your academy. The game holds
- * nobody's real contract, so a real man's wage and years left are this game's
- * numbers, and every screen that prints them beside his name says so. A made
- * up man needs no such line, because the whole of him is the game's already.
+ * generated player, a youth pad or a kid out of your academy.
  */
 export function isRealPlayer(p: CMPlayer): boolean {
   return !p.generated && !p.isYouth && !p.academyGrad;
@@ -184,7 +183,7 @@ export function squadSortValue(p: CMPlayer, key: SquadSortKey, scoutLevel: numbe
     }
     case 'form': return (p.apps ?? 0) > 0 ? (p.ratingSum ?? 0) / (p.apps as number) : null;
     case 'wage': return typeof p.wage === 'number' ? p.wage : null;
-    case 'deal': return p.onLoan || typeof p.contractYears !== 'number' ? null : p.contractYears;
+    case 'deal': return p.onLoan || p.openingContract?.status === 'undisclosed' || typeof p.contractYears !== 'number' ? null : p.contractYears;
     case 'worth': return p.onLoan ? null : sellValue(p);
     case 'fit': return p.fitness;
     case 'mood': return p.morale;
@@ -231,6 +230,7 @@ function formOf(p: CMPlayer): number | null {
 
 function dealText(p: CMPlayer): string {
   if (p.onLoan) return 'Loan';
+  if (p.openingContract?.status === 'undisclosed') return 'Unknown';
   return typeof p.contractYears === 'number' ? `${p.contractYears}y` : '-';
 }
 
@@ -258,7 +258,7 @@ const DESK_HEADS: (SquadSortKey | null)[] = ['pos', 'name', 'age', 'ovr', 'pot',
 
 /* ---------- Round 715: the tap open detail ---------- */
 
-function Tile({ cell, label, value, sub, tone, injuryReturn }: { cell: string; label: string; value: string; sub?: string; tone?: 'good' | 'warn' | 'bad'; injuryReturn?: string }) {
+function Tile({ cell, label, value, sub, tone, injuryReturn }: { cell: string; label: string; value: ReactNode; sub?: ReactNode; tone?: 'good' | 'warn' | 'bad'; injuryReturn?: string }) {
   return (
     <div data-cm-detail={cell} className="min-w-0 rounded-lg border border-border/50 bg-secondary/40 px-2 py-1.5">
       <div className="text-[9px] uppercase tracking-wide text-muted-foreground">{label}</div>
@@ -310,6 +310,7 @@ export function SquadRowDetail({ p, career, scoutLevel, money }: { p: CMPlayer; 
   const form = formOf(p);
   const years = p.contractYears;
   const next = p.onLoan ? null : renewalTerms(p);
+  const openingTerms = !!(p.openingContract || p.openingLoan);
   const isBack = p.position === 'GK' || ['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(p.position);
   const datedInjury = matchInjuryLabel(p.matchInjury, p.majorInjury);
   const availability = p.injuryWeeks > 0
@@ -329,9 +330,17 @@ export function SquadRowDetail({ p, career, scoutLevel, money }: { p: CMPlayer; 
       <Tile
         cell="deal"
         label="Deal"
-        value={p.onLoan ? 'On loan' : years === 1 ? 'Final year' : typeof years === 'number' ? `${years} seasons left` : 'No deal on file'}
-        sub={`${typeof p.wage === 'number' ? `${p.wage}k a week` : 'Wage not set'}${p.onLoan ? `, here from ${p.loanFrom ?? 'his club'}` : next ? `. A new deal now: ${next.wage}k for ${next.years} years` : ''}`}
-        tone={!p.onLoan && years !== undefined && years <= 1 ? 'warn' : undefined}
+        value={p.onLoan
+          ? openingTerms && p.loanFrom ? `On loan from ${p.loanFrom}` : 'On loan'
+          : p.openingContract ? <OpeningContractEnd player={p} />
+          : years === 1 ? 'Final year' : typeof years === 'number' ? `${years} seasons left` : 'No deal on file'}
+        sub={openingTerms ? <>
+          <span className="block">{gameWageText(p)}</span>
+          {p.onLoan && <span className="block"><OpeningContractEnd player={p} parent={p.loanFrom} /></span>}
+          <OpeningContractOption player={p} />
+          <OpeningLoanTerms player={p} />
+        </> : `${typeof p.wage === 'number' ? `${p.wage}k a week` : 'Wage not set'}${p.onLoan ? `, here from ${p.loanFrom ?? 'his club'}` : next ? `. A new deal now: ${next.wage}k for ${next.years} years` : ''}`}
+        tone={!p.onLoan && p.openingContract?.status !== 'undisclosed' && years !== undefined && years <= 1 ? 'warn' : undefined}
       />
       <Tile
         cell="worth"
@@ -375,9 +384,9 @@ export function SquadRowDetail({ p, career, scoutLevel, money }: { p: CMPlayer; 
         sub={`${form === null ? 'No rating yet' : `Averaging ${form.toFixed(1)}`}${isBack ? `, ${p.cleanSheets ?? 0} clean sheets` : ''}${(p.seasonYellows ?? 0) > 0 ? `, ${p.seasonYellows} yellow` : ''}${(p.seasonReds ?? 0) > 0 ? `, ${p.seasonReds} red` : ''}`}
       />
       {/* Round 1325: a line under the tiles, never a ninth tile. */}
-      {isRealPlayer(p) && (
+      {isRealPlayer(p) && !openingTerms && (
         <p data-cm-deal-label className="col-span-2 md:col-span-4 text-xs text-muted-foreground">
-          His wage and years left are this game's numbers, not his real contract.
+          {career.openingContractTerms ? 'Wage and contract length apply in this save.' : "His wage and years left are this game's numbers, not his real contract."}
         </p>
       )}
       {/* Round 1601: his card, this season and the seasons the game kept for him (drawn only under the page's stack). */}
@@ -545,7 +554,7 @@ function SquadRow({ p, career, eraId, inXI, isCaptain, isOpen, onToggle, sortKey
         <span data-cm-cell="pot" title="Where the scouts reckon he tops out" className="hidden md:block text-[11px] font-semibold text-foreground/80 text-center tabular-nums">{bandText(band)}</span>
         <span data-cm-cell="form" className="hidden md:block text-[11px] text-foreground/80 text-center tabular-nums">{form === null ? '-' : form.toFixed(1)}</span>
         <span data-cm-cell="wage" className="hidden md:block text-[11px] text-foreground/80 text-right tabular-nums">{typeof p.wage === 'number' ? `${p.wage}k` : '-'}</span>
-        <span data-cm-cell="deal" className={cn('hidden md:block text-[11px] text-center tabular-nums', !p.onLoan && p.contractYears !== undefined && p.contractYears <= 1 ? 'text-gold font-bold' : 'text-foreground/80')}>{dealText(p)}</span>
+        <span data-cm-cell="deal" className={cn('hidden md:block text-[11px] text-center tabular-nums', !p.onLoan && p.openingContract?.status !== 'undisclosed' && p.contractYears !== undefined && p.contractYears <= 1 ? 'text-gold font-bold' : 'text-foreground/80')}>{dealText(p)}</span>
         <span data-cm-cell="worth" className="hidden md:block text-[11px] text-gold text-right tabular-nums">{worthText(p, money)}</span>
         <span data-cm-cell="fit" title={`Fitness ${Math.round(p.fitness)}`} className="hidden md:flex justify-center"><FitnessBar value={p.fitness} /></span>
         <span data-cm-cell="mood" title={`Morale ${Math.round(p.morale)}`} className="text-sm w-5 shrink-0 text-center md:w-auto">{moraleEmoji(p.morale)}</span>
@@ -659,7 +668,9 @@ export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onS
       </div>
       {squad.some(isRealPlayer) && (
         <p data-cm-deal-note="squad" className="pb-1.5 pt-1 text-[11px] text-muted-foreground">
-          Ratings, wages and deal lengths are game estimates.
+          {career.openingContractTerms
+            ? 'Ratings and wages are game estimates. Open a player to see their published opening term or the deal in this save.'
+            : 'Ratings, wages and deal lengths are game estimates.'}
         </p>
       )}
       {/* The column heads, 768 up. Tap one to sort by it, again to flip it. */}
