@@ -283,12 +283,14 @@ Each title is the label a user should see on setup, history and save info. The i
 - [ ] Recruit for a logged role and evidence range. Let dated interest, bids, rivals, registrations, loans and free agents compete for it until the player signs or the window closes.
 - [ ] Prepare, rotate and give instructions over three fixtures, with actual match events and a post-match receipt. Use the player's minutes and role to settle selection feedback.
 - [ ] Tie position-specific training, physical load, rehab, recovery, aging, morale and squad chemistry to role performance and future availability.
+  - [x] Pin managed Premier League match injury recovery to calendar dates, show expected returns, and test availability and duration with 1,000 seasons plus an independent sample. [Managed injury comparison](audits/SOCCER-REALISM-2026-12-09.md#managed-premier-league-match-availability)
+  - [ ] Track league match availability and rotation on background teams. Make the opponent's actual selected eleven and the league's scorer and standings records consume that same selection. Measure training, other competitions and wider workload on their own exposure once tracked.
 - [ ] Take an academy player through training, loan or reserve appearances, evaluation and first-team competition.
 - [ ] Finish a season with financial, owner and supporter objectives, action-based media, job offers, discipline and sensible exits.
 - [ ] Keep team, player, standings, awards, legacy and retired-to-manager histories aligned over at least ten seasons.
 - [ ] Show rivals conserving money and competing for registrations, minutes and targets, with a proactive AI capable of pressuring a bad lineup or transfer.
 
-December 9 progress. The Arsenal name and age audit covers 25 opening records, and the shared roster repair applies to Club Manager and Soccer Career. The Premier League scoring subcheck has a measured versioned correction. The availability check remains open. [Arsenal record audit](audits/ARSENAL-OPENING-2026-12-09.md) · [Premier League simulation record](audits/SOCCER-REALISM-2026-12-09.md)
+December 9 progress. Arsenal's 25 opening records were audited, and the shared roster repair applies to Club Manager and Soccer Career. Manchester City's 22 audited records cover the Club Manager opening, including five corrected ages. The named Premier League scoring and managed match availability editions passed the season comparison. [Arsenal record audit](audits/ARSENAL-OPENING-2026-12-09.md) · [Manchester City record audit](audits/MANCHESTER-CITY-OPENING-2026-12-09.md) · [Premier League simulation record](audits/SOCCER-REALISM-2026-12-09.md)
 
 ### NFL checklist
 

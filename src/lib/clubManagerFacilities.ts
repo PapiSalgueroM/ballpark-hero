@@ -225,10 +225,13 @@ export function trainingGroundGrowthMult(state: CareerState): number {
   return 1 + 0.013 * (facilityLevel(state, 'trainingGround') - 1);
 }
 
+export function injuryDurationMultiplier(state: CareerState): number {
+  return 1 - 0.04 * (facilityLevel(state, 'medical') - 1);
+}
+
 /** The spell an injury is written for once the medical staff have seen it. Floor one week. */
 export function injurySpell(state: CareerState, weeks: number): number {
-  const mult = 1 - 0.04 * (facilityLevel(state, 'medical') - 1);
-  return Math.max(1, Math.round(weeks * mult));
+  return Math.max(1, Math.round(weeks * injuryDurationMultiplier(state)));
 }
 
 /** Morale a player under DRESSING_ROOM_REST climbs each week: 0 at level 1, 0.72 at 10. */
