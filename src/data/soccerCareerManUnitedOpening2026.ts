@@ -1,14 +1,7 @@
-import type { Position } from '@/types/game';
-
-interface OpeningPlayer {
-  readonly name: string;
-  readonly pos: Position;
-  readonly birthDate: string;
-  readonly rating?: number;
-}
+import type { OpeningPlayer } from '@/lib/soccerClubSquadTypes';
 
 // United's available September 3, 2026 depth chart. See docs/audits/MAN-UNITED-SOCCER-CAREER-OPENING-2026-12-09.md.
-// Ratings are existing game estimates from Club Manager's 2026 squad and reserve model.
+// Row order identifies the pinned source record. Ratings use existing game estimates where available.
 export const MAN_UNITED_OPENING_2026: readonly OpeningPlayer[] = [
   { name: 'Senne Lammens', pos: 'GK', birthDate: '2002-07-07', rating: 83 },
   { name: 'Karl Darlow', pos: 'GK', birthDate: '1990-10-08' },

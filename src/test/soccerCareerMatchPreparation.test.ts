@@ -4,6 +4,7 @@ import {
   readCareerPlayedLeague, readPendingPlayedLeague, repairCareer, type CareerState, type PlayedCareerAction,
 } from '@/lib/soccerCareerEngine';
 import { PLAYED_LEAGUE_PREPARATION } from '@/lib/soccerCareerMatchPreparation';
+import { PLAYED_PREMIER_BOOK_V1 } from '@/lib/soccerCareerPlayedLeagueBook';
 import { playedLeagueView, PLAYED_PREMIER_SCORING_2026_V1 } from '@/lib/soccerCareerPlayedLeague';
 import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 
@@ -141,4 +142,37 @@ it('reopens the match choice, settles the full league once and keeps the match r
   const row = settled.seasons.at(-1)!;
   expect(row.leagueApps).toBe(final.stats.apps);
   expect(playedLeagueView(readCareerPlayedLeague(row)!)).toEqual(final);
+});
+
+it('opens and reloads the dated match book through a signed pro career', () => {
+  const ordinary = begin({ ...signed, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION });
+  const marked = begin({
+    ...signed, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION, playedLeagueBook: PLAYED_PREMIER_BOOK_V1,
+  });
+  const opening = reload(marked.value);
+  const start = readPendingPlayedLeague(opening)!;
+  const fixture = start.nextOwn!;
+  expect(marked.draws).toBe(ordinary.draws);
+  expect(opening.pendingPlayedLeague?.ledger.edition).toBe(ordinary.value.pendingPlayedLeague?.ledger.edition);
+  expect(fixture.date).toMatch(/^2028-08-/);
+  expect(start.book?.fixture(fixture.id)).toMatchObject({ played: false, date: fixture.date });
+  const tampered = reload(opening);
+  Object.assign(tampered.pendingPlayedLeague!.ledger, { bookSeal: 'changed' });
+  expect(readPendingPlayedLeague(tampered)).toBeNull();
+
+  let career = reload(advanceCareerPlayedLeague(opening, clubs, { kind: 'prepare', choice: 'train' }));
+  const decision = readPendingPlayedLeague(career)?.preparation?.current?.moment;
+  if (decision) {
+    career = reload(advanceCareerPlayedLeague(career, clubs,
+      { kind: 'preparation-decision', id: decision.id, choice: decision.choices[0] }));
+  }
+  const latest = reload(advanceCareerPlayedLeague(career, clubs, { kind: 'round' }));
+  const view = readPendingPlayedLeague(latest)!;
+  const report = view.book!.fixture(fixture.id)!;
+  const display = view.rounds[0].matches.find(match => match.id === fixture.id)!;
+  expect(view.roundsPlayed).toBe(1);
+  expect(report.played).toBe(true);
+  expect(report.goals).toHaveLength(display.homeGoals! + display.awayGoals!);
+  expect(view.book!.leaders().matches).toBe(10);
+  expect(readPendingPlayedLeague(reload(latest))!.book!.fixture(fixture.id)).toEqual(report);
 });

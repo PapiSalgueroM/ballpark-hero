@@ -1,0 +1,175 @@
+import { parseIsoDate } from './calDate';
+import { bookClubGoals, bookFits, bookRows, creditAssist, creditGoal, creditOwnGoal, openBook, type BookMan } from './clubManagerLeagueBook';
+import { createRivalAvailability, settleRivalFixture, type RivalPlayerAvailability } from './clubManagerRivalAvailability';
+import { keyedRng } from './keyedRng';
+import type { PlayedLeague, PlayedLeagueFixture, PlayedLeagueGoalEvent, PlayedLeagueView } from './soccerCareerPlayedLeague';
+import {
+  bookMan, creditPlayedBookGoal, playedBookSide, readBookPlayer,
+  type PlayedBookAvatar, type PlayedBookFixtureView, type PlayedBookLeaders, type PlayedBookManifest, type PlayedBookPlayer, type PlayedBookSide,
+  type PlayedLeagueBookView,
+} from './soccerCareerPlayedLeagueBook';
+
+function ledgerMan(player: PlayedBookPlayer, catalog: ReadonlyMap<string, PlayedBookPlayer>): BookMan {
+  const source = catalog.get(player.id) ?? player;
+  return { ...bookMan(source), n: source.id };
+}
+
+function avatarFor(ledger: PlayedLeague, match: PlayedLeagueFixture, manifest: PlayedBookManifest): PlayedBookAvatar | undefined {
+  if (match.home !== ledger.club && match.away !== ledger.club) return;
+  const chapter = ledger.preparation;
+  const round = chapter?.rounds[match.round - 1] ?? (chapter?.current?.round === match.round ? chapter.current : undefined);
+  const awaitsPreparation = chapter && match.round <= chapter.eligible.length && !round;
+  return {
+    player: readBookPlayer(manifest.avatar),
+    appearance: awaitsPreparation ? null : (match.appearance !== undefined
+      ? match.appearance : round ? round.selection.appearance : ledger.player.appearances[match.round - 1]),
+    unusedSubstitute: round?.selection.status === 'bench' && !round.selection.appearance,
+  };
+}
+
+function timedGoals(ledger: PlayedLeague, match: PlayedLeagueFixture): readonly PlayedLeagueGoalEvent[] {
+  if (match.goals) return match.goals;
+  const random = keyedRng(`${ledger.edition}|book-goal-times|${match.id}`);
+  return (['home', 'away'] as const).flatMap(side => Array.from({
+    length: (side === 'home' ? match.homeGoals : match.awayGoals) ?? 0,
+  }, () => ({ minute: Math.floor(random() * 90) + 1, side }))).sort((a, b) => a.minute - b.minute);
+}
+
+interface BookProjection {
+  view: PlayedLeagueBookView;
+  close: () => readonly RivalPlayerAvailability[];
+}
+
+const projections = new WeakMap<PlayedLeague, BookProjection>();
+
+/** A save has its original lineups' inputs and only one score result. Reconstruct readable match records as requested. */
+export function readPlayedBookProjection(
+  league: PlayedLeague, rounds: PlayedLeagueView['rounds'],
+): BookProjection | undefined {
+  const manifest = league.book;
+  if (!manifest) return;
+  const existing = projections.get(league);
+  if (existing) return existing;
+  const catalog = new Map<string, PlayedBookPlayer>();
+  const rosters = new Map(league.members.map(({ club }, index) => {
+    const roster = manifest.rosters[index];
+    const players = roster.players.map(readBookPlayer);
+    const prior = roster.before ? { date: roster.before.date, players: roster.before.players.map(readBookPlayer) } : undefined;
+    for (const player of [...players, ...(prior?.players ?? [])]) catalog.set(player.id, player);
+    return [club, { players, prior }];
+  }));
+  const avatar = readBookPlayer(manifest.avatar);
+  catalog.set(avatar.id, avatar);
+  const accumulated = openBook(league.edition, true);
+  const receipts = new Map<string, PlayedBookFixtureView>();
+  const scheduled = new Map(rounds.flatMap(round => round.matches.map(match => [match.id, match] as const)));
+  const scoreGoals = new Map(league.members.map(({ club }) => [club, 0]));
+  let availability = { ...createRivalAvailability(league.year), players: manifest.carry ?? [] };
+  let roundsRead = 0;
+  let completeMatchCount = 0;
+  let unavailable = false;
+
+  function project(match: PlayedLeagueFixture): PlayedBookFixtureView | null {
+    if (!match.date) return null;
+    const day = match.date;
+    const date = parseIsoDate(day);
+    const matchSeed = { date, season: league.year, round: match.round - 1, seed: league.edition };
+    const played = match.homeGoals !== null && match.awayGoals !== null;
+    const ownAvatar = avatarFor(league, match, manifest!);
+    function side(club: string) {
+      const roster = rosters.get(club);
+      if (!roster) return null;
+      const players = roster.prior && day < roster.prior.date ? roster.prior.players : roster.players;
+      return playedBookSide(availability, { ...matchSeed, club }, players, club === league.club ? ownAvatar : undefined);
+    }
+    const home = side(match.home);
+    const away = side(match.away);
+    if (!home || !away) return null;
+    if (!played) return { date: day, played, home, away, goals: [], injuries: [] };
+
+    function onField(side: PlayedBookSide) {
+      return {
+        club: side.club,
+        startedKeys: side.starters.filter(player => player.identity !== 'you').map(player => player.id),
+        players: side.appearances.filter(row => row.player.identity !== 'you')
+          .map(row => ({ key: row.player.id, minutes: row.offAt - row.onAt })),
+      };
+    }
+    const reduction = settleRivalFixture(availability, {
+      ...matchSeed, key: match.id, sides: [onField(home), onField(away)],
+    });
+    if (!reduction.settled) return null;
+    const goals: PlayedBookFixtureView['goals'] = [];
+    const timeline = timedGoals(league, match);
+    for (let index = 0; index < timeline.length; index++) {
+      const { minute, side: sideName, credit } = timeline[index];
+      const side = sideName === 'home' ? home : away;
+      const event = creditPlayedBookGoal(`${match.id}|book-goal|${index}`, side.appearances, minute, credit);
+      if (!event) return null;
+      goals.push({ ...event, minute, side: sideName });
+    }
+    for (const goal of goals) {
+      const club = goal.side === 'home' ? match.home : match.away;
+      const { kind, scorer, assist } = goal;
+      if (kind === 'og') creditOwnGoal(accumulated, club);
+      else {
+        creditGoal(accumulated, club, scorer && ledgerMan(scorer, catalog));
+        if (assist) creditAssist(accumulated, club, ledgerMan(assist, catalog));
+      }
+    }
+    availability = reduction.state;
+    scoreGoals.set(match.home, scoreGoals.get(match.home)! + match.homeGoals!);
+    scoreGoals.set(match.away, scoreGoals.get(match.away)! + match.awayGoals!);
+    completeMatchCount++;
+    const injuries = reduction.injuries.flatMap(({ club, key, matchInjury }) => {
+      const player = catalog.get(key);
+      return player ? [{ club, player, returnDate: matchInjury.returnDate, days: matchInjury.days }] : [];
+    });
+    return { date: day, played, home, away, goals, injuries };
+  }
+
+  function through(round: number) {
+    const limit = Math.min(round, league.rounds.length);
+    while (!unavailable && roundsRead < limit) {
+      for (const fixture of rounds[roundsRead].matches) {
+        const result = project(fixture);
+        if (!result) { unavailable = true; break; }
+        receipts.set(fixture.id, result);
+      }
+      if (!unavailable) roundsRead++;
+    }
+  }
+
+  function fixture(id: string) {
+    const known = scheduled.get(id);
+    if (!known || known.round > league.rounds.length + 1) return null;
+    through(known.round);
+    if (known.round <= league.rounds.length) return receipts.get(id) ?? null;
+    return unavailable ? null : project(known);
+  }
+
+  function leaders(): PlayedBookLeaders {
+    through(league.rounds.length);
+    const totals = [...scoreGoals].map(([club, gf]) => ({ club, gf }));
+    if (!bookFits(accumulated, totals)) return { players: [], named: 0, unnamed: 0, ownGoals: 0, matches: 0 };
+    const counts = totals.reduce((sum, { club }) => {
+      const clubGoals = bookClubGoals(accumulated, club);
+      return { named: sum.named + clubGoals.rows, unnamed: sum.unnamed + clubGoals.u, ownGoals: sum.ownGoals + clubGoals.og };
+    }, { named: 0, unnamed: 0, ownGoals: 0 });
+    const players = bookRows(accumulated).flatMap(row => {
+      const player = catalog.get(row.name);
+      return player ? [{ player, club: row.club, goals: row.goals, assists: row.assists }] : [];
+    }).sort((a, b) => b.goals - a.goals || b.assists - a.assists || a.player.name.localeCompare(b.player.name));
+    return { ...counts, players, matches: completeMatchCount };
+  }
+
+  const projection: BookProjection = {
+    view: { schedule: manifest.schedule, fixture, leaders },
+    close: () => {
+      through(league.rounds.length);
+      return unavailable ? [] : availability.players.filter(([, , , injury]) => injury);
+    },
+  };
+  projections.set(league, projection);
+  return projection;
+}

@@ -2,6 +2,9 @@ import { clubKeyOf } from '@/data/clubRivalries';
 import { keyedRng } from './keyedRng';
 import { roundRobinCalendar, tableOrder } from './leagueCore';
 import { goalLambda, LAW, poissonDraw, premierLeagueGoalRates } from './leagueScoreLaw';
+import { playedPremierCalendar } from './soccerCareerPlayedLeagueCalendar';
+import { validBookManifest, type PlayedBookManifest, type PlayedLeagueBookView } from './soccerCareerPlayedLeagueBook';
+import { readPlayedBookProjection } from './soccerCareerPlayedLeagueBookView';
 import {
   choosePreparedAppearance, PLAYED_LEAGUE_PREPARATION, PLAYER_PREPARATION_ROUNDS, PLAYER_PREPARATION_TRUST_LIMIT,
   type PlayerPreparationChoice, type PlayerPreparationResult,
@@ -37,6 +40,7 @@ export interface PlayedLeagueInput {
   seed: number;
   player: PlayedLeaguePlayer;
   scoring?: typeof PLAYED_PREMIER_SCORING_2026_V1;
+  book?: PlayedBookManifest;
 }
 
 export interface PlayedLeagueGoalEvent {
@@ -163,6 +167,7 @@ export interface PlayedLeague extends PlayedLeagueInput {
   defenseReceipts?: PlayedLeagueDefenseReceipt[];
   tiebreaks?: TiebreakReceipt[];
   preparation?: PlayedLeaguePreparation;
+  bookSeal?: string;
 }
 
 export interface PlayedLeagueStanding {
@@ -185,6 +190,7 @@ export interface PlayedLeagueFixture {
   away: string;
   homeGoals: number | null;
   awayGoals: number | null;
+  date?: string;
   appearance?: PlayedLeagueAppearance | null;
   goals?: PlayedLeagueGoalEvent[];
   defense?: PlayedLeagueDefenseReceipt;
@@ -214,6 +220,7 @@ export interface PlayedLeagueView {
   relegationPlaces: number;
   promotionPlaces: number;
   preparation?: PlayedLeaguePreparationView;
+  book?: PlayedLeagueBookView;
 }
 
 const FORMAT = {
@@ -242,6 +249,21 @@ const isPreparationChoice = (value: unknown): value is PlayerPreparationChoice =
 const isPreparationEligibility = (value: unknown): value is [boolean, boolean, boolean] =>
   Array.isArray(value) && value.length === PLAYER_PREPARATION_ROUNDS && Array.from(value).every(entry => typeof entry === 'boolean');
 
+type PremierCalendar = NonNullable<ReturnType<typeof playedPremierCalendar>>;
+const bookCalendars = new WeakMap<PlayedLeagueInput['members'], { year: number; calendar: PremierCalendar | null }>();
+
+function bookCalendar(input: PlayedLeagueInput): PremierCalendar | null {
+  const held = bookCalendars.get(input.members);
+  if (held?.year === input.year) return held.calendar;
+  const calendar = playedPremierCalendar(input.members, input.year);
+  bookCalendars.set(input.members, { year: input.year, calendar });
+  return calendar;
+}
+
+function calendarOf(league: PlayedLeague): readonly Pair[] {
+  return (league.book && bookCalendar(league)?.pairs) || roundRobinCalendar(league.members.length);
+}
+
 function isAppearance(value: unknown): value is PlayedLeagueAppearance | null {
   if (value === null) return true;
   if (!value || typeof value !== 'object') return false;
@@ -258,6 +280,8 @@ function validInput(input: PlayedLeagueInput): boolean {
     || !Number.isFinite(member.strength) || member.strength < 1 || member.strength > 100)) return false;
   const names = input.members.map(member => clubKeyOf(member.club));
   if (new Set(names).size !== names.length || !names.includes(clubKeyOf(input.club))) return false;
+  if (input.book !== undefined && (input.league !== 'Premier League' || !validBookManifest(input.book, input.members.length, input.year)
+    || bookCalendar(input)?.schedule !== input.book.schedule)) return false;
   const { player } = input;
   return !!player && isLabel(player.position) && isShare(player.goalShare) && isShare(player.assistShare)
     && Array.isArray(player.appearances) && player.appearances.length === (input.members.length - 1) * 2
@@ -286,12 +310,14 @@ export function openPlayedLeague(input: PlayedLeagueInput, defendBreaks = false,
     members: input.members.map(({ club, strength }) => ({ club, strength })),
     player: { ...input.player, appearances: input.player.appearances.map(app => app && { onAt: app.onAt, offAt: app.offAt }) },
     ...(input.scoring ? { scoring: input.scoring } : {}),
+    ...(input.book ? { book: structuredClone(input.book) } : {}),
   };
   return { version: defendBreaks && KEEPS_SHEETS.has(opened.player.position) ? 2 : 1, edition: editionOf(opened), ...opened, rounds: [],
+    ...(opened.book ? { bookSeal: shortKey(JSON.stringify(opened.book)) } : {}),
     ...(preparation ? { preparation } : {}) };
 }
 
-function roundAt(league: PlayedLeague, round: number, calendar = roundRobinCalendar(league.members.length)): Pair[] {
+function roundAt(league: PlayedLeague, round: number, calendar = calendarOf(league)): Pair[] {
   const width = league.members.length / 2;
   return calendar.slice((round - 1) * width, round * width);
 }
@@ -596,7 +622,7 @@ function playNeutralTiebreak(league: PlayedLeague, group: TieGroup): TiebreakRec
 }
 
 function rankLeague(league: PlayedLeague) {
-  const calendar = roundRobinCalendar(league.members.length);
+  const calendar = calendarOf(league);
   const finished = league.rounds.length === roundCount(league);
   const format = FORMAT[league.league];
   const matches = league.rounds.flatMap((row, index) => roundAt(league, index + 1, calendar).map((pair, match) => ({ pair, score: row.scores[match] })));
@@ -646,14 +672,14 @@ function rankLeague(league: PlayedLeague) {
   return { standings, ties };
 }
 
-function ownFixture(league: PlayedLeague, round: number, calendar?: Pair[]) {
+function ownFixture(league: PlayedLeague, round: number, calendar?: readonly Pair[]) {
   const slot = ownSlot(league);
   const fixtures = roundAt(league, round, calendar);
   const index = fixtures.findIndex(pair => pair.includes(slot));
   return { index, home: fixtures[index][0] === slot };
 }
 
-function validRound(league: PlayedLeague, row: PlayedLeagueRoundRecord, round: number, calendar: Pair[]): boolean {
+function validRound(league: PlayedLeague, row: PlayedLeagueRoundRecord, round: number, calendar: readonly Pair[]): boolean {
   if (!row || !Array.isArray(row.scores) || row.scores.length !== league.members.length / 2
     || !Array.from(row.scores).every(score => isScore(score)) || !isAppearance(row.appearance) || !Array.isArray(row.goals)) return false;
   if (league.preparation === undefined || round > PLAYER_PREPARATION_ROUNDS) {
@@ -677,7 +703,7 @@ function validRound(league: PlayedLeague, row: PlayedLeagueRoundRecord, round: n
   return sameScore(score, counted);
 }
 
-function validGoalReceipt(league: PlayedLeague, receipt: PlayedLeagueGoalReceipt, calendar: Pair[]): boolean {
+function validGoalReceipt(league: PlayedLeague, receipt: PlayedLeagueGoalReceipt, calendar: readonly Pair[]): boolean {
   if (!isInteger(receipt.round, 1, league.rounds.length) || !isChoice(receipt.choice)
     || !isScore(receipt.score) || !isScore(receipt.finalScore)) return false;
   const moment = possibleMoment(league, receipt.round);
@@ -764,7 +790,7 @@ function replayPreparation(league: PlayedLeague, held: PlayedLeaguePreparationRo
   return decision && decision.outcome === held.decision.outcome ? { ...drawn, decision } : null;
 }
 
-function validPreparation(league: PlayedLeague, calendar: Pair[]): boolean {
+function validPreparation(league: PlayedLeague, calendar: readonly Pair[]): boolean {
   const chapter = league.preparation;
   if (chapter === undefined) return true;
   if (!chapter || league.league !== 'Premier League' || chapter.version !== PLAYED_LEAGUE_PREPARATION
@@ -799,7 +825,8 @@ export function readPlayedLeague(raw: unknown): PlayedLeague | null {
   const league = raw as PlayedLeague;
   if ((league.version !== 1 && league.version !== 2) || !validInput(league) || ownSlot(league) < 0 || league.edition !== editionOf(league)
     || !Array.isArray(league.rounds) || league.rounds.length > roundCount(league)) return null;
-  const calendar = roundRobinCalendar(league.members.length);
+  if (league.bookSeal !== (league.book ? shortKey(JSON.stringify(league.book)) : undefined)) return null;
+  const calendar = calendarOf(league);
   if (!Array.from(league.rounds).every((row, index) => validRound(league, row, index + 1, calendar))) return null;
   if (!validPreparation(league, calendar)) return null;
   if (league.pending !== undefined) {
@@ -892,7 +919,8 @@ export function settlePlayedLeagueTiebreak(ledger: PlayedLeague, id: string): Pl
 }
 
 function fixturesOf(league: PlayedLeague) {
-  const calendar = roundRobinCalendar(league.members.length);
+  const calendar = calendarOf(league);
+  const dates = league.book ? bookCalendar(league)?.dates : undefined;
   const mine = ownSlot(league);
   return Array.from({ length: roundCount(league) }, (_, index) => {
     const round = index + 1;
@@ -901,6 +929,7 @@ function fixturesOf(league: PlayedLeague) {
     const matches = roundAt(league, round, calendar).map(([home, away], match): PlayedLeagueFixture => ({
       id: `${league.edition}-week-${round}-${match}`, round, home: league.members[home].club, away: league.members[away].club,
       homeGoals: held?.scores[match][0] ?? null, awayGoals: held?.scores[match][1] ?? null,
+      ...(dates ? { date: dates[index] } : {}),
       ...(held && (home === mine || away === mine) ? { appearance: held.appearance, goals: held.goals } : {}),
       ...(defense && (home === mine || away === mine) ? { defense } : {}),
     }));
@@ -910,7 +939,7 @@ function fixturesOf(league: PlayedLeague) {
 
 function leagueStats(league: PlayedLeague): PlayedLeagueStats {
   const totals = { apps: 0, starts: 0, goals: 0, assists: 0, cleanSheets: 0 };
-  const calendar = roundRobinCalendar(league.members.length);
+  const calendar = calendarOf(league);
   league.rounds.forEach((row, index) => {
     const { appearance } = row;
     if (!appearance) return;
@@ -934,6 +963,11 @@ export function playedLeagueOwnResults(ledger: PlayedLeague): PlayedLeagueFixtur
   const league = readPlayedLeague(ledger);
   return league ? fixturesOf(league).slice(0, league.rounds.length).map(({ matches }) =>
     matches.find(match => match.home === league.club || match.away === league.club)!) : [];
+}
+
+export function playedLeagueBookInjuries(ledger: PlayedLeague) {
+  const league = readPlayedLeague(ledger);
+  return league?.book ? readPlayedBookProjection(league, fixturesOf(league))?.close() ?? [] : [];
 }
 
 export function playedLeagueStandings(ledger: PlayedLeague): PlayedLeagueStanding[] {
@@ -969,6 +1003,7 @@ export function playedLeagueView(ledger: PlayedLeague): PlayedLeagueView | null 
     clubs: clubs.map(slot => league.members[slot].club) as [string, string], score, penalties, winner: league.members[winner].club,
   }))) ?? [];
   const preparation = preparationView(league);
+  const book = readPlayedBookProjection(league, rounds)?.view;
   return {
     league: league.league, year: league.year, club: league.club, totalRounds, roundsPlayed,
     state: defensePending ? 'defense' : pending ? 'goal' : tiebreak ? 'tiebreak' : roundsPlayed === totalRounds ? 'finished' : 'playing',
@@ -977,5 +1012,6 @@ export function playedLeagueView(ledger: PlayedLeague): PlayedLeagueView | null 
     ownPlace: roundsPlayed ? table.find(row => row.club === league.club)!.place : null,
     qualifiedPlaces, relegationPlaces, promotionPlaces,
     ...(preparation ? { preparation } : {}),
+    ...(book ? { book } : {}),
   };
 }
