@@ -143,8 +143,9 @@ function Fixtures({ view }: { view: PlayedLeagueView }) {
       {played?.appearance !== undefined && <details className="rounded-lg border border-border px-3 text-sm" data-played-league-report="">
         <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Your match report</summary>
         <div className="space-y-2 pb-3">
-          <p>{played.appearance ? `${played.appearance.offAt - played.appearance.onAt} minutes played` : 'You did not make an appearance.'}</p>
-          {preparation && <PreparationReceipt receipt={preparation} />}
+          {preparation
+            ? <PreparationReceipt receipt={preparation} />
+            : <p>{played.appearance ? `${played.appearance.offAt - played.appearance.onAt} minutes played` : 'You did not make an appearance.'}</p>}
           {played.defense && <DefenseReport receipt={played.defense} />}
           {played.goals && played.goals.length > 0 ? <ol className="space-y-1" aria-label="Goals">
             {played.goals.map((goal, index) => <li key={index}>

@@ -6,6 +6,8 @@ New modern careers use `premier-league-player-preparation-v1` for their first th
 
 We checked 31 Manchester United player records for identity, club and date of birth. The September 3 depth chart has 30 available players and lists ages on August 1. Three new ratings fill depth chart gaps and are labeled as game estimates with the other ratings. The 2025/26 chart and old saves keep their earlier data. [Manchester United opening squad audit](audits/MAN-UNITED-SOCCER-CAREER-OPENING-2026-12-09.md)
 
+The production app passed the chapter, reload and fixture report at 320, 390, 768 and 1366 pixels. Three older careers matched pre-release save bytes at 121 checkpoints over 1,140 simulated fixtures, including scoring and defensive decisions and season settlement. Fast Season kept its original random draws and result.
+
 ### December 9, 2026. Premier League reserve registration and call-ups
 
 The `premier-league-opening-reserves-2026-v1` opening pack adds 26 verified reserves from eight clubs. Seventeen are listed as U21 and nine as seniors. The match pool uses the published September 3 registration date. The reserve desk shows that date, gives the projected wage and rating, and lets a manager use an open first-team squad slot. A call-up preserves the player's identity on the team sheet and across loans, sales, job changes and saves. [Reserve source audit](audits/PREMIER-LEAGUE-OPENING-RESERVES-2026-12-09.md)
