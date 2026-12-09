@@ -205,6 +205,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir soccer-browser-evidence
+          DUKB_RESERVE_PROOF_DIST=dist DUKB_RESERVE_PROOF_EVIDENCE=soccer-browser-evidence/reserves node scripts/qa/playSoccerReservesAudit.mjs | tee soccer-browser-evidence/reserves.log
           DUKB_CONTRACT_PROOF_DIST=dist DUKB_CONTRACT_PROOF_EVIDENCE=soccer-browser-evidence/contracts node scripts/qa/playSoccerOpeningContractsAudit.mjs | tee soccer-browser-evidence/contracts.log
           node scripts/lib/hostLikeServer.mjs dist 4192 > soccer-browser-evidence/server.log 2>&1 &
           server=$!
