@@ -20,6 +20,8 @@ export interface SquadMan {
   since?: number;
   /** A squad row shown by role without a personal name. */
   role?: string;
+  /** An explicitly identified academy call-up candidate in the depth edition. */
+  academy?: true;
   [SQUAD_SOURCE_RECORD]?: string;
 }
 

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { PREMIER_FIXTURES_2026 } from '@/data/clubManagerPremierFixtures2026';
 import { daysBetween, parseIsoDate } from './calDate';
 import { capturePlayedBook } from './soccerCareerPlayedLeagueBookCapture';
+import { PLAYED_PREMIER_DEPTH_V1 } from './soccerCareerPlayedLeagueBook';
 import {
   advancePlayedLeague, openPlayedLeague, playedLeagueView, readPlayedLeague, resolvePlayedLeagueGoal,
   settlePlayedLeagueTiebreak, PLAYED_PREMIER_SCORING_2026_V1, type PlayedLeague, type PlayedLeagueInput,
@@ -105,4 +106,20 @@ it('carries an active injury only for a returning identity and resets its worklo
   expect(book.carry).toEqual([[returning[0], injuredOn, 0, { injuredOn, returnDate, days }]]);
   const league = openPlayedLeague({ ...input(2029), book })!;
   expect(playedLeagueView(league)?.book?.leaders().matches).toBe(0);
+});
+
+it('adds the verified three-club roster only to the pinned edition and after opening registration', () => {
+  const before = capturePlayedBook('club coverage', 2026, members, avatar)!;
+  const book = capturePlayedBook('club coverage', 2026, members, avatar, [], PLAYED_PREMIER_DEPTH_V1)!;
+  for (const club of ['Arsenal', 'Manchester City', 'Liverpool']) {
+    const slot = members.findIndex(member => member.club === club);
+    expect(before.rosters[slot].players.every(row => row[4] === 'unknown')).toBe(true);
+    expect(book.rosters[slot].before?.date).toBe('2026-09-03');
+    expect(book.rosters[slot].before?.players.every(row => row[4] === 'unknown')).toBe(true);
+    expect(book.rosters[slot].players.every(row => row[4] === 'real')).toBe(true);
+  }
+  const league = openPlayedLeague({ ...input(2026), book })!;
+  expect(playedLeagueView(league)?.book?.depth).toBe(PLAYED_PREMIER_DEPTH_V1);
+  const corrupted = { ...book, depth: 'depth-from-another-season' } as unknown as typeof book;
+  expect(openPlayedLeague({ ...input(2026), book: corrupted })).toBeNull();
 });

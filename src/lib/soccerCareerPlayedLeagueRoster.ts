@@ -12,6 +12,7 @@ export interface PlayedLeagueRosterPlayer {
   readonly ovr: number;
   /** A named person can carry forward into a projected squad. */
   readonly source: PlayedLeagueRosterSource;
+  readonly academy?: true;
 }
 
 export interface PlayedLeagueRoster {
@@ -27,15 +28,17 @@ export interface PlayedLeagueRosterAt {
   tier: number;
   year: number;
   beforeOpeningSnapshot?: boolean;
+  depth?: boolean;
 }
 
 const MAX_ROSTER_PLAYERS = 31;
 
 export function playedLeagueRoster(saveKey: string, at: PlayedLeagueRosterAt): PlayedLeagueRoster | null {
-  if (typeof at.club !== 'string' || !at.club.trim() || !Number.isSafeInteger(at.year)) return null;
+  if (typeof at.club !== 'string' || !at.club.trim() || !Number.isSafeInteger(at.year)
+    || Object.prototype.hasOwnProperty.call(Object.prototype, at.club)) return null;
   const club = squadClubAlias(at.club);
   const country = at.country ?? 'England';
-  const squad = livingSquad(saveKey, { ...at, club, country }, 'book', at.beforeOpeningSnapshot);
+  const squad = livingSquad(saveKey, { ...at, club, country }, at.depth ? 'depth' : 'book', at.beforeOpeningSnapshot);
   if (!squad) return null;
   const siteKey = clubKeyOf(club);
   const seed = Math.floor(keyedRng(saveKey)() * 0x100000000).toString(36);
@@ -45,8 +48,9 @@ export function playedLeagueRoster(saveKey: string, at: PlayedLeagueRosterAt): P
     const source = record ? record.startsWith('opening:') ? 'verified-opening' : 'historical'
       : squad.source === 'roles' ? 'roles' : 'projected';
     const id = record ?? (source === 'roles' ? `role:${siteKey}:${at.year}:${slot}`
+      : slot.startsWith('academy:') ? `academy:${siteKey}:${seed}:${slot.slice('academy:'.length)}`
       : `projected:${siteKey}:${seed}:${slot}`);
-    return { id, name: man.name, pos: man.pos, ovr: man.ovr, source };
+    return { id, name: man.name, pos: man.pos, ovr: man.ovr, source, ...(man.academy ? { academy: true } : {}) };
   });
   const bounded = players.slice(0, MAX_ROSTER_PLAYERS);
   if (!bounded.some(player => player.pos === 'GK')) {
