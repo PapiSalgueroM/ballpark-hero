@@ -286,6 +286,7 @@ Each title is the label a user should see on setup, history and save info. The i
 
 - [ ] Negotiate salary, duration, bonuses, transfer fees, installments and loan clauses. Test accounting, domestic squad eligibility and continental sustainability at their deadlines.
   - [x] Seed published opening terms for 36 permanent players and the distinct loan and parent dates for Ronald Araújo in `club-contracts-2026-v1`. Mark unpublished opening ends, keep wages labeled as estimates, and carry signed deals and expiry decisions through job changes and saves. [Opening contract audit](audits/SOCCER-OPENING-CONTRACTS-2026-12-09.md)
+  - [x] Add 26 verified Chelsea opening deals in `club-contracts-2026-v2`, including the existing move for Penders and the reserve registration for Sharman-Lowe. Preserve verified base years and show reported optional years separately. Test reserve call-up, renewal, free agency and an end-of-season job move. [Chelsea contract audit](audits/CHELSEA-CLUB-MANAGER-OPENING-CONTRACTS-2026-12-09.md)
   - [ ] Expand verified contract and loan coverage to every club. Add sourced clause exercise, pre-contract rules and deliberate AI renewal, expiry and free-agency decisions.
 
 - [ ] Recruit for a logged role and evidence range. Let dated interest, bids, rivals, registrations, loans and free agents compete for it until the player signs or the window closes.

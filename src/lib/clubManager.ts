@@ -65,6 +65,7 @@ import { addDays, dateKey, daysBetween, isoDate, parseIsoDate, type CalDate } fr
 import { majorInjuryLabel, matchInjuryLabel, modelMatchInjury, readMajorInjury, readMatchInjury, type MajorInjury, type MatchInjury } from '@/lib/clubManagerInjuries';
 import { OPENING_RESERVES_2026 } from '@/data/clubManagerOpeningReserves2026';
 import { OPENING_2026_ARAUJO_LOAN, OPENING_CONTRACTS_2026, type OpeningContract2026 } from '@/data/clubManagerOpeningContracts2026';
+import { CHELSEA_OPENING_CONTRACTS_2026 } from '@/data/clubManagerChelseaOpeningContracts2026';
 import { createRivalAvailability, readRivalAvailability, rivalSelectionPreferences, settleRivalFixture, type RivalAvailability } from '@/lib/clubManagerRivalAvailability';
 import type { NightRef, NightResult } from '@/lib/worldNights';
 import { entrantsFrom, evaluateOneOff, myOneOffFixture, oneOffNightsOf, oneOffPartial, oneOffPlayedIn, oneOffRowAt, oneOffRowFor } from '@/lib/worldOneOffs';
@@ -615,6 +616,10 @@ const OPENING_2026_TRANSFERS = [
 const VASIC_ORIGIN = JSON.stringify(['now', 'Thun', 'Uros Vasic', 'LM', 2003, 0]);
 
 export const OPENING_CONTRACT_EDITION = 'club-contracts-2026-v1';
+export const OPENING_CONTRACT_EDITION_V2 = 'club-contracts-2026-v2';
+type OpeningContractEdition = typeof OPENING_CONTRACT_EDITION | typeof OPENING_CONTRACT_EDITION_V2;
+const hasOpeningContracts = (edition: unknown): edition is OpeningContractEdition =>
+  edition === OPENING_CONTRACT_EDITION || edition === OPENING_CONTRACT_EDITION_V2;
 export const PL_OPENING_RESERVES_2026 = 'premier-league-opening-reserves-2026-v1';
 const PL_RESERVE_LIST_DATE = '2026-09-03';
 
@@ -717,43 +722,51 @@ export function callUpPremierLeagueReserve(career: CareerState, playerId: string
   return snapshotWorldRosterClub(state, state.clubName);
 }
 
-function verifiedOpeningDeal(term: OpeningContract2026): Pick<CMPlayer, 'openingContract' | 'contractYears'> {
+function verifiedOpeningDeal(term: OpeningContract2026, recordOptionHolder = false): Pick<CMPlayer, 'openingContract' | 'contractYears'> {
   return {
     openingContract: {
       status: 'verified', endSummerYear: term.endSummerYear,
       ...(term.exactEndDate ? { exactEnd: term.exactEndDate } : {}),
       ...(term.reportedExtensionYears ? { reportedOptionYears: term.reportedExtensionYears } : {}),
+      ...(recordOptionHolder && term.reportedExtensionHolder ? { reportedOptionHolder: term.reportedExtensionHolder } : {}),
     },
     contractYears: term.endSummerYear - 2026,
   };
 }
 
-function opening2026Roster(clubName: string, includeMoves: boolean, includeContracts: boolean, includeReserves: boolean): WorldRosterContext {
+function opening2026Roster(clubName: string, includeMoves: boolean, contractEdition: OpeningContractEdition | undefined, includeReserves: boolean): WorldRosterContext {
   let roster: WorldRosterContext & Pick<CareerState, 'clubName' | 'squad'> = {
     clubName, eraId: 'now', startYear: 2026, season: 1, squad: [],
     worldRoster: { version: 1, eraId: 'now', records: [], curve: CM_AGE_CURVE },
+  };
+  const chelsea = contractEdition === OPENING_CONTRACT_EDITION_V2 ? CHELSEA_OPENING_CONTRACTS_2026 : undefined;
+  const withChelseaTerm = (player: CMPlayer, owner: string) => {
+    const term = chelsea?.[player.id];
+    return term?.ownerClub === owner && !madeUp(player) ? { ...player, ...verifiedOpeningDeal(term, true) } : player;
   };
   for (const move of includeMoves ? OPENING_2026_TRANSFERS : []) {
     const row = projectedRoster(move.from, 0, 'now')
       .find(p => p.n === move.name && p.p === move.position && p.a === 2026 - move.birthYear);
     if (row) roster = recordWorldRosterTransfer(roster, {
-      player: bakedToCMPlayer(row), from: move.from, to: move.owner, kind: 'permanent', since: row.since,
+      player: withChelseaTerm(bakedToCMPlayer(row), move.owner), from: move.from, to: move.owner, kind: 'permanent', since: row.since,
     });
   }
   for (const row of includeReserves ? OPENING_RESERVES_2026 : []) {
     roster.worldRoster = recordWorldRosterTransfer({ ...roster, clubName: row.club }, {
-      player: seedPremierLeagueReserve(row), from: row.club, to: row.club, kind: 'snapshot', since: 0,
+      player: withChelseaTerm(seedPremierLeagueReserve(row), row.club), from: row.club, to: row.club, kind: 'snapshot', since: 0,
     }, false).worldRoster;
   }
-  if (!includeContracts) return roster;
-  const employers = new Set(Object.values(OPENING_CONTRACTS_2026).flatMap(term => term ? [term.ownerClub] : []));
+  if (!contractEdition) return roster;
+  const terms = chelsea ? { ...OPENING_CONTRACTS_2026, ...chelsea } : OPENING_CONTRACTS_2026;
+  const employers = new Set(Object.values(terms).flatMap(term => term ? [term.ownerClub] : []));
   for (const employer of employers) {
     for (const row of projectedRoster(employer, 0, 'now')) {
       const player = bakedToCMPlayer(row);
-      const term = OPENING_CONTRACTS_2026[player.id];
+      const term = terms[player.id];
       if (term?.ownerClub !== employer || madeUp(player)) continue;
       roster.worldRoster = recordWorldRosterTransfer({ ...roster, clubName: employer }, {
-        player: { ...player, ...verifiedOpeningDeal(term) }, from: employer, to: employer, kind: 'snapshot', since: row.since,
+        player: { ...player, ...verifiedOpeningDeal(term, contractEdition === OPENING_CONTRACT_EDITION_V2) },
+        from: employer, to: employer, kind: 'snapshot', since: row.since,
       }, false).worldRoster;
     }
   }
@@ -790,7 +803,7 @@ function araujoOpeningOwnership(context?: WorldRosterContext) {
 }
 
 function activeAraujoLoan(career: CareerState, onYears = yearsOn(career)) {
-  return career.openingContractTerms === OPENING_CONTRACT_EDITION && career.season === 1
+  return hasOpeningContracts(career.openingContractTerms) && career.season === 1
     && onYears === 0 && worldYear(career) === 2026 ? araujoOpeningOwnership(career) : undefined;
 }
 
@@ -998,7 +1011,7 @@ export function recordActualRosterTransfer(state: CareerState, player: CMPlayer,
       player = { ...player, openingReserve: { birthDate, kind: reserveKind, calledUp: true } };
     }
   }
-  if (kind === 'permanent' && state.openingContractTerms === OPENING_CONTRACT_EDITION) {
+  if (kind === 'permanent' && hasOpeningContracts(state.openingContractTerms)) {
     player = { ...player };
     if (to !== state.clubName) player.contractYears = player.age >= 31 ? 2 : 4;
     delete player.openingContract;
@@ -1884,7 +1897,7 @@ export interface CMPlayer {
   transferStatus?: TransferStatus;
   /** Round 105: seasons left on his deal. Hits zero and he walks for nothing. */
   contractYears?: number;
-  openingContract?: { status: 'undisclosed' } | { status: 'verified'; endSummerYear: number; exactEnd?: string; reportedOptionYears?: number };
+  openingContract?: { status: 'undisclosed' } | { status: 'verified'; endSummerYear: number; exactEnd?: string; reportedOptionYears?: number; reportedOptionHolder?: 'club' };
   openingLoan?: { endDate: string; reportedPurchaseOptionEuro?: number };
   openingReserve?: { birthDate: string; kind: 'u21' | 'senior'; calledUp?: true; loan?: ReserveLoan };
   /** Round 105: what he costs you every week, in thousands. */
@@ -3654,7 +3667,7 @@ export interface CareerState {
   premierLeagueAvailability?: PremierLeagueAvailability;
   premierLeagueRivalAvailability?: PremierLeagueRivalAvailability;
   rivalAvailability?: RivalAvailability;
-  openingContractTerms?: typeof OPENING_CONTRACT_EDITION;
+  openingContractTerms?: OpeningContractEdition;
   premierLeagueReserves?: typeof PL_OPENING_RESERVES_2026;
   /** Fresh Club Manager careers use the verified 2026-27 opening loan. */
   opening2026Loans?: true;
@@ -9898,7 +9911,7 @@ export function worldSeasonLabel(career: CareerState): string {
 export function ensureContracts(state: CareerState): void {
   for (const p of state.squad) {
     if (p.wage === undefined) p.wage = wageFor(p);
-    if (state.openingContractTerms === OPENING_CONTRACT_EDITION && p.contractYears === undefined
+    if (hasOpeningContracts(state.openingContractTerms) && p.contractYears === undefined
       && !p.openingContract && !p.onLoan && !madeUp(p)) p.openingContract = { status: 'undisclosed' };
     if (p.openingContract?.status === 'undisclosed') {
       delete p.contractYears;
@@ -15899,7 +15912,7 @@ function worldUelField(state: CareerState, tables: { league: Pick<LeagueDef, 'id
  * stripped of worldComps anyway; this skips opening them, which cost a daily start a median of 55 ms a date on a
  * runner (simWorldEuro section 6). Opening draws nothing, so no deal moves either way.
  */
-export interface StartCareerOptions { premierLeagueReserves?: typeof PL_OPENING_RESERVES_2026; openingContractTerms?: typeof OPENING_CONTRACT_EDITION; noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring; premierLeagueAvailability?: PremierLeagueAvailability; premierLeagueRivalAvailability?: PremierLeagueRivalAvailability }
+export interface StartCareerOptions { premierLeagueReserves?: typeof PL_OPENING_RESERVES_2026; openingContractTerms?: OpeningContractEdition; noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring; premierLeagueAvailability?: PremierLeagueAvailability; premierLeagueRivalAvailability?: PremierLeagueRivalAvailability }
 /** The options both dailies start a career with. */
 export const DAILY_START: StartCareerOptions = { noWorldComps: true };
 /* The states a start was asked to open nothing on, read by openWorldUclOnStart (a set of objects, never saved). */
@@ -24509,10 +24522,10 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
     : opts?.opening2026Loans === true && !opts.noWorldComps && era.id === 'now' && era.startYear === 2026;
   const openingLoan = world?.rosterCareer ? openingLoanActive(world.rosterCareer, startYearsOn)
     : opening2026Loans === true && startYearsOn === 0;
+  const requestedTerms = world ? world.rosterCareer?.openingContractTerms
+    : leagueOf(club.name).id === 'premier' ? opts?.openingContractTerms : undefined;
   const openingContractTerms = !custom && !worldEdit && !opts?.noWorldComps && era.id === 'now' && era.startYear === 2026
-    && (world ? world.rosterCareer?.openingContractTerms === OPENING_CONTRACT_EDITION
-      : leagueOf(club.name).id === 'premier' && opts?.openingContractTerms === OPENING_CONTRACT_EDITION)
-    ? OPENING_CONTRACT_EDITION : undefined;
+    && hasOpeningContracts(requestedTerms) ? requestedTerms : undefined;
   const premierLeagueReserves = !custom && !worldEdit && !opts?.noWorldComps && era.id === 'now' && era.startYear === 2026
     && (world ? world.rosterCareer?.premierLeagueReserves === PL_OPENING_RESERVES_2026
       : leagueOf(club.name).id === 'premier' && opts?.premierLeagueReserves === PL_OPENING_RESERVES_2026)
@@ -24520,7 +24533,7 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
   const openingMoves = opts?.opening2026Transfers === true && !opts.noWorldComps;
   const openingRoster = !world && (openingMoves || openingContractTerms || premierLeagueReserves)
     && era.id === 'now' && era.startYear === 2026 && cmWorldReadsAge()
-    ? opening2026Roster(club.name, openingMoves, openingContractTerms !== undefined, premierLeagueReserves !== undefined) : undefined;
+    ? opening2026Roster(club.name, openingMoves, openingContractTerms, premierLeagueReserves !== undefined) : undefined;
   const squad = custom ? buildCustomSquad(custom, era.id)
     : buildSquad(club.name, startYearsOn, era.id, world?.rosterCareer, {
       loan: openingLoan, roster: openingRoster, verifiedContracts: openingContractTerms !== undefined,
@@ -24772,7 +24785,7 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
   }
   /* A fresh career without opening ownership records defers its window deals until it has a seed.
      An existing ledger can settle them now. Year zero uses the same identity keys either way. */
-  const unrecorded = generateHeadlines(state, !world && openingContractTerms === OPENING_CONTRACT_EDITION);
+  const unrecorded = generateHeadlines(state, !world && hasOpeningContracts(openingContractTerms));
   /* Round 1021 review: a late season can meet its first international window
      before a ball is kicked (2020-21's September window opened five days
      before the Premier League did). Its note goes out with the save, so it
@@ -27738,6 +27751,12 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
      sale on the record, so it is settled here rather than inside the return. */
   const loanReturn = returnLoanedPlayers(career);
   const homeFromLoan = loanReturn.home;
+  const managedKeys = new Set([...afterLoans, ...homeFromLoan].map(player => player.worldRosterKey));
+  const reserveExpiries = career.openingContractTerms === OPENING_CONTRACT_EDITION_V2
+    ? (worldRosterView(career)?.records ?? []).flatMap(({ key, owner, status, player }) =>
+      owner === career.clubName && status === 'owned' && !managedKeys.has(key) && player.openingReserve && !player.openingReserve.calledUp
+        && !reserveLoanAt(player, worldYear(career)) && player.openingContract?.status === 'verified' && contractExpiresThisSummer(player) ? [player] : [])
+    : [];
   // The paired division actually receives the club. A table prediction or an early review cannot change a contract.
   const activateRiders = [...afterLoans, ...homeFromLoan].some(p => p.relegationTerms && p.relegationTerms.activatedSeason === undefined)
     && summary?.season === career.season && summary.club === career.clubName
@@ -27761,14 +27780,14 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     });
   };
   if (moving) {
-    if (activateRiders || career.openingContractTerms === OPENING_CONTRACT_EDITION) {
+    if (activateRiders || hasOpeningContracts(career.openingContractTerms)) {
       const atOldClub = [...afterLoans, ...homeFromLoan].map(applyRelegationTerms);
       rosterCareer = snapshotWorldRosterClub(rosterCareer, career.clubName, atOldClub);
     }
     rosterCareer = { ...rosterCareer, season, clubName, squad: [] };
-    if (career.openingContractTerms === OPENING_CONTRACT_EDITION) {
+    if (hasOpeningContracts(career.openingContractTerms)) {
       // The outgoing manager already decided which final-year deals to renew.
-      for (const p of [...afterLoans, ...homeFromLoan].filter(contractExpiresThisSummer)) {
+      for (const p of [...afterLoans, ...homeFromLoan, ...reserveExpiries].filter(contractExpiresThisSummer)) {
         const random = keyedRng(`world-roster|${worldSeedOf(career) ?? 'legacy'}|${p.worldRosterKey ?? p.id}|${worldYear(rosterCareer)}`);
         const aged = agePlayer(p, career, random, career.inSeasonRatings);
         if (random() < retireChance(aged.age, aged.rating, aged.position, eraId, madeUp(aged) ? undefined : aged.name)) {
@@ -27806,6 +27825,10 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     }
     const walked = stillPlaying.filter(p => (p.contractYears ?? 1) <= 0);
     for (const p of walked) noteExpiry(p);
+    for (const p of reserveExpiries) {
+      const random = keyedRng(`world-roster|${worldSeedOf(career) ?? 'legacy'}|${p.worldRosterKey ?? p.id}|${worldYear(career) + 1}`);
+      noteExpiry(agePlayer(p, career, random, career.inSeasonRatings));
+    }
     /* Round 619: a deal that ran out does not delete the man. He walks for
        nothing, which is what Round 105 always said, and now there is somewhere
        for him to walk TO. No severance, because nothing was broken early. */

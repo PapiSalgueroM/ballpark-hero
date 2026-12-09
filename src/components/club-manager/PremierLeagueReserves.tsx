@@ -4,7 +4,7 @@ import { parseIsoDate, shortDate } from '@/lib/calDate';
 import { callUpPremierLeagueReserve, premierLeagueReserveRows } from '@/lib/clubManager';
 import type { CareerState } from '@/lib/clubManager';
 import { cn } from '@/lib/utils';
-import { gameWageText } from './OpeningTerms';
+import { gameWageText, OpeningContractEnd, OpeningContractOption } from './OpeningTerms';
 
 export function PremierLeagueReserves({ career, onCommit }: {
   career: CareerState;
@@ -39,6 +39,10 @@ export function PremierLeagueReserves({ career, onCommit }: {
                       <p className="text-xs font-semibold text-foreground">{player.name}</p>
                       <p>{player.position} · Age {player.age} · {kind === 'u21' ? 'U21 registration' : 'Senior registration'}</p>
                       <p>Game rating {player.rating} · {gameWageText(player)}</p>
+                      {player.openingContract?.status === 'verified' && <p>
+                        <OpeningContractEnd player={player} />
+                        <OpeningContractOption player={player} />
+                      </p>}
                       <p>Call-ups from <time dateTime={availableFrom} data-cm-reserve-available-from={availableFrom}>{shortDate(date)} {date.y}</time></p>
                       {!canCallUp && <p data-cm-reserve-reason>{reason ?? 'Unavailable for call-up.'}</p>}
                     </div>

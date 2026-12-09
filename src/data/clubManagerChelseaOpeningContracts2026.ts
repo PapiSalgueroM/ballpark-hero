@@ -1,0 +1,31 @@
+import type { OpeningContract2026 } from './clubManagerOpeningContracts2026';
+
+// Terms in force at the September 3, 2026 roster snapshot.
+export const CHELSEA_OPENING_CONTRACTS_2026: Readonly<Partial<Record<string, OpeningContract2026>>> = {
+  'p-aaron-anselmino': { ownerClub: 'Chelsea', endSummerYear: 2031, exactEndDate: '2031-06-30' },
+  'p-cole-palmer': { ownerClub: 'Chelsea', endSummerYear: 2033 },
+  'p-danny-welbeck': { ownerClub: 'Chelsea', endSummerYear: 2028, exactEndDate: '2028-06-30' },
+  'p-emiliano-martinez': { ownerClub: 'Chelsea', endSummerYear: 2028, reportedExtensionYears: 1 },
+  'p-emmanuel-emegha': { ownerClub: 'Chelsea', endSummerYear: 2033, exactEndDate: '2033-06-30' },
+  'p-estevao': { ownerClub: 'Chelsea', endSummerYear: 2033, exactEndDate: '2033-06-30' },
+  'p-geovany-quenda': { ownerClub: 'Chelsea', endSummerYear: 2034, exactEndDate: '2034-06-30' },
+  'p-jamie-gittens': { ownerClub: 'Chelsea', endSummerYear: 2032, exactEndDate: '2032-06-30' },
+  'p-joao-pedro': { ownerClub: 'Chelsea', endSummerYear: 2032, reportedExtensionYears: 2 },
+  'p-jordan-henderson': { ownerClub: 'Chelsea', endSummerYear: 2028, exactEndDate: '2028-06-30' },
+  'p-jorrel-hato': { ownerClub: 'Chelsea', endSummerYear: 2032, exactEndDate: '2032-06-30' },
+  'p-josh-acheampong': { ownerClub: 'Chelsea', endSummerYear: 2029, exactEndDate: '2029-06-30' },
+  'p-levi-colwill': { ownerClub: 'Chelsea', endSummerYear: 2029, exactEndDate: '2029-06-30', reportedExtensionYears: 1, reportedExtensionHolder: 'club' },
+  'p-malo-gusto': { ownerClub: 'Chelsea', endSummerYear: 2030, exactEndDate: '2030-06-30' },
+  'p-marco-palestra': { ownerClub: 'Chelsea', endSummerYear: 2033, exactEndDate: '2033-06-30' },
+  'p-maxence-lacroix': { ownerClub: 'Chelsea', endSummerYear: 2032, exactEndDate: '2032-06-30' },
+  'p-mike-penders': { ownerClub: 'Chelsea', endSummerYear: 2032, exactEndDate: '2032-06-30' },
+  'p-moises-caicedo': { ownerClub: 'Chelsea', endSummerYear: 2033, exactEndDate: '2033-06-30' },
+  'p-morgan-rogers': { ownerClub: 'Chelsea', endSummerYear: 2032, reportedExtensionYears: 1 },
+  'p-pedro-neto': { ownerClub: 'Chelsea', endSummerYear: 2031 },
+  'p-pep-chavarria': { ownerClub: 'Chelsea', endSummerYear: 2031, exactEndDate: '2031-06-30' },
+  'p-reece-james': { ownerClub: 'Chelsea', endSummerYear: 2032, exactEndDate: '2032-06-30' },
+  'p-romeo-lavia': { ownerClub: 'Chelsea', endSummerYear: 2030, exactEndDate: '2030-06-30' },
+  'p-teddy-sharman-lowe': { ownerClub: 'Chelsea', endSummerYear: 2028, exactEndDate: '2028-06-30' },
+  'p-valentin-barco': { ownerClub: 'Chelsea', endSummerYear: 2033, exactEndDate: '2033-06-30' },
+  'p-wesley-fofana': { ownerClub: 'Chelsea', endSummerYear: 2029, exactEndDate: '2029-06-30' },
+};
