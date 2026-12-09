@@ -15,6 +15,7 @@ import type { SoccerProgrammeState, SoccerProgrammeReceipt } from './soccerCaree
 import { announceSoccerFarewell, farewellSeasonComplete, readSoccerFarewell, type SoccerFarewellPlan } from './soccerCareerFarewell';
 import { clearTransferBrief, previewTransferBrief, readTransferBrief, storeTransferBriefResult, transferBriefCandidates, type SoccerTransferBrief, type TransferBriefPreview, type TransferBriefMinimum } from './soccerCareerTransferBrief';
 import { prepareLeagueWorld, projectLeagueWorldClubs, recordLeagueWorldSeason, settleLeagueWorld, leagueWorldChampions, leagueWorldOrder, leagueWorldForYear, settledLeagueOrder, readLeagueWorldSeason, clubKeyOf, type CareerLeagueWorld, type LeagueWorldSeason } from './soccerCareerLeagueWorld';
+import type { CHAMPIONSHIP_PROMOTION_2026 } from './soccerCareerChampionshipPromotion';
 import { advancePlayedLeague, openPlayedLeague, playedLeagueBookInjuries, playedLeagueFinalOrder, playedLeagueOwnResults, playedLeagueStandings, playedLeagueStats, playedLeagueView, readPlayedLeague, preparePlayedLeagueMatch, resolvePlayedLeaguePreparation, resolvePlayedLeagueDefense, resolvePlayedLeagueGoal, settlePlayedLeagueTiebreak, PLAYED_PREMIER_SCORING_2026_V1, PLAYED_PREMIER_SCORING_2026_V2, type PlayedLeague, type PlayedLeaguePreparationChoice, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice } from './soccerCareerPlayedLeague';
 import { PLAYED_LEAGUE_PREPARATION, PLAYER_PREPARATION_ROUNDS, type PlayerPreparationChoice } from './soccerCareerMatchPreparation';
 import { capturePlayedBook } from './soccerCareerPlayedLeagueBookCapture';
@@ -988,6 +989,7 @@ export interface CareerState {
   playedLeagueBook?: typeof PLAYED_PREMIER_BOOK_V1;
   playedLeagueDepth?: PlayedPremierDepth;
   playedLeagueScoring?: typeof PLAYED_PREMIER_SCORING_2026_V2;
+  championshipPromotionRules?: typeof CHAMPIONSHIP_PROMOTION_2026;
   playedLeagueCareer?: true;
   pendingPlayedLeague?: PendingCareerPlayedLeague;
   playedLeagueAfterRetirement?: true;

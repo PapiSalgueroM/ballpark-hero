@@ -48,7 +48,7 @@ import { leagueFormatFor } from '../../data/leagueFormat';
 import { SC_CLUB_CANON } from '../../data/clubRivalries';
 import { soccerApplyDelta, soccerEventDisagreements, soccerEvents, soccerMomentSpots, type SoccerMomentKind } from './soccerEvents';
 import { drillForPosition, type PositionDrillKind } from '../careerDrills';
-import { leagueWorldZone, readLeagueWorldSeason, type LeagueWorldSeason } from '../soccerCareerLeagueWorld';
+import { leagueWorldZone, readChampionshipPromotion, readLeagueWorldSeason, type LeagueWorldSeason } from '../soccerCareerLeagueWorld';
 
 /** Why a season shows results only (null: it shows a table). */
 export type ResultsReason = 'nofinish' | 'nosize' | 'league' | 'format' | 'cadence' | 'severe' | 'rival';
@@ -85,6 +85,7 @@ export interface SoccerSeasonCtx {
    *  and relegation from the saved season alone (settledLeagueOrder), and
    *  the table drawn here holds those clubs in those places. */
   zone?: { side: 'top' | 'bottom'; count: number; keys: string[] };
+  championshipTopEight?: string[];
   /** Clubs that may be named as opponents besides his, the rivals and the champion. */
   named: string[];
   /** The game's era tier of every club it knows, that season. */
@@ -137,6 +138,7 @@ function worldFor(career: CareerState, year: number): WorldSeason | null {
 export function buildSoccerSeasonCtx(career: CareerState, clubs: ClubData[], row: SeasonRecord): SoccerSeasonCtx {
   const finish = readLeagueFinish(row);
   const snapshot = readLeagueWorldSeason(row);
+  const promotion = snapshot?.league === 'Championship' ? readChampionshipPromotion(row) : null;
   const today = clubs.find(c => clubKey(c.name) === clubKey(row.club))?.league ?? '';
   const league = snapshot ? { key: snapshot.league, name: snapshot.league } : finishLeague({ name: row.club, league: today }, row.year, finish?.size ?? null);
   /* the summary card's champion, word for word (SeasonSummaryCard, Round 1037) */
@@ -196,7 +198,8 @@ export function buildSoccerSeasonCtx(career: CareerState, clubs: ClubData[], row
     titleOpen,
     rivals,
     ...(snapshot ? { fixedNames: Object.fromEntries(rivals.map(r => [r, snapshot.members.find(n => clubKey(n) === clubKey(r)) ?? r])) } : {}),
-    ...(snapshot ? worldZoneOf(snapshot) : {}),
+    ...(snapshot ? worldZoneOf(snapshot, promotion) : {}),
+    ...(promotion ? { championshipTopEight: [...promotion.automatic, ...promotion.seeds] } : {}),
     named,
     tiers,
     goldenBoot: (career.awards ?? []).some(a => a.year === row.year && a.name === 'Golden Boot'),
@@ -207,8 +210,8 @@ export function buildSoccerSeasonCtx(career: CareerState, clubs: ClubData[], row
 }
 
 /** Release AQ: the saved zone of a settled world season, as the ctx holds it. */
-function worldZoneOf(held: LeagueWorldSeason): Pick<SoccerSeasonCtx, 'zone'> {
-  const z = leagueWorldZone(held);
+function worldZoneOf(held: LeagueWorldSeason, promotion: ReturnType<typeof readChampionshipPromotion>): Pick<SoccerSeasonCtx, 'zone'> {
+  const z = leagueWorldZone(held, promotion);
   return z ? { zone: { side: z.side, count: z.count, keys: z.clubs.map(clubKey) } } : {};
 }
 /** Release AQ: what the table has to hold about the derby rivals. Their
@@ -217,7 +220,17 @@ function worldZoneOf(held: LeagueWorldSeason): Pick<SoccerSeasonCtx, 'zone'> {
  *  goal at a time until each is on the side of the zone the save put it. */
 function zoneTarget(ctx: SoccerSeasonCtx): { zone?: TableZone } {
   const z = ctx.zone;
-  if (!z || ctx.mode !== 'table' || ctx.rivals.length === 0) return {};
+  if (ctx.mode !== 'table' || ctx.rivals.length === 0) return {};
+  if (ctx.championshipTopEight) {
+    const order = ctx.championshipTopEight.map(clubKey);
+    const fixedRanks = ctx.rivals.map((key): [string, number] => [key, order.indexOf(clubKey(ctx.fixedNames?.[key] ?? key)) + 1]);
+    return { zone: {
+      from: 1, to: order.length,
+      ranks: fixedRanks.filter(([, rank]) => rank > 0),
+      fixed: fixedRanks.filter(([, rank]) => rank === 0).map(([key]) => [key, false]),
+    } };
+  }
+  if (!z) return {};
   const n = ctx.games / 2 + 1;
   const [from, to] = z.side === 'bottom' ? [n - z.count + 1, n] : [1, z.count];
   return { zone: { from, to, fixed: ctx.rivals.map((r): [string, boolean] => [r, z.keys.includes(clubKey(ctx.fixedNames?.[r] ?? r))]) } };
@@ -360,7 +373,9 @@ export const SOCCER: SeasonSport<SeasonRecord, SoccerSeasonCtx> = {
         const name = ctx.fixedNames[key] ?? key;
         const last = rest.length - 1;
         let at: number;
-        if (ctx.zone && ctx.zone.keys.includes(clubKey(name))) at = ctx.zone.side === 'bottom' ? last : 0;
+        const playoffRank = ctx.championshipTopEight?.findIndex(club => clubKey(club) === clubKey(name)) ?? -1;
+        if (playoffRank >= 0) at = Math.min(last, Math.max(0, playoffRank - Number(mine <= playoffRank + 1) - Number(champ !== undefined)));
+        else if (ctx.zone && ctx.zone.keys.includes(clubKey(name))) at = ctx.zone.side === 'bottom' ? last : 0;
         else {
           at = Math.round(clamp((tierOfClub(ctx, name) - 1) / 4 + rng() * 0.2, 0, 1) * last);
           if (ctx.zone) at = ctx.zone.side === 'bottom' ? Math.min(at, Math.max(0, last - ctx.zone.count - 2)) : Math.max(at, Math.min(last, ctx.zone.count + 2));
@@ -409,8 +424,18 @@ function soccerLabels(slots: SlotFacts[], ctx: SoccerSeasonCtx, rng: () => numbe
     else open.push(s);
   }
   open.sort((a, b) => a.pos - b.pos);
-  const entries = ctx.named.map(name => ({ name: name as string | null, at: (ctx.tiers[name] ?? 3) + rng() * 1.5 }));
-  for (let i = entries.length; i < open.length; i += 1) entries.push({ name: null, at: 1 + rng() * 3.5 });
+  const promotionOrder = ctx.championshipTopEight && open.some(slot => slot.pos > 0) ? ctx.championshipTopEight : [];
+  const seeded = new Map(promotionOrder.map((club, rank) => [rank + 1, club]));
+  const rankedKeys = new Set(promotionOrder.map(clubKey));
+  const remaining = open.filter(slot => {
+    const club = seeded.get(slot.pos);
+    if (!club) return true;
+    const name = ctx.named.find(entry => clubKey(entry) === clubKey(club)) ?? club;
+    out[slot.slot] = { name, named: true, key: name };
+    return false;
+  });
+  const entries = ctx.named.filter(name => !rankedKeys.has(clubKey(name))).map(name => ({ name: name as string | null, at: (ctx.tiers[name] ?? 3) + rng() * 1.5 }));
+  for (let i = entries.length; i < remaining.length; i += 1) entries.push({ name: null, at: 1 + rng() * 3.5 });
   entries.sort((a, b) => a.at - b.at);
   /* Release AQ: the clubs the save moved take the places that changed hands.
      His club and the rivals are already there or not (the finish and the
@@ -426,11 +451,11 @@ function soccerLabels(slots: SlotFacts[], ctx: SoccerSeasonCtx, rng: () => numbe
      name whenever it knows one, so a league it knows all but two clubs of
      never reads "another club" in 1st. A league known whole has it there
      already and nothing moves. */
-  if (ctx.titleOpen && open[0]?.champion) {
+  if (ctx.titleOpen && remaining[0]?.champion) {
     const first = entries.findIndex(e => e.name !== null);
     if (first > 0) entries.unshift(...entries.splice(first, 1));
   }
-  open.forEach((s, i) => {
+  remaining.forEach((s, i) => {
     const e = entries[i];
     if (e && e.name) out[s.slot] = { name: e.name, named: true, key: e.name };
   });

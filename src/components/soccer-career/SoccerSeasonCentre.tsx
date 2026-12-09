@@ -43,7 +43,9 @@ import { readCommunityShield, communityShieldWinningSeasons, readGermanSupercup,
 import { cupCalendar, CUP_CALENDAR_NOTE } from '@/lib/soccerSeasonCalendar';
 import { ballonDorSeasonForDisplay } from '@/lib/soccerAwardReveal';
 import { soccerCardLine } from '@/lib/soccerDiscipline';
-import { readLeagueWorldSeason } from '@/lib/soccerCareerLeagueWorld';
+import { readChampionshipPromotion, readLeagueWorldSeason } from '@/lib/soccerCareerLeagueWorld';
+import { championshipPromotionExample } from '@/lib/soccerCareerChampionshipPromotionHelp';
+import { ChampionshipPromotionPanel } from './ChampionshipPromotionPanel';
 import { belgian2025OpponentLabels } from '@/lib/season/belgianOpponentLabels';
 import { historicalOpponentLabels } from '@/lib/season/historicalOpponentLabels';
 import { readSeasonDerbies } from '@/lib/soccerCareerDerby';
@@ -189,7 +191,8 @@ const RESUME_GAME = 'soccer';
 
 const RESULTS_WORDS = 'Results only: the game does not have a verified table for this league that season.';
 
-function buildModel(row: SeasonRecord, ctx: SoccerSeasonCtx, s: DerivedSeason, moments: CentreMoments | null, color: string, shieldWin: boolean, germanSupercupWin: boolean): CentreModel {
+function buildModel(row: SeasonRecord, ctx: SoccerSeasonCtx, s: DerivedSeason, moments: CentreMoments | null, color: string, shieldWin: boolean, germanSupercupWin: boolean,
+  promotion: ReturnType<typeof readChampionshipPromotion>): CentreModel {
   const historical = historicalOpponentLabels(row, ctx, s);
   const display = historical ?? belgian2025OpponentLabels(row, s);
   const occasion: Record<string, string> = {};
@@ -207,7 +210,7 @@ function buildModel(row: SeasonRecord, ctx: SoccerSeasonCtx, s: DerivedSeason, m
   if (historical && s.mode === 'table') notes.push(historical.note);
   const world = readLeagueWorldSeason(row);
   if (world) {
-    notes.push('Simulated league world: direct promotion and relegation between two divisions.');
+    notes.push(promotion ? 'Your career’s simulated league world includes the Championship play-offs.' : 'Simulated league world: direct promotion and relegation between two divisions.');
     if (world.simulation === 'simulated-partial') notes.push('The Spanish lower division uses the available first-team club pool. Reserve sides are not included.');
     if (world.movement) notes.push(`${world.movement.club} ${world.movement.kind} to ${world.movement.to}.`);
   }
@@ -242,9 +245,10 @@ function buildModel(row: SeasonRecord, ctx: SoccerSeasonCtx, s: DerivedSeason, m
       ],
       finishLine, championLine: ctx.champion ? `${ctx.champion} won it` : null,
       trophies, title: !!row.leagueTitle && !row.injurySevere, notes,
+      ...(promotion ? { extra: <ChampionshipPromotionPanel promotion={promotion} club={row.club} league={leagueName ?? undefined} /> } : {}),
     },
     sport,
-    help: HELP,
+    help: promotion ? { ...HELP, examples: [...HELP.examples, { head: 'Championship play-offs', body: championshipPromotionExample }] } : HELP,
     momentKey: `centre|${s.key}`,
     moments,
   };
@@ -333,6 +337,7 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
     const ledger = row.playedLeague && readCareerPlayedLeague(row);
     return ledger ? playedLeagueView(ledger) : null;
   }, [row]);
+  const promotion = useMemo(() => readChampionshipPromotion(row), [row]);
   const plan = useMemo(() => (row.playedLeague === undefined && key && leagueAvailable ? deriveSeason(SOCCER, row, ctx) : null), [key, leagueAvailable, row, ctx]);
   /* moments are the latest season's only: its key is the one the ledger and the bank answer to */
   const latest = career.seasons[career.seasons.length - 1];
@@ -361,9 +366,9 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
     if (!season) return null;
     const shieldWin = readCommunityShield(row)?.player.title === true && communityShieldWinningSeasons(career.seasons).some(win => win.year === row.year);
     const germanWin = readGermanSupercup(row)?.player.title === true && germanSupercupWinningSeasons(career.seasons).some(win => win.year === row.year);
-    const base = buildModel(ballonDorSeasonForDisplay(career, row), ctx, season, moments, color, shieldWin, germanWin);
+    const base = buildModel(ballonDorSeasonForDisplay(career, row), ctx, season, moments, color, shieldWin, germanWin, promotion);
     return calendar.length ? { ...base, calendar: { games: calendar, note: CUP_CALENDAR_NOTE, onCompetition: select } } : base;
-  }, [season, career, row, ctx, moments, color, calendar, select]);
+  }, [season, career, row, ctx, moments, color, calendar, select, promotion]);
   /* Round 1046: his place in this season. Read once when the season opens; a
      table season he did not win replays the same only while the save still
      holds that year's league (the record says so with `stable`). */
@@ -384,7 +389,8 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
       <div role="dialog" aria-modal="true" aria-label="Saved league season" tabIndex={-1} ref={focusDialogOnMount}
         onKeyDown={event => { if (!keepTabInside(event)) escapeCloses(leave)(event); }} className="w-full max-w-4xl space-y-3 rounded-xl border border-border bg-card p-3">
         {navigation}
-        {played ? <PlayedLeagueSeason view={played} disabled={false} readOnly onBack={leave} /> : <>
+        {played ? <PlayedLeagueSeason view={played} disabled={false} readOnly onBack={leave}
+          promotionPanel={promotion ? <ChampionshipPromotionPanel promotion={promotion} club={row.club} league={played.league} /> : undefined} /> : <>
           <PlayedLeagueUnavailable /><button type="button" className="min-h-11 px-3 underline" onClick={leave}>{exitLabel}</button>
         </>}
       </div>
