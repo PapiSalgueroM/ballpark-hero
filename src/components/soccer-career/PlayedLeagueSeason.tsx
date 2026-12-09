@@ -4,7 +4,7 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import type { PlayedLeagueDefenseChoice, PlayedLeagueGoalChoice, PlayedLeaguePreparationChoice, PlayedLeagueView } from '@/lib/soccerCareerPlayedLeague';
 import type { PlayerPreparationChoice } from '@/lib/soccerCareerMatchPreparation';
 import { DefendTheBreak, DefenseReport } from './DefendTheBreak';
-import { BookDisclosure, LeagueBookDate, LeagueBookFixture, LeagueBookLeaders } from './PlayedLeagueBook';
+import { BookDisclosure, LeagueBookDate, LeagueBookFixture, LeagueBookLeaders, LeagueBookRole } from './PlayedLeagueBook';
 import { PreparationChapter, PreparationReceipt } from './PlayedLeaguePreparation';
 
 const aims = ['left', 'centre', 'right'] as const;
@@ -15,8 +15,8 @@ type Moment = NonNullable<PlayedLeagueView['pending']>;
 const screens: Screen[] = ['Matchday', 'Fixtures', 'Table'];
 const control = 'h-auto min-h-11 whitespace-normal px-3 py-2';
 
-function LeagueHelp({ roundCount, showPreparation = false, showBook = false }: {
-  roundCount: number; showPreparation?: boolean; showBook?: boolean;
+function LeagueHelp({ roundCount, showPreparation = false, showBook = false, showDepth = false }: {
+  roundCount: number; showPreparation?: boolean; showBook?: boolean; showDepth?: boolean;
 }) {
   return (
     <details className="rounded-lg border border-border px-3 text-sm" data-played-league-help="">
@@ -27,17 +27,19 @@ function LeagueHelp({ roundCount, showPreparation = false, showBook = false }: {
         <p>When you get a late chance, aim and take the shot or let the game play on. For example, if the keeper shades left at 1-1 and you score to win 2-1, your club takes three points from that match.</p>
         <p>In goal or defense, read the carrier and the runner before committing. If your teammate follows the runner, stepping toward the carrier can shut down the shot. A stop keeps that goal off the scoreboard. Let it play takes the simulated result.</p>
         {showBook && <p>Check Opponent squad before kickoff and open any finished score in Fixtures for the goals and team sheets. For example, if the opposing striker is out until Saturday, they can be picked again for Saturday’s match. Scoring leaders is under Table.</p>}
+        {showDepth && <p>Academy call-up means the coach picked a reserve for this match. If a young fullback covers an injury and stays on the bench, the match report lists them as unused. Your place shows who else the coach picked in your group after preparation.</p>}
       </div>
     </details>
   );
 }
 
-export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBook = false, showPreparation = false, onStart }: {
+export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBook = false, showPreparation = false, showDepth = false, onStart }: {
   league: string;
   roundCount: number;
   disabled?: boolean;
   showBook?: boolean;
   showPreparation?: boolean;
+  showDepth?: boolean;
   onStart: () => void;
 }) {
   return (
@@ -46,7 +48,7 @@ export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBo
         <h3 className="font-bold">Play the {league} season</h3>
         <p className="text-muted-foreground">Play one matchday at a time. Your results decide where the club finishes.</p>
       </div>
-      <LeagueHelp roundCount={roundCount} showPreparation={showPreparation} showBook={showBook} />
+      <LeagueHelp roundCount={roundCount} showPreparation={showPreparation} showBook={showBook} showDepth={showDepth} />
       <Button type="button" className={control} disabled={disabled} data-played-league-start="" onClick={onStart}>Play the league</Button>
     </section>
   );
@@ -362,6 +364,9 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
                   </BookDisclosure>}
                   {activePreparation && <>
                     <PreparationChapter preparation={activePreparation} disabled={disabled} onPrepare={onPrepare} onDecision={onPreparationDecision} />
+                    {activePreparation.phase === 'ready' && book?.depth && book.avatarPosition && <BookDisclosure key={`${view.nextOwn.id}-role`} label="Your place" marker="role">
+                      <LeagueBookRole book={book} id={view.nextOwn.id} club={view.club} position={book.avatarPosition} />
+                    </BookDisclosure>}
                     {!book && playControls}
                   </>}
                   {book && playControls}
@@ -384,7 +389,7 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
           </>
         )}
       </section>
-      <LeagueHelp roundCount={view.totalRounds} showPreparation={!!preparation} showBook={!!book} />
+      <LeagueHelp roundCount={view.totalRounds} showPreparation={!!preparation} showBook={!!book} showDepth={!!book?.depth} />
     </section>
   );
 }

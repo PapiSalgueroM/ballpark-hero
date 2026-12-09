@@ -6,7 +6,7 @@ import type { PlayedLeague, PlayedLeagueFixture, PlayedLeagueGoalEvent, PlayedLe
 import {
   bookMan, creditPlayedBookGoal, playedBookSide, readBookPlayer,
   type PlayedBookAvatar, type PlayedBookFixtureView, type PlayedBookLeaders, type PlayedBookManifest, type PlayedBookPlayer, type PlayedBookSide,
-  type PlayedLeagueBookView,
+  type PlayedBookUse, type PlayedLeagueBookView,
 } from './soccerCareerPlayedLeagueBook';
 
 function ledgerMan(player: PlayedBookPlayer, catalog: ReadonlyMap<string, PlayedBookPlayer>): BookMan {
@@ -64,10 +64,29 @@ export function readPlayedBookProjection(
   const receipts = new Map<string, PlayedBookFixtureView>();
   const scheduled = new Map(rounds.flatMap(round => round.matches.map(match => [match.id, match] as const)));
   const scoreGoals = new Map(league.members.map(({ club }) => [club, 0]));
+  const usage = manifest.depth ? new Map<string, PlayedBookUse>() : undefined;
   let availability = { ...createRivalAvailability(league.year), players: manifest.carry ?? [] };
   let roundsRead = 0;
   let completeMatchCount = 0;
   let unavailable = false;
+
+  function recordUsage(side: PlayedBookSide) {
+    if (!usage) return;
+    const playerUse = (id: string) => {
+      const existing = usage.get(id);
+      if (existing) return existing;
+      const row = { starts: 0, minutes: 0, matches: 0, bench: 0 };
+      usage.set(id, row);
+      return row;
+    };
+    for (const player of side.bench) playerUse(player.id).bench++;
+    for (const { player, onAt, offAt } of side.appearances) {
+      const use = playerUse(player.id);
+      use.matches++;
+      use.minutes += offAt - onAt;
+      use.starts += Number(onAt === 1);
+    }
+  }
 
   function project(match: PlayedLeagueFixture): PlayedBookFixtureView | null {
     if (!match.date) return null;
@@ -80,7 +99,7 @@ export function readPlayedBookProjection(
       const roster = rosters.get(club);
       if (!roster) return null;
       const players = roster.prior && day < roster.prior.date ? roster.prior.players : roster.players;
-      return playedBookSide(availability, { ...matchSeed, club }, players, club === league.club ? ownAvatar : undefined);
+      return playedBookSide(availability, { ...matchSeed, club }, players, club === league.club ? ownAvatar : undefined, manifest!.depth, usage);
     }
     const home = side(match.home);
     const away = side(match.away);
@@ -118,6 +137,8 @@ export function readPlayedBookProjection(
       }
     }
     availability = reduction.state;
+    recordUsage(home);
+    recordUsage(away);
     scoreGoals.set(match.home, scoreGoals.get(match.home)! + match.homeGoals!);
     scoreGoals.set(match.away, scoreGoals.get(match.away)! + match.awayGoals!);
     completeMatchCount++;
@@ -164,7 +185,9 @@ export function readPlayedBookProjection(
   }
 
   const projection: BookProjection = {
-    view: { schedule: manifest.schedule, fixture, leaders },
+    view: { schedule: manifest.schedule, fixture, leaders,
+      ...(manifest.depth ? { depth: manifest.depth, avatarPosition: avatar.pos } : {}),
+    },
     close: () => {
       through(league.rounds.length);
       return unavailable ? [] : availability.players.filter(([, , , injury]) => injury);

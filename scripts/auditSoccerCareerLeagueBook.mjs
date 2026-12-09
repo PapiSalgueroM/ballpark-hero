@@ -2,6 +2,7 @@
  * Played Soccer Career league book and equal-scoring comparison.
  * node scripts/auditSoccerCareerLeagueBook.mjs --seasons=1000 --opening=20
  * node scripts/auditSoccerCareerLeagueBook.mjs --seasons=100 --offset=1000 --opening=0
+ * node scripts/auditSoccerCareerLeagueBook.mjs --depth --seasons=1000 --opening=20
  * node scripts/auditSoccerCareerLeagueBook.mjs --seasons=2 --control=off-pitch
  * Fresh professional game setup supplies the rosters, strengths and playing-time inputs.
  * The audit advances the played league directly and performs no account or save writes.
@@ -20,6 +21,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const rounds = 38;
 const fixtures = 380;
 const provedOpeningClubs = ['Chelsea', 'Manchester United'];
+const depthOpeningClubs = ['Arsenal', 'Chelsea', 'Liverpool', 'Manchester City', 'Manchester United'];
 const goodChoices = {
   pressure: 'retain', 'open-lane': 'turn', overlap: 'track-runner', 'isolated-carrier': 'close-carrier',
   'cover-space': 'hold-shape', 'support-lane': 'offer-support', 'keeper-outlet': 'release', 'keeper-press': 'clear-danger',
@@ -41,7 +43,7 @@ function seeded(seed, action) {
   finally { Math.random = oldRandom; Date.now = oldNow; }
 }
 
-function profileInputs(game) {
+function profileInputs(game, depth) {
   const clubs = game.FALLBACK_CLUBS;
   const overall = 76;
   const attributes = Object.fromEntries(['pace', 'shooting', 'passing', 'dribbling', 'defending', 'physical', 'reflexes']
@@ -68,7 +70,9 @@ function profileInputs(game) {
     }
     assert(offer, `the academy did not produce an actual ${homeClub} offer for ${position}`);
     const signed = seeded(12310, () => game.acceptOffer(offers, offer));
-    const career = { ...signed, playedLeaguePreparation: game.PLAYED_LEAGUE_PREPARATION, playedLeagueBook: game.PLAYED_PREMIER_BOOK_V1 };
+    const depthRule = depth ? game.PLAYED_PREMIER_DEPTH_V1 : undefined;
+    const career = { ...signed, playedLeaguePreparation: game.PLAYED_LEAGUE_PREPARATION, playedLeagueBook: game.PLAYED_PREMIER_BOOK_V1,
+      ...(depthRule ? { playedLeagueDepth: depthRule } : {}) };
     let accepted = 0;
     for (const seed of [1388345438, ...Array.from({ length: 15 }, (_, index) => seedOf(2000 + index))]) {
       const pending = seeded(seed, () => game.advanceProSeason(career, clubs, true, false, false, true)).pendingPlayedLeague;
@@ -76,12 +80,13 @@ function profileInputs(game) {
       const { ledger, season } = pending;
       assert(ledger.book && ledger.preparation && ledger.scoring && ledger.year > 2026, 'normal product path did not bind future league rules');
       const { league, year, club, members, player, scoring, book } = ledger;
+      assert.equal(book.depth, depthRule);
       const saveKey = game.squadSaveKey(career);
       const avatar = { name, position, rating: season.ovr ?? career.overall };
       const eligible = ledger.preparation.eligible;
       future.push({ input: { league, year, club, members, player, scoring, book }, eligible, saveKey, avatar });
       if (accepted++ === 0) {
-        const openingBook = game.capturePlayedBook(saveKey, opening.seasonStartYear, openingMembers, avatar);
+        const openingBook = game.capturePlayedBook(saveKey, opening.seasonStartYear, openingMembers, avatar, [], depthRule);
         assert(openingBook, 'published date coverage arm failed to capture its rosters');
         published.push({ input: { league, year: opening.seasonStartYear, club: homeClub, members: openingMembers, player, scoring,
           book: openingBook }, eligible, saveKey, avatar });
@@ -154,6 +159,7 @@ function inspectSeason({ state, view }, control) {
   const seasonGoals = new Map();
   const startsByClub = new Map();
   const usedByClub = new Map();
+  const priorStarting = new Map();
   const verifiedClubs = new Set();
   const duration = [0, 0, 0, 0];
   let appliedControl = false;
@@ -169,6 +175,12 @@ function inspectSeason({ state, view }, control) {
   let excluded = 0;
   let avatarGoals = 0;
   let avatarAssists = 0;
+  let changes = 0;
+  let shortChanges = 0;
+  let shortTurns = 0;
+  let turns = 0;
+  let academyStarts = 0;
+  let academyCameos = 0;
   let previousDay = '';
 
   const track = (map, club, key) => {
@@ -229,6 +241,30 @@ function inspectSeason({ state, view }, control) {
       assert.equal(intervals.size, side.appearances.length);
       const starts = new Set(side.starters.map(row => row.id));
       const bench = new Set(side.bench.map(row => row.id));
+      const prior = priorStarting.get(club);
+      if (prior) {
+        const added = [...starts].filter(id => !prior.starts.has(id)).length;
+        const days = (Date.parse(match.date) - Date.parse(prior.date)) / 86400000;
+        changes += added;
+        turns++;
+        if (days <= 4) {
+          shortChanges += added;
+          shortTurns++;
+        }
+      }
+      priorStarting.set(club, { starts, date: match.date });
+      for (const savedCall of side.callUps ?? []) {
+        let call = savedCall;
+        if (control === 'wrong-call-up' && !appliedControl) {
+          assert((call.role === 'starter' ? starts : bench).has(call.player.id), 'control requires a correctly selected call-up');
+          call = { ...call, role: call.role === 'starter' ? 'bench' : 'starter' };
+          appliedControl = true;
+        }
+        assert(call.player.academy && (call.role === 'starter' ? starts : bench).has(call.player.id),
+          `${club} R${match.round} gives an academy call-up a role outside its team sheet`);
+        if (call.role === 'starter') academyStarts++;
+        else if (intervals.has(call.player.id)) academyCameos++;
+      }
       for (const player of side.starters) {
         assert.equal(intervals.get(player.id)?.onAt, 1);
         track(startsByClub, club, player.id);
@@ -331,12 +367,13 @@ function inspectSeason({ state, view }, control) {
   assert.deepEqual({ named: leaders.named, unnamed: leaders.unnamed, ownGoals: leaders.ownGoals }, { named, unnamed, ownGoals });
   assert.equal(sum(view.table.map(row => row.goalsFor)), named + unnamed + ownGoals, 'season goals and scorer book differ');
   assert.deepEqual(new Map(leaders.players.map(({ club, player, goals, assists }) => [goalsKey(club, player.id), { goals, assists }])), seasonGoals);
-  if (state.year === 2026) assert.deepEqual([...verifiedClubs].sort(), provedOpeningClubs);
+  if (state.year === 2026) assert.deepEqual([...verifiedClubs].sort(), state.book.depth ? depthOpeningClubs : provedOpeningClubs);
   const raw = JSON.stringify(state);
   const compressed = lzString.compressToUTF16(raw);
   return { year: state.year, club: state.club, draws: matches.filter(row => row.homeGoals === row.awayGoals).length,
     goals: named + unnamed + ownGoals, top: state.year === 2026 ? 0 : leaders.players[0]?.goals ?? 0, injuries, npcMinutes,
     duration, named, unnamed, ownGoals, excluded, avatarMinutes, appearances, substitutions, starterSheets,
+    changes, turns, shortChanges, shortTurns, academyStarts, academyCameos, depth: Boolean(state.book.depth),
     used: mean([...usedByClub.values()].map(value => value.size)), starters: mean([...startsByClub.values()].map(value => value.size)),
     rawChars: raw.length, packedChars: compressed.length, packedBytes: Buffer.byteLength(compressed) };
 }
@@ -348,7 +385,7 @@ function compareNextCampaign(game, profile, previous, input) {
     return { ...member, tier: club?.tier ?? 4, country: club?.country ?? 'England' };
   });
   const injuries = game.playedLeagueBookInjuries(previous.state);
-  const book = game.capturePlayedBook(profile.saveKey, year, members, profile.avatar, injuries);
+  const book = game.capturePlayedBook(profile.saveKey, year, members, profile.avatar, injuries, input.book.depth);
   assert(book, 'next campaign needs its own captured league book');
   const baseline = { ...input, year, seed: seedOf(input.seed) };
   delete baseline.book;
@@ -408,6 +445,12 @@ function report(rows, opening) {
   const injuryRates = [0, 1, 2, 3].map(band => 1000 * sum(rows.map(row => row.duration[band])) / exposure);
   const top = rows.map(row => row.top).sort((a, b) => a - b);
   const median = (top[Math.floor((top.length - 1) / 2)] + top[Math.floor(top.length / 2)]) / 2;
+  const used = mean(rows.map(row => row.used));
+  const starters = mean(rows.map(row => row.starters));
+  const changes = total('changes') / total('turns');
+  const shortChanges = total('shortChanges') / total('shortTurns');
+  const substitutes = total('substitutions') / total('starterSheets');
+  const depth = rows[0].depth;
   console.log(players, { seasons: rows.length, matches: rows.length * fixtures, sheets: total('starterSheets'),
     sameScoresAndAvatarTimelines: opening ? 'published opponents differ from the baseline' : rows.length,
     yearTwoPaired: total('yearTwo'), injuriesCarried: total('carried'),
@@ -416,8 +459,8 @@ function report(rows, opening) {
     avatarHours: total('avatarMinutes') / 60, playerHours: exposure, freshNPCInjuries: total('injuries'),
     injuryRatePer1000NPCMatchHours: 1000 * total('injuries') / exposure,
     injuryRate1to7_8to28_29to89_90plus: injuryRates, unavailablePlayerFixtures: total('excluded'),
-    usedPerClub: mean(rows.map(row => row.used)), uniqueStartersPerClub: mean(rows.map(row => row.starters)),
-    substitutesPerTeamMatch: total('substitutions') / total('starterSheets'),
+    usedPerClub: used, uniqueStartersPerClub: starters, changesPerXI: changes, changesAfterShortTurnaround: shortChanges,
+    substitutesPerTeamMatch: substitutes, academyStarts: total('academyStarts'), academyCameos: total('academyCameos'),
     leagueBoot: opening ? 'partial real coverage, not measured' : { median, p10: top[Math.floor(top.length * .1)], p90: top[Math.floor(top.length * .9)] },
     averageSingleLeagueRawChars: mean(rows.map(row => row.rawChars)),
     averageSingleLeagueCompressedChars: mean(rows.map(row => row.packedChars)),
@@ -431,10 +474,17 @@ function report(rows, opening) {
     }
   }
   if (opening) {
-    assert(total('named') > 0 && total('unnamed') > total('named'), '2026 coverage should show two verified clubs and missing names elsewhere');
+    assert(total('named') > 0 && total('unnamed') > total('named'), '2026 coverage should preserve missing names outside the verified clubs');
   } else {
     assert.equal(total('unnamed'), 0, 'future complete modeled rosters lost named attribution');
     if (rows.length >= 100) assert(median >= 19 && median <= 35, `median ${median} outside the broad Golden Boot screening band 19 to 35`);
+    if (depth && rows.length >= 100) {
+      assert(used >= 26.5 && used <= 30, `unique players used ${used} outside the depth screen`);
+      assert(starters >= 23 && starters <= 26, `unique starters ${starters} outside the depth screen`);
+      assert(changes >= 1.85 && changes <= 2.85 && shortChanges <= 3.4, `XI changes ${changes}, short-turnaround ${shortChanges} outside the rotation screen`);
+      assert(substitutes >= 4.05 && substitutes <= 4.25, 'broader opportunities changed substitution frequency');
+      assert(total('academyStarts') > 0 && total('academyCameos') > 0, 'academy players must earn both starts and cameos');
+    }
     console.log('Observed league depth in 2024/25 and 2025/26: 28.70 and 27.55 players used per club, 25.00 and 24.15 unique starters. Career roster depth is modeled.');
   }
 }
@@ -447,11 +497,12 @@ if (!isMainThread) {
   const { values } = parseArgs({ options: {
     seasons: { type: 'string', default: '1000' }, opening: { type: 'string', default: '20' }, offset: { type: 'string', default: '0' },
     workers: { type: 'string', default: String(Math.min(4, availableParallelism())) }, control: { type: 'string' },
+    depth: { type: 'boolean', default: false },
   } });
   const [count, opening, offset, requestedWorkers] = [values.seasons, values.opening, values.offset, values.workers].map(Number);
   assert([count, opening, offset].every(number => Number.isSafeInteger(number) && number >= 0) && count + opening > 0);
   assert(Number.isSafeInteger(requestedWorkers) && requestedWorkers > 0);
-  assert([undefined, 'missing-fixture', 'off-pitch', 'missing-starter', 'missing-injury'].includes(values.control));
+  assert([undefined, 'missing-fixture', 'off-pitch', 'missing-starter', 'missing-injury', 'wrong-call-up'].includes(values.control));
   const rows = [
     ...Array.from({ length: count }, (_, local) => ({ index: offset + local, opening: false })),
     ...Array.from({ length: opening }, (_, local) => ({ index: 50000 + offset + local, opening: true })),
@@ -464,7 +515,7 @@ if (!isMainThread) {
       stdin: { resolveDir: root, contents: [
         "export * from '@/lib/soccerCareerPlayedLeague';",
         "export * from '@/lib/soccerCareerMatchPreparation';",
-        "export { PLAYED_PREMIER_BOOK_V1 } from '@/lib/soccerCareerPlayedLeagueBook';",
+        "export { PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V1 } from '@/lib/soccerCareerPlayedLeagueBook';",
         "export { capturePlayedBook } from '@/lib/soccerCareerPlayedLeagueBookCapture';",
         "export { squadSaveKey } from '@/lib/soccerClubSquad';",
         "export { FALLBACK_CLUBS, ELITE_CLUBS, acceptOffer, advanceProSeason, advanceYouthYear, initCareer } from '@/lib/soccerCareerEngine';",
@@ -473,8 +524,8 @@ if (!isMainThread) {
         "export { clubKeyOf } from '@/data/clubRivalries';",
       ].join('\n') } });
     const bundle = pathToFileURL(outFile).href;
-    const profiles = profileInputs(await import(bundle));
-    console.log('League book profile and seed receipt', { count, opening, offset, workers, futureProfiles: profiles.future.length,
+    const profiles = profileInputs(await import(bundle), values.depth);
+    console.log('League book profile and seed receipt', { count, opening, offset, workers, depth: values.depth, futureProfiles: profiles.future.length,
       clubs: [...new Set(profiles.future.map(profile => profile.input.club))], positions: [...new Set(profiles.future.map(profile => profile.input.player.position))] });
     const results = workers === 1 ? runBatch(await import(bundle), profiles, rows, values.control) : (await Promise.all(
       Array.from({ length: workers }, (_, slot) => new Promise((resolve, reject) => {

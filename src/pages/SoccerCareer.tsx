@@ -80,7 +80,7 @@ import { ShieldKickCard, ShieldKickOffer, ShieldKickReview } from '@/components/
 import { ContinentalFinalCard, ContinentalFinalOffer, ContinentalFinalReview } from '@/components/soccer-career/ContinentalFinalCard';
 import { PlayedLeagueOffer, PlayedLeagueSeason, PlayedLeagueUnavailable } from '@/components/soccer-career/PlayedLeagueSeason';
 import { PLAYED_LEAGUE_PREPARATION } from '@/lib/soccerCareerMatchPreparation';
-import { PLAYED_PREMIER_BOOK_V1 } from '@/lib/soccerCareerPlayedLeagueBook';
+import { PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V1 } from '@/lib/soccerCareerPlayedLeagueBook';
 import type { ContinentalFinalDirection } from '@/lib/soccerCareerContinentalShootout';
 import { acceptCoachPromiseRepair, coachPromiseRepairView, type CoachPromiseRepairView } from '@/lib/soccerCareerProgramme';
 import { readTransferBrief, transferBriefResult } from '@/lib/soccerCareerTransferBrief';
@@ -801,6 +801,7 @@ export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
   if (startYear >= 2025) {
     career.playedLeaguePreparation = PLAYED_LEAGUE_PREPARATION;
     career.playedLeagueBook = PLAYED_PREMIER_BOOK_V1;
+    career.playedLeagueDepth = PLAYED_PREMIER_DEPTH_V1;
   }
   if (startYear < 2009) career.historicalArrivals = { version: 2, players: [] };
   else if (startYear === 2010 || startYear === 2015) career.historicalArrivals = { version: 3, startYear, players: [] };
@@ -3729,6 +3730,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
       {canOfferContinentalFinal(career) && <ContinentalFinalOffer onStart={onPlayContinentalFinal} />}
       {playedLeagueAvailable && !playedLeaguePreferred && <PlayedLeagueOffer league="Premier League" roundCount={38}
         disabled={playedLeagueDisabled} showBook={career.playedLeagueBook === PLAYED_PREMIER_BOOK_V1}
+        showDepth={career.playedLeagueDepth === PLAYED_PREMIER_DEPTH_V1}
         showPreparation={career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION && !career.playedLeagueCareer}
         onStart={onPlayPlayedLeague} />}
       {(career.phase === "playing" || (career.phase !== "retirement_suggestion" && readSoccerFarewell(career))) && <FarewellSeasonCard career={career} onAnnounce={onAnnounceFarewell} />}
