@@ -79,6 +79,7 @@ import { CupFirstSeasonReview } from '@/components/soccer-career/CupFirstRotatio
 import { ShieldKickCard, ShieldKickOffer, ShieldKickReview } from '@/components/soccer-career/ShieldKickCard';
 import { ContinentalFinalCard, ContinentalFinalOffer, ContinentalFinalReview } from '@/components/soccer-career/ContinentalFinalCard';
 import { PlayedLeagueOffer, PlayedLeagueSeason, PlayedLeagueUnavailable } from '@/components/soccer-career/PlayedLeagueSeason';
+import { PLAYED_LEAGUE_PREPARATION } from '@/lib/soccerCareerMatchPreparation';
 import type { ContinentalFinalDirection } from '@/lib/soccerCareerContinentalShootout';
 import { acceptCoachPromiseRepair, coachPromiseRepairView, type CoachPromiseRepairView } from '@/lib/soccerCareerProgramme';
 import { readTransferBrief, transferBriefResult } from '@/lib/soccerCareerTransferBrief';
@@ -796,6 +797,7 @@ export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
   const { playerName, nationality, position, era, stats, overall, startYear, clubs, appearance, potential, physique, attrShape, academyPreview } = draft;
   const career = initCareer(playerName, nationality, position, era, stats, overall, startYear, clubs, appearance, potential, physique, attrShape, academyPreview);
   if (draft.preferPlayedLeague) career.preferPlayedLeague = true;
+  if (startYear >= 2025) career.playedLeaguePreparation = PLAYED_LEAGUE_PREPARATION;
   if (startYear < 2009) career.historicalArrivals = { version: 2, players: [] };
   else if (startYear === 2010 || startYear === 2015) career.historicalArrivals = { version: 3, startYear, players: [] };
   return career;
@@ -1755,6 +1757,8 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
             playedLeague ? <PlayedLeagueSeason view={playedLeague} disabled={saveMoved || saveFailed || !admittedSave}
               onAdvance={() => handlePlayedLeagueAction({ kind: 'round' })}
               onNextDecision={() => handlePlayedLeagueAction({ kind: 'next-decision' })}
+              onPrepare={choice => handlePlayedLeagueAction({ kind: 'prepare', choice })}
+              onPreparationDecision={(id, choice) => handlePlayedLeagueAction({ kind: 'preparation-decision', id, choice })}
               onResolve={(id, choice) => handlePlayedLeagueAction({ kind: 'goal', id, choice })}
               onDefend={(id, choice) => handlePlayedLeagueAction({ kind: 'defense', id, choice })}
               onTiebreak={id => handlePlayedLeagueAction({ kind: 'tiebreak', id })}

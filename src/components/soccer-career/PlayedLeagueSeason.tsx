@@ -1,8 +1,10 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
-import type { PlayedLeagueDefenseChoice, PlayedLeagueGoalChoice, PlayedLeagueView } from '@/lib/soccerCareerPlayedLeague';
+import type { PlayedLeagueDefenseChoice, PlayedLeagueGoalChoice, PlayedLeaguePreparationChoice, PlayedLeagueView } from '@/lib/soccerCareerPlayedLeague';
+import type { PlayerPreparationChoice } from '@/lib/soccerCareerMatchPreparation';
 import { DefendTheBreak, DefenseReport } from './DefendTheBreak';
+import { PreparationChapter, PreparationReceipt } from './PlayedLeaguePreparation';
 
 const aims = ['left', 'centre', 'right'] as const;
 type Aim = typeof aims[number];
@@ -12,12 +14,13 @@ type Moment = NonNullable<PlayedLeagueView['pending']>;
 const screens: Screen[] = ['Matchday', 'Fixtures', 'Table'];
 const control = 'h-auto min-h-11 whitespace-normal px-3 py-2';
 
-function LeagueHelp({ roundCount }: { roundCount: number }) {
+function LeagueHelp({ roundCount, showPreparation = false }: { roundCount: number; showPreparation?: boolean }) {
   return (
     <details className="rounded-lg border border-border px-3 text-sm" data-played-league-help="">
       <summary className="flex min-h-11 cursor-pointer items-center font-semibold">? How to play</summary>
       <div className="space-y-2 pb-3 text-muted-foreground">
         <p>Play {roundCount} simulated matchdays. Each matchday saves every club’s result. Fixtures and Table show what has happened so far. A win earns three points and a draw earns one.</p>
+        {showPreparation && <p data-played-league-preparation-help>In the first three matchdays, train your role while fresh or recover after heavy minutes. The coach picks the squad, and you get a decision if you take the pitch. For example, as a fullback with a teammate covering the ball, track the overlapping runner. The report records your minutes and what the coach takes into the next selection.</p>}
         <p>When you get a late chance, aim and take the shot or let the game play on. For example, if the keeper shades left at 1-1 and you score to win 2-1, your club takes three points from that match.</p>
         <p>In goal or defense, read the carrier and the runner before committing. If your teammate follows the runner, stepping toward the carrier can shut down the shot. A stop keeps that goal off the scoreboard. Let it play takes the simulated result.</p>
       </div>
@@ -37,7 +40,7 @@ export function PlayedLeagueOffer({ league, roundCount, disabled = false, onStar
         <h3 className="font-bold">Play the {league} season</h3>
         <p className="text-muted-foreground">Play one matchday at a time. Your results decide where the club finishes.</p>
       </div>
-      <LeagueHelp roundCount={roundCount} />
+      <LeagueHelp roundCount={roundCount} showPreparation={league === 'Premier League'} />
       <Button type="button" className={control} disabled={disabled} data-played-league-start="" onClick={onStart}>Play the league</Button>
     </section>
   );
@@ -117,6 +120,7 @@ function Fixtures({ view }: { view: PlayedLeagueView }) {
   const round = view.rounds.find(row => row.round === (choice ?? Math.max(view.roundsPlayed, 1)));
   if (!round) return null;
   const played = round.matches.find(match => match.home === view.club || match.away === view.club);
+  const preparation = view.preparation?.receipts.find(receipt => receipt.round === round.round);
   return (
     <div className="space-y-3">
       <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">
@@ -139,7 +143,9 @@ function Fixtures({ view }: { view: PlayedLeagueView }) {
       {played?.appearance !== undefined && <details className="rounded-lg border border-border px-3 text-sm" data-played-league-report="">
         <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Your match report</summary>
         <div className="space-y-2 pb-3">
-          <p>{played.appearance ? `${played.appearance.offAt - played.appearance.onAt} minutes played` : 'You did not make an appearance.'}</p>
+          {preparation
+            ? <PreparationReceipt receipt={preparation} />
+            : <p>{played.appearance ? `${played.appearance.offAt - played.appearance.onAt} minutes played` : 'You did not make an appearance.'}</p>}
           {played.defense && <DefenseReport receipt={played.defense} />}
           {played.goals && played.goals.length > 0 ? <ol className="space-y-1" aria-label="Goals">
             {played.goals.map((goal, index) => <li key={index}>
@@ -206,7 +212,7 @@ function Table({ view }: { view: PlayedLeagueView }) {
   );
 }
 
-export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance, onNextDecision, onResolve, onDefend, onTiebreak, onFinish, onBack }: {
+export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance, onNextDecision, onResolve, onDefend, onPrepare, onPreparationDecision, onTiebreak, onFinish, onBack }: {
   view: PlayedLeagueView;
   disabled: boolean;
   readOnly?: boolean;
@@ -214,6 +220,8 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
   onNextDecision?: () => void;
   onResolve?: (id: string, choice: PlayedLeagueGoalChoice) => void;
   onDefend?: (id: string, choice: PlayedLeagueDefenseChoice) => void;
+  onPrepare?: (choice: PlayerPreparationChoice) => void;
+  onPreparationDecision?: (id: string, choice: PlayedLeaguePreparationChoice) => void;
   onTiebreak?: (id: string) => void;
   onFinish?: () => void;
   onBack?: () => void;
@@ -232,7 +240,16 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
   const defense = view.defensePending;
   const tiebreak = view.tiebreak;
   const receipt = view.receipt;
-  const canPlayToDecision = !readOnly && view.state === 'playing' && Boolean(onNextDecision);
+  const preparation = view.preparation;
+  const activePreparation = !readOnly && preparation?.phase !== 'complete' ? preparation : undefined;
+  const canPlayToDecision = !readOnly && !activePreparation && view.state === 'playing' && Boolean(onNextDecision);
+  const playControls = !readOnly && (!activePreparation || activePreparation.phase === 'ready') && (
+    <div className={`grid w-full gap-2 sm:w-auto ${canPlayToDecision ? 'grid-cols-2' : 'grid-cols-1'}`}>
+      <Button type="button" className={control} disabled={disabled || !onAdvance} data-played-league-advance="" onClick={onAdvance}>Play matchday</Button>
+      {canPlayToDecision && <Button type="button" className={control} variant="outline" disabled={disabled}
+        data-played-league-next-decision="" aria-describedby={nextDecisionDescription} onClick={onNextDecision}>Play to next decision</Button>}
+    </div>
+  );
   useLayoutEffect(() => {
     if (previous.current === null && view.state !== 'goal' && view.state !== 'defense') heading.current?.focus({ preventScroll: true });
     if (previous.current === 'playing' && (view.state === 'tiebreak' || view.state === 'finished')) {
@@ -274,6 +291,7 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
                   <Scoreboard fixture={latest} label={`Full time · Matchday ${latest.round}`} />
                 </div>}
                 {latest?.defense && <div aria-live="polite"><DefenseReport receipt={latest.defense} /></div>}
+                {preparation?.last?.round === view.roundsPlayed && <PreparationReceipt receipt={preparation.last} />}
                 {receipt && <p aria-live="polite" className="text-sm" data-played-league-receipt="">
                   {receipt.outcome === 'goal' ? `You scored on matchday ${receipt.round}.` : receipt.outcome === 'saved' ? `The keeper saved your shot on matchday ${receipt.round}.` : `You let the chance play out on matchday ${receipt.round}.`}
                 </p>}
@@ -289,12 +307,12 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
                       <h3 className="font-bold">Matchday {view.nextOwn.round}</h3>
                       <p className="break-words text-muted-foreground">{view.nextOwn.home === view.club ? `${view.nextOwn.away} (home)` : `${view.nextOwn.home} (away)`}</p>
                     </div>
-                    {!readOnly && <div className={`grid w-full gap-2 sm:w-auto ${canPlayToDecision ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                      <Button type="button" className={control} disabled={disabled || !onAdvance} data-played-league-advance="" onClick={onAdvance}>Play matchday</Button>
-                      {canPlayToDecision && <Button type="button" className={control} variant="outline" disabled={disabled}
-                        data-played-league-next-decision="" aria-describedby={nextDecisionDescription} onClick={onNextDecision}>Play to next decision</Button>}
-                    </div>}
+                    {!activePreparation && playControls}
                   </div>
+                  {activePreparation && <>
+                    <PreparationChapter preparation={activePreparation} disabled={disabled} onPrepare={onPrepare} onDecision={onPreparationDecision} />
+                    {playControls}
+                  </>}
                   {canPlayToDecision && <p id={nextDecisionDescription} className="text-xs text-muted-foreground">Simulates and saves each matchday. Stops for a late chance, a break to defend, a playoff that affects the final table, or the end of the season.</p>}
                 </div>}
                 {view.state === 'finished' && !readOnly && <div className="space-y-2">
@@ -314,7 +332,7 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
           </>
         )}
       </section>
-      <LeagueHelp roundCount={view.totalRounds} />
+      <LeagueHelp roundCount={view.totalRounds} showPreparation={!!preparation} />
     </section>
   );
 }

@@ -8,6 +8,7 @@ import { realLeagueFixtureKeyForStart, realLeagueFixturePairs, realLeagueFixture
 import { clubWorldCup2025TeamCampaign } from '@/lib/soccerClubWorldCup';
 import { INTERCONTINENTAL_CUP_SCHEDULE, INTERCONTINENTAL_CUP_YEAR, intercontinentalCupDate, simIntercontinentalCupMatch, type IntercontinentalCupMatch } from '@/lib/clubIntercontinentalCup';
 import { noteHighestScoring } from '@/lib/clubManagerRecords';
+import { premierLeagueGoalRates } from '@/lib/leagueScoreLaw';
 import { settleGoalReviews, penaltyReviews, awardReviewedPenalties, cmVarCovers, cmVarKindsAsked, cmVarKindsOf, cmVarGoalLift, type CmVarDecision, type CmVarKind, type CmVarAsk } from '@/lib/clubManagerVar';
 /* Round 201: the wilderness reuses the manager job market the retired
    player path already had, so a sacked manager gets real clubs with real
@@ -18313,13 +18314,6 @@ function premierLeagueScoringOf(state: CareerState, leagueId: string): PremierLe
     && state.premierLeagueScoring === PREMIER_LEAGUE_SCORING_2026_V1) return state.premierLeagueScoring;
 }
 
-function premierLeagueGoalRates(sA: number, sB: number, boostA: number, boostB: number, leagueStrengthGap: number): [number, number] {
-  // Raise the effect of the established club rating gap from .055 to .085.
-  // Selected XI, condition, difficulty and other match adjustments retain their weights.
-  const edge = (sA - sB) * 0.055 + leagueStrengthGap * 0.03;
-  return [clamp(1.36 + edge + boostA, 0.12, 4.2), clamp(1.36 - edge + boostB, 0.12, 4.2)];
-}
-
 /* Round 1347 E2: `rand` is the stream the draw reads. Every existing call
    passes nothing and reads Math.random at call time (a default is evaluated
    then, so withSeed's swap in the dailies still holds); the watched
@@ -18397,7 +18391,7 @@ function oppositionShape(oppGoals: number, myGoals: number): { atk: number; def:
  *  simHalf has always used, split out rather than duplicated. */
 function halfLambdas(sA: number, sB: number, boostA: number, boostB: number, leagueStrengthGap?: number): [number, number] {
   if (leagueStrengthGap !== undefined) {
-    const [a, b] = premierLeagueGoalRates(sA, sB, boostA, boostB, leagueStrengthGap);
+    const [a, b] = premierLeagueGoalRates(sA - sB, boostA, boostB, leagueStrengthGap);
     return [a / 2, b / 2];
   }
   return [
@@ -18420,7 +18414,9 @@ function simAiLeagueMatch(state: CareerState, home: string, away: string, scorin
   if (scoring !== PREMIER_LEAGUE_SCORING_2026_V1) return simAiMatch(state, home, away);
   const homeStrength = strengthOf(state, home);
   const awayStrength = strengthOf(state, away);
-  const [homeRate, awayRate] = premierLeagueGoalRates(homeStrength + homeDelta, awayStrength + awayDelta, 0.2, -0.08, homeStrength - awayStrength);
+  const [homeRate, awayRate] = premierLeagueGoalRates(
+    (homeStrength + homeDelta) - (awayStrength + awayDelta), 0.2, -0.08, homeStrength - awayStrength,
+  );
   return [poisson(homeRate), poisson(awayRate)];
 }
 

@@ -22,6 +22,7 @@ import {
   seasonLabel, sourceChip, sourceLine, squadHelp, squadHelpExamples, trustLines,
 } from '@/lib/soccerClubSquadSheet';
 import { FALLBACK_CLUBS, initCareer } from '@/lib/soccerCareerEngine';
+import { PLAYED_LEAGUE_PREPARATION } from '@/lib/soccerCareerMatchPreparation';
 import type { CareerState, SeasonRecord } from '@/lib/soccerCareerEngine';
 import { phoneAppsSwing } from '@/lib/soccerPhone';
 import { allIntlNames } from '@/lib/intlNames';
@@ -246,6 +247,30 @@ function save(club: string, country: string, tier: number, overall: number, last
 }
 
 describe('the living squad', () => {
+  it('shows the checked United players and ages in a new career without replacing old squad data', () => {
+    const legacy = save('Man United', 'England', 1, 80, 2025);
+    const career = { ...legacy, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION } as const;
+    const current = squadView(career)!;
+    const men = [...Object.values(current.eleven).flat(), ...current.bench];
+    expect(current).toMatchObject({ year: 2026, source: 'real', openingSnapshot: '2026-09-03' });
+    expect(men.filter(man => !man.me)).toHaveLength(30);
+    expect(men).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'Karl Darlow', pos: 'GK', age: 35, ovr: 73 }),
+      expect.objectContaining({ name: 'Carlos Baleba', pos: 'CDM', age: 22, ovr: 87 }),
+      expect.objectContaining({ name: 'Bruno Fernandes', pos: 'CAM', age: 31 }),
+      expect.objectContaining({ name: 'Shea Lacey', pos: 'RW', age: 19, ovr: 59 }),
+    ]));
+    expect(men.map(man => man.name)).not.toContain('Chido Obi');
+    expect(men.map(man => man.name)).not.toContain('Altay Bayındır');
+    expect(sourceLine(current)).toContain('Ratings are game estimates.');
+    expect(squadView(legacy)?.source).toBe('invented');
+    const earlier = { club: 'Man United', country: 'England', tier: 1, year: 2025 };
+    expect(squadView(career, earlier)).toEqual(squadView(legacy, earlier));
+    const future = squadView(career, { ...earlier, year: 2027 })!;
+    expect(future).toMatchObject({ source: 'invented', openingSnapshot: '2026-09-03' });
+    expect(future.carried).toBeGreaterThan(0);
+  });
+
   it('has three sources and says which', () => {
     const real = squadView(save('Real Madrid', 'Spain', 1, 84, 2023));
     expect(real?.source).toBe('real');
