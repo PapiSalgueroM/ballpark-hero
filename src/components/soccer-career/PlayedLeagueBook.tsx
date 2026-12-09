@@ -1,11 +1,16 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { parseIsoDate, shortDate } from '@/lib/calDate';
-import type { PlayedBookFixtureView, PlayedBookPlayer, PlayedBookSide, PlayedLeagueBookView } from '@/lib/soccerCareerPlayedLeagueBook';
+import { playedBookRole, type PlayedBookFixtureView, type PlayedBookPlayer, type PlayedBookSide, type PlayedLeagueBookView } from '@/lib/soccerCareerPlayedLeagueBook';
 
 type Identity = PlayedBookPlayer['identity'];
 const identityLabel: Partial<Record<Identity, string>> = { fictional: 'Fictional', unknown: 'Unverified', you: 'You' };
 const goalLabel = { open: 'Goal', pen: 'Penalty', fk: 'Free kick', og: 'Own goal' };
+const callUpReason = {
+  'injury-cover': 'Injury cover', 'recent-load': 'Cover after heavy minutes',
+  'starting-cover': 'First-team cover', 'bench-cover': 'Bench cover',
+};
+const groupLabel = { GK: 'Goalkeepers', DEF: 'Defenders', MID: 'Midfielders', ATT: 'Attackers' };
 
 export function LeagueBookDate({ date }: { date: string }) {
   const day = parseIsoDate(date);
@@ -33,18 +38,31 @@ export function BookDisclosure({ label, marker, children }: { label: string; mar
 
 function TeamSheet({ side, played }: { side: PlayedBookSide; played: boolean }) {
   const appearances = played ? new Map(side.appearances.map(row => [row.player.id, row.offAt - row.onAt])) : undefined;
+  const callUps = new Map(side.callUps?.map(row => [row.player.id, row]));
+  const substitutions = played ? new Map(side.substitutions?.map(row => [row.incoming.id, row])) : undefined;
   const group = (players: readonly PlayedBookPlayer[], label: string, attribute: 'starter' | 'bench') => (
     <section aria-label={label} className="min-w-0 space-y-1">
       <h5 className="text-xs font-semibold text-muted-foreground">{label}</h5>
       {players.length ? <ul className="space-y-1">
         {players.map(player => {
           const minutes = appearances?.get(player.id);
+          const callUp = callUps.get(player.id);
+          const substitution = substitutions?.get(player.id);
           return <li key={player.id} data-played-book-player={player.id} data-played-book-role={attribute}
             data-played-book-minutes={appearances ? minutes ?? 0 : undefined}
             className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-baseline gap-x-2 text-xs sm:text-sm">
             <span className="font-semibold text-muted-foreground">{player.pos}</span>
             <PlayerName player={player} />
             {appearances && <span className="text-xs text-muted-foreground">{minutes === undefined ? 'Unused' : `${minutes} min`}</span>}
+            {callUp && <p className="col-start-2 col-end-4 break-words text-xs text-muted-foreground"
+              data-played-book-callup={callUp.reason} data-played-book-callup-replaces={callUp.replaces?.id}>
+              <span className="font-semibold text-foreground">Academy call-up</span> · {callUpReason[callUp.reason]}
+              {callUp.replaces && <> · Covers for <PlayerName player={callUp.replaces} /></>}
+            </p>}
+            {substitution && <p className="col-start-2 col-end-4 break-words text-xs text-muted-foreground"
+              data-played-book-substitution={substitution.minute} data-played-book-substitution-out={substitution.outgoing.id}>
+              Came on at {substitution.minute}′ for <PlayerName player={substitution.outgoing} />
+            </p>}
           </li>;
         })}
       </ul> : <p className="text-xs text-muted-foreground">No substitutes listed.</p>}
@@ -118,6 +136,26 @@ export function LeagueBookFixture({ book, id, opponent, children, fallback }: {
   }
   if (!fixture?.played) return <>{fallback ?? <p className="text-muted-foreground">This fixture has a score and table record.</p>}</>;
   return <SettledReport fixture={fixture}>{children}</SettledReport>;
+}
+
+export function LeagueBookRole({ book, id, club, position }: {
+  book: PlayedLeagueBookView; id: string; club: string; position: PlayedBookPlayer['pos'];
+}) {
+  const fixture = useMemo(() => book.fixture(id), [book, id]);
+  if (!fixture || fixture.played) return <p className="text-muted-foreground">Your team sheet opens at kickoff.</p>;
+  const side = fixture.home.club === club ? fixture.home : fixture.away;
+  const group = playedBookRole(position);
+  const teammates = [...side.starters.map(player => ({ player, selection: 'Starting XI' })),
+    ...side.bench.map(player => ({ player, selection: 'Bench' }))]
+    .filter(({ player }) => player.identity !== 'you' && playedBookRole(player.pos) === group).slice(0, 3);
+  return <div className="space-y-1" data-played-book-own-role={group}>
+    <h4 className="font-semibold">{groupLabel[group]} picked for this match</h4>
+    {teammates.length ? <ul className="space-y-1">
+      {teammates.map(({ player, selection }) => <li key={player.id} className="flex flex-wrap items-baseline justify-between gap-x-2" data-played-book-role-peer={player.id}>
+        <PlayerName player={player} /><span className="text-xs text-muted-foreground">{selection}</span>
+      </li>)}
+    </ul> : <p className="text-muted-foreground">No other players in your group were picked.</p>}
+  </div>;
 }
 
 export function LeagueBookLeaders({ book }: { book: PlayedLeagueBookView }) {

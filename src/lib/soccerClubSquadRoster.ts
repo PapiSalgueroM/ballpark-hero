@@ -2,8 +2,10 @@ import { CLUB_SQUADS, CLUB_DATA_NAME, CLUB_SQUAD_YEARS } from '@/data/clubSquads
 import { clubKeyOf } from '@/data/clubRivalries';
 import { MAN_UNITED_OPENING_2026 } from '@/data/soccerCareerManUnitedOpening2026';
 import { CHELSEA_OPENING_2026 } from '@/data/soccerCareerChelseaOpening2026';
+import { DEPTH_OPENING_2026 } from '@/data/soccerCareerDepthOpening2026';
+import { keyedRng } from './keyedRng';
 import { SQUAD_SOURCE_RECORD, type OpeningPlayer, type SquadGroup, type SquadMan } from './soccerClubSquadTypes';
-import { genClubSquad } from './soccerClubSquadGen';
+import { genClubSquad, squadCentre, type GenQuery } from './soccerClubSquadGen';
 
 const GROUP_OF: Record<string, SquadGroup> = {
   GK: 'GK',
@@ -87,31 +89,73 @@ const openingUnitedEstimates: Record<string, number> = { 'Karl Darlow': 73, 'Der
 const openingChelseaEstimates: Record<string, number> = {
   'Gabriel Slonina': 64, 'Tayo Subuloye': 58, Denner: 58, 'Mahdi Nicoll-Jazuli': 57, 'Reggie Watson': 57,
 };
+const openingAcademyNames: Record<string, readonly string[]> = {
+  'manchester united': ['William Murdock', 'Shea Lacey'],
+  chelsea: ['Tayo Subuloye', 'Denner', 'Mahdi Nicoll-Jazuli', 'Reggie Watson'],
+};
 
 const openingSquads = new Map<string, SquadMan[]>();
-function openingSquad(key: string): SquadMan[] | undefined {
-  const cached = openingSquads.get(key);
+function openingSquad(key: string, depth: boolean): SquadMan[] | undefined {
+  const cacheKey = depth ? `depth:${key}` : key;
+  const cached = openingSquads.get(cacheKey);
   if (cached) return cached;
-  let rows: readonly OpeningPlayer[];
-  let estimates: Record<string, number>;
+  let rows: readonly (OpeningPlayer & { readonly sourceId?: string; readonly academy?: true })[];
+  let estimates: Record<string, number> = {};
   if (key === 'manchester united') {
     rows = MAN_UNITED_OPENING_2026;
     estimates = openingUnitedEstimates;
   } else if (key === 'chelsea') {
     rows = CHELSEA_OPENING_2026;
     estimates = openingChelseaEstimates;
-  } else return undefined;
-  const men = rows.map(({ name, pos, birthDate, rating }, sourceIndex) => {
+  } else {
+    const peer = depth ? DEPTH_OPENING_2026[key] : undefined;
+    if (!Array.isArray(peer)) return undefined;
+    rows = peer;
+  }
+  const men = rows.map(({ name, pos, birthDate, rating, sourceId, academy }, sourceIndex) => {
+    const tagged = depth && (academy || openingAcademyNames[key]?.includes(name));
     const man: SquadMan = {
       name, pos, group: groupOf(pos),
       age: OPENING_YEAR - Number(birthDate.slice(0, 4)) - Number(birthDate.slice(5) > '08-01'),
       ovr: rating ?? estimates[name],
+      ...(tagged ? { academy: true as const } : {}),
     };
-    Object.defineProperty(man, SQUAD_SOURCE_RECORD, { value: `opening:${OPENING_SNAPSHOT_DATE}:${key}:${sourceIndex}` });
+    Object.defineProperty(man, SQUAD_SOURCE_RECORD, { value: `opening:${OPENING_SNAPSHOT_DATE}:${key}:${sourceId ?? sourceIndex}` });
     return man;
   }).sort((a, b) => b.ovr - a.ovr || a.name.localeCompare(b.name));
-  openingSquads.set(key, men);
+  openingSquads.set(cacheKey, men);
   return men;
+}
+
+const ACADEMY_POSITIONS = ['CB', 'CM', 'ST', 'RB', 'RW', 'CDM', 'LB', 'LW', 'CAM'];
+const SENIOR_COVER_POSITIONS = new Set(['CB', 'CM', 'ST']);
+
+function projectedDepth(men: SquadMan[], query: GenQuery): SquadMan[] {
+  const key = `depth-academy-v1|${query.saveKey}`;
+  const target = 29 + Math.floor(keyedRng(`${key}|${clubKeyOf(query.club)}|size`)() * 3);
+  if (men.length >= target) return men.slice(0, 31);
+  // First-team generation keeps its original slots and name stream.
+  const candidates = genClubSquad({ ...query, saveKey: key, base: null }).filter(player => player.pos !== 'GK')
+    .sort((a, b) => parseInt(a.id!, 10) - parseInt(b.id!, 10));
+  const firstByPosition = ACADEMY_POSITIONS.flatMap(position => candidates.find(player => player.pos === position) ?? []);
+  const occupied = new Set(men.map(player => player.name));
+  const combined = [...men];
+  for (const prospect of [...firstByPosition, ...candidates]) {
+    if (combined.length === target) break;
+    if (occupied.has(prospect.name)) continue;
+    occupied.add(prospect.name);
+    const senior = SENIOR_COVER_POSITIONS.has(prospect.pos);
+    const spread = keyedRng(`${key}|${query.club}|${prospect.id}|age`)();
+    const arrivedAt = senior ? 22 + Math.floor(6 * spread) : 17 + Math.floor(3 * spread);
+    const age = arrivedAt + Math.max(0, Math.min(5, query.year - prospect.since!));
+    const belowFirstTeam = senior ? 7 + Math.floor(2 * spread) : 11 - Math.min(5, age - 17);
+    combined.push({
+      ...prospect, id: `academy:${prospect.id}`, age,
+      ...(age <= 21 ? { academy: true as const } : {}),
+      ovr: Math.max(40, squadCentre(query.tier) - belowFirstTeam),
+    });
+  }
+  return combined.sort((a, b) => b.ovr - a.ovr);
 }
 
 let squadAliases: Map<string, string> | undefined;
@@ -127,21 +171,26 @@ export function squadClubAlias(club: string): string {
 }
 
 export function livingSquad(
-  saveKey: string, at: SquadAt, useOpeningSnapshot: boolean | 'book' = false, beforeOpeningSnapshot = false,
+  saveKey: string, at: SquadAt, useOpeningSnapshot: boolean | 'book' | 'depth' = false, beforeOpeningSnapshot = false,
 ): LivingSquad | null {
   if (!at.club || !Number.isFinite(at.year) || !Number.isFinite(at.tier)) return null;
-  const inBook = useOpeningSnapshot === 'book';
+  const depth = useOpeningSnapshot === 'depth';
+  const inBook = useOpeningSnapshot === 'book' || depth;
   const club = inBook ? squadClubAlias(at.club) : at.club;
   const info = { club: at.club, year: at.year };
   const q = { saveKey, club, country: at.country ?? '', tier: at.tier, year: at.year };
   if (useOpeningSnapshot && at.year >= OPENING_YEAR) {
     const key = inBook ? clubKeyOf(club) : CLUB_DATA_NAME[club] === 'Manchester United' ? 'manchester united' : '';
-    const opening = openingSquad(key);
+    const opening = openingSquad(key, depth);
     if (opening && (at.year > OPENING_YEAR || !beforeOpeningSnapshot)) {
       const snapshot = { ...info, openingSnapshot: OPENING_SNAPSHOT_DATE } as const;
       if (at.year === OPENING_YEAR) return { ...snapshot, source: 'real', men: opening };
-      const base = { men: opening, year: OPENING_YEAR };
-      return { ...snapshot, source: 'invented', men: genClubSquad({ ...q, base }) };
+      const expiredLoans = depth ? DEPTH_OPENING_2026[key]?.filter(row =>
+        row.borrowedThrough && row.borrowedThrough < `${at.year}-08-01`) : undefined;
+      const base = { men: expiredLoans?.length ? opening.filter(man => !expiredLoans.some(row =>
+        man[SQUAD_SOURCE_RECORD] === `opening:${OPENING_SNAPSHOT_DATE}:${key}:${row.sourceId}`)) : opening, year: OPENING_YEAR };
+      const men = genClubSquad({ ...q, base });
+      return { ...snapshot, source: 'invented', men: depth ? projectedDepth(men, q) : men };
     }
     if (inBook && at.year === OPENING_YEAR) {
       const roles = genClubSquad({ ...q, named: false });
@@ -154,7 +203,8 @@ export function livingSquad(
   if (at.year > lastReal) {
     const last = seasonSquad(club, lastReal);
     const base = last ? { men: last, year: lastReal } : null;
-    return { ...info, source: 'invented', men: genClubSquad({ ...q, base }) };
+    const men = genClubSquad({ ...q, base });
+    return { ...info, source: 'invented', men: depth ? projectedDepth(men, q) : men };
   }
   return { ...info, source: 'roles', men: genClubSquad({ ...q, named: false }) };
 }

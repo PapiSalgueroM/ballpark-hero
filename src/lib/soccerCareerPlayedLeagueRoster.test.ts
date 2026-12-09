@@ -80,5 +80,75 @@ describe('played Premier League roster sources', () => {
     const reopened = JSON.parse(stored);
     expect(playedLeagueRoster(reopened.save, reopened.at)).toEqual(roster('Man United', 2029));
     expect(playedLeagueRoster(save, request('', 2029))).toBeNull();
+    expect(playedLeagueRoster(save, { ...request('constructor'), depth: true })).toBeNull();
+  });
+
+  it('offers three more dated, proof-backed rosters only in the depth edition', () => {
+    for (const [club, count, academy, absent] of [
+      ['Arsenal', 26, ['Andre Harriman-Annous', 'Marli Salmon'], ['Tommy Setford', 'Valentín Serrano']],
+      ['Man City', 25, ['Kaden Braithwaite', 'Ryan McAidoo'], ['Jeremy Monga', 'Stephen Mfuni']],
+      ['Liverpool', 30, ['Jayden Danns'], ['Vítězslav Jaroš']],
+    ] as const) {
+      const query = { ...request(club), depth: true };
+      const opened = playedLeagueRoster(save, query)!;
+      const early = playedLeagueRoster(save, { ...query, beforeOpeningSnapshot: true })!;
+      expect(roster(club).source).toBe('roles');
+      expect(opened.source).toBe('verified-opening');
+      expect(opened.openingSnapshot).toBe('2026-09-03');
+      expect(opened.players).toHaveLength(count);
+      expect(opened.players.filter(row => row.academy).map(row => row.name).sort()).toEqual(academy);
+      for (const bad of absent) expect(opened.players.some(row => row.name === bad)).toBe(false);
+      expect(early.players.every(row => row.source === 'roles' && !row.academy)).toBe(true);
+    }
+    expect(playedLeagueRoster(save, { ...request('Manchester City'), depth: true })?.players)
+      .toEqual(playedLeagueRoster(save, { ...request('Man City'), depth: true })?.players);
+    expect(playedLeagueRoster(save, { ...request('Liverpool'), depth: true })?.players.some(player => player.name === 'Ronald Araújo')).toBe(true);
+    expect(playedLeagueRoster(save, { ...request('Liverpool', 2027), depth: true })?.players.some(player => player.name === 'Ronald Araújo')).toBe(false);
+    for (const club of ['Chelsea', 'Man United']) {
+      const same = playedLeagueRoster(save, { ...request(club), depth: true })!;
+      expect(same.players.map(({ id, name, pos, ovr }) => ({ id, name, pos, ovr })))
+        .toEqual(roster(club).players.map(({ id, name, pos, ovr }) => ({ id, name, pos, ovr })));
+    }
+  });
+
+  it('adds a stable, distinctly named academy pool to future simulated squads', () => {
+    for (const club of PREMIER_FIXTURES_2026.clubs) {
+      const query = { ...request(club, 2028), depth: true };
+      const squad = playedLeagueRoster(save, query)!;
+      const reopened = playedLeagueRoster(save, JSON.parse(JSON.stringify(query)))!;
+      expect(squad).toEqual(reopened);
+      expect(squad.players.length).toBeGreaterThanOrEqual(29);
+      expect(squad.players.length).toBeLessThanOrEqual(31);
+      expect(new Set(squad.players.map(row => row.id)).size).toBe(squad.players.length);
+      expect(new Set(squad.players.map(row => row.name)).size).toBe(squad.players.length);
+      expect(squad.players.filter(row => row.pos === 'GK').length).toBeGreaterThanOrEqual(2);
+      const academy = squad.players.filter(row => row.academy);
+      expect(academy.every(row => row.source === 'projected' && row.id.startsWith('academy:'))).toBe(true);
+      const ahead = playedLeagueRoster(save, { ...query, year: 2029 })!;
+      const known = new Map(academy.map(({ id, name }) => [id, name]));
+      for (const row of ahead.players.filter(row => known.has(row.id))) expect(row.name).toBe(known.get(row.id));
+    }
+    const legacy = roster('Hull City', 2028);
+    const deeper = playedLeagueRoster(save, { ...request('Hull City', 2028), depth: true })!;
+    expect(deeper.players.filter(row => !row.id.startsWith('academy:'))).toEqual(legacy.players);
+    expect(deeper.players.some(row => row.id.startsWith('academy:') && !row.academy && row.ovr >= 64)).toBe(true);
+    expect(deeper.players.some(row => row.academy)).toBe(true);
+  });
+
+  it('keeps a graduating academy player on the same name and identity', () => {
+    let graduates = 0;
+    for (const club of PREMIER_FIXTURES_2026.clubs) {
+      for (let year = 2027; year < 2033; year++) {
+        const old = playedLeagueRoster(save, { ...request(club, year), depth: true })!;
+        const now = playedLeagueRoster(save, { ...request(club, year + 1), depth: true })!;
+        for (const previous of old.players.filter(row => row.id.startsWith('academy:') && row.academy)) {
+          const same = now.players.find(row => row.id === previous.id);
+          if (!same) continue;
+          expect(same.name).toBe(previous.name);
+          if (!same.academy) graduates++;
+        }
+      }
+    }
+    expect(graduates).toBeGreaterThan(0);
   });
 });

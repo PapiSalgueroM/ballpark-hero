@@ -176,3 +176,19 @@ it('opens and reloads the dated match book through a signed pro career', () => {
   expect(view.book!.leaders().matches).toBe(10);
   expect(readPendingPlayedLeague(reload(latest))!.book!.fixture(fixture.id)).toEqual(report);
 });
+
+it('pins the expanded squads only for a newly marked career and keeps the same scoring inputs', () => {
+  const edition = 'premier-league-squad-depth-v1' as const;
+  const oldCareer = { ...signed, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION, playedLeagueBook: PLAYED_PREMIER_BOOK_V1 } as const;
+  const earlier = begin(oldCareer);
+  const latest = begin({ ...oldCareer, playedLeagueDepth: edition });
+  const earlierLedger = earlier.value.pendingPlayedLeague!.ledger;
+  const latestLedger = latest.value.pendingPlayedLeague!.ledger;
+  expect(latest.draws).toBe(earlier.draws);
+  expect(latestLedger.edition).toBe(earlierLedger.edition);
+  expect(latestLedger.book?.depth).toBe(edition);
+  expect(earlierLedger.book?.depth).toBeUndefined();
+  expect(latestLedger.book!.rosters.every(row => row.players.length >= 29 && row.players.length <= 31)).toBe(true);
+  const restored = readPendingPlayedLeague(reload(latest.value))!;
+  expect(restored.book?.fixture(restored.nextOwn!.id)?.played).toBe(false);
+});
