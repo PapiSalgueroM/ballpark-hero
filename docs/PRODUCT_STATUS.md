@@ -5,6 +5,7 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 ## Priority 1. Admin intake
 
 - [x] Read all 47 reports created between November 27, 2026 20:43 UTC and December 11, 2026 20:43 UTC from the admin inbox's source table, `question_reports`. The intake contained 39 new, 6 marked fixed, 1 marked not a bug and 1 investigating. Duplicate submissions are retained by reference.
+- [x] Refresh the inbox through December 11, 2026 23:16:43 UTC. The source table contained zero reports after the first cutoff.
 - [ ] Close the investigation and implementation work below. Changes to the reports' live status require verified release evidence.
 
 | Area | Report references | Issue and current disposition |
@@ -49,13 +50,15 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 
 A follow-up review of saved results found that NBA Shared Season could reopen conflicting fixtures, standings and detailed game boxes. The reader now refuses those records before they can be displayed or overwritten. The opening, 1,230-game regular season and playoff saves passed unchanged. [Save integrity proof](../src/lib/nbaSharedSeasonSave.test.ts)
 
-NBA Shared Season checks game-day eligibility before settling the score. The game waits for eight eligible players per club in the regular season or nine in the postseason and records the recovery window. The seeded checks passed for the four-player trade case, regular-season and playoff shortages and the held box score. The built-route check is queued. [Availability audit](audits/NBA-SHARED-AVAILABILITY-2026-12-11.md)
+NBA Shared Season checks game-day eligibility before settling the score. The game waits for eight eligible players per club in the regular season or nine in the postseason and records the recovery window. The seeded checks passed for the four-player trade case, regular-season and playoff shortages and the held box score. Both built routes reopened the same delayed fixture and retained the same save. [Availability audit](audits/NBA-SHARED-AVAILABILITY-2026-12-11.md)
+
+The next save audit reproduced two cross-tab Soccer Career failures. A confirmed restore could overwrite a newer turn after the turn was written. Two file imports into an empty slot could both report success and leave only one career. The fix and two-tab regression are in progress. Club Manager, NRL Team Manager, Rebuild, Wonderkid Factory and Hall of Champions also use the shared save fence and need their own concurrency checks.
 
 ## Priority 2. Master specification
 
 | Phase | Current status | Evidence needed for the remaining work |
 | --- | --- | --- |
-| 0. Audit and stabilize soccer | Partial | [Architecture, both journeys and reuse map](ARCHITECTURE.md), [save ownership, scoped ERD and migration plan](DATA_MODEL.md), and the [gate inventory](TEST_PLAN.md) are recorded. The [existing feature inventory](audits/SOCCER-FOUNDATION-FEATURE-INVENTORY-2026-12-11.md) maps both route journeys and gates. The complete golden-path pass remains open. |
+| 0. Audit and stabilize soccer | Both career journeys verified | [Architecture, journeys and reuse map](ARCHITECTURE.md), [save ownership and migration plan](DATA_MODEL.md), and the [gate inventory](TEST_PLAN.md) are recorded. The [feature inventory](audits/SOCCER-FOUNDATION-FEATURE-INVENTORY-2026-12-11.md) links the continuous browser passes and open save and competition cases. |
 | 1. Universal foundations | Partial | Two live archives now read the same completed-match shape. `saveKeeper.ts`, career adapters and the NBA transaction provide existing write boundaries. Continue with explicit world, clock and command contracts, versioned persisted events and snapshots, shared profile and stats definitions, registry and validation. [Archive contract](ARCHITECTURE.md#first-shared-archive-reader) |
 | 2. First additional sport | Partial | The linked [NBA Shared Season](audits/nba-shared-season-2026-12-04.md) exercises a full season and both roles. Reconcile all vertical-slice rules and checks against §30.4 and §34, including the rule boundary and independent AI team decisions. |
 | 3. Deepen first added sport | Partial | NBA modules exist across linked and classic modes. Needs proof of multi-season progression, existing draft reconciliation, roster legality, injuries, training, transactions, finance, staff, news and balance in one connected world. |
@@ -65,9 +68,9 @@ NBA Shared Season checks game-day eligibility before settling the score. The gam
 
 - [x] Record the Phase 0 soccer feature inventory, schema, compatibility risks and reuse decisions. [Feature and regression inventory](audits/SOCCER-FOUNDATION-FEATURE-INVENTORY-2026-12-11.md)
 - [x] Verify Club Manager from first appointment through 380 league scores and all 20 table rows, 39 displayed results, two signings, exact review reload and the first fixture of season two. The browser reopened a legacy Sevilla slot and returned to the new career without changing its records. [Manager golden path](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48889080736/job/150350582549)
-- [ ] Verify the continuous Soccer Career transfer and second-season path before changing shared simulation writes.
+- [x] Verify the continuous Soccer Career path from the academy through all 38 Bournemouth fixtures, a permanent move to Columbus Crew and a second senior season. Reload retained the exact save bytes and the altered-score control failed at the expected assertion. [Athlete browser proof](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48892697225/job/150363103345)
 - [x] Verify the first read-only match contract against dated and older Soccer saves, a complete NBA season, correct home and away order, and byte retention. [Shared archive tests](../src/test/simulationMatchArchive.test.ts)
-- [ ] Verify the exact shared reader on the built Soccer Career and both NBA Shared Season routes.
+- [x] Verify the exact shared reader on the built Soccer Career and both NBA Shared Season routes. The run passed 46 focused tests, the 82-game NBA season and playoffs at 320 and 1366 pixels, the delayed fixture in both roles, the played Championship and the older career control. [Shared archive build](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48894621922)
 - [ ] Verify simulation advancement, world identity, accepted commands and retry behavior from the existing soccer and NBA save boundaries.
 - [ ] Verify and keep current §31's [architecture](ARCHITECTURE.md), [data model](DATA_MODEL.md), [sport adapters](SPORT_ADAPTERS.md), [simulation rules](SIMULATION_RULES.md), [AI behavior](AI_BEHAVIOR.md), [test plan](TEST_PLAN.md), [decisions](DECISIONS.md) and [changelog](CHANGELOG.md).
 - [ ] Track requirement-level status for §§1 to 29, §§33 to 35 and the acceptance gates. A verified check should link to its code, fixture or recorded result.
