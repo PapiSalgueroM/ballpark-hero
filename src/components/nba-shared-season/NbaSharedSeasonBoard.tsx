@@ -38,6 +38,21 @@ function playerLine(game: NbaSharedGame, playerId: string) {
   return [...game.box.home.men, ...game.box.away.men].find(player => player.id === playerId);
 }
 
+function GameDelay({ game }: { game: NbaSharedGame }) {
+  const delay = game.availabilityDelay;
+  if (!delay) return null;
+  return (
+    <section className="mt-2 space-y-1 text-xs text-muted-foreground" aria-label="Availability delay" data-shared-availability-delay>
+      <p>The league delayed this game by {delay.recoveryRounds} recovery {delay.recoveryRounds === 1 ? 'round' : 'rounds'}.</p>
+      <ul>
+        {delay.clubs.map(({ team, available }) => (
+          <li key={team}>{teamName(team)} had {available} of the {delay.required} eligible players required.</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function BoxScore({ game, athleteId }: { game: NbaSharedGame; athleteId: string }) {
   return (
     <details className="mt-2 text-sm">
@@ -91,6 +106,7 @@ function LatestGame({ game, athleteId }: { game: NbaSharedGame; athleteId: strin
             : 'Your player did not play.'}
         </p>
       </div>
+      <GameDelay game={game} />
       <BoxScore game={game} athleteId={athleteId} />
     </section>
   );
@@ -186,6 +202,7 @@ function Schedule({ world }: { world: NbaSharedSeason }) {
       {selected && (
         <div className="rounded-lg border border-border bg-background px-3 pt-3">
           <p className="font-bold tabular-nums">{score(selected)}</p>
+          <GameDelay game={selected} />
           <BoxScore game={selected} athleteId={world.athleteId} />
         </div>
       )}

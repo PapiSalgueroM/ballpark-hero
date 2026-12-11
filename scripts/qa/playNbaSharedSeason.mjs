@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
+import { build } from 'esbuild';
 import { chromium } from 'playwright';
 
 const origin = 'http://127.0.0.1:4276';
@@ -41,6 +42,105 @@ async function waitForWorld(page, valid) {
 async function checkWidth(page, width) {
   const size = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, viewport: innerWidth }));
   assert(size.page <= size.viewport + 1, 'Horizontal scrolling at ' + width + 'px: ' + size.page);
+}
+
+async function checkAvailabilityDelay() {
+  const bundle = await build({
+    entryPoints: ['src/lib/nbaSharedSeason.ts'], bundle: true, write: false, format: 'esm', platform: 'node',
+  });
+  const { createNbaSharedSeason, advanceNbaSharedSeason } =
+    await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+  const start = createNbaSharedSeason({ name: 'Riley Mercer', position: 'G', team: 'OKC', seed: 1956 });
+  const before = advanceNbaSharedSeason(start, 33);
+  const expected = advanceNbaSharedSeason(before);
+  const delayed = expected.games.at(-2);
+  assert.equal(delayed.round, 34);
+  assert.deepEqual(delayed.availabilityDelay, {
+    recoveryRounds: 1, required: 8, clubs: [{ team: 'OKC', available: 5 }],
+  }, 'The engine fixture crosses the regular-season availability threshold.');
+  const otherGame = expected.games.at(-1);
+  assert.equal(otherGame.round, delayed.round);
+  assert.equal(otherGame.availabilityDelay, undefined, 'The other fixture is an undelayed control.');
+  assert.deepEqual(expected.results.find(result => result.id === delayed.id)?.availabilityDelay, delayed.availabilityDelay);
+
+  const context = await browser.newContext({ viewport: { width: 320, height: 900 }, serviceWorkers: 'block' });
+  const seedUrl = origin + '/__nba-shared-season-fixture';
+  await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  await context.routeWebSocket('**/*', socket => socket.close());
+  await context.route(seedUrl, route => route.fulfill({ contentType: 'text/html', body: '<title>NBA fixture</title>' }));
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.goto(seedUrl);
+    await page.evaluate(value => new Promise((resolve, reject) => {
+      localStorage.setItem('cookie-consent', 'essential');
+      const open = indexedDB.open('dukb-nba-shared-season', 1);
+      open.onerror = () => reject(open.error);
+      open.onupgradeneeded = () => open.result.createObjectStore('worlds');
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction('worlds', 'readwrite');
+        tx.objectStore('worlds').put(value, 'active');
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    }), before);
+    await page.addInitScript(() => {
+      window.sharedWorldWrites = 0;
+      for (const method of ['add', 'put', 'delete', 'clear']) {
+        const original = IDBObjectStore.prototype[method];
+        IDBObjectStore.prototype[method] = function (...args) {
+          if (this.name === 'worlds' && this.transaction.db.name === 'dukb-nba-shared-season') window.sharedWorldWrites++;
+          return original.apply(this, args);
+        };
+      }
+    });
+
+    await page.goto(origin + office + '?season=shared');
+    await page.getByRole('button', { name: 'Play next round' }).click();
+    const committed = await waitForWorld(page, world => world.revision === before.revision + 1);
+    assert.deepEqual(committed, { ...expected, revision: before.revision + 1 });
+    const saved = JSON.stringify(committed);
+    const { away, home } = delayed.box;
+    const score = `${away.team} ${away.pts}, ${home.team} ${home.pts}`;
+    let receiptText;
+
+    async function checkSavedGame(expectedWrites) {
+      await page.getByRole('button', { name: 'Schedule and results' }).click();
+      const games = page.getByLabel('Completed games');
+      await games.selectOption(otherGame.id);
+      assert.equal(await page.locator('[data-shared-availability-delay]').count(), 0, 'The undelayed game has no receipt.');
+      await games.selectOption(delayed.id);
+      const receipt = page.locator('[data-shared-availability-delay]');
+      await receipt.waitFor({ state: 'visible' });
+      await page.getByText(score, { exact: true }).waitFor({ state: 'visible' });
+      const text = await receipt.innerText();
+      assert.match(text, /The league delayed this game by 1 recovery round\./);
+      assert.match(text, /Oklahoma City Thunder had 5 of the 8 eligible players required\./);
+      receiptText ??= text;
+      assert.equal(text, receiptText);
+      assert.equal(JSON.stringify(await readShared(page)), saved, 'Reading the box preserves the exact shared save.');
+      assert.equal(await page.evaluate(() => window.sharedWorldWrites), expectedWrites, 'Reading the box issues no world writes.');
+      await checkWidth(page, 320);
+    }
+
+    await checkSavedGame(1);
+    await page.getByRole('link', { name: 'Player career' }).click();
+    await page.waitForURL(origin + career + '?season=shared');
+    await checkSavedGame(1);
+    await page.reload();
+    await checkSavedGame(0);
+    await page.getByRole('link', { name: 'Front office' }).click();
+    await page.waitForURL(origin + office + '?season=shared');
+    await checkSavedGame(0);
+    await page.reload();
+    await checkSavedGame(0);
+    assert.deepEqual(errors, []);
+    console.log('320px: round ' + delayed.round + ' availability receipt and score agree across both roles and reloads, with no save writes.');
+  } finally {
+    await context.close();
+  }
 }
 
 try {
@@ -177,6 +277,7 @@ try {
       + ', shared boxes and reload, stale write rejected, failed write retried, both legacy saves restored.');
     await context.close();
   }
+  await checkAvailabilityDelay();
 } finally {
   await browser?.close();
   server.kill();

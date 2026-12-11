@@ -1,0 +1,52 @@
+name: Verify NBA shared availability
+on:
+  push:
+    branches: [codex/dukb-nba-availability-verify-dec11]
+permissions:
+  contents: read
+
+concurrency:
+  group: dec11-nba-availability-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SIM_NETWORK: offline
+      ENGINES: chromium
+      VITEST_MAX_FORKS: 1
+      VITEST_MIN_FORKS: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci
+          npm install --prefix "$RUNNER_TEMP/dukb-browser" --no-audit --no-fund playwright@1.64.0
+          ln -s "$RUNNER_TEMP/dukb-browser/node_modules/playwright" node_modules/playwright
+          node node_modules/playwright/cli.js install chromium --with-deps
+          python -m pip install fonttools pillow
+      - name: Type-check and build
+        run: |
+          node_modules/.bin/tsc --noEmit -p tsconfig.app.json
+          npm run build
+      - name: Shared season and legacy save tests
+        run: |
+          npm test -- src/test/nbaSharedAvailability.test.ts src/test/nbaSharedSeason.test.ts src/lib/nbaSharedSeasonSave.test.ts src/test/nbaOldSaveLines.test.ts src/test/nbaCareerColdStart.test.tsx src/test/nbaCreatorDraft.test.tsx src/test/nbaFrontOfficeMarketAccess.test.tsx src/test/usCareerSaveRetry.test.tsx
+      - name: Shared season through both built routes with no external transport
+        run: node --require ./scripts/lib/offlineTransport.cjs scripts/qa/playNbaSharedSeason.mjs
+      - name: Standalone simulation and built-site regression checks
+        env:
+          ONLY: simNbaSeasonStats,simNbaRotation,simNbaRotationReset,simFrontOfficeSchedule,simCareerParity,simAdsense,simBrand,simHeadTags,simHiddenPages,simHubs,simIndexNow,simIndexing,simInternalLinks,simNoRivalNames,simPrerender,simPrerenderBoot,simRetiredRoutes,simSchema,simSitemap,simSnapshotAssets
+        run: node scripts/runAllSims.mjs --browser
