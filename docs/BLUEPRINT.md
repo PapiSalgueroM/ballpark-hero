@@ -283,7 +283,8 @@ Each title is the label a user should see on setup, history and save info. The i
 
 - [x] Settle two automatic places and a seven-match Championship promotion bracket in a modern Soccer Career. Apply reseeding, both semi-final legs, extra time, penalties and next-season membership. Keep the original eight seeds in the season replay and the old format on older saves. [Promotion audit](audits/SOCCER-CAREER-CHAMPIONSHIP-PLAYOFFS-2026-12-09.md)
 - [x] Play the full 46-match 2026/27 season and the player's qualifying play-off matches. The match book holds dated squads, player credit, fitness and leaders. Verified points spread, total goals and draws against three checked seasons. [Played Championship audit](audits/SOCCER-CAREER-PLAYED-CHAMPIONSHIP-2026-12-11.md)
-- [ ] Verify the complete play-off report interface on the exact build. Keep the 39 unresolved squad records and the points cutoff around eighth place tracked in the audit.
+- [x] Verify the complete play-off report interface on the exact build. [Browser and release checks](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48890153944)
+- [ ] Resolve the remaining 39 squad records as reliable evidence becomes available. Continue calibrating the points cutoff around eighth place.
 
 - [ ] Negotiate salary, duration, bonuses, transfer fees, installments and loan clauses. Test accounting, domestic squad eligibility and continental sustainability at their deadlines.
   - [x] Seed published opening terms for 36 permanent players and the distinct loan and parent dates for Ronald Araújo in `club-contracts-2026-v1`. Mark unpublished opening ends, keep wages labeled as estimates, and carry signed deals and expiry decisions through job changes and saves. [Opening contract audit](audits/SOCCER-OPENING-CONTRACTS-2026-12-09.md)
