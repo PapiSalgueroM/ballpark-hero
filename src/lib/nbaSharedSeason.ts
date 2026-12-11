@@ -9,6 +9,7 @@ import {
 } from './nbaFrontOffice';
 import { nbaSetRotationSlot } from './nbaRotation';
 import { nbaBoxScore, nbaCloseSeasonStats, type NbaBox } from './nbaSeasonStats';
+import { indexCompletedMatches } from './simulationMatchArchive';
 
 export const NBA_SHARED_ROUNDS = 41;
 export const NBA_SHARED_GAMES_PER_ROUND = 2;
@@ -152,6 +153,14 @@ function recordGame(world: NbaSharedSeason, game: NbaSharedGame): void {
     ...(availabilityDelay ? { availabilityDelay } : {}),
   });
   if (box.home.team === world.team || box.away.team === world.team) world.games.push(game);
+}
+
+export function nbaSharedCompletedMatches(world: NbaSharedSeason) {
+  return indexCompletedMatches({
+    sport: 'basketball', competition: 'nba', startYear: world.league.season, worldId: world.id,
+  }, world.results.map(({ id, stage, round, home, away, homePoints, awayPoints }) => ({
+    id, stage, round, home, away, homeScore: homePoints, awayScore: awayPoints,
+  })));
 }
 
 export function nbaSharedStandings(world: NbaSharedSeason, conference?: 'East' | 'West'): NbaGmTeam[] {

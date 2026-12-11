@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } fr
 import { Button } from '@/components/ui/button';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import type { PlayedLeagueBookView } from '@/lib/soccerCareerPlayedLeagueBook';
-import type { PlayedLeagueDefenseChoice, PlayedLeagueGoalChoice, PlayedLeaguePreparationChoice, PlayedLeagueView } from '@/lib/soccerCareerPlayedLeague';
+import { playedLeagueCompletedMatches, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice, type PlayedLeaguePreparationChoice, type PlayedLeagueView } from '@/lib/soccerCareerPlayedLeague';
 import type { PlayerPreparationChoice } from '@/lib/soccerCareerMatchPreparation';
 import type { CareerPlayedLeagueView } from '@/lib/soccerCareerEngine';
 import type { PlayedChampionshipChoice, PlayedChampionshipView } from '@/lib/soccerCareerChampionshipPromotion';
@@ -186,6 +186,7 @@ function Fixtures({ view, choice, chooseRound, selected, selectFixture }: {
   const book = view.book;
   const round = view.rounds.find(row => row.round === (choice ?? Math.max(view.roundsPlayed, 1)));
   if (!round) return null;
+  const completed = playedLeagueCompletedMatches(view, round.matches);
   const played = round.matches.find(match => match.home === view.club || match.away === view.club);
   const preparation = view.preparation?.receipts.find(receipt => receipt.round === round.round);
   return (
@@ -200,10 +201,10 @@ function Fixtures({ view, choice, chooseRound, selected, selectFixture }: {
       {book && round.round <= view.roundsPlayed && <p className="text-xs text-muted-foreground">Select a score to open its match report.</p>}
       <ul className="divide-y divide-border rounded-lg border border-border" aria-label={`Matchday ${round.round} fixtures`}>
         {round.matches.map(match => {
-          const complete = match.homeGoals !== null && match.awayGoals !== null;
+          const result = completed.get(match.id);
           const open = selected === match.id;
           const own = match.id === played?.id;
-          const score = complete ? `${match.homeGoals}-${match.awayGoals}` : 'v';
+          const score = result ? `${result.homeScore}-${result.awayScore}` : 'v';
           const cells = <>
             <span className="break-words">{match.home}</span>
             <span className="font-bold tabular-nums">{score}</span>
@@ -211,7 +212,7 @@ function Fixtures({ view, choice, chooseRound, selected, selectFixture }: {
           </>;
           const layout = `grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-2 py-2.5 text-center text-sm ${own ? 'bg-primary/10 font-bold' : ''}`;
           return <li key={match.id} data-played-league-fixture={match.id}>
-            {complete && book ? <>
+            {result && book ? <>
               <button type="button" className={`${layout} min-h-11 hover:bg-muted/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring`}
                 aria-label={`${match.home} ${score} ${match.away} match report`} aria-expanded={open} aria-controls={open ? reportId : undefined}
                 data-played-book-open={match.id} onClick={() => selectFixture(open ? null : match.id)}>{cells}</button>

@@ -31,3 +31,5 @@ The account backup relation is a physical Postgres foreign key. The remaining re
 ## Missing shared entities
 
 The snapshots model familiar concepts but lack one common world ID, athlete identity mapping across modes, a common versioned event ledger, and one cross-sport ownership model. A stats number backed only by an aggregate is separate from a recorded contest line. Converting an old aggregate into invented event rows would make historical records less trustworthy.
+
+The first common read view projects a settled Soccer Career league result or NBA Shared Season score as `MatchCompletedV1`. It is created when a screen reads the save. Fixture identity is scoped to the source save and season. Older Soccer Career league saves have no shared world ID or dated fixture day. NBA supplies its world ID and a round number. A persisted event store will also need a unique event identity, actor, authoritative time and command checkpoint. [Read view](../src/lib/simulationMatchArchive.ts)

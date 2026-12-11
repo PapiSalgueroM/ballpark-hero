@@ -56,7 +56,7 @@ NBA Shared Season checks game-day eligibility before settling the score. The gam
 | Phase | Current status | Evidence needed for the remaining work |
 | --- | --- | --- |
 | 0. Audit and stabilize soccer | Partial | [Architecture, both journeys and reuse map](ARCHITECTURE.md), [save ownership, scoped ERD and migration plan](DATA_MODEL.md), and the [gate inventory](TEST_PLAN.md) are recorded. The [existing feature inventory](audits/SOCCER-FOUNDATION-FEATURE-INVENTORY-2026-12-11.md) maps both route journeys and gates. The complete golden-path pass remains open. |
-| 1. Universal foundations | Partial | `saveKeeper.ts`, sport career adapters, dated soccer formats and NBA Shared Season's transactional storage provide working seams. Formalize world IDs, clock, event and snapshot ownership, statistics, registry, validation and an adapter contract around two real callers. Demonstrate existing soccer compatibility. |
+| 1. Universal foundations | Partial | Two live archives now read the same completed-match shape. `saveKeeper.ts`, career adapters and the NBA transaction provide existing write boundaries. Continue with explicit world, clock and command contracts, versioned persisted events and snapshots, shared profile and stats definitions, registry and validation. [Archive contract](ARCHITECTURE.md#first-shared-archive-reader) |
 | 2. First additional sport | Partial | The linked [NBA Shared Season](audits/nba-shared-season-2026-12-04.md) exercises a full season and both roles. Reconcile all vertical-slice rules and checks against §30.4 and §34, including the rule boundary and independent AI team decisions. |
 | 3. Deepen first added sport | Partial | NBA modules exist across linked and classic modes. Needs proof of multi-season progression, existing draft reconciliation, roster legality, injuries, training, transactions, finance, staff, news and balance in one connected world. |
 | 4. Remaining adapters | Partial | Existing NFL, college football, MLB and NHL modes supply working features. Map rules, persistence, AI and full-season evidence per sport. |
@@ -65,7 +65,10 @@ NBA Shared Season checks game-day eligibility before settling the score. The gam
 
 - [x] Record the Phase 0 soccer feature inventory, schema, compatibility risks and reuse decisions. [Feature and regression inventory](audits/SOCCER-FOUNDATION-FEATURE-INVENTORY-2026-12-11.md)
 - [x] Verify Club Manager from first appointment through 380 league scores and all 20 table rows, 39 displayed results, two signings, exact review reload and the first fixture of season two. The browser reopened a legacy Sevilla slot and returned to the new career without changing its records. [Manager golden path](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48889080736/job/150350582549)
-- [ ] Finish the continuous Soccer Career transfer and second-season path before changing shared foundations.
+- [ ] Verify the continuous Soccer Career transfer and second-season path before changing shared simulation writes.
+- [x] Verify the first read-only match contract against dated and older Soccer saves, a complete NBA season, correct home and away order, and byte retention. [Shared archive tests](../src/test/simulationMatchArchive.test.ts)
+- [ ] Verify the exact shared reader on the built Soccer Career and both NBA Shared Season routes.
+- [ ] Verify simulation advancement, world identity, accepted commands and retry behavior from the existing soccer and NBA save boundaries.
 - [ ] Verify and keep current §31's [architecture](ARCHITECTURE.md), [data model](DATA_MODEL.md), [sport adapters](SPORT_ADAPTERS.md), [simulation rules](SIMULATION_RULES.md), [AI behavior](AI_BEHAVIOR.md), [test plan](TEST_PLAN.md), [decisions](DECISIONS.md) and [changelog](CHANGELOG.md).
 - [ ] Track requirement-level status for §§1 to 29, §§33 to 35 and the acceptance gates. A verified check should link to its code, fixture or recorded result.
 

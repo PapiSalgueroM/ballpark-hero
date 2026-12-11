@@ -45,6 +45,10 @@ sequenceDiagram
 
 This sequence is common to the existing routes. Their validation and transaction guarantees differ, as detailed in the [data model](DATA_MODEL.md). The soccer modes share some presentation and statistics utilities but own their competitions separately. The NBA Shared Season currently demonstrates a single league result across two perspectives.
 
+### First shared archive reader
+
+The Soccer Career played league fixture list and both NBA Shared Season seats display saved scores through `MatchCompletedV1`. The original engines own settlement and the details behind each report. Their adapters supply edition, fixture ID, stage, round, teams and score. The NBA adapter carries its saved world ID. The Soccer adapter carries the simulated fixture day when its calendar provides one. Shared validation refuses duplicate fixture IDs and incomplete scores. [Reader](../src/lib/simulationMatchArchive.ts) · [Verification](../src/test/simulationMatchArchive.test.ts)
+
 ## Reuse decisions
 
 | Classification | Existing component | Boundary to preserve |

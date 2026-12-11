@@ -4,6 +4,8 @@ Club Manager now plays third-place matches in supported national tournaments and
 
 NBA Shared Season models a recovery delay when a club is short of eight eligible players in a regular-season game or nine in the playoffs. The scoreboard and box archive share the saved delay. Fifty-one focused tests and the application type check passed. Built-route checks are queued for both tournament and basketball changes. [NBA availability](audits/NBA-SHARED-AVAILABILITY-2026-12-11.md)
 
+The first shared archive reader uses the settled Soccer Career and NBA score records. The focused checks reconciled a dated match book, older soccer results and a complete NBA season. A reversed score control caught a home and away mismatch. The refreshed Club Manager scorer suite passed 25 cases, including the 189-game modern Champions League format, a legacy knockout save and a seeded final with an own goal. The miscredit control failed at the own-goal assertion. [Shared archive](ARCHITECTURE.md#first-shared-archive-reader) · [Scorer verification](../src/lib/clubManagerChampionsScorersIntegration.test.ts)
+
 ### December 11, 2026. Played Championship in Soccer Career
 
 A new eligible 2026/27 Championship career can play 46 matchdays and make choices in its own promotion play-off matches. The season uses 552 verified opponent and venue pairings with simulated dates. Match reports follow the dated registration, with 533 corroborated senior identities across all 24 clubs. The resulting table, bracket, career statistics and promoted clubs remain tied to the saved outcomes. When a player suffers a severe injury, the game finishes the league calendar and archives it before the existing rehab decision. [Championship audit](audits/SOCCER-CAREER-PLAYED-CHAMPIONSHIP-2026-12-11.md)

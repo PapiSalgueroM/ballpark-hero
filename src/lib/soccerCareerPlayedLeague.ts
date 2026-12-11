@@ -7,6 +7,7 @@ import { goalLambda, LAW, poissonDraw, premierLeagueGoalRates } from './leagueSc
 import { playedPremierCalendar } from './soccerCareerPlayedLeagueCalendar';
 import { PLAYED_CHAMPIONSHIP_BOOK_V1, PLAYED_PREMIER_BOOK_V1, validBookManifest, type PlayedBookManifest, type PlayedLeagueBookView } from './soccerCareerPlayedLeagueBook';
 import { readPlayedBookProjection } from './soccerCareerPlayedLeagueBookView';
+import { indexCompletedMatches } from './simulationMatchArchive';
 import { playedPremierMatchClock } from './soccerCareerPremierMatchClock';
 import { premierClubEstimates, premierMatchRates, validPremierStrength, type PremierClubEstimate, type PremierStrength } from './soccerCareerPremierStrength';
 import {
@@ -1057,6 +1058,14 @@ function projectMatchBook(league: PlayedLeague, rounds: PlayedLeagueView['rounds
   return readPlayedBookProjection(league, rounds, (round, index) => (
     drawMatchClock(league, calendar[(round - 1) * roundWidth + index], round, index).goals
   ));
+}
+
+export function playedLeagueCompletedMatches(view: Pick<PlayedLeagueView, 'league' | 'year'>, matches: readonly PlayedLeagueFixture[]) {
+  return indexCompletedMatches({
+    sport: 'soccer', competition: view.league === 'Championship' ? 'championship' : 'premier-league', startYear: view.year,
+  }, matches.map(({ id, round, date, home, away, homeGoals, awayGoals }) => ({
+    id, stage: 'regular', round, home, away, homeScore: homeGoals, awayScore: awayGoals, ...(date ? { date } : {}),
+  })));
 }
 
 function leagueStats(league: PlayedLeague): PlayedLeagueStats {
