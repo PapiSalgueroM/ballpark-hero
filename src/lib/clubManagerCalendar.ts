@@ -1236,6 +1236,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
     ...(career.historicalDebuts ? { historicalDebuts: plainCopy(career.historicalDebuts) } : {}),
     ...(career.nationCampaign ? { nationCampaign: career.nationCampaign } : {}),
     ...(career.clubWorldCup2025 ? { clubWorldCup2025: career.clubWorldCup2025 } : {}),
+    ...(career.intercontinentalCup2024 ? { intercontinentalCup2024: [...career.intercontinentalCup2024] } : {}),
     ...(career.intercontinentalCup2025 ? { intercontinentalCup2025: career.intercontinentalCup2025 } : {}),
     ...(career.annualIntercontinental ? { annualIntercontinental: plainCopy(career.annualIntercontinental) } : {}),
     startOptions: career.startOptions,

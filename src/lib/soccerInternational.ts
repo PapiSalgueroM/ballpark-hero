@@ -997,6 +997,7 @@ export function simulateTournament(
   managerFixtures?: ManagerSummerMatch[],
   managerTempo = 0,
   replay?: ManagerFinalsReplay,
+  includePlacement = !managerFixtures,
 ): IntlTournament {
   const qualified = qualifying.qualified;
   const inSquad = qualified && !!squad?.called;
@@ -1121,17 +1122,27 @@ export function simulateTournament(
 
   // Settle the placement match separately from the title bracket.
   let thirdPlace: IntlTournament['thirdPlace'];
-  const placementCompetition = placementCompetitionFor(fmt, year);
-  if (placementCompetition && !managerFixtures) {
+  const placementCompetition = includePlacement ? placementCompetitionFor(fmt, year) : null;
+  if (placementCompetition) {
     const [home, away] = bracket.filter(tie => tie.round === 'SF')
       .map(tie => tie.winner === tie.home ? tie.away : tie.home);
     if (home && away) {
-      const random = keyedRng(`${placementCompetition}-third-place|${year}|${home}|${away}`);
-      const result = simMatch(strength[home], strength[away], true, home === nation ? lift : 0, away === nation ? lift : 0, random);
+      const round = 'Third-place match';
       const mine = home === nation || away === nation;
+      const fixture = mine && managerFixtures ? replay?.played[managerFixtures.length] : undefined;
+      const played = savedFinalsResult(fixture, round, home, away, true);
+      const random = keyedRng(`${placementCompetition}-third-place|${year}|${home}|${away}`);
+      const tempo = mine ? managerTempo : 0;
+      const result = played ?? simMatch(strength[home], strength[away], true,
+        (home === nation ? lift : 0) + tempo, (away === nation ? lift : 0) + tempo, random);
+      const winner = result.aWins ? home : away;
       thirdPlace = { home, away, homeGoals: result.a, awayGoals: result.b,
-        pens: result.pens, winner: result.aWins ? home : away, mine };
-      if (mine) recordPlayerMatch('Third-place match', home, away, result, random);
+        pens: result.pens, winner, mine };
+      if (managerFixtures && mine) {
+        managerFixtures.push(played && fixture ? fixture : { round, home, away,
+          homeGoals: result.a, awayGoals: result.b, pens: result.pens, winner });
+      }
+      if (mine) recordPlayerMatch(round, home, away, result, random);
     }
   }
 
@@ -1227,6 +1238,7 @@ export function runManagerSummer(
   nation: string, year: number, lift: number, mentality: NationalMentality = 'balanced', xiAdjustment = 0,
   playedQualifying?: QualifyingCampaign,
   finalsReplay?: ManagerFinalsReplay,
+  includePlacement = false,
 ): (IntlTournament & { managerFixtures: ManagerSummerMatch[] }) | null {
   const fmt = tournamentForYear(nation, managerFormatYear(year));
   if (!fmt) return null;
@@ -1240,7 +1252,7 @@ export function runManagerSummer(
     const tempo = NATIONAL_TEMPO[mentality] ?? 0;
     const qualifying = playedQualifying ?? runQualifying(nation, fmt, null, tempo);
     const managerFixtures: ManagerSummerMatch[] = [];
-    return { ...simulateTournament(nation, fmt, year, qualifying, null, null, managerFixtures, tempo, finalsReplay), managerFixtures };
+    return { ...simulateTournament(nation, fmt, year, qualifying, null, null, managerFixtures, tempo, finalsReplay, includePlacement), managerFixtures };
   } finally {
     restore();
   }

@@ -8,6 +8,19 @@ import type { CalDate } from '@/lib/calDate';
 // https://assets1.afa.com.ar/Banners/Boletin-Comite-Ejecutivo-6729-%2817-07-2025%29.pdf
 export const INTERCONTINENTAL_CUP_YEAR = 2025;
 export const ANNUAL_INTERCONTINENTAL_EDITION = 'intercontinental-cup-2026-v1';
+export type IntercontinentalCupYear = 2024 | 2025 | 2026;
+
+// Verified participants, venues and dates. The five results are simulated.
+// https://inside.fifa.com/official-documents/annual-report/2024/2024-at-a-glance/fifa-intercontinental-cup-2024
+// https://www.rsssf.org/tablesf/fifa-icc2024.html
+const INTERCONTINENTAL_CUP_2024 = [
+  { stage: 'African-Asian-Pacific play-off', month: 9, day: 22, venue: 'Al Ain', host: true, home: 'Al Ain', away: 'Auckland City' },
+  { stage: 'African-Asian-Pacific Cup', month: 10, day: 29, venue: 'Cairo', host: true, home: 'Al Ahly', away: 0 },
+  { stage: 'Derby of the Americas', month: 12, day: 11, venue: 'Doha', host: false, home: 'Botafogo', away: 'Pachuca' },
+  { stage: 'Challenger Cup', month: 12, day: 14, venue: 'Doha', host: false, home: 2, away: 1 },
+  { stage: 'Final', month: 12, day: 18, venue: 'Lusail', host: false, home: 'Real Madrid', away: 3 },
+] as const;
+
 export const INTERCONTINENTAL_CUP_SCHEDULE = [
   { stage: 'African-Asian-Pacific play-off', month: 9, day: 14, venue: 'Cairo', host: true, home: 'Pyramids', away: 'Auckland City' },
   { stage: 'African-Asian-Pacific Cup', month: 9, day: 23, venue: 'Jeddah', host: true, home: 'Al Ahli', away: 0 },
@@ -26,7 +39,8 @@ const INTERCONTINENTAL_CUP_2026 = [
   { stage: 'Final', month: 12, day: 16, venue: 'Al Rayyan', host: false, home: 'PSG', away: 3 },
 ] as const;
 
-export function intercontinentalCupSchedule(year: 2025 | 2026) {
+export function intercontinentalCupSchedule(year: IntercontinentalCupYear) {
+  if (year === 2024) return INTERCONTINENTAL_CUP_2024;
   return year === 2026 ? INTERCONTINENTAL_CUP_2026 : INTERCONTINENTAL_CUP_SCHEDULE;
 }
 
@@ -45,12 +59,12 @@ export interface IntercontinentalCupMatch {
   decidedBy: 'full time' | 'extra time' | 'penalties';
 }
 
-export function intercontinentalCupDate(fixture: { month: number; day: number }, year: 2025 | 2026 = 2025): CalDate {
+export function intercontinentalCupDate(fixture: { month: number; day: number }, year: IntercontinentalCupYear = 2025): CalDate {
   return { y: year, m: fixture.month, d: fixture.day };
 }
 
 export function simIntercontinentalCupMatch(
-  played: readonly IntercontinentalCupMatch[], seed: string, tierOf: (club: string) => number, year: 2025 | 2026 = 2025,
+  played: readonly IntercontinentalCupMatch[], seed: string, tierOf: (club: string) => number, year: IntercontinentalCupYear = 2025,
 ): IntercontinentalCupMatch {
   const { home: homeSlot, away: awaySlot, host } = intercontinentalCupSchedule(year)[played.length];
   const home = typeof homeSlot === 'string' ? homeSlot : played[homeSlot].winner;

@@ -86,6 +86,7 @@ export type HubTab = 'overview' | 'squad' | 'tactics' | 'table' | 'transfers';
 
 const CAREER_RULES = {
   historicalDebuts: 'historical-debuts-v1',
+  historicalIntercontinental: true,
   intercontinentalEdition: 'intercontinental-cup-2026-v1',
   championshipPlayoffs: true, bundesligaPlayoff: true, frenchPlayoffs: true, inSeasonRatings: true, worldRatingTiming: true,
   opening2026Loans: true, opening2026Transfers: true, premierLeagueScoring: PREMIER_LEAGUE_SCORING_2026_V1,
