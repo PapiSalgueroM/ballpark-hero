@@ -2,6 +2,10 @@
 
 The [project state](PROJECT-STATE.md) records released rounds and qualification evidence. This file lists changes tied to the Word master specification. The working checklist includes individual reports, scoped verification and open work. A change listed here can still be awaiting release. [Master specification progress](PRODUCT_STATUS.md)
 
+## December 11, 2026 played Championship
+
+The 2026/27 Championship has 46 playable rounds with 552 verified pairings and 533 corroborated senior registrations. The saved table seeds the promotion bracket, and the match book carries availability and timed goals through the play-offs. A seeded Wolves playthrough reached the 2027 Premier League after a sixth-place finish. Old Championship saves retain their previous fast-season flow. [Evidence and assumptions](audits/SOCCER-CAREER-PLAYED-CHAMPIONSHIP-2026-12-11.md)
+
 ## December 11, 2026 admin follow-up
 
 - Soccer Career adds a salary review for underpaid regular starters, gives sustained form more weight in European scoring, includes source-verified dated contenders in the 2021 and 2022 awards, and records third-place fixtures in the World Cup and supported continental editions. Creator setup survives a reload while recovering a failed engine download. Saved replay buttons remain reachable while a kept-aside save notice is present.
