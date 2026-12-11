@@ -1,0 +1,59 @@
+name: Verify played Championship draft
+on:
+  push:
+    branches: [codex/dukb-championship-verify-dec11]
+permissions:
+  contents: read
+concurrency:
+  group: dec11-championship-verify
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    env:
+      SIM_NETWORK: offline
+      TZ: UTC
+      PLAYWRIGHT_BROWSERS_PATH: /home/runner/.cache/ms-playwright
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Locked setup
+        run: |
+          set -euo pipefail
+          npm ci
+          python -m pip install fonttools Pillow
+          npm install --prefix "$RUNNER_TEMP/dukb-browser" --no-audit --no-fund playwright@1.64.0
+          ln -s "$RUNNER_TEMP/dukb-browser/node_modules/playwright" node_modules/playwright
+          node node_modules/playwright/cli.js install chromium --with-deps
+      - name: Verify app types and build
+        run: |
+          set -euo pipefail
+          node_modules/.bin/tsc --noEmit -p tsconfig.app.json
+          npm run build
+      - name: Verify focused season regressions
+        run: |
+          set -euo pipefail
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node node_modules/vitest/vitest.mjs run --maxWorkers=1 src/test/soccerCareerPlayedChampionship.test.ts src/test/soccerCareerPlayedChampionshipLedger.test.ts src/test/soccerCareerChampionshipInjuries.test.ts src/test/playedChampionshipRound.test.ts src/test/soccerCareerLeagueWorld.test.ts src/test/soccerCareerPremierStrength.test.ts src/test/soccerCareerContinentalFinal.test.ts src/test/soccerCareerPlayedLeague.test.ts src/test/soccerCareerMatchPreparation.test.ts src/lib/soccerCareerPlayedLeagueBook.test.ts src/lib/soccerCareerPlayedLeagueBookView.test.ts
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simChampionshipSeniorSquads.mjs
+          NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node scripts/simCareerPlayedChampionship.mjs
+      - name: Verify two layouts and legacy save behavior
+        run: |
+          set -euo pipefail
+          node scripts/playSoccerCareerChampionship.mjs
+          WIDTH=1280 HEIGHT=900 node scripts/playSoccerCareerChampionship.mjs
+          CHAMPIONSHIP_CONTROL=legacy node scripts/playSoccerCareerChampionship.mjs
+      - name: Confirm site output fences
+        run: |
+          set -euo pipefail
+          for check in simAdsense simBrand simHeadTags simHiddenPages simHubs simIndexNow simIndexing simInternalLinks simNoRivalNames simPrerender simPrerenderBoot simRetiredRoutes simSchema simSitemap simSnapshotAssets; do
+            NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs" node "scripts/$check.mjs"
+          done
