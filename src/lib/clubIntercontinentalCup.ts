@@ -12,7 +12,7 @@ export type IntercontinentalCupYear = 2024 | 2025 | 2026;
 
 // Verified participants, venues and dates. The five results are simulated.
 // https://inside.fifa.com/official-documents/annual-report/2024/2024-at-a-glance/fifa-intercontinental-cup-2024
-// https://www.rsssf.org/tablesf/fifa-icc2024.html
+// The independent match archive is linked in docs/audits/CLUB-MANAGER-2024-INTERCONTINENTAL-2026-12-11.md.
 const INTERCONTINENTAL_CUP_2024 = [
   { stage: 'African-Asian-Pacific play-off', month: 9, day: 22, venue: 'Al Ain', host: true, home: 'Al Ain', away: 'Auckland City' },
   { stage: 'African-Asian-Pacific Cup', month: 10, day: 29, venue: 'Cairo', host: true, home: 'Al Ahly', away: 0 },
