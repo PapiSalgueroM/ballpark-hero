@@ -1,0 +1,59 @@
+name: Verify existing soccer golden paths
+on:
+  push:
+    branches: [codex/dukb-soccer-foundation-verify-dec11]
+permissions:
+  contents: read
+concurrency:
+  group: dec11-foundation-verify
+  cancel-in-progress: true
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        path: [athlete, manager]
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    env:
+      SIM_NETWORK: offline
+      TZ: UTC
+      PLAYWRIGHT_BROWSERS_PATH: /home/runner/.cache/ms-playwright
+      GOLDEN_PATH: ${{ matrix.path }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Locked browser build
+        run: |
+          set -euo pipefail
+          npm ci
+          npm install --prefix "$RUNNER_TEMP/dukb-browser" --no-audit --no-fund playwright@1.64.0
+          ln -s "$RUNNER_TEMP/dukb-browser/node_modules/playwright" node_modules/playwright
+          node node_modules/playwright/cli.js install chromium --with-deps
+          npm run build
+      - name: Verify continuous soccer athlete path and score control
+        if: matrix.path == 'athlete'
+        run: |
+          set -euo pipefail
+          node scripts/playSoccerCareerGoldenPath.mjs
+          set +e
+          SOCCER_GOLDEN_CONTROL=wrong-report node scripts/playSoccerCareerGoldenPath.mjs > "$RUNNER_TEMP/soccer-golden-control.log" 2>&1
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/soccer-golden-control.log"
+          test "$status" = 1
+          grep -q 'Archived report score disagrees with the fixture list' "$RUNNER_TEMP/soccer-golden-control.log"
+      - name: Verify continuous Club Manager season and legacy slot
+        if: matrix.path == 'manager'
+        run: |
+          set -euo pipefail
+          node scripts/lib/hostLikeServer.mjs dist 4173 > "$RUNNER_TEMP/soccer-golden-host.log" 2>&1 &
+          host=$!
+          trap 'kill "$host" 2>/dev/null || true' EXIT
+          curl --retry 20 --retry-connrefused --silent --fail http://127.0.0.1:4173/ --output /dev/null
+          CM_GOLDEN_PATH=1 SWEEP_BASE=http://127.0.0.1:4173 node scripts/playClubManager.mjs
