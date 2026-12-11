@@ -62,7 +62,8 @@ A follow-up review of saved results found that NBA Shared Season could reopen co
 | 6. League and commissioner tools | Designed and partial | Existing custom clubs and era starts provide precedents. Commissioner authority, custom leagues, expansion and optional shared worlds remain open. |
 
 - [x] Record the Phase 0 soccer feature inventory, schema, compatibility risks and reuse decisions. [Feature and regression inventory](audits/SOCCER-FOUNDATION-FEATURE-INVENTORY-2026-12-11.md)
-- [ ] Finish the continuous Soccer Career transfer and second-season path and Club Manager's complete season reconciliation and rollover before changing shared foundations.
+- [x] Verify Club Manager from first appointment through 380 league scores and all 20 table rows, 39 displayed results, two signings, exact review reload and the first fixture of season two. The browser reopened a legacy Sevilla slot and returned to the new career without changing its records. [Manager golden path](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48889080736/job/150350582549)
+- [ ] Finish the continuous Soccer Career transfer and second-season path before changing shared foundations.
 - [ ] Verify and keep current §31's [architecture](ARCHITECTURE.md), [data model](DATA_MODEL.md), [sport adapters](SPORT_ADAPTERS.md), [simulation rules](SIMULATION_RULES.md), [AI behavior](AI_BEHAVIOR.md), [test plan](TEST_PLAN.md), [decisions](DECISIONS.md) and [changelog](CHANGELOG.md).
 - [ ] Track requirement-level status for §§1 to 29, §§33 to 35 and the acceptance gates. A verified check should link to its code, fixture or recorded result.
 
