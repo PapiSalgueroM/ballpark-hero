@@ -1,12 +1,12 @@
-import { CONTINUE_SAVES, SOCCER_CAREER_SAVE, continueSaveEntries, type ContinueSave, type SavePath } from '@/data/continueSaves';
+import { CONTINUE_SAVES, continueSaveEntries, type ContinueSave, type SavePath } from '@/data/continueSaves';
 import {
   BACKUPS_KEPT, BROKEN_SAVE_MARK, backupKeysOf, browserStorage, copyAside, dismissBackup, routeSaveEntry, slotMarks, type ListableStorage,
 } from '@/lib/brokenSaveRecovery';
 import { getStorageTrouble, settlePendingSaves } from '@/lib/safeStorage';
-import { SAVE_KEY as CLUB_MANAGER_SAVE_KEY, readableClubManagerSave } from '@/lib/clubManagerSaveKeys';
+import { SAVE_KEY as CLUB_MANAGER_SAVE_KEY, SLOT_COUNT, SLOTS_INDEX_KEY, readClubManagerResumeSlot, readableClubManagerSave } from '@/lib/clubManagerSaveKeys';
 import { restoreParkedCareer } from '@/lib/clubManagerParkedSave';
 import { createSaveFence } from '@/lib/saveFence';
-import { hasSoccerCareerSaveLock, withSoccerCareerSaveLock } from '@/lib/soccerCareerSaveLock';
+import { careerSaveLockName, hasCareerSaveLock, withCareerSaveLock } from '@/lib/careerSaveLock';
 import type { CareerState } from '@/lib/clubManager';
 
 /**
@@ -187,7 +187,7 @@ function heldAside(entry: ContinueSave, storage: ListableStorage, text: string):
   return false;
 }
 
-interface Staged { v: 1; path: string; backupKey: string; at: number; len: number; sum: number }
+interface Staged { v: 1; path: string; backupKey: string; at: number; len: number; sum: number; slot?: number }
 interface StagedRestore { rec: Staged; entry: ContinueSave; raw: string }
 
 function forget(storage: ListableStorage, expected?: string): boolean {
@@ -211,9 +211,11 @@ function readStaged(storage: ListableStorage): StagedRestore | 'none' | 'junk' {
   if (o.v !== 1 || typeof o.path !== 'string' || typeof o.backupKey !== 'string' || !whole(o.at) || !whole(o.len) || !whole(o.sum)) return 'junk';
   const entry = routeSaveEntry(o.path);
   if (!entry || entry.path !== o.path) return 'junk';
+  const slot = typeof o.slot === 'number' ? o.slot : undefined;
+  if (o.slot !== undefined && (entry.saveKey !== CLUB_MANAGER_SAVE_KEY || slot === undefined || !whole(slot) || slot < 1 || slot > SLOT_COUNT)) return 'junk';
   if (o.backupKey === PENDING_COPY_KEY && entry.path.includes('?')) return 'junk';
   if (o.backupKey !== PENDING_COPY_KEY && !o.backupKey.startsWith(`${entry.saveKey}${BROKEN_SAVE_MARK}`)) return 'junk';
-  return { rec: { v: 1, path: o.path, backupKey: o.backupKey, at: o.at, len: o.len, sum: o.sum }, entry, raw };
+  return { rec: { v: 1, path: o.path, backupKey: o.backupKey, at: o.at, len: o.len, sum: o.sum, slot }, entry, raw };
 }
 
 /**
@@ -224,9 +226,19 @@ export function stageRestore(entry: ContinueSave, backupKey: string, storage: Li
   if (!storage) return { ok: false, why: 'blocked' };
   if (!backupKey.startsWith(`${entry.saveKey}${BROKEN_SAVE_MARK}`)) return { ok: false, why: 'gone' };
   let raw: string | null;
-  try { raw = storage.getItem(backupKey); } catch { return { ok: false, why: 'blocked' }; }
+  let slot: number | undefined;
+  try {
+    raw = storage.getItem(backupKey);
+    if (entry.saveKey === CLUB_MANAGER_SAVE_KEY) {
+      const active = readClubManagerResumeSlot(storage.getItem(SLOTS_INDEX_KEY));
+      const [, marks] = slotMarks(entry, storage);
+      const markedSlot = marks[backupKey];
+      if (active === null || (markedSlot !== undefined && markedSlot !== active)) return { ok: false, why: 'moved' };
+      slot = active;
+    }
+  } catch { return { ok: false, why: 'blocked' }; }
   if (raw === null) return { ok: false, why: 'gone' };
-  const rec: Staged = { v: 1, path: entry.path, backupKey, at: now.getTime(), len: raw.length, sum: sumOf(raw) };
+  const rec: Staged = { v: 1, path: entry.path, backupKey, at: now.getTime(), len: raw.length, sum: sumOf(raw), slot };
   const text = JSON.stringify(rec);
   try {
     storage.setItem(PENDING_RESTORE_KEY, text);
@@ -290,10 +302,6 @@ function managerBackupToPlay(entry: ContinueSave, storage: ListableStorage, acti
   return known ? JSON.stringify({ ...saved, sandbox: true }) : raw;
 }
 
-function soccerCareerKey(key: string): boolean {
-  return key === SOCCER_CAREER_SAVE.saveKey || SOCCER_CAREER_SAVE.alternateSaveKeys?.includes(key) === true;
-}
-
 function applyStaged(storage: ListableStorage, staged: StagedRestore | 'none' | 'junk', now: Date): KeeperOutcome | null {
   if (staged === 'none') return null;
   if (staged === 'junk') { forget(storage); return null; }
@@ -312,6 +320,9 @@ function applyStaged(storage: ListableStorage, staged: StagedRestore | 'none' | 
   let incoming: string | null;
   let replacement: string | null;
   try {
+    if (rec.slot !== undefined && readClubManagerResumeSlot(storage.getItem(SLOTS_INDEX_KEY)) !== rec.slot) {
+      return done(false, { why: 'moved' });
+    }
     cur = storage.getItem(entry.saveKey);
     incoming = storage.getItem(rec.backupKey);
     replacement = entry.saveKey === CLUB_MANAGER_SAVE_KEY && incoming !== null && isStaged(incoming)
@@ -348,7 +359,7 @@ function applyStaged(storage: ListableStorage, staged: StagedRestore | 'none' | 
   }
   try {
     /* Written OVER the old save: the key is never removed, so it is never empty. */
-    if (entry.saveKey === CLUB_MANAGER_SAVE_KEY || soccerCareerKey(entry.saveKey)) {
+    if (careerSaveLockName(entry.path, entry.saveKey) !== null) {
       // A fresh claim stales other tabs without adopting their generation.
       const claim = createSaveFence(storage);
       let moved = false;
@@ -440,7 +451,7 @@ export function takeCopyTrouble(pathname: string): boolean {
    that shows it mounts in the same page load that applied it. */
 let lastOutcome: KeeperOutcome | null = null;
 
-/** A staged Soccer Career restore must finish before its route reads the active slot. */
+/** A locked career restore must finish before its route reads the active slot. */
 export function runSaveKeeper(): void | Promise<void> {
   try {
     /* A store that dies with the page has nothing to keep. */
@@ -452,13 +463,16 @@ export function runSaveKeeper(): void | Promise<void> {
       if (outcome) lastOutcome = outcome;
       try { keepUpdateCopies(storage); } catch { /* the app can still open */ }
     };
-    if (typeof staged === 'object' && soccerCareerKey(staged.entry.saveKey) && hasSoccerCareerSaveLock()) {
-      return withSoccerCareerSaveLock(staged.entry.saveKey, () => {
-        if (storage.getItem(PENDING_RESTORE_KEY) !== staged.raw) {
-          return { path: staged.entry.path, ok: false, why: 'moved' } as const;
-        }
-        return applyStaged(storage, staged, new Date());
-      }).then(report, () => report({ path: staged.entry.path, ok: false, why: 'blocked' }));
+    if (typeof staged === 'object') {
+      const lock = careerSaveLockName(staged.entry.path, staged.entry.saveKey);
+      if (lock && hasCareerSaveLock()) {
+        return withCareerSaveLock(lock, () => {
+          if (storage.getItem(PENDING_RESTORE_KEY) !== staged.raw) {
+            return { path: staged.entry.path, ok: false, why: 'moved' } as const;
+          }
+          return applyStaged(storage, staged, new Date());
+        }).then(report, () => report({ path: staged.entry.path, ok: false, why: 'blocked' }));
+      }
     }
     report(applyStaged(storage, staged, new Date()));
   } catch { /* the keeper must never stop the app from mounting */ }

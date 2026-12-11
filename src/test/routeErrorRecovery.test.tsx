@@ -50,6 +50,7 @@ import {
   offeredBackup, openGame, restoreBackup, setAsideSave, type SaveStorage,
 } from '@/lib/brokenSaveRecovery';
 import { PENDING_RESTORE_KEY, reopenGame, restoreNow, runSaveKeeper, takeOutcome } from '@/lib/saveKeeper';
+import { createSaveFence } from '@/lib/saveFence';
 
 const Boom = () => { throw new Error('deliberate test throw'); };
 /* What a lazy route throws when its chunk cannot load: the network or a
@@ -181,9 +182,11 @@ describe('RouteErrorBoundary fresh start (Round 958)', () => {
     expect(screen.getByRole('button', { name: 'Start a fresh game' })).toBeInTheDocument();
   });
 
-  it('waits for the selected Soccer Career lock and keeps the latest save bytes', async () => {
-    const path = '/soccer-career?slot=2';
-    const key = 'soccerCareerSave-slot-2';
+  it.each([
+    ['/soccer-career?slot=2', 'soccerCareerSave-slot-2', 'dukb-soccer-save:soccerCareerSave-slot-2'],
+    ['/nrl-team-manager?slot=2', 'nrl-manager-save-v1-slot-2', 'dukb-nrl-save:nrl-manager-save-v1-slot-2'],
+    ['/club-manager', 'dukb-club-manager-save', 'dukb-cm-save:dukb-club-manager-save'],
+  ])('waits for the selected lock and keeps the latest save bytes on %s', async (path, key, lock) => {
     const newer = '{"currentClub":"Everton","age":25}';
     let grant: (() => void) | undefined;
     const request = vi.fn((_name: string, _options: LockOptions, move: () => boolean) =>
@@ -198,13 +201,16 @@ describe('RouteErrorBoundary fresh start (Round 958)', () => {
 
     expect(localStorage.getItem(key)).toBe(BROKEN);
     expect(request).toHaveBeenCalledTimes(1);
-    expect(request).toHaveBeenCalledWith('dukb-soccer-save:' + key, { mode: 'exclusive' }, expect.any(Function));
+    expect(request).toHaveBeenCalledWith(lock, { mode: 'exclusive' }, expect.any(Function));
     expect(fresh).toBeDisabled();
     expect(openGame).not.toHaveBeenCalled();
     localStorage.setItem(key, newer);
+    const live = createSaveFence(localStorage);
+    live.adopt(key);
     await act(async () => grant!());
 
     expect(localStorage.getItem(key)).toBeNull();
+    expect(live.write(key, () => true)).toBe('moved');
     expect(backupsOf(key).map(backup => localStorage.getItem(backup))).toEqual([newer]);
     expect(localStorage.getItem('soccerCareerSave')).toBe('slot one');
     expect(openGame).toHaveBeenCalledExactlyOnceWith(path);

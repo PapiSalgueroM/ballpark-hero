@@ -1,17 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   NRL_WORLD_CUP_2026_KNOCKOUT_VENUES, NRL_WORLD_CUP_2026_OPENING_SQUADS, NRL_WORLD_CUP_2026_POOL_FIXTURES,
   type NrlWorldCupNation,
 } from '@/data/nrlWorldCup2026';
 import { useSaveFenceWatch } from '@/hooks/useSaveFenceWatch';
+import { useNrlSaveMutation } from '@/hooks/useNrlSaveMutation';
 import { nrlCanPlayRole, NRL_TACTICS, NRL_UTILITY_RATING_COST, type NrlTactic } from '@/lib/nrlManager';
 import {
   advanceNrlWorldCup, createNrlWorldCup, nrlWorldCupCanPickLineup, nrlWorldCupMatchday, nrlWorldCupResults, nrlWorldCupRotation, readNrlWorldCupSave,
   type NrlWorldCupLineup, type NrlWorldCupRun,
 } from '@/lib/nrlWorldCup';
 import { holdPendingSave, safeSetItem } from '@/lib/safeStorage';
-import { saveFence } from '@/lib/saveFence';
+import { saveFence, type FenceWrite } from '@/lib/saveFence';
 
 const SAVE_KEY = 'nrl-world-cup-save-v1';
 const nationNames: Record<NrlWorldCupNation, string> = {
@@ -173,6 +174,7 @@ interface Appointment {
   run: NrlWorldCupRun | null;
   stale: boolean;
   locked: boolean;
+  saving?: boolean;
   saveFailed: boolean;
   saveTooLarge: boolean;
   onStart: (nation: NrlWorldCupNation) => boolean;
@@ -187,6 +189,7 @@ export default function NrlWorldCup({ onBack, appointment }: { onBack: () => voi
 }
 
 function StandaloneWorldCup({ onBack }: { onBack: () => void }) {
+  const { pending: saving, isPending, write } = useNrlSaveMutation();
   const [initial] = useState(readSave);
   const [run, setRun] = useState(initial.run);
   const [unreadable, setUnreadable] = useState(initial.raw !== null && initial.run === null);
@@ -196,55 +199,64 @@ function StandaloneWorldCup({ onBack }: { onBack: () => void }) {
   const committed = useRef(initial.raw);
   const { moved } = useSaveFenceWatch(SAVE_KEY);
   const stale = changed || moved;
+  const releaseFailedSave = useRef<(() => void) | null>(null);
+  const clearFailedSave = useCallback(() => {
+    releaseFailedSave.current?.();
+    releaseFailedSave.current = null;
+  }, []);
+  useLayoutEffect(() => clearFailedSave, [clearFailedSave]);
+  useLayoutEffect(() => { if (stale) clearFailedSave(); }, [stale, clearFailedSave]);
 
   useEffect(() => {
     saveFence.adopt(SAVE_KEY);
     return () => saveFence.release(SAVE_KEY);
   }, []);
 
-  const save = useCallback((next: NrlWorldCupRun) => {
-    try {
-      if (localStorage.getItem(SAVE_KEY) !== committed.current) {
-        setChanged(true);
-        return 'moved';
-      }
-    } catch { /* The fenced write below handles unavailable storage. */ }
+  const save = useCallback(function save(next: NrlWorldCupRun, finish?: (outcome: FenceWrite) => void) {
     const raw = JSON.stringify(next);
-    const outcome = saveFence.write(SAVE_KEY, () => safeSetItem(SAVE_KEY, raw));
-    if (outcome === 'moved') {
-      setChanged(true);
+    return write(SAVE_KEY, (): FenceWrite => {
+      try {
+        if (localStorage.getItem(SAVE_KEY) !== committed.current) return 'moved';
+      } catch { /* The fenced write below handles unavailable storage. */ }
+      const outcome = saveFence.write(SAVE_KEY, () => safeSetItem(SAVE_KEY, raw));
+      if (outcome === 'written') committed.current = raw;
       return outcome;
-    }
-    if (outcome === 'written') committed.current = raw;
-    setSaveFailed(outcome === 'failed');
-    current.current = next;
-    setRun(next);
-    return outcome;
-  }, []);
-
-  useEffect(() => {
-    if (!saveFailed || stale) return;
-    return holdPendingSave(() => current.current !== null && save(current.current) === 'written');
-  }, [save, saveFailed, stale]);
+    }, outcome => {
+      if (outcome === 'moved') {
+        setChanged(true);
+      } else {
+        setSaveFailed(outcome === 'failed');
+        current.current = next;
+        setRun(next);
+        if (outcome === 'failed') {
+          releaseFailedSave.current ??= holdPendingSave(() => current.current !== null && save(current.current) === 'written');
+        } else clearFailedSave();
+      }
+      finish?.(outcome);
+    }, 'failed');
+  }, [clearFailedSave, write]);
 
   function leave() {
-    if (saveFailed && !stale && current.current && save(current.current) !== 'written') return;
-    onBack();
+    if (isPending()) return;
+    if (saveFailed && !stale && current.current) {
+      save(current.current, outcome => { if (outcome === 'written') onBack(); });
+    } else onBack();
   }
 
   function start(nation: NrlWorldCupNation) {
+    if (stale || isPending()) return false;
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-    if (save(createNrlWorldCup(seed, nation)) === 'moved') return false;
-    setUnreadable(false);
-    return true;
+    return save(createNrlWorldCup(seed, nation), outcome => {
+      if (outcome !== 'moved') setUnreadable(false);
+    }) !== 'moved';
   }
 
-  return <WorldCupCampaign run={run} unreadable={unreadable} stale={stale} locked={false} saveFailed={saveFailed} saveTooLarge={false}
-    onBack={leave} onStart={start} onPlay={(previous, next) => current.current === previous && save(next) !== 'moved'}
+  return <WorldCupCampaign run={run} unreadable={unreadable} stale={stale} locked={false} saving={saving} saveFailed={saveFailed} saveTooLarge={false}
+    onBack={leave} onStart={start} onPlay={(previous, next) => !stale && !isPending() && current.current === previous && save(next) !== 'moved'}
     onRetry={() => { if (current.current) save(current.current); }} />;
 }
 
-function WorldCupCampaign({ run, unreadable, stale, locked, saveFailed, saveTooLarge, onBack, onStart, onPlay, onRetry, appointment }: Appointment & {
+function WorldCupCampaign({ run, unreadable, stale, locked, saving = false, saveFailed, saveTooLarge, onBack, onStart, onPlay, onRetry, appointment }: Appointment & {
   unreadable: boolean; onBack: () => void; appointment?: true;
 }) {
   const [nation, setNation] = useState<NrlWorldCupNation>(run?.nation ?? 'australia');
@@ -253,7 +265,7 @@ function WorldCupCampaign({ run, unreadable, stale, locked, saveFailed, saveTooL
   const [restart, setRestart] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
-  const disabled = stale || locked;
+  const disabled = stale || locked || saving;
   const report = run ? nrlWorldCupResults(run) : null;
   const step = run?.tactics.length ?? 0;
   const canPickLineup = Boolean(run && report && nrlWorldCupCanPickLineup(run, step + 1, report));
@@ -282,15 +294,16 @@ function WorldCupCampaign({ run, unreadable, stale, locked, saveFailed, saveTooL
         <h2 id="nrl-world-cup-title" ref={heading} tabIndex={-1} className="font-display text-xl font-bold outline-none sm:text-2xl">
           {appointment ? '2026 World Cup national appointment' : '2026 Rugby League World Cup'}
         </h2>
-        <Button type="button" size="lg" variant="outline" className="px-3" onClick={onBack}>Back to club manager</Button>
+        <Button type="button" size="lg" variant="outline" className="px-3" disabled={saving} onClick={onBack}>Back to club manager</Button>
       </div>
       <p className="text-sm text-muted-foreground">Coach one of ten men’s national teams through the published 2026 fixtures. The game uses each nation’s opening squad, with optional matchday changes and simulated ratings and results.</p>
       {appointment && <p className="text-sm text-muted-foreground">This appointment saves in your club career. You can return between rounds and keep it when you change clubs or start another season.</p>}
       {stale && <p className="rounded-md border border-border p-2 text-sm" role="status">{appointment
         ? 'This career changed in another tab. Return to the club manager and reload your season.' : 'The World Cup changed in another tab. Go back and open it again to load the newer run.'}</p>}
+      {saving && <p role="status" className="rounded-md border border-border p-2 text-sm">Saving World Cup...</p>}
       {locked && !stale && step < stages.length && <p className="text-sm text-muted-foreground">The appointment is currently read-only.</p>}
       {saveTooLarge && !stale && <p className="rounded-md border border-border p-2 text-sm" role="status">This career reached the save size limit. Your last saved progress is still in this slot.</p>}
-      {saveFailed && !stale && <div className="rounded-md border border-border p-2 text-sm" role="status">
+      {saveFailed && !saving && !stale && <div className="rounded-md border border-border p-2 text-sm" role="status">
         <p>Progress is still in this tab. Retry before leaving.</p>
         <Button type="button" size="lg" variant="outline" className="mt-2 px-3" onClick={onRetry}>Retry World Cup save</Button>
       </div>}
@@ -308,7 +321,7 @@ function WorldCupCampaign({ run, unreadable, stale, locked, saveFailed, saveTooL
       </div>}
       {run && report && !restart && <div className="space-y-3">
         <p className="font-semibold">Coaching {nationNames[run.nation]}</p>
-        <p ref={status} tabIndex={-1} aria-live="polite" className="text-sm font-semibold" role={stale || saveFailed ? undefined : 'status'}>{stageSummary(run, report)}</p>
+        <p ref={status} tabIndex={-1} aria-live="polite" className="text-sm font-semibold" role={stale || saving || saveFailed ? undefined : 'status'}>{stageSummary(run, report)}</p>
         {canPickLineup && <MatchdayLineup key={step} nation={run.nation} choice={lineup} disabled={disabled} onChange={setLineup} />}
         {step < stages.length ? (
           <div className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -320,7 +333,7 @@ function WorldCupCampaign({ run, unreadable, stale, locked, saveFailed, saveTooL
             </label>
             <Button type="button" size="lg" disabled={disabled} onClick={play}>Play {stages[step]}</Button>
           </div>
-        ) : !appointment && <Button type="button" size="lg" variant="outline" disabled={stale || saveFailed} onClick={() => setRestart(true)}>New World Cup</Button>}
+        ) : !appointment && <Button type="button" size="lg" variant="outline" disabled={disabled || saveFailed} onClick={() => setRestart(true)}>New World Cup</Button>}
         {run.lineups && <ul className="space-y-1 text-sm" aria-label="Saved matchday changes">
           {Object.entries(run.lineups).map(([stage, change]) => change && <li key={stage} className="break-words">
             <span className="font-semibold">{stages[Number(stage) - 1]} </span>{lineupSummary(run.nation, change)}

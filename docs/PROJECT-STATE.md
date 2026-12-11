@@ -1,3 +1,7 @@
+### December 11, 2026. NRL Team Manager save concurrency
+
+NRL Team Manager now serializes active turns and recovery through the same lock per slot. The browser rejected a stale manual restore after a real turn committed. The latest turn and sibling slot stayed byte for byte. Two focused batches passed 64 club and 19 standalone World Cup tests. The initial Club Manager recovery and route-error tests also verified their lock and selected-slot checks. [NRL save evidence](audits/NRL-SAVE-CONCURRENCY-2026-12-11.md)
+
 ### December 11, 2026. Soccer Career save concurrency
 
 Two tabs could overwrite a saved turn during restore or both claim the same empty slot during import. Soccer Career now compares and writes the selected slot under one exclusive browser lock. A real two-tab run kept the exact last academy turn in a recovery copy before the older save became active. The focused bundle passed 207 tests. Club Manager and NRL Team Manager also reproduced lost updates during recovery and are the next save fixes. [Save concurrency audit](audits/SOCCER-CAREER-SAVE-CONCURRENCY-2026-12-11.md)

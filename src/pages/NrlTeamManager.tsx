@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, BedDouble, BriefcaseBusiness, ChevronDown, ClipboardList, Radio, Table2, Trophy, Zap } from 'lucide-react';
 import { CookieConsent } from '@/components/CookieConsent';
@@ -21,6 +21,7 @@ import { NRL_SEASONS, type NrlYear } from '@/data/nrlManager2026';
 import { nrlSeasonPlan } from '@/data/nrlManagerSeasons';
 import { useArrivalTop } from '@/hooks/useArrivalTop';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
+import { useNrlSaveMutation } from '@/hooks/useNrlSaveMutation';
 import { useRulesGateState } from '@/hooks/useRulesGateState';
 import { useSaveFenceWatch } from '@/hooks/useSaveFenceWatch';
 import { nrlBoardChallengeStatus } from '@/lib/nrlBoardTarget';
@@ -47,7 +48,7 @@ import { nrlScorePoints, nrlScoringLeaders, nrlSquadSeasonStats, nrlTryLeaders, 
 import {
   NRL_SAVE_ENTRY, captureNrlSeasonCheckpoint, keepNrlSeasonCheckpoint, nrlSeasonCanCredit, readNrlReplayCutoff, readNrlSaveSlot, writeNrlSaveSlot,
 } from '@/lib/nrlSaveSlots';
-import { saveFence } from '@/lib/saveFence';
+import { saveFence, type FenceWrite } from '@/lib/saveFence';
 import { reloadToRetryChunk } from '@/lib/freshBuild';
 import { holdPendingSave } from '@/lib/safeStorage';
 import { NRL_WORLD_CUP_STAGES } from '@/lib/nrlWorldCupSave';
@@ -1320,9 +1321,10 @@ const fastForwardStops: Record<NrlFastForwardStop, string> = {
   'contract-deadline': 'This is the last round to reply to the rival offer. Review it in Contracts or simulate this round on its own to let it expire.',
 };
 type FastForwardResult = { rounds: number; stop: NrlFastForwardStop | null };
+type FastForwardRun = (request: NrlFastForwardRequest, finish: (result: FastForwardResult) => void) => void;
 
 function FastForward({ career, onRun, disabled, onOpenOffice }: {
-  career: NrlCareerState; onRun: (request: NrlFastForwardRequest) => FastForwardResult | null; disabled: boolean;
+  career: NrlCareerState; onRun: FastForwardRun; disabled: boolean;
   onOpenOffice: (screen: OfficeScreen) => void;
 }) {
   const shortName = useNrlClubName();
@@ -1374,8 +1376,7 @@ function FastForward({ career, onRun, disabled, onOpenOffice }: {
           {closingChoices.length > 0 && <p className="text-muted-foreground">Set these in the Club office first if you want to use them this season: {closingChoices.join(', ')}.</p>}
           {skipsTicketReview && <p className="text-muted-foreground">Simulating through Round {reviewRound} closes this season’s ticket review.</p>}
           <Button type="button" size="lg" disabled={disabled} className="w-full sm:w-auto" onClick={() => {
-            const result = onRun({ year, clubId, round, through });
-            if (result) setReceipt({ ...result, round: round + result.rounds });
+            onRun({ year, clubId, round, through }, result => setReceipt({ ...result, round: round + result.rounds }));
           }}>Simulate through Round {through}</Button>
         </>}
       </div>
@@ -1601,7 +1602,7 @@ function OriginRecovery({ career, onAction, disabled }: {
 }
 
 function MatchCentre({ career, onAction, onRun, onOpenOffice, disabled, showLiveResult, initialFixtureClub }: {
-  career: NrlCareerState; onAction: (action: NrlCareerAction) => boolean; onRun: (request: NrlFastForwardRequest) => FastForwardResult | null;
+  career: NrlCareerState; onAction: (action: NrlCareerAction) => boolean; onRun: FastForwardRun;
   onOpenOffice: (screen: OfficeScreen) => void; disabled: boolean; showLiveResult: boolean; initialFixtureClub?: string;
 }) {
   const shortName = useNrlClubName();
@@ -2966,6 +2967,7 @@ function NrlManagerScreen({ entry, showSlots, rules }: {
   entry: ContinueSave; showSlots: boolean; rules: ReturnType<typeof useRulesGateState>;
 }) {
   const navigate = useNavigate();
+  const { pending: saving, isPending, write } = useNrlSaveMutation();
   const [initial] = useState(() => {
     if (showSlots) return null;
     saveFence.adopt(entry.saveKey);
@@ -3002,6 +3004,8 @@ function NrlManagerScreen({ entry, showSlots, rules }: {
   }, [cupOpen]);
   const [showLiveResult, setShowLiveResult] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const releaseFailedSave = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => () => { releaseFailedSave.current?.(); releaseFailedSave.current = null; }, []);
   const [saveTooLarge, setSaveTooLarge] = useState(false);
   const [changed, setChanged] = useState(false);
   const [loadingNames, setLoadingNames] = useState(false);
@@ -3012,48 +3016,60 @@ function NrlManagerScreen({ entry, showSlots, rules }: {
   const moved = changed || fenceMoved;
   const complete = season?.phase === 'complete';
   const live = Boolean(season?.live);
-  const rosterLocked = moved || live || retired;
+  const rosterLocked = saving || moved || live || retired;
   const [replayed] = useState(() => showSlots ? null : readNrlReplayCutoff(entry.saveKey));
   useGameCompletion(SLUG, Boolean(complete && career && nrlSeasonCanCredit(career, replayed)), undefined);
 
-  const persist = useCallback((next: NrlCareerState) => {
+  const persist = useCallback(function persist(
+    next: NrlCareerState, finish?: (outcome: FenceWrite | 'too-large') => void,
+  ): FenceWrite | 'too-large' | 'queued' {
     const raw = JSON.stringify(next);
-    const prior = committedSeason.current;
-    const before = committed.current;
-    const checkpoint = before !== null && prior?.phase === 'complete' && prior.year < next.season.year
-      ? captureNrlSeasonCheckpoint(entry.saveKey, before, next) : null;
-    const outcome = writeNrlSaveSlot(entry.saveKey, before, raw);
-    if (outcome === 'moved') {
-      setChanged(true);
-      return outcome;
-    }
-    if (outcome === 'failed' && raw.length > NRL_SAVE_MAX_CHARS) {
-      setSaveTooLarge(true);
-      return 'too-large';
-    }
-    setSaveTooLarge(false);
-    if (outcome === 'written') {
-      committed.current = raw;
-      committedSeason.current = next.season;
-      if (checkpoint) keepNrlSeasonCheckpoint(checkpoint, raw);
-    }
-    setSaveFailed(outcome === 'failed');
-    current.current = next;
-    setCareer(next);
-    return outcome;
-  }, [entry.saveKey]);
-
-  useEffect(() => {
-    if (saveFailed) return holdPendingSave(() => current.current !== null && persist(current.current) === 'written');
-  }, [persist, saveFailed]);
+    return write(entry.saveKey, () => {
+      const prior = committedSeason.current;
+      const before = committed.current;
+      const checkpoint = before !== null && prior?.phase === 'complete' && prior.year < next.season.year
+        ? captureNrlSeasonCheckpoint(entry.saveKey, before, next) : null;
+      const outcome = writeNrlSaveSlot(entry.saveKey, before, raw);
+      if (outcome === 'written') {
+        committed.current = raw;
+        committedSeason.current = next.season;
+        if (checkpoint) keepNrlSeasonCheckpoint(checkpoint, raw);
+      }
+      return outcome === 'failed' && raw.length > NRL_SAVE_MAX_CHARS ? 'too-large' : outcome;
+    }, outcome => {
+      if (outcome === 'moved') {
+        setChanged(true);
+      } else if (outcome === 'too-large') {
+        setSaveTooLarge(true);
+      } else {
+        setSaveTooLarge(false);
+        setSaveFailed(outcome === 'failed');
+        current.current = next;
+        setCareer(next);
+        if (outcome === 'failed') {
+          releaseFailedSave.current ??= holdPendingSave(() => current.current !== null && persist(current.current) === 'written');
+        } else {
+          releaseFailedSave.current?.();
+          releaseFailedSave.current = null;
+        }
+      }
+      finish?.(outcome);
+    }, 'failed');
+  }, [entry.saveKey, write]);
 
   function openSlots() {
-    if (saveFailed && current.current && persist(current.current) !== 'written') return;
-    startRequest.current = null;
-    navigate(entry.path + (entry.path.includes('?') ? '&' : '?') + 'view=saves', { replace: true });
+    if (isPending()) return;
+    const open = () => {
+      startRequest.current = null;
+      navigate(entry.path + (entry.path.includes('?') ? '&' : '?') + 'view=saves', { replace: true });
+    };
+    if (saveFailed && current.current) {
+      persist(current.current, outcome => { if (outcome === 'written') open(); });
+    } else open();
   }
 
   async function openWorldCup(mode: 'standalone' | 'appointment') {
+    if (isPending()) return;
     if (WorldCup) {
       setCupMode(mode);
       return;
@@ -3072,13 +3088,18 @@ function NrlManagerScreen({ entry, showSlots, rules }: {
   }
 
   function closeWorldCup() {
-    if (cupMode === 'appointment' && saveFailed && !moved && current.current && persist(current.current) !== 'written') return;
-    returnFromCup.current = cupMode;
-    setCupMode(null);
+    if (isPending()) return;
+    const close = () => {
+      returnFromCup.current = cupMode;
+      setCupMode(null);
+    };
+    if (cupMode === 'appointment' && saveFailed && !moved && current.current) {
+      persist(current.current, outcome => { if (outcome === 'written') close(); });
+    } else close();
   }
 
   async function start(clubId: string, boardChallenge: boolean, openingNames: boolean, judiciary: boolean, customClub?: NrlCustomClub) {
-    if (moved || startRequest.current || current.current || committed.current !== null) return;
+    if (moved || isPending() || startRequest.current || current.current || committed.current !== null) return;
     const seed = Math.floor(Math.random() * 0x1_0000_0000);
     const persistNewCareer = (next: NrlCareerState) => persist({
       ...next, season: { ...next.season, domesticScoringModel: NRL_DOMESTIC_SCORING_MODEL, halftimeInjuryCover: true },
@@ -3114,36 +3135,38 @@ function NrlManagerScreen({ entry, showSlots, rules }: {
 
   function dispatch(action: NrlCareerAction) {
     const before = current.current;
-    if (!before) return false;
+    if (!before || moved || isPending()) return false;
     const next = reduceNrlCareer(before, action);
     if (next === before) return false;
-    const result = persist(next);
-    if (result === 'moved' || result === 'too-large') return false;
-    if (!next.season.live && (action.type === 'finishLive' || action.type === 'finishMinute60'
-      || action.type === 'resolveCaptainChallenge' || action.type === 'settleGoldenPoint')) {
-      setShowLiveResult(true);
-    }
-    const newSeason = next.season.year !== before.season.year;
-    const newClub = next.season.clubId !== before.season.clubId;
-    if (action.type === 'advance' || newSeason || newClub) setShowLiveResult(false);
-    if (newSeason || newClub) {
-      setFixtureClub(undefined);
-      setPanel('match');
-    }
-    return true;
+    const result = persist(next, outcome => {
+      if (outcome === 'moved' || outcome === 'too-large') return;
+      if (!next.season.live && (action.type === 'finishLive' || action.type === 'finishMinute60'
+        || action.type === 'resolveCaptainChallenge' || action.type === 'settleGoldenPoint')) {
+        setShowLiveResult(true);
+      }
+      const newSeason = next.season.year !== before.season.year;
+      const newClub = next.season.clubId !== before.season.clubId;
+      if (action.type === 'advance' || newSeason || newClub) setShowLiveResult(false);
+      if (newSeason || newClub) {
+        setFixtureClub(undefined);
+        setPanel('match');
+      }
+    });
+    return result !== 'moved' && result !== 'too-large';
   }
 
-  function fastForward(request: NrlFastForwardRequest): FastForwardResult | null {
+  const fastForward: FastForwardRun = (request, finish) => {
     const before = current.current;
-    if (!before || moved) return null;
+    if (!before || moved || isPending()) return;
     const { state, stop } = runNrlFastForward(before, request);
     if (state !== before) {
-      const result = persist(state);
-      if (result === 'moved' || result === 'too-large') return null;
-      setShowLiveResult(false);
-    }
-    return stop || state !== before ? { stop, rounds: state.season.round - before.season.round } : null;
-  }
+      persist(state, outcome => {
+        if (outcome === 'moved' || outcome === 'too-large') return;
+        setShowLiveResult(false);
+        finish({ stop, rounds: state.season.round - before.season.round });
+      });
+    } else if (stop) finish({ stop, rounds: 0 });
+  };
 
   return (
     <NrlClubIdentity.Provider value={custom}>
@@ -3168,9 +3191,9 @@ function NrlManagerScreen({ entry, showSlots, rules }: {
             {career?.openingRoster === 'matchday-2026' && <p className="mt-1 text-xs text-muted-foreground">2026 opening matchday snapshot. Ratings, contracts, wages and later squads are simulated.</p>}
             {career?.openingRoster === 'perth-signings-2027' && <p className="mt-1 text-xs text-muted-foreground">2027 Perth Bears signings snapshot. The lineup, ages, ratings, contracts and later squads are simulated.</p>}
             {!showSlots && !cupOpen && <div className="mt-1 flex flex-wrap gap-x-2">
-              <Button type="button" size="lg" variant="ghost" className="px-2" onClick={openSlots}>Career saves</Button>
+              <Button type="button" size="lg" variant="ghost" className="px-2" disabled={saving} onClick={openSlots}>Career saves</Button>
               <Button ref={cupLaunch} type="button" size="lg" variant="ghost" className="max-w-full whitespace-normal px-2" onClick={() => openWorldCup('standalone')}
-                disabled={cupLoading || loadingNames}>{cupLoading ? 'Loading World Cup…' : 'Rugby League World Cup'}</Button>
+                disabled={saving || cupLoading || loadingNames}>{cupLoading ? 'Loading World Cup…' : 'Rugby League World Cup'}</Button>
             </div>}
           </div>
           <RulesGate title="How to play NRL Team Manager" floatingTrigger={false} className="min-h-11 min-w-11" state={rules}>
@@ -3273,19 +3296,20 @@ function NrlManagerScreen({ entry, showSlots, rules }: {
           The World Cup could not load. <button type="button" className="min-h-11 font-bold underline" onClick={() => reloadToRetryChunk()}>Refresh to try again</button>
         </p>}
         {cupOpen && WorldCup && <WorldCup onBack={closeWorldCup} appointment={cupMode === 'appointment' && career ? {
-          run: career.worldCup ?? null, stale: moved, locked: live || retired, saveFailed, saveTooLarge,
+          run: career.worldCup ?? null, stale: moved, locked: live || retired, saving, saveFailed, saveTooLarge,
           onStart: nation => dispatch({ type: 'startWorldCupAppointment', nation }),
           onPlay: (previous, next) => dispatch({ type: 'playWorldCupAppointment', previous, next }),
           onRetry: () => { if (current.current) persist(current.current); },
         } : undefined} />}
+        {!showSlots && !cupOpen && saving && <p role="status" className="rounded-xl border border-border bg-card p-3 text-sm">Saving career...</p>}
         <div hidden={cupOpen} className="space-y-5">
         {!showSlots && moved && <div className="rounded-xl border border-amber-500/50 bg-card p-3 text-sm" role="status">
-          This season changed in another tab. <button type="button" className="min-h-11 font-bold underline" onClick={() => window.location.reload()}>Reload your season</button>
+          This season changed in another tab. <button type="button" className="min-h-11 font-bold underline" disabled={saving} onClick={() => window.location.reload()}>Reload your season</button>
         </div>}
         {!moved && saveTooLarge && <p className="rounded-xl border border-amber-500/50 bg-card p-3 text-sm" role="status">
           This career reached the save size limit. Your last saved progress is still in this slot.
         </p>}
-        {!moved && saveFailed && <div className="rounded-xl border border-amber-500/50 bg-card p-3 text-sm" role="status">
+        {!moved && !saving && saveFailed && <div className="rounded-xl border border-amber-500/50 bg-card p-3 text-sm" role="status">
           This browser could not save your progress. {retired ? 'Retry to save your retirement.' : career?.satOutSeason ? 'Retry to save your season out.' : outOfWork ? 'Retry to save your departure.' : 'You can keep playing in this tab.'}{' '}
           <button type="button" className="min-h-11 font-bold underline" onClick={() => current.current && persist(current.current)}>Retry save</button>
         </div>}
@@ -3294,10 +3318,10 @@ function NrlManagerScreen({ entry, showSlots, rules }: {
         ) : invalid ? (
           <p role="status" className="rounded-xl border border-border p-3 text-sm">This career could not be opened. Use Career saves to choose another slot or delete this save.</p>
         ) : !career || !season ? (
-          <ClubChooser year={year} disabled={moved || loadingNames} loading={loadingNames} loadFailed={namesFailed}
+          <ClubChooser year={year} disabled={saving || moved || loadingNames} loading={loadingNames} loadFailed={namesFailed}
             onYear={setYear} onStart={start} />
         ) : outOfWork ? (
-          <NrlCareerOffice career={career} screen="history" disabled={moved || saveFailed} onAction={dispatch} />
+          <NrlCareerOffice career={career} screen="history" disabled={saving || moved || saveFailed} onAction={dispatch} />
         ) : (
           <>
             <div className="grid grid-cols-4 gap-2" role="group" aria-label="Manager screens">
@@ -3309,7 +3333,7 @@ function NrlManagerScreen({ entry, showSlots, rules }: {
                 </Button>
               ))}
             </div>
-            {panel === 'match' && <MatchCentre career={career} onAction={dispatch} onRun={fastForward} disabled={moved || retired} showLiveResult={showLiveResult}
+            {panel === 'match' && <MatchCentre career={career} onAction={dispatch} onRun={fastForward} disabled={saving || moved || retired} showLiveResult={showLiveResult}
               initialFixtureClub={fixtureClub?.year === season.year ? fixtureClub.clubId : undefined}
               onOpenOffice={screen => { setOpenShortlist(false); setOffice(screen); setPanel('office'); }} />}
             {live && (panel === 'squad' || panel === 'office') && (
@@ -3335,7 +3359,7 @@ function NrlManagerScreen({ entry, showSlots, rules }: {
                     ? `${career.worldCup.tactics.length} of ${NRL_WORLD_CUP_STAGES} World Cup stages played.`
                     : 'Coach a nation in the 2026 World Cup. Accept before starting 2027 or retiring.'}</p>
                   <Button ref={appointmentLaunch} type="button" size="lg" variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal px-3 py-2"
-                    disabled={moved || cupLoading} onClick={() => openWorldCup('appointment')}>
+                    disabled={saving || moved || cupLoading} onClick={() => openWorldCup('appointment')}>
                     {career.worldCup?.tactics.length === NRL_WORLD_CUP_STAGES ? 'View 2026 World Cup results'
                       : career.worldCup ? 'Resume 2026 World Cup appointment' : 'Take 2026 World Cup appointment'}
                   </Button>

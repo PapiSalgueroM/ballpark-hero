@@ -2,8 +2,9 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { isStaleChunkError, reloadOnceForStaleChunk } from '@/lib/freshBuild';
 import { releasePendingSaves } from '@/lib/safeStorage';
 import { browserStorage, heldSaveHere, openGame, setAsideSave } from '@/lib/brokenSaveRecovery';
-import { hasSoccerCareerSaveLock, withSoccerCareerSaveLock } from '@/lib/soccerCareerSaveLock';
-import { SOCCER_CAREER_SAVE, type ContinueSave } from '@/data/continueSaves';
+import { careerSaveLockName, hasCareerSaveLock, withCareerSaveLock } from '@/lib/careerSaveLock';
+import { createSaveFence } from '@/lib/saveFence';
+import type { ContinueSave } from '@/data/continueSaves';
 
 /**
  * Round 544: one game falling over must not take the site with it.
@@ -83,7 +84,8 @@ export class RouteErrorBoundary extends Component<Props, State> {
       this.recoveryAttempt = null;
       this.setState({ recovering: false, recoverFailed: true });
     };
-    if (entry.path.split('?')[0] !== SOCCER_CAREER_SAVE.path || !hasSoccerCareerSaveLock()) {
+    const lock = careerSaveLockName(entry.path, entry.saveKey);
+    if (!lock || !hasCareerSaveLock()) {
       complete(move());
       return;
     }
@@ -94,8 +96,11 @@ export class RouteErrorBoundary extends Component<Props, State> {
     const finish = (ok: boolean) => {
       if (this.recoveryAttempt === attempt) complete(ok);
     };
-    void withSoccerCareerSaveLock(entry.saveKey, () => this.recoveryAttempt === attempt && move())
-      .then(finish, () => finish(false));
+    void withCareerSaveLock(lock, () => {
+      if (this.recoveryAttempt !== attempt) return false;
+      const storage = browserStorage();
+      return !!storage && createSaveFence(storage).write(entry.saveKey, () => setAsideSave(entry, storage).ok, true) === 'written';
+    }).then(finish, () => finish(false));
   };
 
   componentDidCatch(error: Error, info: ErrorInfo) {

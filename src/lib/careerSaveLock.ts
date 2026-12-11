@@ -1,3 +1,16 @@
+export const CLUB_MANAGER_SAVE_LOCK = 'dukb-cm-save:dukb-club-manager-save';
+export const soccerCareerSaveLockName = (saveKey: string) => `dukb-soccer-save:${saveKey}`;
+export const nrlCareerSaveLockName = (saveKey: string) => `dukb-nrl-save:${saveKey}`;
+
+export function careerSaveLockName(path: string, saveKey: string): string | null {
+  switch (path.split('?')[0]) {
+    case '/soccer-career': return soccerCareerSaveLockName(saveKey);
+    case '/club-manager': return CLUB_MANAGER_SAVE_LOCK;
+    case '/nrl-team-manager': return nrlCareerSaveLockName(saveKey);
+    default: return null;
+  }
+}
+
 export function hasCareerSaveLock(): boolean {
   return typeof globalThis.navigator?.locks?.request === 'function';
 }
