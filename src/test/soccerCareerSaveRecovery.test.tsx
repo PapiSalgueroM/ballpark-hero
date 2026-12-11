@@ -150,6 +150,30 @@ describe('Soccer Career national selection uses the club season just played', ()
 });
 
 describe('Soccer Career actual save recovery', () => {
+  it('quotes a same-club raise, saves it on acceptance and can reopen the season', () => {
+    const career = transferCareer();
+    const club = E.FALLBACK_CLUBS.find(row => row.name === 'Arsenal')!;
+    const season = { ...career.seasons.at(-1)!, club: club.name, clubTier: club.tier,
+      type: 'playing' as const, apps: 35, leagueApps: 30, rating: 7.8, ovr: 87 };
+    const save: E.CareerState = { ...career, seasons: [...career.seasons.slice(0, -1), season],
+      age: 33, overall: 87, currentClub: club.name, currentClubTier: club.tier,
+      currentClubCountry: club.country, currentLeague: club.league, weeklyWage: 34000, contractYearsLeft: 2 };
+    const { view } = mount(JSON.stringify(save));
+    expect(view.getByText(/Your club will match/)).toHaveTextContent(E.formatWage(150000));
+    expect(read().weeklyWage).toBe(34000);
+    fireEvent.click(view.getByRole('button', { name: 'Stay with a raise' }));
+    const changed = read();
+    expect(changed).toMatchObject({ phase: 'playing', currentClub: club.name,
+      weeklyWage: 150000, contractYearsLeft: 2, transferSituation: null });
+    expect(changed.seasons).toEqual(save.seasons);
+    view.unmount();
+    const reopened = mount(localStorage.getItem(KEY)).view;
+    expect(reopened.getByRole('button', { name: 'Next Season' })).toBeVisible();
+    expect(reopened.queryByRole('button', { name: 'Stay with a raise' })).toBeNull();
+    expect(read()).toEqual(changed);
+    expect(localStorage.getItem(OTHER)).toBe('unrelated progress');
+  });
+
   it('restores current progress synchronously and advances the same career once', () => {
     const saved = copy(nativeCareer()); saved.netWorth = -4.25; saved.awards = [{ year: 2020, name: 'Simulation fixture award', emoji: 'T' }];
     const { view, removes } = mount(JSON.stringify(saved));

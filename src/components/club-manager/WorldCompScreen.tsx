@@ -14,7 +14,7 @@ import { UclSquadDesk } from './UclSquadDesk';
 import { IntercontinentalCupCard } from '@/components/club-manager/IntercontinentalCupCard';
 import { CupScorersCard, cupScorerStatusLabel, type CupScorerScope } from '@/components/club-manager/CupScorersCard';
 import { cupScorerRace, type CupScorerRace } from '@/lib/clubManagerCupScorers';
-import { INTERCONTINENTAL_CUP_SCHEDULE, INTERCONTINENTAL_CUP_YEAR } from '@/lib/clubIntercontinentalCup';
+import { ANNUAL_INTERCONTINENTAL_EDITION, intercontinentalCupSchedule, INTERCONTINENTAL_CUP_YEAR } from '@/lib/clubIntercontinentalCup';
 import {
   clubRun, firstStageNights, nextNight, nightLabel, ordinal, realFifthNation, roundPlural, routeWords, worldCompView, worldUclStatus, worldUelStatus,
   superCupStatus, superCupView, type SuperCupView,
@@ -731,9 +731,14 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
   /* Round 1593: and not a season my club plays the Europa League. */
   const noEurope = status.mode !== 'in' && uelStatus.mode !== 'in';
   const euro = careerLeagueOf(career).euro;
-  const intercontinentalCup = career.intercontinentalCup2025;
-  const showIntercontinentalCup = !!intercontinentalCup || worldYearOf(career) === INTERCONTINENTAL_CUP_YEAR;
-  const cupWinner = intercontinentalCup?.length === INTERCONTINENTAL_CUP_SCHEDULE.length ? intercontinentalCup.at(-1)?.winner : undefined;
+  const annual = career.annualIntercontinental?.edition === ANNUAL_INTERCONTINENTAL_EDITION ? career.annualIntercontinental : undefined;
+  const intercontinentalCup = annual?.openingMatches ?? career.intercontinentalCup2025;
+  const openingCupYear = annual ? 2026 : INTERCONTINENTAL_CUP_YEAR;
+  const currentYear = worldYearOf(career);
+  const nextCup = !!annual && currentYear > openingCupYear;
+  const qualifiedClub = nextCup ? annual.uefaQualifiers.find(row => row.year === currentYear)?.club : undefined;
+  const showIntercontinentalCup = !!annual || !!intercontinentalCup || currentYear === INTERCONTINENTAL_CUP_YEAR;
+  const cupWinner = intercontinentalCup?.length === intercontinentalCupSchedule(openingCupYear).length ? intercontinentalCup.at(-1)?.winner : undefined;
 
   let body: ReactNode;
   if (nav.at === 'cup') {
@@ -815,7 +820,12 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
     body = (
       <div className="space-y-2" data-cm-cups-view="icc">
         <Back label="Cups" onClick={() => go(HOME)} />
-        <IntercontinentalCupCard matches={intercontinentalCup ?? []} />
+        {nextCup && <section className="space-y-1 rounded-xl border border-border bg-card p-3 text-left">
+          <h3 className="text-sm font-bold">{currentYear} Intercontinental Cup</h3>
+          <p className="text-xs text-muted-foreground">{qualifiedClub ? `${qualifiedClub} qualified for the final as Champions League winner.` : 'The Champions League winner takes the European place in the final.'}</p>
+          <p className="text-xs text-muted-foreground">The other five qualifying places are pending.</p>
+        </section>}
+        <IntercontinentalCupCard matches={intercontinentalCup ?? []} year={openingCupYear} />
       </div>
     );
   } else if (nav.at === 'uel') {
@@ -840,7 +850,9 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
           <Tile icon="🛡️" title="Super cup" value={dscStatus.value} sub={dscStatus.sub} testId="dsc" onClick={() => go({ ...HOME, at: 'dsc' })} />
           {uscStatus && <Tile icon="🏆" title="UEFA Super Cup" value={uscStatus.value} sub={uscStatus.sub} testId="usc" onClick={() => go({ ...HOME, at: 'usc' })} />}
           {career.clubWorldCup2025 && <Tile icon="🌐" title="2025 Club World Cup" value={career.clubWorldCup2025.club} sub={career.clubWorldCup2025.result} testId="cwc" onClick={() => go({ ...HOME, at: 'cwc' })} />}
-          {showIntercontinentalCup && <Tile icon="🌐" title="2025 Intercontinental Cup" value={cupWinner ?? `${intercontinentalCup?.length ?? 0}/5 played`} sub={cupWinner && 'Winner'} testId="icc" onClick={() => go({ ...HOME, at: 'icc' })} />}
+          {showIntercontinentalCup && <Tile icon="🌐" title={`${nextCup ? currentYear : openingCupYear} Intercontinental Cup`}
+            value={nextCup ? qualifiedClub ?? 'Places pending' : cupWinner ?? `${intercontinentalCup?.length ?? 0}/5 played`}
+            sub={nextCup ? qualifiedClub && 'Champions League qualifier' : cupWinner && 'Winner'} testId="icc" onClick={() => go({ ...HOME, at: 'icc' })} />}
         </div>
       </div>
     );

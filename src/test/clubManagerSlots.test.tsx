@@ -98,6 +98,7 @@ describe('Club Manager: three manager slots', () => {
       { slot: 3, active: false, summary: null, damaged: true },
     ];
     const r = render(<ManagerSlotsScreen slots={slots} onContinue={onContinue} onNew={onNew} onDelete={onDelete} />);
+    expect(r.getByText(/Choose New manager in an empty slot to start another career/)).toBeVisible();
     const tile = (n: number) => r.getByTestId(`cm-slot-${n}`);
     expect(tile(1).textContent).toContain('Everton');
     expect(tile(1).textContent).toContain('2 trophies');

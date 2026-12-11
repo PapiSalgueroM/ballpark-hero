@@ -120,8 +120,8 @@ export function BrokenSaveRestore({ pathname, transferTarget }: { pathname: stri
 
   const primary = 'px-4 py-2 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 transition-opacity';
   const plain = 'px-4 py-2 rounded-lg bg-transparent border border-border text-foreground font-medium text-sm hover:bg-muted transition-colors';
-  /* Round 1605 review: above the cookie choices while they are unanswered (the banner is z 60 and covered the card) */
-  const placement = transferTarget ? 'w-full' : 'fixed bottom-4 [body[data-consent-pending]_&]:bottom-[calc(var(--dukb-consent-height,230px)_+_1rem)] left-4 right-4 sm:left-auto sm:max-w-sm z-50';
+  // Keep the fixed notice above the game dock and below the replay dialogs.
+  const placement = transferTarget ? 'w-full' : 'fixed bottom-4 [body[data-consent-pending]_&]:bottom-[calc(var(--dukb-consent-height,230px)_+_1rem)] left-4 right-4 sm:left-auto sm:max-w-sm z-[45]';
   const shell = placement + ' p-4 bg-card border border-border rounded-xl shadow-lg text-sm text-muted-foreground';
   const place = (card: ReactElement) => transferTarget ? createPortal(card, transferTarget) : card;
 

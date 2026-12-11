@@ -1,8 +1,8 @@
 {
   "__version": 3,
   "/": {
-    "hash": "bf73e961fc2a5a7c",
-    "date": "2026-11-27"
+    "hash": "c54e554b0bdb1efa",
+    "date": "2026-12-11"
   },
   "/about": {
     "hash": "a51853ba64b61812",
@@ -156,6 +156,10 @@
     "hash": "8efdfa83625d452f",
     "date": "2026-10-01"
   },
+  "/f1-bingo": {
+    "hash": "bcbdd58941ebd039",
+    "date": "2026-12-11"
+  },
   "/f1-constructor": {
     "hash": "49c2ad0ea3272ecb",
     "date": "2026-10-01"
@@ -205,8 +209,8 @@
     "date": "2026-10-22"
   },
   "/front-office": {
-    "hash": "49892cb76bda80bb",
-    "date": "2026-11-27"
+    "hash": "a183767d0234a779",
+    "date": "2026-12-11"
   },
   "/gauntlet-draft": {
     "hash": "95942cc7b1cb64fb",
@@ -253,8 +257,8 @@
     "date": "2026-12-02"
   },
   "/hockey": {
-    "hash": "cd111c46dc818ab9",
-    "date": "2026-11-13"
+    "hash": "fea7eaae68b9b05e",
+    "date": "2026-12-11"
   },
   "/hockey-career": {
     "hash": "35366b6be4633a12",
@@ -433,8 +437,8 @@
     "date": "2026-09-19"
   },
   "/nhl-connect-4": {
-    "hash": "a6e1b26951bff8f7",
-    "date": "2026-10-01"
+    "hash": "4df068784813abc1",
+    "date": "2026-12-11"
   },
   "/nhl-connections": {
     "hash": "adfaecb30aee7fb3",
@@ -677,8 +681,8 @@
     "date": "2026-10-06"
   },
   "/whats-new": {
-    "hash": "fb889812c637d937",
-    "date": "2026-12-02"
+    "hash": "7570ef077bc0bf4f",
+    "date": "2026-12-11"
   },
   "/who-am-i": {
     "hash": "eb16135453774f02",

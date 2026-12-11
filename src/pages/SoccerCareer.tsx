@@ -36,7 +36,7 @@ import {
   resolvePendingContinentalFinal, readContinentalFinalKick,
   advanceCareerPlayedLeague, canOfferPlayedLeague, readPendingPlayedLeague, type PlayedCareerAction,
   setCupFirstRotation,
-  dismissSummary, stayAtClub, signExtension, requestTransferDecision, applyEventChoice,
+  dismissSummary, stayAtClub, signExtension, clubWageReview, acceptClubWageReview, requestTransferDecision, applyEventChoice,
   dismissDebut, dismissWorldCup, retireFromInternational, dismissRivalryEvent,
   dismissBallonDor, giveBdorSpeech, bdorSpeechOpen, type BdorSpeechChoice, SOCCER_BALLON_DOR, SOCCER_BDOR_SPEECHES, SOCCER_WORLD_CUP_SPEECHES,
   giveWorldCupSpeech, type WorldCupSpeechChoice, manualRetire, choosePostRetirement, advanceManagerSeason, acceptManagerOffer, endManagerCareer, loadManagerMarket,
@@ -1929,6 +1929,7 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
   /* Release BS fix: quoted on the wage before a loyalty cut, as signExtension signs it */
   const uncutWage = loyaltyUncutWage(career);
   const extension = soccerExtensionQuote({ ...career, weeklyWage: uncutWage });
+  const reviewedWage = clubWageReview(career);
   const briefResult = transferBriefResult(career, projectLeagueApps);
   const coachRepair = coachPromiseRepairView(career);
   const hasRepairOffer = coachRepair?.status === 'available';
@@ -1973,6 +1974,19 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
 
       {coachRepair && (coachRepair.status === 'available' || coachRepair.status === 'agreed') && (
         <CoachPromiseRepair view={coachRepair} onAgree={onCareer ? () => onCareer(prev => prev === career ? acceptCoachPromiseRepair(prev) : prev) : undefined} />
+      )}
+      {onCareer && reviewedWage !== null && (
+        <div className="space-y-2 rounded-xl border border-border bg-card p-3 text-sm">
+          <p className="font-bold">Ask for a raise</p>
+          <p className="text-muted-foreground">You played regularly and your pay is below the going rate for your level. Your club will match {formatWage(reviewedWage)} if you stay.</p>
+          <Button variant="outline" className="min-h-11 h-auto w-full whitespace-normal"
+            onClick={() => {
+              const reviewed = acceptClubWageReview(career);
+              onCareer(prev => prev === career ? reviewed : prev);
+            }}>
+            {career.contractYearsLeft > 0 ? "Stay with a raise" : "Renew with a raise"}
+          </Button>
+        </div>
       )}
       {onCareer && <AgentBrief career={career} clubs={clubs} onCareer={onCareer} />}
       {briefResult && <div data-transfer-brief-result={briefResult.status} className="space-y-2 rounded-xl border border-border bg-card p-3 text-xs">

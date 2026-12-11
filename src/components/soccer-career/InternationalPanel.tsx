@@ -42,7 +42,7 @@ const FULL_ROUNDS: IntlRound[] = ["QF", "SF", "F"];
 
 function ResultPill({ result }: { result: string }) {
   const good = result === "Winner";
-  const okay = result === "Runner-up" || result === "Semi-final";
+  const okay = result === "Runner-up" || result === "Semi-final" || result === "Third place";
   const bad = result === "Did Not Qualify" || result === "Not Selected";
   const cls = good
     ? "bg-amber-500/20 text-amber-300 border-amber-400/40"
@@ -58,7 +58,7 @@ function ResultPill({ result }: { result: string }) {
   );
 }
 
-function TieRow({ tie, nation }: { tie: IntlTie; nation: string }) {
+function TieRow({ tie }: { tie: Omit<IntlTie, "round" | "slot"> }) {
   const homeWon = tie.winner === tie.home;
   return (
     <div className={`flex items-center gap-1 text-[11px] rounded-md px-2 py-1 ${tie.mine ? "bg-primary/10 border border-primary/30" : "bg-muted/20"}`}>
@@ -74,6 +74,16 @@ function TieRow({ tie, nation }: { tie: IntlTie; nation: string }) {
         <FlagImg name={tie.away} size={14} />
       </span>
       {tie.pens && <span className="shrink-0 text-[9px] text-amber-400 font-bold">pens</span>}
+    </div>
+  );
+}
+
+function ThirdPlaceMatch({ tournament }: { tournament: IntlTournament }) {
+  if (!tournament.thirdPlace) return null;
+  return (
+    <div className="space-y-1">
+      <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Third-place match</div>
+      <TieRow tie={tournament.thirdPlace} />
     </div>
   );
 }
@@ -310,10 +320,11 @@ export function TournamentCard({
               return (
                 <div key={round} className="space-y-1">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{ROUND_LABEL[round]}</div>
-                  {ties.map(tie => <TieRow key={`${tie.round}${tie.slot}`} tie={tie} nation={t.nation} />)}
+                  {ties.map(tie => <TieRow key={`${tie.round}${tie.slot}`} tie={tie} />)}
                 </div>
               );
             })}
+            <ThirdPlaceMatch tournament={t} />
             {(["R16", "R32"] as IntlRound[]).map(round => {
               const all = t.bracket.filter(x => x.round === round);
               if (!all.length) return null;
@@ -324,7 +335,7 @@ export function TournamentCard({
                     {ROUND_LABEL[round]} <span className="normal-case font-normal">({all.length} ties)</span>
                   </div>
                   {mine.length
-                    ? mine.map(tie => <TieRow key={`${tie.round}${tie.slot}`} tie={tie} nation={t.nation} />)
+                    ? mine.map(tie => <TieRow key={`${tie.round}${tie.slot}`} tie={tie} />)
                     : <p className="text-[11px] text-muted-foreground px-2">{t.nation} were not in this round.</p>}
                 </div>
               );
@@ -608,10 +619,11 @@ export function InternationalHistoryTile({
           return (
             <div key={round} className="space-y-1">
               <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{ROUND_LABEL[round]}</div>
-              {ties.map(tie => <TieRow key={`${tie.round}${tie.slot}`} tie={tie} nation={last.nation} />)}
+              {ties.map(tie => <TieRow key={`${tie.round}${tie.slot}`} tie={tie} />)}
             </div>
           );
         })}
+        <ThirdPlaceMatch tournament={last} />
         <Button variant="outline" onClick={() => setOpen("none")} className="w-full h-8 text-xs font-bold">← Back</Button>
       </div>
     );

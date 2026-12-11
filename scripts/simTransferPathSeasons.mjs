@@ -225,7 +225,9 @@ console.log('2) the eight pairs the old rule refused, and nothing else');
   const want = EXPECTED.map(x => x.join(' + ')).sort();
   for (const s of seen) if (!want.includes(s)) fail(`a pairing the old rule refused links now and was not measured: ${s}`);
   for (const w of want) if (!seen.includes(w)) fail(`a pairing this round exists to restore does not link: ${w}`);
-  for (const key of lost) fail(`${key.replace('||', ' and ')} linked under the old rule and does not link now`);
+  if (lost.join('|') !== pairKey('Gerard Piqué', 'Lamine Yamal')) {
+    fail(`only the verified Barcelona non-overlap may lose a link: ${lost.join(', ')}`);
+  }
   if (gained.length !== 6) fail(`${gained.length} pairs gained a link where the measurement says 6`);
   /* each of the eight is a real link on the graph, one step apart, at the club named */
   for (const [a, b, club] of EXPECTED) {
@@ -353,12 +355,13 @@ if (!CONTROL) {
   console.log('6) the verified 2015 New York City FC graph stint and retained puzzle minimums');
   const pool = page.fallbackPlayers;
   const beforeKeys = page.clubSeasonsOf(pool);
-  const afterKeys = page.clubSeasonsOf(pool, 'classic');
-  // Compare the original Lampard control with the Liverpool additions held fixed.
-  for (const name of ['Alexander Isak', 'Virgil van Dijk']) beforeKeys.set(name, afterKeys.get(name));
+  // Isolate this historical change. Later verified transfers have their own
+  // checks and must not rewrite the minima in the older migration fixture.
+  const lampard = 'Frank Lampard';
+  const afterKeys = new Map(beforeKeys);
+  afterKeys.set(lampard, page.clubSeasonsOf(pool, 'classic').get(lampard));
   const beforeIndex = page.buildSeasonIndex(beforeKeys);
   const afterIndex = page.buildSeasonIndex(afterKeys);
-  const lampard = 'Frank Lampard';
   const villa = 'David Villa';
   const messi = 'Lionel Messi';
   const oldNeighbours = new Set([...page.linkedFrom(beforeIndex, beforeKeys.get(lampard))].map(step => step.name));
@@ -389,8 +392,8 @@ if (!CONTROL) {
   const companion = parseTransferPathCompanionMigration(read(path.join(ROOT,
     'supabase/migrations/20260907173202_quarantine_unreachable_transfer_path_puzzles_and_refresh_hints.sql')));
   const puzzles = [...companion.desired, ...page.fallbackPuzzles];
-  const generated = buildGraph(players, page.verifiedTransferPathStints(pool, 'classic', players));
-  const fallback = buildGraph(pool, page.verifiedTransferPathStints(pool, 'classic'));
+  const generated = buildGraph(players, page.verifiedTransferPathStints(pool, 'classic', players).filter(stint => stint.player === lampard));
+  const fallback = buildGraph(pool, page.verifiedTransferPathStints(pool, 'classic').filter(stint => stint.player === lampard));
   const changed = [];
   for (const [index, start] of fallback.names.entries()) {
     const prior = shortest(beforeKeys, beforeIndex, start);

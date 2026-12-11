@@ -1350,9 +1350,9 @@ export const HOCKEY_CONTENT: GameContentMap = {
         ],
       },
       {
-        heading: "Type goalie names in full, and block often",
+        heading: "Submit a full name and block often",
         items: [
-          "Goalies are missing from the suggestion list; type the full name and press Enter.",
+          "Suggestions include skaters and roster goalies. If a player is missing, type the full name and press Enter.",
           "Block like it is real Connect 4. Sometimes the right move is claiming a cell just to deny the row.",
         ],
       },

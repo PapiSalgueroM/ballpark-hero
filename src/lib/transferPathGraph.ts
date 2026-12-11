@@ -1,5 +1,6 @@
 import type { CareerPlayer } from '@/types/career';
 import { isActivePlayer, seasonSpan, type TransferPathRule } from '@/lib/transferPathModes';
+import { transferPathSpellsOverlap } from './transferPathOverlap.mjs';
 
 /* Round 475: the link rule, in one place the page can be read from.
    -------------------------------------------------------------------------
@@ -34,6 +35,7 @@ import { isActivePlayer, seasonSpan, type TransferPathRule } from '@/lib/transfe
 
 /** The keys one player's career contributes. See the note above for what each bucket meets. */
 export interface ClubSeasonKeys {
+  name: string;
   exact: Set<string>;
   calendar: Set<string>;
   span: Set<string>;
@@ -111,7 +113,7 @@ export function verifiedTransferPathStints(
 export function clubSeasonsOf(players: CareerPlayer[], rule?: TransferPathRule): Map<string, ClubSeasonKeys> {
   const map = new Map<string, ClubSeasonKeys>();
   for (const p of players) {
-    const keys: ClubSeasonKeys = { exact: new Set(), calendar: new Set(), span: new Set() };
+    const keys: ClubSeasonKeys = { name: p.name, exact: new Set(), calendar: new Set(), span: new Set() };
     for (const s of p.career) addSpell(keys, s.club, s.season);
     map.set(p.name, keys);
   }
@@ -132,9 +134,13 @@ export function shareClub(keys: Map<string, ClubSeasonKeys>, a: string, b: strin
   const ka = keys.get(a);
   const kb = keys.get(b);
   if (!ka || !kb) return null;
-  for (const key of ka.exact) if (kb.exact.has(key)) return clubOfKey(key);
-  for (const key of ka.calendar) if (kb.span.has(key)) return clubOfKey(key);
-  for (const key of ka.span) if (kb.calendar.has(key)) return clubOfKey(key);
+  for (const [held, other] of [[ka.exact, kb.exact], [ka.calendar, kb.span], [ka.span, kb.calendar]]) {
+    for (const key of held) {
+      if (!other.has(key)) continue;
+      const club = clubOfKey(key);
+      if (transferPathSpellsOverlap(a, b, club)) return club;
+    }
+  }
   return null;
 }
 
@@ -173,7 +179,9 @@ export function* linkedFrom(index: SeasonIndex, keys: ClubSeasonKeys): Generator
   for (const [held, others] of meets) {
     for (const key of held) {
       const club = clubOfKey(key);
-      for (const name of others.get(key) ?? []) yield { name, club };
+      for (const name of others.get(key) ?? []) {
+        if (transferPathSpellsOverlap(keys.name, name, club)) yield { name, club };
+      }
     }
   }
 }

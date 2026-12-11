@@ -1,5 +1,6 @@
 import type { CareerDraftEntry, PreDraftState } from './careerPreDraft';
 import { formatNumber } from './formatNumber';
+import { settleUsCareerChampion } from './usCareerChampion';
 /**
  * NHL My Career engine (2026-08-05). Hockey sibling of nflMyCareer.ts:
  * a fictional prospect living a whole career inside the real 32-team
@@ -143,6 +144,7 @@ export interface NhlSeasonLine {
   poChecking?: { seriesEdge: number; pointsTraded: number };
   awards: string[];
   teamResult: string;
+  championTeam?: string;
   salary: number;
 }
 
@@ -611,6 +613,7 @@ export function simNhlSeason(
     }
   }
   line.teamResult = result;
+  line.championTeam = settleUsCareerChampion('nhl', line, c, nhlEraTeamIds(c.eraId));
 
   // Round 103: sixteen wins is its own season, so it gets its own line.
   const poDepth = playoffDepthOf(poStage >= 0, poStage);

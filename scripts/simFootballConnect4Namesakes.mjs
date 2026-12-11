@@ -37,6 +37,7 @@ const psgBrazilian = board('classic-12', 'Brazilian', 'Played for PSG');
 const psgPortuguese = board('classic-16', 'Portuguese', 'Played for PSG');
 const italianArgentine = board('classic-9', 'Played in Serie A', 'Argentine');
 const isakDortmund = board('classic-10', 'Played in the Premier League', 'Played for Dortmund');
+const isakValuation = board('classic-3', 'Market Value Has Exceeded €100M', 'Played for Liverpool');
 const game = 'football-connect4';
 const pair = (name, cell) => normalized(`${name}|${cell.rowAttribute}|${cell.columnAttribute}`);
 const fact = (name, clue) => ({ game, cache_key: `attr|${normalized(name)}|${normalized(clue)}`,
@@ -55,6 +56,7 @@ const stints = [
   { player_name: 'Vitinha', club: 'FC Porto', nationality: 'Portugal' },
   { player_name: 'Vitinha', club: 'Genoa CFC', nationality: 'Portugal' },
   { player_name: 'Alexander Isak', club: 'Borussia Dortmund', nationality: 'Sweden' },
+  { player_name: 'Alexander Isak', club: 'Liverpool FC', nationality: 'Sweden' },
 ].map(row => ({ ...row, name_folded: normalized(row.player_name) }));
 
 export function fixture(cache = [], aiAnswer) {
@@ -179,6 +181,22 @@ const checks = {
     assert.equal(verdict.valid, true);
     assert.equal(verdict.cached, true);
     assert.deepEqual(writes, []);
+  },
+  'Isak qualifies for Liverpool and the euro valuation after a stale model rejection': async () => {
+    const isak = 'Alexander Isak';
+    const badPair = positivePair(isak, isakValuation);
+    badPair.verdict = { ...badPair.verdict, valid: false, matchesRow: false };
+    const badValue = fact(isak, isakValuation.rowAttribute);
+    badValue.verdict.match = false;
+    const club = fact(isak, isakValuation.columnAttribute);
+    for (const history of [[], [badPair, badValue, club], [badValue, club]]) {
+      const { ask, writes } = fixture(history);
+      assert.equal((await ask(isak, isakValuation)).valid, true);
+      assert.ok(writes.some(row => row.cache_key === badValue.cache_key && row.verdict.match === true));
+    }
+    const { ask } = fixture();
+    assert.equal((await ask('Other Isak', isakValuation)).valid, false);
+    assert.equal((await ask(isak, { ...isakValuation, columnAttribute: 'Played for Chelsea' })).valid, false);
   },
 };
 

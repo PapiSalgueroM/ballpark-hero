@@ -32,6 +32,7 @@ import { getNbaCorruptionEvents } from './nbaCareerCorruption';
 import { buildFaWindow, contactFaTeam } from './usCareerFreeAgency';
 import type { FaBuildArgs, FaWindow, FaPushArgs } from './usCareerFreeAgency';
 import { keyedRng } from './keyedRng';
+import { settleUsCareerChampion } from './usCareerChampion';
 import { playNbaLateClock, type LateClockResult } from './nbaLateClock';
 import { applyNbaRotationCamp, applyRotationRole, drawNbaCampIncumbent, drawRotationComparison, ordinaryRotationRole, readNbaRotationCampReceipt, takeNbaRotationCampReceipt, type NbaRotationCamp } from './nbaRotationCamp';
 import { summerCareerKey } from './usCareerSummer';
@@ -118,6 +119,7 @@ export interface NbaSeasonLine {
   poMpg?: number; poSpg?: number; poBpg?: number;
   awards: string[];
   teamResult: string;
+  championTeam?: string;
   salary: number;
   /** Round 1103: minutes, steals and blocks a game. An absent key is a season saved before Round 1103, whose
    *  whole number points and three part line stay exactly as saved. */
@@ -928,6 +930,7 @@ export function simNbaSeason(
     }
   }
   line.teamResult = result;
+  line.championTeam = settleUsCareerChampion('nba', line, c, nbaEraTeamIds(c.eraId));
   /* Round 1103: the club's record, one draw inside the band its result implies, higher for a stronger club.
      Saved, because the MVP is decided on it; the Season Center shows this record when the key is there. */
   {

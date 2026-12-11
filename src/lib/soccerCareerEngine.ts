@@ -49,7 +49,7 @@ import {
    imports nothing, so Club Manager never enters this page's bundle. */
 import { CAREER_CLUB_POOL, CAREER_POOL_SINCE } from '@/data/soccerCareerClubPool';
 import {
-  getEraStars, getEraTopClubs, getEraLeagueClubs, getEraUclOpponents,
+  getEraStars, getDatedAwardContender, getEraTopClubs, getEraLeagueClubs, getEraUclOpponents,
   getEraRivalName, adjustClubsForYear, getExtraEvents, rollSeasonInjury,
   BDOR_WIN_MIN_GOALS, rollPotential, pickPhoneTexts, PHONE_POOL,
 } from "./careerEras";
@@ -7955,10 +7955,12 @@ export function simulateUCL(state: CareerState, season: SeasonRecord): UCLResult
   // season with regular playing time can help the club in the main bracket.
   const formOverall = isUcl && season.type === "playing" && !season.injurySevere
     && (season.leagueApps ?? 0) >= 20 ? season.ovr : undefined;
-  const scoringForm = formOverall !== undefined && season.apps > 0 && season.rating >= 7.5
+  const scoringRate = formOverall !== undefined && season.apps > 0 && season.rating >= 7.5
     && ["ST", "CAM", "LW", "RW"].includes(state.position)
-    ? clamp((season.goals / season.apps - 0.72) / 0.38, 0, 1) * clamp((formOverall - 88) / 8, 0, 1)
+    ? clamp((season.goals / season.apps - 0.72) / 0.38, 0, 1)
     : 0;
+  const ratedScoring = clamp(((formOverall ?? 88) - 88) / 8, 0, 1);
+  const scoringForm = scoringRate * ratedScoring;
   const knockoutForm = formOverall === undefined ? 0
     : seasonPerformanceBoost(formOverall, season.rating) / 3 + scoringForm * 0.025;
   /* Round 972: the old qualification rate (85 percent at tier 1, 35 at tier 2)
@@ -7997,7 +7999,8 @@ export function simulateUCL(state: CareerState, season: SeasonRecord): UCLResult
   let legacyPlayerGoals = 0;
   const usedOpponents = new Set<string>([state.currentClub]);
   const isAttacker = ["ST", "CAM", "LW", "RW"].includes(state.position);
-  const playerShare = tournamentGoalShare(state.position, state.overall) * (1 + scoringForm * 0.25);
+  // Sustained club form helps the player's share even below elite overall.
+  const playerShare = tournamentGoalShare(state.position, state.overall) * (1 + (scoringRate + scoringForm) * 0.125);
 
   // Draw the binomial share of the actual goals with the original match roll.
   const playerGoalsFromScore = (goalsFor: number, roll: number) => {
@@ -8592,11 +8595,15 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
 
   const allNomineeData: BallonDorNominee[] = [];
   if (eraCount > 0) {
-    for (const star of eraStars.slice(0, eraCount)) {
+    const dated = getDatedAwardContender(year);
+    const stars = eraStars.slice(0, eraCount);
+    for (const star of dated ? [...stars, dated] : stars) {
       if (usedNames.has(star.name)) continue;
       usedNames.add(star.name);
-      const goals = rand(star.baseGoals[0], star.baseGoals[1]);
-      const assistRoll = Math.random();
+      const random = star === dated ? keyedRng(`soccer-dated-ballot|${soccerDeckIdentity(state)}|${year}|${star.name}`) : Math.random;
+      const draw = (min: number, max: number) => Math.floor(random() * (max - min + 1)) + min;
+      const goals = draw(star.baseGoals[0], star.baseGoals[1]);
+      const assistRoll = random();
       /* Round 130: if the sim has moved him, he is at the club the sim moved
          him to. One truth, shared with the phone's transfer feed. */
       const starClub = worldClubOf(state, star.name) ?? star.club;
@@ -8606,9 +8613,9 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
       const starIntl = intlHonour(star.nationality);
       if (starIntl) trophies.push(starIntl);
 
-      const overall = clamp(82 + star.power + rand(-2, 2), 78, 96);
+      const overall = clamp(82 + star.power + draw(-2, 2), 78, 96);
       const { assists, performance } = simulatedBallotLine(`${soccerDeckIdentity(state)}|${year}|${star.name}|ballot`, star.position, overall, 1, goals, assistRoll);
-      const pts = calcBdorPoints(goals, assists, overall, 1, trophies, starClub, eraTopClubs, ballotRolePoints(star.position, 1, assists, performance)) + star.power * rand(1, 3);
+      const pts = calcBdorPoints(goals, assists, overall, 1, trophies, starClub, eraTopClubs, ballotRolePoints(star.position, 1, assists, performance)) + star.power * draw(1, 3);
       allNomineeData.push({
         name: star.name, nationality: star.nationality, position: star.position,
         club: starClub, points: pts, goals, assists, trophies, performance, isPlayer: false,
@@ -9235,6 +9242,30 @@ export function dismissAppealResult(prev: CareerState, clubs: ClubData[]): Caree
 }
 
 /* ─── Stay at current club ─── */
+export function clubWageReview(state: CareerState): number | null {
+  const situation = state.transferSituation?.type;
+  if (state.phase !== "transfer_window" || state.retired || state.loan
+    || !situation || situation === "club_move" || situation === "frozen_out"
+    || (state.contractYearsLeft > 0 && loyaltyUncutWage(state) !== state.weeklyWage)) return null;
+  const season = state.seasons.at(-1);
+  if (!season || season.type !== "playing" || season.club !== state.currentClub
+    || season.rating < 7 || (season.leagueApps ?? season.apps) < 20) return null;
+
+  const floor = wageForTier(state.currentClubTier, state.overall, low => low);
+  const normalWage = state.contractYearsLeft > 0 ? state.weeklyWage
+    : Math.max(state.weeklyWage, soccerExtensionQuote({ ...state, weeklyWage: loyaltyUncutWage(state) }).weeklyWage);
+  return floor > normalWage ? floor : null;
+}
+
+export function acceptClubWageReview(prev: CareerState): CareerState {
+  const wage = clubWageReview(prev);
+  if (wage === null) return prev;
+  const next = stayAtClub(prev);
+  next.weeklyWage = wage;
+  next.events = [...next.events, `📝 Stayed at ${next.currentClub} after a wage review (${formatWage(next.weeklyWage)}).`];
+  return next;
+}
+
 export function stayAtClub(prev: CareerState): CareerState {
   const s = { ...prev }; s.pendingOffers = []; s.transferSituation = null; s.pendingLoanOffers = null; s.phase = "playing";
   clearTransferBrief(s, prev, projectLeagueApps);

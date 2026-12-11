@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContractsCard } from '@/components/club-manager/ContractsCard';
 import {
   startCareer, moneyIn, wageBill, wageCapFrom, renewalTerms, renewalTermsWithClause,
-  renewContract, renewContractWithClause, saveCareer, loadCareer, type CareerState,
+  renewContract, renewContractWithClause, renewContractForTerm, saveCareer, loadCareer, type CareerState,
 } from '@/lib/clubManager';
 
 type Kind = 'plain' | 'clause';
@@ -66,6 +66,46 @@ beforeEach(() => localStorage.clear());
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('Club Manager contract preview', () => {
+  it('lets a manager choose and save a longer contract before the current deal expires', () => {
+    const { career, id } = fixture();
+    const longer = { ...career, budget: 100, squad: career.squad.map(p => p.id === id
+      ? { ...p, age: 21, contractYears: 3, releaseClause: undefined, relegationTerms: undefined }
+      : p) };
+    const before = JSON.stringify(longer);
+    let committed: CareerState | null = null;
+    const view = render(<ContractsCard career={longer} onRenew={vi.fn()} onRenewWithClause={vi.fn()} onCommit={commit => {
+      committed = commit(longer);
+      return !!committed && saveCareer(committed);
+    }} />);
+    fireEvent.click(view.getByText('Choose contract length'));
+    fireEvent.change(view.getByLabelText('Player to renew'), { target: { value: id } });
+    const select = view.getByLabelText('New contract term');
+    expect(within(select).getAllByRole('option').map(option => option.textContent)).toEqual(['4 years', '5 years']);
+    fireEvent.change(select, { target: { value: '5' } });
+    const wage = renewalTerms(longer.squad.find(p => p.id === id)!).wage;
+    const fee = Math.max(0.1, Math.round(wage * 5 * 0.045 * 10) / 10);
+    expect(view.getByText(`5 years at ${wage}k a week. ${moneyIn(career)(fee)} to sign.`)).toBeVisible();
+    expect(committed).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'Sign new contract' }));
+    const saved = loadCareer()!;
+    expect(saved.budget).toBeCloseTo(100 - fee);
+    expect(saved.squad.find(p => p.id === id)).toMatchObject({ contractYears: 5, wage });
+    expect(JSON.stringify(longer)).toBe(before);
+  });
+
+  it('rejects a shorter deal, an unaffordable deal and terms beyond the age limits', () => {
+    const { career, id } = fixture();
+    const contractFor = (age: number, years: number) => ({ ...career,
+      squad: career.squad.map(p => p.id === id ? { ...p, age, contractYears: years, releaseClause: undefined } : p) });
+    const cases = [[contractFor(17, 1), 4], [contractFor(21, 1), 6], [contractFor(21, 3), 3],
+      [{ ...contractFor(21, 2), budget: 0 }, 4]] as const;
+    for (const [state, years] of cases) {
+      const before = JSON.stringify(state);
+      expect(renewContractForTerm(state, id, years)).toBeNull();
+      expect(JSON.stringify(state)).toBe(before);
+    }
+  });
+
   it('shows both complete real renewal quotes without mutating career or saving', () => {
     const { career, id } = fixture(), before = JSON.stringify(career);
     const onRenew = vi.fn(), onClause = vi.fn(), writes = vi.spyOn(Storage.prototype, 'setItem');

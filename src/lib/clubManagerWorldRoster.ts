@@ -39,7 +39,7 @@ export interface WorldRosterTransfer {
   player: WorldRosterPlayer;
   from: string | null;
   to: string | null;
-  kind: 'permanent' | 'loan' | 'loan-return' | 'release' | 'retire' | 'snapshot' | 'sandbox';
+  kind: 'permanent' | 'loan' | 'loan-return' | 'release' | 'retire' | 'snapshot' | 'sandbox' | 'intake';
   key?: string;
   since?: number;
   /** Original position certified by the actual projected source, before retraining. */
@@ -295,14 +295,16 @@ export function recordWorldRosterTransfer<T extends WorldRosterWriteContext>(
     || (transfer.originPosition !== undefined && !positions.has(transfer.originPosition))
     || transfer.player.onLoan === true || transfer.kind === 'loan' || transfer.kind === 'loan-return') return career;
   const editing = transfer.kind === 'sandbox' && career.sandbox === true;
-  const snapshot = transfer.kind === 'snapshot' || editing;
+  const intake = transfer.kind === 'intake';
+  const snapshot = transfer.kind === 'snapshot' || editing || intake;
   const owned = transfer.kind === 'permanent' || snapshot;
   if (!owned && transfer.kind !== 'release' && transfer.kind !== 'retire') return career;
-  if (snapshot ? !text(transfer.from) || (!editing && transfer.from !== career.clubName) || transfer.to !== transfer.from
+  if (snapshot ? !text(transfer.from) || (!editing && !intake && transfer.from !== career.clubName) || transfer.to !== transfer.from
     : owned ? !text(transfer.to) || transfer.to === transfer.from : transfer.to !== null) return career;
   const matches = (held?.records ?? []).filter(record => samePlayer(transfer.player, record.origin, year));
   const carried = transfer.key ?? transfer.player.worldRosterKey;
   const previous = carried ? held?.records.find(record => record.key === carried) : matches.length === 1 ? matches[0] : undefined;
+  if (intake && matches.length > 0) return career;
   const position = transfer.originPosition ?? transfer.player.position;
   const freshKey = transfer.from === null ? null : keyOf(career.eraId ?? 'now', { club: transfer.from,
     name: transfer.player.name, position, birthYear: year - transfer.player.age,

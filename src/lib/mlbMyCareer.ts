@@ -14,6 +14,7 @@ import { US_ENGINE_SEASON, seasonLength, toSlate, fullSeasonOf, postseasonRounds
 import { mlbSeasonScore, wonAward } from './careerAwards';
 import { mlbHitterTotals, mlbThousandths } from './mlbHitterTotals';
 import { keyedRng } from './keyedRng';
+import { settleUsCareerChampion } from './usCareerChampion';
 import { draftRival, judgeRivalSeason, rivalSeasonStream, rivalSeasonDraws, rivalKindOf } from './careerRival';
 import type { CareerRival, RivalSeasonPlay } from './careerRival';
 
@@ -180,6 +181,7 @@ export interface MlbSeasonLine {
   poAppearances?: number; poStrikeouts?: number; poEra?: number; poExtraRelief?: true;
   awards: string[];
   teamResult: string;
+  championTeam?: string;
   salary: number;
 }
 
@@ -732,6 +734,7 @@ export function simMlbSeason(
     if (result === 'WON THE WORLD SERIES') { c.rings += 1; c.fanbase = Math.min(100, c.fanbase + 14); notes.push('💍 A RING. The parade is downtown.'); }
   }
   line.teamResult = result;
+  line.championTeam = settleUsCareerChampion('mlb', line, c, mlbEraTeamIds(c.eraId));
 
   // Round 103: October is a handful of games against the best pitching a
   // hitter sees all year, so this is a total for the run, not an average.

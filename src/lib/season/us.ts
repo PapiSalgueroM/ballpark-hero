@@ -378,8 +378,14 @@ export function usPlayoffLay(given: UsSeasonBind, row: UsRow, ctx: UsSeasonCtx |
   if (ctx?.shape && ctx.order.length > 1 && bind.pathNamed !== false) {
     const conf = shuffled(Array.from({ length: ctx.confSlots }, (_, i) => i + 1), rng);
     const other = shuffled(Array.from({ length: ctx.order.length - 1 - ctx.confSlots }, (_, i) => ctx.confSlots + 1 + i), rng);
+    // A named replay of a saved final loss must show the same champion.
+    const savedChampion = ctx.order.indexOf(row.championTeam ?? '');
+    const earlierOpponents = conf.filter(slot => slot !== savedChampion);
     slots = Array.from({ length: n }, (_, r) => {
-      const slot = r === bind.rounds.length - 1 ? other[0] : conf[r];
+      const final = r === bind.rounds.length - 1;
+      const slot = final
+        ? (!depth.champion && savedChampion > 0 ? (other.includes(savedChampion) ? savedChampion : undefined) : other[0])
+        : earlierOpponents[r];
       return slot === undefined ? null : slot;
     });
   }

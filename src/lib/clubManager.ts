@@ -6,7 +6,8 @@ import { foldSpecialLatin } from '@/lib/nameFold';
 import { nameModerationError } from '@/lib/nameModeration';
 import { realLeagueFixtureKeyForStart, realLeagueFixturePairs, realLeagueFixtureCoverage } from '@/lib/clubManagerFixtures';
 import { clubWorldCup2025TeamCampaign } from '@/lib/soccerClubWorldCup';
-import { INTERCONTINENTAL_CUP_SCHEDULE, INTERCONTINENTAL_CUP_YEAR, intercontinentalCupDate, simIntercontinentalCupMatch, type IntercontinentalCupMatch } from '@/lib/clubIntercontinentalCup';
+import { CLUB_MANAGER_HISTORICAL_DEBUTS, HISTORICAL_DEBUT_EDITION, type HistoricalDebutIntake } from '@/data/clubManagerHistoricalDebuts';
+import { ANNUAL_INTERCONTINENTAL_EDITION, INTERCONTINENTAL_CUP_YEAR, intercontinentalCupSchedule, intercontinentalCupDate, simIntercontinentalCupMatch, type AnnualIntercontinentalState, type IntercontinentalCupMatch } from '@/lib/clubIntercontinentalCup';
 import { noteHighestScoring } from '@/lib/clubManagerRecords';
 import { premierLeagueGoalRates } from '@/lib/leagueScoreLaw';
 import { settleGoalReviews, penaltyReviews, awardReviewedPenalties, cmVarCovers, cmVarKindsAsked, cmVarKindsOf, cmVarGoalLift, type CmVarDecision, type CmVarKind, type CmVarAsk } from '@/lib/clubManagerVar';
@@ -3073,13 +3074,17 @@ export function nationStanding(career: CareerState): number {
  * manager the game has never asked to name.
  */
 export function nationOfferFor(career: CareerState): NationOffer | null {
+  return nationalOpportunity(career, 70);
+}
+
+function nationalOpportunity(career: CareerState, minimumStanding: number): NationOffer | null {
   /* Round 514: he can turn the international job off before kickoff, and then
      the country never calls. On by default, so an older save is unchanged. */
   if (!nationJobsOn(career)) return null;
   if (career.nationJob) return null;
   if (career.eraId && isHistoricEra(career.eraId)) return null;
   const standing = nationStanding(career);
-  if (standing < 70) return null;
+  if (standing < minimumStanding) return null;
   /* Round 303: a created manager has a homeland, and his own federation is
      the one that calls when the tournament engine can run its games. Before
      the manager had a name, the club's own country was the only honest
@@ -3105,13 +3110,28 @@ export function nationOfferFor(career: CareerState): NationOffer | null {
 export function takeNationJob(career: CareerState): CareerState {
   const offer = nationOfferFor(career);
   if (!offer) return career;
+  return appointNationManager(career, offer.nation, `${offer.nation} have their manager: you take the national team job alongside ${career.clubName}.`);
+}
+
+/** Experienced managers can approach the same federation that could offer them the job. */
+export function nationApplicationFor(career: CareerState): string | null {
+  if (career.history.length < 3 || career.nationApplicationSeason === career.season || career.retired
+    || career.sacked || career.wilderness || career.live || career.pendingSummary || nationOfferFor(career)) return null;
+  return nationalOpportunity(career, 60)?.nation ?? null;
+}
+
+export function applyForNationJob(career: CareerState): CareerState | null {
+  const nation = nationApplicationFor(career);
+  if (!nation) return null;
+  return appointNationManager({ ...career, nationApplicationSeason: career.season }, nation,
+    `${nation} accepted your application. You will manage the national team alongside ${career.clubName}.`);
+}
+
+function appointNationManager(career: CareerState, nation: string, news: string): CareerState {
   return {
     ...career,
-    nationJob: { nation: offer.nation, since: career.season, played: 0, lastResult: null, lastYear: null, won: 0 },
-    aiHeadlines: [
-      `\u{1F310} ${offer.nation} have their manager: you take the national team job alongside ${career.clubName}.`,
-      ...career.aiHeadlines,
-    ].slice(0, 8),
+    nationJob: { nation, since: career.season, played: 0, lastResult: null, lastYear: null, won: 0 },
+    aiHeadlines: [`\u{1F310} ${news}`, ...career.aiHeadlines].slice(0, 8),
   };
 }
 
@@ -3857,9 +3877,13 @@ export interface CareerState {
   wilderness?: WildernessState | null;
   /** Round 202: the national team post, held alongside the club job. */
   nationJob?: NationJob | null;
+  nationApplicationSeason?: number;
   nationCampaign?: NationCampaign;
+  historicalDebuts?: HistoricalDebutIntake;
+  preseasonFriendlies?: { season: number; club: string; results: PreseasonFriendlyResult[] };
   clubWorldCup2025?: NonNullable<ReturnType<typeof clubWorldCup2025TeamCampaign>>;
   intercontinentalCup2025?: IntercontinentalCupMatch[];
+  annualIntercontinental?: AnnualIntercontinentalState;
   /** Round 102: the domestic cup as a real sixteen club bracket. */
   cupBracket?: CupTie[];
   /** Round 1035: a cup field short of sixteen clubs (a one league nation:
@@ -9911,6 +9935,10 @@ export function ensureContracts(state: CareerState): void {
   if (state.wageCap === undefined) state.wageCap = wageCapFrom(wageBill(state));
 }
 
+function renewalFee(wage: number, years: number): number {
+  return Math.max(0.1, Math.round(wage * years * 0.045 * 10) / 10);
+}
+
 /** What he wants to sign again: longer and dearer the better he is. */
 export function renewalTerms(p: CMPlayer): { years: number; wage: number; fee: number } {
   const current = p.wage ?? wageFor(p);
@@ -9930,7 +9958,7 @@ export function renewalTerms(p: CMPlayer): { years: number; wage: number; fee: n
      signed is one year played, which is what the screen has always implied. */
   const years = p.age >= 32 ? 2 : p.age >= 29 ? 2 : 4;
   // Signing on fee, out of the transfer budget, in millions.
-  const fee = Math.max(0.1, Math.round(wage * years * 0.045 * 10) / 10);
+  const fee = renewalFee(wage, years);
   return { years, wage, fee };
 }
 
@@ -9950,7 +9978,7 @@ export function renewalTerms(p: CMPlayer): { years: number; wage: number; fee: n
 export function renewalTermsWithClause(p: CMPlayer): { years: number; wage: number; fee: number; clause: number } {
   const base = renewalTerms(p);
   const wage = Math.max(1, Math.round(base.wage * 0.88));
-  const fee = Math.max(0.1, Math.round(wage * base.years * 0.045 * 10) / 10);
+  const fee = renewalFee(wage, base.years);
   const clause = Math.max(0.5, Math.round(sellValue(p) * 1.5 * 10) / 10);
   return { years: base.years, wage, fee, clause };
 }
@@ -10024,7 +10052,7 @@ export function relegationRenewalTerms(career: CareerState, playerId: string) {
 }
 
 function signRenewal(career: CareerState, p: CMPlayer, terms: ReturnType<typeof renewalTerms>, releaseClause?: number,
-  rider?: CMPlayer['relegationTerms']): CareerState | null {
+  rider?: CMPlayer['relegationTerms'], recordInWorld = false): CareerState | null {
   if (p.onLoan || terms.fee > career.budget || relegationRenewalLocked(career, p)
     || p.openingContract?.status === 'verified' && terms.years <= (p.contractYears ?? 0)) return null;
   const state = {
@@ -10039,12 +10067,36 @@ function signRenewal(career: CareerState, p: CMPlayer, terms: ReturnType<typeof 
     }),
   };
   // Keep the signed contract with its registered club when the manager changes jobs.
-  if ((rider || p.relegationTerms || p.openingContract) && livingWorldOf(state)) {
+  if ((recordInWorld || rider || p.relegationTerms || p.openingContract) && livingWorldOf(state)) {
     const player = dealHolder(state, p.id)!;
     const source = actualRosterTransferSource(state, player, state.clubName);
     if (source) return recordWorldRosterTransfer(state, { player, from: state.clubName, to: state.clubName, kind: 'snapshot', ...source });
   }
   return state;
+}
+
+/** Longer plain terms that a player will consider now. Existing clauses keep their own renewal path. */
+export function availableRenewalYears(career: CareerState, playerId: string): number[] {
+  const p = dealHolder(career, playerId);
+  if (!p || p.onLoan || p.isYouth || p.releaseClause || p.relegationTerms || career.live
+    || career.sacked || career.retired || career.wilderness || career.pendingSummary) return [];
+  const max = p.age < 18 ? 3 : p.age >= 32 ? 2 : 5;
+  const years: number[] = [];
+  for (let term = Math.max(2, (p.contractYears ?? 0) + 1); term <= max; term++) years.push(term);
+  return years;
+}
+
+export function renewalTermsForYears(career: CareerState, playerId: string, years: number): ReturnType<typeof renewalTerms> | null {
+  const p = dealHolder(career, playerId);
+  if (!p || !availableRenewalYears(career, playerId).includes(years)) return null;
+  const { wage } = renewalTerms(p);
+  return { years, wage, fee: renewalFee(wage, years) };
+}
+
+export function renewContractForTerm(career: CareerState, playerId: string, years: number): CareerState | null {
+  const p = dealHolder(career, playerId);
+  const terms = renewalTermsForYears(career, playerId, years);
+  return p && terms ? signRenewal(career, p, terms, undefined, undefined, true) : null;
 }
 
 export function renewContractWithRelegationTerms(career: CareerState, playerId: string): CareerState | null {
@@ -12140,24 +12192,29 @@ function runIntlBreaks(state: CareerState): void {
 }
 
 function advanceIntercontinentalCup(state: CareerState, previousWeek = state.week): void {
-  if (worldYear(state) !== INTERCONTINENTAL_CUP_YEAR || state.week === 0) return;
-  const matches = state.intercontinentalCup2025 ?? [];
-  if (matches.length === INTERCONTINENTAL_CUP_SCHEDULE.length) return;
+  const year = worldYear(state);
+  const annual = state.annualIntercontinental;
+  const edition = year === INTERCONTINENTAL_CUP_YEAR ? year : year === 2026 && annual?.edition === ANNUAL_INTERCONTINENTAL_EDITION ? year : null;
+  if (edition === null || state.week === 0) return;
+  const schedule = intercontinentalCupSchedule(edition);
+  const matches = edition === 2025 ? state.intercontinentalCup2025 ?? [] : annual?.openingMatches ?? [];
+  if (matches.length >= schedule.length) return;
   const dates = entryDatesOf(state);
   const playedThrough = dates[state.week - 1];
   if (!playedThrough) return;
   const due = dateKey(playedThrough);
   const next = [...matches];
-  for (const match of INTERCONTINENTAL_CUP_SCHEDULE.slice(matches.length)) {
-    if (dateKey(intercontinentalCupDate(match)) > due) break;
-    next.push(simIntercontinentalCupMatch(next, String(worldSeedOf(state) ?? 'legacy'), name => eraClubDefFor(name, state.eraId, state).tier));
+  for (const match of schedule.slice(matches.length)) {
+    if (dateKey(intercontinentalCupDate(match, edition)) > due) break;
+    next.push(simIntercontinentalCupMatch(next, String(worldSeedOf(state) ?? 'legacy'), name => eraClubDefFor(name, state.eraId, state).tier, edition));
   }
   if (next.length === matches.length) return;
-  state.intercontinentalCup2025 = next;
-  const final = INTERCONTINENTAL_CUP_SCHEDULE.at(-1)!;
+  if (edition === 2025) state.intercontinentalCup2025 = next;
+  else if (annual) state.annualIntercontinental = { ...annual, openingMatches: next };
+  const final = schedule.at(-1)!;
   const before = dates[previousWeek - 1];
-  if (next.length === INTERCONTINENTAL_CUP_SCHEDULE.length && previousWeek < state.week
-    && (!before || dateKey(before) < dateKey(intercontinentalCupDate(final)))
+  if (next.length === schedule.length && previousWeek < state.week
+    && (!before || dateKey(before) < dateKey(intercontinentalCupDate(final, edition)))
     && !state.sacked && state.customClub?.name !== state.clubName
     && clubKeyOf(next.at(-1)!.winner) === clubKeyOf(state.clubName)
     && !state.trophies.some(trophy => trophy.name === 'Intercontinental Cup' && trophy.season === state.season)) {
@@ -15899,7 +15956,7 @@ function worldUelField(state: CareerState, tables: { league: Pick<LeagueDef, 'id
  * stripped of worldComps anyway; this skips opening them, which cost a daily start a median of 55 ms a date on a
  * runner (simWorldEuro section 6). Opening draws nothing, so no deal moves either way.
  */
-export interface StartCareerOptions { premierLeagueReserves?: typeof PL_OPENING_RESERVES_2026; openingContractTerms?: typeof OPENING_CONTRACT_EDITION; noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring; premierLeagueAvailability?: PremierLeagueAvailability; premierLeagueRivalAvailability?: PremierLeagueRivalAvailability }
+export interface StartCareerOptions { historicalDebuts?: typeof HISTORICAL_DEBUT_EDITION; intercontinentalEdition?: typeof ANNUAL_INTERCONTINENTAL_EDITION; premierLeagueReserves?: typeof PL_OPENING_RESERVES_2026; openingContractTerms?: typeof OPENING_CONTRACT_EDITION; noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring; premierLeagueAvailability?: PremierLeagueAvailability; premierLeagueRivalAvailability?: PremierLeagueRivalAvailability }
 /** The options both dailies start a career with. */
 export const DAILY_START: StartCareerOptions = { noWorldComps: true };
 /* The states a start was asked to open nothing on, read by openWorldUclOnStart (a set of objects, never saved). */
@@ -18670,6 +18727,42 @@ function myMatchStrength(state: CareerState, xi: XiSlot[]): number {
  *  scripts/simCmInternationals.mjs prices a break with it. */
 export function matchStrengthNow(state: CareerState): number {
   return myMatchStrength(state, effectiveXIWithSlots(state));
+}
+
+interface PreseasonFriendlyResult {
+  opponent: string;
+  homeGoals: number;
+  awayGoals: number;
+}
+
+export function preseasonFriendlyResults(career: CareerState): PreseasonFriendlyResult[] {
+  const record = career.preseasonFriendlies;
+  if (record?.season !== career.season || record.club !== career.clubName || !Array.isArray(record.results)) return [];
+  return record.results.slice(0, 3).filter(row => row && typeof row.opponent === 'string'
+    && Number.isInteger(row.homeGoals) && row.homeGoals >= 0 && row.homeGoals <= 7
+    && Number.isInteger(row.awayGoals) && row.awayGoals >= 0 && row.awayGoals <= 7);
+}
+
+export function preseasonFriendlyLeagues(career: CareerState): Pick<LeagueDef, 'id' | 'name' | 'clubs'>[] {
+  const results = preseasonFriendlyResults(career);
+  if (career.week !== 0 || career.transferWindow !== 'summer' || career.live || career.pendingSummary
+    || career.sacked || career.retired || career.wilderness || results.length >= 3) return [];
+  const excluded = new Set([...career.leagueClubs, career.clubName, ...results.map(result => result.opponent)]);
+  const leagueId = careerLeagueOf(career).id;
+  const leagues = career.eraId && isHistoricEra(career.eraId) ? eraLeaguesFor(career.eraId) : startLeaguesFor(leagueId);
+  return leagues.filter(league => league.id !== leagueId).map(league => ({ id: league.id, name: league.name,
+    clubs: (career.leagueOverrides?.[league.id] ?? league.clubs).filter(club => !excluded.has(club) && ordinaryClubAllowed(club, career.customClub)),
+  })).filter(league => league.clubs.length > 0);
+}
+
+export function playPreseasonFriendly(career: CareerState, opponent: string): CareerState | null {
+  if (!preseasonFriendlyLeagues(career).some(league => league.clubs.includes(opponent))) return null;
+  const seed = keyedRng(`preseason-friendly|${worldSeedOf(career) ?? career.eraId}|${career.season}|${career.clubName}|${opponent}`);
+  const tactics = MENT_MOD[career.mentality] ?? MENT_MOD.balanced;
+  const [homeGoals, awayGoals] = simScore(matchStrengthNow(career), oppStrengthVsMe(career, opponent),
+    0.2 + tactics.atk, -0.08 + tactics.def, 1, seed);
+  const results = [...preseasonFriendlyResults(career), { opponent, homeGoals, awayGoals }];
+  return { ...career, preseasonFriendlies: { season: career.season, club: career.clubName, results } };
 }
 
 /** Round 1229: the table itself lives in clubManagerGoalWeight.ts, one copy for my men, theirs and the league book. */
@@ -24599,6 +24692,10 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
     week: 0,
     startYear: era.startYear,
     eraId: era.id,
+    ...(!world && historic && !opts?.noWorldComps && opts?.historicalDebuts === HISTORICAL_DEBUT_EDITION
+      ? { historicalDebuts: { edition: HISTORICAL_DEBUT_EDITION, admitted: [] } } : {}),
+    ...(!world && !historic && !custom && !opts?.noWorldComps && era.startYear === 2026 && opts?.intercontinentalEdition === ANNUAL_INTERCONTINENTAL_EDITION
+      ? { annualIntercontinental: { edition: ANNUAL_INTERCONTINENTAL_EDITION, openingMatches: [], uefaQualifiers: [] } } : {}),
     retiredNames: [],
     retiredLastSummer: [],
     budget: club.budget,
@@ -24807,6 +24904,41 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
   return recordAiDeals(state, unrecorded);
 }
 
+function registerHistoricalDebuts(state: CareerState): void {
+  const intake = state.historicalDebuts;
+  if (intake?.edition !== HISTORICAL_DEBUT_EDITION || !Array.isArray(intake.admitted)
+    || !state.startYear || !state.eraId || !isHistoricEra(state.eraId)) return;
+  const pending = CLUB_MANAGER_HISTORICAL_DEBUTS.filter(entry => entry.debutDate >= state.startYear! * 10000 + 801
+    && entry.debutDate < (worldYear(state) + 2) * 10000 && !intake.admitted.includes(entry.id));
+  if (!pending.length) return;
+  const current = entryDatesOf(state)[state.week];
+  if (!current) return;
+  const now = dateKey(current);
+  for (const entry of pending) {
+    if (now < entry.debutDate || !eraLeagueOf(entry.club, state.eraId) || state.customClub?.replacedClub === entry.club) continue;
+    const age = current.y - Math.floor(entry.birthDate / 10000) - Number(now % 10000 < entry.birthDate % 10000);
+    const player = bakedToCMPlayer({ n: entry.name, p: entry.role, a: age, r: entry.rating,
+      v: customFounderValue(entry.rating, state.eraId, age) });
+    player.nation = entry.nation;
+    const joinsMySquad = state.clubName === entry.club && state.squad.length < 30;
+    if (joinsMySquad) {
+      player.id = freeSquadId(state.squad, player.id);
+      player.wage = wageFor(player);
+      player.contractYears = 3;
+    }
+    const next = recordWorldRosterTransfer(state, { player, from: entry.club, to: entry.club, kind: 'intake', since: yearsOn(state) });
+    const registered = worldRosterView(next)?.records.find(record => record.origin.name === entry.name && record.origin.club === entry.club);
+    if (!registered) continue;
+    state.worldRoster = next.worldRoster;
+    if (next !== state && joinsMySquad && !state.squad.some(man => man.name === player.name)) {
+      state.squad = [...state.squad, registered.player];
+      ensureRoles(state);
+    }
+    state.historicalDebuts = { ...state.historicalDebuts!, admitted: [...state.historicalDebuts!.admitted, entry.id] };
+    if (next !== state) state.aiHeadlines = [`${entry.name} is now registered at ${entry.club}.`, ...state.aiHeadlines].slice(0, 8);
+  }
+}
+
 /**
  * Advances the calendar: skips entries that no longer involve us (cup/UCL
  * ties after elimination), opens the January window, or plays my next match.
@@ -24910,7 +25042,10 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
        played before the next entry. The hook after my match below fires
        every break straight after the last match of mine before its window,
        so this only catches a save that reaches one some other way. */
-    if (!state.live) runIntlBreaks(state);
+    if (!state.live) {
+      registerHistoricalDebuts(state);
+      runIntlBreaks(state);
+    }
     /* Round 504: a match already kicked off and paused (the save closed mid
        match) is picked back up, never kicked off a second time over the top
        of itself. The quick sim finishes it without you, which is what a
@@ -28425,6 +28560,14 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     delete state.cupByes;
   }
   updateInjuryClock(state, kickoffOf(state));
+  if (state.annualIntercontinental?.edition === ANNUAL_INTERCONTINENTAL_EDITION && watchHolder && career.week >= career.calendar.length) {
+    const year = worldYear(state);
+    const club = moving ? customExitUclField(career, [watchHolder])[0] : watchHolder;
+    const qualifiers = state.annualIntercontinental.uefaQualifiers;
+    if (!qualifiers.some(row => row.year === year)) {
+      state.annualIntercontinental = { ...state.annualIntercontinental, uefaQualifiers: [...qualifiers, { year, club }].slice(-80) };
+    }
+  }
   if (state.premierLeagueRivalAvailability === PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1) {
     state.rivalAvailability = createRivalAvailability(state.season, readRivalAvailability(career.rivalAvailability) ?? undefined, kickoffOf(state));
     restoreRivalInjuries(state, kickoffOf(state));

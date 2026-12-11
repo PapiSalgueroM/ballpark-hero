@@ -27,6 +27,7 @@ import { acknowledgeMarketWheel, declineMarketExtension, extensionMarketProbabil
 import ExtensionCard from '@/components/us-career/ExtensionCard';
 // Round 186: the season curtain, shared engine and shared card.
 import { buildSeasonReveal, draftPressureLine, type SeasonReveal } from '@/lib/usCareerReveal';
+import { usCareerChampionText } from '@/lib/usCareerChampion';
 import { SeasonRevealCard } from '@/components/us-career/SeasonRevealCard';
 import { UsSeasonCentreEntry } from '@/components/us-career/season/UsSeasonCentreEntry';
 import { holdPendingSave } from '@/lib/safeStorage';
@@ -943,13 +944,18 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     /* Round 1544: the national team's call, from the binding's static gate, closes the curtain (critic advice
        22: it is shown after the season, so it says what comes next). The feed below is unchanged. */
     const intlCurtain = sport.intl?.curtainLine(c) ?? null;
+    const champion = usCareerChampionText(sport, line, c.eraId);
     setReveal(buildSeasonReveal({
       year: line.year,
       subHeader: `${sport.teamLabelOf(line.team, c.eraId)} · age ${line.age} · ${c.pos}`,
       teamResult: line.teamResult, statLine: statLine(line, c.pos),
       seasonRating: line.seasonRating,
       /* Round 1039: the last season of an announced farewell says so. */
-      campNote, notes: isFarewellSeason(c.retirement, line.year) ? ['Farewell season', ...notes] : notes,
+      campNote, notes: [
+        ...(isFarewellSeason(c.retirement, line.year) ? ['Farewell season'] : []),
+        ...(champion ? [champion] : []),
+        ...notes,
+      ],
       progressNotes: intlCurtain ? [...progressNotes, intlCurtain] : progressNotes,
     }));
     const newFeed = [...(campNote ? [campNote] : []), ...notes, ...progressNotes];

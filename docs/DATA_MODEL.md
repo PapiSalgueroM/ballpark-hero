@@ -1,0 +1,33 @@
+# Simulation data and save ownership
+
+Scope covers the soccer foundation and the existing linked basketball reference. Table metadata for profiles, roles, reports and Soccer Career account backups was checked read-only on December 11, 2026. No player saves or account contents were queried for this map.
+
+```mermaid
+erDiagram
+  AUTH_USER ||--o{ SOCCER_CAREER_ACCOUNT_SAVE : owns
+  BROWSER_SLOT ||--|| CAREER_SNAPSHOT : selects
+  CAREER_SNAPSHOT ||--o{ SEASON_RESULT : contains
+  SEASON_RESULT ||--o{ CONTEST_RECORD : records
+  NBA_SHARED_SEASON ||--o{ NBA_SHARED_RESULT : contains
+  NBA_SHARED_SEASON ||--o{ NBA_SHARED_ACTION : records
+```
+
+The account backup relation is a physical Postgres foreign key. The remaining relations describe records inside serialized saves. `question_reports`, `profiles` and `user_roles` are separate service tables with RLS enabled. Reports carry game type, context, status and fix references. The reports table does not own a game world.
+
+| Store | Ownership, key and format | Read and write paths |
+| --- | --- | --- |
+| Soccer Career browser save | Browser-local continue slot. Version 1 serialization also reads pre-version saves. A snapshot contains the player, current stage, club, season history, pending decisions and optional dated competition records. | `soccerCareerSave.ts`, `soccerCareerSaveEntry.ts`, `soccerCareerCheckpoint.ts` and save replacement controls. |
+| Club Manager browser save | Browser-local manager slot and active slot marker. Holds the club, squad and tactics, competition state, match and season records, finances, contracts and board history. Era rosters provide opening data. | `clubManagerSaveKeys.ts`, `ClubManagerEntry.tsx`, `ClubManager.tsx` and the mode engine. |
+| Soccer Career account backups | `(user_id, slot)`, with a numbered slot, plain serialized payload with an explicit size limit, revision and save timestamp. The user record owns backups. The RLS policy limits authenticated access to the owner. | `soccerCareerAccount.ts` and the [account backup migration](../supabase/migrations/20261123071423_soccer_career_account_saves.sql). An explicit restore copies a backup into a browser slot; ordinary turns stay local. |
+| NBA Shared Season | One browser IndexedDB record with a revision. Captures the league, club and athlete, schedule, score and stat rows and permitted decisions. | `nbaSharedSeasonSave.ts` checks the expected revision in a read-write transaction before committing. The two entry modes share the record. |
+
+## Migration and backup approach
+
+1. Capture a representative old save for each affected mode and preserve a byte copy. Fixtures use synthetic test saves or approved scrubbed payloads.
+2. Choose an additive field or version. Open the old edition with its own rules. Treat missing new information as unknown until the world produces it.
+3. Reopen, export and restore a new save. Test separate slots, blocked storage, stale revisions, interruption and retry. Compare the affected historical records and ensure no extra outcome posts on retry.
+4. Use a local or isolated test database for any schema migration before requesting a production release. Rehearse backup and restore for affected tables when a material production migration is required. Preserve legacy readers until evidence supports retiring them.
+
+## Missing shared entities
+
+The snapshots model familiar concepts but lack one common world ID, athlete identity mapping across modes, a common versioned event ledger, and one cross-sport ownership model. A stats number backed only by an aggregate is separate from a recorded contest line. Converting an old aggregate into invented event rows would make historical records less trustworthy.

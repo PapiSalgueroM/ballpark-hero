@@ -408,6 +408,14 @@ export function eraDefFor(year: number): EraDef {
 }
 
 export function getEraStars(year: number): EraStar[] { return eraDefFor(year).stars; }
+
+/** Dated award contenders whose relevant seasons are narrower than the general era pool. */
+export function getDatedAwardContender(year: number): EraStar | null {
+  if (year === 2021) return S("Cristiano Ronaldo", "Portugal", "ST", "Man United", 32, 44, 10);
+  if (year === 2022) return S("Cristiano Ronaldo", "Portugal", "ST", "Man United", 17, 27, 6);
+  return null;
+}
+
 export function getEraTopClubs(year: number): string[] { return eraDefFor(year).topClubs; }
 export function getEraLeagueClubs(year: number): Record<string, string[]> { return eraDefFor(year).leagues; }
 export function getEraUclOpponents(year: number): string[] {

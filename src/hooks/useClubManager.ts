@@ -8,7 +8,7 @@ import {
   marketForScreen, buyPlayer, autoPickXI, nextFixture, sortedLeagueTable,
   leaguePosition, currentSeasonScore, saveCareer, loadCareer, clearCareer, savedCareerEraId, savedCareerFixtureKey, leagueOf,
   startNegotiation, startBuybackNegotiation, buybackOptionsOf, makeOffer, offerTerms, exerciseLoanOption, breakLoan, recallLoanedPlayer, walkAway, respondApproach, expandGround, buyWageRoom, wageCapOf,
-  enterWilderness, wildernessWeek, acceptWildernessJob, takeNationJob, leaveNationJob, setNationMentality, payClause, loanIn, acceptBid, rejectBid,
+  enterWilderness, wildernessWeek, acceptWildernessJob, takeNationJob, applyForNationJob, leaveNationJob, setNationMentality, payClause, loanIn, acceptBid, rejectBid, playPreseasonFriendly,
   answerMessage, setTransferStatus, loanOutPlayer, renewContract, renewContractWithClause,
   offerPlayingTimeAgreement, revisePlayingTimeAgreement,
   upgradeAcademy, hireScout, recallScout, promoteProspect, releaseProspect, setTrainingPlan, setShortTurnaroundRecovery,
@@ -85,6 +85,8 @@ export function phaseFor(c: CareerState): CMPhase {
 export type HubTab = 'overview' | 'squad' | 'tactics' | 'table' | 'transfers';
 
 const CAREER_RULES = {
+  historicalDebuts: 'historical-debuts-v1',
+  intercontinentalEdition: 'intercontinental-cup-2026-v1',
   championshipPlayoffs: true, bundesligaPlayoff: true, frenchPlayoffs: true, inSeasonRatings: true, worldRatingTiming: true,
   opening2026Loans: true, opening2026Transfers: true, premierLeagueScoring: PREMIER_LEAGUE_SCORING_2026_V1,
   premierLeagueAvailability: PREMIER_LEAGUE_AVAILABILITY_2026_V1,
@@ -1506,6 +1508,9 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     return true;
   }, [phase, holdsActiveSlot, movedOn, persist]);
 
+  const applyNation = useCallback(() => commitClubAction(applyForNationJob), [commitClubAction]);
+  const playFriendly = useCallback((opponent: string) => commitClubAction(c => playPreseasonFriendly(c, opponent)), [commitClubAction]);
+
   const acceptIncomingBid = useCallback((playerId: string, structure?: 'buyback') => {
     if (structure === undefined) {
       acceptCashBid(playerId);
@@ -1834,13 +1839,13 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setSlotDuty, assignSetPiece, autoPickSetPieces, setShootoutOrder: setShootoutOrderIds, retrain, stopRetrain,
     play, quickPlay, continueFromReport, nextSeason, playNextNationalQualifier, playNextNationalFinal,
     buy,
-    negotiate, offer, walk, proposeTerms, buyLoanee, endLoanEarly, recallLoanee, answerApproach, setTickets, setConcessions, addWageRoom, expandStadium, takeSponsor, pushSponsorOffer, buyFacility, waitAWeek, takeJob, acceptNation, resignNation, setNationalTactics, saveNationalXI, saveNationalSquad, dismissNegotiation, clause, loan,
+    negotiate, offer, walk, proposeTerms, buyLoanee, endLoanEarly, recallLoanee, answerApproach, setTickets, setConcessions, addWageRoom, expandStadium, takeSponsor, pushSponsorOffer, buyFacility, waitAWeek, takeJob, acceptNation, applyNation, resignNation, setNationalTactics, saveNationalXI, saveNationalSquad, dismissNegotiation, clause, loan,
     appointStaff, payOffStaff, matchStaff, letStaffGo, spendPoint, updateManager,
     setCurrency, setNationJobs, setStrictness, turnOnNoSack, setDifficulty,
     applySandboxEdit: (expected: CareerState, edit: SandboxEdit) =>
       commitClubAction(current => current === expected ? editSandbox(current, edit) : null),
     acceptIncomingBid, rejectIncomingBid, negotiateBuyback,
-    setStatus, loanOut, commitLoanPlan: commitClubAction, commitClubAction, commitRecruitment, bookCornerTraining, cancelCornerTraining, renew, renewWithClause, terminate, signFree, setRole, offerAgreement, reviseAgreement,
+    setStatus, loanOut, commitLoanPlan: commitClubAction, commitClubAction, commitRecruitment, bookCornerTraining, cancelCornerTraining, renew, renewWithClause, terminate, signFree, setRole, offerAgreement, reviseAgreement, playFriendly,
     upgradeFacility, openYouthTeam, fundYouthTeam, rotateYouth, sendScout, callScoutHome, promote, release, setTraining, setMidweekRecovery,
     subAtHalftime, shapeAtHalftime, changeAtHalftime, secondHalf, choosePenaltyMode, choosePenaltyTaker, startSecondHalfLive, startExtraTimeLive, changeAt, chooseDismissalResponse, chooseFitnessSubstitution, chooseLateEqualizer, markMinute,
     talk, halftimeTalk, sayIt, sendAssistant,

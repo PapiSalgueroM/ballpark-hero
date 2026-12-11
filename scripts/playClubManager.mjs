@@ -108,6 +108,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pw from './lib/playwrightLoader.mjs';
 import { answerConsent } from './lib/answerConsent.mjs';
+import { fixtureFlagImages } from './lib/fixtureFlagImages.mjs';
 import { pageSeedOf, seedPages, pageDraws } from './lib/pageSeed.mjs';
 const { chromium } = pw;
 
@@ -147,6 +148,7 @@ const browser = await chromium.launch({
 const ctx = await browser.newContext({ viewport: { width: Number(process.env.WIDTH || 430), height: Number(process.env.HEIGHT || 900) }, ignoreHTTPSErrors: true });
 /* Round 1314: no walk reaches the live database, and every page draws from the walk's seed. */
 await ctx.route(/supabase\.co/, r => r.abort());
+await fixtureFlagImages(ctx);
 await seedPages(ctx, SEED);
 
 /* Round 672: CM_CONTROL=nobusiness, the negative control for the season

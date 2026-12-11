@@ -1,3 +1,9 @@
+### December 11, 2026. Admin follow-up and master specification
+
+The working branch reviews all 47 submissions in the 14-day window and records an issue-by-issue disposition in [master specification progress](PRODUCT_STATUS.md). Reproduced changes include Soccer Career wages, European scoring and creator recovery, Club Manager career controls and dated debuts, offscreen champions in four US career modes, and arcade answer and setup issues. New local Formula 1 Bingo uses the verified driver wins and titles archive.
+
+The source type check and SEO build passed. The focused batch passed 277 tests across 21 files, with separate 59-test international and 108-test recovery and club-cup runs. Formula 1 Bingo passed at 320, 390, 768 and 1366 pixels. The Club Manager browser walk finished its full season. Soccer Career passed a fresh start through first-year review and exact save reload, plus the saved competition replay at 390 and 1280 pixels. The archived replay reproduced and verified a fix for the kept-aside save notice blocking match buttons. An earlier generic Soccer Career walk reached no European campaign in four attempts. Production is held. The architecture map, save and data inventory, sport adapter inventory and test plan record the first unfinished foundation work.
+
 ### December 9, 2026. Soccer Career Premier League club strength
 
 New modern played careers pin `played-premier-club-strength-2026-v1`. Matchday shows how your club and the next opponent compare with the league's attack and defensive averages. The estimate combines verified results through 2025/26 with modeled preseason form or a pooled promoted-team baseline. Both sides' estimates now affect the six-interval score and carry through save reloads and the finished season. The next Premier League field uses the committed promotion result, including a simulated eighth-place play-off winner. [Strength and source audit](audits/SOCCER-CAREER-PREMIER-STRENGTH-2026-12-09.md)

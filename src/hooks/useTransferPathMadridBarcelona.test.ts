@@ -1,12 +1,13 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { careerPlayers } from '@/data/careerPlayers';
-import type { TransferPathPuzzle } from '@/data/transferPathPuzzles';
+import transferPathPuzzles, { type TransferPathPuzzle } from '@/data/transferPathPuzzles';
 import { useTransferPath } from '@/hooks/useTransferPath';
 import { fetchCareerPlayers } from '@/lib/fetchCareerPlayers';
 import { fetchTransferPathPuzzles } from '@/lib/fetchTransferPathPuzzles';
 import { clubSeasonsOf, shareClub } from '@/lib/transferPathGraph';
 import { playersUnderRule } from '@/lib/transferPathModes';
+import { buildGraph, shortestPath } from '../../scripts/lib/transferPathHints.mjs';
 
 vi.mock('@/lib/fetchCareerPlayers', () => ({ fetchCareerPlayers: vi.fn() }));
 vi.mock('@/lib/fetchTransferPathPuzzles', () => ({ fetchTransferPathPuzzles: vi.fn() }));
@@ -77,5 +78,35 @@ describe('Transfer Path verified 2025-26 teammates', () => {
     const active = playersUnderRule(careerPlayers, 'active');
     expect(active.some(player => player.name === trent)).toBe(false);
     expect(shareClub(clubSeasonsOf(active, 'active'), trent, mbappe)).toBeNull();
+  });
+});
+
+describe('Transfer Path Barcelona in 2022-23', () => {
+  const pique = 'Gerard Piqué';
+  const yamal = 'Lamine Yamal';
+  const busquets = 'Sergio Busquets';
+  const puzzle = transferPathPuzzles.find(p => p.id === 'tp-19')!;
+
+  it.each(['classic', 'europe'] as const)('plays a verified path under %s', async rule => {
+    const result = await opened(puzzle, true);
+    act(() => result.current.setRule(rule));
+    act(() => expect(result.current.addPlayer(pique)).toEqual({ ok: true, club: 'Barcelona' }));
+    expect(result.current.chain).toEqual([puzzle.playerA, pique]);
+    expect(result.current.status).toBe('building');
+    act(() => expect(result.current.addPlayer(yamal)).toEqual({ ok: false, club: null }));
+    act(() => expect(result.current.addPlayer(busquets)).toEqual({ ok: true, club: 'Barcelona' }));
+    expect(result.current.chain).toEqual([puzzle.playerA, pique, busquets, yamal]);
+    expect(result.current.status).toBe('won');
+  });
+
+  it('reveals a two-link path and keeps the generation graph in step with the game', async () => {
+    const result = await opened(puzzle, false);
+    act(() => result.current.giveUp());
+    const path = result.current.revealPath?.map(step => step.player);
+    expect(path).toHaveLength(3);
+    expect(path).not.toContain(pique);
+    expect(puzzle.oneOptimalPath).toEqual([puzzle.playerA, busquets, yamal]);
+    const graph = buildGraph(careerPlayers);
+    expect(shortestPath(graph, pique, yamal)).toHaveLength(3);
   });
 });

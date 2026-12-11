@@ -1,9 +1,11 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { INTERCONTINENTAL_CUP_SCHEDULE, simIntercontinentalCupMatch, type IntercontinentalCupMatch } from '@/lib/clubIntercontinentalCup';
-import { eraClubDefFor, finishSeason, loadCareer, playNextEntry, saveCareer, SAVE_KEY, startCareer, startNextSeason, type CareerState } from '@/lib/clubManager';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { INTERCONTINENTAL_CUP_SCHEDULE, intercontinentalCupSchedule, intercontinentalCupDate, simIntercontinentalCupMatch, type IntercontinentalCupMatch } from '@/lib/clubIntercontinentalCup';
+import { eraClubDefFor, finishSeason, loadCareer, playNextEntry, saveCareer, SAVE_KEY, startCareer, startNextSeason, uclHolderOf, type CareerState } from '@/lib/clubManager';
 import { dateKey, entryDatesOf } from '@/lib/clubManagerCalendar';
 import { ensureEraRosters } from '@/lib/clubManagerEras';
 import { saveFence } from '@/lib/saveFence';
+import { turnOnNoSack } from '@/lib/clubManagerStart';
+import { keyedRng } from '@/lib/keyedRng';
 
 function next(career: CareerState) {
   return playNextEntry(career, { skipHalftime: true }).state;
@@ -87,4 +89,47 @@ describe('Club Manager 2025 Intercontinental Cup', () => {
     expect(loaded.intercontinentalCup2025).toEqual(after.intercontinentalCup2025);
     expect(loaded.trophies.some(trophy => trophy.name === 'Intercontinental Cup')).toBe(false);
   });
+});
+
+describe('Club Manager dated 2026 Intercontinental Cup and later qualification', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('simulates the verified opening field on its dates and keeps it out of older saves', () => {
+    const initial = startCareer('PSG', 'now', undefined, undefined, undefined, undefined,
+      { intercontinentalEdition: 'intercontinental-cup-2026-v1' });
+    const dates = entryDatesOf(initial);
+    const week = dates.findIndex(date => dateKey(date) >= 20261216);
+    const before = { ...initial, week };
+    const saved = loadCareer(JSON.stringify(before))!;
+    const matches = saved.annualIntercontinental?.openingMatches;
+    const due = intercontinentalCupSchedule(2026).filter(fixture => dateKey(intercontinentalCupDate(fixture, 2026)) <= dateKey(dates[week - 1]));
+    expect(matches).toHaveLength(due.length);
+    const played = next(saved);
+    const resolved = played.annualIntercontinental!.openingMatches;
+    expect(resolved).toHaveLength(5);
+    expect(resolved.slice(0, 3).map(({ home, away }) => [home, away])).toEqual([
+      ['Al Ahli', 'Auckland FC'], ['Mamelodi Sundowns', resolved[0].winner], ['Palmeiras', 'Toluca'],
+    ]);
+    expect(resolved[3]).toMatchObject({ home: resolved[2].winner, away: resolved[1].winner });
+    expect(resolved[4]).toMatchObject({ home: 'PSG', away: resolved[3].winner });
+    expect(loadCareer(JSON.stringify(played))?.annualIntercontinental).toEqual(played.annualIntercontinental);
+    const legacy = { ...before };
+    delete legacy.annualIntercontinental;
+    expect(next(legacy).annualIntercontinental).toBeUndefined();
+  }, 30000);
+
+  it('pins the saved Champions League winner for the next edition without creating unmodeled entrants', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1793000000000);
+    vi.spyOn(Math, 'random').mockImplementation(keyedRng('cm-annual-icc-qualifier'));
+    let career = turnOnNoSack(startCareer('Arsenal', 'now', undefined, undefined, undefined, undefined,
+      { intercontinentalEdition: 'intercontinental-cup-2026-v1' }))!;
+    while (career.week < career.calendar.length) career = next(career);
+    const reviewed = finishSeason(career).state;
+    const winner = uclHolderOf(reviewed);
+    expect(winner).toBeTruthy();
+    const summer = startNextSeason(reviewed);
+    expect(summer.annualIntercontinental?.uefaQualifiers).toEqual([{ year: 2027, club: winner }]);
+    expect(summer.annualIntercontinental?.openingMatches).toEqual(reviewed.annualIntercontinental?.openingMatches);
+    expect(loadCareer(JSON.stringify(summer))?.annualIntercontinental).toEqual(summer.annualIntercontinental);
+  }, 30000);
 });

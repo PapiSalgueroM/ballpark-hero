@@ -1,0 +1,64 @@
+# Simulation architecture and reuse audit
+
+This inventory describes the December 9, 2026 baseline at `0800e9da0`. The [master checklist](PRODUCT_STATUS.md) holds verification status and gaps. The [design blueprint](BLUEPRINT.md) holds the target for each sport.
+
+## System and entry points
+
+```mermaid
+flowchart LR
+  Browser["React and TypeScript routes"] --> Career["Soccer Career athlete"]
+  Browser --> Manager["Club Manager"]
+  Browser --> SharedNBA["NBA Shared Season athlete and coach"]
+  Browser --> Account["Auth, reports, account backups"]
+  Career --> Local["Versioned browser save slots"]
+  Manager --> Local
+  SharedNBA --> DB["Revisioned IndexedDB season"]
+  Account --> Supabase["Supabase Auth and Postgres"]
+  Browser --> Functions["Supabase edge functions for connected features"]
+```
+
+Vite builds the React app. Tailwind and shadcn components provide the UI. `src/App.tsx` registers the lazy routes, and `src/data/gameRegistry.ts` supplies the catalog. Supabase Auth and the frontend `AuthProvider` handle accounts. The app imports its configured project client for database operations. The simulator can play local saves without an account.
+
+| Entry | Existing flow | Simulation and persistence boundary |
+| --- | --- | --- |
+| `/soccer-career` | `SoccerCareerEntry` resolves a continue slot. New careers roll or edit a player, show an academy, advance through youth, sign senior terms and choose Fast Season or an available played route. The next stage returns reports, national tournaments, awards and transfer decisions before another season. | `soccerCareerEngine.ts` runs career outcomes. The played league files track fixtures, team sheets, scores and availability. `soccerCareerSave.ts` and `soccerCareerSaveEntry.ts` load the selected local save. Account backups are separate explicit copies. |
+| `/club-manager` | `ClubManagerEntry` resolves the active manager. A new manager picks an era, club and optional manager details, sets a lineup and tactics, advances the fixture, reviews the result and manages the roster, board and offseason. | `clubManager.ts` owns authoritative results and transactions for this mode. `clubManagerSaveKeys.ts` and the managers screen protect separate career slots. Reference rosters and eras are bundled in `src/data`. |
+| `/nba-my-career`, `/nba-front-office` | Both can enter the optional Shared Season. Athlete and coach use different controls to act on the same scheduled games. Classic games still enter their own saves. | `nbaSharedSeason.ts` supplies the linked world. `nbaSharedSeasonSave.ts` owns the transactional IndexedDB adapter. The coach and athlete read the same result ledger. |
+| `/admin/reports` | The public footer accepts reports. The admin route reads and triages them separately from player progression. | `question_reports` is a service table. Report text and context are diagnostic input. Neither can advance a saved game. |
+
+## Advancement and ownership
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant Route
+  participant Rules as Mode engine and sport rules
+  participant Save as Save boundary
+  User->>Route: Choose a legal action or advance
+  Route->>Rules: Current state plus action
+  Rules->>Rules: Calculate outcome and update history
+  Rules-->>Route: Settled state or pending decision
+  Route->>Save: Write state using the mode's save checks
+  Save-->>Route: Accepted state or recovery feedback
+  Route-->>User: Result, recap and next choice
+```
+
+This sequence is common to the existing routes. Their validation and transaction guarantees differ, as detailed in the [data model](DATA_MODEL.md). The soccer modes share some presentation and statistics utilities but own their competitions separately. The NBA Shared Season currently demonstrates a single league result across two perspectives.
+
+## Reuse decisions
+
+| Classification | Existing component | Boundary to preserve |
+| --- | --- | --- |
+| Shared as-is | `careerEngine.ts` calculations and seeded random helpers, basic game navigation, save backup helpers and season review presentation | Reuse each seam where the parameters and behavior already match. Keep sport-specific score, units and thresholds at the caller. |
+| Shared after abstraction | Calendar advancement, career history, dated rules, snapshots and command acceptance | Existing local slots, career adapters and linked NBA turn commits have different lifecycles. Formalize these contracts from two actual modes before onboarding another. |
+| Soccer-only | Academy and transfer windows, formations, league and cup formats, scoring and international selection | Keep them in soccer modules. Football, baseball and hockey have distinct roster, transaction and contest rules. |
+| Replace later | Single-athlete fast seasons with independent team outcomes, where a linked world is required | Keep fast seasons usable. Introduce a dated, opted-in linked world and verify complete seasons before routing existing players toward it. |
+| Retire only with migration | Active legacy slot keys, previously generated seasons, pending choices and frozen historical editions | Every live reader and pre-existing format stays readable until an explicit, tested migration preserves its recovery path. |
+
+## Highest risk and next foundation slice
+
+- Existing browser saves can outlive rules and deployment versions. A safe change has a legacy fixture and a dated rule, and retains original save bytes or a recoverable backup when conversion is needed.
+- Replay can change when a new call consumes an existing random stream. Shared calendar or event work needs a paired fixed-seed control over the old and new paths.
+- Pending decisions can be applied twice through multiple tabs or retries. Audit each active save authority before calling a UI action idempotent.
+- Late match, historical and offscreen results have different levels of detail. Season summaries and narratives must use the record that was actually produced.
+- Keep the linked NBA season as the reference for the first additional sport. Finish the soccer audit and formalize world identity, a ruleset reference and an event checkpoint from existing callers before implementing a general event store. Keep the two current soccer entry routes and existing save layouts in the first integration.

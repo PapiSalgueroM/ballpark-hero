@@ -1,4 +1,6 @@
 import type { PlayerSourceConfig } from '@/lib/playerSearch';
+import { supabase } from '@/integrations/supabase/client';
+import { fetchAllRows } from '@/lib/fetchAllRows';
 import {
   buildFranchisePuzzle,
   fetchFranchiseGridData,
@@ -159,6 +161,22 @@ const NHL_GRID: FranchiseGridConfig<IndexedPlayer> = {
  */
 export function fetchHockeyGridData(opts?: GridFetchOptions): Promise<HockeyGridData | null> {
   return fetchFranchiseGridData(NHL_GRID, opts);
+}
+
+/** Roster goalie names for games whose historical search indexes skaters. */
+export async function fetchNhlRosterGoalieNames(): Promise<string[] | null> {
+  try {
+    const { data, error } = await fetchAllRows<{ full_name: string | null }>((from, to) => supabase
+      .from('nhl_players')
+      .select('full_name')
+      .eq('position', 'G')
+      .order('id')
+      .range(from, to));
+    if (error) return null;
+    return [...new Set(data.map(row => row.full_name?.trim()).filter((name): name is string => Boolean(name)))];
+  } catch {
+    return null;
+  }
 }
 
 /** Bespoke PlayerAutocomplete source for nhl_player_stats (NOT the shared NHL_PLAYER_SOURCE, see module docstring). */

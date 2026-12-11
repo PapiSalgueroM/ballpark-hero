@@ -9,8 +9,9 @@ import { CentreMountBoundary } from "@/components/soccer-career/SoccerCareerOver
 import { useAuth } from "@/contexts/AuthContext";
 import { useRevealScroll } from "@/hooks/useRevealScroll";
 import { groupByConfederation } from "@/lib/confederationGroups";
+import { reloadToRetryChunk } from "@/lib/freshBuild";
 import { attrTreeFor, deriveAttributes, defaultPhysique, POSITION_OFFSETS, type AttrShape, type PlayerPhysique } from "@/lib/soccerCareerAttributes";
-import { defaultAppearance, type PlayerAppearance } from "@/lib/soccerCareerAppearance";
+import { defaultAppearance, getAccessory, getBoots, getCelebration, getFacialHair, getHairColor, getHairstyle, getSkinTone, type PlayerAppearance } from "@/lib/soccerCareerAppearance";
 import type { ClubData } from "@/lib/soccerCareerEngine";
 
 const BuildEditor = lazy(() => import("@/components/soccer-career/SoccerCareerBuildEditor"));
@@ -78,6 +79,36 @@ const ERAS = [
   { value: "2025", label: "2025 start", startYear: 2025 },
   { value: "2026", label: "Current era (2026 start)", startYear: 2026 },
 ];
+
+type CreationSetup = Pick<SoccerCareerDraft, "playerName" | "nationality" | "position" | "era" | "appearance">;
+
+function readCreationSetup(key: string): CreationSetup | undefined {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(key) ?? "null") as Partial<CreationSetup> | null;
+    if (!draft) return;
+    const { playerName, nationality, position, era, appearance } = draft;
+    if (typeof playerName !== "string" || playerName.length > 40
+      || typeof nationality !== "string" || (nationality !== "" && !NATIONALITIES.includes(nationality))
+      || typeof position !== "string" || (position !== "" && !POSITIONS.some(option => option.value === position))
+      || typeof era !== "string" || (era !== "" && !ERAS.some(option => option.value === era))) return;
+    return {
+      playerName, nationality, position, era,
+      appearance: appearance ? {
+        skinTone: getSkinTone(appearance.skinTone).id, hairstyle: getHairstyle(appearance.hairstyle).id,
+        hairColor: getHairColor(appearance.hairColor).id, facialHair: getFacialHair(appearance.facialHair).id,
+        celebration: getCelebration(appearance.celebration).id, boots: getBoots(appearance.boots).id,
+        accessory: getAccessory(appearance.accessory).id,
+      } : defaultAppearance(),
+    };
+  } catch { return undefined; }
+}
+
+function keepCreationSetup(key: string, setup?: CreationSetup) {
+  try {
+    if (setup) sessionStorage.setItem(key, JSON.stringify(setup));
+    else sessionStorage.removeItem(key);
+  } catch { /* The creator still works if tab storage is unavailable. */ }
+}
 
 type Stats = { pace: number; shooting: number; passing: number; dribbling: number; defending: number; physical: number; reflexes: number };
 
@@ -194,19 +225,24 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   loadSupport?: () => Promise<CareerCreationSupport>;
 }) {
   const { user } = useAuth();
-  const [playerName, setPlayerName] = useState("");
-  const [nationality, setNationality] = useState("");
+  const setupKey = loadSupport && typeof window !== "undefined"
+    ? `dukb-soccer-creation-retry-v1:${window.location.pathname}${window.location.search}` : null;
+  const [restoredSetup] = useState(() => setupKey ? readCreationSetup(setupKey) : undefined);
+  const [keepSetup, setKeepSetup] = useState(!!restoredSetup);
+  const [playerName, setPlayerName] = useState(restoredSetup?.playerName ?? "");
+  const [nationality, setNationality] = useState(restoredSetup?.nationality ?? "");
   const [nationalityOpen, setNationalityOpen] = useState(false);
-  const [position, setPosition] = useState("");
-  const [era, setEra] = useState("");
+  const [position, setPosition] = useState(restoredSetup?.position ?? "");
+  const [era, setEra] = useState(restoredSetup?.era ?? "");
   const [preferPlayedLeague, setPreferPlayedLeague] = useState(false);
   const [previewStats, setPreviewStats] = useState<Stats | null>(null);
-  const [appearance, setAppearance] = useState(() => defaultAppearance());
-  const [physique, setPhysique] = useState(() => defaultPhysique("ST"));
+  const [appearance, setAppearance] = useState(() => restoredSetup?.appearance ?? defaultAppearance());
+  const [physique, setPhysique] = useState(() => defaultPhysique(restoredSetup?.position || "ST"));
   const [attrShape, setAttrShape] = useState<AttrShape>({});
   const [support, setSupport] = useState(initialSupport);
   const [clubsLoading, setClubsLoading] = useState(false);
   const [clubsError, setClubsError] = useState(false);
+  const [reloadHeld, setReloadHeld] = useState(false);
   const loadGeneration = useRef(0);
   const [rolledOvr, setRolledOvr] = useState<number | null>(null);
   const [rolledPot, setRolledPot] = useState<number | null>(null);
@@ -215,6 +251,9 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   const [isRolling, setIsRolling] = useState(false);
   const [displayOvr, setDisplayOvr] = useState(0);
   const [academyClub, setAcademyClub] = useState<ClubData | null>(null);
+  useEffect(() => {
+    if (keepSetup && setupKey) keepCreationSetup(setupKey, { playerName, nationality, position, era, appearance });
+  }, [keepSetup, setupKey, playerName, nationality, position, era, appearance]);
   /* Round 1604 (report 3f014b97): the club shown here is the club the career
      starts at. Every placement is drawn in one place, handed up to the page
      for initCareer, and remembers the nationality and era it was drawn for. */
@@ -300,14 +339,28 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   };
 
   const doRoll = () => {
+    if (clubsError) {
+      if (!reloadToRetryChunk()) setReloadHeld(true);
+      return;
+    }
     if (!canGenerate || clubsLoading || isRolling) return;
-    if (support) { startRoll(support); return; }
+    if (support) {
+      if (keepSetup && setupKey) keepCreationSetup(setupKey);
+      setKeepSetup(false);
+      startRoll(support);
+      return;
+    }
     if (!loadSupport) return;
+    // Write before requesting the lazy engine. The site can reload as soon as its chunk fails.
+    if (setupKey) keepCreationSetup(setupKey, { playerName, nationality, position, era, appearance });
+    setKeepSetup(true);
     const generation = ++loadGeneration.current;
     setClubsError(false);
     setClubsLoading(true);
     loadSupport().then(engine => {
       if (generation !== loadGeneration.current) return;
+      if (setupKey) keepCreationSetup(setupKey);
+      setKeepSetup(false);
       setSupport(engine);
       setClubsLoading(false);
       startRoll(engine);
@@ -457,8 +510,8 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
           </div>
         )}
         {!clubsLoading && clubsError && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-center text-xs text-amber-400">
-            Couldn't load the clubs. Try generating again.
+          <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-center text-xs text-amber-400">
+            {reloadHeld ? "Reload paused. Check your connection or finish saving in this tab, then try again." : "Couldn't load the clubs. Reload to try again."}
           </div>
         )}
 
@@ -486,12 +539,12 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
         <div className="flex gap-2">
           <Button
             onClick={doRoll}
-            disabled={!canGenerate}
+            disabled={!canGenerate && !clubsError}
             aria-disabled={isRolling || clubsLoading || undefined}
             className={`h-auto min-h-11 min-w-0 flex-1 whitespace-normal text-sm font-bold text-black aria-disabled:pointer-events-none aria-disabled:opacity-50 ${rolledOvr !== null ? "bg-muted/40 hover:bg-muted/60 text-foreground" : "bg-emerald-600 hover:bg-emerald-500"}`}
             variant={rolledOvr !== null ? "outline" : "default"}
           >
-            {clubsLoading && canGenerate ? "Loading..." : isRolling ? "🎰 Rolling..." : rolledOvr !== null ? "🎲 Roll again" : "🎲 Generate Starting Potential"}
+            {clubsError ? "Reload to try again" : clubsLoading && canGenerate ? "Loading..." : isRolling ? "🎰 Rolling..." : rolledOvr !== null ? "🎲 Roll again" : "🎲 Generate Starting Potential"}
           </Button>
         </div>
         {!canGenerate && <p className="text-[11px] text-muted-foreground text-center">{missingLine}</p>}

@@ -4,6 +4,7 @@ import verifiedNames from '@/data/missingXiStarterNames.json';
 
 // Match-specific spellings from the Missing XI two-source ledger. The archive test checks every published eleven.
 const publishedNames: Record<string, Record<string, string>> = verifiedNames;
+const familyNameWithParticles = / ((?:da|das|de|del|della|der|di|do|dos|du|la|le|ter|van|von)(?: (?:de|der|den|la|le))? [^ ]+)$/;
 
 type Starter = { name: string; position: string; aliases: string[]; surname: string };
 export interface RecallSheet {
@@ -56,6 +57,7 @@ export function recallStarter(sheet: RecallSheet, input: string): { sheet: Recal
   const key = normalizeName(input);
   const matches = sheet.starters.filter(p => [p.name, ...p.aliases].some(a => normalizeName(a) === key));
   const candidates = matches.length ? matches : sheet.starters.filter(p => normalizeName(p.surname) === key
+    || normalizeName(p.name).match(familyNameWithParticles)?.[1] === key
     || p.aliases.some(alias => normalizeName(alias).split(' ').at(-1) === key));
   if (candidates.length > 1) return { sheet, message: 'More than one starter fits. Try the full name.' };
   if (!candidates.length) return { sheet, message: 'No match in this starting XI. Try another name.' };
