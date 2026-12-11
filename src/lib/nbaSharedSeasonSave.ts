@@ -3,6 +3,7 @@ import { isNbaSharedSlate, NBA_SHARED_ROUNDS, type NbaSharedSeason } from './nba
 const DATABASE = 'dukb-nba-shared-season';
 const STORE = 'worlds';
 const SLOT = 'active';
+const UNREADABLE_SAVE = 'This shared season could not be read. Its saved data is still on this device.';
 
 type Revision = Pick<NbaSharedSeason, 'id' | 'revision'>;
 export type NbaSharedSeasonChange = (world: NbaSharedSeason | null) => NbaSharedSeason | null;
@@ -17,6 +18,51 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isScore(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function readFeaturedResults(
+  results: unknown[], teams: Record<string, unknown>, schedule: string[][], nextRound: number, phase: unknown, featuredClub: string,
+): Map<string, Record<string, unknown>> | null {
+  if (nextRound < 1 || nextRound > NBA_SHARED_ROUNDS + 1
+    || (phase === 'regular') !== (nextRound <= NBA_SHARED_ROUNDS)) return null;
+  const table = new Map(Object.keys(teams).map(team => [team, { wins: 0, losses: 0 }]));
+  const seen = new Set<string>();
+  const featured = new Map<string, Record<string, unknown>>();
+  let regularResults = 0;
+  let postseasonResults = 0;
+
+  for (const row of results) {
+    if (!isRecord(row)) return null;
+    const { id, stage, round, home, away, homePoints, awayPoints } = row;
+    if (typeof id !== 'string' || seen.has(id) || typeof round !== 'number' || !Number.isSafeInteger(round)
+      || typeof home !== 'string' || typeof away !== 'string' || home === away || !table.has(home) || !table.has(away)
+      || !isScore(homePoints) || !isScore(awayPoints) || homePoints === awayPoints) return null;
+
+    if (stage === 'regular') {
+      const position = schedule[round - 1]?.indexOf(`${home}-${away}`) ?? -1;
+      if (round >= nextRound || position < 0 || id !== `r${round}-${position + 1}`) return null;
+      const [winner, loser] = homePoints > awayPoints ? [home, away] : [away, home];
+      table.get(winner)!.wins++;
+      table.get(loser)!.losses++;
+      regularResults++;
+    } else {
+      if (stage !== 'postseason' || phase !== 'complete' || round !== NBA_SHARED_ROUNDS + 1
+        || id !== `p${++postseasonResults}`) return null;
+    }
+    seen.add(id);
+    if (home === featuredClub || away === featuredClub) featured.set(id, row);
+  }
+  if (regularResults !== schedule.slice(0, nextRound - 1).reduce((total, slate) => total + slate.length, 0)
+    || (phase === 'complete' && postseasonResults === 0)) return null;
+  for (const [team, { wins, losses }] of table) {
+    const saved = teams[team];
+    if (!isRecord(saved) || saved.wins !== wins || saved.losses !== losses) return null;
+  }
+  return featured;
+}
+
 function readWorld(value: unknown): NbaSharedSeason | null {
   if (value === undefined) return null;
   if (!isRecord(value) || value.version !== 1 || typeof value.id !== 'string' || !value.id
@@ -29,15 +75,24 @@ function readWorld(value: unknown): NbaSharedSeason | null {
     || !value.league.schedule.every(isNbaSharedSlate) || !Array.isArray(value.league.freeAgents)
     || !Array.isArray(value.games) || !Array.isArray(value.results) || !Array.isArray(value.postseason)
     || !['regular', 'postseason', 'complete'].includes(String(value.phase))) {
-    throw new Error('This shared season could not be read. Its saved data is still on this device.');
+    throw new Error(UNREADABLE_SAVE);
   }
+  const featured = readFeaturedResults(value.results, value.league.teams, value.league.schedule,
+    Number(value.league.round), value.phase, value.team);
   const club = value.league.teams[value.team];
-  if (!isRecord(club) || !Array.isArray(club.players)
-    || !club.players.some((player: unknown) => isRecord(player) && player.id === value.athleteId)
-    || !value.games.every((game: unknown) => isRecord(game) && typeof game.id === 'string'
-      && isRecord(game.minutes) && isRecord(game.box) && isRecord(game.box.home) && isRecord(game.box.away)
-      && Array.isArray(game.box.home.men) && Array.isArray(game.box.away.men))) {
-    throw new Error('This shared season could not be read. Its saved data is still on this device.');
+  if (!featured || featured.size !== value.games.length || !isRecord(club) || !Array.isArray(club.players)
+    || !club.players.some((player: unknown) => isRecord(player) && player.id === value.athleteId)) {
+    throw new Error(UNREADABLE_SAVE);
+  }
+  for (const game of value.games) {
+    const result = isRecord(game) && typeof game.id === 'string' ? featured.get(game.id) : undefined;
+    if (!result || !isRecord(game.minutes) || !isRecord(game.box) || !isRecord(game.box.home) || !isRecord(game.box.away)
+      || !Array.isArray(game.box.home.men) || !Array.isArray(game.box.away.men)
+      || game.stage !== result.stage || game.round !== result.round || game.box.home.team !== result.home || game.box.away.team !== result.away
+      || game.box.home.pts !== result.homePoints || game.box.away.pts !== result.awayPoints) {
+      throw new Error(UNREADABLE_SAVE);
+    }
+    featured.delete(game.id);
   }
   return value as unknown as NbaSharedSeason;
 }

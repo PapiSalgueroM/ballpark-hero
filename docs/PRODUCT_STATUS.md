@@ -47,6 +47,8 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 | Club Manager | `368306f5` | Eligible managers can apply to the existing federation after three completed seasons. The application keeps the club job and uses the same save fence. Focused tests pass. |
 | Club Manager | `784ff1f3` | Original report was at 18 of 38 league matches and did not include the lineup or save. Six seeded 2015 Barcelona runs had 9 to 14 all-competition goals at that checkpoint and 22 to 30 at season end. Exact case remains unreproduced. |
 
+A follow-up review of saved results found that NBA Shared Season could reopen conflicting fixtures, standings and detailed game boxes. The reader now refuses those records before they can be displayed or overwritten. The opening, 1,230-game regular season and playoff saves passed unchanged. [Save integrity proof](../src/lib/nbaSharedSeasonSave.test.ts)
+
 ## Priority 2. Master specification
 
 | Phase | Current status | Evidence needed for the remaining work |
