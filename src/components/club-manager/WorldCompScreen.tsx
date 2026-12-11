@@ -38,7 +38,7 @@ import {
  */
 
 type Tab = 'table' | 'matchdays' | 'knockouts' | 'final' | 'scorers';
-interface Nav { at: 'tiles' | 'cup' | 'ucl' | 'uel' | 'dsc' | 'usc' | 'cwc' | 'icc'; tab: Tab | null; run: string | null; night: number | null; ko: WorldKoRound | null; group: string | null }
+interface Nav { at: 'tiles' | 'cup' | 'ucl' | 'uel' | 'dsc' | 'usc' | 'cwc' | 'icc' | 'icc2024'; tab: Tab | null; run: string | null; night: number | null; ko: WorldKoRound | null; group: string | null }
 const HOME: Nav = { at: 'tiles', tab: null, run: null, night: null, ko: null, group: null };
 /** Round 1509: the competitions this screen shows, by key. */
 const COMP_NAME: Record<WorldCompKey, string> = { ucl: 'Champions League', uel: 'Europa League' };
@@ -735,6 +735,9 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
   const intercontinentalCup = annual?.openingMatches ?? career.intercontinentalCup2025;
   const openingCupYear = annual ? 2026 : INTERCONTINENTAL_CUP_YEAR;
   const currentYear = worldYearOf(career);
+  const inauguralCup = career.intercontinentalCup2024;
+  const inauguralCupSize = intercontinentalCupSchedule(2024).length;
+  const inauguralWinner = inauguralCup?.length === inauguralCupSize ? inauguralCup.at(-1)?.winner : undefined;
   const nextCup = !!annual && currentYear > openingCupYear;
   const qualifiedClub = nextCup ? annual.uefaQualifiers.find(row => row.year === currentYear)?.club : undefined;
   const showIntercontinentalCup = !!annual || !!intercontinentalCup || currentYear === INTERCONTINENTAL_CUP_YEAR;
@@ -816,6 +819,13 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
         <ClubWorldCupCard cup={career.clubWorldCup2025} />
       </div>
     );
+  } else if (nav.at === 'icc2024' && inauguralCup) {
+    body = (
+      <div className="space-y-2" data-cm-cups-view="icc2024">
+        <Back label="Cups" onClick={() => go(HOME)} />
+        <IntercontinentalCupCard matches={inauguralCup} year={2024} />
+      </div>
+    );
   } else if (nav.at === 'icc' && showIntercontinentalCup) {
     body = (
       <div className="space-y-2" data-cm-cups-view="icc">
@@ -850,6 +860,9 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
           <Tile icon="🛡️" title="Super cup" value={dscStatus.value} sub={dscStatus.sub} testId="dsc" onClick={() => go({ ...HOME, at: 'dsc' })} />
           {uscStatus && <Tile icon="🏆" title="UEFA Super Cup" value={uscStatus.value} sub={uscStatus.sub} testId="usc" onClick={() => go({ ...HOME, at: 'usc' })} />}
           {career.clubWorldCup2025 && <Tile icon="🌐" title="2025 Club World Cup" value={career.clubWorldCup2025.club} sub={career.clubWorldCup2025.result} testId="cwc" onClick={() => go({ ...HOME, at: 'cwc' })} />}
+          {inauguralCup && (currentYear === 2024 || inauguralCup.length > 0) && <Tile icon="🌐" title="2024 Intercontinental Cup"
+            value={inauguralWinner ?? `${inauguralCup.length}/${inauguralCupSize} played`} sub={inauguralWinner && 'Winner'}
+            testId="icc2024" onClick={() => go({ ...HOME, at: 'icc2024' })} />}
           {showIntercontinentalCup && <Tile icon="🌐" title={`${nextCup ? currentYear : openingCupYear} Intercontinental Cup`}
             value={nextCup ? qualifiedClub ?? 'Places pending' : cupWinner ?? `${intercontinentalCup?.length ?? 0}/5 played`}
             sub={nextCup ? qualifiedClub && 'Champions League qualifier' : cupWinner && 'Winner'} testId="icc" onClick={() => go({ ...HOME, at: 'icc' })} />}

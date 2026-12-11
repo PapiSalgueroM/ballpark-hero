@@ -24,6 +24,51 @@ function results(seed: string, tierOf: (club: string) => number = () => 2) {
   return matches;
 }
 
+describe('Club Manager 2024 inaugural Intercontinental Cup', () => {
+  beforeAll(async () => { await ensureEraRosters('era2020'); });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('settles the published 2024 bracket through ordinary calendar games, retaining it only for pinned careers', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1791921400000);
+    vi.spyOn(Math, 'random').mockImplementation(keyedRng('cm-2024-intercontinental'));
+    let career = turnOnNoSack(startCareer('Real Madrid', 'era2020', undefined, undefined, undefined, undefined,
+      { historicalIntercontinental: true }))!;
+    while (career.season < 5) {
+      while (career.week < career.calendar.length) career = next(career);
+      expect(career.intercontinentalCup2024).toHaveLength(0);
+      career = startNextSeason(finishSeason(career).state);
+    }
+    const expectedDates = [20240922, 20241029, 20241211, 20241214, 20241218];
+    let beforeFinal = career;
+    while (career.week < career.calendar.length) {
+      beforeFinal = career;
+      career = next(career);
+      const through = dateKey(entryDatesOf(career)[career.week - 1]);
+      const due = expectedDates.filter(date => date <= through).length;
+      expect(career.intercontinentalCup2024).toHaveLength(due);
+      if (due === 5) break;
+    }
+    const afterFinal = career;
+    const loaded = loadCareer(JSON.stringify(beforeFinal))!;
+    expect(loaded.intercontinentalCup2024).toHaveLength(4);
+    expect(next(loaded).intercontinentalCup2024).toEqual(afterFinal.intercontinentalCup2024);
+    const [first, pacific, americas, challenger, final] = afterFinal.intercontinentalCup2024!;
+    expect([[first.home, first.away], [pacific.home, pacific.away], [americas.home, americas.away],
+      [challenger.home, challenger.away], [final.home, final.away]]).toEqual([
+      ['Al Ain', 'Auckland City'], ['Al Ahly', first.winner], ['Botafogo', 'Pachuca'],
+      [americas.winner, pacific.winner], ['Real Madrid', challenger.winner],
+    ]);
+    expect(afterFinal.intercontinentalCup2024?.slice(0, 4)).toEqual(beforeFinal.intercontinentalCup2024);
+    expect(loadCareer(JSON.stringify(afterFinal))?.intercontinentalCup2024).toEqual(afterFinal.intercontinentalCup2024);
+    const review = finishSeason({ ...afterFinal, week: afterFinal.calendar.length });
+    expect(startNextSeason(review.state).intercontinentalCup2024).toEqual(afterFinal.intercontinentalCup2024);
+
+    const legacy = { ...beforeFinal };
+    expect(delete legacy.intercontinentalCup2024).toBe(true);
+    expect(next(loadCareer(JSON.stringify(legacy))!).intercontinentalCup2024).toBeUndefined();
+  }, 30000);
+});
+
 describe('Club Manager 2025 Intercontinental Cup', () => {
   beforeAll(async () => { await ensureEraRosters('era2020'); });
   beforeEach(() => { saveFence.release(SAVE_KEY); localStorage.clear(); });

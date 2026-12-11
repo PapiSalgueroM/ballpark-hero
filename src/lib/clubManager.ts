@@ -7,7 +7,7 @@ import { nameModerationError } from '@/lib/nameModeration';
 import { realLeagueFixtureKeyForStart, realLeagueFixturePairs, realLeagueFixtureCoverage } from '@/lib/clubManagerFixtures';
 import { clubWorldCup2025TeamCampaign } from '@/lib/soccerClubWorldCup';
 import { CLUB_MANAGER_HISTORICAL_DEBUTS, HISTORICAL_DEBUT_EDITION, type HistoricalDebutIntake } from '@/data/clubManagerHistoricalDebuts';
-import { ANNUAL_INTERCONTINENTAL_EDITION, INTERCONTINENTAL_CUP_YEAR, intercontinentalCupSchedule, intercontinentalCupDate, simIntercontinentalCupMatch, type AnnualIntercontinentalState, type IntercontinentalCupMatch } from '@/lib/clubIntercontinentalCup';
+import { ANNUAL_INTERCONTINENTAL_EDITION, INTERCONTINENTAL_CUP_YEAR, intercontinentalCupSchedule, intercontinentalCupDate, simIntercontinentalCupMatch, type AnnualIntercontinentalState, type IntercontinentalCupMatch, type IntercontinentalCupYear } from '@/lib/clubIntercontinentalCup';
 import { noteHighestScoring } from '@/lib/clubManagerRecords';
 import { premierLeagueGoalRates } from '@/lib/leagueScoreLaw';
 import { settleGoalReviews, penaltyReviews, awardReviewedPenalties, cmVarCovers, cmVarKindsAsked, cmVarKindsOf, cmVarGoalLift, type CmVarDecision, type CmVarKind, type CmVarAsk } from '@/lib/clubManagerVar';
@@ -22,7 +22,7 @@ import { realJobOffers, allOfferClubs, invalidateOfferClubCache } from '@/lib/ma
 /* Round 202: the national team job runs on the international engine Soccer
    Career has used since Round 124, rather than a second thinner one. */
 import { runManagerSummer, NATION_CONFED, type IntlTournament, type ManagerSummerMatch } from '@/lib/soccerInternational';
-import { selectedNationalXI, type NationalSquad, type NationalXI } from '@/lib/clubManagerNationalXI';
+import { nationalSummerOf, selectedNationalXI, type NationalSquad, type NationalXI } from '@/lib/clubManagerNationalXI';
 import { nationalQualifierView, type NationalQualifiers } from '@/lib/clubManagerNationalQualifiers';
 import { nationalFinalsView, type NationalFinals } from '@/lib/clubManagerNationalFinals';
 /* Round 965: the manager's face reads Soccer Career's look tables, never a
@@ -3882,6 +3882,8 @@ export interface CareerState {
   historicalDebuts?: HistoricalDebutIntake;
   preseasonFriendlies?: { season: number; club: string; results: PreseasonFriendlyResult[] };
   clubWorldCup2025?: NonNullable<ReturnType<typeof clubWorldCup2025TeamCampaign>>;
+  /** Present from career creation when the 2024 historical edition is enabled. */
+  intercontinentalCup2024?: IntercontinentalCupMatch[];
   intercontinentalCup2025?: IntercontinentalCupMatch[];
   annualIntercontinental?: AnnualIntercontinentalState;
   /** Round 102: the domestic cup as a real sixteen club bracket. */
@@ -12192,12 +12194,22 @@ function runIntlBreaks(state: CareerState): void {
 }
 
 function advanceIntercontinentalCup(state: CareerState, previousWeek = state.week): void {
+  if (state.week === 0) return;
   const year = worldYear(state);
   const annual = state.annualIntercontinental;
-  const edition = year === INTERCONTINENTAL_CUP_YEAR ? year : year === 2026 && annual?.edition === ANNUAL_INTERCONTINENTAL_EDITION ? year : null;
-  if (edition === null || state.week === 0) return;
+  let edition: IntercontinentalCupYear;
+  let matches: IntercontinentalCupMatch[];
+  if (year === 2024 && state.intercontinentalCup2024) {
+    edition = year;
+    matches = state.intercontinentalCup2024;
+  } else if (year === INTERCONTINENTAL_CUP_YEAR) {
+    edition = year;
+    matches = state.intercontinentalCup2025 ?? [];
+  } else if (year === 2026 && annual?.edition === ANNUAL_INTERCONTINENTAL_EDITION) {
+    edition = year;
+    matches = annual.openingMatches ?? [];
+  } else return;
   const schedule = intercontinentalCupSchedule(edition);
-  const matches = edition === 2025 ? state.intercontinentalCup2025 ?? [] : annual?.openingMatches ?? [];
   if (matches.length >= schedule.length) return;
   const dates = entryDatesOf(state);
   const playedThrough = dates[state.week - 1];
@@ -12209,7 +12221,8 @@ function advanceIntercontinentalCup(state: CareerState, previousWeek = state.wee
     next.push(simIntercontinentalCupMatch(next, String(worldSeedOf(state) ?? 'legacy'), name => eraClubDefFor(name, state.eraId, state).tier, edition));
   }
   if (next.length === matches.length) return;
-  if (edition === 2025) state.intercontinentalCup2025 = next;
+  if (edition === 2024) state.intercontinentalCup2024 = next;
+  else if (edition === 2025) state.intercontinentalCup2025 = next;
   else if (annual) state.annualIntercontinental = { ...annual, openingMatches: next };
   const final = schedule.at(-1)!;
   const before = dates[previousWeek - 1];
@@ -15956,7 +15969,7 @@ function worldUelField(state: CareerState, tables: { league: Pick<LeagueDef, 'id
  * stripped of worldComps anyway; this skips opening them, which cost a daily start a median of 55 ms a date on a
  * runner (simWorldEuro section 6). Opening draws nothing, so no deal moves either way.
  */
-export interface StartCareerOptions { historicalDebuts?: typeof HISTORICAL_DEBUT_EDITION; intercontinentalEdition?: typeof ANNUAL_INTERCONTINENTAL_EDITION; premierLeagueReserves?: typeof PL_OPENING_RESERVES_2026; openingContractTerms?: typeof OPENING_CONTRACT_EDITION; noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring; premierLeagueAvailability?: PremierLeagueAvailability; premierLeagueRivalAvailability?: PremierLeagueRivalAvailability }
+export interface StartCareerOptions { historicalDebuts?: typeof HISTORICAL_DEBUT_EDITION; historicalIntercontinental?: true; intercontinentalEdition?: typeof ANNUAL_INTERCONTINENTAL_EDITION; premierLeagueReserves?: typeof PL_OPENING_RESERVES_2026; openingContractTerms?: typeof OPENING_CONTRACT_EDITION; noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring; premierLeagueAvailability?: PremierLeagueAvailability; premierLeagueRivalAvailability?: PremierLeagueRivalAvailability }
 /** The options both dailies start a career with. */
 export const DAILY_START: StartCareerOptions = { noWorldComps: true };
 /* The states a start was asked to open nothing on, read by openWorldUclOnStart (a set of objects, never saved). */
@@ -24694,6 +24707,8 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
     eraId: era.id,
     ...(!world && historic && !opts?.noWorldComps && opts?.historicalDebuts === HISTORICAL_DEBUT_EDITION
       ? { historicalDebuts: { edition: HISTORICAL_DEBUT_EDITION, admitted: [] } } : {}),
+    ...(!world && historic && !custom && !opts?.noWorldComps && era.startYear <= 2024 && opts?.historicalIntercontinental
+      ? { intercontinentalCup2024: [] } : {}),
     ...(!world && !historic && !custom && !opts?.noWorldComps && era.startYear === 2026 && opts?.intercontinentalEdition === ANNUAL_INTERCONTINENTAL_EDITION
       ? { annualIntercontinental: { edition: ANNUAL_INTERCONTINENTAL_EDITION, openingMatches: [], uefaQualifiers: [] } } : {}),
     retiredNames: [],
@@ -28506,7 +28521,8 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     const mentality = job.mentality ?? 'balanced';
     const xi = selectedNationalXI(career, summer);
     const qualifiers = playedQualifiers?.year === summer && !playedQualifiers.next && playedQualifiers.played.length ? playedQualifiers : null;
-    const t = playedFinals?.completed ?? runManagerSummer(job.nation, summer, nationLift(career), mentality, xi?.adjustment, qualifiers?.table);
+    const t = playedFinals?.completed ?? runManagerSummer(job.nation, summer, nationLift(career), mentality,
+      xi?.adjustment, qualifiers?.table, undefined, !!nationalSummerOf(career));
     if (t) {
       const won = t.champion === job.nation;
       const missed = t.myResult === 'Did Not Qualify';
@@ -28538,7 +28554,9 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
           ? `\u{1F310} ${job.nation} are ${t.name} champions. You lifted it.`
           : missed
             ? `\u{1F310} ${job.nation} did not qualify for the ${t.name}. The federation has seen enough.`
-            : `\u{1F310} ${job.nation} went out at the ${t.myResult.toLowerCase()} of the ${t.name}. ${t.champion} won it.`,
+            : t.thirdPlace?.mine
+              ? `\u{1F310} ${job.nation} finished in ${t.myResult.toLowerCase()} at the ${t.name}. ${t.champion} won it.`
+              : `\u{1F310} ${job.nation} went out at the ${t.myResult.toLowerCase()} of the ${t.name}. ${t.champion} won it.`,
         ...state.aiHeadlines,
       ].slice(0, 8);
       if (missed) state.nationJob = null;

@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { CupsPanel } from '@/components/club-manager/WorldCompScreen';
-import { careerLeagueOf, cupSatOutBy, registerLeagueOverrides, startCareer, type CareerState } from '@/lib/clubManager';
+import { careerLeagueOf, cupSatOutBy, loadCareer, registerLeagueOverrides, startCareer, type CareerState } from '@/lib/clubManager';
+import { ensureEraRosters } from '@/lib/clubManagerEras';
+import { dateKey, entryDatesOf } from '@/lib/clubManagerCalendar';
 import { ANNUAL_INTERCONTINENTAL_EDITION } from '@/lib/clubIntercontinentalCup';
 import type { ReactNode } from 'react';
 
@@ -93,5 +95,32 @@ describe('Club Manager lazy domestic cup summary', () => {
     expect(view.getByText('Arsenal qualified for the final as Champions League winner.')).toBeVisible();
     expect(view.getByText('The other five qualifying places are pending.')).toBeVisible();
     expect(view.getByRole('heading', { name: '2026 Intercontinental Cup' })).toBeVisible();
+  });
+
+  it('opens the inaugural field in 2024 and keeps its completed report selectable beside the 2025 Cup', async () => {
+    await ensureEraRosters('era2020');
+    const initial = { ...startCareer('Real Madrid', 'era2020', undefined, undefined, undefined, undefined,
+      { historicalIntercontinental: true }), season: 5 };
+    const view = render(panel(initial));
+    fireEvent.click(view.getByRole('button', { name: /2024 Intercontinental Cup/ }));
+    expect(view.getByRole('heading', { name: '2024 Intercontinental Cup' })).toBeVisible();
+    expect(view.getByText('Al Ain vs Auckland City')).toBeVisible();
+    expect(view.getByText('Botafogo vs Pachuca')).toBeVisible();
+    expect(view.getAllByRole('listitem').map(item => item.children[1]?.textContent)).toEqual([
+      'Sun 22 Sep · Al Ain', 'Tue 29 Oct · Cairo', 'Wed 11 Dec · Doha', 'Sat 14 Dec · Doha', 'Wed 18 Dec · Lusail',
+    ]);
+    expect(view.queryByText(/Winner:/)).toBeNull();
+
+    const december = entryDatesOf(initial).findIndex(date => dateKey(date) >= 20241218) + 1;
+    const completed = loadCareer(JSON.stringify({ ...initial, week: december }))!;
+    const champion = completed.intercontinentalCup2024?.at(-1)?.winner;
+    expect(champion).toBeTruthy();
+    view.rerender(panel({ ...completed, season: 6, week: 0 }));
+    expect(view.getByText(`Winner: ${champion}`)).toBeVisible();
+    fireEvent.click(view.getByRole('button', { name: /Cups/ }));
+    expect(view.getByRole('button', { name: /2024 Intercontinental Cup/ })).toBeVisible();
+    fireEvent.click(view.getByRole('button', { name: /2025 Intercontinental Cup/ }));
+    expect(view.getByRole('heading', { name: '2025 Intercontinental Cup' })).toBeVisible();
+    expect(view.queryByRole('heading', { name: '2024 Intercontinental Cup' })).toBeNull();
   });
 });

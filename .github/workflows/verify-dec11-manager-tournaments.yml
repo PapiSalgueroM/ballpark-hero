@@ -1,0 +1,54 @@
+name: Verify Club Manager tournament follow-ups
+on:
+  push:
+    branches: [codex/dukb-manager-tournaments-verify-dec11]
+permissions:
+  contents: read
+concurrency:
+  group: dec11-manager-tournaments
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      SIM_NETWORK: offline
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Locked browser build
+        run: |
+          set -euo pipefail
+          npm ci
+          npm install --prefix "$RUNNER_TEMP/dukb-browser" --no-audit --no-fund playwright@1.64.0
+          ln -s "$RUNNER_TEMP/dukb-browser/node_modules/playwright" node_modules/playwright
+          node node_modules/playwright/cli.js install chromium --with-deps
+          node_modules/.bin/tsc --noEmit -p tsconfig.app.json
+          npm run build
+      - name: Verify both tournament fixes and existing finals
+        run: |
+          set -euo pipefail
+          export NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs"
+          node node_modules/vitest/vitest.mjs run --maxWorkers=1 src/test/clubManagerNationalPlacement.test.tsx src/lib/clubManagerNationalFinals.test.ts src/lib/clubManagerNationalQualifiers.test.ts src/lib/clubManagerNationalXI.test.ts src/lib/clubManagerNationCampaign.test.ts src/lib/soccerCareerTournamentGoals.test.ts src/test/internationalPanelTruth.test.tsx src/lib/clubManagerIntercontinentalCup.test.ts src/lib/clubManagerClubWorldCup.test.ts src/lib/soccerClubWorldCup.test.ts src/test/cmCupsLazySummary.test.tsx src/test/clubManagerSecondClub.test.tsx
+          node scripts/simIntlFormatHistory.mjs
+          set +e
+          SIM_INTL_FORMAT_CONTROL=manager node scripts/simIntlFormatHistory.mjs > "$RUNNER_TEMP/cm-format-control.log" 2>&1
+          status=$?
+          set -e
+          tail -n 10 "$RUNNER_TEMP/cm-format-control.log"
+          test "$status" = 1
+          grep -q 'CONTROL manager: section 8 went red' "$RUNNER_TEMP/cm-format-control.log"
+      - name: Verify continuous Club Manager season and legacy slot
+        run: |
+          set -euo pipefail
+          node scripts/lib/hostLikeServer.mjs dist 4173 > "$RUNNER_TEMP/cm-golden-host.log" 2>&1 &
+          host=$!
+          trap 'kill "$host" 2>/dev/null || true' EXIT
+          curl --retry 20 --retry-connrefused --silent --fail http://127.0.0.1:4173/ --output /dev/null
+          CM_GOLDEN_PATH=1 SWEEP_BASE=http://127.0.0.1:4173 node scripts/playClubManager.mjs
