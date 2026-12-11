@@ -16,6 +16,7 @@ import { announceSoccerFarewell, farewellSeasonComplete, readSoccerFarewell, typ
 import { clearTransferBrief, previewTransferBrief, readTransferBrief, storeTransferBriefResult, transferBriefCandidates, type SoccerTransferBrief, type TransferBriefPreview, type TransferBriefMinimum } from './soccerCareerTransferBrief';
 import { prepareLeagueWorld, projectLeagueWorldClubs, recordLeagueWorldSeason, settleLeagueWorld, leagueWorldChampions, leagueWorldOrder, leagueWorldForYear, settledLeagueOrder, readLeagueWorldSeason, matchesPlayedChampionshipWorld, clubKeyOf, type CareerLeagueWorld, type LeagueWorldSeason } from './soccerCareerLeagueWorld';
 import { CHAMPIONSHIP_PROMOTION_2026, playedChampionshipPromotion, readPromotionReceipt, type PlayedChampionshipChoice, type PlayedChampionshipDecision, type PlayedChampionshipView } from './soccerCareerChampionshipPromotion';
+import { playedChampionshipBookFixtures } from './soccerCareerChampionshipBook';
 import { PREMIER_STRENGTH_V1, capturePremierStrength } from './soccerCareerPremierStrength';
 import { advancePlayedLeague, openPlayedLeague, playedLeagueBookInjuries, playedLeagueFinalOrder, playedLeagueOwnResults, playedLeagueStandings, playedLeagueStats, playedLeagueView, readPlayedLeague, preparePlayedLeagueMatch, resolvePlayedLeaguePreparation, resolvePlayedLeagueDefense, resolvePlayedLeagueGoal, settlePlayedLeagueTiebreak, playedChampionshipCalendar, playedChampionshipStrength, PLAYED_CHAMPIONSHIP_2026, PLAYED_PREMIER_SCORING_2026_V1, PLAYED_PREMIER_SCORING_2026_V2, type PlayedLeague, type PlayedLeagueView, type PlayedLeaguePreparationChoice, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice } from './soccerCareerPlayedLeague';
 import { PLAYED_LEAGUE_PREPARATION, PLAYER_PREPARATION_ROUNDS, type PlayerPreparationChoice } from './soccerCareerMatchPreparation';
@@ -6118,13 +6119,16 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
   const ownStrength = strengthFor(season.club);
   const expectedGoals = 0.8 + 0.26 * ownStrength;
   const perTeamGoal = (total: number, other: number) => Math.max(0, total - other) / Math.max(1, season.leagueApps! * expectedGoals);
-  const priorPlayedSeason = career.seasons.at(-1)?.playedLeague;
+  const priorSeason = career.seasons.at(-1);
+  const priorPlayedSeason = priorSeason?.playedLeague;
   const bookMembers = snapshot.members.map(club => {
     const row = clubs.find(entry => clubKeyOf(entry.name) === clubKeyOf(club));
     return { club, country: row?.country ?? 'England', tier: row?.tier ?? 4 };
   });
   const avatar = { name: career.playerName, rating, position: career.position };
-  const carry = priorPlayedSeason ? playedLeagueBookInjuries(priorPlayedSeason) : [];
+  const priorPlayoffBook = priorSeason && priorPlayedSeason?.championship === PLAYED_CHAMPIONSHIP_2026
+    ? readCareerPlayedLeagueView(priorSeason)?.book : undefined;
+  const carry = priorPlayoffBook?.carryInjuries?.() ?? (priorPlayedSeason ? playedLeagueBookInjuries(priorPlayedSeason) : []);
   const book = championship ? captureChampionshipPlayedBook(squadSaveKey(career), season.year, bookMembers, avatar, carry)
     : career.playedLeagueBook === PLAYED_PREMIER_BOOK_V1 ? capturePlayedBook(squadSaveKey(career), season.year, bookMembers, avatar, carry,
       isPlayedPremierDepth(career.playedLeagueDepth) ? career.playedLeagueDepth : undefined) : undefined;
@@ -6170,6 +6174,12 @@ function heldCareerPlayedLeague(career: CareerState): PendingCareerPlayedLeague 
 
 export type CareerPlayedLeagueView = PlayedLeagueView & { championshipPlayoff?: PlayedChampionshipView };
 
+function withChampionshipPlayoff(view: PlayedLeagueView, playoff: PlayedChampionshipView): CareerPlayedLeagueView {
+  const regularDate = view.rounds.at(-1)?.matches[0]?.date;
+  const book = regularDate && view.book?.withPlayoffs?.(playedChampionshipBookFixtures(regularDate, playoff));
+  return { ...view, championshipPlayoff: playoff, ...(book ? { book } : {}) };
+}
+
 export function readPendingPlayedLeague(career: CareerState): CareerPlayedLeagueView | null {
   const held = heldCareerPlayedLeague(career);
   if (!held) return null;
@@ -6178,7 +6188,7 @@ export function readPendingPlayedLeague(career: CareerState): CareerPlayedLeague
   if (view.state !== 'finished') return held.championshipPlayoff === undefined ? view : null;
   const order = playedLeagueFinalOrder(held.ledger);
   const playoff = order && championshipPlayoffView(held.ledger, order, held.championshipPlayoff ?? []);
-  return playoff ? { ...view, championshipPlayoff: playoff } : null;
+  return playoff ? withChampionshipPlayoff(view, playoff) : null;
 }
 
 export function readCareerPlayedLeague(season: SeasonRecord): PlayedLeague | null {
@@ -6219,7 +6229,7 @@ export function readCareerPlayedLeagueView(season: SeasonRecord): CareerPlayedLe
   if (!view || ledger.championship === undefined) return view;
   const order = playedLeagueFinalOrder(ledger);
   const playoff = order && readPlayedChampionshipSeason(season, ledger, order);
-  return playoff ? { ...view, championshipPlayoff: playoff } : null;
+  return playoff ? withChampionshipPlayoff(view, playoff) : null;
 }
 
 export type PlayedCareerAction = { kind: 'round' } | { kind: 'next-decision' } | { kind: 'goal'; id: string; choice: PlayedLeagueGoalChoice }

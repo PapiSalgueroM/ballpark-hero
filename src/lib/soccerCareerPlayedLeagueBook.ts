@@ -8,6 +8,7 @@ import {
   type RivalAvailability, type RivalCandidate, type RivalPlayerAvailability, type RivalSelectionContext,
 } from './clubManagerRivalAvailability';
 import { keyedRng } from './keyedRng';
+import type { PlayedChampionshipBookFixture } from './soccerCareerChampionshipBook';
 import type { PlayedLeagueAppearance, PlayedLeagueGoalEvent } from './soccerCareerPlayedLeague';
 
 export const PLAYED_PREMIER_BOOK_V1 = 'premier-league-match-book-v1';
@@ -461,6 +462,9 @@ export interface PlayedLeagueBookView {
   avatarPosition?: Position;
   fixture: (id: string) => PlayedBookFixtureView | null;
   leaders: () => PlayedBookLeaders;
+  withPlayoffs?: (matches: readonly PlayedChampionshipBookFixture[]) => PlayedLeagueBookView;
+  playoffLeaders?: () => PlayedBookLeaders;
+  carryInjuries?: () => readonly RivalPlayerAvailability[];
 }
 
 const normalGoalRules = { pen: 0.08, fk: 0.04, ownGoalOneIn: 32, assist: ASSIST_SHARE, taker: true };

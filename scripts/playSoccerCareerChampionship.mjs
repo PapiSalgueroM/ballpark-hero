@@ -160,6 +160,13 @@ async function run(page) {
   const positive = playoff.locator('[data-played-championship-choice="positive"]');
   await playoff.waitFor();
   await balanced.waitFor();
+  const opponent = playoff.locator('[data-played-book-panel="playoff-opponent"]');
+  await opponent.locator('summary').click();
+  await opponent.locator('[data-played-book-preview]').waitFor();
+  check('held play-off shows an opponent preview with a starting XI',
+    await opponent.locator('[data-played-book-role="starter"]').count() === 11);
+  await opponent.locator('summary').click();
+  await opponent.locator('[data-played-book-preview]').waitFor({ state: 'hidden' });
   const preReload = await bytes(page);
   const beforeText = await playoff.innerText();
   assert.equal(await active.locator(finish).count(), 0, 'finish is available before a held play-off is resolved');
@@ -189,6 +196,14 @@ async function run(page) {
   check('player completes a play-off fixture and the live bracket shows all seven results', playedPositive
     && await playoff.locator('[data-played-championship-fixture]').count() === 7);
   const liveResults = await playoff.locator('[data-played-championship-fixture]').allTextContents();
+  const liveBook = playoff.locator('[data-played-book-panel="playoff-report"]').first();
+  await liveBook.locator('summary').click();
+  const liveReport = liveBook.locator('[data-played-book-report]');
+  await liveReport.waitFor();
+  const bookText = await liveReport.innerText();
+  check('play-off match report lists both team sheets and recorded goals',
+    await liveReport.locator('[data-played-book-panel="team-sheet"]').count() === 2
+    && await liveReport.getByRole('region', { name: 'Goals', exact: true }).isVisible());
   const savedPlayoff = state.pendingPlayedLeague?.championshipPlayoff;
   const finalLedger = state.pendingPlayedLeague?.ledger;
   check('46 played rounds contain all 552 saved fixture results', finalLedger?.rounds.length === rounds
@@ -223,6 +238,11 @@ async function run(page) {
   assert.deepEqual(await displayedRound(archive, 46, true), shownLast, 'closing results changed in the archive');
   assert.deepEqual(await archive.locator(`${playoffs} [data-played-championship-fixture]`).allTextContents(),
     liveResults, 'play-off scores and player contributions changed in the matchday archive');
+  const archivedBook = archive.locator('[data-played-book-panel="playoff-report"]').first();
+  await archivedBook.locator('summary').click();
+  const archivedReport = archivedBook.locator('[data-played-book-report]');
+  await archivedReport.waitFor();
+  check('archive preserves the full match report and both teams', await archivedReport.innerText() === bookText);
   await archive.getByRole('button', { name: 'Table', exact: true }).click();
   const bracket = archive.locator('[data-championship-bracket]');
   await bracket.locator('summary').click();

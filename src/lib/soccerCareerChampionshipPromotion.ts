@@ -2,6 +2,7 @@ import { drawNextPlayoffRound, openChampionshipPlayoffs, promotionWinner, record
 import { keyedRng } from './keyedRng';
 import { goalLambda, LAW, poissonDraw } from './leagueScoreLaw';
 import { clubKeyOf } from '../data/clubRivalries';
+import type { PlayedLeagueAppearance, PlayedLeagueGoalEvent } from './soccerCareerPlayedLeague';
 
 export const CHAMPIONSHIP_PROMOTION_2026 = 'championship-promotion-2026-27-v1' as const;
 
@@ -149,16 +150,21 @@ interface PlayedChampionshipInput {
   seed: number;
   club: string;
   position: string;
-  recentAppearances: readonly ({ onAt: number; offAt: number } | null)[];
+  recentAppearances: readonly (PlayedLeagueAppearance | null)[];
   goalShare: number;
   assistShare: number;
 }
 
 type PlayoffPlayerLine = { minutes: number; goals: number; assists: number; cleanSheet: boolean };
-export interface PlayedChampionshipFixture extends ChampionshipPlayoffMatch { player?: PlayoffPlayerLine }
+export interface PlayedChampionshipFixture extends ChampionshipPlayoffMatch {
+  id: string;
+  player?: PlayoffPlayerLine;
+  appearance?: PlayedLeagueAppearance | null;
+  goals: PlayedLeagueGoalEvent[];
+}
 export interface PlayedChampionshipView {
   fixtures: PlayedChampionshipFixture[];
-  nextOwn: (Fixture & { id: string; minutes: number }) | null;
+  nextOwn: (Fixture & { id: string; minutes: number; appearance: PlayedLeagueAppearance | null }) | null;
   playerTotals: { apps: number; goals: number; assists: number; cleanSheets: number };
   receipt: ChampionshipPromotionReceipt | null;
   winner: string | null;
@@ -189,7 +195,7 @@ export function playedChampionshipPromotion(input: PlayedChampionshipInput, deci
     if (ownSide !== null) {
       // Recent participation determines the mix of starts, subs and games missed.
       if (used === decisions.length) {
-        nextOwn = { ...fixture, id, minutes };
+        nextOwn = { ...fixture, id, minutes, appearance };
         return undefined;
       }
       const move = decisions[used++] as PlayedChampionshipDecision | undefined;
@@ -203,38 +209,49 @@ export function playedChampionshipPromotion(input: PlayedChampionshipInput, deci
     const match = drawPromotionMatch(fixture, margin, seeds, key,
       ownSide === 0 ? ownLoad : otherLoad, ownSide === 1 ? ownLoad : otherLoad);
     records.push(match);
-    if (ownSide === null) {
-      fixtures.push(match);
-      return match;
-    }
     const extraMinutes = match.extraTime && appearance?.offAt === 91 ? 30 : 0;
     const end = appearance ? appearance.offAt + extraMinutes : 0;
     const minutesPlayed = minutes + extraMinutes;
-    const player = { minutes: minutesPlayed, goals: 0, assists: 0, cleanSheet: back && minutesPlayed >= 60 };
+    const player = ownSide === null ? undefined : {
+      minutes: minutesPlayed, goals: 0, assists: 0, cleanSheet: back && minutesPlayed >= 60,
+    };
+    const goals: PlayedLeagueGoalEvent[] = [];
     const goalTimes = keyedRng(id + '|goal-times');
     const credit = keyedRng(id + '|credits');
     const recordGoals = (score: Score, start: number, duration: number) => {
       for (const side of [0, 1]) {
         for (let index = 0; index < score[side]; index++) {
           const minute = start + Math.floor(goalTimes() * duration);
-          if (!appearance || minute < appearance.onAt || minute >= end) continue;
+          const goal: PlayedLeagueGoalEvent = { minute, side: side === 0 ? 'home' : 'away' };
+          goals.push(goal);
+          if (!player || !appearance || minute < appearance.onAt || minute >= end) continue;
           if (side !== ownSide) {
             player.cleanSheet = false;
             continue;
           }
           const draw = credit();
-          if (draw < goalShare) player.goals++;
-          else if (draw < goalShare + assistShare) player.assists++;
+          if (draw < goalShare) {
+            player.goals++;
+            goal.credit = 'player';
+          } else if (draw < goalShare + assistShare) {
+            player.assists++;
+            goal.credit = 'assist';
+          }
         }
       }
     };
     recordGoals(match.regulation, 1, 90);
     if (match.extraTime) recordGoals(match.extraTime, 91, 30);
-    playerTotals.apps += Number(minutes > 0);
-    playerTotals.goals += player.goals;
-    playerTotals.assists += player.assists;
-    playerTotals.cleanSheets += Number(player.cleanSheet);
-    fixtures.push({ ...match, player });
+    if (player) {
+      playerTotals.apps += Number(minutes > 0);
+      playerTotals.goals += player.goals;
+      playerTotals.assists += player.assists;
+      playerTotals.cleanSheets += Number(player.cleanSheet);
+    }
+    fixtures.push({
+      ...match, id, goals: goals.sort((a, b) => a.minute - b.minute),
+      ...(player ? { player, appearance: appearance && { ...appearance, offAt: end } } : {}),
+    });
     return match;
   });
   if (used !== decisions.length || (!playoffs && !nextOwn)) return null;

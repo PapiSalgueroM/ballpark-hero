@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Button } from '@/components/ui/button';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
+import type { PlayedLeagueBookView } from '@/lib/soccerCareerPlayedLeagueBook';
 import type { PlayedLeagueDefenseChoice, PlayedLeagueGoalChoice, PlayedLeaguePreparationChoice, PlayedLeagueView } from '@/lib/soccerCareerPlayedLeague';
 import type { PlayerPreparationChoice } from '@/lib/soccerCareerMatchPreparation';
 import type { CareerPlayedLeagueView } from '@/lib/soccerCareerEngine';
@@ -269,7 +270,7 @@ function Table({ view, promotionPanel }: { view: PlayedLeagueView; promotionPane
         </table>
       </div>
       {view.book && <BookDisclosure label="Scoring leaders" marker="leaders">
-        <LeagueBookLeaders book={view.book} />
+        <LeagueBookLeaders read={view.book.leaders} />
       </BookDisclosure>}
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {view.qualifiedPlaces > 0 && <li>Top {view.qualifiedPlaces} league places qualify for the Champions League.</li>}
@@ -295,13 +296,16 @@ function playoffStage(match: { stage: 'eliminator' | 'semi' | 'final'; leg?: 1 |
     : match.leg === 1 ? 'Semi-final, first leg' : 'Semi-final, second leg';
 }
 
-function ChampionshipPlayoff({ playoff, heading, disabled, onPlay }: {
+function ChampionshipPlayoff({ playoff, book, club, heading, disabled, onPlay }: {
   playoff: PlayedChampionshipView;
+  book?: PlayedLeagueBookView;
+  club: string;
   heading?: Ref<HTMLHeadingElement>;
   disabled: boolean;
   onPlay?: (id: string, choice: PlayedChampionshipChoice) => void;
 }) {
   const next = playoff.nextOwn;
+  const opponent = next && (next.home === club ? next.away : next.home);
   return (
     <section className="space-y-3 rounded-lg border border-border p-3 text-sm" data-played-championship-playoff>
       <h3 ref={heading} tabIndex={-1} className="font-bold outline-none">Championship promotion play-offs</h3>
@@ -310,6 +314,9 @@ function ChampionshipPlayoff({ playoff, heading, disabled, onPlay }: {
         <p>{next.minutes > 0
           ? 'Get forward to create more chances, at the risk of leaving space behind you. Keep your shape to play normally.'
           : 'You are out of the squad. Play continues without you.'}</p>
+        {book && opponent && <BookDisclosure key={next.id} label="Opponent squad" marker="playoff-opponent">
+          <LeagueBookFixture book={book} id={next.id} opponent={opponent} />
+        </BookDisclosure>}
         <div className="grid gap-2 sm:grid-cols-2">
           {next.minutes > 0 && <Button type="button" className={control} disabled={disabled}
             data-played-championship-choice="positive" onClick={() => onPlay(next.id, 'positive')}>Play on the front foot</Button>}
@@ -321,7 +328,7 @@ function ChampionshipPlayoff({ playoff, heading, disabled, onPlay }: {
       {playoff.fixtures.length > 0 && <ol aria-label="Promotion play-off results" className="divide-y divide-border rounded-lg border border-border">
         {playoff.fixtures.map(match => {
           const goals = match.regulation.map((score, side) => score + (match.extraTime?.[side] ?? 0));
-          return <li key={`${match.stage}:${match.leg ?? 0}:${match.home}:${match.away}`} className="space-y-1 p-2" data-played-championship-fixture>
+          return <li key={match.id} className="space-y-1 p-2" data-played-championship-fixture>
             <p className="text-xs text-muted-foreground">{playoffStage(match)}</p>
             <p className="break-words font-semibold">{match.home} {goals.join('-')} {match.away}</p>
             {match.extraTime && <p className="text-xs">After extra time · 90 minutes {match.regulation.join('-')}</p>}
@@ -329,9 +336,15 @@ function ChampionshipPlayoff({ playoff, heading, disabled, onPlay }: {
             {match.player && <p className="text-xs text-muted-foreground">
               {match.player.minutes} minutes · {match.player.goals} goals · {match.player.assists} assists{match.player.cleanSheet && ' · Clean sheet'}
             </p>}
+            {book && <BookDisclosure label="Match report" marker="playoff-report">
+              <LeagueBookFixture book={book} id={match.id} />
+            </BookDisclosure>}
           </li>;
         })}
       </ol>}
+      {book?.playoffLeaders && playoff.fixtures.length > 0 && <BookDisclosure label="Play-off scoring leaders" marker="playoff-leaders">
+        <LeagueBookLeaders read={book.playoffLeaders} playoff />
+      </BookDisclosure>}
     </section>
   );
 }
@@ -416,7 +429,7 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
       <section ref={panel} id={panelId} className="space-y-3" aria-label={screen}>
         {screen === 'Fixtures' && <>
           <Fixtures view={view} choice={fixtureRound} chooseRound={setFixtureRound} selected={selectedFixture} selectFixture={setSelectedFixture} />
-          {readOnly && playoff && <ChampionshipPlayoff playoff={playoff} disabled />}
+          {readOnly && playoff && <ChampionshipPlayoff playoff={playoff} book={book} club={view.club} disabled />}
         </>}
         {screen === 'Table' && <Table view={view} promotionPanel={promotionPanel} />}
         {screen === 'Matchday' && (
@@ -468,7 +481,7 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
                   {book && playControls}
                   {canPlayToDecision && <p id={nextDecisionDescription} className="text-xs text-muted-foreground">Simulates and saves each matchday. Stops for a late chance, a break to defend, a playoff that affects the final table, or the end of the season.</p>}
                 </div>}
-                {playoff && !readOnly && <ChampionshipPlayoff playoff={playoff} heading={playoffFixtureId ? stopHeading : undefined}
+                {playoff && !readOnly && <ChampionshipPlayoff playoff={playoff} book={book} club={view.club} heading={playoffFixtureId ? stopHeading : undefined}
                   disabled={disabled} onPlay={onChampionshipPlayoff} />}
                 {view.state === 'finished' && !readOnly && !playoffFixtureId && <div className="space-y-2">
                   <h3 ref={stopHeading} tabIndex={-1} className="text-sm font-bold outline-none">League season complete</h3>
