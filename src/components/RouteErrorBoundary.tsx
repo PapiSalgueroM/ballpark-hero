@@ -2,7 +2,8 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { isStaleChunkError, reloadOnceForStaleChunk } from '@/lib/freshBuild';
 import { releasePendingSaves } from '@/lib/safeStorage';
 import { browserStorage, heldSaveHere, openGame, setAsideSave } from '@/lib/brokenSaveRecovery';
-import type { ContinueSave } from '@/data/continueSaves';
+import { hasSoccerCareerSaveLock, withSoccerCareerSaveLock } from '@/lib/soccerCareerSaveLock';
+import { SOCCER_CAREER_SAVE, type ContinueSave } from '@/data/continueSaves';
 
 /**
  * Round 544: one game falling over must not take the site with it.
@@ -51,12 +52,14 @@ interface State {
   recover?: ContinueSave | null;
   /** Round 958: a fresh start was asked for and the save could not be copied aside. */
   recoverFailed?: boolean;
+  recovering?: boolean;
   /** Round 1144: a game under this boundary was holding a save the browser still refused. */
   unsaved?: boolean;
 }
 
 export class RouteErrorBoundary extends Component<Props, State> {
   state: State = { failed: false };
+  private recoveryAttempt: symbol | null = null;
 
   static getDerivedStateFromError(): State {
     return { failed: true };
@@ -73,10 +76,26 @@ export class RouteErrorBoundary extends Component<Props, State> {
      src/components/BrokenSaveRestore.tsx offers the backup back. */
   startFresh = () => {
     const entry = this.state.recover;
-    if (!entry) return;
-    const moved = setAsideSave(entry, browserStorage());
-    if (!moved.ok) { this.setState({ recoverFailed: true }); return; }
-    openGame(entry.path);
+    if (!entry || this.recoveryAttempt) return;
+    const move = () => setAsideSave(entry, browserStorage()).ok;
+    const complete = (ok: boolean) => {
+      if (ok) { openGame(entry.path); return; }
+      this.recoveryAttempt = null;
+      this.setState({ recovering: false, recoverFailed: true });
+    };
+    if (entry.path.split('?')[0] !== SOCCER_CAREER_SAVE.path || !hasSoccerCareerSaveLock()) {
+      complete(move());
+      return;
+    }
+
+    const attempt = Symbol();
+    this.recoveryAttempt = attempt;
+    this.setState({ recovering: true, recoverFailed: false });
+    const finish = (ok: boolean) => {
+      if (this.recoveryAttempt === attempt) complete(ok);
+    };
+    void withSoccerCareerSaveLock(entry.saveKey, () => this.recoveryAttempt === attempt && move())
+      .then(finish, () => finish(false));
   };
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -106,8 +125,13 @@ export class RouteErrorBoundary extends Component<Props, State> {
 
   componentDidUpdate(prev: Props) {
     if (this.state.failed && prev.resetKey !== this.props.resetKey) {
-      this.setState({ failed: false, recover: null, recoverFailed: false, unsaved: false });
+      this.recoveryAttempt = null;
+      this.setState({ failed: false, recover: null, recoverFailed: false, recovering: false, unsaved: false });
     }
+  }
+
+  componentWillUnmount() {
+    this.recoveryAttempt = null;
   }
 
   render() {
@@ -152,6 +176,7 @@ export class RouteErrorBoundary extends Component<Props, State> {
                 type="button"
                 data-dukb-fresh-start=""
                 onClick={this.startFresh}
+                disabled={this.state.recovering}
                 className="px-5 py-2.5 bg-secondary text-foreground rounded-full font-bold text-sm hover:bg-secondary/70 transition-colors"
               >
                 Start a fresh game

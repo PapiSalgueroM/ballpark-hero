@@ -52,7 +52,7 @@ A follow-up review of saved results found that NBA Shared Season could reopen co
 
 NBA Shared Season checks game-day eligibility before settling the score. The game waits for eight eligible players per club in the regular season or nine in the postseason and records the recovery window. The seeded checks passed for the four-player trade case, regular-season and playoff shortages and the held box score. Both built routes reopened the same delayed fixture and retained the same save. [Availability audit](audits/NBA-SHARED-AVAILABILITY-2026-12-11.md)
 
-The next save audit reproduced two cross-tab Soccer Career failures. A confirmed restore could overwrite a newer turn after the turn was written. Two file imports into an empty slot could both report success and leave only one career. The fix and two-tab regression are in progress. Club Manager, NRL Team Manager, Rebuild, Wonderkid Factory and Hall of Champions also use the shared save fence and need their own concurrency checks.
+The save audit reproduced a restore overwriting a newer Soccer Career turn and duplicate success when two files entered the same empty slot. The browser now serializes both paths under the selected slot's lock. The two-tab browser check recovered the exact latest turn. The audit also reproduced confirmed save loss in Club Manager and NRL Team Manager. Both fixes are in progress. Rebuild, Wonderkid Factory and Hall of Champions use the same generation fence and still need their own concurrency checks. [Save race audit](audits/SOCCER-CAREER-SAVE-CONCURRENCY-2026-12-11.md)
 
 ## Priority 2. Master specification
 
@@ -72,6 +72,8 @@ The next save audit reproduced two cross-tab Soccer Career failures. A confirmed
 - [x] Verify the first read-only match contract against dated and older Soccer saves, a complete NBA season, correct home and away order, and byte retention. [Shared archive tests](../src/test/simulationMatchArchive.test.ts)
 - [x] Verify the exact shared reader on the built Soccer Career and both NBA Shared Season routes. The run passed 46 focused tests, the 82-game NBA season and playoffs at 320 and 1366 pixels, the delayed fixture in both roles, the played Championship and the older career control. [Shared archive build](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48894621922)
 - [ ] Verify simulation advancement, world identity, accepted commands and retry behavior from the existing soccer and NBA save boundaries.
+- [x] Verify the Soccer Career two-tab save and restore using a real turn, the original selected slot and exact displaced save bytes. [Save and restore evidence](audits/SOCCER-CAREER-SAVE-CONCURRENCY-2026-12-11.md)
+- [ ] Repair the reproduced Club Manager and NRL Team Manager restore races and replay both modes' ordinary save journeys.
 - [ ] Verify and keep current §31's [architecture](ARCHITECTURE.md), [data model](DATA_MODEL.md), [sport adapters](SPORT_ADAPTERS.md), [simulation rules](SIMULATION_RULES.md), [AI behavior](AI_BEHAVIOR.md), [test plan](TEST_PLAN.md), [decisions](DECISIONS.md) and [changelog](CHANGELOG.md).
 - [ ] Track requirement-level status for §§1 to 29, §§33 to 35 and the acceptance gates. A verified check should link to its code, fixture or recorded result.
 

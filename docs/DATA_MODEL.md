@@ -21,6 +21,8 @@ The account backup relation is a physical Postgres foreign key. The remaining re
 | Soccer Career account backups | `(user_id, slot)`, with a numbered slot, plain serialized payload with an explicit size limit, revision and save timestamp. The user record owns backups. The RLS policy limits authenticated access to the owner. | `soccerCareerAccount.ts` and the [account backup migration](../supabase/migrations/20261123071423_soccer_career_account_saves.sql). An explicit restore copies a backup into a browser slot; ordinary turns stay local. |
 | NBA Shared Season | One browser IndexedDB record with a revision. Captures the league, club and athlete, schedule, score and stat rows and permitted decisions. | `nbaSharedSeasonSave.ts` checks the expected revision in a read-write transaction before committing. The two entry modes share the record. |
 
+On browsers with Web Locks, each Soccer Career slot runs its generation and raw-byte comparison and write under the same exclusive lock. The local save remains the authoritative state. The same lock governs an import, account or checkpoint restore, staged boot restore and fresh start after an error. [Two-tab evidence](audits/SOCCER-CAREER-SAVE-CONCURRENCY-2026-12-11.md)
+
 ## Migration and backup approach
 
 1. Capture a representative old save for each affected mode and preserve a byte copy. Fixtures use synthetic test saves or approved scrubbed payloads.

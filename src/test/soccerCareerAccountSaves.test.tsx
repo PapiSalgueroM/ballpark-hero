@@ -50,7 +50,7 @@ beforeEach(() => {
   mock.userId = 'account-alice';
   mock.read.mockResolvedValue([]);
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('Soccer Career account saves', () => {
   it('keeps the browser chooser usable before the player opens optional account saves', async () => {
@@ -169,6 +169,37 @@ describe('Soccer Career account saves', () => {
     expect(mock.read).toHaveBeenLastCalledWith('account-bob');
     expect(mock.restore).not.toHaveBeenCalled();
     expect(localStorage.getItem(key)).toBeNull();
+  });
+
+  it('keeps a newer browser turn when an account restore was waiting for its slot lock', async () => {
+    const { restoreSoccerCareerAccountSave } = await vi.importActual<typeof import('@/lib/soccerCareerAccount')>('@/lib/soccerCareerAccount');
+    mock.restore.mockImplementation(restoreSoccerCareerAccountSave);
+    const local = career('Browser Forward');
+    const cloud = remote('Account Forward', 'cloud-revision');
+    const newer = career('New Browser Forward', 2024);
+    let grant: (() => void) | undefined;
+    const request = vi.fn((_name: string, _options: LockOptions, run: () => string) => new Promise<string>(resolve => {
+      grant = () => resolve(run());
+    }));
+    vi.stubGlobal('navigator', { locks: { request } });
+    localStorage.setItem(key, local);
+    mock.read.mockResolvedValue([cloud]);
+    render(view());
+    turnOn();
+    fireEvent.click(await screen.findByRole('button', { name: 'Use account save in slot 1' }));
+    fireEvent.click(dialog(/use the account save in slot 1/i).getByRole('button', { name: 'Use account save' }));
+
+    await waitFor(() => expect(request).toHaveBeenCalledExactlyOnceWith(
+      `dukb-soccer-save:${key}`, { mode: 'exclusive' }, expect.any(Function),
+    ));
+    expect(mock.restore).not.toHaveBeenCalled();
+    localStorage.setItem(key, newer);
+    await act(async () => { grant!(); });
+
+    expect(await screen.findByText(/your browser save changed/i)).toBeVisible();
+    expect(mock.restore).toHaveBeenCalledExactlyOnceWith(key, local, cloud.raw);
+    expect(localStorage.getItem(key)).toBe(newer);
+    expect(Object.keys(localStorage).filter(name => name.startsWith(`${key}.broken-`))).toEqual([]);
   });
 
   it('removes only the explicitly confirmed account revision and leaves the browser career', async () => {

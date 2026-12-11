@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
    chunk). Importing it here keeps it in the module cache, so the press and
    the load settle inside one act (openTraining below). */
 import '@/components/soccer-career/TrainingPanel';
+import '@/components/SaveMovedNotice';
 
 vi.mock('@/lib/completions', async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -15,7 +16,7 @@ vi.mock('@/lib/completions', async (original) => ({
 }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null, profile: null, refreshProfile: vi.fn(), loading: false }) }));
 vi.mock('@/lib/badges', () => ({ getNewlyEarnedBadges: async () => [] }));
-vi.mock('sonner', () => ({ toast: Object.assign(() => undefined, { success: vi.fn(), error: vi.fn(), info: vi.fn(), message: vi.fn() }) }));
+vi.mock('sonner', () => ({ toast: Object.assign(() => undefined, { success: vi.fn(), error: vi.fn(), info: vi.fn(), message: vi.fn(), dismiss: vi.fn() }) }));
 vi.mock('@/integrations/supabase/client', () => {
   const chain = (): unknown => new Proxy(() => undefined, {
     get(_target, prop) {
@@ -48,7 +49,7 @@ vi.mock('@/components/ui/select', () => ({
 }));
 
 import * as E from '@/lib/soccerCareerEngine';
-import { settlePendingSaves } from '@/lib/safeStorage';
+import { hasPendingSaves, settlePendingSaves } from '@/lib/safeStorage';
 import { isSoccerCareerSave } from '@/lib/soccerCareerSave';
 import { restoreSoccerCareerCheckpoint } from '@/lib/soccerCareerCheckpoint';
 import { recordCompletion, recordActivity, recordStreakDay } from '@/lib/completions';
@@ -97,6 +98,33 @@ function pressNext(view: ReturnType<typeof render>) {
   expect(button).toBeInstanceOf(HTMLButtonElement); fireEvent.click(button!);
 }
 function retry(view: ReturnType<typeof render>) { fireEvent.click(view.getByRole('button', { name: 'Retry save' })); }
+let restoreLockManager: (() => void) | undefined;
+function queueSaveLocks() {
+  const queue: (() => void)[] = [];
+  const refusals: (() => void)[] = [];
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, 'locks');
+  const request = vi.fn((name: string, options: LockOptions, callback: LockGrantedCallback) => new Promise((resolve, reject) => {
+    queue.push(() => {
+      try { resolve(callback({ name, mode: options.mode ?? 'exclusive' })); }
+      catch (error) { reject(error); }
+    });
+    refusals.push(() => reject(new DOMException('Lock refused', 'SecurityError')));
+  }));
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } });
+  restoreLockManager = () => {
+    if (descriptor) Object.defineProperty(navigator, 'locks', descriptor);
+    else Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
+  };
+  return {
+    pending: () => queue.length,
+    async settleNext(granted = true) {
+      const grant = queue.shift();
+      const refuse = refusals.shift();
+      expect(grant).toBeTypeOf('function');
+      await act(async () => { if (granted) grant!(); else refuse!(); });
+    },
+  };
+}
 function noReplay() {
   expect(Math.random).not.toHaveBeenCalled(); expect(recordActivity).not.toHaveBeenCalled(); expect(recordStreakDay).not.toHaveBeenCalled();
 }
@@ -127,7 +155,148 @@ beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }); window.scrollTo = vi.fn();
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); restoreLockManager?.(); restoreLockManager = undefined; vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe('Soccer Career locked writes', () => {
+  it('waits for the slot lock before first saving a player from the creator', async () => {
+    const locks = queueSaveLocks();
+    const player = nativeCareer();
+    render(<HelmetProvider><MemoryRouter><Boundary><SoccerCareer entry={{ started: player }} /></Boundary></MemoryRouter></HelmetProvider>);
+    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(settlePendingSaves()).toBe(false);
+    expect(locks.pending()).toBe(1);
+    await locks.settleNext();
+    expect(read().playerName).toBe(player.playerName);
+    expect(read().age).toBe(player.age);
+    expect(localStorage.getItem(FENCE)).toBe('1');
+    expect(hasPendingSaves()).toBe(false);
+  });
+
+  it('blocks an automatic reload while a turn waits and saves that turn once', async () => {
+    const locks = queueSaveLocks();
+    const m = mount();
+    expect(m.attempts).toHaveLength(0);
+    expect(localStorage.getItem(KEY)).toBe(m.raw);
+    await locks.settleNext();
+    const before = localStorage.getItem(KEY);
+    const generation = Number(localStorage.getItem(FENCE));
+    expect(JSON.parse(before!).saveVersion).toBe(1);
+    expect(Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
+      .some(key => key && key !== KEY && localStorage.getItem(key) === m.raw)).toBe(true);
+
+    pressNext(m.view);
+    expect(localStorage.getItem(KEY)).toBe(before);
+    expect(hasPendingSaves()).toBe(true);
+    expect(settlePendingSaves()).toBe(false);
+    expect(locks.pending()).toBe(1);
+    await locks.settleNext();
+
+    expect(read().age).toBe(17);
+    expect(Number(localStorage.getItem(FENCE))).toBe(generation + 1);
+    expect(m.attempts).toHaveLength(2);
+    expect(settlePendingSaves()).toBe(true);
+  });
+
+  it('preserves the newer bytes that were written before a queued turn receives the lock', async () => {
+    const locks = queueSaveLocks();
+    const m = mount();
+    await locks.settleNext();
+    const generation = localStorage.getItem(FENCE);
+    pressNext(m.view);
+    const replacement = JSON.stringify({ ...read(), netWorth: 12345 });
+    localStorage.setItem(KEY, replacement);
+    await locks.settleNext();
+
+    expect(localStorage.getItem(KEY)).toBe(replacement);
+    expect(localStorage.getItem(FENCE)).toBe(generation);
+    await act(async () => { await import('@/components/SaveMovedNotice'); });
+    expect(m.view.getByTestId('save-moved-notice')).toHaveTextContent('This slot changed. Reload to open the saved career.');
+    expect(hasPendingSaves()).toBe(false);
+  });
+
+  it('retries a refused lock and a refused storage write without replaying the season', async () => {
+    const locks = queueSaveLocks();
+    const m = mount();
+    await locks.settleNext();
+    const before = localStorage.getItem(KEY);
+    const generation = Number(localStorage.getItem(FENCE));
+    pressNext(m.view);
+    await locks.settleNext(false);
+    assertWarning(m.view);
+    expect(m.attempts).toHaveLength(1);
+    expect(localStorage.getItem(KEY)).toBe(before);
+
+    m.refuse(true);
+    retry(m.view);
+    await locks.settleNext();
+    assertWarning(m.view);
+    expect(m.attempts).toHaveLength(2);
+    expect(Number(localStorage.getItem(FENCE))).toBe(generation);
+
+    clearReplayCounts();
+    m.refuse(false);
+    retry(m.view);
+    await locks.settleNext();
+    expect(read().age).toBe(17);
+    expect(m.attempts).toHaveLength(3);
+    expect(Number(localStorage.getItem(FENCE))).toBe(generation + 1);
+    expect(warning(m.view)).toBeNull();
+    noReplay();
+  });
+
+  it('can save only the latest mounted snapshot when two turns are already queued', async () => {
+    const locks = queueSaveLocks();
+    const started = E.choosePostRetirement(E.manualRetire(nativeCareer()), 'pundit', E.FALLBACK_CLUBS);
+    const m = mount(started);
+    await locks.settleNext();
+    const before = localStorage.getItem(KEY);
+    const generation = Number(localStorage.getItem(FENCE));
+    const advance = () => fireEvent.click(m.view.getByRole('button', { name: /Praise a Rising Star/ }));
+    advance();
+    advance();
+    expect(locks.pending()).toBe(2);
+    await locks.settleNext();
+    expect(localStorage.getItem(KEY)).toBe(before);
+    await locks.settleNext();
+    expect(read().punditState?.season).toBe(2);
+    expect(Number(localStorage.getItem(FENCE))).toBe(generation + 1);
+  });
+
+  it('keeps a checked recovery copy and only resets the active career after its lock grants', async () => {
+    const locks = queueSaveLocks();
+    const m = mount();
+    await locks.settleNext();
+    const before = localStorage.getItem(KEY);
+    const generation = Number(localStorage.getItem(FENCE));
+    fireEvent.click(m.view.getByRole('button', { name: /New Career/ }));
+    fireEvent.click(m.view.getByRole('button', { name: 'Keep Copy & Start Over' }));
+    expect(localStorage.getItem(KEY)).toBe(before);
+    expect(m.view.queryByText('Create Your Player')).toBeNull();
+    await locks.settleNext();
+
+    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(Number(localStorage.getItem(FENCE))).toBe(generation + 1);
+    expect(Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
+      .some(key => key && key !== KEY && localStorage.getItem(key) === before)).toBe(true);
+    expect(m.view.getByText('Create Your Player')).toBeVisible();
+    expect(hasPendingSaves()).toBe(false);
+  });
+
+  it.each([false, true])('checks unreadable bytes after waiting for their deletion lock (changed: %s)', async changed => {
+    const locks = queueSaveLocks();
+    localStorage.setItem(KEY, '{');
+    const view = render(<HelmetProvider><MemoryRouter><Boundary><SoccerCareer /></Boundary></MemoryRouter></HelmetProvider>);
+    fireEvent.click(view.getByRole('button', { name: 'Delete unusable save' }));
+    expect(localStorage.getItem(KEY)).toBe('{');
+    expect(hasPendingSaves()).toBe(true);
+    const replacement = JSON.stringify(nativeCareer());
+    if (changed) localStorage.setItem(KEY, replacement);
+    await locks.settleNext();
+    expect(localStorage.getItem(KEY)).toBe(changed ? replacement : null);
+    expect(localStorage.getItem(FENCE)).toBe(changed ? null : '1');
+    expect(hasPendingSaves()).toBe(false);
+  });
+});
 
 describe('Soccer Career failed write recovery', () => {
   it('keeps the last verified season only when a newer season save succeeds', async () => {

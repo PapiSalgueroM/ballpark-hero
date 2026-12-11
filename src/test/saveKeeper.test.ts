@@ -660,6 +660,14 @@ describe('restoreNow and the boot call, in the browser\'s own storage (Round 121
   const src = bk(gym.saveKey, '2026-10-04T09-00-00');
   beforeEach(() => { localStorage.clear(); });
   afterEach(() => { seam.trouble = null; vi.unstubAllGlobals(); localStorage.clear(); });
+  function holdSoccerLock() {
+    let release: (() => void) | undefined;
+    const request = vi.fn((_name: string, _options: LockOptions, apply: () => unknown) => new Promise(resolve => {
+      release = () => resolve(apply());
+    }));
+    vi.stubGlobal('navigator', { locks: { request } });
+    return { request, grant: () => release!() };
+  }
 
   /* Round 1219 review: this refusal could be deleted with every check green.
      Under blocked storage the store dies with the page, so a put back staged
@@ -708,6 +716,73 @@ describe('restoreNow and the boot call, in the browser\'s own storage (Round 121
     expect(takeOutcome('/cfb-dynasty')).toBeNull();
     expect(takeOutcome('/fight-gym/')).toEqual({ path: '/fight-gym', ok: true, kept: true });
     expect(takeOutcome('/fight-gym')).toBeNull();
+  });
+
+  it('waits for the Soccer Career slot lock and keeps the newer turn before restoring', async () => {
+    const entry = routeSaveEntry('/soccer-career?slot=2')!;
+    const source = bk(entry.saveKey, '2026-10-04T09-00-00');
+    const active = '{"currentClub":"Everton","age":24}';
+    const newer = '{"currentClub":"Everton","age":25}';
+    const restored = '{"currentClub":"Everton","age":23}';
+    const { request, grant } = holdSoccerLock();
+    localStorage.setItem(entry.saveKey, active);
+    localStorage.setItem(source, restored);
+    expect(stageRestore(entry, source, localStorage)).toEqual({ ok: true });
+
+    const boot = runSaveKeeper();
+    expect(localStorage.getItem(entry.saveKey)).toBe(active);
+    expect(request).toHaveBeenCalledWith('dukb-soccer-save:' + entry.saveKey, { mode: 'exclusive' }, expect.any(Function));
+    localStorage.setItem(entry.saveKey, newer);
+    grant();
+    await boot;
+
+    expect(localStorage.getItem(entry.saveKey)).toBe(restored);
+    expect(localStorage.getItem(source)).toBe(restored);
+    expect(backupKeysOf(entry, localStorage).map(key => localStorage.getItem(key))).toContain(newer);
+    expect(takeOutcome(entry.path)).toMatchObject({ ok: true, kept: true });
+  });
+
+  it('leaves a newer restore journal for a different slot when its original lock arrives', async () => {
+    const first = routeSaveEntry('/soccer-career?slot=2')!;
+    const next = routeSaveEntry('/soccer-career?slot=3')!;
+    const firstBackup = bk(first.saveKey, '2026-10-04T09-00-00');
+    const nextBackup = bk(next.saveKey, '2026-10-04T09-00-00');
+    const { request, grant } = holdSoccerLock();
+    localStorage.setItem(first.saveKey, 'current in slot 2');
+    localStorage.setItem(next.saveKey, 'current in slot 3');
+    localStorage.setItem(firstBackup, 'backup in slot 2');
+    localStorage.setItem(nextBackup, 'backup in slot 3');
+    expect(stageRestore(first, firstBackup, localStorage)).toEqual({ ok: true });
+
+    const boot = runSaveKeeper();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(stageRestore(next, nextBackup, localStorage)).toEqual({ ok: true });
+    const latestJournal = localStorage.getItem(PENDING_RESTORE_KEY);
+    grant();
+    await boot;
+
+    expect(localStorage.getItem(first.saveKey)).toBe('current in slot 2');
+    expect(localStorage.getItem(next.saveKey)).toBe('current in slot 3');
+    expect(localStorage.getItem(PENDING_RESTORE_KEY)).toBe(latestJournal);
+    expect(takeOutcome(first.path)).toMatchObject({ ok: false, why: 'moved' });
+  });
+
+  it('keeps a staged Soccer Career restore when the native lock refuses the boot request', async () => {
+    const entry = routeSaveEntry('/soccer-career?slot=2')!;
+    const source = bk(entry.saveKey, '2026-10-04T09-00-00');
+    const request = vi.fn().mockRejectedValue(new DOMException('Lock denied', 'SecurityError'));
+    vi.stubGlobal('navigator', { locks: { request } });
+    localStorage.setItem(entry.saveKey, 'current in slot 2');
+    localStorage.setItem(source, 'backup in slot 2');
+    expect(stageRestore(entry, source, localStorage)).toEqual({ ok: true });
+    const journal = localStorage.getItem(PENDING_RESTORE_KEY);
+
+    await runSaveKeeper();
+
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(entry.saveKey)).toBe('current in slot 2');
+    expect(localStorage.getItem(PENDING_RESTORE_KEY)).toBe(journal);
+    expect(takeOutcome(entry.path)).toMatchObject({ ok: false, why: 'blocked' });
   });
 
   it('retries a save the game is still holding BEFORE it stages, and stays when that save is still refused', () => {

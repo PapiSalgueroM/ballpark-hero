@@ -151,6 +151,7 @@ import { FlagImg, FlagFromEmoji, TextWithFlags } from "@/components/FlagImg";
 import { shareResult } from "@/lib/share";
 import { topInset, useRevealScroll } from "@/hooks/useRevealScroll";
 import { saveFence } from '@/lib/saveFence';
+import { hasSoccerCareerSaveLock, withSoccerCareerSaveLock } from '@/lib/soccerCareerSaveLock';
 import { browserStorage, SET_ASIDE_SLOT_KEY } from '@/lib/brokenSaveRecovery';
 import { keepSoccerCareerBeforeImage } from '@/lib/soccerCareerMigration';
 import { readSoccerCareerSavedAt, recordSoccerCareerSavedAt } from '@/lib/soccerCareerSaveReceipt';
@@ -819,6 +820,12 @@ export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
 }
 
 type SoccerCareerAdmission = ({ saved: string } | { started: CareerState }) & { saveKey?: string; savesPath?: string };
+interface MountedCareerSave {
+  career: CareerState | null;
+  saveKey: string;
+  pending?: Promise<CareerSaveAcknowledgement | null>;
+  release?: () => void;
+}
 
 function savedSeasonCounts(career: CareerState | null) {
   return [career?.seasons.length ?? 0, career?.managerState?.season ?? 0,
@@ -856,6 +863,15 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     }
   });
   const [career, setCareer] = useState<CareerState | null>(restoredSave.career);
+  const mountedSave = useRef<MountedCareerSave | null>(null);
+  useLayoutEffect(() => {
+    const view: MountedCareerSave = { career, saveKey };
+    mountedSave.current = view;
+    return () => {
+      view.release?.();
+      if (mountedSave.current === view) mountedSave.current = null;
+    };
+  }, [career, saveKey]);
   const expectedRaw = useRef(restoredSave.raw);
   const lastSavedCounts = useRef(savedSeasonCounts(restoredSave.career));
   const pendingMigration = useRef(restoredSave.needsMigration ?? false);
@@ -1051,13 +1067,56 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     } else setRecordOutcome(null);
     return ack;
   }, [career, saveKey, sourceIsCurrent, checkSaveMoved]);
-  const [admittedSave, setAdmittedSave] = useState(false);
-  useEffect(() => { setAdmittedSave(!!saveCurrentCareer()); }, [saveCurrentCareer]);
+  const [admittedCareer, setAdmittedCareer] = useState<CareerState | null>(null);
+  const admittedSave = career !== null && admittedCareer === career;
+  const queueCareerSave = useCallback(function queueCareerSave(): Promise<CareerSaveAcknowledgement | null> {
+    const view = mountedSave.current;
+    if (saveMoved || !career || !view || view.career !== career || view.saveKey !== saveKey) return Promise.resolve(null);
+    if (view.pending) return view.pending;
+    // The build updater must wait across both lock contention and a refused write.
+    view.release ??= holdPendingSave(() => {
+      void queueCareerSave();
+      return false;
+    });
+    view.pending = withSoccerCareerSaveLock(saveKey, () => {
+      if (mountedSave.current !== view) return null;
+      const ack = saveCurrentCareer();
+      setAdmittedCareer(ack?.career ?? null);
+      if (ack) {
+        view.release?.();
+        view.release = undefined;
+      }
+      return ack;
+    }).catch(() => {
+      if (mountedSave.current === view) {
+        setSaveFailed(true);
+        setRecordOutcome(null);
+        setAdmittedCareer(null);
+      }
+      return null;
+    }).finally(() => { view.pending = undefined; });
+    return view.pending;
+  }, [career, saveCurrentCareer, saveKey, saveMoved]);
+  const retryCareerSave = () => {
+    if (career && hasSoccerCareerSaveLock()) void queueCareerSave();
+    else setAdmittedCareer(saveCurrentCareer()?.career ?? null);
+  };
+  useLayoutEffect(() => {
+    if (career && hasSoccerCareerSaveLock()) void queueCareerSave();
+  }, [career, queueCareerSave]);
   useEffect(() => {
-    if (career && saveFailed && !saveMoved) {
+    if (!career || !hasSoccerCareerSaveLock()) setAdmittedCareer(saveCurrentCareer()?.career ?? null);
+  }, [career, saveCurrentCareer]);
+  useEffect(() => {
+    if (career && saveFailed && !saveMoved && !hasSoccerCareerSaveLock()) {
       return holdPendingSave(() => saveCurrentCareer() !== null);
     }
   }, [career, saveCurrentCareer, saveFailed, saveMoved]);
+  useEffect(() => {
+    if (!saveMoved || !mountedSave.current) return;
+    mountedSave.current.release?.();
+    mountedSave.current.release = undefined;
+  }, [saveMoved]);
 
   const retryRecord = () => {
     discardRecordAcknowledgement.current = null;
@@ -1074,9 +1133,15 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   };
 
   const openCareerSaves = () => {
+    if (saveMoved) return;
     const ack = acknowledgedCareer.current;
-    if (saveMoved || (career && (!ack || !sourceIsCurrent(ack)) && !saveCurrentCareer())) return;
-    navigate(entry?.savesPath ?? '/soccer-career?view=saves');
+    const open = () => navigate(entry?.savesPath ?? '/soccer-career?view=saves');
+    if (!career || (ack && sourceIsCurrent(ack))) { open(); return; }
+    if (!hasSoccerCareerSaveLock()) { if (saveCurrentCareer()) open(); return; }
+    const view = mountedSave.current;
+    void queueCareerSave().then(saved => {
+      if (mountedSave.current === view && saved && sourceIsCurrent(saved)) open();
+    });
   };
   useEffect(() => {
     if (saveFailed) toast.error("Your latest progress could not be saved. Keep this tab open, then try again.", PAGE_TOAST);
@@ -1566,7 +1631,18 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     setCareer(prev => (prev ? fn(prev) : prev));
   }, []);
 
-  const confirmNewCareer = (discardRecord: boolean) => {
+  const writeCurrentSlot = (write: () => void, failure: string) => {
+    if (!hasSoccerCareerSaveLock()) { write(); return; }
+    const view = mountedSave.current;
+    if (!view) return;
+    const release = holdPendingSave(() => false);
+    void withSoccerCareerSaveLock(saveKey, () => {
+      if (mountedSave.current === view) write();
+    }).catch(() => {
+      if (mountedSave.current === view) toast.error(failure, PAGE_TOAST);
+    }).finally(release);
+  };
+  const confirmNewCareer = (discardRecord: boolean) => writeCurrentSlot(() => {
     const needsRecord = career?.retired === true && career.phase === 'retired';
     let ack = acknowledgedCareer.current;
     if (career && !needsRecord && (!ack || ack.career !== career) && !saveCurrentCareer()) return;
@@ -1643,6 +1719,8 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
       toast.error(backupRefused ? 'Could not keep a recovery copy. Your career is still in this slot.' : 'Could not clear the slot. Try again.', PAGE_TOAST);
       return;
     }
+    mountedSave.current?.release?.();
+    mountedSave.current = null;
     window.dispatchEvent(new Event(SET_ASIDE_SLOT_KEY));
     expectedRaw.current = null;
     acknowledgedCareer.current = null;
@@ -1654,8 +1732,26 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     setPhoneOpen(false);
     setTrainingOpen(false);
     setShowNewCareerConfirm(false);
-  };
+  }, 'Could not clear the slot. Try again.');
   const handleConfirmNewCareer = () => confirmNewCareer(false);
+  const handleDeleteUnusableSave = () => {
+    const raw = expectedRaw.current;
+    writeCurrentSlot(() => {
+      if (expectedRaw.current !== raw) return;
+      let sourceChanged = false;
+      const deleted = saveFence.write(saveKey, function deleteUnusableSave() {
+        try {
+          if (localStorage.getItem(saveKey) !== raw) { sourceChanged = true; return false; }
+          localStorage.removeItem(saveKey);
+          return localStorage.getItem(saveKey) === null;
+        } catch { return false; }
+      });
+      if (deleted === 'moved') checkSaveMoved();
+      else if (sourceChanged) setRawMoved(true);
+      else if (deleted === 'written') { expectedRaw.current = null; setSaveError(false); }
+      else toast.error('Could not delete the save. Try again.', PAGE_TOAST);
+    }, 'Could not delete the save. Try again.');
+  };
 
   return (
     <>
@@ -1691,7 +1787,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               <p className="flex-1">{migrationCopyFailed
                 ? 'We couldn’t keep a backup before updating this career. Your original save is still here. Free up some space, then try again.'
                 : 'Your latest progress could not be saved. Keep this tab open, then try again.'}</p>
-              <Button variant="outline" className="mt-2 min-h-11 shrink-0 sm:mt-0" onClick={saveCurrentCareer}>Retry save</Button>
+              <Button variant="outline" className="mt-2 min-h-11 shrink-0 sm:mt-0" onClick={retryCareerSave}>Retry save</Button>
             </div>
           )}
           {restoredSave.unsupported && (
@@ -1703,20 +1799,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
           {saveError && !career && !restoredSave.unsupported && (
             <div role="alert" className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-3 text-sm">
               <p>We couldn't open this save. You can create a new player below. Your old save stays here until you begin a new career or delete it.</p>
-              <Button variant="outline" onClick={() => {
-                let sourceChanged = false;
-                const deleted = saveFence.write(saveKey, function deleteUnusableSave() {
-                  try {
-                    if (localStorage.getItem(saveKey) !== expectedRaw.current) { sourceChanged = true; return false; }
-                    localStorage.removeItem(saveKey);
-                    return localStorage.getItem(saveKey) === null;
-                  } catch { return false; }
-                });
-                if (deleted === 'moved') checkSaveMoved();
-                else if (sourceChanged) setRawMoved(true);
-                else if (deleted === 'written') { expectedRaw.current = null; setSaveError(false); }
-                else toast.error('Could not delete the save. Try again.', PAGE_TOAST);
-              }}>Delete unusable save</Button>
+              <Button variant="outline" onClick={handleDeleteUnusableSave}>Delete unusable save</Button>
             </div>
           )}
           {career && !seasonDecisionOpen && (
@@ -1894,7 +1977,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
                   : recordOutcome?.status === 'below-cutoff'
                     ? 'This record is outside the best 12 in Past careers. Starting over keeps a playable recovery copy.'
                     : 'Your completed summary has not been kept. Retry the summary or start over with a playable recovery copy.'}</p>
-            {saveFailed && <Button variant="outline" className="min-h-11 w-full" onClick={saveCurrentCareer}>Retry save</Button>}
+            {saveFailed && <Button variant="outline" className="min-h-11 w-full" onClick={retryCareerSave}>Retry save</Button>}
             {isRetired && !saveFailed && recordOutcome?.status === 'blocked' && <Button variant="outline" className="min-h-11 w-full" onClick={retryRecord}>Retry record</Button>}
             <div className="flex flex-col gap-3 sm:flex-row">
               <Button onClick={() => setShowNewCareerConfirm(false)} variant="outline" className="flex-none sm:flex-1 h-10 font-bold">Cancel</Button>

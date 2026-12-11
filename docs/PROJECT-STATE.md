@@ -1,3 +1,7 @@
+### December 11, 2026. Soccer Career save concurrency
+
+Two tabs could overwrite a saved turn during restore or both claim the same empty slot during import. Soccer Career now compares and writes the selected slot under one exclusive browser lock. A real two-tab run kept the exact last academy turn in a recovery copy before the older save became active. The focused bundle passed 207 tests. Club Manager and NRL Team Manager also reproduced lost updates during recovery and are the next save fixes. [Save concurrency audit](audits/SOCCER-CAREER-SAVE-CONCURRENCY-2026-12-11.md)
+
 ### December 11, 2026. Tournament and NBA follow-up
 
 Club Manager now plays third-place matches in supported national tournaments and includes the verified 2024 Intercontinental Cup in new historical careers. The national placement tests covered live and automatic play, reload and an earlier finals save. The format harness passed 461 checks. The Cup tests played from 2020 into December 2024, checked each of the five arrival dates and reopened the completed bracket. [National placement](audits/SOCCER-INTERNATIONAL-PLACEMENT-2026-12-11.md) · [Intercontinental Cup](audits/CLUB-MANAGER-2024-INTERCONTINENTAL-2026-12-11.md)

@@ -6,6 +6,7 @@ import { getStorageTrouble, settlePendingSaves } from '@/lib/safeStorage';
 import { SAVE_KEY as CLUB_MANAGER_SAVE_KEY, readableClubManagerSave } from '@/lib/clubManagerSaveKeys';
 import { restoreParkedCareer } from '@/lib/clubManagerParkedSave';
 import { createSaveFence } from '@/lib/saveFence';
+import { hasSoccerCareerSaveLock, withSoccerCareerSaveLock } from '@/lib/soccerCareerSaveLock';
 import type { CareerState } from '@/lib/clubManager';
 
 /**
@@ -187,13 +188,18 @@ function heldAside(entry: ContinueSave, storage: ListableStorage, text: string):
 }
 
 interface Staged { v: 1; path: string; backupKey: string; at: number; len: number; sum: number }
+interface StagedRestore { rec: Staged; entry: ContinueSave; raw: string }
 
-function forget(storage: ListableStorage): void {
-  try { storage.removeItem(PENDING_RESTORE_KEY); } catch { /* the next load meets it again */ }
+function forget(storage: ListableStorage, expected?: string): boolean {
+  try {
+    if (expected !== undefined && storage.getItem(PENDING_RESTORE_KEY) !== expected) return false;
+    storage.removeItem(PENDING_RESTORE_KEY);
+    return true;
+  } catch { return false; }
 }
 
 /** The journal record and its game, 'none' when there is none, 'junk' for anything else. */
-function readStaged(storage: ListableStorage): { rec: Staged; entry: ContinueSave } | 'none' | 'junk' {
+function readStaged(storage: ListableStorage): StagedRestore | 'none' | 'junk' {
   let raw: string | null;
   try { raw = storage.getItem(PENDING_RESTORE_KEY); } catch { return 'none'; }
   if (raw === null) return 'none';
@@ -207,7 +213,7 @@ function readStaged(storage: ListableStorage): { rec: Staged; entry: ContinueSav
   if (!entry || entry.path !== o.path) return 'junk';
   if (o.backupKey === PENDING_COPY_KEY && entry.path.includes('?')) return 'junk';
   if (o.backupKey !== PENDING_COPY_KEY && !o.backupKey.startsWith(`${entry.saveKey}${BROKEN_SAVE_MARK}`)) return 'junk';
-  return { rec: { v: 1, path: o.path, backupKey: o.backupKey, at: o.at, len: o.len, sum: o.sum }, entry };
+  return { rec: { v: 1, path: o.path, backupKey: o.backupKey, at: o.at, len: o.len, sum: o.sum }, entry, raw };
 }
 
 /**
@@ -226,7 +232,7 @@ export function stageRestore(entry: ContinueSave, backupKey: string, storage: Li
     storage.setItem(PENDING_RESTORE_KEY, text);
     if (storage.getItem(PENDING_RESTORE_KEY) !== text) throw new Error('journal did not read back');
   } catch {
-    forget(storage);
+    forget(storage, text);
     return { ok: false, why: 'no-room' };
   }
   return { ok: true };
@@ -284,18 +290,21 @@ function managerBackupToPlay(entry: ContinueSave, storage: ListableStorage, acti
   return known ? JSON.stringify({ ...saved, sandbox: true }) : raw;
 }
 
-/** Applies a staged restore before React mounts, when no game is in memory. */
-export function applyPending(storage: ListableStorage | null, now: Date = new Date()): KeeperOutcome | null {
-  if (!storage) return null;
-  const staged = readStaged(storage);
+function soccerCareerKey(key: string): boolean {
+  return key === SOCCER_CAREER_SAVE.saveKey || SOCCER_CAREER_SAVE.alternateSaveKeys?.includes(key) === true;
+}
+
+function applyStaged(storage: ListableStorage, staged: StagedRestore | 'none' | 'junk', now: Date): KeeperOutcome | null {
   if (staged === 'none') return null;
   if (staged === 'junk') { forget(storage); return null; }
-  const { rec, entry } = staged;
+  const { rec, entry, raw } = staged;
   const fromCopy = rec.backupKey === PENDING_COPY_KEY;
   const done = (ok: boolean, extra: Partial<KeeperOutcome> = {}): KeeperOutcome => {
-    forget(storage);
+    const cleared = forget(storage, raw);
     if (!fromCopy) return { path: entry.path, ok, ...extra };
-    try { storage.removeItem(PENDING_COPY_KEY); } catch { /* the next copy staged writes over it */ }
+    if (cleared) {
+      try { storage.removeItem(PENDING_COPY_KEY); } catch { /* the next copy staged writes over it */ }
+    }
     return { path: entry.path, ok, ...extra, copy: true };
   };
   const isStaged = (t: string): boolean => t.length === rec.len && sumOf(t) === rec.sum;
@@ -339,8 +348,7 @@ export function applyPending(storage: ListableStorage | null, now: Date = new Da
   }
   try {
     /* Written OVER the old save: the key is never removed, so it is never empty. */
-    if (entry.saveKey === CLUB_MANAGER_SAVE_KEY || entry.saveKey === SOCCER_CAREER_SAVE.saveKey
-      || SOCCER_CAREER_SAVE.alternateSaveKeys?.includes(entry.saveKey)) {
+    if (entry.saveKey === CLUB_MANAGER_SAVE_KEY || soccerCareerKey(entry.saveKey)) {
       // A fresh claim stales other tabs without adopting their generation.
       const claim = createSaveFence(storage);
       let moved = false;
@@ -370,6 +378,11 @@ export function applyPending(storage: ListableStorage | null, now: Date = new Da
   if (protectedBackup && !fromCopy) dismissBackup(entry, rec.backupKey, storage);
   const dropped = tidy(entry, storage, made, incoming);
   return done(true, dropped ? { kept, dropped } : { kept });
+}
+
+/** Applies a staged restore in a supplied store. The browser boot owns its write lock. */
+export function applyPending(storage: ListableStorage | null, now: Date = new Date()): KeeperOutcome | null {
+  return storage ? applyStaged(storage, readStaged(storage), now) : null;
 }
 
 /* The games whose save from another version could NOT be copied aside on
@@ -427,16 +440,27 @@ export function takeCopyTrouble(pathname: string): boolean {
    that shows it mounts in the same page load that applied it. */
 let lastOutcome: KeeperOutcome | null = null;
 
-/** src/main.tsx calls this once, before React mounts. Never throws. */
-export function runSaveKeeper(): void {
+/** A staged Soccer Career restore must finish before its route reads the active slot. */
+export function runSaveKeeper(): void | Promise<void> {
   try {
     /* A store that dies with the page has nothing to keep. */
     if (getStorageTrouble() === 'blocked') return;
     const storage = browserStorage();
     if (!storage) return;
-    const outcome = applyPending(storage);
-    if (outcome) lastOutcome = outcome;
-    keepUpdateCopies(storage);
+    const staged = readStaged(storage);
+    const report = (outcome: KeeperOutcome | null) => {
+      if (outcome) lastOutcome = outcome;
+      try { keepUpdateCopies(storage); } catch { /* the app can still open */ }
+    };
+    if (typeof staged === 'object' && soccerCareerKey(staged.entry.saveKey) && hasSoccerCareerSaveLock()) {
+      return withSoccerCareerSaveLock(staged.entry.saveKey, () => {
+        if (storage.getItem(PENDING_RESTORE_KEY) !== staged.raw) {
+          return { path: staged.entry.path, ok: false, why: 'moved' } as const;
+        }
+        return applyStaged(storage, staged, new Date());
+      }).then(report, () => report({ path: staged.entry.path, ok: false, why: 'blocked' }));
+    }
+    report(applyStaged(storage, staged, new Date()));
   } catch { /* the keeper must never stop the app from mounting */ }
 }
 

@@ -28,7 +28,7 @@
  *     made by runSaveKeeper on the way in (src/lib/saveKeeper.ts), the backup
  *     it came from stays, and the card says once what happened.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/brokenSaveRecovery', async (importOriginal) => ({
@@ -90,6 +90,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   localStorage.clear();
   sessionStorage.clear();
   at('/');
@@ -178,6 +179,49 @@ describe('RouteErrorBoundary fresh start (Round 958)', () => {
     localStorage.setItem('soccerCareerSave', BROKEN);
     crash('/soccer-career');
     expect(screen.getByRole('button', { name: 'Start a fresh game' })).toBeInTheDocument();
+  });
+
+  it('waits for the selected Soccer Career lock and keeps the latest save bytes', async () => {
+    const path = '/soccer-career?slot=2';
+    const key = 'soccerCareerSave-slot-2';
+    const newer = '{"currentClub":"Everton","age":25}';
+    let grant: (() => void) | undefined;
+    const request = vi.fn((_name: string, _options: LockOptions, move: () => boolean) =>
+      new Promise<boolean>(resolve => { grant = () => resolve(move()); }));
+    vi.stubGlobal('navigator', { locks: { request } });
+    localStorage.setItem(key, BROKEN);
+    localStorage.setItem('soccerCareerSave', 'slot one');
+    crash(path);
+    const fresh = screen.getByRole('button', { name: 'Start a fresh game' });
+    fireEvent.click(fresh);
+    fireEvent.click(fresh);
+
+    expect(localStorage.getItem(key)).toBe(BROKEN);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith('dukb-soccer-save:' + key, { mode: 'exclusive' }, expect.any(Function));
+    expect(fresh).toBeDisabled();
+    expect(openGame).not.toHaveBeenCalled();
+    localStorage.setItem(key, newer);
+    await act(async () => grant!());
+
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(backupsOf(key).map(backup => localStorage.getItem(backup))).toEqual([newer]);
+    expect(localStorage.getItem('soccerCareerSave')).toBe('slot one');
+    expect(openGame).toHaveBeenCalledExactlyOnceWith(path);
+  });
+
+  it('keeps Soccer Career bytes and reports a refused fresh-start lock', async () => {
+    const request = vi.fn().mockRejectedValue(new DOMException('Lock denied', 'SecurityError'));
+    vi.stubGlobal('navigator', { locks: { request } });
+    localStorage.setItem('soccerCareerSave', BROKEN);
+    crash('/soccer-career');
+    fireEvent.click(screen.getByRole('button', { name: 'Start a fresh game' }));
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/would not let us move the old save aside/));
+    expect(localStorage.getItem('soccerCareerSave')).toBe(BROKEN);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(backupsOf('soccerCareerSave')).toHaveLength(0);
+    expect(openGame).not.toHaveBeenCalled();
   });
 });
 
