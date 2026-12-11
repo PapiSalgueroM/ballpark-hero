@@ -51,7 +51,7 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 
 | Phase | Current status | Evidence needed for the remaining work |
 | --- | --- | --- |
-| 0. Audit and stabilize soccer | Partial | [Architecture, both journeys and reuse map](ARCHITECTURE.md), [save ownership, scoped ERD and migration plan](DATA_MODEL.md), and the [gate inventory](TEST_PLAN.md) are recorded. Existing release evidence is in `PROJECT-STATE.md`. Refreshed golden paths and the full feature inventory remain open. |
+| 0. Audit and stabilize soccer | Partial | [Architecture, both journeys and reuse map](ARCHITECTURE.md), [save ownership, scoped ERD and migration plan](DATA_MODEL.md), and the [gate inventory](TEST_PLAN.md) are recorded. The [existing feature inventory](audits/SOCCER-FOUNDATION-FEATURE-INVENTORY-2026-12-11.md) maps both route journeys and gates. The complete golden-path pass remains open. |
 | 1. Universal foundations | Partial | `saveKeeper.ts`, sport career adapters, dated soccer formats and NBA Shared Season's transactional storage provide working seams. Formalize world IDs, clock, event and snapshot ownership, statistics, registry, validation and an adapter contract around two real callers. Demonstrate existing soccer compatibility. |
 | 2. First additional sport | Partial | The linked [NBA Shared Season](audits/nba-shared-season-2026-12-04.md) exercises a full season and both roles. Reconcile all vertical-slice rules and checks against §30.4 and §34, including the rule boundary and independent AI team decisions. |
 | 3. Deepen first added sport | Partial | NBA modules exist across linked and classic modes. Needs proof of multi-season progression, existing draft reconciliation, roster legality, injuries, training, transactions, finance, staff, news and balance in one connected world. |
@@ -59,7 +59,8 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 | 5. Life and connected universe | Partial | Career side systems and some post-career paths work in individual modes. Shared life state, education and jobs, relationships, and connected pathways need coverage. |
 | 6. League and commissioner tools | Designed and partial | Existing custom clubs and era starts provide precedents. Commissioner authority, custom leagues, expansion and optional shared worlds remain open. |
 
-- [ ] Finish the Phase 0 audit deliverables in §3 and §30.2 before changing shared foundations.
+- [x] Record the Phase 0 soccer feature inventory, schema, compatibility risks and reuse decisions. [Feature and regression inventory](audits/SOCCER-FOUNDATION-FEATURE-INVENTORY-2026-12-11.md)
+- [ ] Finish the continuous Soccer Career transfer and second-season path and Club Manager's complete season reconciliation and rollover before changing shared foundations.
 - [ ] Verify and keep current §31's [architecture](ARCHITECTURE.md), [data model](DATA_MODEL.md), [sport adapters](SPORT_ADAPTERS.md), [simulation rules](SIMULATION_RULES.md), [AI behavior](AI_BEHAVIOR.md), [test plan](TEST_PLAN.md), [decisions](DECISIONS.md) and [changelog](CHANGELOG.md).
 - [ ] Track requirement-level status for §§1 to 29, §§33 to 35 and the acceptance gates. A verified check should link to its code, fixture or recorded result.
 
@@ -93,4 +94,5 @@ Track this work in the [played Championship checklist](PLAYED-CHAMPIONSHIP-PLAN.
 - [x] Verify all 552 regular-season reports on three saved seasons, including the September roster change and a pre-kickoff preview. Three complete Premier League seasons kept 128 identical checkpoints against the baseline. [Regular-season simulation and limits](audits/SOCCER-CAREER-PLAYED-CHAMPIONSHIP-2026-12-11.md)
 - [ ] Verify promotion using the final score and squad model. An earlier browser run played all 46 rounds and a controlled play-off fixture, reopened the archive and matched the three promoted clubs. A local severe-injury test retained the league calendar and promotion before rehab.
 - [ ] Connect the play-off teams and individual match events to the same fixture book and availability history. The current play-off receipts retain scores and the controlled player's minutes, goals, assists and clean sheets.
-- [ ] Verify entry into a 38-match Premier League season after a Championship play-off promotion. Confirm that older careers stay on the previous fast Championship path and retain the Premier League replay digests.
+- [x] Play from sixth place through a Wolves play-off win, reopen the archive, advance through the season and transfer reviews and start a 38-match Premier League season in 2027. [Reproducible seeded test](../src/test/soccerCareerPlayedChampionship.test.ts)
+- [ ] Verify older careers still take the previous fast Championship path in the final browser build. Premier League replay digests already match the earlier seeded baseline.

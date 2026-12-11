@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  advanceCareerPlayedLeague, advanceProSeason, calcAppearances, FALLBACK_CLUBS, initCareer, playedLeagueOffer, readPendingPlayedLeague,
+  advanceCareerPlayedLeague, advanceProSeason, applyEventChoice, applyRehabChoice, calcAppearances, dismissAppealResult,
+  dismissBallonDor, dismissDebut, dismissMoralDilemma, dismissNewspaper, dismissRivalryEvent, dismissSocialMediaPhase,
+  dismissSummary, dismissWorldCup, FALLBACK_CLUBS, initCareer, playedLeagueOffer, readCareerPlayedLeagueView,
+  readPendingPlayedLeague, stayAtClub, type CareerState, type PlayedCareerAction,
 } from '@/lib/soccerCareerEngine';
+import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 import { CHAMPIONSHIP_PROMOTION_2026 } from '@/lib/soccerCareerChampionshipPromotion';
 import { CHAMPIONSHIP_FIXTURES_2026 } from '@/data/clubManagerChampionshipFixtures2026';
 
@@ -20,9 +24,9 @@ function seeded<T>(seed: number, act: () => T): T {
   finally { random.mockRestore(); clock.mockRestore(); }
 }
 
-function seniorStart(club: string, year: number) {
+function seniorStart(club: string, year: number, player = 'Championship Proof') {
   const team = clubs.find(row => row.name === club)!;
-  const academy = seeded(12334, () => initCareer('Championship Proof', 'England', 'ST', '2020s', skills, rating,
+  const academy = seeded(12334, () => initCareer(player, 'England', 'ST', '2020s', skills, rating,
     year - 1, clubs, null, 95, null, null, 'Wolves'));
   return {
     ...academy, phase: 'playing' as const, age: 21, currentClub: club, currentClubCountry: team.country,
@@ -78,4 +82,49 @@ describe('opening a played Championship Soccer Career', () => {
     expect(restoredBook!.fixture(expected.rounds[0].matches[0].id)).toEqual(book!.fixture(expected.rounds[0].matches[0].id));
     expect(restoredBook!.leaders()).toEqual(book!.leaders());
   });
+});
+
+it('reopens the play-off winner and starts the promoted club’s 38-match Premier League season', () => {
+  const start = { ...seniorStart('Wolves', 2026, 'Promotion Proof 4'), contractYearsLeft: 3 };
+  let active = seeded(1388345438, () => advanceProSeason(start, clubs, false, false, false, true));
+  for (let step = 0; step < 60; step++) {
+    const view = readPendingPlayedLeague(active)!;
+    const next = view.championshipPlayoff?.nextOwn;
+    if (view.state === 'finished' && !next) break;
+    const action: PlayedCareerAction = next ? { kind: 'championship-playoff', id: next.id, choice: 'balanced' }
+      : view.pending ? { kind: 'goal', id: view.pending.id, choice: 'fast' }
+        : view.defensePending ? { kind: 'defense', id: view.defensePending.id, choice: 'fast' }
+          : view.tiebreak ? { kind: 'tiebreak', id: view.tiebreak.id } : { kind: 'next-decision' };
+    const updated = advanceCareerPlayedLeague(active, clubs, action);
+    expect(updated).not.toBe(active);
+    active = updated;
+  }
+  const end = readPendingPlayedLeague(active)!;
+  expect(end).toMatchObject({ roundsPlayed: 46, ownPlace: 6, championshipPlayoff: { nextOwn: null, winner: 'Wolves' } });
+  const continued = seeded(972, () => {
+    const finished = advanceCareerPlayedLeague(active, clubs, { kind: 'finish' });
+    const reloaded = parseSoccerCareerSave(serializeSoccerCareerSave(finished, 1));
+    expect(isSoccerCareerSave(reloaded)).toBe(true);
+    let state = reloaded as CareerState;
+    expect(readCareerPlayedLeagueView(state.seasons.at(-1)!)?.championshipPlayoff?.winner).toBe('Wolves');
+    expect(state.leagueWorld?.movements).toContainEqual({ club: 'Wolves', from: 'Championship', to: 'Premier League', kind: 'promoted' });
+    const proceed: Partial<Record<CareerState['phase'], (current: CareerState) => CareerState>> = {
+      newspaper: dismissNewspaper, season_summary: current => dismissSummary(current, clubs),
+      rehab_choice: current => applyRehabChoice(current, 1, clubs), transfer_window: stayAtClub,
+      ballon_dor: current => dismissBallonDor(current, clubs), world_cup: current => dismissWorldCup(current, clubs),
+      international_debut: current => dismissDebut(current, clubs), rivalry_event: current => dismissRivalryEvent(current, clubs),
+      random_events: current => applyEventChoice(current, -1, clubs), social_media_action: current => dismissSocialMediaPhase(current, clubs),
+      moral_dilemma: current => dismissMoralDilemma(current, clubs), red_card_appeal_result: current => dismissAppealResult(current, clubs),
+    };
+    for (let step = 0; step < 15 && state.phase !== 'playing'; step++) {
+      const action = proceed[state.phase];
+      expect(action, state.phase).toBeDefined();
+      state = action!(state);
+    }
+    return state;
+  });
+  expect(continued).toMatchObject({ phase: 'playing', currentClub: 'Wolves' });
+  expect(playedLeagueOffer(continued, clubs)).toEqual({ league: 'Premier League', roundCount: 38 });
+  const next = seeded(1388345438, () => advanceProSeason(continued, clubs, false, false, false, true));
+  expect(readPendingPlayedLeague(next)).toMatchObject({ league: 'Premier League', year: 2027, club: 'Wolves', totalRounds: 38 });
 });
