@@ -117,6 +117,30 @@ describe('NBA Shared Season saved results', () => {
     await expect(loadNbaSharedSeason()).resolves.toEqual(world);
   });
 
+  it('keeps the same eligibility delay on a settled fixture and its featured report', async () => {
+    const world = advanceNbaSharedSeason(createNbaSharedSeason(options));
+    const first = world.games[0];
+    const delay = { recoveryRounds: 1, required: 8, clubs: [{ team: first.box.home.team, available: 7 }] } as const;
+    const delayedWorld = {
+      ...world,
+      results: world.results.map(result => result.id === first.id ? { ...result, availabilityDelay: delay } : result),
+      games: [{ ...first, availabilityDelay: delay }, ...world.games.slice(1)],
+    };
+    const intact = storedWorld(delayedWorld);
+    await expect(loadNbaSharedSeason()).resolves.toEqual(delayedWorld);
+    expect(intact.put).not.toHaveBeenCalled();
+
+    const damaged = storedWorld({
+      ...delayedWorld,
+      games: [{ ...first, availabilityDelay: { ...delay, recoveryRounds: 2 } }, ...world.games.slice(1)],
+    });
+    const original = damaged.bytes();
+    const failure = await loadNbaSharedSeason().then(() => null, (error: unknown) => error);
+    expect(failure instanceof Error ? failure.message : failure).toBe(unreadable);
+    expect(damaged.put).not.toHaveBeenCalled();
+    expect(damaged.bytes()).toBe(original);
+  });
+
   it('loads opening, regular-season and playoff version 1 saves without rewriting them', async () => {
     const opening = createNbaSharedSeason(options);
     const storage = storedWorld(opening);

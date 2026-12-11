@@ -14,6 +14,7 @@ on:
       - src/lib/nbaSeasonStats.ts
       - src/pages/NbaFrontOffice.tsx
       - src/pages/NbaMyCareer.tsx
+      - src/test/nbaSharedAvailability.test.ts
       - src/test/nbaSharedSeason.test.ts
       - scripts/qa/playNbaSharedSeason.mjs
 
@@ -57,7 +58,7 @@ jobs:
           npm run build
       - name: Shared season and legacy save tests
         run: |
-          npm test -- src/test/nbaSharedSeason.test.ts src/test/nbaOldSaveLines.test.ts src/test/nbaCareerColdStart.test.tsx src/test/nbaCreatorDraft.test.tsx src/test/nbaFrontOfficeMarketAccess.test.tsx src/test/usCareerSaveRetry.test.tsx
+          npm test -- src/test/nbaSharedAvailability.test.ts src/test/nbaSharedSeason.test.ts src/lib/nbaSharedSeasonSave.test.ts src/test/nbaOldSaveLines.test.ts src/test/nbaCareerColdStart.test.tsx src/test/nbaCreatorDraft.test.tsx src/test/nbaFrontOfficeMarketAccess.test.tsx src/test/usCareerSaveRetry.test.tsx
       - name: Shared season through both built routes with no external transport
         run: node --require ./scripts/lib/offlineTransport.cjs scripts/qa/playNbaSharedSeason.mjs
       - name: Standalone simulation and built-site regression checks

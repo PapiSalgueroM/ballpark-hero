@@ -463,6 +463,8 @@ export interface NbaRoundOptions {
   edges?: Record<string, number>;
   /** The rounds a man is really out, given the rounds the engine drew. Draws nothing from rng. */
   injuryRounds?: (abbr: string, p: NbaGmPlayer, rounds: number) => number;
+  /** After the round's injury rolls, before each fixture's odds and box are set. */
+  beforeGame?: (home: NbaGmTeam, away: NbaGmTeam) => void;
   /** The same box that updates the league's season totals. */
   onGame?: (box: NbaBox, minutes: Record<string, number>, index: number) => void;
 }
@@ -509,6 +511,7 @@ export function simRound(league: NbaLeague, myTeam: string, rng: () => number, o
     const them = league.teams[opp];
     const playingHome = restedLineup && abbr === myTeam ? restedLineup : me;
     const playingAway = restedLineup && opp === myTeam ? restedLineup : them;
+    opts?.beforeGame?.(playingHome, playingAway);
     const p = opts?.edges ? nbaWinProb(playingHome, playingAway, opts.edges[abbr] ?? 0, opts.edges[opp] ?? 0) : nbaWinProb(playingHome, playingAway);
     /* Round 824: the deciding draw is kept so the box score can be read off
        it. Still exactly one draw, so every result is what it always was. */
@@ -578,6 +581,7 @@ function playSeries(
 export function runNbaPlayoffs(
   league: NbaLeague, rng: () => number, edges?: Record<string, number>,
   onGame?: (game: NbaPostseasonGame) => void, seedOrder?: readonly string[],
+  beforeSeries?: (home: NbaGmTeam, away: NbaGmTeam) => void,
 ): { series: SeriesResult[]; champion: string } {
   const seedRank = seedOrder && new Map(seedOrder.map((team, index) => [team, index]));
   const played = new Map<string, number>();
@@ -597,9 +601,9 @@ export function runNbaPlayoffs(
     const awayHigher = seedRank
       ? (seedRank.get(away.abbr) ?? Infinity) < (seedRank.get(home.abbr) ?? Infinity)
       : away.wins > home.wins;
-    return onGame && toWins > 1 && awayHigher
-      ? playSeries(name, away, home, r, toWins, edges, recordGame)
-      : playSeries(name, home, away, r, toWins, edges, recordGame);
+    if (onGame && toWins > 1 && awayHigher) [home, away] = [away, home];
+    beforeSeries?.(home, away);
+    return playSeries(name, home, away, r, toWins, edges, recordGame);
   };
   const series: SeriesResult[] = [];
   const confWinners: string[] = [];
