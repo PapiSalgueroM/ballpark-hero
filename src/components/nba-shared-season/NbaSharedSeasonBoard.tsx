@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { NBA_TEAM_MAP, NBA_TEAMS } from '@/data/conquestDataNba';
 import { useNbaSharedSeason } from '@/hooks/useNbaSharedSeason';
@@ -6,11 +6,12 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { nbaCapUsed, type NbaPos } from '@/lib/nbaFrontOffice';
 import { NBA_ROTATION_MINUTES, nbaRotationPreferences, nbaRotationSlots } from '@/lib/nbaRotation';
 import {
-  advanceNbaSharedSeason, createNbaSharedSeason, nbaSharedStandings, setNbaSharedRotation,
+  advanceNbaSharedSeason, createNbaSharedSeason, nbaSharedCompletedMatches, nbaSharedStandings, setNbaSharedRotation,
   tradeNbaSharedPlayers, trainNbaSharedAthlete, NBA_SHARED_ROUNDS,
   NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_TRAINING_LIMIT,
   type NbaSharedGame, type NbaSharedSeason,
 } from '@/lib/nbaSharedSeason';
+import type { MatchCompletedV1 } from '@/lib/simulationMatchArchive';
 
 type Role = 'career' | 'front-office';
 type Panel = 'home' | 'schedule' | 'standings' | 'rotation' | 'trades';
@@ -29,9 +30,8 @@ function teamName(id: string) {
   return team ? `${team.city} ${team.name}` : id;
 }
 
-function score(game: NbaSharedGame) {
-  const { away, home } = game.box;
-  return `${away.team} ${away.pts}, ${home.team} ${home.pts}`;
+function score({ away, awayScore, home, homeScore }: MatchCompletedV1) {
+  return `${away} ${awayScore}, ${home} ${homeScore}`;
 }
 
 function playerLine(game: NbaSharedGame, playerId: string) {
@@ -92,13 +92,13 @@ function BoxScore({ game, athleteId }: { game: NbaSharedGame; athleteId: string 
   );
 }
 
-function LatestGame({ game, athleteId }: { game: NbaSharedGame; athleteId: string }) {
+function LatestGame({ game, result, athleteId }: { game: NbaSharedGame; result: MatchCompletedV1; athleteId: string }) {
   const athlete = playerLine(game, athleteId);
   return (
     <section aria-label="Latest game" className={cardClass} data-shared-latest-result>
       <div aria-live="polite" aria-atomic="true">
         <h2 className="text-sm font-semibold">Latest game</h2>
-        <p className="mt-1 font-display text-xl font-bold tabular-nums" data-shared-score>{score(game)}</p>
+        <p className="mt-1 font-display text-xl font-bold tabular-nums" data-shared-score>{score(result)}</p>
         <p className="text-xs text-muted-foreground">{game.label ?? `Round ${game.round}`}</p>
         <p className="mt-1 break-words text-sm" data-shared-athlete-line>
           {athlete
@@ -175,7 +175,7 @@ function SeasonRecap({ world }: { world: NbaSharedSeason }) {
   );
 }
 
-function Schedule({ world }: { world: NbaSharedSeason }) {
+function Schedule({ world, completed }: { world: NbaSharedSeason; completed: ReadonlyMap<string, MatchCompletedV1> }) {
   const [selectedId, setSelectedId] = useState('');
   const latest = world.games[world.games.length - 1];
   const selected = world.games.find(game => game.id === selectedId) ?? latest;
@@ -194,14 +194,14 @@ function Schedule({ world }: { world: NbaSharedSeason }) {
           Completed games
           <select className={`mt-1 ${fieldClass}`} value={selected.id} onChange={event => setSelectedId(event.target.value)}>
             {[...world.games].reverse().map(game => (
-              <option key={game.id} value={game.id}>{game.label ?? `Round ${game.round}`} · {score(game)}</option>
+              <option key={game.id} value={game.id}>{game.label ?? `Round ${game.round}`} · {score(completed.get(game.id)!)}</option>
             ))}
           </select>
         </label>
       )}
       {selected && (
         <div className="rounded-lg border border-border bg-background px-3 pt-3">
-          <p className="font-bold tabular-nums">{score(selected)}</p>
+          <p className="font-bold tabular-nums">{score(completed.get(selected.id)!)}</p>
           <GameDelay game={selected} />
           <BoxScore game={selected} athleteId={world.athleteId} />
         </div>
@@ -391,7 +391,9 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
 
   const team = world?.league.teams[world.team];
   const athlete = team?.players.find(player => player.id === world?.athleteId);
+  const completed = useMemo(() => world && nbaSharedCompletedMatches(world), [world]);
   const latest = world?.games[world.games.length - 1];
+  const latestResult = latest && completed?.get(latest.id);
   const played = team ? team.wins + team.losses : 0;
   const panels = [
     { id: 'schedule', label: 'Schedule and results', note: `${played} of ${REGULAR_GAMES} regular-season games played` },
@@ -475,7 +477,7 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
             <h2 ref={panelHeading} tabIndex={-1} className="font-display text-lg font-bold outline-none">{activePanel.label}</h2>
             <button type="button" className={buttonClass} onClick={() => setPanel('home')}>Back to season</button>
           </div>
-          {activePanel.id === 'schedule' && <Schedule world={world} />}
+          {activePanel.id === 'schedule' && completed && <Schedule world={world} completed={completed} />}
           {activePanel.id === 'standings' && <Standings world={world} />}
           {activePanel.id === 'rotation' && <Rotation world={world} pending={pending} onPick={(slot, id) => { void perform(current => setNbaSharedRotation(current, slot, id)); }} />}
           {activePanel.id === 'trades' && (
@@ -515,7 +517,7 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
             </p>}
           </section>
 
-          {latest && <LatestGame game={latest} athleteId={world.athleteId} />}
+          {latest && latestResult && <LatestGame game={latest} result={latestResult} athleteId={world.athleteId} />}
           {world.phase === 'complete' && <SeasonRecap world={world} />}
           <div className="grid grid-cols-2 gap-2">
             {panels.map(item => (
