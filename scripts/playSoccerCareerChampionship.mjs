@@ -161,11 +161,11 @@ async function run(page) {
   await playoff.waitFor();
   await balanced.waitFor();
   const opponent = playoff.locator('[data-played-book-panel="playoff-opponent"]');
-  await opponent.locator('summary').click();
+  await opponent.locator(':scope > summary').click();
   await opponent.locator('[data-played-book-preview]').waitFor();
   check('held play-off shows an opponent preview with a starting XI',
     await opponent.locator('[data-played-book-role="starter"]').count() === 11);
-  await opponent.locator('summary').click();
+  await opponent.locator(':scope > summary').click();
   await opponent.locator('[data-played-book-preview]').waitFor({ state: 'hidden' });
   const preReload = await bytes(page);
   const beforeText = await playoff.innerText();
@@ -197,7 +197,7 @@ async function run(page) {
     && await playoff.locator('[data-played-championship-fixture]').count() === 7);
   const liveResults = await playoff.locator('[data-played-championship-fixture]').allTextContents();
   const liveBook = playoff.locator('[data-played-book-panel="playoff-report"]').first();
-  await liveBook.locator('summary').click();
+  await liveBook.locator(':scope > summary').click();
   const liveReport = liveBook.locator('[data-played-book-report]');
   await liveReport.waitFor();
   const bookText = await liveReport.innerText();
@@ -239,13 +239,13 @@ async function run(page) {
   assert.deepEqual(await archive.locator(`${playoffs} [data-played-championship-fixture]`).allTextContents(),
     liveResults, 'play-off scores and player contributions changed in the matchday archive');
   const archivedBook = archive.locator('[data-played-book-panel="playoff-report"]').first();
-  await archivedBook.locator('summary').click();
+  await archivedBook.locator(':scope > summary').click();
   const archivedReport = archivedBook.locator('[data-played-book-report]');
   await archivedReport.waitFor();
   check('archive preserves the full match report and both teams', await archivedReport.innerText() === bookText);
   await archive.getByRole('button', { name: 'Table', exact: true }).click();
   const bracket = archive.locator('[data-championship-bracket]');
-  await bracket.locator('summary').click();
+  await bracket.locator(':scope > summary').click();
   const matches = await bracket.locator('[data-championship-match]').evaluateAll(rows => rows.map(row => {
     const score = row.querySelector('[data-championship-score]');
     return {
