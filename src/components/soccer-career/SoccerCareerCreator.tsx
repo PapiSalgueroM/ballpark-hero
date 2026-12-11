@@ -609,7 +609,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
             <input type="checkbox" checked={preferPlayedLeague} onChange={event => setPreferPlayedLeague(event.target.checked)} aria-describedby="played-league-creation" />
             Prefer played league seasons
           </label>
-          <p id="played-league-creation" className="text-xs text-muted-foreground">At Premier League clubs from 2026 onward, play one matchday at a time. A late chance can change the score, the table and next year's Champions League places. Fast season is always available before kickoff.</p>
+          <p id="played-league-creation" className="text-xs text-muted-foreground">Play one matchday at a time in the Premier League from 2026/27 and in the 2026/27 Championship. Your match decisions can change the final table. You can still choose Fast season before kickoff.</p>
         </div>
       )}
       <Button onClick={beginCareer} disabled={!canGenerate || rolledOvr === null || !previewStats || isRolling || !support}

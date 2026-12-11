@@ -14,12 +14,12 @@ import { canAcceptLoyaltyOffer, loyaltySigningWage, commitLoyaltySigning, settle
 import type { SoccerProgrammeState, SoccerProgrammeReceipt } from './soccerCareerProgramme';
 import { announceSoccerFarewell, farewellSeasonComplete, readSoccerFarewell, type SoccerFarewellPlan } from './soccerCareerFarewell';
 import { clearTransferBrief, previewTransferBrief, readTransferBrief, storeTransferBriefResult, transferBriefCandidates, type SoccerTransferBrief, type TransferBriefPreview, type TransferBriefMinimum } from './soccerCareerTransferBrief';
-import { prepareLeagueWorld, projectLeagueWorldClubs, recordLeagueWorldSeason, settleLeagueWorld, leagueWorldChampions, leagueWorldOrder, leagueWorldForYear, settledLeagueOrder, readLeagueWorldSeason, clubKeyOf, type CareerLeagueWorld, type LeagueWorldSeason } from './soccerCareerLeagueWorld';
-import type { CHAMPIONSHIP_PROMOTION_2026 } from './soccerCareerChampionshipPromotion';
+import { prepareLeagueWorld, projectLeagueWorldClubs, recordLeagueWorldSeason, settleLeagueWorld, leagueWorldChampions, leagueWorldOrder, leagueWorldForYear, settledLeagueOrder, readLeagueWorldSeason, matchesPlayedChampionshipWorld, clubKeyOf, type CareerLeagueWorld, type LeagueWorldSeason } from './soccerCareerLeagueWorld';
+import { CHAMPIONSHIP_PROMOTION_2026, playedChampionshipPromotion, readPromotionReceipt, type PlayedChampionshipChoice, type PlayedChampionshipDecision, type PlayedChampionshipView } from './soccerCareerChampionshipPromotion';
 import { PREMIER_STRENGTH_V1, capturePremierStrength } from './soccerCareerPremierStrength';
-import { advancePlayedLeague, openPlayedLeague, playedLeagueBookInjuries, playedLeagueFinalOrder, playedLeagueOwnResults, playedLeagueStandings, playedLeagueStats, playedLeagueView, readPlayedLeague, preparePlayedLeagueMatch, resolvePlayedLeaguePreparation, resolvePlayedLeagueDefense, resolvePlayedLeagueGoal, settlePlayedLeagueTiebreak, PLAYED_PREMIER_SCORING_2026_V1, PLAYED_PREMIER_SCORING_2026_V2, type PlayedLeague, type PlayedLeaguePreparationChoice, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice } from './soccerCareerPlayedLeague';
+import { advancePlayedLeague, openPlayedLeague, playedLeagueBookInjuries, playedLeagueFinalOrder, playedLeagueOwnResults, playedLeagueStandings, playedLeagueStats, playedLeagueView, readPlayedLeague, preparePlayedLeagueMatch, resolvePlayedLeaguePreparation, resolvePlayedLeagueDefense, resolvePlayedLeagueGoal, settlePlayedLeagueTiebreak, playedChampionshipCalendar, playedChampionshipStrength, PLAYED_CHAMPIONSHIP_2026, PLAYED_PREMIER_SCORING_2026_V1, PLAYED_PREMIER_SCORING_2026_V2, type PlayedLeague, type PlayedLeagueView, type PlayedLeaguePreparationChoice, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice } from './soccerCareerPlayedLeague';
 import { PLAYED_LEAGUE_PREPARATION, PLAYER_PREPARATION_ROUNDS, type PlayerPreparationChoice } from './soccerCareerMatchPreparation';
-import { capturePlayedBook } from './soccerCareerPlayedLeagueBookCapture';
+import { captureChampionshipPlayedBook, capturePlayedBook } from './soccerCareerPlayedLeagueBookCapture';
 import { isPlayedPremierDepth, PLAYED_PREMIER_BOOK_V1, type PlayedPremierDepth } from './soccerCareerPlayedLeagueBook';
 import { squadSaveKey } from './soccerClubSquad';
 import { captureCommunityShield, playCommunityShield, previewCommunityShieldKick, SHIELD_KICK_DIRECTIONS, communityShieldSeasonStats, countCommunityShields, type ExtraCupQualification, type CommunityShieldKickPreview, type CommunityShieldOpeningInput, type CommunityShieldResult, type ShieldKickDirection } from './soccerCareerExtraCups';
@@ -287,6 +287,7 @@ export interface SeasonRecord {
   /** The career's simulated field and champion, held for this season only. */
   leagueWorld?: LeagueWorldSeason;
   playedLeague?: PlayedLeague;
+  playedChampionshipPlayoff?: PlayedChampionshipDecision[];
   playedLeagueStrengthSeal?: string;
   /** Round 1012: the season's league derbies against real rivals. Present
       only on a playing season where one was on (soccerCareerDerby.ts), so a
@@ -992,6 +993,7 @@ export interface CareerState {
   playedLeagueDepth?: PlayedPremierDepth;
   playedLeagueScoring?: typeof PLAYED_PREMIER_SCORING_2026_V2;
   championshipPromotionRules?: typeof CHAMPIONSHIP_PROMOTION_2026;
+  playedChampionship?: typeof PLAYED_CHAMPIONSHIP_2026;
   playedPremierStrength?: typeof PREMIER_STRENGTH_V1;
   playedLeagueCareer?: true;
   pendingPlayedLeague?: PendingCareerPlayedLeague;
@@ -4098,16 +4100,17 @@ const MORALE_AT_PRESS = new WeakMap<CareerState, number>();
 const moraleAtPress = (state: CareerState): number => MORALE_AT_PRESS.get(state) ?? state.morale;
 
 /* exported for simLoanSpell, which proves the projection and the draw share one table */
-export function calcAppearances(overall: number, clubTier: number, age: number, state?: CareerState, fx: BuildEffects = NEUTRAL_EFFECTS): { apps: number; leagueApps: number; academySelectionPlaces?: number; injured: boolean; injuryWeeks: number; injuryName: string | null; injurySevere: boolean } {
+export function calcAppearances(overall: number, clubTier: number, age: number, state?: CareerState, fx: BuildEffects = NEUTRAL_EFFECTS, leagueLimit: 38 | 46 = 38): { apps: number; leagueApps: number; academySelectionPlaces?: number; injured: boolean; injuryWeeks: number; injuryName: string | null; injurySevere: boolean } {
   const clubAvg = clubAverageRating(clubTier);
   const diff = overall - clubAvg;
 
   const isEliteClub = state ? ELITE_CLUBS.includes(state.currentClub) : false;
   const seasonsAtClub = state ? state.seasons.filter(s => s.club === state.currentClub && s.type === "playing").length : 0;
 
-  // --- League appearances (out of 38), band shared with projectLeagueApps ---
+  // Use the existing selection rate across the edition's longer schedule.
   const band = projectLeagueApps(overall, clubTier, state?.currentClub ?? "", seasonsAtClub);
-  const leagueMin = band.min, leagueMax = band.max;
+  const leagueMin = Math.round(band.min * leagueLimit / 38);
+  const leagueMax = Math.round(band.max * leagueLimit / 38);
 
   let leagueApps = rand(leagueMin, leagueMax);
 
@@ -4116,13 +4119,13 @@ export function calcAppearances(overall: number, clubTier: number, age: number, 
      small enough that it cannot undo thirty rounds of balance work. */
   /* Round 1523: and his head, a step of up to two games from his morale, capped together with the dressing room
      at three either way (careerForm.ts dressingRoomApps), so a warm phone and a happy head never stack past it. */
-  if (state) leagueApps = clamp(leagueApps + dressingRoomApps(phoneAppsSwing(state), moraleAtPress(state)) + recentClubForm(state).swing + reducedRoleSwing(state), 0, 38);
+  if (state) leagueApps = clamp(leagueApps + dressingRoomApps(phoneAppsSwing(state), moraleAtPress(state)) + recentClubForm(state).swing + reducedRoleSwing(state), 0, leagueLimit);
 
   let academySelectionPlaces: number | undefined;
   if (state && hasFirstTeamPlacement(state)) {
     const year = state.seasons[state.seasons.length - 1].year + 1;
     const field = state.leagueWorld?.year === year ? state.leagueWorld.leagues[state.currentLeague] : undefined;
-    const calendar = field ? Math.min(38, 2 * (field.length - 1)) : state.currentLeague === "Russian Premier League" && year >= 2026 ? 30 : 38;
+    const calendar = field ? Math.min(leagueLimit, 2 * (field.length - 1)) : state.currentLeague === "Russian Premier League" && year >= 2026 ? 30 : leagueLimit;
     academySelectionPlaces = clamp(calendar - leagueApps, 0, PLACEMENT_SENIOR_GAMES);
     leagueApps += academySelectionPlaces;
   }
@@ -4189,7 +4192,7 @@ export function calcAppearances(overall: number, clubTier: number, age: number, 
      more durable came out two games better across twelve seasons. */
   const programme = state ? programmeEffects(state) : null;
   apps = Math.max(0, Math.round(apps * fx.appsMult * (programme?.appsMult ?? 1)));
-  if (programme && programme.appsMult !== 1) leagueApps = clamp(Math.round(leagueApps * programme.appsMult), 0, Math.min(38, apps));
+  if (programme && programme.appsMult !== 1) leagueApps = clamp(Math.round(leagueApps * programme.appsMult), 0, Math.min(leagueLimit, apps));
 
   let injured = false;
   let injuryWeeks = 0;
@@ -4422,7 +4425,9 @@ function generateSeasonStats(
      numbers of games, goals, assists and a different rating. */
   const fx = careerBuildEffects(state);
 
-  const appearance = calcAppearances(overall, currentClubTier, age, state, fx);
+  const championship = offerPlayedLeague && state.currentLeague === 'Championship' && playedChampionshipEnabled(state)
+    && lastYear + 1 === 2026;
+  const appearance = calcAppearances(overall, currentClubTier, age, state, fx, championship ? 46 : 38);
   const { apps, leagueApps, served } = serveClubSuspension(appearance.apps, appearance.leagueApps, state.pendingSuspensionMatches);
   const { injured, injuryWeeks, injuryName, injurySevere } = appearance;
   const programme = programmeEffects(state);
@@ -6040,6 +6045,7 @@ interface PlayedLeagueBaseline {
 interface PendingCareerPlayedLeague {
   version: 1;
   ledger: PlayedLeague;
+  championshipPlayoff?: PlayedChampionshipDecision[];
   season: SeasonRecord;
   cupReview?: CupFirstReview;
   baseline: PlayedLeagueBaseline;
@@ -6047,12 +6053,27 @@ interface PendingCareerPlayedLeague {
   checkpoint: string;
 }
 
-export function canOfferPlayedLeague(career: CareerState, clubs: ClubData[]): boolean {
+function playedChampionshipEnabled(career: CareerState) {
+  return career.playedChampionship === PLAYED_CHAMPIONSHIP_2026 && career.championshipPromotionRules === CHAMPIONSHIP_PROMOTION_2026;
+}
+
+export function playedLeagueOffer(career: CareerState, clubs: ClubData[]): { league: PlayedLeague['league']; roundCount: number } | null {
   if (career.phase !== 'playing' || career.retired || career.pendingPlayedLeague || career.pendingRehab
-    || (career.prisonSeasons ?? 0) > 0 || (career.matchFixBanned ?? 0) > 1) return false;
+    || (career.prisonSeasons ?? 0) > 0 || (career.matchFixBanned ?? 0) > 1) return null;
   const year = nextShieldYear(career);
-  const field = leagueWorldForYear(career, clubs, year)?.leagues['Premier League'];
-  return field?.length === 20 && field.some(club => clubKeyOf(club) === clubKeyOf(career.currentClub));
+  const leagues = leagueWorldForYear(career, clubs, year)?.leagues;
+  const current = clubKeyOf(career.currentClub);
+  if (leagues?.['Premier League']?.length === 20 && leagues['Premier League'].some(club => clubKeyOf(club) === current)) {
+    return { league: 'Premier League', roundCount: 38 };
+  }
+  const field = leagues?.Championship;
+  if (playedChampionshipEnabled(career) && field?.some(club => clubKeyOf(club) === current)
+    && playedChampionshipCalendar(field.map(club => ({ club })), year)) return { league: 'Championship', roundCount: 46 };
+  return null;
+}
+
+export function canOfferPlayedLeague(career: CareerState, clubs: ClubData[]): boolean {
+  return playedLeagueOffer(career, clubs) !== null;
 }
 
 function playedLeagueCheckpoint(career: CareerState, held: Omit<PendingCareerPlayedLeague, 'checkpoint'>): string {
@@ -6062,13 +6083,17 @@ function playedLeagueCheckpoint(career: CareerState, held: Omit<PendingCareerPla
     ...(preparation ? [[preparation.version, preparation.eligible]] : []),
     ...(held.ledger.bookSeal ? [held.ledger.bookSeal] : []),
     ...(held.ledger.strengthSeal ? [held.ledger.strengthSeal] : []),
+    ...(held.championshipPlayoff !== undefined ? [held.championshipPlayoff] : []),
   ]);
   return Math.floor(keyedRng('played-league|' + inputs)() * 0x100000000).toString(36);
 }
 
 function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: SeasonRecord, cupReview: CupFirstReview | undefined, baseline: PlayedLeagueBaseline): PendingCareerPlayedLeague | null {
   const snapshot = readLeagueWorldSeason(season);
-  if (snapshot?.league !== 'Premier League' || season.injurySevere || season.leagueApps === undefined) return null;
+  if (!snapshot || season.leagueApps === undefined) return null;
+  const championship = snapshot.league === 'Championship' && playedChampionshipEnabled(career)
+    && playedChampionshipCalendar(snapshot.members.map(club => ({ club })), season.year);
+  if (!championship && (snapshot.league !== 'Premier League' || season.injurySevere)) return null;
   const random = keyedRng(`${soccerDeckIdentity(career)}|${season.year}|played-season`);
   const seed = Math.floor(random() * 0x100000000);
   const totalRounds = 2 * (snapshot.members.length - 1);
@@ -6079,8 +6104,9 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
   const eligibleAt = (index: number) => index >= unavailable && (index < injuryStart || index >= injuryStart + injuryLength);
   const available = fixtures.filter(({ index }) => eligibleAt(index));
   const modernPlayedLeague = career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION;
-  const scoring = career.playedLeagueScoring === PLAYED_PREMIER_SCORING_2026_V2 ? career.playedLeagueScoring
-    : modernPlayedLeague ? PLAYED_PREMIER_SCORING_2026_V1 : undefined;
+  const scoring = championship ? undefined
+    : career.playedLeagueScoring === PLAYED_PREMIER_SCORING_2026_V2 ? career.playedLeagueScoring
+      : modernPlayedLeague ? PLAYED_PREMIER_SCORING_2026_V1 : undefined;
   const preparation = modernPlayedLeague && !career.playedLeagueCareer
     ? Array.from({ length: PLAYER_PREPARATION_ROUNDS }, (_, index) => eligibleAt(index)) : undefined;
   const selected = new Set(available.sort((a, b) => a.draw - b.draw).slice(0, season.leagueApps).map(({ index }) => index));
@@ -6093,26 +6119,28 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
   const expectedGoals = 0.8 + 0.26 * ownStrength;
   const perTeamGoal = (total: number, other: number) => Math.max(0, total - other) / Math.max(1, season.leagueApps! * expectedGoals);
   const priorPlayedSeason = career.seasons.at(-1)?.playedLeague;
-  const book = career.playedLeagueBook === PLAYED_PREMIER_BOOK_V1 ? capturePlayedBook(
-    squadSaveKey(career),
-    season.year,
-    snapshot.members.map(club => {
-      const row = clubs.find(entry => clubKeyOf(entry.name) === clubKeyOf(club));
-      return { club, country: row?.country ?? 'England', tier: row?.tier ?? 4 };
-    }),
-    { name: career.playerName, rating, position: career.position },
-    priorPlayedSeason ? playedLeagueBookInjuries(priorPlayedSeason) : [],
-    isPlayedPremierDepth(career.playedLeagueDepth) ? career.playedLeagueDepth : undefined,
-  ) : undefined;
-  const members = snapshot.members.map(club => ({ club, strength: Math.round(46 + 5 * strengthFor(club)) }));
+  const bookMembers = snapshot.members.map(club => {
+    const row = clubs.find(entry => clubKeyOf(entry.name) === clubKeyOf(club));
+    return { club, country: row?.country ?? 'England', tier: row?.tier ?? 4 };
+  });
+  const avatar = { name: career.playerName, rating, position: career.position };
+  const carry = priorPlayedSeason ? playedLeagueBookInjuries(priorPlayedSeason) : [];
+  const book = championship ? captureChampionshipPlayedBook(squadSaveKey(career), season.year, bookMembers, avatar, carry)
+    : career.playedLeagueBook === PLAYED_PREMIER_BOOK_V1 ? capturePlayedBook(squadSaveKey(career), season.year, bookMembers, avatar, carry,
+      isPlayedPremierDepth(career.playedLeagueDepth) ? career.playedLeagueDepth : undefined) : undefined;
+  const members = snapshot.members.map(club => ({
+    club,
+    strength: championship ? playedChampionshipStrength(club) : Math.round(46 + 5 * strengthFor(club)),
+  }));
   let strength;
   if (career.playedPremierStrength === PREMIER_STRENGTH_V1 && scoring === PLAYED_PREMIER_SCORING_2026_V2) {
     const moves = career.leagueWorld?.year === season.year ? career.leagueWorld.movements : undefined;
     const arrivals = Array.isArray(moves) ? moves.filter(move => move?.to === 'Premier League' && move.kind === 'promoted' && typeof move.club === 'string').map(move => move.club) : [];
     strength = capturePremierStrength(members, season.year, seed, arrivals);
   }
-  const ledger = openPlayedLeague({ league: 'Premier League', year: season.year, club: season.club,
+  const ledger = openPlayedLeague({ league: championship ? 'Championship' : 'Premier League', year: season.year, club: season.club,
     members, seed,
+    ...(championship ? { championship: PLAYED_CHAMPIONSHIP_2026 } : {}),
     ...(scoring ? { scoring } : {}),
     ...(book ? { book } : {}),
     ...(strength ? { strength } : {}),
@@ -6133,13 +6161,24 @@ function heldCareerPlayedLeague(career: CareerState): PendingCareerPlayedLeague 
   const ledger = readPlayedLeague(held.ledger);
   if (!ledger || ledger.club !== career.currentClub || ledger.club !== season.club || ledger.year !== season.year
     || season.year !== nextShieldYear(career) || season.age !== career.age || season.type !== 'playing'
-    || season.playedLeague !== undefined || season.injurySevere || held.checkpoint !== playedLeagueCheckpoint(career, held)) return null;
+    || season.playedLeague !== undefined || (season.injurySevere && ledger.championship !== PLAYED_CHAMPIONSHIP_2026)
+    || held.checkpoint !== playedLeagueCheckpoint(career, held)) return null;
+  if (ledger.championship === PLAYED_CHAMPIONSHIP_2026
+    && !matchesPlayedChampionshipWorld(career.leagueWorld, ledger.year, ledger.members.map(member => member.club))) return null;
   return held;
 }
 
-export function readPendingPlayedLeague(career: CareerState) {
+export type CareerPlayedLeagueView = PlayedLeagueView & { championshipPlayoff?: PlayedChampionshipView };
+
+export function readPendingPlayedLeague(career: CareerState): CareerPlayedLeagueView | null {
   const held = heldCareerPlayedLeague(career);
-  return held ? playedLeagueView(held.ledger) : null;
+  if (!held) return null;
+  const view = playedLeagueView(held.ledger);
+  if (!view || held.ledger.championship === undefined) return view;
+  if (view.state !== 'finished') return held.championshipPlayoff === undefined ? view : null;
+  const order = playedLeagueFinalOrder(held.ledger);
+  const playoff = order && championshipPlayoffView(held.ledger, order, held.championshipPlayoff ?? []);
+  return playoff ? { ...view, championshipPlayoff: playoff } : null;
 }
 
 export function readCareerPlayedLeague(season: SeasonRecord): PlayedLeague | null {
@@ -6149,15 +6188,45 @@ export function readCareerPlayedLeague(season: SeasonRecord): PlayedLeague | nul
   const order = playedLeagueFinalOrder(ledger);
   const place = playedLeagueStandings(ledger).find(row => row.club === season.club)?.place;
   const world = readLeagueWorldSeason(season);
-  return order && place !== undefined && world?.league === ledger.league && world.champion === order[0] && season.leagueSize === order.length
-    && season.leagueFinish === place && season.leagueTitle === (place === 1) ? ledger : null;
+  if (!order || place === undefined || world?.league !== ledger.league || world.champion !== order[0] || season.leagueSize !== order.length
+    || season.leagueFinish !== place || season.leagueTitle !== (place === 1)) return null;
+  if (ledger.championship !== undefined && !readPlayedChampionshipSeason(season, ledger, order)) return null;
+  return ledger;
+}
+
+function championshipPlayoffView(ledger: PlayedLeague, order: string[], decisions: unknown) {
+  const { year, seed, club, player, rounds } = ledger;
+  return playedChampionshipPromotion({ order, year, seed, club, position: player.position,
+    recentAppearances: rounds.slice(-3).map(({ appearance }) => appearance),
+    goalShare: player.goalShare, assistShare: player.assistShare,
+  }, decisions);
+}
+
+function readPlayedChampionshipSeason(season: SeasonRecord, ledger: PlayedLeague, order: string[]) {
+  const playoff = championshipPlayoffView(ledger, order, season.playedChampionshipPlayoff);
+  const recorded = readPromotionReceipt(season.leagueWorld?.englishPromotion, season.year);
+  const receipt = playoff?.receipt;
+  if (!receipt || !recorded || receipt.automatic.some((club, index) => club !== recorded.automatic[index])
+    || receipt.seeds.some((club, index) => club !== recorded.seeds[index])
+    || JSON.stringify(receipt.fixtures) !== JSON.stringify(recorded.fixtures)) return null;
+  return playoff;
+}
+
+export function readCareerPlayedLeagueView(season: SeasonRecord): CareerPlayedLeagueView | null {
+  const ledger = readCareerPlayedLeague(season);
+  if (!ledger) return null;
+  const view = playedLeagueView(ledger);
+  if (!view || ledger.championship === undefined) return view;
+  const order = playedLeagueFinalOrder(ledger);
+  const playoff = order && readPlayedChampionshipSeason(season, ledger, order);
+  return playoff ? { ...view, championshipPlayoff: playoff } : null;
 }
 
 export type PlayedCareerAction = { kind: 'round' } | { kind: 'next-decision' } | { kind: 'goal'; id: string; choice: PlayedLeagueGoalChoice }
   | { kind: 'prepare'; choice: PlayerPreparationChoice }
   | { kind: 'preparation-decision'; id: string; choice: PlayedLeaguePreparationChoice }
   | { kind: 'defense'; id: string; choice: PlayedLeagueDefenseChoice }
-  | { kind: 'tiebreak'; id: string } | { kind: 'finish' };
+  | { kind: 'tiebreak'; id: string } | { kind: 'championship-playoff'; id: string; choice: PlayedChampionshipChoice } | { kind: 'finish' };
 
 function playToLeagueDecision(ledger: PlayedLeague): PlayedLeague {
   if (ledger.preparation && ledger.rounds.length < PLAYER_PREPARATION_ROUNDS) return advancePlayedLeague(ledger);
@@ -6174,6 +6243,17 @@ function playToLeagueDecision(ledger: PlayedLeague): PlayedLeague {
 export function advanceCareerPlayedLeague(prev: CareerState, clubs: ClubData[], action: PlayedCareerAction): CareerState {
   const held = heldCareerPlayedLeague(prev);
   if (!held) return prev;
+  if (action.kind === 'championship-playoff') {
+    if (held.ledger.championship === undefined) return prev;
+    const order = playedLeagueFinalOrder(held.ledger);
+    if (!order) return prev;
+    const decisions = held.championshipPlayoff ?? [];
+    if (championshipPlayoffView(held.ledger, order, decisions)?.nextOwn?.id !== action.id) return prev;
+    const championshipPlayoff = [...decisions, { id: action.id, choice: action.choice }];
+    if (!championshipPlayoffView(held.ledger, order, championshipPlayoff)) return prev;
+    const advanced = { ...held, championshipPlayoff };
+    return { ...prev, pendingPlayedLeague: { ...advanced, checkpoint: playedLeagueCheckpoint(prev, advanced) } };
+  }
   if (action.kind !== 'finish') {
     let next: PlayedLeague;
     switch (action.kind) {
@@ -6189,6 +6269,8 @@ export function advanceCareerPlayedLeague(prev: CareerState, clubs: ClubData[], 
   }
   const order = playedLeagueFinalOrder(held.ledger);
   if (!order) return prev;
+  const playoff = held.ledger.championship === undefined ? null : championshipPlayoffView(held.ledger, order, held.championshipPlayoff ?? []);
+  if (held.ledger.championship !== undefined && !playoff?.receipt) return prev;
   const place = playedLeagueStandings(held.ledger).find(row => row.club === held.season.club)?.place;
   const stats = playedLeagueStats(held.ledger);
   if (place === undefined || !stats) return prev;
@@ -6204,10 +6286,10 @@ export function advanceCareerPlayedLeague(prev: CareerState, clubs: ClubData[], 
   season.leagueFinish = place;
   season.leagueTitle = place === 1;
   season.leagueApps = stats.apps;
-  season.apps = baseline.otherApps + stats.apps;
-  season.goals = baseline.otherGoals + stats.goals;
-  season.assists = baseline.otherAssists + stats.assists;
-  season.cleanSheets = baseline.otherSheets + stats.cleanSheets;
+  season.apps = baseline.otherApps + stats.apps + (playoff?.playerTotals.apps ?? 0);
+  season.goals = baseline.otherGoals + stats.goals + (playoff?.playerTotals.goals ?? 0);
+  season.assists = baseline.otherAssists + stats.assists + (playoff?.playerTotals.assists ?? 0);
+  season.cleanSheets = baseline.otherSheets + stats.cleanSheets + (playoff?.playerTotals.cleanSheets ?? 0);
   season.rating = calcSeasonRating(s.position, season.apps, season.goals, season.assists, season.cleanSheets,
     season.ovr ?? s.overall, season.clubTier, baseline.ratingDelta, baseline.ratingRoll);
   const worldClubs = projectLeagueWorldClubs(s, clubs, season.year);
@@ -6227,6 +6309,10 @@ export function advanceCareerPlayedLeague(prev: CareerState, clubs: ClubData[], 
   if (derbies.length) season.derbies = derbies;
   else delete season.derbies;
   recordLeagueWorldSeason(s, clubs, season, order);
+  if (playoff?.receipt && season.leagueWorld) {
+    season.playedChampionshipPlayoff = held.championshipPlayoff ?? [];
+    season.leagueWorld.englishPromotion = playoff.receipt;
+  }
   return continueProSeason(s, clubs, worldClubs, season, cupReview, false);
 }
 
@@ -6410,8 +6496,11 @@ function continueProSeason(s: CareerState, clubs: ClubData[], worldClubs: ClubDa
          If it is a tournament summer it is played without him, so the
          calendar moving on never skips a World Cup. Before this the year had
          no row and no money at all. */
-      /* Round 929: the league finish goes with the title roll, the table was never finished for him. */
-      const injuryRow: SeasonRecord = { ...season, leagueTitle: false, leagueFinish: undefined, leagueSize: undefined, domesticCup: false };
+      // Preserve the exact table and promotion when the played Championship went on during rehab.
+      const playedOrder = season.playedLeague?.championship === PLAYED_CHAMPIONSHIP_2026
+        ? playedLeagueFinalOrder(season.playedLeague) : null;
+      const injuryRow: SeasonRecord = playedOrder ? { ...season, domesticCup: false }
+        : { ...season, leagueTitle: false, leagueFinish: undefined, leagueSize: undefined, domesticCup: false };
       if (s.loan) injuryRow.onLoanFrom = s.loan.parentClub;
       s.seasons = [...s.seasons, injuryRow];
       recordSoccerHistoricalArrivals(s, s.seasons[s.seasons.length - 1].year);
@@ -6432,7 +6521,7 @@ function continueProSeason(s: CareerState, clubs: ClubData[], worldClubs: ClubDa
          with no line, no card and nothing in the Season Centre. His club is
          placed on the world's form (it has no saved finish), the move is
          written on this row, and the log says it. */
-      settleLeagueWorld(s, clubs, injuryRow);
+      settleLeagueWorld(s, clubs, injuryRow, playedOrder ?? undefined);
       {
         const movement = injuryRow.leagueWorld?.movement;
         if (movement) s.events.push(`${movement.kind === 'promoted' ? '⬆️' : '⬇️'} ${movement.club} ${movement.kind} to ${movement.to} in your simulated league world.`);

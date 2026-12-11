@@ -1,9 +1,11 @@
+import { CHAMPIONSHIP_FIXTURES_2026 } from '@/data/clubManagerChampionshipFixtures2026';
 import { clubKeyOf } from '@/data/clubRivalries';
+import { addDays, dayOfWeek, isoDate } from './calDate';
 import { keyedRng } from './keyedRng';
 import { roundRobinCalendar, tableOrder } from './leagueCore';
 import { goalLambda, LAW, poissonDraw, premierLeagueGoalRates } from './leagueScoreLaw';
 import { playedPremierCalendar } from './soccerCareerPlayedLeagueCalendar';
-import { validBookManifest, type PlayedBookManifest, type PlayedLeagueBookView } from './soccerCareerPlayedLeagueBook';
+import { PLAYED_CHAMPIONSHIP_BOOK_V1, PLAYED_PREMIER_BOOK_V1, validBookManifest, type PlayedBookManifest, type PlayedLeagueBookView } from './soccerCareerPlayedLeagueBook';
 import { readPlayedBookProjection } from './soccerCareerPlayedLeagueBookView';
 import { playedPremierMatchClock } from './soccerCareerPremierMatchClock';
 import { premierClubEstimates, premierMatchRates, validPremierStrength, type PremierClubEstimate, type PremierStrength } from './soccerCareerPremierStrength';
@@ -13,6 +15,7 @@ import {
 } from './soccerCareerMatchPreparation';
 
 export type PlayedLeagueName = 'Premier League' | 'Championship';
+export const PLAYED_CHAMPIONSHIP_2026 = 'played-championship-2026-27-v1';
 export const PLAYED_PREMIER_SCORING_2026_V1 = 'played-premier-league-scoring-2026-v1';
 export const PLAYED_PREMIER_SCORING_2026_V2 = 'played-premier-league-scoring-2026-v2';
 export type PlayedLeagueGoalChoice = 'left' | 'centre' | 'right' | 'fast';
@@ -43,6 +46,7 @@ export interface PlayedLeagueInput {
   seed: number;
   player: PlayedLeaguePlayer;
   scoring?: typeof PLAYED_PREMIER_SCORING_2026_V1 | typeof PLAYED_PREMIER_SCORING_2026_V2;
+  championship?: typeof PLAYED_CHAMPIONSHIP_2026;
   book?: PlayedBookManifest;
   strength?: PremierStrength;
 }
@@ -255,20 +259,50 @@ const isPreparationChoice = (value: unknown): value is PlayerPreparationChoice =
 const isPreparationEligibility = (value: unknown): value is [boolean, boolean, boolean] =>
   Array.isArray(value) && value.length === PLAYER_PREPARATION_ROUNDS && Array.from(value).every(entry => typeof entry === 'boolean');
 
-type PremierCalendar = NonNullable<ReturnType<typeof playedPremierCalendar>>;
-const bookCalendars = new WeakMap<PlayedLeagueInput['members'], { year: number; calendar: PremierCalendar | null }>();
+interface PlayedChampionshipCalendar {
+  schedule: typeof CHAMPIONSHIP_FIXTURES_2026.key;
+  dates: readonly string[];
+  pairs: readonly Pair[];
+}
 
-function bookCalendar(input: PlayedLeagueInput): PremierCalendar | null {
+export function playedChampionshipCalendar(members: readonly { club: string }[], year: number): PlayedChampionshipCalendar | null {
+  const published = CHAMPIONSHIP_FIXTURES_2026;
+  if (year !== published.seasonStartYear || members.length !== published.clubs.length) return null;
+  const slots = new Map(members.map(({ club }, index) => [clubKeyOf(club), index]));
+  if (!published.clubs.every(club => slots.has(clubKeyOf(club)))) return null;
+
+  // The published asset establishes opponent order only. Space the simulated rounds
+  // across 39 Saturdays and seven midweeks for rest and fitness calculations.
+  const august = { y: year, m: 8, d: 5 };
+  const start = addDays(august, (6 - dayOfWeek(august.y, august.m, august.d) + 7) % 7);
+  const dates = Array.from({ length: 39 }, (_, week) => {
+    const saturday = isoDate(addDays(start, week * 7));
+    return week >= 4 && week <= 34 && (week - 4) % 5 === 0
+      ? [saturday, isoDate(addDays(start, week * 7 + 3))] : [saturday];
+  }).flat();
+  const pairs = published.rounds.flatMap(round => round.map(([home, away]): Pair => [
+    slots.get(clubKeyOf(home))!, slots.get(clubKeyOf(away))!,
+  ]));
+  return { schedule: published.key, dates, pairs };
+}
+
+type BookCalendar = NonNullable<ReturnType<typeof playedPremierCalendar>> | PlayedChampionshipCalendar;
+const bookCalendars = new WeakMap<PlayedLeagueInput['members'], { year: number; league: PlayedLeagueName; calendar: BookCalendar | null }>();
+
+function bookCalendar(input: PlayedLeagueInput): BookCalendar | null {
   const held = bookCalendars.get(input.members);
-  if (held?.year === input.year) return held.calendar;
-  const calendar = playedPremierCalendar(input.members, input.year);
-  bookCalendars.set(input.members, { year: input.year, calendar });
+  if (held?.year === input.year && held.league === input.league) return held.calendar;
+  const calendar = input.league === 'Championship' ? playedChampionshipCalendar(input.members, input.year)
+    : playedPremierCalendar(input.members, input.year);
+  bookCalendars.set(input.members, { year: input.year, league: input.league, calendar });
   return calendar;
 }
 
 function calendarOf(league: PlayedLeague): readonly Pair[] {
-  return (league.book && bookCalendar(league)?.pairs) || roundRobinCalendar(league.members.length);
+  return ((league.book || league.championship) && bookCalendar(league)?.pairs) || roundRobinCalendar(league.members.length);
 }
+
+const supportsPreparation = (input: PlayedLeagueInput) => input.league === 'Premier League' || input.championship === PLAYED_CHAMPIONSHIP_2026;
 
 function isAppearance(value: unknown): value is PlayedLeagueAppearance | null {
   if (value === null) return true;
@@ -287,8 +321,15 @@ function validInput(input: PlayedLeagueInput): boolean {
     || !Number.isFinite(member.strength) || member.strength < 1 || member.strength > 100)) return false;
   const names = input.members.map(member => clubKeyOf(member.club));
   if (new Set(names).size !== names.length || !names.includes(clubKeyOf(input.club))) return false;
-  if (input.book !== undefined && (input.league !== 'Premier League' || !validBookManifest(input.book, input.members.length, input.year)
-    || bookCalendar(input)?.schedule !== input.book.schedule)) return false;
+  if (input.championship !== undefined && (input.championship !== PLAYED_CHAMPIONSHIP_2026
+    || input.league !== 'Championship' || !bookCalendar(input))) return false;
+  if (input.book !== undefined) {
+    if (!validBookManifest(input.book, input.members.length, input.year) || bookCalendar(input)?.schedule !== input.book.schedule) return false;
+    if (input.championship === PLAYED_CHAMPIONSHIP_2026) {
+      if (input.book.version !== PLAYED_CHAMPIONSHIP_BOOK_V1
+        || !input.book.rosters.every((roster, index) => roster.club === input.members[index].club)) return false;
+    } else if (input.league !== 'Premier League' || input.book.version !== PLAYED_PREMIER_BOOK_V1) return false;
+  }
   if (input.strength !== undefined && (input.league !== 'Premier League' || input.scoring !== PLAYED_PREMIER_SCORING_2026_V2
     || !validPremierStrength(input.strength))) return false;
   const { player } = input;
@@ -303,13 +344,14 @@ function editionOf(input: PlayedLeagueInput): string {
     input.player.position, input.player.goalShare, input.player.assistShare,
     input.player.appearances.map(app => app && [app.onAt, app.offAt]),
     ...(input.scoring ? [input.scoring] : []),
+    ...(input.championship ? [input.championship] : []),
   ]));
 }
 
 export function openPlayedLeague(input: PlayedLeagueInput, defendBreaks = false, eligibleFirstThree?: readonly boolean[]): PlayedLeague | null {
   if (!validInput(input)) return null;
   let preparation: PlayedLeaguePreparation | undefined;
-  if (input.league === 'Premier League' && eligibleFirstThree !== undefined) {
+  if (supportsPreparation(input) && eligibleFirstThree !== undefined) {
     if (!isPreparationEligibility(eligibleFirstThree)) return null;
     preparation = { version: PLAYED_LEAGUE_PREPARATION, eligible: [...eligibleFirstThree], rounds: [] };
   }
@@ -319,6 +361,7 @@ export function openPlayedLeague(input: PlayedLeagueInput, defendBreaks = false,
     members: input.members.map(({ club, strength }) => ({ club, strength })),
     player: { ...input.player, appearances: input.player.appearances.map(app => app && { onAt: app.onAt, offAt: app.offAt }) },
     ...(input.scoring ? { scoring: input.scoring } : {}),
+    ...(input.championship ? { championship: input.championship } : {}),
     ...(input.book ? { book: structuredClone(input.book) } : {}),
     ...(input.strength ? { strength: structuredClone(input.strength) } : {}),
   };
@@ -334,7 +377,46 @@ function roundAt(league: PlayedLeague, round: number, calendar = calendarOf(leag
   return calendar.slice((round - 1) * width, round * width);
 }
 
+// Retained clubs' 2025/26 places are checked against RSSSF and ESPN in
+// scripts/data/leagueSeasons/championship.json. The new clubs use separate
+// fitted division priors. Neither input uses a result from the played season.
+const priorChampionshipPlaces = new Map([
+  ['millwall', 3], ['southampton', 4], ['middlesbrough', 5], ['wrexham', 7], ['derby county', 8],
+  ['norwich city', 9], ['birmingham city', 10], ['swansea city', 11], ['bristol city', 12],
+  ['sheffield united', 13], ['preston north end', 14], ['qpr', 15], ['watford', 16], ['stoke city', 17],
+  ['portsmouth', 18], ['charlton athletic', 19], ['blackburn rovers', 20], ['west brom', 21],
+]);
+const fromLeagueOne = new Set(['bolton wanderers', 'cardiff city', 'lincoln city']);
+const fromPremierLeague = new Set(['burnley', 'west ham', 'wolves']);
+
+export function playedChampionshipStrength(club: string): number {
+  const key = clubKeyOf(club);
+  const place = priorChampionshipPlaces.get(key);
+  if (place !== undefined) return 65 + (12.5 - place) * 0.95;
+  if (fromLeagueOne.has(key)) return 61.2;
+  if (fromPremierLeague.has(key)) return 68.8;
+  return 65;
+}
+
+export function drawPlayedChampionshipScore(home: number, away: number, rng: () => number, neutral = false, span = 1): Score {
+  const edge = (home - away) * LAW.perPoint;
+  const homeRate = Math.max(LAW.min, Math.min(LAW.max, 1.23 + edge + (neutral ? 0 : LAW.home)));
+  const awayRate = Math.max(LAW.min, Math.min(LAW.max, 1.23 - edge + (neutral ? 0 : LAW.away)));
+  const homeGoals = poissonDraw(homeRate * span, rng);
+  const awayGoals = poissonDraw(awayRate * span, rng);
+  // Dixon-Coles low-score correction. The two draw outcomes equally share
+  // the probability moved from 1-0 and 0-1, preserving the marginal rates.
+  if (!neutral && span === 1 && homeGoals + awayGoals === 1 && rng() < 0.09 * (homeGoals === 0 ? homeRate : awayRate)) {
+    const level = Number(rng() < 0.5);
+    return [level, level];
+  }
+  return [homeGoals, awayGoals];
+}
+
 function drawScore(league: PlayedLeague, pair: Pair, rng: () => number, neutral = false, span = 1): Score {
+  if (league.championship === PLAYED_CHAMPIONSHIP_2026) {
+    return drawPlayedChampionshipScore(league.members[pair[0]].strength, league.members[pair[1]].strength, rng, neutral, span);
+  }
   const edge = league.members[pair[0]].strength - league.members[pair[1]].strength;
   const homeBoost = neutral ? 0 : LAW.home;
   const awayBoost = neutral ? 0 : LAW.away;
@@ -668,7 +750,8 @@ function rankLeague(league: PlayedLeague) {
       });
     }
   };
-  const isMaterial = (offset: number, length: number) => format.cutoffs.some(cutoff => offset < cutoff && cutoff < offset + length);
+  const cutoffs = league.championship === PLAYED_CHAMPIONSHIP_2026 ? [1, 2, 3, 4, 5, 6, 7, 8, 21] : format.cutoffs;
+  const isMaterial = (offset: number, length: number) => cutoffs.some(cutoff => offset < cutoff && cutoff < offset + length);
   for (const group of groups) {
     const offset = standings.length;
     const relevant = isMaterial(offset, group.length);
@@ -822,7 +905,7 @@ function replayPreparation(league: PlayedLeague, held: PlayedLeaguePreparationRo
 function validPreparation(league: PlayedLeague, calendar: readonly Pair[]): boolean {
   const chapter = league.preparation;
   if (chapter === undefined) return true;
-  if (!chapter || league.league !== 'Premier League' || chapter.version !== PLAYED_LEAGUE_PREPARATION
+  if (!chapter || !supportsPreparation(league) || chapter.version !== PLAYED_LEAGUE_PREPARATION
     || !isPreparationEligibility(chapter.eligible) || !Array.isArray(chapter.rounds)
     || chapter.rounds.length !== Math.min(PLAYER_PREPARATION_ROUNDS, league.rounds.length)) return false;
   const nextRound = chapter.rounds.length + 1;
@@ -950,7 +1033,7 @@ export function settlePlayedLeagueTiebreak(ledger: PlayedLeague, id: string): Pl
 
 function fixturesOf(league: PlayedLeague) {
   const calendar = calendarOf(league);
-  const dates = league.book ? bookCalendar(league)?.dates : undefined;
+  const dates = league.book || league.championship ? bookCalendar(league)?.dates : undefined;
   const mine = ownSlot(league);
   return Array.from({ length: roundCount(league) }, (_, index) => {
     const round = index + 1;

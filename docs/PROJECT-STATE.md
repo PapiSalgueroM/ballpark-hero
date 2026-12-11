@@ -1,3 +1,9 @@
+### December 11, 2026. Played Championship in Soccer Career
+
+A new eligible 2026/27 Championship career can play 46 matchdays and make choices in its own promotion play-off matches. The season uses 552 verified opponent and venue pairings with simulated dates. Match reports follow the dated registration, with 533 corroborated senior identities across all 24 clubs. The resulting table, bracket, career statistics and promoted clubs remain tied to the saved outcomes. When a player suffers a severe injury, the game finishes the league calendar and archives it before the existing rehab decision. [Championship audit](audits/SOCCER-CAREER-PLAYED-CHAMPIONSHIP-2026-12-11.md)
+
+Three complete regular-season match books reopened and reconciled all 552 reports each. Three Premier League careers matched 128 earlier checkpoints. The 720-season comparison averaged 2.581 goals per match, 26.09% draws and a 68.33-point spread. The separate 384-season holdout found a higher points cutoff around eighth place than three observed seasons. Full play-off match reports and final release checks remain open in [master specification progress](PRODUCT_STATUS.md). No production publish.
+
 ### December 11, 2026. Admin follow-up and master specification
 
 The working branch reviews all 47 submissions in the 14-day window and records an issue-by-issue disposition in [master specification progress](PRODUCT_STATUS.md). Reproduced changes include Soccer Career wages, European scoring and creator recovery, Club Manager career controls and dated debuts, offscreen champions in four US career modes, and arcade answer and setup issues. New local Formula 1 Bingo uses the verified driver wins and titles archive.

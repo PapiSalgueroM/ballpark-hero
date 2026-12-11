@@ -87,6 +87,10 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 
 ### Next dated soccer slice
 
-- [ ] Connect the 24-club Championship field to the existing verified 552 fixture pairings behind its own ruleset. Reconcile the 46 matches per club, opening fixtures and saved match book. Coverage of verified senior squads beyond the Wolves audit is still required for full named-roster parity.
-- [ ] Reuse the existing promotion settlement and give exact ties unique play-off seeds. Add matches for the controlled player's qualifying play-off run and keep the same results in the world table, match book and archive.
-- [ ] Verify a new season, mid-decision reload, promotion into a 38-match Premier season, an older compact save, and replay parity for earlier Premier editions. These are acceptance targets, with no current implementation credited here.
+Track this work in the [played Championship checklist](PLAYED-CHAMPIONSHIP-PLAN.md).
+
+- [x] Corroborate 533 of 572 senior registrations across all 24 clubs for September 8. The audit keeps 39 exclusions visible. Positions are broad unless separately verified. Named players enter the simulated season on that registration date. [Squad audit](audits/CHAMPIONSHIP-SENIOR-SQUADS-2026-12-11.md)
+- [x] Verify all 552 regular-season reports on three saved seasons, including the September roster change and a pre-kickoff preview. Three complete Premier League seasons kept 128 identical checkpoints against the baseline. [Regular-season simulation and limits](audits/SOCCER-CAREER-PLAYED-CHAMPIONSHIP-2026-12-11.md)
+- [ ] Verify promotion using the final score and squad model. An earlier browser run played all 46 rounds and a controlled play-off fixture, reopened the archive and matched the three promoted clubs. A local severe-injury test retained the league calendar and promotion before rehab.
+- [ ] Connect the play-off teams and individual match events to the same fixture book and availability history. The current play-off receipts retain scores and the controlled player's minutes, goals, assists and clean sheets.
+- [ ] Verify entry into a 38-match Premier League season after a Championship play-off promotion. Confirm that older careers stay on the previous fast Championship path and retain the Premier League replay digests.

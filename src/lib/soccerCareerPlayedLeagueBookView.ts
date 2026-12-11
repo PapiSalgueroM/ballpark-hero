@@ -1,10 +1,10 @@
 import { parseIsoDate } from './calDate';
 import { bookClubGoals, bookFits, bookRows, creditAssist, creditGoal, creditOwnGoal, openBook, type BookMan } from './clubManagerLeagueBook';
-import { createRivalAvailability, settleRivalFixture, type RivalPlayerAvailability } from './clubManagerRivalAvailability';
+import { CHAMPIONSHIP_AVAILABILITY_2026, createRivalAvailability, settleRivalFixture, type RivalAvailability, type RivalPlayerAvailability } from './clubManagerRivalAvailability';
 import { keyedRng } from './keyedRng';
 import type { PlayedLeague, PlayedLeagueFixture, PlayedLeagueGoalEvent, PlayedLeagueView } from './soccerCareerPlayedLeague';
 import {
-  bookMan, creditPlayedBookGoal, playedBookSide, readBookPlayer,
+  bookMan, creditPlayedBookGoal, playedBookSide, PLAYED_CHAMPIONSHIP_BOOK_V1, readBookPlayer,
   type PlayedBookAvatar, type PlayedBookFixtureView, type PlayedBookLeaders, type PlayedBookManifest, type PlayedBookPlayer, type PlayedBookSide,
   type PlayedBookUse, type PlayedLeagueBookView,
 } from './soccerCareerPlayedLeagueBook';
@@ -52,10 +52,17 @@ export function readPlayedBookProjection(
   const existing = projections.get(league);
   if (existing) return existing;
   const catalog = new Map<string, PlayedBookPlayer>();
+  const expiredRoles = new Map<string, string>();
   const rosters = new Map(league.members.map(({ club }, index) => {
     const roster = manifest.rosters[index];
     const players = roster.players.map(readBookPlayer);
     const prior = roster.before ? { date: roster.before.date, players: roster.before.players.map(readBookPlayer) } : undefined;
+    if (prior && manifest.version === PLAYED_CHAMPIONSHIP_BOOK_V1) {
+      const retained = new Set(players.map(player => player.id));
+      for (const player of prior.players) {
+        if (player.identity === 'unknown' && !retained.has(player.id)) expiredRoles.set(player.id, prior.date);
+      }
+    }
     for (const player of [...players, ...(prior?.players ?? [])]) catalog.set(player.id, player);
     return [club, { players, prior }];
   }));
@@ -65,8 +72,12 @@ export function readPlayedBookProjection(
   const receipts = new Map<string, PlayedBookFixtureView>();
   const scheduled = new Map(rounds.flatMap(round => round.matches.map((match, index) => [match.id, { match, index }] as const)));
   const scoreGoals = new Map(league.members.map(({ club }) => [club, 0]));
-  const usage = manifest.depth ? new Map<string, PlayedBookUse>() : undefined;
-  let availability = { ...createRivalAvailability(league.year), players: manifest.carry ?? [] };
+  const depth = manifest.version === PLAYED_CHAMPIONSHIP_BOOK_V1 ? PLAYED_CHAMPIONSHIP_BOOK_V1 : manifest.depth;
+  const usage = depth ? new Map<string, PlayedBookUse>() : undefined;
+  let availability: RivalAvailability = {
+    ...createRivalAvailability(league.year), players: manifest.carry ?? [],
+    ...(manifest.version === PLAYED_CHAMPIONSHIP_BOOK_V1 ? { edition: CHAMPIONSHIP_AVAILABILITY_2026 } : {}),
+  };
   let roundsRead = 0;
   let completeMatchCount = 0;
   let unavailable = false;
@@ -96,11 +107,18 @@ export function readPlayedBookProjection(
     const matchSeed = { date, season: league.year, round: match.round - 1, seed: league.edition };
     const played = match.homeGoals !== null && match.awayGoals !== null;
     const ownAvatar = avatarFor(league, match, manifest!);
+    // When the dated register opens, retire only the anonymous roles it replaced.
+    // A preview uses this filtered snapshot without changing stored availability.
+    const active = expiredRoles.size ? availability.players.filter(([id]) => {
+      const expires = expiredRoles.get(id);
+      return expires === undefined || day < expires;
+    }) : availability.players;
+    const matchAvailability = active.length === availability.players.length ? availability : { ...availability, players: active };
     function side(club: string) {
       const roster = rosters.get(club);
       if (!roster) return null;
       const players = roster.prior && day < roster.prior.date ? roster.prior.players : roster.players;
-      return playedBookSide(availability, { ...matchSeed, club }, players, club === league.club ? ownAvatar : undefined, manifest!.depth, usage);
+      return playedBookSide(matchAvailability, { ...matchSeed, club }, players, club === league.club ? ownAvatar : undefined, depth, usage);
     }
     const home = side(match.home);
     const away = side(match.away);
@@ -127,7 +145,7 @@ export function readPlayedBookProjection(
           .map(row => ({ key: row.player.id, minutes: row.offAt - row.onAt })),
       };
     }
-    const reduction = settleRivalFixture(availability, {
+    const reduction = settleRivalFixture(matchAvailability, {
       ...matchSeed, key: match.id, sides: [onField(home), onField(away)],
     });
     if (!reduction.settled) return null;
@@ -198,7 +216,7 @@ export function readPlayedBookProjection(
 
   const projection: BookProjection = {
     view: { schedule: manifest.schedule, fixture, leaders,
-      ...(manifest.depth ? { depth: manifest.depth, avatarPosition: avatar.pos } : {}),
+      ...(depth ? { depth, avatarPosition: avatar.pos } : {}),
     },
     close: () => {
       through(league.rounds.length);

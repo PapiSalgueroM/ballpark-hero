@@ -1,0 +1,276 @@
+/**
+ * Plays Soccer Career’s 2026/27 Championship from the offer through all 46
+ * rounds, the held play-offs, reloads, and the saved season's replay.
+ * Serve the complete build with hostLikeServer, or pass a loopback BASE.
+ * CHAMPIONSHIP_CONTROL=legacy runs the same career without its opt-in marker.
+ * No requests leave the local test server.
+ */
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import lz from 'lz-string';
+import pw from './lib/playwrightLoader.mjs';
+import { answerConsent } from './lib/answerConsent.mjs';
+import { fixtureFlagImages } from './lib/fixtureFlagImages.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const port = Number(process.env.PORT || 4589);
+const base = new URL(process.env.BASE || `http://127.0.0.1:${port}`);
+const control = process.env.CHAMPIONSHIP_CONTROL || '';
+assert(['', 'legacy'].includes(control), 'CHAMPIONSHIP_CONTROL must be legacy or unset');
+assert(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname), 'use a loopback build or Vite server');
+const viewport = { width: Number(process.env.WIDTH || 390), height: Number(process.env.HEIGHT || 844) };
+const optIn = 'played-championship-2026-27-v1';
+const rules = 'championship-promotion-2026-27-v1';
+const club = 'Wolves';
+const year = 2026;
+const rounds = 46;
+const saveKey = 'soccerCareerSave';
+const league = '[data-soccer-played-league]';
+const playoffs = '[data-played-championship-playoff]';
+const finish = '[data-played-league-finish]';
+const read = name => JSON.parse(readFileSync(path.join(root, name), 'utf8'));
+const capture = read('scripts/data/careerLeagueWorldSaves1100.json').saves.find(save => save.id === 'cha');
+const firstYouth = capture?.state.seasons.find(season => season.year === year - 1 && season.type === 'youth');
+assert(firstYouth && capture.state.phase === 'playing', 'the captured career no longer supplies the starting state');
+const career = {
+  ...capture.state, currentClub: club, currentClubCountry: 'England', currentClubTier: 3,
+  currentClubColor: '#FDB913', currentLeague: 'Championship', seasons: [firstYouth], awards: [], events: [],
+  phone: undefined, leagueWorld: undefined, lastUCLResult: undefined, pendingSummary: null,
+  championshipPromotionRules: rules, playedChampionship: control ? undefined : optIn,
+};
+
+const fixtureReceipt = read('scripts/data/clubManagerChampionshipFixtures2026.receipt.json');
+const source = fixtureReceipt.sources[fixtureReceipt.orderSource];
+const named = name => source.nameNormalization[name] ?? name;
+const scheduled = round => source.rows.filter(row => row.round === round).map(row => [named(row.home), named(row.away)]);
+assert.equal(source.rows.length, 552);
+assert.deepEqual(scheduled(1).find(pair => pair.includes(club)), [club, 'Blackburn Rovers']);
+assert.deepEqual(scheduled(46).find(pair => pair.includes(club)), ['Derby County', club]);
+
+let checks = 0;
+function check(label, checkResult) {
+  assert.ok(checkResult, label);
+  checks++;
+  console.log(`ok ${label}`);
+}
+
+function unpack(raw) {
+  assert.ok(raw, 'Career save is missing from localStorage');
+  const value = JSON.parse(raw);
+  if (value.seasons?.format === 'lz-string-utf16-career') return JSON.parse(lz.decompressFromUTF16(value.seasons.data));
+  if (value.seasons?.format === 'lz-string-utf16') value.seasons = JSON.parse(lz.decompressFromUTF16(value.seasons.data));
+  return value;
+}
+const bytes = page => page.evaluate(key => localStorage.getItem(key), saveKey);
+async function commit(page, button) {
+  const previous = await bytes(page);
+  await button.click();
+  await page.waitForFunction(([key, prior]) => localStorage.getItem(key) !== prior, [saveKey, previous]);
+  return unpack(await bytes(page));
+}
+const ofRound = round => `[aria-label="Matchday ${round} fixtures"] [data-played-league-fixture]`;
+
+async function displayedRound(panel, round, played) {
+  await panel.getByRole('button', { name: 'Fixtures', exact: true }).click();
+  const picker = panel.locator('[data-played-league-round]');
+  assert.equal(await picker.locator('option').count(), rounds);
+  await picker.selectOption(String(round));
+  const cells = await panel.locator(ofRound(round)).evaluateAll(rows =>
+    rows.map(row => Array.from(row.querySelectorAll(':scope > :first-child > span'), span => span.textContent.trim())));
+  assert.deepEqual(cells.map(([home, , away]) => [home, away].join('|')).sort(), scheduled(round).map(pair => pair.join('|')).sort());
+  assert.ok(cells.every(([, score]) => played ? /^\d+-\d+$/.test(score) : score === 'v'), `wrong score state at matchday ${round}`);
+  return cells;
+}
+
+function outcome(match) {
+  const [home, away] = totalScore(match);
+  const [homePens, awayPens] = match.penalties ?? [0, 0];
+  assert.ok(home !== away || homePens !== awayPens, 'the play-off final must have a winner');
+  return home > away || (home === away && homePens > awayPens) ? match.home : match.away;
+}
+const totalScore = match => match.regulation.map((goals, side) => goals + (match.extraTime?.[side] ?? 0));
+const fixtureKey = ({ stage, leg, home, score, away }) => JSON.stringify([stage, leg ?? null, home, score, away]);
+
+async function run(page) {
+  const target = new URL('/soccer-career', base).href;
+  await page.goto(target, { waitUntil: 'domcontentloaded' });
+  await answerConsent(page, { wait: 6000 });
+  await page.getByRole('button', { name: 'Career saves', exact: true }).waitFor();
+  const start = page.locator('[data-played-league-start]');
+  if (control) {
+    await page.getByRole('button', { name: 'Next Season', exact: true }).waitFor();
+    check('older Wolves career keeps the ordinary season action', await start.count() === 0
+      && !unpack(await bytes(page)).playedChampionship);
+    return;
+  }
+  await start.waitFor();
+  check('eligible Wolves career offers Play the Championship season', await page.getByRole('heading', { name: 'Play the Championship season', exact: true }).isVisible());
+  let state = await commit(page, start);
+  let held = state.pendingPlayedLeague;
+  const active = page.locator(`${league}:visible`);
+  await active.getByText('Championship · 2026/27', { exact: true }).waitFor();
+  check('opening saves the 24-club division with 46 matchdays', held?.ledger?.league === 'Championship'
+    && held.ledger.year === year && held.ledger.club === club && held.ledger.members.length === 24
+    && held.ledger.rounds.length === 0 && await active.getByText('0 of 46 matchdays played', { exact: true }).isVisible());
+  const firstScheduled = await displayedRound(active, 1, false);
+  const lastScheduled = await displayedRound(active, 46, false);
+  check('both endpoint rounds match the 12 scheduled fixtures and venues in the source receipt',
+    firstScheduled.length === 12 && lastScheduled.length === 12);
+  await active.getByRole('button', { name: 'Matchday', exact: true }).click();
+
+  for (let round = 1; round <= rounds; round++) {
+    const advance = active.locator('[data-played-league-advance]');
+    state = await commit(page, advance);
+    held = state.pendingPlayedLeague;
+    if (held.ledger.pending) {
+      state = await commit(page, active.locator('[data-played-league-simulate]'));
+      held = state.pendingPlayedLeague;
+    }
+    assert.equal(held.ledger.rounds.length, round, `matchday ${round} did not save exactly once`);
+    assert.equal(held.ledger.rounds.at(-1).scores.length, 12, `wrong number of scores on matchday ${round}`);
+    if (round === 1) {
+      const score = await active.locator('[data-played-league-result]').getAttribute('aria-label');
+      const firstBytes = await bytes(page);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await active.getByText('1 of 46 matchdays played', { exact: true }).waitFor();
+      check('reload preserves the first result and the exact active save', await bytes(page) === firstBytes
+        && await active.locator('[data-played-league-result]').getAttribute('aria-label') === score);
+    }
+  }
+
+  const tiebreak = active.locator('[data-played-league-tiebreak]');
+  for (let count = 0; await tiebreak.isVisible(); count++) {
+    assert.ok(count < 24, 'neutral table playoffs never settled');
+    state = await commit(page, tiebreak);
+  }
+  const finalTable = active.locator('[data-played-league-table-club]');
+  await active.getByRole('button', { name: 'Table', exact: true }).click();
+  const rankings = await finalTable.evaluateAll(rows => rows.map(row => [row.dataset.playedLeagueTableClub, row.cells[2].textContent.trim()]));
+  check('final table has 24 named clubs with 46 games each', rankings.length === 24
+    && new Set(rankings.map(([name]) => name)).size === 24 && rankings.every(([, played]) => played === '46'));
+  const shownFirst = await displayedRound(active, 1, true);
+  const shownLast = await displayedRound(active, 46, true);
+  await active.getByRole('button', { name: 'Matchday', exact: true }).click();
+
+  const playoff = active.locator(playoffs);
+  const balanced = playoff.locator('[data-played-championship-choice="balanced"]');
+  const positive = playoff.locator('[data-played-championship-choice="positive"]');
+  await playoff.waitFor();
+  await balanced.waitFor();
+  const preReload = await bytes(page);
+  const beforeText = await playoff.innerText();
+  assert.equal(await active.locator(finish).count(), 0, 'finish is available before a held play-off is resolved');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await balanced.waitFor();
+  check('reload retains the exact held play-off state', await bytes(page) === preReload && await playoff.innerText() === beforeText);
+  let choices = 0;
+  let playedPositive = false;
+  while (await balanced.isVisible()) {
+    assert.ok(choices < 4, 'the play-offs never settled');
+    const attack = !playedPositive && await positive.isVisible();
+    state = await commit(page, attack ? positive : balanced);
+    choices++;
+    playedPositive ||= attack;
+    const actions = state.pendingPlayedLeague?.championshipPlayoff;
+    assert.equal(actions?.length, choices, 'each input must save exactly one play-off decision');
+    assert.equal(actions.at(-1).choice, attack ? 'positive' : 'balanced');
+    if (choices === 1 && await balanced.isVisible()) {
+      const afterChoice = await bytes(page);
+      const progressed = await playoff.innerText();
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await balanced.waitFor();
+      check('reload retains the recorded choice and next play-off fixture',
+        await bytes(page) === afterChoice && await playoff.innerText() === progressed);
+    }
+  }
+  check('player completes a play-off fixture and the live bracket shows all seven results', playedPositive
+    && await playoff.locator('[data-played-championship-fixture]').count() === 7);
+  const liveResults = await playoff.locator('[data-played-championship-fixture]').allTextContents();
+  const savedPlayoff = state.pendingPlayedLeague?.championshipPlayoff;
+  const finalLedger = state.pendingPlayedLeague?.ledger;
+  check('46 played rounds contain all 552 saved fixture results', finalLedger?.rounds.length === rounds
+    && finalLedger.rounds.reduce((total, matchday) => total + matchday.scores.length, 0) === 552);
+  state = await commit(page, active.locator(finish));
+  const row = state.seasons.at(-1);
+  assert.equal(state.seasons.length, career.seasons.length + 1, 'finish appended more than one season');
+  assert.equal(row.year, year);
+  assert.equal(row.club, club);
+  assert.equal(row.leagueFinish, rankings.findIndex(([name]) => name === club) + 1);
+  assert.deepEqual(row.playedLeague, finalLedger);
+  assert.deepEqual(row.playedChampionshipPlayoff, savedPlayoff);
+  assert.equal(state.pendingPlayedLeague, undefined);
+  const receipt = row.leagueWorld?.englishPromotion;
+  assert.equal(receipt?.rules, rules, 'the finish discarded the six-team play-off receipt');
+  assert.deepEqual(receipt.automatic, rankings.slice(0, 2).map(([name]) => name));
+  assert.deepEqual(receipt.seeds, rankings.slice(2, 8).map(([name]) => name));
+  assert.equal(receipt.fixtures.filter(match => match.stage === 'eliminator').length, 2);
+  assert.equal(receipt.fixtures.filter(match => match.stage === 'semi').length, 4);
+  assert.equal(receipt.fixtures.filter(match => match.stage === 'final').length, 1);
+  const winner = outcome(receipt.fixtures.find(match => match.stage === 'final'));
+  assert.deepEqual(row.leagueWorld.movements.map(move => move.club), [...receipt.automatic, winner]);
+  check('settlement archives the same ledger and moves exactly the top two and the play-off winner', true);
+
+  const archivedBytes = await bytes(page);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('[data-open-season-replays]').click();
+  await page.locator('[data-replay-row]').filter({ hasText: '2026/27' }).click();
+  const archive = page.locator('[data-soccer-played-league="archive"]');
+  await archive.waitFor();
+  assert.deepEqual(await displayedRound(archive, 1, true), shownFirst, 'opening results changed in the archive');
+  assert.deepEqual(await displayedRound(archive, 46, true), shownLast, 'closing results changed in the archive');
+  assert.deepEqual(await archive.locator(`${playoffs} [data-played-championship-fixture]`).allTextContents(),
+    liveResults, 'play-off scores and player contributions changed in the matchday archive');
+  await archive.getByRole('button', { name: 'Table', exact: true }).click();
+  const bracket = archive.locator('[data-championship-bracket]');
+  await bracket.locator('summary').click();
+  const matches = await bracket.locator('[data-championship-match]').evaluateAll(rows => rows.map(row => {
+    const score = row.querySelector('[data-championship-score]');
+    return {
+      stage: row.dataset.championshipMatch, leg: row.dataset.championshipLeg ? Number(row.dataset.championshipLeg) : undefined,
+      home: score.previousElementSibling.textContent.trim(), score: score.textContent.trim(),
+      away: score.nextElementSibling.textContent.trim(),
+    };
+  }));
+  assert.deepEqual(matches.map(fixtureKey).sort(),
+    receipt.fixtures.map(match => fixtureKey({ ...match, score: totalScore(match).join('-') })).sort());
+  check('archive and reload preserve the opening and closing scores, seven play-off results, and save bytes',
+    await bracket.locator('[data-championship-winner]').innerText() === `${winner} promoted` && await bytes(page) === archivedBytes);
+}
+
+let server;
+let browser;
+try {
+  if (!process.env.BASE) {
+    server = spawn(process.execPath, [path.join(root, 'scripts/lib/hostLikeServer.mjs'), path.join(root, 'dist'), String(port)], { stdio: 'ignore' });
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  browser = await pw.chromium.launch({ args: ['--no-sandbox', '--no-proxy-server'] });
+  const context = await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  await context.route('**/*', route => new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort());
+  await fixtureFlagImages(context);
+  await context.addInitScript(({ seed, saveKey, save }) => {
+    if (!sessionStorage.getItem('played-championship-browser')) {
+      sessionStorage.setItem('played-championship-browser', '1');
+      localStorage.setItem(saveKey, save);
+    }
+    // Reproducible simulated scores and availability, without touching stored results.
+    let random = seed;
+    Math.random = () => ((random = (Math.imul(1664525, random) + 1013904223) >>> 0) / 0x100000000);
+  }, { seed: 1763, saveKey, save: JSON.stringify(career) });
+  const page = await context.newPage();
+  page.setDefaultTimeout(18000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await run(page);
+  assert.deepEqual(errors, []);
+  console.log(`PASS playSoccerCareerChampionship ${viewport.width}x${viewport.height}: ${checks} checks${control ? ' (legacy control)' : ''}`);
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
+} finally {
+  await browser?.close();
+  server?.kill();
+}

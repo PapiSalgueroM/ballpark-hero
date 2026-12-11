@@ -34,7 +34,7 @@ import {
   canOfferShieldKick, canRecoverPendingShieldKick, readPendingShieldKick, resolvePendingShieldKick,
   canOfferContinentalFinal, canRecoverPendingContinentalFinal, readPendingContinentalFinal,
   resolvePendingContinentalFinal, readContinentalFinalKick,
-  advanceCareerPlayedLeague, canOfferPlayedLeague, readPendingPlayedLeague, type PlayedCareerAction,
+  advanceCareerPlayedLeague, canOfferPlayedLeague, playedLeagueOffer, readPendingPlayedLeague, type PlayedCareerAction,
   setCupFirstRotation,
   dismissSummary, stayAtClub, signExtension, clubWageReview, acceptClubWageReview, requestTransferDecision, applyEventChoice,
   dismissDebut, dismissWorldCup, retireFromInternational, dismissRivalryEvent,
@@ -81,7 +81,7 @@ import { ContinentalFinalCard, ContinentalFinalOffer, ContinentalFinalReview } f
 import { PlayedLeagueOffer, PlayedLeagueSeason, PlayedLeagueUnavailable } from '@/components/soccer-career/PlayedLeagueSeason';
 import { PLAYED_LEAGUE_PREPARATION } from '@/lib/soccerCareerMatchPreparation';
 import { isPlayedPremierDepth, PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V2 } from '@/lib/soccerCareerPlayedLeagueBook';
-import { PLAYED_PREMIER_SCORING_2026_V2 } from '@/lib/soccerCareerPlayedLeague';
+import { PLAYED_CHAMPIONSHIP_2026, PLAYED_PREMIER_SCORING_2026_V2 } from '@/lib/soccerCareerPlayedLeague';
 import { CHAMPIONSHIP_PROMOTION_2026 } from '@/lib/soccerCareerChampionshipPromotion';
 import { PREMIER_STRENGTH_V1 } from '@/lib/soccerCareerPremierStrength';
 import type { ContinentalFinalDirection } from '@/lib/soccerCareerContinentalShootout';
@@ -810,6 +810,7 @@ export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
     career.playedLeagueDepth = PLAYED_PREMIER_DEPTH_V2;
     career.playedLeagueScoring = PLAYED_PREMIER_SCORING_2026_V2;
     career.championshipPromotionRules = CHAMPIONSHIP_PROMOTION_2026;
+    career.playedChampionship = PLAYED_CHAMPIONSHIP_2026;
     career.playedPremierStrength = PREMIER_STRENGTH_V1;
   }
   if (startYear < 2009) career.historicalArrivals = { version: 2, players: [] };
@@ -1776,6 +1777,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               onResolve={(id, choice) => handlePlayedLeagueAction({ kind: 'goal', id, choice })}
               onDefend={(id, choice) => handlePlayedLeagueAction({ kind: 'defense', id, choice })}
               onTiebreak={id => handlePlayedLeagueAction({ kind: 'tiebreak', id })}
+              onChampionshipPlayoff={(id, choice) => handlePlayedLeagueAction({ kind: 'championship-playoff', id, choice })}
               onFinish={() => handlePlayedLeagueAction({ kind: 'finish' })} /> : <PlayedLeagueUnavailable />
           ) : (
             <GameScreen
@@ -3573,8 +3575,8 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
      pressed, so the overlay opens on exactly the row that press added;
      watchRow is a season opened from the summary card. Page state only. */
   const [centreFor, setCentreFor] = useState<number | null>(null);
-  const playedLeagueAvailable = canOfferPlayedLeague(career, clubs);
-  const playedLeaguePreferred = playedLeagueAvailable && career.preferPlayedLeague === true;
+  const leagueOffer = playedLeagueOffer(career, clubs);
+  const playedLeaguePreferred = leagueOffer !== null && career.preferPlayedLeague === true;
   const [watchRow, setWatchRow] = useState<SeasonRecord | null>(null);
   /* Round 1046: the list of seasons he can watch again, opened from Latest Events */
   const [replaysOpen, setReplaysOpen] = useState(false);
@@ -3751,13 +3753,13 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
       {/* Main panels */}
       {canOfferShieldKick(career) && <ShieldKickOffer onStart={onPlayShieldKick} />}
       {canOfferContinentalFinal(career) && <ContinentalFinalOffer onStart={onPlayContinentalFinal} />}
-      {playedLeagueAvailable && !playedLeaguePreferred && <PlayedLeagueOffer league="Premier League" roundCount={38}
-        disabled={playedLeagueDisabled} showBook={career.playedLeagueBook === PLAYED_PREMIER_BOOK_V1}
-        showDepth={isPlayedPremierDepth(career.playedLeagueDepth)}
+      {leagueOffer && (!playedLeaguePreferred || leagueOffer.league === 'Championship') && <PlayedLeagueOffer league={leagueOffer.league} roundCount={leagueOffer.roundCount}
+        disabled={playedLeagueDisabled} showBook={leagueOffer.league === 'Championship' || career.playedLeagueBook === PLAYED_PREMIER_BOOK_V1}
+        showDepth={leagueOffer.league === 'Premier League' && isPlayedPremierDepth(career.playedLeagueDepth)}
         showPromotion={career.championshipPromotionRules === CHAMPIONSHIP_PROMOTION_2026}
-        showClubEstimates={career.playedPremierStrength === PREMIER_STRENGTH_V1}
+        showClubEstimates={leagueOffer.league === 'Premier League' && career.playedPremierStrength === PREMIER_STRENGTH_V1}
         showPreparation={career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION && !career.playedLeagueCareer}
-        onStart={onPlayPlayedLeague} />}
+        onStart={playedLeaguePreferred ? undefined : onPlayPlayedLeague} />}
       {(career.phase === "playing" || (career.phase !== "retirement_suggestion" && readSoccerFarewell(career))) && <FarewellSeasonCard career={career} onAnnounce={onAnnounceFarewell} />}
       <div data-career-panels="" className="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-3">
         {/* LEFT, Timeline. md:self-start (Release AM): the card ends where its

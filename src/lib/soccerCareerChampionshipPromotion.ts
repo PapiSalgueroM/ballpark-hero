@@ -1,4 +1,4 @@
-import { drawNextPlayoffRound, openChampionshipPlayoffs, recordPromotionResult, type ChampionshipPlayoffs, type PromotionTie } from './clubManagerChampionshipPlayoffs';
+import { drawNextPlayoffRound, openChampionshipPlayoffs, promotionWinner, recordPromotionResult, type ChampionshipPlayoffs, type PromotionTie } from './clubManagerChampionshipPlayoffs';
 import { keyedRng } from './keyedRng';
 import { goalLambda, LAW, poissonDraw } from './leagueScoreLaw';
 import { clubKeyOf } from '../data/clubRivalries';
@@ -110,27 +110,134 @@ function shootout(rng: () => number): Score {
 }
 
 /** Season rank is a small strength prior. Goals are game estimates on the league's scoring law. */
-export function simulateChampionshipPromotion(order: string[], playerName: string, season: number): ChampionshipPromotionReceipt | null {
-  if (season < 2026 || !Number.isInteger(season) || !validClubs(order, 24)) return null;
-  const seeds = order.slice(2, 8);
-  const fixtures: ChampionshipPlayoffMatch[] = [];
-  playBracket(season, seeds, (fixture, carriedMargin) => {
+function drawPromotionMatch(fixture: Fixture, carriedMargin: number, seeds: string[], key: string, homeLoad = 1, awayLoad = 1): ChampionshipPlayoffMatch {
     const { stage, home, away, leg } = fixture;
-    const rng = keyedRng(`${playerName}|${season}|${CHAMPIONSHIP_PROMOTION_2026}|${stage}|${leg ?? 0}|${home}|${away}`);
+    const rng = keyedRng(`${key}|${stage}|${leg ?? 0}|${home}|${away}`);
     const rankEdge = (seeds.indexOf(away) - seeds.indexOf(home)) * 0.8;
     const chase = -Math.sign(carriedMargin) * 0.15;
     const neutral = stage === 'final';
     const scale = neutral ? 0.55 : leg === 1 ? 0.60 : leg === 2 ? 0.90 : 0.88;
-    const homeRate = goalLambda(rankEdge, (neutral ? 0 : LAW.home) + chase) * scale;
-    const awayRate = goalLambda(-rankEdge, (neutral ? 0 : LAW.away) - chase) * scale;
+    const homeRate = goalLambda(rankEdge, (neutral ? 0 : LAW.home) + chase) * scale * homeLoad;
+    const awayRate = goalLambda(-rankEdge, (neutral ? 0 : LAW.away) - chase) * scale * awayLoad;
     const regulation: Score = [poissonDraw(homeRate, rng), poissonDraw(awayRate, rng)];
     const match: ChampionshipPlayoffMatch = { ...fixture, regulation };
     if (leg !== 1 && carriedMargin + margin(regulation) === 0) {
       match.extraTime = [poissonDraw(homeRate / 3, rng), poissonDraw(awayRate / 3, rng)];
       if (margin(match.extraTime) === 0) match.penalties = shootout(rng);
     }
+    return match;
+}
+
+export function simulateChampionshipPromotion(order: string[], playerName: string, season: number): ChampionshipPromotionReceipt | null {
+  if (season < 2026 || !Number.isInteger(season) || !validClubs(order, 24)) return null;
+  const seeds = order.slice(2, 8);
+  const fixtures: ChampionshipPlayoffMatch[] = [];
+  playBracket(season, seeds, (fixture, carriedMargin) => {
+    const match = drawPromotionMatch(fixture, carriedMargin, seeds, `${playerName}|${season}|${CHAMPIONSHIP_PROMOTION_2026}`);
     fixtures.push(match);
     return match;
   });
   return { rules: CHAMPIONSHIP_PROMOTION_2026, season, automatic: order.slice(0, 2), seeds, fixtures };
+}
+
+export type PlayedChampionshipChoice = 'positive' | 'balanced';
+export interface PlayedChampionshipDecision { id: string; choice: PlayedChampionshipChoice }
+
+interface PlayedChampionshipInput {
+  order: string[];
+  year: number;
+  seed: number;
+  club: string;
+  position: string;
+  recentAppearances: readonly ({ onAt: number; offAt: number } | null)[];
+  goalShare: number;
+  assistShare: number;
+}
+
+type PlayoffPlayerLine = { minutes: number; goals: number; assists: number; cleanSheet: boolean };
+export interface PlayedChampionshipFixture extends ChampionshipPlayoffMatch { player?: PlayoffPlayerLine }
+export interface PlayedChampionshipView {
+  fixtures: PlayedChampionshipFixture[];
+  nextOwn: (Fixture & { id: string; minutes: number }) | null;
+  playerTotals: { apps: number; goals: number; assists: number; cleanSheets: number };
+  receipt: ChampionshipPromotionReceipt | null;
+  winner: string | null;
+}
+
+/** Only the player's own fixture consumes a decision. Opponent scores and player credit
+ *  use distinct keyed streams, so showing or reopening the bracket moves nothing. */
+export function playedChampionshipPromotion(input: PlayedChampionshipInput, decisions: unknown): PlayedChampionshipView | null {
+  const { order, year, seed, club, position, recentAppearances, goalShare, assistShare } = input;
+  if (year < 2026 || !Number.isInteger(year) || !validClubs(order, 24) || !order.includes(club)
+    || !Array.isArray(decisions) || decisions.length > 4 || !recentAppearances.length) return null;
+  const seeds = order.slice(2, 8);
+  const fixtures: PlayedChampionshipFixture[] = [];
+  const records: ChampionshipPlayoffMatch[] = [];
+  const key = `${seed}|${year}|played-championship-promotion-1`;
+  const back = ['GK', 'CB', 'LB', 'RB'].includes(position);
+  const playerTotals = { apps: 0, goals: 0, assists: 0, cleanSheets: 0 };
+  let nextOwn: PlayedChampionshipView['nextOwn'] = null;
+  let used = 0;
+  const playoffs = playBracket(year, seeds, (fixture, margin) => {
+    const { home, away, stage, leg } = fixture;
+    const ownSide = home === club ? 0 : away === club ? 1 : null;
+    const id = `${key}|${stage}|${leg ?? 0}|${home}|${away}`;
+    const appearance = ownSide === null ? null : recentAppearances[Math.floor(keyedRng(id + '|selection')() * recentAppearances.length)];
+    const minutes = appearance ? appearance.offAt - appearance.onAt : 0;
+    let ownLoad = 1;
+    let otherLoad = 1;
+    if (ownSide !== null) {
+      // Recent participation determines the mix of starts, subs and games missed.
+      if (used === decisions.length) {
+        nextOwn = { ...fixture, id, minutes };
+        return undefined;
+      }
+      const move = decisions[used++] as PlayedChampionshipDecision | undefined;
+      if (!move || move.id !== id || (move.choice !== 'positive' && move.choice !== 'balanced')) return undefined;
+      if (move.choice === 'positive') {
+        if (minutes === 0) return undefined;
+        ownLoad += (minutes / 90) * (back ? 0.12 : 0.24);
+        otherLoad += (minutes / 90) * (back ? 0.24 : 0.12);
+      }
+    }
+    const match = drawPromotionMatch(fixture, margin, seeds, key,
+      ownSide === 0 ? ownLoad : otherLoad, ownSide === 1 ? ownLoad : otherLoad);
+    records.push(match);
+    if (ownSide === null) {
+      fixtures.push(match);
+      return match;
+    }
+    const extraMinutes = match.extraTime && appearance?.offAt === 91 ? 30 : 0;
+    const end = appearance ? appearance.offAt + extraMinutes : 0;
+    const minutesPlayed = minutes + extraMinutes;
+    const player = { minutes: minutesPlayed, goals: 0, assists: 0, cleanSheet: back && minutesPlayed >= 60 };
+    const goalTimes = keyedRng(id + '|goal-times');
+    const credit = keyedRng(id + '|credits');
+    const recordGoals = (score: Score, start: number, duration: number) => {
+      for (const side of [0, 1]) {
+        for (let index = 0; index < score[side]; index++) {
+          const minute = start + Math.floor(goalTimes() * duration);
+          if (!appearance || minute < appearance.onAt || minute >= end) continue;
+          if (side !== ownSide) {
+            player.cleanSheet = false;
+            continue;
+          }
+          const draw = credit();
+          if (draw < goalShare) player.goals++;
+          else if (draw < goalShare + assistShare) player.assists++;
+        }
+      }
+    };
+    recordGoals(match.regulation, 1, 90);
+    if (match.extraTime) recordGoals(match.extraTime, 91, 30);
+    playerTotals.apps += Number(minutes > 0);
+    playerTotals.goals += player.goals;
+    playerTotals.assists += player.assists;
+    playerTotals.cleanSheets += Number(player.cleanSheet);
+    fixtures.push({ ...match, player });
+    return match;
+  });
+  if (used !== decisions.length || (!playoffs && !nextOwn)) return null;
+  const receipt = playoffs ? { rules: CHAMPIONSHIP_PROMOTION_2026, season: year, automatic: order.slice(0, 2), seeds, fixtures: records } : null;
+  return { fixtures, nextOwn, playerTotals, receipt, winner: promotionWinner(playoffs ?? undefined) ?? null };
 }
