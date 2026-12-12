@@ -1,3 +1,7 @@
+### December 12, 2026. Played match events and 2025 club group fixtures
+
+The played Soccer Career league stores the player's club's real simulated result as a versioned event under the same save lock. The Championship browser runs reconciled and reopened all 46 events on phone and desktop. The 2025 Club World Cup uses the published order and nominal sides for all 48 group matches in both soccer modes. The Club Manager Cups card reopened both the new order and a previously recorded order. [Match event verification](audits/SOCCER-PLAYED-MATCH-EVENTS-2026-12-12.md) · [Group schedule verification](audits/SOCCER-2025-CLUB-WORLD-CUP-FIXTURES-2026-12-11.md)
+
 ### December 11, 2026. NBA Shared Season rollover
 
 The linked athlete and club can move past the finals into another 82-game season. The original schedule, complete scores, standings, playoffs and club box scores stay in the shared archive. Tests completed two seasons and opened a third. Both browser roles retained 1,319 first-season results at 320 and 1366 pixels, rejected stale or refused rollover attempts and preserved their classic saves. [Rollover verification](audits/NBA-SHARED-ROLLOVER-2026-12-11.md)

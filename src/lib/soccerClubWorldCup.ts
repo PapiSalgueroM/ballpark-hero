@@ -18,6 +18,24 @@ export const CLUB_WORLD_CUP_2025_GROUPS = {
 } as const;
 
 type Group = keyof typeof CLUB_WORLD_CUP_2025_GROUPS;
+type GroupSlot = 0 | 1 | 2 | 3;
+
+// Match numbers 1 to 48, recorded as [group, home slot, away slot] in the draw above.
+const CLUB_WORLD_CUP_2025_GROUP_FIXTURES: readonly (readonly [Group, GroupSlot, GroupSlot])[] = [
+  ['A', 2, 3], ['C', 0, 1], ['B', 0, 1], ['A', 0, 1],
+  ['B', 2, 3], ['D', 2, 3], ['C', 2, 3], ['D', 0, 1],
+  ['F', 0, 1], ['E', 0, 1], ['F', 2, 3], ['E', 2, 3],
+  ['G', 0, 1], ['H', 0, 1], ['H', 2, 3], ['G', 2, 3],
+  ['A', 0, 2], ['A', 3, 1], ['B', 3, 1], ['B', 0, 2],
+  ['C', 3, 1], ['D', 0, 2], ['D', 3, 1], ['C', 0, 2],
+  ['F', 3, 1], ['E', 3, 1], ['F', 0, 2], ['E', 0, 2],
+  ['G', 3, 1], ['H', 0, 2], ['H', 3, 1], ['G', 0, 2],
+  ['B', 3, 0], ['B', 1, 2], ['A', 3, 0], ['A', 1, 2],
+  ['C', 1, 2], ['C', 3, 0], ['D', 3, 0], ['D', 1, 2],
+  ['F', 1, 2], ['F', 3, 0], ['E', 3, 0], ['E', 1, 2],
+  ['G', 3, 0], ['G', 1, 2], ['H', 1, 2], ['H', 3, 0],
+];
+
 type Stage = 'Group' | 'Round of 16' | 'Quarterfinal' | 'Semifinal' | 'Final';
 type Score = { homeGoals: number; awayGoals: number };
 type GroupRow = { club: string; played: number; points: number; gf: number; ga: number };
@@ -110,10 +128,21 @@ export function simulateClubWorldCup2025(seed: string, tierOf: (club: string) =>
     matches.push(match);
     return match;
   };
+  for (const [group, home, away] of CLUB_WORLD_CUP_2025_GROUP_FIXTURES) {
+    const clubs = CLUB_WORLD_CUP_2025_GROUPS[group];
+    if (home < away) {
+      play(clubs[home], clubs[away], 'Group', group);
+    } else {
+      // Simulate in the original draw order to retain each club's seeded score.
+      const match = play(clubs[away], clubs[home], 'Group', group);
+      [match.home, match.away] = [match.away, match.home];
+      [match.homeGoals, match.awayGoals] = [match.awayGoals, match.homeGoals];
+    }
+  }
   const tables = {} as Record<Group, GroupRow[]>;
   for (const group of Object.keys(CLUB_WORLD_CUP_2025_GROUPS) as Group[]) {
-    const clubs: readonly string[] = CLUB_WORLD_CUP_2025_GROUPS[group];
-    const fixtures = clubs.flatMap((home, i) => clubs.slice(i + 1).map(away => play(home, away, 'Group', group)));
+    const clubs = CLUB_WORLD_CUP_2025_GROUPS[group];
+    const fixtures = matches.filter(match => match.group === group);
     tables[group] = rankGroup(clubs, fixtures, `club-world-cup|2025|${seed}|${group}|lots`);
   }
   const draw: [Group, Group][] = [['A', 'B'], ['C', 'D'], ['B', 'A'], ['D', 'C'], ['E', 'F'], ['G', 'H'], ['H', 'G'], ['F', 'E']];

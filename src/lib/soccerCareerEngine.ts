@@ -1,6 +1,7 @@
 // Soccer Career Simulation Engine v2, Youth Academy + Pro System
 
 import { recordSoccerHistoricalArrivals, type SoccerHistoricalArrivals } from './soccerHistoricalArrivals';
+import type { SimulationMatchHistory } from './simulationMatchArchive';
 import { K_LEAGUE_2026, kLeagueMember } from '@/data/kLeague2026';
 import { rollCareerChance, type CareerChanceWheelReceipt } from '@/lib/careerChanceWheel';
 import { CAPTAIN_MIN_AGE, CAPTAIN_MIN_RATING } from '@/lib/captaincy';
@@ -998,6 +999,7 @@ export interface CareerState {
   playedPremierStrength?: typeof PREMIER_STRENGTH_V1;
   playedLeagueCareer?: true;
   pendingPlayedLeague?: PendingCareerPlayedLeague;
+  playedMatchArchive?: SimulationMatchHistory;
   playedLeagueAfterRetirement?: true;
   germanSupercupQualification?: GermanSupercupQualification;
   /** Round 1180: one optional personal target for the next club season. */

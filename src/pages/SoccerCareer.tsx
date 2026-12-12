@@ -34,7 +34,7 @@ import {
   canOfferShieldKick, canRecoverPendingShieldKick, readPendingShieldKick, resolvePendingShieldKick,
   canOfferContinentalFinal, canRecoverPendingContinentalFinal, readPendingContinentalFinal,
   resolvePendingContinentalFinal, readContinentalFinalKick,
-  advanceCareerPlayedLeague, canOfferPlayedLeague, playedLeagueOffer, readPendingPlayedLeague, type PlayedCareerAction,
+  canOfferPlayedLeague, playedLeagueOffer, readPendingPlayedLeague, type PlayedCareerAction,
   setCupFirstRotation,
   dismissSummary, stayAtClub, signExtension, clubWageReview, acceptClubWageReview, requestTransferDecision, applyEventChoice,
   dismissDebut, dismissWorldCup, retireFromInternational, dismissRivalryEvent,
@@ -156,6 +156,7 @@ import { browserStorage, SET_ASIDE_SLOT_KEY } from '@/lib/brokenSaveRecovery';
 import { keepSoccerCareerBeforeImage } from '@/lib/soccerCareerMigration';
 import { readSoccerCareerSavedAt, recordSoccerCareerSavedAt } from '@/lib/soccerCareerSaveReceipt';
 import { keepSoccerCareerCheckpoint } from '@/lib/soccerCareerCheckpoint';
+import { advancePlayedLeagueWithArchive } from '@/lib/soccerCareerPlayedLeagueEvents';
 import { holdPendingSave } from '@/lib/safeStorage';
 import { useSaveFenceWatch } from '@/hooks/useSaveFenceWatch';
 import { useArrivalTop } from '@/hooks/useArrivalTop';
@@ -1259,7 +1260,10 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     const saved = acknowledgedCareer.current;
     if (!saved || saved.career !== career) return;
     if (!sourceIsCurrent(saved)) { setRawMoved(true); return; }
-    const next = advanceCareerPlayedLeague(career, clubs, action);
+    const ledger = career.pendingPlayedLeague?.ledger;
+    if (!ledger) return;
+    const next = advancePlayedLeagueWithArchive(career, clubs, { edition: ledger.edition, afterRound: ledger.rounds.length, action },
+      () => Array.from(crypto.getRandomValues(new Uint32Array(4)), word => word.toString(16).padStart(8, '0')).join(''));
     if (next === career) return;
     matchDecisionPress.current = career;
     if (action.kind === 'finish') mainRef.current?.focus({ preventScroll: true });

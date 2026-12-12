@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CLUB_WORLD_CUP_2025_GROUPS, clubWorldCup2025Campaign, clubWorldCupAnnualStats, clubWorldCupSeasonStats, simulateClubWorldCup2025 } from './soccerClubWorldCup';
+import { CLUB_WORLD_CUP_2025_GROUPS, clubWorldCup2025Campaign, clubWorldCupAnnualStats, clubWorldCupSeasonStats, readClubWorldCup, simulateClubWorldCup2025 } from './soccerClubWorldCup';
 
 describe('Soccer Career 2025 Club World Cup', () => {
   it('holds the verified 32 clubs and completes the correct 63-match bracket', () => {
@@ -31,6 +31,44 @@ describe('Soccer Career 2025 Club World Cup', () => {
       expect(Boolean(match.extraTime)).toBe(match.homeGoals === match.awayGoals);
       expect(Boolean(match.penalties)).toBe(match.homeGoals + (match.extraTime?.homeGoals ?? 0) === match.awayGoals + (match.extraTime?.awayGoals ?? 0));
     }
+  });
+
+  it('uses the published 48 group fixtures in match-number order and keeps seeded goals with their clubs', () => {
+    const { tables, matches, champion } = simulateClubWorldCup2025('career cup', () => 3);
+    const fixtures = matches.filter(match => match.stage === 'Group');
+    expect(fixtures.map(({ group, home, away }) => `${group}: ${home} v ${away}`)).toEqual([
+      'A: Al Ahly v Inter Miami', 'C: Bayern Munich v Auckland City', 'B: PSG v Atletico Madrid', 'A: Palmeiras v Porto',
+      'B: Botafogo v Seattle Sounders', 'D: Chelsea v LAFC', 'C: Boca Juniors v Benfica', 'D: Flamengo v Esperance',
+      'F: Fluminense v Dortmund', 'E: River Plate v Urawa Red Diamonds', 'F: Ulsan HD v Mamelodi Sundowns', 'E: Monterrey v Inter Milan',
+      'G: Man City v Wydad Casablanca', 'H: Real Madrid v Al Hilal', 'H: Pachuca v Red Bull Salzburg', 'G: Al Ain v Juventus',
+      'A: Palmeiras v Al Ahly', 'A: Inter Miami v Porto', 'B: Seattle Sounders v Atletico Madrid', 'B: PSG v Botafogo',
+      'C: Benfica v Auckland City', 'D: Flamengo v Chelsea', 'D: LAFC v Esperance', 'C: Bayern Munich v Boca Juniors',
+      'F: Mamelodi Sundowns v Dortmund', 'E: Inter Milan v Urawa Red Diamonds', 'F: Fluminense v Ulsan HD', 'E: River Plate v Monterrey',
+      'G: Juventus v Wydad Casablanca', 'H: Real Madrid v Pachuca', 'H: Red Bull Salzburg v Al Hilal', 'G: Man City v Al Ain',
+      'B: Seattle Sounders v PSG', 'B: Atletico Madrid v Botafogo', 'A: Inter Miami v Palmeiras', 'A: Porto v Al Ahly',
+      'C: Auckland City v Boca Juniors', 'C: Benfica v Bayern Munich', 'D: LAFC v Flamengo', 'D: Esperance v Chelsea',
+      'F: Dortmund v Ulsan HD', 'F: Mamelodi Sundowns v Fluminense', 'E: Inter Milan v River Plate', 'E: Urawa Red Diamonds v Monterrey',
+      'G: Juventus v Man City', 'G: Wydad Casablanca v Al Ain', 'H: Al Hilal v Pachuca', 'H: Red Bull Salzburg v Real Madrid',
+    ]);
+    // Baseline for this seed before the fixtures were corrected.
+    expect(fixtures[34]).toMatchObject({ home: 'Inter Miami', homeGoals: 2, away: 'Palmeiras', awayGoals: 1 });
+    expect(fixtures[22]).toMatchObject({ home: 'LAFC', homeGoals: 1, away: 'Esperance', awayGoals: 2 });
+    expect(tables.A.map(row => [row.club, row.points, row.gf, row.ga])).toEqual([
+      ['Porto', 5, 5, 3], ['Inter Miami', 4, 3, 3], ['Palmeiras', 4, 5, 5], ['Al Ahly', 3, 4, 6],
+    ]);
+    expect(champion).toBe('Dortmund');
+  });
+
+  it('retains the original scores and match order in a previously recorded Soccer Career campaign', () => {
+    const current = clubWorldCup2025Campaign('Inter Miami', 'career cup', () => 3, null, 0)!;
+    const archived = { ...current, matches: [
+      { stage: 'Group', group: 'A', home: 'Palmeiras', away: 'Inter Miami', homeGoals: 1, awayGoals: 2 },
+      { stage: 'Group', group: 'A', home: 'Porto', away: 'Inter Miami', homeGoals: 0, awayGoals: 0 },
+      { stage: 'Group', group: 'A', home: 'Al Ahly', away: 'Inter Miami', homeGoals: 2, awayGoals: 1 },
+      ...current.matches.filter(match => match.stage !== 'Group'),
+    ] } satisfies typeof current;
+    const loaded = JSON.parse(JSON.stringify({ year: 2024, club: 'Inter Miami', clubWorldCup: archived }));
+    expect(readClubWorldCup(loaded)).toEqual(archived);
   });
 
   it('keeps the same neutral results independently of player availability and credits goals once', () => {

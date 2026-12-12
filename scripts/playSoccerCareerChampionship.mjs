@@ -3,6 +3,7 @@
  * rounds, the held play-offs, reloads, and the saved season's replay.
  * Serve the complete build with hostLikeServer, or pass a loopback BASE.
  * CHAMPIONSHIP_CONTROL=legacy runs the same career without its opt-in marker.
+ * CHAMPIONSHIP_CONTROL=missing-event deletes the first committed event and must fail its check.
  * No requests leave the local test server.
  */
 import assert from 'node:assert/strict';
@@ -19,7 +20,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const port = Number(process.env.PORT || 4589);
 const base = new URL(process.env.BASE || `http://127.0.0.1:${port}`);
 const control = process.env.CHAMPIONSHIP_CONTROL || '';
-assert(['', 'legacy'].includes(control), 'CHAMPIONSHIP_CONTROL must be legacy or unset');
+assert(['', 'legacy', 'missing-event'].includes(control), 'CHAMPIONSHIP_CONTROL must be legacy, missing-event or unset');
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname), 'use a loopback build or Vite server');
 const viewport = { width: Number(process.env.WIDTH || 390), height: Number(process.env.HEIGHT || 844) };
 const optIn = 'played-championship-2026-27-v1';
@@ -39,7 +40,7 @@ const career = {
   ...capture.state, currentClub: club, currentClubCountry: 'England', currentClubTier: 3,
   currentClubColor: '#FDB913', currentLeague: 'Championship', seasons: [firstYouth], awards: [], events: [],
   phone: undefined, leagueWorld: undefined, lastUCLResult: undefined, pendingSummary: null,
-  championshipPromotionRules: rules, playedChampionship: control ? undefined : optIn,
+  championshipPromotionRules: rules, playedChampionship: control === 'legacy' ? undefined : optIn,
 };
 
 const fixtureReceipt = read('scripts/data/clubManagerChampionshipFixtures2026.receipt.json');
@@ -51,6 +52,8 @@ assert.deepEqual(scheduled(1).find(pair => pair.includes(club)), [club, 'Blackbu
 assert.deepEqual(scheduled(46).find(pair => pair.includes(club)), ['Derby County', club]);
 
 let checks = 0;
+let droppedEventId;
+const missingEvent = round => `missing persisted match event for matchday ${round}`;
 function check(label, checkResult) {
   assert.ok(checkResult, label);
   checks++;
@@ -94,16 +97,45 @@ function outcome(match) {
 const totalScore = match => match.regulation.map((goals, side) => goals + (match.extraTime?.[side] ?? 0));
 const fixtureKey = ({ stage, leg, home, score, away }) => JSON.stringify([stage, leg ?? null, home, score, away]);
 
+function checkMatchEvents(state, expected, worldId) {
+  const archive = state.playedMatchArchive;
+  assert.equal(archive?.worldId, worldId, 'played match worlds changed between saves');
+  for (const { fixture, edition, command } of expected) {
+    const scope = `${worldId}:championship:${year}:${edition}`;
+    const id = `${scope}:match:${fixture.id}`;
+    const event = archive.events.find(row => row.id === id);
+    assert.ok(event, missingEvent(fixture.round));
+    assert.deepEqual(event, {
+      kind: 'MatchCompleted', version: 1, id, worldId,
+      actor: { kind: 'athlete', id: `${worldId}:athlete` }, subject: { kind: 'match', id: fixture.id },
+      timestamp: { season: year, round: fixture.round, date: fixture.date },
+      source: { adapter: 'soccer-career-played-league', edition, commandId: `${scope}:${command.id}`, action: command.action },
+      references: { homeClub: fixture.home.toLowerCase(), awayClub: fixture.away.toLowerCase() },
+      payload: { ...fixture, kind: 'MatchCompleted', version: 1, edition: { sport: 'soccer', competition: 'championship', startYear: year, worldId } },
+    }, `matchday ${fixture.round} event differs from the simulated fixture`);
+  }
+  assert.equal(archive.events.length, expected.length, 'only one event per settled club fixture belongs in the archive');
+}
+
 async function run(page) {
   const target = new URL('/soccer-career', base).href;
   await page.goto(target, { waitUntil: 'domcontentloaded' });
   await answerConsent(page, { wait: 6000 });
   await page.getByRole('button', { name: 'Career saves', exact: true }).waitFor();
+  await page.locator('[data-soccer-admitted]').waitFor({ state: 'attached' });
   const start = page.locator('[data-played-league-start]');
-  if (control) {
+  if (control === 'legacy') {
     await page.getByRole('button', { name: 'Next Season', exact: true }).waitFor();
     check('older Wolves career keeps the ordinary season action', await start.count() === 0
       && !unpack(await bytes(page)).playedChampionship);
+    const keptAside = page.getByRole('region', { name: 'Your kept aside save' });
+    await keptAside.getByRole('button', { name: 'Leave it aside', exact: true }).click();
+    await keptAside.waitFor({ state: 'hidden' });
+    const beforeSeason = unpack(await bytes(page));
+    const afterSeason = await commit(page, page.getByRole('button', { name: 'Next Season', exact: true }));
+    check('the legacy fast season never assigns played match archive metadata',
+      afterSeason.seasons.length === beforeSeason.seasons.length + 1
+      && beforeSeason.playedMatchArchive === undefined && afterSeason.playedMatchArchive === undefined);
     return;
   }
   await start.waitFor();
@@ -115,22 +147,58 @@ async function run(page) {
   check('opening saves the 24-club division with 46 matchdays', held?.ledger?.league === 'Championship'
     && held.ledger.year === year && held.ledger.club === club && held.ledger.members.length === 24
     && held.ledger.rounds.length === 0 && await active.getByText('0 of 46 matchdays played', { exact: true }).isVisible());
+  check('opening a scheduled league has no settled event archive', state.playedMatchArchive === undefined);
   const firstScheduled = await displayedRound(active, 1, false);
   const lastScheduled = await displayedRound(active, 46, false);
   check('both endpoint rounds match the 12 scheduled fixtures and venues in the source receipt',
     firstScheduled.length === 12 && lastScheduled.length === 12);
   await active.getByRole('button', { name: 'Matchday', exact: true }).click();
 
+  const expected = [];
+  let worldId;
   for (let round = 1; round <= rounds; round++) {
     const advance = active.locator('[data-played-league-advance]');
+    const date = await active.locator('p', { hasText: 'Simulated date' }).locator('time').getAttribute('datetime');
+    assert.match(date ?? '', /^\d{4}-\d{2}-\d{2}$/, `missing simulated date for matchday ${round}`);
     state = await commit(page, advance);
     held = state.pendingPlayedLeague;
+    let action = 'round';
+    let actionId = '';
     if (held.ledger.pending) {
+      action = held.ledger.pending.kind === 'defense' ? 'defense' : 'goal';
+      actionId = `:${held.ledger.pending.id}`;
       state = await commit(page, active.locator('[data-played-league-simulate]'));
       held = state.pendingPlayedLeague;
     }
     assert.equal(held.ledger.rounds.length, round, `matchday ${round} did not save exactly once`);
     assert.equal(held.ledger.rounds.at(-1).scores.length, 12, `wrong number of scores on matchday ${round}`);
+    const pairs = scheduled(round);
+    const own = pairs.findIndex(pair => pair.includes(club));
+    assert.ok(own >= 0, `missing club fixture for matchday ${round}`);
+    const [home, away] = pairs[own];
+    const [homeScore, awayScore] = held.ledger.rounds.at(-1).scores[own];
+    const result = active.locator('[data-played-league-result]');
+    assert.equal(await result.getAttribute('aria-label'), `${home} ${homeScore}-${awayScore} ${away} at full time`);
+    const edition = held.ledger.edition;
+    expected.push({ fixture: { id: `${edition}-week-${round}-${own}`, stage: 'regular', round, date, home, away, homeScore, awayScore },
+      edition, command: { id: `after-${round - 1}:${action}${actionId}`, action } });
+    if (round === 1) {
+      worldId = state.playedMatchArchive?.worldId;
+      assert.ok(typeof worldId === 'string' && worldId.length > 0, 'the first settled fixture must have a saved world ID');
+      checkMatchEvents(state, expected, worldId);
+      if (control === 'missing-event') {
+        const original = state.playedMatchArchive;
+        const dropped = original.events[0];
+        assert.equal(dropped.payload.id, expected[0].fixture.id, 'control must remove the real committed event');
+        const damaged = { ...state, playedMatchArchive: { ...original, events: original.events.slice(1) } };
+        await page.evaluate(([key, value]) => localStorage.setItem(key, value), [saveKey, JSON.stringify(damaged)]);
+        state = unpack(await bytes(page));
+        assert.equal(state.playedMatchArchive.events.length, original.events.length - 1, 'control did not change the saved archive');
+        assert.deepEqual(state.pendingPlayedLeague.ledger.rounds, held.ledger.rounds, 'control must keep the completed score');
+        droppedEventId = dropped.id;
+      }
+    }
+    checkMatchEvents(state, expected, worldId);
     if (round === 1) {
       const score = await active.locator('[data-played-league-result]').getAttribute('aria-label');
       const firstBytes = await bytes(page);
@@ -140,6 +208,7 @@ async function run(page) {
         && await active.locator('[data-played-league-result]').getAttribute('aria-label') === score);
     }
   }
+  check('all 46 events reconcile to the committed club fixture scores and simulated dates', expected.length === rounds);
 
   const tiebreak = active.locator('[data-played-league-tiebreak]');
   for (let count = 0; await tiebreak.isVisible(); count++) {
@@ -209,6 +278,7 @@ async function run(page) {
   check('46 played rounds contain all 552 saved fixture results', finalLedger?.rounds.length === rounds
     && finalLedger.rounds.reduce((total, matchday) => total + matchday.scores.length, 0) === 552);
   state = await commit(page, active.locator(finish));
+  checkMatchEvents(state, expected, worldId);
   const row = state.seasons.at(-1);
   assert.equal(state.seasons.length, career.seasons.length + 1, 'finish appended more than one season');
   assert.equal(row.year, year);
@@ -258,6 +328,7 @@ async function run(page) {
     receipt.fixtures.map(match => fixtureKey({ ...match, score: totalScore(match).join('-') })).sort());
   check('archive and reload preserve the opening and closing scores, seven play-off results, and save bytes',
     await bracket.locator('[data-championship-winner]').innerText() === `${winner} promoted` && await bytes(page) === archivedBytes);
+  checkMatchEvents(unpack(await bytes(page)), expected, worldId);
 }
 
 let server;
@@ -286,10 +357,14 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await run(page);
   assert.deepEqual(errors, []);
+  assert.notEqual(control, 'missing-event', 'CONTROL DID NOT FIRE: the missing event passed the browser assertions');
   console.log(`PASS playSoccerCareerChampionship ${viewport.width}x${viewport.height}: ${checks} checks${control ? ' (legacy control)' : ''}`);
 } catch (error) {
+  if (control === 'missing-event' && droppedEventId && error.code === 'ERR_ASSERTION' && error.message === missingEvent(1)) {
+    console.error(`CONTROL FIRED: the save kept its score after deleting its real event ${droppedEventId}`);
+  }
   console.error(error);
-  process.exitCode = 1;
+  process.exitCode = control === 'missing-event' && (!droppedEventId || error.message !== missingEvent(1)) ? 2 : 1;
 } finally {
   await browser?.close();
   server?.kill();

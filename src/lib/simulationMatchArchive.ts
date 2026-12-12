@@ -1,5 +1,5 @@
 type MatchEdition = { startYear: number } & (
-  | { sport: 'soccer'; competition: 'premier-league' | 'championship' }
+  | { sport: 'soccer'; competition: 'premier-league' | 'championship'; worldId?: string }
   | { sport: 'basketball'; competition: 'nba'; worldId: string }
 );
 
@@ -22,6 +22,25 @@ export interface MatchCompletedV1 extends MatchRow {
   edition: MatchEdition;
   homeScore: number;
   awayScore: number;
+}
+
+/** An accepted simulation outcome stored alongside the engine snapshot. */
+export interface MatchCompletedEventV1 {
+  kind: 'MatchCompleted';
+  version: 1;
+  id: string;
+  worldId: string;
+  actor: { kind: 'athlete'; id: string };
+  subject: { kind: 'match'; id: string };
+  timestamp: { season: number; round: number; date?: string };
+  source: { adapter: string; edition: string; commandId: string; action: string };
+  references: { homeClub: string; awayClub: string };
+  payload: MatchCompletedV1;
+}
+
+export interface SimulationMatchHistory {
+  worldId: string;
+  events: readonly MatchCompletedEventV1[];
 }
 
 function isScore(value: number | null): value is number {

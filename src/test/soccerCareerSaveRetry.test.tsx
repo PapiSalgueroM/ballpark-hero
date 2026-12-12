@@ -50,7 +50,10 @@ vi.mock('@/components/ui/select', () => ({
 
 import * as E from '@/lib/soccerCareerEngine';
 import { hasPendingSaves, settlePendingSaves } from '@/lib/safeStorage';
-import { isSoccerCareerSave } from '@/lib/soccerCareerSave';
+import { saveFence } from '@/lib/saveFence';
+import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
+import { CHAMPIONSHIP_PROMOTION_2026 } from '@/lib/soccerCareerChampionshipPromotion';
+import { advancePlayedLeagueWithArchive } from '@/lib/soccerCareerPlayedLeagueEvents';
 import { restoreSoccerCareerCheckpoint } from '@/lib/soccerCareerCheckpoint';
 import { recordCompletion, recordActivity, recordStreakDay } from '@/lib/completions';
 import { toast } from 'sonner';
@@ -66,6 +69,24 @@ const notice = 'Your latest progress could not be saved. Keep this tab open, the
 const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 const read = (): E.CareerState => JSON.parse(localStorage.getItem(KEY)!);
 const nativeCareer = () => E.initCareer('Write Tester', 'England', 'CM', '2020-24', { pace: 70, shooting: 70, passing: 70, dribbling: 70, defending: 70, physical: 70, reflexes: 70 }, 70, 2020, E.FALLBACK_CLUBS, null, 88);
+function openedLeague(clubName: 'Wolves' | 'Arsenal') {
+  const club = E.FALLBACK_CLUBS.find(row => row.name === clubName)!;
+  const skill = { pace: 87, shooting: 87, passing: 87, dribbling: 87, defending: 87, physical: 87, reflexes: 87 };
+  const academy = E.initCareer('Archive Tester', 'England', 'ST', '2020s', skill, 87, 2025, E.FALLBACK_CLUBS, null, 95, null, null, 'Wolves');
+  const senior: E.CareerState = {
+    ...academy, phase: 'playing', age: 21, currentClub: club.name, currentClubCountry: club.country,
+    currentClubTier: club.tier, currentClubColor: club.color, currentLeague: club.league,
+    playedChampionship: 'played-championship-2026-27-v1', championshipPromotionRules: CHAMPIONSHIP_PROMOTION_2026,
+  };
+  let seed = 1388345438;
+  const random = vi.mocked(Math.random);
+  random.mockImplementation(() => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  });
+  try { return E.advanceProSeason(senior, E.FALLBACK_CLUBS, true, false, false, true); }
+  finally { random.mockReturnValue(0.52); }
+}
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
@@ -155,9 +176,94 @@ beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }); window.scrollTo = vi.fn();
 });
-afterEach(() => { cleanup(); restoreLockManager?.(); restoreLockManager = undefined; vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); saveFence.release(KEY); restoreLockManager?.(); restoreLockManager = undefined; vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Soccer Career locked writes', () => {
+  it('writes one played match and its event together when retrying an older save', async () => {
+    const opened = openedLeague('Wolves');
+    expect(E.readPendingPlayedLeague(opened)).toMatchObject({ league: 'Championship', roundsPlayed: 0 });
+    const legacy = serializeSoccerCareerSave(opened, 1);
+    expect(serializeSoccerCareerSave(parseSoccerCareerSave(legacy) as E.CareerState, 1) === legacy).toBe(true);
+    const locks = queueSaveLocks();
+    const m = mount(opened);
+    await locks.settleNext();
+    const held = localStorage.getItem(KEY)!;
+    expect(parseSoccerCareerSave(held)).not.toHaveProperty('playedMatchArchive');
+
+    const button = m.view.getByRole('button', { name: 'Play matchday' });
+    clearReplayCounts();
+    m.refuse(true);
+    act(() => { fireEvent.click(button); fireEvent.click(button); });
+    expect(locks.pending()).toBe(1);
+    await locks.settleNext();
+    expect(localStorage.getItem(KEY) === held).toBe(true);
+    const refusedBytes = m.attempts.at(-1)!;
+    const refused = parseSoccerCareerSave(refusedBytes) as E.CareerState;
+    expect(E.readPendingPlayedLeague(refused)?.roundsPlayed).toBe(1);
+    const archive = refused.playedMatchArchive!;
+    expect(archive?.events).toHaveLength(1);
+    const fixture = E.readPendingPlayedLeague(refused)!.rounds[0].matches.find(row => row.home === 'Wolves' || row.away === 'Wolves')!;
+    const edition = refused.pendingPlayedLeague!.ledger.edition;
+    expect(archive.events[0]).toMatchObject({
+      kind: 'MatchCompleted', version: 1, worldId: archive.worldId,
+      id: `${archive.worldId}:championship:2026:${edition}:match:${fixture.id}`,
+      actor: { kind: 'athlete', id: `${archive.worldId}:athlete` }, subject: { kind: 'match', id: fixture.id },
+      source: { edition, action: 'round', commandId: `${archive.worldId}:championship:2026:${edition}:after-0:round` },
+      timestamp: { season: 2026, round: 1, date: fixture.date },
+      payload: { id: fixture.id, home: fixture.home, away: fixture.away, homeScore: fixture.homeGoals, awayScore: fixture.awayGoals,
+        edition: { sport: 'soccer', competition: 'championship', startYear: 2026, worldId: archive.worldId } },
+    });
+    expect(fixture.date).toMatch(/^2026-08-/);
+
+    m.refuse(false);
+    retry(m.view);
+    await locks.settleNext();
+    expect(localStorage.getItem(KEY) === refusedBytes).toBe(true);
+    noReplay();
+
+    fireEvent.click(m.view.getByRole('button', { name: 'Play matchday' }));
+    await locks.settleNext();
+    const advanced = parseSoccerCareerSave(localStorage.getItem(KEY)!) as E.CareerState;
+    expect(E.readPendingPlayedLeague(advanced)?.roundsPlayed).toBe(2);
+    expect(advanced.playedMatchArchive?.worldId).toBe(archive.worldId);
+    expect(advanced.playedMatchArchive?.events).toEqual([archive.events[0], expect.objectContaining({
+      worldId: archive.worldId, payload: expect.objectContaining({ round: 2 }),
+    })]);
+  });
+
+  it('records each new club fixture in a played batch and rejects the same command before invoking the engine', () => {
+    const opened = openedLeague('Arsenal');
+    const ledger = opened.pendingPlayedLeague!.ledger;
+    const submission = { edition: ledger.edition, afterRound: 0, action: { kind: 'next-decision' } as const };
+    const allocate = vi.fn(() => 'soccer-world-test');
+    const simulate = vi.spyOn(E, 'advanceCareerPlayedLeague');
+    const advanced = advancePlayedLeagueWithArchive(opened, E.FALLBACK_CLUBS, submission, allocate);
+    const settled = advanced.pendingPlayedLeague!.ledger.rounds.length;
+    expect(settled).toBeGreaterThan(1);
+    expect(advanced.playedMatchArchive?.events).toHaveLength(settled);
+    const ids = advanced.playedMatchArchive!.events.map(event => event.id);
+    expect(new Set(ids).size).toBe(settled);
+    expect(new Set(advanced.playedMatchArchive!.events.map(event => event.source.commandId)).size).toBe(1);
+    expect(advanced.playedMatchArchive?.events.every(event => event.payload.home === 'Arsenal' || event.payload.away === 'Arsenal')).toBe(true);
+    expect(advanced.playedMatchArchive!.events.every(event => !('date' in event.timestamp) && !('date' in event.payload))).toBe(true);
+
+    expect(advancePlayedLeagueWithArchive(advanced, E.FALLBACK_CLUBS, submission, allocate)).toBe(advanced);
+    expect(simulate).toHaveBeenCalledTimes(1);
+    expect(allocate).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([null, { worldId: 'previous-world', events: [null] }])('preserves malformed optional archive %j without blocking the played turn', malformed => {
+    const opened = openedLeague('Wolves');
+    const legacy = { ...opened, playedMatchArchive: malformed as unknown as E.CareerState['playedMatchArchive'] };
+    const allocate = vi.fn(() => 'replacement-world');
+    const advanced = advancePlayedLeagueWithArchive(legacy, E.FALLBACK_CLUBS, {
+      edition: opened.pendingPlayedLeague!.ledger.edition, afterRound: 0, action: { kind: 'round' },
+    }, allocate);
+    expect(E.readPendingPlayedLeague(advanced)?.roundsPlayed).toBe(1);
+    expect(advanced.playedMatchArchive).toEqual(malformed);
+    expect(allocate).not.toHaveBeenCalled();
+  });
+
   it('waits for the slot lock before first saving a player from the creator', async () => {
     const locks = queueSaveLocks();
     const player = nativeCareer();
