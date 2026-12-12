@@ -1,3 +1,7 @@
+### December 12, 2026. Asian qualification and linked NBA date recovery
+
+Club Manager settled the Asian qualifier in its opening season through the ordinary May 1 match. The built Cups desk showed all 128 league games and 23 knockout games and reopened the accepted save at 390 and 1280 pixels. The linked NBA browser paused after round 5, switched roles and resumed the original target after a refused write. It committed rounds 10 and 12, kept the role on each event and carried all 1,319 results into the next edition's archive. [Asian qualification](audits/CLUB-MANAGER-AFC-2027-2026-12-12.md) · [NBA date recovery](audits/NBA-SHARED-DATE-ADVANCE-RECOVERY-2026-12-12.md)
+
 ### December 12, 2026. Club Manager Africa qualification and saved match views
 
 Club Manager read both 2027 continental qualifier scorebooks after normal review and rollover. Phone and desktop displayed 48 African group games and 14 knockout legs alongside Oceania's 56 circuit games and seven finals. Soccer Career reopened 3,075 league minutes after 46 regular rounds and seven promotion playoff matches. NFL Front Office read saved Week and playoff opponents, kept the right record during Watch and reopened the accepted result. [Africa qualification](audits/CLUB-MANAGER-CAF-2027-2026-12-12.md) · [League minutes](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md) · [NFL opponents](audits/NFL-FRONT-OFFICE-OPPONENTS-2026-12-12.md)

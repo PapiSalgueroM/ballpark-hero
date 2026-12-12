@@ -13,6 +13,7 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { ClubWorldCupCard } from '@/components/club-manager/ClubWorldCupCard';
 import { UclSquadDesk } from './UclSquadDesk';
 import { IntercontinentalCupCard } from '@/components/club-manager/IntercontinentalCupCard';
+import { AfcQualifierCard } from './AfcQualifierCard';
 import { CafQualifierCard } from './CafQualifierCard';
 import type { Ofc2027Record } from '@/lib/clubManagerOfc2027';
 import { CupScorersCard, cupScorerStatusLabel, type CupScorerScope } from '@/components/club-manager/CupScorersCard';
@@ -776,7 +777,7 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
   const inauguralWinner = inauguralCup?.length === inauguralCupSize ? inauguralCup.at(-1)?.winner : undefined;
   const nextCup = !!annual && currentYear > openingCupYear;
   const qualifiedClub = nextCup ? annual.uefaQualifiers.find(row => row.year === currentYear)?.club : undefined;
-  const pending2027 = ['AFC', ...(annual?.caf2027 ? [] : ['CAF']), 'Concacaf', 'CONMEBOL', ...(annual?.ofc2027 ? [] : ['OFC'])];
+  const pending2027 = [...(annual?.afc2027 ? [] : ['AFC']), ...(annual?.caf2027 ? [] : ['CAF']), 'Concacaf', 'CONMEBOL', ...(annual?.ofc2027 ? [] : ['OFC'])];
   const showIntercontinentalCup = !!annual || !!intercontinentalCup || currentYear === INTERCONTINENTAL_CUP_YEAR;
   const cupWinner = intercontinentalCup?.length === intercontinentalCupSchedule(openingCupYear).length ? intercontinentalCup.at(-1)?.winner : undefined;
 
@@ -878,6 +879,7 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
         </section>}
         {annual?.ofc2027 && <OfcQualifierCard record={annual.ofc2027} />}
         {annual?.caf2027 && <CafQualifierCard record={annual.caf2027} />}
+        {annual?.afc2027 && <AfcQualifierCard record={annual.afc2027} />}
         <IntercontinentalCupCard matches={intercontinentalCup ?? []} year={openingCupYear} />
       </div>
     );

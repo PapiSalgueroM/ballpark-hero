@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NBA_SHARED_ROUNDS, type NbaSharedSeason } from '@/lib/nbaSharedSeason';
-import { nbaSharedRoundWindows } from '@/lib/nbaSharedCalendar';
-import { advanceNbaSharedSeasonWithEvents, type NbaSharedTurnCommand } from '@/lib/nbaSharedSeasonEvents';
+import { cancelNbaSharedDateAdvance, planNbaSharedDateAdvance } from '@/lib/nbaSharedCalendar';
+import { advanceNbaSharedDateBatch, advanceNbaSharedSeasonWithEvents, NBA_SHARED_BATCH_ROUNDS, type NbaSharedTurnCommand } from '@/lib/nbaSharedSeasonEvents';
 import {
   commitNbaSharedSeason,
   loadNbaSharedSeason,
@@ -10,7 +10,6 @@ import {
 } from '@/lib/nbaSharedSeasonSave';
 
 const CHANNEL = 'dukb-nba-shared-season';
-const REGULAR_SEASON_BATCH_ROUNDS = 5;
 
 function newest(current: NbaSharedSeason | null, received: NbaSharedSeason | null) {
   return current && received?.id === current.id && received.revision < current.revision ? current : received;
@@ -105,16 +104,20 @@ export function useNbaSharedSeason() {
 
   const simulateRegularSeason = async (role: NbaSharedTurnCommand['role'], throughDate?: string) => {
     if (pending || saving.current || world?.phase !== 'regular') return false;
-    const throughRound = throughDate === undefined ? NBA_SHARED_ROUNDS
-      : nbaSharedRoundWindows(world).find(window => window.end === throughDate)?.round;
-    if (throughRound === undefined || throughRound < world.league.round) return false;
+    const dateAdvance = throughDate === undefined ? undefined : planNbaSharedDateAdvance(world, throughDate);
+    if (throughDate !== undefined && !dateAdvance) return false;
+    const throughRound = dateAdvance?.throughRound ?? NBA_SHARED_ROUNDS;
     pauseRequested.current = false;
     setSimulationTargetRound(throughRound);
     try {
-      return await runSave(current => current && advanceNbaSharedSeasonWithEvents(current, {
-        worldId: current.id, season: current.league.season, round: current.league.round,
-        action: 'sim-regular-season', role,
-      }, Math.min(REGULAR_SEASON_BATCH_ROUNDS, throughRound - current.league.round + 1)),
+      return await runSave(current => {
+        if (!current) return current;
+        if (dateAdvance) return advanceNbaSharedDateBatch(current, dateAdvance, role);
+        return advanceNbaSharedSeasonWithEvents(current, {
+          worldId: current.id, season: current.league.season, round: current.league.round,
+          action: 'sim-regular-season', role,
+        }, NBA_SHARED_BATCH_ROUNDS);
+      },
       latest => !pauseRequested.current && latest.phase === 'regular' && latest.league.round <= throughRound);
     } finally {
       setSimulationTargetRound(null);
@@ -122,9 +125,10 @@ export function useNbaSharedSeason() {
   };
 
   const pauseRegularSeason = () => { pauseRequested.current = true; };
+  const cancelDateAdvance = (id: string) => runSave(current => current && cancelNbaSharedDateAdvance(current, id));
 
   return {
-    world, error, pending, commit, simulateRegularSeason, pauseRegularSeason,
+    world, error, pending, commit, simulateRegularSeason, pauseRegularSeason, cancelDateAdvance,
     simulationTargetRound, simulatingRegularSeason: simulationTargetRound !== null,
   };
 }

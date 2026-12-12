@@ -6,10 +6,10 @@ import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, previ
 import { commitNbaSharedSeason, loadNbaSharedSeason, NbaSharedSeasonConflict } from './nbaSharedSeasonSave';
 import { NBA_ROSTER_MAX, nbaCapRoom, nbaCapUsed, nbaMinContract, nbaSign, nbaTrade } from './nbaFrontOffice';
 import { nbaSharedMinimumAgents, signNbaSharedMinimum } from './nbaSharedSigning';
-import { advanceNbaSharedSeasonWithEvents } from './nbaSharedSeasonEvents';
+import { advanceNbaSharedDateBatch, advanceNbaSharedSeasonWithEvents } from './nbaSharedSeasonEvents';
 import { nbaSharedAthleteProfile } from './simulationAthleteProfile';
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
-import { nbaSharedRoundWindows } from './nbaSharedCalendar';
+import { cancelNbaSharedDateAdvance, nbaSharedRoundWindows, planNbaSharedDateAdvance } from './nbaSharedCalendar';
 
 const options = { name: 'Riley Mercer', position: 'G', team: 'BOS', seed: 48219 } as const;
 const unreadable = 'This shared season could not be read. Its saved data is still on this device.';
@@ -851,6 +851,126 @@ describe('NBA Shared Season saved results', () => {
     expect(savedCursor).toHaveTextContent(`${windows[7].start} to ${windows[7].end}`);
     expect(storage.bytes()).toBe(bytes);
     expect(storage.put).toHaveBeenCalledTimes(2);
+  });
+
+  it('reopens a paused date advance in the other role and retries a refused batch through its original date', async () => {
+    const opening = createNbaSharedSeason(options);
+    const storage = storedWorld(opening);
+    const target = nbaSharedRoundWindows(opening)[11];
+    const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
+    const office = render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
+    fireEvent.click(await office.findByRole('button', { name: 'Schedule and results' }));
+    const panel = office.getByRole('region', { name: 'Calendar advance' });
+    fireEvent.change(within(panel).getByRole('combobox'), { target: { value: target.end } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Sim to date' }));
+    fireEvent.click(office.getByRole('button', { name: 'Pause after this batch' }));
+    await waitFor(() => expect(office.queryByRole('button', { name: 'Pause after this batch' })).toBeNull());
+    const paused = (await loadNbaSharedSeason())!;
+    expect(paused.league.round).toBe(6);
+    expect(paused.results).toHaveLength(150);
+    expect(paused.dateAdvance).toEqual(planNbaSharedDateAdvance(opening, target.end));
+    expect(storage.put).toHaveBeenCalledTimes(1);
+    const pausedBytes = storage.bytes();
+    office.unmount();
+
+    const career = render(createElement(MemoryRouter, null, createElement(Board, { role: 'career' })));
+    fireEvent.click(await career.findByRole('button', { name: 'Schedule and results' }));
+    const reopened = career.getByRole('region', { name: 'Calendar advance' });
+    expect(within(reopened).getByRole('button', { name: 'Resume to date' })).toBeEnabled();
+    expect(within(reopened).getByRole('combobox')).toHaveValue(target.end);
+    expect(within(reopened).getByRole('combobox')).toBeDisabled();
+    expect(storage.bytes()).toBe(pausedBytes);
+    expect(storage.put).toHaveBeenCalledTimes(1);
+
+    storage.refuse(true);
+    fireEvent.click(within(reopened).getByRole('button', { name: 'Resume to date' }));
+    await career.findByRole('alert');
+    expect(storage.bytes()).toBe(pausedBytes);
+    expect(storage.put).toHaveBeenCalledTimes(2);
+
+    storage.refuse(false);
+    fireEvent.click(await career.findByRole('button', { name: 'Resume to date' }));
+    await waitFor(() => expect(career.container.querySelector('[data-shared-calendar-preview]')).toHaveTextContent('Play round 13'));
+    const complete = (await loadNbaSharedSeason())!;
+    expect(complete.league.round).toBe(13);
+    expect(complete.results).toEqual(advanceNbaSharedSeason(opening, 12).results);
+    expect(complete.matchEvents?.slice(0, 10).every(event => event.actor.kind === 'front-office')).toBe(true);
+    expect(complete.matchEvents?.slice(10).every(event => event.actor.kind === 'athlete')).toBe(true);
+    expect(complete).not.toHaveProperty('dateAdvance');
+    expect(storage.put).toHaveBeenCalledTimes(4);
+  });
+
+  it('keeps the saved boundary through a different role’s turn and cancels without changing the checkpoint', async () => {
+    const opening = createNbaSharedSeason(options);
+    const storage = storedWorld(opening);
+    const windows = nbaSharedRoundWindows(opening);
+    const original = planNbaSharedDateAdvance(opening, windows[11].end)!;
+    const different = planNbaSharedDateAdvance(opening, windows[17].end)!;
+    const paused = (await commitNbaSharedSeason(opening, world => world && advanceNbaSharedDateBatch(world, original, 'front-office')))!;
+    const held = storage.bytes();
+    expect(planNbaSharedDateAdvance(paused, different.throughDate)).toBeUndefined();
+    expect(advanceNbaSharedDateBatch(paused, different, 'career')).toBe(paused);
+    await expect(commitNbaSharedSeason(paused, world => ({ ...world!, dateAdvance: different })))
+      .rejects.toThrow('The paused date advance must match the saved checkpoint.');
+    expect(storage.bytes()).toBe(held);
+    expect(storage.put).toHaveBeenCalledTimes(1);
+
+    const played = (await commitNbaSharedSeason(paused, world => world && advanceNbaSharedSeasonWithEvents(world, {
+      worldId: world.id, season: world.league.season, round: world.league.round, role: 'career', action: 'play-round',
+    })))!;
+    expect(played.league.round).toBe(7);
+    expect(played.dateAdvance).toEqual(original);
+    await expect(commitNbaSharedSeason(paused, world => world && cancelNbaSharedDateAdvance(world, original.id)))
+      .rejects.toBeInstanceOf(NbaSharedSeasonConflict);
+
+    const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
+    const office = render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
+    expect(await office.findByText(/^Date advance paused after round 6/)).toHaveTextContent(original.throughDate);
+    fireEvent.click(office.getByRole('button', { name: 'Schedule and results' }));
+    fireEvent.click(office.getByRole('button', { name: 'Cancel date advance' }));
+    await waitFor(() => expect(office.getByRole('button', { name: 'Sim to date' })).toBeEnabled());
+    const { dateAdvance: _original, ...unchanged } = played;
+    const cancelled = { ...unchanged, revision: played.revision + 1 };
+    expect(await loadNbaSharedSeason()).toEqual(cancelled);
+    expect(storage.bytes()).toBe(JSON.stringify(cancelled));
+    expect(storage.put).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects a detached date job and lets a normal turn clear it at the exact target', async () => {
+    const opening = createNbaSharedSeason(options);
+    const storage = storedWorld(opening);
+    const throughDate = nbaSharedRoundWindows(opening)[5].end;
+    const job = planNbaSharedDateAdvance(opening, throughDate)!;
+    await expect(commitNbaSharedSeason(opening, world => ({ ...world!, dateAdvance: job }))).rejects.toThrow(unreadable);
+    storage.refuse(true);
+    await expect(commitNbaSharedSeason(opening, world => world && advanceNbaSharedDateBatch(world, job, 'career')))
+      .rejects.toThrow('Storage quota exhausted');
+    expect(storage.bytes()).toBe(JSON.stringify(opening));
+    storage.refuse(false);
+    const paused = (await commitNbaSharedSeason(opening, world => world && advanceNbaSharedDateBatch(world, job, 'career')))!;
+    expect(paused.dateAdvance).toEqual(job);
+    expect(paused.league.round).toBe(6);
+    const stepped = (await commitNbaSharedSeason(paused, world => world && advanceNbaSharedSeasonWithEvents(world, {
+      worldId: world.id, season: world.league.season, round: world.league.round, role: 'front-office', action: 'play-round',
+    })))!;
+    expect(stepped.league.round).toBe(7);
+    expect(stepped).not.toHaveProperty('dateAdvance');
+    expect(stepped.results).toEqual(advanceNbaSharedSeason(opening, 6).results);
+    const regular = (await commitNbaSharedSeason(stepped, world => world && advanceNbaSharedSeasonWithEvents(world, {
+      worldId: world.id, season: world.league.season, round: world.league.round, role: 'front-office', action: 'sim-regular-season',
+    })))!;
+    const finished = (await commitNbaSharedSeason(regular, world => world && advanceNbaSharedSeasonWithEvents(world, {
+      worldId: world.id, season: world.league.season, round: world.league.round, role: 'career', action: 'play-postseason',
+    })))!;
+    const offseason = (await commitNbaSharedSeason(finished, world => world && startNextNbaSharedSeason(world)))!;
+    expect(offseason).not.toHaveProperty('dateAdvance');
+    expect(offseason.seasonArchive![0]).not.toHaveProperty('dateAdvance');
+    expect(offseason.seasonArchive![0].results).toEqual(finished.results);
+    const disconnected = { ...paused, dateAdvance: { ...job, worldId: 'another-world' } };
+    const corrupted = storedWorld(disconnected);
+    await expect(loadNbaSharedSeason()).rejects.toThrow(unreadable);
+    expect(corrupted.bytes()).toBe(JSON.stringify(disconnected));
+    expect(corrupted.put).not.toHaveBeenCalled();
   });
 
   it('requires the pinned opening calendar when committing a new shared world', async () => {

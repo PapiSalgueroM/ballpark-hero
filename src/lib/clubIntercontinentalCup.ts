@@ -1,6 +1,7 @@
 import { keyedRng } from '@/lib/keyedRng';
 import { poissonGoals } from '@/lib/soccerInternational';
 import type { CalDate } from '@/lib/calDate';
+import type { Afc2027Record } from '@/lib/clubManagerAfc2027';
 import type { Caf2027Record } from '@/lib/clubManagerCaf2027';
 import type { Ofc2027Record } from '@/lib/clubManagerOfc2027';
 
@@ -52,6 +53,7 @@ export interface AnnualIntercontinentalState {
   uefaQualifiers: { year: number; club: string }[];
   ofc2027?: Ofc2027Record;
   caf2027?: Caf2027Record;
+  afc2027?: Afc2027Record;
 }
 
 export interface IntercontinentalCupMatch {

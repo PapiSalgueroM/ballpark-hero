@@ -21,7 +21,8 @@ const seedUrl = new URL('/__nba-batch-fixture', site).href;
 const model = await build({ entryPoints: ['src/lib/nbaSharedSeason.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
 const { createNbaSharedSeason, advanceNbaSharedSeason, NBA_SHARED_ROUNDS } =
   await import('data:text/javascript;base64,' + Buffer.from(model.outputFiles[0].text).toString('base64'));
-const opening = advanceNbaSharedSeason(createNbaSharedSeason({ name: 'Riley Mercer', position: 'G', team: 'OKC', seed: 1956 }), 3);
+const { calendar: _calendar, ...legacy } = createNbaSharedSeason({ name: 'Riley Mercer', position: 'G', team: 'OKC', seed: 1956 });
+const opening = advanceNbaSharedSeason(legacy, 3);
 const pausedModel = advanceNbaSharedSeason(opening, batch);
 const finishedModel = advanceNbaSharedSeason(opening, NBA_SHARED_ROUNDS);
 const firstRound = opening.league.round;
@@ -32,6 +33,8 @@ function checkScores(saved, expected) {
   assert.equal(saved.id, opening.id);
   assert.equal(saved.seed, opening.seed);
   assert.equal(saved.phase, expected.phase);
+  assert.equal(saved.calendar, undefined, 'An older edition must remain undated when advancing the whole season.');
+  assert.equal(saved.dateAdvance, undefined, 'A whole-season action must not create a paused date target.');
   assert.deepEqual(saved.league, expected.league, 'The scores, standings and simulation state should agree with the seeded engine.');
   assert.deepEqual(saved.results, expected.results);
   assert.deepEqual(saved.games, expected.games);

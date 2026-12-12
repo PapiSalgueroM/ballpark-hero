@@ -13,7 +13,7 @@ import {
 } from '@/lib/nbaSharedSeason';
 import { advanceNbaSharedSeasonWithEvents, type NbaSharedTurnAction } from '@/lib/nbaSharedSeasonEvents';
 import { GM_LEAGUE_YEARS } from '@/lib/gmCalendar';
-import { nbaSharedLastTradeRound, nbaSharedRoundWindows, type NbaSharedRoundWindow } from '@/lib/nbaSharedCalendar';
+import { nbaSharedLastTradeRound, nbaSharedRoundWindows, type NbaSharedDateAdvanceV1, type NbaSharedRoundWindow } from '@/lib/nbaSharedCalendar';
 import { nbaSharedMinimumAgents, signNbaSharedMinimum, type NbaSharedSigningReceipt } from '@/lib/nbaSharedSigning';
 import { availableNbaSharedRehab, rehabNbaSharedAthlete, type NbaSharedRehabReceipt } from '@/lib/nbaSharedRehab';
 import { nbaSharedAthleteProfile } from '@/lib/simulationAthleteProfile';
@@ -185,8 +185,10 @@ function SeasonRecap({ world }: { world: NbaSharedSeasonRecord }) {
 interface CalendarControls {
   pending: boolean;
   targetRound: number | null;
+  savedAdvance?: NbaSharedDateAdvanceV1;
   advance: (date: string) => void;
   pause: () => void;
+  cancel: (id: string) => void;
 }
 
 function RoundDates({ window }: { window: NbaSharedRoundWindow }) {
@@ -201,8 +203,10 @@ function CalendarAdvance({ windows, world, controls }: {
   const [selectedEnd, setSelectedEnd] = useState('');
   const first = world.league.round;
   const remaining = windows.slice(first - 1);
-  const target = controls.targetRound === null ? remaining.find(window => window.end === selectedEnd) ?? remaining[0]
-    : windows[controls.targetRound - 1];
+  const { savedAdvance } = controls;
+  const pinnedRound = controls.targetRound ?? savedAdvance?.throughRound;
+  const target = pinnedRound === undefined ? remaining.find(window => window.end === selectedEnd) ?? remaining[0]
+    : windows[pinnedRound - 1];
   if (!target || target.round < first) return null;
 
   const games = world.league.schedule?.slice(first - 1, target.round).reduce((count, fixtures) =>
@@ -213,7 +217,7 @@ function CalendarAdvance({ windows, world, controls }: {
     <section aria-label="Calendar advance" className="space-y-2 rounded-lg border border-border p-3">
       <label className="block text-sm font-semibold">
         Simulated date to play through
-        <select className={`mt-1 ${fieldClass}`} value={target.end} disabled={controls.pending}
+        <select className={`mt-1 ${fieldClass}`} value={target.end} disabled={controls.pending || !!savedAdvance}
           onChange={event => setSelectedEnd(event.target.value)}>
           {remaining.map(({ round, end }) => <option key={round} value={end}>{end} · Round {round}</option>)}
         </select>
@@ -228,6 +232,15 @@ function CalendarAdvance({ windows, world, controls }: {
           <p role="status" className="text-sm">Saved through round {first - 1}.</p>
           <button type="button" className={buttonClass} onClick={controls.pause}>Pause after this batch</button>
         </>
+      ) : savedAdvance ? (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={primaryButtonClass} disabled={controls.pending} onClick={() => controls.advance(target.end)}>
+            Resume to date
+          </button>
+          <button type="button" className={buttonClass} disabled={controls.pending} onClick={() => controls.cancel(savedAdvance.id)}>
+            Cancel date advance
+          </button>
+        </div>
       ) : (
         <button type="button" className={primaryButtonClass} disabled={controls.pending} onClick={() => controls.advance(target.end)}>
           Sim to date
@@ -605,7 +618,8 @@ function Trades({ world, pending, error, onOffer }: {
 }
 
 export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
-  const { world, error, pending, commit, simulateRegularSeason, pauseRegularSeason, simulationTargetRound, simulatingRegularSeason } = useNbaSharedSeason();
+  const { world, error, pending, commit, simulateRegularSeason, pauseRegularSeason, cancelDateAdvance,
+    simulationTargetRound, simulatingRegularSeason } = useNbaSharedSeason();
   const [name, setName] = useState('');
   const [position, setPosition] = useState<NbaPos>('G');
   const [selectedTeam, setSelectedTeam] = useState('BOS');
@@ -748,8 +762,9 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
           </div>
           {activePanel.id === 'schedule' && completed && (
             <Schedule world={world} completed={completed} controls={{
-              pending, targetRound: simulationTargetRound, pause: pauseRegularSeason,
+              pending, targetRound: simulationTargetRound, pause: pauseRegularSeason, savedAdvance: world.dateAdvance,
               advance: date => { void simulateRegularSeason(role, date); },
+              cancel: id => { void cancelDateAdvance(id); },
             }} />
           )}
           {activePanel.id === 'standings' && <Standings world={world} />}
@@ -793,6 +808,10 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
             </p>
             {currentWindow && <p className="mt-1 text-xs text-muted-foreground" data-shared-calendar-cursor>
               Simulated round dates <RoundDates window={currentWindow} />
+            </p>}
+            {world.dateAdvance && !simulatingRegularSeason && <p className="mt-1 text-sm" data-shared-date-advance>
+              Date advance paused after round {world.league.round - 1}. Open Schedule and results to resume to{' '}
+              <time dateTime={world.dateAdvance.throughDate}>{world.dateAdvance.throughDate}</time>.
             </p>}
             {opponentProfile && !simulatingRegularSeason && <p className="mt-1 text-xs text-muted-foreground" data-simulation-opponent-record>
               Opponent record · {formatSimulationTeamRecord(opponentProfile.record)}

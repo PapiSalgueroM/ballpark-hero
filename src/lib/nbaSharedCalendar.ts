@@ -1,6 +1,6 @@
 import { daysBetween, isoDate, parseIsoDate } from './calDate';
 import { GM_LEAGUE_YEARS, NBA_2026_TRADE_DEADLINE, periodRanges } from './gmCalendar';
-import type { NbaSharedSeasonRecord } from './nbaSharedSeason';
+import type { NbaSharedSeason, NbaSharedSeasonRecord } from './nbaSharedSeason';
 
 export interface NbaSharedCalendarV1 {
   version: 1;
@@ -13,6 +13,16 @@ export interface NbaSharedRoundWindow {
   round: number;
   start: string;
   end: string;
+}
+
+export interface NbaSharedDateAdvanceV1 {
+  version: 1;
+  id: string;
+  worldId: string;
+  season: number;
+  startRound: number;
+  throughRound: number;
+  throughDate: string;
 }
 
 export function createNbaSharedCalendar(season: number): NbaSharedCalendarV1 {
@@ -60,4 +70,39 @@ export function nbaSharedLastTradeRound(calendar: NbaSharedCalendarV1 | undefine
   const date = calendar?.tradeDeadline;
   if (!date) return undefined;
   return roundWindows(calendar, rounds).find(({ start, end }) => start <= date && date <= end)?.round;
+}
+
+function dateAdvanceFor(world: NbaSharedSeason, date: string, startRound: number): NbaSharedDateAdvanceV1 | undefined {
+  if (world.phase !== 'regular' || !Number.isInteger(startRound) || startRound < 1) return undefined;
+  const target = nbaSharedRoundWindows(world).find(window => window.end === date);
+  if (!target || target.round < world.league.round || target.round < startRound) return undefined;
+  return {
+    version: 1,
+    id: `${world.id}:nba-${world.league.season}:date-advance:${startRound}-${target.round}`,
+    worldId: world.id,
+    season: world.league.season,
+    startRound,
+    throughRound: target.round,
+    throughDate: target.end,
+  };
+}
+
+export function planNbaSharedDateAdvance(world: NbaSharedSeason, throughDate: string): NbaSharedDateAdvanceV1 | undefined {
+  if (world.dateAdvance) return world.dateAdvance.throughDate === throughDate ? world.dateAdvance : undefined;
+  return dateAdvanceFor(world, throughDate, world.league.round);
+}
+
+export function validNbaSharedDateAdvance(world: NbaSharedSeason): boolean {
+  const saved = world.dateAdvance;
+  if (saved === undefined) return true;
+  if (!saved || typeof saved !== 'object' || saved.startRound >= world.league.round) return false;
+  const expected = dateAdvanceFor(world, saved.throughDate, saved.startRound);
+  return !!expected && saved.version === expected.version && saved.id === expected.id
+    && saved.worldId === expected.worldId && saved.season === expected.season && saved.throughRound === expected.throughRound;
+}
+
+export function cancelNbaSharedDateAdvance(world: NbaSharedSeason, id: string): NbaSharedSeason {
+  if (world.dateAdvance?.id !== id) return world;
+  const { dateAdvance: _cancelled, ...season } = world;
+  return season;
 }

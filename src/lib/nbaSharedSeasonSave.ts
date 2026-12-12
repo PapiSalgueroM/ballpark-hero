@@ -2,9 +2,9 @@ import { NBA_ROSTER_MAX, NBA_TIPOFF_MIN, nbaMinContract, type NbaLeague } from '
 import { signNbaSharedMinimum } from './nbaSharedSigning';
 import type { NbaSharedDraftReceipt } from './nbaSharedDraft';
 import { isNbaSharedSlate, tradeNbaSharedPlayers, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
-import { validNbaSharedMatchEvents } from './nbaSharedSeasonEvents';
+import { advanceNbaSharedDateBatch, validNbaSharedMatchEvents } from './nbaSharedSeasonEvents';
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
-import { createNbaSharedCalendar, nbaSharedLastTradeRound, validNbaSharedCalendar } from './nbaSharedCalendar';
+import { cancelNbaSharedDateAdvance, createNbaSharedCalendar, nbaSharedLastTradeRound, validNbaSharedCalendar, validNbaSharedDateAdvance } from './nbaSharedCalendar';
 
 const DATABASE = 'dukb-nba-shared-season';
 const STORE = 'worlds';
@@ -249,7 +249,7 @@ function readWorld(value: unknown): NbaSharedSeason | null {
     throw new Error(UNREADABLE_SAVE);
   }
   const world = value as unknown as NbaSharedSeason;
-  if (!validNbaSharedMatchEvents(world.id, world)) throw new Error(UNREADABLE_SAVE);
+  if (!validNbaSharedMatchEvents(world.id, world) || !validNbaSharedDateAdvance(world)) throw new Error(UNREADABLE_SAVE);
   const rehab = world.rehabSessions?.at(-1);
   if (rehab && (!isScore(world.trainingSessions) || world.trainingSessions < world.rehabSessions!.length
     || world.trainingSessions > NBA_SHARED_TRAINING_LIMIT || !isScore(world.trainedRound) || world.trainedRound < rehab.round
@@ -260,7 +260,7 @@ function readWorld(value: unknown): NbaSharedSeason | null {
   }
   const history = value.seasonArchive;
   if (history !== undefined && (!Array.isArray(history) || !history.every((archived, index) =>
-    isRecord(archived) && typeof archived.champion === 'string' && validSeasonRecord(archived, 'complete')
+    isRecord(archived) && typeof archived.champion === 'string' && archived.dateAdvance === undefined && validSeasonRecord(archived, 'complete')
     && isRecord(archived.league) && archived.league.season === world.league.season - history.length + index
     && validArchivedPostseason(archived as unknown as NbaSharedSeasonArchive)
     && validDraftReceipt(archived as unknown as NbaSharedSeasonArchive)
@@ -300,6 +300,23 @@ function keepsMatchEvents(current: NbaSharedSeason, next: NbaSharedSeason): bool
   const fixtures = next.games.filter(game => !settled.has(game.id));
   const added = after.slice(before.length);
   return added.length === fixtures.length && added.every((event, index) => event.subject.id === fixtures[index].id);
+}
+
+function keepsDateAdvance(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
+  const prior = current.dateAdvance;
+  const job = next.dateAdvance;
+  if (current.league.season !== next.league.season) return job === undefined;
+  if (prior) {
+    if (job) return job === prior || JSON.stringify(job) === JSON.stringify(prior);
+    if (next.league.round > prior.throughRound) return true;
+    const cancelled = cancelNbaSharedDateAdvance(current, prior.id);
+    return JSON.stringify({ ...cancelled, revision: next.revision }) === JSON.stringify(next);
+  }
+  if (!job) return true;
+  const first = next.matchEvents?.[current.matchEvents?.length ?? 0];
+  if (first?.source.action !== 'sim-regular-season') return false;
+  const accepted = advanceNbaSharedDateBatch(current, job, first.actor.kind === 'athlete' ? 'career' : 'front-office');
+  return accepted !== current && JSON.stringify({ ...accepted, revision: next.revision }) === JSON.stringify(next);
 }
 
 function keepsOpeningSigning(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
@@ -396,6 +413,9 @@ export function commitNbaSharedSeason(expected: Revision | null, change: NbaShar
     }
     if (current ? !keepsMatchEvents(current, next) : next.matchEvents !== undefined) {
       throw new Error('Match events must keep the saved history and match the newly settled fixtures.');
+    }
+    if (current ? !keepsDateAdvance(current, next) : next.dateAdvance !== undefined) {
+      throw new Error('The paused date advance must match the saved checkpoint.');
     }
     if (current ? !keepsOpeningSigning(current, next) : next.openingSigning !== undefined) {
       throw new Error('The signing must match the opening roster and market.');

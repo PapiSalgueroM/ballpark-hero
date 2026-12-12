@@ -1,7 +1,9 @@
 import { advanceNbaSharedSeason, NBA_SHARED_ROUNDS, nbaSharedCompletedMatches, type NbaSharedSeason, type NbaSharedSeasonRecord } from './nbaSharedSeason';
+import { planNbaSharedDateAdvance, type NbaSharedDateAdvanceV1 } from './nbaSharedCalendar';
 import type { MatchCompletedEventV1, MatchCompletedV1 } from './simulationMatchArchive';
 
 export type NbaSharedTurnAction = 'play-round' | 'sim-regular-season' | 'play-postseason';
+export const NBA_SHARED_BATCH_ROUNDS = 5;
 
 export interface NbaSharedTurnCommand {
   worldId: string;
@@ -47,6 +49,19 @@ export function advanceNbaSharedSeasonWithEvents(
     ...(world.matchEvents ?? []),
     ...[...matches.values()].map(match => completedEvent(world, match, command)),
   ] };
+}
+
+/** Settle one batch under the same target when resuming from either linked seat. */
+export function advanceNbaSharedDateBatch(
+  world: NbaSharedSeason, advance: NbaSharedDateAdvanceV1, role: NbaSharedTurnCommand['role'],
+): NbaSharedSeason {
+  const job = planNbaSharedDateAdvance(world, advance.throughDate);
+  if (!job || job.id !== advance.id) return world;
+  const next = advanceNbaSharedSeasonWithEvents(world, {
+    worldId: job.worldId, season: job.season, round: world.league.round, action: 'sim-regular-season', role,
+  }, Math.min(NBA_SHARED_BATCH_ROUNDS, job.throughRound - world.league.round + 1));
+  if (next === world || next.dateAdvance || next.league.round > job.throughRound) return next;
+  return { ...next, dateAdvance: job };
 }
 
 function commandRoundMatches(action: string, round: number, match: MatchCompletedV1): action is NbaSharedTurnAction {

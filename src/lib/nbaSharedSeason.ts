@@ -13,7 +13,7 @@ import { chooseNbaSharedDraftProspect, type NbaSharedDraftReceipt } from './nbaS
 import type { NbaSharedSigningReceipt } from './nbaSharedSigning';
 import type { NbaSharedRehabReceipt } from './nbaSharedRehab';
 import { indexCompletedMatches, type MatchCompletedEventV1 } from './simulationMatchArchive';
-import { createNbaSharedCalendar, nbaSharedLastTradeRound, type NbaSharedCalendarV1 } from './nbaSharedCalendar';
+import { createNbaSharedCalendar, nbaSharedLastTradeRound, type NbaSharedCalendarV1, type NbaSharedDateAdvanceV1 } from './nbaSharedCalendar';
 
 export { previewNbaSharedDraft } from './nbaSharedDraft';
 
@@ -92,6 +92,8 @@ export interface NbaSharedSeason extends NbaSharedSeasonRecord {
   phase: 'regular' | 'postseason' | 'complete';
   trainedRound: number | null;
   trainingSessions: number;
+  /** An accepted date advance whose next batch needs an explicit resume when reopened. */
+  dateAdvance?: NbaSharedDateAdvanceV1;
   /** Finished seasons, oldest first. Existing version 1 saves have no archive. */
   seasonArchive?: NbaSharedSeasonArchive[];
 }
@@ -277,12 +279,13 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
     next.league.round += 1;
   }
   if (next.league.round > NBA_SHARED_ROUNDS) next.phase = 'postseason';
+  if (next.dateAdvance && next.league.round > next.dateAdvance.throughRound) delete next.dateAdvance;
   return next;
 }
 
 export function startNextNbaSharedSeason(world: NbaSharedSeason, prospectId?: string): NbaSharedSeason {
   if (world.phase !== 'complete' || !world.champion) return world;
-  const { openingSigning, matchEvents, rehabSessions, trades, calendar, ...continuing } = world;
+  const { openingSigning, matchEvents, rehabSessions, trades, calendar, dateAdvance: _dateAdvance, ...continuing } = world;
   const { league, games, results, postseason, champion, team, athleteId } = continuing;
   const draft = prospectId === undefined ? null : chooseNbaSharedDraftProspect(world, prospectId);
   if (prospectId !== undefined && !draft) return world;

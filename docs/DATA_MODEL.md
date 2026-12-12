@@ -27,6 +27,8 @@ Club Manager serializes writes by physical key because its logical slots take tu
 
 New NBA Shared Season editions also save a versioned `calendar` with their modeled regular-season start and end days. The store verifies the first write for a new edition and pins the exact metadata until rollover archives it with the results. A prior edition with no calendar retains its original format and advance controls. [Calendar contract](audits/NBA-SHARED-CALENDAR-2026-12-12.md)
 
+A linked NBA date advance stores its target and edition with the first successfully committed batch. Both roles can read the later checkpoints and resume or cancel the same target. A competing command must still match the saved revision. Completing the target removes the active job before rollover archives the results. [Date advance recovery](audits/NBA-SHARED-DATE-ADVANCE-RECOVERY-2026-12-12.md)
+
 ## Migration and backup approach
 
 1. Capture a representative old save for each affected mode and preserve a byte copy. Fixtures use synthetic test saves or approved scrubbed payloads.

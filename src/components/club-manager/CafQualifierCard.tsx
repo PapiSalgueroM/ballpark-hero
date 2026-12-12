@@ -1,11 +1,5 @@
-import type { Caf2027Window } from '@/data/clubManagerCaf2027Fixtures';
-import { parseIsoDate, shortDate } from '@/lib/calDate';
 import type { Caf2027Record } from '@/lib/clubManagerCaf2027';
-
-function MatchDate({ start, end }: Caf2027Window) {
-  return <><time dateTime={start}>{shortDate(parseIsoDate(start))}</time>
-    {start !== end && <> to <time dateTime={end}>{shortDate(parseIsoDate(end))}</time></>}</>;
-}
+import { QualificationMatchDate } from './QualificationMatchDate';
 
 export function CafQualifierCard({ record }: { record: Caf2027Record }) {
   return (
@@ -24,7 +18,7 @@ export function CafQualifierCard({ record }: { record: Caf2027Record }) {
             <ul className="divide-y divide-border" aria-label={`Group ${group} scores`}>
               {record.groupMatches.filter(match => match.group === group).map(match => (
                 <li key={`${match.home}|${match.away}`} className="py-1.5">
-                  <span className="block text-muted-foreground"><MatchDate {...match} /></span>{match.home} {match.homeGoals}:{match.awayGoals} {match.away}
+                  <span className="block text-muted-foreground"><QualificationMatchDate {...match} /></span>{match.home} {match.homeGoals}:{match.awayGoals} {match.away}
                 </li>
               ))}
             </ul>
@@ -38,7 +32,7 @@ export function CafQualifierCard({ record }: { record: Caf2027Record }) {
             <strong>{tie.stage}</strong> · {tie.winner} won on {tie.decidedBy}
             <ul className="space-y-1" aria-label={`${tie.stage} legs`}>
               {tie.legs.map((match, index) => <li key={match.home}>
-                <span className="block text-muted-foreground">Leg {index + 1} · <MatchDate {...match} /></span>{match.home} {match.homeGoals}:{match.awayGoals} {match.away}
+                <span className="block text-muted-foreground">Leg {index + 1} · <QualificationMatchDate {...match} /></span>{match.home} {match.homeGoals}:{match.awayGoals} {match.away}
               </li>)}
             </ul>
           </li>)}

@@ -7,8 +7,10 @@ import { nameModerationError } from '@/lib/nameModeration';
 import { realLeagueFixtureKeyForStart, realLeagueFixturePairs, realLeagueFixtureCoverage } from '@/lib/clubManagerFixtures';
 import { clubWorldCup2025TeamCampaign } from '@/lib/soccerClubWorldCup';
 import { CLUB_MANAGER_HISTORICAL_DEBUTS, HISTORICAL_DEBUT_EDITION, type HistoricalDebutIntake } from '@/data/clubManagerHistoricalDebuts';
+import { AFC_2027_FINALS_WINDOW } from '@/data/clubManagerAfc2027Fixtures';
 import { CAF_2027_FINAL_WINDOW } from '@/data/clubManagerCaf2027Fixtures';
 import { ANNUAL_INTERCONTINENTAL_EDITION, INTERCONTINENTAL_CUP_YEAR, intercontinentalCupSchedule, intercontinentalCupDate, simIntercontinentalCupMatch, type AnnualIntercontinentalState, type IntercontinentalCupMatch, type IntercontinentalCupYear } from '@/lib/clubIntercontinentalCup';
+import { simulateAfc2027 } from '@/lib/clubManagerAfc2027';
 import { simulateCaf2027 } from '@/lib/clubManagerCaf2027';
 import { OFC_2027_FINAL, simulateOfc2027 } from '@/lib/clubManagerOfc2027';
 import { noteHighestScoring } from '@/lib/clubManagerRecords';
@@ -12206,20 +12208,26 @@ function advanceIntercontinentalCup(state: CareerState, previousWeek = state.wee
   const year = worldYear(state);
   const annual = state.annualIntercontinental;
   let dates: CalDate[] | undefined;
-  if (annual?.edition === ANNUAL_INTERCONTINENTAL_EDITION && (annual.ofc2027 === undefined || annual.caf2027 === undefined || checkSavedQualifiers)) {
+  if (annual?.edition === ANNUAL_INTERCONTINENTAL_EDITION
+    && (checkSavedQualifiers || annual.ofc2027 === undefined || annual.caf2027 === undefined || annual.afc2027 === undefined)) {
     if (year >= 2026 && state.week > 0) dates = entryDatesOf(state);
     const reached = state.week === 0 ? kickoffOf(state) : dates?.[state.week - 1];
+    const day = reached ? isoDate(reached) : '';
     const seed = String(worldSeedOf(state) ?? 'legacy');
     const ofc = replayCupQualifier(annual.ofc2027, !!reached && dateKey(reached) >= dateKey(OFC_2027_FINAL),
       checkSavedQualifiers, () => simulateOfc2027(seed));
-    const caf = replayCupQualifier(annual.caf2027, !!reached && isoDate(reached) >= CAF_2027_FINAL_WINDOW.end,
+    const caf = replayCupQualifier(annual.caf2027, day >= CAF_2027_FINAL_WINDOW.end,
       checkSavedQualifiers, () => simulateCaf2027(seed));
-    if (annual.ofc2027 !== ofc || annual.caf2027 !== caf) {
+    const afc = replayCupQualifier(annual.afc2027, day >= AFC_2027_FINALS_WINDOW.end,
+      checkSavedQualifiers, () => simulateAfc2027(seed));
+    if (annual.ofc2027 !== ofc || annual.caf2027 !== caf || annual.afc2027 !== afc) {
       state.annualIntercontinental = { ...annual };
       if (ofc) state.annualIntercontinental.ofc2027 = ofc;
       else delete state.annualIntercontinental.ofc2027;
       if (caf) state.annualIntercontinental.caf2027 = caf;
       else delete state.annualIntercontinental.caf2027;
+      if (afc) state.annualIntercontinental.afc2027 = afc;
+      else delete state.annualIntercontinental.afc2027;
     }
   }
   if (state.week === 0) return;

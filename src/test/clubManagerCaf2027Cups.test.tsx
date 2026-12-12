@@ -53,7 +53,7 @@ it('saves the African qualifier after the finals window and reopens the complete
 
   render(<CupsPanel career={reloaded} onClubClick={vi.fn()} cupTitle="FA Cup" cupValue="Round of 16" uclHeading="Champions League" />);
   fireEvent.click(screen.getByRole('button', { name: /Intercontinental Cup/ }));
-  expect(screen.getByText('The AFC, Concacaf and CONMEBOL places are pending.')).toBeVisible();
+  expect(screen.getByText('The Concacaf and CONMEBOL places are pending.')).toBeVisible();
   expect(screen.getByText(`${ofc.qualifier} qualified for the 2027 Intercontinental Cup`, { exact: true })).toBeVisible();
   const summary = screen.getByText(`${caf.champion} qualified for the 2027 Intercontinental Cup from Africa`);
   expect(summary).toBeVisible();
