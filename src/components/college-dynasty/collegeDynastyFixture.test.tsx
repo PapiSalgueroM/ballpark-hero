@@ -68,6 +68,11 @@
  * All 104 football and 100 basketball steps still run. Both first move on
  * the third game press, in markup, text and save only. Later scores can
  * reflect the current ratings, and rollover only advances class years.
+ *
+ * The December 12 refresh was recorded on a7f8fb237, before the world ID
+ * change. Its school picker and opening ratings already differed from the
+ * previous fixture. All 204 current steps match that independent recording
+ * after the valid optional world ID is removed from the comparison copy.
  */
 import type { ComponentType } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -80,6 +85,7 @@ import CbbDynastyBoard from '@/components/cbb-dynasty/CbbDynastyBoard';
 import { initCfb, CFB_SCHOOL_MAP } from '@/lib/cfbDynasty';
 import { initCbb, CBB_SCHOOL_MAP } from '@/lib/cbbDynasty';
 import { makeIdMinter } from '@/lib/entityIds';
+import { isSimulationWorldId } from '@/lib/simulationWorldId';
 
 /* What the board hands the three things it does not draw itself. Kept as
    the latest value rather than a log of calls, so the count of renders is
@@ -176,11 +182,15 @@ function run(sport: Sport): Step[] {
     let seatInSave = false;
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed?.st && Object.prototype.hasOwnProperty.call(parsed.st, 'seat')) {
-        if (JSON.stringify(parsed) !== raw) throw new Error(`${sport.name} ${step}: the save is not what JSON.stringify writes, so setting st.seat aside could move its hash`);
+      seatInSave = !!parsed?.st && Object.prototype.hasOwnProperty.call(parsed.st, 'seat');
+      const worldInSave = !!parsed?.st && Object.prototype.hasOwnProperty.call(parsed.st, 'worldId');
+      if (seatInSave || worldInSave) {
+        if (JSON.stringify(parsed) !== raw) throw new Error(`${sport.name} ${step}: the comparison expects the exact JSON serialization`);
+        if (worldInSave && !isSimulationWorldId(parsed.st.worldId)) throw new Error(`${sport.name} ${step}: malformed world identity`);
         delete parsed.st.seat;
+        // The save-lock tests cover the generated ID and its legacy shape.
+        delete parsed.st.worldId;
         raw = JSON.stringify(parsed);
-        seatInSave = true;
       }
     }
     SEAT_FACTS[sport.name].push({ step, seatInSave, removed: seatNodes.map(n => n.getAttribute('data-college-seat') ?? '') });

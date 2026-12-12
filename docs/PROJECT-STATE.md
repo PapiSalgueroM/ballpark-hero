@@ -1,3 +1,7 @@
+### December 12, 2026. College dynasty world identities
+
+Both college dynasties write a stable world ID with the first accepted appointment. Football and basketball passed a refused opening write, an exact retry, a real round and both new and earlier format reloads at 390 and 1280 pixels. A discarded ID triggered the exact retry assertion. All 204 deterministic board checkpoints, app types, the build and all 15 site-output checks passed. [College dynasty identity](audits/COLLEGE-DYNASTY-WORLD-IDENTITY-2026-12-12.md)
+
 ### December 12, 2026. Shared starts, classic fixture integrity and historical replay checks
 
 Soccer Career and linked NBA show regular-season starts from their accepted match records. Both soccer widths reopened 30 starts and 3,075 minutes after seven playoffs. Both NBA roles reopened each selected season and kept the earlier games count when a starter flag was missing. Both NFL and NHL Front Office readers kept the recovery path available for impossible opponents or winners. Exact types, build and all 15 site-output checks passed. The AFL naming and bracket tests also passed their historical and current replay checks. [Participation](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md), [Fixture integrity](audits/FRONT-OFFICE-FIXTURE-INTEGRITY-2026-12-12.md) and [Offline replay evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)

@@ -29,6 +29,7 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
 import { holdPendingSave } from '@/lib/safeStorage';
 import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
+import { isSimulationWorldId, newSimulationWorldId } from '@/lib/simulationWorldId';
 import type { CollegeRatingReview, CollegeRoundRating } from '@/lib/collegeSeasonRating';
 import type { ProgramPitchContext, RecruitingSport, RosterMan, TrailAction, TrailRecruit } from '@/lib/collegeRecruiting';
 import { advanceCollegeRecruiting, beginCollegePortal, createCollegeRecruiting, finishCollegeRecruiting, readCollegeRecruiting, type CollegeRecruitingCycle } from '@/lib/collegeRecruitingCycle';
@@ -67,6 +68,7 @@ type PendingDynastySave = {
 export interface CollegePlayer { id: string; name: string; pos: string; cls: string; ovr: number; stars: number }
 export interface CollegeTeam { id: string; players: CollegePlayer[]; wins: number; losses: number; staff?: ProgramStaff }
 export interface CollegeState<T extends CollegeTeam> {
+  worldId?: string;
   season: number; round: number; myTeam: string; nil: number; myTitles: number; seasonsPlayed: number;
   teams: Record<string, T>;
   depth?: number; lastRivalry?: RivalryResult | null; mySlate?: SlateGame[]; staffWindow?: StaffWindow | null;
@@ -411,7 +413,7 @@ export default function CollegeDynastyBoard<
       savedBytes.current = raw;
       if (!raw) return;
       const s = JSON.parse(raw) as { st: S; phase: CollegePhase; recruits?: Rc[] | null; portal?: Rc[] | null };
-      if (!s.st?.myTeam) return;
+      if (!s.st?.myTeam || (s.st.worldId !== undefined && !isSimulationWorldId(s.st.worldId))) return;
       /* Round 568: FIRST, above every setState below. The recruits and the
          portal are minted from the same counter as the rosters, so all three
          are one id space and the repair has to see all three at once. */
@@ -460,6 +462,7 @@ export default function CollegeDynastyBoard<
 
   const start = (id: string) => saveAction(() => {
     const state = sport.init(id, Math.random, { depth: true });
+    state.worldId = newSimulationWorldId();
     if (sport.seat) startCollegeSeat(state, sport.seat);
     return saveDraft(state, 'season', () => {
       /* A new dynasty can meet a market or a bid with the same key as the last one's: it starts unacted. */

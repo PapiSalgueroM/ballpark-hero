@@ -228,6 +228,7 @@ export type CfbSlateGame = SlateGame;
 export type CfbStaffWindow = StaffWindow;
 
 export interface CfbState {
+  worldId?: string;
   season: number;
   teams: Record<string, CfbTeam>;
   round: number; // 1..CFB_ROUNDS

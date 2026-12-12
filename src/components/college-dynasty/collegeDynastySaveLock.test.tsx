@@ -50,6 +50,8 @@ describe.each(sports)('$path save claims', ({ path, key, Board, turn, program })
 
   it('plays once under the same claim as recovery and retries the exact refused score', async () => {
     const opening = start();
+    const worldId = JSON.parse(opening).st.worldId;
+    expect(worldId).toMatch(/^[a-f0-9]{32}$/);
     fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     const lock = queueLocks();
     const random = vi.spyOn(Math, 'random');
@@ -76,6 +78,7 @@ describe.each(sports)('$path save claims', ({ path, key, Board, turn, program })
     expect(screen.getByRole('alert')).toHaveTextContent('Your dynasty could not be saved');
     expect(writes).toHaveLength(1);
     expect(JSON.parse(writes[0]).st.round).toBe(JSON.parse(opening).st.round + 1);
+    expect(JSON.parse(writes[0]).st.worldId).toBe(worldId);
     expect(localStorage.getItem(key)).toBe(opening);
     const draws = random.mock.calls.length;
     refused = false;
@@ -89,6 +92,27 @@ describe.each(sports)('$path save claims', ({ path, key, Board, turn, program })
     expect(localStorage.getItem(key)).toBe(writes[0]);
     expect(screen.getByRole('button', turnButton(2))).toBeVisible();
     expect(settlePendingSaves()).toBe(true);
+  });
+
+  it('keeps an earlier save exact and gives a new appointment a distinct world ID', () => {
+    const first = JSON.parse(start());
+    const originalId = first.st.worldId;
+    expect(originalId).toMatch(/^[a-f0-9]{32}$/);
+    cleanup();
+    delete first.st.worldId;
+    const older = JSON.stringify(first);
+    localStorage.setItem(key, older);
+    render(<Board />);
+    expect(screen.getByRole('button', { name: 'Play' })).toBeVisible();
+    expect(localStorage.getItem(key)).toBe(older);
+    cleanup();
+    localStorage.removeItem(key);
+
+    const next = JSON.parse(start());
+    expect(next.st.worldId).toMatch(/^[a-f0-9]{32}$/);
+    expect(next.st.worldId).not.toBe(originalId);
+    expect(next.st.myTeam).toBe(first.st.myTeam);
+    expect(next.st.season).toBe(first.st.season);
   });
 
   it.each(['play', 'reset'])('refuses a queued %s after recovery replaces the source bytes', async action => {

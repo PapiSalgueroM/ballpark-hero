@@ -235,6 +235,7 @@ export type CbbSlateGame = SlateGame;
 export type CbbStaffWindow = StaffWindow;
 
 export interface CbbState {
+  worldId?: string;
   season: number;
   teams: Record<string, CbbTeam>;
   round: number;

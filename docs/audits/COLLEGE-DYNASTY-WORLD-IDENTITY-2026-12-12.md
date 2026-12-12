@@ -1,0 +1,9 @@
+# College dynasty world identities
+
+A new College Football or College Basketball Dynasty writes a world ID with its first accepted appointment. Preparing the ID inside the existing save transaction keeps it with the pending bytes if the write needs a retry. Actual season turns keep the same identity. Older saves stay in their earlier format.
+
+All eight mounted lock and recovery cases passed. Both games kept the initial world ID through a real round whose first save was refused and retried. An earlier saved world reopened byte for byte and another appointment for the same school received a distinct ID. The four new assertions failed against the prior source at the missing opening ID. [Lock tests](../../src/components/college-dynasty/collegeDynastySaveLock.test.tsx)
+
+The old repository fixture first differed on the football picker and the basketball opening ratings, even on the preceding verified `a7f8fb237` source. The refreshed comparison came from that independently recorded source. Both sports kept all 204 markup, text, saved state, random draw and UI event checkpoints after validating the new world's ID and removing it from the comparison copy. The normal fixture runner passed. The injected extra random draw still failed both exact comparisons at the opening step. [Board fixture](../../src/components/college-dynasty/collegeDynastyFixture.test.tsx) and [Offline harness](../../scripts/simCollegeDynastyBoard.mjs)
+
+Chromium against the built `index-Zh0dLQRJ.js` passed four cases at 390 and 1280 pixels. The first opening write was refused, retry accepted the exact prepared bytes, the first played round kept the ID, and both the new and earlier save formats reopened byte for byte. Each case created a different world. A control removed the ID from the actual retry write and failed the exact-byte assertion. Application types, the build and all 15 site-output checks passed. [Browser runner](../../scripts/qa/playCollegeDynastyWorldIdentity.mjs)
