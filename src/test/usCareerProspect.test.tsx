@@ -1,5 +1,5 @@
 import { StrictMode, type ComponentType } from 'react';
-import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import NflMyCareerBoard from '@/components/nfl-my-career/NflMyCareerBoard';
 import NbaMyCareerBoard from '@/components/nba-my-career/NbaMyCareerBoard';
@@ -19,7 +19,7 @@ import type { UsCareerCore, UsCareerSport } from '@/lib/usCareerSport';
 vi.mock('@/lib/completions', () => ({ recordCompletion: vi.fn(), recordActivity: vi.fn(), getCurrentPlayerName: () => 'Prospect fixture' }));
 vi.mock('@/lib/badges', () => ({ getNewlyEarnedBadges: () => Promise.resolve([]) }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null, profile: null, refreshProfile: () => undefined }) }));
-vi.mock('sonner', () => ({ toast: { success: () => undefined } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
 
 interface SportCase { label: string; Board: ComponentType; sport: UsCareerSport; unsigned: { salary: number; fanbase: number; netWorth: number } }
 const SPORTS: SportCase[] = [
@@ -97,6 +97,12 @@ function expectedCareer(row: SportCase, p: UsCareerProspect): Save {
   return { c, phase: 'season', teamQuality, coach: null };
 }
 
+function expectJoinedCareer(row: SportCase, expected: Save) {
+  const actual = saved(row);
+  expect(actual).toEqual({ ...expected, c: { ...expected.c, worldId: expect.stringMatching(/^[a-f0-9]{32}$/) } });
+  return actual.c!.worldId;
+}
+
 beforeEach(() => {
   localStorage.clear();
   vi.spyOn(Math, 'random').mockReturnValue(0.4);
@@ -122,7 +128,7 @@ describe('US career prospect on the actual boards', () => {
     expect(localStorage.getItem(sport.saveKey)).toBe(bytes);
   });
 
-  it.each(SPORTS)('$label plays every saved prospect stage into the earned career and first season', row => {
+  it.each(SPORTS)('$label plays every saved prospect stage into the earned career and first season', async row => {
     let view = mount(row);
     fireEvent.change(view.getByRole('textbox', { name: 'Your player name' }), { target: { value: 'Simulated Prospect' } });
     fireEvent.click(view.getByRole('button', { name: 'Play your road to the draft' }));
@@ -144,12 +150,13 @@ describe('US career prospect on the actual boards', () => {
     const out = p.state!.draft!, expected = expectedCareer(row, p);
     expect(buttons(view).getByTestId('draft-result')).toHaveTextContent(row.sport.preDraft(p.eraId).teamLabel(out.team));
     fireEvent.click(stepButton(row, view, p));
-    expect(saved(row)).toEqual(expected);
+    const worldId = expectJoinedCareer(row, expected);
     expect(saved(row).c).toMatchObject({ ovr: out.ratingAfter, age: out.ageAfter, team: out.team, pot: p.pot, draftPick: out.pick ?? 0, year: out.draftYear + out.devSeasons.length, prospect: p.state });
     expect(journey(view)).toBeNull();
     fireEvent.click(view.getByRole('button', { name: /^Play the \d+ season$/ }));
+    await waitFor(() => expect(saved(row).c?.seasons).toHaveLength(1), { timeout: 10000 });
     const after = saved(row).c!;
-    expect(after.seasons).toHaveLength(1);
+    expect(after).toHaveProperty('worldId', worldId);
     expect(after.seasons[0]).toMatchObject({ ovr: out.ratingAfter, team: out.team, year: out.draftYear + out.devSeasons.length });
     expect(after.prospect).toEqual(p.state);
     expect(after.year).toBe(out.draftYear + out.devSeasons.length + 1);
@@ -192,6 +199,7 @@ describe('US career prospect on the actual boards', () => {
 
   it.each(SPORTS)('$label accepts each same-frame journey action only once', row => {
     const view = mount(row), writes = vi.spyOn(Storage.prototype, 'setItem');
+    const identify = vi.spyOn(crypto, 'getRandomValues');
     const ownWrites = () => writes.mock.calls.filter(([key]) => key === row.sport.saveKey).length;
     doubleClick(view.getByRole('button', { name: 'Play your road to the draft' }));
     expect(ownWrites()).toBe(1);
@@ -200,10 +208,15 @@ describe('US career prospect on the actual boards', () => {
       const expected = p.state?.phase === 'done' ? expectedCareer(row, p) : prospectSave({ ...p, state: nextState(row, p) });
       doubleClick(stepButton(row, view, p));
       expect(ownWrites()).toBe(count + 1);
-      expect(saved(row)).toEqual(expected);
+      if (p.state?.phase === 'done') expectJoinedCareer(row, expected);
+      else {
+        expect(saved(row)).toEqual(expected);
+        expect(identify).not.toHaveBeenCalled();
+      }
     }
     expect(saved(row).phase).toBe('season');
     expect(saved(row).c!.seasons).toHaveLength(0);
+    expect(identify).toHaveBeenCalledTimes(1);
   });
 
   it.each(SPORTS)('$label an actual undrafted outcome becomes a camp signing without top-pick rewards', row => {
@@ -229,7 +242,7 @@ describe('US career prospect on the actual boards', () => {
     expect(row.sport.legacyOf(c).bullets.join(' ')).not.toContain('drafted pick 0');
   });
 
-  it.each(SPORTS)('$label historical completed outcomes survive reload and remain the career archive', row => {
+  it.each(SPORTS)('$label historical completed outcomes survive reload and remain the career archive', async row => {
     const ready = toShowcase(row), desc = row.sport.preDraft(ready.eraId);
     const current = { ...ready, state: preDraftRunDraft(desc, preDraftShowcase(desc, ready.state!, 'steady')) };
     const historical = clone(current), state = historical.state!, out = state.draft!;
@@ -247,8 +260,28 @@ describe('US career prospect on the actual boards', () => {
     view = reload(row, view, 'done');
     expect(journey(view)).toHaveTextContent('B+ Scouting grade');
     const expected = expectedCareer(row, historical);
+    const key = row.sport.saveKey, beforeJoin = localStorage.getItem(key);
+    const nativeSet = Storage.prototype.setItem;
+    const refused: string[] = [];
+    const identify = vi.spyOn(crypto, 'getRandomValues');
+    let acceptSave = false;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, bytes) {
+      if (name === key && !acceptSave) {
+        refused.push(bytes);
+        throw new DOMException('Storage refused', 'QuotaExceededError');
+      }
+      return nativeSet.call(this, name, bytes);
+    });
     fireEvent.click(buttons(view).getByRole('button', { name: 'Start your career' }));
-    expect(saved(row)).toEqual(expected);
+    expect(localStorage.getItem(key)).toBe(beforeJoin);
+    fireEvent.click(view.getByRole('button', { name: 'Retry save' }));
+    expect(refused).toHaveLength(2);
+    expect(refused[1]).toBe(refused[0]);
+    acceptSave = true;
+    fireEvent.click(view.getByRole('button', { name: 'Retry save' }));
+    expect(localStorage.getItem(key)).toBe(refused[0]);
+    expect(identify).toHaveBeenCalledTimes(1);
+    const worldId = expectJoinedCareer(row, expected);
     expect(saved(row).c!.prospect).toEqual(state);
     let bytes = localStorage.getItem(row.sport.saveKey);
     view.unmount(); view = mount(row);
@@ -258,6 +291,8 @@ describe('US career prospect on the actual boards', () => {
     expect(localStorage.getItem(row.sport.saveKey)).toBe(bytes);
     view.unmount(); view = mount(row);
     fireEvent.click(view.getByRole('button', { name: /^Play the \d+ season$/ }));
+    await waitFor(() => expect(saved(row).c?.seasons).toHaveLength(1), { timeout: 10000 });
+    expect(saved(row).c).toHaveProperty('worldId', worldId);
     expect(saved(row).c!.prospect).toEqual(state);
     expect(saved(row).c!.seasons[0].ovr).toBe(out.ratingAfter);
     bytes = localStorage.getItem(row.sport.saveKey);

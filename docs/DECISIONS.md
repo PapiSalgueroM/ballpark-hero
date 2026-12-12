@@ -15,3 +15,12 @@ Pin league and career behavior when a world starts. New competition rules and op
 ## Use basketball to qualify the first additional sport
 
 The linked NBA Shared Season already shares an 82-game league and ledger across two roles. Build on this path for the first additional sport integration after the soccer foundation is verified. The classic modes remain available, and transferring their independent histories into the linked season would require a separately designed migration.
+
+## Product decisions used to continue development
+
+| Master specification question | Current working decision | Still open |
+| --- | --- | --- |
+| First sport and roles after soccer | Basketball is the first shared reference. The existing NBA Shared Season links athlete and front office play from their ordinary routes. | Qualify more team-management depth and career progression across the same calendar. |
+| Data and simulation detail | Keep the existing hybrid of sourced historical facts and explicitly simulated results. The current playable reference uses compact season controls, text, boxes and event replay. | Verify data rights for any new feed and choose the visual scope of an additional mode before adding it. |
+| Multiplayer and publishing | Continue with existing browser-local play and account backup paths. Keep current hosting and stored data within the established project limits. | Launch multiplayer, change hosting or increase costs when the owner authorizes the applicable decision. |
+| Life content and league coverage | Continue the existing supported rulesets and age-appropriate progression recorded by each mode. | Product scope for sensitive life themes and licensed real-world coverage outside existing modes. |

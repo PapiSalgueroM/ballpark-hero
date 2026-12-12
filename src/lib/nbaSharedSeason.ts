@@ -13,13 +13,13 @@ import { chooseNbaSharedDraftProspect, type NbaSharedDraftReceipt } from './nbaS
 import type { NbaSharedSigningReceipt } from './nbaSharedSigning';
 import type { NbaSharedRehabReceipt } from './nbaSharedRehab';
 import { indexCompletedMatches, type MatchCompletedEventV1 } from './simulationMatchArchive';
+import { NBA_SHARED_GAME_MINIMUM, NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_ROUNDS } from './simulationCompetitionRules';
 import { createNbaSharedCalendar, nbaSharedLastTradeRound, type NbaSharedCalendarV1, type NbaSharedDateAdvanceV1 } from './nbaSharedCalendar';
 import { NBA_SHARED_DEFAULT_SLOT, nbaSharedSlotKey, type NbaSharedSlot } from './nbaSharedSeasonSlots';
 
 export { previewNbaSharedDraft } from './nbaSharedDraft';
 
-export const NBA_SHARED_ROUNDS = 41;
-export const NBA_SHARED_GAMES_PER_ROUND = 2;
+export { NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_ROUNDS } from './simulationCompetitionRules';
 export const NBA_SHARED_TRAINING_LIMIT = 6;
 
 const rosterPositions: NbaPos[] = ['G', 'F', 'C', 'G', 'F', 'G', 'F', 'C', 'G', 'F', 'C', 'G', 'F', 'C'];
@@ -111,6 +111,10 @@ interface CreateNbaSharedSeason {
 
 function bookSharedSchedule(rng: () => number) {
   return buildFoSchedule(TEAM_IDS, NBA_SHARED_ROUNDS, NBA_SHARED_GAMES_PER_ROUND, rng);
+}
+
+export function hasNbaSharedClubs(teams: Record<string, unknown>): boolean {
+  return Object.keys(teams).length === TEAM_IDS.length && TEAM_IDS.every(team => Object.prototype.hasOwnProperty.call(teams, team));
 }
 
 export function createNbaSharedSeason({ name, position, team, seed, slot = NBA_SHARED_DEFAULT_SLOT }: CreateNbaSharedSeason): NbaSharedSeason {
@@ -258,7 +262,7 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
       availabilityDelay = undefined;
     }, seedOrder, (home, away) => {
       // No new playoff injuries occur after the series starts.
-      availabilityDelay = waitForEligiblePlayers(home, away, 9);
+      availabilityDelay = waitForEligiblePlayers(home, away, NBA_SHARED_GAME_MINIMUM.postseason);
     });
     next.postseason = final.series;
     next.champion = final.champion;
@@ -275,7 +279,7 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
     const rng = mulberry32(hash32(next.seed, 1, round));
     let availabilityDelay: NbaSharedAvailabilityDelay | undefined;
     simRound(next.league, next.team, rng, {
-      beforeGame: (home, away) => { availabilityDelay = waitForEligiblePlayers(home, away, 8); },
+      beforeGame: (home, away) => { availabilityDelay = waitForEligiblePlayers(home, away, NBA_SHARED_GAME_MINIMUM.regular); },
       onGame: (box, minutes, index) => recordGame(next, {
         id: `r${round}-${index + 1}`, stage: 'regular', round, box, minutes,
         ...(availabilityDelay ? { availabilityDelay } : {}),

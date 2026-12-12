@@ -31,6 +31,8 @@ A linked NBA date advance stores its target and edition with the first successfu
 
 NFL My Career attaches an optional versioned replay receipt to a committed season summary. It contains compact records for the athlete club's 17 regular-season fixtures. Both play modes settle the same receipt and save it with the existing career write. Older summaries can still open through the hub's read-only reconstruction. The receipt must agree with the athlete's saved season stats and the club's result before either view uses it. Career Log can open a saved receipt from an earlier year. [NFL replay evidence](audits/NFL-MY-CAREER-SAVED-REPLAY-2026-12-12.md)
 
+New classic NFL, NBA, MLB and NHL athlete saves receive a world ID on admission. The completed career, season history and coaching transition retain the same identity. Earlier saves keep their existing shape. [Classic career identity](audits/US-CAREER-WORLD-IDENTITY-2026-12-12.md)
+
 ## Migration and backup approach
 
 1. Capture a representative old save for each affected mode and preserve a byte copy. Fixtures use synthetic test saves or approved scrubbed payloads.

@@ -31,6 +31,7 @@ import { usCareerChampionText } from '@/lib/usCareerChampion';
 import { SeasonRevealCard } from '@/components/us-career/SeasonRevealCard';
 import { UsSeasonCentreEntry } from '@/components/us-career/season/UsSeasonCentreEntry';
 import { holdPendingSave } from '@/lib/safeStorage';
+import { newSimulationWorldId } from '@/lib/simulationWorldId';
 /* Round 530: draft day as a moment, and the retirement card on the same
    celebration kit the season curtain uses. */
 import DraftDayCard, { type DraftDayFacts } from '@/components/us-career/DraftDayCard';
@@ -818,6 +819,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       c.draftPick > 0 ? `With pick ${c.draftPick}, the ${team} select ${c.name}.` : `${c.name} joins ${team} as an undrafted signing.`,
       draftPressureLine(c.draftPick, sport.preDraft(pending.eraId).teamIds().length), roleNote,
     ]);
+    c.worldId = newSimulationWorldId();
     prospectRef.current = null;
     setProspect(null);
     setCareer(c);
@@ -842,6 +844,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     /* Round 1038: the summer's salt, drawn after everything else the day
        you arrive draws. The one card knob draws nothing here. */
     if (summerOn(sport.summer)) c.summerSalt = newSummerSalt(Math.random);
+    c.worldId = newSimulationWorldId();
     setCareer(c);
     setTeamQuality(tq);
     const pressureLine = draftPressureLine(c.draftPick, sport.firstRoundEnd);

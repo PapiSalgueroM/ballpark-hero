@@ -8,6 +8,7 @@ import { playedPremierCalendar } from './soccerCareerPlayedLeagueCalendar';
 import { PLAYED_CHAMPIONSHIP_BOOK_V1, PLAYED_PREMIER_BOOK_V1, validBookManifest, type PlayedBookManifest, type PlayedLeagueBookView } from './soccerCareerPlayedLeagueBook';
 import { readPlayedBookProjection } from './soccerCareerPlayedLeagueBookView';
 import { indexCompletedMatches } from './simulationMatchArchive';
+import { PLAYED_SOCCER_FORMAT as FORMAT, validSimulationSeasonYear } from './simulationCompetitionRules';
 import { sumContestMinutes } from './simulationStatistics';
 import { playedPremierMatchClock } from './soccerCareerPremierMatchClock';
 import { premierClubEstimates, premierMatchRates, validPremierStrength, type PremierClubEstimate, type PremierStrength } from './soccerCareerPremierStrength';
@@ -16,7 +17,7 @@ import {
   type PlayerPreparationChoice, type PlayerPreparationResult,
 } from './soccerCareerMatchPreparation';
 
-export type PlayedLeagueName = 'Premier League' | 'Championship';
+export type PlayedLeagueName = keyof typeof FORMAT;
 export const PLAYED_CHAMPIONSHIP_2026 = 'played-championship-2026-27-v1';
 export const PLAYED_PREMIER_SCORING_2026_V1 = 'played-premier-league-scoring-2026-v1';
 export const PLAYED_PREMIER_SCORING_2026_V2 = 'played-premier-league-scoring-2026-v2';
@@ -236,10 +237,6 @@ export interface PlayedLeagueView {
   clubEstimates?: { own: PremierClubEstimate; opponent?: PremierClubEstimate };
 }
 
-const FORMAT = {
-  'Premier League': { clubs: 20, qualifiedPlaces: 4, relegationPlaces: 3, promotionPlaces: 0, cutoffs: [1, 4, 17] },
-  Championship: { clubs: 24, qualifiedPlaces: 0, relegationPlaces: 3, promotionPlaces: 2, cutoffs: [1, 2, 8, 21] },
-} as const;
 const CHANCE_MINUTE = 82;
 const KEEPS_SHEETS = new Set(['GK', 'CB', 'LB', 'RB']);
 const isInteger = (value: unknown, min: number, max: number): value is number =>
@@ -249,7 +246,7 @@ const isClubLabel = (value: unknown): value is string => isLabel(value) && !Obje
 const isShare = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1;
 const isChoice = (value: unknown): value is PlayedLeagueGoalChoice =>
   value === 'left' || value === 'centre' || value === 'right' || value === 'fast';
-const roundCount = (league: PlayedLeague) => (league.members.length - 1) * 2;
+const roundCount = (league: PlayedLeague) => FORMAT[league.league].regularRounds;
 const ownSlot = (league: PlayedLeague) => league.members.findIndex(member => member.club === league.club);
 const shortKey = (key: string) => Math.floor(keyedRng(key)() * 0x100000000).toString(36);
 const isScore = (value: unknown, max: number = LAW.cap): value is Score =>
@@ -315,9 +312,10 @@ function isAppearance(value: unknown): value is PlayedLeagueAppearance | null {
 }
 
 function validInput(input: PlayedLeagueInput): boolean {
-  if (!input || (input.league !== 'Premier League' && input.league !== 'Championship') || !isInteger(input.year, 2026, 2200)
+  const format = input && Object.prototype.hasOwnProperty.call(FORMAT, input.league) ? FORMAT[input.league] : undefined;
+  if (!format || !validSimulationSeasonYear(format, input.year)
     || !isClubLabel(input.club) || !isInteger(input.seed, 0, 0xffffffff)
-    || !Array.isArray(input.members) || input.members.length !== FORMAT[input.league].clubs) return false;
+    || !Array.isArray(input.members) || input.members.length !== format.clubs) return false;
   if (input.scoring !== undefined && (input.league !== 'Premier League'
     || (input.scoring !== PLAYED_PREMIER_SCORING_2026_V1 && input.scoring !== PLAYED_PREMIER_SCORING_2026_V2))) return false;
   if (Array.from(input.members).some(member => !member || !isClubLabel(member.club) || typeof member.strength !== 'number'
@@ -337,7 +335,7 @@ function validInput(input: PlayedLeagueInput): boolean {
     || !validPremierStrength(input.strength))) return false;
   const { player } = input;
   return !!player && isLabel(player.position) && isShare(player.goalShare) && isShare(player.assistShare)
-    && Array.isArray(player.appearances) && player.appearances.length === (input.members.length - 1) * 2
+    && Array.isArray(player.appearances) && player.appearances.length === format.regularRounds
     && Array.from(player.appearances).every(isAppearance);
 }
 
@@ -1067,10 +1065,10 @@ export function playedLeagueCompletedMatches(
   stage: 'regular' | 'postseason' = 'regular',
 ) {
   return indexCompletedMatches({
-    sport: 'soccer', competition: view.league === 'Championship' ? 'championship' : 'premier-league', startYear: view.year,
+    sport: 'soccer', competition: FORMAT[view.league].competition, startYear: view.year,
     ...(view.worldId ? { worldId: view.worldId } : {}),
   }, matches.map(({ id, round, date, home, away, homeGoals, awayGoals }) => ({
-    id, stage, round, home, away, homeScore: homeGoals, awayScore: awayGoals, ...(date ? { date } : {}),
+    id, stage, round, home, away, homeScore: homeGoals, awayScore: awayGoals, ...(date !== undefined ? { date } : {}),
   })));
 }
 

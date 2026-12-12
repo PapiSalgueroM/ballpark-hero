@@ -1,4 +1,5 @@
 import { addDays, isoDate, parseIsoDate } from './calDate';
+import { PLAYED_SOCCER_FORMAT } from './simulationCompetitionRules';
 import type { ChampionshipPlayoffMatch, PlayedChampionshipView } from './soccerCareerChampionshipPromotion';
 import type { PlayedLeagueAppearance, PlayedLeagueFixture, PlayedLeagueGoalEvent } from './soccerCareerPlayedLeague';
 
@@ -23,7 +24,7 @@ export function playedChampionshipBookFixtures(lastRegularDate: string, playoff:
     const round = fixtureRound(match);
     const extraTime = settled?.extraTime;
     return {
-      id: match.id, round: round + 47, date: dates[round], duration: extraTime ? 120 : 90,
+      id: match.id, round: round + PLAYED_SOCCER_FORMAT.Championship.postseason.firstRound, date: dates[round], duration: extraTime ? 120 : 90,
       home: match.home, away: match.away, appearance: match.appearance,
       homeGoals: settled ? settled.regulation[0] + (extraTime?.[0] ?? 0) : null,
       awayGoals: settled ? settled.regulation[1] + (extraTime?.[1] ?? 0) : null,

@@ -192,6 +192,39 @@ function nextYearMarket(team = 'OKC', seed = 1956) {
   return startNextNbaSharedSeason(finished, previewNbaSharedDraft(finished)?.prospects[0]?.id);
 }
 
+it.each(['missing-club', 'short-roster'] as const)('refuses an opening NBA save with a %s before playing the booked slate', async defect => {
+  const opening = createNbaSharedSeason(options);
+  const otherClub = opening.league.schedule![0].flatMap(fixture => fixture.split('-')).find(club => club !== opening.team)!;
+  if (defect === 'missing-club') delete opening.league.teams[otherClub];
+  else opening.league.teams[otherClub].players = opening.league.teams[otherClub].players.slice(0, 7);
+  const storage = storedWorld(opening);
+  const bytes = storage.bytes();
+  await expect(loadNbaSharedSeason()).rejects.toThrow(unreadable);
+  expect(storage.bytes()).toBe(bytes);
+  expect(storage.put).not.toHaveBeenCalled();
+});
+
+it('opens and plays a legal signed roster whose first fixture needs to wait for eligible players', async () => {
+  const opening = createNbaSharedSeason(options);
+  const [short] = opening.league.schedule![0][0].split('-');
+  opening.league.teams[short].players.slice(4).forEach(player => { player.out = 4; });
+  const storage = storedWorld(opening);
+  const original = storage.bytes();
+  await expect(loadNbaSharedSeason()).resolves.toEqual(opening);
+  expect(storage.bytes()).toBe(original);
+  const played = (await commitNbaSharedSeason(opening, world => world && advanceNbaSharedSeasonWithEvents(world, {
+    worldId: world.id, season: world.league.season, round: world.league.round, role: 'front-office', action: 'play-round',
+  })))!;
+  expect(played.league.round).toBe(2);
+  expect(played.results).toHaveLength(30);
+  expect(played.results[0].availabilityDelay).toMatchObject({
+    required: 8, clubs: expect.arrayContaining([expect.objectContaining({ team: short })]),
+  });
+  expect(played.league.teams[short].players).toHaveLength(14);
+  await expect(loadNbaSharedSeason()).resolves.toEqual(played);
+  expect(storage.put).toHaveBeenCalledTimes(1);
+});
+
 
 function tradeOffer(world: NbaSharedSeason, expected: ReturnType<typeof nbaTrade>) {
   const partner = 'NYK';

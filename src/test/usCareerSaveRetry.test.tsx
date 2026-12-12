@@ -423,6 +423,8 @@ describe.each(SPORTS)('$label save recovery on the actual board', row => {
   it('records retirement only after the save is kept and never credits a later coaching retry', () => {
     const original = fixture(row);
     const c = original.c!;
+    const worldId = '7a'.repeat(16);
+    Object.assign(c, { worldId });
     const random = rngFrom(85641);
     for (let year = 0; year < 6; year++) {
       row.sport.simSeason(c, 75, random);
@@ -442,6 +444,7 @@ describe.each(SPORTS)('$label save recovery on the actual board', row => {
     expect(nativeGet.call(localStorage, key)).toBe(encoded(original));
     const retirement = attempts.at(-1)?.value;
     expect(JSON.parse(retirement!).phase).toBe('retired');
+    expect(JSON.parse(retirement!).c.worldId).toBe(worldId);
     refusing = false;
     fireEvent.click(view.getByRole('button', { name: 'Retry save' }));
     expect(nativeGet.call(localStorage, key)).toBe(retirement);
@@ -451,7 +454,9 @@ describe.each(SPORTS)('$label save recovery on the actual board', row => {
     expect(nativeGet.call(localStorage, key)).toBe(retirement);
     refusing = false;
     fireEvent.click(view.getByRole('button', { name: 'Retry save' }));
-    expect(JSON.parse(nativeGet.call(localStorage, key)!).phase).toBe('coach');
+    const coached = JSON.parse(nativeGet.call(localStorage, key)!);
+    expect(coached.phase).toBe('coach');
+    expect(coached.c.worldId).toBe(worldId);
     expect(spies.completion).toHaveBeenCalledTimes(1);
   });
 
@@ -567,13 +572,18 @@ describe.each(SPORTS)('$label save recovery on the actual board', row => {
     const c = sport.startCareer('Replacement Player', pos, sport.create.archetypes[pos][0], random, defaultAppearance(), 'now');
     const teamQuality = sport.rollTeamQuality(null, random); sport.assignRole(c, teamQuality, random); sport.draftNightInbox(c);
     if (summerOn(sport.summer)) c.summerSalt = newSummerSalt(random);
+    const identify = vi.spyOn(crypto, 'getRandomValues');
     fireEvent.click(view.getByRole('button', { name: 'Enter the draft' }));
     const bytes = latest(row, row.label + ': replacement attempted');
-    check(row.label + ': full replacement draft', { save: JSON.parse(bytes), durable: values() }, { save: { c, phase: 'season', teamQuality, coach: null }, durable }, { before, after: observe() });
+    const accepted = JSON.parse(bytes);
+    const worldId = accepted.c.worldId;
+    expect(worldId).toMatch(/^[a-f0-9]{32}$/);
+    check(row.label + ': full replacement draft', { save: accepted, durable: values() }, { save: { c: { ...c, worldId }, phase: 'season', teamQuality, coach: null }, durable }, { before, after: observe() });
     assertNotice(view, 'write', row.label + ': replacement refusal visible');
     retry(view, row, bytes, row.label + ': refused replacement Retry');
     refusing = false; retry(view, row, bytes, row.label + ': replacement saved');
     reload(row, view, bytes, row.label + ': replacement reload', 'season');
+    expect(identify).toHaveBeenCalledTimes(1);
   });
 
   it('Back from an unsaved prospect queues an honest empty-key removal', () => {

@@ -1,16 +1,5 @@
-const competitionRules = {
-  'premier-league': { sport: 'soccer', requiresWorld: false, allowsDraw: true },
-  championship: { sport: 'soccer', requiresWorld: false, allowsDraw: true },
-  nba: { sport: 'basketball', requiresWorld: true, allowsDraw: false },
-} as const;
-
-type Competitions = typeof competitionRules;
-type MatchEdition = { startYear: number } & {
-  [Competition in keyof Competitions]: {
-    competition: Competition;
-    sport: Competitions[Competition]['sport'];
-  } & (Competitions[Competition]['requiresWorld'] extends true ? { worldId: string } : { worldId?: string });
-}[keyof Competitions];
+import { parseIsoDate } from './calDate';
+import { readSimulationCompetitionRules, validSimulationRound, type SimulationCompetitionEdition } from './simulationCompetitionRules';
 
 interface MatchRow {
   id: string;
@@ -28,7 +17,7 @@ interface MatchRow {
 export interface MatchCompletedV1 extends MatchRow {
   kind: 'MatchCompleted';
   version: 1;
-  edition: MatchEdition;
+  edition: SimulationCompetitionEdition;
   homeScore: number;
   awayScore: number;
 }
@@ -56,17 +45,25 @@ function isScore(value: number | null): value is number {
   return value !== null && Number.isSafeInteger(value) && value >= 0;
 }
 
+function validFixtureDate(date: unknown): boolean {
+  if (date === undefined) return true;
+  if (typeof date !== 'string') return false;
+  try { parseIsoDate(date); return true; } catch { return false; }
+}
+
 /** Fixture IDs are scoped to the edition and save supplying these rows. */
-export function indexCompletedMatches(edition: MatchEdition, rows: readonly MatchRow[]): ReadonlyMap<string, MatchCompletedV1> {
-  const rules = competitionRules[edition.competition];
-  if (!Object.prototype.hasOwnProperty.call(competitionRules, edition.competition) || rules.sport !== edition.sport
-    || (rules.requiresWorld && (typeof edition.worldId !== 'string' || !edition.worldId))) {
-    throw new Error('Invalid competition edition.');
-  }
+export function indexCompletedMatches(edition: SimulationCompetitionEdition, rows: readonly MatchRow[]): ReadonlyMap<string, MatchCompletedV1> {
+  const rules = readSimulationCompetitionRules(edition);
+  if (!rules) throw new Error('Invalid competition edition.');
   const seen = new Set<string>();
   const completed = new Map<string, MatchCompletedV1>();
   for (const row of rows) {
     if (seen.has(row.id)) throw new Error(`Duplicate fixture ${row.id}.`);
+    if (!validSimulationRound(rules, edition.startYear, row.stage, row.round)
+      || typeof row.id !== 'string' || !row.id.trim() || typeof row.home !== 'string' || !row.home.trim()
+      || typeof row.away !== 'string' || !row.away.trim() || row.home.trim() === row.away.trim() || !validFixtureDate(row.date)) {
+      throw new Error(`Invalid fixture coordinates for ${row.id}.`);
+    }
     seen.add(row.id);
     const { homeScore, awayScore } = row;
     if (homeScore === null && awayScore === null) continue;

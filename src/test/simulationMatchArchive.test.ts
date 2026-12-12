@@ -6,6 +6,7 @@ import {
 } from '@/lib/soccerCareerPlayedLeague';
 import { capturePlayedBook } from '@/lib/soccerCareerPlayedLeagueBookCapture';
 import { indexCompletedMatches } from '@/lib/simulationMatchArchive';
+import { readSimulationCompetitionRules } from '@/lib/simulationCompetitionRules';
 
 describe('shared completed match archive', () => {
   it('reads the completed soccer matchday from an older save and excludes the next matchday', () => {
@@ -95,11 +96,29 @@ describe('shared completed match archive', () => {
     expect(() => indexCompletedMatches(edition, [{ ...row, homeScore: null }])).toThrow(/score/i);
   });
 
+  it('checks dated competition coordinates through the Soccer Career played match entry', () => {
+    const edition = { league: 'Championship', year: 2026 } as const;
+    const row = { id: 'playoff-1', round: 47, home: 'Home', away: 'Away', homeGoals: 0, awayGoals: 0, date: '2027-05-15' };
+    expect(playedLeagueCompletedMatches(edition, [row], 'postseason').get(row.id)).toMatchObject({
+      stage: 'postseason', round: 47, date: row.date, homeScore: 0, awayScore: 0,
+    });
+    expect(() => playedLeagueCompletedMatches(edition, [row])).toThrow(/fixture/);
+    expect(() => playedLeagueCompletedMatches(edition, [{ ...row, round: 46 }], 'postseason')).toThrow(/fixture/);
+    expect(() => playedLeagueCompletedMatches({ ...edition, year: 2028 }, [row], 'postseason')).toThrow(/fixture/);
+    expect(() => playedLeagueCompletedMatches(edition, [{ ...row, date: '2027-02-29' }], 'postseason')).toThrow(/fixture/);
+    expect(() => playedLeagueCompletedMatches(edition, [{ ...row, date: '' }], 'postseason')).toThrow(/fixture/);
+    expect(() => playedLeagueCompletedMatches(edition, [{ ...row, away: row.home }], 'postseason')).toThrow(/fixture/);
+    expect(playedLeagueCompletedMatches(edition, [{ ...row, round: 1, date: undefined }]).get(row.id)).not.toHaveProperty('date');
+  });
+
   it('requires a world and a deciding score for a completed NBA fixture', () => {
     const edition = { sport: 'basketball', competition: 'nba', startYear: 2026, worldId: 'linked' } as const;
     const row = { id: 'r1-1', stage: 'regular', round: 1, home: 'OKC', away: 'BOS' } as const;
     expect(indexCompletedMatches(edition, [{ ...row, homeScore: null, awayScore: null }]).size).toBe(0);
     expect(indexCompletedMatches(edition, [{ ...row, homeScore: 97, awayScore: 96 }]).get(row.id)?.edition).toEqual(edition);
+    expect(readSimulationCompetitionRules(edition)).toMatchObject({ version: 'nba-linked-2026-v1', regularRounds: 41 });
+    expect(indexCompletedMatches(edition, [{ ...row, stage: 'postseason', round: 42, homeScore: 97, awayScore: 96 }]).size).toBe(1);
+    expect(() => indexCompletedMatches(edition, [{ ...row, round: 42, homeScore: 97, awayScore: 96 }])).toThrow(/fixture/);
     expect(() => indexCompletedMatches(edition, [{ ...row, homeScore: 96, awayScore: 96 }])).toThrow(/score/i);
     expect(() => indexCompletedMatches({ ...edition, worldId: '' }, [])).toThrow(/competition edition/i);
     const wrongSport = { ...edition, sport: 'soccer' } as unknown as Parameters<typeof indexCompletedMatches>[0];

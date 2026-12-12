@@ -69,6 +69,8 @@ export interface UsCareerSeason {
 
 /** The part of a career every sport keeps, which is all the board reads by name. */
 export interface UsCareerCore {
+  /** The world created when a new career is admitted. Older careers may omit it. */
+  worldId?: string;
   name: string;
   pos: string;
   team: string;

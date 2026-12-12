@@ -1,11 +1,12 @@
 import { NBA_ROSTER_MAX, NBA_TIPOFF_MIN, nbaMinContract, type NbaLeague } from './nbaFrontOffice';
 import { signNbaSharedMinimum } from './nbaSharedSigning';
 import type { NbaSharedDraftReceipt } from './nbaSharedDraft';
-import { isNbaSharedSlate, tradeNbaSharedPlayers, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
+import { hasNbaSharedClubs, isNbaSharedSlate, tradeNbaSharedPlayers, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
 import { advanceNbaSharedDateBatch, validNbaSharedMatchEvents } from './nbaSharedSeasonEvents';
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
 import { cancelNbaSharedDateAdvance, createNbaSharedCalendar, nbaSharedLastTradeRound, validNbaSharedCalendar, validNbaSharedDateAdvance } from './nbaSharedCalendar';
 import { NBA_SHARED_DEFAULT_SLOT, nbaSharedSlotKey, type NbaSharedSlot } from './nbaSharedSeasonSlots';
+import { NBA_SHARED_COMPETITION_RULES, NBA_SHARED_GAME_MINIMUM, validSimulationRound, validSimulationSeasonYear } from './simulationCompetitionRules';
 
 const DATABASE = 'dukb-nba-shared-season';
 const STORE = 'worlds';
@@ -30,7 +31,8 @@ function isScore(value: unknown): value is number {
 
 function validDelay(value: unknown, stage: unknown, home: unknown, away: unknown): value is NbaSharedGame['availabilityDelay'] {
   if (value === undefined) return true;
-  const required = stage === 'regular' ? 8 : 9;
+  if (stage !== 'regular' && stage !== 'postseason') return false;
+  const required = NBA_SHARED_GAME_MINIMUM[stage];
   if (!isRecord(value) || value.required !== required
     || typeof value.recoveryRounds !== 'number' || !Number.isSafeInteger(value.recoveryRounds) || value.recoveryRounds <= 0
     || !Array.isArray(value.clubs) || value.clubs.length < 1 || value.clubs.length > 2) return false;
@@ -54,10 +56,11 @@ function delaysAgree(game: Record<string, unknown>, result: Record<string, unkno
 }
 
 function readFeaturedResults(
-  results: unknown[], teams: Record<string, unknown>, schedule: string[][], nextRound: number, phase: unknown, featuredClub: string,
+  results: unknown[], teams: Record<string, unknown>, schedule: string[][], season: number, nextRound: number, phase: unknown, featuredClub: string,
 ): Map<string, Record<string, unknown>> | null {
-  if (nextRound < 1 || nextRound > NBA_SHARED_ROUNDS + 1
-    || (phase === 'regular') !== (nextRound <= NBA_SHARED_ROUNDS)) return null;
+  const rules = NBA_SHARED_COMPETITION_RULES;
+  if (nextRound < 1 || nextRound > rules.postseason.firstRound
+    || (phase === 'regular') !== (nextRound <= rules.regularRounds)) return null;
   const table = new Map(Object.keys(teams).map(team => [team, { wins: 0, losses: 0 }]));
   const seen = new Set<string>();
   const featured = new Map<string, Record<string, unknown>>();
@@ -67,9 +70,9 @@ function readFeaturedResults(
   for (const row of results) {
     if (!isRecord(row)) return null;
     const { id, stage, round, home, away, homePoints, awayPoints } = row;
-    if (typeof id !== 'string' || seen.has(id) || typeof round !== 'number' || !Number.isSafeInteger(round)
+    if (typeof id !== 'string' || seen.has(id) || !validSimulationRound(rules, season, stage, round)
       || typeof home !== 'string' || typeof away !== 'string' || home === away || !table.has(home) || !table.has(away)
-      || !isScore(homePoints) || !isScore(awayPoints) || homePoints === awayPoints
+      || !isScore(homePoints) || !isScore(awayPoints) || (!rules.allowsDraw && homePoints === awayPoints)
       || !validDelay(row.availabilityDelay, stage, home, away)) return null;
 
     if (stage === 'regular') {
@@ -80,8 +83,7 @@ function readFeaturedResults(
       table.get(loser)!.losses++;
       regularResults++;
     } else {
-      if (stage !== 'postseason' || phase !== 'complete' || round !== NBA_SHARED_ROUNDS + 1
-        || id !== `p${++postseasonResults}`) return null;
+      if (phase !== 'complete' || id !== `p${++postseasonResults}`) return null;
     }
     seen.add(id);
     if (home === featuredClub || away === featuredClub) featured.set(id, row);
@@ -143,15 +145,22 @@ function validTradeReceipts(
   return true;
 }
 
+function validBookedRosters(teams: Record<string, unknown>): boolean {
+  return hasNbaSharedClubs(teams) && Object.entries(teams).every(([id, club]) => isRecord(club) && club.abbr === id
+    && Array.isArray(club.players) && club.players.length >= NBA_TIPOFF_MIN && club.players.length <= NBA_ROSTER_MAX
+    && club.players.every(isRecord));
+}
+
 function validSeasonRecord(value: Record<string, unknown>, phase: unknown): boolean {
   if (typeof value.team !== 'string' || typeof value.athleteId !== 'string'
     || !isRecord(value.league) || !isRecord(value.league.teams)
-    || !Number.isInteger(value.league.round) || !Number.isInteger(value.league.season)
+    || !Number.isInteger(value.league.round) || !validSimulationSeasonYear(NBA_SHARED_COMPETITION_RULES, value.league.season)
+    || !validBookedRosters(value.league.teams)
     || !Array.isArray(value.league.schedule) || value.league.schedule.length !== NBA_SHARED_ROUNDS
     || !value.league.schedule.every(isNbaSharedSlate) || !Array.isArray(value.league.freeAgents)
     || !Array.isArray(value.games) || !Array.isArray(value.results) || !Array.isArray(value.postseason)
     || !validRehabSessions(value.rehabSessions, value.athleteId, Number(value.league.round))
-    || !validNbaSharedCalendar(value.calendar, Number(value.league.season), value.league.schedule.length)) return false;
+    || !validNbaSharedCalendar(value.calendar, value.league.season, value.league.schedule.length)) return false;
   const lastTradeRound = nbaSharedLastTradeRound(value.calendar, value.league.schedule.length) ?? NBA_SHARED_ROUNDS;
   if (!validTradeReceipts(value.trades, value.league.teams, value.team, value.athleteId,
     Math.min(Number(value.league.round), lastTradeRound))) return false;
@@ -162,7 +171,7 @@ function validSeasonRecord(value: Record<string, unknown>, phase: unknown): bool
     || signing.years !== 1 || typeof value.league.cap !== 'number' || !Number.isFinite(value.league.cap)
     || typeof signing.salary !== 'number' || signing.salary <= 0 || signing.salary !== nbaMinContract(value.league.cap))) return false;
   const featured = readFeaturedResults(value.results, value.league.teams, value.league.schedule,
-    Number(value.league.round), phase, value.team);
+    value.league.season, Number(value.league.round), phase, value.team);
   const club = value.league.teams[value.team];
   if (!featured || featured.size !== value.games.length || !isRecord(club) || !Array.isArray(club.players)
     || !club.players.some((player: unknown) => isRecord(player) && player.id === value.athleteId)) {
@@ -231,7 +240,6 @@ function validDraftReceipt(archive: NbaSharedSeasonArchive): boolean {
 
 function draftRostersMatch(league: NbaLeague, draft: NbaSharedDraftReceipt): boolean {
   const clubs = Object.values(league.teams);
-  if (clubs.some(club => !Array.isArray(club.players) || club.players.length < NBA_TIPOFF_MIN || club.players.length > NBA_ROSTER_MAX)) return false;
   const players = [...clubs.flatMap(club => club.players), ...league.freeAgents];
   if (new Set(players.map(player => player.id)).size !== players.length) return false;
   return draft.picks.every(pick => league.teams[pick.team]?.players.some(player =>
