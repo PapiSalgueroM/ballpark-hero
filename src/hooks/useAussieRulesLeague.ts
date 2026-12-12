@@ -5,6 +5,7 @@ import { markRestoredFinish } from '@/lib/restoredFinish';
 import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
 import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
 import { holdPendingSave } from '@/lib/safeStorage';
+import { newSimulationWorldId } from '@/lib/simulationWorldId';
 
 const unreadableSave = 'This save could not be read. Start a new career below; the old save is left where it is.';
 const lockRefused = 'This browser could not reserve the career save. Try the action again.';
@@ -165,7 +166,7 @@ export function useAussieRulesLeague() {
     return guarded(() => {
       // A new career uses the current clubs. An existing one keeps its saved club set.
       const next = createLeague(seed, clubId, CURRENT_CLUB_SET, true);
-      return next !== null && write(next, legacy);
+      return next !== null && write({ ...next, worldId: newSimulationWorldId() }, legacy);
     }, applied);
   };
   const dispatch = (action: LeagueAction, applied?: () => void): boolean => guarded(() => {

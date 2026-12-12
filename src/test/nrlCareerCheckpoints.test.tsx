@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backupKeysOf, BROKEN_SAVE_MARK } from '@/lib/brokenSaveRecovery';
 import { createNrlCareer, readNrlCareerSave, reduceNrlCareer, type NrlCareerState } from '@/lib/nrlCareer';
 import { createNrlSeason, NRL_DOMESTIC_SCORING_MODEL, NRL_SAVE_KEY, reduceNrlSeason } from '@/lib/nrlManager';
-import { NRL_SAVE_SLOTS } from '@/lib/nrlSaveSlots';
+import { canRestoreNrlSeasonCheckpoint, NRL_SAVE_SLOTS, nrlSeasonCanCredit, readNrlReplayCutoff } from '@/lib/nrlSaveSlots';
 import { createSaveFence, fenceKeyOf, saveFence } from '@/lib/saveFence';
 import { settlePendingSaves } from '@/lib/safeStorage';
 import NrlTeamManager from '@/pages/NrlTeamManager';
@@ -167,6 +167,85 @@ describe('NRL career checkpoints', () => {
     expect(readNrlCareerSave(raw(firstKey))?.season.round).toBe(current.season.round + 1);
     expect(raw(fenceKeyOf(firstKey))).toBe('1');
     expect(screen.queryByRole('button', { name: 'Retry save' })).toBeNull();
+  });
+
+  it('mints one world for a held first write and reuses its exact bytes after quota refusal', async () => {
+    const { request, grants } = holdNativeLocks();
+    const set = Storage.prototype.setItem;
+    const attempted: string[] = [];
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === firstKey) {
+        attempted.push(value);
+        if (attempted.length === 1) throw new DOMException('Storage full', 'QuotaExceededError');
+      }
+      set.call(this, key, value);
+    });
+    open('');
+    const choose = button('Manage Melbourne Storm');
+    fireEvent.click(choose);
+    fireEvent.click(choose);
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      'dukb-nrl-save:' + firstKey, { mode: 'exclusive' }, expect.any(Function),
+    );
+    expect(raw(firstKey)).toBeNull();
+    expect(settlePendingSaves()).toBe(false);
+    expect(attempted).toEqual([]);
+    await act(async () => { grants[0](); });
+
+    expect(raw(firstKey)).toBeNull();
+    expect(readNrlCareerSave(attempted[0])).toHaveProperty('worldId', expect.stringMatching(/^[a-f0-9]{32}$/));
+    click('Retry save');
+    expect(raw(firstKey)).toBeNull();
+    expect(request).toHaveBeenCalledTimes(2);
+    await act(async () => { grants[1](); });
+    expect(attempted).toEqual([attempted[0], attempted[0]]);
+    expect(raw(firstKey)).toBe(attempted[0]);
+    expect(settlePendingSaves()).toBe(true);
+  });
+
+  it('rejects a previous same-seed world checkpoint and keeps replay credit with its own world', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(17 / 2 ** 32);
+    const original = open('');
+    click('Manage Melbourne Storm');
+    const initial = raw(firstKey)!;
+    const started = readNrlCareerSave(initial)!;
+    click('Career saves');
+    selectCheckpoint();
+    expect(raw(pointKey(firstKey))).toBe(initial);
+
+    original.unmount();
+    const completed = closedSeason(started);
+    put(firstKey, bytes(completed));
+    open();
+    startRestore();
+    confirmRestore();
+    expect(raw(firstKey)).toBe(initial);
+    const cutoff = readNrlReplayCutoff(firstKey);
+    expect(cutoff?.through).toBe(2026);
+    expect(nrlSeasonCanCredit(started, cutoff)).toBe(false);
+
+    slotClick(1, 'Delete slot 1');
+    click('Delete career');
+    expect(raw(firstKey)).toBeNull();
+    expect(raw(pointKey(firstKey))).toBe(initial);
+    slotClick(1, 'New career in slot 1');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Board challenge/i }));
+    click('Manage Melbourne Storm');
+    const replacement = raw(firstKey)!;
+    const fresh = readNrlCareerSave(replacement)!;
+    expect(fresh.season.seed).toBe(started.season.seed);
+    expect(fresh.boardChallenge).toBe(true);
+    click('Career saves');
+    expect(slot(1).getByText('Checkpoint belongs to another career.')).toBeVisible();
+    expect(slot(1).queryByRole('button', { name: 'Restore checkpoint' })).not.toBeInTheDocument();
+    expect(nrlSeasonCanCredit(fresh, cutoff)).toBe(true);
+    expect(fresh.worldId).not.toBe(started.worldId);
+    const next = reduceNrlCareer(completed, { type: 'startNextSeason' });
+    expect(canRestoreNrlSeasonCheckpoint(next, completed)).toBe(true);
+    expect(canRestoreNrlSeasonCheckpoint({ ...next, worldId: fresh.worldId }, completed)).toBe(false);
+    expect(readNrlCareerSave(bytes({ ...fresh, worldId: 'invalid' }))).toBeNull();
+    expect(raw(firstKey)).toBe(replacement);
+    expect(raw(pointKey(firstKey))).toBe(initial);
   });
 
   it('copies original v1 bytes and restores a real live half in another slot', () => {

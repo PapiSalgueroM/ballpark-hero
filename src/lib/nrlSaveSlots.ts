@@ -59,8 +59,9 @@ export const nrlSeasonCheckpointKey = (key: string) => 'dukb-nrl-season-checkpoi
 const replayKey = (key: string) => 'dukb-nrl-checkpoint-replay:' + key;
 
 function careerId(career: NrlCareerState): string {
-  const { openingYear, openingRoster, season, customClub } = career;
-  // Rollover keeps the seed and the first completed club, even when the manager moves.
+  const { worldId, openingYear, openingRoster, season, customClub } = career;
+  if (worldId) return `world:${worldId}`;
+  // Older careers use the seed and initial club, which rollover preserves.
   const id = [openingYear, nrlOpeningClubId(career), season.seed,
     ...(season.domesticScoringModel ? [season.domesticScoringModel] : [])].join(':');
   if (customClub) return `${id}:custom:${JSON.stringify([customClub.name, customClub.ground, customClub.colour])}`;

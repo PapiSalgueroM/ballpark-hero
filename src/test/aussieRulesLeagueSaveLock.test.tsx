@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import AussieRulesLeagueBoard from '@/components/aussie-rules-manager/AussieRulesLeagueBoard';
-import { createLeague, CURRENT_CLUB_SET, LEGACY_SAVE_KEY, reduceLeague, SAVE_KEY, switchClubSet, type LeagueAction } from '@/lib/aussieRulesLeague';
+import { createLeague, CURRENT_CLUB_SET, LEGACY_SAVE_KEY, readLeagueSave, reduceLeague, SAVE_KEY, switchClubSet, type LeagueAction } from '@/lib/aussieRulesLeague';
 import { backupKeysOf, BROKEN_SAVE_MARK, routeSaveEntry } from '@/lib/brokenSaveRecovery';
 import { localCareerSaveLockName } from '@/lib/careerSaveLock';
 import { runSaveKeeper, stageRestore, takeOutcome } from '@/lib/saveKeeper';
@@ -68,6 +68,55 @@ function open(action: LeagueAction = modes[0].action) {
 const stage = () => expect(stageRestore(entry, backup, localStorage)).toEqual({ ok: true });
 
 describe('Aussie Rules Manager full-season save ownership', () => {
+  it('keeps a separate world for each accepted same-seed opening and reuses the first prepared save on retry', async () => {
+    const locks = queuedLocks();
+    vi.mocked(Math.random).mockReturnValue(0.125);
+    const writes: string[] = [];
+    const set = Storage.prototype.setItem;
+    const start = () => render(<MemoryRouter><AussieRulesLeagueBoard /></MemoryRouter>);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, bytes) {
+      if (key === SAVE_KEY) {
+        writes.push(bytes);
+        if (writes.length === 1) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      }
+      set.call(this, key, bytes);
+    });
+    const pick = (view: ReturnType<typeof render>) =>
+      fireEvent.click(view.container.querySelector<HTMLButtonElement>('[data-arl-club="club-00"]')!);
+    const view = start();
+    pick(view);
+    expect(writes).toHaveLength(0);
+    await locks.grant();
+    const proposed = readLeagueSave(writes[0]);
+    expect(proposed?.worldId).toMatch(/^[a-f0-9]{32}$/);
+    expect(read()).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'Retry save' }));
+    await locks.grant();
+    expect(writes[1] === writes[0] && read() === writes[0]).toBe(true);
+
+    fireEvent.click(view.getByText('Next match', { selector: 'div' }).closest('button')!);
+    fireEvent.click(view.container.querySelector<HTMLButtonElement>('[data-arl-prepare="rest"]')!);
+    await locks.grant();
+    fireEvent.click(view.getByRole('button', { name: 'Play the whole match' }));
+    await locks.grant();
+    const played = read();
+    expect(readLeagueSave(played)?.worldId).toBe(proposed?.worldId);
+    expect(readLeagueSave(played)?.results).toHaveLength(9);
+    view.unmount();
+    const resumed = start();
+    expect(read() === played).toBe(true);
+    fireEvent.click(resumed.getByRole('button', { name: 'New career' }));
+    fireEvent.click(resumed.getByRole('button', { name: 'Start again' }));
+    await locks.grant();
+    pick(resumed);
+    await locks.grant();
+    const replacement = readLeagueSave(read());
+    expect(replacement?.seed).toBe(proposed?.seed);
+    expect(replacement?.worldId).toMatch(/^[a-f0-9]{32}$/);
+    expect(replacement?.worldId).not.toBe(proposed?.worldId);
+    expect(readLeagueSave(JSON.stringify({ ...replacement, worldId: 'invalid' }))).toBeNull();
+  });
+
   it.each(modes)('preserves exact accepted bytes when $label runs ahead of the staged restore', async ({ label, action }) => {
     const { before, after, earlier, view } = open(action);
     const locks = queuedLocks();

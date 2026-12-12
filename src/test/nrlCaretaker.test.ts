@@ -26,12 +26,17 @@ function atTheVacancy() {
 
 describe('NRL same-season caretaker appointment', () => {
   it('keeps an imported branch local after an appointment and season finish', () => {
-    const imported = reload({ ...atTheVacancy(), importedFromFile: true })!;
+    const worldId = '1'.repeat(32);
+    const imported = reload({ ...atTheVacancy(), importedFromFile: true, worldId })!;
     let accepted = reduceNrlCareer(imported, appointment);
     expect(accepted.season.clubId).toBe(destinationId);
     while (accepted.season.phase !== 'complete') accepted = advance(accepted);
-    expect(reload(accepted)?.importedFromFile).toBe(true);
+    expect(reload(accepted)).toMatchObject({ importedFromFile: true, worldId });
+    expect(sameNrlCareer(imported, accepted)).toBe(true);
     expect(nrlSeasonCanCredit(accepted, null)).toBe(false);
+    const next = reduceNrlCareer(accepted, { type: 'startNextSeason' });
+    expect(next.season.year).toBe(year + 1);
+    expect(reload(next)).toMatchObject({ importedFromFile: true, worldId });
   });
 
   it('appoints the next coach once in the same league before the Dragons’ Round 14 match', () => {

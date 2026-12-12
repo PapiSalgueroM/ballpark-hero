@@ -51,6 +51,7 @@ import {
 import { saveFence, type FenceWrite } from '@/lib/saveFence';
 import { reloadToRetryChunk } from '@/lib/freshBuild';
 import { holdPendingSave } from '@/lib/safeStorage';
+import { newSimulationWorldId } from '@/lib/simulationWorldId';
 import { NRL_WORLD_CUP_STAGES } from '@/lib/nrlWorldCupSave';
 import { nrlClubName, type NrlCustomClub } from '@/lib/nrlClubIdentity';
 
@@ -3102,7 +3103,8 @@ function NrlManagerScreen({ entry, showSlots, rules }: {
     if (moved || isPending() || startRequest.current || current.current || committed.current !== null) return;
     const seed = Math.floor(Math.random() * 0x1_0000_0000);
     const persistNewCareer = (next: NrlCareerState) => persist({
-      ...next, season: { ...next.season, domesticScoringModel: NRL_DOMESTIC_SCORING_MODEL, halftimeInjuryCover: true },
+      ...next, worldId: newSimulationWorldId(),
+      season: { ...next.season, domesticScoringModel: NRL_DOMESTIC_SCORING_MODEL, halftimeInjuryCover: true },
       ...(next.season.year === 2026 && { originClubCalendar: true as const, originClubRecovery: true as const }),
     });
     if (openingNames) {

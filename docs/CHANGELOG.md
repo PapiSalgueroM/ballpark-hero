@@ -51,6 +51,8 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 - Both linked NBA roles reopen accepted front office rotation choices from the current and archived season. [Rotation history](audits/NBA-SHARED-ROTATION-HISTORY-2026-12-12.md)
 
+- New NRL Team Manager careers keep distinct checkpoint and replay-credit identities. New Aussie Rules Manager full seasons keep an ID through play and reload. [World identity](audits/NRL-AUSSIE-WORLD-IDENTITY-2026-12-12.md)
+
 ## December 11, 2026 played Championship
 
 The 2026/27 Championship has 46 playable rounds with 552 verified pairings and 533 corroborated senior registrations. The saved table seeds the promotion bracket, and the match book carries availability and timed goals through the play-offs. A seeded Wolves playthrough reached the 2027 Premier League after a sixth-place finish. Old Championship saves retain their previous fast-season flow. [Evidence and assumptions](audits/SOCCER-CAREER-PLAYED-CHAMPIONSHIP-2026-12-11.md)

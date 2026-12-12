@@ -1,3 +1,7 @@
+### December 12, 2026. NRL and Aussie Rules career ownership
+
+NRL Team Manager now refuses a deleted career's checkpoint when a new career starts in the same slot with the same club and seed. An accepted ID also scopes replay credit. Aussie Rules Manager keeps distinct IDs for full-season starts with the same club and seed. Both widths reopened exact accepted and earlier save bytes. All 151 focused tests, app types, the build and all 15 site-output checks passed. [World identity and restore proof](audits/NRL-AUSSIE-WORLD-IDENTITY-2026-12-12.md)
+
 ### December 12, 2026. Master requirements trace
 
 The permanent checklist now maps 32 Word specification sections to scoped evidence and the work still open. All 85 source and evidence references resolve to tracked files. [Requirements trace](audits/MASTER-REQUIREMENTS-TRACE-2026-12-12.md)

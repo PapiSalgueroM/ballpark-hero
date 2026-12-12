@@ -43,6 +43,7 @@ import { CURRENT_FINALS_FORMAT, EXTRA_TIME, exitForTie, FINALS_PRESETS, type Aus
 import { eliminated, finalsWeeks, resolveWeek, type TieOutcome } from '@/lib/finalsBracket';
 import type { HubTile } from '@/components/hub/HubTiles';
 import { AFL_CLUBS_2026 } from '@/data/aflClubs2026';
+import { isSimulationWorldId } from '@/lib/simulationWorldId';
 
 export const SLUG = 'aussie-rules-manager';
 export const SAVE_KEY = 'aussie-rules-manager-save-v2';
@@ -93,6 +94,7 @@ export interface HistoryRow {
 export interface LeagueState {
   /** Round 1572: present only on a real club career, new or switched (switchClubSet) ('afl2026'); absent is Round 1014's invented league. */
   version: 2; seed: number; myClub: string; clubName: string; clubSet?: 'afl2026'; season: number; format: AussieFinalsFormat;
+  worldId?: string;
   phase: LeaguePhase; stage: LeagueStage; round: number; week: number;
   clubs: LeagueClub[]; starters: string[]; bench: string[]; preparation: Preparation | null; swapsThisBreak: number;
   match: Match | null; results: Match[]; goals: Record<string, number>;
@@ -1099,6 +1101,10 @@ export function validLeagueState(value: unknown): value is LeagueState {
   if (keys && value && Object.prototype.hasOwnProperty.call(value, 'preferredLineup')) keys.push('preferredLineup');
   if (keys && value && Object.prototype.hasOwnProperty.call(value, 'halftimeInterchange')) keys.push('halftimeInterchange');
   if (keys && value && Object.prototype.hasOwnProperty.call(value, 'injuries')) keys.push('injuries');
+  if (keys && value && Object.prototype.hasOwnProperty.call(value, 'worldId')) {
+    if (!isSimulationWorldId((value as LeagueState).worldId)) return false;
+    keys.push('worldId');
+  }
   if (!keys || !exactKeys(value, keys) || value.version !== 2 || !validSeed(value.seed) || !isClubId(value.myClub) || value.clubName !== clubFull(value, value.myClub as string)) return false;
   if (!int(value.season, 1, 10000) || !(value.format === 'final8' || value.format === 'wildcard') || !PHASES.includes(value.phase as LeaguePhase)) return false;
   if (!(value.stage === 'homeAway' || value.stage === 'finals') || !int(value.round, 0, ROUNDS - 1) || !int(value.week, 0, 8) || !int(value.nextId, CLUB_COUNT * LIST_SIZE, 999999)) return false;
