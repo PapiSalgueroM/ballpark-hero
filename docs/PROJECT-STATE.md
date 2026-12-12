@@ -1,3 +1,7 @@
+### December 12, 2026. NFL, MLB, NHL and My Career recovery
+
+The NFL, MLB and NHL front offices and the four classic My Career routes now check the save they opened before writing under the same lock as recovery. The browser preserved the exact accepted Seattle, Boston baseball, Boston hockey and Green Bay athlete turns before restoring the chosen career. It also repeated the earlier three recoveries. The front office suite passed 157 focused tests and the shared athlete suite passed 227. The wider scanner still reports 12 direct-write and 51 refusal findings. [Classic recovery follow-up](audits/CLASSIC-CAREER-RECOVERY-2026-12-12.md#nfl-mlb-nhl-and-classic-my-career-follow-up)
+
 ### December 12, 2026. Classic career recovery and the shared athlete profile
 
 Classic NBA Front Office and both college dynasties now protect each active turn with the same browser lock as restore. All three built routes kept the exact accepted turn under an intentional two-tab interleave. A Duke career advanced while Alabama's lock was held. Soccer Career and NBA Shared Season also share a read profile that displays the athlete's saved age, position and rating. The Soccer journey kept its exact bytes and both NBA roles reopened the same updated profile after rollover. [Classic career recovery](audits/CLASSIC-CAREER-RECOVERY-2026-12-12.md) · [Shared athlete profile](audits/SHARED-ATHLETE-READ-PROFILE-2026-12-12.md)

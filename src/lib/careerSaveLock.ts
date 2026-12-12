@@ -16,7 +16,11 @@ export function careerSaveLockName(path: string, saveKey: string): string | null
     case '/nba-front-office':
     case '/front-office':
     case '/mlb-front-office':
-    case '/nhl-front-office': return localCareerSaveLockName(saveKey);
+    case '/nhl-front-office':
+    case '/nba-my-career':
+    case '/nfl-my-career':
+    case '/mlb-my-career':
+    case '/nhl-my-career': return localCareerSaveLockName(saveKey);
     default: return null;
   }
 }
@@ -26,7 +30,7 @@ export function hasCareerSaveLock(): boolean {
 }
 
 /** Runs the full save decision while the browser grants this tab the named lock. */
-export async function withCareerSaveLock<T>(name: string, mutate: () => T): Promise<T> {
+export async function withCareerSaveLock<T>(name: string, mutate: () => T | PromiseLike<T>): Promise<T> {
   const locks = globalThis.navigator?.locks;
   if (typeof locks?.request !== 'function') return mutate();
   return locks.request(name, { mode: 'exclusive' }, mutate);

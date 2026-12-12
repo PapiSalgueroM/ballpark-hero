@@ -4,9 +4,8 @@ import { buildDraftNight } from '@/lib/draftNight';
 import type { DraftNight } from '@/lib/draftNight';
 import { Briefcase, Crown, RotateCcw, ShieldHalf } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
-import SaveMovedNotice from '@/components/SaveMovedNotice';
-import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
-import { holdPendingSave } from '@/lib/safeStorage';
+import { FrontOfficeSaveGate } from '@/components/front-office-shared/FrontOfficeSaveGate';
+import { keepFrontOfficeRecap, useFrontOfficeSave, type FrontOfficeSave } from '@/components/front-office-shared/useFrontOfficeSave';
 import { NHL_TEAMS, NHL_TEAM_MAP } from '@/data/conquestDataNhl';
 import {
   initNhlLeague, simNhlRound, nhlFoStandings, runNhlFoPlayoffs, nhlOffseason,
@@ -182,7 +181,7 @@ interface SaveShape {
 
 function ContributorPicker({ league, team, onApply, onAuto, onTrial, onBack }: {
   league: NhlLeague; team: NhlGmTeam; onApply: (value: NhlContributors) => boolean; onAuto: () => boolean;
-  onTrial: (goalieId: string) => boolean; onBack: () => void;
+  onTrial: (goalieId: string, finish: (saved: boolean) => void) => void; onBack: () => void;
 }) {
   const effective = nhlContributors(team);
   const [draft, setDraft] = useState<NhlContributors>(() => nhlContributors(team));
@@ -228,9 +227,10 @@ function ContributorPicker({ league, team, onApply, onAuto, onTrial, onBack }: {
   const trialChoices = nhlGoalieTrialChoices(league, team.abbr);
   const prospect = trialChoices?.eligible.find(row => row.player.id === prospectId);
   const saveTrial = (id: string) => {
-    const saved = onTrial(id);
-    setTrialSaveFailed(!saved);
-    if (saved) setProspectId('');
+    onTrial(id, saved => {
+      setTrialSaveFailed(!saved);
+      if (saved) setProspectId('');
+    });
   };
   const toggle = (key: typeof groups[number]['key'], id: string, cap: number) => {
     setDraft(previous => {
@@ -321,6 +321,12 @@ function ContributorPicker({ league, team, onApply, onAuto, onTrial, onBack }: {
 }
 
 export default function NhlFrontOfficeBoard() {
+  const save = useFrontOfficeSave(SAVE_KEY);
+  return <FrontOfficeSaveGate save={save}><NhlFranchise save={save} /></FrontOfficeSaveGate>;
+}
+
+function NhlFranchise({ save }: { save: FrontOfficeSave }) {
+  const { confirmed, write: writeSave } = save;
   const [phase, setPhase] = useState<Phase>('pick');
   const [saveError, setSaveError] = useState(false);
   /* Round 204: the hub is tiles now, so null means the hub itself and a
@@ -359,8 +365,7 @@ export default function NhlFrontOfficeBoard() {
   const [draftNight, setDraftNight] = useState<DraftNight | null>(null);
   const [picksLeft, setPicksLeft] = useState(0);
   const [draftBatchesLeft, setDraftBatchesLeft] = useState<number | null>(null);
-  const legacyRecap = useRef<{ raw: string; draft: string | null } | null>(null);
-  const [recapWrite, setRecapWrite] = useState<'failed' | 'moved' | null>(null);
+  const legacyRecap = useRef<string | null>(null);
   const draftAction = useRef(false);
   useEffect(() => { draftAction.current = false; }, [league, draftClass, picksLeft, draftBatchesLeft]);
   const [tradePartner, setTradePartner] = useState('');
@@ -441,6 +446,7 @@ export default function NhlFrontOfficeBoard() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
+      confirmed.current = raw;
       if (!raw) return;
       const parsed: unknown = JSON.parse(raw);
       if (!isFrontOfficeSave(parsed, 'NHL', NHL_FO_ROUNDS)) { setSaveError(true); return; }
@@ -488,7 +494,7 @@ export default function NhlFrontOfficeBoard() {
          save from before this round has nothing to draw, so it opens on the
          draft, which is where the recap's only button leads. */
       if (s.postseason) { setSeries(s.postseason.series); setChampion(s.postseason.champion); setGradeLine(s.postseason.gradeLine ?? null); }
-      if (!s.fired && s.phase === 'recap' && !s.postseason) legacyRecap.current = { raw, draft: null };
+      if (!s.fired && s.phase === 'recap' && !s.postseason) legacyRecap.current = raw;
       if (s.fired) setPhase('fired');
       else if (s.phase !== 'recap') setPhase(s.phase);
       else if (s.postseason) setPhase('recap');
@@ -497,44 +503,9 @@ export default function NhlFrontOfficeBoard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const retryLegacyDraft = useCallback(() => {
-    const pending = legacyRecap.current;
-    if (!pending?.draft) return true;
-    const { raw, draft } = pending;
-    const refuse = (status: 'failed' | 'moved') => {
-      setRecapWrite(status);
-      return false;
-    };
+  const persist = useCallback((patch: Partial<SaveShape>, lg: NhlLeague | null, team: string, finish?: (saved: boolean) => void) => {
     try {
-      if (localStorage.getItem(SAVE_KEY) !== raw) return refuse('moved');
-      const entry = routeSaveEntry('/nhl-front-office');
-      if (!entry) return refuse('failed');
-      let backup = backupKeysOf(entry, localStorage).find(key => localStorage.getItem(key) === raw);
-      if (backup === undefined) {
-        const copy = copyAside(entry, localStorage, undefined, false, { raw, slot: 1 });
-        if (copy.ok && copy.backupKey) backup = copy.backupKey;
-      }
-      const kept = backup !== undefined && localStorage.getItem(backup) === raw;
-      if (localStorage.getItem(SAVE_KEY) !== raw) return refuse('moved');
-      if (!kept) return refuse('failed');
-      localStorage.setItem(SAVE_KEY, draft);
-      if (localStorage.getItem(SAVE_KEY) !== draft) return refuse('failed');
-      legacyRecap.current = null;
-      setRecapWrite(null);
-      return true;
-    } catch {
-      setRecapWrite('failed');
-      return false;
-    }
-  }, []);
-
-  useEffect(() => {
-    if (recapWrite === 'failed') return holdPendingSave(retryLegacyDraft);
-  }, [recapWrite, retryLegacyDraft]);
-
-  const persist = useCallback((patch: Partial<SaveShape>, lg: NhlLeague | null, team: string) => {
-    try {
-      if (!lg) return false;
+      if (!lg) { finish?.(false); return; }
       const result = readLastRound(lastRound.current, lg, team);
       const history = readFoRoundHistory(roundHistory.current, lg, team, NHL_FO_ROUNDS);
       const canPin = (patch.phase ?? phase) === 'draft' && (patch.picksLeft ?? picksLeft) > 0;
@@ -548,14 +519,18 @@ export default function NhlFrontOfficeBoard() {
         draftShortlist: shortlist.length ? shortlist : undefined,
       } satisfies SaveShape);
       const legacy = legacyRecap.current;
-      if (legacy) {
-        legacy.draft ??= bytes;
-        return retryLegacyDraft();
-      }
-      localStorage.setItem(SAVE_KEY, bytes);
-      return true;
-    } catch { return false; }
-  }, [phase, titles, seasonsPlayed, draftClass, picksLeft, draftBatchesLeft, mandate, trust, fired, pressTilt, seasonTradeLine, champion, series, gradeLine, draftShortlist, retryLegacyDraft]);
+      writeSave(bytes, {
+        ...(legacy !== null ? {
+          prepare: current => keepFrontOfficeRecap('/nhl-front-office', legacy, current),
+          failureMessage: 'Your season recap is still saved. Keep this page open and retry saving the draft.',
+        } : { retry: !finish }),
+        finish: result => {
+          if (result === 'written') legacyRecap.current = null;
+          finish?.(result === 'written');
+        },
+      });
+    } catch { finish?.(false); }
+  }, [phase, titles, seasonsPlayed, draftClass, picksLeft, draftBatchesLeft, mandate, trust, fired, pressTilt, seasonTradeLine, champion, series, gradeLine, draftShortlist, writeSave]);
 
   const label = (abbr: string) => {
     const t = NHL_TEAM_MAP.get(abbr);
@@ -783,12 +758,12 @@ export default function NhlFrontOfficeBoard() {
     if (draftAction.current || !league || !draftClass?.some(player => player.id === id) || picksLeft <= 0) return;
     const next = draftShortlist.includes(id) ? draftShortlist.filter(held => held !== id) : [...draftShortlist, id];
     if (next.length > DRAFT_SHORTLIST_LIMIT) return;
-    const ok = persist({ draftShortlist: next }, league, myTeam);
-    setShortlistSaveFailed(!ok);
-    if (ok) {
+    persist({ draftShortlist: next }, league, myTeam, saved => {
+      setShortlistSaveFailed(!saved);
+      if (!saved) return;
       setDraftShortlist(next);
       if (draftFilter === 'shortlist' && !next.includes(id)) shortlistReturn.current?.focus({ preventScroll: true });
-    }
+    });
   };
 
   const draftPick = (id: string) => {
@@ -959,13 +934,17 @@ export default function NhlFrontOfficeBoard() {
     setLeague(lg); persist({}, lg, myTeam);
     return true;
   };
-  const changeGoalieTrial = (goalieId: string): boolean => {
-    if (!league || contributorCommit.current === league) return false;
+  const changeGoalieTrial = (goalieId: string, finish: (saved: boolean) => void) => {
+    if (!league || contributorCommit.current === league) { finish(false); return; }
     const next = setNhlGoalieTrial(league, myTeam, goalieId);
-    if (next === league || !persist({}, next, myTeam)) return false;
-    contributorCommit.current = league;
-    setLeague(next);
-    return true;
+    if (next === league) { finish(false); return; }
+    persist({}, next, myTeam, saved => {
+      if (saved) {
+        contributorCommit.current = league;
+        setLeague(next);
+      }
+      finish(saved);
+    });
   };
   const doSign = (pid: string) => {
     if (!league) return;
@@ -1092,15 +1071,17 @@ export default function NhlFrontOfficeBoard() {
   };
 
   const reset = () => {
-    localStorage.removeItem(SAVE_KEY);
-    lastRound.current = null;
-    roundHistory.current = null;
-    setWaiverReceipt(null);
-    setPhase('pick'); setLeague(null); setMyTeam('');
-    setMandate(null); setTrust(FO_TRUST_START); setFired(false); setGradeLine(null);
-    setPresser(null); setPressTilt(0); setSeasonTradeLine(null);
-    setGm(null); setGmOpen(null);
-    setXpLine(null); setLandedAt(null);
+    writeSave(null, { finish: result => {
+      if (result !== 'written') return;
+      lastRound.current = null;
+      roundHistory.current = null;
+      setWaiverReceipt(null);
+      setPhase('pick'); setLeague(null); setMyTeam('');
+      setMandate(null); setTrust(FO_TRUST_START); setFired(false); setGradeLine(null);
+      setPresser(null); setPressTilt(0); setSeasonTradeLine(null);
+      setGm(null); setGmOpen(null);
+      setXpLine(null); setLandedAt(null);
+    } });
   };
 
   /* Round 987: the desk boxes. The first tap on one, on a save from before
@@ -1229,13 +1210,7 @@ export default function NhlFrontOfficeBoard() {
     career: careerOf(league),
   } : null;
 
-  if (recapWrite === 'moved') return <SaveMovedNotice message="This franchise changed in another tab. Reload to continue." />;
-  if (recapWrite === 'failed') return (
-    <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs">
-      <p>Your season recap is still saved. Keep this page open and retry saving the draft.</p>
-      <button type="button" onClick={retryLegacyDraft} className="mt-2 min-h-11 min-w-11 rounded-full border border-destructive/50 px-3 font-bold">Retry save</button>
-    </div>
-  );
+  if (save.status === 'failed' && save.failureMessage) return null;
 
   if (phase === 'pick' || !league || !my) {
     return (
@@ -1243,7 +1218,7 @@ export default function NhlFrontOfficeBoard() {
         {saveError && (
           <div role="alert" className="rounded-xl border border-destructive/40 bg-card p-4 text-sm">
             <p>We couldn&apos;t open this save. Pick a team to start a new franchise. Your old save stays here until you pick a team or delete it.</p>
-            <button onClick={() => { localStorage.removeItem(SAVE_KEY); setSaveError(false); }} className="mt-3 rounded-lg border border-border px-3 py-2 font-semibold hover:border-primary">Delete unusable save</button>
+            <button onClick={() => { writeSave(null, { finish: result => { if (result === 'written') setSaveError(false); } }); }} className="mt-3 rounded-lg border border-border px-3 py-2 font-semibold hover:border-primary">Delete unusable save</button>
           </div>
         )}
         <div className="rounded-2xl border border-border bg-card p-4 text-center">

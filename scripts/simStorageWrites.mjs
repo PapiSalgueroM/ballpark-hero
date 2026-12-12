@@ -151,10 +151,10 @@
  *      guarded writes, 85 with an empty catch, 37 that do something; the
  *      union is in the summary line. Fewer keys than SITE_FLOOR means the
  *      scanner is broken, not that the games stopped remembering.
- *   SIM_STORAGE_WRITES_CONTROL=unnamed  (Round 1210) takes the holdPendingSave
- *                                        call out of the US career board:
- *                                        section 7 must say its NAMED entry
- *                                        names nothing.
+ *   SIM_STORAGE_WRITES_CONTROL=unnamed  (Round 1210) removes the US career
+ *                                        board's retry and both in-flight
+ *                                        holds: section 7 must find no hold
+ *                                        for its NAMED entry.
  *   SIM_STORAGE_WRITES_CONTROL=newsite  (Round 1210) plants a guarded write
  *                                        whose catch calls a setter in a file
  *                                        that has no storage write: section 7
@@ -165,11 +165,11 @@
  *                                        entry stale.
  *   The six below came out of the review of Round 1210 (2026-10-10), which
  *   moved a hold into a function that reads nothing and stayed green:
- *   SIM_STORAGE_WRITES_CONTROL=deadhold moves the US board's hold into a
- *                                        nested function of the same effect
- *                                        that reads nothing: section 7 must
- *                                        say NAMED names nothing although
- *                                        the file still has a hold.
+ *   SIM_STORAGE_WRITES_CONTROL=deadhold moves the US board's retry hold into
+ *                                        a nested function of the same effect
+ *                                        that reads nothing. The in-flight
+ *                                        holds still exist. Section 7 must
+ *                                        say NAMED names nothing.
  *   SIM_STORAGE_WRITES_CONTROL=partial  plants a hook that keeps two refused
  *                                        saves and holds one, with one OWED
  *                                        entry for both: section 7 must call
@@ -232,8 +232,15 @@ else if (CONTROL === 'recheck') control('src/lib/safeStorage.ts', 'if (refusedWr
 else if (CONTROL === 'once') control('src/lib/safeStorage.ts', 'if (!probedWrites && !raw && local.real) {', 'if (!raw && local.real) {');
 else if (CONTROL === 'unlearn') control('src/lib/safeStorage.ts', 'localStorage.setItem(key, value);', 'localStorage.setItem(key, value); setRefusedWrite(false);');
 else if (CONTROL === 'held') control('src/lib/safeStorage.ts', 'if (pendingSaves.size > 0) return getStorageTrouble();', '');
-else if (CONTROL === 'unnamed') control('src/components/us-career/UsCareerBoard.tsx', 'return holdPendingSave(() => { retrySave(); return pendingSave.current === null; });', 'return undefined;');
-else if (CONTROL === 'deadhold') control('src/components/us-career/UsCareerBoard.tsx', 'return holdPendingSave(() => { retrySave(); return pendingSave.current === null; });', 'const dead = () => holdPendingSave(() => true); void dead; return undefined;');
+else if (CONTROL === 'unnamed' || CONTROL === 'deadhold') {
+  const file = 'src/components/us-career/UsCareerBoard.tsx';
+  control(file, 'return holdPendingSave(() => { retrySave(); return pendingSave.current === null; });',
+    CONTROL === 'unnamed' ? 'return undefined;' : 'const dead = () => holdPendingSave(() => true); void dead; return undefined;', true);
+  if (CONTROL === 'unnamed') {
+    control(file, 'const stopWaiting = holdPendingSave(() => pendingSave.current === null);', 'const stopWaiting = () => {};', true);
+    control(file, 'const stopWaiting = holdPendingSave(() => false);', 'const stopWaiting = () => {};', true);
+  }
+}
 else if (CONTROL === 'nativeunlink') control('src/components/nrl-manager/NrlWorldCup.tsx', "setSaveFailed(outcome === 'failed');", 'setSaveFailed(false);', true);
 else if (CONTROL === 'classic-nba-hold') {
   const file = 'src/components/nba-front-office/NbaFrontOfficeBoard.tsx';
@@ -542,19 +549,13 @@ console.log('6. "full" is taken back in one place, the recheck, and never while 
    2026-10-10; the keys, not the lines, are what the harness holds. */
 const NAMED = [
   { file: 'src/components/us-career/UsCareerBoard.tsx', keys: ['state:saveFailure'],
-    why: 'the effect under retrySave holds the save while saveFailed (saveFailure !== null) is true, Round 1144' },
+    why: 'the refusal effect retries the same pending athlete bytes or removal with a source check under the career lock; the shorter in-flight holds only protect queued work' },
   { file: 'src/pages/SoccerCareer.tsx', keys: ['state:saveFailed'],
     why: 'the page retries the latest fenced career save before an app refresh while the save warning is active' },
-  { file: 'src/components/front-office/FrontOfficeBoard.tsx', keys: ['state:saveWriteFailed'],
-    why: 'the active board retries its most recent serialized save before an app refresh while the save warning is active' },
-  { file: 'src/components/front-office/FrontOfficeBoard.tsx', keys: ['write:retryLegacyDraft'],
-    why: 'the held legacy recap retries the same serialized draft after checking the original and its backup' },
+  { file: 'src/components/front-office-shared/useFrontOfficeSave.ts', keys: ['write:mutate'],
+    why: 'the shared NFL, MLB and NHL writer holds queued and refused franchise bytes until its checked retry writes them or discovers a moved slot' },
   { file: 'src/components/college-dynasty/CollegeDynastyBoard.tsx', keys: ['write:commitDraft', 'keeps:retrySave'],
     why: 'the retry holds and compares the source before committing the same draft under the shared save lock' },
-  { file: 'src/components/nhl-front-office/NhlFrontOfficeBoard.tsx', keys: ['state:recapWrite', 'keeps:retryLegacyDraft'],
-    why: 'the effect holds the first draft save from an older recap until it can keep the verified original and save the draft' },
-  { file: 'src/components/mlb-front-office/MlbFrontOfficeBoard.tsx', keys: ['state:recapWrite', 'keeps:retryLegacyDraft'],
-    why: 'the effect holds the first draft save from an older recap until the verified original and the pending draft can both be saved' },
   { file: 'src/components/nrl-manager/NrlWorldCup.tsx', keys: ['state:saveFailed', 'keeps:safeSetItem'],
     why: 'the verdict sets the save warning and holds the same refused World Cup run before a reload' },
   { file: 'src/hooks/useClubManager.ts', keys: ['state:saveFailed', 'keeps:saveCareer', 'keeps:persist', 'keeps:retrySave'],
@@ -634,6 +635,10 @@ const NOTHING_HELD = [
   /* Round 1570: a Hall wall plaque is derived from the retired career's own save, never progress of its own */
   { file: 'src/components/us-career/UsCareerBoard.tsx', keys: ['state:wallRefused'],
     why: 'the Hall wall plaque the browser refused: it is built from the retired career, which is still on its own save, so the next load puts it up again; the state only lets the wall say this player was not kept' },
+  { file: 'src/components/mlb-front-office/MlbFrontOfficeBoard.tsx', keys: ['state:rotationSaveError', 'state:farmSaveError', 'state:developmentSaveError', 'state:bullpenSaveError', 'state:octoberSaveError'],
+    why: 'the roster or lineup choice updates the board only after a verified write; a refused choice can be selected again and leaves the existing franchise in place' },
+  { file: 'src/components/nhl-front-office/NhlFrontOfficeBoard.tsx', keys: ['state:trialSaveFailed', 'state:shortlistSaveFailed'],
+    why: 'the goalie trial or shortlist updates the board only after a verified write; a refused choice can be selected again and leaves the existing franchise in place' },
   /* "the save on disk was bad", which is not a refused write */
   { file: 'src/pages/SoccerCareer.tsx', keys: ['state:saveError'],
     why: 'true when the stored save could not be opened (restoredSave.invalid), not when a write was refused' },
@@ -924,7 +929,9 @@ let owedTotal = 0;
     if (!unheld.length) continue;
     const holds = holdsIn(entry.file).length;
     bad.push(`NAMED names nothing for ${unheld.join(' and ')}: ${entry.file} has ${holds} holdPendingSave call(s) and none sits in a function that reads it (the state or a const made from it, or the save function by name, in the function's own body or its hook's dependency list), so a reload would throw the refused save away. A hold answers for the save its own function reads, never for the whole file`);
-    if (aim.what === `${entry.file} ${entry.keys.join(' + ')}` && (CONTROL !== 'deadhold' || holds > 0)) aim.fired = true;
+    if (aim.what === `${entry.file} ${entry.keys.join(' + ')}`
+      && (CONTROL !== 'unnamed' || holds === 0)
+      && (CONTROL !== 'deadhold' || holds > 0)) aim.fired = true;
   }
   for (const entry of OWED) {
     if (!sites.has(entry.file)) continue;

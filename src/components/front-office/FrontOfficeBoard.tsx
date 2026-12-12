@@ -1,8 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Briefcase, ChevronLeft, Crown, RotateCcw, ShieldHalf } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
-import SaveMovedNotice from '@/components/SaveMovedNotice';
-import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
+import { FrontOfficeSaveGate } from '@/components/front-office-shared/FrontOfficeSaveGate';
+import { keepFrontOfficeRecap, useFrontOfficeSave, type FrontOfficeSave } from '@/components/front-office-shared/useFrontOfficeSave';
 import { FO_TEAMS, FO_TEAM_MAP } from '@/data/frontOfficePlayers';
 import { DraftNightCard } from '@/components/front-office-shared/DraftNightCard';
 import { buildDraftNight } from '@/lib/draftNight';
@@ -43,7 +43,6 @@ import { openTalks, standFirm, type TalksState } from '@/lib/foTradeTalks';
 import { TradeTalksCard } from '@/components/front-office-shared/TradeTalksCard';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { recordActivity } from '@/lib/completions';
-import { holdPendingSave } from '@/lib/safeStorage';
 import { cn } from '@/lib/utils';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 // Round 180: the owner upstairs, shared engine and card.
@@ -203,13 +202,16 @@ interface SaveShape {
 }
 
 export default function FrontOfficeBoard() {
+  const save = useFrontOfficeSave(SAVE_KEY);
+  return <FrontOfficeSaveGate save={save}><NflFranchise save={save} /></FrontOfficeSaveGate>;
+}
+
+function NflFranchise({ save }: { save: FrontOfficeSave }) {
+  const { confirmed: savedBytes, write: writeSave } = save;
   const [phase, setPhase] = useState<Phase>('pick');
   const [saveError, setSaveError] = useState(false);
-  const [saveWriteFailed, setSaveWriteFailed] = useState(false);
-  const legacyRecap = useRef<{ raw: string; draft: string | null; attempted: boolean } | null>(null);
-  const [recapWrite, setRecapWrite] = useState<'failed' | 'moved' | null>(null);
-  const pendingSave = useRef<string | null>(null);
-  const savedBytes = useRef<string | null>(null);
+  const saveWriteFailed = save.status === 'failed';
+  const legacyRecap = useRef<string | null>(null);
   const reserveSaveBase = useRef<string | null>(null);
   const [reserveSaveChanged, setReserveSaveChanged] = useState(false);
   /* Round 204: the hub is tiles now, so null means the hub itself and a
@@ -415,6 +417,7 @@ export default function FrontOfficeBoard() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
+      savedBytes.current = raw;
       if (!raw) return;
       const parsed: unknown = JSON.parse(raw);
       if (!isFrontOfficeSave(parsed, 'NFL', REGULAR_WEEKS)) { setSaveError(true); return; }
@@ -428,7 +431,6 @@ export default function FrontOfficeBoard() {
          is minted from the same counter, so it shares the id space. */
       ensureFoLeagueIds(s.league, s.draftClass);
       if (!validNflInjuredReserve(s.league)) { setSaveError(true); return; }
-      savedBytes.current = raw;
       /* Round 1542: a season block, an award history, a man's awards or first year that does not read whole is
          deleted from the stored league ITSELF, here, before any restore path below hands the stored save back to
          persist (openDraft's restore and a rebuilt bracket both do): the save then loads as it would without it. */
@@ -492,7 +494,7 @@ export default function FrontOfficeBoard() {
          this round has nothing to draw, so it opens on the draft, which is
          where the recap's only button leads. */
       if (s.postseason) { setPlayoffRounds(s.postseason.rounds); setChampion(s.postseason.champion); setGradeLine(s.postseason.gradeLine ?? null); }
-      if (!s.fired && s.phase === 'recap' && !s.postseason) legacyRecap.current = { raw, draft: null, attempted: false };
+      if (!s.fired && s.phase === 'recap' && !s.postseason) legacyRecap.current = raw;
       if (s.fired) setPhase('fired');
       else if (s.phase !== 'recap') setPhase(s.phase);
       else if (s.postseason) setPhase('recap');
@@ -512,104 +514,42 @@ export default function FrontOfficeBoard() {
     } catch {
       // A reserve move needs a readable base so it cannot replace a newer franchise.
     }
-    pendingSave.current = null;
-    setSaveWriteFailed(false);
     setReserveSaveChanged(true);
     return false;
   }, []);
 
-  const retryLegacyDraft = useCallback(() => {
-    const pending = legacyRecap.current;
-    if (!pending?.draft) return true;
-    const { raw, draft } = pending;
-    const refuse = (status: 'failed' | 'moved') => {
-      setRecapWrite(status);
-      return false;
-    };
-    try {
-      const current = localStorage.getItem(SAVE_KEY);
-      if (current !== raw && !(pending.attempted && current === draft)) return refuse('moved');
-      const entry = routeSaveEntry('/front-office');
-      if (!entry) return refuse('failed');
-      let backup = backupKeysOf(entry, localStorage).find(key => localStorage.getItem(key) === raw);
-      if (backup === undefined && current === raw) {
-        const copy = copyAside(entry, localStorage, undefined, false, { raw, slot: 1 });
-        if (copy.ok && copy.backupKey) backup = copy.backupKey;
-      }
-      const kept = backup !== undefined && localStorage.getItem(backup) === raw;
-      const active = localStorage.getItem(SAVE_KEY);
-      if (active !== raw && !(pending.attempted && active === draft)) return refuse('moved');
-      if (!kept) return refuse('failed');
-      if (active === raw) {
-        pending.attempted = true;
-        localStorage.setItem(SAVE_KEY, draft);
-      }
-      if (localStorage.getItem(SAVE_KEY) !== draft) return refuse('failed');
-      savedBytes.current = draft;
-      legacyRecap.current = null;
-      setRecapWrite(null);
-      return true;
-    } catch { return refuse('failed'); }
-  }, []);
-
-  useEffect(() => {
-    if (recapWrite === 'failed') return holdPendingSave(retryLegacyDraft);
-  }, [recapWrite, retryLegacyDraft]);
-
   const persist = useCallback((patch: Partial<SaveShape>, lg: LeagueState | null, team: string) => {
-    try {
-      if (!lg || !reserveSaveUnchanged()) return;
-      const base: SaveShape = {
-        league: lg, myTeam: team, phase, titles, seasonsPlayed, draftClass, picksLeft,
-        ...(draftBatchesLeft !== null ? { draftBatchesLeft } : {}),
-        mandate, trust, fired, pressTilt, seasonTradeLine,
-        postseason: champion ? { rounds: playoffRounds, champion, gradeLine } : null,
-        ...(gmLive.current ? { gm: gmLive.current } : {}),
-        ...patch,
-        ...(gameLogLive.current ? { gameLog: gameLogLive.current } : {}),
-        ...(playoffsLive.current ? { playoffs: playoffsLive.current } : {}),
-      };
-      /* Round 1305: the log in a save is the one the reader read or a press
-         built, and nothing else. A load that opens the draft hands the whole
-         stored save in as its patch, so a log in it that did not read is
-         dropped here and never goes back to storage unread. */
-      if (!gameLogLive.current) delete base.gameLog;
-      /* Round 1309: the same for the bracket: the key is the ref's, or absent */
-      if (!playoffsLive.current) delete base.playoffs;
-      const legacy = legacyRecap.current;
-      if (legacy) {
-        legacy.draft ??= JSON.stringify(base);
-        retryLegacyDraft();
-        return;
-      }
-      pendingSave.current = JSON.stringify(base);
-      localStorage.setItem(SAVE_KEY, pendingSave.current);
-      savedBytes.current = pendingSave.current;
-      pendingSave.current = null;
-      reserveSaveBase.current = null;
-      setSaveWriteFailed(false);
-    } catch { setSaveWriteFailed(true); }
-  }, [phase, titles, seasonsPlayed, draftClass, picksLeft, draftBatchesLeft, mandate, trust, fired, pressTilt, seasonTradeLine, champion, playoffRounds, gradeLine, reserveSaveUnchanged, retryLegacyDraft]);
-
-  const retrySave = useCallback(() => {
-    const bytes = pendingSave.current;
-    if (bytes === null || !reserveSaveUnchanged()) return;
-    try {
-      localStorage.setItem(SAVE_KEY, bytes);
-      savedBytes.current = bytes;
-      pendingSave.current = null;
-      reserveSaveBase.current = null;
-      setSaveWriteFailed(false);
-    } catch { setSaveWriteFailed(true); }
-  }, [reserveSaveUnchanged]);
-
-  useEffect(() => {
-    if (!saveWriteFailed || pendingSave.current === null) return;
-    return holdPendingSave(() => {
-      retrySave();
-      return pendingSave.current === null;
+    if (!lg) return;
+    const base: SaveShape = {
+      league: lg, myTeam: team, phase, titles, seasonsPlayed, draftClass, picksLeft,
+      ...(draftBatchesLeft !== null ? { draftBatchesLeft } : {}),
+      mandate, trust, fired, pressTilt, seasonTradeLine,
+      postseason: champion ? { rounds: playoffRounds, champion, gradeLine } : null,
+      ...(gmLive.current ? { gm: gmLive.current } : {}),
+      ...patch,
+      ...(gameLogLive.current ? { gameLog: gameLogLive.current } : {}),
+      ...(playoffsLive.current ? { playoffs: playoffsLive.current } : {}),
+    };
+    /* Round 1305: the log in a save is the one the reader read or a press
+       built, and nothing else. A load that opens the draft hands the whole
+       stored save in as its patch, so a log in it that did not read is
+       dropped here and never goes back to storage unread. */
+    if (!gameLogLive.current) delete base.gameLog;
+    /* Round 1309: the same for the bracket: the key is the ref's, or absent */
+    if (!playoffsLive.current) delete base.playoffs;
+    const legacy = legacyRecap.current;
+    writeSave(JSON.stringify(base), {
+      ...(legacy !== null ? {
+        prepare: current => keepFrontOfficeRecap('/front-office', legacy, current),
+        failureMessage: 'Your season recap was kept. Keep this page open and retry saving the draft.',
+      } : { continueOnFailure: true }),
+      finish: result => {
+        if (result !== 'written') return;
+        legacyRecap.current = null;
+        reserveSaveBase.current = null;
+      },
     });
-  }, [saveWriteFailed, retrySave]);
+  }, [phase, titles, seasonsPlayed, draftClass, picksLeft, draftBatchesLeft, mandate, trust, fired, pressTilt, seasonTradeLine, champion, playoffRounds, gradeLine, writeSave]);
 
   /* Round 828: a new league carries every club's whole roster and practice
      squad. That data is its own chunk, fetched here on the tap rather than
@@ -1372,26 +1312,25 @@ export default function FrontOfficeBoard() {
   };
 
   const reset = () => {
-    localStorage.removeItem(SAVE_KEY);
-    pendingSave.current = null;
-    savedBytes.current = null;
-    reserveSaveBase.current = null;
-    setReserveSaveChanged(false);
-    setSaveWriteFailed(false);
-    setPhase('pick');
-    setLeague(null);
-    setMyTeam('');
-    setMandate(null);
-    setTrust(FO_TRUST_START);
-    setFired(false);
-    setGradeLine(null);
-    setXpLine(null);
-    setPresser(null);
-    setPressTilt(0);
-    setSeasonTradeLine(null);
-    setGm(null); setGmOpen(null);
-    setGameLog(null); /* abandoned */
-    setPlayoffs(null); ask.current = 'week'; setHeld(null); /* Round 1309: abandoned in the playoffs */
+    writeSave(null, { continueOnFailure: true, finish: result => {
+      if (result !== 'written') return;
+      reserveSaveBase.current = null;
+      setReserveSaveChanged(false);
+      setPhase('pick');
+      setLeague(null);
+      setMyTeam('');
+      setMandate(null);
+      setTrust(FO_TRUST_START);
+      setFired(false);
+      setGradeLine(null);
+      setXpLine(null);
+      setPresser(null);
+      setPressTilt(0);
+      setSeasonTradeLine(null);
+      setGm(null); setGmOpen(null);
+      setGameLog(null); /* abandoned */
+      setPlayoffs(null); ask.current = 'week'; setHeld(null); /* Round 1309: abandoned in the playoffs */
+    } });
   };
 
   /* Round 1019: the desk boxes. The first tap on one, on a save from before
@@ -1534,30 +1473,16 @@ export default function FrontOfficeBoard() {
     </div>
   );
 
-  const saveNotice = saveWriteFailed && (
-    <div role="alert" data-no-prerender className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs">
-      <p>Franchise progress is not saved on this device. Keep this page open and retry.</p>
-      <button type="button" onClick={retrySave} className="mt-2 min-h-11 min-w-11 rounded-full border border-destructive/50 px-3 font-bold">Retry save</button>
-    </div>
-  );
-
-  if (recapWrite === 'moved') return <SaveMovedNotice message="This franchise changed in another tab. Reload to continue." />;
-  if (recapWrite === 'failed') return (
-    <div role="alert" data-no-prerender className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs">
-      <p>Your season recap was kept. Keep this page open and retry saving the draft.</p>
-      <button type="button" onClick={retryLegacyDraft} className="mt-2 min-h-11 min-w-11 rounded-full border border-destructive/50 px-3 font-bold">Retry save</button>
-    </div>
-  );
+  if (save.status === 'failed' && save.failureMessage) return null;
 
   /* ------------------------------ pick screen ------------------------------ */
   if (phase === 'pick' || !league || !my) {
     return (
       <div className="space-y-4">
-        {saveNotice}
         {saveError && (
           <div role="alert" className="rounded-xl border border-destructive/40 bg-card p-4 text-sm">
             <p>We couldn&apos;t open this save. Pick a team to start a new franchise. Your old save stays here until you pick a team or delete it.</p>
-            <button onClick={() => { localStorage.removeItem(SAVE_KEY); setSaveError(false); }} className="mt-3 rounded-lg border border-border px-3 py-2 font-semibold hover:border-primary">Delete unusable save</button>
+            <button onClick={() => { writeSave(null, { finish: result => { if (result === 'written') setSaveError(false); } }); }} className="mt-3 rounded-lg border border-border px-3 py-2 font-semibold hover:border-primary">Delete unusable save</button>
           </div>
         )}
         <div className="rounded-2xl border border-border bg-card p-4 text-center">
@@ -1664,13 +1589,12 @@ export default function FrontOfficeBoard() {
   if (phase === 'fired') {
     /* Round 1550: the out of work screen is the career kit's. A save that loads straight into it waits for the kit
        in a holding box, then draws (useGmCareerKit asks for it). */
-    if (!kit) return <>{saveNotice}<GmCareerKitHolding failed={kitFailed} onRetry={retryKit} /></>;
+    if (!kit) return <GmCareerKitHolding failed={kitFailed} onRetry={retryKit} />;
     const { GmOutOfWork, hostOutOfWorkCard, nflDeskHost } = kit;
     const outFacts = deskFacts(hubFacts)!; /* the league is set past the pick screen */
     const market = outFacts.career.market;
     return (
       <div ref={careerRevealRef}>
-        {saveNotice}
         <GmOutOfWork<NflDeskFacts>
           sport="nfl"
           card={market ? hostOutOfWorkCard(nflDeskHost, league, outFacts.career.seat, market, label) : { title: `Let go by the ${label(myTeam)}`, lines: [] }}
@@ -1691,7 +1615,7 @@ export default function FrontOfficeBoard() {
     /* Round 1550: the recap reads his record through the kit (the arrival line, the market line). A season closed
        in this tab already has it (the last week's buttons waited for it); a save that loads on the recap waits in a
        holding box, then draws. */
-    if (!kit) return <>{saveNotice}<GmCareerKitHolding failed={kitFailed} onRetry={retryKit} /></>;
+    if (!kit) return <GmCareerKitHolding failed={kitFailed} onRetry={retryKit} />;
     const { hostArrivalLine, hostArriving, nflDeskHost, Phone } = kit;
     const table = standings(league.teams);
     const myRank = table.findIndex(t => t.abbr === myTeam) + 1;
@@ -1716,14 +1640,12 @@ export default function FrontOfficeBoard() {
     if (gm && recapDesk && gmPanelFor(NFL_RECAP_PANELS, gmOpen)) {
       return (
         <div className="space-y-4">
-          {saveNotice}
           <GmDeskMount sport="nfl" desk={gm} facts={recapDesk} panels={NFL_RECAP_PANELS} open={gmOpen} onOpen={openDesk} onDesk={changeDesk} />
         </div>
       );
     }
     return (
       <div className="space-y-4">
-        {saveNotice}
         <div
           ref={careerRevealRef}
           data-verdict-reveal
@@ -1832,7 +1754,6 @@ export default function FrontOfficeBoard() {
     const current = reviewed ? my.players.filter(p => p.pos === reviewed.pos) : [];
     return (
       <div ref={draftArea} style={{ overflowAnchor: 'none', height: draftReview ? draftHeight.current : undefined, overflowY: draftReview ? 'auto' : undefined }} className="space-y-4">
-        {saveNotice}
         <CelebrationStyles />
         <div className="rounded-2xl border border-border bg-card p-4 text-center">
           <p className="font-display text-lg font-bold text-foreground">The {draftDone ? league.season : league.season + 1} Draft</p>
@@ -2078,7 +1999,7 @@ export default function FrontOfficeBoard() {
     persist({}, lg, myTeam);
   };
   const doInjuredReserve = (player: GmPlayer, activate: boolean) => {
-    if (pendingSave.current || savedBytes.current === null) return;
+    if (save.status !== 'idle' || savedBytes.current == null) return;
     const next: LeagueState = JSON.parse(JSON.stringify(league));
     const update = activate ? activateFromInjuredReserve : placeOnInjuredReserve;
     if (!update(next, myTeam, player.id)) return;
@@ -2251,7 +2172,6 @@ export default function FrontOfficeBoard() {
 
   return (
     <div className="space-y-4">
-      {saveNotice}
       <CelebrationStyles />
       {/* Round 1550: the last week's buttons wait for the career kit; a fetch that failed says so here and asks again */}
       {kitFailed && closeWaits && <GmCareerKitHolding failed onRetry={retryKit} minHeight={0} />}

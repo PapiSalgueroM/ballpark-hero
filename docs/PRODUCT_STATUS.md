@@ -9,10 +9,11 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 - [x] Refresh again at 7:10:34 p.m. ET on December 11, 2026. The source table contained zero additional reports.
 - [x] Refresh at 11:43:15 a.m. ET on December 12, 2026. The source table contained zero additional reports.
 - [x] Refresh at 12:19:50 p.m. ET on December 12, 2026. The source table contained zero additional reports.
+- [x] Refresh at 12:52:22 p.m. ET on December 12, 2026. The source table contained zero additional reports. The rolling 14 days contained 44 of the 47 already reviewed.
 - [ ] Close the investigation and implementation work below. Changes to the reports' live status require verified release evidence.
 - [x] Fix the recovery overlap in Club Manager. Both setup actions and Quick Sim passed direct pointer checks at 320 and 390 pixels, with both backups and the parked career intact. The NFL My Career modal footer passed its neighboring check. [Club Manager evidence](audits/CLUB-MANAGER-RECOVERY-DOCKS-2026-12-12.md)
 - [x] Fix the concurrent restore losses in classic NBA Front Office, College Football Dynasty and College Basketball Dynasty. The browser kept exactly one byte-for-byte copy of each accepted result. Duke could also advance while Alabama's separate save lock was held. [Classic career recovery evidence](audits/CLASSIC-CAREER-RECOVERY-2026-12-12.md)
-- [ ] Verify the fixes for the same race in classic NFL, MLB and NHL Front Office and in the shared classic My Career writer. All three front offices and NFL My Career reproduced the overwrite before the fix.
+- [x] Verify the fixes for the same race in classic NFL, MLB and NHL Front Office and in the shared classic My Career writer. Real browser turns survived in all three front offices and NFL My Career. Mounted tests also verified NBA, MLB and NHL My Career. [Follow-up evidence](audits/CLASSIC-CAREER-RECOVERY-2026-12-12.md#nfl-mlb-nhl-and-classic-my-career-follow-up)
 
 | Area | Report references | Issue and current disposition |
 | --- | --- | --- |

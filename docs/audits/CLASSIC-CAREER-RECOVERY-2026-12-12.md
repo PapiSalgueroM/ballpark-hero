@@ -10,4 +10,10 @@ The built browser ran each active writer against recovery in two tabs. Georgia, 
 
 The wider storage scanner still reports 12 direct-write and 62 refusal findings. The preceding checkpoint reported 13 and 63. The focused bundle passed 54 tests. The build, application type check and all 15 site-output checks passed. [Browser harness](../../scripts/qa/playLocalCareerSaveLock.mjs)
 
-Separate mounted reproduction confirmed this race in classic NFL, MLB and NHL Front Office and in NFL My Career. The other three classic athlete careers use the same writer as the confirmed NFL case. Their lock and write work is tracked in the [master checklist](../PRODUCT_STATUS.md).
+## NFL, MLB, NHL and classic My Career follow-up
+
+Separate mounted reproduction found the same overwrite in classic NFL, MLB and NHL Front Office and in NFL My Career. The three front offices use the same write and retry hook. NFL, NBA, MLB and NHL My Career use the shared athlete writer. The write and restore share one lock per career key. The writer checks the exact active bytes while it holds that lock. A queued stale action stops before simulation. A refused action can retry the prepared bytes.
+
+All seven built browser cases passed together. Before their selected restores, Seattle saved an NFL result, Boston saved a 3-3 MLB round and a 1-0-3 NHL round, and Mason Calloway saved a 17-game Green Bay season with 2,836 passing yards. Every accepted career remained byte for byte in one recovery copy. The browser controls bypassed the lock in NFL Front Office and NFL My Career and failed because their actions wrote before recovery finished.
+
+The classic front offices passed 157 focused tests and the shared athlete writer passed 227. Mounted cases cover both lock orderings, retries, old saves and, in the athlete writer, stale reset. The source scanner still reports 12 direct-write and 51 refusal findings. Removing the athlete retry hold or replacing it with a function that never reads the refusal both failed the targeted check. Application types, the build and all 15 site-output checks passed. [Front office tests](../../src/test/frontOfficeSaveConcurrency.test.tsx) · [Athlete tests](../../src/test/usCareerSaveRetry.test.tsx) · [Browser harness](../../scripts/qa/playLocalCareerSaveLock.mjs)

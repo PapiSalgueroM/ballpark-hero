@@ -21,6 +21,9 @@ import type { UsCareerCore, UsCareerSport } from '@/lib/usCareerSport';
 import { noteIntlCalls } from '@/test/helpers/intlCallNote';
 import { hallWallKey, wallKeyOf } from '@/lib/usCareerHallWall';
 import { settlePendingSaves } from '@/lib/safeStorage';
+import { careerSaveLockName } from '@/lib/careerSaveLock';
+import { backupKeysOf, BROKEN_SAVE_MARK, routeSaveEntry } from '@/lib/brokenSaveRecovery';
+import { runSaveKeeper, stageRestore, takeOutcome } from '@/lib/saveKeeper';
 
 /* Round 1557 (critic-1541 correction 9): the file prints whether its NBA saves meet the national team's call
    (simUsCareerSaveRetry passes the line on). */
@@ -46,6 +49,7 @@ const BASELINE = 'unchanged training rule preserves complete engine-created care
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 const encoded = (value: Save) => JSON.stringify(value);
 const nativeSet = Storage.prototype.setItem, nativeRemove = Storage.prototype.removeItem, nativeGet = Storage.prototype.getItem;
+const nativeLocks = Object.getOwnPropertyDescriptor(navigator, 'locks');
 let attempts: Attempt[] = [], refusedKey = '', refusing = false, rngState = 1084, rngDraws = 0;
 const stepRng = (state: number) => (Math.imul(1664525, state) + 1013904223) >>> 0;
 function rngFrom(seed: number) { let state = seed; return () => { state = stepRng(state); return state / 4294967296; }; }
@@ -153,7 +157,26 @@ beforeEach(() => {
     if (refused) throw new DOMException('Controlled removal refusal', 'SecurityError'); nativeRemove.call(this, key);
   });
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals();
+  if (nativeLocks) Object.defineProperty(navigator, 'locks', nativeLocks);
+  else Reflect.deleteProperty(navigator, 'locks');
+});
+
+function queueCareerLocks() {
+  const waiting: Array<() => void> = [];
+  const request = vi.fn((_name: string, _options: { mode: string }, commit: () => unknown) =>
+    new Promise(resolve => waiting.push(() => resolve(commit()))));
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } });
+  return {
+    request,
+    release: async () => {
+      const next = waiting.shift();
+      expect(next).toBeDefined();
+      await act(async () => { next!(); });
+    },
+  };
+}
 
 it(BASELINE, () => {
   const before = SPORTS.map(row => fixture(row)), frozen = clone(before), randomBefore = rng();
@@ -162,6 +185,115 @@ it(BASELINE, () => {
 });
 
 describe.each(SPORTS)('$label save recovery on the actual board', row => {
+
+  it.each(['play', 'reset'])('rejects a queued %s against the career Keeper put back', async action => {
+    const key = row.sport.saveKey;
+    const opening = fixture(row, action === 'reset');
+    seed(row, opening);
+    const view = mount(row);
+    const lock = queueCareerLocks();
+    const simulate = vi.spyOn(row.sport, 'simSeason');
+    const path = '/' + row.sport.gameSlug;
+    const entry = routeSaveEntry(path)!;
+    const restored = encoded({ ...opening, c: { ...opening.c!, name: 'Restored athlete' } });
+    const backup = key + BROKEN_SAVE_MARK + '2026-12-01T10-00-00';
+    nativeSet.call(localStorage, backup, restored);
+    expect(stageRestore(entry, backup, localStorage)).toEqual({ ok: true });
+    const restoring = runSaveKeeper();
+    expect(restoring).toBeInstanceOf(Promise);
+    const before = observe();
+
+    if (action === 'play') fireEvent.click(view.getByRole('button', { name: /^Play the \d+ season$/ }));
+    else reset(view);
+    const name = 'dukb-career-save:' + key;
+    expect(careerSaveLockName(path, key)).toBe(name);
+    expect(lock.request.mock.calls.map(([held, options]) => [held, options.mode]))
+      .toEqual([[name, 'exclusive'], [name, 'exclusive']]);
+    expect(values()).toEqual(before.values);
+    expect(attempts).toEqual(before.attempts);
+    expect(settlePendingSaves()).toBe(false);
+
+    await lock.release();
+    await restoring;
+    expect(takeOutcome(path)).toMatchObject({ ok: true, kept: true, path });
+    expect(nativeGet.call(localStorage, key)).toBe(restored);
+    expect(backupKeysOf(entry, localStorage).map(copy => nativeGet.call(localStorage, copy)))
+      .toEqual(expect.arrayContaining([encoded(opening), restored]));
+    const kept = observe();
+    await lock.release();
+    expect(view.getByRole('alertdialog')).toHaveTextContent('This career changed in another tab');
+    expect(values()).toEqual(kept.values);
+    expect(attempts).toEqual(kept.attempts);
+    expect(simulate).not.toHaveBeenCalled();
+    expect(spies.activity).not.toHaveBeenCalled();
+    expect(settlePendingSaves()).toBe(true);
+  });
+
+  it('keeps the exact accepted season when Keeper runs after the play claim', async () => {
+    const key = row.sport.saveKey;
+    const opening = fixture(row);
+    seed(row, opening);
+    const view = mount(row);
+    const lock = queueCareerLocks();
+    fireEvent.click(view.getByRole('button', { name: /^Play the \d+ season$/ }));
+
+    const path = '/' + row.sport.gameSlug;
+    const entry = routeSaveEntry(path)!;
+    const restored = encoded({ ...opening, c: { ...opening.c!, name: 'Restored athlete' } });
+    const backup = key + BROKEN_SAVE_MARK + '2026-12-01T10-00-00';
+    nativeSet.call(localStorage, backup, restored);
+    expect(stageRestore(entry, backup, localStorage)).toEqual({ ok: true });
+    const restoring = runSaveKeeper();
+    expect(restoring).toBeInstanceOf(Promise);
+    expect(lock.request).toHaveBeenCalledTimes(2);
+    expect(nativeGet.call(localStorage, key)).toBe(encoded(opening));
+
+    await lock.release();
+    const accepted = nativeGet.call(localStorage, key)!;
+    expect(JSON.parse(accepted).c.seasons).toHaveLength(opening.c!.seasons.length + 1);
+    expect(spies.activity).toHaveBeenCalledTimes(1);
+    await lock.release();
+    await restoring;
+    expect(takeOutcome(path)).toMatchObject({ ok: true, kept: true, path });
+    expect(nativeGet.call(localStorage, key)).toBe(restored);
+    expect(backupKeysOf(entry, localStorage).map(copy => nativeGet.call(localStorage, copy))
+      .filter(bytes => bytes === accepted)).toEqual([accepted]);
+  });
+
+  it('retries one refused season under the same lock with identical bytes and no simulation replay', async () => {
+    const key = row.sport.saveKey;
+    const opening = fixture(row);
+    seed(row, opening);
+    const view = mount(row);
+    const lock = queueCareerLocks();
+    refusing = true;
+    const play = view.getByRole('button', { name: /^Play the \d+ season$/ });
+    fireEvent.click(play);
+    fireEvent.click(play);
+    expect(lock.request).toHaveBeenCalledTimes(1);
+    expect(attempts.filter(attempt => attempt.key === key)).toEqual([]);
+    await lock.release();
+    const receipts = () => attempts.filter(attempt => attempt.key === key);
+    expect(receipts()).toHaveLength(1);
+    const draft = receipts()[0].value;
+    expect(JSON.parse(draft!).c.seasons).toHaveLength(opening.c!.seasons.length + 1);
+    expect(nativeGet.call(localStorage, key)).toBe(encoded(opening));
+    const model = rng();
+    expect(spies.activity).toHaveBeenCalledTimes(1);
+
+    refusing = false;
+    fireEvent.click(view.getByRole('button', { name: 'Retry save' }));
+    expect(settlePendingSaves()).toBe(false);
+    expect(lock.request).toHaveBeenCalledTimes(2);
+    expect(lock.request.mock.calls.every(call => call[0] === 'dukb-career-save:' + key)).toBe(true);
+    await lock.release();
+    expect(receipts().map(attempt => attempt.value)).toEqual([draft, draft]);
+    expect(nativeGet.call(localStorage, key)).toBe(draft);
+    expect(rng()).toEqual(model);
+    expect(spies.activity).toHaveBeenCalledTimes(1);
+    expect(view.queryByRole('button', { name: 'Retry save' })).toBeNull();
+    expect(settlePendingSaves()).toBe(true);
+  });
   it('does not retry a refused write over a newer save or let a third stale tab take it', () => {
     const initial = prospect(row), original = prospectSave(initial);
     const key = row.sport.saveKey;

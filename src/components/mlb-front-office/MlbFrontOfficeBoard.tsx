@@ -5,9 +5,8 @@ import { buildDraftNight } from '@/lib/draftNight';
 import type { DraftNight } from '@/lib/draftNight';
 import { Briefcase, Crown, RotateCcw, ShieldHalf } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
-import SaveMovedNotice from '@/components/SaveMovedNotice';
-import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
-import { holdPendingSave } from '@/lib/safeStorage';
+import { FrontOfficeSaveGate } from '@/components/front-office-shared/FrontOfficeSaveGate';
+import { keepFrontOfficeRecap, useFrontOfficeSave, type FrontOfficeSave } from '@/components/front-office-shared/useFrontOfficeSave';
 import { MLB_TEAMS, MLB_TEAM_MAP } from '@/data/conquestDataMlb';
 import {
   initMlbLeague, simMlbRound, mlbStandings, runMlbPlayoffs, mlbOffseason,
@@ -186,6 +185,12 @@ interface SaveShape {
 }
 
 export default function MlbFrontOfficeBoard() {
+  const save = useFrontOfficeSave(SAVE_KEY);
+  return <FrontOfficeSaveGate save={save}><MlbFranchise save={save} /></FrontOfficeSaveGate>;
+}
+
+function MlbFranchise({ save }: { save: FrontOfficeSave }) {
+  const { confirmed, write: writeSave } = save;
   const [phase, setPhase] = useState<Phase>('pick');
   /* Round 204: the hub is tiles now, so null means the hub itself and a
      tab key means you have opened that box. Club Manager's Round 74 rule,
@@ -218,8 +223,7 @@ export default function MlbFrontOfficeBoard() {
   const [picksLeft, setPicksLeft] = useState(0);
   const [draftBatchesLeft, setDraftBatchesLeft] = useState<number | null>(null);
   const [draftCompleted, setDraftCompleted] = useState(false), [draftSaveError, setDraftSaveError] = useState(false);
-  const legacyRecap = useRef<{ raw: string; draft: string | null } | null>(null);
-  const [recapWrite, setRecapWrite] = useState<'failed' | 'moved' | null>(null);
+  const legacyRecap = useRef<string | null>(null);
   const draftAction = useRef(false);
   useEffect(() => { draftAction.current = false; }, [league, draftClass, picksLeft, draftBatchesLeft]);
   const [tradePartner, setTradePartner] = useState('');
@@ -270,6 +274,7 @@ export default function MlbFrontOfficeBoard() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
+      confirmed.current = raw;
       if (!raw) return;
       const s = JSON.parse(raw) as SaveShape;
       if (!s.league || !s.myTeam) return;
@@ -323,7 +328,7 @@ export default function MlbFrontOfficeBoard() {
         setSeries(s.postseason.series); setChampion(s.postseason.champion); setGradeLine(s.postseason.gradeLine ?? null);
         setOctoberUnavailable(s.postseason.octoberUnavailable === true);
       }
-      if (!s.fired && s.phase === 'recap' && !s.postseason) legacyRecap.current = { raw, draft: null };
+      if (!s.fired && s.phase === 'recap' && !s.postseason) legacyRecap.current = raw;
       if (s.fired) setPhase('fired');
       else if (s.phase !== 'recap') setPhase(s.phase);
       else if (s.postseason) setPhase('recap');
@@ -332,44 +337,9 @@ export default function MlbFrontOfficeBoard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const retryLegacyDraft = useCallback(() => {
-    const pending = legacyRecap.current;
-    if (!pending?.draft) return true;
-    const { raw, draft } = pending;
-    const refuse = (status: 'failed' | 'moved') => {
-      setRecapWrite(status);
-      return false;
-    };
+  const persist = useCallback((patch: Partial<SaveShape>, lg: MlbLeague | null, team: string, finish?: (saved: boolean) => void) => {
     try {
-      if (localStorage.getItem(SAVE_KEY) !== raw) return refuse('moved');
-      const entry = routeSaveEntry('/mlb-front-office');
-      if (!entry) return refuse('failed');
-      let backup = backupKeysOf(entry, localStorage).find(key => localStorage.getItem(key) === raw);
-      if (backup === undefined) {
-        const copy = copyAside(entry, localStorage, undefined, false, { raw, slot: 1 });
-        if (copy.ok && copy.backupKey) backup = copy.backupKey;
-      }
-      const kept = backup !== undefined && localStorage.getItem(backup) === raw;
-      if (localStorage.getItem(SAVE_KEY) !== raw) return refuse('moved');
-      if (!kept) return refuse('failed');
-      localStorage.setItem(SAVE_KEY, draft);
-      if (localStorage.getItem(SAVE_KEY) !== draft) return refuse('failed');
-      legacyRecap.current = null;
-      setRecapWrite(null);
-      return true;
-    } catch {
-      setRecapWrite('failed');
-      return false;
-    }
-  }, []);
-
-  useEffect(() => {
-    if (recapWrite === 'failed') return holdPendingSave(retryLegacyDraft);
-  }, [recapWrite, retryLegacyDraft]);
-
-  const persist = useCallback((patch: Partial<SaveShape>, lg: MlbLeague | null, team: string) => {
-    try {
-      if (!lg) return false;
+      if (!lg) { finish?.(false); return; }
       const result = lastRound.current;
       const history = roundHistory.current;
       const bytes = JSON.stringify({
@@ -381,14 +351,18 @@ export default function MlbFrontOfficeBoard() {
         roundHistory: history?.team === team && history.season === lg.season ? history : undefined,
       } satisfies SaveShape);
       const legacy = legacyRecap.current;
-      if (legacy) {
-        legacy.draft ??= bytes;
-        return retryLegacyDraft();
-      }
-      localStorage.setItem(SAVE_KEY, bytes);
-      return true;
-    } catch { return false; }
-  }, [phase, titles, seasonsPlayed, draftClass, picksLeft, draftBatchesLeft, mandate, trust, fired, pressTilt, seasonTradeLine, champion, series, gradeLine, octoberUnavailable, retryLegacyDraft]);
+      writeSave(bytes, {
+        ...(legacy !== null ? {
+          prepare: current => keepFrontOfficeRecap('/mlb-front-office', legacy, current),
+          failureMessage: 'Your season recap is still saved. Keep this page open and retry saving the draft.',
+        } : { retry: !finish }),
+        finish: result => {
+          if (result === 'written') legacyRecap.current = null;
+          finish?.(result === 'written');
+        },
+      });
+    } catch { finish?.(false); }
+  }, [phase, titles, seasonsPlayed, draftClass, picksLeft, draftBatchesLeft, mandate, trust, fired, pressTilt, seasonTradeLine, champion, series, gradeLine, octoberUnavailable, writeSave]);
 
   const label = (abbr: string) => {
     const t = MLB_TEAM_MAP.get(abbr);
@@ -723,9 +697,10 @@ export default function MlbFrontOfficeBoard() {
     if (!player) return;
     player.draftedBy = rookieRights(player);
     if (!mlbMoveFarmPlayer(lg, myTeam, pid, move)) return;
-    const saved = persist({}, lg, myTeam);
-    setFarmSaveError(!saved);
-    if (saved) { setCutArmed(null); setLeague(lg); }
+    persist({}, lg, myTeam, saved => {
+      setFarmSaveError(!saved);
+      if (saved) { setCutArmed(null); setLeague(lg); }
+    });
   };
 
   const doRelease = (pid: string) => {
@@ -848,15 +823,17 @@ export default function MlbFrontOfficeBoard() {
   };
 
   const reset = () => {
-    setDevelopmentSaveError(false);
-    localStorage.removeItem(SAVE_KEY);
-    lastRound.current = null;
-    roundHistory.current = null;
-    setPhase('pick'); setLeague(null); setMyTeam('');
-    setMandate(null); setTrust(FO_TRUST_START); setFired(false); setGradeLine(null);
-    setPresser(null); setPressTilt(0); setSeasonTradeLine(null);
-    setDraftClass(null); setPicksLeft(0); setDraftBatchesLeft(null); setDraftCompleted(false); setDraftSaveError(false); draftAction.current = false;
-    setGm(null); setGmOpen(null);
+    writeSave(null, { finish: result => {
+      if (result !== 'written') return;
+      setDevelopmentSaveError(false);
+      lastRound.current = null;
+      roundHistory.current = null;
+      setPhase('pick'); setLeague(null); setMyTeam('');
+      setMandate(null); setTrust(FO_TRUST_START); setFired(false); setGradeLine(null);
+      setPresser(null); setPressTilt(0); setSeasonTradeLine(null);
+      setDraftClass(null); setPicksLeft(0); setDraftBatchesLeft(null); setDraftCompleted(false); setDraftSaveError(false); draftAction.current = false;
+      setGm(null); setGmOpen(null);
+    } });
   };
 
   /* Round 1020: the desk boxes. The first tap on one, on a save from before
@@ -886,13 +863,7 @@ export default function MlbFrontOfficeBoard() {
     },
   } : null;
 
-  if (recapWrite === 'moved') return <SaveMovedNotice message="This franchise changed in another tab. Reload to continue." />;
-  if (recapWrite === 'failed') return (
-    <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs">
-      <p>Your season recap is still saved. Keep this page open and retry saving the draft.</p>
-      <button type="button" onClick={retryLegacyDraft} className="mt-2 min-h-11 min-w-11 rounded-full border border-destructive/50 px-3 font-bold">Retry save</button>
-    </div>
-  );
+  if (save.status === 'failed' && save.failureMessage) return null;
 
   if (draftSaveError) return (
     <div role="alert" className="rounded-2xl border border-border bg-card p-4 text-center space-y-3">
@@ -1536,9 +1507,10 @@ export default function MlbFrontOfficeBoard() {
               <select className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-2 text-sm" value={call} onChange={event => {
                 const next = setMlbBullpenCall(league, myTeam, pair, event.target.value as MlbBullpenCall);
                 if (next === league) return;
-                const saved = persist({}, next, myTeam);
-                setBullpenSaveError(!saved);
-                if (saved) setLeague(next);
+                persist({}, next, myTeam, saved => {
+                  setBullpenSaveError(!saved);
+                  if (saved) setLeague(next);
+                });
               }}>
                 <option value="auto">Automatic</option>
                 <option value="first">Lead arm in game {pair * 2 + 1} {bullpen.games[pair * 2].label}</option>
@@ -1555,9 +1527,10 @@ export default function MlbFrontOfficeBoard() {
                   value={developmentPlan?.playerId ?? ''} onChange={event => {
                     const next = setMlbDevelopmentStart(league, myTeam, event.target.value);
                     if (next === league) return;
-                    if (!persist({}, next, myTeam)) { setDevelopmentSaveError(true); return; }
-                    setDevelopmentSaveError(false);
-                    setLeague(next);
+                    persist({}, next, myTeam, saved => {
+                      setDevelopmentSaveError(!saved);
+                      if (saved) setLeague(next);
+                    });
                   }}>
                   <option value="">Usual batting lineup</option>
                   {developmentPlan && !development?.eligible.some(player => player.id === developmentPlan.playerId) && (
@@ -1582,9 +1555,10 @@ export default function MlbFrontOfficeBoard() {
                 onChange={event => {
                   const next = setMlbRotationPlan(league, myTeam, event.target.value === 'protect');
                   if (next === league) return;
-                  if (!persist({}, next, myTeam)) { setRotationSaveError(true); return; }
-                  setRotationSaveError(false);
-                  setLeague(next);
+                  persist({}, next, myTeam, saved => {
+                    setRotationSaveError(!saved);
+                    if (saved) setLeague(next);
+                  });
                 }}
                 className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm"
               >
@@ -1612,9 +1586,10 @@ export default function MlbFrontOfficeBoard() {
                     if (choice !== 'ace' && choice !== 'usual' && choice !== 'elimination') return;
                     const next = setMlbOctoberRotation(league, myTeam, choice === 'elimination' ? choice : choice === 'ace');
                     if (next === league) return;
-                    if (!persist({}, next, myTeam)) { setOctoberSaveError(true); return; }
-                    setOctoberSaveError(false);
-                    setLeague(next);
+                    persist({}, next, myTeam, saved => {
+                      setOctoberSaveError(!saved);
+                      if (saved) setLeague(next);
+                    });
                   }}>
                   <option value="usual">Usual rotation</option>
                   <option value="ace" disabled={octoberStarters.length !== 3}>Start the ace first</option>
