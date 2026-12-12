@@ -19,6 +19,8 @@ import { availableNbaSharedRehab, rehabNbaSharedAthlete, type NbaSharedRehabRece
 import { nbaSharedAthleteProfile } from '@/lib/simulationAthleteProfile';
 import { formatSimulationTeamRecord, nbaSharedTeamProfile } from '@/lib/simulationTeamProfile';
 import type { MatchCompletedV1 } from '@/lib/simulationMatchArchive';
+import { NBA_SHARED_DEFAULT_SLOT, nbaSharedSeasonHref, type NbaSharedSlot } from '@/lib/nbaSharedSeasonSlots';
+import { NbaSharedWorldPicker } from './NbaSharedWorldPicker';
 
 type Role = 'career' | 'front-office';
 type Panel = 'home' | 'schedule' | 'standings' | 'rotation' | 'trades' | 'free-agents' | 'archive' | 'draft';
@@ -617,9 +619,9 @@ function Trades({ world, pending, error, onOffer }: {
   );
 }
 
-export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
+export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_SLOT }: { role: Role; slot?: NbaSharedSlot }) {
   const { world, error, pending, commit, simulateRegularSeason, pauseRegularSeason, cancelDateAdvance,
-    simulationTargetRound, simulatingRegularSeason } = useNbaSharedSeason();
+    simulationTargetRound, simulatingRegularSeason } = useNbaSharedSeason(slot);
   const [name, setName] = useState('');
   const [position, setPosition] = useState<NbaPos>('G');
   const [selectedTeam, setSelectedTeam] = useState('BOS');
@@ -644,7 +646,7 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
     const playerName = name.trim();
     if (!playerName || pending || world || error) return;
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-    void commit(current => current ?? createNbaSharedSeason({ name: playerName, position, team: selectedTeam, seed }));
+    void commit(current => current ?? createNbaSharedSeason({ name: playerName, position, team: selectedTeam, seed, slot }));
   };
 
   const team = world?.league.teams[world.team];
@@ -713,9 +715,10 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
       <header className="space-y-2">
         <Link to={homePath} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary">Back to {career ? 'NBA My Career' : 'NBA Front Office'}</Link>
         <h1 className="font-display text-2xl font-bold">Shared NBA Season</h1>
+        <NbaSharedWorldPicker path={homePath} selected={slot} />
         <nav aria-label="Season role" className="grid grid-cols-2 gap-2">
-          <Link to={`${CAREER_PATH}?season=shared`} aria-current={career ? 'page' : undefined} className={career ? primaryButtonClass : buttonClass}>Player career</Link>
-          <Link to={`${OFFICE_PATH}?season=shared`} aria-current={career ? undefined : 'page'} className={career ? buttonClass : primaryButtonClass}>Front office</Link>
+          <Link to={nbaSharedSeasonHref(CAREER_PATH, slot)} aria-current={career ? 'page' : undefined} className={career ? primaryButtonClass : buttonClass}>Player career</Link>
+          <Link to={nbaSharedSeasonHref(OFFICE_PATH, slot)} aria-current={career ? undefined : 'page'} className={career ? buttonClass : primaryButtonClass}>Front office</Link>
         </nav>
       </header>
 
@@ -729,7 +732,7 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
       {!world && !pending && !error && (
         <form className={`space-y-3 ${cardClass}`} onSubmit={start}>
           <h2 className="font-display text-lg font-bold">Create your player</h2>
-          <p className="text-sm text-muted-foreground">This starts a separate save in this browser. Both roles use the same fictional rosters, season and results.</p>
+          <p className="text-sm text-muted-foreground">This starts world {slot} in this browser. Both roles share its fictional rosters, season and results.</p>
           <label className="block text-sm font-semibold">
             Player name
             <input className={`mt-1 ${fieldClass}`} value={name} onChange={event => setName(event.target.value)} required maxLength={48} />

@@ -57,9 +57,55 @@ describe('NBA Shared Season notifications', () => {
 
     const change = () => committed;
     await act(async () => { await expect(result.current.commit(change)).resolves.toBe(true); });
-    expect(save).toHaveBeenCalledWith(initial, change);
+    expect(save).toHaveBeenCalledWith(initial, change, 1);
     expect(postMessage).toHaveBeenCalledWith(committed.revision);
     expect(result.current).toMatchObject({ world: committed, error: null, pending: false });
+  });
+
+  it('refreshes a tab on the same world channel without reloading the other slot', async () => {
+    const first = openingSeason();
+    const second = createNbaSharedSeason({ name: 'Riley Mercer', position: 'G', team: 'BOS', seed: 48219, slot: 2 });
+    let savedSecond = second;
+    const notified = vi.fn();
+    const channels = new Set<ScopedChannel>();
+    class ScopedChannel {
+      onmessage?: () => void;
+      constructor(readonly name: string) { channels.add(this); }
+      postMessage(revision: number) {
+        notified(this.name, revision);
+        for (const peer of channels) if (peer !== this && peer.name === this.name) peer.onmessage?.();
+      }
+      close() { channels.delete(this); }
+    }
+    vi.stubGlobal('BroadcastChannel', ScopedChannel);
+    load.mockImplementation(async slot => slot === 2 ? savedSecond : first);
+    save.mockImplementation(async (expected, change, slot) => {
+      expect(slot).toBe(2);
+      expect(expected).toBe(savedSecond);
+      savedSecond = { ...change(savedSecond)!, revision: savedSecond.revision + 1 };
+      return savedSecond;
+    });
+
+    const legacy = renderHook(() => useNbaSharedSeason());
+    const actor = renderHook(() => useNbaSharedSeason(2));
+    const peer = renderHook(() => useNbaSharedSeason(2));
+    await waitFor(() => {
+      expect(legacy.result.current.world).toBe(first);
+      expect(actor.result.current.world).toBe(second);
+      expect(peer.result.current.world).toBe(second);
+    });
+    expect([...channels].map(channel => channel.name)).toEqual([
+      'dukb-nba-shared-season', 'dukb-nba-shared-season:slot-2', 'dukb-nba-shared-season:slot-2',
+    ]);
+    await act(async () => {
+      await expect(actor.result.current.commit(world => world && advanceNbaSharedSeason(world))).resolves.toBe(true);
+    });
+    await waitFor(() => expect(peer.result.current.world).toBe(savedSecond));
+    expect(notified).toHaveBeenCalledExactlyOnceWith('dukb-nba-shared-season:slot-2', 1);
+    expect(load.mock.calls.map(([slot]) => slot)).toEqual([1, 2, 2, 2]);
+    expect(savedSecond.league.round).toBe(2);
+    expect(legacy.result.current.world).toBe(first);
+    expect(legacy.result.current.world?.league.round).toBe(1);
   });
 
   it('reports a genuine transaction failure and keeps the prior season', async () => {

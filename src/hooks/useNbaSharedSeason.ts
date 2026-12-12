@@ -8,6 +8,7 @@ import {
   NbaSharedSeasonConflict,
   type NbaSharedSeasonChange,
 } from '@/lib/nbaSharedSeasonSave';
+import { NBA_SHARED_DEFAULT_SLOT, nbaSharedSlotKey, type NbaSharedSlot } from '@/lib/nbaSharedSeasonSlots';
 
 const CHANNEL = 'dukb-nba-shared-season';
 
@@ -15,7 +16,7 @@ function newest(current: NbaSharedSeason | null, received: NbaSharedSeason | nul
   return current && received?.id === current.id && received.revision < current.revision ? current : received;
 }
 
-export function useNbaSharedSeason() {
+export function useNbaSharedSeason(slot: NbaSharedSlot = NBA_SHARED_DEFAULT_SLOT) {
   const [world, setWorld] = useState<NbaSharedSeason | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(true);
@@ -30,7 +31,7 @@ export function useNbaSharedSeason() {
     const refresh = async () => {
       const request = ++generation;
       try {
-        const next = await loadNbaSharedSeason();
+        const next = await loadNbaSharedSeason(slot);
         if (!alive || request !== generation) return;
         setWorld(previous => newest(previous, next));
         if (!saving.current) {
@@ -45,7 +46,7 @@ export function useNbaSharedSeason() {
     };
     try {
       if (typeof BroadcastChannel !== 'undefined') {
-        channel.current = new BroadcastChannel(CHANNEL);
+        channel.current = new BroadcastChannel(slot === NBA_SHARED_DEFAULT_SLOT ? CHANNEL : `${CHANNEL}:${nbaSharedSlotKey(slot)}`);
         channel.current.onmessage = () => { void refresh(); };
       }
     } catch {
@@ -60,7 +61,7 @@ export function useNbaSharedSeason() {
       channel.current?.close();
       channel.current = null;
     };
-  }, []);
+  }, [slot]);
 
   const runSave = async (change: NbaSharedSeasonChange, shouldContinue?: (latest: NbaSharedSeason) => boolean) => {
     if (pending || saving.current || (error && !world)) return false;
@@ -70,7 +71,7 @@ export function useNbaSharedSeason() {
     let wrote = false;
     try {
       do {
-        const next = await commitNbaSharedSeason(previous, change);
+        const next = await commitNbaSharedSeason(previous, change, slot);
         setWorld(current => newest(current, next));
         if (!next || next.revision === previous?.revision) break;
         previous = next;
@@ -85,7 +86,7 @@ export function useNbaSharedSeason() {
       return wrote;
     } catch (failure) {
       if (failure instanceof NbaSharedSeasonConflict) {
-        const latest = await loadNbaSharedSeason().catch(() => previous);
+        const latest = await loadNbaSharedSeason(slot).catch(() => previous);
         setWorld(current => newest(current, latest));
         setError(failure.message);
       } else if (shouldContinue && wrote && previous) {

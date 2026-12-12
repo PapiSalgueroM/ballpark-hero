@@ -5,10 +5,10 @@ import { isNbaSharedSlate, tradeNbaSharedPlayers, NBA_SHARED_ROUNDS, NBA_SHARED_
 import { advanceNbaSharedDateBatch, validNbaSharedMatchEvents } from './nbaSharedSeasonEvents';
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
 import { cancelNbaSharedDateAdvance, createNbaSharedCalendar, nbaSharedLastTradeRound, validNbaSharedCalendar, validNbaSharedDateAdvance } from './nbaSharedCalendar';
+import { NBA_SHARED_DEFAULT_SLOT, nbaSharedSlotKey, type NbaSharedSlot } from './nbaSharedSeasonSlots';
 
 const DATABASE = 'dukb-nba-shared-season';
 const STORE = 'worlds';
-const SLOT = 'active';
 const UNREADABLE_SAVE = 'This shared season could not be read. Its saved data is still on this device.';
 
 type Revision = Pick<NbaSharedSeason, 'id' | 'revision'>;
@@ -240,7 +240,7 @@ function draftRostersMatch(league: NbaLeague, draft: NbaSharedDraftReceipt): boo
     && (pick.round === 1 ? player.years === 4 : player.years === 1 && player.salary === nbaMinContract(league.cap))));
 }
 
-function readWorld(value: unknown): NbaSharedSeason | null {
+function readWorld(value: unknown, slot: NbaSharedSlot): NbaSharedSeason | null {
   if (value === undefined) return null;
   if (!isRecord(value) || value.version !== 1 || typeof value.id !== 'string' || !value.id
     || typeof value.revision !== 'number' || !Number.isSafeInteger(value.revision) || value.revision < 0
@@ -249,7 +249,9 @@ function readWorld(value: unknown): NbaSharedSeason | null {
     throw new Error(UNREADABLE_SAVE);
   }
   const world = value as unknown as NbaSharedSeason;
-  if (!validNbaSharedMatchEvents(world.id, world) || !validNbaSharedDateAdvance(world)) throw new Error(UNREADABLE_SAVE);
+  const scoped = slot === NBA_SHARED_DEFAULT_SLOT ? world.slot === undefined
+    : world.slot === slot && world.id.endsWith(`-${nbaSharedSlotKey(slot)}`);
+  if (!scoped || !validNbaSharedMatchEvents(world.id, world) || !validNbaSharedDateAdvance(world)) throw new Error(UNREADABLE_SAVE);
   const rehab = world.rehabSessions?.at(-1);
   if (rehab && (!isScore(world.trainingSessions) || world.trainingSessions < world.rehabSessions!.length
     || world.trainingSessions > NBA_SHARED_TRAINING_LIMIT || !isScore(world.trainedRound) || world.trainedRound < rehab.round
@@ -365,6 +367,7 @@ function openSeasonDatabase(): Promise<IDBDatabase> {
 
 async function accessSeason(
   mode: IDBTransactionMode,
+  slot: NbaSharedSlot,
   apply: (current: NbaSharedSeason | null, store: IDBObjectStore) => NbaSharedSeason | null,
 ): Promise<NbaSharedSeason | null> {
   const database = await openSeasonDatabase();
@@ -372,12 +375,12 @@ async function accessSeason(
     return await new Promise((resolve, reject) => {
       const transaction = database.transaction(STORE, mode);
       const store = transaction.objectStore(STORE);
-      const request = store.get(SLOT);
+      const request = store.get(nbaSharedSlotKey(slot));
       let next: NbaSharedSeason | null = null;
       let failure: unknown;
       request.onsuccess = () => {
         try {
-          next = apply(readWorld(request.result), store);
+          next = apply(readWorld(request.result, slot), store);
         } catch (error) {
           failure = error;
           transaction.abort();
@@ -391,12 +394,14 @@ async function accessSeason(
   }
 }
 
-export function loadNbaSharedSeason(): Promise<NbaSharedSeason | null> {
-  return accessSeason('readonly', current => current);
+export function loadNbaSharedSeason(slot: NbaSharedSlot = NBA_SHARED_DEFAULT_SLOT): Promise<NbaSharedSeason | null> {
+  return accessSeason('readonly', slot, current => current);
 }
 
-export function commitNbaSharedSeason(expected: Revision | null, change: NbaSharedSeasonChange): Promise<NbaSharedSeason | null> {
-  return accessSeason('readwrite', (current, store) => {
+export function commitNbaSharedSeason(
+  expected: Revision | null, change: NbaSharedSeasonChange, slot: NbaSharedSlot = NBA_SHARED_DEFAULT_SLOT,
+): Promise<NbaSharedSeason | null> {
+  return accessSeason('readwrite', slot, (current, store) => {
     if (current?.id !== expected?.id || current?.revision !== expected?.revision) {
       throw new NbaSharedSeasonConflict();
     }
@@ -404,7 +409,7 @@ export function commitNbaSharedSeason(expected: Revision | null, change: NbaShar
     if (!updated || updated === current) return current;
     if (current && updated.id !== current.id) throw new Error('Shared season identity changed.');
     const next = { ...updated, revision: (current?.revision ?? -1) + 1 };
-    readWorld(next);
+    readWorld(next, slot);
     if (current && !keepsArchive(current, next)) throw new Error('The previous shared season must be archived before advancing.');
     const expectedCalendar = current && next.league.season === current.league.season
       ? current.calendar : createNbaSharedCalendar(next.league.season);
@@ -426,7 +431,7 @@ export function commitNbaSharedSeason(expected: Revision | null, change: NbaShar
     if (current ? !keepsTrades(current, next) : next.trades !== undefined) {
       throw new Error('Trade history must match the accepted roster swap.');
     }
-    store.put(next, SLOT);
+    store.put(next, nbaSharedSlotKey(slot));
     return next;
   });
 }

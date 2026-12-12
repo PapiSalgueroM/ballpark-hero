@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createElement } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { HelmetProvider } from 'react-helmet-async';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, previewNbaSharedDraft, resolveNbaSharedTrade, startNextNbaSharedSeason, tradeNbaSharedPlayers, type NbaSharedResult, type NbaSharedSeason } from './nbaSharedSeason';
 import { commitNbaSharedSeason, loadNbaSharedSeason, NbaSharedSeasonConflict } from './nbaSharedSeasonSave';
@@ -10,14 +11,18 @@ import { advanceNbaSharedDateBatch, advanceNbaSharedSeasonWithEvents } from './n
 import { nbaSharedAthleteProfile } from './simulationAthleteProfile';
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
 import { cancelNbaSharedDateAdvance, nbaSharedRoundWindows, planNbaSharedDateAdvance } from './nbaSharedCalendar';
+import { nbaSharedRequestedSlot } from './nbaSharedSeasonSlots';
 
 const options = { name: 'Riley Mercer', position: 'G', team: 'BOS', seed: 48219 } as const;
 const unreadable = 'This shared season could not be read. Its saved data is still on this device.';
 
-function storedWorld(initial: unknown) {
-  let world = structuredClone(initial);
+vi.mock('@/components/game/GameNavbar', () => ({ GameNavbar: () => null }));
+
+function storedWorld(initial: unknown, siblings: Record<string, unknown> = {}) {
+  const worlds = new Map(Object.entries(structuredClone({ active: initial, ...siblings })));
   let refusal = false;
   const put = vi.fn();
+  const get = vi.fn();
   vi.stubGlobal('indexedDB', {
     open: () => {
       const request = {
@@ -26,19 +31,20 @@ function storedWorld(initial: unknown) {
           close: () => {},
           transaction: () => {
             let aborted = false;
-            let updated: unknown = undefined;
+            let updated: { key: string; value: unknown } | undefined;
             const transaction = {
               oncomplete: () => {},
               onabort: () => {},
               abort: () => { aborted = true; },
               objectStore: () => ({
-                get: () => {
-                  const read = { result: structuredClone(world), onsuccess: () => {} };
+                get: (key: string) => {
+                  get(key);
+                  const read = { result: structuredClone(worlds.get(key)), onsuccess: () => {} };
                   queueMicrotask(() => {
                     read.onsuccess();
                     if (aborted) transaction.onabort();
                     else {
-                      if (updated !== undefined) world = updated;
+                      if (updated) worlds.set(updated.key, updated.value);
                       transaction.oncomplete();
                     }
                   });
@@ -47,7 +53,7 @@ function storedWorld(initial: unknown) {
                 put: (next: unknown, key: string) => {
                   put(next, key);
                   if (refusal) throw new DOMException('Storage quota exhausted', 'QuotaExceededError');
-                  updated = structuredClone(next);
+                  updated = { key, value: structuredClone(next) };
                 },
               }),
             };
@@ -59,10 +65,126 @@ function storedWorld(initial: unknown) {
       return request;
     },
   });
-  return { bytes: () => JSON.stringify(world), put, refuse: (blocked: boolean) => { refusal = blocked; } };
+  return { bytes: (key = 'active') => JSON.stringify(worlds.get(key)), get, put, refuse: (blocked: boolean) => { refusal = blocked; } };
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+async function linkedRoutes(initialEntry: string) {
+  const { default: Entry } = await import('@/components/nba-shared-season/NbaSharedSeasonEntry');
+  return render(createElement(HelmetProvider, null, createElement(MemoryRouter, { initialEntries: [initialEntry] },
+    createElement(Routes, null,
+      createElement(Route, { path: '/nba-front-office', element: createElement(Entry, { role: 'front-office', children: null }) }),
+      createElement(Route, { path: '/nba-my-career', element: createElement(Entry, { role: 'career', children: null }) }),
+    ),
+  )));
+}
+
+it('opens another NBA world and carries it between roles without changing the legacy save', async () => {
+  const active = advanceNbaSharedSeason(createNbaSharedSeason(options), 2);
+  const storage = storedWorld(active);
+  const activeBytes = storage.bytes();
+  const view = await linkedRoutes('/nba-front-office?season=shared');
+  expect(await view.findByText(/Round 3 of 41/)).toBeVisible();
+  const worlds = () => view.getByRole('navigation', { name: 'Shared NBA worlds' });
+  expect(within(worlds()).getByRole('link', { name: 'World 1' })).toHaveAttribute('href', '/nba-front-office?season=shared');
+  fireEvent.click(within(worlds()).getByRole('link', { name: 'World 2' }));
+  const entry = await view.findByRole('button', { name: 'Start shared season' });
+  fireEvent.change(view.getByLabelText('Player name'), { target: { value: 'Dana Orbit' } });
+  fireEvent.change(view.getByLabelText('Team'), { target: { value: 'NYK' } });
+  fireEvent.click(entry);
+  expect(await view.findByText(/Dana Orbit · G/)).toBeVisible();
+  expect(storage.put.mock.calls.map(([, key]) => key)).toEqual(['slot-2']);
+  const slotTwo = storage.bytes('slot-2');
+
+  const career = view.getByRole('link', { name: 'Player career' });
+  expect(career).toHaveAttribute('href', '/nba-my-career?season=shared&slot=2');
+  fireEvent.click(career);
+  expect(await view.findByText(/Dana Orbit · G/)).toBeVisible();
+  expect(view.queryByRole('button', { name: 'Start shared season' })).toBeNull();
+  expect(storage.bytes('slot-2')).toBe(slotTwo);
+  fireEvent.click(view.getByRole('button', { name: 'Play next round' }));
+  expect(await view.findByText(/Round 2 of 41/)).toBeVisible();
+  expect(storage.bytes()).toBe(activeBytes);
+
+  fireEvent.click(within(worlds()).getByRole('link', { name: 'World 1' }));
+  expect(await view.findByText(/Riley Mercer · G/)).toBeVisible();
+  expect(view.getByText(/Round 3 of 41/)).toBeVisible();
+  expect(storage.bytes()).toBe(activeBytes);
+  expect(storage.bytes('slot-3')).toBeUndefined();
+  expect(storage.put.mock.calls.map(([, key]) => key)).toEqual(['slot-2', 'slot-2']);
+});
+
+it('requires an unambiguous slot link before opening a world', async () => {
+  const active = createNbaSharedSeason(options);
+  const storage = storedWorld(active);
+  for (const search of ['slot=', 'slot=0', 'slot=02', 'slot=4', 'slot=2&slot=3']) {
+    expect(nbaSharedRequestedSlot(new URLSearchParams(search))).toBeNull();
+  }
+  expect(nbaSharedRequestedSlot(new URLSearchParams('slot=3'))).toBe(3);
+  const view = await linkedRoutes('/nba-my-career?season=shared&slot=2&slot=3');
+  expect(view.getByRole('heading', { name: 'Choose a shared NBA world' })).toBeVisible();
+  expect(storage.get).not.toHaveBeenCalled();
+  expect(storage.put).not.toHaveBeenCalled();
+  fireEvent.click(view.getByRole('link', { name: 'World 1' }));
+  expect(await view.findByText(/Riley Mercer · G/)).toBeVisible();
+  expect(storage.get.mock.calls).toEqual([['active']]);
+  expect(storage.put).not.toHaveBeenCalled();
+  expect(storage.bytes()).toBe(JSON.stringify(active));
+});
+
+it('isolates same-seed worlds, occupied slots, paused date jobs and completed archives', async () => {
+  const active = createNbaSharedSeason(options);
+  const second = createNbaSharedSeason({ ...options, slot: 2 });
+  const third = createNbaSharedSeason({ ...options, slot: 3 });
+  expect(new Set([active.id, second.id, third.id]).size).toBe(3);
+  expect(second.seed).toBe(active.seed);
+  expect(active).not.toHaveProperty('slot');
+  const storage = storedWorld(active);
+  const originalActive = storage.bytes();
+  await expect(commitNbaSharedSeason(null, () => second, 3)).rejects.toThrow(unreadable);
+  expect(storage.bytes('slot-3')).toBeUndefined();
+  expect(storage.put).not.toHaveBeenCalled();
+  await expect(commitNbaSharedSeason(null, () => second, 2)).resolves.toEqual(second);
+  await expect(commitNbaSharedSeason(null, () => third, 3)).resolves.toEqual(third);
+  await expect(commitNbaSharedSeason(null, () => second, 2)).rejects.toBeInstanceOf(NbaSharedSeasonConflict);
+  await expect(commitNbaSharedSeason(active, world => world && advanceNbaSharedSeason(world), 2))
+    .rejects.toBeInstanceOf(NbaSharedSeasonConflict);
+  expect(storage.put.mock.calls.map(([, key]) => key)).toEqual(['slot-2', 'slot-3']);
+
+  const date = nbaSharedRoundWindows(second)[11].end;
+  const job = planNbaSharedDateAdvance(second, date)!;
+  const paused = (await commitNbaSharedSeason(second, world => world && advanceNbaSharedDateBatch(world, job, 'career'), 2))!;
+  expect(paused.league.round).toBe(6);
+  expect(paused.dateAdvance).toMatchObject({ worldId: second.id, throughDate: date });
+  expect(paused.matchEvents?.every(event => event.worldId === second.id)).toBe(true);
+  expect(await loadNbaSharedSeason(1)).toEqual(active);
+  const advanced = (await commitNbaSharedSeason(third, world => world && advanceNbaSharedSeasonWithEvents(world, {
+    worldId: world.id, season: world.league.season, round: world.league.round, role: 'front-office', action: 'play-round',
+  }), 3))!;
+  expect(advanced.league.round).toBe(2);
+  expect(advanced.matchEvents?.every(event => event.worldId === third.id)).toBe(true);
+  expect(advanced).not.toHaveProperty('dateAdvance');
+  expect(await loadNbaSharedSeason(2)).toEqual(paused);
+
+  const progress = (action: 'sim-regular-season' | 'play-postseason') => (world: NbaSharedSeason | null) => world && advanceNbaSharedSeasonWithEvents(world, {
+    worldId: world.id, season: world.league.season, round: world.league.round, role: 'career', action,
+  });
+  const regular = (await commitNbaSharedSeason(paused, progress('sim-regular-season'), 2))!;
+  const finished = (await commitNbaSharedSeason(regular, progress('play-postseason'), 2))!;
+  const next = (await commitNbaSharedSeason(finished, world => world && startNextNbaSharedSeason(world), 2))!;
+  expect(next).toMatchObject({ slot: 2, id: second.id, league: { season: 2027, round: 1 } });
+  expect(next.seasonArchive![0].results).toEqual(finished.results);
+  expect(next.seasonArchive![0].matchEvents?.every(event => event.worldId === second.id)).toBe(true);
+  expect(next).not.toHaveProperty('dateAdvance');
+  expect(await loadNbaSharedSeason(3)).toEqual(advanced);
+  expect(storage.bytes()).toBe(originalActive);
+
+  const copied = storedWorld(active, { 'slot-2': active });
+  await expect(loadNbaSharedSeason(2)).rejects.toThrow(unreadable);
+  expect(copied.bytes('slot-2')).toBe(originalActive);
+  expect(copied.put).not.toHaveBeenCalled();
+});
 
 function nextYearMarket(team = 'OKC', seed = 1956) {
   const opening = createNbaSharedSeason({ ...options, team, seed });

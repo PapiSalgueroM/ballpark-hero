@@ -14,6 +14,7 @@ import type { NbaSharedSigningReceipt } from './nbaSharedSigning';
 import type { NbaSharedRehabReceipt } from './nbaSharedRehab';
 import { indexCompletedMatches, type MatchCompletedEventV1 } from './simulationMatchArchive';
 import { createNbaSharedCalendar, nbaSharedLastTradeRound, type NbaSharedCalendarV1, type NbaSharedDateAdvanceV1 } from './nbaSharedCalendar';
+import { NBA_SHARED_DEFAULT_SLOT, nbaSharedSlotKey, type NbaSharedSlot } from './nbaSharedSeasonSlots';
 
 export { previewNbaSharedDraft } from './nbaSharedDraft';
 
@@ -87,6 +88,8 @@ export interface NbaSharedSeasonArchive extends NbaSharedSeasonRecord {
 export interface NbaSharedSeason extends NbaSharedSeasonRecord {
   version: 1;
   id: string;
+  /** Slot one is the original save and does not carry a slot field. */
+  slot?: Exclude<NbaSharedSlot, 1>;
   revision: number;
   seed: number;
   phase: 'regular' | 'postseason' | 'complete';
@@ -103,13 +106,14 @@ interface CreateNbaSharedSeason {
   position: NbaPos;
   team: string;
   seed: number;
+  slot?: NbaSharedSlot;
 }
 
 function bookSharedSchedule(rng: () => number) {
   return buildFoSchedule(TEAM_IDS, NBA_SHARED_ROUNDS, NBA_SHARED_GAMES_PER_ROUND, rng);
 }
 
-export function createNbaSharedSeason({ name, position, team, seed }: CreateNbaSharedSeason): NbaSharedSeason {
+export function createNbaSharedSeason({ name, position, team, seed, slot = NBA_SHARED_DEFAULT_SLOT }: CreateNbaSharedSeason): NbaSharedSeason {
   const playerName = name.trim().slice(0, 48);
   if (!playerName || !TEAM_IDS.includes(team) || !['G', 'F', 'C'].includes(position) || !Number.isInteger(seed)) {
     throw new Error('A name, position, team and integer seed are required to start a shared season.');
@@ -117,7 +121,8 @@ export function createNbaSharedSeason({ name, position, team, seed }: CreateNbaS
 
   const normalizedSeed = seed >>> 0;
   const rng = mulberry32(hash32(normalizedSeed, 0));
-  const id = `nba-shared-${team}-${hash32(normalizedSeed, hashLabel(playerName), hashLabel(position)).toString(36)}`;
+  const slotSuffix = slot === NBA_SHARED_DEFAULT_SLOT ? '' : `-${nbaSharedSlotKey(slot)}`;
+  const id = `nba-shared-${team}-${hash32(normalizedSeed, hashLabel(playerName), hashLabel(position)).toString(36)}${slotSuffix}`;
   const athleteId = `${team}-athlete`;
   const season = 2026;
   const taken = new Set([playerName]);
@@ -158,7 +163,7 @@ export function createNbaSharedSeason({ name, position, team, seed }: CreateNbaS
   };
   nbaCalibrateLeagueTax(league);
   return {
-    version: 1, id, revision: 0, seed: normalizedSeed, team, athleteId, league,
+    version: 1, id, ...(slot === NBA_SHARED_DEFAULT_SLOT ? {} : { slot }), revision: 0, seed: normalizedSeed, team, athleteId, league,
     games: [], results: [], phase: 'regular', champion: null, postseason: [], calendar: createNbaSharedCalendar(season),
     trainedRound: null, trainingSessions: 0,
   };

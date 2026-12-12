@@ -1,3 +1,7 @@
+### December 12, 2026. Three isolated NBA Shared Season worlds
+
+Both roles now open Worlds 1, 2 and 3. World 1 keeps the original link and active save. Phone and desktop reopened World 2 across roles and preserved its 1,319 archived scores. An identical-seed World 3 stayed distinct and untouched. Redirecting a native write to the original key failed the intended byte comparison. [Linked worlds verification](audits/NBA-SHARED-WORLDS-2026-12-12.md)
+
 ### December 12, 2026. First 2027 Intercontinental ties and saved NFL athlete replay
 
 Club Manager played the first two 2027 Intercontinental ties and reopened them through Cups at 390 and 1280 pixels. The in-game dates use modeled September and October weekends. A saved score planted before either fixture stayed hidden until the career reached its match day. The same build checked both Tactics lineup actions at the 559-pixel height from two admin reports. NFL My Career saved and reopened all 17 own-club fixtures with identical Fast and Week-by-week bytes. A modified saved scoreboard changed the corresponding replay row, and a receipt-less season reopened through the previous replay path. App types, the Vite build and all 15 site-output checks passed. [Intercontinental evidence](audits/CLUB-MANAGER-INTERCONTINENTAL-2027-STAGE-A-2026-12-12.md), [NFL replay evidence](audits/NFL-MY-CAREER-SAVED-REPLAY-2026-12-12.md), and [report checklist](PRODUCT_STATUS.md#priority-1-admin-intake)
