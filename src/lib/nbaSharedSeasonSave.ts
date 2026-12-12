@@ -1,4 +1,4 @@
-import { isNbaSharedSlate, NBA_SHARED_ROUNDS, type NbaSharedGame, type NbaSharedSeason } from './nbaSharedSeason';
+import { isNbaSharedSlate, NBA_SHARED_ROUNDS, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
 
 const DATABASE = 'dukb-nba-shared-season';
 const STORE = 'worlds';
@@ -89,26 +89,19 @@ function readFeaturedResults(
   return featured;
 }
 
-function readWorld(value: unknown): NbaSharedSeason | null {
-  if (value === undefined) return null;
-  if (!isRecord(value) || value.version !== 1 || typeof value.id !== 'string' || !value.id
-    || typeof value.revision !== 'number' || !Number.isSafeInteger(value.revision) || value.revision < 0
-    || typeof value.seed !== 'number' || !Number.isInteger(value.seed)
-    || typeof value.team !== 'string' || typeof value.athleteId !== 'string'
+function validSeasonRecord(value: Record<string, unknown>, phase: unknown): boolean {
+  if (typeof value.team !== 'string' || typeof value.athleteId !== 'string'
     || !isRecord(value.league) || !isRecord(value.league.teams)
     || !Number.isInteger(value.league.round) || !Number.isInteger(value.league.season)
     || !Array.isArray(value.league.schedule) || value.league.schedule.length !== NBA_SHARED_ROUNDS
     || !value.league.schedule.every(isNbaSharedSlate) || !Array.isArray(value.league.freeAgents)
-    || !Array.isArray(value.games) || !Array.isArray(value.results) || !Array.isArray(value.postseason)
-    || !['regular', 'postseason', 'complete'].includes(String(value.phase))) {
-    throw new Error(UNREADABLE_SAVE);
-  }
+    || !Array.isArray(value.games) || !Array.isArray(value.results) || !Array.isArray(value.postseason)) return false;
   const featured = readFeaturedResults(value.results, value.league.teams, value.league.schedule,
-    Number(value.league.round), value.phase, value.team);
+    Number(value.league.round), phase, value.team);
   const club = value.league.teams[value.team];
   if (!featured || featured.size !== value.games.length || !isRecord(club) || !Array.isArray(club.players)
     || !club.players.some((player: unknown) => isRecord(player) && player.id === value.athleteId)) {
-    throw new Error(UNREADABLE_SAVE);
+    return false;
   }
   for (const game of value.games) {
     const result = isRecord(game) && typeof game.id === 'string' ? featured.get(game.id) : undefined;
@@ -116,11 +109,71 @@ function readWorld(value: unknown): NbaSharedSeason | null {
       || !Array.isArray(game.box.home.men) || !Array.isArray(game.box.away.men)
       || game.stage !== result.stage || game.round !== result.round || game.box.home.team !== result.home || game.box.away.team !== result.away
       || game.box.home.pts !== result.homePoints || game.box.away.pts !== result.awayPoints || !delaysAgree(game, result)) {
-      throw new Error(UNREADABLE_SAVE);
+      return false;
     }
     featured.delete(game.id);
   }
-  return value as unknown as NbaSharedSeason;
+  return true;
+}
+
+function validArchivedPostseason({ league, results, postseason, champion }: NbaSharedSeasonArchive): boolean {
+  if (!Array.isArray(league.champions)
+    || !league.champions.some(winner => isRecord(winner) && winner.season === league.season && winner.team === champion)) return false;
+  const games = results.filter(result => result.stage === 'postseason');
+  let index = 0;
+  for (const series of postseason) {
+    if (!isRecord(series) || typeof series.name !== 'string' || !isScore(series.homeWins) || !isScore(series.awayWins)) return false;
+    const target = series.name.includes('Play-In') ? 1 : 4;
+    const winningClub = series.homeWins === target ? series.home : series.away;
+    if (Math.max(series.homeWins, series.awayWins) !== target || Math.min(series.homeWins, series.awayWins) >= target
+      || series.winner !== winningClub) return false;
+    const wins = { home: 0, away: 0 };
+    for (let played = 0; played < series.homeWins + series.awayWins; played++) {
+      const game = games[index++];
+      if (!game || game.label !== series.name
+        || !((game.home === series.home && game.away === series.away) || (game.home === series.away && game.away === series.home))) return false;
+      const winner = game.homePoints > game.awayPoints ? game.home : game.away;
+      wins[winner === series.home ? 'home' : 'away']++;
+      if (played + 1 < series.homeWins + series.awayWins && Math.max(wins.home, wins.away) >= target) return false;
+    }
+    if (wins.home !== series.homeWins || wins.away !== series.awayWins) return false;
+  }
+  const final = postseason.at(-1);
+  return index === games.length && final?.name === 'NBA Finals' && final.winner === champion;
+}
+
+function readWorld(value: unknown): NbaSharedSeason | null {
+  if (value === undefined) return null;
+  if (!isRecord(value) || value.version !== 1 || typeof value.id !== 'string' || !value.id
+    || typeof value.revision !== 'number' || !Number.isSafeInteger(value.revision) || value.revision < 0
+    || typeof value.seed !== 'number' || !Number.isInteger(value.seed)
+    || !['regular', 'postseason', 'complete'].includes(String(value.phase)) || !validSeasonRecord(value, value.phase)) {
+    throw new Error(UNREADABLE_SAVE);
+  }
+  const world = value as unknown as NbaSharedSeason;
+  const history = value.seasonArchive;
+  if (history !== undefined && (!Array.isArray(history) || !history.every((archived, index) =>
+    isRecord(archived) && typeof archived.champion === 'string' && validSeasonRecord(archived, 'complete')
+    && isRecord(archived.league) && archived.league.season === world.league.season - history.length + index
+    && validArchivedPostseason(archived as unknown as NbaSharedSeasonArchive)))) {
+    throw new Error(UNREADABLE_SAVE);
+  }
+  return world;
+}
+
+function keepsArchive(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
+  const history = current.seasonArchive ?? [];
+  const updated = next.seasonArchive ?? [];
+  const rollover = current.league.season !== next.league.season;
+  if (updated.length !== history.length + Number(rollover)
+    || !history.every((archive, index) => archive === updated[index] || JSON.stringify(archive) === JSON.stringify(updated[index]))) return false;
+  if (!rollover) return true;
+  if (current.phase !== 'complete' || next.phase !== 'regular' || next.league.round !== 1
+    || next.league.season !== current.league.season + 1 || next.champion !== null || next.postseason.length !== 0
+    || next.team !== current.team || next.athleteId !== current.athleteId) return false;
+  const { league, games, results, postseason, champion, team, athleteId } = current;
+  const archived = updated[history.length];
+  return JSON.stringify(archived) === JSON.stringify({ league, games, results, postseason, champion, team, athleteId });
 }
 
 function openSeasonDatabase(): Promise<IDBDatabase> {
@@ -174,6 +227,7 @@ export function commitNbaSharedSeason(expected: Revision | null, change: NbaShar
     if (current && updated.id !== current.id) throw new Error('Shared season identity changed.');
     const next = { ...updated, revision: (current?.revision ?? -1) + 1 };
     readWorld(next);
+    if (current && !keepsArchive(current, next)) throw new Error('The previous shared season must be archived before advancing.');
     store.put(next, SLOT);
     return next;
   });

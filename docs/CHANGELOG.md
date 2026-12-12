@@ -14,5 +14,7 @@ The 2026/27 Championship has 46 playable rounds with 552 verified pairings and 5
 - Arcade work includes opening-club changes in Conquest, fuller surname handling for Missing XI, verified Transfer Path overlap, updated Connect 4 and NBA Chain answer handling, and Formula 1 Bingo.
 - Club Manager offers supported live third-place matches and adds the 2024 Intercontinental Cup for new historical careers. [National placement](audits/SOCCER-INTERNATIONAL-PLACEMENT-2026-12-11.md) · [Intercontinental Cup](audits/CLUB-MANAGER-2024-INTERCONTINENTAL-2026-12-11.md)
 - NBA Shared Season verifies game-day eligibility and saves a visible recovery receipt when a fixture has to wait for players. [Availability audit](audits/NBA-SHARED-AVAILABILITY-2026-12-11.md)
+- Six long games share their active save lock with recovery. The browser tests retained a real completed Club Manager turn and the academy progress shared with Stadium Tycoon. [Recovery audit](audits/CAREER-RECOVERY-CONCURRENCY-2026-12-11.md)
+- NBA Shared Season links consecutive 82-game seasons and retains the prior season's results for both roles. [Rollover audit](audits/NBA-SHARED-ROLLOVER-2026-12-11.md)
 
 Source changes are in the local goal branch. The published site and deployed validators still need their own authorization and verification before these changes can be credited there.

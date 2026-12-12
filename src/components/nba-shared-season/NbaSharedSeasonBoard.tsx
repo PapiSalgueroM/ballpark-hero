@@ -7,14 +7,14 @@ import { nbaCapUsed, type NbaPos } from '@/lib/nbaFrontOffice';
 import { NBA_ROTATION_MINUTES, nbaRotationPreferences, nbaRotationSlots } from '@/lib/nbaRotation';
 import {
   advanceNbaSharedSeason, createNbaSharedSeason, nbaSharedCompletedMatches, nbaSharedStandings, setNbaSharedRotation,
-  tradeNbaSharedPlayers, trainNbaSharedAthlete, NBA_SHARED_ROUNDS,
+  startNextNbaSharedSeason, tradeNbaSharedPlayers, trainNbaSharedAthlete, NBA_SHARED_ROUNDS,
   NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_TRAINING_LIMIT,
-  type NbaSharedGame, type NbaSharedSeason,
+  type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonRecord,
 } from '@/lib/nbaSharedSeason';
 import type { MatchCompletedV1 } from '@/lib/simulationMatchArchive';
 
 type Role = 'career' | 'front-office';
-type Panel = 'home' | 'schedule' | 'standings' | 'rotation' | 'trades';
+type Panel = 'home' | 'schedule' | 'standings' | 'rotation' | 'trades' | 'archive';
 
 const CAREER_PATH = '/nba-my-career';
 const OFFICE_PATH = '/nba-front-office';
@@ -112,7 +112,7 @@ function LatestGame({ game, result, athleteId }: { game: NbaSharedGame; result: 
   );
 }
 
-function SeasonLine({ world }: { world: NbaSharedSeason }) {
+function SeasonLine({ world }: { world: NbaSharedSeasonRecord }) {
   const totals = world.games.reduce((line, game) => {
     if (game.stage !== 'regular') return line;
     const player = playerLine(game, world.athleteId);
@@ -147,7 +147,7 @@ function SeasonLine({ world }: { world: NbaSharedSeason }) {
   );
 }
 
-function SeasonRecap({ world }: { world: NbaSharedSeason }) {
+function SeasonRecap({ world }: { world: NbaSharedSeasonRecord }) {
   const awards = world.league.awards?.find(entry => entry.season === world.league.season);
   const team = world.league.teams[world.team];
   const tax = team.taxHistory?.find(entry => entry.season === world.league.season);
@@ -175,7 +175,7 @@ function SeasonRecap({ world }: { world: NbaSharedSeason }) {
   );
 }
 
-function Schedule({ world, completed }: { world: NbaSharedSeason; completed: ReadonlyMap<string, MatchCompletedV1> }) {
+function Schedule({ world, completed }: { world: NbaSharedSeasonRecord; completed: ReadonlyMap<string, MatchCompletedV1> }) {
   const [selectedId, setSelectedId] = useState('');
   const latest = world.games[world.games.length - 1];
   const selected = world.games.find(game => game.id === selectedId) ?? latest;
@@ -236,7 +236,7 @@ function Schedule({ world, completed }: { world: NbaSharedSeason; completed: Rea
   );
 }
 
-function Standings({ world }: { world: NbaSharedSeason }) {
+function Standings({ world }: { world: NbaSharedSeasonRecord }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <p className="text-xs text-muted-foreground sm:col-span-2">Tied records use point differential, then team abbreviation.</p>
@@ -261,6 +261,56 @@ function Standings({ world }: { world: NbaSharedSeason }) {
           </tbody>
         </table>
       ))}
+    </div>
+  );
+}
+
+function ArchivedLeagueScores({ results }: { results: ReadonlyMap<string, MatchCompletedV1> }) {
+  const [round, setRound] = useState(1);
+  return (
+    <details>
+      <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary">League scores</summary>
+      <label className="block text-sm font-semibold">
+        League round
+        <select className={`mt-1 ${fieldClass}`} value={round} onChange={event => setRound(Number(event.target.value))}>
+          {Array.from({ length: NBA_SHARED_ROUNDS }, (_, index) => (
+            <option key={index + 1} value={index + 1}>Round {index + 1}</option>
+          ))}
+          <option value={NBA_SHARED_ROUNDS + 1}>Postseason</option>
+        </select>
+      </label>
+      <ul tabIndex={0} aria-label="League results" className="mt-2 max-h-52 divide-y divide-border overflow-y-auto rounded-lg border border-border">
+        {[...results.values()].filter(result => result.round === round).map(result => (
+          <li key={result.id} className="px-3 py-2 text-sm tabular-nums">{score(result)}</li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function SeasonArchive({ world }: { world: NbaSharedSeason }) {
+  const [year, setYear] = useState<number>();
+  const archived = world.seasonArchive?.find(season => season.league.season === year) ?? world.seasonArchive?.at(-1);
+  const completed = useMemo(() => archived && nbaSharedCompletedMatches({ ...archived, id: world.id }), [archived, world.id]);
+  if (!archived || !completed) return null;
+  return (
+    <div className="space-y-3" data-shared-season-archive>
+      <label className="block text-sm font-semibold">
+        Archived season
+        <select className={`mt-1 ${fieldClass}`} value={archived.league.season} onChange={event => setYear(Number(event.target.value))}>
+          {[...(world.seasonArchive ?? [])].reverse().map(season => (
+            <option key={season.league.season} value={season.league.season}>{season.league.season} season</option>
+          ))}
+        </select>
+      </label>
+      <SeasonRecap world={archived} />
+      <SeasonLine world={archived} />
+      <Schedule key={`schedule-${archived.league.season}`} world={archived} completed={completed} />
+      <ArchivedLeagueScores key={`scores-${archived.league.season}`} results={completed} />
+      <details>
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary">Final standings</summary>
+        <Standings world={archived} />
+      </details>
     </div>
   );
 }
@@ -398,6 +448,7 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
   const panels = [
     { id: 'schedule', label: 'Schedule and results', note: `${played} of ${REGULAR_GAMES} regular-season games played` },
     { id: 'standings', label: 'Standings', note: 'East and West' },
+    ...(world?.seasonArchive?.length ? [{ id: 'archive', label: 'Season archive', note: 'Past results and standings' }] as const : []),
     ...(!career ? [
       { id: 'rotation', label: 'Rotation', note: 'Five starters, three bench slots' },
       { id: 'trades', label: 'Trades', note: 'One-for-one offers' },
@@ -479,6 +530,7 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
           </div>
           {activePanel.id === 'schedule' && completed && <Schedule world={world} completed={completed} />}
           {activePanel.id === 'standings' && <Standings world={world} />}
+          {activePanel.id === 'archive' && <SeasonArchive world={world} />}
           {activePanel.id === 'rotation' && <Rotation world={world} pending={pending} onPick={(slot, id) => { void perform(current => setNbaSharedRotation(current, slot, id)); }} />}
           {activePanel.id === 'trades' && (
             <Trades world={world} pending={pending} onOffer={(partner, outgoing, incoming) =>
@@ -496,6 +548,7 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
                 <span className="sr-only">Wins and losses </span>{team.wins}-{team.losses}
               </p>
             </div>
+            <p className="mt-1 text-sm font-semibold" data-shared-season-year>{world.league.season} season</p>
             {athlete && <p className="mt-1 break-words text-sm text-muted-foreground">{athlete.name} · {athlete.pos} · {athlete.ovr} OVR{athlete.out > 0 ? ' · Injured' : ''}</p>}
             <p className="mt-1 text-sm" data-shared-season-phase>
               {world.phase === 'regular' ? `Round ${world.league.round} of ${NBA_SHARED_ROUNDS}${nextOpponent ? ` · Next ${nextOpponent}` : ''}`
@@ -507,6 +560,8 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
                 <button type="button" className={buttonClass} disabled={pending} onClick={() => { void perform(current => current.phase === 'regular' ? advanceNbaSharedSeason(current, NBA_SHARED_ROUNDS) : current); }}>Sim regular season</button>
               </>}
               {world.phase === 'postseason' && <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => { void perform(current => current.phase === 'postseason' ? advanceNbaSharedSeason(current) : current); }}>Play postseason</button>}
+              {world.phase === 'complete' && <button type="button" className={primaryButtonClass} disabled={pending}
+                onClick={() => { void perform(startNextNbaSharedSeason); }}>Start next season</button>}
               {career && world.phase === 'regular' && (
                 <button type="button" className={buttonClass} disabled={pending || !canTrain}
                   onClick={() => { void perform(trainNbaSharedAthlete); }}>Train player</button>

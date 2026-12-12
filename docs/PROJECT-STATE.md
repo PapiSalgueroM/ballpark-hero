@@ -1,6 +1,10 @@
+### December 11, 2026. NBA Shared Season rollover
+
+The linked athlete and club can move past the finals into another 82-game season. The original schedule, complete scores, standings, playoffs and club box scores stay in the shared archive. Tests completed two seasons and opened a third. Both browser roles retained 1,319 first-season results at 320 and 1366 pixels, rejected stale or refused rollover attempts and preserved their classic saves. [Rollover verification](audits/NBA-SHARED-ROLLOVER-2026-12-11.md)
+
 ### December 11, 2026. Recovery across the long games
 
-Club Manager, Rebuild, Wonderkid Factory and Hall of Champions now serialize active writes and staged recovery through the same browser lock. The live Club Manager minute has a separate receipt for the saved match and generation. The six affected routes retained their recovered careers in 16 browser journeys at phone and desktop widths. The actual Club Manager two-tab check preserved the Quick Sim result and reopened the same live match. Save Fence matched all 1,987 seeded save payloads and RNG draw counts against its predecessor. The wider storage scanner still has existing findings. [Recovery verification](audits/CAREER-RECOVERY-CONCURRENCY-2026-12-11.md)
+Club Manager, Rebuild, Wonderkid Factory and Hall of Champions now serialize active writes and staged recovery through the same browser lock. The live Club Manager minute has a separate receipt for the saved match and generation. Six affected routes and the Stadium Academy retained their recovered careers in all 18 browser journeys at phone and desktop widths. The actual Club Manager two-tab check preserved the Quick Sim result and reopened the same live match. Save Fence matched all 1,987 seeded save payloads and RNG draw counts against its predecessor. The wider storage scanner still has existing findings. [Recovery verification](audits/CAREER-RECOVERY-CONCURRENCY-2026-12-11.md)
 
 ### December 11, 2026. NRL Team Manager save concurrency
 

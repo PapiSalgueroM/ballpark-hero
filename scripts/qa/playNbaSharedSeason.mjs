@@ -3,16 +3,19 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { build } from 'esbuild';
-import { chromium } from 'playwright';
+import { chromium } from '../lib/playwrightLoader.mjs';
 
-const origin = 'http://127.0.0.1:4276';
+const port = Number(process.env.NBA_SHARED_QA_PORT || 4276);
+const origin = 'http://127.0.0.1:' + port;
+const control = process.env.NBA_SHARED_ROLLOVER_CONTROL;
+assert(control === undefined || control === 'missing-score', 'Unknown NBA rollover control.');
 const career = '/nba-my-career';
 const office = '/nba-front-office';
 const careerKey = 'nba-my-career-save-v1';
 const officeKey = 'nba-front-office-save-v1';
 const fixture = JSON.parse(readFileSync('src/test/fixtures/nbaOldSaves1103.json', 'utf8'));
 const legacy = fixture.entries.find(entry => entry.key === 'board:mid').save;
-const server = spawn(process.execPath, ['scripts/lib/hostLikeServer.mjs', 'dist', '4276'], { stdio: 'inherit' });
+const server = spawn(process.execPath, ['scripts/lib/hostLikeServer.mjs', 'dist', String(port)], { stdio: 'inherit' });
 let browser;
 
 function readShared(page) {
@@ -28,6 +31,10 @@ function readShared(page) {
       tx.oncomplete = () => db.close();
     };
   }));
+}
+
+function displayScore(result) {
+  return `${result.away} ${result.awayPoints}, ${result.home} ${result.homePoints}`;
 }
 
 async function waitForWorld(page, valid) {
@@ -246,6 +253,94 @@ try {
     assert.equal((await waitForWorld(page, world => world.phase === 'complete')).id, opening.id);
     assert.equal(await page.getByRole('region', { name: 'Season recap' }).innerText(), recap);
     await checkWidth(page, width);
+
+    const finishedBytes = JSON.stringify(finished);
+    const rollover = page.getByRole('button', { name: 'Start next season' });
+    const stale = await context.newPage();
+    await stale.goto(origin + career + '?season=shared');
+    const staleRollover = stale.getByRole('button', { name: 'Start next season' });
+    await staleRollover.waitFor();
+
+    await page.evaluate(() => { window.refuseSharedSave = true; });
+    await rollover.evaluate(button => button.click());
+    await page.getByRole('alert').filter({ hasText: 'could not be saved' }).waitFor();
+    assert.equal(JSON.stringify(await readShared(page)), finishedBytes, 'A refused rollover keeps exact year-one bytes.');
+    await page.evaluate(() => { window.refuseSharedSave = false; });
+
+    if (control === 'missing-score') {
+      await page.evaluate(() => {
+        const put = IDBObjectStore.prototype.put;
+        window.nbaArchiveControl = 0;
+        IDBObjectStore.prototype.put = function(value, key) {
+          if (this.name === 'worlds' && this.transaction.db.name === 'dukb-nba-shared-season' && value.seasonArchive?.[0]?.results.length) {
+            const changed = structuredClone(value);
+            changed.seasonArchive[0].results.shift();
+            window.nbaArchiveControl++;
+            return put.call(this, changed, key);
+          }
+          return put.call(this, value, key);
+        };
+      });
+    }
+    await rollover.evaluate(button => button.click());
+    const resumed = await waitForWorld(page, world => world.league.season === 2027);
+    if (control === 'missing-score') {
+      assert.equal(await page.evaluate(() => window.nbaArchiveControl), 1, 'The control must remove a score from one persisted write.');
+      assert.equal(resumed.seasonArchive[0].results.length, finished.results.length - 1);
+      console.log('CONTROL FIRED: one committed archive score was removed.');
+    }
+    assert.equal(resumed.id, opening.id);
+    assert.equal(resumed.revision, finished.revision + 1);
+    assert.equal(resumed.league.round, 1);
+    assert.equal(resumed.league.schedule.length, 41);
+    assert(resumed.league.schedule.every(slate => slate.length === 30));
+    assert.equal(resumed.athleteId, opening.athleteId);
+    assert.equal(resumed.seasonArchive.length, 1);
+    assert.equal(resumed.seasonArchive[0].results.length, finished.results.length, 'Archive retains every settled league and postseason score.');
+    for (const field of ['league', 'games', 'results', 'postseason', 'champion', 'team', 'athleteId']) {
+      assert.deepEqual(resumed.seasonArchive[0][field], finished[field]);
+    }
+    await staleRollover.evaluate(button => button.click());
+    await stale.getByRole('alert').filter({ hasText: 'changed in another tab' }).waitFor();
+    assert.equal(JSON.stringify(await readShared(stale)), JSON.stringify(resumed), 'A stale rollover cannot replace the committed archive.');
+    await stale.close();
+
+    const archivedFeatured = finished.games[0];
+    const archivedResult = finished.results.find(result => result.id === archivedFeatured.id);
+    const otherClub = finished.results.find(result => result.round === 1 && result.home !== finished.team && result.away !== finished.team);
+    async function checkArchive() {
+      await page.getByRole('button', { name: 'Season archive' }).click();
+      await page.getByLabel('Archived season').waitFor();
+      assert.equal(await page.getByLabel('Archived season').inputValue(), '2026');
+      assert.equal(await page.getByRole('region', { name: 'Season recap' }).innerText(), recap);
+      const games = page.getByLabel('Completed games');
+      assert.equal(await games.locator('option').count(), finished.games.length);
+      await games.selectOption(archivedFeatured.id);
+      await page.locator('[data-shared-season-archive] p').filter({ hasText: displayScore(archivedResult) }).waitFor();
+      await page.getByText('League scores', { exact: true }).click();
+      const scores = page.getByRole('list', { name: 'League results' });
+      await scores.getByText(displayScore(otherClub), { exact: true }).waitFor();
+      assert.equal(await scores.getByRole('listitem').count(), 30);
+      await page.getByLabel('League round').selectOption('42');
+      await scores.getByText(displayScore(finished.results.at(-1)), { exact: true }).waitFor();
+      assert.equal(await scores.getByRole('listitem').count(), finished.results.length - regular.results.length);
+      assert.equal(JSON.stringify(await readShared(page)), JSON.stringify(resumed), 'Reviewing the archive is read-only.');
+      await checkWidth(page, width);
+    }
+
+    await checkArchive();
+    await page.getByRole('link', { name: 'Player career' }).click();
+    await page.waitForURL(origin + career + '?season=shared');
+    await page.reload();
+    await checkArchive();
+    await page.getByRole('button', { name: 'Back to season' }).click();
+    await page.getByRole('button', { name: 'Play next round' }).click();
+    const yearTwo = await waitForWorld(page, world => world.league.season === 2027 && world.league.round === 2);
+    assert.equal(yearTwo.games.length, 2);
+    assert.equal(yearTwo.results.length, 30);
+    assert.deepEqual(yearTwo.seasonArchive, resumed.seasonArchive);
+    assert.equal(await page.locator('[data-shared-season-year]').innerText(), '2027 season');
+
     assert.deepEqual(await page.evaluate(keys => keys.map(key => localStorage.getItem(key)), [careerKey, officeKey]), before,
       'The shared season left both legacy saves byte-identical.');
 
@@ -274,7 +369,7 @@ try {
     }
     assert.deepEqual(errors, []);
     console.log(width + 'px: 82 games, ' + finished.results.length + ' total results, champion ' + finished.champion
-      + ', shared boxes and reload, stale write rejected, failed write retried, both legacy saves restored.');
+      + ', exact rollover and season-two opening round, archive and reload in both roles, stale and refused writes checked, both legacy saves restored.');
     await context.close();
   }
   await checkAvailabilityDelay();

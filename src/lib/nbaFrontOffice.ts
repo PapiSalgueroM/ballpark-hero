@@ -825,10 +825,10 @@ export function nbaAiDraftPicks(
    what the league hands a short roster at tip off and what a CPU club fills
    its fourteen with. Rated under the pool's worst, so he never displaces a
    real player from the eight who decide games. */
-function nbaMinimumMan(rng: () => number, taken: Set<string>, slot: number, cap: number): NbaGmPlayer {
+function nbaMinimumMan(rng: () => number, taken: Set<string>, slot: number, cap: number, mintId = fid): NbaGmPlayer {
   const ovr = 66 + Math.floor(rng() * 6);
   return {
-    id: fid(), name: nbaGenName(rng, taken),
+    id: mintId(), name: nbaGenName(rng, taken),
     pos: (['G', 'F', 'C'] as NbaPos[])[slot % 3],
     /* Round 824: the minimum of the season he signs into. */
     age: 23 + Math.floor(rng() * 9), ovr, salary: nbaMinContract(cap),
@@ -940,6 +940,11 @@ export function nbaAssessTax(league: NbaLeague): NbaTaxAssessment[] {
 export interface NbaOffseasonOptions {
   /** The rating points a young man gains, given the points the engine drew. Draws nothing from rng. */
   growth?: (abbr: string, p: NbaGmPlayer, step: number) => number;
+  /** The linked career retains control of its created athlete's future. */
+  retainedPlayerId?: string;
+  /** Linked worlds give new reserves deterministic IDs scoped to the booked year. */
+  mintReserveId?: () => string;
+  bookSchedule?: typeof nbaBookSeason;
 }
 
 export function nbaOffseason(league: NbaLeague, rng: () => number, myTeam?: string, opts?: NbaOffseasonOptions): string[] {
@@ -962,6 +967,7 @@ export function nbaOffseason(league: NbaLeague, rng: () => number, myTeam?: stri
     const core = new Set([...t.players].sort((a, b) => b.ovr - a.ovr).slice(0, 5).map(p => p.id));
     const keep: NbaGmPlayer[] = [];
     for (const p of t.players) {
+      const retained = p.id === opts?.retainedPlayerId;
       p.age += 1;
       p.out = 0;
       if (p.age <= 24 && p.ovr < p.pot) {
@@ -972,14 +978,16 @@ export function nbaOffseason(league: NbaLeague, rng: () => number, myTeam?: stri
         const drop = 1 + Math.floor(rng() * 2) + (p.age >= 36 ? 2 : 0);
         if (!league.inSeasonRatings) p.ovr = Math.max(64, p.ovr - drop);
       }
-      if (p.age >= 36 && (p.ovr <= 74 || rng() < 0.35)) { notes.push(`👋 ${p.name} retires.`); continue; }
+      if (!retained && p.age >= 36 && (p.ovr <= 74 || rng() < 0.35)) { notes.push(`👋 ${p.name} retires.`); continue; }
       p.years -= 1;
       if (p.years <= 0) {
         p.years = p.age <= 26 ? 4 : p.age <= 30 ? 3 : 2;
         /* Round 824: the new deal starts next season, so it is priced in next season's money. */
         p.salary = nbaSalaryFor(p.ovr, nextCap);
-        if (taxAverse && !core.has(p.id)) { league.freeAgents.push({ ...p, years: 1 }); continue; }
-        if (p.ovr < 80 && rng() < 0.45) { league.freeAgents.push({ ...p, years: 1 }); continue; }
+        if (!retained && ((taxAverse && !core.has(p.id)) || (p.ovr < 80 && rng() < 0.45))) {
+          league.freeAgents.push({ ...p, years: 1 });
+          continue;
+        }
       }
       keep.push(p);
     }
@@ -990,8 +998,8 @@ export function nbaOffseason(league: NbaLeague, rng: () => number, myTeam?: stri
        summer still ends with a clean release list on every club. */
     if (cpu) {
       while (t.players.length > NBA_ROSTER_MAX) {
-        const worst = [...t.players].sort((a, b) => a.ovr - b.ovr)[0];
-        if (!cutPlayer(t, league.freeAgents, worst.id, NBA_ROSTER_MIN)) break;
+        const worst = [...t.players].sort((a, b) => a.ovr - b.ovr).find(player => player.id !== opts?.retainedPlayerId);
+        if (!worst || !cutPlayer(t, league.freeAgents, worst.id, NBA_ROSTER_MIN)) break;
       }
     }
     rollDeadCap(t);
@@ -999,7 +1007,7 @@ export function nbaOffseason(league: NbaLeague, rng: () => number, myTeam?: stri
        here; the GM's club is filled at tip off, from the pool, after he has
        had the summer to sign whom he likes. */
     if (cpu) {
-      while (t.players.length < NBA_TIPOFF_MIN) t.players.push(nbaMinimumMan(rng, taken, t.players.length, nextCap));
+      while (t.players.length < NBA_TIPOFF_MIN) t.players.push(nbaMinimumMan(rng, taken, t.players.length, nextCap, opts?.mintReserveId));
     }
     nbaReconcileRotation(t);
   }
@@ -1024,7 +1032,7 @@ export function nbaOffseason(league: NbaLeague, rng: () => number, myTeam?: stri
      league keeps its scale, and its lines rise with the cap. */
   if (league.taxScale == null) nbaCalibrateLeagueTax(league);
   /* Round 851: the new season's fixtures, for an old save too. */
-  league.schedule = nbaBookSeason(league, rng);
+  league.schedule = (opts?.bookSchedule ?? nbaBookSeason)(league, rng);
   return notes;
 }
 

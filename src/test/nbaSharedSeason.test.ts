@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '@/lib/leagueCore';
-import { initNbaLeague, nbaStrength, simRound } from '@/lib/nbaFrontOffice';
+import { initNbaLeague, NBA_TIPOFF_MIN, nbaStrength, simRound } from '@/lib/nbaFrontOffice';
 import { NBA_ROTATION_MINUTES } from '@/lib/nbaRotation';
 import { nbaFoStats, nbaLiveStats, NBA_STAT_COLS } from '@/lib/nbaSeasonStats';
 import {
   advanceNbaSharedSeason,
   createNbaSharedSeason,
   NBA_SHARED_ROUNDS,
+  nbaSharedCompletedMatches,
   nbaSharedStandings,
   setNbaSharedRotation,
+  startNextNbaSharedSeason,
   tradeNbaSharedPlayers,
   trainNbaSharedAthlete,
   type NbaSharedSeason,
@@ -21,6 +23,56 @@ function clubSide(game: NbaSharedSeason['games'][number], team: string) {
 }
 
 describe('NBA shared season', () => {
+  it('retains the complete edition and opens a deterministic, balanced next season with the same athlete', () => {
+    const opening = createNbaSharedSeason(options);
+    expect(startNextNbaSharedSeason(opening)).toBe(opening);
+    const season = advanceNbaSharedSeason(advanceNbaSharedSeason(trainNbaSharedAthlete(opening), NBA_SHARED_ROUNDS));
+    const completedBytes = JSON.stringify(season);
+    const first = startNextNbaSharedSeason(season);
+    const old = first.seasonArchive![0];
+
+    expect(season.results.filter(row => row.stage === 'regular')).toHaveLength(1230);
+    expect(season.results.some(row => row.stage === 'postseason')).toBe(true);
+    expect(first).toMatchObject({
+      id: season.id, athleteId: season.athleteId, team: season.team, revision: season.revision, version: 1,
+      phase: 'regular', champion: null, games: [], results: [], postseason: [], trainingSessions: 0, trainedRound: null,
+      league: { season: 2027, round: 1, champions: season.league.champions, awards: season.league.awards },
+    });
+    expect(first.seed).not.toBe(season.seed);
+    expect(first.league.schedule).not.toEqual(season.league.schedule);
+    expect(first.league.schedule).toHaveLength(NBA_SHARED_ROUNDS);
+    expect(startNextNbaSharedSeason(JSON.parse(completedBytes))).toEqual(first);
+    expect(startNextNbaSharedSeason(first)).toBe(first);
+    expect(JSON.stringify(season)).toBe(completedBytes);
+    expect(old).toEqual({
+      team: season.team, athleteId: season.athleteId, champion: season.champion, league: season.league,
+      results: season.results, games: season.games, postseason: season.postseason,
+    });
+    expect(nbaSharedCompletedMatches({ ...old, id: first.id })).toEqual(nbaSharedCompletedMatches(season));
+    expect(nbaSharedStandings(old)).toEqual(nbaSharedStandings(season));
+    const booked = first.league.schedule!.flat();
+    for (const club of Object.values(first.league.teams)) {
+      expect(booked.filter(game => game.startsWith(club.abbr + '-'))).toHaveLength(41);
+      expect(booked.filter(game => game.endsWith('-' + club.abbr))).toHaveLength(41);
+      expect(club).toMatchObject({ wins: 0, losses: 0 });
+      expect(club.players).toHaveLength(NBA_TIPOFF_MIN);
+      expect(club.players.every(player => player.out === 0)).toBe(true);
+    }
+    const players = [...Object.values(first.league.teams).flatMap(team => team.players), ...first.league.freeAgents];
+    expect(new Set(players.map(player => player.id)).size).toBe(players.length);
+    expect(players.some(player => player.id.startsWith('shared-2027-reserve-'))).toBe(true);
+    const athleteBefore = season.league.teams[season.team].players.find(player => player.id === season.athleteId)!;
+    const athlete = first.league.teams[first.team].players.find(player => player.id === first.athleteId);
+    expect(athlete).toMatchObject({ name: athleteBefore.name, age: athleteBefore.age + 1, years: athleteBefore.years - 1 });
+
+    const next = advanceNbaSharedSeason(first);
+    expect(next.games).toHaveLength(2);
+    expect(next.results).toHaveLength(30);
+    expect(next.seasonArchive).toEqual(first.seasonArchive);
+    expect(nbaSharedCompletedMatches(next).get('r1-1')?.edition.startYear).toBe(2027);
+    expect(nbaSharedCompletedMatches({ ...old, id: first.id }).get('r1-1')?.edition.startYear).toBe(2026);
+  });
+
   it('replays a held world and its JSON reload with identical fixtures, scores and player lines', () => {
     const source = { ...createNbaSharedSeason(options), revision: 7 };
     expect(source).toMatchObject({ version: 1, team: options.team, phase: 'regular', champion: null, games: [] });

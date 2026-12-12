@@ -1,6 +1,9 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { createElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, type NbaSharedResult } from './nbaSharedSeason';
-import { commitNbaSharedSeason, loadNbaSharedSeason } from './nbaSharedSeasonSave';
+import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, startNextNbaSharedSeason, type NbaSharedResult } from './nbaSharedSeason';
+import { commitNbaSharedSeason, loadNbaSharedSeason, NbaSharedSeasonConflict } from './nbaSharedSeasonSave';
 
 const options = { name: 'Riley Mercer', position: 'G', team: 'BOS', seed: 48219 } as const;
 const unreadable = 'This shared season could not be read. Its saved data is still on this device.';
@@ -161,5 +164,126 @@ describe('NBA Shared Season saved results', () => {
     await expect(loadNbaSharedSeason()).resolves.toEqual(complete);
     expect(storage.bytes()).toBe(completeBytes);
     expect(storage.put).toHaveBeenCalledTimes(2);
+  });
+
+  it('commits one exact complete archive with the next edition and rejects lost or stale history', async () => {
+    const complete = { ...advanceNbaSharedSeason(advanceNbaSharedSeason(createNbaSharedSeason(options), NBA_SHARED_ROUNDS)), revision: 42 };
+    const storage = storedWorld(complete);
+    const before = storage.bytes();
+    const rollover = (world: typeof complete | null) => world && startNextNbaSharedSeason(world);
+    await expect(loadNbaSharedSeason()).resolves.toEqual(complete);
+    expect(storage.bytes()).toBe(before);
+    expect(storage.put).not.toHaveBeenCalled();
+
+    const refused = await commitNbaSharedSeason(complete, world => {
+      const next = rollover(world)!;
+      return { ...next, seasonArchive: [] };
+    }).then(() => '', (error: Error) => error.message);
+    expect(refused).toBe('The previous shared season must be archived before advancing.');
+    expect(storage.put).not.toHaveBeenCalled();
+    expect(storage.bytes()).toBe(before);
+
+    const next = (await commitNbaSharedSeason(complete, rollover))!;
+    const saved = storage.bytes();
+    expect(next).toMatchObject({ id: complete.id, revision: 43, league: { season: 2027, round: 1 }, phase: 'regular' });
+    expect(next.seasonArchive).toHaveLength(1);
+    expect(JSON.stringify(next.seasonArchive![0].results)).toBe(JSON.stringify(complete.results));
+    expect(JSON.stringify(next.seasonArchive![0].games)).toBe(JSON.stringify(complete.games));
+    expect(JSON.stringify(next.seasonArchive![0].league.stats)).toBe(JSON.stringify(complete.league.stats));
+    await expect(loadNbaSharedSeason()).resolves.toEqual(next);
+    await expect(commitNbaSharedSeason(complete, rollover)).rejects.toBeInstanceOf(NbaSharedSeasonConflict);
+    expect(storage.bytes()).toBe(saved);
+    expect(storage.put).toHaveBeenCalledTimes(1);
+
+    const turned = (await commitNbaSharedSeason(next, world => world && advanceNbaSharedSeason(world)))!;
+    expect(turned.seasonArchive).toEqual(next.seasonArchive);
+    expect(turned.results).toHaveLength(30);
+    await expect(loadNbaSharedSeason()).resolves.toEqual(turned);
+
+    const yearTwo = (await commitNbaSharedSeason(turned, world => world &&
+      advanceNbaSharedSeason(advanceNbaSharedSeason(world, NBA_SHARED_ROUNDS))))!;
+    expect(yearTwo.results.filter(game => game.stage === 'regular')).toHaveLength(1230);
+    expect(yearTwo.phase).toBe('complete');
+    const yearThree = (await commitNbaSharedSeason(yearTwo, rollover))!;
+    expect(yearThree.league.season).toBe(2028);
+    expect(yearThree.seasonArchive?.map(archive => archive.league.season)).toEqual([2026, 2027]);
+    expect(yearThree.seasonArchive?.[0]).toEqual(next.seasonArchive?.[0]);
+    expect(yearThree.seasonArchive?.[1].results).toEqual(yearTwo.results);
+    await expect(loadNbaSharedSeason()).resolves.toEqual(yearThree);
+    expect(storage.put).toHaveBeenCalledTimes(4);
+  });
+
+  it('refuses a damaged archive while keeping the full saved record on the device', async () => {
+    const end = advanceNbaSharedSeason(advanceNbaSharedSeason(createNbaSharedSeason(options), NBA_SHARED_ROUNDS));
+    const next = startNextNbaSharedSeason(end);
+    const archived = next.seasonArchive![0];
+    const final = archived.results.at(-1)!;
+    for (const invalid of [
+      { ...archived, results: archived.results.slice(1) },
+      { ...archived, postseason: archived.postseason.slice(0, -1) },
+      { ...archived, results: [...archived.results.slice(0, -1), { ...final, homePoints: final.awayPoints, awayPoints: final.homePoints }] },
+    ]) {
+      const storage = storedWorld({ ...next, seasonArchive: [invalid] });
+      const saved = storage.bytes();
+      const failure = await loadNbaSharedSeason().then(() => '', (error: Error) => error.message);
+      expect(failure).toBe(unreadable);
+      expect(storage.bytes()).toBe(saved);
+      expect(storage.put).not.toHaveBeenCalled();
+    }
+  });
+
+  it('retains the older club-only history bytes without treating them as a league archive', async () => {
+    const end = advanceNbaSharedSeason(advanceNbaSharedSeason(createNbaSharedSeason(options), NBA_SHARED_ROUNDS));
+    const { seasonArchive: [archive] = [], ...active } = startNextNbaSharedSeason(end);
+    const history = [{
+      season: archive.league.season, champion: archive.champion,
+      wins: archive.league.teams[archive.team].wins, losses: archive.league.teams[archive.team].losses,
+      games: archive.games, postseason: archive.postseason,
+    }];
+    const prototype = { ...active, history };
+    const storage = storedWorld(prototype);
+    const saved = storage.bytes();
+    await expect(loadNbaSharedSeason()).resolves.toEqual(prototype);
+    expect(storage.bytes()).toBe(saved);
+    expect(storage.put).not.toHaveBeenCalled();
+  });
+
+  it('commits the rollover from Player career and lets both roles review every archived league round', async () => {
+    const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
+    const complete = advanceNbaSharedSeason(advanceNbaSharedSeason(createNbaSharedSeason(options), NBA_SHARED_ROUNDS));
+    const storage = storedWorld(complete);
+    const athlete = render(createElement(MemoryRouter, null, createElement(Board, { role: 'career' })));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start next season' }));
+    await screen.findByText('2027 season');
+    const saved = storage.bytes();
+    const leagueScore = (result: NbaSharedResult) => `${result.away} ${result.awayPoints}, ${result.home} ${result.homePoints}`;
+    const openingScore = complete.results.find(result => result.round === 1 && result.home !== complete.team && result.away !== complete.team)!;
+    const finalScore = complete.results.at(-1)!;
+
+    function checkArchive() {
+      fireEvent.click(screen.getByRole('button', { name: 'Season archive' }));
+      expect(screen.getByLabelText('Archived season')).toHaveValue('2026');
+      const games = screen.getByLabelText('Completed games');
+      expect(within(games).getAllByRole('option')).toHaveLength(complete.games.length);
+      fireEvent.change(games, { target: { value: complete.games[0].id } });
+      expect(screen.getByText(leagueScore(complete.results.find(game => game.id === complete.games[0].id)!), { selector: 'p' })).toBeVisible();
+      fireEvent.click(screen.getByText('League scores'));
+      const results = within(screen.getByRole('list', { name: 'League results' }));
+      expect(results.getAllByRole('listitem')).toHaveLength(30);
+      expect(results.getByText(leagueScore(openingScore))).toBeVisible();
+      fireEvent.change(screen.getByLabelText('League round'), { target: { value: String(NBA_SHARED_ROUNDS + 1) } });
+      expect(results.getAllByRole('listitem')).toHaveLength(complete.results.filter(game => game.stage === 'postseason').length);
+      expect(results.getByText(leagueScore(finalScore))).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Play next round' })).toBeNull();
+      expect(storage.bytes()).toBe(saved);
+    }
+
+    checkArchive();
+    athlete.unmount();
+    const office = render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
+    await screen.findByText('2027 season');
+    checkArchive();
+    office.unmount();
+    expect(storage.put).toHaveBeenCalledTimes(1);
   });
 });
