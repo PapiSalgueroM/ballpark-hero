@@ -19,4 +19,6 @@ The follow-ups account for 25 of the first 30 items. Five remain open, including
 
 The next ten discovered checks ran one at a time on the `5df0a71c9` release candidate. Seven passed directly, covering award races, awards, Ball IQ feedback and four Ballon d'Or checks. The Badges wrapper had missed the actual NRL Team Manager completion call because its slug is stored in a top-level constant. After looking up that argument, the harness found all 14 categories and confirmed that each one-short player still missed All Rounder. The mapping control failed only its mapped-slug section. Two Bingo history checks initially ran in a build directory without Git metadata. In the worktree containing the original commits, both passed.
 
-Thirty-five of the first 40 items now have passing evidence. The full offline list has 891 harnesses.
+The next six covered board expectations, board asks, objectives, books, the boxing show forecast and bracket moments. The board harness reproduced title demands for lower-ranked Korean clubs, and focused tests found the same demands in Japan. The harness passed after both leagues adopted the top-half target. Board asks, objectives and books passed. Boxing initially detected concurrent source edits. It passed unchanged in the fixed build directory and kept source bytes intact. The bracket-moment sample remains open.
+
+Forty of the first 46 items now have passing evidence. The full offline list has 891 harnesses.

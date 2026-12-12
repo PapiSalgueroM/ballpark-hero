@@ -72,6 +72,7 @@ import { type GmDesk, gmPanelFor, readGmDesk, withGmBlock } from '@/lib/gmDesk';
 import { gmStaffLevel } from '@/lib/gmStaff';
 import { holdPendingSave } from '@/lib/safeStorage';
 import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
+import { isSimulationWorldId, newSimulationWorldId } from '@/lib/simulationWorldId';
 import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
 import SaveMovedNotice from '@/components/SaveMovedNotice';
 import {
@@ -178,6 +179,7 @@ function roundHeadlines(result: LastRound): string[] {
 }
 
 interface SaveShape {
+  worldId?: string;
   league: NbaLeague; myTeam: string; phase: Phase; titles: number; seasonsPlayed: number;
   draftClass: NbaProspect[] | null; picksLeft: number; draftAiBatchesLeft?: number;
   /* Round 180. Optional so pre-180 saves keep loading; repaired on load. */
@@ -228,6 +230,7 @@ export default function NbaFrontOfficeBoard() {
   const [league, setLeague] = useState<NbaLeague | null>(null);
   const pendingSave = useRef<string | null>(null);
   const confirmedBytes = useRef<string | null>();
+  const worldId = useRef<string>();
   const namedStatsBytes = useRef<string | null>(null);
   const [saveMoved, setSaveMoved] = useState(false);
   const [saveWriteFailed, setSaveWriteFailed] = useState(false);
@@ -315,6 +318,10 @@ export default function NbaFrontOfficeBoard() {
       if (!raw) return;
       const s = JSON.parse(raw) as SaveShape;
       if (!s.league || !s.myTeam) return;
+      if (s.worldId !== undefined && !isSimulationWorldId(s.worldId)) {
+        setStartError('Could not restore this front office. Your saved career has not changed.');
+        return;
+      }
       if (s.phase === 'draft') {
         const draftTeam = s.league.teams?.[s.myTeam];
         const capital = draftTeam ? nbaDraftCapital(draftTeam) : null;
@@ -343,6 +350,7 @@ export default function NbaFrontOfficeBoard() {
          anything reads the league, so its next save writes the new shape. */
       if (nbaCleanStats(s.league) === 'converted') namedStatsBytes.current = raw;
       if (!nbaRestPlan(s.league, s.myTeam)) delete s.league.restPlan;
+      worldId.current = s.worldId;
       setLeague({ ...s.league, inSeasonRatings: true }); setMyTeam(s.myTeam);
       lastRound.current = readLastRound(s.lastRound, s.league, s.myTeam);
       roundHistory.current = readFoRoundHistory(s.roundHistory, s.league, s.myTeam, NBA_ROUNDS);
@@ -457,6 +465,7 @@ export default function NbaFrontOfficeBoard() {
     const result = lastRound.current;
     const history = roundHistory.current;
     pendingSave.current = JSON.stringify({
+      ...(worldId.current === undefined ? {} : { worldId: worldId.current }),
       league: lg, myTeam: team, phase, titles, seasonsPlayed, draftClass, picksLeft,
       ...(draftAiBatchesLeft == null ? {} : { draftAiBatchesLeft }),
       mandate, trust, fired, pressTilt, seasonTradeLine,
@@ -500,6 +509,7 @@ export default function NbaFrontOfficeBoard() {
     const { NBA_OPENING_RATINGS } = await import('@/data/nbaOpeningRatings');
     if (!alive.current) return;
     const lg = initNbaLeague(Math.random, NBA_OPENING_RATINGS);
+    worldId.current = newSimulationWorldId();
     lg.inSeasonRatings = true;
     lastRound.current = null;
     roundHistory.current = null;

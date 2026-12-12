@@ -1,3 +1,7 @@
+### December 12, 2026. Classic Front Office worlds and modeled Club Manager board targets
+
+The four classic Front Office games now retain a world ID from the first accepted appointment. Eight built admissions saved distinct IDs through real press decisions and reopened their exact bytes and older formats. Club Manager's generated Korean and Japanese leagues use top-half board targets, with accepted earlier objectives preserved. Both built Board views passed at 390 and 1280 pixels. App types, the build and all 15 site-output checks passed. [Front Office identity](audits/CLASSIC-FRONT-OFFICE-WORLD-IDENTITY-2026-12-12.md) and [Board expectations](audits/CLUB-MANAGER-MODELED-BOARD-2026-12-12.md)
+
 ### December 12, 2026. Complete group scorebook, NBA rollover records and classic yearly support
 
 Both soccer careers reopened the same six saved Club World Cup group scores, with exact earlier saves. Both NBA roles previewed and reopened three rollover choices and modeled opening days. A refused write preserved the old league and retry accepted one decision. The four classic athlete routes read the saved yearly support gain at both widths. Zero and absent values held through exact archive reads. App types, the build and all 15 site-output checks passed. [Group scorebook](audits/SOCCER-2025-CLUB-WORLD-CUP-GROUP-SCORES-2026-12-12.md), [NBA rollover](audits/NBA-SHARED-ROLLOVER-2026-12-11.md) and [Yearly support](audits/US-CAREER-RATING-SUPPORT-2026-12-12.md)

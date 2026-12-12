@@ -73,6 +73,7 @@ import {
   mlbDeskRoundOptions, mlbNoteArrivals, mlbPicksOf, mlbScoutRead, mlbStaffOf, mlbTradeWindow, openMlbDesk, syncMlbPicks,
 } from '@/lib/mlbGmDesk';
 import { MLB_DESK_PANELS, MLB_RECAP_PANELS, MlbDeskHelp, type MlbDeskFacts } from '@/components/mlb-front-office/MlbGmDesk';
+import { isSimulationWorldId, newSimulationWorldId } from '@/lib/simulationWorldId';
 
 /* Round 180: 'fired' is new. Zero trust upstairs ends the save. */
 type Phase = 'pick' | 'hub' | 'draft' | 'recap' | 'fired';
@@ -164,6 +165,7 @@ function OctoberRecap({ rows, team, unavailable, label }: {
 }
 
 interface SaveShape {
+  worldId?: string;
   league: MlbLeague; myTeam: string; phase: Phase; titles: number; seasonsPlayed: number;
   draftClass: MlbProspect[] | null; picksLeft: number;
   /** Remaining ordinary rival batches, absent on older active drafts. */
@@ -192,6 +194,7 @@ export default function MlbFrontOfficeBoard() {
 
 function MlbFranchise({ save }: { save: LocalCareerSave }) {
   const { confirmed, write: writeSave } = save;
+  const worldId = useRef<string>();
   const [phase, setPhase] = useState<Phase>('pick');
   /* Round 204: the hub is tiles now, so null means the hub itself and a
      tab key means you have opened that box. Club Manager's Round 74 rule,
@@ -279,6 +282,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
       if (!raw) return;
       const s = JSON.parse(raw) as SaveShape;
       if (!s.league || !s.myTeam) return;
+      if (s.worldId !== undefined && !isSimulationWorldId(s.worldId)) { setDraftSaveError(true); return; }
       const mine = s.league.teams?.[s.myTeam];
       const oldFinished = s.phase === 'draft' && s.draftBatchesLeft === undefined && (s.picksLeft ?? 0) === 0
         && s.league.round === 1 && s.league.champions?.some(row => row.season === s.league.season - 1);
@@ -299,6 +303,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
       if (!mlbOctoberRotationPlanned(s.league, s.myTeam)) delete s.league.octoberRotation;
       if (!mlbDevelopmentPlan(s.league, s.myTeam)) delete s.league.developmentStart;
       if (!mlbDevelopmentUsed(s.league, s.myTeam)) delete s.league.developmentStartUsed;
+      worldId.current = s.worldId;
       setLeague({ ...s.league, inSeasonRatings: true }); setMyTeam(s.myTeam);
       lastRound.current = readLastRound(s.lastRound, s.league, s.myTeam);
       roundHistory.current = readFoRoundHistory(s.roundHistory, s.league, s.myTeam, MLB_ROUNDS);
@@ -344,6 +349,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
       const result = lastRound.current;
       const history = roundHistory.current;
       const bytes = JSON.stringify({
+        ...(worldId.current === undefined ? {} : { worldId: worldId.current }),
         league: lg, myTeam: team, phase, titles, seasonsPlayed, draftClass, picksLeft, draftBatchesLeft: draftBatchesLeft ?? undefined,
         mandate, trust, fired, pressTilt, seasonTradeLine,
         postseason: champion ? { series, champion, gradeLine, ...(octoberUnavailable ? { octoberUnavailable: true } : {}) } : null,
@@ -372,6 +378,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
 
   const start = (abbr: string) => {
     const lg = initMlbLeague();
+    worldId.current = newSimulationWorldId();
     lg.inSeasonRatings = true;
     const m = mandateFor(lg, abbr, false);
     setLeague(lg); setMyTeam(abbr); setPhase('hub'); setTab(null);

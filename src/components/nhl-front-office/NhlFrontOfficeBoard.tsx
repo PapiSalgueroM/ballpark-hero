@@ -57,6 +57,7 @@ import { FoHubTiles, FoPanelHeader } from '@/components/front-office-shared/FoHu
 import contributorsStyles from './NhlContributors.module.css';
 import { NhlWaiverReceipt, type NhlWaiverReceiptEvent } from './NhlWaiverReceipt';
 import { isFrontOfficeSave } from '@/lib/frontOfficeSave';
+import { newSimulationWorldId } from '@/lib/simulationWorldId';
 /* Round 987: the GM desk (staff, the re-sign desk, the pick ledger, packages
    and the deadline). One optional `gm` field on the save; absent, the board
    plays exactly as before. */
@@ -159,6 +160,7 @@ function validDraftShortlist(value: unknown, prospects: NhlProspect[] | null): s
 }
 
 interface SaveShape {
+  worldId?: string;
   league: NhlLeague; myTeam: string; phase: Phase; titles: number; seasonsPlayed: number;
   draftClass: NhlProspect[] | null; picksLeft: number;
   draftShortlist?: string[];
@@ -328,6 +330,7 @@ export default function NhlFrontOfficeBoard() {
 
 function NhlFranchise({ save }: { save: LocalCareerSave }) {
   const { confirmed, write: writeSave } = save;
+  const worldId = useRef<string>();
   const [phase, setPhase] = useState<Phase>('pick');
   const [saveError, setSaveError] = useState(false);
   /* Round 204: the hub is tiles now, so null means the hub itself and a
@@ -467,6 +470,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
       ensureNhlLeagueIds(s.league, s.draftClass);
       if (s.league.teams[s.myTeam]) repairNhlContributors(s.league.teams[s.myTeam]);
       if (s.league.goalieTrial && !nhlGoalieTrial(s.league, s.myTeam)) delete s.league.goalieTrial;
+      worldId.current = s.worldId;
       setLeague({ ...s.league, inSeasonRatings: true }); setMyTeam(s.myTeam);
       lastRound.current = readLastRound(s.lastRound, s.league, s.myTeam);
       roundHistory.current = readFoRoundHistory(s.roundHistory, s.league, s.myTeam, NHL_FO_ROUNDS);
@@ -512,6 +516,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
       const canPin = (patch.phase ?? phase) === 'draft' && (patch.picksLeft ?? picksLeft) > 0;
       const shortlist = canPin ? validDraftShortlist(patch.draftShortlist ?? draftShortlist, patch.draftClass === undefined ? draftClass : patch.draftClass) : [];
       const bytes = JSON.stringify({
+        ...(worldId.current === undefined ? {} : { worldId: worldId.current }),
         league: lg, myTeam: team, phase, titles, seasonsPlayed, draftClass, picksLeft,
         ...(draftBatchesLeft !== null ? { draftBatchesLeft } : {}),
         mandate, trust, fired, pressTilt, seasonTradeLine,
@@ -549,6 +554,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     careerKit.arrived(k);
     const { hostNewSeat, hostSeatTeams, leagueTiers, nhlDeskHost } = k;
     const lg = initNhlLeague(Math.random, NHL_OPENING_RATINGS);
+    worldId.current = newSimulationWorldId();
     lg.inSeasonRatings = true;
     setSaveError(false);
     const m = mandateFor(lg, abbr, false);

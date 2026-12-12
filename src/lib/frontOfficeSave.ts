@@ -1,3 +1,5 @@
+import { isSimulationWorldId } from './simulationWorldId';
+
 type RecordValue = Record<string, unknown>;
 const record = (v: unknown): v is RecordValue => !!v && typeof v === 'object' && !Array.isArray(v);
 const text = (v: unknown): v is string => typeof v === 'string';
@@ -13,6 +15,7 @@ const optional = (v: unknown, valid: (item: unknown) => boolean): boolean => v =
 export function isFrontOfficeSave(value: unknown, sport: 'NFL' | 'NHL', regularPeriods: number): boolean {
   if (!record(value) || !record(value.league)) return false;
   const s = value, lg = value.league;
+  if (s.worldId !== undefined && !isSimulationWorldId(s.worldId)) return false;
   const positions = sport === 'NFL' ? ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'DB'] : ['C', 'W', 'D', 'G'];
   const player = (v: unknown) => record(v) && text(v.name) && positions.includes(v.pos as string)
     && ['age', 'ovr', 'salary', 'years', 'out', 'pot'].every(k => number(v[k]) && (v[k] as number) >= 0);

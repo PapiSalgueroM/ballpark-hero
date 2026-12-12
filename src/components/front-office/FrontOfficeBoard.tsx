@@ -81,6 +81,7 @@ import { ConfettiBurst, CelebrationStyles, revealDelay } from '@/components/club
 import { foHubTiles, type FoPanelKey } from '@/lib/foHub';
 import { FoHubTiles, FoPanelHeader } from '@/components/front-office-shared/FoHubTiles';
 import { isFrontOfficeSave } from '@/lib/frontOfficeSave';
+import { newSimulationWorldId } from '@/lib/simulationWorldId';
 /* Round 1019: the GM desk (staff, the re-sign desk, the pick ledger, packages
    and the deadline), the shape Round 987 gave the NHL. One optional `gm`
    field on the save; absent, the board plays exactly as before. */
@@ -170,6 +171,7 @@ const overLimitLine = (carrying: number, over: number, when = 'before Week 1') =
 type Postseason = { rounds: PlayoffRound[]; champion: string; gradeLine: string | null };
 
 interface SaveShape {
+  worldId?: string;
   league: LeagueState;
   myTeam: string;
   phase: Phase;
@@ -211,6 +213,7 @@ export default function FrontOfficeBoard() {
 
 function NflFranchise({ save }: { save: LocalCareerSave }) {
   const { confirmed: savedBytes, write: writeSave } = save;
+  const worldId = useRef<string>();
   const [phase, setPhase] = useState<Phase>('pick');
   const [saveError, setSaveError] = useState(false);
   const saveWriteFailed = save.status === 'failed';
@@ -452,6 +455,7 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
         period: s.league.week, phase: s.phase, seasonHasChampion: s.league.champions.some(c => c.season === s.league.season),
       }, NFL_POSTSEASON.bracketPeriod), s.playoffs);
       if (s.phase === 'hub' && s.league.week > REGULAR_WEEKS && !(bracketLoad && bracketLoad.kind === 'bracket')) { setSaveError(true); return; }
+      worldId.current = s.worldId;
       setLeague(s.league);
       setMyTeam(s.myTeam);
       setTitles(s.titles ?? 0);
@@ -524,6 +528,7 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
   const persist = useCallback((patch: Partial<SaveShape>, lg: LeagueState | null, team: string) => {
     if (!lg) return;
     const base: SaveShape = {
+      ...(worldId.current === undefined ? {} : { worldId: worldId.current }),
       league: lg, myTeam: team, phase, titles, seasonsPlayed, draftClass, picksLeft,
       ...(draftBatchesLeft !== null ? { draftBatchesLeft } : {}),
       mandate, trust, fired, pressTilt, seasonTradeLine,
@@ -584,6 +589,7 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
     /* Round 828 follow up: every other club over 53 cuts itself before Week 1;
        yours is never cut behind your back and owes its cut on the board. */
     const lg = initLeague(Math.random, { depth, userTeam: abbr });
+    worldId.current = newSimulationWorldId();
     const m = mandateFor(lg, abbr, false);
     const owed = deepOverLimit(lg.teams[abbr]);
     setLeague(lg);
