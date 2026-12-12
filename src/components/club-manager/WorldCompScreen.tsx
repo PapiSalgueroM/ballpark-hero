@@ -13,6 +13,7 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { ClubWorldCupCard } from '@/components/club-manager/ClubWorldCupCard';
 import { UclSquadDesk } from './UclSquadDesk';
 import { IntercontinentalCupCard } from '@/components/club-manager/IntercontinentalCupCard';
+import type { Ofc2027Record } from '@/lib/clubManagerOfc2027';
 import { CupScorersCard, cupScorerStatusLabel, type CupScorerScope } from '@/components/club-manager/CupScorersCard';
 import { cupScorerRace, type CupScorerRace } from '@/lib/clubManagerCupScorers';
 import { ANNUAL_INTERCONTINENTAL_EDITION, intercontinentalCupSchedule, INTERCONTINENTAL_CUP_YEAR } from '@/lib/clubIntercontinentalCup';
@@ -44,6 +45,39 @@ const HOME: Nav = { at: 'tiles', tab: null, run: null, night: null, ko: null, gr
 /** Round 1509: the competitions this screen shows, by key. */
 const COMP_NAME: Record<WorldCompKey, string> = { ucl: 'Champions League', uel: 'Europa League' };
 const depthOf = (n: Nav): number => (n.at === 'tiles' ? 0 : n.run ? 3 : n.tab ? 2 : 1);
+
+function OfcQualifierCard({ record }: { record: Ofc2027Record }) {
+  return (
+    <details className="space-y-2 rounded-xl border border-border bg-card p-3 text-left" data-cm-ofc-qualifier>
+      <summary className="cursor-pointer text-sm font-bold">{record.qualifier} qualified for the 2027 Intercontinental Cup</summary>
+      <p className="text-xs text-muted-foreground">Simulated OFC Pro League results from your save. {record.champion} won the final.
+        {record.champion !== record.qualifier && ' South Melbourne is affiliated with the AFC, so the place goes to the highest-finishing OFC club.'}</p>
+      <table className="w-full text-left text-xs">
+        <caption className="font-semibold">Circuit standings</caption>
+        <thead><tr><th scope="col">Club</th><th scope="col">Pts</th><th scope="col">GD</th></tr></thead>
+        <tbody>{record.table.map(row => <tr key={row.club}><th scope="row" className="font-normal">{row.club}</th><td>{row.points}</td><td>{row.goalDifference}</td></tr>)}</tbody>
+      </table>
+      <details className="text-xs">
+        <summary className="cursor-pointer font-semibold">Circuit scores</summary>
+        <ul className="divide-y divide-border">
+          {record.circuit.map(match => (
+            <li key={match.clubA + match.clubB} className="py-1">{shortDate(match.date)} · {match.clubA} {match.goalsA}:{match.goalsB} {match.clubB}</li>
+          ))}
+        </ul>
+      </details>
+      <ul className="divide-y divide-border text-xs" aria-label="OFC Pro League finals scores">
+        {record.knockout.map(match => (
+          <li key={match.clubA + match.clubB + match.stage} className="py-1">
+            <span className="block text-muted-foreground">{shortDate(match.date)} · {match.stage}</span>
+            {match.clubA} {match.goalsA}:{match.goalsB} {match.clubB}
+            {match.decidedBy === 'penalties' && <span> ({match.winner} on penalties)</span>}
+            {match.decidedBy === 'extra time' && <span> (after extra time)</span>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 /* The club page replaces the whole hub (ClubManager.tsx draws ClubDetailScreen alone), which unmounts this panel.
    A club page opened from here leaves where the player stood, and the panel takes it back on its next mount, once,
@@ -834,8 +868,13 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
         {nextCup && <section className="space-y-1 rounded-xl border border-border bg-card p-3 text-left">
           <h3 className="text-sm font-bold">{currentYear} Intercontinental Cup</h3>
           <p className="text-xs text-muted-foreground">{qualifiedClub ? `${qualifiedClub} qualified for the final as Champions League winner.` : 'The Champions League winner takes the European place in the final.'}</p>
-          <p className="text-xs text-muted-foreground">The other five qualifying places are pending.</p>
+          <p className="text-xs text-muted-foreground">
+            {currentYear === 2027 && annual?.ofc2027
+              ? 'The AFC, CAF, Concacaf and CONMEBOL places are pending.'
+              : 'The other five qualifying places are pending.'}
+          </p>
         </section>}
+        {annual?.ofc2027 && <OfcQualifierCard record={annual.ofc2027} />}
         <IntercontinentalCupCard matches={intercontinentalCup ?? []} year={openingCupYear} />
       </div>
     );

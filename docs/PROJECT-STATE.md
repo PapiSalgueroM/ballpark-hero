@@ -1,3 +1,7 @@
+### December 12, 2026. Club Manager Oceania qualification
+
+Club Manager can settle the 2027 Oceania representative in a saved season. The simulator uses the published eight-club circuit and finals structure. The built browser played Arsenal through the normal season review and rollover, opened all 56 circuit scores and seven finals and reopened the exact saved result at 390 and 1280 pixels. An older career crossed the same point using its own edition rules. [Qualification evidence](audits/CLUB-MANAGER-OFC-2027-2026-12-12.md)
+
 ### December 12, 2026. UFC division roster and dismissed searches
 
 UFC Division Run can browse the eligible fighters in the saved division. The exact browser checks showed all 18 Welterweight choices, kept the selected fighter through reload and retained the prior Daily puzzle on phone and desktop. The same audit found that Combat Chain, F1 Driver, NASCAR Driver and Tennis Player could submit a dismissed suggestion with Enter. Four original-scope controls reproduced the unwanted submission. The fixed component tests passed all 58 focused checks. [Search evidence](audits/UFC-DIVISION-SEARCH-2026-12-12.md)

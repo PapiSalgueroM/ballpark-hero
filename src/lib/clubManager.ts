@@ -8,6 +8,7 @@ import { realLeagueFixtureKeyForStart, realLeagueFixturePairs, realLeagueFixture
 import { clubWorldCup2025TeamCampaign } from '@/lib/soccerClubWorldCup';
 import { CLUB_MANAGER_HISTORICAL_DEBUTS, HISTORICAL_DEBUT_EDITION, type HistoricalDebutIntake } from '@/data/clubManagerHistoricalDebuts';
 import { ANNUAL_INTERCONTINENTAL_EDITION, INTERCONTINENTAL_CUP_YEAR, intercontinentalCupSchedule, intercontinentalCupDate, simIntercontinentalCupMatch, type AnnualIntercontinentalState, type IntercontinentalCupMatch, type IntercontinentalCupYear } from '@/lib/clubIntercontinentalCup';
+import { OFC_2027_FINAL, simulateOfc2027 } from '@/lib/clubManagerOfc2027';
 import { noteHighestScoring } from '@/lib/clubManagerRecords';
 import { premierLeagueGoalRates } from '@/lib/leagueScoreLaw';
 import { settleGoalReviews, penaltyReviews, awardReviewedPenalties, cmVarCovers, cmVarKindsAsked, cmVarKindsOf, cmVarGoalLift, type CmVarDecision, type CmVarKind, type CmVarAsk } from '@/lib/clubManagerVar';
@@ -12193,10 +12194,23 @@ function runIntlBreaks(state: CareerState): void {
   for (const msg of fireDueBreaks(state)) pushMessage(state, msg);
 }
 
-function advanceIntercontinentalCup(state: CareerState, previousWeek = state.week): void {
-  if (state.week === 0) return;
+function advanceIntercontinentalCup(state: CareerState, previousWeek = state.week, checkSavedQualifier = false): void {
   const year = worldYear(state);
   const annual = state.annualIntercontinental;
+  let dates: CalDate[] | undefined;
+  if (annual?.edition === ANNUAL_INTERCONTINENTAL_EDITION && (annual.ofc2027 === undefined || checkSavedQualifier)) {
+    if (year >= 2026 && state.week > 0) dates = entryDatesOf(state);
+    const reached = state.week === 0 ? kickoffOf(state) : dates?.[state.week - 1];
+    const reachedFinal = reached && dateKey(reached) >= dateKey(OFC_2027_FINAL);
+    const replay = reachedFinal
+      ? simulateOfc2027(String(worldSeedOf(state) ?? 'legacy')) : undefined;
+    if (JSON.stringify(annual.ofc2027) !== JSON.stringify(replay)) {
+      state.annualIntercontinental = { ...annual };
+      if (replay) state.annualIntercontinental.ofc2027 = replay;
+      else delete state.annualIntercontinental.ofc2027;
+    }
+  }
+  if (state.week === 0) return;
   let edition: IntercontinentalCupYear;
   let matches: IntercontinentalCupMatch[];
   if (year === 2024 && state.intercontinentalCup2024) {
@@ -12211,7 +12225,7 @@ function advanceIntercontinentalCup(state: CareerState, previousWeek = state.wee
   } else return;
   const schedule = intercontinentalCupSchedule(edition);
   if (matches.length >= schedule.length) return;
-  const dates = entryDatesOf(state);
+  dates ??= entryDatesOf(state);
   const playedThrough = dates[state.week - 1];
   if (!playedThrough) return;
   const due = dateKey(playedThrough);
@@ -12223,7 +12237,7 @@ function advanceIntercontinentalCup(state: CareerState, previousWeek = state.wee
   if (next.length === matches.length) return;
   if (edition === 2024) state.intercontinentalCup2024 = next;
   else if (edition === 2025) state.intercontinentalCup2025 = next;
-  else if (annual) state.annualIntercontinental = { ...annual, openingMatches: next };
+  else if (state.annualIntercontinental) state.annualIntercontinental = { ...state.annualIntercontinental, openingMatches: next };
   const final = schedule.at(-1)!;
   const before = dates[previousWeek - 1];
   if (next.length === schedule.length && previousWeek < state.week
@@ -28578,6 +28592,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     delete state.cupByes;
   }
   updateInjuryClock(state, kickoffOf(state));
+  if (career.week >= career.calendar.length) advanceIntercontinentalCup(state);
   if (state.annualIntercontinental?.edition === ANNUAL_INTERCONTINENTAL_EDITION && watchHolder && career.week >= career.calendar.length) {
     const year = worldYear(state);
     const club = moving ? customExitUclField(career, [watchHolder])[0] : watchHolder;
@@ -28936,7 +28951,7 @@ export function loadCareer(slotSave?: string): CareerState | null {
     /* Round 978: a damaged international block goes on the way in, so the
        squad screen never reads half of one. */
     ensureIntl(parsed);
-    advanceIntercontinentalCup(parsed);
+    advanceIntercontinentalCup(parsed, parsed.week, true);
     /* Round 462: the pair ledger, empty and honest on a save from before it
        existed, and the round of 16 week an era save's old calendar lacks,
        both before any screen reads the table or the calendar. */

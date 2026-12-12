@@ -1,6 +1,7 @@
 import { keyedRng } from '@/lib/keyedRng';
 import { poissonGoals } from '@/lib/soccerInternational';
 import type { CalDate } from '@/lib/calDate';
+import type { Ofc2027Record } from '@/lib/clubManagerOfc2027';
 
 // 2025 regulations, articles 3, 4 and 11, and the official schedule.
 // https://digitalhub.fifa.com/m/41ca9a261eb3f7d8/original/FIC2025_regulations_EN.pdf
@@ -48,6 +49,7 @@ export interface AnnualIntercontinentalState {
   edition: typeof ANNUAL_INTERCONTINENTAL_EDITION;
   openingMatches: IntercontinentalCupMatch[];
   uefaQualifiers: { year: number; club: string }[];
+  ofc2027?: Ofc2027Record;
 }
 
 export interface IntercontinentalCupMatch {
