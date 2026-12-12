@@ -2,9 +2,10 @@ import { NBA_ROSTER_MAX, NBA_TIPOFF_MIN, nbaMinContract, type NbaLeague } from '
 import { signNbaSharedMinimum } from './nbaSharedSigning';
 import type { NbaSharedDraftReceipt } from './nbaSharedDraft';
 import { hasNbaSharedClubs, isNbaSharedSlate, startNextNbaSharedSeasonWithStaffDraft, tradeNbaSharedPlayers, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, trainNbaSharedAthlete, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
-import { advanceNbaSharedDateBatch, validNbaSharedMatchEvents } from './nbaSharedSeasonEvents';
+import { advanceNbaSharedDateBatch, advanceNbaSharedSeasonWithEvents, validNbaSharedMatchEvents } from './nbaSharedSeasonEvents';
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
 import { validNbaSharedTrainingEvents } from './nbaSharedTraining';
+import { validNbaSharedInjuryEvents } from './nbaSharedInjuries';
 import { cancelNbaSharedDateAdvance, createNbaSharedCalendar, nbaSharedLastTradeRound, validNbaSharedCalendar, validNbaSharedDateAdvance } from './nbaSharedCalendar';
 import { NBA_SHARED_DEFAULT_SLOT, nbaSharedSlotKey, type NbaSharedSlot } from './nbaSharedSeasonSlots';
 import { NBA_SHARED_COMPETITION_RULES, NBA_SHARED_GAME_MINIMUM, validSimulationRound, validSimulationSeasonYear } from './simulationCompetitionRules';
@@ -263,7 +264,8 @@ function readWorld(value: unknown, slot: NbaSharedSlot): NbaSharedSeason | null 
   const scoped = slot === NBA_SHARED_DEFAULT_SLOT ? world.slot === undefined
     : world.slot === slot && world.id.endsWith(`-${nbaSharedSlotKey(slot)}`);
   if (!scoped || !validNbaSharedMatchEvents(world.id, world) || !validNbaSharedDateAdvance(world)
-    || !validNbaSharedTrainingEvents(world.id, world)) throw new Error(UNREADABLE_SAVE);
+    || !validNbaSharedTrainingEvents(world.id, world)
+    || !validNbaSharedInjuryEvents(world.id, world, world.injuryEvents)) throw new Error(UNREADABLE_SAVE);
   const rehab = world.rehabSessions?.at(-1);
   const training = world.trainingEvents?.at(-1);
   if (training && (!isScore(world.trainingSessions) || world.trainingSessions > NBA_SHARED_TRAINING_LIMIT
@@ -283,7 +285,8 @@ function readWorld(value: unknown, slot: NbaSharedSlot): NbaSharedSeason | null 
     && validArchivedPostseason(archived as unknown as NbaSharedSeasonArchive)
     && validDraftReceipt(archived as unknown as NbaSharedSeasonArchive)
     && validNbaSharedMatchEvents(world.id, archived as unknown as NbaSharedSeasonArchive)
-    && validNbaSharedTrainingEvents(world.id, archived as unknown as NbaSharedSeasonArchive)))) {
+    && validNbaSharedTrainingEvents(world.id, archived as unknown as NbaSharedSeasonArchive)
+    && validNbaSharedInjuryEvents(world.id, archived as unknown as NbaSharedSeasonArchive, archived.injuryEvents)))) {
     throw new Error(UNREADABLE_SAVE);
   }
   return world;
@@ -299,7 +302,7 @@ function keepsArchive(current: NbaSharedSeason, next: NbaSharedSeason): boolean 
   if (current.phase !== 'complete' || next.phase !== 'regular' || next.league.round !== 1
     || next.league.season !== current.league.season + 1 || next.champion !== null || next.postseason.length !== 0
     || next.team !== current.team || next.athleteId !== current.athleteId) return false;
-  const { league, games, results, postseason, champion, team, athleteId, openingSigning, matchEvents, rehabSessions, trainingEvents, trades, calendar } = current;
+  const { league, games, results, postseason, champion, team, athleteId, openingSigning, matchEvents, rehabSessions, trainingEvents, injuryEvents, trades, calendar } = current;
   const { draft, ...archived } = updated[history.length];
   if (draft?.source === 'staff') {
     const expected = startNextNbaSharedSeasonWithStaffDraft(current);
@@ -308,7 +311,7 @@ function keepsArchive(current: NbaSharedSeason, next: NbaSharedSeason): boolean 
   return JSON.stringify(archived) === JSON.stringify({ league, games, results, postseason, champion, team, athleteId,
     ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}),
     ...(rehabSessions ? { rehabSessions } : {}), ...(trainingEvents ? { trainingEvents } : {}),
-    ...(trades ? { trades } : {}), ...(calendar ? { calendar } : {}) })
+    ...(injuryEvents ? { injuryEvents } : {}), ...(trades ? { trades } : {}), ...(calendar ? { calendar } : {}) })
     && (!draft || draftRostersMatch(next.league, draft));
 }
 
@@ -324,6 +327,22 @@ function keepsMatchEvents(current: NbaSharedSeason, next: NbaSharedSeason): bool
   const fixtures = next.games.filter(game => !settled.has(game.id));
   const added = after.slice(before.length);
   return added.length === fixtures.length && added.every((event, index) => event.subject.id === fixtures[index].id);
+}
+
+function keepsInjuryEvents(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
+  if (current.league.season !== next.league.season) return next.injuryEvents === undefined;
+  const first = next.matchEvents?.[current.matchEvents?.length ?? 0];
+  const rounds = next.league.round - current.league.round;
+  if (!first || current.phase !== 'regular' || rounds <= 0) {
+    return JSON.stringify(current.injuryEvents) === JSON.stringify(next.injuryEvents);
+  }
+  const action = first.source.action;
+  if (action !== 'play-round' && action !== 'sim-regular-season') return false;
+  const expected = advanceNbaSharedSeasonWithEvents(current, {
+    worldId: current.id, season: current.league.season, round: current.league.round,
+    role: first.actor.kind === 'athlete' ? 'career' : 'front-office', action,
+  }, rounds);
+  return expected.league.round === next.league.round && JSON.stringify(expected.injuryEvents) === JSON.stringify(next.injuryEvents);
 }
 
 function keepsDateAdvance(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
@@ -452,6 +471,9 @@ export function commitNbaSharedSeason(
     }
     if (current ? !keepsMatchEvents(current, next) : next.matchEvents !== undefined) {
       throw new Error('Match events must keep the saved history and match the newly settled fixtures.');
+    }
+    if (current ? !keepsInjuryEvents(current, next) : next.injuryEvents !== undefined) {
+      throw new Error('Injury history must match the accepted rounds.');
     }
     if (current ? !keepsDateAdvance(current, next) : next.dateAdvance !== undefined) {
       throw new Error('The paused date advance must match the saved checkpoint.');

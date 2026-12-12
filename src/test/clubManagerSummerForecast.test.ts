@@ -43,7 +43,7 @@ function buyAndSell(cash: number, extras?: DealExtras) {
 function seasonReview(state: CareerState) {
   for (let n = 0; state.week < state.calendar.length && n < 120; n++) {
     const current = state;
-    state = seeded(33655 + Math.imul(n, 2654435761), () => playNextEntry(current, { skipHalftime: true })).state;
+    state = seeded(33657 + Math.imul(n, 2654435761), () => playNextEntry(current, { skipHalftime: true })).state;
   }
   expect(state.week).toBe(state.calendar.length);
   return seeded(33955, () => finishSeason(state)).state;
@@ -59,6 +59,8 @@ describe('next summer finance forecast', () => {
     expect(outright.terms).toEqual({ years: 4, wage: 46, bonus: 8.3, role: 'key' });
     cash = seasonReview(outright.state);
     financed = seasonReview(deferred.state);
+    expect(cash.sacked).toBe(false);
+    expect(financed.sacked).toBe(false);
     expect(cash.pendingSummary?.position).toBe(financed.pendingSummary?.position);
     expect(cash.pendingSummary?.points).toBe(financed.pendingSummary?.points);
   }, 30000);

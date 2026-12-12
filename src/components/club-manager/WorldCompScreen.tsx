@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, HelpCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { CareerState, CupRound, TableRow } from '@/lib/clubManager';
 import { careerLeagueOf, championsLeagueScorerRace, cupSatOutBy, domesticCupScorerRace, uclGroupRule, worldUclFormatOf } from '@/lib/clubManager';
-import { shortDate, worldYearOf, type CalDate } from '@/lib/clubManagerCalendar';
+import { entryDatesOf, kickoffOf, shortDate, worldYearOf, type CalDate } from '@/lib/clubManagerCalendar';
 import { uclGroupFootnote } from '@/lib/clubManagerUclGroups';
 import { leaguePhaseFootnote } from '@/lib/uclLeaguePhase';
 import type { WorldCompKey, WorldKoRound } from '@/lib/worldCompetition';
@@ -16,6 +16,7 @@ import { IntercontinentalCupCard } from '@/components/club-manager/Intercontinen
 import { Intercontinental2027StageACard } from '@/components/club-manager/Intercontinental2027StageACard';
 import { AfcQualifierCard } from './AfcQualifierCard';
 import { CafQualifierCard } from './CafQualifierCard';
+import { Concacaf2027PreviewCard } from './Concacaf2027PreviewCard';
 import type { Ofc2027Record } from '@/lib/clubManagerOfc2027';
 import { CupScorersCard, cupScorerStatusLabel, type CupScorerScope } from '@/components/club-manager/CupScorersCard';
 import { cupScorerRace, type CupScorerRace } from '@/lib/clubManagerCupScorers';
@@ -866,6 +867,7 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
       </div>
     );
   } else if (nav.at === 'icc' && showIntercontinentalCup) {
+    const day = annual && (career.week === 0 ? kickoffOf(career) : entryDatesOf(career)[career.week - 1]);
     body = (
       <div className="space-y-2" data-cm-cups-view="icc">
         <Back label="Cups" onClick={() => go(HOME)} />
@@ -883,6 +885,7 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
         {annual?.ofc2027 && <OfcQualifierCard record={annual.ofc2027} />}
         {annual?.caf2027 && <CafQualifierCard record={annual.caf2027} />}
         {annual?.afc2027 && <AfcQualifierCard record={annual.afc2027} />}
+        {day && <Concacaf2027PreviewCard day={day} />}
         <IntercontinentalCupCard matches={intercontinentalCup ?? []} year={openingCupYear} />
       </div>
     );

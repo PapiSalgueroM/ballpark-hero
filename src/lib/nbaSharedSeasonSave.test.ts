@@ -565,6 +565,93 @@ it('refuses an unsourced same-season athlete rating change without changing the 
   expect(storage.put).not.toHaveBeenCalled();
 });
 
+it('refuses a changed or omitted injury diagnosis when the real saved round produced it', async () => {
+  const opening = createNbaSharedSeason({ ...options, seed: 26 });
+  const storage = storedWorld(opening);
+  const before = storage.bytes();
+  const command = { worldId: opening.id, season: 2026, round: 1, role: 'front-office', action: 'play-round' } as const;
+  const advanced = advanceNbaSharedSeasonWithEvents(opening, command);
+  expect(advanced.injuryEvents).toHaveLength(1);
+  const altered = structuredClone(advanced);
+  altered.injuryEvents![0].payload.initialRecoveryRounds = 3;
+  const missing = { ...advanced, injuryEvents: undefined };
+  for (const corrupted of [altered, missing]) {
+    await expect(commitNbaSharedSeason(opening, () => corrupted)).rejects.toThrow('Injury history must match the accepted rounds.');
+    expect(storage.put).not.toHaveBeenCalled();
+    expect(storage.bytes()).toBe(before);
+  }
+  const accepted = (await commitNbaSharedSeason(opening, world => world && advanceNbaSharedSeasonWithEvents(world, command)))!;
+  const pure = advanceNbaSharedSeason(opening);
+  expect(accepted.results).toEqual(pure.results);
+  expect(accepted.games).toEqual(pure.games);
+  expect(accepted.league).toEqual(pure.league);
+  expect(accepted.injuryEvents).toEqual(advanced.injuryEvents);
+});
+
+it('saves the actual injury estimate once and reopens it in both roles after rehab and rollover', async () => {
+  const opening = createNbaSharedSeason({ ...options, seed: 26, slot: 2 });
+  const sibling = createNbaSharedSeason(options);
+  const storage = storedWorld(sibling, { 'slot-2': opening });
+  const original = storage.bytes('slot-2');
+  const legacyBytes = storage.bytes();
+  const estimate = 'Round 1 · Initial recovery estimate 2 rounds';
+  const career = await linkedRoutes('/nba-my-career?season=shared&slot=2');
+  const play = await career.findByRole('button', { name: 'Play next round' });
+  expect(career.queryByText('Injury history')).not.toBeInTheDocument();
+  storage.refuse(true);
+  fireEvent.click(play);
+  await career.findByRole('alert');
+  expect(storage.bytes('slot-2')).toBe(original);
+  expect(career.queryByText('Injury history')).not.toBeInTheDocument();
+  storage.refuse(false);
+  fireEvent.click(play);
+  await career.findByText('2 injury rounds remaining');
+  fireEvent.click(career.getByText('Injury history'));
+  expect(career.getAllByText(estimate)).toHaveLength(1);
+  expect(career.getByText(estimate)).toBeVisible();
+  const hurt = (await loadNbaSharedSeason(2))!;
+  expect(hurt.revision).toBe(1);
+  expect(hurt.injuryEvents).toHaveLength(1);
+  const rehab = career.getByRole('button', { name: 'Rehab session' });
+  fireEvent.click(rehab);
+  await career.findByText('1 injury round remaining');
+  expect(career.getByText(estimate)).toBeVisible();
+  const repaired = (await loadNbaSharedSeason(2))!;
+  expect(repaired.injuryEvents).toEqual(hurt.injuryEvents);
+  expect(repaired.rehabSessions).toHaveLength(1);
+  expect(storage.put.mock.calls.map(([, key]) => key)).toEqual(['slot-2', 'slot-2', 'slot-2']);
+  const afterRehab = storage.bytes('slot-2');
+  career.unmount();
+
+  const office = await linkedRoutes('/nba-front-office?season=shared&slot=2');
+  fireEvent.click(await office.findByText('Injury history'));
+  expect(office.getByText(estimate)).toBeVisible();
+  expect(storage.bytes('slot-2')).toBe(afterRehab);
+  fireEvent.click(office.getByRole('button', { name: 'Sim regular season' }));
+  fireEvent.click(await office.findByRole('button', { name: 'Play postseason' }, { timeout: 10000 }));
+  fireEvent.click(await office.findByRole('button', { name: 'Start next season' }));
+  await office.findByText('2027 season');
+  const rolled = (await loadNbaSharedSeason(2))!;
+  expect(rolled.injuryEvents).toBeUndefined();
+  expect(rolled.seasonArchive?.[0].injuryEvents?.[0]).toEqual(hurt.injuryEvents?.[0]);
+  expect(rolled.seasonArchive?.[0].rehabSessions).toEqual(repaired.rehabSessions);
+  const exact = storage.bytes('slot-2');
+  const writes = storage.put.mock.calls.length;
+  function checkArchive() {
+    fireEvent.click(screen.getByRole('button', { name: 'Season archive' }));
+    fireEvent.click(screen.getByText('Injury history'));
+    expect(screen.getByText(estimate)).toBeVisible();
+    expect(storage.bytes()).toBe(legacyBytes);
+    expect(storage.bytes('slot-2')).toBe(exact);
+    expect(storage.put).toHaveBeenCalledTimes(writes);
+  }
+  checkArchive();
+  office.unmount();
+  const reopened = await linkedRoutes('/nba-my-career?season=shared&slot=2');
+  await reopened.findByText('2027 season');
+  checkArchive();
+}, 15000);
+
 it('lets only the athlete use a preparation slot to shorten an actual injury, with exact refusal and retry', async () => {
   const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
   const injured = advanceNbaSharedSeason(createNbaSharedSeason({ ...options, seed: 26 }));
@@ -575,6 +662,7 @@ it('lets only the athlete use a preparation slot to shorten an actual injury, wi
 
   const office = render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
   expect(await office.findByText('2 injury rounds remaining')).toBeVisible();
+  expect(office.queryByText('Injury history')).not.toBeInTheDocument();
   expect(office.queryByRole('button', { name: 'Rehab session' })).toBeNull();
   expect(storage.bytes()).toBe(before);
   office.unmount();
@@ -813,8 +901,9 @@ describe('NBA Shared Season saved results', () => {
     const storage = storedWorld(prior);
     const regularCommand = { worldId: prior.id, season: 2026, round: 3, action: 'sim-regular-season', role: 'career' } as const;
     const regular = (await commitNbaSharedSeason(prior, world => world && advanceNbaSharedSeasonWithEvents(world, regularCommand)))!;
-    const { matchEvents: regularEvents, ...regularState } = regular;
+    const { matchEvents: regularEvents, injuryEvents: regularInjuries, ...regularState } = regular;
     expect(regularState).toEqual({ ...advanceNbaSharedSeason(prior, NBA_SHARED_ROUNDS), revision: 1 });
+    expect(regularInjuries).toMatchObject([{ timestamp: { season: 2026, round: 28 }, payload: { initialRecoveryRounds: 3 } }]);
     expect(regularEvents).toHaveLength(78);
     expect(new Set(regularEvents?.map(event => event.source.commandId))).toEqual(new Set([`${prior.id}:nba-2026:round-3:sim-regular-season`]));
     expect(regularEvents?.every(event => event.actor.kind === 'athlete' && event.actor.id === `${prior.id}:athlete:${prior.athleteId}`)).toBe(true);
@@ -825,9 +914,10 @@ describe('NBA Shared Season saved results', () => {
 
     const playoffCommand = { ...regularCommand, round: 42, action: 'play-postseason', role: 'front-office' } as const;
     const complete = (await commitNbaSharedSeason(regular, world => world && advanceNbaSharedSeasonWithEvents(world, playoffCommand)))!;
-    const { matchEvents: completeEvents, ...closedState } = complete;
+    const { matchEvents: completeEvents, injuryEvents: completeInjuries, ...closedState } = complete;
     const pure = advanceNbaSharedSeason(regularState);
     expect(closedState).toEqual({ ...pure, revision: 2 });
+    expect(completeInjuries).toEqual(regularInjuries);
     const playoffBoxes = pure.games.filter(game => game.stage === 'postseason');
     expect(playoffBoxes.length).toBeGreaterThan(0);
     expect(completeEvents?.slice(0, 78)).toEqual(regularEvents);
@@ -841,6 +931,7 @@ describe('NBA Shared Season saved results', () => {
       const rolled = (await commitNbaSharedSeason(complete, world => world && startNextNbaSharedSeason(world, selection)))!;
       expect(rolled.matchEvents).toBeUndefined();
       expect(rolled.seasonArchive?.[0].matchEvents).toEqual(completeEvents);
+      expect(rolled.seasonArchive?.[0].injuryEvents).toEqual(regularInjuries);
       expect(JSON.stringify(rolled.seasonArchive?.[0].results)).toBe(JSON.stringify(complete.results));
       const opened = (await loadNbaSharedSeason())!;
       expect(opened).toEqual(rolled);

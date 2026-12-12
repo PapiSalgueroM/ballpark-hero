@@ -16,6 +16,7 @@
    bankTrainingRating below, which goes through raiseWithinPotential, so no
    drill can lift a player past his ceiling. */
 import { raiseWithinPotential } from '@/lib/careerHeadroom';
+import type { UsCareerPracticeResult } from '@/lib/usCareerSport';
 
 export type TrainingTier = 0 | 1 | 2;
 
@@ -54,6 +55,15 @@ export function bankTrainingRating(ovr: number, pot: number, score: number): Tra
   const tier = trainingTier(score);
   const after = tier === 0 ? ovr : raiseWithinPotential(ovr, pot, tier);
   return { ovr: after, tier, gain: after - ovr };
+}
+
+/** Read a banked session for its own season without applying another gain. */
+export function readUsCareerPracticeResult(practice: UsCareerPracticeResult | undefined, year: number): UsCareerPracticeResult | null {
+  if (!practice || practice.year !== year || typeof practice.drill !== 'string' || !practice.drill.trim()
+    || trainingScore(practice.score) !== practice.score || !Number.isInteger(practice.tier) || practice.tier < 0 || practice.tier > 2
+    || !Number.isFinite(practice.before) || !Number.isFinite(practice.ovr)
+    || practice.gain !== practice.ovr - practice.before || practice.gain < 0 || practice.gain > practice.tier) return null;
+  return practice;
 }
 
 /** The line a banked session ends on, in the same words the rating raise uses elsewhere. */

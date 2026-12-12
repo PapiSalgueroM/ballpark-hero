@@ -13,6 +13,7 @@ import { chooseNbaSharedDraftProspect, delegateNbaSharedDraft, type NbaSharedDra
 import type { NbaSharedSigningReceipt } from './nbaSharedSigning';
 import type { NbaSharedRehabReceipt } from './nbaSharedRehab';
 import { nbaSharedTrainingEvent, NBA_SHARED_TRAINING_LIMIT, type NbaSharedTrainingEvent } from './nbaSharedTraining';
+import type { NbaSharedInjuryEvent } from './nbaSharedInjuries';
 import { indexCompletedMatches, type MatchCompletedEventV1 } from './simulationMatchArchive';
 import { NBA_SHARED_GAME_MINIMUM, NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_ROUNDS } from './simulationCompetitionRules';
 import { createNbaSharedCalendar, nbaSharedLastTradeRound, type NbaSharedCalendarV1, type NbaSharedDateAdvanceV1 } from './nbaSharedCalendar';
@@ -75,6 +76,7 @@ export interface NbaSharedSeasonRecord {
   openingSigning?: NbaSharedSigningReceipt;
   rehabSessions?: NbaSharedRehabReceipt[];
   trainingEvents?: NbaSharedTrainingEvent[];
+  injuryEvents?: NbaSharedInjuryEvent[];
   trades?: NbaSharedTradeReceipt[];
   /** Versions before the dated regular season omit this field. */
   calendar?: NbaSharedCalendarV1;
@@ -243,7 +245,9 @@ export function isNbaSharedSlate(slate: unknown): slate is string[] {
   return TEAM_IDS.every(team => appearances.get(team) === NBA_SHARED_GAMES_PER_ROUND);
 }
 
-export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaSharedSeason {
+export function advanceNbaSharedSeason(
+  world: NbaSharedSeason, rounds = 1, onAthleteInjury?: (round: number, recoveryRounds: number) => void,
+): NbaSharedSeason {
   if (world.phase === 'complete' || !Number.isInteger(rounds) || rounds < 1) return world;
   const next = { ...world, league: structuredClone(world.league), games: [...world.games], results: [...world.results] };
 
@@ -281,6 +285,10 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
     const rng = mulberry32(hash32(next.seed, 1, round));
     let availabilityDelay: NbaSharedAvailabilityDelay | undefined;
     simRound(next.league, next.team, rng, {
+      injuryRounds: onAthleteInjury && ((club, player, recoveryRounds) => {
+        if (club === next.team && player.id === next.athleteId) onAthleteInjury(round, recoveryRounds);
+        return recoveryRounds;
+      }),
       beforeGame: (home, away) => { availabilityDelay = waitForEligiblePlayers(home, away, NBA_SHARED_GAME_MINIMUM.regular); },
       onGame: (box, minutes, index) => recordGame(next, {
         id: `r${round}-${index + 1}`, stage: 'regular', round, box, minutes,
@@ -296,12 +304,12 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
 
 function rollOverNbaSharedSeason(world: NbaSharedSeason, draft: ReturnType<typeof chooseNbaSharedDraftProspect>): NbaSharedSeason {
   if (world.phase !== 'complete' || !world.champion) return world;
-  const { openingSigning, matchEvents, rehabSessions, trainingEvents, trades, calendar, dateAdvance: _dateAdvance, ...continuing } = world;
+  const { openingSigning, matchEvents, rehabSessions, trainingEvents, injuryEvents, trades, calendar, dateAdvance: _dateAdvance, ...continuing } = world;
   const { league, games, results, postseason, champion, team, athleteId } = continuing;
   const archived: NbaSharedSeasonArchive = structuredClone({ league, games, results, postseason, champion, team, athleteId,
     ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}),
     ...(rehabSessions ? { rehabSessions } : {}), ...(trainingEvents ? { trainingEvents } : {}),
-    ...(trades ? { trades } : {}), ...(calendar ? { calendar } : {}) });
+    ...(injuryEvents ? { injuryEvents } : {}), ...(trades ? { trades } : {}), ...(calendar ? { calendar } : {}) });
   if (draft) archived.draft = draft.receipt;
   const year = league.season + 1;
   const seed = hash32(world.seed, year);

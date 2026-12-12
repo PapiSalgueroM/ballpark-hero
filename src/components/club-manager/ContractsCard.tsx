@@ -45,13 +45,13 @@ function ShowTheOther({ n, what, onShow }: { n: number; what: string; onShow: ()
 
 interface ContractsCardProps {
   career: CareerState;
-  onRenew: (playerId: string) => void;
-  onRenewWithClause: (playerId: string) => void;
+  onRenew: (playerId: string) => void | ClubManagerSaveResult;
+  onRenewWithClause: (playerId: string) => void | ClubManagerSaveResult;
   onCommit?: (make: (current: CareerState) => CareerState | null) => ClubManagerSaveResult;
   /** Round 619: end a deal early. The cost is shown before it is agreed. */
-  onRelease?: (playerId: string) => void;
+  onRelease?: (playerId: string) => void | ClubManagerSaveResult;
   /** Round 619: sign a man with no club. Works with the window shut. */
-  onSignFreeAgent?: (name: string) => void;
+  onSignFreeAgent?: (name: string) => void | ClubManagerSaveResult;
 }
 
 /* Round 1597 fix: where a man's deal is, in the squad or out on loan from me (the renewals write it there). */
@@ -210,12 +210,10 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
     const clauseAffordable = withClause.fee <= career.budget;
     const plain = renewContract(career, p.id);
     const clause = renewContractWithClause(career, p.id);
-    const submitRenewal = (next: CareerState | null, action: (playerId: string) => void) => {
-      press(p.id, renewRead(p.id, next), () => {
-        if (isUnpublished && onCommit) onCommit(current => current === career ? next : null);
-        else action(p.id);
-      });
-    };
+    const submitRenewal = (next: CareerState | null, action: ContractsCardProps['onRenew']) =>
+      press(p.id, renewRead(p.id, next), () => isUnpublished && onCommit
+        ? onCommit(current => current === career ? next : null)
+        : action(p.id));
     return (
       <div key={p.id} data-cm-final-year={isUnpublished ? undefined : p.id} data-cm-unpublished-deal={isUnpublished ? p.id : undefined}
         data-cm-deal-loan={loanClub.get(p.id)} className="py-1.5 border-b border-border/30 last:border-0">
@@ -519,7 +517,11 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
                       </p>
                       <div className="flex gap-1.5">
                         <button
-                          onClick={() => { press(p.id, releaseRead(p.id), () => onRelease(p.id)); setConfirmId(null); }}
+                          onClick={() => press(p.id, releaseRead(p.id), () =>
+                            afterClubManagerSave(onRelease(p.id) ?? true, saved => {
+                              if (saved) setConfirmId(id => id === p.id ? null : id);
+                              return saved === true;
+                            }))}
                           className="flex-1 min-h-11 px-2 py-1.5 rounded-lg text-xs font-bold bg-destructive text-destructive-foreground hover:opacity-90 transition-all"
                         >
                           Release him

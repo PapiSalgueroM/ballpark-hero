@@ -1,7 +1,8 @@
 /* Round 992 native acceptance: the built app, real generated career saves,
    real five-second drills and native touch/keyboard input. This owns its
    server and fresh browser contexts. It never opens a personal profile.
-   Run after npm run build. Evidence: career-practice-artifacts/native. */
+   Run after npm run build. Evidence: career-practice-artifacts/native.
+   CAREER992_PRACTICE_HISTORY=1 checks the banked drill in Career Log. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,6 +15,7 @@ import { chromium } from '../lib/playwrightLoader.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.resolve(process.env.CAREER992_ARTIFACTS || path.join(ROOT, 'career-practice-artifacts/native'));
+const HISTORY = process.env.CAREER992_PRACTICE_HISTORY === '1';
 fs.mkdirSync(OUT, { recursive: true });
 assert(fs.existsSync(path.join(ROOT, 'dist/index.html')), 'Build dist before the native practice walk');
 
@@ -54,7 +56,11 @@ const burst = {
   nfl: { name: 'The 40', drill: 'forty' }, nba: { name: 'Lane Agility', drill: 'lane' },
   mlb: { name: 'Home to First', drill: 'first' }, nhl: { name: 'Blue Line Sprint', drill: 'sprint' },
 };
-const profiles = [
+const profiles = HISTORY ? [
+  ...fixtures.map(game => ({ game, width: 390, height: 844, touch: true, reduced: true })),
+  { game: { ...fixtures[0], save: { ...fixtures[0].save, c: { ...fixtures[0].save.c, suspendedSeasons: 1 } } },
+    width: 1280, height: 800, touch: false, reduced: true },
+] : [
   ...fixtures.map(game => ({ game, width: 390, height: 844, touch: true, reduced: false })),
   { game: fixtures[1], width: 320, height: 740, touch: true, reduced: true },
   { game: fixtures[1], width: 1440, height: 1000, touch: false, reduced: false },
@@ -117,6 +123,114 @@ async function closeAndCheck(page, dialog, opener, touch) {
   return { before: y, after };
 }
 
+async function bankHistoryDrill(page, game, touch, taps) {
+  const year = JSON.parse(await readSave(page, game.key)).c.year;
+  const expectedScore = Math.round(taps * 3.2);
+  const practice = page.getByRole('region', { name: 'Season practice', exact: true });
+  await activate(practice.getByRole('button', { name: 'Start practice', exact: true }), touch);
+  const dialog = page.getByRole('dialog');
+  await activate(dialog.getByRole('button', { name: new RegExp(burst[game.slug].name) }), touch);
+  await activate(dialog.getByRole('button', { name: /Tap to start/ }), touch);
+  const floor = dialog.getByRole('button', { name: /GO GO GO/ });
+  for (let tap = 0; tap < taps; tap++) {
+    if (touch) await floor.tap();
+    else await floor.press('Space');
+  }
+  await dialog.locator('[data-training-score]').waitFor();
+  assert.equal(await dialog.locator('[data-training-score]').innerText(), String(expectedScore));
+  await activate(dialog.getByRole('button', { name: 'Bank the session', exact: true }), touch);
+  await page.waitForFunction(([key, year, score]) => {
+    const practice = JSON.parse(localStorage.getItem(key))?.c?.practice;
+    return practice?.year === year && practice.score === score;
+  }, [game.key, year, expectedScore]);
+  await activate(dialog.getByRole('button', { name: 'Back to your career', exact: true }), touch);
+  return JSON.parse(await readSave(page, game.key)).c.practice;
+}
+
+async function openPracticeHistory(page, year, touch) {
+  await activate(page.getByRole('button', { name: /Career Log/ }), touch);
+  await activate(page.getByRole('button', { name: `Review ${year} season` }), touch);
+  await page.locator('[data-season-review]').waitFor();
+  return page.getByRole('region', { name: 'Season practice', exact: true });
+}
+
+async function checkPracticeHistory(page, game, touch, result) {
+  const { key } = game;
+  const practice = await bankHistoryDrill(page, game, touch, 25);
+  assert.equal(practice.before, 70);
+  assert.equal(practice.ovr, 72);
+  const before = await readSave(page, key);
+  await page.evaluate(saveKey => {
+    const setItem = Storage.prototype.setItem;
+    window.__practiceHistorySet = setItem;
+    Storage.prototype.setItem = function (name, raw) {
+      if (name === saveKey && JSON.parse(raw).c?.seasons.length === 1) {
+        window.__practiceHistoryRefused = raw;
+        throw new DOMException('Storage refused', 'QuotaExceededError');
+      }
+      return setItem.call(this, name, raw);
+    };
+  }, key);
+  await activate(page.getByRole('button', { name: /^Play the \d+ season$/ }), touch);
+  const retry = page.locator('[data-us-career-save-error]').getByRole('button', { name: 'Retry save' });
+  await retry.waitFor();
+  assert.equal(await readSave(page, key), before);
+  const refused = await page.evaluate(() => {
+    Storage.prototype.setItem = window.__practiceHistorySet;
+    return window.__practiceHistoryRefused;
+  });
+  assert(refused && refused !== before);
+  await activate(retry, touch);
+  await page.waitForFunction(([key, raw]) => localStorage.getItem(key) === raw, [key, refused]);
+  assert.equal(await readSave(page, key), refused);
+  const season = JSON.parse(refused).c.seasons[0];
+  assert.deepEqual(season.practice, practice);
+  if (game.save.c.suspendedSeasons) {
+    assert.equal(season.teamResult, 'SUSPENDED');
+    assert.equal(season.games, 0);
+  } else {
+    assert.equal(season.ovr, practice.ovr);
+    assert(season.games > 0);
+  }
+
+  const nextPractice = page.getByRole('button', { name: 'Start practice', exact: true });
+  for (let step = 0; !await nextPractice.isVisible() && step < 12; step++) {
+    const advance = page.locator([
+      '[data-season-reveal] button:visible', '[data-career-decision-option="0"]:visible',
+      '[data-decision-continue]:visible', '[data-rivalry-event] button:visible',
+      '[data-rivalry-option="0"]:visible', '[data-rivalry-choice] > button:visible',
+    ].join(', ')).first();
+    await activate(advance, touch);
+  }
+  const next = await bankHistoryDrill(page, game, touch, 0);
+  assert.equal(next.year, practice.year + 1);
+  assert.equal(next.score, 0);
+  const later = await readSave(page, key);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const panel = await openPracticeHistory(page, practice.year, touch);
+  assert.match(await panel.innerText(), /Score 80\/100 · OVR 70 to 72\./);
+  assert.equal(await readSave(page, key), later);
+
+  const legacy = JSON.parse(later);
+  delete legacy.c.seasons[0].practice;
+  const unmatched = JSON.stringify(legacy);
+  assert.notEqual(unmatched, later);
+  await page.evaluate(([savedKey, raw]) => localStorage.setItem(savedKey, raw), [key, unmatched]);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.equal(await (await openPracticeHistory(page, practice.year, touch)).count(), 0);
+  assert.equal(await readSave(page, key), unmatched);
+
+  legacy.c.practice = practice;
+  const matching = JSON.stringify(legacy);
+  await page.evaluate(([savedKey, raw]) => localStorage.setItem(savedKey, raw), [key, matching]);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.match(await (await openPracticeHistory(page, practice.year, touch)).innerText(), /Score 80\/100 · OVR 70 to 72\./);
+  assert.equal(await readSave(page, key), matching);
+  result.practice = practice;
+  result.nextPractice = next;
+  result.suspended = season.teamResult === 'SUSPENDED';
+}
+
 try {
   await ready();
   browser = await chromium.launch({ headless: true });
@@ -129,7 +243,7 @@ try {
       viewport: { width, height }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1,
       reducedMotion: reduced ? 'reduce' : 'no-preference', serviceWorkers: 'block',
       storageState: { cookies: [], origins: [{ origin: BASE, localStorage: [
-        ...fixtures.map(f => ({ name: f.key, value: JSON.stringify(f.save) })),
+        ...fixtures.map(f => ({ name: f.key, value: JSON.stringify(f.key === game.key ? game.save : f.save) })),
         { name: `rules-gate-seen:${result.route}`, value: '1' },
         { name: 'cookie-consent', value: 'essential' },
       ] }] },
@@ -153,6 +267,14 @@ try {
     };
     try {
       await page.goto(`${BASE}${result.route}`, { waitUntil: 'domcontentloaded' });
+      if (HISTORY) {
+        await checkPracticeHistory(page, game, touch, result);
+        assert.deepEqual(result.pageErrors, [], 'Browser raised an uncaught app error');
+        assert.deepEqual(result.localFailures, [], 'A local app asset failed to load');
+        result.passed = true;
+        console.log(`${id}: ${result.suspended ? 'suspended' : 'played'} season kept its drill, exact Retry, later zero, and legacy controls passed`);
+        continue;
+      }
       const card = page.getByRole('region', { name: 'Season practice' });
       const start = card.getByRole('button', { name: 'Start practice', exact: true });
       await start.waitFor({ state: 'visible' });
@@ -252,7 +374,7 @@ try {
       await context.close();
     }
   }
-  assert.equal(report.cases.filter(row => row.passed).length, 6, 'Every native viewport and input case must pass');
+  assert.equal(report.cases.filter(row => row.passed).length, profiles.length, 'Every native viewport and input case must pass');
 } finally {
   await browser?.close();
   if (server.exitCode === null && !server.killed) server.kill();

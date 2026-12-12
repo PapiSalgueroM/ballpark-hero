@@ -16,7 +16,7 @@ import {
   setTeamTalk, giveHalftimeTalk, answerPress, duckPress,
   matchFacts,
   changeLive, startSecondHalf, startExtraTime, markLiveMinute, setInstructions, resolveDismissalPlan, resolveFitnessBench, resolveLateEqualizer,
-  setDuty, setSetPiece, autoSetPieces, startRetraining, stopRetraining,
+  setDuty, setSetPiece, autoSetPieces, ensureSetPieces, startRetraining, stopRetraining,
   setShootoutOrder, startLivePenaltyCalls, callLivePenalty, livePenaltyEligible,
   DEFAULT_ERA_ID, OPENING_CONTRACT_EDITION, PL_OPENING_RESERVES_2026, PREMIER_LEAGUE_SCORING_2026_V1, PREMIER_LEAGUE_AVAILABILITY_2026_V1, PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1, ordinaryClubAllowed, isScopedStarterClub, withUpcomingMatchAvailability,
   releasePlayer, signFreeAgent,
@@ -1494,22 +1494,8 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setCareer(next);
     return true;
   }, false), [actionWrite, phase, holdsActiveSlot, persist]);
-  const setTickets = useCallback((tier: 0 | 1 | 2) => {
-    setCareer(prev => (prev ? setTicketPolicy(prev, tier) : prev));
-  }, []);
-  const setConcessions = useCallback((tier: ConcessionTier) => {
-    setCareer(prev => (prev ? setConcessionTier(prev, tier) : prev));
-  }, []);
   const expandStadium = useCallback(() => {
     setCareer(prev => (prev ? expandGround(prev) ?? prev : prev));
-  }, []);
-  /* Round 200: the commercial desk. Round 467: it negotiates, and it signs
-     the offer as it stands on the desk, pushes and bad brands included. */
-  const takeSponsor = useCallback((offerId: string) => {
-    setCareer(prev => (prev ? acceptSponsor(prev, offerId) ?? prev : prev));
-  }, []);
-  const pushSponsorOffer = useCallback((offerId: string) => {
-    setCareer(prev => (prev ? pushSponsor(prev, offerId) ?? prev : prev));
   }, []);
   const commitClubAction = useCallback((make: (c: CareerState) => CareerState | null) => actionWrite(() => {
     if (phase !== 'hub' || !holdsActiveSlot() || movedOn()) return false;
@@ -1524,6 +1510,17 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setDeskNote(null);
     return true;
   }, false), [actionWrite, phase, holdsActiveSlot, movedOn, persist]);
+
+  const setTickets = useCallback((tier: 0 | 1 | 2) =>
+    commitClubAction(c => setTicketPolicy(c, tier)), [commitClubAction]);
+  const setConcessions = useCallback((tier: ConcessionTier) =>
+    commitClubAction(c => setConcessionTier(c, tier)), [commitClubAction]);
+  /* Round 200: the commercial desk. Round 467: it negotiates, and it signs
+     the offer as it stands on the desk, pushes and bad brands included. */
+  const takeSponsor = useCallback((offerId: string) =>
+    commitClubAction(c => acceptSponsor(c, offerId)), [commitClubAction]);
+  const pushSponsorOffer = useCallback((offerId: string) =>
+    commitClubAction(c => pushSponsor(c, offerId)), [commitClubAction]);
 
   /* Round 467: the facilities desk. */
   const buyFacility = useCallback((id: FacilityId) =>
@@ -1710,26 +1707,26 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   }, false), [actionWrite, phase, holdsActiveSlot, movedOn, persist]);
 
   /* ---------- Round 105: contracts ---------- */
-  const renew = useCallback((playerId: string) => {
-    setCareer(prev => (prev ? renewContract(prev, playerId) ?? prev : prev));
-  }, []);
+  const renew = useCallback((playerId: string) =>
+    commitClubAction(c => renewContract(c, playerId)), [commitClubAction]);
 
   /* Round 619: end a deal early. The settlement is written on the save and
      keeps counting against the wage cap, so this is not a delete button. */
-  const terminate = useCallback((playerId: string) => {
-    setCareer(prev => (prev ? releasePlayer(prev, playerId) ?? prev : prev));
-  }, []);
+  const terminate = useCallback((playerId: string) =>
+    commitClubAction(c => {
+      const next = releasePlayer({ ...c }, playerId);
+      if (next) ensureSetPieces(next);
+      return next;
+    }), [commitClubAction]);
 
   /* Round 619: sign a man with no club. The only signing that works with the
      transfer window shut. */
-  const signFree = useCallback((name: string) => {
-    setCareer(prev => (prev ? signFreeAgent(prev, name) ?? prev : prev));
-  }, []);
+  const signFree = useCallback((name: string) =>
+    commitClubAction(c => signFreeAgent({ ...c }, name)), [commitClubAction]);
 
   /* Round 193: the clause renewal, cheaper wage for an exit door. */
-  const renewWithClause = useCallback((playerId: string) => {
-    setCareer(prev => (prev ? renewContractWithClause(prev, playerId) ?? prev : prev));
-  }, []);
+  const renewWithClause = useCallback((playerId: string) =>
+    commitClubAction(c => renewContractWithClause(c, playerId)), [commitClubAction]);
 
   /* ---------- Round 127: squad roles and playing time promises ---------- */
   const setRole = useCallback((playerId: string, role: SquadRole) => {

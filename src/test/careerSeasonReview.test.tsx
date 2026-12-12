@@ -85,6 +85,28 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('saved career season review', () => {
+  it('uses the surviving same-year practice from a legacy save without changing bytes', () => {
+    const fixture = reviewFixtures.find(row => row.slug === 'nfl')!;
+    const career = makeReviewCareer(fixture);
+    career.practice = { year: career.seasons[0].year, drill: 'forty', score: 51, before: 70, ovr: 71, tier: 1, gain: 1 };
+    const bytes = reviewSave(career);
+    const key = reviewSports.nfl.saveKey;
+    localStorage.setItem(key, bytes);
+    const { unmount } = mountReview(fixture, career);
+    choose(0);
+    expect(screen.getByRole('region', { name: 'Season practice' })).toHaveTextContent('Score 51/100 · OVR 70 to 71.');
+    click('Back to seasons');
+    choose(1);
+    expect(screen.queryByRole('region', { name: 'Season practice' })).not.toBeInTheDocument();
+    expect(localStorage.getItem(key)).toBe(bytes);
+    unmount();
+
+    Object.assign(career.seasons[0], { practice: { ...career.practice, gain: 2 } });
+    mountReview(fixture, career);
+    choose(0);
+    expect(screen.queryByRole('region', { name: 'Season practice' })).not.toBeInTheDocument();
+  });
+
   it('reopens the selected earlier NFL receipt through Career Log with no save write', async () => {
     const sport = NFL_CAREER_SPORT;
     const career = sport.startCareer('Riley Mercer', 'QB', sport.create.archetypes.QB[0], keyedRng('NFL archive draft'), null, 'now');

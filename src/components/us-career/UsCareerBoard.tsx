@@ -79,7 +79,7 @@ import ProspectJourney, { ProspectRecord } from '@/components/us-career/Prospect
 import { createUsCareerProspect, loadUsCareerProspect, type UsCareerProspect } from '@/lib/usCareerProspect';
 import { loadPreDraft, type PreDraftState } from '@/lib/careerPreDraft';
 import { keyedRng } from '@/lib/keyedRng';
-import { bankTrainingRating, trainingBankNote, trainingScore, trainingSessionOpen } from '@/lib/careerTraining';
+import { bankTrainingRating, readUsCareerPracticeResult, trainingBankNote, trainingScore, trainingSessionOpen } from '@/lib/careerTraining';
 import { buildCareerDecisionOutcome, type CareerDecisionOutcomeData } from '@/lib/usCareerDecisionOutcome';
 import CareerDecisionOutcome from '@/components/us-career/CareerDecisionOutcome';
 import { answerSummerCard, newSummerSalt, repairSummerOnLoad, seekSummerCard, startSummer, summerCareerKey, summerOn, summerPlace } from '@/lib/usCareerSummer';
@@ -960,12 +960,14 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
        scored completion stays the retirement legacy. */
     recordActivity(`/${sport.gameSlug}`);
     const c: CareerState = JSON.parse(JSON.stringify(career));
+    const practice = readUsCareerPracticeResult(c.practice, c.year);
 
     // Round 56: an indefinite suspension costs the whole season. It still
     // counts as a year of your life, so you age, decline and lose the money.
     if ((c.suspendedSeasons ?? 0) > 0) {
       c.suspendedSeasons = (c.suspendedSeasons ?? 0) - 1;
       const banned: SeasonLine = sport.suspendedLine(c);
+      if (practice) banned.practice = practice;
       c.seasons.push(banned);
       c.headlines = pushHeadlines(c.headlines, sport.headlinesFor(c, banned));
       const banNotes = sport.progress(c, Math.random);
@@ -1027,6 +1029,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     const campNote = rotation?.held(c) ? rotation.annual(c, teamQuality, Math.random) : sport.campBattle(c, teamQuality, Math.random);
     const programmePreparation = prepareUsCareerProgramme(c, sport.slug);
     const { line, notes } = sport.simSeason(c, teamQuality, Math.random, inSeasonRating, programmePreparation);
+    if (practice) line.practice = practice;
     record?.(c, line);
     playedRef.current = c;
     restoreUsCareerProgramme(c, programmePreparation);

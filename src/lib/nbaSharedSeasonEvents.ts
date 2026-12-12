@@ -1,6 +1,7 @@
 import { advanceNbaSharedSeason, NBA_SHARED_ROUNDS, nbaSharedCompletedMatches, type NbaSharedSeason, type NbaSharedSeasonRecord } from './nbaSharedSeason';
 import { planNbaSharedDateAdvance, type NbaSharedDateAdvanceV1 } from './nbaSharedCalendar';
 import type { MatchCompletedEventV1, MatchCompletedV1 } from './simulationMatchArchive';
+import { nbaSharedInjuryEvent, type NbaSharedInjuryEvent } from './nbaSharedInjuries';
 
 export type NbaSharedTurnAction = 'play-round' | 'sim-regular-season' | 'play-postseason';
 export const NBA_SHARED_BATCH_ROUNDS = 5;
@@ -41,14 +42,19 @@ export function advanceNbaSharedSeasonWithEvents(
     if (world.phase !== 'postseason') return world;
   } else if (world.phase !== 'regular' || (action !== 'play-round' && action !== 'sim-regular-season')) return world;
 
-  const next = advanceNbaSharedSeason(world, action === 'sim-regular-season' ? regularRounds : 1);
+  const diagnosed: NbaSharedInjuryEvent[] = [];
+  const next = advanceNbaSharedSeason(world, action === 'sim-regular-season' ? regularRounds : 1, (injuryRound, recoveryRounds) => {
+    const event = nbaSharedInjuryEvent(worldId, world, injuryRound, recoveryRounds);
+    if (event) diagnosed.push(event);
+  });
   const settled = next.results.slice(world.results.length).filter(row => row.home === world.team || row.away === world.team);
   if (settled.length === 0) return next;
   const matches = nbaSharedCompletedMatches({ id: world.id, league: next.league, results: settled });
-  return { ...next, matchEvents: [
-    ...(world.matchEvents ?? []),
-    ...[...matches.values()].map(match => completedEvent(world, match, command)),
-  ] };
+  return {
+    ...next,
+    ...(diagnosed.length ? { injuryEvents: [...(world.injuryEvents ?? []), ...diagnosed] } : {}),
+    matchEvents: [...(world.matchEvents ?? []), ...[...matches.values()].map(match => completedEvent(world, match, command))],
+  };
 }
 
 /** Settle one batch under the same target when resuming from either linked seat. */

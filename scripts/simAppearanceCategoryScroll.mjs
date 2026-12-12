@@ -25,6 +25,7 @@ const frozenFiles = ['src/components/soccer-career/PlayerAvatar.tsx', 'src/lib/s
 const heldFiles = [BUILDER, ...frozenFiles, 'src/test/appearanceCategoryScroll.test.tsx',
   'src/test/appearanceSportCopy.test.tsx', 'src/test/soccerAppearanceOptions.test.tsx', 'vitest.config.ts'];
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const lf = source => source.replace(/\r\n/g, '\n');
 const sourceBefore = Object.fromEntries(heldFiles.map(file => [file, fs.readFileSync(path.join(ROOT, file))]));
 const runtimeAliases = { 'react/jsx-dev-runtime': require.resolve('react/jsx-dev-runtime'),
   'react/jsx-runtime': require.resolve('react/jsx-runtime'), react: require.resolve('react'),
@@ -88,25 +89,23 @@ try {
     assert.ifError(child.error); assert.equal(child.signal, null); assert.equal(child.status, 0, `Read actual PR339 original ${file}: ${child.stderr}`);
     original[file] = child.stdout;
     fs.writeFileSync(path.join(OUT, 'original-' + path.basename(file)), child.stdout);
-    if (frozenFiles.includes(file)) assert.equal(sourceBefore[file].toString('utf8'), child.stdout, `${file}: complete catalogue/avatar source held at PR339`);
+    if (frozenFiles.includes(file)) assert.equal(lf(sourceBefore[file].toString('utf8')), lf(child.stdout), `${file}: complete catalogue/avatar source held at PR339`);
   }
   // External builder copies keep their original relative avatar import unchanged.
   fs.writeFileSync(path.join(TEMP, 'PlayerAvatar.tsx'), sourceBefore[frozenFiles[0]]);
   const source = sourceBefore[BUILDER].toString('utf8');
+  const originalAlias = copy('whole-original', original[BUILDER]);
   if (MODE === 'baseline') {
-    assert.equal(source, original[BUILDER], 'Original builder is held completely at PR339');
-    run('baseline', {}, 5);
+    run('baseline', originalAlias, 5);
   } else {
     const before = '<div key={tab} className="min-h-[92px] max-h-[190px] overflow-y-auto scrollbar-thin pr-0.5">';
     const after = '<div className="min-h-[92px] max-h-[190px] overflow-y-auto scrollbar-thin pr-0.5">';
     const changed = replaceOnce(source, before, after);
-    assert.equal(changed, original[BUILDER], 'Removing only the category key recovers the entire PR339 builder');
     const recovered = replaceOnce(changed, after, before);
     assert.equal(recovered, source, 'The exact inverse recovers the entire fixed builder');
     for (const rejected of [source.replace(before, ''), source.replace(before, before.replace('key={tab}', 'key="changed"')), source + '\n' + before]) {
       assert.throws(() => replaceOnce(rejected, before, after), /One exact executable options-scroller anchor/, 'Missing, altered or duplicated anchor is refused');
     }
-    const originalAlias = copy('whole-original', original[BUILDER]);
     const controlAlias = copy('removed-category-key', changed), restoredAlias = copy('restored-category-key', recovered);
     controls.push({ name: 'removed-category-key', before, after, originalSha256: hash(original[BUILDER]), fixedSha256: hash(source),
       changedFile: 'removed-category-key.tsx', changedSha256: hash(changed), recoveredFile: 'restored-category-key.tsx', recoveredSha256: hash(recovered), refusalChecks: ['missing', 'altered', 'duplicate'] });

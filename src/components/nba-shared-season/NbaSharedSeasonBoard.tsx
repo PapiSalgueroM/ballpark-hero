@@ -21,6 +21,7 @@ import { formatSimulationTeamRecord, nbaSharedTeamProfile } from '@/lib/simulati
 import type { MatchCompletedV1 } from '@/lib/simulationMatchArchive';
 import { NBA_SHARED_DEFAULT_SLOT, nbaSharedSeasonHref, type NbaSharedSlot } from '@/lib/nbaSharedSeasonSlots';
 import { NbaSharedWorldPicker } from './NbaSharedWorldPicker';
+import { NbaSharedInjuryHistory } from './NbaSharedInjuryHistory';
 
 type Role = 'career' | 'front-office';
 type Panel = 'home' | 'schedule' | 'standings' | 'rotation' | 'trades' | 'free-agents' | 'archive' | 'draft';
@@ -416,6 +417,7 @@ function SeasonArchive({ world }: { world: NbaSharedSeason }) {
         </details>
       )}
       <TrainingHistory world={archived} />
+      <NbaSharedInjuryHistory events={archived.injuryEvents} />
       <Schedule key={`schedule-${archived.league.season}`} world={archived} completed={completed} />
       <ArchivedLeagueScores key={`scores-${archived.league.season}`} results={completed} />
       {archived.draft && (
@@ -865,6 +867,7 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
           {latest && latestResult && <LatestGame game={latest} result={latestResult} athleteId={world.athleteId} />}
           {world.phase === 'complete' && <SeasonRecap world={world} />}
           <TrainingHistory world={world} />
+          <NbaSharedInjuryHistory events={world.injuryEvents} />
           <div className="grid grid-cols-2 gap-2">
             {panels.map(item => (
               <button key={item.id} ref={element => { panelButtons.current[item.id] = element; }}

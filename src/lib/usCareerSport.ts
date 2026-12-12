@@ -65,6 +65,7 @@ export interface UsCareerSeason {
   championTeam?: string;
   salary: number;
   seasonRating?: UsSeasonRating;
+  practice?: UsCareerPracticeResult;
 }
 
 /** The part of a career every sport keeps, which is all the board reads by name. */

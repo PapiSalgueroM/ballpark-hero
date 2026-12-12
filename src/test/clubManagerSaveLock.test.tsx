@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useClubManager } from '@/hooks/useClubManager';
-import { loadCareer, saveCareer, startCareer, playNextEntry, markLiveMinute } from '@/lib/clubManager';
+import { expiringPlayers, loadCareer, saveCareer, startCareer, playNextEntry, markLiveMinute } from '@/lib/clubManager';
 import { readClubManagerClock, rememberClubManagerClock } from '@/lib/clubManagerLiveClockResume';
 import { SAVE_KEY } from '@/lib/clubManagerSaveKeys';
 import { createSaveFence, saveFence } from '@/lib/saveFence';
@@ -49,6 +49,34 @@ afterEach(() => {
 });
 
 describe('Club Manager active browser saves', () => {
+  it.each(['renew', 'renewWithClause'] as const)('charges a queued duplicate %s only once', async command => {
+    const career = { ...startCareer('Brentford'), budget: 400 };
+    const player = expiringPlayers(career)[0];
+    expect(saveCareer(career)).toBe(true);
+    const hook = await openSaved();
+    const before = localStorage.getItem(SAVE_KEY);
+    pauseLocks();
+
+    let first: ReturnType<typeof hook.result.current.renew>;
+    let second: ReturnType<typeof hook.result.current.renew>;
+    act(() => {
+      first = hook.result.current[command](player.id);
+      second = hook.result.current[command](player.id);
+    });
+    expect(localStorage.getItem(SAVE_KEY)).toBe(before);
+    expect(request).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      grants[0]();
+      await expect(first!).resolves.toBe(true);
+      const accepted = localStorage.getItem(SAVE_KEY)!;
+      expect(accepted).not.toBe(before);
+      grants[1]();
+      await expect(second!).resolves.toBe(false);
+      expect(localStorage.getItem(SAVE_KEY)).toBe(accepted);
+    });
+    expect(loadCareer()?.squad.find(candidate => candidate.id === player.id)?.contractYears).toBeGreaterThan(1);
+  });
+
   it('acknowledges a formation change only after the shared active lock grants the write', async () => {
     expect(saveCareer(startCareer('Everton'))).toBe(true);
     const hook = await openSaved();

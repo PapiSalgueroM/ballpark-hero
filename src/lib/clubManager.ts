@@ -9786,6 +9786,7 @@ export function signFreeAgent(career: CareerState, name: string): CareerState | 
        transfer fee. */
     seasonSignings: [...career.seasonSignings, { dir: 'in', name: fa.name, fee: 0, bonus: fee }],
   };
+  ensureRoles({ ...state, squad: [...career.squad.map(member => ({ ...member })), player] });
   /* Release AZ fix (reviewer 1, minor 6): the one ledger writer that does not pass recordActualRosterTransfer, so
      ruling Y1's guard did not stand in front of it. Inert before this line too (it needs a readable ledger, which a
      career with no seed never gets), now said where it is done. Round 1508: until its first summer here, when it is
