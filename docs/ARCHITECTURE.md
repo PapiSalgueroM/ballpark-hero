@@ -53,7 +53,11 @@ The first write integration saves the player's club's settled regular-season mat
 
 Soccer Career and both NBA Shared Season roles use a read-only athlete profile for name, age, position and overall rating. The source save owns those values. The adapter includes actor and world identifiers when they exist, and earlier Soccer Career saves display without either field. [Athlete profile evidence](audits/SHARED-ATHLETE-READ-PROFILE-2026-12-12.md)
 
-The same routes use the saved table for the next opponent's regular-season record. Soccer supplies wins, draws and losses. NBA supplies wins and losses. Both project their existing competition and season and include a saved world reference where available. [Team profile](../src/lib/simulationTeamProfile.ts) · [Mounted verification](../src/test/simulationTeamProfiles.test.tsx)
+The same routes use the saved table for the next opponent's regular-season record. Soccer supplies wins, draws and losses. NBA supplies wins and losses. Both project their existing competition and season and include a saved world reference where available. NFL Front Office now reads the same profile contract from its saved weekly schedule or playoff bracket and preserves the pregame view during Watch. [Team profile](../src/lib/simulationTeamProfile.ts) · [Soccer and NBA tests](../src/test/simulationTeamProfiles.test.tsx) · [NFL opponent evidence](audits/NFL-FRONT-OFFICE-OPPONENTS-2026-12-12.md)
+
+The shared minutes statistic uses one observation per saved fixture. Soccer Career derives each value from the recorded entry and exit times, preserves the league total through promotion play-offs and projects it again when an archive opens. The paired NBA engine test sums two distinct game boxes from the same round. Club Manager and the classic pro front offices also share a read view of staff role, incumbent and available tenure. [Participation contract](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md) · [Staff evidence](audits/SIMULATION-STAFF-PROFILES-2026-12-12.md)
+
+The linked NBA advance command pins its date target with the first accepted batch. An IndexedDB revision check admits each later batch and the original target can reopen from either role. The UI resumes on explicit input and finishes at the requested round. [Checkpoint evidence](audits/NBA-SHARED-DATE-ADVANCE-RECOVERY-2026-12-12.md)
 
 ## Reuse decisions
 

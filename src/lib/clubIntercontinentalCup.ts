@@ -54,6 +54,7 @@ export interface AnnualIntercontinentalState {
   ofc2027?: Ofc2027Record;
   caf2027?: Caf2027Record;
   afc2027?: Afc2027Record;
+  stageA2027?: Intercontinental2027StageA;
 }
 
 export interface IntercontinentalCupMatch {
@@ -63,6 +64,28 @@ export interface IntercontinentalCupMatch {
   awayGoals: number;
   winner: string;
   decidedBy: 'full time' | 'extra time' | 'penalties';
+}
+
+export interface Intercontinental2027StageA {
+  version: 1;
+  playoff: { date: string; home: string; away: string };
+  cup: { date: string; home: string };
+  matches: IntercontinentalCupMatch[];
+}
+
+export function intercontinental2027StageA(afc: string, caf: string, ofc: string, day: string, seed: string): Intercontinental2027StageA {
+  // Modeled Saturdays on either side of the men's international window. See the 2027 opening rounds audit.
+  const playoff = { date: '2027-09-18', home: caf, away: ofc };
+  const cup = { date: '2027-10-09', home: afc };
+  const matches: IntercontinentalCupMatch[] = [];
+  if (day >= playoff.date) {
+    matches.push(simCupScore(playoff.home, playoff.away, keyedRng(`intercontinental-cup-2027-stage-a-v1|${seed}|playoff|${caf}|${ofc}`), 0.15));
+    if (day >= cup.date) {
+      const opponent = matches[0].winner;
+      matches.push(simCupScore(cup.home, opponent, keyedRng(`intercontinental-cup-2027-stage-a-v1|${seed}|cup|${afc}|${opponent}`), 0.15));
+    }
+  }
+  return { version: 1, playoff, cup, matches };
 }
 
 export function intercontinentalCupDate(fixture: { month: number; day: number }, year: IntercontinentalCupYear = 2025): CalDate {
@@ -77,6 +100,10 @@ export function simIntercontinentalCupMatch(
   const away = typeof awaySlot === 'string' ? awaySlot : played[awaySlot].winner;
   const random = keyedRng(`intercontinental-cup|${year}|${seed}|${played.length}|${home}|${away}`);
   const edge = (tierOf(away) - tierOf(home)) * 0.22 + (host ? 0.15 : 0);
+  return simCupScore(home, away, random, edge);
+}
+
+function simCupScore(home: string, away: string, random: () => number, edge: number): IntercontinentalCupMatch {
   const homeRate = Math.max(0.2, 1.35 + edge);
   const awayRate = Math.max(0.2, 1.35 - edge);
   let homeGoals = poissonGoals(homeRate, random);

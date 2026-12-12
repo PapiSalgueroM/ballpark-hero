@@ -29,6 +29,8 @@ New NBA Shared Season editions also save a versioned `calendar` with their model
 
 A linked NBA date advance stores its target and edition with the first successfully committed batch. Both roles can read the later checkpoints and resume or cancel the same target. A competing command must still match the saved revision. Completing the target removes the active job before rollover archives the results. [Date advance recovery](audits/NBA-SHARED-DATE-ADVANCE-RECOVERY-2026-12-12.md)
 
+NFL My Career attaches an optional versioned replay receipt to a committed season summary. It contains compact records for the athlete club's 17 regular-season fixtures. Both play modes settle the same receipt and save it with the existing career write. Older summaries reopen through the existing read-only reconstruction. [NFL replay evidence](audits/NFL-MY-CAREER-SAVED-REPLAY-2026-12-12.md)
+
 ## Migration and backup approach
 
 1. Capture a representative old save for each affected mode and preserve a byte copy. Fixtures use synthetic test saves or approved scrubbed payloads.

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import NflMyCareerBoard from '@/components/nfl-my-career/NflMyCareerBoard';
@@ -33,13 +33,14 @@ describe('NFL impact on team strength', () => {
     { name: 'elite starter hurt', era: 'now', ovr: 96, draws: [0.8, 0, 0.6], tail: 0.7, games: 10, seasonLen: 17, result: NFL_MISSED_PLAYOFFS },
     { name: 'below-average player benched', era: 'now', ovr: 68, draws: [0.8, ...Array<number>(8).fill(0.7), 0.3], tail: 0.7, games: 5, seasonLen: 17, result: NFL_PLAYOFF_RESULTS[0] },
     { name: 'backup stays below the roster-only playoff threshold', era: 'now', ovr: 68, draws: [0.8], tail: 0.35, games: 4, seasonLen: 17, result: NFL_MISSED_PLAYOFFS },
-  ])('plays the $name fixture through the season hub', ({ era, ovr, draws, tail, games, seasonLen, result }) => {
+  ])('plays the $name fixture through the season hub', async ({ era, ovr, draws, tail, games, seasonLen, result }) => {
     const c = fixture(era, ovr);
     localStorage.setItem(sport.saveKey, JSON.stringify({ c, phase: 'season', teamQuality, coach: null }));
     const view = open();
     const rng = vi.spyOn(Math, 'random').mockReturnValue(tail);
     for (const draw of draws) rng.mockReturnValueOnce(draw);
     fireEvent.click(view.getByRole('button', { name: 'Play the ' + c.year + ' season' }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(sport.saveKey)!).c.seasons).toHaveLength(c.seasons.length + 1));
 
     const final = localStorage.getItem(sport.saveKey)!;
     const after = JSON.parse(final).c as CareerState;

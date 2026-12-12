@@ -38,7 +38,9 @@ import { shuffled, type DerivedGame, type DerivedSeason, type Rng, type SeasonEv
 import { dealUnnamed, splitTotal, usHelp, type UsRow, type UsSeasonBind, type UsSeasonCtx } from './us';
 import { DRIVES, FG_A_DRIVE, TD_A_GAME, nflEdgeForShare, nflScore } from '../gameLaws/nflScore';
 import { MAX_FG, NFL_STORY_LAW, nflClockLabel, nflClubLine, nflDriveCost, nflDrives, nflMinutePicker, nflTryWords } from '../gameLaws/nfl';
-import { NFL_MISSED_PLAYOFFS, NFL_PLAYOFF_RESULTS, nflEraById } from '../nflMyCareer';
+import { NFL_MISSED_PLAYOFFS, NFL_PLAYOFF_RESULTS, nflEraById, teamLabelOf, type SeasonLine } from '../nflMyCareer';
+import type { UsCareerCore } from '../usCareerSport';
+import { captureNflCareerReplay, readNflCareerReplay } from './nflCareerReplay';
 import { formatNumber } from '../formatNumber';
 import { NFL_CLOCK, NFL_SCORING, US_PLAYOFF_FORMAT, nflHosts17 } from '@/data/usLeagueShape';
 import { usSeasonHeldLine, usSeasonLabel, usSeasonLength } from '@/data/usSeasonLengths';
@@ -597,6 +599,7 @@ export const NFL_SEASON: UsSeasonBind = {
   dealUnnamed: nflDealUnnamed,
   finish,
   check,
+  readSavedSeason: readNflCareerReplay,
   view: {
     words: { round: 'Game', title: 'Season Center', unnamed: 'another team' },
     copy: {
@@ -632,3 +635,8 @@ export const NFL_SEASON: UsSeasonBind = {
     }),
   },
 };
+
+export function recordNflPlayedSeason(career: UsCareerCore, line: SeasonLine) {
+  const replay = captureNflCareerReplay(NFL_SEASON, career, line, teamLabelOf);
+  if (replay) line.nflReplay = replay;
+}

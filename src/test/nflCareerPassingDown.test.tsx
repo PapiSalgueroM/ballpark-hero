@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import UsCareerBoard from '@/components/us-career/UsCareerBoard';
@@ -34,7 +34,7 @@ function install(c: CareerState) {
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
 describe('NFL passing-down role', () => {
-  it.each(['now', 'y2005'])('plays the saved passing-down role on the %s slate', era => {
+  it.each(['now', 'y2005'])('plays the saved passing-down role on the %s slate', async era => {
     const c = career(era);
     const initial = install(c);
     const view = open();
@@ -50,6 +50,7 @@ describe('NFL passing-down role', () => {
     expect(localStorage.getItem(sport.saveKey)).toBe(saved);
     vi.spyOn(Math, 'random').mockReturnValue(0.8);
     fireEvent.click(loaded.getByRole('button', { name: 'Play the ' + c.year + ' season' }));
+    await waitFor(() => expect(read().seasons).toHaveLength(c.seasons.length + 1));
     const after = read(), line = after.seasons.at(-1)!;
     expect(line).toMatchObject({ passingDownRole: true, games: nflSeasonLength(c.year) });
     expect(after.passingDownPlan).toBeUndefined();
@@ -111,19 +112,19 @@ describe('NFL passing-down role', () => {
     }
   });
 
-  it('brings a newer role into a stale tab before it can play', () => {
+  it('brings a newer role into a stale tab before it can play', async () => {
     const c = career();
     install(c);
     const first = open(), stale = open();
     fireEvent.change(selectRole(first), { target: { value: 'passing' } });
     const saved = localStorage.getItem(sport.saveKey);
     fireEvent.click(within(stale.container).getByRole('button', { name: 'Play the ' + c.year + ' season' }));
-    expect(selectRole(stale)).toHaveValue('passing');
+    await waitFor(() => expect(selectRole(stale)).toHaveValue('passing'));
     expect(localStorage.getItem(sport.saveKey)).toBe(saved);
     expect(read().seasons).toHaveLength(c.seasons.length);
   });
 
-  it('protects a completed passing-down season from a stale tab', () => {
+  it('protects a completed passing-down season from a stale tab', async () => {
     const c = career();
     install(c);
     const first = open(), stale = open();
@@ -131,11 +132,12 @@ describe('NFL passing-down role', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.8);
     const play = 'Play the ' + c.year + ' season';
     fireEvent.click(within(first.container).getByRole('button', { name: play }));
+    await waitFor(() => expect(read().seasons).toHaveLength(c.seasons.length + 1));
     const finished = localStorage.getItem(sport.saveKey);
     expect(read().seasons.at(-1)).toMatchObject({ year: c.year, passingDownRole: true });
     expect(read().passingDownPlan).toBeUndefined();
     fireEvent.click(within(stale.container).getByRole('button', { name: play }));
-    expect(within(stale.container).getByText(/Your career changed in another tab/)).toBeVisible();
+    expect(await within(stale.container).findByText(/Your career changed in another tab/)).toBeVisible();
     expect(within(stale.container).getByRole('button', { name: play })).toBeDisabled();
     expect(localStorage.getItem(sport.saveKey)).toBe(finished);
   });

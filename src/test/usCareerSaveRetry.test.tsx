@@ -164,16 +164,20 @@ afterEach(() => {
 });
 
 function queueCareerLocks() {
-  const waiting: Array<() => void> = [];
+  const waiting: Array<() => unknown> = [];
   const request = vi.fn((_name: string, _options: { mode: string }, commit: () => unknown) =>
-    new Promise(resolve => waiting.push(() => resolve(commit()))));
+    new Promise(resolve => waiting.push(() => {
+      const result = commit();
+      resolve(result);
+      return result;
+    })));
   Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } });
   return {
     request,
     release: async () => {
       const next = waiting.shift();
       expect(next).toBeDefined();
-      await act(async () => { next!(); });
+      await act(async () => { await next!(); });
     },
   };
 }
@@ -185,6 +189,35 @@ it(BASELINE, () => {
 });
 
 describe.each(SPORTS)('$label save recovery on the actual board', row => {
+
+  if (row.sport.slug === 'nfl') it('releases a refused NFL replay preparation ahead of Keeper', async () => {
+    const key = row.sport.saveKey;
+    const opening = fixture(row);
+    seed(row, opening);
+    const view = mount(row);
+    const lock = queueCareerLocks();
+    const load = vi.spyOn(row.sport, 'loadSeasonRecorder').mockRejectedValueOnce(new Error('replay chunk refused'));
+    const simulate = vi.spyOn(row.sport, 'simSeason');
+    fireEvent.click(view.getByRole('button', { name: /^Play the \d+ season$/ }));
+
+    const path = '/' + row.sport.gameSlug;
+    const entry = routeSaveEntry(path)!;
+    const restored = encoded({ ...opening, c: { ...opening.c!, name: 'Restored athlete' } });
+    const backup = key + BROKEN_SAVE_MARK + '2026-12-01T10-00-00';
+    nativeSet.call(localStorage, backup, restored);
+    expect(stageRestore(entry, backup, localStorage)).toEqual({ ok: true });
+    const restoring = runSaveKeeper();
+    expect(lock.request).toHaveBeenCalledTimes(2);
+    expect(load).toHaveBeenCalledTimes(1);
+
+    await lock.release();
+    expect(nativeGet.call(localStorage, key)).toBe(encoded(opening));
+    expect(simulate).not.toHaveBeenCalled();
+    await lock.release();
+    await restoring;
+    expect(takeOutcome(path)).toMatchObject({ ok: true, kept: true, path });
+    expect(nativeGet.call(localStorage, key)).toBe(restored);
+  });
 
   it.each(['play', 'reset'])('rejects a queued %s against the career Keeper put back', async action => {
     const key = row.sport.saveKey;
@@ -371,16 +404,18 @@ describe.each(SPORTS)('$label save recovery on the actual board', row => {
     expect(view.getByRole('alertdialog', { name: /changed in another tab/i })).toBeTruthy();
   });
 
-  it('keeps a verified newer career on an ordinary stale season press without drawing a season', () => {
+  it('keeps a verified newer career on an ordinary stale season press without drawing a season', async () => {
     const original = fixture(row);
     seed(row, original);
     const a = mount(row);
     const b = mount(row);
     const play = { name: /^Play the \d+ season$/ };
     fireEvent.click(within(b.container).getByRole('button', play));
+    await waitFor(() => expect(nativeGet.call(localStorage, row.sport.saveKey)).not.toBe(encoded(original)));
     const before = observe();
     expect(before.values[row.sport.saveKey]).not.toBe(encoded(original));
     fireEvent.click(within(a.container).getByRole('button', play));
+    await waitFor(() => expect(a.container.querySelector('button[aria-busy="true"]')).toBeNull());
     check(row.label + ': ordinary stale season keeps saved bytes and draws', observe(), before);
     expect(spies.activity).toHaveBeenCalledTimes(1);
   });

@@ -16,6 +16,8 @@ Club Manager models the 2027 Oceania qualification from the published eight-club
 
 The same Club Manager edition awards the African place to its simulated 2026/27 CAF Champions League winner. It settles four groups before drawing the quarter-finals, tracks both knockout legs and applies the competition's aggregate, away goals and penalty order. The saved scores can use published date windows where match days are pending. [African qualification](audits/CLUB-MANAGER-CAF-2027-2026-12-12.md)
 
+Club Manager plays the first two 2027 Intercontinental ties from its simulated continental winners. The first uses the African champion's home advantage against Oceania. The Asian champion then hosts the survivor. September 18 and October 9 are modeled Saturdays outside the published men's international window. The club simulates both ties without changing the domestic match calendar. [2027 Intercontinental format and evidence](audits/CLUB-MANAGER-INTERCONTINENTAL-2027-STAGE-A-2026-12-12.md)
+
 Soccer Career calculates played league minutes from committed entries and exits in each match. Play-off minutes belong to their own competition stage. The shared definition also counts distinct completed basketball games within a round. [Participation rules](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md)
 
 ## North American and college reference modes

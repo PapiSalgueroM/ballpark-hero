@@ -455,6 +455,7 @@ export interface UsCareerSport<C extends UsCareerCore = any, L extends UsCareerS
    *  watches a season. Optional: a binding without it shows no button, which is the NHL today (baseball
    *  was bound in Round 1212). */
   loadSeasonCentre?: () => Promise<UsSeasonSource>;
+  loadSeasonRecorder?: (career: C) => Promise<(career: C, line: L) => void> | null;
   /** Round 1048: why the coming season has no game by game view (its real length is not the one this
    *  career plays), or null. Tiny and eager, from src/data/usSeasonLengths.ts. Absent: never held.
    *  Round 1212: handed who is asking as well (his position and his club of that season), for a position

@@ -734,13 +734,15 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   }, [sport, saveValue, setMarketTalk]);
 
   // Keep read, simulation and write together for actions that inspect the active career.
-  const withCareerAction = (action: () => void) => {
-    if (saveLockHeld.current || !hasCareerSaveLock()) return action();
+  const withCareerAction = (action: () => void, prepared?: Promise<(() => void) | null>) => {
+    const commit = (write: () => void) => {
+      if (viewedCareerBytes === savedBytes.current) finishInsideSaveLock(write);
+    };
+    const run = () => prepared ? prepared.then(write => { if (write) commit(write); }) : commit(action);
+    if (saveLockHeld.current || !hasCareerSaveLock()) return prepared ? run() : action();
     if (actionClaim.current) return actionClaim.current;
     const stopWaiting = holdPendingSave(() => false);
-    const claim = withCareerSaveLock(saveLock, () => {
-      if (viewedCareerBytes === savedBytes.current) finishInsideSaveLock(action);
-    }).catch(() => {
+    const claim = withCareerSaveLock(saveLock, run).catch(() => {
       toast.error('Could not reserve this career save. Check browser storage and try again.');
     }).finally(() => {
       if (actionClaim.current === claim) actionClaim.current = null;
@@ -862,6 +864,41 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
      keep. Null after a press that played no season (a talk, the market, a
      banned year). */
   const playedRef = useRef<CareerState | null>(null);
+  type RecordSeason = (career: CareerState, line: SeasonLine) => void;
+  const replayClaim = useRef<Promise<void> | null>(null);
+  const replayMounted = useRef(false);
+  const replayContext = useRef({ career, phase, practiceOpen, tradeSaveMoved });
+  replayContext.current = { career, phase, practiceOpen, tradeSaveMoved };
+  const [preparingReplay, setPreparingReplay] = useState(false);
+  useEffect(() => {
+    replayMounted.current = true;
+    return () => { replayMounted.current = false; };
+  }, []);
+
+  const withSeasonRecorder = (play: (record?: RecordSeason) => void) => {
+    if (replayClaim.current) return replayClaim.current;
+    if (actionClaim.current) return actionClaim.current;
+    const ready = career && sport.loadSeasonRecorder?.(career);
+    if (!ready) return withCareerAction(play);
+    setPreparingReplay(true);
+    const expected = savedBytes.current;
+    const prepared = ready.then(recorder => () => {
+      const current = replayContext.current;
+      if (replayMounted.current && current.career === career && current.phase === phase
+        && current.practiceOpen === practiceOpen && current.tradeSaveMoved === tradeSaveMoved && savedBytes.current === expected) {
+        play(recorder);
+      }
+    }, () => {
+      if (replayMounted.current) toast.error('The season replay could not load. Try playing again.');
+      return null;
+    });
+    const claim = Promise.resolve(withCareerAction(play, prepared)).finally(() => {
+      if (replayClaim.current === claim) replayClaim.current = null;
+      if (replayMounted.current) setPreparingReplay(false);
+    });
+    replayClaim.current = claim;
+    return claim;
+  };
 
   const teamPlanSaveChanged = (requesting: boolean) => {
     const trade = sport.tradeRequest;
@@ -910,7 +947,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     return requesting || Boolean(currentBullpen || currentTandem || currentPassingDown || currentQbRun || currentBatting || currentRest);
   };
 
-  const playSeason = () => {
+  const playSeason = (record?: RecordSeason) => {
     playedRef.current = null;
     if (pendingCampSave.current || (career && teamQuality != null && rotation?.held(career)
       && !rotation.view(career, teamQuality)?.roleAfter)) return;
@@ -987,6 +1024,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     const campNote = rotation?.held(c) ? rotation.annual(c, teamQuality, Math.random) : sport.campBattle(c, teamQuality, Math.random);
     const programmePreparation = prepareUsCareerProgramme(c, sport.slug);
     const { line, notes } = sport.simSeason(c, teamQuality, Math.random, inSeasonRating, programmePreparation);
+    record?.(c, line);
     playedRef.current = c;
     restoreUsCareerProgramme(c, programmePreparation);
     const progressNotes = sport.progress(c, Math.random, line.seasonRating);
@@ -1238,7 +1276,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     persist(career, 'extension', teamQuality);
   };
 
-  const declineExt = () => withCareerAction(() => {
+  const declineExt = () => withSeasonRecorder(record => {
     if (talkMovedElsewhere()) return;
     const held = marketRef.current;
     if (!career || held?.kind !== 'extension' || held.declined || (held.wheel && !held.wheel.seen)) return;
@@ -1246,7 +1284,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     setMarketTalk(declineMarketExtension(held));
     setPhase('season');
     persist(career, 'season', teamQuality);
-    playSeason();
+    playSeason(record);
   });
 
   const signFa = (idx: number) => {
@@ -1556,9 +1594,9 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     return withCampRevision(() => campBytes === savedBytes.current && !pendingSave.current && !careerSaveMoved(true), action);
   };
   const playFromHub = () => {
-    if (!campReady || typeof indexedDB === 'undefined') return withCareerAction(playSeason);
+    if (!campReady || typeof indexedDB === 'undefined') return withSeasonRecorder(playSeason);
     return readCampRevision().then(revision => {
-      if (revision === null) return withCareerAction(playSeason);
+      if (revision === null) return withSeasonRecorder(playSeason);
       return withCampSave(playSeason);
     });
   };
@@ -2261,12 +2299,13 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
           <button
             ref={careerEntryButton}
             onClick={playFromHub}
-            disabled={tradeSaveMoved}
+            disabled={tradeSaveMoved || preparingReplay}
+            aria-busy={preparingReplay || undefined}
             className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-8 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90"
           >
             <Dumbbell className="h-4 w-4" /> Play the {career.year} season
           </button>
-          <UsSeasonCentreEntry sport={sport} career={career} busy={practiceOpen || tradeSaveMoved} onPlay={playFromHub} played={() => playedRef.current} />
+          <UsSeasonCentreEntry sport={sport} career={career} busy={practiceOpen || tradeSaveMoved || preparingReplay} onPlay={playFromHub} played={() => playedRef.current} />
           {campReady && <button type="button" data-rotation-camp-open="" disabled={!!saveFailure || tradeSaveMoved}
             className="mt-2 min-h-11 w-full rounded-xl border border-border px-3 text-sm font-bold hover:border-primary" onClick={openCamp}>
             Play rotation camp

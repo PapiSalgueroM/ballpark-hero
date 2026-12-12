@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import UsCareerBoard from '@/components/us-career/UsCareerBoard';
@@ -140,7 +140,7 @@ describe('NFL designed quarterback runs', () => {
     expect(sport.reviewStats(line, 'QB').regular).toContainEqual({ label: 'Quarterback plan', value: 'Designed runs' });
   });
 
-  it('protects the pending and completed decision across two tabs', () => {
+  it('protects the pending and completed decision across two tabs', async () => {
     const c = fixture();
     install(c);
     const first = mount(), stale = mount();
@@ -148,13 +148,15 @@ describe('NFL designed quarterback runs', () => {
     fireEvent.change(option(first), { target: { value: 'runs' } });
     const booked = localStorage.getItem(sport.saveKey);
     fireEvent.click(play(stale));
-    expect(option(stale)).toHaveValue('runs');
+    await waitFor(() => expect(option(stale)).toHaveValue('runs'));
     expect(localStorage.getItem(sport.saveKey)).toBe(booked);
     vi.spyOn(Math, 'random').mockReturnValue(.8);
     fireEvent.click(play(first));
+    await waitFor(() => expect(read().seasons).toHaveLength(c.seasons.length + 1));
     const finished = localStorage.getItem(sport.saveKey);
     expect(read().seasons.at(-1)).toMatchObject({ year: c.year, qbRunPackage: { healthCost: 4 } });
     fireEvent.click(play(stale));
+    expect(await within(stale.container).findByText(/Your career changed in another tab/)).toBeVisible();
     expect(play(stale)).toBeDisabled();
     expect(localStorage.getItem(sport.saveKey)).toBe(finished);
   });

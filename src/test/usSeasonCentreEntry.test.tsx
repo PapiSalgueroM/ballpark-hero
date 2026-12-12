@@ -65,13 +65,18 @@ vi.mock('@/components/us-career/season/UsSeasonCentreEntry', async importOrigina
   const Wrapped = (props: P) => {
     const centre = useContext(host.UsSeasonCentreOpen);
     /* the load first control: the OLD order, the season played before the viewer is asked for */
-    const first = ctl.playFirst && centre ? { ...centre, ready: (from?: HTMLElement | null) => { props.onPlay(); return centre.ready(from); } } : centre;
+    const first = ctl.playFirst && centre ? { ...centre, ready: async (from?: HTMLElement | null) => { await props.onPlay(); return centre.ready(from); } } : centre;
     /* every season the host is asked to show is written down: its year and how many seasons its career holds */
     const api = first ? { ...first, open: (r: UsSeasonCentreRequest) => { ctl.opens.push({ year: r.row.year, seasons: r.career.seasons.length }); first.open(r); } } : first;
     return (
       <host.UsSeasonCentreOpen.Provider value={api}>
         {/* the hand over control: the board before Release AN, which gave the entry nothing but its Play */}
-        <Entry {...props} played={ctl.noHandOver ? undefined : props.played} onPlay={() => { props.onPlay(); if (ctl.extraDraw) Math.random(); }} />
+        <Entry {...props} played={ctl.noHandOver ? undefined : props.played} onPlay={() => {
+          const playing = props.onPlay();
+          if (!ctl.extraDraw) return playing;
+          if (playing) return playing.then(() => { Math.random(); });
+          Math.random();
+        }} />
       </host.UsSeasonCentreOpen.Provider>
     );
   };

@@ -4,6 +4,7 @@
  * (scripts/lib/hostLikeServer.mjs on dist), with a save made by the real
  * binding and a seeded Math.random. Every request to supabase.co is aborted
  * and counted: nothing here may reach the live database.
+ * US_NFL_REPLAY_ONLY=1 runs the focused NFL saved-receipt proof at both widths.
  *
  * At 390 by 844 and at 1280 by 800, for every bound sport:
  *  lazy       the chunk that carries the viewer (the one holding
@@ -137,6 +138,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
+import lz from 'lz-string';
 import pw from './lib/playwrightLoader.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -144,7 +146,9 @@ const DIST = path.join(ROOT, process.env.DIST ?? 'dist');
 const PORT = Number(process.env.PORT ?? 4397);
 const BASE = `http://localhost:${PORT}`;
 const CONTROL = process.env.US_SEASON_PLAY_CONTROL ?? '';
-const ASKED = (process.env.SPORTS ?? 'nba,nfl,mlb').split(',').map(s => s.trim());
+const NFL_REPLAY_ONLY = process.env.US_NFL_REPLAY_ONLY === '1';
+const ASKED = NFL_REPLAY_ONLY ? ['nfl'] : (process.env.SPORTS ?? 'nba,nfl,mlb').split(',').map(s => s.trim());
+if (NFL_REPLAY_ONLY && CONTROL) throw new Error('Run the NFL replay proof independently of the viewer controls.');
 /* `feed`: how a line of the feed is read back into points (the reader lives in the page, below).
    `minLines` and `minScores`: the least a finished game shows (a basketball game has eight quarter
    lines; a football game has at least one scoring drive, so one line and two scores, 0-0 and the
@@ -362,6 +366,7 @@ async function open(slug, save, { width, height, reduced = false, seed = 1048 },
   }, [save.key, save.value, seed, STATIC_EXTRA, staleSpent, CONTROL === 'raw']);
   /* the feed reader, put on the page as a script of the harness's own (never evaluated from a string in the page) */
   await ctx.addInitScript(`window.__usReadFeed = ${READ_FEED};`);
+  if (NFL_REPLAY_ONLY) await ctx.route('**/*', r => new URL(r.request().url()).origin === BASE ? r.continue() : r.abort());
   await ctx.route('**://*.supabase.co/**', r => { aborted += 1; return r.abort(); });
   await ctx.route('**/assets/*.js', async r => {
     const name = r.request().url().split('/').pop().split('?')[0];
@@ -939,8 +944,132 @@ async function walk(slug, vp) {
   }
 }
 
+function nflReceipt(raw) {
+  const row = JSON.parse(raw).c.seasons.at(-1);
+  if (row?.nflReplay?.version !== 1) throw new Error('The accepted NFL season has no version 1 replay.');
+  const receipt = JSON.parse(lz.decompressFromUTF16(row.nflReplay.data));
+  if (receipt.season.games.length !== 17 || receipt.season.rounds.length !== 17 || !receipt.season.rounds.every(round => round.length === 1)) {
+    throw new Error('The NFL replay must contain only the club’s 17 games.');
+  }
+  return receipt;
+}
+
+async function nflGameLog(page, width) {
+  await page.getByRole('button', { name: /Straight to the season review/ }).click();
+  await need(page, '[data-review]', 'the replay season review');
+  if (width < 768) await page.locator('[data-game-log-open]').click();
+  return page.locator('[data-record-panel]:visible [data-log-row]').evaluateAll(rows => rows.map(row => {
+    const [number, venue, opponent, result] = [...row.children].map(cell => cell.textContent.trim());
+    return [number, venue, opponent, result.split(' ').at(-1)];
+  }));
+}
+
+function nflExpectedLog(receipt) {
+  return [...receipt.season.games].reverse().map(game => [
+    `G${game.md}`, game.home ? 'H' : 'A', receipt.ctx.order[game.opp] ?? receipt.season.labels[game.opp].name, `${game.us}-${game.them}`,
+  ]);
+}
+
+async function returnToNflHub(page) {
+  for (let action = 0; action < 12; action++) {
+    if (await page.locator('[data-watch-last]').isVisible()) return;
+    const button = page.locator([
+      '[data-season-reveal] button:visible', '[data-career-decision-option="0"]:visible',
+      '[data-decision-continue]:visible', '[data-rivalry-event] button:visible',
+      '[data-rivalry-option="0"]:visible', '[data-rivalry-outcome] button:visible',
+    ].join(', ')).first();
+    await button.click({ timeout: 5000 });
+  }
+  throw new Error('The browser did not return to the NFL career hub after the summer.');
+}
+
+async function reopenNflReplay(page) {
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('[data-watch-last]').click();
+  await need(page, '[data-kickoff] [data-frame-line]', 'the reopened NFL replay');
+  return page.locator('[data-kickoff] [data-frame-line]').innerText();
+}
+
+async function nflReceiptWalk(vp) {
+  const tag = `NFL ${vp.width}x${vp.height}`;
+  const save = makeSave('nfl', 0);
+  const fast = await open('nfl', save, { ...vp, reduced: true });
+  let playBytes;
+  try {
+    const eager = fast.js.filter(file => file === VIEWER || textOf(file).includes(DEFS.nfl.words));
+    check('nfl receipt', eager.length === 0, `${tag}: the viewer and NFL replay model are lazy before Fast`);
+    await fast.page.getByRole('button', { name: /^Play the \d+ season$/ }).click();
+    await need(fast.page, '[data-season-reveal]', 'the Fast season result');
+    if (!await waitFor(async () => (await seasonsOn(fast.page, save.key)) === 1)) throw new Error('Fast play did not commit one season.');
+    playBytes = await savedString(fast.page, save.key);
+    nflReceipt(playBytes);
+    check('nfl receipt', fast.errors.length === 0, `${tag}: Fast saved one complete NFL replay without a page error`);
+  } finally {
+    await fast.ctx.close();
+  }
+
+  const watch = await open('nfl', save, { ...vp, reduced: true });
+  const page = watch.page;
+  try {
+    await page.locator('[data-week-by-week]').click();
+    await need(page, '[data-kickoff] [data-frame-line]', 'the Week-by-week NFL replay');
+    if (!await waitFor(async () => (await seasonsOn(page, save.key)) === 1)) throw new Error('Week by week did not commit one season.');
+    const watchBytes = await savedString(page, save.key);
+    const receipt = nflReceipt(watchBytes);
+    const expected = nflExpectedLog(receipt);
+    check('nfl receipt', watchBytes === playBytes, `${tag}: Fast and Week by week accepted identical full save bytes`);
+    check('nfl receipt', (await page.locator('[data-frame-line]').innerText()).includes('saved simulated fixtures and results'), `${tag}: Week by week identifies the saved replay`);
+    check('nfl receipt', JSON.stringify(await nflGameLog(page, vp.width)) === JSON.stringify(expected), `${tag}: all 17 rendered club opponents, venues and scores match the stored receipt`);
+    check('nfl receipt', (await savedString(page, save.key)) === watchBytes, `${tag}: the Week-by-week preview leaves the accepted bytes exact`);
+
+    await page.locator('[data-centre-exit]').click();
+    await returnToNflHub(page);
+    if (!await waitFor(async () => JSON.parse(await savedString(page, save.key)).phase === 'season')) {
+      throw new Error('The offseason did not save the normal career hub.');
+    }
+    const settled = await savedString(page, save.key);
+    check('nfl receipt', JSON.stringify(nflReceipt(settled)) === JSON.stringify(receipt), `${tag}: the offseason keeps the same receipt`);
+    const reopened = await reopenNflReplay(page);
+    check('nfl receipt', reopened.includes('saved simulated fixtures and results')
+      && JSON.stringify(await nflGameLog(page, vp.width)) === JSON.stringify(expected)
+      && (await savedString(page, save.key)) === settled, `${tag}: Watch again after reload matches all 17 games and keeps exact bytes`);
+    await page.locator('[data-centre-exit]').click();
+
+    const changed = nflReceipt(settled);
+    const first = changed.season.games[0];
+    const originalScore = first.them;
+    first.them += 3;
+    first.events.push({ kind: 'fg', min: 60, side: 'them', pts: 3 });
+    changed.season.rounds[0][0][first.home ? 3 : 2] = first.them;
+    const edited = JSON.parse(settled);
+    edited.c.seasons.at(-1).nflReplay.data = lz.compressToUTF16(JSON.stringify(changed));
+    const editedBytes = JSON.stringify(edited);
+    await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [save.key, editedBytes]);
+    await reopenNflReplay(page);
+    const editedLog = await nflGameLog(page, vp.width);
+    check('nfl receipt', editedBytes !== settled && first.them === originalScore + 3
+      && JSON.stringify(editedLog) === JSON.stringify(nflExpectedLog(changed)) && (await savedString(page, save.key)) === editedBytes,
+    `${tag}: changing one receipt score and its drive changes only that replay result (${originalScore} to ${first.them})`);
+    await page.locator('[data-centre-exit]').click();
+
+    const legacy = JSON.parse(settled);
+    delete legacy.c.seasons.at(-1).nflReplay;
+    const legacyBytes = JSON.stringify(legacy);
+    await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [save.key, legacyBytes]);
+    const legacyFrame = await reopenNflReplay(page);
+    check('nfl receipt', legacyFrame.includes("this career's own draw") && (await savedString(page, save.key)) === legacyBytes,
+      `${tag}: an older row opens with reconstructed fixtures and no save write`);
+    check('errors', watch.errors.length === 0, `${tag}: no page error while reading the NFL replay${watch.errors.length ? `: ${watch.errors.join(' | ')}` : ''}`);
+  } finally {
+    await watch.ctx.close();
+  }
+}
+
 try {
-  for (const slug of SPORTS) for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) await walk(slug, vp);
+  for (const slug of SPORTS) for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+    if (NFL_REPLAY_ONLY) await nflReceiptWalk(vp);
+    else await walk(slug, vp);
+  }
 } catch (e) {
   check('errors', false, `the walk threw: ${String(e).split('\n')[0].slice(0, 900)}`);
 }

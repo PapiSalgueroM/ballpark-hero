@@ -210,6 +210,7 @@ export const POS_CLIFF_AGE: Record<CareerPos, number> = {
 };
 
 export interface SeasonLine {
+  nflReplay?: { version: 1; data: string };
   seasonRating?: UsSeasonRating;
   year: number;
   team: string;

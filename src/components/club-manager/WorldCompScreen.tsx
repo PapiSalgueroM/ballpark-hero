@@ -13,6 +13,7 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { ClubWorldCupCard } from '@/components/club-manager/ClubWorldCupCard';
 import { UclSquadDesk } from './UclSquadDesk';
 import { IntercontinentalCupCard } from '@/components/club-manager/IntercontinentalCupCard';
+import { Intercontinental2027StageACard } from '@/components/club-manager/Intercontinental2027StageACard';
 import { AfcQualifierCard } from './AfcQualifierCard';
 import { CafQualifierCard } from './CafQualifierCard';
 import type { Ofc2027Record } from '@/lib/clubManagerOfc2027';
@@ -877,6 +878,8 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
               : 'The other five qualifying places are pending.'}
           </p>
         </section>}
+        {annual?.stageA2027 && <Intercontinental2027StageACard stage={annual.stageA2027}
+          uefa={annual.uefaQualifiers.find(row => row.year === 2027)?.club} />}
         {annual?.ofc2027 && <OfcQualifierCard record={annual.ofc2027} />}
         {annual?.caf2027 && <CafQualifierCard record={annual.caf2027} />}
         {annual?.afc2027 && <AfcQualifierCard record={annual.afc2027} />}
