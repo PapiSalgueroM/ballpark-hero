@@ -174,11 +174,38 @@ describe('Soccer Career competition navigation keeps the actual league view', ()
     const before = JSON.stringify(career);
     const view = render(<SeasonCompetitionPanel career={career} row={row} competition={competition!} navigation={null}
       exitLabel="Back" onClose={() => {}} />);
-    fireEvent.click(view.container.querySelector('[data-centre-cup-open="0"]')!);
+    const tile = view.container.querySelector('[data-centre-cup-open="0"]')!;
+    expect(tile.querySelector('time')).toHaveAttribute('datetime', '2025-06-16');
+    expect(tile).toHaveTextContent('Mercedes-Benz Stadium');
+    fireEvent.click(tile);
+    const report = view.container.querySelector('[data-centre-cup-game="0"]')!;
+    expect(report.querySelector('time')).toHaveAttribute('datetime', '2025-06-16');
+    expect(report).toHaveTextContent('Mercedes-Benz Stadium');
     const expected = withPath ? 'Season OVR 81 · League closing estimate' : 'Season OVR unavailable for this fixture.';
     expect(view.container.querySelector('[data-match-development-overall]')).toHaveTextContent(expected);
     fireEvent.click(screen.getByRole('button', { name: /Next game/ }));
     expect(view.container.querySelector('[data-centre-cup-game="1"] [data-match-development-overall]')).toHaveTextContent(expected);
+    expect(JSON.stringify(career)).toBe(before);
+  });
+
+  it('retains saved Club World Cup scores when an older campaign has no schedule receipts', () => {
+    const recent = clubWorldCup2025Campaign('Chelsea', 'postseason development fixture', () => 3, null, 0)!;
+    const clubWorldCup = { ...recent, matches: recent.matches.map(({ schedule, ...match }) => match) };
+    const row: SeasonRecord = { ...cupSeason, year: 2024, club: 'Chelsea', clubWorldCup };
+    const career = centreCareer(row, { lastUCLResult: null });
+    const competition = savedSeasonCompetitions(career, row).find(cup => cup.id === 'club-world-cup')!;
+    const before = JSON.stringify(career);
+    const view = render(<SeasonCompetitionPanel career={career} row={row} competition={competition} navigation={null}
+      exitLabel="Back" onClose={() => {}} />);
+    const tile = view.container.querySelector('[data-centre-cup-open="0"]')!;
+    expect(tile.querySelector('time')).toBeNull();
+    expect(tile).toHaveTextContent(competition.matches[0].opponent!);
+    fireEvent.click(tile);
+    const report = view.container.querySelector('[data-centre-cup-game="0"]')!;
+    expect(report.querySelector('time')).toBeNull();
+    expect(report.querySelector('[data-centre-cup-score]')).toHaveTextContent(
+      `${competition.matches[0].goalsFor}-${competition.matches[0].goalsAgainst}`,
+    );
     expect(JSON.stringify(career)).toBe(before);
   });
 

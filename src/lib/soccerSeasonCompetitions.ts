@@ -4,6 +4,7 @@ import { readCupFirstRotation } from './soccerCareerCupRotation';
 import { isFirstStageResult } from './soccerCareerContinental';
 import { readCommunityShield, communityShieldPlayerSide, readGermanSupercup, germanSupercupPlayerSide } from './soccerCareerExtraCups';
 import { readClubWorldCup } from './soccerClubWorldCup';
+import { readClubWorldCup2025Schedule, type ClubWorldCup2025Schedule } from '../data/clubWorldCup2025Schedule';
 
 export interface SavedCompetitionMatch {
   round: string;
@@ -15,6 +16,7 @@ export interface SavedCompetitionMatch {
   playerGoals?: number;
   result?: string;
   note?: string;
+  schedule?: ClubWorldCup2025Schedule;
 }
 
 export interface SavedSeasonCompetition {
@@ -143,13 +145,14 @@ export function savedSeasonCompetitions(career: Pick<CareerState, 'lastUCLResult
   if (worldCup) {
     const matches = worldCup.matches.map(match => {
       const home = match.home === worldCup.club;
+      const schedule = readClubWorldCup2025Schedule(match.schedule);
       const homeScore = match.homeGoals + (match.extraTime?.homeGoals ?? 0);
       const awayScore = match.awayGoals + (match.extraTime?.awayGoals ?? 0);
       const note = [match.extraTime ? 'After extra time.' : '', match.penalties ? `${match.penalties} won on penalties.` : '',
         match.player ? `You played. ${match.player.assists} assists and ${match.player.rating.toFixed(1)} rating.` : 'You did not play.'].filter(Boolean).join(' ');
       return { opponent: home ? match.away : match.home, round: match.stage === 'Group' ? `Group ${worldCup.group}` : match.stage,
         goalsFor: home ? homeScore : awayScore, goalsAgainst: home ? awayScore : homeScore, neutral: true,
-        ...(match.player ? { playerGoals: match.player.goals } : {}), note };
+        ...(match.player ? { playerGoals: match.player.goals } : {}), ...(schedule ? { schedule } : {}), note };
     });
     competitions.push({ id: 'club-world-cup', name: '2025 Club World Cup', result: worldCup.result, matches,
       note: `Simulated champion: ${worldCup.champion}. Your campaign: ${worldCup.apps} apps, ${worldCup.goals} goals and ${worldCup.assists} assists.`,

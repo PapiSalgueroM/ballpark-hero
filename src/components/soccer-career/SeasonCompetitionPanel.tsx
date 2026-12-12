@@ -10,6 +10,7 @@ import { DevelopmentOverallLine } from '@/components/season-centre/DevelopmentOv
 import { useBodyLock } from '@/components/season-centre/useBodyLock';
 import { squadNow } from '@/lib/soccerClubSquad';
 import { SquadTile } from './SquadTile';
+import { ClubWorldCupScheduleLine } from '@/components/game/ClubWorldCupScheduleLine';
 
 export type CentreScreen = 'league' | SavedSeasonCompetition['id'] | 'squad';
 export function CompetitionNavigation({ league, competitions, screen, onSelect }: {
@@ -122,6 +123,7 @@ export default function SeasonCompetitionPanel({ career, row, competition, calen
             <p className="text-sm font-semibold">{row.club} vs {match.opponent ?? 'Opponent not recorded'}</p>
             <p className="my-2 text-3xl font-black tabular-nums" data-centre-cup-score>{match.goalsFor === null || match.goalsAgainst === null ? 'Score not recorded' : `${match.goalsFor}-${match.goalsAgainst}`}</p>
             {match.neutral ? <p className="text-xs text-muted-foreground">Neutral ground</p> : match.home !== undefined ? <p className="text-xs text-muted-foreground">{match.home ? 'Home' : 'Away'}</p> : competition?.id === 'german-supercup' && <p className="text-xs text-muted-foreground">Venue not recorded</p>}
+            <ClubWorldCupScheduleLine schedule={match.schedule} />
             {match.result && <p className="text-xs font-semibold">{match.result}</p>}
             {match.note && <p className="mt-1 text-xs text-muted-foreground">{match.note}</p>}
             {match.playerGoals !== undefined && <p className="mt-1 text-xs">You scored {match.playerGoals}</p>}
@@ -158,6 +160,7 @@ export default function SeasonCompetitionPanel({ career, row, competition, calen
               <div className="grid grid-cols-2 gap-2">{round.games.map(({ game, index }) => <button key={index} type="button" onClick={() => openFixture(index)} data-centre-cup-open={index} className="min-h-20 min-w-0 rounded-xl border border-border bg-muted/20 p-3 text-left">
                 <span className="block text-xs font-bold">{game.round}</span>
                 <span className="block break-words text-xs">{game.opponent ?? 'Opponents not recorded'}</span>
+                <ClubWorldCupScheduleLine schedule={game.schedule} />
                 <span className="block text-sm font-black tabular-nums">{game.goalsFor === null || game.goalsAgainst === null ? game.result ?? 'Score not recorded' : `${game.goalsFor}-${game.goalsAgainst}`}</span>
               </button>)}</div>
             </section>)}

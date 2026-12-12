@@ -1,4 +1,6 @@
 import type { CareerState } from '@/lib/clubManager';
+import { readClubWorldCup2025Schedule } from '@/data/clubWorldCup2025Schedule';
+import { ClubWorldCupScheduleLine } from '@/components/game/ClubWorldCupScheduleLine';
 
 export function ClubWorldCupCard({ cup }: { cup: NonNullable<CareerState['clubWorldCup2025']> }) {
   return (
@@ -28,6 +30,7 @@ export function ClubWorldCupCard({ cup }: { cup: NonNullable<CareerState['clubWo
         {cup.matches.map(match => (
           <li key={match.stage + match.home + match.away} className="rounded-md bg-secondary/40 px-2 py-1.5">
             <span className="block text-muted-foreground">{match.stage === 'Group' ? 'Group match' : match.stage}</span>
+            <ClubWorldCupScheduleLine schedule={readClubWorldCup2025Schedule(match.schedule)} />
             <span>{match.home} {match.homeGoals + (match.extraTime?.homeGoals ?? 0)}-{match.awayGoals + (match.extraTime?.awayGoals ?? 0)} {match.away}</span>
             {match.penalties
               ? <span className="block text-muted-foreground">{match.penalties} won on penalties.</span>

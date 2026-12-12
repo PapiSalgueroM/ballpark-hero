@@ -33,6 +33,8 @@ NFL My Career attaches an optional versioned replay receipt to a committed seaso
 
 New classic NFL, NBA, MLB and NHL athlete saves receive a world ID on admission. The completed career, season history and coaching transition retain the same identity. Earlier saves keep their existing shape. [Classic career identity](audits/US-CAREER-WORLD-IDENTITY-2026-12-12.md)
 
+A new 2025 Club World Cup fixture can hold an optional schedule receipt with its numbered slot, local date and venue. NBA Shared Season can attach a versioned training event to its current ledger and carry it into a completed season. Both are accepted with the action that produced them. Earlier records remain readable without the added fields. [Cup schedule](audits/SOCCER-2025-CLUB-WORLD-CUP-SCHEDULE-2026-12-12.md) and [Training ledger](audits/NBA-SHARED-TRAINING-HISTORY-2026-12-12.md)
+
 ## Migration and backup approach
 
 1. Capture a representative old save for each affected mode and preserve a byte copy. Fixtures use synthetic test saves or approved scrubbed payloads.

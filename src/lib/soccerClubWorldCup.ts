@@ -2,6 +2,7 @@ import { keyedRng } from './keyedRng';
 import { shuffled } from './keyedShuffle';
 import { playerMatchStats, poissonGoals, type PlayerForm } from './soccerInternational';
 import { clubKeyOf } from '../data/clubRivalries';
+import { CLUB_WORLD_CUP_2025_SCHEDULE, type ClubWorldCup2025Schedule } from '../data/clubWorldCup2025Schedule';
 
 // The final draw includes LAFC after the qualification playoff. Auckland City and Auckland FC are separate clubs.
 // https://www.fifa.com/en/tournaments/mens/club-world-cup/usa-2025/articles/teams-dates-venue-groups-draw-matches-tickets
@@ -39,7 +40,7 @@ const CLUB_WORLD_CUP_2025_GROUP_FIXTURES: readonly (readonly [Group, GroupSlot, 
 type Stage = 'Group' | 'Round of 16' | 'Quarterfinal' | 'Semifinal' | 'Final';
 type Score = { homeGoals: number; awayGoals: number };
 type GroupRow = { club: string; played: number; points: number; gf: number; ga: number };
-type Match = Score & { home: string; away: string; stage: Stage; group?: Group; extraTime?: Score; penalties?: string; winner?: string };
+type Match = Score & { home: string; away: string; stage: Stage; group?: Group; extraTime?: Score; penalties?: string; winner?: string; schedule?: ClubWorldCup2025Schedule };
 type DecidedMatch = Match & { winner: string };
 type PlayerMatch = ReturnType<typeof playerMatchStats> & { cleanSheet: boolean };
 type SeasonStats = { apps: number; goals: number; assists: number; cleanSheets: number; rating: number };
@@ -153,7 +154,11 @@ export function simulateClubWorldCup2025(seed: string, tierOf: (club: string) =>
   const quarterfinals = winners([[4, 5], [0, 1], [2, 3], [6, 7]], round16, 'Quarterfinal');
   const semifinals = winners([[0, 1], [2, 3]], quarterfinals, 'Semifinal');
   const [final] = winners([[0, 1]], semifinals, 'Final');
-  return { tables, matches, champion: final.winner };
+  const scheduled = matches.map((match, index) => {
+    const [date, venue] = CLUB_WORLD_CUP_2025_SCHEDULE[index];
+    return { ...match, schedule: { matchNumber: index + 1, date, venue } };
+  });
+  return { tables, matches: scheduled, champion: final.winner };
 }
 
 export function clubWorldCup2025TeamCampaign(club: string, seed: string, tierOf: (club: string) => number): Omit<ClubWorldCupCampaign, 'apps' | 'goals' | 'assists' | 'cleanSheets' | 'annualRating'> | undefined {

@@ -24,7 +24,14 @@ describe('Soccer Career 2025 Club World Cup', () => {
       [tables.H[0].club, tables.G[1].club], [tables.F[0].club, tables.E[1].club],
     ]);
     expect(matches).toHaveLength(63);
-    expect(matches.at(-1)).toMatchObject({ stage: 'Final', winner: champion });
+    expect(matches.map(match => match.schedule.matchNumber)).toEqual(Array.from({ length: 63 }, (_, index) => index + 1));
+    expect(new Set(matches.map(match => match.schedule.venue)).size).toBe(12);
+    expect(matches[10].schedule).toEqual({ matchNumber: 11, date: '2025-06-17', venue: 'Inter&Co Stadium' });
+    expect(matches[38].schedule).toEqual({ matchNumber: 39, date: '2025-06-24', venue: 'Camping World Stadium' });
+    expect(matches[48].schedule).toEqual({ matchNumber: 49, date: '2025-06-28', venue: 'Lincoln Financial Field' });
+    expect(matches[59].schedule).toEqual({ matchNumber: 60, date: '2025-07-05', venue: 'MetLife Stadium' });
+    expect(matches.at(-1)).toMatchObject({ stage: 'Final', winner: champion,
+      schedule: { matchNumber: 63, date: '2025-07-13', venue: 'MetLife Stadium' } });
     for (const table of Object.values(tables)) expect(table.map(row => row.played)).toEqual([3, 3, 3, 3]);
     for (const match of matches.filter(match => match.stage !== 'Group')) {
       expect([match.home, match.away]).toContain(match.winner);
@@ -65,10 +72,11 @@ describe('Soccer Career 2025 Club World Cup', () => {
       { stage: 'Group', group: 'A', home: 'Palmeiras', away: 'Inter Miami', homeGoals: 1, awayGoals: 2 },
       { stage: 'Group', group: 'A', home: 'Porto', away: 'Inter Miami', homeGoals: 0, awayGoals: 0 },
       { stage: 'Group', group: 'A', home: 'Al Ahly', away: 'Inter Miami', homeGoals: 2, awayGoals: 1 },
-      ...current.matches.filter(match => match.stage !== 'Group'),
+      ...current.matches.filter(match => match.stage !== 'Group').map(({ schedule: _schedule, ...match }) => match),
     ] } satisfies typeof current;
     const loaded = JSON.parse(JSON.stringify({ year: 2024, club: 'Inter Miami', clubWorldCup: archived }));
     expect(readClubWorldCup(loaded)).toEqual(archived);
+    expect(readClubWorldCup(loaded)!.matches.every(match => !('schedule' in match))).toBe(true);
   });
 
   it('keeps the same neutral results independently of player availability and credits goals once', () => {

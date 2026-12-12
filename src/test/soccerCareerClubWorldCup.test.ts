@@ -39,7 +39,8 @@ it('settles the verified 2025 event once with replayable annual totals and a per
   expect(row.leagueApps).toBeLessThanOrEqual(annual.apps);
   const competitions = savedSeasonCompetitions(career, row);
   expect(competitions.find(competition => competition.id === 'club-world-cup')).toMatchObject({
-    group: { label: 'Group D', rows: report.table }, matches: expect.arrayContaining([expect.objectContaining({ round: 'Final', neutral: true })]),
+    group: { label: 'Group D', rows: report.table }, matches: expect.arrayContaining([expect.objectContaining({ round: 'Final', neutral: true,
+      schedule: { matchNumber: 63, date: '2025-07-13', venue: 'MetLife Stadium' } })]),
   });
   expect(isSoccerCareerSave(career)).toBe(true);
   expect(readClubWorldCup(repairCareer(JSON.parse(JSON.stringify(career))).seasons.at(-1)!)).toEqual(report);

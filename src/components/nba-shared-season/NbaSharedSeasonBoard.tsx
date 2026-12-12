@@ -376,6 +376,18 @@ function ArchivedLeagueScores({ results }: { results: ReadonlyMap<string, MatchC
   );
 }
 
+function TrainingHistory({ world }: { world: NbaSharedSeasonRecord }) {
+  if (!world.trainingEvents?.length) return null;
+  return <details className="rounded-xl border border-border px-3">
+    <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary">Training history</summary>
+    <ul className="list-inside list-disc space-y-1 pb-3 text-sm">
+      {world.trainingEvents.map(event => <li key={event.id}>
+        Round {event.timestamp.round} · Overall {event.payload.overallBefore} to {event.payload.overallAfter}
+      </li>)}
+    </ul>
+  </details>;
+}
+
 function SeasonArchive({ world }: { world: NbaSharedSeason }) {
   const [year, setYear] = useState<number>();
   const archived = world.seasonArchive?.find(season => season.league.season === year) ?? world.seasonArchive?.at(-1);
@@ -403,6 +415,7 @@ function SeasonArchive({ world }: { world: NbaSharedSeason }) {
           </ul>
         </details>
       )}
+      <TrainingHistory world={archived} />
       <Schedule key={`schedule-${archived.league.season}`} world={archived} completed={completed} />
       <ArchivedLeagueScores key={`scores-${archived.league.season}`} results={completed} />
       {archived.draft && (
@@ -846,6 +859,7 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
 
           {latest && latestResult && <LatestGame game={latest} result={latestResult} athleteId={world.athleteId} />}
           {world.phase === 'complete' && <SeasonRecap world={world} />}
+          <TrainingHistory world={world} />
           <div className="grid grid-cols-2 gap-2">
             {panels.map(item => (
               <button key={item.id} ref={element => { panelButtons.current[item.id] = element; }}

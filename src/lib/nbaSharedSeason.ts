@@ -12,6 +12,7 @@ import { nbaBoxScore, nbaCloseSeasonStats, type NbaBox } from './nbaSeasonStats'
 import { chooseNbaSharedDraftProspect, type NbaSharedDraftReceipt } from './nbaSharedDraft';
 import type { NbaSharedSigningReceipt } from './nbaSharedSigning';
 import type { NbaSharedRehabReceipt } from './nbaSharedRehab';
+import { nbaSharedTrainingEvent, NBA_SHARED_TRAINING_LIMIT, type NbaSharedTrainingEvent } from './nbaSharedTraining';
 import { indexCompletedMatches, type MatchCompletedEventV1 } from './simulationMatchArchive';
 import { NBA_SHARED_GAME_MINIMUM, NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_ROUNDS } from './simulationCompetitionRules';
 import { createNbaSharedCalendar, nbaSharedLastTradeRound, type NbaSharedCalendarV1, type NbaSharedDateAdvanceV1 } from './nbaSharedCalendar';
@@ -20,7 +21,7 @@ import { NBA_SHARED_DEFAULT_SLOT, nbaSharedSlotKey, type NbaSharedSlot } from '.
 export { previewNbaSharedDraft } from './nbaSharedDraft';
 
 export { NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_ROUNDS } from './simulationCompetitionRules';
-export const NBA_SHARED_TRAINING_LIMIT = 6;
+export { NBA_SHARED_TRAINING_LIMIT } from './nbaSharedTraining';
 
 const rosterPositions: NbaPos[] = ['G', 'F', 'C', 'G', 'F', 'G', 'F', 'C', 'G', 'F', 'C', 'G', 'F', 'C'];
 const TEAM_IDS = [...EAST, ...WEST];
@@ -73,6 +74,7 @@ export interface NbaSharedSeasonRecord {
   postseason: SeriesResult[];
   openingSigning?: NbaSharedSigningReceipt;
   rehabSessions?: NbaSharedRehabReceipt[];
+  trainingEvents?: NbaSharedTrainingEvent[];
   trades?: NbaSharedTradeReceipt[];
   /** Versions before the dated regular season omit this field. */
   calendar?: NbaSharedCalendarV1;
@@ -294,13 +296,14 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
 
 export function startNextNbaSharedSeason(world: NbaSharedSeason, prospectId?: string): NbaSharedSeason {
   if (world.phase !== 'complete' || !world.champion) return world;
-  const { openingSigning, matchEvents, rehabSessions, trades, calendar, dateAdvance: _dateAdvance, ...continuing } = world;
+  const { openingSigning, matchEvents, rehabSessions, trainingEvents, trades, calendar, dateAdvance: _dateAdvance, ...continuing } = world;
   const { league, games, results, postseason, champion, team, athleteId } = continuing;
   const draft = prospectId === undefined ? null : chooseNbaSharedDraftProspect(world, prospectId);
   if (prospectId !== undefined && !draft) return world;
   const archived: NbaSharedSeasonArchive = structuredClone({ league, games, results, postseason, champion, team, athleteId,
     ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}),
-    ...(rehabSessions ? { rehabSessions } : {}), ...(trades ? { trades } : {}), ...(calendar ? { calendar } : {}) });
+    ...(rehabSessions ? { rehabSessions } : {}), ...(trainingEvents ? { trainingEvents } : {}),
+    ...(trades ? { trades } : {}), ...(calendar ? { calendar } : {}) });
   if (draft) archived.draft = draft.receipt;
   const year = league.season + 1;
   const seed = hash32(world.seed, year);
@@ -341,6 +344,7 @@ export function trainNbaSharedAthlete(world: NbaSharedSeason): NbaSharedSeason {
     ...world,
     trainedRound: world.league.round,
     trainingSessions: world.trainingSessions + 1,
+    trainingEvents: [...(world.trainingEvents ?? []), nbaSharedTrainingEvent(world.id, world, world.league.round, athlete.ovr)],
     league: { ...world.league, teams: { ...world.league.teams, [world.team]: { ...team, players } } },
   };
 }

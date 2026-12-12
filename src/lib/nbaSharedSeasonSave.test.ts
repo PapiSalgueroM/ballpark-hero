@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, previewNbaSharedDraft, resolveNbaSharedTrade, startNextNbaSharedSeason, tradeNbaSharedPlayers, type NbaSharedResult, type NbaSharedSeason } from './nbaSharedSeason';
+import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, previewNbaSharedDraft, resolveNbaSharedTrade, startNextNbaSharedSeason, tradeNbaSharedPlayers, trainNbaSharedAthlete, type NbaSharedResult, type NbaSharedSeason } from './nbaSharedSeason';
 import { commitNbaSharedSeason, loadNbaSharedSeason, NbaSharedSeasonConflict } from './nbaSharedSeasonSave';
 import { NBA_ROSTER_MAX, nbaCapRoom, nbaCapUsed, nbaMinContract, nbaSign, nbaTrade } from './nbaFrontOffice';
 import { nbaSharedMinimumAgents, signNbaSharedMinimum } from './nbaSharedSigning';
@@ -494,6 +494,74 @@ it('offers a minimum signing from the linked market only in Front office', async
   expect(athlete.queryByRole('button', { name: 'Sign for one year' })).toBeNull();
   expect(storage.bytes()).toBe(signedBytes);
   athlete.unmount();
+});
+
+it('commits a training event with its rating change and keeps it in the finished season', async () => {
+  const initial = createNbaSharedSeason(options);
+  const storage = storedWorld(initial);
+  const before = storage.bytes();
+  const train = (world: NbaSharedSeason | null) => world && trainNbaSharedAthlete(world);
+
+  storage.refuse(true);
+  await expect(commitNbaSharedSeason(initial, train)).rejects.toThrow('Storage quota exhausted');
+  expect(storage.bytes()).toBe(before);
+  storage.refuse(false);
+  const saved = (await commitNbaSharedSeason(initial, train))!;
+  expect(saved).toMatchObject({ trainingSessions: 1, trainedRound: 1, trainingEvents: [{
+    kind: 'TrainingCompleted', version: 1, worldId: initial.id, timestamp: { season: 2026, round: 1 },
+    references: { club: 'BOS' }, payload: { overallBefore: 81, overallAfter: 82 },
+  }] });
+  expect(storage.put.mock.calls[0][0]).toEqual(saved);
+  const bytes = storage.bytes();
+  await expect(commitNbaSharedSeason(initial, train)).rejects.toBeInstanceOf(NbaSharedSeasonConflict);
+  await expect(commitNbaSharedSeason(saved, train)).resolves.toEqual(saved);
+  await expect(commitNbaSharedSeason(saved, world => ({ ...world!, trainingEvents: undefined })))
+    .rejects.toThrow('The training record must match the accepted athlete session.');
+  expect(storage.bytes()).toBe(bytes);
+
+  const complete = (await commitNbaSharedSeason(saved, world => advanceNbaSharedSeason(advanceNbaSharedSeason(world!, NBA_SHARED_ROUNDS))))!;
+  const next = (await commitNbaSharedSeason(complete, world => startNextNbaSharedSeason(world!)))!;
+  expect(next.trainingEvents).toBeUndefined();
+  expect(next.seasonArchive![0].trainingEvents).toEqual(saved.trainingEvents);
+  expect(next.seasonArchive![0].results).toEqual(complete.results);
+  await expect(loadNbaSharedSeason()).resolves.toEqual(next);
+});
+
+it('shows the committed training event in both roles and keeps earlier training-only saves readable', async () => {
+  const opening = createNbaSharedSeason(options);
+  const storage = storedWorld(opening);
+  const view = await linkedRoutes('/nba-my-career?season=shared');
+  fireEvent.click(await view.findByRole('button', { name: 'Train player' }));
+  fireEvent.click(await view.findByText('Training history'));
+  expect(view.getByText('Round 1 · Overall 81 to 82')).toBeVisible();
+  const committed = storage.bytes();
+  fireEvent.click(view.getByRole('link', { name: 'Front office' }));
+  fireEvent.click(await view.findByText('Training history'));
+  expect(view.getByText('Round 1 · Overall 81 to 82')).toBeVisible();
+  expect(view.queryByRole('button', { name: 'Train player' })).toBeNull();
+  expect(storage.bytes()).toBe(committed);
+  view.unmount();
+
+  const previous = JSON.parse(committed) as NbaSharedSeason;
+  delete previous.trainingEvents;
+  const legacy = storedWorld(previous);
+  const oldBytes = legacy.bytes();
+  await expect(loadNbaSharedSeason()).resolves.toEqual(previous);
+  expect(legacy.bytes()).toBe(oldBytes);
+  expect(legacy.put).not.toHaveBeenCalled();
+});
+
+it('refuses an unsourced same-season athlete rating change without changing the save', async () => {
+  const initial = createNbaSharedSeason(options);
+  const storage = storedWorld(initial);
+  const before = storage.bytes();
+  await expect(commitNbaSharedSeason(initial, world => {
+    const modified = structuredClone(world!);
+    modified.league.teams.BOS.players.find(player => player.id === modified.athleteId)!.ovr += 1;
+    return modified;
+  })).rejects.toThrow('The training record must match the accepted athlete session.');
+  expect(storage.bytes()).toBe(before);
+  expect(storage.put).not.toHaveBeenCalled();
 });
 
 it('lets only the athlete use a preparation slot to shorten an actual injury, with exact refusal and retry', async () => {

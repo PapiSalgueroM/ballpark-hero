@@ -59,21 +59,25 @@ describe('recorded club trophy campaigns', () => {
 
   it('shows the saved player goals per Club World Cup fixture alongside assists and absences', () => {
     const form = { overall: 94, lastRating: 8, lastGoals: 30, position: 'ST', age: 26, isCaptain: false };
-    const clubWorldCup = clubWorldCup2025Campaign('Chelsea', 'trophy fixture 9', () => 3, form, 0.7);
+    const clubWorldCup = clubWorldCup2025Campaign('Chelsea', 'trophy fixture 312', () => 3, form, 0.7);
     expect(clubWorldCup?.result).toBe('Winner');
     const row: SeasonRecord = { ...cupSeason, year: 2024, club: 'Chelsea', clubWorldCup };
     const view = render(<TrophyCabinet career={careerWith([row])} category="club-world-cup" onClose={vi.fn()} />);
     open(view.container, 2024);
 
     const scope = within(view.getByRole('region', { name: 'Saved 2025 Club World Cup campaign' }));
-    expect(scope.getByText(/Your campaign: 5 apps, 4 goals and 1 assists/)).toBeVisible();
+    expect(scope.getByText(/Your campaign: 5 apps, 3 goals and 4 assists/)).toBeVisible();
     const games = scope.getAllByRole('listitem');
     expect(games.map(game => within(game).queryByText(/^Your goals in this game:/)?.textContent)).toEqual([
-      'Your goals in this game: 0', undefined, 'Your goals in this game: 1', undefined,
-      'Your goals in this game: 1', 'Your goals in this game: 1', 'Your goals in this game: 1',
+      undefined, 'Your goals in this game: 2', undefined, 'Your goals in this game: 0',
+      'Your goals in this game: 1', 'Your goals in this game: 0', 'Your goals in this game: 0',
     ]);
-    expect(within(games[1]).getByText('You did not play.')).toBeVisible();
-    expect(within(games[6]).getByText(/1 assists and/)).toBeVisible();
+    expect(within(games[0]).getByText('You did not play.')).toBeVisible();
+    expect(within(games[4]).getByText(/2 assists and/)).toBeVisible();
+    expect(games[0].querySelector('time')).toHaveAttribute('datetime', '2025-06-16');
+    expect(games[0]).toHaveTextContent('Mercedes-Benz Stadium');
+    expect(games[6].querySelector('time')).toHaveAttribute('datetime', '2025-07-13');
+    expect(games[6]).toHaveTextContent('MetLife Stadium');
   });
 
   it('keeps away-goals, aggregate, extra-time goals and penalties separate from the saved match score', () => {
