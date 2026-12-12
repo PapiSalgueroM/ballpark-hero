@@ -21,7 +21,7 @@ Source checked December 11, 2026 against the December 9 GitHub baseline `0800e9d
 
 ## Linked NBA reference
 
-`NbaSharedSeason` has a world ID, revision, seed, one league object, one athlete identity, a results list, saved boxes and minutes for the user's games, and an authoritative champion. Both existing routes opt into it. One IndexedDB transaction checks the expected ID and revision and commits the next accepted world. The store has one active linked season. The separate classic save keys and their histories remain usable. This is evidence for linking roles in Phase 2 and a source for the Phase 1 save contract. [World structure](../src/lib/nbaSharedSeason.ts) · [Transaction boundary](../src/lib/nbaSharedSeasonSave.ts) · [Full-season audit](audits/nba-shared-season-2026-12-04.md)
+`NbaSharedSeason` has a world ID, revision, seed, one league object, one athlete identity, a results list, saved boxes and minutes for the user's games, and an authoritative champion. Both existing routes opt into it. One IndexedDB transaction checks the expected ID and revision and commits the next accepted world. The store keeps one active edition and complete archives of settled editions. Front office can submit an optional draft pick, and both roles read the same saved result. The separate classic save keys and their histories remain usable. [World structure](../src/lib/nbaSharedSeason.ts) · [Transaction boundary](../src/lib/nbaSharedSeasonSave.ts) · [Full-season audit](audits/nba-shared-season-2026-12-04.md) · [Draft audit](audits/NBA-SHARED-DRAFT-2026-12-12.md)
 
 ## Phase 1 contract to prove
 

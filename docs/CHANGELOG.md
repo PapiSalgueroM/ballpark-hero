@@ -2,6 +2,11 @@
 
 The [project state](PROJECT-STATE.md) records released rounds and qualification evidence. This file lists changes tied to the Word master specification. The working checklist includes individual reports, scoped verification and open work. A change listed here can still be awaiting release. [Master specification progress](PRODUCT_STATUS.md)
 
+## December 12, 2026 linked careers
+
+- Soccer Career writes the played club's regular-season match events into its career save. The 2025 Club World Cup uses the published group fixture order in both soccer modes. [Match events](audits/SOCCER-PLAYED-MATCH-EVENTS-2026-12-12.md) · [Cup schedule](audits/SOCCER-2025-CLUB-WORLD-CUP-FIXTURES-2026-12-11.md)
+- NBA Shared Season adds a selectable first-round prospect and a one-year opening minimum signing. Both roles read the receipts from the same world. [Draft audit](audits/NBA-SHARED-DRAFT-2026-12-12.md) · [Signing audit](audits/NBA-SHARED-MINIMUM-SIGNING-2026-12-12.md)
+
 ## December 11, 2026 played Championship
 
 The 2026/27 Championship has 46 playable rounds with 552 verified pairings and 533 corroborated senior registrations. The saved table seeds the promotion bracket, and the match book carries availability and timed goals through the play-offs. A seeded Wolves playthrough reached the 2027 Premier League after a sixth-place finish. Old Championship saves retain their previous fast-season flow. [Evidence and assumptions](audits/SOCCER-CAREER-PLAYED-CHAMPIONSHIP-2026-12-11.md)

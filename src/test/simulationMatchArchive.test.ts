@@ -94,4 +94,17 @@ describe('shared completed match archive', () => {
     expect(() => indexCompletedMatches(edition, [row, { ...row, awayScore: 1 }])).toThrow(/duplicate/i);
     expect(() => indexCompletedMatches(edition, [{ ...row, homeScore: null }])).toThrow(/score/i);
   });
+
+  it('requires a world and a deciding score for a completed NBA fixture', () => {
+    const edition = { sport: 'basketball', competition: 'nba', startYear: 2026, worldId: 'linked' } as const;
+    const row = { id: 'r1-1', stage: 'regular', round: 1, home: 'OKC', away: 'BOS' } as const;
+    expect(indexCompletedMatches(edition, [{ ...row, homeScore: null, awayScore: null }]).size).toBe(0);
+    expect(indexCompletedMatches(edition, [{ ...row, homeScore: 97, awayScore: 96 }]).get(row.id)?.edition).toEqual(edition);
+    expect(() => indexCompletedMatches(edition, [{ ...row, homeScore: 96, awayScore: 96 }])).toThrow(/score/i);
+    expect(() => indexCompletedMatches({ ...edition, worldId: '' }, [])).toThrow(/competition edition/i);
+    const wrongSport = { ...edition, sport: 'soccer' } as unknown as Parameters<typeof indexCompletedMatches>[0];
+    expect(() => indexCompletedMatches(wrongSport, [])).toThrow(/competition edition/i);
+    const unknownCompetition = { ...edition, competition: '__proto__', sport: undefined } as unknown as Parameters<typeof indexCompletedMatches>[0];
+    expect(() => indexCompletedMatches(unknownCompetition, [])).toThrow(/competition edition/i);
+  });
 });

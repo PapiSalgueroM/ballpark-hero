@@ -1,4 +1,5 @@
 import { NBA_ROSTER_MAX, NBA_TIPOFF_MIN, nbaMinContract, type NbaLeague } from './nbaFrontOffice';
+import { signNbaSharedMinimum } from './nbaSharedSigning';
 import type { NbaSharedDraftReceipt } from './nbaSharedDraft';
 import { isNbaSharedSlate, NBA_SHARED_ROUNDS, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
 
@@ -98,6 +99,12 @@ function validSeasonRecord(value: Record<string, unknown>, phase: unknown): bool
     || !Array.isArray(value.league.schedule) || value.league.schedule.length !== NBA_SHARED_ROUNDS
     || !value.league.schedule.every(isNbaSharedSlate) || !Array.isArray(value.league.freeAgents)
     || !Array.isArray(value.games) || !Array.isArray(value.results) || !Array.isArray(value.postseason)) return false;
+  const signing = value.openingSigning;
+  if (signing !== undefined && (!isRecord(signing) || signing.season !== value.league.season || signing.team !== value.team
+    || typeof signing.playerId !== 'string' || !signing.playerId || signing.playerId === value.athleteId
+    || typeof signing.name !== 'string' || !signing.name || typeof signing.position !== 'string' || !['G', 'F', 'C'].includes(signing.position)
+    || signing.years !== 1 || typeof value.league.cap !== 'number' || !Number.isFinite(value.league.cap)
+    || typeof signing.salary !== 'number' || signing.salary <= 0 || signing.salary !== nbaMinContract(value.league.cap))) return false;
   const featured = readFeaturedResults(value.results, value.league.teams, value.league.schedule,
     Number(value.league.round), phase, value.team);
   const club = value.league.teams[value.team];
@@ -207,10 +214,20 @@ function keepsArchive(current: NbaSharedSeason, next: NbaSharedSeason): boolean 
   if (current.phase !== 'complete' || next.phase !== 'regular' || next.league.round !== 1
     || next.league.season !== current.league.season + 1 || next.champion !== null || next.postseason.length !== 0
     || next.team !== current.team || next.athleteId !== current.athleteId) return false;
-  const { league, games, results, postseason, champion, team, athleteId } = current;
+  const { league, games, results, postseason, champion, team, athleteId, openingSigning } = current;
   const { draft, ...archived } = updated[history.length];
-  return JSON.stringify(archived) === JSON.stringify({ league, games, results, postseason, champion, team, athleteId })
+  return JSON.stringify(archived) === JSON.stringify({ league, games, results, postseason, champion, team, athleteId,
+    ...(openingSigning ? { openingSigning } : {}) })
     && (!draft || draftRostersMatch(next.league, draft));
+}
+
+function keepsOpeningSigning(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
+  if (current.league.season !== next.league.season) return next.openingSigning === undefined;
+  if (current.openingSigning) return current.openingSigning === next.openingSigning
+    || JSON.stringify(current.openingSigning) === JSON.stringify(next.openingSigning);
+  if (!next.openingSigning) return true;
+  const accepted = signNbaSharedMinimum(current, next.openingSigning.playerId);
+  return accepted !== current && JSON.stringify({ ...accepted, revision: next.revision }) === JSON.stringify(next);
 }
 
 function openSeasonDatabase(): Promise<IDBDatabase> {
@@ -265,6 +282,9 @@ export function commitNbaSharedSeason(expected: Revision | null, change: NbaShar
     const next = { ...updated, revision: (current?.revision ?? -1) + 1 };
     readWorld(next);
     if (current && !keepsArchive(current, next)) throw new Error('The previous shared season must be archived before advancing.');
+    if (current ? !keepsOpeningSigning(current, next) : next.openingSigning !== undefined) {
+      throw new Error('The signing must match the opening roster and market.');
+    }
     store.put(next, SLOT);
     return next;
   });

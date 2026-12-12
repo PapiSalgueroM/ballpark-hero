@@ -1,3 +1,7 @@
+### December 12, 2026. NBA Shared Season opening signing
+
+The linked Front office can use a modeled one-year minimum contract to fill its last roster spot before round one. Both roles read the committed receipt. The browser saved one above-cap signing, kept the old draft and classic saves intact, and played the new signing in the first round. The build passed types, 99 focused tests and all 15 site-output checks. The common archive rule table accepts soccer draws and requires a winner in the NBA. [Signing verification](audits/NBA-SHARED-MINIMUM-SIGNING-2026-12-12.md)
+
 ### December 12, 2026. NBA Shared Season draft
 
 Front office can choose its first-round prospect before opening the next season. Rival clubs and staff complete the remaining selections. The save includes all 60 picks, 60 roster additions, the prior season and the next schedule in one revision. Both roles can reopen the receipt. On the built route, Boston's pick 19 played in the first round and all 1,319 prior results survived. [Draft verification](audits/NBA-SHARED-DRAFT-2026-12-12.md)

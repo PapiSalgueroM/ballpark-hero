@@ -1,7 +1,16 @@
-type MatchEdition = { startYear: number } & (
-  | { sport: 'soccer'; competition: 'premier-league' | 'championship'; worldId?: string }
-  | { sport: 'basketball'; competition: 'nba'; worldId: string }
-);
+const competitionRules = {
+  'premier-league': { sport: 'soccer', requiresWorld: false, allowsDraw: true },
+  championship: { sport: 'soccer', requiresWorld: false, allowsDraw: true },
+  nba: { sport: 'basketball', requiresWorld: true, allowsDraw: false },
+} as const;
+
+type Competitions = typeof competitionRules;
+type MatchEdition = { startYear: number } & {
+  [Competition in keyof Competitions]: {
+    competition: Competition;
+    sport: Competitions[Competition]['sport'];
+  } & (Competitions[Competition]['requiresWorld'] extends true ? { worldId: string } : { worldId?: string });
+}[keyof Competitions];
 
 interface MatchRow {
   id: string;
@@ -49,6 +58,11 @@ function isScore(value: number | null): value is number {
 
 /** Fixture IDs are scoped to the edition and save supplying these rows. */
 export function indexCompletedMatches(edition: MatchEdition, rows: readonly MatchRow[]): ReadonlyMap<string, MatchCompletedV1> {
+  const rules = competitionRules[edition.competition];
+  if (!Object.prototype.hasOwnProperty.call(competitionRules, edition.competition) || rules.sport !== edition.sport
+    || (rules.requiresWorld && (typeof edition.worldId !== 'string' || !edition.worldId))) {
+    throw new Error('Invalid competition edition.');
+  }
   const seen = new Set<string>();
   const completed = new Map<string, MatchCompletedV1>();
   for (const row of rows) {
@@ -56,7 +70,9 @@ export function indexCompletedMatches(edition: MatchEdition, rows: readonly Matc
     seen.add(row.id);
     const { homeScore, awayScore } = row;
     if (homeScore === null && awayScore === null) continue;
-    if (!isScore(homeScore) || !isScore(awayScore)) throw new Error(`Incomplete or invalid score for ${row.id}.`);
+    if (!isScore(homeScore) || !isScore(awayScore) || (!rules.allowsDraw && homeScore === awayScore)) {
+      throw new Error(`Incomplete or invalid score for ${row.id}.`);
+    }
     completed.set(row.id, { ...row, kind: 'MatchCompleted', version: 1, edition, homeScore, awayScore });
   }
   return completed;

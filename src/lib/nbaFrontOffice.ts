@@ -655,15 +655,18 @@ export function nbaRelease(t: NbaGmTeam, fas: NbaGmPlayer[], id: string): boolea
   return released;
 }
 
-export function nbaSign(t: NbaGmTeam, fas: NbaGmPlayer[], id: string, cap: number): boolean {
+export function nbaSign(t: NbaGmTeam, fas: NbaGmPlayer[], id: string, cap: number, terms: 'cap-room' | 'minimum-exception' = 'cap-room'): boolean {
   const i = fas.findIndex(p => p.id === id);
   if (i < 0 || rosterFullRefusal(t, NBA_ROSTER_MAX)) return false;
   /* Round 631: the same refusal the board shows beside the greyed button. */
   if (signRefusal(t, id)) return false;
   const p = fas[i];
-  if (nbaCapRoom(t, cap) < p.salary) return false;
+  if (terms === 'minimum-exception') {
+    const minimum = nbaMinContract(cap);
+    if (!Number.isFinite(minimum) || minimum <= 0 || p.salary !== minimum) return false;
+  } else if (nbaCapRoom(t, cap) < p.salary) return false;
   fas.splice(i, 1);
-  t.players.push(p);
+  t.players.push(terms === 'minimum-exception' ? { ...p, years: 1 } : p);
   nbaReconcileRotation(t);
   return true;
 }

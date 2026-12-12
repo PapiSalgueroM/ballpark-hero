@@ -10,6 +10,7 @@ import {
 import { nbaSetRotationSlot } from './nbaRotation';
 import { nbaBoxScore, nbaCloseSeasonStats, type NbaBox } from './nbaSeasonStats';
 import { chooseNbaSharedDraftProspect, type NbaSharedDraftReceipt } from './nbaSharedDraft';
+import type { NbaSharedSigningReceipt } from './nbaSharedSigning';
 import { indexCompletedMatches } from './simulationMatchArchive';
 
 export { previewNbaSharedDraft } from './nbaSharedDraft';
@@ -57,6 +58,7 @@ export interface NbaSharedSeasonRecord {
   results: NbaSharedResult[];
   champion: string | null;
   postseason: SeriesResult[];
+  openingSigning?: NbaSharedSigningReceipt;
 }
 
 export interface NbaSharedSeasonArchive extends NbaSharedSeasonRecord {
@@ -262,10 +264,12 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
 
 export function startNextNbaSharedSeason(world: NbaSharedSeason, prospectId?: string): NbaSharedSeason {
   if (world.phase !== 'complete' || !world.champion) return world;
-  const { league, games, results, postseason, champion, team, athleteId } = world;
+  const { openingSigning, ...continuing } = world;
+  const { league, games, results, postseason, champion, team, athleteId } = continuing;
   const draft = prospectId === undefined ? null : chooseNbaSharedDraftProspect(world, prospectId);
   if (prospectId !== undefined && !draft) return world;
-  const archived: NbaSharedSeasonArchive = structuredClone({ league, games, results, postseason, champion, team, athleteId });
+  const archived: NbaSharedSeasonArchive = structuredClone({ league, games, results, postseason, champion, team, athleteId,
+    ...(openingSigning ? { openingSigning } : {}) });
   if (draft) archived.draft = draft.receipt;
   const year = league.season + 1;
   const seed = hash32(world.seed, year);
@@ -278,7 +282,7 @@ export function startNextNbaSharedSeason(world: NbaSharedSeason, prospectId?: st
     keepIncomingDraftees: draft !== null,
   });
   return {
-    ...world,
+    ...continuing,
     league: nextLeague, seed,
     seasonArchive: [...(world.seasonArchive ?? []), archived],
     phase: 'regular', champion: null, games: [], results: [], postseason: [],

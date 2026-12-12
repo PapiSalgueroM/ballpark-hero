@@ -18,4 +18,6 @@ The [NBA Shared Season audit](audits/nba-shared-season-2026-12-04.md) records th
 
 Before the NBA Shared Season computes a fixture's odds, both clubs have eight eligible players in regular-season play or nine in the postseason. If necessary, the fixture receives the shortest shared recovery window that clears the minimum. Its original position and fixture ID keep the score, minutes and delay together. [Availability evidence](audits/NBA-SHARED-AVAILABILITY-2026-12-11.md)
 
+Front office can make one first-round pick before the next season. The league and staff handle the other selections. The linked opening market accepts one current minimum ask when the club has one space and the first game has yet to play. The offer lasts one modeled season. [Draft rules](audits/NBA-SHARED-DRAFT-2026-12-12.md) · [Opening signing rules](audits/NBA-SHARED-MINIMUM-SIGNING-2026-12-12.md)
+
 The [sport adapter inventory](SPORT_ADAPTERS.md) identifies the current NFL down/drive and season code, baseball inning and roster code, hockey shift and roster code, and college recruiting and postseason code. Verify each competition's dates, schedule, league rules and position units in that sport before treating its public output as a historical claim.

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { NBA_TEAM_MAP, NBA_TEAMS } from '@/data/conquestDataNba';
 import { useNbaSharedSeason } from '@/hooks/useNbaSharedSeason';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
-import { nbaCapUsed, type NbaPos } from '@/lib/nbaFrontOffice';
+import { NBA_ROSTER_MAX, nbaCapUsed, type NbaPos } from '@/lib/nbaFrontOffice';
 import { NBA_ROTATION_MINUTES, nbaRotationPreferences, nbaRotationSlots } from '@/lib/nbaRotation';
 import {
   advanceNbaSharedSeason, createNbaSharedSeason, nbaSharedCompletedMatches, nbaSharedStandings, setNbaSharedRotation,
@@ -11,10 +11,11 @@ import {
   NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_TRAINING_LIMIT,
   type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonRecord,
 } from '@/lib/nbaSharedSeason';
+import { nbaSharedMinimumAgents, signNbaSharedMinimum, type NbaSharedSigningReceipt } from '@/lib/nbaSharedSigning';
 import type { MatchCompletedV1 } from '@/lib/simulationMatchArchive';
 
 type Role = 'career' | 'front-office';
-type Panel = 'home' | 'schedule' | 'standings' | 'rotation' | 'trades' | 'archive' | 'draft';
+type Panel = 'home' | 'schedule' | 'standings' | 'rotation' | 'trades' | 'free-agents' | 'archive' | 'draft';
 
 const CAREER_PATH = '/nba-my-career';
 const OFFICE_PATH = '/nba-front-office';
@@ -305,6 +306,7 @@ function SeasonArchive({ world }: { world: NbaSharedSeason }) {
       </label>
       <SeasonRecap world={archived} />
       <SeasonLine world={archived} />
+      {archived.openingSigning && <SigningReceipt signing={archived.openingSigning} />}
       <Schedule key={`schedule-${archived.league.season}`} world={archived} completed={completed} />
       <ArchivedLeagueScores key={`scores-${archived.league.season}`} results={completed} />
       {archived.draft && (
@@ -326,6 +328,42 @@ function SeasonArchive({ world }: { world: NbaSharedSeason }) {
         <Standings world={archived} />
       </details>
     </div>
+  );
+}
+
+function SigningReceipt({ signing }: { signing: NbaSharedSigningReceipt }) {
+  return <p className="text-sm" data-shared-opening-signing={signing.playerId}>
+    Signed {signing.name} · {signing.position} · 1 year · ${signing.salary.toFixed(1)}M
+  </p>;
+}
+
+function FreeAgents({ world, pending, onSign }: {
+  world: NbaSharedSeason;
+  pending: boolean;
+  onSign: (playerId: string) => void;
+}) {
+  const [choice, setChoice] = useState('');
+  const agents = nbaSharedMinimumAgents(world);
+  if (world.openingSigning) return <SigningReceipt signing={world.openingSigning} />;
+  if (!agents.length) return <p className="text-sm">{world.league.teams[world.team].players.length >= NBA_ROSTER_MAX
+    ? 'Your roster is full.' : 'No free agent is asking for the minimum.'}</p>;
+  const selected = agents.find(player => player.id === choice);
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (selected && !pending) onSign(selected.id);
+  };
+  return (
+    <form className="space-y-3" onSubmit={submit}>
+      <p className="text-sm">Fill the last roster spot before the first round. These players are asking for the game's one-year minimum.</p>
+      <label className="block min-w-0 text-sm font-semibold">
+        Free agent
+        <select className={`mt-1 ${fieldClass}`} value={selected?.id ?? ''} onChange={event => setChoice(event.target.value)} disabled={pending}>
+          <option value="">Choose a player</option>
+          {agents.map(player => <option key={player.id} value={player.id}>{player.name} · {player.pos} · {player.ovr} OVR · ${player.salary.toFixed(1)}M</option>)}
+        </select>
+      </label>
+      <button type="submit" className={primaryButtonClass} disabled={pending || !selected}>Sign for one year</button>
+    </form>
   );
 }
 
@@ -491,6 +529,8 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
       { id: 'rotation', label: 'Rotation', note: 'Five starters, three bench slots' },
       { id: 'trades', label: 'Trades', note: 'One-for-one offers' },
     ] as const : []),
+    ...(!career && world?.phase === 'regular' && world.league.round === 1
+      ? [{ id: 'free-agents', label: 'Free agents', note: 'One-year minimum deals' }] as const : []),
     ...(!career && world?.phase === 'complete' ? [{ id: 'draft', label: 'Draft a player', note: 'Choose a first-round prospect' }] as const : []),
   ] as const;
   const activePanel = panels.find(item => item.id === panel);
@@ -578,6 +618,9 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
             <Trades world={world} pending={pending} onOffer={(partner, outgoing, incoming) =>
               perform(current => tradeNbaSharedPlayers(current, partner, outgoing, incoming))} />
           )}
+          {activePanel.id === 'free-agents' && <FreeAgents world={world} pending={pending} onSign={id => {
+            void perform(current => signNbaSharedMinimum(current, id));
+          }} />}
         </div>
       )}
 
@@ -592,6 +635,7 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
             </div>
             <p className="mt-1 text-sm font-semibold" data-shared-season-year>{world.league.season} season</p>
             {athlete && <p className="mt-1 break-words text-sm text-muted-foreground">{athlete.name} · {athlete.pos} · {athlete.ovr} OVR{athlete.out > 0 ? ' · Injured' : ''}</p>}
+            {world.openingSigning && <SigningReceipt signing={world.openingSigning} />}
             <p ref={phaseLabel} tabIndex={-1} className="mt-1 text-sm" data-shared-season-phase>
               {world.phase === 'regular' ? `Round ${world.league.round} of ${NBA_SHARED_ROUNDS}${nextOpponent ? ` · Next ${nextOpponent}` : ''}`
                 : world.phase === 'postseason' ? 'Regular season finished · Postseason ready' : 'Season complete'}

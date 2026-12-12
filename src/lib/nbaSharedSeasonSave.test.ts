@@ -4,12 +4,15 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, previewNbaSharedDraft, startNextNbaSharedSeason, type NbaSharedResult } from './nbaSharedSeason';
 import { commitNbaSharedSeason, loadNbaSharedSeason, NbaSharedSeasonConflict } from './nbaSharedSeasonSave';
+import { NBA_ROSTER_MAX, nbaCapRoom, nbaCapUsed, nbaMinContract, nbaSign } from './nbaFrontOffice';
+import { nbaSharedMinimumAgents, signNbaSharedMinimum } from './nbaSharedSigning';
 
 const options = { name: 'Riley Mercer', position: 'G', team: 'BOS', seed: 48219 } as const;
 const unreadable = 'This shared season could not be read. Its saved data is still on this device.';
 
 function storedWorld(initial: unknown) {
   let world = structuredClone(initial);
+  let refusal = false;
   const put = vi.fn();
   vi.stubGlobal('indexedDB', {
     open: () => {
@@ -39,6 +42,7 @@ function storedWorld(initial: unknown) {
                 },
                 put: (next: unknown, key: string) => {
                   put(next, key);
+                  if (refusal) throw new DOMException('Storage quota exhausted', 'QuotaExceededError');
                   updated = structuredClone(next);
                 },
               }),
@@ -51,10 +55,139 @@ function storedWorld(initial: unknown) {
       return request;
     },
   });
-  return { bytes: () => JSON.stringify(world), put };
+  return { bytes: () => JSON.stringify(world), put, refuse: (blocked: boolean) => { refusal = blocked; } };
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+function nextYearMarket(team = 'OKC', seed = 1956) {
+  const opening = createNbaSharedSeason({ ...options, team, seed });
+  const finished = advanceNbaSharedSeason(advanceNbaSharedSeason(opening, NBA_SHARED_ROUNDS));
+  return startNextNbaSharedSeason(finished, previewNbaSharedDraft(finished)?.prospects[0]?.id);
+}
+
+it('offers a minimum signing from the linked market only in Front office', async () => {
+  const opening = nextYearMarket();
+  const storage = storedWorld(opening);
+  const [selected, other] = nbaSharedMinimumAgents(opening);
+  expect(other).toBeDefined();
+  const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
+  const office = render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
+  const market = await office.findByRole('button', { name: /free agents/i });
+  fireEvent.click(market);
+  const selector = office.getByRole('combobox', { name: 'Free agent' });
+  expect(selector).toBeEnabled();
+  expect(storage.put).not.toHaveBeenCalled();
+  fireEvent.change(selector, { target: { value: selected.id } });
+  fireEvent.click(office.getByRole('button', { name: 'Sign for one year' }));
+  await office.findByText(text => text.startsWith(`Signed ${selected.name} ·`));
+  const signedBytes = storage.bytes();
+  expect(storage.put).toHaveBeenCalledTimes(1);
+  office.unmount();
+
+  const athlete = render(createElement(MemoryRouter, null, createElement(Board, { role: 'career' })));
+  await athlete.findByText('2027 season');
+  expect(athlete.getByText(text => text.startsWith(`Signed ${selected.name} ·`))).toBeVisible();
+  expect(athlete.queryByRole('button', { name: /free agents/i })).toBeNull();
+  expect(athlete.queryByRole('button', { name: 'Sign for one year' })).toBeNull();
+  expect(storage.bytes()).toBe(signedBytes);
+  athlete.unmount();
+});
+
+it('commits one modeled minimum while over the cap, refusing a failed, stale or late offer', async () => {
+  const opening = nextYearMarket();
+  const storage = storedWorld(opening);
+  const original = storage.bytes();
+  const [first, second] = nbaSharedMinimumAgents(opening);
+  const team = opening.league.teams[opening.team];
+  const minimum = nbaMinContract(opening.league.cap);
+  expect(first.salary).toBe(minimum);
+  expect(second.id).not.toBe(first.id);
+  expect(team.players).toHaveLength(NBA_ROSTER_MAX - 1);
+  expect(nbaCapRoom(team, opening.league.cap)).toBeLessThan(0);
+  const classicTeam = structuredClone(team), classicMarket = structuredClone(opening.league.freeAgents);
+  expect(nbaSign(classicTeam, classicMarket, first.id, opening.league.cap)).toBe(false);
+  expect(classicTeam).toEqual(team);
+  expect(classicMarket).toEqual(opening.league.freeAgents);
+
+  const receipt = signNbaSharedMinimum(opening, first.id).openingSigning;
+  await expect(commitNbaSharedSeason(opening, current => ({ ...current!, openingSigning: receipt })))
+    .rejects.toThrow('The signing must match the opening roster and market.');
+  expect(storage.put).not.toHaveBeenCalled();
+  expect(storage.bytes()).toBe(original);
+
+  storage.refuse(true);
+  await expect(commitNbaSharedSeason(opening, current => signNbaSharedMinimum(current!, first.id))).rejects.toMatchObject({ name: 'QuotaExceededError' });
+  expect(storage.bytes()).toBe(original);
+  storage.refuse(false);
+  const saved = (await commitNbaSharedSeason(opening, current => signNbaSharedMinimum(current!, first.id)))!;
+  const signed = saved.league.teams[opening.team];
+  expect(saved.revision).toBe(opening.revision + 1);
+  expect(saved.openingSigning).toEqual({ season: 2027, team: opening.team, playerId: first.id, name: first.name, position: first.pos, years: 1, salary: minimum });
+  expect(signed.players).toEqual([...team.players, { ...first, years: 1 }]);
+  expect(signed.rotation).toEqual(team.rotation);
+  expect(signed.players).toHaveLength(NBA_ROSTER_MAX);
+  expect(nbaCapUsed(signed)).toBeCloseTo(nbaCapUsed(team) + minimum, 8);
+  expect(saved.league.freeAgents).toEqual(opening.league.freeAgents.filter(agent => agent.id !== first.id));
+  expect(saved.league.schedule).toEqual(opening.league.schedule);
+  expect(saved.league.stats).toEqual(opening.league.stats);
+  expect(saved.results).toEqual(opening.results);
+  expect(saved.games).toEqual(opening.games);
+  expect(JSON.stringify(saved.seasonArchive)).toBe(JSON.stringify(opening.seasonArchive));
+  expect(JSON.stringify(opening)).toBe(original);
+  const committed = storage.bytes();
+  const stale = vi.fn(current => signNbaSharedMinimum(current!, second.id));
+  await expect(commitNbaSharedSeason(opening, stale)).rejects.toBeInstanceOf(NbaSharedSeasonConflict);
+  expect(stale).not.toHaveBeenCalled();
+  await expect(commitNbaSharedSeason(saved, current => signNbaSharedMinimum(current!, first.id))).resolves.toEqual(saved);
+  expect(storage.put).toHaveBeenCalledTimes(2);
+  expect(storage.bytes()).toBe(committed);
+  expect(await loadNbaSharedSeason()).toEqual(saved);
+
+  const late = advanceNbaSharedSeason(opening);
+  expect(late.results.length).toBeGreaterThan(0);
+  expect(late.league.teams[opening.team].players).toHaveLength(NBA_ROSTER_MAX - 1);
+  expect(signNbaSharedMinimum(late, second.id)).toBe(late);
+});
+
+it('refuses a full, duplicate, previously cut or higher-asking market candidate', () => {
+  const full = nextYearMarket('BOS', 15);
+  const min = nbaMinContract(full.league.cap);
+  const validAsk = full.league.freeAgents.find(player => player.salary === min)!;
+  expect(validAsk).toBeDefined();
+  expect(full.league.teams.BOS.players).toHaveLength(NBA_ROSTER_MAX);
+  expect(signNbaSharedMinimum(full, validAsk.id)).toBe(full);
+
+  const opening = nextYearMarket();
+  const [eligible] = nbaSharedMinimumAgents(opening);
+  const higher = opening.league.freeAgents.find(player => player.salary > nbaMinContract(opening.league.cap))!;
+  expect(signNbaSharedMinimum(opening, higher.id)).toBe(opening);
+  const duplicate = structuredClone(opening);
+  duplicate.league.freeAgents.push(eligible);
+  expect(signNbaSharedMinimum(duplicate, eligible.id)).toBe(duplicate);
+  duplicate.league.freeAgents.pop();
+  duplicate.league.teams.BOS.players[0] = eligible;
+  expect(signNbaSharedMinimum(duplicate, eligible.id)).toBe(duplicate);
+  const released = structuredClone(opening);
+  released.league.teams[opening.team].releasedThisSeason = [eligible.id];
+  expect(signNbaSharedMinimum(released, eligible.id)).toBe(released);
+});
+
+it('keeps the accepted signing in its completed season beside the exact previous draft archive', async () => {
+  const opening = nextYearMarket();
+  const [player] = nbaSharedMinimumAgents(opening);
+  const signed = signNbaSharedMinimum(opening, player.id);
+  const finished = advanceNbaSharedSeason(advanceNbaSharedSeason(signed, NBA_SHARED_ROUNDS));
+  const storage = storedWorld(finished);
+  const rolled = (await commitNbaSharedSeason(finished, current => startNextNbaSharedSeason(current!)))!;
+
+  expect(rolled.openingSigning).toBeUndefined();
+  expect(rolled.seasonArchive?.at(-1)?.openingSigning).toEqual(signed.openingSigning);
+  expect(JSON.stringify(rolled.seasonArchive?.[0])).toBe(JSON.stringify(opening.seasonArchive?.[0]));
+  expect(rolled.seasonArchive?.[0]?.draft).toEqual(opening.seasonArchive?.[0]?.draft);
+  expect(storage.put).toHaveBeenCalledTimes(1);
+  expect(await loadNbaSharedSeason()).toEqual(rolled);
+});
 
 function updateFirst(rows: NbaSharedResult[], changes: Record<string, unknown>) {
   return [{ ...rows[0], ...changes }, ...rows.slice(1)];
