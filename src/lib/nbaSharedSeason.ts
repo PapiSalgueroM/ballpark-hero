@@ -51,6 +51,16 @@ export interface NbaSharedResult {
   availabilityDelay?: NbaSharedAvailabilityDelay;
 }
 
+export interface NbaSharedTradeReceipt {
+  sequence: number;
+  round: number;
+  partner: string;
+  outgoing: Pick<NbaGmPlayer, 'id' | 'name'>;
+  incoming: Pick<NbaGmPlayer, 'id' | 'name'>;
+}
+
+export type NbaSharedTradeDecline = Exclude<ReturnType<typeof nbaTrade>, 'accepted'>;
+
 export interface NbaSharedSeasonRecord {
   team: string;
   athleteId: string;
@@ -61,6 +71,7 @@ export interface NbaSharedSeasonRecord {
   postseason: SeriesResult[];
   openingSigning?: NbaSharedSigningReceipt;
   rehabSessions?: NbaSharedRehabReceipt[];
+  trades?: NbaSharedTradeReceipt[];
   /** Only fixtures settled by a new accepted linked command. Older scores remain as saved. */
   matchEvents?: MatchCompletedEventV1[];
 }
@@ -268,13 +279,13 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
 
 export function startNextNbaSharedSeason(world: NbaSharedSeason, prospectId?: string): NbaSharedSeason {
   if (world.phase !== 'complete' || !world.champion) return world;
-  const { openingSigning, matchEvents, rehabSessions, ...continuing } = world;
+  const { openingSigning, matchEvents, rehabSessions, trades, ...continuing } = world;
   const { league, games, results, postseason, champion, team, athleteId } = continuing;
   const draft = prospectId === undefined ? null : chooseNbaSharedDraftProspect(world, prospectId);
   if (prospectId !== undefined && !draft) return world;
   const archived: NbaSharedSeasonArchive = structuredClone({ league, games, results, postseason, champion, team, athleteId,
     ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}),
-    ...(rehabSessions ? { rehabSessions } : {}) });
+    ...(rehabSessions ? { rehabSessions } : {}), ...(trades ? { trades } : {}) });
   if (draft) archived.draft = draft.receipt;
   const year = league.season + 1;
   const seed = hash32(world.seed, year);
@@ -319,20 +330,37 @@ export function trainNbaSharedAthlete(world: NbaSharedSeason): NbaSharedSeason {
   };
 }
 
+export function resolveNbaSharedTrade(
+  world: NbaSharedSeason, partner: string, outgoingId: string, incomingId: string,
+): { outcome: ReturnType<typeof nbaTrade>; world: NbaSharedSeason } {
+  const current = world.league.teams[world.team];
+  const other = world.league.teams[partner];
+  const outgoing = current?.players.find(player => player.id === outgoingId);
+  const incoming = other?.players.find(player => player.id === incomingId);
+  if (world.phase !== 'regular' || partner === world.team || outgoingId === world.athleteId || !outgoing || !incoming) {
+    return { outcome: 'invalid', world };
+  }
+  const home = { ...current };
+  const away = { ...other };
+  const outcome = nbaTrade(home, away, outgoingId, incomingId, false, world.league.cap, world.league.taxScale);
+  if (outcome !== 'accepted') return { outcome, world };
+
+  const receipt: NbaSharedTradeReceipt = {
+    sequence: (world.trades?.length ?? 0) + 1, round: world.league.round, partner,
+    outgoing: { id: outgoing.id, name: outgoing.name },
+    incoming: { id: incoming.id, name: incoming.name },
+  };
+  return {
+    outcome,
+    world: {
+      ...world, trades: [...(world.trades ?? []), receipt],
+      league: { ...world.league, teams: { ...world.league.teams, [world.team]: home, [partner]: away } },
+    },
+  };
+}
+
 export function tradeNbaSharedPlayers(
   world: NbaSharedSeason, partner: string, outgoingId: string, incomingId: string,
 ): NbaSharedSeason {
-  if (world.phase !== 'regular' || partner === world.team || outgoingId === world.athleteId) return world;
-  const other = world.league.teams[partner];
-  if (!other) return world;
-
-  const home = { ...world.league.teams[world.team] };
-  const away = { ...other };
-  const outcome = nbaTrade(home, away, outgoingId, incomingId, false, world.league.cap, world.league.taxScale);
-  if (outcome !== 'accepted') return world;
-
-  return {
-    ...world,
-    league: { ...world.league, teams: { ...world.league.teams, [world.team]: home, [partner]: away } },
-  };
+  return resolveNbaSharedTrade(world, partner, outgoingId, incomingId).world;
 }

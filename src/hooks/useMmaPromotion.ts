@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { MMA_SAVE_KEY as MMA_STORAGE_KEY } from '@/lib/fightPromoterRoutes';
+import { useLocalCareerSave } from '@/hooks/useLocalCareerSave';
 import {
   advanceMmaMonth, closeMmaPromotion, isMmaPlan, loadMmaPromotion, MMA_REST_COST, newMmaPromotion,
   runMmaEvent, signMmaFighter, validateMmaPlan,
@@ -16,11 +17,11 @@ const emptySession = (): MmaSession => ({ state: null, plan: emptyPlan(), view: 
 const BLOCKED = 'Saving is blocked in this browser. You can keep playing here, but a refresh may lose your progress.';
 const MALFORMED = 'Your MMA save could not be read. Start a new promotion to replace it.';
 
-function readSession(): MmaSession {
+function readSession(): { raw: string | null | undefined; session: MmaSession } {
   let raw: string | null;
   try { raw = localStorage.getItem(MMA_STORAGE_KEY); }
-  catch { return { ...emptySession(), notice: BLOCKED }; }
-  if (!raw) return emptySession();
+  catch { return { raw: undefined, session: { ...emptySession(), notice: BLOCKED } }; }
+  if (!raw) return { raw, session: emptySession() };
   try {
     const saved: unknown = JSON.parse(raw);
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw new Error('save');
@@ -32,29 +33,31 @@ function readSession(): MmaSession {
       || (s.resultIndex !== null && (!Number.isInteger(s.resultIndex) || (s.resultIndex as number) < 0 || (s.resultIndex as number) >= state.history.length))
       || (s.view === 'result' && s.resultIndex === null) || (s.view === 'closed' && !state.closed)
       || (s.view === 'dashboard' && state.closed)) throw new Error('save');
-    return { state, plan: { ...s.plan, bookings: s.plan.bookings.map(b => ({ ...b })) },
-      view: s.view as MmaView, resultIndex: s.resultIndex as number | null, notice: null };
-  } catch { return { ...emptySession(), notice: MALFORMED }; }
+    return { raw, session: { state, plan: { ...s.plan, bookings: s.plan.bookings.map(b => ({ ...b })) },
+      view: s.view as MmaView, resultIndex: s.resultIndex as number | null, notice: null } };
+  } catch { return { raw, session: { ...emptySession(), notice: MALFORMED } }; }
 }
 
 export function useMmaPromotion() {
-  const [session, setSession] = useState<MmaSession>(readSession);
+  const [opening] = useState(readSession);
+  const [session, setSession] = useState(opening.session);
   const current = useRef(session);
-  const blocked = useRef(session.notice === BLOCKED);
+  const save = useLocalCareerSave(MMA_STORAGE_KEY);
+  const { confirmed, write } = save;
+  useLayoutEffect(() => { confirmed.current = opening.raw; }, [confirmed, opening]);
 
-  const change = useCallback((next: MmaSession, persist = true) => {
-    if (persist && next.state) {
-      try {
-        localStorage.setItem(MMA_STORAGE_KEY, JSON.stringify({ version: 1, state: next.state,
-          plan: next.plan, view: next.view, resultIndex: next.resultIndex }));
-        blocked.current = false;
-      } catch { blocked.current = true; }
-    }
-    const visible = { ...next, notice: blocked.current ? BLOCKED : next.notice };
-    current.current = visible;
-    setSession(visible);
+  const show = useCallback((next: MmaSession) => {
+    current.current = next;
+    setSession(next);
   }, []);
-  const notify = useCallback((notice: string) => change({ ...current.current, notice }, false), [change]);
+  const change = useCallback((next: MmaSession) => {
+    const raw = next.state ? JSON.stringify({ version: 1, state: next.state,
+      plan: next.plan, view: next.view, resultIndex: next.resultIndex }) : null;
+    write(raw, { failureMessage: BLOCKED, continueOnFailure: true, finish: result => {
+      if (result !== 'moved') show(next);
+    } });
+  }, [show, write]);
+  const notify = useCallback((notice: string) => show({ ...current.current, notice }), [show]);
 
   const start = useCallback((name: string) => {
     if (current.current.state) return;
@@ -132,13 +135,9 @@ export function useMmaPromotion() {
     change({ ...s, view: 'result', resultIndex: index, notice: null });
   }, [change]);
 
-  const reset = useCallback(() => {
-    try { localStorage.removeItem(MMA_STORAGE_KEY); blocked.current = false; }
-    catch { blocked.current = true; }
-    change(emptySession(), false);
-  }, [change]);
+  const reset = useCallback(() => change(emptySession()), [change]);
 
-  return { state: session.state, plan: session.plan, view: session.view, notice: session.notice,
+  return { save, state: session.state, plan: session.plan, view: session.view, notice: session.notice,
     result: session.resultIndex === null ? null : session.state?.history[session.resultIndex] ?? null,
     start, sign, book, removeBout, setPlan, runEvent, rest, endPromotion, back, openResult, reset };
 }

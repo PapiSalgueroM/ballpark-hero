@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Swords, Dumbbell, UserPlus, ChevronLeft, Trophy, RotateCcw, HeartPulse, Flame } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
+import { useLocalCareerSave, type LocalCareerSave } from '@/hooks/useLocalCareerSave';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
+import { CareerSaveGate } from '@/components/CareerSaveGate';
 import { markRestoredFinish } from '@/lib/restoredFinish';
 import { cn } from '@/lib/utils';
 import { Confetti, ConditionBar } from '@/components/soccer-career/CareerFx';
@@ -78,6 +80,11 @@ function Bar({ label, value, max = 99, tone = 'bg-primary' }: {
 }
 
 export default function FightGymBoard() {
+  const save = useLocalCareerSave(SAVE_KEY);
+  return <CareerSaveGate save={save} subject="gym"><Gym save={save} /></CareerSaveGate>;
+}
+
+function Gym({ save: { confirmed, write } }: { save: LocalCareerSave }) {
   const [phase, setPhase] = useState<Phase>('setup');
   const [g, setG] = useState<GymState | null>(null);
   const [name, setName] = useState('');
@@ -98,6 +105,7 @@ export default function FightGymBoard() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
+      confirmed.current = raw;
       if (!raw) return;
       const s = JSON.parse(raw) as { g: GymState };
       if (!s?.g?.name) return;
@@ -109,18 +117,23 @@ export default function FightGymBoard() {
       setG(g0);
       setPhase(g0.closed ? 'closed' : 'hub');
     } catch { /* a fresh gym is the right fallback */ }
-  }, []);
+  }, [confirmed]);
 
-  const persist = useCallback((next: GymState, ph: Phase) => {
-    setG(next);
-    setPhase(ph);
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ g: next })); } catch { /* ignore */ }
-  }, []);
+  const persist = (next: GymState, ph: Phase, accepted?: () => void) => {
+    write(JSON.stringify({ g: next }), { finish: result => {
+      if (result !== 'written') return;
+      accepted?.();
+      setG(next);
+      setPhase(ph);
+    } });
+  };
 
   const reset = () => {
-    try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
-    setG(null); setPhase('setup'); setActiveId(null); setOffer(null); setResult(null);
-    setTrainingId(null); setConfirm(null);
+    write(null, { finish: result => {
+      if (result !== 'written') return;
+      setG(null); setPhase('setup'); setActiveId(null); setOffer(null); setResult(null);
+      setTrainingId(null); setConfirm(null);
+    } });
   };
 
   if (phase === 'setup' || !g) {
@@ -250,8 +263,7 @@ export default function FightGymBoard() {
             onClick={() => {
               const r = takeGymFight(g, activeId, offer, tactics);
               if (!r) return;
-              setResult(r.result);
-              persist(r.state, 'fight');
+              persist(r.state, 'fight', () => setResult(r.result));
             }}
             className="min-h-[48px] w-full rounded-md bg-primary px-4 py-3 font-semibold text-primary-foreground">
             <Swords className="mr-2 inline h-4 w-4" />Send him out
@@ -326,8 +338,9 @@ export default function FightGymBoard() {
         <button
           onClick={() => {
             const next = advanceWeek(g);
-            setResult(null); setOffer(null); setActiveId(null);
-            persist(next, next.closed ? 'closed' : 'hub');
+            persist(next, next.closed ? 'closed' : 'hub', () => {
+              setResult(null); setOffer(null); setActiveId(null);
+            });
           }}
           className="min-h-[48px] w-full rounded-md bg-primary px-4 py-3 font-semibold text-primary-foreground">
           Next week

@@ -1,7 +1,7 @@
 import { NBA_ROSTER_MAX, NBA_TIPOFF_MIN, nbaMinContract, type NbaLeague } from './nbaFrontOffice';
 import { signNbaSharedMinimum } from './nbaSharedSigning';
 import type { NbaSharedDraftReceipt } from './nbaSharedDraft';
-import { isNbaSharedSlate, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
+import { isNbaSharedSlate, tradeNbaSharedPlayers, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
 import { validNbaSharedMatchEvents } from './nbaSharedSeasonEvents';
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
 
@@ -107,6 +107,41 @@ function validRehabSessions(value: unknown, athleteId: string, lastRound: number
   return true;
 }
 
+function validTradeReceipts(
+  value: unknown, teams: Record<string, unknown>, team: string, athleteId: string, lastRound: number,
+): boolean {
+  if (value === undefined) return true;
+  if (!Array.isArray(value) || value.length === 0) return false;
+
+  const roster = new Map<string, { club: string; name: string }>();
+  for (const [club, row] of Object.entries(teams)) {
+    if (!isRecord(row) || !Array.isArray(row.players)) return false;
+    for (const player of row.players) {
+      if (!isRecord(player) || typeof player.id !== 'string' || typeof player.name !== 'string' || roster.has(player.id)) return false;
+      roster.set(player.id, { club, name: player.name });
+    }
+  }
+
+  // Read the receipts backward so a player traded more than once can still be checked.
+  let latest = Math.min(lastRound, NBA_SHARED_ROUNDS);
+  for (let i = value.length - 1; i >= 0; i--) {
+    const trade = value[i];
+    if (!isRecord(trade) || trade.sequence !== i + 1 || !isScore(trade.round) || trade.round < 1 || trade.round > latest
+      || typeof trade.partner !== 'string' || trade.partner === team || !Object.prototype.hasOwnProperty.call(teams, trade.partner)
+      || !isRecord(trade.outgoing) || !isRecord(trade.incoming)
+      || typeof trade.outgoing.id !== 'string' || trade.outgoing.id === athleteId
+      || typeof trade.incoming.id !== 'string' || trade.incoming.id === athleteId) return false;
+    const sent = roster.get(trade.outgoing.id);
+    const got = roster.get(trade.incoming.id);
+    if (!sent || sent.club !== trade.partner || sent.name !== trade.outgoing.name
+      || !got || got.club !== team || got.name !== trade.incoming.name) return false;
+    roster.set(trade.outgoing.id, { ...sent, club: team });
+    roster.set(trade.incoming.id, { ...got, club: trade.partner });
+    latest = trade.round;
+  }
+  return true;
+}
+
 function validSeasonRecord(value: Record<string, unknown>, phase: unknown): boolean {
   if (typeof value.team !== 'string' || typeof value.athleteId !== 'string'
     || !isRecord(value.league) || !isRecord(value.league.teams)
@@ -114,7 +149,8 @@ function validSeasonRecord(value: Record<string, unknown>, phase: unknown): bool
     || !Array.isArray(value.league.schedule) || value.league.schedule.length !== NBA_SHARED_ROUNDS
     || !value.league.schedule.every(isNbaSharedSlate) || !Array.isArray(value.league.freeAgents)
     || !Array.isArray(value.games) || !Array.isArray(value.results) || !Array.isArray(value.postseason)
-    || !validRehabSessions(value.rehabSessions, value.athleteId, Number(value.league.round))) return false;
+    || !validRehabSessions(value.rehabSessions, value.athleteId, Number(value.league.round))
+    || !validTradeReceipts(value.trades, value.league.teams, value.team, value.athleteId, Number(value.league.round))) return false;
   const signing = value.openingSigning;
   if (signing !== undefined && (!isRecord(signing) || signing.season !== value.league.season || signing.team !== value.team
     || typeof signing.playerId !== 'string' || !signing.playerId || signing.playerId === value.athleteId
@@ -240,11 +276,11 @@ function keepsArchive(current: NbaSharedSeason, next: NbaSharedSeason): boolean 
   if (current.phase !== 'complete' || next.phase !== 'regular' || next.league.round !== 1
     || next.league.season !== current.league.season + 1 || next.champion !== null || next.postseason.length !== 0
     || next.team !== current.team || next.athleteId !== current.athleteId) return false;
-  const { league, games, results, postseason, champion, team, athleteId, openingSigning, matchEvents, rehabSessions } = current;
+  const { league, games, results, postseason, champion, team, athleteId, openingSigning, matchEvents, rehabSessions, trades } = current;
   const { draft, ...archived } = updated[history.length];
   return JSON.stringify(archived) === JSON.stringify({ league, games, results, postseason, champion, team, athleteId,
     ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}),
-    ...(rehabSessions ? { rehabSessions } : {}) })
+    ...(rehabSessions ? { rehabSessions } : {}), ...(trades ? { trades } : {}) })
     && (!draft || draftRostersMatch(next.league, draft));
 }
 
@@ -277,6 +313,16 @@ function keepsRehabSessions(current: NbaSharedSeason, next: NbaSharedSeason): bo
   const accepted = rehabNbaSharedAthlete(current, {
     worldId: current.id, season: current.league.season, round: current.league.round, role: 'career',
   });
+  return accepted !== current && JSON.stringify({ ...accepted, revision: next.revision }) === JSON.stringify(next);
+}
+
+function keepsTrades(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
+  if (current.league.season !== next.league.season) return next.trades === undefined;
+  if (current.trades === next.trades || JSON.stringify(current.trades) === JSON.stringify(next.trades)) return true;
+  const trades = next.trades;
+  if (!trades || trades.length !== (current.trades?.length ?? 0) + 1) return false;
+  const receipt = trades[trades.length - 1];
+  const accepted = tradeNbaSharedPlayers(current, receipt.partner, receipt.outgoing.id, receipt.incoming.id);
   return accepted !== current && JSON.stringify({ ...accepted, revision: next.revision }) === JSON.stringify(next);
 }
 
@@ -340,6 +386,9 @@ export function commitNbaSharedSeason(expected: Revision | null, change: NbaShar
     }
     if (current ? !keepsRehabSessions(current, next) : next.rehabSessions !== undefined) {
       throw new Error('The rehab record must match the accepted athlete session.');
+    }
+    if (current ? !keepsTrades(current, next) : next.trades !== undefined) {
+      throw new Error('Trade history must match the accepted roster swap.');
     }
     store.put(next, SLOT);
     return next;

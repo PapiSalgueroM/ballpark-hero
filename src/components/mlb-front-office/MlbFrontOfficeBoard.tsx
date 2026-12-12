@@ -5,8 +5,9 @@ import { buildDraftNight } from '@/lib/draftNight';
 import type { DraftNight } from '@/lib/draftNight';
 import { Briefcase, Crown, RotateCcw, ShieldHalf } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
-import { FrontOfficeSaveGate } from '@/components/front-office-shared/FrontOfficeSaveGate';
-import { keepFrontOfficeRecap, useFrontOfficeSave, type FrontOfficeSave } from '@/components/front-office-shared/useFrontOfficeSave';
+import { CareerSaveGate } from '@/components/CareerSaveGate';
+import { keepFrontOfficeRecap } from '@/components/front-office-shared/keepFrontOfficeRecap';
+import { useLocalCareerSave, type LocalCareerSave } from '@/hooks/useLocalCareerSave';
 import { MLB_TEAMS, MLB_TEAM_MAP } from '@/data/conquestDataMlb';
 import {
   initMlbLeague, simMlbRound, mlbStandings, runMlbPlayoffs, mlbOffseason,
@@ -185,11 +186,11 @@ interface SaveShape {
 }
 
 export default function MlbFrontOfficeBoard() {
-  const save = useFrontOfficeSave(SAVE_KEY);
-  return <FrontOfficeSaveGate save={save}><MlbFranchise save={save} /></FrontOfficeSaveGate>;
+  const save = useLocalCareerSave(SAVE_KEY);
+  return <CareerSaveGate save={save}><MlbFranchise save={save} /></CareerSaveGate>;
 }
 
-function MlbFranchise({ save }: { save: FrontOfficeSave }) {
+function MlbFranchise({ save }: { save: LocalCareerSave }) {
   const { confirmed, write: writeSave } = save;
   const [phase, setPhase] = useState<Phase>('pick');
   /* Round 204: the hub is tiles now, so null means the hub itself and a

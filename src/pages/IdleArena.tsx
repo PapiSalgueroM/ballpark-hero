@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { GameNavbar } from '@/components/game/GameNavbar';
 import PageSeo from '@/components/seo/PageSeo';
 import GameSeoContent from '@/components/seo/GameSeoContent';
+import SaveMovedNotice from '@/components/SaveMovedNotice';
 import { HubTiles, HubPanelHeader, type HubTile } from '@/components/hub/HubTiles';
 import { ConfettiBurst, CelebrationStyles } from '@/components/club-manager/Celebration';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
@@ -33,7 +34,10 @@ const roomPerk = PERKS.find(p => p.id === ROOM_EXAMPLE.perk) ?? PERKS[0];
 const BALLS = ['⚽', '🏀', '⚾', '🏒', '🏈', '🎾', '🏐', '🏉'];
 
 const IdleArena = () => {
-  const { state: s, fresh, offline, dismissOffline, floaters, doTap, doBuy, doUpgrade, doLift, lastLift, dismissLift, doPerk } = useIdleArena();
+  const {
+    state: s, fresh, offline, dismissOffline, floaters, doTap, doBuy, doUpgrade, doLift, lastLift, dismissLift, doPerk,
+    saveStatus, retrySave,
+  } = useIdleArena();
   const [panel, setPanel] = useState<Panel>(null);
   const [mode, setMode] = useState<BuyMode>(1);
   const [showHelp, setShowHelp] = useState(fresh);
@@ -132,6 +136,7 @@ const IdleArena = () => {
     },
   ];
 
+  if (saveStatus === 'moved') return <SaveMovedNotice message="This arena changed in another tab. Reload to continue." />;
   return (
     <div className="min-h-screen bg-background">
       <GameNavbar />
@@ -140,8 +145,14 @@ const IdleArena = () => {
         description="Tap to score, sign a squad that scores for you, and come back to a bigger number. A free sports idle clicker with eight archetypes, fourteen upgrades, trophies that make every run stronger, and eight hours of offline earnings. No sign-up."
         path="/idle-arena"
       />
-      <main id="dukb-main" className="max-w-2xl mx-auto px-4 py-4 md:py-8">
+      <main id="dukb-main" aria-busy={saveStatus === 'pending' || undefined} className="max-w-2xl mx-auto px-4 py-4 md:py-8">
         <CelebrationStyles />
+        {saveStatus === 'failed' && (
+          <div role="alert" data-no-prerender className="mb-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs">
+            <p>Arena progress is not saved on this device. Keep this page open and retry.</p>
+            <button type="button" onClick={retrySave} className="mt-2 min-h-11 rounded-full border border-destructive/50 px-3 font-bold">Retry save</button>
+          </div>
+        )}
         <header className="text-center mb-3">
           <h1 className="text-3xl md:text-5xl font-bold tracking-[0.08em] text-primary font-display">IDLE ARENA</h1>
           <div className="flex items-center justify-center gap-3 mt-1 text-xs text-muted-foreground">

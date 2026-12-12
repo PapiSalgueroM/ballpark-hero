@@ -247,6 +247,8 @@ else if (CONTROL === 'classic-nba-hold') {
   control(file, 'saveHold.current ??= holdPendingSave(retrySave);', '', true);
   control(file, 'if (saveWriteFailed && !hasCareerSaveLock()) return holdPendingSave(retrySave);', '', true);
 }
+else if (CONTROL === 'aussie-hold') control('src/hooks/useAussieRulesLeague.ts',
+  'saveHold.current ??= holdPendingSave(() => {', 'saveHold.current ??= ((ignored: () => boolean) => () => { void ignored; })(() => {', true);
 else if (['newsite', 'stale', 'partial', 'second', 'twolists', 'gone', 'floor'].includes(CONTROL)) { /* set up in section 7, once the scan knows where */ }
 else if (CONTROL) { console.error(`unknown SIM_STORAGE_WRITES_CONTROL=${CONTROL}`); process.exit(2); }
 /** Section 7's planted controls add text at the end of a file, in memory only. */
@@ -548,12 +550,14 @@ console.log('6. "full" is taken back in one place, the recheck, and never while 
    scan gives it there. Reasons name the line that shows them, as read on
    2026-10-10; the keys, not the lines, are what the harness holds. */
 const NAMED = [
+  { file: 'src/hooks/useAussieRulesLeague.ts', keys: ['write:savePrepared'],
+    why: 'ordinary play and retry retain exact prepared bytes until a checked write or ownership moves' },
   { file: 'src/components/us-career/UsCareerBoard.tsx', keys: ['state:saveFailure'],
     why: 'the refusal effect retries the same pending athlete bytes or removal with a source check under the career lock; the shorter in-flight holds only protect queued work' },
   { file: 'src/pages/SoccerCareer.tsx', keys: ['state:saveFailed'],
     why: 'the page retries the latest fenced career save before an app refresh while the save warning is active' },
-  { file: 'src/components/front-office-shared/useFrontOfficeSave.ts', keys: ['write:mutate'],
-    why: 'the shared NFL, MLB and NHL writer holds queued and refused franchise bytes until its checked retry writes them or discovers a moved slot' },
+  { file: 'src/hooks/useLocalCareerSave.ts', keys: ['write:mutate'],
+    why: 'the shared local writer holds queued and refused career bytes until its checked retry writes them or discovers a moved slot' },
   { file: 'src/components/college-dynasty/CollegeDynastyBoard.tsx', keys: ['write:commitDraft', 'keeps:retrySave'],
     why: 'the retry holds and compares the source before committing the same draft under the shared save lock' },
   { file: 'src/components/nrl-manager/NrlWorldCup.tsx', keys: ['state:saveFailed', 'keeps:safeSetItem'],
@@ -607,8 +611,10 @@ const NOTHING_HELD = [
     why: 'the saved season point and verified recovery copy stay available while the slot is checked again' },
   { file: 'src/lib/clubManagerCheckpoint.ts', keys: ['write:keepClubManagerCheckpoint', 'write:replaceWithCheckpoint'],
     why: 'the completed rollover is verified before the optional checkpoint write; a refused restore already has a saved checkpoint and requires new confirmation' },
-  { file: 'src/hooks/useAussieRulesLeague.ts', keys: ['write:switchNames'],
+  { file: 'src/hooks/useAussieRulesLeague.ts', keys: ['write:writeClubNames'],
     why: 'the name change advances no gameplay, and a refused switch leaves either the original career or its exact recovery copy available for retry' },
+  { file: 'src/components/fight-career/FightCareerBoard.tsx', keys: ['write:keepPastFighter', 'keeps:keepPastFighter', 'keeps:persist'],
+    why: 'an archive failure leaves the retired fighter active, and a reset verifies that same archive first. The shared local writer holds active turns and resets until acknowledged' },
   { file: 'src/lib/clubManagerHandOver.ts', keys: ['write:writeParked', 'keeps:saveCareer', 'keeps:writeParked', 'keeps:switchSlot'],
     why: 'handOverCareer, Hot Seat\'s hand over to Club Manager (Round 1592): a refused write answers "failed" with every career where it was (the parked write is taken back out, a refused swap rolls itself back, a replaced career\'s kept aside copy is removed), and the run stays in the hot seat save' },
   { file: 'src/lib/rankEmCircuit.ts', keys: ['write:saveCircuit'],
@@ -656,16 +662,12 @@ const OWED = [
     why: 'the Footle practice run and the unlimited session play on in the page ("reloading may lose your progress")' },
   { file: 'src/pages/RankEm.tsx', keys: ['state:saveFailed', 'keeps:saveCircuit'], owner: 'the other lane', listed: '2026-10-10',
     why: 'the circuit plays on in the page after saveCircuit answers false' },
-  { file: 'src/hooks/useAussieRulesLeague.ts', keys: ['state:storageNotice'], owner: 'this lane', listed: '2026-10-10',
-    why: '"Your season is running here, but this browser could not save it": the season lives in the page' },
   { file: 'src/hooks/useAussieRulesManager.ts', keys: ['state:storageNotice'], owner: 'this lane', listed: '2026-10-10',
     why: 'the same words and the same shape as the league hook' },
   { file: 'src/hooks/useStadiumTycoon.ts', keys: ['state:ticketSaveFailed', 'keeps:saveTicketState'], owner: 'to be named by the lead', listed: '2026-10-10',
     why: 'a ticket policy is committed to the page first and saved after; refused, the card offers a retry and the seam is not told' },
   { file: 'src/lib/tycoonRewards.ts', keys: ['write:saveLedger'], owner: 'to be named by the lead', listed: '2026-10-10',
     why: 'a refused ledger write sets memoryOnly: the gems last for this visit only' },
-  { file: 'src/hooks/useMmaPromotion.ts', keys: ['write:change'], owner: 'to be named by the lead', listed: '2026-10-10',
-    why: 'a refused write sets blocked.current and the session carries on in the page under its notice' },
   { file: 'src/hooks/useNbaConnections.ts', keys: ['state:notesWarning'], owner: 'to be named by the lead (low: scratch notes, the daily result has its own save)', listed: '2026-10-10',
     why: 'the working groups stay in the page when their write is refused' },
   { file: 'src/hooks/useNhlConnections.ts', keys: ['state:notesWarning'], owner: 'to be named by the lead (low: scratch notes, the daily result has its own save)', listed: '2026-10-10',
@@ -724,6 +726,7 @@ let owedTotal = 0;
   if (CONTROL === 'unnamed' || CONTROL === 'deadhold') aim.what = `${NAMED[0].file} ${NAMED[0].keys.join(' + ')}`;
   if (CONTROL === 'nativeunlink') aim.what = 'src/components/nrl-manager/NrlWorldCup.tsx state:saveFailed + keeps:safeSetItem';
   if (CONTROL === 'classic-nba-hold') aim.what = 'src/components/nba-front-office/NbaFrontOfficeBoard.tsx state:saveWriteFailed + keeps:writeFranchiseSave';
+  if (CONTROL === 'aussie-hold') aim.what = 'src/hooks/useAussieRulesLeague.ts write:savePrepared';
   /* The controls below bring their own file and their own list entry, so
      they keep working whatever the lists hold on the day. */
   const plantFile = () => {
@@ -954,7 +957,7 @@ let owedTotal = 0;
   for (const entry of OWED) console.log(`           owed: ${entry.file} [${entry.keys.join(', ')}], owner ${entry.owner}, listed ${entry.listed}`);
 }
 
-const AIMED = ['unnamed', 'newsite', 'stale', 'deadhold', 'nativeunlink', 'classic-nba-hold', 'partial', 'second', 'twolists', 'gone', 'floor'].includes(CONTROL);
+const AIMED = ['unnamed', 'newsite', 'stale', 'deadhold', 'nativeunlink', 'classic-nba-hold', 'aussie-hold', 'partial', 'second', 'twolists', 'gone', 'floor'].includes(CONTROL);
 const CONSENT_AIMED = ['rawconsent', 'shadowseam', 'seamraw'].includes(CONTROL);
 if (CONSENT_AIMED && !consentControlFired) {
   console.log(`\nsimStorageWrites (control ${CONTROL}): DID NOT FIRE. Section 1 never rejected the consent writer, so other failures prove nothing`);

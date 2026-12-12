@@ -17,6 +17,11 @@ export function careerSaveLockName(path: string, saveKey: string): string | null
     case '/front-office':
     case '/mlb-front-office':
     case '/nhl-front-office':
+    case '/aussie-rules-manager':
+    case '/fight-gym':
+    case '/fight-career':
+    case '/fight-promoter':
+    case '/idle-arena':
     case '/nba-my-career':
     case '/nfl-my-career':
     case '/mlb-my-career':

@@ -7,9 +7,9 @@ import { NBA_ROSTER_MAX, nbaCapUsed, type NbaPos } from '@/lib/nbaFrontOffice';
 import { NBA_ROTATION_MINUTES, nbaRotationPreferences, nbaRotationSlots } from '@/lib/nbaRotation';
 import {
   createNbaSharedSeason, nbaSharedCompletedMatches, nbaSharedStandings, setNbaSharedRotation,
-  previewNbaSharedDraft, startNextNbaSharedSeason, tradeNbaSharedPlayers, trainNbaSharedAthlete, NBA_SHARED_ROUNDS,
+  previewNbaSharedDraft, startNextNbaSharedSeason, resolveNbaSharedTrade, trainNbaSharedAthlete, NBA_SHARED_ROUNDS,
   NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_TRAINING_LIMIT,
-  type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonRecord,
+  type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonRecord, type NbaSharedTradeDecline, type NbaSharedTradeReceipt,
 } from '@/lib/nbaSharedSeason';
 import { advanceNbaSharedSeasonWithEvents, type NbaSharedTurnAction } from '@/lib/nbaSharedSeasonEvents';
 import { nbaSharedMinimumAgents, signNbaSharedMinimum, type NbaSharedSigningReceipt } from '@/lib/nbaSharedSigning';
@@ -311,6 +311,7 @@ function SeasonArchive({ world }: { world: NbaSharedSeason }) {
       <SeasonRecap world={archived} />
       <SeasonLine world={archived} />
       {archived.openingSigning && <SigningReceipt signing={archived.openingSigning} />}
+      <TradeHistory receipts={archived.trades} />
       {archived.rehabSessions && (
         <details>
           <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary">Rehab history</summary>
@@ -441,15 +442,36 @@ function Rotation({ world, pending, onPick }: {
   );
 }
 
-function Trades({ world, pending, onOffer }: {
+function TradeReceipt({ receipt }: { receipt: NbaSharedTradeReceipt }) {
+  return <p className="text-sm" data-shared-trade-receipt={receipt.sequence}>
+    Trade complete. Acquired {receipt.incoming.name} for {receipt.outgoing.name}. {teamName(receipt.partner)} · Round {receipt.round}
+  </p>;
+}
+
+function TradeHistory({ receipts }: { receipts?: NbaSharedTradeReceipt[] }) {
+  if (!receipts?.length) return null;
+  const latest = receipts[receipts.length - 1];
+  return <section className="space-y-2" aria-label="Trade receipts">
+    <TradeReceipt receipt={latest} />
+    {receipts.length > 1 && <details>
+      <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary">Earlier trades</summary>
+      <ul className="space-y-2">
+        {receipts.slice(0, -1).reverse().map(receipt => <li key={receipt.sequence}><TradeReceipt receipt={receipt} /></li>)}
+      </ul>
+    </details>}
+  </section>;
+}
+
+function Trades({ world, pending, error, onOffer }: {
   world: NbaSharedSeason;
   pending: boolean;
-  onOffer: (partner: string, outgoing: string, incoming: string) => Promise<boolean>;
+  error: string | null;
+  onOffer: (partner: string, outgoing: string, incoming: string) => Promise<NbaSharedTradeDecline | null>;
 }) {
   const [partner, setPartner] = useState('');
   const [outgoing, setOutgoing] = useState('');
   const [incoming, setIncoming] = useState('');
-  const [receipt, setReceipt] = useState<{ accepted: boolean; incomingName: string; outgoingName: string } | null>(null);
+  const [decline, setDecline] = useState<NbaSharedTradeDecline | null>(null);
   const from = world.league.teams[world.team];
   const to = world.league.teams[partner];
   const tradeable = from.players.filter(player => player.id !== world.athleteId);
@@ -459,8 +481,8 @@ function Trades({ world, pending, onOffer }: {
   const offer = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!yourPick || !theirPick || pending) return;
-    const accepted = await onOffer(partner, outgoing, incoming);
-    setReceipt({ accepted, incomingName: theirPick.name, outgoingName: yourPick.name });
+    setDecline(null);
+    setDecline(await onOffer(partner, outgoing, incoming));
   };
 
   return (
@@ -470,7 +492,7 @@ function Trades({ world, pending, onOffer }: {
       <fieldset className="min-w-0 space-y-3" disabled={pending || world.phase !== 'regular'}>
         <label className="block text-sm font-semibold">
           Trade partner
-          <select className={`mt-1 ${fieldClass}`} value={partner} onChange={event => { setPartner(event.target.value); setIncoming(''); setReceipt(null); }}>
+          <select className={`mt-1 ${fieldClass}`} value={partner} onChange={event => { setPartner(event.target.value); setIncoming(''); setDecline(null); }}>
             <option value="">Pick a team</option>
             {leagueClubs.filter(club => club.id !== world.team).map(club => <option key={club.id} value={club.id}>{teamName(club.id)}</option>)}
           </select>
@@ -478,14 +500,14 @@ function Trades({ world, pending, onOffer }: {
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="block min-w-0 text-sm font-semibold">
             Offer player
-            <select className={`mt-1 ${fieldClass}`} value={yourPick?.id ?? ''} onChange={event => { setOutgoing(event.target.value); setReceipt(null); }}>
+            <select className={`mt-1 ${fieldClass}`} value={yourPick?.id ?? ''} onChange={event => { setOutgoing(event.target.value); setDecline(null); }}>
               <option value="">Pick a teammate</option>
               {tradeable.map(player => <option key={player.id} value={player.id}>{player.name} · {player.ovr} · ${player.salary.toFixed(1)}M</option>)}
             </select>
           </label>
           <label className="block min-w-0 text-sm font-semibold">
             Request player
-            <select className={`mt-1 ${fieldClass}`} value={theirPick?.id ?? ''} disabled={!to} onChange={event => { setIncoming(event.target.value); setReceipt(null); }}>
+            <select className={`mt-1 ${fieldClass}`} value={theirPick?.id ?? ''} disabled={!to} onChange={event => { setIncoming(event.target.value); setDecline(null); }}>
               <option value="">Pick a player</option>
               {to?.players.map(player => <option key={player.id} value={player.id}>{player.name} · {player.ovr} · ${player.salary.toFixed(1)}M</option>)}
             </select>
@@ -493,10 +515,10 @@ function Trades({ world, pending, onOffer }: {
         </div>
         <button type="submit" className={primaryButtonClass} disabled={!yourPick || !theirPick}>Offer trade</button>
       </fieldset>
-      {receipt && !pending && <p role="status" className="text-sm">
-        {receipt.accepted ? `Trade complete. Acquired ${receipt.incomingName} for ${receipt.outgoingName}.`
-          : 'Trade did not go through. Check the player values and salary fit, then try another offer.'}
+      {!pending && !error && decline && <p role="status" className="text-sm">
+        {decline === 'rejected' ? 'The other team declined this offer.' : 'This offer does not fit the current rosters or salary rules.'}
       </p>}
+      <TradeHistory receipts={world.trades} />
     </form>
   );
 }
@@ -566,6 +588,15 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
     : '';
   const perform = (change: (current: NbaSharedSeason) => NbaSharedSeason) =>
     commit(current => current ? change(current) : current);
+  const offerTrade = async (partner: string, outgoing: string, incoming: string): Promise<NbaSharedTradeDecline | null> => {
+    let decline: NbaSharedTradeDecline | null = null;
+    await perform(current => {
+      const result = resolveNbaSharedTrade(current, partner, outgoing, incoming);
+      if (result.outcome !== 'accepted') decline = result.outcome;
+      return result.world;
+    });
+    return decline;
+  };
   const play = (action: NbaSharedTurnAction) => {
     if (!world) return;
     const command = { worldId: world.id, season: world.league.season, round: world.league.round, action, role };
@@ -641,8 +672,7 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
           }} />}
           {activePanel.id === 'rotation' && <Rotation world={world} pending={pending} onPick={(slot, id) => { void perform(current => setNbaSharedRotation(current, slot, id)); }} />}
           {activePanel.id === 'trades' && (
-            <Trades world={world} pending={pending} onOffer={(partner, outgoing, incoming) =>
-              perform(current => tradeNbaSharedPlayers(current, partner, outgoing, incoming))} />
+            <Trades world={world} pending={pending} error={error} onOffer={offerTrade} />
           )}
           {activePanel.id === 'free-agents' && <FreeAgents world={world} pending={pending} onSign={id => {
             void perform(current => signNbaSharedMinimum(current, id));
@@ -668,6 +698,7 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
             </p>}
             {latestRehab && <p className="mt-1 text-sm" data-shared-rehab-receipt>{rehabSummary(latestRehab)}</p>}
             {world.openingSigning && <SigningReceipt signing={world.openingSigning} />}
+            <TradeHistory receipts={world.trades} />
             <p ref={phaseLabel} tabIndex={-1} className="mt-1 text-sm" data-shared-season-phase role={simulatingRegularSeason ? 'status' : undefined}>
               {simulatingRegularSeason ? `Saved ${world.league.round - 1} of ${NBA_SHARED_ROUNDS} rounds`
                 : world.phase === 'regular' ? `Round ${world.league.round} of ${NBA_SHARED_ROUNDS}${nextOpponent ? ` · Next ${nextOpponent}` : ''}`

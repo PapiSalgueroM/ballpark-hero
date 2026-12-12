@@ -10,12 +10,15 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 - [x] Refresh at 11:43:15 a.m. ET on December 12, 2026. The source table contained zero additional reports.
 - [x] Refresh at 12:19:50 p.m. ET on December 12, 2026. The source table contained zero additional reports.
 - [x] Refresh at 12:52:22 p.m. ET on December 12, 2026. The source table contained zero additional reports. The rolling 14 days contained 44 of the 47 already reviewed.
+- [x] Refresh at 1:22:34 p.m. ET on December 12, 2026. The source table contained zero additional reports.
 - [ ] Close the investigation and implementation work below. Changes to the reports' live status require verified release evidence.
 - [x] Fix the recovery overlap in Club Manager. Both setup actions and Quick Sim passed direct pointer checks at 320 and 390 pixels, with both backups and the parked career intact. The NFL My Career modal footer passed its neighboring check. [Club Manager evidence](audits/CLUB-MANAGER-RECOVERY-DOCKS-2026-12-12.md)
 - [x] Fix the concurrent restore losses in classic NBA Front Office, College Football Dynasty and College Basketball Dynasty. The browser kept exactly one byte-for-byte copy of each accepted result. Duke could also advance while Alabama's separate save lock was held. [Classic career recovery evidence](audits/CLASSIC-CAREER-RECOVERY-2026-12-12.md)
 - [x] Verify the fixes for the same race in classic NFL, MLB and NHL Front Office and in the shared classic My Career writer. Real browser turns survived in all three front offices and NFL My Career. Mounted tests also verified NBA, MLB and NHL My Career. [Follow-up evidence](audits/CLASSIC-CAREER-RECOVERY-2026-12-12.md#nfl-mlb-nhl-and-classic-my-career-follow-up)
-- [ ] Fix the same race in Aussie Rules Manager and Fight Gym. The mounted predecessor saved a Fremantle round and an Oakford gym week before staged recovery replaced the active career. The game results were missing from the active record and its backups. The chronological control preserved each result.
-- [ ] Fix the same race in Fight Career, Boxing Promoter and MMA Promoter. Normal controls saved a bout, a promoted show and a month-end result. Each then disappeared during the staged restore. The same actions survived when run in order.
+- [x] Fix the same race in Aussie Rules Manager, Fight Gym, Fight Career, Boxing Promoter and MMA Promoter. The browser kept each accepted result in one exact recovery copy. [Evidence](audits/WIDER-CAREER-RECOVERY-2026-12-12.md)
+- [x] Fix the Idle Arena overwrite during recovery and through a stale tab's close events. The browser kept the accepted signing and the restored save through the stale tab's lifecycle and navigation. [Evidence](audits/WIDER-CAREER-RECOVERY-2026-12-12.md)
+- [x] Keep homepage keyboard focus on the same Fight Promoter link when a storage update changes which mode is current. [Mounted proof](../src/test/fightPromoterHomeResume.test.tsx)
+- [ ] Fix the Stadium Tycoon race reproduced through the Ticket Office upgrade and page close. Verify the exact foreground write and the older restore in real tabs.
 
 | Area | Report references | Issue and current disposition |
 | --- | --- | --- |
@@ -90,6 +93,7 @@ The save audit reproduced lost turns and conflicting imports in Soccer Career an
 - [x] Verify the shared opponent team profile in Soccer Career and both NBA Shared Season roles. After a real round, all three screens read the correct saved standings without changing the save. [Mounted evidence](../src/test/simulationTeamProfiles.test.tsx) · [NBA browser evidence](audits/NBA-SHARED-REHAB-2026-12-12.md)
 - [x] Verify Soccer Career's postseason events. Each played Championship club fixture saved its match book date and score, and the archived bracket kept its seven results. Both browser sizes passed. [Postseason evidence](audits/SOCCER-PLAYED-MATCH-EVENTS-2026-12-12.md)
 - [x] Verify a player-directed NBA rehab session from a naturally injured save. It uses the shared preparation budget, affects the next game and survives role switches and rollover. The quota and no-rehab controls verified the saved effect. [Rehab evidence](audits/NBA-SHARED-REHAB-2026-12-12.md)
+- [x] Verify linked NBA trade receipts in both roles. The browser kept two accepted roster swaps and all 1,319 results through rollover. A refused save leaves the roster unchanged. [Trade verification](audits/NBA-SHARED-TRADES-2026-12-12.md)
 - [x] Verify NBA regular-season batch advancement, pause and resume. A native blocked writer let the browser pause before the first batch finished. Exactly five played rounds were kept. The resumed season matched all 1,230 scores, and the ignored-pause control advanced too far. [Batch evidence](audits/NBA-REGULAR-SEASON-CHECKPOINTS-2026-12-12.md)
 - [ ] Extend the verified event and clock contracts beyond settled club matches and add the remaining command, profile and adapter coverage.
 - [x] Verify the Soccer Career two-tab save and restore using a real turn, the original selected slot and exact displaced save bytes. [Save and restore evidence](audits/SOCCER-CAREER-SAVE-CONCURRENCY-2026-12-11.md)

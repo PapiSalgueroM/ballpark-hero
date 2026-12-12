@@ -4,8 +4,9 @@ import { buildDraftNight } from '@/lib/draftNight';
 import type { DraftNight } from '@/lib/draftNight';
 import { Briefcase, Crown, RotateCcw, ShieldHalf } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
-import { FrontOfficeSaveGate } from '@/components/front-office-shared/FrontOfficeSaveGate';
-import { keepFrontOfficeRecap, useFrontOfficeSave, type FrontOfficeSave } from '@/components/front-office-shared/useFrontOfficeSave';
+import { CareerSaveGate } from '@/components/CareerSaveGate';
+import { keepFrontOfficeRecap } from '@/components/front-office-shared/keepFrontOfficeRecap';
+import { useLocalCareerSave, type LocalCareerSave } from '@/hooks/useLocalCareerSave';
 import { NHL_TEAMS, NHL_TEAM_MAP } from '@/data/conquestDataNhl';
 import {
   initNhlLeague, simNhlRound, nhlFoStandings, runNhlFoPlayoffs, nhlOffseason,
@@ -321,11 +322,11 @@ function ContributorPicker({ league, team, onApply, onAuto, onTrial, onBack }: {
 }
 
 export default function NhlFrontOfficeBoard() {
-  const save = useFrontOfficeSave(SAVE_KEY);
-  return <FrontOfficeSaveGate save={save}><NhlFranchise save={save} /></FrontOfficeSaveGate>;
+  const save = useLocalCareerSave(SAVE_KEY);
+  return <CareerSaveGate save={save}><NhlFranchise save={save} /></CareerSaveGate>;
 }
 
-function NhlFranchise({ save }: { save: FrontOfficeSave }) {
+function NhlFranchise({ save }: { save: LocalCareerSave }) {
   const { confirmed, write: writeSave } = save;
   const [phase, setPhase] = useState<Phase>('pick');
   const [saveError, setSaveError] = useState(false);

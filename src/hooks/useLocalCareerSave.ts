@@ -1,7 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
 import { holdPendingSave } from '@/lib/safeStorage';
-import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
 
 type SaveResult = 'written' | 'moved' | 'failed';
 type Options = {
@@ -18,7 +17,7 @@ type Task = Options & {
   earlierAttempts?: Set<string | null>;
 };
 
-export function useFrontOfficeSave(saveKey: string) {
+export function useLocalCareerSave(saveKey: string) {
   const confirmed = useRef<string | null>();
   const held = useRef<Task | null>(null);
   const writing = useRef(false);
@@ -103,15 +102,4 @@ export function useFrontOfficeSave(saveKey: string) {
   };
 }
 
-export type FrontOfficeSave = ReturnType<typeof useFrontOfficeSave>;
-
-/** Preserve the exact old recap once before installing its generated draft. */
-export function keepFrontOfficeRecap(path: string, raw: string, current: string | null): boolean {
-  const entry = routeSaveEntry(path);
-  if (!entry) return false;
-  const backup = backupKeysOf(entry, localStorage).find(key => localStorage.getItem(key) === raw);
-  if (backup !== undefined) return true;
-  if (current !== raw) return false;
-  const copy = copyAside(entry, localStorage, undefined, false, { raw, slot: 1 });
-  return !!(copy.ok && copy.backupKey && localStorage.getItem(copy.backupKey) === raw);
-}
+export type LocalCareerSave = ReturnType<typeof useLocalCareerSave>;

@@ -24,6 +24,14 @@ const allGames = [
     gamesPerRound: 4, frontOffice: true, openTile: 'Play' },
   { route: '/nfl-my-career', key: 'nfl-my-career-save-v1', active: 'Mason Calloway', old: 'Elliot Kerrigan',
     round: 'Season', athlete: true },
+  { route: '/fight-gym', key: 'fight-gym-save-v1', active: 'Oakford Gym', old: 'Fenwick Gym',
+    round: 'Week', fixture: 'gym', action: 'Nothing this week, pay the bills' },
+  { route: '/fight-promoter?mode=boxing', key: 'fight-promoter-save-v1', active: 'Oakford Boxing', old: 'Fenwick Boxing',
+    round: 'Show', fixture: 'boxing', action: 'Put the show on' },
+  { route: '/fight-promoter?mode=mma', key: 'dukb-mma-promoter-v1', active: 'Oakford MMA', old: 'Fenwick MMA',
+    round: 'Month', fixture: 'mma', action: /^Rest a month/ },
+  { route: '/aussie-rules-manager', key: 'aussie-rules-manager-save-v2', active: 'club-00', old: 'club-07',
+    round: 'Round', fixture: 'aussie', action: 'Play the whole match' },
 ];
 const only = process.env.ONLY?.split(',').map(route => route.trim());
 assert(!only || only.every(route => allGames.some(game => game.route === route)), 'ONLY must name a supported route.');
@@ -31,20 +39,38 @@ const games = allGames.filter(game => !only || only.includes(game.route));
 const lockFor = game => 'dukb-career-save:' + game.key;
 const backupFor = game => game.key + '.broken-2026-12-01T10-00-00';
 const turn = (page, game, position) => page.getByRole('button', {
-  name: game.athlete ? `Play the ${position.year} season` : `Play ${game.round} ${position.round}`, exact: true,
+  name: game.action ?? (game.athlete ? `Play the ${position.year} season` : `Play ${game.round} ${position.round}`), exact: true,
 });
 const read = (page, key) => page.evaluate(key => localStorage.getItem(key), key);
-const positionOf = save => save.st ?? (save.c
-  ? { round: save.c.seasons.length + 1, year: save.c.year, myTeam: save.c.name }
-  : { round: save.league.round ?? save.league.week, myTeam: save.myTeam });
+function positionOf(save, game) {
+  if (game.fixture === 'gym') return { round: save.g.week, myTeam: save.g.name, cash: save.g.money };
+  if (game.fixture === 'boxing') return { round: save.st.show, myTeam: save.st.name, cash: save.st.money };
+  if (game.fixture === 'mma') return { round: save.state.month, myTeam: save.state.name, cash: save.state.cash };
+  if (game.fixture === 'aussie') return { round: save.results.length / 9 + 1, myTeam: save.myClub };
+  if (game.athlete) return { round: save.c.seasons.length + 1, year: save.c.year, myTeam: save.c.name };
+  return save.st ?? { round: save.league.round ?? save.league.week, myTeam: save.myTeam };
+}
 
-async function nflAthleteFixtures() {
+async function savedCareerFixtures() {
   const { outputFiles } = await build({
     stdin: { contents: `
       import { NFL_CAREER_SPORT as sport } from './src/lib/nflCareerSport';
       import { defaultAppearance } from './src/lib/soccerCareerAppearance';
       import { keyedRng } from './src/lib/keyedRng';
-      export function opening(name) {
+      import { newGym, weeklyCost } from './src/lib/fightGym';
+      import { legalMatch, newPromoter } from './src/lib/fightPromoter';
+      import { MMA_REST_COST, newMmaPromotion } from './src/lib/mmaPromotion';
+      import { createLeague, CURRENT_CLUB_SET, reduceLeague } from './src/lib/aussieRulesLeague';
+      export { MMA_REST_COST, weeklyCost };
+      export function opening(name, mode) {
+        if (mode === 'gym') return JSON.stringify({ g: newGym(name, name) });
+        if (mode === 'boxing') return JSON.stringify({ st: newPromoter(name, name) });
+        if (mode === 'mma') return JSON.stringify({ version: 1, state: newMmaPromotion(name, name),
+          plan: { venueId: 'club', ticketPrice: 25, bookings: [] }, view: 'dashboard', resultIndex: null });
+        if (mode === 'aussie') {
+          const seed = name === 'club-00' ? 57 : 199;
+          return JSON.stringify(reduceLeague(createLeague(seed, name, CURRENT_CLUB_SET, true), { type: 'prepare', choice: 'train' }));
+        }
         const pos = 'QB';
         for (let draw = 0; draw < 40; draw++) {
           const rng = keyedRng(name + ' recovery browser ' + draw);
@@ -56,6 +82,11 @@ async function nflAthleteFixtures() {
           return JSON.stringify({ c, phase: 'season', teamQuality, coach: null });
         }
         throw new Error('The fixture needs a quarterback who earned a starting role.');
+      }
+      export function boxers(raw) {
+        const { st } = JSON.parse(raw);
+        const first = st.pool.find(f => st.pool.some(opponent => legalMatch(f, opponent)));
+        return [first.name, st.pool.find(opponent => legalMatch(first, opponent)).name];
       }
     `, resolveDir: root, loader: 'ts' },
     bundle: true, write: false, format: 'esm', platform: 'node',
@@ -74,27 +105,27 @@ async function newContext(browser) {
   return context;
 }
 
-async function newCareer(page, game, name, athleteFixtures) {
+async function newCareer(page, game, name, fixtures) {
   page.setDefaultTimeout(15000);
-  if (game.athlete) {
+  if (game.athlete || game.fixture) {
     await page.goto(fixture);
-    const bytes = athleteFixtures.opening(name);
+    const bytes = fixtures.opening(name, game.fixture);
     await page.evaluate(({ key, route, bytes }) => {
       localStorage.setItem('rules-gate-seen:' + route, '1');
       localStorage.setItem(key, bytes);
-    }, { key: game.key, route: game.route, bytes });
+    }, { key: game.key, route: game.route.split('?')[0], bytes });
   }
   await page.goto(origin + game.route);
   const help = page.getByRole('button', { name: /let.s play|close the help/i }).first();
   if (await help.isVisible()) await help.click();
-  if (!game.athlete) {
+  if (!game.athlete && !game.fixture) {
     const team = game.frontOffice ? `^${name}` : `^${name} Prestige`;
     await page.getByRole('button', { name: new RegExp(team, 'i') }).first().click();
   }
   await page.waitForFunction(key => Boolean(localStorage.getItem(key)), game.key);
   const raw = await read(page, game.key);
-  assert.equal(positionOf(JSON.parse(raw)).round, 1);
-  if (game.athlete) await turn(page, game, positionOf(JSON.parse(raw))).waitFor();
+  assert.equal(positionOf(JSON.parse(raw), game).round, 1);
+  if (game.athlete || game.fixture === 'gym' || game.fixture === 'mma') await turn(page, game, positionOf(JSON.parse(raw), game)).waitFor();
   return raw;
 }
 
@@ -139,7 +170,30 @@ async function captureRound(page, game) {
   }, { name: lockFor(game), key: game.key, control: control === 'unlocked-round' });
 }
 
-function acceptedResult(game, position, save) {
+function acceptedResult(game, position, save, starting, fixtures) {
+  if (game.fixture === 'gym') {
+    assert.equal(save.g.money, Math.round((position.cash - fixtures.weeklyCost(starting.g)) * 1000) / 1000);
+    return `cash ${save.g.money}m`;
+  }
+  if (game.fixture === 'boxing') {
+    assert.equal(save.st.history.length, 1);
+    const [show] = save.st.history;
+    assert(show.attendance > 0);
+    assert.equal(save.st.money, Math.round((position.cash + show.profit) * 1000) / 1000);
+    return `${show.attendance} tickets, cash ${save.st.money}m`;
+  }
+  if (game.fixture === 'mma') {
+    assert.equal(save.state.cash, position.cash - fixtures.MMA_REST_COST);
+    assert.equal(save.state.history.length, starting.state.history.length);
+    return `cash $${save.state.cash}`;
+  }
+  if (game.fixture === 'aussie') {
+    assert.equal(save.results.length, 9);
+    assert.equal(save.phase, 'report');
+    assert.equal(save.match.quarter, 4);
+    assert([save.match.homeId, save.match.awayId].includes(position.myTeam));
+    return 'all nine scores and the full-time report';
+  }
   if (game.athlete) {
     const season = save.c.seasons.at(-1);
     assert.equal(season.year, position.year);
@@ -167,13 +221,14 @@ function acceptedResult(game, position, save) {
   return played.map(match => `${match.us}-${match.them}`).join(', ');
 }
 
-async function checkRestore({ holder, writer, restore, game, old, whileHeld }) {
+async function checkRestore({ holder, writer, restore, game, old, whileHeld, fixtures }) {
   await restore.goto(origin + game.route);
   const offer = restore.getByRole('button', { name: 'Put that save back', exact: true });
   await offer.waitFor();
   const start = await read(writer, game.key);
-  const position = positionOf(JSON.parse(start));
-  assert.notEqual(position.myTeam, positionOf(JSON.parse(old)).myTeam);
+  const starting = JSON.parse(start);
+  const position = positionOf(starting, game);
+  assert.notEqual(position.myTeam, positionOf(JSON.parse(old), game).myTeam);
   await captureRound(writer, game);
 
   await holdLock(holder, lockFor(game));
@@ -181,7 +236,7 @@ async function checkRestore({ holder, writer, restore, game, old, whileHeld }) {
   if (control) {
     await writer.waitForFunction(() => window.acceptedCareerRounds.length === 1);
     assert.equal(await writer.evaluate(() => window.bypassedCareerRequests), 1);
-    const escaped = positionOf(JSON.parse(await read(writer, game.key)));
+    const escaped = positionOf(JSON.parse(await read(writer, game.key)), game);
     assert.equal(escaped.round, position.round + 1);
     console.log(`CONTROL FIRED: ${game.route} wrote ${game.round} ${escaped.year ?? escaped.round} while the native lock was still held.`);
   } else {
@@ -203,10 +258,10 @@ async function checkRestore({ holder, writer, restore, game, old, whileHeld }) {
   const writes = await writer.evaluate(() => window.acceptedCareerRounds);
   assert.equal(writes.length, 1);
   const acceptedSave = JSON.parse(writes[0]);
-  const accepted = positionOf(acceptedSave);
+  const accepted = positionOf(acceptedSave, game);
   assert.equal(accepted.myTeam, position.myTeam);
   assert.equal(accepted.round, position.round + 1);
-  const result = acceptedResult(game, position, acceptedSave);
+  const result = acceptedResult(game, position, acceptedSave, starting, fixtures);
   assert.equal(await read(restore, game.key) === old, true, 'The exact chosen backup is now active.');
   assert.equal(await read(restore, backupFor(game)) === old, true, 'The original recovery bytes remain available.');
   assert.equal(await read(restore, 'dukb-save-pending'), null);
@@ -227,11 +282,11 @@ try {
     server.once('exit', code => reject(new Error('Loopback server exited with ' + code)));
   });
   browser = await chromium.launch();
-  const athleteFixtures = games.some(game => game.athlete) ? await nflAthleteFixtures() : null;
+  const fixtures = games.some(game => game.athlete || game.fixture) ? await savedCareerFixtures() : null;
   const archive = await newContext(browser);
   const oldPage = await archive.newPage();
   const backups = new Map();
-  for (const game of games) backups.set(game, await newCareer(oldPage, game, game.old, athleteFixtures));
+  for (const game of games) backups.set(game, await newCareer(oldPage, game, game.old, fixtures));
   await archive.close();
 
   const context = await newContext(browser);
@@ -245,9 +300,14 @@ try {
   const restore = await context.newPage();
   const openWriter = async game => {
     const writer = await context.newPage();
-    await newCareer(writer, game, game.active, athleteFixtures);
+    const starting = await newCareer(writer, game, game.active, fixtures);
     await writer.evaluate(({ key, bytes }) => localStorage.setItem(key, bytes), { key: backupFor(game), bytes: backups.get(game) });
-    if (!game.athlete) await writer.getByText(game.openTile ?? 'Play', { exact: true }).first().click();
+    if (game.fixture === 'aussie') await writer.getByRole('button', { name: /Next match/ }).first().click();
+    else if (game.fixture === 'boxing') {
+      for (const name of fixtures.boxers(starting)) {
+        await writer.getByText(name, { exact: true }).first().click();
+      }
+    } else if (!game.athlete && !game.fixture) await writer.getByText(game.openTile ?? 'Play', { exact: true }).first().click();
     return writer;
   };
   const [cfb, cbb] = allGames;
@@ -261,7 +321,7 @@ try {
   };
   for (const game of games) {
     const writer = game === cbb && cbbWriter ? cbbWriter : await openWriter(game);
-    await checkRestore({ holder, writer, restore, game, old: backups.get(game),
+    await checkRestore({ holder, writer, restore, game, old: backups.get(game), fixtures,
       whileHeld: game === cfb && cbbWriter ? checkIndependentKey : undefined });
     await writer.close();
   }

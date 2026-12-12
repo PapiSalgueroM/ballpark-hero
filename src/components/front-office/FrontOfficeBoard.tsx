@@ -1,8 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Briefcase, ChevronLeft, Crown, RotateCcw, ShieldHalf } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
-import { FrontOfficeSaveGate } from '@/components/front-office-shared/FrontOfficeSaveGate';
-import { keepFrontOfficeRecap, useFrontOfficeSave, type FrontOfficeSave } from '@/components/front-office-shared/useFrontOfficeSave';
+import { CareerSaveGate } from '@/components/CareerSaveGate';
+import { keepFrontOfficeRecap } from '@/components/front-office-shared/keepFrontOfficeRecap';
+import { useLocalCareerSave, type LocalCareerSave } from '@/hooks/useLocalCareerSave';
 import { FO_TEAMS, FO_TEAM_MAP } from '@/data/frontOfficePlayers';
 import { DraftNightCard } from '@/components/front-office-shared/DraftNightCard';
 import { buildDraftNight } from '@/lib/draftNight';
@@ -202,11 +203,11 @@ interface SaveShape {
 }
 
 export default function FrontOfficeBoard() {
-  const save = useFrontOfficeSave(SAVE_KEY);
-  return <FrontOfficeSaveGate save={save}><NflFranchise save={save} /></FrontOfficeSaveGate>;
+  const save = useLocalCareerSave(SAVE_KEY);
+  return <CareerSaveGate save={save}><NflFranchise save={save} /></CareerSaveGate>;
 }
 
-function NflFranchise({ save }: { save: FrontOfficeSave }) {
+function NflFranchise({ save }: { save: LocalCareerSave }) {
   const { confirmed: savedBytes, write: writeSave } = save;
   const [phase, setPhase] = useState<Phase>('pick');
   const [saveError, setSaveError] = useState(false);

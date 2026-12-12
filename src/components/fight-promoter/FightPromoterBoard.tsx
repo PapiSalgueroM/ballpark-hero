@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Ticket, Building2, Trophy, RotateCcw, Plus, X, Flame } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
+import { useLocalCareerSave, type LocalCareerSave } from '@/hooks/useLocalCareerSave';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
+import { CareerSaveGate } from '@/components/CareerSaveGate';
 import { markRestoredFinish } from '@/lib/restoredFinish';
 import { cn } from '@/lib/utils';
 import { Confetti } from '@/components/soccer-career/CareerFx';
@@ -48,6 +50,11 @@ type Phase = 'setup' | 'hub' | 'result' | 'closed';
 
 
 export default function FightPromoterBoard() {
+  const save = useLocalCareerSave(SAVE_KEY);
+  return <CareerSaveGate save={save} subject="promotion"><Promoter save={save} /></CareerSaveGate>;
+}
+
+function Promoter({ save: { confirmed, write } }: { save: LocalCareerSave }) {
   const [phase, setPhase] = useState<Phase>('setup');
   const [st, setSt] = useState<PromoterState | null>(null);
   const [name, setName] = useState('');
@@ -66,6 +73,7 @@ export default function FightPromoterBoard() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
+      confirmed.current = raw;
       if (!raw) return;
       const s = JSON.parse(raw) as { st: PromoterState };
       if (!s?.st?.name) return;
@@ -77,17 +85,22 @@ export default function FightPromoterBoard() {
       setSt(st0);
       setPhase(st0.closed ? 'closed' : 'hub');
     } catch { /* a fresh promotion is the right fallback */ }
-  }, []);
+  }, [confirmed]);
 
-  const persist = useCallback((next: PromoterState, ph: Phase) => {
-    setSt(next);
-    setPhase(ph);
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ st: next })); } catch { /* ignore */ }
-  }, []);
+  const persist = (next: PromoterState, ph: Phase, accepted?: () => void) => {
+    write(JSON.stringify({ st: next }), { finish: result => {
+      if (result !== 'written') return;
+      accepted?.();
+      setSt(next);
+      setPhase(ph);
+    } });
+  };
 
   const reset = () => {
-    try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
-    setSt(null); setPhase('setup'); setCard([]); setResult(null); setPicking(null); setConfirm(null);
+    write(null, { finish: result => {
+      if (result !== 'written') return;
+      setSt(null); setPhase('setup'); setCard([]); setResult(null); setPicking(null); setConfirm(null);
+    } });
   };
 
   if (phase === 'setup' || !st) {
@@ -340,9 +353,10 @@ export default function FightPromoterBoard() {
           onClick={() => {
             const r = runShow(st, plan);
             if (!r) return;
-            setResult(r.result);
-            setConfirm(null);
-            persist(r.state, 'result');
+            persist(r.state, 'result', () => {
+              setResult(r.result);
+              setConfirm(null);
+            });
           }}
           className="mt-3 min-h-[48px] w-full rounded-md bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:opacity-40">
           Put the show on

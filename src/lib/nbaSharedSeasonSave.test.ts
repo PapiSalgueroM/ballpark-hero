@@ -2,9 +2,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, previewNbaSharedDraft, startNextNbaSharedSeason, type NbaSharedResult, type NbaSharedSeason } from './nbaSharedSeason';
+import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, previewNbaSharedDraft, startNextNbaSharedSeason, tradeNbaSharedPlayers, type NbaSharedResult, type NbaSharedSeason } from './nbaSharedSeason';
 import { commitNbaSharedSeason, loadNbaSharedSeason, NbaSharedSeasonConflict } from './nbaSharedSeasonSave';
-import { NBA_ROSTER_MAX, nbaCapRoom, nbaCapUsed, nbaMinContract, nbaSign } from './nbaFrontOffice';
+import { NBA_ROSTER_MAX, nbaCapRoom, nbaCapUsed, nbaMinContract, nbaSign, nbaTrade } from './nbaFrontOffice';
 import { nbaSharedMinimumAgents, signNbaSharedMinimum } from './nbaSharedSigning';
 import { advanceNbaSharedSeasonWithEvents } from './nbaSharedSeasonEvents';
 import { nbaSharedAthleteProfile } from './simulationAthleteProfile';
@@ -68,6 +68,170 @@ function nextYearMarket(team = 'OKC', seed = 1956) {
   const finished = advanceNbaSharedSeason(advanceNbaSharedSeason(opening, NBA_SHARED_ROUNDS));
   return startNextNbaSharedSeason(finished, previewNbaSharedDraft(finished)?.prospects[0]?.id);
 }
+
+
+function tradeOffer(world: NbaSharedSeason, expected: ReturnType<typeof nbaTrade>) {
+  const partner = 'NYK';
+  const home = world.league.teams[world.team];
+  const other = world.league.teams[partner];
+  for (const outgoing of home.players) {
+    if (outgoing.id === world.athleteId) continue;
+    for (const incoming of other.players) {
+      if (nbaTrade({ ...home }, { ...other }, outgoing.id, incoming.id, false, world.league.cap, world.league.taxScale) === expected) {
+        return { partner, outgoing, incoming };
+      }
+    }
+  }
+  throw new Error('The real saved league did not offer a trade with this result.');
+}
+
+function selectTrade({ partner, outgoing, incoming }: ReturnType<typeof tradeOffer>) {
+  fireEvent.change(screen.getByRole('combobox', { name: 'Trade partner' }), { target: { value: partner } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Offer player' }), { target: { value: outgoing.id } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Request player' }), { target: { value: incoming.id } });
+  fireEvent.click(screen.getByRole('button', { name: 'Offer trade' }));
+}
+
+it('reopens an accepted real trade in both linked roles without another save', async () => {
+  const opening = advanceNbaSharedSeason(createNbaSharedSeason(options));
+  const storage = storedWorld(opening);
+  const choice = tradeOffer(opening, 'accepted');
+  const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
+  const office = render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
+  fireEvent.click(await office.findByRole('button', { name: /^Trades/ }));
+  selectTrade(choice);
+  const mention = (text: string) => text.includes('Trade complete.') && text.includes(choice.incoming.name) && text.includes(choice.outgoing.name);
+  await office.findByText(mention);
+  const acceptedBytes = storage.bytes();
+  const accepted = JSON.parse(acceptedBytes) as NbaSharedSeason;
+  expect(accepted.revision).toBe(opening.revision + 1);
+  const home = { ...opening.league.teams[opening.team] };
+  const away = { ...opening.league.teams[choice.partner] };
+  expect(nbaTrade(home, away, choice.outgoing.id, choice.incoming.id, false, opening.league.cap, opening.league.taxScale)).toBe('accepted');
+  expect(accepted.league).toEqual({ ...opening.league, teams: { ...opening.league.teams, [opening.team]: home, [choice.partner]: away } });
+  expect(accepted.games).toEqual(opening.games);
+  expect(accepted.results).toEqual(opening.results);
+  expect(accepted.trades).toEqual([{
+    sequence: 1, round: opening.league.round, partner: choice.partner,
+    outgoing: { id: choice.outgoing.id, name: choice.outgoing.name },
+    incoming: { id: choice.incoming.id, name: choice.incoming.name },
+  }]);
+  expect(storage.put).toHaveBeenCalledTimes(1);
+  office.unmount();
+
+  const career = render(createElement(MemoryRouter, null, createElement(Board, { role: 'career' })));
+  await career.findByText(mention);
+  expect(career.queryByRole('combobox', { name: 'Trade partner' })).toBeNull();
+  expect(storage.bytes()).toBe(acceptedBytes);
+  expect(storage.put).toHaveBeenCalledTimes(1);
+});
+
+it('keeps a rejected offer and storage refusal distinct in the linked trade room', async () => {
+  const opening = advanceNbaSharedSeason(createNbaSharedSeason(options));
+  const storage = storedWorld(opening);
+  const saved = storage.bytes();
+  const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
+  render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
+  fireEvent.click(await screen.findByRole('button', { name: /^Trades/ }));
+
+  storage.refuse(true);
+  selectTrade(tradeOffer(opening, 'accepted'));
+  await screen.findByText('The change could not be saved. Your previous season is safe. Try the action again.');
+  expect(screen.queryByText(/Trade did not go through|other team declined/i)).toBeNull();
+  expect(screen.queryByText(/Trade complete/)).toBeNull();
+  expect(storage.put).toHaveBeenCalledTimes(1);
+  expect(storage.bytes()).toBe(saved);
+
+  storage.refuse(false);
+  selectTrade(tradeOffer(opening, 'rejected'));
+  await screen.findByText('The other team declined this offer.');
+  expect(screen.queryByText(/could not be saved/)).toBeNull();
+  expect(storage.put).toHaveBeenCalledTimes(1);
+  expect(storage.bytes()).toBe(saved);
+
+  selectTrade(tradeOffer(opening, 'invalid'));
+  await screen.findByText('This offer does not fit the current rosters or salary rules.');
+  expect(screen.queryByText('The other team declined this offer.')).toBeNull();
+  expect(storage.put).toHaveBeenCalledTimes(1);
+  expect(storage.bytes()).toBe(saved);
+});
+
+it('reads both receipts when the same player moves twice in one round', async () => {
+  const opening = advanceNbaSharedSeason(createNbaSharedSeason(options));
+  const storage = storedWorld(opening);
+  const first = (await commitNbaSharedSeason(opening, world => world && tradeNbaSharedPlayers(world, 'NYK', 'BOS-1', 'NYK-2')))!;
+  const second = (await commitNbaSharedSeason(first, world => world && tradeNbaSharedPlayers(world, 'CLE', 'NYK-2', 'CLE-13')))!;
+  expect(second.league.teams.CLE.players.some(player => player.id === 'NYK-2')).toBe(true);
+  expect(second.trades).toHaveLength(2);
+  expect(second.trades![0]).toEqual(first.trades![0]);
+  expect(second.trades!.map(({ sequence, round, partner, outgoing, incoming }) =>
+    [sequence, round, partner, outgoing.id, incoming.id])).toEqual([
+    [1, 2, 'NYK', 'BOS-1', 'NYK-2'],
+    [2, 2, 'CLE', 'NYK-2', 'CLE-13'],
+  ]);
+  expect(second.results).toEqual(opening.results);
+  const before = storage.bytes();
+  expect(await loadNbaSharedSeason()).toEqual(second);
+  const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
+  const view = render(createElement(MemoryRouter, null, createElement(Board, { role: 'career' })));
+  fireEvent.click(await view.findByText('Earlier trades'));
+  for (const receipt of second.trades!) {
+    expect(view.getByText(text => text.includes('Trade complete.') && text.includes(receipt.incoming.name)
+      && text.includes(receipt.outgoing.name))).toBeVisible();
+  }
+  expect(storage.bytes()).toBe(before);
+  expect(storage.put).toHaveBeenCalledTimes(2);
+});
+
+it('rejects stale, invented and erased trade receipts and keeps the exact history through rollover', async () => {
+  const opening = advanceNbaSharedSeason(createNbaSharedSeason(options));
+  const storage = storedWorld(opening);
+  const { partner, outgoing, incoming } = tradeOffer(opening, 'accepted');
+  const offer = (world: NbaSharedSeason | null) => world && tradeNbaSharedPlayers(world, partner, outgoing.id, incoming.id);
+  const accepted = (await commitNbaSharedSeason(opening, offer))!;
+  expect(accepted.trades).toHaveLength(1);
+  const held = storage.bytes();
+  await expect(commitNbaSharedSeason(opening, offer)).rejects.toBeInstanceOf(NbaSharedSeasonConflict);
+  await expect(commitNbaSharedSeason(accepted, current => ({ ...current!, trades: undefined }))).rejects.toThrow(/Trade history/);
+  await expect(commitNbaSharedSeason(accepted, current => ({
+    ...current!, trades: [{ ...current!.trades![0], round: 1 }],
+  }))).rejects.toThrow(/Trade history/);
+  await expect(commitNbaSharedSeason(accepted, current => ({
+    ...current!, trades: [{ ...current!.trades![0], incoming: { id: incoming.id, name: 'Invented name' } }],
+  }))).rejects.toThrow(unreadable);
+  expect(await commitNbaSharedSeason(accepted, offer)).toEqual(accepted);
+  expect(storage.bytes()).toBe(held);
+  expect(storage.put).toHaveBeenCalledTimes(1);
+
+  const turn = (action: 'sim-regular-season' | 'play-postseason', count = 1) => (world: NbaSharedSeason | null) =>
+    world && advanceNbaSharedSeasonWithEvents(world, {
+      worldId: world.id, season: world.league.season, round: world.league.round, action, role: 'front-office',
+    }, count);
+  const regular = (await commitNbaSharedSeason(accepted, turn('sim-regular-season', NBA_SHARED_ROUNDS)))!;
+  expect(regular.phase).toBe('postseason');
+  expect(regular.results.slice(0, accepted.results.length)).toEqual(accepted.results);
+  const complete = (await commitNbaSharedSeason(regular, turn('play-postseason')))!;
+  expect(complete.phase).toBe('complete');
+  const next = (await commitNbaSharedSeason(complete, current => current && startNextNbaSharedSeason(current)))!;
+  expect(next).not.toHaveProperty('trades');
+  const archived = next.seasonArchive![0];
+  expect(archived.trades).toEqual(accepted.trades);
+  expect(archived.results).toEqual(complete.results);
+  expect(archived.games).toEqual(complete.games);
+  expect(archived.league).toEqual(complete.league);
+  const after = storage.bytes();
+  const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
+  for (const role of ['front-office', 'career'] as const) {
+    const view = render(createElement(MemoryRouter, null, createElement(Board, { role })));
+    fireEvent.click(await view.findByRole('button', { name: /^Season archive/ }));
+    expect(await view.findByText(text => text.includes('Trade complete.') && text.includes(incoming.name)
+      && text.includes(outgoing.name))).toBeVisible();
+    view.unmount();
+  }
+  expect(await loadNbaSharedSeason()).toEqual(next);
+  expect(storage.bytes()).toBe(after);
+  expect(storage.put).toHaveBeenCalledTimes(4);
+});
 
 it('offers a minimum signing from the linked market only in Front office', async () => {
   const opening = nextYearMarket();
