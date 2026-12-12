@@ -8,6 +8,7 @@ import { playedPremierCalendar } from './soccerCareerPlayedLeagueCalendar';
 import { PLAYED_CHAMPIONSHIP_BOOK_V1, PLAYED_PREMIER_BOOK_V1, validBookManifest, type PlayedBookManifest, type PlayedLeagueBookView } from './soccerCareerPlayedLeagueBook';
 import { readPlayedBookProjection } from './soccerCareerPlayedLeagueBookView';
 import { indexCompletedMatches } from './simulationMatchArchive';
+import { sumContestMinutes } from './simulationStatistics';
 import { playedPremierMatchClock } from './soccerCareerPremierMatchClock';
 import { premierClubEstimates, premierMatchRates, validPremierStrength, type PremierClubEstimate, type PremierStrength } from './soccerCareerPremierStrength';
 import {
@@ -225,6 +226,7 @@ export interface PlayedLeagueView {
   receipt: PlayedLeagueGoalReceipt | null;
   tiebreakResults: { clubs: [string, string]; score: Score; penalties?: Score; winner: string }[];
   stats: PlayedLeagueStats;
+  minutesPlayed: number;
   ownPlace: number | null;
   qualifiedPlaces: number;
   relegationPlaces: number;
@@ -1128,6 +1130,9 @@ export function playedLeagueView(ledger: PlayedLeague): PlayedLeagueView | null 
   const { standings: table, ties } = rankLeague(league);
   const rounds = fixturesOf(league);
   const roundsPlayed = league.rounds.length;
+  const minutesPlayed = sumContestMinutes(rounds.slice(0, roundsPlayed).flatMap(({ matches }) =>
+    matches.flatMap(({ id, appearance }) => appearance ? [{ fixtureId: id, minutes: appearance.offAt - appearance.onAt }] : []),
+  ));
   const totalRounds = roundCount(league);
   const { qualifiedPlaces, relegationPlaces, promotionPlaces } = FORMAT[league.league];
   const pending = league.pending && !league.pending.kind ? possibleMoment(league, league.pending.round) : null;
@@ -1146,7 +1151,7 @@ export function playedLeagueView(ledger: PlayedLeague): PlayedLeagueView | null 
     league: league.league, year: league.year, club: league.club, totalRounds, roundsPlayed,
     state: defensePending ? 'defense' : pending ? 'goal' : tiebreak ? 'tiebreak' : roundsPlayed === totalRounds ? 'finished' : 'playing',
     table, rounds, nextOwn,
-    pending, defensePending, defenseReceipts: league.defenseReceipts ?? [], tiebreak, tiebreakResults, receipt: league.receipt ?? null, stats: leagueStats(league),
+    pending, defensePending, defenseReceipts: league.defenseReceipts ?? [], tiebreak, tiebreakResults, receipt: league.receipt ?? null, stats: leagueStats(league), minutesPlayed,
     ownPlace: roundsPlayed ? table.find(row => row.club === league.club)!.place : null,
     qualifiedPlaces, relegationPlaces, promotionPlaces,
     ...(preparation ? { preparation } : {}),

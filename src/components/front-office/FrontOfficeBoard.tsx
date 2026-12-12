@@ -117,6 +117,8 @@ import {
   nflAwardList, nflAwardsOf, nflCleanSave, nflMarkRookies, nflPlaysFor, nflRecordGame, nflRecordWeek, NFL_AWARD_LABEL,
 } from '@/lib/nflSeasonStats';
 import { FoAwardBadge } from '@/components/front-office-shared/FoAwardBadge';
+import { nflSavedOpponentProfile } from '@/lib/nflOpponentProfile';
+import { formatSimulationTeamRecord } from '@/lib/simulationTeamProfile';
 import type { NflSeasonCardProps } from '@/components/front-office/NflSeasonStats';
 /* Round 1307: the Game Day tile of the week box. The card, the story of a
    game, the match clock and the "?" are one chunk the week box asks for
@@ -2116,13 +2118,20 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
   const seenPlayoffs = hold ? heldBracket : playoffs;
   const bracketFormat = seenPlayoffs ? NFL_POSTSEASON.formatFor(league.season) : null;
   const bracketOpen = !!seenPlayoffs && seen.week > REGULAR_WEEKS;
-  const roundNow = ((): { round: string | null; mine: boolean } => {
+  const roundNow = (() => {
     const fmt = bracketFormat;
     const w = fmt && seenPlayoffs ? bracketWeek(fmt, seenPlayoffs) : null;
     const pairs = fmt && seenPlayoffs && w !== null ? bracketPairings(fmt, seenPlayoffs, w) : null;
     const his = pairs ? pairs.find(p => p.homeId === myTeam || p.awayId === myTeam) ?? null : null;
-    return { round: his && fmt ? fmt.ties.find(x => x.id === his.id)?.round ?? null : null, mine: !!his };
+    return {
+      round: his && fmt ? fmt.ties.find(x => x.id === his.id)?.round ?? null : null,
+      mine: !!his,
+      fixture: his ? { home: his.homeId, away: his.awayId } : null,
+    };
   })();
+  const nextFixture = bracketOpen ? roundNow.fixture : seenGame && !seenGame.winner ? seenGame : null;
+  const opponentProfile = tab === 'week' && nextFixture
+    ? nflSavedOpponentProfile(seen, myTeam, nextFixture, bracketOpen ? 'postseason' : 'regular', label) : null;
   /* the row of the back chip (under the box from sm up, above it under sm): drawn for the whole bracket, and through the watch of the press that
      opened it, so the box never moves when its face changes or a watch ends */
   const bracketRow = bracketOpen || (!!playoffs && league.week > REGULAR_WEEKS);
@@ -2679,6 +2688,10 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
           ) : (
             <p className="text-sm text-muted-foreground">Bye week for you. The league plays on.</p>
           )}
+          {opponentProfile && <p className="text-xs text-muted-foreground" data-nfl-opponent-record data-nfl-opponent-stage={opponentProfile.stage}>
+            {opponentProfile.stage === 'postseason' && `${opponentProfile.team.name} · `}
+            Regular season record · {formatSimulationTeamRecord(opponentProfile.team.record)}
+          </p>}
           {overLimit > 0 && (
             <p data-over-limit className="text-xs text-destructive">
               {overLimitLine(activeRoster.length, overLimit, 'before you play')}

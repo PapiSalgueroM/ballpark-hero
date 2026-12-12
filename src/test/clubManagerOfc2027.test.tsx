@@ -120,7 +120,7 @@ describe('Club Manager 2027 Oceania qualification', () => {
     render(<CupsPanel career={reopened} onClubClick={vi.fn()} cupTitle="FA Cup" cupValue="Round of 16" uclHeading="Champions League" />);
     fireEvent.click(screen.getByRole('button', { name: /Intercontinental Cup/ }));
     expect(screen.getByRole('heading', { name: '2027 Intercontinental Cup' })).toBeVisible();
-    expect(screen.getByText('The AFC, CAF, Concacaf and CONMEBOL places are pending.')).toBeVisible();
+    expect(screen.getByText('The AFC, Concacaf and CONMEBOL places are pending.')).toBeVisible();
     const qualifier = screen.getByText(`${expected.qualifier} qualified for the 2027 Intercontinental Cup`);
     expect(qualifier).toBeVisible();
     qualifier.closest('details')!.open = true;

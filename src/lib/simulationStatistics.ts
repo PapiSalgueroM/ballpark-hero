@@ -1,0 +1,29 @@
+export const SIMULATION_MINUTES_PLAYED = {
+  key: 'minutes-played',
+  label: 'Minutes played',
+  sports: ['soccer', 'basketball'],
+  positions: 'all',
+  unit: 'minutes',
+  minimum: 0,
+  precision: 0,
+  performanceDirection: 'neutral',
+  visibility: 'user-known',
+  version: 1,
+  group: 'participation',
+  description: 'Time played in completed contests.',
+} as const;
+
+/** Sum one athlete's saved playing time in one competition edition and stage. */
+export function sumContestMinutes(rows: Iterable<{ fixtureId: string; minutes: number }>): number {
+  const seen = new Set<string>();
+  let total = 0;
+  for (const { fixtureId, minutes } of rows) {
+    if (seen.has(fixtureId)) throw new Error(`Duplicate participation for fixture ${fixtureId}.`);
+    if (!Number.isSafeInteger(minutes) || minutes < SIMULATION_MINUTES_PLAYED.minimum) {
+      throw new Error(`Invalid minutes for fixture ${fixtureId}.`);
+    }
+    seen.add(fixtureId);
+    total += minutes;
+  }
+  return total;
+}

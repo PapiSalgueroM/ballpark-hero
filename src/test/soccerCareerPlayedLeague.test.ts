@@ -86,9 +86,11 @@ describe('played league defensive breaks', () => {
     const held = nextBreak(openPlayedLeague(raw, true)!);
     const moment = playedLeagueView(held)!.defensePending!;
     expect(moment).toMatchObject({ round: 2, minute: 75, situation: 'open-channel' });
+    expect(playedLeagueView(held)!.minutesPlayed).toBe(0);
     const saved = resolvePlayedLeagueDefense(held, moment.id, 'guard-cutback');
     const missed = resolvePlayedLeagueDefense(held, moment.id, 'narrow-angle');
     expect(saved.rounds[1].appearance).toEqual({ onAt: 1, offAt: 91 });
+    expect(playedLeagueView(saved)!.minutesPlayed).toBe(90);
     expect(saved.defenseReceipts![0]).toMatchObject({ outcome: 'stopped', finalScore: [0, 0] });
     expect(missed.defenseReceipts![0]).toMatchObject({ outcome: 'conceded', finalScore: [0, 1] });
     const heldStats = playedLeagueView(completed(saved))!.stats;

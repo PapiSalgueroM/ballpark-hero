@@ -6,6 +6,7 @@
  * SOCCER_RECOVERY_NOTICE_CONTROL=fixed restores the blocking placement for the legacy arm.
  * CHAMPIONSHIP_CONTROL=missing-event deletes the first committed event and must fail its check.
  * CHAMPIONSHIP_CONTROL=missing-playoff-event does the same for the first settled play-off.
+ * CHAMPIONSHIP_CONTROL=zero-minutes replaces the first positive rendered total with zero and must fail its check.
  * No requests leave the local test server.
  */
 import assert from 'node:assert/strict';
@@ -22,7 +23,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const port = Number(process.env.PORT || 4589);
 const base = new URL(process.env.BASE || `http://127.0.0.1:${port}`);
 const control = process.env.CHAMPIONSHIP_CONTROL || '';
-assert(['', 'legacy', 'missing-event', 'missing-playoff-event'].includes(control), 'Unknown CHAMPIONSHIP_CONTROL');
+assert(['', 'legacy', 'missing-event', 'missing-playoff-event', 'zero-minutes'].includes(control), 'Unknown CHAMPIONSHIP_CONTROL');
 const noticeControl = process.env.SOCCER_RECOVERY_NOTICE_CONTROL;
 assert(noticeControl === undefined || (noticeControl === 'fixed' && control === 'legacy'), 'The fixed notice control requires the legacy arm.');
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname), 'use a loopback build or Vite server');
@@ -59,8 +60,10 @@ let checks = 0;
 let droppedEventId;
 let droppedEventRound;
 let noticeIntercepted = false;
+let zeroedMinutes;
 const missingEvent = round => `missing persisted match event for matchday ${round}`;
 const unreachableNextSeason = 'Next Season must remain reachable while the older save is offered';
+const incorrectMinutes = 'League minutes must equal the sum of settled appearances';
 function check(label, checkResult) {
   assert.ok(checkResult, label);
   checks++;
@@ -82,6 +85,24 @@ async function commit(page, button) {
   return unpack(await bytes(page));
 }
 const ofRound = round => `[aria-label="Matchday ${round} fixtures"] [data-played-league-fixture]`;
+const minutesIn = ledger => ledger.rounds.reduce((total, { appearance }) => (
+  total + (appearance ? appearance.offAt - appearance.onAt : 0)
+), 0);
+
+async function checkMinutes(panel, expected, page) {
+  const label = panel.getByRole('region', { name: 'Matchday', exact: true }).getByText('Minutes played', { exact: true });
+  const value = label.locator('..').locator('dd');
+  await value.filter({ hasText: new RegExp(`^${expected}$`) }).waitFor();
+  if (control === 'zero-minutes' && expected > 0 && !zeroedMinutes) {
+    assert.equal(await value.innerText(), String(expected), 'the control needs the correct positive value before changing it');
+    const original = await bytes(page);
+    await value.evaluate(cell => { cell.textContent = '0'; });
+    assert.equal(await bytes(page), original, 'the control must keep the settled save bytes');
+    assert.equal(await value.innerText(), '0', 'the control must actually display zero minutes');
+    zeroedMinutes = expected;
+  }
+  assert.equal(await value.innerText(), String(expected), incorrectMinutes);
+}
 
 async function displayedRound(panel, round, played) {
   await panel.getByRole('button', { name: 'Fixtures', exact: true }).click();
@@ -186,6 +207,7 @@ async function run(page) {
   check('both endpoint rounds match the 12 scheduled fixtures and venues in the source receipt',
     firstScheduled.length === 12 && lastScheduled.length === 12);
   await active.getByRole('button', { name: 'Matchday', exact: true }).click();
+  await checkMinutes(active, 0, page);
 
   const expected = [];
   let worldId;
@@ -205,6 +227,7 @@ async function run(page) {
     }
     assert.equal(held.ledger.rounds.length, round, `matchday ${round} did not save exactly once`);
     assert.equal(held.ledger.rounds.at(-1).scores.length, 12, `wrong number of scores on matchday ${round}`);
+    await checkMinutes(active, minutesIn(held.ledger), page);
     const pairs = scheduled(round);
     const own = pairs.findIndex(pair => pair.includes(club));
     assert.ok(own >= 0, `missing club fixture for matchday ${round}`);
@@ -240,6 +263,7 @@ async function run(page) {
       await active.getByText('1 of 46 matchdays played', { exact: true }).waitFor();
       check('reload preserves the first result and the exact active save', await bytes(page) === firstBytes
         && await active.locator('[data-played-league-result]').getAttribute('aria-label') === score);
+      await checkMinutes(active, minutesIn(held.ledger), page);
       const upcoming = scheduled(2).find(pair => pair.includes(club)).find(team => team !== club);
       const past = pairs.findIndex(pair => pair.includes(upcoming));
       const [firstHome, firstAway] = held.ledger.rounds[0].scores[past];
@@ -250,6 +274,8 @@ async function run(page) {
     }
   }
   check('all 46 events reconcile to the committed club fixture scores and simulated dates', expected.length === rounds);
+  const leagueMinutes = minutesIn(held.ledger);
+  check('the played minutes counter reconciles to each of the 46 saves', leagueMinutes > 0);
 
   const tiebreak = active.locator('[data-played-league-tiebreak]');
   for (let count = 0; await tiebreak.isVisible(); count++) {
@@ -300,6 +326,7 @@ async function run(page) {
     const actions = state.pendingPlayedLeague?.championshipPlayoff;
     assert.equal(actions?.length, choices, 'each input must save exactly one play-off decision');
     assert.deepEqual(actions.at(-1), { id, choice: attack ? 'positive' : 'balanced' });
+    await checkMinutes(active, leagueMinutes, page);
     const ownRow = playoff.locator('[data-played-championship-fixture]').filter({ hasText: club }).nth(choices - 1);
     await ownRow.waitFor();
     const [stage, score] = await ownRow.locator(':scope > p').allTextContents();
@@ -384,6 +411,9 @@ async function run(page) {
   const archivedReport = archivedBook.locator('[data-played-book-report]');
   await archivedReport.waitFor();
   check('archive preserves the full match report and both teams', await archivedReport.innerText() === bookText);
+  await archive.getByRole('button', { name: 'Matchday', exact: true }).click();
+  await checkMinutes(archive, leagueMinutes, page);
+  check(`replay shows the original ${leagueMinutes} league minutes after the play-offs`, await bytes(page) === archivedBytes);
   await archive.getByRole('button', { name: 'Table', exact: true }).click();
   const bracket = archive.locator('[data-championship-bracket]');
   await bracket.locator(':scope > summary').click();
@@ -429,6 +459,7 @@ try {
   await run(page);
   assert.deepEqual(errors, []);
   assert.ok(!control.startsWith('missing-'), 'CONTROL DID NOT FIRE: the missing event passed the browser assertions');
+  assert.notEqual(control, 'zero-minutes', 'CONTROL DID NOT FIRE: zero minutes passed the browser assertions');
   assert.notEqual(noticeControl, 'fixed', 'CONTROL DID NOT FIRE: the fixed notice passed the pointer assertion');
   console.log(`PASS playSoccerCareerChampionship ${viewport.width}x${viewport.height}: ${checks} checks${control ? ` (${control})` : ''}`);
 } catch (error) {
@@ -438,10 +469,14 @@ try {
   if (noticeControl === 'fixed' && noticeIntercepted && error.code === 'ERR_ASSERTION' && error.message === unreachableNextSeason) {
     console.error('CONTROL FIRED: the fixed recovery notice intercepted Next Season');
   }
+  const minutesControlFired = control === 'zero-minutes' && zeroedMinutes > 0 && error.code === 'ERR_ASSERTION'
+    && error.message.startsWith(incorrectMinutes) && error.actual === '0' && error.expected === String(zeroedMinutes);
+  if (minutesControlFired) console.error(`CONTROL FIRED: zero replaced ${zeroedMinutes} visible minutes while preserving the save`);
   console.error(error);
   const badEventControl = control.startsWith('missing-') && (!droppedEventId || error.message !== missingEvent(droppedEventRound));
   const badNoticeControl = noticeControl === 'fixed' && (!noticeIntercepted || error.message !== unreachableNextSeason);
-  process.exitCode = badEventControl || badNoticeControl ? 2 : 1;
+  const badMinutesControl = control === 'zero-minutes' && !minutesControlFired;
+  process.exitCode = badEventControl || badNoticeControl || badMinutesControl ? 2 : 1;
 } finally {
   await browser?.close();
   server?.kill();

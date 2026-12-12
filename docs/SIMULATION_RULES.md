@@ -14,6 +14,10 @@ The [product checklist](PRODUCT_STATUS.md) distinguishes current rules, proposal
 
 Club Manager models the 2027 Oceania qualification from the published eight-club circuit and seven finals. It awards the place to the highest eligible finisher and releases the saved standings and scorebook once the career reaches the final's date. The model uses a separate random stream for these offscreen matches. [Oceania qualification](audits/CLUB-MANAGER-OFC-2027-2026-12-12.md)
 
+The same Club Manager edition awards the African place to its simulated 2026/27 CAF Champions League winner. It settles four groups before drawing the quarter-finals, tracks both knockout legs and applies the competition's aggregate, away goals and penalty order. The saved scores can use published date windows where match days are pending. [African qualification](audits/CLUB-MANAGER-CAF-2027-2026-12-12.md)
+
+Soccer Career calculates played league minutes from committed entries and exits in each match. Play-off minutes belong to their own competition stage. The shared definition also counts distinct completed basketball games within a round. [Participation rules](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md)
+
 ## North American and college reference modes
 
 The [NBA Shared Season audit](audits/nba-shared-season-2026-12-04.md) records the linked fictional 82-game season. Coach choices and athlete development affect one rotation and game ledger. The compact athlete careers instead model one player's season around a team outcome. Their champion display uses a reproducible eligible-club draw when the player's career result does not already determine the winner. That draw is a modeled winner, and the compact careers do not record a full offscreen bracket.

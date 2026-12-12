@@ -97,16 +97,24 @@ it('reopens the play-off winner and starts the promoted club’s 38-match Premie
           : view.tiebreak ? { kind: 'tiebreak', id: view.tiebreak.id } : { kind: 'next-decision' };
     const updated = advanceCareerPlayedLeague(active, clubs, action);
     expect(updated).not.toBe(active);
+    if (next) expect(readPendingPlayedLeague(updated)?.minutesPlayed).toBe(view.minutesPlayed);
     active = updated;
   }
   const end = readPendingPlayedLeague(active)!;
   expect(end).toMatchObject({ roundsPlayed: 46, ownPlace: 6, championshipPlayoff: { nextOwn: null, winner: 'Wolves' } });
+  expect(end.championshipPlayoff!.playerTotals.apps).toBeGreaterThan(0);
+  const leagueMinutes = active.pendingPlayedLeague!.ledger.rounds.reduce((total, { appearance }) =>
+    total + (appearance ? appearance.offAt - appearance.onAt : 0), 0);
+  expect(end.minutesPlayed).toBe(leagueMinutes);
+  expect(leagueMinutes).toBeGreaterThan(0);
   const continued = seeded(972, () => {
     const finished = advanceCareerPlayedLeague(active, clubs, { kind: 'finish' });
     const reloaded = parseSoccerCareerSave(serializeSoccerCareerSave(finished, 1));
     expect(isSoccerCareerSave(reloaded)).toBe(true);
     let state = reloaded as CareerState;
-    expect(readCareerPlayedLeagueView(state.seasons.at(-1)!)?.championshipPlayoff?.winner).toBe('Wolves');
+    expect(readCareerPlayedLeagueView(state.seasons.at(-1)!)).toMatchObject({
+      minutesPlayed: leagueMinutes, championshipPlayoff: { winner: 'Wolves' },
+    });
     expect(state.leagueWorld?.movements).toContainEqual({ club: 'Wolves', from: 'Championship', to: 'Premier League', kind: 'promoted' });
     const proceed: Partial<Record<CareerState['phase'], (current: CareerState) => CareerState>> = {
       newspaper: dismissNewspaper, season_summary: current => dismissSummary(current, clubs),

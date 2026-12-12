@@ -1,3 +1,7 @@
+### December 12, 2026. Club Manager Africa qualification and saved match views
+
+Club Manager read both 2027 continental qualifier scorebooks after normal review and rollover. Phone and desktop displayed 48 African group games and 14 knockout legs alongside Oceania's 56 circuit games and seven finals. Soccer Career reopened 3,075 league minutes after 46 regular rounds and seven promotion playoff matches. NFL Front Office read saved Week and playoff opponents, kept the right record during Watch and reopened the accepted result. [Africa qualification](audits/CLUB-MANAGER-CAF-2027-2026-12-12.md) · [League minutes](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md) · [NFL opponents](audits/NFL-FRONT-OFFICE-OPPONENTS-2026-12-12.md)
+
 ### December 12, 2026. Saved staff profiles and linked NBA trading calendar
 
 Club Manager and classic NBA Front Office share a staff profile readout. Complete and older saves passed on phone and desktop while another tab held the writer lock. New NBA Shared Season editions pin the modeled deadline. The two built runs accepted trades before closure, kept the existing roster when a write was refused and reopened both receipts with all 1,319 scores in the season archive. [Staff profiles](audits/SIMULATION-STAFF-PROFILES-2026-12-12.md) · [Linked trade deadline](audits/NBA-SHARED-TRADE-DEADLINE-2026-12-12.md)

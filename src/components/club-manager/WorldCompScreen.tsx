@@ -13,6 +13,7 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { ClubWorldCupCard } from '@/components/club-manager/ClubWorldCupCard';
 import { UclSquadDesk } from './UclSquadDesk';
 import { IntercontinentalCupCard } from '@/components/club-manager/IntercontinentalCupCard';
+import { CafQualifierCard } from './CafQualifierCard';
 import type { Ofc2027Record } from '@/lib/clubManagerOfc2027';
 import { CupScorersCard, cupScorerStatusLabel, type CupScorerScope } from '@/components/club-manager/CupScorersCard';
 import { cupScorerRace, type CupScorerRace } from '@/lib/clubManagerCupScorers';
@@ -775,6 +776,7 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
   const inauguralWinner = inauguralCup?.length === inauguralCupSize ? inauguralCup.at(-1)?.winner : undefined;
   const nextCup = !!annual && currentYear > openingCupYear;
   const qualifiedClub = nextCup ? annual.uefaQualifiers.find(row => row.year === currentYear)?.club : undefined;
+  const pending2027 = ['AFC', ...(annual?.caf2027 ? [] : ['CAF']), 'Concacaf', 'CONMEBOL', ...(annual?.ofc2027 ? [] : ['OFC'])];
   const showIntercontinentalCup = !!annual || !!intercontinentalCup || currentYear === INTERCONTINENTAL_CUP_YEAR;
   const cupWinner = intercontinentalCup?.length === intercontinentalCupSchedule(openingCupYear).length ? intercontinentalCup.at(-1)?.winner : undefined;
 
@@ -869,12 +871,13 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
           <h3 className="text-sm font-bold">{currentYear} Intercontinental Cup</h3>
           <p className="text-xs text-muted-foreground">{qualifiedClub ? `${qualifiedClub} qualified for the final as Champions League winner.` : 'The Champions League winner takes the European place in the final.'}</p>
           <p className="text-xs text-muted-foreground">
-            {currentYear === 2027 && annual?.ofc2027
-              ? 'The AFC, CAF, Concacaf and CONMEBOL places are pending.'
+            {currentYear === 2027 && pending2027.length < 5
+              ? `The ${pending2027.slice(0, -1).join(', ')} and ${pending2027.at(-1)} places are pending.`
               : 'The other five qualifying places are pending.'}
           </p>
         </section>}
         {annual?.ofc2027 && <OfcQualifierCard record={annual.ofc2027} />}
+        {annual?.caf2027 && <CafQualifierCard record={annual.caf2027} />}
         <IntercontinentalCupCard matches={intercontinentalCup ?? []} year={openingCupYear} />
       </div>
     );

@@ -1,6 +1,7 @@
 import { keyedRng } from '@/lib/keyedRng';
 import { poissonGoals } from '@/lib/soccerInternational';
 import type { CalDate } from '@/lib/calDate';
+import type { Caf2027Record } from '@/lib/clubManagerCaf2027';
 import type { Ofc2027Record } from '@/lib/clubManagerOfc2027';
 
 // 2025 regulations, articles 3, 4 and 11, and the official schedule.
@@ -50,6 +51,7 @@ export interface AnnualIntercontinentalState {
   openingMatches: IntercontinentalCupMatch[];
   uefaQualifiers: { year: number; club: string }[];
   ofc2027?: Ofc2027Record;
+  caf2027?: Caf2027Record;
 }
 
 export interface IntercontinentalCupMatch {
