@@ -630,6 +630,8 @@ const NOTHING_HELD = [
     why: 'title equipment is only awarded after the match is saved: refused, no equipment is added (allowGear = false)' },
   { file: 'src/hooks/useStadiumTycoon.ts', keys: ['state:setPieceError'],
     why: 'a kick that cannot be saved is not opened: doBeginSetPiece returns before commit' },
+  { file: 'src/hooks/useStadiumTycoon.ts', keys: ['state:saveActionFailed'],
+    why: 'the lock or write refusal leaves the previous stadium state and cash in place, and the user can take the action again' },
   { file: 'src/hooks/useStadiumTycoon.ts', keys: ['write:doPrestige'],
     why: 'a sale that cannot be saved does not happen: doPrestige returns false before the state changes' },
   { file: 'src/hooks/useStadiumTycoon.ts', keys: ['write:doSetPieceResult'],

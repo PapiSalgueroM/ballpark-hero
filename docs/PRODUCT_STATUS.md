@@ -18,7 +18,7 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 - [x] Fix the same race in Aussie Rules Manager, Fight Gym, Fight Career, Boxing Promoter and MMA Promoter. The browser kept each accepted result in one exact recovery copy. [Evidence](audits/WIDER-CAREER-RECOVERY-2026-12-12.md)
 - [x] Fix the Idle Arena overwrite during recovery and through a stale tab's close events. The browser kept the accepted signing and the restored save through the stale tab's lifecycle and navigation. [Evidence](audits/WIDER-CAREER-RECOVERY-2026-12-12.md)
 - [x] Keep homepage keyboard focus on the same Fight Promoter link when a storage update changes which mode is current. [Mounted proof](../src/test/fightPromoterHomeResume.test.tsx)
-- [ ] Fix the Stadium Tycoon race reproduced through the Ticket Office upgrade and page close. Verify the exact foreground write and the older restore in real tabs.
+- [x] Fix the Stadium Tycoon race reproduced through the Ticket Office upgrade and page close. Both real lock orderings preserved the intended save and rejected the stale close. [Stadium evidence](audits/STADIUM-RECOVERY-2026-12-12.md)
 
 | Area | Report references | Issue and current disposition |
 | --- | --- | --- |
@@ -123,6 +123,22 @@ The save audit reproduced lost turns and conflicting imports in Soccer Career an
 | §27 Custom worlds and sharing | Custom club entry, selected layouts and sharing | Scoped world editor and commissioner history. Multiplayer is an optional later decision after single-player consistency. |
 | §28–29 Quality and data protection | Type/build checks, save, sim and browser harnesses, RLS for audited service tables | Reconcile release qualification per sport, tournament and mode. Confirm authoritative permissions, actual licensed-data limits and old-to-new migration paths. |
 | §33–35 Tickets and acceptance | Existing round and evidence workflow | Tie each future slice to verifiable state, tests and retained outcomes. Document product-owner decisions when they materially constrain a slice. |
+
+### Section 34 acceptance gates
+
+| Requirement | Verified scope | Remaining proof |
+| --- | --- | --- |
+| Multiple worlds and slots | Soccer Career, Club Manager and scoped classic saves passed independent key and exact recovery checks. | A user-facing world and slot model across the remaining sports, including linked seasons. |
+| Own clock, rules, entities and history | Soccer uses dated competition editions. The linked NBA store owns its season, athlete, teams, revision and archives. | A shared dated clock and command vocabulary for each supported sport, with configured time and all seasonal phases. |
+| Versioned and reliable saves | Keeper validated 22 writer formats and 967 interruption points. NBA loaded and archived complete linked editions with exact result checks. | Complete migration matrix across all versions and server-side world recovery where supported. |
+| Duplicate-safe advancement | Two-tab recovery, held commands and exact retry were exercised in the reference careers and linked NBA. | Cover all commands and job types, including linked offseason, life and league operations. |
+| Auditable domain events | Regular Soccer and NBA match receipts reconcile to settled scores. Played Championship promotion fixtures have dated results. | Stats, transactions, injuries and life history across the remaining scopes. |
+| Committed UI state | Local and IndexedDB reference views display acknowledged results. The scope includes interrupted, stale and refused writes. | Verify the server-authoritative UI wherever a shared server world is introduced. |
+| Existing soccer golden paths | Both continuous journeys passed from creation through a following senior or manager season. | Repeat them with each change to shared save or simulation contracts. |
+| Sport rules, identities, roster and fixtures | Played Championship and the eligible linked NBA regular season each have verified fixtures, settled results and standings. | Qualify ruleset selection, roles, lineup configurations and whole-season evidence for each additional adapter. |
+| Contest stats and availability | The reference match books and NBA boxes reconcile selected outcomes. The linked NBA verifies roster availability and an injury recovery decision. | Measure full role-specific stats, fatigue and participation against game events across sports. |
+| Career entry, development and life | Existing athlete routes create and age players. Soccer and linked NBA verify selected progression, training, recovery and retained history. | Qualify all entry pathways, time and training trade-offs, trust, playing time, contracts, retirement and off-field consequences. |
+| Manager operations and AI | Club Manager and linked NBA verify playable management, seeded opposition, selected transactions and repeat seasons. | Staff and strategy histories, independent AI moves, finance reconciliations and offseason authority in each sport. |
 
 ### Next dated soccer slice
 

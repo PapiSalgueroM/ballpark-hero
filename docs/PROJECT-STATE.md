@@ -1,3 +1,7 @@
+### December 12, 2026. Stadium Tycoon purchase and restore
+
+The Ticket Office purchase now saves under the same lock as recovery. At 390 pixels, Northquay kept the exact level-one purchase before an older club became active. When Keeper went first, the late purchase and page close left the recovered club untouched. The full Tycoon suite passed 190 tests, and the final focused cases checked 350 frames of exact clock and save parity. Keeper held all 22 writer formats across 967 interruption points. [Stadium recovery evidence](audits/STADIUM-RECOVERY-2026-12-12.md)
+
 ### December 12, 2026. Wider local recovery and NBA trade history
 
 Aussie Rules Manager, Fight Gym, Fight Career, both Fight Promoter modes and Idle Arena now serialize active writes with staged recovery. Six built browser cases retained the exact accepted action, and Idle Arena could no longer replace a recovered save when the stale tab closed. The homepage Fight Promoter link also keeps keyboard focus when the selected mode changes. NBA Shared Season stores each accepted trade with its roster swap. The browser made two trades, preserved all 1,319 game results and reopened both receipts from the next season. Stadium Tycoon's independently reproduced race remains in progress. [Local recovery evidence](audits/WIDER-CAREER-RECOVERY-2026-12-12.md) · [Trade evidence](audits/NBA-SHARED-TRADES-2026-12-12.md)

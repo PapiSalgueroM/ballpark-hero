@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button';
 import { buildRun, lehmer, takeShot, type Aim, type KickSetup, type ShotResult } from '@/lib/freeKick';
 import { SetPieceScene } from '@/components/tycoon/SetPieceScene';
 
+type KickResolution = 'accepted' | 'expired' | 'save-failed';
+
 /** Build the offered setup only after this lazy module opens. */
 export function WatchedSetPieceBoard({ kickIndex, seed, ...props }: Omit<Parameters<typeof SetPieceBoard>[0], 'kick'> & { kickIndex: number }) {
   const kick = useMemo(() => buildRun(seed)[kickIndex], [seed, kickIndex]);
@@ -13,22 +15,29 @@ export function WatchedSetPieceBoard({ kickIndex, seed, ...props }: Omit<Paramet
 export default function SetPieceBoard({ kick, seed, onResult, onBack, expired = false }: {
   kick: KickSetup;
   seed: number;
-  onResult: (scored: boolean) => 'accepted' | 'expired' | 'save-failed';
+  onResult: (scored: boolean) => KickResolution | Promise<KickResolution>;
   onBack: () => void;
   expired?: boolean;
 }) {
   const id = useId();
   const [aim, setAim] = useState<Aim>({ x: .65, y: .6, power: .65, curve: 0 });
   const [result, setResult] = useState<ShotResult | null>(null);
-  const [resolution, setResolution] = useState<'accepted' | 'expired' | 'save-failed' | null>(null);
+  const [resolution, setResolution] = useState<KickResolution | null>(null);
   const [help, setHelp] = useState(true);
   const struck = useRef(false);
+  const settleShot = (scored: boolean) => {
+    const saved = onResult(scored);
+    if (saved instanceof Promise) {
+      setResolution(null);
+      void saved.then(setResolution);
+    } else setResolution(saved);
+  };
   const shoot = () => {
     if (struck.current || expired) return;
     struck.current = true;
     const shot = takeShot(aim, kick, lehmer(seed));
     setResult(shot);
-    setResolution(onResult(shot.scored));
+    settleShot(shot.scored);
   };
   const inputs: { key: keyof Aim; label: string; min: number; max: number; value: string }[] = [
     { key: 'x', label: 'Aim across', min: -1, max: 1, value: aim.x === 0 ? 'Centre' : `${Math.round(Math.abs(aim.x) * 100)}% ${aim.x < 0 ? 'left' : 'right'}` },
@@ -55,7 +64,7 @@ export default function SetPieceBoard({ kick, seed, onResult, onBack, expired = 
       {(resolution === 'expired' || expired && resolution === 'save-failed') && <p role="status" className="text-sm text-muted-foreground">The match ended before this kick could be added. Its score stays unchanged.</p>}
       {resolution === 'save-failed' && !expired && <div role="alert" className="space-y-2 text-sm">
         <p>This kick could not be saved, so it has not changed the match yet.</p>
-        <Button variant="outline" className="h-11 w-full" onClick={() => setResolution(onResult(result.scored))}>Save this kick again</Button>
+        <Button variant="outline" className="h-11 w-full" onClick={() => settleShot(result.scored)}>Save this kick again</Button>
       </div>}
       <Button className="h-11 w-full" onClick={onBack}>Back to match</Button>
     </> : <>

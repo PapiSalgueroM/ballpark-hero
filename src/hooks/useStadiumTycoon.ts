@@ -5,9 +5,11 @@
  * for an idle game and keeps phones cool. Saves every 5 seconds and on tab
  * hide, so the away-earnings clock is honest.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { recordCompletion } from '@/lib/completions';
 import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
+import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
+import { holdPendingSave } from '@/lib/safeStorage';
 import { useOwnedTimeouts } from '@/hooks/useOwnedTimeouts';
 import { recordFullTimes } from '@/lib/tycoonRewards';
 import type { FullTime } from '@/lib/tycoonRewards';
@@ -53,6 +55,7 @@ const FLOATER_LIFE_MS = 1900;
  *  the badge line even when that wraps to two lines on a phone, which a second
  *  row lower down did not (the fix walk measured it 73 percent covered). */
 const ANNOUNCE_Y = 30;
+const SAVE_LOCK = localCareerSaveLockName(TYCOON_SAVE_KEY);
 
 /** Round 530: the two loudest events, held for the page's cards. The label
  *  and the bonus are the engine's own event fields, printed as they came. */
@@ -78,6 +81,11 @@ interface HeldGraduateWrite {
   publish: () => void;
 }
 
+interface StadiumSaveJob {
+  release: () => void;
+  after?: () => void;
+}
+
 export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () => GraduateAttackOption[]) {
   const getEdgeRef = useRef(getEdge);
   getEdgeRef.current = getEdge;
@@ -86,6 +94,40 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
   const resolveGraduate = useCallback((id: string) => getAttackOptionsRef.current?.().find(option => option.playerId === id), []);
   const savedBytes = useRef<string | null>(null);
   const preLeagueBytes = useRef<string | null>(null);
+  const saveJob = useRef<StadiumSaveJob | null>(null);
+  const ownsSaveLock = useRef(false);
+  const alive = useRef(true);
+  const [saveActionFailed, setSaveActionFailed] = useState(false);
+  useLayoutEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      saveJob.current?.release();
+      saveJob.current = null;
+    };
+  }, []);
+  const withStadiumLock = useCallback(function withStadiumLock<T>(mutate: () => T, refused: T, report = true): T | Promise<T> {
+    if (!hasCareerSaveLock() || ownsSaveLock.current) return mutate();
+    if (saveJob.current) return refused;
+    const job: StadiumSaveJob = { release: holdPendingSave(() => false) };
+    saveJob.current = job;
+    return withCareerSaveLock(SAVE_LOCK, () => {
+      if (saveJob.current !== job) return refused;
+      ownsSaveLock.current = true;
+      try {
+        if (report) setSaveActionFailed(false);
+        return mutate();
+      } finally { ownsSaveLock.current = false; }
+    }).catch(() => {
+      if (report && saveJob.current === job) setSaveActionFailed(true);
+      return refused;
+    }).finally(() => {
+      job.release();
+      if (saveJob.current !== job) return;
+      saveJob.current = null;
+      job.after?.();
+    });
+  }, []);
   const [state, setState] = useState<TycoonState>(() => {
     const now = Date.now();
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(TYCOON_SAVE_KEY) : null;
@@ -100,7 +142,7 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
   const saveMovedRef = useRef(false);
   const markSaveMoved = useCallback(() => {
     saveMovedRef.current = true;
-    setSaveMoved(true);
+    if (alive.current) setSaveMoved(true);
   }, []);
   // Pause on a newer write from another tab before advancing the economy.
   const checkSaveMoved = useCallback(() => {
@@ -124,7 +166,8 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
   const [gearSaveBlocked, setGearSaveBlocked] = useState(false);
   const [ticketSaveFailed, setTicketSaveFailed] = useState(false);
   const heldGraduateWrite = useRef<HeldGraduateWrite | null>(null);
-  const stadiumActionsBlocked = useCallback(() => Boolean(heldGraduateWrite.current) || checkSaveMoved(), [checkSaveMoved]);
+  const stadiumActionsBlocked = useCallback(() => Boolean(heldGraduateWrite.current)
+    || (saveJob.current !== null && !ownsSaveLock.current) || checkSaveMoved(), [checkSaveMoved]);
   const [graduateAttackError, setGraduateAttackError] = useState<{ ground: number; match: number; message: string } | null>(null);
   const [sponsorSaveError, setSponsorSaveError] = useState<{ ground: number; season: number } | null>(null);
   const [seasonTicketSaveError, setSeasonTicketSaveError] = useState<{ ground: number; season: number } | null>(null);
@@ -156,10 +199,11 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
     setState(next);
   }, []);
   const writeStadium = useCallback((next: TycoonState, now = Date.now()): 'written' | 'moved' | 'failed' => {
+    if (hasCareerSaveLock() && !ownsSaveLock.current) return 'failed';
     if (checkSaveMoved()) return 'moved';
     const legacy = preLeagueBytes.current;
     const refuse = () => {
-      if (legacy !== null) setTicketSaveFailed(true);
+      if (legacy !== null && alive.current) setTicketSaveFailed(true);
       return 'failed' as const;
     };
     try {
@@ -180,10 +224,10 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
         if (!kept) return refuse();
       }
       localStorage.setItem(TYCOON_SAVE_KEY, bytes);
+      if (localStorage.getItem(TYCOON_SAVE_KEY) !== bytes) return refuse();
       if (legacy !== null) {
-        if (localStorage.getItem(TYCOON_SAVE_KEY) !== bytes) return refuse();
         preLeagueBytes.current = null;
-        setTicketSaveFailed(false);
+        if (alive.current) setTicketSaveFailed(false);
       }
       savedBytes.current = bytes;
       return 'written';
@@ -193,7 +237,7 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
   }, [checkSaveMoved, markSaveMoved]);
   const saveTicketState = useCallback((next: TycoonState, now?: number) => {
     const result = writeStadium(next, now);
-    if (result !== 'moved') setTicketSaveFailed(result === 'failed');
+    if (result !== 'moved' && alive.current) setTicketSaveFailed(result === 'failed');
     return result;
   }, [writeStadium]);
   const saveGraduateWrite = useCallback((pending: HeldGraduateWrite) => {
@@ -242,7 +286,14 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
      reload could not pay for those hours either. Hours away, two seconds
      paid, and the difference gone for good. */
   const paidUntilRef = useRef(state.savedAt);
-  const settleAway = useCallback(() => {
+  const settleAway = useCallback(function settleAway() {
+    if (saveJob.current) {
+      // A return can arrive while a purchase or checkpoint is still being saved.
+      saveJob.current.after = settleAway;
+      return;
+    }
+    if (stadiumActionsBlocked()) return;
+    void withStadiumLock(() => {
     if (stadiumActionsBlocked()) return;
     const now = Date.now();
     const cur = stateRef.current;
@@ -285,12 +336,13 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
     } else if (writeStadium(next, now) !== 'moved') {
       publish();
     }
-  }, [stadiumActionsBlocked, writeStadium, saveGraduateWrite, resolveGraduate, commit]);
+    }, undefined, false);
+  }, [stadiumActionsBlocked, writeStadium, saveGraduateWrite, resolveGraduate, commit, withStadiumLock]);
 
-  const retryTicketSave = useCallback(() => {
-    const pending = heldGraduateWrite.current;
-    return pending ? saveGraduateWrite(pending) : saveTicketState(stateRef.current);
-  }, [saveGraduateWrite, saveTicketState]);
+  const retryTicketSave = useCallback(() => withStadiumLock(() => {
+      const pending = heldGraduateWrite.current;
+      return pending ? saveGraduateWrite(pending) : saveTicketState(stateRef.current);
+    }, 'failed' as const), [saveGraduateWrite, saveTicketState, withStadiumLock]);
 
   // The settlement for the time before this mount, before the loop starts.
   useEffect(() => {
@@ -301,6 +353,7 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
   // The loop.
   useEffect(() => {
     let raf = 0;
+    let stopped = false;
     let last = performance.now();
     let acc = 0;
     let sinceSave = 0;
@@ -326,7 +379,7 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
       release();
     };
     const step = (t: number) => {
-      if (saveMovedRef.current) return;
+      if (saveMovedRef.current || stopped) return;
       release();
       const dt = Math.min(2, (t - last) / 1000);
       last = t;
@@ -337,7 +390,8 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
       acc += dt;
       sinceSave += dt;
       if (acc >= 0.2) {
-        if (checkSaveMoved()) return;
+        const advanced = withStadiumLock(() => {
+        if (stopped || checkSaveMoved()) return false;
         const use = acc;
         acc = 0;
         // Round 439: the loop has now paid for these seconds, so the away
@@ -399,10 +453,17 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
           return true;
         };
         if (graduateBoundary) {
-          if (saveGraduateWrite({ next, at: Date.now(), publish }) === 'moved') return;
+          return saveGraduateWrite({ next, at: Date.now(), publish }) !== 'moved';
         } else if (!publish()) {
+          return false;
+        }
+        return true;
+        }, true, false);
+        if (advanced instanceof Promise) {
+          void advanced.then(keepPlaying => { if (keepPlaying && !stopped) raf = requestAnimationFrame(step); });
           return;
         }
+        if (!advanced) return;
       }
       raf = requestAnimationFrame(step);
     };
@@ -452,7 +513,20 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
     };
     raf = requestAnimationFrame(step);
     const saveNow = () => {
-      if (!heldGraduateWrite.current) saveTicketState(stateRef.current);
+      if (heldGraduateWrite.current || saveJob.current) return;
+      if (!hasCareerSaveLock()) { saveTicketState(stateRef.current); return; }
+      const current = stateRef.current;
+      const expected = savedBytes.current;
+      const at = Date.now();
+      // A closing tab cannot wait behind recovery or another tab. Financial actions
+      // already have their own confirmed save and this flush only banks elapsed play.
+      try {
+        void navigator.locks.request(SAVE_LOCK, { mode: 'exclusive', ifAvailable: true }, lock => {
+          if (!lock || saveJob.current || heldGraduateWrite.current || stateRef.current !== current || savedBytes.current !== expected) return;
+          ownsSaveLock.current = true;
+          try { saveTicketState(current, at); } finally { ownsSaveLock.current = false; }
+        }).catch(() => {});
+      } catch { /* Browser close is best effort. */ }
     };
     /* Round 439: hiding banks the save, coming back settles the hours. The
        frame clock restarts on the way back in so the return frame pays for
@@ -471,6 +545,7 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
     window.addEventListener('pageshow', checkSaveMoved);
     window.addEventListener('storage', onStorage);
     return () => {
+      stopped = true;
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', saveNow);
@@ -478,7 +553,7 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
       window.removeEventListener('storage', onStorage);
       saveNow();
     };
-  }, [pushFloater, settleAway, saveTicketState, checkSaveMoved, resolveGraduate, saveGraduateWrite]);
+  }, [pushFloater, settleAway, saveTicketState, checkSaveMoved, resolveGraduate, saveGraduateWrite, withStadiumLock]);
 
   /* Round 195: the idle game counts as playing TODAY. One unscored mark
      per session, on the first meaningful action (a tap, a purchase, a
@@ -492,183 +567,198 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
     recordCompletion('/stadium-tycoon');
   }, []);
 
-  const doSetTicketPolicy = useCallback((policy: TicketPolicy) => {
-    if (stadiumActionsBlocked()) return;
-    const before = stateRef.current;
-    const next = setTicketPolicy(before, policy);
-    if (saveTicketState(next) === 'moved') return;
-    if (next !== before) markSessionPlay();
-    commit(next);
-  }, [commit, saveTicketState, markSessionPlay, stadiumActionsBlocked]);
-
-  const doSignSponsor = useCallback((ground: number, season: number, kind: StadiumSponsor) => {
-    if (document.hidden || stadiumActionsBlocked()) return;
-    const before = stateRef.current;
-    const next = signStadiumSponsor(before, ground, season, kind);
-    if (next === before) return;
+  const keepForeground = useCallback((next: TycoonState) => {
+    if (!hasCareerSaveLock()) return true;
     const saved = writeStadium(next);
-    if (saved !== 'written') {
-      if (saved === 'failed') setSponsorSaveError({ ground, season });
-      return;
-    }
-    setSponsorSaveError(null);
-    commit(next);
-    markSessionPlay();
-  }, [commit, markSessionPlay, writeStadium, stadiumActionsBlocked]);
+    if (saved === 'failed') setSaveActionFailed(true);
+    return saved === 'written';
+  }, [writeStadium]);
 
-  const doReserveSeasonTickets = useCallback((ground: number, season: number, quote: SeasonTicketAllocation) => {
-    if (document.hidden || stadiumActionsBlocked()) return;
-    const before = stateRef.current;
-    const next = reserveSeasonTickets(before, ground, season, quote);
-    if (next === before) return;
-    const saved = writeStadium(next);
-    if (saved !== 'written') {
-      if (saved === 'failed') setSeasonTicketSaveError({ ground, season });
-      return;
-    }
-    setSeasonTicketSaveError(null);
-    commit(next);
-    markSessionPlay();
-  }, [commit, markSessionPlay, writeStadium, stadiumActionsBlocked]);
+  const doSetTicketPolicy = useCallback((policy: TicketPolicy) => { void withStadiumLock(() => {
+      if (stadiumActionsBlocked()) return;
+      const before = stateRef.current;
+      const next = setTicketPolicy(before, policy);
+      if (saveTicketState(next) === 'moved') return;
+      if (next !== before) markSessionPlay();
+      commit(next);
+    }, undefined); }, [commit, saveTicketState, markSessionPlay, stadiumActionsBlocked, withStadiumLock]);
 
-  const doSetMatchPlan = useCallback((match: number, kind: MatchPlanKind) => {
-    if (document.hidden || stadiumActionsBlocked()) return;
-    const before = stateRef.current;
-    const next = setMatchPlan(before, match, kind);
-    if (next === before) return;
-    const saved = writeStadium(next);
-    if (saved !== 'written') {
-      if (saved === 'failed') setMatchPlanError(match);
-      return;
-    }
-    setMatchPlanError(null);
-    commit(next);
-    markSessionPlay();
-  }, [commit, markSessionPlay, writeStadium, stadiumActionsBlocked]);
-
-  const doBookJuniorDay = useCallback((ground: number, match: number, seats: number) => {
-    if (document.hidden || stadiumActionsBlocked()) return;
-    const before = stateRef.current;
-    const next = bookJuniorDay(before, ground, match, seats);
-    if (next === before) return;
-    const saved = writeStadium(next);
-    if (saved !== 'written') {
-      if (saved === 'failed') setJuniorSaveError({ ground, match });
-      return;
-    }
-    setJuniorSaveError(null);
-    commit(next);
-    markSessionPlay();
-  }, [commit, markSessionPlay, writeStadium, stadiumActionsBlocked]);
-
-  const doOrderProgrammes = useCallback((ground: number, match: number, quote: ProgrammeQuote) => {
-    if (document.hidden || stadiumActionsBlocked()) return;
-    const before = stateRef.current;
-    const next = orderMatchProgrammes(before, ground, match, quote);
-    if (next === before) return;
-    const saved = writeStadium(next);
-    if (saved !== 'written') {
-      if (saved === 'failed') setProgrammeSaveError({ ground, match });
-      return;
-    }
-    setProgrammeSaveError(null);
-    commit(next);
-    markSessionPlay();
-  }, [commit, markSessionPlay, writeStadium, stadiumActionsBlocked]);
-
-  const doBookScouting = useCallback((ground: number, match: number, fee: number) => {
-    if (document.hidden || stadiumActionsBlocked()) return;
-    const before = stateRef.current;
-    const next = bookMatchScouting(before, ground, match, fee);
-    if (next === before) return;
-    const saved = writeStadium(next);
-    if (saved !== 'written') {
-      if (saved === 'failed') setScoutingSaveError({ ground, match });
-      return;
-    }
-    setScoutingSaveError(null);
-    commit(next);
-    markSessionPlay();
-  }, [commit, markSessionPlay, writeStadium, stadiumActionsBlocked]);
-
-  const doBookGraduateAttack = useCallback((ground: number, match: number, playerId: string) => {
-    if (document.hidden || stadiumActionsBlocked()) return;
-    const option = resolveGraduate(playerId);
-    if (!option) {
-      setGraduateAttackError({ ground, match, message: 'That forward is no longer available. Reload to see the latest first team.' });
-      return;
-    }
-    const before = stateRef.current;
-    const next = bookGraduateAttack(before, ground, match, option);
-    if (next === before) return;
-    const saved = writeStadium(next);
-    if (saved === 'written') {
-      setGraduateAttackError(null);
+  const doSignSponsor = useCallback((ground: number, season: number, kind: StadiumSponsor) => { void withStadiumLock(() => {
+      if (document.hidden || stadiumActionsBlocked()) return;
+      const before = stateRef.current;
+      const next = signStadiumSponsor(before, ground, season, kind);
+      if (next === before) return;
+      const saved = writeStadium(next);
+      if (saved !== 'written') {
+        if (saved === 'failed') setSponsorSaveError({ ground, season });
+        return;
+      }
+      setSponsorSaveError(null);
       commit(next);
       markSessionPlay();
-    } else if (saved === 'failed') {
-      setGraduateAttackError({ ground, match, message: 'Could not save the attacking assignment. Try again.' });
-    }
-  }, [commit, markSessionPlay, resolveGraduate, writeStadium, stadiumActionsBlocked]);
+    }, undefined); }, [commit, markSessionPlay, writeStadium, stadiumActionsBlocked, withStadiumLock]);
 
-  const doBookStandsConstruction = useCallback((ground: number, opensAfterMatch: number, cost: number) => {
-    if (document.hidden || stadiumActionsBlocked()) return;
-    const before = stateRef.current;
-    const next = bookStandsConstruction(before, ground, opensAfterMatch, cost);
-    if (next === before) return;
-    const saved = writeStadium(next);
-    if (saved !== 'written') {
-      if (saved === 'failed') setStandsConstructionSaveError(ground);
-      return;
-    }
-    setStandsConstructionSaveError(null);
-    commit(next);
-    markSessionPlay();
-  }, [commit, markSessionPlay, writeStadium, stadiumActionsBlocked]);
+  const doReserveSeasonTickets = useCallback((ground: number, season: number, quote: SeasonTicketAllocation) => { void withStadiumLock(() => {
+      if (document.hidden || stadiumActionsBlocked()) return;
+      const before = stateRef.current;
+      const next = reserveSeasonTickets(before, ground, season, quote);
+      if (next === before) return;
+      const saved = writeStadium(next);
+      if (saved !== 'written') {
+        if (saved === 'failed') setSeasonTicketSaveError({ ground, season });
+        return;
+      }
+      setSeasonTicketSaveError(null);
+      commit(next);
+      markSessionPlay();
+    }, undefined); }, [commit, markSessionPlay, writeStadium, stadiumActionsBlocked, withStadiumLock]);
 
-  const doExpansionTarget = useCallback((action: ExpansionTargetAction) => {
-    if (document.hidden || stadiumActionsBlocked()) return;
-    const before = stateRef.current;
-    const next = updateExpansionTarget(before, action);
-    if (next === before) return;
-    const saved = writeStadium(next);
-    if (saved === 'failed') setExpansionTargetSaveFailed(true);
-    if (saved !== 'written') return;
-    setExpansionTargetSaveFailed(false);
-    commit(next);
-  }, [commit, writeStadium, stadiumActionsBlocked]);
+  const doSetMatchPlan = useCallback((match: number, kind: MatchPlanKind) => { void withStadiumLock(() => {
+      if (document.hidden || stadiumActionsBlocked()) return;
+      const before = stateRef.current;
+      const next = setMatchPlan(before, match, kind);
+      if (next === before) return;
+      const saved = writeStadium(next);
+      if (saved !== 'written') {
+        if (saved === 'failed') setMatchPlanError(match);
+        return;
+      }
+      setMatchPlanError(null);
+      commit(next);
+      markSessionPlay();
+    }, undefined); }, [commit, markSessionPlay, writeStadium, stadiumActionsBlocked, withStadiumLock]);
 
-  const doBuy = useCallback((id: string, amount: 1 | 5 = 1) => {
-    if (stadiumActionsBlocked()) return;
-    markSessionPlay();
-    commit(amount === 1 ? buy(stateRef.current, id) : upgradePurchase(stateRef.current, id, amount).state);
-  }, [commit, stadiumActionsBlocked]);
+  const doBookJuniorDay = useCallback((ground: number, match: number, seats: number) => { void withStadiumLock(() => {
+      if (document.hidden || stadiumActionsBlocked()) return;
+      const before = stateRef.current;
+      const next = bookJuniorDay(before, ground, match, seats);
+      if (next === before) return;
+      const saved = writeStadium(next);
+      if (saved !== 'written') {
+        if (saved === 'failed') setJuniorSaveError({ ground, match });
+        return;
+      }
+      setJuniorSaveError(null);
+      commit(next);
+      markSessionPlay();
+    }, undefined); }, [commit, markSessionPlay, writeStadium, stadiumActionsBlocked, withStadiumLock]);
+
+  const doOrderProgrammes = useCallback((ground: number, match: number, quote: ProgrammeQuote) => { void withStadiumLock(() => {
+      if (document.hidden || stadiumActionsBlocked()) return;
+      const before = stateRef.current;
+      const next = orderMatchProgrammes(before, ground, match, quote);
+      if (next === before) return;
+      const saved = writeStadium(next);
+      if (saved !== 'written') {
+        if (saved === 'failed') setProgrammeSaveError({ ground, match });
+        return;
+      }
+      setProgrammeSaveError(null);
+      commit(next);
+      markSessionPlay();
+    }, undefined); }, [commit, markSessionPlay, writeStadium, stadiumActionsBlocked, withStadiumLock]);
+
+  const doBookScouting = useCallback((ground: number, match: number, fee: number) => { void withStadiumLock(() => {
+      if (document.hidden || stadiumActionsBlocked()) return;
+      const before = stateRef.current;
+      const next = bookMatchScouting(before, ground, match, fee);
+      if (next === before) return;
+      const saved = writeStadium(next);
+      if (saved !== 'written') {
+        if (saved === 'failed') setScoutingSaveError({ ground, match });
+        return;
+      }
+      setScoutingSaveError(null);
+      commit(next);
+      markSessionPlay();
+    }, undefined); }, [commit, markSessionPlay, writeStadium, stadiumActionsBlocked, withStadiumLock]);
+
+  const doBookGraduateAttack = useCallback((ground: number, match: number, playerId: string) => { void withStadiumLock(() => {
+      if (document.hidden || stadiumActionsBlocked()) return;
+      const option = resolveGraduate(playerId);
+      if (!option) {
+        setGraduateAttackError({ ground, match, message: 'That forward is no longer available. Reload to see the latest first team.' });
+        return;
+      }
+      const before = stateRef.current;
+      const next = bookGraduateAttack(before, ground, match, option);
+      if (next === before) return;
+      const saved = writeStadium(next);
+      if (saved === 'written') {
+        setGraduateAttackError(null);
+        commit(next);
+        markSessionPlay();
+      } else if (saved === 'failed') {
+        setGraduateAttackError({ ground, match, message: 'Could not save the attacking assignment. Try again.' });
+      }
+    }, undefined); }, [commit, markSessionPlay, resolveGraduate, writeStadium, stadiumActionsBlocked, withStadiumLock]);
+
+  const doBookStandsConstruction = useCallback((ground: number, opensAfterMatch: number, cost: number) => { void withStadiumLock(() => {
+      if (document.hidden || stadiumActionsBlocked()) return;
+      const before = stateRef.current;
+      const next = bookStandsConstruction(before, ground, opensAfterMatch, cost);
+      if (next === before) return;
+      const saved = writeStadium(next);
+      if (saved !== 'written') {
+        if (saved === 'failed') setStandsConstructionSaveError(ground);
+        return;
+      }
+      setStandsConstructionSaveError(null);
+      commit(next);
+      markSessionPlay();
+    }, undefined); }, [commit, markSessionPlay, writeStadium, stadiumActionsBlocked, withStadiumLock]);
+
+  const doExpansionTarget = useCallback((action: ExpansionTargetAction) => { void withStadiumLock(() => {
+      if (document.hidden || stadiumActionsBlocked()) return;
+      const before = stateRef.current;
+      const next = updateExpansionTarget(before, action);
+      if (next === before) return;
+      const saved = writeStadium(next);
+      if (saved === 'failed') setExpansionTargetSaveFailed(true);
+      if (saved !== 'written') return;
+      setExpansionTargetSaveFailed(false);
+      commit(next);
+    }, undefined); }, [commit, writeStadium, stadiumActionsBlocked, withStadiumLock]);
+
+  const doBuy = useCallback((id: string, amount: 1 | 5 = 1) => { void withStadiumLock(() => {
+      if (stadiumActionsBlocked()) return;
+      const before = stateRef.current;
+      const next = amount === 1 ? buy(before, id) : upgradePurchase(before, id, amount).state;
+      if (hasCareerSaveLock() && (next === before || !keepForeground(next))) return;
+      markSessionPlay();
+      commit(next);
+    }, undefined); }, [commit, keepForeground, markSessionPlay, stadiumActionsBlocked, withStadiumLock]);
 
   /* Round 162: the payroll. */
-  const doHire = useCallback((id: string, amount: 1 | 5 = 1) => {
-    if (stadiumActionsBlocked()) return;
-    markSessionPlay();
-    commit(amount === 1 ? hire(stateRef.current, id) : payrollPurchase(stateRef.current, id, amount).state);
-  }, [commit, stadiumActionsBlocked]);
+  const doHire = useCallback((id: string, amount: 1 | 5 = 1) => { void withStadiumLock(() => {
+      if (stadiumActionsBlocked()) return;
+      const before = stateRef.current;
+      const next = amount === 1 ? hire(before, id) : payrollPurchase(before, id, amount).state;
+      if (hasCareerSaveLock() && (next === before || !keepForeground(next))) return;
+      markSessionPlay();
+      commit(next);
+    }, undefined); }, [commit, keepForeground, markSessionPlay, stadiumActionsBlocked, withStadiumLock]);
 
   /* Round 162: catching the whistle. The floater says what it was worth. */
-  const doCatchGolden = useCallback(() => {
-    const g = goldenRef.current;
-    if (!g || stadiumActionsBlocked()) return;
-    setGolden(null);
-    const { state: next, amount } = catchGolden(stateRef.current, g.kind);
-    if (next === stateRef.current) return;
-    const info = GOLDEN_INFO[g.kind];
-    if (g.kind === 'windfall') pushFloater(`🪙 ${info.label} +${fmtMoney(amount ?? 0)}`, 'win', g.x, g.y);
-    else if (g.kind === 'fanWave') pushFloater(`🪙 ${info.label}: +${(amount ?? 0).toLocaleString()} fans`, 'win', g.x, g.y);
-    else if (g.kind === 'freeLevel') pushFloater(`🪙 ${info.label}: ${info.blurb}`, 'win', g.x, g.y);
-    else pushFloater(`🪙 ${info.label}: ${info.blurb}!`, 'win', g.x, g.y);
-    setConfetti(c => c + 1);
-    commit(next);
-  }, [pushFloater, commit, stadiumActionsBlocked]);
+  const doCatchGolden = useCallback(() => { void withStadiumLock(() => {
+      const g = goldenRef.current;
+      if (!g || stadiumActionsBlocked()) return;
+      const { state: next, amount } = catchGolden(stateRef.current, g.kind);
+      if (next !== stateRef.current && !keepForeground(next)) return;
+      setGolden(null);
+      if (next === stateRef.current) return;
+      const info = GOLDEN_INFO[g.kind];
+      if (g.kind === 'windfall') pushFloater(`🪙 ${info.label} +${fmtMoney(amount ?? 0)}`, 'win', g.x, g.y);
+      else if (g.kind === 'fanWave') pushFloater(`🪙 ${info.label}: +${(amount ?? 0).toLocaleString()} fans`, 'win', g.x, g.y);
+      else if (g.kind === 'freeLevel') pushFloater(`🪙 ${info.label}: ${info.blurb}`, 'win', g.x, g.y);
+      else pushFloater(`🪙 ${info.label}: ${info.blurb}!`, 'win', g.x, g.y);
+      setConfetti(c => c + 1);
+      commit(next);
+    }, undefined); }, [pushFloater, commit, keepForeground, stadiumActionsBlocked, withStadiumLock]);
 
   const doTap = useCallback((xPct: number, yPct: number) => {
-    if (stadiumActionsBlocked()) return false;
+    // A queued purchase reads the current balance when its lock is granted.
+    if (heldGraduateWrite.current || checkSaveMoved()) return false;
     markSessionPlay();
     const before = stateRef.current;
     const after = tap(before);
@@ -678,90 +768,90 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
     pushFloater(`+${fmtMoney(after.money - before.money)}`, 'tap', xPct, yPct);
     commit(after);
     return true;
-  }, [pushFloater, commit, stadiumActionsBlocked]);
+  }, [pushFloater, commit, checkSaveMoved]);
 
-  const doBoost = useCallback(() => {
-    if (stadiumActionsBlocked()) return;
-    const before = stateRef.current;
-    const after = activateBoost(before);
-    if (after !== before) {
-      pushFloater(`MATCHDAY HYPE x${HYPE_MULT}!`, 'win', 30, 18);
-      setConfetti(c => c + 1);
-      commit(after);
-    }
-  }, [pushFloater, commit, stadiumActionsBlocked]);
+  const doBoost = useCallback(() => { void withStadiumLock(() => {
+      if (stadiumActionsBlocked()) return;
+      const before = stateRef.current;
+      const after = activateBoost(before);
+      if (after !== before && keepForeground(after)) {
+        pushFloater(`MATCHDAY HYPE x${HYPE_MULT}!`, 'win', 30, 18);
+        setConfetti(c => c + 1);
+        commit(after);
+      }
+    }, undefined); }, [pushFloater, commit, keepForeground, stadiumActionsBlocked, withStadiumLock]);
 
   /* Round 581: selling up is the most destructive thing this game does, so it
      is written from the ref and saved before React hears about it. Inside a
      setState updater the save ran whenever React got round to the updater, and
      a pagehide landing first wrote the pre-sale ground back over the sale. */
-  const doPrestige = useCallback(() => {
-    if (stadiumActionsBlocked()) return false;
-    const now = Date.now();
-    const next = prestige(stateRef.current, now);
-    if (next === stateRef.current) return false;
-    if (writeStadium(next, now) !== 'written') return false;
-    stateRef.current = next;
-    setState(next);
-    return true;
-  }, [writeStadium, stadiumActionsBlocked]);
+  const doPrestige = useCallback(() => withStadiumLock(() => {
+      if (stadiumActionsBlocked()) return false;
+      const now = Date.now();
+      const next = prestige(stateRef.current, now);
+      if (next === stateRef.current) return false;
+      if (writeStadium(next, now) !== 'written') return false;
+      stateRef.current = next;
+      setState(next);
+      return true;
+    }, false), [writeStadium, stadiumActionsBlocked, withStadiumLock]);
 
   /* Round 196: the boardroom. Spending legacy is a meaningful action too,
      so it marks the session like a tap or a hire does. */
-  const doLegacyPerk = useCallback((id: string) => {
-    if (stadiumActionsBlocked()) return false;
-    const before = stateRef.current;
-    const after = buyPerk(before, id);
-    if (after === before) return false;
-    if (writeStadium(after) !== 'written') return false;
-    markSessionPlay();
-    const p = perkById(id);
-    if (p) pushFloater(`${p.emoji} ${p.name}: locked in forever`, 'win', 24, 30);
-    setConfetti(c => c + 1);
-    commit(after);
-    return true;
-  }, [commit, markSessionPlay, pushFloater, writeStadium, stadiumActionsBlocked]);
+  const doLegacyPerk = useCallback((id: string) => withStadiumLock(() => {
+      if (stadiumActionsBlocked()) return false;
+      const before = stateRef.current;
+      const after = buyPerk(before, id);
+      if (after === before) return false;
+      if (writeStadium(after) !== 'written') return false;
+      markSessionPlay();
+      const p = perkById(id);
+      if (p) pushFloater(`${p.emoji} ${p.name}: locked in forever`, 'win', 24, 30);
+      setConfetti(c => c + 1);
+      commit(after);
+      return true;
+    }, false), [commit, markSessionPlay, pushFloater, writeStadium, stadiumActionsBlocked, withStadiumLock]);
 
   /* Round 582: the club name, picked from generated options. Not a session mark:
      naming the club is not playing it. */
-  const doSetClubName = useCallback((name: string) => {
-    if (stadiumActionsBlocked()) return;
-    const before = stateRef.current;
-    const after = setClubName(before, name);
-    if (after === before) return;
-    commit(after);
-  }, [commit, stadiumActionsBlocked]);
+  const doSetClubName = useCallback((name: string) => { void withStadiumLock(() => {
+      if (stadiumActionsBlocked()) return;
+      const before = stateRef.current;
+      const after = setClubName(before, name);
+      if (after === before || !keepForeground(after)) return;
+      commit(after);
+    }, undefined); }, [commit, keepForeground, stadiumActionsBlocked, withStadiumLock]);
 
-  const doBeginSetPiece = useCallback((offer: SetPieceOffer) => {
-    if (!replaysOnRef.current || document.hidden || stadiumActionsBlocked()) return;
-    const next = beginSetPiece(stateRef.current, offer);
-    if (next === stateRef.current) return;
-    const saved = writeStadium(next);
-    if (saved !== 'written') {
-      if (saved === 'failed') setSetPieceError('This kick could not be saved. Try opening it again.');
-      return;
-    }
-    commit(next);
-    setSetPieceError(null);
-    setActiveSetPiece(offer);
-  }, [commit, writeStadium, stadiumActionsBlocked]);
+  const doBeginSetPiece = useCallback((offer: SetPieceOffer) => { void withStadiumLock(() => {
+      if (!replaysOnRef.current || document.hidden || stadiumActionsBlocked()) return;
+      const next = beginSetPiece(stateRef.current, offer);
+      if (next === stateRef.current) return;
+      const saved = writeStadium(next);
+      if (saved !== 'written') {
+        if (saved === 'failed') setSetPieceError('This kick could not be saved. Try opening it again.');
+        return;
+      }
+      commit(next);
+      setSetPieceError(null);
+      setActiveSetPiece(offer);
+    }, undefined); }, [commit, writeStadium, stadiumActionsBlocked, withStadiumLock]);
 
-  const doSetPieceResult = useCallback((offer: SetPieceOffer, scored: boolean): 'accepted' | 'expired' | 'save-failed' => {
-    if (checkSaveMoved()) return 'expired';
-    if (heldGraduateWrite.current) return 'save-failed';
-    const before = stateRef.current;
-    if ((before.totalMatches ?? 0) !== offer.match || before.rep !== offer.rep
-      || before.minute >= 90 || before.setPieceAttemptedMatch !== offer.match) return 'expired';
-    if (!scored || before.setPieceUsedMatch === offer.match) return 'accepted';
-    const awarded = awardSetPieceGoal(before, offer);
-    if (!awarded) return 'expired';
-    const saved = writeStadium(awarded.state);
-    if (saved !== 'written') return saved === 'moved' ? 'expired' : 'save-failed';
-    commit(awarded.state);
-    pushFloater(`GOAL ${awarded.event.minute}' +${fmtMoney(awarded.event.amount ?? 0)}`, 'goal', 50, 24);
-    setConfetti(count => count + 1);
-    return 'accepted';
-  }, [commit, pushFloater, checkSaveMoved, writeStadium]);
+  const doSetPieceResult = useCallback((offer: SetPieceOffer, scored: boolean) => withStadiumLock<'accepted' | 'expired' | 'save-failed'>(() => {
+      if (checkSaveMoved()) return 'expired';
+      if (heldGraduateWrite.current) return 'save-failed';
+      const before = stateRef.current;
+      if ((before.totalMatches ?? 0) !== offer.match || before.rep !== offer.rep
+        || before.minute >= 90 || before.setPieceAttemptedMatch !== offer.match) return 'expired';
+      if (!scored || before.setPieceUsedMatch === offer.match) return 'accepted';
+      const awarded = awardSetPieceGoal(before, offer);
+      if (!awarded) return 'expired';
+      const saved = writeStadium(awarded.state);
+      if (saved !== 'written') return saved === 'moved' ? 'expired' : 'save-failed';
+      commit(awarded.state);
+      pushFloater(`GOAL ${awarded.event.minute}' +${fmtMoney(awarded.event.amount ?? 0)}`, 'goal', 50, 24);
+      setConfetti(count => count + 1);
+      return 'accepted';
+    }, 'save-failed' as const), [commit, pushFloater, checkSaveMoved, writeStadium, withStadiumLock]);
   const closeSetPiece = useCallback(() => { setActiveSetPiece(null); setSetPieceError(null); }, []);
 
   const dismissAway = useCallback(() => { setAwayPay(null); setAwayTrip(null); }, []);
@@ -780,7 +870,7 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
   }, [pendingSetPiece?.match, pendingSetPiece?.rep]);
 
   return {
-    state, floaters, awayPay, awayTrip, dismissAway, confetti, gearSaveBlocked, saveMoved,
+    state, floaters, awayPay, awayTrip, dismissAway, confetti, gearSaveBlocked, saveMoved, saveActionFailed,
     doSetTicketPolicy, ticketSaveFailed, retryTicketSave, doSetMatchPlan, doSignSponsor, doBookScouting,
     sponsorSaveFailed: sponsorSaveError?.ground === state.rep && sponsorSaveError.season === state.league?.season,
     doReserveSeasonTickets, doOrderProgrammes, doBookJuniorDay,

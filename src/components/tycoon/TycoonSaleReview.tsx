@@ -15,7 +15,7 @@ import { formatNumber } from '@/lib/formatNumber';
 const money = (n: number) => fmtMoney(n).replace(/^\$(-?\d+(?:\.\d+)?)([KMBTQ]?)$/, (_text,amount: string, unit: string) => `$${formatNumber(amount)}${unit}`);
 
 export default function TycoonSaleReview({ state, onSell }: {
-  state: TycoonState; onSell: () => boolean;
+  state: TycoonState; onSell: () => boolean | Promise<boolean>;
 }) {
   const [open, setOpen] = useState(false);
   const [help, setHelp] = useState(false);
@@ -36,8 +36,13 @@ export default function TycoonSaleReview({ state, onSell }: {
   const sell = () => {
     if (selling.current || !canPrestige(state)) return;
     selling.current = true;
-    if (onSell()) setOpen(false);
-    else { setSaveFailed(true); selling.current = false; }
+    const settle = (saved: boolean) => {
+      if (saved) setOpen(false);
+      else { setSaveFailed(true); selling.current = false; }
+    };
+    const result = onSell();
+    if (result instanceof Promise) void result.then(settle);
+    else settle(result);
   };
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
