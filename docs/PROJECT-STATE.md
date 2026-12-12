@@ -1,3 +1,7 @@
+### December 12, 2026. UFC division roster and dismissed searches
+
+UFC Division Run can browse the eligible fighters in the saved division. The exact browser checks showed all 18 Welterweight choices, kept the selected fighter through reload and retained the prior Daily puzzle on phone and desktop. The same audit found that Combat Chain, F1 Driver, NASCAR Driver and Tennis Player could submit a dismissed suggestion with Enter. Four original-scope controls reproduced the unwanted submission. The fixed component tests passed all 58 focused checks. [Search evidence](audits/UFC-DIVISION-SEARCH-2026-12-12.md)
+
 ### December 12, 2026. Linked NBA regular-season calendar
 
 New linked NBA editions pin the regular-season start and end dates and group the 82 games into 41 modeled round windows. Both roles can preview and play through a chosen date. The built browser paused after five rounds, resumed to the requested round 12 and reopened at round 13 on phone and desktop. The previous edition reopened with all 1,319 scores. Application types, the build and all 15 site-output checks passed. [Linked calendar evidence](audits/NBA-SHARED-CALENDAR-2026-12-12.md)

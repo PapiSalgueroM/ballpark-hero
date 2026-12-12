@@ -15,6 +15,7 @@ describe('UFC Division run', () => {
       expect(run?.pool).toEqual(members);
       expect(new Set(run!.targets).size).toBe(3);
       expect(run!.targets.every(n => members.some(f => f.name === n))).toBe(true);
+      expect(readDivisionRun(JSON.stringify(run))).toEqual(run);
     }
   });
 

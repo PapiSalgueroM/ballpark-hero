@@ -16,10 +16,11 @@ export function UfcChainSearch({ fighters, usedFighters, onSelect, disabled }: U
   const inputRef = useRef<HTMLInputElement>(null);
 
   const filtered = useMemo(() => {
-    if (!query.trim() || query.length < 2) return [];
+    const name = query.trim().toLowerCase();
+    if (name.length < 2) return [];
     return fighters
       .filter(f => !usedFighters.has(f.name))
-      .filter(f => f.name.toLowerCase().includes(query.toLowerCase()));
+      .filter(f => f.name.toLowerCase().includes(name));
   }, [query, fighters, usedFighters]);
 
   useEffect(() => {
@@ -39,6 +40,7 @@ export function UfcChainSearch({ fighters, usedFighters, onSelect, disabled }: U
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (!isOpen || disabled) return;
     if (e.key === 'Escape') setIsOpen(false);
     if (e.key === 'Enter' && filtered.length > 0) {
       e.preventDefault();

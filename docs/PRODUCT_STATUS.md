@@ -12,6 +12,7 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 - [x] Refresh at 12:52:22 p.m. ET on December 12, 2026. The source table contained zero additional reports. The rolling 14 days contained 44 of the 47 already reviewed.
 - [x] Refresh at 1:22:34 p.m. ET on December 12, 2026. The source table contained zero additional reports.
 - [x] Refresh at 1:42:50 p.m. ET on December 12, 2026. There was one new UFC Division Run report, bringing the number reviewed to 48 and the number in the rolling 14 days to 45.
+- [x] Refresh at 3:16:09 p.m. ET on December 12, 2026. The source table contained zero additional reports. The rolling 14 days still contained 45 reviewed submissions.
 - [ ] Close the investigation and implementation work below. Changes to the reports' live status require verified release evidence.
 - [x] Fix the recovery overlap in Club Manager. Both setup actions and Quick Sim passed direct pointer checks at 320 and 390 pixels, with both backups and the parked career intact. The NFL My Career modal footer passed its neighboring check. [Club Manager evidence](audits/CLUB-MANAGER-RECOVERY-DOCKS-2026-12-12.md)
 - [x] Fix the concurrent restore losses in classic NBA Front Office, College Football Dynasty and College Basketball Dynasty. The browser kept exactly one byte-for-byte copy of each accepted result. Duke could also advance while Alabama's separate save lock was held. [Classic career recovery evidence](audits/CLASSIC-CAREER-RECOVERY-2026-12-12.md)
@@ -23,7 +24,7 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 
 | Area | Report references | Issue and current disposition |
 | --- | --- | --- |
-| UFC Division Run | `f9ef5176` | Fighter search appeared empty. On the reported build, Welterweight had 18 eligible fighters but offered no list before typing and showed a generic empty message for an out-of-division name. The candidate adds a browseable saved roster. The report omits the original division and query. [Search evidence](audits/UFC-DIVISION-SEARCH-2026-12-12.md) |
+| UFC Division Run | `f9ef5176` | Fighter search appeared empty. On the reported build, Welterweight had 18 eligible fighters. Browsing required a typed match and an out-of-division name showed a generic empty message. The built fix showed the full eligible saved roster at 390 and 1280 pixels, preserved the guess and Daily save, and kept the related Combat Chain turn open after dismissing a suggestion. The report omits the original division and query. [Search evidence](audits/UFC-DIVISION-SEARCH-2026-12-12.md) |
 | Soccer Career | `77d30811` | China-generated prices. Admin records link the published fix to #1119. |
 | Soccer Bingo | `ff4f8dc4`, `1b94cbaf` | Trafford at Manchester City and Enzo Fernández red-card clue. Admin records link the published fixes to #1164. |
 | Club Manager | `3cf15ba2` | Champions League format. Admin record links the published fix to #1124. |
