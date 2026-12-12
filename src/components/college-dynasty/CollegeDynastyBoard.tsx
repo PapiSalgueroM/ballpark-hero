@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
 import { holdPendingSave } from '@/lib/safeStorage';
+import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
 import type { CollegeRatingReview, CollegeRoundRating } from '@/lib/collegeSeasonRating';
 import type { ProgramPitchContext, RecruitingSport, RosterMan, TrailAction, TrailRecruit } from '@/lib/collegeRecruiting';
 import { advanceCollegeRecruiting, beginCollegePortal, createCollegeRecruiting, finishCollegeRecruiting, readCollegeRecruiting, type CollegeRecruitingCycle } from '@/lib/collegeRecruitingCycle';
@@ -52,6 +53,16 @@ import {
 /** Round 1320: 'market' is a screen and never saved (the save stays on the recap it opened from). */
 export type CollegePhase = 'pick' | 'season' | 'recap' | 'recruit' | 'market';
 type Tab = 'team' | 'play' | 'schedule' | 'rankings' | 'standings';
+
+type DynastySaveIssue = 'failed' | 'recruiting' | 'moved';
+type DynastySaveDraft = { bytes: string | null; show: () => void };
+type PendingDynastySave = {
+  source: string | null;
+  prepare: () => DynastySaveDraft | null;
+  protectSource: boolean;
+  draft?: DynastySaveDraft;
+  attempted: boolean;
+};
 
 export interface CollegePlayer { id: string; name: string; pos: string; cls: string; ovr: number; stars: number }
 export interface CollegeTeam { id: string; players: CollegePlayer[]; wins: number; losses: number; staff?: ProgramStaff }
@@ -274,93 +285,131 @@ export default function CollegeDynastyBoard<
   const [passedSeason, setPassedSeason] = useState<number | null>(null);
   /* The market a press already acted on, so a double tap in one render takes one job or one year out. */
   const marketActed = useRef('');
-  const recruitingLoad = useRef<{ raw: string; draft: string; attempted: boolean; show: () => void } | null>(null);
-  const [recruitingWrite, setRecruitingWrite] = useState<'failed' | 'moved' | null>(null);
+  const pendingSave = useRef<PendingDynastySave | null>(null);
+  const releaseSave = useRef<(() => void) | null>(null);
+  const [saveIssue, setSaveIssue] = useState<DynastySaveIssue | null>(null);
   const savedBytes = useRef<string | null>(null);
-  const advancedWrite = useRef(false);
-  const [advancedError, setAdvancedError] = useState('');
+  const viewedBytes = savedBytes.current;
+  const claimingSave = useRef(false);
+  const loadedKey = useRef<string | null>(null);
+  const lock = localCareerSaveLockName(sport.saveKey);
 
   useGameCompletion(sport.completionId, wonNow, (st?.myTitles ?? 0) * 100 + (st?.seasonsPlayed ?? 0) * 5);
 
-  const persist = useCallback((state: S, ph: CollegePhase, rec: Rc[] | null, por: Rc[] | null, held: R | null = null) => {
-    try {
-      const bytes = sport.encodeSave(state, ph, rec, por, held);
-      localStorage.setItem(sport.saveKey, bytes);
-      savedBytes.current = bytes;
-    } catch { /* full */ }
-  }, [sport]);
+  const clearSaveHold = useCallback(() => {
+    releaseSave.current?.();
+    releaseSave.current = null;
+  }, []);
 
-  const retryRecruitingLoad = useCallback(() => {
-    const pending = recruitingLoad.current;
+  const retrySave = useCallback(function retrySave(holdOnly = false): boolean | Promise<boolean> {
+    const pending = pendingSave.current;
     if (!pending) return true;
-    const { raw, draft } = pending;
-    const refuse = (status: 'failed' | 'moved') => {
-      setRecruitingWrite(status);
-      return status === 'moved';
+    releaseSave.current ??= holdPendingSave(() => {
+      retrySave();
+      return pendingSave.current === null;
+    });
+    if (holdOnly || claimingSave.current) return false;
+    claimingSave.current = true;
+    const finish = (issue: DynastySaveIssue | null) => {
+      pendingSave.current = null;
+      clearSaveHold();
+      setSaveIssue(issue);
+      return false;
     };
-    try {
-      const current = localStorage.getItem(sport.saveKey);
-      if (current !== raw && !(pending.attempted && current === draft)) return refuse('moved');
-      const entry = routeSaveEntry(`/${sport.completionId}`);
-      if (!entry) return refuse('failed');
-      let backup = backupKeysOf(entry, localStorage).find(key => localStorage.getItem(key) === raw);
-      if (backup === undefined && current === raw) {
-        const copy = copyAside(entry, localStorage, undefined, false, { raw, slot: 1 });
-        if (copy.ok && copy.backupKey) backup = copy.backupKey;
-      }
-      const kept = backup !== undefined && localStorage.getItem(backup) === raw;
-      const active = localStorage.getItem(sport.saveKey);
-      if (active !== raw && !(pending.attempted && active === draft)) return refuse('moved');
-      if (!kept) return refuse('failed');
-      if (active === raw) {
-        pending.attempted = true;
-        localStorage.setItem(sport.saveKey, draft);
-      }
-      if (localStorage.getItem(sport.saveKey) !== draft) return refuse('failed');
-    } catch { return refuse('failed'); }
-    recruitingLoad.current = null;
-    savedBytes.current = draft;
-    setRecruitingWrite(null);
-    pending.show();
-    return true;
-  }, [sport]);
+    const fail = () => {
+      setSaveIssue(pending.protectSource ? 'recruiting' : 'failed');
+      return false;
+    };
+    const commitDraft = () => {
+      let draft: DynastySaveDraft;
+      try {
+        const { source } = pending;
+        const current = localStorage.getItem(sport.saveKey);
+        const alreadyWritten = pending.attempted && current === pending.draft?.bytes;
+        if (current !== source && !alreadyWritten) return finish('moved');
+
+        const prepared = pending.draft ?? pending.prepare();
+        if (!prepared) return finish(null);
+        draft = pending.draft = prepared;
+
+        let keptSource = true;
+        if (pending.protectSource && source !== null) {
+          const entry = routeSaveEntry('/' + sport.completionId);
+          if (!entry) return fail();
+          let backup = backupKeysOf(entry, localStorage).find(key => localStorage.getItem(key) === source);
+          if (backup === undefined && current === source) {
+            const copy = copyAside(entry, localStorage, undefined, false, { raw: source, slot: 1 });
+            if (copy.ok && copy.backupKey) backup = copy.backupKey;
+          }
+          keptSource = backup !== undefined && localStorage.getItem(backup) === source;
+        }
+
+        if (localStorage.getItem(sport.saveKey) !== current) return finish('moved');
+        if (!keptSource) return fail();
+        if (!alreadyWritten) {
+          pending.attempted = true;
+          if (draft.bytes === null) localStorage.removeItem(sport.saveKey);
+          else localStorage.setItem(sport.saveKey, draft.bytes);
+        }
+        if (localStorage.getItem(sport.saveKey) !== draft.bytes) return fail();
+      } catch { return fail(); }
+
+      savedBytes.current = draft.bytes;
+      finish(null);
+      draft.show();
+      return true;
+    };
+    if (hasCareerSaveLock()) {
+      return withCareerSaveLock(lock, commitDraft).catch(fail).finally(() => { claimingSave.current = false; });
+    }
+    try { return commitDraft(); }
+    finally { claimingSave.current = false; }
+  }, [clearSaveHold, lock, sport]);
 
   useEffect(() => {
-    if (recruitingWrite === 'failed') return holdPendingSave(retryRecruitingLoad);
-  }, [recruitingWrite, retryRecruitingLoad]);
+    retrySave(true);
+    return clearSaveHold;
+  }, [clearSaveHold, retrySave]);
+
+  const startSave = useCallback((prepare: PendingDynastySave['prepare'], source: string | null, protectSource = false) => {
+    if (pendingSave.current || claimingSave.current) return false;
+    pendingSave.current = { source, prepare, protectSource, attempted: false };
+    return retrySave();
+  }, [retrySave]);
+
+  const saveDraft = useCallback((state: S, ph: CollegePhase, show: () => void,
+    rec: Rc[] | null = null, por: Rc[] | null = null, held: R | null = null): DynastySaveDraft => ({
+    bytes: sport.encodeSave(state, ph, rec, por, held), show,
+  }), [sport]);
 
   /* The step after the recap: the budget, a recruiting class and a portal
      pool for the season just closed. Round 728 and 823: the budget, the
      coaching carousel and the staff's pay all happen in the engine, and a
      save from before it just gets the old NIL budget, same as ever. Shared by
      the recap's button and by the restore of an older save written on the recap. */
-  const openRecruiting = useCallback((source: S, loadedRaw?: string) => {
-    const state: S = JSON.parse(JSON.stringify(source));
-    const notes = sport.openOffseason(state, Math.random);
-    const cls = sport.recruitClass(Math.random);
-    const por = sport.portalPool(Math.random);
-    const show = () => {
-      setSt(state); setRecruits(cls); setPortal(por); setPhase('recruit');
-      setFeed(state.depth && state.staffWindow
-        ? [sport.words.budgetDepth(state.staffWindow.budget, sport.payroll(state), state.nil), ...notes]
-        : [sport.words.budgetPlain(state.nil)]);
-    };
-    if (loadedRaw !== undefined) {
-      /* One class per restore. Retrying a refused write keeps the exact pool. */
-      recruitingLoad.current = { raw: loadedRaw, draft: sport.encodeSave(state, 'recruit', cls, por, null), attempted: false, show };
-      retryRecruitingLoad();
-      return;
-    }
-    show();
-    persist(state, 'recruit', cls, por);
-  }, [persist, retryRecruitingLoad, sport]);
+  const openRecruiting = useCallback((source: S, expected: string | null, protectSource = false, entered?: () => void) => {
+    startSave(() => {
+      const state: S = JSON.parse(JSON.stringify(source));
+      const notes = sport.openOffseason(state, Math.random);
+      const cls = sport.recruitClass(Math.random);
+      const por = sport.portalPool(Math.random);
+      return saveDraft(state, 'recruit', () => {
+        entered?.();
+        setSt(state); setRecruits(cls); setPortal(por); setPhase('recruit');
+        setFeed(state.depth && state.staffWindow
+          ? [sport.words.budgetDepth(state.staffWindow.budget, sport.payroll(state), state.nil), ...notes]
+          : [sport.words.budgetPlain(state.nil)]);
+      }, cls, por);
+    }, expected, protectSource);
+  }, [saveDraft, sport, startSave]);
 
   useEffect(() => {
-    if (recruitingLoad.current) return;
+    if (loadedKey.current === sport.saveKey) return;
+    loadedKey.current = sport.saveKey;
     try {
       const raw = localStorage.getItem(sport.saveKey);
-      if (!raw) return;
       savedBytes.current = raw;
+      if (!raw) return;
       const s = JSON.parse(raw) as { st: S; phase: CollegePhase; recruits?: Rc[] | null; portal?: Rc[] | null };
       if (!s.st?.myTeam) return;
       /* Round 568: FIRST, above every setState below. The recruits and the
@@ -374,7 +423,7 @@ export default function CollegeDynastyBoard<
       setSt(s.st);
       setRecruits(s.recruits ?? null);
       setPortal(s.portal ?? null);
-      if (seatRule === 'recruit') { openRecruiting(s.st, raw); return; }
+      if (seatRule === 'recruit') { openRecruiting(s.st, raw, true); return; }
       if (seatRule === 'season') { setPhase('season'); return; }
       if (seatRule === 'market') {
         const held = sport.recapOf(s);
@@ -391,7 +440,7 @@ export default function CollegeDynastyBoard<
       if (s.phase === 'recap') {
         const held = sport.recapOf(s);
         if (held) { setRecap(held); setPhase('recap'); }
-        else openRecruiting(s.st, raw);
+        else openRecruiting(s.st, raw, true);
       } else {
         setPhase(s.phase);
       }
@@ -407,56 +456,63 @@ export default function CollegeDynastyBoard<
   });
   const rivalry = ctxFor(st).rivalry;
 
-  const start = (id: string) => {
+  const saveAction = (prepare: PendingDynastySave['prepare']) => startSave(prepare, viewedBytes);
+
+  const start = (id: string) => saveAction(() => {
     const state = sport.init(id, Math.random, { depth: true });
     if (sport.seat) startCollegeSeat(state, sport.seat);
-    /* A new dynasty can meet a market or a bid with the same key as the last one's: it starts unacted. */
-    marketActed.current = '';
-    setSt(state); setPhase('season'); setTab('team'); setSeatOpen(false);
-    setSeasonEntry(entry => entry + 1);
-    setFeed(w.welcome(state, id, ctxFor(state)));
-    setRecap(null); setWonNow(false);
-    persist(state, 'season', null, null);
-  };
+    return saveDraft(state, 'season', () => {
+      /* A new dynasty can meet a market or a bid with the same key as the last one's: it starts unacted. */
+      marketActed.current = '';
+      setSt(state); setPhase('season'); setTab('team'); setSeatOpen(false);
+      setSeasonEntry(entry => entry + 1);
+      setFeed(w.welcome(state, id, ctxFor(state)));
+      setRecap(null); setWonNow(false);
+    });
+  });
 
   const my = st?.teams[st.myTeam];
-
-  const playRound = () => {
-    if (!st || !my) return;
+  const playRound = () => saveAction(() => {
+    if (!st || !my) return null;
     /* Round 823: a season's postseason runs once. A state whose record
        already holds this season is a closed season clicked again, and the
        answer is to do nothing. Basketball asks before the round is played,
        football (Round 426 part three) after the final round is played. */
-    if (sport.closedBeforeRound(st)) return;
+    if (sport.closedBeforeRound(st)) return null;
     const state: S = JSON.parse(JSON.stringify(st));
     if (sport.seat) collegeSeatFirstPress(state, sport.seat);
     const { games, lines } = sport.playRound(state, Math.random, ctxFor(state));
-    setLastGames(games);
     if (state.round >= sport.rounds) {
-      if (sport.closedAtFinal(state)) return;
+      if (sport.closedAtFinal(state)) {
+        setLastGames(games);
+        return null;
+      }
       const held = sport.closeSeason(state, Math.random);
       const won = sport.championOf(held) === state.myTeam;
       if (won) state.myTitles += 1;
       state.seasonsPlayed += 1;
       if (sport.seat) applyCollegeClose(state, sport.seat, held);
-      setSeatOpen(false);
-      setWonNow(won);
-      setRecap(held);
-      setPhase('recap');
-      setSt(state);
-      setFeed(lines);
-      persist(state, 'recap', null, null, held);
-      return;
+      return saveDraft(state, 'recap', () => {
+        setLastGames(games);
+        setSeatOpen(false);
+        setWonNow(won);
+        setRecap(held);
+        setPhase('recap');
+        setSt(state);
+        setFeed(lines);
+      }, null, null, held);
     }
     state.round += 1;
-    setSt(state);
-    setFeed(lines);
-    persist(state, 'season', recruits, portal);
-  };
+    return saveDraft(state, 'season', () => {
+      setLastGames(games);
+      setSt(state);
+      setFeed(lines);
+    }, recruits, portal);
+  });
 
   const startRecruiting = () => {
     if (!st) return;
-    openRecruiting(st);
+    openRecruiting(st, viewedBytes);
   };
 
   const trailVisit = (state: S, binding: CollegeTrailBinding<Rc>) => {
@@ -487,37 +543,18 @@ export default function CollegeDynastyBoard<
     return { context, roster, schools };
   };
 
-  const writeAdvanced = async (makeNext: () => S | null, phase: 'recruit' | 'season', onSaved?: (state: S) => void) => {
-    if (advancedWrite.current) return false;
-    advancedWrite.current = true;
-    const expected = savedBytes.current;
-    const commit = () => {
-      if (localStorage.getItem(sport.saveKey) !== expected) {
-        setAdvancedError('This dynasty changed in another tab. Reload before making another recruiting decision.');
-        return false;
-      }
+  const writeAdvanced = async (makeNext: () => S | null, phase: 'recruit' | 'season', onSaved?: (state: S) => void) =>
+    saveAction(() => {
       const next = makeNext();
-      if (!next) return false;
-      const bytes = sport.encodeSave(next, phase, null, null, null);
-      localStorage.setItem(sport.saveKey, bytes);
-      savedBytes.current = bytes;
-      setSt(next); setPhase(phase); setRecruits(null); setPortal(null);
-      setAdvancedError('');
-      onSaved?.(next);
-      return true;
-    };
-    try {
-      return typeof navigator.locks?.request === 'function'
-        ? await navigator.locks.request(`dukb-recruiting:${sport.saveKey}`, commit)
-        : commit();
-    } catch {
-      setAdvancedError('The recruiting decision could not be saved. Keep this page open and try again.');
-      return false;
-    } finally { advancedWrite.current = false; }
-  };
+      if (!next) return null;
+      return saveDraft(next, phase, () => {
+        setSt(next); setPhase(phase); setRecruits(null); setPortal(null);
+        onSaved?.(next);
+      });
+    });
 
   const startAdvanced = () => {
-    if (!st || !sport.trail || advancedWrite.current) return;
+    if (!st || !sport.trail || pendingSave.current || claimingSave.current) return;
     const binding = sport.trail;
     const seed = crypto.randomUUID();
     void writeAdvanced(() => {
@@ -588,13 +625,12 @@ export default function CollegeDynastyBoard<
 
   /* Round 1320: an older dynasty takes the athletic director, only before a
      season's first press. The one way an old save ever gains a field. */
-  const takeSeatOffer = () => {
-    if (!st || !sport.seat) return;
+  const takeSeatOffer = () => saveAction(() => {
+    if (!st || !sport.seat) return null;
     const state: S = JSON.parse(JSON.stringify(st));
-    if (!optInCollegeSeat(state, sport.seat)) return;
-    setSt(state);
-    persist(state, 'season', recruits, portal);
-  };
+    if (!optInCollegeSeat(state, sport.seat)) return null;
+    return saveDraft(state, 'season', () => setSt(state), recruits, portal);
+  });
 
   /* Round 1320: the job market. Taking a job moves him (exactly myTeam and
      lastRivalry in the engine's state) and opens the new program's trail. The
@@ -606,9 +642,8 @@ export default function CollegeDynastyBoard<
     const state: S = JSON.parse(JSON.stringify(st));
     const move = collegeTakeJob(state.seat!, sport.seat.view(state), teamId, 'market');
     if (!move) return;
-    marketActed.current = marketKey(st);
     applyCollegeMove(state, move);
-    openRecruiting(state);
+    openRecruiting(state, viewedBytes, false, () => { marketActed.current = marketKey(st); });
   };
   /* Round 1320: a buyout bid after a big year. Go moves him (the held seat closes as 'poached') and opens
      the new program's trail; Stay put is the trail at the program he has. Read off today's bid, never the screen. */
@@ -617,65 +652,68 @@ export default function CollegeDynastyBoard<
     const state: S = JSON.parse(JSON.stringify(st));
     const move = collegeTakeJob(state.seat!, sport.seat.view(state), teamId, 'bid');
     if (!move) return;
-    marketActed.current = `bid:${marketKey(st)}`;
     applyCollegeMove(state, move);
-    openRecruiting(state);
+    openRecruiting(state, viewedBytes, false, () => { marketActed.current = `bid:${marketKey(st)}`; });
   };
-  const sitYearOut = () => {
-    if (!st || !sport.seat || marketActed.current === marketKey(st)) return;
+  const sitYearOut = () => saveAction(() => {
+    if (!st || !sport.seat || marketActed.current === marketKey(st)) return null;
     const res = collegeYearOut(st, sport.seat, sport, Math.random);
-    if (!res.ok) return;
-    marketActed.current = marketKey(st);
-    setSt(res.st); setRecap(res.recap); setLastGames([]); setFeed([]); setPhase('market');
-    persist(res.st, 'recap', null, null, res.recap);
-  };
+    if (!res.ok) return null;
+    return saveDraft(res.st, 'recap', () => {
+      marketActed.current = marketKey(st);
+      setSt(res.st); setRecap(res.recap); setLastGames([]); setFeed([]); setPhase('market');
+    }, null, null, res.recap);
+  });
 
-  const sign = (r: Rc, fromPortal: boolean) => {
-    if (!st) return;
+  const sign = (r: Rc, fromPortal: boolean) => saveAction(() => {
+    if (!st) return null;
     const state: S = JSON.parse(JSON.stringify(st));
     feedSeq.current += 1;
     if (!sport.signRecruit(state, r, fromPortal ? 'SO' : 'FR', Math.random)) {
       setFeed(f => [`❌ Not enough NIL for ${r.name} (asks ${r.nilAsk}).`, ...f].slice(0, 5));
-      return;
+      return null;
     }
     recordCollegeSignings(state, fromPortal ? 'portal' : 'highSchool', [r]);
     const nextRec = recruits?.filter(x => x.id !== r.id) ?? null;
     const nextPor = portal?.filter(x => x.id !== r.id) ?? null;
-    setRecruits(nextRec); setPortal(nextPor);
-    setSt(state);
-    setFeed(f => [`🖊️ ${r.name} (${r.stars}⭐ ${r.pos}) ${w.signVerb} ${label(state.myTeam)}. NIL left: ${state.nil}.`, ...f].slice(0, 5));
-    persist(state, 'recruit', nextRec, nextPor);
-  };
+    return saveDraft(state, 'recruit', () => {
+      setRecruits(nextRec); setPortal(nextPor);
+      setSt(state);
+      setFeed(f => [`🖊️ ${r.name} (${r.stars}⭐ ${r.pos}) ${w.signVerb} ${label(state.myTeam)}. NIL left: ${state.nil}.`, ...f].slice(0, 5));
+    }, nextRec, nextPor);
+  });
 
   /* Round 728 and 823: the hiring window. Both refuse, and say why, rather
      than doing nothing. */
-  const hire = (c: Coordinator) => {
-    if (!st) return;
+  const hire = (c: Coordinator) => saveAction(() => {
+    if (!st) return null;
     const state: S = JSON.parse(JSON.stringify(st));
     feedSeq.current += 1;
     const current = state.teams[state.myTeam].staff?.[c.role] ?? null;
     if (!sport.hireCoordinator(state, c.id)) {
       setFeed(f => [`❌ Not enough budget for ${c.name}: he costs ${c.salary - (current?.salary ?? 0)} more than the chair does now, you have ${state.nil}.`, ...f].slice(0, 5));
-      return;
+      return null;
     }
-    setSt(state);
-    setFeed(f => [`🤝 ${c.name} (${c.rating}) is your new ${w.hireTitle(c.role)}${current ? `, ${current.name} is out` : ''}. Budget left: ${state.nil}.`, ...f].slice(0, 5));
-    persist(state, 'recruit', recruits, portal);
-  };
+    return saveDraft(state, 'recruit', () => {
+      setSt(state);
+      setFeed(f => [`🤝 ${c.name} (${c.rating}) is your new ${w.hireTitle(c.role)}${current ? `, ${current.name} is out` : ''}. Budget left: ${state.nil}.`, ...f].slice(0, 5));
+    }, recruits, portal);
+  });
 
-  const fire = (role: StaffRole) => {
-    if (!st) return;
+  const fire = (role: StaffRole) => saveAction(() => {
+    if (!st) return null;
     const state: S = JSON.parse(JSON.stringify(st));
     feedSeq.current += 1;
     const gone = sport.fireCoordinator(state, role);
-    if (!gone) return;
-    setSt(state);
-    setFeed(f => [`📋 ${gone.name} is let go. His ${gone.salary} goes back in the pot, budget now ${state.nil}. The ${w.chairName(role)} chair is empty.`, ...f].slice(0, 5));
-    persist(state, 'recruit', recruits, portal);
-  };
+    if (!gone) return null;
+    return saveDraft(state, 'recruit', () => {
+      setSt(state);
+      setFeed(f => [`📋 ${gone.name} is let go. His ${gone.salary} goes back in the pot, budget now ${state.nil}. The ${w.chairName(role)} chair is empty.`, ...f].slice(0, 5));
+    }, recruits, portal);
+  });
 
-  const finishRecruiting = () => {
-    if (!st) return;
+  const finishRecruiting = () => saveAction(() => {
+    if (!st) return null;
     const state: S = JSON.parse(JSON.stringify(st));
     const notes = sport.offseason(state, Math.random);
     /* Round 728 and 823: a dynasty started before the staff existed gets
@@ -684,25 +722,33 @@ export default function CollegeDynastyBoard<
       sport.enableDepth(state, Math.random);
       notes.unshift(...w.depthArrives(state, ctxFor(state)));
     }
-    setSt(state); setPhase('season'); setTab('team');
-    setSeasonEntry(entry => entry + 1);
-    setRecruits(null); setPortal(null); setRecap(null); setWonNow(false);
-    setFeed(notes.slice(0, 5));
-    persist(state, 'season', null, null);
-  };
+    return saveDraft(state, 'season', () => {
+      setSt(state); setPhase('season'); setTab('team');
+      setSeasonEntry(entry => entry + 1);
+      setRecruits(null); setPortal(null); setRecap(null); setWonNow(false);
+      setFeed(notes.slice(0, 5));
+    });
+  });
 
-  const reset = () => {
-    localStorage.removeItem(sport.saveKey);
-    savedBytes.current = null;
-    marketActed.current = '';
-    setPhase('pick'); setSt(null); setRecap(null);
-  };
+  const reset = () => saveAction(() => ({
+    bytes: null,
+    show: () => {
+      marketActed.current = '';
+      setPhase('pick'); setSt(null); setRecap(null);
+    },
+  }));
 
-  if (recruitingWrite === 'moved') return <SaveMovedNotice message="This dynasty changed in another tab. Reload to continue." />;
-  if (recruitingWrite === 'failed') return (
+  if (saveIssue === 'moved') return <SaveMovedNotice message="This dynasty changed in another tab. Reload to continue." />;
+  const retryButton = saveIssue && (
+    <button type="button" onClick={() => { void retrySave(); }} className="mt-2 min-h-11 min-w-11 rounded-full border border-destructive/50 px-3 font-bold">Retry save</button>
+  );
+  const recruitingOffice = phase === 'recruit' && st?.recruitingCycle !== undefined && sport.trail;
+  if (saveIssue && !recruitingOffice) return (
     <div role="alert" data-no-prerender className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs">
-      <p>Your dynasty save could not open recruiting. Keep this page open and retry saving.</p>
-      <button type="button" onClick={retryRecruitingLoad} className="mt-2 min-h-11 min-w-11 rounded-full border border-destructive/50 px-3 font-bold">Retry save</button>
+      <p>{saveIssue === 'recruiting'
+        ? 'Your dynasty save could not open recruiting. Keep this page open and retry saving.'
+        : 'Your dynasty could not be saved. Keep this page open and try again.'}</p>
+      {retryButton}
     </div>
   );
 
@@ -836,7 +882,6 @@ export default function CollegeDynastyBoard<
             <ShareButtons {...sport.share(st, isChamp, recap, label)} />
           </div>
         </div>
-        {advancedError && <p role="alert" className="rounded-lg border border-destructive/50 p-3 text-sm">{advancedError}</p>}
         <CollegeCareerBadges facts={st} />
         {roundReview}
       </div>
@@ -860,15 +905,17 @@ export default function CollegeDynastyBoard<
     }
   }
 
-  if (phase === 'recruit' && st.recruitingCycle !== undefined && sport.trail) {
-    const binding = sport.trail;
+  if (recruitingOffice) {
+    const binding = recruitingOffice;
     const cycle = readCollegeRecruiting(st.recruitingCycle, binding.sport, st.myTeam, st.season + 1);
     if (!cycle) return <p role="alert">This recruiting save could not be read. Your last save is still in this browser.</p>;
     return <div className="space-y-3">
       <CollegeRecruitingOffice cycle={cycle} sport={binding.sport} roster={trailVisit(st, binding).roster} schoolName={label}
         trait={sport.recruitBadge ? player => sport.recruitBadge?.(binding.recruit(player, player.nilOffer)) : undefined}
         onAdvance={actions => playAdvancedWeek(binding, cycle, actions)} onOpenPortal={keep => openAdvancedPortal(binding, cycle, keep)}
-        onFinish={() => finishAdvanced(binding, cycle)} error={advancedError} />
+        onFinish={() => finishAdvanced(binding, cycle)}
+        error={saveIssue ? 'The recruiting decision could not be saved. Keep this page open and try again.' : ''} />
+      {retryButton}
       <CollegeCareerBadges facts={st} />
     </div>;
   }

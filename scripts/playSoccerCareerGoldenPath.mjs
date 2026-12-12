@@ -109,6 +109,13 @@ try {
     await click(page.getByRole('combobox').filter({ hasText: field }).first());
     await click(page.getByRole('option').filter({ has: page.getByText(label, { exact: true }) }).first());
   };
+  async function checkAthleteProfile(saved) {
+    const row = page.locator('[data-career-player-row]');
+    await row.getByText(saved.playerName, { exact: true }).waitFor();
+    await row.getByText(`${saved.position} · Age ${saved.age} ·`).waitFor();
+    const overall = await row.getByText('OVR', { exact: true }).evaluate(label => label.previousElementSibling?.textContent?.trim());
+    assert.equal(overall, String(saved.overall), 'The profile shows the saved overall rating');
+  }
   async function exactReload(worldId) {
     const before = await raw();
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -246,6 +253,7 @@ try {
   assert.equal(academy.age, 16);
   assert.equal(academy.seasons[0].year, 2025);
   assert.equal(academy.currentClub, academy.academyClubName + ' Youth');
+  await checkAthleteProfile(academy);
   const worldId = academy.playedMatchArchive?.worldId;
   assert.match(worldId ?? '', /^[0-9a-f]{32}$/, 'Begin Career saves a new academy world ID');
   assert.deepEqual(academy.playedMatchArchive.events, [], 'The new academy has no completed played fixtures');
@@ -317,13 +325,14 @@ try {
     assert.equal(Number(value.replaceAll(',', '')), stored, 'Career total matches its saved ' + label.toLowerCase());
   }
   await exactReload(worldId);
+  await checkAthleteProfile(yearTwo);
   assert.deepEqual(senior(await state()), [first, second]);
   assert.deepEqual(errors, []);
   if (control) throw new Error('Negative control never fired');
   console.log(JSON.stringify({ seed, academy: academy.academyClubName, first: { year: first.year, club: first.club, apps: first.apps },
     replay, transfer: { club: moved.currentClub, wage: moved.weeklyWage, years: moved.contractYearsLeft },
     second: { year: second.year, club: second.club, apps: second.apps }, worldYear: yearTwo.leagueWorld.year,
-    worldIdRetained: true, saveBytesIdentical: true }));
+    worldIdRetained: true, athleteProfileVerified: true, saveBytesIdentical: true }));
   console.log('PASS Soccer Career golden path through academy, fixtures, permanent transfer, and the next season.');
 } catch (error) {
   console.error('Soccer Career actions: ' + trail.join(' / '));

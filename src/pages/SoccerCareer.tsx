@@ -157,6 +157,7 @@ import { keepSoccerCareerBeforeImage } from '@/lib/soccerCareerMigration';
 import { readSoccerCareerSavedAt, recordSoccerCareerSavedAt } from '@/lib/soccerCareerSaveReceipt';
 import { keepSoccerCareerCheckpoint } from '@/lib/soccerCareerCheckpoint';
 import { advancePlayedLeagueWithArchive } from '@/lib/soccerCareerPlayedLeagueEvents';
+import { soccerCareerAthleteProfile } from '@/lib/simulationAthleteProfile';
 import { holdPendingSave } from '@/lib/safeStorage';
 import { useSaveFenceWatch } from '@/hooks/useSaveFenceWatch';
 import { useArrivalTop } from '@/hooks/useArrivalTop';
@@ -3639,6 +3640,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   timelineRef: React.RefObject<HTMLDivElement>;
 }) {
   const visibleCareer = careerBeforeBallonDorReveal(career);
+  const profile = soccerCareerAthleteProfile(career);
   const totals = getCareerTotals(visibleCareer.seasons);
   const shieldWinningYears = new Set(communityShieldWinningSeasons(visibleCareer.seasons).map(row => row.year));
   const germanWinningYears = new Set(germanSupercupWinningSeasons(visibleCareer.seasons).map(row => row.year));
@@ -3774,9 +3776,9 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
                 simMobileChrome finds the name as span.truncate. */}
             <h1 className="text-xl sm:text-2xl font-black flex items-center gap-2 min-w-0">
               <FlagImg name={career.nationality} size={24} />
-              <span className="truncate whitespace-normal [overflow-wrap:anywhere] min-w-0">{career.playerName}</span>
+              <span className="truncate whitespace-normal [overflow-wrap:anywhere] min-w-0">{profile.name}</span>
             </h1>
-            <p className="text-xs text-muted-foreground">{career.position} · Age {career.age} · <FlagImg name={career.nationality} size={12} showLabel /></p>
+            <p className="text-xs text-muted-foreground">{profile.position} · Age {profile.age} · <FlagImg name={career.nationality} size={12} showLabel /></p>
           </div>
         </div>
         <div className="flex items-center gap-2 ml-auto">
@@ -3797,8 +3799,8 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
             🔄 New Career
           </Button>
           <div className="text-center">
-            <div className={`text-3xl sm:text-4xl font-black ${career.overall >= 80 ? 'text-green-400' : career.overall >= 65 ? 'text-emerald-400' : career.overall >= 50 ? 'text-yellow-400' : 'text-red-400'}`}>
-              {career.overall}
+            <div className={`text-3xl sm:text-4xl font-black ${profile.overall >= 80 ? 'text-green-400' : profile.overall >= 65 ? 'text-emerald-400' : profile.overall >= 50 ? 'text-yellow-400' : 'text-red-400'}`}>
+              {profile.overall}
             </div>
             <div className="text-[10px] text-muted-foreground uppercase tracking-widest">OVR</div>
             {/* Round 78: show the scouted ceiling so growth toward it reads as progress */}

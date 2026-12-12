@@ -211,7 +211,7 @@ const fail = msg => { failures += 1; console.log('   FAIL  ' + msg); };
 const overrides = new Map();
 function control(file, from, to, unique = false) {
   const full = path.join(ROOT, file);
-  const text = fs.readFileSync(full, 'utf8');
+  const text = overrides.get(full) ?? fs.readFileSync(full, 'utf8');
   if (!text.includes(from) || (unique && text.split(from).length !== 2)) {
     console.error(`REFUSING TO RUN: control ${CONTROL} wants to change "${from}" in ${file} and it is not there.`);
     process.exit(2);
@@ -235,6 +235,11 @@ else if (CONTROL === 'held') control('src/lib/safeStorage.ts', 'if (pendingSaves
 else if (CONTROL === 'unnamed') control('src/components/us-career/UsCareerBoard.tsx', 'return holdPendingSave(() => { retrySave(); return pendingSave.current === null; });', 'return undefined;');
 else if (CONTROL === 'deadhold') control('src/components/us-career/UsCareerBoard.tsx', 'return holdPendingSave(() => { retrySave(); return pendingSave.current === null; });', 'const dead = () => holdPendingSave(() => true); void dead; return undefined;');
 else if (CONTROL === 'nativeunlink') control('src/components/nrl-manager/NrlWorldCup.tsx', "setSaveFailed(outcome === 'failed');", 'setSaveFailed(false);', true);
+else if (CONTROL === 'classic-nba-hold') {
+  const file = 'src/components/nba-front-office/NbaFrontOfficeBoard.tsx';
+  control(file, 'saveHold.current ??= holdPendingSave(retrySave);', '', true);
+  control(file, 'if (saveWriteFailed && !hasCareerSaveLock()) return holdPendingSave(retrySave);', '', true);
+}
 else if (['newsite', 'stale', 'partial', 'second', 'twolists', 'gone', 'floor'].includes(CONTROL)) { /* set up in section 7, once the scan knows where */ }
 else if (CONTROL) { console.error(`unknown SIM_STORAGE_WRITES_CONTROL=${CONTROL}`); process.exit(2); }
 /** Section 7's planted controls add text at the end of a file, in memory only. */
@@ -544,8 +549,8 @@ const NAMED = [
     why: 'the active board retries its most recent serialized save before an app refresh while the save warning is active' },
   { file: 'src/components/front-office/FrontOfficeBoard.tsx', keys: ['write:retryLegacyDraft'],
     why: 'the held legacy recap retries the same serialized draft after checking the original and its backup' },
-  { file: 'src/components/college-dynasty/CollegeDynastyBoard.tsx', keys: ['write:retryRecruitingLoad'],
-    why: 'the held college recap retries the same recruiting class and portal after checking the original and its backup' },
+  { file: 'src/components/college-dynasty/CollegeDynastyBoard.tsx', keys: ['write:commitDraft', 'keeps:retrySave'],
+    why: 'the retry holds and compares the source before committing the same draft under the shared save lock' },
   { file: 'src/components/nhl-front-office/NhlFrontOfficeBoard.tsx', keys: ['state:recapWrite', 'keeps:retryLegacyDraft'],
     why: 'the effect holds the first draft save from an older recap until it can keep the verified original and save the draft' },
   { file: 'src/components/mlb-front-office/MlbFrontOfficeBoard.tsx', keys: ['state:recapWrite', 'keeps:retryLegacyDraft'],
@@ -556,6 +561,8 @@ const NAMED = [
     why: 'the ordinary and rollover writers hold the latest career until it is acknowledged or the slot moves' },
   { file: 'src/hooks/useHallOfChampions.ts', keys: ['keeps:retrySave'],
     why: 'the museum holds its latest snapshot through the save lock and a refused write' },
+  { file: 'src/components/nba-front-office/NbaFrontOfficeBoard.tsx', keys: ['state:saveWriteFailed', 'keeps:writeFranchiseSave'],
+    why: 'the pending native franchise writer and the legacy refusal effect both retain the exact prepared snapshot' },
   { file: 'src/hooks/useRebuild.ts', keys: ['keeps:persist'],
     why: 'the queued writer holds the latest draft through a refusal and retries through the same queue' },
 ];
@@ -711,6 +718,7 @@ let owedTotal = 0;
   }
   if (CONTROL === 'unnamed' || CONTROL === 'deadhold') aim.what = `${NAMED[0].file} ${NAMED[0].keys.join(' + ')}`;
   if (CONTROL === 'nativeunlink') aim.what = 'src/components/nrl-manager/NrlWorldCup.tsx state:saveFailed + keeps:safeSetItem';
+  if (CONTROL === 'classic-nba-hold') aim.what = 'src/components/nba-front-office/NbaFrontOfficeBoard.tsx state:saveWriteFailed + keeps:writeFranchiseSave';
   /* The controls below bring their own file and their own list entry, so
      they keep working whatever the lists hold on the day. */
   const plantFile = () => {
@@ -761,7 +769,8 @@ let owedTotal = 0;
   };
   const parsed = new Map();
   const tree = full => { if (!parsed.has(full)) parsed.set(full, parse(full)); return parsed.get(full); };
-  const answers = new Set(['safeSetItem']);
+  // A retry may refuse before the raw write when a native lock is pending.
+  const answers = new Set(['safeSetItem', 'retrySave']);
   let guardedWrites = 0;
   let emptyCatches = 0;
   for (const full of files) {
@@ -938,7 +947,7 @@ let owedTotal = 0;
   for (const entry of OWED) console.log(`           owed: ${entry.file} [${entry.keys.join(', ')}], owner ${entry.owner}, listed ${entry.listed}`);
 }
 
-const AIMED = ['unnamed', 'newsite', 'stale', 'deadhold', 'nativeunlink', 'partial', 'second', 'twolists', 'gone', 'floor'].includes(CONTROL);
+const AIMED = ['unnamed', 'newsite', 'stale', 'deadhold', 'nativeunlink', 'classic-nba-hold', 'partial', 'second', 'twolists', 'gone', 'floor'].includes(CONTROL);
 const CONSENT_AIMED = ['rawconsent', 'shadowseam', 'seamraw'].includes(CONTROL);
 if (CONSENT_AIMED && !consentControlFired) {
   console.log(`\nsimStorageWrites (control ${CONTROL}): DID NOT FIRE. Section 1 never rejected the consent writer, so other failures prove nothing`);

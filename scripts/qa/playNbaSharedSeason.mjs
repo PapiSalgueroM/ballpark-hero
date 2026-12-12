@@ -84,6 +84,15 @@ async function checkWidth(page, width) {
   assert(size.page <= size.viewport + 1, 'Horizontal scrolling at ' + width + 'px: ' + size.page);
 }
 
+async function checkAthleteProfile(page, world) {
+  const athlete = world.league.teams[world.team].players.find(player => player.id === world.athleteId);
+  assert(athlete, 'The saved roster contains the linked athlete.');
+  const line = `${athlete.name} · ${athlete.pos} · ${athlete.ovr} OVR · Age ${athlete.age}${athlete.out > 0 ? ' · Injured' : ''}`;
+  await page.getByRole('region', { name: 'Team record' }).getByText(line, { exact: true }).waitFor();
+  assert.equal(JSON.stringify(await readShared(page)), JSON.stringify(world), 'Viewing the athlete profile keeps the saved bytes.');
+  return athlete;
+}
+
 async function checkOptionalDraft(finished) {
   const width = 320;
   const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
@@ -403,6 +412,7 @@ try {
     await page.getByRole('button', { name: 'Start shared season' }).click();
     const opening = await waitForWorld(page, world => world.revision === 0);
     assert.equal(opening.games.length, 0);
+    await checkAthleteProfile(page, opening);
     await checkWidth(page, width);
 
     await page.getByRole('button', { name: 'Rotation' }).click();
@@ -414,6 +424,7 @@ try {
     const competing = await context.newPage();
     await competing.goto(origin + career + '?season=shared');
     await competing.getByRole('button', { name: 'Play next round' }).waitFor();
+    await checkAthleteProfile(competing, rotation);
     if (eventControl === 'missing-tail') {
       await page.evaluate(() => {
         const put = IDBObjectStore.prototype.put;
@@ -470,6 +481,7 @@ try {
     await page.getByRole('button', { name: 'Train player' }).click();
     const trained = await waitForWorld(page, world => world.trainingSessions === 1);
     assert.equal(trained.league.teams.BOS.players.find(player => player.id === opening.athleteId).ovr, 82);
+    await checkAthleteProfile(page, trained);
     assert.deepEqual(trained.games, played.games);
     assert.deepEqual(trained.matchEvents, played.matchEvents);
 
@@ -507,6 +519,7 @@ try {
     await page.getByRole('link', { name: 'Front office' }).click();
     assert.equal((await waitForWorld(page, world => world.phase === 'complete')).id, opening.id);
     assert.equal(await page.getByRole('region', { name: 'Season recap' }).innerText(), recap);
+    const closingAthlete = await checkAthleteProfile(page, finished);
     await checkWidth(page, width);
 
     const finishedBytes = JSON.stringify(finished);
@@ -556,6 +569,8 @@ try {
       assert.deepEqual(resumed.seasonArchive[0][field], finished[field]);
     }
     assert.equal(resumed.matchEvents, undefined);
+    const returningAthlete = await checkAthleteProfile(page, resumed);
+    assert.equal(returningAthlete.age, closingAthlete.age + 1, 'The next season shows the athlete’s saved age.');
     await staleRollover.evaluate(button => button.click());
     await stale.getByRole('alert').filter({ hasText: 'changed in another tab' }).waitFor();
     assert.equal(JSON.stringify(await readShared(stale)), JSON.stringify(resumed), 'A stale rollover cannot replace the committed archive.');
@@ -588,6 +603,7 @@ try {
     await page.getByRole('link', { name: 'Player career' }).click();
     await page.waitForURL(origin + career + '?season=shared');
     await page.reload();
+    await checkAthleteProfile(page, resumed);
     await checkArchive();
     await page.getByRole('button', { name: 'Back to season' }).click();
     await page.getByRole('button', { name: 'Play next round' }).click();
@@ -626,7 +642,7 @@ try {
     }
     assert.deepEqual(errors, []);
     console.log(width + 'px: 82 games, ' + finished.results.length + ' total results, champion ' + finished.champion
-      + ', exact rollover and season-two opening round, archive and reload in both roles, stale and refused writes checked, both legacy saves restored.');
+      + ', exact rollover and season-two opening round, athlete profile and archive in both roles, stale and refused writes checked, both legacy saves restored.');
     await context.close();
   }
   await checkAvailabilityDelay();

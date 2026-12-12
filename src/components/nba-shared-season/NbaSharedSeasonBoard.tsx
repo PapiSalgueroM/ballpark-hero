@@ -13,6 +13,7 @@ import {
 } from '@/lib/nbaSharedSeason';
 import { advanceNbaSharedSeasonWithEvents, type NbaSharedTurnAction } from '@/lib/nbaSharedSeasonEvents';
 import { nbaSharedMinimumAgents, signNbaSharedMinimum, type NbaSharedSigningReceipt } from '@/lib/nbaSharedSigning';
+import { nbaSharedAthleteProfile } from '@/lib/simulationAthleteProfile';
 import type { MatchCompletedV1 } from '@/lib/simulationMatchArchive';
 
 type Role = 'career' | 'front-office';
@@ -517,6 +518,7 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
 
   const team = world?.league.teams[world.team];
   const athlete = team?.players.find(player => player.id === world?.athleteId);
+  const profile = world && athlete && nbaSharedAthleteProfile(world.id, athlete);
   const completed = useMemo(() => world && nbaSharedCompletedMatches(world), [world]);
   const draftPreview = useMemo(() => world && !career && panel === 'draft' ? previewNbaSharedDraft(world) : null, [world, career, panel]);
   const latest = world?.games[world.games.length - 1];
@@ -640,7 +642,9 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
               </p>
             </div>
             <p className="mt-1 text-sm font-semibold" data-shared-season-year>{world.league.season} season</p>
-            {athlete && <p className="mt-1 break-words text-sm text-muted-foreground">{athlete.name} · {athlete.pos} · {athlete.ovr} OVR{athlete.out > 0 ? ' · Injured' : ''}</p>}
+            {profile && athlete && <p className="mt-1 break-words text-sm text-muted-foreground">
+              {profile.name} · {profile.position} · {profile.overall} OVR · Age {profile.age}{athlete.out > 0 ? ' · Injured' : ''}
+            </p>}
             {world.openingSigning && <SigningReceipt signing={world.openingSigning} />}
             <p ref={phaseLabel} tabIndex={-1} className="mt-1 text-sm" data-shared-season-phase role={simulatingRegularSeason ? 'status' : undefined}>
               {simulatingRegularSeason ? `Saved ${world.league.round - 1} of ${NBA_SHARED_ROUNDS} rounds`

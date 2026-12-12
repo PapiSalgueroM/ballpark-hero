@@ -2,11 +2,12 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, previewNbaSharedDraft, startNextNbaSharedSeason, type NbaSharedResult } from './nbaSharedSeason';
+import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, previewNbaSharedDraft, startNextNbaSharedSeason, type NbaSharedResult, type NbaSharedSeason } from './nbaSharedSeason';
 import { commitNbaSharedSeason, loadNbaSharedSeason, NbaSharedSeasonConflict } from './nbaSharedSeasonSave';
 import { NBA_ROSTER_MAX, nbaCapRoom, nbaCapUsed, nbaMinContract, nbaSign } from './nbaFrontOffice';
 import { nbaSharedMinimumAgents, signNbaSharedMinimum } from './nbaSharedSigning';
 import { advanceNbaSharedSeasonWithEvents } from './nbaSharedSeasonEvents';
+import { nbaSharedAthleteProfile } from './simulationAthleteProfile';
 
 const options = { name: 'Riley Mercer', position: 'G', team: 'BOS', seed: 48219 } as const;
 const unreadable = 'This shared season could not be read. Its saved data is still on this device.';
@@ -252,6 +253,10 @@ describe('NBA Shared Season saved results', () => {
     expect(regularEvents).toHaveLength(78);
     expect(new Set(regularEvents?.map(event => event.source.commandId))).toEqual(new Set([`${prior.id}:nba-2026:round-3:sim-regular-season`]));
     expect(regularEvents?.every(event => event.actor.kind === 'athlete' && event.actor.id === `${prior.id}:athlete:${prior.athleteId}`)).toBe(true);
+    const rosterAthlete = regular.league.teams[regular.team].players.find(player => player.id === regular.athleteId)!;
+    expect(nbaSharedAthleteProfile(regular.id, rosterAthlete).identity).toEqual({
+      worldId: regularEvents?.[0].worldId, actorId: regularEvents?.[0].actor.id,
+    });
 
     const playoffCommand = { ...regularCommand, round: 42, action: 'play-postseason', role: 'front-office' } as const;
     const complete = (await commitNbaSharedSeason(regular, world => world && advanceNbaSharedSeasonWithEvents(world, playoffCommand)))!;
@@ -632,10 +637,33 @@ describe('NBA Shared Season saved results', () => {
     const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
     const complete = advanceNbaSharedSeason(advanceNbaSharedSeason(createNbaSharedSeason(options), NBA_SHARED_ROUNDS));
     const storage = storedWorld(complete);
+    const before = storage.bytes();
+    const savedAthlete = (world: NbaSharedSeason) => world.league.teams[world.team].players.find(player => player.id === world.athleteId)!;
+    function checkProfile(world: NbaSharedSeason) {
+      const { name, pos, age, ovr, out } = savedAthlete(world);
+      expect(screen.getByText(`${name} · ${pos} · ${ovr} OVR · Age ${age}${out > 0 ? ' · Injured' : ''}`)).toBeVisible();
+    }
+
+    const officeBefore = render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
+    await screen.findByText('2026 season');
+    checkProfile(complete);
+    expect(storage.bytes()).toBe(before);
+    expect(storage.put).not.toHaveBeenCalled();
+    officeBefore.unmount();
+
     const athlete = render(createElement(MemoryRouter, null, createElement(Board, { role: 'career' })));
-    fireEvent.click(await screen.findByRole('button', { name: 'Start next season' }));
+    const nextSeason = await screen.findByRole('button', { name: 'Start next season' });
+    checkProfile(complete);
+    expect(storage.bytes()).toBe(before);
+    fireEvent.click(nextSeason);
     await screen.findByText('2027 season');
     const saved = storage.bytes();
+    const next = JSON.parse(saved) as NbaSharedSeason;
+    expect(savedAthlete(next).age).toBe(savedAthlete(complete).age + 1);
+    expect(nbaSharedAthleteProfile(next.id, savedAthlete(next)).identity).toEqual(
+      nbaSharedAthleteProfile(complete.id, savedAthlete(complete)).identity,
+    );
+    checkProfile(next);
     const leagueScore = (result: NbaSharedResult) => `${result.away} ${result.awayPoints}, ${result.home} ${result.homePoints}`;
     const openingScore = complete.results.find(result => result.round === 1 && result.home !== complete.team && result.away !== complete.team)!;
     const finalScore = complete.results.at(-1)!;
@@ -662,6 +690,7 @@ describe('NBA Shared Season saved results', () => {
     athlete.unmount();
     const office = render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
     await screen.findByText('2027 season');
+    checkProfile(next);
     checkArchive();
     office.unmount();
     expect(storage.put).toHaveBeenCalledTimes(1);

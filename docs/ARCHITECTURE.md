@@ -51,6 +51,8 @@ The Soccer Career played league fixture list and both NBA Shared Season seats di
 
 The first write integration saves the player's club's settled regular-season match as `MatchCompletedEventV1` in the same Soccer Career snapshot. The submission records its starting edition and round before invoking the engine. Its ID stays stable through a save retry. The save keeps a world identity and uses the adapter's simulated day when supplied. NBA Shared Season now stores the same event shape for the selected club and records which role submitted the command. Its revision check runs before advancing. Rollover retains the prior season's events. [Soccer event and retry evidence](audits/SOCCER-PLAYED-MATCH-EVENTS-2026-12-12.md) · [NBA event and retry evidence](audits/NBA-SHARED-MATCH-EVENTS-2026-12-12.md)
 
+Soccer Career and both NBA Shared Season roles use a read-only athlete profile for name, age, position and overall rating. The source save owns those values. The adapter includes actor and world identifiers when they exist, and earlier Soccer Career saves display without either field. [Athlete profile evidence](audits/SHARED-ATHLETE-READ-PROFILE-2026-12-12.md)
+
 ## Reuse decisions
 
 | Classification | Existing component | Boundary to preserve |

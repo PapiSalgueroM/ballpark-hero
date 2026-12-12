@@ -71,6 +71,7 @@ import { GmDeskMount } from '@/components/front-office-shared/GmDeskMount';
 import { type GmDesk, gmPanelFor, readGmDesk, withGmBlock } from '@/lib/gmDesk';
 import { gmStaffLevel } from '@/lib/gmStaff';
 import { holdPendingSave } from '@/lib/safeStorage';
+import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
 import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
 import SaveMovedNotice from '@/components/SaveMovedNotice';
 import {
@@ -94,6 +95,7 @@ type Phase = 'pick' | 'hub' | 'draft' | 'recap' | 'fired';
 type Tab = 'team' | 'market' | 'trade' | 'round' | 'standings';
 
 const SAVE_KEY = 'nba-front-office-save-v1';
+const SAVE_LOCK = localCareerSaveLockName(SAVE_KEY);
 /* Round 631: what the market and the trade screen say about a man you let go this season. */
 const CUT_SAID = 'You waived him this season.';
 
@@ -201,10 +203,23 @@ export default function NbaFrontOfficeBoard() {
   const startPending = useRef(false);
   const [startError, setStartError] = useState('');
   const alive = useRef(true);
+  const saveJob = useRef<object | null>(null);
+  const saveHold = useRef<(() => void) | null>(null);
+  const resetHold = useRef<(() => void) | null>(null);
+  const releaseSaveHold = useCallback(() => {
+    saveHold.current?.();
+    saveHold.current = null;
+  }, []);
   useEffect(() => {
     alive.current = true;
-    return () => { alive.current = false; };
-  }, []);
+    return () => {
+      alive.current = false;
+      saveJob.current = null;
+      releaseSaveHold();
+      resetHold.current?.();
+      resetHold.current = null;
+    };
+  }, [releaseSaveHold]);
   /* Round 204: the hub is tiles now, so null means the hub itself and a
      tab key means you have opened that box. Club Manager's Round 74 rule,
      brought to the four GM games. */
@@ -212,9 +227,11 @@ export default function NbaFrontOfficeBoard() {
   const [myTeam, setMyTeam] = useState('');
   const [league, setLeague] = useState<NbaLeague | null>(null);
   const pendingSave = useRef<string | null>(null);
+  const confirmedBytes = useRef<string | null>();
   const namedStatsBytes = useRef<string | null>(null);
   const [saveMoved, setSaveMoved] = useState(false);
   const [saveWriteFailed, setSaveWriteFailed] = useState(false);
+  const [savePending, setSavePending] = useState(false);
   const [resetFailed, setResetFailed] = useState(false);
   const [rotationOpen, setRotationOpen] = useState(false);
   const rotationOpener = useRef<HTMLButtonElement>(null);
@@ -294,6 +311,7 @@ export default function NbaFrontOfficeBoard() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
+      confirmedBytes.current = raw;
       if (!raw) return;
       const s = JSON.parse(raw) as SaveShape;
       if (!s.league || !s.myTeam) return;
@@ -366,7 +384,7 @@ export default function NbaFrontOfficeBoard() {
     return false;
   }, []);
 
-  const retrySave = useCallback(() => {
+  const writeFranchiseSave = useCallback(() => {
     const bytes = pendingSave.current;
     if (bytes === null) return true;
     setResetFailed(false);
@@ -375,9 +393,11 @@ export default function NbaFrontOfficeBoard() {
       return false;
     };
     try {
+      const expected = confirmedBytes.current;
+      if (expected === undefined) return refuse();
+      if (localStorage.getItem(SAVE_KEY) !== expected) return markSaveMoved();
       const legacy = namedStatsBytes.current;
-      if (legacy !== null) {
-        if (localStorage.getItem(SAVE_KEY) !== legacy) return markSaveMoved();
+      if (legacy !== null && legacy === expected) {
         const entry = routeSaveEntry('/nba-front-office');
         if (!entry) return refuse();
         let backupKey = backupKeysOf(entry, localStorage).find(key => localStorage.getItem(key) === legacy);
@@ -390,10 +410,12 @@ export default function NbaFrontOfficeBoard() {
         if (!kept) return refuse();
       }
       localStorage.setItem(SAVE_KEY, bytes);
-      if (legacy !== null) {
-        if (localStorage.getItem(SAVE_KEY) !== bytes) return refuse();
-        namedStatsBytes.current = null;
+      confirmedBytes.current = bytes;
+      if (localStorage.getItem(SAVE_KEY) !== bytes) {
+        confirmedBytes.current = expected;
+        return refuse();
       }
+      namedStatsBytes.current = null;
       pendingSave.current = null;
       setSaveWriteFailed(false);
       return true;
@@ -403,8 +425,31 @@ export default function NbaFrontOfficeBoard() {
     }
   }, [markSaveMoved]);
 
+  const retrySave = useCallback(function retrySave(): boolean {
+    if (pendingSave.current === null) return true;
+    if (!hasCareerSaveLock()) return writeFranchiseSave();
+    if (saveJob.current) return false;
+    const job = {};
+    saveJob.current = job;
+    saveHold.current ??= holdPendingSave(retrySave);
+    setSavePending(true);
+    const finish = (written: boolean) => {
+      saveJob.current = null;
+      setSavePending(false);
+      if (written || pendingSave.current === null) releaseSaveHold();
+    };
+    void withCareerSaveLock(SAVE_LOCK, () => {
+      if (saveJob.current === job) finish(writeFranchiseSave());
+    }).catch(() => {
+      if (saveJob.current !== job) return;
+      setSaveWriteFailed(true);
+      finish(false);
+    });
+    return false;
+  }, [releaseSaveHold, writeFranchiseSave]);
+
   useEffect(() => {
-    if (saveWriteFailed) return holdPendingSave(retrySave);
+    if (saveWriteFailed && !hasCareerSaveLock()) return holdPendingSave(retrySave);
   }, [saveWriteFailed, retrySave]);
 
   const persist = useCallback((patch: Partial<SaveShape>, lg: NbaLeague | null, team: string) => {
@@ -982,10 +1027,12 @@ export default function NbaFrontOfficeBoard() {
     }
   };
 
-  const reset = () => {
+  const resetCareer = () => {
     try {
-      if (namedStatsBytes.current !== null && localStorage.getItem(SAVE_KEY) !== namedStatsBytes.current) {
+      if (confirmedBytes.current === undefined) { setResetFailed(true); return; }
+      if (localStorage.getItem(SAVE_KEY) !== confirmedBytes.current) {
         markSaveMoved();
+        releaseSaveHold();
         return;
       }
       localStorage.removeItem(SAVE_KEY);
@@ -993,8 +1040,10 @@ export default function NbaFrontOfficeBoard() {
       setResetFailed(true);
       return;
     }
+    confirmedBytes.current = null;
     setResetFailed(false);
     pendingSave.current = null;
+    releaseSaveHold();
     namedStatsBytes.current = null;
     lastRound.current = null;
     roundHistory.current = null;
@@ -1006,6 +1055,21 @@ export default function NbaFrontOfficeBoard() {
     setMandate(null); setTrust(FO_TRUST_START); setFired(false); setGradeLine(null); setTaxClose(null);
     setPresser(null); setPressTilt(0); setSeasonTradeLine(null);
     setGm(null); setGmOpen(null);
+  };
+
+  const reset = () => {
+    if (!hasCareerSaveLock()) { resetCareer(); return; }
+    if (resetHold.current) return;
+    const release = holdPendingSave(() => false);
+    resetHold.current = release;
+    void withCareerSaveLock(SAVE_LOCK, () => {
+      if (resetHold.current === release) resetCareer();
+    }).catch(() => {
+      if (resetHold.current === release) setResetFailed(true);
+    }).finally(() => {
+      if (resetHold.current === release) resetHold.current = null;
+      release();
+    });
   };
 
   /* Round 1018: the desk boxes. The first tap on one, on a save from before
@@ -1711,8 +1775,8 @@ export default function NbaFrontOfficeBoard() {
               </p> : restPlan && <p className="mt-1 text-xs text-muted-foreground">The saved choice is unavailable. Your usual rotation will play.</p>}
             </div>
           )}
-          <button onClick={playRound} disabled={!!tipBlock} title={tipBlock ?? undefined} className="inline-flex items-center gap-2 rounded-full bg-primary px-8 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90 disabled:opacity-40">
-            <ShieldHalf className="h-4 w-4" /> {league.round >= NBA_ROUNDS ? 'Final stretch + playoffs' : `Play Round ${league.round}`}
+          <button onClick={playRound} disabled={!!tipBlock || savePending} aria-busy={savePending} title={tipBlock ?? undefined} className="inline-flex items-center gap-2 rounded-full bg-primary px-8 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90 disabled:opacity-40">
+            <ShieldHalf className="h-4 w-4" /> {savePending ? 'Saving franchise' : league.round >= NBA_ROUNDS ? 'Final stretch + playoffs' : `Play Round ${league.round}`}
           </button>
           <p className="mt-2 text-[10px] text-muted-foreground">The season ends with the play-in for seeds 7 to 10, then best-of-7 rounds to the Finals.</p>
           </div>

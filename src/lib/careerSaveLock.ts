@@ -10,7 +10,13 @@ export function careerSaveLockName(path: string, saveKey: string): string | null
     case '/nrl-team-manager': return nrlCareerSaveLockName(saveKey);
     case '/rebuild':
     case '/wonderkid-factory':
-    case '/hall-of-champions': return localCareerSaveLockName(saveKey);
+    case '/hall-of-champions':
+    case '/cfb-dynasty':
+    case '/cbb-dynasty':
+    case '/nba-front-office':
+    case '/front-office':
+    case '/mlb-front-office':
+    case '/nhl-front-office': return localCareerSaveLockName(saveKey);
     default: return null;
   }
 }

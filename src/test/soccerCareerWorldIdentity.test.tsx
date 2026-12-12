@@ -2,6 +2,7 @@ import './dailyReload/mocks';
 import { act, cleanup, fireEvent, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SoccerCareerDraft } from '@/components/soccer-career/SoccerCareerCreator';
+import { soccerCareerAthleteProfile } from '@/lib/simulationAthleteProfile';
 import { defaultAppearance } from '@/lib/soccerCareerAppearance';
 import { defaultPhysique } from '@/lib/soccerCareerAttributes';
 import { readSoccerCareerCheckpoint, restoreSoccerCareerCheckpoint } from '@/lib/soccerCareerCheckpoint';
@@ -176,6 +177,10 @@ describe('Soccer Career world identity', () => {
     let page!: MountedPage;
     await act(async () => { page = mountPage(<SoccerCareerEntry />, SECOND_PATH); });
     expect(page.container.querySelector('[data-career-action-bar] button')).toBeEnabled();
+    const profile = within(page.container.querySelector<HTMLElement>('[data-career-player-row]')!);
+    expect(profile.getByRole('heading', { name: new RegExp(legacy.playerName) })).toBeVisible();
+    expect(profile.getByText(text => text.startsWith(`${legacy.position} · Age ${legacy.age} ·`))).toBeVisible();
+    expect(profile.getByText('OVR').previousElementSibling).toHaveTextContent(String(legacy.overall));
     expect(localStorage.getItem(SECOND_KEY)).toBe(raw);
     expect(readCareer(raw)).not.toHaveProperty('playedMatchArchive');
     expect(idDraws()).toBe(0);
@@ -215,6 +220,7 @@ describe('Soccer Career world identity', () => {
     expect(worldId).toMatch(/^[0-9a-f]{32}$/);
     expect(result.playedMatchArchive?.worldId).toBe(worldId);
     expect(event).toMatchObject({ kind: 'MatchCompleted', worldId, payload: { edition: { worldId } } });
+    expect(soccerCareerAthleteProfile(result).identity).toEqual({ worldId, actorId: event?.actor.id });
     expect(allocate).not.toHaveBeenCalled();
   });
 });
