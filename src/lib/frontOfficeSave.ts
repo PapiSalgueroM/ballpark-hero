@@ -32,8 +32,9 @@ export function isFrontOfficeSave(value: unknown, sport: 'NFL' | 'NHL', regularP
     || !list(lg.freeAgents, player) || !count(lg.season) || !number(lg.cap) || lg.cap <= 0) return false;
   const teams = lg.teams;
   const teamId = (v: unknown) => text(v) && Object.prototype.hasOwnProperty.call(teams, v);
-  const game = (v: unknown) => record(v) && teamId(v.home) && teamId(v.away)
-    && count(v.week) && count(v.homeScore) && count(v.awayScore) && (v.winner === '' || teamId(v.winner));
+  const game = (v: unknown) => record(v) && teamId(v.home) && teamId(v.away) && v.home !== v.away
+    && count(v.week) && count(v.homeScore) && count(v.awayScore)
+    && (v.winner === '' || v.winner === v.home || v.winner === v.away);
   if (!list(lg.champions, v => record(v) && count(v.season) && teamId(v.team))) return false;
   if (sport === 'NFL') {
     const lastPeriod = s.phase === 'hub' && s.playoffs == null ? regularPeriods : regularPeriods + 1; /* Round 1309: a hub save in the bracket holds its block */
@@ -60,8 +61,8 @@ export function isFrontOfficeSave(value: unknown, sport: 'NFL' | 'NHL', regularP
     if (!record(s.postseason) || !teamId(s.postseason.champion) || !optional(s.postseason.gradeLine, text)) return false;
     if (sport === 'NFL') {
       if (!list(s.postseason.rounds, v => record(v) && text(v.name) && list(v.games, game))) return false;
-    } else if (!list(s.postseason.series, v => record(v) && text(v.name) && teamId(v.home) && teamId(v.away)
-      && count(v.homeWins) && count(v.awayWins) && teamId(v.winner))) return false;
+    } else if (!list(s.postseason.series, v => record(v) && text(v.name) && teamId(v.home) && teamId(v.away) && v.home !== v.away
+      && count(v.homeWins) && count(v.awayWins) && (v.winner === v.home || v.winner === v.away))) return false;
   }
   return true;
 }

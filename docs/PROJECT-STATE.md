@@ -1,3 +1,7 @@
+### December 12, 2026. Shared starts, classic fixture integrity and historical replay checks
+
+Soccer Career and linked NBA show regular-season starts from their accepted match records. Both soccer widths reopened 30 starts and 3,075 minutes after seven playoffs. Both NBA roles reopened each selected season and kept the earlier games count when a starter flag was missing. Both NFL and NHL Front Office readers kept the recovery path available for impossible opponents or winners. Exact types, build and all 15 site-output checks passed. The AFL naming and bracket tests also passed their historical and current replay checks. [Participation](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md), [Fixture integrity](audits/FRONT-OFFICE-FIXTURE-INTEGRITY-2026-12-12.md) and [Offline replay evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)
+
 ### December 12, 2026. Classic Front Office worlds and modeled Club Manager board targets
 
 The four classic Front Office games now retain a world ID from the first accepted appointment. Eight built admissions saved distinct IDs through real press decisions and reopened their exact bytes and older formats. Club Manager's generated Korean and Japanese leagues use top-half board targets, with accepted earlier objectives preserved. Both built Board views passed at 390 and 1280 pixels. App types, the build and all 15 site-output checks passed. [Front Office identity](audits/CLASSIC-FRONT-OFFICE-WORLD-IDENTITY-2026-12-12.md) and [Board expectations](audits/CLUB-MANAGER-MODELED-BOARD-2026-12-12.md)

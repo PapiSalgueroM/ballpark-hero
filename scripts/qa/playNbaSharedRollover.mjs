@@ -27,6 +27,21 @@ const read = (page, key) => page.evaluate(key => new Promise((resolve, reject) =
     transaction.onabort = () => { db.close(); reject(transaction.error); };
   };
 }), key);
+const replaceWorld = (page, key, world) => page.evaluate(([key, world]) => new Promise((resolve, reject) => {
+  const open = indexedDB.open('dukb-nba-shared-season', 1);
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    const db = open.result;
+    const transaction = db.transaction('worlds', 'readwrite');
+    transaction.objectStore('worlds').put(world, key);
+    transaction.oncomplete = () => { db.close(); resolve(); };
+    transaction.onabort = () => { db.close(); reject(transaction.error); };
+  };
+}), [key, world]);
+const appearances = (archive, stage) => archive.games.filter(game => game.stage === stage).flatMap(({ box }) => (
+  [...box.home.men, ...box.away.men].filter(player => player.id === archive.athleteId)
+));
+const recordedStat = (page, label) => page.getByRole('region', { name: 'Player season line' }).getByText(label, { exact: true }).locator('..').locator('dd');
 
 const server = spawn(process.execPath, ['scripts/lib/hostLikeServer.mjs', 'dist', String(port)], {
   stdio: 'inherit', windowsHide: true,
@@ -151,20 +166,46 @@ try {
     await recorded.filter({ hasText: label }).locator(`time[datetime="${nextOpening}"]`).waitFor();
   }
 
-  const exact = bytes(await read(page, target));
+  const finished = await read(page, target);
+  const exact = bytes(finished);
+  assert(finished.seasonArchive.some(archive => appearances(archive, 'postseason').some(player => player.starter)), 'The fixture needs a saved playoff start to exercise the stage boundary');
   for (const route of [career, office]) {
     await page.goto(route + '&slot=2');
     await button(page, 'Season archive').click();
     for (const { closed, label } of choices) {
       await page.getByLabel('Archived season').selectOption(String(closed));
       await recorded.filter({ hasText: label }).locator(`time[datetime="${closed + 1}-10-20"]`).waitFor();
+      const archive = finished.seasonArchive.find(entry => entry.league.season === closed);
+      const played = appearances(archive, 'regular');
+      assert(played.every(player => typeof player.starter === 'boolean'));
+      const starts = played.filter(player => player.starter).length;
+      assert.equal(await recordedStat(page, 'Games').innerText(), String(played.length));
+      assert.equal(await recordedStat(page, 'Starts').innerText(), String(starts), `${closed} starts follow only its stored regular-season boxes`);
+      console.log(`${route.includes('front-office') ? 'Front office' : 'Player career'} ${closed}: ${starts} starts in ${played.length} regular-season appearances`);
     }
     assert.equal(bytes(await read(page, target)), exact);
     assert.equal(bytes(await read(page, 'active')), sibling);
     assert.deepEqual(await page.evaluate(() => window.seasonRollProof.writes), []);
   }
+  const legacy = structuredClone(finished);
+  const older = legacy.seasonArchive[0];
+  const olderApps = appearances(older, 'regular');
+  assert(typeof olderApps[0]?.starter === 'boolean', 'The legacy control must remove a real start flag');
+  delete olderApps[0].starter;
+  assert.notEqual(bytes(legacy), exact);
+  await replaceWorld(page, target, legacy);
+  for (const route of [career, office]) {
+    await page.goto(route + '&slot=2');
+    await button(page, 'Season archive').click();
+    await page.getByLabel('Archived season').selectOption(String(older.league.season));
+    assert.equal(await recordedStat(page, 'Games').innerText(), String(olderApps.length));
+    assert.equal(await recordedStat(page, 'Starts').innerText(), 'Not recorded');
+    assert.equal(bytes(await read(page, target)), bytes(legacy));
+    assert.equal(bytes(await read(page, 'active')), sibling);
+    assert.deepEqual(await page.evaluate(() => window.seasonRollProof.writes), []);
+  }
   assert.deepEqual(errors, []);
-  console.log(`PASS linked NBA offseason at ${width}px. One refused write retried once, all three openings and choices reopened in both roles, and World 1 stayed exact.`);
+  console.log(`PASS linked NBA offseason at ${width}px. One refused write retried once, all three openings, choices and regular-season starts reopened in both roles, the missing start flag stayed unrecorded, and World 1 stayed exact.`);
 } catch (error) {
   const fired = controlFired && error.code === 'ERR_ASSERTION' && error.message.startsWith(receiptCheck);
   if (fired) console.error('CONTROL FIRED: native storage kept the new season and old results after the rollover receipt was removed.');

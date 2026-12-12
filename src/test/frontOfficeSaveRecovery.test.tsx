@@ -146,10 +146,32 @@ for (const c of cases) describe(`${c.sport} actual save recovery`, () => {
   if (c.sport === 'NFL') corrupt.push(
     ['missing schedule', s => { delete s.league.schedule; }],
     ['missing schedule week', s => { s.league.schedule[3] = null; }],
+    ['a club scheduled against itself', s => {
+      const game = s.league.schedule.flat().find((row: Saved) => row.home === c.team || row.away === c.team);
+      s.league.week = game.week; game.home = c.team; game.away = c.team;
+    }],
+    ['a scheduled game won by a third club', s => {
+      const game = s.league.schedule[0][0];
+      game.winner = Object.keys(s.league.teams).find(club => club !== game.home && club !== game.away);
+    }],
     ['unplayable eighteenth hub week', s => { s.league.week = 18; }],
     ['an eighteenth hub week with a bracket whose season already has a champion', s => { inBracket(s); s.league.champions.push({ season: s.league.season, team: c.team }); }],
   );
-  else corrupt.push(['out of range round', s => { s.league.round = 21; }]);
+  else corrupt.push(
+    ['out of range round', s => { s.league.round = 21; }],
+    ['a completed series against the same club', s => {
+      s.phase = 'recap'; s.league.round = NHL_FO_ROUNDS;
+      s.postseason = runNhlFoPlayoffs(s.league, () => 0.52);
+      const series = s.postseason.series[0];
+      series.away = series.home; series.winner = series.home;
+    }],
+    ['a completed series won by a third club', s => {
+      s.phase = 'recap'; s.league.round = NHL_FO_ROUNDS;
+      s.postseason = runNhlFoPlayoffs(s.league, () => 0.52);
+      const series = s.postseason.series[0];
+      series.winner = Object.keys(s.league.teams).find(club => club !== series.home && club !== series.away);
+    }],
+  );
   for (const [name, damage] of corrupt) it(`rejects ${name} before render and deletes only this save on request`, () => {
     const saved = save(c.sport, c.team); damage(saved); const raw = JSON.stringify(saved);
     const { view, writes, removes } = mount(raw);

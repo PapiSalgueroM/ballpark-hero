@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, previewNbaSharedDraft, resolveNbaSharedTrade, startNextNbaSharedSeason, tradeNbaSharedPlayers, trainNbaSharedAthlete, type NbaSharedResult, type NbaSharedSeason } from './nbaSharedSeason';
+import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, previewNbaSharedDraft, resolveNbaSharedTrade, setNbaSharedRotation, startNextNbaSharedSeason, tradeNbaSharedPlayers, trainNbaSharedAthlete, type NbaSharedResult, type NbaSharedSeason, type NbaSharedSeasonRecord } from './nbaSharedSeason';
 import { commitNbaSharedSeason, loadNbaSharedSeason, NbaSharedSeasonConflict } from './nbaSharedSeasonSave';
 import { NBA_ROSTER_MAX, nbaCapRoom, nbaCapUsed, nbaMinContract, nbaSign, nbaTrade } from './nbaFrontOffice';
 import { nbaSharedMinimumAgents, signNbaSharedMinimum } from './nbaSharedSigning';
@@ -69,6 +69,58 @@ function storedWorld(initial: unknown, siblings: Record<string, unknown> = {}) {
   });
   return { bytes: (key = 'active') => JSON.stringify(worlds.get(key)), get, put, refuse: (blocked: boolean) => { refusal = blocked; } };
 }
+
+it('reopens the saved regular-season starts for each archived edition in both roles', async () => {
+  const opening = createNbaSharedSeason(options);
+  const started = advanceNbaSharedSeason(setNbaSharedRotation(opening, 0, opening.athleteId));
+  const regular = advanceNbaSharedSeason(setNbaSharedRotation(started, 5, started.athleteId), NBA_SHARED_ROUNDS);
+  const firstComplete = advanceNbaSharedSeason(setNbaSharedRotation(regular, 0, regular.athleteId));
+  const secondOpen = startNextNbaSharedSeason(firstComplete);
+  const secondComplete = advanceNbaSharedSeason(advanceNbaSharedSeason(secondOpen, NBA_SHARED_ROUNDS));
+  const active = startNextNbaSharedSeason(secondComplete);
+  const [first, second] = active.seasonArchive!;
+  const appearances = (record: NbaSharedSeasonRecord, stage: 'regular' | 'postseason') => record.games
+    .filter(game => game.stage === stage).flatMap(({ box }) => [...box.home.men, ...box.away.men].filter(player => player.id === record.athleteId));
+  const firstApps = appearances(first, 'regular'), secondApps = appearances(second, 'regular');
+  const firstStarts = firstApps.filter(player => player.starter).length;
+  const secondStarts = secondApps.filter(player => player.starter).length;
+  expect(firstStarts).toBeGreaterThan(0);
+  expect(firstStarts).toBeLessThan(firstApps.length);
+  expect(secondStarts).toBeGreaterThan(firstStarts);
+  expect(appearances(first, 'postseason').some(player => player.starter)).toBe(true);
+
+  const storage = storedWorld(active);
+  const bytes = storage.bytes();
+  const stat = (line: HTMLElement, label: string) => within(line).getByText(label, { selector: 'dt' }).nextElementSibling;
+  for (const role of ['my-career', 'front-office']) {
+    const view = await linkedRoutes(`/nba-${role}?season=shared`);
+    fireEvent.click(await view.findByRole('button', { name: /Season archive/ }));
+    const archive = view.getByRole('combobox', { name: 'Archived season' });
+    const line = () => view.getByRole('region', { name: 'Player season line' });
+    expect(archive).toHaveValue(String(second.league.season));
+    expect(stat(line(), 'Starts')).toHaveTextContent(new RegExp(`^${secondStarts}$`));
+    fireEvent.change(archive, { target: { value: String(first.league.season) } });
+    expect(stat(line(), 'Games')).toHaveTextContent(new RegExp(`^${firstApps.length}$`));
+    expect(stat(line(), 'Starts')).toHaveTextContent(new RegExp(`^${firstStarts}$`));
+    expect(storage.bytes()).toBe(bytes);
+    expect(storage.put).not.toHaveBeenCalled();
+    view.unmount();
+  }
+
+  const legacy = structuredClone(active);
+  const legacyFirst = legacy.seasonArchive![0];
+  delete (appearances(legacyFirst, 'regular').find(player => player.starter)! as { starter?: boolean }).starter;
+  const legacyStorage = storedWorld(legacy);
+  const legacyBytes = legacyStorage.bytes();
+  const view = await linkedRoutes('/nba-my-career?season=shared');
+  fireEvent.click(await view.findByRole('button', { name: /Season archive/ }));
+  fireEvent.change(view.getByRole('combobox', { name: 'Archived season' }), { target: { value: String(first.league.season) } });
+  const line = view.getByRole('region', { name: 'Player season line' });
+  expect(stat(line, 'Games')).toHaveTextContent(new RegExp(`^${firstApps.length}$`));
+  expect(stat(line, 'Starts')).toHaveTextContent(/^Not recorded$/);
+  expect(legacyStorage.bytes()).toBe(legacyBytes);
+  expect(legacyStorage.put).not.toHaveBeenCalled();
+});
 
 afterEach(() => vi.unstubAllGlobals());
 

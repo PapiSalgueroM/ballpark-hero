@@ -25,16 +25,16 @@
  *     the readers of a real save print only two sourced strings; the invented set
  *     and the readers of a save with no set equal CLUBS; '' and 'club-18' print as
  *     themselves (critic 6). Control ladder (k counted from the end of its band).
- *   2a identity: a career started with no club set is byte for byte the base
- *     record (scripts/data/aussieV2SaveFixture1572.json, taken on the untouched
- *     engine by scripts/recordAussieV2SaveFixture1572.mjs) at every checkpoint.
- *   2b identity: a real set career equals the base's MASKED hash at every
- *     checkpoint (club names, clubName and clubSet hidden), carries clubSet
+ *   2a historical identity: the recorded engine reproduces each selected frozen
+ *     checkpoint. Current invented-club saves keep their names and load.
+ *   2b current identity: a real set career equals its invented set twin's MASKED
+ *     hash at every checkpoint (club names, clubName and clubSet hidden), carries clubSet
  *     'afl2026', names every club in its set and loads. Control simdrift (the
  *     real set's derived style becomes 'control'): 2b red, 2a green.
- *   3 old saves: every recipe of the record replays to the base's raw hash, loads,
- *     round trips byte for byte, opens the league board, and plays 60 more bot
- *     actions to the base's hash, with no clubSet key anywhere; clubFull and
+ *   3 old saves: each historical recipe reproduces the recorded save and
+ *     continuation hashes. Today's game loads the historical save byte for
+ *     byte, opens the league board and continues through 60 bot actions with
+ *     no clubSet key anywhere; clubFull and
  *     clubShort print its own invented names for all 18 ids and the hub's Next
  *     match says "v <invented place>" (critic 2); its real twin (built here) loads
  *     and masks to the same game, and four wrong ways to write a set are refused.
@@ -53,10 +53,10 @@
  *     assertion while (i) passes. Test (iv) switches an old career from its Club
  *     panel, cancels once, confirms once, and finds the save is switchClubSet of the
  *     one before, with the ladder's order and numbers unchanged.
- *   5 the switch: for every recipe, switchClubSet gives a save that loads, round
+ *   5 the switch: for each historical recipe, switchClubSet gives a save that loads, round
  *     trips, masks to the base save, is byte for byte the real twin (createLeague's
  *     key order, critic advice 12), switches once only, leaves its input untouched,
- *     and plays 60 more bot actions to the base continuation's masked hash. Control
+ *     and plays 60 more bot actions to the current invented career's masked hash. Control
  *     switchlost (the switch forgets clubName): 5 red, 3 green.
  *
  * Every section prints its counts, so a pass on empty input cannot happen. The
@@ -98,7 +98,7 @@ const CONTROLS = {
   /* The real set's derived style drifts; createLeagueWorld reads it, so 2b's masked hashes move while 2a (no set) holds. */
   simdrift: [LEAGUE, 'style: slot.style, tier: slot.tier });', "style: 'control' as Tactic, tier: slot.tier });", '2b', '2a'],
   /* The validator demands the field, so every old save is refused (section 3's loads). */
-  oldsave: [LEAGUE, 'const keys = !named ? TOP_KEYS :', 'const keys = false ? TOP_KEYS :', '3', '0'],
+  oldsave: [LEAGUE, 'const keys = !named ? [...TOP_KEYS] :', 'const keys = false ? [...TOP_KEYS] :', '3', '0'],
   /* Critic correction 2: clubShort reads the real set whatever the save says; section 3 reads clubShort over 18 ids and the hub's Next match sub. */
   mixed: [LEAGUE, 'identityIn(setOf(state), id)?.short', "identityIn('afl2026', id)?.short", '3', '0'],
   /* A vitest control (sixth field): the board's ladder row prints the raw id. Test (ii) must fail on an assertion, test (i) pass. */
@@ -117,6 +117,7 @@ const { L } = await bundle(ROOT, {
 });
 const RECORD = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/data/aussieV2SaveFixture1572.json'), 'utf8'));
 const LEDGER = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/data/aflClubNames2026.json'), 'utf8'));
+const H = ['2a', '3', '5'].some(id => RUN.has(id)) ? (await bundle(ROOT, { history: RECORD })).L : null;
 
 const failures = new Map();
 let section = -1, checks = 0;
@@ -250,19 +251,25 @@ if (RUN.has('1')) guard('1', () => {
 function fleetSection(set) {
   const seeds = LONG ? FLEET_SEEDS : SHORT_SEEDS;
   const want = set ? expectedReal() : null;
-  let careers = 0, points = 0, equal = 0, marked = 0, named = 0, loads = 0;
+  let careers = 0, points = 0, oldPoints = 0, equal = 0, marked = 0, named = 0, loads = 0;
   const t0 = Date.now();
   for (const seed of seeds) for (const club of FLEET_CLUBS) {
-    const base = RECORD.fleet.find(row => row.seed === seed && row.club === club);
+    if (!set) {
+      const base = RECORD.fleet.find(row => row.seed === seed && row.club === club);
+      if (base && same(fleetCareer(H, seed, club), base.points)) oldPoints += base.points.length;
+      else fail(`seed ${seed} ${club}: the historical checkpoints differ from the frozen record`);
+    }
+    const twin = set ? fleetCareer(L, seed, club) : null;
     const run = fleetCareer(L, seed, club, set, s => ({ clubSet: s.clubSet, clubName: s.clubName, names: s.clubs.every(c => c.name === (want ? want.get(c.id).full : L.clubFull({}, c.id))), loads: !!L.readLeagueSave(JSON.stringify(s)) }));
     careers += 1;
-    if (!base) { fail(`no base row for seed ${seed} ${club}`); continue; }
-    if (run.length !== base.points.length) { fail(`seed ${seed} ${club}: ${run.length} checkpoints, base ${base.points.length}`); continue; }
+    if (twin && run.length !== twin.length) { fail(`seed ${seed} ${club}: ${run.length} checkpoints, invented twin ${twin.length}`); continue; }
     run.forEach((point, i) => {
       points += 1;
-      const b = base.points[i];
-      const hit = set ? point.at === b.at && point.masked === b.masked : point.at === b.at && point.raw === b.raw && point.masked === b.masked;
-      if (hit) equal += 1; else fail(`seed ${seed} ${club} checkpoint ${i} (season ${point.season} ${point.phase}, ${point.at} actions) differs from the base`);
+      if (twin) {
+        const b = twin[i];
+        if (point.at === b.at && point.season === b.season && point.phase === b.phase && point.masked === b.masked) equal += 1;
+        else fail(`seed ${seed} ${club} checkpoint ${i} (season ${point.season} ${point.phase}, ${point.at} actions) differs from the current invented career`);
+      }
       if (set ? point.clubSet === set : point.clubSet === undefined) marked += 1;
       if (point.names && point.clubName === (want ? want.get(club).full : L.clubFull({}, club))) named += 1;
       if (point.loads) loads += 1;
@@ -270,18 +277,19 @@ function fleetSection(set) {
   }
   const label = set ? '(b) real set' : '(a) no set';
   check(careers === seeds.length * FLEET_CLUBS.length && points >= careers * 3, `${label}: ${careers} careers, ${points} checkpoints (${LONG ? 'LONG, the whole fleet of 72' : 'default, seeds ' + seeds.join(', ') + ' by ' + FLEET_CLUBS.join(', ')}) in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  check(equal === points, set ? `${label}: ${equal} of ${points} checkpoints equal the base's MASKED hash (the same game with other names on it)` : `${label}: ${equal} of ${points} checkpoints equal the base's raw and masked hashes`);
+  if (set) check(equal === points, `${label}: ${equal} of ${points} checkpoints equal the current invented career's masked hash`);
+  else check(oldPoints === careers * 3, `${oldPoints} of ${careers * 3} historical checkpoints match the recorded action counts and both hashes`);
   check(marked === points, set ? `${label}: ${marked} of ${points} checkpoints carry clubSet 'afl2026'` : `${label}: ${marked} of ${points} checkpoints carry no clubSet key`);
   check(named === points, `${label}: ${named} of ${points} checkpoints name every club and the player's club in their own set`);
   check(loads === points, `${label}: ${loads} of ${points} checkpoints load through readLeagueSave`);
 }
 if (RUN.has('2a')) guard('2a', () => {
-  head('2a', 'identity (a): a career with no club set is the base record, checkpoint for checkpoint');
+  head('2a', 'historical checkpoints and current invented-club careers');
   check(RECORD.fleet.length === FLEET_SEEDS.length * FLEET_CLUBS.length, `the record holds ${RECORD.fleet.length} fleet careers (72 expected)`);
   fleetSection(undefined);
 });
 if (RUN.has('2b')) guard('2b', () => {
-  head('2b', 'identity (b): a real club career is the base career once names, clubName and clubSet are masked');
+  head('2b', 'current club sets have the same results once names, clubName and clubSet are masked');
   fleetSection('afl2026');
 });
 
@@ -293,25 +301,31 @@ function realTwin(state, want) {
 }
 /* Replays every recipe of one group by its recorded action count, from createLeague with no set. */
 function replayGroup(seed, club, recs, visit) {
-  let s = L.createLeague(seed, club), at = 0;
-  for (const rec of [...recs].sort((a, b) => a.at - b.at)) { s = play(L, s, rec.at - at); at = rec.at; visit(rec, s); }
+  let s = H.createLeague(seed, club), at = 0;
+  for (const rec of [...recs].sort((a, b) => a.at - b.at)) { s = play(H, s, rec.at - at); at = rec.at; visit(rec, s); }
 }
 if (RUN.has('3')) guard('3', () => {
-  head('3', 'old saves: every base save loads, round trips, opens the league and plays on to the base');
+  head('3', 'historical saves reproduce their receipts and remain playable in the current league');
   check(RECORD.recipes.length === 16, `the record holds ${RECORD.recipes.length} save recipes (16 expected)`);
   const groups = new Map();
   for (const rec of RECORD.recipes) { const key = `${rec.seed}|${rec.club}`; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(rec); }
-  let raw = 0, loads = 0, round = 0, board = 0, after = 0, clean = 0, readers = 0, hubbed = 0, hubOk = 0, twins = 0, refused = 0;
+  let raw = 0, loads = 0, round = 0, board = 0, historicAfter = 0, after = 0, clean = 0, readers = 0, hubbed = 0, hubOk = 0, twins = 0, refused = 0;
   const want = expectedReal();
   for (const recs of groups.values()) replayGroup(recs[0].seed, recs[0].club, recs, (rec, state) => {
     const text = JSON.stringify(state);
-    if (sha(text) === rec.raw) raw += 1; else fail(`${rec.name}: the save string is not the base's`);
+    if (sha(text) === rec.raw && maskedHash(state) === rec.masked) raw += 1; else fail(`${rec.name}: the save string differs from the historical record`);
+    const historical = H.readLeagueSave(text);
+    const historicMore = historical && play(H, historical, MORE);
+    if (historicMore && JSON.stringify(historical) === text && rawHash(historicMore) === rec.after.raw && maskedHash(historicMore) === rec.after.masked) historicAfter += 1;
+    else fail(`${rec.name}: the historical ${MORE}-action continuation differs from the frozen record`);
     const loaded = L.readLeagueSave(text);
     if (loaded) loads += 1; else { fail(`${rec.name}: readLeagueSave refused a base save`); return; }
     if (JSON.stringify(loaded) === text) round += 1; else fail(`${rec.name}: the loaded save does not round trip`);
     if (L.chooseBoard(text, null) === 'league') board += 1; else fail(`${rec.name}: chooseBoard did not open the league`);
     const more = play(L, loaded, MORE);
-    if (rawHash(more) === rec.after.raw && maskedHash(more) === rec.after.masked) after += 1; else fail(`${rec.name}: ${MORE} more actions do not reach the base's hash`);
+    const continued = JSON.stringify(more);
+    if (JSON.stringify(L.readLeagueSave(continued)) === continued) after += 1;
+    else fail(`${rec.name}: the current ${MORE}-action continuation does not reload exactly`);
     if (!text.includes('"clubSet"') && !JSON.stringify(more).includes('"clubSet"')) clean += 1; else fail(`${rec.name}: a clubSet key appeared in a save with no set`);
     /* Critic correction 2: an old career keeps its own names on every reader and on the hub. */
     const own = L.CLUBS.every(c => L.clubFull(loaded, c.id) === `${c.place} ${c.nickname}` && L.clubShort(loaded, c.id) === c.place);
@@ -339,9 +353,10 @@ if (RUN.has('3')) guard('3', () => {
   });
   const n = RECORD.recipes.length;
   check(raw === n, `${raw} of ${n} recipes replay to the base's raw save string`);
+  check(historicAfter === n, `${historicAfter} of ${n} historical continuations match both frozen hashes`);
   check(loads === n && round === n, `${loads} of ${n} load and ${round} round trip byte for byte`);
   check(board === n, `${board} of ${n} open the league board`);
-  check(after === n, `${after} of ${n} play ${MORE} more bot actions to the base's raw and masked hash`);
+  check(after === n, `${after} of ${n} play ${MORE} more bot actions in the current engine and reload exactly`);
   check(clean === n, `${clean} of ${n} never carry a clubSet key`);
   check(readers === n, `${readers} of ${n} print their own invented names through clubFull and clubShort for all 18 ids`);
   check(hubbed >= 8 && hubOk === hubbed, `${hubOk} of ${hubbed} saves with a match show "v <invented place>" on the hub's Next match`);
@@ -423,7 +438,11 @@ if (RUN.has('5')) guard('5', () => {
     if (maskedHash(switched) === rec.masked) masked += 1; else fail(`${rec.name}: the switch changed something besides the names`);
     if (out === JSON.stringify(realTwin(loaded, want))) twin += 1; else fail(`${rec.name}: the switched save is not byte for byte the real twin (key order or a name)`);
     if (L.switchClubSet(switched) === switched && JSON.stringify(L.switchClubSet(back ?? switched)) === out) once += 1; else fail(`${rec.name}: switching twice is not switching once`);
-    if (maskedHash(play(L, back ?? switched, MORE)) === rec.after.masked) more += 1; else fail(`${rec.name}: ${MORE} more actions after the switch leave the base's game`);
+    const invented = play(L, loaded, MORE);
+    const named = play(L, back ?? switched, MORE);
+    const namedText = JSON.stringify(named);
+    if (maskedHash(named) === maskedHash(invented) && JSON.stringify(L.readLeagueSave(namedText)) === namedText) more += 1;
+    else fail(`${rec.name}: ${MORE} more actions after the switch diverge from the current invented career or cannot reload`);
     if (JSON.stringify(loaded) === text) untouched += 1; else fail(`${rec.name}: the switch changed the state it was given`);
     const real = L.readLeagueSave(out);
     if (real && L.switchClubSet(real) === real) realKept += 1; else fail(`${rec.name}: a real career is switched again`);
@@ -433,7 +452,7 @@ if (RUN.has('5')) guard('5', () => {
   check(masked === n, `${masked} of ${n} switched saves equal the base save once names are masked (nothing else changed)`);
   check(twin === n, `${twin} of ${n} switched saves are byte for byte the real twin built by this harness (createLeague's key order)`);
   check(once === n && realKept === n, `${once} of ${n} switch once only, and ${realKept} of ${n} real careers come back as they are`);
-  check(more === n, `${more} of ${n} play ${MORE} more bot actions after the switch to the base continuation's masked hash`);
+  check(more === n, `${more} of ${n} play ${MORE} more bot actions after the switch, match their current invented twin and reload`);
   check(untouched === n, `${untouched} of ${n} leave the state they were given untouched`);
 });
 

@@ -4,7 +4,7 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import type { PlayedLeagueBookView } from '@/lib/soccerCareerPlayedLeagueBook';
 import { playedLeagueCompletedMatches, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice, type PlayedLeaguePreparationChoice, type PlayedLeagueView } from '@/lib/soccerCareerPlayedLeague';
 import { formatSimulationTeamRecord, soccerPlayedLeagueTeamProfile } from '@/lib/simulationTeamProfile';
-import { SIMULATION_MINUTES_PLAYED } from '@/lib/simulationStatistics';
+import { SIMULATION_MINUTES_PLAYED, SIMULATION_STARTS } from '@/lib/simulationStatistics';
 import type { PlayerPreparationChoice } from '@/lib/soccerCareerMatchPreparation';
 import type { CareerPlayedLeagueView } from '@/lib/soccerCareerEngine';
 import type { PlayedChampionshipChoice, PlayedChampionshipView } from '@/lib/soccerCareerChampionshipPromotion';
@@ -503,10 +503,11 @@ export function PlayedLeagueSeason({ view, worldId, disabled, readOnly = false, 
                 </BookDisclosure>}
               </>
             )}
-            <dl className="grid grid-cols-3 gap-2 rounded-lg bg-muted/50 p-3 text-center text-xs sm:grid-cols-7 sm:text-sm">
+            <dl className="grid grid-cols-3 gap-2 rounded-lg bg-muted/50 p-3 text-center text-xs sm:grid-cols-4 sm:text-sm lg:grid-cols-8">
               <div><dt>League place</dt><dd className="font-bold">{view.ownPlace ?? '·'}</dd></div>
               <div><dt>Points</dt><dd className="font-bold">{myStanding?.points ?? '·'}</dd></div>
               <div><dt>Appearances</dt><dd className="font-bold">{view.stats.apps}</dd></div>
+              <div><dt>{SIMULATION_STARTS.label}</dt><dd className="font-bold">{view.stats.starts}</dd></div>
               <div><dt>{SIMULATION_MINUTES_PLAYED.label}</dt><dd className="font-bold">{view.minutesPlayed}</dd></div>
               <div><dt>Goals</dt><dd className="font-bold">{view.stats.goals}</dd></div>
               <div><dt>Assists</dt><dd className="font-bold">{view.stats.assists}</dd></div>

@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
@@ -33,15 +34,25 @@ export const MORE = 60;
 /**
  * Bundles the engine (and anything in `entries`) into a fresh temp file, imports it and deletes it.
  * `patch` is [relative file, anchor, replacement]: the anchor must occur exactly once and the text must change.
+ * `history` loads the Git sources named by a frozen record and checks their hashes.
  */
-export async function bundle(ROOT, { entries = ["export * from './src/lib/aussieRulesLeague.ts';"], patch = null, metafile = false } = {}) {
+export async function bundle(ROOT, { entries = ["export * from './src/lib/aussieRulesLeague.ts';"], patch = null, metafile = false, history = null } = {}) {
   const esbuild = await import('esbuild');
+  const pins = new Map(history?.files.map(file => [file.path, file.sha]));
+  const used = new Set();
   let patched = false;
   const plugin = {
     name: 'afl-club-names-control',
     setup(build) {
-      build.onLoad({ filter: /(aussieRulesLeague|aussieRulesManager|aussieRulesFormat|aflClubs2026)\.ts$/ }, args => {
+      build.onLoad({ filter: history ? /\.ts$/ : /(aussieRulesLeague|aussieRulesManager|aussieRulesFormat|aflClubs2026)\.ts$/ }, args => {
         const rel = path.relative(ROOT, args.path).split(path.sep).join('/');
+        if (history) {
+          if (!pins.has(rel)) throw new Error(`Unrecorded historical AFL source ${rel}`);
+          const contents = lf(execFileSync('git', ['show', `${history.base}:${rel}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }));
+          if (sha(contents) !== pins.get(rel)) throw new Error(`Historical AFL source hash mismatch for ${rel}`);
+          used.add(rel);
+          return { contents, loader: 'ts' };
+        }
         let src = lf(fs.readFileSync(args.path, 'utf8'));
         if (patch && patch[0] === rel) {
           const count = src.split(patch[1]).length - 1;
@@ -56,12 +67,17 @@ export async function bundle(ROOT, { entries = ["export * from './src/lib/aussie
   };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `aflClubNames-${process.pid}-${Date.now()}-`));
   const out = path.join(dir, 'bundle.mjs');
-  const result = await esbuild.build({
-    stdin: { contents: entries.join('\n'), resolveDir: ROOT, loader: 'ts' },
-    bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error', plugins: [plugin], metafile, absWorkingDir: ROOT,
-  });
-  const L = await import(pathToFileURL(out).href);
-  fs.rmSync(dir, { recursive: true, force: true });
+  let result, L;
+  try {
+    result = await esbuild.build({
+      stdin: { contents: entries.join('\n'), resolveDir: ROOT, loader: 'ts' },
+      bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error', plugins: [plugin], metafile, absWorkingDir: ROOT,
+    });
+    L = await import(pathToFileURL(out).href);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (history && used.size !== pins.size) throw new Error(`Only ${used.size} of ${pins.size} historical AFL sources were bundled`);
   if (patch && !patched) { console.error(`control: ${patch[0]} was never bundled`); process.exit(2); }
   const inputs = metafile ? Object.keys(result.metafile.inputs).filter(p => !p.startsWith('<')).map(p => p.split(path.sep).join('/')).sort() : [];
   return { L, inputs };

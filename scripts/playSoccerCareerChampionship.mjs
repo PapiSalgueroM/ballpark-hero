@@ -7,6 +7,7 @@
  * CHAMPIONSHIP_CONTROL=missing-event deletes the first committed event and must fail its check.
  * CHAMPIONSHIP_CONTROL=missing-playoff-event does the same for the first settled play-off.
  * CHAMPIONSHIP_CONTROL=zero-minutes replaces the first positive rendered total with zero and must fail its check.
+ * CHAMPIONSHIP_CONTROL=zero-starts replaces the archived start count with zero and must fail its check.
  * No requests leave the local test server.
  */
 import assert from 'node:assert/strict';
@@ -23,7 +24,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const port = Number(process.env.PORT || 4589);
 const base = new URL(process.env.BASE || `http://127.0.0.1:${port}`);
 const control = process.env.CHAMPIONSHIP_CONTROL || '';
-assert(['', 'legacy', 'missing-event', 'missing-playoff-event', 'zero-minutes'].includes(control), 'Unknown CHAMPIONSHIP_CONTROL');
+assert(['', 'legacy', 'missing-event', 'missing-playoff-event', 'zero-minutes', 'zero-starts'].includes(control), 'Unknown CHAMPIONSHIP_CONTROL');
 const noticeControl = process.env.SOCCER_RECOVERY_NOTICE_CONTROL;
 assert(noticeControl === undefined || (noticeControl === 'fixed' && control === 'legacy'), 'The fixed notice control requires the legacy arm.');
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname), 'use a loopback build or Vite server');
@@ -61,9 +62,11 @@ let droppedEventId;
 let droppedEventRound;
 let noticeIntercepted = false;
 let zeroedMinutes;
+let zeroedStarts;
 const missingEvent = round => `missing persisted match event for matchday ${round}`;
 const unreachableNextSeason = 'Next Season must remain reachable while the older save is offered';
 const incorrectMinutes = 'League minutes must equal the sum of settled appearances';
+const incorrectStarts = 'League starts must equal the saved starting appearances';
 function check(label, checkResult) {
   assert.ok(checkResult, label);
   checks++;
@@ -88,6 +91,7 @@ const ofRound = round => `[aria-label="Matchday ${round} fixtures"] [data-played
 const minutesIn = ledger => ledger.rounds.reduce((total, { appearance }) => (
   total + (appearance ? appearance.offAt - appearance.onAt : 0)
 ), 0);
+const startsIn = ledger => ledger.rounds.filter(({ appearance }) => appearance?.onAt === 1).length;
 
 async function checkMinutes(panel, expected, page) {
   const label = panel.getByRole('region', { name: 'Matchday', exact: true }).getByText('Minutes played', { exact: true });
@@ -102,6 +106,20 @@ async function checkMinutes(panel, expected, page) {
     zeroedMinutes = expected;
   }
   assert.equal(await value.innerText(), String(expected), incorrectMinutes);
+}
+
+async function checkStarts(panel, expected, page) {
+  const value = panel.getByRole('region', { name: 'Matchday', exact: true }).getByText('Starts', { exact: true }).locator('..').locator('dd');
+  await value.filter({ hasText: new RegExp(`^${expected}$`) }).waitFor();
+  if (control === 'zero-starts' && await panel.getAttribute('data-soccer-played-league') === 'archive') {
+    assert(expected > 0 && await value.innerText() === String(expected), 'The archived starts control needs its original positive value');
+    const original = await bytes(page);
+    await value.evaluate(cell => { cell.textContent = '0'; });
+    assert.equal(await value.innerText(), '0', 'The starts control actually changed the visible total');
+    assert.equal(await bytes(page), original, 'The starts control preserved the archive bytes');
+    zeroedStarts = expected;
+  }
+  assert.equal(await value.innerText(), String(expected), incorrectStarts);
 }
 
 async function displayedRound(panel, round, played) {
@@ -275,6 +293,7 @@ async function run(page) {
   }
   check('all 46 events reconcile to the committed club fixture scores and simulated dates', expected.length === rounds);
   const leagueMinutes = minutesIn(held.ledger);
+  const leagueStarts = startsIn(held.ledger);
   check('the played minutes counter reconciles to each of the 46 saves', leagueMinutes > 0);
 
   const tiebreak = active.locator('[data-played-league-tiebreak]');
@@ -327,6 +346,7 @@ async function run(page) {
     assert.equal(actions?.length, choices, 'each input must save exactly one play-off decision');
     assert.deepEqual(actions.at(-1), { id, choice: attack ? 'positive' : 'balanced' });
     await checkMinutes(active, leagueMinutes, page);
+    await checkStarts(active, leagueStarts, page);
     const ownRow = playoff.locator('[data-played-championship-fixture]').filter({ hasText: club }).nth(choices - 1);
     await ownRow.waitFor();
     const [stage, score] = await ownRow.locator(':scope > p').allTextContents();
@@ -414,6 +434,8 @@ async function run(page) {
   await archive.getByRole('button', { name: 'Matchday', exact: true }).click();
   await checkMinutes(archive, leagueMinutes, page);
   check(`replay shows the original ${leagueMinutes} league minutes after the play-offs`, await bytes(page) === archivedBytes);
+  await checkStarts(archive, leagueStarts, page);
+  check(`replay keeps the original ${leagueStarts} league starts after the play-offs`, await bytes(page) === archivedBytes);
   await archive.getByRole('button', { name: 'Table', exact: true }).click();
   const bracket = archive.locator('[data-championship-bracket]');
   await bracket.locator(':scope > summary').click();
@@ -460,6 +482,7 @@ try {
   assert.deepEqual(errors, []);
   assert.ok(!control.startsWith('missing-'), 'CONTROL DID NOT FIRE: the missing event passed the browser assertions');
   assert.notEqual(control, 'zero-minutes', 'CONTROL DID NOT FIRE: zero minutes passed the browser assertions');
+  assert.notEqual(control, 'zero-starts', 'CONTROL DID NOT FIRE: zero starts passed the browser assertions');
   assert.notEqual(noticeControl, 'fixed', 'CONTROL DID NOT FIRE: the fixed notice passed the pointer assertion');
   console.log(`PASS playSoccerCareerChampionship ${viewport.width}x${viewport.height}: ${checks} checks${control ? ` (${control})` : ''}`);
 } catch (error) {
@@ -472,11 +495,15 @@ try {
   const minutesControlFired = control === 'zero-minutes' && zeroedMinutes > 0 && error.code === 'ERR_ASSERTION'
     && error.message.startsWith(incorrectMinutes) && error.actual === '0' && error.expected === String(zeroedMinutes);
   if (minutesControlFired) console.error(`CONTROL FIRED: zero replaced ${zeroedMinutes} visible minutes while preserving the save`);
+  const startsControlFired = control === 'zero-starts' && zeroedStarts > 0 && error.code === 'ERR_ASSERTION'
+    && error.message.startsWith(incorrectStarts) && error.actual === '0' && error.expected === String(zeroedStarts);
+  if (startsControlFired) console.error(`CONTROL FIRED: zero replaced ${zeroedStarts} visible archived starts while preserving the save`);
   console.error(error);
   const badEventControl = control.startsWith('missing-') && (!droppedEventId || error.message !== missingEvent(droppedEventRound));
   const badNoticeControl = noticeControl === 'fixed' && (!noticeIntercepted || error.message !== unreachableNextSeason);
   const badMinutesControl = control === 'zero-minutes' && !minutesControlFired;
-  process.exitCode = badEventControl || badNoticeControl || badMinutesControl ? 2 : 1;
+  const badStartsControl = control === 'zero-starts' && !startsControlFired;
+  process.exitCode = badEventControl || badNoticeControl || badMinutesControl || badStartsControl ? 2 : 1;
 } finally {
   await browser?.close();
   server?.kill();

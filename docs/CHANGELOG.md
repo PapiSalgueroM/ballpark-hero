@@ -43,6 +43,10 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 - Classic NFL, NBA, MLB and NHL Front Office gives each new appointment a stable world ID. Club Manager sets a top-half board target for new K League 1 and J1 careers with generated squads. [Front Office identity](audits/CLASSIC-FRONT-OFFICE-WORLD-IDENTITY-2026-12-12.md) and [Board expectations](audits/CLUB-MANAGER-MODELED-BOARD-2026-12-12.md)
 
+- The NFL and NHL Front Office readers preserve the recovery path when a saved fixture pairs a club with itself or assigns the win to a third club. [Fixture integrity](audits/FRONT-OFFICE-FIXTURE-INTEGRITY-2026-12-12.md)
+
+- The played Soccer Career Matchday and both NBA Shared Season roles show saved regular-season starts. NBA identifies earlier box records where the starter status is unavailable. [Participation evidence](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md)
+
 ## December 11, 2026 played Championship
 
 The 2026/27 Championship has 46 playable rounds with 552 verified pairings and 533 corroborated senior registrations. The saved table seeds the promotion bracket, and the match book carries availability and timed goals through the play-offs. A seeded Wolves playthrough reached the 2027 Premier League after a sixth-place finish. Old Championship saves retain their previous fast-season flow. [Evidence and assumptions](audits/SOCCER-CAREER-PLAYED-CHAMPIONSHIP-2026-12-11.md)

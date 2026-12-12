@@ -4,7 +4,7 @@ import { PlayedLeagueSeason } from '@/components/soccer-career/PlayedLeagueSeaso
 import { NBA_ROTATION_MINUTES } from '@/lib/nbaRotation';
 import { advanceNbaSharedSeason, createNbaSharedSeason, setNbaSharedRotation } from '@/lib/nbaSharedSeason';
 import { advancePlayedLeague, openPlayedLeague, playedLeagueView, readPlayedLeague } from '@/lib/soccerCareerPlayedLeague';
-import { SIMULATION_MINUTES_PLAYED, sumContestMinutes } from '@/lib/simulationStatistics';
+import { countContestStarts, SIMULATION_MINUTES_PLAYED, SIMULATION_STARTS, sumContestMinutes } from '@/lib/simulationStatistics';
 
 afterEach(() => {
   cleanup();
@@ -35,6 +35,7 @@ it('shows minutes from the settled appearances when reopening a legacy played le
   const screen = render(<PlayedLeagueSeason view={view} disabled readOnly />);
   fireEvent.click(screen.getByRole('button', { name: 'Matchday' }));
   const matchday = within(screen.getByRole('region', { name: 'Matchday' }));
+  expect(matchday.getByText('Starts').nextElementSibling).toHaveTextContent(/^1$/);
   expect(matchday.getByText('Minutes played').parentElement).toHaveTextContent('109');
   fireEvent.click(screen.getByRole('button', { name: 'Fixtures' }));
   expect(screen.getByText('19 minutes played')).toBeInTheDocument();
@@ -57,4 +58,14 @@ it('counts the two distinct NBA games within one saved round and refuses a repea
   expect(() => sumContestMinutes([...minutes, minutes[0]])).toThrow(/duplicate participation/i);
   expect(() => sumContestMinutes([{ ...minutes[0], minutes: -1 }])).toThrow(/invalid minutes/i);
   expect(JSON.stringify(reopened)).toBe(bytes);
+});
+
+it('keeps a known bench appearance distinct from a missing start flag', () => {
+  const starter = { fixtureId: 'game-1', started: true };
+  const bench = { fixtureId: 'game-2', started: false };
+  expect(SIMULATION_STARTS).toMatchObject({ key: 'starts', version: 1, unit: 'contests', sports: ['soccer', 'basketball'] });
+  expect(countContestStarts([starter, bench])).toBe(1);
+  expect(countContestStarts([bench])).toBe(0);
+  expect(countContestStarts([starter, { fixtureId: 'game-3' }])).toBeNull();
+  expect(() => countContestStarts([starter, starter])).toThrow(/duplicate participation/i);
 });
