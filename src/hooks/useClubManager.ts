@@ -1546,19 +1546,27 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   const spendPoint = useCallback((tree: SkillTree) => {
     setCareer(prev => (prev ? spendSkillPoint(prev, tree) ?? prev : prev));
   }, []);
+  const commitClubAction = useCallback((make: (c: CareerState) => CareerState | null) => actionWrite(() => {
+    if (phase !== 'hub' || !holdsActiveSlot() || movedOn()) return false;
+    const now = careerRef.current;
+    if (!now) return false;
+    const next = make(now);
+    if (!next) return false;
+    if (next === now) return true;
+    if (!persist(next)) return false;
+    careerRef.current = next;
+    setCareer(next);
+    setDeskNote(null);
+    return true;
+  }, false), [actionWrite, phase, holdsActiveSlot, movedOn, persist]);
+
   /* Round 471: the staff desk. Four posts, and the rival on the phone. */
-  const appointStaff = useCallback((post: StaffPostId, candidateId: string) => {
-    setCareer(prev => (prev ? hireStaff(prev, post, candidateId) ?? prev : prev));
-  }, []);
-  const payOffStaff = useCallback((post: StaffPostId) => {
-    setCareer(prev => (prev ? sackStaff(prev, post) ?? prev : prev));
-  }, []);
-  const matchStaff = useCallback(() => {
-    setCareer(prev => (prev ? matchStaffOffer(prev) ?? prev : prev));
-  }, []);
-  const letStaffGo = useCallback(() => {
-    setCareer(prev => (prev ? releaseToPoacher(prev) ?? prev : prev));
-  }, []);
+  const appointStaff = useCallback((post: StaffPostId, candidateId: string) =>
+    commitClubAction(c => hireStaff(c, post, candidateId)), [commitClubAction]);
+  const payOffStaff = useCallback((post: StaffPostId) =>
+    commitClubAction(c => sackStaff(c, post)), [commitClubAction]);
+  const matchStaff = useCallback(() => commitClubAction(matchStaffOffer), [commitClubAction]);
+  const letStaffGo = useCallback(() => commitClubAction(releaseToPoacher), [commitClubAction]);
   /* Round 202: the country. */
   const acceptNation = useCallback(() => {
     setCareer(prev => (prev ? takeNationJob(prev) : prev));
@@ -1649,20 +1657,6 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setDeskNote(now ? loanOutRefusal(now, playerId) : null);
     setCareer(prev => (prev ? loanOutPlayer(prev, playerId) ?? prev : prev));
   }, []);
-
-  const commitClubAction = useCallback((make: (c: CareerState) => CareerState | null) => actionWrite(() => {
-    if (phase !== 'hub' || !holdsActiveSlot() || movedOn()) return false;
-    const now = careerRef.current;
-    if (!now) return false;
-    const next = make(now);
-    if (!next) return false;
-    if (next === now) return true;
-    if (!persist(next)) return false;
-    careerRef.current = next;
-    setCareer(next);
-    setDeskNote(null);
-    return true;
-  }, false), [actionWrite, phase, holdsActiveSlot, movedOn, persist]);
 
   const applyNation = useCallback(() => commitClubAction(applyForNationJob), [commitClubAction]);
   const playFriendly = useCallback((opponent: string) => commitClubAction(c => playPreseasonFriendly(c, opponent)), [commitClubAction]);

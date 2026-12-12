@@ -8,6 +8,7 @@ import {
   hireStaff, sackStaff, matchStaffOffer, releaseToPoacher,
 } from '@/lib/clubManagerStaff';
 import type { StaffPerson, StaffPostId } from '@/lib/clubManagerStaff';
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { simulationStaffProfile } from '@/lib/simulationStaffProfile';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import styles from './StaffScreen.module.css';
@@ -19,10 +20,10 @@ import styles from './StaffScreen.module.css';
 
 interface StaffScreenProps {
   career: CareerState;
-  onHire: (post: StaffPostId, candidateId: string) => void;
-  onSack: (post: StaffPostId) => void;
-  onMatch: () => void;
-  onLetGo: () => void;
+  onHire: (post: StaffPostId, candidateId: string) => ClubManagerSaveResult;
+  onSack: (post: StaffPostId) => ClubManagerSaveResult;
+  onMatch: () => ClubManagerSaveResult;
+  onLetGo: () => ClubManagerSaveResult;
 }
 
 /**
@@ -78,7 +79,9 @@ export function StaffScreen({ career, onHire, onSack, onMatch, onLetGo }: StaffS
   const s = staffOf(career);
   const [open, setOpen] = useState<StaffPostId | null>(null);
   const [confirm, setConfirm] = useState<{ post: StaffPostId; personId: string } | null>(null);
-  const [request, setRequest] = useState<{ post: StaffPostId; next: CareerState; text: string } | null>(null);
+  const pending = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [saveNotice, setSaveNotice] = useState('');
   const [cue, setCue] = useState<{ post: StaffPostId; text: string; id: number } | null>(null);
   const posts = useRef<Partial<Record<StaffPostId, HTMLDivElement | null>>>({});
   const payoffButtons = useRef<Partial<Record<StaffPostId, HTMLButtonElement | null>>>({});
@@ -86,33 +89,28 @@ export function StaffScreen({ career, onHire, onSack, onMatch, onLetGo }: StaffS
   const listRef = useRevealScroll<HTMLDivElement>(`staff:${open ?? ''}`, { skipFirst: true });
   const poachPerson = s.poach ? s[s.poach.postId] : null;
 
-  const act = (post: StaffPostId, next: CareerState | null, text: string, callback: () => void) => {
-    if (!next) return;
-    setRequest({ post, next, text });
-    callback();
+  const act = (post: StaffPostId, next: CareerState | null, text: string, callback: () => ClubManagerSaveResult) => {
+    if (!next || pending.current) return;
+    pending.current = true;
+    setSaving(true);
+    setSaveNotice('');
+    void afterClubManagerSave(callback(), saved => {
+      pending.current = false;
+      setSaving(false);
+      if (!saved) {
+        setSaveNotice('The staff change could not be saved. Try again.');
+        return;
+      }
+      setOpen(previous => previous === post ? null : previous);
+      setConfirm(null);
+      setCue({ post, text, id: ++cueNumber.current });
+      posts.current[post]?.focus({ preventScroll: true });
+    });
   };
 
   useLayoutEffect(() => {
     if (confirm && s[confirm.post]?.id !== confirm.personId) setConfirm(null);
   }, [confirm, s]);
-
-  useLayoutEffect(() => {
-    if (!request) return;
-    const expected = staffOf(request.next);
-    const person = s[request.post];
-    const nextPerson = expected[request.post];
-    const committed = person?.id === nextPerson?.id && person?.wage === nextPerson?.wage &&
-      s.hires === expected.hires && s.matchesLeft === expected.matchesLeft &&
-      s.seasonSpend === expected.seasonSpend && career.budget === request.next.budget &&
-      s.poach?.postId === expected.poach?.postId;
-    if (committed) {
-      setOpen(previous => previous === request.post ? null : previous);
-      setConfirm(null);
-      setCue({ post: request.post, text: request.text, id: ++cueNumber.current });
-      posts.current[request.post]?.focus({ preventScroll: true });
-    }
-    setRequest(null);
-  }, [request, career, s]);
 
   useEffect(() => {
     if (!cue) return;
@@ -121,7 +119,8 @@ export function StaffScreen({ career, onHire, onSack, onMatch, onLetGo }: StaffS
   }, [cue]);
 
   return (
-    <div className="space-y-2" data-staff-desk>
+    <div className="space-y-2" data-staff-desk aria-busy={saving}>
+      {saveNotice && <p role="alert" className="text-xs text-muted-foreground">{saveNotice}</p>}
       {s.poach && poachPerson && (
         <div className={cn('bg-card border border-gold/40 rounded-xl p-3', styles.wrap)} data-staff-poach={s.poach.postId}>
           <div className="text-[10px] text-gold uppercase tracking-wider mb-1.5">
@@ -139,13 +138,14 @@ export function StaffScreen({ career, onHire, onSack, onMatch, onLetGo }: StaffS
           <div className="flex gap-1.5 mt-2">
             <button
               onClick={() => act(s.poach!.postId, matchStaffOffer(career), 'Offer matched.', onMatch)}
-              disabled={s.matchesLeft <= 0}
+              disabled={saving || s.matchesLeft <= 0}
               className="flex-1 min-h-[44px] min-w-[44px] text-[10px] font-bold rounded-full px-2 py-1 border border-gold/50 text-gold hover:bg-gold/10 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
             >
               Match it ({s.matchesLeft} of {STAFF_MATCHES_PER_SEASON} left)
             </button>
             <button
               onClick={() => act(s.poach!.postId, releaseToPoacher(career), 'Staff member released.', onLetGo)}
+              disabled={saving}
               className="flex-1 min-h-[44px] min-w-[44px] text-[10px] rounded-full px-2 py-1 border border-border text-muted-foreground hover:text-foreground transition-colors"
             >
               Let him go
@@ -218,7 +218,7 @@ export function StaffScreen({ career, onHire, onSack, onMatch, onLetGo }: StaffS
                     <p className="text-[11px]">Pay off {person!.name} for {pay === null ? '' : money(pay)}?</p>
                     {afterPayoff && <p className="text-[10px] text-muted-foreground mt-1">After: {money(afterPayoff.budget)} to spend, {staffPayrollWeekly(afterPayoff)}k a week on staff. {staffEffectLine(afterPayoff, post)}</p>}
                     <div className="flex flex-wrap gap-1.5 mt-2">
-                      <button disabled={!afterPayoff} onClick={() => act(post, afterPayoff, 'Staff payoff completed.', () => onSack(post))} className="min-h-[44px] min-w-[44px] rounded-lg border border-border px-2 text-[10px] font-bold disabled:opacity-30">Confirm payoff</button>
+                      <button disabled={saving || !afterPayoff} onClick={() => act(post, afterPayoff, 'Staff payoff completed.', () => onSack(post))} className="min-h-[44px] min-w-[44px] rounded-lg border border-border px-2 text-[10px] font-bold disabled:opacity-30">Confirm payoff</button>
                       <button onClick={() => { setConfirm(null); payoffButtons.current[post]?.focus({ preventScroll: true }); }} className="min-h-[44px] min-w-[44px] rounded-lg border border-border px-2 text-[10px]">Cancel payoff</button>
                     </div>
                   </div>
@@ -253,7 +253,7 @@ export function StaffScreen({ career, onHire, onSack, onMatch, onLetGo }: StaffS
                 </div>
                 <button
                   onClick={() => act(open, preview, c.person.academy ? 'Academy staff member promoted.' : 'Staff member hired.', () => onHire(open, c.person.id))}
-                  disabled={career.budget < c.fee}
+                  disabled={saving || career.budget < c.fee}
                   className="shrink-0 min-h-[44px] min-w-[44px] text-[9px] font-bold rounded-full px-2 py-0.5 border border-primary/50 text-primary hover:bg-primary/10 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
                 >
                   {c.fee > 0 ? `Hire ${money(c.fee)}` : 'Promote'}

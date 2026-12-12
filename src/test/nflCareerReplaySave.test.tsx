@@ -9,7 +9,7 @@ import { keyedRng } from '@/lib/keyedRng';
 import { NFL_CAREER_SPORT as sport } from '@/lib/nflCareerSport';
 import type { CareerState, SeasonLine } from '@/lib/nflMyCareer';
 import { NFL_SEASON, recordNflPlayedSeason } from '@/lib/season/nfl';
-import { readNflCareerReplay } from '@/lib/season/nflCareerReplay';
+import { nflCareerCompletedMatches, readNflCareerReplay } from '@/lib/season/nflCareerReplay';
 import type { UsRow } from '@/lib/season/us';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null, profile: null }) }));
@@ -162,6 +162,62 @@ it('refuses fully reconciled scores that put the club outside its saved season r
     expect(season.games.filter(game => game.us > game.them)).toHaveLength(season.target.winsMin - 1);
   });
   expect(readReplay(altered)).toBeNull();
+});
+
+it('rejects a named saved fixture that has the athlete’s club on both sides', () => {
+  const altered = changedReplay(({ ctx, season }) => {
+    expect(ctx.shape).toBeTruthy();
+    const opponent = season.games[0].opp;
+    expect(ctx.order[opponent]).not.toBe(ctx.team);
+    ctx.order[opponent] = ctx.team;
+    season.labels[opponent].key = ctx.team;
+  });
+  expect(readReplay(altered)).toBeNull();
+});
+
+it('reopens a saved field goal that preserves the recorded result', () => {
+  let gameIndex = -1;
+  let score = -1;
+  const altered = changedReplay(({ season }) => {
+    const game = season.games.find(g => g.them > g.us || g.us - g.them > 3)!;
+    expect(game).toBeDefined();
+    const original = Math.sign(game.us - game.them);
+    game.them += 3;
+    gameIndex = game.md - 1;
+    score = game.them;
+    game.events.push({ kind: 'fg', min: 60, side: 'them', pts: 3 });
+    season.rounds[gameIndex][0][game.home ? 3 : 2] = score;
+    expect(Math.sign(game.us - game.them)).toBe(original);
+  });
+  expect(readReplay(altered)?.season.games[gameIndex].them).toBe(score);
+});
+
+it('projects exactly 17 stored club fixtures without changing named or unnamed receipts', () => {
+  for (const era of ['now', 'y2005'] as const) {
+    const career = sport.startCareer('Archive Projection', 'QB', sport.create.archetypes.QB[0], keyedRng(era), null, era);
+    Object.assign(career, { year: 2026, ovr: 87, role: 'starter' });
+    const line = sport.simSeason(career, 82, keyedRng(`${era} record`)).line;
+    recordNflPlayedSeason(career, line);
+    const bytes = JSON.stringify(line);
+    const replay = readReplay(line)!;
+    expect(!!replay.ctx.shape).toBe(era === 'now');
+    const matches = nflCareerCompletedMatches(replay, 'a'.repeat(32));
+    expect(matches.size).toBe(17);
+    const withoutWorld = nflCareerCompletedMatches(replay);
+    for (const game of replay.season.games) {
+      const opponent = replay.season.labels[game.opp].key;
+      const id = `game-${game.md}`;
+      expect(matches.get(id)).toEqual({
+        id, kind: 'MatchCompleted', version: 1, stage: 'regular', round: game.md,
+        home: game.home ? line.team : opponent, away: game.home ? opponent : line.team,
+        homeScore: game.home ? game.us : game.them, awayScore: game.home ? game.them : game.us,
+        edition: { competition: 'nfl-my-career', sport: 'american-football', startYear: 2026, worldId: 'a'.repeat(32) },
+      });
+      expect(withoutWorld.get(id)?.edition).not.toHaveProperty('worldId');
+      if (!replay.ctx.shape) expect(opponent).toBe(`u${game.opp}`);
+    }
+    expect(JSON.stringify(line)).toBe(bytes);
+  }
 });
 
 it('reconstructs older rows and treats an unreadable new receipt as an unavailable replay', async () => {

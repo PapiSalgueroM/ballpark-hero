@@ -3,10 +3,27 @@ import type { SeasonLine } from '../nflMyCareer';
 import { deriveSeason, disagreements, type DerivedSeason } from './core';
 import { buildUsSeason, usSeasonKey, usSeasonRules, type UsSeasonBind, type UsRow, type UsSeasonCtx } from './us';
 import type { UsCareerCore } from '../usCareerSport';
+import { indexCompletedMatches } from '../simulationMatchArchive';
 
 interface NflCareerReplay {
   ctx: UsSeasonCtx;
   season: DerivedSeason;
+}
+
+/** Results for the athlete's own club in the saved model. */
+export function nflCareerCompletedMatches({ ctx, season }: NflCareerReplay, worldId?: string) {
+  const keys = season.labels.map(label => label.key);
+  if (keys[0] !== ctx.team || (ctx.shape && keys.some((key, slot) => key !== ctx.order[slot]))) {
+    throw new Error('Invalid NFL replay team references.');
+  }
+  return indexCompletedMatches({
+    competition: 'nfl-my-career', sport: 'american-football', startYear: ctx.year,
+    ...(typeof worldId === 'string' && worldId.trim() ? { worldId } : {}),
+  }, season.rounds.map(([fixture], index) => {
+    const [home, away, homeScore, awayScore] = fixture;
+    const round = index + 1;
+    return { id: `game-${round}`, stage: 'regular', round, home: keys[home], away: keys[away], homeScore, awayScore };
+  }));
 }
 
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -74,7 +91,7 @@ function validReplay(value: unknown, row: UsRow): value is NflCareerReplay {
 }
 
 /** Distinguish an old row from an unreadable versioned receipt. */
-export function readNflCareerReplay(row: UsRow, bind: UsSeasonBind): NflCareerReplay | null | undefined {
+export function readNflCareerReplay(row: UsRow, bind: UsSeasonBind, worldId?: string): NflCareerReplay | null | undefined {
   const receipt = row.nflReplay;
   if (receipt === undefined) return undefined;
   if (!record(receipt) || receipt.version !== 1 || !text(receipt.data) || receipt.data.length > 16_384) return null;
@@ -85,7 +102,8 @@ export function readNflCareerReplay(row: UsRow, bind: UsSeasonBind): NflCareerRe
     const { ctx, season } = value;
     const key = usSeasonKey(bind, ctx, row);
     const rules = usSeasonRules(bind, row, ctx, key);
-    return season.key === key && disagreements(rules, row, ctx, season).length === 0 ? value : null;
+    if (season.key !== key || disagreements(rules, row, ctx, season).length > 0) return null;
+    return nflCareerCompletedMatches(value, worldId).size === ctx.length ? value : null;
   } catch {
     return null;
   }

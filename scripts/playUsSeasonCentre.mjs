@@ -1042,6 +1042,11 @@ async function nflArchiveWalk(page, vp, save, settled, receipt, expected) {
 async function nflReceiptWalk(vp) {
   const tag = `NFL ${vp.width}x${vp.height}`;
   const save = makeSave('nfl', 0);
+  if (vp.width === 390) {
+    const identified = JSON.parse(save.value);
+    identified.c.worldId = 'a'.repeat(32);
+    save.value = JSON.stringify(identified);
+  }
   const fast = await open('nfl', save, { ...vp, reduced: true });
   let playBytes;
   try {
@@ -1103,6 +1108,28 @@ async function nflReceiptWalk(vp) {
       && JSON.stringify(editedLog) === JSON.stringify(nflExpectedLog(changed)) && (await savedString(page, save.key)) === editedBytes,
     `${tag}: adding a field goal changes only the selected replay score (${originalScore} to ${game.them}) and preserves its outcome`);
     await page.locator('[data-centre-exit]').click();
+
+    const badFixture = nflReceipt(settled);
+    const opponent = badFixture.season.games[0].opp;
+    if (!badFixture.ctx.shape || badFixture.ctx.order[opponent] === badFixture.ctx.team) {
+      throw new Error('The same-team control requires a named fixture against a different club.');
+    }
+    badFixture.ctx.order[opponent] = badFixture.ctx.team;
+    badFixture.season.labels[opponent].key = badFixture.ctx.team;
+    const damaged = JSON.parse(settled);
+    damaged.c.seasons.at(-1).nflReplay.data = lz.compressToUTF16(JSON.stringify(badFixture));
+    const damagedBytes = JSON.stringify(damaged);
+    await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [save.key, damagedBytes]);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('[data-watch-last]').click();
+    const unavailable = page.getByText('The saved game replay could not be opened. Your season totals are still in Career Log.', { exact: true });
+    await unavailable.waitFor({ timeout: 8000 });
+    const rejected = await page.locator('[data-kickoff]').count() === 0;
+    await page.locator('[data-centre-exit]').click();
+    await selectNflArchive(page, receipt.ctx.year);
+    const passing = await page.locator('[data-season-stat="Passing yards"] dd').innerText();
+    check('nfl receipt', damagedBytes !== settled && rejected && Number(passing.replaceAll(',', '')) === damaged.c.seasons.at(-1).passYds
+      && await savedString(page, save.key) === damagedBytes, `${tag}: the same-team fixture is rejected with the saved totals and bytes held`);
 
     const legacy = JSON.parse(settled);
     delete legacy.c.seasons.at(-1).nflReplay;

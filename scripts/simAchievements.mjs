@@ -53,6 +53,7 @@
  *   SIM_ACH_CONTROL=rpcname      the read aimed at an unvouched function   -> 0
  *   SIM_ACH_CONTROL=sqlwrite     a write inside the function it reads      -> 0
  *   SIM_ACH_CONTROL=inflate      activity rows counted as finishes again   -> 8
+ *   SIM_ACH_CONTROL=depth        two days allow the three-deep achievement  -> 8
  *
  * ROUND 537 BROUGHT THIS LEVEL WITH ROUND 539. Five ids moved and the one
  * database read became an rpc, and this harness was still pinning Round 527's
@@ -143,6 +144,12 @@ const CONTROLS = {
     old: 'playsByGame[row.game] = (playsByGame[row.game] ?? 0) + 1;',
     now: 'playsByGame[row.game] = 1;',
     say: 'the per game count flattened to one',
+  },
+  depth: {
+    sec: 8, file: LIB,
+    old: 'atLeast(f.playsBySport, 3)',
+    now: 'atLeast(f.playsBySport, 2)',
+    say: 'two days per sport count for the three-deep achievement',
   },
   rpcname: {
     sec: 0, file: LIB,
@@ -248,8 +255,8 @@ const LADDER = [
   { label: 'in deep',        games: 18, gameEach: 8,  gameTop: 40,  sports: 8,  sportEach: 4,  sportTop: 40,  streak: 14, gStreak: 8,  days: 20,  gamesDay: 7,  sportsDay: 4, scored: 12, ppp: 45 },
   { label: 'serious',        games: 25, gameEach: 12, gameTop: 60,  sports: 10, sportEach: 5,  sportTop: 60,  streak: 21, gStreak: 10, days: 25,  gamesDay: 8,  sportsDay: 4, scored: 15, ppp: 60 },
   { label: 'obsessed',       games: 35, gameEach: 16, gameTop: 100, sports: 12, sportEach: 6,  sportTop: 90,  streak: 30, gStreak: 12, days: 40,  gamesDay: 9,  sportsDay: 4, scored: 20, ppp: 75 },
-  { label: 'the lot',        games: 40, gameEach: 20, gameTop: 120, sports: 13, sportEach: 8,  sportTop: 120, streak: 40, gStreak: 14, days: 60,  gamesDay: 10, sportsDay: 5, scored: 25, ppp: 80 },
-  { label: 'lifer',          games: 50, gameEach: 24, gameTop: 200, sports: 13, sportEach: 12, sportTop: 200, streak: 60, gStreak: 20, days: 100, gamesDay: 12, sportsDay: 6, scored: 30, ppp: 120 },
+  { label: 'the lot',        games: 40, gameEach: 20, gameTop: 120, sports: SPORT_COUNT, sportEach: 8,  sportTop: 120, streak: 40, gStreak: 14, days: 60,  gamesDay: 10, sportsDay: 5, scored: 25, ppp: 80 },
+  { label: 'lifer',          games: 50, gameEach: 24, gameTop: 200, sports: SPORT_COUNT, sportEach: 12, sportTop: 200, streak: 60, gStreak: 20, days: 100, gamesDay: 12, sportsDay: 6, scored: 30, ppp: 120 },
 ];
 
 function spread(prefix, count, top, each) {
@@ -260,7 +267,7 @@ function spread(prefix, count, top, each) {
 
 function factsFor(step) {
   const playsByGame = spread('game-', step.games, step.gameTop, step.gameEach);
-  const playsBySport = spread('Sport ', step.sports, step.sportTop, step.sportEach);
+  const playsBySport = spread('Sport ', Math.min(step.sports, SPORT_COUNT), step.sportTop, step.sportEach);
   const sum = r => Object.values(r).reduce((a, b) => a + b, 0);
   const totalPlays = Math.max(sum(playsByGame), sum(playsBySport));
   return {
@@ -768,6 +775,15 @@ console.log('8) the builder: real routes in, coherent facts out, inputs untouche
   const earned = earnedIds(f);
   if (!earned.includes('every-sport')) fail('a row in every sport did not earn every-sport');
   if (earned.includes('every-sport-deep')) fail('one row per sport earned the three deep version');
+  const threeDays = cats.flatMap(c => ['2026-09-01', '2026-09-02', '2026-09-03']
+    .map(day => ({ game: slugOf(c.games[0]), completed_on: day })));
+  if (!earnedIds(buildAchievementFacts(threeDays, streaks)).includes('every-sport-deep')) {
+    fail('three distinct days in every sport did not earn the three-deep version');
+  }
+  const oneSportShort = [...threeDays.slice(0, -1), threeDays.at(-2)];
+  if (earnedIds(buildAchievementFacts(oneSportShort, streaks)).includes('every-sport-deep')) {
+    fail('a duplicate day counted as the missing third finish in one sport');
+  }
   console.log(`   ${rows.length} real rows over ${cats.length} sports: ${f.daysPlayed} days, best day ${f.mostGamesInOneDay} games and ${f.mostSportsInOneDay} sports, earns ${earned.length}`);
 }
 

@@ -126,4 +126,16 @@ describe('shared completed match archive', () => {
     const unknownCompetition = { ...edition, competition: '__proto__', sport: undefined } as unknown as Parameters<typeof indexCompletedMatches>[0];
     expect(() => indexCompletedMatches(unknownCompetition, [])).toThrow(/competition edition/i);
   });
+
+  it('uses the NFL career’s supported 17-game editions and accepts regular-season ties', () => {
+    const edition = { sport: 'american-football', competition: 'nfl-my-career', startYear: 2021 } as const;
+    const row = { id: 'game-17', stage: 'regular', round: 17, home: 'CIN', away: 'KC', homeScore: 24, awayScore: 24 } as const;
+    expect(indexCompletedMatches(edition, [row]).get(row.id)).toMatchObject({ homeScore: 24, awayScore: 24 });
+    expect(() => indexCompletedMatches({ ...edition, startYear: 2020 }, [row])).toThrow(/competition edition/i);
+    expect(() => indexCompletedMatches({ ...edition, startYear: 2022 }, [row])).toThrow(/competition edition/i);
+    expect(indexCompletedMatches({ ...edition, startYear: 2023 }, [row]).size).toBe(1);
+    expect(() => indexCompletedMatches(edition, [{ ...row, round: 18 }])).toThrow(/fixture/i);
+    expect(() => indexCompletedMatches(edition, [{ ...row, stage: 'postseason' }])).toThrow(/fixture/i);
+    expect(() => indexCompletedMatches(edition, [{ ...row, away: row.home }])).toThrow(/fixture/i);
+  });
 });

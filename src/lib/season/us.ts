@@ -164,7 +164,7 @@ export interface UsSeasonBind {
   finish(games: DerivedGame[], row: UsRow, pos: string, rng: Rng, ctx: UsSeasonCtx): boolean;
   check(row: UsRow, pos: string, s: DerivedSeason, ctx: UsSeasonCtx): string[];
   /** Undefined means an older season with no receipt. Null means an unreadable receipt. */
-  readSavedSeason?(row: UsRow): { ctx: UsSeasonCtx; season: DerivedSeason } | null | undefined;
+  readSavedSeason?(row: UsRow, worldId?: string): { ctx: UsSeasonCtx; season: DerivedSeason } | null | undefined;
   view: UsSeasonView;
 }
 

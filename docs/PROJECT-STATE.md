@@ -1,3 +1,7 @@
+### December 12, 2026. Staff write confirmation and NFL opponent integrity
+
+Club Manager now waits for a saved staff decision before confirming it. Both browser widths kept the prior staff member through a held lock and quota refusal. Retrying saved one payoff and reopened its exact bytes. The NFL reader also refused a saved same-team match without losing the season totals. It reopened all 17 valid rows on both widths. The achievement and full-season activity harnesses passed with an effective control each. App types, the build and all 15 site-output checks passed. [Staff save](audits/CLUB-MANAGER-STAFF-SAVE-2026-12-12.md), [NFL saved replay](audits/NFL-MY-CAREER-SAVED-REPLAY-2026-12-12.md) and [Offline batches](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)
+
 ### December 12, 2026. Club World Cup schedule and NBA training receipts
 
 Both soccer modes now keep the official local date and stadium for each simulated 2025 Club World Cup fixture. Cups, Season Centre and Trophy Cabinet passed exact browser checks at 390 and 1280 pixels. Older campaigns reopened byte for byte. In linked NBA, the existing training action saves a TrainingCompleted event with the rating increase. A refused write left the season intact. Retry saved one event, and both roles reopened it from the following edition's archive. Twenty-four full season comparisons held 31,755 scores and all existing state. [Cup schedule](audits/SOCCER-2025-CLUB-WORLD-CUP-SCHEDULE-2026-12-12.md) and [NBA training](audits/NBA-SHARED-TRAINING-HISTORY-2026-12-12.md)

@@ -23,6 +23,8 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 - New 2025 Club World Cup campaigns retain official dates and venues. The linked NBA keeps the accepted training decision in its shared archive. [Cup schedule](audits/SOCCER-2025-CLUB-WORLD-CUP-SCHEDULE-2026-12-12.md) and [Training audit](audits/NBA-SHARED-TRAINING-HISTORY-2026-12-12.md)
 
+- Club Manager confirms staff actions after the save accepts them. The NFL athlete viewer rejects an impossible pairing through the shared competition reader. [Staff write](audits/CLUB-MANAGER-STAFF-SAVE-2026-12-12.md) and [NFL saved replay](audits/NFL-MY-CAREER-SAVED-REPLAY-2026-12-12.md)
+
 ## December 11, 2026 played Championship
 
 The 2026/27 Championship has 46 playable rounds with 552 verified pairings and 533 corroborated senior registrations. The saved table seeds the promotion bracket, and the match book carries availability and timed goals through the play-offs. A seeded Wolves playthrough reached the 2027 Premier League after a sixth-place finish. Old Championship saves retain their previous fast-season flow. [Evidence and assumptions](audits/SOCCER-CAREER-PLAYED-CHAMPIONSHIP-2026-12-11.md)

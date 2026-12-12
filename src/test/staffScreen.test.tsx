@@ -25,12 +25,16 @@ const open = (container: HTMLElement, id: StaffPostId) => fireEvent.click(within
 function CommittingStaff({ initial, calls, observe }: { initial: CareerState; calls: ReturnType<typeof callbacks>; observe?: (state: CareerState) => void }) {
   const [state, setState] = useState(initial);
   observe?.(state);
-  const commit = (next: CareerState | null) => { if (next) setState(next); };
+  const commit = (next: CareerState | null) => {
+    if (!next) return false;
+    setState(next);
+    return true;
+  };
   return <><button onClick={() => setState(previous => ({ ...previous, staff: { ...staffOf(previous) } }))}>Clone fixture state</button><StaffScreen career={state}
-    onHire={(id, candidateId) => { calls.onHire(id, candidateId); commit(hireStaff(state, id, candidateId)); }}
-    onSack={id => { calls.onSack(id); commit(sackStaff(state, id)); }}
-    onMatch={() => { calls.onMatch(); commit(matchStaffOffer(state)); }}
-    onLetGo={() => { calls.onLetGo(); commit(releaseToPoacher(state)); }}
+    onHire={(id, candidateId) => { calls.onHire(id, candidateId); return commit(hireStaff(state, id, candidateId)); }}
+    onSack={id => { calls.onSack(id); return commit(sackStaff(state, id)); }}
+    onMatch={() => { calls.onMatch(); return commit(matchStaffOffer(state)); }}
+    onLetGo={() => { calls.onLetGo(); return commit(releaseToPoacher(state)); }}
   /></>;
 }
 

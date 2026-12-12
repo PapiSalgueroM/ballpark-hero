@@ -1,3 +1,5 @@
+import { US_FULL_SEASON, usSeasonLength } from '@/data/usSeasonLengths';
+
 export const NBA_SHARED_ROUNDS = 41;
 export const NBA_SHARED_GAMES_PER_ROUND = 2;
 export const NBA_SHARED_GAME_MINIMUM = { regular: 8, postseason: 9 } as const;
@@ -27,11 +29,18 @@ export const NBA_SHARED_COMPETITION_RULES = {
   postseason: { firstRound: NBA_SHARED_ROUNDS + 1, lastRound: NBA_SHARED_ROUNDS + 1 },
 } as const;
 
+const NFL_CAREER_COMPETITION_RULES = {
+  sport: 'american-football', competition: 'nfl-my-career', version: 'nfl-career-replay-v1', firstSeason: 2021,
+  requiresWorld: false, allowsDraw: true, regularRounds: US_FULL_SEASON.nfl,
+  supportsSeason: (year: number) => usSeasonLength('nfl', year) === US_FULL_SEASON.nfl,
+} as const;
+
 interface SimulationCompetitionRules {
-  sport: 'soccer' | 'basketball';
+  sport: 'soccer' | 'basketball' | 'american-football';
   version: string;
   firstSeason: number;
   lastSeason?: number;
+  supportsSeason?: (year: number) => boolean;
   requiresWorld: boolean;
   allowsDraw: boolean;
   regularRounds: number;
@@ -42,6 +51,7 @@ const competitions = {
   'premier-league': PLAYED_SOCCER_FORMAT['Premier League'],
   championship: PLAYED_SOCCER_FORMAT.Championship,
   nba: NBA_SHARED_COMPETITION_RULES,
+  'nfl-my-career': NFL_CAREER_COMPETITION_RULES,
 } satisfies Record<string, SimulationCompetitionRules>;
 
 type Competitions = typeof competitions;
@@ -54,7 +64,7 @@ export type SimulationCompetitionEdition = { startYear: number } & {
 
 export function validSimulationSeasonYear(rules: SimulationCompetitionRules, year: unknown): year is number {
   return typeof year === 'number' && Number.isSafeInteger(year) && year >= rules.firstSeason
-    && (rules.lastSeason === undefined || year <= rules.lastSeason);
+    && (rules.lastSeason === undefined || year <= rules.lastSeason) && (rules.supportsSeason?.(year) ?? true);
 }
 
 /** Resolve the edition's rules without changing the saved edition or deriving a new world date. */

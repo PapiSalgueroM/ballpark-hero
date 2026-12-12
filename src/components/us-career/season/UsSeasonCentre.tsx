@@ -181,7 +181,9 @@ function CentreBody({ sport, career, row, playoffsOnly, onClose }: UsSeasonCentr
     load().then(b => { if (live) setBind(b); }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [sport, tries]);
-  const saved = useMemo(() => (bind && !playoffsOnly && !('prepare' in bind) ? bind.readSavedSeason?.(row as UsRow) : undefined), [bind, row, playoffsOnly]);
+  const saved = useMemo(() => (
+    bind && !playoffsOnly && !('prepare' in bind) ? bind.readSavedSeason?.(row as UsRow, career.worldId) : undefined
+  ), [bind, row, career.worldId, playoffsOnly]);
   const built = useMemo(() => (bind && !playoffsOnly && !('prepare' in bind) && saved === undefined ? buildUsSeason(bind, career, row as UsRow, sport.teamLabelOf) : null), [bind, career, row, sport, playoffsOnly, saved]);
   const season = useMemo(() => (built && built.ok === true ? deriveSeason(built.sport, row as UsRow, built.ctx) : null), [built, row]);
   const model = useMemo(() => {

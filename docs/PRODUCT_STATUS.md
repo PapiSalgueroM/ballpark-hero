@@ -25,6 +25,7 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 - [x] Refresh at 4:36:37 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 45.
 - [x] Refresh at 4:48:41 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 45.
 - [x] Refresh at 5:06:20 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 45.
+- [x] Refresh at 5:16:31 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 45.
 - [ ] Close the investigation and implementation work below. Changes to the reports' live status require verified release evidence.
 - [x] Fix the recovery overlap in Club Manager. Both setup actions and Quick Sim passed direct pointer checks at 320 and 390 pixels, with both backups and the parked career intact. The NFL My Career modal footer passed its neighboring check. [Club Manager evidence](audits/CLUB-MANAGER-RECOVERY-DOCKS-2026-12-12.md)
 - [x] Fix the concurrent restore losses in classic NBA Front Office, College Football Dynasty and College Basketball Dynasty. The browser kept exactly one byte-for-byte copy of each accepted result. Duke could also advance while Alabama's separate save lock was held. [Classic career recovery evidence](audits/CLASSIC-CAREER-RECOVERY-2026-12-12.md)
@@ -35,6 +36,8 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 - [x] Fix the Stadium Tycoon race reproduced through the Ticket Office upgrade and page close. Both real lock orderings preserved the intended save and rejected the stale close. [Stadium evidence](audits/STADIUM-RECOVERY-2026-12-12.md)
 
 - [x] Fix the same dismissed-search behavior in Soccer Career Quiz. The original built game spent a guess after Escape. The fixed build kept zero guesses, accepted an intentional typed attempt, and reopened its exact daily record at 390 and 1280 pixels. [Quiz evidence](audits/SOCCER-CAREER-QUIZ-KEYBOARD-2026-12-12.md)
+
+- [x] Fix Club Manager staff success feedback before the write. A native held lock reproduced the false vacancy on the previous build. The fixed browser held the incumbent through quota refusal, paid exactly once on retry and reopened the saved vacancy at 390 and 1280 pixels. [Staff write evidence](audits/CLUB-MANAGER-STAFF-SAVE-2026-12-12.md)
 
 Report references use the last eight characters of each report ID. The UFC row also includes the opening characters used in its browser audit.
 
@@ -131,13 +134,14 @@ The save audit reproduced lost turns and conflicting imports in Soccer Career an
 - [x] Verify the first shared competition registry. The played Championship retains all seven playoff fixtures. The exact NBA build refused a world with a missing scheduled club. A legal injured roster committed all 30 scores and kept the recovery delay in both roles. [Competition rules evidence](audits/SIMULATION-COMPETITION-RULES-2026-12-12.md)
 - [x] Verify stable identities in classic NFL, NBA, MLB and NHL My Career. Eight built quick drafts played actual seasons and reopened exact bytes. Four phone prospects received their IDs when they joined. Older saves kept their original shape and the missing-ID control hit all 12 guarded admissions. [Classic career identity](audits/US-CAREER-WORLD-IDENTITY-2026-12-12.md)
 - [x] Verify the linked NBA training history. A refused write kept the original rating and bytes. A single accepted training event increased overall from 81 to 82 and reopened in both active roles and their season archives. Phone and desktop passed, and removing the event from the actual write failed the control. [Training history](audits/NBA-SHARED-TRAINING-HISTORY-2026-12-12.md)
+- [x] Verify the NFL athlete receipt through the shared competition reader. Both built sizes rejected a stored match that paired a club with itself, showed the saved season summary and left all bytes exact. The valid and pre-receipt replays still opened. [NFL shared reader](audits/NFL-MY-CAREER-SAVED-REPLAY-2026-12-12.md)
 - [ ] Extend the verified event and clock contracts beyond settled club matches and add the remaining command, profile and adapter coverage.
 - [x] Verify the Soccer Career two-tab save and restore using a real turn, the original selected slot and exact displaced save bytes. [Save and restore evidence](audits/SOCCER-CAREER-SAVE-CONCURRENCY-2026-12-11.md)
 - [x] Verify NRL Team Manager's manual, season and boot restore protections and its separate World Cup save. Two real browser tabs retained the exact winning club save. [NRL save verification](audits/NRL-SAVE-CONCURRENCY-2026-12-11.md)
 - [x] Repair the reproduced Club Manager, Rebuild, Wonderkid Factory and Hall of Champions recovery races and replay their save journeys. [Save recovery and browser evidence](audits/CAREER-RECOVERY-CONCURRENCY-2026-12-11.md)
 - [ ] Verify and keep current §31's [architecture](ARCHITECTURE.md), [data model](DATA_MODEL.md), [sport adapters](SPORT_ADAPTERS.md), [simulation rules](SIMULATION_RULES.md), [AI behavior](AI_BEHAVIOR.md), [test plan](TEST_PLAN.md), [decisions](DECISIONS.md) and [changelog](CHANGELOG.md).
 - [ ] Track requirement-level status for §§1 to 29, §§33 to 35 and the acceptance gates. A verified check should link to its code, fixture or recorded result.
-- [ ] Finish the full offline simulation sweep. A separate 891-harness run on `173c27ae7` was interrupted before its summary when Windows ran low on available memory. An 18-harness offline batch on `984801e24` completed with nine green and nine non-green. The non-green outcomes include a heap limit, live-service dependencies and older check fixtures. Scoped simulation, app type, build and browser results remain documented with their respective changes.
+- [ ] Finish the full offline simulation sweep. A separate 891-harness run on `173c27ae7` was interrupted before its summary when Windows ran low on available memory. Two offline batches on `984801e24` completed with 14 green and 16 non-green. The achievements and full-season activity checks passed after their scoped harness fixes. [Batch results](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md) Scoped simulation, app type, build and browser results remain documented with their respective changes.
 
 ### Requirement inventory by chapter
 
