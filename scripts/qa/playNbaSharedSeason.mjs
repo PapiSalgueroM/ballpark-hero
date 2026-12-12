@@ -9,6 +9,8 @@ const port = Number(process.env.NBA_SHARED_QA_PORT || 4276);
 const origin = 'http://127.0.0.1:' + port;
 const control = process.env.NBA_SHARED_ROLLOVER_CONTROL;
 assert(control === undefined || control === 'missing-score', 'Unknown NBA rollover control.');
+const draftControl = process.env.NBA_SHARED_DRAFT_CONTROL;
+assert(draftControl === undefined || draftControl === 'missing-manager-pick', 'Unknown NBA draft control.');
 const career = '/nba-my-career';
 const office = '/nba-front-office';
 const careerKey = 'nba-my-career-save-v1';
@@ -49,6 +51,179 @@ async function waitForWorld(page, valid) {
 async function checkWidth(page, width) {
   const size = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, viewport: innerWidth }));
   assert(size.page <= size.viewport + 1, 'Horizontal scrolling at ' + width + 'px: ' + size.page);
+}
+
+async function checkOptionalDraft(finished) {
+  const width = 320;
+  const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
+  const errors = [];
+  context.on('page', page => page.on('pageerror', error => errors.push(error.message)));
+  const seedUrl = origin + '/__nba-shared-draft-fixture';
+  await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  await context.routeWebSocket('**/*', socket => socket.close());
+  await context.route(seedUrl, route => route.fulfill({ contentType: 'text/html', body: '<title>NBA draft fixture</title>' }));
+
+  try {
+    const manager = await context.newPage();
+    await manager.goto(seedUrl);
+    await manager.evaluate(value => new Promise((resolve, reject) => {
+      localStorage.setItem('cookie-consent', 'essential');
+      const open = indexedDB.open('dukb-nba-shared-season', 1);
+      open.onerror = () => reject(open.error);
+      open.onupgradeneeded = () => open.result.createObjectStore('worlds');
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction('worlds', 'readwrite');
+        tx.objectStore('worlds').put(value, 'active');
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    }), finished);
+    await context.addInitScript(({ control, siteOrigin }) => {
+      if (window.top !== window || location.origin !== siteOrigin) return;
+      localStorage.setItem('cookie-consent', 'essential');
+      Object.defineProperty(window, 'BroadcastChannel', { configurable: true, value: undefined });
+      window.draftWrites = { refused: 0, committed: 0, control: 0 };
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (value, key) {
+        if (this.name !== 'worlds' || this.transaction.db.name !== 'dukb-nba-shared-season') return put.call(this, value, key);
+        if (window.refuseDraftSave) {
+          window.draftWrites.refused++;
+          throw new DOMException('Proof refusal', 'QuotaExceededError');
+        }
+        const picks = value.seasonArchive?.at(-1)?.draft?.picks;
+        if (control === 'missing-manager-pick' && picks?.some(pick => pick.selectedBy === 'manager')) {
+          value = structuredClone(value);
+          const draft = value.seasonArchive.at(-1).draft;
+          draft.picks = draft.picks.filter(pick => pick.selectedBy !== 'manager');
+          window.draftWrites.control++;
+        }
+        this.transaction.addEventListener('complete', () => { window.draftWrites.committed++; }, { once: true });
+        return put.call(this, value, key);
+      };
+    }, { control: draftControl, siteOrigin: origin });
+
+    const stale = await context.newPage();
+    // Keep this tab at its original revision even when Playwright activates it.
+    await stale.addInitScript(() => window.addEventListener('focus', event => event.stopImmediatePropagation(), true));
+    const observer = await context.newPage();
+    const finishedBytes = JSON.stringify(finished);
+    await observer.goto(origin + career + '?season=shared');
+    await observer.getByRole('region', { name: 'Season recap' }).waitFor();
+    assert.equal(await observer.getByRole('button', { name: 'Draft a player', exact: true }).count(), 0);
+    assert.equal(await observer.getByRole('button', { name: 'Draft and start next season' }).count(), 0);
+    assert.equal(await observer.evaluate(() => window.draftWrites.committed), 0);
+
+    for (const page of [stale, manager]) {
+      await page.goto(origin + office + '?season=shared');
+      await page.getByRole('button', { name: 'Draft a player', exact: true }).click();
+      await page.getByLabel('Draft prospect').waitFor();
+    }
+    const prospects = await manager.getByLabel('Draft prospect').locator('option').evaluateAll(options =>
+      options.filter(option => option.value && !option.disabled).map(option => ({ id: option.value, text: option.textContent })));
+    assert(prospects.length >= 2, 'The draft presents a genuine choice after the prior CPU picks.');
+    const [chosen, alternative] = prospects;
+    await manager.getByLabel('Draft prospect').selectOption(chosen.id);
+    await stale.getByLabel('Draft prospect').selectOption(alternative.id);
+    assert.equal(JSON.stringify(await readShared(manager)), finishedBytes, 'Opening the draft and comparing prospects leaves the completed season untouched.');
+    assert.deepEqual(await manager.evaluate(() => window.draftWrites), { refused: 0, committed: 0, control: 0 });
+    await checkWidth(manager, width);
+
+    const draft = manager.getByRole('button', { name: 'Draft and start next season' });
+    await manager.evaluate(() => { window.refuseDraftSave = true; });
+    await draft.click();
+    await manager.getByRole('alert').filter({ hasText: 'could not be saved' }).waitFor();
+    assert.deepEqual(await manager.evaluate(() => window.draftWrites), { refused: 1, committed: 0, control: 0 });
+    assert.equal(JSON.stringify(await readShared(manager)), finishedBytes, 'The refused offer retains the exact completed season.');
+    await manager.getByLabel('Draft prospect').selectOption(chosen.id);
+    await manager.evaluate(() => { window.refuseDraftSave = false; });
+    await draft.click();
+
+    const year = finished.league.season + 1;
+    const rolled = await waitForWorld(manager, world => world.league.season === year);
+    const rolledBytes = JSON.stringify(rolled);
+    const archived = rolled.seasonArchive.at(-1);
+    const picks = archived?.draft?.picks ?? [];
+    const managerPicks = picks.filter(pick => pick.selectedBy === 'manager');
+    await manager.waitForFunction(() => window.draftWrites.committed === 1);
+    if (draftControl === 'missing-manager-pick') {
+      assert.deepEqual(await manager.evaluate(() => window.draftWrites), { refused: 1, committed: 1, control: 1 });
+      assert.equal(picks.length, 59);
+      console.log('CONTROL FIRED: the persisted draft receipt lost its one manager pick.');
+    }
+    assert.equal(managerPicks.length, 1, 'One manager draft choice is in the archived receipt.');
+    assert.deepEqual(await manager.evaluate(() => window.draftWrites), { refused: 1, committed: 1, control: 0 });
+    assert.equal(rolled.id, finished.id);
+    assert.equal(rolled.revision, finished.revision + 1);
+    assert.equal(rolled.league.round, 1);
+    assert.equal(archived.draft.year, year);
+    for (const field of ['league', 'games', 'results', 'postseason', 'champion', 'team', 'athleteId']) {
+      assert.deepEqual(archived[field], finished[field], 'The draft preserves the archived ' + field + '.');
+    }
+    const [managerPick] = managerPicks;
+    assert.equal(managerPick.playerId, chosen.id);
+    assert(chosen.text.startsWith(managerPick.name + ' ('), 'The signed player matches the selected scout entry.');
+    assert.equal(managerPick.team, finished.team);
+    assert.equal(managerPick.round, 1);
+    const staff = picks.filter(pick => pick.team === finished.team && pick.round === 2);
+    assert.deepEqual(staff.map(pick => pick.selectedBy), ['staff']);
+    assert(picks.filter(pick => pick.team !== finished.team).every(pick => pick.selectedBy === 'cpu'));
+    const earlierCpu = picks.filter(pick => pick.overall < managerPick.overall);
+    assert(new Set(earlierCpu.map(pick => pick.team)).size > 1);
+    const availableIds = new Set(prospects.map(prospect => prospect.id));
+    assert(earlierCpu.every(pick => pick.selectedBy === 'cpu' && !availableIds.has(pick.playerId)));
+    assert.deepEqual(picks.map(pick => pick.overall), Array.from({ length: 60 }, (_, index) => index + 1));
+    assert.equal(new Set(picks.map(pick => pick.playerId)).size, 60);
+    assert.equal(new Set(picks.map(pick => pick.team)).size, 30);
+    for (const { team, playerId, name, position, age } of picks) {
+      const signed = rolled.league.teams[team]?.players.find(player => player.id === playerId);
+      assert(signed, `Drafted ${name} appears on ${team}'s new roster.`);
+      assert.deepEqual([signed.name, signed.pos, signed.age, signed.rookieSeason], [name, position, age, year]);
+    }
+
+    assert.equal(await stale.getByLabel('Draft prospect').inputValue(), alternative.id);
+    await stale.getByRole('button', { name: 'Draft and start next season' }).evaluate(button => button.click());
+    await stale.getByRole('alert').filter({ hasText: 'changed in another tab' }).waitFor();
+    assert.deepEqual(await stale.evaluate(() => window.draftWrites), { refused: 0, committed: 0, control: 0 });
+    assert.equal(JSON.stringify(await readShared(stale)), rolledBytes, 'The stale alternative cannot replace the committed draft.');
+
+    async function viewDraftResults(page) {
+      await page.getByRole('button', { name: 'Season archive' }).click();
+      assert.equal(await page.getByLabel('Archived season').inputValue(), String(finished.league.season));
+      await page.getByText('Draft results', { exact: true }).click();
+      const receipt = page.getByRole('list', { name: 'Draft picks' });
+      await receipt.getByRole('listitem').filter({ hasText: managerPick.name }).getByText(/Your pick/).waitFor();
+      await receipt.getByText(earlierCpu[0].name, { exact: false }).waitFor();
+      assert.equal(await receipt.getByRole('listitem').count(), 60);
+      assert.equal(JSON.stringify(await readShared(page)), rolledBytes, 'Draft results are read-only in both roles.');
+      await checkWidth(page, width);
+      await page.getByRole('button', { name: 'Back to season' }).click();
+    }
+
+    await viewDraftResults(manager);
+    await observer.reload();
+    await viewDraftResults(observer);
+    assert.equal(await observer.evaluate(() => window.draftWrites.committed), 0);
+
+    await manager.getByRole('button', { name: 'Rotation' }).click();
+    await manager.getByLabel(/^Starter 2 /).selectOption(managerPick.playerId);
+    const rotation = await waitForWorld(manager, world => world.revision === rolled.revision + 1);
+    assert.equal(rotation.league.teams[finished.team].rotation[1], managerPick.playerId);
+    await observer.reload();
+    await observer.getByRole('button', { name: 'Play next round' }).click();
+    const started = await waitForWorld(observer, world => world.league.season === year && world.league.round === 2);
+    assert.equal(started.revision, rolled.revision + 2);
+    assert.equal(started.games.length, 2);
+    assert.equal(started.results.length, 30);
+    const rookieBox = started.games.find(game => game.minutes[managerPick.playerId] > 0);
+    assert(rookieBox, 'The drafted rookie plays in the next season using the saved rotation.');
+    assert([...rookieBox.box.home.men, ...rookieBox.box.away.men].some(player => player.id === managerPick.playerId));
+    assert.deepEqual(started.seasonArchive, rolled.seasonArchive);
+    assert.deepEqual(errors, []);
+    console.log(`${width}px: one committed manager pick at No. ${managerPick.overall}, 60 signed rookies, read-only draft results in both roles, exact old season retained, refused and stale offers rejected, and the selected rookie played in year two.`);
+  } finally {
+    await context.close();
+  }
 }
 
 async function checkAvailabilityDelay() {
@@ -157,6 +332,7 @@ try {
     await delay(200);
   }
   browser = await chromium.launch({ headless: true });
+  let draftFixture;
 
   for (const width of [320, 1366]) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
@@ -247,6 +423,7 @@ try {
     await page.getByRole('button', { name: 'Play postseason' }).click();
     const finished = await waitForWorld(page, world => world.phase === 'complete');
     assert(finished.champion);
+    if (width === 320) draftFixture = finished;
     const recap = await page.getByRole('region', { name: 'Season recap' }).innerText();
     assert.match(recap, /Champions/);
     await page.getByRole('link', { name: 'Front office' }).click();
@@ -373,6 +550,7 @@ try {
     await context.close();
   }
   await checkAvailabilityDelay();
+  await checkOptionalDraft(draftFixture);
 } finally {
   await browser?.close();
   server.kill();

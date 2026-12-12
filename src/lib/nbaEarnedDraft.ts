@@ -123,7 +123,14 @@ export const NBA_DRAFT_KNOBS: { readonly secondOnMin: boolean; readonly latePot:
   latePot: { from: 13, cap: 66 },
 };
 
-export interface NbaDraftHostCtx { me: string; season: number; scoutLevel: number; rng: () => number }
+export interface NbaDraftHostCtx {
+  me: string;
+  season: number;
+  scoutLevel: number;
+  rng: () => number;
+  playerId?: (prospect: NbaProspect) => string;
+  scaleRivals?: boolean;
+}
 
 /** The NBA's half of a night. Every club spends the marker of the slot's round; a man signs the engine's way
     (nbaProspectToPlayer, one draw a man, in slot order) and, for his club, the rookie scale and a line on
@@ -139,9 +146,9 @@ export function nbaDraftHost(ctx: NbaDraftHostCtx): { host: GmDraftHost<NbaLeagu
     },
     sign: (league, club, p, slot) => {
       const signing = nbaDraftSigning(league);
-      const man = nbaProspectToPlayer(p, ctx.rng, signing);
+      const man = nbaProspectToPlayer(p, ctx.rng, signing, ctx.playerId?.(p));
+      if (club === ctx.me || ctx.scaleRivals) nbaSignDraftee(man, slot.round);
       if (club === ctx.me) {
-        nbaSignDraftee(man, slot.round);
         signedMine.push({ id: man.id, round: slot.round });
       }
       if (NBA_DRAFT_KNOBS.secondOnMin && slot.round === 2) {

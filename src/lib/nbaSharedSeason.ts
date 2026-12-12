@@ -9,7 +9,10 @@ import {
 } from './nbaFrontOffice';
 import { nbaSetRotationSlot } from './nbaRotation';
 import { nbaBoxScore, nbaCloseSeasonStats, type NbaBox } from './nbaSeasonStats';
+import { chooseNbaSharedDraftProspect, type NbaSharedDraftReceipt } from './nbaSharedDraft';
 import { indexCompletedMatches } from './simulationMatchArchive';
+
+export { previewNbaSharedDraft } from './nbaSharedDraft';
 
 export const NBA_SHARED_ROUNDS = 41;
 export const NBA_SHARED_GAMES_PER_ROUND = 2;
@@ -58,6 +61,7 @@ export interface NbaSharedSeasonRecord {
 
 export interface NbaSharedSeasonArchive extends NbaSharedSeasonRecord {
   champion: string;
+  draft?: NbaSharedDraftReceipt;
 }
 
 export interface NbaSharedSeason extends NbaSharedSeasonRecord {
@@ -256,18 +260,22 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
   return next;
 }
 
-export function startNextNbaSharedSeason(world: NbaSharedSeason): NbaSharedSeason {
+export function startNextNbaSharedSeason(world: NbaSharedSeason, prospectId?: string): NbaSharedSeason {
   if (world.phase !== 'complete' || !world.champion) return world;
   const { league, games, results, postseason, champion, team, athleteId } = world;
-  const archived = structuredClone({ league, games, results, postseason, champion, team, athleteId });
+  const draft = prospectId === undefined ? null : chooseNbaSharedDraftProspect(world, prospectId);
+  if (prospectId !== undefined && !draft) return world;
+  const archived: NbaSharedSeasonArchive = structuredClone({ league, games, results, postseason, champion, team, athleteId });
+  if (draft) archived.draft = draft.receipt;
   const year = league.season + 1;
   const seed = hash32(world.seed, year);
-  const nextLeague = structuredClone(league);
+  const nextLeague = draft?.league ?? structuredClone(league);
   let reserve = 0;
   nbaOffseason(nextLeague, mulberry32(hash32(seed, 3)), undefined, {
     retainedPlayerId: athleteId,
     mintReserveId: () => `shared-${year}-reserve-${++reserve}`,
     bookSchedule: () => bookSharedSchedule(mulberry32(hash32(seed, 0))),
+    keepIncomingDraftees: draft !== null,
   });
   return {
     ...world,

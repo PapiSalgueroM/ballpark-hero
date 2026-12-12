@@ -1,3 +1,5 @@
+import { NBA_ROSTER_MAX, NBA_TIPOFF_MIN, nbaMinContract, type NbaLeague } from './nbaFrontOffice';
+import type { NbaSharedDraftReceipt } from './nbaSharedDraft';
 import { isNbaSharedSlate, NBA_SHARED_ROUNDS, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
 
 const DATABASE = 'dukb-nba-shared-season';
@@ -142,6 +144,39 @@ function validArchivedPostseason({ league, results, postseason, champion }: NbaS
   return index === games.length && final?.name === 'NBA Finals' && final.winner === champion;
 }
 
+function validDraftReceipt(archive: NbaSharedSeasonArchive): boolean {
+  const { draft, league, team } = archive;
+  if (draft === undefined) return true;
+  const clubs = Object.keys(league.teams);
+  if (!isRecord(draft) || draft.year !== league.season + 1 || !Array.isArray(draft.picks) || draft.picks.length !== clubs.length * 2) return false;
+  const ids = new Set<string>();
+  const slots = new Set<string>();
+  return draft.picks.every((pick, index) => {
+    const round = index < clubs.length ? 1 : 2;
+    if (!isRecord(pick) || pick.overall !== index + 1 || pick.round !== round || !clubs.includes(pick.team)
+      || typeof pick.playerId !== 'string' || !pick.playerId.startsWith(`shared-${draft.year}-prospect-`)
+      || typeof pick.name !== 'string' || !pick.name || !['G', 'F', 'C'].includes(pick.position)
+      || !Number.isInteger(pick.age) || pick.age < 19 || pick.age > 21
+      || pick.selectedBy !== (pick.team !== team ? 'cpu' : round === 1 ? 'manager' : 'staff')) return false;
+    const slot = `${pick.team}:${round}`;
+    if (ids.has(pick.playerId) || slots.has(slot)) return false;
+    ids.add(pick.playerId);
+    slots.add(slot);
+    return true;
+  });
+}
+
+function draftRostersMatch(league: NbaLeague, draft: NbaSharedDraftReceipt): boolean {
+  const clubs = Object.values(league.teams);
+  if (clubs.some(club => !Array.isArray(club.players) || club.players.length < NBA_TIPOFF_MIN || club.players.length > NBA_ROSTER_MAX)) return false;
+  const players = [...clubs.flatMap(club => club.players), ...league.freeAgents];
+  if (new Set(players.map(player => player.id)).size !== players.length) return false;
+  return draft.picks.every(pick => league.teams[pick.team]?.players.some(player =>
+    player.id === pick.playerId && player.name === pick.name && player.pos === pick.position && player.age === pick.age
+    && player.out === 0 && player.rookieSeason === league.season
+    && (pick.round === 1 ? player.years === 4 : player.years === 1 && player.salary === nbaMinContract(league.cap))));
+}
+
 function readWorld(value: unknown): NbaSharedSeason | null {
   if (value === undefined) return null;
   if (!isRecord(value) || value.version !== 1 || typeof value.id !== 'string' || !value.id
@@ -155,7 +190,8 @@ function readWorld(value: unknown): NbaSharedSeason | null {
   if (history !== undefined && (!Array.isArray(history) || !history.every((archived, index) =>
     isRecord(archived) && typeof archived.champion === 'string' && validSeasonRecord(archived, 'complete')
     && isRecord(archived.league) && archived.league.season === world.league.season - history.length + index
-    && validArchivedPostseason(archived as unknown as NbaSharedSeasonArchive)))) {
+    && validArchivedPostseason(archived as unknown as NbaSharedSeasonArchive)
+    && validDraftReceipt(archived as unknown as NbaSharedSeasonArchive)))) {
     throw new Error(UNREADABLE_SAVE);
   }
   return world;
@@ -172,8 +208,9 @@ function keepsArchive(current: NbaSharedSeason, next: NbaSharedSeason): boolean 
     || next.league.season !== current.league.season + 1 || next.champion !== null || next.postseason.length !== 0
     || next.team !== current.team || next.athleteId !== current.athleteId) return false;
   const { league, games, results, postseason, champion, team, athleteId } = current;
-  const archived = updated[history.length];
-  return JSON.stringify(archived) === JSON.stringify({ league, games, results, postseason, champion, team, athleteId });
+  const { draft, ...archived } = updated[history.length];
+  return JSON.stringify(archived) === JSON.stringify({ league, games, results, postseason, champion, team, athleteId })
+    && (!draft || draftRostersMatch(next.league, draft));
 }
 
 function openSeasonDatabase(): Promise<IDBDatabase> {

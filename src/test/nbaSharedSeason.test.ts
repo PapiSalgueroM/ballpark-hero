@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '@/lib/leagueCore';
-import { initNbaLeague, NBA_TIPOFF_MIN, nbaStrength, simRound } from '@/lib/nbaFrontOffice';
+import { initNbaLeague, NBA_TIPOFF_MIN, nbaMinContract, nbaStrength, simRound } from '@/lib/nbaFrontOffice';
 import { NBA_ROTATION_MINUTES } from '@/lib/nbaRotation';
 import { nbaFoStats, nbaLiveStats, NBA_STAT_COLS } from '@/lib/nbaSeasonStats';
 import {
@@ -9,6 +9,7 @@ import {
   NBA_SHARED_ROUNDS,
   nbaSharedCompletedMatches,
   nbaSharedStandings,
+  previewNbaSharedDraft,
   setNbaSharedRotation,
   startNextNbaSharedSeason,
   tradeNbaSharedPlayers,
@@ -23,6 +24,59 @@ function clubSide(game: NbaSharedSeason['games'][number], team: string) {
 }
 
 describe('NBA shared season', () => {
+  it('commits a manager choice and every CPU pick into legal year-two rosters', () => {
+    const opening = createNbaSharedSeason(options);
+    const completed = advanceNbaSharedSeason(advanceNbaSharedSeason(opening, NBA_SHARED_ROUNDS));
+    const saved = JSON.stringify(completed);
+    expect(previewNbaSharedDraft(opening)).toBeNull();
+    const preview = previewNbaSharedDraft(completed)!;
+    expect(preview).toMatchObject({ year: 2027, overall: 19 });
+    expect(preview.prospects).toHaveLength(46);
+    const chosen = preview.prospects[1];
+    expect(startNextNbaSharedSeason(completed, 'taken-player')).toBe(completed);
+    const next = startNextNbaSharedSeason(completed, chosen.id);
+    const archive = next.seasonArchive![0];
+    expect(archive.league).toEqual(completed.league);
+    expect(archive.results).toEqual(completed.results);
+    expect(archive.games).toEqual(completed.games);
+    expect(next).toEqual(startNextNbaSharedSeason(JSON.parse(saved), chosen.id));
+    expect(JSON.stringify(completed)).toBe(saved);
+    expect(next.league.schedule).toHaveLength(41);
+    expect(next.league.schedule?.every(slate => slate.length === 30)).toBe(true);
+    const { picks } = archive.draft!;
+    expect(archive.draft!.year).toBe(2027);
+    expect(picks).toHaveLength(60);
+    expect(new Set(picks.map(pick => pick.playerId)).size).toBe(60);
+    expect(startNextNbaSharedSeason(completed, picks[0].playerId)).toBe(completed);
+    expect(picks.filter(pick => pick.selectedBy === 'manager')).toEqual([
+      expect.objectContaining({ overall: 19, team: 'BOS', playerId: chosen.id, name: chosen.name }),
+    ]);
+    expect(picks.filter(pick => pick.selectedBy === 'staff')).toEqual([
+      expect.objectContaining({ overall: 48, team: 'BOS' }),
+    ]);
+    expect(picks.slice(0, 18).every(pick => pick.selectedBy === 'cpu')).toBe(true);
+    for (const pick of picks) {
+      const club = next.league.teams[pick.team];
+      expect(club.players.length).toBeGreaterThanOrEqual(14);
+      expect(club.players.length).toBeLessThanOrEqual(15);
+      const rookie = club.players.find(player => player.id === pick.playerId);
+      expect(rookie).toMatchObject({
+        name: pick.name, age: pick.age, pos: pick.position, years: pick.round === 1 ? 4 : 1, out: 0, rookieSeason: 2027,
+      });
+      if (pick.round === 2) expect(rookie?.salary).toBe(nbaMinContract(next.league.cap));
+    }
+    const managed = setNbaSharedRotation(next, 0, chosen.id);
+    const played = advanceNbaSharedSeason(managed);
+    expect(played.games.some(game => game.minutes[chosen.id] === NBA_ROTATION_MINUTES[0])).toBe(true);
+    expect(played.seasonArchive).toEqual(next.seasonArchive);
+
+    const incompleteRights = structuredClone(completed);
+    incompleteRights.league.teams.BOS.picks = [2];
+    expect(previewNbaSharedDraft(incompleteRights)).toBeNull();
+    expect(startNextNbaSharedSeason(incompleteRights, chosen.id)).toBe(incompleteRights);
+    expect(startNextNbaSharedSeason(incompleteRights).phase).toBe('regular');
+  });
+
   it('retains the complete edition and opens a deterministic, balanced next season with the same athlete', () => {
     const opening = createNbaSharedSeason(options);
     expect(startNextNbaSharedSeason(opening)).toBe(opening);

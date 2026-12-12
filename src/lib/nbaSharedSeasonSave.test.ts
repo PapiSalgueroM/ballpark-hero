@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, startNextNbaSharedSeason, type NbaSharedResult } from './nbaSharedSeason';
+import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, previewNbaSharedDraft, startNextNbaSharedSeason, type NbaSharedResult } from './nbaSharedSeason';
 import { commitNbaSharedSeason, loadNbaSharedSeason, NbaSharedSeasonConflict } from './nbaSharedSeasonSave';
 
 const options = { name: 'Riley Mercer', position: 'G', team: 'BOS', seed: 48219 } as const;
@@ -246,6 +246,81 @@ describe('NBA Shared Season saved results', () => {
     await expect(loadNbaSharedSeason()).resolves.toEqual(prototype);
     expect(storage.bytes()).toBe(saved);
     expect(storage.put).not.toHaveBeenCalled();
+  });
+
+  it('refuses a missing rookie, quota failure and stale revision without losing a completed draft source', async () => {
+    const complete = { ...advanceNbaSharedSeason(advanceNbaSharedSeason(createNbaSharedSeason(options), NBA_SHARED_ROUNDS)), revision: 12 };
+    const storage = storedWorld(complete);
+    const before = storage.bytes();
+    const choice = previewNbaSharedDraft(complete)!.prospects[1];
+    const draft = (world: typeof complete | null) => world && startNextNbaSharedSeason(world, choice.id);
+
+    await expect(commitNbaSharedSeason(complete, world => world && startNextNbaSharedSeason(world, 'gone'))).resolves.toEqual(complete);
+    const missing = await commitNbaSharedSeason(complete, world => {
+      const next = draft(world)!;
+      const pick = next.seasonArchive![0].draft!.picks[0];
+      const club = next.league.teams[pick.team];
+      club.players = club.players.filter(player => player.id !== pick.playerId);
+      club.players.push(next.league.freeAgents.pop()!);
+      return next;
+    }).then(() => '', (error: Error) => error.message);
+    expect(missing).toBe('The previous shared season must be archived before advancing.');
+    expect(storage.put).not.toHaveBeenCalled();
+    expect(storage.bytes()).toBe(before);
+
+    storage.put.mockImplementationOnce(() => { throw new DOMException('Disk full', 'QuotaExceededError'); });
+    await expect(commitNbaSharedSeason(complete, draft)).rejects.toThrow('Disk full');
+    expect(storage.bytes()).toBe(before);
+    const committed = (await commitNbaSharedSeason(complete, draft))!;
+    const saved = storage.bytes();
+    expect(committed).toMatchObject({ revision: 13, id: complete.id, league: { season: 2027, round: 1 } });
+    const archive = committed.seasonArchive![0];
+    expect(JSON.stringify(archive.results)).toBe(JSON.stringify(complete.results));
+    expect(JSON.stringify(archive.postseason)).toBe(JSON.stringify(complete.postseason));
+    expect(archive.draft?.picks.find(pick => pick.selectedBy === 'manager')?.playerId).toBe(choice.id);
+    await expect(commitNbaSharedSeason(complete, draft)).rejects.toBeInstanceOf(NbaSharedSeasonConflict);
+    expect(storage.bytes()).toBe(saved);
+    expect(storage.put).toHaveBeenCalledTimes(2);
+    await expect(loadNbaSharedSeason()).resolves.toEqual(committed);
+  });
+
+  it('lets Front office pick once and shares the saved read-only draft in Player career', async () => {
+    const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
+    const complete = advanceNbaSharedSeason(advanceNbaSharedSeason(createNbaSharedSeason(options), NBA_SHARED_ROUNDS));
+    const storage = storedWorld(complete);
+    const before = storage.bytes();
+    const choice = previewNbaSharedDraft(complete)!.prospects[1];
+    const athlete = render(createElement(MemoryRouter, null, createElement(Board, { role: 'career' })));
+    await screen.findByRole('button', { name: 'Start next season' });
+    expect(screen.queryByRole('button', { name: 'Draft a player' })).toBeNull();
+    athlete.unmount();
+
+    const manager = render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft a player' }));
+    const picker = screen.getByLabelText('Draft prospect');
+    fireEvent.change(picker, { target: { value: choice.id } });
+    expect(storage.bytes()).toBe(before);
+    expect(storage.put).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Draft and start next season' }));
+    await screen.findByText('2027 season');
+    const saved = storage.bytes();
+
+    function checkDraft() {
+      fireEvent.click(screen.getByRole('button', { name: 'Season archive' }));
+      fireEvent.click(screen.getByText('Draft results'));
+      const picks = within(screen.getByRole('list', { name: 'Draft picks' }));
+      expect(picks.getAllByRole('listitem')).toHaveLength(60);
+      expect(picks.getByText(`${choice.name} · ${choice.position} · Your pick`)).toBeVisible();
+      expect(storage.bytes()).toBe(saved);
+    }
+
+    checkDraft();
+    manager.unmount();
+    render(createElement(MemoryRouter, null, createElement(Board, { role: 'career' })));
+    await screen.findByText('2027 season');
+    checkDraft();
+    expect(screen.queryByLabelText('Draft prospect')).toBeNull();
+    expect(storage.put).toHaveBeenCalledTimes(1);
   });
 
   it('commits the rollover from Player career and lets both roles review every archived league round', async () => {

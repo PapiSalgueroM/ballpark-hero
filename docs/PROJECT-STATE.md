@@ -1,3 +1,7 @@
+### December 12, 2026. NBA Shared Season draft
+
+Front office can choose its first-round prospect before opening the next season. Rival clubs and staff complete the remaining selections. The save includes all 60 picks, 60 roster additions, the prior season and the next schedule in one revision. Both roles can reopen the receipt. On the built route, Boston's pick 19 played in the first round and all 1,319 prior results survived. [Draft verification](audits/NBA-SHARED-DRAFT-2026-12-12.md)
+
 ### December 12, 2026. Played match events and 2025 club group fixtures
 
 The played Soccer Career league stores the player's club's real simulated result as a versioned event under the same save lock. The Championship browser runs reconciled and reopened all 46 events on phone and desktop. The 2025 Club World Cup uses the published order and nominal sides for all 48 group matches in both soccer modes. The Club Manager Cups card reopened both the new order and a previously recorded order. [Match event verification](audits/SOCCER-PLAYED-MATCH-EVENTS-2026-12-12.md) · [Group schedule verification](audits/SOCCER-2025-CLUB-WORLD-CUP-FIXTURES-2026-12-11.md)
