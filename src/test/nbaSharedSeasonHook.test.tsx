@@ -4,6 +4,7 @@ import { useNbaSharedSeason } from '@/hooks/useNbaSharedSeason';
 import { advanceNbaSharedSeason, createNbaSharedSeason } from '@/lib/nbaSharedSeason';
 import { advanceNbaSharedSeasonWithEvents } from '@/lib/nbaSharedSeasonEvents';
 import { commitNbaSharedSeason, loadNbaSharedSeason, NbaSharedSeasonConflict } from '@/lib/nbaSharedSeasonSave';
+import { nbaSharedRoundWindows } from '@/lib/nbaSharedCalendar';
 
 vi.mock('@/lib/nbaSharedSeasonSave', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/nbaSharedSeasonSave')>(),
@@ -142,6 +143,46 @@ describe('NBA Shared Season notifications', () => {
     expect(result.current.world?.league.round).toBe(6);
     expect(result.current.world?.matchEvents?.[0].actor.kind).toBe('front-office');
     expect(result.current).toMatchObject({ pending: false, simulatingRegularSeason: false });
+  });
+
+  it('pauses a dated advance and resumes through the exact target with no extra round', async () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    const initial = openingSeason();
+    const targetDate = nbaSharedRoundWindows(initial)[11].end;
+    let stored = initial;
+    let release: (() => void) | undefined;
+    const checkpoints: number[] = [];
+    load.mockResolvedValue(initial);
+    save.mockImplementation(async (expected, change) => {
+      expect(expected).toBe(stored);
+      if (!checkpoints.length) await new Promise<void>(resolve => { release = resolve; });
+      stored = { ...change(stored)!, revision: stored.revision + 1 };
+      checkpoints.push(stored.league.round - 1);
+      return stored;
+    });
+    const { result } = renderHook(useNbaSharedSeason);
+    await waitFor(() => expect(result.current.pending).toBe(false));
+    await act(async () => { await expect(result.current.simulateRegularSeason('career', '2026-10-20')).resolves.toBe(false); });
+    expect(save).not.toHaveBeenCalled();
+
+    let first: Promise<boolean> | undefined;
+    act(() => { first = result.current.simulateRegularSeason('career', targetDate); });
+    expect(result.current.simulationTargetRound).toBe(12);
+    act(() => result.current.pauseRegularSeason());
+    await act(async () => { release?.(); await expect(first).resolves.toBe(true); });
+    expect(checkpoints).toEqual([5]);
+
+    await act(async () => { await expect(result.current.simulateRegularSeason('front-office', targetDate)).resolves.toBe(true); });
+    expect(checkpoints).toEqual([5, 10, 12]);
+    expect(stored.league.round).toBe(13);
+    expect(stored.calendar).toEqual(initial.calendar);
+    const ordinary = advanceNbaSharedSeason(initial, 12);
+    expect(stored.results).toEqual(ordinary.results);
+    expect(stored.games).toEqual(ordinary.games);
+    expect(stored.matchEvents?.map(event => event.subject.id)).toEqual(ordinary.games.map(game => game.id));
+    expect(stored.matchEvents?.every(event => !('date' in event.timestamp) && !('date' in event.payload))).toBe(true);
+    await act(async () => { await expect(result.current.simulateRegularSeason('front-office', targetDate)).resolves.toBe(false); });
+    expect(save).toHaveBeenCalledTimes(3);
   });
 
   it('stops at a conflicting batch and reopens the other tab’s confirmed turn', async () => {

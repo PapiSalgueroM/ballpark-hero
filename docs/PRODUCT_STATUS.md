@@ -11,6 +11,7 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 - [x] Refresh at 12:19:50 p.m. ET on December 12, 2026. The source table contained zero additional reports.
 - [x] Refresh at 12:52:22 p.m. ET on December 12, 2026. The source table contained zero additional reports. The rolling 14 days contained 44 of the 47 already reviewed.
 - [x] Refresh at 1:22:34 p.m. ET on December 12, 2026. The source table contained zero additional reports.
+- [x] Refresh at 1:42:50 p.m. ET on December 12, 2026. There was one new UFC Division Run report, bringing the number reviewed to 48 and the number in the rolling 14 days to 45.
 - [ ] Close the investigation and implementation work below. Changes to the reports' live status require verified release evidence.
 - [x] Fix the recovery overlap in Club Manager. Both setup actions and Quick Sim passed direct pointer checks at 320 and 390 pixels, with both backups and the parked career intact. The NFL My Career modal footer passed its neighboring check. [Club Manager evidence](audits/CLUB-MANAGER-RECOVERY-DOCKS-2026-12-12.md)
 - [x] Fix the concurrent restore losses in classic NBA Front Office, College Football Dynasty and College Basketball Dynasty. The browser kept exactly one byte-for-byte copy of each accepted result. Duke could also advance while Alabama's separate save lock was held. [Classic career recovery evidence](audits/CLASSIC-CAREER-RECOVERY-2026-12-12.md)
@@ -22,6 +23,7 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 
 | Area | Report references | Issue and current disposition |
 | --- | --- | --- |
+| UFC Division Run | `f9ef5176` | Fighter search appeared empty. On the reported build, Welterweight had 18 eligible fighters but offered no list before typing and showed a generic empty message for an out-of-division name. The candidate adds a browseable saved roster. The report omits the original division and query. [Search evidence](audits/UFC-DIVISION-SEARCH-2026-12-12.md) |
 | Soccer Career | `77d30811` | China-generated prices. Admin records link the published fix to #1119. |
 | Soccer Bingo | `ff4f8dc4`, `1b94cbaf` | Trafford at Manchester City and Enzo Fernández red-card clue. Admin records link the published fixes to #1164. |
 | Club Manager | `3cf15ba2` | Champions League format. Admin record links the published fix to #1124. |
@@ -95,6 +97,7 @@ The save audit reproduced lost turns and conflicting imports in Soccer Career an
 - [x] Verify a player-directed NBA rehab session from a naturally injured save. It uses the shared preparation budget, affects the next game and survives role switches and rollover. The quota and no-rehab controls verified the saved effect. [Rehab evidence](audits/NBA-SHARED-REHAB-2026-12-12.md)
 - [x] Verify linked NBA trade receipts in both roles. The browser kept two accepted roster swaps and all 1,319 results through rollover. A refused save leaves the roster unchanged. [Trade verification](audits/NBA-SHARED-TRADES-2026-12-12.md)
 - [x] Verify NBA regular-season batch advancement, pause and resume. A native blocked writer let the browser pause before the first batch finished. Exactly five played rounds were kept. The resumed season matched all 1,230 scores, and the ignored-pause control advanced too far. [Batch evidence](audits/NBA-REGULAR-SEASON-CHECKPOINTS-2026-12-12.md)
+- [x] Verify the linked NBA modeled regular-season calendar and Sim to date. The browser at 390 and 1280 pixels paused after round 5 and stopped after the selected round 12. Both roles reopened at round 13. All 1,319 results and the completed calendar stayed in the archive. [Calendar evidence](audits/NBA-SHARED-CALENDAR-2026-12-12.md)
 - [ ] Extend the verified event and clock contracts beyond settled club matches and add the remaining command, profile and adapter coverage.
 - [x] Verify the Soccer Career two-tab save and restore using a real turn, the original selected slot and exact displaced save bytes. [Save and restore evidence](audits/SOCCER-CAREER-SAVE-CONCURRENCY-2026-12-11.md)
 - [x] Verify NRL Team Manager's manual, season and boot restore protections and its separate World Cup save. Two real browser tabs retained the exact winning club save. [NRL save verification](audits/NRL-SAVE-CONCURRENCY-2026-12-11.md)
@@ -129,7 +132,7 @@ The save audit reproduced lost turns and conflicting imports in Soccer Career an
 | Requirement | Verified scope | Remaining proof |
 | --- | --- | --- |
 | Multiple worlds and slots | Soccer Career, Club Manager and scoped classic saves passed independent key and exact recovery checks. | A user-facing world and slot model across the remaining sports, including linked seasons. |
-| Own clock, rules, entities and history | Soccer uses dated competition editions. The linked NBA store owns its season, athlete, teams, revision and archives. | A shared dated clock and command vocabulary for each supported sport, with configured time and all seasonal phases. |
+| Own clock, rules, entities and history | Soccer uses dated competition editions. The linked NBA store owns its season, athlete, teams, revision and archives. New linked editions pin regular-season windows and acknowledge date-based advance at a saved round boundary. | A shared dated clock and command vocabulary for each supported sport, with configured time and all seasonal phases. |
 | Versioned and reliable saves | Keeper validated 22 writer formats and 967 interruption points. NBA loaded and archived complete linked editions with exact result checks. | Complete migration matrix across all versions and server-side world recovery where supported. |
 | Duplicate-safe advancement | Two-tab recovery, held commands and exact retry were exercised in the reference careers and linked NBA. | Cover all commands and job types, including linked offseason, life and league operations. |
 | Auditable domain events | Regular Soccer and NBA match receipts reconcile to settled scores. Played Championship promotion fixtures have dated results. | Stats, transactions, injuries and life history across the remaining scopes. |

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import { nbaSharedMinimumAgents, signNbaSharedMinimum } from './nbaSharedSigning
 import { advanceNbaSharedSeasonWithEvents } from './nbaSharedSeasonEvents';
 import { nbaSharedAthleteProfile } from './simulationAthleteProfile';
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
+import { nbaSharedRoundWindows } from './nbaSharedCalendar';
 
 const options = { name: 'Riley Mercer', position: 'G', team: 'BOS', seed: 48219 } as const;
 const unreadable = 'This shared season could not be read. Its saved data is still on this device.';
@@ -716,7 +717,7 @@ describe('NBA Shared Season saved results', () => {
   });
 
   it('loads opening, regular-season and playoff version 1 saves without rewriting them', async () => {
-    const opening = createNbaSharedSeason(options);
+    const { calendar: _calendar, ...opening } = createNbaSharedSeason(options);
     const storage = storedWorld(opening);
     await expect(loadNbaSharedSeason()).resolves.toEqual(opening);
     expect(storage.put).not.toHaveBeenCalled();
@@ -735,6 +736,90 @@ describe('NBA Shared Season saved results', () => {
     await expect(loadNbaSharedSeason()).resolves.toEqual(complete);
     expect(storage.bytes()).toBe(completeBytes);
     expect(storage.put).toHaveBeenCalledTimes(2);
+  });
+
+  it('previews a dated advance in Front office and reopens its saved cursor in Player career', async () => {
+    const opening = createNbaSharedSeason(options);
+    const storage = storedWorld(opening);
+    const windows = nbaSharedRoundWindows(opening);
+    const target = windows[6];
+    const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
+    const office = render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
+    const openingCursor = await office.findByText(/^Simulated round dates/, { selector: '[data-shared-calendar-cursor]' });
+    expect(openingCursor).toHaveTextContent('2026-10-20 to 2026-10-24');
+    fireEvent.click(office.getByRole('button', { name: 'Schedule and results' }));
+    const panel = office.getByRole('region', { name: 'Calendar advance' });
+    const upcoming = office.getByRole('list', { name: 'Remaining fixtures' });
+    expect(within(upcoming).getAllByText(windows[0].end)).toHaveLength(2);
+    fireEvent.change(within(panel).getByRole('combobox'), { target: { value: target.end } });
+    expect(panel).toHaveTextContent(`Play rounds 1 to 7 through ${target.end}. This covers 14 games for Boston Celtics.`);
+    expect(storage.put).not.toHaveBeenCalled();
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Sim to date' }));
+    await waitFor(() => {
+      expect(office.container.querySelector('[data-shared-calendar-preview]'))
+        .toHaveTextContent(`Play round 8 through ${windows[7].end}`);
+    });
+    expect(storage.put).toHaveBeenCalledTimes(2);
+    const committed = await loadNbaSharedSeason();
+    expect(committed).toMatchObject({ revision: 2, league: { round: 8 }, calendar: opening.calendar });
+    expect(committed?.results).toEqual(advanceNbaSharedSeason(opening, 7).results);
+    const bytes = storage.bytes();
+    office.unmount();
+
+    const career = render(createElement(MemoryRouter, null, createElement(Board, { role: 'career' })));
+    const savedCursor = await career.findByText(/^Simulated round dates/, { selector: '[data-shared-calendar-cursor]' });
+    expect(savedCursor).toHaveTextContent(`${windows[7].start} to ${windows[7].end}`);
+    expect(storage.bytes()).toBe(bytes);
+    expect(storage.put).toHaveBeenCalledTimes(2);
+  });
+
+  it('requires the pinned opening calendar when committing a new shared world', async () => {
+    const opening = createNbaSharedSeason(options);
+    const storage = storedWorld(undefined);
+    const error = 'The shared season calendar must stay pinned to its edition.';
+    await expect(commitNbaSharedSeason(null, () => ({ ...opening, calendar: undefined }))).rejects.toThrow(error);
+    await expect(commitNbaSharedSeason(null, () => ({
+      ...opening, calendar: { ...opening.calendar!, regularStart: '2026-10-19' },
+    }))).rejects.toThrow(error);
+    expect(storage.put).not.toHaveBeenCalled();
+    await expect(loadNbaSharedSeason()).resolves.toBeNull();
+
+    await expect(commitNbaSharedSeason(null, () => opening)).resolves.toEqual(opening);
+    expect(storage.put).toHaveBeenCalledTimes(1);
+    expect(storage.bytes()).toBe(JSON.stringify(opening));
+  });
+
+  it('leaves a legacy calendar absent until rollover and retains the exact pinned edition thereafter', async () => {
+    const { calendar: _calendar, ...legacy } = createNbaSharedSeason(options);
+    const complete = advanceNbaSharedSeason(advanceNbaSharedSeason(legacy, NBA_SHARED_ROUNDS));
+    const storage = storedWorld(complete);
+    const before = storage.bytes();
+    await expect(loadNbaSharedSeason()).resolves.toEqual(complete);
+    expect(storage.bytes()).toBe(before);
+    const next = (await commitNbaSharedSeason(complete, world => world && startNextNbaSharedSeason(world)))!;
+    expect(next.calendar).toEqual({ version: 1, regularStart: '2027-10-20', regularEnd: '2028-04-11' });
+    expect(next.seasonArchive?.[0].calendar).toBeUndefined();
+    expect(next.seasonArchive?.[0].results).toEqual(complete.results);
+    const bytes = storage.bytes();
+    await expect(commitNbaSharedSeason(next, world => world && ({ ...world, calendar: undefined })))
+      .rejects.toThrow('The shared season calendar must stay pinned to its edition.');
+    await expect(commitNbaSharedSeason(next, world => world && ({
+      ...world, calendar: { ...next.calendar!, regularEnd: '2028-04-12' },
+    }))).rejects.toThrow('The shared season calendar must stay pinned to its edition.');
+    expect(storage.bytes()).toBe(bytes);
+    expect(storage.put).toHaveBeenCalledTimes(1);
+
+    const finished = advanceNbaSharedSeason(advanceNbaSharedSeason(next, NBA_SHARED_ROUNDS));
+    const nextYear = startNextNbaSharedSeason(finished);
+    expect(nextYear.seasonArchive?.[1].calendar).toEqual(next.calendar);
+    const damaged = { ...nextYear, seasonArchive: [
+      nextYear.seasonArchive![0], { ...nextYear.seasonArchive![1], calendar: { ...next.calendar!, regularEnd: '2028-04-31' } },
+    ] };
+    const damagedStorage = storedWorld(damaged);
+    await expect(loadNbaSharedSeason()).rejects.toThrow(unreadable);
+    expect(damagedStorage.bytes()).toBe(JSON.stringify(damaged));
+    expect(damagedStorage.put).not.toHaveBeenCalled();
   });
 
   it('commits one exact complete archive with the next edition and rejects lost or stale history', async () => {

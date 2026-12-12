@@ -25,6 +25,8 @@ On browsers with Web Locks, each Soccer Career slot runs its generation and raw-
 
 Club Manager serializes writes by physical key because its logical slots take turns at that key. A staged restore can carry the selected logical slot and refuse the write if it has moved. Its live match minute can survive closing a tab in a separate receipt keyed by slot, generation and saved content. NRL uses one lock per club slot and a separate lock for the standalone World Cup. Rebuild, Wonderkid Factory and Hall of Champions acquire the same lock as their staged recovery. [Recovery details](audits/CAREER-RECOVERY-CONCURRENCY-2026-12-11.md) · [NRL proof](audits/NRL-SAVE-CONCURRENCY-2026-12-11.md)
 
+New NBA Shared Season editions also save a versioned `calendar` with their modeled regular-season start and end days. The store verifies the first write for a new edition and pins the exact metadata until rollover archives it with the results. A prior edition with no calendar retains its original format and advance controls. [Calendar contract](audits/NBA-SHARED-CALENDAR-2026-12-12.md)
+
 ## Migration and backup approach
 
 1. Capture a representative old save for each affected mode and preserve a byte copy. Fixtures use synthetic test saves or approved scrubbed payloads.

@@ -101,7 +101,7 @@ describe('NBA shared season', () => {
     expect(JSON.stringify(season)).toBe(completedBytes);
     expect(old).toEqual({
       team: season.team, athleteId: season.athleteId, champion: season.champion, league: season.league,
-      results: season.results, games: season.games, postseason: season.postseason,
+      results: season.results, games: season.games, postseason: season.postseason, calendar: season.calendar,
     });
     expect(nbaSharedCompletedMatches({ ...old, id: first.id })).toEqual(nbaSharedCompletedMatches(season));
     expect(nbaSharedStandings(old)).toEqual(nbaSharedStandings(season));

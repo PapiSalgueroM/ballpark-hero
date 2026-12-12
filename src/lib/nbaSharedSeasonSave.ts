@@ -4,6 +4,7 @@ import type { NbaSharedDraftReceipt } from './nbaSharedDraft';
 import { isNbaSharedSlate, tradeNbaSharedPlayers, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
 import { validNbaSharedMatchEvents } from './nbaSharedSeasonEvents';
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
+import { createNbaSharedCalendar, validNbaSharedCalendar } from './nbaSharedCalendar';
 
 const DATABASE = 'dukb-nba-shared-season';
 const STORE = 'worlds';
@@ -150,7 +151,8 @@ function validSeasonRecord(value: Record<string, unknown>, phase: unknown): bool
     || !value.league.schedule.every(isNbaSharedSlate) || !Array.isArray(value.league.freeAgents)
     || !Array.isArray(value.games) || !Array.isArray(value.results) || !Array.isArray(value.postseason)
     || !validRehabSessions(value.rehabSessions, value.athleteId, Number(value.league.round))
-    || !validTradeReceipts(value.trades, value.league.teams, value.team, value.athleteId, Number(value.league.round))) return false;
+    || !validTradeReceipts(value.trades, value.league.teams, value.team, value.athleteId, Number(value.league.round))
+    || !validNbaSharedCalendar(value.calendar, Number(value.league.season), value.league.schedule.length)) return false;
   const signing = value.openingSigning;
   if (signing !== undefined && (!isRecord(signing) || signing.season !== value.league.season || signing.team !== value.team
     || typeof signing.playerId !== 'string' || !signing.playerId || signing.playerId === value.athleteId
@@ -276,11 +278,11 @@ function keepsArchive(current: NbaSharedSeason, next: NbaSharedSeason): boolean 
   if (current.phase !== 'complete' || next.phase !== 'regular' || next.league.round !== 1
     || next.league.season !== current.league.season + 1 || next.champion !== null || next.postseason.length !== 0
     || next.team !== current.team || next.athleteId !== current.athleteId) return false;
-  const { league, games, results, postseason, champion, team, athleteId, openingSigning, matchEvents, rehabSessions, trades } = current;
+  const { league, games, results, postseason, champion, team, athleteId, openingSigning, matchEvents, rehabSessions, trades, calendar } = current;
   const { draft, ...archived } = updated[history.length];
   return JSON.stringify(archived) === JSON.stringify({ league, games, results, postseason, champion, team, athleteId,
     ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}),
-    ...(rehabSessions ? { rehabSessions } : {}), ...(trades ? { trades } : {}) })
+    ...(rehabSessions ? { rehabSessions } : {}), ...(trades ? { trades } : {}), ...(calendar ? { calendar } : {}) })
     && (!draft || draftRostersMatch(next.league, draft));
 }
 
@@ -378,6 +380,11 @@ export function commitNbaSharedSeason(expected: Revision | null, change: NbaShar
     const next = { ...updated, revision: (current?.revision ?? -1) + 1 };
     readWorld(next);
     if (current && !keepsArchive(current, next)) throw new Error('The previous shared season must be archived before advancing.');
+    const expectedCalendar = current && next.league.season === current.league.season
+      ? current.calendar : createNbaSharedCalendar(next.league.season);
+    if (JSON.stringify(next.calendar) !== JSON.stringify(expectedCalendar)) {
+      throw new Error('The shared season calendar must stay pinned to its edition.');
+    }
     if (current ? !keepsMatchEvents(current, next) : next.matchEvents !== undefined) {
       throw new Error('Match events must keep the saved history and match the newly settled fixtures.');
     }

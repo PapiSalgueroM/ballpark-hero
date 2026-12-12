@@ -12,6 +12,7 @@ import {
   type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonRecord, type NbaSharedTradeDecline, type NbaSharedTradeReceipt,
 } from '@/lib/nbaSharedSeason';
 import { advanceNbaSharedSeasonWithEvents, type NbaSharedTurnAction } from '@/lib/nbaSharedSeasonEvents';
+import { nbaSharedRoundWindows, type NbaSharedRoundWindow } from '@/lib/nbaSharedCalendar';
 import { nbaSharedMinimumAgents, signNbaSharedMinimum, type NbaSharedSigningReceipt } from '@/lib/nbaSharedSigning';
 import { availableNbaSharedRehab, rehabNbaSharedAthlete, type NbaSharedRehabReceipt } from '@/lib/nbaSharedRehab';
 import { nbaSharedAthleteProfile } from '@/lib/simulationAthleteProfile';
@@ -180,20 +181,79 @@ function SeasonRecap({ world }: { world: NbaSharedSeasonRecord }) {
   );
 }
 
-function Schedule({ world, completed }: { world: NbaSharedSeasonRecord; completed: ReadonlyMap<string, MatchCompletedV1> }) {
+interface CalendarControls {
+  pending: boolean;
+  targetRound: number | null;
+  advance: (date: string) => void;
+  pause: () => void;
+}
+
+function RoundDates({ window }: { window: NbaSharedRoundWindow }) {
+  return <><time dateTime={window.start}>{window.start}</time> to <time dateTime={window.end}>{window.end}</time></>;
+}
+
+function CalendarAdvance({ windows, world, controls }: {
+  windows: NbaSharedRoundWindow[];
+  world: NbaSharedSeasonRecord;
+  controls: CalendarControls;
+}) {
+  const [selectedEnd, setSelectedEnd] = useState('');
+  const first = world.league.round;
+  const remaining = windows.slice(first - 1);
+  const target = controls.targetRound === null ? remaining.find(window => window.end === selectedEnd) ?? remaining[0]
+    : windows[controls.targetRound - 1];
+  if (!target || target.round < first) return null;
+
+  const games = world.league.schedule?.slice(first - 1, target.round).reduce((count, fixtures) =>
+    count + fixtures.filter(fixture => fixture.split('-').includes(world.team)).length, 0) ?? 0;
+  const roundLabel = target.round === first ? `round ${first}` : `rounds ${first} to ${target.round}`;
+  return (
+    <section aria-label="Calendar advance" className="space-y-2 rounded-lg border border-border p-3">
+      <label className="block text-sm font-semibold">
+        Simulated date to play through
+        <select className={`mt-1 ${fieldClass}`} value={target.end} disabled={controls.pending}
+          onChange={event => setSelectedEnd(event.target.value)}>
+          {remaining.map(({ round, end }) => <option key={round} value={end}>{end} · Round {round}</option>)}
+        </select>
+      </label>
+      <p className="text-sm text-muted-foreground" data-shared-calendar-preview>
+        Play {roundLabel} through <time dateTime={target.end}>{target.end}</time>. This covers {games} games for {teamName(world.team)}.
+      </p>
+      {controls.targetRound !== null ? (
+        <>
+          <p role="status" className="text-sm">Saved through round {first - 1}.</p>
+          <button type="button" className={buttonClass} onClick={controls.pause}>Pause after this batch</button>
+        </>
+      ) : (
+        <button type="button" className={primaryButtonClass} disabled={controls.pending} onClick={() => controls.advance(target.end)}>
+          Sim to date
+        </button>
+      )}
+    </section>
+  );
+}
+
+function Schedule({ world, completed, controls }: {
+  world: NbaSharedSeasonRecord;
+  completed: ReadonlyMap<string, MatchCompletedV1>;
+  controls?: CalendarControls;
+}) {
   const [selectedId, setSelectedId] = useState('');
   const latest = world.games[world.games.length - 1];
   const selected = world.games.find(game => game.id === selectedId) ?? latest;
+  const windows = nbaSharedRoundWindows(world);
+  const selectedWindow = selected?.stage === 'regular' ? windows[selected.round - 1] : undefined;
   const upcoming = (world.league.schedule ?? []).flatMap((fixtures, index) => (
-    index < world.league.round - 1 ? [] : fixtures.flatMap(fixture => {
+    index < world.league.round - 1 ? [] : fixtures.flatMap((fixture, slot) => {
       const [home, away] = fixture.split('-');
       if (home !== world.team && away !== world.team) return [];
-      return [{ fixture, round: index + 1, opponent: home === world.team ? away : home, home: home === world.team }];
+      return [{ slot, round: index + 1, opponent: home === world.team ? away : home, home: home === world.team }];
     })
   ));
 
   return (
     <div className="space-y-3">
+      {controls && <CalendarAdvance windows={windows} world={world} controls={controls} />}
       {selected && (
         <label className="block text-sm font-semibold">
           Completed games
@@ -207,6 +267,7 @@ function Schedule({ world, completed }: { world: NbaSharedSeasonRecord; complete
       {selected && (
         <div className="rounded-lg border border-border bg-background px-3 pt-3">
           <p className="font-bold tabular-nums">{score(completed.get(selected.id)!)}</p>
+          {selectedWindow && <p className="text-xs text-muted-foreground">Simulated round dates <RoundDates window={selectedWindow} /></p>}
           <GameDelay game={selected} />
           <BoxScore game={selected} athleteId={world.athleteId} />
         </div>
@@ -214,11 +275,14 @@ function Schedule({ world, completed }: { world: NbaSharedSeasonRecord; complete
       {upcoming.length > 0 && (
         <section aria-label="Upcoming games">
           <h3 className="mb-1 text-sm font-semibold">Upcoming games</h3>
+          {windows.length > 0 && <p className="mb-2 text-xs text-muted-foreground">Dates show simulated round windows.</p>}
           <ul tabIndex={0} aria-label="Remaining fixtures" className="max-h-52 overflow-y-auto rounded-lg border border-border divide-y divide-border">
-            {upcoming.map(({ fixture, round, opponent, home }) => (
-              <li key={`${round}-${fixture}`} className="flex flex-wrap justify-between gap-x-3 px-3 py-2 text-sm">
+            {upcoming.map(({ slot, round, opponent, home }) => (
+              <li key={`${round}-${slot}`} className="flex flex-wrap justify-between gap-x-3 px-3 py-2 text-sm">
                 <span>{home ? 'vs' : 'at'} {teamName(opponent)}</span>
-                <span className="text-xs text-muted-foreground">Round {round}</span>
+                <span className="text-xs text-muted-foreground">
+                  Round {round}{windows[round - 1] && <> · <RoundDates window={windows[round - 1]} /></>}
+                </span>
               </li>
             ))}
           </ul>
@@ -524,7 +588,7 @@ function Trades({ world, pending, error, onOffer }: {
 }
 
 export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
-  const { world, error, pending, commit, simulateRegularSeason, pauseRegularSeason, simulatingRegularSeason } = useNbaSharedSeason();
+  const { world, error, pending, commit, simulateRegularSeason, pauseRegularSeason, simulationTargetRound, simulatingRegularSeason } = useNbaSharedSeason();
   const [name, setName] = useState('');
   const [position, setPosition] = useState<NbaPos>('G');
   const [selectedTeam, setSelectedTeam] = useState('BOS');
@@ -556,6 +620,7 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
   const athlete = team?.players.find(player => player.id === world?.athleteId);
   const profile = world && athlete && nbaSharedAthleteProfile(world.id, athlete);
   const completed = useMemo(() => world && nbaSharedCompletedMatches(world), [world]);
+  const currentWindow = world?.phase === 'regular' ? nbaSharedRoundWindows(world)[world.league.round - 1] : undefined;
   const draftPreview = useMemo(() => world && !career && panel === 'draft' ? previewNbaSharedDraft(world) : null, [world, career, panel]);
   const latest = world?.games[world.games.length - 1];
   const latestResult = latest && completed?.get(latest.id);
@@ -664,7 +729,12 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
             <h2 ref={panelHeading} tabIndex={-1} className="font-display text-lg font-bold outline-none">{activePanel.label}</h2>
             <button type="button" className={buttonClass} onClick={() => setPanel('home')}>Back to season</button>
           </div>
-          {activePanel.id === 'schedule' && completed && <Schedule world={world} completed={completed} />}
+          {activePanel.id === 'schedule' && completed && (
+            <Schedule world={world} completed={completed} controls={{
+              pending, targetRound: simulationTargetRound, pause: pauseRegularSeason,
+              advance: date => { void simulateRegularSeason(role, date); },
+            }} />
+          )}
           {activePanel.id === 'standings' && <Standings world={world} />}
           {activePanel.id === 'archive' && <SeasonArchive world={world} />}
           {activePanel.id === 'draft' && <DraftRoom preview={draftPreview} pending={pending} select={async id => {
@@ -700,10 +770,13 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
             {world.openingSigning && <SigningReceipt signing={world.openingSigning} />}
             <TradeHistory receipts={world.trades} />
             <p ref={phaseLabel} tabIndex={-1} className="mt-1 text-sm" data-shared-season-phase role={simulatingRegularSeason ? 'status' : undefined}>
-              {simulatingRegularSeason ? `Saved ${world.league.round - 1} of ${NBA_SHARED_ROUNDS} rounds`
+              {simulatingRegularSeason ? `Saved ${world.league.round - 1} of ${simulationTargetRound} rounds`
                 : world.phase === 'regular' ? `Round ${world.league.round} of ${NBA_SHARED_ROUNDS}${nextOpponent ? ` · Next ${nextOpponent}` : ''}`
                   : world.phase === 'postseason' ? 'Regular season finished · Postseason ready' : 'Season complete'}
             </p>
+            {currentWindow && <p className="mt-1 text-xs text-muted-foreground" data-shared-calendar-cursor>
+              Simulated round dates <RoundDates window={currentWindow} />
+            </p>}
             {opponentProfile && !simulatingRegularSeason && <p className="mt-1 text-xs text-muted-foreground" data-simulation-opponent-record>
               Opponent record · {formatSimulationTeamRecord(opponentProfile.record)}
             </p>}

@@ -16,6 +16,8 @@ The [product checklist](PRODUCT_STATUS.md) distinguishes current rules, proposal
 
 The [NBA Shared Season audit](audits/nba-shared-season-2026-12-04.md) records the linked fictional 82-game season. Coach choices and athlete development affect one rotation and game ledger. The compact athlete careers instead model one player's season around a team outcome. Their champion display uses a reproducible eligible-club draw when the player's career result does not already determine the winner. That draw is a modeled winner, and the compact careers do not record a full offscreen bracket.
 
+The regular-season calendar assigns each saved slate a simulated date window. Sim to date previews rounds and games for the user's club, uses the ordinary transactional batches and stops after the selected slate. Individual games and postseason rounds have no modeled dates in this slice. [Calendar evidence](audits/NBA-SHARED-CALENDAR-2026-12-12.md)
+
 Before the NBA Shared Season computes a fixture's odds, both clubs have eight eligible players in regular-season play or nine in the postseason. If necessary, the fixture receives the shortest shared recovery window that clears the minimum. Its original position and fixture ID keep the score, minutes and delay together. [Availability evidence](audits/NBA-SHARED-AVAILABILITY-2026-12-11.md)
 
 Front office can make one first-round pick before the next season. The league and staff handle the other selections. The linked opening market accepts one current minimum ask when the club has one space and the first game has yet to play. The offer lasts one modeled season. [Draft rules](audits/NBA-SHARED-DRAFT-2026-12-12.md) · [Opening signing rules](audits/NBA-SHARED-MINIMUM-SIGNING-2026-12-12.md)

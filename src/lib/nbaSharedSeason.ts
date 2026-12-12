@@ -13,6 +13,7 @@ import { chooseNbaSharedDraftProspect, type NbaSharedDraftReceipt } from './nbaS
 import type { NbaSharedSigningReceipt } from './nbaSharedSigning';
 import type { NbaSharedRehabReceipt } from './nbaSharedRehab';
 import { indexCompletedMatches, type MatchCompletedEventV1 } from './simulationMatchArchive';
+import { createNbaSharedCalendar, type NbaSharedCalendarV1 } from './nbaSharedCalendar';
 
 export { previewNbaSharedDraft } from './nbaSharedDraft';
 
@@ -72,6 +73,8 @@ export interface NbaSharedSeasonRecord {
   openingSigning?: NbaSharedSigningReceipt;
   rehabSessions?: NbaSharedRehabReceipt[];
   trades?: NbaSharedTradeReceipt[];
+  /** Versions before the dated regular season omit this field. */
+  calendar?: NbaSharedCalendarV1;
   /** Only fixtures settled by a new accepted linked command. Older scores remain as saved. */
   matchEvents?: MatchCompletedEventV1[];
 }
@@ -154,7 +157,7 @@ export function createNbaSharedSeason({ name, position, team, seed }: CreateNbaS
   nbaCalibrateLeagueTax(league);
   return {
     version: 1, id, revision: 0, seed: normalizedSeed, team, athleteId, league,
-    games: [], results: [], phase: 'regular', champion: null, postseason: [],
+    games: [], results: [], phase: 'regular', champion: null, postseason: [], calendar: createNbaSharedCalendar(season),
     trainedRound: null, trainingSessions: 0,
   };
 }
@@ -279,13 +282,13 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
 
 export function startNextNbaSharedSeason(world: NbaSharedSeason, prospectId?: string): NbaSharedSeason {
   if (world.phase !== 'complete' || !world.champion) return world;
-  const { openingSigning, matchEvents, rehabSessions, trades, ...continuing } = world;
+  const { openingSigning, matchEvents, rehabSessions, trades, calendar, ...continuing } = world;
   const { league, games, results, postseason, champion, team, athleteId } = continuing;
   const draft = prospectId === undefined ? null : chooseNbaSharedDraftProspect(world, prospectId);
   if (prospectId !== undefined && !draft) return world;
   const archived: NbaSharedSeasonArchive = structuredClone({ league, games, results, postseason, champion, team, athleteId,
     ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}),
-    ...(rehabSessions ? { rehabSessions } : {}), ...(trades ? { trades } : {}) });
+    ...(rehabSessions ? { rehabSessions } : {}), ...(trades ? { trades } : {}), ...(calendar ? { calendar } : {}) });
   if (draft) archived.draft = draft.receipt;
   const year = league.season + 1;
   const seed = hash32(world.seed, year);
@@ -299,7 +302,7 @@ export function startNextNbaSharedSeason(world: NbaSharedSeason, prospectId?: st
   });
   return {
     ...continuing,
-    league: nextLeague, seed,
+    league: nextLeague, seed, calendar: createNbaSharedCalendar(year),
     seasonArchive: [...(world.seasonArchive ?? []), archived],
     phase: 'regular', champion: null, games: [], results: [], postseason: [],
     trainedRound: null, trainingSessions: 0,

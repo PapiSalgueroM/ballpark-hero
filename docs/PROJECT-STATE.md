@@ -1,3 +1,7 @@
+### December 12, 2026. Linked NBA regular-season calendar
+
+New linked NBA editions pin the regular-season start and end dates and group the 82 games into 41 modeled round windows. Both roles can preview and play through a chosen date. The built browser paused after five rounds, resumed to the requested round 12 and reopened at round 13 on phone and desktop. The previous edition reopened with all 1,319 scores. Application types, the build and all 15 site-output checks passed. [Linked calendar evidence](audits/NBA-SHARED-CALENDAR-2026-12-12.md)
+
 ### December 12, 2026. Stadium Tycoon purchase and restore
 
 The Ticket Office purchase now saves under the same lock as recovery. At 390 pixels, Northquay kept the exact level-one purchase before an older club became active. When Keeper went first, the late purchase and page close left the recovered club untouched. The full Tycoon suite passed 190 tests, and the final focused cases checked 350 frames of exact clock and save parity. Keeper held all 22 writer formats across 967 interruption points. [Stadium recovery evidence](audits/STADIUM-RECOVERY-2026-12-12.md)

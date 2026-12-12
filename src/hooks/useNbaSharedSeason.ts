@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { NbaSharedSeason } from '@/lib/nbaSharedSeason';
+import { NBA_SHARED_ROUNDS, type NbaSharedSeason } from '@/lib/nbaSharedSeason';
+import { nbaSharedRoundWindows } from '@/lib/nbaSharedCalendar';
 import { advanceNbaSharedSeasonWithEvents, type NbaSharedTurnCommand } from '@/lib/nbaSharedSeasonEvents';
 import {
   commitNbaSharedSeason,
@@ -19,7 +20,7 @@ export function useNbaSharedSeason() {
   const [world, setWorld] = useState<NbaSharedSeason | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(true);
-  const [simulatingRegularSeason, setSimulatingRegularSeason] = useState(false);
+  const [simulationTargetRound, setSimulationTargetRound] = useState<number | null>(null);
   const saving = useRef(false);
   const pauseRequested = useRef(false);
   const channel = useRef<BroadcastChannel | null>(null);
@@ -102,21 +103,28 @@ export function useNbaSharedSeason() {
 
   const commit = (change: NbaSharedSeasonChange) => runSave(change);
 
-  const simulateRegularSeason = async (role: NbaSharedTurnCommand['role']) => {
+  const simulateRegularSeason = async (role: NbaSharedTurnCommand['role'], throughDate?: string) => {
     if (pending || saving.current || world?.phase !== 'regular') return false;
+    const throughRound = throughDate === undefined ? NBA_SHARED_ROUNDS
+      : nbaSharedRoundWindows(world).find(window => window.end === throughDate)?.round;
+    if (throughRound === undefined || throughRound < world.league.round) return false;
     pauseRequested.current = false;
-    setSimulatingRegularSeason(true);
+    setSimulationTargetRound(throughRound);
     try {
       return await runSave(current => current && advanceNbaSharedSeasonWithEvents(current, {
         worldId: current.id, season: current.league.season, round: current.league.round,
         action: 'sim-regular-season', role,
-      }, REGULAR_SEASON_BATCH_ROUNDS), latest => !pauseRequested.current && latest.phase === 'regular');
+      }, Math.min(REGULAR_SEASON_BATCH_ROUNDS, throughRound - current.league.round + 1)),
+      latest => !pauseRequested.current && latest.phase === 'regular' && latest.league.round <= throughRound);
     } finally {
-      setSimulatingRegularSeason(false);
+      setSimulationTargetRound(null);
     }
   };
 
   const pauseRegularSeason = () => { pauseRequested.current = true; };
 
-  return { world, error, pending, commit, simulateRegularSeason, pauseRegularSeason, simulatingRegularSeason };
+  return {
+    world, error, pending, commit, simulateRegularSeason, pauseRegularSeason,
+    simulationTargetRound, simulatingRegularSeason: simulationTargetRound !== null,
+  };
 }
