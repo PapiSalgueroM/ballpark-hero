@@ -39,7 +39,7 @@ export interface MatchCompletedEventV1 {
   version: 1;
   id: string;
   worldId: string;
-  actor: { kind: 'athlete'; id: string };
+  actor: { kind: 'athlete' | 'front-office'; id: string };
   subject: { kind: 'match'; id: string };
   timestamp: { season: number; round: number; date?: string };
   source: { adapter: string; edition: string; commandId: string; action: string };

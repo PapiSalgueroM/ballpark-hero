@@ -6,11 +6,12 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { NBA_ROSTER_MAX, nbaCapUsed, type NbaPos } from '@/lib/nbaFrontOffice';
 import { NBA_ROTATION_MINUTES, nbaRotationPreferences, nbaRotationSlots } from '@/lib/nbaRotation';
 import {
-  advanceNbaSharedSeason, createNbaSharedSeason, nbaSharedCompletedMatches, nbaSharedStandings, setNbaSharedRotation,
+  createNbaSharedSeason, nbaSharedCompletedMatches, nbaSharedStandings, setNbaSharedRotation,
   previewNbaSharedDraft, startNextNbaSharedSeason, tradeNbaSharedPlayers, trainNbaSharedAthlete, NBA_SHARED_ROUNDS,
   NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_TRAINING_LIMIT,
   type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonRecord,
 } from '@/lib/nbaSharedSeason';
+import { advanceNbaSharedSeasonWithEvents, type NbaSharedTurnAction } from '@/lib/nbaSharedSeasonEvents';
 import { nbaSharedMinimumAgents, signNbaSharedMinimum, type NbaSharedSigningReceipt } from '@/lib/nbaSharedSigning';
 import type { MatchCompletedV1 } from '@/lib/simulationMatchArchive';
 
@@ -545,6 +546,11 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
     : '';
   const perform = (change: (current: NbaSharedSeason) => NbaSharedSeason) =>
     commit(current => current ? change(current) : current);
+  const play = (action: NbaSharedTurnAction) => {
+    if (!world) return;
+    const command = { worldId: world.id, season: world.league.season, round: world.league.round, action, role };
+    void perform(current => advanceNbaSharedSeasonWithEvents(current, command));
+  };
   const help = (
     <details className="rounded-xl border border-border px-3">
       <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary">How to play</summary>
@@ -642,10 +648,10 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {world.phase === 'regular' && <>
-                <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => { void perform(current => current.phase === 'regular' ? advanceNbaSharedSeason(current) : current); }}>Play next round</button>
-                <button type="button" className={buttonClass} disabled={pending} onClick={() => { void perform(current => current.phase === 'regular' ? advanceNbaSharedSeason(current, NBA_SHARED_ROUNDS) : current); }}>Sim regular season</button>
+                <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => play('play-round')}>Play next round</button>
+                <button type="button" className={buttonClass} disabled={pending} onClick={() => play('sim-regular-season')}>Sim regular season</button>
               </>}
-              {world.phase === 'postseason' && <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => { void perform(current => current.phase === 'postseason' ? advanceNbaSharedSeason(current) : current); }}>Play postseason</button>}
+              {world.phase === 'postseason' && <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => play('play-postseason')}>Play postseason</button>}
               {world.phase === 'complete' && <button type="button" className={primaryButtonClass} disabled={pending}
                 onClick={() => { void perform(startNextNbaSharedSeason); }}>Start next season</button>}
               {career && world.phase === 'regular' && (

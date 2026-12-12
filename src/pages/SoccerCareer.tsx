@@ -4601,6 +4601,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
           <div className="text-[9px] text-muted-foreground uppercase">Age</div>
         </div>
       </div>
+      {showActionButton && <div ref={setTransferNoticeTarget} data-career-save-notice="" className="empty:hidden" />}
 
       {/* Legacy card (shown when retired) */}
       {career.phase === "retired" && career.legacy && (

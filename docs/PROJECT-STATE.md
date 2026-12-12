@@ -1,3 +1,7 @@
+### December 12, 2026. NBA match events and Soccer Career recovery controls
+
+Both reference sports now store club match events alongside their settled results. NBA Shared Season requires one matching event per newly covered club fixture and keeps the prior event sequence in the next season's archive. The browser verified both roles, 1,319 preserved results, the draft and the opening signing. The corrupted-event control left all saved bytes untouched. Soccer Career's mobile recovery notice now leaves the ordinary season button reachable, and the 390-pixel browser saved a season while the backup stayed available. [NBA event evidence](audits/NBA-SHARED-MATCH-EVENTS-2026-12-12.md) · [Mobile recovery evidence](audits/SOCCER-RECOVERY-NOTICE-MOBILE-2026-12-12.md)
+
 ### December 12, 2026. NBA Shared Season opening signing
 
 The linked Front office can use a modeled one-year minimum contract to fill its last roster spot before round one. Both roles read the committed receipt. The browser saved one above-cap signing, kept the old draft and classic saves intact, and played the new signing in the first round. The build passed types, 99 focused tests and all 15 site-output checks. The common archive rule table accepts soccer draws and requires a winner in the NBA. [Signing verification](audits/NBA-SHARED-MINIMUM-SIGNING-2026-12-12.md)

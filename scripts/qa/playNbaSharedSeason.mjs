@@ -11,6 +11,8 @@ const control = process.env.NBA_SHARED_ROLLOVER_CONTROL;
 assert(control === undefined || control === 'missing-score', 'Unknown NBA rollover control.');
 const draftControl = process.env.NBA_SHARED_DRAFT_CONTROL;
 assert(draftControl === undefined || draftControl === 'missing-manager-pick', 'Unknown NBA draft control.');
+const eventControl = process.env.NBA_SHARED_EVENT_CONTROL;
+assert(eventControl === undefined || eventControl === 'missing-tail', 'Unknown NBA match event control.');
 const career = '/nba-my-career';
 const office = '/nba-front-office';
 const careerKey = 'nba-my-career-save-v1';
@@ -37,6 +39,31 @@ function readShared(page) {
 
 function displayScore(result) {
   return `${result.away} ${result.awayPoints}, ${result.home} ${result.homePoints}`;
+}
+
+function checkMatchEvents(before, after, action, kind) {
+  const past = before.matchEvents ?? [];
+  const events = after.matchEvents ?? [];
+  const edition = `nba-${after.league.season}`;
+  const scope = `${after.id}:${edition}`;
+  const fixtures = after.results.slice(before.results.length).filter(row => row.home === after.team || row.away === after.team);
+  assert.equal(events.length, past.length + fixtures.length, 'Only newly settled featured games emit events.');
+  assert.deepEqual(events.slice(0, past.length), past);
+  fixtures.forEach((row, index) => {
+    assert.deepEqual(events[past.length + index], {
+      kind: 'MatchCompleted', version: 1, id: `${scope}:match:${row.id}`, worldId: after.id,
+      actor: { kind, id: `${after.id}:${kind}:${kind === 'athlete' ? after.athleteId : after.team}` },
+      subject: { kind: 'match', id: row.id },
+      timestamp: { season: after.league.season, round: row.round },
+      source: { adapter: 'nba-shared-season', edition, commandId: `${scope}:round-${before.league.round}:${action}`, action },
+      references: { homeClub: row.home, awayClub: row.away },
+      payload: {
+        id: row.id, stage: row.stage, round: row.round, home: row.home, away: row.away,
+        homeScore: row.homePoints, awayScore: row.awayPoints, kind: 'MatchCompleted', version: 1,
+        edition: { sport: 'basketball', competition: 'nba', startYear: after.league.season, worldId: after.id },
+      },
+    });
+  });
 }
 
 async function waitForWorld(page, valid) {
@@ -157,7 +184,7 @@ async function checkOptionalDraft(finished) {
     assert.equal(rolled.revision, finished.revision + 1);
     assert.equal(rolled.league.round, 1);
     assert.equal(archived.draft.year, year);
-    for (const field of ['league', 'games', 'results', 'postseason', 'champion', 'team', 'athleteId']) {
+    for (const field of ['league', 'games', 'results', 'postseason', 'champion', 'team', 'athleteId', 'matchEvents']) {
       assert.deepEqual(archived[field], finished[field], 'The draft preserves the archived ' + field + '.');
     }
     const [managerPick] = managerPicks;
@@ -219,6 +246,7 @@ async function checkOptionalDraft(finished) {
     assert(rookieBox, 'The drafted rookie plays in the next season using the saved rotation.');
     assert([...rookieBox.box.home.men, ...rookieBox.box.away.men].some(player => player.id === managerPick.playerId));
     assert.deepEqual(started.seasonArchive, rolled.seasonArchive);
+    checkMatchEvents(rotation, started, 'play-round', 'athlete');
     assert.deepEqual(errors, []);
     console.log(`${width}px: one committed manager pick at No. ${managerPick.overall}, 60 signed rookies, read-only draft results in both roles, exact old season retained, refused and stale offers rejected, and the selected rookie played in year two.`);
   } finally {
@@ -282,7 +310,10 @@ async function checkAvailabilityDelay() {
     await page.goto(origin + office + '?season=shared');
     await page.getByRole('button', { name: 'Play next round' }).click();
     const committed = await waitForWorld(page, world => world.revision === before.revision + 1);
-    assert.deepEqual(committed, { ...expected, revision: before.revision + 1 });
+    const { matchEvents, ...committedState } = committed;
+    assert.deepEqual(committedState, { ...expected, revision: before.revision + 1 });
+    assert.equal(matchEvents.length, 2, 'An older save does not emit past events during the first new round.');
+    checkMatchEvents(before, committed, 'play-round', 'front-office');
     const saved = JSON.stringify(committed);
     const { away, home } = delayed.box;
     const score = `${away.team} ${away.pts}, ${home.team} ${home.pts}`;
@@ -379,9 +410,47 @@ try {
     const competing = await context.newPage();
     await competing.goto(origin + career + '?season=shared');
     await competing.getByRole('button', { name: 'Play next round' }).waitFor();
+    if (eventControl === 'missing-tail') {
+      await page.evaluate(() => {
+        const put = IDBObjectStore.prototype.put;
+        window.eventTailDrops = 0;
+        IDBObjectStore.prototype.put = function(value, key) {
+          if (key === 'active' && this.name === 'worlds' && this.transaction.db.name === 'dukb-nba-shared-season'
+            && value.revision === 2 && value.matchEvents?.length === 2) {
+            const damaged = structuredClone(value);
+            damaged.matchEvents.pop();
+            window.eventTailDrops++;
+            return put.call(this, damaged, key);
+          }
+          return put.call(this, value, key);
+        };
+      });
+    }
     await page.getByRole('button', { name: 'Play next round' }).evaluate(button => button.click());
     const played = await waitForWorld(page, world => world.revision === 2);
     assert.equal(played.games.length, 2);
+    if (eventControl === 'missing-tail') {
+      assert.equal(await page.evaluate(() => window.eventTailDrops), 1, 'The control must remove exactly one saved event.');
+      assert.equal(played.results.length, 30);
+      assert.equal(played.matchEvents.length, 1);
+      const corrupt = JSON.stringify(played);
+      await competing.addInitScript(() => {
+        const put = IDBObjectStore.prototype.put;
+        window.corruptEventWrites = 0;
+        IDBObjectStore.prototype.put = function(value, key) {
+          if (key === 'active' && this.name === 'worlds' && this.transaction.db.name === 'dukb-nba-shared-season') window.corruptEventWrites++;
+          return put.call(this, value, key);
+        };
+      });
+      await competing.reload();
+      await competing.getByRole('alert').filter({ hasText: 'could not be opened' }).waitFor();
+      assert.equal(await competing.getByRole('button', { name: 'Play next round' }).count(), 0);
+      assert.equal(await competing.getByRole('button', { name: 'Start shared season' }).count(), 0);
+      assert.equal(await competing.evaluate(() => window.corruptEventWrites), 0);
+      assert.equal(JSON.stringify(await readShared(competing)), corrupt, 'Reload leaves the damaged record byte-identical.');
+      console.log('CONTROL FIRED: reload refused the missing tail event and preserved every saved byte.');
+    }
+    checkMatchEvents(rotation, played, 'play-round', 'front-office');
     await competing.getByRole('button', { name: 'Play next round' }).evaluate(button => button.click());
     await competing.getByRole('alert').filter({ hasText: 'changed in another tab' }).waitFor();
     assert.equal((await readShared(competing)).revision, played.revision);
@@ -398,6 +467,7 @@ try {
     const trained = await waitForWorld(page, world => world.trainingSessions === 1);
     assert.equal(trained.league.teams.BOS.players.find(player => player.id === opening.athleteId).ovr, 82);
     assert.deepEqual(trained.games, played.games);
+    assert.deepEqual(trained.matchEvents, played.matchEvents);
 
     await page.evaluate(() => {
       const put = IDBObjectStore.prototype.put;
@@ -409,20 +479,23 @@ try {
     });
     await page.getByRole('button', { name: 'Play next round' }).click();
     await page.getByRole('alert').filter({ hasText: 'could not be saved' }).waitFor();
-    assert.equal((await readShared(page)).revision, trained.revision);
+    assert.equal(JSON.stringify(await readShared(page)), JSON.stringify(trained));
     await page.evaluate(() => { window.refuseSharedSave = false; });
     await page.getByRole('button', { name: 'Play next round' }).click();
-    await waitForWorld(page, world => world.revision === trained.revision + 1);
+    const afterRetry = await waitForWorld(page, world => world.revision === trained.revision + 1);
+    checkMatchEvents(trained, afterRetry, 'play-round', 'athlete');
 
     await page.getByRole('button', { name: 'Sim regular season' }).click();
     const regular = await waitForWorld(page, world => world.phase === 'postseason');
     assert.equal(regular.games.length, 82);
     assert.equal(regular.results.length, 1230);
     assert.equal(Object.values(regular.league.teams).filter(team => team.wins + team.losses === 82).length, 30);
+    checkMatchEvents(afterRetry, regular, 'sim-regular-season', 'athlete');
 
     await page.getByRole('button', { name: 'Play postseason' }).click();
     const finished = await waitForWorld(page, world => world.phase === 'complete');
     assert(finished.champion);
+    checkMatchEvents(regular, finished, 'play-postseason', 'athlete');
     if (width === 320) draftFixture = finished;
     const recap = await page.getByRole('region', { name: 'Season recap' }).innerText();
     assert.match(recap, /Champions/);
@@ -474,9 +547,10 @@ try {
     assert.equal(resumed.athleteId, opening.athleteId);
     assert.equal(resumed.seasonArchive.length, 1);
     assert.equal(resumed.seasonArchive[0].results.length, finished.results.length, 'Archive retains every settled league and postseason score.');
-    for (const field of ['league', 'games', 'results', 'postseason', 'champion', 'team', 'athleteId']) {
+    for (const field of ['league', 'games', 'results', 'postseason', 'champion', 'team', 'athleteId', 'matchEvents']) {
       assert.deepEqual(resumed.seasonArchive[0][field], finished[field]);
     }
+    assert.equal(resumed.matchEvents, undefined);
     await staleRollover.evaluate(button => button.click());
     await stale.getByRole('alert').filter({ hasText: 'changed in another tab' }).waitFor();
     assert.equal(JSON.stringify(await readShared(stale)), JSON.stringify(resumed), 'A stale rollover cannot replace the committed archive.');
@@ -516,6 +590,7 @@ try {
     assert.equal(yearTwo.games.length, 2);
     assert.equal(yearTwo.results.length, 30);
     assert.deepEqual(yearTwo.seasonArchive, resumed.seasonArchive);
+    checkMatchEvents(resumed, yearTwo, 'play-round', 'athlete');
     assert.equal(await page.locator('[data-shared-season-year]').innerText(), '2027 season');
 
     assert.deepEqual(await page.evaluate(keys => keys.map(key => localStorage.getItem(key)), [careerKey, officeKey]), before,

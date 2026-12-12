@@ -3,6 +3,7 @@
  * rounds, the held play-offs, reloads, and the saved season's replay.
  * Serve the complete build with hostLikeServer, or pass a loopback BASE.
  * CHAMPIONSHIP_CONTROL=legacy runs the same career without its opt-in marker.
+ * SOCCER_RECOVERY_NOTICE_CONTROL=fixed restores the blocking placement for the legacy arm.
  * CHAMPIONSHIP_CONTROL=missing-event deletes the first committed event and must fail its check.
  * No requests leave the local test server.
  */
@@ -21,6 +22,8 @@ const port = Number(process.env.PORT || 4589);
 const base = new URL(process.env.BASE || `http://127.0.0.1:${port}`);
 const control = process.env.CHAMPIONSHIP_CONTROL || '';
 assert(['', 'legacy', 'missing-event'].includes(control), 'CHAMPIONSHIP_CONTROL must be legacy, missing-event or unset');
+const noticeControl = process.env.SOCCER_RECOVERY_NOTICE_CONTROL;
+assert(noticeControl === undefined || (noticeControl === 'fixed' && control === 'legacy'), 'The fixed notice control requires the legacy arm.');
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname), 'use a loopback build or Vite server');
 const viewport = { width: Number(process.env.WIDTH || 390), height: Number(process.env.HEIGHT || 844) };
 const optIn = 'played-championship-2026-27-v1';
@@ -53,7 +56,9 @@ assert.deepEqual(scheduled(46).find(pair => pair.includes(club)), ['Derby County
 
 let checks = 0;
 let droppedEventId;
+let noticeIntercepted = false;
 const missingEvent = round => `missing persisted match event for matchday ${round}`;
+const unreachableNextSeason = 'Next Season must remain reachable while the older save is offered';
 function check(label, checkResult) {
   assert.ok(checkResult, label);
   checks++;
@@ -125,17 +130,43 @@ async function run(page) {
   await page.locator('[data-soccer-admitted]').waitFor({ state: 'attached' });
   const start = page.locator('[data-played-league-start]');
   if (control === 'legacy') {
-    await page.getByRole('button', { name: 'Next Season', exact: true }).waitFor();
+    const next = page.getByRole('button', { name: 'Next Season', exact: true });
+    await next.waitFor();
     check('older Wolves career keeps the ordinary season action', await start.count() === 0
       && !unpack(await bytes(page)).playedChampionship);
     const keptAside = page.getByRole('region', { name: 'Your kept aside save' });
-    await keptAside.getByRole('button', { name: 'Leave it aside', exact: true }).click();
-    await keptAside.waitFor({ state: 'hidden' });
+    await keptAside.waitFor({ state: 'visible' });
+    check('kept-aside offer mounts inline after the season controls without moving the page', await keptAside.evaluate(offer => (
+      offer.parentElement?.hasAttribute('data-career-save-notice')
+      && offer.parentElement.previousElementSibling?.hasAttribute('data-career-action-bar')
+      && getComputedStyle(offer).position === 'static' && scrollY === 0
+    )));
+    const original = JSON.stringify(career);
+    const backup = await page.evaluate(([key, raw]) => Object.keys(localStorage).find(candidate => (
+      candidate.startsWith(`${key}.broken-`) && localStorage.getItem(candidate) === raw
+    )), [saveKey, original]);
+    assert.ok(backup, 'migration did not retain the exact older save');
+    if (noticeControl === 'fixed') {
+      await keptAside.evaluate(offer => Object.assign(offer.style, { position: 'fixed', bottom: '16px', left: '16px', right: '16px', zIndex: '45' }));
+      assert.equal(await keptAside.evaluate(offer => getComputedStyle(offer).position), 'fixed');
+    }
+    const hit = await next.evaluate(button => {
+      const box = button.getBoundingClientRect();
+      const target = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return { reachable: button.contains(target), intercepted: Boolean(target?.closest('[data-dukb-set-aside]')) };
+    });
+    noticeIntercepted = hit.intercepted;
+    assert.ok(hit.reachable, unreachableNextSeason);
+    await keptAside.getByRole('button', { name: 'Put that save back', exact: true }).click({ trial: true });
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForFunction(() => scrollY === 0);
     const beforeSeason = unpack(await bytes(page));
-    const afterSeason = await commit(page, page.getByRole('button', { name: 'Next Season', exact: true }));
+    const afterSeason = await commit(page, next);
     check('the legacy fast season never assigns played match archive metadata',
       afterSeason.seasons.length === beforeSeason.seasons.length + 1
       && beforeSeason.playedMatchArchive === undefined && afterSeason.playedMatchArchive === undefined);
+    check('playing the season keeps the recovery offer and exact original save', await keptAside.isVisible()
+      && await page.evaluate(key => localStorage.getItem(key), backup) === original);
     return;
   }
   await start.waitFor();
@@ -358,13 +389,19 @@ try {
   await run(page);
   assert.deepEqual(errors, []);
   assert.notEqual(control, 'missing-event', 'CONTROL DID NOT FIRE: the missing event passed the browser assertions');
+  assert.notEqual(noticeControl, 'fixed', 'CONTROL DID NOT FIRE: the fixed notice passed the pointer assertion');
   console.log(`PASS playSoccerCareerChampionship ${viewport.width}x${viewport.height}: ${checks} checks${control ? ' (legacy control)' : ''}`);
 } catch (error) {
   if (control === 'missing-event' && droppedEventId && error.code === 'ERR_ASSERTION' && error.message === missingEvent(1)) {
     console.error(`CONTROL FIRED: the save kept its score after deleting its real event ${droppedEventId}`);
   }
+  if (noticeControl === 'fixed' && noticeIntercepted && error.code === 'ERR_ASSERTION' && error.message === unreachableNextSeason) {
+    console.error('CONTROL FIRED: the fixed recovery notice intercepted Next Season');
+  }
   console.error(error);
-  process.exitCode = control === 'missing-event' && (!droppedEventId || error.message !== missingEvent(1)) ? 2 : 1;
+  const badEventControl = control === 'missing-event' && (!droppedEventId || error.message !== missingEvent(1));
+  const badNoticeControl = noticeControl === 'fixed' && (!noticeIntercepted || error.message !== unreachableNextSeason);
+  process.exitCode = badEventControl || badNoticeControl ? 2 : 1;
 } finally {
   await browser?.close();
   server?.kill();

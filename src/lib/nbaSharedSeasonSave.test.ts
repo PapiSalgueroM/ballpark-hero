@@ -6,6 +6,7 @@ import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, previ
 import { commitNbaSharedSeason, loadNbaSharedSeason, NbaSharedSeasonConflict } from './nbaSharedSeasonSave';
 import { NBA_ROSTER_MAX, nbaCapRoom, nbaCapUsed, nbaMinContract, nbaSign } from './nbaFrontOffice';
 import { nbaSharedMinimumAgents, signNbaSharedMinimum } from './nbaSharedSigning';
+import { advanceNbaSharedSeasonWithEvents } from './nbaSharedSeasonEvents';
 
 const options = { name: 'Riley Mercer', position: 'G', team: 'BOS', seed: 48219 } as const;
 const unreadable = 'This shared season could not be read. Its saved data is still on this device.';
@@ -177,15 +178,20 @@ it('keeps the accepted signing in its completed season beside the exact previous
   const opening = nextYearMarket();
   const [player] = nbaSharedMinimumAgents(opening);
   const signed = signNbaSharedMinimum(opening, player.id);
-  const finished = advanceNbaSharedSeason(advanceNbaSharedSeason(signed, NBA_SHARED_ROUNDS));
-  const storage = storedWorld(finished);
+  const storage = storedWorld(signed);
+  const command = { worldId: signed.id, season: signed.league.season, round: 1, action: 'sim-regular-season', role: 'front-office' } as const;
+  const regular = (await commitNbaSharedSeason(signed, world => world && advanceNbaSharedSeasonWithEvents(world, command)))!;
+  const finished = (await commitNbaSharedSeason(regular, world => world &&
+    advanceNbaSharedSeasonWithEvents(world, { ...command, round: world.league.round, action: 'play-postseason' })))!;
   const rolled = (await commitNbaSharedSeason(finished, current => startNextNbaSharedSeason(current!)))!;
 
   expect(rolled.openingSigning).toBeUndefined();
+  expect(rolled.matchEvents).toBeUndefined();
   expect(rolled.seasonArchive?.at(-1)?.openingSigning).toEqual(signed.openingSigning);
+  expect(rolled.seasonArchive?.at(-1)?.matchEvents).toEqual(finished.matchEvents);
   expect(JSON.stringify(rolled.seasonArchive?.[0])).toBe(JSON.stringify(opening.seasonArchive?.[0]));
   expect(rolled.seasonArchive?.[0]?.draft).toEqual(opening.seasonArchive?.[0]?.draft);
-  expect(storage.put).toHaveBeenCalledTimes(1);
+  expect(storage.put).toHaveBeenCalledTimes(3);
   expect(await loadNbaSharedSeason()).toEqual(rolled);
 });
 
@@ -194,6 +200,172 @@ function updateFirst(rows: NbaSharedResult[], changes: Record<string, unknown>) 
 }
 
 describe('NBA Shared Season saved results', () => {
+  it('writes only newly settled featured matches in the accepted transaction and keeps older save bytes', async () => {
+    const prior = advanceNbaSharedSeason(createNbaSharedSeason(options), 2);
+    const storage = storedWorld(prior);
+    const before = storage.bytes();
+    const command = { worldId: prior.id, season: 2026, round: 3, action: 'play-round', role: 'front-office' } as const;
+    const turn = vi.fn((world: typeof prior | null) => world && advanceNbaSharedSeasonWithEvents(world, command));
+    await expect(loadNbaSharedSeason()).resolves.toEqual(prior);
+    expect(storage.bytes()).toBe(before);
+    expect(storage.put).not.toHaveBeenCalled();
+
+    storage.refuse(true);
+    await expect(commitNbaSharedSeason(prior, turn)).rejects.toThrow('Storage quota exhausted');
+    expect(storage.bytes()).toBe(before);
+    storage.refuse(false);
+    const landed = (await commitNbaSharedSeason(prior, turn))!;
+    const { matchEvents, ...updated } = landed;
+    expect(updated).toEqual({ ...advanceNbaSharedSeason(prior), revision: prior.revision + 1 });
+    expect(matchEvents).toHaveLength(2);
+    expect(matchEvents?.map(event => event.subject.id)).toEqual(landed.games.slice(prior.games.length).map(game => game.id));
+    for (const event of matchEvents!) {
+      const match = landed.results.find(row => row.id === event.subject.id)!;
+      expect(event).toMatchObject({
+        kind: 'MatchCompleted', version: 1, worldId: landed.id,
+        id: `${landed.id}:nba-2026:match:${match.id}`,
+        actor: { kind: 'front-office', id: `${landed.id}:front-office:BOS` },
+        timestamp: { season: 2026, round: 3 },
+        source: { adapter: 'nba-shared-season', edition: 'nba-2026', commandId: `${landed.id}:nba-2026:round-3:play-round`, action: 'play-round' },
+        references: { homeClub: match.home, awayClub: match.away },
+        payload: { id: match.id, stage: 'regular', round: 3, homeScore: match.homePoints, awayScore: match.awayPoints },
+      });
+      expect(event.timestamp).not.toHaveProperty('date');
+      expect(event.payload).not.toHaveProperty('date');
+    }
+    const committedBytes = storage.bytes();
+    const attempts = turn.mock.calls.length;
+    await expect(commitNbaSharedSeason(prior, turn)).rejects.toBeInstanceOf(NbaSharedSeasonConflict);
+    expect(turn).toHaveBeenCalledTimes(attempts);
+    await expect(commitNbaSharedSeason(landed, turn)).resolves.toEqual(landed);
+    expect(storage.bytes()).toBe(committedBytes);
+    expect(storage.put).toHaveBeenCalledTimes(2);
+  });
+
+  it('matches batch and postseason scores and moves the exact event sequence into either rollover', async () => {
+    const prior = advanceNbaSharedSeason(createNbaSharedSeason(options), 2);
+    const storage = storedWorld(prior);
+    const regularCommand = { worldId: prior.id, season: 2026, round: 3, action: 'sim-regular-season', role: 'career' } as const;
+    const regular = (await commitNbaSharedSeason(prior, world => world && advanceNbaSharedSeasonWithEvents(world, regularCommand)))!;
+    const { matchEvents: regularEvents, ...regularState } = regular;
+    expect(regularState).toEqual({ ...advanceNbaSharedSeason(prior, NBA_SHARED_ROUNDS), revision: 1 });
+    expect(regularEvents).toHaveLength(78);
+    expect(new Set(regularEvents?.map(event => event.source.commandId))).toEqual(new Set([`${prior.id}:nba-2026:round-3:sim-regular-season`]));
+    expect(regularEvents?.every(event => event.actor.kind === 'athlete' && event.actor.id === `${prior.id}:athlete:${prior.athleteId}`)).toBe(true);
+
+    const playoffCommand = { ...regularCommand, round: 42, action: 'play-postseason', role: 'front-office' } as const;
+    const complete = (await commitNbaSharedSeason(regular, world => world && advanceNbaSharedSeasonWithEvents(world, playoffCommand)))!;
+    const { matchEvents: completeEvents, ...closedState } = complete;
+    const pure = advanceNbaSharedSeason(regularState);
+    expect(closedState).toEqual({ ...pure, revision: 2 });
+    const playoffBoxes = pure.games.filter(game => game.stage === 'postseason');
+    expect(playoffBoxes.length).toBeGreaterThan(0);
+    expect(completeEvents?.slice(0, 78)).toEqual(regularEvents);
+    expect(completeEvents?.slice(78).map(event => event.subject.id)).toEqual(playoffBoxes.map(game => game.id));
+    expect(completeEvents?.slice(78).every(event => event.timestamp.round === 42 && event.source.action === 'play-postseason'
+      && event.actor.kind === 'front-office')).toBe(true);
+
+    const choice = previewNbaSharedDraft(complete)!.prospects[1].id;
+    for (const selection of [undefined, choice]) {
+      const copied = storedWorld(complete);
+      const rolled = (await commitNbaSharedSeason(complete, world => world && startNextNbaSharedSeason(world, selection)))!;
+      expect(rolled.matchEvents).toBeUndefined();
+      expect(rolled.seasonArchive?.[0].matchEvents).toEqual(completeEvents);
+      expect(JSON.stringify(rolled.seasonArchive?.[0].results)).toBe(JSON.stringify(complete.results));
+      const opened = (await loadNbaSharedSeason())!;
+      expect(opened).toEqual(rolled);
+      expect(copied.put).toHaveBeenCalledTimes(1);
+      expect(advanceNbaSharedSeasonWithEvents(opened, regularCommand)).toBe(opened);
+    }
+    expect(storage.put).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses changes that backfill or erase events and leaves damaged score references untouched', async () => {
+    const opening = createNbaSharedSeason(options);
+    const prior = advanceNbaSharedSeason(opening);
+    const firstCommand = { worldId: opening.id, season: 2026, round: 1, action: 'play-round', role: 'career' } as const;
+    const manufactured = advanceNbaSharedSeasonWithEvents(opening, firstCommand).matchEvents!;
+    const storage = storedWorld(prior);
+    const before = storage.bytes();
+    await expect(commitNbaSharedSeason(prior, world => world && ({ ...world, matchEvents: manufactured })))
+      .rejects.toThrow('Match events must keep the saved history and match the newly settled fixtures.');
+    expect(storage.bytes()).toBe(before);
+    expect(storage.put).not.toHaveBeenCalled();
+
+    const landed = (await commitNbaSharedSeason(prior, world => world &&
+      advanceNbaSharedSeasonWithEvents(world, { ...firstCommand, round: 2 })))!;
+    const committed = storage.bytes();
+    await expect(commitNbaSharedSeason(landed, world => world && ({ ...world, matchEvents: [] })))
+      .rejects.toThrow('Match events must keep the saved history and match the newly settled fixtures.');
+    expect(storage.bytes()).toBe(committed);
+    expect(storage.put).toHaveBeenCalledTimes(1);
+
+    const event = landed.matchEvents![0];
+    const damaged = storedWorld({ ...landed, matchEvents: [{ ...event, payload: { ...event.payload, homeScore: event.payload.homeScore + 1 } }] });
+    const damagedBytes = damaged.bytes();
+    const failure = await loadNbaSharedSeason().then(() => '', (error: Error) => error.message);
+    expect(failure).toBe(unreadable);
+    expect(damaged.bytes()).toBe(damagedBytes);
+    expect(damaged.put).not.toHaveBeenCalled();
+  });
+
+  it.each(['interior', 'tail'] as const)('refuses a stored event list with a missing %s fixture', async missing => {
+    const legacy = advanceNbaSharedSeason(createNbaSharedSeason(options));
+    const command = { worldId: legacy.id, season: 2026, round: 2, action: 'play-round', role: 'career' } as const;
+    const first = advanceNbaSharedSeasonWithEvents(legacy, command);
+    const second = advanceNbaSharedSeasonWithEvents(first, { ...command, round: 3 });
+    const events = second.matchEvents!;
+    expect(events).toHaveLength(4);
+    const index = missing === 'interior' ? 1 : events.length - 1;
+    const storage = storedWorld({ ...second, matchEvents: events.filter((_, position) => position !== index) });
+    const corrupt = storage.bytes();
+    const failure = await loadNbaSharedSeason().then(() => '', (error: Error) => error.message);
+    expect(failure).toBe(unreadable);
+    expect(storage.bytes()).toBe(corrupt);
+    expect(storage.put).not.toHaveBeenCalled();
+  });
+
+  it.each(['empty', 'recorded'] as const)('refuses a raw scoring turn after the season opted in with %s events', async history => {
+    const legacy = advanceNbaSharedSeason(createNbaSharedSeason(options));
+    const command = { worldId: legacy.id, season: 2026, round: 2, action: 'play-round', role: 'career' } as const;
+    const prior = history === 'empty' ? { ...legacy, matchEvents: [] } : advanceNbaSharedSeasonWithEvents(legacy, command);
+    const storage = storedWorld(prior);
+    const before = storage.bytes();
+    const expected = advanceNbaSharedSeason(prior);
+    expect(expected.games).toHaveLength(prior.games.length + 2);
+    const refusal = await commitNbaSharedSeason(prior, world => world && advanceNbaSharedSeason(world))
+      .then(() => '', (error: Error) => error.message);
+    expect(refusal).toBe(history === 'empty' ? 'Match events must keep the saved history and match the newly settled fixtures.' : unreadable);
+    expect(storage.bytes()).toBe(before);
+    expect(storage.put).not.toHaveBeenCalled();
+
+    const accepted = (await commitNbaSharedSeason(prior, world => world &&
+      advanceNbaSharedSeasonWithEvents(world, { ...command, round: world.league.round })))!;
+    expect(accepted.results).toEqual(expected.results);
+    expect(accepted.matchEvents).toHaveLength(prior.matchEvents!.length + 2);
+    expect(storage.put).toHaveBeenCalledTimes(1);
+  });
+
+  it('records the role of each accepted turn from both shared NBA boards', async () => {
+    const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
+    const initial = createNbaSharedSeason(options);
+    const storage = storedWorld(initial);
+    const office = render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
+    fireEvent.click(await screen.findByRole('button', { name: 'Play next round' }));
+    await screen.findByText(/^Round 2 of 41/);
+    const front = (await loadNbaSharedSeason())!;
+    expect(front.matchEvents?.map(event => event.actor.kind)).toEqual(['front-office', 'front-office']);
+    office.unmount();
+    const athlete = render(createElement(MemoryRouter, null, createElement(Board, { role: 'career' })));
+    fireEvent.click(await screen.findByRole('button', { name: 'Play next round' }));
+    await screen.findByText(/^Round 3 of 41/);
+    const played = (await loadNbaSharedSeason())!;
+    expect(played.matchEvents?.map(event => event.actor.kind)).toEqual(['front-office', 'front-office', 'athlete', 'athlete']);
+    expect(played.matchEvents?.slice(0, 2)).toEqual(front.matchEvents);
+    expect(storage.put).toHaveBeenCalledTimes(2);
+    athlete.unmount();
+  });
+
   it.each([
     ['a repeated result ID', (rows: NbaSharedResult[]) => [...rows, rows[0]]],
     ['a second ID for the same fixture', (rows: NbaSharedResult[]) => [...rows, { ...rows[0], id: 'r1-99' }]],

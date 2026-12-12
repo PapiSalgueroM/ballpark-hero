@@ -2,6 +2,7 @@ import { NBA_ROSTER_MAX, NBA_TIPOFF_MIN, nbaMinContract, type NbaLeague } from '
 import { signNbaSharedMinimum } from './nbaSharedSigning';
 import type { NbaSharedDraftReceipt } from './nbaSharedDraft';
 import { isNbaSharedSlate, NBA_SHARED_ROUNDS, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
+import { validNbaSharedMatchEvents } from './nbaSharedSeasonEvents';
 
 const DATABASE = 'dukb-nba-shared-season';
 const STORE = 'worlds';
@@ -193,12 +194,14 @@ function readWorld(value: unknown): NbaSharedSeason | null {
     throw new Error(UNREADABLE_SAVE);
   }
   const world = value as unknown as NbaSharedSeason;
+  if (!validNbaSharedMatchEvents(world.id, world)) throw new Error(UNREADABLE_SAVE);
   const history = value.seasonArchive;
   if (history !== undefined && (!Array.isArray(history) || !history.every((archived, index) =>
     isRecord(archived) && typeof archived.champion === 'string' && validSeasonRecord(archived, 'complete')
     && isRecord(archived.league) && archived.league.season === world.league.season - history.length + index
     && validArchivedPostseason(archived as unknown as NbaSharedSeasonArchive)
-    && validDraftReceipt(archived as unknown as NbaSharedSeasonArchive)))) {
+    && validDraftReceipt(archived as unknown as NbaSharedSeasonArchive)
+    && validNbaSharedMatchEvents(world.id, archived as unknown as NbaSharedSeasonArchive)))) {
     throw new Error(UNREADABLE_SAVE);
   }
   return world;
@@ -214,11 +217,25 @@ function keepsArchive(current: NbaSharedSeason, next: NbaSharedSeason): boolean 
   if (current.phase !== 'complete' || next.phase !== 'regular' || next.league.round !== 1
     || next.league.season !== current.league.season + 1 || next.champion !== null || next.postseason.length !== 0
     || next.team !== current.team || next.athleteId !== current.athleteId) return false;
-  const { league, games, results, postseason, champion, team, athleteId, openingSigning } = current;
+  const { league, games, results, postseason, champion, team, athleteId, openingSigning, matchEvents } = current;
   const { draft, ...archived } = updated[history.length];
   return JSON.stringify(archived) === JSON.stringify({ league, games, results, postseason, champion, team, athleteId,
-    ...(openingSigning ? { openingSigning } : {}) })
+    ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}) })
     && (!draft || draftRostersMatch(next.league, draft));
+}
+
+function keepsMatchEvents(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
+  if (current.league.season !== next.league.season) return next.matchEvents === undefined;
+  if (current.matchEvents === undefined && next.matchEvents === undefined) return true;
+  if (next.matchEvents === undefined) return false;
+  const before = current.matchEvents ?? [];
+  const after = next.matchEvents;
+  if (after.length < before.length
+    || !before.every((event, index) => event === after[index] || JSON.stringify(event) === JSON.stringify(after[index]))) return false;
+  const settled = new Set(current.games.map(game => game.id));
+  const fixtures = next.games.filter(game => !settled.has(game.id));
+  const added = after.slice(before.length);
+  return added.length === fixtures.length && added.every((event, index) => event.subject.id === fixtures[index].id);
 }
 
 function keepsOpeningSigning(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
@@ -282,6 +299,9 @@ export function commitNbaSharedSeason(expected: Revision | null, change: NbaShar
     const next = { ...updated, revision: (current?.revision ?? -1) + 1 };
     readWorld(next);
     if (current && !keepsArchive(current, next)) throw new Error('The previous shared season must be archived before advancing.');
+    if (current ? !keepsMatchEvents(current, next) : next.matchEvents !== undefined) {
+      throw new Error('Match events must keep the saved history and match the newly settled fixtures.');
+    }
     if (current ? !keepsOpeningSigning(current, next) : next.openingSigning !== undefined) {
       throw new Error('The signing must match the opening roster and market.');
     }
