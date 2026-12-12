@@ -1,6 +1,6 @@
 import { fundSecondYouthPlace } from '@/lib/clubManagerYouthTeam';
 import { startMentoring } from '@/lib/clubManagerMentoring';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import type { MidSeasonEntry } from '@/lib/clubManagerCalendar';
@@ -38,6 +38,7 @@ import { reloadToRetryChunk } from '@/lib/freshBuild';
 import { FlagImg } from '@/components/FlagImg';
 import { ClubManagerClubList } from '@/components/club-manager/ClubManagerClubList';
 import { ClubManagerFrame, ClubManagerStartup } from '@/components/club-manager/ClubManagerFrame';
+import { SoccerTransferNoticeTarget as SaveRecoveryNoticeTarget } from '@/components/BrokenSaveRestore';
 import { ClubHeading, ClubStatus, LeagueSeasonNotice } from '@/components/club-manager/ClubManagerHubHeader';
 import { ClubManagerEraPicker, ClubManagerPickerHeading } from '@/components/club-manager/ClubManagerEraPicker';
 import { CURRENCIES, STRICTNESS_DEFAULT, STRICTNESS_INFO, levelFrom, noSackFrom, startOptionsOf } from '@/lib/clubManagerStart';
@@ -191,6 +192,7 @@ type HubPanel = 'board' | 'inbox' | 'calendar' | 'manager' | 'treatment' | 'cups
 
 const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null; requestedSlot?: ClubManagerSlotRequest }) => {
   const g = useClubManager(requestedSlot);
+  const setRecoveryNoticeTarget = useContext(SaveRecoveryNoticeTarget);
   useLayoutEffect(() => registerClubManagerReport(() => clubManagerSeasonReport(g)), [g]);
   // Round 65: the owner's no scroll rule. Full time and season end screens are
   // what you were waiting for after pressing Play, so they pull themselves into
@@ -691,6 +693,9 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             onConfirm={confirmAndReset}
           /></ScreenLoading>
         )}
+        {!waitingForEra && (pickStep === 'custom' || pickStep === 'manager' || (pickStep === 'team' && Boolean(g.pendingClub))) && (
+          <div ref={setRecoveryNoticeTarget} data-cm-save-notice="setup" className="mt-3 empty:hidden" />
+        )}
       </div>
     );
   }
@@ -999,6 +1004,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             windowAction={fx && fx.kind === 'window' ? () => g.play() : null}
             seasonAction={fx && fx.kind === 'seasonOver' ? () => g.play() : null}
           /></ScreenLoading>
+          {hubPanel === null && <div ref={setRecoveryNoticeTarget} data-cm-save-notice="hub" className="empty:hidden" />}
           {/* Round 74: the tile rule. Everything below the next match is a
               box; tapping one opens its own screen instead of one long page
               (his words: "make it smaller and with boxes and when they open

@@ -1,7 +1,8 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useNbaSharedSeason } from '@/hooks/useNbaSharedSeason';
-import { createNbaSharedSeason } from '@/lib/nbaSharedSeason';
+import { advanceNbaSharedSeason, createNbaSharedSeason } from '@/lib/nbaSharedSeason';
+import { advanceNbaSharedSeasonWithEvents } from '@/lib/nbaSharedSeasonEvents';
 import { commitNbaSharedSeason, loadNbaSharedSeason, NbaSharedSeasonConflict } from '@/lib/nbaSharedSeasonSave';
 
 vi.mock('@/lib/nbaSharedSeasonSave', async importOriginal => ({
@@ -88,5 +89,82 @@ describe('NBA Shared Season notifications', () => {
 
     await act(async () => { await expect(result.current.commit(() => initial)).resolves.toBe(false); });
     expect(result.current).toMatchObject({ world: latest, error: conflict.message, pending: false });
+  });
+
+  it('keeps the committed batch when a later write is refused and resumes the same season', async () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    const initial = openingSeason();
+    let stored = initial;
+    let attempts = 0;
+    load.mockResolvedValue(initial);
+    save.mockImplementation(async (expected, change) => {
+      expect(expected).toBe(stored);
+      attempts++;
+      if (attempts === 2) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      stored = { ...change(stored)!, revision: stored.revision + 1 };
+      return stored;
+    });
+    const { result } = renderHook(useNbaSharedSeason);
+    await waitFor(() => expect(result.current.pending).toBe(false));
+
+    await act(async () => { await expect(result.current.simulateRegularSeason('career')).resolves.toBe(false); });
+    expect(result.current.world).toBe(stored);
+    expect(stored.league.round).toBe(6);
+    expect(stored.matchEvents).toHaveLength(10);
+    expect(result.current.error).toContain('round 5');
+
+    await act(async () => { await expect(result.current.simulateRegularSeason('career')).resolves.toBe(true); });
+    expect(stored.revision).toBe(initial.revision + 9);
+    expect(stored.results).toEqual(advanceNbaSharedSeason(initial, 41).results);
+    expect(stored.matchEvents?.map(event => event.subject.id)).toEqual(stored.games.map(game => game.id));
+    expect(result.current).toMatchObject({ world: stored, error: null, pending: false, simulatingRegularSeason: false });
+  });
+
+  it('pauses after the in-flight batch and leaves its new revision available', async () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    const initial = openingSeason();
+    let release: (() => void) | undefined;
+    load.mockResolvedValue(initial);
+    save.mockImplementationOnce(async (expected, change) => {
+      expect(expected).toBe(initial);
+      await new Promise<void>(resolve => { release = resolve; });
+      return { ...change(initial)!, revision: initial.revision + 1 };
+    });
+    const { result } = renderHook(useNbaSharedSeason);
+    await waitFor(() => expect(result.current.pending).toBe(false));
+
+    let simulation: Promise<boolean> | undefined;
+    act(() => { simulation = result.current.simulateRegularSeason('front-office'); });
+    expect(result.current.simulatingRegularSeason).toBe(true);
+    act(() => result.current.pauseRegularSeason());
+    await act(async () => { release?.(); await expect(simulation).resolves.toBe(true); });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(result.current.world?.league.round).toBe(6);
+    expect(result.current.world?.matchEvents?.[0].actor.kind).toBe('front-office');
+    expect(result.current).toMatchObject({ pending: false, simulatingRegularSeason: false });
+  });
+
+  it('stops at a conflicting batch and reopens the other tab’s confirmed turn', async () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    const initial = openingSeason();
+    const conflict = new NbaSharedSeasonConflict();
+    load.mockResolvedValueOnce(initial);
+    save.mockImplementationOnce(async (_, change) => {
+      const checkpoint = { ...change(initial)!, revision: initial.revision + 1 };
+      const otherTurn = advanceNbaSharedSeasonWithEvents(checkpoint, {
+        action: 'play-round', role: 'front-office', round: checkpoint.league.round,
+        season: checkpoint.league.season, worldId: checkpoint.id,
+      });
+      load.mockResolvedValueOnce({ ...otherTurn, revision: checkpoint.revision + 1 });
+      return checkpoint;
+    }).mockRejectedValueOnce(conflict);
+    const { result } = renderHook(useNbaSharedSeason);
+    await waitFor(() => expect(result.current.pending).toBe(false));
+
+    await act(async () => { await expect(result.current.simulateRegularSeason('career')).resolves.toBe(false); });
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(result.current.world?.league.round).toBe(7);
+    expect(result.current.world?.matchEvents?.at(-1)?.actor.kind).toBe('front-office');
+    expect(result.current).toMatchObject({ error: conflict.message, pending: false, simulatingRegularSeason: false });
   });
 });

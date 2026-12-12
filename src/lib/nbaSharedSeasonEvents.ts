@@ -29,7 +29,9 @@ function completedEvent(record: NbaSharedSeasonRecord, match: MatchCompletedV1, 
 }
 
 /** Called inside the revisioned save transaction after it confirms the expected record. */
-export function advanceNbaSharedSeasonWithEvents(world: NbaSharedSeason, command: NbaSharedTurnCommand): NbaSharedSeason {
+export function advanceNbaSharedSeasonWithEvents(
+  world: NbaSharedSeason, command: NbaSharedTurnCommand, regularRounds = NBA_SHARED_ROUNDS,
+): NbaSharedSeason {
   const { worldId, season, round, action, role } = command;
   if (world.id !== worldId || world.league.season !== season || world.league.round !== round
     || (role !== 'career' && role !== 'front-office')) return world;
@@ -37,7 +39,7 @@ export function advanceNbaSharedSeasonWithEvents(world: NbaSharedSeason, command
     if (world.phase !== 'postseason') return world;
   } else if (world.phase !== 'regular' || (action !== 'play-round' && action !== 'sim-regular-season')) return world;
 
-  const next = advanceNbaSharedSeason(world, action === 'sim-regular-season' ? NBA_SHARED_ROUNDS : 1);
+  const next = advanceNbaSharedSeason(world, action === 'sim-regular-season' ? regularRounds : 1);
   const settled = next.results.slice(world.results.length).filter(row => row.home === world.team || row.away === world.team);
   if (settled.length === 0) return next;
   const matches = nbaSharedCompletedMatches({ id: world.id, league: next.league, results: settled });

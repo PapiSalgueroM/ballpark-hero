@@ -16,11 +16,14 @@
  * No request leaves the test: fetch is stubbed to refuse and is never called.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
+import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import ClubManager from '@/pages/ClubManager';
-import { registerLeagueOverrides } from '@/lib/clubManager';
+import BrokenSaveRestore, { SoccerTransferNoticeTarget } from '@/components/BrokenSaveRestore';
+import { registerLeagueOverrides, startCareer, trimCareer } from '@/lib/clubManager';
 import { swapClubs } from '@/lib/clubManagerWorldEdit';
+import { BROKEN_SAVE_MARK, SET_ASIDE_SLOT_KEY } from '@/lib/brokenSaveRecovery';
 
 vi.mock('@/lib/completions', () => ({ recordCompletion: vi.fn(), recordActivity: vi.fn(), recordStreakDay: vi.fn(), getCurrentPlayerName: () => null }));
 vi.mock('@/lib/badges', () => ({ getNewlyEarnedBadges: async () => [] }));
@@ -39,6 +42,54 @@ beforeEach(() => { localStorage.clear(); sessionStorage.clear(); fetchSpy.mockCl
 afterEach(() => { cleanup(); registerLeagueOverrides(null); globalThis.fetch = realFetch; });
 
 const click = (el: HTMLElement) => fireEvent.click(el.closest('button') ?? el);
+
+it('keeps both Club Manager recovery offers usable during setup and at Home', async () => {
+  const homeBackup = `${SAVE_KEY}${BROKEN_SAVE_MARK}2026-11-20T09-00-00`;
+  const setupBackup = `${SAVE_KEY}${BROKEN_SAVE_MARK}2026-11-21T09-00-00`;
+  const bytes = (club: string) => JSON.stringify(trimCareer(startCareer(club)));
+  const previous = bytes('Arsenal'), otherSlot = bytes('Brighton');
+  localStorage.setItem(SAVE_KEY, bytes('Everton'));
+  localStorage.setItem(homeBackup, previous);
+  localStorage.setItem(setupBackup, otherSlot);
+  localStorage.setItem(SET_ASIDE_SLOT_KEY, JSON.stringify({ [homeBackup]: 1, [setupBackup]: 2 }));
+
+  function WithRecovery() {
+    const [target, setTarget] = useState<HTMLDivElement | null>(null);
+    return <SoccerTransferNoticeTarget.Provider value={setTarget}>
+      <ClubManager />
+      <BrokenSaveRestore pathname="/club-manager" transferTarget={target} />
+    </SoccerTransferNoticeTarget.Provider>;
+  }
+  const checkOffer = async (spot: 'hub' | 'setup') => {
+    const offer = await screen.findByRole('region', { name: 'Your kept aside save' });
+    expect(offer.parentElement).toHaveAttribute('data-cm-save-notice', spot);
+    expect(within(offer).getByRole('button', { name: 'Put that save back' })).toBeEnabled();
+  };
+  render(<MemoryRouter initialEntries={['/club-manager']}><WithRecovery /></MemoryRouter>);
+  click(await screen.findByRole('button', { name: 'Resume Career' }));
+  await screen.findByRole('button', { name: /Quick Sim/ });
+  await checkOffer('hub');
+  click(screen.getByTestId('cm-show-slots'));
+  click(await within(await screen.findByTestId('cm-slot-2')).findByRole('button', { name: 'New manager' }));
+  click((await screen.findAllByRole('button', { name: /2026/ }))[0]);
+  click(await screen.findByText('England'));
+  click((await screen.findAllByRole('button', { name: /Premier League/ }))[0]);
+  click((await screen.findAllByRole('button', { name: /^Everton/ }))[0]);
+  await checkOffer('setup');
+  click(await screen.findByRole('button', { name: 'Take the job' }));
+  await screen.findByRole('heading', { name: 'Who is in the dugout?' });
+  await checkOffer('setup');
+
+  click(screen.getByRole('button', { name: 'Everton' }));
+  click(await screen.findByRole('button', { name: /Create your own club/ }));
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Club name' }), { target: { value: 'Oakford Town' } });
+  await checkOffer('setup');
+  click(screen.getByRole('button', { name: 'Found the club' }));
+  await screen.findByRole('heading', { name: 'Who is in the dugout?' });
+  await checkOffer('setup');
+  expect(localStorage.getItem(homeBackup)).toBe(previous);
+  expect(localStorage.getItem(setupBackup)).toBe(otherSlot);
+}, 30000);
 
 describe('Club Manager page: the world editor reaches the career', () => {
   it('starts Celtic in the Premier League after a swap made on the World editor tile', async () => {

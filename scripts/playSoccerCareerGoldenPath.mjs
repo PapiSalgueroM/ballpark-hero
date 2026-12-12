@@ -1,6 +1,7 @@
 /* Run after npm run build. All browser requests are loopback or local flag fixtures.
  * The seed drives the normal creator, contract and season controls; saves are read only.
  * SOCCER_GOLDEN_CONTROL=wrong-report challenges the full-time score comparison.
+ * SOCCER_GOLDEN_CONTROL=wrong-world challenges identity retention across a transfer.
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -14,7 +15,7 @@ const port = Number(process.env.SOCCER_GOLDEN_PORT || 45037);
 const base = new URL(process.env.BASE || 'http://127.0.0.1:' + port);
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname), 'Use a loopback build');
 const control = process.env.SOCCER_GOLDEN_CONTROL;
-assert.ok(control === undefined || control === 'wrong-report', 'Unknown Soccer Career control');
+assert.ok(control === undefined || control === 'wrong-report' || control === 'wrong-world', 'Unknown Soccer Career control');
 const name = 'Foundation Journey';
 const seed = { roll: 10, begin: 12334, youth: 12309, sign: 12310, season: 1388345438, request: 7 };
 const saveKey = 'soccerCareerSave';
@@ -108,11 +109,12 @@ try {
     await click(page.getByRole('combobox').filter({ hasText: field }).first());
     await click(page.getByRole('option').filter({ has: page.getByText(label, { exact: true }) }).first());
   };
-  async function exactReload() {
+  async function exactReload(worldId) {
     const before = await raw();
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Open your phone' }).first().waitFor();
     assert.equal(await raw(), before, 'Reload must preserve every saved byte');
+    assert.equal((await state()).playedMatchArchive?.worldId, worldId, 'Reload keeps the original academy world ID');
   }
   async function sign(offer, phaseSeed) {
     await click(button('Review contract with ' + offer.club.name));
@@ -244,18 +246,25 @@ try {
   assert.equal(academy.age, 16);
   assert.equal(academy.seasons[0].year, 2025);
   assert.equal(academy.currentClub, academy.academyClubName + ' Youth');
+  const worldId = academy.playedMatchArchive?.worldId;
+  assert.match(worldId ?? '', /^[0-9a-f]{32}$/, 'Begin Career saves a new academy world ID');
+  assert.deepEqual(academy.playedMatchArchive.events, [], 'The new academy has no completed played fixtures');
+  const checkWorld = (saved, stage) => assert.equal(saved.playedMatchArchive?.worldId, worldId, stage + ' keeps the original academy world ID');
 
   const bar = page.locator('[data-career-action-bar]');
   await click(button(/^Next Year/, bar), seed.youth);
   const offered = await waitFor(saved => saved.phase === 'contract_offer', 'First senior window');
+  checkWorld(offered, 'Academy advancement');
   const openingOffer = offered.pendingOffers.find(offer => offer.isHomegrown && leagueOffers.includes(offer.club.league))
     ?? offered.pendingOffers.find(offer => leagueOffers.includes(offer.club.league));
   assert.ok(openingOffer, 'The seeded academy has a first-team English league offer');
   const firstClub = await sign(openingOffer, seed.sign);
   assert.equal(senior(firstClub).length, 0);
+  checkWorld(firstClub, 'First senior contract');
 
   await click(button(/^Next Season/, bar), seed.season);
   const finished = await waitFor(saved => senior(saved).length === 1, 'First senior season');
+  checkWorld(finished, 'First senior season');
   const opening = senior(finished)[0];
   assert.equal(opening.club, firstClub.currentClub);
   assert.equal(opening.year, offered.seasons.at(-1).year + 1);
@@ -277,15 +286,25 @@ try {
     offer = available(response.transferSituation);
   }
   assert.ok(offer, 'A permanent offer from a different club must be visible');
-  await exactReload();
+  await exactReload(worldId);
   assert.deepEqual(available((await state()).transferSituation), offer, 'Reload preserves the actual offer');
   const moved = await sign(offer, seed.sign + 1);
   assert.notEqual(moved.currentClub, first.club);
   assert.ok(!moved.loan);
   assert.deepEqual(senior(moved), [first], 'Signing a transfer cannot rewrite the old season');
+  let observedTransfer = moved;
+  if (control === 'wrong-world') {
+    const observedId = moved.playedMatchArchive?.worldId;
+    assert.match(observedId ?? '', /^[0-9a-f]{32}$/, 'Negative control has a valid transfer world ID to replace');
+    const wrongId = (observedId[0] === '0' ? '1' : '0') + observedId.slice(1);
+    observedTransfer = { ...moved, playedMatchArchive: { ...moved.playedMatchArchive, worldId: wrongId } };
+    assert.notEqual(wrongId, observedId, 'Negative control changed the transfer world ID');
+  }
+  checkWorld(observedTransfer, 'Permanent transfer');
 
   await click(button(/^Next Season/, bar), seed.season);
   const yearTwo = await waitFor(saved => senior(saved).length === 2, 'Second senior season');
+  checkWorld(yearTwo, 'Second senior season');
   const second = senior(yearTwo)[1];
   assert.deepEqual(senior(yearTwo)[0], first);
   assert.equal(second.club, offer.club.name);
@@ -297,13 +316,14 @@ try {
     const value = await page.locator('[data-career-stat="' + label + '"] > div').first().innerText();
     assert.equal(Number(value.replaceAll(',', '')), stored, 'Career total matches its saved ' + label.toLowerCase());
   }
-  await exactReload();
+  await exactReload(worldId);
   assert.deepEqual(senior(await state()), [first, second]);
   assert.deepEqual(errors, []);
   if (control) throw new Error('Negative control never fired');
   console.log(JSON.stringify({ seed, academy: academy.academyClubName, first: { year: first.year, club: first.club, apps: first.apps },
     replay, transfer: { club: moved.currentClub, wage: moved.weeklyWage, years: moved.contractYearsLeft },
-    second: { year: second.year, club: second.club, apps: second.apps }, worldYear: yearTwo.leagueWorld.year, saveBytesIdentical: true }));
+    second: { year: second.year, club: second.club, apps: second.apps }, worldYear: yearTwo.leagueWorld.year,
+    worldIdRetained: true, saveBytesIdentical: true }));
   console.log('PASS Soccer Career golden path through academy, fixtures, permanent transfer, and the next season.');
 } catch (error) {
   console.error('Soccer Career actions: ' + trail.join(' / '));

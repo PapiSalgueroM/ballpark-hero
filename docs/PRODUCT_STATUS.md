@@ -8,8 +8,10 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 - [x] Refresh the inbox through December 11, 2026 23:16:43 UTC. The source table contained zero reports after the first cutoff.
 - [x] Refresh again at 7:10:34 p.m. ET on December 11, 2026. The source table contained zero additional reports.
 - [x] Refresh at 11:43:15 a.m. ET on December 12, 2026. The source table contained zero additional reports.
+- [x] Refresh at 12:19:50 p.m. ET on December 12, 2026. The source table contained zero additional reports.
 - [ ] Close the investigation and implementation work below. Changes to the reports' live status require verified release evidence.
-- [ ] Fix the shared recovery banner blocking Club Manager's fixed mobile job and custom-club setup actions. Both controls were blocked at 320 and 390 pixels with a valid slot backup. The NFL My Career modal footer passed its neighboring check. [Cross-game recovery evidence](audits/SOCCER-RECOVERY-NOTICE-MOBILE-2026-12-12.md)
+- [x] Fix the recovery overlap in Club Manager. Both setup actions and Quick Sim passed direct pointer checks at 320 and 390 pixels, with both backups and the parked career intact. The NFL My Career modal footer passed its neighboring check. [Club Manager evidence](audits/CLUB-MANAGER-RECOVERY-DOCKS-2026-12-12.md)
+- [ ] Fix the reproduced concurrent restore losses in classic NBA Front Office, College Football Dynasty and College Basketball Dynasty. Each built route showed the accepted result before the restore replaced it. All three lost the exact newer bytes in the interleave, while sequential restores kept those bytes.
 
 | Area | Report references | Issue and current disposition |
 | --- | --- | --- |
@@ -79,6 +81,8 @@ The save audit reproduced lost turns and conflicting imports in Soccer Career an
 - [x] Verify the linked NBA minimum signing. A real above-cap club signed into its final opening roster spot. Both roles read the committed receipt, the market listing was removed, and the signing played in the next round. [Signing evidence](audits/NBA-SHARED-MINIMUM-SIGNING-2026-12-12.md)
 - [x] Verify the first persisted Soccer Career match events. Both browser widths reconciled all 46 Championship events and reopened the season. The legacy fast control stayed readable and advanced without adding match history. [Event audit](audits/SOCCER-PLAYED-MATCH-EVENTS-2026-12-12.md)
 - [x] Verify accepted played-league commands and linked NBA match commands. The Soccer path preserves an old dated and undated save, and the NBA path retains 1,319 scores, both role markers and the next edition. The NBA missing-tail control refused a damaged record without issuing a write. [Soccer events](audits/SOCCER-PLAYED-MATCH-EVENTS-2026-12-12.md) · [NBA events](audits/NBA-SHARED-MATCH-EVENTS-2026-12-12.md)
+- [x] Verify the Soccer Career world ID from normal academy entry through first senior terms, permanent transfer, a second senior season and exact reloads. Older saves reopen without being assigned a new ID. [World identity audit](audits/SOCCER-CAREER-WORLD-IDENTITY-2026-12-12.md)
+- [x] Verify NBA regular-season batch advancement, pause and resume. A native blocked writer let the browser pause before the first batch finished. Exactly five played rounds were kept. The resumed season matched all 1,230 scores, and the ignored-pause control advanced too far. [Batch evidence](audits/NBA-REGULAR-SEASON-CHECKPOINTS-2026-12-12.md)
 - [ ] Extend the verified event and clock contracts beyond settled club matches and add the remaining command, profile and adapter coverage.
 - [x] Verify the Soccer Career two-tab save and restore using a real turn, the original selected slot and exact displaced save bytes. [Save and restore evidence](audits/SOCCER-CAREER-SAVE-CONCURRENCY-2026-12-11.md)
 - [x] Verify NRL Team Manager's manual, season and boot restore protections and its separate World Cup save. Two real browser tabs retained the exact winning club save. [NRL save verification](audits/NRL-SAVE-CONCURRENCY-2026-12-11.md)

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NbaSharedSeason } from '@/lib/nbaSharedSeason';
+import { advanceNbaSharedSeasonWithEvents, type NbaSharedTurnCommand } from '@/lib/nbaSharedSeasonEvents';
 import {
   commitNbaSharedSeason,
   loadNbaSharedSeason,
@@ -8,6 +9,7 @@ import {
 } from '@/lib/nbaSharedSeasonSave';
 
 const CHANNEL = 'dukb-nba-shared-season';
+const REGULAR_SEASON_BATCH_ROUNDS = 5;
 
 function newest(current: NbaSharedSeason | null, received: NbaSharedSeason | null) {
   return current && received?.id === current.id && received.revision < current.revision ? current : received;
@@ -17,7 +19,9 @@ export function useNbaSharedSeason() {
   const [world, setWorld] = useState<NbaSharedSeason | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(true);
+  const [simulatingRegularSeason, setSimulatingRegularSeason] = useState(false);
   const saving = useRef(false);
+  const pauseRequested = useRef(false);
   const channel = useRef<BroadcastChannel | null>(null);
 
   useEffect(() => {
@@ -51,32 +55,41 @@ export function useNbaSharedSeason() {
     void refresh();
     return () => {
       alive = false;
+      pauseRequested.current = true;
       window.removeEventListener('focus', refresh);
       channel.current?.close();
       channel.current = null;
     };
   }, []);
 
-  const commit = async (change: NbaSharedSeasonChange) => {
+  const runSave = async (change: NbaSharedSeasonChange, shouldContinue?: (latest: NbaSharedSeason) => boolean) => {
     if (pending || saving.current || (error && !world)) return false;
     saving.current = true;
     setPending(true);
+    let previous = world;
+    let wrote = false;
     try {
-      const next = await commitNbaSharedSeason(world, change);
-      setWorld(previous => newest(previous, next));
+      do {
+        const next = await commitNbaSharedSeason(previous, change);
+        setWorld(current => newest(current, next));
+        if (!next || next.revision === previous?.revision) break;
+        previous = next;
+        wrote = true;
+        try {
+          channel.current?.postMessage(next.revision);
+        } catch {
+          // A missed notification cannot undo the saved revision.
+        }
+      } while (previous && shouldContinue?.(previous));
       setError(null);
-      if (!next || next.revision === world?.revision) return false;
-      try {
-        channel.current?.postMessage(next.revision);
-      } catch {
-        // A missed notification cannot undo the saved revision.
-      }
-      return true;
+      return wrote;
     } catch (failure) {
       if (failure instanceof NbaSharedSeasonConflict) {
-        const latest = await loadNbaSharedSeason().catch(() => world);
-        setWorld(previous => newest(previous, latest));
+        const latest = await loadNbaSharedSeason().catch(() => previous);
+        setWorld(current => newest(current, latest));
         setError(failure.message);
+      } else if (shouldContinue && wrote && previous) {
+        setError(`Saved through round ${previous.league.round - 1}. Try again to continue.`);
       } else {
         setError('The change could not be saved. Your previous season is safe. Try the action again.');
       }
@@ -87,5 +100,23 @@ export function useNbaSharedSeason() {
     }
   };
 
-  return { world, error, pending, commit };
+  const commit = (change: NbaSharedSeasonChange) => runSave(change);
+
+  const simulateRegularSeason = async (role: NbaSharedTurnCommand['role']) => {
+    if (pending || saving.current || world?.phase !== 'regular') return false;
+    pauseRequested.current = false;
+    setSimulatingRegularSeason(true);
+    try {
+      return await runSave(current => current && advanceNbaSharedSeasonWithEvents(current, {
+        worldId: current.id, season: current.league.season, round: current.league.round,
+        action: 'sim-regular-season', role,
+      }, REGULAR_SEASON_BATCH_ROUNDS), latest => !pauseRequested.current && latest.phase === 'regular');
+    } finally {
+      setSimulatingRegularSeason(false);
+    }
+  };
+
+  const pauseRegularSeason = () => { pauseRequested.current = true; };
+
+  return { world, error, pending, commit, simulateRegularSeason, pauseRegularSeason, simulatingRegularSeason };
 }

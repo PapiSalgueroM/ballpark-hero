@@ -487,7 +487,7 @@ function Trades({ world, pending, onOffer }: {
 }
 
 export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
-  const { world, error, pending, commit } = useNbaSharedSeason();
+  const { world, error, pending, commit, simulateRegularSeason, pauseRegularSeason, simulatingRegularSeason } = useNbaSharedSeason();
   const [name, setName] = useState('');
   const [position, setPosition] = useState<NbaPos>('G');
   const [selectedTeam, setSelectedTeam] = useState('BOS');
@@ -642,14 +642,17 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
             <p className="mt-1 text-sm font-semibold" data-shared-season-year>{world.league.season} season</p>
             {athlete && <p className="mt-1 break-words text-sm text-muted-foreground">{athlete.name} · {athlete.pos} · {athlete.ovr} OVR{athlete.out > 0 ? ' · Injured' : ''}</p>}
             {world.openingSigning && <SigningReceipt signing={world.openingSigning} />}
-            <p ref={phaseLabel} tabIndex={-1} className="mt-1 text-sm" data-shared-season-phase>
-              {world.phase === 'regular' ? `Round ${world.league.round} of ${NBA_SHARED_ROUNDS}${nextOpponent ? ` · Next ${nextOpponent}` : ''}`
-                : world.phase === 'postseason' ? 'Regular season finished · Postseason ready' : 'Season complete'}
+            <p ref={phaseLabel} tabIndex={-1} className="mt-1 text-sm" data-shared-season-phase role={simulatingRegularSeason ? 'status' : undefined}>
+              {simulatingRegularSeason ? `Saved ${world.league.round - 1} of ${NBA_SHARED_ROUNDS} rounds`
+                : world.phase === 'regular' ? `Round ${world.league.round} of ${NBA_SHARED_ROUNDS}${nextOpponent ? ` · Next ${nextOpponent}` : ''}`
+                  : world.phase === 'postseason' ? 'Regular season finished · Postseason ready' : 'Season complete'}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {world.phase === 'regular' && <>
                 <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => play('play-round')}>Play next round</button>
-                <button type="button" className={buttonClass} disabled={pending} onClick={() => play('sim-regular-season')}>Sim regular season</button>
+                {simulatingRegularSeason
+                  ? <button type="button" className={buttonClass} onClick={pauseRegularSeason}>Pause after this batch</button>
+                  : <button type="button" className={buttonClass} disabled={pending} onClick={() => { void simulateRegularSeason(role); }}>Sim regular season</button>}
               </>}
               {world.phase === 'postseason' && <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => play('play-postseason')}>Play postseason</button>}
               {world.phase === 'complete' && <button type="button" className={primaryButtonClass} disabled={pending}

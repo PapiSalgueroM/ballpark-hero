@@ -15,6 +15,7 @@ const eventControl = process.env.NBA_SHARED_EVENT_CONTROL;
 assert(eventControl === undefined || eventControl === 'missing-tail', 'Unknown NBA match event control.');
 const career = '/nba-my-career';
 const office = '/nba-front-office';
+const regularBatchRounds = 5;
 const careerKey = 'nba-my-career-save-v1';
 const officeKey = 'nba-front-office-save-v1';
 const fixture = JSON.parse(readFileSync('src/test/fixtures/nbaOldSaves1103.json', 'utf8'));
@@ -50,12 +51,15 @@ function checkMatchEvents(before, after, action, kind) {
   assert.equal(events.length, past.length + fixtures.length, 'Only newly settled featured games emit events.');
   assert.deepEqual(events.slice(0, past.length), past);
   fixtures.forEach((row, index) => {
+    const round = action === 'sim-regular-season'
+      ? before.league.round + regularBatchRounds * Math.floor((row.round - before.league.round) / regularBatchRounds)
+      : before.league.round;
     assert.deepEqual(events[past.length + index], {
       kind: 'MatchCompleted', version: 1, id: `${scope}:match:${row.id}`, worldId: after.id,
       actor: { kind, id: `${after.id}:${kind}:${kind === 'athlete' ? after.athleteId : after.team}` },
       subject: { kind: 'match', id: row.id },
       timestamp: { season: after.league.season, round: row.round },
-      source: { adapter: 'nba-shared-season', edition, commandId: `${scope}:round-${before.league.round}:${action}`, action },
+      source: { adapter: 'nba-shared-season', edition, commandId: `${scope}:round-${round}:${action}`, action },
       references: { homeClub: row.home, awayClub: row.away },
       payload: {
         id: row.id, stage: row.stage, round: row.round, home: row.home, away: row.away,
@@ -489,6 +493,7 @@ try {
     const regular = await waitForWorld(page, world => world.phase === 'postseason');
     assert.equal(regular.games.length, 82);
     assert.equal(regular.results.length, 1230);
+    assert.equal(regular.revision, afterRetry.revision + Math.ceil((regular.league.round - afterRetry.league.round) / regularBatchRounds));
     assert.equal(Object.values(regular.league.teams).filter(team => team.wins + team.losses === 82).length, 30);
     checkMatchEvents(afterRetry, regular, 'sim-regular-season', 'athlete');
 
