@@ -1,3 +1,7 @@
+### December 12, 2026. Master requirements trace
+
+The permanent checklist now maps 32 Word specification sections to scoped evidence and the work still open. All 85 source and evidence references resolve to tracked files. [Requirements trace](audits/MASTER-REQUIREMENTS-TRACE-2026-12-12.md)
+
 ### December 12, 2026. Linked NBA rotation history
 
 Both linked NBA roles now reopen accepted front office lineup choices during the season and from a finished archive. The exact build at 390 and 1280 pixels refused and retried one swap, kept both 36-minute game boxes through the lineup restoration and preserved the sibling world. Removing the real receipt failed both controls. All 122 focused tests, app types, the build and all 15 site-output checks passed. [Rotation history](audits/NBA-SHARED-ROTATION-HISTORY-2026-12-12.md)

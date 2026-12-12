@@ -1,6 +1,6 @@
 # Master specification progress
 
-The December 4, 2026 Word specification was reviewed in full against GitHub main at `0800e9da0`. This checklist tracks its acceptance gates alongside the [design blueprint](BLUEPRINT.md), [architecture audit](ARCHITECTURE.md), [data model](DATA_MODEL.md), [test plan](TEST_PLAN.md) and [release history](PROJECT-STATE.md). The separately requested `DoUKnowBall_Goal.md` was absent from the repository, worktrees, Downloads and other checked folders. Its contents still need to be reconciled when available.
+The December 4, 2026 Word specification was reviewed in full against GitHub main at `0800e9da0`. This checklist tracks its acceptance gates alongside the [requirements trace](audits/MASTER-REQUIREMENTS-TRACE-2026-12-12.md), [design blueprint](BLUEPRINT.md), [architecture audit](ARCHITECTURE.md), [data model](DATA_MODEL.md), [test plan](TEST_PLAN.md) and [release history](PROJECT-STATE.md). The separately requested `DoUKnowBall_Goal.md` was absent from the repository, worktrees, Downloads and other checked folders. Its contents still need to be reconciled when available.
 
 ## Priority 1. Admin intake
 
@@ -35,6 +35,7 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 - [x] Refresh at 6:17:13 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 44.
 - [x] Refresh at 6:26:13 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 44.
 - [x] Refresh at 6:35:08 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 44.
+- [x] Refresh at 6:42:52 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 44.
 - [ ] Close the investigation and implementation work below. Changes to the reports' live status require verified release evidence.
 - [x] Fix the recovery overlap in Club Manager. Both setup actions and Quick Sim passed direct pointer checks at 320 and 390 pixels, with both backups and the parked career intact. The NFL My Career modal footer passed its neighboring check. [Club Manager evidence](audits/CLUB-MANAGER-RECOVERY-DOCKS-2026-12-12.md)
 - [x] Fix the concurrent restore losses in classic NBA Front Office, College Football Dynasty and College Basketball Dynasty. The browser kept exactly one byte-for-byte copy of each accepted result. Duke could also advance while Alabama's separate save lock was held. [Classic career recovery evidence](audits/CLASSIC-CAREER-RECOVERY-2026-12-12.md)
@@ -165,7 +166,7 @@ The save audit reproduced lost turns and conflicting imports in Soccer Career an
 - [x] Verify NRL Team Manager's manual, season and boot restore protections and its separate World Cup save. Two real browser tabs retained the exact winning club save. [NRL save verification](audits/NRL-SAVE-CONCURRENCY-2026-12-11.md)
 - [x] Repair the reproduced Club Manager, Rebuild, Wonderkid Factory and Hall of Champions recovery races and replay their save journeys. [Save recovery and browser evidence](audits/CAREER-RECOVERY-CONCURRENCY-2026-12-11.md)
 - [ ] Verify and keep current §31's [architecture](ARCHITECTURE.md), [data model](DATA_MODEL.md), [sport adapters](SPORT_ADAPTERS.md), [simulation rules](SIMULATION_RULES.md), [AI behavior](AI_BEHAVIOR.md), [test plan](TEST_PLAN.md), [decisions](DECISIONS.md) and [changelog](CHANGELOG.md).
-- [ ] Track requirement-level status for §§1 to 29, §§33 to 35 and the acceptance gates. A verified check should link to its code, fixture or recorded result.
+- [x] Map each requirement in §§1 to 29 and §§33 to 35 to its available evidence and remaining acceptance. The trace also lists the six §34 gates and links their release tests. [Requirements trace](audits/MASTER-REQUIREMENTS-TRACE-2026-12-12.md)
 - [ ] Finish the full offline simulation sweep. A separate 891-harness run on `173c27ae7` was interrupted before its summary when Windows ran low on available memory. The next four batches and their reruns have passing evidence for 42 of 46 items. Four remain open, including three live-service checks. [Batch results](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)
 
 ### Requirement inventory by chapter
