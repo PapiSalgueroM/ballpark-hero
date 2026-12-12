@@ -25,6 +25,10 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 - Club Manager confirms staff actions after the save accepts them. The NFL athlete viewer rejects an impossible pairing through the shared competition reader. [Staff write](audits/CLUB-MANAGER-STAFF-SAVE-2026-12-12.md) and [NFL saved replay](audits/NFL-MY-CAREER-SAVED-REPLAY-2026-12-12.md)
 
+- Both soccer careers identify when a simulated 2025 Club World Cup draw decided who advanced. Both linked NBA roles can explicitly delegate a complete offseason draft, and the shared archive identifies the staff choice. [Cup qualification](audits/SOCCER-2025-CLUB-WORLD-CUP-DRAW-2026-12-12.md) and [NBA draft](audits/NBA-SHARED-DRAFT-2026-12-12.md)
+
+- Club Manager acknowledges facility upgrades and academy signings only after the save accepts the action. The graduate's squad role and appearance record are written at signing. [Desk saves](audits/CLUB-MANAGER-DESK-WRITES-2026-12-12.md)
+
 ## December 11, 2026 played Championship
 
 The 2026/27 Championship has 46 playable rounds with 552 verified pairings and 533 corroborated senior registrations. The saved table seeds the promotion bracket, and the match book carries availability and timed goals through the play-offs. A seeded Wolves playthrough reached the 2027 Premier League after a sixth-place finish. Old Championship saves retain their previous fast-season flow. [Evidence and assumptions](audits/SOCCER-CAREER-PLAYED-CHAMPIONSHIP-2026-12-11.md)

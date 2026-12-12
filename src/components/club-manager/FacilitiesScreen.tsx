@@ -8,6 +8,7 @@ import type { FacilityId } from '@/lib/clubManagerFacilities';
 import { CelebrationStyles } from '@/components/club-manager/Celebration';
 import { useDeskCue } from '@/components/club-manager/deskCue';
 import type { DeskCueRead } from '@/components/club-manager/deskCue';
+import type { ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 
 /**
  * Round 963: the training ground's line, plus the men its lift would be cut
@@ -29,7 +30,7 @@ function effectLine(state: CareerState, id: FacilityId): string {
 
 interface FacilitiesScreenProps {
   career: CareerState;
-  onUpgrade: (id: FacilityId) => void;
+  onUpgrade: (id: FacilityId) => void | ClubManagerSaveResult;
 }
 
 export function FacilitiesScreen({ career, onUpgrade }: FacilitiesScreenProps) {

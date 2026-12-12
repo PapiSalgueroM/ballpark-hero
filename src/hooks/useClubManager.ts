@@ -1511,10 +1511,23 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   const pushSponsorOffer = useCallback((offerId: string) => {
     setCareer(prev => (prev ? pushSponsor(prev, offerId) ?? prev : prev));
   }, []);
+  const commitClubAction = useCallback((make: (c: CareerState) => CareerState | null) => actionWrite(() => {
+    if (phase !== 'hub' || !holdsActiveSlot() || movedOn()) return false;
+    const now = careerRef.current;
+    if (!now) return false;
+    const next = make(now);
+    if (!next) return false;
+    if (next === now) return true;
+    if (!persist(next)) return false;
+    careerRef.current = next;
+    setCareer(next);
+    setDeskNote(null);
+    return true;
+  }, false), [actionWrite, phase, holdsActiveSlot, movedOn, persist]);
+
   /* Round 467: the facilities desk. */
-  const buyFacility = useCallback((id: FacilityId) => {
-    setCareer(prev => (prev ? upgradeClubFacility(prev, id) ?? prev : prev));
-  }, []);
+  const buyFacility = useCallback((id: FacilityId) =>
+    commitClubAction(c => upgradeClubFacility(c, id)), [commitClubAction]);
   /* Round 514: the three start options. Each one returns null when it would
      change nothing, so `?? prev` leaves the save alone. */
   const setCurrency = useCallback((code: CurrencyCode) => {
@@ -1546,20 +1559,6 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   const spendPoint = useCallback((tree: SkillTree) => {
     setCareer(prev => (prev ? spendSkillPoint(prev, tree) ?? prev : prev));
   }, []);
-  const commitClubAction = useCallback((make: (c: CareerState) => CareerState | null) => actionWrite(() => {
-    if (phase !== 'hub' || !holdsActiveSlot() || movedOn()) return false;
-    const now = careerRef.current;
-    if (!now) return false;
-    const next = make(now);
-    if (!next) return false;
-    if (next === now) return true;
-    if (!persist(next)) return false;
-    careerRef.current = next;
-    setCareer(next);
-    setDeskNote(null);
-    return true;
-  }, false), [actionWrite, phase, holdsActiveSlot, movedOn, persist]);
-
   /* Round 471: the staff desk. Four posts, and the rival on the phone. */
   const appointStaff = useCallback((post: StaffPostId, candidateId: string) =>
     commitClubAction(c => hireStaff(c, post, candidateId)), [commitClubAction]);
@@ -1765,9 +1764,8 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setCareer(prev => (prev ? recallScout(prev, scoutId) : prev));
   }, []);
 
-  const promote = useCallback((prospectId: string) => {
-    setCareer(prev => (prev ? promoteProspect(prev, prospectId) ?? prev : prev));
-  }, []);
+  const promote = useCallback((prospectId: string) =>
+    commitClubAction(c => promoteProspect(c, prospectId)), [commitClubAction]);
 
   const release = useCallback((prospectId: string) => {
     setCareer(prev => (prev ? releaseProspect(prev, prospectId) : prev));

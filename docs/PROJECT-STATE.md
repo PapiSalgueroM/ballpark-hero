@@ -1,3 +1,7 @@
+### December 12, 2026. Club World Cup cutoff draws, NBA staff drafts and Club Manager desks
+
+Club Manager and Soccer Career now show when a simulated draw decided a Club World Cup group qualifier. Both widths kept the exact group results. Both linked NBA roles reopened two delegated 60-pick drafts and kept the sibling world unchanged. Club Manager waits for an accepted facility upgrade or academy signing and saves a graduate's squad role on signing. A blocked write and quota retry preserved the exact saves on both widths. App types, the build and all 15 site-output checks passed. [Cup qualification](audits/SOCCER-2025-CLUB-WORLD-CUP-DRAW-2026-12-12.md), [NBA draft](audits/NBA-SHARED-DRAFT-2026-12-12.md) and [Desk saves](audits/CLUB-MANAGER-DESK-WRITES-2026-12-12.md)
+
 ### December 12, 2026. Staff write confirmation and NFL opponent integrity
 
 Club Manager now waits for a saved staff decision before confirming it. Both browser widths kept the prior staff member through a held lock and quota refusal. Retrying saved one payoff and reopened its exact bytes. The NFL reader also refused a saved same-team match without losing the season totals. It reopened all 17 valid rows on both widths. The achievement and full-season activity harnesses passed with an effective control each. App types, the build and all 15 site-output checks passed. [Staff save](audits/CLUB-MANAGER-STAFF-SAVE-2026-12-12.md), [NFL saved replay](audits/NFL-MY-CAREER-SAVED-REPLAY-2026-12-12.md) and [Offline batches](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)

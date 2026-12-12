@@ -1,8 +1,10 @@
 import type { CareerState } from '@/lib/clubManager';
 import { readClubWorldCup2025Schedule } from '@/data/clubWorldCup2025Schedule';
 import { ClubWorldCupScheduleLine } from '@/components/game/ClubWorldCupScheduleLine';
+import { clubWorldCupQualificationDrawNote } from '@/lib/soccerClubWorldCup';
 
 export function ClubWorldCupCard({ cup }: { cup: NonNullable<CareerState['clubWorldCup2025']> }) {
+  const qualificationDraw = clubWorldCupQualificationDrawNote(cup);
   return (
     <div data-cm-club-world-cup className="space-y-3 rounded-xl border border-border bg-card p-3 text-left">
       <div>
@@ -26,6 +28,7 @@ export function ClubWorldCupCard({ cup }: { cup: NonNullable<CareerState['clubWo
           ))}
         </tbody>
       </table>
+      {qualificationDraw && <p className="text-xs text-muted-foreground" data-cwc-qualification-draw>{qualificationDraw}</p>}
       <ol className="space-y-1 text-xs">
         {cup.matches.map(match => (
           <li key={match.stage + match.home + match.away} className="rounded-md bg-secondary/40 px-2 py-1.5">

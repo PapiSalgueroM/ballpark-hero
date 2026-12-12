@@ -50,6 +50,7 @@ export interface ClubWorldCupCampaign {
   club: string;
   group: Group;
   table: GroupRow[];
+  qualificationDraw?: string[];
   matches: (Match & { player?: PlayerMatch })[];
   result: Stage | 'Winner';
   champion: string;
@@ -91,17 +92,34 @@ function splitTies(rows: GroupRow[], compare: (a: GroupRow, b: GroupRow) => numb
   return ties;
 }
 
-// The rules repeat head-to-head for any smaller tied subset. Fully level clubs draw lots here.
-// https://www.fifa.com/en/articles/group-stage-who-will-qualify-permutations
+// Repeat head-to-head for smaller tied subsets. The simulation uses lots after its sporting criteria.
+// https://digitalhub.fifa.com/m/18848e4224efbd91/original/FCWC25_Regulations_EN.pdf#page=23
 function rankGroup(clubs: readonly string[], matches: readonly Match[], seed: string) {
+  const drawTies: GroupRow[][] = [];
   const rankTied = (rows: GroupRow[]): GroupRow[] => {
     if (rows.length < 2) return rows;
     const mini = groupTotals(rows.map(row => row.club), matches);
     const ties = splitTies(rows, (a, b) => tableOrder(mini.get(a.club)!, mini.get(b.club)!));
     if (ties.length > 1) return ties.flatMap(rankTied);
-    return shuffled(rows, keyedRng(seed)).sort(goalsOrder);
+    const ordered = splitTies(shuffled(rows, keyedRng(seed)), goalsOrder);
+    drawTies.push(...ordered.filter(tie => tie.length > 1));
+    return ordered.flat();
   };
-  return splitTies([...groupTotals(clubs, matches).values()], (a, b) => b.points - a.points).flatMap(rankTied);
+  const table = splitTies([...groupTotals(clubs, matches).values()], (a, b) => b.points - a.points).flatMap(rankTied);
+  const qualificationDraw = drawTies.find(tie => tie.includes(table[1]) && tie.includes(table[2]))?.map(row => row.club);
+  return { table, qualificationDraw };
+}
+
+export function clubWorldCupQualificationDrawNote({ table, qualificationDraw }: Pick<ClubWorldCupCampaign, 'table' | 'qualificationDraw'>): string | undefined {
+  if (!Array.isArray(qualificationDraw) || qualificationDraw.length < 2 || qualificationDraw.length > table.length) return;
+  const start = table.findIndex(row => row.club === qualificationDraw[0]);
+  if (start < 0 || start >= 2 || start + qualificationDraw.length <= 2
+    || qualificationDraw.some((club, index) => {
+      const row = table[start + index];
+      return !row || row.club !== club || tableOrder(table[start], row) !== 0;
+    })) return;
+  const advanced = qualificationDraw.slice(0, 2 - start).join(' and ');
+  return `${advanced} advanced from a simulated draw for group qualification. Team conduct points unavailable.`;
 }
 
 // Slots 49 to 63 follow the published 2025 bracket.
@@ -141,10 +159,13 @@ export function simulateClubWorldCup2025(seed: string, tierOf: (club: string) =>
     }
   }
   const tables = {} as Record<Group, GroupRow[]>;
+  const qualificationDraws: Partial<Record<Group, string[]>> = {};
   for (const group of Object.keys(CLUB_WORLD_CUP_2025_GROUPS) as Group[]) {
     const clubs = CLUB_WORLD_CUP_2025_GROUPS[group];
     const fixtures = matches.filter(match => match.group === group);
-    tables[group] = rankGroup(clubs, fixtures, `club-world-cup|2025|${seed}|${group}|lots`);
+    const ranked = rankGroup(clubs, fixtures, `club-world-cup|2025|${seed}|${group}|lots`);
+    tables[group] = ranked.table;
+    if (ranked.qualificationDraw) qualificationDraws[group] = ranked.qualificationDraw;
   }
   const draw: [Group, Group][] = [['A', 'B'], ['C', 'D'], ['B', 'A'], ['D', 'C'], ['E', 'F'], ['G', 'H'], ['H', 'G'], ['F', 'E']];
   const winners = (pairs: [number, number][], preceding: DecidedMatch[], stage: Stage) => pairs.map(([a, b]) => (
@@ -158,7 +179,7 @@ export function simulateClubWorldCup2025(seed: string, tierOf: (club: string) =>
     const [date, venue] = CLUB_WORLD_CUP_2025_SCHEDULE[index];
     return { ...match, schedule: { matchNumber: index + 1, date, venue } };
   });
-  return { tables, matches: scheduled, champion: final.winner };
+  return { tables, matches: scheduled, champion: final.winner, qualificationDraws };
 }
 
 export function clubWorldCup2025TeamCampaign(club: string, seed: string, tierOf: (club: string) => number): Omit<ClubWorldCupCampaign, 'apps' | 'goals' | 'assists' | 'cleanSheets' | 'annualRating'> | undefined {
@@ -168,7 +189,9 @@ export function clubWorldCup2025TeamCampaign(club: string, seed: string, tierOf:
   if (!group) return;
   const tournament = simulateClubWorldCup2025(seed, tierOf);
   const matches = tournament.matches.filter(match => match.home === enteredClub || match.away === enteredClub);
+  const qualificationDraw = tournament.qualificationDraws[group];
   return { edition: 2025, club: enteredClub, group, table: tournament.tables[group], matches, champion: tournament.champion,
+    ...(qualificationDraw ? { qualificationDraw } : {}),
     result: tournament.champion === enteredClub ? 'Winner' : matches.at(-1)!.stage };
 }
 

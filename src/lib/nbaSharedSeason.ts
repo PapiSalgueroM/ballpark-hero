@@ -9,7 +9,7 @@ import {
 } from './nbaFrontOffice';
 import { nbaSetRotationSlot } from './nbaRotation';
 import { nbaBoxScore, nbaCloseSeasonStats, type NbaBox } from './nbaSeasonStats';
-import { chooseNbaSharedDraftProspect, type NbaSharedDraftReceipt } from './nbaSharedDraft';
+import { chooseNbaSharedDraftProspect, delegateNbaSharedDraft, type NbaSharedDraftReceipt } from './nbaSharedDraft';
 import type { NbaSharedSigningReceipt } from './nbaSharedSigning';
 import type { NbaSharedRehabReceipt } from './nbaSharedRehab';
 import { nbaSharedTrainingEvent, NBA_SHARED_TRAINING_LIMIT, type NbaSharedTrainingEvent } from './nbaSharedTraining';
@@ -294,12 +294,10 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
   return next;
 }
 
-export function startNextNbaSharedSeason(world: NbaSharedSeason, prospectId?: string): NbaSharedSeason {
+function rollOverNbaSharedSeason(world: NbaSharedSeason, draft: ReturnType<typeof chooseNbaSharedDraftProspect>): NbaSharedSeason {
   if (world.phase !== 'complete' || !world.champion) return world;
   const { openingSigning, matchEvents, rehabSessions, trainingEvents, trades, calendar, dateAdvance: _dateAdvance, ...continuing } = world;
   const { league, games, results, postseason, champion, team, athleteId } = continuing;
-  const draft = prospectId === undefined ? null : chooseNbaSharedDraftProspect(world, prospectId);
-  if (prospectId !== undefined && !draft) return world;
   const archived: NbaSharedSeasonArchive = structuredClone({ league, games, results, postseason, champion, team, athleteId,
     ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}),
     ...(rehabSessions ? { rehabSessions } : {}), ...(trainingEvents ? { trainingEvents } : {}),
@@ -322,6 +320,17 @@ export function startNextNbaSharedSeason(world: NbaSharedSeason, prospectId?: st
     phase: 'regular', champion: null, games: [], results: [], postseason: [],
     trainedRound: null, trainingSessions: 0,
   };
+}
+
+export function startNextNbaSharedSeason(world: NbaSharedSeason, prospectId?: string): NbaSharedSeason {
+  if (prospectId === undefined) return rollOverNbaSharedSeason(world, null);
+  const draft = chooseNbaSharedDraftProspect(world, prospectId);
+  return draft ? rollOverNbaSharedSeason(world, draft) : world;
+}
+
+export function startNextNbaSharedSeasonWithStaffDraft(world: NbaSharedSeason): NbaSharedSeason {
+  const draft = delegateNbaSharedDraft(world);
+  return draft ? rollOverNbaSharedSeason(world, draft) : world;
 }
 
 export function setNbaSharedRotation(world: NbaSharedSeason, slot: number, id: string): NbaSharedSeason {

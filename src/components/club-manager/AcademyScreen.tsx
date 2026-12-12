@@ -11,13 +11,14 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { CelebrationStyles } from '@/components/club-manager/Celebration';
 import { DeskCueLine, useDeskCue } from '@/components/club-manager/deskCue';
 import type { DeskCueRead } from '@/components/club-manager/deskCue';
+import type { ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 
 interface AcademyScreenProps {
   career: CareerState;
   onUpgrade: (kind: FacilityKind) => void;
   onHire: (candidateId: string, regionId: string, weeks: number) => void;
   onRecall: (scoutId: string) => void;
-  onPromote: (prospectId: string) => void;
+  onPromote: (prospectId: string) => void | ClubManagerSaveResult;
   onRelease: (prospectId: string) => void;
 }
 

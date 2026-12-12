@@ -7,7 +7,7 @@ import { NBA_ROSTER_MAX, nbaCapUsed, type NbaPos } from '@/lib/nbaFrontOffice';
 import { NBA_ROTATION_MINUTES, nbaRotationPreferences, nbaRotationSlots } from '@/lib/nbaRotation';
 import {
   createNbaSharedSeason, nbaSharedCompletedMatches, nbaSharedStandings, setNbaSharedRotation,
-  previewNbaSharedDraft, startNextNbaSharedSeason, resolveNbaSharedTrade, trainNbaSharedAthlete, NBA_SHARED_ROUNDS,
+  previewNbaSharedDraft, startNextNbaSharedSeason, startNextNbaSharedSeasonWithStaffDraft, resolveNbaSharedTrade, trainNbaSharedAthlete, NBA_SHARED_ROUNDS,
   NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_TRAINING_LIMIT,
   type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonRecord, type NbaSharedTradeDecline, type NbaSharedTradeReceipt,
 } from '@/lib/nbaSharedSeason';
@@ -426,7 +426,8 @@ function SeasonArchive({ world }: { world: NbaSharedSeason }) {
             {archived.draft.picks.map(pick => (
               <li key={pick.playerId} className="px-3 py-2 text-sm">
                 <p className="font-semibold">Pick {pick.overall} · {teamName(pick.team)}</p>
-                <p>{pick.name} · {pick.position}{pick.selectedBy === 'manager' ? ' · Your pick' : ''}</p>
+                <p>{pick.name} · {pick.position}{pick.selectedBy === 'manager' ? ' · Your pick'
+                  : archived.draft?.source === 'staff' && pick.selectedBy === 'staff' ? ' · Staff pick' : ''}</p>
               </li>
             ))}
           </ol>
@@ -667,7 +668,7 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
   const profile = world && athlete && nbaSharedAthleteProfile(world.id, athlete);
   const completed = useMemo(() => world && nbaSharedCompletedMatches(world), [world]);
   const currentWindow = world?.phase === 'regular' ? nbaSharedRoundWindows(world)[world.league.round - 1] : undefined;
-  const draftPreview = useMemo(() => world && !career && panel === 'draft' ? previewNbaSharedDraft(world) : null, [world, career, panel]);
+  const draftPreview = useMemo(() => world?.phase === 'complete' ? previewNbaSharedDraft(world) : null, [world]);
   const latest = world?.games[world.games.length - 1];
   const latestResult = latest && completed?.get(latest.id);
   const played = team ? team.wins + team.losses : 0;
@@ -840,8 +841,12 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
                   : <button type="button" className={buttonClass} disabled={pending} onClick={() => { void simulateRegularSeason(role); }}>Sim regular season</button>}
               </>}
               {world.phase === 'postseason' && <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => play('play-postseason')}>Play postseason</button>}
-              {world.phase === 'complete' && <button type="button" className={primaryButtonClass} disabled={pending}
-                onClick={() => { void perform(startNextNbaSharedSeason); }}>Start next season</button>}
+              {world.phase === 'complete' && <>
+                <button type="button" className={primaryButtonClass} disabled={pending}
+                  onClick={() => { void perform(startNextNbaSharedSeason); }}>Start next season</button>
+                {draftPreview && <button type="button" className={buttonClass} disabled={pending}
+                  onClick={() => { void perform(startNextNbaSharedSeasonWithStaffDraft); }}>Staff draft and start next season</button>}
+              </>}
               {career && world.phase === 'regular' && (
                 <button type="button" className={buttonClass} disabled={pending || !canTrain}
                   onClick={() => { void perform(trainNbaSharedAthlete); }}>Train player</button>

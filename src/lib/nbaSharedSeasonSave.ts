@@ -1,7 +1,7 @@
 import { NBA_ROSTER_MAX, NBA_TIPOFF_MIN, nbaMinContract, type NbaLeague } from './nbaFrontOffice';
 import { signNbaSharedMinimum } from './nbaSharedSigning';
 import type { NbaSharedDraftReceipt } from './nbaSharedDraft';
-import { hasNbaSharedClubs, isNbaSharedSlate, tradeNbaSharedPlayers, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, trainNbaSharedAthlete, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
+import { hasNbaSharedClubs, isNbaSharedSlate, startNextNbaSharedSeasonWithStaffDraft, tradeNbaSharedPlayers, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, trainNbaSharedAthlete, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
 import { advanceNbaSharedDateBatch, validNbaSharedMatchEvents } from './nbaSharedSeasonEvents';
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
 import { validNbaSharedTrainingEvents } from './nbaSharedTraining';
@@ -221,7 +221,8 @@ function validDraftReceipt(archive: NbaSharedSeasonArchive): boolean {
   const { draft, league, team } = archive;
   if (draft === undefined) return true;
   const clubs = Object.keys(league.teams);
-  if (!isRecord(draft) || draft.year !== league.season + 1 || !Array.isArray(draft.picks) || draft.picks.length !== clubs.length * 2) return false;
+  if (!isRecord(draft) || draft.year !== league.season + 1 || (draft.source !== undefined && draft.source !== 'staff')
+    || !Array.isArray(draft.picks) || draft.picks.length !== clubs.length * 2) return false;
   const ids = new Set<string>();
   const slots = new Set<string>();
   return draft.picks.every((pick, index) => {
@@ -229,8 +230,9 @@ function validDraftReceipt(archive: NbaSharedSeasonArchive): boolean {
     if (!isRecord(pick) || pick.overall !== index + 1 || pick.round !== round || !clubs.includes(pick.team)
       || typeof pick.playerId !== 'string' || !pick.playerId.startsWith(`shared-${draft.year}-prospect-`)
       || typeof pick.name !== 'string' || !pick.name || !['G', 'F', 'C'].includes(pick.position)
-      || !Number.isInteger(pick.age) || pick.age < 19 || pick.age > 21
-      || pick.selectedBy !== (pick.team !== team ? 'cpu' : round === 1 ? 'manager' : 'staff')) return false;
+      || !Number.isInteger(pick.age) || pick.age < 19 || pick.age > 21) return false;
+    const selectedBy = pick.team !== team ? 'cpu' : round === 1 && draft.source === undefined ? 'manager' : 'staff';
+    if (pick.selectedBy !== selectedBy) return false;
     const slot = `${pick.team}:${round}`;
     if (ids.has(pick.playerId) || slots.has(slot)) return false;
     ids.add(pick.playerId);
@@ -299,6 +301,10 @@ function keepsArchive(current: NbaSharedSeason, next: NbaSharedSeason): boolean 
     || next.team !== current.team || next.athleteId !== current.athleteId) return false;
   const { league, games, results, postseason, champion, team, athleteId, openingSigning, matchEvents, rehabSessions, trainingEvents, trades, calendar } = current;
   const { draft, ...archived } = updated[history.length];
+  if (draft?.source === 'staff') {
+    const expected = startNextNbaSharedSeasonWithStaffDraft(current);
+    return expected !== current && JSON.stringify({ ...expected, revision: next.revision }) === JSON.stringify(next);
+  }
   return JSON.stringify(archived) === JSON.stringify({ league, games, results, postseason, champion, team, athleteId,
     ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}),
     ...(rehabSessions ? { rehabSessions } : {}), ...(trainingEvents ? { trainingEvents } : {}),

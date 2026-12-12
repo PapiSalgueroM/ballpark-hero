@@ -24354,6 +24354,7 @@ export function promoteProspect(career: CareerState, prospectId: string): Career
   if (nation) player.nation = nation;
   player.wage = wageFor(player);
   next.squad = [...next.squad, player];
+  ensureRoles(next);
   next.academyGraduates = (next.academyGraduates ?? 0) + 1;
   next.aiHeadlines = [
     `\u{1F393} ${pr.name} has signed his first professional deal at ${next.clubName}.`,

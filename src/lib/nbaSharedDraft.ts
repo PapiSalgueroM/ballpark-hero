@@ -19,6 +19,7 @@ export interface NbaSharedDraftPick {
 
 export interface NbaSharedDraftReceipt {
   year: number;
+  source?: 'staff';
   picks: NbaSharedDraftPick[];
 }
 
@@ -74,15 +75,23 @@ export function previewNbaSharedDraft(world: NbaSharedSeason) {
   };
 }
 
-/** One manual first-round choice. Staff handles the club's remaining pick. */
-export function chooseNbaSharedDraftProspect(world: NbaSharedSeason, selection: string) {
+function completeSharedDraft(world: NbaSharedSeason, selection?: string) {
   const draw = openSharedDraft(world, selection);
   if (!draw) return null;
   const { host, league, ready } = draw;
-  const chosen = earnedPick(host, league, ready.night, world.team, ready.left, selection);
-  if (!chosen) return null;
-  const finished = earnedByStaff(host, league, chosen.night, world.team, chosen.left);
+  const remaining = selection === undefined ? ready : earnedPick(host, league, ready.night, world.team, ready.left, selection);
+  if (!remaining) return null;
+  const finished = earnedByStaff(host, league, remaining.night, world.team, remaining.left);
   if (!finished.done || draw.picks.length !== finished.night.slots.length) return null;
-  const receipt: NbaSharedDraftReceipt = { year: draw.year, picks: draw.picks };
+  const receipt: NbaSharedDraftReceipt = { year: draw.year, ...(selection === undefined ? { source: 'staff' } : {}), picks: draw.picks };
   return { league, receipt };
+}
+
+/** One manual first-round choice. Staff handles the club's remaining pick. */
+export function chooseNbaSharedDraftProspect(world: NbaSharedSeason, selection: string) {
+  return completeSharedDraft(world, selection);
+}
+
+export function delegateNbaSharedDraft(world: NbaSharedSeason) {
+  return completeSharedDraft(world);
 }

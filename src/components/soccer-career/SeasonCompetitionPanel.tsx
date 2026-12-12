@@ -144,6 +144,7 @@ export default function SeasonCompetitionPanel({ career, row, competition, calen
                 <th scope="row" className="break-words py-1 font-medium">{team.club}</th><td className="px-1">{team.played}</td><td className="px-1">{team.gf - team.ga}</td><td className="px-1">{team.points}</td>
               </tr>)}</tbody>
             </table>
+            {competition.group.qualificationDraw && <p className="mt-2 text-xs text-muted-foreground" data-cwc-qualification-draw>{competition.group.qualificationDraw}</p>}
           </div>}
           {stages.map((stage, stageIndex) => <section key={stageIndex} className="space-y-2 rounded-xl border border-border p-2" data-centre-cup-table={stageIndex}>
             <h4 className="text-xs font-bold">{stage.label}: {stage.position} of {stage.of}</h4>

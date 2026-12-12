@@ -20,7 +20,7 @@ assert.ok(vitestBin, 'vitest must be installed');
 const BOARD = 'src/components/aussie-rules-manager/AussieRulesLeagueBoard.tsx', HOOK = 'src/hooks/useAussieRulesLeague.ts';
 const LEAGUE = 'src/lib/aussieRulesLeague.ts';
 const FILES = ['src/test/aussieRulesLeague.test.ts', 'src/test/aussieRulesLeagueBoard.test.tsx', 'src/test/aussieRulesPickTrade.test.ts'];
-const TOTAL = 50;
+const TOTAL = 51;
 const independent = 'starts 18 fixed clubs of 36 generated players with unique names and a readable save';
 const controls = {
   /* The hub after the flag (review fix #6/#11): a stale panel from the match hid the premiership. */
