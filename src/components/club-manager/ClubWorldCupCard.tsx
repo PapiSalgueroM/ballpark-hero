@@ -1,7 +1,8 @@
 import type { CareerState } from '@/lib/clubManager';
 import { readClubWorldCup2025Schedule } from '@/data/clubWorldCup2025Schedule';
 import { ClubWorldCupScheduleLine } from '@/components/game/ClubWorldCupScheduleLine';
-import { clubWorldCupQualificationDrawNote } from '@/lib/soccerClubWorldCup';
+import { ClubWorldCupOtherGroupGames } from '@/components/game/ClubWorldCupOtherGroupGames';
+import { clubWorldCupQualificationDrawNote, readClubWorldCupOtherGroupMatches } from '@/lib/soccerClubWorldCup';
 
 export function ClubWorldCupCard({ cup }: { cup: NonNullable<CareerState['clubWorldCup2025']> }) {
   const qualificationDraw = clubWorldCupQualificationDrawNote(cup);
@@ -41,6 +42,7 @@ export function ClubWorldCupCard({ cup }: { cup: NonNullable<CareerState['clubWo
           </li>
         ))}
       </ol>
+      <ClubWorldCupOtherGroupGames matches={readClubWorldCupOtherGroupMatches(cup)} />
       <p className="text-xs font-semibold">Winner: {cup.champion}</p>
     </div>
   );

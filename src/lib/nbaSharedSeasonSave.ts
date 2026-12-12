@@ -6,6 +6,7 @@ import { advanceNbaSharedDateBatch, advanceNbaSharedSeasonWithEvents, validNbaSh
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
 import { validNbaSharedTrainingEvents } from './nbaSharedTraining';
 import { validNbaSharedInjuryEvents } from './nbaSharedInjuries';
+import { matchesNbaSharedSeasonAdvance, validNbaSharedSeasonAdvance } from './nbaSharedSeasonRollover';
 import { cancelNbaSharedDateAdvance, createNbaSharedCalendar, nbaSharedLastTradeRound, validNbaSharedCalendar, validNbaSharedDateAdvance } from './nbaSharedCalendar';
 import { NBA_SHARED_DEFAULT_SLOT, nbaSharedSlotKey, type NbaSharedSlot } from './nbaSharedSeasonSlots';
 import { NBA_SHARED_COMPETITION_RULES, NBA_SHARED_GAME_MINIMUM, validSimulationRound, validSimulationSeasonYear } from './simulationCompetitionRules';
@@ -286,6 +287,8 @@ function readWorld(value: unknown, slot: NbaSharedSlot): NbaSharedSeason | null 
     && validDraftReceipt(archived as unknown as NbaSharedSeasonArchive)
     && validNbaSharedMatchEvents(world.id, archived as unknown as NbaSharedSeasonArchive)
     && validNbaSharedTrainingEvents(world.id, archived as unknown as NbaSharedSeasonArchive)
+    && validNbaSharedSeasonAdvance(world.id, archived as unknown as NbaSharedSeasonArchive,
+      index === history.length - 1 ? world.calendar : history[index + 1]?.calendar)
     && validNbaSharedInjuryEvents(world.id, archived as unknown as NbaSharedSeasonArchive, archived.injuryEvents)))) {
     throw new Error(UNREADABLE_SAVE);
   }
@@ -302,8 +305,10 @@ function keepsArchive(current: NbaSharedSeason, next: NbaSharedSeason): boolean 
   if (current.phase !== 'complete' || next.phase !== 'regular' || next.league.round !== 1
     || next.league.season !== current.league.season + 1 || next.champion !== null || next.postseason.length !== 0
     || next.team !== current.team || next.athleteId !== current.athleteId) return false;
+  const finished = updated[history.length];
+  if (finished.seasonAdvance) return matchesNbaSharedSeasonAdvance(current, next, finished);
   const { league, games, results, postseason, champion, team, athleteId, openingSigning, matchEvents, rehabSessions, trainingEvents, injuryEvents, trades, calendar } = current;
-  const { draft, ...archived } = updated[history.length];
+  const { draft, ...archived } = finished;
   if (draft?.source === 'staff') {
     const expected = startNextNbaSharedSeasonWithStaffDraft(current);
     return expected !== current && JSON.stringify({ ...expected, revision: next.revision }) === JSON.stringify(next);

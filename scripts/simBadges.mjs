@@ -246,6 +246,12 @@ function recordedSlugs() {
       const code = stripComments(fs.readFileSync(p, 'utf8'));
       for (const m of code.matchAll(/useGameCompletion\(\s*['"]([a-z0-9-]+)['"]/g)) out.add(m[1]);
       for (const m of code.matchAll(/recordCompletion\(\s*['"]\/([a-z0-9-]+)['"]/g)) out.add(m[1]);
+      const literals = new Map([...code.matchAll(/^const\s+([A-Za-z_]\w*)\s*=\s*(['"])\/?([a-z0-9-]+)\2\s*;/gm)]
+        .map(([, name, , slug]) => [name, slug]));
+      for (const [, name] of code.matchAll(/\b(?:useGameCompletion|recordCompletion)\(\s*([A-Za-z_]\w*)\s*,/g)) {
+        const slug = literals.get(name);
+        if (slug) out.add(slug);
+      }
     }
   };
   walkDir(path.join(ROOT, 'src'));

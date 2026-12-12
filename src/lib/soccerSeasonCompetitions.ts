@@ -3,7 +3,7 @@ import { readCupRun } from './soccerCareerCup';
 import { readCupFirstRotation } from './soccerCareerCupRotation';
 import { isFirstStageResult } from './soccerCareerContinental';
 import { readCommunityShield, communityShieldPlayerSide, readGermanSupercup, germanSupercupPlayerSide } from './soccerCareerExtraCups';
-import { clubWorldCupQualificationDrawNote, readClubWorldCup } from './soccerClubWorldCup';
+import { clubWorldCupQualificationDrawNote, readClubWorldCup, readClubWorldCupOtherGroupMatches, type ClubWorldCupCampaign } from './soccerClubWorldCup';
 import { readClubWorldCup2025Schedule, type ClubWorldCup2025Schedule } from '../data/clubWorldCup2025Schedule';
 
 export interface SavedCompetitionMatch {
@@ -25,7 +25,8 @@ export interface SavedSeasonCompetition {
   result: string;
   matches: SavedCompetitionMatch[];
   note?: string;
-  group?: { label: string; rows: { club: string; played: number; points: number; gf: number; ga: number }[]; qualificationDraw?: string };
+  group?: { label: string; rows: { club: string; played: number; points: number; gf: number; ga: number }[]; qualificationDraw?: string }
+    & Pick<ClubWorldCupCampaign, 'otherGroupMatches'>;
 }
 
 /** An unanchored latest result cannot establish which season it belongs to. */
@@ -144,6 +145,7 @@ export function savedSeasonCompetitions(career: Pick<CareerState, 'lastUCLResult
   const worldCup = readClubWorldCup(row);
   if (worldCup) {
     const qualificationDraw = clubWorldCupQualificationDrawNote(worldCup);
+    const otherGroupMatches = readClubWorldCupOtherGroupMatches(worldCup);
     const matches = worldCup.matches.map(match => {
       const home = match.home === worldCup.club;
       const schedule = readClubWorldCup2025Schedule(match.schedule);
@@ -157,7 +159,8 @@ export function savedSeasonCompetitions(career: Pick<CareerState, 'lastUCLResult
     });
     competitions.push({ id: 'club-world-cup', name: '2025 Club World Cup', result: worldCup.result, matches,
       note: `Simulated champion: ${worldCup.champion}. Your campaign: ${worldCup.apps} apps, ${worldCup.goals} goals and ${worldCup.assists} assists.`,
-      group: { label: `Group ${worldCup.group}`, rows: worldCup.table, ...(qualificationDraw ? { qualificationDraw } : {}) } });
+      group: { label: `Group ${worldCup.group}`, rows: worldCup.table, ...(qualificationDraw ? { qualificationDraw } : {}),
+        ...(otherGroupMatches ? { otherGroupMatches } : {}) } });
   }
   return competitions;
 }

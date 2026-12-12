@@ -7,13 +7,13 @@ import { NBA_ROSTER_MAX, nbaCapUsed, type NbaPos } from '@/lib/nbaFrontOffice';
 import { NBA_ROTATION_MINUTES, nbaRotationPreferences, nbaRotationSlots } from '@/lib/nbaRotation';
 import {
   createNbaSharedSeason, nbaSharedCompletedMatches, nbaSharedStandings, setNbaSharedRotation,
-  previewNbaSharedDraft, startNextNbaSharedSeason, startNextNbaSharedSeasonWithStaffDraft, resolveNbaSharedTrade, trainNbaSharedAthlete, NBA_SHARED_ROUNDS,
+  previewNbaSharedDraft, resolveNbaSharedTrade, trainNbaSharedAthlete, NBA_SHARED_ROUNDS,
   NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_TRAINING_LIMIT,
   type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonRecord, type NbaSharedTradeDecline, type NbaSharedTradeReceipt,
 } from '@/lib/nbaSharedSeason';
 import { advanceNbaSharedSeasonWithEvents, type NbaSharedTurnAction } from '@/lib/nbaSharedSeasonEvents';
 import { GM_LEAGUE_YEARS } from '@/lib/gmCalendar';
-import { nbaSharedLastTradeRound, nbaSharedRoundWindows, type NbaSharedDateAdvanceV1, type NbaSharedRoundWindow } from '@/lib/nbaSharedCalendar';
+import { createNbaSharedCalendar, nbaSharedLastTradeRound, nbaSharedRoundWindows, type NbaSharedDateAdvanceV1, type NbaSharedRoundWindow } from '@/lib/nbaSharedCalendar';
 import { nbaSharedMinimumAgents, signNbaSharedMinimum, type NbaSharedSigningReceipt } from '@/lib/nbaSharedSigning';
 import { availableNbaSharedRehab, rehabNbaSharedAthlete, type NbaSharedRehabReceipt } from '@/lib/nbaSharedRehab';
 import { nbaSharedAthleteProfile } from '@/lib/simulationAthleteProfile';
@@ -22,6 +22,7 @@ import type { MatchCompletedV1 } from '@/lib/simulationMatchArchive';
 import { NBA_SHARED_DEFAULT_SLOT, nbaSharedSeasonHref, type NbaSharedSlot } from '@/lib/nbaSharedSeasonSlots';
 import { NbaSharedWorldPicker } from './NbaSharedWorldPicker';
 import { NbaSharedInjuryHistory } from './NbaSharedInjuryHistory';
+import { rollNbaSharedSeasonWithReceipt, type NbaSharedRolloverChoice } from '@/lib/nbaSharedSeasonRollover';
 
 type Role = 'career' | 'front-office';
 type Panel = 'home' | 'schedule' | 'standings' | 'rotation' | 'trades' | 'free-agents' | 'archive' | 'draft';
@@ -389,6 +390,16 @@ function TrainingHistory({ world }: { world: NbaSharedSeasonRecord }) {
   </details>;
 }
 
+const rolloverLabels: Record<NbaSharedRolloverChoice['choice'], string> = {
+  ordinary: 'Ordinary rollover', 'staff-draft': 'Staff draft', 'manager-draft': 'Manager draft',
+};
+
+function SeasonOpening({ date, choice }: { date: string; choice?: NbaSharedRolloverChoice['choice'] }) {
+  return <p className="text-xs text-muted-foreground">
+    {choice ? 'Simulated opening' : 'Next simulated opening'} <time dateTime={date}>{date}</time>{choice && ` · ${rolloverLabels[choice]}`}
+  </p>;
+}
+
 function SeasonArchive({ world }: { world: NbaSharedSeason }) {
   const [year, setYear] = useState<number>();
   const archived = world.seasonArchive?.find(season => season.league.season === year) ?? world.seasonArchive?.at(-1);
@@ -405,6 +416,7 @@ function SeasonArchive({ world }: { world: NbaSharedSeason }) {
         </select>
       </label>
       <SeasonRecap world={archived} />
+      {archived.seasonAdvance && <SeasonOpening date={archived.seasonAdvance.payload.nextOpening} choice={archived.seasonAdvance.payload.choice} />}
       <SeasonLine world={archived} />
       {archived.openingSigning && <SigningReceipt signing={archived.openingSigning} />}
       <TradeHistory receipts={archived.trades} />
@@ -483,14 +495,15 @@ function FreeAgents({ world, pending, onSign }: {
   );
 }
 
-function DraftRoom({ preview, pending, select }: {
-  preview: ReturnType<typeof previewNbaSharedDraft>; pending: boolean; select: (id: string) => void;
+function DraftRoom({ preview, nextOpening, pending, select }: {
+  preview: ReturnType<typeof previewNbaSharedDraft>; nextOpening: string | undefined; pending: boolean; select: (id: string) => void;
 }) {
   const [prospect, setProspect] = useState('');
   if (!preview) return <p className="text-sm">This season has no complete record of the playoff field and draft rights. You can still start the next season.</p>;
   return (
     <form className="space-y-3" onSubmit={event => { event.preventDefault(); if (prospect && !pending) select(prospect); }}>
       <p className="text-sm">{preview.year} draft · Pick {preview.overall}. Choose your first-round pick. Your staff will make your second pick.</p>
+      {nextOpening && <SeasonOpening date={nextOpening} />}
       <label className="block text-sm font-semibold">
         Draft prospect
         <select className={`mt-1 ${fieldClass}`} value={prospect} disabled={pending} onChange={event => setProspect(event.target.value)}>
@@ -670,6 +683,8 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
   const profile = world && athlete && nbaSharedAthleteProfile(world.id, athlete);
   const completed = useMemo(() => world && nbaSharedCompletedMatches(world), [world]);
   const currentWindow = world?.phase === 'regular' ? nbaSharedRoundWindows(world)[world.league.round - 1] : undefined;
+  const nextOpening = world?.phase === 'complete' ? createNbaSharedCalendar(world.league.season + 1).regularStart : undefined;
+  const latestOpening = world?.league.round === 1 ? world.seasonArchive?.at(-1)?.seasonAdvance?.payload : undefined;
   const draftPreview = useMemo(() => world?.phase === 'complete' ? previewNbaSharedDraft(world) : null, [world]);
   const latest = world?.games[world.games.length - 1];
   const latestResult = latest && completed?.get(latest.id);
@@ -715,6 +730,11 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
     if (!world) return;
     const command = { worldId: world.id, season: world.league.season, round: world.league.round, action, role };
     void perform(current => advanceNbaSharedSeasonWithEvents(current, command));
+  };
+  const rollOver = (selection: NbaSharedRolloverChoice) => {
+    if (!world) return Promise.resolve(false);
+    const command = { ...selection, worldId: world.id, season: world.league.season, round: world.league.round, role };
+    return perform(current => rollNbaSharedSeasonWithReceipt(current, command));
   };
   const help = (
     <details className="rounded-xl border border-border px-3">
@@ -788,8 +808,8 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
           )}
           {activePanel.id === 'standings' && <Standings world={world} />}
           {activePanel.id === 'archive' && <SeasonArchive world={world} />}
-          {activePanel.id === 'draft' && <DraftRoom preview={draftPreview} pending={pending} select={async id => {
-            if (await perform(current => startNextNbaSharedSeason(current, id))) setPanel('home');
+          {activePanel.id === 'draft' && <DraftRoom preview={draftPreview} nextOpening={nextOpening} pending={pending} select={async id => {
+            if (await rollOver({ choice: 'manager-draft', prospectId: id })) setPanel('home');
           }} />}
           {activePanel.id === 'rotation' && <Rotation world={world} pending={pending} onPick={(slot, id) => { void perform(current => setNbaSharedRotation(current, slot, id)); }} />}
           {activePanel.id === 'trades' && (
@@ -828,6 +848,8 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
             {currentWindow && <p className="mt-1 text-xs text-muted-foreground" data-shared-calendar-cursor>
               Simulated round dates <RoundDates window={currentWindow} />
             </p>}
+            {nextOpening && <SeasonOpening date={nextOpening} />}
+            {latestOpening && <SeasonOpening date={latestOpening.nextOpening} choice={latestOpening.choice} />}
             {world.dateAdvance && !simulatingRegularSeason && <p className="mt-1 text-sm" data-shared-date-advance>
               Date advance paused after round {world.league.round - 1}. Open Schedule and results to resume to{' '}
               <time dateTime={world.dateAdvance.throughDate}>{world.dateAdvance.throughDate}</time>.
@@ -845,9 +867,9 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
               {world.phase === 'postseason' && <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => play('play-postseason')}>Play postseason</button>}
               {world.phase === 'complete' && <>
                 <button type="button" className={primaryButtonClass} disabled={pending}
-                  onClick={() => { void perform(startNextNbaSharedSeason); }}>Start next season</button>
+                  onClick={() => { void rollOver({ choice: 'ordinary' }); }}>Start next season</button>
                 {draftPreview && <button type="button" className={buttonClass} disabled={pending}
-                  onClick={() => { void perform(startNextNbaSharedSeasonWithStaffDraft); }}>Staff draft and start next season</button>}
+                  onClick={() => { void rollOver({ choice: 'staff-draft' }); }}>Staff draft and start next season</button>}
               </>}
               {career && world.phase === 'regular' && (
                 <button type="button" className={buttonClass} disabled={pending || !canTrain}

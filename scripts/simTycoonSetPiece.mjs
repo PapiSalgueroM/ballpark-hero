@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
+import { tycoonMatchBaseline } from './lib/tycoonMatchBaseline.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'tycoon-set-piece-'));
@@ -192,12 +193,13 @@ try {
         T.setPieceOffer(s, true);
         const result = T.tick(s, BASE.dt[i % BASE.dt.length], roll, 0);
         s = result.state;
-        digest.update(JSON.stringify(result));
+        digest.update(JSON.stringify(tycoonMatchBaseline(result)));
       }
       assert.equal(digest.digest('hex'), row.watchedHash, `ignored-offer watched baseline seed ${row.seed}`);
-      assert.equal(hash(JSON.stringify(T.playAwayMatchdays(structuredClone(row.initial), 40, L.mulberry32(row.seed), 0))), row.awayHash, `away baseline seed ${row.seed}`);
+      const away = T.playAwayMatchdays(structuredClone(row.initial), 40, L.mulberry32(row.seed), 0);
+      assert.equal(hash(JSON.stringify(tycoonMatchBaseline(away))), row.awayHash, `away baseline seed ${row.seed}`);
     }
-    return `${BASE.cases.length} committed pre-round watched and away histories are byte identical, including rolls and money`;
+    return `${BASE.cases.length} committed pre-round watched and away histories are byte identical for the original fields, including rolls and money`;
   });
 
   const competition = T.newLeague(0, 3, 0, undefined, 70);

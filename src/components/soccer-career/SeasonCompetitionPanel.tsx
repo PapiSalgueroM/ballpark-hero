@@ -11,6 +11,7 @@ import { useBodyLock } from '@/components/season-centre/useBodyLock';
 import { squadNow } from '@/lib/soccerClubSquad';
 import { SquadTile } from './SquadTile';
 import { ClubWorldCupScheduleLine } from '@/components/game/ClubWorldCupScheduleLine';
+import { ClubWorldCupOtherGroupGames } from '@/components/game/ClubWorldCupOtherGroupGames';
 
 export type CentreScreen = 'league' | SavedSeasonCompetition['id'] | 'squad';
 export function CompetitionNavigation({ league, competitions, screen, onSelect }: {
@@ -146,6 +147,7 @@ export default function SeasonCompetitionPanel({ career, row, competition, calen
             </table>
             {competition.group.qualificationDraw && <p className="mt-2 text-xs text-muted-foreground" data-cwc-qualification-draw>{competition.group.qualificationDraw}</p>}
           </div>}
+          <ClubWorldCupOtherGroupGames matches={competition.group?.otherGroupMatches} />
           {stages.map((stage, stageIndex) => <section key={stageIndex} className="space-y-2 rounded-xl border border-border p-2" data-centre-cup-table={stageIndex}>
             <h4 className="text-xs font-bold">{stage.label}: {stage.position} of {stage.of}</h4>
             {!stage.table && <p className="text-xs text-muted-foreground">Only your club's row was kept.</p>}

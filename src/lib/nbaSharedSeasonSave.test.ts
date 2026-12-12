@@ -13,6 +13,7 @@ import { rehabNbaSharedAthlete } from './nbaSharedRehab';
 import { cancelNbaSharedDateAdvance, nbaSharedRoundWindows, planNbaSharedDateAdvance } from './nbaSharedCalendar';
 import { nbaSharedRequestedSlot } from './nbaSharedSeasonSlots';
 import { delegateNbaSharedDraft } from './nbaSharedDraft';
+import { rollNbaSharedSeasonWithReceipt } from './nbaSharedSeasonRollover';
 
 const options = { name: 'Riley Mercer', position: 'G', team: 'BOS', seed: 48219 } as const;
 const unreadable = 'This shared season could not be read. Its saved data is still on this device.';
@@ -1467,6 +1468,7 @@ describe('NBA Shared Season saved results', () => {
 
     const manager = render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
     fireEvent.click(await screen.findByRole('button', { name: 'Draft a player' }));
+    expect(screen.getByText('Next simulated opening')).toHaveTextContent('Next simulated opening 2027-10-20');
     const picker = screen.getByLabelText('Draft prospect');
     fireEvent.change(picker, { target: { value: choice.id } });
     expect(storage.bytes()).toBe(before);
@@ -1474,6 +1476,10 @@ describe('NBA Shared Season saved results', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Draft and start next season' }));
     await screen.findByText('2027 season');
     const saved = storage.bytes();
+    expect((await loadNbaSharedSeason())?.seasonArchive?.[0].seasonAdvance).toMatchObject({
+      actor: { kind: 'front-office', id: `${complete.id}:front-office:${complete.team}` },
+      payload: { choice: 'manager-draft', nextSeason: 2027, nextOpening: '2027-10-20' },
+    });
 
     function checkDraft() {
       fireEvent.click(screen.getByRole('button', { name: 'Season archive' }));
@@ -1533,6 +1539,10 @@ describe('NBA Shared Season saved results', () => {
     await office.findByText('2028 season');
     const rolled = (await loadNbaSharedSeason(2))!;
     expect(rolled.seasonArchive?.map(record => record.draft)).toEqual([expected, expectedSecond]);
+    expect(rolled.seasonArchive?.map(record => record.seasonAdvance)).toMatchObject([
+      { actor: { kind: 'athlete' }, payload: { choice: 'staff-draft', nextSeason: 2027, nextOpening: '2027-10-20' } },
+      { actor: { kind: 'front-office' }, payload: { choice: 'staff-draft', nextSeason: 2028, nextOpening: '2028-10-20' } },
+    ]);
     expect(rolled.seasonArchive?.[0]).toEqual(next.seasonArchive?.[0]);
     expect(storage.put.mock.calls.map(([, key]) => key)).toEqual(['slot-2', 'slot-2', 'slot-2', 'slot-2']);
     const saved = storage.bytes('slot-2');
@@ -1637,6 +1647,71 @@ describe('NBA Shared Season saved results', () => {
     checkProfile(next);
     checkArchive();
     office.unmount();
+    expect(storage.put).toHaveBeenCalledTimes(1);
+  });
+
+  it('previews the next simulated opening and saves one role-attributed rollover after a refused write', async () => {
+    const opening = createNbaSharedSeason({ ...options, slot: 2 });
+    const completed = advanceNbaSharedSeason(advanceNbaSharedSeason(opening, NBA_SHARED_ROUNDS));
+    const storage = storedWorld(createNbaSharedSeason(options), { 'slot-2': completed });
+    const before = storage.bytes('slot-2');
+    const sibling = storage.bytes();
+    const career = await linkedRoutes('/nba-my-career?season=shared&slot=2');
+    expect(await career.findByText('Next simulated opening')).toHaveTextContent('Next simulated opening 2027-10-20');
+    expect(storage.put).not.toHaveBeenCalled();
+    const rollover = career.getByRole('button', { name: 'Start next season' });
+    storage.refuse(true);
+    fireEvent.click(rollover);
+    expect(await career.findByRole('alert')).toHaveTextContent('The change could not be saved');
+    expect(storage.bytes('slot-2')).toBe(before);
+    expect(storage.bytes()).toBe(sibling);
+    storage.refuse(false);
+    fireEvent.click(rollover);
+    await career.findByText('2027 season');
+    const saved = (await loadNbaSharedSeason(2))!;
+    const receipt = saved.seasonArchive?.[0].seasonAdvance;
+    expect(receipt).toMatchObject({
+      kind: 'SeasonAdvanced', version: 1, worldId: opening.id,
+      actor: { kind: 'athlete', id: `${opening.id}:athlete:${opening.athleteId}` },
+      subject: { kind: 'season', id: `${opening.id}:nba-2026` },
+      timestamp: { season: 2026, round: 42 },
+      payload: { choice: 'ordinary', nextSeason: 2027, nextOpening: '2027-10-20' },
+    });
+    expect(saved.seasonArchive?.[0].draft).toBeUndefined();
+    expect(saved.seasonArchive?.[0].results).toEqual(completed.results);
+    expect(saved.league).toEqual(startNextNbaSharedSeason(completed).league);
+    expect(saved.calendar?.regularStart).toBe(receipt?.payload.nextOpening);
+    expect(storage.put.mock.calls.map(([, key]) => key)).toEqual(['slot-2', 'slot-2']);
+    await expect(commitNbaSharedSeason(completed, () => saved, 2)).rejects.toBeInstanceOf(NbaSharedSeasonConflict);
+    const exact = storage.bytes('slot-2');
+    career.unmount();
+    const office = await linkedRoutes('/nba-front-office?season=shared&slot=2');
+    expect(await office.findByText('2027 season')).toBeVisible();
+    expect(office.getByText(/^Simulated opening/)).toHaveTextContent('Simulated opening 2027-10-20 · Ordinary rollover');
+    fireEvent.click(office.getByRole('button', { name: 'Season archive' }));
+    expect(office.getByText(/^Simulated opening/)).toHaveTextContent('Simulated opening 2027-10-20 · Ordinary rollover');
+    expect(storage.bytes('slot-2')).toBe(exact);
+    expect(storage.bytes()).toBe(sibling);
+    expect(storage.put).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses a manager decision from Player career and a forged simulated opening before writing', async () => {
+    const complete = advanceNbaSharedSeason(advanceNbaSharedSeason(createNbaSharedSeason(options), NBA_SHARED_ROUNDS));
+    const storage = storedWorld(complete);
+    const before = storage.bytes();
+    const prospectId = previewNbaSharedDraft(complete)!.prospects[0].id;
+    const identity = { worldId: complete.id, season: complete.league.season, round: complete.league.round };
+    const wrongRole = rollNbaSharedSeasonWithReceipt(complete, { ...identity, role: 'career', choice: 'manager-draft', prospectId });
+    expect(wrongRole).toBe(complete);
+    const exact = rollNbaSharedSeasonWithReceipt(complete, { ...identity, role: 'front-office', choice: 'manager-draft', prospectId });
+    expect(exact.seasonArchive?.[0].draft?.picks.find(pick => pick.selectedBy === 'manager')?.playerId).toBe(prospectId);
+    const altered = structuredClone(exact);
+    altered.seasonArchive![0].seasonAdvance!.payload.nextOpening = '2027-10-21';
+    await expect(commitNbaSharedSeason(complete, () => altered)).rejects.toThrow(unreadable);
+    expect(storage.put).not.toHaveBeenCalled();
+    expect(storage.bytes()).toBe(before);
+    const reopened = (await commitNbaSharedSeason(complete, () => exact))!;
+    expect(await loadNbaSharedSeason()).toEqual(reopened);
     expect(storage.put).toHaveBeenCalledTimes(1);
   });
 });

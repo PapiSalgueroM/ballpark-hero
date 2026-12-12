@@ -2,7 +2,7 @@ import { keyedRng } from './keyedRng';
 import { shuffled } from './keyedShuffle';
 import { playerMatchStats, poissonGoals, type PlayerForm } from './soccerInternational';
 import { clubKeyOf } from '../data/clubRivalries';
-import { CLUB_WORLD_CUP_2025_SCHEDULE, type ClubWorldCup2025Schedule } from '../data/clubWorldCup2025Schedule';
+import { CLUB_WORLD_CUP_2025_SCHEDULE, readClubWorldCup2025Schedule, type ClubWorldCup2025Schedule } from '../data/clubWorldCup2025Schedule';
 
 // The final draw includes LAFC after the qualification playoff. Auckland City and Auckland FC are separate clubs.
 // https://www.fifa.com/en/tournaments/mens/club-world-cup/usa-2025/articles/teams-dates-venue-groups-draw-matches-tickets
@@ -51,6 +51,7 @@ export interface ClubWorldCupCampaign {
   group: Group;
   table: GroupRow[];
   qualificationDraw?: string[];
+  otherGroupMatches?: Match[];
   matches: (Match & { player?: PlayerMatch })[];
   result: Stage | 'Winner';
   champion: string;
@@ -122,6 +123,21 @@ export function clubWorldCupQualificationDrawNote({ table, qualificationDraw }: 
   return `${advanced} advanced from a simulated draw for group qualification. Team conduct points unavailable.`;
 }
 
+export function readClubWorldCupOtherGroupMatches({ club, group, otherGroupMatches }: Pick<ClubWorldCupCampaign, 'club' | 'group' | 'otherGroupMatches'>): Match[] | undefined {
+  const clubs: readonly string[] | undefined = CLUB_WORLD_CUP_2025_GROUPS[group];
+  if (!Array.isArray(otherGroupMatches) || otherGroupMatches.length !== 3 || !Array.isArray(clubs) || !clubs.includes(club)) return;
+  const expected = CLUB_WORLD_CUP_2025_GROUP_FIXTURES.flatMap(([drawnGroup, homeSlot, awaySlot], index) => {
+    const home = clubs[homeSlot], away = clubs[awaySlot];
+    return drawnGroup === group && home !== club && away !== club ? [{ home, away, number: index + 1 }] : [];
+  });
+  const score = (value: number) => Number.isSafeInteger(value) && value >= 0;
+  return otherGroupMatches.every((match, index) => {
+    const fixture = expected[index];
+    return match && fixture && match.stage === 'Group' && match.group === group && match.home === fixture.home && match.away === fixture.away
+      && score(match.homeGoals) && score(match.awayGoals) && readClubWorldCup2025Schedule(match.schedule)?.matchNumber === fixture.number;
+  }) ? otherGroupMatches : undefined;
+}
+
 // Slots 49 to 63 follow the published 2025 bracket.
 // https://www.fifa.com/en/tournaments/mens/club-world-cup/usa-2025/articles/knockout-stage-bracket-play-offs-match-schedule
 export function simulateClubWorldCup2025(seed: string, tierOf: (club: string) => number) {
@@ -189,8 +205,9 @@ export function clubWorldCup2025TeamCampaign(club: string, seed: string, tierOf:
   if (!group) return;
   const tournament = simulateClubWorldCup2025(seed, tierOf);
   const matches = tournament.matches.filter(match => match.home === enteredClub || match.away === enteredClub);
+  const otherGroupMatches = tournament.matches.filter(match => match.group === group && match.home !== enteredClub && match.away !== enteredClub);
   const qualificationDraw = tournament.qualificationDraws[group];
-  return { edition: 2025, club: enteredClub, group, table: tournament.tables[group], matches, champion: tournament.champion,
+  return { edition: 2025, club: enteredClub, group, table: tournament.tables[group], matches, otherGroupMatches, champion: tournament.champion,
     ...(qualificationDraw ? { qualificationDraw } : {}),
     result: tournament.champion === enteredClub ? 'Winner' : matches.at(-1)!.stage };
 }

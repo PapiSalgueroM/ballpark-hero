@@ -1,4 +1,5 @@
-/* Built-route season review with offline saved fixtures and real input. */
+/* Built-route season review with offline saved fixtures and real input.
+   CAREER_SEASON_REVIEW_SUPPORT_ONLY=1 checks support in season reports. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,8 +11,9 @@ import { build } from 'esbuild';
 import { chromium } from '../lib/playwrightLoader.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const SUPPORT_ONLY = process.env.CAREER_SEASON_REVIEW_SUPPORT_ONLY === '1';
 const fontLinks = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(match => new URL(match[1]).href);
-assert.equal(fontLinks.length, 1, 'Native fonts bind the actual template stylesheet');
+if (!SUPPORT_ONLY) assert.equal(fontLinks.length, 1, 'Native fonts bind the actual template stylesheet');
 const isFontStylesheet = request => request.method() === 'GET' && fontLinks.includes(new URL(request.url()).href);
 const isFontRead = (request, assets) => {
   const url = new URL(request.url());
@@ -31,7 +33,10 @@ await build({
   } }],
 });
 const { reviewFixtures, reviewSports, makeReviewCareer, reviewSave } = createRequire(import.meta.url)(bundle);
-const profiles = [
+const profiles = SUPPORT_ONLY ? [
+  { width: 390, height: 844, input: 'touch', theme: 'light', reduced: true, positions: ['PG', 'QB', 'CF', 'G'] },
+  { width: 1280, height: 720, input: 'keyboard', theme: 'dark', reduced: true, positions: ['PG', 'QB', 'CF', 'G'] },
+] : [
   { width: 320, height: 780, input: 'touch', theme: 'dark', reduced: true, positions: ['PG', 'QB', 'CF', 'G'] },
   { width: 390, height: 844, input: 'touch', theme: 'light', reduced: false, positions: ['PG', 'EDGE', 'CF', 'D'] },
   { width: 1280, height: 720, input: 'mouse', theme: 'dark', reduced: false, positions: ['PG', 'QB', 'RP', 'C'] },
@@ -144,12 +149,42 @@ async function comparisonStats(page) {
 }
 const protectedState = page => page.evaluate(() => ({ storage: Object.fromEntries(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)])), draws: window.__reviewDraws, writes: [...window.__reviewWrites] }));
 
+async function supportLine(page, scope, gain) {
+  const report = scope.getByRole('region', { name: 'Rating through the season' });
+  if (gain !== undefined) await report.waitFor();
+  const label = report.getByText('Yearly support', { exact: true });
+  if (gain > 0) {
+    assert(await label.isVisible(), 'The saved yearly support attribution is visible');
+    assert(await report.getByText(`+${gain} OVR`, { exact: true }).isVisible(), 'The displayed gain agrees with the saved rating');
+  } else assert.equal(await label.count(), 0, 'Zero or absent support does not produce a gain label');
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+}
+
+async function reopenSupportYear(page, input, sport, bytes, year, gain) {
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const opener = page.getByRole('button', { name: /Career Log/ });
+  await opener.waitFor();
+  const before = await protectedState(page);
+  assert.equal(before.storage[sport.saveKey], bytes);
+  await activate(opener, input);
+  await activate(page.getByRole('button', { name: `Review ${year} season` }), input);
+  const selected = page.locator('[data-season-review]');
+  await selected.waitFor();
+  await supportLine(page, selected, gain);
+  assert.deepEqual(await protectedState(page), before, 'Archived support reads preserve storage, draws and writes');
+}
+
 try {
   await ready;
   browser = await chromium.launch({ headless: true });
   for (const profile of profiles) for (const [sportIndex, slug] of ['nba', 'nfl', 'mlb', 'nhl'].entries()) {
     const fixture = reviewFixtures.find(f => f.slug === slug && f.pos === profile.positions[sportIndex]);
-    const sport = reviewSports[slug], career = makeReviewCareer(fixture), bytes = reviewSave(career);
+    const sport = reviewSports[slug], career = makeReviewCareer(fixture);
+    if (SUPPORT_ONLY) Object.assign(career, {
+      age: 22, ovr: 76, pot: 90, health: 100, seasons: [], rival: undefined,
+      purchased: slug === 'nfl' ? ['speed_coach'] : ['shot_doctor', 'film_room'],
+    });
+    const bytes = reviewSave(career);
     const id = `${slug}-${fixture.pos}-${profile.width}-${profile.input}-${profile.theme}${profile.reduced ? '-reduced' : ''}`;
     const result = { id, route: `/${sport.gameSlug}`, viewport: { width: profile.width, height: profile.height }, steps: [], screenshots: [], pageErrors: [], consoleErrors: [], localFailures: [], fontFailures: [], fontRequests: [], scoreWrites: [], eventSetupWrites: [], outbound: [] };
     let playingEventSeason = false;
@@ -180,7 +215,7 @@ try {
         if (playingEventSeason) result.eventSetupWrites.push({ ...write, body: request.postDataJSON() });
         else result.scoreWrites.push(write);
       }
-      if (isFontRead(request, fontAssets)) {
+      if (!SUPPORT_ONLY && isFontRead(request, fontAssets)) {
         result.fontRequests.push(request.url());
         try {
           const response = await route.fetch({ maxRedirects: 0 });
@@ -203,7 +238,7 @@ try {
         }
       }
       const type = request.resourceType();
-      if (type === 'font') {
+      if (!SUPPORT_ONLY && type === 'font') {
         result.fontFailures.push(`Font URL is not declared by the actual template stylesheet: ${request.url()}`);
         return route.abort('blockedbyclient');
       }
@@ -239,6 +274,40 @@ try {
     };
     try {
       await page.goto(`${BASE}${result.route}`, { waitUntil: 'domcontentloaded' });
+      if (SUPPORT_ONLY) {
+        const activity = page.waitForResponse(response => new URL(response.url()).pathname === '/rest/v1/game_completions'
+          && response.request().method() === 'POST');
+        playingEventSeason = true;
+        await activate(page.getByRole('button', { name: /^Play the \d+ season$/ }), profile.input, 30);
+        const reveal = page.locator('[data-season-reveal]');
+        await reveal.waitFor();
+        await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.c?.seasons?.length === 1, sport.saveKey);
+        const activityBody = (await activity).request().postDataJSON();
+        playingEventSeason = false;
+        const activityRow = Array.isArray(activityBody) ? activityBody[0] : activityBody;
+        assert.equal(activityRow.game, sport.gameSlug);
+        assert.equal(activityRow.score, undefined);
+        assert.equal(result.eventSetupWrites.length, 1);
+        const played = await page.evaluate(key => localStorage.getItem(key), sport.saveKey);
+        const accepted = JSON.parse(played), line = accepted.c.seasons[0], gain = line.seasonRating.support;
+        assert(gain > 0, 'The paid support contributed to the actual settled season');
+        await supportLine(page, reveal, gain);
+        await reopenSupportYear(page, profile.input, sport, played, line.year, gain);
+        for (const value of [0, undefined]) {
+          line.seasonRating.support = value;
+          const control = JSON.stringify(accepted);
+          assert.notEqual(control, played);
+          await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [sport.saveKey, control]);
+          await reopenSupportYear(page, profile.input, sport, control, line.year, value);
+        }
+        assert.deepEqual(result.scoreWrites, []);
+        assert.deepEqual(result.pageErrors, []);
+        assert.deepEqual(result.localFailures, []);
+        result.support = { year: line.year, gain, zeroAndLegacyControls: true };
+        result.passed = true;
+        console.log(`${id}: +${gain} saved OVR support appeared in the season result and reopened Career Log; zero and legacy controls passed`);
+        continue;
+      }
       const opener = page.getByRole('button', { name: /Career Log/ }); await opener.waitFor();
       result.fonts = await loadedFonts(page); await settle(page);
       assert.deepEqual(result.fontFailures, []);
@@ -504,9 +573,10 @@ try {
     finally { await context.close(); saveReport(); }
   }
   assert.equal(report.cases.length, profiles.length * 4);
-  assert.equal(report.controls.length, 4);
+  if (!SUPPORT_ONLY) assert.equal(report.controls.length, 4);
   assert(report.cases.every(row => row.passed), 'Every native profile and sport must pass; see report.json');
-  console.log(`careerSeasonReview1008: ${report.cases.length} native sport/profile review, comparison and highs walks and four effective geometry controls passed.`);
+  console.log(SUPPORT_ONLY ? `careerSeasonReview1008: ${report.cases.length} native yearly support walks passed.`
+    : `careerSeasonReview1008: ${report.cases.length} native sport/profile review, comparison and highs walks and four effective geometry controls passed.`);
 } finally {
   if (browser) await browser.close();
   server.kill();

@@ -14,6 +14,7 @@ import type { NbaSharedSigningReceipt } from './nbaSharedSigning';
 import type { NbaSharedRehabReceipt } from './nbaSharedRehab';
 import { nbaSharedTrainingEvent, NBA_SHARED_TRAINING_LIMIT, type NbaSharedTrainingEvent } from './nbaSharedTraining';
 import type { NbaSharedInjuryEvent } from './nbaSharedInjuries';
+import type { NbaSharedSeasonAdvanceEvent } from './nbaSharedSeasonRollover';
 import { indexCompletedMatches, type MatchCompletedEventV1 } from './simulationMatchArchive';
 import { NBA_SHARED_GAME_MINIMUM, NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_ROUNDS } from './simulationCompetitionRules';
 import { createNbaSharedCalendar, nbaSharedLastTradeRound, type NbaSharedCalendarV1, type NbaSharedDateAdvanceV1 } from './nbaSharedCalendar';
@@ -87,6 +88,7 @@ export interface NbaSharedSeasonRecord {
 export interface NbaSharedSeasonArchive extends NbaSharedSeasonRecord {
   champion: string;
   draft?: NbaSharedDraftReceipt;
+  seasonAdvance?: NbaSharedSeasonAdvanceEvent;
 }
 
 export interface NbaSharedSeason extends NbaSharedSeasonRecord {

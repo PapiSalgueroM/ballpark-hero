@@ -31,6 +31,7 @@ it('settles the verified 2025 event once with replayable annual totals and a per
   const report = readClubWorldCup(row)!;
   expect(report).toMatchObject({ edition: 2025, club: 'Chelsea', group: 'D', champion: 'Chelsea', result: 'Winner' });
   expect(report.matches).toHaveLength(7);
+  expect(report.otherGroupMatches?.map(match => match.schedule?.matchNumber)).toEqual([8, 23, 39]);
   expect(report.apps).toBeGreaterThan(0);
   const annual = careerOpeningAnnualStats(row)!;
   expect(row.apps).toBe(annual.apps + report.apps);
