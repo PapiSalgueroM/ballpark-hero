@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
+import { simulationStaffProfile } from '@/lib/simulationStaffProfile';
 import type { GmStaffBlock, GmStaffCtx, GmStaffPack, GmStaffPerson, GmStaffPost } from '@/lib/gmStaff';
 import {
   gmEffectLine, gmHireStaff, gmMatchedWage, gmMatchStaffOffer, gmReleaseToPoacher, gmSackStaff, gmSeverance,
@@ -114,21 +115,25 @@ export function GmStaffPanel<P extends string>({ pack, block, ctx, purse, purseT
   /* The open post: the man in it, or the shortlist when the chair is empty. */
   const openPost = open === null ? null : postOf(open);
   const openPerson = open === null ? null : seat(open);
+  const openProfile = openPost && simulationStaffProfile(openPerson, openPost.label, r.maxLevel, ctx.season);
   const openPay = gmSeverance(r, openPerson);
   let openView: ReactNode = null;
-  if (open !== null && openPost && openPerson) {
+  if (open !== null && openPost && openPerson && openProfile) {
     openView = (
-      <div>
+      <div role="group" aria-label={`${openProfile.role}, ${openProfile.name}`}>
         <div className="flex items-center gap-2">
           <Portrait person={openPerson} />
           <div className="flex-1 min-w-0">
-            <div className="text-xs text-foreground">{openPost.emoji} {openPerson.name}</div>
+            <div className="text-xs text-foreground">{openPost.emoji} {openProfile.name}</div>
             <div className="text-[9px] text-muted-foreground">
-              {openPost.label} · level {openPerson.level}/{r.maxLevel}, can reach {openPerson.potential} · {wage(openPerson.wage)}{openPerson.academy ? ' · promoted from inside' : ''}
+              {openProfile.role} · level {openProfile.level}/{openProfile.levelCap}, can reach {openProfile.potential} · {wage(openPerson.wage)}{openPerson.academy ? ' · promoted from inside' : ''}
             </div>
+            {openProfile.appointedSeason !== undefined && (
+              <div className="text-[9px] text-muted-foreground">In post since {openProfile.appointedSeason}</div>
+            )}
           </div>
         </div>
-        <LevelBar level={openPerson.level} potential={openPerson.potential} max={r.maxLevel} />
+        <LevelBar level={openProfile.level} potential={openProfile.potential} max={openProfile.levelCap} />
         <p className="text-[10px] text-muted-foreground mt-1">{openPost.blurb}</p>
         <EffectLines pack={pack} post={openPost} level={openPerson.level} />
         {confirmSack ? (
@@ -243,16 +248,23 @@ export function GmStaffPanel<P extends string>({ pack, block, ctx, purse, purseT
           <div className="grid grid-cols-2 gap-1.5" data-gm-staff-tiles>
             {pack.posts.map(post => {
               const person = seat(post.id);
+              const profile = simulationStaffProfile(person, post.label, r.maxLevel, ctx.season);
+              const role = post.label.toLowerCase().includes(post.short.toLowerCase())
+                ? post.label : `${post.short}, ${post.label}`;
+              const summary = person && profile
+                ? `${profile.name}, level ${profile.level} of ${profile.levelCap}, can reach ${profile.potential}, ${wage(person.wage)}`
+                : 'Nobody in post, find one';
               return (
                 <button
                   key={post.id}
                   onClick={() => setOpen(post.id)}
                   data-gm-staff-post={post.id}
+                  aria-label={`${role}${post.head ? ', your call' : ''}, ${summary}`}
                   className="min-h-[64px] text-left rounded-lg border border-border bg-secondary/20 hover:bg-secondary/40 p-2 transition-colors"
                 >
                   <div className="text-[10px] text-muted-foreground">{post.emoji} {post.short}{post.head ? ' · your call' : ''}</div>
-                  <div className="text-xs text-foreground truncate">{person ? person.name : 'Nobody'}</div>
-                  <div className="text-[9px] text-muted-foreground">{person ? `Level ${person.level} · ${wage(person.wage)}` : 'Find one'}</div>
+                  <div className="text-xs text-foreground truncate">{profile ? profile.name : 'Nobody'}</div>
+                  <div className="text-[9px] text-muted-foreground">{person && profile ? `Level ${profile.level} · ${wage(person.wage)}` : 'Find one'}</div>
                 </button>
               );
             })}

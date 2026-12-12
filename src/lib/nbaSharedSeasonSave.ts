@@ -4,7 +4,7 @@ import type { NbaSharedDraftReceipt } from './nbaSharedDraft';
 import { isNbaSharedSlate, tradeNbaSharedPlayers, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
 import { validNbaSharedMatchEvents } from './nbaSharedSeasonEvents';
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
-import { createNbaSharedCalendar, validNbaSharedCalendar } from './nbaSharedCalendar';
+import { createNbaSharedCalendar, nbaSharedLastTradeRound, validNbaSharedCalendar } from './nbaSharedCalendar';
 
 const DATABASE = 'dukb-nba-shared-season';
 const STORE = 'worlds';
@@ -124,7 +124,7 @@ function validTradeReceipts(
   }
 
   // Read the receipts backward so a player traded more than once can still be checked.
-  let latest = Math.min(lastRound, NBA_SHARED_ROUNDS);
+  let latest = lastRound;
   for (let i = value.length - 1; i >= 0; i--) {
     const trade = value[i];
     if (!isRecord(trade) || trade.sequence !== i + 1 || !isScore(trade.round) || trade.round < 1 || trade.round > latest
@@ -151,8 +151,10 @@ function validSeasonRecord(value: Record<string, unknown>, phase: unknown): bool
     || !value.league.schedule.every(isNbaSharedSlate) || !Array.isArray(value.league.freeAgents)
     || !Array.isArray(value.games) || !Array.isArray(value.results) || !Array.isArray(value.postseason)
     || !validRehabSessions(value.rehabSessions, value.athleteId, Number(value.league.round))
-    || !validTradeReceipts(value.trades, value.league.teams, value.team, value.athleteId, Number(value.league.round))
     || !validNbaSharedCalendar(value.calendar, Number(value.league.season), value.league.schedule.length)) return false;
+  const lastTradeRound = nbaSharedLastTradeRound(value.calendar, value.league.schedule.length) ?? NBA_SHARED_ROUNDS;
+  if (!validTradeReceipts(value.trades, value.league.teams, value.team, value.athleteId,
+    Math.min(Number(value.league.round), lastTradeRound))) return false;
   const signing = value.openingSigning;
   if (signing !== undefined && (!isRecord(signing) || signing.season !== value.league.season || signing.team !== value.team
     || typeof signing.playerId !== 'string' || !signing.playerId || signing.playerId === value.athleteId
@@ -320,7 +322,14 @@ function keepsRehabSessions(current: NbaSharedSeason, next: NbaSharedSeason): bo
 
 function keepsTrades(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
   if (current.league.season !== next.league.season) return next.trades === undefined;
-  if (current.trades === next.trades || JSON.stringify(current.trades) === JSON.stringify(next.trades)) return true;
+  if (current.trades === next.trades || JSON.stringify(current.trades) === JSON.stringify(next.trades)) {
+    const lastTradeRound = nbaSharedLastTradeRound(current.calendar, NBA_SHARED_ROUNDS);
+    if (lastTradeRound === undefined || current.league.round <= lastTradeRound) return true;
+    return Object.entries(current.league.teams).every(([club, { players }]) => {
+      const nextPlayers = next.league.teams[club]?.players;
+      return players.length === nextPlayers?.length && players.every(player => nextPlayers.some(row => row.id === player.id));
+    });
+  }
   const trades = next.trades;
   if (!trades || trades.length !== (current.trades?.length ?? 0) + 1) return false;
   const receipt = trades[trades.length - 1];

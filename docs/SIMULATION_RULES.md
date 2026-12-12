@@ -20,6 +20,8 @@ The [NBA Shared Season audit](audits/nba-shared-season-2026-12-04.md) records th
 
 The regular-season calendar assigns each saved slate a simulated date window. Sim to date previews rounds and games for the user's club, uses the ordinary transactional batches and stops after the selected slate. Individual games and postseason rounds have no modeled dates in this slice. [Calendar evidence](audits/NBA-SHARED-CALENDAR-2026-12-12.md)
 
+New linked NBA editions pin a trade deadline on the same calendar. The last tradable round is the slate containing that date. Playing and saving the slate closes trading. The date preview announces that consequence in advance. Older calendar editions keep their existing trade policy through rollover. [Trade deadline behavior](audits/NBA-SHARED-TRADE-DEADLINE-2026-12-12.md)
+
 Before the NBA Shared Season computes a fixture's odds, both clubs have eight eligible players in regular-season play or nine in the postseason. If necessary, the fixture receives the shortest shared recovery window that clears the minimum. Its original position and fixture ID keep the score, minutes and delay together. [Availability evidence](audits/NBA-SHARED-AVAILABILITY-2026-12-11.md)
 
 Front office can make one first-round pick before the next season. The league and staff handle the other selections. The linked opening market accepts one current minimum ask when the club has one space and the first game has yet to play. The offer lasts one modeled season. [Draft rules](audits/NBA-SHARED-DRAFT-2026-12-12.md) · [Opening signing rules](audits/NBA-SHARED-MINIMUM-SIGNING-2026-12-12.md)

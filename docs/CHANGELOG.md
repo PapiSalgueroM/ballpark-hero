@@ -6,6 +6,10 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 - Soccer Career writes the played club's regular-season match events into its career save. The 2025 Club World Cup uses the published group fixture order in both soccer modes. [Match events](audits/SOCCER-PLAYED-MATCH-EVENTS-2026-12-12.md) · [Cup schedule](audits/SOCCER-2025-CLUB-WORLD-CUP-FIXTURES-2026-12-11.md)
 - NBA Shared Season adds a selectable first-round prospect and a one-year opening minimum signing. Both roles read the receipts from the same world. [Draft audit](audits/NBA-SHARED-DRAFT-2026-12-12.md) · [Signing audit](audits/NBA-SHARED-MINIMUM-SIGNING-2026-12-12.md)
+- NBA Shared Season also records accepted roster trades and pins regular-season calendar windows for new editions. Both roles can pause and advance through a selected round date. The complete prior season remains available after rollover. [Trade history](audits/NBA-SHARED-TRADES-2026-12-12.md) · [Calendar evidence](audits/NBA-SHARED-CALENDAR-2026-12-12.md)
+- New linked NBA calendars close trades after the saved deadline round. Club Manager and the classic front offices share a staff view that reads the saved appointment and level. [Trade deadline](audits/NBA-SHARED-TRADE-DEADLINE-2026-12-12.md) · [Staff profiles](audits/SIMULATION-STAFF-PROFILES-2026-12-12.md)
+- Club Manager settles the eligible Oceania qualifier in 2027 from the published circuit and finals schedule. [Oceania qualification](audits/CLUB-MANAGER-OFC-2027-2026-12-12.md)
+- UFC Division Run lists eligible saved fighters. Combat Chain, F1 Driver, NASCAR Driver and Tennis Player keep the current turn when a suggestion is dismissed. Stadium Tycoon serializes a purchase with save recovery and rejects a stale tab's closing write. [Search audit](audits/UFC-DIVISION-SEARCH-2026-12-12.md) · [Recovery audit](audits/STADIUM-RECOVERY-2026-12-12.md)
 
 ## December 11, 2026 played Championship
 
@@ -22,4 +26,4 @@ The 2026/27 Championship has 46 playable rounds with 552 verified pairings and 5
 - Six long games share their active save lock with recovery. The browser tests retained a real completed Club Manager turn and the academy progress shared with Stadium Tycoon. [Recovery audit](audits/CAREER-RECOVERY-CONCURRENCY-2026-12-11.md)
 - NBA Shared Season links consecutive 82-game seasons and retains the prior season's results for both roles. [Rollover audit](audits/NBA-SHARED-ROLLOVER-2026-12-11.md)
 
-Source changes are in the local goal branch. The published site and deployed validators still need their own authorization and verification before these changes can be credited there.
+Source changes are in the [draft pull request](https://github.com/PapiSalgueroM/ballpark-hero/pull/1254). Publishing the site or its validators requires release authorization and verification.

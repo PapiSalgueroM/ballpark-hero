@@ -1,11 +1,12 @@
 import { daysBetween, isoDate, parseIsoDate } from './calDate';
-import { GM_LEAGUE_YEARS, periodRanges } from './gmCalendar';
+import { GM_LEAGUE_YEARS, NBA_2026_TRADE_DEADLINE, periodRanges } from './gmCalendar';
 import type { NbaSharedSeasonRecord } from './nbaSharedSeason';
 
 export interface NbaSharedCalendarV1 {
   version: 1;
   regularStart: string;
   regularEnd: string;
+  tradeDeadline?: string;
 }
 
 export interface NbaSharedRoundWindow {
@@ -20,28 +21,43 @@ export function createNbaSharedCalendar(season: number): NbaSharedCalendarV1 {
     version: 1,
     regularStart: `${season}${regularStart.slice(4)}`,
     regularEnd: `${season + 1}${regularEnd.slice(4)}`,
+    tradeDeadline: `${season + 1}${NBA_2026_TRADE_DEADLINE.slice(4)}`,
   };
 }
 
-export function validNbaSharedCalendar(calendar: unknown, season: number, rounds: number): boolean {
+export function validNbaSharedCalendar(calendar: unknown, season: number, rounds: number): calendar is NbaSharedCalendarV1 | undefined {
   if (calendar === undefined) return true;
   if (typeof calendar !== 'object' || calendar === null) return false;
-  const { version, regularStart, regularEnd } = calendar as Partial<NbaSharedCalendarV1>;
+  const { version, regularStart, regularEnd, tradeDeadline } = calendar as Partial<NbaSharedCalendarV1>;
   if (version !== 1 || typeof regularStart !== 'string' || typeof regularEnd !== 'string') return false;
   try {
     const start = parseIsoDate(regularStart);
     const end = parseIsoDate(regularEnd);
+    if (tradeDeadline !== undefined) {
+      if (typeof tradeDeadline !== 'string' || tradeDeadline <= regularStart || tradeDeadline >= regularEnd) return false;
+      parseIsoDate(tradeDeadline);
+    }
     return start.y === season && end.y === season + 1 && daysBetween(start, end) + 1 >= rounds;
   } catch {
     return false;
   }
 }
 
+function roundWindows(calendar: NbaSharedCalendarV1, rounds: number): NbaSharedRoundWindow[] {
+  const { regularStart, regularEnd } = calendar;
+  return periodRanges(parseIsoDate(regularStart), parseIsoDate(regularEnd), rounds, 0)
+    .map(({ index, start, end }) => ({ round: index, start: isoDate(start), end: isoDate(end) }));
+}
+
 /** Model one date window per saved slate. A window does not date an individual game. */
 export function nbaSharedRoundWindows(world: Pick<NbaSharedSeasonRecord, 'calendar' | 'league'>): NbaSharedRoundWindow[] {
   const { calendar, league } = world;
-  if (!calendar || !league.schedule?.length) return [];
-  const { regularStart, regularEnd } = calendar;
-  return periodRanges(parseIsoDate(regularStart), parseIsoDate(regularEnd), league.schedule.length, 0)
-    .map(({ index, start, end }) => ({ round: index, start: isoDate(start), end: isoDate(end) }));
+  return calendar && league.schedule?.length ? roundWindows(calendar, league.schedule.length) : [];
+}
+
+/** Trade decisions happen before a slate is played. The deadline's slate is the last chance. */
+export function nbaSharedLastTradeRound(calendar: NbaSharedCalendarV1 | undefined, rounds: number): number | undefined {
+  const date = calendar?.tradeDeadline;
+  if (!date) return undefined;
+  return roundWindows(calendar, rounds).find(({ start, end }) => start <= date && date <= end)?.round;
 }

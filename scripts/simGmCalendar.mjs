@@ -113,8 +113,8 @@ const CONTROLS = {
   },
   deadline: {
     file: 'src/lib/gmCalendar.ts',
-    fixed: "{ id: 'deadline', label: 'Trade deadline', start: '2027-02-11', end: '2027-02-11', halts: true,",
-    broken: "{ id: 'deadline', label: 'Trade deadline', start: '2027-04-12', end: '2027-04-12', halts: true,",
+    fixed: "export const NBA_2026_TRADE_DEADLINE = '2027-02-11';",
+    broken: "export const NBA_2026_TRADE_DEADLINE = '2027-04-12';",
     say: 'CONTROL deadline: the NBA deadline is dated after the last regular season day, section 2 must go red',
   },
   thin: {
@@ -161,8 +161,8 @@ const CONTROLS = {
   },
   nohalt: {
     file: 'src/lib/gmCalendar.ts',
-    fixed: "{ id: 'deadline', label: 'Trade deadline', start: '2027-02-11', end: '2027-02-11', halts: true,",
-    broken: "{ id: 'deadline', label: 'Trade deadline', start: '2027-02-11', end: '2027-02-11', halts: false,",
+    fixed: "{ id: 'deadline', label: 'Trade deadline', start: NBA_2026_TRADE_DEADLINE, end: NBA_2026_TRADE_DEADLINE, halts: true,",
+    broken: "{ id: 'deadline', label: 'Trade deadline', start: NBA_2026_TRADE_DEADLINE, end: NBA_2026_TRADE_DEADLINE, halts: false,",
     say: 'CONTROL nohalt: the NBA deadline no longer stops the sim, section 2 must go red',
   },
   estimate: {

@@ -110,7 +110,7 @@ try {
   await button(page, 'Start shared season').click();
   await phase(page).filter({ hasText: /^Round 1 of 41/ }).waitFor();
   const opening = await read(page);
-  assert.deepEqual(opening.calendar, { version: 1, regularStart: '2026-10-20', regularEnd: '2027-04-11' });
+  assert.deepEqual(opening.calendar, { version: 1, regularStart: '2026-10-20', regularEnd: '2027-04-11', tradeDeadline: '2027-02-11' });
   const count = opening.league.schedule.length;
   const window = round => windowFor(opening.calendar, round, count);
   assert.deepEqual(await dates(page).allTextContents(), window(1));
@@ -176,7 +176,7 @@ try {
   await button(page, 'Start next season').click();
   await page.getByText('2027 season', { exact: true }).waitFor();
   const next = await read(page);
-  assert.deepEqual(next.calendar, { version: 1, regularStart: '2027-10-20', regularEnd: '2028-04-11' });
+  assert.deepEqual(next.calendar, { version: 1, regularStart: '2027-10-20', regularEnd: '2028-04-11', tradeDeadline: '2028-02-11' });
   assert.deepEqual(await dates(page).allTextContents(), windowFor(next.calendar, 1, count));
   const archived = next.seasonArchive.at(-1);
   for (const field of ['calendar', 'league', 'results', 'games', 'matchEvents']) assert.deepEqual(archived[field], finished[field]);

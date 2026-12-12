@@ -13,7 +13,7 @@ import { chooseNbaSharedDraftProspect, type NbaSharedDraftReceipt } from './nbaS
 import type { NbaSharedSigningReceipt } from './nbaSharedSigning';
 import type { NbaSharedRehabReceipt } from './nbaSharedRehab';
 import { indexCompletedMatches, type MatchCompletedEventV1 } from './simulationMatchArchive';
-import { createNbaSharedCalendar, type NbaSharedCalendarV1 } from './nbaSharedCalendar';
+import { createNbaSharedCalendar, nbaSharedLastTradeRound, type NbaSharedCalendarV1 } from './nbaSharedCalendar';
 
 export { previewNbaSharedDraft } from './nbaSharedDraft';
 
@@ -60,7 +60,7 @@ export interface NbaSharedTradeReceipt {
   incoming: Pick<NbaGmPlayer, 'id' | 'name'>;
 }
 
-export type NbaSharedTradeDecline = Exclude<ReturnType<typeof nbaTrade>, 'accepted'>;
+export type NbaSharedTradeDecline = Exclude<ReturnType<typeof nbaTrade>, 'accepted'> | 'closed';
 
 export interface NbaSharedSeasonRecord {
   team: string;
@@ -335,12 +335,14 @@ export function trainNbaSharedAthlete(world: NbaSharedSeason): NbaSharedSeason {
 
 export function resolveNbaSharedTrade(
   world: NbaSharedSeason, partner: string, outgoingId: string, incomingId: string,
-): { outcome: ReturnType<typeof nbaTrade>; world: NbaSharedSeason } {
+): { outcome: 'accepted' | NbaSharedTradeDecline; world: NbaSharedSeason } {
+  const lastRound = nbaSharedLastTradeRound(world.calendar, world.league.schedule?.length ?? 0) ?? NBA_SHARED_ROUNDS;
+  if (world.phase !== 'regular' || world.league.round > lastRound) return { outcome: 'closed', world };
   const current = world.league.teams[world.team];
   const other = world.league.teams[partner];
   const outgoing = current?.players.find(player => player.id === outgoingId);
   const incoming = other?.players.find(player => player.id === incomingId);
-  if (world.phase !== 'regular' || partner === world.team || outgoingId === world.athleteId || !outgoing || !incoming) {
+  if (partner === world.team || outgoingId === world.athleteId || !outgoing || !incoming) {
     return { outcome: 'invalid', world };
   }
   const home = { ...current };

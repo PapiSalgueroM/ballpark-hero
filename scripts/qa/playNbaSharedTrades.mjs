@@ -1,5 +1,6 @@
 /** Normal linked season trade and rollover through the mounted roles and real IndexedDB.
  * NBA_SHARED_TRADE_CONTROL=missing-receipt drops a real accepted receipt before it reaches storage.
+ * NBA_SHARED_TRADE_CONTROL=early-stop plays one round short and must fail the closure check.
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -11,7 +12,7 @@ const port = Number(process.env.NBA_SHARED_TRADE_PORT || 45264);
 const site = new URL(process.env.BASE || `http://127.0.0.1:${port}`);
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname), 'Use an isolated loopback build.');
 const control = process.env.NBA_SHARED_TRADE_CONTROL;
-assert(control === undefined || control === 'missing-receipt', 'Unknown NBA trade control.');
+assert(control === undefined || control === 'missing-receipt' || control === 'early-stop', 'Unknown NBA trade control.');
 const width = Number(process.env.WIDTH || 390);
 const office = '/nba-front-office?season=shared';
 const career = '/nba-my-career?season=shared';
@@ -197,7 +198,7 @@ try {
   await receipts(page).first().waitFor();
   const once = await readWorld(page);
   const first = checkSwap(played, once, choices[0]);
-  if (control) {
+  if (control === 'missing-receipt') {
     assert.equal((await counts(page)).stripped, 1, 'The accepted trade actually went to the store with the receipt removed.');
     assert.equal(once.trades, undefined);
     await openRole(page, 'Player career', career);
@@ -232,6 +233,37 @@ try {
   assert.equal(bytes(await readWorld(page)), bytes(twice));
   assert.equal((await counts(page)).commits.length, 0);
 
+  await openRole(page, 'Front office', office);
+  await page.getByRole('button', { name: /^Trades/ }).click();
+  const partner = page.getByLabel('Trade partner');
+  await page.getByText(/^Trade deadline/).waitFor();
+  assert(await partner.isEnabled());
+  await button(page, 'Back to season').click();
+  await button(page, 'Schedule and results').click();
+  const selection = page.getByLabel('Simulated date to play through');
+  const warning = page.getByText('Playing through round 27 will close trades for this season.');
+  const precedingDate = await selection.locator('option').filter({ hasText: /Round 26$/ }).getAttribute('value');
+  const deadlineDate = await selection.locator('option').filter({ hasText: /Round 27$/ }).getAttribute('value');
+  assert.equal(deadlineDate, twice.calendar.tradeDeadline);
+  await selection.selectOption(precedingDate);
+  assert.equal(await warning.count(), 0);
+  await selection.selectOption(deadlineDate);
+  await warning.waitFor();
+  if (control === 'early-stop') await selection.selectOption(precedingDate);
+  await button(page, 'Sim to date').click();
+  await page.locator('[data-shared-calendar-preview]').filter({ hasText: /^Play round (27|28) through/ }).waitFor();
+  const deadlineSave = await readWorld(page);
+  assert.equal(deadlineSave.league.round, control === 'early-stop' ? 27 : 28);
+  await button(page, 'Back to season').click();
+  await page.getByRole('button', { name: /^Trades/ }).click();
+  const closed = await partner.isDisabled();
+  if (control === 'early-stop' && !closed) console.error('CONTROL FIRED: round 27 is still open because the advance stopped after round 26.');
+  assert(closed, 'The trade form must close when the deadline round is saved.');
+  await page.getByText(/^The trade deadline passed/).waitFor();
+  assert.deepEqual(deadlineSave.trades, history);
+  assert.equal(bytes(await readWorld(page)), bytes(deadlineSave));
+  await openRole(page, 'Player career', career);
+
   await button(page, 'Sim regular season').click();
   await button(page, 'Play postseason').waitFor({ timeout: 30000 });
   const regular = await readWorld(page);
@@ -261,7 +293,7 @@ try {
   assert.equal(next.trades, undefined);
   assert.equal(await receipts(page).count(), 0);
   const archived = next.seasonArchive.at(-1);
-  for (const field of ['league', 'games', 'results', 'postseason', 'champion', 'team', 'athleteId', 'matchEvents', 'trades']) {
+  for (const field of ['league', 'games', 'results', 'postseason', 'champion', 'team', 'athleteId', 'matchEvents', 'trades', 'calendar']) {
     assert.equal(bytes(archived[field]), bytes(finished[field]), 'Rollover keeps the exact archived ' + field + '.');
   }
 
@@ -275,7 +307,7 @@ try {
   }
   assert.deepEqual(errors, []);
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'The archived trade fits the viewport.');
-  console.log(`PASS NBA Shared Season trades at ${width}px. One quota refusal, two accepted swaps, ${regular.results.length} regular scores, ${finished.results.length} total scores, exact archive in both roles.`);
+  console.log(`PASS NBA Shared Season trades at ${width}px. One quota refusal, two accepted swaps, saved deadline closure, ${regular.results.length} regular scores, ${finished.results.length} total scores, exact archive in both roles.`);
 } finally {
   await browser?.close();
   server?.kill();

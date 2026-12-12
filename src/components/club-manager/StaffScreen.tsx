@@ -8,6 +8,7 @@ import {
   hireStaff, sackStaff, matchStaffOffer, releaseToPoacher,
 } from '@/lib/clubManagerStaff';
 import type { StaffPerson, StaffPostId } from '@/lib/clubManagerStaff';
+import { simulationStaffProfile } from '@/lib/simulationStaffProfile';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import styles from './StaffScreen.module.css';
 
@@ -164,6 +165,7 @@ export function StaffScreen({ career, onHire, onSack, onMatch, onLetGo }: StaffS
           {STAFF_POST_IDS.map(post => {
             const person = s[post];
             const info = STAFF_POST_INFO[post];
+            const profile = simulationStaffProfile(person, info.label, STAFF_MAX, career.season);
             const pay = severanceFor(career, post);
             const paying = confirm?.post === post && confirm.personId === person?.id;
             const afterPayoff = paying ? sackStaff(career, post) : null;
@@ -175,16 +177,19 @@ export function StaffScreen({ career, onHire, onSack, onMatch, onLetGo }: StaffS
                   )}
                   <div className="flex-1 min-w-0">
                     <div className="text-xs text-foreground">
-                      {info.emoji} {person ? person.name : `${info.label}: nobody`}
+                      {info.emoji} {profile ? profile.name : `${info.label}: nobody`}
                     </div>
                     {/* Not truncated: on a 390 wide phone the level, the
                         ceiling and the wage do not fit on one line, and a
                         wage cut off mid word is worse than a second line. */}
                     <div className="text-[9px] text-muted-foreground">
-                      {person
-                        ? `${info.label} · level ${person.level}/${STAFF_MAX}, can reach ${person.potential} · ${staffWageLine(career, person)}${person.academy ? ' · came up from the academy' : ''}`
+                      {person && profile
+                        ? `${profile.role} · level ${profile.level}/${profile.levelCap}, can reach ${profile.potential} · ${staffWageLine(career, person)}${person.academy ? ' · came up from the academy' : ''}`
                         : info.blurb}
                     </div>
+                    {profile?.appointedSeason !== undefined && (
+                      <div className="text-[9px] text-muted-foreground">In post since season {profile.appointedSeason}</div>
+                    )}
                   </div>
                   <span className="shrink-0">
                     {person ? (
@@ -206,7 +211,7 @@ export function StaffScreen({ career, onHire, onSack, onMatch, onLetGo }: StaffS
                     )}
                   </span>
                 </div>
-                {person && <LevelBar level={person.level} potential={person.potential} />}
+                {profile && <LevelBar level={profile.level} potential={profile.potential} />}
                 <p className="text-[9px] text-muted-foreground mt-0.5">{effectLine(career, post)}</p>
                 {paying && (
                   <div className="rounded-lg border border-border bg-secondary/30 p-2 mt-2" data-staff-payoff={post}>

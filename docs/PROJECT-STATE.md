@@ -1,3 +1,7 @@
+### December 12, 2026. Saved staff profiles and linked NBA trading calendar
+
+Club Manager and classic NBA Front Office share a staff profile readout. Complete and older saves passed on phone and desktop while another tab held the writer lock. New NBA Shared Season editions pin the modeled deadline. The two built runs accepted trades before closure, kept the existing roster when a write was refused and reopened both receipts with all 1,319 scores in the season archive. [Staff profiles](audits/SIMULATION-STAFF-PROFILES-2026-12-12.md) · [Linked trade deadline](audits/NBA-SHARED-TRADE-DEADLINE-2026-12-12.md)
+
 ### December 12, 2026. Club Manager Oceania qualification
 
 Club Manager can settle the 2027 Oceania representative in a saved season. The simulator uses the published eight-club circuit and finals structure. The built browser played Arsenal through the normal season review and rollover, opened all 56 circuit scores and seven finals and reopened the exact saved result at 390 and 1280 pixels. An older career crossed the same point using its own edition rules. [Qualification evidence](audits/CLUB-MANAGER-OFC-2027-2026-12-12.md)

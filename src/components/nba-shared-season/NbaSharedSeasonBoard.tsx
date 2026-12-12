@@ -12,7 +12,8 @@ import {
   type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonRecord, type NbaSharedTradeDecline, type NbaSharedTradeReceipt,
 } from '@/lib/nbaSharedSeason';
 import { advanceNbaSharedSeasonWithEvents, type NbaSharedTurnAction } from '@/lib/nbaSharedSeasonEvents';
-import { nbaSharedRoundWindows, type NbaSharedRoundWindow } from '@/lib/nbaSharedCalendar';
+import { GM_LEAGUE_YEARS } from '@/lib/gmCalendar';
+import { nbaSharedLastTradeRound, nbaSharedRoundWindows, type NbaSharedRoundWindow } from '@/lib/nbaSharedCalendar';
 import { nbaSharedMinimumAgents, signNbaSharedMinimum, type NbaSharedSigningReceipt } from '@/lib/nbaSharedSigning';
 import { availableNbaSharedRehab, rehabNbaSharedAthlete, type NbaSharedRehabReceipt } from '@/lib/nbaSharedRehab';
 import { nbaSharedAthleteProfile } from '@/lib/simulationAthleteProfile';
@@ -207,6 +208,7 @@ function CalendarAdvance({ windows, world, controls }: {
   const games = world.league.schedule?.slice(first - 1, target.round).reduce((count, fixtures) =>
     count + fixtures.filter(fixture => fixture.split('-').includes(world.team)).length, 0) ?? 0;
   const roundLabel = target.round === first ? `round ${first}` : `rounds ${first} to ${target.round}`;
+  const lastTradeRound = nbaSharedLastTradeRound(world.calendar, windows.length);
   return (
     <section aria-label="Calendar advance" className="space-y-2 rounded-lg border border-border p-3">
       <label className="block text-sm font-semibold">
@@ -219,6 +221,8 @@ function CalendarAdvance({ windows, world, controls }: {
       <p className="text-sm text-muted-foreground" data-shared-calendar-preview>
         Play {roundLabel} through <time dateTime={target.end}>{target.end}</time>. This covers {games} games for {teamName(world.team)}.
       </p>
+      {lastTradeRound !== undefined && first <= lastTradeRound && target.round >= lastTradeRound
+        && <p className="text-sm font-semibold">Playing through round {lastTradeRound} will close trades for this season.</p>}
       {controls.targetRound !== null ? (
         <>
           <p role="status" className="text-sm">Saved through round {first - 1}.</p>
@@ -541,10 +545,15 @@ function Trades({ world, pending, error, onOffer }: {
   const tradeable = from.players.filter(player => player.id !== world.athleteId);
   const yourPick = tradeable.find(player => player.id === outgoing);
   const theirPick = to?.players.find(player => player.id === incoming);
+  const deadline = world.calendar?.tradeDeadline;
+  const lastTradeRound = nbaSharedLastTradeRound(world.calendar, world.league.schedule?.length ?? 0);
+  const deadlinePassed = lastTradeRound !== undefined && world.league.round > lastTradeRound;
+  const closed = world.phase !== 'regular' || deadlinePassed;
+  const deadlineLabel = world.league.season === GM_LEAGUE_YEARS.nba.season ? 'Trade deadline' : 'Simulated trade deadline';
 
   const offer = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!yourPick || !theirPick || pending) return;
+    if (!yourPick || !theirPick || pending || closed) return;
     setDecline(null);
     setDecline(await onOffer(partner, outgoing, incoming));
   };
@@ -552,8 +561,15 @@ function Trades({ world, pending, error, onOffer }: {
   return (
     <form className="space-y-3" onSubmit={offer}>
       <p className="text-sm text-muted-foreground">Offer one teammate for one opposing player. The other team weighs value, and the trade must fit the salary rules. Your created player stays with your team this season.</p>
-      {world.phase !== 'regular' && <p className="text-sm font-semibold">Trades are closed for this season.</p>}
-      <fieldset className="min-w-0 space-y-3" disabled={pending || world.phase !== 'regular'}>
+      {deadline && lastTradeRound !== undefined && (
+        <p className="text-sm font-semibold">
+          {deadlinePassed ? `The ${deadlineLabel.toLowerCase()} passed on ` : `${deadlineLabel} `}<time dateTime={deadline}>{deadline}</time>.
+          {!closed && ` Complete trades before playing round ${lastTradeRound}.`}
+          {closed && ' Trades are closed for this season.'}
+        </p>
+      )}
+      {!deadline && closed && <p className="text-sm font-semibold">Trades are closed for this season.</p>}
+      <fieldset className="min-w-0 space-y-3" disabled={pending || closed}>
         <label className="block text-sm font-semibold">
           Trade partner
           <select className={`mt-1 ${fieldClass}`} value={partner} onChange={event => { setPartner(event.target.value); setIncoming(''); setDecline(null); }}>
@@ -580,7 +596,8 @@ function Trades({ world, pending, error, onOffer }: {
         <button type="submit" className={primaryButtonClass} disabled={!yourPick || !theirPick}>Offer trade</button>
       </fieldset>
       {!pending && !error && decline && <p role="status" className="text-sm">
-        {decline === 'rejected' ? 'The other team declined this offer.' : 'This offer does not fit the current rosters or salary rules.'}
+        {decline === 'closed' ? 'Trades are closed for this season.'
+          : decline === 'rejected' ? 'The other team declined this offer.' : 'This offer does not fit the current rosters or salary rules.'}
       </p>}
       <TradeHistory receipts={world.trades} />
     </form>

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { createElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, previewNbaSharedDraft, startNextNbaSharedSeason, tradeNbaSharedPlayers, type NbaSharedResult, type NbaSharedSeason } from './nbaSharedSeason';
+import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, previewNbaSharedDraft, resolveNbaSharedTrade, startNextNbaSharedSeason, tradeNbaSharedPlayers, type NbaSharedResult, type NbaSharedSeason } from './nbaSharedSeason';
 import { commitNbaSharedSeason, loadNbaSharedSeason, NbaSharedSeasonConflict } from './nbaSharedSeasonSave';
 import { NBA_ROSTER_MAX, nbaCapRoom, nbaCapUsed, nbaMinContract, nbaSign, nbaTrade } from './nbaFrontOffice';
 import { nbaSharedMinimumAgents, signNbaSharedMinimum } from './nbaSharedSigning';
@@ -125,6 +125,85 @@ it('reopens an accepted real trade in both linked roles without another save', a
   expect(career.queryByRole('combobox', { name: 'Trade partner' })).toBeNull();
   expect(storage.bytes()).toBe(acceptedBytes);
   expect(storage.put).toHaveBeenCalledTimes(1);
+});
+
+it('accepts a trade before settling the deadline round and closes the desk once that round commits', async () => {
+  const opening = advanceNbaSharedSeason(createNbaSharedSeason(options), 26);
+  const storage = storedWorld(opening);
+  const windows = nbaSharedRoundWindows(opening);
+  expect(windows[26]).toEqual({ round: 27, start: '2027-02-08', end: '2027-02-11' });
+  const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
+  const office = render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
+  fireEvent.click(await office.findByRole('button', { name: /^Trades/ }));
+  expect(office.getByText(/^Trade deadline/)).toHaveTextContent('2027-02-11');
+  const choice = tradeOffer(opening, 'accepted');
+  selectTrade(choice);
+  await office.findByText(/^Trade complete/);
+  const accepted = (await loadNbaSharedSeason())!;
+  expect(accepted.trades?.[0]).toMatchObject({ sequence: 1, round: 27, outgoing: { id: choice.outgoing.id }, incoming: { id: choice.incoming.id } });
+  expect(storage.put).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(office.getByRole('button', { name: 'Back to season' }));
+  fireEvent.click(office.getByRole('button', { name: 'Schedule and results' }));
+  const panel = office.getByRole('region', { name: 'Calendar advance' });
+  expect(panel).toHaveTextContent('Playing through round 27 will close trades for this season.');
+  fireEvent.click(within(panel).getByRole('button', { name: 'Sim to date' }));
+  await waitFor(() => expect(office.container.querySelector('[data-shared-calendar-preview]')).toHaveTextContent('Play round 28'));
+  expect(office.getByRole('region', { name: 'Calendar advance' })).not.toHaveTextContent('will close trades');
+  const after = (await loadNbaSharedSeason())!;
+  expect(after.league.round).toBe(28);
+  expect(after.trades).toEqual(accepted.trades);
+  expect(after.results).toHaveLength(27 * 30);
+
+  fireEvent.click(office.getByRole('button', { name: 'Back to season' }));
+  fireEvent.click(office.getByRole('button', { name: /^Trades/ }));
+  expect(office.getByText(/^The trade deadline passed/)).toHaveTextContent('2027-02-11');
+  expect(office.getByRole('button', { name: 'Offer trade' })).toBeDisabled();
+  expect(office.getByText(/^Trade complete/)).toBeVisible();
+  const { partner, outgoing, incoming } = tradeOffer(after, 'accepted');
+  const bytes = storage.bytes();
+  expect(resolveNbaSharedTrade(after, partner, outgoing.id, incoming.id)).toEqual({ outcome: 'closed', world: after });
+  await expect(commitNbaSharedSeason(after, current => current && tradeNbaSharedPlayers(current, partner, outgoing.id, incoming.id)))
+    .resolves.toEqual(after);
+  expect(storage.put).toHaveBeenCalledTimes(2);
+  expect(storage.bytes()).toBe(bytes);
+});
+
+it('keeps late trades from older calendars and refuses a forged late trade in a dated season or archive', async () => {
+  const opening = advanceNbaSharedSeason(createNbaSharedSeason(options), 27);
+  const { tradeDeadline: _deadline, ...calendar } = opening.calendar!;
+  const legacy = { ...opening, calendar };
+  const choice = tradeOffer(legacy, 'accepted');
+  const legacyStorage = storedWorld(legacy);
+  const before = legacyStorage.bytes();
+  await expect(loadNbaSharedSeason()).resolves.toEqual(legacy);
+  expect(legacyStorage.bytes()).toBe(before);
+  const accepted = (await commitNbaSharedSeason(legacy, current => current && tradeNbaSharedPlayers(
+    current, choice.partner, choice.outgoing.id, choice.incoming.id,
+  )))!;
+  expect(accepted.trades?.[0].round).toBe(28);
+  expect(accepted.calendar).toEqual(calendar);
+  expect(legacyStorage.put).toHaveBeenCalledTimes(1);
+
+  const forged = { ...accepted, calendar: opening.calendar };
+  const datedStorage = storedWorld(opening);
+  await expect(commitNbaSharedSeason(opening, () => forged)).rejects.toThrow(unreadable);
+  await expect(commitNbaSharedSeason(opening, () => ({ ...forged, trades: undefined }))).rejects.toThrow(/Trade history/);
+  expect(datedStorage.put).not.toHaveBeenCalled();
+  expect(datedStorage.bytes()).toBe(JSON.stringify(opening));
+  const rejectedLoad = storedWorld(forged);
+  await expect(loadNbaSharedSeason()).rejects.toThrow(unreadable);
+  expect(rejectedLoad.bytes()).toBe(JSON.stringify(forged));
+
+  const complete = advanceNbaSharedSeason(advanceNbaSharedSeason(accepted, NBA_SHARED_ROUNDS));
+  const next = startNextNbaSharedSeason(complete);
+  expect(next.seasonArchive?.[0].calendar).toEqual(calendar);
+  expect(next.seasonArchive?.[0].trades).toEqual(accepted.trades);
+  const damaged = { ...next, seasonArchive: [{ ...next.seasonArchive![0], calendar: opening.calendar }] };
+  const damagedStorage = storedWorld(damaged);
+  await expect(loadNbaSharedSeason()).rejects.toThrow(unreadable);
+  expect(damagedStorage.bytes()).toBe(JSON.stringify(damaged));
+  expect(damagedStorage.put).not.toHaveBeenCalled();
 });
 
 it('keeps a rejected offer and storage refusal distinct in the linked trade room', async () => {
@@ -798,7 +877,7 @@ describe('NBA Shared Season saved results', () => {
     await expect(loadNbaSharedSeason()).resolves.toEqual(complete);
     expect(storage.bytes()).toBe(before);
     const next = (await commitNbaSharedSeason(complete, world => world && startNextNbaSharedSeason(world)))!;
-    expect(next.calendar).toEqual({ version: 1, regularStart: '2027-10-20', regularEnd: '2028-04-11' });
+    expect(next.calendar).toEqual({ version: 1, regularStart: '2027-10-20', regularEnd: '2028-04-11', tradeDeadline: '2028-02-11' });
     expect(next.seasonArchive?.[0].calendar).toBeUndefined();
     expect(next.seasonArchive?.[0].results).toEqual(complete.results);
     const bytes = storage.bytes();
