@@ -14,6 +14,7 @@ import { cancelNbaSharedDateAdvance, nbaSharedRoundWindows, planNbaSharedDateAdv
 import { nbaSharedRequestedSlot } from './nbaSharedSeasonSlots';
 import { delegateNbaSharedDraft } from './nbaSharedDraft';
 import { rollNbaSharedSeasonWithReceipt } from './nbaSharedSeasonRollover';
+import { setNbaSharedRotationWithReceipt } from './nbaSharedRotationHistory';
 
 const options = { name: 'Riley Mercer', position: 'G', team: 'BOS', seed: 48219 } as const;
 const unreadable = 'This shared season could not be read. Its saved data is still on this device.';
@@ -169,6 +170,157 @@ it('opens another NBA world and carries it between roles without changing the le
   expect(storage.put.mock.calls.map(([, key]) => key)).toEqual(['slot-2', 'slot-2']);
 });
 
+it('saves one deliberate rotation after a refused write and keeps both changes with the completed season', async () => {
+  const sibling = createNbaSharedSeason(options);
+  const opening = createNbaSharedSeason({ ...options, slot: 2 });
+  const storage = storedWorld(sibling, { 'slot-2': opening });
+  const original = storage.bytes('slot-2');
+  const other = storage.bytes();
+  const choice = `${options.name} takes Starter 1`;
+  const office = await linkedRoutes('/nba-front-office?season=shared&slot=2');
+  fireEvent.click(await office.findByRole('button', { name: 'Rotation' }));
+  const firstStarter = office.getByLabelText(/^Starter 1 /);
+  const former = opening.league.teams.BOS.rotation![0];
+  expect(firstStarter).toHaveValue(former);
+  storage.refuse(true);
+  fireEvent.change(firstStarter, { target: { value: opening.athleteId } });
+  expect(await office.findByRole('alert')).toHaveTextContent('The change could not be saved');
+  expect(office.queryByText('Rotation history')).not.toBeInTheDocument();
+  expect(storage.bytes('slot-2')).toBe(original);
+  expect(storage.bytes()).toBe(other);
+  storage.refuse(false);
+  fireEvent.change(firstStarter, { target: { value: opening.athleteId } });
+  fireEvent.click(await office.findByText('Rotation history'));
+  expect(office.getByText(choice)).toBeVisible();
+  const accepted = (await loadNbaSharedSeason(2))!;
+  const decide = accepted.rotationEvents?.[0];
+  expect(accepted.revision).toBe(1);
+  expect(accepted.rotationEvents).toHaveLength(1);
+  expect(decide).toMatchObject({
+    kind: 'RotationChanged', version: 1, worldId: opening.id,
+    actor: { kind: 'front-office', id: `${opening.id}:front-office:BOS` },
+    timestamp: { season: 2026, round: 1 },
+    payload: { selectedSlot: 0, moves: [
+      { slot: 0, from: { id: former }, to: { id: opening.athleteId } },
+      { slot: 4, from: { id: opening.athleteId }, to: { id: former } },
+    ] },
+  });
+  expect(accepted.league).toEqual(setNbaSharedRotation(opening, 0, opening.athleteId).league);
+  expect(accepted.results).toEqual(opening.results);
+  expect(storage.put).toHaveBeenCalledTimes(2);
+  const firstBytes = storage.bytes('slot-2');
+  office.unmount();
+
+  const career = await linkedRoutes('/nba-my-career?season=shared&slot=2');
+  fireEvent.click(await career.findByText('Rotation history'));
+  expect(career.getByText(choice)).toBeVisible();
+  expect(career.queryByRole('button', { name: 'Rotation' })).not.toBeInTheDocument();
+  expect(storage.bytes('slot-2')).toBe(firstBytes);
+  fireEvent.click(career.getByRole('button', { name: 'Play next round' }));
+  await career.findByText(/Round 2 of 41/);
+  const played = (await loadNbaSharedSeason(2))!;
+  expect(played.games.map(game => game.minutes[opening.athleteId])).toEqual([36, 36]);
+  expect(played.rotationEvents).toEqual([decide]);
+  career.unmount();
+
+  const manager = await linkedRoutes('/nba-front-office?season=shared&slot=2');
+  fireEvent.click(await manager.findByRole('button', { name: 'Rotation' }));
+  fireEvent.change(manager.getByLabelText(/^Starter 5 /), { target: { value: opening.athleteId } });
+  fireEvent.click(await manager.findByText('Rotation history'));
+  const restoredLabel = `${options.name} takes Starter 5`;
+  await manager.findByText(restoredLabel);
+  const restored = (await loadNbaSharedSeason(2))!;
+  expect(restored.rotationEvents?.map(event => event.timestamp.round)).toEqual([1, 2]);
+  expect(restored.league.teams.BOS.rotation).toEqual(opening.league.teams.BOS.rotation);
+  expect(restored.results).toEqual(played.results);
+  expect(restored.games).toEqual(played.games);
+  expect(restored.injuryEvents).toEqual(played.injuryEvents);
+  expect(storage.put.mock.calls.map(([, key]) => key)).toEqual(['slot-2', 'slot-2', 'slot-2', 'slot-2']);
+  manager.unmount();
+
+  const reopened = await linkedRoutes('/nba-my-career?season=shared&slot=2');
+  fireEvent.click(await reopened.findByRole('button', { name: 'Sim regular season' }));
+  fireEvent.click(await reopened.findByRole('button', { name: 'Play postseason' }, { timeout: 10000 }));
+  await reopened.findByRole('button', { name: 'Start next season' });
+  const completed = (await loadNbaSharedSeason(2))!;
+  fireEvent.click(await reopened.findByRole('button', { name: 'Start next season' }));
+  await reopened.findByText('2027 season');
+  const next = (await loadNbaSharedSeason(2))!;
+  expect(next.rotationEvents).toBeUndefined();
+  expect(next.seasonArchive?.[0].rotationEvents).toEqual(restored.rotationEvents);
+  expect(next.seasonArchive?.[0].results).toEqual(completed.results);
+  const final = storage.bytes('slot-2');
+  const writes = storage.put.mock.calls.length;
+  fireEvent.click(reopened.getByRole('button', { name: 'Season archive' }));
+  fireEvent.click(reopened.getByText('Rotation history'));
+  expect(reopened.getByText(choice)).toBeVisible();
+  expect(reopened.getByText(restoredLabel)).toBeVisible();
+  expect(storage.bytes('slot-2')).toBe(final);
+  expect(storage.bytes()).toBe(other);
+  expect(storage.put).toHaveBeenCalledTimes(writes);
+  reopened.unmount();
+  const archiveOffice = await linkedRoutes('/nba-front-office?season=shared&slot=2');
+  fireEvent.click(await archiveOffice.findByRole('button', { name: 'Season archive' }));
+  fireEvent.click(archiveOffice.getByText('Rotation history'));
+  expect(archiveOffice.getByText(choice)).toBeVisible();
+  expect(archiveOffice.getByText(restoredLabel)).toBeVisible();
+  expect(storage.bytes('slot-2')).toBe(final);
+  expect(storage.put).toHaveBeenCalledTimes(writes);
+}, 15000);
+
+it('keeps legacy rotation bytes and refuses unwitnessed, forged, stale or duplicate rotation changes', async () => {
+  const opening = createNbaSharedSeason(options);
+  const legacy = setNbaSharedRotation(opening, 0, opening.athleteId);
+  const storage = storedWorld(legacy);
+  const before = storage.bytes();
+  const command = { worldId: legacy.id, season: 2026, round: 1, slot: 7, playerId: legacy.athleteId, role: 'front-office' } as const;
+  await expect(loadNbaSharedSeason()).resolves.toEqual(legacy);
+  expect(legacy.rotationEvents).toBeUndefined();
+  await expect(commitNbaSharedSeason(legacy, world => world && setNbaSharedRotationWithReceipt(world, { ...command, role: 'career' })))
+    .resolves.toEqual(legacy);
+  await expect(commitNbaSharedSeason(legacy, world => world && setNbaSharedRotation(world, command.slot, command.playerId)))
+    .rejects.toThrow('Rotation history must match the accepted lineup change.');
+  const forged = setNbaSharedRotationWithReceipt(legacy, command);
+  for (const move of forged.rotationEvents![0].payload.moves) {
+    const player = move.from.id === legacy.athleteId ? move.from : move.to;
+    player.name = 'Fabricated name';
+  }
+  await expect(commitNbaSharedSeason(legacy, () => forged)).rejects.toThrow('Rotation history must match the accepted lineup change.');
+  expect(storage.bytes()).toBe(before);
+  expect(storage.put).not.toHaveBeenCalled();
+
+  const apply = (world: NbaSharedSeason | null) => world && setNbaSharedRotationWithReceipt(world, command);
+  const benched = (await commitNbaSharedSeason(legacy, apply))!;
+  const accepted = storage.bytes();
+  await expect(commitNbaSharedSeason(legacy, apply)).rejects.toBeInstanceOf(NbaSharedSeasonConflict);
+  await expect(commitNbaSharedSeason(benched, apply)).resolves.toEqual(benched);
+  expect(storage.bytes()).toBe(accepted);
+  expect(storage.put).toHaveBeenCalledTimes(1);
+
+  const restored = (await commitNbaSharedSeason(benched, world => world && setNbaSharedRotationWithReceipt(world, { ...command, slot: 0 })))!;
+  expect(restored.league.teams.BOS.rotation).toEqual(legacy.league.teams.BOS.rotation);
+  expect(restored.rotationEvents?.map(event => event.timestamp.round)).toEqual([1, 1]);
+  expect(new Set(restored.rotationEvents?.map(event => event.id)).size).toBe(2);
+  await expect(loadNbaSharedSeason()).resolves.toEqual(restored);
+});
+
+it('records postseason preparation but leaves a completed season closed to lineup changes', async () => {
+  const opening = createNbaSharedSeason(options);
+  const regular = advanceNbaSharedSeason(opening, NBA_SHARED_ROUNDS);
+  const storage = storedWorld(regular);
+  const command = { worldId: regular.id, season: 2026, round: 42, role: 'front-office', slot: 0, playerId: regular.athleteId } as const;
+  const prepared = (await commitNbaSharedSeason(regular, world => world && setNbaSharedRotationWithReceipt(world, command)))!;
+  expect(prepared.rotationEvents?.[0].timestamp).toEqual({ season: 2026, round: 42 });
+  expect(prepared.results).toEqual(regular.results);
+  const complete = (await commitNbaSharedSeason(prepared, world => world && advanceNbaSharedSeason(world)))!;
+  expect(complete.rotationEvents).toEqual(prepared.rotationEvents);
+  const saved = storage.bytes();
+  await expect(commitNbaSharedSeason(complete, world => world && setNbaSharedRotationWithReceipt(world, { ...command, slot: 4 })))
+    .resolves.toEqual(complete);
+  expect(storage.bytes()).toBe(saved);
+  expect(storage.put).toHaveBeenCalledTimes(2);
+});
+
 it('requires an unambiguous slot link before opening a world', async () => {
   const active = createNbaSharedSeason(options);
   const storage = storedWorld(active);
@@ -321,6 +473,7 @@ it('reopens an accepted real trade in both linked roles without another save', a
   expect(accepted.league).toEqual({ ...opening.league, teams: { ...opening.league.teams, [opening.team]: home, [choice.partner]: away } });
   expect(accepted.games).toEqual(opening.games);
   expect(accepted.results).toEqual(opening.results);
+  expect(accepted.rotationEvents).toBeUndefined();
   expect(accepted.trades).toEqual([{
     sequence: 1, round: opening.league.round, partner: choice.partner,
     outgoing: { id: choice.outgoing.id, name: choice.outgoing.name },
@@ -665,6 +818,7 @@ it('saves the actual injury estimate once and reopens it in both roles after reh
   const hurt = (await loadNbaSharedSeason(2))!;
   expect(hurt.revision).toBe(1);
   expect(hurt.injuryEvents).toHaveLength(1);
+  expect(hurt.rotationEvents).toBeUndefined();
   const rehab = career.getByRole('button', { name: 'Rehab session' });
   fireEvent.click(rehab);
   await career.findByText('1 injury round remaining');
@@ -672,6 +826,7 @@ it('saves the actual injury estimate once and reopens it in both roles after reh
   const repaired = (await loadNbaSharedSeason(2))!;
   expect(repaired.injuryEvents).toEqual(hurt.injuryEvents);
   expect(repaired.rehabSessions).toHaveLength(1);
+  expect(repaired.rotationEvents).toBeUndefined();
   expect(storage.put.mock.calls.map(([, key]) => key)).toEqual(['slot-2', 'slot-2', 'slot-2']);
   const afterRehab = storage.bytes('slot-2');
   career.unmount();

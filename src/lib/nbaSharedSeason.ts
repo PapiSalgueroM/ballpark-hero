@@ -15,6 +15,7 @@ import type { NbaSharedRehabReceipt } from './nbaSharedRehab';
 import { nbaSharedTrainingEvent, NBA_SHARED_TRAINING_LIMIT, type NbaSharedTrainingEvent } from './nbaSharedTraining';
 import type { NbaSharedInjuryEvent } from './nbaSharedInjuries';
 import type { NbaSharedSeasonAdvanceEvent } from './nbaSharedSeasonRollover';
+import type { NbaSharedRotationEvent } from './nbaSharedRotationHistory';
 import { indexCompletedMatches, type MatchCompletedEventV1 } from './simulationMatchArchive';
 import { NBA_SHARED_GAME_MINIMUM, NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_ROUNDS } from './simulationCompetitionRules';
 import { createNbaSharedCalendar, nbaSharedLastTradeRound, type NbaSharedCalendarV1, type NbaSharedDateAdvanceV1 } from './nbaSharedCalendar';
@@ -78,6 +79,7 @@ export interface NbaSharedSeasonRecord {
   rehabSessions?: NbaSharedRehabReceipt[];
   trainingEvents?: NbaSharedTrainingEvent[];
   injuryEvents?: NbaSharedInjuryEvent[];
+  rotationEvents?: NbaSharedRotationEvent[];
   trades?: NbaSharedTradeReceipt[];
   /** Versions before the dated regular season omit this field. */
   calendar?: NbaSharedCalendarV1;
@@ -306,12 +308,13 @@ export function advanceNbaSharedSeason(
 
 function rollOverNbaSharedSeason(world: NbaSharedSeason, draft: ReturnType<typeof chooseNbaSharedDraftProspect>): NbaSharedSeason {
   if (world.phase !== 'complete' || !world.champion) return world;
-  const { openingSigning, matchEvents, rehabSessions, trainingEvents, injuryEvents, trades, calendar, dateAdvance: _dateAdvance, ...continuing } = world;
+  const { openingSigning, matchEvents, rehabSessions, trainingEvents, injuryEvents, rotationEvents, trades, calendar, dateAdvance: _dateAdvance, ...continuing } = world;
   const { league, games, results, postseason, champion, team, athleteId } = continuing;
   const archived: NbaSharedSeasonArchive = structuredClone({ league, games, results, postseason, champion, team, athleteId,
     ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}),
     ...(rehabSessions ? { rehabSessions } : {}), ...(trainingEvents ? { trainingEvents } : {}),
-    ...(injuryEvents ? { injuryEvents } : {}), ...(trades ? { trades } : {}), ...(calendar ? { calendar } : {}) });
+    ...(injuryEvents ? { injuryEvents } : {}), ...(rotationEvents ? { rotationEvents } : {}),
+    ...(trades ? { trades } : {}), ...(calendar ? { calendar } : {}) });
   if (draft) archived.draft = draft.receipt;
   const year = league.season + 1;
   const seed = hash32(world.seed, year);

@@ -7,6 +7,7 @@ import { rehabNbaSharedAthlete } from './nbaSharedRehab';
 import { validNbaSharedTrainingEvents } from './nbaSharedTraining';
 import { validNbaSharedInjuryEvents } from './nbaSharedInjuries';
 import { matchesNbaSharedSeasonAdvance, validNbaSharedSeasonAdvance } from './nbaSharedSeasonRollover';
+import { setNbaSharedRotationWithReceipt, validNbaSharedRotationEvents } from './nbaSharedRotationHistory';
 import { cancelNbaSharedDateAdvance, createNbaSharedCalendar, nbaSharedLastTradeRound, validNbaSharedCalendar, validNbaSharedDateAdvance } from './nbaSharedCalendar';
 import { NBA_SHARED_DEFAULT_SLOT, nbaSharedSlotKey, type NbaSharedSlot } from './nbaSharedSeasonSlots';
 import { NBA_SHARED_COMPETITION_RULES, NBA_SHARED_GAME_MINIMUM, validSimulationRound, validSimulationSeasonYear } from './simulationCompetitionRules';
@@ -266,7 +267,8 @@ function readWorld(value: unknown, slot: NbaSharedSlot): NbaSharedSeason | null 
     : world.slot === slot && world.id.endsWith(`-${nbaSharedSlotKey(slot)}`);
   if (!scoped || !validNbaSharedMatchEvents(world.id, world) || !validNbaSharedDateAdvance(world)
     || !validNbaSharedTrainingEvents(world.id, world)
-    || !validNbaSharedInjuryEvents(world.id, world, world.injuryEvents)) throw new Error(UNREADABLE_SAVE);
+    || !validNbaSharedInjuryEvents(world.id, world, world.injuryEvents)
+    || !validNbaSharedRotationEvents(world.id, world)) throw new Error(UNREADABLE_SAVE);
   const rehab = world.rehabSessions?.at(-1);
   const training = world.trainingEvents?.at(-1);
   if (training && (!isScore(world.trainingSessions) || world.trainingSessions > NBA_SHARED_TRAINING_LIMIT
@@ -287,6 +289,7 @@ function readWorld(value: unknown, slot: NbaSharedSlot): NbaSharedSeason | null 
     && validDraftReceipt(archived as unknown as NbaSharedSeasonArchive)
     && validNbaSharedMatchEvents(world.id, archived as unknown as NbaSharedSeasonArchive)
     && validNbaSharedTrainingEvents(world.id, archived as unknown as NbaSharedSeasonArchive)
+    && validNbaSharedRotationEvents(world.id, archived as unknown as NbaSharedSeasonArchive)
     && validNbaSharedSeasonAdvance(world.id, archived as unknown as NbaSharedSeasonArchive,
       index === history.length - 1 ? world.calendar : history[index + 1]?.calendar)
     && validNbaSharedInjuryEvents(world.id, archived as unknown as NbaSharedSeasonArchive, archived.injuryEvents)))) {
@@ -307,7 +310,7 @@ function keepsArchive(current: NbaSharedSeason, next: NbaSharedSeason): boolean 
     || next.team !== current.team || next.athleteId !== current.athleteId) return false;
   const finished = updated[history.length];
   if (finished.seasonAdvance) return matchesNbaSharedSeasonAdvance(current, next, finished);
-  const { league, games, results, postseason, champion, team, athleteId, openingSigning, matchEvents, rehabSessions, trainingEvents, injuryEvents, trades, calendar } = current;
+  const { league, games, results, postseason, champion, team, athleteId, openingSigning, matchEvents, rehabSessions, trainingEvents, injuryEvents, rotationEvents, trades, calendar } = current;
   const { draft, ...archived } = finished;
   if (draft?.source === 'staff') {
     const expected = startNextNbaSharedSeasonWithStaffDraft(current);
@@ -316,7 +319,8 @@ function keepsArchive(current: NbaSharedSeason, next: NbaSharedSeason): boolean 
   return JSON.stringify(archived) === JSON.stringify({ league, games, results, postseason, champion, team, athleteId,
     ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}),
     ...(rehabSessions ? { rehabSessions } : {}), ...(trainingEvents ? { trainingEvents } : {}),
-    ...(injuryEvents ? { injuryEvents } : {}), ...(trades ? { trades } : {}), ...(calendar ? { calendar } : {}) })
+    ...(injuryEvents ? { injuryEvents } : {}), ...(rotationEvents ? { rotationEvents } : {}),
+    ...(trades ? { trades } : {}), ...(calendar ? { calendar } : {}) })
     && (!draft || draftRostersMatch(next.league, draft));
 }
 
@@ -414,6 +418,25 @@ function keepsTrades(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
   return accepted !== current && JSON.stringify({ ...accepted, revision: next.revision }) === JSON.stringify(next);
 }
 
+function keepsRotationEvents(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
+  if (current.league.season !== next.league.season) return next.rotationEvents === undefined;
+  if (JSON.stringify(current.rotationEvents) === JSON.stringify(next.rotationEvents)) {
+    // Accepted transfers can reconcile the slots. Their own receipts are already checked above.
+    if (current.openingSigning?.playerId !== next.openingSigning?.playerId || current.trades?.length !== next.trades?.length) return true;
+    return JSON.stringify(current.league.teams[current.team].rotation) === JSON.stringify(next.league.teams[next.team].rotation);
+  }
+  if (next.rotationEvents?.length !== (current.rotationEvents?.length ?? 0) + 1) return false;
+  const receipt = next.rotationEvents.at(-1)!;
+  const slot = receipt.payload.selectedSlot;
+  const selected = receipt.payload.moves.find(move => move.slot === slot);
+  if (!selected) return false;
+  const expected = setNbaSharedRotationWithReceipt(current, {
+    worldId: current.id, season: current.league.season, round: current.league.round,
+    role: 'front-office', slot, playerId: selected.to.id,
+  });
+  return expected !== current && JSON.stringify({ ...expected, revision: next.revision }) === JSON.stringify(next);
+}
+
 function openSeasonDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DATABASE, 1);
@@ -494,6 +517,9 @@ export function commitNbaSharedSeason(
     }
     if (current ? !keepsTrades(current, next) : next.trades !== undefined) {
       throw new Error('Trade history must match the accepted roster swap.');
+    }
+    if (current ? !keepsRotationEvents(current, next) : next.rotationEvents !== undefined) {
+      throw new Error('Rotation history must match the accepted lineup change.');
     }
     store.put(next, nbaSharedSlotKey(slot));
     return next;

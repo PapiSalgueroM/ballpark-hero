@@ -1,3 +1,7 @@
+### December 12, 2026. Linked NBA rotation history
+
+Both linked NBA roles now reopen accepted front office lineup choices during the season and from a finished archive. The exact build at 390 and 1280 pixels refused and retried one swap, kept both 36-minute game boxes through the lineup restoration and preserved the sibling world. Removing the real receipt failed both controls. All 122 focused tests, app types, the build and all 15 site-output checks passed. [Rotation history](audits/NBA-SHARED-ROTATION-HISTORY-2026-12-12.md)
+
 ### December 12, 2026. College dynasty world identities
 
 Both college dynasties write a stable world ID with the first accepted appointment. Football and basketball passed a refused opening write, an exact retry, a real round and both new and earlier format reloads at 390 and 1280 pixels. A discarded ID triggered the exact retry assertion. All 204 deterministic board checkpoints, app types, the build and all 15 site-output checks passed. [College dynasty identity](audits/COLLEGE-DYNASTY-WORLD-IDENTITY-2026-12-12.md)

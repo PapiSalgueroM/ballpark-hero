@@ -6,7 +6,7 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { NBA_ROSTER_MAX, nbaCapUsed, type NbaPos } from '@/lib/nbaFrontOffice';
 import { NBA_ROTATION_MINUTES, nbaRotationPreferences, nbaRotationSlots } from '@/lib/nbaRotation';
 import {
-  createNbaSharedSeason, nbaSharedCompletedMatches, nbaSharedStandings, setNbaSharedRotation,
+  createNbaSharedSeason, nbaSharedCompletedMatches, nbaSharedStandings,
   previewNbaSharedDraft, resolveNbaSharedTrade, trainNbaSharedAthlete, NBA_SHARED_ROUNDS,
   NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_TRAINING_LIMIT,
   type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonRecord, type NbaSharedTradeDecline, type NbaSharedTradeReceipt,
@@ -23,6 +23,8 @@ import type { MatchCompletedV1 } from '@/lib/simulationMatchArchive';
 import { NBA_SHARED_DEFAULT_SLOT, nbaSharedSeasonHref, type NbaSharedSlot } from '@/lib/nbaSharedSeasonSlots';
 import { NbaSharedWorldPicker } from './NbaSharedWorldPicker';
 import { NbaSharedInjuryHistory } from './NbaSharedInjuryHistory';
+import { NbaSharedRotationHistory, nbaSharedRotationSlotName } from './NbaSharedRotationHistory';
+import { setNbaSharedRotationWithReceipt } from '@/lib/nbaSharedRotationHistory';
 import { rollNbaSharedSeasonWithReceipt, type NbaSharedRolloverChoice } from '@/lib/nbaSharedSeasonRollover';
 
 type Role = 'career' | 'front-office';
@@ -434,6 +436,7 @@ function SeasonArchive({ world }: { world: NbaSharedSeason }) {
       )}
       <TrainingHistory world={archived} />
       <NbaSharedInjuryHistory events={archived.injuryEvents} />
+      <NbaSharedRotationHistory events={archived.rotationEvents} />
       <Schedule key={`schedule-${archived.league.season}`} world={archived} completed={completed} />
       <ArchivedLeagueScores key={`scores-${archived.league.season}`} results={completed} />
       {archived.draft && (
@@ -540,7 +543,7 @@ function Rotation({ world, pending, onPick }: {
         {preferred.map((player, slot) => (
           <div key={slot} className="min-w-0">
             <label htmlFor={`${id}-${slot}`} className="mb-1 block text-sm font-semibold">
-              {slot < 5 ? `Starter ${slot + 1}` : `Bench ${slot - 4}`}
+              {nbaSharedRotationSlotName(slot)}
               <span className="font-normal text-muted-foreground"> · {NBA_ROTATION_MINUTES[slot]} min</span>
             </label>
             <select id={`${id}-${slot}`} className={fieldClass} value={player.id} disabled={pending || world.phase === 'complete'} onChange={event => onPick(slot, event.target.value)}>
@@ -554,6 +557,7 @@ function Rotation({ world, pending, onPick }: {
           </div>
         ))}
       </div>
+      <NbaSharedRotationHistory events={world.rotationEvents} />
     </>
   );
 }
@@ -815,7 +819,10 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
           {activePanel.id === 'draft' && <DraftRoom preview={draftPreview} nextOpening={nextOpening} pending={pending} select={async id => {
             if (await rollOver({ choice: 'manager-draft', prospectId: id })) setPanel('home');
           }} />}
-          {activePanel.id === 'rotation' && <Rotation world={world} pending={pending} onPick={(slot, id) => { void perform(current => setNbaSharedRotation(current, slot, id)); }} />}
+          {activePanel.id === 'rotation' && <Rotation world={world} pending={pending} onPick={(slot, playerId) => {
+            const command = { worldId: world.id, season: world.league.season, round: world.league.round, role, slot, playerId };
+            void perform(current => setNbaSharedRotationWithReceipt(current, command));
+          }} />}
           {activePanel.id === 'trades' && (
             <Trades world={world} pending={pending} error={error} onOffer={offerTrade} />
           )}
@@ -894,6 +901,7 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
           {world.phase === 'complete' && <SeasonRecap world={world} />}
           <TrainingHistory world={world} />
           <NbaSharedInjuryHistory events={world.injuryEvents} />
+          <NbaSharedRotationHistory events={world.rotationEvents} />
           <div className="grid grid-cols-2 gap-2">
             {panels.map(item => (
               <button key={item.id} ref={element => { panelButtons.current[item.id] = element; }}
