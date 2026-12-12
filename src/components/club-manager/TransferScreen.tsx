@@ -1,3 +1,4 @@
+import type { ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { loanPlanRecordOf } from '@/lib/clubManagerLoanPlan';
 import { matchInjuryLabel } from '@/lib/clubManagerInjuries';
@@ -84,7 +85,7 @@ interface TransferScreenProps {
   /* Round 94: the transfer-status controls. */
   onSetStatus: (playerId: string, status: TransferStatus | null) => void;
   onLoanOut: (playerId: string) => void;
-  onCommitLoanPlan?: (make: (c: CareerState) => CareerState | null) => boolean;
+  onCommitLoanPlan?: (make: (c: CareerState) => CareerState | null) => ClubManagerSaveResult;
   onCommitRecruitment?: RecruitmentCommit;
   /* Round 506: the personal terms table, and the two loan figures. */
   onProposeTerms: (terms: PersonalTerms) => void;

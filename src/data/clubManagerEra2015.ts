@@ -192,7 +192,7 @@ export const ERA2015_ROSTERS: Record<string, BakedPlayer[]> = {
   ],
   'Barcelona': [
     { n: 'Lionel Messi', p: 'RW', a: 27, v: 97.5, r: 91 },
-    { n: 'Neymar', p: 'CAM', a: 22, v: 81, r: 90 },
+    { n: 'Neymar', p: 'LW', a: 22, v: 81, r: 90 },
     { n: 'Luis Suárez', p: 'ST', a: 27, v: 72.8, r: 90 },
     { n: 'Sergio Busquets', p: 'CDM', a: 26, v: 40.5, r: 86 },
     { n: 'Gerard Piqué', p: 'CB', a: 27, v: 32.3, r: 85 },

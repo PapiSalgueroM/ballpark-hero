@@ -1,3 +1,57 @@
+### December 12, 2026. NBA match events and Soccer Career recovery controls
+
+Both reference sports now store club match events alongside their settled results. NBA Shared Season requires one matching event per newly covered club fixture and keeps the prior event sequence in the next season's archive. The browser verified both roles, 1,319 preserved results, the draft and the opening signing. The corrupted-event control left all saved bytes untouched. Soccer Career's mobile recovery notice now leaves the ordinary season button reachable, and the 390-pixel browser saved a season while the backup stayed available. [NBA event evidence](audits/NBA-SHARED-MATCH-EVENTS-2026-12-12.md) · [Mobile recovery evidence](audits/SOCCER-RECOVERY-NOTICE-MOBILE-2026-12-12.md)
+
+### December 12, 2026. NBA Shared Season opening signing
+
+The linked Front office can use a modeled one-year minimum contract to fill its last roster spot before round one. Both roles read the committed receipt. The browser saved one above-cap signing, kept the old draft and classic saves intact, and played the new signing in the first round. The build passed types, 99 focused tests and all 15 site-output checks. The common archive rule table accepts soccer draws and requires a winner in the NBA. [Signing verification](audits/NBA-SHARED-MINIMUM-SIGNING-2026-12-12.md)
+
+### December 12, 2026. NBA Shared Season draft
+
+Front office can choose its first-round prospect before opening the next season. Rival clubs and staff complete the remaining selections. The save includes all 60 picks, 60 roster additions, the prior season and the next schedule in one revision. Both roles can reopen the receipt. On the built route, Boston's pick 19 played in the first round and all 1,319 prior results survived. [Draft verification](audits/NBA-SHARED-DRAFT-2026-12-12.md)
+
+### December 12, 2026. Played match events and 2025 club group fixtures
+
+The played Soccer Career league stores the player's club's real simulated result as a versioned event under the same save lock. The Championship browser runs reconciled and reopened all 46 events on phone and desktop. The 2025 Club World Cup uses the published order and nominal sides for all 48 group matches in both soccer modes. The Club Manager Cups card reopened both the new order and a previously recorded order. [Match event verification](audits/SOCCER-PLAYED-MATCH-EVENTS-2026-12-12.md) · [Group schedule verification](audits/SOCCER-2025-CLUB-WORLD-CUP-FIXTURES-2026-12-11.md)
+
+### December 11, 2026. NBA Shared Season rollover
+
+The linked athlete and club can move past the finals into another 82-game season. The original schedule, complete scores, standings, playoffs and club box scores stay in the shared archive. Tests completed two seasons and opened a third. Both browser roles retained 1,319 first-season results at 320 and 1366 pixels, rejected stale or refused rollover attempts and preserved their classic saves. [Rollover verification](audits/NBA-SHARED-ROLLOVER-2026-12-11.md)
+
+### December 11, 2026. Recovery across the long games
+
+Club Manager, Rebuild, Wonderkid Factory and Hall of Champions now serialize active writes and staged recovery through the same browser lock. The live Club Manager minute has a separate receipt for the saved match and generation. Six affected routes and the Stadium Academy retained their recovered careers in all 18 browser journeys at phone and desktop widths. The actual Club Manager two-tab check preserved the Quick Sim result and reopened the same live match. Save Fence matched all 1,987 seeded save payloads and RNG draw counts against its predecessor. The wider storage scanner still has existing findings. [Recovery verification](audits/CAREER-RECOVERY-CONCURRENCY-2026-12-11.md)
+
+### December 11, 2026. NRL Team Manager save concurrency
+
+NRL Team Manager now serializes active turns and recovery through the same lock per slot. The browser rejected a stale manual restore after a real turn committed. The latest turn and sibling slot stayed byte for byte. Two focused batches passed 64 club and 19 standalone World Cup tests. The initial Club Manager recovery and route-error tests also verified their lock and selected-slot checks. [NRL save evidence](audits/NRL-SAVE-CONCURRENCY-2026-12-11.md)
+
+### December 11, 2026. Soccer Career save concurrency
+
+Two tabs could overwrite a saved turn during restore or both claim the same empty slot during import. Soccer Career now compares and writes the selected slot under one exclusive browser lock. A real two-tab run kept the exact last academy turn in a recovery copy before the older save became active. The focused bundle passed 207 tests. Club Manager and NRL Team Manager also reproduced lost updates during recovery and are the next save fixes. [Save concurrency audit](audits/SOCCER-CAREER-SAVE-CONCURRENCY-2026-12-11.md)
+
+### December 11, 2026. Tournament and NBA follow-up
+
+Club Manager now plays third-place matches in supported national tournaments and includes the verified 2024 Intercontinental Cup in new historical careers. The national placement tests covered live and automatic play, reload and an earlier finals save. The format harness passed 461 checks. The Cup tests played from 2020 into December 2024, checked each of the five arrival dates and reopened the completed bracket. [National placement](audits/SOCCER-INTERNATIONAL-PLACEMENT-2026-12-11.md) · [Intercontinental Cup](audits/CLUB-MANAGER-2024-INTERCONTINENTAL-2026-12-11.md)
+
+NBA Shared Season models a recovery delay when a club is short of eight eligible players in a regular-season game or nine in the playoffs. The scoreboard and box archive share the saved delay. Both built routes reopened the same delayed fixture and exact save. The Club Manager hosted run passed 74 tests, 461 format checks and the continuous manager journey. [NBA availability](audits/NBA-SHARED-AVAILABILITY-2026-12-11.md) · [Club Manager build](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48893991824)
+
+The first shared archive reader uses the settled Soccer Career and NBA score records. The built run passed 46 focused tests, the modern and older Soccer Career paths and both NBA roles. A reversed score control caught a home and away mismatch. The refreshed Club Manager scorer suite passed 25 cases, including the 189-game modern Champions League format, a legacy knockout save and a seeded final with an own goal. The miscredit control failed at the own-goal assertion. [Shared archive build](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48894621922) · [Scorer verification](../src/lib/clubManagerChampionsScorersIntegration.test.ts)
+
+The full Soccer Career browser path went from Bournemouth's academy to a 38-fixture senior season and a permanent transfer to Columbus Crew. It completed the second senior year, advanced the world to 2029 and preserved exact bytes on reload. The intentionally changed match score failed at the expected assertion. [Browser result](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48892697225/job/150363103345)
+
+### December 11, 2026. Played Championship in Soccer Career
+
+A new eligible 2026/27 Championship career can play 46 matchdays and make choices in its own promotion play-off matches. The season uses 552 verified opponent and venue pairings with simulated dates. Match reports follow the dated registration, with 533 corroborated senior identities across all 24 clubs. The resulting table, bracket, career statistics and promoted clubs remain tied to the saved outcomes. When a player suffers a severe injury, the game finishes the league calendar and archives it before the existing rehab decision. [Championship audit](audits/SOCCER-CAREER-PLAYED-CHAMPIONSHIP-2026-12-11.md)
+
+Three complete regular-season match books reopened and reconciled all 552 reports each. Three Premier League careers matched 128 earlier checkpoints. The 720-season comparison averaged 2.581 goals per match, 26.09% draws and a 68.33-point spread. The separate 384-season holdout found a higher points cutoff around eighth place than three observed seasons. The final isolated build passed 81 focused tests, all 15 site-output checks, the old Championship save and 14 browser checks at each of 390 and 1280 pixels. Both browser sessions reopened complete play-off reports from the archived result. No production publish. [Release checks](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48890153944)
+
+### December 11, 2026. Admin follow-up and master specification
+
+The working branch reviews all 47 submissions in the 14-day window and records an issue-by-issue disposition in [master specification progress](PRODUCT_STATUS.md). Reproduced changes include Soccer Career wages, European scoring and creator recovery, Club Manager career controls and dated debuts, offscreen champions in four US career modes, and arcade answer and setup issues. New local Formula 1 Bingo uses the verified driver wins and titles archive.
+
+The source type check and SEO build passed. The focused batch passed 277 tests across 21 files, with separate 59-test international and 108-test recovery and club-cup runs. Formula 1 Bingo passed at 320, 390, 768 and 1366 pixels. The Club Manager browser walk finished its full season. Soccer Career passed a fresh start through first-year review and exact save reload, plus the saved competition replay at 390 and 1280 pixels. The archived replay reproduced and verified a fix for the kept-aside save notice blocking match buttons. An earlier generic Soccer Career walk reached no European campaign in four attempts. Production is held. The architecture map, save and data inventory, sport adapter inventory and test plan record the first unfinished foundation work.
+
 ### December 9, 2026. Soccer Career Premier League club strength
 
 New modern played careers pin `played-premier-club-strength-2026-v1`. Matchday shows how your club and the next opponent compare with the league's attack and defensive averages. The estimate combines verified results through 2025/26 with modeled preseason form or a pooled promoted-team baseline. Both sides' estimates now affect the six-interval score and carry through save reloads and the finished season. The next Premier League field uses the committed promotion result, including a simulated eighth-place play-off winner. [Strength and source audit](audits/SOCCER-CAREER-PREMIER-STRENGTH-2026-12-09.md)

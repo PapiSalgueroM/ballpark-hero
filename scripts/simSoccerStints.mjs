@@ -37,7 +37,7 @@
  *      the records refusal guard, the guard exempts only World Cup squad
  *      refusals, and the refusal regex really matches the refusal writer's own
  *      output with the criterion captured; connect4 puts a cached no on a club
- *      half to confirmClubAttribute before serving it; both overlay lookups
+ *      half to confirmRecordedAttribute before serving it; both overlay lookups
  *      refuse a name whose rows are more than one man.
  *
  * MEASURED 2026-09-30 (the headroom every threshold here comes from): overlay
@@ -354,13 +354,13 @@ console.log('4) the shipped code: refusals are worked out again, and a move belo
   else if (!/player_market_values/.test(gridLookup[0])) fail('the grid overlay lookup no longer checks the mover against his 2026 market row');
   /* Connect4: a cached no on a club half goes to the records first, and its
      overlay lookup carries the same identity guard. */
-  if (!/if \(v\.valid === false\) \{\s*\n\s*if \(v\.matchesRow !== true\) provedRow = await confirmClubAttribute\(playerName, rowAttribute\);\s*\n\s*if \(v\.matchesColumn !== true\) provedCol = await confirmClubAttribute\(playerName, columnAttribute\);/.test(c4Code)) {
+  if (!/if \(v\.valid === false\) \{\s*\n\s*if \(v\.matchesRow !== true\) provedRow = await confirmRecordedAttribute\(playerName, rowAttribute\);\s*\n\s*if \(v\.matchesColumn !== true\) provedCol = await confirmRecordedAttribute\(playerName, columnAttribute\);/.test(c4Code)) {
     fail('football-connect4-validate serves a cached pair refusal without putting its club halves to the records');
   }
   if (!/if \(!provedRow && !provedCol\) \{\s*\n\s*return new Response\(JSON\.stringify\(\{ \.\.\.v, cached: true \}\)/.test(c4Code)) {
     fail('football-connect4-validate returns the cached pair even when the records overturned a half');
   }
-  if (!/if \(rowKnown === false && !provedRow\) provedRow = await confirmClubAttribute\(/.test(c4Code) || !/if \(colKnown === false && !provedCol\) provedCol = await confirmClubAttribute\(/.test(c4Code)) {
+  if (!/if \(rowKnown === false && !provedRow\) provedRow = await confirmRecordedAttribute\(/.test(c4Code) || !/if \(colKnown === false && !provedCol\) provedCol = await confirmRecordedAttribute\(/.test(c4Code)) {
     fail('football-connect4-validate serves a cached fact of match:false on a club half without putting it to the records');
   }
   const c4Lookup = c4Code.match(/async function overlayProves\([\s\S]*?\n\}/);
@@ -368,6 +368,10 @@ console.log('4) the shipped code: refusals are worked out again, and a move belo
   else if (!/if \(identities\.size > 1\) return null;/.test(c4Lookup[0])) fail('the connect4 overlay lookup no longer refuses a name whose rows are more than one man');
   else if (!/player_market_values/.test(c4Lookup[0])) fail('the connect4 overlay lookup no longer checks the mover against his 2026 market row');
   const confirm = c4Code.match(/async function confirmClubAttribute\([\s\S]*?\n\}/);
+  const recorded = c4Code.match(/function confirmRecordedAttribute\([\s\S]*?\n\}/);
+  if (!recorded || !/return confirmClubAttribute\(playerName, attribute\);/.test(recorded[0])) {
+    fail('confirmRecordedAttribute no longer falls through to the club records');
+  }
   if (!confirm) fail('football-connect4-validate has no confirmClubAttribute');
   else if (!/return await overlayProves\(foldName\(playerName\), identities, want\);/.test(confirm[0])) fail('confirmClubAttribute no longer reaches the overlay after the table');
   console.log(`   ${failures - before} shape findings`);

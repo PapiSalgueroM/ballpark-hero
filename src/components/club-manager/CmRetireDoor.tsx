@@ -1,3 +1,4 @@
+import type { ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useMemo } from 'react';
 import RetireDoor from '@/components/club-manager/RetireDoor';
 import { canRetire, retireCareer, retireDoorCopy, seasonPlayedOut } from '@/lib/clubManagerRetire';
@@ -9,7 +10,7 @@ import type { CareerState } from '@/lib/clubManager';
    and the season), and says so. */
 export default function CmRetireDoor({ c, retire, onOpen }: {
   c: CareerState;
-  retire: (make: (c: CareerState) => CareerState | null) => boolean;
+  retire: (make: (c: CareerState) => CareerState | null) => ClubManagerSaveResult;
   onOpen?: () => void;
 }) {
   const copy = useMemo(() => (canRetire(c) ? retireDoorCopy(c) : null), [c]);

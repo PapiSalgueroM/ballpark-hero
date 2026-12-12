@@ -22,6 +22,7 @@ import {
 import { recordCompletion } from '@/lib/completions';
 import { CONTINUE_SAVES } from '@/data/continueSaves';
 import { backupKeysOf, browserStorage, copyAside, dismissBackup } from '@/lib/brokenSaveRecovery';
+import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
 import { holdPendingSave } from '@/lib/safeStorage';
 import { createSaveFence } from '@/lib/saveFence';
 
@@ -76,23 +77,22 @@ export function useHallOfChampions() {
      stamps this as lastSeen, so the next load pays from exactly here. */
   const lastTickRef = useRef(0);
 
-  const retrySave = useCallback((): boolean => {
+  const writeSave = useCallback((): SaveIssue | null => {
     const s = stateRef.current;
-    if (!s) return true;
+    if (!s) return null;
     const expected = savedBytes.current;
-    const refuse = (issue: SaveIssue) => { setSaveIssue(issue); return false; };
     const moved = () => localStorage.getItem(SAVE_KEY) !== expected || fence.moved(SAVE_KEY);
     let receiptIssue: SaveIssue | null = null;
     try {
-      if (expected === undefined) return refuse('failed');
-      if (moved()) return refuse('moved');
+      if (expected === undefined) return 'failed';
+      if (moved()) return 'moved';
       let protectedKey = recoveryCopy.current;
       if (protectedKey !== undefined && expected !== null) {
         if (protectedKey === null || localStorage.getItem(protectedKey) !== expected) {
           protectedKey = recoveryCopy.current = keepRefusedSave(expected);
         }
-        if (moved()) return refuse('moved');
-        if (protectedKey === null) return refuse('backup-failed');
+        if (moved()) return 'moved';
+        if (protectedKey === null) return 'backup-failed';
       }
       const result = fence.write(SAVE_KEY, () => {
         if (localStorage.getItem(SAVE_KEY) !== expected) { receiptIssue = 'moved'; return false; }
@@ -104,14 +104,53 @@ export function useHallOfChampions() {
         recoveryCopy.current = undefined;
         return true;
       }, protectedKey !== undefined);
-      if (result !== 'written') return refuse(receiptIssue ?? result);
-      setSaveIssue(null);
-      return true;
-    } catch { return refuse('failed'); }
+      return result === 'written' ? null : receiptIssue ?? result;
+    } catch { return 'failed'; }
   }, [fence]);
 
+  const pendingSave = useRef<{ started: boolean; result?: Promise<boolean> } | null>(null);
+  const savedHold = useRef<(() => void) | null>(null);
+  const mounted = useRef(false);
+  const releaseSaveHold = useCallback(() => {
+    savedHold.current?.();
+    savedHold.current = null;
+  }, []);
   useEffect(() => {
-    if (saveIssue === 'failed' || saveIssue === 'backup-failed') return holdPendingSave(retrySave);
+    mounted.current = true;
+    return () => { mounted.current = false; releaseSaveHold(); };
+  }, [releaseSaveHold]);
+
+  const retrySave = useCallback(function retrySave(): boolean | Promise<boolean> {
+    const report = (issue: SaveIssue | null) => {
+      if (mounted.current) setSaveIssue(issue);
+      if (issue === null || issue === 'moved') releaseSaveHold();
+      return issue === null;
+    };
+    if (!hasCareerSaveLock()) return report(writeSave());
+    const pending = pendingSave.current;
+    if (pending && !pending.started) return pending.result ?? false;
+    if (mounted.current) {
+      savedHold.current ??= holdPendingSave(() => pendingSave.current === null && retrySave() === true);
+    }
+    const job: NonNullable<typeof pending> = { started: false };
+    pendingSave.current = job;
+    const finish = (issue: SaveIssue | null) => {
+      if (pendingSave.current !== job) return issue === null;
+      pendingSave.current = null;
+      return report(issue);
+    };
+    job.result = withCareerSaveLock(localCareerSaveLockName(SAVE_KEY), () => {
+      job.started = true;
+      // Capture the current museum under the lock, including any rededication while waiting.
+      return writeSave();
+    }).then(finish, () => finish('failed'));
+    return job.result;
+  }, [releaseSaveHold, writeSave]);
+
+  useEffect(() => {
+    if ((saveIssue === 'failed' || saveIssue === 'backup-failed') && !savedHold.current) {
+      return holdPendingSave(() => retrySave() === true);
+    }
   }, [retrySave, saveIssue]);
 
   const [floaters, setFloaters] = useState<Floater[]>([]);
@@ -222,6 +261,8 @@ export function useHallOfChampions() {
     recordCompletion('/hall-of-champions');
   }, []);
 
+  const saveAction = useCallback(() => { if (hasCareerSaveLock()) void retrySave(); }, [retrySave]);
+
   const doBuyArtifact = useCallback((wingKey: string) => {
     markSessionPlay();
     const s = stateRef.current;
@@ -229,13 +270,14 @@ export function useHallOfChampions() {
     if (!s || !wing) return;
     const got = buyArtifact(wing, s);
     if (got) {
+      saveAction();
       pushFloater(`${wing.emoji} ${got.year} ${got.team} joins the hall`, 'buy');
       if (s.owned[wing.key] === wing.artifacts.length) {
         pushFloater(`🏅 the ${wing.title} wing is complete, forever`, 'win');
       }
       bump();
     }
-  }, [wings, bump, markSessionPlay, pushFloater]);
+  }, [wings, bump, markSessionPlay, pushFloater, saveAction]);
 
   const doOpenWing = useCallback((wingKey: string) => {
     markSessionPlay();
@@ -243,25 +285,27 @@ export function useHallOfChampions() {
     const wing = wings.find(w => w.key === wingKey);
     if (!s || !wing) return;
     if (openWing(wing, s)) {
+      saveAction();
       pushFloater(`${wing.emoji} the ${wing.title} wing opens`, 'open');
       bump();
     }
-  }, [wings, bump, markSessionPlay, pushFloater]);
+  }, [wings, bump, markSessionPlay, pushFloater, saveAction]);
 
   const doBuyUpgrade = useCallback((id: UpgradeId) => {
     markSessionPlay();
     const s = stateRef.current;
-    if (s && buyUpgrade(id, s)) bump();
-  }, [bump, markSessionPlay]);
+    if (s && buyUpgrade(id, s)) { saveAction(); bump(); }
+  }, [bump, markSessionPlay, saveAction]);
 
   const doRush = useCallback(() => {
     markSessionPlay();
     const s = stateRef.current;
     if (s && startRush(s)) {
+      saveAction();
       pushFloater('🎉 anniversary weekend: admissions x3', 'win');
       bump();
     }
-  }, [bump, markSessionPlay, pushFloater]);
+  }, [bump, markSessionPlay, pushFloater, saveAction]);
 
   const doRededicate = useCallback(() => {
     markSessionPlay();

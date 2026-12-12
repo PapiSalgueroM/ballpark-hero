@@ -4,9 +4,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNrlCareer, reduceNrlCareer } from '@/lib/nrlCareer';
 import { NRL_SAVE_KEY } from '@/lib/nrlManager';
-import { createNrlWorldCup, readNrlWorldCupSave } from '@/lib/nrlWorldCup';
+import { advanceNrlWorldCup, createNrlWorldCup, readNrlWorldCupSave } from '@/lib/nrlWorldCup';
 import { NRL_SAVE_SLOTS, nrlCheckpointKey, restoreNrlCheckpoint, saveNrlCheckpoint } from '@/lib/nrlSaveSlots';
-import { fenceKeyOf, saveFence } from '@/lib/saveFence';
+import { createSaveFence, fenceKeyOf, saveFence } from '@/lib/saveFence';
 import { hasPendingSaves, settlePendingSaves } from '@/lib/safeStorage';
 import NrlTeamManager from '@/pages/NrlTeamManager';
 
@@ -32,9 +32,52 @@ async function openCup() {
 }
 
 beforeEach(() => localStorage.clear());
-afterEach(() => { cleanup(); vi.restoreAllMocks(); saveFence.release(NRL_SAVE_KEY); saveFence.release(cupKey); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); saveFence.release(NRL_SAVE_KEY); saveFence.release(cupKey); });
 
 describe('Rugby League World Cup screen', () => {
+  it.each([true, false])('uses a separate World Cup lock and checks every queued play against the latest save (competing write: %s)', async competing => {
+    const clubBytes = JSON.stringify(createNrlCareer('broncos', 16));
+    const opening = createNrlWorldCup(16, 'fiji');
+    const before = JSON.stringify(opening);
+    localStorage.setItem(NRL_SAVE_KEY, clubBytes);
+    localStorage.setItem(cupKey, before);
+    localStorage.setItem(fenceKeyOf(cupKey), '7');
+    let grant: (() => void) | undefined;
+    const request = vi.fn((_name: string, _options: LockOptions, mutate: () => unknown) => new Promise<unknown>(resolve => {
+      grant = () => resolve(mutate());
+    }));
+    vi.stubGlobal('navigator', { locks: { request } });
+    open();
+    await openCup();
+    click('Play pool round 1');
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      'dukb-nrl-save:' + cupKey, { mode: 'exclusive' }, expect.any(Function),
+    );
+    expect(localStorage.getItem(cupKey)).toBe(before);
+    expect(button('Play pool round 1')).toBeDisabled();
+    expect(button('Back to club manager')).toBeDisabled();
+    expect(settlePendingSaves()).toBe(false);
+    const newer = JSON.stringify(advanceNrlWorldCup(opening, 1, 'defense'));
+    if (competing) {
+      const other = createSaveFence(localStorage);
+      other.adopt(cupKey);
+      expect(other.write(cupKey, () => { localStorage.setItem(cupKey, newer); return true; })).toBe('written');
+    }
+    await act(async () => { grant!(); });
+
+    expect(localStorage.getItem(fenceKeyOf(cupKey))).toBe('8');
+    expect(localStorage.getItem(NRL_SAVE_KEY)).toBe(clubBytes);
+    expect(localStorage.getItem(fenceKeyOf(NRL_SAVE_KEY))).toBeNull();
+    expect(settlePendingSaves()).toBe(true);
+    if (competing) {
+      expect(localStorage.getItem(cupKey)).toBe(newer);
+      expect(screen.getByText(/World Cup changed in another tab/)).toBeVisible();
+    } else {
+      expect(cup()?.tactics).toEqual(['balanced']);
+      expect(button('Play pool round 2')).toBeEnabled();
+    }
+  });
+
   it('starts before club setup, plays all stages, and resumes its result independently', async () => {
     const view = open();
     await openCup();

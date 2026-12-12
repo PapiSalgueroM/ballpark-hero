@@ -15,7 +15,10 @@ describe('Club Manager 2025 Club World Cup', () => {
     const cup = first.state.clubWorldCup2025!;
     expect(cup).toMatchObject({ edition: 2025, club: 'Chelsea', group: 'D' });
     expect(cup.table.map(row => row.club).sort()).toEqual(['Chelsea', 'Esperance', 'Flamengo', 'LAFC']);
-    expect(cup.matches.filter(match => match.stage === 'Group')).toHaveLength(3);
+    const groupMatches = cup.matches.filter(match => match.stage === 'Group');
+    expect(groupMatches.map(({ home, away }) => [home, away])).toEqual([
+      ['Chelsea', 'LAFC'], ['Flamengo', 'Chelsea'], ['Esperance', 'Chelsea'],
+    ]);
     expect(cup.matches.every(match => match.home === 'Chelsea' || match.away === 'Chelsea')).toBe(true);
     expect(finishSeason(ready).state.clubWorldCup2025).toEqual(cup);
     expect(first.state.squad).toEqual(ready.squad);
@@ -26,6 +29,15 @@ describe('Club Manager 2025 Club World Cup', () => {
     const moved = startNextSeason(loaded, 'Arsenal');
     expect(moved.clubName).toBe('Arsenal');
     expect(moved.clubWorldCup2025).toEqual(cup);
+
+    // Older saves recorded the same simulated scores in draw-list order.
+    const archive = { ...cup, matches: [
+      groupMatches[1], groupMatches[2], groupMatches[0], ...cup.matches.filter(match => match.stage !== 'Group'),
+    ] };
+    expect(saveCareer({ ...ready, clubWorldCup2025: archive })).toBe(true);
+    const loadedArchive = loadCareer()!;
+    expect(loadedArchive.clubWorldCup2025).toEqual(archive);
+    expect(finishSeason(loadedArchive).state.clubWorldCup2025).toEqual(archive);
   });
 
   it('keeps non-entrants, incomplete seasons and other summers out of the historical event', () => {

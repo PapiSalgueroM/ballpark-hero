@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
 import { Player } from '@/types/game';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import {
@@ -21,6 +21,7 @@ import {
 import { markRestoredFinish } from '@/lib/restoredFinish';
 import { holdPendingSave } from '@/lib/safeStorage';
 import { saveFence } from '@/lib/saveFence';
+import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
 
 /**
  * Round 456: the hook is a thin wrapper now. Every rule lives in
@@ -158,6 +159,9 @@ export function useRebuild(): RebuildState {
   const restoreTried = useRef(false);
   const expectedSave = useRef<string | null>();
   const preserveSave = useRef(false);
+  const draftSave = useRef<RebuildSave | null>(null);
+  const pendingWrite = useRef<{ reset?: () => void } | null>(null);
+  const releaseSave = useRef<(() => void) | null>(null);
   const [saveIssue, setSaveIssue] = useState<RebuildState['saveIssue']>(null);
   const [spinning, setSpinning] = useState(false);
   const [thinking, setThinking] = useState(false);
@@ -310,30 +314,69 @@ export function useRebuild(): RebuildState {
     return () => { cancelled = true; };
   }, [clubs, loadTableData]);
 
-  const persist = useCallback((save: RebuildSave | null) => {
+  const persist = useCallback((save: RebuildSave | null): 'written' | 'moved' | 'failed' => {
     const expected = expectedSave.current;
-    if (expected === undefined) { setSaveIssue('failed'); return false; }
+    if (expected === undefined) { setSaveIssue('failed'); return 'failed'; }
     const result = writeRebuildSave(save, expected, preserveSave.current);
-    if (result.outcome !== 'written') { setSaveIssue(result.outcome); return false; }
+    if (result.outcome !== 'written') { setSaveIssue(result.outcome); return result.outcome; }
     expectedSave.current = result.raw;
     preserveSave.current = false;
     setSaveIssue(null);
-    return true;
+    return 'written';
   }, []);
 
+  const queueSave = useCallback(function queue(reset?: () => void): boolean {
+    if (pendingWrite.current) {
+      if (reset) pendingWrite.current.reset = reset;
+      return false;
+    }
+    if (!reset && !draftSave.current) return false;
+    const request = { reset };
+    pendingWrite.current = request;
+    releaseSave.current ??= holdPendingSave(() => queue());
+    const finish = (outcome: 'written' | 'moved' | 'failed') => {
+      if (pendingWrite.current !== request) return;
+      pendingWrite.current = null;
+      if (outcome === 'failed') { setSaveIssue('failed'); return; }
+      releaseSave.current?.();
+      releaseSave.current = null;
+    };
+    void withCareerSaveLock(localCareerSaveLockName(REBUILD_SAVE_KEY), () => {
+      if (pendingWrite.current !== request) return;
+      const save = request.reset ? null : draftSave.current;
+      if (!request.reset && !save) { finish('written'); return; }
+      const outcome = persist(save);
+      if (outcome === 'written' && request.reset) {
+        draftSave.current = null;
+        request.reset();
+      }
+      finish(outcome);
+    }).catch(() => finish('failed'));
+    return false;
+  }, [persist]);
+
   const retrySave = useCallback(() => {
-    const save = toSave(session, preset);
-    return save !== null && persist(save);
-  }, [persist, preset, session]);
+    const save = draftSave.current;
+    return !!save && (hasCareerSaveLock() ? queueSave() : persist(save) === 'written');
+  }, [persist, queueSave]);
 
   /* Only a deliberate reset clears the key. An empty or refused load writes nothing. */
+  useLayoutEffect(() => {
+    draftSave.current = restored ? toSave(session, preset) : null;
+    if (hasCareerSaveLock()) retrySave();
+  }, [restored, session, preset, retrySave]);
   useEffect(() => {
-    if (restored) retrySave();
-  }, [restored, retrySave]);
+    if (restored && !hasCareerSaveLock()) retrySave();
+  }, [restored, session, preset, retrySave]);
 
   useEffect(() => {
-    if (saveIssue === 'failed') return holdPendingSave(retrySave);
+    if (saveIssue === 'failed' && !hasCareerSaveLock()) return holdPendingSave(retrySave);
   }, [saveIssue, retrySave]);
+  useLayoutEffect(() => () => {
+    pendingWrite.current = null;
+    releaseSave.current?.();
+    releaseSave.current = null;
+  }, []);
 
   /* A one seat table opens the moment its squad is in; so does a CPU seat,
      which plays its whole window in that same call. A human seat waits for
@@ -472,20 +515,23 @@ export function useRebuild(): RebuildState {
   }, [solo, run, clubs]);
 
   const reset = useCallback(() => {
-    if (!persist(null)) return;
-    setSession(s => {
-      const t = table.createTable(table.seatKindsOf(s.table), s.table.salt);
-      return { table: t, moves: t.seats.map(() => []) };
-    });
-    setData(null);
-    setSpinning(false);
-    setThinking(false);
-    setRivals(null);
-    setSeason(null);
-    seasonFor.current = null;
-    if (warTimer.current) window.clearTimeout(warTimer.current);
-    if (spinTimer.current) window.clearTimeout(spinTimer.current);
-  }, [persist]);
+    const clear = () => {
+      setSession(s => {
+        const t = table.createTable(table.seatKindsOf(s.table), s.table.salt);
+        return { table: t, moves: t.seats.map(() => []) };
+      });
+      setData(null);
+      setSpinning(false);
+      setThinking(false);
+      setRivals(null);
+      setSeason(null);
+      seasonFor.current = null;
+      if (warTimer.current) window.clearTimeout(warTimer.current);
+      if (spinTimer.current) window.clearTimeout(spinTimer.current);
+    };
+    if (hasCareerSaveLock()) void queueSave(clear);
+    else if (persist(null) === 'written') clear();
+  }, [persist, queueSave]);
 
   // readings
   const startingXi = useMemo(() => (run ? loop.xiOf(run) : []), [run]);

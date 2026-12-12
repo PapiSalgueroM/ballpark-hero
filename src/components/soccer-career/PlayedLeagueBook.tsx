@@ -165,12 +165,15 @@ export function LeagueBookRole({ book, id, club, position }: {
   </div>;
 }
 
-export function LeagueBookLeaders({ book }: { book: PlayedLeagueBookView }) {
-  const { players, named, unnamed, ownGoals, matches } = useMemo(() => book.leaders(), [book]);
-  if (!matches) return <p className="text-muted-foreground">Goals and assists appear here after the first matchday.</p>;
+export function LeagueBookLeaders({ read, playoff = false }: {
+  read: PlayedLeagueBookView['leaders'];
+  playoff?: boolean;
+}) {
+  const { players, named, unnamed, ownGoals, matches } = useMemo(read, [read]);
+  if (!matches) return <p className="text-muted-foreground">Goals and assists appear here after the first {playoff ? 'play-off match' : 'matchday'}.</p>;
   return <div className="space-y-2" data-played-book-leaders="">
     {players.length ? <table className="w-full text-left text-xs sm:text-sm">
-      <caption className="sr-only">League scoring leaders</caption>
+      <caption className="sr-only">{playoff ? 'Play-off scoring leaders' : 'League scoring leaders'}</caption>
       <thead className="text-muted-foreground">
         <tr><th scope="col" className="pr-1">#</th><th scope="col" className="pr-2">Player</th>
           <th scope="col" className="px-1 text-right">Goals</th><th scope="col" className="pl-1 text-right">Assists</th></tr>

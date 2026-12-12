@@ -39,9 +39,13 @@ export function useNbaSharedSeason() {
         setPending(false);
       }
     };
-    if (typeof BroadcastChannel !== 'undefined') {
-      channel.current = new BroadcastChannel(CHANNEL);
-      channel.current.onmessage = () => { void refresh(); };
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        channel.current = new BroadcastChannel(CHANNEL);
+        channel.current.onmessage = () => { void refresh(); };
+      }
+    } catch {
+      // The saved season still loads and refreshes on focus.
     }
     window.addEventListener('focus', refresh);
     void refresh();
@@ -61,13 +65,13 @@ export function useNbaSharedSeason() {
       const next = await commitNbaSharedSeason(world, change);
       setWorld(previous => newest(previous, next));
       setError(null);
-      const changed = !!next && next.revision !== world?.revision;
-      if (changed && typeof BroadcastChannel !== 'undefined') {
-        const publisher = channel.current ?? new BroadcastChannel(CHANNEL);
-        publisher.postMessage(next?.revision);
-        if (publisher !== channel.current) publisher.close();
+      if (!next || next.revision === world?.revision) return false;
+      try {
+        channel.current?.postMessage(next.revision);
+      } catch {
+        // A missed notification cannot undo the saved revision.
       }
-      return changed;
+      return true;
     } catch (failure) {
       if (failure instanceof NbaSharedSeasonConflict) {
         const latest = await loadNbaSharedSeason().catch(() => world);

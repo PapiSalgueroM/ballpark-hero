@@ -1,3 +1,4 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { money, moneyIn, wageBill, wageCapFrom, wageCapOf, renewalTerms, renewalTermsWithClause, renewContract, renewContractWithClause, expiringPlayers, sellValue, severanceFor, severanceBill, releaseBlock, releasePlayer, signFreeAgent } from '@/lib/clubManager';
@@ -9,6 +10,7 @@ import { DeskCueLine, useDeskCue } from '@/components/club-manager/deskCue';
 import type { DeskCueRead } from '@/components/club-manager/deskCue';
 import { expiringDeals } from '@/lib/clubManager';
 import { relegationRenewalLocked, renewContractWithRelegationTerms } from '@/lib/clubManager';
+import { availableRenewalYears, renewContractForTerm, renewalTermsForYears } from '@/lib/clubManager';
 import { RelegationRenewalOffer, RelegationTermsList } from './RelegationRenewal';
 import { gameWageText, OpeningContractEnd, OpeningContractOption, OpeningLoanTerms } from './OpeningTerms';
 
@@ -45,7 +47,7 @@ interface ContractsCardProps {
   career: CareerState;
   onRenew: (playerId: string) => void;
   onRenewWithClause: (playerId: string) => void;
-  onCommit?: (make: (current: CareerState) => CareerState | null) => boolean;
+  onCommit?: (make: (current: CareerState) => CareerState | null) => ClubManagerSaveResult;
   /** Round 619: end a deal early. The cost is shown before it is agreed. */
   onRelease?: (playerId: string) => void;
   /** Round 619: sign a man with no club. Works with the window shut. */
@@ -83,6 +85,8 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
   const [allExpiring, setAllExpiring] = useState(false);
   const [allClaused, setAllClaused] = useState(false);
   const [unpublishedPage, setUnpublishedPage] = useState<number | null>(null);
+  const [termChoice, setTermChoice] = useState({ playerId: '', years: 0 });
+  const [termSaveError, setTermSaveError] = useState(false);
   /* Round 982: the line that says what a press just did. */
   const { cue, press } = useDeskCue<string, CareerState>(career);
   const signedRider = useRef<string | null>(null);
@@ -171,7 +175,15 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
     .filter(p => !p.onLoan && (p.releaseClause ?? 0) > 0)
     .sort((a, b) => (sellValue(b) / (b.releaseClause as number)) - (sellValue(a) / (a.releaseClause as number)));
 
-  const forecast = (p: CMPlayer, kind: 'plain' | 'clause' | 'remove', terms: ReturnType<typeof renewalTerms> & { clause?: number }, next: CareerState | null) => {
+  const negotiable = onCommit ? [...career.squad, ...(career.loanedOut ?? []).map(loan => loan.player)]
+    .map(player => ({ player, years: availableRenewalYears(career, player.id) }))
+    .filter(offer => offer.years.length > 0) : [];
+  const selected = negotiable.find(offer => offer.player.id === termChoice.playerId);
+  const selectedYears = selected?.years.includes(termChoice.years) ? termChoice.years : selected?.years[0] ?? 0;
+  const selectedTerms = selected && renewalTermsForYears(career, selected.player.id, selectedYears);
+  const selectedRenewal = selectedTerms && renewContractForTerm(career, selected.player.id, selectedYears);
+
+  const forecast = (p: CMPlayer, kind: 'plain' | 'clause' | 'remove' | 'selected', terms: ReturnType<typeof renewalTerms> & { clause?: number }, next: CareerState | null) => {
     const nextBill = next ? wageBill(next) : bill;
     const nextCap = next ? wageCapOf(next, nextBill) : wageCapFrom(nextBill);
     return (
@@ -255,10 +267,13 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
         {onCommit && <RelegationRenewalOffer career={career} player={p} onSign={() => {
           const next = renewContractWithRelegationTerms(career, p.id);
           if (!next) return false;
-          let saved = false;
+          let saved: ClubManagerSaveResult = false;
+          signedRider.current = p.id;
           press(p.id, renewRead(p.id, next), () => { saved = onCommit(current => current === career ? next : null); });
-          if (saved) signedRider.current = p.id;
-          return saved;
+          return afterClubManagerSave(saved, committed => {
+            if (!committed && signedRider.current === p.id) signedRider.current = null;
+            return committed;
+          });
         }} />}
         </>}
       </div>
@@ -290,6 +305,39 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
             ? 'Published opening terms are marked. The wages below are game estimates.'
             : "A real player's wage and years left here are this game's numbers, not his real contract."}
         </p>
+      )}
+
+      {onCommit && negotiable.length > 0 && (
+        <details className="rounded-lg border border-border px-2">
+          <summary className="min-h-11 cursor-pointer py-3 text-xs font-bold">Choose contract length</summary>
+          <div className="space-y-2 pb-2">
+            <p className="text-xs text-muted-foreground">Offer a longer deal now, even before the final year. The fee and wages are game estimates.</p>
+            <label className="block text-xs">Player to renew
+              <select className="mt-1 block min-h-11 w-full rounded border border-border bg-background px-2"
+                value={selected?.player.id ?? ''} onChange={event => { setTermChoice({ playerId: event.target.value, years: 0 }); setTermSaveError(false); }}>
+                <option value="">Choose a player</option>
+                {negotiable.map(({ player }) => <option key={player.id} value={player.id}>{player.name}{player.contractYears ? ` (${player.contractYears} years left)` : ''}</option>)}
+              </select>
+            </label>
+            {selected && selectedTerms && <>
+              <label className="block text-xs">New contract term
+                <select className="mt-1 block min-h-11 w-full rounded border border-border bg-background px-2"
+                  value={selectedYears} onChange={event => { setTermChoice({ playerId: selected.player.id, years: Number(event.target.value) }); setTermSaveError(false); }}>
+                  {selected.years.map(year => <option key={year} value={year}>{year} years</option>)}
+                </select>
+              </label>
+              {forecast(selected.player, 'selected', selectedTerms, selectedRenewal ?? null)}
+              <button type="button" disabled={!selectedRenewal} className="min-h-11 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-40"
+                onClick={() => press(selected.player.id, renewRead(selected.player.id, selectedRenewal ?? null), () => {
+                  void afterClubManagerSave(onCommit(current => current === career ? selectedRenewal ?? null : null), saved => {
+                    setTermSaveError(!saved);
+                    if (saved) setTermChoice({ playerId: '', years: 0 });
+                  });
+                })}>Sign new contract</button>
+              {termSaveError && <p role="alert" className="text-xs text-red-400">The new contract could not be saved. Check the terms and try again.</p>}
+            </>}
+          </div>
+        </details>
       )}
 
       {openingLoans.map(({ player, parent, borrower }) => (

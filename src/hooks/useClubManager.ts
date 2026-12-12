@@ -8,7 +8,7 @@ import {
   marketForScreen, buyPlayer, autoPickXI, nextFixture, sortedLeagueTable,
   leaguePosition, currentSeasonScore, saveCareer, loadCareer, clearCareer, savedCareerEraId, savedCareerFixtureKey, leagueOf,
   startNegotiation, startBuybackNegotiation, buybackOptionsOf, makeOffer, offerTerms, exerciseLoanOption, breakLoan, recallLoanedPlayer, walkAway, respondApproach, expandGround, buyWageRoom, wageCapOf,
-  enterWilderness, wildernessWeek, acceptWildernessJob, takeNationJob, leaveNationJob, setNationMentality, payClause, loanIn, acceptBid, rejectBid,
+  enterWilderness, wildernessWeek, acceptWildernessJob, takeNationJob, applyForNationJob, leaveNationJob, setNationMentality, payClause, loanIn, acceptBid, rejectBid, playPreseasonFriendly,
   answerMessage, setTransferStatus, loanOutPlayer, renewContract, renewContractWithClause,
   offerPlayingTimeAgreement, revisePlayingTimeAgreement,
   upgradeAcademy, hireScout, recallScout, promoteProspect, releaseProspect, setTrainingPlan, setShortTurnaroundRecovery,
@@ -51,6 +51,9 @@ import { readSlotSave, readSlots, summarize as summarizeSlotSave, switchSlot, de
 import type { ClubManagerSlotRequest } from '@/lib/clubManagerSaveKeys';
 import { clearSlotPoints, noteSeasonCredited, seasonPosts } from '@/lib/cmSavePointsStore';
 import { holdPendingSave } from '@/lib/safeStorage';
+import { CLUB_MANAGER_SAVE_LOCK, hasCareerSaveLock, withCareerSaveLock } from '@/lib/careerSaveLock';
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
+import { readClubManagerClock, rememberClubManagerClock } from '@/lib/clubManagerLiveClockResume';
 import {
   captureClubManagerCheckpoint, checkpointClaimIsCurrent, checkpointSourceIsCurrent, keepClubManagerCheckpoint, type ClubManagerCheckpointSource,
 } from '@/lib/clubManagerCheckpoint';
@@ -85,6 +88,9 @@ export function phaseFor(c: CareerState): CMPhase {
 export type HubTab = 'overview' | 'squad' | 'tactics' | 'table' | 'transfers';
 
 const CAREER_RULES = {
+  historicalDebuts: 'historical-debuts-v1',
+  historicalIntercontinental: true,
+  intercontinentalEdition: 'intercontinental-cup-2026-v1',
   championshipPlayoffs: true, bundesligaPlayoff: true, frenchPlayoffs: true, inSeasonRatings: true, worldRatingTiming: true,
   opening2026Loans: true, opening2026Transfers: true, premierLeagueScoring: PREMIER_LEAGUE_SCORING_2026_V1,
   premierLeagueAvailability: PREMIER_LEAGUE_AVAILABILITY_2026_V1,
@@ -95,6 +101,10 @@ const CAREER_RULES = {
 
 function beginClubManagerSeason(state: CareerState): CareerState {
   return beginLeagueCoachSeason({ ...state, worldRatingSeason: state.season });
+}
+
+function readActiveRaw(): string | null | undefined {
+  try { return browserStorage()?.getItem(SAVE_KEY); } catch { return undefined; }
 }
 
 /**
@@ -210,6 +220,45 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
      a page whose slot has moved writes nothing over the other career. */
   const ownSlot = useRef(1);
   const holdsActiveSlot = useCallback(() => activeSlot() === ownSlot.current, []);
+  const careerRef = useRef<CareerState | null>(null);
+  const activeRaw = useRef<string | null | undefined>(undefined);
+  const heldPhase = useRef(phase);
+  const mounted = useRef<symbol | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  useLayoutEffect(() => {
+    const visit = Symbol();
+    mounted.current = visit;
+    return () => { if (mounted.current === visit) mounted.current = null; };
+  }, []);
+  useLayoutEffect(() => {
+    heldPhase.current = phase;
+    if (hasCareerSaveLock()) careerRef.current = career;
+  }, [career, phase]);
+  const lockWrite = useCallback(<T,>(work: () => T, refused: T): ClubManagerSaveResult<T> => {
+    if (!hasCareerSaveLock()) return work();
+    const visit = mounted.current;
+    const slot = ownSlot.current;
+    if (!visit) return refused;
+    const release = holdPendingSave(() => false);
+    return withCareerSaveLock(CLUB_MANAGER_SAVE_LOCK, () =>
+      mounted.current === visit && ownSlot.current === slot ? work() : refused,
+    ).catch(() => {
+      if (mounted.current === visit) setSaveFailed(true);
+      return refused;
+    }).finally(release);
+  }, []);
+  const actionWrite = useCallback(<T,>(work: () => T, refused: T): ClubManagerSaveResult<T> => {
+    const expected = careerRef.current;
+    const expectedPhase = heldPhase.current;
+    return lockWrite(() => {
+      if (careerRef.current !== expected || heldPhase.current !== expectedPhase) return refused;
+      if (hasCareerSaveLock() && (!holdsActiveSlot() || readActiveRaw() !== activeRaw.current || saveFence.moved(SAVE_KEY))) {
+        setSaveMoved(true);
+        return refused;
+      }
+      return work();
+    }, refused);
+  }, [holdsActiveSlot, lockWrite]);
 
   /* Round 1323: one tab wins (src/lib/saveFence.ts). True once another tab
      has written this career since this page read it: every write this page
@@ -251,6 +300,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     }
     const open = () => {
       let saved: CareerState | null;
+      let heldRaw: string | null | undefined;
       if (typeof requested === 'number' && target) {
         const requestStillCurrent = () =>
           (!activeOnly || activeResumeSlot() === requested) && !saveFence.moved(SAVE_KEY) && readSlotSave(requested) === target;
@@ -274,15 +324,29 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
         incomingSlot.current = undefined;
         dispatchEvent(new Event(SET_ASIDE_SLOT_KEY));
         goStraightIn.current = true;
+        heldRaw = readActiveRaw();
       } else {
         /* Round 1323: adopt before reading, so a write between the two reads
            leaves this page stale, never the other tab. */
         saveFence.adopt(SAVE_KEY);
         /* Hot Seat's carry on opens its career on the hub. */
         if (takeLandOnHub()) goStraightIn.current = true;
-        saved = loadCareer();
+        heldRaw = readActiveRaw();
+        saved = heldRaw ? loadCareer(heldRaw) : null;
       }
       ownSlot.current = activeSlot();
+      activeRaw.current = heldRaw;
+      if (saved?.live && activeRaw.current) {
+        const storage = browserStorage();
+        if (storage) {
+          try {
+            const clock = readClubManagerClock(storage, ownSlot.current, {
+              raw: activeRaw.current, generation: storage.getItem(fenceKeyOf(SAVE_KEY)),
+            }, saved.live);
+            if (clock) saved = markLiveMinute(saved, clock.minute, clock.plus);
+          } catch { /* The saved career can still open without a clock receipt. */ }
+        }
+      }
       const views = readSlots();
       setSlots(views);
       if (saved) {
@@ -312,6 +376,16 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
         setPhase('clubSelect');
       }
     };
+    const openAfterLoad = () => {
+      if (typeof requested !== 'number' || activeOnly || !hasCareerSaveLock()) { open(); return; }
+      void afterClubManagerSave(lockWrite(() => {
+        if (!alive) return false;
+        open();
+        return true;
+      }, false), opened => {
+        if (alive && !opened) showUnavailableSlot(unavailableSlot);
+      });
+    };
     /* Round 832: an era save fetches its era's squads first. Today's world
        and an era already here open exactly as before, in this same pass. */
     const eraId = savedCareerEraId(target ?? undefined) ?? undefined;
@@ -320,12 +394,12 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
        rides with the engine, so nothing changes for it. */
     const fixtureKey = savedCareerFixtureKey(target ?? undefined);
     if (eraRostersLoaded(eraId) && realLeagueFixturesLoaded(fixtureKey)) {
-      open();
-      return;
+      openAfterLoad();
+      return () => { alive = false; };
     }
     setBootError(null);
     Promise.all([ensureEraRosters(eraId), ensureRealLeagueFixtures(fixtureKey)]).then(
-      () => { if (alive) open(); },
+      () => { if (alive) openAfterLoad(); },
       () => {
         if (!alive) return;
         /* Round 832 review: a retry the player asked for reloads the page,
@@ -338,7 +412,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
       },
     );
     return () => { alive = false; };
-  }, [bootTry, slotEpoch]);
+  }, [bootTry, slotEpoch, lockWrite]);
 
   /* Round 634: whether the last write was refused. saveCareer swallowed every
      throw until this round, so a browser out of storage for this site, or one
@@ -346,17 +420,21 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
      nothing ("Manager career doesnt save if you leave the website", filed
      2026-09-13). True from the first refused write until one succeeds, and
      the page shows a plain banner while it is true. */
-  const [saveFailed, setSaveFailed] = useState(false);
   const rollover = useRef<{ next: CareerState; source: ClubManagerCheckpointSource; release?: () => void } | null>(null);
   const forgetRollover = useCallback(() => {
     rollover.current?.release?.();
     rollover.current = null;
   }, []);
-  const careerRef = useRef<CareerState | null>(null);
+  const lastWritten = useRef<CareerState | null>(null);
   const note = useCallback((ok: boolean) => setSaveFailed(!ok), []);
   /* Round 1323: the write, reported: a refusal because another tab moved the
      career on raises the notice and leaves saveFailed as it was. */
   const persist = useCallback((c: CareerState): boolean => {
+    const locked = hasCareerSaveLock();
+    if (locked && (!holdsActiveSlot() || readActiveRaw() !== activeRaw.current || movedOn())) {
+      setSaveMoved(true);
+      return false;
+    }
     const pending = rollover.current;
     const source = pending && pending.source.slot === ownSlot.current && c.season === pending.next.season
       && c.worldSeed === pending.next.worldSeed && c.startYear === pending.next.startYear && c.eraId === pending.next.eraId
@@ -370,14 +448,21 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     const ok = source ? !!storage && saveCareer(c, {
       ownsClaim: () => checkpointClaimIsCurrent(storage, source),
       acknowledge: raw => { keepClubManagerCheckpoint(storage, source, raw); },
+    }) : locked ? saveCareer(c, {
+      ownsClaim: () => holdsActiveSlot() && readActiveRaw() === activeRaw.current,
+      acknowledge: raw => { activeRaw.current = raw; },
     }) : saveCareer(c);
-    if (ok && source) forgetRollover();
+    if (ok) {
+      activeRaw.current = readActiveRaw();
+      lastWritten.current = c;
+      if (source) forgetRollover();
+    }
     if (!ok && storage && source && !checkpointSourceIsCurrent(storage, source)) {
       pending?.release?.();
       setSaveMoved(true);
       return false;
     }
-    if (!ok && pending && source && !pending.release) {
+    if (!ok && pending && source && !pending.release && !locked) {
       pending.release = holdPendingSave(() => {
         const latest = careerRef.current;
         return !!latest && holdsActiveSlot() && persist(latest);
@@ -386,14 +471,46 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     if (ok || !movedOn()) note(ok);
     return ok;
   }, [note, movedOn, forgetRollover, holdsActiveSlot]);
+  const queued = useRef<{ career: CareerState; outcome: Promise<boolean> } | null>(null);
+  const ordinaryHold = useRef<(() => void) | null>(null);
+  const releaseOrdinaryHold = useCallback(() => {
+    ordinaryHold.current?.();
+    ordinaryHold.current = null;
+  }, []);
+  const queueCareerSave = useCallback(function queueCareerSave(c: CareerState): ClubManagerSaveResult {
+    if (!hasCareerSaveLock()) return persist(c);
+    if (queued.current?.career === c) return queued.current.outcome;
+    if (lastWritten.current === c && holdsActiveSlot() && readActiveRaw() === activeRaw.current && !movedOn()) {
+      releaseOrdinaryHold();
+      return true;
+    }
+    ordinaryHold.current ??= holdPendingSave(() => {
+      const latest = careerRef.current;
+      if (!latest || !holdsActiveSlot() || movedOn()) return true;
+      return queueCareerSave(latest) === true;
+    });
+    const request = lockWrite(() => careerRef.current === c && persist(c), false);
+    if (!(request instanceof Promise)) return request;
+    const outcome = request.then(saved => {
+      if (queued.current?.career === c) {
+        queued.current = null;
+        if (saved || movedOn()) releaseOrdinaryHold();
+      }
+      return saved;
+    });
+    queued.current = { career: c, outcome };
+    return outcome;
+  }, [holdsActiveSlot, lockWrite, movedOn, persist, releaseOrdinaryHold]);
   const retrySave = useCallback(() => {
     const current = careerRef.current;
-    return !current || !holdsActiveSlot() || movedOn() || persist(current);
-  }, [holdsActiveSlot, movedOn, persist]);
+    return !current || !holdsActiveSlot() || movedOn() || queueCareerSave(current);
+  }, [holdsActiveSlot, movedOn, queueCareerSave]);
   useEffect(() => {
     // Rollover holds its checkpoint immediately. Ordinary writes use the same reload protection while refused.
-    if (saveFailed && !saveMoved && !rollover.current?.release) return holdPendingSave(retrySave);
+    if (saveFailed && !saveMoved && !rollover.current?.release && !hasCareerSaveLock()) return holdPendingSave(() => retrySave() === true);
   }, [saveFailed, saveMoved, retrySave]);
+  useEffect(() => { if (saveMoved) releaseOrdinaryHold(); }, [saveMoved, releaseOrdinaryHold]);
+  useEffect(() => releaseOrdinaryHold, [releaseOrdinaryHold]);
   /* Round 634 review: why the last press on the transfer desk did nothing, in
      the engine's own words (doorRefusal, loanOutRefusal), or null when it went
      through. A refused press used to be a dead button. */
@@ -404,6 +521,9 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     : null;
 
   // Persist the career on every change.
+  useLayoutEffect(() => {
+    if (career && hasCareerSaveLock() && holdsActiveSlot()) void queueCareerSave(career);
+  }, [career, queueCareerSave, holdsActiveSlot]);
   useEffect(() => {
     if (!career) return;
     if (!holdsActiveSlot()) {
@@ -421,7 +541,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
       setPhase('resume');
       return;
     }
-    persist(career);
+    if (!hasCareerSaveLock()) persist(career);
   }, [career, persist, holdsActiveSlot]);
 
   /* ---------- Round 567: and persist it when the page goes away ---------- */
@@ -448,10 +568,11 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
    * replayed from the start. It worked only when the viewer alone unmounted
    * and the page stayed, which is the one case it was not written for.
    *
-   * So the career is readable synchronously here, and the write at that moment
-   * goes straight to localStorage rather than through a render.
+   * Keep the last career readable during teardown. The legacy path saves it
+   * directly. The lock-backed path remembers only the reached clock, paired
+   * with the last confirmed active save.
    */
-  useEffect(() => { careerRef.current = career; }, [career]);
+  useEffect(() => { if (!hasCareerSaveLock()) careerRef.current = career; }, [career]);
   const recruitmentCurrent = useRef<CareerState | null>(null);
   const penaltyCurrent = useRef<CareerState | null>(null);
   useLayoutEffect(() => {
@@ -471,7 +592,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     /* Round 1323: and never once another tab has played this career on since
        (the fence inside saveCareer refuses it), which is the clobber that
        wiped three matches when an old tab was closed. */
-    const write = () => { const c = careerRef.current; if (c && holdsActiveSlot()) persist(c); };
+    const write = () => { const c = careerRef.current; if (c && holdsActiveSlot() && !hasCareerSaveLock()) persist(c); };
     const onHidden = () => { if (document.visibilityState === 'hidden') write(); };
     window.addEventListener('pagehide', write);
     document.addEventListener('visibilitychange', onHidden);
@@ -566,7 +687,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
    *  farewell. Refused (another tab moved the career on, or no room) the page stays where it was, the notice or the
    *  banner already up. True when it retired. The rule comes in from the door (retireCareer in
    *  clubManagerRetire.ts), so the hook's first load does not carry that module. */
-  const retire = useCallback((make: (c: CareerState) => CareerState | null): boolean => {
+  const retire = useCallback((make: (c: CareerState) => CareerState | null) => actionWrite(() => {
     const now = careerRef.current;
     if (!now || !holdsActiveSlot()) return false;
     const next = make(now);
@@ -577,7 +698,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setPhase('retired');
     setActiveTab('overview');
     return true;
-  }, [holdsActiveSlot, persist]);
+  }, false), [actionWrite, holdsActiveSlot, persist]);
 
   /* ---------- Round 928: the manager slots ---------- */
 
@@ -594,13 +715,18 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     const out = holdsActiveSlot() ? careerRef.current : null;
     const expectingCheckpoint = rollover.current !== null;
     const pendingSaveFailed = out && expectingCheckpoint ? !persist(out) : false;
-    if (out && !expectingCheckpoint) saveCareer(out);
+    if (out && !expectingCheckpoint) {
+      if (hasCareerSaveLock()) persist(out);
+      else saveCareer(out);
+    }
     if (pendingSaveFailed || !switchSlot(slot, out)) {
       setSlotNote('This browser would not save the switch, so nothing moved. Your managers are all where they were. Free up some site storage and try again.');
       setSlots(readSlots());
       return false;
     }
     ownSlot.current = slot;
+    activeRaw.current = readActiveRaw();
+    lastWritten.current = null;
     forgetRollover();
     /* Round 1515: the kept aside card asks its offer again, for this slot (the slot marks key is the event's name). */
     dispatchEvent(new Event(SET_ASIDE_SLOT_KEY));
@@ -659,17 +785,17 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
 
   /** Continue a slot's career. The active one opens straight away; a parked
    *  one is swapped in and opened through the boot, era squads first. */
-  const openSlot = useCallback((slot: number) => {
+  const openSlot = useCallback((slot: number) => actionWrite(() => {
     if (slot === activeSlot() && holdsActiveSlot() && career) { resume(); return; }
     if (!leaveActive(slot)) return;
     goStraightIn.current = true;
     setPhase('boot');
     setSlotEpoch(n => n + 1);
-  }, [career, resume, leaveActive, holdsActiveSlot]);
+  }, undefined), [actionWrite, career, resume, leaveActive, holdsActiveSlot]);
 
   /** A new manager in an empty slot: the current career is parked, and the
    *  picker starts a fresh one that lands in this slot. */
-  const newInSlot = useCallback((slot: number) => {
+  const newInSlot = useCallback((slot: number) => actionWrite(() => {
     /* Only ever an empty or unreadable slot: a career is deleted on purpose,
        behind the screen's confirm, never by starting over it. */
     if (readSlots()[slot - 1]?.summary) {
@@ -700,6 +826,12 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
        slot just switched to, and a damaged active one is cleared for good
        (the screen asks first). The career the picker starts is this slot's. */
     clearCareer();
+    activeRaw.current = readActiveRaw();
+    lastWritten.current = null;
+    if (hasCareerSaveLock() && activeRaw.current !== null) {
+      setSlotNote('This browser could not clear the slot. Your manager is still saved there.');
+      return;
+    }
     /* Round 1513: a new career never finds an old one's save points. */
     clearSlotPoints(slot);
     forgetRollover();
@@ -709,43 +841,62 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setDeskNote(null);
     setSlots(readSlots());
     setPhase('clubSelect');
-  }, [leaveActive, movedOn, forgetRollover]);
+  }, undefined), [actionWrite, leaveActive, movedOn, forgetRollover]);
 
   /** Delete one slot's career for good (the screen asks first). */
   const removeSlot = useCallback((slot: number) => {
-    if (slot === activeSlot()) {
-      clearCareer();
-      forgetRollover();
-      ownSlot.current = slot;
-      careerRef.current = null;
-      setCareer(null);
-      setReport(null);
-      setSummary(null);
-    } else {
-      deleteSlot(slot);
-    }
-    /* Round 1513: the career's save points and its score record go with it. */
-    clearSlotPoints(slot);
-    const views = readSlots();
-    setSlots(views);
-    setSlotNote(null);
-    if (!views.some(v => v.summary || v.damaged)) setPhase('clubSelect');
-  }, [forgetRollover]);
+    const expected = readSlotSave(slot);
+    return actionWrite(() => {
+      const locked = hasCareerSaveLock();
+      if (locked && readSlotSave(slot) !== expected) {
+        setSlots(readSlots());
+        setSlotNote('That manager changed before it could be removed. Check your slots and try again.');
+        return;
+      }
+      if (slot === activeSlot()) {
+        clearCareer();
+        activeRaw.current = readActiveRaw();
+        lastWritten.current = null;
+        if (locked && activeRaw.current !== null) {
+          setSlotNote('This browser could not remove that manager. The save is still in its slot.');
+          return;
+        }
+        forgetRollover();
+        ownSlot.current = slot;
+        careerRef.current = null;
+        setCareer(null);
+        setReport(null);
+        setSummary(null);
+      } else {
+        deleteSlot(slot);
+        if (locked && readSlotSave(slot) !== null) {
+          setSlotNote('This browser could not remove that manager. The save is still in its slot.');
+          return;
+        }
+      }
+      /* Round 1513: the career's save points and its score record go with it. */
+      clearSlotPoints(slot);
+      const views = readSlots();
+      setSlots(views);
+      setSlotNote(null);
+      if (!views.some(v => v.summary || v.damaged)) setPhase('clubSelect');
+    }, undefined);
+  }, [actionWrite, forgetRollover]);
 
   /** Back to the slots screen from inside a career, or from an era whose
    *  squads would not load (review: that screen had no way back). */
   const refreshSlots = useCallback(() => setSlots(readSlots()), []);
 
-  const showSlots = useCallback(() => {
+  const showSlots = useCallback(() => actionWrite(() => {
     incomingSlot.current = undefined;
-    const write = rollover.current ? persist : saveCareer;
+    const write = rollover.current || hasCareerSaveLock() ? persist : saveCareer;
     if (careerRef.current && holdsActiveSlot() && !write(careerRef.current)) movedOn();
     letGoIfStale();
     setBootError(null);
     setSlots(readSlots());
     setSlotNote(null);
     setPhase('resume');
-  }, [holdsActiveSlot, letGoIfStale, movedOn, persist]);
+  }, undefined), [actionWrite, holdsActiveSlot, letGoIfStale, movedOn, persist]);
 
   /* Start a new manager: from the season's end, from Start New Career once
      sacked, and from the farewell. Before Round 928 the first two wiped the
@@ -894,7 +1045,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setPhase('hub');
   }, []);
 
-  const setCustomShape = useCallback((formationIndex: number, points: readonly CustomShapePoint[] | null): boolean => {
+  const setCustomShape = useCallback((formationIndex: number, points: readonly CustomShapePoint[] | null) => actionWrite(() => {
     const now = careerRef.current;
     if (phase !== 'hub' || !holdsActiveSlot() || !now || now.live || now.retired || now.sacked || now.wilderness) return false;
     if (!Number.isSafeInteger(formationIndex) || formationIndex < 0 || formationIndex !== now.formationIndex) return false;
@@ -916,10 +1067,10 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     careerRef.current = next;
     setCareer(next);
     return true;
-  }, [phase, holdsActiveSlot, persist]);
+  }, false), [actionWrite, phase, holdsActiveSlot, persist]);
 
   /* ---------- tactics ---------- */
-  const saveMatchPlan = useCallback((slot: number, name: string) => {
+  const saveMatchPlan = useCallback((slot: number, name: string) => actionWrite(() => {
     const now = careerRef.current;
     if (phase !== 'hub' || !holdsActiveSlot() || !now || now.retired) return false;
     const next = savePlan(now, slot, name);
@@ -927,9 +1078,9 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     careerRef.current = next;
     setCareer(next);
     return true;
-  }, [phase, holdsActiveSlot, persist]);
+  }, false), [actionWrite, phase, holdsActiveSlot, persist]);
 
-  const applyMatchPlan = useCallback((slot: number) => {
+  const applyMatchPlan = useCallback((slot: number) => actionWrite(() => {
     const now = careerRef.current;
     if (phase !== 'hub' || !holdsActiveSlot() || !now || now.retired) return false;
     const hasShape = Object.prototype.hasOwnProperty.call(now, 'customShape');
@@ -943,9 +1094,9 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     careerRef.current = next;
     setCareer(next);
     return true;
-  }, [phase, holdsActiveSlot, persist]);
+  }, false), [actionWrite, phase, holdsActiveSlot, persist]);
 
-  const deleteMatchPlan = useCallback((slot: number) => {
+  const deleteMatchPlan = useCallback((slot: number) => actionWrite(() => {
     const now = careerRef.current;
     if (phase !== 'hub' || !holdsActiveSlot() || !now || now.retired) return false;
     const next = deletePlan(now, slot);
@@ -953,9 +1104,9 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     careerRef.current = next;
     setCareer(next);
     return true;
-  }, [phase, holdsActiveSlot, persist]);
+  }, false), [actionWrite, phase, holdsActiveSlot, persist]);
 
-  const setFormationIndex = useCallback((idx: number): boolean => {
+  const setFormationIndex = useCallback((idx: number) => actionWrite(() => {
     const now = careerRef.current;
     if (phase !== 'hub' || !holdsActiveSlot() || !now || now.retired || now.sacked || now.wilderness) return false;
     if (!Number.isSafeInteger(idx) || idx < 0) return false;
@@ -972,7 +1123,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     careerRef.current = next;
     setCareer(next);
     return true;
-  }, [phase, holdsActiveSlot, persist]);
+  }, false), [actionWrite, phase, holdsActiveSlot, persist]);
 
   /* ---------- Round 505: duties, set pieces and the second position ---------- */
   /** The duty on a slot of the current shape, or null to clear it. The engine refuses one the slot's line does not offer. */
@@ -989,7 +1140,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setCareer(prev => (prev ? autoSetPieces(prev) : prev));
   }, []);
 
-  const setShirtNumber = useCallback((playerId: string, number: number | null, swapWith?: string): boolean => {
+  const setShirtNumber = useCallback((playerId: string, number: number | null, swapWith?: string) => actionWrite(() => {
     const now = careerRef.current;
     if (phase !== 'hub' || !holdsActiveSlot() || !now) return false;
     const next = assignShirtNumber(now, playerId, number, swapWith);
@@ -997,7 +1148,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     careerRef.current = next;
     setCareer(next);
     return true;
-  }, [phase, holdsActiveSlot, persist]);
+  }, false), [actionWrite, phase, holdsActiveSlot, persist]);
 
   /** Round 782: the shootout order, player ids in kicking order; an empty list clears it. A bad id leaves the save alone. */
   const setShootoutOrderIds = useCallback((ids: string[], expected?: CareerState) => {
@@ -1225,8 +1376,8 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setPhase('hub');
   }, [career, canSettle, settleSeason]);
 
-  const nextSeason = useCallback((acceptOfferClub?: string) => {
-    if (!career) return;
+  const nextSeason = useCallback((acceptOfferClub?: string) => actionWrite(() => {
+    if (!career || movedOn()) return;
     const source = !movedOn() && career.pendingSummary
       ? captureClubManagerCheckpoint(browserStorage(), ownSlot.current, career)
       : null;
@@ -1235,14 +1386,18 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     const next = beginClubManagerSeason(s);
     forgetRollover();
     rollover.current = source && next.season === source.season + 1 ? { next, source } : null;
+    if (hasCareerSaveLock()) {
+      careerRef.current = next;
+      void queueCareerSave(next);
+    }
     setCareer(next);
     setSummary(null);
     setReport(null);
     setActiveTab('overview');
     setPhase('hub');
-  }, [career, movedOn, forgetRollover]);
+  }, undefined), [actionWrite, career, movedOn, forgetRollover, queueCareerSave]);
 
-  const playNextNationalQualifier = useCallback((fixtureId: string): boolean => {
+  const playNextNationalQualifier = useCallback((fixtureId: string) => actionWrite(() => {
     const now = careerRef.current;
     if (phase !== 'seasonEnd' || !holdsActiveSlot() || !now) return false;
     const next = playNationalQualifier(now, fixtureId);
@@ -1250,9 +1405,9 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     careerRef.current = next;
     setCareer(next);
     return true;
-  }, [phase, holdsActiveSlot, persist]);
+  }, false), [actionWrite, phase, holdsActiveSlot, persist]);
 
-  const playNextNationalFinal = useCallback((fixtureId: string, mentality: Mentality): boolean => {
+  const playNextNationalFinal = useCallback((fixtureId: string, mentality: Mentality) => actionWrite(() => {
     const now = careerRef.current;
     if (phase !== 'seasonEnd' || !holdsActiveSlot() || !now) return false;
     const next = playNationalFinal(now, fixtureId, mentality);
@@ -1260,7 +1415,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     careerRef.current = next;
     setCareer(next);
     return true;
-  }, [phase, holdsActiveSlot, persist]);
+  }, false), [actionWrite, phase, holdsActiveSlot, persist]);
 
   /* ---------- transfers ---------- */
   /* Round 634 review: read off the career the player is looking at (the last
@@ -1327,7 +1482,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
 
   /* Round 171: the finance desk. Round 467: a price change carries the fans'
      and the board's reaction with it, and food has a price of its own. */
-  const addWageRoom = useCallback((steps: number, listedBudget: number, listedWageCap: number) => {
+  const addWageRoom = useCallback((steps: number, listedBudget: number, listedWageCap: number) => actionWrite(() => {
     const now = careerRef.current;
     if (phase !== 'hub' || !holdsActiveSlot() || !now || now.budget !== listedBudget || wageCapOf(now) !== listedWageCap) return false;
     const next = buyWageRoom(now, steps);
@@ -1335,7 +1490,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     careerRef.current = next;
     setCareer(next);
     return true;
-  }, [phase, holdsActiveSlot, persist]);
+  }, false), [actionWrite, phase, holdsActiveSlot, persist]);
   const setTickets = useCallback((tier: 0 | 1 | 2) => {
     setCareer(prev => (prev ? setTicketPolicy(prev, tier) : prev));
   }, []);
@@ -1409,7 +1564,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setCareer(prev => (prev ? leaveNationJob(prev) : prev));
   }, []);
 
-  const saveNationalXI = useCallback((plan: NationalXI | null): boolean => {
+  const saveNationalXI = useCallback((plan: NationalXI | null) => actionWrite(() => {
     const now = careerRef.current;
     if (phase !== 'hub' || !holdsActiveSlot() || !now) return false;
     const next = setNationalXI(now, plan);
@@ -1417,9 +1572,9 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     careerRef.current = next;
     setCareer(next);
     return true;
-  }, [phase, holdsActiveSlot, persist]);
+  }, false), [actionWrite, phase, holdsActiveSlot, persist]);
 
-  const saveNationalSquad = useCallback((plan: NationalSquad | null): boolean => {
+  const saveNationalSquad = useCallback((plan: NationalSquad | null) => actionWrite(() => {
     const now = careerRef.current;
     if (phase !== 'hub' || !holdsActiveSlot() || !now) return false;
     const next = setNationalSquad(now, plan);
@@ -1427,9 +1582,9 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     careerRef.current = next;
     setCareer(next);
     return true;
-  }, [phase, holdsActiveSlot, persist]);
+  }, false), [actionWrite, phase, holdsActiveSlot, persist]);
 
-  const setNationalTactics = useCallback((mentality: Mentality): boolean => {
+  const setNationalTactics = useCallback((mentality: Mentality) => actionWrite(() => {
     const now = careerRef.current;
     if (phase !== 'hub' || !holdsActiveSlot() || !now) return false;
     const next = setNationMentality(now, mentality);
@@ -1437,7 +1592,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     careerRef.current = next;
     setCareer(next);
     return true;
-  }, [phase, holdsActiveSlot, persist]);
+  }, false), [actionWrite, phase, holdsActiveSlot, persist]);
 
   /* Round 201: out of work. Waiting is a move, and taking a job is the
      ordinary season rollover with a different club at the end of it. */
@@ -1492,7 +1647,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setCareer(prev => (prev ? loanOutPlayer(prev, playerId) ?? prev : prev));
   }, []);
 
-  const commitClubAction = useCallback((make: (c: CareerState) => CareerState | null): boolean => {
+  const commitClubAction = useCallback((make: (c: CareerState) => CareerState | null) => actionWrite(() => {
     if (phase !== 'hub' || !holdsActiveSlot() || movedOn()) return false;
     const now = careerRef.current;
     if (!now) return false;
@@ -1504,23 +1659,28 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setCareer(next);
     setDeskNote(null);
     return true;
-  }, [phase, holdsActiveSlot, movedOn, persist]);
+  }, false), [actionWrite, phase, holdsActiveSlot, movedOn, persist]);
+
+  const applyNation = useCallback(() => commitClubAction(applyForNationJob), [commitClubAction]);
+  const playFriendly = useCallback((opponent: string) => commitClubAction(c => playPreseasonFriendly(c, opponent)), [commitClubAction]);
 
   const acceptIncomingBid = useCallback((playerId: string, structure?: 'buyback') => {
     if (structure === undefined) {
       acceptCashBid(playerId);
       return;
     }
-    if (!commitClubAction(now => acceptBid(now, playerId, structure))) {
-      setDeskNote('The sale could not be saved. Check the current bid and try again.');
-    }
+    void afterClubManagerSave(commitClubAction(now => acceptBid(now, playerId, structure)), saved => {
+      if (!saved) setDeskNote('The sale could not be saved. Check the current bid and try again.');
+    });
   }, [acceptCashBid, commitClubAction]);
 
   const negotiateBuyback = useCallback((id: string) => {
-    if (commitClubAction(now => startBuybackNegotiation(now, id))) return;
-    const now = careerRef.current;
-    const option = now && buybackOptionsOf(now).find(row => row.id === id);
-    setDeskNote(option?.refusal ?? 'The buyback terms could not be opened. Check the current option and try again.');
+    void afterClubManagerSave(commitClubAction(now => startBuybackNegotiation(now, id)), saved => {
+      if (saved) return;
+      const now = careerRef.current;
+      const option = now && buybackOptionsOf(now).find(row => row.id === id);
+      setDeskNote(option?.refusal ?? 'The buyback terms could not be opened. Check the current option and try again.');
+    });
   }, [commitClubAction]);
 
   const proposeTerms = useCallback((terms: PersonalTerms) => {
@@ -1529,9 +1689,9 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
       proposeOrdinaryTerms(terms);
       return;
     }
-    if (!commitClubAction(now => now.negotiation?.buybackId === optionId ? offerTerms(now, terms) : null)) {
-      setDeskNote('The buyback could not be saved. Check the option and try again.');
-    }
+    void afterClubManagerSave(commitClubAction(now => now.negotiation?.buybackId === optionId ? offerTerms(now, terms) : null), saved => {
+      if (!saved) setDeskNote('The buyback could not be saved. Check the option and try again.');
+    });
   }, [commitClubAction, proposeOrdinaryTerms]);
 
   const bookCornerTraining = useCallback((order: CornerRoutine, expected: CareerState) =>
@@ -1539,7 +1699,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   const cancelCornerTraining = useCallback((expected: CareerState) =>
     commitClubAction(c => c === expected ? cancelCornerRoutine(c) : null), [commitClubAction]);
 
-  const commitRecruitment = useCallback((make: (c: CareerState) => CareerState | null): boolean => {
+  const commitRecruitment = useCallback((make: (c: CareerState) => CareerState | null) => actionWrite(() => {
     if (phase !== 'hub' || !holdsActiveSlot() || movedOn()) return false;
     const now = recruitmentCurrent.current;
     if (!now) return false;
@@ -1551,7 +1711,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     careerRef.current = next;
     setCareer(next);
     return true;
-  }, [phase, holdsActiveSlot, movedOn, persist]);
+  }, false), [actionWrite, phase, holdsActiveSlot, movedOn, persist]);
 
   /* ---------- Round 105: contracts ---------- */
   const renew = useCallback((playerId: string) => {
@@ -1650,15 +1810,15 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     return true;
   }, [career, canSettle, persist]);
 
-  const choosePenaltyMode = (enabled: boolean) => commitLivePenalty(c => {
+  const choosePenaltyMode = (enabled: boolean) => actionWrite(() => commitLivePenalty(c => {
     if (!c.live || c.live.penaltyCalls || !livePenaltyEligible(c)) return null;
     const live = { ...c.live };
     if (enabled) live.callPenalties = true; else delete live.callPenalties;
     return { ...c, live };
-  });
-  const choosePenaltyTaker = (id: string) => commitLivePenalty(c => callLivePenalty(c, id));
+  }), false);
+  const choosePenaltyTaker = (id: string) => actionWrite(() => commitLivePenalty(c => callLivePenalty(c, id)), false);
 
-  const secondHalf = useCallback((finishPenalties = false) => {
+  const secondHalf = useCallback((finishPenalties = false) => actionWrite(() => {
     if (!career) return;
     if (heldForTactics(() => { secondHalf(finishPenalties); })) return;
     const live = career.live;
@@ -1688,7 +1848,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     } else {
       setPhase('hub');
     }
-  }, [career, canSettle, commitLivePenalty, persist]);
+  }, undefined), [actionWrite, career, canSettle, commitLivePenalty, persist]);
 
   /* Round 504: the second half is drawn when you send them back out, so the
      viewer walks football that is already decided and a change in the 70th
@@ -1715,7 +1875,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setCareer(prev => (prev && !tacticsWait(prev) ? changeLive(prev, minute, change, plus) ?? prev : prev));
   }, []);
 
-  const chooseDismissalResponse = useCallback((minute: number, plus: number | undefined, action: 'apply' | 'keep') => {
+  const chooseDismissalResponse = useCallback((minute: number, plus: number | undefined, action: 'apply' | 'keep') => actionWrite(() => {
     const now = careerRef.current;
     if (!now?.live || !canSettle(now) || tacticsWait(now)) return false;
     const next = resolveDismissalPlan(now, minute, plus, action);
@@ -1723,9 +1883,9 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     careerRef.current = next;
     setCareer(next);
     return true;
-  }, [canSettle, persist]);
+  }, false), [actionWrite, canSettle, persist]);
 
-  const chooseFitnessSubstitution = useCallback((minute: number, action: 'apply' | 'keep') => {
+  const chooseFitnessSubstitution = useCallback((minute: number, action: 'apply' | 'keep') => actionWrite(() => {
     const now = careerRef.current;
     if (!now?.live || !canSettle(now) || tacticsWait(now)) return false;
     const next = resolveFitnessBench(now, minute, action);
@@ -1733,9 +1893,9 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     careerRef.current = next;
     setCareer(next);
     return true;
-  }, [canSettle, persist]);
+  }, false), [actionWrite, canSettle, persist]);
 
-  const chooseLateEqualizer = useCallback((minute: number, choice: LateEqualizerChoice) => {
+  const chooseLateEqualizer = useCallback((minute: number, choice: LateEqualizerChoice) => actionWrite(() => {
     const now = careerRef.current;
     if (!now?.live || !canSettle(now) || tacticsWait(now)) return false;
     const next = resolveLateEqualizer(markLiveMinute(now, minute), minute, choice);
@@ -1743,7 +1903,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     careerRef.current = next;
     setCareer(next);
     return true;
-  }, [canSettle, persist]);
+  }, false), [actionWrite, canSettle, persist]);
 
   /* Round 504: where the clock stands, so a save closed in the 30th minute
      opens again in the 30th rather than at the last change. The viewer calls
@@ -1756,8 +1916,8 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
      going away (a pagehide, a tab hidden, the viewer's own unmount cleanup)
      and a state update made then never commits. The state update is still
      made, from the latest state and through the engine's own pure function,
-     so nothing about the in-page behaviour changes; the disk write just no
-     longer depends on a render that may not happen. */
+     so nothing about the in-page behaviour changes. Native locks protect the
+     active save and a separate receipt preserves the clock during teardown. */
   const markMinute = useCallback((minute: number, plus?: number) => {
     const now = careerRef.current;
     if (!now) return;
@@ -1767,11 +1927,24 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     /* Round 928 review: the live clock of a page whose slot another tab has
        switched must not write over the career that tab switched in. */
     if (holdsActiveSlot()) {
-      const write = rollover.current ? persist : saveCareer;
-      write(next);
+      if (!hasCareerSaveLock()) {
+        const write = rollover.current ? persist : saveCareer;
+        write(next);
+      } else {
+        const storage = browserStorage();
+        if (storage && next.live && activeRaw.current) {
+          try {
+            // Use the observed generation before the last stale check, even if another tab writes afterward.
+            const generation = storage.getItem(fenceKeyOf(SAVE_KEY));
+            if (readActiveRaw() === activeRaw.current && !movedOn()) {
+              rememberClubManagerClock(storage, ownSlot.current, { raw: activeRaw.current, generation }, next.live);
+            }
+          } catch { /* Keep the authoritative save when the clock cannot be stored. */ }
+        }
+      }
     }
-    setCareer(prev => (prev ? markLiveMinute(prev, minute, plus) : prev));
-  }, [holdsActiveSlot, persist]);
+    setCareer(prev => prev === now ? next : prev ? markLiveMinute(prev, minute, plus) : prev);
+  }, [holdsActiveSlot, movedOn, persist]);
 
   /* ---------- Round 135: the microphone and the dressing room ---------- */
   /* Tapping the tone you already picked takes it back, so a mis-tap is not a
@@ -1834,13 +2007,13 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setSlotDuty, assignSetPiece, autoPickSetPieces, setShootoutOrder: setShootoutOrderIds, retrain, stopRetrain,
     play, quickPlay, continueFromReport, nextSeason, playNextNationalQualifier, playNextNationalFinal,
     buy,
-    negotiate, offer, walk, proposeTerms, buyLoanee, endLoanEarly, recallLoanee, answerApproach, setTickets, setConcessions, addWageRoom, expandStadium, takeSponsor, pushSponsorOffer, buyFacility, waitAWeek, takeJob, acceptNation, resignNation, setNationalTactics, saveNationalXI, saveNationalSquad, dismissNegotiation, clause, loan,
+    negotiate, offer, walk, proposeTerms, buyLoanee, endLoanEarly, recallLoanee, answerApproach, setTickets, setConcessions, addWageRoom, expandStadium, takeSponsor, pushSponsorOffer, buyFacility, waitAWeek, takeJob, acceptNation, applyNation, resignNation, setNationalTactics, saveNationalXI, saveNationalSquad, dismissNegotiation, clause, loan,
     appointStaff, payOffStaff, matchStaff, letStaffGo, spendPoint, updateManager,
     setCurrency, setNationJobs, setStrictness, turnOnNoSack, setDifficulty,
     applySandboxEdit: (expected: CareerState, edit: SandboxEdit) =>
       commitClubAction(current => current === expected ? editSandbox(current, edit) : null),
     acceptIncomingBid, rejectIncomingBid, negotiateBuyback,
-    setStatus, loanOut, commitLoanPlan: commitClubAction, commitClubAction, commitRecruitment, bookCornerTraining, cancelCornerTraining, renew, renewWithClause, terminate, signFree, setRole, offerAgreement, reviseAgreement,
+    setStatus, loanOut, commitLoanPlan: commitClubAction, commitClubAction, commitRecruitment, bookCornerTraining, cancelCornerTraining, renew, renewWithClause, terminate, signFree, setRole, offerAgreement, reviseAgreement, playFriendly,
     upgradeFacility, openYouthTeam, fundYouthTeam, rotateYouth, sendScout, callScoutHome, promote, release, setTraining, setMidweekRecovery,
     subAtHalftime, shapeAtHalftime, changeAtHalftime, secondHalf, choosePenaltyMode, choosePenaltyTaker, startSecondHalfLive, startExtraTimeLive, changeAt, chooseDismissalResponse, chooseFitnessSubstitution, chooseLateEqualizer, markMinute,
     talk, halftimeTalk, sayIt, sendAssistant,

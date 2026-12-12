@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { ChevronLeft, Briefcase } from 'lucide-react';
 import { CLUB_IDENTITIES, MANAGER_BACKGROUNDS, validateManagerName, defaultManagerLook, managerHomelandFor } from '@/lib/clubManager';
@@ -49,19 +49,24 @@ export function ManagerForm({ clubName, defaultNation, onBack, onConfirm }: Mana
      the house rule); the Roll one button is the random path. */
   const [look, setLook] = useState<ManagerLook>(defaultManagerLook);
   const [triedSubmit, setTriedSubmit] = useState(false);
+  const nameInput = useRef<HTMLInputElement>(null);
   /* Round 1342: No sacking, off unless he switches it on. */
   const [noSack, setNoSack] = useState(false);
   /* Round 1501: how hard, Medium ('normal') unless he picks another. Round 1512: changeable later in Options. */
   const [level, setLevel] = useState<DifficultyLevel>('normal');
 
   const nameError = useMemo(() => validateManagerName(name), [name]);
+  const showNameError = triedSubmit && !!nameError;
   const setup: CareerSetup | undefined = noSack || level !== 'normal'
     ? { ...(noSack ? { noSack: true } : {}), ...(level !== 'normal' ? { level } : {}) }
     : undefined;
 
   const create = () => {
     setTriedSubmit(true);
-    if (nameError) return;
+    if (nameError) {
+      nameInput.current?.focus();
+      return;
+    }
     onConfirm({ name: name.trim(), nationality, background, style, appearance: look }, entry ?? undefined, setup);
   };
 
@@ -86,13 +91,16 @@ export function ManagerForm({ clubName, defaultNation, onBack, onConfirm }: Mana
           <label htmlFor="manager-name" className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Manager name</label>
           <input
             id="manager-name"
+            ref={nameInput}
+            aria-invalid={showNameError || undefined}
+            aria-describedby={showNameError ? 'manager-name-error' : undefined}
             value={name}
             onChange={e => setName(e.target.value)}
             placeholder="e.g. Sam Calloway"
             maxLength={24}
             className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-primary"
           />
-          {triedSubmit && nameError && <p className="text-[10px] text-red-400 mt-1">{nameError}</p>}
+          {showNameError && <p id="manager-name-error" role="alert" className="text-xs text-red-400 mt-1">{nameError}</p>}
         </div>
 
         <div>

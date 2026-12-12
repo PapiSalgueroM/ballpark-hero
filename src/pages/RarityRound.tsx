@@ -376,6 +376,7 @@ const RarityRound = () => {
         title="RARITY ROUND"
         subtitle={goalLine}
         showReportQuestion
+        reportGameContext={{ mode: rarityMode, phase, categoryId: currentCategory?.id }}
         headerExtra={
           <>
             <HowToPlayPopover title="How to Play Rarity Round">
@@ -390,6 +391,9 @@ const RarityRound = () => {
                 <p className="text-muted-foreground">
                   Pick an answer from the search results. Club, country, position and price rounds use players
                   with recorded market values. The Ballon d'Or round uses the winners list.
+                </p>
+                <p className="mt-2 text-muted-foreground">
+                  Price rounds use a player&apos;s highest recorded market value in US dollars. A transfer fee is a separate figure.
                 </p>
               </section>
               {/* The two ends of this example were checked against the live

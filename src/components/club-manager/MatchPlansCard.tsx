@@ -1,3 +1,4 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, HelpCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -12,10 +13,10 @@ interface MatchPlansCardProps {
   career: CareerState;
   open: boolean;
   onToggle: () => void;
-  onSave: (slot: number, name: string) => boolean;
-  onApply: (slot: number) => boolean;
-  onDelete: (slot: number) => boolean;
-  onHalftimePlan?: (plan: HalftimePlan | 'off') => boolean;
+  onSave: (slot: number, name: string) => ClubManagerSaveResult;
+  onApply: (slot: number) => ClubManagerSaveResult;
+  onDelete: (slot: number) => ClubManagerSaveResult;
+  onHalftimePlan?: (plan: HalftimePlan | 'off') => ClubManagerSaveResult;
 }
 
 const REFUSED_MATCH_PLAN = 'This setup could not be changed. Reopen your active manager save and try again.';
@@ -44,10 +45,11 @@ export function MatchPlansCard({ career, open, onToggle, onSave, onApply, onDele
   useEffect(() => { setDetails(false); setNotice(''); }, [selected, career.clubName, career.eraId]);
   const button = 'min-h-[44px] min-w-[44px] rounded-lg border px-3 text-xs font-semibold disabled:opacity-50';
   const close = () => { onToggle(); triggerRef.current?.focus({ preventScroll: true }); };
-  const showResult = (accepted: boolean, success: string) => {
-    setNotice(accepted ? success : REFUSED_MATCH_PLAN);
-    return accepted;
-  };
+  const showResult = (result: ClubManagerSaveResult, success: string, committed?: () => void) =>
+    afterClubManagerSave(result, saved => {
+      setNotice(saved ? success : REFUSED_MATCH_PLAN);
+      if (saved) committed?.();
+    });
   return <>
     <button ref={triggerRef} type="button" data-cm-tile-btn="plans" aria-expanded={open} onClick={onToggle}
       className={cn('w-full flex items-center justify-between gap-2 rounded-xl border bg-card px-3 min-h-[44px] text-left text-xs', open && 'rounded-b-none border-primary')}>
@@ -91,7 +93,7 @@ export function MatchPlansCard({ career, open, onToggle, onSave, onApply, onDele
             className="mt-1 w-full min-h-[44px] rounded-lg border bg-background px-2 text-xs" />
         </label>
         <button type="button" data-cm-plan-save disabled={!editable || !name.trim()}
-          onClick={() => { if (showResult(onSave(selected, name), `Saved ${name.trim().slice(0, MATCH_PLAN_NAME_LIMIT)}.`)) setSaveReveal(n => n + 1); }}
+          onClick={() => showResult(onSave(selected, name), `Saved ${name.trim().slice(0, MATCH_PLAN_NAME_LIMIT)}.`, () => setSaveReveal(n => n + 1))}
           className={cn(button, 'self-end border-primary text-primary')}>{plan ? 'Replace plan' : 'Save setup'}</button>
       </div>
       {!editable && <p role="status" data-cm-plan-readonly={needsReview ? 'review' : 'phase'} data-cm-plan-custom-positions={needsReview ? '' : undefined}>{needsReview

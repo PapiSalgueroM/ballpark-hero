@@ -234,6 +234,7 @@ else if (CONTROL === 'unlearn') control('src/lib/safeStorage.ts', 'localStorage.
 else if (CONTROL === 'held') control('src/lib/safeStorage.ts', 'if (pendingSaves.size > 0) return getStorageTrouble();', '');
 else if (CONTROL === 'unnamed') control('src/components/us-career/UsCareerBoard.tsx', 'return holdPendingSave(() => { retrySave(); return pendingSave.current === null; });', 'return undefined;');
 else if (CONTROL === 'deadhold') control('src/components/us-career/UsCareerBoard.tsx', 'return holdPendingSave(() => { retrySave(); return pendingSave.current === null; });', 'const dead = () => holdPendingSave(() => true); void dead; return undefined;');
+else if (CONTROL === 'nativeunlink') control('src/components/nrl-manager/NrlWorldCup.tsx', "setSaveFailed(outcome === 'failed');", 'setSaveFailed(false);', true);
 else if (['newsite', 'stale', 'partial', 'second', 'twolists', 'gone', 'floor'].includes(CONTROL)) { /* set up in section 7, once the scan knows where */ }
 else if (CONTROL) { console.error(`unknown SIM_STORAGE_WRITES_CONTROL=${CONTROL}`); process.exit(2); }
 /** Section 7's planted controls add text at the end of a file, in memory only. */
@@ -550,7 +551,13 @@ const NAMED = [
   { file: 'src/components/mlb-front-office/MlbFrontOfficeBoard.tsx', keys: ['state:recapWrite', 'keeps:retryLegacyDraft'],
     why: 'the effect holds the first draft save from an older recap until the verified original and the pending draft can both be saved' },
   { file: 'src/components/nrl-manager/NrlWorldCup.tsx', keys: ['state:saveFailed', 'keeps:safeSetItem'],
-    why: 'the effect holds refused World Cup progress and retries the current run before reload or returning to the club screen' },
+    why: 'the verdict sets the save warning and holds the same refused World Cup run before a reload' },
+  { file: 'src/hooks/useClubManager.ts', keys: ['state:saveFailed', 'keeps:saveCareer', 'keeps:persist', 'keeps:retrySave'],
+    why: 'the ordinary and rollover writers hold the latest career until it is acknowledged or the slot moves' },
+  { file: 'src/hooks/useHallOfChampions.ts', keys: ['keeps:retrySave'],
+    why: 'the museum holds its latest snapshot through the save lock and a refused write' },
+  { file: 'src/hooks/useRebuild.ts', keys: ['keeps:persist'],
+    why: 'the queued writer holds the latest draft through a refusal and retries through the same queue' },
 ];
 const NOTHING_HELD = [
   /* the seam and the pieces around it: none of them is a game's progress */
@@ -637,8 +644,6 @@ const OWED = [
     why: 'the Footle practice run and the unlimited session play on in the page ("reloading may lose your progress")' },
   { file: 'src/pages/RankEm.tsx', keys: ['state:saveFailed', 'keeps:saveCircuit'], owner: 'the other lane', listed: '2026-10-10',
     why: 'the circuit plays on in the page after saveCircuit answers false' },
-  { file: 'src/hooks/useClubManager.ts', keys: ['state:saveFailed', 'keeps:saveCareer'], owner: 'this lane, after Release AT lands (the train edits this file)', listed: '2026-10-10',
-    why: 'the career plays on in the page under a banner while saveCareer answers false' },
   { file: 'src/hooks/useAussieRulesLeague.ts', keys: ['state:storageNotice'], owner: 'this lane', listed: '2026-10-10',
     why: '"Your season is running here, but this browser could not save it": the season lives in the page' },
   { file: 'src/hooks/useAussieRulesManager.ts', keys: ['state:storageNotice'], owner: 'this lane', listed: '2026-10-10',
@@ -705,6 +710,7 @@ let owedTotal = 0;
     aim.what = `${entry.file} ${entry.keys.join(' + ')}`;
   }
   if (CONTROL === 'unnamed' || CONTROL === 'deadhold') aim.what = `${NAMED[0].file} ${NAMED[0].keys.join(' + ')}`;
+  if (CONTROL === 'nativeunlink') aim.what = 'src/components/nrl-manager/NrlWorldCup.tsx state:saveFailed + keeps:safeSetItem';
   /* The controls below bring their own file and their own list entry, so
      they keep working whatever the lists hold on the day. */
   const plantFile = () => {
@@ -829,7 +835,9 @@ let owedTotal = 0;
    *  the function that calls holdPendingSave (the innermost one, an effect's
    *  own callback, with the retry it hands over) must spell one of the key's
    *  names, or the hook call it is handed to must list one in its
-   *  dependencies. The climb stops there. It used to go on through every
+   *  dependencies. A verdict callback may also publish the failure state and
+   *  hold the write on the same branch. The climb stops at that callback.
+   *  It used to go on through every
    *  enclosing function, and the outermost is the component or hook that
    *  declares the state, so one hold anywhere in a hook passed for every save
    *  the hook keeps (review of Round 1210, both reviewers; the controls
@@ -839,11 +847,27 @@ let owedTotal = 0;
     const names = spellings(sf, key);
     if (!names) return false;
     const spells = node => { let found = false; each(node, c => { if (ts.isIdentifier(c) && names.has(c.text)) found = true; }); return found; };
+    const setters = new Set();
+    if (key.startsWith('state:')) each(sf, n => {
+      if (!ts.isVariableDeclaration(n) || !ts.isArrayBindingPattern(n.name) || !n.initializer
+        || !ts.isCallExpression(n.initializer) || !/^(React\.)?useState$/.test(n.initializer.expression.getText(sf))) return;
+      const [state, setter] = n.name.elements;
+      if (state && setter && ts.isBindingElement(state) && ts.isBindingElement(setter)
+        && state.name.getText(sf) === key.slice(6) && ts.isIdentifier(setter.name)) setters.add(setter.name.text);
+    });
     return holdsIn(file).some(h => {
       let fn = h.parent;
       while (fn && !isFunction(fn)) fn = fn.parent;
       if (!fn) return false;
       if (spells(fn)) return true;
+      for (let branch = h; setters.size && branch.parent !== fn; branch = branch.parent) {
+        const statement = branch.parent;
+        if (!ts.isIfStatement(statement) || statement.thenStatement !== branch || !ts.isBlock(statement.parent)) continue;
+        const prior = statement.parent.statements.slice(0, statement.parent.statements.indexOf(statement)).findLast(s =>
+          ts.isExpressionStatement(s) && ts.isCallExpression(s.expression)
+          && ts.isIdentifier(s.expression.expression) && setters.has(s.expression.expression.text));
+        if (prior?.expression.arguments[0]?.getText(sf) === statement.expression.getText(sf)) return true;
+      }
       const hook = fn.parent;
       return !!hook && ts.isCallExpression(hook) && hook.arguments.some(a => a !== fn && ts.isArrayLiteralExpression(a) && spells(a));
     });
@@ -914,7 +938,7 @@ let owedTotal = 0;
   for (const entry of OWED) console.log(`           owed: ${entry.file} [${entry.keys.join(', ')}], owner ${entry.owner}, listed ${entry.listed}`);
 }
 
-const AIMED = ['unnamed', 'newsite', 'stale', 'deadhold', 'partial', 'second', 'twolists', 'gone', 'floor'].includes(CONTROL);
+const AIMED = ['unnamed', 'newsite', 'stale', 'deadhold', 'nativeunlink', 'partial', 'second', 'twolists', 'gone', 'floor'].includes(CONTROL);
 const CONSENT_AIMED = ['rawconsent', 'shadowseam', 'seamraw'].includes(CONTROL);
 if (CONSENT_AIMED && !consentControlFired) {
   console.log(`\nsimStorageWrites (control ${CONTROL}): DID NOT FIRE. Section 1 never rejected the consent writer, so other failures prove nothing`);

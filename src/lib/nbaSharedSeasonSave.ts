@@ -1,8 +1,13 @@
-import { isNbaSharedSlate, NBA_SHARED_ROUNDS, type NbaSharedSeason } from './nbaSharedSeason';
+import { NBA_ROSTER_MAX, NBA_TIPOFF_MIN, nbaMinContract, type NbaLeague } from './nbaFrontOffice';
+import { signNbaSharedMinimum } from './nbaSharedSigning';
+import type { NbaSharedDraftReceipt } from './nbaSharedDraft';
+import { isNbaSharedSlate, NBA_SHARED_ROUNDS, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
+import { validNbaSharedMatchEvents } from './nbaSharedSeasonEvents';
 
 const DATABASE = 'dukb-nba-shared-season';
 const STORE = 'worlds';
 const SLOT = 'active';
+const UNREADABLE_SAVE = 'This shared season could not be read. Its saved data is still on this device.';
 
 type Revision = Pick<NbaSharedSeason, 'id' | 'revision'>;
 export type NbaSharedSeasonChange = (world: NbaSharedSeason | null) => NbaSharedSeason | null;
@@ -17,29 +22,229 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isScore(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function validDelay(value: unknown, stage: unknown, home: unknown, away: unknown): value is NbaSharedGame['availabilityDelay'] {
+  if (value === undefined) return true;
+  const required = stage === 'regular' ? 8 : 9;
+  if (!isRecord(value) || value.required !== required
+    || typeof value.recoveryRounds !== 'number' || !Number.isSafeInteger(value.recoveryRounds) || value.recoveryRounds <= 0
+    || !Array.isArray(value.clubs) || value.clubs.length < 1 || value.clubs.length > 2) return false;
+  const seen = new Set<string>();
+  for (const club of value.clubs) {
+    if (!isRecord(club) || typeof club.team !== 'string' || (club.team !== home && club.team !== away)
+      || seen.has(club.team) || !isScore(club.available) || club.available >= required) return false;
+    seen.add(club.team);
+  }
+  return true;
+}
+
+function delaysAgree(game: Record<string, unknown>, result: Record<string, unknown>) {
+  const { stage, home, away } = result;
+  const delay = game.availabilityDelay;
+  const saved = result.availabilityDelay;
+  if (!validDelay(delay, stage, home, away) || !validDelay(saved, stage, home, away)) return false;
+  if (!delay || !saved) return delay === saved;
+  return delay.recoveryRounds === saved.recoveryRounds && delay.clubs.length === saved.clubs.length
+    && delay.clubs.every(club => saved.clubs.some(other => other.team === club.team && other.available === club.available));
+}
+
+function readFeaturedResults(
+  results: unknown[], teams: Record<string, unknown>, schedule: string[][], nextRound: number, phase: unknown, featuredClub: string,
+): Map<string, Record<string, unknown>> | null {
+  if (nextRound < 1 || nextRound > NBA_SHARED_ROUNDS + 1
+    || (phase === 'regular') !== (nextRound <= NBA_SHARED_ROUNDS)) return null;
+  const table = new Map(Object.keys(teams).map(team => [team, { wins: 0, losses: 0 }]));
+  const seen = new Set<string>();
+  const featured = new Map<string, Record<string, unknown>>();
+  let regularResults = 0;
+  let postseasonResults = 0;
+
+  for (const row of results) {
+    if (!isRecord(row)) return null;
+    const { id, stage, round, home, away, homePoints, awayPoints } = row;
+    if (typeof id !== 'string' || seen.has(id) || typeof round !== 'number' || !Number.isSafeInteger(round)
+      || typeof home !== 'string' || typeof away !== 'string' || home === away || !table.has(home) || !table.has(away)
+      || !isScore(homePoints) || !isScore(awayPoints) || homePoints === awayPoints
+      || !validDelay(row.availabilityDelay, stage, home, away)) return null;
+
+    if (stage === 'regular') {
+      const position = schedule[round - 1]?.indexOf(`${home}-${away}`) ?? -1;
+      if (round >= nextRound || position < 0 || id !== `r${round}-${position + 1}`) return null;
+      const [winner, loser] = homePoints > awayPoints ? [home, away] : [away, home];
+      table.get(winner)!.wins++;
+      table.get(loser)!.losses++;
+      regularResults++;
+    } else {
+      if (stage !== 'postseason' || phase !== 'complete' || round !== NBA_SHARED_ROUNDS + 1
+        || id !== `p${++postseasonResults}`) return null;
+    }
+    seen.add(id);
+    if (home === featuredClub || away === featuredClub) featured.set(id, row);
+  }
+  if (regularResults !== schedule.slice(0, nextRound - 1).reduce((total, slate) => total + slate.length, 0)
+    || (phase === 'complete' && postseasonResults === 0)) return null;
+  for (const [team, { wins, losses }] of table) {
+    const saved = teams[team];
+    if (!isRecord(saved) || saved.wins !== wins || saved.losses !== losses) return null;
+  }
+  return featured;
+}
+
+function validSeasonRecord(value: Record<string, unknown>, phase: unknown): boolean {
+  if (typeof value.team !== 'string' || typeof value.athleteId !== 'string'
+    || !isRecord(value.league) || !isRecord(value.league.teams)
+    || !Number.isInteger(value.league.round) || !Number.isInteger(value.league.season)
+    || !Array.isArray(value.league.schedule) || value.league.schedule.length !== NBA_SHARED_ROUNDS
+    || !value.league.schedule.every(isNbaSharedSlate) || !Array.isArray(value.league.freeAgents)
+    || !Array.isArray(value.games) || !Array.isArray(value.results) || !Array.isArray(value.postseason)) return false;
+  const signing = value.openingSigning;
+  if (signing !== undefined && (!isRecord(signing) || signing.season !== value.league.season || signing.team !== value.team
+    || typeof signing.playerId !== 'string' || !signing.playerId || signing.playerId === value.athleteId
+    || typeof signing.name !== 'string' || !signing.name || typeof signing.position !== 'string' || !['G', 'F', 'C'].includes(signing.position)
+    || signing.years !== 1 || typeof value.league.cap !== 'number' || !Number.isFinite(value.league.cap)
+    || typeof signing.salary !== 'number' || signing.salary <= 0 || signing.salary !== nbaMinContract(value.league.cap))) return false;
+  const featured = readFeaturedResults(value.results, value.league.teams, value.league.schedule,
+    Number(value.league.round), phase, value.team);
+  const club = value.league.teams[value.team];
+  if (!featured || featured.size !== value.games.length || !isRecord(club) || !Array.isArray(club.players)
+    || !club.players.some((player: unknown) => isRecord(player) && player.id === value.athleteId)) {
+    return false;
+  }
+  for (const game of value.games) {
+    const result = isRecord(game) && typeof game.id === 'string' ? featured.get(game.id) : undefined;
+    if (!result || !isRecord(game.minutes) || !isRecord(game.box) || !isRecord(game.box.home) || !isRecord(game.box.away)
+      || !Array.isArray(game.box.home.men) || !Array.isArray(game.box.away.men)
+      || game.stage !== result.stage || game.round !== result.round || game.box.home.team !== result.home || game.box.away.team !== result.away
+      || game.box.home.pts !== result.homePoints || game.box.away.pts !== result.awayPoints || !delaysAgree(game, result)) {
+      return false;
+    }
+    featured.delete(game.id);
+  }
+  return true;
+}
+
+function validArchivedPostseason({ league, results, postseason, champion }: NbaSharedSeasonArchive): boolean {
+  if (!Array.isArray(league.champions)
+    || !league.champions.some(winner => isRecord(winner) && winner.season === league.season && winner.team === champion)) return false;
+  const games = results.filter(result => result.stage === 'postseason');
+  let index = 0;
+  for (const series of postseason) {
+    if (!isRecord(series) || typeof series.name !== 'string' || !isScore(series.homeWins) || !isScore(series.awayWins)) return false;
+    const target = series.name.includes('Play-In') ? 1 : 4;
+    const winningClub = series.homeWins === target ? series.home : series.away;
+    if (Math.max(series.homeWins, series.awayWins) !== target || Math.min(series.homeWins, series.awayWins) >= target
+      || series.winner !== winningClub) return false;
+    const wins = { home: 0, away: 0 };
+    for (let played = 0; played < series.homeWins + series.awayWins; played++) {
+      const game = games[index++];
+      if (!game || game.label !== series.name
+        || !((game.home === series.home && game.away === series.away) || (game.home === series.away && game.away === series.home))) return false;
+      const winner = game.homePoints > game.awayPoints ? game.home : game.away;
+      wins[winner === series.home ? 'home' : 'away']++;
+      if (played + 1 < series.homeWins + series.awayWins && Math.max(wins.home, wins.away) >= target) return false;
+    }
+    if (wins.home !== series.homeWins || wins.away !== series.awayWins) return false;
+  }
+  const final = postseason.at(-1);
+  return index === games.length && final?.name === 'NBA Finals' && final.winner === champion;
+}
+
+function validDraftReceipt(archive: NbaSharedSeasonArchive): boolean {
+  const { draft, league, team } = archive;
+  if (draft === undefined) return true;
+  const clubs = Object.keys(league.teams);
+  if (!isRecord(draft) || draft.year !== league.season + 1 || !Array.isArray(draft.picks) || draft.picks.length !== clubs.length * 2) return false;
+  const ids = new Set<string>();
+  const slots = new Set<string>();
+  return draft.picks.every((pick, index) => {
+    const round = index < clubs.length ? 1 : 2;
+    if (!isRecord(pick) || pick.overall !== index + 1 || pick.round !== round || !clubs.includes(pick.team)
+      || typeof pick.playerId !== 'string' || !pick.playerId.startsWith(`shared-${draft.year}-prospect-`)
+      || typeof pick.name !== 'string' || !pick.name || !['G', 'F', 'C'].includes(pick.position)
+      || !Number.isInteger(pick.age) || pick.age < 19 || pick.age > 21
+      || pick.selectedBy !== (pick.team !== team ? 'cpu' : round === 1 ? 'manager' : 'staff')) return false;
+    const slot = `${pick.team}:${round}`;
+    if (ids.has(pick.playerId) || slots.has(slot)) return false;
+    ids.add(pick.playerId);
+    slots.add(slot);
+    return true;
+  });
+}
+
+function draftRostersMatch(league: NbaLeague, draft: NbaSharedDraftReceipt): boolean {
+  const clubs = Object.values(league.teams);
+  if (clubs.some(club => !Array.isArray(club.players) || club.players.length < NBA_TIPOFF_MIN || club.players.length > NBA_ROSTER_MAX)) return false;
+  const players = [...clubs.flatMap(club => club.players), ...league.freeAgents];
+  if (new Set(players.map(player => player.id)).size !== players.length) return false;
+  return draft.picks.every(pick => league.teams[pick.team]?.players.some(player =>
+    player.id === pick.playerId && player.name === pick.name && player.pos === pick.position && player.age === pick.age
+    && player.out === 0 && player.rookieSeason === league.season
+    && (pick.round === 1 ? player.years === 4 : player.years === 1 && player.salary === nbaMinContract(league.cap))));
+}
+
 function readWorld(value: unknown): NbaSharedSeason | null {
   if (value === undefined) return null;
   if (!isRecord(value) || value.version !== 1 || typeof value.id !== 'string' || !value.id
     || typeof value.revision !== 'number' || !Number.isSafeInteger(value.revision) || value.revision < 0
     || typeof value.seed !== 'number' || !Number.isInteger(value.seed)
-    || typeof value.team !== 'string' || typeof value.athleteId !== 'string'
-    || !isRecord(value.league) || !isRecord(value.league.teams)
-    || !Number.isInteger(value.league.round) || !Number.isInteger(value.league.season)
-    || !Array.isArray(value.league.schedule) || value.league.schedule.length !== NBA_SHARED_ROUNDS
-    || !value.league.schedule.every(isNbaSharedSlate) || !Array.isArray(value.league.freeAgents)
-    || !Array.isArray(value.games) || !Array.isArray(value.results) || !Array.isArray(value.postseason)
-    || !['regular', 'postseason', 'complete'].includes(String(value.phase))) {
-    throw new Error('This shared season could not be read. Its saved data is still on this device.');
+    || !['regular', 'postseason', 'complete'].includes(String(value.phase)) || !validSeasonRecord(value, value.phase)) {
+    throw new Error(UNREADABLE_SAVE);
   }
-  const club = value.league.teams[value.team];
-  if (!isRecord(club) || !Array.isArray(club.players)
-    || !club.players.some((player: unknown) => isRecord(player) && player.id === value.athleteId)
-    || !value.games.every((game: unknown) => isRecord(game) && typeof game.id === 'string'
-      && isRecord(game.minutes) && isRecord(game.box) && isRecord(game.box.home) && isRecord(game.box.away)
-      && Array.isArray(game.box.home.men) && Array.isArray(game.box.away.men))) {
-    throw new Error('This shared season could not be read. Its saved data is still on this device.');
+  const world = value as unknown as NbaSharedSeason;
+  if (!validNbaSharedMatchEvents(world.id, world)) throw new Error(UNREADABLE_SAVE);
+  const history = value.seasonArchive;
+  if (history !== undefined && (!Array.isArray(history) || !history.every((archived, index) =>
+    isRecord(archived) && typeof archived.champion === 'string' && validSeasonRecord(archived, 'complete')
+    && isRecord(archived.league) && archived.league.season === world.league.season - history.length + index
+    && validArchivedPostseason(archived as unknown as NbaSharedSeasonArchive)
+    && validDraftReceipt(archived as unknown as NbaSharedSeasonArchive)
+    && validNbaSharedMatchEvents(world.id, archived as unknown as NbaSharedSeasonArchive)))) {
+    throw new Error(UNREADABLE_SAVE);
   }
-  return value as unknown as NbaSharedSeason;
+  return world;
+}
+
+function keepsArchive(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
+  const history = current.seasonArchive ?? [];
+  const updated = next.seasonArchive ?? [];
+  const rollover = current.league.season !== next.league.season;
+  if (updated.length !== history.length + Number(rollover)
+    || !history.every((archive, index) => archive === updated[index] || JSON.stringify(archive) === JSON.stringify(updated[index]))) return false;
+  if (!rollover) return true;
+  if (current.phase !== 'complete' || next.phase !== 'regular' || next.league.round !== 1
+    || next.league.season !== current.league.season + 1 || next.champion !== null || next.postseason.length !== 0
+    || next.team !== current.team || next.athleteId !== current.athleteId) return false;
+  const { league, games, results, postseason, champion, team, athleteId, openingSigning, matchEvents } = current;
+  const { draft, ...archived } = updated[history.length];
+  return JSON.stringify(archived) === JSON.stringify({ league, games, results, postseason, champion, team, athleteId,
+    ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}) })
+    && (!draft || draftRostersMatch(next.league, draft));
+}
+
+function keepsMatchEvents(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
+  if (current.league.season !== next.league.season) return next.matchEvents === undefined;
+  if (current.matchEvents === undefined && next.matchEvents === undefined) return true;
+  if (next.matchEvents === undefined) return false;
+  const before = current.matchEvents ?? [];
+  const after = next.matchEvents;
+  if (after.length < before.length
+    || !before.every((event, index) => event === after[index] || JSON.stringify(event) === JSON.stringify(after[index]))) return false;
+  const settled = new Set(current.games.map(game => game.id));
+  const fixtures = next.games.filter(game => !settled.has(game.id));
+  const added = after.slice(before.length);
+  return added.length === fixtures.length && added.every((event, index) => event.subject.id === fixtures[index].id);
+}
+
+function keepsOpeningSigning(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
+  if (current.league.season !== next.league.season) return next.openingSigning === undefined;
+  if (current.openingSigning) return current.openingSigning === next.openingSigning
+    || JSON.stringify(current.openingSigning) === JSON.stringify(next.openingSigning);
+  if (!next.openingSigning) return true;
+  const accepted = signNbaSharedMinimum(current, next.openingSigning.playerId);
+  return accepted !== current && JSON.stringify({ ...accepted, revision: next.revision }) === JSON.stringify(next);
 }
 
 function openSeasonDatabase(): Promise<IDBDatabase> {
@@ -93,6 +298,13 @@ export function commitNbaSharedSeason(expected: Revision | null, change: NbaShar
     if (current && updated.id !== current.id) throw new Error('Shared season identity changed.');
     const next = { ...updated, revision: (current?.revision ?? -1) + 1 };
     readWorld(next);
+    if (current && !keepsArchive(current, next)) throw new Error('The previous shared season must be archived before advancing.');
+    if (current ? !keepsMatchEvents(current, next) : next.matchEvents !== undefined) {
+      throw new Error('Match events must keep the saved history and match the newly settled fixtures.');
+    }
+    if (current ? !keepsOpeningSigning(current, next) : next.openingSigning !== undefined) {
+      throw new Error('The signing must match the opening roster and market.');
+    }
     store.put(next, SLOT);
     return next;
   });

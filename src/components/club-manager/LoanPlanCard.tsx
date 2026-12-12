@@ -1,3 +1,4 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, HelpCircle } from 'lucide-react';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
@@ -12,7 +13,7 @@ import type { LoanPlanPreview, LoanPlanRequest } from '@/lib/clubManagerLoanPlan
 
 interface LoanPlanCardProps {
   career: CareerState;
-  onCommit: (make: (c: CareerState) => CareerState | null) => boolean;
+  onCommit: (make: (c: CareerState) => CareerState | null) => ClubManagerSaveResult;
 }
 const ROLE = { leading: 'Leading on ratings', competing: 'Competing for a place', depth: 'Behind other options' };
 
@@ -89,11 +90,10 @@ export function LoanPlanCard({ career, onCommit }: LoanPlanCardProps) {
             {' '}{preview.quote.opportunity.higherRated} higher-rated and {preview.quote.opportunity.equallyRated} equally-rated players
             among {preview.quote.opportunity.observedPlayers} named players at this primary position.</p>
           <button type="button" className={cn(button, 'border-primary')} disabled={career.transferWindow === null}
-            onClick={() => {
-              const ok = onCommit(current => agreeLoanPlan(current, preview));
+            onClick={() => afterClubManagerSave(onCommit(current => agreeLoanPlan(current, preview)), ok => {
               setNotice(ok ? 'Loan plan saved. The player is now out on loan.' : 'That loan plan changed or could not be saved. Refresh the terms and try again.');
               if (ok) { setPreview(null); setPlayerId(''); setHost(''); }
-            }}>Confirm loan plan</button>
+            })}>Confirm loan plan</button>
         </div>}
         {notice && <p role="status" data-cm-partial={host && isPartialClub(host, career.eraId) ? 'CM_PARTIAL' : undefined} className="rounded-lg bg-muted p-2">{notice}</p>}
       </div>
@@ -113,9 +113,9 @@ export function LoanPlanCard({ career, onCommit }: LoanPlanCardProps) {
               ? 'Projected opportunity: ' + ROLE[current.estimatedRole] + '. ' + current.higherRated + ' higher-rated players at this primary position.'
               : 'Current roster coverage is thin, so no opportunity estimate is available.'}</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={button} onClick={() => setNotice(onCommit(current => reviewLoanPlan(current, loan.player.id)) ? 'Loan review saved.' : 'That review could not be saved. Reopen the active manager and try again.')}>Review loan plan</button>
+              <button type="button" className={button} onClick={() => afterClubManagerSave(onCommit(current => reviewLoanPlan(current, loan.player.id)), saved => setNotice(saved ? 'Loan review saved.' : 'That review could not be saved. Reopen the active manager and try again.'))}>Review loan plan</button>
               <button type="button" className={button} disabled={!canRecall}
-                onClick={() => setNotice(onCommit(current => recallPlannedLoanee(current, loan.player.id, record.id)) ? 'Player recalled and loan plan closed.' : 'That recall could not be saved. Check the window, fee and active manager.')}>Recall planned player</button>
+                onClick={() => afterClubManagerSave(onCommit(current => recallPlannedLoanee(current, loan.player.id, record.id)), saved => setNotice(saved ? 'Player recalled and loan plan closed.' : 'That recall could not be saved. Check the window, fee and active manager.'))}>Recall planned player</button>
             </div>
           </div>;
         })}

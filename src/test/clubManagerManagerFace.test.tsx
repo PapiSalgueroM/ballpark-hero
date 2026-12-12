@@ -9,7 +9,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent, screen } from '@testing-library/react';
 import ClubManagerCareerPanel from '@/components/club-manager/ClubManagerCareerPanel';
-import { startCareer, editManager, defaultManagerLook, CM_ROSTERS } from '@/lib/clubManager';
+import { startCareer, editManager, defaultManagerLook, CM_ROSTERS, applyForNationJob, leaveNationJob, loadCareer, nationOfferFor } from '@/lib/clubManager';
 import type { CareerState, ManagerEdit, ManagerSpec } from '@/lib/clubManager';
 
 const SPEC: ManagerSpec = { name: 'Sam Calloway', nationality: 'Spain', background: 'analyst', style: 'gegenpress' };
@@ -26,6 +26,27 @@ function hooks(onEdit?: (e: ManagerEdit) => void) {
    name the game knows, which is seconds on a busy machine, not milliseconds:
    measured 4.8 s for the Skip case alone on a loaded box, against the 5 s default. */
 describe('the manager on the career panel', { timeout: 60000 }, () => {
+  it('lets an established manager apply for their own country before an offer arrives', () => {
+    const opening = startCareer('Arsenal', undefined, undefined, SPEC);
+    const career: CareerState = { ...opening, season: 4,
+      history: [1, 2, 3].map(season => ({ season, club: opening.clubName, position: 2, points: 89, trophies: [] })),
+      careerStats: { ...opening.careerStats, played: 114, wins: 100, draws: 9, losses: 5 } };
+    expect(nationOfferFor(career)).toBeNull();
+    const applyNation = vi.fn();
+    const g = { ...hooks(), applyNation };
+    const view = render(<ClubManagerCareerPanel c={career} g={g} nationOffer={null} />);
+    fireEvent.click(view.getByRole('button', { name: 'Apply for the Spain job' }));
+    expect(applyNation).toHaveBeenCalledTimes(1);
+    const accepted = applyForNationJob(career)!;
+    expect(accepted).toMatchObject({ clubName: opening.clubName, nationJob: { nation: 'Spain', since: 4, played: 0 } });
+    expect(loadCareer(JSON.stringify(accepted))?.nationJob?.nation).toBe('Spain');
+    const steppedDown = leaveNationJob(accepted);
+    expect(applyForNationJob(steppedDown)).toBeNull();
+    expect(applyForNationJob(opening)).toBeNull();
+    expect(applyForNationJob({ ...career, retired: { season: 4, worldSeason: '2029-30', when: 'seasonEnd', club: career.clubName } })).toBeNull();
+    expect(career.nationJob).toBeFalsy();
+  });
+
   it('shows his face, his name and his background point', () => {
     const c = startCareer('Arsenal', undefined, undefined, { ...SPEC, appearance: { ...defaultManagerLook(), outfit: 'suit', ageBand: 'sixties' } });
     const { container } = render(<ClubManagerCareerPanel c={c} g={hooks()} nationOffer={null} />);

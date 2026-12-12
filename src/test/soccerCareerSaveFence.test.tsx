@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from 'react';
+import { Component, useState, type ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HelmetProvider } from 'react-helmet-async';
@@ -52,6 +52,7 @@ vi.mock('@/components/ui/select', () => ({
 }));
 
 import * as E from '@/lib/soccerCareerEngine';
+import BrokenSaveRestore, { SoccerTransferNoticeTarget } from '@/components/BrokenSaveRestore';
 import { toast } from 'sonner';
 import SoccerCareer from '@/pages/SoccerCareer';
 import SoccerCareerEntry from '@/pages/SoccerCareerEntry';
@@ -111,6 +112,37 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Soccer Career save fence', () => {
+  it('keeps the older save beside the season controls while the player advances', async () => {
+    const club = E.FALLBACK_CLUBS.find(row => row.name === 'Arsenal')!;
+    const old: E.CareerState = {
+      ...nativeCareer(), phase: 'playing', age: 20, currentClub: club.name, currentClubCountry: club.country,
+      currentClubTier: club.tier, currentClubColor: club.color, currentLeague: club.league,
+    };
+    const raw = serializeSoccerCareerSave(old);
+    localStorage.setItem(KEY, raw);
+    function WithRecovery() {
+      const [target, setTarget] = useState<HTMLDivElement | null>(null);
+      return <SoccerTransferNoticeTarget.Provider value={setTarget}>
+        <SoccerCareer />
+        <BrokenSaveRestore pathname="/soccer-career" transferTarget={target} />
+      </SoccerTransferNoticeTarget.Provider>;
+    }
+    render(<HelmetProvider><MemoryRouter><Boundary><WithRecovery /></Boundary></MemoryRouter></HelmetProvider>);
+    const offer = await screen.findByRole('region', { name: 'Your kept aside save' });
+    const next = screen.getByRole('button', { name: 'Next Season' });
+    expect(offer.parentElement?.previousElementSibling).toBe(next.closest('[data-career-action-bar]'));
+    expect(offer.parentElement).toHaveAttribute('data-career-save-notice');
+    expect(offer).toHaveTextContent('You have a save kept aside');
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    const [backup] = backupsFor(KEY);
+    expect(localStorage.getItem(backup)).toBe(raw);
+
+    fireEvent.click(next);
+    await waitFor(() => expect((parseSoccerCareerSave(localStorage.getItem(KEY)!) as E.CareerState).seasons).toHaveLength(old.seasons.length + 1));
+    expect(screen.getByRole('button', { name: 'Put that save back' })).toBeVisible();
+    expect(localStorage.getItem(backup)).toBe(raw);
+  });
+
   it.each([false, true])('keeps the old career before the first versioned write (packed: %s)', async packed => {
     const old = { ...nativeCareer(), playerName: 'Older Career', weeklyWage: 17500, contractYearsLeft: 3, netWorth: 34123 };
     old.seasons = Array.from({ length: 10 }, (_, n) => ({ ...old.seasons[0], year: 2020 + n }));

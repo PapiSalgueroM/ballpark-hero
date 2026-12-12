@@ -1,7 +1,8 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { CalendarDays, ChevronLeft, ChevronRight, FastForward } from 'lucide-react';
-import { INTENSITY_INFO, careerFixtureCoverage } from '@/lib/clubManager';
+import { INTENSITY_INFO, careerFixtureCoverage, preseasonFriendlyLeagues, preseasonFriendlyResults } from '@/lib/clubManager';
 import type { CareerState, TrainingPlan, TrainingIntensity } from '@/lib/clubManager';
 import {
   seasonDays, monthGrid, fastForwardTargets, targetWeekForDate, dayEmoji, clubTag, shortDate, windowOpenLine,
@@ -84,15 +85,21 @@ interface CalendarScreenProps {
   /** Sim the save forward to a calendar index, through the hook's one loop. */
   onSimTo: (targetWeek: number) => void;
   onSetTraining: (plan: TrainingPlan) => void;
+  onFriendly?: (opponent: string) => ClubManagerSaveResult;
 }
 
-export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScreenProps) {
+export function CalendarScreen({ career, onSimTo, onSetTraining, onFriendly }: CalendarScreenProps) {
   const c = career;
   const fixtureCoverage = careerFixtureCoverage(c);
   const days = useMemo(() => seasonDays(c), [c]);
   const intensity: TrainingIntensity = c.training?.intensity ?? 'normal';
   const [view, setView] = useState<{ y: number; m: number }>({ y: days.today.y, m: days.today.m });
   const [selectedKey, setSelectedKey] = useState<number | null>(null);
+  const [friendlyOpponent, setFriendlyOpponent] = useState('');
+  const [friendlySaveError, setFriendlySaveError] = useState(false);
+  const friendlyResults = preseasonFriendlyResults(c);
+  const friendlyLeagues = useMemo(() => onFriendly ? preseasonFriendlyLeagues(c) : [], [c, onFriendly]);
+  const selectedFriendly = friendlyLeagues.some(league => league.clubs.includes(friendlyOpponent)) ? friendlyOpponent : '';
 
   const grid = useMemo(() => monthGrid(days, view.y, view.m, intensity), [days, view, intensity]);
   const ff = useMemo(() => fastForwardTargets(c, days), [c, days]);
@@ -406,6 +413,37 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
           <span>Season: {MONTH_NAMES[days.seasonStart.m - 1]} {days.seasonStart.y} to {MONTH_NAMES[days.seasonEnd.m - 1]} {days.seasonEnd.y}</span>
         </div>
       </div>
+
+      {(friendlyLeagues.length > 0 || friendlyResults.length > 0) && (
+        <details className="rounded-xl border border-border bg-card px-3">
+          <summary className="min-h-11 cursor-pointer py-3 text-xs font-bold">Preseason friendlies</summary>
+          <div className="space-y-2 pb-3">
+            {friendlyLeagues.length > 0 && <>
+              <p className="text-xs text-muted-foreground">Play up to three home exhibitions before your first competitive fixture. Friendly scores stay separate from the league and player stats.</p>
+              <label className="block text-xs">Friendly opponent
+                <select className="mt-1 block min-h-11 w-full rounded border border-border bg-background px-2" value={selectedFriendly}
+                  onChange={event => { setFriendlyOpponent(event.target.value); setFriendlySaveError(false); }}>
+                  <option value="">Choose a club from another league</option>
+                  {friendlyLeagues.map(league => <optgroup label={league.name} key={league.id}>
+                    {league.clubs.map(club => <option key={club} value={club}>{club}</option>)}
+                  </optgroup>)}
+                </select>
+              </label>
+              <button type="button" disabled={!selectedFriendly} className="min-h-11 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-40"
+                onClick={() => {
+                  void afterClubManagerSave((selectedFriendly && onFriendly?.(selectedFriendly)) || false, saved => {
+                    setFriendlySaveError(!saved);
+                    if (saved) setFriendlyOpponent('');
+                  });
+                }}>Invite and play friendly</button>
+              {friendlySaveError && <p role="alert" className="text-xs text-red-400">The friendly could not be saved. Try again from the latest save.</p>}
+            </>}
+            {friendlyResults.length > 0 && <ul aria-label="Friendly results" className="space-y-1 text-xs tabular-nums">
+              {friendlyResults.map(result => <li key={result.opponent}>{c.clubName} {result.homeGoals}-{result.awayGoals} {result.opponent}</li>)}
+            </ul>}
+          </div>
+        </details>
+      )}
 
       {/* Training policy: how the days between matches are spent. */}
       <div className="bg-card border border-border rounded-xl p-3">

@@ -7,6 +7,7 @@ import { NATION_CONFED, nationStrength, runManagerSummer, simInternationalMatch,
 export interface NationalFinals {
   year: number;
   played: ManagerSummerMatch[];
+  placement?: true;
 }
 
 export function nationalFinalsView(career: CareerState) {
@@ -21,9 +22,12 @@ export function nationalFinalsView(career: CareerState) {
   const qualifying = qualifiers?.table ?? automatic;
   const xi = selectedNationalXI(career, summer.year);
   const adjustment = nationLift(career) + (xi?.adjustment ?? 0);
-  const stored = job.finals?.year === summer.year && Array.isArray(job.finals.played) ? job.finals.played : [];
+  const saved = job.finals?.year === summer.year ? job.finals : undefined;
+  const stored = Array.isArray(saved?.played) ? saved.played : [];
+  // Keep the rules of a finals run that was already started.
+  const placement = stored.length === 0 || saved?.placement === true;
   const build = (played: ManagerSummerMatch[]) => runManagerSummer(job.nation, summer.year, nationLift(career),
-    job.mentality, xi?.adjustment, qualifying, { random: keyedRng(seed), played });
+    job.mentality, xi?.adjustment, qualifying, { random: keyedRng(seed), played }, placement);
   const replay = build(stored);
   if (!replay) return null;
   const played = stored.every((value, i) => value === replay.managerFixtures[i]) ? stored : [];
@@ -33,7 +37,7 @@ export function nationalFinalsView(career: CareerState) {
   if (!upcoming && !played.length) return null;
   const next = upcoming ? { id: `${summer.year}-${played.length}`, round: upcoming.round,
     home: upcoming.home, away: upcoming.away } : null;
-  return { year: summer.year, tournament: summer.name, played, next, seed, adjustment,
+  return { year: summer.year, tournament: summer.name, played, next, seed, adjustment, placement,
     result: next ? null : tournament.myResult, completed: next ? null : tournament };
 }
 
@@ -50,5 +54,6 @@ export function playNationalFinal(career: CareerState, fixtureId: string, mental
   const { a, b, pens, aWins } = simInternationalMatch(strength(home), strength(away), knockout, tempo, tempo, keyedRng(`${view.seed}|${fixtureId}`));
   const match: ManagerSummerMatch = { round, home, away, homeGoals: a, awayGoals: b, pens, mentality: tactics,
     ...(knockout ? { winner: aWins ? home : away } : {}) };
-  return { ...career, nationJob: { ...job, finals: { year: view.year, played: [...view.played, match] } } };
+  return { ...career, nationJob: { ...job, finals: { year: view.year, played: [...view.played, match],
+    ...(view.placement ? { placement: true } : {}) } } };
 }

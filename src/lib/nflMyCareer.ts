@@ -1,5 +1,6 @@
 import type { CareerDraftEntry, PreDraftState } from './careerPreDraft';
 import { keyedRng } from './keyedRng';
+import { settleUsCareerChampion } from './usCareerChampion';
 /**
  * NFL My Career engine (2026-08-05, the career-for-every-sport push).
  * A cradle to retirement player career: you are a fictional prospect (your name,
@@ -236,6 +237,7 @@ export interface SeasonLine {
   poPlayerGames?: number;
   awards: string[];
   teamResult: string; // 'Missed playoffs' | 'Lost Wild Card' | ... | 'Won the Super Bowl'
+  championTeam?: string;
   salary: number;
 }
 
@@ -671,6 +673,7 @@ export function simSeason(
     if (result === 'WON THE SUPER BOWL') { c.rings += 1; c.fanbase = Math.min(100, c.fanbase + 14); notes.push('💍 A RING.'); }
   }
   line.teamResult = result;
+  line.championTeam = settleUsCareerChampion('nfl', line, c, nflEraById(c.eraId).teams.map(team => team.abbr));
 
   // Round 103: a playoff run is one to four games, which is far too short a
   // sample for per-game averages to mean anything, so this is a total for

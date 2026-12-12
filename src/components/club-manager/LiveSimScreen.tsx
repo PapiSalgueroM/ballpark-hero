@@ -1,3 +1,4 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Pause, Play, FastForward, Users, ArrowLeft, ArrowLeftRight, Gauge, X } from 'lucide-react';
@@ -157,9 +158,9 @@ interface LiveSimScreenProps {
    *  page going hidden), so a reload resumes from there rather than from
    *  the last change. Never called on a tick. */
   onMark: (minute: number, plus?: number) => void;
-  onDismissal?: (minute: number, plus: number | undefined, action: 'apply' | 'keep') => boolean;
-  onFitnessBench?: (minute: number, action: 'apply' | 'keep') => boolean;
-  onLateEqualizer?: (minute: number, choice: LateEqualizerChoice) => boolean;
+  onDismissal?: (minute: number, plus: number | undefined, action: 'apply' | 'keep') => ClubManagerSaveResult;
+  onFitnessBench?: (minute: number, action: 'apply' | 'keep') => ClubManagerSaveResult;
+  onLateEqualizer?: (minute: number, choice: LateEqualizerChoice) => ClubManagerSaveResult;
 }
 
 const SPEEDS = [0.5, 1, 2, 4] as const;
@@ -801,7 +802,7 @@ export function LiveSimScreen({
     if (dismissalAttempt.current === key) return;
     dismissalAttempt.current = key;
     if (dismissalPlan.decision === 'ask') onMark(dismissalRed.minute, dismissalPlus);
-    else if (!onDismissal(dismissalRed.minute, dismissalPlus, 'apply')) setDismissalError(true);
+    else void afterClubManagerSave(onDismissal(dismissalRed.minute, dismissalPlus, 'apply'), saved => { if (!saved) setDismissalError(true); });
   }, [dismissalReady, dismissalRed, dismissalPlan, dismissalPlus, onDismissal, collapsed, onMark]);
   useEffect(() => {
     if (!fitnessReady || !fitnessTrigger || !fitnessPlan || !onFitnessBench || collapsed) return;
@@ -809,7 +810,7 @@ export function LiveSimScreen({
     if (fitnessAttempt.current === at) return;
     fitnessAttempt.current = at;
     if (fitnessPlan.decision === 'ask') onMark(at);
-    else if (!onFitnessBench(at, 'apply')) setFitnessError(true);
+    else void afterClubManagerSave(onFitnessBench(at, 'apply'), saved => { if (!saved) setFitnessError(true); });
   }, [fitnessReady, fitnessTrigger, fitnessPlan, onFitnessBench, collapsed, onMark]);
   useEffect(() => {
     if (!equalizerReady || !equalizer || !equalizerPlan || !onLateEqualizer || collapsed) return;
@@ -817,7 +818,7 @@ export function LiveSimScreen({
     if (equalizerAttempt.current === at) return;
     equalizerAttempt.current = at;
     if (equalizerPlan.decision === 'ask') onMark(at);
-    else if (!onLateEqualizer(at, equalizerPlan.fallback)) setEqualizerError(true);
+    else void afterClubManagerSave(onLateEqualizer(at, equalizerPlan.fallback), saved => { if (!saved) setEqualizerError(true); });
   }, [equalizerReady, equalizer, equalizerPlan, onLateEqualizer, collapsed, onMark]);
   /* Round 670 review: no change while the engine is answering at 90. */
   /* Round 1302: nor during a stoppage, nor once the clock is at the whistle (it can stand there for a moment now,
@@ -1731,15 +1732,15 @@ export function LiveSimScreen({
 
   const chooseDismissal = (action: 'apply' | 'keep') => {
     if (!dismissalRed || !onDismissal) return;
-    setDismissalError(!onDismissal(dismissalRed.minute, dismissalPlus, action));
+    void afterClubManagerSave(onDismissal(dismissalRed.minute, dismissalPlus, action), saved => setDismissalError(!saved));
   };
   const chooseFitnessBench = (action: 'apply' | 'keep') => {
     if (!fitnessTrigger || !onFitnessBench) return;
-    setFitnessError(!onFitnessBench(fitnessTrigger.minute, action));
+    void afterClubManagerSave(onFitnessBench(fitnessTrigger.minute, action), saved => setFitnessError(!saved));
   };
   const chooseEqualizer = (choice: LateEqualizerChoice) => {
     if (!equalizer || !onLateEqualizer) return;
-    setEqualizerError(!onLateEqualizer(equalizer.minute, choice));
+    void afterClubManagerSave(onLateEqualizer(equalizer.minute, choice), saved => setEqualizerError(!saved));
   };
 
   /* ---- the interval: the real dressing room, embedded ---- */

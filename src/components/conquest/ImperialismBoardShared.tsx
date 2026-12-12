@@ -24,7 +24,7 @@ import {
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import {
-  dailyConquestRng, saveDailyRun, loadDailyResult, loadDailyStreak, saveDailyResult, dailyShareText,
+  dailyConquestRng, saveDailyRun, loadDailyRun, loadDailyResult, loadDailyStreak, saveDailyResult, dailyShareText,
   type ConquestDailyResult,
 } from '@/lib/conquestDaily';
 import { getTodayET } from '@/lib/dateUtils';
@@ -289,6 +289,17 @@ export default function ImperialismBoardShared({ sport, map, game, helpOpen = fa
   }, [game.gameId]);
 
   const start = (teamId: string) => {
+    if (mode === 'daily') {
+      const saved = loadDailyRun(sport.key, todayStr);
+      if (saved?.done) {
+        setDailyDone(saved.result);
+        return;
+      }
+      if (saved?.picks.length) {
+        setSession(restoreDailyRun(sport, todayStr));
+        return;
+      }
+    }
     const rng = mode === 'daily' ? dailyConquestRng(sport.key, todayStr) : Math.random;
     dailySaved.current = false;
     /* The club goes down before the first ball is kicked: it is half of what
@@ -449,6 +460,13 @@ export default function ImperialismBoardShared({ sport, map, game, helpOpen = fa
         )}
         {' · Calls '}<b className="text-gold">{run.hits}</b>/{run.picks.length}
       </p>
+      {phase === 'preview' && picksMade === 0 && (
+        <div className="flex justify-center">
+          <button type="button" onClick={reset} className="min-h-11 rounded-lg px-3 text-xs font-semibold text-primary hover:bg-secondary">
+            Change {teamNoun}
+          </button>
+        </div>
+      )}
 
       {/* Round 529: the map is the stage. Edge to edge on a phone, 760px on
           desktop, the wheel over it while the featured game is drawn. */}

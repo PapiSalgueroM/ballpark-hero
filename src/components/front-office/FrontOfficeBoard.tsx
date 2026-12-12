@@ -1563,7 +1563,8 @@ export default function FrontOfficeBoard() {
         <div className="rounded-2xl border border-border bg-card p-4 text-center">
           <p className="font-display text-lg font-bold text-foreground">Take over a front office</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Real 2026 roster snapshot, with original simulation ratings using
+            Start with NFL rosters from Week 4 of 2026. The clubs change as your
+            franchise plays. Original simulation ratings use
             2023 to 2025 performance, playing time and draft priors. Limited
             evidence is marked. The whole club too: men on the 53 and the practice squad
             (kickers, punters and long snappers sit this one out). Manage the cap, sign free

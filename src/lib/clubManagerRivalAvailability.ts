@@ -4,6 +4,9 @@ import { keyedRng } from '@/lib/keyedRng';
 
 const CLUBS = 20;
 const ROUNDS = 38;
+const CHAMPIONSHIP_LEAGUE_ROUNDS = 46;
+const CHAMPIONSHIP_PLAYOFF_ROUNDS = 4;
+export const CHAMPIONSHIP_AVAILABILITY_2026 = 'championship-2026-27-v1';
 const MIN_STARTERS = 7;
 const STARTERS = 11;
 const PLAYERS_PER_SIDE = 16;
@@ -19,6 +22,7 @@ type RivalClubAvailability = readonly [club: string, round: number, date: string
 export interface RivalAvailability {
   readonly version: 1;
   readonly season: number;
+  readonly edition?: typeof CHAMPIONSHIP_AVAILABILITY_2026;
   readonly clubs: readonly RivalClubAvailability[];
   readonly players: readonly RivalPlayerAvailability[];
 }
@@ -48,6 +52,7 @@ export interface RivalFixtureSide {
 
 export interface RivalFixture extends RivalRound {
   key: string;
+  duration?: 120;
   sides: readonly RivalFixtureSide[];
 }
 
@@ -76,7 +81,10 @@ function indexedPlayers(state: RivalAvailability): ReadonlyMap<string, RivalPlay
 }
 
 const validIdentity = (key: unknown): key is string => typeof key === 'string' && key.length > 0 && key.length <= 512;
-const validRound = (round: number) => Number.isInteger(round) && round >= 0 && round < ROUNDS;
+const clubLimit = (state: RivalAvailability) => state.edition === CHAMPIONSHIP_AVAILABILITY_2026 ? 24 : CLUBS;
+const playerLimit = (state: RivalAvailability) => state.edition === CHAMPIONSHIP_AVAILABILITY_2026 ? 768 : MAX_PLAYERS;
+const validRound = (round: number, state: RivalAvailability) => Number.isInteger(round) && round >= 0
+  && round < (state.edition === CHAMPIONSHIP_AVAILABILITY_2026 ? CHAMPIONSHIP_LEAGUE_ROUNDS + CHAMPIONSHIP_PLAYOFF_ROUNDS : ROUNDS);
 const stableOrder = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 
 function calendarDate(value: unknown): CalDate | null {
@@ -103,9 +111,10 @@ export function readRivalAvailability(raw: unknown): RivalAvailability | null {
   if (!raw || typeof raw !== 'object') return null;
   const value = raw as RivalAvailability;
   if (value.version !== 1 || !Number.isSafeInteger(value.season) || value.season < 1
-    || !Array.isArray(value.clubs) || value.clubs.length > CLUBS || !Array.isArray(value.players) || value.players.length > MAX_PLAYERS) return null;
+    || (value.edition !== undefined && (value.edition !== CHAMPIONSHIP_AVAILABILITY_2026 || value.season !== 2026))
+    || !Array.isArray(value.clubs) || value.clubs.length > clubLimit(value) || !Array.isArray(value.players) || value.players.length > playerLimit(value)) return null;
   if (!value.clubs.every(row => Array.isArray(row) && row.length === 4 && validIdentity(row[0])
-    && validRound(row[1]) && !!calendarDate(row[2]) && validStarters(row[3])) || new Set(value.clubs.map(row => row[0])).size !== value.clubs.length) return null;
+    && validRound(row[1], value) && !!calendarDate(row[2]) && validStarters(row[3])) || new Set(value.clubs.map(row => row[0])).size !== value.clubs.length) return null;
   if (!value.players.every(validPlayerRow) || new Set(value.players.map(row => row[0])).size !== value.players.length) return null;
   return value;
 }
@@ -144,7 +153,7 @@ export function rivalSelectionPreferences<T extends RivalCandidate>(state: Rival
   candidates: readonly T[],
 ): { player: T; preference: number; recentLoad: number }[] {
   const day = isoDate(context.date);
-  if (context.season !== state.season || !validRound(context.round) || !calendarDate(day)) return [];
+  if (context.season !== state.season || !validRound(context.round, state) || !calendarDate(day)) return [];
   const played = indexedPlayers(state);
   const previous = state.clubs.find(row => row[0] === context.club && row[1] < context.round && row[2] <= day);
   const starters = new Set(previous?.[3]);
@@ -170,8 +179,11 @@ export function rivalSelectionPreferences<T extends RivalCandidate>(state: Rival
 export function settleRivalFixture(state: RivalAvailability, fixture: RivalFixture): RivalFixtureSettlement {
   const rejected = { state, settled: false, injuries: [] };
   const day = isoDate(fixture.date);
-  if (fixture.season !== state.season || !validRound(fixture.round) || !calendarDate(day) || !validIdentity(fixture.key)
+  if (fixture.season !== state.season || !validRound(fixture.round, state) || !calendarDate(day) || !validIdentity(fixture.key)
     || fixture.sides.length < 1 || fixture.sides.length > 2) return rejected;
+  const duration = fixture.duration ?? MATCH_MINUTES;
+  if (duration !== MATCH_MINUTES && (duration !== 120 || state.edition !== CHAMPIONSHIP_AVAILABILITY_2026
+    || fixture.round < CHAMPIONSHIP_LEAGUE_ROUNDS)) return rejected;
 
   const savedPlayers = indexedPlayers(state);
   const clubs = new Map(state.clubs.map(row => [row[0], row]));
@@ -189,12 +201,12 @@ export function settleRivalFixture(state: RivalAvailability, fixture: RivalFixtu
     const starts = new Set(side.startedKeys);
     let minutesPlayed = 0;
     for (const p of side.players) {
-      if (!validIdentity(p.key) || seenPlayers.has(p.key) || !Number.isInteger(p.minutes) || p.minutes < 0 || p.minutes > MATCH_MINUTES
+      if (!validIdentity(p.key) || seenPlayers.has(p.key) || !Number.isInteger(p.minutes) || p.minutes < 0 || p.minutes > duration
         || (p.minutes === 0 && starts.has(p.key)) || injuryOn(savedPlayers.get(p.key), day)) return rejected;
       seenPlayers.add(p.key);
       minutesPlayed += p.minutes;
     }
-    if (minutesPlayed > STARTERS * MATCH_MINUTES) return rejected;
+    if (minutesPlayed > STARTERS * duration) return rejected;
   }
 
   const players = new Map(savedPlayers);
@@ -222,9 +234,10 @@ export function settleRivalFixture(state: RivalAvailability, fixture: RivalFixtu
     }
   }
 
-  if (clubs.size > CLUBS || players.size > MAX_PLAYERS) return rejected;
+  if (clubs.size > clubLimit(state) || players.size > playerLimit(state)) return rejected;
   const next: RivalAvailability = {
     version: 1, season: state.season,
+    ...(state.edition ? { edition: state.edition } : {}),
     clubs: [...clubs.values()].sort((a, b) => stableOrder(a[0], b[0])),
     players: [...players.values()].sort((a, b) => stableOrder(a[0], b[0])),
   };

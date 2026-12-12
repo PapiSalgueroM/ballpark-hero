@@ -24,8 +24,7 @@
    play on a little pitch (MiniPitch, its own chunk) and the table slides. */
 import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { CareerState, ClubData, SeasonRecord } from '@/lib/soccerCareerEngine';
-import { readCareerPlayedLeague } from '@/lib/soccerCareerEngine';
-import { playedLeagueView } from '@/lib/soccerCareerPlayedLeague';
+import { readCareerPlayedLeagueView } from '@/lib/soccerCareerEngine';
 import { PlayedLeagueSeason, PlayedLeagueUnavailable } from './PlayedLeagueSeason';
 import { keepTabInside } from './SoccerCareerOverlays';
 import { applyDecisions, deriveSeason, planMoments, tableAt } from '@/lib/season/core';
@@ -334,8 +333,7 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
   const key = SOCCER.seasonKey(row, ctx);
   const leagueAvailable = seasonReplays(ctx.mode, ctx.finish?.finish, career.phone?.world?.year, row.year) || !!readLeagueWorldSeason(row);
   const played = useMemo(() => {
-    const ledger = row.playedLeague && readCareerPlayedLeague(row);
-    return ledger ? playedLeagueView(ledger) : null;
+    return row.playedLeague ? readCareerPlayedLeagueView(row) : null;
   }, [row]);
   const promotion = useMemo(() => readChampionshipPromotion(row), [row]);
   const plan = useMemo(() => (row.playedLeague === undefined && key && leagueAvailable ? deriveSeason(SOCCER, row, ctx) : null), [key, leagueAvailable, row, ctx]);

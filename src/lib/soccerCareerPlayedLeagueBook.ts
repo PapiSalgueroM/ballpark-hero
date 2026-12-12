@@ -1,3 +1,4 @@
+import type { CHAMPIONSHIP_SENIOR_SQUAD_SNAPSHOT } from '@/data/clubManagerChampionshipSquads2026';
 import type { Position } from '@/types/game';
 import { daysBetween, isoDate, parseIsoDate } from './calDate';
 import { ASSIST_SHARE } from './clubManagerGoalWeight';
@@ -7,12 +8,15 @@ import {
   type RivalAvailability, type RivalCandidate, type RivalPlayerAvailability, type RivalSelectionContext,
 } from './clubManagerRivalAvailability';
 import { keyedRng } from './keyedRng';
+import type { PlayedChampionshipBookFixture } from './soccerCareerChampionshipBook';
 import type { PlayedLeagueAppearance, PlayedLeagueGoalEvent } from './soccerCareerPlayedLeague';
 
 export const PLAYED_PREMIER_BOOK_V1 = 'premier-league-match-book-v1';
+export const PLAYED_CHAMPIONSHIP_BOOK_V1 = 'championship-match-book-v1';
 export const PLAYED_PREMIER_DEPTH_V1 = 'premier-league-squad-depth-v1';
 export const PLAYED_PREMIER_DEPTH_V2 = 'premier-league-squad-depth-v2';
 export type PlayedPremierDepth = typeof PLAYED_PREMIER_DEPTH_V1 | typeof PLAYED_PREMIER_DEPTH_V2;
+type PlayedBookDepth = PlayedPremierDepth | typeof PLAYED_CHAMPIONSHIP_BOOK_V1;
 
 export function isPlayedPremierDepth(value: unknown): value is PlayedPremierDepth {
   return value === PLAYED_PREMIER_DEPTH_V1 || value === PLAYED_PREMIER_DEPTH_V2;
@@ -32,17 +36,19 @@ type BookPlayerRow = readonly [
 ];
 
 export interface PlayedBookRoster {
+  club?: string;
   players: readonly BookPlayerRow[];
   before?: { date: string; players: readonly BookPlayerRow[] };
 }
 
 export interface PlayedBookManifest {
-  version: typeof PLAYED_PREMIER_BOOK_V1;
+  version: typeof PLAYED_PREMIER_BOOK_V1 | typeof PLAYED_CHAMPIONSHIP_BOOK_V1;
   schedule: PlayedLeagueBookView['schedule'];
   avatar: BookPlayerRow;
   rosters: readonly PlayedBookRoster[];
   carry?: readonly RivalPlayerAvailability[];
   depth?: PlayedPremierDepth;
+  rosterSnapshot?: typeof CHAMPIONSHIP_SENIOR_SQUAD_SNAPSHOT;
 }
 
 const positions: readonly Position[] = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'CF', 'ST'];
@@ -77,10 +83,14 @@ export function validBookManifest(raw: unknown, clubs: number, year: number): ra
   if (!raw || typeof raw !== 'object') return false;
   const book = raw as PlayedBookManifest;
   const depth = isPlayedPremierDepth(book.depth);
-  if (book.version !== PLAYED_PREMIER_BOOK_V1 || (book.depth !== undefined && !depth) || !validPlayerRow(book.avatar, true)
-    || !Array.isArray(book.rosters) || book.rosters.length !== clubs) return false;
+  const championship = book.version === PLAYED_CHAMPIONSHIP_BOOK_V1;
+  if (championship ? clubs !== 24 || year !== 2026 || book.depth !== undefined || book.schedule !== 'championship-2026-27-v1'
+    : book.version !== PLAYED_PREMIER_BOOK_V1 || (book.depth !== undefined && !depth)) return false;
+  if (book.rosterSnapshot !== undefined && (!championship || book.rosterSnapshot !== 'eng-championship-2026-09-08-senior-v1')) return false;
+  if (!validPlayerRow(book.avatar, true) || !Array.isArray(book.rosters) || book.rosters.length !== clubs) return false;
   if (!Array.from(book.rosters).every(roster => {
-    if (!roster || !validRosterRows(roster.players, depth)) return false;
+    if (!roster || (championship && (typeof roster.club !== 'string' || !roster.club.trim()))
+      || !validRosterRows(roster.players, depth)) return false;
     if (roster.before === undefined) return true;
     if (!roster.before || typeof roster.before.date !== 'string' || !validRosterRows(roster.before.players, depth)) return false;
     try { return isoDate(parseIsoDate(roster.before.date)) === roster.before.date; } catch { return false; }
@@ -378,12 +388,12 @@ function playedMinutes(match: RivalSelectionContext, starters: readonly PlayedBo
 }
 
 export function playedBookSide(availability: RivalAvailability, match: RivalSelectionContext,
-  roster: readonly PlayedBookPlayer[], avatar?: PlayedBookAvatar, depth?: PlayedPremierDepth,
+  roster: readonly PlayedBookPlayer[], avatar?: PlayedBookAvatar, depth?: PlayedBookDepth,
   usage?: ReadonlyMap<string, PlayedBookUse>,
 ): PlayedBookSide | null {
   const ranked = readyPlayers(availability, match, roster);
   const ready = ranked.map(row => row.player.player);
-  const verifiedField = depth === PLAYED_PREMIER_DEPTH_V2;
+  const verifiedField = depth === PLAYED_PREMIER_DEPTH_V2 || depth === PLAYED_CHAMPIONSHIP_BOOK_V1;
   const avatarStarts = avatar?.appearance?.onAt === 1;
   const starters = startersOf(ready, avatarStarts ? avatar?.player : undefined);
   if (starters.length < 7) return null;
@@ -447,11 +457,14 @@ export interface PlayedBookLeaders {
 }
 
 export interface PlayedLeagueBookView {
-  schedule: 'published-2026-27-pairs-v1' | 'premier-simulated-rounds-v1';
-  depth?: PlayedPremierDepth;
+  schedule: 'published-2026-27-pairs-v1' | 'premier-simulated-rounds-v1' | 'championship-2026-27-v1';
+  depth?: PlayedBookDepth;
   avatarPosition?: Position;
   fixture: (id: string) => PlayedBookFixtureView | null;
   leaders: () => PlayedBookLeaders;
+  withPlayoffs?: (matches: readonly PlayedChampionshipBookFixture[]) => PlayedLeagueBookView;
+  playoffLeaders?: () => PlayedBookLeaders;
+  carryInjuries?: () => readonly RivalPlayerAvailability[];
 }
 
 const normalGoalRules = { pen: 0.08, fk: 0.04, ownGoalOneIn: 32, assist: ASSIST_SHARE, taker: true };

@@ -53,7 +53,9 @@ vi.mock('@/integrations/supabase/client', () => {
   };
 });
 vi.mock('@/components/game/GameShell', () => ({
-  GameShell: ({ children, headerExtra }: { children: ReactNode; headerExtra: ReactNode }) => <>{headerExtra}{children}</>,
+  GameShell: ({ children, headerExtra, reportGameContext }: {
+    children: ReactNode; headerExtra: ReactNode; reportGameContext?: { categoryId?: string };
+  }) => <div data-testid="rarity-shell" data-report-category={reportGameContext?.categoryId}>{headerExtra}{children}</div>,
 }));
 vi.mock('@/components/game/HowToPlayPopover', () => ({
   HowToPlayPopover: ({ children, title }: { children: ReactNode; title: string }) => <section aria-label={title}>{children}</section>,
@@ -85,6 +87,8 @@ describe('Rarity Round pool coverage', () => {
     expect(screen.getByText('Name a Dutch footballer')).toBeVisible();
     expect(screen.getByText('Current or former, any club. Choose a player with a recorded market value.')).toBeVisible();
     expect(screen.getByText(/The Ballon d'Or round uses the winners list/)).toBeVisible();
+    expect(screen.getByText(/highest recorded market value in US dollars/)).toBeVisible();
+    expect(screen.getByTestId('rarity-shell')).toHaveAttribute('data-report-category', 'nationality-netherlands');
     type(input, 'Johan Cryuff');
     await waitFor(() => expect(daily.searches).toContain('%johan cryuff%'));
     expect(await screen.findByText('No matches in this market-value archive. Try a different name.')).toBeVisible();

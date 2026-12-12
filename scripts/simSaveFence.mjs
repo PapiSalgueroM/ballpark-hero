@@ -49,6 +49,10 @@
  *   SAVE_FENCE_CONTROL=rawsoccer  a raw slot-key setItem planted in an in memory
  *                                 copy of SoccerCareer.tsx: source red.
  *   SAVE_FENCE_CONTROL=rawguard  the active-byte check is removed from saveCareer: source red.
+ *   SAVE_FENCE_CONTROL=deleteraw  deleteUnusableSave stops checking the captured bytes: source red.
+ *   SAVE_FENCE_CONTROL=deletecapture  deleteUnusableSave no longer rejects a moved capture: source red.
+ *   SAVE_FENCE_CONTROL=keeperraw  the staged restore stops checking the active bytes: source red.
+ *   SAVE_FENCE_CONTROL=cmcheckpointraw  the checkpoint decision stops checking the active slot: source red.
  *   SAVE_FENCE_CONTROL=importloose  a portable import no longer requires a generation: source red.
  *   SAVE_FENCE_CONTROL=checkpointloose  restoring a checkpoint no longer requires a generation: source red.
  *   SAVE_FENCE_CONTROL=unkeyed   the slot component loses its React key: source red.
@@ -93,7 +97,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SAVE_KEY = 'dukb-club-manager-save';
 const FENCE_KEY = 'dukb-fence:dukb-club-manager-save';
 const CONTROL = process.env.SAVE_FENCE_CONTROL || '';
-const CONTROLS = { nofence: 'tabs', rawwrite: 'source', rawsoccer: 'source', rawguard: 'source', importloose: 'source', checkpointloose: 'source', unkeyed: 'source', adoptlate: 'source', loaddraw: 'fleet', repairall: 'fleet', squadline: 'fleet', budgetneg: 'fleet' };
+const CONTROLS = {
+  nofence: 'tabs',
+  rawwrite: 'source', rawsoccer: 'source', rawguard: 'source', deleteraw: 'source', deletecapture: 'source',
+  keeperraw: 'source', cmcheckpointraw: 'source', importloose: 'source', checkpointloose: 'source', unkeyed: 'source', adoptlate: 'source',
+  loaddraw: 'fleet', repairall: 'fleet', squadline: 'fleet', budgetneg: 'fleet',
+};
 if (CONTROL && !(CONTROL in CONTROLS)) { console.error(`SAVE_FENCE_CONTROL=${CONTROL} is not a control here (${Object.keys(CONTROLS).join(', ')})`); process.exit(1); }
 if (CONTROLS[CONTROL] === 'fleet' && !process.env.FENCE_BASE) { console.error(`control cannot run: SAVE_FENCE_CONTROL=${CONTROL} is judged against the base commit, set FENCE_BASE`); process.exit(1); }
 const WANT = (process.env.SAVE_FENCE_SECTIONS || (CONTROL ? CONTROLS[CONTROL] : 'tabs,source,fleet')).split(',').map(s => s.trim()).filter(Boolean);
@@ -318,7 +327,6 @@ async function sectionTabs(load) {
 const ALLOWED = [
   { file: 'src/lib/brokenSaveRecovery.ts', fn: 'moveAside', reason: 'the error boundary\'s fresh start and the damaged tile\'s Clear: the bytes are copied aside first, and the page then reloads or writes through the fence (clearCareer) at once' },
   { file: 'src/lib/brokenSaveRecovery.ts', fn: 'restoreBackup', reason: 'a put back swaps before any game is in the page\'s memory (its own header); the next boot of that page writes through the fence and stales every other tab' },
-  { file: 'src/lib/saveKeeper.ts', fn: 'applyPending', reason: 'the keeper applies a staged put back in main.tsx before React mounts; the page\'s own boot write right after moves the generation' },
 ];
 const RAW_ANCHOR = 'export function deleteSlot(slot: number): void {\n';
 const RAW_PLANT = "  try { localStorage.setItem(SAVE_KEY, '{}'); } catch { /* planted */ }\n";
@@ -329,12 +337,24 @@ const SOCCER_KEYS = new Set(['soccerCareerSave', 'soccerCareerSave-slot-2', 'soc
 const SOCCER_ALLOWED = [
   { file: 'src/lib/brokenSaveRecovery.ts', fn: 'moveAside', reason: 'the error boundary\'s fresh start and the damaged tile\'s Clear: the bytes are copied aside first, then the page reloads or opens on the creation screen with no career in memory, and its next Begin Career writes through the fence (saveCareer) and stales every other tab' },
   { file: 'src/lib/brokenSaveRecovery.ts', fn: 'restoreBackup', reason: 'a put back swaps before any career is in the page\'s memory; the next mount adopts, reads, and its mount write goes through the fence and stales every other tab' },
-  { file: 'src/lib/saveKeeper.ts', fn: 'applyPending', reason: 'the keeper applies a staged put back before React mounts with a strict fresh claim and a check of the current bytes' },
 ];
 const SOCCER_RAW_FILE = 'src/pages/SoccerCareer.tsx';
 const SOCCER_RAW_ANCHOR = '  const handleBeginCareer = (draft: SoccerCareerDraft) => {\n';
 const SOCCER_RAW_PLANT = "    try { localStorage.setItem(saveKey, '{}'); } catch { /* planted */ }\n";
 const SOCCER_RAW_GUARD = '        if (localStorage.getItem(saveKey) !== expectedRaw.current) { sourceChanged = true; return false; }\n        localStorage.setItem(saveKey, raw);\n';
+const SOCCER_DELETE_WRITE = '          localStorage.removeItem(saveKey);\n';
+const SOCCER_DELETE_RAW = '          if (localStorage.getItem(saveKey) !== raw) { sourceChanged = true; return false; }\n' + SOCCER_DELETE_WRITE;
+const SOCCER_DELETE_CAPTURE = '      if (expectedRaw.current !== raw) return;\n';
+const KEEPER_FILE = 'src/lib/saveKeeper.ts';
+const KEEPER_RAW = '        moved = storage.getItem(entry.saveKey) !== cur;\n';
+const CM_CHECKPOINT_FILE = 'src/lib/clubManagerCheckpoint.ts';
+const CM_CHECKPOINT_RAW = ' || !stillCurrent(storage, target, target.raw, generation);\n';
+const GUARDED_WRITE_CONTROLS = {
+  deleteraw: [SOCCER_RAW_FILE, SOCCER_DELETE_RAW, SOCCER_DELETE_WRITE, /active-byte check .*SoccerCareer\.tsx:\d+ SoccerCareer removeItem\(saveKey\)/],
+  deletecapture: [SOCCER_RAW_FILE, SOCCER_DELETE_CAPTURE, '', /active-byte check .*SoccerCareer\.tsx:\d+ SoccerCareer removeItem\(saveKey\)/],
+  keeperraw: [KEEPER_FILE, KEEPER_RAW, '        moved = false;\n', /outside the fence .*saveKeeper\.ts:\d+ applyStaged setItem\(entry\.saveKey\)/],
+  cmcheckpointraw: [CM_CHECKPOINT_FILE, CM_CHECKPOINT_RAW, ';\n', /outside the fence .*clubManagerCheckpoint\.ts:\d+ restoreClubManagerCheckpoint setItem\(SAVE_KEY\)/],
+};
 const SOCCER_IMPORT_FILE = 'src/lib/soccerCareerPortable.ts';
 const SOCCER_IMPORT_GUARD = '      return storage.getItem(saveKey) === raw;\n    }, true);';
 const SOCCER_REPLACEMENT_FILE = 'src/lib/soccerCareerSaveReplacement.ts';
@@ -401,19 +421,79 @@ function checkSoccerEntry(text) {
   }
 }
 
-function checksSoccerRawBeforeWrite(node, key, sf) {
-  const write = node.parent;
-  const block = write.parent;
-  if (!ts.isExpressionStatement(write) || !ts.isBlock(block)) return false;
-  return block.statements.slice(0, block.statements.indexOf(write)).some(statement => {
-    if (!ts.isIfStatement(statement) || !ts.isBlock(statement.thenStatement)) return false;
-    const test = statement.expression;
-    if (!ts.isBinaryExpression(test) || test.operatorToken.kind !== ts.SyntaxKind.ExclamationEqualsEqualsToken
-      || test.right.getText(sf) !== 'expectedRaw.current') return false;
-    const read = test.left;
-    return ts.isCallExpression(read) && read.expression.getText(sf) === 'localStorage.getItem' && read.arguments[0]?.getText(sf) === key
-      && statement.thenStatement.statements.some(n => ts.isReturnStatement(n) && n.expression?.kind === ts.SyntaxKind.FalseKeyword);
-  });
+function before(node, boundary) {
+  const beforeNode = [];
+  for (let child = node; child && child !== boundary; child = child.parent) {
+    const parent = child.parent;
+    if (!parent || !ts.isBlock(parent)) continue;
+    const index = parent.statements.indexOf(child);
+    if (index >= 0) beforeNode.unshift(...parent.statements.slice(0, index));
+  }
+  return beforeNode;
+}
+function callIs(node, name, args, sf) {
+  return !!node && ts.isCallExpression(node) && node.expression.getText(sf) === name
+    && node.arguments.length === args.length && args.every((arg, i) => node.arguments[i].getText(sf) === arg);
+}
+function differs(node, left, right, sf) {
+  return ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken
+    && left(node.left) && node.right.getText(sf) === right;
+}
+function earlyReturn(statement, test, value) {
+  if (!ts.isIfStatement(statement) || statement.elseStatement || !test(statement.expression)) return false;
+  const then = statement.thenStatement;
+  const result = ts.isBlock(then) ? then.statements.at(-1) : then;
+  return !!result && ts.isReturnStatement(result) && result.expression?.kind === value;
+}
+function constBefore(node, boundary, name, initializer) {
+  return before(node, boundary).some(statement => ts.isVariableStatement(statement)
+    && !!(statement.declarationList.flags & ts.NodeFlags.Const)
+    && statement.declarationList.declarations.some(d => ts.isIdentifier(d.name) && d.name.text === name && initializer(d.initializer)));
+}
+function enclosingFunction(node) {
+  for (let parent = node.parent; parent; parent = parent.parent) if (ts.isFunctionLike(parent)) return parent;
+  return undefined;
+}
+function checksSoccerRawBeforeWrite(node, key, callback, sf) {
+  const checks = before(node, callback);
+  const rawCheck = value => checks.some(s => earlyReturn(s,
+    e => differs(e, l => callIs(l, 'localStorage.getItem', [key], sf), value, sf), ts.SyntaxKind.FalseKeyword));
+  if (!ts.isFunctionExpression(callback) || callback.name?.text !== 'deleteUnusableSave') return rawCheck('expectedRaw.current');
+  if (!rawCheck('raw')) return false;
+
+  for (let outer = callback.parent; outer; outer = outer.parent) {
+    if (!ts.isArrowFunction(outer) || !ts.isCallExpression(outer.parent)
+      || outer.parent.expression.getText(sf) !== 'writeCurrentSlot' || outer.parent.arguments[0] !== outer) continue;
+    const handler = outer.parent.parent;
+    if (!ts.isExpressionStatement(handler) || !ts.isBlock(handler.parent) || !ts.isArrowFunction(handler.parent.parent)) return false;
+    return constBefore(outer.parent, handler.parent.parent, 'raw', n => n?.getText(sf) === 'expectedRaw.current')
+      && before(callback, outer).some(s => earlyReturn(s,
+        e => differs(e, l => l.getText(sf) === 'expectedRaw.current', 'raw', sf), undefined));
+  }
+  return false;
+}
+function lockedCareerBranch(node, sf, arm) {
+  for (let child = node; child.parent; child = child.parent) {
+    const parent = child.parent;
+    if (ts.isIfStatement(parent) && parent[arm] === child && differs(parent.expression,
+      l => callIs(l, 'careerSaveLockName', ['entry.path', 'entry.saveKey'], sf), 'null', sf)) return parent;
+  }
+  return null;
+}
+function guardedMovedAssignment(node, callback, sf, condition) {
+  const prior = before(node, callback);
+  const guard = prior.findLastIndex(s => earlyReturn(s, e => e.getText(sf) === 'moved', ts.SyntaxKind.FalseKeyword));
+  const assignment = prior[guard - 1];
+  if (!assignment || !ts.isExpressionStatement(assignment)) return false;
+  const expression = assignment.expression;
+  return ts.isBinaryExpression(expression) && expression.left.getText(sf) === 'moved'
+    && expression.operatorToken.kind === ts.SyntaxKind.EqualsToken && condition(expression.right);
+}
+function checksClubCheckpointBeforeWrite(node, callback, sf) {
+  const negates = (n, name, args) => ts.isPrefixUnaryExpression(n) && n.operator === ts.SyntaxKind.ExclamationToken
+    && callIs(n.operand, name, args, sf);
+  return guardedMovedAssignment(node, callback, sf, e => ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.BarBarToken
+    && negates(e.left, 'checkpointIsCurrent', []) && negates(e.right, 'stillCurrent', ['storage', 'target', 'target.raw', 'generation']));
 }
 function walkSrc(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -427,6 +507,7 @@ function sectionSource() {
   console.log('source: every call in src that writes the Club Manager save or the Soccer Career save is fenced or allowed');
   const seenAllowed = new Set();
   const seenSoccerAllowed = new Set();
+  let otherKeeperWrites = 0;
   let fenced = 0, generic = 0, scanned = 0;
   let scFenced = 0, scGeneric = 0;
   for (const file of walkSrc(path.join(ROOT, 'src'))) {
@@ -447,6 +528,13 @@ function sectionSource() {
     if (CONTROL === 'rawguard' && rel === SOCCER_RAW_FILE) {
       once(text, SOCCER_RAW_GUARD, rel);
       text = text.replace(SOCCER_RAW_GUARD, SOCCER_RAW_GUARD.slice(SOCCER_RAW_GUARD.indexOf('\n') + 1));
+      fired += 1;
+    }
+    const removeGuard = GUARDED_WRITE_CONTROLS[CONTROL];
+    if (removeGuard?.[0] === rel) {
+      const [, anchor, replacement] = removeGuard;
+      once(text, anchor, rel);
+      text = text.replace(anchor, replacement);
       fired += 1;
     }
     if (CONTROL === 'importloose' && rel === SOCCER_IMPORT_FILE) {
@@ -488,6 +576,7 @@ function sectionSource() {
       if ([...cmIds].some(id => new RegExp(`\\b${id}\\b`).test(d.initializer.getText(sf)))) cmIds.add(d.name.text);
       if ([...scIds].some(id => new RegExp(`\\b${id}\\b`).test(d.initializer.getText(sf)))) scIds.add(d.name.text);
     }
+    const fencedKeeperBranches = new Set();
     const visit = node => {
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
         && ['setItem', 'removeItem'].includes(node.expression.name.text) && node.arguments.length) {
@@ -503,13 +592,29 @@ function sectionSource() {
         if (cm || sc || gen) {
           const names = [];
           let isFenced = false;
-          let sameSoccerFence = false;
+          let soccerCallback;
+          const decision = enclosingFunction(node);
           for (let a = node.parent; a; a = a.parent) {
-            if ((ts.isArrowFunction(a) || ts.isFunctionExpression(a)) && a.parent && ts.isCallExpression(a.parent)) {
-              const call = a.parent.expression.getText(sf);
-              if (call === 'saveFence.write' || (strictSlotWrite && call === 'fence.write' && a.parent.arguments[2]?.kind === ts.SyntaxKind.TrueKeyword)) {
+            if ((ts.isArrowFunction(a) || ts.isFunctionExpression(a)) && ts.isCallExpression(a.parent)
+              && a.parent.arguments[1] === a && a.parent.arguments[0]?.getText(sf) === key) {
+              const invocation = a.parent;
+              const call = invocation.expression.getText(sf);
+              const strict = invocation.arguments[2]?.kind === ts.SyntaxKind.TrueKeyword;
+              if (call === 'saveFence.write' || (strictSlotWrite && call === 'fence.write' && strict)) {
                 isFenced = true;
-                if (a.parent.arguments[1] === a && a.parent.arguments[0]?.getText(sf) === key) sameSoccerFence = true;
+                soccerCallback = a;
+              }
+              if (strict && a === decision && rel === CM_CHECKPOINT_FILE && call === 'fence.write'
+                && constBefore(invocation, enclosingFunction(invocation), 'fence', n => callIs(n, 'createSaveFence', ['storage'], sf))
+                && checksClubCheckpointBeforeWrite(node, a, sf)) isFenced = true;
+              if (strict && a === decision && gen && rel === KEEPER_FILE && call === 'claim.write'
+                && constBefore(invocation, enclosingFunction(invocation), 'claim', n => callIs(n, 'createSaveFence', ['storage'], sf))) {
+                const branch = lockedCareerBranch(invocation, sf, 'thenStatement');
+                if (branch && guardedMovedAssignment(node, a, sf, e => differs(e,
+                  l => callIs(l, 'storage.getItem', [key], sf), 'cur', sf))) {
+                  isFenced = true;
+                  fencedKeeperBranches.add(branch);
+                }
               }
             }
             if ((ts.isArrowFunction(a) || ts.isFunctionExpression(a)) && a.parent && ts.isVariableDeclaration(a.parent) && ts.isIdentifier(a.parent.name)) {
@@ -520,10 +625,13 @@ function sectionSource() {
           }
           const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
           const where = `${rel}:${line} ${names[names.length - 1] ?? '(module)'} ${node.expression.name.text}(${key})`;
+          // The keeper also saves games with no career lock. The plain write must be the other arm of the checked branch.
+          const keeperOtherGame = gen && rel === KEEPER_FILE && fencedKeeperBranches.has(lockedCareerBranch(node, sf, 'elseStatement'));
+          if (keeperOtherGame) otherKeeperWrites += 1;
           if (cm || gen) {
             tick('source');
             if (isFenced) fenced += 1;
-            else {
+            else if (!keeperOtherGame) {
               const allow = ALLOWED.find(e => e.file === rel && names.includes(e.fn));
               if (allow) { generic += 1; seenAllowed.add(allow); }
               else fail('source', `a write of the Club Manager save outside the fence and off the allowed list: ${where}`);
@@ -531,13 +639,13 @@ function sectionSource() {
           }
           if (sc || gen) {
             tick('source');
-            if (sc && sameSoccerFence) {
+            if (sc && soccerCallback) {
               scFenced += 1;
-              if (rel === SOCCER_RAW_FILE && !checksSoccerRawBeforeWrite(node, key, sf)) {
+              if (rel === SOCCER_RAW_FILE && !checksSoccerRawBeforeWrite(node, key, soccerCallback, sf)) {
                 fail('source', `the Soccer Career write needs an active-byte check before changing its slot: ${where}`);
               }
             } else if (gen && isFenced) scFenced += 1;
-            else {
+            else if (!keeperOtherGame) {
               const allow = SOCCER_ALLOWED.find(e => e.file === rel && names.includes(e.fn));
               if (allow) { scGeneric += 1; seenSoccerAllowed.add(allow); }
               else fail('source', `a write of the Soccer Career save outside the fence and off the allowed list: ${where}`);
@@ -551,8 +659,9 @@ function sectionSource() {
   }
   for (const e of ALLOWED) if (!seenAllowed.has(e)) fail('source', `allowed entry ${e.file} ${e.fn} no longer writes the save: take it off the list`);
   for (const e of SOCCER_ALLOWED) if (!seenSoccerAllowed.has(e)) fail('source', `Soccer Career allowed entry ${e.file} ${e.fn} no longer writes the save: take it off the list`);
-  console.log(`  ${scanned} files write storage; ${fenced} writes of the save inside saveFence.write, ${generic} on the allowed list (${ALLOWED.length} entries, each still there)`);
+  console.log(`  ${scanned} files write storage; ${fenced} fenced Club Manager writes, ${generic} on the allowed list (${ALLOWED.length} entries, each still there)`);
   console.log(`  Soccer Career: ${scFenced} fenced slot writes, ${scGeneric} on the allowed list (${SOCCER_ALLOWED.length} entries, each still there)`);
+  if (otherKeeperWrites !== 1) fail('source', `expected one staged restore write for games with no career lock, found ${otherKeeperWrites}`);
   if (fenced < 5) fail('source', `only ${fenced} fenced writes found; saveCareer (2), clearCareer, the swap and deleteSlot make 5`);
   if (scFenced < 5) fail('source', `only ${scFenced} fenced Soccer Career writes found; saveCareer, clearCareer, deleteUnusableSave, portable import and checkpoint restore make 5`);
 }
@@ -751,7 +860,13 @@ for (const s of sections) console.log(`  section ${s}: ${checks.get(s) ?? 0} che
 if (CONTROL) {
   const own = CONTROLS[CONTROL];
   if (!fired) { console.error(`CONTROL DID NOT FIRE: SAVE_FENCE_CONTROL=${CONTROL} changed nothing`); process.exit(2); }
-  if (!(red.get(own) ?? []).length) { console.error(`CONTROL DID NOT TURN ITS SECTION RED: SAVE_FENCE_CONTROL=${CONTROL} fired ${fired} times and section ${own} stayed green`); process.exit(2); }
+  const findings = red.get(own) ?? [];
+  if (!findings.length) { console.error(`CONTROL DID NOT TURN ITS SECTION RED: SAVE_FENCE_CONTROL=${CONTROL} fired ${fired} times and section ${own} stayed green`); process.exit(2); }
+  const guardedWriteTarget = GUARDED_WRITE_CONTROLS[CONTROL]?.[3];
+  if (guardedWriteTarget && !findings.some(msg => guardedWriteTarget.test(msg))) {
+    console.error(`CONTROL DID NOT REJECT ITS WRITE: SAVE_FENCE_CONTROL=${CONTROL} fired ${fired} times`);
+    process.exit(2);
+  }
   console.log(`CONTROL FIRED: SAVE_FENCE_CONTROL=${CONTROL} fired ${fired} times and section ${own} went red with ${red.get(own).length} findings`);
   process.exit(1);
 }

@@ -34,9 +34,9 @@ import {
   canOfferShieldKick, canRecoverPendingShieldKick, readPendingShieldKick, resolvePendingShieldKick,
   canOfferContinentalFinal, canRecoverPendingContinentalFinal, readPendingContinentalFinal,
   resolvePendingContinentalFinal, readContinentalFinalKick,
-  advanceCareerPlayedLeague, canOfferPlayedLeague, readPendingPlayedLeague, type PlayedCareerAction,
+  canOfferPlayedLeague, playedLeagueOffer, readPendingPlayedLeague, type PlayedCareerAction,
   setCupFirstRotation,
-  dismissSummary, stayAtClub, signExtension, requestTransferDecision, applyEventChoice,
+  dismissSummary, stayAtClub, signExtension, clubWageReview, acceptClubWageReview, requestTransferDecision, applyEventChoice,
   dismissDebut, dismissWorldCup, retireFromInternational, dismissRivalryEvent,
   dismissBallonDor, giveBdorSpeech, bdorSpeechOpen, type BdorSpeechChoice, SOCCER_BALLON_DOR, SOCCER_BDOR_SPEECHES, SOCCER_WORLD_CUP_SPEECHES,
   giveWorldCupSpeech, type WorldCupSpeechChoice, manualRetire, choosePostRetirement, advanceManagerSeason, acceptManagerOffer, endManagerCareer, loadManagerMarket,
@@ -81,7 +81,7 @@ import { ContinentalFinalCard, ContinentalFinalOffer, ContinentalFinalReview } f
 import { PlayedLeagueOffer, PlayedLeagueSeason, PlayedLeagueUnavailable } from '@/components/soccer-career/PlayedLeagueSeason';
 import { PLAYED_LEAGUE_PREPARATION } from '@/lib/soccerCareerMatchPreparation';
 import { isPlayedPremierDepth, PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V2 } from '@/lib/soccerCareerPlayedLeagueBook';
-import { PLAYED_PREMIER_SCORING_2026_V2 } from '@/lib/soccerCareerPlayedLeague';
+import { PLAYED_CHAMPIONSHIP_2026, PLAYED_PREMIER_SCORING_2026_V2 } from '@/lib/soccerCareerPlayedLeague';
 import { CHAMPIONSHIP_PROMOTION_2026 } from '@/lib/soccerCareerChampionshipPromotion';
 import { PREMIER_STRENGTH_V1 } from '@/lib/soccerCareerPremierStrength';
 import type { ContinentalFinalDirection } from '@/lib/soccerCareerContinentalShootout';
@@ -151,10 +151,12 @@ import { FlagImg, FlagFromEmoji, TextWithFlags } from "@/components/FlagImg";
 import { shareResult } from "@/lib/share";
 import { topInset, useRevealScroll } from "@/hooks/useRevealScroll";
 import { saveFence } from '@/lib/saveFence';
+import { hasSoccerCareerSaveLock, withSoccerCareerSaveLock } from '@/lib/soccerCareerSaveLock';
 import { browserStorage, SET_ASIDE_SLOT_KEY } from '@/lib/brokenSaveRecovery';
 import { keepSoccerCareerBeforeImage } from '@/lib/soccerCareerMigration';
 import { readSoccerCareerSavedAt, recordSoccerCareerSavedAt } from '@/lib/soccerCareerSaveReceipt';
 import { keepSoccerCareerCheckpoint } from '@/lib/soccerCareerCheckpoint';
+import { advancePlayedLeagueWithArchive } from '@/lib/soccerCareerPlayedLeagueEvents';
 import { holdPendingSave } from '@/lib/safeStorage';
 import { useSaveFenceWatch } from '@/hooks/useSaveFenceWatch';
 import { useArrivalTop } from '@/hooks/useArrivalTop';
@@ -810,6 +812,7 @@ export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
     career.playedLeagueDepth = PLAYED_PREMIER_DEPTH_V2;
     career.playedLeagueScoring = PLAYED_PREMIER_SCORING_2026_V2;
     career.championshipPromotionRules = CHAMPIONSHIP_PROMOTION_2026;
+    career.playedChampionship = PLAYED_CHAMPIONSHIP_2026;
     career.playedPremierStrength = PREMIER_STRENGTH_V1;
   }
   if (startYear < 2009) career.historicalArrivals = { version: 2, players: [] };
@@ -818,6 +821,12 @@ export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
 }
 
 type SoccerCareerAdmission = ({ saved: string } | { started: CareerState }) & { saveKey?: string; savesPath?: string };
+interface MountedCareerSave {
+  career: CareerState | null;
+  saveKey: string;
+  pending?: Promise<CareerSaveAcknowledgement | null>;
+  release?: () => void;
+}
 
 function savedSeasonCounts(career: CareerState | null) {
   return [career?.seasons.length ?? 0, career?.managerState?.season ?? 0,
@@ -855,6 +864,15 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     }
   });
   const [career, setCareer] = useState<CareerState | null>(restoredSave.career);
+  const mountedSave = useRef<MountedCareerSave | null>(null);
+  useLayoutEffect(() => {
+    const view: MountedCareerSave = { career, saveKey };
+    mountedSave.current = view;
+    return () => {
+      view.release?.();
+      if (mountedSave.current === view) mountedSave.current = null;
+    };
+  }, [career, saveKey]);
   const expectedRaw = useRef(restoredSave.raw);
   const lastSavedCounts = useRef(savedSeasonCounts(restoredSave.career));
   const pendingMigration = useRef(restoredSave.needsMigration ?? false);
@@ -1050,13 +1068,56 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     } else setRecordOutcome(null);
     return ack;
   }, [career, saveKey, sourceIsCurrent, checkSaveMoved]);
-  const [admittedSave, setAdmittedSave] = useState(false);
-  useEffect(() => { setAdmittedSave(!!saveCurrentCareer()); }, [saveCurrentCareer]);
+  const [admittedCareer, setAdmittedCareer] = useState<CareerState | null>(null);
+  const admittedSave = career !== null && admittedCareer === career;
+  const queueCareerSave = useCallback(function queueCareerSave(): Promise<CareerSaveAcknowledgement | null> {
+    const view = mountedSave.current;
+    if (saveMoved || !career || !view || view.career !== career || view.saveKey !== saveKey) return Promise.resolve(null);
+    if (view.pending) return view.pending;
+    // The build updater must wait across both lock contention and a refused write.
+    view.release ??= holdPendingSave(() => {
+      void queueCareerSave();
+      return false;
+    });
+    view.pending = withSoccerCareerSaveLock(saveKey, () => {
+      if (mountedSave.current !== view) return null;
+      const ack = saveCurrentCareer();
+      setAdmittedCareer(ack?.career ?? null);
+      if (ack) {
+        view.release?.();
+        view.release = undefined;
+      }
+      return ack;
+    }).catch(() => {
+      if (mountedSave.current === view) {
+        setSaveFailed(true);
+        setRecordOutcome(null);
+        setAdmittedCareer(null);
+      }
+      return null;
+    }).finally(() => { view.pending = undefined; });
+    return view.pending;
+  }, [career, saveCurrentCareer, saveKey, saveMoved]);
+  const retryCareerSave = () => {
+    if (career && hasSoccerCareerSaveLock()) void queueCareerSave();
+    else setAdmittedCareer(saveCurrentCareer()?.career ?? null);
+  };
+  useLayoutEffect(() => {
+    if (career && hasSoccerCareerSaveLock()) void queueCareerSave();
+  }, [career, queueCareerSave]);
   useEffect(() => {
-    if (career && saveFailed && !saveMoved) {
+    if (!career || !hasSoccerCareerSaveLock()) setAdmittedCareer(saveCurrentCareer()?.career ?? null);
+  }, [career, saveCurrentCareer]);
+  useEffect(() => {
+    if (career && saveFailed && !saveMoved && !hasSoccerCareerSaveLock()) {
       return holdPendingSave(() => saveCurrentCareer() !== null);
     }
   }, [career, saveCurrentCareer, saveFailed, saveMoved]);
+  useEffect(() => {
+    if (!saveMoved || !mountedSave.current) return;
+    mountedSave.current.release?.();
+    mountedSave.current.release = undefined;
+  }, [saveMoved]);
 
   const retryRecord = () => {
     discardRecordAcknowledgement.current = null;
@@ -1073,9 +1134,15 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   };
 
   const openCareerSaves = () => {
+    if (saveMoved) return;
     const ack = acknowledgedCareer.current;
-    if (saveMoved || (career && (!ack || !sourceIsCurrent(ack)) && !saveCurrentCareer())) return;
-    navigate(entry?.savesPath ?? '/soccer-career?view=saves');
+    const open = () => navigate(entry?.savesPath ?? '/soccer-career?view=saves');
+    if (!career || (ack && sourceIsCurrent(ack))) { open(); return; }
+    if (!hasSoccerCareerSaveLock()) { if (saveCurrentCareer()) open(); return; }
+    const view = mountedSave.current;
+    void queueCareerSave().then(saved => {
+      if (mountedSave.current === view && saved && sourceIsCurrent(saved)) open();
+    });
   };
   useEffect(() => {
     if (saveFailed) toast.error("Your latest progress could not be saved. Keep this tab open, then try again.", PAGE_TOAST);
@@ -1193,7 +1260,10 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     const saved = acknowledgedCareer.current;
     if (!saved || saved.career !== career) return;
     if (!sourceIsCurrent(saved)) { setRawMoved(true); return; }
-    const next = advanceCareerPlayedLeague(career, clubs, action);
+    const ledger = career.pendingPlayedLeague?.ledger;
+    if (!ledger) return;
+    const next = advancePlayedLeagueWithArchive(career, clubs, { edition: ledger.edition, afterRound: ledger.rounds.length, action },
+      () => Array.from(crypto.getRandomValues(new Uint32Array(4)), word => word.toString(16).padStart(8, '0')).join(''));
     if (next === career) return;
     matchDecisionPress.current = career;
     if (action.kind === 'finish') mainRef.current?.focus({ preventScroll: true });
@@ -1565,7 +1635,18 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     setCareer(prev => (prev ? fn(prev) : prev));
   }, []);
 
-  const confirmNewCareer = (discardRecord: boolean) => {
+  const writeCurrentSlot = (write: () => void, failure: string) => {
+    if (!hasSoccerCareerSaveLock()) { write(); return; }
+    const view = mountedSave.current;
+    if (!view) return;
+    const release = holdPendingSave(() => false);
+    void withSoccerCareerSaveLock(saveKey, () => {
+      if (mountedSave.current === view) write();
+    }).catch(() => {
+      if (mountedSave.current === view) toast.error(failure, PAGE_TOAST);
+    }).finally(release);
+  };
+  const confirmNewCareer = (discardRecord: boolean) => writeCurrentSlot(() => {
     const needsRecord = career?.retired === true && career.phase === 'retired';
     let ack = acknowledgedCareer.current;
     if (career && !needsRecord && (!ack || ack.career !== career) && !saveCurrentCareer()) return;
@@ -1642,6 +1723,8 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
       toast.error(backupRefused ? 'Could not keep a recovery copy. Your career is still in this slot.' : 'Could not clear the slot. Try again.', PAGE_TOAST);
       return;
     }
+    mountedSave.current?.release?.();
+    mountedSave.current = null;
     window.dispatchEvent(new Event(SET_ASIDE_SLOT_KEY));
     expectedRaw.current = null;
     acknowledgedCareer.current = null;
@@ -1653,8 +1736,26 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     setPhoneOpen(false);
     setTrainingOpen(false);
     setShowNewCareerConfirm(false);
-  };
+  }, 'Could not clear the slot. Try again.');
   const handleConfirmNewCareer = () => confirmNewCareer(false);
+  const handleDeleteUnusableSave = () => {
+    const raw = expectedRaw.current;
+    writeCurrentSlot(() => {
+      if (expectedRaw.current !== raw) return;
+      let sourceChanged = false;
+      const deleted = saveFence.write(saveKey, function deleteUnusableSave() {
+        try {
+          if (localStorage.getItem(saveKey) !== raw) { sourceChanged = true; return false; }
+          localStorage.removeItem(saveKey);
+          return localStorage.getItem(saveKey) === null;
+        } catch { return false; }
+      });
+      if (deleted === 'moved') checkSaveMoved();
+      else if (sourceChanged) setRawMoved(true);
+      else if (deleted === 'written') { expectedRaw.current = null; setSaveError(false); }
+      else toast.error('Could not delete the save. Try again.', PAGE_TOAST);
+    }, 'Could not delete the save. Try again.');
+  };
 
   return (
     <>
@@ -1690,7 +1791,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               <p className="flex-1">{migrationCopyFailed
                 ? 'We couldn’t keep a backup before updating this career. Your original save is still here. Free up some space, then try again.'
                 : 'Your latest progress could not be saved. Keep this tab open, then try again.'}</p>
-              <Button variant="outline" className="mt-2 min-h-11 shrink-0 sm:mt-0" onClick={saveCurrentCareer}>Retry save</Button>
+              <Button variant="outline" className="mt-2 min-h-11 shrink-0 sm:mt-0" onClick={retryCareerSave}>Retry save</Button>
             </div>
           )}
           {restoredSave.unsupported && (
@@ -1702,20 +1803,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
           {saveError && !career && !restoredSave.unsupported && (
             <div role="alert" className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-3 text-sm">
               <p>We couldn't open this save. You can create a new player below. Your old save stays here until you begin a new career or delete it.</p>
-              <Button variant="outline" onClick={() => {
-                let sourceChanged = false;
-                const deleted = saveFence.write(saveKey, function deleteUnusableSave() {
-                  try {
-                    if (localStorage.getItem(saveKey) !== expectedRaw.current) { sourceChanged = true; return false; }
-                    localStorage.removeItem(saveKey);
-                    return localStorage.getItem(saveKey) === null;
-                  } catch { return false; }
-                });
-                if (deleted === 'moved') checkSaveMoved();
-                else if (sourceChanged) setRawMoved(true);
-                else if (deleted === 'written') { expectedRaw.current = null; setSaveError(false); }
-                else toast.error('Could not delete the save. Try again.', PAGE_TOAST);
-              }}>Delete unusable save</Button>
+              <Button variant="outline" onClick={handleDeleteUnusableSave}>Delete unusable save</Button>
             </div>
           )}
           {career && !seasonDecisionOpen && (
@@ -1776,6 +1864,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               onResolve={(id, choice) => handlePlayedLeagueAction({ kind: 'goal', id, choice })}
               onDefend={(id, choice) => handlePlayedLeagueAction({ kind: 'defense', id, choice })}
               onTiebreak={id => handlePlayedLeagueAction({ kind: 'tiebreak', id })}
+              onChampionshipPlayoff={(id, choice) => handlePlayedLeagueAction({ kind: 'championship-playoff', id, choice })}
               onFinish={() => handlePlayedLeagueAction({ kind: 'finish' })} /> : <PlayedLeagueUnavailable />
           ) : (
             <GameScreen
@@ -1892,7 +1981,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
                   : recordOutcome?.status === 'below-cutoff'
                     ? 'This record is outside the best 12 in Past careers. Starting over keeps a playable recovery copy.'
                     : 'Your completed summary has not been kept. Retry the summary or start over with a playable recovery copy.'}</p>
-            {saveFailed && <Button variant="outline" className="min-h-11 w-full" onClick={saveCurrentCareer}>Retry save</Button>}
+            {saveFailed && <Button variant="outline" className="min-h-11 w-full" onClick={retryCareerSave}>Retry save</Button>}
             {isRetired && !saveFailed && recordOutcome?.status === 'blocked' && <Button variant="outline" className="min-h-11 w-full" onClick={retryRecord}>Retry record</Button>}
             <div className="flex flex-col gap-3 sm:flex-row">
               <Button onClick={() => setShowNewCareerConfirm(false)} variant="outline" className="flex-none sm:flex-1 h-10 font-bold">Cancel</Button>
@@ -1929,6 +2018,7 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
   /* Release BS fix: quoted on the wage before a loyalty cut, as signExtension signs it */
   const uncutWage = loyaltyUncutWage(career);
   const extension = soccerExtensionQuote({ ...career, weeklyWage: uncutWage });
+  const reviewedWage = clubWageReview(career);
   const briefResult = transferBriefResult(career, projectLeagueApps);
   const coachRepair = coachPromiseRepairView(career);
   const hasRepairOffer = coachRepair?.status === 'available';
@@ -1973,6 +2063,19 @@ function TransferWindowCard({ situation, career, clubs, onCareer, onAcceptOffer,
 
       {coachRepair && (coachRepair.status === 'available' || coachRepair.status === 'agreed') && (
         <CoachPromiseRepair view={coachRepair} onAgree={onCareer ? () => onCareer(prev => prev === career ? acceptCoachPromiseRepair(prev) : prev) : undefined} />
+      )}
+      {onCareer && reviewedWage !== null && (
+        <div className="space-y-2 rounded-xl border border-border bg-card p-3 text-sm">
+          <p className="font-bold">Ask for a raise</p>
+          <p className="text-muted-foreground">You played regularly and your pay is below the going rate for your level. Your club will match {formatWage(reviewedWage)} if you stay.</p>
+          <Button variant="outline" className="min-h-11 h-auto w-full whitespace-normal"
+            onClick={() => {
+              const reviewed = acceptClubWageReview(career);
+              onCareer(prev => prev === career ? reviewed : prev);
+            }}>
+            {career.contractYearsLeft > 0 ? "Stay with a raise" : "Renew with a raise"}
+          </Button>
+        </div>
       )}
       {onCareer && <AgentBrief career={career} clubs={clubs} onCareer={onCareer} />}
       {briefResult && <div data-transfer-brief-result={briefResult.status} className="space-y-2 rounded-xl border border-border bg-card p-3 text-xs">
@@ -3559,8 +3662,8 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
      pressed, so the overlay opens on exactly the row that press added;
      watchRow is a season opened from the summary card. Page state only. */
   const [centreFor, setCentreFor] = useState<number | null>(null);
-  const playedLeagueAvailable = canOfferPlayedLeague(career, clubs);
-  const playedLeaguePreferred = playedLeagueAvailable && career.preferPlayedLeague === true;
+  const leagueOffer = playedLeagueOffer(career, clubs);
+  const playedLeaguePreferred = leagueOffer !== null && career.preferPlayedLeague === true;
   const [watchRow, setWatchRow] = useState<SeasonRecord | null>(null);
   /* Round 1046: the list of seasons he can watch again, opened from Latest Events */
   const [replaysOpen, setReplaysOpen] = useState(false);
@@ -3737,13 +3840,13 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
       {/* Main panels */}
       {canOfferShieldKick(career) && <ShieldKickOffer onStart={onPlayShieldKick} />}
       {canOfferContinentalFinal(career) && <ContinentalFinalOffer onStart={onPlayContinentalFinal} />}
-      {playedLeagueAvailable && !playedLeaguePreferred && <PlayedLeagueOffer league="Premier League" roundCount={38}
-        disabled={playedLeagueDisabled} showBook={career.playedLeagueBook === PLAYED_PREMIER_BOOK_V1}
-        showDepth={isPlayedPremierDepth(career.playedLeagueDepth)}
+      {leagueOffer && (!playedLeaguePreferred || leagueOffer.league === 'Championship') && <PlayedLeagueOffer league={leagueOffer.league} roundCount={leagueOffer.roundCount}
+        disabled={playedLeagueDisabled} showBook={leagueOffer.league === 'Championship' || career.playedLeagueBook === PLAYED_PREMIER_BOOK_V1}
+        showDepth={leagueOffer.league === 'Premier League' && isPlayedPremierDepth(career.playedLeagueDepth)}
         showPromotion={career.championshipPromotionRules === CHAMPIONSHIP_PROMOTION_2026}
-        showClubEstimates={career.playedPremierStrength === PREMIER_STRENGTH_V1}
+        showClubEstimates={leagueOffer.league === 'Premier League' && career.playedPremierStrength === PREMIER_STRENGTH_V1}
         showPreparation={career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION && !career.playedLeagueCareer}
-        onStart={onPlayPlayedLeague} />}
+        onStart={playedLeaguePreferred ? undefined : onPlayPlayedLeague} />}
       {(career.phase === "playing" || (career.phase !== "retirement_suggestion" && readSoccerFarewell(career))) && <FarewellSeasonCard career={career} onAnnounce={onAnnounceFarewell} />}
       <div data-career-panels="" className="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-3">
         {/* LEFT, Timeline. md:self-start (Release AM): the card ends where its
@@ -4498,6 +4601,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
           <div className="text-[9px] text-muted-foreground uppercase">Age</div>
         </div>
       </div>
+      {showActionButton && <div ref={setTransferNoticeTarget} data-career-save-notice="" className="empty:hidden" />}
 
       {/* Legacy card (shown when retired) */}
       {career.phase === "retired" && career.legacy && (

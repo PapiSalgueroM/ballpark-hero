@@ -12,6 +12,7 @@ import {
   restoreSoccerCareerAccountSave, summarizeAccountCareer, writeSoccerCareerAccountSave,
   type AccountCareerSave, type AccountCareerSummary,
 } from '@/lib/soccerCareerAccount';
+import { withSoccerCareerSaveLock } from '@/lib/soccerCareerSaveLock';
 
 type BrowserCopy = { raw: string | null; summary: AccountCareerSummary | null; savedAt: string | null };
 type AccountCopy = AccountCareerSave & { summary: AccountCareerSummary | null };
@@ -134,7 +135,10 @@ function SignedInAccountSaves({ userId, slots, locals, onLocalChange }: Props & 
         if (!rows) setMessage(RESTORE_FAILED);
         else if (!latest || latest.revision !== remote.revision || latest.raw !== remote.raw) setMessage(ACCOUNT_CHANGED);
         else {
-          const result = restoreSoccerCareerAccountSave(saveKey, local.raw, latest.raw);
+          const result = await withSoccerCareerSaveLock(saveKey, () =>
+            active.current ? restoreSoccerCareerAccountSave(saveKey, local.raw, latest.raw) : 'failed',
+          ).catch(() => 'failed' as const);
+          if (!active.current) return;
           setMessage({
             restored: `Account save restored in slot ${number}.`,
             changed: BROWSER_CHANGED, failed: RESTORE_FAILED, current: 'This account save is already open in this slot.',

@@ -95,6 +95,8 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import pw from './lib/playwrightLoader.mjs';
+import { fixtureFlagImages } from './lib/fixtureFlagImages.mjs';
+import { answerConsent } from './lib/answerConsent.mjs';
 
 const { chromium } = pw;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -219,6 +221,7 @@ async function newSeededContext(seed) {
 
   /* No walk reaches production (standing rule since 2026-10-02). */
   await ctx.route(/supabase\.co/, r => { dbAborted.add(r.request().url()); dbAbortCount += 1; return r.abort(); });
+  await fixtureFlagImages(ctx);
   if (CONTROL === 'strayload') {
     await ctx.route(STRAY_RE, r => { strayAborts += 1; return r.abort(); });
     await ctx.addInitScript(([u]) => {
@@ -275,6 +278,7 @@ async function pickCombo(page, triggerText, wanted) {
 
 async function createCareer(page) {
   await page.goto(BASE + '/soccer-career', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await answerConsent(page);
   await page.waitForSelector('input[placeholder*="player name"]', { timeout: 20000 });
   await page.fill('input[placeholder*="player name"]', 'Harness Tester');
   const nat = await pickCombo(page, 'Choose nationality', 'England');

@@ -31,6 +31,10 @@ vi.mock('@/components/seo/GameSeoContent', () => ({ default: () => null }));
 vi.mock('@/components/auth/AuthModal', () => ({ AuthModal: () => null }));
 vi.mock('@/components/soccer-career/AppearanceBuilder', () => ({ default: () => null }));
 vi.mock('@/components/soccer-career/PlayerAvatar', () => ({ default: () => null }));
+vi.mock('@/lib/freshBuild', async original => ({
+  ...await original<typeof import('@/lib/freshBuild')>(),
+  reloadToRetryChunk: vi.fn(() => true),
+}));
 vi.mock('@/components/ui/select', () => ({
   Select: ({ value, onValueChange, children }: any) => <select value={value} onChange={event => onValueChange(event.target.value)}>{children}</select>,
   SelectContent: ({ children }: any) => <>{children}</>, SelectItem: ({ value, children }: any) => <option value={value}>{children}</option>,
@@ -41,8 +45,9 @@ import * as E from '@/lib/soccerCareerEngine';
 import { attrTreeFor, defaultPhysique } from '@/lib/soccerCareerAttributes';
 import { adjustClubsForYear } from '@/lib/careerEras';
 import { isSoccerCareerSave, parseSoccerCareerSave } from '@/lib/soccerCareerSave';
-import SoccerCareer from '@/pages/SoccerCareer';
+import SoccerCareer, { getCreationSupport } from '@/pages/SoccerCareer';
 import { SoccerCareerCreator } from '@/components/soccer-career/SoccerCareerCreator';
+import { reloadToRetryChunk } from '@/lib/freshBuild';
 
 const KEY = 'soccerCareerSave', OTHER = 'creation-unrelated-save';
 const raw: Record<string, unknown> = {};
@@ -107,7 +112,7 @@ function assertStarted(view: ReturnType<typeof render>, pos: string, shown: NonN
   return state!;
 }
 beforeEach(() => {
-  localStorage.clear(); localStorage.setItem(OTHER, 'untouched'); vi.clearAllMocks(); vi.useFakeTimers();
+  localStorage.clear(); sessionStorage.clear(); localStorage.setItem(OTHER, 'untouched'); vi.clearAllMocks(); vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-10-16T12:00:00Z')); vi.spyOn(Math, 'random').mockReturnValue(0.52);
   vi.stubGlobal('requestAnimationFrame', () => 1); vi.stubGlobal('cancelAnimationFrame', () => undefined);
   vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
@@ -116,6 +121,31 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Soccer Career creation roll belongs to its selected position', () => {
+  it('restores setup after a reload that interrupted the initial engine load', async () => {
+    const onBegin = vi.fn();
+    const first = render(<MemoryRouter><SoccerCareerCreator onBegin={onBegin} loadSupport={() => new Promise<never>(() => {})} /></MemoryRouter>);
+    fireEvent.change(first.getByLabelText('Player Name'), { target: { value: 'Reload Tester' } });
+    for (const [index, value] of ['England', 'ST', '2020-24'].entries()) {
+      fireEvent.change(first.container.querySelectorAll('select')[index], { target: { value } });
+    }
+    roll(first);
+    position(first, 'GK');
+    first.unmount();
+
+    const second = render(<MemoryRouter><SoccerCareerCreator onBegin={onBegin} loadSupport={async () => getCreationSupport()} /></MemoryRouter>);
+    expect(second.getByLabelText('Player Name')).toHaveValue('Reload Tester');
+    expect([...second.container.querySelectorAll('select')].map(select => select.value)).toEqual(['England', 'GK', '2020-24']);
+    await act(async () => roll(second));
+    settle();
+    expect(second.getByText('Scout Projection')).toBeVisible();
+    expect(begin(second)).toBeEnabled();
+    expect(localStorage.getItem(KEY)).toBeNull();
+    second.unmount();
+
+    const fresh = render(<MemoryRouter><SoccerCareerCreator onBegin={onBegin} loadSupport={async () => getCreationSupport()} /></MemoryRouter>);
+    expect(fresh.getByLabelText('Player Name')).toHaveValue('');
+  });
+
   it('keeps the keyboard target and ignores repeats while creation support loads', () => {
     const loadSupport = vi.fn(() => new Promise<never>(() => {}));
     const view = render(<MemoryRouter><SoccerCareerCreator onBegin={vi.fn()} loadSupport={loadSupport} /></MemoryRouter>);
@@ -135,7 +165,7 @@ describe('Soccer Career creation roll belongs to its selected position', () => {
 
   it('reserves the result areas only after a roll, and releases them on a load failure', async () => {
     let failSupport!: (error: Error) => void;
-    const loadSupport = () => new Promise<never>((_resolve, reject) => { failSupport = reject; });
+    const loadSupport = vi.fn(() => new Promise<never>((_resolve, reject) => { failSupport = reject; }));
     const view = render(<MemoryRouter><SoccerCareerCreator onBegin={vi.fn()} loadSupport={loadSupport} /></MemoryRouter>);
     fireEvent.change(view.getByPlaceholderText('Enter your player name...'), { target: { value: 'Roll Tester' } });
     for (const [index, value] of ['England', 'ST', '2020-24'].entries()) {
@@ -154,9 +184,16 @@ describe('Soccer Career creation roll belongs to its selected position', () => {
     await act(async () => { failSupport(new Error('Blocked for the fixture')); });
     expect(card).not.toHaveClass('min-h-[490px]');
     expect(card.nextElementSibling).not.toHaveClass('min-h-[420px]');
-    expect(view.getByText("Couldn't load the clubs. Try generating again.")).toBeVisible();
+    expect(view.getByText("Couldn't load the clubs. Reload to try again.")).toBeVisible();
     expect(generate).toHaveFocus();
     expect(begin(view)).toBeDisabled();
+    const reload = view.getByRole('button', { name: 'Reload to try again' });
+    vi.mocked(reloadToRetryChunk).mockReturnValueOnce(false);
+    fireEvent.click(reload);
+    expect(view.getByRole('status').textContent).toMatch(/Reload paused/);
+    fireEvent.click(reload);
+    expect(reloadToRetryChunk).toHaveBeenCalledTimes(2);
+    expect(loadSupport).toHaveBeenCalledOnce();
   });
 
   it('creation roll preservation: a fresh settled roll starts and saves the displayed player', () => {

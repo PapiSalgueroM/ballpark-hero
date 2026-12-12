@@ -282,7 +282,9 @@ Each title is the label a user should see on setup, history and save info. The i
 **Championship 2026-27, 46 matches and six-team promotion play-offs** · `championship-promotion-2026-27-v1`.
 
 - [x] Settle two automatic places and a seven-match Championship promotion bracket in a modern Soccer Career. Apply reseeding, both semi-final legs, extra time, penalties and next-season membership. Keep the original eight seeds in the season replay and the old format on older saves. [Promotion audit](audits/SOCCER-CAREER-CHAMPIONSHIP-PLAYOFFS-2026-12-09.md)
-- [ ] Play the full 46-match Championship season and the player's qualifying play-off matches. Use dated squads, playable role decisions, and one match book for player stats, fitness, leaders and promotion. Calibrate points spread and draws from checked league results.
+- [x] Play the full 46-match 2026/27 season and the player's qualifying play-off matches. The match book holds dated squads, player credit, fitness and leaders. Verified points spread, total goals and draws against three checked seasons. [Played Championship audit](audits/SOCCER-CAREER-PLAYED-CHAMPIONSHIP-2026-12-11.md)
+- [x] Verify the complete play-off report interface on the exact build. [Browser and release checks](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48890153944)
+- [ ] Resolve the remaining 39 squad records as reliable evidence becomes available. Continue calibrating the points cutoff around eighth place.
 
 - [ ] Negotiate salary, duration, bonuses, transfer fees, installments and loan clauses. Test accounting, domestic squad eligibility and continental sustainability at their deadlines.
   - [x] Seed published opening terms for 36 permanent players and the distinct loan and parent dates for Ronald Araújo in `club-contracts-2026-v1`. Mark unpublished opening ends, keep wages labeled as estimates, and carry signed deals and expiry decisions through job changes and saves. [Opening contract audit](audits/SOCCER-OPENING-CONTRACTS-2026-12-09.md)

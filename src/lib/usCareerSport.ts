@@ -62,6 +62,7 @@ export interface UsCareerSeason {
   games: number;
   awards: string[];
   teamResult: string;
+  championTeam?: string;
   salary: number;
   seasonRating?: UsSeasonRating;
 }

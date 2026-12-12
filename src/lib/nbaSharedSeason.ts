@@ -4,11 +4,16 @@ import { foNewSaved } from './foStatsCodec';
 import { hash32, mulberry32 } from './leagueCore';
 import {
   EAST, NBA_CAP_BASE, NBA_TIPOFF_MIN, WEST, nbaAssessTax, nbaCalibrateLeagueTax,
-  nbaGenName, nbaSalaryFor, nbaTrade, runNbaPlayoffs, simRound,
+  nbaGenName, nbaOffseason, nbaSalaryFor, nbaTrade, runNbaPlayoffs, simRound,
   type NbaGmPlayer, type NbaGmTeam, type NbaLeague, type NbaPos, type SeriesResult,
 } from './nbaFrontOffice';
 import { nbaSetRotationSlot } from './nbaRotation';
 import { nbaBoxScore, nbaCloseSeasonStats, type NbaBox } from './nbaSeasonStats';
+import { chooseNbaSharedDraftProspect, type NbaSharedDraftReceipt } from './nbaSharedDraft';
+import type { NbaSharedSigningReceipt } from './nbaSharedSigning';
+import { indexCompletedMatches, type MatchCompletedEventV1 } from './simulationMatchArchive';
+
+export { previewNbaSharedDraft } from './nbaSharedDraft';
 
 export const NBA_SHARED_ROUNDS = 41;
 export const NBA_SHARED_GAMES_PER_ROUND = 2;
@@ -17,6 +22,12 @@ export const NBA_SHARED_TRAINING_LIMIT = 6;
 const rosterPositions: NbaPos[] = ['G', 'F', 'C', 'G', 'F', 'G', 'F', 'C', 'G', 'F', 'C', 'G', 'F', 'C'];
 const TEAM_IDS = [...EAST, ...WEST];
 
+export interface NbaSharedAvailabilityDelay {
+  recoveryRounds: number;
+  required: 8 | 9;
+  clubs: { team: string; available: number }[];
+}
+
 export interface NbaSharedGame {
   id: string;
   stage: 'regular' | 'postseason';
@@ -24,6 +35,7 @@ export interface NbaSharedGame {
   box: NbaBox;
   minutes: Record<string, number>;
   label?: string;
+  availabilityDelay?: NbaSharedAvailabilityDelay;
 }
 
 export interface NbaSharedResult {
@@ -35,23 +47,37 @@ export interface NbaSharedResult {
   homePoints: number;
   awayPoints: number;
   label?: string;
+  availabilityDelay?: NbaSharedAvailabilityDelay;
 }
 
-export interface NbaSharedSeason {
-  version: 1;
-  id: string;
-  revision: number;
-  seed: number;
+export interface NbaSharedSeasonRecord {
   team: string;
   athleteId: string;
   league: NbaLeague;
   games: NbaSharedGame[];
   results: NbaSharedResult[];
-  phase: 'regular' | 'postseason' | 'complete';
   champion: string | null;
   postseason: SeriesResult[];
+  openingSigning?: NbaSharedSigningReceipt;
+  /** Only fixtures settled by a new accepted linked command. Older scores remain as saved. */
+  matchEvents?: MatchCompletedEventV1[];
+}
+
+export interface NbaSharedSeasonArchive extends NbaSharedSeasonRecord {
+  champion: string;
+  draft?: NbaSharedDraftReceipt;
+}
+
+export interface NbaSharedSeason extends NbaSharedSeasonRecord {
+  version: 1;
+  id: string;
+  revision: number;
+  seed: number;
+  phase: 'regular' | 'postseason' | 'complete';
   trainedRound: number | null;
   trainingSessions: number;
+  /** Finished seasons, oldest first. Existing version 1 saves have no archive. */
+  seasonArchive?: NbaSharedSeasonArchive[];
 }
 
 interface CreateNbaSharedSeason {
@@ -59,6 +85,10 @@ interface CreateNbaSharedSeason {
   position: NbaPos;
   team: string;
   seed: number;
+}
+
+function bookSharedSchedule(rng: () => number) {
+  return buildFoSchedule(TEAM_IDS, NBA_SHARED_ROUNDS, NBA_SHARED_GAMES_PER_ROUND, rng);
 }
 
 export function createNbaSharedSeason({ name, position, team, seed }: CreateNbaSharedSeason): NbaSharedSeason {
@@ -106,7 +136,7 @@ export function createNbaSharedSeason({ name, position, team, seed }: CreateNbaS
   const league: NbaLeague = {
     season, cap: NBA_CAP_BASE, teams, freeAgents: [], champions: [], round: 1,
     stats: foNewSaved(season),
-    schedule: buildFoSchedule(TEAM_IDS, NBA_SHARED_ROUNDS, NBA_SHARED_GAMES_PER_ROUND, rng),
+    schedule: bookSharedSchedule(rng),
   };
   nbaCalibrateLeagueTax(league);
   return {
@@ -116,17 +146,45 @@ export function createNbaSharedSeason({ name, position, team, seed }: CreateNbaS
   };
 }
 
+/** Simulate a League Office fixture delay if either club is below the NBA By-Laws §6.07 minimum. */
+function waitForEligiblePlayers(home: NbaGmTeam, away: NbaGmTeam, required: 8 | 9): NbaSharedAvailabilityDelay | undefined {
+  const teams = [home, away];
+  const clubs = teams.map(team => ({ team: team.abbr, available: team.players.filter(player => player.out === 0).length }))
+    .filter(club => club.available < required);
+  if (clubs.length === 0) return undefined;
+
+  // The later of the two clubs' minimum waits clears both teams for the booked fixture.
+  const recoveryRounds = Math.max(...teams.map(team => {
+    if (team.players.length < required) throw new Error(`${team.abbr} cannot field ${required} contracted players.`);
+    const recovery = team.players.map(player => player.out).sort((a, b) => a - b);
+    return recovery[required - 1];
+  }));
+  for (const team of teams) {
+    for (const player of team.players) player.out = Math.max(0, player.out - recoveryRounds);
+  }
+  return { recoveryRounds, required, clubs };
+}
+
 /** Keep every score and the featured club's detailed boxes from the same game generation. */
 function recordGame(world: NbaSharedSeason, game: NbaSharedGame): void {
-  const { id, stage, round, label, box } = game;
+  const { id, stage, round, label, box, availabilityDelay } = game;
   world.results.push({
     id, stage, round, ...(label ? { label } : {}),
     home: box.home.team, away: box.away.team, homePoints: box.home.pts, awayPoints: box.away.pts,
+    ...(availabilityDelay ? { availabilityDelay } : {}),
   });
   if (box.home.team === world.team || box.away.team === world.team) world.games.push(game);
 }
 
-export function nbaSharedStandings(world: NbaSharedSeason, conference?: 'East' | 'West'): NbaGmTeam[] {
+export function nbaSharedCompletedMatches(world: Pick<NbaSharedSeason, 'id' | 'league' | 'results'>) {
+  return indexCompletedMatches({
+    sport: 'basketball', competition: 'nba', startYear: world.league.season, worldId: world.id,
+  }, world.results.map(({ id, stage, round, home, away, homePoints, awayPoints }) => ({
+    id, stage, round, home, away, homeScore: homePoints, awayScore: awayPoints,
+  })));
+}
+
+export function nbaSharedStandings(world: Pick<NbaSharedSeasonRecord, 'league' | 'results'>, conference?: 'East' | 'West'): NbaGmTeam[] {
   const differential = new Map<string, number>();
   for (const result of world.results) {
     if (result.stage !== 'regular') continue;
@@ -163,6 +221,7 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
   if (next.phase === 'postseason') {
     const rng = mulberry32(hash32(next.seed, 2));
     let gameNumber = 0;
+    let availabilityDelay: NbaSharedAvailabilityDelay | undefined;
     const seedOrder = nbaSharedStandings(next).map(team => team.abbr);
     const final = runNbaPlayoffs(next.league, rng, undefined, game => {
       gameNumber += 1;
@@ -171,8 +230,13 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
         (NBA_SHARED_ROUNDS + 1) * 1000 + gameNumber, next.league.season, minutes);
       recordGame(next, {
         id: `p${gameNumber}`, stage: 'postseason', round: next.league.round, label: game.label, box, minutes,
+        ...(availabilityDelay ? { availabilityDelay } : {}),
       });
-    }, seedOrder);
+      availabilityDelay = undefined;
+    }, seedOrder, (home, away) => {
+      // No new playoff injuries occur after the series starts.
+      availabilityDelay = waitForEligiblePlayers(home, away, 9);
+    });
     next.postseason = final.series;
     next.champion = final.champion;
     next.league.champions.push({ season: next.league.season, team: final.champion });
@@ -186,15 +250,46 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
     const round = next.league.round;
     if (!isNbaSharedSlate(next.league.schedule?.[round - 1])) throw new Error('Shared season schedule has an invalid slate for round ' + round + '.');
     const rng = mulberry32(hash32(next.seed, 1, round));
+    let availabilityDelay: NbaSharedAvailabilityDelay | undefined;
     simRound(next.league, next.team, rng, {
+      beforeGame: (home, away) => { availabilityDelay = waitForEligiblePlayers(home, away, 8); },
       onGame: (box, minutes, index) => recordGame(next, {
         id: `r${round}-${index + 1}`, stage: 'regular', round, box, minutes,
+        ...(availabilityDelay ? { availabilityDelay } : {}),
       }),
     });
     next.league.round += 1;
   }
   if (next.league.round > NBA_SHARED_ROUNDS) next.phase = 'postseason';
   return next;
+}
+
+export function startNextNbaSharedSeason(world: NbaSharedSeason, prospectId?: string): NbaSharedSeason {
+  if (world.phase !== 'complete' || !world.champion) return world;
+  const { openingSigning, matchEvents, ...continuing } = world;
+  const { league, games, results, postseason, champion, team, athleteId } = continuing;
+  const draft = prospectId === undefined ? null : chooseNbaSharedDraftProspect(world, prospectId);
+  if (prospectId !== undefined && !draft) return world;
+  const archived: NbaSharedSeasonArchive = structuredClone({ league, games, results, postseason, champion, team, athleteId,
+    ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}) });
+  if (draft) archived.draft = draft.receipt;
+  const year = league.season + 1;
+  const seed = hash32(world.seed, year);
+  const nextLeague = draft?.league ?? structuredClone(league);
+  let reserve = 0;
+  nbaOffseason(nextLeague, mulberry32(hash32(seed, 3)), undefined, {
+    retainedPlayerId: athleteId,
+    mintReserveId: () => `shared-${year}-reserve-${++reserve}`,
+    bookSchedule: () => bookSharedSchedule(mulberry32(hash32(seed, 0))),
+    keepIncomingDraftees: draft !== null,
+  });
+  return {
+    ...continuing,
+    league: nextLeague, seed,
+    seasonArchive: [...(world.seasonArchive ?? []), archived],
+    phase: 'regular', champion: null, games: [], results: [], postseason: [],
+    trainedRound: null, trainingSessions: 0,
+  };
 }
 
 export function setNbaSharedRotation(world: NbaSharedSeason, slot: number, id: string): NbaSharedSeason {

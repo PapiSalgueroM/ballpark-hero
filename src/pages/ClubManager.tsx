@@ -913,7 +913,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           />
           {/* Round 928: back to the three manager slots, this career saved first. */}
           <button onClick={g.showSlots} data-testid="cm-show-slots" className="inline-flex min-h-[44px] items-center underline underline-offset-2 hover:text-primary transition-colors">
-            Managers
+            Managers &amp; new career
           </button>
         </div>
         {/* Round 465: the board and the fans, on every tab, words by default
@@ -1228,7 +1228,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                   any day can be tapped and simmed to, through the same loop
                   the fast forwards use. */}
               {hubPanel === 'calendar' && (
-                <ScreenLoading><CalendarScreen career={c} onSimTo={g.simToWeek} onSetTraining={g.setTraining} /></ScreenLoading>
+                <ScreenLoading><CalendarScreen career={c} onSimTo={g.simToWeek} onSetTraining={g.setTraining} onFriendly={g.playFriendly} /></ScreenLoading>
               )}
 
               {hubPanel === 'academy' && (

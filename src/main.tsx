@@ -16,7 +16,7 @@ import { runSaveKeeper } from "./lib/saveKeeper";
 // game left open writes itself over its save as the page goes. Also the
 // copy a held save gets before a newer version of its game refuses it.
 // An ordinary load reads a few keys and writes nothing.
-runSaveKeeper();
+const pendingRestore = runSaveKeeper();
 
 // Round 1140: a browser that translates the page swaps text nodes under
 // React, and the next update used to throw and take the whole route down.
@@ -25,18 +25,23 @@ installTranslateGuard();
 
 // Round 90: a cached index.html was pinning returning players to old
 // builds, so shipped fixes looked like they never landed.
-watchForNewBuild();
+if (pendingRestore) void pendingRestore.then(watchForNewBuild);
+else watchForNewBuild();
 
 // Round 347: a returning light mode player gets their theme before React
 // draws anything. Applied here and not in index.html, which is frozen.
 applyTheme(storedTheme());
 
-const mount = () => {
+const render = () => {
   createRoot(document.getElementById("root")!).render(
     <HelmetProvider>
       <App />
     </HelmetProvider>
   );
+};
+const mount = () => {
+  if (pendingRestore) void pendingRestore.then(render);
+  else render();
 };
 
 // Built snapshots can show the boot cover while their stylesheet downloads.

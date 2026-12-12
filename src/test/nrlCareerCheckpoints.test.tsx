@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,7 @@ import { createNrlCareer, readNrlCareerSave, reduceNrlCareer, type NrlCareerStat
 import { createNrlSeason, NRL_DOMESTIC_SCORING_MODEL, NRL_SAVE_KEY, reduceNrlSeason } from '@/lib/nrlManager';
 import { NRL_SAVE_SLOTS } from '@/lib/nrlSaveSlots';
 import { createSaveFence, fenceKeyOf, saveFence } from '@/lib/saveFence';
+import { settlePendingSaves } from '@/lib/safeStorage';
 import NrlTeamManager from '@/pages/NrlTeamManager';
 
 const { recordCompletion } = vi.hoisted(() => ({ recordCompletion: vi.fn() }));
@@ -64,6 +65,15 @@ function keepPlaying(year: number) {
   click('Start ' + (year + 1));
 }
 
+function holdNativeLocks() {
+  const grants: (() => void)[] = [];
+  const request = vi.fn((_name: string, _options: LockOptions, mutate: () => unknown) => new Promise<unknown>(resolve => {
+    grants.push(() => resolve(mutate()));
+  }));
+  vi.stubGlobal('navigator', { locks: { request } });
+  return { grants, request };
+}
+
 beforeEach(() => {
   localStorage.clear();
   recordCompletion.mockClear();
@@ -71,10 +81,94 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   NRL_SAVE_SLOTS.forEach(entry => saveFence.release(entry.saveKey));
 });
 
 describe('NRL career checkpoints', () => {
+  it.each(['manual', 'season'] as const)('rejects a queued %s restore after another tab committed a turn', async kind => {
+    const start = createNrlCareer('storm', 17);
+    const past = kind === 'manual' ? start : closedSeason(start);
+    const current = kind === 'manual' ? advance(past) : reduceNrlCareer(past, { type: 'startNextSeason' });
+    const source = kind === 'manual' ? pointKey(firstKey) : seasonPointKey(firstKey);
+    const active = bytes(current);
+    const historical = bytes(past);
+    const competing = bytes(advance(current));
+    put(firstKey, active);
+    put(source, historical);
+    put(fenceKeyOf(firstKey), '7');
+    const { request, grants } = holdNativeLocks();
+    open();
+
+    slotClick(1, kind === 'manual' ? 'Restore checkpoint' : 'Restore season checkpoint');
+    confirmRestore();
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      'dukb-nrl-save:' + firstKey, { mode: 'exclusive' }, expect.any(Function),
+    );
+    expect(raw(firstKey)).toBe(active);
+    expect(settlePendingSaves()).toBe(false);
+    const otherTab = createSaveFence(localStorage);
+    otherTab.adopt(firstKey);
+    expect(otherTab.write(firstKey, () => { put(firstKey, competing); return true; })).toBe('written');
+    await act(async () => { grants[0](); });
+
+    expect(screen.getByRole('status')).toHaveTextContent('This slot changed in another tab.');
+    expect(raw(firstKey)).toBe(competing);
+    expect(raw(source)).toBe(historical);
+    expect(raw(fenceKeyOf(firstKey))).toBe('8');
+    expect(backupKeysOf(NRL_SAVE_SLOTS[0], localStorage)).toHaveLength(0);
+  });
+
+  it('holds one queued round and blocks implicit navigation until the save is written', async () => {
+    const current = createNrlCareer('storm', 17);
+    const before = bytes(current);
+    put(firstKey, before);
+    put(fenceKeyOf(firstKey), '7');
+    const { request, grants } = holdNativeLocks();
+    const view = open('');
+    const next = view.container.querySelector<HTMLButtonElement>('[data-nrl-advance]')!;
+    fireEvent.click(next);
+
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      'dukb-nrl-save:' + firstKey, { mode: 'exclusive' }, expect.any(Function),
+    );
+    expect(next).toBeDisabled();
+    expect(raw(firstKey)).toBe(before);
+    expect(settlePendingSaves()).toBe(false);
+    fireEvent.click(next);
+    fireEvent.click(button('Career saves'));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('heading', { name: 'Slot 1' })).toBeNull();
+    await act(async () => { grants[0](); });
+
+    expect(readNrlCareerSave(raw(firstKey))?.season.round).toBe(current.season.round + 1);
+    expect(raw(fenceKeyOf(firstKey))).toBe('8');
+    expect(settlePendingSaves()).toBe(true);
+    click('Career saves');
+    expect(screen.getByRole('heading', { name: 'Slot 1' })).toBeVisible();
+  });
+
+  it('keeps an NRL round available for retry when its native lock request is refused', async () => {
+    const current = createNrlCareer('storm', 17);
+    const before = bytes(current);
+    put(firstKey, before);
+    const { request, grants } = holdNativeLocks();
+    request.mockRejectedValueOnce(new DOMException('Lock denied', 'SecurityError'));
+    const view = open('');
+    fireEvent.click(view.container.querySelector<HTMLButtonElement>('[data-nrl-advance]')!);
+
+    const retry = await screen.findByRole('button', { name: 'Retry save' });
+    expect(raw(firstKey)).toBe(before);
+    expect(raw(fenceKeyOf(firstKey))).toBeNull();
+    expect(request).toHaveBeenCalledTimes(1);
+    fireEvent.click(retry);
+    expect(request).toHaveBeenCalledTimes(2);
+    await act(async () => { grants[0](); });
+    expect(readNrlCareerSave(raw(firstKey))?.season.round).toBe(current.season.round + 1);
+    expect(raw(fenceKeyOf(firstKey))).toBe('1');
+    expect(screen.queryByRole('button', { name: 'Retry save' })).toBeNull();
+  });
+
   it('copies original v1 bytes and restores a real live half in another slot', () => {
     const v1 = bytes(reduceNrlSeason(createNrlSeason('storm', 17), { type: 'advance' }));
     const live = reduceNrlCareer(createNrlCareer('bears', 19, 2027), { type: 'startLive' });

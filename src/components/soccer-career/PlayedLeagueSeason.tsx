@@ -1,8 +1,11 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Button } from '@/components/ui/button';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
-import type { PlayedLeagueDefenseChoice, PlayedLeagueGoalChoice, PlayedLeaguePreparationChoice, PlayedLeagueView } from '@/lib/soccerCareerPlayedLeague';
+import type { PlayedLeagueBookView } from '@/lib/soccerCareerPlayedLeagueBook';
+import { playedLeagueCompletedMatches, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice, type PlayedLeaguePreparationChoice, type PlayedLeagueView } from '@/lib/soccerCareerPlayedLeague';
 import type { PlayerPreparationChoice } from '@/lib/soccerCareerMatchPreparation';
+import type { CareerPlayedLeagueView } from '@/lib/soccerCareerEngine';
+import type { PlayedChampionshipChoice, PlayedChampionshipView } from '@/lib/soccerCareerChampionshipPromotion';
 import { championshipPromotionExample } from '@/lib/soccerCareerChampionshipPromotionHelp';
 import { DefendTheBreak, DefenseReport } from './DefendTheBreak';
 import { BookDisclosure, LeagueBookDate, LeagueBookFixture, LeagueBookLeaders, LeagueBookRole } from './PlayedLeagueBook';
@@ -16,8 +19,8 @@ type Moment = NonNullable<PlayedLeagueView['pending']>;
 const screens: Screen[] = ['Matchday', 'Fixtures', 'Table'];
 const control = 'h-auto min-h-11 whitespace-normal px-3 py-2';
 
-function LeagueHelp({ roundCount, showPreparation = false, showBook = false, showDepth = false, showPromotion = false, showClubEstimates = false }: {
-  roundCount: number; showPreparation?: boolean; showBook?: boolean; showDepth?: boolean; showPromotion?: boolean; showClubEstimates?: boolean;
+function LeagueHelp({ roundCount, championship = false, showPreparation = false, showBook = false, showDepth = false, showPromotion = false, showClubEstimates = false }: {
+  roundCount: number; championship?: boolean; showPreparation?: boolean; showBook?: boolean; showDepth?: boolean; showPromotion?: boolean; showClubEstimates?: boolean;
 }) {
   return (
     <details className="rounded-lg border border-border px-3 text-sm" data-played-league-help="">
@@ -30,6 +33,8 @@ function LeagueHelp({ roundCount, showPreparation = false, showBook = false, sho
         {showBook && <p>Check Opponent squad before kickoff and open any finished score in Fixtures for the goals and team sheets. For example, if the opposing striker is out until Saturday, they can be picked again for Saturday’s match. Scoring leaders is under Table.</p>}
         {showDepth && <p>Academy call-up means the coach picked a reserve for this match. If a young fullback covers an injury and stays on the bench, the match report lists them as unused. Your place shows who else the coach picked in your group after preparation.</p>}
         {showPromotion && <p>{championshipPromotionExample} After the season, open Table in its replay for the results.</p>}
+        {championship && <p>For example, if you finish sixth, you host seventh in an eliminator. You can get forward to create chances or keep your shape to avoid opening space for the other team.</p>}
+        {championship && <p>Fixtures use the published opponent order and venues with simulated dates. The match reports use simulated team selections and roles, with verified senior names from the September 8 register where available.</p>}
         {showClubEstimates && <p>Open Preseason club estimates on Matchday. For example, an attack estimate 12% above league average and 8% fewer goals allowed suggest a club that starts the season strong at both ends. These are game estimates for the start of the season.</p>}
       </div>
     </details>
@@ -45,7 +50,7 @@ export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBo
   showDepth?: boolean;
   showPromotion?: boolean;
   showClubEstimates?: boolean;
-  onStart: () => void;
+  onStart?: () => void;
 }) {
   return (
     <section data-played-league-offer="" data-no-prerender="" className="space-y-3 rounded-xl border border-border bg-card p-3 text-sm">
@@ -53,8 +58,8 @@ export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBo
         <h3 className="font-bold">Play the {league} season</h3>
         <p className="text-muted-foreground">Play one matchday at a time. Your results decide where the club finishes.</p>
       </div>
-      <LeagueHelp roundCount={roundCount} showPreparation={showPreparation} showBook={showBook} showDepth={showDepth} showPromotion={showPromotion} showClubEstimates={showClubEstimates} />
-      <Button type="button" className={control} disabled={disabled} data-played-league-start="" onClick={onStart}>Play the league</Button>
+      <LeagueHelp roundCount={roundCount} championship={league === 'Championship'} showPreparation={showPreparation} showBook={showBook} showDepth={showDepth} showPromotion={showPromotion} showClubEstimates={showClubEstimates} />
+      {onStart && <Button type="button" className={control} disabled={disabled} data-played-league-start="" onClick={onStart}>Play the league</Button>}
     </section>
   );
 }
@@ -181,6 +186,7 @@ function Fixtures({ view, choice, chooseRound, selected, selectFixture }: {
   const book = view.book;
   const round = view.rounds.find(row => row.round === (choice ?? Math.max(view.roundsPlayed, 1)));
   if (!round) return null;
+  const completed = playedLeagueCompletedMatches(view, round.matches);
   const played = round.matches.find(match => match.home === view.club || match.away === view.club);
   const preparation = view.preparation?.receipts.find(receipt => receipt.round === round.round);
   return (
@@ -195,10 +201,10 @@ function Fixtures({ view, choice, chooseRound, selected, selectFixture }: {
       {book && round.round <= view.roundsPlayed && <p className="text-xs text-muted-foreground">Select a score to open its match report.</p>}
       <ul className="divide-y divide-border rounded-lg border border-border" aria-label={`Matchday ${round.round} fixtures`}>
         {round.matches.map(match => {
-          const complete = match.homeGoals !== null && match.awayGoals !== null;
+          const result = completed.get(match.id);
           const open = selected === match.id;
           const own = match.id === played?.id;
-          const score = complete ? `${match.homeGoals}-${match.awayGoals}` : 'v';
+          const score = result ? `${result.homeScore}-${result.awayScore}` : 'v';
           const cells = <>
             <span className="break-words">{match.home}</span>
             <span className="font-bold tabular-nums">{score}</span>
@@ -206,7 +212,7 @@ function Fixtures({ view, choice, chooseRound, selected, selectFixture }: {
           </>;
           const layout = `grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-2 py-2.5 text-center text-sm ${own ? 'bg-primary/10 font-bold' : ''}`;
           return <li key={match.id} data-played-league-fixture={match.id}>
-            {complete && book ? <>
+            {result && book ? <>
               <button type="button" className={`${layout} min-h-11 hover:bg-muted/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring`}
                 aria-label={`${match.home} ${score} ${match.away} match report`} aria-expanded={open} aria-controls={open ? reportId : undefined}
                 data-played-book-open={match.id} onClick={() => selectFixture(open ? null : match.id)}>{cells}</button>
@@ -265,11 +271,12 @@ function Table({ view, promotionPanel }: { view: PlayedLeagueView; promotionPane
         </table>
       </div>
       {view.book && <BookDisclosure label="Scoring leaders" marker="leaders">
-        <LeagueBookLeaders book={view.book} />
+        <LeagueBookLeaders read={view.book.leaders} />
       </BookDisclosure>}
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {view.qualifiedPlaces > 0 && <li>Top {view.qualifiedPlaces} league places qualify for the Champions League.</li>}
         {view.promotionPlaces > 0 && <li>Top {view.promotionPlaces} go up automatically.</li>}
+        {view.league === 'Championship' && view.year === 2026 && <li>Third through eighth enter the promotion play-offs.</li>}
         {view.relegationPlaces > 0 && <li>Bottom {view.relegationPlaces} go down.</li>}
       </ul>
       {view.tiebreakResults.length > 0 && <div className="space-y-1 rounded-lg border border-border p-3 text-sm">
@@ -285,8 +292,66 @@ function Table({ view, promotionPanel }: { view: PlayedLeagueView; promotionPane
   );
 }
 
-export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance, onNextDecision, onResolve, onDefend, onPrepare, onPreparationDecision, onTiebreak, onFinish, onBack, promotionPanel }: {
-  view: PlayedLeagueView;
+function playoffStage(match: { stage: 'eliminator' | 'semi' | 'final'; leg?: 1 | 2 }) {
+  return match.stage === 'eliminator' ? 'Eliminator' : match.stage === 'final' ? 'Final at Wembley'
+    : match.leg === 1 ? 'Semi-final, first leg' : 'Semi-final, second leg';
+}
+
+function ChampionshipPlayoff({ playoff, book, club, heading, disabled, onPlay }: {
+  playoff: PlayedChampionshipView;
+  book?: PlayedLeagueBookView;
+  club: string;
+  heading?: Ref<HTMLHeadingElement>;
+  disabled: boolean;
+  onPlay?: (id: string, choice: PlayedChampionshipChoice) => void;
+}) {
+  const next = playoff.nextOwn;
+  const opponent = next && (next.home === club ? next.away : next.home);
+  return (
+    <section className="space-y-3 rounded-lg border border-border p-3 text-sm" data-played-championship-playoff>
+      <h3 ref={heading} tabIndex={-1} className="font-bold outline-none">Championship promotion play-offs</h3>
+      {next && onPlay && <div className="space-y-2">
+        <Scoreboard fixture={{ ...next, homeGoals: null, awayGoals: null }} label={playoffStage(next)} />
+        <p>{next.minutes > 0
+          ? 'Get forward to create more chances, at the risk of leaving space behind you. Keep your shape to play normally.'
+          : 'You are out of the squad. Play continues without you.'}</p>
+        {book && opponent && <BookDisclosure key={next.id} label="Opponent squad" marker="playoff-opponent">
+          <LeagueBookFixture book={book} id={next.id} opponent={opponent} />
+        </BookDisclosure>}
+        <div className="grid gap-2 sm:grid-cols-2">
+          {next.minutes > 0 && <Button type="button" className={control} disabled={disabled}
+            data-played-championship-choice="positive" onClick={() => onPlay(next.id, 'positive')}>Play on the front foot</Button>}
+          <Button type="button" className={control} variant={next.minutes > 0 ? 'outline' : 'default'} disabled={disabled}
+            data-played-championship-choice="balanced" onClick={() => onPlay(next.id, 'balanced')}>{next.minutes > 0 ? 'Keep your shape' : 'Play match'}</Button>
+        </div>
+      </div>}
+      {playoff.winner && <p aria-live="polite" className="font-semibold">{playoff.winner} win promotion.</p>}
+      {playoff.fixtures.length > 0 && <ol aria-label="Promotion play-off results" className="divide-y divide-border rounded-lg border border-border">
+        {playoff.fixtures.map(match => {
+          const goals = match.regulation.map((score, side) => score + (match.extraTime?.[side] ?? 0));
+          return <li key={match.id} className="space-y-1 p-2" data-played-championship-fixture>
+            <p className="text-xs text-muted-foreground">{playoffStage(match)}</p>
+            <p className="break-words font-semibold">{match.home} {goals.join('-')} {match.away}</p>
+            {match.extraTime && <p className="text-xs">After extra time · 90 minutes {match.regulation.join('-')}</p>}
+            {match.penalties && <p className="text-xs">Penalties {match.penalties.join('-')}</p>}
+            {match.player && <p className="text-xs text-muted-foreground">
+              {match.player.minutes} minutes · {match.player.goals} goals · {match.player.assists} assists{match.player.cleanSheet && ' · Clean sheet'}
+            </p>}
+            {book && <BookDisclosure label="Match report" marker="playoff-report">
+              <LeagueBookFixture book={book} id={match.id} />
+            </BookDisclosure>}
+          </li>;
+        })}
+      </ol>}
+      {book?.playoffLeaders && playoff.fixtures.length > 0 && <BookDisclosure label="Play-off scoring leaders" marker="playoff-leaders">
+        <LeagueBookLeaders read={book.playoffLeaders} playoff />
+      </BookDisclosure>}
+    </section>
+  );
+}
+
+export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance, onNextDecision, onResolve, onDefend, onPrepare, onPreparationDecision, onTiebreak, onChampionshipPlayoff, onFinish, onBack, promotionPanel }: {
+  view: CareerPlayedLeagueView;
   disabled: boolean;
   readOnly?: boolean;
   promotionPanel?: ReactNode;
@@ -297,6 +362,7 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
   onPrepare?: (choice: PlayerPreparationChoice) => void;
   onPreparationDecision?: (id: string, choice: PlayedLeaguePreparationChoice) => void;
   onTiebreak?: (id: string) => void;
+  onChampionshipPlayoff?: (id: string, choice: PlayedChampionshipChoice) => void;
   onFinish?: () => void;
   onBack?: () => void;
 }) {
@@ -315,6 +381,8 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
   const goal = view.pending;
   const defense = view.defensePending;
   const tiebreak = view.tiebreak;
+  const playoff = view.championshipPlayoff;
+  const playoffFixtureId = playoff?.nextOwn?.id;
   const book = view.book;
   const estimates = view.clubEstimates;
   const opponent = view.nextOwn && (view.nextOwn.home === view.club ? view.nextOwn.away : view.nextOwn.home);
@@ -338,6 +406,9 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
     }
     previous.current = view.state;
   }, [view.state]);
+  useLayoutEffect(() => {
+    if (screen === 'Matchday' && playoffFixtureId) stopHeading.current?.focus({ preventScroll: true });
+  }, [playoffFixtureId, screen]);
   return (
     <section data-soccer-played-league={readOnly ? 'archive' : view.state} data-no-prerender=""
       className="mx-auto max-w-3xl space-y-3 rounded-2xl border border-border bg-card p-3 sm:p-5">
@@ -357,7 +428,10 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
           }}>{option}</Button>)}
       </div>
       <section ref={panel} id={panelId} className="space-y-3" aria-label={screen}>
-        {screen === 'Fixtures' && <Fixtures view={view} choice={fixtureRound} chooseRound={setFixtureRound} selected={selectedFixture} selectFixture={setSelectedFixture} />}
+        {screen === 'Fixtures' && <>
+          <Fixtures view={view} choice={fixtureRound} chooseRound={setFixtureRound} selected={selectedFixture} selectFixture={setSelectedFixture} />
+          {readOnly && playoff && <ChampionshipPlayoff playoff={playoff} book={book} club={view.club} disabled />}
+        </>}
         {screen === 'Table' && <Table view={view} promotionPanel={promotionPanel} />}
         {screen === 'Matchday' && (
           <>
@@ -391,7 +465,7 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
                     <div>
                       <h3 className="font-bold">Matchday {view.nextOwn.round}</h3>
                       <p className="break-words text-muted-foreground">{view.nextOwn.home === view.club ? `${view.nextOwn.away} (home)` : `${view.nextOwn.home} (away)`}</p>
-                      {view.nextOwn.date && <p className="text-xs text-muted-foreground"><LeagueBookDate date={view.nextOwn.date} /> · In-game date</p>}
+                      {view.nextOwn.date && <p className="text-xs text-muted-foreground"><LeagueBookDate date={view.nextOwn.date} /> · {view.league === 'Championship' ? 'Simulated date' : 'In-game date'}</p>}
                     </div>
                     {!book && !activePreparation && playControls}
                   </div>
@@ -408,7 +482,9 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
                   {book && playControls}
                   {canPlayToDecision && <p id={nextDecisionDescription} className="text-xs text-muted-foreground">Simulates and saves each matchday. Stops for a late chance, a break to defend, a playoff that affects the final table, or the end of the season.</p>}
                 </div>}
-                {view.state === 'finished' && !readOnly && <div className="space-y-2">
+                {playoff && !readOnly && <ChampionshipPlayoff playoff={playoff} book={book} club={view.club} heading={playoffFixtureId ? stopHeading : undefined}
+                  disabled={disabled} onPlay={onChampionshipPlayoff} />}
+                {view.state === 'finished' && !readOnly && !playoffFixtureId && <div className="space-y-2">
                   <h3 ref={stopHeading} tabIndex={-1} className="text-sm font-bold outline-none">League season complete</h3>
                   <Button type="button" className={control} disabled={disabled || !onFinish} data-played-league-finish="" onClick={onFinish}>Finish season</Button>
                 </div>}
@@ -431,7 +507,7 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
           </>
         )}
       </section>
-      <LeagueHelp roundCount={view.totalRounds} showPreparation={!!preparation} showBook={!!book} showDepth={!!book?.depth} showPromotion={!!promotionPanel} showClubEstimates={!!estimates} />
+      <LeagueHelp roundCount={view.totalRounds} championship={view.league === 'Championship'} showPreparation={!!preparation} showBook={!!book} showDepth={!!book?.depth} showPromotion={view.league === 'Championship' || !!promotionPanel} showClubEstimates={!!estimates} />
     </section>
   );
 }

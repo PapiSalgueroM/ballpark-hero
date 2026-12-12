@@ -384,6 +384,26 @@ describe('an NBA season, derived from its saved line', () => {
 });
 
 describe('the NBA playoff path', () => {
+  it('agrees with the saved champion without naming them as an earlier defeated opponent', () => {
+    const { ctx, key } = built(NBA_ROW());
+    const finalLoss = NBA_ROW({ teamResult: 'Lost the NBA Finals', poGames: 20 });
+    const previous = usPlayoffPath(NBA_SEASON, finalLoss, ctx, key)!;
+    const otherConference = ctx.order.slice(1 + ctx.confSlots);
+    const champion = otherConference.find(team => nbaTeamLabelOf(team) !== previous.steps.at(-1)?.opp)!;
+    expect(champion).toBeTruthy();
+    const replay = usPlayoffPath(NBA_SEASON, { ...finalLoss, championTeam: champion }, ctx, key)!;
+    expect(replay.steps.at(-1)).toMatchObject({ opp: nbaTeamLabelOf(champion), won: false });
+    expect(replay.steps.slice(0, -1)).toEqual(previous.steps.slice(0, -1));
+
+    const earlyExit = NBA_ROW({ teamResult: 'Lost in the conference semis', poGames: 10 });
+    const before = usPlayoffPath(NBA_SEASON, earlyExit, ctx, key)!;
+    const differentChampion = ctx.order.find(team => nbaTeamLabelOf(team) === before.steps[0].opp)!;
+    expect(differentChampion).toBeTruthy();
+    const after = usPlayoffPath(NBA_SEASON, { ...earlyExit, championTeam: differentChampion }, ctx, key)!;
+    expect(after.steps.some(step => step.won && step.opp === before.steps[0].opp)).toBe(false);
+    expect(after.steps.map(({ won, score }) => ({ won, score }))).toEqual(before.steps.map(({ won, score }) => ({ won, score })));
+  });
+
   it('lays out every depth and every number of playoff games that fits it', () => {
     const { ctx, key } = built(NBA_ROW());
     NBA_PLAYOFF_RESULTS.forEach((teamResult, i) => {

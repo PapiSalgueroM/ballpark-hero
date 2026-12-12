@@ -4,6 +4,7 @@ import {
   PARKED_PAIR_SAVE_VERSION, parkedKey, readClubManagerResumeSlot, readableClubManagerSave, READABLE_SAVE_VERSION, SAVE_KEY, SLOT_COUNT, SLOTS_INDEX_KEY,
 } from '@/lib/clubManagerSaveKeys';
 import { createSaveFence, fenceKeyOf, type FenceStore } from '@/lib/saveFence';
+import { CLUB_MANAGER_SAVE_LOCK, withCareerSaveLock } from '@/lib/careerSaveLock';
 
 const FILE_FORMAT = 'douknowball-club-manager';
 const FILE_VERSION = 1;
@@ -216,22 +217,24 @@ export async function importClubManagerSave(
         return storage.getItem(key) === raw;
       } catch { return false; }
     };
-    const final = targetStatus(storage, target, key);
-    if (final !== 'ready') return final;
-    if (signal?.aborted) return 'cancelled';
-    if (key !== SAVE_KEY) return commitPortableFile() ? 'imported' : 'failed';
+    return await withCareerSaveLock(CLUB_MANAGER_SAVE_LOCK, (): ImportResult => {
+      if (signal?.aborted) return 'cancelled';
+      const final = targetStatus(storage, target, key);
+      if (final !== 'ready') return final;
+      if (key !== SAVE_KEY) return commitPortableFile() ? 'imported' : 'failed';
 
-    const next = Number(target.activeGeneration ?? 0) + 1;
-    if (!Number.isSafeInteger(next)) return 'failed';
-    const fence = createSaveFence(storage);
-    fence.adopt(key);
-    let refused: ImportResult = 'failed';
-    const result = fence.write(key, () => {
-      const status = targetStatus(storage, target, key, String(next));
-      if (signal?.aborted) { refused = 'cancelled'; return false; }
-      if (status !== 'ready') { refused = status; return false; }
-      return commitPortableFile();
-    }, true);
-    return result === 'written' ? 'imported' : result === 'moved' ? 'changed' : refused;
+      const next = Number(target.activeGeneration ?? 0) + 1;
+      if (!Number.isSafeInteger(next)) return 'failed';
+      const fence = createSaveFence(storage);
+      fence.adopt(key);
+      let refused: ImportResult = 'failed';
+      const result = fence.write(key, () => {
+        const status = targetStatus(storage, target, key, String(next));
+        if (signal?.aborted) { refused = 'cancelled'; return false; }
+        if (status !== 'ready') { refused = status; return false; }
+        return commitPortableFile();
+      }, true);
+      return result === 'written' ? 'imported' : result === 'moved' ? 'changed' : refused;
+    });
   } catch { return signal?.aborted ? 'cancelled' : 'failed'; }
 }
