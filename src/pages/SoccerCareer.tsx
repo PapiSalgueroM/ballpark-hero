@@ -1862,7 +1862,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
             <ContinentalFinalCard preview={readPendingContinentalFinal(career)} canRecover={canRecoverPendingContinentalFinal(career)}
               disabled={saveMoved || saveFailed || !admittedSave} onResolve={handleResolveContinentalFinal} />
           ) : career.phase === 'played_league' ? (
-            playedLeague ? <PlayedLeagueSeason view={playedLeague} disabled={saveMoved || saveFailed || !admittedSave}
+            playedLeague ? <PlayedLeagueSeason view={playedLeague} worldId={career.playedMatchArchive?.worldId} disabled={saveMoved || saveFailed || !admittedSave}
               onAdvance={() => handlePlayedLeagueAction({ kind: 'round' })}
               onNextDecision={() => handlePlayedLeagueAction({ kind: 'next-decision' })}
               onPrepare={choice => handlePlayedLeagueAction({ kind: 'prepare', choice })}

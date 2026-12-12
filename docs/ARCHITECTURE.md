@@ -53,6 +53,8 @@ The first write integration saves the player's club's settled regular-season mat
 
 Soccer Career and both NBA Shared Season roles use a read-only athlete profile for name, age, position and overall rating. The source save owns those values. The adapter includes actor and world identifiers when they exist, and earlier Soccer Career saves display without either field. [Athlete profile evidence](audits/SHARED-ATHLETE-READ-PROFILE-2026-12-12.md)
 
+The same routes use the saved table for the next opponent's regular-season record. Soccer supplies wins, draws and losses. NBA supplies wins and losses. Both project their existing competition and season and include a saved world reference where available. [Team profile](../src/lib/simulationTeamProfile.ts) · [Mounted verification](../src/test/simulationTeamProfiles.test.tsx)
+
 ## Reuse decisions
 
 | Classification | Existing component | Boundary to preserve |

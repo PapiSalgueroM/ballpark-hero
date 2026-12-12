@@ -1060,12 +1060,15 @@ function projectMatchBook(league: PlayedLeague, rounds: PlayedLeagueView['rounds
   ));
 }
 
-export function playedLeagueCompletedMatches(view: Pick<PlayedLeagueView, 'league' | 'year'> & { worldId?: string }, matches: readonly PlayedLeagueFixture[]) {
+export function playedLeagueCompletedMatches(
+  view: Pick<PlayedLeagueView, 'league' | 'year'> & { worldId?: string }, matches: readonly PlayedLeagueFixture[],
+  stage: 'regular' | 'postseason' = 'regular',
+) {
   return indexCompletedMatches({
     sport: 'soccer', competition: view.league === 'Championship' ? 'championship' : 'premier-league', startYear: view.year,
     ...(view.worldId ? { worldId: view.worldId } : {}),
   }, matches.map(({ id, round, date, home, away, homeGoals, awayGoals }) => ({
-    id, stage: 'regular', round, home, away, homeScore: homeGoals, awayScore: awayGoals, ...(date ? { date } : {}),
+    id, stage, round, home, away, homeScore: homeGoals, awayScore: awayGoals, ...(date ? { date } : {}),
   })));
 }
 

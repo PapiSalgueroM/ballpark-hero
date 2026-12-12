@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mulberry32 } from '@/lib/leagueCore';
 import { initNbaLeague, NBA_TIPOFF_MIN, nbaMinContract, nbaStrength, simRound } from '@/lib/nbaFrontOffice';
 import { NBA_ROTATION_MINUTES } from '@/lib/nbaRotation';
 import { nbaFoStats, nbaLiveStats, NBA_STAT_COLS } from '@/lib/nbaSeasonStats';
+import { availableNbaSharedRehab, rehabNbaSharedAthlete } from '@/lib/nbaSharedRehab';
 import {
   advanceNbaSharedSeason,
   createNbaSharedSeason,
@@ -231,6 +232,53 @@ describe('NBA shared season', () => {
     expect(trainedAgain.trainedRound).toBe(nextRound.league.round);
     expect(trainedAgain.trainingSessions).toBe(2);
     expect(trainedAgain.revision).toBe(nextRound.revision);
+  });
+
+  it.each([
+    { seed: 26, playedRounds: 1, injury: 2, minutesAfter: [30, 30] },
+    { seed: 4, playedRounds: 6, injury: 3, minutesAfter: [0, 0] },
+  ])('spends one session with no random draws and shortens a $injury-round injury', ({ seed, playedRounds, injury, minutesAfter }) => {
+    const opening = createNbaSharedSeason({ ...options, seed });
+    const before = advanceNbaSharedSeason(opening, playedRounds);
+    const round = before.league.round;
+    const command = { worldId: before.id, season: before.league.season, round, role: 'career' } as const;
+    const player = (world: NbaSharedSeason) => world.league.teams[world.team].players.find(row => row.id === world.athleteId)!;
+    expect(player(before).out).toBe(injury);
+    expect(availableNbaSharedRehab(opening)).toBeNull();
+    expect(availableNbaSharedRehab({ ...before, trainingSessions: 6 })).toBeNull();
+    expect(availableNbaSharedRehab({ ...before, phase: 'postseason' })).toBeNull();
+    expect(availableNbaSharedRehab({ ...before, trainedRound: round })).toBeNull();
+    expect(rehabNbaSharedAthlete(before, { ...command, role: 'front-office' })).toBe(before);
+    expect(rehabNbaSharedAthlete(before, { ...command, worldId: 'different-world' })).toBe(before);
+    expect(rehabNbaSharedAthlete(before, { ...command, season: command.season - 1 })).toBe(before);
+    expect(rehabNbaSharedAthlete(before, { ...command, round: round - 1 })).toBe(before);
+
+    const raw = JSON.stringify(before);
+    const random = vi.spyOn(Math, 'random');
+    const entropy = vi.spyOn(crypto, 'getRandomValues');
+    let rehabbed: NbaSharedSeason;
+    try {
+      rehabbed = rehabNbaSharedAthlete(before, command);
+      expect(random).not.toHaveBeenCalled();
+      expect(entropy).not.toHaveBeenCalled();
+    } finally {
+      random.mockRestore();
+      entropy.mockRestore();
+    }
+    expect(JSON.stringify(before)).toBe(raw);
+    expect(rehabbed.games).toBe(before.games);
+    expect(rehabbed.results).toBe(before.results);
+    expect(rehabbed.league.schedule).toBe(before.league.schedule);
+    expect(rehabbed.league.teams[before.team].rotation).toBe(before.league.teams[before.team].rotation);
+    expect(player(rehabbed)).toEqual({ ...player(before), out: injury - 1 });
+    expect(rehabbed.trainedRound).toBe(round);
+    expect(rehabbed.trainingSessions).toBe(before.trainingSessions + 1);
+    expect(rehabNbaSharedAthlete(rehabbed, command)).toBe(rehabbed);
+    expect(trainNbaSharedAthlete(rehabbed)).toBe(rehabbed);
+
+    const next = (world: NbaSharedSeason) => advanceNbaSharedSeason(world).games.slice(-2).map(game => game.minutes[world.athleteId] ?? 0);
+    expect(next(before)).toEqual([0, 0]);
+    expect(next(rehabbed)).toEqual(minutesAfter);
   });
 
   it('commits a legal roster swap once while keeping the already played games fixed', () => {

@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import type { PlayedLeagueBookView } from '@/lib/soccerCareerPlayedLeagueBook';
 import { playedLeagueCompletedMatches, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice, type PlayedLeaguePreparationChoice, type PlayedLeagueView } from '@/lib/soccerCareerPlayedLeague';
+import { formatSimulationTeamRecord, soccerPlayedLeagueTeamProfile } from '@/lib/simulationTeamProfile';
 import type { PlayerPreparationChoice } from '@/lib/soccerCareerMatchPreparation';
 import type { CareerPlayedLeagueView } from '@/lib/soccerCareerEngine';
 import type { PlayedChampionshipChoice, PlayedChampionshipView } from '@/lib/soccerCareerChampionshipPromotion';
@@ -350,8 +351,9 @@ function ChampionshipPlayoff({ playoff, book, club, heading, disabled, onPlay }:
   );
 }
 
-export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance, onNextDecision, onResolve, onDefend, onPrepare, onPreparationDecision, onTiebreak, onChampionshipPlayoff, onFinish, onBack, promotionPanel }: {
+export function PlayedLeagueSeason({ view, worldId, disabled, readOnly = false, onAdvance, onNextDecision, onResolve, onDefend, onPrepare, onPreparationDecision, onTiebreak, onChampionshipPlayoff, onFinish, onBack, promotionPanel }: {
   view: CareerPlayedLeagueView;
+  worldId?: string;
   disabled: boolean;
   readOnly?: boolean;
   promotionPanel?: ReactNode;
@@ -386,6 +388,7 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
   const book = view.book;
   const estimates = view.clubEstimates;
   const opponent = view.nextOwn && (view.nextOwn.home === view.club ? view.nextOwn.away : view.nextOwn.home);
+  const opponentProfile = opponent && soccerPlayedLeagueTeamProfile(view, opponent, worldId);
   const receipt = view.receipt;
   const preparation = view.preparation;
   const activePreparation = !readOnly && preparation?.phase !== 'complete' ? preparation : undefined;
@@ -466,6 +469,9 @@ export function PlayedLeagueSeason({ view, disabled, readOnly = false, onAdvance
                       <h3 className="font-bold">Matchday {view.nextOwn.round}</h3>
                       <p className="break-words text-muted-foreground">{view.nextOwn.home === view.club ? `${view.nextOwn.away} (home)` : `${view.nextOwn.home} (away)`}</p>
                       {view.nextOwn.date && <p className="text-xs text-muted-foreground"><LeagueBookDate date={view.nextOwn.date} /> · {view.league === 'Championship' ? 'Simulated date' : 'In-game date'}</p>}
+                      {opponentProfile && <p className="text-xs text-muted-foreground" data-simulation-opponent-record>
+                        League record · {formatSimulationTeamRecord(opponentProfile.record)}
+                      </p>}
                     </div>
                     {!book && !activePreparation && playControls}
                   </div>

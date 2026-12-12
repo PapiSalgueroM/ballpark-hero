@@ -1,6 +1,7 @@
-import { advanceCareerPlayedLeague, type CareerState, type ClubData, type PlayedCareerAction } from './soccerCareerEngine';
+import { advanceCareerPlayedLeague, readPendingPlayedLeague, type CareerState, type ClubData, type PlayedCareerAction } from './soccerCareerEngine';
 import { clubKeyOf } from './soccerCareerLeagueWorld';
-import { playedLeagueCompletedMatches, playedLeagueOwnResults } from './soccerCareerPlayedLeague';
+import { playedLeagueCompletedMatches, playedLeagueOwnResults, type PlayedLeagueFixture } from './soccerCareerPlayedLeague';
+import { playedChampionshipBookFixtures } from './soccerCareerChampionshipBook';
 import type { MatchCompletedEventV1 } from './simulationMatchArchive';
 
 interface PlayedLeagueSubmission {
@@ -18,9 +19,20 @@ export function advancePlayedLeagueWithArchive(
   if (!prior || prior.edition !== edition || prior.rounds.length !== afterRound) return career;
   const next = advanceCareerPlayedLeague(career, clubs, action);
   const settled = next.pendingPlayedLeague?.ledger;
-  if (!settled || settled.edition !== edition || settled.rounds.length <= afterRound) return next;
+  if (next === career || !settled || settled.edition !== edition) return next;
 
-  const rows = playedLeagueOwnResults(settled, afterRound);
+  const playoff = action.kind === 'championship-playoff';
+  let rows: readonly PlayedLeagueFixture[];
+  if (playoff) {
+    const view = readPendingPlayedLeague(next);
+    const bracket = view?.championshipPlayoff;
+    const lastMatchday = view?.rounds.at(-1)?.matches[0]?.date;
+    if (!bracket || !lastMatchday || !bracket.fixtures.some(match => match.id === action.id)) return next;
+    rows = playedChampionshipBookFixtures(lastMatchday, bracket).filter(match => match.id === action.id);
+  } else {
+    if (settled.rounds.length <= afterRound) return next;
+    rows = playedLeagueOwnResults(settled, afterRound);
+  }
   if (!rows.length) return next;
   const archive = career.playedMatchArchive;
   if (archive !== undefined && (!archive || typeof archive.worldId !== 'string' || !archive.worldId
@@ -29,7 +41,8 @@ export function advancePlayedLeagueWithArchive(
       || event.payload?.kind !== 'MatchCompleted' || event.payload.version !== 1
       || event.payload.edition?.worldId !== archive.worldId))) return next;
   const worldId = archive?.worldId ?? createWorldId();
-  const matches = playedLeagueCompletedMatches({ league: settled.league, year: settled.year, worldId }, rows);
+  const matches = playedLeagueCompletedMatches({ league: settled.league, year: settled.year, worldId },
+    rows, playoff ? 'postseason' : 'regular');
   const previous = archive?.events ?? [];
   const recorded = new Set(previous.map(event => event.id));
   const events: MatchCompletedEventV1[] = [];

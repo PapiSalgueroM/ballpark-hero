@@ -5,6 +5,7 @@
  * CHAMPIONSHIP_CONTROL=legacy runs the same career without its opt-in marker.
  * SOCCER_RECOVERY_NOTICE_CONTROL=fixed restores the blocking placement for the legacy arm.
  * CHAMPIONSHIP_CONTROL=missing-event deletes the first committed event and must fail its check.
+ * CHAMPIONSHIP_CONTROL=missing-playoff-event does the same for the first settled play-off.
  * No requests leave the local test server.
  */
 import assert from 'node:assert/strict';
@@ -21,7 +22,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const port = Number(process.env.PORT || 4589);
 const base = new URL(process.env.BASE || `http://127.0.0.1:${port}`);
 const control = process.env.CHAMPIONSHIP_CONTROL || '';
-assert(['', 'legacy', 'missing-event'].includes(control), 'CHAMPIONSHIP_CONTROL must be legacy, missing-event or unset');
+assert(['', 'legacy', 'missing-event', 'missing-playoff-event'].includes(control), 'Unknown CHAMPIONSHIP_CONTROL');
 const noticeControl = process.env.SOCCER_RECOVERY_NOTICE_CONTROL;
 assert(noticeControl === undefined || (noticeControl === 'fixed' && control === 'legacy'), 'The fixed notice control requires the legacy arm.');
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname), 'use a loopback build or Vite server');
@@ -56,6 +57,7 @@ assert.deepEqual(scheduled(46).find(pair => pair.includes(club)), ['Derby County
 
 let checks = 0;
 let droppedEventId;
+let droppedEventRound;
 let noticeIntercepted = false;
 const missingEvent = round => `missing persisted match event for matchday ${round}`;
 const unreachableNextSeason = 'Next Season must remain reachable while the older save is offered';
@@ -227,6 +229,7 @@ async function run(page) {
         assert.equal(state.playedMatchArchive.events.length, original.events.length - 1, 'control did not change the saved archive');
         assert.deepEqual(state.pendingPlayedLeague.ledger.rounds, held.ledger.rounds, 'control must keep the completed score');
         droppedEventId = dropped.id;
+        droppedEventRound = round;
       }
     }
     checkMatchEvents(state, expected, worldId);
@@ -237,6 +240,13 @@ async function run(page) {
       await active.getByText('1 of 46 matchdays played', { exact: true }).waitFor();
       check('reload preserves the first result and the exact active save', await bytes(page) === firstBytes
         && await active.locator('[data-played-league-result]').getAttribute('aria-label') === score);
+      const upcoming = scheduled(2).find(pair => pair.includes(club)).find(team => team !== club);
+      const past = pairs.findIndex(pair => pair.includes(upcoming));
+      const [firstHome, firstAway] = held.ledger.rounds[0].scores[past];
+      const side = pairs[past][0] === upcoming ? firstHome - firstAway : firstAway - firstHome;
+      const record = side > 0 ? '1 win, 0 draws, 0 losses' : side < 0 ? '0 wins, 0 draws, 1 loss' : '0 wins, 1 draw, 0 losses';
+      check('next opponent record comes from its actual saved match', await active.locator('[data-simulation-opponent-record]').innerText()
+        === `League record · ${record}`);
     }
   }
   check('all 46 events reconcile to the committed club fixture scores and simulated dates', expected.length === rounds);
@@ -277,13 +287,42 @@ async function run(page) {
   let playedPositive = false;
   while (await balanced.isVisible()) {
     assert.ok(choices < 4, 'the play-offs never settled');
+    await opponent.locator(':scope > summary').click();
+    const preview = opponent.locator('[data-played-book-preview]');
+    await preview.waitFor();
+    const id = await preview.getAttribute('data-played-book-preview');
+    const date = await preview.locator('time').first().getAttribute('datetime');
+    await opponent.locator(':scope > summary').click();
     const attack = !playedPositive && await positive.isVisible();
     state = await commit(page, attack ? positive : balanced);
     choices++;
     playedPositive ||= attack;
     const actions = state.pendingPlayedLeague?.championshipPlayoff;
     assert.equal(actions?.length, choices, 'each input must save exactly one play-off decision');
-    assert.equal(actions.at(-1).choice, attack ? 'positive' : 'balanced');
+    assert.deepEqual(actions.at(-1), { id, choice: attack ? 'positive' : 'balanced' });
+    const ownRow = playoff.locator('[data-played-championship-fixture]').filter({ hasText: club }).nth(choices - 1);
+    await ownRow.waitFor();
+    const [stage, score] = await ownRow.locator(':scope > p').allTextContents();
+    const round = ({ Eliminator: 47, 'Semi-final, first leg': 48, 'Semi-final, second leg': 49, 'Final at Wembley': 50 })[stage];
+    const scoreParts = score.match(/^(.+) (\d+)-(\d+) (.+)$/);
+    assert.ok(round && scoreParts && id && date, 'the accepted play-off must have a round, fixture, date and goals');
+    const [, home, homeGoals, awayGoals, away] = scoreParts;
+    const action = 'championship-playoff';
+    expected.push({ fixture: { id, stage: 'postseason', round, date, home, away, homeScore: +homeGoals, awayScore: +awayGoals },
+      edition: state.pendingPlayedLeague.ledger.edition, command: { id: `after-${rounds}:${action}:${id}`, action } });
+    if (control === 'missing-playoff-event' && choices === 1) {
+      const original = state.playedMatchArchive;
+      const dropped = original.events.at(-1);
+      assert.equal(dropped.payload.id, id, 'control did not target the real play-off fixture');
+      const damaged = { ...state, playedMatchArchive: { ...original, events: original.events.slice(0, -1) } };
+      await page.evaluate(([key, value]) => localStorage.setItem(key, value), [saveKey, JSON.stringify(damaged)]);
+      state = unpack(await bytes(page));
+      assert.equal(state.playedMatchArchive.events.length, original.events.length - 1);
+      assert.deepEqual(state.pendingPlayedLeague.championshipPlayoff, actions, 'control must keep the played decision');
+      droppedEventId = dropped.id;
+      droppedEventRound = round;
+    }
+    checkMatchEvents(state, expected, worldId);
     if (choices === 1 && await balanced.isVisible()) {
       const afterChoice = await bytes(page);
       const progressed = await playoff.innerText();
@@ -295,6 +334,7 @@ async function run(page) {
   }
   check('player completes a play-off fixture and the live bracket shows all seven results', playedPositive
     && await playoff.locator('[data-played-championship-fixture]').count() === 7);
+  check('each accepted club play-off has one event with the report date and goals', expected.length === rounds + choices);
   const liveResults = await playoff.locator('[data-played-championship-fixture]').allTextContents();
   const liveBook = playoff.locator('[data-played-book-panel="playoff-report"]').first();
   await liveBook.locator(':scope > summary').click();
@@ -388,18 +428,18 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await run(page);
   assert.deepEqual(errors, []);
-  assert.notEqual(control, 'missing-event', 'CONTROL DID NOT FIRE: the missing event passed the browser assertions');
+  assert.ok(!control.startsWith('missing-'), 'CONTROL DID NOT FIRE: the missing event passed the browser assertions');
   assert.notEqual(noticeControl, 'fixed', 'CONTROL DID NOT FIRE: the fixed notice passed the pointer assertion');
-  console.log(`PASS playSoccerCareerChampionship ${viewport.width}x${viewport.height}: ${checks} checks${control ? ' (legacy control)' : ''}`);
+  console.log(`PASS playSoccerCareerChampionship ${viewport.width}x${viewport.height}: ${checks} checks${control ? ` (${control})` : ''}`);
 } catch (error) {
-  if (control === 'missing-event' && droppedEventId && error.code === 'ERR_ASSERTION' && error.message === missingEvent(1)) {
+  if (control.startsWith('missing-') && droppedEventId && error.code === 'ERR_ASSERTION' && error.message === missingEvent(droppedEventRound)) {
     console.error(`CONTROL FIRED: the save kept its score after deleting its real event ${droppedEventId}`);
   }
   if (noticeControl === 'fixed' && noticeIntercepted && error.code === 'ERR_ASSERTION' && error.message === unreachableNextSeason) {
     console.error('CONTROL FIRED: the fixed recovery notice intercepted Next Season');
   }
   console.error(error);
-  const badEventControl = control === 'missing-event' && (!droppedEventId || error.message !== missingEvent(1));
+  const badEventControl = control.startsWith('missing-') && (!droppedEventId || error.message !== missingEvent(droppedEventRound));
   const badNoticeControl = noticeControl === 'fixed' && (!noticeIntercepted || error.message !== unreachableNextSeason);
   process.exitCode = badEventControl || badNoticeControl ? 2 : 1;
 } finally {

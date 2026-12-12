@@ -1,3 +1,7 @@
+### December 12, 2026. Played promotion events and NBA rehab
+
+Soccer Career now saves the match event for each played Championship promotion fixture. The browser reconciled the receipts against the match-day and playoff reports at 390 and 1280 pixels. Both reference sports now display the next opponent's saved regular-season record. In the linked NBA season, spending one preparation session reduced a two-round injury to one. The athlete played 30 minutes in each of the next two games, and zero in the no-rehab control. Both NBA roles kept the saved receipt through rollover. Application types, the build and all 15 site-output checks passed. [Soccer play-offs](audits/SOCCER-PLAYED-MATCH-EVENTS-2026-12-12.md) · [NBA rehab](audits/NBA-SHARED-REHAB-2026-12-12.md)
+
 ### December 12, 2026. NFL, MLB, NHL and My Career recovery
 
 The NFL, MLB and NHL front offices and the four classic My Career routes now check the save they opened before writing under the same lock as recovery. The browser preserved the exact accepted Seattle, Boston baseball, Boston hockey and Green Bay athlete turns before restoring the chosen career. It also repeated the earlier three recoveries. The front office suite passed 157 focused tests and the shared athlete suite passed 227. The wider scanner still reports 12 direct-write and 51 refusal findings. [Classic recovery follow-up](audits/CLASSIC-CAREER-RECOVERY-2026-12-12.md#nfl-mlb-nhl-and-classic-my-career-follow-up)

@@ -1,8 +1,9 @@
 import { NBA_ROSTER_MAX, NBA_TIPOFF_MIN, nbaMinContract, type NbaLeague } from './nbaFrontOffice';
 import { signNbaSharedMinimum } from './nbaSharedSigning';
 import type { NbaSharedDraftReceipt } from './nbaSharedDraft';
-import { isNbaSharedSlate, NBA_SHARED_ROUNDS, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
+import { isNbaSharedSlate, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
 import { validNbaSharedMatchEvents } from './nbaSharedSeasonEvents';
+import { rehabNbaSharedAthlete } from './nbaSharedRehab';
 
 const DATABASE = 'dukb-nba-shared-season';
 const STORE = 'worlds';
@@ -93,13 +94,27 @@ function readFeaturedResults(
   return featured;
 }
 
+function validRehabSessions(value: unknown, athleteId: string, lastRound: number): boolean {
+  if (value === undefined) return true;
+  if (!Array.isArray(value) || value.length === 0 || value.length > NBA_SHARED_TRAINING_LIMIT) return false;
+  let previousRound = 0;
+  for (const receipt of value) {
+    if (!isRecord(receipt) || receipt.athleteId !== athleteId || !isScore(receipt.round)
+      || receipt.round <= previousRound || receipt.round > Math.min(lastRound, NBA_SHARED_ROUNDS)
+      || (receipt.from !== 2 && receipt.from !== 3) || receipt.to !== receipt.from - 1) return false;
+    previousRound = receipt.round;
+  }
+  return true;
+}
+
 function validSeasonRecord(value: Record<string, unknown>, phase: unknown): boolean {
   if (typeof value.team !== 'string' || typeof value.athleteId !== 'string'
     || !isRecord(value.league) || !isRecord(value.league.teams)
     || !Number.isInteger(value.league.round) || !Number.isInteger(value.league.season)
     || !Array.isArray(value.league.schedule) || value.league.schedule.length !== NBA_SHARED_ROUNDS
     || !value.league.schedule.every(isNbaSharedSlate) || !Array.isArray(value.league.freeAgents)
-    || !Array.isArray(value.games) || !Array.isArray(value.results) || !Array.isArray(value.postseason)) return false;
+    || !Array.isArray(value.games) || !Array.isArray(value.results) || !Array.isArray(value.postseason)
+    || !validRehabSessions(value.rehabSessions, value.athleteId, Number(value.league.round))) return false;
   const signing = value.openingSigning;
   if (signing !== undefined && (!isRecord(signing) || signing.season !== value.league.season || signing.team !== value.team
     || typeof signing.playerId !== 'string' || !signing.playerId || signing.playerId === value.athleteId
@@ -195,6 +210,14 @@ function readWorld(value: unknown): NbaSharedSeason | null {
   }
   const world = value as unknown as NbaSharedSeason;
   if (!validNbaSharedMatchEvents(world.id, world)) throw new Error(UNREADABLE_SAVE);
+  const rehab = world.rehabSessions?.at(-1);
+  if (rehab && (!isScore(world.trainingSessions) || world.trainingSessions < world.rehabSessions!.length
+    || world.trainingSessions > NBA_SHARED_TRAINING_LIMIT || !isScore(world.trainedRound) || world.trainedRound < rehab.round
+    || world.trainedRound > world.league.round
+    || (rehab.round === world.league.round && (world.trainedRound !== rehab.round
+      || world.league.teams[world.team].players.find(player => player?.id === world.athleteId)?.out !== rehab.to)))) {
+    throw new Error(UNREADABLE_SAVE);
+  }
   const history = value.seasonArchive;
   if (history !== undefined && (!Array.isArray(history) || !history.every((archived, index) =>
     isRecord(archived) && typeof archived.champion === 'string' && validSeasonRecord(archived, 'complete')
@@ -217,10 +240,11 @@ function keepsArchive(current: NbaSharedSeason, next: NbaSharedSeason): boolean 
   if (current.phase !== 'complete' || next.phase !== 'regular' || next.league.round !== 1
     || next.league.season !== current.league.season + 1 || next.champion !== null || next.postseason.length !== 0
     || next.team !== current.team || next.athleteId !== current.athleteId) return false;
-  const { league, games, results, postseason, champion, team, athleteId, openingSigning, matchEvents } = current;
+  const { league, games, results, postseason, champion, team, athleteId, openingSigning, matchEvents, rehabSessions } = current;
   const { draft, ...archived } = updated[history.length];
   return JSON.stringify(archived) === JSON.stringify({ league, games, results, postseason, champion, team, athleteId,
-    ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}) })
+    ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}),
+    ...(rehabSessions ? { rehabSessions } : {}) })
     && (!draft || draftRostersMatch(next.league, draft));
 }
 
@@ -244,6 +268,15 @@ function keepsOpeningSigning(current: NbaSharedSeason, next: NbaSharedSeason): b
     || JSON.stringify(current.openingSigning) === JSON.stringify(next.openingSigning);
   if (!next.openingSigning) return true;
   const accepted = signNbaSharedMinimum(current, next.openingSigning.playerId);
+  return accepted !== current && JSON.stringify({ ...accepted, revision: next.revision }) === JSON.stringify(next);
+}
+
+function keepsRehabSessions(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
+  if (current.league.season !== next.league.season) return next.rehabSessions === undefined;
+  if (current.rehabSessions === next.rehabSessions || JSON.stringify(current.rehabSessions) === JSON.stringify(next.rehabSessions)) return true;
+  const accepted = rehabNbaSharedAthlete(current, {
+    worldId: current.id, season: current.league.season, round: current.league.round, role: 'career',
+  });
   return accepted !== current && JSON.stringify({ ...accepted, revision: next.revision }) === JSON.stringify(next);
 }
 
@@ -304,6 +337,9 @@ export function commitNbaSharedSeason(expected: Revision | null, change: NbaShar
     }
     if (current ? !keepsOpeningSigning(current, next) : next.openingSigning !== undefined) {
       throw new Error('The signing must match the opening roster and market.');
+    }
+    if (current ? !keepsRehabSessions(current, next) : next.rehabSessions !== undefined) {
+      throw new Error('The rehab record must match the accepted athlete session.');
     }
     store.put(next, SLOT);
     return next;

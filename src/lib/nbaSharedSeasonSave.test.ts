@@ -8,6 +8,7 @@ import { NBA_ROSTER_MAX, nbaCapRoom, nbaCapUsed, nbaMinContract, nbaSign } from 
 import { nbaSharedMinimumAgents, signNbaSharedMinimum } from './nbaSharedSigning';
 import { advanceNbaSharedSeasonWithEvents } from './nbaSharedSeasonEvents';
 import { nbaSharedAthleteProfile } from './simulationAthleteProfile';
+import { rehabNbaSharedAthlete } from './nbaSharedRehab';
 
 const options = { name: 'Riley Mercer', position: 'G', team: 'BOS', seed: 48219 } as const;
 const unreadable = 'This shared season could not be read. Its saved data is still on this device.';
@@ -94,6 +95,102 @@ it('offers a minimum signing from the linked market only in Front office', async
   expect(athlete.queryByRole('button', { name: 'Sign for one year' })).toBeNull();
   expect(storage.bytes()).toBe(signedBytes);
   athlete.unmount();
+});
+
+it('lets only the athlete use a preparation slot to shorten an actual injury, with exact refusal and retry', async () => {
+  const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
+  const injured = advanceNbaSharedSeason(createNbaSharedSeason({ ...options, seed: 26 }));
+  const player = injured.league.teams[injured.team].players.find(row => row.id === injured.athleteId)!;
+  expect(player.out).toBe(2);
+  const storage = storedWorld(injured);
+  const before = storage.bytes();
+
+  const office = render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
+  expect(await office.findByText('2 injury rounds remaining')).toBeVisible();
+  expect(office.queryByRole('button', { name: 'Rehab session' })).toBeNull();
+  expect(storage.bytes()).toBe(before);
+  office.unmount();
+
+  const athlete = render(createElement(MemoryRouter, null, createElement(Board, { role: 'career' })));
+  const rehab = await athlete.findByRole('button', { name: 'Rehab session' });
+  expect(rehab).toBeEnabled();
+  expect(athlete.getByRole('button', { name: 'Train player' })).toBeDisabled();
+  storage.refuse(true);
+  fireEvent.click(rehab);
+  expect(await athlete.findByRole('alert')).toHaveTextContent('could not be saved');
+  expect(storage.bytes()).toBe(before);
+  storage.refuse(false);
+  fireEvent.click(rehab);
+  const receipt = 'Round 2 rehab cut recovery from 2 rounds to 1.';
+  await athlete.findByText(receipt);
+  expect(athlete.queryByRole('button', { name: 'Rehab session' })).toBeNull();
+  const kept = JSON.parse(storage.bytes()) as NbaSharedSeason;
+  expect(kept.revision).toBe(injured.revision + 1);
+  expect(kept.trainedRound).toBe(2);
+  expect(kept.trainingSessions).toBe(injured.trainingSessions + 1);
+  expect(kept.games).toEqual(injured.games);
+  expect(kept.results).toEqual(injured.results);
+  expect(kept.league.teams[injured.team].players.find(row => row.id === injured.athleteId)).toEqual({ ...player, out: 1 });
+  expect(storage.put).toHaveBeenCalledTimes(2);
+  expect(storage.put.mock.calls[0][0]).toEqual(kept);
+  athlete.unmount();
+
+  const keptBytes = storage.bytes();
+  const reopened = render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
+  expect(await reopened.findByText(receipt)).toBeVisible();
+  expect(reopened.queryByRole('button', { name: 'Rehab session' })).toBeNull();
+  expect(storage.bytes()).toBe(keptBytes);
+  reopened.unmount();
+});
+
+it('refuses stale, fabricated and erased rehab records and saves exact rehab history into the next season', async () => {
+  const injured = advanceNbaSharedSeason(createNbaSharedSeason({ ...options, seed: 26 }));
+  const storage = storedWorld(injured);
+  const original = storage.bytes();
+  const command = { worldId: injured.id, season: injured.league.season, round: injured.league.round, role: 'career' } as const;
+  const recover = vi.fn((world: NbaSharedSeason | null) => world && rehabNbaSharedAthlete(world, command));
+
+  await expect(loadNbaSharedSeason()).resolves.toEqual(injured);
+  expect(storage.bytes()).toBe(original);
+  expect(injured).not.toHaveProperty('rehabSessions');
+  const committed = (await commitNbaSharedSeason(injured, recover))!;
+  const accepted = storage.bytes();
+  expect(committed.rehabSessions).toEqual([{ athleteId: injured.athleteId, round: 2, from: 2, to: 1 }]);
+  await expect(commitNbaSharedSeason(injured, recover)).rejects.toBeInstanceOf(NbaSharedSeasonConflict);
+  expect(recover).toHaveBeenCalledTimes(1);
+  await expect(commitNbaSharedSeason(committed, recover)).resolves.toEqual(committed);
+  await expect(commitNbaSharedSeason(committed, world => ({ ...world!, rehabSessions: undefined })))
+    .rejects.toThrow('The rehab record must match the accepted athlete session.');
+  expect(storage.bytes()).toBe(accepted);
+  expect(storage.put).toHaveBeenCalledTimes(1);
+
+  const complete = (await commitNbaSharedSeason(committed, world => advanceNbaSharedSeason(advanceNbaSharedSeason(world!, NBA_SHARED_ROUNDS))))!;
+  const nextYear = (await commitNbaSharedSeason(complete, world => startNextNbaSharedSeason(world!)))!;
+  expect(nextYear).not.toHaveProperty('rehabSessions');
+  expect(nextYear.trainingSessions).toBe(0);
+  expect(nextYear.seasonArchive![0].rehabSessions).toEqual(committed.rehabSessions);
+  expect(nextYear.seasonArchive![0].results).toEqual(complete.results);
+  const rolledBytes = storage.bytes();
+  await expect(loadNbaSharedSeason()).resolves.toEqual(nextYear);
+  expect(storage.bytes()).toBe(rolledBytes);
+  const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
+  for (const role of ['career', 'front-office'] as const) {
+    const view = render(createElement(MemoryRouter, null, createElement(Board, { role })));
+    fireEvent.click(await view.findByRole('button', { name: 'Season archive' }));
+    fireEvent.click(view.getByText('Rehab history', { exact: true }));
+    expect(view.getByText('Round 2 rehab cut recovery from 2 rounds to 1.')).toBeVisible();
+    expect(storage.bytes()).toBe(rolledBytes);
+    view.unmount();
+  }
+
+  const fake = structuredClone(injured);
+  fake.trainedRound = 2;
+  fake.trainingSessions = 1;
+  fake.rehabSessions = [{ athleteId: fake.athleteId, round: 2, from: 3, to: 2 }];
+  const seeded = storedWorld(injured);
+  await expect(commitNbaSharedSeason(injured, () => fake)).rejects.toThrow('The rehab record must match the accepted athlete session.');
+  expect(seeded.put).not.toHaveBeenCalled();
+  expect(seeded.bytes()).toBe(original);
 });
 
 it('commits one modeled minimum while over the cap, refusing a failed, stale or late offer', async () => {

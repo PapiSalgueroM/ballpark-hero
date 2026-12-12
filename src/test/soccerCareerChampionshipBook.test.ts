@@ -5,6 +5,8 @@ import {
 } from '@/lib/soccerCareerEngine';
 import { CHAMPIONSHIP_PROMOTION_2026 } from '@/lib/soccerCareerChampionshipPromotion';
 import { PLAYED_CHAMPIONSHIP_2026 } from '@/lib/soccerCareerPlayedLeague';
+import { advancePlayedLeagueWithArchive } from '@/lib/soccerCareerPlayedLeagueEvents';
+import { parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 
 const clubs = FALLBACK_CLUBS;
 
@@ -110,4 +112,46 @@ it('carries injured players out of later play-off team sheets without mutating t
   expect(side.bench.some(player => player.id === injury.player.id)).toBe(false);
   expect(settled.book!.leaders()).toEqual(regular);
   expect(before.book!.playoffLeaders!().matches).toBe(0);
+});
+
+it('records only accepted play-off decisions as postseason events and keeps them after season finish', () => {
+  const input = throughRegularSeason(open('Championship Match Book 8'));
+  const opening = serializeSoccerCareerSave(input, 1);
+  const world = vi.fn(() => 'promotion-world');
+  const edition = input.pendingPlayedLeague!.ledger.edition;
+  const submit = (career: CareerState, action: PlayedCareerAction) =>
+    advancePlayedLeagueWithArchive(career, clubs, { edition, afterRound: 46, action }, world);
+  let state = input;
+
+  for (let round = 47; round <= 50; round++) {
+    const view = readPendingPlayedLeague(state)!;
+    const pending = view.championshipPlayoff!.nextOwn!;
+    const date = view.book!.fixture(pending.id)!.date;
+    const action = { kind: 'championship-playoff', id: pending.id, choice: 'balanced' } as const;
+    const rejected = submit(state, { ...action, id: 'another-fixture' });
+    expect(rejected).toBe(state);
+    const accepted = submit(state, action);
+    const match = readPendingPlayedLeague(accepted)!.championshipPlayoff!.fixtures.find(row => row.id === pending.id)!;
+    const [homeScore, awayScore] = match.regulation.map((goals, side) => goals + (match.extraTime?.[side] ?? 0));
+    const event = accepted.playedMatchArchive!.events.at(-1)!;
+    expect(accepted.playedMatchArchive!.events).toHaveLength(round - 46);
+    expect(event).toMatchObject({
+      worldId: 'promotion-world', subject: { kind: 'match', id: pending.id },
+      source: { action: action.kind, commandId: expect.stringContaining(`after-46:${action.kind}:${pending.id}`) },
+      timestamp: { season: 2026, round, date },
+      payload: { stage: 'postseason', round, date, home: match.home, away: match.away, homeScore, awayScore },
+    });
+    expect(submit(accepted, action)).toBe(accepted);
+    state = parseSoccerCareerSave(serializeSoccerCareerSave(accepted, 1)) as CareerState;
+  }
+
+  const archivedEvents = state.playedMatchArchive!.events;
+  expect(archivedEvents.at(-1)!.payload).toMatchObject({ homeScore: 1, awayScore: 1 });
+  expect(readPendingPlayedLeague(state)!.championshipPlayoff!.fixtures.at(-1)!.penalties).toEqual([2, 4]);
+  const finished = seeded(972, () => submit(state, { kind: 'finish' }));
+  const reloaded = parseSoccerCareerSave(serializeSoccerCareerSave(finished, 1)) as CareerState;
+  expect(reloaded.playedMatchArchive!.events).toEqual(archivedEvents);
+  expect(readCareerPlayedLeagueView(reloaded.seasons.at(-1)!)!.championshipPlayoff!.winner).toBe('Wolves');
+  expect(serializeSoccerCareerSave(input, 1) === opening).toBe(true);
+  expect(world).toHaveBeenCalledTimes(1);
 });

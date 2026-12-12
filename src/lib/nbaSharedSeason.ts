@@ -11,6 +11,7 @@ import { nbaSetRotationSlot } from './nbaRotation';
 import { nbaBoxScore, nbaCloseSeasonStats, type NbaBox } from './nbaSeasonStats';
 import { chooseNbaSharedDraftProspect, type NbaSharedDraftReceipt } from './nbaSharedDraft';
 import type { NbaSharedSigningReceipt } from './nbaSharedSigning';
+import type { NbaSharedRehabReceipt } from './nbaSharedRehab';
 import { indexCompletedMatches, type MatchCompletedEventV1 } from './simulationMatchArchive';
 
 export { previewNbaSharedDraft } from './nbaSharedDraft';
@@ -59,6 +60,7 @@ export interface NbaSharedSeasonRecord {
   champion: string | null;
   postseason: SeriesResult[];
   openingSigning?: NbaSharedSigningReceipt;
+  rehabSessions?: NbaSharedRehabReceipt[];
   /** Only fixtures settled by a new accepted linked command. Older scores remain as saved. */
   matchEvents?: MatchCompletedEventV1[];
 }
@@ -266,12 +268,13 @@ export function advanceNbaSharedSeason(world: NbaSharedSeason, rounds = 1): NbaS
 
 export function startNextNbaSharedSeason(world: NbaSharedSeason, prospectId?: string): NbaSharedSeason {
   if (world.phase !== 'complete' || !world.champion) return world;
-  const { openingSigning, matchEvents, ...continuing } = world;
+  const { openingSigning, matchEvents, rehabSessions, ...continuing } = world;
   const { league, games, results, postseason, champion, team, athleteId } = continuing;
   const draft = prospectId === undefined ? null : chooseNbaSharedDraftProspect(world, prospectId);
   if (prospectId !== undefined && !draft) return world;
   const archived: NbaSharedSeasonArchive = structuredClone({ league, games, results, postseason, champion, team, athleteId,
-    ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}) });
+    ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}),
+    ...(rehabSessions ? { rehabSessions } : {}) });
   if (draft) archived.draft = draft.receipt;
   const year = league.season + 1;
   const seed = hash32(world.seed, year);

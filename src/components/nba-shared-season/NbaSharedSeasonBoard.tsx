@@ -13,7 +13,9 @@ import {
 } from '@/lib/nbaSharedSeason';
 import { advanceNbaSharedSeasonWithEvents, type NbaSharedTurnAction } from '@/lib/nbaSharedSeasonEvents';
 import { nbaSharedMinimumAgents, signNbaSharedMinimum, type NbaSharedSigningReceipt } from '@/lib/nbaSharedSigning';
+import { availableNbaSharedRehab, rehabNbaSharedAthlete, type NbaSharedRehabReceipt } from '@/lib/nbaSharedRehab';
 import { nbaSharedAthleteProfile } from '@/lib/simulationAthleteProfile';
+import { formatSimulationTeamRecord, nbaSharedTeamProfile } from '@/lib/simulationTeamProfile';
 import type { MatchCompletedV1 } from '@/lib/simulationMatchArchive';
 
 type Role = 'career' | 'front-office';
@@ -309,6 +311,14 @@ function SeasonArchive({ world }: { world: NbaSharedSeason }) {
       <SeasonRecap world={archived} />
       <SeasonLine world={archived} />
       {archived.openingSigning && <SigningReceipt signing={archived.openingSigning} />}
+      {archived.rehabSessions && (
+        <details>
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary">Rehab history</summary>
+          <ul className="list-inside list-disc text-sm">
+            {archived.rehabSessions.map(session => <li key={session.round}>{rehabSummary(session)}</li>)}
+          </ul>
+        </details>
+      )}
       <Schedule key={`schedule-${archived.league.season}`} world={archived} completed={completed} />
       <ArchivedLeagueScores key={`scores-${archived.league.season}`} results={completed} />
       {archived.draft && (
@@ -337,6 +347,10 @@ function SigningReceipt({ signing }: { signing: NbaSharedSigningReceipt }) {
   return <p className="text-sm" data-shared-opening-signing={signing.playerId}>
     Signed {signing.name} · {signing.position} · 1 year · ${signing.salary.toFixed(1)}M
   </p>;
+}
+
+function rehabSummary({ round, from, to }: NbaSharedRehabReceipt): string {
+  return `Round ${round} rehab cut recovery from ${from} rounds to ${to}.`;
 }
 
 function FreeAgents({ world, pending, onSign }: {
@@ -539,12 +553,16 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
   const activePanel = panels.find(item => item.id === panel);
   const canTrain = world?.phase === 'regular' && world.trainedRound !== world.league.round
     && world.trainingSessions < NBA_SHARED_TRAINING_LIMIT && athlete && athlete.out === 0 && athlete.ovr < athlete.pot;
+  const canRehab = career && world && availableNbaSharedRehab(world) !== null;
+  const latestRehab = world?.rehabSessions?.at(-1);
   const nextFixture = world?.phase === 'regular'
     ? world.league.schedule?.[world.league.round - 1]?.find(game => game.split('-').includes(world.team))
     : undefined;
   const [home, away] = nextFixture?.split('-') ?? [];
-  const nextOpponent = world && home && away
-    ? `${home === world.team ? 'vs' : 'at'} ${teamName(home === world.team ? away : home)}`
+  const opponent = world && home && away ? (home === world.team ? away : home) : undefined;
+  const opponentProfile = world && opponent && nbaSharedTeamProfile(world, opponent, teamName);
+  const nextOpponent = world && opponent
+    ? `${home === world.team ? 'vs' : 'at'} ${opponentProfile ? opponentProfile.name : teamName(opponent)}`
     : '';
   const perform = (change: (current: NbaSharedSeason) => NbaSharedSeason) =>
     commit(current => current ? change(current) : current);
@@ -645,12 +663,19 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
             {profile && athlete && <p className="mt-1 break-words text-sm text-muted-foreground">
               {profile.name} · {profile.position} · {profile.overall} OVR · Age {profile.age}{athlete.out > 0 ? ' · Injured' : ''}
             </p>}
+            {athlete && athlete.out > 0 && <p className="mt-1 text-sm text-muted-foreground">
+              {athlete.out} injury {athlete.out === 1 ? 'round' : 'rounds'} remaining
+            </p>}
+            {latestRehab && <p className="mt-1 text-sm" data-shared-rehab-receipt>{rehabSummary(latestRehab)}</p>}
             {world.openingSigning && <SigningReceipt signing={world.openingSigning} />}
             <p ref={phaseLabel} tabIndex={-1} className="mt-1 text-sm" data-shared-season-phase role={simulatingRegularSeason ? 'status' : undefined}>
               {simulatingRegularSeason ? `Saved ${world.league.round - 1} of ${NBA_SHARED_ROUNDS} rounds`
                 : world.phase === 'regular' ? `Round ${world.league.round} of ${NBA_SHARED_ROUNDS}${nextOpponent ? ` · Next ${nextOpponent}` : ''}`
                   : world.phase === 'postseason' ? 'Regular season finished · Postseason ready' : 'Season complete'}
             </p>
+            {opponentProfile && !simulatingRegularSeason && <p className="mt-1 text-xs text-muted-foreground" data-simulation-opponent-record>
+              Opponent record · {formatSimulationTeamRecord(opponentProfile.record)}
+            </p>}
             <div className="mt-3 flex flex-wrap gap-2">
               {world.phase === 'regular' && <>
                 <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => play('play-round')}>Play next round</button>
@@ -665,9 +690,14 @@ export default function NbaSharedSeasonBoard({ role }: { role: Role }) {
                 <button type="button" className={buttonClass} disabled={pending || !canTrain}
                   onClick={() => { void perform(trainNbaSharedAthlete); }}>Train player</button>
               )}
+              {canRehab && <button type="button" className={buttonClass} disabled={pending} onClick={() => {
+                const command = { worldId: world.id, season: world.league.season, round: world.league.round, role };
+                void perform(current => rehabNbaSharedAthlete(current, command));
+              }}>Rehab session</button>}
             </div>
             {career && world.phase === 'regular' && <p className="mt-2 text-xs text-muted-foreground">
-              {world.trainingSessions} of {NBA_SHARED_TRAINING_LIMIT} training sessions used. Training gives +1 OVR once per round when healthy and below your ceiling.
+              {world.trainingSessions} of {NBA_SHARED_TRAINING_LIMIT} preparation sessions used. Training gives +1 OVR once per round when healthy and below your ceiling.
+              {canRehab ? ' Rehab uses one session to cut recovery by one round.' : ''}
             </p>}
           </section>
 
