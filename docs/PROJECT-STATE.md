@@ -1,3 +1,7 @@
+### December 12, 2026. Club Manager world identity and NFL Career Log replays
+
+Club Manager saved a distinct world ID for new current, historical and custom appointments. Normal reload and slot switches kept each ID and its original simulation seed. Opening an older save produced the same normalized bytes on the old and new builds. The unchanged Hot Seat harness covered 40 accepted handovers and 360 slot-handling cases. NFL My Career played a second year and reopened its first year's 17 games from Career Log at 390 and 1280 pixels. A changed replay can only open if it still agrees with the saved season. The same original 22 historical markup comparisons failed both before and after this change. [Club Manager identity](audits/CLUB-MANAGER-WORLD-IDENTITY-2026-12-12.md) and [NFL replay archive](audits/NFL-MY-CAREER-SAVED-REPLAY-2026-12-12.md)
+
 ### December 12, 2026. Three isolated NBA Shared Season worlds
 
 Both roles now open Worlds 1, 2 and 3. World 1 keeps the original link and active save. Phone and desktop reopened World 2 across roles and preserved its 1,319 archived scores. An identical-seed World 3 stayed distinct and untouched. Redirecting a native write to the original key failed the intended byte comparison. [Linked worlds verification](audits/NBA-SHARED-WORLDS-2026-12-12.md)

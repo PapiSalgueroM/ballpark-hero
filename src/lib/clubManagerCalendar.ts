@@ -1146,6 +1146,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
     return null;
   }
   if (fresh.clubName !== club) return null;
+  if (career.worldId !== undefined) fresh.worldId = career.worldId;
   if (career.inSeasonRatings) fresh.inSeasonRatings = true;
   if (career.worldRatingSeason === career.season) fresh.worldRatingSeason = fresh.season;
   /* Round 1021 review: fresh is a season one save, so in the 2020-21 era it

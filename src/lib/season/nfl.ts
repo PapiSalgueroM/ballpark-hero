@@ -599,7 +599,7 @@ export const NFL_SEASON: UsSeasonBind = {
   dealUnnamed: nflDealUnnamed,
   finish,
   check,
-  readSavedSeason: readNflCareerReplay,
+  readSavedSeason: row => readNflCareerReplay(row, NFL_SEASON),
   view: {
     words: { round: 'Game', title: 'Season Center', unnamed: 'another team' },
     copy: {

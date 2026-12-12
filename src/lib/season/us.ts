@@ -291,7 +291,6 @@ export function buildUsSeason(
     return { ok: false, why: 'held', line };
   }
   if (!(row.games > 0) || row.teamResult === 'SUSPENDED') return { ok: false, why: 'empty', line: 'There are no games to show for this season.' };
-  const key = usSeasonKey(bind, career, row);
   const shapeAt = bind.shapeOf ? bind.shapeOf(eraId, row.year) : usLeagueShape(bind.slug, eraId, row.year);
   const slots = slotOrder(bind, shapeAt, eraId, row.team);
   const shape = slots ? shapeAt : null;
@@ -304,6 +303,17 @@ export function buildUsSeason(
     name: career.name, pos, eraId, team: row.team, teamLabel, year: row.year, length, shape, order, names,
     divSlots: slots ? slots.divSlots : 0, confSlots: slots ? slots.confSlots : 0,
   };
+  const key = usSeasonKey(bind, ctx, row);
+  return { ok: true, sport: usSeasonRules(bind, row, ctx, key), ctx, key };
+}
+
+/** Rules for an existing season context, shared by generation and receipt verification. */
+export function usSeasonRules(
+  bind: UsSeasonBind, row: UsRow, ctx: UsSeasonCtx, key: string,
+): SeasonSport<UsRow, UsSeasonCtx> {
+  const { shape, pos, eraId, length, names, order, teamLabel } = ctx;
+  const teams = names.length;
+  const unnamed = bind.view.words.unnamed;
   const resultBand = usBandOf(usBindOf(bind, row.year), row.teamResult);
   const { clubWins, clubLosses } = row;
   const hasClubRecord = bind.slug === 'nba' && resultBand
@@ -312,7 +322,7 @@ export function buildUsSeason(
   const band = hasClubRecord ? [clubWins, clubWins] : resultBand;
   const target: TeamTarget = band ? { kind: 'record', winsMin: band[0], winsMax: band[1] } : { kind: 'none' };
   const frame: Frame = { mode: 'record', teams, games: length, rule: null, cap: bind.cap };
-  const sport: SeasonSport<UsRow, UsSeasonCtx> = {
+  return {
     id: bind.slug,
     seasonKey: () => key,
     frame: () => frame,
@@ -332,14 +342,14 @@ export function buildUsSeason(
     },
     meanBase: (k, g) => bind.meanBase(k, g, row, keyedRng(`${key}|form|${k}|${g.md}`)()),
     subChance: () => 0,
-    labels: facts => facts.map((s): SlotLabel => (slots
+    labels: facts => facts.map((s): SlotLabel => (shape
       ? { name: names[s.slot], named: true, key: order[s.slot] }
       : s.slot === 0 ? { name: teamLabel, named: true, key: row.team } : { name: unnamed, named: false, key: `u${s.slot}` })),
     finish: (games, _row, _ctx, rng) => bind.finish(games, row, pos, rng, ctx),
     check: (_row, _ctx, s) => {
       const out: string[] = [];
       if (s.labels[0]?.name !== teamLabel) out.push('slot 0 is not his team');
-      if (slots) {
+      if (shape) {
         if (new Set(s.labels.map(l => l.name)).size !== s.labels.length) out.push('a team is named twice');
         if (s.labels.some(l => !l.named)) out.push('a named season has an unnamed team');
       } else if (s.labels.slice(1).some(l => l.named || l.name !== unnamed)) out.push('an unnamed season names a team');
@@ -348,7 +358,6 @@ export function buildUsSeason(
     },
     words: bind.view.words,
   };
-  return { ok: true, sport, ctx, key };
 }
 
 /** How many playoff rounds a result means he played, and whether he won the last one; null: no postseason. */

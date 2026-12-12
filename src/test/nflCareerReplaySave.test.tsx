@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { compressToUTF16 } from 'lz-string';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
@@ -25,7 +26,7 @@ afterEach(() => {
 
 const raw = () => localStorage.getItem(sport.saveKey)!;
 const saved = () => JSON.parse(raw()) as { c: CareerState; phase: string };
-const readReplay = (line: SeasonLine) => readNflCareerReplay(line as unknown as UsRow);
+const readReplay = (line: SeasonLine) => readNflCareerReplay(line as unknown as UsRow, NFL_SEASON);
 const mount = () => render(<MemoryRouter><NflMyCareerBoard /></MemoryRouter>);
 
 function install(contractYears = 3) {
@@ -119,6 +120,48 @@ it('cannot commit a loaded replay over a career replaced by a different tab', as
   await act(async () => resolve(recordNflPlayedSeason));
   expect(raw()).toBe(other);
   expect(saved().c.seasons).toHaveLength(0);
+});
+
+type SavedReplay = NonNullable<ReturnType<typeof readReplay>>;
+
+function changedReplay(change: (receipt: SavedReplay) => void) {
+  const career = install();
+  const line = sport.simSeason(career, 83, keyedRng('NFL saved replay summary')).line;
+  recordNflPlayedSeason(career, line);
+  const original = readReplay(line)!;
+  expect(original.season.games).toHaveLength(17);
+  const changed = structuredClone(original);
+  change(changed);
+  expect(changed).not.toEqual(original);
+  return { ...line, nflReplay: { version: 1, data: compressToUTF16(JSON.stringify(changed)) } } as SeasonLine;
+}
+
+it('refuses a replay whose game stats disagree with the same saved season totals', () => {
+  const altered = changedReplay(({ season }) => {
+    const game = season.games.find(game => game.played && typeof game.line.passYds === 'number')!;
+    expect(game.line.passYds).toBeLessThan(520);
+    game.line.passYds++;
+  });
+  expect(readReplay(altered)).toBeNull();
+});
+
+it('refuses fully reconciled scores that put the club outside its saved season result', () => {
+  const altered = changedReplay(({ season }) => {
+    expect(season.target.kind).toBe('record');
+    if (season.target.kind !== 'record') throw new Error('Expected a recorded team result');
+    const wins = season.games.filter(game => game.us > game.them);
+    const lossesNeeded = wins.length - season.target.winsMin + 1;
+    expect(lossesNeeded).toBeGreaterThan(0);
+    expect(wins.length).toBeGreaterThanOrEqual(lossesNeeded);
+    for (const game of wins.slice(0, lossesNeeded)) {
+      const fieldGoals = Math.floor((game.us - game.them) / 3) + 1;
+      game.them += 3 * fieldGoals;
+      for (let i = 0; i < fieldGoals; i++) game.events.push({ min: 60, kind: 'fg', side: 'them', pts: 3 });
+      season.rounds[game.md - 1][0][game.home ? 3 : 2] = game.them;
+    }
+    expect(season.games.filter(game => game.us > game.them)).toHaveLength(season.target.winsMin - 1);
+  });
+  expect(readReplay(altered)).toBeNull();
 });
 
 it('reconstructs older rows and treats an unreadable new receipt as an unavailable replay', async () => {

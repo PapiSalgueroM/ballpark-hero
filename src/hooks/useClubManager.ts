@@ -77,6 +77,7 @@ import { validWorldEdit } from '@/lib/clubManagerWorldEdit';
 import type { CareerSetup, CurrencyCode } from '@/lib/clubManagerStart';
 import type { SkillTree } from '@/lib/clubManagerXp';
 import { assignShirtNumber } from '@/lib/clubManagerShirtNumbers';
+import { newSimulationWorldId } from '@/lib/simulationWorldId';
 
 export type CMPhase = 'boot' | 'resume' | 'clubSelect' | 'hub' | 'halftime' | 'matchResult' | 'seasonEnd' | 'sacked' | 'retired';
 
@@ -964,6 +965,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     if (isScopedStarterClub(club) && (era !== DEFAULT_ERA_ID || edit)) return;
     const begin = () => {
       const fresh = startCareer(club, era, undefined, manager, undefined, edit, CAREER_RULES);
+      fresh.worldId = newSimulationWorldId();
       /* Round 549: a mid season takeover plays the run-in first, under the
          manager before you, and hands the club over where it stands. */
       const s = setUpCareer(entry ? startMidSeason(fresh, entry) : beginLeagueCoachSeason(fresh), setup, rebuildBoardAsks);
@@ -1037,6 +1039,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
      the create form is its own confirmation. */
   const confirmCustomClub = useCallback((eraId: string | undefined, spec: CustomClubSpec, manager?: ManagerSpec, entry?: MidSeasonEntry, setup?: CareerSetup) => {
     const fresh = startCareer(spec.name, eraId ?? DEFAULT_ERA_ID, spec, manager, undefined, undefined, CAREER_RULES);
+    fresh.worldId = newSimulationWorldId();
     const s = setUpCareer(entry ? startMidSeason(fresh, entry) : beginLeagueCoachSeason(fresh), setup, rebuildBoardAsks);
     clearSlotPoints(activeSlot());
     setCareer(s);

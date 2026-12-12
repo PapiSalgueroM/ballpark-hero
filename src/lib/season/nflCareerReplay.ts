@@ -1,7 +1,7 @@
 import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
 import type { SeasonLine } from '../nflMyCareer';
-import { deriveSeason, type DerivedSeason } from './core';
-import { buildUsSeason, type UsSeasonBind, type UsRow, type UsSeasonCtx } from './us';
+import { deriveSeason, disagreements, type DerivedSeason } from './core';
+import { buildUsSeason, usSeasonKey, usSeasonRules, type UsSeasonBind, type UsRow, type UsSeasonCtx } from './us';
 import type { UsCareerCore } from '../usCareerSport';
 
 interface NflCareerReplay {
@@ -27,7 +27,8 @@ export function captureNflCareerReplay(
 function validReplay(value: unknown, row: UsRow): value is NflCareerReplay {
   if (!record(value) || !record(value.ctx) || !record(value.season)) return false;
   const { ctx, season } = value;
-  if (ctx.year !== row.year || ctx.team !== row.team || !text(ctx.teamLabel) || !text(ctx.pos) || ctx.length !== 17
+  if (ctx.year !== row.year || ctx.team !== row.team || !text(ctx.teamLabel) || !text(ctx.pos) || !text(ctx.name)
+    || (ctx.eraId !== undefined && !text(ctx.eraId)) || ctx.length !== 17
     || !Array.isArray(ctx.order) || !ctx.order.every(text) || !Array.isArray(ctx.names) || !ctx.names.every(text)
     || !whole(ctx.divSlots) || !whole(ctx.confSlots) || ctx.divSlots > ctx.confSlots || ctx.confSlots >= ctx.names.length
     || !text(season.key) || season.mode !== 'record' || season.rule !== null || season.clinch !== null
@@ -73,14 +74,18 @@ function validReplay(value: unknown, row: UsRow): value is NflCareerReplay {
 }
 
 /** Distinguish an old row from an unreadable versioned receipt. */
-export function readNflCareerReplay(row: UsRow): NflCareerReplay | null | undefined {
+export function readNflCareerReplay(row: UsRow, bind: UsSeasonBind): NflCareerReplay | null | undefined {
   const receipt = row.nflReplay;
   if (receipt === undefined) return undefined;
   if (!record(receipt) || receipt.version !== 1 || !text(receipt.data) || receipt.data.length > 16_384) return null;
   try {
     const json = decompressFromUTF16(receipt.data);
     const value: unknown = json ? JSON.parse(json) : null;
-    return validReplay(value, row) ? value : null;
+    if (!validReplay(value, row)) return null;
+    const { ctx, season } = value;
+    const key = usSeasonKey(bind, ctx, row);
+    const rules = usSeasonRules(bind, row, ctx, key);
+    return season.key === key && disagreements(rules, row, ctx, season).length === 0 ? value : null;
   } catch {
     return null;
   }

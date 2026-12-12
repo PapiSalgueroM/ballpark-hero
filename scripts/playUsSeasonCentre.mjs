@@ -944,8 +944,8 @@ async function walk(slug, vp) {
   }
 }
 
-function nflReceipt(raw) {
-  const row = JSON.parse(raw).c.seasons.at(-1);
+function nflReceipt(raw, index = -1) {
+  const row = JSON.parse(raw).c.seasons.at(index);
   if (row?.nflReplay?.version !== 1) throw new Error('The accepted NFL season has no version 1 replay.');
   const receipt = JSON.parse(lz.decompressFromUTF16(row.nflReplay.data));
   if (receipt.season.games.length !== 17 || receipt.season.rounds.length !== 17 || !receipt.season.rounds.every(round => round.length === 1)) {
@@ -988,6 +988,55 @@ async function reopenNflReplay(page) {
   await page.locator('[data-watch-last]').click();
   await need(page, '[data-kickoff] [data-frame-line]', 'the reopened NFL replay');
   return page.locator('[data-kickoff] [data-frame-line]').innerText();
+}
+
+async function selectNflArchive(page, year) {
+  await page.getByRole('button', { name: /Career Log/ }).click();
+  await page.getByRole('button', { name: `Review ${year} season` }).click();
+  await page.getByRole('button', { name: 'Regular season', exact: true }).click();
+}
+
+async function nflArchiveWalk(page, vp, save, settled, receipt, expected) {
+  const tag = `NFL ${vp.width}x${vp.height}`;
+  const earlierYear = receipt.ctx.year;
+  await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [save.key, settled]);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: /^Play the \d+ season$/ }).click();
+  await need(page, '[data-season-reveal]', 'the second NFL season result');
+  await returnToNflHub(page);
+  if (!await waitFor(async () => {
+    const saved = JSON.parse(await savedString(page, save.key));
+    return saved.phase === 'season' && saved.c.seasons.length === 2;
+  })) throw new Error('The second NFL season did not settle back to the hub.');
+  const twoSeasons = await savedString(page, save.key);
+  const latestYear = nflReceipt(twoSeasons).ctx.year;
+  check('nfl archive', latestYear === earlierYear + 1 && JSON.stringify(nflReceipt(twoSeasons, 0)) === JSON.stringify(receipt),
+    `${tag}: a second actual season keeps the first year’s replay`);
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await selectNflArchive(page, earlierYear);
+  const open = page.getByRole('button', { name: 'Watch saved games' });
+  await open.click();
+  await need(page, '[data-kickoff] [data-frame-line]', 'the selected earlier NFL replay');
+  const archiveFrame = page.locator('[data-kickoff]');
+  const frameMatches = (await archiveFrame.innerText()).includes(String(earlierYear))
+    && (await archiveFrame.locator('[data-frame-line]').innerText()).includes('saved simulated fixtures and results');
+  check('nfl archive', frameMatches && JSON.stringify(await nflGameLog(page, vp.width)) === JSON.stringify(expected)
+    && (await savedString(page, save.key)) === twoSeasons, `${tag}: Career Log reopens all 17 games of the older year after reload and keeps exact bytes`);
+  await page.locator('[data-centre-exit]').click();
+  check('nfl archive', await waitFor(() => open.evaluate(button => button === document.activeElement)), `${tag}: exiting the replay returns focus to its Career Log control`);
+
+  const legacy = JSON.parse(twoSeasons);
+  const earlier = legacy.c.seasons[0];
+  delete earlier.nflReplay;
+  const legacyBytes = JSON.stringify(legacy);
+  await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [save.key, legacyBytes]);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await selectNflArchive(page, earlierYear);
+  const passingYards = await page.locator('[data-season-stat="Passing yards"] dd').innerText();
+  check('nfl archive', legacyBytes !== twoSeasons && Number(passingYards.replaceAll(',', '')) === earlier.passYds
+    && await page.getByText('Game replay unavailable for this season.').isVisible() && await open.count() === 0
+    && (await savedString(page, save.key)) === legacyBytes, `${tag}: removing the old receipt keeps its saved passing total and suppresses the Watch control`);
 }
 
 async function nflReceiptWalk(vp) {
@@ -1036,20 +1085,23 @@ async function nflReceiptWalk(vp) {
     await page.locator('[data-centre-exit]').click();
 
     const changed = nflReceipt(settled);
-    const first = changed.season.games[0];
-    const originalScore = first.them;
-    first.them += 3;
-    first.events.push({ kind: 'fg', min: 60, side: 'them', pts: 3 });
-    changed.season.rounds[0][0][first.home ? 3 : 2] = first.them;
+    const game = changed.season.games.find(row => row.them > row.us || row.us - row.them > 3);
+    if (!game) throw new Error('Replay score control requires a game with three points of room before its outcome could change.');
+    const originalScore = game.them;
+    const outcome = Math.sign(game.us - originalScore);
+    game.them += 3;
+    if (Math.sign(game.us - game.them) !== outcome) throw new Error('The replay score control changed the game outcome.');
+    game.events.push({ kind: 'fg', min: 60, side: 'them', pts: 3 });
+    changed.season.rounds[game.md - 1][0][game.home ? 3 : 2] = game.them;
     const edited = JSON.parse(settled);
     edited.c.seasons.at(-1).nflReplay.data = lz.compressToUTF16(JSON.stringify(changed));
     const editedBytes = JSON.stringify(edited);
     await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [save.key, editedBytes]);
     await reopenNflReplay(page);
     const editedLog = await nflGameLog(page, vp.width);
-    check('nfl receipt', editedBytes !== settled && first.them === originalScore + 3
+    check('nfl receipt', editedBytes !== settled && game.them === originalScore + 3
       && JSON.stringify(editedLog) === JSON.stringify(nflExpectedLog(changed)) && (await savedString(page, save.key)) === editedBytes,
-    `${tag}: changing one receipt score and its drive changes only that replay result (${originalScore} to ${first.them})`);
+    `${tag}: adding a field goal changes only the selected replay score (${originalScore} to ${game.them}) and preserves its outcome`);
     await page.locator('[data-centre-exit]').click();
 
     const legacy = JSON.parse(settled);
@@ -1059,6 +1111,8 @@ async function nflReceiptWalk(vp) {
     const legacyFrame = await reopenNflReplay(page);
     check('nfl receipt', legacyFrame.includes("this career's own draw") && (await savedString(page, save.key)) === legacyBytes,
       `${tag}: an older row opens with reconstructed fixtures and no save write`);
+    await page.locator('[data-centre-exit]').click();
+    await nflArchiveWalk(page, vp, save, settled, receipt, expected);
     check('errors', watch.errors.length === 0, `${tag}: no page error while reading the NFL replay${watch.errors.length ? `: ${watch.errors.join(' | ')}` : ''}`);
   } finally {
     await watch.ctx.close();

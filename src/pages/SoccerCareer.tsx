@@ -158,6 +158,7 @@ import { readSoccerCareerSavedAt, recordSoccerCareerSavedAt } from '@/lib/soccer
 import { keepSoccerCareerCheckpoint } from '@/lib/soccerCareerCheckpoint';
 import { advancePlayedLeagueWithArchive } from '@/lib/soccerCareerPlayedLeagueEvents';
 import { soccerCareerAthleteProfile } from '@/lib/simulationAthleteProfile';
+import { newSimulationWorldId } from '@/lib/simulationWorldId';
 import { holdPendingSave } from '@/lib/safeStorage';
 import { useSaveFenceWatch } from '@/hooks/useSaveFenceWatch';
 import { useArrivalTop } from '@/hooks/useArrivalTop';
@@ -803,14 +804,10 @@ export function getCreationSupport(): CareerCreationSupport {
     rollStartingOverall, rollPotential, potentialTier, playsLike, leagueSeasonLine };
 }
 
-function newSoccerCareerWorldId(): string {
-  return Array.from(crypto.getRandomValues(new Uint32Array(4)), word => word.toString(16).padStart(8, '0')).join('');
-}
-
 export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
   const { playerName, nationality, position, era, stats, overall, startYear, clubs, appearance, potential, physique, attrShape, academyPreview } = draft;
   const career = initCareer(playerName, nationality, position, era, stats, overall, startYear, clubs, appearance, potential, physique, attrShape, academyPreview);
-  career.playedMatchArchive = { worldId: newSoccerCareerWorldId(), events: [] };
+  career.playedMatchArchive = { worldId: newSimulationWorldId(), events: [] };
   if (draft.preferPlayedLeague) career.preferPlayedLeague = true;
   if (startYear >= 2025) {
     career.playedLeaguePreparation = PLAYED_LEAGUE_PREPARATION;
@@ -1269,7 +1266,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     const ledger = career.pendingPlayedLeague?.ledger;
     if (!ledger) return;
     const next = advancePlayedLeagueWithArchive(career, clubs,
-      { edition: ledger.edition, afterRound: ledger.rounds.length, action }, newSoccerCareerWorldId);
+      { edition: ledger.edition, afterRound: ledger.rounds.length, action }, newSimulationWorldId);
     if (next === career) return;
     matchDecisionPress.current = career;
     if (action.kind === 'finish') mainRef.current?.focus({ preventScroll: true });

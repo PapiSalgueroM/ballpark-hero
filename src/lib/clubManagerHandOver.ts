@@ -30,6 +30,7 @@ import { saveFence } from '@/lib/saveFence';
 import { SET_ASIDE_SLOT_KEY, copyAside, type ListableStorage } from '@/lib/brokenSaveRecovery';
 import { CONTINUE_SAVES } from '@/data/continueSaves';
 import { clearSlotPoints } from '@/lib/cmSavePointsStore';
+import { newSimulationWorldId } from '@/lib/simulationWorldId';
 
 export type HandOverResult =
   | { ok: true; slot: number; backupKey: string | null }
@@ -89,7 +90,9 @@ export function handOverCareer(career: CareerState, replace?: SlotView): HandOve
   const views = readSlots();
   const from = activeSlot();
   const free = freeSlot(views);
+  const identify = () => career.worldId === undefined ? { ...career, worldId: newSimulationWorldId() } : career;
   if (free !== null) {
+    career = identify();
     if (free === from) {
       /* The active slot is empty: SAVE_KEY holds nothing to lose. */
       if (!saveCareer(career)) return failed;
@@ -114,6 +117,7 @@ export function handOverCareer(career: CareerState, replace?: SlotView): HandOve
   const store = listable();
   if (!entry || !store) return failed;
   const slot = replace.slot;
+  career = identify();
   if (slot !== from && !switchSlot(slot)) return failed;
   const marks = read(SET_ASIDE_SLOT_KEY);
   const copy = copyAside(entry, store);

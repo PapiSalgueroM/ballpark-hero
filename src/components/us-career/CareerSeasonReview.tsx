@@ -58,12 +58,14 @@ export default function CareerSeasonReview({ career, sport, onBack, backLabel, c
       ? { career, row: season, playoffsOnly: true, from }
       : { career, row: season, from });
   };
+  const nfl = sport.slug === 'nfl';
   const mlbPitcher = sport.slug === 'mlb' && (career.pos === 'SP' || career.pos === 'RP');
-  const showReplay = (sport.slug === 'nba' || sport.slug === 'nhl' || mlbPitcher) && !!(centre && sport.loadSeasonCentre && season);
+  const showReplay = (nfl || sport.slug === 'nba' || sport.slug === 'nhl' || mlbPitcher) && !!(centre && sport.loadSeasonCentre && season);
   const replayReason = showReplay && season
     ? !finite(season.games) || season.games <= 0 || season.teamResult === 'SUSPENDED'
       ? 'No games were recorded for this season.'
-      : sport.seasonCentreHeld?.(season.year, career.eraId, { pos: career.pos, team: season.team })
+      : nfl ? ('nflReplay' in season ? null : 'Game replay unavailable for this season.')
+        : sport.seasonCentreHeld?.(season.year, career.eraId, { pos: career.pos, team: season.team })
     : null;
 
   useEffect(() => {
@@ -139,13 +141,14 @@ export default function CareerSeasonReview({ career, sport, onBack, backLabel, c
           <p className="text-xs text-muted-foreground">These are the numbers kept in your save. Older saves may not have every field.</p>
           {tab === 'Regular season' && showReplay && (
             replayReason ? <p className="text-xs text-muted-foreground">{replayReason}</p> : <div className="space-y-2">
-              <p id={`${sport.slug}-season-replay-details`} className="text-xs text-muted-foreground">{sport.slug === 'nhl'
-                ? 'Games are recreated from your saved season totals. Individual scores, shots and saves are simulated.'
-                : mlbPitcher ? 'Games are recreated from your saved season totals. Individual scores and pitching lines are simulated.'
-                  : 'Games are recreated from your saved season totals. Individual scores and quarters are estimates.'}</p>
+              <p id={`${sport.slug}-season-replay-details`} className="text-xs text-muted-foreground">{nfl
+                ? 'The replay uses the simulated fixtures and results saved when you played this season.'
+                : sport.slug === 'nhl' ? 'Games are recreated from your saved season totals. Individual scores, shots and saves are simulated.'
+                  : mlbPitcher ? 'Games are recreated from your saved season totals. Individual scores and pitching lines are simulated.'
+                    : 'Games are recreated from your saved season totals. Individual scores and quarters are estimates.'}</p>
               {sport.seasonCentreReviewNote && <p className="text-xs text-muted-foreground">{sport.seasonCentreReviewNote(season, career.pos)}</p>}
               <button type="button" className={control} aria-describedby={`${sport.slug}-season-replay-details`} aria-busy={loadingReplay || undefined} onClick={event => void openSeason(event)}>
-                {loadingReplay ? 'Loading Season Center...' : 'Watch reconstructed games'}
+                {loadingReplay ? 'Loading Season Center...' : nfl ? 'Watch saved games' : 'Watch reconstructed games'}
               </button>
             </div>
           )}

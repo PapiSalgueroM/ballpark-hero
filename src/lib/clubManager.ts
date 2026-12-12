@@ -3812,6 +3812,8 @@ export interface CareerState {
   /** Round 95: live standings for every league that is not mine, by league id. */
   world?: Record<string, WorldLeague>;
   worldRoster?: WorldRosterState;
+  /** The saved career's identity across slots, appointments and seasons. */
+  worldId?: string;
   worldSeed?: number;
   /** Round 95: the full Champions League knockout bracket. */
   uclBracket?: UclTie[];

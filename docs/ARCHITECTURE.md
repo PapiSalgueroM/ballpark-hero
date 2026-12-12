@@ -17,7 +17,7 @@ flowchart LR
   Browser --> Functions["Supabase edge functions for connected features"]
 ```
 
-Vite builds the React app. Tailwind and shadcn components provide the UI. `src/App.tsx` registers the lazy routes, and `src/data/gameRegistry.ts` supplies the catalog. Supabase Auth and the frontend `AuthProvider` handle accounts. The app imports its configured project client for database operations. The simulator can play local saves without an account.
+Vite builds the React app. Tailwind and shadcn components provide the UI. `src/App.tsx` registers the lazy routes, and `src/data/gameRegistry.ts` supplies the catalog. Supabase Auth and the frontend `AuthProvider` handle accounts. The app imports its configured project client for database operations. The simulator can play local saves without an account. New Soccer Career and Club Manager worlds use the same identity generator at their own save acceptance boundaries. [Club Manager identity](audits/CLUB-MANAGER-WORLD-IDENTITY-2026-12-12.md)
 
 | Entry | Existing flow | Simulation and persistence boundary |
 | --- | --- | --- |
