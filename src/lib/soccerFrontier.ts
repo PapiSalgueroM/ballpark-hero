@@ -5,11 +5,19 @@ import { mulberry32 } from '@/lib/leagueCore';
 export const FRONTIER_KEY = 'dukb-soccer-frontier-v1';
 export const MATCH_LIMIT = 3;
 export const LAND_GOAL = 4;
+export const PREPARATION_SESSIONS = 2;
+const preparationEdge = { 0: 0, 1: 2, 2: 3.3 };
+export type PreparationSpend = keyof typeof preparationEdge;
+
+interface FrontierGame extends ImpGame {
+  preparation?: { sessions: 1 | 2; from: number; to: number };
+}
+
 export interface FrontierRun {
   club: string;
   seed: number;
-  games: ImpGame[];
-  previous?: ImpGame[];
+  games: FrontierGame[];
+  previous?: FrontierGame[];
 }
 
 function bordering(owners: Record<string, string>, club: string) {
@@ -44,6 +52,7 @@ export function frontierBoard(run: FrontierRun) {
   const ferry = !finished && borders.size === 0;
   const rivals = finished ? [] : ferry ? landings(owners, run.club) : [...borders];
   const records = applyRecords(emptyRecords(SOCCER_IMPERIALISM), run.games);
+  const sessionsLeft = PREPARATION_SESSIONS - run.games.reduce((total, game) => total + (game.preparation?.sessions ?? 0), 0);
   const options = rivals.map(id => ({
     id,
     regions: statesOf(owners, id).length,
@@ -58,14 +67,33 @@ export function frontierBoard(run: FrontierRun) {
     }
     for (const option of options) if (fronts.size < 3) fronts.add(option);
   }
-  return { owners, opening, regions, gained, won, finished, ferry, rivals, fronts: [...fronts], records };
+  return { owners, opening, regions, gained, won, finished, ferry, rivals, fronts: [...fronts], records, sessionsLeft };
 }
 
-export function contestFront(run: FrontierRun, rival: string): FrontierRun | null {
+function preparedSport(sessions: PreparationSpend) {
+  return sessions === 0 ? SOCCER_IMPERIALISM : {
+    ...SOCCER_IMPERIALISM,
+    homeEdge: SOCCER_IMPERIALISM.homeEdge - preparationEdge[sessions],
+  };
+}
+
+export function frontPreparationChance(run: FrontierRun, board: ReturnType<typeof frontierBoard>, rival: string, sessions: PreparationSpend) {
+  const momentum = matchupMomentum(rival, run.club, board.owners, board.records);
+  return 1 - homeWinProb(preparedSport(sessions), rival, run.club, momentum);
+}
+
+export function contestFront(run: FrontierRun, rival: string, sessions: PreparationSpend = 0): FrontierRun | null {
   const board = frontierBoard(run);
-  if (!board.fronts.some(f => f.id === rival)) return null;
+  const front = board.fronts.find(option => option.id === rival);
+  if (!front || !Number.isInteger(sessions) || sessions < 0 || sessions > board.sessionsLeft) return null;
   const rng = mulberry32(run.seed + Math.imul(run.games.length, 0x9e3779b9));
-  const game = resolveGame(SOCCER_IMPERIALISM, rival, run.club, board.owners, rng, board.records);
+  const preparation = sessions ? {
+    sessions,
+    from: Math.round(front.chance * 100),
+    to: Math.round(frontPreparationChance(run, board, rival, sessions) * 100),
+  } : undefined;
+  const game = resolveGame(preparedSport(sessions), rival, run.club, board.owners, rng, board.records);
+  if (preparation) return { ...run, games: [...run.games, { ...game, preparation }] };
   return { ...run, games: [...run.games, game] };
 }
 
@@ -93,6 +121,11 @@ function readGames(club: string, seed: number, games: unknown): FrontierRun | nu
       (game.homeScore === 0 && game.awayScore === 0) ||
       typeof game.overtime !== 'boolean' || game.overtime !== (game.homeScore === game.awayScore) ||
       (!game.overtime && (game.homeScore > game.awayScore) !== (game.winner === game.home))) return null;
+    if (game.preparation !== undefined) {
+      const prep = game.preparation;
+      if (!prep || (prep.sessions !== 1 && prep.sessions !== 2) || prep.sessions > before.sessionsLeft ||
+        ![prep.from, prep.to].every(n => Number.isInteger(n) && n >= 0 && n <= 100) || prep.to < prep.from) return null;
+    }
     const lost = statesOf(before.owners, game.winner === run.club ? game.home : run.club);
     if (!Array.isArray(game.flipped) || game.swing !== lost.length || game.flipped.length !== lost.length ||
       !lost.every(id => game.flipped.includes(id))) return null;
