@@ -1,3 +1,4 @@
+import type { ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -21,7 +22,7 @@ export interface RetireDoorProps {
   keep: string;
   confirm: string;
   /** Answers true when it went through; false leaves the confirm open (the page says why). */
-  onRetire: () => boolean;
+  onRetire: () => ClubManagerSaveResult;
   /** When the confirm opens, so the caller can start loading what comes next. */
   onOpen?: () => void;
   className?: string;

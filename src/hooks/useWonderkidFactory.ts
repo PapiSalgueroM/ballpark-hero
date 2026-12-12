@@ -19,7 +19,11 @@ import type { DevelopmentTargetAction, PackId } from '@/lib/wonderkidFactory';
 import { commitOpenPack, clearPendingPack, loadLedger, commitUpgradeBoot } from '@/lib/tycoonRewards';
 import { recordCompletion } from '@/lib/completions';
 import { backupKeysOf, copyAside, dismissBackup, routeSaveEntry } from '@/lib/brokenSaveRecovery';
+import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
+import { holdPendingSave } from '@/lib/safeStorage';
 import { createSaveFence, fenceKeyOf, type FenceWrite } from '@/lib/saveFence';
+
+const ACADEMY_SAVE_LOCK = localCareerSaveLockName(SAVE_KEY);
 
 export interface Floater {
   id: number;
@@ -78,10 +82,34 @@ export function useWonderkidFactory() {
   }, []);
   if (stateRef.current === null) loadAcademy(readAcademyBytes());
   const [, setVersion] = useState(0);
-  const bump = useCallback(() => setVersion(v => v + 1), []);
+  const mounted = useRef(true);
+  const ready = useRef(!hasCareerSaveLock());
+  const actionPending = useRef<(() => void) | null>(null);
+  const [saving, setSaving] = useState(() => hasCareerSaveLock());
+  const bump = useCallback(() => { if (mounted.current) setVersion(v => v + 1); }, []);
   const [packSaveBlocked, setPackSaveBlocked] = useState(false);
   const [academySaveBlocked, setAcademySaveBlocked] = useState(false);
   const [gearSaveBlocked, setGearSaveBlocked] = useState(false);
+
+  const runAction = useCallback((action: () => void, onRefused = () => setAcademySaveBlocked(true)) => {
+    if (!hasCareerSaveLock()) { action(); return; }
+    if (!ready.current || actionPending.current) return;
+    const release = holdPendingSave(() => false);
+    actionPending.current = release;
+    setSaving(true);
+    const finish = () => {
+      if (actionPending.current !== release) return;
+      actionPending.current = null;
+      release();
+      if (mounted.current) setSaving(false);
+    };
+    void withCareerSaveLock(ACADEMY_SAVE_LOCK, () => {
+      if (actionPending.current === release) action();
+    }).then(finish, () => {
+      if (actionPending.current === release) onRefused();
+      finish();
+    });
+  }, []);
 
   const saveMoved = useRef(false);
   const markMoved = useCallback(() => {
@@ -98,7 +126,7 @@ export function useWonderkidFactory() {
   }, [fence, markMoved]);
 
   const readOwnedSnapshot = useCallback(() => {
-    if (unconfirmed.current || needsCopy.current || saveMoved.current || fence.moved(SAVE_KEY)) return null;
+    if (!ready.current || actionPending.current || unconfirmed.current || needsCopy.current || saveMoved.current || fence.moved(SAVE_KEY)) return null;
     const raw = readAcademyBytes();
     return raw !== undefined && raw === savedAcademyBytes.current ? stateRef.current : null;
   }, [fence]);
@@ -172,17 +200,21 @@ export function useWonderkidFactory() {
     } catch { return 'failed'; }
   }, [bump, checkMoved, fence, markMoved]);
 
-  const retryAcademySave = useCallback(() => {
+  const retryAcademySave = useCallback(() => runAction(() => {
     if (savedAcademyBytes.current === undefined) {
       if (checkMoved()) return;
       const raw = readAcademyBytes();
       if (raw === undefined) return;
       loadAcademy(raw);
       bump();
-      if (!needsCopy.current) return;
+      if (!needsCopy.current) {
+        setAcademySaveBlocked(false);
+        return;
+      }
     }
-    writeAcademy(stateRef.current!);
-  }, [bump, checkMoved, loadAcademy, writeAcademy]);
+    const result = writeAcademy(stateRef.current!);
+    if (result !== 'moved') setAcademySaveBlocked(result === 'failed');
+  }), [bump, checkMoved, loadAcademy, runAction, writeAcademy]);
 
   /* Moving a player only reaches the screen after the whole academy is saved. */
   const commitAcademy = useCallback((next: FactoryState): boolean => {
@@ -234,22 +266,71 @@ export function useWonderkidFactory() {
      gets on load. The academy panel hidden under Stadium Tycoon's other tab is
      still a visible page, so it keeps its watched clock. */
   useEffect(() => {
-    // A route leaving in this tab can save after the next panel's first render.
-    const raw = readAcademyBytes();
-    if (fence.moved(SAVE_KEY) || (raw !== undefined && raw !== savedAcademyBytes.current)) {
-      fence.adopt(SAVE_KEY);
-      loadAcademy(raw);
-      bump();
-    }
+    mounted.current = true;
+    let active = true;
+    const native = hasCareerSaveLock();
+    const adoptLatest = () => {
+      // A route leaving in this tab can save after the next panel's first render.
+      if (!active) return;
+      const raw = readAcademyBytes();
+      if (fence.moved(SAVE_KEY) || (raw !== undefined && raw !== savedAcademyBytes.current)) {
+        fence.adopt(SAVE_KEY);
+        loadAcademy(raw);
+        bump();
+      }
+    };
+    if (native) {
+      ready.current = false;
+      const finish = () => {
+        if (!active) return;
+        ready.current = true;
+        setSaving(false);
+      };
+      void withCareerSaveLock(ACADEMY_SAVE_LOCK, adoptLatest).then(finish, finish);
+    } else adoptLatest();
+
+    // Coalesce background writes while another tab holds the academy.
+    let savingInBackground = false;
+    let delivering = false;
+    const deliver = () => {
+      const s = stateRef.current!;
+      const pending = loadLedger().pending;
+      if (delivering || !pending || (s.packsDelivered ?? 0) >= pending.seq || !bedFree(s)) return;
+      delivering = true;
+      const finish = () => { delivering = false; };
+      void withCareerSaveLock(ACADEMY_SAVE_LOCK, () => {
+        if (!active || actionsBlocked()) return;
+        if (deliverWaiting(stateRef.current!)) {
+          pushFloater('🎁 your pack kid moved into a free bed', 'win');
+          bump();
+        }
+      }).then(finish, () => {
+        if (active) setPackSaveBlocked(true);
+        finish();
+      });
+    };
+    const save = () => {
+      const persist = () => writeAcademy(stateRef.current!);
+      if (!native) { persist(); return; }
+      if (savingInBackground) return;
+      savingInBackground = true;
+      const release = holdPendingSave(() => false);
+      const finish = () => {
+        savingInBackground = false;
+        release();
+      };
+      void withCareerSaveLock(ACADEMY_SAVE_LOCK, persist).then(finish, finish);
+    };
     const iv = window.setInterval(() => {
-      if (unconfirmed.current || checkMoved() || needsCopy.current || savedAcademyBytes.current === undefined) return;
+      if (!ready.current || unconfirmed.current || checkMoved() || needsCopy.current || savedAcademyBytes.current === undefined) return;
       const s = stateRef.current!;
       const before = s.prospects.length;
       const now = Date.now();
       advanceClock(s, now - s.lastSeen, document.visibilityState !== 'hidden');
       s.lastSeen = now;
       const scouted = s.prospects.length > before;
-      if (deliverWaiting(s)) pushFloater('🎁 your pack kid moved into a free bed', 'win');
+      if (native) deliver();
+      else if (deliverWaiting(s)) pushFloater('🎁 your pack kid moved into a free bed', 'win');
       if (scouted) pushFloater('🔭 the scouts found someone', 'find');
       if (s.prospects.length < before && s.leftFree > 0) {
         /* only the leaver path shrinks the academy inside a tick */
@@ -257,18 +338,21 @@ export function useWonderkidFactory() {
       }
       bump();
     }, 250);
-    const save = () => { writeAcademy(stateRef.current!); };
     const saver = window.setInterval(save, 5000);
     document.addEventListener('visibilitychange', save);
     window.addEventListener('pagehide', save);
     return () => {
+      active = false;
+      mounted.current = false;
+      actionPending.current?.();
+      actionPending.current = null;
       window.clearInterval(iv);
       window.clearInterval(saver);
       document.removeEventListener('visibilitychange', save);
       window.removeEventListener('pagehide', save);
       save();
     };
-  }, [bump, checkMoved, deliverWaiting, fence, loadAcademy, pushFloater, writeAcademy]);
+  }, [actionsBlocked, bump, checkMoved, deliverWaiting, fence, loadAcademy, pushFloater, writeAcademy]);
 
   /* Round 195's S-1 rule, the tycoon shape exactly: one unscored mark per
      sitting, on the first meaningful action, behind a ref so marking never
@@ -281,27 +365,27 @@ export function useWonderkidFactory() {
   }, []);
 
   const doBuy = useCallback((id: FacilityId) => {
-    if (actionsBlocked()) return;
+    if (!ready.current || actionPending.current || actionsBlocked()) return;
     markSessionPlay();
     if (buyFacility(stateRef.current!, id)) bump();
   }, [actionsBlocked, bump, markSessionPlay]);
 
-  const doSell = useCallback((id: number, minimumPrice: number): 'price-changed' | undefined => {
+  const doSell = useCallback((id: number, minimumPrice: number, onPriceChanged?: () => void) => runAction(() => {
     if (actionsBlocked()) return;
     const current = stateRef.current!;
     const kid = current.prospects.find(p => p.id === id);
     if (!kid) return;
-    if (salePrice(current, kid) < minimumPrice) return 'price-changed';
+    if (salePrice(current, kid) < minimumPrice) { onPriceChanged?.(); return; }
     const next = copyAcademy(current);
     const price = sellProspect(next, id);
     if (price !== null && commitAcademy(next)) {
       markSessionPlay();
       pushFloater(`💵 ${kid.name} sold for $${price.toLocaleString('en-US')}`, 'sale');
     }
-  }, [actionsBlocked, commitAcademy, markSessionPlay, pushFloater]);
+  }), [actionsBlocked, commitAcademy, markSessionPlay, pushFloater, runAction]);
 
   const doShowcase = useCallback(() => {
-    if (actionsBlocked()) return;
+    if (!ready.current || actionPending.current || actionsBlocked()) return;
     markSessionPlay();
     if (startShowcase(stateRef.current!)) {
       pushFloater('🎪 showcase day: training x3', 'win');
@@ -309,29 +393,29 @@ export function useWonderkidFactory() {
     }
   }, [actionsBlocked, bump, markSessionPlay, pushFloater]);
 
-  const doSetCoachingFocus = useCallback((id: number | null) => {
+  const doSetCoachingFocus = useCallback((id: number | null) => runAction(() => {
     if (actionsBlocked()) return;
     const next = { ...stateRef.current! };
     if (setCoachingFocus(next, id) && commitAcademy(next)) markSessionPlay();
-  }, [actionsBlocked, commitAcademy, markSessionPlay]);
+  }), [actionsBlocked, commitAcademy, markSessionPlay, runAction]);
 
-  const doDevelopmentTarget = useCallback((action: DevelopmentTargetAction) => {
+  const doDevelopmentTarget = useCallback((action: DevelopmentTargetAction) => runAction(() => {
     if (actionsBlocked()) return;
     const before = stateRef.current!;
     const next = updateDevelopmentTarget(before, action);
     if (next !== before) commitAcademy(next);
-  }, [actionsBlocked, commitAcademy]);
+  }), [actionsBlocked, commitAcademy, runAction]);
 
-  const doMoveUp = useCallback(() => {
+  const doMoveUp = useCallback(() => runAction(() => {
     if (actionsBlocked()) return;
     const next = copyAcademy(stateRef.current!);
     if (moveUp(next) && commitAcademy(next)) {
       markSessionPlay();
       pushFloater('⭐ the academy moves up in the world', 'win');
     }
-  }, [actionsBlocked, commitAcademy, markSessionPlay, pushFloater]);
+  }), [actionsBlocked, commitAcademy, markSessionPlay, pushFloater, runAction]);
 
-  const doPromote = useCallback((id: number) => {
+  const doPromote = useCallback((id: number) => runAction(() => {
     if (actionsBlocked()) return;
     const next = copyAcademy(stateRef.current!);
     const kid = next.prospects.find(p => p.id === id);
@@ -339,9 +423,9 @@ export function useWonderkidFactory() {
       markSessionPlay();
       pushFloater(`⚽ ${kid.name} joined the first team`, 'win');
     }
-  }, [actionsBlocked, commitAcademy, markSessionPlay, pushFloater]);
+  }), [actionsBlocked, commitAcademy, markSessionPlay, pushFloater, runAction]);
 
-  const doSellSenior = useCallback((id: string) => {
+  const doSellSenior = useCallback((id: string) => runAction(() => {
     if (actionsBlocked()) return;
     const next = copyAcademy(stateRef.current!);
     const player = next.firstTeam?.find(p => p.id === id);
@@ -350,16 +434,16 @@ export function useWonderkidFactory() {
       markSessionPlay();
       pushFloater(`💵 ${player.name} sold for $${price.toLocaleString('en-US')}`, 'sale');
     }
-  }, [actionsBlocked, commitAcademy, markSessionPlay, pushFloater]);
+  }), [actionsBlocked, commitAcademy, markSessionPlay, pushFloater, runAction]);
 
-  const doEquipBoot = useCallback((seniorId: string, bootId: string | null) => {
+  const doEquipBoot = useCallback((seniorId: string, bootId: string | null) => runAction(() => {
     if (actionsBlocked()) return;
     const next = copyAcademy(stateRef.current!);
     if (!equipBoot(next, seniorId, bootId, loadLedger().gearLevel ?? {})) return;
     setGearSaveBlocked(!commitAcademy(next));
-  }, [actionsBlocked, commitAcademy]);
+  }, () => setGearSaveBlocked(true)), [actionsBlocked, commitAcademy, runAction]);
 
-  const doUpgradeBoot = useCallback((bootId: string) => {
+  const doUpgradeBoot = useCallback((bootId: string) => runAction(() => {
     if (actionsBlocked()) return;
     try {
       if (commitUpgradeBoot(bootId)) {
@@ -367,13 +451,13 @@ export function useWonderkidFactory() {
         bump();
       }
     } catch { setGearSaveBlocked(true); }
-  }, [actionsBlocked, bump]);
+  }, () => setGearSaveBlocked(true)), [actionsBlocked, bump, runAction]);
 
   /* Round 585: open a pack. The ledger stores the draw first, then the kid moves
      into a free bed and the academy is saved, all before anything is shown. */
   /* Review: no session mark here. Safeguard 2 keeps packs and gems away from
      streaks, and a mark is what a streak counts. */
-  const doOpenPack = useCallback((id: PackId) => {
+  const doOpenPack = useCallback((id: PackId) => runAction(() => {
     if (actionsBlocked()) return;
     const s = stateRef.current!;
     let pending;
@@ -390,9 +474,9 @@ export function useWonderkidFactory() {
     if (!pending) return;
     deliverWaiting(s);
     bump();
-  }, [actionsBlocked, bump, deliverWaiting]);
+  }, () => setPackSaveBlocked(true)), [actionsBlocked, bump, deliverWaiting, runAction]);
 
-  const doDismissPack = useCallback(() => {
+  const doDismissPack = useCallback(() => runAction(() => {
     if (actionsBlocked()) return;
     const s = stateRef.current!;
     // Keep the pending draw until the academy accepts a write.
@@ -403,9 +487,10 @@ export function useWonderkidFactory() {
     }
     setPackSaveBlocked(false);
     if (clearPendingPack(s.packsDelivered ?? 0)) bump();
-  }, [actionsBlocked, bump, writeAcademy]);
+  }, () => setPackSaveBlocked(true)), [actionsBlocked, bump, runAction, writeAcademy]);
 
   return {
+    saving,
     saveMoved: saveMoved.current,
     recovery: unconfirmed.current ? 'reload' : (needsCopy.current || savedAcademyBytes.current === undefined) ? 'retry' : null,
     retryAcademySave,

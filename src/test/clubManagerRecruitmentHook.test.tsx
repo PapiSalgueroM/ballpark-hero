@@ -44,7 +44,9 @@ function request(origin: CareerState) {
 }
 function commit(make: Parameters<Commit>[0]): boolean {
   expect(api.commitRecruitment, 'actual hook exposes the guarded recruitment writer').toBeTypeOf('function');
-  return api.commitRecruitment!(make);
+  const result = api.commitRecruitment!(make);
+  if (typeof result !== 'boolean') throw new Error('The legacy recruitment writer must acknowledge in the same call.');
+  return result;
 }
 function Harness() {
   const game = useClubManager() as Api;

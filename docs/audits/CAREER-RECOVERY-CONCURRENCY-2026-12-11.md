@@ -1,0 +1,22 @@
+# Career recovery across tabs
+
+A boot restore could overwrite a more recent successful write. The original interleavings reproduced after a Club Manager checkpoint or boot, a Rebuild financial action, a Wonderkid Academy promotion and a Hall of Champions exhibit purchase. The later write was absent from both the active key and all recovery copies.
+
+Each affected boot restore now holds the same browser lock as the active writer. Once granted, a writer compares the current raw save or generation before committing. Older browsers without Web Locks still use the synchronous checks. The recovery copy is made from the displaced bytes while the same lock is held.
+
+| Mode | Commit and recovery checks |
+| --- | --- |
+| Club Manager | Active and parked careers share one physical key. Checkpoints, portable import, hot seat handover and staged recovery check the active logical slot before writing. Slot-bound staged journals can reopen older journals without that marker. Quick Sim waits for save acknowledgement. Browsers may drop a queued write when a page is closing, so the live match records a separate minute receipt bound to the active slot, generation and saved match bytes. An older receipt cannot displace a newer generation's minute. |
+| Rebuild | Pending local writes use the latest draft after acquiring the lock. A refused write holds the draft across an attempted app refresh. An accepted reset is checked against the current bytes. The older save remains readable through the existing migration copy. |
+| Wonderkid Factory and Stadium Academy | Both routes use the same Academy owner and key. Promotion commits only after the writer is granted. A queued sale reads the current quote and asks for confirmation again if it fell. Stale timer writes do not replace the newer promotion. |
+| Hall of Champions | Purchases, the offline save path and retry use the same lock as recovery. The lock receipt follows the current museum after a re-dedication. A queued restore preserves the accepted exhibit purchase byte for byte. |
+
+The first combined build passed all 15 site-output checks and 113 focused tests. A real Chromium Quick Sim and boot restore took turns behind one held lock. The accepted Everton result survived byte for byte in exactly one recovery copy, and the Brighton career became active. Bypassing the writer made it commit under the still-held lock and failed the browser test. The live match closed while the lock was held and reopened at minute eight. The subsequent generation-specific receipt check reproduced and then fixed a late old writer erasing minute 21. [Club Manager browser regression](../../scripts/playClubManagerSaveLock.mjs) · [Receipt unit tests](../../src/test/clubManagerSaveLock.test.tsx)
+
+The exact staged application passed type checking and a clean build. A fresh browser run reproduced both Club Manager outcomes and independently verified that the clock receipt refers to the held bytes' generation, length and content signature. The unlocked writer control failed again.
+
+The continuous manager browser path completed 380 league scores, reconciled all 20 table rows, and retained 39 rendered results, 11 scorers and two signings. It reopened the exact season review, played the first fixture of season two and switched to and from a legacy Sevilla slot. The continuous Soccer Career path reopened its exact 2029 bytes after the academy, permanent transfer and second senior season. Both established golden paths passed with the save repairs. [Manager browser path](../../scripts/playClubManager.mjs) · [Soccer Career browser path](../../scripts/playSoccerCareerGoldenPath.mjs)
+
+Save Keeper passed 887 interrupted writes across its 22 game fixtures. The missing boot initializer, missing render wait and write-on-boot controls each failed on their changed behavior. Save Fence passed 15 actual tab ordering checks and 26 source checks. Against the earlier tree `c4f94517a`, 1,987 seeded save payloads and RNG draw counts matched and four old fixtures reopened identically. [Keeper harness](../../scripts/simSaveKeeper.mjs) · [Fence harness](../../scripts/simSaveFence.mjs)
+
+The broader storage scanner still flags 13 existing writes and 63 existing refusal findings. The predecessor flagged the same 13 writes and 67 refusals. The native failure-state disconnection control increased the refusal count and fired on the World Cup warning. [Storage scanner](../../scripts/simStorageWrites.mjs)

@@ -1,3 +1,4 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { money, moneyIn, wageBill, wageCapFrom, wageCapOf, renewalTerms, renewalTermsWithClause, renewContract, renewContractWithClause, expiringPlayers, sellValue, severanceFor, severanceBill, releaseBlock, releasePlayer, signFreeAgent } from '@/lib/clubManager';
@@ -46,7 +47,7 @@ interface ContractsCardProps {
   career: CareerState;
   onRenew: (playerId: string) => void;
   onRenewWithClause: (playerId: string) => void;
-  onCommit?: (make: (current: CareerState) => CareerState | null) => boolean;
+  onCommit?: (make: (current: CareerState) => CareerState | null) => ClubManagerSaveResult;
   /** Round 619: end a deal early. The cost is shown before it is agreed. */
   onRelease?: (playerId: string) => void;
   /** Round 619: sign a man with no club. Works with the window shut. */
@@ -266,10 +267,13 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
         {onCommit && <RelegationRenewalOffer career={career} player={p} onSign={() => {
           const next = renewContractWithRelegationTerms(career, p.id);
           if (!next) return false;
-          let saved = false;
+          let saved: ClubManagerSaveResult = false;
+          signedRider.current = p.id;
           press(p.id, renewRead(p.id, next), () => { saved = onCommit(current => current === career ? next : null); });
-          if (saved) signedRider.current = p.id;
-          return saved;
+          return afterClubManagerSave(saved, committed => {
+            if (!committed && signedRider.current === p.id) signedRider.current = null;
+            return committed;
+          });
         }} />}
         </>}
       </div>
@@ -325,9 +329,10 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
               {forecast(selected.player, 'selected', selectedTerms, selectedRenewal ?? null)}
               <button type="button" disabled={!selectedRenewal} className="min-h-11 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-40"
                 onClick={() => press(selected.player.id, renewRead(selected.player.id, selectedRenewal ?? null), () => {
-                  const saved = onCommit(current => current === career ? selectedRenewal ?? null : null);
-                  setTermSaveError(!saved);
-                  if (saved) setTermChoice({ playerId: '', years: 0 });
+                  void afterClubManagerSave(onCommit(current => current === career ? selectedRenewal ?? null : null), saved => {
+                    setTermSaveError(!saved);
+                    if (saved) setTermChoice({ playerId: '', years: 0 });
+                  });
                 })}>Sign new contract</button>
               {termSaveError && <p role="alert" className="text-xs text-red-400">The new contract could not be saved. Check the terms and try again.</p>}
             </>}

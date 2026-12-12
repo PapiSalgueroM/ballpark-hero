@@ -54,11 +54,36 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   saveFence.release(SAVE_KEY);
   restoreEngineRegistrations({ custom: null, overrides: null });
 });
 
 describe('Club Manager portable files', () => {
+  it('serializes parked imports with a switch that activates the target slot', async () => {
+    expect(saveCareer(startCareer('Everton'))).toBe(true);
+    const target = choose(2);
+    let grant: (() => void) | undefined;
+    let acquired!: () => void;
+    const waiting = new Promise<void>(resolve => { acquired = resolve; });
+    const request = vi.fn((_key: string, _options: LockOptions, work: () => unknown) => new Promise(resolve => {
+      grant = () => resolve(work());
+      acquired();
+    }));
+    vi.stubGlobal('navigator', { locks: { request } });
+
+    const imported = importClubManagerSave(localStorage, target, ready(plain));
+    await expect(Promise.race([waiting.then(() => 'waiting'), imported])).resolves.toBe('waiting');
+    expect(request).toHaveBeenCalledWith('dukb-cm-save:' + SAVE_KEY, { mode: 'exclusive' }, expect.any(Function));
+    expect(localStorage.getItem(parkedKey(2))).toBeNull();
+    expect(switchSlot(2)).toBe(true);
+    const afterSwitch = storage();
+    grant!();
+
+    await expect(imported).resolves.toBe('changed');
+    expect(storage()).toEqual(afterSwitch);
+  });
+
   it('downloads and reads the exact archived plain and packed JSON bytes', async () => {
     for (const raw of [plain, packed()]) {
       const blob = clubManagerDownload(raw);

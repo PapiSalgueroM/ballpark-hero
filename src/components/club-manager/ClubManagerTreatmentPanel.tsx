@@ -1,3 +1,4 @@
+import type { ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { ShieldAlert } from 'lucide-react';
 import type { CareerState } from '@/lib/clubManager';
 import { majorInjuryLabel, matchInjuryLabel } from '@/lib/clubManagerInjuries';
@@ -6,7 +7,7 @@ import { ReturnToPlayDeskCard } from './ReturnToPlayCard';
 export default function ClubManagerTreatmentPanel({ career, unavailable, onCommit }: {
   career: CareerState;
   unavailable: CareerState['squad'];
-  onCommit: (work: (career: CareerState) => CareerState | null) => boolean;
+  onCommit: (work: (career: CareerState) => CareerState | null) => ClubManagerSaveResult;
 }) {
   return (
     <div className="space-y-3">

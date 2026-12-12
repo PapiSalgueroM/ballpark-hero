@@ -1,3 +1,4 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { createContext, useContext, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown } from 'lucide-react';
@@ -429,9 +430,10 @@ function ShirtNumberEditor({ player, career, onChange }: { player: CMPlayer; car
       className="mb-2 rounded-xl border border-border p-2"
       onSubmit={event => {
         event.preventDefault();
-        const saved = onChange(player.id, selection, holder?.id);
-        if (saved) setDraft(undefined);
-        setMessage(saved ? 'Shirt number saved.' : 'Could not save the number. Try again.');
+        void afterClubManagerSave(onChange(player.id, selection, holder?.id), saved => {
+          if (saved) setDraft(undefined);
+          setMessage(saved ? 'Shirt number saved.' : 'Could not save the number. Try again.');
+        });
       }}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -583,7 +585,7 @@ interface SquadScreenProps {
   /* Round 715: the save, for the money symbol, the lead scout, the bids on
      the table and where each man ranks in the dressing room. */
   career: CareerState;
-  onShirtNumber?: (playerId: string, number: number | null, swapWith?: string) => boolean;
+  onShirtNumber?: (playerId: string, number: number | null, swapWith?: string) => ClubManagerSaveResult;
 }
 
 /**

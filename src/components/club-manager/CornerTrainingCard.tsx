@@ -1,11 +1,12 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useState } from 'react';
 import { Flag, HelpCircle } from 'lucide-react';
 import { cornerTrainingDesk, type CareerState, type CMPlayer, type CornerRoutine } from '@/lib/clubManager';
 import { MadeUpTag } from './SquadScreen';
 
 export type CornerTrainingActions = {
-  onBook: (order: CornerRoutine, career: CareerState) => boolean;
-  onCancel: (career: CareerState) => boolean;
+  onBook: (order: CornerRoutine, career: CareerState) => ClubManagerSaveResult;
+  onCancel: (career: CareerState) => ClubManagerSaveResult;
   onChooseTaker: () => void;
 };
 
@@ -45,12 +46,12 @@ export function CornerTrainingCard({ career, onBook, onCancel, onChooseTaker }: 
           {desk.status === 'pending' ? <>
             <p className="text-xs">Both players train at the next paid week. Cancelling before then costs nothing.</p>
             <button type="button" className="min-h-11 rounded-md border border-border px-3 font-semibold"
-              onClick={() => setNotice(onCancel(career) ? 'Session cancelled.' : 'Reopen your current save to change this booking.')}>Cancel corner session</button>
+              onClick={() => afterClubManagerSave(onCancel(career), saved => setNotice(saved ? 'Session cancelled.' : 'Reopen your current save to change this booking.'))}>Cancel corner session</button>
           </> : <>
             {desk.paid && <p className="text-xs">The drill used {desk.paid.taker} fitness from the taker and {desk.paid.target} from the target.</p>}
             <p className="text-xs">Both players need to be on the pitch for a delivery from this flag.</p>
             <button type="button" className="min-h-11 rounded-md border border-border px-3 font-semibold"
-              onClick={() => setNotice(onCancel(career) ? 'Your team will take its usual corners. The training cost is already spent.' : 'Reopen your current save to change this routine.')}>Stand down routine</button>
+              onClick={() => afterClubManagerSave(onCancel(career), saved => setNotice(saved ? 'Your team will take its usual corners. The training cost is already spent.' : 'Reopen your current save to change this routine.'))}>Stand down routine</button>
           </>}
         </div> : <>
           <label className="block text-xs font-bold">Corner flag
@@ -91,7 +92,8 @@ export function CornerTrainingCard({ career, onBook, onCancel, onChooseTaker }: 
           <p className="text-xs">At the next paid training week, the taker and target each spend up to {desk.fitnessCost} fitness points after normal recovery.</p>
           <button type="button" className="min-h-11 w-full rounded-md bg-primary px-3 font-bold text-primary-foreground disabled:opacity-50"
             disabled={!desk.taker || !target} onClick={() => {
-              if (desk.taker && target) setNotice(onBook({ flag, kind, takerId: desk.taker.id, targetId: target.id }, career) ? '' : 'Reopen your current save and check the starting pair.');
+              if (desk.taker && target) void afterClubManagerSave(onBook({ flag, kind, takerId: desk.taker.id, targetId: target.id }, career), saved =>
+                setNotice(saved ? '' : 'Reopen your current save and check the starting pair.'));
             }}>Book corner session</button>
         </>}
       {notice && <p role="status" className="text-xs">{notice}</p>}

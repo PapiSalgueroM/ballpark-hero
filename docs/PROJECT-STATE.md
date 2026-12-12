@@ -1,3 +1,7 @@
+### December 11, 2026. Recovery across the long games
+
+Club Manager, Rebuild, Wonderkid Factory and Hall of Champions now serialize active writes and staged recovery through the same browser lock. The live Club Manager minute has a separate receipt for the saved match and generation. The six affected routes retained their recovered careers in 16 browser journeys at phone and desktop widths. The actual Club Manager two-tab check preserved the Quick Sim result and reopened the same live match. Save Fence matched all 1,987 seeded save payloads and RNG draw counts against its predecessor. The wider storage scanner still has existing findings. [Recovery verification](audits/CAREER-RECOVERY-CONCURRENCY-2026-12-11.md)
+
 ### December 11, 2026. NRL Team Manager save concurrency
 
 NRL Team Manager now serializes active turns and recovery through the same lock per slot. The browser rejected a stale manual restore after a real turn committed. The latest turn and sibling slot stayed byte for byte. Two focused batches passed 64 club and 19 standalone World Cup tests. The initial Club Manager recovery and route-error tests also verified their lock and selected-slot checks. [NRL save evidence](audits/NRL-SAVE-CONCURRENCY-2026-12-11.md)

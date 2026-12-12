@@ -1,3 +1,4 @@
+import { afterClubManagerSave } from '@/lib/clubManagerSaveResult';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { doorRefusal, moneyIn, ROLE_INFO, wageBill, wageCapOf, type CareerState, type MarketPlayer } from '@/lib/clubManager';
@@ -31,15 +32,15 @@ export function RecruitmentBriefDesk({ career, market, onCommit, onBack, initial
   const targets = recruitment?.targets ?? [];
   const listed = report && targets.some(t => resolveRecruitmentTarget(career, t, market) === report.player);
   const change = (next: RecruitmentBrief) => { setDraft(next); setMessage(''); };
-  const run = () => {
-    const ok = onCommit(current => current === career ? saveRecruitmentBrief(current, draft) : null);
+  const run = () => afterClubManagerSave(onCommit(current => current === career ? saveRecruitmentBrief(current, draft) : null), ok => {
     if (ok) setReportIndex(0);
     setMessage(ok ? 'Brief saved.' : 'Could not save this brief. Check your save notice and try again.');
-  };
+  });
   const save = () => {
     if (!report || !active) return;
-    const ok = onCommit(current => current === career ? addRecruitment(current, report.player, active) : null);
-    setMessage(ok ? report.player.name + ' added to your shortlist.' : 'Could not save this player. Check your shortlist and save notice.');
+    void afterClubManagerSave(onCommit(current => current === career ? addRecruitment(current, report.player, active) : null), ok => {
+      setMessage(ok ? report.player.name + ' added to your shortlist.' : 'Could not save this player. Check your shortlist and save notice.');
+    });
   };
   const player = report?.player, terms = report?.terms, peer = search?.comparison;
   const refusal = player && doorRefusal(career, player, 'talk');

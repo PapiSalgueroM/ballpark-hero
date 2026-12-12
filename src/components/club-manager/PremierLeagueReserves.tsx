@@ -1,3 +1,4 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { parseIsoDate, shortDate } from '@/lib/calDate';
@@ -8,7 +9,7 @@ import { gameWageText } from './OpeningTerms';
 
 export function PremierLeagueReserves({ career, onCommit }: {
   career: CareerState;
-  onCommit: (action: (current: CareerState) => CareerState | null) => boolean;
+  onCommit: (action: (current: CareerState) => CareerState | null) => ClubManagerSaveResult;
 }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -44,11 +45,11 @@ export function PremierLeagueReserves({ career, onCommit }: {
                     </div>
                     {canCallUp && <button type="button" data-cm-reserve-call-up={player.id} aria-label={`Call up ${player.name}`}
                       className="min-h-11 shrink-0 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground hover:opacity-90"
-                      onClick={() => {
-                        if (onCommit(current => callUpPremierLeagueReserve(current, player.id))) {
+                      onClick={() => afterClubManagerSave(onCommit(current => callUpPremierLeagueReserve(current, player.id)), saved => {
+                        if (saved) {
                           setNotice(`${player.name} joined the first-team squad.`);
                         }
-                      }}>
+                      })}>
                       Call up
                     </button>}
                   </li>

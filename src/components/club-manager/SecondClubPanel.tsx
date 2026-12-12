@@ -1,3 +1,4 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useState } from 'react';
 import { moneyIn, type CareerState } from '@/lib/clubManager';
 import {
@@ -19,7 +20,7 @@ function CircuitTable({ rows }: { rows: StandingRow[] }) {
 }
 
 export default function SecondClubPanel({ career, onCommit }: {
-  career: CareerState; onCommit?: (make: (current: CareerState) => CareerState | null) => boolean;
+  career: CareerState; onCommit?: (make: (current: CareerState) => CareerState | null) => ClubManagerSaveResult;
 }) {
   const [notice, setNotice] = useState('');
   const [playerId, setPlayerId] = useState('');
@@ -29,7 +30,7 @@ export default function SecondClubPanel({ career, onCommit }: {
   const actionable = !!onCommit && preseason;
   const button = 'min-h-11 rounded-lg border px-3 py-2 text-sm font-bold disabled:opacity-50';
   const commit = (make: (c: CareerState) => CareerState | null) => {
-    if (onCommit) setNotice(onCommit(make) ? '' : 'The club could not save this decision. Reopen the active career and check the terms.');
+    if (onCommit) void afterClubManagerSave(onCommit(make), saved => setNotice(saved ? '' : 'The club could not save this decision. Reopen the active career and check the terms.'));
   };
   const closed = club?.history.find(r => r.season === career.season);
   const plan = club?.order?.season === career.season ? club.order.plan : undefined;

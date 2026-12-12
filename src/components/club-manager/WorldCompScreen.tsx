@@ -1,3 +1,4 @@
+import type { ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { Suspense, cloneElement, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, HelpCircle } from 'lucide-react';
@@ -663,7 +664,7 @@ function SuperCupCard({ view, myClub, onClub }: { view: SuperCupView; myClub: st
 
 interface CupsPanelProps {
   career: CareerState;
-  onCommit?: (change: (current: CareerState) => CareerState | null) => boolean;
+  onCommit?: (change: (current: CareerState) => CareerState | null) => ClubManagerSaveResult;
   /** Opens a club page (ClubManager.tsx's setClubView). */
   onClubClick: (club: string) => void;
   cupTitle: string;

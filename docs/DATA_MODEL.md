@@ -23,6 +23,8 @@ The account backup relation is a physical Postgres foreign key. The remaining re
 
 On browsers with Web Locks, each Soccer Career slot runs its generation and raw-byte comparison and write under the same exclusive lock. The local save remains the authoritative state. The same lock governs an import, account or checkpoint restore, staged boot restore and fresh start after an error. [Two-tab evidence](audits/SOCCER-CAREER-SAVE-CONCURRENCY-2026-12-11.md)
 
+Club Manager serializes writes by physical key because its logical slots take turns at that key. A staged restore can carry the selected logical slot and refuse the write if it has moved. Its live match minute can survive closing a tab in a separate receipt keyed by slot, generation and saved content. NRL uses one lock per club slot and a separate lock for the standalone World Cup. Rebuild, Wonderkid Factory and Hall of Champions acquire the same lock as their staged recovery. [Recovery details](audits/CAREER-RECOVERY-CONCURRENCY-2026-12-11.md) · [NRL proof](audits/NRL-SAVE-CONCURRENCY-2026-12-11.md)
+
 ## Migration and backup approach
 
 1. Capture a representative old save for each affected mode and preserve a byte copy. Fixtures use synthetic test saves or approved scrubbed payloads.

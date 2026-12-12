@@ -53,7 +53,7 @@ const AcademyProspects = lazy(() => import('@/components/tycoon/AcademyProspects
 type Panel = 'scouting' | 'coaching' | 'dorms' | 'agents' | 'legacy' | 'packs' | 'firstTeam' | null;
 
 export default function AcademyPanel({ visible = true, stylesReady = false, onStatus, onSnapshot }: { visible?: boolean; stylesReady?: boolean; onStatus?: (s: AcademyStatus) => void; onSnapshot?: (s: FactoryState, readOwnedSnapshot: () => FactoryState | null) => void }) {
-  const { state: s, readOwnedSnapshot, saveMoved, recovery, retryAcademySave, floaters, doBuy, doSetCoachingFocus, doDevelopmentTarget, doSell, doShowcase, doMoveUp, doOpenPack, doDismissPack, packSaveBlocked, doPromote, doSellSenior, academySaveBlocked, doEquipBoot, doUpgradeBoot, gearSaveBlocked } = useWonderkidFactory();
+  const { state: s, readOwnedSnapshot, saveMoved, recovery, saving, retryAcademySave, floaters, doBuy, doSetCoachingFocus, doDevelopmentTarget, doSell, doShowcase, doMoveUp, doOpenPack, doDismissPack, packSaveBlocked, doPromote, doSellSenior, academySaveBlocked, doEquipBoot, doUpgradeBoot, gearSaveBlocked } = useWonderkidFactory();
   /* Round 585: the gem ledger, shared with the stadium that earns it. */
   const ledger = useTycoonRewards();
   const [panel, setPanel] = useState<Panel>(null);
@@ -131,8 +131,9 @@ export default function AcademyPanel({ visible = true, stylesReady = false, onSt
     return (
       <div data-academy-panel role="alert" className="rounded-xl border border-border bg-card p-3 text-sm">
         <p>{message}</p>
-        <button type="button" onClick={retry ? retryAcademySave : () => window.location.reload()} className="mt-2 min-h-11 rounded-lg border border-border px-3 font-semibold">
-          {retry ? 'Retry academy save' : 'Reload academy'}
+        {retry && academySaveBlocked && <p>Could not save the academy. Try again.</p>}
+        <button type="button" disabled={saving} onClick={retry ? retryAcademySave : () => window.location.reload()} className="mt-2 min-h-11 rounded-lg border border-border px-3 font-semibold">
+          {saving ? 'Checking academy save...' : retry ? 'Retry academy save' : 'Reload academy'}
         </button>
       </div>
     );
@@ -178,7 +179,9 @@ export default function AcademyPanel({ visible = true, stylesReady = false, onSt
 
   return (
     <div data-academy-panel>
+      {saving && <p role="status" data-no-prerender className="sr-only">Checking academy save...</p>}
       {academySaveBlocked && <p role="alert" className="mb-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs">The academy could not save that change. Free some browser storage, then try again. Your academy kept its previous settings and players.</p>}
+      <fieldset disabled={saving} className="min-w-0">
       <div className="text-center mb-3">
         <div className="inline-flex items-center gap-1.5 mt-1 text-xs font-bold text-foreground bg-secondary rounded-full px-3 py-0.5">
           {region.emoji} {region.name}
@@ -388,6 +391,7 @@ export default function AcademyPanel({ visible = true, stylesReady = false, onSt
           .wf-float { animation: none; opacity: 1; transform: none; }
         }
       `}</style>
+      </fieldset>
     </div>
   );
 }

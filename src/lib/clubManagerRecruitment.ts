@@ -32,7 +32,7 @@ export interface Recruitment {
   brief?: RecruitmentBrief;
 }
 export type RecruitmentCareer = CareerState & { recruitment?: Recruitment };
-export type RecruitmentCommit = (make: (current: CareerState) => CareerState | null) => boolean;
+export type RecruitmentCommit = (make: (current: CareerState) => CareerState | null) => import('./clubManagerSaveResult').ClubManagerSaveResult;
 export interface RecruitmentPick { career: CareerState; player: MarketPlayer }
 
 export function recruitmentContext(career: CareerState) {

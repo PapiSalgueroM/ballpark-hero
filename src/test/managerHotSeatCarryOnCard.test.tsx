@@ -59,9 +59,35 @@ beforeAll(() => {
 }, 240000);
 
 beforeEach(() => { localStorage.clear(); });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); clearCareer(); localStorage.clear(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); clearCareer(); localStorage.clear(); });
 
 describe('Manager Hot Seat: the Carry on in Club Manager card', () => {
+  it('waits for the Club Manager slot lock before parking the latest existing career', async () => {
+    const other = hotSeatPool()[hotSeatPool().length - 1].club;
+    expect(saveCareer(startCareer(other))).toBe(true);
+    const before = snap();
+    let grant: (() => void) | undefined;
+    const request = vi.fn((_key: string, _options: LockOptions, work: () => unknown) => new Promise(resolve => {
+      grant = () => resolve(work());
+    }));
+    vi.stubGlobal('navigator', { locks: { request } });
+    const openPath = vi.fn();
+    const view = render(<CarryOnCard run={kept} openPath={openPath} />);
+
+    fireEvent.click(view.getByRole('button', { name: 'Carry on in Club Manager' }));
+    expect(request).toHaveBeenCalledWith('dukb-cm-save:' + KEY, { mode: 'exclusive' }, expect.any(Function));
+    expect(snap()).toBe(before);
+    expect(openPath).not.toHaveBeenCalled();
+    const newer = { ...loadCareer()!, budget: 71.5 };
+    expect(saveCareer(newer)).toBe(true);
+    await act(async () => grant!());
+
+    expect(openPath).toHaveBeenCalledWith('/club-manager');
+    expect(activeSlot()).toBe(2);
+    expect(loadCareer()?.clubName).toBe(kept.state.clubName);
+    expect(loadCareer(localStorage.getItem(parkedKey(1))!)?.budget).toBe(newer.budget);
+  }, 60000);
+
   it('on an empty device the main button saves the run and opens Club Manager', () => {
     const openPath = vi.fn();
     const view = render(<CarryOnCard run={kept} openPath={openPath} />);

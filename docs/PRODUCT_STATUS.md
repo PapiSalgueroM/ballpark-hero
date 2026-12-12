@@ -19,7 +19,7 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 | Club Manager | `4723f551` | Saved relegation. #1191 addresses adjacent integrity issues. Ten Hull tests now check full final-table reload and both survival and relegation. The original saved table remains unavailable. |
 | Missing XI | `dc462a81` | Full family names work across opposing lineups and old saved sheets. Scoped recall tests pass. |
 | Soccer Conquest | `dd00ea73` | Opening club can be changed before the first result. Mounted coverage includes the existing daily result guard. |
-| Formula 1 | `468f9b06` | Solo Bingo uses the verified wins and championships archive. Mounted play and 400 dealt cards passed. The built route passed at 320, 390, 768 and 1366 pixels with a win, replay and a wrong-answer control. The 100-point cap is recorded in a local migration awaiting release. |
+| Formula 1 | `468f9b06` | Solo Bingo uses the verified wins and championships archive. Mounted play and 400 dealt cards passed. The built route passed at 320, 390, 768 and 1366 pixels with a win, replay and a wrong-answer control. In local Postgres, the exact ranking functions counted one result per day, preserved a 30-point partial and capped a stored score at 100 after the migration. Reapplication left the leaderboard and its existing game unchanged. Production application awaits release. |
 | Soccer Bingo | `79eaa641`, `a6544586` | Bingo uses current-season listed USD values. The source gives Gavi $32m and separates current from historical peaks. Help now identifies the edition and threshold. |
 | Front Office | `2090e608`, `8b410e0f` | First submission lacks a reproduction. Jessie Bates III was still with Atlanta on the pinned Week 4 roster. The later Jacksonville trade does not belong in that snapshot. |
 | NFL Connect 4 | `3ff054ec` | The Dynasties report lacks the clue pair and guess. Common submission checks pass. |
@@ -52,7 +52,7 @@ A follow-up review of saved results found that NBA Shared Season could reopen co
 
 NBA Shared Season checks game-day eligibility before settling the score. The game waits for eight eligible players per club in the regular season or nine in the postseason and records the recovery window. The seeded checks passed for the four-player trade case, regular-season and playoff shortages and the held box score. Both built routes reopened the same delayed fixture and retained the same save. [Availability audit](audits/NBA-SHARED-AVAILABILITY-2026-12-11.md)
 
-The save audit reproduced a restore overwriting a newer Soccer Career turn and duplicate success when two files entered the same empty slot. The browser now serializes both paths under the selected slot's lock. The two-tab browser check recovered the exact latest turn. NRL Team Manager passed its own two-tab restore check. Club Manager, Rebuild, Wonderkid Factory and Hall of Champions also reproduced lost saves during recovery. Their fixes are in progress. [Soccer Career audit](audits/SOCCER-CAREER-SAVE-CONCURRENCY-2026-12-11.md) · [NRL audit](audits/NRL-SAVE-CONCURRENCY-2026-12-11.md)
+The save audit reproduced lost turns and conflicting imports in Soccer Career and lost saves during recovery in NRL Team Manager, Club Manager, Rebuild, Wonderkid Factory and Hall of Champions. The affected writers and restores now share a browser lock. Six routes preserved the recovered progress in all 16 browser journeys at 390 and 1280 pixels. A separate Club Manager check drove the actual Quick Sim, staged restore and live match close in real tabs. [Soccer Career audit](audits/SOCCER-CAREER-SAVE-CONCURRENCY-2026-12-11.md) · [NRL audit](audits/NRL-SAVE-CONCURRENCY-2026-12-11.md) · [Other career saves](audits/CAREER-RECOVERY-CONCURRENCY-2026-12-11.md)
 
 ## Priority 2. Master specification
 
@@ -74,7 +74,7 @@ The save audit reproduced a restore overwriting a newer Soccer Career turn and d
 - [ ] Verify simulation advancement, world identity, accepted commands and retry behavior from the existing soccer and NBA save boundaries.
 - [x] Verify the Soccer Career two-tab save and restore using a real turn, the original selected slot and exact displaced save bytes. [Save and restore evidence](audits/SOCCER-CAREER-SAVE-CONCURRENCY-2026-12-11.md)
 - [x] Verify NRL Team Manager's manual, season and boot restore protections and its separate World Cup save. Two real browser tabs retained the exact winning club save. [NRL save verification](audits/NRL-SAVE-CONCURRENCY-2026-12-11.md)
-- [ ] Repair the reproduced Club Manager, Rebuild, Wonderkid Factory and Hall of Champions recovery races and replay their save journeys.
+- [x] Repair the reproduced Club Manager, Rebuild, Wonderkid Factory and Hall of Champions recovery races and replay their save journeys. [Save recovery and browser evidence](audits/CAREER-RECOVERY-CONCURRENCY-2026-12-11.md)
 - [ ] Verify and keep current §31's [architecture](ARCHITECTURE.md), [data model](DATA_MODEL.md), [sport adapters](SPORT_ADAPTERS.md), [simulation rules](SIMULATION_RULES.md), [AI behavior](AI_BEHAVIOR.md), [test plan](TEST_PLAN.md), [decisions](DECISIONS.md) and [changelog](CHANGELOG.md).
 - [ ] Track requirement-level status for §§1 to 29, §§33 to 35 and the acceptance gates. A verified check should link to its code, fixture or recorded result.
 

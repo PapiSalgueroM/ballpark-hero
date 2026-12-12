@@ -1,9 +1,10 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useState } from 'react';
 import type { CareerState } from '@/lib/clubManager';
 import { isAvailable } from '@/lib/clubManager';
 import { submitUclList, uclListIssue, uclRegistrationDesk } from '@/lib/clubManagerUclRegistration';
 
-type Commit = (change: (current: CareerState) => CareerState | null) => boolean;
+type Commit = (change: (current: CareerState) => CareerState | null) => ClubManagerSaveResult;
 const action = 'rounded-lg border border-border px-3 min-h-11 text-sm font-semibold';
 
 export function UclSquadDesk({ career, commit }: { career: CareerState; commit: Commit }) {
@@ -22,11 +23,10 @@ export function UclSquadDesk({ career, commit }: { career: CareerState; commit: 
   const additions = emergency ? career.squad.filter(p => desk.suggested.includes(p.id) && !desk.ids.includes(p.id)) : [];
   const removed = emergency ? desk.ids.filter(id => !desk.suggested.includes(id)).map(id => career.squad.find(p => p.id === id)?.name ?? 'a departed player') : [];
   const title = !desk.active ? 'Automatic selection' : desk.status === 'locked' ? 'Submitted and locked' : 'Submitted';
-  const save = (next: string[]) => {
-    const ok = commit(current => current === career ? submitUclList(current, next) : null);
+  const save = (next: string[]) => afterClubManagerSave(commit(current => current === career ? submitUclList(current, next) : null), ok => {
     setMessage(ok ? 'European squad list saved.' : 'The career moved on. Reopen the current squad before submitting.');
     setDraft(null);
-  };
+  });
   const toggle = (id: string) => {
     setMessage('');
     setDraft(ids.includes(id) ? ids.filter(i => i !== id) : [...ids, id]);

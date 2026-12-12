@@ -1,9 +1,10 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useState } from 'react';
 import { moneyIn, type CareerState } from '@/lib/clubManager';
 import { YOUTH_ENTRY_COST, YOUTH_SECOND_PLACE_COST, secondPlaceRecord, YOUTH_FACILITY_LEVEL, YOUTH_MATCHES, YOUTH_TEAM_COST, youthCampaignRecord, youthDevelopment, youthNomineeAt, youthRotationBreak } from '@/lib/clubManagerYouthTeam';
 
 export default function YouthTeamPanel({ career, onFound, onEnter, onRotate, onSecondPlace }: {
-  onSecondPlace?: (club: string, season: number, id: string) => boolean;
+  onSecondPlace?: (club: string, season: number, id: string) => ClubManagerSaveResult;
   career: CareerState; onFound: () => void; onEnter: (id: string) => void; onRotate: (season: number, after: 2 | 4, id: string) => void;
 }) {
   const [chosen, setChosen] = useState('');
@@ -47,7 +48,8 @@ export default function YouthTeamPanel({ career, onFound, onEnter, onRotate, onS
                 {available.map(p => <option key={p.id} value={p.id}>{p.name} · {p.position} · {p.rating} OVR</option>)}
               </select>
               <button type="button" className={button + ' mt-2'} disabled={career.budget < YOUTH_SECOND_PLACE_COST}
-                onClick={() => setFundingNote(onSecondPlace(career.clubName, career.season, secondId) ? '' : 'The place could not be funded. Check the active save and budget.')}>Fund second place · {money(YOUTH_SECOND_PLACE_COST)}</button>
+                onClick={() => afterClubManagerSave(onSecondPlace(career.clubName, career.season, secondId), saved =>
+                  setFundingNote(saved ? '' : 'The place could not be funded. Check the active save and budget.'))}>Fund second place · {money(YOUTH_SECOND_PLACE_COST)}</button>
               {fundingNote && <p role="status">{fundingNote}</p>}
             </details>}
           {fixtures.length > 0 && <ol className="divide-y divide-border">{fixtures.map((m, index) => <li key={m.season + '/' + m.round} className="flex justify-between gap-2 py-1">

@@ -1,3 +1,4 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { TICKET_TIERS, WAGE_ROOM_STEP, canBuyWageRoom, gatePricePerFan, legacySeason, money, moneyIn, wageCapOf, wageRoomQuote } from '@/lib/clubManager';
@@ -33,7 +34,7 @@ interface FinancesScreenProps {
   career: CareerState;
   onTickets: (tier: 0 | 1 | 2) => void;
   onConcessions: (tier: ConcessionTier) => void;
-  onBuyWageRoom: (steps: number, budget: number, cap: number) => boolean | void;
+  onBuyWageRoom: (steps: number, budget: number, cap: number) => ClubManagerSaveResult<boolean | void>;
   onSponsor: (offerId: string) => void;
   onPush: (offerId: string) => void;
 }
@@ -189,14 +190,14 @@ export function FinancesScreen({ career: c, onTickets, onConcessions, onBuyWageR
           </p>
           {wageError && <p role="status" className="text-xs text-amber-400">The adjustment could not be saved. Check the current budget and try again.</p>}
           <button type="button" disabled={!quote}
-            onClick={() => {
-              if (onBuyWageRoom(Number(wageSteps), c.budget, wageCap) === false) {
+            onClick={() => afterClubManagerSave(onBuyWageRoom(Number(wageSteps), c.budget, wageCap), saved => {
+              if (saved === false) {
                 setWageError(true);
                 return;
               }
               setWageSteps('1');
               setAdjustmentOpen(false);
-            }}
+            })}
             className="min-h-11 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
             Confirm wage adjustment
           </button>

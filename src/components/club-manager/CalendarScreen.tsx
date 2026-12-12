@@ -1,3 +1,4 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { CalendarDays, ChevronLeft, ChevronRight, FastForward } from 'lucide-react';
@@ -84,7 +85,7 @@ interface CalendarScreenProps {
   /** Sim the save forward to a calendar index, through the hook's one loop. */
   onSimTo: (targetWeek: number) => void;
   onSetTraining: (plan: TrainingPlan) => void;
-  onFriendly?: (opponent: string) => boolean;
+  onFriendly?: (opponent: string) => ClubManagerSaveResult;
 }
 
 export function CalendarScreen({ career, onSimTo, onSetTraining, onFriendly }: CalendarScreenProps) {
@@ -430,9 +431,10 @@ export function CalendarScreen({ career, onSimTo, onSetTraining, onFriendly }: C
               </label>
               <button type="button" disabled={!selectedFriendly} className="min-h-11 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-40"
                 onClick={() => {
-                  const saved = !!selectedFriendly && !!onFriendly?.(selectedFriendly);
-                  setFriendlySaveError(!saved);
-                  if (saved) setFriendlyOpponent('');
+                  void afterClubManagerSave((selectedFriendly && onFriendly?.(selectedFriendly)) || false, saved => {
+                    setFriendlySaveError(!saved);
+                    if (saved) setFriendlyOpponent('');
+                  });
                 }}>Invite and play friendly</button>
               {friendlySaveError && <p role="alert" className="text-xs text-red-400">The friendly could not be saved. Try again from the latest save.</p>}
             </>}
