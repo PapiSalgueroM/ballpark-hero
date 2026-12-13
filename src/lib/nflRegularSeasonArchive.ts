@@ -1,6 +1,8 @@
 import { FO_TEAMS } from '@/data/frontOfficePlayers';
 import { FO_HISTORY_CAP } from './foSeasonClose';
 import { readNflSettledWeek, REGULAR_WEEKS, settledNflGame, type GmGame, type LeagueState } from './frontOffice';
+import { archiveNflPlayoffBook, nflRoundsOf, NFL_POSTSEASON, readNflSettledPlayoffs } from './frontOfficePostseason';
+import type { GmBracketSave } from './gmBracket';
 
 type NflArchivedScore = [home: string, away: string, homeScore: number, awayScore: number];
 
@@ -8,6 +10,7 @@ export interface NflArchivedRegularSeason {
   v: 1;
   season: number;
   weeks: NflArchivedScore[][];
+  playoffs?: GmBracketSave;
 }
 
 export function nflArchivedWeek(scores: readonly NflArchivedScore[], week: number): GmGame[] {
@@ -50,8 +53,14 @@ export function readNflRegularSeasonArchive(league: LeagueState): NflArchivedReg
     .sort((a, b) => a.season - b.season);
 }
 
+export function readNflArchivedPlayoffRounds(league: LeagueState, edition: NflArchivedRegularSeason) {
+  const format = NFL_POSTSEASON.formatFor(edition.season);
+  const book = readNflSettledPlayoffs(league, edition.season, edition.playoffs);
+  return format && book ? nflRoundsOf(format, book) : [];
+}
+
 /** Take a score-only copy before the new season replaces the active schedule. */
-export function archiveNflRegularSeason(league: LeagueState): NflArchivedRegularSeason[] | undefined {
+export function archiveNflRegularSeason(league: LeagueState, recap?: Parameters<typeof archiveNflPlayoffBook>[1]): NflArchivedRegularSeason[] | undefined {
   const edition: NflArchivedRegularSeason = {
     v: 1,
     season: league.season,
@@ -59,5 +68,7 @@ export function archiveNflRegularSeason(league: LeagueState): NflArchivedRegular
       .map(game => [game.home, game.away, game.homeScore, game.awayScore])),
   };
   if (!isCompleteSeason(edition, new Set(Object.keys(league.teams)))) return undefined;
+  const playoffs = recap ? archiveNflPlayoffBook(league, recap) : null;
+  if (playoffs) edition.playoffs = playoffs;
   return [...readNflRegularSeasonArchive(league), edition].slice(-FO_HISTORY_CAP);
 }

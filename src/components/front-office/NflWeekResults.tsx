@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { readNflGameRatings, readNflSettledWeek, type LeagueState } from '@/lib/frontOffice';
-import { nflArchivedWeek, readNflRegularSeasonArchive } from '@/lib/nflRegularSeasonArchive';
+import { nflArchivedWeek, readNflArchivedPlayoffRounds, readNflRegularSeasonArchive } from '@/lib/nflRegularSeasonArchive';
 import { cn } from '@/lib/utils';
 
 export function NflWeekResults({ league, team, compact = false }: { league: LeagueState; team: string; compact?: boolean }) {
@@ -12,6 +12,7 @@ export function NflWeekResults({ league, team, compact = false }: { league: Leag
   const [seasonPick, setSeasonPick] = useState<{ current: number; period: number; year: number } | null>(null);
   const pickedYear = seasonPick?.current === league.season && seasonPick.period === league.week ? seasonPick.year : null;
   const archive = history.find(row => row.season === pickedYear) ?? (current.length ? null : history[0]);
+  const playoffs = archive ? readNflArchivedPlayoffRounds(league, archive) : [];
   const season = archive?.season ?? league.season;
   const weeks = archive ? archive.weeks.map((scores, index) => ({ week: index + 1, games: nflArchivedWeek(scores, index + 1) })).reverse() : current;
   const latest = weeks[0];
@@ -89,6 +90,27 @@ export function NflWeekResults({ league, team, compact = false }: { league: Leag
           </div>
         ))}
       </div>}
+      {playoffs.length > 0 && (
+        <details key={season} className="rounded-lg border border-border px-2 text-xs">
+          <summary className="cursor-pointer py-2.5 font-semibold">Playoff results</summary>
+          <div className="grid max-h-64 gap-2 overflow-y-auto pb-2 sm:grid-cols-2">
+            {playoffs.map(round => (
+              <section key={round.name} aria-label={round.name} className="space-y-1">
+                <h4 className="font-semibold">{round.name}</h4>
+                <ul className="space-y-1">
+                  {round.games.map(game => (
+                    <li key={game.home} className="flex items-center justify-between gap-2 text-muted-foreground">
+                      <span className={game.winner === game.home ? 'font-bold text-foreground' : undefined}>{game.home} {game.homeScore}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className={game.winner === game.away ? 'font-bold text-foreground' : undefined}>{game.awayScore} {game.away}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </details>
+      )}
     </section>
   );
 }

@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { conferenceSeeds, initLeague, runPlayoffs, simGame, type GmGame, type LeagueState, type PlayoffRound } from '@/lib/frontOffice';
 import { nflGameKey, nflTell } from '@/lib/frontOfficeGameDay';
-import { NFL_POSTSEASON, nflPlayTie, nflRoundsOf } from '@/lib/frontOfficePostseason';
+import { archiveNflPlayoffBook, NFL_POSTSEASON, nflPlayTie, nflRoundsOf, readNflSettledPlayoffs } from '@/lib/frontOfficePostseason';
 import { bracketChampion, openBracket, playBracketAll, playBracketWeek, type GmBracketSave } from '@/lib/gmBracket';
 import type { GmLastGame } from '@/lib/gmGameScore';
 import { NFL_BRACKET } from '@/data/gmBrackets/nfl';
@@ -81,6 +81,24 @@ describe('NFL_POSTSEASON', () => {
 });
 
 describe('nflPlayTie and nflRoundsOf: the bracket path is the one press path', () => {
+  it('recovers the frozen seeds from the actual played finals after the league would seed differently', () => {
+    const opening = season(1308);
+    const seeds = NFL_POSTSEASON.seeds(opening);
+    const result = onePress(opening, 1309);
+    result.lg.champions.push({ season: result.lg.season, team: result.champion });
+    const reordered = copy(result.lg);
+    const outsider = Object.keys(reordered.teams).find(id => !seeds.includes(id))!;
+    reordered.teams[outsider].wins = 17;
+    reordered.teams[outsider].losses = 0;
+    expect(NFL_POSTSEASON.seeds(reordered)).not.toEqual(seeds);
+    const recap = { rounds: result.toldRounds, champion: result.champion };
+    const book = archiveNflPlayoffBook(reordered, recap)!;
+    expect(book.seeds).toEqual(seeds);
+    expect(nflRoundsOf(NFL_BRACKET, book)).toEqual(result.toldRounds);
+    expect(archiveNflPlayoffBook(reordered, { ...recap, rounds: recap.rounds.slice(1) })).toBeNull();
+    expect(readNflSettledPlayoffs(reordered, reordered.season + 1, book)).toBeNull();
+  });
+
   for (const [seed, withEdges] of [[1308, false], [1309, true], [4242, false], [77, true]] as const) {
     it(`season ${seed}${withEdges ? ', with the desk\'s edges' : ''}: game for game, key for key, draw for draw`, () => {
       const lg = season(seed);

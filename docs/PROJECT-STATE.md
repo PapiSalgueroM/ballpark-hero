@@ -1,3 +1,7 @@
+### December 12, 2026. Full XI saves and NFL playoff history
+
+Full XI now commits the archived team sheet under its lineup lock. Two real tabs kept the first accepted guess, retried a stale attempt and held the earlier bytes on an actual quota refusal. NFL Front Office now keeps its 13 actual playoff scores with each 272-game regular-season archive. Both local browser widths preserved the complete edition and refused the corrupted optional playoff book without hiding its regular scores. [Missing XI save lock](audits/MISSING-XI-FULL-SHEET-SAVE-LOCK-2026-12-12.md) · [NFL playoffs](audits/NFL-FRONT-OFFICE-REGULAR-SEASON-ARCHIVE-2026-12-12.md#playoff-scorebook)
+
 ### December 12, 2026. Pending Soccer Career decisions
 
 All nine current, original-control and restored decision gates mounted on the verified current engine. Money, Overall and Popularity passed all 29 current cases and all 29 restored cases. The original controls reproduced all 17 expected failures while keeping the certified archive protections. Money matched the complete earlier observations byte for byte. Overall's only fixed archival difference was the previously corrected Statue Vote preview text. [Decision verification](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#eighth-offline-batch)

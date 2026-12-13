@@ -4,9 +4,10 @@ import FrontOfficeBoard from '@/components/front-office/FrontOfficeBoard';
 import { loadNflCareerKit } from '@/components/front-office/nflCareerKitLoad';
 import { FO_DEPTH } from '@/data/frontOfficeDepth';
 import { FO_HISTORY_CAP } from '@/lib/foSeasonClose';
-import { initLeague, REGULAR_WEEKS, type GmGame, type LeagueState } from '@/lib/frontOffice';
+import { initLeague, REGULAR_WEEKS, type GmGame, type LeagueState, type PlayoffRound } from '@/lib/frontOffice';
 import { archiveNflRegularSeason, readNflRegularSeasonArchive } from '@/lib/nflRegularSeasonArchive';
 import { keyedRng } from '@/lib/keyedRng';
+import type { GmBracketSave } from '@/lib/gmBracket';
 import legacyRecap from '../../../scripts/data/nflLegacyRecapFixture.json?raw';
 
 vi.mock('@/hooks/useGameCompletion', () => ({ useGameCompletion: () => undefined }));
@@ -16,7 +17,7 @@ vi.mock('@/hooks/useRevealScroll', () => ({ useRevealScroll: () => ({ current: n
 
 const key = 'front-office-save-v1';
 const raw = () => localStorage.getItem(key)!;
-const read = () => JSON.parse(raw()) as { league: LeagueState; phase: string; postseason?: unknown };
+const read = () => JSON.parse(raw()) as { league: LeagueState; phase: string; postseason?: { rounds: PlayoffRound[]; champion: string }; playoffs?: GmBracketSave };
 const storedRecap = JSON.parse(legacyRecap).league as LeagueState;
 const cells = (name: RegExp) => {
   const region = screen.getByRole('region', { name });
@@ -26,12 +27,34 @@ const cells = (name: RegExp) => {
 const scores = (games: GmGame[]) => games.map(game => [`${game.home} ${game.homeScore}`, `${game.awayScore} ${game.away}`]);
 const scoreTuples = (league: LeagueState) => league.schedule.map(week => week.map(game => [game.home, game.away, game.homeScore, game.awayScore]));
 
-function playToRecap(firstWeek: number) {
+function expectPlayoffBook(book: GmBracketSave | undefined, recap: ReturnType<typeof read>) {
+  expect(book).toMatchObject({ v: 1, format: 'nfl-14', season: recap.league.season, seeds: expect.any(Array) });
+  expect(book!.played).toHaveLength(13);
+  expect(book!.played.flatMap(tie => tie.games.map(game => ({ home: tie.home, away: tie.away, ...game })))).toEqual(
+    recap.postseason!.rounds.flatMap(round => round.games.map(({ home, away, homeScore, awayScore, winner }) => ({ home, away, homeScore, awayScore, winner }))));
+}
+
+function expectPlayedRounds(rounds: PlayoffRound[]) {
+  fireEvent.click(screen.getByText('Playoff results', { exact: true }));
+  for (const round of rounds) {
+    const panel = screen.getByRole('region', { name: round.name });
+    expect(within(panel).getAllByRole('listitem').map(row =>
+      [row.firstElementChild?.textContent, row.lastElementChild?.textContent])).toEqual(scores(round.games));
+  }
+}
+
+function playToRecap(firstWeek: number, bracket = false) {
   for (let week = firstWeek; week < REGULAR_WEEKS; week++) {
     fireEvent.click(screen.getByRole('button', { name: `Play Week ${week}` }));
     expect(read().league.week).toBe(week + 1);
   }
-  fireEvent.click(screen.getByRole('button', { name: 'Play the final week + playoffs' }));
+  if (bracket) {
+    fireEvent.click(screen.getByRole('button', { name: 'Play Week 17' }));
+    expect(read().playoffs?.played).toEqual([]);
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-press="round"]')!);
+    expect(read().playoffs?.played).toHaveLength(6);
+    fireEvent.click(screen.getByRole('button', { name: 'Sim the rest of the playoffs' }));
+  } else fireEvent.click(screen.getByRole('button', { name: 'Play the final week + playoffs' }));
   const recap = read();
   expect(recap.phase).toBe('recap');
   expect(recap.postseason).toBeDefined();
@@ -81,7 +104,9 @@ it('commits a complete saved scoreboard with the draft rollover and reopens it w
   expect(refused).toHaveLength(1);
   expect(raw()).toBe(previous);
   expect(read().league.schedule).toEqual(closed.schedule);
-  expect(JSON.parse(refused[0]).league.regularSeasonArchive).toEqual([{ v: 1, season: closed.season, weeks: expected }]);
+  const earlier = JSON.parse(refused[0]).league.regularSeasonArchive;
+  expect(earlier).toEqual([{ v: 1, season: closed.season, weeks: expected, playoffs: expect.any(Object) }]);
+  expectPlayoffBook(earlier[0].playoffs, recap);
   write.mockRestore();
   fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
   expect(raw()).toBe(refused[0]);
@@ -97,6 +122,7 @@ it('commits a complete saved scoreboard with the draft rollover and reopens it w
   const prior = screen.getByRole('region', { name: /2026.*Week 17 league scores/ });
   fireEvent.change(within(prior).getByRole('combobox', { name: 'Played week' }), { target: { value: '1' } });
   expect(cells(/2026.*Week 1 league scores/)).toEqual(scores(closed.schedule[0]));
+  expectPlayedRounds(recap.postseason!.rounds);
   expect(screen.queryByText('SEA rating changes')).not.toBeInTheDocument();
   expect(raw()).toBe(bytes);
   expect(readWrites.mock.calls.filter(([id]) => id === key)).toEqual([]);
@@ -106,10 +132,34 @@ it('commits a complete saved scoreboard with the draft rollover and reopens it w
   const currentBytes = raw();
   const current = read();
   expect(cells(/^Week 1 league scores$/)).toEqual(scores(current.league.schedule[0]));
-  expect(current.league.regularSeasonArchive).toEqual([{ v: 1, season: closed.season, weeks: expected }]);
+  expect(screen.queryByText('Playoff results', { exact: true })).not.toBeInTheDocument();
+  expect(current.league.regularSeasonArchive).toEqual(earlier);
   fireEvent.change(screen.getByRole('combobox', { name: 'Season' }), { target: { value: String(closed.season) } });
   expect(cells(/2026.*Week 17 league scores/)).toEqual(scores(closed.schedule[16]));
   expect(raw()).toBe(currentBytes);
+
+  for (const error of ['old edition', 'wrong round', 'tied final', 'changed winner']) {
+    const altered = JSON.parse(currentBytes);
+    const edition = altered.league.regularSeasonArchive[0];
+    const final = edition.playoffs.played.at(-1);
+    if (error === 'old edition') delete edition.playoffs;
+    if (error === 'wrong round') edition.playoffs.played[0].id = 'SB';
+    if (error === 'tied final') final.games[0].awayScore = final.games[0].homeScore;
+    if (error === 'changed winner') {
+      const { homeScore, awayScore, winner } = final.games[0];
+      final.games[0] = { homeScore: awayScore, awayScore: homeScore, winner: winner === final.home ? final.away : final.home };
+    }
+    const changed = JSON.stringify(altered);
+    expect(changed).not.toBe(currentBytes);
+    cleanup();
+    localStorage.setItem(key, changed);
+    render(<FrontOfficeBoard />);
+    fireEvent.click(screen.getByText('This week'));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Season' }), { target: { value: String(closed.season) } });
+    expect(cells(/2026.*Week 17 league scores/)).toEqual(scores(closed.schedule[16]));
+    expect(screen.queryByText('Playoff results', { exact: true })).not.toBeInTheDocument();
+    expect(raw()).toBe(changed);
+  }
 
   const original = current.league.regularSeasonArchive![0];
   const corrupt = structuredClone(original);
@@ -132,7 +182,7 @@ it('commits a complete saved scoreboard with the draft rollover and reopens it w
   localStorage.setItem(key, currentBytes);
   render(<FrontOfficeBoard />);
   fireEvent.click(screen.getByText('This week'));
-  const secondRecap = playToRecap(2);
+  const secondRecap = playToRecap(2, true);
   cleanup();
   render(<FrontOfficeBoard />);
   fireEvent.click(screen.getByRole('button', { name: 'Go to the draft' }));
@@ -140,8 +190,9 @@ it('commits a complete saved scoreboard with the draft rollover and reopens it w
   const reopened = read();
   expect(reopened).toMatchObject({ phase: 'hub', league: { season: closed.season + 2, week: 1 } });
   const archive = reopened.league.regularSeasonArchive!;
-  expect(archive).toEqual([original, { v: 1, season: closed.season + 1, weeks: scoreTuples(secondRecap.league) }]);
-  console.log(`NFL regular scoreboard storage: ${Buffer.byteLength(JSON.stringify(archive[0]))} and ${Buffer.byteLength(JSON.stringify(archive[1]))} UTF-8 bytes for 272 scores each`);
+  expect(archive).toEqual([original, { v: 1, season: closed.season + 1, weeks: scoreTuples(secondRecap.league), playoffs: expect.any(Object) }]);
+  expectPlayoffBook(archive[1].playoffs, secondRecap);
+  console.log(`NFL scoreboard storage: ${Buffer.byteLength(JSON.stringify(archive[0]))} and ${Buffer.byteLength(JSON.stringify(archive[1]))} UTF-8 bytes for 272 regular and 13 playoff scores each`);
   const withDamagedEarlier = { ...reopened.league, regularSeasonArchive: [corrupt, archive[1]] };
   expect(readNflRegularSeasonArchive(withDamagedEarlier)).toEqual([archive[1]]);
   const oldest = secondRecap.league.season - FO_HISTORY_CAP;
@@ -157,6 +208,7 @@ it('commits a complete saved scoreboard with the draft rollover and reopens it w
   render(<FrontOfficeBoard />);
   fireEvent.click(screen.getByText('This week'));
   expect(cells(/2027.*Week 17 league scores/)).toEqual(scores(secondRecap.league.schedule[16]));
+  expectPlayedRounds(secondRecap.postseason!.rounds);
   fireEvent.change(screen.getByRole('combobox', { name: 'Season' }), { target: { value: String(closed.season) } });
   expect(cells(/2026.*Week 17 league scores/)).toEqual(scores(closed.schedule[16]));
   expect(raw()).toBe(bothSeasons);

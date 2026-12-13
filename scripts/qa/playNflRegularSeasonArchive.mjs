@@ -41,8 +41,11 @@ const { fixture, admitted } = await import('data:text/javascript;base64,' + Buff
 const { season, schedule } = fixture.league;
 const weeks = schedule.map(games => games.map(game => [game.home, game.away, game.homeScore, game.awayScore]));
 const archive = [{ v: 1, season, weeks }];
+const postseason = fixture.postseason.rounds.flatMap(round => round.games.map(({ home, away, homeScore, awayScore, winner }) =>
+  ({ home, away, homeScore, awayScore, winner })));
 assert(admitted && schedule.flat().length === 272 && schedule.flat().every(game => game.winner), 'The real closed fixture needs every settled score.');
-console.log(`NFL ${season}: 272 admitted finals, ${Buffer.byteLength(JSON.stringify(archive[0]))} UTF-8 bytes for the archive edition`);
+assert.equal(postseason.length, 13, 'The same fixture must carry the full played postseason.');
+console.log(`NFL ${season}: 272 admitted regular-season finals and 13 admitted playoff finals`);
 if (process.argv.includes('--fixture-only')) process.exit(0);
 
 const { chromium } = await import('../lib/playwrightLoader.mjs');
@@ -107,7 +110,13 @@ try {
       const refused = await page.evaluate(() => window.archiveProbe.refused);
       assert.equal(refused.length, 1);
       assert.equal(await raw(), prior);
-      assert.deepEqual(JSON.parse(refused[0]).league.regularSeasonArchive, archive, 'The retry payload must preserve all 272 regular-season scores.');
+      const [edition] = JSON.parse(refused[0]).league.regularSeasonArchive;
+      const { playoffs, ...regular } = edition;
+      assert.deepEqual([regular], archive, 'The retry payload must preserve all 272 regular-season scores.');
+      assert(playoffs, 'The retry payload must also preserve the scored playoff bracket.');
+      assert.equal(playoffs.season, season);
+      assert.equal(playoffs.played.length, 13);
+      assert.deepEqual(playoffs.played.flatMap(tie => tie.games.map(game => ({ home: tie.home, away: tie.away, ...game }))), postseason);
       await page.evaluate(() => { window.archiveProbe.hold = false; window.archiveProbe.accepted = []; });
       await page.getByRole('button', { name: 'Retry save', exact: true }).click();
       await page.waitForFunction(({ key, value }) => localStorage.getItem(key) === value, { key, value: refused[0] });
@@ -116,7 +125,26 @@ try {
       await thisWeek().click();
       await page.getByRole('combobox', { name: 'Played week' }).selectOption('1');
       assert.deepEqual(await grid(`${season} · Week 1 league scores`), scoreLines(1));
+      await page.getByText('Playoff results', { exact: true }).click();
+      for (const round of fixture.postseason.rounds) {
+        const rows = page.getByRole('region', { name: round.name, exact: true }).getByRole('listitem');
+        assert.deepEqual(await rows.evaluateAll(items => items.map(row => [row.firstElementChild.textContent, row.lastElementChild.textContent])),
+          round.games.map(game => [`${game.home} ${game.homeScore}`, `${game.awayScore} ${game.away}`]));
+      }
       assert.equal(await raw(), refused[0]);
+
+      const damagedPlayoffs = JSON.parse(refused[0]);
+      const final = damagedPlayoffs.league.regularSeasonArchive[0].playoffs.played.at(-1).games[0];
+      final.awayScore = final.homeScore;
+      const damagedPlayoffBytes = JSON.stringify(damagedPlayoffs);
+      assert.notEqual(damagedPlayoffBytes, refused[0]);
+      await page.evaluate(({ key, value }) => localStorage.setItem(key, value), { key, value: damagedPlayoffBytes });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await thisWeek().click();
+      await page.getByRole('combobox', { name: 'Played week' }).selectOption('1');
+      assert.deepEqual(await grid(`${season} · Week 1 league scores`), scoreLines(1));
+      assert.equal(await page.getByText('Playoff results', { exact: true }).count(), 0);
+      assert.equal(await raw(), damagedPlayoffBytes);
 
       const corrupt = JSON.parse(refused[0]);
       const row = corrupt.league.regularSeasonArchive[0].weeks[0][0];
@@ -129,7 +157,7 @@ try {
       await page.getByRole('button', { name: 'Play Week 1', exact: true }).waitFor();
       assert.equal(await page.getByRole('combobox', { name: 'Played week' }).count(), 0);
       assert.equal(await raw(), damaged);
-      console.log(`NFL ${width}px: draft retained playoffs before rollover, exact refusal and retry, all 272 archived scores, earlier Week 1 reopen, and isolated tied-score control`);
+      console.log(`NFL ${width}px: exact draft refusal and retry, 272 regular and 13 playoff archived scores, and isolated tied-score controls`);
     } finally {
       await context.close();
     }

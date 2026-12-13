@@ -1,0 +1,7 @@
+# Missing XI Full XI save authority
+
+The named starters on a Full XI team sheet share one browser storage key per archived lineup. The previous app wrote through an already held lock on that same key. In its 2015 Barcelona final sheet, a normal guess for “ter Stegen” changed the exact saved record while the other tab held exclusive access. The Scouting Challenge already protects its own key.
+
+Full XI now checks the last accepted store and writes the next sheet together inside a native lock. A tab that lost the write race reopens the accepted sheet and keeps the typed guess available. A refused browser write keeps the last saved sheet and the unaccepted input. This covers guesses, hints, reveal and restarting a completed sheet. Earlier saves keep their storage key and data shape. [Full XI writer](../../src/components/missing-xi/FullXiRecall.tsx)
+
+All 20 focused tests passed across recall, Unlimited, Scouting and Duel. On `index-Bu5nU1O5.js`, two real tabs at 390 and 1280 pixels both waited behind the same held browser lock. The first saved ter Stegen afterward. The stale Messi attempt kept the earlier bytes and was accepted once on retry. An actual quota refusal on Neymar kept both saved names and the input. The next guess saved the third starter and held the exact result through reload. The prior `index-0_nXIKOv.js` failed by writing the first guess before lock release. [Native verification](../../scripts/qa/playMissingXiRecallSaveLock.mjs)

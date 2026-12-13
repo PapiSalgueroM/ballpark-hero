@@ -1021,7 +1021,7 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
          Round 1019: with the desk on, the summer runs through the re-sign
          desk: nobody of yours leaves on the engine's coin flip, and a man you
          tagged is held by the tag exactly as before. */
-      const regularSeasonArchive = archiveNflRegularSeason(lg);
+      const regularSeasonArchive = archiveNflRegularSeason(lg, champion ? { rounds: playoffRounds, champion } : undefined);
       const summer = deskNow ? nflDeskOffseason(lg, deskNow, myTeam, Math.random) : null;
       if (summer && (!summer.ok || !summer.news)) { setNewsFeed(f => [...summer.lines, ...f].slice(0, 6)); return; }
       if (summer) setGm(summer.desk);

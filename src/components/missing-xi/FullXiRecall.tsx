@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { GiveUpButton } from '@/components/game/GiveUpButton';
 import { HELD_LINEUP_IDS, LINEUPS, pickDailyPuzzle, type Lineup } from '@/lib/missingXi';
 import { closeRecallSheet, newRecallSheet, readRecallSheet, recallStarter, unassistedCount, type RecallSheet } from '@/lib/missingXiRecall';
+import { hasCareerSaveLock, withCareerSaveLock } from '@/lib/careerSaveLock';
 import { normalizeName } from '@/lib/playerSearch';
 import { safeLocalStorage, safeSessionStorage, safeSetItem } from '@/lib/safeStorage';
 import ScoutSheet from './ScoutSheet';
@@ -78,14 +79,22 @@ function TeamSheet({ lineup, onBack }: { lineup: Lineup; onBack: () => void }) {
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
   }, [key]);
-  function save(next: RecallSheet, notice: string) {
-    const latest = safeLocalStorage.getItem(key);
-    if (latest !== raw) {
-      setRaw(latest); setMessage('Another tab updated this sheet. Try your move again.'); return false;
+  function save(next: RecallSheet, notice: string, onSaved?: () => void) {
+    const refused = () => setMessage('This move could not be saved. Try again.');
+    const commit = () => {
+      const latest = safeLocalStorage.getItem(key);
+      if (latest !== raw) {
+        setRaw(latest); setMessage('Another tab updated this sheet. Try your move again.'); return;
+      }
+      const data = JSON.stringify(next);
+      if (!safeSetItem(key, data)) { refused(); return; }
+      setRaw(data); setMessage(notice); onSaved?.();
+    };
+    if (hasCareerSaveLock()) {
+      void withCareerSaveLock(key, commit).catch(refused);
+    } else {
+      commit();
     }
-    const data = JSON.stringify(next);
-    if (!safeSetItem(key, data)) { setMessage('This move could not be saved. Try again.'); return false; }
-    setRaw(data); setMessage(notice); return true;
   }
   return <section aria-label="Full XI team sheet" className="mx-auto max-w-lg space-y-3">
     <header>
@@ -101,7 +110,7 @@ function TeamSheet({ lineup, onBack }: { lineup: Lineup; onBack: () => void }) {
       event.preventDefault();
       const result = recallStarter(sheet, text);
       if (result.sheet === sheet) setMessage(result.message);
-      else if (save(result.sheet, result.message)) setText('');
+      else save(result.sheet, result.message, () => setText(current => current === text ? '' : current));
     }}>
       <label className="text-sm font-semibold" htmlFor="full-xi-name">Name a starter</label>
       <div className="mt-1 flex gap-2"><input id="full-xi-name" className={field} value={text} autoComplete="off" maxLength={100}
@@ -123,7 +132,7 @@ function TeamSheet({ lineup, onBack }: { lineup: Lineup; onBack: () => void }) {
         </li>;
       })}
     </ol>
-    {sheet.finished ? <button type="button" className={action} onClick={() => { if (save(newRecallSheet(lineup, sheet.best), 'New attempt.')) setText(''); }}>Try this XI again</button>
+    {sheet.finished ? <button type="button" className={action} onClick={() => save(newRecallSheet(lineup, sheet.best), 'New attempt.', () => setText(''))}>Try this XI again</button>
       : <GiveUpButton label="Reveal remaining starters" onGiveUp={() => save(closeRecallSheet(sheet), 'Final team sheet')} />}
   </section>;
 }

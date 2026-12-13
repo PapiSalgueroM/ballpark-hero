@@ -4,6 +4,10 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- Missing XI saves archived Full XI guesses, hints and restarts under the existing lineup key's browser lock. [Team sheet saves](audits/MISSING-XI-FULL-SHEET-SAVE-LOCK-2026-12-12.md)
+
+- NFL Front Office shows earlier playoff rounds and their settled scores alongside its regular-season archive. [Playoff archive](audits/NFL-FRONT-OFFICE-REGULAR-SEASON-ARCHIVE-2026-12-12.md#playoff-scorebook)
+
 - MLB Front Office keeps the club's settled outcomes when the draft opens the next season. [MLB history](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#mlb-offseason-archive)
 
 - Club Manager's Calendar shows a domestic cup shootout when the saved bracket and match record agree. [Domestic calendar](audits/CLUB-MANAGER-DOMESTIC-CALENDAR-RESULTS-2026-12-12.md)
