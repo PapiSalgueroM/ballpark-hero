@@ -64,8 +64,10 @@ for (let season = offset; season < offset + seasons; season++) {
 
 // The checked 2023/24 through 2025/26 seasons average 2.579 goals and
 // 26.03% draws. Their earned-point spreads span 56 to 77.
-console.log(games + ' fixtures in ' + seasons + ' seasons. Goals ' + (goals / games).toFixed(3)
-  + ', draws ' + (100 * draws / games).toFixed(2) + '%, mean points spread ' + (spread / seasons).toFixed(2));
+console.log(games + ' fixtures in ' + seasons + ' seasons across ' + clubs.length + ' clubs.');
+console.log('Goals per game: ' + (goals / games).toFixed(3));
+console.log('Draw rate: ' + (100 * draws / games).toFixed(2) + '%');
+console.log('Mean points spread: ' + (spread / seasons).toFixed(2));
 assert(goals / games >= 2.53 && goals / games <= 2.63, 'Goals per game drifted outside the checked range');
 assert(spread / seasons >= 56 && spread / seasons <= 77, 'Points spread drifted outside the checked range');
 assert(draws / games >= 0.250 && draws / games <= 0.273, 'Draw rate drifted outside the checked range');

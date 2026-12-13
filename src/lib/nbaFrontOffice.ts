@@ -953,10 +953,12 @@ export interface NbaOffseasonOptions {
   bookSchedule?: typeof nbaBookSeason;
   /** Draft deals already use the coming year's cap and debit one summer before tipoff. */
   keepIncomingDraftees?: boolean;
+  /** A player who just left a roster has already aged in the roster pass. */
+  ageNewFreeAgentsOnce?: boolean;
 }
 
 export function nbaOffseason(league: NbaLeague, rng: () => number, myTeam?: string, opts?: NbaOffseasonOptions): string[] {
-  const openingMarket = league.inSeasonRatings ? new Set(league.freeAgents) : null;
+  const openingMarket = league.inSeasonRatings || opts?.ageNewFreeAgentsOnce ? new Set(league.freeAgents) : null;
   const notes: string[] = [];
   /* Round 211: one name book for the whole offseason, so the men who
      arrive to fill rosters cannot duplicate each other or anybody left. */

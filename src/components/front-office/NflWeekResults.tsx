@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { readNflGameRatings, readNflSettledWeek, type LeagueState } from '@/lib/frontOffice';
-import { nflArchivedWeek, readNflArchivedPlayoffRounds, readNflRegularSeasonArchive } from '@/lib/nflRegularSeasonArchive';
+import { nflArchivedWeek, readNflArchivedPersonnel, readNflArchivedPlayoffRounds, readNflRegularSeasonArchive } from '@/lib/nflRegularSeasonArchive';
 import { cn } from '@/lib/utils';
 
 export function NflWeekResults({ league, team, compact = false }: { league: LeagueState; team: string; compact?: boolean }) {
@@ -24,7 +24,9 @@ export function NflWeekResults({ league, team, compact = false }: { league: Leag
   const { week, games } = choice;
   const mine = games.find(game => game.home === team || game.away === team);
   const changes = mine ? readNflGameRatings(mine, team) : null;
-  const personnel = mine?.personnel?.team === team ? mine.personnel.result : null;
+  const currentPersonnel = mine?.personnel?.team === team ? mine.personnel : null;
+  const personnel = archive ? readNflArchivedPersonnel(archive, week) : currentPersonnel;
+  const personnelClub = personnel?.team === team ? 'Your club' : personnel?.team;
   const compactScores = compact && !archive;
   const title = `${archive ? `${season} · ` : ''}Week ${week} ${compactScores ? 'regular-season result' : 'league scores'}`;
 
@@ -78,8 +80,8 @@ export function NflWeekResults({ league, team, compact = false }: { league: Leag
           )}
         </div>
       )}
-      {personnel && <p className="text-xs text-muted-foreground" data-two-te-result>
-        {personnel === 'used' ? 'Your club played with two tight ends.' : 'Your club used the usual lineup because the two-tight-end group was short at kickoff.'}
+      {personnel?.result && <p className="text-xs text-muted-foreground" data-two-te-result>
+        {personnelClub} {personnel.result === 'used' ? 'played with two tight ends.' : 'used the usual lineup because the two-tight-end group was short at kickoff.'}
       </p>}
       {!compactScores && <div className="grid max-h-56 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
         {games.map(game => (

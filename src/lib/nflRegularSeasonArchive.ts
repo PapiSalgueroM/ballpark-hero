@@ -5,12 +5,15 @@ import { archiveNflPlayoffBook, nflRoundsOf, NFL_POSTSEASON, readNflSettledPlayo
 import type { GmBracketSave } from './gmBracket';
 
 type NflArchivedScore = [home: string, away: string, homeScore: number, awayScore: number];
+type PersonnelResult = NonNullable<NonNullable<GmGame['personnel']>['result']>;
+type PersonnelFixture = [week: number, home: string, away: string, result: PersonnelResult];
 
 export interface NflArchivedRegularSeason {
   v: 1;
   season: number;
   weeks: NflArchivedScore[][];
   playoffs?: GmBracketSave;
+  personnel?: { team: string; games: PersonnelFixture[] };
 }
 
 export function nflArchivedWeek(scores: readonly NflArchivedScore[], week: number): GmGame[] {
@@ -59,16 +62,37 @@ export function readNflArchivedPlayoffRounds(league: LeagueState, edition: NflAr
   return format && book ? nflRoundsOf(format, book) : [];
 }
 
-/** Take a score-only copy before the new season replaces the active schedule. */
-export function archiveNflRegularSeason(league: LeagueState, recap?: Parameters<typeof archiveNflPlayoffBook>[1]): NflArchivedRegularSeason[] | undefined {
+/** The selected week's recorded disposition, if it belongs to the archived fixture. */
+export function readNflArchivedPersonnel(edition: NflArchivedRegularSeason, week: number): { team: string; result: PersonnelResult } | null {
+  const book = edition.personnel;
+  if (!book || typeof book.team !== 'string' || !Array.isArray(book.games) || book.games.length > REGULAR_WEEKS) return null;
+  const matches = book.games.filter(row => Array.isArray(row) && row[0] === week);
+  if (matches.length !== 1 || matches[0].length !== 4) return null;
+  const [, home, away, result] = matches[0];
+  if ((result !== 'used' && result !== 'unavailable') || (book.team !== home && book.team !== away)
+    || !edition.weeks[week - 1]?.some(([bookedHome, bookedAway]) => bookedHome === home && bookedAway === away)) return null;
+  return { team: book.team, result };
+}
+
+/** Keep the recorded scores and optional receipts before the next season replaces the schedule. */
+export function archiveNflRegularSeason(league: LeagueState, recap?: Parameters<typeof archiveNflPlayoffBook>[1], team?: string): NflArchivedRegularSeason[] | undefined {
+  const settledWeeks = league.schedule.map((_, i) => readNflSettledWeek(league, i + 1));
   const edition: NflArchivedRegularSeason = {
     v: 1,
     season: league.season,
-    weeks: league.schedule.map((_, i) => readNflSettledWeek(league, i + 1)
-      .map(game => [game.home, game.away, game.homeScore, game.awayScore])),
+    weeks: settledWeeks.map(games => games.map(game => [game.home, game.away, game.homeScore, game.awayScore])),
   };
   if (!isCompleteSeason(edition, new Set(Object.keys(league.teams)))) return undefined;
   const playoffs = recap ? archiveNflPlayoffBook(league, recap) : null;
   if (playoffs) edition.playoffs = playoffs;
+  if (team && Object.prototype.hasOwnProperty.call(league.teams, team)) {
+    const games = settledWeeks.flatMap<PersonnelFixture>(week => {
+      const game = week.find(row => row.home === team || row.away === team);
+      const plan = game?.personnel;
+      return game && plan?.team === team && (plan.result === 'used' || plan.result === 'unavailable')
+        ? [[game.week, game.home, game.away, plan.result]] : [];
+    });
+    if (games.length) edition.personnel = { team, games };
+  }
   return [...readNflRegularSeasonArchive(league), edition].slice(-FO_HISTORY_CAP);
 }

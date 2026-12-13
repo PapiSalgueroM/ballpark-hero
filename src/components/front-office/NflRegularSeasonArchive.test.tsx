@@ -224,3 +224,120 @@ it('leaves a genuine older recap with only fixtures readable without inventing s
   expect(read()).toMatchObject({ phase: 'hub', league: { season: storedRecap.season + 1, week: 1 } });
   expect(read().league).not.toHaveProperty('regularSeasonArchive');
 });
+
+it('preserves the real two-tight-end result in its settled week after winter', () => {
+  const team = 'SEA';
+  const league = initLeague(keyedRng('NFL Front Office regular archive audit'), { depth: FO_DEPTH, userTeam: team });
+  localStorage.setItem(key, JSON.stringify({ league, myTeam: team, phase: 'hub', trust: 100 }));
+  vi.spyOn(Math, 'random').mockImplementation(keyedRng('NFL archive rollover'));
+  render(<FrontOfficeBoard />);
+  fireEvent.click(screen.getByText('This week'));
+  fireEvent.change(screen.getByRole('combobox', { name: /Offensive personnel this week/ }), { target: { value: 'two-te' } });
+  const selected = read().league.schedule[0].find(game => game.home === team || game.away === team);
+  expect(selected?.personnel).toEqual({ team });
+  fireEvent.click(screen.getByRole('button', { name: 'Play Week 1' }));
+  const first = read().league.schedule[0].find(game => game.home === team || game.away === team);
+  expect(first?.personnel).toEqual({ team, result: 'used' });
+  const direct = screen.getByRole('region', { name: /^Week 1 league scores$/ });
+  expect(within(direct).getByText('Your club played with two tight ends.')).toBeVisible();
+  const played = raw();
+  cleanup();
+  render(<FrontOfficeBoard />);
+  fireEvent.click(screen.getByText('This week'));
+  expect(screen.getByText('Your club played with two tight ends.')).toBeVisible();
+  expect(raw()).toBe(played);
+
+  const injured = read();
+  const tightEnds = injured.league.teams[team].players.filter(player => player.pos === 'TE');
+  expect(tightEnds.length).toBeGreaterThan(1);
+  for (const player of tightEnds.slice(1)) player.out = 4;
+  cleanup();
+  localStorage.setItem(key, JSON.stringify(injured));
+  render(<FrontOfficeBoard />);
+  fireEvent.click(screen.getByText('This week'));
+  fireEvent.change(screen.getByRole('combobox', { name: /Offensive personnel this week/ }), { target: { value: 'two-te' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Play Week 2' }));
+  const second = read().league.schedule[1].find(game => game.home === team || game.away === team);
+  expect(second?.personnel).toEqual({ team, result: 'unavailable' });
+  const fallback = 'Your club used the usual lineup because the two-tight-end group was short at kickoff.';
+  expect(screen.getByText(fallback)).toBeVisible();
+  const recap = playToRecap(3);
+  expect(recap.league.schedule[0].find(game => game.home === team || game.away === team)).toEqual(first);
+  cleanup();
+  render(<FrontOfficeBoard />);
+  fireEvent.click(screen.getByRole('button', { name: 'Go to the draft' }));
+  const put = Storage.prototype.setItem;
+  const refused: string[] = [], accepted: string[] = [];
+  const writes = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, value) {
+    if (name === key && JSON.parse(value).league.season === league.season + 1) {
+      if (!refused.length) {
+        refused.push(value);
+        throw new DOMException('personnel rollover control', 'QuotaExceededError');
+      }
+      put.call(this, name, value);
+      accepted.push(value);
+    } else put.call(this, name, value);
+  });
+  let before = raw();
+  for (let pick = 0; pick < 12 && !refused.length; pick++) {
+    before = raw();
+    draftNextPick();
+  }
+  expect(refused).toHaveLength(1);
+  expect(raw()).toBe(before);
+  const archive = JSON.parse(refused[0]).league.regularSeasonArchive[0];
+  expect(archive.personnel).toEqual({ team, games: [[1, first?.home, first?.away, 'used'], [2, second?.home, second?.away, 'unavailable']] });
+  expect(archive.weeks).toEqual(scoreTuples(recap.league));
+  expectPlayoffBook(archive.playoffs, recap);
+  fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
+  expect(accepted).toEqual(refused);
+  expect(raw()).toBe(refused[0]);
+  writes.mockRestore();
+  expect(read().league.season).toBe(league.season + 1);
+  const rolled = raw();
+  cleanup();
+  render(<FrontOfficeBoard />);
+  fireEvent.click(screen.getByText('This week'));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Played week' }), { target: { value: '1' } });
+  const historical = screen.getByRole('region', { name: /2026.*Week 1 league scores/ });
+  expect(cells(/2026.*Week 1 league scores/)).toEqual(scores(recap.league.schedule[0]));
+  expect(raw()).toBe(rolled);
+  expect(within(historical).getByText('Your club played with two tight ends.')).toBeVisible();
+  const choose = (week: number) => fireEvent.change(screen.getByRole('combobox', { name: 'Played week' }), { target: { value: String(week) } });
+  choose(2);
+  expect(screen.getByText(fallback)).toBeVisible();
+  choose(3);
+  expect(screen.queryByText(/tight.ends.*kickoff|played with two tight ends/)).toBeNull();
+  expect(raw()).toBe(rolled);
+
+  for (const fault of ['earlier edition', 'wrong owner', 'wrong fixture', 'bad disposition', 'duplicate week', 'different current club']) {
+    const altered = JSON.parse(rolled);
+    const edition = altered.league.regularSeasonArchive[0];
+    const [firstRow] = edition.personnel.games;
+    if (fault === 'earlier edition') delete edition.personnel;
+    if (fault === 'wrong owner') edition.personnel.team = Object.keys(league.teams).find(club => ![first?.home, first?.away, second?.home, second?.away].includes(club));
+    if (fault === 'wrong fixture') {
+      const other = Object.keys(league.teams).find(club => club !== first?.home && club !== first?.away);
+      firstRow[first?.home === team ? 2 : 1] = other;
+    }
+    if (fault === 'bad disposition') firstRow[3] = 'planned';
+    if (fault === 'duplicate week') edition.personnel.games.push(firstRow);
+    if (fault === 'different current club') altered.myTeam = 'DEN';
+    const held = JSON.stringify(altered, null, 2);
+    expect(held).not.toBe(rolled);
+    cleanup();
+    localStorage.setItem(key, held);
+    render(<FrontOfficeBoard />);
+    fireEvent.click(screen.getByText('This week'));
+    choose(1);
+    expect(cells(/2026.*Week 1 league scores/)).toEqual(scores(recap.league.schedule[0]));
+    expect(screen.getByText('Playoff results', { exact: true })).toBeVisible();
+    if (fault === 'different current club') expect(screen.getByText('SEA played with two tight ends.')).toBeVisible();
+    else expect(screen.queryByText('Your club played with two tight ends.')).toBeNull();
+    choose(2);
+    if (fault === 'earlier edition' || fault === 'wrong owner') expect(screen.queryByText(fallback)).toBeNull();
+    else if (fault === 'different current club') expect(screen.getByText('SEA used the usual lineup because the two-tight-end group was short at kickoff.')).toBeVisible();
+    else expect(screen.getByText(fallback)).toBeVisible();
+    expect(raw()).toBe(held);
+  }
+}, 30_000);

@@ -6,12 +6,13 @@ import { build } from 'esbuild';
 
 const key = 'front-office-save-v1';
 const route = '/front-office';
+const withPersonnel = process.argv.includes('--personnel');
 const port = Number(process.env.NFL_WEEK_ARCHIVE_PORT || 45341);
 const base = 'http://127.0.0.1:' + port;
 const { outputFiles } = await build({
   stdin: { contents: `
     import { FO_DEPTH } from './src/data/frontOfficeDepth';
-    import { initLeague, injuryPass, aiWeeklyMoves, simGame, reviewNflWeekRatings, settleNflWeekResults, runPlayoffs, REGULAR_WEEKS, withPracticeElevations } from './src/lib/frontOffice';
+    import { initLeague, injuryPass, aiWeeklyMoves, simGame, reviewNflWeekRatings, settleNflWeekResults, runPlayoffs, REGULAR_WEEKS, withPracticeElevations, setTwoTightEndPlan } from './src/lib/frontOffice';
     import { nflTell, nflWhere } from './src/lib/frontOfficeGameDay';
     import { isFrontOfficeSave } from './src/lib/frontOfficeSave';
     import { keyedRng } from './src/lib/keyedRng';
@@ -20,6 +21,10 @@ const { outputFiles } = await build({
     const league = initLeague(rng, { depth: FO_DEPTH, userTeam: myTeam });
     for (let week = 1; week <= REGULAR_WEEKS; week++) {
       league.week = week;
+      if (${withPersonnel} && week <= 2) {
+        if (week === 2) for (const player of league.teams[myTeam].players.filter(player => player.pos === 'TE').slice(1)) player.out = 4;
+        if (!setTwoTightEndPlan(league, myTeam, true)) throw new Error('The planned fixture was refused');
+      }
       const games = withPracticeElevations(league, myTeam, () => {
         injuryPass(league.teams, rng);
         aiWeeklyMoves(league, myTeam, rng);
@@ -41,11 +46,15 @@ const { fixture, admitted } = await import('data:text/javascript;base64,' + Buff
 const { season, schedule } = fixture.league;
 const weeks = schedule.map(games => games.map(game => [game.home, game.away, game.homeScore, game.awayScore]));
 const archive = [{ v: 1, season, weeks }];
+const plannedGames = schedule.flat().filter(game => game.personnel?.team === fixture.myTeam);
+const personnel = withPersonnel ? { team: fixture.myTeam, games: plannedGames.map(game => [game.week, game.home, game.away, game.personnel.result]) } : undefined;
+assert.deepEqual(plannedGames.map(game => [game.week, game.personnel.result]), withPersonnel ? [[1, 'used'], [2, 'unavailable']] : []);
 const postseason = fixture.postseason.rounds.flatMap(round => round.games.map(({ home, away, homeScore, awayScore, winner }) =>
   ({ home, away, homeScore, awayScore, winner })));
 assert(admitted && schedule.flat().length === 272 && schedule.flat().every(game => game.winner), 'The real closed fixture needs every settled score.');
 assert.equal(postseason.length, 13, 'The same fixture must carry the full played postseason.');
 console.log(`NFL ${season}: 272 admitted regular-season finals and 13 admitted playoff finals`);
+if (personnel) console.log(`Actual formation outcomes: ${JSON.stringify(personnel)}`);
 if (process.argv.includes('--fixture-only')) process.exit(0);
 
 const { chromium } = await import('../lib/playwrightLoader.mjs');
@@ -111,7 +120,9 @@ try {
       assert.equal(refused.length, 1);
       assert.equal(await raw(), prior);
       const [edition] = JSON.parse(refused[0]).league.regularSeasonArchive;
-      const { playoffs, ...regular } = edition;
+      const { playoffs, personnel: savedPersonnel, ...regular } = edition;
+      if (personnel) assert(savedPersonnel, 'The accepted draft must preserve both settled personnel decisions.');
+      assert.deepEqual(savedPersonnel, personnel);
       assert.deepEqual([regular], archive, 'The retry payload must preserve all 272 regular-season scores.');
       assert(playoffs, 'The retry payload must also preserve the scored playoff bracket.');
       assert.equal(playoffs.season, season);
@@ -125,6 +136,13 @@ try {
       await thisWeek().click();
       await page.getByRole('combobox', { name: 'Played week' }).selectOption('1');
       assert.deepEqual(await grid(`${season} · Week 1 league scores`), scoreLines(1));
+      if (personnel) {
+        await page.getByText('Your club played with two tight ends.', { exact: true }).waitFor();
+        await page.getByRole('combobox', { name: 'Played week' }).selectOption('2');
+        await page.getByText('Your club used the usual lineup because the two-tight-end group was short at kickoff.', { exact: true }).waitFor();
+        assert.deepEqual(await grid(`${season} · Week 2 league scores`), scoreLines(2));
+        await page.getByRole('combobox', { name: 'Played week' }).selectOption('1');
+      }
       await page.getByText('Playoff results', { exact: true }).click();
       for (const round of fixture.postseason.rounds) {
         const rows = page.getByRole('region', { name: round.name, exact: true }).getByRole('listitem');
@@ -132,6 +150,26 @@ try {
           round.games.map(game => [`${game.home} ${game.homeScore}`, `${game.awayScore} ${game.away}`]));
       }
       assert.equal(await raw(), refused[0]);
+
+      if (personnel) {
+        const moved = JSON.parse(refused[0]);
+        const plan = moved.league.regularSeasonArchive[0].personnel.games[0];
+        const changed = plan[1] === fixture.myTeam ? 2 : 1;
+        plan[changed] = Object.keys(fixture.league.teams).find(team => team !== plan[1] && team !== plan[2]);
+        const bytes = JSON.stringify(moved);
+        assert.notEqual(bytes, refused[0]);
+        await page.evaluate(({ key, bytes }) => localStorage.setItem(key, bytes), { key, bytes });
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await thisWeek().click();
+        await page.getByRole('combobox', { name: 'Played week' }).selectOption('1');
+        assert.deepEqual(await grid(`${season} · Week 1 league scores`), scoreLines(1));
+        assert.equal(await page.getByText('Your club played with two tight ends.', { exact: true }).count(), 0);
+        assert.equal(await page.getByText('Playoff results', { exact: true }).count(), 1);
+        await page.getByRole('combobox', { name: 'Played week' }).selectOption('2');
+        await page.getByText('Your club used the usual lineup because the two-tight-end group was short at kickoff.', { exact: true }).waitFor();
+        assert.equal(await raw(), bytes);
+        console.log(`NFL ${width}px: both actual personnel outcomes reopened, and a displaced fixture withheld only its own receipt`);
+      }
 
       const damagedPlayoffs = JSON.parse(refused[0]);
       const final = damagedPlayoffs.league.regularSeasonArchive[0].playoffs.played.at(-1).games[0];

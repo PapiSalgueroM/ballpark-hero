@@ -83,6 +83,8 @@
  *                                        storage inside the consent writer.
  *   SIM_STORAGE_WRITES_CONTROL=seamraw  rebinds the seam export to native
  *                                        storage, so safe imports cannot qualify.
+ *   SIM_STORAGE_WRITES_CONTROL=sessionseamraw rebinds the session seam export
+ *                                        to native session storage.
  *   SIM_STORAGE_WRITES_CONTROL=probe    puts the write probe back in resolve,
  *                                        which runs as the seam loads.
  *   SIM_STORAGE_WRITES_CONTROL=recheck  (Round 1144) takes "the seam already
@@ -227,6 +229,7 @@ else if (CONTROL === 'nocatch') control('src/lib/safeStorage.ts', 'try { below.s
 else if (CONTROL === 'rawconsent') control('src/lib/consentPreferences.ts', 'safeLocalStorage.setItem(CONSENT_KEY, JSON.stringify(next));', 'window.localStorage.setItem(CONSENT_KEY, JSON.stringify(next));', true);
 else if (CONTROL === 'shadowseam') control('src/lib/consentPreferences.ts', 'function writeConsentPreferences(purposes: ConsentPurposes): ConsentPreferences {', 'function writeConsentPreferences(purposes: ConsentPurposes, safeLocalStorage = window.localStorage): ConsentPreferences {', true);
 else if (CONTROL === 'seamraw') control('src/lib/safeStorage.ts', 'export const safeLocalStorage: Storage = local.storage;', 'export const safeLocalStorage: Storage = window.localStorage;', true);
+else if (CONTROL === 'sessionseamraw') control('src/lib/safeStorage.ts', 'export const safeSessionStorage: Storage = session.storage;', 'export const safeSessionStorage: Storage = window.sessionStorage;', true);
 else if (CONTROL === 'probe') control('src/lib/safeStorage.ts', 'real.getItem(PROBE_KEY);', "real.setItem(PROBE_KEY, '1'); real.removeItem(PROBE_KEY);");
 else if (CONTROL === 'recheck') control('src/lib/safeStorage.ts', 'if (refusedWrite && !raw && local.real) {', 'if (!raw && local.real) {');
 else if (CONTROL === 'once') control('src/lib/safeStorage.ts', 'if (!probedWrites && !raw && local.real) {', 'if (!raw && local.real) {');
@@ -303,7 +306,7 @@ const lineOf = (sf, n) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line 
 /** Only the actual nonthrowing seam, never an object with the same spelling.
  *  A second binding anywhere in the file fails closed rather than guessing
  *  which scope owns the receiver. The seam's native writes remain audited. */
-function safeSeamImports(sf) {
+function safeSeamImports(sf, exports) {
   const names = new Set();
   for (const statement of sf.statements) {
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)
@@ -311,7 +314,7 @@ function safeSeamImports(sf) {
     const bindings = statement.importClause?.namedBindings;
     if (!bindings || !ts.isNamedImports(bindings)) continue;
     for (const item of bindings.elements) {
-      if (!item.isTypeOnly && (item.propertyName ?? item.name).text === 'safeLocalStorage') names.add(item.name.text);
+      if (!item.isTypeOnly && exports.has((item.propertyName ?? item.name).text)) names.add(item.name.text);
     }
   }
   const counts = new Map([...names].map(name => [name, 0]));
@@ -355,12 +358,27 @@ function safeSeamBindingHolds() {
     ? store.properties.find(n => ts.isMethodDeclaration(n) && n.name.getText(sf) === 'setItem') : undefined;
   const writes = writer ? calls(writer, n => ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'setItem') : [];
   const returns = ownReturns(constructor);
-  return text(initializer('safeLocalStorage')) === 'local.storage'
-    && text(initializer('local')) === "raw?{storage:window.localStorage,real:null,blocked:false}:resolve('localStorage',noteRefusedWrite)"
-    && returnedStorage.length === 2 && text(returnedStorage[0]) === 'createMemoryStorage(real,onRefused)'
+  const held = new Set();
+  const caught = returnedStorage.length === 2 && text(returnedStorage[0]) === 'createMemoryStorage(real,onRefused)'
     && text(returnedStorage[1]) === 'memory' && text(initializer('memory')) === 'createMemoryStorage()'
     && returns.length === 1 && text(returns[0].expression) === 'storeasStorage'
     && writes.length === 1 && guarded(writes[0]);
+  if (!caught) return held;
+  if (text(initializer('safeLocalStorage')) === 'local.storage'
+    && text(initializer('local')) === "raw?{storage:window.localStorage,real:null,blocked:false}:resolve('localStorage',noteRefusedWrite)") {
+    held.add('safeLocalStorage');
+  }
+  const session = initializer('session');
+  if (text(initializer('safeSessionStorage')) === 'session.storage' && session && ts.isConditionalExpression(session)
+    && text(session.condition) === 'raw' && text(session.whenTrue) === '{storage:window.sessionStorage,real:null,blocked:false}'
+    && ts.isCallExpression(session.whenFalse) && text(session.whenFalse.expression) === 'resolve') {
+    const [name, onRefused] = session.whenFalse.arguments;
+    if (session.whenFalse.arguments.length === 2 && ts.isStringLiteral(name) && name.text === 'sessionStorage'
+      && ts.isArrowFunction(onRefused) && ts.isBlock(onRefused.body) && onRefused.body.statements.length === 0) {
+      held.add('safeSessionStorage');
+    }
+  }
+  return held;
 }
 /** Every file under src that ships: no test, no spec, no outcomes file and
  *  nothing under a test folder. A path is put on forward slashes before the
@@ -403,11 +421,13 @@ const ALLOWED = [
 ];
 
 let consentControlFired = false;
+let sessionControlFired = false;
 console.log('1. every storage write is caught, uses the unshadowed safe seam, or is allowed with a reason that still holds');
 {
   const files = sourceFiles();
-  const seamBinding = safeSeamBindingHolds();
-  if (!seamBinding) fail('safeLocalStorage no longer resolves to the caught memory-backed writer; imported calls cannot be exempted');
+  const seamBindings = safeSeamBindingHolds();
+  const brokenSeams = ['safeLocalStorage', 'safeSessionStorage'].filter(name => !seamBindings.has(name));
+  if (brokenSeams.length) fail('cannot verify the caught memory-backed writer for ' + brokenSeams.join(' and '));
   let total = 0;
   let inTry = 0;
   let viaSeam = 0;
@@ -417,7 +437,7 @@ console.log('1. every storage write is caught, uses the unshadowed safe seam, or
   for (const full of files) {
     if (!read(full).includes('.setItem(')) continue;
     const sf = parse(full);
-    const safeImports = seamBinding ? safeSeamImports(sf) : new Set();
+    const safeImports = safeSeamImports(sf, seamBindings);
     const writes = calls(sf, n => ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'setItem');
     if (!writes.length) continue;
     withWrites += 1;
@@ -429,6 +449,7 @@ console.log('1. every storage write is caught, uses the unshadowed safe seam, or
       if (!entry) {
         offenders.push(`${rel(full)}:${lineOf(sf, w)}  ${w.getText(sf).slice(0, 80)}`);
         if (rel(full) === 'src/lib/consentPreferences.ts' && ownerName(w) === 'writeConsentPreferences') consentControlFired = true;
+        if (rel(full) === 'src/components/missing-xi/FullXiRecall.tsx' && w.getText(sf) === 'safeSessionStorage.setItem(selectionKey, id)') sessionControlFired = true;
         continue;
       }
       const broken = entry.holds(sf, w);
@@ -961,6 +982,10 @@ let owedTotal = 0;
 
 const AIMED = ['unnamed', 'newsite', 'stale', 'deadhold', 'nativeunlink', 'classic-nba-hold', 'aussie-hold', 'partial', 'second', 'twolists', 'gone', 'floor'].includes(CONTROL);
 const CONSENT_AIMED = ['rawconsent', 'shadowseam', 'seamraw'].includes(CONTROL);
+if (CONTROL === 'sessionseamraw' && !sessionControlFired) {
+  console.log('\nsimStorageWrites: the session seam control missed the Full XI selection writer');
+  process.exit(3);
+}
 if (CONSENT_AIMED && !consentControlFired) {
   console.log(`\nsimStorageWrites (control ${CONTROL}): DID NOT FIRE. Section 1 never rejected the consent writer, so other failures prove nothing`);
   process.exit(3);

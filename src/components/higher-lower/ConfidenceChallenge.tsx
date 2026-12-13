@@ -33,7 +33,7 @@ export function ConfidenceChallenge({ sport, metric, cards, resumedFromHome }: P
   const key = confidenceSaveKey(sport);
   const [saved, setSaved] = useState(() => readSaved(key));
   const latest = useRef(saved);
-  const inMemory = useRef(false);
+  const unsaved = useRef<{ base: string | null } | null>(null);
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const { run } = saved;
@@ -43,7 +43,7 @@ export function ConfidenceChallenge({ sport, metric, cards, resumedFromHome }: P
   }
   useEffect(() => {
     function sync(event: StorageEvent) {
-      if (!inMemory.current && (event.key === key || event.key === null)) adopt(readSaved(key));
+      if (!unsaved.current && (event.key === key || event.key === null)) adopt(readSaved(key));
     }
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
@@ -54,7 +54,9 @@ export function ConfidenceChallenge({ sport, metric, cards, resumedFromHome }: P
     withBingoLock(key, () => {
       if (latest.current !== saved) return;
       const disk = readSaved(key);
-      if (!inMemory.current && disk.raw !== saved.raw) {
+      const expected = unsaved.current ? unsaved.current.base : saved.raw;
+      if (disk.raw !== expected) {
+        unsaved.current = null;
         adopt(disk);
         setNotice('Another tab played on. Your latest round is here.');
         return;
@@ -63,8 +65,8 @@ export function ConfidenceChallenge({ sport, metric, cards, resumedFromHome }: P
       if (!next) { setNotice('There are too few checked totals for a full challenge.'); return; }
       if (next === run) return;
       const raw = JSON.stringify(next);
-      try { localStorage.setItem(key, raw); inMemory.current = false; setNotice(''); }
-      catch { inMemory.current = true; setNotice('This browser could not save. You can keep playing in this tab.'); }
+      try { localStorage.setItem(key, raw); unsaved.current = null; setNotice(''); }
+      catch { unsaved.current = { base: expected }; setNotice('This browser could not save. You can keep playing in this tab.'); }
       adopt({ raw, run: next });
     });
   }
@@ -74,7 +76,7 @@ export function ConfidenceChallenge({ sport, metric, cards, resumedFromHome }: P
   const pair = run?.cards.slice(index * 2, index * 2 + 2) ?? [];
   const result = run?.reveal ? ledger?.rounds[index] : null;
   return <Dialog open={open} onOpenChange={value => {
-    if (value && !inMemory.current) adopt(readSaved(key));
+    if (value && !unsaved.current) adopt(readSaved(key));
     setOpen(value);
   }}>
     <HomePracticeResume mode="confidence" eligible={unfinishedConfidence(run)} resumedFromHome={resumedFromHome} setOpen={setOpen} />

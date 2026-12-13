@@ -1001,6 +1001,64 @@ it('refuses stale, fabricated and erased rehab records and saves exact rehab his
   expect(seeded.bytes()).toBe(original);
 });
 
+it('ages players once during a linked rollover, including an expiring player signed from the new market', async () => {
+  const finish = (world: NbaSharedSeason) => advanceNbaSharedSeason(advanceNbaSharedSeason(world, NBA_SHARED_ROUNDS));
+  const complete = finish(createNbaSharedSeason({ ...options, team: 'OKC', seed: 1956 }));
+  const expiring = complete.league.teams.ATL.players.find(player => player.id === 'ATL-14')!;
+  expect(expiring).toMatchObject({ age: 31, years: 1, ovr: 72 });
+  const sibling = createNbaSharedSeason({ ...options, slot: 2 });
+  const storage = storedWorld(complete, { 'slot-2': sibling });
+  const completeBytes = storage.bytes();
+
+  const office = await linkedRoutes('/nba-front-office?season=shared');
+  fireEvent.click(await office.findByRole('button', { name: 'Draft a player' }));
+  const prospectId = previewNbaSharedDraft(complete)!.prospects[0].id;
+  fireEvent.change(office.getByRole('combobox', { name: 'Draft prospect' }), { target: { value: prospectId } });
+  fireEvent.click(office.getByRole('button', { name: 'Draft and start next season' }));
+  await office.findByText('2027 season');
+  const opened = (await loadNbaSharedSeason())!;
+  const archive = opened.seasonArchive![0];
+  expect(archive.seasonAdvance?.payload).toMatchObject({ choice: 'manager-draft', nextSeason: 2027 });
+  expect(archive.draft?.picks).toHaveLength(60);
+  expect(JSON.stringify(archive.league)).toBe(JSON.stringify(complete.league));
+  expect(JSON.stringify(archive.results)).toBe(JSON.stringify(complete.results));
+  expect(JSON.stringify(complete)).toBe(completeBytes);
+  expect(opened.league.teams.ATL.players.some(player => player.id === expiring.id)).toBe(false);
+  const marketed = opened.league.freeAgents.find(player => player.id === expiring.id)!;
+  expect(marketed).toMatchObject({ id: expiring.id, salary: nbaMinContract(opened.league.cap) });
+
+  fireEvent.click(office.getByRole('button', { name: 'Free agents' }));
+  fireEvent.change(office.getByRole('combobox', { name: 'Free agent' }), { target: { value: expiring.id } });
+  fireEvent.click(office.getByRole('button', { name: 'Sign for one year' }));
+  await office.findByText('Signed ' + expiring.name, { exact: false });
+  const signed = (await loadNbaSharedSeason())!;
+  expect(signed.openingSigning).toMatchObject({ playerId: expiring.id, salary: marketed.salary, years: 1 });
+  expect(signed.league.freeAgents.some(player => player.id === expiring.id)).toBe(false);
+  const contracted = signed.league.teams.OKC.players.find(player => player.id === expiring.id)!;
+  expect(contracted).toMatchObject({ years: 1, age: marketed.age });
+  expect(JSON.stringify(signed.seasonArchive)).toBe(JSON.stringify(opened.seasonArchive));
+  const signedBytes = storage.bytes();
+  office.unmount();
+
+  const career = await linkedRoutes('/nba-my-career?season=shared');
+  expect(await career.findByText('Signed ' + expiring.name, { exact: false })).toBeVisible();
+  expect(storage.bytes()).toBe(signedBytes);
+  expect(storage.bytes('slot-2')).toBe(JSON.stringify(sibling));
+  expect(storage.put).toHaveBeenCalledTimes(2);
+  career.unmount();
+
+  const done = finish(signed);
+  const following = startNextNbaSharedSeason(done);
+  const listedBefore = done.league.freeAgents.find(player => player.id === 'OKC-6')!;
+  const staysListed = following.league.freeAgents.find(player => player.id === listedBefore.id)!;
+  expect(staysListed.age).toBe(listedBefore.age + 1);
+  const continuing = done.league.teams.OKC.players.find(player => player.id === 'OKC-1')!;
+  const staysRostered = following.league.teams.OKC.players.find(player => player.id === continuing.id)!;
+  expect(staysRostered).toMatchObject({ age: continuing.age + 1, years: continuing.years - 1 });
+
+  expect(marketed.age).toBe(expiring.age + 1);
+});
+
 it('commits one modeled minimum while over the cap, refusing a failed, stale or late offer', async () => {
   const opening = nextYearMarket();
   const storage = storedWorld(opening);

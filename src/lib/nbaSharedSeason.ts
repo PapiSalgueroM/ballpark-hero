@@ -325,6 +325,7 @@ function rollOverNbaSharedSeason(world: NbaSharedSeason, draft: ReturnType<typeo
     mintReserveId: () => `shared-${year}-reserve-${++reserve}`,
     bookSchedule: () => bookSharedSchedule(mulberry32(hash32(seed, 0))),
     keepIncomingDraftees: draft !== null,
+    ageNewFreeAgentsOnce: true,
   });
   return {
     ...continuing,
