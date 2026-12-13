@@ -133,19 +133,9 @@ function swap(src, from, to, label) {
   return out;
 }
 
-/* the pre-850 engine: undo the split, put the old decline back, and take the
-   four new rows out. Every anchor must match exactly once or the harness
-   refuses to run, so a later edit cannot quietly turn the baseline into a
-   copy of the current engine. */
-/* Release AI: Round 1022 (Release AH) put INT_SCORING_RECORDS and
-   awardAllTimeTopScorer between the year's beginning and playPendingProSeason's
-   comment, and the old lazy match ran through that code to the comment, so the
-   baseline lost the award and every pre-850 career threw "awardAllTimeTopScorer
-   is not defined" (red on main since AH; no gate list carried this harness).
-   Anchor the end at the declaration. All intervening code and comments
-   move to the end of the baseline, where
-   its top level declarations mean the same thing (nothing runs them at load). */
-const SPLIT_RE = /  return playPendingProSeason\(s, clubs\);\n\}\n\n([^]*?)^function playPendingProSeason\(s: CareerState, clubs: ClubData\[\]\): CareerState \{\n/gm;
+/* Replay the pre-850 decline and missing rows on the current season engine.
+   The season helper is now also called by other match flows. Leaving it in
+   place keeps those flows and the normal Next Season call identical. */
 const DECLINE_RE = /export function declineRetirementSuggestion\(prev: CareerState, clubs: ClubData\[\]\): CareerState \{\n[^]*?\n\}\n/g;
 const OLD_DECLINE = 'export function declineRetirementSuggestion(prev: CareerState): CareerState {\n'
   + '  const s = { ...prev };\n'
@@ -158,8 +148,8 @@ const TRIAL_SUMMER = '    runTournamentSummer(s, s.seasons[s.seasons.length - 1]
    recorded row, and Round 1190 settles the smaller role on the injury row, so those calls now sit inside the rows
    this harness takes out of the engine and puts back. They go with their row: a row that is never written has
    nothing to settle, and a career in this harness holds no target, plan, mentor or role for them to act on. */
-const TRIAL_HOOKS = '    settleCareerAmbition(s, s.seasons[s.seasons.length - 1]);\n    settleCareerPreparation(s, s.seasons[s.seasons.length - 1]);\n    Object.assign(s, recordMentorSeason(s, s.seasons[s.seasons.length - 1]));\n';
-const REHAB_HOOKS = '      settleCareerAmbition(s, injuryRow);\n      settleCareerPreparation(s, injuryRow);\n      Object.assign(s, recordMentorSeason(s, injuryRow));\n';
+const TRIAL_HOOKS = '    settleCareerAmbition(s, s.seasons[s.seasons.length - 1]);\n    settleCareerPreparation(s, s.seasons[s.seasons.length - 1]);\n    settleCupFirstRotation(s, s.seasons[s.seasons.length - 1]);\n    Object.assign(s, recordMentorSeason(s, s.seasons[s.seasons.length - 1]));\n';
+const REHAB_HOOKS = '      settleCareerAmbition(s, injuryRow);\n      settleCareerPreparation(s, injuryRow);\n      settleCupFirstRotation(s, injuryRow, cupReview);\n      Object.assign(s, recordMentorSeason(s, injuryRow));\n';
 /* Release AW: the farewell season (Rounds 1238 to 1240) queues its last summary on the conviction row, between the hooks
    and the phase, so that line sits inside this row too and goes with it, for the reason written above: a row that is
    never written has nothing to queue, and a career in this harness announces no farewell. The controls that change
@@ -180,34 +170,32 @@ const ROWS = {
   rehabSave: ['  if (lastRow && lastRow.age < s.age) {\n    const row = yearOutRow(s, null);', '  if (false) {\n    const row = yearOutRow(s, null);'],
   newsSave: ['    if (lastRow && lastRow.age < s.age) {\n      s.events = [...s.events];', '    if (false) {\n      s.events = [...s.events];'],
 };
-const splitHits = (SRC.match(SPLIT_RE) || []).length;
-const declineHits = (SRC.match(DECLINE_RE) || []).length;
-if (splitHits !== 1 || declineHits !== 1) {
-  console.error(`  FAIL: cannot rebuild the pre-850 engine (split anchor ${splitHits}, decline anchor ${declineHits}, each must be 1)`);
+const declineMatches = SRC.match(DECLINE_RE) || [];
+if (declineMatches.length !== 1) {
+  console.error(`  FAIL: pre-850 decline anchor matched ${declineMatches.length} times, it must be exactly once`);
   process.exit(1);
 }
-let between = '';
-let BASELINE_SRC = SRC.replace(SPLIT_RE, (_m, kept) => { between = kept; return ''; }).replace(DECLINE_RE, () => OLD_DECLINE);
-if (between) BASELINE_SRC += `\n${between}`;
+const declineSource = declineMatches[0];
+let BASELINE_SRC = swap(SRC, declineSource, OLD_DECLINE, "revert decline");
 for (const [k, [from, to]] of Object.entries(ROWS)) BASELINE_SRC = swap(BASELINE_SRC, from, to, `revert ${k}`);
 
 /* the negative controls mutate the CURRENT engine */
-const RESUME_PREFIX = '    if (!s.retired) s.phase = "playing";\n    return s;\n  }\n';
-const RESUME = RESUME_PREFIX + '  return playPendingProSeason(s, clubs);';
+const RESUME_CALL = 'playPendingProSeason(s, clubs, requestedKick, undefined, requestedFinal, requestedLeague)';
+const RESUME = `  return ${RESUME_CALL};`;
 const PUSH_LINE = '  s.events = [...s.events, "\u{1F4AA} Decided to push on, not ready to hang up the boots yet"];\n';
 /* Release AW: the farewell season (Rounds 1238 to 1240) put its guard between the head and the copy, so the anchor
    carries that line and the control leaves it standing. The line the control changes is the same one as before. */
 const ACCEPT_GUARD = '  if (readSoccerFarewell(prev) && (prev.retired || farewellSeasonComplete(prev))) return prev;\n';
 const ACCEPT_HEAD = 'export function acceptRetirementSuggestion(prev: CareerState): CareerState {\n' + ACCEPT_GUARD + '  const s = { ...prev };';
 const CONTROLS = {
-  olddecline: [RESUME, RESUME_PREFIX + '  s.phase = "playing";\n  return s;'],
-  readvance: [RESUME, RESUME_PREFIX + '  return advanceProSeason({ ...s, phase: "playing" }, clubs);'],
-  stuck: [RESUME, RESUME_PREFIX + '  return { ...playPendingProSeason(s, clubs), phase: "retirement_suggestion" };'],
+  olddecline: [RESUME, '  s.phase = "playing";\n  return s;'],
+  readvance: [RESUME, '  return advanceProSeason({ ...s, phase: "playing" }, clubs);'],
+  stuck: [RESUME, `  return { ...${RESUME_CALL}, phase: "retirement_suggestion" };`],
   offphase: ['  if (prev.phase !== "retirement_suggestion" || prev.retired) {', '  if (prev.retired) {'],
   pushtwice: [PUSH_LINE, PUSH_LINE + PUSH_LINE],
   acceptresume: [ACCEPT_HEAD, 'export function acceptRetirementSuggestion(prev: CareerState): CareerState {\n' + ACCEPT_GUARD + '  const s = { ...playPendingProSeason(repairCareer({ ...prev }), FALLBACK_CLUBS) };'],
   norehabrow: ROWS.rehab,
-  zerorehab: ['      const injuryRow: SeasonRecord = { ...season, leagueTitle: false, leagueFinish: undefined, leagueSize: undefined, domesticCup: false };', '      const injuryRow: SeasonRecord = yearOutRow(s, null);'],
+  zerorehab: ['      const injuryRow: SeasonRecord = playedOrder ? { ...season, domesticCup: false }\n        : { ...season, leagueTitle: false, leagueFinish: undefined, leagueSize: undefined, domesticCup: false };', '      const injuryRow: SeasonRecord = yearOutRow(s, null);'],
   noconvictionrow: ROWS.conviction,
   norehabsave: ROWS.rehabSave,
   rehabtwice: [ROWS.rehabSave[0], '  if (lastRow) {\n    const row = yearOutRow(s, null);'],
@@ -226,7 +214,13 @@ const PAGE_CONTROLS = { pageclubs: [PAGE_CALL, "setCareer(declineRetirementSugge
 let CURRENT_SRC = SRC;
 if (CONTROL) {
   if (!CONTROLS[CONTROL] && !PAGE_CONTROLS[CONTROL]) { console.error(`  FAIL: unknown KEEP_PLAYING_CONTROL=${CONTROL}`); process.exit(1); }
-  if (CONTROLS[CONTROL]) CURRENT_SRC = swap(SRC, CONTROLS[CONTROL][0], CONTROLS[CONTROL][1], `control ${CONTROL}`);
+  if (CONTROLS[CONTROL]) {
+    const [from, to] = CONTROLS[CONTROL];
+    const label = `control ${CONTROL}`;
+    CURRENT_SRC = from === RESUME
+      ? swap(SRC, declineSource, swap(declineSource, from, to, label), label)
+      : swap(SRC, from, to, label);
+  }
   console.log(`CONTROL ${CONTROL}: the current ${CONTROLS[CONTROL] ? "engine" : "page"} is mutated, this run must go red`);
 }
 

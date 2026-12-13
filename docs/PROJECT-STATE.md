@@ -1,3 +1,7 @@
+### December 12, 2026. Keep Playing regression qualified
+
+The full Keep Playing check passed 1,514 original assertions. The current and earlier paths kept 151 first-stop prefixes and 29 full careers without a stop exact. All 307 continued-career actions kept their expected result, and all 22 older saves with prior age gaps retained their existing rows. The separate seeded controls each caught the intended outcome. This brings the first six offline batches to 88 of 94. [Batch evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#sixth-offline-batch)
+
 ### December 12, 2026. NBA season minutes and more historical opponents
 
 Both linked NBA roles group regular-season minutes by settled fixture. The phone and desktop run kept 72 live minutes and 2,736 archived minutes and showed incomplete earlier totals as unrecorded, with exact bytes through reload. Historical Lazio and PSG replays now name Sampdoria and Metz, preserving their earlier opponents and saved derby results. The source set matches the built app at `index-Dko-2-KJ.js`. [Participation evidence](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md#linked-nba-regular-season-minutes) · [Historical membership](audits/SOCCER-CAREER-SAMPDORIA-METZ-MEMBERSHIP-2026-12-12.md)
