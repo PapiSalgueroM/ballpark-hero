@@ -1,3 +1,7 @@
+### December 13, 2026. Connections refresh and Classic My Career creator saves
+
+Both Connections games protected refused Daily and Unlimited drafts during the actual app refresh at two widths. Classic NFL kept a newer creator setup through automatic storage recovery, explicit retry and reload. Classic NBA retried the exact draft after both quota and silent refusal. Application types, Vite and all 15 site-output checks passed. [Connections refresh](audits/CONNECTIONS-REFUSED-NOTES-2026-12-13.md#app-managed-refresh) · [Creator recovery](audits/CLASSIC-CREATOR-SETUP-SAVE-2026-12-13.md)
+
 ### December 13, 2026. Footle results and Aussie Rules short-season recovery
 
 Footle Practice and Unlimited retried their exact completed save after quota refusal at 390 and 1280 pixels. A two-tab Unlimited check kept the newer Hard save. The older Aussie Rules short season saved and reopened all 30 finished results at the same widths, and a newer accepted tab retained its result. The main menu kept the current 18-club season available. Application types, Vite and all 15 site-output checks passed. [Save recovery](audits/FOOTLE-AUSSIE-TERMINAL-SAVES-2026-12-13.md)

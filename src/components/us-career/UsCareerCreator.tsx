@@ -33,10 +33,12 @@ interface UsCareerCreatorProps {
   pending?: boolean;
   draftStatus?: string;
   creatorSaveNote?: string;
+  setupSaveStatus?: 'failed' | 'moved' | null;
+  onRetrySetupSave?: () => void;
   children?: ReactNode;
 }
 
-export default function UsCareerCreator({ sport, create, draft, setDraft, onBeginProspect, onEnterDraft, prospectNotice, pending, draftStatus, creatorSaveNote, children }: UsCareerCreatorProps) {
+export default function UsCareerCreator({ sport, create, draft, setDraft, onBeginProspect, onEnterDraft, prospectNotice, pending, draftStatus, creatorSaveNote, setupSaveStatus, onRetrySetupSave, children }: UsCareerCreatorProps) {
   const { nameInput, eraId, pos, archetypeId, appearance } = draft;
   const patchDraft = (patch: Partial<UsCareerDraft>) => setDraft(previous => ({ ...previous, ...patch }));
   return (
@@ -57,6 +59,13 @@ export default function UsCareerCreator({ sport, create, draft, setDraft, onBegi
           maxLength={24}
           className="w-full rounded-xl border border-border bg-secondary px-4 py-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
         />
+        {setupSaveStatus && <div role="alert" data-no-prerender className="text-sm text-destructive">
+          <p>{setupSaveStatus === 'moved'
+            ? 'The saved setup or career changed. Reload to open the current one.'
+            : 'Your setup could not be saved. Keep this page open and retry.'}</p>
+          {setupSaveStatus === 'failed' && onRetrySetupSave && <button type="button" onClick={onRetrySetupSave}
+            className="mt-2 min-h-11 rounded-xl border border-destructive/40 px-3 font-semibold">Retry setup save</button>}
+        </div>}
         {/* Round 172: pick WHEN, before you pick what. Same pattern as Club
             Manager's era picker: the default is today, the throwback is a
             sealed 2005 league with 2005 franchises and 2005 money. */}

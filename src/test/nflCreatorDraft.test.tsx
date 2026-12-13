@@ -1,5 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { RECHECK_AFTER_MS, StorageNotice } from '@/components/StorageNotice';
 import NflMyCareerBoard from '@/components/nfl-my-career/NflMyCareerBoard';
 import MlbMyCareerBoard from '@/components/mlb-my-career/MlbMyCareerBoard';
 import NhlMyCareerBoard from '@/components/nhl-my-career/NhlMyCareerBoard';
@@ -140,4 +142,49 @@ it.each([
   } });
   expect(localStorage.getItem(setupKey)).toBeNull();
   expect(elsewhere.map(key => localStorage.getItem(key))).toEqual(['held', 'held', 'held']);
+});
+
+it('keeps another accepted setup when storage recovers and the old editor retries', async () => {
+  const peerNoticeKey = 'dukb-mlb-career-creator-v1';
+  localStorage.setItem(peerNoticeKey, 'unrelated sibling');
+  const open = () => render(<MemoryRouter initialEntries={['/nfl-my-career']}><StorageNotice /><NflMyCareerBoard /></MemoryRouter>);
+  const view = open();
+  edit(view.container);
+  const earlier = localStorage.getItem(draftKey)!;
+  const set = Storage.prototype.setItem;
+  const written: string[] = [];
+  let refuse = true;
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, bytes) {
+    if (key === draftKey) {
+      written.push(bytes);
+      if (refuse) throw new DOMException('Transient creator quota refusal', 'QuotaExceededError');
+    }
+    set.call(this, key, bytes);
+  });
+  fireEvent.change(name(), { target: { value: 'Held Draft Change' } });
+  expect(name()).toHaveValue('Held Draft Change');
+  await waitFor(() => expect(view.container.querySelector('[data-dukb-storage-notice="full"]')).not.toBeNull());
+  expect(written).toEqual([JSON.stringify({ ...JSON.parse(earlier), nameInput: 'Held Draft Change' })]);
+  expect(localStorage.getItem(draftKey)).toBe(earlier);
+
+  const accepted = JSON.stringify({ ...JSON.parse(earlier), nameInput: 'Newer Accepted Setup' });
+  refuse = false;
+  set.call(localStorage, draftKey, accepted);
+  fireEvent.click(name());
+  await act(async () => { await new Promise(resolve => window.setTimeout(resolve, RECHECK_AFTER_MS + 30)); });
+  expect(localStorage.getItem(draftKey)).toBe(accepted);
+
+  fireEvent.click(button('Retry setup save'));
+  expect(localStorage.getItem(draftKey)).toBe(accepted);
+  expect(screen.getByRole('alert')).toHaveTextContent('The saved setup or career changed.');
+  expect(name()).toHaveValue('Held Draft Change');
+  fireEvent.change(name(), { target: { value: 'Another unsaved edit' } });
+  expect(written).toHaveLength(1);
+  expect(localStorage.getItem(draftKey)).toBe(accepted);
+  expect(localStorage.getItem(careerKey)).toBeNull();
+  expect(localStorage.getItem(peerNoticeKey)).toBe('unrelated sibling');
+  view.unmount();
+  open();
+  expect(name()).toHaveValue('Newer Accepted Setup');
+  expect(localStorage.getItem(draftKey)).toBe(accepted);
 });

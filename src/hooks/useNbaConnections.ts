@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { nbaConnectionsPuzzles } from '@/data/nbaConnectionsPuzzles';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { useDailyPuzzle } from '@/hooks/useDailyPuzzle';
@@ -56,7 +56,11 @@ function shufflePlayers(players: string[], seed: number): string[] {
 export function useNbaConnections() {
   // ---- MODE ----------------------------------------------------------------
   const [mode, setMode] = useState<NbaConnMode>('daily');
-  const [draftStorage] = useState(createConnectionsDraftStorage);
+  const [warningScope, setWarningScope] = useState<string | null>(null);
+  const [draftStorage] = useState(() => createConnectionsDraftStorage(scope => {
+    setWarningScope(current => current === scope ? null : current);
+  }));
+  useLayoutEffect(() => draftStorage.releasePending, [draftStorage]);
 
   // ---- SUPABASE POOL -------------------------------------------------------
   // Cloud is source of truth (nba_connections_puzzles); the hardcoded
@@ -194,7 +198,6 @@ export function useNbaConnections() {
   const draftsRef = useRef<NbaConnectionDrafts | null>(null);
   const submittedRef = useRef('');
   const [notice, setNotice] = useState({ id: 0, text: '' });
-  const [warningScope, setWarningScope] = useState<string | null>(null);
   const notesWarning = warningScope === scope;
   const loadingGame = isLoadingPool || (mode === 'daily' && isLoading);
   const notesReady = !loadingGame && drafts?.scope === scope && JSON.stringify(drafts.roster) === rosterSignature

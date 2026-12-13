@@ -47,7 +47,8 @@ import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '
 import { CelebrationStyles, revealDelay } from '@/components/club-manager/Celebration';
 import PlayerAvatar from '@/components/soccer-career/PlayerAvatar';
 import UsCareerCreator, { emptyUsCareerDraft, type UsCareerDraft } from '@/components/us-career/UsCareerCreator';
-import { clearUsCareerCreatorDraft, keepReturningCreatorDraft, keepUsCareerCreatorDraft, readUsCareerCreatorDraft } from '@/lib/usCareerCreatorDraft';
+import { clearUsCareerCreatorDraft, keepReturningCreatorDraft, readUsCareerCreatorDraft } from '@/lib/usCareerCreatorDraft';
+import { useUsCareerCreatorDraftSave } from '@/hooks/useUsCareerCreatorDraftSave';
 import { Confetti } from '@/components/soccer-career/CareerFx';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { markRestoredFinish } from '@/lib/restoredFinish';
@@ -282,16 +283,11 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   const creatorSport = sport.slug === 'nba' ? null : sport.slug;
   const [restoredCreator] = useState(() => creatorSport ? readUsCareerCreatorDraft(creatorSport, sport.create, sport.saveKey) : undefined);
   const [draft, setDraft] = useState(() => entry?.draft ?? restoredCreator?.draft ?? emptyUsCareerDraft(sport.create));
-  const initialCreator = useRef(draft);
-  const storedCreator = useRef(restoredCreator?.raw ?? null);
+  const {
+    initialDraft: initialCreator, storedDraft: storedCreator, status: creatorDraftStatus, retry: retryCreatorDraft,
+  } = useUsCareerCreatorDraftSave(creatorSport, sport.saveKey, draft, restoredCreator?.raw ?? null,
+    phase === 'create' && saveFailure !== 'remove');
   const [creatorReturnRefused, setCreatorReturnRefused] = useState(false);
-  useLayoutEffect(() => {
-    if (!creatorSport || phase !== 'create' || draft === initialCreator.current || saveFailure === 'remove') return;
-    const bytes = JSON.stringify(draft);
-    if (bytes !== storedCreator.current && keepUsCareerCreatorDraft(creatorSport, sport.saveKey, storedCreator.current, bytes)) {
-      storedCreator.current = bytes;
-    }
-  }, [draft, creatorSport, phase, saveFailure, sport.saveKey]);
   const consumedEntry = useRef(false);
   const { nameInput, eraId, pos, archetypeId, appearance } = draft;
   const [feed, setFeed] = useState<string[]>([]);
@@ -1695,6 +1691,8 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
         onEnterDraft={create}
         prospectNotice={prospectNotice}
         creatorSaveNote={creatorSport ? 'Your setup stays in this browser if you leave before starting.' : undefined}
+        setupSaveStatus={creatorDraftStatus}
+        onRetrySetupSave={retryCreatorDraft}
       >
         {/* Round 1570: below the last control on purpose. The wall is read after mount, so this row arrives
             one paint late, and below everything it moves nothing a player is reading. */}
