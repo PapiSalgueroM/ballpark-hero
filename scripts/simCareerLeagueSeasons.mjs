@@ -70,6 +70,7 @@
      todaylabel   a past offer card prints today's label              -> b
      finishwrong  the finish drawn in today's league again           -> b
      cardwire     the club card prints the saved label again          -> d
+     academywire  the academy card prints the saved label again       -> d
      oldsize      finishLeague's saved size guard deleted             -> a
      jobleak      the dugout no longer told whether the game placed
                   his club, so a job's label seats it again           -> b
@@ -168,6 +169,8 @@ const swap = (from, to) => s => {
   if (!s.includes(from)) { console.error(`control ${CONTROL}: anchor not found: ${from}`); process.exit(2); }
   return s.replace(from, to);
 };
+const CREATOR = 'src/components/soccer-career/SoccerCareerCreator.tsx';
+const ACADEMY_LOOKUP = 'support!.leagueSeasonLine(academyClub, ERAS.find(er => er.value === era)?.startYear ?? 2020)';
 const CONTROLS = {
   wrongseason: ['a', 'src/data/careerLeagueSeasons.ts', s => {
     const pl = s.indexOf('    2011: { name: "Premier League"');
@@ -179,6 +182,7 @@ const CONTROLS = {
   todaylabel: ['b', 'src/lib/soccerCareerLeague.ts', swap('return `${name}, ${seasonSpan(year)}`;', 'return `${club.league}, ${seasonSpan(year)}`;')],
   finishwrong: ['b', 'src/lib/soccerCareerEngine.ts', swap('league: leagueKeyInYear({ name: state.currentClub, league: state.currentLeague }, seasonYear), year: seasonYear,', 'league: state.currentLeague, year: seasonYear,')],
   cardwire: ['d', 'src/pages/SoccerCareer.tsx', swap('`${clubCardLeague(career, currentSeason.year)}${career.contractYearsLeft}yr left · ', '`${career.currentLeague} · ${career.contractYearsLeft}yr left · ')],
+  academywire: ['d', CREATOR, swap(ACADEMY_LOOKUP, 'academyClub.league')],
   oldsize: ['a', 'src/lib/soccerCareerLeague.ts', swap('if (savedSize !== null && savedSize !== leagueSizeFor(key, year)) return null;', '')],
   jobleak: ['b', 'src/lib/soccerCareerEngine.ts', swap('year: calYear, from: movedFrom, placed }', 'year: calYear, from: movedFrom }')],
   jobyear: ['b', 'src/lib/soccerCareerEngine.ts', swap('?? 2024) + (s.managerState?.season ?? 0) + 1;', '?? 2024) + (s.managerState?.season ?? 0);')],
@@ -219,7 +223,7 @@ const tmp = fs.mkdtempSync(path.join(process.env.TEMP || process.env.TMP || os.t
 const replayOut = process.env.SIM_LEAGUE_SEASONS_ARTIFACTS ? path.resolve(process.env.SIM_LEAGUE_SEASONS_ARTIFACTS) : null;
 if (replayOut) fs.mkdirSync(replayOut, { recursive: true });
 const sha = value => createHash('sha256').update(value).digest('hex');
-const heldSources = ['scripts/simCareerLeagueSeasons.mjs', 'src/lib/soccerCareerEngine.ts', 'src/lib/soccerCareerSelection.ts',
+const heldSources = ['scripts/simCareerLeagueSeasons.mjs', CREATOR, 'src/lib/soccerCareerEngine.ts', 'src/lib/soccerCareerSelection.ts',
   'src/lib/soccerCareerPreparation.ts', 'src/lib/soccerCareerMentor.ts', 'src/lib/soccerPhone.ts', 'src/lib/clubManager.ts',
   'src/data/careerLeagueSeasons.ts', 'src/data/clubRivalries.ts', 'src/data/leagueFormat.ts', 'src/data/soccerCareerClubPool.ts',
   'src/lib/careerEras.ts', 'src/lib/soccerCareerDerby.ts', 'src/lib/soccerCareerLeague.ts',
@@ -1081,9 +1085,9 @@ if (baseRoot) {
 head('d', 'WIRING: the page prints a past season\'s league only through the lookup');
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1').replace(/\{\s*\}/g, '{}');
 const page = strip(readSrc('src/pages/SoccerCareer.tsx'));
+const creator = strip(readSrc(CREATOR));
 const RAW = [
   ['offer.club.league}', 'an offer or loan card prints the club\'s saved label'],
-  ['academyClub.league}', 'the academy card prints the saved label'],
   ['· {o.league}', 'the dugout market prints the market\'s label'],
   ['${career.currentLeague} ·', 'the club card prints the saved label'],
   ['league={clubs.find(', 'the season summary takes today\'s label'],
@@ -1092,7 +1096,6 @@ for (const [s, why] of RAW) ok(!page.includes(s), `${why} (${s})`);
 const NEED = [
   ['leagueSeasonLine(offer.club, nextSeasonYear(career))', 'the offer card'],
   ['leagueSeasonLine(club, nextSeasonYear(career))', 'the loan cards'],
-  ['leagueSeasonLine(academyClub,', 'the academy card'],
   ['leagueSeasonLine({ name: o.club, league: o.league }, managerNextSeasonYear(career))', 'the dugout market'],
   ['clubCardLeague(career, currentSeason.year)', 'the club card'],
   ['leagueInYear({ name: career.currentClub, league: career.currentLeague }, year)', 'the club card\'s lookup'],
@@ -1100,9 +1103,11 @@ const NEED = [
   ['namedInLeague(crowned, league, season.year)', 'the summary\'s champion'],
 ];
 for (const [s, where] of NEED) ok(page.includes(s), `${where} no longer reads the lookup (${s})`);
+ok(!creator.includes('academyClub.league'), 'the academy card prints the saved label');
+ok(creator.includes(ACADEMY_LOOKUP), 'the academy card no longer reads the league lookup for the selected era');
 const loanUses = page.split('loanLeagueLine(offer.club, career)').length - 1;
 ok(loanUses === 2, `the loan line is used ${loanUses} times, 2 expected (both loan screens)`);
-console.log(`  ${RAW.length} raw label prints absent, ${NEED.length} lookups present, both loan screens wired`);
+console.log(`  checked ${RAW.length + 1} raw labels, ${NEED.length + 1} lookups and both loan screens`);
 
 /* ─── Summary ─── */
 replayReceipt.sourceAfter = sourceHashes();

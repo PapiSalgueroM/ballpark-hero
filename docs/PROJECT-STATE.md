@@ -1,3 +1,7 @@
+### December 12, 2026. Soccer Career progression and retirement checks
+
+The actual youth and senior Next handlers advanced their saved careers. All 19 playable engine phases have a view. The historical news, stranded-save and pundit controls each caught its intended dead end. Retirement banking passed 2,150 seasons over 86 saved paths. The League Seasons academy assertion now follows the real setup card and passed its separate raw-label controls. The complete League Seasons gate remains partial. [Offline evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#seventh-offline-batch)
+
 ### December 12, 2026. Keep Playing regression qualified
 
 The full Keep Playing check passed 1,514 original assertions. The current and earlier paths kept 151 first-stop prefixes and 29 full careers without a stop exact. All 307 continued-career actions kept their expected result, and all 22 older saves with prior age gaps retained their existing rows. The separate seeded controls each caught the intended outcome. This brings the first six offline batches to 88 of 94. [Batch evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#sixth-offline-batch)
