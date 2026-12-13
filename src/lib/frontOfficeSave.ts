@@ -26,6 +26,13 @@ const SERIES_FORMATS = {
   },
 };
 
+function hasSeriesWinner(row: RecordValue, target: number): boolean {
+  if (!count(row.homeWins) || !count(row.awayWins)) return false;
+  const homeWon = row.homeWins === target && row.awayWins < target;
+  const awayWon = row.awayWins === target && row.homeWins < target;
+  return (homeWon && row.winner === row.home) || (awayWon && row.winner === row.away);
+}
+
 type SeriesLeague = {
   season: number;
   teams: Record<string, unknown>;
@@ -42,14 +49,10 @@ export function isSavedFrontOfficePostseason(value: unknown, league: SeriesLeagu
   if (finals.length > 1 || (finals[0] && finals[0].winner !== value.champion)
     || league.champions?.some(row => row.season === league.season && row.team !== value.champion)) return false;
   return value.series.every(row => {
-    if (!record(row) || !text(row.name) || !teamId(row.home) || !teamId(row.away) || row.home === row.away
-      || !count(row.homeWins) || !count(row.awayWins)) return false;
+    if (!record(row) || !text(row.name) || !teamId(row.home) || !teamId(row.away) || row.home === row.away) return false;
     const { name } = row;
     const target = format.rounds.find(round => round.name.test(name))?.wins;
-    if (target === undefined) return false;
-    const homeWon = row.homeWins === target && row.awayWins < target;
-    const awayWon = row.awayWins === target && row.homeWins < target;
-    return (homeWon && row.winner === row.home) || (awayWon && row.winner === row.away);
+    return target !== undefined && hasSeriesWinner(row, target);
   });
 }
 
@@ -77,15 +80,16 @@ export function isFrontOfficeSave(value: unknown, sport: 'NFL' | 'NHL', regularP
     || !list(lg.freeAgents, player) || !count(lg.season) || !number(lg.cap) || lg.cap <= 0) return false;
   const teams = lg.teams;
   const teamId = (v: unknown) => text(v) && Object.prototype.hasOwnProperty.call(teams, v);
-  const game = (v: unknown) => record(v) && teamId(v.home) && teamId(v.away) && v.home !== v.away
+  const game = (v: unknown, allowsUnplayed: boolean) => record(v) && teamId(v.home) && teamId(v.away) && v.home !== v.away
     && count(v.week) && count(v.homeScore) && count(v.awayScore)
-    && (v.winner === '' || v.winner === v.home || v.winner === v.away);
+    && (v.winner === '' ? allowsUnplayed && v.homeScore === 0 && v.awayScore === 0
+      : v.homeScore !== v.awayScore && v.winner === (v.homeScore > v.awayScore ? v.home : v.away));
   if (!list(lg.champions, v => record(v) && count(v.season) && teamId(v.team))) return false;
   if (sport === 'NFL') {
     const lastPeriod = s.phase === 'hub' && s.playoffs == null ? regularPeriods : regularPeriods + 1; /* Round 1309: a hub save in the bracket holds its block */
     if (!count(lg.week) || lg.week < 1 || lg.week > lastPeriod
       || !Array.isArray(lg.schedule) || lg.schedule.length !== regularPeriods
-      || !lg.schedule.every(week => list(week, game))) return false;
+      || !lg.schedule.every(week => list(week, entry => game(entry, true)))) return false;
     if (lg.ratingReview != null) {
       const review = lg.ratingReview;
       if (!record(review) || !count(review.week) || review.week < 1 || review.week > regularPeriods || review.week > lg.week
@@ -105,9 +109,9 @@ export function isFrontOfficeSave(value: unknown, sport: 'NFL' | 'NHL', regularP
   if (s.postseason != null) {
     if (!record(s.postseason) || !teamId(s.postseason.champion) || !optional(s.postseason.gradeLine, text)) return false;
     if (sport === 'NFL') {
-      if (!list(s.postseason.rounds, v => record(v) && text(v.name) && list(v.games, game))) return false;
+      if (!list(s.postseason.rounds, v => record(v) && text(v.name) && list(v.games, entry => game(entry, false)))) return false;
     } else if (!list(s.postseason.series, v => record(v) && text(v.name) && teamId(v.home) && teamId(v.away) && v.home !== v.away
-      && count(v.homeWins) && count(v.awayWins) && (v.winner === v.home || v.winner === v.away))) return false;
+      && hasSeriesWinner(v, 4))) return false;
   }
   return true;
 }

@@ -1,3 +1,7 @@
+### December 12, 2026. NFL and NHL saved score integrity
+
+Classic NFL and NHL Front Office compare the recorded winner with the settled score. Both built widths showed the original NFL week, reached the draft from both originals and kept all 18 rejected payloads byte for byte. All 125 focused tests and the earlier four-sport fixture cases passed. [Score evidence](audits/FRONT-OFFICE-FIXTURE-INTEGRITY-2026-12-12.md#nfl-and-nhl-score-and-winner-agreement)
+
 ### December 12, 2026. Club Manager projection retention and awards replay
 
 The complete Academy harness passed all eight sections after the world and market cache limits, including 60 six-season careers. Both built widths reopened the earlier market squads and six played youth fixtures. The awards wrapper's exact historical and current paths passed 179 checks and its draw-order control reached the intended historical failure. App types, the build and all 15 site-output checks passed. The offline checklist has passing evidence for 67 of the first 70 items. [Projection evidence](audits/CLUB-MANAGER-PROJECTION-CACHE-2026-12-12.md) · [Offline results](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)

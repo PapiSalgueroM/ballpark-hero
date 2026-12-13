@@ -10,7 +10,8 @@ beforeAll(async () => { await loadNflCareerKit(); });
 /* Round 1561: and the NHL board's, since its career bind (critic 1 of brief 1559) */
 beforeAll(async () => { await nhlCareerKitLoader.load(); });
 import NhlBoard from '@/components/nhl-front-office/NhlFrontOfficeBoard';
-import { initLeague, generateDraftClass, runPlayoffs, REGULAR_WEEKS } from '@/lib/frontOffice';
+import { initLeague, generateDraftClass, runPlayoffs, simGame, REGULAR_WEEKS } from '@/lib/frontOffice';
+import { nflTell } from '@/lib/frontOfficeGameDay';
 import { initNhlLeague, nhlDraftClass, runNhlFoPlayoffs, nhlContributors, NHL_FO_ROUNDS } from '@/lib/nhlFrontOffice';
 /* Round 1309: a save in the NFL playoffs holds its bracket */
 import { NFL_POSTSEASON } from '@/lib/frontOfficePostseason';
@@ -129,6 +130,55 @@ for (const c of cases) describe(`${c.sport} actual save recovery`, () => {
     expect(view.queryByRole('alert')).toBeNull(); expect(localStorage.getItem(c.key)).toBe(raw); expect(writes).not.toHaveBeenCalled();
   });
 
+  it('continues to the draft with the real final and refuses its losing club as winner in either phase', () => {
+    const saved = save(c.sport, c.team);
+    saved.phase = 'recap';
+    saved.league[c.period] = c.sport === 'NFL' ? REGULAR_WEEKS : NHL_FO_ROUNDS;
+    const postseason = c.sport === 'NFL'
+      ? runPlayoffs(saved.league.teams, () => 0.52) : runNhlFoPlayoffs(saved.league, () => 0.52);
+    saved.postseason = { ...postseason, gradeLine: 'Saved season verdict' };
+    if ('rounds' in postseason) {
+      saved.postseason.rounds = postseason.rounds.map(round => ({
+        ...round, games: round.games.map(game => nflTell(game, saved.league.teams, saved.league.season, round.name).game),
+      }));
+    }
+    saved.league.champions.push({ season: saved.league.season, team: postseason.champion });
+    const finalOf = (state: Saved) => c.sport === 'NFL'
+      ? state.postseason.rounds.find((round: Saved) => round.name === 'Super Bowl').games[0]
+      : state.postseason.series.find((series: Saved) => series.name === 'Stanley Cup Final');
+
+    const raw = JSON.stringify(saved);
+    const first = mount(raw);
+    expect(first.view.getByText('Saved season verdict')).toBeInTheDocument();
+    expect(first.writes).not.toHaveBeenCalled();
+    fireEvent.click(first.view.getByRole('button', { name: 'Go to the draft' }));
+    const draftBytes = localStorage.getItem(c.key)!;
+    const draft = JSON.parse(draftBytes);
+    expect(draft.phase).toBe('draft');
+    expect(finalOf(draft)).toEqual(finalOf(saved));
+    first.view.unmount();
+    first.writes.mockRestore();
+    first.removes.mockRestore();
+
+    for (const valid of [raw, draftBytes]) {
+      const changed = JSON.parse(valid);
+      const final = finalOf(changed);
+      expect(final.winner).toBe(postseason.champion);
+      final.winner = final.winner === final.home ? final.away : final.home;
+      const bytes = JSON.stringify(changed);
+      expect(bytes).not.toBe(valid);
+      const refused = mount(bytes);
+      expect(refused.view.getByRole('alert')).toHaveTextContent("We couldn't open this save.");
+      expect(refused.view.queryByText('Saved season verdict')).toBeNull();
+      expect(refused.view.queryByRole('button', { name: 'Go to the draft' })).toBeNull();
+      expect(localStorage.getItem(c.key)).toBe(bytes);
+      expect(refused.writes).not.toHaveBeenCalled();
+      refused.view.unmount();
+      refused.writes.mockRestore();
+      refused.removes.mockRestore();
+    }
+  });
+
   /* Round 1309: Week 18 is the playoffs, and a hub save there holds its bracket */
   const inBracket = (s: Saved) => { s.league.week = 18; s.playoffs = openBracket(NFL_POSTSEASON.formatFor(s.league.season)!, s.league.season, NFL_POSTSEASON.seeds(s.league)); };
   if (c.sport === 'NFL') it('restores a save in its playoffs with its bracket, without rewriting storage', () => {
@@ -159,6 +209,23 @@ for (const c of cases) describe(`${c.sport} actual save recovery`, () => {
       const game = s.league.schedule[0][0];
       game.winner = Object.keys(s.league.teams).find(club => club !== game.home && club !== game.away);
     }],
+    ['a settled schedule game with the losing club as winner', s => {
+      const original = simGame(s.league.schedule[0][0], s.league.teams, () => 0.52);
+      const game = nflTell(original, s.league.teams, s.league.season, 'Week 1').game;
+      game.winner = game.winner === game.home ? game.away : game.home;
+      s.league.schedule[0][0] = game;
+    }],
+    ['an unplayed schedule game with points', s => {
+      const game = s.league.schedule[0][0];
+      expect(game).toMatchObject({ winner: '', homeScore: 0, awayScore: 0 });
+      game.homeScore = 3;
+    }],
+    ['a playoff recap with an undecided result', s => {
+      s.phase = 'recap'; s.league.week = REGULAR_WEEKS;
+      s.postseason = runPlayoffs(s.league.teams, () => 0.52);
+      const game = s.postseason.rounds[0].games[0];
+      Object.assign(game, { winner: '', homeScore: 0, awayScore: 0 });
+    }],
     ['unplayable eighteenth hub week', s => { s.league.week = 18; }],
     ['an eighteenth hub week with a bracket whose season already has a champion', s => { inBracket(s); s.league.champions.push({ season: s.league.season, team: c.team }); }],
   );
@@ -175,6 +242,14 @@ for (const c of cases) describe(`${c.sport} actual save recovery`, () => {
       s.postseason = runNhlFoPlayoffs(s.league, () => 0.52);
       const series = s.postseason.series[0];
       series.winner = Object.keys(s.league.teams).find(club => club !== series.home && club !== series.away);
+    }],
+    ['a completed series without its clinching win', s => {
+      s.phase = 'recap'; s.league.round = NHL_FO_ROUNDS;
+      s.postseason = runNhlFoPlayoffs(s.league, () => 0.52);
+      const series = s.postseason.series[0];
+      const total = series.winner === series.home ? 'homeWins' : 'awayWins';
+      expect(series[total]).toBe(4);
+      series[total] -= 1;
     }],
   );
   for (const [name, damage] of corrupt) it(`rejects ${name} before render and deletes only this save on request`, () => {
