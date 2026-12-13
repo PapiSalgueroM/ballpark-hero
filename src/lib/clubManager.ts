@@ -201,7 +201,7 @@ import type { IntlDuty } from '@/lib/clubManagerInternationals';
 /* Round 1021: the late 2020-21 start's summer window. Called inside
    startCareer only, never at module scope: the calendar module imports this
    one, the same loop the internationals module already closes. */
-import { dateOfEntries, entryDatesOf, kickoffOf, lateSummerWindowWeeks, placePremierEuropeanNights, premierLeagueRoundDates, seasonPlanOf, usesPremierLeagueCalendar, worldYearOf } from '@/lib/clubManagerCalendar';
+import { dateOfEntries, entryDatesOf, kickoffOf, lateSummerWindowWeeks, placePremierEuropeanNights, premierLeagueRoundDates, reachedClubManagerDay, seasonPlanOf, usesPremierLeagueCalendar, worldYearOf } from '@/lib/clubManagerCalendar';
 import {
   readShortTurnaroundRecovery, SHORT_TURNAROUND_MAX_DAYS, type ShortTurnaroundRecoveryReceipt, type ShortTurnaroundRecoveryState,
 } from '@/lib/clubManagerRecovery';
@@ -2959,6 +2959,20 @@ export interface SeasonRecord {
   fate?: SeasonFate;
 }
 
+export interface ContractRenewalReceipt {
+  version: 1;
+  club: string;
+  playerId: string;
+  playerName: string;
+  season: number;
+  date?: string;
+  years: number;
+  wage: number;
+  fee: number;
+  releaseClause?: number;
+  relegation?: { wage: number; exitFee: number };
+}
+
 export interface CareerStats {
   played: number;
   wins: number;
@@ -2970,6 +2984,7 @@ export interface CareerStats {
   mostExpensiveBuy?: { name: string; fee: number } | null;
   mostExpensiveSale?: { name: string; fee: number } | null;
   clubsManaged?: string[];
+  contractRenewals?: ContractRenewalReceipt[];
   /** Round 1343: the match with the most goals in it (clubManagerRecords.ts). Absent until the first match
    *  played on Round 1343's engine, and then read from the book; null means counted with no game yet. */
   highestScoring?: import('@/lib/clubManagerRecords').ScoringGame | null;
@@ -10067,9 +10082,19 @@ function signRenewal(career: CareerState, p: CMPlayer, terms: ReturnType<typeof 
   rider?: CMPlayer['relegationTerms'], recordInWorld = false): CareerState | null {
   if (p.onLoan || terms.fee > career.budget || relegationRenewalLocked(career, p)
     || p.openingContract?.status === 'verified' && terms.years <= (p.contractYears ?? 0)) return null;
+  const day = reachedClubManagerDay(career);
+  const earlier = career.careerStats?.contractRenewals;
+  const renewal: ContractRenewalReceipt = {
+    version: 1, club: career.clubName, playerId: p.id, playerName: p.name,
+    season: worldYearOf(career), years: terms.years, wage: terms.wage, fee: terms.fee,
+    ...(day ? { date: isoDate(day) } : {}),
+    ...(releaseClause !== undefined ? { releaseClause } : {}),
+    ...(rider ? { relegation: { wage: rider.relegatedWage, exitFee: rider.exitFee } } : {}),
+  };
   const state = {
     ...career,
     budget: Math.round((career.budget - terms.fee) * 10) / 10,
+    careerStats: { ...career.careerStats, contractRenewals: [...(Array.isArray(earlier) ? earlier : []), renewal] },
     ...withDealRewritten(career, p.id, x => {
       const renewed = { ...x, contractYears: terms.years, wage: terms.wage, morale: clamp(x.morale + 9, 5, 99), releaseClause };
       delete renewed.openingContract;
@@ -12623,6 +12648,7 @@ export function answerMessage(career: CareerState, messageId: string, optionIdx:
   let press = career.press;
   let finance = career.finance;
   let books = career.books;
+  let careerStats = career.careerStats;
   let resolved = '';
   const bump = (id: string, delta: number) => {
     squad = squad.map(p => (p.id === id ? { ...p, morale: clamp(p.morale + delta, 5, 99) } : p));
@@ -12710,12 +12736,12 @@ export function answerMessage(career: CareerState, messageId: string, optionIdx:
 
     /* ---- Round 474: the agent ---- */
     case 'renewDeal': {
-      /* Round 1597 fix: renewContract now also renews a man out on loan, and this case writes back the squad and
-         the budget only, so it keeps to the squad as before (a man lent out since the message gets the old answer). */
+      /* The inbox renewal applies to players still at the club. */
       const applied = squad.some(p => p.id === msg.playerId) ? renewContract({ ...career, squad, budget }, msg.playerId) : null;
       if (applied) {
         squad = applied.squad;
         budget = applied.budget;
+        careerStats = applied.careerStats;
         resolved = 'Signed. His deal is off the danger list and the contracts desk says so.';
       } else {
         bump(msg.playerId, -5);
@@ -12797,6 +12823,7 @@ export function answerMessage(career: CareerState, messageId: string, optionIdx:
     press,
     finance,
     books,
+    careerStats,
     inbox: inbox.map(m => (m.id === messageId ? { ...m, resolved } : m)),
   };
 }

@@ -1,6 +1,6 @@
 import type { UsCareerDraft } from '@/components/us-career/UsCareerCreator';
 import { safeLocalStorage, safeSetItem } from '@/lib/safeStorage';
-import type { UsCareerCreate } from '@/lib/usCareerSport';
+import { usCareerArchetypeForPosition, type UsCareerCreate } from '@/lib/usCareerSport';
 import type { UsSport } from '@/lib/usCareerToCoach';
 import {
   ACCESSORIES, BOOTS, CELEBRATIONS, FACIAL_HAIR, HAIR_COLORS, HAIRSTYLES, SKIN_TONES,
@@ -23,8 +23,7 @@ function isCreatorDraft(draft: Partial<UsCareerDraft> | null, create: UsCareerCr
   return draft !== null && typeof draft === 'object'
     && typeof draft.nameInput === 'string' && draft.nameInput.length <= 24
     && create.eras.some(era => era.id === draft.eraId)
-    && create.positions.some(pos => pos === draft.pos)
-    && create.archetypes[draft.pos].some(archetype => archetype.id === draft.archetypeId)
+    && usCareerArchetypeForPosition(create, draft.pos, draft.archetypeId) !== undefined
     && isAppearance(draft.appearance);
 }
 

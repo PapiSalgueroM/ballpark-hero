@@ -215,7 +215,12 @@ it('honors expiry and paid renewal at the old club when the manager takes a summ
 
   expect(held.freeAgents?.some(p => p.name === player.name)).toBe(false);
   expect(worldRosterOwner(held, key)).toBe(borrower);
+  expect(held.careerStats.contractRenewals).toEqual([expect.objectContaining({
+    club: borrower, playerName: player.name, years: terms.years, wage: terms.wage,
+  })]);
+  expect(released.careerStats.contractRenewals).toBeUndefined();
   const returnToLiverpool = join(held, borrower, 'Premier League');
+  expect(returnToLiverpool.careerStats.contractRenewals).toEqual(held.careerStats.contractRenewals);
   const rejoined = squadMember(returnToLiverpool, player.name);
   expect(rejoined).toMatchObject({ worldRosterKey: key, contractYears: terms.years - 1, wage: terms.wage });
   expect(rejoined.openingContract).toBeUndefined();

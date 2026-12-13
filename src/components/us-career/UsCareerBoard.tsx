@@ -32,6 +32,7 @@ import { SeasonRevealCard } from '@/components/us-career/SeasonRevealCard';
 import { UsSeasonCentreEntry } from '@/components/us-career/season/UsSeasonCentreEntry';
 import { holdPendingSave } from '@/lib/safeStorage';
 import { newSimulationWorldId } from '@/lib/simulationWorldId';
+import { classicUsCareerAthleteProfile } from '@/lib/simulationAthleteProfile';
 /* Round 530: draft day as a moment, and the retirement card on the same
    celebration kit the season curtain uses. */
 import DraftDayCard, { type DraftDayFacts } from '@/components/us-career/DraftDayCard';
@@ -1956,6 +1957,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     /* Round 796: karma joins the meters. The inbox has moved it since Round 521
        and the rival choice buttons now print it, so it has to be somewhere the
        player can see it move. A save that never answered a text reads 50. */
+    const profile = panel === 'stats' ? classicUsCareerAthleteProfile(career, sport.create) : null;
     const meters: [string, number][] = [['Morale', career.morale], ['Fanbase', career.fanbase], ['Health', career.health], ['Karma', career.karma ?? 50]];
     return withSaveStatus(
       <div ref={panelRef} className="space-y-3">
@@ -1990,7 +1992,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
             }} />
           </Suspense>
         )}
-        {panel === 'stats' && (draftClassOpen && DraftClassPanel && sport.historicalDraft?.available(career) ? (
+        {profile && (draftClassOpen && DraftClassPanel && sport.historicalDraft?.available(career) ? (
           <Suspense fallback={<p role="status">Opening draft class...</p>}>
             <DraftClassPanel career={career} onBack={() => {
               setDraftClassOpen(false);
@@ -2005,9 +2007,10 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
               {sport.historicalDraft.label}
             </button>}
             <div className="rounded-2xl border border-border bg-card p-4 text-center">
-              <p className="text-4xl font-black text-primary">{career.ovr}</p>
+              <p className="text-4xl font-black text-primary">{profile.overall}</p>
               <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">overall</p>
-              <p className="mt-1 text-xs text-muted-foreground">{career.name} · {career.pos} · age {career.age}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{profile.name} · {profile.position} · age {profile.age}</p>
+              {profile.playingStyle && <p className="mt-1 text-xs text-muted-foreground">Playing style · {profile.playingStyle}</p>}
             </div>
             <div className="space-y-2">
               {meters.map(([lbl, v]) => (

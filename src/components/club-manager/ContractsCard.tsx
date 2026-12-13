@@ -13,6 +13,7 @@ import { relegationRenewalLocked, renewContractWithRelegationTerms } from '@/lib
 import { availableRenewalYears, renewContractForTerm, renewalTermsForYears } from '@/lib/clubManager';
 import { RelegationRenewalOffer, RelegationTermsList } from './RelegationRenewal';
 import { gameWageText, OpeningContractEnd, OpeningContractOption, OpeningLoanTerms } from './OpeningTerms';
+import { parseIsoDate, shortDate } from '@/lib/calDate';
 
 /* Round 619 review: what the button says when the engine would refuse, so a
    disabled button always says why. Keyed on the engine's own reason codes, so
@@ -58,6 +59,11 @@ interface ContractsCardProps {
 const dealOf = (s: CareerState, id: string): CMPlayer | undefined =>
   s.squad.find(x => x.id === id) ?? (s.loanedOut ?? []).find(l => l.player.id === id)?.player;
 
+function renewalDay(value: unknown) {
+  if (typeof value !== 'string') return undefined;
+  try { return parseIsoDate(value); } catch { return undefined; }
+}
+
 /**
  * Round 105: the wage bill and everyone whose deal is running out.
  *
@@ -99,6 +105,11 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
   /* Round 514: the money symbol follows the start option. Shadowing the
      import here is one line instead of a career argument on every call. */
   const money = moneyIn(career);
+  const recordedRenewals = career.careerStats?.contractRenewals;
+  const renewals = Array.isArray(recordedRenewals) ? recordedRenewals.filter(row => row && row.version === 1
+    && typeof row.playerName === 'string' && typeof row.playerId === 'string' && typeof row.club === 'string'
+    && Number.isSafeInteger(row.season) && Number.isSafeInteger(row.years) && row.years > 0
+    && Number.isFinite(row.wage) && row.wage > 0 && Number.isFinite(row.fee) && row.fee >= 0).reverse() : [];
   /* Round 982: what the signing on fee really cost, read off the two saves. */
   const paid = (after: CareerState) => money(Math.round((career.budget - after.budget) * 10) / 10);
 
@@ -303,6 +314,28 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
             ? 'Published opening terms are marked. The wages below are game estimates.'
             : "A real player's wage and years left here are this game's numbers, not his real contract."}
         </p>
+      )}
+
+      {renewals.length > 0 && (
+        <details className="rounded-lg border border-border px-2">
+          <summary className="min-h-11 cursor-pointer py-3 text-xs font-bold">Renewal history</summary>
+          <ul aria-label="Saved renewals" className="max-h-48 space-y-2 overflow-y-auto pb-2 text-xs">
+            {renewals.map((renewal, index) => {
+              const day = renewalDay(renewal.date);
+              return (
+                <li key={`${renewal.playerId}:${index}`} className="rounded-lg bg-secondary/50 p-2">
+                  <p className="font-semibold">{renewal.playerName}</p>
+                  <p>{renewal.club} · Season {renewal.season}{day && <> · <time dateTime={renewal.date}>{shortDate(day)}</time></>}</p>
+                  <p>{renewal.years} {renewal.years === 1 ? 'year' : 'years'} · Game wage {renewal.wage}k a week · {money(renewal.fee)} fee</p>
+                  {typeof renewal.releaseClause === 'number' && renewal.releaseClause > 0 && Number.isFinite(renewal.releaseClause)
+                    && <p>Release clause {money(renewal.releaseClause)}</p>}
+                  {renewal.relegation && Number.isFinite(renewal.relegation.wage) && Number.isFinite(renewal.relegation.exitFee)
+                    && <p>Relegation wage {renewal.relegation.wage}k a week · Exit fee {money(renewal.relegation.exitFee)}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
       )}
 
       {onCommit && negotiable.length > 0 && (

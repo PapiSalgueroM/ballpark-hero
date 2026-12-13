@@ -11,7 +11,8 @@ const origin = `http://127.0.0.1:${port}`;
 const career = origin + '/nba-my-career?season=shared';
 const office = origin + '/nba-front-office?season=shared';
 const control = process.env.NBA_TRAINING_CONTROL;
-assert(!control || control === 'drop-event', 'Unknown training proof control.');
+assert(!control || ['drop-event', 'no-calendar'].includes(control), 'Unknown training proof control.');
+const calendarLess = control === 'no-calendar';
 const eventCheck = 'The committed rating change must keep its TrainingCompleted event';
 const athlete = world => world.league.teams.BOS.players.find(player => player.id === world.athleteId);
 const bytes = JSON.stringify;
@@ -51,7 +52,7 @@ try {
       if (values instanceof Uint32Array && values.length === 1) { values[0] = 48219; return values; }
       return random(values);
     };
-    const proof = { refuse: true, rejected: 0, dropped: 0, written: [] };
+    const proof = { refuse: true, rejected: 0, dropped: 0, calendarDropped: 0, written: [] };
     window.nbaTrainingProof = proof;
     const put = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (value, key) {
@@ -61,10 +62,16 @@ try {
         proof.rejected++;
         throw new DOMException('Proof quota exceeded', 'QuotaExceededError');
       }
-      const stored = firstTraining && control === 'drop-event' && value.trainingEvents?.length ? { ...value } : value;
-      if (stored !== value) {
+      const removeEvent = firstTraining && control === 'drop-event' && value.trainingEvents?.length;
+      const removeCalendar = value.revision === 0 && control === 'no-calendar' && value.calendar;
+      const stored = removeEvent || removeCalendar ? { ...value } : value;
+      if (removeEvent) {
         delete stored.trainingEvents;
         proof.dropped++;
+      }
+      if (removeCalendar) {
+        delete stored.calendar;
+        proof.calendarDropped++;
       }
       const request = put.call(this, stored, key);
       this.transaction.addEventListener('complete', () => proof.written.push([key, value.revision]), { once: true });
@@ -83,6 +90,23 @@ try {
   const train = button(page, 'Train player');
   await train.waitFor();
   const opening = await read(page);
+  if (calendarLess) {
+    assert.equal(await page.evaluate(() => window.nbaTrainingProof.calendarDropped), 1);
+    assert.equal(opening.calendar, undefined);
+    await page.reload();
+    await train.waitFor();
+    assert.equal(bytes(await read(page)), bytes(opening));
+  } else {
+    assert(opening.calendar?.regularStart);
+  }
+  const openingWrites = calendarLess ? [] : [['active', 0]];
+  const datesIn = locator => locator.evaluateAll(times => times.map(time => time.dateTime));
+  const openingDates = await datesIn(page.locator('[data-shared-calendar-cursor] time'));
+  if (calendarLess) assert.deepEqual(openingDates, []);
+  else {
+    assert.equal(openingDates.length, 2);
+    assert.equal(openingDates[0], opening.calendar.regularStart);
+  }
   const player = athlete(opening);
   assert.equal(player.out, 0);
   assert(player.ovr < player.pot);
@@ -93,7 +117,7 @@ try {
   await page.getByRole('alert').filter({ hasText: 'The change could not be saved.' }).waitFor();
   assert.equal(bytes(await read(page)), bytes(opening));
   assert.equal(await page.getByText('Training history', { exact: true }).count(), 0);
-  assert.deepEqual(await page.evaluate(() => window.nbaTrainingProof), { refuse: true, rejected: 1, dropped: 0, written: [['active', 0]] });
+  assert.deepEqual(await page.evaluate(() => window.nbaTrainingProof), { refuse: true, rejected: 1, dropped: 0, calendarDropped: 0, written: openingWrites });
   await page.evaluate(() => { window.nbaTrainingProof.refuse = false; });
   await train.click();
   await page.getByText('1 of 6 preparation sessions used.', { exact: false }).waitFor();
@@ -104,11 +128,11 @@ try {
   assert.deepEqual(athlete(trained), { ...player, ovr: player.ovr + 1 });
   assert.deepEqual(trained.results, opening.results);
   assert.deepEqual(trained.games, opening.games);
-  assert.deepEqual(await page.evaluate(() => window.nbaTrainingProof.written), [['active', 0], ['active', 1]]);
+  assert.deepEqual(await page.evaluate(() => window.nbaTrainingProof.written), [...openingWrites, ['active', 1]]);
   const edition = `nba-${opening.league.season}`;
   const commandId = `${opening.id}:${edition}:round-1:train-athlete`;
   const person = { kind: 'athlete', id: `${opening.id}:athlete:${opening.athleteId}` };
-  if (control) {
+  if (control === 'drop-event') {
     assert.equal(await page.evaluate(() => window.nbaTrainingProof.dropped), 1);
     assert.equal(trained.trainingEvents, undefined);
     controlFired = true;
@@ -120,19 +144,23 @@ try {
     references: { club: 'BOS' }, payload: { overallBefore: player.ovr, overallAfter: player.ovr + 1 },
   }], eventCheck);
 
-  const receipt = page.getByText(`Round 1 · Overall ${player.ovr} to ${player.ovr + 1}`, { exact: true });
+  const receipt = page.getByRole('listitem').filter({ hasText: `Round 1 · Overall ${player.ovr} to ${player.ovr + 1}` });
   const history = page.getByText('Training history', { exact: true });
-  await history.click();
-  await receipt.waitFor();
+  const checkHistory = async () => {
+    await history.click();
+    await receipt.waitFor();
+    assert.deepEqual(await datesIn(receipt.locator('[data-shared-training-window] time')), openingDates,
+      'Training history must show the saved simulated round interval when its edition has a calendar');
+  };
+  await checkHistory();
   assert(await train.isDisabled());
   await train.evaluate(element => element.click());
   assert.equal(bytes(await read(page)), bytes(trained));
-  assert.deepEqual(await page.evaluate(() => window.nbaTrainingProof.written), [['active', 0], ['active', 1]]);
+  assert.deepEqual(await page.evaluate(() => window.nbaTrainingProof.written), [...openingWrites, ['active', 1]]);
   await page.getByRole('link', { name: 'Front office', exact: true }).click();
   await page.waitForURL(office);
   await page.reload();
-  await history.click();
-  await receipt.waitFor();
+  await checkHistory();
   assert.equal(await train.count(), 0);
   assert.equal(bytes(await read(page)), bytes(trained));
   assert.deepEqual(await page.evaluate(() => window.nbaTrainingProof.written), []);
@@ -151,22 +179,25 @@ try {
   assert.equal(next.trainingSessions, 0);
   assert.deepEqual(next.seasonArchive[0].trainingEvents, trained.trainingEvents);
   assert.deepEqual(next.seasonArchive[0].results, finished.results);
+  assert.deepEqual(next.seasonArchive[0].calendar, opening.calendar);
+  assert.notEqual(next.calendar.regularStart, openingDates[0]);
   for (const route of [office, career]) {
     await page.goto(route);
     await button(page, 'Season archive').click();
-    await history.click();
-    await receipt.waitFor();
+    await checkHistory();
     assert.equal(await receipt.count(), 1);
     assert.equal(bytes(await read(page)), bytes(next));
     assert.deepEqual(await page.evaluate(() => window.nbaTrainingProof.written), []);
   }
   assert.deepEqual(errors, []);
   console.log(`PASS NBA training at ${width}px. Quota refusal kept the opening bytes, retry raised ${player.ovr} to ${player.ovr + 1} once, and both roles reopened the saved event after rollover.`);
+  console.log(calendarLess ? 'CONTROL PASSED: A saved edition without a calendar still shows its training event, with no date interval.'
+    : `PASS Simulated training round ${openingDates.join(' to ')} was the same in active and archived editions.`);
 } catch (error) {
   const fired = controlFired && error.code === 'ERR_ASSERTION' && error.message.startsWith(eventCheck);
   if (fired) console.error('CONTROL FIRED: IndexedDB committed the rating change after the training event was removed.');
   console.error(error);
-  process.exitCode = control && !fired ? 2 : 1;
+  process.exitCode = control === 'drop-event' && !fired ? 2 : 1;
 } finally {
   await context?.close();
   await browser?.close();

@@ -91,6 +91,8 @@ A second loopback sweep ran all 189 routes at 320, 390, 768 and 1366 pixels on `
 
 The repeat on `index-C23ryc4i.js` ran the same 189 paths and four widths with zero findings across all 756 checks. The whole-site pass covers route opening and layout. Game-specific results use the separate playable checks. [Sweep harness](../../scripts/sweepGames.mjs)
 
+A later sweep on `index-D6RP61fK.js` completed the same 756 checks. It sampled zero text at 768 pixels on College Grid. Three isolated runs reached the normal screen within 256 ms. Holding only the shared stylesheet recreated the exact empty-text state while the boot logo was visible. Holding the College Grid module instead showed the React loading message. The fleet run retained the single finding because it collected no resource timings for that sample. [Sweep harness](../../scripts/sweepGames.mjs)
+
 ## Ninth offline batch
 
 Eight of the eleven selected checks passed on `878480025`, including Career Life, Life Cooldowns, Parity, Pre Draft, Press, Realism, Recorded Stats and Rivalry Events. The Played Championship check completed 397,440 fixtures across 720 seasons. Its original two-line output caused the aggregate runner to classify it as empty. It now reports fixture coverage, goals, draws and point spread on separate lines and passes in the aggregate. The same three copied scoring faults still break the original goals, draw-rate and spread checks. [Championship benchmark](../../scripts/simCareerPlayedChampionship.mjs)

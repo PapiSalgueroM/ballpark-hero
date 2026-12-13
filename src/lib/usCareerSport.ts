@@ -266,6 +266,13 @@ export interface UsCareerCreate {
   archetypes: Record<string, UsCareerArchetype[]>;
 }
 
+export function usCareerArchetypeForPosition(
+  create: Pick<UsCareerCreate, 'positions' | 'archetypes'>, position: unknown, id: unknown,
+): UsCareerArchetype | undefined {
+  if (typeof position !== 'string' || !create.positions.includes(position)) return undefined;
+  return create.archetypes[position]?.find(archetype => archetype.id === id);
+}
+
 /**
  * One sport's binding. C is the sport's own career state and L its season
  * line; the board holds them as the core shapes above and hands them back to

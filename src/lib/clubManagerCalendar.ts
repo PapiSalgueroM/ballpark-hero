@@ -811,6 +811,13 @@ function acceptedCalendarDate(state: CareerState, dates: CalDate[]): CalDate | u
   } catch { return undefined; }
 }
 
+/** The current reached day for an action taken outside a match. */
+export function reachedClubManagerDay(state: CareerState): CalDate | undefined {
+  if (state.week === 0) return kickoffOf(state);
+  const dates = entryDatesOf(state);
+  return acceptedCalendarDate(state, dates) ?? dates[state.week - 1];
+}
+
 /** An exact date can also move within an interval already reached through this calendar. */
 export function targetWeekForCalendarDate(state: CareerState, dates: CalDate[], date: CalDate): number | null {
   const last = dates.at(-1);

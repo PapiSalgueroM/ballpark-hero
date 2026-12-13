@@ -2,9 +2,11 @@ import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ContractsCard } from '@/components/club-manager/ContractsCard';
 import { useClubManager } from '@/hooks/useClubManager';
-import { type CareerState, expiringPlayers, freeAgentBlock, freeAgentsAtCurrentRatings, loadCareer, releaseBlock, SAVE_KEY,
+import { answerMessage, type CareerState, expiringPlayers, freeAgentBlock, freeAgentsAtCurrentRatings, loadCareer, releaseBlock, SAVE_KEY,
   saveCareer, startCareer } from '@/lib/clubManager';
 import { saveFence } from '@/lib/saveFence';
+import { addDays, isoDate } from '@/lib/calDate';
+import { entryDatesOf, simToDate } from '@/lib/clubManagerCalendar';
 
 function ContractsDesk() {
   const game = useClubManager();
@@ -81,6 +83,7 @@ it.each([['plain', /^Renew/], ['clause', /^\+Clause/]])('retains %s renewal term
   refuseSave(button);
   expect(button.isConnected).toBe(true);
   expect(view.queryByTestId('cm-contracts-cue')).toBeNull();
+  expect(view.queryByText('Renewal history', { exact: true })).toBeNull();
   fireEvent.click(button);
 
   const saved = loadCareer()!;
@@ -89,6 +92,45 @@ it.each([['plain', /^Renew/], ['clause', /^\+Clause/]])('retains %s renewal term
   expect((renewed.releaseClause ?? 0) > 0).toBe(kind === 'clause');
   expect(saved.budget).toBeLessThan(career.budget);
   expect(view.getByTestId('cm-contracts-cue')).toHaveTextContent(`Renewed: ${player.name}`);
+  const bytes = localStorage.getItem(SAVE_KEY)!;
+  expect(JSON.parse(bytes).careerStats.contractRenewals).toEqual([expect.objectContaining({
+    version: 1, club: career.clubName, playerId: player.id, playerName: player.name,
+    years: renewed.contractYears, wage: renewed.wage, fee: Math.round((career.budget - saved.budget) * 10) / 10,
+  })]);
+  view.unmount();
+  const reopened = render(<ContractsDesk />);
+  fireEvent.click(await reopened.findByRole('button', { name: 'Resume career' }));
+  fireEvent.click(reopened.getByText('Renewal history', { exact: true }));
+  const history = reopened.getByRole('list', { name: 'Saved renewals' });
+  expect(within(history).getByText(player.name, { exact: true })).toBeVisible();
+  expect(history).toHaveTextContent(career.clubName);
+  expect(localStorage.getItem(SAVE_KEY)).toBe(bytes);
+});
+
+it('records an agent renewal on the reached date and keeps a duplicate or refused answer from adding terms', () => {
+  const start = startCareer('Everton');
+  const date = addDays(entryDatesOf(start)[0], 1);
+  const reached = simToDate(start, date)!.state;
+  expect(reached.calendarAdvance?.date).toBe(isoDate(date));
+  const player = reached.squad.find(candidate => !candidate.onLoan && !candidate.isYouth)!;
+  const career: CareerState = {
+    ...reached, budget: 400,
+    squad: reached.squad.map(candidate => candidate.id === player.id ? { ...candidate, contractYears: 1, openingContract: undefined } : candidate),
+    inbox: [{
+      id: 'renewal-history-agent', playerId: player.id, playerName: player.name, kind: 'agent',
+      week: reached.week, text: 'A new contract is on the desk.',
+      options: [{ label: 'Renew', effect: 'renewDeal' }],
+    }],
+  };
+  const kept = answerMessage(career, career.inbox![0].id, 0);
+  const renewed = kept.squad.find(candidate => candidate.id === player.id)!;
+  expect(kept.careerStats.contractRenewals).toEqual([expect.objectContaining({
+    version: 1, club: career.clubName, playerId: player.id, date: isoDate(date),
+    years: renewed.contractYears, wage: renewed.wage,
+  })]);
+  expect(answerMessage(kept, career.inbox![0].id, 0)).toBe(kept);
+  expect(answerMessage({ ...career, budget: 0 }, career.inbox![0].id, 0).careerStats.contractRenewals).toBeUndefined();
+  expect(career.careerStats.contractRenewals).toBeUndefined();
 });
 
 it('keeps the same free agent offer after a refused signing', async () => {

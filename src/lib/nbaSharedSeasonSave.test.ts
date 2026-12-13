@@ -778,20 +778,50 @@ it('commits a training event with its rating change and keeps it in the finished
   await expect(loadNbaSharedSeason()).resolves.toEqual(next);
 });
 
-it('shows the committed training event in both roles and keeps earlier training-only saves readable', async () => {
+it('shows the committed training event and its saved round window in both roles and the archive', async () => {
   const opening = createNbaSharedSeason(options);
+  const [round] = nbaSharedRoundWindows(opening);
   const storage = storedWorld(opening);
+  const training = async (view: Awaited<ReturnType<typeof linkedRoutes>>, dates: string[]) => {
+    fireEvent.click(await view.findByText('Training history'));
+    const row = view.getByText('Round 1 · Overall 81 to 82');
+    expect(row).toBeVisible();
+    expect([...row.querySelectorAll('time')].map(date => date.dateTime)).toEqual(dates);
+  };
+  const dates = [round.start, round.end];
   const view = await linkedRoutes('/nba-my-career?season=shared');
   fireEvent.click(await view.findByRole('button', { name: 'Train player' }));
-  fireEvent.click(await view.findByText('Training history'));
-  expect(view.getByText('Round 1 · Overall 81 to 82')).toBeVisible();
+  await training(view, dates);
   const committed = storage.bytes();
   fireEvent.click(view.getByRole('link', { name: 'Front office' }));
-  fireEvent.click(await view.findByText('Training history'));
-  expect(view.getByText('Round 1 · Overall 81 to 82')).toBeVisible();
+  await training(view, dates);
   expect(view.queryByRole('button', { name: 'Train player' })).toBeNull();
   expect(storage.bytes()).toBe(committed);
   view.unmount();
+
+  const trained = (await loadNbaSharedSeason())!;
+  const complete = (await commitNbaSharedSeason(trained, world => advanceNbaSharedSeason(advanceNbaSharedSeason(world!, NBA_SHARED_ROUNDS))))!;
+  const rolled = (await commitNbaSharedSeason(complete, world => startNextNbaSharedSeason(world!)))!;
+  expect(rolled.seasonArchive![0].trainingEvents).toEqual(trained.trainingEvents);
+  expect(rolled.seasonArchive![0].results).toEqual(complete.results);
+  expect(nbaSharedRoundWindows(rolled)[0].start).not.toBe(round.start);
+  const archiveBytes = storage.bytes();
+  const archive = await linkedRoutes('/nba-front-office?season=shared');
+  fireEvent.click(await archive.findByRole('button', { name: 'Season archive' }));
+  await training(archive, dates);
+  expect(storage.bytes()).toBe(archiveBytes);
+  archive.unmount();
+
+  const earlier = structuredClone(rolled);
+  delete earlier.seasonArchive![0].calendar;
+  const earlierStorage = storedWorld(earlier);
+  const earlierBytes = earlierStorage.bytes();
+  const earlierArchive = await linkedRoutes('/nba-my-career?season=shared');
+  fireEvent.click(await earlierArchive.findByRole('button', { name: 'Season archive' }));
+  await training(earlierArchive, []);
+  expect(earlierStorage.bytes()).toBe(earlierBytes);
+  expect(earlierStorage.put).not.toHaveBeenCalled();
+  earlierArchive.unmount();
 
   const previous = JSON.parse(committed) as NbaSharedSeason;
   delete previous.trainingEvents;
