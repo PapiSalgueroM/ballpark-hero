@@ -920,6 +920,7 @@ export default function CollegeDynastyBoard<
         trait={sport.recruitBadge ? player => sport.recruitBadge?.(binding.recruit(player, player.nilOffer)) : undefined}
         onAdvance={actions => playAdvancedWeek(binding, cycle, actions)} onOpenPortal={keep => openAdvancedPortal(binding, cycle, keep)}
         onFinish={() => finishAdvanced(binding, cycle)}
+        retryPending={saveIssue !== null && pendingSave.current !== null}
         error={saveIssue ? 'The recruiting decision could not be saved. Keep this page open and try again.' : ''} />
       {retryButton}
       <CollegeCareerBadges facts={st} />

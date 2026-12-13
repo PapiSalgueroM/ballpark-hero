@@ -15,7 +15,8 @@ import { getTodayET, dateSeed } from '@/lib/dateUtils';
 import { cn } from '@/lib/utils';
 import { Trophy, ArrowDown, RotateCcw } from 'lucide-react';
 import styles from './RankEmOrder.module.css';
-import { advanceCircuit, CIRCUIT_SPORTS, circuitRound, circuitScore, createCircuit, editCircuit, loadCircuit, lockCircuit, saveCircuit, startCircuit, type CircuitState } from '@/lib/rankEmCircuit';
+import { advanceCircuit, CIRCUIT_SAVE_KEY, CIRCUIT_SPORTS, circuitRound, circuitScore, createCircuit, editCircuit, lockCircuit, parseCircuit, readCircuitBytes, saveCircuit, startCircuit, type CircuitState } from '@/lib/rankEmCircuit';
+import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
 import { formatNumber } from '@/lib/formatNumber';
 import {
   RankRound,
@@ -50,24 +51,58 @@ const RankEm = () => {
   const dailyRound = useMemo<RankRound>(() => getDailyRankRound(), []);
   const [unlimitedRound, setUnlimitedRound] = useState<RankRound>(() => getRandomRankRound());
   const [unlimitedSeed, setUnlimitedSeed] = useState<number>(() => Math.floor(Math.random() * 1e9));
-  const [circuit, setCircuit] = useState<CircuitState | null>(loadCircuit);
+  const [openingCircuitBytes] = useState(readCircuitBytes);
+  const [circuit, setCircuit] = useState(() => parseCircuit(openingCircuitBytes));
   const circuitRef = useRef(circuit);
+  const circuitBytes = useRef(openingCircuitBytes);
+  const circuitGeneration = useRef(0);
+  const [circuitReload, setCircuitReload] = useState(0);
   const [reviewIndex, setReviewIndex] = useState<number | null>(null);
   const [circuitHelp, setCircuitHelp] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [circuitNotice, setCircuitNotice] = useState<'moved' | 'failed' | null>(null);
   const circuitSerial = useRef(0);
   const circuitAction = useRef<HTMLButtonElement>(null);
   const circuitHeading = useRef<HTMLParagraphElement>(null);
   const circuitFocus = useRef<Element | null | false>(false);
   const heldDraft = useRef<{ mode: Mode; roundId: string; picks: string[] } | null>(null);
   const isCircuit = mode === 'circuit' && circuit !== null;
+  const circuitViewReload = isCircuit ? circuitReload : 0;
   const circuitIndex = reviewIndex ?? circuit?.index ?? 0;
   const circuitArea = useRevealScroll<HTMLDivElement>(`${mode}:${circuit?.phase}:${circuit?.index}:${reviewIndex}`, { enabled: isCircuit && !circuitHelp, skipFirst: false });
   const storeCircuit = useCallback((next: CircuitState) => {
     if (next === circuitRef.current) return;
+    const generation = circuitGeneration.current;
     circuitRef.current = next;
     setCircuit(next);
-    setSaveFailed(!saveCircuit(next));
+    const commit = () => {
+      if (generation !== circuitGeneration.current) return;
+      const stored = readCircuitBytes();
+      if (stored === undefined) { setCircuitNotice('failed'); return; }
+      if (stored !== (circuitBytes.current ?? null)) {
+        const current = parseCircuit(stored);
+        circuitGeneration.current += 1;
+        circuitBytes.current = stored;
+        circuitRef.current = current;
+        setCircuit(current);
+        setReviewIndex(null);
+        if (!current) setMode(mode => mode === 'circuit' ? 'daily' : mode);
+        setCircuitReload(circuitGeneration.current);
+        setCircuitNotice('moved');
+        return;
+      }
+      const encoded = JSON.stringify(next);
+      if (!saveCircuit(next) || readCircuitBytes() !== encoded) {
+        setCircuitNotice('failed');
+        return;
+      }
+      circuitBytes.current = encoded;
+      setCircuitNotice(null);
+    };
+    if (hasCareerSaveLock()) {
+      void withCareerSaveLock(localCareerSaveLockName(CIRCUIT_SAVE_KEY), commit).catch(() => {
+        if (generation === circuitGeneration.current) setCircuitNotice('failed');
+      });
+    } else commit();
   }, []);
 
   const {
@@ -115,7 +150,7 @@ const RankEm = () => {
     pendingLock.current = null;
     setPicks([...restored]);
     setCommitted(false);
-  }, [round.id, mode]);
+  }, [round.id, mode, circuitViewReload]);
 
   const over = submitted;
   const finalOrder = submittedOrder ?? picks;
@@ -220,14 +255,12 @@ const RankEm = () => {
 
   const enterCircuit = () => {
     if (mode === 'circuit') return;
+    const next = circuitRef.current ?? createCircuit(getDailyRankRound().id, (Date.now() + Math.floor(Math.random() * 1e9) + ++circuitSerial.current) >>> 0);
+    if (!next) return;
     heldDraft.current = { mode, roundId: round.id, picks: [...draftRef.current] };
-    if (!circuitRef.current) {
-      const next = createCircuit(getDailyRankRound().id, (Date.now() + Math.floor(Math.random() * 1e9) + ++circuitSerial.current) >>> 0);
-      if (!next) return;
-      storeCircuit(next);
-    }
     circuitFocus.current = document.activeElement;
     setMode('circuit');
+    storeCircuit(next);
   };
   const circuitStep = () => {
     const state = circuitRef.current;
@@ -314,7 +347,8 @@ const RankEm = () => {
                   <span className="block text-xs text-muted-foreground">{circuit.orders[i] ? `${scoreRankGuess(circuit.orders[i]!, circuitRound(circuit, i))} / 5` : i === circuit.index && circuit.phase !== 'intro' ? 'Up now' : 'To play'}</span>
                 </div>)}
               </div>
-              {saveFailed && <p role="alert" className="mb-3 rounded-lg border border-destructive/50 p-3 text-sm">Your run is open, but this browser could not save it. Keep this tab open to finish.</p>}
+              {circuitNotice === 'failed' && <p role="alert" className="mb-3 rounded-lg border border-destructive/50 p-3 text-sm">Your run is open, but this browser could not save it. Keep this tab open to finish.</p>}
+              {circuitNotice === 'moved' && <p role="status" className="mb-3 rounded-lg border border-border p-3 text-sm">Another tab updated this circuit. The latest order is open.</p>}
               {circuit.phase === 'intro' && <div className="rounded-2xl border border-primary/30 bg-card p-4 text-sm">
                 <h2 className="text-lg font-bold">Put the legends in order.</h2>
                 <p className="mt-2 text-muted-foreground">Pick five names, most to fewest. Edit with arrows or Remove, then Lock order. One point per exact place.</p>

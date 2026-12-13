@@ -171,9 +171,14 @@ function RecruitingWindow({ trail, schoolName, result, trait, onAdvance, disable
   const [position, setPosition] = useState('');
   const [minimumStars, setMinimumStars] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [plan, setPlan] = useState<TrailAction[]>([]);
+  const [draft, setDraft] = useState<{ week: number; actions: TrailAction[] } | null>(null);
+  const plan = draft?.week === trail.week ? draft.actions : [];
+  const setPlan = (update: (actions: TrailAction[]) => TrailAction[]) => setDraft(current => ({
+    week: trail.week,
+    actions: update(current?.week === trail.week ? current.actions : []),
+  }));
   const [busy, setBusy] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [failedWeek, setFailedWeek] = useState<number | null>(null);
   const advancing = useRef(false);
   const resultRef = useRevealScroll<HTMLDivElement>(trail.week);
   const positions = [...new Set(trail.recruits.map(recruit => recruit.pos))];
@@ -190,12 +195,12 @@ function RecruitingWindow({ trail, schoolName, result, trait, onAdvance, disable
     if (disabled || advancing.current || !planFits) return;
     advancing.current = true;
     setBusy(true);
-    setSaveFailed(false);
+    setFailedWeek(null);
     try {
-      if (await onAdvance(plan)) setPlan([]);
-      else setSaveFailed(true);
+      if (await onAdvance(plan)) setDraft(current => current?.week === trail.week ? null : current);
+      else setFailedWeek(trail.week);
     } catch {
-      setSaveFailed(true);
+      setFailedWeek(trail.week);
     } finally {
       advancing.current = false;
       setBusy(false);
@@ -277,7 +282,7 @@ function RecruitingWindow({ trail, schoolName, result, trait, onAdvance, disable
           </ul>
         )}
         {!planFits && <p className="text-xs text-muted-foreground">Remove queued actions until your plan fits your hours, visits and NIL budget.</p>}
-        {saveFailed && <p role="alert" className="text-xs text-destructive">The recruiting week could not be saved. Your plan is still queued.</p>}
+        {failedWeek === trail.week && <p role="alert" className="text-xs text-destructive">The recruiting week could not be saved. Your plan is still queued.</p>}
         <Button type="button" className="min-h-11 w-full sm:w-auto" disabled={locked || !planFits} onClick={() => void runWeek()}>
           {busy ? 'Saving week…' : trail.week + 1 === trail.weeks ? 'Run signing week' : 'Run recruiting week'}
         </Button>

@@ -2,6 +2,10 @@
 
 The [project state](PROJECT-STATE.md) records released rounds and qualification evidence. This file lists changes tied to the Word master specification. The working checklist includes individual reports, scoped verification and open work. A change listed here can still be awaiting release. [Master specification progress](PRODUCT_STATUS.md)
 
+## December 13, 2026 linked careers
+
+- College Football and College Basketball Dynasty clear the accepted week's recruiting queue after a successful retry. Rank 'Em Legends Circuit keeps the other tab's saved reveal when an older view edits the round. [Recruiting retry](audits/COLLEGE-RECRUITING-RETRY-2026-12-13.md) · [Circuit lock](audits/RANK-CIRCUIT-SAVE-LOCK-2026-12-13.md)
+
 ## December 12, 2026 linked careers
 
 - Club Manager saves the day selected in Calendar. Scout's Shortlist resumes writing when storage recovers and keeps another tab's accepted case. [Calendar date](audits/CLUB-MANAGER-SELECTED-DATE-2026-12-12.md) · [Shortlist save](audits/SCOUT-SHORTLIST-SAVE-RECOVERY-2026-12-12.md)

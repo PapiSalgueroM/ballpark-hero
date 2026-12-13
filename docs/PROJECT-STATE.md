@@ -1,3 +1,7 @@
+### December 13, 2026. College recruiting retry and Rank 'Em Circuit
+
+Both built college dynasties kept the exact prepared recruiting week and cleared its plan after retry. The four browser cases showed one hour, zero hours and one hour across the next three weeks. Rank 'Em's phone and desktop kept the other tab's NBA reveal through a real held lock and reopened the following sport. The earlier app failed both controls. Application types, Vite, the 33 college cases, the 48 practice and ranking cases, and all 15 site-output checks passed. Club Manager's combined golden path also matched 380 scores and reached its second season. [College recruiting](audits/COLLEGE-RECRUITING-RETRY-2026-12-13.md) · [Rank 'Em Circuit](audits/RANK-CIRCUIT-SAVE-LOCK-2026-12-13.md) · [Club Manager golden path](audits/CLUB-MANAGER-SELECTED-DATE-2026-12-12.md)
+
 ### December 12, 2026. Club Manager calendar and Scout's Shortlist
 
 Both browser sizes saved the selected quiet date and kept the next booked match playable. Scout's Shortlist saved its refused clue together with a later pick on NFL and MLB, then reopened the exact bytes. The earlier builds reproduced both faults. Types, Vite, the expanded calendar harness and all 15 site-output checks passed. The ninth offline batch also passed the restored Press Market and Season Ratings source gates. [Calendar date](audits/CLUB-MANAGER-SELECTED-DATE-2026-12-12.md) · [Shortlist save](audits/SCOUT-SHORTLIST-SAVE-RECOVERY-2026-12-12.md) · [Ninth batch](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#ninth-offline-batch)

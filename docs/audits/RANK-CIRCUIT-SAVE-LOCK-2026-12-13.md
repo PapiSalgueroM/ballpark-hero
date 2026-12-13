@@ -1,0 +1,5 @@
+# Rank 'Em Legends Circuit save lock
+
+The Legends Circuit now compares the previously accepted regular save while holding its browser write lock. An older draft cannot replace another tab's accepted reveal. Pending edits for the stale draft also stop when the current order reopens. A live local run can still continue after a storage refusal. The neighboring tests also exercise Daily and Unlimited mode switches. [Circuit page](../../src/pages/RankEm.tsx) · [Circuit save](../../src/lib/rankEmCircuit.ts)
+
+Both sizes on `index-D6tGhL3e.js` opened the same NBA round in two browser tabs. The first locked the actual reveal. The second, still showing four picks, queued its old fifth pick while the lock was held. The accepted reveal stayed byte for byte, the second tab reopened it and advanced to the NHL round once. A reload kept the new bytes. The same action on `index-C23ryc4i.js` restored the stale playing phase and overwrote the reveal while the lock was held. All 48 cases across Circuit, editable order and Home practice passed. [Native circuit evidence](../../scripts/qa/playRankCircuitSaveLock.mjs) · [Mounted circuit tests](../../src/test/rankEmCircuit.test.tsx)
