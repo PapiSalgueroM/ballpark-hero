@@ -8,47 +8,64 @@ assert(base.protocol === 'http:' && base.hostname === '127.0.0.1');
 const key = 'mlb-front-office-save-v1';
 const source = buildSync({
   stdin: { resolveDir: process.cwd(), contents: `
-    import { initMlbLeague, mlbBookSeason, mlbAiMoves, simMlbRound, runMlbPlayoffs, MLB_ROUNDS } from './src/lib/mlbFrontOffice';
+    import { initMlbLeague, mlbBookSeason, mlbAiMoves, simMlbRound, runMlbPlayoffs, MLB_ROUNDS, setMlbOctoberRotation } from './src/lib/mlbFrontOffice';
     import { appendFoRoundHistory, foRatingChanges, readFoRoundHistory } from './src/lib/foRoundHistory';
     import { isSavedFrontOfficePostseason } from './src/lib/frontOfficeSave';
     import { keyedRng } from './src/lib/keyedRng';
-    const myTeam = 'BOS';
-    const league = initMlbLeague(keyedRng('MLB accepted outcome roster'));
-    league.inSeasonRatings = true;
-    league.schedule = mlbBookSeason(league, keyedRng('MLB accepted outcome schedule'));
-    const rng = keyedRng('MLB outcome receipt 5');
-    let lastRound = null, history = null;
-    for (let round = 1; round <= MLB_ROUNDS; round++) {
-      league.round = round;
-      const opening = new Map(league.teams[myTeam].players.map(player => [player.id, player.ovr]));
-      const report = simMlbRound(league, myTeam, rng, { recordGameOutcomes: true });
-      const changes = foRatingChanges(league.teams[myTeam].players, opening);
-      mlbAiMoves(league, myTeam, rng);
-      const result = { team: myTeam, season: league.season, round, wins: report.myWins, losses: report.myLosses,
-        notes: report.notes.slice(0, 4), gameOutcomes: report.gameOutcomes };
-      history = appendFoRoundHistory(history, lastRound, result, changes);
-      lastRound = result;
+    export function makeFixture(myTeam, hasRounds) {
+      let league = initMlbLeague(keyedRng('MLB accepted outcome roster'));
+      league.inSeasonRatings = true;
+      league.schedule = mlbBookSeason(league, keyedRng('MLB accepted outcome schedule'));
+      const rng = keyedRng('MLB outcome receipt 5');
+      let lastRound = null, history = null;
+      for (let round = 1; round <= MLB_ROUNDS; round++) {
+        league.round = round;
+        if (!hasRounds && round === MLB_ROUNDS) league = setMlbOctoberRotation(league, myTeam, 'elimination');
+        const opening = new Map(league.teams[myTeam].players.map(player => [player.id, player.ovr]));
+        const report = simMlbRound(league, myTeam, rng, { recordGameOutcomes: true });
+        const changes = foRatingChanges(league.teams[myTeam].players, opening);
+        mlbAiMoves(league, myTeam, rng);
+        const result = { team: myTeam, season: league.season, round, wins: report.myWins, losses: report.myLosses,
+          notes: report.notes.slice(0, 4), gameOutcomes: report.gameOutcomes };
+        history = appendFoRoundHistory(history, lastRound, result, changes);
+        lastRound = result;
+      }
+      const postseason = { ...runMlbPlayoffs(league, rng, undefined, myTeam), gradeLine: 'Saved season verdict' };
+      league.champions.push({ season: league.season, team: postseason.champion });
+      const roundHistory = readFoRoundHistory(history, league, myTeam, MLB_ROUNDS, 'winner-only');
+      if (!isSavedFrontOfficePostseason(postseason, league, 'MLB')) throw new Error('Inadmissible fixture');
+      return { league, myTeam, phase: 'recap', postseason, ...(hasRounds ? { roundHistory, lastRound } : {}),
+        seasonsPlayed: 1, titles: Number(postseason.champion === myTeam), draftClass: null, picksLeft: 0, trust: 100 };
     }
-    const postseason = { ...runMlbPlayoffs(league, rng, undefined, myTeam), gradeLine: 'Saved season verdict' };
-    league.champions.push({ season: league.season, team: postseason.champion });
-    const roundHistory = readFoRoundHistory(history, league, myTeam, MLB_ROUNDS, 'winner-only');
-    export const fixture = { league, myTeam, phase: 'recap', postseason, roundHistory, lastRound,
-      seasonsPlayed: 1, titles: Number(postseason.champion === myTeam), draftClass: null, picksLeft: 0, trust: 100 };
-    export const validPostseason = isSavedFrontOfficePostseason(postseason, league, 'MLB');
   `, loader: 'ts' },
   bundle: true, platform: 'node', format: 'esm', write: false, tsconfig: 'tsconfig.app.json',
 });
-const { fixture, validPostseason } = await import('data:text/javascript;base64,' + Buffer.from(source.outputFiles[0].contents).toString('base64'));
+const { makeFixture } = await import('data:text/javascript;base64,' + Buffer.from(source.outputFiles[0].contents).toString('base64'));
+const legacy = process.argv.includes('--legacy-only');
+const fixture = makeFixture(legacy ? 'NYY' : 'BOS', !legacy);
 const { season } = fixture.league;
 const input = JSON.stringify(fixture);
-const rounds = fixture.roundHistory.rounds.map(row => ({
+const rounds = (fixture.roundHistory?.rounds ?? []).map(row => ({
   round: row.round, wins: row.wins, losses: row.losses,
   booked: row.gameOutcomes.map(game => [game.fixtureIndex, game.home, game.away]),
   winners: row.gameOutcomes.map(game => game.winner),
 }));
-assert(validPostseason && rounds.length === 27 && rounds.flatMap(row => row.winners).length === 162);
-assert.deepEqual(rounds[0].winners, ['BOS', 'ATL', 'MIA', 'MIL', 'BOS', 'LAD']);
-console.log(`MLB ${season}: 162 accepted Boston winners and the genuine postseason fixture`);
+const { champion, series } = fixture.postseason;
+const expectedArchive = [{ v: 1, season, team: fixture.myTeam, rounds, postseason: { champion, series } }];
+assert.equal(series.length, 11);
+assert.deepEqual(series.at(-1), { name: 'World Series', home: 'CLE', away: 'MIL', homeWins: 3, awayWins: 4, winner: 'MIL' });
+const octoberIndex = series.findIndex(row => row.october);
+if (legacy) {
+  assert.equal(rounds.length, 0);
+  assert(octoberIndex >= 0, 'The earlier-shaped fixture must include actual pitched games');
+  assert.deepEqual(series[octoberIndex].october.games[0], { pitcher: 'Cam Schlittler', rating: 95, won: false });
+  console.log('MLB 2026: 11 actual postseason series, one Yankees pitching receipt, zero stored regular rounds');
+} else {
+  assert(rounds.length === 27 && rounds.flatMap(row => row.winners).length === 162);
+  assert.deepEqual(rounds[0].winners, ['BOS', 'ATL', 'MIA', 'MIL', 'BOS', 'LAD']);
+  assert.equal(octoberIndex, -1);
+  console.log('MLB 2026: 162 accepted Boston winners and 11 actual postseason series');
+}
 if (process.argv.includes('--fixture-only')) process.exit(0);
 
 const { chromium } = await import('../lib/playwrightLoader.mjs');
@@ -80,9 +97,21 @@ try {
       const savedString = () => page.evaluate(key => localStorage.getItem(key), key);
       const open = () => page.getByText('Play', { exact: true }).click();
       const view = page.getByRole('region', { name: 'Round results' });
-      const readFirst = async () => {
-        await view.getByRole('combobox', { name: 'Played round' }).selectOption('1');
-        await view.getByText('Won 2 · Lost 4', { exact: true }).waitFor();
+      const readEarlier = async () => {
+        if (legacy) {
+          await view.getByRole('heading', { name: '2026 · Season results', exact: true }).waitFor();
+          assert.equal(await view.getByRole('combobox', { name: 'Played round' }).count(), 0);
+          assert.equal(await view.getByRole('list', { name: 'Game outcomes' }).count(), 0);
+        } else {
+          await view.getByRole('combobox', { name: 'Played round' }).selectOption('1');
+          await view.getByText('Won 2 · Lost 4', { exact: true }).waitFor();
+        }
+      };
+      const readPlayoffs = async () => {
+        await view.getByText('Playoff series', { exact: true }).click();
+        const rows = view.getByRole('list', { name: 'Playoff series', exact: true }).getByRole('listitem');
+        assert.equal(await rows.count(), 11);
+        assert.match(await rows.filter({ hasText: 'World Series' }).innerText(), /Cleveland Guardians 3\s*·\s*Milwaukee Brewers 4/);
       };
       await page.goto(new URL('/mlb-front-office', base).href);
       await page.getByRole('button', { name: 'Go to the draft', exact: true }).waitFor();
@@ -102,8 +131,9 @@ try {
       const refused = await page.evaluate(() => window.archiveProbe.refused);
       assert.equal(refused.length, 1);
       assert.equal(await savedString(), before);
-      assert.deepEqual(JSON.parse(refused[0]).league.roundArchive, [{ v: 1, season, team: 'BOS', rounds }],
-        'The retry payload must preserve all 162 recorded club outcomes.');
+      const preparedArchive = JSON.parse(refused[0]).league.roundArchive;
+      assert(preparedArchive?.[0]?.postseason, 'The accepted winter must preserve the settled October series.');
+      assert.deepEqual(preparedArchive, expectedArchive, 'The retry payload must retain the exact recorded edition.');
       await page.evaluate(() => { window.archiveProbe.hold = false; });
       await page.getByRole('button', { name: 'Retry save', exact: true }).click();
       await page.waitForFunction(({ key, value }) => localStorage.getItem(key) === value, { key, value: refused[0] });
@@ -111,15 +141,24 @@ try {
       const rolled = await savedString();
       const next = JSON.parse(rolled);
       assert(next.phase === 'hub' && next.league.season === season + 1 && next.league.round === 1);
-      assert.deepEqual(next.league.roundArchive, [{ v: 1, season, team: 'BOS', rounds }]);
+      assert.deepEqual(next.league.roundArchive, expectedArchive);
       await page.reload();
       await open();
-      await readFirst();
-      const matches = view.getByRole('list', { name: 'Game outcomes' }).getByRole('listitem');
-      assert.match(await matches.filter({ hasText: 'Atlanta Braves' }).innerText(), /Loss/);
-      assert.match(await matches.filter({ hasText: 'Los Angeles Angels' }).innerText(), /Win/);
+      await readEarlier();
+      await readPlayoffs();
+      if (legacy) {
+        const october = view.getByRole('region', { name: 'October starters' });
+        await october.getByText('ALDS vs Tampa Bay Rays', { exact: true }).click();
+        await october.getByText('Game 1 · Cam Schlittler · 95 OVR · Loss', { exact: true }).waitFor();
+        next.league.roundArchive[0].postseason.series[octoberIndex].october.games[0].won = true;
+      } else {
+        const matches = view.getByRole('list', { name: 'Game outcomes' }).getByRole('listitem');
+        assert.match(await matches.filter({ hasText: 'Atlanta Braves' }).innerText(), /Loss/);
+        assert.match(await matches.filter({ hasText: 'Los Angeles Angels' }).innerText(), /Win/);
+        next.league.roundArchive[0].rounds[0].winners[0] = 'ATL';
+        next.league.roundArchive[0].postseason.series[2].away = 'BOS';
+      }
       assert.equal(await savedString(), rolled);
-      next.league.roundArchive[0].rounds[0].winners[0] = 'ATL';
       const altered = JSON.stringify(next);
       assert.notEqual(altered, rolled);
       await page.evaluate(({ key, altered }) => {
@@ -128,10 +167,17 @@ try {
       }, { key, altered });
       await page.reload();
       await open();
-      await readFirst();
-      assert.equal(await view.getByRole('list', { name: 'Game outcomes' }).count(), 0);
+      await readEarlier();
+      if (legacy) {
+        await readPlayoffs();
+        assert.equal(await view.getByRole('region', { name: 'October starters' }).count(), 0);
+      } else {
+        assert.equal(await view.getByRole('list', { name: 'Game outcomes' }).count(), 0);
+        assert.equal(await view.getByText('Playoff series', { exact: true }).count(), 0);
+      }
       assert.equal(await savedString(), altered);
-      console.log(`${width}px MLB winter retained all 162 winners through exact refusal and retry, reopened Boston’s original results and isolated the changed winner`);
+      console.log(width + 'px exact refusal/retry and untouched archive read: ' +
+        (legacy ? 'Yankees postseason-only, altered October game withheld' : 'Boston 162 winners and 11 playoff series, altered winner and advancement withheld'));
     } finally {
       await context.close();
     }

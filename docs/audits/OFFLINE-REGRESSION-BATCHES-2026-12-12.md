@@ -58,6 +58,10 @@ The next 24 checks used an immutable copy of `43857d1aa`. Twelve passed directly
 
 Passing evidence now covers 93 of the first 94 discovered checks. Answer From Records remains open for deployment-level verification. The separately discovered historic NBA and NFL Season Center markup harness is outside these numbered batches. Its original 22 recordings and all five original controls passed on the certified source. The current suite checks an independently held set of 22 values. [Historical markup proof](US-CAREER-CHAMPION-INTEGRITY-2026-12-12.md)
 
+### Answer From Records local handlers
+
+The portable offline runner reads all 11 request bodies from the deployed test and calls five local edge handlers with simulated tables. All eight accepted answers and three intended refusals matched. The five controls removed a World Cup squad row, an NBA teammate overlap, the second-page tennis title, a NASCAR era row and a Soccer Grid club stint. Each changed its corresponding verdict. The run captured four accepted cache writes in memory, made zero fetch attempts and printed ten hashes for the checked inputs. Tennis pagination used 47 marked test rows before Andreescu's real 2019 title. The three REST assertions and deployed validator responses remain separate release checks. [Offline runner](../../scripts/qa/checkAnswerFromRecordsOffline.mjs), [deployed gate](../../scripts/simAnswerFromRecords.mjs)
+
 ## Seventh offline batch
 
 - Career Money After Retirement passed all six sections. Forty careers produced 86 retirement paths, including six owners. Every bank statement advanced and every market moved through 2,150 retirement seasons. [Retirement money check](../../scripts/simCareerMoneyAfterRetirement.mjs)

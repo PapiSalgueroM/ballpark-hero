@@ -110,7 +110,8 @@ it('keeps Boston’s accepted baseball outcomes through the winter and reopens t
   fireEvent.click(screen.getByRole('button', { name: 'Final stretch + October' }));
   const recap = read();
   expect(recap.phase).toBe('recap');
-  expect(recap.postseason.series.length).toBeGreaterThan(0);
+  expect(recap.postseason.series).toHaveLength(11);
+  expect(recap.postseason.series[10]).toEqual({ name: 'World Series', home: 'CLE', away: 'MIL', homeWins: 3, awayWins: 4, winner: 'MIL' });
   expect(recap.roundHistory.rounds).toHaveLength(MLB_ROUNDS);
   expect(recap.roundHistory.rounds.flatMap((round: FoRoundResult) => round.gameOutcomes ?? [])).toHaveLength(162);
   expect(recap.roundHistory.rounds[0]).toMatchObject({ round: 1, wins: 2, losses: 4,
@@ -149,11 +150,12 @@ it('keeps Boston’s accepted baseball outcomes through the winter and reopens t
     round: row.round, wins: row.wins, losses: row.losses,
     booked: row.gameOutcomes!.map(({ fixtureIndex, home, away }) => [fixtureIndex, home, away]),
     winners: row.gameOutcomes!.map(({ winner }) => winner),
-  })) });
-  const older = Array.from({ length: FO_HISTORY_CAP }, (_, i) => ({ ...edition, season: league.season - FO_HISTORY_CAP + i }));
-  const bounded = archiveMlbFoRounds({ ...recap.league, roundArchive: older }, 'BOS', recap.roundHistory, recap.lastRound);
+  })), postseason: { champion: recap.postseason.champion, series: recap.postseason.series } });
+  const { postseason: _postseason, ...regular } = edition;
+  const older = Array.from({ length: FO_HISTORY_CAP }, (_, i) => ({ ...regular, season: league.season - FO_HISTORY_CAP + i }));
+  const bounded = archiveMlbFoRounds({ ...recap.league, roundArchive: older }, 'BOS', recap.roundHistory, recap.lastRound, recap.postseason);
   expect(bounded).toEqual([...older.slice(1), edition]);
-  console.log(`MLB season archive: ${Buffer.byteLength(JSON.stringify(edition))} UTF-8 bytes for 162 own-club outcomes`);
+  console.log(`MLB season archive: ${Buffer.byteLength(JSON.stringify(edition))} UTF-8 bytes for 162 own-club outcomes and 11 playoff series`);
   write.mockRestore();
   fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
   expect(localStorage.getItem(key)).toBe(refused[0]);
@@ -171,6 +173,10 @@ it('keeps Boston’s accepted baseball outcomes through the winter and reopens t
   expect(results().getByRole('heading', { name: /2026.*Round 1 results/ })).toBeVisible();
   expect(results().getByText(/Atlanta Braves/).closest('li')).toHaveTextContent('Loss');
   expect(results().getByText(/Los Angeles Angels/).closest('li')).toHaveTextContent('Win');
+  fireEvent.click(results().getByText('Playoff series'));
+  const playoffs = results().getByRole('list', { name: 'Playoff series' });
+  expect(within(playoffs).getAllByRole('listitem')).toHaveLength(11);
+  expect(within(playoffs).getByText('World Series').closest('li')).toHaveTextContent('Cleveland Guardians 3 · Milwaukee Brewers 4');
   expect(localStorage.getItem(key)).toBe(refused[0]);
 
   fireEvent.click(screen.getByRole('button', { name: 'Play Round 1' }));
@@ -182,12 +188,18 @@ it('keeps Boston’s accepted baseball outcomes through the winter and reopens t
   expect(results().getByText(/Los Angeles Angels/).closest('li')).toHaveTextContent('Win');
   expect(localStorage.getItem(key)).toBe(current);
 
-  for (const change of ['legacy', 'winner', 'overtime']) {
+  for (const change of ['legacy', 'winner', 'overtime', 'old postseason', 'broken progression', 'bad series wins']) {
     const altered = JSON.parse(current);
     const round = altered.league.roundArchive[0].rounds[0];
     if (change === 'legacy') { delete round.booked; delete round.winners; }
     else if (change === 'winner') round.winners[0] = 'ATL';
-    else round.winners[0] = ['BOS', true];
+    else if (change === 'overtime') round.winners[0] = ['BOS', true];
+    else {
+      const edition = altered.league.roundArchive[0];
+      if (change === 'old postseason') delete edition.postseason;
+      else if (change === 'broken progression') edition.postseason.series[2].away = 'BOS';
+      else edition.postseason.series[0].homeWins = '2';
+    }
     const bytes = JSON.stringify(altered);
     expect(bytes).not.toBe(current);
     cleanup();
@@ -197,7 +209,13 @@ it('keeps Boston’s accepted baseball outcomes through the winter and reopens t
     fireEvent.change(results().getByRole('combobox', { name: 'Season' }), { target: { value: String(league.season) } });
     earlier();
     expect(results().getByText('Won 2 · Lost 4')).toBeVisible();
-    expect(results().queryByRole('list', { name: 'Game outcomes' })).toBeNull();
+    if (['legacy', 'winner', 'overtime'].includes(change)) {
+      expect(results().queryByRole('list', { name: 'Game outcomes' })).toBeNull();
+      expect(results().getByText('Playoff series')).toBeVisible();
+    } else {
+      expect(results().getByRole('list', { name: 'Game outcomes' })).toBeVisible();
+      expect(results().queryByText('Playoff series')).toBeNull();
+    }
     expect(localStorage.getItem(key)).toBe(bytes);
   }
 }, 30_000);
@@ -418,6 +436,65 @@ describe('MLB October starters', () => {
     render(<MlbFrontOfficeBoard />);
     expect(screen.getByRole('region', { name: 'October starters' })).toHaveTextContent('Elimination plan used.');
     expect(read()).toEqual(result);
+  });
+
+  it('reopens an earlier playoffs-only edition and ignores one damaged October receipt', () => {
+    const league = contenders(true);
+    localStorage.setItem(key, JSON.stringify({ league, myTeam: team, phase: 'hub', titles: 0, seasonsPlayed: 0, picksLeft: 0, draftClass: null }));
+    render(<MlbFrontOfficeBoard />);
+    openRound();
+    fireEvent.change(october(), { target: { value: 'elimination' } });
+    let draws = 0;
+    const cpuClubs = Object.keys(league.teams).length - 1;
+    const queue = [0.6, ...Array(6 + cpuClubs).fill(0.9), 0.1, 0.1, 0.8, 0.52, 0.49];
+    vi.spyOn(Math, 'random').mockImplementation(() => queue[draws++] ?? 0.1);
+    fireEvent.click(screen.getByRole('button', { name: /Final stretch/ }));
+    const saved = read();
+    expect(saved.postseason.series).toHaveLength(11);
+    const first = saved.postseason.series.findIndex((row: { october?: unknown }) => row.october);
+    expect(saved.postseason.series[first].october.games[1]).toEqual({
+      pitcher: 'NYY fixture 8', rating: 90, won: true, shortRest: true, aceOverride: true,
+    });
+    delete saved.roundHistory;
+    delete saved.lastRound;
+    const earlier = JSON.stringify(saved, null, 2);
+    cleanup();
+    localStorage.setItem(key, earlier);
+    render(<MlbFrontOfficeBoard />);
+    expect(localStorage.getItem(key)).toBe(earlier);
+    fireEvent.click(screen.getByRole('button', { name: 'Go to the draft' }));
+    for (let pick = 0; pick < 12 && read().league.season === league.season; pick++) {
+      fireEvent.click(screen.getAllByRole('button', { name: /· age \d+/ })[0]);
+    }
+    const rolled = localStorage.getItem(key)!;
+    expect(read().league.roundArchive).toEqual([{ v: 1, season: league.season, team, rounds: [],
+      postseason: { champion: saved.postseason.champion, series: saved.postseason.series } }]);
+    const showPast = () => {
+      openRound();
+      const results = within(screen.getByRole('region', { name: 'Round results' }));
+      expect(results.getByRole('heading', { name: '2026 · Season results' })).toBeVisible();
+      expect(results.queryByRole('combobox', { name: 'Played round' })).toBeNull();
+      expect(results.queryByRole('list', { name: 'Game outcomes' })).toBeNull();
+      fireEvent.click(results.getByText('Playoff series'));
+      expect(within(results.getByRole('list', { name: 'Playoff series' })).getAllByRole('listitem')).toHaveLength(11);
+      return results.getByRole('region', { name: 'October starters' });
+    };
+    cleanup();
+    render(<MlbFrontOfficeBoard />);
+    const before = showPast();
+    expect(before).toHaveTextContent('Game 2 · NYY fixture 8 · 90 OVR · Win · Ace switched in · Short rest');
+    expect(localStorage.getItem(key)).toBe(rolled);
+
+    const damaged = read();
+    damaged.league.roundArchive[0].postseason.series[first].october.games[1].won = false;
+    const held = JSON.stringify(damaged, null, 2);
+    cleanup();
+    localStorage.setItem(key, held);
+    render(<MlbFrontOfficeBoard />);
+    const after = showPast();
+    expect(after).not.toHaveTextContent('Game 2 · NYY fixture 8 · 90 OVR · Win · Ace switched in · Short rest');
+    expect(after.querySelectorAll('details')).toHaveLength(before.querySelectorAll('details').length - 1);
+    expect(localStorage.getItem(key)).toBe(held);
   });
 
   it.each([true, false])('changes played games both ways using the same draws (home=%s)', host => {

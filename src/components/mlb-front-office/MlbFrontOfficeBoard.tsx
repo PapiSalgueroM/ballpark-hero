@@ -634,7 +634,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
          your own call, on the roster box, before Round 1.
          Round 1020: with the desk on, the winter runs through the re-sign
          desk: nobody of yours leaves on the engine's coin flip. */
-      const roundArchive = archiveMlbFoRounds(lg, myTeam, roundHistory.current, lastRound.current);
+      const roundArchive = archiveMlbFoRounds(lg, myTeam, roundHistory.current, lastRound.current, champion ? { series, champion } : undefined);
       let notes: string[];
       if (deskNow) {
         const summer = mlbDeskOffseason(lg, deskNow, myTeam, Math.random);
@@ -933,9 +933,28 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
   const octoberStarters = showOctoberChoice ? mlbStrengthUnits(my).rot : [];
   const octoberBooked = showOctoberChoice ? mlbOctoberPlanMode(league, myTeam) : null;
   const last = lastRound.current;
+  const playoffSeries = (season: number) => {
+    const past = archivedRounds.find(row => row.season === season);
+    if (!past?.postseason) return null;
+    const rows = past.postseason.series;
+    return <details key={season} className="rounded-lg border border-border px-2">
+      <summary className="cursor-pointer py-2.5 font-semibold">Playoff series</summary>
+      <ul aria-label="Playoff series" className="grid max-h-64 gap-1 overflow-y-auto pb-2 sm:grid-cols-2">
+        {rows.map(row => (
+          <li key={row.name + row.home} className="rounded-lg bg-muted/30 p-2 text-muted-foreground">
+            <span className="block font-medium text-foreground">{row.name}</span>
+            <span className={row.winner === row.home ? 'font-semibold text-foreground' : undefined}>{label(row.home)} {row.homeWins}</span>
+            {' · '}
+            <span className={row.winner === row.away ? 'font-semibold text-foreground' : undefined}>{label(row.away)} {row.awayWins}</span>
+          </li>
+        ))}
+      </ul>
+      <OctoberRecap rows={rows} team={past.team} unavailable={false} label={label} />
+    </details>;
+  };
   const roundResults = <FoRoundResults completed={foCompletedRounds(league, MLB_ROUNDS)} history={roundHistory.current}
     lastRound={last ? { ...last, reports: roundPlanReports(last) } : null} gameClubs={{ team: myTeam, label }}
-    archived={{ season: league.season, entries: archivedRounds }} />;
+    archived={{ season: league.season, entries: archivedRounds, playoffSeries }} />;
 
   /* ---------------- Round 180: the reload path after a firing ---------------- */
   if (phase === 'fired') {

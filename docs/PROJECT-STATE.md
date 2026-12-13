@@ -1,3 +1,7 @@
+### December 12, 2026. MLB Front Office October history
+
+Both built widths held the exact winter save through refusal and retry, then reopened all 11 actual October series. The normal edition retained all 162 Boston winners. The earlier Yankees recap kept its recorded short-rest start and the 11 series with no regular rows. Changing a postseason advancement left the regular results available. Changing an October start left the series intact. The earlier build failed at the missing postseason archive. All 126 focused cases, application types, Vite and the 15 site-output checks passed. [October history](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#mlb-postseason-archive)
+
 ### December 12, 2026. Missing XI Unlimited and the NHL playoffs
 
 Both built Unlimited sizes preserved the accepted earlier draft through a native held lock, a stale Reveal and exact refusal and retry. NHL Front Office reopens all 15 settled series after the draft. The phone and desktop tests kept both an 80-game standard edition and a genuine playoffs-only prior recap. The older browser exposed both original defects. [Unlimited save](audits/MISSING-XI-UNLIMITED-SAVE-LOCK-2026-12-12.md) · [NHL playoffs](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#nhl-playoff-series-archive)

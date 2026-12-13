@@ -1,6 +1,7 @@
 import { FO_HISTORY_CAP } from './foSeasonClose';
 import { ownFoRoundBookings, readFoBookedRoundOutcomes, readFoRoundHistory, type FoRoundHistory, type FoRoundRecord } from './foRoundHistory';
-import { MLB_GAMES_PER_ROUND, MLB_ROUNDS, type MlbLeague } from './mlbFrontOffice';
+import { isSavedFrontOfficePostseason } from './frontOfficeSave';
+import { AL, NL, MLB_GAMES_PER_ROUND, MLB_ROUNDS, readMlbOctoberReceipt, type MlbLeague, type MlbSeriesResult } from './mlbFrontOffice';
 
 type ArchivedRound = {
   round: number;
@@ -10,7 +11,38 @@ type ArchivedRound = {
   winners?: string[];
 };
 
-export type MlbArchivedRoundSeason = { v: 1; season: number; team: string; rounds: ArchivedRound[] };
+type MlbArchivedPostseason = { champion: string; series: MlbSeriesResult[] };
+export type MlbArchivedRoundSeason = { v: 1; season: number; team: string; rounds: ArchivedRound[]; postseason?: MlbArchivedPostseason };
+type MlbArchivedRoundHistory = FoRoundHistory & { postseason?: MlbArchivedPostseason };
+
+function readPostseason(value: unknown, league: MlbLeague, season: number, team: string): MlbArchivedPostseason | undefined {
+  if (!value || !isSavedFrontOfficePostseason(value, { season, teams: league.teams, champions: league.champions }, 'MLB')) return undefined;
+  const { champion, series } = value as MlbArchivedPostseason;
+  if (series.length !== 11) return undefined;
+
+  // The old season's seeding is gone after winter. Check progression against the recorded field.
+  for (const [offset, name, members] of [[0, 'AL', AL], [5, 'NL', NL]] as const) {
+    const [wildA, wildB, divisionA, divisionB, final] = series.slice(offset, offset + 5);
+    const entrants = new Set([wildA.home, wildA.away, wildB.home, wildB.away, divisionA.home, divisionB.home]);
+    if (entrants.size !== 6 || [...entrants].some(club => !members.includes(club))
+      || wildA.name !== `${name} Wild Card 3v6` || wildB.name !== `${name} Wild Card 4v5`
+      || divisionA.name !== `${name}DS` || divisionB.name !== divisionA.name
+      || divisionA.away !== wildB.winner || divisionB.away !== wildA.winner
+      || final.name !== `${name}CS` || final.home !== divisionA.winner || final.away !== divisionB.winner) return undefined;
+  }
+  const final = series[10];
+  if (final.name !== 'World Series' || final.home !== series[4].winner || final.away !== series[9].winner) return undefined;
+
+  return { champion, series: series.map(row => {
+    const { name, home, away, homeWins, awayWins, winner } = row;
+    const saved: MlbSeriesResult = { name, home, away, homeWins, awayWins, winner };
+    const october = readMlbOctoberReceipt(row, team);
+    if (october) saved.october = { team, games: october.games.map(({ pitcher, rating, won, shortRest, aceOverride }) => ({
+      pitcher, rating, won, ...(shortRest ? { shortRest } : {}), ...(aceOverride ? { aceOverride } : {}),
+    })), ...(october.mode ? { mode: october.mode } : {}) };
+    return saved;
+  }) };
+}
 
 function readWinners(row: ArchivedRound, league: MlbLeague, team: string) {
   const { booked, winners } = row;
@@ -31,7 +63,7 @@ function readWinners(row: ArchivedRound, league: MlbLeague, team: string) {
     league.teams, team, row, 'winner-only');
 }
 
-function readEdition(value: unknown, league: MlbLeague): FoRoundHistory | null {
+function readEdition(value: unknown, league: MlbLeague): MlbArchivedRoundHistory | null {
   if (!value || typeof value !== 'object') return null;
   const edition = value as Partial<MlbArchivedRoundSeason>;
   const { team, season } = edition;
@@ -46,8 +78,9 @@ function readEdition(value: unknown, league: MlbLeague): FoRoundHistory | null {
     const gameOutcomes = readWinners(row, league, team);
     return [{ round: row.round, wins: row.wins, losses: row.losses, changes: null, ...(gameOutcomes ? { gameOutcomes } : {}) }];
   });
-  if (!rounds.length || new Set(rounds.map(row => row.round)).size !== rounds.length) return null;
-  return { season, team, rounds };
+  const postseason = readPostseason(edition.postseason, league, season, team);
+  if ((!rounds.length && !postseason) || new Set(rounds.map(row => row.round)).size !== rounds.length) return null;
+  return { season, team, rounds, ...(postseason ? { postseason } : {}) };
 }
 
 function admittedEditions(league: MlbLeague) {
@@ -61,20 +94,21 @@ function admittedEditions(league: MlbLeague) {
     .sort((a, b) => a.entry.season - b.entry.season);
 }
 
-export function readMlbFoRoundArchive(league: MlbLeague): FoRoundHistory[] {
+export function readMlbFoRoundArchive(league: MlbLeague): MlbArchivedRoundHistory[] {
   return admittedEditions(league).map(({ history }) => history);
 }
 
-/** Copy only rounds that the old season still admits before winter replaces its schedule. */
+/** Copy the admitted regular rounds and completed postseason before the schedule changes. */
 export function archiveMlbFoRounds(league: MlbLeague, team: string, history: FoRoundHistory | null,
-  last: (FoRoundRecord & { team: string; season: number }) | null): MlbArchivedRoundSeason[] | undefined {
+  last: (FoRoundRecord & { team: string; season: number }) | null, recap?: MlbArchivedPostseason): MlbArchivedRoundSeason[] | undefined {
   if (league.round !== MLB_ROUNDS) return undefined;
   const rounds = readFoRoundHistory(history, league, team, MLB_ROUNDS, 'winner-only')?.rounds ?? [];
   if (last && !rounds.some(row => row.round === last.round)) {
     const single = readFoRoundHistory({ team: last.team, season: last.season, rounds: [{ ...last, changes: null }] }, league, team, MLB_ROUNDS, 'winner-only');
     if (single) rounds.push(...single.rounds);
   }
-  if (!rounds.length) return undefined;
+  const postseason = readPostseason(recap, league, league.season, team);
+  if (!rounds.length && !postseason) return undefined;
   const edition: MlbArchivedRoundSeason = { v: 1, season: league.season, team,
     rounds: rounds.map(({ round, wins, losses, gameOutcomes }) => {
       const row: ArchivedRound = { round, wins, losses };
@@ -84,6 +118,6 @@ export function archiveMlbFoRounds(league: MlbLeague, team: string, history: FoR
         row.winners = gameOutcomes.map(({ winner }) => winner);
       }
       return row;
-    }) };
+    }), ...(postseason ? { postseason } : {}) };
   return [...admittedEditions(league).map(({ entry }) => entry), edition].slice(-FO_HISTORY_CAP);
 }

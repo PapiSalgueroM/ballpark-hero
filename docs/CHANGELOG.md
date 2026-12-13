@@ -4,6 +4,8 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- MLB Front Office reopens October series and recorded pitching choices from an accepted season after the draft. [October history](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#mlb-postseason-archive)
+
 - Missing XI Unlimited keeps the accepted round when a stale or refused guess arrives. A player can reload the current round or retry the same guess. [Unlimited saves](audits/MISSING-XI-UNLIMITED-SAVE-LOCK-2026-12-12.md)
 
 - NHL Front Office archives all settled playoff series after the draft, including supported earlier recaps with playoff results only. [NHL playoff archive](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#nhl-playoff-series-archive)
