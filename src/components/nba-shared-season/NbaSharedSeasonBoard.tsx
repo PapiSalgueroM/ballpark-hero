@@ -18,7 +18,7 @@ import { nbaSharedMinimumAgents, signNbaSharedMinimum, type NbaSharedSigningRece
 import { availableNbaSharedRehab, rehabNbaSharedAthlete, type NbaSharedRehabReceipt } from '@/lib/nbaSharedRehab';
 import { nbaSharedAthleteProfile } from '@/lib/simulationAthleteProfile';
 import { formatSimulationTeamRecord, nbaSharedTeamProfile } from '@/lib/simulationTeamProfile';
-import { countContestStarts, SIMULATION_STARTS } from '@/lib/simulationStatistics';
+import { countContestStarts, SIMULATION_MINUTES_PLAYED, SIMULATION_STARTS, sumContestMinutes } from '@/lib/simulationStatistics';
 import type { MatchCompletedV1 } from '@/lib/simulationMatchArchive';
 import { NBA_SHARED_DEFAULT_SLOT, nbaSharedSeasonHref, type NbaSharedSlot } from '@/lib/nbaSharedSeasonSlots';
 import { NbaSharedWorldPicker } from './NbaSharedWorldPicker';
@@ -153,23 +153,28 @@ function SeasonLine({ world }: { world: NbaSharedSeasonRecord }) {
     return player ? [{ game, player }] : [];
   });
   const starts = countContestStarts(appearances.map(({ game, player }) => ({ fixtureId: game.id, started: player.starter })));
-  const totals = appearances.reduce((line, { game, player }) => {
-    line.minutes += game.minutes[world.athleteId] ?? 0;
+  const recordedMinutes = appearances.flatMap(({ game }) => {
+    const minutes = game.minutes[world.athleteId];
+    return minutes === undefined ? [] : [{ fixtureId: game.id, minutes }];
+  });
+  const totalMinutes = recordedMinutes.length === appearances.length ? sumContestMinutes(recordedMinutes) : null;
+  const totals = appearances.reduce((line, { player }) => {
     line.points += player.pts;
     line.rebounds += player.reb;
     line.assists += player.ast;
     return line;
-  }, { minutes: 0, points: 0, rebounds: 0, assists: 0 });
+  }, { points: 0, rebounds: 0, assists: 0 });
   const perGame = (value: number) => appearances.length ? (value / appearances.length).toFixed(1) : '0.0';
 
   return (
     <section aria-label="Player season line" className={cardClass} data-shared-season-line>
       <h2 className="text-sm font-semibold">Player regular season line</h2>
-      <dl className="mt-2 grid grid-cols-3 gap-x-2 gap-y-2 text-xs sm:grid-cols-6">
+      <dl className="mt-2 grid grid-cols-3 gap-x-2 gap-y-2 text-xs sm:grid-cols-4">
         {[
           ['Games', appearances.length],
           [SIMULATION_STARTS.label, starts ?? 'Not recorded'],
-          ['Minutes per game', perGame(totals.minutes)],
+          [SIMULATION_MINUTES_PLAYED.label, totalMinutes ?? 'Not recorded'],
+          ['Minutes per game', totalMinutes === null ? 'Not recorded' : perGame(totalMinutes)],
           ['Points per game', perGame(totals.points)],
           ['Rebounds per game', perGame(totals.rebounds)],
           ['Assists per game', perGame(totals.assists)],

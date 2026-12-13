@@ -4,6 +4,10 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- Linked NBA shows the total minutes from saved regular-season appearances in both roles. Earlier incomplete minutes display as unrecorded. [Minutes evidence](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md#linked-nba-regular-season-minutes)
+
+- Soccer Career restores the historical club names for 28 Sampdoria and 24 Metz editions and retains existing fixture labels and results. [Membership evidence](audits/SOCCER-CAREER-SAMPDORIA-METZ-MEMBERSHIP-2026-12-12.md)
+
 - Soccer Career links sourced historical Empoli and Montpellier seasons. The added opponents fill earlier unnamed match slots and keep the existing names and scores in place. [Empoli](audits/SOCCER-CAREER-EMPOLI-MEMBERSHIP-2026-12-12.md) · [Montpellier](audits/SOCCER-CAREER-MONTPELLIER-MEMBERSHIP-2026-12-12.md)
 
 - Linked NBA closes stale controls after it refocuses and finds unreadable saved data. The saved bytes remain intact and the correct round returns after a valid read. [Refocus evidence](audits/NBA-SHARED-BOX-INTEGRITY-2026-12-12.md#reading-a-replaced-save-on-refocus)

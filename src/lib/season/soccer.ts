@@ -129,7 +129,11 @@ export function finishFifth(finish: number, size: number): number {
 }
 
 const clubKey = (name: string) => (SC_CLUB_CANON[name] ?? name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-const HISTORICAL_LINKED_NAMES = new Set(['Cremonese', 'Benevento', 'Empoli', 'Montpellier']);
+// Each later set fills the slots that were still anonymous after earlier names were placed.
+const HISTORICAL_LINKED_NAME_GROUPS = [
+  new Set(['Cremonese', 'Benevento', 'Empoli', 'Montpellier']),
+  new Set(['Sampdoria', 'Metz']),
+];
 
 function worldFor(career: CareerState, year: number): WorldSeason | null {
   const w = career.phone?.world;
@@ -181,12 +185,13 @@ export function buildSoccerSeasonCtx(career: CareerState, clubs: ClubData[], row
     const held = new Set([row.club, ...rivals, ...(champion ? [champion] : [])].map(clubKey));
     named = named.filter(n => !held.has(clubKey(n)));
   }
-  let historicalLinkedNames: string[] = [];
-  if (!snapshot && row.year < LIST_SEASON && named.some(name => HISTORICAL_LINKED_NAMES.has(name))) {
+  let historicalLinkedNames = !snapshot && row.year < LIST_SEASON
+    ? HISTORICAL_LINKED_NAME_GROUPS.flatMap(group => named.filter(name => group.has(name))) : [];
+  if (historicalLinkedNames.length) {
     const savedNames = [...rivals, ...(champion ? [champion] : [])];
     const savedCanon = new Set(savedNames.map(name => clubLedgerSeason(name, row.year)?.canon));
-    named = named.filter(name => !HISTORICAL_LINKED_NAMES.has(name) || !savedCanon.has(name));
-    historicalLinkedNames = named.filter(name => HISTORICAL_LINKED_NAMES.has(name));
+    named = named.filter(name => !historicalLinkedNames.includes(name) || !savedCanon.has(name));
+    historicalLinkedNames = historicalLinkedNames.filter(name => !savedCanon.has(name));
   }
   const tiers: Record<string, number> = {};
   for (const c of adjustClubsForYear([...clubs], row.year)) if (tiers[c.name] === undefined) tiers[c.name] = c.tier;

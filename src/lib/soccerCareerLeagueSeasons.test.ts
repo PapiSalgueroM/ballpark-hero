@@ -123,6 +123,28 @@ describe("leagueInYear", () => {
     expect(leagueInYear(montpellier, 2026)).toBe("Ligue 2");
     expect(adjustClubsForYear([montpellier], 2026)).toEqual([montpellier]);
   });
+  it.each([
+    { club: "Sampdoria", poolId: "cm-sampdoria", league: "Serie A", current: "Serie B", aliases: ["Sampdoria", "UC Sampdoria", "US Sampdoria"],
+      years: [1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022],
+      gaps: [1999, 2000, 2001, 2002, 2011, 2023, 2024, 2025], excluded: ["Andrea Doria", "Sampierdarenese", "AC Liguria", "Sampdoria B"] },
+    { club: "Metz", poolId: "cm-metz", league: "Ligue 1", current: "Ligue 2", aliases: ["Metz", "FC Metz"],
+      years: [1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2003, 2004, 2005, 2007, 2014, 2016, 2017, 2019, 2020, 2021, 2023, 2025],
+      gaps: [2002, 2006, 2008, 2009, 2010, 2011, 2012, 2013, 2015, 2018, 2022, 2024], excluded: ["CA Messin", "AS Messine", "FC Metz B", "FC Metz II", "FC Metz Féminines"] },
+  ])("links $club only in its verified historical top-flight editions", ({ club, poolId, league, current, aliases, years, gaps, excluded }) => {
+    for (const year of years) {
+      const edition = ledgerLeague(league, year)!;
+      expect(edition.clubs.filter(name => name === club)).toEqual([club]);
+      expect(edition.clubs.length + edition.others.length).toBe(edition.size);
+      for (const alias of aliases) expect(clubLedgerSeason(alias, year)).toMatchObject({ key: league, canon: club });
+    }
+    for (const alias of aliases) for (const year of [1989, ...gaps, 2026]) expect(clubLedgerSeason(alias, year)).toBeNull();
+    for (const other of excluded) expect(clubLedgerSeason(other, years.at(-1)!)).toBeNull();
+    const listed = CAREER_CLUB_POOL.find(row => row.id === poolId)!;
+    expect(listed).toMatchObject({ name: club, league: current });
+    expect(adjustClubsForYear([listed], 2025)).toEqual([]);
+    expect(adjustClubsForYear([listed], 2026)).toEqual([listed]);
+    expect(leagueInYear(listed, 2026)).toBe(current);
+  });
 });
 
 describe("clubLedgerSeason and ledgerLeague", () => {

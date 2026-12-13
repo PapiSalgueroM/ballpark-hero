@@ -459,6 +459,7 @@ function ledgerMember(club: string, year: number): LedgerMember | null {
     ?? byClub.get(`#${identity}`)
     // Older saves used the senior club's full name, which was indexed as an unnamed member.
     ?? (identity === "montpellier hsc" || identity === "montpellier herault" ? byClub.get("#montpellier") : undefined)
+    ?? (identity === "uc sampdoria" ? byClub.get("#sampdoria") : undefined)
     ?? null;
 }
 

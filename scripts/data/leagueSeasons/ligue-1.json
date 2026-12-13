@@ -136,7 +136,7 @@
       "METZ",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 12
     },
@@ -340,7 +340,7 @@
       "METZ",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 12
     },
@@ -544,7 +544,7 @@
       "METZ",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 12
     },
@@ -748,7 +748,7 @@
       "METZ",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 12
     },
@@ -916,7 +916,7 @@
       "METZ",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 8
     },
@@ -1084,7 +1084,7 @@
       "METZ",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 4
     },
@@ -1297,7 +1297,7 @@
       "METZ",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 5
     },
@@ -1474,7 +1474,7 @@
       "FC Metz",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 2
     },
@@ -1735,7 +1735,7 @@
       "FC Metz",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 10
     },
@@ -1930,7 +1930,7 @@
       "FC Metz",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 11
     },
@@ -2125,7 +2125,7 @@
       "FC Metz",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 12
     },
@@ -2365,7 +2365,7 @@
       "FC Metz",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 17
     },
@@ -2769,7 +2769,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 14
     },
@@ -3020,7 +3020,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 16
     },
@@ -3291,7 +3291,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 20
     }
@@ -3753,7 +3753,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 20
     }
@@ -5360,7 +5360,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 19
     },
@@ -5772,7 +5772,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 14
     },
@@ -6063,7 +6063,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 20
     }
@@ -6475,7 +6475,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 15
     },
@@ -6662,7 +6662,7 @@
       "Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 10
     },
@@ -6983,7 +6983,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 19
     },
@@ -7415,7 +7415,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 16
     },
@@ -7867,7 +7867,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 18
     }

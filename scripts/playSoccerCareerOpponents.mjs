@@ -22,6 +22,8 @@
  * PLAY_CAREER_OPPONENTS_SCOPE=empoli opens the 2024 Lazio archive with the empoli-unlinked control.
  * PLAY_CAREER_OPPONENTS_SCOPE=montpellier opens two 1997 Division 1 archives.
  * The montpellier-missing-alias control removes the long-name lookup from the served bundle.
+ * PLAY_CAREER_OPPONENTS_SCOPE=sampdoria or metz adds a legacy Lazio or PSG replay check.
+ * The matching sampdoria-unlinked or metz-unlinked control removes only the selected new name.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -40,14 +42,19 @@ const SHOTS = path.resolve(ROOT, process.env.SHOTS || '.tmp-fx/shots');
 const SCOPE = process.env.PLAY_CAREER_OPPONENTS_SCOPE || '';
 const CONTROL = process.env.PLAY_CAREER_OPPONENTS_CONTROL || '';
 const montpellier = SCOPE === 'montpellier';
+const metz = SCOPE === 'metz';
 const missingAlias = montpellier && CONTROL === 'montpellier-missing-alias';
 const historicalCases = {
   cremonese: { opponent: 'Cremonese', year: 2025, finish: 13, homeDerby: [2, 1],
     priorUnnamed: ['cremonese', 'hellas verona', 'pisa'], meetings: ['19 H', '38 A'] },
   benevento: { opponent: 'Benevento', year: 2020, finish: 16, homeDerby: [0, 1],
-    priorUnnamed: ['uc sampdoria|sampdoria', 'hellas verona', 'spezia', 'benevento', 'crotone'], meetings: ['11 H', '30 A'] },
+    priorUnnamed: ['hellas verona', 'spezia', 'benevento', 'crotone'], meetings: ['11 H', '30 A'] },
   empoli: { opponent: 'Empoli', year: 2024, finish: 12, homeDerby: [0, 1],
     priorUnnamed: ['hellas verona', 'empoli'], meetings: ['14 A', '33 H'] },
+  sampdoria: { opponent: 'Sampdoria', year: 2020, finish: 16, homeDerby: [0, 1], unlinkedKey: 'uc sampdoria|sampdoria',
+    priorUnnamed: ['uc sampdoria|sampdoria', 'hellas verona', 'spezia', 'crotone'], meetings: ['7 H', '26 A'] },
+  metz: { opponent: 'Metz', year: 1997, leagueName: 'Division 1', size: 18,
+    priorUnnamed: ['metz', 'girondins de bordeaux', 'bastia|s c bastiais', 'en avant guingamp', 'berrichonne chateauroux|chateauroux', 'cannes|a s cannes'] },
 };
 assert(SCOPE === '' || montpellier || Object.prototype.hasOwnProperty.call(historicalCases, SCOPE), 'Unknown opponent scope');
 const historical = historicalCases[SCOPE];
@@ -126,16 +133,16 @@ if (CONTROL === 'unnamed') {
   console.log(`CONTROL unnamed: serving changed name projection in ${m.file}`);
 } else if (unlinked) {
   const assets = path.join(DIST, 'assets');
-  const row = new RegExp(String.raw`${historical.year}:\{name:"Serie A",size:20,clubs:(\[[^\]]*\]),others:(\[[^\]]*\])\}`, 'g');
+  const row = new RegExp(String.raw`${historical.year}:\{name:"${historical.leagueName ?? 'Serie A'}",size:${historical.size ?? 20},clubs:(\[[^\]]*\]),others:(\[[^\]]*\])\}`, 'g');
   const matches = fs.readdirSync(assets).filter(file => file.endsWith('.js')).flatMap(file => {
     const text = fs.readFileSync(path.join(assets, file), 'utf8');
     return [...text.matchAll(row)].map(match => ({ file, text, match }));
   });
-  assert.equal(matches.length, 1, 'Control requires the exact sole compiled Serie A membership for the selected year');
+  assert.equal(matches.length, 1, 'Control requires the exact sole compiled league membership for the selected year');
   const { file, text, match } = matches[0];
   const named = JSON.parse(match[1]), unnamed = JSON.parse(match[2]);
   assert.equal(named.filter(name => name === historical.opponent).length, 1);
-  assert.deepEqual(unnamed, historical.priorUnnamed.filter(name => name !== SCOPE));
+  assert.deepEqual(unnamed, historical.priorUnnamed.filter(name => name !== (historical.unlinkedKey ?? SCOPE)));
   const original = match[0].replace(match[1], JSON.stringify(named.filter(name => name !== historical.opponent)))
     .replace(match[2], JSON.stringify(historical.priorUnnamed));
   const changed = text.replace(match[0], original);
@@ -335,6 +342,10 @@ async function historicalOpponents(width, height) {
       const venezia = await list.locator('[data-fixture-row="2"], [data-fixture-row="21"]').locator('[data-fixture-name]').allTextContents();
       check(venezia.join(',') === 'Venezia,Venezia', `${tag}: established Venezia fixtures keep rounds 2 and 21`);
     }
+    if (SCOPE === 'sampdoria') {
+      const benevento = await list.locator('[data-fixture-row="11"], [data-fixture-row="30"]').locator('[data-fixture-name]').allTextContents();
+      check(benevento.join(',') === 'Benevento,Benevento', `${tag}: established Benevento fixtures keep rounds 11 and 30`);
+    }
     await list.locator(`[data-fixture-row="${derbyRound}"] button`).click();
     const report = page.locator(`[data-fixture-report="${derbyRound}"]`);
     check((await report.innerText()).includes('Roma') && await report.locator('[data-fixture-report-score]').innerText() === savedScore,
@@ -422,6 +433,12 @@ async function montpellierArchive(width, height, own) {
       const savedRank = await table.locator(`[data-club="${name}"] > span`).first().innerText();
       check(reviewText.includes('Division 1') && savedRank === String(finish)
         && await table.locator('[data-club]').count() === (width < 768 ? 5 : 18), `${tag}: final table preserves the saved rank ${finish}`);
+      if (metz && width >= 768) {
+        const rows = await table.locator('[data-club="Metz"]').count();
+        expectedUnlinkedFailures += 1;
+        if (rows === 0) unlinkedFailures += 1;
+        check(rows === 1, `${tag}: Metz is one league member`);
+      }
       if (width < 768) await page.locator('[data-centre-fixtures]').click();
       const fixtures = page.locator('[data-fixtures]:visible');
       check(await fixtures.locator('[data-fixture-row]').count() === 34, `${tag}: keeps all 34 fixtures`);
@@ -432,6 +449,15 @@ async function montpellierArchive(width, height, own) {
       }));
       check(own ? !matches.length : matches.join(',') === '14 A Montpellier,31 H Montpellier',
         `${tag}: ${own ? 'never schedules Montpellier against itself' : 'names Montpellier in previously unidentified replay rounds 14 away and 31 home'}`);
+      if (metz) {
+        const metzMeetings = await fixtures.locator('[data-fixture-row]').evaluateAll(rows => rows.flatMap(item => {
+          const label = item.querySelector('[data-fixture-name]');
+          return label?.textContent.trim() === 'Metz' ? [`${item.dataset.fixtureRow} ${label.previousElementSibling?.textContent.trim()}`] : [];
+        }));
+        expectedUnlinkedFailures += 1;
+        if (!metzMeetings.length) unlinkedFailures += 1;
+        check(metzMeetings.join(',') === '1 H,18 A', `${tag}: names Metz in previously unidentified replay rounds 1 home and 18 away`);
+      }
       if (recordedMatch) {
         const toulouse = await fixtures.locator('[data-fixture-row="16"], [data-fixture-row="33"]').locator('[data-fixture-name]').allTextContents();
         check(toulouse.join(',') === 'Toulouse,Toulouse', `${tag}: established Toulouse fixtures keep rounds 16 and 33`);
@@ -578,8 +604,8 @@ try {
   if (!SCOPE) fs.mkdirSync(SHOTS, { recursive: true });
   browser = await pw.chromium.launch({ args: ['--no-sandbox', '--no-proxy-server'] });
   for (const [width, height] of [[390, 844], [1280, 900]]) {
-    if (montpellier) {
-      for (const own of [true, false]) {
+    if (montpellier || metz) {
+      for (const own of metz ? [false] : [true, false]) {
         try { await montpellierArchive(width, height, own); } catch (e) { check(false, `${width}x${height} ${own ? 'Montpellier' : 'PSG'} archive threw: ${String(e.stack || e).slice(0, 400)}`); }
       }
       continue;
