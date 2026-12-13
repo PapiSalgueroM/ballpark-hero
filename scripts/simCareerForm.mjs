@@ -162,7 +162,7 @@ const STEP_LINE = "Math.round(moraleForm('soccer', morale as number)) || 0";
 /* Round 1525: the Puskas gate is soccerSeasonAwards.ts's eligibility line now (the award is won against a field). */
 const AWARDS = 'src/lib/soccerSeasonAwards.ts';
 const GATE_LINE = 'const puskasEligible = (s: SoccerAwardSeason) => s.goals > 0 && puskasAwardExists(s.year);';
-const PRESS_MARK = 'function generateSeasonStats(state, clubs) {';
+const PRESS_MARK = /^function generateSeasonStats\(state, clubs\b[^)]*\) \{$/gm;
 const AT_PRESS = 'const moraleAtPress = (state: CareerState): number => MORALE_AT_PRESS.get(state) ?? state.morale;';
 const APPS_MARK = 'dressingRoomApps(phoneAppsSwing(state), moraleAtPress(state))';
 /* the legacy control's line (section 4) */
@@ -224,8 +224,9 @@ async function soccer(name, { stepOff = false, noGate = false, postText = false,
       return text === undefined ? undefined : { contents: text, loader: 'ts' };
     }); } }] });
   let text = fs.readFileSync(out, 'utf8');
-  if (text.split(PRESS_MARK).length !== 2) { console.log('ABORT: generateSeasonStats is not in the bundle once'); process.exit(1); }
-  text = text.replace(PRESS_MARK, `${PRESS_MARK}\n  if (globalThis.__sfPress) globalThis.__sfPress(state);`);
+  const press = [...text.matchAll(PRESS_MARK)];
+  if (press.length !== 1) { console.log('ABORT: generateSeasonStats is not in the bundle once'); process.exit(1); }
+  text = text.replace(press[0][0], `${press[0][0]}\n  if (globalThis.__sfPress) globalThis.__sfPress(state);`);
   /* the league games calcAppearances settled on, before the freeze: the exact check of section 3 reads them */
   const at = text.indexOf(APPS_MARK);
   if (at < 0 || text.indexOf(APPS_MARK, at + 1) >= 0) { console.log('ABORT: the morale line of calcAppearances is not in the bundle once'); process.exit(1); }
