@@ -29,3 +29,11 @@ The fifth batch ran the next 24 discovered checks one at a time on `4f2f92600`. 
 Career Awards Night reached its historical comparison and found that later awards scoring had moved two anchors. The wrapper now runs the original source, the pinned Release BS attribution source and the current engine independently. The healthy run passed all 179 checks. Its historical comparison matched 10,553 saved steps and 1,352,555 random draws. The wrong-source control refused the substituted historical commit. The draw-order control failed only the historical section and left the independently recorded current and original results exact. [Awards harness](../../scripts/simCareerAwardsNight.mjs)
 
 The complete Academy check also passed all eight sections after bounding the Club Manager projection caches. The run included 60 six-season careers and had an empty offline transport receipt. Of the first 70 checks, 67 now have passing evidence and all three open checks need live-service verification. [Academy evidence](CLUB-MANAGER-PROJECTION-CACHE-2026-12-12.md)
+
+## Deployed access follow-up
+
+Admin Access passed all four sections on the deployed database. One admin account exists. The public role predicate returned HTTP 401, the report queue returned zero rows to an anonymous caller, and all three normal public table reads succeeded. Triage fields are present. The absent-role control fired only the count check, and the public-table substitution fired only the queue access check.
+
+Auth Save passed its three source and migration checks. The existing deployed function returned HTTP 401 with Postgres code `42501` to an anonymous caller. A read-only catalog query confirmed authenticated execution, revoked anonymous execution, invoker authority and a signed-in UID check. No completion writes were recorded.
+
+The first 70 now have passing evidence for 69 items. Answer From Records remains open for deployment-level verification because its validator calls can update shared caches and consume live quota. [Admin Access harness](../../scripts/simAdminAccess.mjs) · [Auth Save harness](../../scripts/simAuthSave.mjs)
