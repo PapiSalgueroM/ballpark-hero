@@ -1,3 +1,7 @@
+### December 12, 2026. Full League World and League Finish verification
+
+The full natural Soccer Career League World ran 5,100 careers across 17 nations and checked 64,494 playing seasons, including the K League split and all seven earlier saves. League Finish separately replayed all 756 careers in the current engine and 756 on the certified historical source. Its current comparisons matched all 16 full state and random-draw pairs and all 2,880 named rule cases. The historical replay retained all 16 earlier digests and random vectors. All three behavior controls and the wrong-ref check hit their intended cases. [Verification ledger](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)
+
 ### December 12, 2026. MLB outcomes and the domestic Cup calendar
 
 Both built MLB widths preserved 162 booked club outcomes through draft refusal, exact retry and reload. Earlier Boston rounds kept their original opponents and winners. Club Manager's Calendar shows the witnessed domestic cup shootout decisions across all five tested widths, including the original date and monthly entry. Regulation, earlier saves and the conflicting-winner control preserved the plain result. [MLB offseason](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#mlb-offseason-archive) · [Domestic calendar](audits/CLUB-MANAGER-DOMESTIC-CALENDAR-RESULTS-2026-12-12.md)
