@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { clubLedgerSeason, ledgerLeague, leagueInYear, leagueSizeFor, LIST_SEASON, seasonSpan } from "./soccerCareerLeague";
 import { CAREER_LEAGUE_SEASONS } from "../data/careerLeagueSeasons";
+import { CAREER_CLUB_POOL } from "../data/soccerCareerClubPool";
+import { adjustClubsForYear } from "./careerEras";
 
 /* Round 1037: the league a club was in, season by season. Every fact below
    is one the Round 1036 ledgers hold (scripts/data/leagueSeasons/). */
@@ -36,6 +38,26 @@ describe("leagueInYear", () => {
   it("finds a club under the market's spelling", () => {
     expect(leagueInYear(club("Manchester City", "Premier League"), 1999)).toBe("First Division");
     expect(clubLedgerSeason("Hertha BSC", 2011)?.key).toBe("Bundesliga");
+  });
+  it.each([[1991, 18], [1993, 18], [1994, 18], [1995, 18], [2022, 20], [2025, 20]])(
+    "links both Cremonese spellings to the same verified Serie A member in %i", (year, size) => {
+      const league = ledgerLeague("Serie A", year)!;
+      expect(league.clubs.filter(name => name === "Cremonese")).toEqual(["Cremonese"]);
+      expect(league.others).not.toContain("cremonese");
+      expect(league.clubs.length + league.others.length).toBe(size);
+      for (const spelling of ["Cremonese", "US Cremonese"]) {
+        expect(clubLedgerSeason(spelling, year)).toMatchObject({ key: "Serie A", canon: "Cremonese", size });
+      }
+    },
+  );
+  it("keeps the Cremonese admission and the current Serie B list separate from historical membership", () => {
+    const cremonese = CAREER_CLUB_POOL.find(row => row.id === "cm-cremonese")!;
+    expect(cremonese).toMatchObject({ name: "Cremonese", league: "Serie B" });
+    for (const year of [1990, 1992, 1996, 2021, 2023, 2024]) expect(leagueInYear(cremonese, year)).toBeNull();
+    expect(adjustClubsForYear([cremonese], 2025)).toEqual([]);
+    expect(clubLedgerSeason(cremonese.name, 2026)).toBeNull();
+    expect(leagueInYear(cremonese, 2026)).toBe("Serie B");
+    expect(adjustClubsForYear([cremonese], 2026)).toEqual([cremonese]);
   });
 });
 

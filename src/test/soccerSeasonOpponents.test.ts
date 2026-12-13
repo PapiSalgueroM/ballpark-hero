@@ -68,6 +68,20 @@ function expectBelgianNames(season: DerivedSeason) {
 }
 
 describe('Soccer Career Season Centre opponent names', () => {
+  it.each([2022, 2025])('names verified Cremonese without changing settled %i results', year => {
+    const row = seasonRow({ year, club: 'Lazio', clubCountry: 'Italy', leagueFinish: 7, leagueSize: 20 });
+    const { ctx, season } = derive(row);
+    expect(ctx.mode).toBe('table');
+    expect(season.labels.filter(label => label.name === 'Cremonese')).toHaveLength(1);
+    const previousCtx = { ...ctx, named: ctx.named.filter(name => name !== 'Cremonese') };
+    expect(previousCtx.named).toHaveLength(ctx.named.length - 1);
+    const previous = deriveSeason(SOCCER, row, previousCtx)!;
+    expect(previous.labels.some(label => label.name === 'Cremonese')).toBe(false);
+    expect(withoutLabels(previous)).toEqual(withoutLabels(season));
+    expect(planMoments(SOCCER, row, previousCtx, previous)).toEqual(planMoments(SOCCER, row, ctx, season));
+    expect(tableAt(season, season.games.length).findIndex(entry => entry.slot === 0) + 1).toBe(7);
+  });
+
   it('names every Anderlecht opponent on an old save without a league finish or size', () => {
     const row = seasonRow({ leagueApps: undefined });
     const { ctx, season } = derive(row);

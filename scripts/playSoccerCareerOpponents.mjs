@@ -17,7 +17,10 @@
  * PLAY_CAREER_OPPONENTS_CONTROL=unnamed patches the served name projection,
  * with an exact single-match guard, without writing built files. Naming
  * checks must fail and the run exits 1. A missing control needle is an error.
+ * PLAY_CAREER_OPPONENTS_SCOPE=cremonese opens the 2025 Lazio archive.
+ * The cremonese-unlinked control restores its prior served Serie A row.
  */
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -30,9 +33,19 @@ const DIST = path.join(ROOT, 'dist');
 const PORT = Number(process.env.PORT || 4573);
 const BASE = process.env.BASE || `http://127.0.0.1:${PORT}`;
 const SHOTS = path.resolve(ROOT, process.env.SHOTS || '.tmp-fx/shots');
+const SCOPE = process.env.PLAY_CAREER_OPPONENTS_SCOPE || '';
 const CONTROL = process.env.PLAY_CAREER_OPPONENTS_CONTROL || '';
-if (CONTROL && CONTROL !== 'unnamed') throw new Error(`unknown PLAY_CAREER_OPPONENTS_CONTROL ${CONTROL}`);
+const historicalCases = {
+  cremonese: { opponent: 'Cremonese', year: 2025, finish: 13, homeDerby: [2, 1],
+    priorUnnamed: ['cremonese', 'hellas verona', 'pisa'] },
+};
+assert(SCOPE === '' || Object.prototype.hasOwnProperty.call(historicalCases, SCOPE), 'Unknown opponent scope');
+const historical = historicalCases[SCOPE];
+const unlinked = !!historical && CONTROL === SCOPE + '-unlinked';
+assert(!CONTROL || (historical ? unlinked : CONTROL === 'unnamed'), 'Unknown opponent control for this scope');
+if (SCOPE) assert(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(BASE).hostname), 'Use a loopback build');
 let checks = 0, failed = 0, controlRequests = 0;
+let unlinkedFailures = 0, expectedUnlinkedFailures = 0;
 const check = (ok, label) => {
   checks += 1;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}`);
@@ -40,7 +53,10 @@ const check = (ok, label) => {
   return ok;
 };
 
-const { soccer, season: S, core: C } = await bundleAwardsNight(ROOT, { extra: { season: 'src/lib/season/soccer.ts', core: 'src/lib/season/core.ts' } });
+const { soccer, season: S, core: C, derby, save } = await bundleAwardsNight(ROOT, { extra: {
+  season: 'src/lib/season/soccer.ts', core: 'src/lib/season/core.ts',
+  derby: 'src/lib/soccerCareerDerby.ts', save: 'src/lib/soccerCareerSave.ts',
+} });
 const clubs = soccer.FALLBACK_CLUBS;
 const own = clubs.find(c => c.name === 'Anderlecht');
 if (!own) throw new Error('fixture refused: FALLBACK_CLUBS has no Anderlecht');
@@ -78,7 +94,7 @@ const categories = {
 };
 
 let patch = null;
-if (CONTROL) {
+if (CONTROL === 'unnamed') {
   const assets = path.join(DIST, 'assets');
   const projection = /names:([$\w]+)\.labels\.map\(([$\w]+)=>\2\.named\?\2\.name:([$\w]+)\.words\.unnamed\)/g;
   const matches = fs.readdirSync(assets).filter(f => f.endsWith('.js')).flatMap(file => {
@@ -97,6 +113,24 @@ if (CONTROL) {
   if (changed === m.text || changed.includes(m.hit[0])) throw new Error('control refused: served projection did not change');
   patch = { file: m.file, text: changed };
   console.log(`CONTROL unnamed: serving changed name projection in ${m.file}`);
+} else if (unlinked) {
+  const assets = path.join(DIST, 'assets');
+  const row = new RegExp(String.raw`${historical.year}:\{name:"Serie A",size:20,clubs:(\[[^\]]*\]),others:(\[[^\]]*\])\}`, 'g');
+  const matches = fs.readdirSync(assets).filter(file => file.endsWith('.js')).flatMap(file => {
+    const text = fs.readFileSync(path.join(assets, file), 'utf8');
+    return [...text.matchAll(row)].map(match => ({ file, text, match }));
+  });
+  assert.equal(matches.length, 1, 'Control requires the exact sole compiled Serie A membership for the selected year');
+  const { file, text, match } = matches[0];
+  const named = JSON.parse(match[1]), unnamed = JSON.parse(match[2]);
+  assert.equal(named.filter(name => name === historical.opponent).length, 1);
+  assert.deepEqual(unnamed, historical.priorUnnamed.filter(name => name !== SCOPE));
+  const original = match[0].replace(match[1], JSON.stringify(named.filter(name => name !== historical.opponent)))
+    .replace(match[2], JSON.stringify(historical.priorUnnamed));
+  const changed = text.replace(match[0], original);
+  assert.notEqual(changed, text);
+  assert(!changed.includes(match[0]));
+  patch = { file, text: changed };
 }
 
 let server = null, browser = null;
@@ -112,7 +146,11 @@ async function open(save, width, height) {
       }
     } catch { /* private mode */ }
   }, JSON.stringify(save));
-  await ctx.route(/supabase\.co/, route => route.abort());
+  if (SCOPE) {
+    const origin = new URL(BASE).origin;
+    await ctx.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    await ctx.routeWebSocket('**/*', socket => socket.close());
+  } else await ctx.route(/supabase\.co/, route => route.abort());
   if (patch) await ctx.route(`**/assets/${patch.file}`, route => {
     controlRequests += 1;
     return route.fulfill({ status: 200, contentType: 'application/javascript', body: patch.text });
@@ -121,8 +159,8 @@ async function open(save, width, height) {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e).slice(0, 180)));
   await page.goto(`${BASE}/soccer-career`, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForSelector('[data-career-recorded-stats]', { timeout: 45000 });
-  await page.waitForTimeout(600);
+  await page.waitForSelector(SCOPE ? '[data-open-season-replays]' : '[data-career-recorded-stats]', { timeout: 45000 });
+  if (!SCOPE) await page.waitForTimeout(600);
   return { ctx, page, errors };
 }
 const saved = page => page.evaluate(() => localStorage.getItem('soccerCareerSave'));
@@ -166,6 +204,110 @@ async function watchThrough(page, md) {
     }
     await page.waitForSelector('[data-full-time]', { timeout: 10000 });
     if (game < md) await page.locator('[data-centre-bar]').getByRole('button', { name: `▶ League game ${game + 1}`, exact: true }).click();
+  }
+}
+
+function lazioLegacy() {
+  const random = Math.random, clock = Date.now;
+  let seed = 12334;
+  Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  Date.now = () => Date.parse(`${historical.year}-08-01T12:00:00Z`);
+  try {
+    const club = clubs.find(row => row.name === 'Lazio');
+    assert(club, 'The historical Lazio fixture needs the in-game club');
+    const skills = { pace: 87, shooting: 87, passing: 87, dribbling: 87, defending: 87, physical: 87, reflexes: 87 };
+    const academy = soccer.initCareer('Historical Lazio Fixture', 'Italy', 'ST', '2020s', skills, 87, historical.year - 1, clubs, null, 95, null, null, 'Roma');
+    const start = { ...academy, phase: 'playing', age: 21, currentClub: club.name, currentClubCountry: club.country,
+      currentClubTier: club.tier, currentClubColor: club.color, currentLeague: club.league, contractYearsLeft: 3 };
+    seed = 1388345441;
+    const played = soccer.advanceProSeason(start, clubs);
+    const row = played.seasons.at(-1);
+    assert.equal(row.year, historical.year);
+    assert.equal(row.club, 'Lazio');
+    assert.equal(row.leagueFinish, historical.finish);
+    assert.equal(row.leagueSize, 20);
+    assert.equal(row.leagueWorld, undefined);
+    // Restore the engine-recorded season at the ordinary career hub.
+    const career = { ...played, phase: 'playing', pendingSummary: null };
+    assert(save.isSoccerCareerSave(JSON.parse(JSON.stringify(career))));
+    const savedHomeDerby = derby.readSeasonDerbies(row).find(line => line.rival === 'Roma')?.meetings.find(game => game.home);
+    assert.deepEqual([savedHomeDerby?.gf, savedHomeDerby?.ga], historical.homeDerby);
+    const context = S.buildSoccerSeasonCtx(career, clubs, row);
+    const season = C.deriveSeason(S.SOCCER, row, context);
+    const derbyRound = season.games.find(game => game.home && game.fixedKey && season.labels[game.opp].name === 'Roma')?.md;
+    assert(derbyRound, 'The saved derby must be present in the replay');
+    const table = C.tableAt(season, season.games.length);
+    const opponentIndex = table.findIndex(entry => season.labels[entry.slot].name === historical.opponent);
+    assert(opponentIndex >= 0, 'The known opponent must be in the derived fixture');
+    const compactStart = Math.max(0, Math.min(row.leagueFinish - 3, table.length - 5));
+    return { career, derbyRound, savedScore: `${savedHomeDerby.gf}-${savedHomeDerby.ga}`,
+      compactIncludesOpponent: opponentIndex >= compactStart && opponentIndex < compactStart + 5 };
+  } finally {
+    Math.random = random;
+    Date.now = clock;
+  }
+}
+
+async function historicalOpponents(width, height) {
+  const { career, derbyRound, savedScore, compactIncludesOpponent } = lazioLegacy();
+  const legacy = JSON.stringify(career);
+  const pristine = JSON.parse(legacy);
+  const bytes = save.serializeSoccerCareerSave(soccer.repairCareer(JSON.parse(legacy)), save.SOCCER_CAREER_SAVE_VERSION);
+  assert.equal(save.decodeSoccerCareerSave(legacy).version, 0);
+  assert.deepEqual(JSON.parse(bytes), { ...pristine, saveVersion: save.SOCCER_CAREER_SAVE_VERSION },
+    'The fixture migration must preserve all saved results and add only the version field');
+  assert.deepEqual(save.decodeSoccerCareerSave(bytes), { version: save.SOCCER_CAREER_SAVE_VERSION, value: pristine });
+  const { ctx, page, errors } = await open(career, width, height);
+  const tag = `${width}x${height} Lazio archive ${historical.year}`;
+  try {
+    await page.waitForFunction(expected => localStorage.getItem('soccerCareerSave') === expected, bytes);
+    check(await page.evaluate(before => Object.keys(localStorage).some(key =>
+      key.startsWith('soccerCareerSave.broken-') && localStorage.getItem(key) === before), legacy),
+    `${tag}: initial save migration preserves the exact earlier bytes in recovery`);
+    const openReview = async () => {
+      await page.locator('[data-open-season-replays]').click();
+      const season = `${historical.year}/${String(historical.year + 1).slice(-2)} · Lazio`;
+      await page.locator('[data-replay-row]').filter({ hasText: season }).click();
+      await page.locator('[data-kickoff]').getByRole('button', { name: /Straight to the final table/ }).click();
+      await page.locator('[data-review]').waitFor();
+    };
+    await openReview();
+    check((await page.locator('[data-review-finish]').innerText()).includes(`${historical.finish}th of 20 in Serie A`), `${tag}: keeps the saved Serie A finish`);
+    const table = page.locator('[data-centre-table]:visible');
+    const position = await table.locator('[data-club="Lazio"] > span').first().innerText();
+    check(await table.locator('[data-club]').count() === (width < 768 ? 5 : 20) && position === String(historical.finish),
+      `${tag}: displays the table at the saved Lazio rank`);
+    const rows = await table.locator(`[data-club="${historical.opponent}"]`).count();
+    const opponentVisible = width >= 768 || compactIncludesOpponent;
+    if (opponentVisible) {
+      expectedUnlinkedFailures += 1;
+      if (rows === 0) unlinkedFailures += 1;
+      check(rows === 1, `${tag}: ${historical.opponent} is one league member`);
+    } else {
+      check(rows === 0, `${tag}: compact table keeps its five positions around Lazio`);
+    }
+
+    if (width < 768) await page.locator('[data-centre-fixtures]').click();
+    const list = page.locator('[data-fixtures]:visible');
+    const meetings = await list.locator('[data-fixture-row]').evaluateAll(items => items.map(item => [
+      item.querySelector('[data-fixture-name]')?.textContent.trim(),
+      item.querySelector('[data-fixture-name]')?.previousElementSibling?.textContent.trim(),
+    ]));
+    check(meetings.length === 38, `${tag}: keeps all 38 existing fixtures`);
+    const venues = meetings.filter(([name]) => name === historical.opponent).map(([, venue]) => venue).sort();
+    expectedUnlinkedFailures += 1;
+    if (venues.length === 0) unlinkedFailures += 1;
+    check(venues.join(',') === 'A,H', `${tag}: history shows home and away ${historical.opponent} meetings`);
+    await list.locator(`[data-fixture-row="${derbyRound}"] button`).click();
+    const report = page.locator(`[data-fixture-report="${derbyRound}"]`);
+    check((await report.innerText()).includes('Roma') && await report.locator('[data-fixture-report-score]').innerText() === savedScore,
+      `${tag}: unrelated accepted Roma derby retains ${savedScore}`);
+    check(await saved(page) === bytes, `${tag}: reading the replay keeps the exact admitted save`);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await openReview();
+    check(await saved(page) === bytes && errors.length === 0, `${tag}: reload keeps the save with no application errors`);
+  } finally {
+    await ctx.close();
   }
 }
 
@@ -289,18 +431,24 @@ try {
     server = spawn(process.execPath, [path.join(ROOT, 'scripts/lib/hostLikeServer.mjs'), DIST, String(PORT)], { stdio: 'ignore' });
     await new Promise(resolve => setTimeout(resolve, 1200));
   }
-  fs.mkdirSync(SHOTS, { recursive: true });
+  if (!SCOPE) fs.mkdirSync(SHOTS, { recursive: true });
   browser = await pw.chromium.launch({ args: ['--no-sandbox', '--no-proxy-server'] });
   for (const [width, height] of [[390, 844], [1280, 900]]) {
+    if (SCOPE) {
+      try { await historicalOpponents(width, height); } catch (e) { check(false, `${width}x${height} Lazio archive threw: ${String(e.stack || e).slice(0, 400)}`); }
+      continue;
+    }
     try { await opponents(width, height); } catch (e) { check(false, `${width}x${height} opponents walk threw: ${String(e.stack || e).slice(0, 400)}`); }
     try { await trophies(width, height); } catch (e) { check(false, `${width}x${height} trophies walk threw: ${String(e.stack || e).slice(0, 400)}`); }
   }
-  if (CONTROL) check(controlRequests === 2, `control changed the served Season Centre for both viewports (${controlRequests} requests)`);
+  if (CONTROL) check(controlRequests === (unlinked ? 4 : 2), `control changed the served asset for both viewports (${controlRequests} requests)`);
 } catch (e) {
   check(false, String(e.stack || e).slice(0, 400));
 } finally {
   await browser?.close();
   server?.kill();
 }
-console.log(`playSoccerCareerOpponents: ${checks} checks, ${failed} failed${CONTROL ? ' (CONTROL unnamed)' : ''}`);
+console.log(`playSoccerCareerOpponents: ${checks} checks, ${failed} failed${CONTROL ? ` (CONTROL ${CONTROL})` : ''}`);
+if (unlinked && (expectedUnlinkedFailures < 3 || unlinkedFailures !== expectedUnlinkedFailures
+  || failed !== expectedUnlinkedFailures || controlRequests !== 4)) process.exit(2);
 process.exit(failed ? 1 : 0);

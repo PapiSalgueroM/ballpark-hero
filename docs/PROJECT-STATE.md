@@ -1,3 +1,7 @@
+### December 12, 2026. Cremonese historical fixtures
+
+Six sourced historical Serie A seasons now link to the playable Cremonese. Both browser sizes reopened the correct Lazio fixtures and original derby result. The existing version migration kept the original bytes in recovery, and subsequent reads held the accepted save byte for byte. The served predecessor changed only the expected Cremonese checks. [Membership evidence](audits/SOCCER-CAREER-CREMONESE-MEMBERSHIP-2026-12-12.md)
+
 ### December 12, 2026. Saved play-off minutes and NBA roster authority
 
 Soccer Career shows Championship play-off starts and minutes separately from the league total. Both browser widths reopened two starts and 205 minutes in their sampled career and kept 30 league starts and 3,075 league minutes. The linked NBA save store now requires an accepted roster receipt before changing same-season membership or the market. The actual trade and minimum signing flows passed on the built app. [Play-off stats](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md#championship-play-off-participation) · [NBA roster checks](audits/NBA-SHARED-ROSTER-AUTHORITY-2026-12-12.md)

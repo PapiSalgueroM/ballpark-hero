@@ -4,6 +4,8 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- Soccer Career links Cremonese to six sourced historical Serie A seasons, preserving the saved results when reopening an earlier campaign. [Historical membership](audits/SOCCER-CAREER-CREMONESE-MEMBERSHIP-2026-12-12.md)
+
 - Soccer Career shows separate Championship play-off starts and minutes. NBA Shared Season preserves current rosters and the market when there is no accepted transaction. [Play-off stats](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md#championship-play-off-participation) · [Roster authority](audits/NBA-SHARED-ROSTER-AUTHORITY-2026-12-12.md)
 
 - Eligible Soccer Careers can choose preparation in later Premier League seasons. Classic NHL and MLB Front Office show their upcoming opponents from the saved schedule. [Later preparation](audits/SOCCER-CAREER-PREMIER-PREPARATION-2026-12-12.md#optional-preparation-in-later-premier-league-seasons) · [Round opponents](audits/FRONT-OFFICE-ROUND-OPPONENTS-2026-12-12.md)
