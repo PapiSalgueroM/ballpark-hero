@@ -1,3 +1,7 @@
+### December 12, 2026. Pending Soccer Career decisions
+
+All nine current, original-control and restored decision gates mounted on the verified current engine. Money, Overall and Popularity passed all 29 current cases and all 29 restored cases. The original controls reproduced all 17 expected failures while keeping the certified archive protections. Money matched the complete earlier observations byte for byte. Overall's only fixed archival difference was the previously corrected Statue Vote preview text. [Decision verification](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#eighth-offline-batch)
+
 ### December 12, 2026. Position ratings and NHL Connect 4 goalies
 
 The full Soccer Career rating comparison keeps opponent ballots and rival ratings in both identity arms. All 120 neutral-position careers and 112 earlier ratings stayed exact. The added striker draw failed only the intended identity check. The built NHL Connect 4 route listed both named goalies at 390 and 1280 pixels, submitted their original clues and left the turn open on a local unverified response. The removed-roster control hit the missing-option assertion. [Position ratings evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#eighth-offline-batch) · [NHL goalie proof](../scripts/qa/playNhlConnect4Goalies.mjs)
