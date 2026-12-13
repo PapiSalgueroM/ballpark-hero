@@ -991,6 +991,11 @@ export function mlbLineOnSlate(full: MlbSeasonLine, work: number): MlbSeasonLine
     }
     fitMlbPitchingDecisions(line, line.games);
   }
+  // Fit the saved starter record after any rounding. Relief lines carry saves.
+  if (line.saves === undefined && line.wins !== undefined && line.lossesP !== undefined && line.wins + line.lossesP > line.games) {
+    line.wins = Math.min(line.wins, line.games);
+    line.lossesP = line.games - line.wins;
+  }
   return line;
 }
 
