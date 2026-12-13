@@ -126,6 +126,8 @@ export interface NhlSeasonLine {
   age: number;
   ovr: number;
   games: number;
+  /** The regular-season injury roll fired before the player's role was applied. */
+  injuryReported?: true;
   /** Round 1226: the games his club's season held, saved only when that is not
    *  the engine's own season. Absent on every line saved before the engine
    *  read the season ledger, and such a line was played on the engine's own. */
@@ -477,15 +479,15 @@ export function setNhlTandem(c: NhlCareerState, enabled: boolean): NhlCareerStat
 
 const NHL_TANDEM_SHARE = 0.8;
 
-function gamesFor(c: NhlCareerState, rng: () => number, tandem: boolean): { games: number; note: string | null; plannedStarts: number } {
+function gamesFor(c: NhlCareerState, rng: () => number, tandem: boolean): { games: number; injured: boolean; plannedStarts: number } {
   const risk = careerRecoveryRisk('nhl', c.purchased, (1 - c.archetype.durability) * 0.5 + (100 - c.health) / 250);
   const normal = nhlFullWorkload(c.pos, rng);
   const full = tandem ? Math.round(normal * NHL_TANDEM_SHARE) : normal;
   if (rng() < (tandem ? risk * NHL_TANDEM_SHARE : risk)) {
     const frac = 0.45 + rng() * 0.35;
-    return { games: Math.max(20, Math.round(full * frac)), note: 'Injuries bit into the season.', plannedStarts: full };
+    return { games: Math.max(20, Math.round(full * frac)), injured: true, plannedStarts: full };
   }
-  return { games: full, note: null, plannedStarts: full };
+  return { games: full, injured: false, plannedStarts: full };
 }
 
 export function simNhlSeason(
@@ -512,9 +514,9 @@ export function simNhlSeason(
   const tandem = nhlTandemActive(c);
   const campRefusedTandem = c.pos === 'G' && c.role === 'backup' && c.goalieTandem?.year === c.year && c.goalieTandem.team === c.team;
   if (c.goalieTandem) delete c.goalieTandem;
-  let { games: fullGames, note, plannedStarts } = gamesFor(c, rng, tandem);
+  let { games: fullGames, injured, plannedStarts } = gamesFor(c, rng, tandem);
   if (tandem) notes.push(`Shared crease: ${cut(plannedStarts)} planned starts.`);
-  if (note) { notes.push(`🚑 ${note}`); c.health -= 7; }
+  if (injured) { notes.push('🚑 Injuries bit into the season.'); c.health -= 7; }
   /* Round 183: the lineup decides the workload. A backup goalie gets the
      twenty-odd starts the role really carries; a skater down the lineup
      plays every night but on fourth-line ice time, so production scales
@@ -565,6 +567,7 @@ export function simNhlSeason(
   if (slate !== US_ENGINE_SEASON.nhl) full.slate = slate;
   Object.assign(full, nhlStatLineFor({ form, pos: c.pos, scoringMult: c.archetype.scoringMult, games: fullGames, iceShare: offensiveIceShare }, rng));
   const line = nhlLineOnSlate(full, work);
+  if (injured) line.injuryReported = true;
   const plan = programme?.plan;
   if (c.pos === 'G' && c.contractYears > 0 && !c.retired && !(c.suspendedSeasons ?? 0)
     && plan?.sport === 'nhl' && plan.year === c.year && plan.team === c.team && isShootoutStance(plan.tactics)

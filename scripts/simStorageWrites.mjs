@@ -380,6 +380,119 @@ function safeSeamBindingHolds() {
   }
   return held;
 }
+const FENCE_MODULE = '@/lib/saveFence';
+const only = entries => entries.length === 1 ? entries[0] : undefined;
+const hasModifier = (node, kind) => node.modifiers?.some(modifier => modifier.kind === kind);
+const synchronous = fn => !fn.asteriskToken && !hasModifier(fn, ts.SyntaxKind.AsyncKeyword);
+function matchingNodes(root, test) {
+  const found = [];
+  const walk = node => { if (test(node)) found.push(node); ts.forEachChild(node, walk); };
+  walk(root);
+  return found;
+}
+function boundName(node) {
+  return (ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node)
+    || ts.isImportSpecifier(node) || ts.isImportClause(node) || ts.isNamespaceImport(node)
+    || ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node)
+    || ts.isClassDeclaration(node) || ts.isClassExpression(node) || ts.isEnumDeclaration(node)
+    || ts.isImportEqualsDeclaration(node) || ts.isModuleDeclaration(node))
+    && node.name && ts.isIdentifier(node.name) ? node.name.text : undefined;
+}
+function containingFunction(node) {
+  for (let parent = node.parent; parent; parent = parent.parent) if (isFunction(parent)) return parent;
+}
+
+/** Verify the object the exported factory returns and the caught invocation in its write method. */
+function fenceWriteContract(sf) {
+  const factory = only(sf.statements.filter(node => ts.isFunctionDeclaration(node) && node.name?.text === 'createSaveFence'));
+  if (!factory?.body || !hasModifier(factory, ts.SyntaxKind.ExportKeyword)
+    || hasModifier(factory, ts.SyntaxKind.DefaultKeyword) || !synchronous(factory)) return;
+  const refs = matchingNodes(sf, node => ts.isIdentifier(node) && node.text === factory.name.text);
+  if (!refs.every(ref => ref === factory.name || ts.isCallExpression(ref.parent) && ref.parent.expression === ref)) return;
+  if (matchingNodes(factory, node => node.kind === ts.SyntaxKind.ThisKeyword || ts.isIdentifier(node) && node.text === 'eval').length) return;
+  const result = only(matchingNodes(factory.body, node => ts.isReturnStatement(node) && containingFunction(node) === factory));
+  if (!result?.expression || !ts.isObjectLiteralExpression(result.expression)) return;
+  const methods = new Set();
+  let write;
+  for (const member of result.expression.properties) {
+    if (!member.name || !ts.isIdentifier(member.name) || methods.has(member.name.text)) return;
+    const name = member.name.text;
+    if (ts.isMethodDeclaration(member)) {
+      if (name === 'write') write = member;
+    } else if (ts.isShorthandPropertyAssignment(member)) {
+      const local = only(matchingNodes(factory.body, node => boundName(node) === name));
+      if (!local || !ts.isVariableDeclaration(local) || !ts.isVariableDeclarationList(local.parent)
+        || !(local.parent.flags & ts.NodeFlags.Const) || !local.initializer || !ts.isArrowFunction(local.initializer)
+        || local.parent.parent.parent !== factory.body) return;
+    } else return;
+    methods.add(name);
+  }
+  const parameter = write?.parameters[1]?.name;
+  if (!parameter || !ts.isIdentifier(parameter) || !write.body || !synchronous(write)) return;
+  if (matchingNodes(write, node => ts.isIdentifier(node) && node.text === 'arguments').length) return;
+  const reference = only(matchingNodes(write, node => ts.isIdentifier(node) && node.text === parameter.text && node !== parameter));
+  if (!reference || !ts.isCallExpression(reference.parent) || reference.parent.expression !== reference
+    || containingFunction(reference) !== write || !guarded(reference)) return;
+  const guard = only(write.body.statements.filter(node => ts.isTryStatement(node)
+    && node.tryBlock.pos <= reference.pos && reference.end <= node.tryBlock.end));
+  const compact = node => node.getText(sf).replace(/\s+/g, '');
+  if (!guard?.catchClause || guard.finallyBlock || guard.tryBlock.statements.length !== 1
+    || guard.catchClause.block.statements.length !== 1
+    || compact(guard.tryBlock.statements[0]) !== 'ok=' + parameter.text + '()===true;'
+    || compact(guard.catchClause.block.statements[0]) !== 'ok=false;') return;
+  return { guard, methods };
+}
+
+/** Only count an inline synchronous callback on a local const that never escapes. */
+function fenceImportForWrite(node, contract) {
+  if (!contract) return;
+  const callback = containingFunction(node);
+  if (!callback || !ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback) || !synchronous(callback)) return;
+  const call = callback.parent;
+  if (!ts.isCallExpression(call) || call.arguments[1] !== callback || call.questionDotToken) return;
+  const method = call.expression;
+  if (!ts.isPropertyAccessExpression(method) || method.name.text !== 'write' || method.questionDotToken
+    || !ts.isIdentifier(method.expression)) return;
+  const sf = node.getSourceFile();
+  const owner = method.expression.text;
+  const receiver = only(matchingNodes(sf, entry => boundName(entry) === owner));
+  if (!receiver || !ts.isVariableDeclaration(receiver) || !ts.isVariableDeclarationList(receiver.parent)
+    || !(receiver.parent.flags & ts.NodeFlags.Const)) return;
+  const statement = receiver.parent.parent;
+  if (!ts.isVariableStatement(statement) || hasModifier(statement, ts.SyntaxKind.ExportKeyword) || statement.end > call.getStart(sf)) return;
+  const scope = statement.parent;
+  if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) return;
+  let ancestor = call.parent;
+  while (ancestor && ancestor !== scope) ancestor = ancestor.parent;
+  if (!ancestor || calls(scope, entry => ts.isIdentifier(entry.expression) && entry.expression.text === 'eval').length) return;
+  const initializer = receiver.initializer;
+  if (!initializer || !ts.isCallExpression(initializer) || initializer.questionDotToken || !ts.isIdentifier(initializer.expression)) return;
+  const factory = only(matchingNodes(sf, entry => boundName(entry) === initializer.expression.text));
+  if (!factory || !ts.isImportSpecifier(factory) || factory.isTypeOnly || (factory.propertyName ?? factory.name).text !== 'createSaveFence') return;
+  const clause = factory.parent.parent;
+  if (!ts.isImportClause(clause) || clause.isTypeOnly || !ts.isImportDeclaration(clause.parent)) return;
+  const specifier = clause.parent.moduleSpecifier;
+  if (!ts.isStringLiteral(specifier) || specifier.text !== FENCE_MODULE) return;
+  const refs = matchingNodes(sf, entry => ts.isIdentifier(entry) && entry.text === owner);
+  if (!refs.every(ref => {
+    if (ref === receiver.name) return true;
+    const access = ref.parent;
+    return ts.isPropertyAccessExpression(access) && access.expression === ref && contract.methods.has(access.name.text)
+      && ts.isCallExpression(access.parent) && access.parent.expression === access;
+  })) return;
+  return specifier;
+}
+
+/** Give the scanner a different in-memory source tree for each control. */
+function copyWithReplacement(node, replacement) {
+  const sf = node.getSourceFile();
+  const start = node.getStart(sf);
+  const original = sf.text.slice(start, node.end);
+  if (original === replacement) throw new Error('storage write control must change source');
+  return ts.createSourceFile(sf.fileName, sf.text.slice(0, start) + replacement + sf.text.slice(node.end),
+    ts.ScriptTarget.Latest, true, sf.scriptKind);
+}
+
 /** Every file under src that ships: no test, no spec, no outcomes file and
  *  nothing under a test folder. A path is put on forward slashes before the
  *  filter reads it, so this PC and the Linux runner scan the same files
@@ -422,7 +535,7 @@ const ALLOWED = [
 
 let consentControlFired = false;
 let sessionControlFired = false;
-console.log('1. every storage write is caught, uses the unshadowed safe seam, or is allowed with a reason that still holds');
+console.log('1. every storage write is caught, uses a verified storage seam or fence, or is allowed with a reason that still holds');
 {
   const files = sourceFiles();
   const seamBindings = safeSeamBindingHolds();
@@ -434,6 +547,8 @@ console.log('1. every storage write is caught, uses the unshadowed safe seam, or
   let allowed = 0;
   let withWrites = 0;
   const offenders = [];
+  const localFences = [];
+  const fence = fenceWriteContract(parse(path.join(SRC, 'lib', 'saveFence.ts')));
   for (const full of files) {
     if (!read(full).includes('.setItem(')) continue;
     const sf = parse(full);
@@ -445,6 +560,11 @@ console.log('1. every storage write is caught, uses the unshadowed safe seam, or
       total += 1;
       if (guarded(w)) { inTry += 1; continue; }
       if (ts.isIdentifier(w.expression.expression) && safeImports.has(w.expression.expression.text)) { viaSeam += 1; continue; }
+      const fenceModule = fenceImportForWrite(w, fence);
+      if (fenceModule) {
+        localFences.push({ w, fenceModule, site: rel(full) + ':' + lineOf(sf, w) });
+        continue;
+      }
       const entry = ALLOWED.find(a => a.file === rel(full) && a.owner === ownerName(w));
       if (!entry) {
         offenders.push(`${rel(full)}:${lineOf(sf, w)}  ${w.getText(sf).slice(0, 80)}`);
@@ -457,12 +577,31 @@ console.log('1. every storage write is caught, uses the unshadowed safe seam, or
       else allowed += 1;
     }
   }
+  if (localFences.length) {
+    // Removing the catch from the actual factory must expose each accepted write.
+    const unguarded = fenceWriteContract(copyWithReplacement(fence.guard, fence.guard.tryBlock.getText()));
+    let rejectedBindings = 0;
+    for (const { w, fenceModule, site } of localFences) {
+      if (unguarded) fail('local fence catch-removal control did not expose ' + site);
+      // Keep the callback and its receiver spelling, but import the factory from a different module.
+      const wrongModule = "'./untrustedFence'";
+      const copy = copyWithReplacement(fenceModule, wrongModule);
+      const start = w.getStart();
+      const offset = fenceModule.end < start ? start + wrongModule.length - fenceModule.getWidth() : start;
+      const copiedWrite = only(calls(copy, call => call.getStart() === offset && call.getText() === w.getText()));
+      if (!copiedWrite || guarded(copiedWrite) || fenceImportForWrite(copiedWrite, fence)) {
+        fail('local fence wrong-binding control did not expose ' + site);
+      } else rejectedBindings += 1;
+    }
+    console.log('           ' + localFences.length + ' writes through verified local fences: ' + localFences.map(item => item.site).join(', '));
+    if (!unguarded && rejectedBindings === localFences.length) ok('local fence controls rejected catch removal and wrong binding at all ' + localFences.length + ' sites');
+  }
   if (total < 100) fail(`only ${total} .setItem calls found in src: the scan is not reading the tree it thinks it is`);
   if (offenders.length) {
     fail(`${offenders.length} storage write(s) that can throw into a render, an effect or a handler:`);
     for (const o of offenders) console.log('           ' + o);
     console.log('           use safeSetItem from @/lib/safeStorage, or guard the write where it is made');
-  } else ok(`${total} .setItem calls in ${withWrites} files: ${inTry} inside a try of their own function, ${viaSeam} through the unshadowed safe seam, ${allowed} allowed, 0 that can throw`);
+  } else ok(`${total} .setItem calls in ${withWrites} files: ${inTry} inside a try of their own function, ${viaSeam} through the unshadowed safe seam, ${localFences.length} through a verified fence, ${allowed} allowed, 0 that can throw`);
 }
 
 console.log('2. the storage seam is the first thing src/main.tsx imports');

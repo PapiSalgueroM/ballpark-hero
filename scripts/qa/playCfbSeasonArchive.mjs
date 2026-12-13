@@ -9,6 +9,7 @@ import { chromium } from '../lib/playwrightLoader.mjs';
 const key = 'cfb-dynasty-save-v1';
 const path = '/cfb-dynasty';
 const testDateAdvance = process.argv.includes('--date-advance');
+const testFinalProgression = process.argv.includes('--final-progression');
 const site = new URL(process.env.BASE || 'http://127.0.0.1:' + (process.env.CFB_ARCHIVE_PORT || 45454));
 assert(['http:', 'https:'].includes(site.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname), 'Use loopback.');
 const bundle = await build({ stdin: { loader: 'ts', resolveDir: process.cwd(), contents:
@@ -116,7 +117,7 @@ try {
   assert.ok(served === html, 'The served index must match the local build.');
   console.log('entry ' + entry);
   browser = await chromium.launch();
-  for (const width of [390, 1280]) {
+  for (const width of testFinalProgression ? [320, 390, 768, 1366] : [390, 1280]) {
     const timezoneId = width === 390 ? 'America/Los_Angeles' : 'Pacific/Auckland';
     const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block',
       timezoneId,
@@ -215,6 +216,22 @@ try {
       await button(page, 'Schedule').click();
       assert.equal(await past(page).count(), 0, 'The swapped score conflicts with the saved title winner.');
       assert.ok(await raw(page) === damaged);
+      if (testFinalProgression) {
+        const wrongFinalist = JSON.parse(next);
+        const bracket = wrongFinalist.st.completedSeasons[0].bracket;
+        const title = bracket.at(-1);
+        const side = title.winner === title.home ? 'away' : 'home';
+        const semifinal = bracket.slice(-3, -1).find(game => game.winner === title[side]);
+        title[side] = semifinal.winner === semifinal.home ? semifinal.away : semifinal.home;
+        const impossible = JSON.stringify(wrongFinalist);
+        assert.notEqual(impossible, next);
+        await put(page, impossible);
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await button(page, 'Schedule').click();
+        assert.equal(await past(page).count(), 0, 'An eliminated school cannot advance to the saved final.');
+        assert.equal(await raw(page), impossible);
+        console.log(width + 'px: a previously eliminated finalist with a valid score and champion is withheld.');
+      }
       assert.deepEqual(errors, []);
       if (testDateAdvance) console.log(width + 'px (' + timezoneId + '): six weekly results match the chosen date, including exact quota retry and reload.');
       console.log(width + 'px: accepted 12 weeks and 15 postseason scores, exact older read and retry, 2027 reload and score conflict control.');

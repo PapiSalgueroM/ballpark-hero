@@ -4,6 +4,8 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 13, 2026 linked careers
 
+- College Football checks that the saved playoff rounds advance their winners. Classic NBA and NHL save the injury reported during a season for Career Log. [Playoff advancement](audits/CFB-DYNASTY-DATED-SCHEDULE-2026-12-13.md#playoff-advancement) · [NBA and NHL injury history](audits/NBA-NHL-CAREER-INJURY-HISTORY-2026-12-13.md)
+
 - College Football Dynasty can play through a booked week. MLB My Career shows the accepted injury in the selected year. [Date advance](audits/CFB-DYNASTY-DATED-SCHEDULE-2026-12-13.md#play-through-a-booked-date) · [MLB injury history](audits/MLB-CAREER-INJURY-HISTORY-2026-12-13.md)
 
 - NFL My Career keeps the games missed with injury in Career Log. Both college recruiting boards distinguish prospects with the same name in their controls and contact plans. [NFL injury history](audits/NFL-CAREER-INJURY-HISTORY-2026-12-13.md) · [Recruiting names](audits/COLLEGE-RECRUITING-RETRY-2026-12-13.md#recruits-with-the-same-name)

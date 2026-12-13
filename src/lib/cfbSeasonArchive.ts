@@ -19,6 +19,27 @@ type PostseasonScores = Pick<CfbSeasonReceipt, 'ccgs' | 'bracket' | 'champion'>;
 
 const points = (score: number) => Number.isSafeInteger(score) && score >= 0;
 
+function validPlayoffProgression(bracket: CfbPlayoffGame[]) {
+  const expanded = bracket.length === 23;
+  const rounds: [string, number][] = [['CFP First Round', expanded ? 8 : 4]];
+  if (expanded) rounds.push(['CFP Second Round', 8]);
+  rounds.push(['CFP Quarterfinal', 4], ['CFP Semifinal', 2], ['National Championship', 1]);
+
+  const eliminated = new Set<string>();
+  let advancing: string[] = [];
+  let offset = 0;
+  for (const [name, count] of rounds) {
+    const games = bracket.slice(offset, offset + count);
+    const playing = new Set(games.flatMap(game => [game.home, game.away]));
+    if (games.some(game => game.name !== name) || playing.size !== count * 2
+      || advancing.some(team => !playing.has(team)) || [...playing].some(team => eliminated.has(team))) return false;
+    for (const game of games) eliminated.add(game.winner === game.home ? game.away : game.home);
+    advancing = games.map(game => game.winner);
+    offset += count;
+  }
+  return true;
+}
+
 function validPostseason(scores: PostseasonScores, legacy: boolean) {
   if (!Array.isArray(scores.ccgs) || ![4, 5].includes(scores.ccgs.length)
     || !Array.isArray(scores.bracket) || ![11, 23].includes(scores.bracket.length)) return false;
@@ -29,7 +50,8 @@ function validPostseason(scores: PostseasonScores, legacy: boolean) {
       && (game.winner === game.home || game.winner === game.away)
       && points(game.hs) && points(game.as)
       && (legacy || (game.winner === game.home ? game.hs > game.as : game.as > game.hs))
-      && (game.venue === undefined || game.venue === 'campus' || game.venue === 'neutral'));
+      && (game.venue === undefined || game.venue === 'campus' || game.venue === 'neutral'))
+    && validPlayoffProgression(scores.bracket);
 }
 
 function validRegular(rows: CfbSlateGame[], school: string) {

@@ -33,7 +33,11 @@ NFL My Career attaches an optional versioned replay receipt to a committed seaso
 
 New classic NFL, NBA, MLB and NHL athlete saves receive a world ID on admission. The completed career, season history and coaching transition retain the same identity. Earlier saves keep their existing shape. [Classic career identity](audits/US-CAREER-WORLD-IDENTITY-2026-12-12.md)
 
+Accepted NFL and NBA My Career injury seasons save the number of injury absences on the season line. MLB and NHL save the occurrence of the season injury. Career Log reads these optional facts for the selected year. The NBA rest plan and the NHL tandem workload keep their existing separate fields. [NFL injury history](audits/NFL-CAREER-INJURY-HISTORY-2026-12-13.md) · [MLB injury history](audits/MLB-CAREER-INJURY-HISTORY-2026-12-13.md) · [NBA and NHL injury history](audits/NBA-NHL-CAREER-INJURY-HISTORY-2026-12-13.md)
+
 New College Football Dynasty and College Basketball Dynasty saves store an optional world ID with the first accepted appointment. The prepared bytes keep the same ID across a refused write and retry. Earlier saved schools retain their existing shape. [College dynasty identity](audits/COLLEGE-DYNASTY-WORLD-IDENTITY-2026-12-12.md)
+
+College Football editions with a modeled calendar carry its version and opening date. The selected week runs each admitted round in order inside one existing save action. The next round and all completed scores commit together. A held draft retries the same serialized result. The completed archive carries the edition's dates into later seasons. [College Football date advance](audits/CFB-DYNASTY-DATED-SCHEDULE-2026-12-13.md#play-through-a-booked-date)
 
 A new 2025 Club World Cup fixture can hold an optional schedule receipt with its numbered slot, local date and venue. NBA Shared Season can attach a versioned training event to its current ledger and carry it into a completed season. Both are accepted with the action that produced them. Earlier records remain readable without the added fields. [Cup schedule](audits/SOCCER-2025-CLUB-WORLD-CUP-SCHEDULE-2026-12-12.md) and [Training ledger](audits/NBA-SHARED-TRAINING-HISTORY-2026-12-12.md)
 
