@@ -62,3 +62,5 @@ Passing evidence now covers 88 of the first 94 discovered checks. Six are open. 
 
 - Career Money After Retirement passed all six sections. Forty careers produced 86 retirement paths, including six owners. Every bank statement advanced and every market moved through 2,150 retirement seasons. [Retirement money check](../../scripts/simCareerMoneyAfterRetirement.mjs)
 - Career No Dead End passed all four sections after its test followed the current Next button through its forwarded season action. Youth and senior careers advanced through the actual handler. All 19 engine phases have a drawable view. The three original controls reproduced the stranded news transition, unsuccessful recovery and dead pundit button at their intended assertions. [No dead end check](../../scripts/simCareerNoDeadEnd.mjs)
+
+- Career Life passed all ten sections. The 260 seeded careers completed 3,810 season boundaries and all 1,560 independently rechecked badge verdicts agreed with saved seasons. Forty paired branding runs preserved the saved pot. [Career Life check](../../scripts/simCareerLife.mjs)

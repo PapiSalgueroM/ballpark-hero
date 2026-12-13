@@ -145,7 +145,7 @@
       "ST.ETIENNE",
       "Saint Etienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 13
     },
@@ -190,7 +190,7 @@
       "SOCHAUX",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 18
     },
@@ -322,7 +322,7 @@
       "ST.ETIENNE",
       "Saint Etienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 10
     },
@@ -385,7 +385,7 @@
       "SOCHAUX",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 17
     },
@@ -499,7 +499,7 @@
       "ST.ETIENNE",
       "Saint Etienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 7
     },
@@ -580,7 +580,7 @@
       "SOCHAUX",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 16
     },
@@ -739,7 +739,7 @@
       "ST.ETIENNE",
       "AS Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 11
     },
@@ -766,7 +766,7 @@
       "SOCHAUX",
       "FC Sochaux-Montbéliard"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 14
     },
@@ -1006,7 +1006,7 @@
       "ST.ETIENNE",
       "AS Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 18
     },
@@ -1024,7 +1024,7 @@
       "SOCHAUX",
       "FC Sochaux-Montbéliard"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 20
     }
@@ -1138,7 +1138,7 @@
       "GUINGAMP",
       "En Avant Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 10
     },
@@ -1219,7 +1219,7 @@
       "ST.ETIENNE",
       "AS Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 19
     },
@@ -1360,7 +1360,7 @@
       "GUINGAMP",
       "En Avant Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 12
     },
@@ -1600,7 +1600,7 @@
       "En Avant Guingamp",
       "En Avant Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 16
     },
@@ -1798,7 +1798,7 @@
       "FC Sochaux-Montbéliard",
       "FC Sochaux-Montbéliard"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 17
     },
@@ -1885,7 +1885,7 @@
       "AS Saint-Etienne",
       "AS Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 6
     },
@@ -2107,7 +2107,7 @@
       "En Avant Guingamp",
       "En Avant Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 10
     },
@@ -2173,7 +2173,7 @@
       "AS Saint-Etienne",
       "AS Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "posPrinted": [
       17,
@@ -2284,7 +2284,7 @@
       "FC Sochaux-Montbéliard",
       "FC Sochaux-Montbéliard"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 8
     },
@@ -2356,7 +2356,7 @@
       "En Avant Guingamp",
       "En Avant Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 16
     },
@@ -2448,7 +2448,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 5
     },
@@ -2468,7 +2468,7 @@
       "En Avant Guingamp",
       "Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 7
     },
@@ -2679,7 +2679,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 5
     },
@@ -2809,7 +2809,7 @@
       "En Avant Guingamp",
       "Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 18
     },
@@ -2920,7 +2920,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 6
     },
@@ -2960,7 +2960,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 10
     },
@@ -3221,7 +3221,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 13
     },
@@ -3241,7 +3241,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 15
     },
@@ -3392,7 +3392,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 7
     },
@@ -3432,7 +3432,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 11
     },
@@ -3603,7 +3603,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 5
     },
@@ -3693,7 +3693,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 14
     },
@@ -3924,7 +3924,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 14
     },
@@ -3954,7 +3954,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 17
     },
@@ -4175,7 +4175,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 16
     },
@@ -4185,7 +4185,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 17
     },
@@ -4296,7 +4296,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 5
     },
@@ -4346,7 +4346,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 10
     },
@@ -4547,7 +4547,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 7
     },
@@ -4617,7 +4617,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 14
     },
@@ -4758,7 +4758,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 5
     },
@@ -4858,7 +4858,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 15
     },
@@ -4979,7 +4979,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 4
     },
@@ -5099,7 +5099,7 @@
       "En Avant Guingamp",
       "Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 16
     },
@@ -5119,7 +5119,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 18
     },
@@ -5220,7 +5220,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 5
     },
@@ -5270,7 +5270,7 @@
       "En Avant Guingamp",
       "Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 10
     },
@@ -5461,7 +5461,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 6
     },
@@ -5561,7 +5561,7 @@
       "En Avant Guingamp",
       "Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 16
     },
@@ -5712,7 +5712,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 8
     },
@@ -5732,7 +5732,7 @@
       "En Avant Guingamp",
       "Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 10
     },
@@ -5933,7 +5933,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 7
     },
@@ -5983,7 +5983,7 @@
       "En Avant Guingamp",
       "Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 12
     },
@@ -6134,7 +6134,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 4
     },
@@ -6294,7 +6294,7 @@
       "En Avant Guingamp",
       "Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 20
     }
@@ -6495,7 +6495,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 17
     },
@@ -6672,7 +6672,7 @@
       "St Etienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 11
     },
@@ -6973,7 +6973,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 18
     },
@@ -7636,7 +7636,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 17
     },

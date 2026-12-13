@@ -4,6 +4,10 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- Earlier Soccer Career archives recognize the sourced top-flight histories for Saint-Etienne, Guingamp, Palermo and Sochaux, including their recorded older club names. [French membership](audits/SOCCER-CAREER-SAINT-ETIENNE-GUINGAMP-MEMBERSHIP-2026-12-12.md) · [Palermo and Sochaux](audits/SOCCER-CAREER-PALERMO-SOCHAUX-MEMBERSHIP-2026-12-12.md)
+
+- Stadium Tycoon assigns distinct world IDs to new careers before the first save. The existing recovery and selling the ground retain the matching ID. [Stadium identity](audits/STADIUM-WORLD-IDENTITY-2026-12-12.md)
+
 - Linked NBA shows the total minutes from saved regular-season appearances in both roles. Earlier incomplete minutes display as unrecorded. [Minutes evidence](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md#linked-nba-regular-season-minutes)
 
 - Soccer Career restores the historical club names for 28 Sampdoria and 24 Metz editions and retains existing fixture labels and results. [Membership evidence](audits/SOCCER-CAREER-SAMPDORIA-METZ-MEMBERSHIP-2026-12-12.md)

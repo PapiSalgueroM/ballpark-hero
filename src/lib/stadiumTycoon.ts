@@ -20,6 +20,7 @@
 
 import { roundRobinCalendar, tableOrder, mulberry32, hash32 } from '@/lib/leagueCore';
 import { goalLambda, LAW } from '@/lib/season/law';
+import { isSimulationWorldId } from '@/lib/simulationWorldId';
 import type { GraduateAttackOption } from '@/lib/wonderkidFactory';
 
 export interface TycoonTrack {
@@ -483,6 +484,8 @@ export function startingMoneyOf(s: TycoonState): number {
 
 export interface TycoonState {
   v: number;
+  /** Older careers may have no identity. A new ground belongs to the same career. */
+  worldId?: string;
   matchPlan?: MatchPlan & { match: number };
   scouting?: MatchScouting & { match: number };
   graduateAttack?: GraduateAttackBooking;
@@ -1921,6 +1924,7 @@ export function prestige(s: TycoonState, now: number): TycoonState {
   const fresh = newTycoon(now);
   return {
     ...fresh,
+    ...(s.worldId ? { worldId: s.worldId } : {}),
     rep: s.rep + 1,
     totalGoals: s.totalGoals,
     totalWins: s.totalWins,
@@ -2110,6 +2114,7 @@ export function deserializeTycoon(raw: string | null, now: number): TycoonState 
       ...p,
       levels: { ...base.levels, ...(p.levels ?? {}) },
     };
+    if (!isSimulationWorldId(p.worldId)) delete s.worldId;
     if (p.ticketPolicy !== 'community' && p.ticketPolicy !== 'premium') delete s.ticketPolicy;
     // Never trust stored numbers to be finite.
     for (const k of ['money', 'lifetime', 'fanbase'] as const) {

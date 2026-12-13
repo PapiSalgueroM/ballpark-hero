@@ -133,6 +133,8 @@ const clubKey = (name: string) => (SC_CLUB_CANON[name] ?? name).normalize('NFD')
 const HISTORICAL_LINKED_NAME_GROUPS = [
   new Set(['Cremonese', 'Benevento', 'Empoli', 'Montpellier']),
   new Set(['Sampdoria', 'Metz']),
+  new Set(['Saint-Etienne', 'Guingamp']),
+  new Set(['Palermo', 'Sochaux']),
 ];
 
 function worldFor(career: CareerState, year: number): WorldSeason | null {

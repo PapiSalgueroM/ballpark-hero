@@ -10,6 +10,7 @@ import { recordCompletion } from '@/lib/completions';
 import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
 import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
 import { holdPendingSave } from '@/lib/safeStorage';
+import { newSimulationWorldId } from '@/lib/simulationWorldId';
 import { useOwnedTimeouts } from '@/hooks/useOwnedTimeouts';
 import { recordFullTimes } from '@/lib/tycoonRewards';
 import type { FullTime } from '@/lib/tycoonRewards';
@@ -136,7 +137,7 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
     // This structural transition kept v1. Read the original shape before the
     // loader's seeded league is written back the first time.
     if (loaded && raw !== null && JSON.parse(raw).league === undefined) preLeagueBytes.current = raw;
-    return loaded ?? newTycoon(now);
+    return loaded ?? { ...newTycoon(now), worldId: newSimulationWorldId() };
   });
   const [saveMoved, setSaveMoved] = useState(false);
   const saveMovedRef = useRef(false);

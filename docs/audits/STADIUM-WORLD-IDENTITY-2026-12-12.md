@@ -1,0 +1,7 @@
+# Stadium Tycoon save identity
+
+Two fresh careers with the same Northquay Swifts profile and the same clock could produce identical save bytes. The normal recovery drawer groups identical bytes, so one of those independent careers could disappear from its recovery list. A fresh Stadium Tycoon admission now allocates the existing world ID format within the supported single active slot. The deterministic club and fixture construction keep their prior behavior. [Lifecycle](../../src/hooks/useStadiumTycoon.ts) · [Save shape and prestige](../../src/lib/stadiumTycoon.ts)
+
+All nine focused tests passed, including the earlier lock and recovery cases. Two fresh named admissions kept the same club and fixture seed and distinct IDs. A real Ticket Office purchase, keeping aside a second career, restoring the exact first save and selling the ground kept the corresponding IDs. An earlier save without an ID kept that shape through a real purchase. An invalid optional ID is discarded by the normal reader. [Mounted checks](../../src/test/stadiumTycoonIdentity.test.tsx) · [Native check](../../scripts/qa/playStadiumTycoonIdentity.mjs)
+
+The `index-CNjGM2VO.js` browser proof passed at 390 and 1280 pixels. The two named clubs had independent IDs and exact recoverable saves. A real Ticket Office purchase and the sell confirmation kept the intended career. Earlier ID-less saves reopened and stayed ID-less through a purchase. In each controlled run, forcing the same minted ID produced two genuinely byte-identical named saves and triggered the independence assertion.

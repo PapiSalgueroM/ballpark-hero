@@ -130,6 +130,21 @@ describe("leagueInYear", () => {
     { club: "Metz", poolId: "cm-metz", league: "Ligue 1", current: "Ligue 2", aliases: ["Metz", "FC Metz"],
       years: [1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2003, 2004, 2005, 2007, 2014, 2016, 2017, 2019, 2020, 2021, 2023, 2025],
       gaps: [2002, 2006, 2008, 2009, 2010, 2011, 2012, 2013, 2015, 2018, 2022, 2024], excluded: ["CA Messin", "AS Messine", "FC Metz B", "FC Metz II", "FC Metz Féminines"] },
+    { club: "Saint-Etienne", poolId: "cm-saint-etienne", league: "Ligue 1", current: "Ligue 2", aliases: ["Saint-Etienne", "AS Saint-Étienne", "St Etienne", "ST.ETIENNE"],
+      years: [1990, 1991, 1992, 1993, 1994, 1995, 1999, 2000, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2024],
+      gaps: [1996, 1997, 1998, 2001, 2002, 2003, 2022, 2023, 2025], excluded: ["AS Stéphanoise", "Stade Forézien", "AS Saint-Étienne B"] },
+    { club: "Guingamp", poolId: "cm-guingamp", league: "Ligue 1", current: "Ligue 2", aliases: ["Guingamp", "En Avant Guingamp"],
+      years: [1995, 1996, 1997, 2000, 2001, 2002, 2003, 2013, 2014, 2015, 2016, 2017, 2018],
+      gaps: [1990, 1991, 1992, 1993, 1994, 1998, 1999, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+      excluded: ["En Avant Guingamp B", "En Avant Guingamp Féminines"] },
+    { club: "Palermo", poolId: "cm-palermo", league: "Serie A", current: "Serie B", aliases: ["Palermo", "US Palermo", "US Città di Palermo"],
+      years: [2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2014, 2015, 2016],
+      gaps: [1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2003, 2013, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+      excluded: ["Palermo B", "Palermo Primavera", "Vigor Palermo", "Juventina Palermo"] },
+    { club: "Sochaux", poolId: "cm-sochaux", league: "Ligue 1", current: "Ligue 2", aliases: ["Sochaux", "FC Sochaux", "FC Sochaux-Montbéliard"],
+      years: [1990, 1991, 1992, 1993, 1994, 1998, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013],
+      gaps: [1995, 1996, 1997, 1999, 2000, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+      excluded: ["AS Montbéliard", "Sochaux II", "FC Sochaux-Montbéliard B", "FC Sochaux Féminines"] },
   ])("links $club only in its verified historical top-flight editions", ({ club, poolId, league, current, aliases, years, gaps, excluded }) => {
     for (const year of years) {
       const edition = ledgerLeague(league, year)!;

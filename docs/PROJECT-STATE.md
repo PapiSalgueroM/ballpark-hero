@@ -1,3 +1,7 @@
+### December 12, 2026. Historical soccer replays and Stadium save identity
+
+Both widths passed 122 historical replay checks across Saint-Etienne, Guingamp, Palermo and Sochaux. The four served controls caught both expected missing-table cases and kept exact archived bytes. Stadium Tycoon now distinguishes two careers with the same name and starting time. Phone and desktop kept both through real recovery and retained the active career's ID after selling the ground. [Saint-Etienne and Guingamp](audits/SOCCER-CAREER-SAINT-ETIENNE-GUINGAMP-MEMBERSHIP-2026-12-12.md) · [Palermo and Sochaux](audits/SOCCER-CAREER-PALERMO-SOCHAUX-MEMBERSHIP-2026-12-12.md) · [Stadium Tycoon](audits/STADIUM-WORLD-IDENTITY-2026-12-12.md)
+
 ### December 12, 2026. Soccer Career progression and retirement checks
 
 The actual youth and senior Next handlers advanced their saved careers. All 19 playable engine phases have a view. The historical news, stranded-save and pundit controls each caught its intended dead end. Retirement banking passed 2,150 seasons over 86 saved paths. The League Seasons academy assertion now follows the real setup card and passed its separate raw-label controls. The complete League Seasons gate remains partial. [Offline evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#seventh-offline-batch)
