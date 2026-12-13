@@ -1,3 +1,7 @@
+### December 12, 2026. Front Office results and same-day saves
+
+NHL and MLB Front Office now retain who won each booked game for the player's club. NHL also retains overtime. Both browser widths reopened the exact accepted histories and retained the aggregate when optional detail had a contradictory winner. The active clue fix preserved the committed Daily through stale actions. Native F1 Driver held its 800-point result at both sizes. Guess The Nation held its 1,100-point result and one intercepted ranking entry. The exact build passed types, Vite and all 15 site-output gates. [Front Office outcomes](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md) · [Same-day records](audits/DAILY-CLUE-SAME-DATE-2026-12-12.md)
+
 ### December 12, 2026. Daily dates, recorded match rules and the full form check
 
 The native builds preserved earlier and newer dated daily results across the direct clue routes and Career Ladder. Soccer Career and linked NBA now save the version of the competition rules on new match events and keep earlier events byte for byte. The Championship run reconciled all 46 played rounds and seven play-off results. The two NBA widths each retained 1,319 results across rollover. The full natural Soccer Career Form comparison passed both 9,600-career samples. [Daily dates](audits/DAILY-PUZZLE-DATE-IDENTITY-2026-12-12.md) · [Rules versions](audits/SIMULATION-MATCH-RULESET-VERSION-2026-12-12.md) · [Offline evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#sixth-offline-batch)

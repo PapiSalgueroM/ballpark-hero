@@ -58,20 +58,20 @@ export function GuessTheNationBoard() {
   const handleGuess = (name: string) => {
     if (!gameState || gameState.gameStatus !== 'playing') return;
     pending.current = { kind: 'guess', state: gameState };
-    makeGuess(name);
+    if (!makeGuess(name)) pending.current = null;
   };
 
   const handleHint = () => {
     if (!gameState || gameState.gameStatus !== 'playing' || gameState.revealedClues >= MAX_CLUES) return;
     pending.current = { kind: 'hint', state: gameState };
-    revealHint();
-    setHintsUsed(h => h + 1);
+    if (revealHint()) setHintsUsed(h => h + 1);
+    else pending.current = null;
   };
 
   const handleGiveUp = () => {
     if (!gameState || gameState.gameStatus !== 'playing') return;
     pending.current = { kind: 'giveup', state: gameState };
-    giveUp();
+    if (!giveUp()) pending.current = null;
     setShowGiveUpConfirm(false);
   };
 

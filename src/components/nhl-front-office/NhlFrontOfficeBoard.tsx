@@ -19,7 +19,7 @@ import {
   nhlGoalieTrial, nhlGoalieTrialChoices, setNhlGoalieTrial,
   type NhlContributors, type NhlGmTeam, type NhlGmPlayer,
 } from '@/lib/nhlFrontOffice';
-import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundHistory, type FoRoundHistory } from '@/lib/foRoundHistory';
+import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
 import { FoRoundOpponents } from '@/components/front-office-shared/FoRoundOpponents';
 /* Round 631: waiving a man costs dead money and he cannot come back this season. */
@@ -119,7 +119,7 @@ function ratingMarker(p: NhlGmPlayer) {
 const NHL_WORDS: FoSportWords = { title: 'the Stanley Cup', playoffs: 'the playoffs', round: 'a series', games: 80 };
 
 type Postseason = { series: NhlSeriesResult[]; champion: string; gradeLine: string | null };
-type LastRound = { team: string; season: number; round: number; wins: number; losses: number; otLosses: number; notes: string[]; reports?: string[] };
+type LastRound = FoRoundRecord & { team: string; season: number; otLosses: number; notes: string[] };
 
 function readLastRound(value: unknown, league: NhlLeague, team: string): LastRound | null {
   if (!value || typeof value !== 'object') return null;
@@ -135,7 +135,9 @@ function readLastRound(value: unknown, league: NhlLeague, team: string): LastRou
     || row.notes.some(line => typeof line !== 'string' || line.length > 640)) return null;
   const reports = Array.isArray(row.reports) && row.reports.length === 1
     && typeof row.reports[0] === 'string' && row.reports[0].length > 0 && row.reports[0].length <= 640 ? row.reports : undefined;
-  return { team, season: league.season, round: row.round, wins: row.wins, losses: row.losses, otLosses: row.otLosses, notes: row.notes,
+  const record = { team, season: league.season, round: row.round, wins: row.wins, losses: row.losses, otLosses: row.otLosses, notes: row.notes };
+  const gameOutcomes = readFoRoundGameOutcomes(row.gameOutcomes, league, team, record);
+  return { ...record, ...(gameOutcomes ? { gameOutcomes } : {}),
     ...(reports ? { reports } : {}) };
 }
 
@@ -661,7 +663,9 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     /* Round 987: with the desk on, the staff's edge and the trainer ride on
        the round; with it off the round is called exactly as before. */
     const openingRatings = new Map(lg.teams[myTeam].players.map(player => [player.id, player.ovr]));
-    const report = simNhlRound(lg, myTeam, Math.random, gm ? nhlDeskRoundOptions(gm, lg, myTeam) : undefined);
+    const report = simNhlRound(lg, myTeam, Math.random, {
+      ...(gm ? nhlDeskRoundOptions(gm, lg, myTeam) : undefined), recordGameOutcomes: true,
+    });
     const changes = foRatingChanges(lg.teams[myTeam].players, openingRatings);
     nhlAiMoves(lg, myTeam, Math.random);
     let nextGm = gm;
@@ -674,6 +678,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     const news = [...deskLines, ...report.notes];
     const result: LastRound = { team: myTeam, season: lg.season, round: lg.round, wins: report.myWins,
       losses: report.myLosses, otLosses: report.myOtLosses, notes: roundNotes(news),
+      ...(report.gameOutcomes ? { gameOutcomes: report.gameOutcomes } : {}),
       ...(report.goalieTrialLine ? { reports: [report.goalieTrialLine] } : {}) };
     const keepRound = () => {
       roundHistory.current = appendFoRoundHistory(roundHistory.current, lastRound.current, result, changes);
@@ -1253,7 +1258,8 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
   }
 
   const room = nhlCapRoom(my, league.cap);
-  const roundResults = <FoRoundResults completed={foCompletedRounds(league, NHL_FO_ROUNDS)} history={roundHistory.current} lastRound={lastRound.current} />;
+  const roundResults = <FoRoundResults completed={foCompletedRounds(league, NHL_FO_ROUNDS)} history={roundHistory.current} lastRound={lastRound.current}
+    gameClubs={{ team: myTeam, label }} />;
   const strength = Math.round(nhlStrength(my));
 
   /* Round 204: the facts each box carries, decided in src/lib/foHub.ts so

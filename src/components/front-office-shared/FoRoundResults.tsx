@@ -2,11 +2,12 @@ import { useState } from 'react';
 import type { FoRoundHistory, FoRoundRecord } from '@/lib/foRoundHistory';
 
 export function FoRoundResults({
-  completed, history, lastRound,
+  completed, history, lastRound, gameClubs,
 }: {
   completed: number;
   history: FoRoundHistory | null;
   lastRound: FoRoundRecord | null;
+  gameClubs?: { team: string; label: (id: string) => string };
 }) {
   const [selected, setSelected] = useState<{ latest: number; round: number } | null>(null);
   if (completed === 0) return null;
@@ -32,10 +33,24 @@ export function FoRoundResults({
         <>
           <p className="font-medium">Won {result.wins} · Lost {result.losses}{result.otLosses !== undefined && ` · OT losses ${result.otLosses}`}</p>
           {result.reports?.map((line, i) => <p key={i} className="text-muted-foreground">{line}</p>)}
+          {gameClubs && result.gameOutcomes?.length ? (
+            <ul aria-label="Game outcomes" className="space-y-1 text-muted-foreground">
+              {result.gameOutcomes.map(game => {
+                const home = game.home === gameClubs.team;
+                const won = game.winner === gameClubs.team;
+                const outcome = game.overtime ? (won ? 'OT win' : 'OT loss') : (won ? 'Win' : 'Loss');
+                const opponent = gameClubs.label(home ? game.away : game.home);
+                return <li key={game.fixtureIndex} className="flex justify-between gap-2">
+                  <span>{home ? 'Home vs' : 'Away at'} {opponent}</span>
+                  <span className="shrink-0 font-semibold text-foreground">{outcome}</span>
+                </li>;
+              })}
+            </ul>
+          ) : null}
           <div className="rounded-lg border border-border/60 px-2 py-1.5">
             <h4 className="font-semibold">Rating changes</h4>
             {record?.changes?.length ? (
-              <ul className="mt-1 flex max-h-24 flex-wrap gap-x-3 gap-y-1 overflow-y-auto text-muted-foreground">
+              <ul aria-label="Rating changes" className="mt-1 flex max-h-24 flex-wrap gap-x-3 gap-y-1 overflow-y-auto text-muted-foreground">
                 {record.changes.map(([name, delta, overall], i) => (
                   <li key={i}>{name} <span className="font-semibold text-foreground">{delta > 0 ? '+' : ''}{delta} OVR to {overall}</span></li>
                 ))}

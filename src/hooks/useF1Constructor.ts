@@ -3,6 +3,7 @@ import { F1ConstructorPuzzle, F1ConstructorState, MAX_CLUES, POINTS_BY_CLUE } fr
 import { getDailyF1ConstructorPuzzle, getRandomF1ConstructorPuzzle, resolveF1Constructor } from '@/data/f1Constructors';
 import { getTodayET } from '@/lib/dateUtils';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
+import { useDailyClueProgress } from '@/hooks/useDailyClueProgress';
 import { readDailyRecord, writeDailyRecord } from '@/lib/dailyRecord';
 import { markRestoredFinish } from '@/lib/restoredFinish';
 
@@ -35,6 +36,9 @@ export function useF1Constructor() {
      a reload after midnight deals the new day fresh. */
   const todayStr = useRef(getTodayET()).current;
   const [gameState, setGameState] = useState<F1ConstructorState | null>(null);
+  const { takeSavedProgress, isAdopted } = useDailyClueProgress(
+    SLUG, todayStr, gameState, setGameState, (fields, round) => restoreDaily(fields, round.puzzle),
+  );
 
   const startGame = useCallback((mode: 'daily' | 'unlimited') => {
     const puzzle = mode === 'daily' ? getDailyF1ConstructorPuzzle(todayStr) : getRandomF1ConstructorPuzzle();
@@ -60,6 +64,7 @@ export function useF1Constructor() {
 
   const makeGuess = useCallback((input: string) => {
     if (!gameState || gameState.gameStatus !== 'playing') return;
+    if (takeSavedProgress()) return;
 
     const resolved = resolveF1Constructor(input);
     const isCorrect = resolved?.id === gameState.puzzle.id;
@@ -85,17 +90,20 @@ export function useF1Constructor() {
           : null
       );
     }
-  }, [gameState]);
+  }, [gameState, takeSavedProgress]);
 
   const revealHint = useCallback(() => {
-    if (!gameState || gameState.gameStatus !== 'playing' || gameState.revealedClues >= MAX_CLUES) return;
+    if (!gameState || gameState.gameStatus !== 'playing' || gameState.revealedClues >= MAX_CLUES) return false;
+    if (takeSavedProgress()) return false;
     setGameState(prev => prev ? { ...prev, revealedClues: prev.revealedClues + 1 } : null);
-  }, [gameState]);
+    return true;
+  }, [gameState, takeSavedProgress]);
 
   const giveUp = useCallback(() => {
     if (!gameState || gameState.gameStatus !== 'playing') return;
+    if (takeSavedProgress()) return;
     setGameState(prev => prev ? { ...prev, gameStatus: 'lost', score: 0 } : null);
-  }, [gameState]);
+  }, [gameState, takeSavedProgress]);
 
   const resetGame = useCallback(() => setGameState(null), []);
 
@@ -105,10 +113,10 @@ export function useF1Constructor() {
   useGameCompletion('f1-constructor', gameState?.gameStatus === 'won' || gameState?.gameStatus === 'lost', gameState?.score ?? 0);
 
   useEffect(() => {
-    if (gameState?.mode !== 'daily') return;
+    if (gameState?.mode !== 'daily' || isAdopted) return;
     const { puzzle, revealedClues, guesses, gameStatus, score } = gameState;
     writeDailyRecord(SLUG, todayStr, { puzzleId: puzzle.id, revealedClues, guesses, gameStatus, score });
-  }, [gameState]);
+  }, [gameState, isAdopted, todayStr]);
 
   return { gameState, startGame, makeGuess, giveUp, revealHint, resetGame, maxClues: MAX_CLUES, pointsForCurrentClue };
 }

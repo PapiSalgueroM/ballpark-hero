@@ -40,8 +40,7 @@ export function F1DriverBoard() {
   const liveFinish = useLiveFinish(gameState ? `${gameState.mode}:${gameState.puzzle.id}` : null, gameState ? gameState.gameStatus !== 'playing' : false);
 
   const handleHint = () => {
-    revealHint();
-    setHintsUsed(h => h + 1);
+    if (revealHint()) setHintsUsed(h => h + 1);
   };
 
   const handleGiveUp = () => {

@@ -24,7 +24,7 @@ import {
   type MlbGmPlayer,
   mlbDraftCapital, mlbConsumeDraftPick, mlbAiDraftPicks, mlbActivePlayers, mlbIsInTripleA, mlbFarmChoice, mlbMoveFarmPlayer,
 } from '@/lib/mlbFrontOffice';
-import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundHistory, type FoRoundHistory } from '@/lib/foRoundHistory';
+import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
 import { FoRoundOpponents } from '@/components/front-office-shared/FoRoundOpponents';
 /* Round 631: a DFA costs dead money and the man cannot come back this season. */
@@ -89,8 +89,8 @@ const CUT_SAID = 'You designated him for assignment this season.';
 const MLB_WORDS: FoSportWords = { title: 'the World Series', playoffs: 'October', round: 'a series', games: 162 };
 
 type Postseason = { series: MlbSeriesResult[]; champion: string; gradeLine: string | null; octoberUnavailable?: true };
-type LastRound = {
-  team: string; season: number; round: number; wins: number; losses: number; notes: string[];
+type LastRound = FoRoundRecord & {
+  team: string; season: number; notes: string[];
   rotation?: MlbRotationReceipt; development?: MlbDevelopmentReceipt; bullpen?: string;
 };
 
@@ -113,7 +113,9 @@ function readLastRound(value: unknown, league: MlbLeague, team: string): LastRou
       && receipt.available >= 0 && receipt.available <= MLB_PROTECTED_STARTERS) rotation = { available: receipt.available };
   }
   const development = readMlbDevelopmentReceipt(row.development);
-  return { team, season: league.season, round: row.round, wins: row.wins, losses: row.losses, notes: row.notes,
+  const record = { team, season: league.season, round: row.round, wins: row.wins, losses: row.losses, notes: row.notes };
+  const gameOutcomes = readFoRoundGameOutcomes(row.gameOutcomes, league, team, record, 'winner-only');
+  return { ...record, ...(gameOutcomes ? { gameOutcomes } : {}),
     ...(rotation ? { rotation } : {}), ...(development ? { development } : {}),
     ...(typeof row.bullpen === 'string' && row.bullpen.length > 0 && row.bullpen.length <= 640 ? { bullpen: row.bullpen } : {}) };
 }
@@ -310,7 +312,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
       worldId.current = s.worldId;
       setLeague({ ...s.league, inSeasonRatings: true }); setMyTeam(s.myTeam);
       lastRound.current = readLastRound(s.lastRound, s.league, s.myTeam);
-      roundHistory.current = readFoRoundHistory(s.roundHistory, s.league, s.myTeam, MLB_ROUNDS);
+      roundHistory.current = readFoRoundHistory(s.roundHistory, s.league, s.myTeam, MLB_ROUNDS, 'winner-only');
       if (lastRound.current) setFeed(roundHeadlines(lastRound.current));
       setTitles(s.titles ?? 0); setSeasonsPlayed(s.seasonsPlayed ?? 0);
       setDraftClass(s.draftClass ?? (s.phase === 'draft' ? [] : null)); setPicksLeft(s.picksLeft ?? 0);
@@ -472,7 +474,9 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
     /* Round 1020: with the desk on, the staff's edge and the trainer ride on
        the round; with it off the round is called exactly as before. */
     const openingRatings = new Map(lg.teams[myTeam].players.map(player => [player.id, player.ovr]));
-    const report = simMlbRound(lg, myTeam, Math.random, gm ? mlbDeskRoundOptions(gm, lg, myTeam) : undefined);
+    const report = simMlbRound(lg, myTeam, Math.random, {
+      ...(gm ? mlbDeskRoundOptions(gm, lg, myTeam) : undefined), recordGameOutcomes: true,
+    });
     const changes = foRatingChanges(lg.teams[myTeam].players, openingRatings);
     mlbAiMoves(lg, myTeam, Math.random);
     let nextGm = gm;
@@ -484,7 +488,8 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
     }
     const result: LastRound = { team: myTeam, season: lg.season, round: lg.round, wins: report.myWins, losses: report.myLosses,
       notes: [...deskLines, ...report.notes].slice(0, 4), ...(report.rotation ? { rotation: report.rotation } : {}),
-      ...(report.development ? { development: report.development } : {}), ...(report.bullpen ? { bullpen: report.bullpen } : {}) };
+      ...(report.development ? { development: report.development } : {}), ...(report.bullpen ? { bullpen: report.bullpen } : {}),
+      ...(report.gameOutcomes ? { gameOutcomes: report.gameOutcomes } : {}) };
     const keepRound = () => {
       const prior = lastRound.current;
       roundHistory.current = appendFoRoundHistory(
@@ -924,7 +929,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
   const octoberBooked = showOctoberChoice ? mlbOctoberPlanMode(league, myTeam) : null;
   const last = lastRound.current;
   const roundResults = <FoRoundResults completed={foCompletedRounds(league, MLB_ROUNDS)} history={roundHistory.current}
-    lastRound={last ? { ...last, reports: roundPlanReports(last) } : null} />;
+    lastRound={last ? { ...last, reports: roundPlanReports(last) } : null} gameClubs={{ team: myTeam, label }} />;
 
   /* ---------------- Round 180: the reload path after a firing ---------------- */
   if (phase === 'fired') {

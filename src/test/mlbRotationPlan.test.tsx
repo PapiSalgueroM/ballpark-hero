@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import MlbFrontOfficeBoard from '@/components/mlb-front-office/MlbFrontOfficeBoard';
 import { keyedRng } from '@/lib/keyedRng';
 import {
-  initMlbLeague, mlbLeagueSeeds, mlbRotationChoices, mlbStrength, mlbStrengthUnits, MLB_ROUNDS, setMlbRotationPlan, simMlbRound,
+  initMlbLeague, mlbBookSeason, mlbLeagueSeeds, mlbRotationChoices, mlbStrength, mlbStrengthUnits, MLB_ROUNDS, setMlbRotationPlan, simMlbRound,
   runMlbPlayoffs, setMlbOctoberRotation, readMlbOctoberReceipt,
   type MlbGmPlayer, type MlbLeague,
 } from '@/lib/mlbFrontOffice';
@@ -39,6 +39,60 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.restoreAllMocks();
+});
+
+it('reopens the six actual baseball outcomes and preserves a legacy or damaged optional receipt', () => {
+  const league = initMlbLeague(keyedRng('MLB accepted outcome roster'));
+  league.inSeasonRatings = true;
+  league.schedule = mlbBookSeason(league, keyedRng('MLB accepted outcome schedule'));
+  localStorage.setItem(key, JSON.stringify({ league, myTeam: 'BOS', phase: 'hub', titles: 0, seasonsPlayed: 0, draftClass: null, picksLeft: 0 }));
+  let view = render(<MlbFrontOfficeBoard />);
+  openRound();
+  vi.spyOn(Math, 'random').mockImplementation(keyedRng('MLB outcome receipt 5'));
+  fireEvent.click(screen.getByRole('button', { name: /Play Round 1/ }));
+  const gameOutcomes = [
+    { fixtureIndex: 3, home: 'COL', away: 'BOS', winner: 'BOS' },
+    { fixtureIndex: 22, home: 'BOS', away: 'ATL', winner: 'ATL' },
+    { fixtureIndex: 44, home: 'BOS', away: 'MIA', winner: 'MIA' },
+    { fixtureIndex: 55, home: 'MIL', away: 'BOS', winner: 'MIL' },
+    { fixtureIndex: 73, home: 'LAA', away: 'BOS', winner: 'BOS' },
+    { fixtureIndex: 75, home: 'BOS', away: 'LAD', winner: 'LAD' },
+  ];
+  expect(read().roundHistory.rounds[0]).toMatchObject({ round: 1, wins: 2, losses: 4, gameOutcomes });
+  expect(read().lastRound.gameOutcomes).toEqual(gameOutcomes);
+  const results = () => within(screen.getByRole('region', { name: 'Round results' }));
+  const games = () => within(results().getByRole('list', { name: 'Game outcomes' }));
+  expect(games().getAllByRole('listitem')).toHaveLength(6);
+  expect(games().getByText(/Atlanta Braves/).closest('li')).toHaveTextContent('Loss');
+  expect(games().getByText(/Los Angeles Angels/).closest('li')).toHaveTextContent('Win');
+
+  fireEvent.click(screen.getByRole('button', { name: /Play Round 2/ }));
+  const saved = localStorage.getItem(key)!;
+  view.unmount();
+  view = render(<MlbFrontOfficeBoard />);
+  openRound();
+  const earlier = () => fireEvent.change(results().getByRole('combobox', { name: 'Played round' }), { target: { value: '1' } });
+  earlier();
+  expect(games().getByText(/Atlanta Braves/).closest('li')).toHaveTextContent('Loss');
+  expect(localStorage.getItem(key)).toBe(saved);
+  view.unmount();
+
+  for (const change of ['legacy', 'winner', 'overtime']) {
+    const earlierSave = JSON.parse(saved);
+    const row = earlierSave.roundHistory.rounds[0];
+    if (change === 'legacy') delete row.gameOutcomes;
+    else if (change === 'winner') row.gameOutcomes[0].winner = 'ATL';
+    else row.gameOutcomes[0].overtime = true;
+    const raw = JSON.stringify(earlierSave);
+    localStorage.setItem(key, raw);
+    view = render(<MlbFrontOfficeBoard />);
+    openRound();
+    earlier();
+    expect(results().queryByRole('list', { name: 'Game outcomes' })).toBeNull();
+    expect(results().getByText('Won 2 · Lost 4')).toBeVisible();
+    expect(localStorage.getItem(key)).toBe(raw);
+    view.unmount();
+  }
 });
 
 describe('MLB rotation workload', () => {

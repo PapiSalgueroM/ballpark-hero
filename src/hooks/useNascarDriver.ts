@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getTodayET } from '@/lib/dateUtils';
 import { ensureAnswerInList } from '@/lib/ensureAnswerInOptions';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
+import { useDailyClueProgress } from '@/hooks/useDailyClueProgress';
 import { readDailyRecord, writeDailyRecord } from '@/lib/dailyRecord';
 import { markRestoredFinish } from '@/lib/restoredFinish';
 
@@ -59,6 +60,9 @@ export function useNascarDriver() {
      a reload after midnight deals the new day fresh. */
   const todayStr = useRef(getTodayET()).current;
   const [gameState, setGameState] = useState<NascarDriverState | null>(null);
+  const { takeSavedProgress, isAdopted } = useDailyClueProgress(
+    SLUG, todayStr, gameState, setGameState, (fields, round) => restoreDaily(fields, round.puzzle),
+  );
   const [allDrivers] = useState<NascarDriverPuzzle[]>(POOL);
   const [loading, setLoading] = useState(false);
   const [status] = useState<'loading' | 'ready' | 'error'>('ready');
@@ -106,6 +110,7 @@ export function useNascarDriver() {
 
   const makeGuess = useCallback((input: string) => {
     if (!gameState || gameState.gameStatus !== 'playing') return;
+    if (takeSavedProgress()) return;
 
     const norm = input.trim().toLowerCase();
     const isCorrect = gameState.puzzle.common_names.some(n => n.toLowerCase() === norm) ||
@@ -147,17 +152,19 @@ export function useNascarDriver() {
         } : null
       );
     }
-  }, [gameState]);
+  }, [gameState, takeSavedProgress]);
 
   const revealHint = useCallback(() => {
     if (!gameState || gameState.gameStatus !== 'playing' || gameState.revealedClues >= MAX_CLUES) return;
+    if (takeSavedProgress()) return;
     setGameState(prev => prev ? { ...prev, revealedClues: prev.revealedClues + 1 } : null);
-  }, [gameState]);
+  }, [gameState, takeSavedProgress]);
 
   const giveUp = useCallback(() => {
     if (!gameState || gameState.gameStatus !== 'playing') return;
+    if (takeSavedProgress()) return;
     setGameState(prev => prev ? { ...prev, gameStatus: 'lost', score: 0, ...(prev.revealedClues === MAX_CLUES && { finalClueMiss: false }) } : null);
-  }, [gameState]);
+  }, [gameState, takeSavedProgress]);
 
   const resetGame = useCallback(() => setGameState(null), []);
 
@@ -173,10 +180,10 @@ export function useNascarDriver() {
   useGameCompletion('guess-nascar-driver', gameState?.gameStatus === 'won' || gameState?.gameStatus === 'lost', gameState?.score ?? 0);
 
   useEffect(() => {
-    if (gameState?.mode !== 'daily') return;
+    if (gameState?.mode !== 'daily' || isAdopted) return;
     const { puzzle, revealedClues, guesses, gameStatus, score } = gameState;
     writeDailyRecord(SLUG, todayStr, { puzzleId: puzzle.id, revealedClues, guesses, gameStatus, score, finalClueMiss: gameState.finalClueMiss });
-  }, [gameState]);
+  }, [gameState, isAdopted, todayStr]);
 
   /* `status` stays in the shape and stays 'ready': the pool is bundled, so
      there is no fetch to be loading or to fail. `reloadDrivers` is gone with

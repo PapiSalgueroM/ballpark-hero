@@ -4,6 +4,10 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- NHL and MLB Front Office show saved winners for the player's booked games. NHL shows the saved overtime outcome. Earlier round totals remain readable. [Round outcomes](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md)
+
+- Six clue games adopt an accepted Daily result before an older tab applies its stale clue action. Guess The Nation retains its original ranking submission. [Same-day records](audits/DAILY-CLUE-SAME-DATE-2026-12-12.md)
+
 - F1 Driver, F1 Constructor and Guess the NFL Team use the lobby date when opening a Daily challenge. Older tabs keep the accepted newer result through the direct record writer and Career Ladder's delayed data entry. [Daily saves](audits/DAILY-PUZZLE-DATE-IDENTITY-2026-12-12.md)
 
 - Newly saved linked NBA and played Soccer Career match events record their competition rules version. Older events keep their original shape. [Rules versions](audits/SIMULATION-MATCH-RULESET-VERSION-2026-12-12.md)

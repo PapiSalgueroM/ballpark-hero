@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import NhlFrontOfficeBoard from '@/components/nhl-front-office/NhlFrontOfficeBoard';
-import { initNhlLeague, nhlAiMoves, NHL_FO_ROUNDS, simNhlRound, type NhlLeague, type NhlProspect } from '@/lib/nhlFrontOffice';
+import { initNhlLeague, nhlAiMoves, nhlBookSeason, NHL_FO_ROUNDS, simNhlRound, type NhlLeague, type NhlProspect } from '@/lib/nhlFrontOffice';
 import { keyedRng } from '@/lib/keyedRng';
 import type { FoRoundResult } from '@/lib/foRoundHistory';
 
@@ -15,6 +15,7 @@ const team = 'BOS';
 const read = () => JSON.parse(localStorage.getItem(key)!);
 const openRound = () => fireEvent.click(screen.getByText('Play', { exact: true }));
 const roundResults = () => within(screen.getByRole('region', { name: 'Round results' }));
+const shownRatings = () => within(roundResults().getByRole('list', { name: 'Rating changes' })).getAllByRole('listitem').map(row => row.textContent);
 const ratingLines = (changes: [string, number, number][]) => changes.map(([name, delta, overall]) => `${name} ${delta > 0 ? '+' : ''}${delta} OVR to ${overall}`);
 
 function fixture(round: number) {
@@ -49,6 +50,51 @@ function chooseOracle(league: NhlLeague, exact: boolean) {
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
 describe('NHL Front Office last round', () => {
+  it('reopens the settled outcome of each booked game in a completed round', () => {
+    const league = initNhlLeague(keyedRng('NHL accepted outcome team'));
+    league.inSeasonRatings = true;
+    league.schedule = nhlBookSeason(league, keyedRng('NHL accepted outcome fixtures'));
+    const seed = 'NHL outcome receipt 4';
+    const outcomes = [
+      { fixtureIndex: 11, home: 'BOS', away: 'DAL', winner: 'BOS', overtime: false },
+      { fixtureIndex: 30, home: 'NYR', away: 'BOS', winner: 'NYR', overtime: true },
+      { fixtureIndex: 38, home: 'VGK', away: 'BOS', winner: 'VGK', overtime: false },
+      { fixtureIndex: 50, home: 'BOS', away: 'NSH', winner: 'BOS', overtime: false },
+    ];
+    install(league);
+    let page = render(<NhlFrontOfficeBoard />);
+    openRound();
+    vi.spyOn(Math, 'random').mockImplementation(keyedRng(seed));
+    fireEvent.click(screen.getByRole('button', { name: 'Play Round 1' }));
+    const accepted = read();
+    expect(accepted.roundHistory.rounds[0]).toMatchObject({ round: 1, wins: 2, losses: 1, otLosses: 1, gameOutcomes: outcomes });
+    const gameResults = () => within(roundResults().getByRole('list', { name: 'Game outcomes' }));
+    expect(gameResults().getAllByRole('listitem')).toHaveLength(4);
+    expect(gameResults().getByText(/New York Rangers/).closest('li')).toHaveTextContent('OT loss');
+    expect(gameResults().getByText(/Dallas Stars/).closest('li')).toHaveTextContent('Win');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play Round 2' }));
+    const stored = localStorage.getItem(key)!;
+    page.unmount();
+    page = render(<NhlFrontOfficeBoard />);
+    openRound();
+    fireEvent.change(roundResults().getByRole('combobox', { name: 'Played round' }), { target: { value: '1' } });
+    expect(gameResults().getByText(/New York Rangers/).closest('li')).toHaveTextContent('OT loss');
+    expect(localStorage.getItem(key)).toBe(stored);
+    page.unmount();
+
+    const corrupted = JSON.parse(stored);
+    corrupted.roundHistory.rounds[0].gameOutcomes[0].winner = 'NYR';
+    const raw = JSON.stringify(corrupted);
+    localStorage.setItem(key, raw);
+    render(<NhlFrontOfficeBoard />);
+    openRound();
+    fireEvent.change(roundResults().getByRole('combobox', { name: 'Played round' }), { target: { value: '1' } });
+    expect(roundResults().queryByRole('list', { name: 'Game outcomes' })).toBeNull();
+    expect(roundResults().getByText('Won 2 · Lost 1 · OT losses 1')).toBeVisible();
+    expect(localStorage.getItem(key)).toBe(raw);
+  });
+
   it.each([3, NHL_FO_ROUNDS])('keeps Round %d result, OVR and notes on reload', async round => {
     const league = fixture(round), before = install(league);
     const { seed, report, fork, ratings } = chooseOracle(league, round === 3);
@@ -65,7 +111,7 @@ describe('NHL Front Office last round', () => {
     const archived = saved.roundHistory.rounds[0];
     expect(archived).toMatchObject({ round, wins: report.myWins, losses: report.myLosses, otLosses: report.myOtLosses });
     expect(archived.changes.length).toBeGreaterThan(0);
-    expect(roundResults().getAllByRole('listitem').map(row => row.textContent)).toEqual(ratingLines(archived.changes));
+    expect(shownRatings()).toEqual(ratingLines(archived.changes));
     const exact = `Round ${round}: you went ${report.myWins}-${report.myLosses}-${report.myOtLosses}.`;
     expect(screen.getByText(exact)).toBeInTheDocument();
     const headline = receipt.notes.find((note: string) => ratings.includes(note));
@@ -111,13 +157,14 @@ describe('NHL Front Office last round', () => {
     let moved = 0, overtimeLosses = 0;
     for (let round = 2; round <= 6; round += 1) {
       const starting = paired.teams[team].players.map(player => player.ovr);
-      const batch = simNhlRound(paired, team, draw);
+      const batch = simNhlRound(paired, team, draw, { recordGameOutcomes: true });
       const changes = paired.teams[team].players.flatMap<[string, number, number]>((player, i) => player.ovr === starting[i]
         ? [] : [[player.name, player.ovr - starting[i], player.ovr]]);
       nhlAiMoves(paired, team, draw);
       paired.round += 1;
       fireEvent.click(screen.getByRole('button', { name: `Play Round ${round}` }));
-      historical.push({ round, wins: batch.myWins, losses: batch.myLosses, otLosses: batch.myOtLosses, changes });
+      historical.push({ round, wins: batch.myWins, losses: batch.myLosses, otLosses: batch.myOtLosses, changes,
+        ...(batch.gameOutcomes ? { gameOutcomes: batch.gameOutcomes } : {}) });
       expect(JSON.stringify(read().league)).toBe(JSON.stringify(paired));
       expect(read().roundHistory).toEqual({ team, season: league.season, rounds: historical });
       if (!changes.length) expect(roundResults().getByText('No rating changes this round.')).toBeVisible();
@@ -136,7 +183,7 @@ describe('NHL Front Office last round', () => {
     expect(roundResults().getByText(`Won ${lastRound.wins} · Lost ${lastRound.losses} · OT losses ${lastRound.otLosses}`)).toBeVisible();
     const changed = historical.find(row => row.changes?.length)!;
     fireEvent.change(roundResults().getByRole('combobox', { name: 'Played round' }), { target: { value: String(changed.round) } });
-    expect(roundResults().getAllByRole('listitem').map(row => row.textContent)).toEqual(ratingLines(changed.changes!));
+    expect(shownRatings()).toEqual(ratingLines(changed.changes!));
     expect(localStorage.getItem(key)).toBe(held);
   });
 

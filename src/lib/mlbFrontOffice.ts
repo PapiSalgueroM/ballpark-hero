@@ -9,6 +9,7 @@ import { MLB_CBT_THRESHOLD_2026 } from './leagueCaps';
 import { makeIdMinter, ensureLeagueEntityIds } from './entityIds';
 /* Round 851: a booked, balanced schedule, shared with the NBA and the NHL. */
 import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
+import type { FoRoundGameOutcome } from './foRoundHistory';
 import { reviewFoRoundRatings, type FoGrowth } from './foRoundRating';
 /* Round 631: dead money and the no way back rule, shared by the four GM sims. */
 import { type CutLedger, cutPlayer, payrollWithDeadCap, rollDeadCap, rosterFullRefusal, signRefusal, tradeRefusal } from './frontOfficeCuts';
@@ -430,11 +431,13 @@ export interface MlbRoundReport {
   rotation?: MlbRotationReceipt;
   development?: MlbDevelopmentReceipt;
   bullpen?: string;
+  gameOutcomes?: FoRoundGameOutcome[];
 }
 
 /** Round 1020: what a GM desk may hand a round. Absent, the round plays exactly as it always has. */
 export interface MlbRoundOptions {
   growth?: FoGrowth<MlbGmPlayer>;
+  recordGameOutcomes?: true;
   /** Strength points added to a club, by abbreviation. */
   edges?: Record<string, number>;
   /** The rounds a man is really out, given the rounds the engine drew. Draws nothing from rng. */
@@ -515,6 +518,7 @@ export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number
   delete league.bullpenCard;
   const assigned = pen?.calls.some(call => call !== 'auto') ? pen : null;
   const reliefLog: string[][] = [[], []];
+  const gameOutcomes: FoRoundGameOutcome[] = [];
   const plannedStrength = protectedIds || batting
     ? mlbStrength(league.teams[myTeam], protectedIds ? MLB_PROTECTED_STARTERS : 3, undefined, batting?.bats)
     : undefined;
@@ -525,7 +529,7 @@ export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number
   };
   /* Round 851: the round's booked games (foSchedule.ts); a league saved mid
      season before the round finishes that season the old way. */
-  foPlayRound(league, abbrs, MLB_GAMES_PER_ROUND, rng, (abbr, opp) => {
+  foPlayRound(league, abbrs, MLB_GAMES_PER_ROUND, rng, (abbr, opp, fixtureIndex) => {
     const me = league.teams[abbr];
     const them = league.teams[opp];
     const involved = abbr === myTeam || opp === myTeam;
@@ -538,6 +542,9 @@ export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number
       roundStrength(them, arm) + (opts?.edges?.[opp] ?? 0),
     );
     const homeWon = rng() < p;
+    if (opts?.recordGameOutcomes && involved && league.schedule?.[league.round - 1]) {
+      gameOutcomes.push({ fixtureIndex, home: abbr, away: opp, winner: homeWon ? abbr : opp });
+    }
     if (arm && assigned) {
       const won = homeWon === (abbr === myTeam);
       reliefLog[arm === assigned.lead ? 0 : 1].push(`G${game + 1} ${assigned.games[game].label} ${won ? 'W' : 'L'}`);
@@ -562,7 +569,8 @@ export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number
   const bullpen = assigned ? `Bullpen card. ${assigned.lead.name}: ${reliefLog[0].join(', ')}. ${assigned.partner.name}: ${reliefLog[1].join(', ')}.`
     : bookedPen?.season === league.season && bookedPen.round === league.round && bookedPen.team === myTeam
       ? 'Bullpen card unavailable. The usual relief unit covered this round.' : undefined;
-  return { myWins: myW, myLosses: myL, notes, ...(rotation ? { rotation } : {}), ...(development ? { development } : {}), ...(bullpen ? { bullpen } : {}) };
+  return { myWins: myW, myLosses: myL, notes, ...(rotation ? { rotation } : {}), ...(development ? { development } : {}),
+    ...(bullpen ? { bullpen } : {}), ...(gameOutcomes.length ? { gameOutcomes } : {}) };
 }
 
 export function mlbStandings(league: MlbLeague, group?: string[]): MlbGmTeam[] {
