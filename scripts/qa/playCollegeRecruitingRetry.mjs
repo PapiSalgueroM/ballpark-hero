@@ -7,6 +7,7 @@ import { chromium } from '../lib/playwrightLoader.mjs';
 
 const site = new URL(process.env.BASE || 'http://127.0.0.1:' + (process.env.COLLEGE_RECRUIT_RETRY_PORT || '45459'));
 assert(['http:', 'https:'].includes(site.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname), 'Use loopback.');
+const namesakes = process.argv.includes('--namesakes');
 const fixture = await build({ stdin: { loader: 'ts', resolveDir: process.cwd(), contents: `
   import { initCfb, runCfbPostseason } from './src/lib/cfbDynasty';
   import { initCbb, poyRace, runMarch } from './src/lib/cbbDynasty';
@@ -89,6 +90,31 @@ try {
       const [first, second] = recruits.filter(recruit => recruits.filter(other => other.name === recruit.name).length === 1);
       assert(first && second, 'The actual class must offer two recruits with distinct buttons.');
       const known = (stored, recruit) => stored.highSchool.recruits.find(p => p.id === recruit.id)?.known;
+      if (namesakes) {
+        const fixture = JSON.parse(original);
+        fixture.st.recruitingCycle.highSchool.recruits.find(recruit => recruit.id === second.id).name = first.name;
+        const held = JSON.stringify(fixture);
+        await page.evaluate(({ key, held }) => localStorage.setItem(key, held), { key, held });
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await run().waitFor();
+        assert.equal(await raw(), held);
+        for (const [index, recruit] of [first, second].entries()) {
+          const label = `${first.name}, ${recruit.pos}, ${recruit.stars} stars, prospect ${index + 1} of 2`;
+          const open = button(page, 'Open ' + label);
+          assert.equal(await open.count(), 1, 'Each namesake must have its own recruiting control.');
+          await open.click();
+          await button(page, 'Queue contact').click();
+        }
+        const firstLabel = `${first.name}, ${first.pos}, ${first.stars} stars, prospect 1 of 2`;
+        await button(page, 'Remove Contact for ' + firstLabel).click();
+        await run().click();
+        await waitWeek(1);
+        const settled = await cycle();
+        assert.deepEqual([settled.lastWeek.spent, known(settled, first), known(settled, second)], [1, 0, 1]);
+        assert.deepEqual(errors, []);
+        console.log(route + ' at ' + width + 'px: distinct namesakes and exact contact ownership.');
+        continue;
+      }
       await contact(first);
       await page.evaluate(key => {
         const write = Storage.prototype.setItem;

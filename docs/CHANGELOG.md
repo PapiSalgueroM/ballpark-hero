@@ -4,6 +4,8 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 13, 2026 linked careers
 
+- NFL My Career keeps the games missed with injury in Career Log. Both college recruiting boards distinguish prospects with the same name in their controls and contact plans. [NFL injury history](audits/NFL-CAREER-INJURY-HISTORY-2026-12-13.md) · [Recruiting names](audits/COLLEGE-RECRUITING-RETRY-2026-12-13.md#recruits-with-the-same-name)
+
 - College Football Dynasty saves its new simulated round dates. Both linked NBA roles show the actual starter covering an injury. NFL, MLB and NHL Front Office clear old market injury timers at rollover. [College calendar](audits/CFB-DYNASTY-DATED-SCHEDULE-2026-12-13.md) · [Starter cover](audits/NBA-SHARED-STARTER-COVER-2026-12-13.md) · [Market recovery](audits/FRONT-OFFICE-MARKET-INJURY-2026-12-13.md)
 
 - College Football and College Basketball Dynasty clear the accepted week's recruiting queue after a successful retry. Rank 'Em Legends Circuit keeps the other tab's saved reveal when an older view edits the round. [Recruiting retry](audits/COLLEGE-RECRUITING-RETRY-2026-12-13.md) · [Circuit lock](audits/RANK-CIRCUIT-SAVE-LOCK-2026-12-13.md)

@@ -7,6 +7,7 @@ import { formatNumber } from '@/lib/formatNumber';
 import { earnedDrawTrust } from '@/lib/nhlDefensiveDraws';
 import { NHL_SHOOTOUT_STANCES } from '@/lib/nhlShootout';
 import { CHANGEUP_REPS } from '@/lib/mlbChangeup';
+import { usSeasonLength } from '@/data/usSeasonLengths';
 
 export interface CareerReviewStat { label: string; value: string; numeric?: { raw?: number; digits?: number } }
 export interface CareerReviewStats { regular: CareerReviewStat[]; postseason: CareerReviewStat[]; gamesLabel: string; regularValues: CareerReviewStat[] }
@@ -60,6 +61,11 @@ export function nflSeasonReview(s: SeasonLine, pos: CareerPos): CareerReviewStat
     } else if ('unavailable' in s.qbRunPackage && s.qbRunPackage.unavailable === true) {
       regular.push(text('Quarterback plan', 'Designed runs unavailable after camp'));
     }
+  }
+  const missed = s.injuryGamesMissed;
+  const length = usSeasonLength('nfl', s.year) ?? 17;
+  if (typeof missed === 'number' && Number.isInteger(missed) && missed >= 2 && missed <= 10 && missed <= length - s.games) {
+    regular.push(text('Games missed with injury', String(missed)));
   }
   const appearances = s.poPlayerGames;
   const teamGames = s.poGames;

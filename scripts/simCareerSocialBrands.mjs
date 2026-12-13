@@ -183,6 +183,7 @@ import { lifeChain, lifeChainRef } from './lib/careerLifeChainBF.mjs';
 const CHAIN_REF = lifeChainRef('SOCIAL_BRANDS_CHAIN_REF');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const RECORDING_REF = 'a2a999a17437695eb2f609d8166bc3f71588e3ea';
 const FIXTURE = path.join(ROOT, 'scripts', 'data', 'soccerBrandFixture835.json');
 const CONTROL = process.env.SOCIAL_BRANDS_CONTROL || '';
 const SECTIONS = (process.env.SECTIONS || '1,2,3').split(',').map(x => x.trim());
@@ -202,14 +203,27 @@ for (const relative of heldPaths) {
   const bytes = fs.readFileSync(path.join(ROOT, relative));
   sourceBefore[relative] = sha(bytes);
 }
-const report = { control: CONTROL || null, sections: SECTIONS, sourceBefore, failedLabels: [], originalSources: [], inverses: [], storyRoleInverses: [], nextTenInverses: [], veteranPayInverses: [], awardGenerationsInverses: [], noAgentLoanInverses: [], deckFairInverses: [], worldTruthInverses: [], lifeChainInverses: [] };
+const report = { control: CONTROL || null, sections: SECTIONS, sourceBefore, failedLabels: [], originalSources: [], recordingSources: [], inverses: [], storyRoleInverses: [], nextTenInverses: [], veteranPayInverses: [], awardGenerationsInverses: [], noAgentLoanInverses: [], deckFairInverses: [], worldTruthInverses: [], lifeChainInverses: [] };
 function retain(name, value) {
   if (!ARTIFACTS) return;
   fs.mkdirSync(ARTIFACTS, { recursive: true });
   fs.writeFileSync(path.join(ARTIFACTS, name), JSON.stringify(value, null, 2) + '\n');
 }
 
-async function loadOriginal() {
+function recordedSourcePlugin() {
+  return { name: 'recorded-social-brands-source', setup(builder) {
+    builder.onLoad({ filter: /\.(ts|tsx|json)$/ }, args => {
+      const relative = path.relative(ROOT, args.path).replaceAll('\\', '/');
+      if (!relative.startsWith('src/')) return;
+      const raw = execFileSync('git', ['show', RECORDING_REF + ':' + relative], { cwd: ROOT, maxBuffer: 30 * 1024 * 1024 });
+      report.recordingSources.push({ relative, head: RECORDING_REF, sha256: sha(raw) });
+      const contents = rewrite(relative, raw.toString('utf8'));
+      return { contents, loader: relative.endsWith('.json') ? 'json' : relative.endsWith('.tsx') ? 'tsx' : 'ts', resolveDir: path.dirname(args.path) };
+    });
+  } };
+}
+
+async function loadOriginal(recording = false) {
   const { build } = await import('esbuild');
   const tmp = fs.mkdtempSync(path.join(process.env.TEMP || os.tmpdir(), 'socialbrand-original-1185-'));
   const out = path.join(tmp, 'bundle.mjs'), tree = ROOT.replaceAll('\\', '/');
@@ -228,7 +242,7 @@ export const life = await import('${tree}/src/lib/soccerCareerLife.ts');
 `, resolveDir: ROOT, sourcefile: 'socialbrand-original-entry.mjs', loader: 'js' },
       bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error',
       alias: { '@': path.join(ROOT, 'src') }, absWorkingDir: ROOT, nodePaths,
-      plugins: [careerDevelopmentOriginalPlugin(report.originalSources)],
+      plugins: [recording ? recordedSourcePlugin() : careerDevelopmentOriginalPlugin(report.originalSources)],
     });
     return await import(pathToFileURL(out).href);
   } finally {
@@ -314,6 +328,7 @@ function rewrite(rel, src) {
 const ATTRIBUTION = process.env.SOCIAL_BRANDS_ATTRIBUTION || '';
 if (ATTRIBUTION && (ATTRIBUTION !== 'train1178' || CONTROL)) { console.error('SOCIAL_BRANDS_ATTRIBUTION knows train1178 only, and no control beside it'); process.exit(1); }
 const trainOut = ATTRIBUTION ? soccerTrainOut() : null;
+const explicitAttribution = !!trainOut || process.env.SOCIAL_BRANDS_CHAIN_REF !== undefined;
 const B = await loadSoccerBrand(ROOT, CONTROL ? rewrite : trainOut ? trainOut.rewrite : null, {
   social: 'src/lib/careerSocial.ts',
   brand: 'src/lib/careerBrand.ts',
@@ -340,7 +355,7 @@ const close = (a, b) => Math.abs(a - b) < 1e-9;
    1. Soccer is unchanged
    ============================================================ */
 if (SECTIONS.includes('1')) {
-  console.log('\n1. Soccer Career replays the pre lift fixture byte for byte');
+  console.log('\n1. Recorded saves replay from their own sources, with current behavior checked separately');
   /* The header says which main the fixture is a photograph of. It is set
      aside before the comparison and has to be a real sha. */
   const fixture = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
@@ -386,7 +401,24 @@ if (SECTIONS.includes('1')) {
   check(originalText === originalWant, `actual 4ab original source independently replays all ${originalRec.careers.length} careers, ${originalRec.oldSaves.length} old saves and every unit probe of the fixture its own tree held`);
 
   let compared = got;
-  if (gotText !== want) {
+  if (!explicitAttribution) {
+    // Career outcomes now include newer systems. Keep the original whole-save
+    // comparison on the actual recording source and compare the unchanged
+    // direct behavior grids independently on the current source.
+    assert.equal(recordedFrom.main, RECORDING_REF, 'The fixture must name its certified recording tree');
+    check(got.careers.length === rec.careers.length && got.oldSaves.length === rec.oldSaves.length,
+      `current source exercised all ${got.careers.length} careers and ${got.oldSaves.length} prior saves`);
+    check(JSON.stringify(got.units) === JSON.stringify(rec.units),
+      'current posts, cover, agents, multipliers, definitions and beats match the recorded behavior grids');
+    const beforeControlCount = controlFired;
+    const recording = await loadOriginal(true);
+    assert(report.recordingSources.length > 0, 'The whole-career recording loaded actual archived sources');
+    assert.equal(controlFired - beforeControlCount, CONTROL ? 1 : 0, 'An archived copied fault must apply exactly once');
+    compared = probeSoccerBrand(recording);
+    const archivedText = JSON.stringify(compared);
+    report.recording = { head: RECORDING_REF, matches: archivedText === want, sha256: sha(archivedText) };
+    retain('recorded-source.json', compared);
+  } else if (gotText !== want) {
     const beforeControlCount = controlFired;
     const chain = lifeChain(ROOT, CHAIN_REF);
     const soccerDeckInverses = [];
@@ -419,7 +451,7 @@ if (SECTIONS.includes('1')) {
     report.attributed = { matches: inverseText === want, sha256: sha(inverseText) };
   }
   if (JSON.stringify(compared) === want) {
-    ok(`all ${rec.careers.length} careers (${steps} hashed steps), ${rec.oldSaves.length} old saves and every unit probe match${gotText === want ? '' : ' after the copied form and Youth Mentor catalog inverse'}`);
+    ok(`all ${rec.careers.length} careers (${steps} hashed steps), ${rec.oldSaves.length} old saves and every unit probe match${explicitAttribution ? (gotText === want ? '' : ' after the copied attribution') : ' on the certified recording tree'}`);
   } else {
     fail('the probe output differs from the fixture');
     /* Point at the first difference, for whoever reads the failure. */

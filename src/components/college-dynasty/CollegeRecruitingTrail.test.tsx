@@ -126,6 +126,22 @@ it('keeps different prospects inside the same hours, visit and NIL limits and re
   expect(status('Recruiting resources')).toHaveTextContent('1 visit left');
 });
 
+it.each([CFB_RECRUITING, CBB_RECRUITING])('distinguishes two $sport recruits with the same name in the prospect list and queue', async sport => {
+  const { initial, renderTrail, advance } = fixture(sport);
+  const [first, second] = initial.recruits;
+  second.name = first.name;
+  const description = (recruit: typeof first, number: number) =>
+    `${recruit.name}, ${recruit.pos}, ${recruit.stars} stars, prospect ${number} of 2`;
+  renderTrail();
+  fireEvent.click(button('Open ' + description(first, 1)));
+  fireEvent.click(button('Queue contact'));
+  fireEvent.click(button('Open ' + description(second, 2)));
+  fireEvent.click(button('Queue contact'));
+  fireEvent.click(button('Remove Contact for ' + description(first, 1)));
+  fireEvent.click(button('Run recruiting week'));
+  await waitFor(() => expect(advance).toHaveBeenCalledExactlyOnceWith([{ kind: 'contact', recruitId: second.id }]));
+});
+
 it('retains the staged plan when saving a week fails and applies it exactly once on retry', async () => {
   const { initial, renderTrail, advance, current } = fixture(CBB_RECRUITING);
   const write = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);

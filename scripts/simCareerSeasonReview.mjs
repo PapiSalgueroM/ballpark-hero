@@ -13,6 +13,8 @@ const highs = 'src/components/us-career/CareerSeasonHighs.tsx';
 const helper = 'src/lib/usCareerSeasonReview.ts', board = 'src/components/us-career/UsCareerBoard.tsx';
 const testFile = 'src/test/careerSeasonReview.test.tsx';
 const titles = {
+  legacyPractice: 'uses the surviving same-year practice from a legacy save without changing bytes',
+  nflArchiveReplay: 'reopens the selected earlier NFL receipt through Career Log with no save write',
   archiveReplay: 'opens the selected earlier NBA season for reconstruction without saving or credit',
   archiveEligibility: 'keeps archived short and unplayed NBA seasons outside the reconstruction',
   pitchingNote: 'reads pitcher replay notes from the MLB binding and keeps held seasons outside after reload',
@@ -135,6 +137,12 @@ try {
       const next = changed.replace(mutation.from, mutation.to); assert.notEqual(next, changed); changed = next;
     }
     assert.notEqual(changed, source, control + ' changes executable source');
+    if (spec.file === board) {
+      // The copied Board lives outside its original folder.
+      const relativeCampImport = "from './RotationCampContext';";
+      assert.equal(changed.split(relativeCampImport).length, 2, 'The copied Board keeps its rotation camp dependency');
+      changed = changed.replace(relativeCampImport, "from '@/components/us-career/RotationCampContext';");
+    }
     await mkdir(path.join(root, '.sim-control'), { recursive: true });
     folder = await mkdtemp(path.join(root, '.sim-control/career-season-review-'));
     const copy = path.join(folder, path.basename(spec.file)); await writeFile(copy, changed);

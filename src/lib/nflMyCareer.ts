@@ -217,6 +217,8 @@ export interface SeasonLine {
   age: number;
   ovr: number;
   games: number;
+  /** Regular-season availability lost to the injury roll, before any backup workload. */
+  injuryGamesMissed?: number;
   // QB, including an optional regular-season designed runs package
   passYds?: number; passTd?: number; ints?: number;
   qbRunPackage?: { healthCost: number } | { unavailable: true };
@@ -506,14 +508,14 @@ export function nflSeasonLength(year: number): number {
 const NFL_WR_YDS_CAP = 1950;
 const NFL_TE_YDS_CAP = 1400;
 
-function seasonGames(c: CareerState, rng: () => number): { games: number; injuryNote: string | null } {
+function seasonGames(c: CareerState, rng: () => number): { games: number; injuryGamesMissed: number } {
   const len = nflSeasonLength(c.year);
   const risk = careerRecoveryRisk('nfl', c.purchased, (1 - c.archetype.durability) * 0.5 + (100 - c.health) / 260 + (c.pos === 'RB' ? 0.07 : 0));
   if (rng() < risk) {
     const missed = 2 + Math.floor(rng() * 9);
-    return { games: Math.max(4, len - missed), injuryNote: `Missed ${missed} games hurt.` };
+    return { games: Math.max(4, len - missed), injuryGamesMissed: missed };
   }
-  return { games: len, injuryNote: null };
+  return { games: len, injuryGamesMissed: 0 };
 }
 
 /* Round 1104: the awards field (careerAwards.ts) was measured on 17 game
@@ -593,8 +595,9 @@ export function simSeason(
     if (lostQbJob) notes.push('Camp put you in the backup role, so designed runs did not apply.');
     delete c.qbRunPlan;
   }
-  let { games, injuryNote } = seasonGames(c, rng);
-  if (injuryNote) { notes.push(`🚑 ${injuryNote}`); c.health -= 6; }
+  const availability = seasonGames(c, rng);
+  let games = availability.games;
+  if (availability.injuryGamesMissed) { notes.push(`🚑 Missed ${availability.injuryGamesMissed} games hurt.`); c.health -= 6; }
   /* Round 182: a backup's season is spot duty. Quarterbacks hold clipboards
      (a few starts when the man goes down), other positions rotate in for
      about half a season's snaps. Kickers never sit and an absent role
@@ -616,6 +619,7 @@ export function simSeason(
     awards: [], teamResult: '', salary: c.salary,
   };
   if (seasonRating) line.seasonRating = seasonRating;
+  if (availability.injuryGamesMissed) line.injuryGamesMissed = availability.injuryGamesMissed;
   Object.assign(line, nflStatLineFor({ form, pos: c.pos, games, passingDown, designedRuns }, rng));
   if ((c.pos === 'LB' || c.pos === 'EDGE') && programme?.plan.sport === 'nfl' && programme.plan.tactics === 'third-down-rush') {
     const pressureRng = keyedRng(JSON.stringify(['third-down rush', c.name, c.team, c.year]));

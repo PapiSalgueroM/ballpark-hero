@@ -1,3 +1,7 @@
+### December 13, 2026. NFL injury archive and college prospect names
+
+Both built NFL widths played the injury season, reopened the seven absences and 17 saved fixtures, and held the earlier and damaged optional saves exact. Both college recruiting offices identified which same-name prospect was selected and committed the other contact's exact ID. The earlier builds failed the matching archive and selection checks. Application types, Vite and all 15 site-output checks passed. The tenth offline batch added verified Season Review, Social Brands and Story checks. [NFL injury history](audits/NFL-CAREER-INJURY-HISTORY-2026-12-13.md) · [Recruiting names](audits/COLLEGE-RECRUITING-RETRY-2026-12-13.md#recruits-with-the-same-name) · [Tenth batch](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#tenth-offline-batch)
+
 ### December 13, 2026. College dates and pro availability
 
 Both College Football browser sizes kept all 12 dated games after rollover. Both linked NBA roles reopened the actual same-round and playoff starter covers. Three Front Office routes preserved the earlier recaps and cleared the old free-agent injury timer before the new signing. The predecessor and effective native controls reproduced the losses. Application types, Vite and all 15 site-output checks passed. [College calendar](audits/CFB-DYNASTY-DATED-SCHEDULE-2026-12-13.md) · [Starter cover](audits/NBA-SHARED-STARTER-COVER-2026-12-13.md) · [Market recovery](audits/FRONT-OFFICE-MARKET-INJURY-2026-12-13.md)

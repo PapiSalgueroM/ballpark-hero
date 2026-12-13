@@ -185,6 +185,12 @@ function RecruitingWindow({ trail, schoolName, result, trait, onAdvance, disable
   const matches = trail.recruits.filter(recruit => (!position || recruit.pos === position) && recruit.stars >= Number(minimumStars));
   const selected = matches.find(recruit => recruit.id === selectedId) ?? matches[0];
   const byId = new Map(trail.recruits.map(recruit => [recruit.id, recruit]));
+  const recruitLabel = (recruit: TrailRecruit) => {
+    const namesakes = trail.recruits.filter(other => other.name === recruit.name);
+    if (namesakes.length < 2) return recruit.name;
+    const number = namesakes.findIndex(other => other.id === recruit.id) + 1;
+    return `${recruit.name}, ${recruit.pos}, ${recruit.stars} stars, prospect ${number} of ${namesakes.length}`;
+  };
   const hoursLeft = trail.hoursPerWeek - hoursOf(plan);
   const visitsLeft = trail.visitsLeft - plan.filter(action => action.kind === 'visit').length;
   const nilLeft = trail.nilLeft - plan.reduce((total, action) => total + (action.kind === 'nil' ? action.amount ?? 0 : 0), 0);
@@ -248,7 +254,7 @@ function RecruitingWindow({ trail, schoolName, result, trait, onAdvance, disable
               <ul aria-label="Prospects" className="max-h-44 space-y-1 overflow-y-auto pr-1 sm:max-h-80">
                 {matches.map(recruit => (
                   <li key={recruit.id}>
-                    <button type="button" aria-label={`Open ${recruit.name}`} aria-pressed={selected?.id === recruit.id}
+                    <button type="button" aria-label={`Open ${recruitLabel(recruit)}`} aria-pressed={selected?.id === recruit.id}
                       className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-border px-2 py-1 text-left text-xs hover:bg-secondary aria-pressed:border-primary aria-pressed:bg-secondary"
                       onClick={() => setSelectedId(recruit.id)}>
                       <span className="min-w-0">
@@ -269,7 +275,8 @@ function RecruitingWindow({ trail, schoolName, result, trait, onAdvance, disable
         {plan.length > 0 && (
           <ul aria-label="Queued actions" className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-border px-2 py-1 text-xs">
             {plan.map((action, index) => {
-              const name = byId.get(action.recruitId)?.name ?? action.recruitId;
+              const recruit = byId.get(action.recruitId);
+              const name = recruit ? recruitLabel(recruit) : action.recruitId;
               const type = ACTION_NAME[action.kind];
               return (
                 <li key={`${action.recruitId}:${action.kind}`} className="flex items-center justify-between gap-2">
