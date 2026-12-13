@@ -59,6 +59,23 @@ describe("leagueInYear", () => {
     expect(leagueInYear(cremonese, 2026)).toBe("Serie B");
     expect(adjustClubsForYear([cremonese], 2026)).toEqual([cremonese]);
   });
+  it.each([2017, 2020])("links Benevento Calcio to its single Serie A place in %i", year => {
+    const member = ledgerLeague("Serie A", year)!;
+    expect(member.clubs.filter(name => name === "Benevento")).toEqual(["Benevento"]);
+    expect(member.others).not.toContain("benevento");
+    expect(member.clubs.length + member.others.length).toBe(20);
+    expect(clubLedgerSeason("Benevento", year)).toMatchObject({ key: "Serie A", canon: "Benevento", size: 20 });
+    expect(clubLedgerSeason("Benevento Calcio", year)).toMatchObject({ key: "Serie A", canon: "Benevento", size: 20 });
+  });
+  it("keeps Benevento in the current pool and outside the other historical Serie A editions", () => {
+    const benevento = CAREER_CLUB_POOL.find(row => row.id === "cm-benevento")!;
+    expect(benevento).toMatchObject({ name: "Benevento", league: "Serie B" });
+    for (const year of [2016, 2018, 2019, 2021, 2025]) expect(leagueInYear(benevento, year)).toBeNull();
+    expect(adjustClubsForYear([benevento], 2020)).toEqual([]);
+    expect(clubLedgerSeason(benevento.name, 2026)).toBeNull();
+    expect(leagueInYear(benevento, 2026)).toBe("Serie B");
+    expect(adjustClubsForYear([benevento], 2026)).toEqual([benevento]);
+  });
 });
 
 describe("clubLedgerSeason and ledgerLeague", () => {

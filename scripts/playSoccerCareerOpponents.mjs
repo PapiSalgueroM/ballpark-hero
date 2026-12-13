@@ -17,8 +17,8 @@
  * PLAY_CAREER_OPPONENTS_CONTROL=unnamed patches the served name projection,
  * with an exact single-match guard, without writing built files. Naming
  * checks must fail and the run exits 1. A missing control needle is an error.
- * PLAY_CAREER_OPPONENTS_SCOPE=cremonese opens the 2025 Lazio archive.
- * The cremonese-unlinked control restores its prior served Serie A row.
+ * PLAY_CAREER_OPPONENTS_SCOPE=cremonese or benevento opens the matching Lazio archive.
+ * The matching cremonese-unlinked or benevento-unlinked control restores its prior served Serie A row.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -38,6 +38,8 @@ const CONTROL = process.env.PLAY_CAREER_OPPONENTS_CONTROL || '';
 const historicalCases = {
   cremonese: { opponent: 'Cremonese', year: 2025, finish: 13, homeDerby: [2, 1],
     priorUnnamed: ['cremonese', 'hellas verona', 'pisa'] },
+  benevento: { opponent: 'Benevento', year: 2020, finish: 16, homeDerby: [0, 1],
+    priorUnnamed: ['uc sampdoria|sampdoria', 'hellas verona', 'spezia', 'benevento', 'crotone'] },
 };
 assert(SCOPE === '' || Object.prototype.hasOwnProperty.call(historicalCases, SCOPE), 'Unknown opponent scope');
 const historical = historicalCases[SCOPE];

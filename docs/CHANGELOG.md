@@ -4,7 +4,7 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
-- Soccer Career links Cremonese to six sourced historical Serie A seasons, preserving the saved results when reopening an earlier campaign. [Historical membership](audits/SOCCER-CAREER-CREMONESE-MEMBERSHIP-2026-12-12.md)
+- Soccer Career links Cremonese and Benevento to their sourced historical Serie A seasons, preserving settled results when reopening an earlier campaign. [Cremonese membership](audits/SOCCER-CAREER-CREMONESE-MEMBERSHIP-2026-12-12.md) · [Benevento membership](audits/SOCCER-CAREER-BENEVENTO-MEMBERSHIP-2026-12-12.md)
 
 - Soccer Career shows separate Championship play-off starts and minutes. NBA Shared Season preserves current rosters and the market when there is no accepted transaction. [Play-off stats](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md#championship-play-off-participation) · [Roster authority](audits/NBA-SHARED-ROSTER-AUTHORITY-2026-12-12.md)
 

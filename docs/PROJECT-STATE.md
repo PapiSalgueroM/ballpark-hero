@@ -1,3 +1,7 @@
+### December 12, 2026. Benevento historical fixtures
+
+Benevento now links to its two sourced Serie A tables. Phone and desktop kept all 38 Lazio fixtures, showed the team home and away and reopened the original Roma derby. Both views held the admitted save byte for byte. [Membership evidence](audits/SOCCER-CAREER-BENEVENTO-MEMBERSHIP-2026-12-12.md)
+
 ### December 12, 2026. Cremonese historical fixtures
 
 Six sourced historical Serie A seasons now link to the playable Cremonese. Both browser sizes reopened the correct Lazio fixtures and original derby result. The existing version migration kept the original bytes in recovery, and subsequent reads held the accepted save byte for byte. The served predecessor changed only the expected Cremonese checks. [Membership evidence](audits/SOCCER-CAREER-CREMONESE-MEMBERSHIP-2026-12-12.md)
