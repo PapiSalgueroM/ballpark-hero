@@ -1,0 +1,157 @@
+// Run against a built loopback site. --fixture-only verifies the real completed season without Chromium.
+import '../lib/offlineTransport.cjs';
+import assert from 'node:assert/strict';
+import { buildSync } from 'esbuild';
+
+const base = new URL(process.env.BASE ?? 'http://127.0.0.1:4271');
+assert(base.protocol === 'http:' && base.hostname === '127.0.0.1');
+const key = 'nba-front-office-save-v1';
+const { outputFiles } = buildSync({
+  stdin: { resolveDir: process.cwd(), loader: 'ts', contents: `
+    import { initNbaLeague, NBA_ROUNDS, nbaTipOff, simRound, runNbaPlayoffs } from './src/lib/nbaFrontOffice';
+    import { nbaCloseSeasonStats } from './src/lib/nbaSeasonStats';
+    import { appendFoRoundHistory, foRatingChanges } from './src/lib/foRoundHistory';
+    import { isSavedFrontOfficePostseason } from './src/lib/frontOfficeSave';
+    import { keyedRng } from './src/lib/keyedRng';
+
+    const league = initNbaLeague(keyedRng('NBA classic preserved results roster'));
+    league.inSeasonRatings = true;
+    const rng = keyedRng('NBA classic preserved results season');
+    const myTeam = 'BOS';
+    nbaTipOff(league, rng, myTeam);
+    let roundHistory = null, lastRound = null;
+    for (let round = 1; round <= NBA_ROUNDS; round++) {
+      league.round = round;
+      const opening = new Map(league.teams[myTeam].players.map(player => [player.id, player.ovr]));
+      const report = simRound(league, myTeam, rng);
+      const result = { round, team: myTeam, season: league.season, wins: report.myWins, losses: report.myLosses, notes: report.notes.slice(0, 4) };
+      roundHistory = appendFoRoundHistory(roundHistory, lastRound, result, foRatingChanges(league.teams[myTeam].players, opening));
+      lastRound = result;
+    }
+    const postseason = runNbaPlayoffs(league, rng);
+    league.champions.push({ season: league.season, team: postseason.champion });
+    nbaCloseSeasonStats(league);
+    if (!isSavedFrontOfficePostseason(postseason, league, 'NBA')) throw new Error('NBA fixture did not settle its postseason');
+    export const fixture = { league, myTeam, postseason: { ...postseason, gradeLine: null, tax: null }, roundHistory, lastRound,
+      phase: 'recap', draftClass: null, picksLeft: 0, trust: 100, seasonsPlayed: 1, titles: 0 };
+  ` },
+  bundle: true, platform: 'node', format: 'esm', write: false, tsconfig: 'tsconfig.app.json',
+});
+const { fixture } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+const legacy = process.argv.includes('--legacy-only');
+const { season } = fixture.league;
+const { champion, series } = fixture.postseason;
+const rounds = (legacy ? [] : fixture.roundHistory.rounds).map(({ round, wins, losses }) => ({ round, wins, losses }));
+assert.equal(series.length, 21);
+assert.deepEqual(series.at(-1), { name: 'NBA Finals', home: 'BOS', away: 'DEN', homeWins: 2, awayWins: 4, winner: 'DEN' });
+if (legacy) {
+  delete fixture.roundHistory;
+  delete fixture.lastRound;
+} else {
+  assert.equal(rounds.length, 20);
+  assert.deepEqual(rounds[10], { round: 11, wins: 3, losses: 1 });
+  assert.equal(rounds.reduce((games, row) => games + row.wins + row.losses, 0), 80);
+}
+const input = JSON.stringify(fixture, null, 2);
+const expected = [{ v: 1, season, team: fixture.myTeam, rounds, postseason: { champion, series } }];
+console.log(`Classic NBA ${season}: ${rounds.length} stored round tallies / 21 settled series (${Buffer.byteLength(JSON.stringify(expected[0]))} UTF-8 bytes)`);
+if (process.argv.includes('--fixture-only')) process.exit(0);
+
+const { chromium } = await import('../lib/playwrightLoader.mjs');
+const browser = await chromium.launch({ args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
+try {
+  for (const width of [390, 1280]) {
+    const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block',
+      storageState: { cookies: [], origins: [{ origin: base.origin, localStorage: [{ name: key, value: input }, { name: 'cookie-consent', value: 'essential' }] }] } });
+    try {
+      await context.route('**/*', route => new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort());
+      await context.addInitScript(({ key, nextSeason }) => {
+        window.archiveProbe = { hold: true, refused: [], accepted: [] };
+        const set = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (item, bytes) {
+          if (item !== key || JSON.parse(bytes).league.season !== nextSeason) return set.call(this, item, bytes);
+          if (window.archiveProbe.hold) {
+            window.archiveProbe.refused.push(bytes);
+            throw new DOMException('NBA results archive control', 'QuotaExceededError');
+          }
+          set.call(this, item, bytes);
+          window.archiveProbe.accepted.push(bytes);
+        };
+      }, { key, nextSeason: season + 1 });
+      const page = await context.newPage();
+      page.setDefaultTimeout(15_000);
+      const read = () => page.evaluate(key => localStorage.getItem(key), key);
+      const draft = page.getByRole('button', { name: 'Go to the draft', exact: true });
+      const openPlay = () => page.getByText('Play', { exact: true }).click();
+      const results = page.getByRole('region', { name: 'Round results', exact: true });
+      const playoffButton = results.getByText('Playoff series', { exact: true });
+      const recallPast = async () => {
+        if (legacy) {
+          await results.getByRole('heading', { name: `${season} · Season results` }).waitFor();
+          assert.equal(await results.getByRole('combobox', { name: 'Played round' }).count(), 0);
+        } else {
+          await results.getByRole('combobox', { name: 'Played round' }).selectOption('11');
+          await results.getByText('Won 3 · Lost 1', { exact: true }).waitFor();
+        }
+      };
+      await page.goto(new URL('/nba-front-office', base).href);
+      await draft.waitFor();
+      assert.equal(await read(), input);
+      await draft.click();
+      await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.phase === 'draft', key);
+      assert.deepEqual(JSON.parse(await read()).postseason, fixture.postseason);
+      assert.deepEqual(JSON.parse(await read()).roundHistory, fixture.roundHistory);
+      let before;
+      for (let pick = 0; pick < 4; pick++) {
+        before = await read();
+        await page.getByRole('button', { name: /· age \d+/ }).first().click();
+        await page.waitForFunction(({ key, before }) => localStorage.getItem(key) !== before || window.archiveProbe.refused.length, { key, before });
+        if (await page.evaluate(() => window.archiveProbe.refused.length)) break;
+      }
+      const refused = await page.evaluate(() => window.archiveProbe.refused);
+      assert.equal(refused.length, 1);
+      assert.equal(await read(), before);
+      const retryArchive = JSON.parse(refused[0]).league.roundArchive;
+      assert(Array.isArray(retryArchive), 'The accepted draft must preserve the settled season tallies and series.');
+      assert.deepEqual(retryArchive, expected);
+      await page.evaluate(() => { window.archiveProbe.hold = false; });
+      await page.getByRole('button', { name: 'Retry save', exact: true }).click();
+      await page.waitForFunction(({ key, bytes }) => localStorage.getItem(key) === bytes, { key, bytes: refused[0] });
+      assert.deepEqual(await page.evaluate(() => window.archiveProbe.accepted), refused);
+      const rolled = await read();
+      const next = JSON.parse(rolled);
+      assert(next.phase === 'hub' && next.league.season === season + 1 && next.league.round === 1 && next.postseason === null);
+      await page.reload();
+      await openPlay();
+      await recallPast();
+      await playoffButton.click();
+      const list = results.getByRole('list', { name: 'Playoff series', exact: true }).getByRole('listitem');
+      assert.equal(await list.count(), 21);
+      assert.match(await list.filter({ hasText: 'NBA Finals' }).innerText(), /Boston Celtics 2\s*·\s*Denver Nuggets 4/);
+      assert.equal(await read(), rolled);
+
+      const semi = next.league.roundArchive[0].postseason.series[7];
+      const loser = semi.winner === semi.home ? 'away' : 'home';
+      semi[loser] = ['ATL', 'BOS', 'CLE'].find(team => team !== semi.home && team !== semi.away);
+      const altered = JSON.stringify(next);
+      assert.notEqual(altered, rolled);
+      await page.evaluate(({ key, altered }) => {
+        window.archiveProbe.hold = false;
+        localStorage.setItem(key, altered);
+      }, { key, altered });
+      await page.reload();
+      await openPlay();
+      if (legacy) assert.equal(await results.count(), 0);
+      else {
+        await recallPast();
+        assert.equal(await playoffButton.count(), 0);
+      }
+      assert.equal(await read(), altered);
+      console.log(`${width}px classic NBA exact rollover refusal/retry; ${legacy ? 'postseason only' : '20 regular tallies'} and 21 stored series; altered progression isolated`);
+    } finally {
+      await context.close();
+    }
+  }
+} finally {
+  await browser.close();
+}

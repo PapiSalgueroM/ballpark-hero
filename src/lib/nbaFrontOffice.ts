@@ -21,6 +21,7 @@ import { nbaRotationSlots, nbaReconcileRotation } from './nbaRotation';
 /* Round 851: a booked, balanced schedule, shared with MLB and the NHL. */
 import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
 import { reviewFoRoundRatings, type FoGrowth } from './foRoundRating';
+import type { NbaArchivedRoundSeason } from './nbaFoRoundArchive';
 
 /**
  * NBA Front Office engine (2026-08-05). Basketball sibling of
@@ -112,6 +113,8 @@ export interface NbaLeague {
    * season it was saved in the old way and is booked at its next summer.
    */
   schedule?: FoSchedule;
+  /** Accepted round and playoff results from previous editions of classic Front Office. */
+  roundArchive?: NbaArchivedRoundSeason[];
 }
 
 /* Round 568: this counter used to live at module scope, which restarts on

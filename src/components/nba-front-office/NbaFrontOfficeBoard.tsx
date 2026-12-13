@@ -23,6 +23,7 @@ import {
 } from '@/lib/nbaFrontOffice';
 import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundHistory, type FoRoundHistory } from '@/lib/foRoundHistory';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
+import { archiveNbaFoRounds, readNbaFoRoundArchive } from '@/lib/nbaFoRoundArchive';
 import { FoCapPanel } from '@/components/front-office-shared/FoCapPanel';
 import { FoAwardBadge } from '@/components/front-office-shared/FoAwardBadge';
 /* Round 824: the season's lines and awards, engine in nbaSeasonStats.ts, box shared. */
@@ -300,6 +301,7 @@ export default function NbaFrontOfficeBoard() {
      press guard), and its chances before the draw, worked out once a night: they walk every run of the lottery. */
   const earnedUi = useGmEarnedDraft([gm, phase, league]);
   const earnedNight = gm && league ? nbaDraftNightOf(gm, league) : null;
+  const archivedRounds = useMemo(() => league ? readNbaFoRoundArchive(league) : [], [league]);
   const earnedChances = useMemo(
     () => (earnedNight ? nbaDraftChances(earnedNight, myTeam) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -765,6 +767,7 @@ export default function NbaFrontOfficeBoard() {
     /* Round 722: the GM's club is named so the summer leaves it to him.
        Round 1018: with the desk on, the summer runs through the re-sign desk:
        nobody of yours leaves on the engine's coin flip. */
+    const roundArchive = archiveNbaFoRounds(lg, myTeam, roundHistory.current, lastRound.current, champion ? { series, champion } : undefined);
     let notes: string[];
     if (deskNow) {
       const summer = nbaDeskOffseason(lg, deskNow, myTeam, Math.random);
@@ -772,6 +775,7 @@ export default function NbaFrontOfficeBoard() {
       notes = [...summer.lines, ...summer.notes];
       setGm(summer.desk);
     } else notes = nbaOffseason(lg, Math.random, myTeam);
+    if (roundArchive) lg.roundArchive = roundArchive;
     lastRound.current = null;
     roundHistory.current = null;
     /* Round 180: ownership re-reads the roster and sets next season's ask. */
@@ -1160,8 +1164,26 @@ export default function NbaFrontOfficeBoard() {
   const room = nbaCapRoom(my, league.cap);
   const strength = Math.round(nbaStrength(my));
   const last = lastRound.current;
+  const playoffSeries = (season: number) => {
+    const postseason = archivedRounds.find(row => row.season === season)?.postseason;
+    if (!postseason) return null;
+    return <details key={season} className="rounded-lg border border-border px-2">
+      <summary className="cursor-pointer py-2.5 font-semibold">Playoff series</summary>
+      <ul aria-label="Playoff series" className="grid max-h-64 gap-1 overflow-y-auto pb-2 sm:grid-cols-2">
+        {postseason.series.map(row => (
+          <li key={row.name + row.home} className="rounded-lg bg-muted/30 p-2 text-muted-foreground">
+            <span className="block font-medium text-foreground">{row.name}</span>
+            <span className={row.winner === row.home ? 'font-semibold text-foreground' : undefined}>{label(row.home)} {row.homeWins}</span>
+            {' · '}
+            <span className={row.winner === row.away ? 'font-semibold text-foreground' : undefined}>{label(row.away)} {row.awayWins}</span>
+          </li>
+        ))}
+      </ul>
+    </details>;
+  };
   const roundResults = <FoRoundResults completed={foCompletedRounds(league, NBA_ROUNDS)} history={roundHistory.current}
-    lastRound={last ? { ...last, reports: restReports(last.rest) } : null} />;
+    lastRound={last ? { ...last, reports: restReports(last.rest) } : null}
+    archived={{ season: league.season, entries: archivedRounds, playoffSeries }} />;
   /* Round 722: the tax as it stands today, shown all season as a projection. */
   const view = nbaTaxView(my, league);
 

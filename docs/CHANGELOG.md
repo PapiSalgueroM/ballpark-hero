@@ -4,6 +4,8 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- College Football Dynasty reopens the school's completed schedule and the saved postseason from recruiting and later seasons. Classic NBA Front Office reopens the club's earlier round tallies and settled playoff series from Round results. [College Football archive](audits/CFB-DYNASTY-SEASON-ARCHIVE-2026-12-12.md) · [Classic NBA archive](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#classic-nba-season-archive)
+
 - MLB Front Office reopens October series and recorded pitching choices from an accepted season after the draft. [October history](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#mlb-postseason-archive)
 
 - Missing XI Unlimited keeps the accepted round when a stale or refused guess arrives. A player can reload the current round or retry the same guess. [Unlimited saves](audits/MISSING-XI-UNLIMITED-SAVE-LOCK-2026-12-12.md)

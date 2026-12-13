@@ -1,0 +1,133 @@
+/* Play through a CFB season and reopen its accepted scores after recruiting. */
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
+import { build } from 'esbuild';
+import { chromium } from '../lib/playwrightLoader.mjs';
+
+const key = 'cfb-dynasty-save-v1';
+const path = '/cfb-dynasty';
+const site = new URL(process.env.BASE || 'http://127.0.0.1:' + (process.env.CFB_ARCHIVE_PORT || 45454));
+assert(['http:', 'https:'].includes(site.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname), 'Use loopback.');
+const bundle = await build({ stdin: { loader: 'ts', resolveDir: process.cwd(), contents:
+  "import { CFB_SCHOOLS } from './src/lib/cfbDynasty'; export const names = Object.fromEntries(CFB_SCHOOLS.map(s => [s.id, s.name]));",
+}, tsconfig: 'tsconfig.app.json', bundle: true, write: false, format: 'esm', platform: 'node' });
+const { names } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+assert.equal(names.ALA, 'Alabama');
+if (process.env.CFB_ARCHIVE_FIXTURE_ONLY === '1') {
+  console.log('Football dynasty labels for ' + Object.keys(names).length + ' schools loaded from the engine.');
+  process.exit(0);
+}
+const html = await readFile('dist/index.html', 'utf8');
+const entry = html.match(/\/assets\/index-[\w-]+\.js/)?.[0];
+assert.ok(entry);
+const host = process.env.BASE ? null : spawn(process.execPath, ['scripts/lib/hostLikeServer.mjs', 'dist', site.port],
+  { windowsHide: true, stdio: 'ignore' });
+const raw = page => page.evaluate(key => localStorage.getItem(key), key);
+const put = (page, bytes) => page.evaluate(({ key, bytes }) => localStorage.setItem(key, bytes), { key, bytes });
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const past = page => page.locator('[data-cfb-season-archive]');
+
+async function review(page, archive) {
+  const panel = past(page);
+  await panel.getByText('Past seasons', { exact: true }).click();
+  await panel.getByText(names[archive.school] + ' · ' + archive.season, { exact: true }).click();
+  const regular = panel.getByRole('list', { name: names[archive.school] + ' ' + archive.season + ' schedule results' });
+  const playoffs = panel.getByRole('list', { name: archive.season + ' postseason results' });
+  assert.deepEqual(await regular.getByRole('listitem').allTextContents(), archive.regular.map(g =>
+    'Week ' + g.round + ' · ' + (g.home ? 'vs ' : 'at ') + names[g.opp] + ' · ' + (g.won ? 'W ' : 'L ') + g.us + '-' + g.them));
+  assert.deepEqual(await playoffs.getByRole('listitem').allTextContents(), [...archive.ccgs, ...archive.bracket].map(g =>
+    g.name + ' · ' + names[g.home] + ' ' + g.hs + ', ' + names[g.away] + ' ' + g.as + ' · ' + names[g.winner] + ' won'));
+}
+
+let browser;
+try {
+  let served;
+  for (let i = 0; i < 50 && served !== html; i++) {
+    served = await fetch(new URL('/', site), { redirect: 'error' }).then(r => r.text()).catch(() => null);
+    if (served !== html) await delay(150);
+  }
+  assert.ok(served === html, 'The served index must match the local build.');
+  console.log('entry ' + entry);
+  browser = await chromium.launch();
+  for (const width of [390, 1280]) {
+    const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block',
+      storageState: { cookies: [], origins: [{ origin: site.origin, localStorage: [
+        { name: 'cookie-consent', value: 'essential' }, { name: 'rules-gate-seen:' + path, value: '1' },
+      ] }] } });
+    try {
+      await context.route('**/*', route => new URL(route.request().url()).origin === site.origin ? route.continue() : route.abort());
+      await context.routeWebSocket('**/*', socket => socket.close());
+      const page = await context.newPage();
+      const errors = [];
+      page.setDefaultTimeout(15000);
+      page.on('pageerror', error => errors.push(error.message));
+      await page.goto(new URL(path, site).href, { waitUntil: 'domcontentloaded' });
+      await button(page, /^Alabama Prestige/).click();
+      await button(page, 'Play').click();
+      for (let week = 1; week < 12; week++) await button(page, 'Play Week ' + week).click();
+      await button(page, 'Final week + the Playoff').click();
+      const trail = button(page, 'Hit the recruiting trail');
+      await trail.waitFor();
+      const closed = JSON.parse(await raw(page));
+      assert.equal(closed.phase, 'recap');
+      assert.equal(closed.st.completedSeasons?.length, 1, 'The accepted final must record the completed school schedule and playoff results.');
+      const [archive] = closed.st.completedSeasons;
+      assert.deepEqual([archive.season, archive.school, archive.regular.length, archive.ccgs.length, archive.bracket.length],
+        [2026, 'ALA', 12, 4, 11]);
+      assert.deepEqual([archive.regular, archive.ccgs, archive.bracket], [closed.st.mySlate, closed.postseason.ccgs, closed.postseason.bracket]);
+      delete closed.st.completedSeasons;
+      const earlier = JSON.stringify(closed);
+      await put(page, earlier);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await trail.waitFor();
+      assert.ok(await raw(page) === earlier, 'An earlier held recap is read without changing its bytes.');
+
+      await page.evaluate(key => {
+        const put = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(name, value) {
+          if (this === localStorage && name === key && JSON.parse(value).phase === 'recruit' && !window.refusedCfbArchive) {
+            window.refusedCfbArchive = value;
+            throw new DOMException('CFB archive quota control', 'QuotaExceededError');
+          }
+          return put.call(this, name, value);
+        };
+      }, key);
+      await trail.click();
+      await button(page, 'Retry save').waitFor();
+      assert.ok(await raw(page) === earlier, 'Refusing recruiting leaves the held recap exact.');
+      const attempted = await page.evaluate(() => window.refusedCfbArchive);
+      assert.deepEqual(JSON.parse(attempted).st.completedSeasons, [archive]);
+      await button(page, 'Retry save').click();
+      await button(page, 'Close the class, run it back').waitFor();
+      assert.ok(await raw(page) === attempted, 'Recruiting retries the exact prepared archive.');
+      await review(page, archive);
+      assert.ok(await raw(page) === attempted, 'Viewing the archive does not change recruiting bytes.');
+      await button(page, 'Close the class, run it back').click();
+      await button(page, 'Schedule').waitFor();
+      const next = await raw(page);
+      const reopened = JSON.parse(next);
+      assert.deepEqual([reopened.st.season, reopened.st.round, reopened.st.mySlate, reopened.st.completedSeasons], [2027, 1, [], [archive]]);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await button(page, 'Schedule').click();
+      await review(page, archive);
+      assert.ok(await raw(page) === next, 'Rollover and reload retain the earlier schedule and bracket.');
+
+      const title = reopened.st.completedSeasons[0].bracket.at(-1);
+      assert.notEqual(title.hs, title.as);
+      [title.hs, title.as] = [title.as, title.hs];
+      const damaged = JSON.stringify(reopened);
+      await put(page, damaged);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await button(page, 'Schedule').click();
+      assert.equal(await past(page).count(), 0, 'The swapped score conflicts with the saved title winner.');
+      assert.ok(await raw(page) === damaged);
+      assert.deepEqual(errors, []);
+      console.log(width + 'px: accepted 12 weeks and 15 postseason scores, exact older read and retry, 2027 reload and score conflict control.');
+    } finally { await context.close(); }
+  }
+} finally {
+  await browser?.close();
+  host?.kill();
+}

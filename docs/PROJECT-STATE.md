@@ -1,3 +1,7 @@
+### December 12, 2026. College Football and classic NBA season history
+
+Both built widths reopened the 12-week Alabama schedule and 15 postseason games after recruiting and the next season. Classic NBA reopened the normal 20-round Boston edition and an earlier playoffs-only one, each with 21 settled series. Both modes held the earlier bytes through refusal and committed an exact retry. The old build missed each archive at its intended check. The 34 College and 93 classic NBA focused cases, application types, Vite and all 15 site-output checks passed. [College Football archive](audits/CFB-DYNASTY-SEASON-ARCHIVE-2026-12-12.md) · [Classic NBA archive](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#classic-nba-season-archive)
+
 ### December 12, 2026. MLB Front Office October history
 
 Both built widths held the exact winter save through refusal and retry, then reopened all 11 actual October series. The normal edition retained all 162 Boston winners. The earlier Yankees recap kept its recorded short-rest start and the 11 series with no regular rows. Changing a postseason advancement left the regular results available. Changing an October start left the series intact. The earlier build failed at the missing postseason archive. All 126 focused cases, application types, Vite and the 15 site-output checks passed. [October history](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#mlb-postseason-archive)

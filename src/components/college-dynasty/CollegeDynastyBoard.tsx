@@ -158,6 +158,7 @@ export interface CollegeSport<T extends CollegeTeam, S extends CollegeState<T>, 
 
   /** The recap between the headline and the ledger's end. */
   RecapBody: (view: CollegeRecapView<T, S, R>) => ReactNode;
+  SeasonArchive?: (view: Pick<CollegeRecapView<T, S, R>, 'st' | 'label'>) => ReactNode;
   recapTitles: string;
   share: (st: S, isChamp: boolean, recap: R, label: (id: string) => string) => { gameName: string; gamePath: string; score: string; customText: string };
   words: CollegeWords<T, S, Rc>;
@@ -782,6 +783,8 @@ export default function CollegeDynastyBoard<
   }
 
   const school = sport.schoolMap.get(st.myTeam)!;
+  const SeasonArchive = sport.SeasonArchive;
+  const pastSeasons = SeasonArchive ? <SeasonArchive st={st} label={label} /> : null;
   const strength = Math.round(sport.strength(my));
   const ratingReview = st.ratingReview?.teamId === st.myTeam ? st.ratingReview : undefined;
   const ratingChanges = new Map(ratingReview?.changes.map(({ id, from, to }) => {
@@ -920,6 +923,7 @@ export default function CollegeDynastyBoard<
         error={saveIssue ? 'The recruiting decision could not be saved. Keep this page open and try again.' : ''} />
       {retryButton}
       <CollegeCareerBadges facts={st} />
+      {pastSeasons}
     </div>;
   }
 
@@ -1028,6 +1032,7 @@ export default function CollegeDynastyBoard<
           </div>
         )}
         <CollegeCareerBadges facts={st} />
+        {pastSeasons}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <p className="mb-1 text-center text-[10px] font-bold uppercase tracking-wider text-muted-foreground">High school board</p>
@@ -1255,6 +1260,8 @@ export default function CollegeDynastyBoard<
           )}
         </div>
       )}
+
+      {!seatCard && tab === 'schedule' && pastSeasons}
 
       {!seatCard && tab === 'rankings' && (
         <div className="rounded-2xl border border-border bg-card p-3">

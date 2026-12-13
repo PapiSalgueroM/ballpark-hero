@@ -83,6 +83,7 @@ import path from 'node:path';
 import CfbDynastyBoard from '@/components/cfb-dynasty/CfbDynastyBoard';
 import CbbDynastyBoard from '@/components/cbb-dynasty/CbbDynastyBoard';
 import { initCfb, CFB_SCHOOL_MAP } from '@/lib/cfbDynasty';
+import { readCfbSeasonArchive } from '@/lib/cfbSeasonArchive';
 import { initCbb, CBB_SCHOOL_MAP } from '@/lib/cbbDynasty';
 import { makeIdMinter } from '@/lib/entityIds';
 import { isSimulationWorldId } from '@/lib/simulationWorldId';
@@ -173,6 +174,8 @@ function run(sport: Sport): Step[] {
     const kept = view.container.cloneNode(true) as HTMLElement;
     const seatNodes = [...kept.querySelectorAll('[data-college-seat]')];
     seatNodes.forEach(n => n.remove());
+    // The earlier walkthrough predates the separately verified CFB archive.
+    if (sport.name === 'cfb') kept.querySelectorAll('[data-cfb-season-archive]').forEach(n => n.remove());
     const html = kept.innerHTML;
     /* The text without the celebration keyframes, so the head reads as the screen does. */
     const shown = kept.cloneNode(true) as HTMLElement;
@@ -184,12 +187,19 @@ function run(sport: Sport): Step[] {
       const parsed = JSON.parse(raw);
       seatInSave = !!parsed?.st && Object.prototype.hasOwnProperty.call(parsed.st, 'seat');
       const worldInSave = !!parsed?.st && Object.prototype.hasOwnProperty.call(parsed.st, 'worldId');
-      if (seatInSave || worldInSave) {
+      const archiveInSave = sport.name === 'cfb' && !!parsed?.st && Object.prototype.hasOwnProperty.call(parsed.st, 'completedSeasons');
+      if (seatInSave || worldInSave || archiveInSave) {
         if (JSON.stringify(parsed) !== raw) throw new Error(`${sport.name} ${step}: the comparison expects the exact JSON serialization`);
         if (worldInSave && !isSimulationWorldId(parsed.st.worldId)) throw new Error(`${sport.name} ${step}: malformed world identity`);
         delete parsed.st.seat;
         // The save-lock tests cover the generated ID and its legacy shape.
         delete parsed.st.worldId;
+        if (archiveInSave) {
+          if (!Array.isArray(parsed.st.completedSeasons) || !parsed.st.completedSeasons.length
+            || readCfbSeasonArchive(parsed.st).length !== parsed.st.completedSeasons.length)
+            throw new Error(sport.name + ' ' + step + ': malformed completed season receipt');
+          delete parsed.st.completedSeasons;
+        }
         raw = JSON.stringify(parsed);
       }
     }
@@ -302,6 +312,7 @@ function run(sport: Sport): Step[] {
   /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
   const old: any = JSON.parse(recapSave);
   delete old.postseason; delete old.march;
+  if (sport.name === 'cfb') delete old.st.completedSeasons;
   localStorage.setItem(sport.key, JSON.stringify(old));
   view = render(<sport.Board />);
   snap('old recap save');

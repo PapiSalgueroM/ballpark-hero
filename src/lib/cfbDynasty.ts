@@ -238,6 +238,7 @@ export interface CfbState {
   myTitles: number;
   seasonsPlayed: number;
   heismanWinners: string[];
+  completedSeasons?: import('./cfbSeasonArchive').CfbSeasonReceipt[];
   /** Round 728: present once the program layer (staff, rivalry week,
    *  strength of schedule) is on. Absent means the pre-728 game, untouched. */
   depth?: number;
