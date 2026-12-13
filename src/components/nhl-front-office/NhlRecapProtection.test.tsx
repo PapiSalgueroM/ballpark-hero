@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import NhlFrontOfficeBoard from '@/components/nhl-front-office/NhlFrontOfficeBoard';
 import { nhlCareerKitLoader } from '@/components/nhl-front-office/nhlCareerKitLoad';
@@ -66,6 +66,34 @@ beforeAll(async () => { await nhlCareerKitLoader.load(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
 
 describe('NHL Front Office legacy recap recovery', () => {
+  it('archives the saved playoff series from an earlier recap with no regular round receipts', () => {
+    const { raw, recap } = plant(true);
+    const previous = JSON.parse(raw);
+    expect(previous.roundHistory).toBeUndefined();
+    expect(previous.lastRound).toBeUndefined();
+    expect(previous.postseason.series).toHaveLength(15);
+    render(<NhlFrontOfficeBoard />);
+    fireEvent.click(screen.getByRole('button', { name: 'Go to the draft' }));
+    for (let pick = 0; pick < 8 && JSON.parse(stored()!).phase === 'draft'; pick++) {
+      fireEvent.click(within(screen.getByRole('region', { name: 'Draft prospects' })).getAllByRole('button', { name: /· age \d+/ })[0]);
+    }
+    const bytes = stored()!;
+    const next = JSON.parse(bytes);
+    expect(next).toMatchObject({ phase: 'hub', league: { season: recap.league.season + 1, round: 1 } });
+    expect(next.league.roundArchive).toEqual([{ v: 1, season: recap.league.season, team: recap.myTeam, rounds: [],
+      postseason: { champion: previous.postseason.champion, series: previous.postseason.series } }]);
+    cleanup();
+    render(<NhlFrontOfficeBoard />);
+    fireEvent.click(screen.getByText('Play', { exact: true }));
+    const archive = within(screen.getByRole('region', { name: 'Round results' }));
+    expect(archive.getByRole('heading', { name: `${recap.league.season} · Season results` })).toBeVisible();
+    expect(archive.queryByRole('combobox', { name: 'Played round' })).toBeNull();
+    fireEvent.click(archive.getByText('Playoff series', { exact: true }));
+    expect(within(archive.getByRole('list', { name: 'Saved playoff series' })).getAllByRole('listitem')).toHaveLength(15);
+    expect(stored()).toBe(bytes);
+    expect(localStorage.getItem(neighbor)).toBe(peer);
+  });
+
   it('retains the exact closed season before opening the draft and reloads the same prospects', () => {
     const { raw, recap } = plant();
     const writes = vi.spyOn(Storage.prototype, 'setItem');

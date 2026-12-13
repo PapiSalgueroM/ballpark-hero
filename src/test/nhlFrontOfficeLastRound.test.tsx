@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import NhlFrontOfficeBoard from '@/components/nhl-front-office/NhlFrontOfficeBoard';
 import { nhlCareerKitLoader } from '@/components/nhl-front-office/nhlCareerKitLoad';
 import { archiveNhlFoRounds } from '@/lib/nhlFoRoundArchive';
-import { initNhlLeague, nhlAiMoves, nhlBookSeason, NHL_FO_ROUNDS, simNhlRound, type NhlLeague, type NhlProspect } from '@/lib/nhlFrontOffice';
+import { NHL_TEAM_MAP } from '@/data/conquestDataNhl';
+import { initNhlLeague, nhlAiMoves, nhlBookSeason, NHL_FO_ROUNDS, simNhlRound, type NhlLeague, type NhlProspect, type NhlSeriesResult } from '@/lib/nhlFrontOffice';
 import { keyedRng } from '@/lib/keyedRng';
 import type { FoRoundResult } from '@/lib/foRoundHistory';
 
@@ -19,6 +20,7 @@ const openRound = () => fireEvent.click(screen.getByText('Play', { exact: true }
 const roundResults = () => within(screen.getByRole('region', { name: 'Round results' }));
 const shownRatings = () => within(roundResults().getByRole('list', { name: 'Rating changes' })).getAllByRole('listitem').map(row => row.textContent);
 const ratingLines = (changes: [string, number, number][]) => changes.map(([name, delta, overall]) => `${name} ${delta > 0 ? '+' : ''}${delta} OVR to ${overall}`);
+const clubName = (id: string) => `${NHL_TEAM_MAP.get(id)!.city} ${NHL_TEAM_MAP.get(id)!.name}`;
 
 function fixture(round: number) {
   const league = initNhlLeague(keyedRng('round history fixture'));
@@ -55,6 +57,7 @@ describe('NHL Front Office last round', () => {
   it('carries only Boston’s accepted rounds through the offseason and reopens the original overtime loss', async () => {
     await nhlCareerKitLoader.load();
     const league = initNhlLeague(keyedRng('NHL accepted outcome team'));
+    const regularRangers = () => within(roundResults().getByRole('list', { name: 'Game outcomes' })).getByText(/New York Rangers/).closest('li');
     league.inSeasonRatings = true;
     league.schedule = nhlBookSeason(league, keyedRng('NHL accepted outcome fixtures'));
     install(league);
@@ -71,7 +74,8 @@ describe('NHL Front Office last round', () => {
     expect(recap.phase).toBe('recap');
     expect(recap.roundHistory.rounds).toHaveLength(NHL_FO_ROUNDS);
     expect(recap.roundHistory.rounds.flatMap((row: FoRoundResult) => row.gameOutcomes ?? [])).toHaveLength(80);
-    expect(recap.postseason.series.length).toBeGreaterThan(0);
+    expect(recap.postseason.series).toHaveLength(15);
+    expect(recap.postseason.series.at(-1)).toEqual({ name: 'Stanley Cup Final', home: 'NYR', away: 'COL', homeWins: 4, awayWins: 1, winner: 'NYR' });
     expect(archiveNhlFoRounds(recap.league, team, null, null)).toBeUndefined();
     const earlierTally = { ...first, team, season: league.season, gameOutcomes: undefined };
     expect(archiveNhlFoRounds(recap.league, team, null, earlierTally)).toEqual([
@@ -103,12 +107,13 @@ describe('NHL Front Office last round', () => {
     const next = JSON.parse(refused[0]);
     const edition = next.league.roundArchive?.[0];
     expect(edition).toMatchObject({ v: 1, season: league.season, team, rounds: expect.any(Array) });
+    expect(edition.postseason).toEqual({ series: recap.postseason.series, champion: recap.postseason.champion });
     expect(edition.rounds).toEqual(recap.roundHistory.rounds.map((row: FoRoundResult) => ({
       round: row.round, wins: row.wins, losses: row.losses, otLosses: row.otLosses,
       booked: row.gameOutcomes!.map(({ fixtureIndex, home, away }) => [fixtureIndex, home, away]),
       outcomes: row.gameOutcomes!.map(({ winner, overtime }) => [winner, overtime]),
     })));
-    console.log(`NHL season archive: ${Buffer.byteLength(JSON.stringify(edition))} UTF-8 bytes for 80 own-club outcomes`);
+    console.log(`NHL season archive: ${Buffer.byteLength(JSON.stringify(edition))} UTF-8 bytes for 80 own-club outcomes and 15 postseason series`);
     write.mockRestore();
     fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
     expect(localStorage.getItem(key)).toBe(refused[0]);
@@ -121,17 +126,54 @@ describe('NHL Front Office last round', () => {
     openRound();
     fireEvent.change(roundResults().getByRole('combobox', { name: 'Played round' }), { target: { value: '1' } });
     expect(roundResults().getByRole('heading', { name: /2026.*Round 1 results/ })).toBeVisible();
-    expect(roundResults().getByText(/New York Rangers/).closest('li')).toHaveTextContent('OT loss');
+    expect(regularRangers()).toHaveTextContent('OT loss');
+    fireEvent.click(roundResults().getByText('Playoff series', { exact: true }));
+    const actualSeries = within(roundResults().getByRole('list', { name: 'Saved playoff series' })).getAllByRole('listitem');
+    expect(actualSeries.map(row => [...row.children].map(child => child.textContent))).toEqual(recap.postseason.series.map((row: NhlSeriesResult) =>
+      [row.name, `${clubName(row.home)} ${row.homeWins}`, `${clubName(row.away)} ${row.awayWins}`]));
     expect(localStorage.getItem(key)).toBe(refused[0]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Play Round 1' }));
     const current = localStorage.getItem(key)!;
     expect(roundResults().getByRole('heading', { name: 'Round 1 results' })).toBeVisible();
+    expect(roundResults().queryByText('Playoff series', { exact: true })).toBeNull();
     expect(read().league.roundArchive[0]).toEqual(edition);
     fireEvent.change(roundResults().getByRole('combobox', { name: 'Season' }), { target: { value: String(league.season) } });
     fireEvent.change(roundResults().getByRole('combobox', { name: 'Played round' }), { target: { value: '1' } });
-    expect(roundResults().getByText(/New York Rangers/).closest('li')).toHaveTextContent('OT loss');
+    expect(regularRangers()).toHaveTextContent('OT loss');
     expect(localStorage.getItem(key)).toBe(current);
+
+    for (const fault of ['absent', 'tied', 'wrong advance', 'changed champion']) {
+      const variant = JSON.parse(current);
+      const archived = variant.league.roundArchive[0];
+      if (fault === 'absent') delete archived.postseason;
+      else {
+        const [firstSemi, siblingSemi, divisionFinal] = archived.postseason.series;
+        const final = archived.postseason.series.at(-1);
+        if (fault === 'tied') final.awayWins = final.homeWins;
+        if (fault === 'wrong advance') {
+          divisionFinal.home = firstSemi.winner === firstSemi.home ? firstSemi.away : firstSemi.home;
+          if (divisionFinal.homeWins === 4) divisionFinal.winner = divisionFinal.home;
+          expect(divisionFinal.away).toBe(siblingSemi.winner);
+        }
+        if (fault === 'changed champion') {
+          [final.homeWins, final.awayWins] = [final.awayWins, final.homeWins];
+          final.winner = final.winner === final.home ? final.away : final.home;
+          archived.postseason.champion = final.winner;
+        }
+      }
+      const bytes = JSON.stringify(variant);
+      expect(bytes).not.toBe(current);
+      cleanup();
+      localStorage.setItem(key, bytes);
+      render(<NhlFrontOfficeBoard />);
+      openRound();
+      fireEvent.change(roundResults().getByRole('combobox', { name: 'Season' }), { target: { value: String(league.season) } });
+      fireEvent.change(roundResults().getByRole('combobox', { name: 'Played round' }), { target: { value: '1' } });
+      expect(regularRangers()).toHaveTextContent('OT loss');
+      expect(roundResults().queryByText('Playoff series', { exact: true })).toBeNull();
+      expect(localStorage.getItem(key)).toBe(bytes);
+    }
 
     const corrupted = JSON.parse(current);
     corrupted.league.roundArchive[0].rounds[0].outcomes[0][0] = 'NYR';

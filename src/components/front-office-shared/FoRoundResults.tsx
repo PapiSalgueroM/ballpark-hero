@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { FoRoundHistory, FoRoundRecord } from '@/lib/foRoundHistory';
 
 export function FoRoundResults({
@@ -8,7 +8,7 @@ export function FoRoundResults({
   history: FoRoundHistory | null;
   lastRound: FoRoundRecord | null;
   gameClubs?: { team: string; label: (id: string) => string };
-  archived?: { season: number; entries: FoRoundHistory[] };
+  archived?: { season: number; entries: FoRoundHistory[]; playoffSeries?: (season: number) => ReactNode };
 }) {
   const [edition, setEdition] = useState<{ current: number; completed: number; year: number } | null>(null);
   const [selected, setSelected] = useState<{ season: number | undefined; latest: number; round: number } | null>(null);
@@ -17,8 +17,9 @@ export function FoRoundResults({
   const season = past?.season ?? archived?.season;
   const rounds = past ? past.rounds.map(row => row.round).sort((a, b) => b - a) : Array.from({ length: completed }, (_, i) => completed - i);
   const latest = rounds[0];
-  if (!latest) return null;
-  const round = selected?.latest === latest && selected.season === season ? selected.round : latest;
+  const playoffSeries = past && archived?.playoffSeries?.(past.season);
+  if (!latest && !playoffSeries) return null;
+  const round = latest && selected?.latest === latest && selected.season === season ? selected.round : latest;
   const record = (past ?? history)?.rounds.find(row => row.round === round);
   const result = record ?? (!past && lastRound?.round === round ? lastRound : null);
   const club = past?.team ?? gameClubs?.team;
@@ -26,7 +27,7 @@ export function FoRoundResults({
   return (
     <section aria-label="Round results" className="space-y-2 rounded-2xl border border-border bg-card p-3 text-left text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">{past ? `${past.season} · ` : ''}Round {round} results</h3>
+        <h3 className="font-semibold">{past ? `${past.season} · ` : ''}{round ? `Round ${round} results` : 'Season results'}</h3>
         {archived && archived.entries.length + (completed ? 1 : 0) > 1 && (
           <label className="flex items-center gap-2 text-muted-foreground">
             Season
@@ -82,9 +83,10 @@ export function FoRoundResults({
             )}
           </div>}
         </>
-      ) : (
+      ) : round ? (
         <p className="text-muted-foreground">Results and rating changes are unavailable for this round.</p>
-      )}
+      ) : null}
+      {playoffSeries}
     </section>
   );
 }

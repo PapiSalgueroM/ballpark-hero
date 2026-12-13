@@ -842,7 +842,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
   const finishDraft = (lg: NhlLeague, deskNow: GmDesk | null = gm) => {
       /* Round 987: with the desk on, the summer runs through the re-sign
          desk: nobody of yours leaves on the engine's coin flip. */
-      const roundArchive = archiveNhlFoRounds(lg, myTeam, roundHistory.current, lastRound.current);
+      const roundArchive = archiveNhlFoRounds(lg, myTeam, roundHistory.current, lastRound.current, champion ? { series, champion } : undefined);
       let notes: string[];
       let deskAfter = deskNow;
       if (deskNow) {
@@ -1262,8 +1262,24 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
   }
 
   const room = nhlCapRoom(my, league.cap);
+  const playoffSeries = (season: number) => {
+    const postseason = archivedRounds.find(row => row.season === season)?.postseason;
+    if (!postseason) return null;
+    return <details key={season} className="rounded-lg border border-border px-2">
+      <summary className="cursor-pointer py-2.5 font-semibold">Playoff series</summary>
+      <ul aria-label="Saved playoff series" className="grid max-h-64 gap-1 overflow-y-auto pb-2 sm:grid-cols-2">
+        {postseason.series.map(row => (
+          <li key={`${row.name}:${row.home}`} className="grid grid-cols-2 gap-x-2 rounded-lg bg-muted/30 p-2 text-muted-foreground">
+            <span className="col-span-2 font-medium text-foreground">{row.name}</span>
+            <span className={row.winner === row.home ? 'font-semibold text-foreground' : undefined}>{label(row.home)} {row.homeWins}</span>
+            <span className={row.winner === row.away ? 'font-semibold text-foreground' : undefined}>{label(row.away)} {row.awayWins}</span>
+          </li>
+        ))}
+      </ul>
+    </details>;
+  };
   const roundResults = <FoRoundResults completed={foCompletedRounds(league, NHL_FO_ROUNDS)} history={roundHistory.current} lastRound={lastRound.current}
-    gameClubs={{ team: myTeam, label }} archived={{ season: league.season, entries: archivedRounds }} />;
+    gameClubs={{ team: myTeam, label }} archived={{ season: league.season, entries: archivedRounds, playoffSeries }} />;
   const strength = Math.round(nhlStrength(my));
 
   /* Round 204: the facts each box carries, decided in src/lib/foHub.ts so

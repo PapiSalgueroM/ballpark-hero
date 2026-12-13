@@ -1,6 +1,7 @@
 // Run against a built loopback site. FO_ROUND_OUTCOME_SPORT=mlb selects the baseball board.
 // Set NHL_ROUND_OUTCOME_CONTROL or MLB_ROUND_OUTCOME_CONTROL to wrong-winner for the selected sport.
 // NHL_ROUND_OUTCOME_ARCHIVE=1 extends the NHL walk through a saved offseason and archive reopen.
+// NHL_ROUND_OUTCOME_ARCHIVE=legacy uses the same played recap with its regular receipts removed.
 import '../lib/offlineTransport.cjs';
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
@@ -14,7 +15,10 @@ assert(['nhl', 'mlb'].includes(sport), 'Unknown Front Office sport');
 const nhl = sport === 'nhl';
 const control = (nhl ? process.env.NHL_ROUND_OUTCOME_CONTROL : process.env.MLB_ROUND_OUTCOME_CONTROL) ?? '';
 assert(['', 'wrong-winner'].includes(control), 'Unknown round outcome control');
-const archive = process.env.NHL_ROUND_OUTCOME_ARCHIVE === '1';
+const archiveMode = process.env.NHL_ROUND_OUTCOME_ARCHIVE ?? '';
+assert(['', '1', 'legacy'].includes(archiveMode), 'Unknown NHL archive mode');
+const archive = archiveMode !== '';
+const legacyArchive = archiveMode === 'legacy';
 assert(!archive || (nhl && !control), 'The NHL archive walk has its own saved-outcome control.');
 const key = `${sport}-front-office-save-v1`;
 const team = 'BOS';
@@ -25,11 +29,12 @@ const tally = nhl ? 'Won 2 · Lost 1 · OT losses 1' : 'Won 2 · Lost 4';
 const source = buildSync({
   stdin: { resolveDir: process.cwd(), contents: `
     export { ${nhl ? 'initNhlLeague' : 'initMlbLeague'} as initLeague, ${nhl ? 'nhlBookSeason' : 'mlbBookSeason'} as bookSeason } from './src/lib/${engine}';
+    ${archive ? "export { NHL_TEAM_MAP } from './src/data/conquestDataNhl';" : ''}
     export { keyedRng } from './src/lib/keyedRng';
   ` },
   bundle: true, format: 'esm', platform: 'node', write: false, tsconfig: 'tsconfig.app.json',
 });
-const { initLeague, bookSeason, keyedRng } = await import(`data:text/javascript;base64,${Buffer.from(source.outputFiles[0].text).toString('base64')}`);
+const { initLeague, bookSeason, keyedRng, NHL_TEAM_MAP } = await import(`data:text/javascript;base64,${Buffer.from(source.outputFiles[0].text).toString('base64')}`);
 const league = initLeague(keyedRng(nhl ? 'NHL accepted outcome team' : 'MLB accepted outcome roster'));
 league.inSeasonRatings = true;
 league.schedule = bookSeason(league, keyedRng(nhl ? 'NHL accepted outcome fixtures' : 'MLB accepted outcome schedule'));
@@ -129,9 +134,18 @@ try {
         }
         await page.getByRole('button', { name: 'Final stretch + playoffs', exact: true }).click();
         await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.phase === 'recap', key);
-        const recap = JSON.parse(await raw());
+        const recapBytes = await raw();
+        const recap = JSON.parse(recapBytes);
         assert.equal(recap.roundHistory.rounds.length, 20);
         assert.equal(recap.roundHistory.rounds.flatMap(row => row.gameOutcomes).length, 80);
+        if (legacyArchive) {
+          assert(recap.lastRound && recap.postseason.series.length === 15);
+          delete recap.roundHistory;
+          delete recap.lastRound;
+          const earlier = JSON.stringify(recap);
+          assert.notEqual(earlier, recapBytes);
+          await page.evaluate(({ key, earlier }) => localStorage.setItem(key, earlier), { key, earlier });
+        }
         await page.reload();
         await page.getByRole('button', { name: 'Go to the draft', exact: true }).click();
         await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.phase === 'draft', key);
@@ -150,17 +164,50 @@ try {
         assert.equal(settled.league.season, recap.league.season + 1);
         assert.equal(settled.league.round, 1);
         const edition = settled.league.roundArchive[0];
-        assert.deepEqual(edition.rounds, recap.roundHistory.rounds.map(row => ({
+        assert(edition?.postseason, 'The accepted draft must preserve the settled playoff series.');
+        assert.equal(edition.season, recap.league.season);
+        assert.equal(recap.postseason.series.length, 15);
+        assert.deepEqual(edition.postseason, { series: recap.postseason.series, champion: recap.postseason.champion });
+        assert.deepEqual(edition.rounds, (recap.roundHistory?.rounds ?? []).map(row => ({
           round: row.round, wins: row.wins, losses: row.losses, otLosses: row.otLosses,
           booked: row.gameOutcomes.map(game => [game.fixtureIndex, game.home, game.away]),
           outcomes: row.gameOutcomes.map(game => [game.winner, game.overtime]),
         })));
         await page.reload();
         await open();
+        if (legacyArchive) {
+          await round.getByRole('heading', { name: `${recap.league.season} · Season results`, exact: true }).waitFor();
+          assert.equal(await round.getByRole('combobox', { name: 'Played round' }).count(), 0);
+          assert.equal(await lines.count(), 0);
+        } else {
+          await round.getByRole('combobox', { name: 'Played round' }).selectOption('1');
+          await round.getByText(tally, { exact: true }).waitFor();
+          assert.deepEqual(await displayed(), labels);
+        }
+        await round.getByText('Playoff series', { exact: true }).click();
+        const visibleSeries = round.getByRole('list', { name: 'Saved playoff series' }).getByRole('listitem');
+        const club = id => { const row = NHL_TEAM_MAP.get(id); return `${row.city} ${row.name}`; };
+        assert.deepEqual(await visibleSeries.evaluateAll(rows => rows.map(row => [...row.children].map(child => child.textContent))),
+          recap.postseason.series.map(row => [row.name, `${club(row.home)} ${row.homeWins}`, `${club(row.away)} ${row.awayWins}`]));
+        assert.equal(await raw(), rolled);
+        if (legacyArchive) {
+          assert.deepEqual(errors, []);
+          console.log(`${width}px NHL ${edition.season} playoffs-only archive reopened 15 exact series with no regular round rows`);
+          continue;
+        }
+        const badPostseason = JSON.parse(rolled);
+        const final = badPostseason.league.roundArchive[0].postseason.series.at(-1);
+        final.awayWins = final.homeWins;
+        const badPostseasonBytes = JSON.stringify(badPostseason);
+        assert.notEqual(badPostseasonBytes, rolled);
+        await page.evaluate(({ key, bytes }) => localStorage.setItem(key, bytes), { key, bytes: badPostseasonBytes });
+        await page.reload();
+        await open();
         await round.getByRole('combobox', { name: 'Played round' }).selectOption('1');
         await round.getByText(tally, { exact: true }).waitFor();
         assert.deepEqual(await displayed(), labels);
-        assert.equal(await raw(), rolled);
+        assert.equal(await round.getByText('Playoff series', { exact: true }).count(), 0);
+        assert.equal(await raw(), badPostseasonBytes);
         edition.rounds[0].outcomes[0][0] = invalidWinner;
         const damaged = JSON.stringify(settled);
         assert.notEqual(damaged, rolled);
@@ -172,7 +219,7 @@ try {
         assert.equal(await lines.count(), 0);
         assert.equal(await raw(), damaged);
         assert.deepEqual(errors, []);
-        console.log(`${width}px NHL offseason stored 80 own-club outcomes, reopened Round 1 exactly and isolated its damaged winner`);
+        console.log(`${width}px NHL offseason reopened 80 own-club outcomes and 15 series totals, with independent archived corruption controls`);
       }
     } finally {
       await context.close();

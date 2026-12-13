@@ -24,6 +24,10 @@ const SERIES_FORMATS = {
       { name: /^(NBA Finals|(East|West) (R1|Semis|Finals))$/, wins: 4 },
     ],
   },
+  NHL: {
+    final: 'Stanley Cup Final',
+    rounds: [{ name: /^((Atlantic|Metropolitan|Central|Pacific) (Semi|Final)|(Eastern|Western) Final|Stanley Cup Final)$/, wins: 4 }],
+  },
 };
 
 function hasSeriesWinner(row: RecordValue, target: number): boolean {
@@ -40,7 +44,7 @@ type SeriesLeague = {
 };
 
 /** A partial recap may omit series. Each recorded result still has to settle under its modeled format. */
-export function isSavedFrontOfficePostseason(value: unknown, league: SeriesLeague, sport: 'MLB' | 'NBA'): boolean {
+export function isSavedFrontOfficePostseason(value: unknown, league: SeriesLeague, sport: 'MLB' | 'NBA' | 'NHL'): boolean {
   if (value == null) return true;
   const teamId = (id: unknown) => text(id) && Object.prototype.hasOwnProperty.call(league.teams, id);
   if (!record(value) || !teamId(value.champion) || !Array.isArray(value.series)) return false;

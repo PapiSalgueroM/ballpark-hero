@@ -1,7 +1,7 @@
 import { guessKey, HELD_LINEUP_IDS, isCorrectGuess, LINEUPS, MAX_GUESSES, type ActivePuzzle } from '@/lib/missingXi';
-import { safeLocalStorage } from '@/lib/safeStorage';
+import { getStorageTrouble, safeLocalStorage, safeSetItem } from '@/lib/safeStorage';
 
-const KEY = 'dukb-missing-xi-unlimited-v1';
+export const MISSING_XI_UNLIMITED_DRAFT_KEY = 'dukb-missing-xi-unlimited-v1';
 
 type Draft = {
   puzzle: ActivePuzzle;
@@ -10,7 +10,7 @@ type Draft = {
 };
 
 export function loadMissingXiUnlimitedDraft(): { raw: string | null; draft: Draft | null } {
-  const raw = safeLocalStorage.getItem(KEY);
+  const raw = safeLocalStorage.getItem(MISSING_XI_UNLIMITED_DRAFT_KEY);
   if (raw === null) return { raw, draft: null };
   try {
     const value: unknown = JSON.parse(raw);
@@ -33,9 +33,18 @@ export function encodeMissingXiUnlimitedDraft({ puzzle, misses, active }: Draft)
   return JSON.stringify({ lineupId: puzzle.lineup.id, slotIndex: puzzle.candidate.slotIndex, misses, active });
 }
 
-export function writeMissingXiUnlimitedDraft(previous: string | null, next: string | null): boolean {
-  if (safeLocalStorage.getItem(KEY) !== previous) return false;
-  if (next === null) safeLocalStorage.removeItem(KEY);
-  else safeLocalStorage.setItem(KEY, next);
-  return true;
+export function writeMissingXiUnlimitedDraft(previous: string | null, next: string | null): 'saved' | 'moved' | 'refused' {
+  const key = MISSING_XI_UNLIMITED_DRAFT_KEY;
+  const temporary = getStorageTrouble() === 'blocked';
+  try {
+    const store = temporary ? safeLocalStorage : localStorage;
+    if (store.getItem(key) !== previous) return 'moved';
+    if (next === previous) return 'saved';
+    if (next === null) store.removeItem(key);
+    else if (temporary) store.setItem(key, next);
+    else if (!safeSetItem(key, next)) return 'refused';
+    return 'saved';
+  } catch {
+    return 'refused';
+  }
 }

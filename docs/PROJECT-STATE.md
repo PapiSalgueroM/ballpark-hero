@@ -1,3 +1,7 @@
+### December 12, 2026. Missing XI Unlimited and the NHL playoffs
+
+Both built Unlimited sizes preserved the accepted earlier draft through a native held lock, a stale Reveal and exact refusal and retry. NHL Front Office reopens all 15 settled series after the draft. The phone and desktop tests kept both an 80-game standard edition and a genuine playoffs-only prior recap. The older browser exposed both original defects. [Unlimited save](audits/MISSING-XI-UNLIMITED-SAVE-LOCK-2026-12-12.md) · [NHL playoffs](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#nhl-playoff-series-archive)
+
 ### December 12, 2026. Shared route loading status and multi-width verification
 
 The 756-check loopback sweep at 320, 390, 768 and 1366 pixels found one early NFL hub text sample. Five isolated loads reached the heading with full content. Holding the actual hub chunk reproduced a spinner with no loading text or live status. The newer build shows the loading message at 390 and 1366 pixels for the held route, then removes it when the hub opens. It passed types, Vite and all 15 site-output gates. [Browser evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#whole-site-route-sweep)

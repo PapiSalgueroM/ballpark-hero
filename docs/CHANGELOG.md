@@ -4,6 +4,10 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- Missing XI Unlimited keeps the accepted round when a stale or refused guess arrives. A player can reload the current round or retry the same guess. [Unlimited saves](audits/MISSING-XI-UNLIMITED-SAVE-LOCK-2026-12-12.md)
+
+- NHL Front Office archives all settled playoff series after the draft, including supported earlier recaps with playoff results only. [NHL playoff archive](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#nhl-playoff-series-archive)
+
 - Route loading now shows a concise status until the next page is ready. It clears when the page opens. [Browser evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#whole-site-route-sweep)
 
 - Missing XI saves archived Full XI guesses, hints and restarts under the existing lineup key's browser lock. [Team sheet saves](audits/MISSING-XI-FULL-SHEET-SAVE-LOCK-2026-12-12.md)

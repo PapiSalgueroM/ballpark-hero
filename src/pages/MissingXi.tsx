@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import LineupDuel from '@/components/missing-xi/LineupDuel';
 import { Loader2 } from 'lucide-react';
@@ -16,10 +16,11 @@ import PageSeo from '@/components/seo/PageSeo';
 import GameSeoContent from '@/components/seo/GameSeoContent';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { useDailyPuzzle } from '@/hooks/useDailyPuzzle';
-import { encodeMissingXiUnlimitedDraft, loadMissingXiUnlimitedDraft, writeMissingXiUnlimitedDraft } from '@/lib/missingXiUnlimitedDraft';
+import { encodeMissingXiUnlimitedDraft, loadMissingXiUnlimitedDraft, MISSING_XI_UNLIMITED_DRAFT_KEY, writeMissingXiUnlimitedDraft } from '@/lib/missingXiUnlimitedDraft';
+import { hasCareerSaveLock, withCareerSaveLock } from '@/lib/careerSaveLock';
 import { getEasternDayRange, getTodayET } from '@/lib/dateUtils';
 import { flagForClub } from '@/lib/careerLadder';
-import { safeSessionStorage } from '@/lib/safeStorage';
+import { getStorageTrouble, safeSessionStorage } from '@/lib/safeStorage';
 import FullXiRecall from '@/components/missing-xi/FullXiRecall';
 import { FlagFromEmoji } from '@/components/FlagImg';
 import {
@@ -49,6 +50,7 @@ type PlayMode = 'daily' | 'unlimited';
    finished daily across a refresh and refuses a second run of it. */
 type XiAction = { t: 'miss'; name: string } | { t: 'won' } | { t: 'give' };
 const SENTINEL = [{ id: 'missing-xi-daily' }];
+const practiceEnded = (actions: XiAction[]) => actions.length >= MAX_GUESSES || actions.some(action => action.t !== 'miss');
 
 function isXiAction(a: unknown): a is XiAction {
   if (!a || typeof a !== 'object') return false;
@@ -109,18 +111,15 @@ const MissingXi = () => {
   const [unlimitedActions, setUnlimitedActions] = useState<XiAction[]>(
     () => saved.draft?.misses.map(name => ({ t: 'miss', name })) ?? [],
   );
-  const practiceMisses = useMemo(() => unlimitedActions.flatMap(action => action.t === 'miss' ? [action.name] : []), [unlimitedActions]);
-  const practiceFinished = practiceMisses.length >= MAX_GUESSES || unlimitedActions.some(action => action.t !== 'miss');
   const storedDraft = useRef(saved.raw);
-  const previousDraft = useRef(saved.draft ? encodeMissingXiUnlimitedDraft(saved.draft) : null);
-  useLayoutEffect(() => {
-    const draft = unlimitedPuzzle && !practiceFinished
-      ? encodeMissingXiUnlimitedDraft({ puzzle: unlimitedPuzzle, misses: practiceMisses, active: playMode === 'unlimited' })
-      : null;
-    if (draft === previousDraft.current) return;
-    previousDraft.current = draft;
-    if (writeMissingXiUnlimitedDraft(storedDraft.current, draft)) storedDraft.current = draft;
-  }, [unlimitedPuzzle, practiceFinished, practiceMisses, playMode]);
+  const pendingPractice = useRef(false);
+  const mounted = useRef(true);
+  const [savingPractice, setSavingPractice] = useState(false);
+  const [practiceNotice, setPracticeNotice] = useState<'moved' | 'refused' | null>(null);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const puzzle = playMode === 'daily' ? dailyPuzzle : unlimitedPuzzle;
   const actions = playMode === 'daily' ? dailyActions : unlimitedActions;
@@ -142,25 +141,73 @@ const MissingXi = () => {
 
   const hintLevel = Math.min(wrongGuesses.length, MAX_GUESSES) as HintLevel;
 
-  // The daily is drawn from the date above and never re-dealt; only an
-  // Unlimited run draws a fresh lineup.
-  const startRun = (nextMode: PlayMode, newLineup = false) => {
-    setPlayMode(nextMode);
-    if (nextMode === 'unlimited' && (newLineup || !unlimitedPuzzle || practiceFinished)) {
-      setUnlimitedPuzzle(pickUnlimitedPuzzle());
-      setUnlimitedActions([]);
-    }
+  function clearGuess() {
     setInputValue('');
     setSelectedEntity(null);
     setErrorMsg('');
+  }
+
+  function commitPractice(nextMode: PlayMode, nextPuzzle: ActivePuzzle | null, nextActions: XiAction[], onSaved?: () => void) {
+    if (pendingPractice.current) return;
+    const previous = storedDraft.current;
+    const next = nextPuzzle && !practiceEnded(nextActions)
+      ? encodeMissingXiUnlimitedDraft({ puzzle: nextPuzzle,
+          misses: nextActions.flatMap(action => action.t === 'miss' ? [action.name] : []), active: nextMode === 'unlimited' })
+      : null;
+    const commit = () => {
+      if (!mounted.current) return;
+      const result = writeMissingXiUnlimitedDraft(previous, next);
+      if (result !== 'saved') { setPracticeNotice(result); return; }
+      storedDraft.current = next;
+      setUnlimitedPuzzle(nextPuzzle);
+      setUnlimitedActions(nextActions);
+      setPlayMode(nextMode);
+      setPracticeNotice(null);
+      onSaved?.();
+    };
+    if (getStorageTrouble() === 'blocked' || !hasCareerSaveLock()) { commit(); return; }
+    pendingPractice.current = true;
+    setSavingPractice(true);
+    void withCareerSaveLock(MISSING_XI_UNLIMITED_DRAFT_KEY, commit)
+      .catch(() => { if (mounted.current) setPracticeNotice('refused'); })
+      .finally(() => {
+        pendingPractice.current = false;
+        if (mounted.current) setSavingPractice(false);
+      });
+  }
+
+  function reloadPractice() {
+    const latest = loadMissingXiUnlimitedDraft();
+    storedDraft.current = latest.raw;
+    setUnlimitedPuzzle(latest.draft?.puzzle ?? null);
+    setUnlimitedActions(latest.draft?.misses.map(name => ({ t: 'miss', name })) ?? []);
+    setPlayMode(latest.draft?.active ? 'unlimited' : 'daily');
+    setPracticeNotice(null);
+    clearGuess();
+  }
+
+  // The daily is drawn from the date above and never re-dealt; only an
+  // Unlimited run draws a fresh lineup.
+  const startRun = (nextMode: PlayMode, newLineup = false) => {
+    if (pendingPractice.current) return;
+    const finished = practiceEnded(unlimitedActions);
+    if (nextMode === 'daily' && (!unlimitedPuzzle || finished || practiceNotice === 'moved')) {
+      setPlayMode('daily');
+      clearGuess();
+      return;
+    }
+    const deal = nextMode === 'unlimited' && (newLineup || !unlimitedPuzzle || finished);
+    commitPractice(nextMode, deal ? pickUnlimitedPuzzle() : unlimitedPuzzle, deal ? [] : unlimitedActions, clearGuess);
   };
 
   // Once the daily log is finished addDailyAction is a no-op, which is what
   // refuses a replay of today's lineup.
-  const act = useCallback((a: XiAction) => {
-    if (playMode === 'daily') addDailyAction(a);
-    else setUnlimitedActions(prev => [...prev, a]);
-  }, [playMode, addDailyAction]);
+  const act = (action: XiAction, onSaved?: () => void) => {
+    if (playMode === 'daily') {
+      addDailyAction(action);
+      onSaved?.();
+    } else commitPractice(playMode, unlimitedPuzzle, [...unlimitedActions, action], onSaved);
+  };
 
   const switchPlayMode = (m: PlayMode) => {
     if (m === playMode) return;
@@ -191,10 +238,7 @@ const MissingXi = () => {
       return;
     }
 
-    act({ t: 'miss', name: selectedEntity.name });
-    setInputValue('');
-    setSelectedEntity(null);
-    setErrorMsg('');
+    act({ t: 'miss', name: selectedEntity.name }, clearGuess);
   };
 
   // Give Up: reveals the missing player and ends the round at 0, without
@@ -289,6 +333,7 @@ const MissingXi = () => {
                   key={m}
                   type="button"
                   aria-pressed={duel ? m === 'duel' : fullXi ? m === 'full' : playMode === m}
+                  disabled={savingPractice && (m === 'daily' || m === 'unlimited')}
                   onClick={() => {
                     if (m === 'duel') { if (!duel) openDuel('#duel'); return; }
                     if (duel) openDuel(null);
@@ -314,6 +359,16 @@ const MissingXi = () => {
       >
         {duel && <LineupDuel hash={duel} todayId={dailyPuzzle.lineup.id} open={openDuel} />}
         {!duel && fullXi && <FullXiRecall dailyLineup={dailyPuzzle.lineup} />}
+        {!duel && !fullXi && practiceNotice && (
+          <div className="mb-3 text-center text-sm">
+            <p role="status">{practiceNotice === 'moved' ? 'Your Unlimited round changed in another tab.' : 'Your Unlimited move could not be saved. Try again.'}</p>
+            {practiceNotice === 'moved' && (
+              <button type="button" disabled={savingPractice} onClick={reloadPractice} className="min-h-11 px-3 font-semibold text-primary">
+                Reload Unlimited round
+              </button>
+            )}
+          </div>
+        )}
         {!duel && !fullXi && (isLoading || !puzzle) && (
           <div className="flex justify-center py-16">
             <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -402,15 +457,15 @@ const MissingXi = () => {
                 {errorMsg && <p className="text-sm text-destructive text-center">{errorMsg}</p>}
                 <button
                   onClick={submitGuess}
-                  disabled={!selectedEntity}
+                  disabled={!selectedEntity || savingPractice}
                   className="w-full py-3.5 min-h-[44px] bg-primary text-primary-foreground rounded-xl font-bold hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   Lock in guess
                 </button>
                 <div className="flex justify-center">
-                  <GiveUpButton onGiveUp={giveUp} />
+                  <GiveUpButton onGiveUp={giveUp} disabled={savingPractice} />
                   {playMode === 'unlimited' && (
-                    <button type="button" onClick={() => startRun('unlimited', true)}
+                    <button type="button" disabled={savingPractice} onClick={() => startRun('unlimited', true)}
                       className="ml-2 inline-flex min-h-9 items-center rounded-lg px-3 text-xs font-medium text-muted-foreground hover:text-foreground">
                       New Lineup
                     </button>
@@ -447,6 +502,7 @@ const MissingXi = () => {
                     gamePath: '/missing-xi',
                   }}
                   onPlayAgain={() => startRun('unlimited', playMode === 'unlimited')}
+                  playAgainDisabled={savingPractice}
                   playAgainLabel={playMode === 'daily' ? 'Play Unlimited' : 'New Lineup'}
                   playNext={playMode === 'daily' ? (
                     nextEditionReady || editionDate !== getTodayET()

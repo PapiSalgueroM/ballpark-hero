@@ -1,5 +1,5 @@
 import './dailyReload/mocks';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import MissingXi from '@/pages/MissingXi';
 import { getTodayET } from '@/lib/dateUtils';
@@ -21,16 +21,36 @@ async function mount() {
   return page;
 }
 
-async function miss() {
-  await typeInto(screen.getByRole('combobox'), 'Gianluigi Buffon');
+async function submitWrong(ui: ReturnType<typeof within> = screen) {
+  await typeInto(ui.getByRole('combobox'), 'Gianluigi Buffon');
   fireEvent.pointerDown(await screen.findByRole('option', { name: 'Gianluigi Buffon' }));
-  await click(screen.getByRole('button', { name: 'Lock in guess' }));
+  await click(ui.getByRole('button', { name: 'Lock in guess' }));
+}
+
+async function miss() {
+  await submitWrong();
   expect(guess(2)).toBeInTheDocument();
   expect(screen.getByText(tried)).toBeInTheDocument();
 }
 
 beforeEach(() => { localStorage.clear(); vi.mocked(recordCompletion).mockClear(); vi.spyOn(Math, 'random').mockReturnValue(0); });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+function holdDraftLock() {
+  const pending: { grant: () => void; refuse: () => void }[] = [];
+  const request = vi.fn((_key: string, _options: LockOptions, commit: () => void) => new Promise<void>((resolve, reject) => {
+    pending.push({
+      grant: () => { commit(); resolve(); },
+      refuse: () => reject(Error('browser refused draft lock')),
+    });
+  }));
+  vi.stubGlobal('navigator', Object.create(navigator, { locks: { value: { request } } }));
+  return {
+    request,
+    grant: () => act(async () => { pending.shift()!.grant(); }),
+    refuse: () => act(async () => { pending.shift()!.refuse(); }),
+  };
+}
 
 it('keeps the open Daily on its dealt Eastern date and opens a fresh board after midnight', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -108,4 +128,81 @@ it('ignores an invalid archive choice until a player starts an Unlimited round',
   expect(guess(1)).toBeInTheDocument();
   expect(screen.queryByText(tried)).toBeNull();
   expect(localStorage.getItem(draftKey)).not.toBe(invalid);
+});
+
+it('keeps the first accepted move when a second Unlimited view queues a stale reveal', async () => {
+  const first = within((await mount()).container);
+  await click(unlimited());
+  const before = localStorage.getItem(draftKey);
+  expect(before).not.toBeNull();
+  const second = within((await mount()).container);
+  const dailyBefore = localStorage.getItem(dailyKey());
+  const lock = holdDraftLock();
+
+  await submitWrong(first);
+  await click(second.getByRole('button', { name: 'Give up' }));
+  await click(second.getByRole('button', { name: 'Yes, reveal it' }));
+  expect(lock.request.mock.calls.map(([key, options]) => [key, options])).toEqual([
+    [draftKey, { mode: 'exclusive' }], [draftKey, { mode: 'exclusive' }],
+  ]);
+  expect(localStorage.getItem(draftKey)).toBe(before);
+  expect(first.getByText('Guess 1 of 3')).toBeVisible();
+  expect(second.queryByText('Missed it this time.')).toBeNull();
+
+  await lock.grant();
+  const accepted = localStorage.getItem(draftKey);
+  expect(JSON.parse(accepted!)).toEqual({ ...JSON.parse(before!), misses: ['Gianluigi Buffon'] });
+  expect(first.getByText('Guess 2 of 3')).toBeVisible();
+  await lock.grant();
+  expect(localStorage.getItem(draftKey)).toBe(accepted);
+  expect(second.queryByText('Missed it this time.')).toBeNull();
+  expect(second.getByText('Your Unlimited round changed in another tab.')).toBeVisible();
+
+  await click(second.getByRole('button', { name: 'Reload Unlimited round' }));
+  expect(second.getByText('Guess 2 of 3')).toBeVisible();
+  expect(second.getByText(tried)).toBeVisible();
+  expect(localStorage.getItem(draftKey)).toBe(accepted);
+  expect(localStorage.getItem(dailyKey())).toBe(dailyBefore);
+  expect(recordCompletion).not.toHaveBeenCalled();
+});
+
+it('holds an Unlimited guess through a refused lock and accepts the same guess on retry', async () => {
+  await mount();
+  await click(unlimited());
+  const before = localStorage.getItem(draftKey);
+  const lock = holdDraftLock();
+
+  await submitWrong();
+  expect(screen.getByRole('button', { name: 'Lock in guess' })).toBeDisabled();
+  await lock.refuse();
+  expect(localStorage.getItem(draftKey)).toBe(before);
+  expect(guess(1)).toBeVisible();
+  expect(screen.getByText('Your Unlimited move could not be saved. Try again.')).toBeVisible();
+
+  await click(screen.getByRole('button', { name: 'Lock in guess' }));
+  await lock.grant();
+  expect(guess(2)).toBeVisible();
+  expect(screen.getByText(tried)).toBeVisible();
+  expect(JSON.parse(localStorage.getItem(draftKey)!).misses).toEqual(['Gianluigi Buffon']);
+});
+
+it('keeps exact draft bytes and the selected guess when storage refuses the write', async () => {
+  await mount();
+  await click(unlimited());
+  const before = localStorage.getItem(draftKey);
+  const write = Storage.prototype.setItem;
+  const refused = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (key === draftKey) throw new DOMException('Full', 'QuotaExceededError');
+    return write.call(this, key, value);
+  });
+  await submitWrong();
+  expect(localStorage.getItem(draftKey)).toBe(before);
+  expect(guess(1)).toBeVisible();
+  expect(screen.getByText('Your Unlimited move could not be saved. Try again.')).toBeVisible();
+  refused.mockRestore();
+
+  await click(screen.getByRole('button', { name: 'Lock in guess' }));
+  expect(guess(2)).toBeVisible();
+  expect(screen.getByText(tried)).toBeVisible();
+  expect(JSON.parse(localStorage.getItem(draftKey)!).misses).toEqual(['Gianluigi Buffon']);
 });
