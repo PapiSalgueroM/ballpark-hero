@@ -4,6 +4,7 @@ import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { useDailyPuzzle } from '@/hooks/useDailyPuzzle';
 import { isSportConnectionsLog } from '@/lib/dailySaveShapes';
 import { isSameConnectionsGroup } from '@/lib/connectionsSolvedMatch';
+import { createConnectionsDraftStorage } from '@/lib/connectionsDraftStorage';
 import { fetchNbaConnectionsPuzzles } from '@/lib/fetchNbaConnectionsPuzzles';
 import { dailyIndex, getTodayET } from '@/lib/dateUtils';
 import {
@@ -55,6 +56,7 @@ function shufflePlayers(players: string[], seed: number): string[] {
 export function useNbaConnections() {
   // ---- MODE ----------------------------------------------------------------
   const [mode, setMode] = useState<NbaConnMode>('daily');
+  const [draftStorage] = useState(createConnectionsDraftStorage);
 
   // ---- SUPABASE POOL -------------------------------------------------------
   // Cloud is source of truth (nba_connections_puzzles); the hardcoded
@@ -69,8 +71,7 @@ export function useNbaConnections() {
       if (pool.length > 0) setPuzzlePool(pool as Puzzle[]);
       const loadedPool = pool.length > 0 ? pool : fallbackNbaPuzzles;
       try {
-        const raw = localStorage.getItem(nbaDraftKey('unlimited'));
-        heldUnlimitedBytes.current = raw;
+        const { raw } = draftStorage.load(nbaDraftKey('unlimited'), '');
         const savedIndex = loadedPool.findIndex(candidate => {
           const names = candidate.groups.flatMap(group => group.players);
           return parseNbaDrafts(raw, nbaDraftScope('unlimited', candidate.id, ''), names, names) !== null;
@@ -85,7 +86,7 @@ export function useNbaConnections() {
       setIsLoadingPool(false);
     });
     return () => { cancelled = true; };
-  }, []);
+  }, [draftStorage]);
 
   const todaysPuzzle = useMemo(
     () => (puzzlePool.length > 0 ? puzzlePool[dailyIndex(getTodayET(), puzzlePool.length)] : null),
@@ -139,7 +140,6 @@ export function useNbaConnections() {
   const unlimitedPuzzle = puzzlePool[unlimitedIndex % puzzlePool.length];
   const [unlimitedProgress, setUnlimitedProgress] = useState(emptyNbaUnlimitedProgress);
   const unlimitedProgressRef = useRef(unlimitedProgress);
-  const heldUnlimitedBytes = useRef<string | null>(null);
   const [unlimitedMoved, setUnlimitedMoved] = useState(false);
   const unlimitedLives = unlimitedProgress.lives;
   const unlimitedSolvedGroupsFinal = useMemo(() => {
@@ -194,7 +194,8 @@ export function useNbaConnections() {
   const draftsRef = useRef<NbaConnectionDrafts | null>(null);
   const submittedRef = useRef('');
   const [notice, setNotice] = useState({ id: 0, text: '' });
-  const [notesWarning, setNotesWarning] = useState(false);
+  const [warningScope, setWarningScope] = useState<string | null>(null);
+  const notesWarning = warningScope === scope;
   const loadingGame = isLoadingPool || (mode === 'daily' && isLoading);
   const notesReady = !loadingGame && drafts?.scope === scope && JSON.stringify(drafts.roster) === rosterSignature
     && drafts.groups.every(group => group.every(name => remainingPlayers.includes(name)));
@@ -207,12 +208,10 @@ export function useNbaConnections() {
       draftsRef.current = next; setDrafts(next);
       return;
     }
-    let loaded: NbaConnectionDrafts | null = null;
-    try {
-      const raw = mode === 'unlimited' ? heldUnlimitedBytes.current : localStorage.getItem(nbaDraftKey(mode));
-      loaded = parseNbaDrafts(raw, scope, roster, remainingPlayers);
-    }
-    catch { setNotesWarning(true); }
+    const stored = draftStorage.load(nbaDraftKey(mode), scope, mode === 'unlimited');
+    if (stored.moved) setUnlimitedMoved(true);
+    setWarningScope(stored.failed ? scope : null);
+    const loaded = parseNbaDrafts(stored.raw, scope, roster, remainingPlayers);
     const next = loaded ?? emptyNbaDrafts(scope, roster);
     draftsRef.current = next; setDrafts(next); submittedRef.current = '';
     setNotice(previous => ({ id: previous.id, text: '' }));
@@ -222,31 +221,35 @@ export function useNbaConnections() {
 
   const writeDrafts = useCallback((next: NbaConnectionDrafts, played?: { puzzle: Puzzle; progress: NbaUnlimitedProgress }) => {
     const changedGroups = JSON.stringify(next.groups) !== JSON.stringify(draftsRef.current?.groups);
-    const key = nbaDraftKey(mode);
-    let save = JSON.stringify(next);
-    if (mode === 'unlimited') {
-      try {
-        if (localStorage.getItem(key) !== heldUnlimitedBytes.current) {
-          setUnlimitedMoved(true);
-          return false;
+    const previous = unlimitedProgressRef.current;
+    const progress = played?.progress ?? (changedGroups && previous.rejected ? { ...previous, rejected: null } : previous);
+    const bytes = JSON.stringify(mode === 'unlimited'
+      ? { ...next, progress: { ...progress, partition: nbaUnlimitedPartition(played?.puzzle ?? unlimitedPuzzle) } }
+      : next);
+    const result = draftStorage.save(nbaDraftKey(mode), next.scope, bytes, mode === 'unlimited');
+    if (result.kind === 'moved') {
+      if (mode === 'unlimited') setUnlimitedMoved(true);
+      else {
+        const current = draftsRef.current;
+        if (current) {
+          const restored = parseNbaDrafts(result.raw, current.scope, current.roster, remainingPlayers)
+            ?? emptyNbaDrafts(current.scope, current.roster);
+          draftsRef.current = restored; setDrafts(restored);
         }
-      } catch { /* Keep playing in memory if browser storage is blocked. */ }
-      const previous = unlimitedProgressRef.current;
-      const progress = played?.progress ?? (changedGroups && previous.rejected ? { ...previous, rejected: null } : previous);
+      }
+      submittedRef.current = '';
+      setWarningScope(null);
+      return false;
+    }
+    if (mode === 'unlimited') {
       unlimitedProgressRef.current = progress;
       setUnlimitedProgress(progress);
-      save = JSON.stringify({ ...next, progress: { ...progress, partition: nbaUnlimitedPartition(played?.puzzle ?? unlimitedPuzzle) } });
     }
     if (changedGroups) submittedRef.current = '';
     draftsRef.current = next; setDrafts(next);
-    try {
-      localStorage.setItem(key, save);
-      if (mode === 'unlimited') heldUnlimitedBytes.current = save;
-      setNotesWarning(false);
-    }
-    catch { setNotesWarning(true); }
+    setWarningScope(result.kind === 'failed' ? next.scope : null);
     return true;
-  }, [mode, unlimitedPuzzle]);
+  }, [mode, unlimitedPuzzle, draftStorage, remainingPlayers]);
 
   const selectDraft = useCallback((active: number) => {
     const current = draftsRef.current;

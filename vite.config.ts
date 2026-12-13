@@ -100,14 +100,18 @@ const inlineSnapshotAssets = (root: string) => {
        314 pair and insert the cover after #root opens when it is absent. */
     const oldCalmBoot = /<style>#dukb-snapshot\{max-height:100vh;overflow:hidden;opacity:\.45\}<\/style>\s*<noscript><style>#dukb-snapshot\{max-height:none;overflow:visible;opacity:1\}<\/style><\/noscript>\s*/g;
     const calmBoot =
-      `<style>#dukb-boot{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:#0a0a0b}#dukb-boot img{width:72px;height:72px}#dukb-snapshot{display:none}</style>` +
+      `<style>#dukb-boot{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:#0a0a0b;color:#fafafa;font:600 1rem system-ui,sans-serif;text-align:center}#dukb-boot img{width:72px;height:72px}#dukb-snapshot{display:none}.dukb-snapshot-boot-failed #dukb-boot{display:none}.dukb-snapshot-boot-failed #dukb-snapshot{display:block;max-height:none;overflow:visible}</style>` +
       `<noscript><style>#dukb-boot{display:none}#dukb-snapshot{display:block;max-height:none;overflow:visible}</style></noscript>`;
-    const bootCover = `<div id="dukb-boot" aria-hidden="true"><img src="/logo-mark.svg" alt="" width="72" height="72" decoding="async"></div>`;
+    const formerBootCover = /<div id="dukb-boot" aria-hidden="true"><img src="\/logo-mark\.svg"[^>]*><\/div>/;
+    const bootCover = `<div id="dukb-boot" role="status"><img src="/logo-mark.svg" alt="" width="72" height="72" decoding="async"><span>Loading DoUKnowBall</span></div>`;
+    const revealSnapshot = "document.documentElement.classList.add('dukb-snapshot-boot-failed');document.getElementById('dukb-boot')?.remove();";
+    // The entry already allows five seconds for its styles. Give a stalled entry the same deadline as Home.
+    const deadline = `<script>setTimeout(function(){if(document.getElementById('dukb-boot')){${revealSnapshot}}},12000)</script>`;
     const inject =
-      calmBoot + "\n    " +
+      calmBoot + deadline + "\n    " +
       styles.map(h => `<link rel="stylesheet" crossorigin href="${h}" media="print" data-dukb-app-style fetchpriority="high" onload="this.media='all'" onerror="this.media='all'">`).join("\n    ") +
       (styles.length ? `\n    <noscript>${styles.map(h => `<link rel="stylesheet" href="${h}">`).join("")}</noscript>\n    ` : "") +
-      modules.map(sr => `<script type="module" crossorigin src="${sr}"></script>`).join("\n    ");
+      modules.map(sr => `<script type="module" crossorigin src="${sr}" onerror="${revealSnapshot}"></script>`).join("\n    ");
 
     let touched = 0;
     let skipped = 0;
@@ -132,10 +136,9 @@ const inlineSnapshotAssets = (root: string) => {
           continue;
         }
         out = out.replace(oldCalmBoot, "").replace("</head>", `  ${inject}\n  </head>`);
-        /* Round 448: the cover goes in once, as #root's first child. A snapshot
-           the prerenderer already wrote in the new shape carries it and is
-           left alone. */
-        if (!out.includes('id="dukb-boot"')) out = out.replace('<div id="root">', `<div id="root">\n${bootCover}`);
+        // Upgrade the saved logo-only cover without changing the snapshot copy.
+        if (formerBootCover.test(out)) out = out.replace(formerBootCover, bootCover);
+        else if (!out.includes('id="dukb-boot"')) out = out.replace('<div id="root">', `<div id="root">\n${bootCover}`);
         if (out === html) { skipped += 1; continue; }
         fs.writeFileSync(f, out);
         touched += 1;

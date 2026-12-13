@@ -4,6 +4,8 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 13, 2026 linked careers
 
+- Shared snapshots show a loading status and restore their guide if the app entry stalls. NBA and NHL Connections keep a refused note when changing modes and retry it with a later edit. [Loading status](audits/SNAPSHOT-LOADING-STATUS-2026-12-13.md) · [Connections recovery](audits/CONNECTIONS-REFUSED-NOTES-2026-12-13.md)
+
 - Club Manager reopens accepted renewals in Contracts. Classic My Player displays the saved playing style. Linked NBA training shows the matched edition's modeled interval. [Renewals](audits/CLUB-MANAGER-CONTRACT-WRITES-2026-12-12.md#accepted-renewal-history) · [Classic profiles](audits/CLASSIC-CAREER-ATHLETE-PROFILES-2026-12-13.md) · [Training interval](audits/NBA-SHARED-TRAINING-HISTORY-2026-12-12.md#modeled-round-interval)
 
 - College Football checks that the saved playoff rounds advance their winners. Classic NBA and NHL save the injury reported during a season for Career Log. [Playoff advancement](audits/CFB-DYNASTY-DATED-SCHEDULE-2026-12-13.md#playoff-advancement) · [NBA and NHL injury history](audits/NBA-NHL-CAREER-INJURY-HISTORY-2026-12-13.md)

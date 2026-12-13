@@ -10,6 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const self = fileURLToPath(import.meta.url);
 const hook = 'src/hooks/useNhlConnections.ts', page = 'src/pages/NhlConnections.tsx';
 const helper = 'src/lib/nhlConnectionDrafts.ts', testFile = 'src/test/nhlPlanningBench.test.tsx';
+const storage = 'src/lib/connectionsDraftStorage.ts';
 const titles = {
   model: 'moves canonical notes without duplication and rejects malformed or stale documents',
   free: 'plans four drafts freely and never submits the fifth selection',
@@ -20,6 +21,8 @@ const titles = {
   roster: 'rejects a same-id changed roster and foreign saved names without overwriting during load',
   help: 'shows worked help and blocks background submission while its rules are open',
   warning: 'keeps live notes usable and warns when browser persistence fails',
+  retainedDaily: 'keeps the refused daily draft across an in-page mode change',
+  retainedUnlimited: 'keeps the refused unlimited draft across an in-page mode change',
   baseline: 'restores the original completed Daily payload quietly and keeps its exact bytes',
 };
 const controls = {
@@ -37,7 +40,8 @@ const controls = {
   restore: { file: hook, from: 'if (savedIndex >= 0) setUnlimitedIndex(savedIndex);', to: 'if (false) setUnlimitedIndex(savedIndex);', test: titles.reset },
   reset: { file: hook, from: "emptyNhlDrafts(nhlDraftScope('unlimited', nextPuzzle.id, todayStr), nextPuzzle.groups.flatMap(group => group.players))", to: 'emptyNhlDrafts(scope, roster)', test: titles.reset },
   help: { file: page, from: 'onClick={() => { if (!showRules) submitSelection(); }}', to: 'onClick={() => { submitSelection(); }}', test: titles.help },
-  warning: { file: hook, from: 'catch { setNotesWarning(true); }\n  }, [mode]);', to: 'catch { setNotesWarning(false); }\n  }, [mode]);', test: titles.warning },
+  warning: { file: hook, from: "setWarningScope(result.kind === 'failed' ? next.scope : null);", to: 'setWarningScope(null);', test: titles.warning },
+  pending: { file: storage, from: 'pending?.bytes ?? slot.accepted ?? null', to: 'slot.accepted ?? null', test: titles.retainedDaily },
 };
 const control = process.env.NHL_PLANNING_CONTROL || '';
 assert(!control || control === 'all' || control in controls, 'Known planning control');
@@ -56,11 +60,11 @@ if (control === 'all') {
   }
   await writeFile(path.join(evidence, 'summary.json'), JSON.stringify(outcomes, null, 2));
   assert(outcomes.every(row => row.passed), 'All normal and control outcomes must pass; every mode was attempted');
-  console.log(`simNhlPlanningBench: 10 actual model/mounted cases and ${Object.keys(controls).length} effective controls passed.`);
+  console.log(`simNhlPlanningBench: ${Object.keys(titles).length} actual model/mounted cases and ${Object.keys(controls).length} effective controls passed.`);
   process.exit(0);
 }
 const held = [];
-for (const relative of [hook, page, helper, testFile, 'src/components/nhl-connections/NhlConnectionsHowToPlay.tsx', 'src/data/nhlConnectionsPuzzles.ts', 'src/hooks/useDailyPuzzle.ts', 'src/hooks/useGameCompletion.ts']) {
+for (const relative of [hook, page, helper, storage, testFile, 'src/components/nhl-connections/NhlConnectionsHowToPlay.tsx', 'src/data/nhlConnectionsPuzzles.ts', 'src/hooks/useDailyPuzzle.ts', 'src/hooks/useGameCompletion.ts']) {
   const file = path.join(root, relative);
   const bytes = await readFile(file);
   held.push(() => readFile(file).then(current => assert.deepEqual(current, bytes, relative + ' raw bytes held')));
@@ -89,16 +93,16 @@ try {
   assert.doesNotMatch(output, /Unhandled (?:Error|Rejection)|Test timed out|No test files found|SyntaxError|Transform failed|Failed to (?:resolve import|load)|Cannot find module/, 'Runner failures do not earn control credit');
   const report = JSON.parse(await readFile(reportFile, 'utf8'));
   const rows = report.testResults.flatMap(result => result.assertionResults);
-  assert.equal(rows.length, 10); assert.equal(Number(report.numUnhandledErrors ?? 0), 0);
+  assert.equal(rows.length, Object.keys(titles).length); assert.equal(Number(report.numUnhandledErrors ?? 0), 0);
   const failed = rows.filter(row => row.status === 'failed'), passed = rows.filter(row => row.status === 'passed');
   if (control) {
     assert.equal(run.status, 1); assert.deepEqual(failed.map(row => row.title), [controls[control].test]);
     assert.deepEqual(passed.map(row => row.title), [titles.baseline]);
-    assert.equal(rows.filter(row => ['pending', 'skipped'].includes(row.status)).length, 8);
+    assert.equal(rows.filter(row => ['pending', 'skipped'].includes(row.status)).length, Object.keys(titles).length - 2);
     const failure = failed.flatMap(row => row.failureMessages).join('\n');
     assert.match(failure, /AssertionError/); assert.doesNotMatch(failure, /TypeError|ReferenceError|TestingLibraryElementError|Timed out/);
   } else {
-    assert.equal(run.status, 0); assert.equal(failed.length, 0); assert.equal(passed.length, 10);
+    assert.equal(run.status, 0); assert.equal(failed.length, 0); assert.equal(passed.length, Object.keys(titles).length);
     assert.deepEqual(new Set(passed.map(row => row.title)), new Set(Object.values(titles)));
   }
   console.log(`simNhlPlanningBench ${control || 'normal'}: exact expected assertions and independent Daily restore passed.`);

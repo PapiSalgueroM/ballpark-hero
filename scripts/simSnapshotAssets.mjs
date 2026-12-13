@@ -144,7 +144,8 @@ console.log('6) the calm boot: the mark on a cover before React, the whole page 
 {
   const CONTROL = process.env.SNAP_CONTROL || '';
   if (CONTROL && CONTROL !== 'flash') { console.error(`SNAP_CONTROL=${CONTROL} is not a control this harness knows`); process.exit(1); }
-  const coverRe = /<div id="dukb-boot" aria-hidden="true"><img src="\/logo-mark\.svg"[^>]*><\/div>/;
+  const homeCoverRe = /<div id="dukb-boot" aria-hidden="true"><img src="\/logo-mark\.svg"[^>]*><\/div>/;
+  const coverRe = /<div id="dukb-boot" role="status"><img src="\/logo-mark\.svg" alt=""[^>]*><span>Loading DoUKnowBall<\/span><\/div>/;
   const coverCssRe = /#dukb-boot\{position:fixed;inset:0;[^}]*\}/;
   const hiddenRe = /#dukb-snapshot\{display:none\}/;
   const liftRe = /<noscript><style>#dukb-boot\{display:none\}#dukb-snapshot\{display:block;max-height:none;overflow:visible\}<\/style><\/noscript>/;
@@ -163,12 +164,12 @@ console.log('6) the calm boot: the mark on a cover before React, the whole page 
     const hiddenDuringBoot = hiddenRe.test(html);
     const hasLift = liftRe.test(html);
     if (hasCover && hiddenDuringBoot && hasLift) { calm += 1; continue; }
-    if (!hasCover) fail(`/${route} ships without the boot cover, so the wall of text is back on it${dimRe.test(html) ? ' (it still carries the Round 314 dim, which he filmed)' : ''}`);
+    if (!hasCover) fail(`/${route} ships without the visible loading cover${dimRe.test(html) ? ' (it still carries the Round 314 dim, which he filmed)' : ''}`);
     else if (!hiddenDuringBoot) fail(`/${route} keeps the covered text in layout, so loading CSS can shift it`);
     else fail(`/${route} has the cover but lost the noscript rule, hiding the whole page from no-JS readers`);
   }
   const home = readFileSync(path.join(DIST, 'index.html'), 'utf8');
-  if (!(coverRe.test(home) && coverCssRe.test(home))) {
+  if (!(homeCoverRe.test(home) && coverCssRe.test(home))) {
     fail('the built home page has no boot cover, the page he actually filmed');
   }
   if (!/#dukb-home-copy\{max-height:100vh;overflow:hidden\}/.test(home)) {

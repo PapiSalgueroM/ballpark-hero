@@ -217,6 +217,53 @@ describe('NHL planning bench', () => {
     expect(recordCompletion).not.toHaveBeenCalled();
   });
 
+  it.each(['daily', 'unlimited'] as const)('keeps the refused %s draft across an in-page mode change', async mode => {
+    const view = await page();
+    const alternate = mode === 'daily' ? 'unlimited' : 'daily';
+    const show = (selected: typeof mode) => fireEvent.click(button(view, selected === 'daily' ? '📅 Daily' : '∞ Unlimited'));
+    if (mode === 'unlimited') show(mode);
+    pick(view, [names[0]]);
+    const accepted = rawNotes(mode);
+    const dailyResult = localStorage.getItem(dailyKey);
+    expect(readNotes(mode).groups[0]).toEqual([names[0]]);
+    const realSet = Storage.prototype.setItem;
+    let refused = 0;
+    let block = true;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === nhlDraftKey(mode) && block) {
+        refused++;
+        throw new DOMException('Fixture notes quota', 'QuotaExceededError');
+      }
+      realSet.call(this, key, value);
+    });
+    pick(view, [names[1]]);
+    expect(refused).toBe(1);
+    expect(button(view, names[1])).toHaveAttribute('aria-pressed', 'true');
+    expect(view.getByRole('alert')).toHaveTextContent(/could not be saved/i);
+    expect(rawNotes(mode)).toBe(accepted);
+
+    show(alternate);
+    const alternateWarning = view.queryByRole('alert');
+    pick(view, [names[3]]);
+    const alternateBytes = rawNotes(alternate);
+    expect(readNotes(alternate).groups[0]).toEqual([names[3]]);
+    show(mode);
+    expect(button(view, names[0])).toHaveAttribute('aria-pressed', 'true');
+    expect(button(view, names[1]).getAttribute('aria-pressed'), 'The refused note remains selected after a mode change').toBe('true');
+    expect(view.getByRole('alert')).toHaveTextContent(/could not be saved/i);
+    expect(alternateWarning).toBeNull();
+    expect(rawNotes(mode)).toBe(accepted);
+    expect(refused).toBe(1);
+
+    block = false;
+    pick(view, [names[2]]);
+    expect(readNotes(mode).groups[0]).toEqual(names.slice(0, 3));
+    expect(view.queryByRole('alert')).toBeNull();
+    expect(rawNotes(alternate)).toBe(alternateBytes);
+    expect(localStorage.getItem(dailyKey)).toBe(dailyResult);
+    expect(recordCompletion).not.toHaveBeenCalled();
+  });
+
   it('restores the original completed Daily payload quietly and keeps its exact bytes', async () => {
     const bytes = JSON.stringify({ v: 1, date: getTodayET(), puzzleIndex: 0, puzzleId: puzzle.id,
       guesses: [{ t: 'x' }, ...puzzle.groups.map(group => ({ t: 'ok', theme: group.theme, players: group.players, diff: group.difficulty }))], gameStatus: 'won' });
