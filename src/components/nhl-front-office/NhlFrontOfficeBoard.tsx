@@ -12,7 +12,7 @@ import {
   initNhlLeague, simNhlRound, nhlFoStandings, runNhlFoPlayoffs, nhlOffseason,
   nhlDraftClass, nhlProspectToPlayer, nhlStrength, nhlCapUsed, nhlCapRoom,
   nhlRelease, nhlSign, nhlTrade, nhlTradeValue, nhlAiMoves, nhlPoints, EASTERN, WESTERN, NHL_FO_DIVISIONS,
-  NHL_FO_ROUNDS, NHL_RATING_MODEL_VERSION, nhlSalaryFor, nhlAiDraftPicks, nhlDraftCapital, nhlConsumeDraftPick,
+  NHL_FO_ROUNDS, NHL_GAMES_PER_ROUND, NHL_RATING_MODEL_VERSION, nhlSalaryFor, nhlAiDraftPicks, nhlDraftCapital, nhlConsumeDraftPick,
   type NhlLeague, type NhlProspect, type NhlSeriesResult, nhlExecuteTalksTrade,
   ensureNhlLeagueIds, NHL_ROSTER_MIN, NHL_ROSTER_MAX,
   nhlContributors, nhlSetContributors, nhlResetContributors, repairNhlContributors,
@@ -21,6 +21,7 @@ import {
 } from '@/lib/nhlFrontOffice';
 import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundHistory, type FoRoundHistory } from '@/lib/foRoundHistory';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
+import { FoRoundOpponents } from '@/components/front-office-shared/FoRoundOpponents';
 /* Round 631: waiving a man costs dead money and he cannot come back this season. */
 import { deadMoneyFor, deadCapUsed, signRefusal, cutRefusal, rosterFullRefusal, tradeRefusal } from '@/lib/frontOfficeCuts';
 /* Round 531: the cap on screen says which day its figure was read. */
@@ -1820,6 +1821,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
             </button>
             <p className="mt-2 text-[10px] text-muted-foreground">Top three per division plus two wild cards per conference make the divisional bracket. Every round is best-of-7.</p>
           </div>
+          <FoRoundOpponents league={league} club={myTeam} competition="NHL" games={NHL_GAMES_PER_ROUND} label={label} worldId={worldId.current} />
           {roundResults}
         </>
       )}

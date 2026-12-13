@@ -9,7 +9,8 @@ import { chromium } from '../lib/playwrightLoader.mjs';
 const port = Number(process.env.CWC_GROUP_PORT || 4377);
 const site = new URL(process.env.BASE || `http://127.0.0.1:${port}`);
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname), 'Use a loopback build.');
-const legacy = process.env.CWC_GROUP_CONTROL === 'legacy';
+const control = process.env.CWC_GROUP_CONTROL ?? '';
+assert(['', 'legacy', 'score'].includes(control), 'Choose an existing group scorebook control.');
 const playerKey = 'soccerCareerSave';
 const bundle = await build({ stdin: { resolveDir: process.cwd(), loader: 'ts', contents: `
   import { finishSeason, loadCareer, startCareer, startNextSeason, trimCareer, type CareerState as ManagerCareer } from './src/lib/clubManager';
@@ -56,17 +57,23 @@ const playerCup = season.clubWorldCup;
 for (const cup of [managerCup, playerCup]) {
   assert.deepEqual(cup.matches.filter(match => match.stage === 'Group').map(match => match.schedule.matchNumber), [6, 22, 40]);
   assert.deepEqual(cup.otherGroupMatches.map(match => match.schedule.matchNumber), [8, 23, 39]);
-  if (legacy) {
+  if (control === 'legacy') {
     assert.ok(Object.hasOwn(cup, 'otherGroupMatches'));
     delete cup.otherGroupMatches;
     assert.ok(!Object.hasOwn(cup, 'otherGroupMatches'));
+  }
+  if (control === 'score') {
+    const first = cup.otherGroupMatches[0];
+    const savedScore = first.homeGoals;
+    first.homeGoals += 1;
+    assert.notEqual(first.homeGoals, savedScore);
   }
 }
 const managerInput = encodeManager(manager);
 const playerInput = encodePlayer(player);
 assert.equal(reopenManager(managerInput), managerInput);
 assert.equal(reopenPlayer(playerInput), playerInput);
-console.log(`Engine fixtures contain three own-club and three complementary group matches before control. Legacy control: ${legacy}.`);
+console.log(`Engine fixtures contain three own-club and three complementary group matches before the ${control || 'normal'} arm.`);
 if (process.env.CWC_GROUP_FIXTURE_ONLY === '1') process.exit(0);
 
 const server = process.env.BASE ? null : spawn(process.execPath, ['scripts/lib/hostLikeServer.mjs', 'dist', String(port)],
@@ -82,11 +89,16 @@ async function verifyMatch(row, match, label) {
 async function verifyGroup(scope, ownRows, cup, renderOwnScore) {
   const mine = cup.matches.filter(match => match.stage === 'Group');
   assert.equal(mine.length, 3);
+  const table = scope.getByRole('table', { name: `Group ${cup.group}` });
+  const standings = await table.locator('tbody tr').evaluateAll(rows => rows.map(row =>
+    Array.from(row.cells, cell => cell.textContent.trim())));
+  assert.deepEqual(standings, cup.table.map(({ club, played, gf, ga, points }) =>
+    [club, played, gf - ga, points].map(String)));
   assert.equal(await ownRows.count(), cup.matches.length);
   for (const [index, match] of mine.entries()) await verifyMatch(ownRows.nth(index), match, renderOwnScore(match));
   const list = scope.getByRole('list', { name: 'Other group games' });
-  assert.equal(await list.count(), legacy ? 0 : 1);
-  if (!legacy) {
+  assert.equal(await list.count(), control ? 0 : 1, 'Only a complete scorebook agreeing with the saved table appears');
+  if (!control) {
     const rows = list.getByRole('listitem');
     assert.equal(await rows.count(), 3);
     for (const [index, match] of cup.otherGroupMatches.entries()) await verifyMatch(rows.nth(index), match, nominalScore(match));
@@ -147,7 +159,7 @@ try {
         assert.ok(await open(page) === input, `${path} reopens the original campaign bytes.`);
       }
       assert.deepEqual(errors, []);
-      console.log(`${width}px: both games kept ${legacy ? 'three saved own matches without added scores' : 'all six saved group scores and dates'}, with exact saves on open and reopen.`);
+      console.log(`${width}px: both games kept ${control ? 'three saved own matches without added scores' : 'all six saved group scores and dates'}, with exact saves on open and reopen.`);
     } finally { await context.close(); }
   }
 } finally {

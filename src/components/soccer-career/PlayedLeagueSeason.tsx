@@ -52,7 +52,8 @@ function LeagueHelp({ roundCount, championship = false, preparationRounds, showB
   );
 }
 
-export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBook = false, preparationRounds, showDepth = false, showPromotion = false, showClubEstimates = false, onStart }: {
+export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBook = false, preparationRounds, showDepth = false,
+  showPromotion = false, showClubEstimates = false, onStart, onStartPrepared }: {
   league: string;
   roundCount: number;
   disabled?: boolean;
@@ -62,7 +63,9 @@ export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBo
   showPromotion?: boolean;
   showClubEstimates?: boolean;
   onStart?: () => void;
+  onStartPrepared?: () => void;
 }) {
+  const ordinary = onStart && <Button type="button" className={control} disabled={disabled} data-played-league-start="" onClick={onStart}>Play the league</Button>;
   return (
     <section data-played-league-offer="" data-no-prerender="" className="space-y-3 rounded-xl border border-border bg-card p-3 text-sm">
       <div className="space-y-1">
@@ -70,7 +73,12 @@ export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBo
         <p className="text-muted-foreground">Play one matchday at a time. Your results decide where the club finishes.</p>
       </div>
       <LeagueHelp roundCount={roundCount} championship={league === 'Championship'} preparationRounds={preparationRounds} showBook={showBook} showDepth={showDepth} showPromotion={showPromotion} showClubEstimates={showClubEstimates} />
-      {onStart && <Button type="button" className={control} disabled={disabled} data-played-league-start="" onClick={onStart}>Play the league</Button>}
+      {onStartPrepared ? <div className="flex flex-wrap gap-2">
+        {ordinary}
+        <Button type="button" variant="outline" className={control} disabled={disabled} data-played-league-start-prepared="" onClick={onStartPrepared}>
+          Play with preparation
+        </Button>
+      </div> : ordinary}
     </section>
   );
 }

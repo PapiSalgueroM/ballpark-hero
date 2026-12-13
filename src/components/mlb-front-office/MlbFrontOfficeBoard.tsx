@@ -13,7 +13,7 @@ import {
   initMlbLeague, simMlbRound, mlbStandings, runMlbPlayoffs, mlbOffseason,
   mlbDraftClass, mlbProspectToPlayer, mlbStrength, mlbCapUsed, mlbCapRoom,
   mlbRelease, mlbSign, mlbTrade, mlbTradeValue, mlbAiMoves, AL, NL, MLB_DIVISIONS,
-  MLB_ROUNDS, MLB_PROTECTED_STARTERS, MLB_ROTATION_RISK_REDUCTION, mlbRotationChoices, mlbRotationPlanned, setMlbRotationPlan,
+  MLB_ROUNDS, MLB_GAMES_PER_ROUND, MLB_PROTECTED_STARTERS, MLB_ROTATION_RISK_REDUCTION, mlbRotationChoices, mlbRotationPlanned, setMlbRotationPlan,
   MLB_OCTOBER_REST_GAMES, mlbOctoberPlanMode, mlbOctoberRotationPlanned, mlbOctoberShortRestRating,
   mlbStrengthUnits, readMlbOctoberReceipt, setMlbOctoberRotation,
   mlbBullpenPreview, setMlbBullpenCall, type MlbBullpenCall,
@@ -26,6 +26,7 @@ import {
 } from '@/lib/mlbFrontOffice';
 import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundHistory, type FoRoundHistory } from '@/lib/foRoundHistory';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
+import { FoRoundOpponents } from '@/components/front-office-shared/FoRoundOpponents';
 /* Round 631: a DFA costs dead money and the man cannot come back this season. */
 import { deadMoneyFor, deadCapUsed, signRefusal, cutRefusal, rosterFullRefusal, tradeRefusal } from '@/lib/frontOfficeCuts';
 /* Round 531: the tax line on screen says which day its figure was read. */
@@ -1627,6 +1628,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
           </button>
           <p className="mt-2 text-[10px] text-muted-foreground">Division winners seed 1-3, wild cards 4-6. Top two seeds skip the best-of-3 Wild Card round.</p>
         </div>
+        {!bullpen && <FoRoundOpponents league={league} club={myTeam} competition="MLB" games={MLB_GAMES_PER_ROUND} label={label} worldId={worldId.current} />}
         {roundResults}
         </>
       )}

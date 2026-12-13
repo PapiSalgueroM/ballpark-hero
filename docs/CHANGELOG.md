@@ -4,6 +4,8 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- Eligible Soccer Careers can choose preparation in later Premier League seasons. Classic NHL and MLB Front Office show their upcoming opponents from the saved schedule. [Later preparation](audits/SOCCER-CAREER-PREMIER-PREPARATION-2026-12-12.md#optional-preparation-in-later-premier-league-seasons) · [Round opponents](audits/FRONT-OFFICE-ROUND-OPPONENTS-2026-12-12.md)
+
 - Soccer Career writes the played club's regular-season match events into its career save. The 2025 Club World Cup uses the published group fixture order in both soccer modes. [Match events](audits/SOCCER-PLAYED-MATCH-EVENTS-2026-12-12.md) · [Cup schedule](audits/SOCCER-2025-CLUB-WORLD-CUP-FIXTURES-2026-12-11.md)
 - NBA Shared Season adds a selectable first-round prospect and a one-year opening minimum signing. Both roles read the receipts from the same world. [Draft audit](audits/NBA-SHARED-DRAFT-2026-12-12.md) · [Signing audit](audits/NBA-SHARED-MINIMUM-SIGNING-2026-12-12.md)
 - NBA Shared Season also records accepted roster trades and pins regular-season calendar windows for new editions. Both roles can pause and advance through a selected round date. The complete prior season remains available after rollover. [Trade history](audits/NBA-SHARED-TRADES-2026-12-12.md) · [Calendar evidence](audits/NBA-SHARED-CALENDAR-2026-12-12.md)
@@ -35,7 +37,7 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 - Club Manager keeps the available contract or finance action until the game accepts its save. A free agent's squad role and a released player's replacement set-piece taker are recorded in the accepted change. [Contracts](audits/CLUB-MANAGER-CONTRACT-WRITES-2026-12-12.md) and [Finance](audits/CLUB-MANAGER-FINANCE-WRITES-2026-12-12.md)
 
-- Club Manager and Soccer Career retain the three other simulated matches in the played 2025 Club World Cup group. Each board can show all six results from the accepted campaign. [Group scorebook](audits/SOCCER-2025-CLUB-WORLD-CUP-GROUP-SCORES-2026-12-12.md)
+- Club Manager and Soccer Career retain the three other simulated matches in the played 2025 Club World Cup group. The full saved scorebook must agree with its group table before showing those scores. Earlier own-club reports still open. [Group scorebook](audits/SOCCER-2025-CLUB-WORLD-CUP-GROUP-SCORES-2026-12-12.md)
 
 - NBA Shared Season previews the next simulated opening day, then saves the accepted rollover choice with that date. Both roles can reopen ordinary, staff-draft or manager-draft choices in the completed season. [Rollover evidence](audits/NBA-SHARED-ROLLOVER-2026-12-11.md)
 

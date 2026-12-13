@@ -34,7 +34,7 @@ import {
   canOfferShieldKick, canRecoverPendingShieldKick, readPendingShieldKick, resolvePendingShieldKick,
   canOfferContinentalFinal, canRecoverPendingContinentalFinal, readPendingContinentalFinal,
   resolvePendingContinentalFinal, readContinentalFinalKick,
-  canOfferPlayedLeague, careerPlayedLeaguePreparation, playedLeagueOffer, readPendingPlayedLeague, type PlayedCareerAction,
+  canOfferLaterPremierPreparation, careerPlayedLeaguePreparation, playedLeagueOffer, readPendingPlayedLeague, type PlayedCareerAction,
   setCupFirstRotation,
   dismissSummary, stayAtClub, signExtension, clubWageReview, acceptClubWageReview, requestTransferDecision, applyEventChoice,
   dismissDebut, dismissWorldCup, retireFromInternational, dismissRivalryEvent,
@@ -1196,7 +1196,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   };
 
   const matchDecisionPress = useRef<CareerState | null>(null);
-  const advanceSeason = (moment: 'fast' | 'shield' | 'continental' | 'league') => {
+  const advanceSeason = (moment: 'fast' | 'shield' | 'continental' | 'league' | 'with-preparation') => {
     if (!career) return;
     if (readSoccerFarewell(career)) {
       if (farewellAdvance.current === career) return;
@@ -1205,7 +1205,8 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     if (career.phase === "youth") {
       setCareer(advanceYouthYear(career, clubs, true));
     } else if (career.phase === "playing") {
-      stepWithMomentsBanked(c => advanceProSeason(c, clubs, true, moment === 'shield', moment === 'continental', moment === 'league'));
+      const leagueRequest = moment === 'with-preparation' ? moment : moment === 'league';
+      stepWithMomentsBanked(c => advanceProSeason(c, clubs, true, moment === 'shield', moment === 'continental', leagueRequest));
     }
     /* Round 159: a played season counts as playing TODAY. The header's games
        played, points and rank only ever moved at retirement, so a whole
@@ -1248,14 +1249,17 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     setCareer(prev => prev === career ? next : prev);
   };
 
-  const handlePlayPlayedLeague = () => {
-    if (!career || !canOfferPlayedLeague(career, clubs) || matchDecisionPress.current === career || saveMoved || saveFailed || checkSaveMoved()) return;
+  const handlePlayPlayedLeague = (withPreparation = false) => {
+    if (!career) return;
+    const offer = playedLeagueOffer(career, clubs);
+    if (!offer || (withPreparation && !canOfferLaterPremierPreparation(career, offer.league))
+      || matchDecisionPress.current === career || saveMoved || saveFailed || checkSaveMoved()) return;
     const saved = acknowledgedCareer.current;
     if (!saved || saved.career !== career) return;
     if (!sourceIsCurrent(saved)) { setRawMoved(true); return; }
     matchDecisionPress.current = career;
     mainRef.current?.focus({ preventScroll: true });
-    advanceSeason('league');
+    advanceSeason(withPreparation ? 'with-preparation' : 'league');
   };
 
   const handlePlayedLeagueAction = (action: PlayedCareerAction) => {
@@ -1883,7 +1887,8 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               onNextSeason={handleNextSeason}
               onPlayShieldKick={handlePlayShieldKick}
               onPlayContinentalFinal={handlePlayContinentalFinal}
-              onPlayPlayedLeague={handlePlayPlayedLeague}
+              onPlayPlayedLeague={() => handlePlayPlayedLeague()}
+              onPlayPreparedLeague={() => handlePlayPlayedLeague(true)}
               playedLeagueDisabled={saveMoved || saveFailed || !admittedSave}
               onAcceptOffer={handleAcceptOffer}
               onDismissSummary={handleDismissSummary}
@@ -3572,7 +3577,7 @@ function SocialMediaActionCard({ career, onAction, onCoverAthlete, onDismiss }: 
 }
 
 /* ─── Game Screen ─── */
-function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick, onPlayContinentalFinal, onPlayPlayedLeague, playedLeagueDisabled, onAcceptOffer, onDismissSummary, onDismissNewspaper, onStay, onSignExtension, onRequestTransfer, onAcceptLoan, onEventChoice, onDismissDebut, onDismissWorldCup, onWorldCupSpeech, onRetireInternational, onReturnInternational, onDismissRivalryEvent, onDismissBallonDor, onBdorSpeech, onManualRetire, onPostRetirement, onCoachingStart, onAdvanceManager, onManagerReviewModeChange, onManagerJobResolve, onAcceptManagerOffer, onEndManager, onShare, onNewCareer, onOpenSaves, onOpenPhone, onSocialMediaAction, onCoverAthlete, onDismissSocialMedia, onMoralDilemmaChoice, onRehabChoice, onDismissMoralDilemma, onDismissAppeal, onAcceptRetirement, onDeclineRetirement, onAnnounceFarewell, onPunditAction, onEndPundit, onAdvanceOwner, onEndOwner, onCurrencyChange, onAgentChange, timelineRef, signedNote, onAcademyFocus, onCareerPatch, arrival }: {
+function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick, onPlayContinentalFinal, onPlayPlayedLeague, onPlayPreparedLeague, playedLeagueDisabled, onAcceptOffer, onDismissSummary, onDismissNewspaper, onStay, onSignExtension, onRequestTransfer, onAcceptLoan, onEventChoice, onDismissDebut, onDismissWorldCup, onWorldCupSpeech, onRetireInternational, onReturnInternational, onDismissRivalryEvent, onDismissBallonDor, onBdorSpeech, onManualRetire, onPostRetirement, onCoachingStart, onAdvanceManager, onManagerReviewModeChange, onManagerJobResolve, onAcceptManagerOffer, onEndManager, onShare, onNewCareer, onOpenSaves, onOpenPhone, onSocialMediaAction, onCoverAthlete, onDismissSocialMedia, onMoralDilemmaChoice, onRehabChoice, onDismissMoralDilemma, onDismissAppeal, onAcceptRetirement, onDeclineRetirement, onAnnounceFarewell, onPunditAction, onEndPundit, onAdvanceOwner, onEndOwner, onCurrencyChange, onAgentChange, timelineRef, signedNote, onAcademyFocus, onCareerPatch, arrival }: {
   /** Round 1330: set once per Begin Career ("begin-" and a count), null otherwise; the hub lands on the player card when it changes. */
   arrival?: string | null;
   career: CareerState;
@@ -3587,6 +3592,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   onPlayShieldKick: () => void;
   onPlayContinentalFinal: () => void;
   onPlayPlayedLeague: () => void;
+  onPlayPreparedLeague: () => void;
   playedLeagueDisabled: boolean;
   onAcceptOffer: (offer: ContractOffer) => void;
   onDismissSummary: () => void;
@@ -3668,6 +3674,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   const [centreFor, setCentreFor] = useState<number | null>(null);
   const leagueOffer = playedLeagueOffer(career, clubs);
   const preparationPolicy = leagueOffer && careerPlayedLeaguePreparation(career, leagueOffer.league);
+  const canPlayPreparedLeague = canOfferLaterPremierPreparation(career, leagueOffer?.league);
   const playedLeaguePreferred = leagueOffer !== null && career.preferPlayedLeague === true;
   const [watchRow, setWatchRow] = useState<SeasonRecord | null>(null);
   /* Round 1046: the list of seasons he can watch again, opened from Latest Events */
@@ -3845,13 +3852,15 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
       {/* Main panels */}
       {canOfferShieldKick(career) && <ShieldKickOffer onStart={onPlayShieldKick} />}
       {canOfferContinentalFinal(career) && <ContinentalFinalOffer onStart={onPlayContinentalFinal} />}
-      {leagueOffer && (!playedLeaguePreferred || leagueOffer.league === 'Championship') && <PlayedLeagueOffer league={leagueOffer.league} roundCount={leagueOffer.roundCount}
+      {leagueOffer && (!playedLeaguePreferred || leagueOffer.league === 'Championship' || canPlayPreparedLeague) && <PlayedLeagueOffer league={leagueOffer.league} roundCount={leagueOffer.roundCount}
         disabled={playedLeagueDisabled} showBook={leagueOffer.league === 'Championship' || career.playedLeagueBook === PLAYED_PREMIER_BOOK_V1}
         showDepth={leagueOffer.league === 'Premier League' && isPlayedPremierDepth(career.playedLeagueDepth)}
         showPromotion={career.championshipPromotionRules === CHAMPIONSHIP_PROMOTION_2026}
         showClubEstimates={leagueOffer.league === 'Premier League' && career.playedPremierStrength === PREMIER_STRENGTH_V1}
-        preparationRounds={preparationPolicy ? playerPreparationRounds(preparationPolicy) : undefined}
-        onStart={playedLeaguePreferred ? undefined : onPlayPlayedLeague} />}
+        preparationRounds={preparationPolicy ? playerPreparationRounds(preparationPolicy)
+          : canPlayPreparedLeague ? playerPreparationRounds(PLAYED_LEAGUE_PREPARATION_V3) : undefined}
+        onStart={playedLeaguePreferred ? undefined : onPlayPlayedLeague}
+        onStartPrepared={canPlayPreparedLeague ? onPlayPreparedLeague : undefined} />}
       {(career.phase === "playing" || (career.phase !== "retirement_suggestion" && readSoccerFarewell(career))) && <FarewellSeasonCard career={career} onAnnounce={onAnnounceFarewell} />}
       <div data-career-panels="" className="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-3">
         {/* LEFT, Timeline. md:self-start (Release AM): the card ends where its

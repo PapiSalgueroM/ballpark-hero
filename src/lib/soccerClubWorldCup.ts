@@ -123,18 +123,28 @@ export function clubWorldCupQualificationDrawNote({ table, qualificationDraw }: 
   return `${advanced} advanced from a simulated draw for group qualification. Team conduct points unavailable.`;
 }
 
-export function readClubWorldCupOtherGroupMatches({ club, group, otherGroupMatches }: Pick<ClubWorldCupCampaign, 'club' | 'group' | 'otherGroupMatches'>): Match[] | undefined {
+export function readClubWorldCupOtherGroupMatches({ club, group, matches, otherGroupMatches, table }:
+  Pick<ClubWorldCupCampaign, 'club' | 'group' | 'matches' | 'otherGroupMatches' | 'table'>): Match[] | undefined {
   const clubs: readonly string[] | undefined = CLUB_WORLD_CUP_2025_GROUPS[group];
-  if (!Array.isArray(otherGroupMatches) || otherGroupMatches.length !== 3 || !Array.isArray(clubs) || !clubs.includes(club)) return;
-  const expected = CLUB_WORLD_CUP_2025_GROUP_FIXTURES.flatMap(([drawnGroup, homeSlot, awaySlot], index) => {
-    const home = clubs[homeSlot], away = clubs[awaySlot];
-    return drawnGroup === group && home !== club && away !== club ? [{ home, away, number: index + 1 }] : [];
-  });
+  if (!Array.isArray(otherGroupMatches) || otherGroupMatches.length !== 3 || !Array.isArray(clubs) || !clubs.includes(club)
+    || !Array.isArray(matches) || !Array.isArray(table) || table.length !== clubs.length) return;
+  const fixtures = CLUB_WORLD_CUP_2025_GROUP_FIXTURES.flatMap(([drawnGroup, homeSlot, awaySlot], index) =>
+    drawnGroup === group ? [{ home: clubs[homeSlot], away: clubs[awaySlot], number: index + 1 }] : []);
+  const featuresClub = ({ home, away }: Pick<Match, 'home' | 'away'>) => home === club || away === club;
   const score = (value: number) => Number.isSafeInteger(value) && value >= 0;
-  return otherGroupMatches.every((match, index) => {
-    const fixture = expected[index];
-    return match && fixture && match.stage === 'Group' && match.group === group && match.home === fixture.home && match.away === fixture.away
-      && score(match.homeGoals) && score(match.awayGoals) && readClubWorldCup2025Schedule(match.schedule)?.matchNumber === fixture.number;
+  const matchesFixtures = (rows: readonly Match[], expected: typeof fixtures) => rows.length === expected.length
+    && expected.every(({ home, away, number }, index) => {
+      const match = rows[index];
+      return match && match.stage === 'Group' && match.group === group && match.home === home && match.away === away
+        && score(match.homeGoals) && score(match.awayGoals) && readClubWorldCup2025Schedule(match.schedule)?.matchNumber === number;
+    });
+  const ownGroupMatches = matches.filter(match => match?.stage === 'Group');
+  if (!matchesFixtures(ownGroupMatches, fixtures.filter(featuresClub))
+    || !matchesFixtures(otherGroupMatches, fixtures.filter(fixture => !featuresClub(fixture)))) return;
+  const totals = groupTotals(clubs, [...ownGroupMatches, ...otherGroupMatches]);
+  return clubs.every(member => {
+    const saved = table.find(row => row?.club === member), actual = totals.get(member)!;
+    return saved && saved.played === actual.played && saved.points === actual.points && saved.gf === actual.gf && saved.ga === actual.ga;
   }) ? otherGroupMatches : undefined;
 }
 

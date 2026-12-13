@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { ClubWorldCupCard } from '@/components/club-manager/ClubWorldCupCard';
 import SeasonCompetitionPanel from '@/components/soccer-career/SeasonCompetitionPanel';
 import type { CareerState, SeasonRecord } from '@/lib/soccerCareerEngine';
-import { clubWorldCup2025Campaign, clubWorldCup2025TeamCampaign, readClubWorldCup, simulateClubWorldCup2025 } from '@/lib/soccerClubWorldCup';
+import { clubWorldCup2025Campaign, clubWorldCup2025TeamCampaign, readClubWorldCup, readClubWorldCupOtherGroupMatches, simulateClubWorldCup2025 } from '@/lib/soccerClubWorldCup';
 import { savedSeasonCompetitions } from '@/lib/soccerSeasonCompetitions';
 import { cupSeason } from './fixtures/soccerSeasonCompetitions1173';
 
@@ -29,6 +29,27 @@ it('saves the remaining three exact previously simulated fixtures beside the thr
   expect(group).toHaveLength(6);
   expect(team.table).toEqual(tournament.tables.E);
   expect(team.qualificationDraw).toEqual(['Inter Milan', 'Monterrey']);
+});
+
+it('holds a conflicting scorebook apart from the saved standings', () => {
+  const team = clubWorldCup2025TeamCampaign(club, seed, tier)!;
+  const { matches, otherGroupMatches, table } = team;
+  expect(readClubWorldCupOtherGroupMatches(team)).toEqual(otherGroupMatches);
+  const savedBytes = JSON.stringify(team);
+  const damaged = [
+    { ...team, otherGroupMatches: [{ ...otherGroupMatches![0], homeGoals: 1 }, ...otherGroupMatches!.slice(1)] },
+    { ...team, matches: [{ ...matches[0], awayGoals: matches[0].awayGoals + 1 }, ...matches.slice(1)] },
+    { ...team, table: [{ ...table[0], points: table[0].points + 1 }, ...table.slice(1)] },
+    { ...team, matches: [matches[1], matches[0], ...matches.slice(2)] },
+  ];
+  for (const cup of damaged) {
+    const raw = JSON.stringify(cup);
+    expect(raw).not.toBe(savedBytes);
+    const reopened = JSON.parse(raw);
+    expect(readClubWorldCupOtherGroupMatches(reopened)).toBeUndefined();
+    expect(JSON.stringify(reopened)).toBe(raw);
+  }
+  expect(JSON.stringify(team)).toBe(savedBytes);
 });
 
 it('shows the saved complementary scores in both cup screens and preserves the own-match reports on older saves', () => {

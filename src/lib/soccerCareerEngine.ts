@@ -1004,7 +1004,7 @@ export interface CareerState {
   playedLeagueCareer?: true;
   pendingPlayedLeague?: PendingCareerPlayedLeague;
   playedMatchArchive?: SimulationMatchHistory;
-  playedLeagueAfterRetirement?: true;
+  playedLeagueAfterRetirement?: true | 'with-preparation';
   germanSupercupQualification?: GermanSupercupQualification;
   /** Round 1180: one optional personal target for the next club season. */
   seasonAmbition?: CareerSeasonAmbition;
@@ -5622,13 +5622,17 @@ function endClubCaptaincy(s: CareerState, reason: "transfer" | "loan" | "handove
   else s.events.push(n >= 1 ? `©️ Retires as a club captain: ${n} season${n === 1 ? "" : "s"} with the ${club} armband` : "©️ Hands back the armband on the way out");
 }
 
+type PlayedLeagueRequest = boolean | 'with-preparation';
+
 export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonRatings = false, offerShieldKick = false,
-  offerContinentalFinal = false, offerPlayedLeague = false): CareerState {
+  offerContinentalFinal = false, offerPlayedLeague: PlayedLeagueRequest = false): CareerState {
   if (prev.phase === "shield_kick" || prev.phase === "continental_final" || prev.phase === 'played_league' || prev.pendingPlayedLeague !== undefined) return prev;
   if (readSoccerFarewell(prev) && (prev.retired || farewellSeasonComplete(prev))) return prev;
   const requestedKick = offerShieldKick && canOfferShieldKick(prev);
   const requestedFinal = !requestedKick && offerContinentalFinal && canOfferContinentalFinal(prev);
-  const requestedLeague = !requestedKick && !requestedFinal && offerPlayedLeague && canOfferPlayedLeague(prev, clubs);
+  const leagueOffer = !requestedKick && !requestedFinal && offerPlayedLeague ? playedLeagueOffer(prev, clubs) : null;
+  if (offerPlayedLeague === 'with-preparation' && !canOfferLaterPremierPreparation(prev, leagueOffer?.league)) return prev;
+  const requestedLeague = leagueOffer ? offerPlayedLeague : false;
   const s = repairCareer({ ...prev }); s.age += 1; s.story = archiveSeasonStory(s); s.events = [];
   expireStaleCupFirstRotation(s);
   if (inSeasonRatings) s.inSeasonRatings = true;
@@ -5868,7 +5872,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
       s.phase = "retirement_suggestion";
       if (requestedKick) s.shieldKickAfterRetirement = true;
       if (requestedFinal) s.continentalFinalAfterRetirement = true;
-      if (requestedLeague) s.playedLeagueAfterRetirement = true;
+      if (requestedLeague) s.playedLeagueAfterRetirement = requestedLeague;
       return s;
     }
   }
@@ -5877,7 +5881,7 @@ export function advanceProSeason(prev: CareerState, clubs: ClubData[], inSeasonR
     s.phase = "retirement_suggestion";
     if (requestedKick) s.shieldKickAfterRetirement = true;
     if (requestedFinal) s.continentalFinalAfterRetirement = true;
-    if (requestedLeague) s.playedLeagueAfterRetirement = true;
+    if (requestedLeague) s.playedLeagueAfterRetirement = requestedLeague;
     return s;
   }
   return playPendingProSeason(s, clubs, requestedKick, undefined, requestedFinal, requestedLeague);
@@ -6093,6 +6097,11 @@ export function careerPlayedLeaguePreparation(career: CareerState, league: Playe
   if (!career.playedLeagueCareer) return league === 'Championship' ? PLAYED_LEAGUE_PREPARATION : policy;
 }
 
+export function canOfferLaterPremierPreparation(career: CareerState, league: PlayedLeague['league'] | undefined): boolean {
+  return league === 'Premier League' && career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION_V3
+    && career.seasons.some(season => season.playedLeague?.league === 'Premier League');
+}
+
 function playedLeagueCheckpoint(career: CareerState, held: Omit<PendingCareerPlayedLeague, 'checkpoint'>): string {
   const edition = held.ledger.version === 2 ? held.ledger.edition + '|defend-breaks-2' : held.ledger.edition;
   const preparation = held.ledger.preparation;
@@ -6105,7 +6114,8 @@ function playedLeagueCheckpoint(career: CareerState, held: Omit<PendingCareerPla
   return Math.floor(keyedRng('played-league|' + inputs)() * 0x100000000).toString(36);
 }
 
-function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: SeasonRecord, cupReview: CupFirstReview | undefined, baseline: PlayedLeagueBaseline): PendingCareerPlayedLeague | null {
+function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: SeasonRecord, cupReview: CupFirstReview | undefined,
+  baseline: PlayedLeagueBaseline, withPreparation: boolean): PendingCareerPlayedLeague | null {
   const snapshot = readLeagueWorldSeason(season);
   if (!snapshot || season.leagueApps === undefined) return null;
   const championship = snapshot.league === 'Championship' && playedChampionshipEnabled(career)
@@ -6125,7 +6135,8 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
     : career.playedLeagueScoring === PLAYED_PREMIER_SCORING_2026_V2 ? career.playedLeagueScoring
       : modernPlayedLeague ? PLAYED_PREMIER_SCORING_2026_V1 : undefined;
   const league = championship ? 'Championship' : 'Premier League';
-  const preparationPolicy = careerPlayedLeaguePreparation(career, league);
+  const preparationPolicy = withPreparation && canOfferLaterPremierPreparation(career, league)
+    ? PLAYED_LEAGUE_PREPARATION_V3 : careerPlayedLeaguePreparation(career, league);
   const preparation = preparationPolicy
     ? Array.from({ length: playerPreparationRounds(preparationPolicy) }, (_, index) => eligibleAt(index)) : undefined;
   const selected = new Set(available.sort((a, b) => a.draw - b.draw).slice(0, season.leagueApps).map(({ index }) => index));
@@ -6409,7 +6420,8 @@ export function readContinentalFinalKick(season: SeasonRecord): ContinentalFinal
 }
 
 function playPendingProSeason(s: CareerState, clubs: ClubData[], offerShieldKick = false,
-  resumed?: { opening?: CommunityShieldOpeningInput; direction: ShieldKickChoice }, offerContinentalFinal = false, offerPlayedLeague = false): CareerState {
+  resumed?: { opening?: CommunityShieldOpeningInput; direction: ShieldKickChoice }, offerContinentalFinal = false,
+  offerPlayedLeague: PlayedLeagueRequest = false): CareerState {
   const shieldYear = nextShieldYear(s);
   if (!resumed) {
     expireStaleCupFirstRotation(s);
@@ -6469,12 +6481,12 @@ function playPendingProSeason(s: CareerState, clubs: ClubData[], offerShieldKick
     s.overall = calcOverall(s, s.position);
     preparation = developmentRow.preparation;
     return seasonRatingPath(opening, s);
-  } : undefined, cupPlan ? { plan: cupPlan, clubs, eligible: cupFirstEligibleForReview(s, shieldYear, projectLeagueApps) } : undefined, offerPlayedLeague);
+  } : undefined, cupPlan ? { plan: cupPlan, clubs, eligible: cupFirstEligibleForReview(s, shieldYear, projectLeagueApps) } : undefined, Boolean(offerPlayedLeague));
   if (preparation) season.preparation = preparation;
   if (shieldMatch) season.extraCups = [shieldMatch];
   if (germanMatch) season.germanSupercup = germanMatch;
   recordLeagueWorldSeason(s, clubs, season);
-  const held = leagueBaseline && openCareerPlayedLeague(s, worldClubs, season, cupReview, leagueBaseline);
+  const held = leagueBaseline && openCareerPlayedLeague(s, worldClubs, season, cupReview, leagueBaseline, offerPlayedLeague === 'with-preparation');
   if (held) return { ...s, pendingPlayedLeague: held, phase: 'played_league' };
   return continueProSeason(s, clubs, worldClubs, season, cupReview, offerContinentalFinal);
 }
@@ -9964,6 +9976,7 @@ export function calculateLegacy(state: CareerState): LegacyResult {
 export function manualRetire(prev: CareerState): CareerState {
   if (readSoccerFarewell(prev) && prev.retired) return prev;
   const s = { ...prev };
+  if (s.playedLeagueAfterRetirement === 'with-preparation') delete s.playedLeagueAfterRetirement;
   delete s.seasonAmbition;
   delete s.seasonPreparation;
   Object.assign(s, endCareerMentorForRetirement(s));
@@ -10088,7 +10101,7 @@ export function acceptRetirementSuggestion(prev: CareerState): CareerState {
   const s = { ...prev };
   if (s.shieldKickAfterRetirement === true) delete s.shieldKickAfterRetirement;
   if (s.continentalFinalAfterRetirement === true) delete s.continentalFinalAfterRetirement;
-  if (s.playedLeagueAfterRetirement === true) delete s.playedLeagueAfterRetirement;
+  if (s.playedLeagueAfterRetirement === true || s.playedLeagueAfterRetirement === 'with-preparation') delete s.playedLeagueAfterRetirement;
   delete s.seasonAmbition;
   delete s.seasonPreparation;
   Object.assign(s, endCareerMentorForRetirement(s));
@@ -10136,10 +10149,14 @@ export function declineRetirementSuggestion(prev: CareerState, clubs: ClubData[]
   }
   const requestedKick = s.shieldKickAfterRetirement === true && s.pendingShieldKick === undefined;
   const requestedFinal = !requestedKick && s.continentalFinalAfterRetirement === true && s.pendingContinentalFinal === undefined;
-  const requestedLeague = !requestedKick && !requestedFinal && s.playedLeagueAfterRetirement === true && s.pendingPlayedLeague === undefined;
+  const leagueRequest = s.playedLeagueAfterRetirement;
+  const resumedPreparation = leagueRequest === 'with-preparation'
+    && canOfferLaterPremierPreparation(s, playedLeagueOffer({ ...s, phase: 'playing' }, clubs)?.league);
+  const requestedLeague = !requestedKick && !requestedFinal && s.pendingPlayedLeague === undefined
+    && (leagueRequest === true || resumedPreparation) ? leagueRequest : false;
   if (s.shieldKickAfterRetirement === true) delete s.shieldKickAfterRetirement;
   if (s.continentalFinalAfterRetirement === true) delete s.continentalFinalAfterRetirement;
-  if (s.playedLeagueAfterRetirement === true) delete s.playedLeagueAfterRetirement;
+  if (leagueRequest === true || leagueRequest === 'with-preparation') delete s.playedLeagueAfterRetirement;
   return playPendingProSeason(s, clubs, requestedKick, undefined, requestedFinal, requestedLeague);
 }
 

@@ -1,3 +1,7 @@
+### December 12, 2026. Later preparation, upcoming opponents and group standings
+
+Eligible Soccer Careers can choose preparation in later Premier League seasons. Both browser widths carried the Arsenal archive into Chelsea, verified an exact save retry and continued through the retirement recommendation. NHL and MLB Front Office read their scheduled opponents and pregame records, including overtime losses and the case with no available relief pitcher. The two soccer cups now compare their complete 2025 group scorebook with the saved table. App types, the combined build and all 15 site-output checks passed. [Later preparation](audits/SOCCER-CAREER-PREMIER-PREPARATION-2026-12-12.md#optional-preparation-in-later-premier-league-seasons) · [Round opponents](audits/FRONT-OFFICE-ROUND-OPPONENTS-2026-12-12.md) · [Group standings](audits/SOCCER-2025-CLUB-WORLD-CUP-GROUP-SCORES-2026-12-12.md#agreement-with-the-saved-standings)
+
 ### December 12, 2026. Classic My Career champion integrity
 
 Career Log validates the stored champion in MLB, NBA, NFL and NHL. Both built widths reopened all four final losses with exact save bytes. The NBA browser control exposed the original same-conference error and the NBA and NFL engine tests held the earlier playoff opponents. The preceding yearly support browser coverage passed in both widths. [Champion evidence](audits/US-CAREER-CHAMPION-INTEGRITY-2026-12-12.md)

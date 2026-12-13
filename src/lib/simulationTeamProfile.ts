@@ -6,6 +6,7 @@ export interface SimulationTeamRecord {
   wins: number;
   losses: number;
   draws?: number;
+  overtimeLosses?: number;
 }
 
 export interface SimulationTeamProfile {
@@ -41,8 +42,11 @@ export function nbaSharedTeamProfile(
   };
 }
 
-export function formatSimulationTeamRecord({ wins, losses, draws }: SimulationTeamRecord): string {
+export function formatSimulationTeamRecord({ wins, losses, draws, overtimeLosses }: SimulationTeamRecord): string {
   const record = [`${wins} ${wins === 1 ? 'win' : 'wins'}`];
   if (draws !== undefined) record.push(`${draws} ${draws === 1 ? 'draw' : 'draws'}`);
-  return [...record, `${losses} ${losses === 1 ? 'loss' : 'losses'}`].join(', ');
+  const lossType = overtimeLosses === undefined ? '' : 'regulation ';
+  record.push(`${losses} ${lossType}${losses === 1 ? 'loss' : 'losses'}`);
+  if (overtimeLosses !== undefined) record.push(`${overtimeLosses} OT ${overtimeLosses === 1 ? 'loss' : 'losses'}`);
+  return record.join(', ');
 }
