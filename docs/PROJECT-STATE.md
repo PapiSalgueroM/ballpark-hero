@@ -1,3 +1,7 @@
+### December 12, 2026. Club Manager projection retention and awards replay
+
+The complete Academy harness passed all eight sections after the world and market cache limits, including 60 six-season careers. Both built widths reopened the earlier market squads and six played youth fixtures. The awards wrapper's exact historical and current paths passed 179 checks and its draw-order control reached the intended historical failure. App types, the build and all 15 site-output checks passed. The offline checklist has passing evidence for 67 of the first 70 items. [Projection evidence](audits/CLUB-MANAGER-PROJECTION-CACHE-2026-12-12.md) · [Offline results](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)
+
 ### December 12, 2026. Premier League player preparation
 
 New Soccer Careers can train or recover through six matchdays of their first played Premier League season. Existing shooting and defensive decisions remain available at their recorded fixtures. The matchday-six defense, refusal, exact retry and saved 90-minute report passed at 390 and 1280 pixels. The normal creator saved the new edition and the golden career completed 38 fixtures, a permanent transfer and a second senior season. All 117 focused tests, app types, the build and all 15 site-output checks passed. [Preparation evidence](audits/SOCCER-CAREER-PREMIER-PREPARATION-2026-12-12.md)

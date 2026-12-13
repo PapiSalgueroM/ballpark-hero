@@ -194,6 +194,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { createGzip } from 'node:zlib';
@@ -256,6 +257,11 @@ function trainOutOf(file, source) {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTROL = process.env.SIM_AWARDS_NIGHT_CONTROL ?? '';
+const PIN_ONLY = process.argv.includes('--verify-historical-pin');
+const PIN_CONTROL = process.env.SIM_AWARDS_NIGHT_PIN_CONTROL;
+const ORIGINAL_PIN = { head: '4ab80fa978cf362427bcd024c64c6691e7f83c2a', tree: 'b821dca156ca13f7060b6299539f17603c87f677' };
+const ATTRIBUTION_PIN = { head: '5c2b863441d15898345b800dfc6a84affff18b47', tree: '45a2ae2bf4156bb97d4c6a4d4eff85bf6920ac90' };
+const ATTRIBUTED_ENGINE_SHA256 = '57a6780d44e260206cd3041a48065d7bf1265f413db1f3717266f1be2c448ac2';
 const CONTROLS = {
   reorderdraw: {
     section: 1,
@@ -393,10 +399,23 @@ if (CONTROL && !CONTROLS[CONTROL]) {
   process.exit(2);
 }
 const patches = CONTROLS[CONTROL]?.patches ?? [];
+const historyPatches = CONTROLS[CONTROL]?.section === 1 ? patches : [];
+const currentPatches = CONTROLS[CONTROL]?.section === 1 ? [] : patches;
 if (CONTROL) console.log(`CONTROL ${CONTROL} active: section ${CONTROLS[CONTROL].section} must go red\n`);
 
+assert(!PIN_CONTROL || (PIN_ONLY && PIN_CONTROL === 'wrong-commit'), 'The wrong-commit control requires --verify-historical-pin.');
+const git = args => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
+const originalPin = careerDevelopmentBaseReceipt();
+assert.deepEqual(originalPin, ORIGINAL_PIN, 'Independent awards original must use its certified Git commit and tree.');
+const attributionHead = PIN_CONTROL === 'wrong-commit' ? originalPin.head : ATTRIBUTION_PIN.head;
+const attributionPin = {
+  head: git(['rev-parse', `${attributionHead}^{commit}`]),
+  tree: git(['rev-parse', `${attributionHead}^{tree}`]),
+};
+assert.deepEqual(attributionPin, ATTRIBUTION_PIN, 'Historical awards attribution must use the certified Git commit and tree.');
+
 const ARTIFACTS = path.resolve(ROOT, process.env.SIM_AWARDS_NIGHT_ARTIFACTS || '.tmp-fx/career-awards-night', CONTROL || 'healthy');
-fs.mkdirSync(ARTIFACTS, { recursive: true });
+if (!PIN_ONLY) fs.mkdirSync(ARTIFACTS, { recursive: true });
 const sourceFiles = ['src/lib/soccerCareerEngine.ts', 'src/lib/careerAwardsNight.ts', 'src/lib/soccerCareerAppearance.ts',
   'src/lib/soccerCareerSelection.ts', 'src/lib/soccerCareerPreparation.ts', 'src/lib/soccerCareerMentor.ts',
   'src/pages/SoccerCareer.tsx', 'src/components/career/AwardsNightCard.tsx', 'src/components/soccer-career/InternationalPanel.tsx',
@@ -410,7 +429,7 @@ function sourceHashes() {
   }
   return result;
 }
-const proof = { control: CONTROL, base: careerDevelopmentBaseReceipt(), sourceBefore: sourceHashes(), sourceAfter: null,
+const proof = { control: CONTROL, base: originalPin, attributionSource: attributionPin, sourceBefore: sourceHashes(), sourceAfter: null,
   sourceHeld: false, attribution: [], storyRoleAttribution: [], nextTenAttribution: [], veteranPayAttribution: [], deckFairAttribution: [], worldTruthAttribution: [], faultEdits: [], originalSources: [], replays: {}, originalFixtureMatches: false, fixtureMatches: false };
 const writeProof = (file, value) => fs.writeFileSync(path.join(ARTIFACTS, file), JSON.stringify(value, null, 2));
 
@@ -456,22 +475,38 @@ export const cards = {
   } finally { fs.rmSync(work, { recursive: true, force: true }); }
 }
 
-/* Preserve every selected fault before reversing only the two certified
-   development edits. The whole copied engine and effective receipts are kept. */
+/* Release BS is the historical integration at which all attributed edits
+   still apply. Archive that actual tree, with the current product bundled
+   separately for the current rules and ceremony checks. */
 async function attributedAwardsBundle() {
+  const temporaryRoot = fs.realpathSync(os.tmpdir());
+  const work = fs.mkdtempSync(path.join(temporaryRoot, 'awards-attribution-'));
+  assert.equal(path.dirname(fs.realpathSync(work)), temporaryRoot, 'Attribution workspace must be inside the temporary directory.');
+  const archive = path.join(work, 'source.tar');
+  try {
+    git(['archive', '--format=tar', `--output=${archive}`, attributionPin.head, 'src', 'package.json', 'tsconfig.json', 'tsconfig.app.json']);
+    execFileSync('tar', ['-xf', archive, '-C', work], { cwd: ROOT });
+    return await attributedAwardsFrom(work);
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+}
+
+async function attributedAwardsFrom(historicalRoot) {
   const file = 'src/lib/soccerCareerEngine.ts';
-  const authored = fs.readFileSync(path.join(ROOT, file), 'utf8').replaceAll('\r\n', '\n');
+  const historicalSource = rel => fs.readFileSync(path.join(historicalRoot, rel), 'utf8').replaceAll('\r\n', '\n');
+  const authored = historicalSource(file);
   const soccerDeckOut = [];
   let controlled = trainOutOf(file, inverseDeckFair(file, inverseWorldTruth(file, inverseSoccerDeck(file, authored, soccerDeckOut), proof.worldTruthAttribution), proof.deckFairAttribution));
   assert.deepEqual(proof.deckFairAttribution.map(row => row.addition), DECK_FAIR_ADDITIONS, 'The copied engine receives Round 1327\'s inverse once, every row in order');
   /* Round 1329: the phone, the quiz and the International panel go back to the base whole, before any copied fault. */
   const worldTruthWhole = WORLD_TRUTH_FILES.filter(f => f !== file).map(f => {
-    const authoredF = fs.readFileSync(path.join(ROOT, f), 'utf8').replaceAll('\r\n', '\n');
+    const authoredF = historicalSource(f);
     return { file: f, from: authoredF, to: inverseWorldTruth(f, authoredF, proof.worldTruthAttribution) };
   });
   assert.equal(worldTruthReceiptProblem(proof.worldTruthAttribution, WORLD_TRUTH_FILES), '', 'The copied engine, phone, quiz and panel receive Round 1329\'s inverse once, every row in order');
   assert.equal(soccerDeckReceiptProblem(soccerDeckOut), '', 'The copied engine receives Round 1334\'s inverse once, every row in order');
-  for (const patch of patches.filter(p => p.file === file)) {
+  for (const patch of historyPatches.filter(p => p.file === file)) {
     assert.equal(controlled.split(patch.from).length, 2, 'The awards engine fault has one effective anchor');
     const before = controlled;
     controlled = controlled.replace(patch.from, patch.to);
@@ -480,28 +515,38 @@ async function attributedAwardsBundle() {
       afterSha256: createHash('sha256').update(controlled).digest('hex'), effective: true });
   }
   const inverse = inverseCareerNextTen(file, inverseCareerStoryRole(inverseCareerDevelopment(controlled, proof.attribution), proof.storyRoleAttribution), proof.nextTenAttribution, ['opening']);
+  proof.attributedEngine = createHash('sha256').update(inverse).digest('hex');
+  if (!historyPatches.length) assert.equal(proof.attributedEngine, ATTRIBUTED_ENGINE_SHA256, 'The historical inverse must produce the exact qualified engine.');
+  else assert.notEqual(proof.attributedEngine, ATTRIBUTED_ENGINE_SHA256, 'The historical control must survive the inverse.');
   /* The wheel's receipt is stored by another file, so that file is patched whole the same way. */
-  const wheelAuthored = fs.readFileSync(path.join(ROOT, NEXT_TEN_WHEEL_FILE), 'utf8').replaceAll('\r\n', '\n');
+  const wheelAuthored = historicalSource(NEXT_TEN_WHEEL_FILE);
   const wheelInverse = inverseCareerNextTen(NEXT_TEN_WHEEL_FILE, wheelAuthored, proof.nextTenAttribution, ['wheel']);
   assert.equal(proof.nextTenAttribution.length, 2, 'The copied engine and the copied wheel each receive the Rounds 1197 to 1208 inverse once');
   /* The veteran pay lives in the contracts file, so that file is patched whole the same way. */
-  const contractsAuthored = fs.readFileSync(path.join(ROOT, VETERAN_PAY_FILE), 'utf8').replaceAll('\r\n', '\n');
+  const contractsAuthored = historicalSource(VETERAN_PAY_FILE);
   /* Release BF: the contracts file is the life chain's ref text before the veteran pay inverse; the chain's other two
      engine inputs are patched whole to theirs. */
   const chain = lifeChain(ROOT, CHAIN_REF);
   const contractsInverse = inverseVeteranPay(VETERAN_PAY_FILE, chain.swap(VETERAN_PAY_FILE, contractsAuthored), proof.veteranPayAttribution);
   assert.equal(proof.veteranPayAttribution.length, VETERAN_PAY_ADDITIONS.length, 'The copied contracts file receives the veteran pay inverse of Release AW once for each addition');
   const chainWhole = LIFE_CHAIN_FILES.filter(f => f !== VETERAN_PAY_FILE).map(f => {
-    const authoredF = fs.readFileSync(path.join(ROOT, f), 'utf8').replaceAll('\r\n', '\n');
+    const authoredF = historicalSource(f);
     return { file: f, from: authoredF, to: chain.swap(f, authoredF) };
   }).filter(p => p.to !== p.from);
   assert.equal(chain.problem(), '', "The attributed bundle reads the life chain's three engine inputs at its ref");
   proof.lifeChainAttribution = chain.served.map(file => ({ file, ref: CHAIN_REF }));
   console.log(`   life chain attribution: ${CHAIN_REF ? `${chain.served.join(', ')} read at ${CHAIN_REF} in the attributed bundle` : 'none, SIM_AWARDS_NIGHT_CHAIN_REF is empty'}`);
-  fs.writeFileSync(path.join(ARTIFACTS, 'current-engine.ts'), authored);
-  fs.writeFileSync(path.join(ARTIFACTS, 'controlled-engine.ts'), controlled);
-  fs.writeFileSync(path.join(ARTIFACTS, 'attributed-engine.ts'), inverse);
-  return bundleAwardsNight(ROOT, { patches: [...worldTruthWhole, ...TRAIN_OUT.filter(p => p.file !== file), ...patches.filter(p => p.file !== file), { file, from: authored, to: inverse }, { file: NEXT_TEN_WHEEL_FILE, from: wheelAuthored, to: wheelInverse }, { file: VETERAN_PAY_FILE, from: contractsAuthored, to: contractsInverse }, ...chainWhole] });
+  if (!PIN_ONLY) {
+    fs.copyFileSync(path.join(ROOT, file), path.join(ARTIFACTS, 'current-engine.ts'));
+    fs.writeFileSync(path.join(ARTIFACTS, 'historical-engine.ts'), authored);
+    fs.writeFileSync(path.join(ARTIFACTS, 'controlled-engine.ts'), controlled);
+    fs.writeFileSync(path.join(ARTIFACTS, 'attributed-engine.ts'), inverse);
+  }
+  return bundleAwardsNight(historicalRoot, { dependencyRoot: ROOT,
+    patches: [...worldTruthWhole, ...TRAIN_OUT.filter(p => p.file !== file), ...historyPatches.filter(p => p.file !== file),
+      { file, from: authored, to: inverse }, { file: NEXT_TEN_WHEEL_FILE, from: wheelAuthored, to: wheelInverse },
+      { file: VETERAN_PAY_FILE, from: contractsAuthored, to: contractsInverse }, ...chainWhole],
+  });
 }
 
 /* Observe assignments of the probe's existing seeded generators. A wrapper
@@ -561,7 +606,13 @@ const fail = m => { failures += 1; failedSections.add(section); console.error(` 
 let checks = 0;
 const check = (ok, m) => { checks += 1; if (!ok) fail(m); };
 
-const B = await bundleAwardsNight(ROOT, { patches, extra: { awards: 'src/lib/careerAwardsNight.ts' } });
+if (PIN_ONLY) {
+  await attributedAwardsBundle();
+  console.log(`PASS historical awards pins ${originalPin.head} and ${attributionPin.head}; attributed engine ${proof.attributedEngine}.`);
+  process.exit(0);
+}
+
+const B = await bundleAwardsNight(ROOT, { patches: currentPatches, extra: { awards: 'src/lib/careerAwardsNight.ts' } });
 const { soccer, awards: A } = B;
 /* Filled by section 1's replay, read by section 6: on every real ceremony the
    fleet reaches, was the speech offered exactly when the player won, did the
@@ -638,16 +689,16 @@ console.log('1) Soccer Career replays the pre-lift fixture byte for byte');
   proof.originalFixtureMatches = exactFixture(comparable(original));
   check(proof.originalFixtureMatches && oldCards === cardsWant, 'the independent actual frozen original must replay every unchanged fixture field and tournament card count');
   proof.currentFixtureMatches = exactFixture(comparable(current));
-  const replay = proof.currentFixtureMatches ? current : await observedReplay('attributed', await attributedAwardsBundle());
+  const replay = await observedReplay('attributed', await attributedAwardsBundle());
   const cardsGot = replay.tournaments.filter(t => 'ui' in t).length;
   const fresh = comparable(replay);
   proof.fixtureMatches = exactFixture(fresh);
-  const kept = proof.replays[proof.currentFixtureMatches ? 'current' : 'attributed'], old = proof.replays.original;
+  const kept = proof.replays.attributed, old = proof.replays.original;
   proof.drawsEqual = kept.draws === old.draws && kept.drawsSha256 === old.drawsSha256;
   proof.statesEqual = kept.steps === old.steps && kept.statesSha256 === old.statesSha256;
   check(proof.drawsEqual, 'the entire attributed random draw stream must match the independent original');
   check(proof.statesEqual, 'every complete attributed per-step save must match the independent original');
-  console.log(`   current fixture ${proof.currentFixtureMatches ? 'identical' : 'changed'}; actual original ${proof.originalFixtureMatches ? 'identical' : 'DIFFERS'}; ${proof.currentFixtureMatches ? 'direct' : '1185 form plus 1187 whole Youth Mentor catalog inverse'} replay ${proof.fixtureMatches ? 'identical' : 'DIFFERS'}`);
+  console.log(`   current fixture ${proof.currentFixtureMatches ? 'identical' : 'changed'}; actual original ${proof.originalFixtureMatches ? 'identical' : 'DIFFERS'}; pinned Release BS attributed replay ${proof.fixtureMatches ? 'identical' : 'DIFFERS'}`);
   console.log(`   ${leftOut} winner and podium cards left out of the replay (changed on purpose, section 6)`);
   console.log(`   ${cardsWant} tournament cards left out of the replay (Round 926 changed the card on purpose, tournamentCardMoment.test.tsx), ${cardsGot} drawn now`);
   check(cardsWant > 0 && cardsGot === cardsWant, `the tournament card was drawn for ${cardsGot} tournaments, the fixture recorded ${cardsWant}`);

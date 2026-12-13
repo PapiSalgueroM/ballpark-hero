@@ -38,6 +38,8 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 - [x] Refresh at 6:42:52 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 44.
 - [x] Refresh at 6:52:28 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 44.
 - [x] Refresh at 7:02:15 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 44.
+- [x] Refresh at 7:11:39 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 44.
+- [x] Refresh at 7:21:03 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 44.
 - [x] Verify the report creation and delivery fields in local Postgres. The draft migration keeps both fields under database and relay control. Both public form roles, the admin action and both service writers passed. Eight altered rows were denied, and all eight controls reached the intended failure. Production migration remains pending. [Report metadata evidence](audits/ADMIN-REPORT-INSERT-METADATA-2026-12-12.md)
 - [ ] Close the investigation and implementation work below. Changes to the reports' live status require verified release evidence.
 - [x] Fix the recovery overlap in Club Manager. Both setup actions and Quick Sim passed direct pointer checks at 320 and 390 pixels, with both backups and the parked career intact. The NFL My Career modal footer passed its neighboring check. [Club Manager evidence](audits/CLUB-MANAGER-RECOVERY-DOCKS-2026-12-12.md)
@@ -174,7 +176,8 @@ The save audit reproduced lost turns and conflicting imports in Soccer Career an
 - [x] Repair the reproduced Club Manager, Rebuild, Wonderkid Factory and Hall of Champions recovery races and replay their save journeys. [Save recovery and browser evidence](audits/CAREER-RECOVERY-CONCURRENCY-2026-12-11.md)
 - [ ] Verify and keep current §31's [architecture](ARCHITECTURE.md), [data model](DATA_MODEL.md), [sport adapters](SPORT_ADAPTERS.md), [simulation rules](SIMULATION_RULES.md), [AI behavior](AI_BEHAVIOR.md), [test plan](TEST_PLAN.md), [decisions](DECISIONS.md) and [changelog](CHANGELOG.md).
 - [x] Map all 35 sections to available evidence and remaining acceptance. The trace also lists the six §34 gates and links their release tests. [Requirements trace](audits/MASTER-REQUIREMENTS-TRACE-2026-12-12.md)
-- [ ] Finish the full offline simulation sweep. A separate 891-harness run on `173c27ae7` was interrupted before its summary when Windows ran low on available memory. The next five batches and their reruns have passing evidence for 65 of 70 items. Five remain open, including three live-service checks. [Batch results](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)
+- [x] Verify Club Manager projection retention across long Academy careers. The full harness passed eight sections and 60 six-season careers. Eviction kept both cache sizes at 16, and rebuilding old projections held exact saved outcomes and random draws. Both built widths also reopened a played youth campaign and older market saves. [Projection cache evidence](audits/CLUB-MANAGER-PROJECTION-CACHE-2026-12-12.md)
+- [ ] Finish the full offline simulation sweep. A separate 891-harness run on `173c27ae7` was interrupted before its summary when Windows ran low on available memory. The next five batches and their reruns have passing evidence for 67 of 70 items. Three live-service checks remain open in that set. [Batch results](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)
 
 ### Requirement inventory by chapter
 

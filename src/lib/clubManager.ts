@@ -11631,6 +11631,7 @@ export function sellValue(p: CMPlayer): number {
   return Math.max(1, Math.round(baseValue(p.rating, p.age) * 0.9 * youthF * runDown * wantsOut));
 }
 
+const MARKET_BASE_CACHE_LIMIT = 16;
 const MARKET_BASE_CACHE = new Map<string, MarketPlayer[]>();
 
 /**
@@ -11682,6 +11683,9 @@ function marketBase(yearsOnNow: number, eraId: string = 'now', worldSeed?: numbe
   }
   out.sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
   MARKET_BASE_CACHE.set(key, out);
+  if (MARKET_BASE_CACHE.size > MARKET_BASE_CACHE_LIMIT) {
+    MARKET_BASE_CACHE.delete(MARKET_BASE_CACHE.keys().next().value!);
+  }
   return out;
 }
 

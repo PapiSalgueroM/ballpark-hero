@@ -833,6 +833,7 @@ export function eraRosters(eraId: string | undefined): Record<string, BakedPlaye
   return out;
 }
 
+const WORLD_CACHE_LIMIT = 16;
 const WORLD_CACHE = new Map<string, Record<string, ProjectedPlayer[]>>();
 
 /**
@@ -861,6 +862,9 @@ export function projectedWorldFor(eraId: string, yearsOn: number, worldSeed?: nu
   const out: Record<string, ProjectedPlayer[]> = {};
   for (const [club, baked] of Object.entries(eraRosters(eraId))) out[club] = projectClub(club, baked, y, seed, trajectoryEra);
   WORLD_CACHE.set(key, out);
+  if (WORLD_CACHE.size > WORLD_CACHE_LIMIT) {
+    WORLD_CACHE.delete(WORLD_CACHE.keys().next().value!);
+  }
   return out;
 }
 
