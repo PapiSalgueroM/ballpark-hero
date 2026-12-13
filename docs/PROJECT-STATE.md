@@ -1,3 +1,7 @@
+### December 12, 2026. Full first-season Premier League preparation
+
+New Soccer Careers can prepare throughout their first played Premier League season. Both advance controls can skip preparation after matchday six while keeping earned shooting and defensive stops. Both browser widths played the matchday 34 winning goal, retried the exact save and reopened all 38 preparation receipts. All 119 focused tests passed and the golden career retained its transfer and second season. [Full-season evidence](audits/SOCCER-CAREER-PREMIER-PREPARATION-2026-12-12.md#full-first-season)
+
 ### December 12, 2026. NFL and NHL saved score integrity
 
 Classic NFL and NHL Front Office compare the recorded winner with the settled score. Both built widths showed the original NFL week, reached the draft from both originals and kept all 18 rejected payloads byte for byte. All 125 focused tests and the earlier four-sport fixture cases passed. [Score evidence](audits/FRONT-OFFICE-FIXTURE-INTEGRITY-2026-12-12.md#nfl-and-nhl-score-and-winner-agreement)

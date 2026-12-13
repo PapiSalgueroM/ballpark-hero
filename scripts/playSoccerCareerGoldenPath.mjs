@@ -253,8 +253,8 @@ try {
   assert.equal(academy.age, 16);
   assert.equal(academy.seasons[0].year, 2025);
   assert.equal(academy.currentClub, academy.academyClubName + ' Youth');
-  assert.equal(academy.playedLeaguePreparation, 'premier-league-player-preparation-v2',
-    'The accepted modern academy must save the six-match preparation edition.');
+  assert.equal(academy.playedLeaguePreparation, 'premier-league-player-preparation-v3',
+    'The accepted modern academy must save the full-season preparation edition.');
   await checkAthleteProfile(academy);
   const worldId = academy.playedMatchArchive?.worldId;
   assert.match(worldId ?? '', /^[0-9a-f]{32}$/, 'Begin Career saves a new academy world ID');

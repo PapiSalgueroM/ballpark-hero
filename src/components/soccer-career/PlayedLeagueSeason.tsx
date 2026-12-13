@@ -5,7 +5,9 @@ import type { PlayedLeagueBookView } from '@/lib/soccerCareerPlayedLeagueBook';
 import { playedLeagueCompletedMatches, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice, type PlayedLeaguePreparationChoice, type PlayedLeagueView } from '@/lib/soccerCareerPlayedLeague';
 import { formatSimulationTeamRecord, soccerPlayedLeagueTeamProfile } from '@/lib/simulationTeamProfile';
 import { SIMULATION_MINUTES_PLAYED, SIMULATION_STARTS } from '@/lib/simulationStatistics';
-import { PLAYER_PREPARATION_ROUNDS, type PlayerPreparationChoice } from '@/lib/soccerCareerMatchPreparation';
+import {
+  playerPreparationRounds, PLAYED_LEAGUE_PREPARATION_V2, PLAYER_PREPARATION_ROUNDS, type PlayerPreparationChoice,
+} from '@/lib/soccerCareerMatchPreparation';
 import type { CareerPlayedLeagueView } from '@/lib/soccerCareerEngine';
 import type { PlayedChampionshipChoice, PlayedChampionshipView } from '@/lib/soccerCareerChampionshipPromotion';
 import { championshipPromotionExample } from '@/lib/soccerCareerChampionshipPromotionHelp';
@@ -30,7 +32,9 @@ function LeagueHelp({ roundCount, championship = false, preparationRounds, showB
       <div className="space-y-2 pb-3 text-muted-foreground">
         <p>Play {roundCount} simulated matchdays. Each matchday saves every club’s result. Fixtures and Table show what has happened so far. A win earns three points and a draw earns one.</p>
         {preparationRounds && <p data-played-league-preparation-help>
-          {preparationRounds > PLAYER_PREPARATION_ROUNDS
+          {preparationRounds > playerPreparationRounds(PLAYED_LEAGUE_PREPARATION_V2)
+            ? 'Train your role or recover before any matchday. After the first six matchdays, you can also play without extra preparation. In the first three matchdays, you get a role decision if you take the pitch.'
+            : preparationRounds > PLAYER_PREPARATION_ROUNDS
             ? 'In the first six matchdays, train your role while fresh or recover after heavy minutes. The coach picks the squad. In the first three matchdays, you also get a role decision if you take the pitch.'
             : 'In the first three matchdays, train your role while fresh or recover after heavy minutes. The coach picks the squad, and you get a decision if you take the pitch.'}
           {' For example, as a fullback with a teammate covering the ball, track the overlapping runner. The report records your minutes and what the coach takes into the next selection.'}
@@ -401,8 +405,9 @@ export function PlayedLeagueSeason({ view, worldId, disabled, readOnly = false, 
   const receipt = view.receipt;
   const preparation = view.preparation;
   const activePreparation = !readOnly && preparation?.phase !== 'complete' ? preparation : undefined;
-  const canPlayToDecision = !readOnly && !activePreparation && view.state === 'playing' && Boolean(onNextDecision);
-  const playControls = !readOnly && (!activePreparation || activePreparation.phase === 'ready') && (
+  const canSkipPreparation = !activePreparation || activePreparation.canSkip;
+  const canPlayToDecision = !readOnly && canSkipPreparation && view.state === 'playing' && Boolean(onNextDecision);
+  const playControls = !readOnly && (canSkipPreparation || activePreparation?.phase === 'ready') && (
     <div data-played-book-actions={book ? '' : undefined} className={`grid w-full gap-2 sm:w-auto ${canPlayToDecision ? 'grid-cols-2' : 'grid-cols-1'} ${book ? 'sticky bottom-[max(env(safe-area-inset-bottom),var(--dukb-consent-height,0px))] z-10 rounded-lg bg-card py-1 sm:static sm:py-0' : ''}`}>
       <Button type="button" className={`${control} min-w-0`} disabled={disabled || !onAdvance} data-played-league-advance="" onClick={onAdvance}>Play matchday</Button>
       {canPlayToDecision && <Button type="button" className={`${control} min-w-0`} variant="outline" disabled={disabled}
@@ -495,7 +500,10 @@ export function PlayedLeagueSeason({ view, worldId, disabled, readOnly = false, 
                     {!book && playControls}
                   </>}
                   {book && playControls}
-                  {canPlayToDecision && <p id={nextDecisionDescription} className="text-xs text-muted-foreground">Simulates and saves each matchday. Stops for a late chance, a break to defend, a playoff that affects the final table, or the end of the season.</p>}
+                  {canPlayToDecision && <p id={nextDecisionDescription} className="text-xs text-muted-foreground">
+                    {activePreparation?.canSkip && 'Skips extra preparation on upcoming matchdays. '}
+                    Simulates and saves each matchday. Stops for a late chance, a break to defend, a playoff that affects the final table, or the end of the season.
+                  </p>}
                 </div>}
                 {playoff && !readOnly && <ChampionshipPlayoff playoff={playoff} book={book} club={view.club} heading={playoffFixtureId ? stopHeading : undefined}
                   disabled={disabled} onPlay={onChampionshipPlayoff} />}

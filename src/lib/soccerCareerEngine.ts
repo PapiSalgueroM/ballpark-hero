@@ -21,7 +21,8 @@ import { playedChampionshipBookFixtures } from './soccerCareerChampionshipBook';
 import { PREMIER_STRENGTH_V1, capturePremierStrength } from './soccerCareerPremierStrength';
 import { advancePlayedLeague, openPlayedLeague, playedLeagueBookInjuries, playedLeagueFinalOrder, playedLeagueOwnResults, playedLeagueStandings, playedLeagueStats, playedLeagueView, readPlayedLeague, preparePlayedLeagueMatch, resolvePlayedLeaguePreparation, resolvePlayedLeagueDefense, resolvePlayedLeagueGoal, settlePlayedLeagueTiebreak, playedChampionshipCalendar, playedChampionshipStrength, PLAYED_CHAMPIONSHIP_2026, PLAYED_PREMIER_SCORING_2026_V1, PLAYED_PREMIER_SCORING_2026_V2, type PlayedLeague, type PlayedLeagueView, type PlayedLeaguePreparationChoice, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice } from './soccerCareerPlayedLeague';
 import {
-  isPlayerPreparationPolicy, playerPreparationRounds, PLAYED_LEAGUE_PREPARATION, PLAYED_LEAGUE_PREPARATION_V2,
+  canSkipPlayerPreparation, isPlayerPreparationPolicy, playerPreparationRounds,
+  PLAYED_LEAGUE_PREPARATION, PLAYED_LEAGUE_PREPARATION_V3,
   type PlayerPreparationChoice, type PlayerPreparationPolicy,
 } from './soccerCareerMatchPreparation';
 import { captureChampionshipPlayedBook, capturePlayedBook } from './soccerCareerPlayedLeagueBookCapture';
@@ -6082,6 +6083,16 @@ export function canOfferPlayedLeague(career: CareerState, clubs: ClubData[]): bo
   return playedLeagueOffer(career, clubs) !== null;
 }
 
+export function careerPlayedLeaguePreparation(career: CareerState, league: PlayedLeague['league']): PlayerPreparationPolicy | undefined {
+  const policy = career.playedLeaguePreparation;
+  if (!isPlayerPreparationPolicy(policy)) return;
+  if (policy === PLAYED_LEAGUE_PREPARATION_V3 && league === 'Premier League') {
+    if (!career.seasons.some(season => season.playedLeague?.league === 'Premier League')) return policy;
+    return;
+  }
+  if (!career.playedLeagueCareer) return league === 'Championship' ? PLAYED_LEAGUE_PREPARATION : policy;
+}
+
 function playedLeagueCheckpoint(career: CareerState, held: Omit<PendingCareerPlayedLeague, 'checkpoint'>): string {
   const edition = held.ledger.version === 2 ? held.ledger.edition + '|defend-breaks-2' : held.ledger.edition;
   const preparation = held.ledger.preparation;
@@ -6113,9 +6124,9 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
   const scoring = championship ? undefined
     : career.playedLeagueScoring === PLAYED_PREMIER_SCORING_2026_V2 ? career.playedLeagueScoring
       : modernPlayedLeague ? PLAYED_PREMIER_SCORING_2026_V1 : undefined;
-  const preparationPolicy = career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION_V2 && !championship
-    ? PLAYED_LEAGUE_PREPARATION_V2 : PLAYED_LEAGUE_PREPARATION;
-  const preparation = modernPlayedLeague && !career.playedLeagueCareer
+  const league = championship ? 'Championship' : 'Premier League';
+  const preparationPolicy = careerPlayedLeaguePreparation(career, league);
+  const preparation = preparationPolicy
     ? Array.from({ length: playerPreparationRounds(preparationPolicy) }, (_, index) => eligibleAt(index)) : undefined;
   const selected = new Set(available.sort((a, b) => a.draw - b.draw).slice(0, season.leagueApps).map(({ index }) => index));
   const rating = season.ovr ?? career.overall;
@@ -6149,7 +6160,7 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
     const arrivals = Array.isArray(moves) ? moves.filter(move => move?.to === 'Premier League' && move.kind === 'promoted' && typeof move.club === 'string').map(move => move.club) : [];
     strength = capturePremierStrength(members, season.year, seed, arrivals);
   }
-  const ledger = openPlayedLeague({ league: championship ? 'Championship' : 'Premier League', year: season.year, club: season.club,
+  const ledger = openPlayedLeague({ league, year: season.year, club: season.club,
     members, seed,
     ...(championship ? { championship: PLAYED_CHAMPIONSHIP_2026 } : {}),
     ...(scoring ? { scoring } : {}),
@@ -6246,7 +6257,8 @@ export type PlayedCareerAction = { kind: 'round' } | { kind: 'next-decision' } |
   | { kind: 'tiebreak'; id: string } | { kind: 'championship-playoff'; id: string; choice: PlayedChampionshipChoice } | { kind: 'finish' };
 
 function playToLeagueDecision(ledger: PlayedLeague): PlayedLeague {
-  if (ledger.preparation && ledger.rounds.length < ledger.preparation.eligible.length) return advancePlayedLeague(ledger);
+  if (ledger.preparation && ledger.rounds.length < ledger.preparation.eligible.length
+    && !canSkipPlayerPreparation(ledger.preparation.version, ledger.rounds.length + 1)) return advancePlayedLeague(ledger);
   const rounds = (ledger.members.length - 1) * 2;
   let current = ledger;
   while (!current.pending && current.rounds.length < rounds) {

@@ -1,9 +1,11 @@
 import { beforeAll, expect, it, vi } from 'vitest';
 import {
-  acceptOffer, advanceCareerPlayedLeague, advanceProSeason, advanceYouthYear, FALLBACK_CLUBS, initCareer,
+  acceptOffer, advanceCareerPlayedLeague, advanceProSeason, advanceYouthYear, careerPlayedLeaguePreparation, FALLBACK_CLUBS, initCareer,
   readCareerPlayedLeague, readPendingPlayedLeague, repairCareer, type CareerState, type PlayedCareerAction,
 } from '@/lib/soccerCareerEngine';
-import { PLAYED_LEAGUE_PREPARATION, PLAYED_LEAGUE_PREPARATION_V2 } from '@/lib/soccerCareerMatchPreparation';
+import {
+  PLAYED_LEAGUE_PREPARATION, PLAYED_LEAGUE_PREPARATION_V2, PLAYED_LEAGUE_PREPARATION_V3,
+} from '@/lib/soccerCareerMatchPreparation';
 import { PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V2 } from '@/lib/soccerCareerPlayedLeagueBook';
 import { playedLeagueView, PLAYED_PREMIER_SCORING_2026_V1, PLAYED_PREMIER_SCORING_2026_V2 } from '@/lib/soccerCareerPlayedLeague';
 import { advancePlayedLeagueWithArchive } from '@/lib/soccerCareerPlayedLeagueEvents';
@@ -51,6 +53,142 @@ beforeAll(() => {
 function begin(career: CareerState, seed = seasonSeed) {
   return seeded(seed, () => advanceProSeason(reload(career), clubs, true, false, false, true));
 }
+
+it('holds a prepared matchday 34 shot and saves its two decisions on the actual fixture', () => {
+  const defender = {
+    ...signArsenal('LB'),
+    playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION_V3,
+    playedLeagueBook: PLAYED_PREMIER_BOOK_V1, playedLeagueDepth: PLAYED_PREMIER_DEPTH_V2,
+    playedLeagueScoring: PLAYED_PREMIER_SCORING_2026_V2,
+  } as const;
+  let career = reload(begin(defender, 1161832600).value);
+  expect(career.pendingPlayedLeague!.ledger.preparation?.eligible).toHaveLength(38);
+  function submit(state: CareerState, action: PlayedCareerAction) {
+    const { edition, rounds } = state.pendingPlayedLeague!.ledger;
+    return advancePlayedLeagueWithArchive(state, clubs, { edition, afterRound: rounds.length, action }, () => 'full-preparation-proof');
+  }
+  for (let round = 1; round <= 33; round++) {
+    if (round <= 6) {
+      career = submit(career, { kind: 'prepare', choice: 'recover' });
+      const moment = readPendingPlayedLeague(career)!.preparation?.current?.moment;
+      if (moment) career = submit(career, { kind: 'preparation-decision', id: moment.id,
+        choice: moment.situation === 'overlap' ? 'track-runner' : 'close-carrier' });
+    }
+    career = submit(career, { kind: 'round' });
+    const attack = readPendingPlayedLeague(career)?.defensePending;
+    if (attack) career = submit(career, { kind: 'defense', id: attack.id, choice: 'fast' });
+  }
+  expect(career.pendingPlayedLeague!.ledger.rounds).toHaveLength(33);
+  const changedAvailability = reload(career);
+  changedAvailability.pendingPlayedLeague!.ledger.preparation!.eligible[33] = false;
+  expect(readPendingPlayedLeague(changedAvailability)).toBeNull();
+  const absentChoice = reload(submit(career, { kind: 'round' }));
+  expect(readPendingPlayedLeague(absentChoice)?.preparation?.last).toMatchObject({ round: 34, choice: 'skip', minutes: 0 });
+  expect(readPendingPlayedLeague(absentChoice)?.pending).toBeNull();
+  const prepared = reload(submit(career, { kind: 'prepare', choice: 'train' }));
+  const held = reload(submit(prepared, { kind: 'round' }));
+  const shot = readPendingPlayedLeague(held)!;
+  expect(shot.nextOwn).toMatchObject({ round: 34, date: '2029-04-28' });
+  expect(shot.pending).toMatchObject({ round: 34, minute: 82, score: [2, 2] });
+  expect(shot.preparation?.current?.selection.appearance).toEqual({ onAt: 1, offAt: 91 });
+  expect(held.playedMatchArchive?.events).toHaveLength(33);
+  expect(submit(held, { kind: 'round' })).toBe(held);
+  const action = { kind: 'goal', id: shot.pending!.id, choice: 'left' } as const;
+  const accepted = reload(submit(held, action));
+  const result = readPendingPlayedLeague(accepted)!;
+  expect(result.receipt).toMatchObject({ outcome: 'goal', finalScore: [3, 2] });
+  const saved = reload(submit(held, { ...action, choice: 'centre' }));
+  expect(readPendingPlayedLeague(saved)?.receipt).toMatchObject({ outcome: 'saved', finalScore: [2, 2] });
+  expect(result.preparation?.last).toMatchObject({ round: 34, choice: 'train', minutes: 90 });
+  expect(accepted.playedMatchArchive?.events).toHaveLength(34);
+  expect(accepted.playedMatchArchive?.events.at(-1)).toMatchObject({
+    subject: { id: shot.nextOwn!.id }, timestamp: { round: 34, date: '2029-04-28' }, source: { action: 'goal' },
+  });
+  const fixture = result.rounds[33].matches.find(match => match.id === shot.nextOwn!.id)!;
+  expect(fixture.goals).toContainEqual({ minute: 82, side: shot.pending!.home ? 'home' : 'away', credit: 'player' });
+  expect(result.book?.fixture(fixture.id)).toMatchObject({ played: true, date: '2029-04-28' });
+  expect(accepted.playedMatchArchive?.events.at(-1)?.payload).toMatchObject({
+    homeScore: fixture.homeGoals, awayScore: fixture.awayGoals,
+  });
+  const baseline = readPendingPlayedLeague(absentChoice)!;
+  expect(result.rounds[33].matches.filter(match => match.id !== fixture.id))
+    .toEqual(baseline.rounds[33].matches.filter(match => match.id !== fixture.id));
+  expect(submit(accepted, action)).toBe(accepted);
+  const removed = reload(accepted);
+  delete removed.pendingPlayedLeague!.ledger.receipt;
+  expect(readPendingPlayedLeague(removed)).toBeNull();
+  const changed = reload(accepted);
+  const other = result.rounds[33].matches.findIndex(match => match.id !== fixture.id);
+  const otherScore = changed.pendingPlayedLeague!.ledger.rounds[33].scores[other];
+  otherScore[0] = otherScore[0] ? 0 : 1;
+  expect(readPendingPlayedLeague(changed)).toBeNull();
+
+  let injured = begin(defender, 3337567713).value;
+  expect(injured.pendingPlayedLeague?.season.injuryWeeks).toBe(10);
+  for (let round = 1; round <= 7; round++) {
+    injured = submit(injured, { kind: 'prepare', choice: 'recover' });
+    const cue = readPendingPlayedLeague(injured)?.preparation?.current?.moment;
+    if (cue) injured = submit(injured, { kind: 'preparation-decision', id: cue.id, choice: cue.choices[0] });
+    injured = submit(injured, { kind: 'round' });
+  }
+  expect(readPendingPlayedLeague(reload(injured))?.preparation?.last).toMatchObject({
+    round: 7, minutes: 0, selection: { reason: 'unavailable', appearance: null },
+  });
+});
+
+it('keeps the previous preparation and each earned match stop when skipping extra preparation', () => {
+  const seed = 2950290756;
+  const defender = {
+    ...signArsenal('LB'), playedLeagueBook: PLAYED_PREMIER_BOOK_V1,
+    playedLeagueDepth: PLAYED_PREMIER_DEPTH_V2, playedLeagueScoring: PLAYED_PREMIER_SCORING_2026_V2,
+  } as const;
+  let older = begin({ ...defender, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION_V2 }, seed).value;
+  let extended = begin({ ...defender, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION_V3 }, seed).value;
+  const stops: { round: number; type: string }[] = [];
+  const step = (state: CareerState, action: PlayedCareerAction) => advanceCareerPlayedLeague(state, clubs, action);
+  for (let count = 0; count < 30; count++) {
+    const before = readPendingPlayedLeague(older)!;
+    const now = readPendingPlayedLeague(extended)!;
+    expect([now.roundsPlayed, now.state, now.pending, now.defensePending, now.tiebreak])
+      .toEqual([before.roundsPlayed, before.state, before.pending, before.defensePending, before.tiebreak]);
+    const earlyReceiptCount = Math.min(6, now.roundsPlayed);
+    expect(now.preparation!.receipts.slice(0, earlyReceiptCount)).toEqual(before.preparation!.receipts);
+    if (before.state === 'finished') break;
+    const cue = before.preparation?.current?.moment;
+    let action: PlayedCareerAction = { kind: 'next-decision' };
+    if (before.pending) action = { kind: 'goal', id: before.pending.id, choice: 'fast' };
+    else if (before.defensePending) action = { kind: 'defense', id: before.defensePending.id, choice: 'fast' };
+    else if (before.tiebreak) action = { kind: 'tiebreak', id: before.tiebreak.id };
+    else if (before.preparation?.phase === 'choose') action = { kind: 'prepare', choice: 'recover' };
+    else if (before.preparation?.phase === 'moment' && cue) action = { kind: 'preparation-decision', id: cue.id,
+      choice: cue.situation === 'overlap' ? 'track-runner' : 'close-carrier' };
+    if (action.kind === 'goal' || action.kind === 'defense') {
+      stops.push({ round: now.roundsPlayed + 1, type: action.kind });
+      if (now.roundsPlayed >= 6) expect(now.preparation?.current?.choice).toBe('skip');
+    }
+    const nextOlder = step(older, action);
+    expect(nextOlder).not.toBe(older);
+    const nextExtended = step(extended, action);
+    expect(nextExtended).not.toBe(extended);
+    older = nextOlder;
+    extended = nextExtended;
+  }
+  expect(stops).toContainEqual({ round: 34, type: 'goal' });
+  expect(stops).toContainEqual({ round: 13, type: 'defense' });
+  const whole = reload(extended);
+  expect(readPendingPlayedLeague(whole)).toMatchObject({ state: 'finished', roundsPlayed: 38 });
+  expect(whole.pendingPlayedLeague!.ledger.rounds).toEqual(older.pendingPlayedLeague!.ledger.rounds);
+  expect(whole.pendingPlayedLeague!.ledger.defenseReceipts).toEqual(older.pendingPlayedLeague!.ledger.defenseReceipts);
+  expect(whole.pendingPlayedLeague!.ledger.receipt).toEqual(older.pendingPlayedLeague!.ledger.receipt);
+  expect(whole.pendingPlayedLeague!.ledger.preparation!.rounds.slice(6).every(receipt => receipt.choice === 'skip')).toBe(true);
+  const finished = reload(seeded(99, () => step(whole, { kind: 'finish' })).value);
+  expect(readCareerPlayedLeague(finished.seasons.at(-1)!)?.preparation?.rounds).toHaveLength(38);
+  expect(careerPlayedLeaguePreparation(finished, 'Premier League')).toBeUndefined();
+  expect(careerPlayedLeaguePreparation({ ...defender, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION_V3,
+    playedLeagueCareer: true }, 'Premier League')).toBe(PLAYED_LEAGUE_PREPARATION_V3);
+  expect(careerPlayedLeaguePreparation({ ...defender, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION_V3 }, 'Championship'))
+    .toBe(PLAYED_LEAGUE_PREPARATION);
+});
 
 it('reopens preparation through matchday six and preserves the first three settled rounds', () => {
   const prefix = { ...signed, playedLeagueBook: PLAYED_PREMIER_BOOK_V1 } as const;

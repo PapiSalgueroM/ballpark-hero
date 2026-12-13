@@ -57,7 +57,7 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 - The report intake migration preserves the database's creation time and the relay's delivery status on public submissions. [Report metadata](audits/ADMIN-REPORT-INSERT-METADATA-2026-12-12.md)
 
-- New Soccer Careers can train or recover through six matchdays of their first played Premier League season. Match reports reopen each saved selection and minutes total. [Preparation audit](audits/SOCCER-CAREER-PREMIER-PREPARATION-2026-12-12.md)
+- New Soccer Careers can train or recover throughout their first played Premier League season, with optional preparation after matchday six. Match reports reopen the saved selection, minutes and decisions. [Preparation audit](audits/SOCCER-CAREER-PREMIER-PREPARATION-2026-12-12.md#full-first-season)
 
 - Club Manager limits retained world and market projections during long seasons and recreates older projections from their saved seeds when needed. [Projection evidence](audits/CLUB-MANAGER-PROJECTION-CACHE-2026-12-12.md)
 

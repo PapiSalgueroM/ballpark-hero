@@ -1,18 +1,26 @@
 import type { PlayedLeagueAppearance } from './soccerCareerPlayedLeague';
+import { PLAYED_SOCCER_FORMAT } from './simulationCompetitionRules';
 
 export const PLAYED_LEAGUE_PREPARATION = 'premier-league-player-preparation-v1';
 export const PLAYED_LEAGUE_PREPARATION_V2 = 'premier-league-player-preparation-v2';
+export const PLAYED_LEAGUE_PREPARATION_V3 = 'premier-league-player-preparation-v3';
 export const PLAYER_PREPARATION_ROUNDS = 3;
 export const PLAYER_PREPARATION_TRUST_LIMIT = 2;
 
-export type PlayerPreparationPolicy = typeof PLAYED_LEAGUE_PREPARATION | typeof PLAYED_LEAGUE_PREPARATION_V2;
+export type PlayerPreparationPolicy =
+  | typeof PLAYED_LEAGUE_PREPARATION | typeof PLAYED_LEAGUE_PREPARATION_V2 | typeof PLAYED_LEAGUE_PREPARATION_V3;
 
 export function isPlayerPreparationPolicy(policy: unknown): policy is PlayerPreparationPolicy {
-  return policy === PLAYED_LEAGUE_PREPARATION || policy === PLAYED_LEAGUE_PREPARATION_V2;
+  return policy === PLAYED_LEAGUE_PREPARATION || policy === PLAYED_LEAGUE_PREPARATION_V2 || policy === PLAYED_LEAGUE_PREPARATION_V3;
 }
 
 export function playerPreparationRounds(policy: PlayerPreparationPolicy): number {
+  if (policy === PLAYED_LEAGUE_PREPARATION_V3) return PLAYED_SOCCER_FORMAT['Premier League'].regularRounds;
   return policy === PLAYED_LEAGUE_PREPARATION_V2 ? 6 : PLAYER_PREPARATION_ROUNDS;
+}
+
+export function canSkipPlayerPreparation(policy: PlayerPreparationPolicy, round: number): boolean {
+  return policy === PLAYED_LEAGUE_PREPARATION_V3 && round > playerPreparationRounds(PLAYED_LEAGUE_PREPARATION_V2);
 }
 
 export type PlayerPreparationChoice = 'train' | 'recover';

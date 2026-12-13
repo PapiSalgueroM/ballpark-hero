@@ -34,7 +34,7 @@ import {
   canOfferShieldKick, canRecoverPendingShieldKick, readPendingShieldKick, resolvePendingShieldKick,
   canOfferContinentalFinal, canRecoverPendingContinentalFinal, readPendingContinentalFinal,
   resolvePendingContinentalFinal, readContinentalFinalKick,
-  canOfferPlayedLeague, playedLeagueOffer, readPendingPlayedLeague, type PlayedCareerAction,
+  canOfferPlayedLeague, careerPlayedLeaguePreparation, playedLeagueOffer, readPendingPlayedLeague, type PlayedCareerAction,
   setCupFirstRotation,
   dismissSummary, stayAtClub, signExtension, clubWageReview, acceptClubWageReview, requestTransferDecision, applyEventChoice,
   dismissDebut, dismissWorldCup, retireFromInternational, dismissRivalryEvent,
@@ -79,7 +79,7 @@ import { CupFirstSeasonReview } from '@/components/soccer-career/CupFirstRotatio
 import { ShieldKickCard, ShieldKickOffer, ShieldKickReview } from '@/components/soccer-career/ShieldKickCard';
 import { ContinentalFinalCard, ContinentalFinalOffer, ContinentalFinalReview } from '@/components/soccer-career/ContinentalFinalCard';
 import { PlayedLeagueOffer, PlayedLeagueSeason, PlayedLeagueUnavailable } from '@/components/soccer-career/PlayedLeagueSeason';
-import { isPlayerPreparationPolicy, playerPreparationRounds, PLAYED_LEAGUE_PREPARATION, PLAYED_LEAGUE_PREPARATION_V2 } from '@/lib/soccerCareerMatchPreparation';
+import { playerPreparationRounds, PLAYED_LEAGUE_PREPARATION_V3 } from '@/lib/soccerCareerMatchPreparation';
 import { isPlayedPremierDepth, PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V2 } from '@/lib/soccerCareerPlayedLeagueBook';
 import { PLAYED_CHAMPIONSHIP_2026, PLAYED_PREMIER_SCORING_2026_V2 } from '@/lib/soccerCareerPlayedLeague';
 import { CHAMPIONSHIP_PROMOTION_2026 } from '@/lib/soccerCareerChampionshipPromotion';
@@ -810,7 +810,7 @@ export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
   career.playedMatchArchive = { worldId: newSimulationWorldId(), events: [] };
   if (draft.preferPlayedLeague) career.preferPlayedLeague = true;
   if (startYear >= 2025) {
-    career.playedLeaguePreparation = PLAYED_LEAGUE_PREPARATION_V2;
+    career.playedLeaguePreparation = PLAYED_LEAGUE_PREPARATION_V3;
     career.playedLeagueBook = PLAYED_PREMIER_BOOK_V1;
     career.playedLeagueDepth = PLAYED_PREMIER_DEPTH_V2;
     career.playedLeagueScoring = PLAYED_PREMIER_SCORING_2026_V2;
@@ -3667,6 +3667,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
      watchRow is a season opened from the summary card. Page state only. */
   const [centreFor, setCentreFor] = useState<number | null>(null);
   const leagueOffer = playedLeagueOffer(career, clubs);
+  const preparationPolicy = leagueOffer && careerPlayedLeaguePreparation(career, leagueOffer.league);
   const playedLeaguePreferred = leagueOffer !== null && career.preferPlayedLeague === true;
   const [watchRow, setWatchRow] = useState<SeasonRecord | null>(null);
   /* Round 1046: the list of seasons he can watch again, opened from Latest Events */
@@ -3849,9 +3850,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
         showDepth={leagueOffer.league === 'Premier League' && isPlayedPremierDepth(career.playedLeagueDepth)}
         showPromotion={career.championshipPromotionRules === CHAMPIONSHIP_PROMOTION_2026}
         showClubEstimates={leagueOffer.league === 'Premier League' && career.playedPremierStrength === PREMIER_STRENGTH_V1}
-        preparationRounds={isPlayerPreparationPolicy(career.playedLeaguePreparation) && !career.playedLeagueCareer
-          ? playerPreparationRounds(leagueOffer.league === 'Championship' ? PLAYED_LEAGUE_PREPARATION : career.playedLeaguePreparation)
-          : undefined}
+        preparationRounds={preparationPolicy ? playerPreparationRounds(preparationPolicy) : undefined}
         onStart={playedLeaguePreferred ? undefined : onPlayPlayedLeague} />}
       {(career.phase === "playing" || (career.phase !== "retirement_suggestion" && readSoccerFarewell(career))) && <FarewellSeasonCard career={career} onAnnounce={onAnnounceFarewell} />}
       <div data-career-panels="" className="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-3">
