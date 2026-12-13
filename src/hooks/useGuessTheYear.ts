@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { GuessTheYearState, POINTS_BY_CLUE, YearPuzzle } from '@/types/guessTheYear';
 import { getDailyGuessTheYearPuzzle } from '@/data/guessTheYearPuzzles';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
+import { useDailyRoundProgress } from '@/hooks/useDailyClueProgress';
 import { getTodayET } from '@/lib/dateUtils';
 import { readDailyRecord, writeDailyRecord } from '@/lib/dailyRecord';
 
@@ -13,8 +14,6 @@ const MAX_CLUES = 6;
 const YEAR_RANGE = { min: 1972, max: 2026 };
 const SLUG = 'guess-the-year';
 
-type SavedProgress = Omit<GuessTheYearState, 'puzzle'>;
-
 /* Round 428: the day's board, kept in localStorage and restored inside the
    useState initializer below, so a finished daily is finished on the very
    first render (no completion mark needed, the recorder sees no transition)
@@ -24,33 +23,29 @@ type SavedProgress = Omit<GuessTheYearState, 'puzzle'>;
    POINTS_BY_CLUE to undefined and print NaN pts. The saved year has to match
    today's puzzle, so a record written against a different puzzle list is
    dropped rather than trusted. */
-function loadDaily(today: string, puzzle: YearPuzzle): SavedProgress | null {
-  return readDailyRecord<SavedProgress>(SLUG, today, f => {
-    const { year, revealedClues, guesses, gameStatus, score } = f;
-    if (year !== puzzle.year) return null;
-    if (typeof revealedClues !== 'number' || !Number.isInteger(revealedClues) || revealedClues < 1 || revealedClues > MAX_CLUES) return null;
-    if (!Array.isArray(guesses) || guesses.length > MAX_CLUES || !guesses.every(g => Number.isInteger(g))) return null;
-    if (gameStatus !== 'playing' && gameStatus !== 'won' && gameStatus !== 'lost') return null;
-    if (typeof score !== 'number' || !Number.isFinite(score)) return null;
-    return { revealedClues, guesses: guesses as number[], gameStatus, score };
-  });
+function restoreDaily(f: Record<string, unknown>, puzzle: YearPuzzle): GuessTheYearState | null {
+  const { year, revealedClues, guesses, gameStatus, score } = f;
+  if (year !== puzzle.year) return null;
+  if (typeof revealedClues !== 'number' || !Number.isInteger(revealedClues) || revealedClues < 1 || revealedClues > MAX_CLUES) return null;
+  if (!Array.isArray(guesses) || guesses.length > MAX_CLUES || !guesses.every(g => Number.isInteger(g))) return null;
+  if (gameStatus !== 'playing' && gameStatus !== 'won' && gameStatus !== 'lost') return null;
+  if (typeof score !== 'number' || !Number.isFinite(score)) return null;
+  return { puzzle, revealedClues, guesses: guesses as number[], gameStatus, score };
 }
 
 export function useGuessTheYear() {
   const todayStr = useRef(getTodayET()).current;
   const [gameState, setGameState] = useState<GuessTheYearState>(() => {
     const puzzle = getDailyGuessTheYearPuzzle();
-    const saved = loadDaily(todayStr, puzzle);
-    return {
-      puzzle,
-      revealedClues: saved?.revealedClues ?? 1,
-      guesses: saved?.guesses ?? [],
-      gameStatus: saved?.gameStatus ?? 'playing',
-      score: saved?.score ?? 0,
-    };
+    return readDailyRecord(SLUG, todayStr, fields => restoreDaily(fields, puzzle))
+      ?? { puzzle, revealedClues: 1, guesses: [], gameStatus: 'playing', score: 0 };
   });
+  const { takeSavedProgress, isAdopted } = useDailyRoundProgress<GuessTheYearState>(
+    SLUG, todayStr, gameState, setGameState, (fields, round) => restoreDaily(fields, round.puzzle), round => round.puzzle.year,
+  );
 
   useEffect(() => {
+    if (isAdopted) return;
     writeDailyRecord(SLUG, todayStr, {
       year: gameState.puzzle.year,
       revealedClues: gameState.revealedClues,
@@ -58,11 +53,12 @@ export function useGuessTheYear() {
       gameStatus: gameState.gameStatus,
       score: gameState.score,
     });
-  }, [gameState, todayStr]);
+  }, [gameState, isAdopted, todayStr]);
 
   const makeGuess = useCallback((year: number) => {
     if (gameState.gameStatus !== 'playing') return;
     if (year < YEAR_RANGE.min || year > YEAR_RANGE.max) return;
+    if (takeSavedProgress()) return;
 
     const isCorrect = year === gameState.puzzle.year;
     const newGuesses = [...gameState.guesses, year];
@@ -88,22 +84,23 @@ export function useGuessTheYear() {
         score: 0,
       }));
     }
-  }, [gameState]);
+  }, [gameState, takeSavedProgress]);
 
   const revealNextClue = useCallback(() => {
     if (gameState.gameStatus !== 'playing') return;
     if (gameState.revealedClues >= MAX_CLUES) return;
+    if (takeSavedProgress()) return;
 
     setGameState(prev => ({
       ...prev,
       revealedClues: prev.revealedClues + 1,
     }));
-  }, [gameState]);
+  }, [gameState, takeSavedProgress]);
 
   const giveUp = useCallback(() => {
-    if (gameState.gameStatus !== 'playing') return;
+    if (gameState.gameStatus !== 'playing' || takeSavedProgress()) return;
     setGameState(prev => ({ ...prev, gameStatus: 'lost', score: 0 }));
-  }, [gameState]);
+  }, [gameState, takeSavedProgress]);
 
   const getHint = useCallback(() => {
     const { year } = gameState.puzzle;

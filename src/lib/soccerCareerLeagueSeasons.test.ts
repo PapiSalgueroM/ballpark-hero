@@ -145,6 +145,20 @@ describe("leagueInYear", () => {
       years: [1990, 1991, 1992, 1993, 1994, 1998, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013],
       gaps: [1995, 1996, 1997, 1999, 2000, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
       excluded: ["AS Montbéliard", "Sochaux II", "FC Sochaux-Montbéliard B", "FC Sochaux Féminines"] },
+    { club: "Nancy", poolId: "cm-nancy", league: "Ligue 1", current: "Ligue 2", aliases: ["Nancy", "AS Nancy-Lorraine", "AS Nancy Lorraine"],
+      years: [1990, 1991, 1996, 1998, 1999, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2016],
+      gaps: [1995, 1997, 2004, 2013, 2017, 2025], excluded: ["AS Nancy-Lorraine B", "Nancy-Lorraine Féminines"] },
+    { club: "Grenoble", poolId: "cm-grenoble", league: "Ligue 1", current: "Ligue 2", aliases: ["Grenoble", "Grenoble Foot 38"],
+      years: [2008, 2009], gaps: [1997, 2007, 2010, 2025], excluded: ["Grenoble Foot 38 B", "Norcap Grenoble"] },
+    { club: "Boulogne", poolId: "cm-boulogne", league: "Ligue 1", current: "Ligue 2",
+      aliases: ["Boulogne", "US Boulogne-sur-mer CO", "U.S. Boulogne Cote d'Opale"],
+      years: [2009], gaps: [1997, 2008, 2010, 2025], excluded: ["US Boulogne-sur-mer CO B", "Boulogne-Billancourt"] },
+    { club: "Dijon", poolId: "cm-dijon", league: "Ligue 1", current: "Ligue 2", aliases: ["Dijon", "Dijon FCO"],
+      years: [2011, 2016, 2017, 2018, 2019, 2020], gaps: [1997, 2010, 2012, 2015, 2021, 2025],
+      excluded: ["Cercle Dijon", "Dijon FCO B", "Dijon FCO Féminines"] },
+    { club: "Reims", poolId: "cm-reims", league: "Ligue 1", current: "Ligue 2", aliases: ["Reims", "Stade de Reims"],
+      years: [2012, 2013, 2014, 2015, 2018, 2019, 2020, 2021, 2022, 2023, 2024], gaps: [1991, 2011, 2016, 2017, 2025],
+      excluded: ["Reims Sainte-Anne", "Stade de Reims B", "Stade de Reims Féminines"] },
   ])("links $club only in its verified historical top-flight editions", ({ club, poolId, league, current, aliases, years, gaps, excluded }) => {
     for (const year of years) {
       const edition = ledgerLeague(league, year)!;

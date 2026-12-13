@@ -135,6 +135,7 @@ const HISTORICAL_LINKED_NAME_GROUPS = [
   new Set(['Sampdoria', 'Metz']),
   new Set(['Saint-Etienne', 'Guingamp']),
   new Set(['Palermo', 'Sochaux']),
+  new Set(['Nancy', 'Grenoble', 'Boulogne', 'Dijon', 'Reims']),
 ];
 
 function worldFor(career: CareerState, year: number): WorldSeason | null {

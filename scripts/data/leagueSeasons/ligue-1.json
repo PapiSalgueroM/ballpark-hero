@@ -181,7 +181,7 @@
       "NANCY",
       "Nancy"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 17
     },
@@ -412,7 +412,7 @@
       "NANCY",
       "Nancy"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 20
     }
@@ -1414,7 +1414,7 @@
       "NANCY",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 18
     },
@@ -1744,7 +1744,7 @@
       "AS Nancy-Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 11
     },
@@ -1975,7 +1975,7 @@
       "AS Nancy-Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 16
     },
@@ -3211,7 +3211,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 12
     },
@@ -3452,7 +3452,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 13
     },
@@ -3593,7 +3593,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 4
     },
@@ -3914,7 +3914,7 @@
       "Grenoble Foot 38",
       "Grenoble"
      ],
-     "canon": null,
+     "canon": "Grenoble",
      "key": "grenoble",
      "pos": 13
     },
@@ -3934,7 +3934,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 15
     },
@@ -4135,7 +4135,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 12
     },
@@ -4205,7 +4205,7 @@
       "U.S. Boulogne Cote d'Opale",
       "Boulogne"
      ],
-     "canon": null,
+     "canon": "Boulogne",
      "key": "boulogne",
      "pos": 19
     },
@@ -4215,7 +4215,7 @@
       "Grenoble Foot 38",
       "Grenoble"
      ],
-     "canon": null,
+     "canon": "Grenoble",
      "key": "grenoble",
      "pos": 20
     }
@@ -4376,7 +4376,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 13
     },
@@ -4587,7 +4587,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 11
     },
@@ -4667,7 +4667,7 @@
       "Dijon FCO",
       "Dijon FCO"
      ],
-     "canon": null,
+     "canon": "Dijon",
      "key": "dijon",
      "pos": 19
     },
@@ -4848,7 +4848,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 14
     },
@@ -4888,7 +4888,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 18
     },
@@ -5049,7 +5049,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 11
     },
@@ -5320,7 +5320,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 15
     },
@@ -5581,7 +5581,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 18
     },
@@ -5792,7 +5792,7 @@
       "Dijon FCO",
       "Dijon FCO"
      ],
-     "canon": null,
+     "canon": "Dijon",
      "key": "dijon",
      "pos": 16
     },
@@ -5822,7 +5822,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 19
     },
@@ -5973,7 +5973,7 @@
       "Dijon FCO",
       "Dijon FCO"
      ],
-     "canon": null,
+     "canon": "Dijon",
      "key": "dijon",
      "pos": 11
     },
@@ -6174,7 +6174,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 8
     },
@@ -6274,7 +6274,7 @@
       "Dijon FCO",
       "Dijon FCO"
      ],
-     "canon": null,
+     "canon": "Dijon",
      "key": "dijon",
      "pos": 18
     },
@@ -6385,7 +6385,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 6
     },
@@ -6485,7 +6485,7 @@
       "Dijon FCO",
       "Dijon FCO"
      ],
-     "canon": null,
+     "canon": "Dijon",
      "key": "dijon",
      "pos": 16
     },
@@ -6702,7 +6702,7 @@
       "Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 14
     },
@@ -6762,7 +6762,7 @@
       "Dijon",
       "Dijon FCO"
      ],
-     "canon": null,
+     "canon": "Dijon",
      "key": "dijon",
      "pos": 20
     }
@@ -6913,7 +6913,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 12
     },
@@ -7134,7 +7134,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 11
     },
@@ -7345,7 +7345,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 9
     },
@@ -7626,7 +7626,7 @@
       "Stade DE Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 16
     },

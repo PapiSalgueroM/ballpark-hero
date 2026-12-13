@@ -1,3 +1,7 @@
+### December 12, 2026. College Hoops Program, Guess the Year and historical French clubs
+
+Both browser widths preserved the accepted College Hoops Program and Guess the Year Daily results in two tabs. Two masked-checkpoint controls reproduced the stale writes. Soccer Career now links 34 sourced French seasons to Nancy, Grenoble, Boulogne, Dijon and Reims. Both widths played the stored Boulogne and Dijon archive reads and their alias controls, preserving existing opponents and accepted scores. The candidate built as `index-OyxA94it.js`. [Daily evidence](audits/CBB-YEAR-DAILY-AUTHORITY-2026-12-12.md) · [French membership](audits/SOCCER-CAREER-FIVE-FRENCH-MEMBERSHIPS-2026-12-12.md)
+
 ### December 12, 2026. Front Office results and same-day saves
 
 NHL and MLB Front Office now retain who won each booked game for the player's club. NHL also retains overtime. Both browser widths reopened the exact accepted histories and retained the aggregate when optional detail had a contradictory winner. The active clue fix preserved the committed Daily through stale actions. Native F1 Driver held its 800-point result at both sizes. Guess The Nation held its 1,100-point result and one intercepted ranking entry. The exact build passed types, Vite and all 15 site-output gates. [Front Office outcomes](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md) · [Same-day records](audits/DAILY-CLUE-SAME-DATE-2026-12-12.md)

@@ -4,6 +4,10 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- College Hoops Program preserves the already accepted Daily through a later puzzle response or an older clue action. Guess the Year retains its accepted numeric guesses through an earlier tab's Reveal. [Daily saves](audits/CBB-YEAR-DAILY-AUTHORITY-2026-12-12.md)
+
+- Earlier French league archives now recognize sourced Nancy, Grenoble, Boulogne, Dijon and Reims membership and their older saved club names. [French membership](audits/SOCCER-CAREER-FIVE-FRENCH-MEMBERSHIPS-2026-12-12.md)
+
 - NHL and MLB Front Office show saved winners for the player's booked games. NHL shows the saved overtime outcome. Earlier round totals remain readable. [Round outcomes](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md)
 
 - Six clue games adopt an accepted Daily result before an older tab applies its stale clue action. Guess The Nation retains its original ranking submission. [Same-day records](audits/DAILY-CLUE-SAME-DATE-2026-12-12.md)

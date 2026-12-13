@@ -28,6 +28,8 @@
  * The matching saint-etienne-missing-alias or guingamp-missing-alias control removes its historical lookup.
  * PLAY_CAREER_OPPONENTS_SCOPE=palermo or sochaux opens an old spelling and a Lazio or PSG replay.
  * The matching palermo-missing-alias or sochaux-missing-alias control removes its historical lookup.
+ * PLAY_CAREER_OPPONENTS_SCOPE=boulogne or dijon opens old club spellings and PSG replays.
+ * The matching boulogne-missing-alias or dijon-missing-alias control removes its historical lookup.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -81,6 +83,20 @@ const clubArchives = {
       digest: 'c17ad0ef95b1e0f2f20e483958e3646c1171967ba5220528ac75ad02c588959b', identity: 'sochaux montbeliard',
       projection: /[$\w]+==="sochaux montbeliard"\?[$\w]+\.get\("#sochaux"\)/g },
     pairs: [['Sochaux', '11 H,28 A'], ['Montpellier', '3 H,20 A'], ['Metz', '10 A,27 H'], ['Guingamp', '5 H,22 A']] },
+  boulogne: { year: 2009, era: '2005-09', league: 'Ligue 1', size: 20, derbyRound: 13, derbyScore: [3, 0],
+    observerDigest: '8ab1f94e238967b59b82dc070a595bd8344f6529b905b15dfcc0db1845a23669',
+    own: { canon: 'Boulogne', name: 'US Boulogne-sur-mer CO', player: 'Historical League Fixture', finish: 14,
+      digest: '586e0dc39eeb9a14e549c55729a16e74ebfa8e5b58d436a619239b028f30ebe2', identity: 'boulogne sur mer co',
+      projection: /([$\w]+)==="boulogne sur mer co"\|\|\1==="u s boulogne cote d opale"\?[$\w]+\.get\("#boulogne"\)/g },
+    pairs: [['Nancy', '1 H,20 A'], ['Grenoble', '17 H,36 A'], ['Boulogne', '5 H,24 A'],
+      ['Montpellier', '2 A,21 H'], ['Sochaux', '8 A,27 H']] },
+  dijon: { year: 2020, era: '2020s', league: 'Ligue 1', size: 20, derbyRound: 4, derbyScore: [3, 1],
+    observerDigest: '97fff58f93d18cc286fabd6f561488851837d3064396ce24b0bc079ade21ea4d',
+    own: { canon: 'Dijon', name: 'Dijon FCO', player: 'Historical League Fixture', finish: 12,
+      digest: 'd7f85654b879472a5f6b6b82ef0a05ceb2fa7d2813fe1cb3ace12d11bd3fc3ad', identity: 'dijon fco',
+      projection: /[$\w]+==="dijon fco"\?[$\w]+\.get\("#dijon"\)/g },
+    pairs: [['Dijon', '8 A,27 H'], ['Reims', '5 H,24 A'], ['Montpellier', '9 H,28 A'],
+      ['Saint-Etienne', '14 A,33 H'], ['Metz', '19 H,38 A']] },
 };
 const clubArchive = Object.hasOwn(clubArchives, SCOPE) ? clubArchives[SCOPE] : null;
 const missingAlias = !!clubArchive?.own && CONTROL === SCOPE + '-missing-alias';

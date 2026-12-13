@@ -1,0 +1,9 @@
+# College Hoops Program and Guess the Year Daily saves
+
+A stale College Hoops Program tab could change a finished Daily to a loss or send a second ranking submission after making a correct guess. A later data response could also overwrite a newer completed result when the older tab first opened the Daily. The route now rechecks the stored result both when the puzzle is selected and before applying another clue action. [College Hoops Program hook](../../src/hooks/useCbbProgram.ts)
+
+Guess the Year now adopts the accepted Daily player and answer state before an older tab reveals another clue. The numeric guesses keep their original format. In the mounted regression, the earlier player won 800 points using the guesses 2000 and 1980. The older Reveal used that finished state, with exact bytes and no duplicate completion. [Guess the Year hook](../../src/hooks/useGuessTheYear.ts) · [Shared progress reader](../../src/hooks/useDailyClueProgress.ts)
+
+All 49 focused tests passed. The delayed College Hoops Program test held the newer 1,000-point result through a genuine delayed response, with one ranking submission handled by the test fixture. The broader run covered ordinary score tiers, prior dated clue games, Arcade's higher-score capture and shared navigation. [Mounted evidence](../../src/test/cbbYearDailyAuthority.test.tsx) · [Native runner](../../scripts/qa/playCbbYearDailyAuthority.mjs)
+
+The `index-OyxA94it.js` browser run passed both journeys at 390 and 1280 pixels. A delayed curated College Hoops Program response preserved the earlier 1,000-point result and its single intercepted ranking submission. Guess the Year held the earlier 800-point result and the exact numeric guesses through a stale Reveal. Each separate browser control masked the actual saved checkpoint once and reached the expected stale-write assertion.
