@@ -17,6 +17,7 @@ import { Intercontinental2027StageACard } from '@/components/club-manager/Interc
 import { AfcQualifierCard } from './AfcQualifierCard';
 import { CafQualifierCard } from './CafQualifierCard';
 import { Concacaf2027PreviewCard } from './Concacaf2027PreviewCard';
+import { Libertadores2027CalendarCard } from './Libertadores2027CalendarCard';
 import type { Ofc2027Record } from '@/lib/clubManagerOfc2027';
 import { CupScorersCard, cupScorerStatusLabel, type CupScorerScope } from '@/components/club-manager/CupScorersCard';
 import { cupScorerRace, type CupScorerRace } from '@/lib/clubManagerCupScorers';
@@ -886,6 +887,7 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
         {annual?.caf2027 && <CafQualifierCard record={annual.caf2027} />}
         {annual?.afc2027 && <AfcQualifierCard record={annual.afc2027} />}
         {day && <Concacaf2027PreviewCard day={day} />}
+        {day && <Libertadores2027CalendarCard day={day} />}
         <IntercontinentalCupCard matches={intercontinentalCup ?? []} year={openingCupYear} />
       </div>
     );

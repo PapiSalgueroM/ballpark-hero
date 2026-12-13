@@ -1,4 +1,4 @@
-/* Verify the source-backed preview through a real dated Club Manager turn. */
+/* Verify both Americas previews through a real dated Club Manager turn. */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -17,9 +17,11 @@ const bundle = await build({ stdin: { resolveDir: process.cwd(), loader: 'ts', c
   import { entryDatesOf, kickoffOf } from './src/lib/clubManagerCalendar';
   import { ANNUAL_INTERCONTINENTAL_EDITION } from './src/lib/clubIntercontinentalCup';
   import { CONCACAF_2027_PREVIEW } from './src/data/clubManagerConcacaf2027Preview';
-  import { isoDate } from './src/lib/calDate';
+  import { libertadores2027CalendarOn } from './src/data/clubManagerLibertadores2027Calendar';
+  import { isoDate, parseIsoDate } from './src/lib/calDate';
   import { keyedRng } from './src/lib/keyedRng';
   export { CONCACAF_2027_PREVIEW };
+  export const libertadoresOn = date => libertadores2027CalendarOn(parseIsoDate(date));
   export function fixture() {
     const random = Math.random;
     const clock = Date.now;
@@ -43,10 +45,14 @@ const bundle = await build({ stdin: { resolveDir: process.cwd(), loader: 'ts', c
     } finally { Date.now = clock; Math.random = random; }
   }
 ` }, bundle: true, write: false, format: 'esm', platform: 'node', define: { 'import.meta.env': '{}' } });
-const { fixture, CONCACAF_2027_PREVIEW: preview } =
+const { fixture, CONCACAF_2027_PREVIEW: preview, libertadoresOn } =
   await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const { state, before, after, continental } = fixture();
 assert.ok(before < preview.publishedOn && after >= preview.publishedOn);
+assert.equal(libertadoresOn('2026-08-24'), undefined);
+assert.equal(libertadoresOn('2026-08-25').rounds.length, 10);
+assert.equal(libertadoresOn('2026-12-08').preliminaryDraw, undefined);
+assert.equal(libertadoresOn('2026-12-09').preliminaryDraw, '2026-12-17');
 const base = { ...state, inSeasonRatings: true };
 console.log(`Actual fixture advances Arsenal from ${before} to ${after}, across the ${preview.publishedOn} announcement.`);
 if (process.env.CM_CONCACAF_FIXTURE_ONLY === '1') process.exit(0);
@@ -74,6 +80,7 @@ const server = process.env.BASE ? null : spawn(process.execPath, ['scripts/lib/h
   { stdio: 'inherit', windowsHide: true });
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const cardFor = page => page.locator('[data-cm-concacaf-preview]');
+const libertadores = page => page.locator('[data-cm-libertadores-calendar]');
 async function resume(page) {
   await button(page.locator('[data-testid="cm-slot-1"]'), 'Resume Career').click();
   await page.locator('[data-cm-hub]').waitFor();
@@ -93,6 +100,25 @@ async function review(page) {
   assert.deepEqual(await table.locator('tbody th').allInnerTexts(), preview.rounds.map(([round]) => round));
   assert.deepEqual(await table.locator('time').evaluateAll(times => times.map(time => time.dateTime)),
     preview.rounds.flatMap(([, windows]) => windows.flatMap(([start, end]) => start === end ? [start] : [start, end])));
+}
+
+async function reviewLibertadores(page, announced) {
+  const card = libertadores(page);
+  assert.equal(await card.count(), 1, 'The published Libertadores calendar must be available in Cups.');
+  await card.getByText('2027 Copa Libertadores calendar', { exact: true }).click();
+  const draws = card.locator('time[datetime="2026-12-17"]');
+  assert.equal(await draws.count(), announced ? 1 : 0, 'The preliminary draw follows its separate publication date.');
+  if (announced) assert.match(await card.innerText(), /in Luque, Paraguay/);
+  const table = card.getByRole('table', { name: 'Published 2027 matchweeks and draws' });
+  assert.deepEqual(await table.locator('tbody th').allInnerTexts(), [
+    'First qualifying round', 'Second qualifying round', 'Third qualifying round', 'Group draw', 'Group matchweeks',
+    'Round of 16 draw', 'Round of 16', 'Quarterfinals', 'Semifinals', 'Final',
+  ]);
+  assert.deepEqual(await table.locator('time').evaluateAll(times => times.map(time => time.dateTime)), [
+    '2027-02-03', '2027-02-10', '2027-02-17', '2027-02-24', '2027-03-03', '2027-03-10', '2027-03-17',
+    '2027-04-07', '2027-05-26', '2027-06-02', '2027-08-11', '2027-08-18', '2027-09-08', '2027-09-15',
+    '2027-10-13', '2027-10-20', '2027-11-27',
+  ]);
 }
 
 let browser;
@@ -128,6 +154,7 @@ try {
       const parked = await managerRaw(page);
       await cups(page);
       assert.equal(await cardFor(page).count(), useUpcoming ? 1 : 0);
+      await reviewLibertadores(page, useUpcoming);
       assert.equal(await managerRaw(page), parked, 'Opening Cups before the published date must preserve the accepted save.');
       if (useUpcoming) {
         assert.equal(altered, 1);
@@ -145,11 +172,13 @@ try {
       assert.deepEqual(decodeManager(advanced).annualIntercontinental, continental);
       await cups(page);
       await review(page);
+      await reviewLibertadores(page, true);
       assert.equal(await managerRaw(page), advanced, 'Opening the announced preview must preserve the accepted save.');
       await page.reload({ waitUntil: 'domcontentloaded' });
       await resume(page);
       await cups(page);
       await review(page);
+      await reviewLibertadores(page, true);
       assert.equal(await managerRaw(page), advanced);
       assert.deepEqual(errors, []);
       console.log(`${width}px: preview revealed after the real match, all 26 clubs and scheduled windows survived, and the save reopened byte for byte.`);

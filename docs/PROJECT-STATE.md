@@ -1,3 +1,11 @@
+### December 12, 2026. Libertadores dates and classic postseason integrity
+
+Club Manager shows the published Copa Libertadores calendar and the separately announced preliminary draw. Both browser widths read all 17 dates from the dated Cups view and kept the exact save. Classic MLB and NBA Front Office accepted real complete and partial recaps at both widths and refused contradictory results before they could enter a draft. The app types, build and all 15 site-output checks passed. [Libertadores evidence](audits/CLUB-MANAGER-LIBERTADORES-2027-CALENDAR-2026-12-12.md) · [Classic postseason evidence](audits/FRONT-OFFICE-FIXTURE-INTEGRITY-2026-12-12.md#mlb-and-nba-postseason-results)
+
+### December 12, 2026. Fifth offline regression batch
+
+Twenty-three of the next 24 discovered harnesses passed. The Calendar Current Date wrapper covers all nine cases and verifies all five effective controls. Two Cage checks passed with their pinned source available through Git. Career Awards Night still has a historical fixture assertion open. Overall, 65 of the first 70 checks have passing evidence. [Offline results](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)
+
 ### December 12, 2026. NRL and Aussie Rules career ownership
 
 NRL Team Manager now refuses a deleted career's checkpoint when a new career starts in the same slot with the same club and seed. An accepted ID also scopes replay credit. Aussie Rules Manager keeps distinct IDs for full-season starts with the same club and seed. Both widths reopened exact accepted and earlier save bytes. All 151 focused tests, app types, the build and all 15 site-output checks passed. [World identity and restore proof](audits/NRL-AUSSIE-WORLD-IDENTITY-2026-12-12.md)

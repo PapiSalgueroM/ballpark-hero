@@ -53,6 +53,8 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 - New NRL Team Manager careers keep distinct checkpoint and replay-credit identities. New Aussie Rules Manager full seasons keep an ID through play and reload. [World identity](audits/NRL-AUSSIE-WORLD-IDENTITY-2026-12-12.md)
 
+- Club Manager shows the published 2027 Copa Libertadores calendar in the Intercontinental Cup view. Classic MLB and NBA Front Office protect saved postseason results from conflicting scores and winners. [Libertadores calendar](audits/CLUB-MANAGER-LIBERTADORES-2027-CALENDAR-2026-12-12.md) · [Postseason integrity](audits/FRONT-OFFICE-FIXTURE-INTEGRITY-2026-12-12.md#mlb-and-nba-postseason-results)
+
 ## December 11, 2026 played Championship
 
 The 2026/27 Championship has 46 playable rounds with 552 verified pairings and 533 corroborated senior registrations. The saved table seeds the promotion bracket, and the match book carries availability and timed goals through the play-offs. A seeded Wolves playthrough reached the 2027 Premier League after a sixth-place finish. Old Championship saves retain their previous fast-season flow. [Evidence and assumptions](audits/SOCCER-CAREER-PLAYED-CHAMPIONSHIP-2026-12-11.md)

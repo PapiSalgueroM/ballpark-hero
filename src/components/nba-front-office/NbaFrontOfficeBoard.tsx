@@ -73,6 +73,7 @@ import { gmStaffLevel } from '@/lib/gmStaff';
 import { holdPendingSave } from '@/lib/safeStorage';
 import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
 import { isSimulationWorldId, newSimulationWorldId } from '@/lib/simulationWorldId';
+import { isSavedFrontOfficePostseason } from '@/lib/frontOfficeSave';
 import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
 import SaveMovedNotice from '@/components/SaveMovedNotice';
 import {
@@ -320,6 +321,10 @@ export default function NbaFrontOfficeBoard() {
       if (!s.league || !s.myTeam) return;
       if (s.worldId !== undefined && !isSimulationWorldId(s.worldId)) {
         setStartError('Could not restore this front office. Your saved career has not changed.');
+        return;
+      }
+      if (!isSavedFrontOfficePostseason(s.postseason, s.league, 'NBA')) {
+        setStartError('This save has inconsistent postseason results. It is still stored.');
         return;
       }
       if (s.phase === 'draft') {

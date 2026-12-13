@@ -74,6 +74,7 @@ import {
 } from '@/lib/mlbGmDesk';
 import { MLB_DESK_PANELS, MLB_RECAP_PANELS, MlbDeskHelp, type MlbDeskFacts } from '@/components/mlb-front-office/MlbGmDesk';
 import { isSimulationWorldId, newSimulationWorldId } from '@/lib/simulationWorldId';
+import { isSavedFrontOfficePostseason } from '@/lib/frontOfficeSave';
 
 /* Round 180: 'fired' is new. Zero trust upstairs ends the save. */
 type Phase = 'pick' | 'hub' | 'draft' | 'recap' | 'fired';
@@ -226,7 +227,8 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
   const [draftNight, setDraftNight] = useState<DraftNight | null>(null);
   const [picksLeft, setPicksLeft] = useState(0);
   const [draftBatchesLeft, setDraftBatchesLeft] = useState<number | null>(null);
-  const [draftCompleted, setDraftCompleted] = useState(false), [draftSaveError, setDraftSaveError] = useState(false);
+  const [draftCompleted, setDraftCompleted] = useState(false);
+  const [saveError, setSaveError] = useState<'draft' | 'postseason' | null>(null);
   const legacyRecap = useRef<string | null>(null);
   const draftAction = useRef(false);
   useEffect(() => { draftAction.current = false; }, [league, draftClass, picksLeft, draftBatchesLeft]);
@@ -282,7 +284,8 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
       if (!raw) return;
       const s = JSON.parse(raw) as SaveShape;
       if (!s.league || !s.myTeam) return;
-      if (s.worldId !== undefined && !isSimulationWorldId(s.worldId)) { setDraftSaveError(true); return; }
+      if (s.worldId !== undefined && !isSimulationWorldId(s.worldId)) { setSaveError('draft'); return; }
+      if (!isSavedFrontOfficePostseason(s.postseason, s.league, 'MLB')) { setSaveError('postseason'); return; }
       const mine = s.league.teams?.[s.myTeam];
       const oldFinished = s.phase === 'draft' && s.draftBatchesLeft === undefined && (s.picksLeft ?? 0) === 0
         && s.league.round === 1 && s.league.champions?.some(row => row.season === s.league.season - 1);
@@ -293,7 +296,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
         || (s.phase === 'draft' && !oldFinished && (s.league.round !== MLB_ROUNDS || (s.draftBatchesLeft === 0 && (s.picksLeft ?? 0) <= 0)))
         || (s.draftClass != null && (!Array.isArray(s.draftClass) || !s.draftClass.every(p => p && typeof p.id === 'string'
           && typeof p.name === 'string' && ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'OF', 'DH', 'SP', 'RP', 'CL'].includes(p.pos) && Number.isFinite(p.age)
-          && Number.isFinite(p.grade) && Number.isFinite(p.trueOvr))))) { setDraftSaveError(true); return; }
+          && Number.isFinite(p.grade) && Number.isFinite(p.trueOvr))))) { setSaveError('draft'); return; }
       /* Round 568: FIRST, above every setState below, because everything
          past this line reads the league by id and a save written before the
          id fix can hold two men under one. The draft class is passed too: it
@@ -339,7 +342,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
       else if (s.phase !== 'recap') setPhase(s.phase);
       else if (s.postseason) setPhase('recap');
       else openDraft(s.league, s.myTeam, s);
-    } catch { setDraftSaveError(true); }
+    } catch { setSaveError('draft'); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -550,7 +553,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
   const openDraft = (lg: MlbLeague, team: string, patch: Partial<SaveShape> = {}) => {
     if (draftAction.current) return;
     const count = mlbDraftCapital(lg.teams[team]);
-    if (count === null) { setDraftSaveError(true); return; }
+    if (count === null) { setSaveError('draft'); return; }
     draftAction.current = true;
     const cls = /* Round 211: the class is drawn against every name already in the
        league, so a prospect cannot arrive sharing a name with a man on a
@@ -839,7 +842,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
       setPhase('pick'); setLeague(null); setMyTeam('');
       setMandate(null); setTrust(FO_TRUST_START); setFired(false); setGradeLine(null);
       setPresser(null); setPressTilt(0); setSeasonTradeLine(null);
-      setDraftClass(null); setPicksLeft(0); setDraftBatchesLeft(null); setDraftCompleted(false); setDraftSaveError(false); draftAction.current = false;
+      setDraftClass(null); setPicksLeft(0); setDraftBatchesLeft(null); setDraftCompleted(false); setSaveError(null); draftAction.current = false;
       setGm(null); setGmOpen(null);
     } });
   };
@@ -873,9 +876,11 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
 
   if (save.status === 'failed' && save.failureMessage) return null;
 
-  if (draftSaveError) return (
+  if (saveError) return (
     <div role="alert" className="rounded-2xl border border-border bg-card p-4 text-center space-y-3">
-      <p className="text-sm text-foreground">This save has invalid draft information. It is still stored.</p>
+      <p className="text-sm text-foreground">{saveError === 'postseason'
+        ? 'This save has inconsistent postseason results. It is still stored.'
+        : 'This save has invalid draft information. It is still stored.'}</p>
       <button type="button" onClick={reset} className="min-h-[44px] rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Delete this save and choose a team</button>
     </div>
   );

@@ -8,6 +8,51 @@ const count = (v: unknown): v is number => number(v) && Number.isInteger(v) && v
 const list = (v: unknown, valid: (item: unknown) => boolean): boolean => Array.isArray(v) && v.every(valid);
 const optional = (v: unknown, valid: (item: unknown) => boolean): boolean => v == null || valid(v);
 
+const SERIES_FORMATS = {
+  MLB: {
+    final: 'World Series',
+    rounds: [
+      { name: /^(AL|NL) Wild Card (3v6|4v5)$/, wins: 2 },
+      { name: /^(AL|NL)DS$/, wins: 3 },
+      { name: /^(World Series|(AL|NL)CS)$/, wins: 4 },
+    ],
+  },
+  NBA: {
+    final: 'NBA Finals',
+    rounds: [
+      { name: /^(East|West) Play-In (7v8|9v10|final)$/, wins: 1 },
+      { name: /^(NBA Finals|(East|West) (R1|Semis|Finals))$/, wins: 4 },
+    ],
+  },
+};
+
+type SeriesLeague = {
+  season: number;
+  teams: Record<string, unknown>;
+  champions?: { season: number; team: string }[];
+};
+
+/** A partial recap may omit series. Each recorded result still has to settle under its modeled format. */
+export function isSavedFrontOfficePostseason(value: unknown, league: SeriesLeague, sport: 'MLB' | 'NBA'): boolean {
+  if (value == null) return true;
+  const teamId = (id: unknown) => text(id) && Object.prototype.hasOwnProperty.call(league.teams, id);
+  if (!record(value) || !teamId(value.champion) || !Array.isArray(value.series)) return false;
+  const format = SERIES_FORMATS[sport];
+  const finals = value.series.filter(row => record(row) && row.name === format.final);
+  if (finals.length > 1 || (finals[0] && finals[0].winner !== value.champion)
+    || league.champions?.some(row => row.season === league.season && row.team !== value.champion)) return false;
+  return value.series.every(row => {
+    if (!record(row) || !text(row.name) || !teamId(row.home) || !teamId(row.away) || row.home === row.away
+      || !count(row.homeWins) || !count(row.awayWins)) return false;
+    const { name } = row;
+    const target = format.rounds.find(round => round.name.test(name))?.wins;
+    if (target === undefined) return false;
+    const homeWon = row.homeWins === target && row.awayWins < target;
+    const awayWon = row.awayWins === target && row.homeWins < target;
+    return (homeWon && row.winner === row.home) || (awayWon && row.winner === row.away);
+  });
+}
+
 /** Check the NFL/NHL persisted fields before either board commits any state.
  * Optional older fields retain the boards' existing migrations. IDs are left
  * to ensureLeagueIds, which already repairs missing and duplicate IDs.
