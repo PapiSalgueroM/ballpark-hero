@@ -1,5 +1,6 @@
 /* Built-route season review with offline saved fixtures and real input.
-   CAREER_SEASON_REVIEW_SUPPORT_ONLY=1 checks support in season reports. */
+   CAREER_SEASON_REVIEW_SUPPORT_ONLY=1 checks support in season reports.
+   CAREER_SEASON_REVIEW_CHAMPION_ONLY=1 checks the saved champion and its archive controls. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,8 +13,11 @@ import { chromium } from '../lib/playwrightLoader.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SUPPORT_ONLY = process.env.CAREER_SEASON_REVIEW_SUPPORT_ONLY === '1';
+const CHAMPION_ONLY = process.env.CAREER_SEASON_REVIEW_CHAMPION_ONLY === '1';
+assert(!(SUPPORT_ONLY && CHAMPION_ONLY), 'Choose one scoped season review arm.');
+const SCOPED = SUPPORT_ONLY || CHAMPION_ONLY;
 const fontLinks = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<link\s+href="(https:\/\/fonts\.googleapis\.com\/[^\"]+)"\s+rel="stylesheet"/g)].map(match => new URL(match[1]).href);
-if (!SUPPORT_ONLY) assert.equal(fontLinks.length, 1, 'Native fonts bind the actual template stylesheet');
+if (!SCOPED) assert.equal(fontLinks.length, 1, 'Native fonts bind the actual template stylesheet');
 const isFontStylesheet = request => request.method() === 'GET' && fontLinks.includes(new URL(request.url()).href);
 const isFontRead = (request, assets) => {
   const url = new URL(request.url());
@@ -32,8 +36,8 @@ await build({
       "export const SUPABASE_URL='http://offline.invalid'; export const SUPABASE_PUBLISHABLE_KEY='offline'; export const supabase=new Proxy({}, {get(){throw new Error('Native fixture cannot use transport');}});" }));
   } }],
 });
-const { reviewFixtures, reviewSports, makeReviewCareer, reviewSave } = createRequire(import.meta.url)(bundle);
-const profiles = SUPPORT_ONLY ? [
+const { classicFinalFixtures, makeClassicFinal, reviewFixtures, reviewSports, makeReviewCareer, reviewSave } = createRequire(import.meta.url)(bundle);
+const profiles = SCOPED ? [
   { width: 390, height: 844, input: 'touch', theme: 'light', reduced: true, positions: ['PG', 'QB', 'CF', 'G'] },
   { width: 1280, height: 720, input: 'keyboard', theme: 'dark', reduced: true, positions: ['PG', 'QB', 'CF', 'G'] },
 ] : [
@@ -179,7 +183,10 @@ try {
   browser = await chromium.launch({ headless: true });
   for (const profile of profiles) for (const [sportIndex, slug] of ['nba', 'nfl', 'mlb', 'nhl'].entries()) {
     const fixture = reviewFixtures.find(f => f.slug === slug && f.pos === profile.positions[sportIndex]);
-    const sport = reviewSports[slug], career = makeReviewCareer(fixture);
+    const sport = reviewSports[slug];
+    const finalFixture = CHAMPION_ONLY ? classicFinalFixtures.find(f => f.slug === slug) : null;
+    const final = finalFixture ? makeClassicFinal(finalFixture) : null;
+    const career = final?.career ?? makeReviewCareer(fixture);
     if (SUPPORT_ONLY) Object.assign(career, {
       age: 22, ovr: 76, pot: 90, health: 100, seasons: [], rival: undefined,
       purchased: slug === 'nfl' ? ['speed_coach'] : ['shot_doctor', 'film_room'],
@@ -195,6 +202,7 @@ try {
       storageState: { cookies: [], origins: [{ origin: BASE, localStorage: [
         { name: sport.saveKey, value: bytes }, { name: 'cookie-consent', value: 'essential' }, { name: 'dukb-theme', value: profile.theme },
         { name: `rules-gate-seen:${result.route}`, value: '1' },
+        ...(CHAMPION_ONLY && slug === 'nba' ? [{ name: 'seasonCentre:help:nba', value: '1' }] : []),
         { name: 'review-unrelated-save', value: '{"keep":"exact bytes"}' },
       ] }] },
     });
@@ -215,7 +223,7 @@ try {
         if (playingEventSeason) result.eventSetupWrites.push({ ...write, body: request.postDataJSON() });
         else result.scoreWrites.push(write);
       }
-      if (!SUPPORT_ONLY && isFontRead(request, fontAssets)) {
+      if (!SCOPED && isFontRead(request, fontAssets)) {
         result.fontRequests.push(request.url());
         try {
           const response = await route.fetch({ maxRedirects: 0 });
@@ -238,7 +246,7 @@ try {
         }
       }
       const type = request.resourceType();
-      if (!SUPPORT_ONLY && type === 'font') {
+      if (!SCOPED && type === 'font') {
         result.fontFailures.push(`Font URL is not declared by the actual template stylesheet: ${request.url()}`);
         return route.abort('blockedbyclient');
       }
@@ -274,6 +282,73 @@ try {
     };
     try {
       await page.goto(`${BASE}${result.route}`, { waitUntil: 'domcontentloaded' });
+      if (final) {
+        const { line } = final;
+        assert.equal(line.teamResult, finalFixture.result);
+        assert.equal(line.team, finalFixture.club);
+        assert.equal(line.championTeam, finalFixture.champion);
+        assert.notEqual(line.championTeam, line.team);
+        const champion = sport.teamLabelOf(line.championTeam, career.eraId);
+        const saved = JSON.parse(bytes);
+        const altered = saved.c.seasons[0];
+        altered.championTeam = altered.team;
+        const contradiction = JSON.stringify(saved);
+        assert.notEqual(contradiction, bytes);
+        delete altered.championTeam;
+        const missing = JSON.stringify(saved);
+        assert.notEqual(missing, bytes);
+        assert.notEqual(missing, contradiction);
+        const cases = [
+          { mode: 'recorded', raw: bytes }, { mode: 'losing club', raw: contradiction }, { mode: 'earlier save', raw: missing },
+        ];
+        if (finalFixture.firstOpponent) {
+          altered.championTeam = finalFixture.firstOpponent;
+          const sameConference = JSON.stringify(saved);
+          assert.notEqual(sameConference, bytes);
+          assert.notEqual(sameConference, missing);
+          cases.push({ mode: 'same conference', raw: sameConference });
+        }
+        for (const { mode, raw } of cases) {
+          if (mode !== 'recorded') {
+            await page.evaluate(([key, value]) => localStorage.setItem(key, value), [sport.saveKey, raw]);
+            await page.reload({ waitUntil: 'domcontentloaded' });
+          }
+          const opener = page.getByRole('button', { name: /Career Log/ });
+          await opener.waitFor();
+          const before = await protectedState(page);
+          assert.equal(before.storage[sport.saveKey], raw);
+          await activate(opener, profile.input);
+          await activate(button(`Review ${line.year} season`), profile.input);
+          const selected = page.locator('[data-season-review]');
+          await selected.waitFor();
+          assert.equal(await selected.locator('[data-season-result]').innerText(), line.teamResult);
+          const lineOfChampion = selected.getByText(/^Simulated .* champion:/i);
+          if (mode === 'recorded') assert.equal(await lineOfChampion.innerText(), `Simulated ${finalFixture.title} champion: ${champion}`);
+          else assert.equal(await lineOfChampion.count(), 0, `${mode} must not supply a champion`);
+
+          if (slug === 'nba' && mode !== 'earlier save') {
+            await activate(button('Regular season'), profile.input);
+            await activate(button('Watch reconstructed games'), profile.input);
+            await activate(page.getByRole('button', { name: /Straight to the season review/ }), profile.input);
+            const rounds = page.locator('[data-playoff-path] [data-playoff-round]');
+            const decisive = rounds.last();
+            await decisive.waitFor();
+            const firstOpponent = sport.teamLabelOf(finalFixture.firstOpponent, career.eraId);
+            assert((await rounds.first().innerText()).includes(firstOpponent), `${mode} changed the first playoff opponent`);
+            assert.equal(await decisive.getAttribute('data-playoff-round'), 'L');
+            const opponent = mode === 'recorded' ? 'the ' + champion : 'another team';
+            assert((await decisive.innerText()).includes('lost to ' + opponent));
+          }
+          assert.deepEqual(await protectedState(page), before, `${mode}: the review must keep the save, draws and writes exact`);
+        }
+        assert.deepEqual(result.scoreWrites, []);
+        assert.deepEqual(result.pageErrors, []);
+        assert.deepEqual(result.localFailures, []);
+        result.champion = { year: line.year, team: line.team, recorded: line.championTeam, losingClubAndMissingControls: true };
+        result.passed = true;
+        console.log(`${id}: kept the recorded final and champion, suppressed the losing-club and absent-field controls, and held exact save bytes.`);
+        continue;
+      }
       if (SUPPORT_ONLY) {
         const activity = page.waitForResponse(response => new URL(response.url()).pathname === '/rest/v1/game_completions'
           && response.request().method() === 'POST');
@@ -573,10 +648,11 @@ try {
     finally { await context.close(); saveReport(); }
   }
   assert.equal(report.cases.length, profiles.length * 4);
-  if (!SUPPORT_ONLY) assert.equal(report.controls.length, 4);
+  if (!SCOPED) assert.equal(report.controls.length, 4);
   assert(report.cases.every(row => row.passed), 'Every native profile and sport must pass; see report.json');
-  console.log(SUPPORT_ONLY ? `careerSeasonReview1008: ${report.cases.length} native yearly support walks passed.`
-    : `careerSeasonReview1008: ${report.cases.length} native sport/profile review, comparison and highs walks and four effective geometry controls passed.`);
+  if (CHAMPION_ONLY) console.log(`careerSeasonReview1008: ${report.cases.length} native saved champion walks passed.`);
+  else if (SUPPORT_ONLY) console.log(`careerSeasonReview1008: ${report.cases.length} native yearly support walks passed.`);
+  else console.log(`careerSeasonReview1008: ${report.cases.length} native sport/profile review, comparison and highs walks and four effective geometry controls passed.`);
 } finally {
   if (browser) await browser.close();
   server.kill();

@@ -33,6 +33,7 @@ import {
   type SeasonWords, type SlotLabel, type StatTotal, type TeamTarget,
 } from './core';
 import { keyedRng } from '../keyedRng';
+import { readUsCareerChampionTeam } from '../usCareerChampion';
 import { usLeagueShape, type UsShape } from '@/data/usLeagueShape';
 import type { UsCareerCore, UsCareerSeason } from '../usCareerSport';
 
@@ -389,16 +390,17 @@ export function usPlayoffLay(given: UsSeasonBind, row: UsRow, ctx: UsSeasonCtx |
   if (ctx?.shape && ctx.order.length > 1 && bind.pathNamed !== false) {
     const conf = shuffled(Array.from({ length: ctx.confSlots }, (_, i) => i + 1), rng);
     const other = shuffled(Array.from({ length: ctx.order.length - 1 - ctx.confSlots }, (_, i) => ctx.confSlots + 1 + i), rng);
-    // A named replay of a saved final loss must show the same champion.
     const savedChampion = ctx.order.indexOf(row.championTeam ?? '');
-    const earlierOpponents = conf.filter(slot => slot !== savedChampion);
-    slots = Array.from({ length: n }, (_, r) => {
-      const final = r === bind.rounds.length - 1;
-      const slot = final
-        ? (!depth.champion && savedChampion > 0 ? (other.includes(savedChampion) ? savedChampion : undefined) : other[0])
-        : earlierOpponents[r];
-      return slot === undefined ? null : slot;
-    });
+    const savedFinalLoss = !depth.champion && n === bind.rounds.length && row.championTeam != null;
+    const earlierOpponents = savedFinalLoss ? conf : conf.filter(slot => slot !== savedChampion);
+    let finalOpponent: number | undefined = other[0];
+    // A final loss with a recorded champion names only the saved eligible opponent.
+    if (savedFinalLoss) {
+      const champion = readUsCareerChampionTeam(bind.slug, row, ctx.eraId);
+      finalOpponent = champion && other.includes(savedChampion) ? savedChampion : undefined;
+    }
+    slots = Array.from({ length: n }, (_, r) =>
+      (r === bind.rounds.length - 1 ? finalOpponent : earlierOpponents[r]) ?? null);
   }
   const games: (number | null)[] = Array.from({ length: n }, () => null);
   if (bind.series) {

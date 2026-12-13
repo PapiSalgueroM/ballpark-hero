@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('@/lib/completions', () => ({ recordCompletion: vi.fn(), recordActivity: vi.fn(), getCurrentPlayerName: () => 'Tester' }));
@@ -17,7 +17,11 @@ import { NFL_CAREER_SPORT } from '@/lib/nflCareerSport';
 import { nflEraById } from '@/lib/nflMyCareer';
 import { NHL_CAREER_SPORT } from '@/lib/nhlCareerSport';
 import { nhlEraTeamIds } from '@/lib/nhlMyCareer';
-import { settleUsCareerChampion, usCareerChampionText } from '@/lib/usCareerChampion';
+import { readUsCareerChampionTeam, settleUsCareerChampion, usCareerChampionText } from '@/lib/usCareerChampion';
+import { buildUsSeason, usPlayoffLay, type UsRow } from '@/lib/season/us';
+import { NBA_SEASON } from '@/lib/season/nba';
+import { NFL_SEASON } from '@/lib/season/nfl';
+import { classicFinalFixtures, makeClassicFinal, reviewSave } from '@/test/fixtures/careerSeasonReview1008';
 import type { UsCareerCore, UsCareerSeason, UsCareerSport } from '@/lib/usCareerSport';
 
 beforeEach(() => {
@@ -46,7 +50,7 @@ describe('My Career season champions', () => {
     localStorage.setItem(sport.saveKey, JSON.stringify({ c: career, phase: 'season', teamQuality: 39, coach: null }));
     const board = render(<MemoryRouter><UsCareerBoard sport={sport} /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: `Play the ${career.year} season` }));
-    expect(document.querySelector('[data-season-reveal]')).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector('[data-season-reveal]')).toBeInTheDocument());
     const stored = localStorage.getItem(sport.saveKey);
     expect(stored).toBeTruthy();
     const saved = JSON.parse(stored!).c as UsCareerCore;
@@ -63,6 +67,53 @@ describe('My Career season champions', () => {
     expect(screen.getByText(shown)).toBeInTheDocument();
     expect(localStorage.getItem(sport.saveKey)).toBe(stored);
   });
+
+  it.each(classicFinalFixtures)('suppresses the losing club as saved $slug champion in Career Log', async fixture => {
+    const { career, line, sport } = makeClassicFinal(fixture);
+    expect(line).toMatchObject({ team: fixture.club, teamResult: fixture.result, championTeam: fixture.champion });
+    const checkReview = async (state: UsCareerCore, champion?: string) => {
+      const raw = reviewSave(state);
+      localStorage.setItem(sport.saveKey, raw);
+      const board = render(<MemoryRouter><UsCareerBoard sport={sport} /></MemoryRouter>);
+      fireEvent.click(await screen.findByRole('button', { name: /Career Log/ }));
+      fireEvent.click(await screen.findByRole('button', { name: `Review ${line.year} season` }));
+      expect(document.querySelector('[data-season-result]')).toHaveTextContent(fixture.result);
+      if (champion) expect(screen.getByText(`Simulated ${fixture.title} champion: ${sport.teamLabelOf(champion, state.eraId)}`)).toBeInTheDocument();
+      else expect(screen.queryByText(/simulated .* champion/i)).toBeNull();
+      expect(localStorage.getItem(sport.saveKey)).toBe(raw);
+      board.unmount();
+    };
+    await checkReview(career, fixture.champion);
+    const altered = structuredClone(career);
+    const row = altered.seasons[0];
+    row.championTeam = row.team;
+    expect(row.championTeam).not.toBe(line.championTeam);
+    await checkReview(altered);
+    delete row.championTeam;
+    await checkReview(altered);
+  });
+
+  it.each(classicFinalFixtures.filter(fixture => fixture.slug === 'nba' || fixture.slug === 'nfl'))(
+    'keeps the final loss without assigning a replacement $slug champion in a contradictory record', fixture => {
+      const { career, line, sport } = makeClassicFinal(fixture);
+      const bind = fixture.slug === 'nba' ? NBA_SEASON : NFL_SEASON;
+      const built = buildUsSeason(bind, career, line as UsRow, sport.teamLabelOf);
+      if (!built.ok) throw new Error('The recorded season needs a named replay.');
+      const lay = (row: UsCareerSeason) => usPlayoffLay(bind, row as UsRow, built.ctx, built.key)!.series;
+      const original = lay(line);
+      expect(original.at(-1)).toMatchObject({ opp: sport.teamLabelOf(fixture.champion, career.eraId), won: false });
+      expect(original[0].opp).toBe(sport.teamLabelOf(fixture.firstOpponent, career.eraId));
+      for (const championTeam of [line.team, fixture.firstOpponent]) {
+        const conflicting = lay({ ...line, championTeam });
+        expect(conflicting.at(-1)).toMatchObject({ slot: null, opp: bind.view.words.unnamed, won: false });
+        expect(conflicting.slice(0, -1)).toEqual(original.slice(0, -1));
+        expect(conflicting.map(({ won, games }) => ({ won, games }))).toEqual(original.map(({ won, games }) => ({ won, games })));
+      }
+      const earlier = { ...line };
+      delete earlier.championTeam;
+      expect(lay(earlier).at(-1)?.slot).not.toBeNull();
+    },
+  );
 
   it('does not invent a winner for an older season where no champion was saved', () => {
     const sport = MLB_CAREER_SPORT;
@@ -89,6 +140,8 @@ describe('My Career season champions', () => {
     expect(candidate).toBeTruthy();
     expect(opposite).toContain(candidate);
     expect(settleUsCareerChampion(sport.slug, row, { eraId, name: 'Champion Tester' }, [team, same])).toBeUndefined();
+    expect(readUsCareerChampionTeam(sport.slug, { ...row, championTeam: candidate }, eraId)).toBe(candidate);
+    expect(readUsCareerChampionTeam(sport.slug, { ...row, championTeam: same }, eraId)).toBeNull();
   });
 
   it('retains a known championship in an older World Series winning season', () => {

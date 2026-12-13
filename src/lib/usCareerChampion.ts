@@ -58,12 +58,29 @@ export function settleUsCareerChampion(
   return eligible[Math.floor(roll * eligible.length)];
 }
 
+export function readUsCareerChampionTeam(
+  sport: Sport, row: Final & Pick<UsCareerSeason, 'championTeam'>, era = 'now',
+): string | null {
+  const title = titles[sport];
+  const team = row.teamResult === title.won ? row.team : row.championTeam;
+  if (!team || typeof team !== 'string') return null;
+  if (row.teamResult === title.won) return team;
+  if (team === row.team) return null;
+  if (row.teamResult === title.lost) {
+    const side = leagueSide(sport, era, row.year, row.team);
+    if (side) {
+      const other = leagueSide(sport, era, row.year, team);
+      if (!other || other === side) return null;
+    }
+  }
+  return team;
+}
+
 export function usCareerChampionText(
   sport: Pick<UsCareerSport, 'slug' | 'teamLabelOf'>, row: UsCareerSeason, eraId?: string,
 ): string | null {
-  const title = titles[sport.slug];
-  const team = row.teamResult === title.won ? row.team : row.championTeam;
-  if (!team || typeof team !== 'string') return null;
+  const team = readUsCareerChampionTeam(sport.slug, row, eraId);
+  if (!team) return null;
   const label = sport.teamLabelOf(team, eraId);
-  return label !== team ? `Simulated ${title.name} champion: ${label}` : null;
+  return label !== team ? `Simulated ${titles[sport.slug].name} champion: ${label}` : null;
 }

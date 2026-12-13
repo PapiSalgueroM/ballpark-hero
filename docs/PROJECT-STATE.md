@@ -1,3 +1,7 @@
+### December 12, 2026. Classic My Career champion integrity
+
+Career Log validates the stored champion in MLB, NBA, NFL and NHL. Both built widths reopened all four final losses with exact save bytes. The NBA browser control exposed the original same-conference error and the NBA and NFL engine tests held the earlier playoff opponents. The preceding yearly support browser coverage passed in both widths. [Champion evidence](audits/US-CAREER-CHAMPION-INTEGRITY-2026-12-12.md)
+
 ### December 12, 2026. Full first-season Premier League preparation
 
 New Soccer Careers can prepare throughout their first played Premier League season. Both advance controls can skip preparation after matchday six while keeping earned shooting and defensive stops. Both browser widths played the matchday 34 winning goal, retried the exact save and reopened all 38 preparation receipts. All 119 focused tests passed and the golden career retained its transfer and second season. [Full-season evidence](audits/SOCCER-CAREER-PREMIER-PREPARATION-2026-12-12.md#full-first-season)
