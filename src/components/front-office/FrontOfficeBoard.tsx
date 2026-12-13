@@ -31,6 +31,7 @@ import {
   deepOverLimit,
 } from '@/lib/frontOffice';
 import { NflWeekResults } from '@/components/front-office/NflWeekResults';
+import { archiveNflRegularSeason } from '@/lib/nflRegularSeasonArchive';
 /* Round 631: a cut costs dead money and the man cannot come back this season. */
 import { deadMoneyFor, deadCapUsed, signRefusal, cutRefusal, tradeRefusal } from '@/lib/frontOfficeCuts';
 /* Round 531: the cap on screen says which day its figure was read. */
@@ -1020,11 +1021,13 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
          Round 1019: with the desk on, the summer runs through the re-sign
          desk: nobody of yours leaves on the engine's coin flip, and a man you
          tagged is held by the tag exactly as before. */
+      const regularSeasonArchive = archiveNflRegularSeason(lg);
       const summer = deskNow ? nflDeskOffseason(lg, deskNow, myTeam, Math.random) : null;
       if (summer && (!summer.ok || !summer.news)) { setNewsFeed(f => [...summer.lines, ...f].slice(0, 6)); return; }
       if (summer) setGm(summer.desk);
       const deskSummerLines = summer?.lines ?? [];
       const news = summer?.news ?? runOffseason(lg, Math.random, myTeam);
+      if (regularSeasonArchive) lg.regularSeasonArchive = regularSeasonArchive;
       const myTagged = lg.teams[myTeam].players.find(p => p.tagSeason === lg.season);
       /* Round 180: ownership re-reads the roster after the offseason churn
          and sets next season's ask. A defending champ is never asked for

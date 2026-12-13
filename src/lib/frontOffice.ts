@@ -14,6 +14,7 @@ import { type CutLedger, type CutPlayer, type DeadCapEntry, cutPlayer, cutRefusa
 /* Round 1542: the season's lines and awards are the board's (src/lib/nflSeasonStats.ts); the engine carries their
    types only, so nothing of that file is evaluated here and no import cycle runs. */
 import type { NflSeasonAwards, NflSeasonStats } from './nflSeasonStats';
+import type { NflArchivedRegularSeason } from './nflRegularSeasonArchive';
 
 /**
  * NFL Front Office engine (2026-08-05, the manager-for-every-sport push).
@@ -153,6 +154,7 @@ export interface LeagueState {
   freeAgents: GmPlayer[];
   schedule: GmGame[][]; // week -> games
   week: number; // 1..17, 18 = playoffs
+  regularSeasonArchive?: NflArchivedRegularSeason[];
   champions: { season: number; team: string }[];
   ratingReview?: { week: number; team?: string; changes: NflRatingChange[] };
   /** Round 828: present on a league started with full rosters. Absent on every older save. */
@@ -1599,7 +1601,7 @@ export function reviewNflWeekRatings(league: LeagueState, ownTeam?: string): voi
   league.ratingReview = { week, ...(ownTeam ? { team: ownTeam } : {}), changes };
 }
 
-function settledNflGame(game: GmGame, week: number): boolean {
+export function settledNflGame(game: GmGame, week: number): boolean {
   return game.week === week && week >= 1 && week <= REGULAR_WEEKS
     && Number.isInteger(game.homeScore) && Number.isInteger(game.awayScore)
     && Math.min(game.homeScore, game.awayScore) >= 0 && game.homeScore !== game.awayScore

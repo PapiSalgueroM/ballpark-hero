@@ -1,45 +1,69 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { readNflGameRatings, readNflSettledWeek, type LeagueState } from '@/lib/frontOffice';
+import { nflArchivedWeek, readNflRegularSeasonArchive } from '@/lib/nflRegularSeasonArchive';
 import { cn } from '@/lib/utils';
 
 export function NflWeekResults({ league, team, compact = false }: { league: LeagueState; team: string; compact?: boolean }) {
-  const weeks = league.schedule.flatMap((_, index) => {
+  const current = league.schedule.flatMap((_, index) => {
     const games = readNflSettledWeek(league, index + 1);
     return games.length ? [{ week: index + 1, games }] : [];
   }).reverse();
+  const history = useMemo(() => readNflRegularSeasonArchive(league).reverse(), [league]);
+  const [seasonPick, setSeasonPick] = useState<{ current: number; period: number; year: number } | null>(null);
+  const pickedYear = seasonPick?.current === league.season && seasonPick.period === league.week ? seasonPick.year : null;
+  const archive = history.find(row => row.season === pickedYear) ?? (current.length ? null : history[0]);
+  const season = archive?.season ?? league.season;
+  const weeks = archive ? archive.weeks.map((scores, index) => ({ week: index + 1, games: nflArchivedWeek(scores, index + 1) })).reverse() : current;
   const latest = weeks[0];
   const [selection, setSelection] = useState<{ season: number; latest: number; week: number } | null>(null);
   if (!latest) return null;
-  const choice = selection?.season === league.season && selection.latest === latest.week
+  const choice = selection?.season === season && selection.latest === latest.week
     ? weeks.find(row => row.week === selection.week) ?? latest
     : latest;
   const { week, games } = choice;
   const mine = games.find(game => game.home === team || game.away === team);
   const changes = mine ? readNflGameRatings(mine, team) : null;
   const personnel = mine?.personnel?.team === team ? mine.personnel.result : null;
-  const title = `Week ${week} ${compact ? 'regular-season result' : 'league scores'}`;
+  const compactScores = compact && !archive;
+  const title = `${archive ? `${season} · ` : ''}Week ${week} ${compactScores ? 'regular-season result' : 'league scores'}`;
 
   return (
     <section aria-label={title} className="space-y-1 text-left">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-semibold">{title}</h3>
+        {history.length + (current.length ? 1 : 0) > 1 && (
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            Season
+            <select
+              className="min-h-[44px] rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+              value={season}
+              onChange={event => {
+                setSeasonPick({ current: league.season, period: league.week, year: Number(event.target.value) });
+                setSelection(null);
+              }}
+            >
+              {current.length > 0 && <option value={league.season}>{league.season}</option>}
+              {history.map(row => <option key={row.season} value={row.season}>{row.season}</option>)}
+            </select>
+          </label>
+        )}
         {weeks.length > 1 && (
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             Played week
             <select
               className="min-h-[44px] rounded-lg border border-border bg-background px-2 text-xs text-foreground"
               value={week}
-              onChange={event => setSelection({ season: league.season, latest: latest.week, week: Number(event.target.value) })}
+              onChange={event => setSelection({ season, latest: latest.week, week: Number(event.target.value) })}
             >
               {weeks.map(row => <option key={row.week} value={row.week}>Week {row.week}</option>)}
             </select>
           </label>
         )}
       </div>
-      {compact && mine && (
+      {compactScores && mine && (
         <p className="text-xs text-muted-foreground">{mine.home} {mine.homeScore} · {mine.awayScore} {mine.away}</p>
       )}
-      {mine && (
+      {mine && !archive && (
         <div className="rounded-lg border border-border/60 px-2 py-1.5 text-xs" data-nfl-week-ratings>
           <h4 className="font-semibold">{team} rating changes</h4>
           {changes?.length ? (
@@ -56,7 +80,7 @@ export function NflWeekResults({ league, team, compact = false }: { league: Leag
       {personnel && <p className="text-xs text-muted-foreground" data-two-te-result>
         {personnel === 'used' ? 'Your club played with two tight ends.' : 'Your club used the usual lineup because the two-tight-end group was short at kickoff.'}
       </p>}
-      {!compact && <div className="grid max-h-56 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
+      {!compactScores && <div className="grid max-h-56 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
         {games.map(game => (
           <div key={game.home} className={cn('flex items-center justify-between rounded-lg border px-2 py-1 text-[11px]', game === mine ? 'border-gold/60 bg-gold/5' : 'border-border/60 bg-background')}>
             <span className={cn('truncate', game.winner === game.home ? 'font-bold text-foreground' : 'text-muted-foreground')}>{game.home} {game.homeScore}</span>

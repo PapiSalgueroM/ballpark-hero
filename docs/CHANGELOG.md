@@ -4,6 +4,10 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- NFL Front Office carries the completed regular season's scores into the draft rollover. The existing Played week view can reopen archived editions. [NFL archive](audits/NFL-FRONT-OFFICE-REGULAR-SEASON-ARCHIVE-2026-12-12.md)
+
+- Both soccer modes check an existing Club World Cup draw note against recorded head-to-head results before showing it. [Cup qualification](audits/SOCCER-2025-CLUB-WORLD-CUP-DRAW-2026-12-12.md#conduct-inputs-and-saved-head-to-head-checks)
+
 - Club Manager and Soccer Career reopen the complete 2025 Club World Cup knockout book when the save contains it. Personal matches retain their earlier result, date and venue on valid or partial older books. [Knockout book](audits/SOCCER-2025-CLUB-WORLD-CUP-KNOCKOUTS-2026-12-12.md)
 
 - NFL My Career shows opponent-by-opponent wins, losses, ties and scoring from the saved regular season in both current play and Career Log. [Opponent records](audits/NFL-MY-CAREER-OPPONENT-RECORDS-2026-12-12.md)

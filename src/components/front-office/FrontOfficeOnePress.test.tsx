@@ -171,6 +171,7 @@ function onePressDigest(raw: string): string {
     delete s.league.stats;
     delete s.league.awards;
     // Final scores and the rating receipt are checked separately. Fixtures and standings still count toward the digest.
+    delete s.league.regularSeasonArchive;
     for (const week of s.league.schedule ?? []) for (const g of week) {
       g.homeScore = 0; g.awayScore = 0; g.winner = '';
       delete g.ratingChanges;

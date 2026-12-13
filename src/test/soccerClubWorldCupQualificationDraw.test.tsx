@@ -83,4 +83,32 @@ describe('2025 Club World Cup qualification draw receipt', () => {
     expect(JSON.stringify(old)).toBe(before);
     expect(clubWorldCupQualificationDrawNote({ ...manager, qualificationDraw: [...draw].reverse() })).toBeUndefined();
   });
+
+  it('only shows a draw when the decisive saved head-to-head scores leave one', () => {
+    const seed = 'conduct-reader-audit-28';
+    const drawn = ['LAFC', 'Esperance'];
+    const owned = clubWorldCup2025TeamCampaign('LAFC', seed, tier)!;
+    const observed = clubWorldCup2025Campaign('Chelsea', seed, tier, null, 0)!;
+    expect(owned.table.slice(1, 3).map(team => [team.club, team.points, team.gf, team.ga])).toEqual([
+      ['LAFC', 4, 3, 3], ['Esperance', 4, 3, 3],
+    ]);
+    expect(owned.matches.find(match => match.home === 'LAFC' && match.away === 'Esperance')).toMatchObject({
+      homeGoals: 2, awayGoals: 0, schedule: { matchNumber: 23 },
+    });
+    expect(owned.qualificationDraw).toBeUndefined();
+    expect(observed.qualificationDraw).toBeUndefined();
+    const managerCopy = JSON.parse(JSON.stringify({ ...owned, qualificationDraw: drawn }));
+    const playerCopy = JSON.parse(JSON.stringify({ ...observed, qualificationDraw: drawn }));
+    const copies = [managerCopy, playerCopy];
+    for (const copy of copies) {
+      const before = JSON.stringify(copy);
+      expect(clubWorldCupQualificationDrawNote(copy)).toBeUndefined();
+      expect(JSON.stringify(copy)).toBe(before);
+    }
+    delete managerCopy.otherGroupMatches;
+    delete playerCopy.otherGroupMatches;
+    expect(clubWorldCupQualificationDrawNote(managerCopy)).toBeUndefined();
+    expect(clubWorldCupQualificationDrawNote(playerCopy)).toContain('LAFC advanced from a simulated draw');
+    expect(clubWorldCupQualificationDrawNote(clubWorldCup2025TeamCampaign('Monterrey', fixtureSeed(43), tier)!)).toBe(note);
+  });
 });

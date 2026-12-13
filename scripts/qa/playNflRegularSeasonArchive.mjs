@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
+import { build } from 'esbuild';
+
+const key = 'front-office-save-v1';
+const route = '/front-office';
+const port = Number(process.env.NFL_WEEK_ARCHIVE_PORT || 45341);
+const base = 'http://127.0.0.1:' + port;
+const { outputFiles } = await build({
+  stdin: { contents: `
+    import { FO_DEPTH } from './src/data/frontOfficeDepth';
+    import { initLeague, injuryPass, aiWeeklyMoves, simGame, reviewNflWeekRatings, settleNflWeekResults, runPlayoffs, REGULAR_WEEKS, withPracticeElevations } from './src/lib/frontOffice';
+    import { nflTell, nflWhere } from './src/lib/frontOfficeGameDay';
+    import { isFrontOfficeSave } from './src/lib/frontOfficeSave';
+    import { keyedRng } from './src/lib/keyedRng';
+    const rng = keyedRng('NFL native archived regular season');
+    const myTeam = 'SEA';
+    const league = initLeague(rng, { depth: FO_DEPTH, userTeam: myTeam });
+    for (let week = 1; week <= REGULAR_WEEKS; week++) {
+      league.week = week;
+      const games = withPracticeElevations(league, myTeam, () => {
+        injuryPass(league.teams, rng);
+        aiWeeklyMoves(league, myTeam, rng);
+        return league.schedule[week - 1].map(game => nflTell(simGame(game, league.teams, rng), league.teams, league.season, nflWhere(week)).game);
+      });
+      reviewNflWeekRatings(league, myTeam);
+      league.schedule[week - 1] = settleNflWeekResults(league, games, myTeam);
+    }
+    const { rounds, champion } = runPlayoffs(league.teams, rng);
+    league.champions.push({ season: league.season, team: champion });
+    const told = rounds.map(round => ({ ...round, games: round.games.map(game => nflTell(game, league.teams, league.season, round.name).game) }));
+    export const fixture = { league, myTeam, phase: 'recap', titles: Number(myTeam === champion), seasonsPlayed: 1,
+      trust: 100, draftClass: null, picksLeft: 0, postseason: { rounds: told, champion, gradeLine: 'Saved season verdict' } };
+    export const admitted = isFrontOfficeSave(fixture, 'NFL', REGULAR_WEEKS);
+  `, loader: 'ts', resolveDir: process.cwd() },
+  tsconfig: 'tsconfig.app.json', platform: 'node', bundle: true, write: false, format: 'esm',
+});
+const { fixture, admitted } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+const { season, schedule } = fixture.league;
+const weeks = schedule.map(games => games.map(game => [game.home, game.away, game.homeScore, game.awayScore]));
+const archive = [{ v: 1, season, weeks }];
+assert(admitted && schedule.flat().length === 272 && schedule.flat().every(game => game.winner), 'The real closed fixture needs every settled score.');
+console.log(`NFL ${season}: 272 admitted finals, ${Buffer.byteLength(JSON.stringify(archive[0]))} UTF-8 bytes for the archive edition`);
+if (process.argv.includes('--fixture-only')) process.exit(0);
+
+const { chromium } = await import('../lib/playwrightLoader.mjs');
+const html = await readFile('dist/index.html', 'utf8');
+const entry = html.match(/\/assets\/index-[\w-]+\.js/)?.[0];
+assert(entry, 'The exact built entry is required.');
+const host = spawn(process.execPath, ['scripts/lib/hostLikeServer.mjs', 'dist', String(port)], { stdio: 'ignore', windowsHide: true });
+let browser;
+try {
+  let serverHtml;
+  for (let i = 0; i < 50 && serverHtml !== html; i++) {
+    serverHtml = await fetch(base + '/').then(response => response.text()).catch(() => null);
+    if (serverHtml !== html) await delay(150);
+  }
+  assert.equal(serverHtml, html, 'The loopback server must serve the exact built manifest.');
+  console.log(`entry ${entry}`);
+  browser = await chromium.launch();
+  for (const width of [390, 1280]) {
+    const context = await browser.newContext({
+      viewport: { width, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block',
+      storageState: { cookies: [], origins: [{ origin: base, localStorage: [{ name: key, value: JSON.stringify(fixture) }, { name: 'cookie-consent', value: 'essential' }] }] },
+    });
+    try {
+      await context.route('**/*', request => new URL(request.request().url()).origin === base ? request.continue() : request.abort());
+      await context.routeWebSocket('**/*', socket => socket.close());
+      await context.addInitScript(({ key, nextSeason }) => {
+        const put = Storage.prototype.setItem;
+        window.archiveProbe = { hold: false, refused: [], accepted: [] };
+        Storage.prototype.setItem = function(storageKey, value) {
+          if (this !== localStorage || storageKey !== key) return put.call(this, storageKey, value);
+          if (window.archiveProbe.hold && JSON.parse(value).league.season === nextSeason) {
+            window.archiveProbe.refused.push(value);
+            throw new DOMException('archive rollover control', 'QuotaExceededError');
+          }
+          put.call(this, storageKey, value);
+          window.archiveProbe.accepted.push(value);
+        };
+      }, { key, nextSeason: season + 1 });
+      const page = await context.newPage();
+      page.setDefaultTimeout(15000);
+      const raw = () => page.evaluate(key => localStorage.getItem(key), key);
+      const thisWeek = () => page.getByRole('button').filter({ has: page.getByText('This week', { exact: true }) });
+      const grid = name => page.getByRole('region', { name, exact: true }).locator('div.grid > div').evaluateAll(rows =>
+        rows.map(row => [row.firstElementChild.textContent, row.lastElementChild.textContent]));
+      const scoreLines = week => weeks[week - 1].map(([home, away, hs, as]) => [`${home} ${hs}`, `${as} ${away}`]);
+
+      await page.goto(base + route, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: 'Go to the draft', exact: true }).click();
+      await page.waitForFunction(id => JSON.parse(localStorage.getItem(id)).phase === 'draft', key);
+      const draft = JSON.parse(await raw());
+      assert.deepEqual(draft.postseason, fixture.postseason);
+      assert.deepEqual(draft.league.schedule, schedule);
+      await page.evaluate(() => { window.archiveProbe.hold = true; });
+      let prior;
+      for (let i = 0; i < 12; i++) {
+        prior = await raw();
+        await page.locator('button[data-draft-prospect]').first().click();
+        await page.getByRole('button', { name: 'Confirm draft', exact: true }).click();
+        await page.waitForFunction(({ id, prior }) => localStorage.getItem(id) !== prior || window.archiveProbe.refused.length, { id: key, prior });
+        if (await page.evaluate(() => window.archiveProbe.refused.length)) break;
+      }
+      const refused = await page.evaluate(() => window.archiveProbe.refused);
+      assert.equal(refused.length, 1);
+      assert.equal(await raw(), prior);
+      assert.deepEqual(JSON.parse(refused[0]).league.regularSeasonArchive, archive, 'The retry payload must preserve all 272 regular-season scores.');
+      await page.evaluate(() => { window.archiveProbe.hold = false; window.archiveProbe.accepted = []; });
+      await page.getByRole('button', { name: 'Retry save', exact: true }).click();
+      await page.waitForFunction(({ key, value }) => localStorage.getItem(key) === value, { key, value: refused[0] });
+      assert.deepEqual(await page.evaluate(() => window.archiveProbe.accepted), refused);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await thisWeek().click();
+      await page.getByRole('combobox', { name: 'Played week' }).selectOption('1');
+      assert.deepEqual(await grid(`${season} · Week 1 league scores`), scoreLines(1));
+      assert.equal(await raw(), refused[0]);
+
+      const corrupt = JSON.parse(refused[0]);
+      const row = corrupt.league.regularSeasonArchive[0].weeks[0][0];
+      row[2] = row[3];
+      const damaged = JSON.stringify(corrupt);
+      assert.notEqual(damaged, refused[0]);
+      await page.evaluate(({ key, damaged }) => localStorage.setItem(key, damaged), { key, damaged });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await thisWeek().click();
+      await page.getByRole('button', { name: 'Play Week 1', exact: true }).waitFor();
+      assert.equal(await page.getByRole('combobox', { name: 'Played week' }).count(), 0);
+      assert.equal(await raw(), damaged);
+      console.log(`NFL ${width}px: draft retained playoffs before rollover, exact refusal and retry, all 272 archived scores, earlier Week 1 reopen, and isolated tied-score control`);
+    } finally {
+      await context.close();
+    }
+  }
+} finally {
+  await browser?.close();
+  host.kill();
+}

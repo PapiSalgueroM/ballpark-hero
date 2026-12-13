@@ -120,23 +120,27 @@ function splitTies(rows: GroupRow[], compare: (a: GroupRow, b: GroupRow) => numb
 
 // Repeat head-to-head for smaller tied subsets. The simulation uses lots after its sporting criteria.
 // https://digitalhub.fifa.com/m/18848e4224efbd91/original/FCWC25_Regulations_EN.pdf#page=23
-function rankGroup(clubs: readonly string[], matches: readonly Match[], seed: string) {
+function rankGroup(overall: readonly GroupRow[], matches: readonly Match[], seed?: string) {
   const drawTies: GroupRow[][] = [];
   const rankTied = (rows: GroupRow[]): GroupRow[] => {
     if (rows.length < 2) return rows;
     const mini = groupTotals(rows.map(row => row.club), matches);
     const ties = splitTies(rows, (a, b) => tableOrder(mini.get(a.club)!, mini.get(b.club)!));
     if (ties.length > 1) return ties.flatMap(rankTied);
-    const ordered = splitTies(shuffled(rows, keyedRng(seed)), goalsOrder);
+    const ordered = splitTies(seed === undefined ? rows : shuffled(rows, keyedRng(seed)), goalsOrder);
     drawTies.push(...ordered.filter(tie => tie.length > 1));
     return ordered.flat();
   };
-  const table = splitTies([...groupTotals(clubs, matches).values()], (a, b) => b.points - a.points).flatMap(rankTied);
+  const table = splitTies([...overall], (a, b) => b.points - a.points).flatMap(rankTied);
   const qualificationDraw = drawTies.find(tie => tie.includes(table[1]) && tie.includes(table[2]))?.map(row => row.club);
   return { table, qualificationDraw };
 }
 
-export function clubWorldCupQualificationDrawNote({ table, qualificationDraw }: Pick<ClubWorldCupCampaign, 'table' | 'qualificationDraw'>): string | undefined {
+type GroupScorebook = Pick<ClubWorldCupCampaign, 'club' | 'group' | 'matches' | 'otherGroupMatches' | 'table'>;
+type DrawRecord = Pick<ClubWorldCupCampaign, 'table' | 'qualificationDraw'> & Partial<GroupScorebook>;
+
+export function clubWorldCupQualificationDrawNote(cup: DrawRecord): string | undefined {
+  const { table, qualificationDraw } = cup;
   if (!Array.isArray(qualificationDraw) || qualificationDraw.length < 2 || qualificationDraw.length > table.length) return;
   const start = table.findIndex(row => row.club === qualificationDraw[0]);
   if (start < 0 || start >= 2 || start + qualificationDraw.length <= 2
@@ -144,32 +148,62 @@ export function clubWorldCupQualificationDrawNote({ table, qualificationDraw }: 
       const row = table[start + index];
       return !row || row.club !== club || tableOrder(table[start], row) !== 0;
     })) return;
+  const tiedClubs = new Set(table.filter(row => row.points === table[start].points).map(row => row.club));
+  const deciding = readGroupHeadToHead(cup, tiedClubs);
+  if (deciding) {
+    const actual = rankGroup(table, deciding).qualificationDraw;
+    if (!actual || actual.length !== qualificationDraw.length || !actual.every(club => qualificationDraw.includes(club))) return;
+  }
   const advanced = qualificationDraw.slice(0, 2 - start).join(' and ');
   return `${advanced} advanced from a simulated draw for group qualification. Team conduct points unavailable.`;
 }
 
-export function readClubWorldCupOtherGroupMatches({ club, group, matches, otherGroupMatches, table }:
-  Pick<ClubWorldCupCampaign, 'club' | 'group' | 'matches' | 'otherGroupMatches' | 'table'>): Match[] | undefined {
+function groupFixtures(group: Group) {
+  const clubs = CLUB_WORLD_CUP_2025_GROUPS[group];
+  return CLUB_WORLD_CUP_2025_GROUP_FIXTURES.flatMap(([drawnGroup, homeSlot, awaySlot], index) =>
+    drawnGroup === group ? [{ home: clubs[homeSlot], away: clubs[awaySlot], number: index + 1 }] : []);
+}
+
+function matchesGroupFixtures(rows: readonly Match[], expected: ReturnType<typeof groupFixtures>, group: Group) {
+  return rows.length === expected.length && expected.every(({ home, away, number }, index) => {
+    const match = rows[index];
+    return match && match.stage === 'Group' && match.group === group && match.home === home && match.away === away
+      && isScore(match.homeGoals) && isScore(match.awayGoals) && readClubWorldCup2025Schedule(match.schedule)?.matchNumber === number;
+  });
+}
+
+export function readClubWorldCupOtherGroupMatches({ club, group, matches, otherGroupMatches, table }: GroupScorebook): Match[] | undefined {
   const clubs: readonly string[] | undefined = CLUB_WORLD_CUP_2025_GROUPS[group];
   if (!Array.isArray(otherGroupMatches) || otherGroupMatches.length !== 3 || !Array.isArray(clubs) || !clubs.includes(club)
     || !Array.isArray(matches) || !Array.isArray(table) || table.length !== clubs.length) return;
-  const fixtures = CLUB_WORLD_CUP_2025_GROUP_FIXTURES.flatMap(([drawnGroup, homeSlot, awaySlot], index) =>
-    drawnGroup === group ? [{ home: clubs[homeSlot], away: clubs[awaySlot], number: index + 1 }] : []);
+  const fixtures = groupFixtures(group);
   const featuresClub = ({ home, away }: Pick<Match, 'home' | 'away'>) => home === club || away === club;
-  const matchesFixtures = (rows: readonly Match[], expected: typeof fixtures) => rows.length === expected.length
-    && expected.every(({ home, away, number }, index) => {
-      const match = rows[index];
-      return match && match.stage === 'Group' && match.group === group && match.home === home && match.away === away
-        && isScore(match.homeGoals) && isScore(match.awayGoals) && readClubWorldCup2025Schedule(match.schedule)?.matchNumber === number;
-    });
   const ownGroupMatches = matches.filter(match => match?.stage === 'Group');
-  if (!matchesFixtures(ownGroupMatches, fixtures.filter(featuresClub))
-    || !matchesFixtures(otherGroupMatches, fixtures.filter(fixture => !featuresClub(fixture)))) return;
+  if (!matchesGroupFixtures(ownGroupMatches, fixtures.filter(featuresClub), group)
+    || !matchesGroupFixtures(otherGroupMatches, fixtures.filter(fixture => !featuresClub(fixture)), group)) return;
   const totals = groupTotals(clubs, [...ownGroupMatches, ...otherGroupMatches]);
   return clubs.every(member => {
     const saved = table.find(row => row?.club === member), actual = totals.get(member)!;
     return saved && saved.played === actual.played && saved.points === actual.points && saved.gf === actual.gf && saved.ga === actual.ga;
   }) ? otherGroupMatches : undefined;
+}
+
+function readGroupHeadToHead(cup: DrawRecord, tiedClubs: ReadonlySet<string>): Match[] | undefined {
+  const { club, group, matches, table } = cup;
+  const clubs: readonly string[] | undefined = group && CLUB_WORLD_CUP_2025_GROUPS[group];
+  if (!club || !group || !Array.isArray(clubs) || !clubs.includes(club) || !Array.isArray(matches)) return;
+  const fixtures = groupFixtures(group);
+  const own = matches.filter(match => match?.stage === 'Group');
+  if (!matchesGroupFixtures(own, fixtures.filter(match => match.home === club || match.away === club), group)) return;
+  const ownTotal = groupTotals(clubs, own).get(club)!;
+  const ownTable = table.find(row => row.club === club);
+  if (!ownTable || ownTable.played !== ownTotal.played || ownTable.points !== ownTotal.points
+    || ownTable.gf !== ownTotal.gf || ownTable.ga !== ownTotal.ga) return;
+  const other = readClubWorldCupOtherGroupMatches({ club, group, matches, table, otherGroupMatches: cup.otherGroupMatches });
+  const bySlot = new Map([...own, ...(other ?? [])].map(match => [match.schedule!.matchNumber, match]));
+  const deciding = fixtures.filter(match => tiedClubs.has(match.home) && tiedClubs.has(match.away));
+  if (!deciding.every(match => bySlot.has(match.number))) return;
+  return deciding.map(match => bySlot.get(match.number)!);
 }
 
 function carriesKnockoutWinner(match: Match) {
@@ -294,7 +328,7 @@ export function simulateClubWorldCup2025(seed: string, tierOf: (club: string) =>
   for (const group of Object.keys(CLUB_WORLD_CUP_2025_GROUPS) as Group[]) {
     const clubs = CLUB_WORLD_CUP_2025_GROUPS[group];
     const fixtures = matches.filter(match => match.group === group);
-    const ranked = rankGroup(clubs, fixtures, `club-world-cup|2025|${seed}|${group}|lots`);
+    const ranked = rankGroup([...groupTotals(clubs, fixtures).values()], fixtures, `club-world-cup|2025|${seed}|${group}|lots`);
     tables[group] = ranked.table;
     if (ranked.qualificationDraw) qualificationDraws[group] = ranked.qualificationDraw;
   }
