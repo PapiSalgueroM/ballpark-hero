@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DraftNightCard } from '@/components/front-office-shared/DraftNightCard';
 import { DraftProspectPositionFilter } from '@/components/front-office-shared/DraftProspectPositionFilter';
 import { buildDraftNight } from '@/lib/draftNight';
@@ -25,6 +25,7 @@ import {
   mlbDraftCapital, mlbConsumeDraftPick, mlbAiDraftPicks, mlbActivePlayers, mlbIsInTripleA, mlbFarmChoice, mlbMoveFarmPlayer,
 } from '@/lib/mlbFrontOffice';
 import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
+import { archiveMlbFoRounds, readMlbFoRoundArchive } from '@/lib/mlbFoRoundArchive';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
 import { FoRoundOpponents } from '@/components/front-office-shared/FoRoundOpponents';
 /* Round 631: a DFA costs dead money and the man cannot come back this season. */
@@ -206,6 +207,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
   const [tab, setTab] = useState<Tab | null>(null);
   const [myTeam, setMyTeam] = useState('');
   const [league, setLeague] = useState<MlbLeague | null>(null);
+  const archivedRounds = useMemo(() => league ? readMlbFoRoundArchive(league) : [], [league]);
   const [rotationSaveError, setRotationSaveError] = useState(false);
   const [farmSaveError, setFarmSaveError] = useState(false);
   const [developmentSaveError, setDevelopmentSaveError] = useState(false);
@@ -632,6 +634,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
          your own call, on the roster box, before Round 1.
          Round 1020: with the desk on, the winter runs through the re-sign
          desk: nobody of yours leaves on the engine's coin flip. */
+      const roundArchive = archiveMlbFoRounds(lg, myTeam, roundHistory.current, lastRound.current);
       let notes: string[];
       if (deskNow) {
         const summer = mlbDeskOffseason(lg, deskNow, myTeam, Math.random);
@@ -639,6 +642,8 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
         notes = [...summer.lines, ...summer.notes];
         setGm(summer.desk);
       } else notes = mlbOffseason(lg, Math.random, myTeam);
+      if (roundArchive) lg.roundArchive = roundArchive;
+      lastRound.current = null;
       roundHistory.current = null;
       /* Round 180: ownership re-reads the roster and sets next season's ask. */
       /* Round 192: what you said at the podium tilts the ask, then the
@@ -929,7 +934,8 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
   const octoberBooked = showOctoberChoice ? mlbOctoberPlanMode(league, myTeam) : null;
   const last = lastRound.current;
   const roundResults = <FoRoundResults completed={foCompletedRounds(league, MLB_ROUNDS)} history={roundHistory.current}
-    lastRound={last ? { ...last, reports: roundPlanReports(last) } : null} gameClubs={{ team: myTeam, label }} />;
+    lastRound={last ? { ...last, reports: roundPlanReports(last) } : null} gameClubs={{ team: myTeam, label }}
+    archived={{ season: league.season, entries: archivedRounds }} />;
 
   /* ---------------- Round 180: the reload path after a firing ---------------- */
   if (phase === 'fired') {
@@ -946,7 +952,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
           </button>
         </div>
         <OctoberRecap rows={series} team={myTeam} unavailable={octoberUnavailable} label={label} />
-        {(roundHistory.current || last) && roundResults}
+        {(roundHistory.current || last || archivedRounds.length > 0) && roundResults}
       </div>
     );
   }

@@ -9,6 +9,7 @@ import {
   MONTH_NAMES,
 } from '@/lib/clubManagerCalendar';
 import type { CalendarDay, FastForward as FastForwardTarget } from '@/lib/clubManagerCalendar';
+import { domesticCupShootoutAt } from '@/lib/clubManagerDomesticCalendarResult';
 import { bannerClearance } from './deskCue';
 /* Round 978: the international breaks on the grid. */
 import { intlMarks, intlMarkLine } from '@/lib/clubManagerInternationals';
@@ -68,11 +69,11 @@ function venueLine(day: CalendarDay): string {
 }
 
 /** What a day holds, in one line, for the strip and the cell's title. */
-function dayLine(day: CalendarDay): string {
+function dayLine(day: CalendarDay, shootout: boolean): string {
   if (day.kind === 'window') return 'January window opens';
   if (day.kind === 'match') {
     if (day.potential) return `${day.compLabel ?? ''}, if you get there`;
-    const played = day.res ? ` · ${day.res} ${day.score}` : '';
+    const played = day.res ? ` · ${day.res} ${day.score}${shootout ? ' on penalties' : ''}` : '';
     return `${venueLine(day)} · ${day.compLabel ?? ''}${played}`;
   }
   return day.kind === 'training' ? 'Training day' : 'Rest day';
@@ -92,6 +93,7 @@ export function CalendarScreen({ career, onSimTo, onSetTraining, onFriendly }: C
   const c = career;
   const fixtureCoverage = careerFixtureCoverage(c);
   const days = useMemo(() => seasonDays(c), [c]);
+  const onPenalties = (day: CalendarDay) => day.competition === 'cup' && domesticCupShootoutAt(c, day.weekIdx);
   const intensity: TrainingIntensity = c.training?.intensity ?? 'normal';
   const [view, setView] = useState<{ y: number; m: number }>({ y: days.today.y, m: days.today.m });
   const [selectedKey, setSelectedKey] = useState<number | null>(null);
@@ -271,14 +273,15 @@ export function CalendarScreen({ career, onSimTo, onSetTraining, onFriendly }: C
             if (!cell) return <div key={i} />;
             const isSelected = selectedKey === cell.key;
             const emoji = dayEmoji(cell);
+            const line = dayLine(cell, onPenalties(cell));
             return (
               <button
                 key={i}
                 type="button"
                 onClick={() => setSelectedKey(cell.key)}
-                aria-label={`${shortDate(cell.date)}: ${dayLine(cell)}`}
+                aria-label={`${shortDate(cell.date)}: ${line}`}
                 aria-pressed={isSelected}
-                title={dayLine(cell)}
+                title={line}
                 className={cn(
                   'relative rounded-md min-h-[46px] flex flex-col items-center justify-start pt-0.5 pb-0.5 border overflow-hidden transition-colors',
                   cell.isToday ? 'border-primary bg-primary/10' : 'border-transparent',
@@ -324,7 +327,7 @@ export function CalendarScreen({ career, onSimTo, onSetTraining, onFriendly }: C
           <div ref={stripRef} className="sticky bottom-3 z-10 mt-2 rounded-lg bg-card" data-testid="cm-calendar-day">
             <div className="rounded-lg border border-primary/40 bg-primary/5 p-2">
               <div className="text-xs font-bold text-foreground">{shortDate(selected.date)}{selected.isToday ? ' · today' : ''}</div>
-              <div className="text-xs text-foreground/90">{dayEmoji(selected) ? `${dayEmoji(selected)} ` : ''}{dayLine(selected)}</div>
+              <div className="text-xs text-foreground/90">{dayEmoji(selected) ? `${dayEmoji(selected)} ` : ''}{dayLine(selected, onPenalties(selected))}</div>
               {selected.kind === 'match' && selected.competition === 'league' && selected.res && (
                 <div className="mt-1 text-xs text-muted-foreground" data-testid="cm-calendar-rating-review">
                   {selected.ratingChanges === undefined ? 'Squad OVR review was not recorded.'
@@ -388,7 +391,7 @@ export function CalendarScreen({ career, onSimTo, onSetTraining, onFriendly }: C
                     'ml-auto shrink-0 px-1.5 rounded-full text-[9px] font-bold',
                     day.res === 'W' ? 'bg-emerald-500/20 text-emerald-400' : day.res === 'D' ? 'bg-yellow-500/20 text-yellow-400' : 'bg-red-500/20 text-red-400',
                   )}>
-                    {day.res} {day.score}
+                    {day.res} {day.score}{onPenalties(day) && ' (pens)'}
                   </span>
                 ) : (
                   <span className="ml-auto shrink-0 text-[9px] text-muted-foreground truncate max-w-[88px]">

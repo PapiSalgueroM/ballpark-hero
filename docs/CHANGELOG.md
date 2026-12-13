@@ -4,6 +4,10 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- MLB Front Office keeps the club's settled outcomes when the draft opens the next season. [MLB history](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#mlb-offseason-archive)
+
+- Club Manager's Calendar shows a domestic cup shootout when the saved bracket and match record agree. [Domestic calendar](audits/CLUB-MANAGER-DOMESTIC-CALENDAR-RESULTS-2026-12-12.md)
+
 - NHL Front Office archives the managed club's results through the draft. Round results reopens the booked opponents and overtime outcomes. [NHL history](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#nhl-offseason-archive)
 
 - Club Manager keeps already published Concacaf and Libertadores notices visible when a midseason appointment changes the club's match dates. [Publication handoff](audits/CLUB-MANAGER-CONCACAF-2027-PREVIEW-2026-12-12.md#midseason-appointments)

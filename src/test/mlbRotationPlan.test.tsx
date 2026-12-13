@@ -1,7 +1,10 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import MlbFrontOfficeBoard from '@/components/mlb-front-office/MlbFrontOfficeBoard';
+import { FO_HISTORY_CAP } from '@/lib/foSeasonClose';
+import type { FoRoundResult } from '@/lib/foRoundHistory';
 import { keyedRng } from '@/lib/keyedRng';
+import { archiveMlbFoRounds } from '@/lib/mlbFoRoundArchive';
 import {
   initMlbLeague, mlbBookSeason, mlbLeagueSeeds, mlbRotationChoices, mlbStrength, mlbStrengthUnits, MLB_ROUNDS, setMlbRotationPlan, simMlbRound,
   runMlbPlayoffs, setMlbOctoberRotation, readMlbOctoberReceipt,
@@ -94,6 +97,110 @@ it('reopens the six actual baseball outcomes and preserves a legacy or damaged o
     view.unmount();
   }
 });
+
+it('keeps Boston’s accepted baseball outcomes through the winter and reopens the original Atlanta and Angels results', () => {
+  const league = initMlbLeague(keyedRng('MLB accepted outcome roster'));
+  league.inSeasonRatings = true;
+  league.schedule = mlbBookSeason(league, keyedRng('MLB accepted outcome schedule'));
+  localStorage.setItem(key, JSON.stringify({ league, myTeam: 'BOS', phase: 'hub', titles: 0, seasonsPlayed: 0, draftClass: null, picksLeft: 0, trust: 100 }));
+  render(<MlbFrontOfficeBoard />);
+  openRound();
+  vi.spyOn(Math, 'random').mockImplementation(keyedRng('MLB outcome receipt 5'));
+  for (let round = 1; round < MLB_ROUNDS; round++) fireEvent.click(screen.getByRole('button', { name: `Play Round ${round}` }));
+  fireEvent.click(screen.getByRole('button', { name: 'Final stretch + October' }));
+  const recap = read();
+  expect(recap.phase).toBe('recap');
+  expect(recap.postseason.series.length).toBeGreaterThan(0);
+  expect(recap.roundHistory.rounds).toHaveLength(MLB_ROUNDS);
+  expect(recap.roundHistory.rounds.flatMap((round: FoRoundResult) => round.gameOutcomes ?? [])).toHaveLength(162);
+  expect(recap.roundHistory.rounds[0]).toMatchObject({ round: 1, wins: 2, losses: 4,
+    gameOutcomes: expect.arrayContaining([{ fixtureIndex: 22, home: 'BOS', away: 'ATL', winner: 'ATL' },
+      { fixtureIndex: 73, home: 'LAA', away: 'BOS', winner: 'BOS' }]) });
+  expect(archiveMlbFoRounds(recap.league, 'BOS', null, null)).toBeUndefined();
+  const earlierTally = { team: 'BOS', season: league.season, round: 1, wins: 2, losses: 4 };
+  expect(archiveMlbFoRounds(recap.league, 'BOS', null, earlierTally)).toEqual([
+    { v: 1, season: league.season, team: 'BOS', rounds: [{ round: 1, wins: 2, losses: 4 }] },
+  ]);
+
+  cleanup();
+  render(<MlbFrontOfficeBoard />);
+  fireEvent.click(screen.getByRole('button', { name: 'Go to the draft' }));
+  expect(read().roundHistory).toEqual(recap.roundHistory);
+  expect(read().postseason).toEqual(recap.postseason);
+  const put = Storage.prototype.setItem;
+  const refused: string[] = [];
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, id, value) {
+    if (id === key && JSON.parse(value).league.season === league.season + 1) {
+      refused.push(value);
+      throw new DOMException('MLB historical rounds fixture', 'QuotaExceededError');
+    }
+    put.call(this, id, value);
+  });
+  let before = localStorage.getItem(key);
+  for (let pick = 0; pick < 12 && !refused.length; pick++) {
+    before = localStorage.getItem(key);
+    fireEvent.click(screen.getAllByRole('button', { name: /· age \d+/ })[0]);
+  }
+  expect(refused).toHaveLength(1);
+  expect(localStorage.getItem(key)).toBe(before);
+  expect(read().roundHistory).toEqual(recap.roundHistory);
+  const edition = JSON.parse(refused[0]).league.roundArchive?.[0];
+  expect(edition).toEqual({ v: 1, season: league.season, team: 'BOS', rounds: recap.roundHistory.rounds.map((row: FoRoundResult) => ({
+    round: row.round, wins: row.wins, losses: row.losses,
+    booked: row.gameOutcomes!.map(({ fixtureIndex, home, away }) => [fixtureIndex, home, away]),
+    winners: row.gameOutcomes!.map(({ winner }) => winner),
+  })) });
+  const older = Array.from({ length: FO_HISTORY_CAP }, (_, i) => ({ ...edition, season: league.season - FO_HISTORY_CAP + i }));
+  const bounded = archiveMlbFoRounds({ ...recap.league, roundArchive: older }, 'BOS', recap.roundHistory, recap.lastRound);
+  expect(bounded).toEqual([...older.slice(1), edition]);
+  console.log(`MLB season archive: ${Buffer.byteLength(JSON.stringify(edition))} UTF-8 bytes for 162 own-club outcomes`);
+  write.mockRestore();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
+  expect(localStorage.getItem(key)).toBe(refused[0]);
+  expect(read()).toMatchObject({ phase: 'hub', league: { season: league.season + 1, round: 1, champions: recap.league.champions } });
+  expect(read().roundHistory).toBeUndefined();
+  expect(read().lastRound).toBeUndefined();
+  expect(read().league.schedule).not.toEqual(recap.league.schedule);
+
+  const results = () => within(screen.getByRole('region', { name: 'Round results' }));
+  const earlier = () => fireEvent.change(results().getByRole('combobox', { name: 'Played round' }), { target: { value: '1' } });
+  cleanup();
+  render(<MlbFrontOfficeBoard />);
+  openRound();
+  earlier();
+  expect(results().getByRole('heading', { name: /2026.*Round 1 results/ })).toBeVisible();
+  expect(results().getByText(/Atlanta Braves/).closest('li')).toHaveTextContent('Loss');
+  expect(results().getByText(/Los Angeles Angels/).closest('li')).toHaveTextContent('Win');
+  expect(localStorage.getItem(key)).toBe(refused[0]);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Play Round 1' }));
+  const current = localStorage.getItem(key)!;
+  expect(results().getByRole('heading', { name: 'Round 1 results' })).toBeVisible();
+  expect(read().league.roundArchive[0]).toEqual(edition);
+  fireEvent.change(results().getByRole('combobox', { name: 'Season' }), { target: { value: String(league.season) } });
+  earlier();
+  expect(results().getByText(/Los Angeles Angels/).closest('li')).toHaveTextContent('Win');
+  expect(localStorage.getItem(key)).toBe(current);
+
+  for (const change of ['legacy', 'winner', 'overtime']) {
+    const altered = JSON.parse(current);
+    const round = altered.league.roundArchive[0].rounds[0];
+    if (change === 'legacy') { delete round.booked; delete round.winners; }
+    else if (change === 'winner') round.winners[0] = 'ATL';
+    else round.winners[0] = ['BOS', true];
+    const bytes = JSON.stringify(altered);
+    expect(bytes).not.toBe(current);
+    cleanup();
+    localStorage.setItem(key, bytes);
+    render(<MlbFrontOfficeBoard />);
+    openRound();
+    fireEvent.change(results().getByRole('combobox', { name: 'Season' }), { target: { value: String(league.season) } });
+    earlier();
+    expect(results().getByText('Won 2 · Lost 4')).toBeVisible();
+    expect(results().queryByRole('list', { name: 'Game outcomes' })).toBeNull();
+    expect(localStorage.getItem(key)).toBe(bytes);
+  }
+}, 30_000);
 
 describe('MLB rotation workload', () => {
   it.each([
