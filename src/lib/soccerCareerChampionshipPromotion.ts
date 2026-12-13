@@ -3,6 +3,7 @@ import { keyedRng } from './keyedRng';
 import { goalLambda, LAW, poissonDraw } from './leagueScoreLaw';
 import { clubKeyOf } from '../data/clubRivalries';
 import type { PlayedLeagueAppearance, PlayedLeagueGoalEvent } from './soccerCareerPlayedLeague';
+import { countContestStarts, sumContestMinutes } from './simulationStatistics';
 
 export const CHAMPIONSHIP_PROMOTION_2026 = 'championship-promotion-2026-27-v1' as const;
 
@@ -166,6 +167,7 @@ export interface PlayedChampionshipView {
   fixtures: PlayedChampionshipFixture[];
   nextOwn: (Fixture & { id: string; minutes: number; appearance: PlayedLeagueAppearance | null }) | null;
   playerTotals: { apps: number; goals: number; assists: number; cleanSheets: number };
+  playerParticipation: { starts: number | null; minutes: number } | null;
   receipt: ChampionshipPromotionReceipt | null;
   winner: string | null;
 }
@@ -256,5 +258,10 @@ export function playedChampionshipPromotion(input: PlayedChampionshipInput, deci
   });
   if (used !== decisions.length || (!playoffs && !nextOwn)) return null;
   const receipt = playoffs ? { rules: CHAMPIONSHIP_PROMOTION_2026, season: year, automatic: order.slice(0, 2), seeds, fixtures: records } : null;
-  return { fixtures, nextOwn, playerTotals, receipt, winner: promotionWinner(playoffs ?? undefined) ?? null };
+  const settled = fixtures.filter(match => match.player !== undefined);
+  const appearances = settled.flatMap(({ id, player, appearance }) => player?.minutes
+    ? [{ fixtureId: id, minutes: player.minutes, started: appearance ? appearance.onAt === 1 : undefined }]
+    : []);
+  const playerParticipation = settled.length ? { starts: countContestStarts(appearances), minutes: sumContestMinutes(appearances) } : null;
+  return { fixtures, nextOwn, playerTotals, playerParticipation, receipt, winner: promotionWinner(playoffs ?? undefined) ?? null };
 }

@@ -1,3 +1,7 @@
+### December 12, 2026. Saved play-off minutes and NBA roster authority
+
+Soccer Career shows Championship play-off starts and minutes separately from the league total. Both browser widths reopened two starts and 205 minutes in their sampled career and kept 30 league starts and 3,075 league minutes. The linked NBA save store now requires an accepted roster receipt before changing same-season membership or the market. The actual trade and minimum signing flows passed on the built app. [Play-off stats](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md#championship-play-off-participation) · [NBA roster checks](audits/NBA-SHARED-ROSTER-AUTHORITY-2026-12-12.md)
+
 ### December 12, 2026. Sixth verification batch and historical screens
 
 Passing evidence covers 86 of the first 94 discovered checks. Five career wrappers recovered their historical and current assertions, two still need live sections, and the full Career Hall run is active. The NBA and NFL screen verification now runs its original 22 pairs on the certified source and its independently measured current pairs in the normal source suite. Both fixtures and their controls passed. [Batch evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#sixth-offline-batch) · [Screen evidence](audits/US-CAREER-CHAMPION-INTEGRITY-2026-12-12.md)

@@ -568,6 +568,23 @@ it('keeps late trades from older calendars and refuses a forged late trade in a 
   expect(damagedStorage.put).not.toHaveBeenCalled();
 });
 
+it.each(['current', 'earlier'] as const)('holds opening roster membership on a %s calendar without a trade record', async edition => {
+  const modern = createNbaSharedSeason(options);
+  const { tradeDeadline: _deadline, ...earlierCalendar } = modern.calendar!;
+  const opening = edition === 'current' ? modern : { ...modern, calendar: earlierCalendar };
+  const storage = storedWorld(opening);
+  const bytes = storage.bytes();
+  const changed = structuredClone(opening);
+  const first = changed.league.teams.NYK.players;
+  const second = changed.league.teams.CLE.players;
+  expect(first[0].id).not.toBe(second[0].id);
+  [first[0], second[0]] = [second[0], first[0]];
+  expect(first[0].id).toBe(opening.league.teams.CLE.players[0].id);
+  await expect(commitNbaSharedSeason(opening, () => changed)).rejects.toThrow(/Trade history/);
+  expect(storage.put).not.toHaveBeenCalled();
+  expect(storage.bytes()).toBe(bytes);
+});
+
 it('keeps a rejected offer and storage refusal distinct in the linked trade room', async () => {
   const opening = advanceNbaSharedSeason(createNbaSharedSeason(options));
   const storage = storedWorld(opening);
@@ -976,6 +993,11 @@ it('commits one modeled minimum while over the cap, refusing a failed, stale or 
   const receipt = signNbaSharedMinimum(opening, first.id).openingSigning;
   await expect(commitNbaSharedSeason(opening, current => ({ ...current!, openingSigning: receipt })))
     .rejects.toThrow('The signing must match the opening roster and market.');
+  const { openingSigning: _receipt, ...unrecorded } = signNbaSharedMinimum(opening, first.id);
+  expect(unrecorded.league.freeAgents).toHaveLength(opening.league.freeAgents.length - 1);
+  await expect(commitNbaSharedSeason(opening, () => unrecorded)).rejects.toThrow(/Trade history/);
+  const depleted = { ...opening, league: { ...opening.league, freeAgents: unrecorded.league.freeAgents } };
+  await expect(commitNbaSharedSeason(opening, () => depleted)).rejects.toThrow(/Trade history/);
   expect(storage.put).not.toHaveBeenCalled();
   expect(storage.bytes()).toBe(original);
 

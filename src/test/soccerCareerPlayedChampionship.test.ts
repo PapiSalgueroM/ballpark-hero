@@ -1,9 +1,12 @@
+import { createElement } from 'react';
+import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { PlayedLeagueSeason } from '@/components/soccer-career/PlayedLeagueSeason';
 import {
   advanceCareerPlayedLeague, advanceProSeason, applyEventChoice, applyRehabChoice, calcAppearances, dismissAppealResult,
   dismissBallonDor, dismissDebut, dismissMoralDilemma, dismissNewspaper, dismissRivalryEvent, dismissSocialMediaPhase,
   dismissSummary, dismissWorldCup, FALLBACK_CLUBS, initCareer, playedLeagueOffer, readCareerPlayedLeagueView,
-  readPendingPlayedLeague, stayAtClub, type CareerState, type PlayedCareerAction,
+  readPendingPlayedLeague, stayAtClub, type CareerPlayedLeagueView, type CareerState, type PlayedCareerAction,
 } from '@/lib/soccerCareerEngine';
 import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 import { CHAMPIONSHIP_PROMOTION_2026 } from '@/lib/soccerCareerChampionshipPromotion';
@@ -33,6 +36,17 @@ function seniorStart(club: string, year: number, player = 'Championship Proof') 
     currentClubTier: team.tier, currentClubColor: team.color, currentLeague: team.league,
     playedChampionship: version, championshipPromotionRules: CHAMPIONSHIP_PROMOTION_2026,
   };
+}
+
+function expectPlayoffParticipation(view: CareerPlayedLeagueView, readOnly: boolean) {
+  const screen = render(createElement(PlayedLeagueSeason, { view, disabled: true, readOnly }));
+  try {
+    fireEvent.click(screen.getByRole('button', { name: readOnly ? 'Fixtures' : 'Matchday' }));
+    expect(screen.getByText('Play-off starts', { exact: true }).nextElementSibling).toHaveTextContent(/^4$/);
+    expect(screen.getByText('Play-off minutes played', { exact: true }).nextElementSibling).toHaveTextContent(/^390$/);
+  } finally {
+    screen.unmount();
+  }
 }
 
 describe('opening a played Championship Soccer Career', () => {
@@ -103,18 +117,29 @@ it('reopens the play-off winner and starts the promoted club’s 38-match Premie
   const end = readPendingPlayedLeague(active)!;
   expect(end).toMatchObject({ roundsPlayed: 46, ownPlace: 6, championshipPlayoff: { nextOwn: null, winner: 'Wolves' } });
   expect(end.championshipPlayoff!.playerTotals.apps).toBeGreaterThan(0);
+  expect(end.championshipPlayoff!.fixtures.flatMap(match => match.player ? [match.player.minutes] : [])).toEqual([90, 90, 90, 120]);
+  expect(end.championshipPlayoff!.playerParticipation).toEqual({ starts: 4, minutes: 390 });
+  expectPlayoffParticipation(end, false);
   const leagueMinutes = active.pendingPlayedLeague!.ledger.rounds.reduce((total, { appearance }) =>
     total + (appearance ? appearance.offAt - appearance.onAt : 0), 0);
   expect(end.minutesPlayed).toBe(leagueMinutes);
   expect(leagueMinutes).toBeGreaterThan(0);
   const continued = seeded(972, () => {
     const finished = advanceCareerPlayedLeague(active, clubs, { kind: 'finish' });
-    const reloaded = parseSoccerCareerSave(serializeSoccerCareerSave(finished, 1));
+    const savedBytes = serializeSoccerCareerSave(finished, 1);
+    const reloaded = parseSoccerCareerSave(savedBytes);
     expect(isSoccerCareerSave(reloaded)).toBe(true);
     let state = reloaded as CareerState;
-    expect(readCareerPlayedLeagueView(state.seasons.at(-1)!)).toMatchObject({
-      minutesPlayed: leagueMinutes, championshipPlayoff: { winner: 'Wolves' },
+    const row = state.seasons.at(-1)!;
+    const archivedView = readCareerPlayedLeagueView(row)!;
+    expect(archivedView).toMatchObject({
+      minutesPlayed: leagueMinutes, stats: { starts: end.stats.starts },
+      championshipPlayoff: { winner: 'Wolves', playerParticipation: { starts: 4, minutes: 390 } },
     });
+    expectPlayoffParticipation(archivedView, true);
+    expect(serializeSoccerCareerSave(state, 1)).toBe(savedBytes);
+    const incomplete = { ...row, playedChampionshipPlayoff: row.playedChampionshipPlayoff!.slice(0, -1) };
+    expect(readCareerPlayedLeagueView(incomplete)).toBeNull();
     expect(state.leagueWorld?.movements).toContainEqual({ club: 'Wolves', from: 'Championship', to: 'Premier League', kind: 'promoted' });
     const proceed: Partial<Record<CareerState['phase'], (current: CareerState) => CareerState>> = {
       newspaper: dismissNewspaper, season_summary: current => dismissSummary(current, clubs),

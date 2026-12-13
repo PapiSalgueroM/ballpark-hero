@@ -8,6 +8,7 @@
  * CHAMPIONSHIP_CONTROL=missing-playoff-event does the same for the first settled play-off.
  * CHAMPIONSHIP_CONTROL=zero-minutes replaces the first positive rendered total with zero and must fail its check.
  * CHAMPIONSHIP_CONTROL=zero-starts replaces the archived start count with zero and must fail its check.
+ * CHAMPIONSHIP_CONTROL=zero-playoff-minutes replaces only the archived play-off minutes.
  * No requests leave the local test server.
  */
 import assert from 'node:assert/strict';
@@ -15,6 +16,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import lz from 'lz-string';
 import pw from './lib/playwrightLoader.mjs';
 import { answerConsent } from './lib/answerConsent.mjs';
@@ -24,7 +26,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const port = Number(process.env.PORT || 4589);
 const base = new URL(process.env.BASE || `http://127.0.0.1:${port}`);
 const control = process.env.CHAMPIONSHIP_CONTROL || '';
-assert(['', 'legacy', 'missing-event', 'missing-playoff-event', 'zero-minutes', 'zero-starts'].includes(control), 'Unknown CHAMPIONSHIP_CONTROL');
+assert(['', 'legacy', 'missing-event', 'missing-playoff-event', 'zero-minutes', 'zero-starts', 'zero-playoff-minutes'].includes(control), 'Unknown CHAMPIONSHIP_CONTROL');
 const noticeControl = process.env.SOCCER_RECOVERY_NOTICE_CONTROL;
 assert(noticeControl === undefined || (noticeControl === 'fixed' && control === 'legacy'), 'The fixed notice control requires the legacy arm.');
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname), 'use a loopback build or Vite server');
@@ -63,10 +65,12 @@ let droppedEventRound;
 let noticeIntercepted = false;
 let zeroedMinutes;
 let zeroedStarts;
+let zeroedPlayoffMinutes;
 const missingEvent = round => `missing persisted match event for matchday ${round}`;
 const unreachableNextSeason = 'Next Season must remain reachable while the older save is offered';
 const incorrectMinutes = 'League minutes must equal the sum of settled appearances';
 const incorrectStarts = 'League starts must equal the saved starting appearances';
+const incorrectPlayoffMinutes = 'Play-off minutes must equal the saved playing windows';
 function check(label, checkResult) {
   assert.ok(checkResult, label);
   checks++;
@@ -120,6 +124,52 @@ async function checkStarts(panel, expected, page) {
     zeroedStarts = expected;
   }
   assert.equal(await value.innerText(), String(expected), incorrectStarts);
+}
+
+async function playedSeasonReaders() {
+  const { outputFiles } = await build({
+    stdin: { contents: "export { readPendingPlayedLeague, readCareerPlayedLeagueView } from './src/lib/soccerCareerEngine';",
+      resolveDir: root }, tsconfig: path.join(root, 'tsconfig.app.json'),
+    platform: 'node', bundle: true, write: false, format: 'esm',
+  });
+  return import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
+}
+
+function ownPlayoffParticipation(view, decisions) {
+  const fixtures = view?.championshipPlayoff?.fixtures;
+  assert(Array.isArray(fixtures), 'The played stage must reopen from the career receipt');
+  const owned = fixtures.filter(match => match.player);
+  assert.equal(owned.length, decisions, 'Every accepted play-off choice must settle one club fixture');
+  if (!owned.length) return null;
+  return {
+    starts: owned.filter(match => match.appearance?.onAt === 1).length,
+    minutes: owned.reduce((total, { appearance, player }) => {
+      const played = appearance ? appearance.offAt - appearance.onAt : 0;
+      assert.equal(played, player.minutes, 'The individual play-off line must match its playing window');
+      return total + played;
+    }, 0),
+  };
+}
+
+async function checkPlayoffParticipation(panel, expected, page, archived = false) {
+  const totals = panel.locator('[data-played-championship-participation]');
+  if (!expected) {
+    assert.equal(await totals.count(), 0, 'A held preview must not show settled participation');
+    return;
+  }
+  const starts = totals.getByText('Play-off starts', { exact: true }).locator('..').locator('dd');
+  const minutes = totals.getByText('Play-off minutes played', { exact: true }).locator('..').locator('dd');
+  await minutes.filter({ hasText: new RegExp(`^${expected.minutes}$`) }).waitFor();
+  if (archived && control === 'zero-playoff-minutes') {
+    assert(expected.minutes > 0 && await minutes.innerText() === String(expected.minutes), 'The control needs the original positive play-off minutes');
+    const original = await bytes(page);
+    await minutes.evaluate(cell => { cell.textContent = '0'; });
+    assert.equal(await minutes.innerText(), '0', 'The control must change the visible play-off minutes');
+    assert.equal(await bytes(page), original, 'The control must preserve the settled save');
+    zeroedPlayoffMinutes = expected.minutes;
+  }
+  assert.equal(await starts.innerText(), String(expected.starts), 'Play-off starts must equal the saved starting appearances');
+  assert.equal(await minutes.innerText(), String(expected.minutes), incorrectPlayoffMinutes);
 }
 
 async function displayedRound(panel, round, played) {
@@ -315,6 +365,8 @@ async function run(page) {
   const positive = playoff.locator('[data-played-championship-choice="positive"]');
   await playoff.waitFor();
   await balanced.waitFor();
+  const readers = await playedSeasonReaders();
+  await checkPlayoffParticipation(playoff, ownPlayoffParticipation(readers.readPendingPlayedLeague(state), 0), page);
   const opponent = playoff.locator('[data-played-book-panel="playoff-opponent"]');
   await opponent.locator(':scope > summary').click();
   await opponent.locator('[data-played-book-preview]').waitFor();
@@ -370,6 +422,7 @@ async function run(page) {
       droppedEventRound = round;
     }
     checkMatchEvents(state, expected, worldId);
+    await checkPlayoffParticipation(playoff, ownPlayoffParticipation(readers.readPendingPlayedLeague(state), choices), page);
     if (choices === 1 && await balanced.isVisible()) {
       const afterChoice = await bytes(page);
       const progressed = await playoff.innerText();
@@ -393,6 +446,7 @@ async function run(page) {
     && await liveReport.getByRole('region', { name: 'Goals', exact: true }).isVisible());
   const savedPlayoff = state.pendingPlayedLeague?.championshipPlayoff;
   const finalLedger = state.pendingPlayedLeague?.ledger;
+  const liveParticipation = ownPlayoffParticipation(readers.readPendingPlayedLeague(state), choices);
   check('46 played rounds contain all 552 saved fixture results', finalLedger?.rounds.length === rounds
     && finalLedger.rounds.reduce((total, matchday) => total + matchday.scores.length, 0) === 552);
   state = await commit(page, active.locator(finish));
@@ -426,6 +480,11 @@ async function run(page) {
   assert.deepEqual(await displayedRound(archive, 46, true), shownLast, 'closing results changed in the archive');
   assert.deepEqual(await archive.locator(`${playoffs} [data-played-championship-fixture]`).allTextContents(),
     liveResults, 'play-off scores and player contributions changed in the matchday archive');
+  const archiveParticipation = ownPlayoffParticipation(readers.readCareerPlayedLeagueView(row), choices);
+  assert.deepEqual(archiveParticipation, liveParticipation);
+  await checkPlayoffParticipation(archive.locator(playoffs), archiveParticipation, page, true);
+  check(`replay keeps ${archiveParticipation.starts} play-off starts and ${archiveParticipation.minutes} play-off minutes from the accepted fixtures`,
+    await bytes(page) === archivedBytes);
   const archivedBook = archive.locator('[data-played-book-panel="playoff-report"]').first();
   await archivedBook.locator(':scope > summary').click();
   const archivedReport = archivedBook.locator('[data-played-book-report]');
@@ -483,6 +542,7 @@ try {
   assert.ok(!control.startsWith('missing-'), 'CONTROL DID NOT FIRE: the missing event passed the browser assertions');
   assert.notEqual(control, 'zero-minutes', 'CONTROL DID NOT FIRE: zero minutes passed the browser assertions');
   assert.notEqual(control, 'zero-starts', 'CONTROL DID NOT FIRE: zero starts passed the browser assertions');
+  assert.notEqual(control, 'zero-playoff-minutes', 'CONTROL DID NOT FIRE: zero play-off minutes passed the browser assertions');
   assert.notEqual(noticeControl, 'fixed', 'CONTROL DID NOT FIRE: the fixed notice passed the pointer assertion');
   console.log(`PASS playSoccerCareerChampionship ${viewport.width}x${viewport.height}: ${checks} checks${control ? ` (${control})` : ''}`);
 } catch (error) {
@@ -498,12 +558,16 @@ try {
   const startsControlFired = control === 'zero-starts' && zeroedStarts > 0 && error.code === 'ERR_ASSERTION'
     && error.message.startsWith(incorrectStarts) && error.actual === '0' && error.expected === String(zeroedStarts);
   if (startsControlFired) console.error(`CONTROL FIRED: zero replaced ${zeroedStarts} visible archived starts while preserving the save`);
+  const playoffMinutesControlFired = control === 'zero-playoff-minutes' && zeroedPlayoffMinutes > 0 && error.code === 'ERR_ASSERTION'
+    && error.message.startsWith(incorrectPlayoffMinutes) && error.actual === '0' && error.expected === String(zeroedPlayoffMinutes);
+  if (playoffMinutesControlFired) console.error(`CONTROL FIRED: zero replaced ${zeroedPlayoffMinutes} visible play-off minutes while preserving the save`);
   console.error(error);
   const badEventControl = control.startsWith('missing-') && (!droppedEventId || error.message !== missingEvent(droppedEventRound));
   const badNoticeControl = noticeControl === 'fixed' && (!noticeIntercepted || error.message !== unreachableNextSeason);
   const badMinutesControl = control === 'zero-minutes' && !minutesControlFired;
   const badStartsControl = control === 'zero-starts' && !startsControlFired;
-  process.exitCode = badEventControl || badNoticeControl || badMinutesControl || badStartsControl ? 2 : 1;
+  const badPlayoffMinutesControl = control === 'zero-playoff-minutes' && !playoffMinutesControlFired;
+  process.exitCode = badEventControl || badNoticeControl || badMinutesControl || badStartsControl || badPlayoffMinutesControl ? 2 : 1;
 } finally {
   await browser?.close();
   server?.kill();

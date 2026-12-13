@@ -348,6 +348,11 @@ function ChampionshipPlayoff({ playoff, book, club, heading, disabled, onPlay }:
         </div>
       </div>}
       {playoff.winner && <p aria-live="polite" className="font-semibold">{playoff.winner} win promotion.</p>}
+      {playoff.playerParticipation && <dl data-played-championship-participation
+        className="grid grid-cols-2 gap-2 rounded-lg border border-border p-2 text-xs">
+        <div><dt>Play-off {SIMULATION_STARTS.label.toLowerCase()}</dt><dd className="font-bold">{playoff.playerParticipation.starts ?? 'Not recorded'}</dd></div>
+        <div><dt>Play-off {SIMULATION_MINUTES_PLAYED.label.toLowerCase()}</dt><dd className="font-bold">{playoff.playerParticipation.minutes}</dd></div>
+      </dl>}
       {playoff.fixtures.length > 0 && <ol aria-label="Promotion play-off results" className="divide-y divide-border rounded-lg border border-border">
         {playoff.fixtures.map(match => {
           const goals = match.regulation.map((score, side) => score + (match.extraTime?.[side] ?? 0));

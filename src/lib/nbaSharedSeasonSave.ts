@@ -404,9 +404,10 @@ function keepsTrainingEvents(current: NbaSharedSeason, next: NbaSharedSeason): b
 function keepsTrades(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
   if (current.league.season !== next.league.season) return next.trades === undefined;
   if (current.trades === next.trades || JSON.stringify(current.trades) === JSON.stringify(next.trades)) {
-    const lastTradeRound = nbaSharedLastTradeRound(current.calendar, NBA_SHARED_ROUNDS);
-    if (lastTradeRound === undefined || current.league.round <= lastTradeRound) return true;
-    return Object.entries(current.league.teams).every(([club, { players }]) => {
+    // The opening signing has already been checked against its full transaction.
+    if (!current.openingSigning && next.openingSigning) return true;
+    const sameMarket = JSON.stringify(current.league.freeAgents) === JSON.stringify(next.league.freeAgents);
+    return sameMarket && Object.entries(current.league.teams).every(([club, { players }]) => {
       const nextPlayers = next.league.teams[club]?.players;
       return players.length === nextPlayers?.length && players.every(player => nextPlayers.some(row => row.id === player.id));
     });
@@ -516,7 +517,7 @@ export function commitNbaSharedSeason(
       throw new Error('The training record must match the accepted athlete session.');
     }
     if (current ? !keepsTrades(current, next) : next.trades !== undefined) {
-      throw new Error('Trade history must match the accepted roster swap.');
+      throw new Error('Trade history and the market must match accepted roster moves.');
     }
     if (current ? !keepsRotationEvents(current, next) : next.rotationEvents !== undefined) {
       throw new Error('Rotation history must match the accepted lineup change.');

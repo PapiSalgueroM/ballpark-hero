@@ -12,6 +12,7 @@ describe('played Championship promotion matches', () => {
   it('waits for the eighth-place club at the eliminator, then reconciles every receipt with the bracket', () => {
     const first = playedChampionshipPromotion(input, [])!;
     expect(first.nextOwn).toMatchObject({ stage: 'eliminator', home: 'Club 5', away: 'Club 8', minutes: 90 });
+    expect(first.playerParticipation).toBeNull();
     const decisions: PlayedChampionshipDecision[] = [];
     const rng = vi.spyOn(Math, 'random').mockImplementation(() => { throw new Error('unkeyed draw'); });
     let played = first;
@@ -35,6 +36,7 @@ describe('played Championship promotion matches', () => {
     expect(outsider.fixtures).toHaveLength(7);
     expect(outsider.nextOwn).toBeNull();
     expect(outsider.playerTotals.apps).toBe(0);
+    expect(outsider.playerParticipation).toBeNull();
     expect(outsider.receipt?.automatic).toEqual(['Club 1', 'Club 2']);
     expect(outsider.receipt?.seeds).toEqual(order.slice(2, 8));
   });
@@ -64,5 +66,14 @@ describe('played Championship promotion matches', () => {
     expect(next.minutes).toBe(0);
     expect(press).toBeNull();
     expect(shape?.playerTotals).toEqual({ apps: 0, goals: 0, assists: 0, cleanSheets: 0 });
+    expect(shape?.playerParticipation).toEqual({ starts: 0, minutes: 0 });
+  });
+
+  it('counts a settled substitute appearance without adding a start', () => {
+    const setup = { ...input, recentAppearances: [{ onAt: 71, offAt: 90 }] };
+    const next = playedChampionshipPromotion(setup, [])!.nextOwn!;
+    const settled = playedChampionshipPromotion(setup, [{ id: next.id, choice: 'balanced' }]);
+    expect(settled?.playerTotals.apps).toBe(1);
+    expect(settled?.playerParticipation).toEqual({ starts: 0, minutes: 19 });
   });
 });
