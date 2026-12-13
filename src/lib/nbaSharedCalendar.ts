@@ -1,13 +1,25 @@
 import { daysBetween, isoDate, parseIsoDate } from './calDate';
-import { GM_LEAGUE_YEARS, NBA_2026_TRADE_DEADLINE, periodRanges } from './gmCalendar';
+import { GM_LEAGUE_YEARS, NBA_2026_POSTSEASON_WINDOW, NBA_2026_TRADE_DEADLINE, periodRanges } from './gmCalendar';
 import type { NbaSharedSeason, NbaSharedSeasonRecord } from './nbaSharedSeason';
 
-export interface NbaSharedCalendarV1 {
-  version: 1;
+const FIRST_POSTSEASON_WINDOW_SEASON = 2027;
+
+interface NbaSharedRegularDates {
   regularStart: string;
   regularEnd: string;
   tradeDeadline?: string;
 }
+
+export interface NbaSharedCalendarV1 extends NbaSharedRegularDates {
+  version: 1;
+}
+
+interface NbaSharedCalendarV2 extends NbaSharedRegularDates {
+  version: 2;
+  postseason: { start: string; end: string };
+}
+
+export type NbaSharedCalendar = NbaSharedCalendarV1 | NbaSharedCalendarV2;
 
 export interface NbaSharedRoundWindow {
   round: number;
@@ -25,21 +37,36 @@ export interface NbaSharedDateAdvanceV1 {
   throughDate: string;
 }
 
-export function createNbaSharedCalendar(season: number): NbaSharedCalendarV1 {
-  const { regularStart, regularEnd } = GM_LEAGUE_YEARS.nba;
+function postseasonWindow(season: number): NbaSharedCalendarV2['postseason'] {
   return {
-    version: 1,
+    start: `${season + 1}${NBA_2026_POSTSEASON_WINDOW.start.slice(4)}`,
+    end: `${season + 1}${NBA_2026_POSTSEASON_WINDOW.end.slice(4)}`,
+  };
+}
+
+export function createNbaSharedCalendar(season: number): NbaSharedCalendar {
+  const { regularStart, regularEnd } = GM_LEAGUE_YEARS.nba;
+  const regular = {
     regularStart: `${season}${regularStart.slice(4)}`,
     regularEnd: `${season + 1}${regularEnd.slice(4)}`,
     tradeDeadline: `${season + 1}${NBA_2026_TRADE_DEADLINE.slice(4)}`,
   };
+  return season >= FIRST_POSTSEASON_WINDOW_SEASON
+    ? { version: 2, ...regular, postseason: postseasonWindow(season) }
+    : { version: 1, ...regular };
 }
 
-export function validNbaSharedCalendar(calendar: unknown, season: number, rounds: number): calendar is NbaSharedCalendarV1 | undefined {
+export function validNbaSharedCalendar(calendar: unknown, season: number, rounds: number): calendar is NbaSharedCalendar | undefined {
   if (calendar === undefined) return true;
   if (typeof calendar !== 'object' || calendar === null) return false;
-  const { version, regularStart, regularEnd, tradeDeadline } = calendar as Partial<NbaSharedCalendarV1>;
-  if (version !== 1 || typeof regularStart !== 'string' || typeof regularEnd !== 'string') return false;
+  const { version, regularStart, regularEnd, tradeDeadline } = calendar as Partial<NbaSharedCalendar>;
+  if ((version !== 1 && version !== 2) || typeof regularStart !== 'string' || typeof regularEnd !== 'string') return false;
+  if (version === 2) {
+    const { postseason } = calendar as Partial<NbaSharedCalendarV2>;
+    const expected = postseasonWindow(season);
+    if (season < FIRST_POSTSEASON_WINDOW_SEASON || !postseason || typeof postseason !== 'object' || Array.isArray(postseason)
+      || postseason.start !== expected.start || postseason.end !== expected.end || postseason.start <= regularEnd) return false;
+  }
   try {
     const start = parseIsoDate(regularStart);
     const end = parseIsoDate(regularEnd);
@@ -53,7 +80,7 @@ export function validNbaSharedCalendar(calendar: unknown, season: number, rounds
   }
 }
 
-function roundWindows(calendar: NbaSharedCalendarV1, rounds: number): NbaSharedRoundWindow[] {
+function roundWindows(calendar: NbaSharedCalendar, rounds: number): NbaSharedRoundWindow[] {
   const { regularStart, regularEnd } = calendar;
   return periodRanges(parseIsoDate(regularStart), parseIsoDate(regularEnd), rounds, 0)
     .map(({ index, start, end }) => ({ round: index, start: isoDate(start), end: isoDate(end) }));
@@ -66,7 +93,7 @@ export function nbaSharedRoundWindows(world: Pick<NbaSharedSeasonRecord, 'calend
 }
 
 /** Trade decisions happen before a slate is played. The deadline's slate is the last chance. */
-export function nbaSharedLastTradeRound(calendar: NbaSharedCalendarV1 | undefined, rounds: number): number | undefined {
+export function nbaSharedLastTradeRound(calendar: NbaSharedCalendar | undefined, rounds: number): number | undefined {
   const date = calendar?.tradeDeadline;
   if (!date) return undefined;
   return roundWindows(calendar, rounds).find(({ start, end }) => start <= date && date <= end)?.round;

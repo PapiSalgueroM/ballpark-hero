@@ -1,4 +1,4 @@
-/** Prove linked NBA opening previews and all three accepted rollovers using native storage. */
+/** Prove linked NBA season timing and all three accepted rollovers using native storage. */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -11,11 +11,27 @@ const origin = `http://127.0.0.1:${port}`;
 const career = origin + '/nba-my-career?season=shared';
 const office = origin + '/nba-front-office?season=shared';
 const control = process.env.NBA_ROLLOVER_CONTROL;
-assert(!control || control === 'drop-receipt', 'Unknown rollover proof control.');
+assert(!control || control === 'drop-receipt' || control === 'drop-window', 'Unknown rollover proof control.');
 const target = 'slot-2';
 const receiptCheck = 'The accepted rollover must keep its SeasonAdvanced receipt';
+const windowCheck = 'The new edition must keep its pinned postseason window';
+const unreadable = 'The shared season could not be opened.';
 const bytes = JSON.stringify;
 const button = (page, name) => page.getByRole('button', { name, exact: true });
+const windowFor = season => ({ start: `${season + 1}-04-13`, end: `${season + 1}-06-25` });
+const postseasonWindow = page => page.locator('[data-shared-postseason-window]');
+async function assertWindow(page, season) {
+  const window = postseasonWindow(page);
+  if (season === 2026) {
+    assert.equal(await window.count(), 0);
+    return;
+  }
+  const { start, end } = windowFor(season);
+  await window.getByText(start, { exact: true }).waitFor();
+  assert.equal(await window.count(), 1);
+  assert.equal(await window.innerText(), `Simulated postseason window ${start} to ${end}`);
+  assert.deepEqual(await window.locator('time').evaluateAll(times => times.map(time => time.dateTime)), [start, end]);
+}
 const read = (page, key) => page.evaluate(key => new Promise((resolve, reject) => {
   const open = indexedDB.open('dukb-nba-shared-season', 1);
   open.onerror = () => reject(open.error);
@@ -66,7 +82,7 @@ try {
       if (values instanceof Uint32Array && values.length === 1) { values[0] = 48219; return values; }
       return random(values);
     };
-    const proof = { refuse: true, refused: 0, dropped: 0, writes: [] };
+    const proof = { refuse: true, refused: 0, refusePostseason: true, refusedPostseason: 0, dropped: 0, writes: [] };
     window.seasonRollProof = proof;
     const put = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (record, key) {
@@ -77,9 +93,18 @@ try {
         proof.refused++;
         throw new DOMException('Proof quota refusal', 'QuotaExceededError');
       }
+      if (key === target && record.league.season === 2027 && record.phase === 'complete' && proof.refusePostseason) {
+        proof.refusedPostseason++;
+        throw new DOMException('Proof postseason quota refusal', 'QuotaExceededError');
+      }
       if (firstRollover && control === 'drop-receipt') {
         record = structuredClone(record);
         delete record.seasonArchive.at(-1).seasonAdvance;
+        proof.dropped++;
+      }
+      if (firstRollover && control === 'drop-window' && record.calendar.version === 2 && record.calendar.postseason) {
+        record = structuredClone(record);
+        delete record.calendar.postseason;
         proof.dropped++;
       }
       const request = put.call(this, record, key);
@@ -121,10 +146,46 @@ try {
       await officeRole.and(page.locator('[aria-current="page"]')).waitFor();
     }
     await button(page, 'Sim regular season').click();
+    await button(page, 'Play postseason').waitFor();
+    await assertWindow(page, closed);
+    const ready = await read(page, target);
+    if (closed === 2027) {
+      const playerView = await context.newPage();
+      try {
+        await playerView.goto(career + '&slot=2');
+        await button(playerView, 'Play postseason').waitFor();
+        await assertWindow(playerView, closed);
+        assert.equal(bytes(await read(playerView, target)), bytes(ready));
+        assert.deepEqual(await playerView.evaluate(() => window.seasonRollProof.writes), []);
+      } finally {
+        await playerView.close();
+      }
+      await button(page, 'Play postseason').click();
+      await page.getByRole('alert').filter({ hasText: 'The change could not be saved.' }).waitFor();
+      assert.equal(await page.evaluate(() => window.seasonRollProof.refusedPostseason), 1);
+      assert.equal(bytes(await read(page, target)), bytes(ready));
+      assert.equal(bytes(await read(page, 'active')), sibling);
+      await assertWindow(page, closed);
+      await page.evaluate(() => { window.seasonRollProof.refusePostseason = false; });
+    }
     await button(page, 'Play postseason').click();
     const nextOpening = `${closed + 1}-10-20`;
     await opening.locator(`time[datetime="${nextOpening}"]`).waitFor();
     const before = await read(page, target);
+    await assertWindow(page, closed);
+    assert.equal(before.revision, ready.revision + 1);
+    assert.deepEqual(before.calendar, ready.calendar);
+    assert.deepEqual(before.results.slice(0, ready.results.length), ready.results);
+    assert(before.results.slice(ready.results.length).every(result => result.stage === 'postseason'
+      && result.round === 42 && !Object.hasOwn(result, 'date')));
+    if (closed === 2027) {
+      assert(before.results.length - ready.results.length > 60);
+      const newEvents = before.matchEvents.slice(ready.matchEvents.length);
+      assert(newEvents.length > 0);
+      assert(newEvents.every(event => event.timestamp.round === 42 && !Object.hasOwn(event.timestamp, 'date')));
+      assert.equal((await page.evaluate(() => window.seasonRollProof.writes))
+        .filter(([key, revision]) => key === target && revision === before.revision).length, 1);
+    }
     let prospect;
     if (choice === 'manager-draft') {
       await button(page, 'Draft a player').click();
@@ -147,15 +208,28 @@ try {
     const event = archive.seasonAdvance;
     assert.equal(next.revision, before.revision + 1);
     assert.equal(next.calendar.regularStart, nextOpening);
+    assert.equal(next.calendar.version, 2);
     assert.deepEqual(archive.results, before.results);
+    assert.deepEqual(archive.calendar, before.calendar);
     assert.deepEqual(next.seasonArchive.slice(0, -1), before.seasonArchive ?? []);
     assert.equal((await page.evaluate(() => window.seasonRollProof.writes)).filter(([key, revision]) => key === target && revision === next.revision).length, 1);
-    if (control) {
+    if (control === 'drop-receipt') {
       assert.equal(await page.evaluate(() => window.seasonRollProof.dropped), 1);
       assert.equal(event, undefined);
       controlFired = true;
     }
     assert.equal(event?.kind, 'SeasonAdvanced', receiptCheck);
+    if (control === 'drop-window') {
+      assert.equal(await page.evaluate(() => window.seasonRollProof.dropped), 1);
+      assert.equal(next.calendar.postseason, undefined);
+      await page.reload();
+      await page.getByRole('alert').filter({ hasText: unreadable }).waitFor();
+      assert.equal(bytes(await read(page, target)), bytes(next));
+      assert.equal(bytes(await read(page, 'active')), sibling);
+      assert.deepEqual(await page.evaluate(() => window.seasonRollProof.writes), []);
+      controlFired = true;
+    }
+    assert.deepEqual(next.calendar.postseason, windowFor(closed + 1), windowCheck);
     assert.equal(event.worldId, before.id);
     assert.equal(event.actor.kind, role);
     assert.deepEqual(event.timestamp, { season: closed, round: 42 });
@@ -176,6 +250,7 @@ try {
       await page.getByLabel('Archived season').selectOption(String(closed));
       await recorded.filter({ hasText: label }).locator(`time[datetime="${closed + 1}-10-20"]`).waitFor();
       const archive = finished.seasonArchive.find(entry => entry.league.season === closed);
+      await assertWindow(page, closed);
       const played = appearances(archive, 'regular');
       assert(played.every(player => typeof player.starter === 'boolean'));
       const starts = played.filter(player => player.starter).length;
@@ -187,6 +262,33 @@ try {
     assert.equal(bytes(await read(page, 'active')), sibling);
     assert.deepEqual(await page.evaluate(() => window.seasonRollProof.writes), []);
   }
+  const heldV1 = structuredClone(finished);
+  for (const edition of [heldV1, ...heldV1.seasonArchive.slice(1)]) {
+    assert(edition.calendar.postseason);
+    delete edition.calendar.postseason;
+    edition.calendar.version = 1;
+  }
+  const heldBytes = bytes(heldV1);
+  assert.notEqual(heldBytes, exact);
+  await replaceWorld(page, target, heldV1);
+  for (const route of [career, office]) {
+    await page.goto(route + '&slot=2');
+    await button(page, 'Season archive').click();
+    await page.getByLabel('Archived season').selectOption('2027');
+    await recorded.filter({ hasText: 'Staff draft' }).locator('time[datetime="2028-10-20"]').waitFor();
+    assert.equal(await postseasonWindow(page).count(), 0);
+    assert.equal(bytes(await read(page, target)), heldBytes);
+    assert.deepEqual(await page.evaluate(() => window.seasonRollProof.writes), []);
+  }
+  const altered = structuredClone(finished);
+  altered.seasonArchive[1].calendar.postseason.start = '2028-04-14';
+  assert.notEqual(bytes(altered), exact);
+  await replaceWorld(page, target, altered);
+  await page.reload();
+  await page.getByRole('alert').filter({ hasText: unreadable }).waitFor();
+  assert.equal(bytes(await read(page, target)), bytes(altered));
+  assert.equal(bytes(await read(page, 'active')), sibling);
+  assert.deepEqual(await page.evaluate(() => window.seasonRollProof.writes), []);
   const legacy = structuredClone(finished);
   const older = legacy.seasonArchive[0];
   const olderApps = appearances(older, 'regular');
@@ -205,10 +307,13 @@ try {
     assert.deepEqual(await page.evaluate(() => window.seasonRollProof.writes), []);
   }
   assert.deepEqual(errors, []);
-  console.log(`PASS linked NBA offseason at ${width}px. One refused write retried once, all three openings, choices and regular-season starts reopened in both roles, the missing start flag stayed unrecorded, and World 1 stayed exact.`);
+  console.log(`PASS linked NBA offseason at ${width}px. Both roles reopened the modeled postseason window, three rollover choices and regular-season starts. Refused postseason and rollover writes each retried once. Held V1 reopened, shifted V2 was refused, the missing start flag stayed unrecorded, and World 1 stayed exact.`);
 } catch (error) {
-  const fired = controlFired && error.code === 'ERR_ASSERTION' && error.message.startsWith(receiptCheck);
-  if (fired) console.error('CONTROL FIRED: native storage kept the new season and old results after the rollover receipt was removed.');
+  const fired = controlFired && error.code === 'ERR_ASSERTION'
+    && error.message.startsWith(control === 'drop-window' ? windowCheck : receiptCheck);
+  if (fired) console.error(control === 'drop-window'
+    ? 'CONTROL FIRED: the missing V2 window refused reload without changing the corrupted bytes.'
+    : 'CONTROL FIRED: native storage kept the new season and old results after the rollover receipt was removed.');
   console.error(error);
   process.exitCode = control && !fired ? 2 : 1;
 } finally {

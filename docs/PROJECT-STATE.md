@@ -1,3 +1,7 @@
+### December 12, 2026. NBA postseason window and match sources
+
+New linked NBA editions save their modeled postseason window. Both widths verified all three rollover paths, the earlier calendar, two exact retries and refused contradictory current recaps. Active and historical box scores now identify the saved acting role and how it advanced the match. App types, Vite and all 15 site-output checks passed. [NBA evidence](audits/NBA-SHARED-POSTSEASON-AND-MATCH-SOURCE-2026-12-12.md)
+
 ### December 12, 2026. Benevento historical fixtures
 
 Benevento now links to its two sourced Serie A tables. Phone and desktop kept all 38 Lazio fixtures, showed the team home and away and reopened the original Roma derby. Both views held the admitted save byte for byte. [Membership evidence](audits/SOCCER-CAREER-BENEVENTO-MEMBERSHIP-2026-12-12.md)

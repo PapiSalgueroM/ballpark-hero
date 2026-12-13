@@ -1,7 +1,7 @@
 import { NBA_ROSTER_MAX, NBA_TIPOFF_MIN, nbaMinContract, type NbaLeague } from './nbaFrontOffice';
 import { signNbaSharedMinimum } from './nbaSharedSigning';
 import type { NbaSharedDraftReceipt } from './nbaSharedDraft';
-import { hasNbaSharedClubs, isNbaSharedSlate, startNextNbaSharedSeasonWithStaffDraft, tradeNbaSharedPlayers, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, trainNbaSharedAthlete, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
+import { hasNbaSharedClubs, isNbaSharedSlate, startNextNbaSharedSeasonWithStaffDraft, tradeNbaSharedPlayers, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, trainNbaSharedAthlete, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive, type NbaSharedSeasonRecord } from './nbaSharedSeason';
 import { advanceNbaSharedDateBatch, advanceNbaSharedSeasonWithEvents, validNbaSharedMatchEvents } from './nbaSharedSeasonEvents';
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
 import { validNbaSharedTrainingEvents } from './nbaSharedTraining';
@@ -194,8 +194,8 @@ function validSeasonRecord(value: Record<string, unknown>, phase: unknown): bool
   return true;
 }
 
-function validArchivedPostseason({ league, results, postseason, champion }: NbaSharedSeasonArchive): boolean {
-  if (!Array.isArray(league.champions)
+function validPostseasonRecord({ league, results, postseason, champion }: NbaSharedSeasonRecord): boolean {
+  if (typeof champion !== 'string' || !Array.isArray(league.champions)
     || !league.champions.some(winner => isRecord(winner) && winner.season === league.season && winner.team === champion)) return false;
   const games = results.filter(result => result.stage === 'postseason');
   let index = 0;
@@ -265,7 +265,8 @@ function readWorld(value: unknown, slot: NbaSharedSlot): NbaSharedSeason | null 
   const world = value as unknown as NbaSharedSeason;
   const scoped = slot === NBA_SHARED_DEFAULT_SLOT ? world.slot === undefined
     : world.slot === slot && world.id.endsWith(`-${nbaSharedSlotKey(slot)}`);
-  if (!scoped || !validNbaSharedMatchEvents(world.id, world) || !validNbaSharedDateAdvance(world)
+  if (!scoped || (world.phase === 'complete' && !validPostseasonRecord(world))
+    || !validNbaSharedMatchEvents(world.id, world) || !validNbaSharedDateAdvance(world)
     || !validNbaSharedTrainingEvents(world.id, world)
     || !validNbaSharedInjuryEvents(world.id, world, world.injuryEvents)
     || !validNbaSharedRotationEvents(world.id, world)) throw new Error(UNREADABLE_SAVE);
@@ -283,9 +284,9 @@ function readWorld(value: unknown, slot: NbaSharedSlot): NbaSharedSeason | null 
   }
   const history = value.seasonArchive;
   if (history !== undefined && (!Array.isArray(history) || !history.every((archived, index) =>
-    isRecord(archived) && typeof archived.champion === 'string' && archived.dateAdvance === undefined && validSeasonRecord(archived, 'complete')
+    isRecord(archived) && archived.dateAdvance === undefined && validSeasonRecord(archived, 'complete')
     && isRecord(archived.league) && archived.league.season === world.league.season - history.length + index
-    && validArchivedPostseason(archived as unknown as NbaSharedSeasonArchive)
+    && validPostseasonRecord(archived as unknown as NbaSharedSeasonArchive)
     && validDraftReceipt(archived as unknown as NbaSharedSeasonArchive)
     && validNbaSharedMatchEvents(world.id, archived as unknown as NbaSharedSeasonArchive)
     && validNbaSharedTrainingEvents(world.id, archived as unknown as NbaSharedSeasonArchive)

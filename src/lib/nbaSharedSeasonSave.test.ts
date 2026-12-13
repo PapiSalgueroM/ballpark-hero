@@ -1279,6 +1279,39 @@ describe('NBA Shared Season saved results', () => {
     expect(storage.bytes()).toBe(original);
   });
 
+  it('holds a completed bracket to its saved playoff scores before rollover', async () => {
+    const ready = advanceNbaSharedSeason(createNbaSharedSeason(options), NBA_SHARED_ROUNDS);
+    const { calendar: _calendar, ...earlier } = advanceNbaSharedSeason(ready);
+    const original = storedWorld(earlier);
+    expect(earlier.phase).toBe('complete');
+    expect(earlier.results.some(result => result.stage === 'postseason')).toBe(true);
+    await expect(loadNbaSharedSeason()).resolves.toEqual(earlier);
+    expect(original.bytes()).toBe(JSON.stringify(earlier));
+    expect(original.put).not.toHaveBeenCalled();
+
+    const final = earlier.postseason.at(-1)!;
+    const losingFinalist = final.winner === final.home ? final.away : final.home;
+    expect(losingFinalist).not.toBe(earlier.champion);
+    const damaged = [
+      { ...earlier, champion: losingFinalist },
+      { ...earlier, postseason: [...earlier.postseason.slice(0, -1), { ...final, winner: losingFinalist }] },
+      { ...earlier, postseason: [...earlier.postseason.slice(0, -1), { ...final, homeWins: final.homeWins + 1 }] },
+      { ...earlier, postseason: earlier.postseason.slice(0, -1) },
+      { ...earlier, league: { ...earlier.league, champions: [] } },
+    ];
+    for (const world of damaged) {
+      const storage = storedWorld(world);
+      const bytes = storage.bytes();
+      expect(bytes).not.toBe(original.bytes());
+      const rollover = vi.fn(startNextNbaSharedSeason);
+      await expect(loadNbaSharedSeason()).rejects.toThrow(unreadable);
+      await expect(commitNbaSharedSeason(world, current => current && rollover(current))).rejects.toThrow(unreadable);
+      expect(rollover).not.toHaveBeenCalled();
+      expect(storage.put).not.toHaveBeenCalled();
+      expect(storage.bytes()).toBe(bytes);
+    }
+  });
+
   it.each([
     ['a table total', (world: ReturnType<typeof createNbaSharedSeason>) => ({
       ...world, league: {
@@ -1542,7 +1575,10 @@ describe('NBA Shared Season saved results', () => {
     await expect(loadNbaSharedSeason()).resolves.toEqual(complete);
     expect(storage.bytes()).toBe(before);
     const next = (await commitNbaSharedSeason(complete, world => world && startNextNbaSharedSeason(world)))!;
-    expect(next.calendar).toEqual({ version: 1, regularStart: '2027-10-20', regularEnd: '2028-04-11', tradeDeadline: '2028-02-11' });
+    expect(next.calendar).toEqual({
+      version: 2, regularStart: '2027-10-20', regularEnd: '2028-04-11', tradeDeadline: '2028-02-11',
+      postseason: { start: '2028-04-13', end: '2028-06-25' },
+    });
     expect(next.seasonArchive?.[0].calendar).toBeUndefined();
     expect(next.seasonArchive?.[0].results).toEqual(complete.results);
     const bytes = storage.bytes();

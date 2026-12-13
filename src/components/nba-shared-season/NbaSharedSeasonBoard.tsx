@@ -106,7 +106,26 @@ function BoxScore({ game, athleteId }: { game: NbaSharedGame; athleteId: string 
   );
 }
 
-function LatestGame({ game, result, athleteId }: { game: NbaSharedGame; result: MatchCompletedV1; athleteId: string }) {
+const matchActions = new Map([
+  ['play-round', 'Round played'],
+  ['sim-regular-season', 'Regular season simulated'],
+  ['play-postseason', 'Postseason played'],
+]);
+
+function MatchSource({ gameId, events }: { gameId: string; events: NbaSharedSeasonRecord['matchEvents'] }) {
+  const event = events?.find(record => record.subject.id === gameId);
+  const action = event && matchActions.get(event.source.action);
+  if (!event || !action) return null;
+  const role = event.actor.kind === 'athlete' ? 'Player career' : 'Front office';
+  return <p className="text-xs text-muted-foreground" data-shared-match-source>{action} from {role}</p>;
+}
+
+function LatestGame({ game, result, athleteId, events }: {
+  game: NbaSharedGame;
+  result: MatchCompletedV1;
+  athleteId: string;
+  events: NbaSharedSeasonRecord['matchEvents'];
+}) {
   const athlete = playerLine(game, athleteId);
   return (
     <section aria-label="Latest game" className={cardClass} data-shared-latest-result>
@@ -114,6 +133,7 @@ function LatestGame({ game, result, athleteId }: { game: NbaSharedGame; result: 
         <h2 className="text-sm font-semibold">Latest game</h2>
         <p className="mt-1 font-display text-xl font-bold tabular-nums" data-shared-score>{score(result)}</p>
         <p className="text-xs text-muted-foreground">{game.label ?? `Round ${game.round}`}</p>
+        <MatchSource gameId={game.id} events={events} />
         <p className="mt-1 break-words text-sm" data-shared-athlete-line>
           {athlete
             ? `${athlete.name} ${game.minutes[athleteId] ?? 0} min, ${athlete.pts} pts, ${athlete.reb} reb, ${athlete.ast} ast`
@@ -172,6 +192,7 @@ function SeasonRecap({ world }: { world: NbaSharedSeasonRecord }) {
     <section aria-label="Season recap" className={cardClass}>
       <h2 className="text-sm font-semibold">Season recap</h2>
       {world.champion && <p className="mt-1 font-display text-lg font-bold">Champions · {teamName(world.champion)}</p>}
+      <PostseasonWindow calendar={world.calendar} />
       {awards && (
         <dl className="mt-2 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
           {([
@@ -201,8 +222,15 @@ interface CalendarControls {
   cancel: (id: string) => void;
 }
 
-function RoundDates({ window }: { window: NbaSharedRoundWindow }) {
+function RoundDates({ window }: { window: Pick<NbaSharedRoundWindow, 'start' | 'end'> }) {
   return <><time dateTime={window.start}>{window.start}</time> to <time dateTime={window.end}>{window.end}</time></>;
+}
+
+function PostseasonWindow({ calendar }: { calendar: NbaSharedSeasonRecord['calendar'] }) {
+  if (calendar?.version !== 2) return null;
+  return <p className="mt-1 text-xs text-muted-foreground" data-shared-postseason-window>
+    Simulated postseason window <RoundDates window={calendar.postseason} />
+  </p>;
 }
 
 function CalendarAdvance({ windows, world, controls }: {
@@ -295,6 +323,7 @@ function Schedule({ world, completed, controls }: {
         <div className="rounded-lg border border-border bg-background px-3 pt-3">
           <p className="font-bold tabular-nums">{score(completed.get(selected.id)!)}</p>
           {selectedWindow && <p className="text-xs text-muted-foreground">Simulated round dates <RoundDates window={selectedWindow} /></p>}
+          <MatchSource gameId={selected.id} events={world.matchEvents} />
           <GameDelay game={selected} />
           <BoxScore game={selected} athleteId={world.athleteId} />
         </div>
@@ -859,6 +888,7 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
             {currentWindow && <p className="mt-1 text-xs text-muted-foreground" data-shared-calendar-cursor>
               Simulated round dates <RoundDates window={currentWindow} />
             </p>}
+            {world.phase === 'postseason' && <PostseasonWindow calendar={world.calendar} />}
             {nextOpening && <SeasonOpening date={nextOpening} />}
             {latestOpening && <SeasonOpening date={latestOpening.nextOpening} choice={latestOpening.choice} />}
             {world.dateAdvance && !simulatingRegularSeason && <p className="mt-1 text-sm" data-shared-date-advance>
@@ -897,7 +927,9 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
             </p>}
           </section>
 
-          {latest && latestResult && <LatestGame game={latest} result={latestResult} athleteId={world.athleteId} />}
+          {latest && latestResult && (
+            <LatestGame game={latest} result={latestResult} athleteId={world.athleteId} events={world.matchEvents} />
+          )}
           {world.phase === 'complete' && <SeasonRecap world={world} />}
           <TrainingHistory world={world} />
           <NbaSharedInjuryHistory events={world.injuryEvents} />

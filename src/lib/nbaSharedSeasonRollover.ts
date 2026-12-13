@@ -1,4 +1,4 @@
-import { validNbaSharedCalendar, type NbaSharedCalendarV1 } from './nbaSharedCalendar';
+import { validNbaSharedCalendar, type NbaSharedCalendar } from './nbaSharedCalendar';
 import { startNextNbaSharedSeason, startNextNbaSharedSeasonWithStaffDraft, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
 import { NBA_SHARED_ROUNDS } from './simulationCompetitionRules';
 
@@ -32,7 +32,7 @@ function receiptRole(archive: NbaSharedSeasonArchive): Role | undefined {
   if (actor === 'front-office') return 'front-office';
 }
 
-function seasonAdvanceEvent(worldId: string, past: NbaSharedSeasonArchive, calendar: NbaSharedCalendarV1, role: Role): NbaSharedSeasonAdvanceEvent {
+function seasonAdvanceEvent(worldId: string, past: NbaSharedSeasonArchive, calendar: NbaSharedCalendar, role: Role): NbaSharedSeasonAdvanceEvent {
   const { season, round } = past.league;
   const edition = `nba-${season}`;
   const subjectId = `${worldId}:${edition}`;

@@ -196,6 +196,61 @@ try {
     console.log(`PASS NBA competition rules at ${width}px. All 30 booked fixtures saved; ${score} and its 4-of-8 delay reopened in Player career.`);
   });
   assert.equal(bytes(opening), openingBytes);
+
+  const completed = await withPage(browser, async page => {
+    await page.goto(holder);
+    await savedWorld(page, { seed: opening });
+    await page.goto(office);
+    await button(page, 'Sim regular season').click();
+    await button(page, 'Play postseason').click();
+    await button(page, 'Start next season').waitFor();
+    const finished = await savedWorld(page);
+    assert.equal(finished.phase, 'complete');
+    assert.equal(finished.postseason.at(-1).winner, finished.champion);
+    assert.equal(finished.results.filter(game => game.stage === 'regular').length, 1230);
+    assert(finished.results.some(game => game.stage === 'postseason'));
+    await page.goto(career);
+    await button(page, 'Start next season').waitFor();
+    assert.equal(bytes(await savedWorld(page)), bytes(finished));
+    assert.deepEqual(await page.evaluate(() => window.worldWrites), []);
+    return finished;
+  });
+  const final = completed.postseason.at(-1);
+  const otherFinalist = final.home === completed.champion ? final.away : final.home;
+  assert.notEqual(otherFinalist, completed.champion);
+  const { calendar: _calendar, matchEvents: _events, ...earlier } = completed;
+  await withPage(browser, async page => {
+    await page.goto(holder);
+    await savedWorld(page, { seed: earlier });
+    await page.goto(office);
+    await button(page, 'Start next season').waitFor();
+    assert.equal(bytes(await savedWorld(page)), bytes(earlier));
+    assert.deepEqual(await page.evaluate(() => window.worldWrites), []);
+  });
+
+  const damagedRecaps = [
+    { ...completed, champion: otherFinalist },
+    { ...completed, postseason: [...completed.postseason.slice(0, -1), { ...final, homeWins: final.homeWins + 1 }] },
+    { ...earlier, postseason: earlier.postseason.slice(0, -1) },
+  ];
+  for (const damaged of damagedRecaps) {
+    assert.notEqual(bytes(damaged), bytes(completed));
+    await withPage(browser, async page => {
+      await page.goto(holder);
+      await savedWorld(page, { seed: damaged });
+      for (const route of [office, career]) {
+        await page.goto(route);
+        const refusal = page.getByRole('alert').filter({ hasText: 'The shared season could not be opened.' });
+        const rollover = button(page, 'Start next season');
+        await refusal.or(rollover).first().waitFor();
+        assert.equal(await refusal.count(), 1, 'Contradictory active playoff recap must be refused');
+        assert.equal(await rollover.count(), 0);
+        assert.equal(bytes(await savedWorld(page)), bytes(damaged));
+        assert.deepEqual(await page.evaluate(() => window.worldWrites), []);
+      }
+    });
+  }
+  console.log(`${width}px: both roles reopened the completed bracket, held the earlier format and refused three contradictory active recaps byte for byte.`);
 } catch (error) {
   const fired = controlFired && error.code === 'ERR_ASSERTION' && error.message.startsWith(delayCheck);
   if (fired) console.error('CONTROL FIRED: all 14 healthy contracts played without a delay, so the delayed-score assertion failed.');

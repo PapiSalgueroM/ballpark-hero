@@ -18,7 +18,7 @@ import type { NbaSharedSeasonAdvanceEvent } from './nbaSharedSeasonRollover';
 import type { NbaSharedRotationEvent } from './nbaSharedRotationHistory';
 import { indexCompletedMatches, type MatchCompletedEventV1 } from './simulationMatchArchive';
 import { NBA_SHARED_GAME_MINIMUM, NBA_SHARED_GAMES_PER_ROUND, NBA_SHARED_ROUNDS } from './simulationCompetitionRules';
-import { createNbaSharedCalendar, nbaSharedLastTradeRound, type NbaSharedCalendarV1, type NbaSharedDateAdvanceV1 } from './nbaSharedCalendar';
+import { createNbaSharedCalendar, nbaSharedLastTradeRound, type NbaSharedCalendar, type NbaSharedDateAdvanceV1 } from './nbaSharedCalendar';
 import { NBA_SHARED_DEFAULT_SLOT, nbaSharedSlotKey, type NbaSharedSlot } from './nbaSharedSeasonSlots';
 
 export { previewNbaSharedDraft } from './nbaSharedDraft';
@@ -82,7 +82,7 @@ export interface NbaSharedSeasonRecord {
   rotationEvents?: NbaSharedRotationEvent[];
   trades?: NbaSharedTradeReceipt[];
   /** Versions before the dated regular season omit this field. */
-  calendar?: NbaSharedCalendarV1;
+  calendar?: NbaSharedCalendar;
   /** Only fixtures settled by a new accepted linked command. Older scores remain as saved. */
   matchEvents?: MatchCompletedEventV1[];
 }

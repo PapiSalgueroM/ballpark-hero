@@ -212,7 +212,10 @@ try {
   await button(page, 'Start next season').click();
   await page.getByText('2027 season', { exact: true }).waitFor();
   const next = await read(page);
-  assert.deepEqual(next.calendar, { version: 1, regularStart: '2027-10-20', regularEnd: '2028-04-11', tradeDeadline: '2028-02-11' });
+  assert.deepEqual(next.calendar, {
+    version: 2, regularStart: '2027-10-20', regularEnd: '2028-04-11', tradeDeadline: '2028-02-11',
+    postseason: { start: '2028-04-13', end: '2028-06-25' },
+  });
   assert.deepEqual(await dates(page).allTextContents(), windowFor(next.calendar, 1, count));
   const archived = next.seasonArchive.at(-1);
   for (const field of ['calendar', 'league', 'results', 'games', 'matchEvents']) assert.deepEqual(archived[field], finished[field]);
