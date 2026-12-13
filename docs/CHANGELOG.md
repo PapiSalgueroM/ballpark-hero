@@ -4,6 +4,8 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- Club Manager saves the day selected in Calendar. Scout's Shortlist resumes writing when storage recovers and keeps another tab's accepted case. [Calendar date](audits/CLUB-MANAGER-SELECTED-DATE-2026-12-12.md) · [Shortlist save](audits/SCOUT-SHORTLIST-SAVE-RECOVERY-2026-12-12.md)
+
 - Confidence Challenge keeps the other tab's accepted guess when a boost was refused. NFL Front Office keeps the settled offensive personnel outcome alongside the original score. Linked NBA applies one year of aging when a player enters free agency at contract expiry. [Confidence save](audits/CONFIDENCE-SAVE-RECOVERY-2026-12-12.md) · [NFL personnel](audits/NFL-FRONT-OFFICE-REGULAR-SEASON-ARCHIVE-2026-12-12.md#saved-offensive-personnel) · [NBA contract expiry](audits/NBA-SHARED-MINIMUM-SIGNING-2026-12-12.md#one-year-of-aging-at-contract-expiry)
 
 - College Football Dynasty reopens the school's completed schedule and the saved postseason from recruiting and later seasons. Classic NBA Front Office reopens the club's earlier round tallies and settled playoff series from Round results. [College Football archive](audits/CFB-DYNASTY-SEASON-ARCHIVE-2026-12-12.md) · [Classic NBA archive](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#classic-nba-season-archive)

@@ -5,10 +5,10 @@ import { CalendarDays, ChevronLeft, ChevronRight, FastForward } from 'lucide-rea
 import { INTENSITY_INFO, careerFixtureCoverage, preseasonFriendlyLeagues, preseasonFriendlyResults } from '@/lib/clubManager';
 import type { CareerState, TrainingPlan, TrainingIntensity } from '@/lib/clubManager';
 import {
-  seasonDays, monthGrid, fastForwardTargets, targetWeekForDate, dayEmoji, clubTag, shortDate, windowOpenLine,
+  seasonDays, monthGrid, fastForwardTargets, targetWeekForCalendarDate, dayEmoji, clubTag, shortDate, windowOpenLine,
   MONTH_NAMES,
 } from '@/lib/clubManagerCalendar';
-import type { CalendarDay, FastForward as FastForwardTarget } from '@/lib/clubManagerCalendar';
+import type { CalDate, CalendarDay, FastForward as FastForwardTarget } from '@/lib/clubManagerCalendar';
 import { domesticCupShootoutAt } from '@/lib/clubManagerDomesticCalendarResult';
 import { bannerClearance } from './deskCue';
 /* Round 978: the international breaks on the grid. */
@@ -84,7 +84,7 @@ const WINDOW_NAME: Record<'summer' | 'january', string> = { summer: 'summer', ja
 interface CalendarScreenProps {
   career: CareerState;
   /** Sim the save forward to a calendar index, through the hook's one loop. */
-  onSimTo: (targetWeek: number) => void;
+  onSimTo: (targetWeek: number, date?: CalDate) => void;
   onSetTraining: (plan: TrainingPlan) => void;
   onFriendly?: (opponent: string) => ClubManagerSaveResult;
 }
@@ -112,7 +112,7 @@ export function CalendarScreen({ career, onSimTo, onSetTraining, onFriendly }: C
     () => (selectedKey === null ? null : grid.find(cell => cell !== null && cell.key === selectedKey) ?? null),
     [grid, selectedKey],
   );
-  const selectedTarget = selected ? targetWeekForDate(days.entryDates, c.week, selected.date) : null;
+  const selectedTarget = selected ? targetWeekForCalendarDate(c, days.entryDates, selected.date) : null;
   /* What a sim to the selected day would play. A run stops at a transfer
      window on the way (simToWeek halts on one, because a window needs the
      manager), so the count stops there too: the strip used to promise every
@@ -281,6 +281,7 @@ export function CalendarScreen({ career, onSimTo, onSetTraining, onFriendly }: C
                 onClick={() => setSelectedKey(cell.key)}
                 aria-label={`${shortDate(cell.date)}: ${line}`}
                 aria-pressed={isSelected}
+                aria-current={cell.isToday ? 'date' : undefined}
                 title={line}
                 className={cn(
                   'relative rounded-md min-h-[46px] flex flex-col items-center justify-start pt-0.5 pb-0.5 border overflow-hidden transition-colors',
@@ -345,7 +346,7 @@ export function CalendarScreen({ career, onSimTo, onSetTraining, onFriendly }: C
               <div className="mt-1.5 flex items-center gap-2">
                 {selectedTarget !== null ? (
                   <button
-                    onClick={() => onSimTo(selectedTarget)}
+                    onClick={() => onSimTo(selectedTarget, selected.date)}
                     className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-primary bg-primary/15 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/25 transition-colors"
                   >
                     Sim to {shortDate(selected.date)}

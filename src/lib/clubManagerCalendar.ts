@@ -651,7 +651,7 @@ export function seasonDays(state: CareerState): SeasonDays {
     const entry = state.calendar[w];
     if (entry.type === 'window' || fixtureFor(state, entry)) { todayIdx = w; break; }
   }
-  const today = entryDates[todayIdx] ?? seasonStart;
+  const today = acceptedCalendarDate(state, entryDates) ?? entryDates[todayIdx] ?? seasonStart;
   const todayKey = dateKey(today);
   const windows = windowSpans(state);
   const played = new Map((state.resultLog ?? []).map(result => [result.week, result]));
@@ -797,6 +797,29 @@ export function targetWeekForDate(entryDates: CalDate[], week: number, date: Cal
   return target > week ? target : null;
 }
 
+/** Read the accepted date against the current club and the settled calendar interval. */
+function acceptedCalendarDate(state: CareerState, dates: CalDate[]): CalDate | undefined {
+  const receipt = state.calendarAdvance;
+  const previous = dates[state.week - 1];
+  const next = dates[state.week];
+  if (!receipt || receipt.club !== state.clubName || receipt.season !== state.season || receipt.week !== state.week
+    || !previous || state.live || typeof receipt.date !== 'string') return undefined;
+  try {
+    const date = parseIsoDate(receipt.date);
+    const number = dateKey(date);
+    return number >= dateKey(previous) && (next ? number < dateKey(next) : number === dateKey(previous)) ? date : undefined;
+  } catch { return undefined; }
+}
+
+/** An exact date can also move within an interval already reached through this calendar. */
+export function targetWeekForCalendarDate(state: CareerState, dates: CalDate[], date: CalDate): number | null {
+  const last = dates.at(-1);
+  if (!last || dateKey(date) > dateKey(last)) return null;
+  const target = targetWeekForDate(dates, state.week, date);
+  const reached = target === null ? acceptedCalendarDate(state, dates) : undefined;
+  return target ?? (reached && dateKey(date) > dateKey(reached) ? state.week : null);
+}
+
 export type SimHalt = 'window' | 'seasonOver' | 'sacked' | 'approach' | 'position-state-invalid' | 'ucl-registration-cover' | null;
 
 export interface SimRun {
@@ -837,10 +860,15 @@ export function simToWeek(career: CareerState, targetWeek: number, opts?: { varR
 }
 
 /** A tap on a day: the date rule, then the loop. Null when the day has nothing to sim. */
-export function simToDate(career: CareerState, date: CalDate): SimRun | null {
+export function simToDate(career: CareerState, date: CalDate, opts?: { varReviews?: CmVarAsk }): SimRun | null {
   const entryDates = entryDatesOf(career);
-  const target = targetWeekForDate(entryDates, career.week, date);
-  return target === null ? null : simToWeek(career, target);
+  const target = targetWeekForCalendarDate(career, entryDates, date);
+  if (target === null) return null;
+  const run = simToWeek(career, target, opts);
+  if (run.halt !== null || run.state.week !== target || run.state.live) return run;
+  const calendarAdvance = { club: run.state.clubName, season: run.state.season, week: target, date: isoDate(date) };
+  const state = { ...run.state, calendarAdvance };
+  return acceptedCalendarDate(state, entryDatesOf(state)) ? { ...run, state } : run;
 }
 
 /**

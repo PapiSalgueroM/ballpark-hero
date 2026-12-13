@@ -40,7 +40,8 @@ import type { Position } from '@/types/game';
 import { readCustomShape, type CustomShapePoint } from '@/lib/clubManagerPositions';
 import type { TransferStatus, FacilityKind, TrainingPlan, SquadRole, TalkTone, DealExtras } from '@/lib/clubManager';
 import type { NextFixtureInfo, TableRow, CustomClubSpec, ManagerSpec, ManagerEdit, BoardObjective } from '@/lib/clubManager';
-import { simToWeek as runSimToWeek, startMidSeason, joinClubNow } from '@/lib/clubManagerCalendar';
+import { simToDate as runSimToDate, simToWeek as runSimToWeek, startMidSeason, joinClubNow } from '@/lib/clubManagerCalendar';
+import type { CalDate } from '@/lib/calDate';
 import { CM_VAR_LIVE } from '@/lib/clubManagerVarLive';
 import { cmVarGameAsk } from '@/lib/clubManagerVar';
 import { eraById, eraRostersLoaded, ensureEraRosters, isHistoricEra } from '@/lib/clubManagerEras';
@@ -1323,10 +1324,12 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
      (simToWeek), because a tap on any day of the calendar runs the very same
      loop to that day, and it also stops when a club's approach lands. This
      runs it to a week and does what the screens need with how it stopped. */
-  const simToWeek = useCallback((targetWeek: number) => {
+  const simToWeek = useCallback((targetWeek: number, date?: CalDate) => {
     if (!career) return;
-    if (heldForTactics(() => { simToWeek(targetWeek); })) return;
-    const run = runSimToWeek(career, targetWeek, cmVarGameAsk(CM_VAR_LIVE));
+    if (heldForTactics(() => { simToWeek(targetWeek, date); })) return;
+    const options = cmVarGameAsk(CM_VAR_LIVE);
+    const run = date ? runSimToDate(career, date, options) : runSimToWeek(career, targetWeek, options);
+    if (!run) return;
     if (run.halt === 'position-state-invalid') { setPositionBlock({ career }); return; }
     if (run.halt === 'ucl-registration-cover') {
       setCareer(run.state);

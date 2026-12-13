@@ -162,3 +162,35 @@ it.each([true, false])('reconciles a refused confidence boost before saving anot
   expect(modal.getByRole('button', { name: 'Next matchup' })).toBeVisible();
   if (competing) expect(modal.getByText('Another tab played on. Your latest round is here.')).toBeVisible();
 });
+
+it.each([true, false])('reconciles a refused scouting clue when storage accepts writes again (other tab played: %s)', competing => {
+  const target = sports.find(sport => sport.kind === 'shortlist')!;
+  const raw = JSON.stringify(shortlist);
+  localStorage.setItem(target.key, raw);
+  render(<MemoryRouter initialEntries={[target.path]}>{board(target)}</MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Resume Scout’s Shortlist' }));
+  const modal = within(screen.getByRole('dialog', { name: 'Scout’s Shortlist' }));
+  const setItem = Storage.prototype.setItem;
+  const refusal = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (key === target.key) throw new DOMException('Storage full', 'QuotaExceededError');
+    setItem.call(this, key, value);
+  });
+  const clues = within(modal.getByRole('group', { name: 'Buy a clue' }));
+  fireEvent.click(clues.getAllByRole('button')[clue - 1]);
+  expect(modal.getByText(/Your browser could not save these choices/)).toBeVisible();
+  expect(localStorage.getItem(target.key)).toBe(raw);
+  refusal.mockRestore();
+
+  const known = shortlist.cases[0].names;
+  const localPick = playShortlist(bought, 0, { pick: 0 });
+  const otherPick = playShortlist(shortlist, 0, { pick: 1 });
+  const accepted = JSON.stringify(competing ? otherPick : localPick);
+  if (competing) setItem.call(localStorage, target.key, accepted);
+  fireEvent.click(modal.getByRole('button', { name: known[0].name }));
+  fireEvent.click(modal.getByRole('button', { name: 'Lock in ' + known[0].name }));
+  const after = localStorage.getItem(target.key);
+  if (competing) expect(after).toBe(accepted);
+  else expect(JSON.parse(after!)).toEqual(localPick);
+  expect(modal.getByRole('button', { name: 'Open the next case' })).toBeVisible();
+  if (competing) expect(modal.getByText('Your shortlist changed in another tab. The latest case is open.')).toBeVisible();
+});

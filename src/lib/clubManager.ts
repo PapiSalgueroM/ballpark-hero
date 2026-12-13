@@ -3694,6 +3694,8 @@ export interface CareerState {
   worldRatingRunIn?: true;
   /** Index into calendar of the next entry to play. */
   week: number;
+  /** The exact date reached by an accepted advance via the calendar. */
+  calendarAdvance?: { club: string; season: number; week: number; date: string };
   budget: number;
   boardConfidence: number;
   sacked: boolean;
@@ -25120,6 +25122,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
     }
     const entry = state.calendar[state.week];
     if (entry.type === 'window') {
+      delete state.calendarAdvance;
       state.week += 1;
       advanceContinentalScorers(state);
       tickWeek(state, null, state.week - 1);
@@ -25187,6 +25190,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
         advanceCupBracket(state, entry.cupRound);
       }
       if (entry.type === 'promotion') advanceChampionshipPlayoffs(state, entry.round);
+      delete state.calendarAdvance;
       state.week += 1;
       advanceContinentalScorers(state, entry.type === 'uclNight' ? 'ucl' : entry.type === 'uel' ? 'uel' : undefined);
       /* Round 1510 (ruling 2a): a night I do not play (a semi final lost, a stub) moves the week on and ticks nothing. */
@@ -25247,6 +25251,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
         return { state: career, kind: 'reached', blocked: 'late-equalizer-unavailable' };
       }
     }
+    delete state.calendarAdvance;
     const live = kickOff(state, entry, opts?.varReviews, !opts?.noBook, flankOrder, phase, analyst, defensive);
     if (equalizer) live.lateEqualizerPlan = { ...equalizer, decision: opts?.skipHalftime ? 'auto' : equalizer.decision };
     if (dismissal) live.dismissalPlan = { ...dismissal, decision: opts?.skipHalftime ? 'auto' : dismissal.decision };
@@ -26199,6 +26204,7 @@ export function resumeMatch(career: CareerState, finishPenalties = false): PlayR
   state.live = null;
   const report = playMyMatch(state, entry, live);
   state.week = live.week + 1;
+  delete state.calendarAdvance;
   advanceContinentalScorers(state);
   if (entry.type === 'league' && entry.round === leagueRounds(state.leagueClubs.length) - 1) {
     prepareChampionshipPlayoffs(state);
@@ -28626,6 +28632,7 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     // Round 1035: last season's byes do not follow a manager into a cupless one.
     delete state.cupByes;
   }
+  delete state.calendarAdvance;
   updateInjuryClock(state, kickoffOf(state));
   if (career.week >= career.calendar.length) advanceIntercontinentalCup(state);
   if (state.annualIntercontinental?.edition === ANNUAL_INTERCONTINENTAL_EDITION && watchHolder && career.week >= career.calendar.length) {

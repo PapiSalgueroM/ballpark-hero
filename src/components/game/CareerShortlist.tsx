@@ -19,7 +19,7 @@ export function CareerShortlist({ sport, labels, players, resumedFromHome }: Pro
   const key = shortlistSaveKey(sport);
   const [raw, setRaw] = useState(() => readRaw(key));
   const latest = useRef(raw);
-  const inMemory = useRef(false);
+  const unsaved = useRef<{ base: string | null } | null>(null);
   const run = readShortlist(raw);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
@@ -45,7 +45,7 @@ export function CareerShortlist({ sport, labels, players, resumedFromHome }: Pro
 
   useEffect(() => {
     function sync(event: StorageEvent) {
-      if (inMemory.current || (event.key !== key && event.key !== null)) return;
+      if (unsaved.current || (event.key !== key && event.key !== null)) return;
       latest.current = readRaw(key);
       setRaw(latest.current);
       setSelected(null);
@@ -57,8 +57,11 @@ export function CareerShortlist({ sport, labels, players, resumedFromHome }: Pro
   function save(next: ScoutRun) {
     if (next === run) return;
     withBingoLock(key, () => {
-      const stored = inMemory.current ? latest.current : readRaw(key);
-      if (stored !== raw) {
+      if (latest.current !== raw) return;
+      const stored = readRaw(key);
+      const expected = unsaved.current ? unsaved.current.base : raw;
+      if (stored !== expected) {
+        unsaved.current = null;
         latest.current = stored;
         setRaw(stored);
         setSelected(null);
@@ -66,19 +69,17 @@ export function CareerShortlist({ sport, labels, players, resumedFromHome }: Pro
         return;
       }
       const written = JSON.stringify(next);
-      if (!inMemory.current) {
-        try { localStorage.setItem(key, written); }
-        catch { inMemory.current = true; }
-      }
+      try { localStorage.setItem(key, written); unsaved.current = null; }
+      catch { unsaved.current = { base: expected }; }
       latest.current = written;
       setRaw(written);
       setSelected(null);
-      setNotice(inMemory.current ? 'Playing in this tab. Your browser could not save these choices for your next visit.' : '');
+      setNotice(unsaved.current ? 'Playing in this tab. Your browser could not save these choices for your next visit.' : '');
     });
   }
   const newRun = () => save(dealShortlist(players(), Math.floor(Math.random() * 0x100000000), run));
   return <Dialog open={open} onOpenChange={value => {
-    if (value && !inMemory.current) { latest.current = readRaw(key); setRaw(latest.current); setSelected(null); setNotice(''); }
+    if (value && !unsaved.current) { latest.current = readRaw(key); setRaw(latest.current); setSelected(null); setNotice(''); }
     setOpen(value);
   }}>
     <HomePracticeResume mode="shortlist" eligible={unfinishedShortlist(run)} resumedFromHome={resumedFromHome} setOpen={setOpen} />
