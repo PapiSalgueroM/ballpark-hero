@@ -4,6 +4,8 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- Linked NBA checks player boxes in the current season and archives before opening the saved report. Earlier optional fields remain readable. [Box evidence](audits/NBA-SHARED-BOX-INTEGRITY-2026-12-12.md)
+
 - Linked NBA saves newly modeled postseason windows, checks active playoff recaps against the settled scoreboard and shows which role committed each match. [Postseason and match evidence](audits/NBA-SHARED-POSTSEASON-AND-MATCH-SOURCE-2026-12-12.md)
 
 - Soccer Career links Cremonese and Benevento to their sourced historical Serie A seasons, preserving settled results when reopening an earlier campaign. [Cremonese membership](audits/SOCCER-CAREER-CREMONESE-MEMBERSHIP-2026-12-12.md) · [Benevento membership](audits/SOCCER-CAREER-BENEVENTO-MEMBERSHIP-2026-12-12.md)

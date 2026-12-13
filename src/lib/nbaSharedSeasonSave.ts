@@ -33,6 +33,21 @@ function isScore(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
+function validBoxPlayers(home: unknown, away: unknown, minutes: Record<string, unknown>): boolean {
+  if (!Array.isArray(home) || !Array.isArray(away)) return false;
+  const players = new Set<string>();
+  for (const player of [...home, ...away]) {
+    if (!isRecord(player) || typeof player.id !== 'string' || !player.id.trim() || players.has(player.id)
+      || typeof player.name !== 'string' || !player.name.trim()
+      || !isScore(player.pts) || !isScore(player.reb) || !isScore(player.ast) || !isScore(player.stl) || !isScore(player.blk)
+      || (player.starter !== undefined && typeof player.starter !== 'boolean')) return false;
+    const played = minutes[player.id];
+    if (played !== undefined && (!isScore(played) || played > 48)) return false;
+    players.add(player.id);
+  }
+  return true;
+}
+
 function validDelay(value: unknown, stage: unknown, home: unknown, away: unknown): value is NbaSharedGame['availabilityDelay'] {
   if (value === undefined) return true;
   if (stage !== 'regular' && stage !== 'postseason') return false;
@@ -184,7 +199,7 @@ function validSeasonRecord(value: Record<string, unknown>, phase: unknown): bool
   for (const game of value.games) {
     const result = isRecord(game) && typeof game.id === 'string' ? featured.get(game.id) : undefined;
     if (!result || !isRecord(game.minutes) || !isRecord(game.box) || !isRecord(game.box.home) || !isRecord(game.box.away)
-      || !Array.isArray(game.box.home.men) || !Array.isArray(game.box.away.men)
+      || !validBoxPlayers(game.box.home.men, game.box.away.men, game.minutes)
       || game.stage !== result.stage || game.round !== result.round || game.box.home.team !== result.home || game.box.away.team !== result.away
       || game.box.home.pts !== result.homePoints || game.box.away.pts !== result.awayPoints || !delaysAgree(game, result)) {
       return false;

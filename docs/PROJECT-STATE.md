@@ -1,3 +1,7 @@
+### December 12, 2026. NBA player box integrity
+
+The linked NBA save reader checks active and archived player box rows. The phone and desktop routes in both roles refused malformed rows with exact bytes held, and earlier supported boxes with optional fields absent still opened. App types, Vite and all 15 site-output checks passed. [Box evidence](audits/NBA-SHARED-BOX-INTEGRITY-2026-12-12.md)
+
 ### December 12, 2026. NBA postseason window and match sources
 
 New linked NBA editions save their modeled postseason window. Both widths verified all three rollover paths, the earlier calendar, two exact retries and refused contradictory current recaps. Active and historical box scores now identify the saved acting role and how it advanced the match. App types, Vite and all 15 site-output checks passed. [NBA evidence](audits/NBA-SHARED-POSTSEASON-AND-MATCH-SOURCE-2026-12-12.md)
