@@ -1,3 +1,7 @@
+### December 12, 2026. Admin report submission metadata
+
+The production catalog confirmed that the public insert policy left creation time and delivery status open to submissions. The draft migration keeps both fields under database and relay ownership. Local Postgres denied eight modified submissions and preserved normal form, admin and service paths and earlier rows. The 19 form tests and 11 offline relay diagnostics passed. [Metadata policy](audits/ADMIN-REPORT-INSERT-METADATA-2026-12-12.md)
+
 ### December 12, 2026. Libertadores dates and classic postseason integrity
 
 Club Manager shows the published Copa Libertadores calendar and the separately announced preliminary draw. Both browser widths read all 17 dates from the dated Cups view and kept the exact save. Classic MLB and NBA Front Office accepted real complete and partial recaps at both widths and refused contradictory results before they could enter a draft. The app types, build and all 15 site-output checks passed. [Libertadores evidence](audits/CLUB-MANAGER-LIBERTADORES-2027-CALENDAR-2026-12-12.md) · [Classic postseason evidence](audits/FRONT-OFFICE-FIXTURE-INTEGRITY-2026-12-12.md#mlb-and-nba-postseason-results)
