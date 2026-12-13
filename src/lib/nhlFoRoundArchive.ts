@@ -1,0 +1,91 @@
+import { FO_HISTORY_CAP } from './foSeasonClose';
+import { ownFoRoundBookings, readFoBookedRoundOutcomes, readFoRoundHistory, type FoRoundHistory, type FoRoundRecord } from './foRoundHistory';
+import { NHL_FO_ROUNDS, NHL_GAMES_PER_ROUND, type NhlLeague } from './nhlFrontOffice';
+
+type ArchivedRound = {
+  round: number;
+  wins: number;
+  losses: number;
+  otLosses: number;
+  booked?: [fixtureIndex: number, home: string, away: string][];
+  outcomes?: [winner: string, overtime: boolean][];
+};
+
+export type NhlArchivedRoundSeason = { v: 1; season: number; team: string; rounds: ArchivedRound[] };
+
+function readOutcomes(row: ArchivedRound, league: NhlLeague, team: string) {
+  const { booked, outcomes } = row;
+  if (!Array.isArray(booked) || booked.length !== NHL_GAMES_PER_ROUND || !Array.isArray(outcomes) || outcomes.length !== booked.length) return undefined;
+  const expected: ReturnType<typeof ownFoRoundBookings> = [];
+  const maxIndex = Object.keys(league.teams).length * NHL_GAMES_PER_ROUND / 2;
+  let previous = -1;
+  for (const fixture of booked) {
+    if (!Array.isArray(fixture) || fixture.length !== 3) return undefined;
+    const [fixtureIndex, home, away] = fixture;
+    if (!Number.isInteger(fixtureIndex) || fixtureIndex <= previous || fixtureIndex >= maxIndex
+      || typeof home !== 'string' || typeof away !== 'string' || (home !== team && away !== team)) return undefined;
+    expected.push({ fixtureIndex, home, away });
+    previous = fixtureIndex;
+  }
+  if (!outcomes.every(outcome => Array.isArray(outcome) && outcome.length === 2)) return undefined;
+  return readFoBookedRoundOutcomes(outcomes.map(([winner, overtime], index) => ({ ...expected[index], winner, overtime })),
+    expected, league.teams, team, row);
+}
+
+function readEdition(value: unknown, league: NhlLeague): FoRoundHistory | null {
+  if (!value || typeof value !== 'object') return null;
+  const row = value as Partial<NhlArchivedRoundSeason>;
+  const { team, season } = row;
+  if (row.v !== 1 || typeof season !== 'number' || !Number.isSafeInteger(season) || season < 1 || season >= league.season
+    || typeof team !== 'string' || !Object.prototype.hasOwnProperty.call(league.teams, team)
+    || !Array.isArray(row.rounds) || row.rounds.length > NHL_FO_ROUNDS) return null;
+  const maxRoundGames = Object.keys(league.teams).length * NHL_GAMES_PER_ROUND;
+  const rounds = row.rounds.flatMap(round => {
+    if (!round || !Number.isInteger(round.round) || round.round < 1 || round.round > NHL_FO_ROUNDS
+      || ![round.wins, round.losses, round.otLosses].every(count => Number.isSafeInteger(count) && count >= 0)
+      || round.wins + round.losses + round.otLosses > maxRoundGames) return [];
+    const gameOutcomes = readOutcomes(round, league, team);
+    return [{ round: round.round, wins: round.wins, losses: round.losses, otLosses: round.otLosses, changes: null,
+      ...(gameOutcomes ? { gameOutcomes } : {}) }];
+  });
+  if (!rounds.length || new Set(rounds.map(round => round.round)).size !== rounds.length) return null;
+  return { season, team, rounds };
+}
+
+function admittedEditions(league: NhlLeague) {
+  const archive = league.roundArchive;
+  if (!Array.isArray(archive) || archive.length > FO_HISTORY_CAP) return [];
+  const valid = archive.flatMap(entry => {
+    const history = readEdition(entry, league);
+    return history ? [{ entry, history }] : [];
+  });
+  return valid.filter(({ entry }) => valid.filter(other => other.entry.season === entry.season).length === 1)
+    .sort((a, b) => a.entry.season - b.entry.season);
+}
+
+export function readNhlFoRoundArchive(league: NhlLeague): FoRoundHistory[] {
+  return admittedEditions(league).map(({ history }) => history);
+}
+
+/** Hold only already recorded rounds, using the old schedule while it is still present. */
+export function archiveNhlFoRounds(league: NhlLeague, team: string, history: FoRoundHistory | null,
+  last: (FoRoundRecord & { team: string; season: number }) | null): NhlArchivedRoundSeason[] | undefined {
+  if (league.round !== NHL_FO_ROUNDS) return undefined;
+  const rounds = readFoRoundHistory(history, league, team, NHL_FO_ROUNDS)?.rounds ?? [];
+  if (last && !rounds.some(row => row.round === last.round)) {
+    const single = readFoRoundHistory({ team: last.team, season: last.season, rounds: [{ ...last, changes: null }] }, league, team, NHL_FO_ROUNDS);
+    if (single) rounds.push(...single.rounds);
+  }
+  if (!rounds.length) return undefined;
+  const edition: NhlArchivedRoundSeason = { v: 1, season: league.season, team,
+    rounds: rounds.map(({ round, wins, losses, otLosses, gameOutcomes }) => {
+      const row: ArchivedRound = { round, wins, losses, otLosses: otLosses! };
+      const fixtures = league.schedule?.[round - 1];
+      if (fixtures && gameOutcomes) {
+        row.booked = ownFoRoundBookings(fixtures, team).map(({ fixtureIndex, home, away }) => [fixtureIndex, home, away]);
+        row.outcomes = gameOutcomes.map(({ winner, overtime }) => [winner, overtime!]);
+      }
+      return row;
+    }) };
+  return [...admittedEditions(league).map(({ entry }) => entry), edition].slice(-FO_HISTORY_CAP);
+}

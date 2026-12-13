@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DraftNightCard } from '@/components/front-office-shared/DraftNightCard';
 import { buildDraftNight } from '@/lib/draftNight';
 import type { DraftNight } from '@/lib/draftNight';
@@ -20,6 +20,7 @@ import {
   type NhlContributors, type NhlGmTeam, type NhlGmPlayer,
 } from '@/lib/nhlFrontOffice';
 import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
+import { archiveNhlFoRounds, readNhlFoRoundArchive } from '@/lib/nhlFoRoundArchive';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
 import { FoRoundOpponents } from '@/components/front-office-shared/FoRoundOpponents';
 /* Round 631: waiving a man costs dead money and he cannot come back this season. */
@@ -342,6 +343,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
   const [tab, setTab] = useState<Tab | null>(null);
   const [myTeam, setMyTeam] = useState('');
   const [league, setLeague] = useState<NhlLeague | null>(null);
+  const archivedRounds = useMemo(() => league ? readNhlFoRoundArchive(league) : [], [league]);
   const [starting, setStarting] = useState(false), [startError, setStartError] = useState('');
   const startPending = useRef(false), alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -840,6 +842,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
   const finishDraft = (lg: NhlLeague, deskNow: GmDesk | null = gm) => {
       /* Round 987: with the desk on, the summer runs through the re-sign
          desk: nobody of yours leaves on the engine's coin flip. */
+      const roundArchive = archiveNhlFoRounds(lg, myTeam, roundHistory.current, lastRound.current);
       let notes: string[];
       let deskAfter = deskNow;
       if (deskNow) {
@@ -849,6 +852,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
         notes = [...summer.lines, ...summer.notes];
         setGm(deskAfter);
       } else notes = nhlOffseason(lg, Math.random, myTeam);
+      if (roundArchive) lg.roundArchive = roundArchive;
       setWaiverReceipt(null);
       /* Round 180: ownership re-reads the roster and sets next season's ask. */
       /* Round 192: what you said at the podium tilts the ask, then the
@@ -1259,7 +1263,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
 
   const room = nhlCapRoom(my, league.cap);
   const roundResults = <FoRoundResults completed={foCompletedRounds(league, NHL_FO_ROUNDS)} history={roundHistory.current} lastRound={lastRound.current}
-    gameClubs={{ team: myTeam, label }} />;
+    gameClubs={{ team: myTeam, label }} archived={{ season: league.season, entries: archivedRounds }} />;
   const strength = Math.round(nhlStrength(my));
 
   /* Round 204: the facts each box carries, decided in src/lib/foHub.ts so
@@ -1315,7 +1319,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
           onDesk={changeDesk}
           onNewFrontOffice={reset}
         />
-        {(roundHistory.current || lastRound.current) && roundResults}
+        {(roundHistory.current || lastRound.current || archivedRounds.length > 0) && roundResults}
       </div>
     );
   }

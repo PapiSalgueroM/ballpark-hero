@@ -66,7 +66,7 @@ export { premierLeagueRoundDates } from '@/lib/premierLeagueCalendar';
    here unchanged, so every import from this module keeps working; the
    fixture scripts/data/calDateFixture946.json, recorded before the move,
    proves the calendar built on them did not move a day. */
-import { addDays, dateKey, dayOfWeek, daysBetween, daysInMonth, shortDate } from '@/lib/calDate';
+import { addDays, dateKey, dayOfWeek, daysBetween, daysInMonth, isoDate, parseIsoDate, shortDate } from '@/lib/calDate';
 import type { CalDate } from '@/lib/calDate';
 import { tickingWeeksDone, tickingWeeksIn } from '@/lib/worldNights';
 export { addDays, dateKey, dayOfWeek, daysBetween, daysInMonth, MONTH_NAMES, shortDate } from '@/lib/calDate';
@@ -320,6 +320,22 @@ export function kickoffOf(state: CalendarCareer): CalDate {
   return usesPremierLeagueCalendar(state)
     ? premierLeagueKickoff(year)
     : seasonPlanOf(state)?.kickoff ?? seasonKickoff(year);
+}
+
+/** Conference publications stay visible once this career has reached their dates. */
+export function intercontinentalPublicationDay(
+  state: CalendarCareer & Pick<CareerState, 'annualIntercontinental' | 'calendar' | 'week'>,
+): CalDate | undefined {
+  if (!state.annualIntercontinental) return;
+  const current = state.week === 0 ? kickoffOf(state) : entryDatesOf(state)[state.week - 1];
+  const saved = state.annualIntercontinental.publicationThrough;
+  if (typeof saved !== 'string') return current;
+  try {
+    const previous = parseIsoDate(saved);
+    return !current || dateKey(previous) > dateKey(current) ? previous : current;
+  } catch {
+    return current;
+  }
 }
 
 /**
@@ -1289,6 +1305,13 @@ export function joinClubNow(career: CareerState): CareerState | null {
   /* Round 1501: the level's cheque and wage room on the new job (the identity on Normal). */
   carrySeniorClub(career, joined);
   restoreRivalInjuries(joined);
+  if (joined.annualIntercontinental) {
+    const before = intercontinentalPublicationDay(career);
+    const after = intercontinentalPublicationDay(joined);
+    if (before && (!after || dateKey(before) > dateKey(after))) {
+      joined.annualIntercontinental.publicationThrough = isoDate(before);
+    }
+  }
   const appointed = applyNewJobDials(joined);
   if (appointed.transferInstalments) settleTransferInstalments(appointed, {season:appointed.season, week:appointed.week});
   return appointed;

@@ -100,4 +100,7 @@ try {
   fs.rmSync(temp, { recursive: true, force: true });
   assert.deepEqual(report.sourceAfter, before, 'Production sources, tests and historical fixture must remain unchanged by execution');
 }
-console.log(`simCareerPracticeLifecycle: 22 mounted outcomes and the independent bank baseline passed; ${report.controls.length} copied faults rejected; source hold passed.`);
+console.log(`Mounted practice outcomes: ${report.baseline.passed - 1} passed.`);
+console.log('Independent rating bank: thresholds and player ceiling passed.');
+console.log(`Copied source controls: ${report.controls.length} rejected.`);
+console.log(`simCareerPracticeLifecycle: all assertions passed and all ${Object.keys(before).length} source hashes matched.`);

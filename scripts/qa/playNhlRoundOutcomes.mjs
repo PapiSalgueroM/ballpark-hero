@@ -1,5 +1,6 @@
 // Run against a built loopback site. FO_ROUND_OUTCOME_SPORT=mlb selects the baseball board.
 // Set NHL_ROUND_OUTCOME_CONTROL or MLB_ROUND_OUTCOME_CONTROL to wrong-winner for the selected sport.
+// NHL_ROUND_OUTCOME_ARCHIVE=1 extends the NHL walk through a saved offseason and archive reopen.
 import '../lib/offlineTransport.cjs';
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
@@ -13,6 +14,8 @@ assert(['nhl', 'mlb'].includes(sport), 'Unknown Front Office sport');
 const nhl = sport === 'nhl';
 const control = (nhl ? process.env.NHL_ROUND_OUTCOME_CONTROL : process.env.MLB_ROUND_OUTCOME_CONTROL) ?? '';
 assert(['', 'wrong-winner'].includes(control), 'Unknown round outcome control');
+const archive = process.env.NHL_ROUND_OUTCOME_ARCHIVE === '1';
+assert(!archive || (nhl && !control), 'The NHL archive walk has its own saved-outcome control.');
 const key = `${sport}-front-office-save-v1`;
 const team = 'BOS';
 const engine = nhl ? 'nhlFrontOffice' : 'mlbFrontOffice';
@@ -30,7 +33,8 @@ const { initLeague, bookSeason, keyedRng } = await import(`data:text/javascript;
 const league = initLeague(keyedRng(nhl ? 'NHL accepted outcome team' : 'MLB accepted outcome roster'));
 league.inSeasonRatings = true;
 league.schedule = bookSeason(league, keyedRng(nhl ? 'NHL accepted outcome fixtures' : 'MLB accepted outcome schedule'));
-const initial = JSON.stringify({ league, myTeam: team, phase: 'hub', titles: 0, seasonsPlayed: 0, draftClass: null, picksLeft: 0 });
+const initial = JSON.stringify({ league, myTeam: team, phase: 'hub', titles: 0, seasonsPlayed: 0, draftClass: null, picksLeft: 0,
+  ...(archive ? { trust: 100 } : {}) });
 const outcomes = nhl ? [
   { fixtureIndex: 11, home: 'BOS', away: 'DAL', winner: 'BOS', overtime: false },
   { fixtureIndex: 30, home: 'NYR', away: 'BOS', winner: 'NYR', overtime: true },
@@ -54,6 +58,10 @@ const labels = nhl ? [
   ['Away at Colorado Rockies', 'Win'], ['Home vs Atlanta Braves', 'Loss'], ['Home vs Miami Marlins', 'Loss'],
   ['Away at Milwaukee Brewers', 'Loss'], ['Away at Los Angeles Angels', 'Win'], ['Home vs Los Angeles Dodgers', 'Loss'],
 ];
+if (process.argv.includes('--fixture-only')) {
+  console.log(`${sport.toUpperCase()} ${league.season}: ${outcomes.length} fixtures and original outcomes verified for the opening round`);
+  process.exit(0);
+}
 
 const browser = await chromium.launch({ args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
 try {
@@ -114,6 +122,58 @@ try {
       assert.equal(await raw(), accepted);
       assert.deepEqual(errors, []);
       console.log(`${width}px ${control || 'positive'} ${sport.toUpperCase()} outcome receipts passed`);
+      if (archive) {
+        for (let n = 3; n < 20; n++) {
+          await page.getByRole('button', { name: `Play Round ${n}`, exact: true }).click();
+          await waitForSavedRound(n);
+        }
+        await page.getByRole('button', { name: 'Final stretch + playoffs', exact: true }).click();
+        await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.phase === 'recap', key);
+        const recap = JSON.parse(await raw());
+        assert.equal(recap.roundHistory.rounds.length, 20);
+        assert.equal(recap.roundHistory.rounds.flatMap(row => row.gameOutcomes).length, 80);
+        await page.reload();
+        await page.getByRole('button', { name: 'Go to the draft', exact: true }).click();
+        await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.phase === 'draft', key);
+        const draft = JSON.parse(await raw());
+        assert.deepEqual(draft.postseason, recap.postseason);
+        assert.deepEqual(draft.roundHistory, recap.roundHistory);
+        for (let i = 0; i < 8; i++) {
+          const before = await raw();
+          if (JSON.parse(before).phase === 'hub') break;
+          await page.getByRole('region', { name: 'Draft prospects' }).getByRole('button', { name: /· age \d+/ }).first().click();
+          await page.waitForFunction(({ key, before }) => localStorage.getItem(key) !== before, { key, before });
+        }
+        const rolled = await raw();
+        const settled = JSON.parse(rolled);
+        assert.equal(settled.phase, 'hub');
+        assert.equal(settled.league.season, recap.league.season + 1);
+        assert.equal(settled.league.round, 1);
+        const edition = settled.league.roundArchive[0];
+        assert.deepEqual(edition.rounds, recap.roundHistory.rounds.map(row => ({
+          round: row.round, wins: row.wins, losses: row.losses, otLosses: row.otLosses,
+          booked: row.gameOutcomes.map(game => [game.fixtureIndex, game.home, game.away]),
+          outcomes: row.gameOutcomes.map(game => [game.winner, game.overtime]),
+        })));
+        await page.reload();
+        await open();
+        await round.getByRole('combobox', { name: 'Played round' }).selectOption('1');
+        await round.getByText(tally, { exact: true }).waitFor();
+        assert.deepEqual(await displayed(), labels);
+        assert.equal(await raw(), rolled);
+        edition.rounds[0].outcomes[0][0] = invalidWinner;
+        const damaged = JSON.stringify(settled);
+        assert.notEqual(damaged, rolled);
+        await page.evaluate(({ key, damaged }) => localStorage.setItem(key, damaged), { key, damaged });
+        await page.reload();
+        await open();
+        await round.getByRole('combobox', { name: 'Played round' }).selectOption('1');
+        await round.getByText(tally, { exact: true }).waitFor();
+        assert.equal(await lines.count(), 0);
+        assert.equal(await raw(), damaged);
+        assert.deepEqual(errors, []);
+        console.log(`${width}px NHL offseason stored 80 own-club outcomes, reopened Round 1 exactly and isolated its damaged winner`);
+      }
     } finally {
       await context.close();
     }

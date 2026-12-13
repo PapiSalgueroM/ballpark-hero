@@ -11,10 +11,14 @@ const port = Number(process.env.CM_CONCACAF_PORT || 4376);
 const site = new URL(process.env.BASE || `http://127.0.0.1:${port}`);
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname), 'Use a loopback build.');
 const useUpcoming = process.env.CM_CONCACAF_CONTROL === 'upcoming-date';
+const handoff = process.env.CM_CONCACAF_HANDOFF === '1';
+const clearPublication = process.env.CM_CONCACAF_CONTROL === 'unrecorded-handoff';
+assert(!clearPublication || handoff, 'The publication control needs the accepted Nantes appointment.');
+assert(!useUpcoming || !handoff, 'The upcoming-date control needs the pre-announcement Arsenal fixture.');
 const bundle = await build({ stdin: { resolveDir: process.cwd(), loader: 'ts', contents: `
-  import { loadCareer, playNextEntry, startCareer } from './src/lib/clubManager';
+  import { applyForJob, loadCareer, playNextEntry, startCareer } from './src/lib/clubManager';
   import { turnOnNoSack } from './src/lib/clubManagerStart';
-  import { entryDatesOf, kickoffOf } from './src/lib/clubManagerCalendar';
+  import { entryDatesOf, joinClubNow, kickoffOf } from './src/lib/clubManagerCalendar';
   import { ANNUAL_INTERCONTINENTAL_EDITION } from './src/lib/clubIntercontinentalCup';
   import { CONCACAF_2027_PREVIEW } from './src/data/clubManagerConcacaf2027Preview';
   import { libertadores2027CalendarOn } from './src/data/clubManagerLibertadores2027Calendar';
@@ -22,7 +26,7 @@ const bundle = await build({ stdin: { resolveDir: process.cwd(), loader: 'ts', c
   import { keyedRng } from './src/lib/keyedRng';
   export { CONCACAF_2027_PREVIEW };
   export const libertadoresOn = date => libertadores2027CalendarOn(parseIsoDate(date));
-  export function fixture() {
+  export function fixture(handoff) {
     const random = Math.random;
     const clock = Date.now;
     try {
@@ -32,10 +36,27 @@ const bundle = await build({ stdin: { resolveDir: process.cwd(), loader: 'ts', c
         { intercontinentalEdition: ANNUAL_INTERCONTINENTAL_EDITION }));
       const day = (career: typeof state) => isoDate(entryDatesOf(career)[career.week - 1] ?? kickoffOf(career));
       while (state.week < state.calendar.length) {
+        if (handoff && day(state) === '2026-11-28' && !state.jobHunt?.open) {
+          Math.random = () => 0;
+          const applied = applyForJob(state, 'Nantes');
+          if (!applied) throw Error('Expected the original Nantes application to go out.');
+          state = applied;
+          Math.random = keyedRng('cm-annual-icc-qualifier');
+        }
         const next = playNextEntry(state, { skipHalftime: true, noCoach: true });
         if (next.state.week <= state.week) throw Error('The calendar failed to advance.');
         if (day(next.state) >= CONCACAF_2027_PREVIEW.publishedOn) {
           if (next.kind !== 'match') throw Error('Expected the publication boundary to cross on a managed match.');
+          if (handoff) {
+            if (next.state.jobHunt?.open?.status !== 'accepted'
+              || !next.state.inbox.some(message => message.options.some(option => option.effect === 'joinNow'))) {
+              throw Error('Expected a real accepted offer in the Arsenal inbox.');
+            }
+            const joined = joinClubNow(next.state);
+            const state = joined && loadCareer(JSON.stringify(joined));
+            if (state?.clubName !== 'Nantes') throw Error('Expected to reopen the accepted Nantes move.');
+            return { before: '2026-12-05', after: day(next.state), state, joinedDay: day(state) };
+          }
           return { before: day(state), after: day(next.state), state: loadCareer(JSON.stringify(state)),
             continental: next.state.annualIntercontinental };
         }
@@ -47,33 +68,42 @@ const bundle = await build({ stdin: { resolveDir: process.cwd(), loader: 'ts', c
 ` }, bundle: true, write: false, format: 'esm', platform: 'node', define: { 'import.meta.env': '{}' } });
 const { fixture, CONCACAF_2027_PREVIEW: preview, libertadoresOn } =
   await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
-const { state, before, after, continental } = fixture();
+const { state, before, after, continental, joinedDay } = fixture(handoff);
 assert.ok(before < preview.publishedOn && after >= preview.publishedOn);
 assert.equal(libertadoresOn('2026-08-24'), undefined);
 assert.equal(libertadoresOn('2026-08-25').rounds.length, 10);
 assert.equal(libertadoresOn('2026-12-08').preliminaryDraw, undefined);
 assert.equal(libertadoresOn('2026-12-09').preliminaryDraw, '2026-12-17');
 const base = { ...state, inSeasonRatings: true };
+if (handoff) {
+  assert.equal(joinedDay, '2026-12-05');
+  assert.equal(base.annualIntercontinental.publicationThrough, after);
+  if (clearPublication) {
+    const prior = JSON.stringify(base.annualIntercontinental);
+    base.annualIntercontinental = { ...base.annualIntercontinental };
+    delete base.annualIntercontinental.publicationThrough;
+    assert.notEqual(JSON.stringify(base.annualIntercontinental), prior);
+  }
+}
 console.log(`Actual fixture advances Arsenal from ${before} to ${after}, across the ${preview.publishedOn} announcement.`);
+if (handoff) console.log(`The accepted Nantes job retains ${after} for publications with a domestic calendar at ${joinedDay}.`);
 if (process.env.CM_CONCACAF_FIXTURE_ONLY === '1') process.exit(0);
 
 // Change exactly the last-reached week index used by the built Cups branch.
 let control;
 if (useUpcoming) {
   const chunks = readdirSync('dist/assets').filter(file => file.endsWith('.js'));
-  const candidates = chunks.map(file => ({ file, source: readFileSync(`dist/assets/${file}`, 'utf8') }))
-    .filter(({ source }) => source.includes('data-cm-concacaf-preview') && source.includes('"data-cm-cups-view":"icc"'));
-  assert.equal(candidates.length, 1, 'Locate the actual built cups branch and its preview.');
-  const { file, source } = candidates[0];
-  const marker = source.indexOf('"data-cm-cups-view":"icc"');
-  const start = source.lastIndexOf('.at==="icc"', marker);
-  const branch = source.slice(start, marker);
-  assert.ok(start >= 0 && branch.includes('.week===0'), 'Locate the saved calendar day selection in the Intercontinental branch.');
-  const index = '.week-1]';
-  assert.equal(branch.split(index).length, 2, 'The control needs exactly one last-played week index.');
-  const altered = branch.replace(index, '.week]');
-  assert.notEqual(altered, branch);
-  control = { path: `/assets/${file}`, body: source.slice(0, start) + altered + source.slice(marker) };
+  const lastReached = /([$\w]+)\.week===0\?[$\w]+\(\1\):[$\w]+\(\1\)\[\1\.week-1\](?=[;,](?:const )?[$\w]+=\1\.annualIntercontinental\.publicationThrough)/g;
+  const candidates = chunks.flatMap(file => {
+    const source = readFileSync(`dist/assets/${file}`, 'utf8');
+    return [...source.matchAll(lastReached)].map(([selection]) => ({ file, source, selection }));
+  });
+  assert.equal(candidates.length, 1, 'Locate the built publication reader and its unique reached-day selection.');
+  const { file, source, selection } = candidates[0];
+  const body = source.replace(selection, selection.replace('.week-1]', '.week]'));
+  assert.notEqual(body, source);
+  assert(!body.includes(selection));
+  control = { path: `/assets/${file}`, body };
 }
 
 const server = process.env.BASE ? null : spawn(process.execPath, ['scripts/lib/hostLikeServer.mjs', 'dist', String(port)],
@@ -152,6 +182,23 @@ try {
       await page.goto(new URL('/club-manager', site).href, { waitUntil: 'domcontentloaded' });
       await resume(page);
       const parked = await managerRaw(page);
+      if (handoff) {
+        for (let read = 0; read < 2; read++) {
+          assert.equal(decodeManager(parked).clubName, 'Nantes');
+          await cups(page);
+          assert.equal(await cardFor(page).count(), clearPublication ? 0 : 1);
+          if (!clearPublication) await review(page);
+          await reviewLibertadores(page, !clearPublication);
+          assert.equal(await managerRaw(page), parked, 'Viewing the Nantes calendar leaves the admitted save exact.');
+          if (read === 0) {
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await resume(page);
+          }
+        }
+        assert.deepEqual(errors, []);
+        console.log(`${width}px: both publications ${clearPublication ? 'stay hidden in the removed-field control' : 'stay visible after the Nantes move and reload'}.`);
+        continue;
+      }
       await cups(page);
       assert.equal(await cardFor(page).count(), useUpcoming ? 1 : 0);
       await reviewLibertadores(page, useUpcoming);

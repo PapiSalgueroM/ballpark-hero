@@ -2,42 +2,64 @@ import { useState } from 'react';
 import type { FoRoundHistory, FoRoundRecord } from '@/lib/foRoundHistory';
 
 export function FoRoundResults({
-  completed, history, lastRound, gameClubs,
+  completed, history, lastRound, gameClubs, archived,
 }: {
   completed: number;
   history: FoRoundHistory | null;
   lastRound: FoRoundRecord | null;
   gameClubs?: { team: string; label: (id: string) => string };
+  archived?: { season: number; entries: FoRoundHistory[] };
 }) {
-  const [selected, setSelected] = useState<{ latest: number; round: number } | null>(null);
-  if (completed === 0) return null;
-  const round = selected?.latest === completed ? selected.round : completed;
-  const record = history?.rounds.find(row => row.round === round);
-  const result = record ?? (lastRound?.round === round ? lastRound : null);
+  const [edition, setEdition] = useState<{ current: number; completed: number; year: number } | null>(null);
+  const [selected, setSelected] = useState<{ season: number | undefined; latest: number; round: number } | null>(null);
+  const pick = edition?.current === archived?.season && edition?.completed === completed ? edition.year : undefined;
+  const past = archived?.entries.find(entry => entry.season === pick) ?? (completed === 0 ? archived?.entries.at(-1) : undefined);
+  const season = past?.season ?? archived?.season;
+  const rounds = past ? past.rounds.map(row => row.round).sort((a, b) => b - a) : Array.from({ length: completed }, (_, i) => completed - i);
+  const latest = rounds[0];
+  if (!latest) return null;
+  const round = selected?.latest === latest && selected.season === season ? selected.round : latest;
+  const record = (past ?? history)?.rounds.find(row => row.round === round);
+  const result = record ?? (!past && lastRound?.round === round ? lastRound : null);
+  const club = past?.team ?? gameClubs?.team;
 
   return (
     <section aria-label="Round results" className="space-y-2 rounded-2xl border border-border bg-card p-3 text-left text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">Round {round} results</h3>
-        {completed > 1 && (
+        <h3 className="font-semibold">{past ? `${past.season} · ` : ''}Round {round} results</h3>
+        {archived && archived.entries.length + (completed ? 1 : 0) > 1 && (
+          <label className="flex items-center gap-2 text-muted-foreground">
+            Season
+            <select className="min-h-[44px] rounded-lg border border-border bg-background px-2 text-xs text-foreground" value={season}
+              onChange={event => {
+                setEdition({ current: archived.season, completed, year: Number(event.target.value) });
+                setSelected(null);
+              }}>
+              {completed > 0 && <option value={archived.season}>{archived.season}</option>}
+              {[...archived.entries].reverse().map(entry => <option key={entry.season} value={entry.season}>{entry.season}</option>)}
+            </select>
+          </label>
+        )}
+        {rounds.length > 1 && (
           <label className="flex items-center gap-2 text-muted-foreground">
             Played round
             <select className="min-h-[44px] rounded-lg border border-border bg-background px-2 text-xs text-foreground"
-              value={round} onChange={event => setSelected({ latest: completed, round: Number(event.target.value) })}>
-              {Array.from({ length: completed }, (_, i) => completed - i).map(n => <option key={n} value={n}>Round {n}</option>)}
+              value={round} onChange={event => setSelected({ season, latest, round: Number(event.target.value) })}>
+              {rounds.map(n => <option key={n} value={n}>Round {n}</option>)}
             </select>
           </label>
         )}
       </div>
       {result ? (
         <>
+          {past && gameClubs && <p className="text-muted-foreground">{gameClubs.label(past.team)}</p>}
           <p className="font-medium">Won {result.wins} · Lost {result.losses}{result.otLosses !== undefined && ` · OT losses ${result.otLosses}`}</p>
           {result.reports?.map((line, i) => <p key={i} className="text-muted-foreground">{line}</p>)}
           {gameClubs && result.gameOutcomes?.length ? (
             <ul aria-label="Game outcomes" className="space-y-1 text-muted-foreground">
               {result.gameOutcomes.map(game => {
-                const home = game.home === gameClubs.team;
-                const won = game.winner === gameClubs.team;
+                const home = game.home === club;
+                const won = game.winner === club;
                 const outcome = game.overtime ? (won ? 'OT win' : 'OT loss') : (won ? 'Win' : 'Loss');
                 const opponent = gameClubs.label(home ? game.away : game.home);
                 return <li key={game.fixtureIndex} className="flex justify-between gap-2">
@@ -47,7 +69,7 @@ export function FoRoundResults({
               })}
             </ul>
           ) : null}
-          <div className="rounded-lg border border-border/60 px-2 py-1.5">
+          {!past && <div className="rounded-lg border border-border/60 px-2 py-1.5">
             <h4 className="font-semibold">Rating changes</h4>
             {record?.changes?.length ? (
               <ul aria-label="Rating changes" className="mt-1 flex max-h-24 flex-wrap gap-x-3 gap-y-1 overflow-y-auto text-muted-foreground">
@@ -58,7 +80,7 @@ export function FoRoundResults({
             ) : (
               <p className="text-muted-foreground">{record?.changes ? 'No rating changes this round.' : 'Rating changes are unavailable for this round.'}</p>
             )}
-          </div>
+          </div>}
         </>
       ) : (
         <p className="text-muted-foreground">Results and rating changes are unavailable for this round.</p>

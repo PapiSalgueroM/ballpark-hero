@@ -200,6 +200,16 @@ describe("leagueInYear", () => {
     expect(clubLedgerSeason("Hellas Verona", 2002)).toBeNull();
     expect(clubLedgerSeason("AC Chievo Verona", 2019)).toBeNull();
   });
+  it.each([1995, 1996, 1997, 1998, 2000])("does not assign the current Vicenza profile to the unnamed %i entry", year => {
+    const listed = CAREER_CLUB_POOL.find(row => row.id === "cm-vicenza")!;
+    const edition = ledgerLeague("Serie A", year)!;
+    expect(edition.others).toContain("vicenza");
+    expect(edition.clubs.length + edition.others.length).toBe(18);
+    expect(adjustClubsForYear([listed], year)).toEqual([]);
+    expect(leagueInYear(listed, year)).toBeNull();
+    expect(clubLedgerSeason(listed.name, year)).toBeNull();
+    expect(leagueInYear(listed, 2026)).toBe("Serie B");
+  });
 });
 
 describe("clubLedgerSeason and ledgerLeague", () => {

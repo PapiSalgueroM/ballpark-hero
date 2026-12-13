@@ -4,6 +4,12 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- NHL Front Office archives the managed club's results through the draft. Round results reopens the booked opponents and overtime outcomes. [NHL history](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#nhl-offseason-archive)
+
+- Club Manager keeps already published Concacaf and Libertadores notices visible when a midseason appointment changes the club's match dates. [Publication handoff](audits/CLUB-MANAGER-CONCACAF-2027-PREVIEW-2026-12-12.md#midseason-appointments)
+
+- Soccer Career declines five unverified historical matches for the current Vicenza profile. The original Serie A fields retain all 18 members in each edition. [Historical membership](audits/SOCCER-CAREER-SIX-SERIE-A-MEMBERSHIPS-2026-12-12.md#current-only-vicenza-profile)
+
 - NFL Front Office carries the completed regular season's scores into the draft rollover. The existing Played week view can reopen archived editions. [NFL archive](audits/NFL-FRONT-OFFICE-REGULAR-SEASON-ARCHIVE-2026-12-12.md)
 
 - Both soccer modes check an existing Club World Cup draw note against recorded head-to-head results before showing it. [Cup qualification](audits/SOCCER-2025-CLUB-WORLD-CUP-DRAW-2026-12-12.md#conduct-inputs-and-saved-head-to-head-checks)

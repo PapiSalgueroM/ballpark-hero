@@ -4,12 +4,18 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CupsPanel } from '@/components/club-manager/WorldCompScreen';
 import { CONCACAF_2027_PREVIEW, concacaf2027PreviewOn } from '@/data/clubManagerConcacaf2027Preview';
 import { isoDate, parseIsoDate } from '@/lib/calDate';
-import { startCareer, type CareerState } from '@/lib/clubManager';
-import { entryDatesOf } from '@/lib/clubManagerCalendar';
+import { applyForJob, loadCareer, playNextEntry, startCareer, trimCareer, type CareerState } from '@/lib/clubManager';
+import { entryDatesOf, joinClubNow, kickoffOf } from '@/lib/clubManagerCalendar';
+import { turnOnNoSack } from '@/lib/clubManagerStart';
+import { keyedRng } from '@/lib/keyedRng';
 import { ANNUAL_INTERCONTINENTAL_EDITION } from '@/lib/clubIntercontinentalCup';
 
 beforeEach(() => { vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); });
 afterEach(() => { vi.restoreAllMocks(); });
+
+const cupsPanel = (career: CareerState) => <MemoryRouter>
+  <CupsPanel career={career} onClubClick={() => {}} cupTitle="Domestic cup" cupValue="FA Cup" uclHeading={<div>Champions League</div>} />
+</MemoryRouter>;
 
 it('keeps the named field and all published round windows separate from unknown match assignments', () => {
   const preview = concacaf2027PreviewOn(parseIsoDate('2026-12-07'))!;
@@ -44,14 +50,10 @@ it('reveals the preview from the last reached save date and keeps both annual an
   const earlier = { ...announced, annualIntercontinental: undefined, intercontinentalCup2025: [] };
   const acceptedBytes = JSON.stringify(announced);
   const earlierBytes = JSON.stringify(earlier);
-  const panel = (career: CareerState) => <MemoryRouter>
-    <CupsPanel career={career} onClubClick={() => {}} cupTitle="Domestic cup" cupValue="FA Cup" uclHeading={<div>Champions League</div>} />
-  </MemoryRouter>;
-
-  const view = render(panel(scheduled));
+  const view = render(cupsPanel(scheduled));
   fireEvent.click(view.container.querySelector('[data-cm-world-tile="icc"]')!);
   expect(view.container.querySelector('[data-cm-concacaf-preview]')).toBeNull();
-  view.rerender(panel(announced));
+  view.rerender(cupsPanel(announced));
   const card = view.container.querySelector('[data-cm-concacaf-preview]')!;
   fireEvent.click(within(card as HTMLElement).getByText('2027 Concacaf Champions Cup preview'));
   fireEvent.click(within(card as HTMLElement).getByText('Announced clubs'));
@@ -62,7 +64,61 @@ it('reveals the preview from the last reached save date and keeps both annual an
   expect(card.querySelector('time[datetime="2027-06-05"]')).toHaveTextContent('Jun 5');
   expect(card.querySelectorAll('time')).toHaveLength(23);
   expect(JSON.stringify(announced)).toBe(acceptedBytes);
-  view.rerender(panel(earlier));
+  view.rerender(cupsPanel(earlier));
   expect(view.container.querySelector('[data-cm-concacaf-preview]')).toBeNull();
   expect(JSON.stringify(earlier)).toBe(earlierBytes);
+});
+
+it('keeps both published announcements after a real accepted inbox move rolls the home calendar backward', () => {
+  const random = vi.spyOn(Math, 'random').mockImplementation(keyedRng('cm-annual-icc-qualifier'));
+  vi.spyOn(Date, 'now').mockReturnValue(1793000000000);
+  let career = turnOnNoSack(startCareer('Arsenal', 'now', undefined, undefined, undefined, undefined,
+    { intercontinentalEdition: ANNUAL_INTERCONTINENTAL_EDITION }));
+  const reached = (state: CareerState) => isoDate(entryDatesOf(state)[state.week - 1] ?? kickoffOf(state));
+  const through = (date: string) => {
+    while (reached(career) < date) {
+      const next = playNextEntry(career, { skipHalftime: true, noCoach: true }).state;
+      expect(next.week).toBeGreaterThan(career.week);
+      career = next;
+    }
+    expect(reached(career)).toBe(date);
+  };
+  through('2026-11-28');
+  random.mockReturnValue(0);
+  career = applyForJob(career, 'Nantes')!;
+  expect(career.jobHunt?.open?.status).toBe('pending');
+  random.mockImplementation(keyedRng('cm-annual-icc-qualifier'));
+  through('2026-12-05');
+  const view = render(cupsPanel(career));
+  fireEvent.click(view.container.querySelector('[data-cm-world-tile="icc"]')!);
+  const fixtures = '[data-cm-libertadores-calendar]';
+  const draw = `${fixtures} time[datetime="2026-12-17"]`;
+  expect(view.container.querySelector('[data-cm-concacaf-preview]')).toBeNull();
+  expect(view.container.querySelector(fixtures)).toBeInTheDocument();
+  expect(view.container.querySelector(draw)).toBeNull();
+
+  through('2026-12-12');
+  expect(career.jobHunt?.open).toMatchObject({ club: 'Nantes', status: 'accepted' });
+  expect(career.inbox.some(message => message.options.some(option => option.effect === 'joinNow'))).toBe(true);
+  view.rerender(cupsPanel(career));
+  expect(view.container.querySelector('[data-cm-concacaf-preview]')).toBeInTheDocument();
+  expect(view.container.querySelector(draw)).toBeInTheDocument();
+  const original = JSON.stringify(career);
+  const joined = joinClubNow(career)!;
+  expect(JSON.stringify(career)).toBe(original);
+  expect(joined.clubName).toBe('Nantes');
+  expect(reached(joined)).toBe('2026-12-05');
+  expect(joined.annualIntercontinental?.publicationThrough).toBe('2026-12-12');
+  const saved = JSON.stringify(trimCareer(loadCareer(JSON.stringify(joined))!));
+  const restored = loadCareer(saved)!;
+  expect(JSON.stringify(trimCareer(restored))).toBe(saved);
+  view.rerender(cupsPanel(restored));
+  expect(view.container.querySelector('[data-cm-concacaf-preview]')).toBeInTheDocument();
+  expect(view.container.querySelector(draw)).toBeInTheDocument();
+  expect(JSON.stringify(restored.annualIntercontinental)).toBe(JSON.stringify(joined.annualIntercontinental));
+  const { publicationThrough, ...earlier } = restored.annualIntercontinental!;
+  expect(publicationThrough).toBeDefined();
+  view.rerender(cupsPanel({ ...restored, annualIntercontinental: earlier }));
+  expect(view.container.querySelector('[data-cm-concacaf-preview]')).toBeNull();
+  expect(view.container.querySelector(draw)).toBeNull();
 });

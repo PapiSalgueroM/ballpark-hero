@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, HelpCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { CareerState, CupRound, TableRow } from '@/lib/clubManager';
 import { careerLeagueOf, championsLeagueScorerRace, cupSatOutBy, domesticCupScorerRace, uclGroupRule, worldUclFormatOf } from '@/lib/clubManager';
-import { entryDatesOf, kickoffOf, shortDate, worldYearOf, type CalDate } from '@/lib/clubManagerCalendar';
+import { intercontinentalPublicationDay, shortDate, worldYearOf, type CalDate } from '@/lib/clubManagerCalendar';
 import { uclGroupFootnote } from '@/lib/clubManagerUclGroups';
 import { leaguePhaseFootnote } from '@/lib/uclLeaguePhase';
 import type { WorldCompKey, WorldKoRound } from '@/lib/worldCompetition';
@@ -869,7 +869,7 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
       </div>
     );
   } else if (nav.at === 'icc' && showIntercontinentalCup) {
-    const day = annual && (career.week === 0 ? kickoffOf(career) : entryDatesOf(career)[career.week - 1]);
+    const day = intercontinentalPublicationDay(career);
     body = (
       <div className="space-y-2" data-cm-cups-view="icc">
         <Back label="Cups" onClick={() => go(HOME)} />

@@ -8,6 +8,8 @@ export type FoRoundGameOutcome = {
   overtime?: boolean;
 };
 
+type FoRoundBookedGame = Pick<FoRoundGameOutcome, 'fixtureIndex' | 'home' | 'away'>;
+
 type FoRoundOutcomeMode = 'overtime' | 'winner-only';
 
 export type FoRoundRecord = {
@@ -40,13 +42,21 @@ export const foCompletedRounds = (league: RoundLeague, limit: number): number =>
 export function readFoRoundGameOutcomes(value: unknown, league: RoundLeague, team: string, round: FoRoundRecord,
   mode: FoRoundOutcomeMode = 'overtime'): FoRoundGameOutcome[] | undefined {
   const booked = league.schedule?.[round.round - 1];
-  const overtime = mode === 'overtime';
-  if (!Array.isArray(value) || !booked || overtime !== (round.otLosses !== undefined)) return undefined;
-  const expected = booked.flatMap((fixture, fixtureIndex) => {
+  if (!Array.isArray(value) || !Array.isArray(booked)) return undefined;
+  return readFoBookedRoundOutcomes(value, ownFoRoundBookings(booked, team), league.teams, team, round, mode);
+}
+
+export function ownFoRoundBookings(booked: readonly string[], team: string): FoRoundBookedGame[] {
+  return booked.flatMap((fixture, fixtureIndex) => {
     const [home, away] = fixture.split('-');
     return home === team || away === team ? [{ fixtureIndex, home, away }] : [];
   });
-  if (expected.length === 0 || value.length !== expected.length) return undefined;
+}
+
+export function readFoBookedRoundOutcomes(value: unknown, expected: readonly FoRoundBookedGame[], teams: RoundLeague['teams'],
+  team: string, round: FoRoundRecord, mode: FoRoundOutcomeMode = 'overtime'): FoRoundGameOutcome[] | undefined {
+  const overtime = mode === 'overtime';
+  if (!Array.isArray(value) || overtime !== (round.otLosses !== undefined) || expected.length === 0 || value.length !== expected.length) return undefined;
   let wins = 0, losses = 0, otLosses = 0;
   const games: FoRoundGameOutcome[] = [];
   for (const [index, fixture] of expected.entries()) {
@@ -54,8 +64,8 @@ export function readFoRoundGameOutcomes(value: unknown, league: RoundLeague, tea
     if (!input || typeof input !== 'object') return undefined;
     const row = input as Partial<FoRoundGameOutcome>;
     if (row.fixtureIndex !== fixture.fixtureIndex || row.home !== fixture.home || row.away !== fixture.away
-      || !Object.prototype.hasOwnProperty.call(league.teams, fixture.home)
-      || !Object.prototype.hasOwnProperty.call(league.teams, fixture.away) || fixture.home === fixture.away
+      || !Object.prototype.hasOwnProperty.call(teams, fixture.home)
+      || !Object.prototype.hasOwnProperty.call(teams, fixture.away) || fixture.home === fixture.away
       || (row.winner !== fixture.home && row.winner !== fixture.away)
       || (overtime ? typeof row.overtime !== 'boolean' : row.overtime !== undefined)) return undefined;
     if (row.winner === team) wins++;

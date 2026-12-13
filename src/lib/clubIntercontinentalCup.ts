@@ -49,6 +49,8 @@ export function intercontinentalCupSchedule(year: IntercontinentalCupYear) {
 
 export interface AnnualIntercontinentalState {
   edition: typeof ANNUAL_INTERCONTINENTAL_EDITION;
+  /** Accepted day carried over when a midseason job changes the club calendar. */
+  publicationThrough?: string;
   openingMatches: IntercontinentalCupMatch[];
   uefaQualifiers: { year: number; club: string }[];
   ofc2027?: Ofc2027Record;
