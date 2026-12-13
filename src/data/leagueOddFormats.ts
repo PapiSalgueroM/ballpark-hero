@@ -47,6 +47,10 @@
    Qualifikation für die Meister- beziehungsweise Qualifikationsgruppe").
    The games after the split were not read from two hosts: `after` is null.
 
+   K League 1 2026: 12 clubs play 33 rounds, then two groups of six play
+   five more each. The league's competition rules and The Korea Times agree.
+   The career model carries this 2026 lineup forward like the other rows.
+
    Waiting, no row yet, each one format host short (the lineups are read):
    Liga MX, the A-League, the Danish Superliga and Super League Greece
    (ESPN's fixture feed only), the Swiss Super League and the HNL (no format
@@ -71,6 +75,7 @@ export interface OddFormat {
 }
 export const ODD_FORMATS: Readonly<Record<string, readonly OddFormat[]>> = {
   "Scottish Premiership": [{ from: 2026, clubs: 12, games: 33, after: null, shape: 'split', words: "splits in two late in the season" }],
+  "K League 1": [{ from: 2026, clubs: 12, games: 33, after: 5, shape: 'split', words: "splits into two groups late in the season" }],
   "MLS": [{ from: 2026, clubs: 30, games: 34, after: null, shape: 'conferences', words: "plays in two conferences" }],
   "Austrian Bundesliga": [{ from: 2026, clubs: 12, games: 22, after: null, shape: 'split', words: "splits in two after the regular season" }],
 };

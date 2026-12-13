@@ -469,6 +469,7 @@ function ledgerMember(club: string, year: number): LedgerMember | null {
     ?? (identity === "boulogne sur mer co" || identity === "u s boulogne cote d opale" ? byClub.get("#boulogne") : undefined)
     ?? (identity === "dijon fco" ? byClub.get("#dijon") : undefined)
     ?? (identity === "stade de reims" ? byClub.get("#reims") : undefined)
+    ?? (identity === "hellas verona" ? byClub.get("#verona") : undefined)
     ?? null;
 }
 

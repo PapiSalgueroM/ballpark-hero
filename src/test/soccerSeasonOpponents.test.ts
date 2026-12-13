@@ -39,7 +39,7 @@ function withoutLabels(season: DerivedSeason) {
   return { ...season, labels: undefined };
 }
 
-function earlierClubSave(year: number, era: string, spelling: string, name: string, playerName: string) {
+function earlierClubSave(year: number, era: string, spelling: string, name: string, playerName: string, academyClub?: string) {
   const club = FALLBACK_CLUBS.find(c => c.name === name)!;
   const stats = { pace: 87, shooting: 87, passing: 87, dribbling: 87, defending: 87, physical: 87, reflexes: 87 };
   const random = Math.random, clock = Date.now;
@@ -48,7 +48,7 @@ function earlierClubSave(year: number, era: string, spelling: string, name: stri
   Date.now = () => Date.parse(`${year}-08-01T12:00:00Z`);
   try {
     const academy = initCareer(playerName, club.country, 'ST', era, stats, 87,
-      year - 1, FALLBACK_CLUBS, null, 95, null, null);
+      year - 1, FALLBACK_CLUBS, null, 95, null, null, academyClub);
     const start: CareerState = { ...academy, phase: 'playing', age: 21, currentClub: spelling,
       currentClubCountry: club.country, currentClubTier: club.tier, currentClubColor: club.color,
       currentLeague: club.league, contractYearsLeft: 3 };
@@ -129,7 +129,10 @@ describe('Soccer Career Season Centre opponent names', () => {
   ] as const)('labels an unidentified opponent as %s without moving already named %i fixtures', (opponent, year, club, clubCountry, leagueSize) => {
     const row = seasonRow({ year, club, clubCountry, leagueSize, leagueFinish: 7 });
     const { ctx, season } = derive(row);
-    const newlyLinked = ['Cremonese', 'Benevento', 'Empoli', 'Montpellier', 'Sampdoria', 'Metz', 'Saint-Etienne', 'Guingamp', 'Palermo', 'Sochaux'];
+    const newlyLinked = [
+      'Cremonese', 'Benevento', 'Empoli', 'Montpellier', 'Sampdoria', 'Metz', 'Saint-Etienne', 'Guingamp', 'Palermo', 'Sochaux',
+      'Nancy', 'Grenoble', 'Boulogne', 'Dijon', 'Reims', 'Ascoli', 'Cesena', 'Modena', 'Padova', 'Pisa', 'Verona',
+    ];
     const previousCtx = { ...ctx, named: ctx.named.filter(name => !newlyLinked.includes(name)), historicalLinkedNames: undefined };
     const previous = deriveSeason(SOCCER, row, previousCtx)!;
     const slot = season.labels.findIndex(label => label.name === opponent);
@@ -219,6 +222,12 @@ describe('Soccer Career Season Centre opponent names', () => {
     ['Boulogne', "U.S. Boulogne Cote d'Opale", 2009, '2005-09', 'Ligue 1', 16, 20],
     ['Dijon', 'Dijon FCO', 2020, '2020s', 'Ligue 1', 12, 20],
     ['Reims', 'Stade de Reims', 2020, '2020s', 'Ligue 1', 11, 20],
+    ['Ascoli', 'Ascoli Calcio', 2005, '2005-09', 'Serie A', 11, 20],
+    ['Cesena', 'AC Cesena', 2014, '2010-14', 'Serie A', 15, 20],
+    ['Modena', 'Modena FC', 2002, '2000-04', 'Serie A', 11, 18],
+    ['Padova', 'Calcio Padova', 1995, '90s', 'Serie A', 13, 18],
+    ['Verona', 'Hellas Verona', 2001, '2000-04', 'Serie A', 11, 18],
+    ['Verona', 'Hellas Verona FC', 2014, '2010-14', 'Serie A', 14, 20],
   ] as const)('keeps the accepted %s archive under %s in %i', (name, spelling, year, era, league, finish, size) => {
     const player = name === 'Saint-Etienne' || name === 'Guingamp' ? 'Historical Ligue Fixture' : 'Historical League Fixture';
     const raw = earlierClubSave(year, era, spelling, name, player);
@@ -245,7 +254,7 @@ describe('Soccer Career Season Centre opponent names', () => {
   ] as const)('adds %s without moving %s or another established replay opponent', (opponent, alreadyLinked, club, country, year, leagueSize) => {
     const row = seasonRow({ club, clubCountry: country, year, leagueSize, leagueFinish: 7 });
     const { ctx: current } = derive(row);
-    const earlierLink = (name: string) => name !== 'Saint-Etienne' && name !== 'Guingamp';
+    const earlierLink = (name: string) => name !== 'Saint-Etienne' && name !== 'Guingamp' && name !== 'Verona';
     const ctx = { ...current, named: current.named.filter(earlierLink), historicalLinkedNames: current.historicalLinkedNames?.filter(earlierLink) };
     const season = deriveSeason(SOCCER, row, ctx)!;
     const previousCtx = { ...ctx, named: ctx.named.filter(name => name !== opponent) };
@@ -290,7 +299,10 @@ describe('Soccer Career Season Centre opponent names', () => {
     ['Sochaux', 'PSG', 'France', 2001, 18, ['Montpellier', 'Metz', 'Guingamp']],
   ] as const)('adds %s without moving earlier linked opponents or results in the %s replay', (opponent, club, country, year, leagueSize, earlier) => {
     const row = seasonRow({ club, clubCountry: country, year, leagueSize, leagueFinish: 7 });
-    const { ctx, season } = derive(row);
+    const { ctx: current } = derive(row);
+    const beforeAscoli = (name: string) => name !== 'Ascoli';
+    const ctx = { ...current, named: current.named.filter(beforeAscoli), historicalLinkedNames: current.historicalLinkedNames?.filter(beforeAscoli) };
+    const season = deriveSeason(SOCCER, row, ctx)!;
     expect(ctx.historicalLinkedNames).toEqual([...earlier, opponent]);
     const previousCtx = { ...ctx, named: ctx.named.filter(name => name !== opponent) };
     const previous = deriveSeason(SOCCER, row, previousCtx)!;
@@ -306,10 +318,12 @@ describe('Soccer Career Season Centre opponent names', () => {
   });
 
   it.each([
-    [2009, '2005-09', [['Nancy', '1 H,20 A'], ['Grenoble', '17 H,36 A'], ['Boulogne', '5 H,24 A']], [13, 3, 0]],
-    [2020, '2020s', [['Dijon', '8 A,27 H'], ['Reims', '5 H,24 A']], [4, 3, 1]],
-  ] as const)('fills only unidentified PSG fixture slots in %i', (year, era, opponents, derby) => {
-    const raw = earlierClubSave(year, era, 'PSG', 'PSG', 'Historical Montpellier Fixture');
+    [2009, '2005-09', 'PSG', 'Historical Montpellier Fixture', [['Nancy', '1 H,20 A'], ['Grenoble', '17 H,36 A'], ['Boulogne', '5 H,24 A']], 'Marseille', [13, 3, 0]],
+    [2020, '2020s', 'PSG', 'Historical Montpellier Fixture', [['Dijon', '8 A,27 H'], ['Reims', '5 H,24 A']], 'Marseille', [4, 3, 1]],
+    [2014, '2010-14', 'Lazio', 'Historical Lazio Fixture', [['Cesena', '13 H,32 A'], ['Verona', '5 H,24 A']], 'Roma', [3, 2, 3]],
+    [2025, '2020s', 'Lazio', 'Historical Lazio Fixture', [['Pisa', '11 H,30 A'], ['Verona', '9 H,28 A']], 'Roma', [13, 2, 1]],
+  ] as const)('fills only unidentified fixture slots in %i', (year, era, club, player, opponents, rival, derby) => {
+    const raw = earlierClubSave(year, era, club, club, player, rival === 'Roma' ? 'Roma' : undefined);
     const { value } = decodeSoccerCareerSave(raw);
     if (!isSoccerCareerSave(value)) throw new Error('The earlier archive must be a readable career save.');
     const career = value as CareerState;
@@ -331,12 +345,29 @@ describe('Soccer Career Season Centre opponent names', () => {
     expect(withoutLabels(matches)).toEqual(withoutLabels(previous));
     expect(tableAt(matches, matches.games.length)).toEqual(tableAt(previous, previous.games.length));
     expect(planMoments(SOCCER, row, ctx, matches)).toEqual(planMoments(SOCCER, row, previousCtx, previous));
-    const recorded = matches.games.find(game => game.md === derby[0] && game.fixedKey === 'Marseille');
+    const recorded = matches.games.find(game => game.md === derby[0] && game.fixedKey === rival);
     expect([recorded?.md, recorded?.us, recorded?.them]).toEqual(derby);
     expect(JSON.stringify(career)).toBe(raw);
 
     const reordered = deriveSeason(SOCCER, row, { ...ctx, historicalLinkedNames: undefined })!;
     expect(previous.labels.some((label, index) => label.named && label.name !== reordered.labels[index]?.name)).toBe(true);
+  });
+
+  it('keeps the older Pisa results and does not add a reconstructed table to the old points format', () => {
+    const raw = earlierClubSave(1990, '90s', 'Pisa SC', 'Pisa', 'Historical League Fixture');
+    const { value } = decodeSoccerCareerSave(raw);
+    if (!isSoccerCareerSave(value)) throw new Error('The earlier archive must be a readable career save.');
+    const career = value as CareerState;
+    const row = career.seasons.at(-1)!;
+    const ctx = buildSoccerSeasonCtx(career, FALLBACK_CLUBS, row);
+    const replay = deriveSeason(SOCCER, row, ctx)!;
+    expect(row).toMatchObject({ year: 1990, club: 'Pisa SC', leagueFinish: 11, leagueSize: 18 });
+    expect(ctx).toMatchObject({ mode: 'results', why: 'format' });
+    expect(replay.labels[0].name).toBe('Pisa SC');
+    expect(replay.labels.slice(1).some(label => label.name === 'Pisa')).toBe(false);
+    expect(replay.games).toHaveLength(34);
+    expect(tableAt(replay, replay.games.length)).toEqual([]);
+    expect(JSON.stringify(career)).toBe(raw);
   });
 
   it('names every Anderlecht opponent on an old save without a league finish or size', () => {

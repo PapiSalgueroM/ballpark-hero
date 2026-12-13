@@ -1,3 +1,11 @@
+### December 12, 2026. K League field and historical Italian replays
+
+The Ulsan HD manager career now saves the real 12-club K League field. Both browser widths reopened an older 20-place row and the new 12-place result without affecting Slot 1. The true current-field control caught a deliberately substituted 20. Soccer Career also reconciled 29 historical memberships across six Italian clubs. Both widths preserved the 2014 Hellas and Lazio replays and the stored Roma score. The exact build passed types, Vite and all 15 site-output gates. [K League format](audits/SOCCER-CAREER-K-LEAGUE-FORMAT-2026-12-12.md) · [Italian membership](audits/SOCCER-CAREER-SIX-SERIE-A-MEMBERSHIPS-2026-12-12.md)
+
+### December 12, 2026. Whole-site phone route sweep
+
+Chromium opened all 189 paths from the registry and sitemap at 320 pixels on `index-OyxA94it.js`. The loopback-only sweep reported zero findings. Its checks cover page errors, blank renders, horizontal overflow and visible text errors. [Browser sweep](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#whole-site-route-sweep)
+
 ### December 12, 2026. College Hoops Program, Guess the Year and historical French clubs
 
 Both browser widths preserved the accepted College Hoops Program and Guess the Year Daily results in two tabs. Two masked-checkpoint controls reproduced the stale writes. Soccer Career now links 34 sourced French seasons to Nancy, Grenoble, Boulogne, Dijon and Reims. Both widths played the stored Boulogne and Dijon archive reads and their alias controls, preserving existing opponents and accepted scores. The candidate built as `index-OyxA94it.js`. [Daily evidence](audits/CBB-YEAR-DAILY-AUTHORITY-2026-12-12.md) · [French membership](audits/SOCCER-CAREER-FIVE-FRENCH-MEMBERSHIPS-2026-12-12.md)

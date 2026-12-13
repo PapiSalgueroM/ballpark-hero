@@ -1,0 +1,9 @@
+# K League 1 field size in the Soccer Career dugout
+
+The 2026 K League 1 has 12 clubs. Its regular stage has 33 rounds, followed by five additional rounds in two groups of six. The Korean league's regulations and Yonhap's fixture report agree. The existing Soccer Career facts record now distinguishes those two stages. [K League format and regulations](https://www.kleague.com/about/competition.do) · [Yonhap competition report](https://www.koreatimes.co.kr/sports/20260113/new-k-league-1-season-to-kick-off-feb-28)
+
+The normal Ulsan HD manager journey had 11 named rivals and still saved 20 table positions through the generic league fallback. The current format now gives a newly settled table 12 positions and retains its 11 named rivals. The dugout identifies the split format through the existing league note and keeps its current results-only behavior. Earlier 2025 manager records held the accepted 20-place row through repair and another season. The separate Club Manager schedule retained its exact modeled 22-match calendar. [Format data](../../src/data/leagueOddFormats.ts) · [Actual career regression](../../src/test/soccerCareerKLeagueFormat.test.ts)
+
+All 54 focused source checks passed. The pre-change current Ulsan example failed because its saved field and verified size disagreed with the sourced 12-club format.
+
+The `index-CYFZp_Gf.js` browser run passed at 390 and 1280 pixels. Both widths used the real Next Manager Season action in Slot 2, reopened 12 places and 11 rivals and kept the prior 20-place row and independent Slot 1 exact. The control replaced the genuine newly saved field with 20 places and hit the current-field assertion. The scoped offline League World run also passed its executed format and legacy-data sections. [Browser runner](../../scripts/qa/playSoccerKLeagueDugout.mjs)

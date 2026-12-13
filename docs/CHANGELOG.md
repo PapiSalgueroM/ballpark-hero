@@ -4,6 +4,10 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- New Soccer Career manager seasons use the 12-club K League field. The separately modeled Club Manager fixture count and existing older results stay intact. [K League evidence](audits/SOCCER-CAREER-K-LEAGUE-FORMAT-2026-12-12.md)
+
+- Historical Soccer Career league books recognize verified Ascoli, Cesena, Modena, Padova, Pisa and Hellas Verona editions. Chievo keeps its own membership. [Italian membership](audits/SOCCER-CAREER-SIX-SERIE-A-MEMBERSHIPS-2026-12-12.md)
+
 - College Hoops Program preserves the already accepted Daily through a later puzzle response or an older clue action. Guess the Year retains its accepted numeric guesses through an earlier tab's Reveal. [Daily saves](audits/CBB-YEAR-DAILY-AUTHORITY-2026-12-12.md)
 
 - Earlier French league archives now recognize sourced Nancy, Grenoble, Boulogne, Dijon and Reims membership and their older saved club names. [French membership](audits/SOCCER-CAREER-FIVE-FRENCH-MEMBERSHIPS-2026-12-12.md)

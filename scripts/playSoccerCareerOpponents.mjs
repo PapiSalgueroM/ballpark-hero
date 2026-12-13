@@ -30,6 +30,8 @@
  * The matching palermo-missing-alias or sochaux-missing-alias control removes its historical lookup.
  * PLAY_CAREER_OPPONENTS_SCOPE=boulogne or dijon opens old club spellings and PSG replays.
  * The matching boulogne-missing-alias or dijon-missing-alias control removes its historical lookup.
+ * PLAY_CAREER_OPPONENTS_SCOPE=verona opens an earlier Hellas Verona save and a Lazio replay.
+ * The verona-missing-alias control removes the Hellas spelling lookup from the served bundle.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -97,18 +99,26 @@ const clubArchives = {
       projection: /[$\w]+==="dijon fco"\?[$\w]+\.get\("#dijon"\)/g },
     pairs: [['Dijon', '8 A,27 H'], ['Reims', '5 H,24 A'], ['Montpellier', '9 H,28 A'],
       ['Saint-Etienne', '14 A,33 H'], ['Metz', '19 H,38 A']] },
+  verona: { year: 2014, era: '2010-14', league: 'Serie A', size: 20, derbyRound: 3, derbyScore: [2, 3], derbyRival: 'Roma',
+    observer: 'Lazio', observerPlayer: 'Historical Lazio Fixture', observerFinish: 8, observerAcademy: 'Roma',
+    observerDigest: '26eb5add6e2434cfe38220b4edfc4a211bc03096fc85571245b3e1eb5e10eafc',
+    own: { canon: 'Verona', name: 'Hellas Verona FC', player: 'Historical League Fixture', finish: 14,
+      digest: 'ce72114066b073a9fc37211332c1889b0a8133506ca589b0d3b8a5e1caea3814', identity: 'hellas verona',
+      projection: /[$\w]+==="hellas verona"\?[$\w]+\.get\("#verona"\)/g },
+    pairs: [['Verona', '5 H,24 A'], ['Cesena', '13 H,32 A'], ['Empoli', '4 A,23 H'],
+      ['Palermo', '16 A,35 H'], ['Sampdoria', '18 A,37 H']] },
 };
 const clubArchive = Object.hasOwn(clubArchives, SCOPE) ? clubArchives[SCOPE] : null;
 const missingAlias = !!clubArchive?.own && CONTROL === SCOPE + '-missing-alias';
 const historicalCases = {
   cremonese: { opponent: 'Cremonese', year: 2025, finish: 13, homeDerby: [2, 1],
-    priorUnnamed: ['cremonese', 'hellas verona', 'pisa'], meetings: ['19 H', '38 A'] },
+    priorUnnamed: ['cremonese'], meetings: ['19 H', '38 A'] },
   benevento: { opponent: 'Benevento', year: 2020, finish: 16, homeDerby: [0, 1],
-    priorUnnamed: ['hellas verona', 'spezia', 'benevento', 'crotone'], meetings: ['11 H', '30 A'] },
+    priorUnnamed: ['spezia', 'benevento', 'crotone'], meetings: ['11 H', '30 A'] },
   empoli: { opponent: 'Empoli', year: 2024, finish: 12, homeDerby: [0, 1],
-    priorUnnamed: ['hellas verona', 'empoli'], meetings: ['14 A', '33 H'] },
+    priorUnnamed: ['empoli'], meetings: ['14 A', '33 H'] },
   sampdoria: { opponent: 'Sampdoria', year: 2020, finish: 16, homeDerby: [0, 1], unlinkedKey: 'uc sampdoria|sampdoria',
-    priorUnnamed: ['uc sampdoria|sampdoria', 'hellas verona', 'spezia', 'crotone'], meetings: ['7 H', '26 A'] },
+    priorUnnamed: ['uc sampdoria|sampdoria', 'spezia', 'crotone'], meetings: ['7 H', '26 A'] },
   metz: { opponent: 'Metz', year: 1997, leagueName: 'Division 1', size: 18,
     priorUnnamed: ['metz', 'girondins de bordeaux', 'bastia|s c bastiais', 'berrichonne chateauroux|chateauroux', 'cannes|a s cannes'] },
 };

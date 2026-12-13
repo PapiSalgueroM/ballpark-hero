@@ -159,6 +159,20 @@ describe("leagueInYear", () => {
     { club: "Reims", poolId: "cm-reims", league: "Ligue 1", current: "Ligue 2", aliases: ["Reims", "Stade de Reims"],
       years: [2012, 2013, 2014, 2015, 2018, 2019, 2020, 2021, 2022, 2023, 2024], gaps: [1991, 2011, 2016, 2017, 2025],
       excluded: ["Reims Sainte-Anne", "Stade de Reims B", "Stade de Reims Féminines"] },
+    { club: "Ascoli", poolId: "cm-ascoli", league: "Serie A", current: "Serie B", aliases: ["Ascoli", "Ascoli Calcio"],
+      years: [1991, 2005, 2006], gaps: [1990, 1992, 2004, 2007, 2025], excluded: ["Ascoli B", "Monticelli"] },
+    { club: "Cesena", poolId: "cm-cesena", league: "Serie A", current: "Serie B", aliases: ["Cesena", "AC Cesena"],
+      years: [1990, 2010, 2011, 2014], gaps: [1991, 2009, 2012, 2013, 2015, 2025], excluded: ["Romagna Centro", "Cesena Primavera"] },
+    { club: "Modena", poolId: "cm-modena", league: "Serie A", current: "Serie B", aliases: ["Modena", "Modena FC"],
+      years: [2002, 2003], gaps: [1990, 2001, 2004, 2025], excluded: ["Modena B", "Modena Primavera"] },
+    { club: "Padova", poolId: "cm-padova", league: "Serie A", current: "Serie B", aliases: ["Padova", "Calcio Padova"],
+      years: [1994, 1995], gaps: [1990, 1993, 1996, 2025], excluded: ["Padova B", "Padova Primavera"] },
+    { club: "Pisa", poolId: "cm-pisa", league: "Serie A", current: "Serie B", aliases: ["Pisa", "Pisa SC", "AC Pisa 1909"],
+      years: [1990, 2025], gaps: [1991, 2024], excluded: ["Pisa B", "Pisa Primavera"] },
+    { club: "Verona", poolId: "cm-verona", league: "Serie A", current: "Serie B", aliases: ["Verona", "Hellas Verona", "Hellas Verona FC"],
+      years: [1991, 1996, 1999, 2000, 2001, 2013, 2014, 2015, 2017, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+      gaps: [1990, 1992, 1993, 1994, 1995, 1997, 1998, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2016, 2018],
+      excluded: ["Hellas Verona B", "Virtus Verona"] },
   ])("links $club only in its verified historical top-flight editions", ({ club, poolId, league, current, aliases, years, gaps, excluded }) => {
     for (const year of years) {
       const edition = ledgerLeague(league, year)!;
@@ -173,6 +187,18 @@ describe("leagueInYear", () => {
     expect(adjustClubsForYear([listed], 2025)).toEqual([]);
     expect(adjustClubsForYear([listed], 2026)).toEqual([listed]);
     expect(leagueInYear(listed, 2026)).toBe(current);
+  });
+  it("keeps all seventeen Chievo editions as their own unnamed Serie A membership", () => {
+    for (const year of [2001, 2002, 2003, 2004, 2005, 2006, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018]) {
+      expect(clubLedgerSeason("AC Chievo Verona", year)).toMatchObject({ key: "Serie A", canon: null });
+      expect(ledgerLeague("Serie A", year)?.others).toContain("chievo verona");
+    }
+    for (const year of [2001, 2013, 2014, 2015, 2017]) {
+      expect(clubLedgerSeason("Hellas Verona", year)).toMatchObject({ key: "Serie A", canon: "Verona" });
+      expect(ledgerLeague("Serie A", year)?.clubs.filter(name => name === "Verona")).toEqual(["Verona"]);
+    }
+    expect(clubLedgerSeason("Hellas Verona", 2002)).toBeNull();
+    expect(clubLedgerSeason("AC Chievo Verona", 2019)).toBeNull();
   });
 });
 
