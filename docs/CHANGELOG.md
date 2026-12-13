@@ -4,6 +4,8 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- Route loading now shows a concise status until the next page is ready. It clears when the page opens. [Browser evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#whole-site-route-sweep)
+
 - Missing XI saves archived Full XI guesses, hints and restarts under the existing lineup key's browser lock. [Team sheet saves](audits/MISSING-XI-FULL-SHEET-SAVE-LOCK-2026-12-12.md)
 
 - NFL Front Office shows earlier playoff rounds and their settled scores alongside its regular-season archive. [Playoff archive](audits/NFL-FRONT-OFFICE-REGULAR-SEASON-ARCHIVE-2026-12-12.md#playoff-scorebook)

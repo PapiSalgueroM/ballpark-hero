@@ -1,3 +1,7 @@
+### December 12, 2026. Shared route loading status and multi-width verification
+
+The 756-check loopback sweep at 320, 390, 768 and 1366 pixels found one early NFL hub text sample. Five isolated loads reached the heading with full content. Holding the actual hub chunk reproduced a spinner with no loading text or live status. The newer build shows the loading message at 390 and 1366 pixels for the held route, then removes it when the hub opens. It passed types, Vite and all 15 site-output gates. [Browser evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#whole-site-route-sweep)
+
 ### December 12, 2026. Full XI saves and NFL playoff history
 
 Full XI now commits the archived team sheet under its lineup lock. Two real tabs kept the first accepted guess, retried a stale attempt and held the earlier bytes on an actual quota refusal. NFL Front Office now keeps its 13 actual playoff scores with each 272-game regular-season archive. Both local browser widths preserved the complete edition and refused the corrupted optional playoff book without hiding its regular scores. [Missing XI save lock](audits/MISSING-XI-FULL-SHEET-SAVE-LOCK-2026-12-12.md) · [NFL playoffs](audits/NFL-FRONT-OFFICE-REGULAR-SEASON-ARCHIVE-2026-12-12.md#playoff-scorebook)

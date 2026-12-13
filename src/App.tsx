@@ -356,8 +356,9 @@ export const ScrollToTop = () => {
    4.9MB JS bundle; every game now loads its own chunk on demand, so the home
    page (and every first paint) is a fraction of the download. */
 const RouteLoader = () => (
-  <div className="flex min-h-[60vh] items-center justify-center">
-    <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-label="Loading" />
+  <div className="flex min-h-[60vh] items-center justify-center gap-3" role="status" data-no-prerender="">
+    <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-hidden="true" />
+    <p className="text-sm text-muted-foreground">Loading...</p>
   </div>
 );
 
