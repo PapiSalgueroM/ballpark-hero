@@ -5,6 +5,7 @@
  * binding and a seeded Math.random. Every request to supabase.co is aborted
  * and counted: nothing here may reach the live database.
  * US_NFL_REPLAY_ONLY=1 runs the focused NFL saved-receipt proof at both widths.
+ * US_NFL_OPPONENT_RECORD=1 also verifies the opponent records on those paths.
  *
  * At 390 by 844 and at 1280 by 800, for every bound sport:
  *  lazy       the chunk that carries the viewer (the one holding
@@ -146,7 +147,8 @@ const DIST = path.join(ROOT, process.env.DIST ?? 'dist');
 const PORT = Number(process.env.PORT ?? 4397);
 const BASE = `http://localhost:${PORT}`;
 const CONTROL = process.env.US_SEASON_PLAY_CONTROL ?? '';
-const NFL_REPLAY_ONLY = process.env.US_NFL_REPLAY_ONLY === '1';
+const NFL_OPPONENT_RECORD = process.env.US_NFL_OPPONENT_RECORD === '1';
+const NFL_REPLAY_ONLY = NFL_OPPONENT_RECORD || process.env.US_NFL_REPLAY_ONLY === '1';
 const ASKED = NFL_REPLAY_ONLY ? ['nfl'] : (process.env.SPORTS ?? 'nba,nfl,mlb').split(',').map(s => s.trim());
 if (NFL_REPLAY_ONLY && CONTROL) throw new Error('Run the NFL replay proof independently of the viewer controls.');
 /* `feed`: how a line of the feed is read back into points (the reader lives in the page, below).
@@ -369,6 +371,7 @@ async function open(slug, save, { width, height, reduced = false, seed = 1048 },
   if (NFL_REPLAY_ONLY) await ctx.route('**/*', r => new URL(r.request().url()).origin === BASE ? r.continue() : r.abort());
   await ctx.route('**://*.supabase.co/**', r => { aborted += 1; return r.abort(); });
   await ctx.route('**/assets/*.js', async r => {
+    if (NFL_REPLAY_ONLY && new URL(r.request().url()).origin !== BASE) return r.abort();
     const name = r.request().url().split('/').pop().split('?')[0];
     if (name === VIEWER) {
       state.viewerAsked += 1;
@@ -954,9 +957,44 @@ function nflReceipt(raw, index = -1) {
   return receipt;
 }
 
-async function nflGameLog(page, width) {
+function nflExpectedOpponents({ season }) {
+  return season.labels.flatMap((label, slot) => {
+    const fixtures = season.games.filter(game => game.opp === slot);
+    if (!label.named || !fixtures.length) return [];
+    const totals = [
+      fixtures.filter(game => game.us > game.them).length,
+      fixtures.filter(game => game.us < game.them).length,
+      fixtures.filter(game => game.us === game.them).length,
+      fixtures.reduce((sum, game) => sum + game.us, 0),
+      fixtures.reduce((sum, game) => sum + game.them, 0),
+    ];
+    return [[label.key, label.name, ...totals.map(String)]];
+  }).sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+async function checkNflOpponents(page, width, receipt) {
+  const record = page.locator('[data-record-panel]:visible');
+  const toggle = record.getByText('Against each opponent', { exact: true });
+  await toggle.click({ timeout: 5000 });
+  const table = record.getByRole('table', { name: 'Your club against each opponent' });
+  await table.waitFor({ timeout: 5000 });
+  const rows = await table.locator('[data-record-opponent]').evaluateAll(rows => rows.map(row => [
+    row.getAttribute('data-record-opponent'), ...[...row.children].map(cell => cell.textContent.trim()),
+  ]).sort((a, b) => a[0].localeCompare(b[0])));
+  check('nfl opponent record', JSON.stringify(rows) === JSON.stringify(nflExpectedOpponents(receipt)),
+    `NFL ${width}: ${receipt.ctx.year} renders ${rows.length} actual saved opponents and every W/L/T/PF/PA total`);
+  check('nfl opponent record', /Division \d+-\d+.*Conference \d+-\d+/s.test(await record.innerText()),
+    `NFL ${width}: the opponent detail leaves both grouped records visible`);
+  check('nfl opponent record', await table.evaluate(element => element.parentElement.scrollWidth <= element.parentElement.clientWidth + 1),
+    `NFL ${width}: opponent names and totals fit inside the record panel`);
+}
+
+async function nflGameLog(page, width, receipt) {
+  if (NFL_OPPONENT_RECORD && receipt) check('nfl opponent record', await page.getByText('Against each opponent', { exact: true }).count() === 0,
+    `NFL ${width}: kickoff does not reveal the opponent records`);
   await page.getByRole('button', { name: /Straight to the season review/ }).click();
   await need(page, '[data-review]', 'the replay season review');
+  if (NFL_OPPONENT_RECORD && receipt) await checkNflOpponents(page, width, receipt);
   if (width < 768) await page.locator('[data-game-log-open]').click();
   return page.locator('[data-record-panel]:visible [data-log-row]').evaluateAll(rows => rows.map(row => {
     const [number, venue, opponent, result] = [...row.children].map(cell => cell.textContent.trim());
@@ -1021,7 +1059,7 @@ async function nflArchiveWalk(page, vp, save, settled, receipt, expected) {
   const archiveFrame = page.locator('[data-kickoff]');
   const frameMatches = (await archiveFrame.innerText()).includes(String(earlierYear))
     && (await archiveFrame.locator('[data-frame-line]').innerText()).includes('saved simulated fixtures and results');
-  check('nfl archive', frameMatches && JSON.stringify(await nflGameLog(page, vp.width)) === JSON.stringify(expected)
+  check('nfl archive', frameMatches && JSON.stringify(await nflGameLog(page, vp.width, receipt)) === JSON.stringify(expected)
     && (await savedString(page, save.key)) === twoSeasons, `${tag}: Career Log reopens all 17 games of the older year after reload and keeps exact bytes`);
   await page.locator('[data-centre-exit]').click();
   check('nfl archive', await waitFor(() => open.evaluate(button => button === document.activeElement)), `${tag}: exiting the replay returns focus to its Career Log control`);
@@ -1073,7 +1111,7 @@ async function nflReceiptWalk(vp) {
     const expected = nflExpectedLog(receipt);
     check('nfl receipt', watchBytes === playBytes, `${tag}: Fast and Week by week accepted identical full save bytes`);
     check('nfl receipt', (await page.locator('[data-frame-line]').innerText()).includes('saved simulated fixtures and results'), `${tag}: Week by week identifies the saved replay`);
-    check('nfl receipt', JSON.stringify(await nflGameLog(page, vp.width)) === JSON.stringify(expected), `${tag}: all 17 rendered club opponents, venues and scores match the stored receipt`);
+    check('nfl receipt', JSON.stringify(await nflGameLog(page, vp.width, receipt)) === JSON.stringify(expected), `${tag}: all 17 rendered club opponents, venues and scores match the stored receipt`);
     check('nfl receipt', (await savedString(page, save.key)) === watchBytes, `${tag}: the Week-by-week preview leaves the accepted bytes exact`);
 
     await page.locator('[data-centre-exit]').click();
@@ -1085,7 +1123,7 @@ async function nflReceiptWalk(vp) {
     check('nfl receipt', JSON.stringify(nflReceipt(settled)) === JSON.stringify(receipt), `${tag}: the offseason keeps the same receipt`);
     const reopened = await reopenNflReplay(page);
     check('nfl receipt', reopened.includes('saved simulated fixtures and results')
-      && JSON.stringify(await nflGameLog(page, vp.width)) === JSON.stringify(expected)
+      && JSON.stringify(await nflGameLog(page, vp.width, receipt)) === JSON.stringify(expected)
       && (await savedString(page, save.key)) === settled, `${tag}: Watch again after reload matches all 17 games and keeps exact bytes`);
     await page.locator('[data-centre-exit]').click();
 
@@ -1103,7 +1141,17 @@ async function nflReceiptWalk(vp) {
     const editedBytes = JSON.stringify(edited);
     await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [save.key, editedBytes]);
     await reopenNflReplay(page);
-    const editedLog = await nflGameLog(page, vp.width);
+    if (NFL_OPPONENT_RECORD) {
+      const originalRows = nflExpectedOpponents(receipt);
+      const alteredRows = nflExpectedOpponents(changed);
+      const opponent = changed.season.labels[game.opp].key;
+      const originally = originalRows.find(row => row[0] === opponent);
+      const altered = alteredRows.find(row => row[0] === opponent);
+      check('nfl opponent record', !!originally && !!altered && Number(altered.at(-1)) === Number(originally.at(-1)) + 3
+        && JSON.stringify(alteredRows.map(row => row[0] === opponent ? originally : row)) === JSON.stringify(originalRows),
+      `${tag}: the saved field-goal control changes only ${opponent}'s points against by three`);
+    }
+    const editedLog = await nflGameLog(page, vp.width, changed);
     check('nfl receipt', editedBytes !== settled && game.them === originalScore + 3
       && JSON.stringify(editedLog) === JSON.stringify(nflExpectedLog(changed)) && (await savedString(page, save.key)) === editedBytes,
     `${tag}: adding a field goal changes only the selected replay score (${originalScore} to ${game.them}) and preserves its outcome`);
@@ -1125,6 +1173,8 @@ async function nflReceiptWalk(vp) {
     const unavailable = page.getByText('The saved game replay could not be opened. Your season totals are still in Career Log.', { exact: true });
     await unavailable.waitFor({ timeout: 8000 });
     const rejected = await page.locator('[data-kickoff]').count() === 0;
+    if (NFL_OPPONENT_RECORD) check('nfl opponent record', await page.getByText('Against each opponent', { exact: true }).count() === 0,
+      `${tag}: the rejected replay has no opponent record`);
     await page.locator('[data-centre-exit]').click();
     await selectNflArchive(page, receipt.ctx.year);
     const passing = await page.locator('[data-season-stat="Passing yards"] dd').innerText();
@@ -1136,6 +1186,12 @@ async function nflReceiptWalk(vp) {
     const legacyBytes = JSON.stringify(legacy);
     await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [save.key, legacyBytes]);
     const legacyFrame = await reopenNflReplay(page);
+    if (NFL_OPPONENT_RECORD) {
+      await page.getByRole('button', { name: /Straight to the season review/ }).click();
+      await need(page, '[data-review]', 'the legacy season review');
+      check('nfl opponent record', await page.getByText('Against each opponent', { exact: true }).count() === 0,
+        `${tag}: the reconstructed legacy replay has no saved opponent record`);
+    }
     check('nfl receipt', legacyFrame.includes("this career's own draw") && (await savedString(page, save.key)) === legacyBytes,
       `${tag}: an older row opens with reconstructed fixtures and no save write`);
     await page.locator('[data-centre-exit]').click();

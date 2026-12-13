@@ -41,7 +41,6 @@ type Stage = 'Group' | 'Round of 16' | 'Quarterfinal' | 'Semifinal' | 'Final';
 type Score = { homeGoals: number; awayGoals: number };
 type GroupRow = { club: string; played: number; points: number; gf: number; ga: number };
 type Match = Score & { home: string; away: string; stage: Stage; group?: Group; extraTime?: Score; penalties?: string; winner?: string; schedule?: ClubWorldCup2025Schedule };
-type DecidedMatch = Match & { winner: string };
 type PlayerMatch = ReturnType<typeof playerMatchStats> & { cleanSheet: boolean };
 type SeasonStats = { apps: number; goals: number; assists: number; cleanSheets: number; rating: number };
 
@@ -52,6 +51,7 @@ export interface ClubWorldCupCampaign {
   table: GroupRow[];
   qualificationDraw?: string[];
   otherGroupMatches?: Match[];
+  otherKnockoutMatches?: Match[];
   matches: (Match & { player?: PlayerMatch })[];
   result: Stage | 'Winner';
   champion: string;
@@ -61,6 +61,31 @@ export interface ClubWorldCupCampaign {
   cleanSheets: number;
   annualRating?: number;
 }
+
+// The numbered 2025 tournament bracket. Each later slot refers to the two earlier winners.
+type KnockoutSlot =
+  | { stage: 'Round of 16'; groups: readonly [Group, Group] }
+  | { stage: 'Quarterfinal' | 'Semifinal' | 'Final'; previous: readonly [number, number] };
+const FIRST_KNOCKOUT_MATCH = 49;
+const KNOCKOUT_SLOTS: readonly KnockoutSlot[] = [
+  { stage: 'Round of 16', groups: ['A', 'B'] },
+  { stage: 'Round of 16', groups: ['C', 'D'] },
+  { stage: 'Round of 16', groups: ['B', 'A'] },
+  { stage: 'Round of 16', groups: ['D', 'C'] },
+  { stage: 'Round of 16', groups: ['E', 'F'] },
+  { stage: 'Round of 16', groups: ['G', 'H'] },
+  { stage: 'Round of 16', groups: ['H', 'G'] },
+  { stage: 'Round of 16', groups: ['F', 'E'] },
+  { stage: 'Quarterfinal', previous: [53, 54] },
+  { stage: 'Quarterfinal', previous: [49, 50] },
+  { stage: 'Quarterfinal', previous: [51, 52] },
+  { stage: 'Quarterfinal', previous: [55, 56] },
+  { stage: 'Semifinal', previous: [57, 58] },
+  { stage: 'Semifinal', previous: [59, 60] },
+  { stage: 'Final', previous: [61, 62] },
+];
+const WORLD_CUP_CLUBS = new Set<string>(Object.values(CLUB_WORLD_CUP_2025_GROUPS).flat());
+const isScore = (value: number) => Number.isSafeInteger(value) && value >= 0;
 
 function groupTotals(clubs: readonly string[], matches: readonly Match[]) {
   const members = new Set(clubs);
@@ -131,12 +156,11 @@ export function readClubWorldCupOtherGroupMatches({ club, group, matches, otherG
   const fixtures = CLUB_WORLD_CUP_2025_GROUP_FIXTURES.flatMap(([drawnGroup, homeSlot, awaySlot], index) =>
     drawnGroup === group ? [{ home: clubs[homeSlot], away: clubs[awaySlot], number: index + 1 }] : []);
   const featuresClub = ({ home, away }: Pick<Match, 'home' | 'away'>) => home === club || away === club;
-  const score = (value: number) => Number.isSafeInteger(value) && value >= 0;
   const matchesFixtures = (rows: readonly Match[], expected: typeof fixtures) => rows.length === expected.length
     && expected.every(({ home, away, number }, index) => {
       const match = rows[index];
       return match && match.stage === 'Group' && match.group === group && match.home === home && match.away === away
-        && score(match.homeGoals) && score(match.awayGoals) && readClubWorldCup2025Schedule(match.schedule)?.matchNumber === number;
+        && isScore(match.homeGoals) && isScore(match.awayGoals) && readClubWorldCup2025Schedule(match.schedule)?.matchNumber === number;
     });
   const ownGroupMatches = matches.filter(match => match?.stage === 'Group');
   if (!matchesFixtures(ownGroupMatches, fixtures.filter(featuresClub))
@@ -146,6 +170,87 @@ export function readClubWorldCupOtherGroupMatches({ club, group, matches, otherG
     const saved = table.find(row => row?.club === member), actual = totals.get(member)!;
     return saved && saved.played === actual.played && saved.points === actual.points && saved.gf === actual.gf && saved.ga === actual.ga;
   }) ? otherGroupMatches : undefined;
+}
+
+function carriesKnockoutWinner(match: Match) {
+  if (match.home === match.away || !WORLD_CUP_CLUBS.has(match.home) || !WORLD_CUP_CLUBS.has(match.away)
+    || !isScore(match.homeGoals) || !isScore(match.awayGoals)) return false;
+  let margin = match.homeGoals - match.awayGoals;
+  if (margin === 0) {
+    const extra = match.extraTime;
+    if (!extra || !isScore(extra.homeGoals) || !isScore(extra.awayGoals)) return false;
+    margin = extra.homeGoals - extra.awayGoals;
+  } else if (match.extraTime !== undefined) return false;
+  if (margin === 0) return (match.penalties === match.home || match.penalties === match.away) && match.winner === match.penalties;
+  return match.penalties === undefined && match.winner === (margin > 0 ? match.home : match.away);
+}
+
+type SavedKnockoutPath = Pick<ClubWorldCupCampaign, 'club' | 'group' | 'table' | 'matches' | 'champion' | 'result'>;
+
+export function readClubWorldCupOwnKnockouts(cup: SavedKnockoutPath): Match[] | undefined {
+  const { club, group, table, matches, champion, result } = cup;
+  const groupClubs: readonly string[] | undefined = CLUB_WORLD_CUP_2025_GROUPS[group];
+  if (!Array.isArray(groupClubs) || !groupClubs.includes(club) || !Array.isArray(table) || table.length !== groupClubs.length
+    || !Array.isArray(matches) || matches.some(match => !match) || !WORLD_CUP_CLUBS.has(champion)) return;
+  const place = table.findIndex(team => team?.club === club);
+  if (place < 0) return;
+  const own = matches.filter(match => match.stage !== 'Group');
+  if (place >= 2) return own.length === 0 && result === 'Group' && champion !== club ? own : undefined;
+  let previousNumber = 0;
+  for (const [index, match] of own.entries()) {
+    const slotIndex = KNOCKOUT_SLOTS.findIndex(slot => previousNumber === 0
+      ? slot.stage === 'Round of 16' && slot.groups[place] === group
+      : slot.stage !== 'Round of 16' && slot.previous.includes(previousNumber));
+    const slot = KNOCKOUT_SLOTS[slotIndex];
+    const number = FIRST_KNOCKOUT_MATCH + slotIndex;
+    if (!slot || match.stage !== slot.stage || !carriesKnockoutWinner(match)
+      || (match.schedule !== undefined && readClubWorldCup2025Schedule(match.schedule)?.matchNumber !== number)
+      || (index > 0 && own[index - 1].winner !== club)) return;
+    const side = slot.stage === 'Round of 16' ? place : slot.previous.indexOf(previousNumber);
+    if ((side === 0 ? match.home : match.away) !== club) return;
+    if (slot.stage === 'Round of 16') {
+      const opponents: readonly string[] = CLUB_WORLD_CUP_2025_GROUPS[slot.groups[1 - side]];
+      if (!opponents.includes(side === 0 ? match.away : match.home)) return;
+    }
+    previousNumber = number;
+  }
+  const last = own.at(-1);
+  if (!last) return;
+  if (last.winner === club) return last.stage === 'Final' && result === 'Winner' && champion === club ? own : undefined;
+  return result === last.stage && champion !== club && (last.stage !== 'Final' || champion === last.winner) ? own : undefined;
+}
+
+export function readClubWorldCupOtherKnockouts(cup: SavedKnockoutPath & Pick<ClubWorldCupCampaign, 'otherKnockoutMatches'>): Match[] | undefined {
+  const own = readClubWorldCupOwnKnockouts(cup);
+  const other = cup.otherKnockoutMatches;
+  if (!own || !Array.isArray(other) || own.length + other.length !== KNOCKOUT_SLOTS.length) return;
+  const matches = new Map<number, Match>();
+  for (const match of [...own, ...other]) {
+    const number = readClubWorldCup2025Schedule(match?.schedule)?.matchNumber;
+    if (number === undefined || matches.has(number)) return;
+    matches.set(number, match);
+  }
+  const ordered = KNOCKOUT_SLOTS.map((_, index) => matches.get(FIRST_KNOCKOUT_MATCH + index));
+  let earlier = FIRST_KNOCKOUT_MATCH - 1;
+  for (const match of other) {
+    const number = match.schedule!.matchNumber;
+    if (number <= earlier || match.home === cup.club || match.away === cup.club) return;
+    earlier = number;
+  }
+  const seeded = new Set<string>();
+  for (const [index, slot] of KNOCKOUT_SLOTS.entries()) {
+    const match = ordered[index];
+    if (!match || match.stage !== slot.stage || !carriesKnockoutWinner(match)) return;
+    if (slot.stage === 'Round of 16') {
+      for (const [side, club] of [match.home, match.away].entries()) {
+        const group = slot.groups[side];
+        const members: readonly string[] = CLUB_WORLD_CUP_2025_GROUPS[group];
+        if (!members.includes(club) || seeded.has(club) || (group === cup.group && cup.table[side]?.club !== club)) return;
+        seeded.add(club);
+      }
+    } else if (match.home !== matches.get(slot.previous[0])?.winner || match.away !== matches.get(slot.previous[1])?.winner) return;
+  }
+  return ordered.at(-1)?.winner === cup.champion ? other : undefined;
 }
 
 // Slots 49 to 63 follow the published 2025 bracket.
@@ -193,19 +298,17 @@ export function simulateClubWorldCup2025(seed: string, tierOf: (club: string) =>
     tables[group] = ranked.table;
     if (ranked.qualificationDraw) qualificationDraws[group] = ranked.qualificationDraw;
   }
-  const draw: [Group, Group][] = [['A', 'B'], ['C', 'D'], ['B', 'A'], ['D', 'C'], ['E', 'F'], ['G', 'H'], ['H', 'G'], ['F', 'E']];
-  const winners = (pairs: [number, number][], preceding: DecidedMatch[], stage: Stage) => pairs.map(([a, b]) => (
-    play(preceding[a].winner, preceding[b].winner, stage) as DecidedMatch
-  ));
-  const round16 = draw.map(([a, b]) => play(tables[a][0].club, tables[b][1].club, 'Round of 16') as DecidedMatch);
-  const quarterfinals = winners([[4, 5], [0, 1], [2, 3], [6, 7]], round16, 'Quarterfinal');
-  const semifinals = winners([[0, 1], [2, 3]], quarterfinals, 'Semifinal');
-  const [final] = winners([[0, 1]], semifinals, 'Final');
+  for (const slot of KNOCKOUT_SLOTS) {
+    const home = slot.stage === 'Round of 16' ? tables[slot.groups[0]][0].club : matches[slot.previous[0] - 1].winner!;
+    const away = slot.stage === 'Round of 16' ? tables[slot.groups[1]][1].club : matches[slot.previous[1] - 1].winner!;
+    play(home, away, slot.stage);
+  }
+  const champion = matches.at(-1)!.winner!;
   const scheduled = matches.map((match, index) => {
     const [date, venue] = CLUB_WORLD_CUP_2025_SCHEDULE[index];
     return { ...match, schedule: { matchNumber: index + 1, date, venue } };
   });
-  return { tables, matches: scheduled, champion: final.winner, qualificationDraws };
+  return { tables, matches: scheduled, champion, qualificationDraws };
 }
 
 export function clubWorldCup2025TeamCampaign(club: string, seed: string, tierOf: (club: string) => number): Omit<ClubWorldCupCampaign, 'apps' | 'goals' | 'assists' | 'cleanSheets' | 'annualRating'> | undefined {
@@ -216,8 +319,9 @@ export function clubWorldCup2025TeamCampaign(club: string, seed: string, tierOf:
   const tournament = simulateClubWorldCup2025(seed, tierOf);
   const matches = tournament.matches.filter(match => match.home === enteredClub || match.away === enteredClub);
   const otherGroupMatches = tournament.matches.filter(match => match.group === group && match.home !== enteredClub && match.away !== enteredClub);
+  const otherKnockoutMatches = tournament.matches.filter(match => match.stage !== 'Group' && match.home !== enteredClub && match.away !== enteredClub);
   const qualificationDraw = tournament.qualificationDraws[group];
-  return { edition: 2025, club: enteredClub, group, table: tournament.tables[group], matches, otherGroupMatches, champion: tournament.champion,
+  return { edition: 2025, club: enteredClub, group, table: tournament.tables[group], matches, otherGroupMatches, otherKnockoutMatches, champion: tournament.champion,
     ...(qualificationDraw ? { qualificationDraw } : {}),
     result: tournament.champion === enteredClub ? 'Winner' : matches.at(-1)!.stage };
 }
@@ -255,11 +359,12 @@ export function readClubWorldCup(row: { year: number; club: string; clubWorldCup
   if (row.year !== 2024 || cup?.edition !== 2025 || typeof cup.club !== 'string' || clubKeyOf(cup.club) !== clubKeyOf(row.club)
     || !Array.isArray(cup.table) || cup.table.length !== 4 || !Array.isArray(cup.matches) || cup.matches.length < 3 || cup.matches.length > 7) return;
   const group = CLUB_WORLD_CUP_2025_GROUPS[cup.group] as readonly string[] | undefined;
-  if (!group?.includes(cup.club) || cup.table.some(team => !team || !group.includes(team.club))
+  if (!Array.isArray(group) || !group.includes(cup.club) || cup.table.some(team => !team || !group.includes(team.club))
     || new Set(cup.table.map(team => team.club)).size !== 4) return;
   if (cup.matches.some(match => !match || (match.home !== cup.club && match.away !== cup.club)
     || !Number.isInteger(match.homeGoals) || !Number.isInteger(match.awayGoals)
     || (match.player && !Number.isFinite(match.player.rating)))) return;
+  if (!readClubWorldCupOwnKnockouts(cup)) return;
   const appearances = cup.matches.flatMap(match => match.player ? [match.player] : []);
   if (cup.apps !== appearances.length
     || cup.goals !== appearances.reduce((sum, player) => sum + player.goals, 0)

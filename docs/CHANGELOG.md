@@ -4,6 +4,10 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- Club Manager and Soccer Career reopen the complete 2025 Club World Cup knockout book when the save contains it. Personal matches retain their earlier result, date and venue on valid or partial older books. [Knockout book](audits/SOCCER-2025-CLUB-WORLD-CUP-KNOCKOUTS-2026-12-12.md)
+
+- NFL My Career shows opponent-by-opponent wins, losses, ties and scoring from the saved regular season in both current play and Career Log. [Opponent records](audits/NFL-MY-CAREER-OPPONENT-RECORDS-2026-12-12.md)
+
 - New Soccer Career manager seasons use the 12-club K League field. The separately modeled Club Manager fixture count and existing older results stay intact. [K League evidence](audits/SOCCER-CAREER-K-LEAGUE-FORMAT-2026-12-12.md)
 
 - Historical Soccer Career league books recognize verified Ascoli, Cesena, Modena, Padova, Pisa and Hellas Verona editions. Chievo keeps its own membership. [Italian membership](audits/SOCCER-CAREER-SIX-SERIE-A-MEMBERSHIPS-2026-12-12.md)

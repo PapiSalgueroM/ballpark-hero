@@ -113,6 +113,8 @@ export interface CentreModel {
   helpKey?: string;
   /** Round 1048: slots grouped for the record panel (a division, a conference). */
   groups?: { label: string; slots: number[] }[];
+  /** Show opponent totals for a saved replay with named opponents. */
+  recordedOpponents?: true;
   help: HelpWords;
   /** Play once keys for the clinch and the review (useCareerMoment). */
   momentKey: string;

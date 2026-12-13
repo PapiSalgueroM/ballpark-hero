@@ -4,6 +4,7 @@ import { ResultScreen } from '@/components/game/ResultScreen';
 import { revealDelay } from '@/components/club-manager/Celebration';
 import { cn } from '@/lib/utils';
 import { dealAnswers, ExpiringDealsCheckpoint } from '@/components/club-manager/ExpiringDealsCheckpoint';
+import { readClubWorldCupOwnKnockouts } from '@/lib/soccerClubWorldCup';
 import { bookAwardsState, cabinetTrophyLabel, evalWorldUcl, expiringDeals, money, trophyLabel, worldYear } from '@/lib/clubManager';
 import { BOOK_FULL_SHARE, type AwardMan } from '@/lib/clubManagerLeagueBoards';
 import { MadeUpTag } from '@/components/club-manager/SquadScreen';
@@ -385,7 +386,9 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
               competition={sm.domesticScorerAward.competition} scope="cup" />}
             {c.clubWorldCup2025 && worldYear(c) === 2024 && (
               <details className="rounded-xl border border-border px-2">
-                <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold">2025 Club World Cup: {c.clubWorldCup2025.result}</summary>
+                <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold">
+                  2025 Club World Cup: {readClubWorldCupOwnKnockouts(c.clubWorldCup2025) ? c.clubWorldCup2025.result : 'Result unavailable'}
+                </summary>
                 <ClubWorldCupCard cup={c.clubWorldCup2025} />
               </details>
             )}

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { compressToUTF16 } from 'lz-string';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -230,4 +230,139 @@ it('reconstructs older rows and treats an unreadable new receipt as an unavailab
   expect(readReplay(unreadable)).toBeNull();
   view.rerender(<UsSeasonCentre sport={sport} career={c} row={unreadable} onClose={() => {}} />);
   expect(await view.findByText('The saved game replay could not be opened. Your season totals are still in Career Log.')).toBeVisible();
+});
+
+const opponentTable = 'Your club against each opponent';
+const opponentToggle = 'Against each opponent';
+
+function reviewOpponents(view: ReturnType<typeof mount>) {
+  expect(view.queryByText(opponentToggle)).not.toBeInTheDocument();
+  fireEvent.click(view.getByRole('button', { name: /Straight to the season review/ }));
+  fireEvent.click(view.getByText(opponentToggle));
+  return view.getByRole('table', { name: opponentTable });
+}
+
+function opponentRow(table: HTMLElement, key: string) {
+  const row = table.querySelector<HTMLElement>(`[data-record-opponent="${key}"]`)!;
+  return [within(row).getByRole('rowheader').textContent, ...within(row).getAllByRole('cell').map(cell => cell.textContent)];
+}
+
+async function openArchive(view: ReturnType<typeof mount>, year: number) {
+  fireEvent.click(view.getByRole('button', { name: /Career Log/ }));
+  fireEvent.click(await view.findByRole('button', { name: `Review ${year} season` }));
+  fireEvent.click(view.getByRole('button', { name: 'Regular season' }));
+}
+
+it('reads the opponent record after the normal accepted NFL season and leaves the save exact', async () => {
+  install();
+  localStorage.setItem('seasonCentre:help:nfl', '1');
+  const view = mount();
+  fireEvent.click(view.getByRole('button', { name: /Week by week: watch the/ }));
+  expect(await view.findByText(/saved simulated fixtures and results/)).toBeInTheDocument();
+  const { line, replay } = expectSavedReplay();
+  const bytes = raw();
+  const writes = vi.spyOn(Storage.prototype, 'setItem');
+  const table = reviewOpponents(view);
+  const rows = [...table.querySelectorAll('[data-record-opponent]')];
+  expect(rows).toHaveLength(new Set(replay.season.games.map(game => game.opp)).size);
+  expect(line.team).toBe('HOU');
+  for (const row of rows) {
+    const slot = replay.season.labels.findIndex(label => label.key === row.getAttribute('data-record-opponent'));
+    const games = replay.season.games.filter(game => game.opp === slot);
+    expect(games.length).toBeGreaterThan(0);
+    expect(opponentRow(table, replay.season.labels[slot].key)).toEqual([
+      replay.season.labels[slot].name,
+      String(games.filter(game => game.us > game.them).length),
+      String(games.filter(game => game.us < game.them).length),
+      String(games.filter(game => game.us === game.them).length),
+      String(games.reduce((sum, game) => sum + game.us, 0)),
+      String(games.reduce((sum, game) => sum + game.them, 0)),
+    ]);
+  }
+  expect(table.closest('[data-record-panel]')).toHaveTextContent(/Division \d+-\d+.*Conference \d+-\d+/);
+  expect(writes.mock.calls.filter(([key]) => key === sport.saveKey)).toEqual([]);
+  expect(raw()).toBe(bytes);
+});
+
+it('reads the earlier named HOU record and shows one genuine added opposing field goal only there', async () => {
+  const c = install();
+  const rng = keyedRng('NFL replay accepted press');
+  sport.campBattle(c, 83, rng);
+  const archived = sport.simSeason(c, 83, rng, true).line;
+  recordNflPlayedSeason(c, archived);
+  c.year++;
+  const latest = sport.simSeason(c, 83, keyedRng('NFL opponent latest')).line;
+  recordNflPlayedSeason(c, latest);
+  c.year++;
+  c.pendingRivalryChoice = null;
+  c.pendingRivalryEvent = null;
+  expect(archived.team).toBe('HOU');
+  const changed = readReplay(archived)!;
+  const game = changed.season.games.find(game => changed.season.labels[game.opp].key === 'JAX' && game.them > game.us)!;
+  expect(game).toBeDefined();
+  game.them += 3;
+  game.events.push({ min: 60, kind: 'fg', side: 'them', pts: 3 });
+  changed.season.rounds[game.md - 1][0][game.home ? 3 : 2] = game.them;
+  const edited = { ...archived, nflReplay: { version: 1, data: compressToUTF16(JSON.stringify(changed)) } } as SeasonLine;
+  expect(edited.nflReplay).not.toEqual(archived.nflReplay);
+  expect(readReplay(edited)?.season.games[game.md - 1].them).toBe(game.them);
+
+  const reconstruct = vi.spyOn(NFL_SEASON, 'deal').mockImplementation(() => { throw new Error('Must use saved fixtures'); });
+  for (const previous of [archived, edited]) {
+    c.seasons = [previous, latest];
+    const bytes = JSON.stringify({ c, phase: 'season', teamQuality: 83, coach: null });
+    localStorage.setItem(sport.saveKey, bytes);
+    localStorage.setItem('seasonCentre:help:nfl', '1');
+    const view = mount();
+    const writes = vi.spyOn(Storage.prototype, 'setItem');
+    await openArchive(view, archived.year);
+    fireEvent.click(view.getByRole('button', { name: 'Watch saved games' }));
+    expect(await view.findByText(/saved simulated fixtures and results/)).toBeInTheDocument();
+    const table = reviewOpponents(view);
+    expect(table.querySelectorAll('[data-record-opponent]')).toHaveLength(14);
+    expect(opponentRow(table, 'IND')).toEqual(['Indianapolis Colts', '1', '1', '0', '47', '37']);
+    expect(opponentRow(table, 'JAX')).toEqual(['Jacksonville Jaguars', '1', '1', '0', '59', previous === edited ? '65' : '62']);
+    expect(opponentRow(table, 'TEN')).toEqual(['Tennessee Titans', '1', '1', '0', '54', '44']);
+    expect(raw()).toBe(bytes);
+    expect(writes.mock.calls.filter(([key]) => key === sport.saveKey)).toEqual([]);
+    writes.mockRestore();
+    view.unmount();
+  }
+  expect(reconstruct).not.toHaveBeenCalled();
+});
+
+it('keeps earlier unnamed, absent and corrupt NFL receipts byte-identical without naming opponents', async () => {
+  const career = sport.startCareer('Earlier NFL archive', 'QB', sport.create.archetypes.QB[0], keyedRng('older opponent draft'), null, 'y2005');
+  Object.assign(career, { year: 2026, ovr: 87, role: 'starter', contractYears: 3 });
+  const unnamed = sport.simSeason(career, 83, keyedRng('older opponent season')).line;
+  recordNflPlayedSeason(career, unnamed);
+  expect(readReplay(unnamed)?.ctx.shape).toBeNull();
+  const { nflReplay: _replay, ...absent } = unnamed;
+  const corrupt = { ...unnamed, nflReplay: { version: 1, data: 'unreadable' } } as SeasonLine;
+  expect(readReplay(absent)).toBeUndefined();
+  expect(readReplay(corrupt)).toBeNull();
+  career.year++;
+  career.pendingRivalryChoice = null;
+  career.pendingRivalryEvent = null;
+  for (const line of [unnamed, absent, corrupt]) {
+    career.seasons = [line];
+    const bytes = JSON.stringify({ c: career, phase: 'season', teamQuality: 83, coach: null });
+    localStorage.setItem(sport.saveKey, bytes);
+    localStorage.setItem('seasonCentre:help:nfl', '1');
+    const view = mount();
+    const writes = vi.spyOn(Storage.prototype, 'setItem');
+    fireEvent.click(view.getByRole('button', { name: new RegExp(`Watch the ${line.year} season again`) }));
+    if (line === corrupt) {
+      expect(await view.findByText('The saved game replay could not be opened. Your season totals are still in Career Log.')).toBeVisible();
+    } else {
+      expect(await view.findByText(line === unnamed ? /saved simulated fixtures and results/ : /this career's own draw/)).toBeInTheDocument();
+      fireEvent.click(view.getByRole('button', { name: /Straight to the season review/ }));
+      expect(view.container.querySelector('[data-record-panel]')).toBeInTheDocument();
+    }
+    expect(view.queryByText(opponentToggle)).not.toBeInTheDocument();
+    expect(raw()).toBe(bytes);
+    expect(writes.mock.calls.filter(([key]) => key === sport.saveKey)).toEqual([]);
+    writes.mockRestore();
+    view.unmount();
+  }
 });

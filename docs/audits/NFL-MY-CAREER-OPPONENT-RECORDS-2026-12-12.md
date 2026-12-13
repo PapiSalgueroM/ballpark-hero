@@ -1,0 +1,9 @@
+# NFL My Career saved opponent records
+
+The latest Season Centre and the older replay from Career Log can now open the club's record against each named opponent. The list uses the 17 actual settled regular-season scores and their saved opponent names. Its wins, losses, ties and points belong to the player club. The existing home, away, Division and Conference totals still read from the same games. [Record view](../../src/components/season-centre/RecordPanel.tsx) · [Replay source](../../src/components/us-career/season/UsSeasonCentre.tsx)
+
+All 40 mounted Season Centre and Career Log checks passed. The older Houston replay opened 14 named opponents. Houston went 1-1 against each of Indianapolis, Jacksonville and Tennessee. It scored and conceded 47 and 37 against Indianapolis, 59 and 62 against Jacksonville, and 54 and 44 against Tennessee. Adding a saved Jacksonville field goal moved only Houston's points against for Jacksonville to 65. All saved bytes held on the initial read, archive and reload. Unnamed, absent and corrupt receipts keep their existing behavior. [Mounted proof](../../src/test/nflCareerReplaySave.test.tsx) · [Native replay runner](../../scripts/playUsSeasonCentre.mjs)
+
+On the exact built `index-CN2ivabq.js`, Chromium passed 70 checks at 390 and 1280 pixels. The second real season kept the first season's 17 scores and 14 opponent records. The opponent detail fit the panel on both widths, and the replay returned focus to Career Log. The same-team control suppressed the opponent records while keeping the save exact. The earlier receipt-free replay and original totals reopened without writes.
+
+Whole-league standings require a season engine that settles and commits the other franchises' results. The existing 17-game athlete receipt remains the authority for this read.

@@ -12,6 +12,7 @@ import { squadNow } from '@/lib/soccerClubSquad';
 import { SquadTile } from './SquadTile';
 import { ClubWorldCupScheduleLine } from '@/components/game/ClubWorldCupScheduleLine';
 import { ClubWorldCupOtherGroupGames } from '@/components/game/ClubWorldCupOtherGroupGames';
+import { ClubWorldCupOtherKnockoutGames } from '@/components/game/ClubWorldCupOtherKnockoutGames';
 
 export type CentreScreen = 'league' | SavedSeasonCompetition['id'] | 'squad';
 export function CompetitionNavigation({ league, competitions, screen, onSelect }: {
@@ -103,7 +104,7 @@ export default function SeasonCompetitionPanel({ career, row, competition, calen
           <h3 ref={heading} tabIndex={-1} className="font-bold outline-none">Your saved competitions</h3>
           <p>Pick a competition, then a game. All games returns you to the fixture you first opened. These are the opponents and scores your career kept. Missing scores and early-round opponents stay marked as missing.</p>
           <p>The score is always shown from your club's side. An aggregate score covers the whole tie. Your league season keeps its place when you switch back.</p>
-          <p>The bracket is your club's saved route. Other knockout ties were not kept. A recorded group table is shown whole; a league phase with only your club's row stays one row. Cup placement between league games is simulated, without invented calendar dates.</p>
+          <p>The bracket is your club's saved route. Other knockout scores appear when your career kept them. A recorded group table is shown whole; a league phase with only your club's row stays one row. Cup placement between league games is simulated, without invented calendar dates.</p>
           <p>Current squad opens the same eleven, bench and selection plan as the Squad tile on your career page. It is the current squad on our ratings, not a saved matchday lineup.</p>
           <p>Example: a saved first-leg win of 2-1 and second-leg draw of 1-1 stay separate games. The deciding leg shows 3-2 on aggregate when the save kept it.</p>
           <p>The Community Shield is one saved neutral opening match. Your club can win while you do not play; that adds no personal Shield trophy. Example: 1-1 and 5-4 on penalties stays a 1-1 match. Shootout kicks never become player goals. Your recorded appearance and contribution are already in the season totals.</p>
@@ -148,6 +149,7 @@ export default function SeasonCompetitionPanel({ career, row, competition, calen
             {competition.group.qualificationDraw && <p className="mt-2 text-xs text-muted-foreground" data-cwc-qualification-draw>{competition.group.qualificationDraw}</p>}
           </div>}
           <ClubWorldCupOtherGroupGames matches={competition.group?.otherGroupMatches} />
+          <ClubWorldCupOtherKnockoutGames matches={competition.otherKnockoutMatches} />
           {stages.map((stage, stageIndex) => <section key={stageIndex} className="space-y-2 rounded-xl border border-border p-2" data-centre-cup-table={stageIndex}>
             <h4 className="text-xs font-bold">{stage.label}: {stage.position} of {stage.of}</h4>
             {!stage.table && <p className="text-xs text-muted-foreground">Only your club's row was kept.</p>}
@@ -157,7 +159,7 @@ export default function SeasonCompetitionPanel({ career, row, competition, calen
           </section>)}
           {competition.matches.length === 0 ? <p className="text-sm" data-centre-cup-missing>No match details recorded.</p> : <div className="space-y-2" data-centre-cup-games data-centre-cup-bracket>
             <h4 className="text-xs font-bold">{competition.id === 'shield' || competition.id === 'german-supercup' ? 'Saved opening match' : "Recorded bracket: your club's path"}</h4>
-            <p className="text-xs text-muted-foreground">{competition.id === 'shield' ? 'This competition has one neutral match.' : competition.id === 'german-supercup' ? 'One saved match. Venue not recorded.' : 'Other knockout ties were not kept.'}</p>
+            {!competition.otherKnockoutMatches && <p className="text-xs text-muted-foreground">{competition.id === 'shield' ? 'This competition has one neutral match.' : competition.id === 'german-supercup' ? 'One saved match. Venue not recorded.' : competition.id === 'club-world-cup' ? 'Other knockout results unavailable.' : 'Other knockout ties were not kept.'}</p>}
             {rounds.map((round, roundIndex) => <section key={roundIndex} data-centre-cup-round={roundIndex} className="rounded-xl border border-border p-2">
               <h5 className="mb-2 text-xs font-bold">{roundIndex > 0 ? '↓ ' : ''}{round.name}</h5>
               <div className="grid grid-cols-2 gap-2">{round.games.map(({ game, index }) => <button key={index} type="button" onClick={() => openFixture(index)} data-centre-cup-open={index} className="min-h-20 min-w-0 rounded-xl border border-border bg-muted/20 p-3 text-left">

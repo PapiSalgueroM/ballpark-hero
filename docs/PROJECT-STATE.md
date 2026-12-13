@@ -1,3 +1,7 @@
+### December 12, 2026. Club World Cup knockouts, NFL opponents and career data
+
+Both soccer modes reopen the 15 saved Club World Cup knockout matches, including extra time and penalties, while keeping the personal reports and earlier save bytes. The two NFL athlete browser runs passed all 70 checks for active and earlier named-opponent records. Career Fallback reproduced the 418,421-byte dataset from 253 players and 3,641 seasons. Career Ladder replayed three full live-pool windows, with no unknown or repeated-out-of-order picks. The transport recorded 70 reads and zero other requests in the two healthy checks. [Soccer knockout book](audits/SOCCER-2025-CLUB-WORLD-CUP-KNOCKOUTS-2026-12-12.md) · [NFL opponent records](audits/NFL-MY-CAREER-OPPONENT-RECORDS-2026-12-12.md) · [Career data checks](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)
+
 ### December 12, 2026. K League field and historical Italian replays
 
 The Ulsan HD manager career now saves the real 12-club K League field. Both browser widths reopened an older 20-place row and the new 12-place result without affecting Slot 1. The true current-field control caught a deliberately substituted 20. Soccer Career also reconciled 29 historical memberships across six Italian clubs. Both widths preserved the 2014 Hellas and Lazio replays and the stored Roma score. The exact build passed types, Vite and all 15 site-output gates. [K League format](audits/SOCCER-CAREER-K-LEAGUE-FORMAT-2026-12-12.md) · [Italian membership](audits/SOCCER-CAREER-SIX-SERIE-A-MEMBERSHIPS-2026-12-12.md)

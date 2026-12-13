@@ -11,6 +11,7 @@ import { leaguePhaseFootnote } from '@/lib/uclLeaguePhase';
 import type { WorldCompKey, WorldKoRound } from '@/lib/worldCompetition';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { ClubWorldCupCard } from '@/components/club-manager/ClubWorldCupCard';
+import { readClubWorldCupOwnKnockouts } from '@/lib/soccerClubWorldCup';
 import { UclSquadDesk } from './UclSquadDesk';
 import { IntercontinentalCupCard } from '@/components/club-manager/IntercontinentalCupCard';
 import { Intercontinental2027StageACard } from '@/components/club-manager/Intercontinental2027StageACard';
@@ -912,7 +913,8 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
           {uelOn && <Tile icon="🌍" title="Europa League" value={uelStatus.value} sub={uelStatus.sub} testId="uel" onClick={() => go({ ...HOME, at: 'uel' })} />}
           <Tile icon="🛡️" title="Super cup" value={dscStatus.value} sub={dscStatus.sub} testId="dsc" onClick={() => go({ ...HOME, at: 'dsc' })} />
           {uscStatus && <Tile icon="🏆" title="UEFA Super Cup" value={uscStatus.value} sub={uscStatus.sub} testId="usc" onClick={() => go({ ...HOME, at: 'usc' })} />}
-          {career.clubWorldCup2025 && <Tile icon="🌐" title="2025 Club World Cup" value={career.clubWorldCup2025.club} sub={career.clubWorldCup2025.result} testId="cwc" onClick={() => go({ ...HOME, at: 'cwc' })} />}
+          {career.clubWorldCup2025 && <Tile icon="🌐" title="2025 Club World Cup" value={career.clubWorldCup2025.club}
+            sub={readClubWorldCupOwnKnockouts(career.clubWorldCup2025) ? career.clubWorldCup2025.result : 'Result unavailable'} testId="cwc" onClick={() => go({ ...HOME, at: 'cwc' })} />}
           {inauguralCup && (currentYear === 2024 || inauguralCup.length > 0) && <Tile icon="🌐" title="2024 Intercontinental Cup"
             value={inauguralWinner ?? `${inauguralCup.length}/${inauguralCupSize} played`} sub={inauguralWinner && 'Winner'}
             testId="icc2024" onClick={() => go({ ...HOME, at: 'icc2024' })} />}

@@ -10,6 +10,10 @@ const port = Number(process.env.CWC_SCHEDULE_PORT || 4374);
 const site = new URL(process.env.BASE || `http://127.0.0.1:${port}`);
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname), 'Use a loopback build.');
 const legacy = process.env.CWC_SCHEDULE_CONTROL === 'legacy';
+const knockoutArchive = process.env.CWC_KNOCKOUT_ARCHIVE === '1';
+const knockoutControl = process.env.CWC_KNOCKOUT_CONTROL || '';
+assert(!knockoutControl || (knockoutArchive && ['earlier', 'conflicting'].includes(knockoutControl)));
+assert(!knockoutArchive || !legacy);
 const playerKey = 'soccerCareerSave';
 const bundle = await build({ stdin: { resolveDir: process.cwd(), loader: 'ts', contents: `
   import { finishSeason, loadCareer, startCareer, startNextSeason } from './src/lib/clubManager';
@@ -52,17 +56,36 @@ const bundle = await build({ stdin: { resolveDir: process.cwd(), loader: 'ts', c
 const { fixture, parseSoccerCareerSave, serializeSoccerCareerSave } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const { manager, player } = await fixture();
 const season = player.seasons.find(row => row.year === 2024 && row.clubWorldCup);
+const cups = [manager.clubWorldCup2025, season.clubWorldCup];
 assert.equal(manager.clubWorldCup2025.club, 'Chelsea');
 assert.equal(season.clubWorldCup.result, 'Winner');
 assert.deepEqual(manager.clubWorldCup2025.matches.slice(0, 3).map(match => match.schedule.matchNumber), [6, 22, 40]);
 assert.deepEqual(season.clubWorldCup.matches.at(-1).schedule, { matchNumber: 63, date: '2025-07-13', venue: 'MetLife Stadium' });
 const withoutSchedule = ({ schedule, ...match }) => match;
 if (legacy) {
-  for (const cup of [manager.clubWorldCup2025, season.clubWorldCup]) {
+  for (const cup of cups) {
     const before = JSON.stringify(cup);
     cup.matches = cup.matches.map(withoutSchedule);
     assert.notEqual(JSON.stringify(cup), before);
     assert.ok(cup.matches.every(match => !('schedule' in match)));
+  }
+}
+if (knockoutArchive) {
+  for (const cup of cups) {
+    const other = cup.otherKnockoutMatches;
+    assert(Array.isArray(other));
+    const own = cup.matches.filter(match => match.stage !== 'Group');
+    assert.deepEqual([...own, ...other].map(match => match.schedule.matchNumber).sort(), Array.from({ length: 15 }, (_, index) => 49 + index));
+    assert(other.some(match => match.extraTime) && other.some(match => match.penalties), 'Use actual extra time and penalty results.');
+    const before = JSON.stringify(cup);
+    if (knockoutControl === 'earlier') delete cup.otherKnockoutMatches;
+    if (knockoutControl === 'conflicting') {
+      const game = other.find(match => match.stage === 'Round of 16' && match.extraTime === undefined);
+      assert(game?.winner && game.homeGoals !== game.awayGoals);
+      [game.homeGoals, game.awayGoals] = [game.awayGoals, game.homeGoals];
+      game.winner = game.winner === game.home ? game.away : game.home;
+    }
+    assert.equal(JSON.stringify(cup) !== before, !!knockoutControl);
   }
 }
 console.log(`Engine fixtures: ${manager.clubWorldCup2025.matches.length} Manager matches, ${season.clubWorldCup.matches.length} Soccer Career matches. Legacy control: ${legacy}.`);
@@ -84,6 +107,27 @@ async function verifySchedule(row, match) {
     assert.ok((await row.innerText()).includes(match.schedule.venue));
   }
 }
+async function verifyOtherKnockouts(scope, cup) {
+  if (!knockoutArchive) return;
+  const details = scope.locator('[data-cwc-other-knockouts]');
+  if (knockoutControl) {
+    assert.equal(await details.count(), 0, 'Only a coherent saved knockout book can open.');
+    return;
+  }
+  await details.locator('summary').click();
+  const rows = details.getByRole('list', { name: 'Other knockout games' }).getByRole('listitem');
+  assert.equal(await rows.count(), cup.otherKnockoutMatches.length);
+  for (const [index, match] of cup.otherKnockoutMatches.entries()) {
+    const row = rows.nth(index);
+    assert.equal(await row.getAttribute('data-cwc-knockout-slot'), String(match.schedule.matchNumber));
+    const text = await row.innerText();
+    assert(text.includes(match.stage));
+    assert(text.includes(`${match.home} ${score(match, match.home)} ${match.away}`));
+    if (match.penalties) assert(text.includes(`${match.winner} won on penalties.`));
+    else if (match.extraTime) assert(text.includes(`${match.winner} won after extra time.`));
+    await verifySchedule(row, match);
+  }
+}
 async function managerCup(page) {
   await page.locator('[data-testid="cm-slot-1"]').getByRole('button', { name: 'Resume Career', exact: true }).click();
   await page.locator('[data-cm-hub]').waitFor();
@@ -98,6 +142,7 @@ async function managerCup(page) {
     assert.ok((await row.innerText()).includes(`${match.home} ${score(match, match.home)} ${match.away}`));
     await verifySchedule(row, match);
   }
+  await verifyOtherKnockouts(card, manager.clubWorldCup2025);
 }
 async function playerCup(page) {
   const replay = page.locator('[data-open-season-replays]');
@@ -113,6 +158,7 @@ async function playerCup(page) {
     assert.ok((await tiles.nth(index).innerText()).includes(score(match, season.club)));
     await verifySchedule(tiles.nth(index), match);
   }
+  await verifyOtherKnockouts(page, season.clubWorldCup);
   await tiles.last().click();
   const final = season.clubWorldCup.matches.at(-1);
   const detail = page.locator(`[data-centre-cup-game="${season.clubWorldCup.matches.length - 1}"]`);
@@ -167,6 +213,7 @@ try {
       assert.equal(await playerCup(page), playerBytes, 'Exact Soccer Career bytes survive a second open.');
       assert.deepEqual(errors, []);
       console.log(`${width}px: Club Manager Cups, Soccer Career Season Centre and Trophy Cabinet pass preserved scores, ${legacy ? 'absent old fields' : 'saved local dates and venues'}, and byte-exact reopen.`);
+      if (knockoutArchive) console.log(`${width}px: ${knockoutControl || 'complete'} knockout archive passed in both games before and after reload.`);
     } finally { await context.close(); }
   }
 } finally {

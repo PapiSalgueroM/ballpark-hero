@@ -3,7 +3,7 @@ import { readCupRun } from './soccerCareerCup';
 import { readCupFirstRotation } from './soccerCareerCupRotation';
 import { isFirstStageResult } from './soccerCareerContinental';
 import { readCommunityShield, communityShieldPlayerSide, readGermanSupercup, germanSupercupPlayerSide } from './soccerCareerExtraCups';
-import { clubWorldCupQualificationDrawNote, readClubWorldCup, readClubWorldCupOtherGroupMatches, type ClubWorldCupCampaign } from './soccerClubWorldCup';
+import { clubWorldCupQualificationDrawNote, readClubWorldCup, readClubWorldCupOtherGroupMatches, readClubWorldCupOtherKnockouts, type ClubWorldCupCampaign } from './soccerClubWorldCup';
 import { readClubWorldCup2025Schedule, type ClubWorldCup2025Schedule } from '../data/clubWorldCup2025Schedule';
 
 export interface SavedCompetitionMatch {
@@ -25,6 +25,7 @@ export interface SavedSeasonCompetition {
   result: string;
   matches: SavedCompetitionMatch[];
   note?: string;
+  otherKnockoutMatches?: ClubWorldCupCampaign['otherKnockoutMatches'];
   group?: { label: string; rows: { club: string; played: number; points: number; gf: number; ga: number }[]; qualificationDraw?: string }
     & Pick<ClubWorldCupCampaign, 'otherGroupMatches'>;
 }
@@ -146,6 +147,7 @@ export function savedSeasonCompetitions(career: Pick<CareerState, 'lastUCLResult
   if (worldCup) {
     const qualificationDraw = clubWorldCupQualificationDrawNote(worldCup);
     const otherGroupMatches = readClubWorldCupOtherGroupMatches(worldCup);
+    const otherKnockoutMatches = readClubWorldCupOtherKnockouts(worldCup);
     const matches = worldCup.matches.map(match => {
       const home = match.home === worldCup.club;
       const schedule = readClubWorldCup2025Schedule(match.schedule);
@@ -158,6 +160,7 @@ export function savedSeasonCompetitions(career: Pick<CareerState, 'lastUCLResult
         ...(match.player ? { playerGoals: match.player.goals } : {}), ...(schedule ? { schedule } : {}), note };
     });
     competitions.push({ id: 'club-world-cup', name: '2025 Club World Cup', result: worldCup.result, matches,
+      ...(otherKnockoutMatches ? { otherKnockoutMatches } : {}),
       note: `Simulated champion: ${worldCup.champion}. Your campaign: ${worldCup.apps} apps, ${worldCup.goals} goals and ${worldCup.assists} assists.`,
       group: { label: `Group ${worldCup.group}`, rows: worldCup.table, ...(qualificationDraw ? { qualificationDraw } : {}),
         ...(otherGroupMatches ? { otherGroupMatches } : {}) } });

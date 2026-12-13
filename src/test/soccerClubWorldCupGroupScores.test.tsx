@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { ClubWorldCupCard } from '@/components/club-manager/ClubWorldCupCard';
 import SeasonCompetitionPanel from '@/components/soccer-career/SeasonCompetitionPanel';
 import type { CareerState, SeasonRecord } from '@/lib/soccerCareerEngine';
-import { clubWorldCup2025Campaign, clubWorldCup2025TeamCampaign, readClubWorldCup, readClubWorldCupOtherGroupMatches, simulateClubWorldCup2025 } from '@/lib/soccerClubWorldCup';
+import { clubWorldCup2025Campaign, clubWorldCup2025TeamCampaign, readClubWorldCup, readClubWorldCupOtherGroupMatches, readClubWorldCupOtherKnockouts, simulateClubWorldCup2025 } from '@/lib/soccerClubWorldCup';
 import { savedSeasonCompetitions } from '@/lib/soccerSeasonCompetitions';
 import { cupSeason } from './fixtures/soccerSeasonCompetitions1173';
 
@@ -98,4 +98,62 @@ it('shows the saved complementary scores in both cup screens and preserves the o
   const badDate = { ...managerOthers![0], schedule: { ...managerOthers![0].schedule!, date: '2025-06-18' } };
   managerView.rerender(<ClubWorldCupCard cup={{ ...manager, otherGroupMatches: [badDate, ...managerOthers!.slice(1)] }} />);
   expect(within(managerView.container).queryByRole('list', { name: 'Other group games' })).toBeNull();
+});
+
+it('opens the exact complementary knockout scorebook in both modes and isolates an invalid bracket', () => {
+  const cup = clubWorldCup2025Campaign(club, seed, tier, null, 0)!;
+  const simulated = simulateClubWorldCup2025(seed, tier);
+  const book = readClubWorldCupOtherKnockouts(cup)!;
+  expect(book).toHaveLength(14);
+  expect(book).toEqual(simulated.matches.filter(match => match.stage !== 'Group' && match.home !== club && match.away !== club));
+  const career = { lastUCLResult: null } as CareerState;
+  const playerPanel = (played: typeof cup) => {
+    const row: SeasonRecord = { ...cupSeason, year: 2024, club, clubWorldCup: played };
+    const competition = savedSeasonCompetitions(career, row).find(item => item.id === 'club-world-cup')!;
+    return <SeasonCompetitionPanel career={career} row={row} competition={competition}
+      navigation={null} exitLabel="Back" onClose={() => {}} />;
+  };
+  const managerView = render(<ClubWorldCupCard cup={cup} />);
+  const playerView = render(playerPanel(cup));
+  for (const view of [managerView, playerView]) {
+    const details = view.container.querySelector<HTMLDetailsElement>('[data-cwc-other-knockouts]')!;
+    details.open = true;
+    expect(within(details).getByRole('list', { name: 'Other knockout games' }).children).toHaveLength(14);
+    const penalties = details.querySelector('[data-cwc-knockout-slot="51"]')!;
+    expect(penalties).toHaveTextContent('Seattle Sounders 1-1 Porto');
+    expect(penalties).toHaveTextContent('Porto won on penalties.');
+    const extra = details.querySelector('[data-cwc-knockout-slot="63"]')!;
+    expect(extra).toHaveTextContent('Man City 1-2 Boca Juniors');
+    expect(extra).toHaveTextContent('Boca Juniors won after extra time.');
+    expect(extra).toHaveTextContent('MetLife Stadium');
+    expect(extra.querySelector('time')).toHaveAttribute('datetime', '2025-07-13');
+  }
+  const originalBytes = JSON.stringify(cup);
+  const { otherKnockoutMatches, ...older } = cup;
+  expect(otherKnockoutMatches).toEqual(book);
+  const first = book[0];
+  expect(first).toMatchObject({ home: 'Palmeiras', away: 'PSG', winner: 'Palmeiras', homeGoals: 2, awayGoals: 1 });
+  const reversed = { ...first, awayGoals: 3, winner: first.away };
+  const wrongProgression = { ...cup, otherKnockoutMatches: [reversed, ...book.slice(1)] };
+  const wrongOrder = { ...cup, otherKnockoutMatches: [book[1], book[0], ...book.slice(2)] };
+  for (const input of [older, wrongProgression, wrongOrder]) {
+    const saved = JSON.stringify(input);
+    const reopened = JSON.parse(saved);
+    expect(readClubWorldCupOtherKnockouts(reopened)).toBeUndefined();
+    managerView.rerender(<ClubWorldCupCard cup={reopened} />);
+    playerView.rerender(playerPanel(reopened));
+    expect(managerView.container.querySelector('[data-cwc-other-knockouts]')).toBeNull();
+    expect(playerView.container.querySelector('[data-cwc-other-knockouts]')).toBeNull();
+    expect(managerView.container.querySelectorAll('ol > li')).toHaveLength(cup.matches.length);
+    fireEvent.click(playerView.container.querySelector('[data-centre-cup-open="0"]')!);
+    expect(playerView.container.querySelector('[data-centre-cup-score]')).toHaveTextContent('1-1');
+    fireEvent.click(within(playerView.container).getByRole('button', { name: /All games/ }));
+    expect(JSON.stringify(reopened)).toBe(saved);
+  }
+  expect(JSON.stringify(cup)).toBe(originalBytes);
+  const badOwn = { ...cup, matches: cup.matches.map(match => match.stage === 'Round of 16' ? { ...match, awayGoals: 4 } : match) };
+  managerView.rerender(<ClubWorldCupCard cup={badOwn} />);
+  expect(managerView.container.querySelector('ol')).not.toHaveTextContent('Dortmund');
+  expect(managerView.container).not.toHaveTextContent('Winner: Boca Juniors');
+  expect(managerView.container).toHaveTextContent('Knockout results unavailable');
 });

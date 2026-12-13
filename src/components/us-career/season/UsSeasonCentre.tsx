@@ -140,6 +140,7 @@ export function buildUsModel(sport: UsCareerSport, bind: UsSeasonSource, career:
     copy: view.copy,
     helpKey: `seasonCentre:help:${bind.slug}`,
     groups: named ? [{ label: view.groupWords?.[0] ?? 'Division', slots: range(ctx.divSlots) }, { label: view.groupWords?.[1] ?? 'Conference', slots: range(ctx.confSlots) }] : undefined,
+    ...(savedReplay && bind.slug === 'nfl' && named ? { recordedOpponents: true } : {}),
     /* the worked example names a team of THIS season that is not his (his first division rival), or nobody */
     help: development ? {
       ...help,
