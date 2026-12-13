@@ -74,7 +74,7 @@ Passing evidence now covers 93 of the first 94 discovered checks. Answer From Re
 ## Eighth offline batch
 
 - Career Practice Lifecycle passed through the normal aggregate runner. It executed all 22 mounted outcomes, the independent rating bank and the 15 exact source holds. The previous output packed every verified outcome into one line, which the aggregator treated as empty. The scope now reports each measured group. One deliberately changed score reached its intended assertion while 15 neighboring cases still passed. [Practice lifecycle harness](../../scripts/simCareerPracticeLifecycle.mjs)
-- Career Position Ratings measured the full original sample and preserved 112 saved rows across 16 earlier careers. It found 27 neutral-position career differences in section 2. Cause investigation is open.
+- Career Position Ratings passed all four sections after its identity comparison kept the real opponent rating formula. The previous test removed a shared credit from both the athlete and generated rivals, changing 27 final saves through normal awards. The held opposition arm kept all 120 neutral career saves exact without changing the 60-per-era calibration or its measured defender differences. It checked 19,440 rating cells, all 90 tuning cells, 112 historical ratings and 48 newly played rows across 16 earlier saves. An injected striker random draw changed exactly 20 careers and failed only the neutral identity section. [Harness](../../scripts/simCareerPositionRatings.mjs)
 - Three pending decision policy wrappers stopped before mounting because their unchanged-source hashes still expect earlier Soccer Career versions. The application outcomes require separately qualified current-source comparisons.
 
 ## Whole-site route sweep

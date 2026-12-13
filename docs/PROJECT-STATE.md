@@ -1,3 +1,7 @@
+### December 12, 2026. Position ratings and NHL Connect 4 goalies
+
+The full Soccer Career rating comparison keeps opponent ballots and rival ratings in both identity arms. All 120 neutral-position careers and 112 earlier ratings stayed exact. The added striker draw failed only the intended identity check. The built NHL Connect 4 route listed both named goalies at 390 and 1280 pixels, submitted their original clues and left the turn open on a local unverified response. The removed-roster control hit the missing-option assertion. [Position ratings evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#eighth-offline-batch) · [NHL goalie proof](../scripts/qa/playNhlConnect4Goalies.mjs)
+
 ### December 12, 2026. Full League World and League Finish verification
 
 The full natural Soccer Career League World ran 5,100 careers across 17 nations and checked 64,494 playing seasons, including the K League split and all seven earlier saves. League Finish separately replayed all 756 careers in the current engine and 756 on the certified historical source. Its current comparisons matched all 16 full state and random-draw pairs and all 2,880 named rule cases. The historical replay retained all 16 earlier digests and random vectors. All three behavior controls and the wrong-ref check hit their intended cases. [Verification ledger](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)

@@ -12,8 +12,11 @@
    appearances times 0.325, the middle of the back line's 20 to 45 percent
    draw), because nothing defensive is drawn for him. No new Math.random call.
 
-   This bundles the real engine twice from source: the tree, and the tree
-   with the rule's one line taken out (the rule before this round). The fleet
+   This bundles the real engine from source with the current rule, the rule
+   disabled everywhere for the original calibration, and the rule disabled
+   only for the managed athlete for the career identity check. Ballon d'Or
+   nominees and the yearly rival still use their own position ratings in
+   that last comparison. The fleet
    is every position the creation screen offers, a 2020 and a 1990 start,
    PER careers each (default 60), built the way the creation screen builds a
    player: rollStartingOverall, rollPotential and generateStatsFromOverall's
@@ -24,10 +27,11 @@
       bands, sit inside the band the attacking positions (ST, LW, RW, CAM)
       span in the same run, widened by MARGIN; the keeper is printed, never
       asserted (an outlier the other way, 67 percent elite, not this round's);
-   2. downstream, the same seeds on both engines: every career at a position
-      the rule does not touch is byte identical, and the defenders' (CB, LB,
-      RB, CDM) peak overall, trophies and release share move inside measured
-      bands, with a ceiling on their Ballon d'Or rate;
+   2. downstream, the same seeds across engines: every sampled career at a
+      position the rule does not touch is byte identical with the managed
+      athlete's credit disabled. Against the original global calibration,
+      the defenders' (CB, LB, RB, CDM) peak overall, trophies and release
+      share move inside measured bands, with a ceiling on their Ballon d'Or rate;
    3. the rule is pure: calcSeasonRating over a 19,440 cell grid with
       Math.random held to one value makes exactly one draw, repeats itself,
       leaves untouched positions alone and moves a defender by his credit,
@@ -140,8 +144,9 @@
                never by much; a change to the random stream can leave this
                control WRONG on section 2 without the rule being wrong.
    stream      the credit line draws one Math.random      expected red {2, 3}
-               (2: the untouched careers move too, which is the point of
-               checking them)
+   neutralstream  the managed striker's season rating draws one extra random
+               number with the rival formula intact      expected red {2}
+               (section 1's attacker population also changes and is reported)
    retune      the holding midfielder's share is 0.5, the value the builder
                tried and rejected                         expected red {3}
                measured at offset 0: CDM 13.0 / 44.1, inside section 1's
@@ -177,6 +182,7 @@ const ENGINE_SRC = fs.readFileSync(ENGINE_FILE, 'utf8').replace(/\r\n/g, '\n');
 const CREDIT_LINE = '  base += defensiveRatingCredit(position, apps, cleanSheets);\n';
 const CREDIT_CONST = 'const DEFENSIVE_SHEET_CREDIT = 0.035;';
 const CDM_SHARE_CONST = 'const CDM_CREDIT_SHARE = 0.75;';
+const MANAGED_RATING_ROLL = '  const ratingRoll = Math.random();\n';
 /* repairCareer runs on every load, so it is where a "re-rate the history"
    change would go. It also runs at every season turn, which is why that
    control leaves sections 1 and 2 free. */
@@ -189,6 +195,7 @@ const CONTROLS = {
   oldrule: { from: CREDIT_LINE, to: '', red: [1, 2, 3] },
   overcredit: { from: CREDIT_CONST, to: 'const DEFENSIVE_SHEET_CREDIT = 0.035 * 4;', red: [1, 2, 3] },
   stream: { from: CREDIT_LINE, to: '  base += defensiveRatingCredit(position, apps, cleanSheets) + 0 * Math.random();\n', red: [2, 3] },
+  neutralstream: { from: MANAGED_RATING_ROLL, to: '  if (position === "ST") Math.random();\n' + MANAGED_RATING_ROLL, red: [2], free: [1] },
   retune: { from: CDM_SHARE_CONST, to: 'const CDM_CREDIT_SHARE = 0.5;', red: [3], free: [1, 2] },
   rerate: { from: REPAIR_ANCHOR, to: REPAIR_ANCHOR + RERATE, red: [4], free: [1, 2] },
 };
@@ -214,6 +221,19 @@ if (CONTROL && !CONTROLS[CONTROL]) { console.error(`unknown control ${CONTROL} (
    differ in that line and nothing else, whatever else lands on main later. */
 const EXPOSE = '\nexport { calcSeasonRating as __calcSeasonRating };\n';
 const OLD_SRC = swap(ENGINE_SRC, CREDIT_LINE, '', 'the rule line') + EXPOSE;
+/* The same calculator now rates award nominees and rivals. The identity arm
+   switches off the credit at the two managed season settlement calls only. */
+const RATING_ARGUMENTS = 'buildDelta = 0, roll?: number): number {';
+const MANAGED_FAST_ARGS = 'fx.ratingDelta + soccerMoraleRating(moraleAtPress(state)), ratingRoll);';
+const MANAGED_PLAYED_ARGS = 'season.clubTier, baseline.ratingDelta, baseline.ratingRoll);';
+let MANAGED_BASELINE_SRC = swap(ENGINE_SRC, RATING_ARGUMENTS,
+  'buildDelta = 0, roll?: number, includeDefensiveCredit = true): number {', 'rating arguments');
+MANAGED_BASELINE_SRC = swap(MANAGED_BASELINE_SRC, CREDIT_LINE,
+  '  if (includeDefensiveCredit) base += defensiveRatingCredit(position, apps, cleanSheets);\n', 'managed baseline rating credit');
+MANAGED_BASELINE_SRC = swap(MANAGED_BASELINE_SRC, MANAGED_FAST_ARGS,
+  MANAGED_FAST_ARGS.replace('ratingRoll);', 'ratingRoll, false);'), 'managed fast rating call');
+MANAGED_BASELINE_SRC = swap(MANAGED_BASELINE_SRC, MANAGED_PLAYED_ARGS,
+  MANAGED_PLAYED_ARGS.replace('ratingRoll);', 'ratingRoll, false);'), 'managed played rating call');
 swap(ENGINE_SRC, CREDIT_CONST, CREDIT_CONST, 'the credit constant');
 let CUR_SRC = ENGINE_SRC;
 if (CONTROL) {
@@ -223,8 +243,7 @@ if (CONTROL) {
 }
 CUR_SRC += EXPOSE;
 
-/* Two bundles from source, the way simCareerSeasonRatings builds its pair.
-   The entry stubs localStorage because the engine's import chain reaches the
+/* The entry stubs localStorage because the engine's import chain reaches the
    Supabase client module, which reads it as it loads. Nothing here fetches
    anything. */
 const TMP = fs.mkdtempSync(path.join(process.env.TEMP || process.env.TMP || os.tmpdir(), 'sc-positionratings-'));
@@ -253,6 +272,7 @@ async function bundle(name, engineSrc) {
 }
 const CUR = await bundle('current', CUR_SRC);
 const OLD = await bundle('old', OLD_SRC);
+const MANAGED_BASELINE = await bundle('managed-baseline', MANAGED_BASELINE_SRC);
 fs.rmSync(TMP, { recursive: true, force: true });
 const NEED = ['initCareer', 'advanceYouthYear', 'acceptOffer', 'advanceProSeason', 'dismissSummary', 'dismissNewspaper', 'stayAtClub', 'repairCareer', 'defensiveRatingCredit', '__calcSeasonRating', 'rollStartingOverall', 'rollPotential'];
 for (const E of [CUR, OLD]) for (const k of NEED) if (typeof E[k] !== 'function') { console.error(`engine export missing: ${k}, so nothing below measures anything`); process.exit(1); }
@@ -279,6 +299,7 @@ Date.now = () => 1790000000000;
 const ATTACK = ['ST', 'LW', 'RW', 'CAM'];
 const DEFENCE = ['CB', 'LB', 'RB', 'CDM'];
 const POSITIONS = [...ATTACK, 'CM', ...DEFENCE, 'GK'];
+const NEUTRAL = [...ATTACK, 'CM', 'GK'];
 const ERAS = [[2020, '2020-24'], [1990, '1990-94']];
 
 /* The creation screen's generateStatsFromOverall (src/pages/SoccerCareer.tsx),
@@ -355,10 +376,9 @@ const digest = s => crypto.createHash('sha256').update(JSON.stringify(s)).digest
 const TROPHY_KEYS = ['leagueTitle', 'domesticCup', 'championsLeague', 'worldCup', 'continentalCup', 'clubCupTitle'];
 
 /* The fleet: every position the creation screen offers, a 2020 start and a
-   1990 start, PER careers each, the same seeds on both engines. The engine
-   before the rule plays the defenders in full (section 2 compares them) and
-   only the first IDENTITY careers of every other position, enough to prove
-   those careers did not move, which keeps the run a quarter shorter.
+   1990 start, PER careers each. The original rule calibrates the defenders
+   in full. The managed baseline repeats the first IDENTITY careers at each
+   neutral position using those same seeds.
    Every position plays the SAME seeds: the first draws are the creation
    screen's overall and potential rolls, so career i is the same talent at
    all ten positions. Talent is most of the spread between careers, and with
@@ -367,12 +387,11 @@ const TROPHY_KEYS = ['leagueTitle', 'domesticCup', 'championsLeague', 'worldCup'
    points under the attackers' band on one offset and inside it on the next).
    Shared seeds make the comparison paired, position against position. */
 const IDENTITY = 10;
-function fleet(E, before = false) {
+function fleet(E, positions = POSITIONS, per = PER) {
   const out = {};
-  POSITIONS.forEach(position => {
+  positions.forEach(position => {
     const o = out[position] = { seasons: 0, poor: 0, elite: 0, careers: 0, peak: 0, trophies: 0, bdor: 0, released: 0, digests: [], era: {} };
     for (const [, era] of ERAS) o.era[era] = { seasons: 0, poor: 0, elite: 0 };
-    const per = before && !DEFENCE.includes(position) ? Math.min(IDENTITY, PER) : PER;
     ERAS.forEach(([startYear, era], ei) => { for (let i = 0; i < per; i++) {
       const seed = OFFSET * 1000003 + 7 + (ei * PER + i) * 7919;
       const { s, peak, released } = runCareer(E, seed, position, era, startYear);
@@ -396,7 +415,8 @@ function fleet(E, before = false) {
 }
 const t0 = process.hrtime.bigint();
 const NEWF = fleet(CUR);
-const OLDF = fleet(OLD, true);
+const OLDF = fleet(OLD, DEFENCE);
+const MANAGEDF = fleet(MANAGED_BASELINE, NEUTRAL, Math.min(IDENTITY, PER));
 const secs = Number(process.hrtime.bigint() - t0) / 1e9;
 const share = (o, k) => 100 * o[k] / o.seasons;
 
@@ -405,7 +425,7 @@ const red = new Set();
 let section = 0;
 const fail = m => { failures += 1; red.add(section); if (failures <= 30) console.error('  FAIL: ' + m); };
 const floorCheck = (n, floor, what) => { if (n < floor) fail(`${what}: ${n}, under the floor of ${floor}, so this part measured too little to mean anything`); };
-console.log(`fleet: ${POSITIONS.length} positions x ${ERAS.length} eras x ${PER} careers on each engine, seed offset ${OFFSET}, ${secs.toFixed(0)} s`);
+console.log(`fleet: ${ERAS.length} eras, ${PER} careers per position and era, ${POSITIONS.length} current positions and ${DEFENCE.length} in the original calibration, seed offset ${OFFSET}, ${secs.toFixed(0)} s`);
 
 /* ── 1. every position's poor and elite shares sit in the attackers' band ── */
 section = 1;
@@ -418,9 +438,7 @@ for (const p of POSITIONS) {
   console.log(`   ${p.padEnd(4)} ${String(n.seasons).padStart(5)} seasons  poor ${share(n, 'poor').toFixed(1).padStart(4)}%  elite ${share(n, 'elite').toFixed(1).padStart(4)}%   ${DEFENCE.includes(p) ? `(rule before this round: poor ${share(o, 'poor').toFixed(1)}%, elite ${share(o, 'elite').toFixed(1)}%)` : '(the rule does not touch this position)'}`);
   floorCheck(n.seasons, FLOOR.seasons, `${p} rated seasons`);
 }
-/* By era, printed for the header, never asserted (a single era is half the
-   sample). The rule before only ran in full for the defenders; every other
-   position is untouched, so its numbers are the same on both rules. */
+/* By era, printed for the header, never asserted (a single era is half the sample). */
 const eraShare = (o, era) => { const e = o.era[era]; return `${(100 * e.poor / e.seasons).toFixed(1)}/${(100 * e.elite / e.seasons).toFixed(1)}`; };
 for (const [, era] of ERAS) {
   console.log(`   ${era} poor/elite: ${POSITIONS.map(p => `${p} ${eraShare(NEWF[p], era)}${DEFENCE.includes(p) ? ` (before ${eraShare(OLDF[p], era)})` : ''}`).join('  ')}`);
@@ -435,15 +453,15 @@ for (const p of [...DEFENCE, 'CM']) for (const k of ['poor', 'elite']) {
 
 /* ── 2. what the rating feeds: development, trophies, the Ballon d'Or, release ── */
 section = 2;
-console.log('\n2) downstream, the same seeds on the engine before and after the rule');
+console.log('\n2) managed-athlete identity and original defender calibration, using the same seeds');
 let same = 0, compared = 0;
-for (const p of [...ATTACK, 'CM', 'GK']) {
+for (const p of NEUTRAL) {
   const mine = new Set(NEWF[p].digests);
-  for (const d of OLDF[p].digests) { compared += 1; if (mine.has(d)) same += 1; }
+  for (const d of MANAGEDF[p].digests) { compared += 1; if (mine.has(d)) same += 1; }
 }
-console.log(`   attackers, CM and GK: ${same} of ${compared} careers byte identical on both engines`);
+console.log(`   attackers, CM and GK: ${same} of ${compared} careers byte identical with the managed athlete's credit disabled and rival ratings held`);
 floorCheck(compared, FLOOR.identity, 'careers compared');
-if (same !== compared) fail(`${compared - same} careers at a position the rule does not touch came out different`);
+if (same !== compared) fail(`${compared - same} careers diverged in the managed-athlete identity comparison`);
 const pooled = (F, ps) => {
   const t = { careers: 0, peak: 0, trophies: 0, bdor: 0, released: 0 };
   for (const p of ps) for (const k of Object.keys(t)) t[k] += F[p][k];
