@@ -454,8 +454,11 @@ function ledgerMember(club: string, year: number): LedgerMember | null {
   if (!byClub) return null;
   /* a club the rivalry table spells another way is matched only under that
      spelling: Leipzig is RB Leipzig, never the VfB Leipzig of 1993-94 */
+  const identity = identityKey(SC_CLUB_CANON[club] ?? MARKET_SPELLINGS[club] ?? club);
   return byClub.get(clubKey(club))
-    ?? byClub.get(`#${identityKey(SC_CLUB_CANON[club] ?? MARKET_SPELLINGS[club] ?? club)}`)
+    ?? byClub.get(`#${identity}`)
+    // Older saves used the senior club's full name, which was indexed as an unnamed member.
+    ?? (identity === "montpellier hsc" || identity === "montpellier herault" ? byClub.get("#montpellier") : undefined)
     ?? null;
 }
 

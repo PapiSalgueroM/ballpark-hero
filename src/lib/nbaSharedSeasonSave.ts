@@ -14,7 +14,6 @@ import { NBA_SHARED_COMPETITION_RULES, NBA_SHARED_GAME_MINIMUM, validSimulationR
 
 const DATABASE = 'dukb-nba-shared-season';
 const STORE = 'worlds';
-const UNREADABLE_SAVE = 'This shared season could not be read. Its saved data is still on this device.';
 
 type Revision = Pick<NbaSharedSeason, 'id' | 'revision'>;
 export type NbaSharedSeasonChange = (world: NbaSharedSeason | null) => NbaSharedSeason | null;
@@ -22,6 +21,12 @@ export type NbaSharedSeasonChange = (world: NbaSharedSeason | null) => NbaShared
 export class NbaSharedSeasonConflict extends Error {
   constructor() {
     super('The shared season changed in another tab. Review the latest season and try again.');
+  }
+}
+
+export class NbaSharedSeasonUnreadable extends Error {
+  constructor() {
+    super('This shared season could not be read. Its saved data is still on this device.');
   }
 }
 
@@ -275,7 +280,7 @@ function readWorld(value: unknown, slot: NbaSharedSlot): NbaSharedSeason | null 
     || typeof value.revision !== 'number' || !Number.isSafeInteger(value.revision) || value.revision < 0
     || typeof value.seed !== 'number' || !Number.isInteger(value.seed)
     || !['regular', 'postseason', 'complete'].includes(String(value.phase)) || !validSeasonRecord(value, value.phase)) {
-    throw new Error(UNREADABLE_SAVE);
+    throw new NbaSharedSeasonUnreadable();
   }
   const world = value as unknown as NbaSharedSeason;
   const scoped = slot === NBA_SHARED_DEFAULT_SLOT ? world.slot === undefined
@@ -284,18 +289,18 @@ function readWorld(value: unknown, slot: NbaSharedSlot): NbaSharedSeason | null 
     || !validNbaSharedMatchEvents(world.id, world) || !validNbaSharedDateAdvance(world)
     || !validNbaSharedTrainingEvents(world.id, world)
     || !validNbaSharedInjuryEvents(world.id, world, world.injuryEvents)
-    || !validNbaSharedRotationEvents(world.id, world)) throw new Error(UNREADABLE_SAVE);
+    || !validNbaSharedRotationEvents(world.id, world)) throw new NbaSharedSeasonUnreadable();
   const rehab = world.rehabSessions?.at(-1);
   const training = world.trainingEvents?.at(-1);
   if (training && (!isScore(world.trainingSessions) || world.trainingSessions > NBA_SHARED_TRAINING_LIMIT
     || world.trainingSessions < world.trainingEvents!.length + (world.rehabSessions?.length ?? 0)
-    || world.trainedRound !== Math.max(training.timestamp.round, rehab?.round ?? 0))) throw new Error(UNREADABLE_SAVE);
+    || world.trainedRound !== Math.max(training.timestamp.round, rehab?.round ?? 0))) throw new NbaSharedSeasonUnreadable();
   if (rehab && (!isScore(world.trainingSessions) || world.trainingSessions < world.rehabSessions!.length
     || world.trainingSessions > NBA_SHARED_TRAINING_LIMIT || !isScore(world.trainedRound) || world.trainedRound < rehab.round
     || world.trainedRound > world.league.round
     || (rehab.round === world.league.round && (world.trainedRound !== rehab.round
       || world.league.teams[world.team].players.find(player => player?.id === world.athleteId)?.out !== rehab.to)))) {
-    throw new Error(UNREADABLE_SAVE);
+    throw new NbaSharedSeasonUnreadable();
   }
   const history = value.seasonArchive;
   if (history !== undefined && (!Array.isArray(history) || !history.every((archived, index) =>
@@ -309,7 +314,7 @@ function readWorld(value: unknown, slot: NbaSharedSlot): NbaSharedSeason | null 
     && validNbaSharedSeasonAdvance(world.id, archived as unknown as NbaSharedSeasonArchive,
       index === history.length - 1 ? world.calendar : history[index + 1]?.calendar)
     && validNbaSharedInjuryEvents(world.id, archived as unknown as NbaSharedSeasonArchive, archived.injuryEvents)))) {
-    throw new Error(UNREADABLE_SAVE);
+    throw new NbaSharedSeasonUnreadable();
   }
   return world;
 }

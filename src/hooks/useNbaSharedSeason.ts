@@ -6,6 +6,7 @@ import {
   commitNbaSharedSeason,
   loadNbaSharedSeason,
   NbaSharedSeasonConflict,
+  NbaSharedSeasonUnreadable,
   type NbaSharedSeasonChange,
 } from '@/lib/nbaSharedSeasonSave';
 import { NBA_SHARED_DEFAULT_SLOT, nbaSharedSlotKey, type NbaSharedSlot } from '@/lib/nbaSharedSeasonSlots';
@@ -38,9 +39,14 @@ export function useNbaSharedSeason(slot: NbaSharedSlot = NBA_SHARED_DEFAULT_SLOT
           setError(null);
           setPending(false);
         }
-      } catch {
+      } catch (failure) {
         if (!alive || request !== generation || saving.current) return;
-        setError('The shared season could not be opened. Check that this browser allows storage, then reload.');
+        if (failure instanceof NbaSharedSeasonUnreadable) {
+          setWorld(null);
+          setError('The shared season could not be opened. Its saved data is still on this device.');
+        } else {
+          setError('The shared season could not be opened. Check that this browser allows storage, then reload.');
+        }
         setPending(false);
       }
     };

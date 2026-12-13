@@ -1,0 +1,9 @@
+# Empoli in the historical Soccer Career league book
+
+Fifteen verified Serie A editions used Empoli, Empoli FC or FC Empoli for the same club. The identity now links to the playable Empoli in the historical league book. The existing source positions, including both recorded alternatives for 2002/03 and 2005/06, remain in the ledger. The 2026/27 club list still places Empoli in Serie B. [Lega B club history](https://www.legab.it/news/empoli-100-anni) · [Juventus club profile](https://www.juventus.com/en/news/articles/empoli-under-the-spotlight) · [Current Serie B calendar](https://www.legab.it/seriebkt/calendario/2026-2027/stagione-regolare/empoli)
+
+The editions begin in 1997, 1998, 2002, 2003, 2005, 2006, 2007, 2014, 2015, 2016, 2018, 2021, 2022, 2023 and 2024. The original season sources remain with each entry. The latest table places Empoli 18th with 31 points. [Serie A source ledger](../../scripts/data/leagueSeasons/serie-a.json) · [2024/25 league table](https://www.rsssf.org/tablesi/ital2025.html) · [2024/25 match records](https://fbref.com/en/squads/a3d88bd8/2024-2025/matchlogs/c11/schedule/Empoli-Scores-and-Fixtures-Serie-A-M)
+
+All 112 focused checks passed. The generator comparison changed exactly 15 identities and kept all 216 field sizes. In three paired Lazio replays, restored home and away opponents held the original 34 or 38 fixtures, numeric standings, derby results and save bytes. [Membership test](../../src/lib/soccerCareerLeagueSeasons.test.ts) · [Replay test](../../src/test/soccerSeasonOpponents.test.ts)
+
+The `index-Bu-XWTXk.js` browser run passed all 22 checks at 390 and 1280 pixels. Empoli filled vacant labels in Lazio's rounds 14 away and 33 home. Venezia kept rounds 2 and 21, Roma kept its stored 0-1 derby, and reading and reload kept the admitted bytes exact. Removing the Empoli link from the served asset hit the three intended membership checks.

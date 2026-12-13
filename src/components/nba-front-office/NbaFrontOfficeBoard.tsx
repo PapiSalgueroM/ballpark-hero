@@ -27,7 +27,7 @@ import { FoCapPanel } from '@/components/front-office-shared/FoCapPanel';
 import { FoAwardBadge } from '@/components/front-office-shared/FoAwardBadge';
 /* Round 824: the season's lines and awards, engine in nbaSeasonStats.ts, box shared. */
 import {
-  nbaCleanStats, nbaCloseSeasonStats, nbaLeaders, nbaTeamLines, NBA_AWARD_LABEL, NBA_AWARD_RULE,
+  nbaCleanAwardHistory, nbaCleanStats, nbaCloseSeasonStats, nbaLeaders, nbaTeamLines, NBA_AWARD_LABEL, NBA_AWARD_RULE,
   type NbaAwardKey, type NbaAwardPick, type NbaSeasonAwards,
 } from '@/lib/nbaSeasonStats';
 import { FoSeasonStatsCard, type FoStatsAward } from '@/components/front-office-shared/FoSeasonStatsCard';
@@ -126,6 +126,7 @@ function ratingMarker(p: NbaGmPlayer) {
   return openingEvidence(p) ? <span data-rating-partial title="Limited opening evidence" className="ml-0.5 text-[9px] text-muted-foreground">e</span> : null;
 }
 const AWARD_ORDER: NbaAwardKey[] = ['mvp', 'allLeague', 'roy', 'dpoy', 'sixth'];
+const unreadableAwardHistory = 'Some saved award details could not be read.';
 const awardDetail = (k: NbaAwardKey, m: NbaAwardPick): string => k === 'dpoy'
   ? `${m.spg} stl, ${m.bpg} blk, ${m.rpg} reb a game`
   : `${m.ppg} pts, ${m.rpg} reb, ${m.apg} ast a game`;
@@ -229,6 +230,7 @@ export default function NbaFrontOfficeBoard() {
   const [tab, setTab] = useState<Tab | null>(null);
   const [myTeam, setMyTeam] = useState('');
   const [league, setLeague] = useState<NbaLeague | null>(null);
+  const [unreadableAwards, setUnreadableAwards] = useState(false);
   const pendingSave = useRef<string | null>(null);
   const confirmedBytes = useRef<string | null>();
   const worldId = useRef<string>();
@@ -354,6 +356,7 @@ export default function NbaFrontOfficeBoard() {
       /* Round 1566: the season's lines in the shared save shape; a save of named rows is turned into it here, before
          anything reads the league, so its next save writes the new shape. */
       if (nbaCleanStats(s.league) === 'converted') namedStatsBytes.current = raw;
+      if (nbaCleanAwardHistory(s.league)) setUnreadableAwards(true);
       if (!nbaRestPlan(s.league, s.myTeam)) delete s.league.restPlan;
       worldId.current = s.worldId;
       setLeague({ ...s.league, inSeasonRatings: true }); setMyTeam(s.myTeam);
@@ -518,6 +521,7 @@ export default function NbaFrontOfficeBoard() {
     lg.inSeasonRatings = true;
     lastRound.current = null;
     roundHistory.current = null;
+    setUnreadableAwards(false);
     const m = mandateFor(lg, abbr, false);
     setLeague(lg); setMyTeam(abbr); setPhase('hub'); setTab(null);
     setFeed([
@@ -1340,7 +1344,7 @@ export default function NbaFrontOfficeBoard() {
             note={SIM_NOTE}
             qualifyLine={`To lead a table or win an award a man needs ${leaders.minGames} games this season, four in five of an average club's.`}
             awards={seasonAwards ? awardRows(seasonAwards, myTeam) : []}
-            emptyAwards="No awards this season."
+            emptyAwards={unreadableAwards ? unreadableAwardHistory : 'No awards this season.'}
             leaders={([['Points', 'pts'], ['Rebounds', 'reb'], ['Assists', 'ast']] as const).map(([lab, col]) => ({
               label: lab,
               rows: leaders[col].map(r => ({ id: r.id, name: r.name, team: r.team, value: r.value, mine: r.team === myTeam })),
@@ -1818,6 +1822,7 @@ export default function NbaFrontOfficeBoard() {
           </div>
           {/* Round 824: the league's history in this save, newest first: the
               champion and the season's awards, with what your club won. */}
+          {unreadableAwards && <p role="status" className="text-center text-xs text-muted-foreground">{unreadableAwardHistory}</p>}
           {(league.awards ?? []).length > 0 && (() => {
             const history = [...(league.awards ?? [])].reverse();
             const ours = history.reduce((n, a) => n + AWARD_ORDER.reduce((m, k) => m + (k === 'allLeague' ? a.allLeague : a[k] ? [a[k]!] : []).filter(x => x.team === myTeam).length, 0), 0);

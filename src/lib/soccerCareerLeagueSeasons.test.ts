@@ -76,6 +76,53 @@ describe("leagueInYear", () => {
     expect(leagueInYear(benevento, 2026)).toBe("Serie B");
     expect(adjustClubsForYear([benevento], 2026)).toEqual([benevento]);
   });
+  it.each([1997, 1998, 2002, 2003, 2005, 2006, 2007, 2014, 2015, 2016, 2018, 2021, 2022, 2023, 2024])(
+    "links Empoli from each verified Serie A edition in %i", year => {
+      const league = ledgerLeague("Serie A", year)!;
+      expect(league.clubs.filter(name => name === "Empoli")).toEqual(["Empoli"]);
+      expect(league.others).not.toContain("empoli");
+      expect(league.clubs.length + league.others.length).toBe(year < 2004 ? 18 : 20);
+      for (const spelling of ["Empoli", "Empoli FC", "FC Empoli"]) {
+        expect(clubLedgerSeason(spelling, year)).toMatchObject({ key: "Serie A", canon: "Empoli" });
+      }
+    },
+  );
+  it("keeps Empoli's 2026 pool admission separate from historical Serie A membership", () => {
+    const empoli = CAREER_CLUB_POOL.find(row => row.id === "cm-empoli")!;
+    expect(empoli).toMatchObject({ name: "Empoli", league: "Serie B" });
+    for (const year of [1996, 1999, 2004, 2008, 2013, 2017, 2019, 2020, 2025]) expect(leagueInYear(empoli, year)).toBeNull();
+    expect(adjustClubsForYear([empoli], 2024)).toEqual([]);
+    expect(clubLedgerSeason(empoli.name, 2026)).toBeNull();
+    expect(leagueInYear(empoli, 2026)).toBe("Serie B");
+    expect(adjustClubsForYear([empoli], 2026)).toEqual([empoli]);
+  });
+  it.each([
+    1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2001, 2002, 2003,
+    2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024,
+  ])("links Montpellier's historical names to one verified place in %i", year => {
+    const league = ledgerLeague("Ligue 1", year)!;
+    expect(league.clubs.filter(name => name === "Montpellier")).toEqual(["Montpellier"]);
+    expect(league.others.flatMap(names => names.split("|"))).not.toContain("montpellier");
+    expect(league.clubs.length + league.others.length).toBe(league.size);
+    for (const spelling of ["Montpellier", "Montpellier HSC", "Montpellier Hérault SC", "Montpellier-Hérault SC"]) {
+      expect(clubLedgerSeason(spelling, year)).toMatchObject({ key: "Ligue 1", canon: "Montpellier" });
+    }
+  });
+  it("holds Montpellier's 2026 admission, historical gaps and separate clubs", () => {
+    const montpellier = CAREER_CLUB_POOL.find(row => row.id === "cm-montpellier")!;
+    expect(montpellier).toMatchObject({ name: "Montpellier", league: "Ligue 2" });
+    for (const year of [1989, 2000, 2004, 2005, 2006, 2007, 2008, 2025, 2026]) {
+      for (const spelling of ["Montpellier", "Montpellier HSC", "Montpellier Hérault SC"]) {
+        expect(clubLedgerSeason(spelling, year)).toBeNull();
+      }
+    }
+    for (const name of ["Montpellier Hérault B", "Montpellier Arceaux", "Montpellier PSC"]) {
+      expect(clubLedgerSeason(name, 1999)).toBeNull();
+    }
+    expect(adjustClubsForYear([montpellier], 2024)).toEqual([]);
+    expect(leagueInYear(montpellier, 2026)).toBe("Ligue 2");
+    expect(adjustClubsForYear([montpellier], 2026)).toEqual([montpellier]);
+  });
 });
 
 describe("clubLedgerSeason and ledgerLeague", () => {

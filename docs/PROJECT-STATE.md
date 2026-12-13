@@ -1,3 +1,9 @@
+### December 12, 2026. Historical opponents and career save history
+
+Soccer Career links Empoli and Montpellier in 44 verified top-flight seasons. Newly identified clubs fill earlier anonymous replay fixtures while the original named opponents and scores stay in place. Four historical club scopes passed 90 browser checks. Both linked NBA roles safely reopened a replaced world on real focus. The four classic My Career games held unreadable archives without a write, and classic NBA Front Office protected the accepted bracket and completed the draft. The exact build passed types and all 15 site-output checks. [Empoli](audits/SOCCER-CAREER-EMPOLI-MEMBERSHIP-2026-12-12.md) · [Montpellier](audits/SOCCER-CAREER-MONTPELLIER-MEMBERSHIP-2026-12-12.md) · [Career history](audits/CLASSIC-CAREER-HISTORY-INTEGRITY-2026-12-12.md) · [NBA refocus](audits/NBA-SHARED-BOX-INTEGRITY-2026-12-12.md#reading-a-replaced-save-on-refocus)
+
+The NBA Career Hall gate passed its complete 24-seed, 48,000-record replay, closing the last of four sports for that check and bringing the six offline batches to 87 of 94 qualified. [Batch evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#sixth-offline-batch)
+
 ### December 12, 2026. NBA player box integrity
 
 The linked NBA save reader checks active and archived player box rows. The phone and desktop routes in both roles refused malformed rows with exact bytes held, and earlier supported boxes with optional fields absent still opened. App types, Vite and all 15 site-output checks passed. [Box evidence](audits/NBA-SHARED-BOX-INTEGRITY-2026-12-12.md)

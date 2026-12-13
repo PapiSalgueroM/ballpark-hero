@@ -4,6 +4,12 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 12, 2026 linked careers
 
+- Soccer Career links sourced historical Empoli and Montpellier seasons. The added opponents fill earlier unnamed match slots and keep the existing names and scores in place. [Empoli](audits/SOCCER-CAREER-EMPOLI-MEMBERSHIP-2026-12-12.md) · [Montpellier](audits/SOCCER-CAREER-MONTPELLIER-MEMBERSHIP-2026-12-12.md)
+
+- Linked NBA closes stale controls after it refocuses and finds unreadable saved data. The saved bytes remain intact and the correct round returns after a valid read. [Refocus evidence](audits/NBA-SHARED-BOX-INTEGRITY-2026-12-12.md#reading-a-replaced-save-on-refocus)
+
+- The four classic athlete careers hold unreadable history in the existing save recovery. The classic NBA Front Office recap checks saved awards and keeps its completed bracket and draft. [History evidence](audits/CLASSIC-CAREER-HISTORY-INTEGRITY-2026-12-12.md)
+
 - Linked NBA checks player boxes in the current season and archives before opening the saved report. Earlier optional fields remain readable. [Box evidence](audits/NBA-SHARED-BOX-INTEGRITY-2026-12-12.md)
 
 - Linked NBA saves newly modeled postseason windows, checks active playoff recaps against the settled scoreboard and shows which role committed each match. [Postseason and match evidence](audits/NBA-SHARED-POSTSEASON-AND-MATCH-SOURCE-2026-12-12.md)

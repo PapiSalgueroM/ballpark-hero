@@ -71,6 +71,33 @@ function storedWorld(initial: unknown, siblings: Record<string, unknown> = {}) {
   return { bytes: (key = 'active') => JSON.stringify(worlds.get(key)), get, put, refuse: (blocked: boolean) => { refusal = blocked; } };
 }
 
+it.each(['career', 'front-office'] as const)('holds the saved world and closes stale controls when the %s view refocuses on invalid data', async role => {
+  const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
+  const opening = createNbaSharedSeason(options);
+  const initial = storedWorld(opening);
+  const view = render(createElement(MemoryRouter, null, createElement(Board, { role })));
+  await view.findByRole('button', { name: 'Play next round' });
+  expect(initial.put).not.toHaveBeenCalled();
+
+  const played = advanceNbaSharedSeason(opening);
+  const damaged = storedWorld({ ...played, results: played.results.slice(1) });
+  const held = damaged.bytes();
+  expect(held).not.toBe(initial.bytes());
+  fireEvent.focus(window);
+  expect(await view.findByRole('alert')).toHaveTextContent('The shared season could not be opened. Its saved data is still on this device.');
+  expect(view.queryByRole('button', { name: 'Play next round' })).toBeNull();
+  expect(view.queryByRole('button', { name: 'Start shared season' })).toBeNull();
+  expect(damaged.put).not.toHaveBeenCalled();
+  expect(damaged.bytes()).toBe(held);
+
+  const usable = storedWorld(played);
+  fireEvent.focus(window);
+  await view.findByText(/^Round 2 of 41/);
+  expect(view.queryByRole('alert')).toBeNull();
+  expect(usable.put).not.toHaveBeenCalled();
+  expect(usable.bytes()).toBe(JSON.stringify(played));
+});
+
 it('reopens the saved regular-season starts for each archived edition in both roles', async () => {
   const opening = createNbaSharedSeason(options);
   const started = advanceNbaSharedSeason(setNbaSharedRotation(opening, 0, opening.athleteId));

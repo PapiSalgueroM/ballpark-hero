@@ -39,7 +39,9 @@ import USCareerActionConfirm from '@/components/us-career/USCareerActionConfirm'
 import UsCareerStartOver from '@/components/us-career/UsCareerStartOver';
 import { noOfferWhy, seasonAheadIsLast } from '@/lib/usCareerNoOffer';
 import UsCareerSaveNotice from '@/components/us-career/UsCareerSaveNotice';
+import UsCareerHistoryRecovery from '@/components/us-career/UsCareerHistoryRecovery';
 import SaveMovedNotice from '@/components/SaveMovedNotice';
+import { readableUsCareerSeasonHistory } from '@/lib/usCareerSeasonHistory';
 import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
 import { CelebrationStyles, revealDelay } from '@/components/club-manager/Celebration';
 import PlayerAvatar from '@/components/soccer-career/PlayerAvatar';
@@ -216,6 +218,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     return () => { toast.dismiss(said); };
   }, [saveFailed]);
   const [phase, setPhase] = useState<Phase>('create');
+  const [unreadableHistory, setUnreadableHistory] = useState<string | null>(null);
   const [prospect, setProspect] = useState<UsCareerProspect | null>(null);
   const prospectRef = useRef<UsCareerProspect | null>(null);
   const [prospectNotice, setProspectNotice] = useState('');
@@ -512,6 +515,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     try { raw = localStorage.getItem(sport.saveKey); } catch { /* The game can still play without saving. */ }
     savedBytes.current = raw;
     setTradeSaveMoved(false);
+    setUnreadableHistory(null);
     if (!raw) {
       if (entry && !consumedEntry.current) {
         consumedEntry.current = true;
@@ -531,6 +535,10 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
             setPhase('prospect');
           } else setProspectNotice('This prospect save is incomplete. Create a new prospect to play again.');
         }
+        return;
+      }
+      if (!readableUsCareerSeasonHistory(s.c.seasons, sport.slug)) {
+        setUnreadableHistory(raw);
         return;
       }
       /* Round 182, repair-on-load: a pre-182 career was a de facto starter. */
@@ -1630,6 +1638,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   </div>;
 
   if (writeMoved) return <SaveMovedNotice message="This career changed in another tab. Reload to continue." />;
+  if (unreadableHistory !== null) return <UsCareerHistoryRecovery path={`/${sport.gameSlug}`} saveKey={sport.saveKey} raw={unreadableHistory} />;
 
   if (phase === 'prospect' && prospect) {
     return withSaveStatus(<>

@@ -12,7 +12,7 @@ const origin = `http://127.0.0.1:${port}`;
 const career = '/nba-my-career?season=shared';
 const office = '/nba-front-office?season=shared';
 const key = 'slot-2';
-const unreadable = 'The shared season could not be opened.';
+const unreadable = 'The shared season could not be opened. Its saved data is still on this device.';
 const entry = (await readFile('dist/index.html', 'utf8')).match(/assets\/index-[^"']+\.js/)?.[0];
 assert(entry, 'The exact build entry must be present.');
 const server = spawn(process.execPath, ['scripts/lib/hostLikeServer.mjs', 'dist', String(port)], {
@@ -132,6 +132,16 @@ try {
   const brokenActive = structuredClone(active);
   assert(brokenActive.games.at(-1).box.home.men[0]?.id);
   brokenActive.games.at(-1).box.home.men[0] = null;
+  await button(page, 'Play next round').waitFor();
+  await record(page, key, brokenActive);
+  await page.evaluate(() => {
+    window.boxIntegrityWrites = [];
+    window.dispatchEvent(new Event('focus'));
+  });
+  await page.getByRole('alert').filter({ hasText: unreadable }).waitFor();
+  assert.equal(await button(page, 'Play next round').count(), 0);
+  await assertReadOnly(brokenActive);
+  console.log('Refocus closed the older controls and kept the invalid active save and its sibling intact.');
   await expectRefused(brokenActive, active, 'null active player row');
   await record(page, key, active);
   await openRole(career);

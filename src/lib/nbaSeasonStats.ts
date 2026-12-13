@@ -234,6 +234,33 @@ export interface NbaSeasonAwards {
 }
 export type NbaAwardKey = 'mvp' | 'roy' | 'dpoy' | 'sixth' | 'allLeague';
 
+const awardRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const awardText = (value: unknown) => typeof value === 'string' && value.trim().length > 0;
+const awardCount = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const awardRate = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+function validAwardPick(value: unknown): boolean {
+  return awardRecord(value) && [value.id, value.name, value.team, value.pos].every(awardText)
+    && awardCount(value.g) && [value.ppg, value.rpg, value.apg, value.spg, value.bpg].every(awardRate);
+}
+
+function validAwardEdition(value: unknown): value is NbaSeasonAwards {
+  return awardRecord(value) && awardCount(value.season) && awardCount(value.minGames)
+    && [value.mvp, value.roy, value.dpoy, value.sixth].every(pick => pick === null || validAwardPick(pick))
+    && Array.isArray(value.allLeague) && value.allLeague.every(validAwardPick);
+}
+
+/** Drop unreadable award editions from the restored league while retaining the seasons that still read whole. */
+export function nbaCleanAwardHistory(league: { awards?: unknown }): boolean {
+  if (league.awards === undefined) return false;
+  const history = Array.isArray(league.awards) ? league.awards.filter(validAwardEdition) : [];
+  if (Array.isArray(league.awards) && history.length === league.awards.length) return false;
+  if (history.length) league.awards = history;
+  else delete league.awards;
+  return true;
+}
+
 /** The award's name, as it is written on a man's card. */
 export const NBA_AWARD_LABEL: Record<NbaAwardKey, string> = {
   mvp: 'MVP',

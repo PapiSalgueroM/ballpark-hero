@@ -19,8 +19,12 @@
  * checks must fail and the run exits 1. A missing control needle is an error.
  * PLAY_CAREER_OPPONENTS_SCOPE=cremonese or benevento opens the matching Lazio archive.
  * The matching cremonese-unlinked or benevento-unlinked control restores its prior served Serie A row.
+ * PLAY_CAREER_OPPONENTS_SCOPE=empoli opens the 2024 Lazio archive with the empoli-unlinked control.
+ * PLAY_CAREER_OPPONENTS_SCOPE=montpellier opens two 1997 Division 1 archives.
+ * The montpellier-missing-alias control removes the long-name lookup from the served bundle.
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -35,19 +39,24 @@ const BASE = process.env.BASE || `http://127.0.0.1:${PORT}`;
 const SHOTS = path.resolve(ROOT, process.env.SHOTS || '.tmp-fx/shots');
 const SCOPE = process.env.PLAY_CAREER_OPPONENTS_SCOPE || '';
 const CONTROL = process.env.PLAY_CAREER_OPPONENTS_CONTROL || '';
+const montpellier = SCOPE === 'montpellier';
+const missingAlias = montpellier && CONTROL === 'montpellier-missing-alias';
 const historicalCases = {
   cremonese: { opponent: 'Cremonese', year: 2025, finish: 13, homeDerby: [2, 1],
-    priorUnnamed: ['cremonese', 'hellas verona', 'pisa'] },
+    priorUnnamed: ['cremonese', 'hellas verona', 'pisa'], meetings: ['19 H', '38 A'] },
   benevento: { opponent: 'Benevento', year: 2020, finish: 16, homeDerby: [0, 1],
-    priorUnnamed: ['uc sampdoria|sampdoria', 'hellas verona', 'spezia', 'benevento', 'crotone'] },
+    priorUnnamed: ['uc sampdoria|sampdoria', 'hellas verona', 'spezia', 'benevento', 'crotone'], meetings: ['11 H', '30 A'] },
+  empoli: { opponent: 'Empoli', year: 2024, finish: 12, homeDerby: [0, 1],
+    priorUnnamed: ['hellas verona', 'empoli'], meetings: ['14 A', '33 H'] },
 };
-assert(SCOPE === '' || Object.prototype.hasOwnProperty.call(historicalCases, SCOPE), 'Unknown opponent scope');
+assert(SCOPE === '' || montpellier || Object.prototype.hasOwnProperty.call(historicalCases, SCOPE), 'Unknown opponent scope');
 const historical = historicalCases[SCOPE];
 const unlinked = !!historical && CONTROL === SCOPE + '-unlinked';
-assert(!CONTROL || (historical ? unlinked : CONTROL === 'unnamed'), 'Unknown opponent control for this scope');
+assert(!CONTROL || (montpellier ? missingAlias : historical ? unlinked : CONTROL === 'unnamed'), 'Unknown opponent control for this scope');
 if (SCOPE) assert(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(BASE).hostname), 'Use a loopback build');
 let checks = 0, failed = 0, controlRequests = 0;
 let unlinkedFailures = 0, expectedUnlinkedFailures = 0;
+let missingAliasFailures = 0;
 const check = (ok, label) => {
   checks += 1;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}`);
@@ -133,6 +142,20 @@ if (CONTROL === 'unnamed') {
   assert.notEqual(changed, text);
   assert(!changed.includes(match[0]));
   patch = { file, text: changed };
+} else if (missingAlias) {
+  const assets = path.join(DIST, 'assets');
+  const alias = /([$\w]+)==="montpellier hsc"\|\|\1==="montpellier herault"\?[$\w]+\.get\("#montpellier"\)/g;
+  const matches = fs.readdirSync(assets).filter(file => file.endsWith('.js')).flatMap(file => {
+    const text = fs.readFileSync(path.join(assets, file), 'utf8');
+    return [...text.matchAll(alias)].map(([match]) => ({ file, text, match }));
+  });
+  assert.equal(matches.length, 1, 'Control requires the sole compiled historical Montpellier alias predicate');
+  const { file, text, match } = matches[0];
+  const changed = text.replace(match, match.replace('"montpellier hsc"', '"dukb-removed-montpellier-hsc"'));
+  assert.notEqual(changed, text);
+  assert(!changed.includes(match));
+  patch = { file, text: changed };
+  console.log(`CONTROL missing alias: serving changed historical lookup in ${file}`);
 }
 
 let server = null, browser = null;
@@ -300,6 +323,18 @@ async function historicalOpponents(width, height) {
     expectedUnlinkedFailures += 1;
     if (venues.length === 0) unlinkedFailures += 1;
     check(venues.join(',') === 'A,H', `${tag}: history shows home and away ${historical.opponent} meetings`);
+    if (historical.meetings && (!unlinked || venues.length)) {
+      const rounds = await list.locator('[data-fixture-row]').evaluateAll((items, opponent) => items.flatMap(item => {
+        const name = item.querySelector('[data-fixture-name]');
+        return name?.textContent.trim() === opponent
+          ? [`${item.getAttribute('data-fixture-row')} ${name.previousElementSibling?.textContent.trim()}`] : [];
+      }), historical.opponent);
+      check(rounds.join(',') === historical.meetings.join(','), `${tag}: ${historical.opponent} fills previously unidentified replay rounds ${historical.meetings.join(', ')}`);
+    }
+    if (SCOPE === 'empoli') {
+      const venezia = await list.locator('[data-fixture-row="2"], [data-fixture-row="21"]').locator('[data-fixture-name]').allTextContents();
+      check(venezia.join(',') === 'Venezia,Venezia', `${tag}: established Venezia fixtures keep rounds 2 and 21`);
+    }
     await list.locator(`[data-fixture-row="${derbyRound}"] button`).click();
     const report = page.locator(`[data-fixture-report="${derbyRound}"]`);
     check((await report.innerText()).includes('Roma') && await report.locator('[data-fixture-report-score]').innerText() === savedScore,
@@ -308,6 +343,113 @@ async function historicalOpponents(width, height) {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await openReview();
     check(await saved(page) === bytes && errors.length === 0, `${tag}: reload keeps the save with no application errors`);
+  } finally {
+    await ctx.close();
+  }
+}
+
+function frenchLegacy(own) {
+  const name = own ? 'Montpellier HSC' : 'PSG';
+  const club = clubs.find(row => row.name === (own ? 'Montpellier' : 'PSG'));
+  assert(club, 'The French archive fixture needs a known club');
+  const random = Math.random, clock = Date.now;
+  let seed = 12334;
+  Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  Date.now = () => Date.parse('1997-08-01T12:00:00Z');
+  try {
+    const skills = { pace: 87, shooting: 87, passing: 87, dribbling: 87, defending: 87, physical: 87, reflexes: 87 };
+    const academy = soccer.initCareer('Historical Montpellier Fixture', 'France', 'ST', '90s', skills, 87, 1996, clubs, null, 95, null, null);
+    const start = { ...academy, phase: 'playing', age: 21, currentClub: name, currentClubCountry: club.country,
+      currentClubTier: club.tier, currentClubColor: club.color, currentLeague: club.league, contractYearsLeft: 3 };
+    seed = 1388345441;
+    const played = soccer.advanceProSeason(start, clubs);
+    const row = played.seasons.at(-1);
+    const finish = own ? 16 : 1;
+    assert.deepEqual([row.year, row.club, row.leagueSize, row.leagueFinish, row.leagueWorld], [1997, name, 18, finish, undefined]);
+    const career = { ...played, phase: 'playing', pendingSummary: null };
+    const raw = JSON.stringify(career);
+    // These exact unversioned hub bytes were reproduced using the pre-linkage engine and data.
+    const oldDigest = own ? '3a03dfd8b053f0aecfe755fc13e10fb0a21b68538fb0a548c5136baed846d284' : '30568fc7bb6e138fafeae5b381e3e8210930fc5aa245d5f9becdd9d1b8caf795';
+    assert.equal(createHash('sha256').update(raw).digest('hex'), oldDigest, 'The pre-linkage archive fixture bytes must stay exact');
+    const legacy = JSON.parse(raw);
+    assert.deepEqual(save.decodeSoccerCareerSave(raw), { version: 0, value: legacy });
+    const version = save.SOCCER_CAREER_SAVE_VERSION;
+    const bytes = save.serializeSoccerCareerSave(soccer.repairCareer(JSON.parse(raw)), version);
+    assert.deepEqual(JSON.parse(bytes), { ...legacy, saveVersion: version });
+    assert.deepEqual(save.decodeSoccerCareerSave(bytes), { version, value: legacy });
+    let recordedMatch = null;
+    if (!own) {
+      const season = C.deriveSeason(S.SOCCER, row, S.buildSoccerSeasonCtx(career, clubs, row));
+      const game = season.games.find(game => game.md === 26 && game.fixedKey === 'Marseille');
+      assert(game, 'The Marseille fixture keeps its recorded round');
+      const meeting = derby.readSeasonDerbies(row).find(entry => entry.rival === 'Marseille')?.meetings.find(entry => entry.home === game.home);
+      assert.deepEqual([meeting?.gf, meeting?.ga], [2, 0]);
+      assert.deepEqual([game.us, game.them], [meeting.gf, meeting.ga]);
+      recordedMatch = { round: game.md, display: meeting.home ? ['PSG', `${meeting.gf}-${meeting.ga}`, 'Marseille']
+        : ['Marseille', `${meeting.ga}-${meeting.gf}`, 'PSG'] };
+    }
+    return { career, bytes, name, finish, recordedMatch };
+  } finally {
+    Math.random = random;
+    Date.now = clock;
+  }
+}
+
+async function montpellierArchive(width, height, own) {
+  const { career, bytes, name, finish, recordedMatch } = frenchLegacy(own);
+  const { ctx, page, errors } = await open(career, width, height);
+  const tag = `${width}x${height} 1997 archive ${name}`;
+  try {
+    await page.waitForFunction(expected => localStorage.getItem('soccerCareerSave') === expected, bytes);
+    const openReview = async () => {
+      await page.locator('[data-open-season-replays]').click();
+      await page.locator('[data-replay-row]').filter({ hasText: `1997/98 · ${name}` }).click();
+      const kickoff = page.locator('[data-kickoff]');
+      const straight = kickoff.getByRole('button', { name: /Straight to the (final table|season review)/ });
+      const hasTable = (await straight.innerText()).includes('final table');
+      const why = await kickoff.locator('[data-results-why]').allTextContents();
+      await straight.click();
+      await page.locator('[data-review]').waitFor();
+      return { hasTable, why };
+    };
+    const { hasTable, why } = await openReview();
+    if (missingAlias && own && !hasTable) missingAliasFailures += 1;
+    check(hasTable, `${tag}: saved club spelling opens the Division 1 final table`);
+    const review = page.locator('[data-review-finish]');
+    const reviewText = await review.innerText();
+    if (hasTable) {
+      const table = page.locator('[data-centre-table]:visible');
+      const savedRank = await table.locator(`[data-club="${name}"] > span`).first().innerText();
+      check(reviewText.includes('Division 1') && savedRank === String(finish)
+        && await table.locator('[data-club]').count() === (width < 768 ? 5 : 18), `${tag}: final table preserves the saved rank ${finish}`);
+      if (width < 768) await page.locator('[data-centre-fixtures]').click();
+      const fixtures = page.locator('[data-fixtures]:visible');
+      check(await fixtures.locator('[data-fixture-row]').count() === 34, `${tag}: keeps all 34 fixtures`);
+      const matches = await fixtures.locator('[data-fixture-row]').evaluateAll(rows => rows.flatMap(item => {
+        const label = item.querySelector('[data-fixture-name]');
+        return label?.textContent.trim().startsWith('Montpellier')
+          ? [`${item.dataset.fixtureRow} ${label.previousElementSibling?.textContent.trim()} ${label.textContent.trim()}`] : [];
+      }));
+      check(own ? !matches.length : matches.join(',') === '14 A Montpellier,31 H Montpellier',
+        `${tag}: ${own ? 'never schedules Montpellier against itself' : 'names Montpellier in previously unidentified replay rounds 14 away and 31 home'}`);
+      if (recordedMatch) {
+        const toulouse = await fixtures.locator('[data-fixture-row="16"], [data-fixture-row="33"]').locator('[data-fixture-name]').allTextContents();
+        check(toulouse.join(',') === 'Toulouse,Toulouse', `${tag}: established Toulouse fixtures keep rounds 16 and 33`);
+        await fixtures.locator(`[data-fixture-row="${recordedMatch.round}"] button`).click();
+        const score = page.locator(`[data-fixture-report="${recordedMatch.round}"] [data-fixture-report-score]`);
+        const display = await score.evaluate(node => [node.previousElementSibling?.textContent.trim(), node.textContent.trim(), node.nextElementSibling?.textContent.trim()]);
+        const matchesReport = display.join('|') === recordedMatch.display.join('|');
+        check(matchesReport, `${tag}: preserves the recorded ${recordedMatch.display.join(' ')} result${matchesReport ? '' : ` (saw ${display.join(' ')})`}`);
+      }
+    } else {
+      check(own && missingAlias && why.some(note => note.startsWith('Results only:')) && reviewText.includes('16th of 18')
+        && !(await page.locator('[data-centre-table]').count()), `${tag}: missing alias retains the saved finish in the supported Results view`);
+    }
+    check(await saved(page) === bytes, `${tag}: archive leaves the exact admitted save intact`);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const reopened = await openReview();
+    check(reopened.hasTable === hasTable && await saved(page) === bytes && errors.length === 0,
+      `${tag}: reload preserves the archive and exact save with no application errors`);
   } finally {
     await ctx.close();
   }
@@ -436,6 +578,12 @@ try {
   if (!SCOPE) fs.mkdirSync(SHOTS, { recursive: true });
   browser = await pw.chromium.launch({ args: ['--no-sandbox', '--no-proxy-server'] });
   for (const [width, height] of [[390, 844], [1280, 900]]) {
+    if (montpellier) {
+      for (const own of [true, false]) {
+        try { await montpellierArchive(width, height, own); } catch (e) { check(false, `${width}x${height} ${own ? 'Montpellier' : 'PSG'} archive threw: ${String(e.stack || e).slice(0, 400)}`); }
+      }
+      continue;
+    }
     if (SCOPE) {
       try { await historicalOpponents(width, height); } catch (e) { check(false, `${width}x${height} Lazio archive threw: ${String(e.stack || e).slice(0, 400)}`); }
       continue;
@@ -443,7 +591,7 @@ try {
     try { await opponents(width, height); } catch (e) { check(false, `${width}x${height} opponents walk threw: ${String(e.stack || e).slice(0, 400)}`); }
     try { await trophies(width, height); } catch (e) { check(false, `${width}x${height} trophies walk threw: ${String(e.stack || e).slice(0, 400)}`); }
   }
-  if (CONTROL) check(controlRequests === (unlinked ? 4 : 2), `control changed the served asset for both viewports (${controlRequests} requests)`);
+  if (CONTROL) check(controlRequests === (missingAlias ? 8 : unlinked ? 4 : 2), `control changed the served asset for both viewports (${controlRequests} requests)`);
 } catch (e) {
   check(false, String(e.stack || e).slice(0, 400));
 } finally {
@@ -453,4 +601,5 @@ try {
 console.log(`playSoccerCareerOpponents: ${checks} checks, ${failed} failed${CONTROL ? ` (CONTROL ${CONTROL})` : ''}`);
 if (unlinked && (expectedUnlinkedFailures < 3 || unlinkedFailures !== expectedUnlinkedFailures
   || failed !== expectedUnlinkedFailures || controlRequests !== 4)) process.exit(2);
+if (missingAlias && (missingAliasFailures !== 2 || failed !== 2 || controlRequests !== 8)) process.exit(2);
 process.exit(failed ? 1 : 0);
