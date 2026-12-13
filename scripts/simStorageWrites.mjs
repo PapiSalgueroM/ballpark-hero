@@ -710,6 +710,10 @@ console.log('6. "full" is taken back in one place, the recheck, and never while 
    scan gives it there. Reasons name the line that shows them, as read on
    2026-10-10; the keys, not the lines, are what the harness holds. */
 const NAMED = [
+  { file: 'src/hooks/useGame.ts', keys: ['state:saveFailed'],
+    why: 'each Footle practice or Unlimited draft holds its exact bytes and checks the previous local save before retrying' },
+  { file: 'src/hooks/useAussieRulesManager.ts', keys: ['state:storageNotice'],
+    why: 'the short season holds its exact refused bytes for an explicit retry and the app reload seam until the saved source moves' },
   { file: 'src/hooks/useAussieRulesLeague.ts', keys: ['write:savePrepared'],
     why: 'ordinary play and retry retain exact prepared bytes until a checked write or ownership moves' },
   { file: 'src/components/us-career/UsCareerBoard.tsx', keys: ['state:saveFailure'],
@@ -820,12 +824,8 @@ const NOTHING_HELD = [
     why: 'a refused switch of manager leaves the active career where it was (switchSlot rolled it back)' },
 ];
 const OWED = [
-  { file: 'src/hooks/useGame.ts', keys: ['state:practiceSaveFailed', 'state:unlimitedSaveFailed'], owner: 'the other lane', listed: '2026-10-10',
-    why: 'the Footle practice run and the unlimited session play on in the page ("reloading may lose your progress")' },
   { file: 'src/pages/RankEm.tsx', keys: ['state:saveFailed', 'keeps:saveCircuit'], owner: 'the other lane', listed: '2026-10-10',
     why: 'the circuit plays on in the page after saveCircuit answers false' },
-  { file: 'src/hooks/useAussieRulesManager.ts', keys: ['state:storageNotice'], owner: 'this lane', listed: '2026-10-10',
-    why: 'the same words and the same shape as the league hook' },
   { file: 'src/hooks/useStadiumTycoon.ts', keys: ['state:ticketSaveFailed', 'keeps:saveTicketState'], owner: 'to be named by the lead', listed: '2026-10-10',
     why: 'a ticket policy is committed to the page first and saved after; refused, the card offers a retry and the seam is not told' },
   { file: 'src/lib/tycoonRewards.ts', keys: ['write:saveLedger'], owner: 'to be named by the lead', listed: '2026-10-10',

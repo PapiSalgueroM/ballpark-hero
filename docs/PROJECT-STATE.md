@@ -1,6 +1,10 @@
+### December 13, 2026. Footle results and Aussie Rules short-season recovery
+
+Footle Practice and Unlimited retried their exact completed save after quota refusal at 390 and 1280 pixels. A two-tab Unlimited check kept the newer Hard save. The older Aussie Rules short season saved and reopened all 30 finished results at the same widths, and a newer accepted tab retained its result. The main menu kept the current 18-club season available. Application types, Vite and all 15 site-output checks passed. [Save recovery](audits/FOOTLE-AUSSIE-TERMINAL-SAVES-2026-12-13.md)
+
 ### December 13, 2026. Loading status and Connections note recovery
 
-Both grid routes showed a visible waiting status at four widths while the real stylesheet was held. Blocking the app entry revealed the original guide. Releasing a late entry still mounted the game. NBA and NHL Connections kept refused notes through Daily and Unlimited mode changes, then accepted the same draft with a later edit. Both Daily routes protected a newer tab's accepted notes. Types, Vite, 28 focused note tests and all 15 site-output checks passed. The full updated route sweep is running. [Loading status](audits/SNAPSHOT-LOADING-STATUS-2026-12-13.md) · [Connections recovery](audits/CONNECTIONS-REFUSED-NOTES-2026-12-13.md)
+Both grid routes showed a visible waiting status at four widths while the real stylesheet was held. Blocking the app entry revealed the original guide. Releasing a late entry still mounted the game. NBA and NHL Connections kept refused notes through Daily and Unlimited mode changes, then accepted the same draft with a later edit. Both Daily routes protected a newer tab's accepted notes. Types, Vite, 28 focused note tests and all 15 site-output checks passed. The first full repeat was interrupted at 600 recorded checks when the verification drive filled. A fresh repeat is in progress. [Loading status](audits/SNAPSHOT-LOADING-STATUS-2026-12-13.md) · [Connections recovery](audits/CONNECTIONS-REFUSED-NOTES-2026-12-13.md)
 
 ### December 13, 2026. Renewal history, Classic My Player and linked NBA training dates
 

@@ -1,10 +1,18 @@
-import { useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { createManager, readManagerSave, reduceManager, replayManager, SAVE_KEY, SLUG, type ManagerAction, type ManagerSave, type ManagerState } from '@/lib/aussieRulesManager';
+import { holdPendingSave } from '@/lib/safeStorage';
+
+const writeRefused = 'Your season is running here, but this browser could not save it.';
+const saveMoved = 'Another tab saved a different season. Reopen to use that save.';
 
 function load() {
-  try { return { loaded: readManagerSave(localStorage.getItem(SAVE_KEY)), notice: null as string | null }; }
-  catch { return { loaded: null, notice: 'This browser could not load your save. You can still play.' }; }
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    return { raw, loaded: readManagerSave(raw), notice: null };
+  } catch {
+    return { raw: undefined, loaded: null, notice: 'This browser could not load your save. You can still play.' };
+  }
 }
 
 export function useAussieRulesManager() {
@@ -13,11 +21,38 @@ export function useAussieRulesManager() {
   const [storageNotice, setStorageNotice] = useState<string | null>(initial.notice);
   const stateRef = useRef(state);
   const saveRef = useRef<ManagerSave | null>(initial.loaded?.save ?? null);
+  const savedBytes = useRef(initial.raw);
+  const pendingBytes = useRef<string | null>(null);
   useGameCompletion(SLUG, state?.phase === 'complete', undefined);
 
+  const retrySave = useCallback((): boolean => {
+    const bytes = pendingBytes.current;
+    if (bytes === null) return true;
+    try {
+      const stored = localStorage.getItem(SAVE_KEY);
+      if (stored !== bytes && stored !== (savedBytes.current ?? null)) {
+        pendingBytes.current = null;
+        setStorageNotice(saveMoved);
+        return true;
+      }
+      if (stored !== bytes) localStorage.setItem(SAVE_KEY, bytes);
+      savedBytes.current = bytes;
+      pendingBytes.current = null;
+      setStorageNotice(null);
+      return true;
+    } catch {
+      setStorageNotice(writeRefused);
+      return false;
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (storageNotice === writeRefused) return holdPendingSave(retrySave);
+  }, [storageNotice, retrySave]);
+
   const write = (save: ManagerSave) => {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); setStorageNotice(null); }
-    catch { setStorageNotice('Your season is running here, but this browser could not save it.'); }
+    pendingBytes.current = JSON.stringify(save);
+    retrySave();
   };
   const start = (seed: number, clubId: string): boolean => {
     const next = createManager(seed, clubId);
@@ -46,8 +81,17 @@ export function useAussieRulesManager() {
   };
   const reset = () => {
     stateRef.current = null; saveRef.current = null; setState(null);
-    try { localStorage.removeItem(SAVE_KEY); setStorageNotice(null); }
+    pendingBytes.current = null;
+    try {
+      if (localStorage.getItem(SAVE_KEY) !== (savedBytes.current ?? null)) {
+        setStorageNotice(saveMoved);
+        return;
+      }
+      localStorage.removeItem(SAVE_KEY);
+      savedBytes.current = null;
+      setStorageNotice(null);
+    }
     catch { setStorageNotice('This browser could not remove your old save.'); }
   };
-  return { state, start, dispatch, reset, storageNotice };
+  return { state, start, dispatch, reset, storageNotice, retrySave, saveFailed: pendingBytes.current !== null };
 }

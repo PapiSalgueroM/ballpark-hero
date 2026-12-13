@@ -41,13 +41,15 @@ const Index = () => {
     isLoading,
     isLoadingPool,
     practiceRun,
-    practiceSaveFailed,
+    practiceSaveIssue,
+    retryPracticeSave,
     practiceComplete,
     practiceReady,
     startPractice,
     advancePractice,
     unlimitedSession,
-    unlimitedSaveFailed,
+    unlimitedSaveIssue,
+    retryUnlimitedSave,
     unlimitedRemaining,
     unlimitedPaused,
     reshuffleUnlimited,
@@ -311,7 +313,9 @@ const Index = () => {
                 </>}
               <p className="mt-2 text-xs text-muted-foreground">{unlimitedRemaining} fresh {unlimitedRemaining === 1 ? 'answer' : 'answers'} left in this saved deck. No Daily points.</p>
             </>}
-          {unlimitedSaveFailed && <p role="alert" className="mt-3 text-sm text-destructive">This browser could not save your Unlimited session. You can keep playing, but reloading may lose your progress.</p>}
+          <FootleSaveNotice issue={unlimitedSaveIssue} retry={retryUnlimitedSave}>
+            This browser could not save your Unlimited session. You can keep playing, but reloading may lose your progress.
+          </FootleSaveNotice>
         </section>}
         {inPractice && (
           <section ref={practicePanel} tabIndex={-1} aria-label="Five-puzzle run" data-footle-practice="" data-testid="footle-practice" data-practice-index={practiceRun?.index ?? -1} className="mb-6 rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/10 via-card to-card p-4 sm:p-6 outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -377,7 +381,9 @@ const Index = () => {
                 ) : <p className="mt-3 text-sm text-muted-foreground">Use the clues below. Every player in the saved pool is available to guess.</p>}
               </>
             )}
-            {practiceSaveFailed && <p role="alert" className="mt-3 text-sm text-destructive">This device could not save your run. You can keep playing, but reloading may lose your progress.</p>}
+            <FootleSaveNotice issue={practiceSaveIssue} retry={retryPracticeSave}>
+              This device could not save your run. You can keep playing, but reloading may lose your progress.
+            </FootleSaveNotice>
           </section>
         )}
         {/* Search */}
@@ -495,6 +501,19 @@ const Index = () => {
     </>
   );
 };
+
+function FootleSaveNotice({ issue, retry, children }: {
+  issue: 'failed' | 'moved' | null;
+  retry?: () => boolean;
+  children: ReactNode;
+}) {
+  if (!issue) return null;
+  return <div role="alert" data-no-prerender className="mt-3 text-sm text-destructive">
+    <p>{issue === 'moved' ? 'This save changed in another tab. Reload Footle to open that saved progress.' : children}</p>
+    {issue === 'failed' && retry && <button type="button" onClick={retry}
+      className="mt-2 min-h-11 rounded-xl border border-destructive/40 px-3 font-semibold">Retry save</button>}
+  </div>;
+}
 
 function PracticeAnswer({ player }: { player: Player }) {
   const facts: [string, ReactNode][] = [

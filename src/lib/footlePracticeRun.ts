@@ -111,8 +111,3 @@ export function parsePracticeRun(raw: string | null): FootlePracticeRun | null {
     return run;
   } catch { return null; }
 }
-
-export function loadPracticeRun(): FootlePracticeRun | null {
-  try { return parsePracticeRun(localStorage.getItem(FOOTLE_PRACTICE_KEY)); }
-  catch { return null; }
-}

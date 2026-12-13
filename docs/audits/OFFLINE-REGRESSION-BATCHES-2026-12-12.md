@@ -93,6 +93,8 @@ The repeat on `index-C23ryc4i.js` ran the same 189 paths and four widths with ze
 
 A later sweep on `index-D6RP61fK.js` completed the same 756 checks. It sampled zero text at 768 pixels on College Grid. Three isolated runs reached the normal screen within 256 ms. Holding only the shared stylesheet recreated the exact empty-text state while the boot logo was visible. Holding the College Grid module instead showed the React loading message. The fleet run retained the single finding because it collected no resource timings for that sample. [Sweep harness](../../scripts/sweepGames.mjs)
 
+The repeat on `index-BH2bO1L8.js` reported progress through 600 checks without a finding before the verification drive ran out of space. It produced no final results file. The full repeat remains open.
+
 ## Ninth offline batch
 
 Eight of the eleven selected checks passed on `878480025`, including Career Life, Life Cooldowns, Parity, Pre Draft, Press, Realism, Recorded Stats and Rivalry Events. The Played Championship check completed 397,440 fixtures across 720 seasons. Its original two-line output caused the aggregate runner to classify it as empty. It now reports fixture coverage, goals, draws and point spread on separate lines and passes in the aggregate. The same three copied scoring faults still break the original goals, draw-rate and spread checks. [Championship benchmark](../../scripts/simCareerPlayedChampionship.mjs)
@@ -112,3 +114,12 @@ Eight of the eleven selected checks passed on `878480025`, including Career Life
 ### Local save fence classification
 
 The scanner now recognizes three direct-looking writes inside local synchronous SaveFence callbacks. The factory identity, returned write method, catch and unescaped local receiver all participate in the proof. A refused write preserved the exact previous save bytes and generation, and retry advanced both. Against 2,089 pinned source files, removing the factory catch or changing the imported binding made the corrected scanner flag all three sites again. Sections 2 through 7 yielded identical results. The wider scan still exits with four direct-write flags, 53 refusal classifications and eight owed entries. [Storage scanner](../../scripts/simStorageWrites.mjs)
+
+## Eleventh offline batch
+
+- Wall Shot Friendly passed three mounted outcomes and the original old-ladder control. The College Basketball recruiting filters passed all nine mounted cases. The staff gate passed six mounted cases, the saved historical digest and its 600-season balance comparison. [Wall Shot](../../scripts/simCareerWallShotFriendly.mjs) · [Recruiting filters](../../scripts/simCbbRecruitFilters.mjs) · [College staff](../../scripts/simCbbStaff.mjs)
+- College Basketball Program Feedback passed all 11 named mounted outcomes. Omitting the same-day completed-save race left ten green tests but failed the coverage check. Each of the eight original copied faults still reached its expected case. [Program Feedback](../../scripts/simCbbProgramFeedback.mjs)
+- Career Transfer Brief passed its certified historical check with 60 complete state and draw pairs and eight original controls. The current check passed 30 complete pairs, 30 invalid requests with zero draws and nine control branches. Both scopes passed their independent artifact checks. [Transfer Brief](../../scripts/simCareerTransferBrief.mjs)
+- Career Trophy Runs passed nine groups in both the certified and current scopes. Each verified 24 complete season comparisons, 192 campaign and draw comparisons and all seven original controls. All 272 loaded application sources in the current run matched the eleventh batch's pinned application. [Trophy Runs](../../scripts/simCareerTrophyRuns.mjs)
+- College Basketball Grid passed all six sections using 46 public GETs and one HEAD. It checked 43,800 rows, 106 school fingerprints, all 126 cells and 358,110 name comparisons. The offline floor removal exposed 49 thin cells and at least one empty cell, with 44 captured page replays and zero new requests. [Grid gate](../../scripts/simCbbGrid.mjs)
+- College Basketball Programs read 278 public rows in one GET. All 24 records selected by its checked source audit matched. Replaying that response offline with an altered title count failed exactly the Duke count and year-list assertions. [Programs gate](../../scripts/simCbbPrograms.mjs)

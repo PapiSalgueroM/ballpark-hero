@@ -137,5 +137,6 @@ export default function AussieRulesManagerBoard({ onReset }: { onReset?: () => v
       </div>
     </>}
     {game.storageNotice && <p role="status" className={styles.muted}>{game.storageNotice}</p>}
+    {game.saveFailed && <button type="button" className={styles.secondary} onClick={game.retrySave}>Retry save</button>}
   </section>;
 }

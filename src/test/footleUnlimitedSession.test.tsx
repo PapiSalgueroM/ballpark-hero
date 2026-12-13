@@ -1,3 +1,4 @@
+import { hasPendingSaves, settlePendingSaves } from '@/lib/safeStorage';
 import type { ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -314,6 +315,110 @@ describe('Footle Unlimited session outcomes', () => {
     expect(view.result.current.targetPlayer?.difficulty).toBe('easy');
     expect(saved().decks.easy!.current.guesses).toEqual([]);
   });
+
+  it('retries the exhausted Unlimited puzzle without reshuffling its accepted deck', async () => {
+    const count = getDailyTier(getTodayET()) === 'easy' ? 2 : 1;
+    const easy = fixture.pool.filter(player => player.difficulty === 'easy').slice(0, count);
+    fixture.pool = [...fixture.pool.filter(player => player.difficulty !== 'easy'), ...easy];
+    let view = await page();
+    submit(view, fixture.pool.find(player => player.name !== dailyTarget().name)!.name);
+    const siblingBytes = protectedRecords();
+    await openUnlimited(view);
+    const deck = saved().decks.easy!;
+    const wrong = deck.pool.find(player => player.name !== deck.current.target)!;
+    submit(view, wrong.name);
+    const prior = localStorage.getItem(FOOTLE_UNLIMITED_KEY);
+    const original = Storage.prototype.setItem;
+    const denied: string[] = [];
+    const written: string[] = [];
+    let blocked = true;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, raw) {
+      if (key === FOOTLE_UNLIMITED_KEY) {
+        if (blocked) {
+          denied.push(raw);
+          throw new DOMException('Temporary Unlimited denial', 'QuotaExceededError');
+        }
+        written.push(raw);
+      }
+      original.call(this, key, raw);
+    });
+
+    submit(view, deck.current.target);
+    expect(view.container.querySelector('[data-unlimited-result]')).toHaveTextContent('Deck complete');
+    expect(localStorage.getItem(FOOTLE_UNLIMITED_KEY)).toBe(prior);
+    expect(denied).toHaveLength(1);
+    expect(hasPendingSaves()).toBe(true);
+    expect(parseUnlimitedSession(denied[0])?.decks.easy).toEqual({
+      ...deck, current: { ...deck.current, status: 'won', guesses: [wrong.name, deck.current.target] },
+    });
+    blocked = false;
+    const rng = vi.spyOn(Math, 'random');
+    fireEvent.click(view.getByRole('button', { name: 'Retry save' }));
+    expect(rng).not.toHaveBeenCalled();
+    expect(written).toEqual(denied);
+    expect(hasPendingSaves()).toBe(false);
+    expect(view.queryByRole('alert')).toBeNull();
+    expect(view.getByRole('button', { name: 'Reshuffle deck' })).toBeVisible();
+    expect(localStorage.getItem(FOOTLE_UNLIMITED_KEY)).toBe(denied[0]);
+    expect(protectedRecords()).toEqual(siblingBytes);
+    view.unmount();
+
+    view = await page();
+    expect(await view.findByRole('button', { name: 'Reshuffle deck' })).toBeVisible();
+    expect(localStorage.getItem(FOOTLE_UNLIMITED_KEY)).toBe(denied[0]);
+    quietCompletion();
+  });
+
+  it('keeps a newer Unlimited save accepted by another view before retry or a later edit', async () => {
+    const view = await page();
+    await openUnlimited(view);
+    const deck = saved().decks.easy!;
+    const earlier = localStorage.getItem(FOOTLE_UNLIMITED_KEY);
+    const original = Storage.prototype.setItem;
+    let blocked = true;
+    const attempts: string[] = [];
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, bytes) {
+      if (key === FOOTLE_UNLIMITED_KEY) {
+        attempts.push(bytes);
+        if (blocked) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      }
+      original.call(this, key, bytes);
+    });
+
+    submit(view, deck.current.target);
+    expect(view.container.querySelector('[data-unlimited-result]')).toHaveTextContent('Correct!');
+    expect(localStorage.getItem(FOOTLE_UNLIMITED_KEY)).toBe(earlier);
+    expect(attempts).toHaveLength(1);
+
+    blocked = false;
+    const siblingBytes = protectedRecords();
+    const newer = await hook();
+    act(() => newer.result.current.makeGuess(newer.result.current.targetPlayer!));
+    const rng = vi.spyOn(Math, 'random').mockReturnValue(0);
+    act(() => newer.result.current.resetGame());
+    rng.mockReturnValue(0.999);
+    const accepted = localStorage.getItem(FOOTLE_UNLIMITED_KEY);
+    expect(accepted).not.toBe(earlier);
+    expect(saved().decks.easy?.seen).toHaveLength(2);
+    newer.unmount();
+    attempts.length = 0;
+
+    fireEvent.click(view.getByRole('button', { name: 'Retry save' }));
+    expect(localStorage.getItem(FOOTLE_UNLIMITED_KEY)).toBe(accepted);
+    expect(view.getByRole('alert')).toHaveTextContent('changed in another tab');
+    expect(view.container.querySelector('[data-unlimited-result]')).toHaveTextContent(deck.current.target);
+    expect(view.queryByRole('button', { name: 'Retry save' })).toBeNull();
+    act(() => { expect(settlePendingSaves()).toBe(false); });
+    fireEvent.click(view.getByRole('button', { name: 'Next puzzle' }));
+    expect(view.container.querySelector('[data-unlimited-progress]')).toHaveTextContent('Puzzle 2');
+    expect(view.getByRole('alert')).toHaveTextContent('changed in another tab');
+    expect(attempts).toEqual([]);
+    expect(localStorage.getItem(FOOTLE_UNLIMITED_KEY)).toBe(accepted);
+    expect(protectedRecords()).toEqual(siblingBytes);
+    view.unmount();
+    expect(hasPendingSaves()).toBe(false);
+  });
+
 
   it('reports blocked storage while keeping Unlimited playable', async () => {
     const set = Storage.prototype.setItem;
