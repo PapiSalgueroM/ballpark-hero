@@ -208,7 +208,7 @@ describe('Soccer Career locked writes', () => {
       kind: 'MatchCompleted', version: 1, worldId: archive.worldId,
       id: `${archive.worldId}:championship:2026:${edition}:match:${fixture.id}`,
       actor: { kind: 'athlete', id: `${archive.worldId}:athlete` }, subject: { kind: 'match', id: fixture.id },
-      source: { edition, action: 'round', commandId: `${archive.worldId}:championship:2026:${edition}:after-0:round` },
+      source: { edition, rulesetVersion: 'championship-played-2026-v1', action: 'round', commandId: `${archive.worldId}:championship:2026:${edition}:after-0:round` },
       timestamp: { season: 2026, round: 1, date: fixture.date },
       payload: { id: fixture.id, home: fixture.home, away: fixture.away, homeScore: fixture.homeGoals, awayScore: fixture.awayGoals,
         edition: { sport: 'soccer', competition: 'championship', startYear: 2026, worldId: archive.worldId } },
@@ -245,11 +245,40 @@ describe('Soccer Career locked writes', () => {
     expect(new Set(ids).size).toBe(settled);
     expect(new Set(advanced.playedMatchArchive!.events.map(event => event.source.commandId)).size).toBe(1);
     expect(advanced.playedMatchArchive?.events.every(event => event.payload.home === 'Arsenal' || event.payload.away === 'Arsenal')).toBe(true);
+    expect(advanced.playedMatchArchive!.events.every(event =>
+      event.source.rulesetVersion === 'premier-played-2026-v1')).toBe(true);
     expect(advanced.playedMatchArchive!.events.every(event => !('date' in event.timestamp) && !('date' in event.payload))).toBe(true);
 
     expect(advancePlayedLeagueWithArchive(advanced, E.FALLBACK_CLUBS, submission, allocate)).toBe(advanced);
     expect(simulate).toHaveBeenCalledTimes(1);
     expect(allocate).toHaveBeenCalledTimes(1);
+  });
+
+  it('appends the new soccer rules version after an exact earlier match event', () => {
+    const opened = openedLeague('Wolves');
+    const edition = opened.pendingPlayedLeague!.ledger.edition;
+    const allocate = vi.fn(() => 'first-soccer-edition');
+    const turn = (career: E.CareerState, afterRound: number) => advancePlayedLeagueWithArchive(
+      career, E.FALLBACK_CLUBS, { edition, afterRound, action: { kind: 'round' } }, allocate,
+    );
+    const first = turn(opened, 0);
+    const priorEvent = structuredClone(first.playedMatchArchive!.events[0]);
+    expect(priorEvent.source.rulesetVersion).toBe('championship-played-2026-v1');
+    delete priorEvent.source.rulesetVersion;
+    const older = { ...first, playedMatchArchive: { ...first.playedMatchArchive!, events: [priorEvent] } };
+    const bytes = serializeSoccerCareerSave(older, 1);
+    const decoded = parseSoccerCareerSave(bytes) as E.CareerState;
+    expect(serializeSoccerCareerSave(decoded, 1)).toBe(bytes);
+    const second = turn(decoded, 1);
+    expect(second.playedMatchArchive!.events[0]).toEqual(priorEvent);
+    expect(second.playedMatchArchive!.events[1].source.rulesetVersion).toBe('championship-played-2026-v1');
+    expect(allocate).toHaveBeenCalledTimes(1);
+
+    const malformed = structuredClone(decoded);
+    malformed.playedMatchArchive!.events[0].source.rulesetVersion = 'nba-linked-2026-v1';
+    const held = turn(malformed, 1);
+    expect(held.pendingPlayedLeague!.ledger).toEqual(second.pendingPlayedLeague!.ledger);
+    expect(held.playedMatchArchive).toEqual(malformed.playedMatchArchive);
   });
 
   it.each([null, { worldId: 'previous-world', events: [null] }])('preserves malformed optional archive %j without blocking the played turn', malformed => {

@@ -356,7 +356,8 @@ function keepsMatchEvents(current: NbaSharedSeason, next: NbaSharedSeason): bool
   const settled = new Set(current.games.map(game => game.id));
   const fixtures = next.games.filter(game => !settled.has(game.id));
   const added = after.slice(before.length);
-  return added.length === fixtures.length && added.every((event, index) => event.subject.id === fixtures[index].id);
+  return added.length === fixtures.length && added.every((event, index) => event.subject.id === fixtures[index].id
+    && event.source.rulesetVersion === NBA_SHARED_COMPETITION_RULES.version);
 }
 
 function keepsInjuryEvents(current: NbaSharedSeason, next: NbaSharedSeason): boolean {

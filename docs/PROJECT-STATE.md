@@ -1,3 +1,7 @@
+### December 12, 2026. Daily dates, recorded match rules and the full form check
+
+The native builds preserved earlier and newer dated daily results across the direct clue routes and Career Ladder. Soccer Career and linked NBA now save the version of the competition rules on new match events and keep earlier events byte for byte. The Championship run reconciled all 46 played rounds and seven play-off results. The two NBA widths each retained 1,319 results across rollover. The full natural Soccer Career Form comparison passed both 9,600-career samples. [Daily dates](audits/DAILY-PUZZLE-DATE-IDENTITY-2026-12-12.md) · [Rules versions](audits/SIMULATION-MATCH-RULESET-VERSION-2026-12-12.md) · [Offline evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#sixth-offline-batch)
+
 ### December 12, 2026. Historical soccer replays and Stadium save identity
 
 Both widths passed 122 historical replay checks across Saint-Etienne, Guingamp, Palermo and Sochaux. The four served controls caught both expected missing-table cases and kept exact archived bytes. Stadium Tycoon now distinguishes two careers with the same name and starting time. Phone and desktop kept both through real recovery and retained the active career's ID after selling the ground. [Saint-Etienne and Guingamp](audits/SOCCER-CAREER-SAINT-ETIENNE-GUINGAMP-MEMBERSHIP-2026-12-12.md) · [Palermo and Sochaux](audits/SOCCER-CAREER-PALERMO-SOCHAUX-MEMBERSHIP-2026-12-12.md) · [Stadium Tycoon](audits/STADIUM-WORLD-IDENTITY-2026-12-12.md)

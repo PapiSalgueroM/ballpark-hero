@@ -59,7 +59,8 @@ function checkMatchEvents(before, after, action, kind) {
       actor: { kind, id: `${after.id}:${kind}:${kind === 'athlete' ? after.athleteId : after.team}` },
       subject: { kind: 'match', id: row.id },
       timestamp: { season: after.league.season, round: row.round },
-      source: { adapter: 'nba-shared-season', edition, commandId: `${scope}:round-${round}:${action}`, action },
+      source: { adapter: 'nba-shared-season', edition, rulesetVersion: 'nba-linked-2026-v1',
+        commandId: `${scope}:round-${round}:${action}`, action },
       references: { homeClub: row.home, awayClub: row.away },
       payload: {
         id: row.id, stage: row.stage, round: row.round, home: row.home, away: row.away,
@@ -151,7 +152,7 @@ async function checkOptionalDraft(finished) {
     await observer.goto(origin + career + '?season=shared');
     await observer.getByRole('region', { name: 'Season recap' }).waitFor();
     assert.equal(await observer.getByRole('button', { name: 'Draft a player', exact: true }).count(), 0);
-    assert.equal(await observer.getByRole('button', { name: 'Draft and start next season' }).count(), 0);
+    assert.equal(await observer.getByRole('button', { name: 'Draft and start next season', exact: true }).count(), 0);
     assert.equal(await observer.evaluate(() => window.draftWrites.committed), 0);
 
     for (const page of [stale, manager]) {
@@ -169,7 +170,7 @@ async function checkOptionalDraft(finished) {
     assert.deepEqual(await manager.evaluate(() => window.draftWrites), { refused: 0, committed: 0, control: 0 });
     await checkWidth(manager, width);
 
-    const draft = manager.getByRole('button', { name: 'Draft and start next season' });
+    const draft = manager.getByRole('button', { name: 'Draft and start next season', exact: true });
     await manager.evaluate(() => { window.refuseDraftSave = true; });
     await draft.click();
     await manager.getByRole('alert').filter({ hasText: 'could not be saved' }).waitFor();
@@ -222,7 +223,7 @@ async function checkOptionalDraft(finished) {
     }
 
     assert.equal(await stale.getByLabel('Draft prospect').inputValue(), alternative.id);
-    await stale.getByRole('button', { name: 'Draft and start next season' }).evaluate(button => button.click());
+    await stale.getByRole('button', { name: 'Draft and start next season', exact: true }).evaluate(button => button.click());
     await stale.getByRole('alert').filter({ hasText: 'changed in another tab' }).waitFor();
     assert.deepEqual(await stale.evaluate(() => window.draftWrites), { refused: 0, committed: 0, control: 0 });
     assert.equal(JSON.stringify(await readShared(stale)), rolledBytes, 'The stale alternative cannot replace the committed draft.');
@@ -523,10 +524,10 @@ try {
     await checkWidth(page, width);
 
     const finishedBytes = JSON.stringify(finished);
-    const rollover = page.getByRole('button', { name: 'Start next season' });
+    const rollover = page.getByRole('button', { name: 'Start next season', exact: true });
     const stale = await context.newPage();
     await stale.goto(origin + career + '?season=shared');
-    const staleRollover = stale.getByRole('button', { name: 'Start next season' });
+    const staleRollover = stale.getByRole('button', { name: 'Start next season', exact: true });
     await staleRollover.waitFor();
 
     await page.evaluate(() => { window.refuseSharedSave = true; });

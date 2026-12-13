@@ -1153,6 +1153,43 @@ describe('NBA Shared Season saved results', () => {
     expect(storage.put).toHaveBeenCalledTimes(2);
   });
 
+  it('preserves earlier match events and requires the settled rules version on each new receipt', async () => {
+    const opening = createNbaSharedSeason(options);
+    const command = { worldId: opening.id, season: 2026, round: 1, action: 'play-round', role: 'career' } as const;
+    const initial = advanceNbaSharedSeasonWithEvents(opening, command);
+    const earlier = initial.matchEvents!.map(event => {
+      const source = { ...event.source };
+      delete source.rulesetVersion;
+      return { ...event, source };
+    });
+    const prior = { ...initial, matchEvents: earlier };
+    const storage = storedWorld(prior);
+    const before = storage.bytes();
+    expect(await loadNbaSharedSeason()).toEqual(prior);
+    expect(storage.bytes()).toBe(before);
+    const next = advanceNbaSharedSeasonWithEvents(prior, { ...command, round: 2 });
+    const fresh = next.matchEvents!.slice(earlier.length);
+    expect(fresh.map(event => event.source.rulesetVersion)).toEqual(['nba-linked-2026-v1', 'nba-linked-2026-v1']);
+
+    const unpinned = structuredClone(next);
+    expect(Reflect.deleteProperty(unpinned.matchEvents!.at(-1)!.source, 'rulesetVersion')).toBe(true);
+    await expect(commitNbaSharedSeason(prior, () => unpinned)).rejects.toThrow(/match events/i);
+    expect(storage.bytes()).toBe(before);
+    expect(storage.put).not.toHaveBeenCalled();
+    const accepted = (await commitNbaSharedSeason(prior, () => next))!;
+    expect(accepted.matchEvents!.slice(0, earlier.length)).toEqual(earlier);
+    expect(accepted.results).toEqual(advanceNbaSharedSeason(prior).results);
+    expect(await loadNbaSharedSeason()).toEqual(accepted);
+
+    const wrong = structuredClone(accepted);
+    wrong.matchEvents!.at(-1)!.source.rulesetVersion = 'championship-played-2026-v1';
+    const damaged = storedWorld(wrong);
+    const damagedBytes = damaged.bytes();
+    await expect(loadNbaSharedSeason()).rejects.toThrow(unreadable);
+    expect(damaged.bytes()).toBe(damagedBytes);
+    expect(damaged.put).not.toHaveBeenCalled();
+  });
+
   it('matches batch and postseason scores and moves the exact event sequence into either rollover', async () => {
     const prior = advanceNbaSharedSeason(createNbaSharedSeason(options), 2);
     const storage = storedWorld(prior);

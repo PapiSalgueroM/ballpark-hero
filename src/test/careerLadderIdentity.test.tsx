@@ -1,8 +1,8 @@
 import './dailyReload/mocks';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import roster from '@/data/careerLadderRoster.json';
-import { ladderGuessWins, type CareerPlayer } from '@/lib/careerLadder';
+import { ladderGuessWins, pickDailyPlayer, type CareerPlayer } from '@/lib/careerLadder';
 import CareerLadder from '@/pages/CareerLadder';
 import { mountPage } from './dailyReload/harness';
 
@@ -99,4 +99,57 @@ it('does not accept a non-keeper using the same short name or merge other namesa
   expect(ladderGuessWins(otherAlisson.name, full, [otherAlisson, full])).toBe(false);
   expect(ladderGuessWins('Éderson', ederson, [ederson])).toBe(false);
   expect(ladderGuessWins('Ederson', ederson, [ederson])).toBe(true);
+});
+
+it('keeps a newer accepted daily when an older tab finishes loading its player pool', async () => {
+  const earlierDate = '2026-12-11';
+  const laterDate = '2026-12-12';
+  const earlierKey = `career-ladder-daily-${earlierDate}`;
+  const laterKey = `career-ladder-daily-${laterDate}`;
+  const laterPlayer = pickDailyPlayer(pool, laterDate, roster.entries)!;
+  const earlierPlayer = pickDailyPlayer(pool, earlierDate, roster.entries)!;
+  expect(earlierPlayer.id).not.toBe(laterPlayer.id);
+  vi.setSystemTime(new Date('2026-12-12T04:59:59Z'));
+
+  const first = mountPage(<CareerLadder />, '/career-ladder');
+  fireEvent.click(await screen.findByRole('button', { name: "Let's Play!" }));
+  fireEvent.click(await within(first.container).findByRole('button', { name: /^Reveal next stint/ }));
+  expect(JSON.parse(localStorage.getItem(earlierKey) ?? 'null')).toMatchObject({
+    date: earlierDate, puzzleId: earlierPlayer.id, guesses: [{ t: 'reveal' }],
+  });
+  first.unmount();
+
+  let releasePool!: (players: CareerPlayer[]) => void;
+  fetchPool.mockImplementationOnce(() => new Promise<CareerPlayer[]>(resolve => { releasePool = resolve; }));
+  const olderTab = mountPage(<CareerLadder />, '/career-ladder');
+  expect(releasePool).toBeTypeOf('function');
+  expect(within(olderTab.container).queryByRole('textbox', { name: 'Guess the player by name' })).toBeNull();
+
+  vi.setSystemTime(new Date('2026-12-12T05:00:01Z'));
+  const newerTab = mountPage(<CareerLadder />, '/career-ladder');
+  const input = await within(newerTab.container).findByRole('textbox', { name: 'Guess the player by name' });
+  expect(localStorage.getItem(earlierKey)).toBeNull();
+  fireEvent.change(input, { target: { value: laterPlayer.name } });
+  fireEvent.submit(input.closest('form')!);
+  expect(await within(newerTab.container).findByText('You know ball')).toBeInTheDocument();
+  const laterBytes = localStorage.getItem(laterKey);
+  expect(JSON.parse(laterBytes ?? 'null')).toMatchObject({
+    v: 1, date: laterDate, puzzleId: laterPlayer.id, gameStatus: 'won', guesses: [{ t: 'won', score: 1000 }],
+  });
+  newerTab.unmount();
+
+  await act(async () => { releasePool(pool); });
+  const reveal = await within(olderTab.container).findByRole('button', { name: /^Reveal next stint/ });
+  expect(localStorage.getItem(laterKey)).toBe(laterBytes);
+  fireEvent.click(reveal);
+  expect(JSON.parse(localStorage.getItem(earlierKey) ?? 'null')).toMatchObject({
+    date: earlierDate, puzzleId: earlierPlayer.id, guesses: [{ t: 'reveal' }],
+  });
+  expect(localStorage.getItem(laterKey)).toBe(laterBytes);
+  olderTab.unmount();
+
+  const reloaded = mountPage(<CareerLadder />, '/career-ladder');
+  expect(await within(reloaded.container).findByText('You know ball')).toBeInTheDocument();
+  expect(localStorage.getItem(laterKey)).toBe(laterBytes);
+  expect(localStorage.getItem(earlierKey)).toBeNull();
 });

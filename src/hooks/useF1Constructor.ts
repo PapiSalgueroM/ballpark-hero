@@ -37,7 +37,7 @@ export function useF1Constructor() {
   const [gameState, setGameState] = useState<F1ConstructorState | null>(null);
 
   const startGame = useCallback((mode: 'daily' | 'unlimited') => {
-    const puzzle = mode === 'daily' ? getDailyF1ConstructorPuzzle() : getRandomF1ConstructorPuzzle();
+    const puzzle = mode === 'daily' ? getDailyF1ConstructorPuzzle(todayStr) : getRandomF1ConstructorPuzzle();
     if (mode === 'daily') {
       const saved = readDailyRecord(SLUG, todayStr, f => restoreDaily(f, puzzle));
       if (saved) {
@@ -56,7 +56,7 @@ export function useF1Constructor() {
       score: 0,
       mode,
     });
-  }, []);
+  }, [todayStr]);
 
   const makeGuess = useCallback((input: string) => {
     if (!gameState || gameState.gameStatus !== 'playing') return;

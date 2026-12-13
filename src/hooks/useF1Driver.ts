@@ -37,7 +37,7 @@ export function useF1Driver() {
   const [gameState, setGameState] = useState<F1DriverState | null>(null);
 
   const startGame = useCallback((mode: 'daily' | 'unlimited') => {
-    const puzzle = mode === 'daily' ? getDailyF1Puzzle() : getRandomF1Puzzle();
+    const puzzle = mode === 'daily' ? getDailyF1Puzzle(todayStr) : getRandomF1Puzzle();
     if (mode === 'daily') {
       const saved = readDailyRecord(SLUG, todayStr, f => restoreDaily(f, puzzle));
       if (saved) {
@@ -56,7 +56,7 @@ export function useF1Driver() {
       score: 0,
       mode,
     });
-  }, []);
+  }, [todayStr]);
 
   const makeGuess = useCallback((input: string) => {
     if (!gameState || gameState.gameStatus !== 'playing') return;

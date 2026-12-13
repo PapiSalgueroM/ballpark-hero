@@ -1,6 +1,7 @@
 import { advanceNbaSharedSeason, NBA_SHARED_ROUNDS, nbaSharedCompletedMatches, type NbaSharedSeason, type NbaSharedSeasonRecord } from './nbaSharedSeason';
 import { planNbaSharedDateAdvance, type NbaSharedDateAdvanceV1 } from './nbaSharedCalendar';
 import type { MatchCompletedEventV1, MatchCompletedV1 } from './simulationMatchArchive';
+import { NBA_SHARED_COMPETITION_RULES } from './simulationCompetitionRules';
 import { nbaSharedInjuryEvent, type NbaSharedInjuryEvent } from './nbaSharedInjuries';
 
 export type NbaSharedTurnAction = 'play-round' | 'sim-regular-season' | 'play-postseason';
@@ -25,7 +26,8 @@ function completedEvent(record: NbaSharedSeasonRecord, match: MatchCompletedV1, 
       : { kind: 'front-office', id: `${worldId}:front-office:${record.team}` },
     subject: { kind: 'match', id: match.id },
     timestamp: { season, round: match.round },
-    source: { adapter: 'nba-shared-season', edition, commandId: `${scope}:round-${round}:${action}`, action },
+    source: { adapter: 'nba-shared-season', edition, rulesetVersion: NBA_SHARED_COMPETITION_RULES.version,
+      commandId: `${scope}:round-${round}:${action}`, action },
     references: { homeClub: match.home, awayClub: match.away },
     payload: match,
   };
@@ -102,6 +104,7 @@ export function validNbaSharedMatchEvents(worldId: string, record: NbaSharedSeas
       || event.actor.id !== expected.actor.id || event.subject.kind !== 'match'
       || event.timestamp?.season !== season || event.timestamp.round !== match.round || 'date' in event.timestamp
       || event.source.adapter !== expected.source.adapter || event.source.edition !== expected.source.edition || commandId !== expected.source.commandId
+      || (event.source.rulesetVersion !== undefined && event.source.rulesetVersion !== expected.source.rulesetVersion)
       || event.references?.homeClub !== match.home || event.references.awayClub !== match.away
       || payload.kind !== match.kind || payload.version !== match.version || payload.id !== match.id
       || payload.stage !== match.stage || payload.round !== match.round || 'date' in payload

@@ -31,7 +31,7 @@ export interface MatchCompletedEventV1 {
   actor: { kind: 'athlete' | 'front-office'; id: string };
   subject: { kind: 'match'; id: string };
   timestamp: { season: number; round: number; date?: string };
-  source: { adapter: string; edition: string; commandId: string; action: string };
+  source: { adapter: string; edition: string; rulesetVersion?: string; commandId: string; action: string };
   references: { homeClub: string; awayClub: string };
   payload: MatchCompletedV1;
 }

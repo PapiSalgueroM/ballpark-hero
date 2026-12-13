@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { GuessNflTeamState, GameMode, Difficulty, POINTS_BY_CLUE } from '@/types/guessNflTeam';
+import { GuessNflTeamState, GameMode, Difficulty, NflTeamPuzzle, POINTS_BY_CLUE } from '@/types/guessNflTeam';
 import { getDailyNflTeamPuzzle, getRandomNflTeamPuzzle, nflTeamPuzzles } from '@/data/nflTeamPuzzles';
 import { nflTeamFacts } from '@/data/nflTeamFacts';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
@@ -19,8 +19,7 @@ const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every
    today's pick; every field is range checked because scripts/sweepSaves.mjs
    reloads this route with the key set to garbage. A win reveals every clue,
    so revealedClues may sit one past MAX_CLUES. */
-function validate(f: Record<string, unknown>): GuessNflTeamState | null {
-  const puzzle = getDailyNflTeamPuzzle();
+function validate(f: Record<string, unknown>, puzzle: NflTeamPuzzle): GuessNflTeamState | null {
   if (f.puzzleId !== puzzle.id) return null;
   const { revealedClues, guesses, gameStatus, score } = f;
   if (typeof revealedClues !== 'number' || !Number.isInteger(revealedClues) || revealedClues < 1 || revealedClues > MAX_CLUES + 1) return null;
@@ -49,22 +48,21 @@ export function useGuessNflTeam() {
     division?: string
   ) => {
     const excludeRelocated = difficulty === 'easy';
-    let puzzle;
+    const puzzle = mode === 'daily'
+      ? getDailyNflTeamPuzzle(todayStr)
+      : getRandomNflTeamPuzzle(excludeRelocated, conference, division);
     
     if (mode === 'daily') {
       /* ROUND 428: a daily already played today comes back as it was left,
          and a finished one says so before it is set, because this restore
          runs in a click handler after mount and useGameCompletion would
          otherwise record it as a new finish (the Round 399 double record). */
-      const saved = readDailyRecord(SLUG, todayStr, validate);
+      const saved = readDailyRecord(SLUG, todayStr, f => validate(f, puzzle));
       if (saved) {
         if (saved.gameStatus !== 'playing') markRestoredFinish(SLUG);
         setGameState({ ...saved, difficulty });
         return;
       }
-      puzzle = getDailyNflTeamPuzzle();
-    } else {
-      puzzle = getRandomNflTeamPuzzle(excludeRelocated, conference, division);
     }
 
     setGameState({
@@ -78,7 +76,7 @@ export function useGuessNflTeam() {
       conferenceFilter: conference,
       divisionFilter: division,
     });
-  }, []);
+  }, [todayStr]);
 
   const makeGuess = useCallback((teamName: string) => {
     if (!gameState || gameState.gameStatus !== 'playing') return;

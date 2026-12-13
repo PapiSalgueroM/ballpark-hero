@@ -137,7 +137,7 @@ it('records only accepted play-off decisions as postseason events and keeps them
     expect(accepted.playedMatchArchive!.events).toHaveLength(round - 46);
     expect(event).toMatchObject({
       worldId: 'promotion-world', subject: { kind: 'match', id: pending.id },
-      source: { action: action.kind, commandId: expect.stringContaining(`after-46:${action.kind}:${pending.id}`) },
+      source: { action: action.kind, rulesetVersion: 'championship-played-2026-v1', commandId: expect.stringContaining(`after-46:${action.kind}:${pending.id}`) },
       timestamp: { season: 2026, round, date },
       payload: { stage: 'postseason', round, date, home: match.home, away: match.away, homeScore, awayScore },
     });

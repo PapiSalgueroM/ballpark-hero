@@ -205,7 +205,8 @@ function checkMatchEvents(state, expected, worldId) {
       kind: 'MatchCompleted', version: 1, id, worldId,
       actor: { kind: 'athlete', id: `${worldId}:athlete` }, subject: { kind: 'match', id: fixture.id },
       timestamp: { season: year, round: fixture.round, date: fixture.date },
-      source: { adapter: 'soccer-career-played-league', edition, commandId: `${scope}:${command.id}`, action: command.action },
+      source: { adapter: 'soccer-career-played-league', edition, rulesetVersion: 'championship-played-2026-v1',
+        commandId: `${scope}:${command.id}`, action: command.action },
       references: { homeClub: fixture.home.toLowerCase(), awayClub: fixture.away.toLowerCase() },
       payload: { ...fixture, kind: 'MatchCompleted', version: 1, edition: { sport: 'soccer', competition: 'championship', startYear: year, worldId } },
     }, `matchday ${fixture.round} event differs from the simulated fixture`);
