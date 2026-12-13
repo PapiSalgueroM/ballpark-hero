@@ -3,9 +3,10 @@ import {
   acceptOffer, advanceCareerPlayedLeague, advanceProSeason, advanceYouthYear, FALLBACK_CLUBS, initCareer,
   readCareerPlayedLeague, readPendingPlayedLeague, repairCareer, type CareerState, type PlayedCareerAction,
 } from '@/lib/soccerCareerEngine';
-import { PLAYED_LEAGUE_PREPARATION } from '@/lib/soccerCareerMatchPreparation';
-import { PLAYED_PREMIER_BOOK_V1 } from '@/lib/soccerCareerPlayedLeagueBook';
-import { playedLeagueView, PLAYED_PREMIER_SCORING_2026_V1 } from '@/lib/soccerCareerPlayedLeague';
+import { PLAYED_LEAGUE_PREPARATION, PLAYED_LEAGUE_PREPARATION_V2 } from '@/lib/soccerCareerMatchPreparation';
+import { PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V2 } from '@/lib/soccerCareerPlayedLeagueBook';
+import { playedLeagueView, PLAYED_PREMIER_SCORING_2026_V1, PLAYED_PREMIER_SCORING_2026_V2 } from '@/lib/soccerCareerPlayedLeague';
+import { advancePlayedLeagueWithArchive } from '@/lib/soccerCareerPlayedLeagueEvents';
 import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 
 const clubs = FALLBACK_CLUBS;
@@ -30,21 +31,158 @@ function reload(career: CareerState): CareerState {
   return repairCareer(data as CareerState);
 }
 
-beforeAll(() => {
+function signArsenal(position: 'CM' | 'LB') {
   const overall = 76;
   const stats = { pace: overall, shooting: overall, passing: overall, dribbling: overall, defending: overall, physical: overall, reflexes: overall };
-  const youth = seeded(2311597295, () => initCareer('Match Preparation Proof', 'England', 'CM', '2020s', stats,
+  const youth = seeded(2311597295, () => initCareer('Match Preparation Proof', 'England', position, '2020s', stats,
     overall, 2026, clubs, null, 88, null, null, 'Arsenal')).value;
   const offers = seeded(12309, () => advanceYouthYear(youth, clubs)).value;
   const contract = offers.pendingOffers.find(offer => offer.club.name === 'Arsenal')!;
   expect(contract).toBeDefined();
-  signed = seeded(12310, () => acceptOffer(offers, contract)).value;
-  expect(signed).toMatchObject({ phase: 'playing', currentClub: 'Arsenal' });
+  const state = seeded(12310, () => acceptOffer(offers, contract)).value;
+  expect(state).toMatchObject({ phase: 'playing', currentClub: 'Arsenal' });
+  return state;
+}
+
+beforeAll(() => {
+  signed = signArsenal('CM');
 });
 
-function begin(career: CareerState) {
-  return seeded(seasonSeed, () => advanceProSeason(reload(career), clubs, true, false, false, true));
+function begin(career: CareerState, seed = seasonSeed) {
+  return seeded(seed, () => advanceProSeason(reload(career), clubs, true, false, false, true));
 }
+
+it('reopens preparation through matchday six and preserves the first three settled rounds', () => {
+  const prefix = { ...signed, playedLeagueBook: PLAYED_PREMIER_BOOK_V1 } as const;
+  const previous = begin({ ...prefix, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION });
+  const extended = begin({ ...prefix, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION_V2 });
+  let legacy = reload(previous.value);
+  let career = reload(extended.value);
+  const legacyOpen = legacy.pendingPlayedLeague!.ledger;
+  const extendedOpen = career.pendingPlayedLeague!.ledger;
+  expect(extendedOpen.preparation?.eligible).toHaveLength(6);
+  expect(extended.draws).toBe(previous.draws);
+  expect(extendedOpen.edition).toBe(legacyOpen.edition);
+  expect(extendedOpen.player.appearances).toEqual(legacyOpen.player.appearances);
+  expect(extendedOpen.preparation?.eligible.slice(0, 3)).toEqual(legacyOpen.preparation?.eligible);
+
+  function prepare(state: CareerState, round: number) {
+    const selected = reload(advanceCareerPlayedLeague(state, clubs, { kind: 'prepare', choice: 'recover' }));
+    const brief = readPendingPlayedLeague(selected)?.preparation;
+    expect(brief?.current).toMatchObject({ round, choice: 'recover' });
+    const moment = brief?.current?.moment;
+    return moment ? reload(advanceCareerPlayedLeague(selected, clubs,
+      { kind: 'preparation-decision', id: moment.id, choice: moment.choices[0] })) : selected;
+  }
+
+  for (let round = 1; round <= 6; round++) {
+    expect(advanceCareerPlayedLeague(career, clubs, { kind: 'next-decision' })).toBe(career);
+    career = prepare(career, round);
+    const before = readPendingPlayedLeague(career)!;
+    const fixture = before.nextOwn!;
+    expect(before.roundsPlayed).toBe(round - 1);
+    if (round > 3) expect(before.preparation?.current?.moment).toBeUndefined();
+    career = reload(advanceCareerPlayedLeague(career, clubs, { kind: 'next-decision' }));
+    legacy = reload(advanceCareerPlayedLeague(round <= 3 ? prepare(legacy, round) : legacy, clubs, { kind: 'round' }));
+    const current = career.pendingPlayedLeague!.ledger;
+    const old = legacy.pendingPlayedLeague!.ledger;
+    const result = readPendingPlayedLeague(career)!;
+    const receipt = result.preparation!.last!;
+    expect(result.roundsPlayed).toBe(round);
+    expect(receipt.round).toBe(round);
+    expect(result.nextOwn?.round).toBe(round + 1);
+    expect(result.book!.fixture(fixture.id)?.played).toBe(true);
+    expect(current.rounds[round - 1].scores).toEqual(old.rounds[round - 1].scores);
+    expect(current.rounds[round - 1].goals.map(({ minute, side }) => ({ minute, side })))
+      .toEqual(old.rounds[round - 1].goals.map(({ minute, side }) => ({ minute, side })));
+    if (round <= 3) {
+      expect(current.rounds[round - 1]).toEqual(old.rounds[round - 1]);
+      expect(receipt).toEqual(old.preparation!.rounds[round - 1]);
+    }
+  }
+  expect(readPendingPlayedLeague(career)?.preparation).toMatchObject({ phase: 'complete', round: 6 });
+  expect(readPendingPlayedLeague(legacy)?.preparation).toMatchObject({ phase: 'complete', round: 3 });
+  const damaged = reload(career);
+  const eligibility = damaged.pendingPlayedLeague!.ledger.preparation!.eligible;
+  eligibility[4] = !eligibility[4];
+  expect(readPendingPlayedLeague(damaged)).toBeNull();
+  while (readPendingPlayedLeague(legacy)?.state !== 'finished') {
+    const old = readPendingPlayedLeague(legacy)!;
+    const current = readPendingPlayedLeague(career)!;
+    expect([current.state, current.pending, current.tiebreak]).toEqual([old.state, old.pending, old.tiebreak]);
+    const action: PlayedCareerAction = old.pending ? { kind: 'goal', id: old.pending.id, choice: 'fast' }
+      : old.tiebreak ? { kind: 'tiebreak', id: old.tiebreak.id } : { kind: 'next-decision' };
+    const next = advanceCareerPlayedLeague(legacy, clubs, action);
+    expect(next).not.toBe(legacy);
+    legacy = next;
+    career = advanceCareerPlayedLeague(career, clubs, action);
+  }
+  expect(career.pendingPlayedLeague!.ledger.rounds.slice(6)).toEqual(legacy.pendingPlayedLeague!.ledger.rounds.slice(6));
+  expect(readPendingPlayedLeague(career)?.state).toBe('finished');
+});
+
+it('settles preparation and a genuine defensive break from the same dated fixture once', () => {
+  const defender = {
+    ...signArsenal('LB'), playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION_V2,
+    playedLeagueBook: PLAYED_PREMIER_BOOK_V1, playedLeagueDepth: PLAYED_PREMIER_DEPTH_V2,
+    playedLeagueScoring: PLAYED_PREMIER_SCORING_2026_V2,
+  } as const;
+  let career = reload(begin(defender, 2950290756).value);
+  function submit(state: CareerState, action: PlayedCareerAction) {
+    const { edition, rounds } = state.pendingPlayedLeague!.ledger;
+    return advancePlayedLeagueWithArchive(state, clubs, { edition, afterRound: rounds.length, action }, () => 'preparation-proof');
+  }
+
+  for (let round = 1; round <= 5; round++) {
+    career = reload(submit(career, { kind: 'prepare', choice: 'recover' }));
+    const moment = readPendingPlayedLeague(career)?.preparation?.current?.moment;
+    if (moment) career = reload(submit(career, { kind: 'preparation-decision', id: moment.id,
+      choice: moment.situation === 'overlap' ? 'track-runner' : 'close-carrier' }));
+    career = reload(submit(career, { kind: 'round' }));
+  }
+  expect(career.playedMatchArchive?.events).toHaveLength(5);
+  const resting = reload(submit(career, { kind: 'prepare', choice: 'recover' }));
+  const training = reload(submit(career, { kind: 'prepare', choice: 'train' }));
+  const held = reload(submit(resting, { kind: 'round' }));
+  const view = readPendingPlayedLeague(held)!;
+  expect(view.preparation?.current?.selection.appearance).toEqual({ onAt: 1, offAt: 91 });
+  expect(view.nextOwn).toMatchObject({ round: 6, date: '2028-10-14' });
+  expect(view.defensePending).toMatchObject({ round: 6, role: 'defender' });
+  expect(view.roundsPlayed).toBe(5);
+  expect(view.preparation?.receipts).toHaveLength(5);
+  expect(held.playedMatchArchive).toEqual(career.playedMatchArchive);
+  expect(submit(held, { kind: 'round' })).toBe(held);
+  const action = { kind: 'defense', id: view.defensePending!.id, choice: 'fast' } as const;
+  const settled = reload(submit(held, action));
+  const trainedStop = reload(submit(training, { kind: 'round' }));
+  const trainedDefense = readPendingPlayedLeague(trainedStop)!.defensePending!;
+  expect(trainedDefense.round).toBe(6);
+  const trainedMatch = reload(submit(trainedStop, { kind: 'defense', id: trainedDefense.id, choice: 'fast' }));
+  const settledView = readPendingPlayedLeague(settled)!;
+  expect(settledView.preparation?.last).toMatchObject({ round: 6, minutes: 90, choice: 'recover' });
+  expect(readPendingPlayedLeague(trainedMatch)?.preparation?.last).toMatchObject({ round: 6, minutes: 18, choice: 'train' });
+  expect(settled.pendingPlayedLeague!.ledger.rounds[5].scores).toEqual(trainedMatch.pendingPlayedLeague!.ledger.rounds[5].scores);
+  const event = settled.playedMatchArchive!.events.at(-1)!;
+  expect(settled.playedMatchArchive?.events).toHaveLength(6);
+  expect(event).toMatchObject({ subject: { id: view.nextOwn!.id }, timestamp: { round: 6, date: '2028-10-14' },
+    source: { action: 'defense' } });
+  expect(submit(settled, action)).toBe(settled);
+  const damaged = reload(settled);
+  damaged.pendingPlayedLeague!.ledger.defenseReceipts = [];
+  expect(readPendingPlayedLeague(damaged)).toBeNull();
+
+  let injured = reload(begin(defender, 4203545326).value);
+  expect(injured.pendingPlayedLeague!.season.injuryWeeks).toBe(4);
+  for (let round = 1; round <= 4; round++) {
+    injured = reload(submit(injured, { kind: 'prepare', choice: 'recover' }));
+    const moment = readPendingPlayedLeague(injured)?.preparation?.current?.moment;
+    if (moment) injured = reload(submit(injured, { kind: 'preparation-decision', id: moment.id, choice: moment.choices[0] }));
+    injured = reload(submit(injured, { kind: 'round' }));
+  }
+  expect(readPendingPlayedLeague(injured)?.preparation?.last).toMatchObject({
+    round: 4, minutes: 0, selection: { reason: 'unavailable', appearance: null },
+  });
+});
 
 it('opens a saved preparation chapter only in a flagged played season and waits for a choice', () => {
   const ordinary = begin(signed);
@@ -88,6 +226,11 @@ it('protects the opening eligibility and keeps Fast Season byte-stable apart fro
   expect(playedLeaguePreparation).toBe(PLAYED_LEAGUE_PREPARATION);
   expect(fastCurrent.draws).toBe(fastPrevious.draws);
   expect(sameCareer).toEqual(fastPrevious.value);
+  const fastExtended = seeded(seasonSeed, () => advanceProSeason(reload({
+    ...signed, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION_V2,
+  }), clubs, true));
+  expect(fastExtended.draws).toBe(fastPrevious.draws);
+  expect(fastExtended.value).toEqual({ ...fastPrevious.value, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION_V2 });
 });
 
 it('reopens the match choice, settles the full league once and keeps the match receipts in the career history', () => {

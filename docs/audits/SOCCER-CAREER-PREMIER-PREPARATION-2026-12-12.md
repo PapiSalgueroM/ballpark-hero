@@ -1,0 +1,11 @@
+# Soccer Career preparation through matchday six
+
+A newly created modern Soccer Career can train or recover before the first six matches of its first played Premier League season. Matchdays four through six use the actual saved schedule, coach selection plan, projected match availability and minutes from the prior played fixture. Training and recovery change who takes the pitch and how long they play. Team score and goal-time draws retain their existing source.
+
+The established in-match role choices stay in the opening three rounds. A defensive break on a later prepared day holds its selection without settling the match. Its final action writes the existing defensive result, the preparation receipt and the completed match event together. Football's earlier three-round policy and unmarked careers retain their previous paths. [Preparation rules](../../src/lib/soccerCareerMatchPreparation.ts) · [Played season](../../src/lib/soccerCareerPlayedLeague.ts)
+
+All 117 focused tests passed. The previous source and candidate matched 43 old unmarked checkpoints and 48 held three-round checkpoints byte for byte, including late scoring chances and final completion. The new policy matched the original first three results and receipts and preserved team results and goal timing across the later rounds. In a real left-back scenario, recovery yielded 90 minutes on October 14, 2028 and training yielded 18. A separate injured player earned zero minutes. [Development tests](../../src/test/soccerCareerMatchPreparation.test.ts)
+
+Chromium against `index-B9a1FL6w.js` played matchdays four to six at 390 and 1280 pixels. It reopened the held break, refused one write, and retried the exact prepared bytes. One accepted write added one match event and one preparation receipt. Both sizes reopened the saved 90-minute report. Removing the actual receipt triggered both controls. App types, the build and all 15 site-output checks passed. [Native matches](../../scripts/qa/playSoccerPremierPreparation.mjs)
+
+The normal creator's accepted modern academy saved the six-match edition. The older built route saved the three-match edition and failed that assertion. The current golden path continued through Bournemouth's 38 club results, a permanent transfer, a second senior season and exact reloads. [Continuous career](../../scripts/playSoccerCareerGoldenPath.mjs)

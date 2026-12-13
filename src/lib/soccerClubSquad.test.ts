@@ -22,7 +22,7 @@ import {
   seasonLabel, sourceChip, sourceLine, squadHelp, squadHelpExamples, trustLines,
 } from '@/lib/soccerClubSquadSheet';
 import { FALLBACK_CLUBS, initCareer } from '@/lib/soccerCareerEngine';
-import { PLAYED_LEAGUE_PREPARATION } from '@/lib/soccerCareerMatchPreparation';
+import { PLAYED_LEAGUE_PREPARATION, PLAYED_LEAGUE_PREPARATION_V2 } from '@/lib/soccerCareerMatchPreparation';
 import type { CareerState, SeasonRecord } from '@/lib/soccerCareerEngine';
 import { phoneAppsSwing } from '@/lib/soccerPhone';
 import { allIntlNames } from '@/lib/intlNames';
@@ -264,6 +264,7 @@ describe('the living squad', () => {
     expect(men.map(man => man.name)).not.toContain('Altay Bayındır');
     expect(sourceLine(current)).toContain('Ratings are game estimates.');
     expect(squadView(legacy)?.source).toBe('invented');
+    expect(squadView({ ...career, playedLeaguePreparation: PLAYED_LEAGUE_PREPARATION_V2 })).toEqual(current);
     const earlier = { club: 'Man United', country: 'England', tier: 1, year: 2025 };
     expect(squadView(career, earlier)).toEqual(squadView(legacy, earlier));
     const future = squadView(career, { ...earlier, year: 2027 })!;

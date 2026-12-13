@@ -45,7 +45,7 @@ import { phoneAppsSwing } from './soccerPhone';
 import { dressingRoomApps } from './careerForm';
 import { recentClubForm, type RecentClubForm } from './soccerCareerSelection';
 import { reducedRoleForSeason, reducedRoleSwing, type ReducedRolePlan } from './soccerCareerRole';
-import { PLAYED_LEAGUE_PREPARATION } from './soccerCareerMatchPreparation';
+import { isPlayerPreparationPolicy } from './soccerCareerMatchPreparation';
 import { PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V1, PLAYED_PREMIER_DEPTH_V2 } from './soccerCareerPlayedLeagueBook';
 import { roleName, ELEVEN_SHAPE } from './soccerClubSquadGen';
 import { groupOf, livingSquad, seasonSquad, squadClubAlias, type SquadAt, type LivingSquad, type SquadSource } from './soccerClubSquadRoster';
@@ -237,7 +237,7 @@ export function squadView(c: CareerState, at: SquadAt | null = squadNow(c), myOv
   const useBook = c.playedLeagueBook === PLAYED_PREMIER_BOOK_V1 && at.country === 'England'
     && (at.year !== PREMIER_FIXTURES_2026.seasonStartYear
       || PREMIER_FIXTURES_2026.clubs.some(club => clubKeyOf(club) === clubKeyOf(squadClubAlias(at.club))));
-  const squadEdition = !useBook ? c.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION
+  const squadEdition = !useBook ? isPlayerPreparationPolicy(c.playedLeaguePreparation)
     : c.playedLeagueDepth === PLAYED_PREMIER_DEPTH_V2 ? 'verified-field'
       : c.playedLeagueDepth === PLAYED_PREMIER_DEPTH_V1 ? 'depth' : 'book';
   const squad = livingSquad(squadSaveKey(c), at, squadEdition);

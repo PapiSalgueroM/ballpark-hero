@@ -80,7 +80,7 @@ function playAssessment(moment: Moment, outcome: 'positive' | 'negative'): strin
   return situations[moment.situation][outcome];
 }
 
-export function PreparationReceipt({ receipt }: { receipt: Receipt }) {
+export function PreparationReceipt({ receipt, roundLimit = PLAYER_PREPARATION_ROUNDS }: { receipt: Receipt; roundLimit?: number }) {
   return (
     <div data-played-league-preparation-receipt={receipt.round} className="space-y-1 rounded-lg border border-border p-3 text-sm">
       <h3 className="font-bold">Preparation report · Matchday {receipt.round}</h3>
@@ -93,7 +93,7 @@ export function PreparationReceipt({ receipt }: { receipt: Receipt }) {
       </p>}
       <p className="text-muted-foreground" data-played-league-preparation-trust={receipt.trustAfter}>
         Coach trust {trustText(receipt.trustBefore)} to {trustText(receipt.trustAfter)}.
-        {receipt.round < PLAYER_PREPARATION_ROUNDS ? ' This carries into your next selection.' : ' The preparation chapter is complete.'}
+        {receipt.round < roundLimit ? ' This carries into your next selection.' : ' The preparation chapter is complete.'}
       </p>
     </div>
   );

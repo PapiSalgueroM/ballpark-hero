@@ -79,7 +79,7 @@ import { CupFirstSeasonReview } from '@/components/soccer-career/CupFirstRotatio
 import { ShieldKickCard, ShieldKickOffer, ShieldKickReview } from '@/components/soccer-career/ShieldKickCard';
 import { ContinentalFinalCard, ContinentalFinalOffer, ContinentalFinalReview } from '@/components/soccer-career/ContinentalFinalCard';
 import { PlayedLeagueOffer, PlayedLeagueSeason, PlayedLeagueUnavailable } from '@/components/soccer-career/PlayedLeagueSeason';
-import { PLAYED_LEAGUE_PREPARATION } from '@/lib/soccerCareerMatchPreparation';
+import { isPlayerPreparationPolicy, playerPreparationRounds, PLAYED_LEAGUE_PREPARATION, PLAYED_LEAGUE_PREPARATION_V2 } from '@/lib/soccerCareerMatchPreparation';
 import { isPlayedPremierDepth, PLAYED_PREMIER_BOOK_V1, PLAYED_PREMIER_DEPTH_V2 } from '@/lib/soccerCareerPlayedLeagueBook';
 import { PLAYED_CHAMPIONSHIP_2026, PLAYED_PREMIER_SCORING_2026_V2 } from '@/lib/soccerCareerPlayedLeague';
 import { CHAMPIONSHIP_PROMOTION_2026 } from '@/lib/soccerCareerChampionshipPromotion';
@@ -810,7 +810,7 @@ export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
   career.playedMatchArchive = { worldId: newSimulationWorldId(), events: [] };
   if (draft.preferPlayedLeague) career.preferPlayedLeague = true;
   if (startYear >= 2025) {
-    career.playedLeaguePreparation = PLAYED_LEAGUE_PREPARATION;
+    career.playedLeaguePreparation = PLAYED_LEAGUE_PREPARATION_V2;
     career.playedLeagueBook = PLAYED_PREMIER_BOOK_V1;
     career.playedLeagueDepth = PLAYED_PREMIER_DEPTH_V2;
     career.playedLeagueScoring = PLAYED_PREMIER_SCORING_2026_V2;
@@ -3849,7 +3849,9 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
         showDepth={leagueOffer.league === 'Premier League' && isPlayedPremierDepth(career.playedLeagueDepth)}
         showPromotion={career.championshipPromotionRules === CHAMPIONSHIP_PROMOTION_2026}
         showClubEstimates={leagueOffer.league === 'Premier League' && career.playedPremierStrength === PREMIER_STRENGTH_V1}
-        showPreparation={career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION && !career.playedLeagueCareer}
+        preparationRounds={isPlayerPreparationPolicy(career.playedLeaguePreparation) && !career.playedLeagueCareer
+          ? playerPreparationRounds(leagueOffer.league === 'Championship' ? PLAYED_LEAGUE_PREPARATION : career.playedLeaguePreparation)
+          : undefined}
         onStart={playedLeaguePreferred ? undefined : onPlayPlayedLeague} />}
       {(career.phase === "playing" || (career.phase !== "retirement_suggestion" && readSoccerFarewell(career))) && <FarewellSeasonCard career={career} onAnnounce={onAnnounceFarewell} />}
       <div data-career-panels="" className="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-3">

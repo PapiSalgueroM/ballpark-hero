@@ -1,8 +1,19 @@
 import type { PlayedLeagueAppearance } from './soccerCareerPlayedLeague';
 
 export const PLAYED_LEAGUE_PREPARATION = 'premier-league-player-preparation-v1';
+export const PLAYED_LEAGUE_PREPARATION_V2 = 'premier-league-player-preparation-v2';
 export const PLAYER_PREPARATION_ROUNDS = 3;
 export const PLAYER_PREPARATION_TRUST_LIMIT = 2;
+
+export type PlayerPreparationPolicy = typeof PLAYED_LEAGUE_PREPARATION | typeof PLAYED_LEAGUE_PREPARATION_V2;
+
+export function isPlayerPreparationPolicy(policy: unknown): policy is PlayerPreparationPolicy {
+  return policy === PLAYED_LEAGUE_PREPARATION || policy === PLAYED_LEAGUE_PREPARATION_V2;
+}
+
+export function playerPreparationRounds(policy: PlayerPreparationPolicy): number {
+  return policy === PLAYED_LEAGUE_PREPARATION_V2 ? 6 : PLAYER_PREPARATION_ROUNDS;
+}
 
 export type PlayerPreparationChoice = 'train' | 'recover';
 export type PlayerPreparationStatus = 'starter' | 'bench' | 'out';
@@ -59,8 +70,9 @@ function selectionReason(input: PlayerPreparationInput, status: PlayerPreparatio
   return status === 'out' ? 'competition' : 'usual-role';
 }
 
-export function choosePreparedAppearance(input: Readonly<PlayerPreparationInput>): PlayerPreparationResult {
-  if (!Number.isInteger(input.round) || input.round < 1 || input.round > PLAYER_PREPARATION_ROUNDS) {
+export function choosePreparedAppearance(input: Readonly<PlayerPreparationInput>,
+  policy: PlayerPreparationPolicy = PLAYED_LEAGUE_PREPARATION): PlayerPreparationResult {
+  if (!Number.isInteger(input.round) || input.round < 1 || input.round > playerPreparationRounds(policy)) {
     return { status: 'out', appearance: null, reason: 'outside-chapter' };
   }
   if (!input.available) return { status: 'out', appearance: null, reason: 'unavailable' };

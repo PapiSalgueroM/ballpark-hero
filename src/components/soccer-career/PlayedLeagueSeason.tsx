@@ -5,7 +5,7 @@ import type { PlayedLeagueBookView } from '@/lib/soccerCareerPlayedLeagueBook';
 import { playedLeagueCompletedMatches, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice, type PlayedLeaguePreparationChoice, type PlayedLeagueView } from '@/lib/soccerCareerPlayedLeague';
 import { formatSimulationTeamRecord, soccerPlayedLeagueTeamProfile } from '@/lib/simulationTeamProfile';
 import { SIMULATION_MINUTES_PLAYED, SIMULATION_STARTS } from '@/lib/simulationStatistics';
-import type { PlayerPreparationChoice } from '@/lib/soccerCareerMatchPreparation';
+import { PLAYER_PREPARATION_ROUNDS, type PlayerPreparationChoice } from '@/lib/soccerCareerMatchPreparation';
 import type { CareerPlayedLeagueView } from '@/lib/soccerCareerEngine';
 import type { PlayedChampionshipChoice, PlayedChampionshipView } from '@/lib/soccerCareerChampionshipPromotion';
 import { championshipPromotionExample } from '@/lib/soccerCareerChampionshipPromotionHelp';
@@ -21,15 +21,20 @@ type Moment = NonNullable<PlayedLeagueView['pending']>;
 const screens: Screen[] = ['Matchday', 'Fixtures', 'Table'];
 const control = 'h-auto min-h-11 whitespace-normal px-3 py-2';
 
-function LeagueHelp({ roundCount, championship = false, showPreparation = false, showBook = false, showDepth = false, showPromotion = false, showClubEstimates = false }: {
-  roundCount: number; championship?: boolean; showPreparation?: boolean; showBook?: boolean; showDepth?: boolean; showPromotion?: boolean; showClubEstimates?: boolean;
+function LeagueHelp({ roundCount, championship = false, preparationRounds, showBook = false, showDepth = false, showPromotion = false, showClubEstimates = false }: {
+  roundCount: number; championship?: boolean; preparationRounds?: number; showBook?: boolean; showDepth?: boolean; showPromotion?: boolean; showClubEstimates?: boolean;
 }) {
   return (
     <details className="rounded-lg border border-border px-3 text-sm" data-played-league-help="">
       <summary className="flex min-h-11 cursor-pointer items-center font-semibold">? How to play</summary>
       <div className="space-y-2 pb-3 text-muted-foreground">
         <p>Play {roundCount} simulated matchdays. Each matchday saves every club’s result. Fixtures and Table show what has happened so far. A win earns three points and a draw earns one.</p>
-        {showPreparation && <p data-played-league-preparation-help>In the first three matchdays, train your role while fresh or recover after heavy minutes. The coach picks the squad, and you get a decision if you take the pitch. For example, as a fullback with a teammate covering the ball, track the overlapping runner. The report records your minutes and what the coach takes into the next selection.</p>}
+        {preparationRounds && <p data-played-league-preparation-help>
+          {preparationRounds > PLAYER_PREPARATION_ROUNDS
+            ? 'In the first six matchdays, train your role while fresh or recover after heavy minutes. The coach picks the squad. In the first three matchdays, you also get a role decision if you take the pitch.'
+            : 'In the first three matchdays, train your role while fresh or recover after heavy minutes. The coach picks the squad, and you get a decision if you take the pitch.'}
+          {' For example, as a fullback with a teammate covering the ball, track the overlapping runner. The report records your minutes and what the coach takes into the next selection.'}
+        </p>}
         <p>When you get a late chance, aim and take the shot or let the game play on. For example, if the keeper shades left at 1-1 and you score to win 2-1, your club takes three points from that match.</p>
         <p>In goal or defense, read the carrier and the runner before committing. If your teammate follows the runner, stepping toward the carrier can shut down the shot. A stop keeps that goal off the scoreboard. Let it play takes the simulated result.</p>
         {showBook && <p>Check Opponent squad before kickoff and open any finished score in Fixtures for the goals and team sheets. For example, if the opposing striker is out until Saturday, they can be picked again for Saturday’s match. Scoring leaders is under Table.</p>}
@@ -43,12 +48,12 @@ function LeagueHelp({ roundCount, championship = false, showPreparation = false,
   );
 }
 
-export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBook = false, showPreparation = false, showDepth = false, showPromotion = false, showClubEstimates = false, onStart }: {
+export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBook = false, preparationRounds, showDepth = false, showPromotion = false, showClubEstimates = false, onStart }: {
   league: string;
   roundCount: number;
   disabled?: boolean;
   showBook?: boolean;
-  showPreparation?: boolean;
+  preparationRounds?: number;
   showDepth?: boolean;
   showPromotion?: boolean;
   showClubEstimates?: boolean;
@@ -60,7 +65,7 @@ export function PlayedLeagueOffer({ league, roundCount, disabled = false, showBo
         <h3 className="font-bold">Play the {league} season</h3>
         <p className="text-muted-foreground">Play one matchday at a time. Your results decide where the club finishes.</p>
       </div>
-      <LeagueHelp roundCount={roundCount} championship={league === 'Championship'} showPreparation={showPreparation} showBook={showBook} showDepth={showDepth} showPromotion={showPromotion} showClubEstimates={showClubEstimates} />
+      <LeagueHelp roundCount={roundCount} championship={league === 'Championship'} preparationRounds={preparationRounds} showBook={showBook} showDepth={showDepth} showPromotion={showPromotion} showClubEstimates={showClubEstimates} />
       {onStart && <Button type="button" className={control} disabled={disabled} data-played-league-start="" onClick={onStart}>Play the league</Button>}
     </section>
   );
@@ -165,10 +170,12 @@ function GoalDecision({ club, moment, disabled, onResolve }: {
 
 type PreparationReceiptData = NonNullable<PlayedLeagueView['preparation']>['last'];
 
-function PersonalReport({ played, preparation, showGoals }: { played: Fixture; preparation?: PreparationReceiptData; showGoals: boolean }) {
+function PersonalReport({ played, preparation, preparationRounds, showGoals }: {
+  played: Fixture; preparation?: PreparationReceiptData; preparationRounds?: number; showGoals: boolean;
+}) {
   return <div className="space-y-2" data-played-league-personal-report="">
     {preparation
-      ? <PreparationReceipt receipt={preparation} />
+      ? <PreparationReceipt receipt={preparation} roundLimit={preparationRounds} />
       : <p>{played.appearance ? `${played.appearance.offAt - played.appearance.onAt} minutes played` : 'You did not make an appearance.'}</p>}
     {played.defense && <DefenseReport receipt={played.defense} />}
     {showGoals && (played.goals && played.goals.length > 0 ? <ol className="space-y-1" aria-label="Goals">
@@ -191,6 +198,7 @@ function Fixtures({ view, choice, chooseRound, selected, selectFixture }: {
   const completed = playedLeagueCompletedMatches(view, round.matches);
   const played = round.matches.find(match => match.home === view.club || match.away === view.club);
   const preparation = view.preparation?.receipts.find(receipt => receipt.round === round.round);
+  const preparationRounds = view.preparation?.roundLimit;
   return (
     <div className="space-y-3">
       <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">
@@ -220,8 +228,8 @@ function Fixtures({ view, choice, chooseRound, selected, selectFixture }: {
                 data-played-book-open={match.id} onClick={() => selectFixture(open ? null : match.id)}>{cells}</button>
               {open && <div id={reportId} className="space-y-2 px-3 py-3" data-played-book-fixture-report={match.id}>
                 <LeagueBookFixture book={book} id={match.id} fallback={own && match.appearance !== undefined
-                  ? <PersonalReport played={match} preparation={preparation} showGoals /> : undefined}>
-                  {own && match.appearance !== undefined && <PersonalReport played={match} preparation={preparation} showGoals={false} />}
+                  ? <PersonalReport played={match} preparation={preparation} preparationRounds={preparationRounds} showGoals /> : undefined}>
+                  {own && match.appearance !== undefined && <PersonalReport played={match} preparation={preparation} preparationRounds={preparationRounds} showGoals={false} />}
                 </LeagueBookFixture>
               </div>}
             </> : <div className={layout}>{cells}</div>}
@@ -230,7 +238,7 @@ function Fixtures({ view, choice, chooseRound, selected, selectFixture }: {
       </ul>
       {!book && played?.appearance !== undefined && <details className="rounded-lg border border-border px-3 text-sm" data-played-league-report="">
         <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Your match report</summary>
-        <div className="pb-3"><PersonalReport played={played} preparation={preparation} showGoals /></div>
+        <div className="pb-3"><PersonalReport played={played} preparation={preparation} preparationRounds={preparationRounds} showGoals /></div>
       </details>}
     </div>
   );
@@ -451,7 +459,7 @@ export function PlayedLeagueSeason({ view, worldId, disabled, readOnly = false, 
                   <Scoreboard fixture={latest} label={`Full time · Matchday ${latest.round}`} />
                 </div>}
                 {latest?.defense && <div aria-live="polite"><DefenseReport receipt={latest.defense} /></div>}
-                {preparation?.last?.round === view.roundsPlayed && <PreparationReceipt receipt={preparation.last} />}
+                {preparation?.last?.round === view.roundsPlayed && <PreparationReceipt receipt={preparation.last} roundLimit={preparation.roundLimit} />}
                 {receipt && <p aria-live="polite" className="text-sm" data-played-league-receipt="">
                   {receipt.outcome === 'goal' ? `You scored on matchday ${receipt.round}.` : receipt.outcome === 'saved' ? `The keeper saved your shot on matchday ${receipt.round}.` : `You let the chance play out on matchday ${receipt.round}.`}
                 </p>}
@@ -516,7 +524,7 @@ export function PlayedLeagueSeason({ view, worldId, disabled, readOnly = false, 
           </>
         )}
       </section>
-      <LeagueHelp roundCount={view.totalRounds} championship={view.league === 'Championship'} showPreparation={!!preparation} showBook={!!book} showDepth={!!book?.depth} showPromotion={view.league === 'Championship' || !!promotionPanel} showClubEstimates={!!estimates} />
+      <LeagueHelp roundCount={view.totalRounds} championship={view.league === 'Championship'} preparationRounds={preparation?.roundLimit} showBook={!!book} showDepth={!!book?.depth} showPromotion={view.league === 'Championship' || !!promotionPanel} showClubEstimates={!!estimates} />
     </section>
   );
 }

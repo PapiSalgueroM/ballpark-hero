@@ -13,8 +13,9 @@ import { sumContestMinutes } from './simulationStatistics';
 import { playedPremierMatchClock } from './soccerCareerPremierMatchClock';
 import { premierClubEstimates, premierMatchRates, validPremierStrength, type PremierClubEstimate, type PremierStrength } from './soccerCareerPremierStrength';
 import {
-  choosePreparedAppearance, PLAYED_LEAGUE_PREPARATION, PLAYER_PREPARATION_ROUNDS, PLAYER_PREPARATION_TRUST_LIMIT,
-  type PlayerPreparationChoice, type PlayerPreparationResult,
+  choosePreparedAppearance, isPlayerPreparationPolicy, playerPreparationRounds, PLAYED_LEAGUE_PREPARATION, PLAYED_LEAGUE_PREPARATION_V2,
+  PLAYER_PREPARATION_ROUNDS, PLAYER_PREPARATION_TRUST_LIMIT,
+  type PlayerPreparationChoice, type PlayerPreparationPolicy, type PlayerPreparationResult,
 } from './soccerCareerMatchPreparation';
 
 export type PlayedLeagueName = keyof typeof FORMAT;
@@ -152,8 +153,8 @@ export interface PlayedLeaguePreparationReceipt extends PlayedLeaguePreparationR
 }
 
 interface PlayedLeaguePreparation {
-  version: typeof PLAYED_LEAGUE_PREPARATION;
-  eligible: [boolean, boolean, boolean];
+  version: PlayerPreparationPolicy;
+  eligible: boolean[];
   rounds: PlayedLeaguePreparationReceipt[];
   current?: PlayedLeaguePreparationRound;
 }
@@ -161,6 +162,7 @@ interface PlayedLeaguePreparation {
 export interface PlayedLeaguePreparationView {
   phase: 'choose' | 'moment' | 'ready' | 'complete';
   round: number;
+  roundLimit: number;
   available: boolean;
   trust: number;
   previousMinutes: number;
@@ -256,8 +258,8 @@ const sameAppearance = (a: PlayedLeagueAppearance | null, b: PlayedLeagueAppeara
   a === null || b === null ? a === b : a.onAt === b.onAt && a.offAt === b.offAt;
 
 const isPreparationChoice = (value: unknown): value is PlayerPreparationChoice => value === 'train' || value === 'recover';
-const isPreparationEligibility = (value: unknown): value is [boolean, boolean, boolean] =>
-  Array.isArray(value) && value.length === PLAYER_PREPARATION_ROUNDS && Array.from(value).every(entry => typeof entry === 'boolean');
+const isPreparationEligibility = (value: unknown, policy: PlayerPreparationPolicy): value is boolean[] =>
+  Array.isArray(value) && value.length === playerPreparationRounds(policy) && Array.from(value).every(entry => typeof entry === 'boolean');
 
 interface PlayedChampionshipCalendar {
   schedule: typeof CHAMPIONSHIP_FIXTURES_2026.key;
@@ -349,12 +351,14 @@ function editionOf(input: PlayedLeagueInput): string {
   ]));
 }
 
-export function openPlayedLeague(input: PlayedLeagueInput, defendBreaks = false, eligibleFirstThree?: readonly boolean[]): PlayedLeague | null {
+export function openPlayedLeague(input: PlayedLeagueInput, defendBreaks = false, eligible?: readonly boolean[],
+  preparationPolicy: PlayerPreparationPolicy = PLAYED_LEAGUE_PREPARATION): PlayedLeague | null {
   if (!validInput(input)) return null;
   let preparation: PlayedLeaguePreparation | undefined;
-  if (supportsPreparation(input) && eligibleFirstThree !== undefined) {
-    if (!isPreparationEligibility(eligibleFirstThree)) return null;
-    preparation = { version: PLAYED_LEAGUE_PREPARATION, eligible: [...eligibleFirstThree], rounds: [] };
+  if (supportsPreparation(input) && eligible !== undefined) {
+    if (!isPlayerPreparationPolicy(preparationPolicy) || !isPreparationEligibility(eligible, preparationPolicy)
+      || (preparationPolicy === PLAYED_LEAGUE_PREPARATION_V2 && input.league !== 'Premier League')) return null;
+    preparation = { version: preparationPolicy, eligible: [...eligible], rounds: [] };
   }
   const opened: PlayedLeagueInput = {
     league: input.league, year: input.year, seed: input.seed,
@@ -498,14 +502,14 @@ function drawPreparation(league: PlayedLeague, round: number, available: boolean
     round, available, position: league.player.position, baseline, choice,
     trust: previous?.trustAfter ?? 0, previousMinutes: previous?.minutes ?? 0,
     selectionDraw: keyedRng(key + '|selection')(), cameoDraw: keyedRng(key + '|cameo')(),
-  });
+  }, league.preparation?.version);
   // A recorded early exit still applies after the coach changes the pre-match role.
   if (appearance && selection.appearance && appearance.offAt < selection.appearance.offAt) {
     selection.appearance = selection.appearance.onAt < appearance.offAt
       ? { onAt: selection.appearance.onAt, offAt: appearance.offAt } : null;
   }
   const played = selection.appearance;
-  if (!played) return { round, choice, selection };
+  if (!played || round > PLAYER_PREPARATION_ROUNDS) return { round, choice, selection };
   const role = league.player.position === 'GK' ? 'keeper'
     : ['CM', 'CDM', 'CAM', 'AM'].includes(league.player.position) ? 'midfield'
     : ['LB', 'RB', 'LWB', 'RWB'].includes(league.player.position) ? 'fullback' : 'support';
@@ -553,12 +557,13 @@ function preparationView(league: PlayedLeague): PlayedLeaguePreparationView | un
   const chapter = league.preparation;
   if (!chapter) return undefined;
   const last = chapter.rounds.at(-1);
-  const complete = chapter.rounds.length === PLAYER_PREPARATION_ROUNDS;
-  const round = complete ? PLAYER_PREPARATION_ROUNDS : chapter.rounds.length + 1;
+  const roundLimit = playerPreparationRounds(chapter.version);
+  const complete = chapter.rounds.length === roundLimit;
+  const round = complete ? roundLimit : chapter.rounds.length + 1;
   const current = chapter.current;
   let phase: PlayedLeaguePreparationView['phase'] = complete ? 'complete' : 'choose';
   if (current) phase = current.moment && !current.decision ? 'moment' : 'ready';
-  return { phase, round, available: chapter.eligible[round - 1], trust: last?.trustAfter ?? 0, previousMinutes: last?.minutes ?? 0,
+  return { phase, round, roundLimit, available: chapter.eligible[round - 1], trust: last?.trustAfter ?? 0, previousMinutes: last?.minutes ?? 0,
     receipts: chapter.rounds,
     ...(current ? { current } : {}), ...(last ? { last } : {}) };
 }
@@ -604,7 +609,15 @@ function defenseWindow(league: PlayedLeague, round: number): number {
   return Math.floor((round - 1) * 3 / (roundCount(league) - 5));
 }
 
-function defensiveBreak(league: PlayedLeague, round: number, row = drawRound(league, round)) {
+function latePreparation(league: PlayedLeague, round: number): PlayedLeaguePreparationRound | undefined {
+  if (round <= PLAYER_PREPARATION_ROUNDS || league.preparation?.version !== PLAYED_LEAGUE_PREPARATION_V2) return;
+  const { rounds, current } = league.preparation;
+  return rounds[round - 1] ?? (current?.round === round ? current : undefined);
+}
+
+function defensiveBreak(league: PlayedLeague, round: number, row?: PlayedLeagueRoundRecord) {
+  const preparation = latePreparation(league, round);
+  row ??= preparation ? drawPreparedRound(league, preparation) : drawRound(league, round);
   if (league.version !== 2 || defenseWindow(league, round) >= 3 || !row.appearance) return null;
   const { index, home } = ownFixture(league, round);
   const fixture = roundAt(league, round)[index];
@@ -795,7 +808,7 @@ function ownFixture(league: PlayedLeague, round: number, calendar?: readonly Pai
 function validRound(league: PlayedLeague, row: PlayedLeagueRoundRecord, round: number, calendar: readonly Pair[]): boolean {
   if (!row || !Array.isArray(row.scores) || row.scores.length !== league.members.length / 2
     || !Array.from(row.scores).every(score => isScore(score)) || !isAppearance(row.appearance) || !Array.isArray(row.goals)) return false;
-  if (league.preparation === undefined || round > PLAYER_PREPARATION_ROUNDS) {
+  if (!league.preparation || round > playerPreparationRounds(league.preparation.version)) {
     if (!sameAppearance(row.appearance, league.player.appearances[round - 1])) return false;
   }
   const own = ownFixture(league, round, calendar);
@@ -853,7 +866,7 @@ function validDefensiveBreaks(league: PlayedLeague): boolean {
   for (let round = 1; round <= Math.min(league.rounds.length, roundCount(league) - 5); round++) {
     if (league.preparation && round <= PLAYER_PREPARATION_ROUNDS) continue;
     const window = defenseWindow(league, round);
-    if (window === lastWindow || !league.player.appearances[round - 1]) continue;
+    if (window === lastWindow || (!league.player.appearances[round - 1] && !latePreparation(league, round))) continue;
     const attack = defensiveBreak(league, round);
     if (!attack) continue;
     const saved = receipts[count++];
@@ -906,11 +919,13 @@ function replayPreparation(league: PlayedLeague, held: PlayedLeaguePreparationRo
 function validPreparation(league: PlayedLeague, calendar: readonly Pair[]): boolean {
   const chapter = league.preparation;
   if (chapter === undefined) return true;
-  if (!chapter || !supportsPreparation(league) || chapter.version !== PLAYED_LEAGUE_PREPARATION
-    || !isPreparationEligibility(chapter.eligible) || !Array.isArray(chapter.rounds)
-    || chapter.rounds.length !== Math.min(PLAYER_PREPARATION_ROUNDS, league.rounds.length)) return false;
+  if (!chapter || !supportsPreparation(league) || !isPlayerPreparationPolicy(chapter.version)
+    || (chapter.version === PLAYED_LEAGUE_PREPARATION_V2 && league.league !== 'Premier League')
+    || !isPreparationEligibility(chapter.eligible, chapter.version) || !Array.isArray(chapter.rounds)
+    || chapter.rounds.length !== Math.min(chapter.eligible.length, league.rounds.length)) return false;
   const nextRound = chapter.rounds.length + 1;
-  if (nextRound <= PLAYER_PREPARATION_ROUNDS && league.pending) return false;
+  if (nextRound <= chapter.eligible.length && league.pending
+    && (nextRound <= PLAYER_PREPARATION_ROUNDS || league.pending.kind !== 'defense' || !chapter.current)) return false;
 
   let previous: PlayedLeaguePreparationReceipt | undefined;
   for (let index = 0; index < chapter.rounds.length; index++) {
@@ -920,16 +935,20 @@ function validPreparation(league: PlayedLeague, calendar: readonly Pair[]): bool
     const drawn = preparationReceipt(brief, previous);
     if (held.minutes !== drawn.minutes || held.trustBefore !== drawn.trustBefore || held.trustAfter !== drawn.trustAfter) return false;
     const stored = league.rounds[index];
+    previous = drawn;
+    if (!sameAppearance(stored.appearance, drawn.selection.appearance)) return false;
+    // A settled break is checked against the prepared row in validDefensiveBreaks.
+    if (index >= PLAYER_PREPARATION_ROUNDS && Array.isArray(league.defenseReceipts)
+      && league.defenseReceipts.some(receipt => receipt?.round === index + 1)) continue;
     const expected = drawPreparedRound(league, brief, roundAt(league, index + 1, calendar));
-    if (!sameAppearance(stored.appearance, expected.appearance) || stored.goals.length !== expected.goals.length
+    if (stored.goals.length !== expected.goals.length
       || !stored.scores.every((score, slot) => sameScore(score, expected.scores[slot]))
       || !stored.goals.every((goal, slot) => {
         const expectedGoal = expected.goals[slot];
         return goal.minute === expectedGoal.minute && goal.side === expectedGoal.side && goal.credit === expectedGoal.credit;
       })) return false;
-    previous = drawn;
   }
-  return chapter.current === undefined || (nextRound <= PLAYER_PREPARATION_ROUNDS
+  return chapter.current === undefined || (nextRound <= chapter.eligible.length
     && replayPreparation(league, chapter.current, nextRound, chapter.eligible[nextRound - 1], previous) !== null);
 }
 
@@ -968,7 +987,7 @@ export function readPlayedLeague(raw: unknown): PlayedLeague | null {
 export function preparePlayedLeagueMatch(ledger: PlayedLeague, choice: PlayerPreparationChoice): PlayedLeague {
   const league = readPlayedLeague(ledger);
   const chapter = league?.preparation;
-  if (!league || !chapter || chapter.current || chapter.rounds.length >= PLAYER_PREPARATION_ROUNDS || !isPreparationChoice(choice)) return ledger;
+  if (!league || !chapter || chapter.current || chapter.rounds.length >= chapter.eligible.length || !isPreparationChoice(choice)) return ledger;
   const round = chapter.rounds.length + 1;
   const current = drawPreparation(league, round, chapter.eligible[round - 1], choice, chapter.rounds.at(-1));
   return { ...league, preparation: { ...chapter, current } };
@@ -983,24 +1002,29 @@ export function resolvePlayedLeaguePreparation(ledger: PlayedLeague, id: string,
   return decision ? { ...league, preparation: { ...chapter, current: { ...current, decision } } } : ledger;
 }
 
+function appendPlayedRound(league: PlayedLeague, row: PlayedLeagueRoundRecord, prepared?: PlayedLeaguePreparationRound): PlayedLeague {
+  const settled = { ...league, rounds: [...league.rounds, row] };
+  if (!prepared || !league.preparation) return settled;
+  const { current: _current, ...chapter } = league.preparation;
+  const receipt = preparationReceipt(prepared, chapter.rounds.at(-1));
+  return { ...settled, preparation: { ...chapter, rounds: [...chapter.rounds, receipt] } };
+}
+
 export function advancePlayedLeague(ledger: PlayedLeague): PlayedLeague {
   const league = readPlayedLeague(ledger);
   if (!league || league.pending || league.rounds.length >= roundCount(league)) return ledger;
   const round = league.rounds.length + 1;
-  if (league.preparation && round <= PLAYER_PREPARATION_ROUNDS) {
-    const { current, ...chapter } = league.preparation;
-    if (!current || (current.moment && !current.decision)) return ledger;
-    const receipt = preparationReceipt(current, chapter.rounds.at(-1));
-    return { ...league, rounds: [...league.rounds, drawPreparedRound(league, current)],
-      preparation: { ...chapter, rounds: [...chapter.rounds, receipt] } };
-  }
-  const row = drawRound(league, round);
+  const chapter = league.preparation;
+  const prepared = chapter?.current;
+  if (chapter && round <= chapter.eligible.length && (!prepared || (prepared.moment && !prepared.decision))) return ledger;
+  const row = prepared ? drawPreparedRound(league, prepared) : drawRound(league, round);
+  if (prepared && round <= PLAYER_PREPARATION_ROUNDS) return appendPlayedRound(league, row, prepared);
   if (league.version === 2 && !league.defenseReceipts?.some(receipt => defenseWindow(league, receipt.round) === defenseWindow(league, round))) {
     const attack = defensiveBreak(league, round, row);
     if (attack) return { ...league, pending: { kind: 'defense', id: attack.moment.id, round } };
   }
   const moment = league.receipt ? null : possibleMoment(league, round, row);
-  return moment ? { ...league, pending: { id: moment.id, round } } : { ...league, rounds: [...league.rounds, row] };
+  return moment ? { ...league, pending: { id: moment.id, round } } : appendPlayedRound(league, row, prepared);
 }
 
 export function resolvePlayedLeagueGoal(ledger: PlayedLeague, id: string, choice: PlayedLeagueGoalChoice): PlayedLeague {
@@ -1020,7 +1044,8 @@ export function resolvePlayedLeagueDefense(ledger: PlayedLeague, id: string, cho
   const result = attack && resolveBreak(attack, choice);
   if (!result) return ledger;
   const { pending: _pending, ...settled } = league;
-  return { ...settled, rounds: [...league.rounds, result.row], defenseReceipts: [...(league.defenseReceipts ?? []), result.receipt] };
+  return { ...appendPlayedRound(settled, result.row, latePreparation(league, league.pending.round)),
+    defenseReceipts: [...(league.defenseReceipts ?? []), result.receipt] };
 }
 
 export function settlePlayedLeagueTiebreak(ledger: PlayedLeague, id: string): PlayedLeague {

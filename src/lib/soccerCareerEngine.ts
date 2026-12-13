@@ -20,7 +20,10 @@ import { CHAMPIONSHIP_PROMOTION_2026, playedChampionshipPromotion, readPromotion
 import { playedChampionshipBookFixtures } from './soccerCareerChampionshipBook';
 import { PREMIER_STRENGTH_V1, capturePremierStrength } from './soccerCareerPremierStrength';
 import { advancePlayedLeague, openPlayedLeague, playedLeagueBookInjuries, playedLeagueFinalOrder, playedLeagueOwnResults, playedLeagueStandings, playedLeagueStats, playedLeagueView, readPlayedLeague, preparePlayedLeagueMatch, resolvePlayedLeaguePreparation, resolvePlayedLeagueDefense, resolvePlayedLeagueGoal, settlePlayedLeagueTiebreak, playedChampionshipCalendar, playedChampionshipStrength, PLAYED_CHAMPIONSHIP_2026, PLAYED_PREMIER_SCORING_2026_V1, PLAYED_PREMIER_SCORING_2026_V2, type PlayedLeague, type PlayedLeagueView, type PlayedLeaguePreparationChoice, type PlayedLeagueDefenseChoice, type PlayedLeagueGoalChoice } from './soccerCareerPlayedLeague';
-import { PLAYED_LEAGUE_PREPARATION, PLAYER_PREPARATION_ROUNDS, type PlayerPreparationChoice } from './soccerCareerMatchPreparation';
+import {
+  isPlayerPreparationPolicy, playerPreparationRounds, PLAYED_LEAGUE_PREPARATION, PLAYED_LEAGUE_PREPARATION_V2,
+  type PlayerPreparationChoice, type PlayerPreparationPolicy,
+} from './soccerCareerMatchPreparation';
 import { captureChampionshipPlayedBook, capturePlayedBook } from './soccerCareerPlayedLeagueBookCapture';
 import { isPlayedPremierDepth, PLAYED_PREMIER_BOOK_V1, type PlayedPremierDepth } from './soccerCareerPlayedLeagueBook';
 import { squadSaveKey } from './soccerClubSquad';
@@ -990,7 +993,7 @@ export interface CareerState {
   pendingContinentalFinal?: PendingContinentalFinal;
   continentalFinalAfterRetirement?: true;
   preferPlayedLeague?: true;
-  playedLeaguePreparation?: typeof PLAYED_LEAGUE_PREPARATION;
+  playedLeaguePreparation?: PlayerPreparationPolicy;
   playedLeagueBook?: typeof PLAYED_PREMIER_BOOK_V1;
   playedLeagueDepth?: PlayedPremierDepth;
   playedLeagueScoring?: typeof PLAYED_PREMIER_SCORING_2026_V2;
@@ -6106,12 +6109,14 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
   const injuryStart = unavailable + Math.floor(random() * Math.max(1, totalRounds - unavailable - injuryLength + 1));
   const eligibleAt = (index: number) => index >= unavailable && (index < injuryStart || index >= injuryStart + injuryLength);
   const available = fixtures.filter(({ index }) => eligibleAt(index));
-  const modernPlayedLeague = career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION;
+  const modernPlayedLeague = isPlayerPreparationPolicy(career.playedLeaguePreparation);
   const scoring = championship ? undefined
     : career.playedLeagueScoring === PLAYED_PREMIER_SCORING_2026_V2 ? career.playedLeagueScoring
       : modernPlayedLeague ? PLAYED_PREMIER_SCORING_2026_V1 : undefined;
+  const preparationPolicy = career.playedLeaguePreparation === PLAYED_LEAGUE_PREPARATION_V2 && !championship
+    ? PLAYED_LEAGUE_PREPARATION_V2 : PLAYED_LEAGUE_PREPARATION;
   const preparation = modernPlayedLeague && !career.playedLeagueCareer
-    ? Array.from({ length: PLAYER_PREPARATION_ROUNDS }, (_, index) => eligibleAt(index)) : undefined;
+    ? Array.from({ length: playerPreparationRounds(preparationPolicy) }, (_, index) => eligibleAt(index)) : undefined;
   const selected = new Set(available.sort((a, b) => a.draw - b.draw).slice(0, season.leagueApps).map(({ index }) => index));
   const rating = season.ovr ?? career.overall;
   const strengthFor = (name: string) => {
@@ -6154,7 +6159,7 @@ function openCareerPlayedLeague(career: CareerState, clubs: ClubData[], season: 
       assistShare: clamp(perTeamGoal(season.assists, baseline.otherAssists), 0, 0.45),
       appearances: fixtures.map(({ index }) => selected.has(index) ? { onAt: random() < clamp((rating - 30) / 65, 0.35, 0.95) || career.position === 'GK' ? 1 : 66, offAt: 91 } : null),
     },
-  }, true, preparation);
+  }, true, preparation, preparationPolicy);
   if (!ledger) return null;
   const held = { version: 1 as const, season, cupReview, baseline, ledger, moraleAtPress: moraleAtPress(career) };
   return { ...held, checkpoint: playedLeagueCheckpoint(career, held) };
@@ -6241,7 +6246,7 @@ export type PlayedCareerAction = { kind: 'round' } | { kind: 'next-decision' } |
   | { kind: 'tiebreak'; id: string } | { kind: 'championship-playoff'; id: string; choice: PlayedChampionshipChoice } | { kind: 'finish' };
 
 function playToLeagueDecision(ledger: PlayedLeague): PlayedLeague {
-  if (ledger.preparation && ledger.rounds.length < PLAYER_PREPARATION_ROUNDS) return advancePlayedLeague(ledger);
+  if (ledger.preparation && ledger.rounds.length < ledger.preparation.eligible.length) return advancePlayedLeague(ledger);
   const rounds = (ledger.members.length - 1) * 2;
   let current = ledger;
   while (!current.pending && current.rounds.length < rounds) {
