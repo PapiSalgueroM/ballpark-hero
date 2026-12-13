@@ -76,6 +76,8 @@
    winner    the winning goal rule counts any goal up to the decider. Section
              6 red (the hero calibration).
    eliteoff  the engine passes an empty elite list. Section 4 red (the replay).
+   aggregate  replay uses the archive totals, including extra cups. Section 4 red.
+   koreanboard  a K League board names a different rival. Section 2 red.
 
    Record mode: node scripts/simCareerDerbies.mjs --record prints the Club
    Manager rivals hash and board snapshot hash of the current tree.
@@ -92,7 +94,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT_URL = ROOT.replaceAll('\\', '/');
 const CONTROL = process.env.SIM_DERBY_CONTROL || '';
-const CONTROLS = { nodetect: [3, 6], cadence1: [3], noalias: [3], stream: [5], uncapped: [6], homealt: [4], cadhold: [3], aliasdrop: [1, 3], winner: [6], eliteoff: [4] };
+const CONTROLS = { nodetect: [3, 6], cadence1: [3], noalias: [3], stream: [5], uncapped: [6], homealt: [4], cadhold: [3], aliasdrop: [1, 3], winner: [6], eliteoff: [4], aggregate: [4], koreanboard: [2] };
 if (CONTROL && !CONTROLS[CONTROL]) { console.error('unknown control ' + CONTROL + ' (known: ' + Object.keys(CONTROLS).join(', ') + ')'); process.exit(2); }
 const RECORD = process.argv.includes('--record');
 const OFFSET = Number(process.argv.find((a, i) => i > 1 && /^\d+$/.test(a)) || 0);
@@ -171,6 +173,7 @@ export * as world from '${ROOT_URL}/src/lib/soccerCareerLeagueWorld.ts';
 export * as save from '${ROOT_URL}/src/lib/soccerCareerSave.ts';
 export * as social from '${ROOT_URL}/src/lib/careerSocial.ts';
 export * as cm from '${ROOT_URL}/src/lib/clubManager.ts';
+export { careerOpeningAnnualStats } from '${ROOT_URL}/src/lib/soccerCareerExtraCups.ts';
 export * as ui from '${ROOT_URL}/src/components/soccer-career/DerbyLines.tsx';
 import React from '${NM}/react/index.js';
 import { renderToStaticMarkup } from '${NM}/react-dom/server.node.js';
@@ -199,7 +202,7 @@ const MAIN = await bundle('main', mainDerby, true, mainOverrides);
 const A = await bundle('a', aDerby, false);
 const B = await bundle('b', bDerby, false);
 try { fs.rmSync(WORK, { recursive: true, force: true }); } catch { /* temp only */ }
-const { engine, derby, data, league, world, save, social, cm, ui, render } = MAIN;
+const { engine, derby, data, league, world, save, social, cm, careerOpeningAnnualStats, ui, render } = MAIN;
 const clubs = engine.FALLBACK_CLUBS;
 for (const [k, v] of Object.entries({ seasonDerbies: derby.seasonDerbies, resolveSeasonDerbies: derby.resolveSeasonDerbies, applySeasonDerbies: derby.applySeasonDerbies, CLUB_RIVALRIES: data.CLUB_RIVALRIES, REAL_LEAGUES: cm.REAL_LEAGUES, buildBoardObjectives: cm.buildBoardObjectives, isSoccerCareerSave: save.isSoccerCareerSave, DerbyChip: ui.DerbyChip, clubs })) {
   if (!v) { console.error(`missing export ${k}, so nothing below measures anything`); process.exit(2); }
@@ -207,9 +210,9 @@ for (const [k, v] of Object.entries({ seasonDerbies: derby.seasonDerbies, resolv
 
 const sortedJson = o => JSON.stringify(Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]])));
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
-const boardSnapshot = () => {
+const boardSnapshot = (leagues = cm.REAL_LEAGUES) => {
   const snap = {};
-  for (const lg of cm.REAL_LEAGUES) for (const c of lg.clubs) {
+  for (const lg of leagues) for (const c of lg.clubs) {
     const o = cm.buildBoardObjectives(c, false, lg.clubs.length).find(x => x.id === 'rival');
     snap[c] = o ? o.rivalName : null;
   }
@@ -502,12 +505,25 @@ console.log('2) Club Manager reads exactly what it read before the lift');
      and changes and drops none of the 438. */
   const RIVALS_HASH = '565e14623c2fe3607eec8864303d001fce77c4308c1a408c6c49114ea9b679d6';
   const BOARD_HASH = '8093c57e74818a8fae9742121e2d4e6e2d650e400f9680cbdc2735360e7595bf';
+  const KOREAN_BOARD_HASH = '66480a4f38d777cda58d247b8b672aeb45ee9193251835e0276a03792ccbbdd3';
   const h = sha(sortedJson(data.PRIMARY_RIVAL));
-  const snap = boardSnapshot();
-  const b = sha(sortedJson(snap));
-  console.log(`   rivals ${h.slice(0, 12)} (${Object.keys(data.PRIMARY_RIVAL).length} keys), board ${b.slice(0, 12)} (${Object.keys(snap).length} clubs)`);
+  // Git 183690a7 reproduces all 454 frozen boards. The sourced K League expansion
+  // in 497e6a0c added 12 boards; the 43857d1a audit found zero changes or removals.
+  const base = boardSnapshot(cm.REAL_LEAGUES.filter(lg => lg.id !== 'kleague1'));
+  const korean = boardSnapshot(cm.REAL_LEAGUES.filter(lg => lg.id === 'kleague1'));
+  if (CONTROL === 'koreanboard') {
+    if (korean['Gangwon FC'] !== 'Gwangju FC') {
+      console.error('koreanboard control cannot run: the Gangwon FC board no longer has the audited rival');
+      process.exit(2);
+    }
+    korean['Gangwon FC'] = 'Pohang Steelers';
+  }
+  const b = sha(sortedJson(base));
+  const k = sha(sortedJson(korean));
+  console.log(`   rivals ${h.slice(0, 12)} (${Object.keys(data.PRIMARY_RIVAL).length} keys); frozen boards ${b.slice(0, 12)} (${Object.keys(base).length}); K League boards ${k.slice(0, 12)} (${Object.keys(korean).length})`);
   if (h !== RIVALS_HASH) fail('the lifted rivals table is not the one Club Manager had');
-  if (b !== BOARD_HASH) fail('a Club Manager board now names a different rival');
+  if (b !== BOARD_HASH) fail('a frozen Club Manager board now names a different rival');
+  if (k !== KOREAN_BOARD_HASH) fail('a K League board is missing or names a different rival');
 }
 
 /* The pool: careers starting in 2020 from the academies that feed the eight
@@ -696,7 +712,7 @@ section = 4;
 console.log('4) derby goals are a subset, keepers never score one, Derby Hero is derived and never stored');
 {
   let seasonsChecked = 0, overGoals = 0, overApps = 0, gkGoals = 0, badWon = 0, heroMismatch = 0, stored = 0, playedFalseGoals = 0;
-  let pairsOfTwo = 0, sameGround = 0, replayed = 0, replayOff = 0;
+  let pairsOfTwo = 0, sameGround = 0, replayed = 0, replayOff = 0, supplementAdjusted = 0;
   /* The replay: the engine's season inputs are all on the row (the seed key
      is built from them), so the derbies the engine stored must be exactly
      what the module draws from those inputs with the engine's own elite list.
@@ -710,10 +726,18 @@ console.log('4) derby goals are a subset, keepers never score one, Derby Hero is
     /* A double round robin is one home and one away against each rival. */
     for (const d of ds) if (d.meetings.length === 2) { pairsOfTwo += 1; if (d.meetings.filter(m => m.home).length !== 1) sameGround += 1; }
     const field = seasonField(r);
-    const again = derby.resolveSeasonDerbies({
+    // The derby draw precedes the supplemental matches added to the annual row.
+    // Remove the Club World Cup first if it landed after an opening cup.
+    const beforeWorldCup = careerOpeningAnnualStats(r);
+    const regular = beforeWorldCup && r.clubWorldCup
+      ? careerOpeningAnnualStats({ ...r, ...beforeWorldCup, clubWorldCup: undefined })
+      : beforeWorldCup;
+    if (regular && ['apps', 'goals', 'assists', 'rating'].some(key => regular[key] !== r[key])) supplementAdjusted += 1;
+    const input = CONTROL === 'aggregate' ? r : regular;
+    const again = input && derby.resolveSeasonDerbies({
       club: r.club, league: field.league, year: r.year, clubs: field.clubs, elite: engine.ELITE_CLUBS || [], position,
-      apps: r.apps, leagueApps: r.leagueApps, goals: r.goals, leagueTitle: r.leagueTitle,
-      seedKey: `${state.playerName}|${r.club}|${r.year}|${r.apps}|${r.goals}|${r.assists}|${r.rating}|derby`,
+      apps: input.apps, leagueApps: r.leagueApps, goals: input.goals, leagueTitle: r.leagueTitle,
+      seedKey: `${state.playerName}|${r.club}|${r.year}|${input.apps}|${input.goals}|${input.assists}|${input.rating}|derby`,
     });
     replayed += 1;
     if (JSON.stringify(again) !== JSON.stringify(r.derbies)) {
@@ -738,6 +762,8 @@ console.log('4) derby goals are a subset, keepers never score one, Derby Hero is
   console.log(`   ${pairsOfTwo} two meeting rivalries, ${sameGround} played both at one ground; ${replayed} seasons replayed from their own inputs, ${replayOff} differ from what the engine stored`);
   if (pairsOfTwo < 100) fail(`only ${pairsOfTwo} two meeting rivalries to check home and away on`);
   if (sameGround) fail(`${sameGround} rivalries met twice at the same ground, a double round robin is one home and one away`);
+  console.log(`   ${supplementAdjusted} derby seasons read draw inputs from supplemental club cup receipts`);
+  if (!supplementAdjusted) fail('no derby season exercised the supplemental receipt replay');
   if (replayOff) fail(`${replayOff} seasons store derbies the module would not draw from their own inputs and the engine's elite list`);
   const input = { club: 'Arsenal', league: 'Premier League', year: 2021, clubs, elite: [], position: 'ST', apps: 40, leagueApps: 33, goals: 18, leagueTitle: true, seedKey: 'determinism' };
   if (JSON.stringify(derby.resolveSeasonDerbies(input)) !== JSON.stringify(derby.resolveSeasonDerbies({ ...input }))) fail('the same season resolved twice gave two answers');

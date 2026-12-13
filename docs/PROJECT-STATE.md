@@ -1,3 +1,7 @@
+### December 12, 2026. Sixth verification batch and historical screens
+
+Passing evidence covers 86 of the first 94 discovered checks. Five career wrappers recovered their historical and current assertions, two still need live sections, and the full Career Hall run is active. The NBA and NFL screen verification now runs its original 22 pairs on the certified source and its independently measured current pairs in the normal source suite. Both fixtures and their controls passed. [Batch evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#sixth-offline-batch) · [Screen evidence](audits/US-CAREER-CHAMPION-INTEGRITY-2026-12-12.md)
+
 ### December 12, 2026. Later preparation, upcoming opponents and group standings
 
 Eligible Soccer Careers can choose preparation in later Premier League seasons. Both browser widths carried the Arsenal archive into Chelsea, verified an exact save retry and continued through the retirement recommendation. NHL and MLB Front Office read their scheduled opponents and pregame records, including overtime losses and the case with no available relief pitcher. The two soccer cups now compare their complete 2025 group scorebook with the saved table. App types, the combined build and all 15 site-output checks passed. [Later preparation](audits/SOCCER-CAREER-PREMIER-PREPARATION-2026-12-12.md#optional-preparation-in-later-premier-league-seasons) · [Round opponents](audits/FRONT-OFFICE-ROUND-OPPONENTS-2026-12-12.md) · [Group standings](audits/SOCCER-2025-CLUB-WORLD-CUP-GROUP-SCORES-2026-12-12.md#agreement-with-the-saved-standings)

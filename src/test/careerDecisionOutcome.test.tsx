@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('@/lib/completions', () => ({ recordCompletion: vi.fn(), recordActivity: vi.fn(), getCurrentPlayerName: () => 'Tester' }));
@@ -35,13 +35,16 @@ function option(index: number) {
   const node = document.querySelector<HTMLButtonElement>(`[data-career-decision-option="${index}"]`);
   expect(node, `Existing event option ${index} is shown`).not.toBeNull(); return node!;
 }
-function dismissSeason() {
-  const curtain = document.querySelector<HTMLElement>('[data-season-reveal]');
-  expect(curtain, 'The real season resolved before its ordinary event').not.toBeNull();
-  fireEvent.click(within(curtain!).getByRole('button', { name: 'Continue' }));
+async function dismissSeason() {
+  const curtain = await waitFor(() => {
+    const reveal = document.querySelector<HTMLElement>('[data-season-reveal]');
+    expect(reveal, 'The real season resolved before its ordinary event').not.toBeNull();
+    return reveal!;
+  });
+  fireEvent.click(within(curtain).getByRole('button', { name: 'Continue' }));
   expect(document.querySelector('[data-career-decision-event]')).not.toBeNull();
 }
-function mountEvent(slug: string, id = 'training', edit?: (c: UsCareerCore) => void) {
+async function mountEvent(slug: string, id = 'training', edit?: (c: UsCareerCore) => void) {
   const original = decisionSports[slug], event = realDecisionEvent(slug, id), initial = makeDecisionCareer(slug);
   edit?.(initial);
   const apply = event.options.map(o => vi.fn(o.apply));
@@ -50,7 +53,7 @@ function mountEvent(slug: string, id = 'training', edit?: (c: UsCareerCore) => v
   localStorage.setItem(sport.saveKey, decisionSave(initial));
   localStorage.setItem('decision-unrelated-save', 'held bytes');
   const view = render(<MemoryRouter><UsCareerBoard sport={sport} /></MemoryRouter>);
-  click(/^Play the \d+ season$/); dismissSeason();
+  click(/^Play the \d+ season$/); await dismissSeason();
   const before = read(slug);
   expect(before.phase).toBe('event'); expect(before.c.seasons).toHaveLength(1);
   const expected = (index: number) => {
@@ -73,8 +76,8 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('ordinary career decision outcomes', () => {
-  it('opens NFL News during an offseason decision and returns to the same unconsumed choice', () => {
-    const mounted = mountEvent('nfl');
+  it('opens NFL News during an offseason decision and returns to the same unconsumed choice', async () => {
+    const mounted = await mountEvent('nfl');
     const saved = localStorage.getItem(mounted.sport.saveKey);
     const decision = document.querySelector('[data-career-decision-event]')?.getAttribute('data-career-decision-event');
     click(/News/);
@@ -88,7 +91,7 @@ describe('ordinary career decision outcomes', () => {
     expect(localStorage.getItem(mounted.sport.saveKey)).toBe(saved);
   });
 
-  it('applies the real third-season NBA trade once before its quality draw and keeps the full save on return', () => {
+  it('applies the real third-season NBA trade once before its quality draw and keeps the full save on return', async () => {
     const fixture = nativeTradeDecisionFixture(), sport = decisionSports.nba;
     expect(fixture.initial.seasons).toHaveLength(2); expect(fixture.before.seasons).toHaveLength(3);
     expect(fixture.before.ovr).toBeLessThanOrEqual(86); expect(fixture.before.contractYears).toBeGreaterThanOrEqual(1);
@@ -98,7 +101,7 @@ describe('ordinary career decision outcomes', () => {
     const mounted = render(<MemoryRouter><UsCareerBoard sport={sport} /></MemoryRouter>);
     const setupTape = [...fixture.tape];
     vi.mocked(Math.random).mockClear().mockImplementation(() => setupTape.shift() ?? .5);
-    click(/^Play the \d+ season$/); dismissSeason();
+    click(/^Play the \d+ season$/); await dismissSeason();
     expect(document.querySelector('[data-career-decision-event]')?.getAttribute('data-career-decision-event')).toBe(fixture.eventId);
     expect(localStorage.getItem(sport.saveKey)).toBe(fixture.pendingBytes);
     expect(setupTape).toHaveLength(0); expect(Math.random).toHaveBeenCalledTimes(fixture.tape.length);
@@ -132,9 +135,9 @@ describe('ordinary career decision outcomes', () => {
     expect(recordActivity).not.toHaveBeenCalled(); expect(recordCompletion).not.toHaveBeenCalled();
     restored.unmount();
   });
-  it('shows each real sport choice as the actual capped change and saves it once', () => {
+  it('shows each real sport choice as the actual capped change and saves it once', async () => {
     for (const slug of slugs) {
-      const mounted = mountEvent(slug), expected = mounted.expected(1);
+      const mounted = await mountEvent(slug), expected = mounted.expected(1);
       expect(mounted.before.c.health).toBe(98);
       const writes = vi.spyOn(Storage.prototype, 'setItem'); vi.mocked(Math.random).mockClear();
       fireEvent.click(option(1));
@@ -153,8 +156,8 @@ describe('ordinary career decision outcomes', () => {
       mounted.unmount(); writes.mockRestore();
     }
   });
-  it('reports negative effects and real endorsement earnings with the Cash a banked fee adds', () => {
-    let mounted = mountEvent('nfl', 'media'), expected = mounted.expected(0);
+  it('reports negative effects and real endorsement earnings with the Cash a banked fee adds', async () => {
+    let mounted = await mountEvent('nfl', 'media'), expected = mounted.expected(0);
     fireEvent.click(option(0));
     expect(rows()).toEqual([
       { key: 'morale', label: 'Morale', before: String(mounted.before.c.morale), after: String(mounted.before.c.morale - 3), delta: '-3' },
@@ -173,7 +176,7 @@ describe('ordinary career decision outcomes', () => {
        renamed this case after what it now asserts (it was "...without calling them cash") and dropped the branch for
        a sport that does not bank, which no sport is any more; simCareerDecisionOutcome's title moved with it. */
     for (const [slug, amount] of [['nba', 5], ['nfl', 3], ['mlb', 3], ['nhl', 2]] as const) {
-      mounted = mountEvent(slug); expected = mounted.expected(2);
+      mounted = await mountEvent(slug); expected = mounted.expected(2);
       const cash = mounted.before.c.netWorth;
       fireEvent.click(option(2));
       expect(rows().find(row => row.key === 'earnings')).toEqual({ key: 'earnings', label: 'Career earnings', before: `$${mounted.before.c.earnings}M`, after: `$${mounted.before.c.earnings + amount}M`, delta: `+$${amount}M` });
@@ -185,8 +188,8 @@ describe('ordinary career decision outcomes', () => {
       mounted.unmount();
     }
   });
-  it('consumes same-frame choices once and accepts the next ordinary event', () => {
-    const mounted = mountEvent('nba'), expected = mounted.expected(2);
+  it('consumes same-frame choices once and accepts the next ordinary event', async () => {
+    const mounted = await mountEvent('nba'), expected = mounted.expected(2);
     const first = option(2), second = option(1), writes = vi.spyOn(Storage.prototype, 'setItem');
     vi.mocked(Math.random).mockClear();
     act(() => { first.click(); first.click(); second.click(); });
@@ -195,7 +198,7 @@ describe('ordinary career decision outcomes', () => {
     expect(Math.random).toHaveBeenCalledTimes(expected.draws);
     expect(writes.mock.calls.filter(([key]) => key === mounted.sport.saveKey)).toHaveLength(1);
     expect(read('nba')).toEqual(expected.save);
-    click('Continue'); click(/^Play the \d+ season$/); dismissSeason();
+    click('Continue'); click(/^Play the \d+ season$/); await dismissSeason();
     const nextBefore = read('nba'), nextCareer = copyCareer(nextBefore.c), tape = [.1, .9];
     const referenceRng = vi.fn(() => tape.shift() ?? .5);
     mounted.event.options[0].apply(nextCareer, referenceRng);
@@ -213,9 +216,9 @@ describe('ordinary career decision outcomes', () => {
     expect(read('nba'), 'A fresh real option consumes its draw before the team-quality draw').toEqual({ c: nextCareer, phase: 'season', teamQuality: nextQuality, coach: null });
     expect(read('nba').c.seasons).toHaveLength(2);
   });
-  it('continues with no extra draws writes season or completion and restores Play focus', () => {
+  it('continues with no extra draws writes season or completion and restores Play focus', async () => {
     for (const slug of slugs) {
-      const mounted = mountEvent(slug); fireEvent.click(option(1));
+      const mounted = await mountEvent(slug); fireEvent.click(option(1));
       const bytes = localStorage.getItem(mounted.sport.saveKey), seasons = read(slug).c.seasons.length;
       const writes = vi.spyOn(Storage.prototype, 'setItem'), removes = vi.spyOn(Storage.prototype, 'removeItem');
       vi.mocked(Math.random).mockClear(); vi.mocked(recordActivity).mockClear();
@@ -230,9 +233,9 @@ describe('ordinary career decision outcomes', () => {
       mounted.unmount(); writes.mockRestore(); removes.mockRestore();
     }
   });
-  it('reloads the applied career without replaying its transient receipt or choice', () => {
+  it('reloads the applied career without replaying its transient receipt or choice', async () => {
     for (const slug of slugs) {
-      const mounted = mountEvent(slug), expected = mounted.expected(2); fireEvent.click(option(2));
+      const mounted = await mountEvent(slug), expected = mounted.expected(2); fireEvent.click(option(2));
       expect(read(slug)).toEqual(expected.save);
       const bytes = localStorage.getItem(mounted.sport.saveKey); mounted.unmount();
       const writes = vi.spyOn(Storage.prototype, 'setItem');
@@ -278,8 +281,8 @@ describe('ordinary career decision outcomes', () => {
     expect(rows()).toEqual(outcome.changes); expect(JSON.stringify({ before, after })).toBe(bytes);
     expect(document.querySelector('[data-career-decision-outcome]')?.textContent).not.toMatch(/NaN|Infinity|undefined/);
   });
-  it('shows an honest unchanged outcome when a real capped option changes nothing', () => {
-    const mounted = mountEvent('nhl', 'training', c => { c.health = 100; });
+  it('shows an honest unchanged outcome when a real capped option changes nothing', async () => {
+    const mounted = await mountEvent('nhl', 'training', c => { c.health = 100; });
     expect(mounted.before.c.health).toBe(100); fireEvent.click(option(1));
     expect(rows()).toEqual([]);
     expect(document.querySelector('[data-decision-unchanged]')?.textContent).toBe('No rating, money, team or status changes to show.');
@@ -318,9 +321,21 @@ describe('ordinary career decision outcomes', () => {
       const button = document.querySelector(`[data-rivalry-option="${calm}"]`); expect(button).not.toBeNull(); fireEvent.click(button!);
       expect(read(slug).c.fanbase).toBe(50 + (promise.fanbase ?? 0)); expect(read(slug).c.karma).toBe(50 + (promise.karma ?? 0));
       expect(document.querySelector('[data-rivalry-outcome]')).not.toBeNull(); expect(document.querySelector('[data-career-decision-outcome]')).toBeNull();
-      const applied = localStorage.getItem(sport.saveKey); click('Continue');
+      const applied = localStorage.getItem(sport.saveKey)!;
+      expect(read(slug).c.pendingRivalryOutcome).toMatchObject({ choiceIdx: calm });
+      view.unmount();
+      const restored = render(<MemoryRouter><UsCareerBoard sport={sport} /></MemoryRouter>);
+      expect(document.querySelector('[data-rivalry-outcome]')).not.toBeNull();
+      expect(document.querySelector('[data-rivalry-option]')).toBeNull();
+      expect(localStorage.getItem(sport.saveKey)).toBe(applied);
+
+      const dismissed = JSON.parse(applied);
+      delete dismissed.c.pendingRivalryOutcome;
+      click('Continue');
       expect(screen.queryByRole('button', { name: /^Play the \d+ season$/ })).not.toBeNull();
-      expect(localStorage.getItem(sport.saveKey)).toBe(applied); expect(recordCompletion).not.toHaveBeenCalled(); view.unmount();
+      expect(document.querySelector('[data-rivalry-outcome]')).toBeNull();
+      expect(localStorage.getItem(sport.saveKey)).toBe(JSON.stringify(dismissed));
+      expect(recordCompletion).not.toHaveBeenCalled(); restored.unmount();
     }
   });
 });

@@ -80,6 +80,13 @@ jobs:
           export NODE_OPTIONS="--require=$PWD/scripts/lib/offlineTransport.cjs"
           node_modules/.bin/vitest run src/test/nbaCourtRecap1517.test.tsx src/test/fightCareerRingPlayback.test.tsx src/test/usSeasonCentreEntry.test.tsx src/test/usBoardFixture.test.tsx src/test/usSeasonCentreScreens.test.tsx src/lib/accountPrivacy.test.ts src/lib/cmMatchDisplay.test.ts --maxWorkers=1 --reporter=verbose --reporter=json --outputFile.json=career-visuals-artifacts/focused.json > career-visuals-artifacts/focused.log 2>&1
           cat career-visuals-artifacts/focused.log
+      - name: Replay the certified Round 1212 screens
+        if: github.ref == 'refs/heads/codex/career-match-visuals'
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 60188732845f1ba27a9a2801d9b8c05133eaad22 e554b36a8db5f4d784c13fc90e08762d43c2167d b4307720f73acbc484c7b88ec9ecdf9dce8fa808 > career-visuals-artifacts/round-1212-fetch.log 2>&1
+          node scripts/simUsSeasonCentreHistoricalScreens.mjs > career-visuals-artifacts/round-1212-screens.log 2>&1
+          cat career-visuals-artifacts/round-1212-screens.log
       - name: Actual presentation guards and effective copied faults
         if: ${{ !cancelled() && github.ref == 'refs/heads/codex/career-match-visuals' }}
         run: |

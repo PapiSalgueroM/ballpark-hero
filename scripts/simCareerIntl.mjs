@@ -887,14 +887,11 @@ if (SECTIONS.has('8')) {
 }
 
 /* ─── 12. the weight: the page's static graph holds no ledger ───────────── */
-/* Round 1544 (the lead's ruling L5). src/pages/NbaMyCareer.tsx is bundled the
-   way the site splits it (esbuild, splitting on, every dynamic import its own
-   chunk), and the page's entry output is walked through its STATIC imports
-   only. Every source module in that closure is read off the bundler's
-   metafile, its graph, not source text. The ledger, the bracket runner and
-   the NBA bind must be outside it and inside some lazy chunk; the gate must
-   be inside it. Control staticledger (the binding imports the ledger): red.
-   The weight in bytes is measured on a served build by sweepWeight. */
+/* Round 1544 (the lead's ruling L5). Read the bundler's metafile to check
+   the setup page and the classic board it loads on demand. The gate belongs
+   in the board's static graph; the ledger, bracket runner and NBA bind stay
+   lazy even after the board has loaded. Control staticledger moves the
+   ledger into the board. sweepWeight measures the served bundle in bytes. */
 if (SECTIONS.has('12')) {
   console.log('section 12: the static graph of /nba-my-career');
   const empty = ['.css', '.png', '.jpg', '.jpeg', '.svg', '.webp', '.gif', '.woff', '.woff2', '.mp3', '.ttf'];
@@ -909,28 +906,39 @@ if (SECTIONS.has('12')) {
     define: { 'process.env.NODE_ENV': '"production"' }, plugins: [controlPlugin, viteOnly],
   });
   const outs = res.metafile.outputs;
-  /* With splitting every dynamically imported module is an entry point too, so the page's own is found by name. */
-  const entry = Object.keys(outs).find(k => (outs[k].entryPoint ?? '').replaceAll('\\', '/').endsWith('src/pages/NbaMyCareer.tsx'));
-  check('12', !!entry, 'the page has no entry output');
-  const seen = new Set();
-  const stack = [entry];
-  while (stack.length) {
-    const k = stack.pop();
-    if (!k || seen.has(k)) continue;
-    seen.add(k);
-    for (const im of outs[k]?.imports ?? []) if (im.kind === 'import-statement' && !im.external) stack.push(im.path);
-  }
+  const entryFor = file => Object.keys(outs).find(k => (outs[k].entryPoint ?? '').replaceAll('\\', '/').endsWith(file));
+  const page = entryFor('src/pages/NbaMyCareer.tsx');
+  const board = entryFor('src/components/nba-my-career/NbaMyCareerBoard.tsx');
+  const staticClosure = entry => {
+    const seen = new Set(), stack = [entry];
+    while (stack.length) {
+      const k = stack.pop();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      for (const im of outs[k].imports) if (im.kind === 'import-statement' && !im.external) stack.push(im.path);
+    }
+    return seen;
+  };
+  const pageOutputs = staticClosure(page);
+  const boardOutputs = staticClosure(board);
+  const loadedOutputs = new Set([...pageOutputs, ...boardOutputs]);
   const inputsOf = keys => new Set(keys.flatMap(k => Object.keys(outs[k].inputs).map(f => f.replaceAll('\\', '/'))));
-  const statics = inputsOf([...seen]);
-  const lazies = inputsOf(Object.keys(outs).filter(k => !seen.has(k)));
+  const pageInputs = inputsOf([...pageOutputs]);
+  const boardInputs = inputsOf([...boardOutputs]);
+  const statics = new Set([...pageInputs, ...boardInputs]);
+  const lazies = inputsOf(Object.keys(outs).filter(k => !loadedOutputs.has(k)));
   const has = (set, f) => [...set].some(x => x.endsWith(f));
+  check('12', !!page, 'the setup page has no entry output');
+  const opensBoard = [...pageOutputs].some(k => outs[k].imports.some(im => im.kind === 'dynamic-import' && im.path === board));
+  check('12', !!board && opensBoard && !pageOutputs.has(board), 'the setup page does not load the classic board as a separate lazy entry');
   for (const f of ['src/data/basketballIntl.ts', 'src/lib/careerIntl.ts', 'src/lib/nbaCareerIntl.ts', 'src/components/us-career/IntlCallUpCard.tsx', 'src/components/us-career/IntlSummerResult.tsx']) {
-    check('12', !has(statics, f), `${f} is in the static graph of /nba-my-career`);
-    check('12', has(lazies, f), `${f} is in no lazy chunk, so the page cannot load it`);
+    check('12', !has(statics, f), `${f} is loaded with the setup page or classic board`);
+    check('12', has(lazies, f), `${f} is in no lazy chunk, so the board cannot load it`);
   }
-  check('12', has(statics, 'src/lib/nbaCareerIntlGate.ts'), 'the static gate is not in the static graph, so the board cannot read it');
-  check('12', statics.size > 200, `the static graph holds ${statics.size} modules, too few to be the page`);
-  console.log(`  ${seen.size} static outputs (${statics.size} modules) of ${Object.keys(outs).length}; ledger static: ${has(statics, 'src/data/basketballIntl.ts')}, bracket runner static: ${has(statics, 'src/lib/careerIntl.ts')}, gate static: ${has(statics, 'src/lib/nbaCareerIntlGate.ts')}`);
+  check('12', has(boardInputs, GATE), 'the classic board has no static international gate');
+  check('12', !has(pageInputs, GATE), 'the setup page eagerly loads the classic board international gate');
+  check('12', has(boardInputs, SPORT) && has(boardInputs, 'src/components/us-career/UsCareerBoard.tsx') && boardInputs.size > 200, 'the classic static graph does not hold the real career board and binding');
+  console.log(`  ${pageOutputs.size} setup static outputs (${pageInputs.size} modules), ${boardOutputs.size} classic static outputs (${boardInputs.size} modules); ledger static: ${has(statics, 'src/data/basketballIntl.ts')}, bracket runner static: ${has(statics, 'src/lib/careerIntl.ts')}, gate static in classic: ${has(boardInputs, GATE)}`);
 }
 
 /* ─── 9 and 10. the case and the badges (Round 1557) ─────────────────────── */

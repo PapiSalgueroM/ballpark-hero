@@ -37,3 +37,20 @@ Admin Access passed all four sections on the deployed database. One admin accoun
 Auth Save passed its three source and migration checks. The existing deployed function returned HTTP 401 with Postgres code `42501` to an anonymous caller. A read-only catalog query confirmed authenticated execution, revoked anonymous execution, invoker authority and a signed-in UID check. No completion writes were recorded.
 
 The first 70 now have passing evidence for 69 items. Answer From Records remains open for deployment-level verification because its validator calls can update shared caches and consume live quota. [Admin Access harness](../../scripts/simAdminAccess.mjs) · [Auth Save harness](../../scripts/simAuthSave.mjs)
+
+## Sixth offline batch
+
+The next 24 checks used an immutable copy of `43857d1aa`. Twelve passed directly. They covered Career Clean Sheets, Club Pool, Continental, Dilemma Truth, Domestic Cup, Drills, Engaged, Entry Guide, Eras, Hub, Inbox and Inbox Beats.
+
+| Check | Follow-up evidence |
+| --- | --- |
+| Decision Outcome | All 12 mounted cases and 26 existing controls passed with the asynchronous reveal and copied controls wired correctly. Three additional copied faults separately found a missing reveal, lost restored receipt and changed saved field during dismissal. [Harness](../../scripts/simCareerDecisionOutcome.mjs) |
+| Dilemma Reach | The seed fleet passed 160 careers and 865 choices. A repaired test waits for the actual ban outcome, checks the paused season and next playable year, and passed all nine mounted cases, including the 30-dilemma sample. [Save checks](../../src/test/careerDilemmaSaves.test.tsx) |
+| Career Facts | The current call and all 48 careers, 1,111 seasons and 28 awards passed. Four controls hit their intended sections, including the early and missing summer action. [Harness](../../scripts/simCareerFacts.mjs) |
+| Career Derbies | Replayed all 4,415 seasons and kept all 16 draw digests. The original 454 boards match `183690a7`; the 12 sourced Korean additions have a separate digest. The same check resolved 37 supplemental receipts and found all 37 mismatches when those inputs were withheld. The Korean source control isolated the board check. [Harness](../../scripts/simCareerDerbies.mjs) |
+| Career Intl | The original 58,070-check run isolated two outdated static-boundary assertions. The revised focused graph passed all 15. The gate stays inside the classic NBA lazy board, and both data and bracket remain outside its eager imports. The original ledger-import control became eager and hit both assigned assertions. [Harness](../../scripts/simCareerIntl.mjs) |
+| Fallback and Ladder Rotation | Partial. Local Fallback data checks passed, while the live bake and sample were unavailable. Ladder Rotation passed its original and local tests, and its live data section hit the offline transport fence. |
+| Form, Keep Playing, League Finish and League Seasons | Open. The four classic US Form fleets passed and the Soccer comparison stopped at its old source anchor. The Keep Playing modern comparison and the two league historical comparisons still require their original replay anchors. The independently recovered older Keep Playing example and the Cremonese data mismatch have separate evidence. |
+| Career Hall | The untouched full run is in progress. |
+
+Passing evidence now covers 86 of the first 94 discovered checks. Seven are open and Career Hall is still running. The separately discovered historic NBA and NFL Season Center markup harness is outside these numbered batches. Its original 22 recordings and all five original controls passed on the certified source. The current suite checks an independently held set of 22 values. [Historical markup proof](US-CAREER-CHAMPION-INTEGRITY-2026-12-12.md)
