@@ -795,7 +795,10 @@ export function nhlOffseason(league: NhlLeague, rng: () => number, userTeam?: st
   }
   league.freeAgents = league.freeAgents.sort((a, b) => b.ovr - a.ovr).slice(0, 30);
   for (const fa of league.freeAgents) {
-    if (!openingMarket || openingMarket.has(fa)) fa.age += 1;
+    if (!openingMarket || openingMarket.has(fa)) {
+      fa.age += 1;
+      if (openingMarket) fa.out = 0;
+    }
     if (!league.inSeasonRatings && fa.age >= 32) fa.ovr = Math.max(63, fa.ovr - 1);
     if (league.ratingModelVersion === NHL_RATING_MODEL_VERSION) fa.salary = nhlSalaryFor(fa.ovr, league.ratingModelVersion);
   }

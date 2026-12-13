@@ -8,6 +8,7 @@ import {
   type NbaGmPlayer, type NbaGmTeam, type NbaLeague, type NbaPos, type SeriesResult,
 } from './nbaFrontOffice';
 import { nbaSetRotationSlot } from './nbaRotation';
+import { nbaSharedMissingStarters, nbaSharedSettledStarterCover, type NbaSharedStarterCover } from './nbaSharedStarterCover';
 import { nbaBoxScore, nbaCloseSeasonStats, type NbaBox } from './nbaSeasonStats';
 import { chooseNbaSharedDraftProspect, delegateNbaSharedDraft, type NbaSharedDraftReceipt } from './nbaSharedDraft';
 import type { NbaSharedSigningReceipt } from './nbaSharedSigning';
@@ -41,6 +42,8 @@ export interface NbaSharedGame {
   round: number;
   box: NbaBox;
   minutes: Record<string, number>;
+  /** Optional settled cover for an injured preferred starter at tipoff. */
+  starterCover?: NbaSharedStarterCover[];
   label?: string;
   availabilityDelay?: NbaSharedAvailabilityDelay;
 }
@@ -201,14 +204,17 @@ function waitForEligiblePlayers(home: NbaGmTeam, away: NbaGmTeam, required: 8 | 
 }
 
 /** Keep every score and the featured club's detailed boxes from the same game generation. */
-function recordGame(world: NbaSharedSeason, game: NbaSharedGame): void {
+function recordGame(world: NbaSharedSeason, game: NbaSharedGame, missing: ReturnType<typeof nbaSharedMissingStarters>): void {
   const { id, stage, round, label, box, availabilityDelay } = game;
   world.results.push({
     id, stage, round, ...(label ? { label } : {}),
     home: box.home.team, away: box.away.team, homePoints: box.home.pts, awayPoints: box.away.pts,
     ...(availabilityDelay ? { availabilityDelay } : {}),
   });
-  if (box.home.team === world.team || box.away.team === world.team) world.games.push(game);
+  const side = [box.home, box.away].find(club => club.team === world.team);
+  if (!side) return;
+  const starterCover = nbaSharedSettledStarterCover(missing, side);
+  world.games.push(starterCover.length ? { ...game, starterCover } : game);
 }
 
 export function nbaSharedCompletedMatches(world: Pick<NbaSharedSeason, 'id' | 'league' | 'results'>) {
@@ -262,13 +268,14 @@ export function advanceNbaSharedSeason(
     const seedOrder = nbaSharedStandings(next).map(team => team.abbr);
     const final = runNbaPlayoffs(next.league, rng, undefined, game => {
       gameNumber += 1;
+      const missing = nbaSharedMissingStarters(game.home, game.away, next.team);
       const minutes: Record<string, number> = {};
       const box = nbaBoxScore(game.home, game.away, game.homeWon, game.draw, game.probability,
         (NBA_SHARED_ROUNDS + 1) * 1000 + gameNumber, next.league.season, minutes);
       recordGame(next, {
         id: `p${gameNumber}`, stage: 'postseason', round: next.league.round, label: game.label, box, minutes,
         ...(availabilityDelay ? { availabilityDelay } : {}),
-      });
+      }, missing);
       availabilityDelay = undefined;
     }, seedOrder, (home, away) => {
       // No new playoff injuries occur after the series starts.
@@ -288,16 +295,20 @@ export function advanceNbaSharedSeason(
     if (!isNbaSharedSlate(next.league.schedule?.[round - 1])) throw new Error('Shared season schedule has an invalid slate for round ' + round + '.');
     const rng = mulberry32(hash32(next.seed, 1, round));
     let availabilityDelay: NbaSharedAvailabilityDelay | undefined;
+    let missing: ReturnType<typeof nbaSharedMissingStarters> = [];
     simRound(next.league, next.team, rng, {
       injuryRounds: onAthleteInjury && ((club, player, recoveryRounds) => {
         if (club === next.team && player.id === next.athleteId) onAthleteInjury(round, recoveryRounds);
         return recoveryRounds;
       }),
-      beforeGame: (home, away) => { availabilityDelay = waitForEligiblePlayers(home, away, NBA_SHARED_GAME_MINIMUM.regular); },
+      beforeGame: (home, away) => {
+        availabilityDelay = waitForEligiblePlayers(home, away, NBA_SHARED_GAME_MINIMUM.regular);
+        missing = nbaSharedMissingStarters(home, away, next.team);
+      },
       onGame: (box, minutes, index) => recordGame(next, {
         id: `r${round}-${index + 1}`, stage: 'regular', round, box, minutes,
         ...(availabilityDelay ? { availabilityDelay } : {}),
-      }),
+      }, missing),
     });
     next.league.round += 1;
   }

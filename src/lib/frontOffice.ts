@@ -1741,6 +1741,7 @@ export function runOffseason(league: LeagueState, rng: () => number, userTeam?: 
     // Expiring players already aged on their team's roster.
     if (!openingMarket.has(fa)) continue;
     fa.age += 1;
+    fa.out = 0;
   }
   /* Round 828: a full club refills from its own practice squad first and cuts
      down to 53 last. A fifteen man club goes through the old pass untouched.

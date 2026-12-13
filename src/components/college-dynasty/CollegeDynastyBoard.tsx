@@ -30,6 +30,7 @@ import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecover
 import { holdPendingSave } from '@/lib/safeStorage';
 import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
 import { isSimulationWorldId, newSimulationWorldId } from '@/lib/simulationWorldId';
+import { parseIsoDate, shortDate } from '@/lib/calDate';
 import type { CollegeRatingReview, CollegeRoundRating } from '@/lib/collegeSeasonRating';
 import type { ProgramPitchContext, RecruitingSport, RosterMan, TrailAction, TrailRecruit } from '@/lib/collegeRecruiting';
 import { advanceCollegeRecruiting, beginCollegePortal, createCollegeRecruiting, finishCollegeRecruiting, readCollegeRecruiting, type CollegeRecruitingCycle } from '@/lib/collegeRecruitingCycle';
@@ -126,6 +127,7 @@ export interface CollegeSport<T extends CollegeTeam, S extends CollegeState<T>, 
   positions: readonly string[];
   /** Round 1554: the weeks of my schedule still to play, when the sport fixes its slate at kickoff. */
   fixtures?: (st: S) => CollegeFixture[];
+  calendarDate?: (st: S, round: number) => string | undefined;
 
   init: (id: string, rng: () => number, opts: { depth: boolean }) => S;
   ensureIds: (st: S, recruits: Rc[] | null | undefined, portal: Rc[] | null | undefined) => void;
@@ -1227,18 +1229,23 @@ export default function CollegeDynastyBoard<
             const slate = st.mySlate ?? [];
             const next = w.upNext(st, rivalry(st.myTeam));
             const fixtures = sport.fixtures?.(st) ?? [];
+            const weekDate = (round: number) => {
+              const date = sport.calendarDate?.(st, round);
+              return date ? <span data-college-schedule-date className="mr-1 whitespace-nowrap font-normal text-muted-foreground"><time dateTime={date}>{shortDate(parseIsoDate(date))}</time></span> : null;
+            };
             return (
               <>
                 <p className="mb-2 text-center text-xs text-muted-foreground">
                   Strength of schedule {sos ? <><b className="text-primary">{sos.sos.toFixed(1)}</b>, #{sos.rank} of {sport.schools.length}</> : w.sosPending}
                 </p>
+                {sport.calendarDate?.(st, 1) && <p data-college-schedule-date className="mb-1 text-center text-[10px] text-muted-foreground">Simulated dates</p>}
                 <div className={sport.skin.slateList}>
                   {slate.map((g, i) => (
                     <div key={`${g.round}:${i}`} className={cn('flex items-center justify-between rounded px-2 py-0.5 text-[11px]', g.rivalry ? 'bg-amber-300/10' : '')}>
                       <span className="min-w-0 truncate text-foreground">
                         {w.slateTag}{g.round} {g.home ? 'vs' : 'at'} {label(g.opp)}{g.rivalry ? ' 🔥' : g.conference ? '' : w.nonConf}
                       </span>
-                      <span className={cn('ml-2 shrink-0 font-semibold', g.won ? 'text-primary' : 'text-destructive')}>{g.won ? 'W' : 'L'} {g.us}-{g.them}</span>
+                      <span className={cn('ml-2 shrink-0 font-semibold', g.won ? 'text-primary' : 'text-destructive')}>{weekDate(g.round)}{g.won ? 'W' : 'L'} {g.us}-{g.them}</span>
                     </div>
                   ))}
                   {/* Round 1554: the rest of a slate set at kickoff, in order; the
@@ -1248,7 +1255,7 @@ export default function CollegeDynastyBoard<
                       <span className="min-w-0 truncate">
                         {w.slateTag}{f.round} {f.home ? 'vs' : 'at'} {label(f.opp)}{f.rivalry ? ' 🔥' : f.conference ? '' : w.nonConf}
                       </span>
-                      <span className="ml-2 shrink-0">{f.round === st.round ? 'next' : ''}</span>
+                      <span className="ml-2 shrink-0">{weekDate(f.round)}{f.round === st.round ? 'next' : ''}</span>
                     </div>
                   ))}
                   {fixtures.length === 0 && next !== null && <p className="rounded px-2 py-0.5 text-[11px] text-muted-foreground">{next}</p>}

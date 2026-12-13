@@ -1011,7 +1011,10 @@ export function mlbOffseason(league: MlbLeague, rng: () => number, userTeam?: st
   for (const t of Object.values(league.teams)) if (t.abbr !== userTeam) mlbCutDownToMax(t, league.freeAgents);
   league.freeAgents = league.freeAgents.sort((a, b) => b.ovr - a.ovr).slice(0, 30);
   for (const fa of league.freeAgents) {
-    if (!openingMarket || openingMarket.has(fa)) fa.age += 1;
+    if (!openingMarket || openingMarket.has(fa)) {
+      fa.age += 1;
+      if (openingMarket) fa.out = 0;
+    }
     if (!league.inSeasonRatings && fa.age >= 33) fa.ovr = Math.max(63, fa.ovr - 1);
   }
   league.cap = Math.round(league.cap * 1.03);

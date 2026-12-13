@@ -20,6 +20,8 @@ import {
 } from '@/lib/cfbDynasty';
 import type { StaffRole } from '@/lib/collegeProgram';
 import { readCfbSeasonArchive, retainCfbSeason } from '@/lib/cfbSeasonArchive';
+import { cfbCalendarWeekDate, createCfbSeasonCalendar, isCfbSeasonCalendar } from '@/lib/cfbSeasonCalendar';
+import { parseIsoDate, shortDate } from '@/lib/calDate';
 import { CFB_RECRUITING } from '@/lib/collegeRecruiting';
 /* Round 1320: the athletic director, bound once in its own file. */
 import { cfbSeatBinding } from '@/lib/cfbSeatBind';
@@ -48,9 +50,12 @@ function SeasonArchive({ st, label }: Pick<CollegeRecapView<CfbTeam, CfbState, P
           <summary className="cursor-pointer font-semibold">{label(season.school)} · {season.season}</summary>
           {season.regular.length > 0 && (
             <ul aria-label={label(season.school) + ' ' + season.season + ' schedule results'} className="mt-2 space-y-1">
-              {season.regular.map(game => (
-                <li key={game.round}>Week {game.round} · {game.home ? 'vs' : 'at'} {label(game.opp)} · {game.won ? 'W' : 'L'} {game.us}-{game.them}</li>
-              ))}
+              {season.regular.map(game => {
+                const date = cfbCalendarWeekDate(season.calendar, season.season, game.round);
+                return <li key={game.round}>Week {game.round} · {game.home ? 'vs' : 'at'} {label(game.opp)} · {game.won ? 'W' : 'L'} {game.us}-{game.them}
+                  {date && <> · <time dateTime={date}>{shortDate(parseIsoDate(date))}</time></>}
+                </li>;
+              })}
             </ul>
           )}
           <ul aria-label={season.season + ' postseason results'} className="mt-2 space-y-1 text-muted-foreground">
@@ -232,10 +237,15 @@ function cfbSport(): CollegeSport<CfbTeam, CfbState, CfbGame, CfbRecruit, Postse
       recruit: (player, cost) => ({ ...player, pos: player.pos as CfbRecruit['pos'], grade: player.trueOvr, nilAsk: cost }),
     },
 
-    init: (id, rng, opts) => initCfb(id, rng, opts),
+    init: (id, rng, opts) => {
+      const state = initCfb(id, rng, opts);
+      state.calendar = createCfbSeasonCalendar(state.season);
+      return state;
+    },
     /* Round 1554: a save loaded before its season's first kickoff gets its slate here, so the Schedule tab shows it. */
     ensureIds: (st, recruits, portal) => { ensureCfbIds(st, recruits, portal); ensureCfbSlate(st); },
     fixtures: st => cfbFixtures(st),
+    calendarDate: (st, round) => cfbCalendarWeekDate(st.calendar, st.season, round),
     playRound: (state, rng, { label }) => {
       const { games, myGame } = simCfbRound(state, rng, true);
       const lines: string[] = [];
@@ -284,7 +294,12 @@ function cfbSport(): CollegeSport<CfbTeam, CfbState, CfbGame, CfbRecruit, Postse
     signRecruit: (st, r, cls, rng) => signRecruit(st, r, cls, rng),
     hireCoordinator: (st, id) => cfbHireCoordinator(st, id),
     fireCoordinator: (st, role) => cfbFireCoordinator(st, role),
-    offseason: (st, rng) => cfbOffseason(st, rng, true),
+    offseason: (st, rng) => {
+      const hasCalendar = isCfbSeasonCalendar(st.calendar, st.season);
+      const news = cfbOffseason(st, rng, true);
+      if (hasCalendar) st.calendar = createCfbSeasonCalendar(st.season);
+      return news;
+    },
     enableDepth: (st, rng) => cfbEnableDepth(st, rng),
     strength: t => cfbStrength(t),
     units: t => cfbUnits(t),

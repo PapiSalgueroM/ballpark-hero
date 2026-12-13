@@ -1,6 +1,7 @@
 import { NBA_ROSTER_MAX, NBA_TIPOFF_MIN, nbaMinContract, type NbaLeague } from './nbaFrontOffice';
 import { signNbaSharedMinimum } from './nbaSharedSigning';
 import type { NbaSharedDraftReceipt } from './nbaSharedDraft';
+import { readNbaSharedStarterCover } from './nbaSharedStarterCover';
 import { hasNbaSharedClubs, isNbaSharedSlate, startNextNbaSharedSeasonWithStaffDraft, tradeNbaSharedPlayers, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, trainNbaSharedAthlete, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive, type NbaSharedSeasonRecord } from './nbaSharedSeason';
 import { advanceNbaSharedDateBatch, advanceNbaSharedSeasonWithEvents, validNbaSharedMatchEvents } from './nbaSharedSeasonEvents';
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
@@ -360,20 +361,42 @@ function keepsMatchEvents(current: NbaSharedSeason, next: NbaSharedSeason): bool
     && event.source.rulesetVersion === NBA_SHARED_COMPETITION_RULES.version);
 }
 
-function keepsInjuryEvents(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
-  if (current.league.season !== next.league.season) return next.injuryEvents === undefined;
+function validateAvailabilityHistory(current: NbaSharedSeason | null, next: NbaSharedSeason): void {
+  const injuryError = 'Injury history must match the accepted rounds.';
+  const coverError = 'Starter cover must match the settled games.';
+  if (!current || current.league.season !== next.league.season) {
+    if (next.injuryEvents !== undefined) throw new Error(injuryError);
+    if (next.games.some(game => game.starterCover !== undefined)) throw new Error(coverError);
+    return;
+  }
+  const incoming = new Map(next.games.map(game => [game.id, game]));
+  for (const game of current.games) {
+    if (JSON.stringify(game.starterCover) !== JSON.stringify(incoming.get(game.id)?.starterCover)) throw new Error(coverError);
+    incoming.delete(game.id);
+  }
+  for (const game of incoming.values()) {
+    if (game.starterCover !== undefined && !readNbaSharedStarterCover(game, next)) throw new Error(coverError);
+  }
   const first = next.matchEvents?.[current.matchEvents?.length ?? 0];
   const rounds = next.league.round - current.league.round;
-  if (!first || current.phase !== 'regular' || rounds <= 0) {
-    return JSON.stringify(current.injuryEvents) === JSON.stringify(next.injuryEvents);
+  const regular = current.phase === 'regular' && rounds > 0;
+  const playoffs = current.phase === 'postseason' && next.phase === 'complete';
+  if (!first || (!regular && !playoffs)) {
+    if (JSON.stringify(current.injuryEvents) !== JSON.stringify(next.injuryEvents)) throw new Error(injuryError);
+    return;
   }
   const action = first.source.action;
-  if (action !== 'play-round' && action !== 'sim-regular-season') return false;
+  if (action !== 'play-round' && action !== 'sim-regular-season' && action !== 'play-postseason') throw new Error(injuryError);
+  if (action === 'play-postseason' ? !playoffs : !regular) throw new Error(injuryError);
+  // Use the existing deterministic injury check for the actual kickoff inputs too.
   const expected = advanceNbaSharedSeasonWithEvents(current, {
     worldId: current.id, season: current.league.season, round: current.league.round,
     role: first.actor.kind === 'athlete' ? 'career' : 'front-office', action,
-  }, rounds);
-  return expected.league.round === next.league.round && JSON.stringify(expected.injuryEvents) === JSON.stringify(next.injuryEvents);
+  }, regular ? rounds : 1);
+  if (expected.league.round !== next.league.round || JSON.stringify(expected.injuryEvents) !== JSON.stringify(next.injuryEvents)) throw new Error(injuryError);
+  const settled = expected.games.slice(current.games.length);
+  if (settled.length !== incoming.size || settled.some(game => !incoming.has(game.id)
+    || JSON.stringify(game.starterCover) !== JSON.stringify(incoming.get(game.id)?.starterCover))) throw new Error(coverError);
 }
 
 function keepsDateAdvance(current: NbaSharedSeason, next: NbaSharedSeason): boolean {
@@ -523,9 +546,7 @@ export function commitNbaSharedSeason(
     if (current ? !keepsMatchEvents(current, next) : next.matchEvents !== undefined) {
       throw new Error('Match events must keep the saved history and match the newly settled fixtures.');
     }
-    if (current ? !keepsInjuryEvents(current, next) : next.injuryEvents !== undefined) {
-      throw new Error('Injury history must match the accepted rounds.');
-    }
+    validateAvailabilityHistory(current, next);
     if (current ? !keepsDateAdvance(current, next) : next.dateAdvance !== undefined) {
       throw new Error('The paused date advance must match the saved checkpoint.');
     }

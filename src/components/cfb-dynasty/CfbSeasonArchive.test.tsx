@@ -40,7 +40,9 @@ function expect2026Archive() {
   const schedule = within(screen.getByRole('list', { name: 'Alabama 2026 schedule results' }));
   const postseason = within(screen.getByRole('list', { name: '2026 postseason results' }));
   expect(schedule.getAllByRole('listitem')).toHaveLength(12);
-  expect(schedule.getByText('Week 1 · vs USC · W 24-21')).toBeVisible();
+  const first = schedule.getAllByRole('listitem')[0];
+  expect(first).toHaveTextContent('Week 1 · vs USC · W 24-21');
+  expect(first.querySelector('time')).toHaveAttribute('datetime', '2026-08-29');
   expect(postseason.getAllByRole('listitem')).toHaveLength(15);
   expect(postseason.getByText('National Championship · Texas 6, Ohio State 44 · Ohio State won')).toBeVisible();
 }
@@ -74,6 +76,7 @@ it('writes one exact accepted archive, retains it through recruiting and season 
   expect(archive).toEqual({
     version: 1, season: 2026, school: 'ALA', regular: accepted.st.mySlate,
     ccgs: accepted.postseason!.ccgs, bracket: accepted.postseason!.bracket, champion: 'OSU',
+    calendar: { version: 1, opening: '2026-08-29' },
   });
 
   click('Hit the recruiting trail');
@@ -83,7 +86,8 @@ it('writes one exact accepted archive, retains it through recruiting and season 
   expect2026Archive();
   expect(raw()).toBe(recruiting);
   click('Close the class, run it back');
-  expect(save().st).toMatchObject({ season: 2027, round: 1, mySlate: [], completedSeasons: [archive] });
+  expect(save().st).toMatchObject({ season: 2027, round: 1, mySlate: [], completedSeasons: [archive],
+    calendar: { version: 1, opening: '2027-08-28' } });
   const nextSeason = raw();
   view.unmount();
   render(<CfbDynastyBoard />);
@@ -102,6 +106,38 @@ it('writes one exact accepted archive, retains it through recruiting and season 
   });
   expect(history[1].ccgs).toHaveLength(4);
   expect(history[1].bracket).toHaveLength(23);
+}, 20_000);
+
+it('books twelve simulated dates, holds them through Week 1 and keeps an earlier undated save exact', () => {
+  vi.spyOn(Math, 'random').mockImplementation(keyedRng('cfb-season-receipt-real-board'));
+  const view = render(<CfbDynastyBoard />);
+  click(/^Alabama Prestige/);
+  click('Schedule');
+  expect(screen.getByText('Simulated dates')).toBeVisible();
+  const dates = () => Array.from(view.container.querySelectorAll('time'), node => node.getAttribute('datetime'));
+  const expected = [
+    '2026-08-29', '2026-09-05', '2026-09-12', '2026-09-19', '2026-10-03', '2026-10-10',
+    '2026-10-17', '2026-10-24', '2026-10-31', '2026-11-14', '2026-11-21', '2026-11-28',
+  ];
+  expect(dates()).toEqual(expected);
+  const opening = raw();
+  click('Play');
+  click('Play Week 1');
+  expect(save().st.mySlate?.[0]).toMatchObject({ round: 1, opp: 'USC', us: 24, them: 21 });
+  expect(save().st.calendar).toEqual(JSON.parse(opening).st.calendar);
+  click('Schedule');
+  expect(dates()).toEqual(expected);
+
+  const held = save();
+  delete held.st.calendar;
+  const earlier = JSON.stringify(held);
+  view.unmount();
+  localStorage.setItem(key, earlier);
+  const reopened = render(<CfbDynastyBoard />);
+  click('Schedule');
+  expect(reopened.container.querySelector('time')).toBeNull();
+  expect(screen.queryByText('Simulated dates')).toBeNull();
+  expect(raw()).toBe(earlier);
 });
 
 it('keeps an older held recap exact on opening and carries its recorded scores to full recruiting', () => {

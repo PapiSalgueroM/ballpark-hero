@@ -1,4 +1,5 @@
 import { CFB_ROUNDS, CFB_SCHOOL_MAP, type CfbPlayoffGame, type CfbSlateGame, type CfbState } from './cfbDynasty';
+import { isCfbSeasonCalendar, type CfbSeasonCalendar } from './cfbSeasonCalendar';
 import type { CollegeSeatState } from './collegeSeatBind';
 
 export interface CfbSeasonReceipt {
@@ -10,6 +11,7 @@ export interface CfbSeasonReceipt {
   bracket: CfbPlayoffGame[];
   champion: string;
   legacyScores?: true;
+  calendar?: CfbSeasonCalendar;
 }
 
 type ArchiveState = Pick<CfbState, 'season' | 'natties' | 'completedSeasons'>;
@@ -62,6 +64,7 @@ export function retainCfbSeason(st: CfbState & CollegeSeatState, post: Postseaso
     version: 1, season: st.season, school: st.myTeam, regular: regular.map(game => ({ ...game })),
     ccgs: post.ccgs.map(game => ({ ...game })), bracket: post.bracket.map(game => ({ ...game })),
     champion: post.champion, ...(!st.depth ? { legacyScores: true } as const : {}),
+    ...(isCfbSeasonCalendar(st.calendar, st.season) ? { calendar: { ...st.calendar } } : {}),
   }];
 }
 

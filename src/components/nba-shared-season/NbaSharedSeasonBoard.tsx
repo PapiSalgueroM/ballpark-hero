@@ -25,6 +25,7 @@ import { NbaSharedWorldPicker } from './NbaSharedWorldPicker';
 import { NbaSharedInjuryHistory } from './NbaSharedInjuryHistory';
 import { NbaSharedRotationHistory, nbaSharedRotationSlotName } from './NbaSharedRotationHistory';
 import { setNbaSharedRotationWithReceipt } from '@/lib/nbaSharedRotationHistory';
+import { readNbaSharedStarterCover } from '@/lib/nbaSharedStarterCover';
 import { rollNbaSharedSeasonWithReceipt, type NbaSharedRolloverChoice } from '@/lib/nbaSharedSeasonRollover';
 
 type Role = 'career' | 'front-office';
@@ -67,10 +68,16 @@ function GameDelay({ game }: { game: NbaSharedGame }) {
   );
 }
 
-function BoxScore({ game, athleteId }: { game: NbaSharedGame; athleteId: string }) {
+function BoxScore({ game, edition }: { game: NbaSharedGame; edition: NbaSharedSeasonRecord }) {
+  const cover = readNbaSharedStarterCover(game, edition);
   return (
     <details className="mt-2 text-sm">
       <summary className="min-h-11 cursor-pointer py-3 font-semibold text-primary">Full box score</summary>
+      {cover && <ul aria-label="Starter cover" className="mb-2 space-y-1 text-xs text-muted-foreground">
+        {cover.map(({ slot, preferred, replacement }) => <li key={slot}>
+          {nbaSharedRotationSlotName(slot)} · {replacement} covered for {preferred}.
+        </li>)}
+      </ul>}
       <div className="grid gap-3 sm:grid-cols-2">
         {[game.box.away, game.box.home].map(side => (
           <table key={side.team} className="w-full table-fixed text-left text-xs tabular-nums">
@@ -88,7 +95,7 @@ function BoxScore({ game, athleteId }: { game: NbaSharedGame; athleteId: string 
             </thead>
             <tbody>
               {side.men.map(player => (
-                <tr key={player.id} className={player.id === athleteId ? 'bg-primary/10 font-bold' : 'border-b border-border/60'}>
+                <tr key={player.id} className={player.id === edition.athleteId ? 'bg-primary/10 font-bold' : 'border-b border-border/60'}>
                   <th scope="row" className="break-words py-1 pr-1 font-medium">{player.name}</th>
                   <td className="text-right">{game.minutes[player.id] ?? 0}</td>
                   <td className="text-right">{player.pts}</td>
@@ -120,12 +127,8 @@ function MatchSource({ gameId, events }: { gameId: string; events: NbaSharedSeas
   return <p className="text-xs text-muted-foreground" data-shared-match-source>{action} from {role}</p>;
 }
 
-function LatestGame({ game, result, athleteId, events }: {
-  game: NbaSharedGame;
-  result: MatchCompletedV1;
-  athleteId: string;
-  events: NbaSharedSeasonRecord['matchEvents'];
-}) {
+function LatestGame({ game, result, edition }: { game: NbaSharedGame; result: MatchCompletedV1; edition: NbaSharedSeasonRecord }) {
+  const { athleteId } = edition;
   const athlete = playerLine(game, athleteId);
   return (
     <section aria-label="Latest game" className={cardClass} data-shared-latest-result>
@@ -133,7 +136,7 @@ function LatestGame({ game, result, athleteId, events }: {
         <h2 className="text-sm font-semibold">Latest game</h2>
         <p className="mt-1 font-display text-xl font-bold tabular-nums" data-shared-score>{score(result)}</p>
         <p className="text-xs text-muted-foreground">{game.label ?? `Round ${game.round}`}</p>
-        <MatchSource gameId={game.id} events={events} />
+        <MatchSource gameId={game.id} events={edition.matchEvents} />
         <p className="mt-1 break-words text-sm" data-shared-athlete-line>
           {athlete
             ? `${athlete.name} ${game.minutes[athleteId] ?? 0} min, ${athlete.pts} pts, ${athlete.reb} reb, ${athlete.ast} ast`
@@ -141,7 +144,7 @@ function LatestGame({ game, result, athleteId, events }: {
         </p>
       </div>
       <GameDelay game={game} />
-      <BoxScore game={game} athleteId={athleteId} />
+      <BoxScore game={game} edition={edition} />
     </section>
   );
 }
@@ -330,7 +333,7 @@ function Schedule({ world, completed, controls }: {
           {selectedWindow && <p className="text-xs text-muted-foreground">Simulated round dates <RoundDates window={selectedWindow} /></p>}
           <MatchSource gameId={selected.id} events={world.matchEvents} />
           <GameDelay game={selected} />
-          <BoxScore game={selected} athleteId={world.athleteId} />
+          <BoxScore game={selected} edition={world} />
         </div>
       )}
       {upcoming.length > 0 && (
@@ -933,7 +936,7 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
           </section>
 
           {latest && latestResult && (
-            <LatestGame game={latest} result={latestResult} athleteId={world.athleteId} events={world.matchEvents} />
+            <LatestGame game={latest} result={latestResult} edition={world} />
           )}
           {world.phase === 'complete' && <SeasonRecap world={world} />}
           <TrainingHistory world={world} />

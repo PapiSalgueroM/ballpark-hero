@@ -28,6 +28,11 @@ const raw = page => page.evaluate(key => localStorage.getItem(key), key);
 const put = (page, bytes) => page.evaluate(({ key, bytes }) => localStorage.setItem(key, bytes), { key, bytes });
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const past = page => page.locator('[data-cfb-season-archive]');
+const dates2026 = [
+  '2026-08-29', '2026-09-05', '2026-09-12', '2026-09-19', '2026-10-03', '2026-10-10',
+  '2026-10-17', '2026-10-24', '2026-10-31', '2026-11-14', '2026-11-21', '2026-11-28',
+];
+const dates = locator => locator.evaluateAll(nodes => nodes.map(node => node.getAttribute('datetime')));
 
 async function review(page, archive) {
   const panel = past(page);
@@ -35,7 +40,9 @@ async function review(page, archive) {
   await panel.getByText(names[archive.school] + ' · ' + archive.season, { exact: true }).click();
   const regular = panel.getByRole('list', { name: names[archive.school] + ' ' + archive.season + ' schedule results' });
   const playoffs = panel.getByRole('list', { name: archive.season + ' postseason results' });
-  assert.deepEqual(await regular.getByRole('listitem').allTextContents(), archive.regular.map(g =>
+  const labels = await regular.getByRole('listitem').allTextContents();
+  assert.deepEqual(await dates(regular.locator('time')), archive.calendar ? dates2026 : []);
+  assert.deepEqual(labels.map(label => archive.calendar ? label.slice(0, label.lastIndexOf(' · ')) : label), archive.regular.map(g =>
     'Week ' + g.round + ' · ' + (g.home ? 'vs ' : 'at ') + names[g.opp] + ' · ' + (g.won ? 'W ' : 'L ') + g.us + '-' + g.them));
   assert.deepEqual(await playoffs.getByRole('listitem').allTextContents(), [...archive.ccgs, ...archive.bracket].map(g =>
     g.name + ' · ' + names[g.home] + ' ' + g.hs + ', ' + names[g.away] + ' ' + g.as + ' · ' + names[g.winner] + ' won'));
@@ -65,6 +72,11 @@ try {
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(new URL(path, site).href, { waitUntil: 'domcontentloaded' });
       await button(page, /^Alabama Prestige/).click();
+      await button(page, 'Schedule').click();
+      assert.deepEqual(JSON.parse(await raw(page)).st.calendar, { version: 1, opening: '2026-08-29' },
+        'The new CFB world must save its booked opening date.');
+      await page.getByText('Simulated dates', { exact: true }).waitFor();
+      assert.deepEqual(await dates(page.locator('[data-college-schedule-date] time')), dates2026);
       await button(page, 'Play').click();
       for (let week = 1; week < 12; week++) await button(page, 'Play Week ' + week).click();
       await button(page, 'Final week + the Playoff').click();
@@ -76,6 +88,7 @@ try {
       const [archive] = closed.st.completedSeasons;
       assert.deepEqual([archive.season, archive.school, archive.regular.length, archive.ccgs.length, archive.bracket.length],
         [2026, 'ALA', 12, 4, 11]);
+      assert.deepEqual(archive.calendar, closed.st.calendar);
       assert.deepEqual([archive.regular, archive.ccgs, archive.bracket], [closed.st.mySlate, closed.postseason.ccgs, closed.postseason.bracket]);
       delete closed.st.completedSeasons;
       const earlier = JSON.stringify(closed);
@@ -109,10 +122,22 @@ try {
       const next = await raw(page);
       const reopened = JSON.parse(next);
       assert.deepEqual([reopened.st.season, reopened.st.round, reopened.st.mySlate, reopened.st.completedSeasons], [2027, 1, [], [archive]]);
+      assert.deepEqual(reopened.st.calendar, { version: 1, opening: '2027-08-28' });
       await page.reload({ waitUntil: 'domcontentloaded' });
       await button(page, 'Schedule').click();
       await review(page, archive);
       assert.ok(await raw(page) === next, 'Rollover and reload retain the earlier schedule and bracket.');
+
+      const undated = JSON.parse(next);
+      delete undated.st.calendar;
+      delete undated.st.completedSeasons[0].calendar;
+      const undatedBytes = JSON.stringify(undated);
+      await put(page, undatedBytes);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await button(page, 'Schedule').click();
+      assert.equal(await page.locator('[data-college-schedule-date] time').count(), 0);
+      await review(page, undated.st.completedSeasons[0]);
+      assert.equal(await raw(page), undatedBytes);
 
       const title = reopened.st.completedSeasons[0].bracket.at(-1);
       assert.notEqual(title.hs, title.as);
