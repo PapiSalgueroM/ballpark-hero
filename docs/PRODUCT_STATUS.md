@@ -53,6 +53,7 @@ The December 4, 2026 Word specification was reviewed in full against GitHub main
 - [x] Refresh at 9:10:24 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 44.
 - [x] Refresh at 9:19:55 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 44.
 - [x] Refresh at 9:30:06 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 44.
+- [x] Refresh at 9:39:55 p.m. ET on December 12, 2026. There were zero additional submissions and the rolling window still contained 44.
 - [x] Verify the deployed admin read rules and normal visitor access. The public role query returned 401, the public inbox read returned zero rows, all three ordinary public reads succeeded and both controls caught their assigned case. [Endpoint checks](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#deployed-access-follow-up)
 - [x] Verify the report creation and delivery fields in local Postgres. The draft migration keeps both fields under database and relay control. Both public form roles, the admin action and both service writers passed. Eight altered rows were denied, and all eight controls reached the intended failure. Production migration remains pending. [Report metadata evidence](audits/ADMIN-REPORT-INSERT-METADATA-2026-12-12.md)
 - [ ] Close the investigation and implementation work below. Changes to the reports' live status require verified release evidence.
