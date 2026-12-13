@@ -26,6 +26,7 @@
  * FLOORS block below, beside the numbers they hold.
  */
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -561,7 +562,6 @@ const FLOORS = {
   underGap: 8.3,                          // 10: seasons with the "under the level" line play this many fewer
   sameSlotMax: 0.027,                     // 7: share of moves that meet a namesake in the same slot
   age30Min: 5500,                         // 3: rows played at 30 or over
-  cutUnderMin: 830,                       // 10: last seasons that hold fewer games than league games
 };
 /* FLOORS-END */
 const floor = (section, name, value, ok, text) => {
@@ -585,8 +585,12 @@ function sec1(mods) {
      country, so the countries read here are the pool's and the world's: read
      off the pool alone this said 0 with no name family while 11 men in section
      5 had the fallback's names. */
-  const worldClubs = world.projectLeagueWorldClubs({ playerName: 'squad harness', currentClub: '' }, engine.FALLBACK_CLUBS, 2026);
-  check('1', worldClubs.length > engine.FALLBACK_CLUBS.length, 'the league world added no club to the pool, so its countries were not read');
+  const incompletePool = engine.FALLBACK_CLUBS.filter(club => club.name !== 'FC Andorra');
+  check('1', engine.FALLBACK_CLUBS.length === incompletePool.length + 1, 'the current catalogue contains exactly one FC Andorra');
+  const worldClubs = world.projectLeagueWorldClubs({ playerName: 'squad harness', currentClub: '' }, incompletePool, 2026);
+  const andorra = worldClubs.filter(club => club.name === 'FC Andorra');
+  check('1', andorra.length === 1 && andorra[0].country === 'Andorra' && andorra[0].league === 'Segunda Division',
+    'the league world must restore the omitted Andorran club with its country and division');
   const countries = [...new Set([...engine.FALLBACK_CLUBS, ...worldClubs].map(c => c.country))];
   const lost = countries.filter(c => gen.familyIdFor(c) === null);
   say(`   ${countries.length} club countries, ${countries.filter(c => gen.FAMILY_ALIAS[c]).length} by alias, ${lost.length} with no name family`);
@@ -867,8 +871,14 @@ function sec10(R, S) {
     if (l.cut !== wantCut || !!both === wantCut || (wantCut ? !(l.worth || '').includes(`worth ${l.leagueApps} league game`) : l.worth !== null) || (wantCut && /league/.test(l.tile))) cutWrong += 1;
   }
   say(`   the games line: ${seen.length} last seasons, ${cut.length} lost games after selection (${under.length} of them hold fewer games than league games): ${impossible} print a number that was not played, ${cutWrong} treat a cut row as whole or a whole row as cut`);
-  check('10', cut.length >= SIZE && under.length >= 1, `too few injured seasons to judge the games line (${cut.length}, ${under.length} with fewer games than league games)`);
-  floor('10', 'cutUnderMin', under.length, (line, v) => v >= line, `${under.length} last seasons hold fewer games than league games`);
+  const settled = R.seasons.flatMap(season => season.after ? [season.after] : []);
+  const invalid = settled.filter(row => !Number.isInteger(row.apps) || !Number.isInteger(row.leagueApps)
+    || row.leagueApps < 0 || row.leagueApps > row.apps);
+  say(`   fresh appearance records: ${settled.length} seasons, ${invalid.length} invalid league or total counts`);
+  check('10', settled.length >= SIZE && invalid.length === 0,
+    `${invalid.length} of ${settled.length} freshly settled seasons have more league appearances than total appearances`);
+  check('10', under.length === 0, `${under.length} current saves carry more league appearances than total appearances`);
+  check('10', cut.filter(last => last.hurt > 0).length >= SIZE, `too few injured seasons to judge the games line (${cut.length} cut)`);
   check('10', impossible === 0, `${impossible} last seasons print more league games than games, or a figure the row does not hold`);
   check('10', cutWrong === 0, `${cutWrong} last seasons print the league figure of an injured season as games played`);
   /* the "under the level" line sits exactly on the band's edge: more than five under */
@@ -958,17 +968,29 @@ function sec13(mods, R, S) {
     roles: firstOf(s => s.source === 'roles' && s.last && s.fresh),
     mixed: firstOf(s => s.source === 'invented' && s.carried > 0),
   };
-  /* the season an injury cut: fewer games than league games on the row */
-  const cutSave = (() => { const i = S.findIndex(s => s && s.last && s.last.apps < s.last.leagueApps); return i < 0 ? null : rebuild(R.seasons[i], R); })();
-  if (check('13', !!cutSave, 'the fleet has no injured last season with fewer games than league games to render')) {
-    const view = lib.squadView(cutSave);
-    const last = sheet.lastSeason(cutSave);
-    const lastTxt = textOf(render(sheetUi.default, { career: cutSave, view, onClose: () => {}, initialScreen: 'last' }));
-    const homeTxt = textOf(render(sheetUi.default, { career: cutSave, view, onClose: () => {}, initialScreen: 'home' }));
-    check('13', lastTxt.includes(`${last.apps} game`) && lastTxt.includes(`worth ${last.leagueApps} league game`) && !/\d+ league games?, \d+ in all competitions/.test(lastTxt),
-      `an injured season (${last.leagueApps} league games drawn, ${last.apps} games played) prints both as games played: "${lastTxt.slice(0, 160)}"`);
+  // Round 1115 used the original engine's pre-injury league projection. The
+  // saved Lille career came from that round's own deterministic fleet.
+  const legacy = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/data/careerSquadLegacyAppearance1115.json'), 'utf8'));
+  const expectedHash = 'b90f0a15d1151af49b84913f16a6d28047de06bd8dadb3d0fbfe5d8e523d7bea';
+  const savedBytes = JSON.stringify(legacy.save);
+  check('13', createHash('sha256').update(savedBytes).digest('hex') === expectedHash
+    && legacy.source === '7055d25d6834b2436f5f1d5924e4f2af08df7c08', 'the archived injury save must match its frozen receipt');
+  const oldLast = sheet.lastSeason(legacy.save);
+  check('13', oldLast?.apps === 15 && oldLast.leagueApps === 17 && oldLast.injuryWeeks === 9,
+    'the saved Lille season must still hold its original 15 total and 17 projected league appearances');
+  const currentCut = firstOf(season => season.last && season.last.hurt > 0);
+  for (const [kind, save] of [['legacy', legacy.save], ['current', currentCut]]) {
+    if (!check('13', !!save, `no ${kind} injured season to render`)) continue;
+    const view = lib.squadView(save);
+    const last = sheet.lastSeason(save);
+    const lastTxt = textOf(render(sheetUi.default, { career: save, view, onClose: () => {}, initialScreen: 'last' }));
+    const homeTxt = textOf(render(sheetUi.default, { career: save, view, onClose: () => {}, initialScreen: 'home' }));
+    check('13', lastTxt.includes(`${last.apps} game`) && !/\d+ league games?, \d+ in all competitions/.test(lastTxt),
+      `${kind}: the injured season did not print the saved total correctly: "${lastTxt.slice(0, 160)}"`);
+    if (kind === 'legacy') check('13', lastTxt.includes(`worth ${last.leagueApps} league game`),
+      'the historical injury projection must be labelled separately from the played total');
     check('13', homeTxt.includes(`Last season ${last.apps} game`) && !homeTxt.includes(`Last season ${last.leagueApps} league game`),
-      `the Last season tile prints the league figure of an injured season (${last.leagueApps}) and not the ${last.apps} games played`);
+      `${kind}: the Last season tile must print ${last.apps} total games`);
   }
   const youth = engine.initCareer('Squad Youth', 'England', 'ST', '2025', stats(55), 55, 2025, engine.FALLBACK_CLUBS, null);
   check('13', render(tile.SquadTile, { career: youth }) === '', 'an academy save renders a tile');
@@ -1059,7 +1081,7 @@ const CONTROLS = [
   { name: 'unkey', red: ['6a', '6c'], what: 'the generator draws from Math.random',
     needle: 'stream = (key) => keyedRng(`squad|${key}`);', swap: 'stream = (key) => Math.random;' },
   { name: 'shared', red: ['6d'], what: 'the squad is keyed to the club only',
-    needle: 'const seed = `${q.saveKey}|${q.club}`;', swap: 'const seed = `${q.club}`;' },
+    needle: '`${q.saveKey}|${q.club}`', swap: '`${q.club}`' },
   { name: 'nation', red: ['6e'], what: 'the nation is back in the key',
     needle: 'return [c.playerName, c.position, first?.year, first?.club].join("|");',
     swap: 'return [c.playerName, c.nationality, c.position, first?.year, first?.club].join("|");' },
@@ -1074,8 +1096,8 @@ const CONTROLS = [
   { name: 'noswing', red: ['9'], floors: true, what: 'trust ignores the dressing room',
     needle: 'const swing = phoneAppsSwing(c);', swap: 'const swing = 0;' },
   { name: 'bare', red: ['13'], what: 'the headline drops the words "on our ratings"',
-    needle: 'const place = `On our ratings you are ${ordinal(view.rank)} of ${view.groupSize} ${label}`;',
-    swap: 'const place = `You are ${ordinal(view.rank)} of ${view.groupSize} ${label}`;' },
+    needle: 'const place = `On our ratings you are ',
+    swap: 'const place = `You are ' },
   /* added after review: one per mutation the reviewers found the harness blind to */
   { name: 'keeps', red: ['4'], what: 'the man named as keeping him out is one place too low (the player himself when he is the first man outside)',
     needle: 'chart.men[ELEVEN_SHAPE[chart.group] - 1] ?? null', swap: 'chart.men[ELEVEN_SHAPE[chart.group]] ?? null' },
@@ -1086,7 +1108,7 @@ const CONTROLS = [
   { name: 'rolearrive', red: ['5'], what: 'a sheet by role lists arrivals',
     needle: 'arrivals: squad.source === "invented" ? men.filter(', swap: 'arrivals: true ? men.filter(' },
   { name: 'stay', red: ['5'], what: 'the real men of the last real squad never leave',
-    needle: 'const left = base.year + 1 + Math.floor(stream(`${seed}|r|${real.name}`)() * CARRY_SEASONS);', swap: 'const left = 9999;' },
+    needle: /const left = base\.year \+ 1 \+ Math\.floor\(stream\(`\$\{seed\d*\}\|r\|\$\{real\.name\}`\)\(\) \* CARRY_SEASONS\);/, swap: 'const left = 9999;' },
   { name: 'noshift', red: ['5'], what: 'a season reads the row keyed by the year it starts in, which is last season\'s squad',
     needle: 'SEASON_TO_KEY = 1;', swap: 'SEASON_TO_KEY = 0;' },
   { name: 'thaw', red: ['9'], what: 'a frozen out save reads as if the club still planned to play him',

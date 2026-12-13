@@ -161,6 +161,8 @@ export interface MlbSeasonLine {
   age: number;
   ovr: number;
   games: number;
+  /** The regular-season injury roll fired before the player's role was applied. */
+  injuryReported?: true;
   /** Round 1226: the games his club's season held, saved only when that is not
    *  the engine's own season. Absent on every line saved before the engine
    *  read the season ledger, and such a line was played on the engine's own. */
@@ -561,7 +563,7 @@ const MLB_LINE_COUNTS = ['games', 'wins', 'lossesP', 'so', 'saves', 'holds', 'hr
    appearances, or all but zero to seven of the games. simMlbSeason carries
    it, and every count drawn from it, to the season the ledger says his club
    played that year. */
-function gamesFor(c: MlbCareerState, rng: () => number, spotStarts: boolean): { games: number; note: string | null; preFatigueGames?: number } {
+function gamesFor(c: MlbCareerState, rng: () => number, spotStarts: boolean): { games: number; note: string | null; preFatigueGames?: number; injuryReported?: true } {
   const isSp = c.pos === 'SP';
   // Round 58: relievers are their own thing. A closer appears in about 65
   // games, not 155. Getting this wrong once had a reliever striking out 490
@@ -573,7 +575,11 @@ function gamesFor(c: MlbCareerState, rng: () => number, spotStarts: boolean): { 
   const injuryDraw = rng();
   if (injuryDraw < risk) {
     const frac = 0.35 + rng() * 0.4;
-    return { games: Math.max(floorGames, Math.round(full * frac)), note: (isSp || isRp) && rng() < 0.4 ? 'The elbow. Season shortened, surgery whispers.' : 'Injured list stints ate the season.' };
+    return {
+      games: Math.max(floorGames, Math.round(full * frac)),
+      note: (isSp || isRp) && rng() < 0.4 ? 'The elbow. Season shortened, surgery whispers.' : 'Injured list stints ate the season.',
+      injuryReported: true,
+    };
   }
   if (spotStarts) {
     const extraRisk = careerRecoveryRisk('mlb', c.purchased, MLB_SPOT_START_INJURY_POINTS / 100);
@@ -635,7 +641,7 @@ export function simMlbSeason(
   const cut = (n: number) => toSlate('mlb', n, work);
   const spotStartPlan = programme?.plan.tactics === 'spot-starts' ? programme : null;
   const useSpotStarts = spotStartPlan !== null && mlbSpotStartsAvailable(c);
-  const { games, note, preFatigueGames } = gamesFor(c, rng, useSpotStarts);
+  const { games, note, preFatigueGames, injuryReported } = gamesFor(c, rng, useSpotStarts);
   let fullGames = games;
   if (note) {
     notes.push(`🚑 ${note}`);
@@ -696,6 +702,7 @@ export function simMlbSeason(
     notes.push(bullpenRole === 'closer' ? 'Bullpen role: closer, pitching for saves.' : 'Bullpen role: setup, pitching for holds.');
   }
   const line = mlbLineOnSlate(full, work);
+  if (injuryReported) line.injuryReported = true;
   if (programme?.plan.tactics === 'two-strike-changeup' && programme.plan.sport === 'mlb'
     && programme.plan.year === c.year && programme.plan.team === c.team && c.contractYears > 0 && !c.retired && !(c.suspendedSeasons ?? 0)
     && MLB_PITCHERS.includes(c.pos) && line.games > 0 && line.so !== undefined) {

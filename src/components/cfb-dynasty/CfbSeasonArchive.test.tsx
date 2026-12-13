@@ -140,6 +140,49 @@ it('books twelve simulated dates, holds them through Week 1 and keeps an earlier
   expect(raw()).toBe(earlier);
 });
 
+it('plays through a chosen date with the same outcomes as six weekly advances and retries the same bytes', () => {
+  const random = vi.spyOn(Math, 'random').mockImplementation(keyedRng('cfb-date-advance-opening'));
+  const opening = render(<CfbDynastyBoard />);
+  click(/^Alabama Prestige/);
+  const before = raw();
+  opening.unmount();
+
+  const weekly = render(<CfbDynastyBoard />);
+  click('Play');
+  random.mockImplementation(keyedRng('cfb-date-advance-games'));
+  for (let week = 1; week <= 6; week++) click('Play Week ' + week);
+  const expected = raw();
+  expect(save().st.round).toBe(7);
+  expect(save().st.mySlate).toHaveLength(6);
+  weekly.unmount();
+
+  localStorage.setItem(key, before);
+  render(<CfbDynastyBoard />);
+  click('Play');
+  const dates = screen.getByRole('combobox', { name: 'Last week to play' });
+  expect(within(dates).queryByRole('option', { name: /Week 12/ })).toBeNull();
+  fireEvent.change(dates, { target: { value: '6' } });
+  expect(dates).toHaveDisplayValue('Sat 10 Oct · Week 6');
+  expect(raw()).toBe(before);
+  random.mockImplementation(keyedRng('cfb-date-advance-games'));
+  const write = Storage.prototype.setItem;
+  const attempts: string[] = [];
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, value) {
+    if (name === key) {
+      attempts.push(value);
+      if (attempts.length === 1) throw new DOMException('Quota', 'QuotaExceededError');
+    }
+    write.call(this, name, value);
+  });
+  click('Play through date');
+  expect(attempts).toEqual([expected]);
+  expect(raw()).toBe(before);
+  click('Retry save');
+  expect(attempts).toEqual([expected, expected]);
+  expect(raw()).toBe(expected);
+  expect(screen.getByRole('button', { name: 'Play Week 7' })).toBeVisible();
+}, 20_000);
+
 it('keeps an older held recap exact on opening and carries its recorded scores to full recruiting', () => {
   const view = startAlabama();
   click('Final week + the Playoff');

@@ -176,7 +176,7 @@ function run(sport: Sport): Step[] {
     const seatNodes = [...kept.querySelectorAll('[data-college-seat]')];
     seatNodes.forEach(n => n.remove());
     // The earlier walkthrough predates the separately verified CFB archive and calendar.
-    if (sport.name === 'cfb') kept.querySelectorAll('[data-cfb-season-archive], [data-college-schedule-date]').forEach(n => n.remove());
+    if (sport.name === 'cfb') kept.querySelectorAll('[data-cfb-season-archive], [data-college-schedule-date], [data-college-date-advance]').forEach(n => n.remove());
     const html = kept.innerHTML;
     /* The text without the celebration keyframes, so the head reads as the screen does. */
     const shown = kept.cloneNode(true) as HTMLElement;

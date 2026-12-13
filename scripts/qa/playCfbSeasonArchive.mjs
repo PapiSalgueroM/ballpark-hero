@@ -8,6 +8,7 @@ import { chromium } from '../lib/playwrightLoader.mjs';
 
 const key = 'cfb-dynasty-save-v1';
 const path = '/cfb-dynasty';
+const testDateAdvance = process.argv.includes('--date-advance');
 const site = new URL(process.env.BASE || 'http://127.0.0.1:' + (process.env.CFB_ARCHIVE_PORT || 45454));
 assert(['http:', 'https:'].includes(site.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname), 'Use loopback.');
 const bundle = await build({ stdin: { loader: 'ts', resolveDir: process.cwd(), contents:
@@ -34,6 +35,63 @@ const dates2026 = [
 ];
 const dates = locator => locator.evaluateAll(nodes => nodes.map(node => node.getAttribute('datetime')));
 
+async function seededPlay(page) {
+  await page.evaluate(() => {
+    let state = 392389127;
+    Math.random = () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+  });
+}
+
+async function advanceToSixthWeek(page) {
+  const before = await raw(page);
+  await seededPlay(page);
+  for (let week = 1; week <= 6; week++) await button(page, 'Play Week ' + week).click();
+  await button(page, 'Play Week 7').waitFor();
+  const weekly = await raw(page);
+  assert.equal(JSON.parse(weekly).st.mySlate.length, 6);
+  await put(page, before);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await button(page, 'Play').click();
+  await button(page, 'Play Week 1').waitFor();
+  const selection = page.getByRole('combobox', { name: 'Last week to play', exact: true });
+  assert.equal(await selection.count(), 1, 'A booked future date must be available from Week 1.');
+  const advance = button(page, 'Play through date');
+  for (const control of [selection, advance]) {
+    const box = await control.boundingBox();
+    assert.ok(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= page.viewportSize().width,
+      'Date controls must fit the viewport and remain at least 44px high.');
+  }
+  assert.equal(await selection.getByRole('option', { name: /Week 12/ }).count(), 0);
+  await selection.selectOption('6');
+  assert.match(await selection.locator('option:checked').textContent(), /^Sat 10 Oct · Week 6$/);
+  assert.equal(await raw(page), before, 'Choosing a date keeps the current save before play.');
+  await seededPlay(page);
+  await page.evaluate(key => {
+    const put = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(name, value) {
+      if (this === localStorage && name === key && JSON.parse(value).st.round === 7 && !window.refusedCfbDate) {
+        window.refusedCfbDate = value;
+        throw new DOMException('CFB date advance quota control', 'QuotaExceededError');
+      }
+      return put.call(this, name, value);
+    };
+  }, key);
+  await advance.click();
+  await button(page, 'Retry save').waitFor();
+  assert.equal(await raw(page), before, 'Refusing the dated action leaves Week 1 exact.');
+  assert.equal(await page.evaluate(() => window.refusedCfbDate), weekly, 'The dated action prepares the six genuine weekly outcomes.');
+  await button(page, 'Retry save').click();
+  await button(page, 'Play Week 7').waitFor();
+  assert.equal(await raw(page), weekly, 'The dated retry commits the original six-week result verbatim.');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await button(page, 'Play').click();
+  await button(page, 'Play Week 7').waitFor();
+  assert.equal(await raw(page), weekly, 'Week 7 reopens with the same results.');
+}
+
 async function review(page, archive) {
   const panel = past(page);
   await panel.getByText('Past seasons', { exact: true }).click();
@@ -59,7 +117,9 @@ try {
   console.log('entry ' + entry);
   browser = await chromium.launch();
   for (const width of [390, 1280]) {
+    const timezoneId = width === 390 ? 'America/Los_Angeles' : 'Pacific/Auckland';
     const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block',
+      timezoneId,
       storageState: { cookies: [], origins: [{ origin: site.origin, localStorage: [
         { name: 'cookie-consent', value: 'essential' }, { name: 'rules-gate-seen:' + path, value: '1' },
       ] }] } });
@@ -78,7 +138,8 @@ try {
       await page.getByText('Simulated dates', { exact: true }).waitFor();
       assert.deepEqual(await dates(page.locator('[data-college-schedule-date] time')), dates2026);
       await button(page, 'Play').click();
-      for (let week = 1; week < 12; week++) await button(page, 'Play Week ' + week).click();
+      if (testDateAdvance) await advanceToSixthWeek(page);
+      for (let week = testDateAdvance ? 7 : 1; week < 12; week++) await button(page, 'Play Week ' + week).click();
       await button(page, 'Final week + the Playoff').click();
       const trail = button(page, 'Hit the recruiting trail');
       await trail.waitFor();
@@ -138,6 +199,12 @@ try {
       assert.equal(await page.locator('[data-college-schedule-date] time').count(), 0);
       await review(page, undated.st.completedSeasons[0]);
       assert.equal(await raw(page), undatedBytes);
+      if (testDateAdvance) {
+        await button(page, 'Play').click();
+        await button(page, 'Play Week 1').waitFor();
+        assert.equal(await page.getByRole('combobox', { name: 'Last week to play', exact: true }).count(), 0);
+        assert.equal(await raw(page), undatedBytes);
+      }
 
       const title = reopened.st.completedSeasons[0].bracket.at(-1);
       assert.notEqual(title.hs, title.as);
@@ -149,6 +216,7 @@ try {
       assert.equal(await past(page).count(), 0, 'The swapped score conflicts with the saved title winner.');
       assert.ok(await raw(page) === damaged);
       assert.deepEqual(errors, []);
+      if (testDateAdvance) console.log(width + 'px (' + timezoneId + '): six weekly results match the chosen date, including exact quota retry and reload.');
       console.log(width + 'px: accepted 12 weeks and 15 postseason scores, exact older read and retry, 2027 reload and score conflict control.');
     } finally { await context.close(); }
   }

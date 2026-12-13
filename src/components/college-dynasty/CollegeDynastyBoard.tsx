@@ -265,6 +265,7 @@ export default function CollegeDynastyBoard<
      final frame instead of replaying every time a line lands above them. */
   const feedSeq = useRef(0);
   const [lastGames, setLastGames] = useState<G[]>([]);
+  const [throughRound, setThroughRound] = useState<number | null>(null);
   const [pickedRound, setPickedRound] = useState<{ season: number; latest: number; round: number } | null>(null);
   const [seasonEntry, setSeasonEntry] = useState(0);
   const seasonEntryRef = useRevealScroll<HTMLDivElement>(seasonEntry, { enabled: seasonEntry > 0, skipFirst: false });
@@ -478,16 +479,26 @@ export default function CollegeDynastyBoard<
   });
 
   const my = st?.teams[st.myTeam];
-  const playRound = () => saveAction(() => {
+  const playThrough = (lastRound?: number) => saveAction(() => {
     if (!st || !my) return null;
+    if (lastRound !== undefined && (!Number.isInteger(lastRound) || lastRound <= st.round || lastRound >= sport.rounds
+      || !sport.calendarDate?.(st, lastRound))) return null;
     /* Round 823: a season's postseason runs once. A state whose record
        already holds this season is a closed season clicked again, and the
        answer is to do nothing. Basketball asks before the round is played,
        football (Round 426 part three) after the final round is played. */
     if (sport.closedBeforeRound(st)) return null;
     const state: S = JSON.parse(JSON.stringify(st));
-    if (sport.seat) collegeSeatFirstPress(state, sport.seat);
-    const { games, lines } = sport.playRound(state, Math.random, ctxFor(state));
+    const play = () => {
+      if (sport.seat) collegeSeatFirstPress(state, sport.seat);
+      return sport.playRound(state, Math.random, ctxFor(state));
+    };
+    let played = play();
+    while (lastRound !== undefined && state.round < lastRound) {
+      state.round += 1;
+      played = play();
+    }
+    const { games, lines } = played;
     if (state.round >= sport.rounds) {
       if (sport.closedAtFinal(state)) {
         setLastGames(games);
@@ -513,8 +524,10 @@ export default function CollegeDynastyBoard<
       setLastGames(games);
       setSt(state);
       setFeed(lines);
+      setThroughRound(null);
     }, recruits, portal);
   });
+  const playRound = () => playThrough();
 
   const startRecruiting = () => {
     if (!st) return;
@@ -1198,6 +1211,27 @@ export default function CollegeDynastyBoard<
             <button onClick={playRound} className="inline-flex items-center gap-2 rounded-full bg-primary px-8 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90">
               <ShieldHalf className="h-4 w-4" /> {w.playButton(st.round, st.round >= sport.rounds)}
             </button>
+            {(() => {
+              const choices = (sport.fixtures?.(st) ?? []).flatMap(fixture => {
+                if (fixture.round <= st.round || fixture.round >= sport.rounds) return [];
+                const date = sport.calendarDate?.(st, fixture.round);
+                return date ? [{ round: fixture.round, date }] : [];
+              });
+              if (!choices.length) return null;
+              const selected = choices.find(choice => choice.round === throughRound);
+              return <div data-college-date-advance className="mt-3 flex flex-wrap items-end justify-center gap-2 text-sm">
+                <label className="grid gap-1 text-left">
+                  Last week to play
+                  <select value={selected?.round ?? ''} onChange={event => setThroughRound(Number(event.target.value) || null)}
+                    className="min-h-11 rounded-md border border-border bg-background px-2">
+                    <option value="">Choose a date</option>
+                    {choices.map(({ round, date }) => <option key={round} value={round}>{shortDate(parseIsoDate(date))} · {w.roundWord} {round}</option>)}
+                  </select>
+                </label>
+                <button type="button" disabled={!selected} onClick={() => { if (selected) playThrough(selected.round); }}
+                  className="min-h-11 rounded-md border border-border px-3 font-semibold disabled:opacity-50">Play through date</button>
+              </div>;
+            })()}
             <p className="mt-2 text-[10px] text-muted-foreground">{typeof w.playFootnote === 'function' ? w.playFootnote(st) : w.playFootnote}</p>
           </div>
           {roundReview}
