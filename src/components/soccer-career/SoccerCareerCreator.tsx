@@ -70,7 +70,9 @@ export const POSITIONS = [
    eight ERA_DEFS windows in careerEras.ts, and simCareerEras keeps that true.
    Old values ("1990s" etc) only ever lived in creation screen state, never in
    a save, so renaming them breaks nothing. */
+const EARLY_ENGLAND_ACADEMY = "1989";
 const ERAS = [
+  { value: EARLY_ENGLAND_ACADEMY, label: "1989 English academy", startYear: 1989 },
   { value: "1990-94", label: "Early 90s (1990 start)", startYear: 1990 },
   { value: "1995-99", label: "Late 90s (1995 start)", startYear: 1995 },
   { value: "2000-04", label: "Early 2000s (2000 start)", startYear: 2000 },
@@ -94,7 +96,7 @@ function readCreationSetup(key: string): CreationSetup | undefined {
       || typeof position !== "string" || (position !== "" && !POSITIONS.some(option => option.value === position))
       || typeof era !== "string" || (era !== "" && !ERAS.some(option => option.value === era))) return;
     return {
-      playerName, nationality, position, era,
+      playerName, nationality, position, era: era === EARLY_ENGLAND_ACADEMY && nationality !== "England" ? "" : era,
       ...(startAge === 13 && { startAge }),
       appearance: appearance ? {
         skinTone: getSkinTone(appearance.skinTone).id, hairstyle: getHairstyle(appearance.hairstyle).id,
@@ -463,7 +465,10 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
               its own scroll, fixing his bug where the item-aligned popup shot
               off the top of the screen and cut off the first nations. Flag
               sits to the RIGHT of the name, exactly as he asked. */}
-          <Select value={nationality} onValueChange={setNationality} open={nationalityOpen} onOpenChange={setNationalityOpen}>
+          <Select value={nationality} onValueChange={next => {
+            setNationality(next);
+            if (era === EARLY_ENGLAND_ACADEMY && next !== "England") setEra("");
+          }} open={nationalityOpen} onOpenChange={setNationalityOpen}>
             <SelectTrigger id="soccer-career-nationality" className="bg-muted/30"><SelectValue placeholder={<span>Choose nationality</span>} /></SelectTrigger>
             <SelectContent position="popper" className="max-h-72">
               {/* Keep the closed options for Radix typeahead and only draw flags in the open list or selected value. */}
@@ -491,7 +496,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
           <Label htmlFor="soccer-career-era">Starting Era</Label>
           <Select value={era} onValueChange={setEra}>
             <SelectTrigger id="soccer-career-era" className="bg-muted/30"><SelectValue placeholder={<span>Choose era</span>} /></SelectTrigger>
-            <SelectContent>{ERAS.map(e => <SelectItem key={e.value} value={e.value}><span>{e.label}</span></SelectItem>)}</SelectContent>
+            <SelectContent>{ERAS.map(e => <SelectItem key={e.value} value={e.value} disabled={e.value === EARLY_ENGLAND_ACADEMY && nationality !== "England"}><span>{e.label}</span></SelectItem>)}</SelectContent>
           </Select>
         </div>
         <fieldset>

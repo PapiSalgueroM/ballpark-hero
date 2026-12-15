@@ -5,7 +5,7 @@
  "tier": 2,
  "tierNames": [
   {
-   "from": "1990-91",
+   "from": "1989-90",
    "to": "1991-92",
    "name": "Second Division"
   },
@@ -30,6 +30,219 @@
   "Self check: 36 seasons, each 24 clubs with no duplicate and positions 1 to 24; every source agrees on membership; 35 season to season transitions checked against the RSSSF tier 1 and tier 3 tables: every club leaving tier 2 is in tier 1 (from positions 1 to 6) or tier 3 (from positions 21 to 24) the next season, every club arriving was in tier 1 or tier 3 the season before, and leavers equal arrivals. 1990-91 promoted four (top flight grew to 22) and 1994-95 relegated four (top flight shrank to 20), both as printed."
  ],
  "seasons": [
+  {
+   "season": "1989-90",
+   "startYear": 1989,
+   "size": 24,
+   "tierName": "Second Division",
+   "clubs": [
+    {
+     "printed": [
+      "Leeds United",
+      "Leeds United"
+     ],
+     "canon": "Leeds United",
+     "pos": 1
+    },
+    {
+     "printed": [
+      "Sheffield United",
+      "Sheffield United"
+     ],
+     "canon": "Sheffield United",
+     "pos": 2
+    },
+    {
+     "printed": [
+      "Newcastle United",
+      "Newcastle United"
+     ],
+     "canon": "Newcastle",
+     "pos": 3
+    },
+    {
+     "printed": [
+      "Swindon Town",
+      "Swindon Town"
+     ],
+     "canon": null,
+     "pos": 4
+    },
+    {
+     "printed": [
+      "Blackburn Rovers",
+      "Blackburn Rovers"
+     ],
+     "canon": "Blackburn Rovers",
+     "pos": 5
+    },
+    {
+     "printed": [
+      "Sunderland",
+      "Sunderland"
+     ],
+     "canon": "Sunderland",
+     "pos": 6
+    },
+    {
+     "printed": [
+      "West Ham United",
+      "West Ham United"
+     ],
+     "canon": "West Ham",
+     "pos": 7
+    },
+    {
+     "printed": [
+      "Oldham Athletic",
+      "Oldham Athletic"
+     ],
+     "canon": null,
+     "pos": 8
+    },
+    {
+     "printed": [
+      "Ipswich Town",
+      "Ipswich Town"
+     ],
+     "canon": "Ipswich Town",
+     "pos": 9
+    },
+    {
+     "printed": [
+      "Wolverhampton Wanderers",
+      "Wolverhampton Wanderers"
+     ],
+     "canon": "Wolves",
+     "pos": 10
+    },
+    {
+     "printed": [
+      "Port Vale",
+      "Port Vale"
+     ],
+     "canon": null,
+     "pos": 11
+    },
+    {
+     "printed": [
+      "Portsmouth",
+      "Portsmouth"
+     ],
+     "canon": "Portsmouth",
+     "pos": 12
+    },
+    {
+     "printed": [
+      "Leicester City",
+      "Leicester City"
+     ],
+     "canon": null,
+     "pos": 13
+    },
+    {
+     "printed": [
+      "Hull City",
+      "Hull City"
+     ],
+     "canon": "Hull City",
+     "pos": 14
+    },
+    {
+     "printed": [
+      "Watford",
+      "Watford"
+     ],
+     "canon": "Watford",
+     "pos": 15
+    },
+    {
+     "printed": [
+      "Plymouth Argyle",
+      "Plymouth Argyle"
+     ],
+     "canon": null,
+     "pos": 16
+    },
+    {
+     "printed": [
+      "Oxford United",
+      "Oxford United"
+     ],
+     "canon": null,
+     "pos": 17
+    },
+    {
+     "printed": [
+      "Brighton and Hove Albion",
+      "Brighton & Hove Albion"
+     ],
+     "canon": "Brighton",
+     "pos": 18
+    },
+    {
+     "printed": [
+      "Barnsley",
+      "Barnsley"
+     ],
+     "canon": null,
+     "pos": 19
+    },
+    {
+     "printed": [
+      "West Bromwich Albion",
+      "West Bromwich Albion"
+     ],
+     "canon": "West Brom",
+     "pos": 20
+    },
+    {
+     "printed": [
+      "Middlesbrough",
+      "Middlesbrough"
+     ],
+     "canon": "Middlesbrough",
+     "pos": 21
+    },
+    {
+     "printed": [
+      "AFC Bournemouth",
+      "Bournemouth"
+     ],
+     "canon": "Bournemouth",
+     "pos": 22
+    },
+    {
+     "printed": [
+      "Bradford City",
+      "Bradford City"
+     ],
+     "canon": null,
+     "pos": 23
+    },
+    {
+     "printed": [
+      "Stoke City",
+      "Stoke City"
+     ],
+     "canon": "Stoke City",
+     "pos": 24
+    }
+   ],
+   "sources": [
+    {
+     "host": "11v11.com",
+     "url": "https://www.11v11.com/league-tables/league-division-two/1990/",
+     "read": "2026-12-15"
+    },
+    {
+     "host": "datablades.co.uk",
+     "url": "https://www.datablades.co.uk/league-table-1989-90",
+     "read": "2026-12-15"
+    }
+   ],
+   "verified": true
+  },
   {
    "season": "1990-91",
    "startYear": 1990,

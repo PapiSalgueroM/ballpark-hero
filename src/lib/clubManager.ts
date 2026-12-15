@@ -24654,9 +24654,8 @@ function applyLeagueRatingChanges(state: CareerState, events: string[]): LeagueR
  * so a count on today's apps read zero all pre-season, exactly when a manager
  * hires. The cards say "as regulars" for that reason.
  *
- * Not developingPlayers' filter: no age 24 cut, because the lifts reach every
- * age that can still grow, but nobody whose next birthday's drift band tops
- * out at zero (thirty and up), since his growth never reads the rate at all.
+ * Like the Training list, this leaves out players whose next birthday's
+ * drift band tops out at zero, since their growth never reads the rate.
  */
 export function growingAtCeiling(career: CareerState, applies: (p: CMPlayer) => boolean): CMPlayer[] {
   return career.squad.filter(p => !p.onLoan && (p.potential ?? p.rating) > p.rating
@@ -24664,10 +24663,10 @@ export function growingAtCeiling(career: CareerState, applies: (p: CMPlayer) => 
     && developmentRate({ ...p, apps: Math.max(p.apps ?? 0, REGULAR_APPS) }, career) >= DEVELOPMENT_RATE_MAX);
 }
 
-/** Everyone under 24 with room left, worst prepared first, for the UI. */
+/** Players who can still gain rating, ordered by remaining room to grow. */
 export function developingPlayers(career: CareerState): CMPlayer[] {
   return career.squad
-    .filter(p => !p.onLoan && p.age <= 24 && (p.potential ?? p.rating) > p.rating)
+    .filter(p => !p.onLoan && ageDriftBand(p.age + 1)[1] > 0 && (p.potential ?? p.rating) > p.rating)
     .sort((a, b) => ((b.potential ?? b.rating) - b.rating) - ((a.potential ?? a.rating) - a.rating));
 }
 

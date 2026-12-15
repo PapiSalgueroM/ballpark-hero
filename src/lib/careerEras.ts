@@ -12,6 +12,7 @@ import { rollCareerChance } from "./careerChanceWheel";
 import type { CareerState, RandomEvent, ClubData } from "./soccerCareerEngine";
 import { COOLDOWN, STORY } from "./soccerCareerLife";
 import { CAREER_POOL_SINCE } from "../data/soccerCareerClubPool";
+import { CAREER_LEAGUE_SEASONS } from "../data/careerLeagueSeasons";
 
 /* ─── tiny local helpers (duplicated on purpose: no runtime import cycle) ─── */
 const rand = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
@@ -544,7 +545,7 @@ const ERA_TIER_RULES: TierRule[] = [
   { name: "Nottingham Forest", from: 1999, until: 2021, tier: 4 },
 ];
 export function adjustClubsForYear(clubs: ClubData[], year: number): ClubData[] {
-  return clubs
+  const eligible = clubs
     .filter(c => {
       const founded = CLUB_FOUNDED_AFTER[c.name];
       return founded === undefined || year >= founded;
@@ -559,6 +560,17 @@ export function adjustClubsForYear(clubs: ClubData[], year: number): ClubData[] 
       }
       return c;
     });
+  if (year !== 1989) return eligible;
+
+  // The 1989 intake covers the two verified English divisions. Senior play starts in the 1990s.
+  const first = CAREER_LEAGUE_SEASONS["Premier League"][year].clubs;
+  const second = CAREER_LEAGUE_SEASONS["Championship"][year].clubs;
+  return eligible.flatMap(club => {
+    if (club.country !== "England") return [];
+    if (first.includes(club.name)) return [{ ...club, league: "Premier League" }];
+    if (second.includes(club.name)) return [{ ...club, league: "Championship", tier: 4 }];
+    return [];
+  });
 }
 
 /* ─── Named injuries that actually fire ─── */

@@ -1,0 +1,93 @@
+import {
+  YOUTH_WORLD_CUPS_2025,
+  type YouthWorldCupGroupId,
+  type YouthWorldCupId,
+  type YouthWorldCupStage,
+} from '@/data/soccerYouthWorldCup2025';
+
+export interface YouthWorldCupGroupFinish {
+  readonly group: YouthWorldCupGroupId;
+  readonly teams: readonly string[];
+}
+
+// Columns give the third-place opponents of winners A, B, C and D respectively.
+// FIFA U-20 World Cup regulations Arts. 12.5 to 12.9 and the published fixture slots.
+// https://digitalhub.fifa.com/m/26983ccd3059721a/original/Regulations-for-the-FIFA-U20-World-Cup-Chile-2025_EN.pdf#page=21
+// FIFA U-20 World Cup fixture slots https://www.fifatrainingcentre.com/media/native/practice/talent-coach-programme/FU20WC25%20Match%20Schedule.pdf
+// https://www.rsssf.org/tablesw/wyc2025.html
+type U20Group = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+type ThirdPlaceOpponents = readonly [U20Group, U20Group, U20Group, U20Group];
+const THIRD_PLACE_OPPONENTS = new Map<string, ThirdPlaceOpponents>([
+  ['ABCD', ['C', 'D', 'A', 'B']], ['ABCE', ['C', 'A', 'B', 'E']], ['ABCF', ['C', 'A', 'B', 'F']],
+  ['ABDE', ['D', 'A', 'B', 'E']], ['ABDF', ['D', 'A', 'B', 'F']], ['ABEF', ['E', 'A', 'B', 'F']],
+  ['ACDE', ['C', 'D', 'A', 'E']], ['ACDF', ['C', 'D', 'A', 'F']], ['ACEF', ['C', 'A', 'F', 'E']],
+  ['ADEF', ['D', 'A', 'F', 'E']], ['BCDE', ['C', 'D', 'B', 'E']], ['BCDF', ['C', 'D', 'B', 'F']],
+  ['BCEF', ['E', 'C', 'B', 'F']], ['BDEF', ['E', 'D', 'B', 'F']], ['CDEF', ['C', 'D', 'F', 'E']],
+]);
+
+interface YouthKnockoutMatch {
+  readonly id: string;
+  readonly number: number;
+  readonly stage: Exclude<YouthWorldCupStage, 'group' | 'round-of-32'>;
+  readonly date: `2025-10-${number}`;
+  readonly home: string;
+  readonly away: string;
+}
+
+/** Draws the Chile bracket only after complete group tables and a settled best-third ranking. */
+export function drawYouthWorldCupKnockout2025(
+  editionId: YouthWorldCupId,
+  groupFinishes: readonly YouthWorldCupGroupFinish[],
+  bestThirdGroups: readonly YouthWorldCupGroupId[],
+  winners: Readonly<Partial<Record<number, string>>> = {},
+): readonly YouthKnockoutMatch[] | null {
+  if (editionId !== 'u20-2025') return null;
+  const thirdOpponents = THIRD_PLACE_OPPONENTS.get([...bestThirdGroups].sort().join(''));
+  if (!thirdOpponents) return null;
+
+  const edition = YOUTH_WORLD_CUPS_2025.find(edition => edition.id === editionId)!;
+  const standings = new Map(groupFinishes.map(finish => [finish.group, finish.teams]));
+  if (standings.size !== edition.groups.length || groupFinishes.length !== standings.size) return null;
+  for (const group of edition.groups) {
+    const teams = standings.get(group.id);
+    if (!teams || teams.length !== group.teams.length || !group.teams.every(team => teams.includes(team))) return null;
+  }
+  const place = (group: U20Group, index: 0 | 1 | 2) => standings.get(group)![index];
+  const [againstA, againstB, againstC, againstD] = thirdOpponents;
+  const matches = new Map<number, YouthKnockoutMatch>();
+  const add = (number: number, stage: YouthKnockoutMatch['stage'], date: YouthKnockoutMatch['date'], home?: string, away?: string) => {
+    if (home && away) matches.set(number, { id: `${editionId}:knockout:${number}`, number, stage, date, home, away });
+  };
+
+  add(37, 'round-of-16', '2025-10-07', place('A', 1), place('C', 1));
+  add(38, 'round-of-16', '2025-10-08', place('D', 0), place(againstD, 2));
+  add(39, 'round-of-16', '2025-10-07', place('B', 0), place(againstB, 2));
+  add(40, 'round-of-16', '2025-10-08', place('F', 0), place('E', 1));
+  add(41, 'round-of-16', '2025-10-09', place('E', 0), place('D', 1));
+  add(42, 'round-of-16', '2025-10-09', place('C', 0), place(againstC, 2));
+  add(43, 'round-of-16', '2025-10-08', place('B', 1), place('F', 1));
+  add(44, 'round-of-16', '2025-10-08', place('A', 0), place(againstA, 2));
+
+  const won = (number: number) => {
+    const match = matches.get(number);
+    const winner = winners[number];
+    return match && (winner === match.home || winner === match.away) ? winner : undefined;
+  };
+  const lost = (number: number) => {
+    const winner = won(number);
+    const match = matches.get(number);
+    return match && winner ? (winner === match.home ? match.away : match.home) : undefined;
+  };
+  add(45, 'quarterfinal', '2025-10-11', won(37), won(38));
+  add(46, 'quarterfinal', '2025-10-11', won(39), won(40));
+  add(47, 'quarterfinal', '2025-10-12', won(41), won(42));
+  add(48, 'quarterfinal', '2025-10-12', won(43), won(44));
+  add(49, 'semifinal', '2025-10-15', won(45), won(46));
+  add(50, 'semifinal', '2025-10-15', won(47), won(48));
+  add(51, 'third-place', '2025-10-18', lost(49), lost(50));
+  add(52, 'final', '2025-10-19', won(49), won(50));
+  for (const [number, winner] of Object.entries(winners)) {
+    if (winner === undefined || won(Number(number)) !== winner) return null;
+  }
+  return [...matches.values()];
+}

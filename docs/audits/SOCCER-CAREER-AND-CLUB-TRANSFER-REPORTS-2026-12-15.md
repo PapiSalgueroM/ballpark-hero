@@ -21,6 +21,12 @@ The audit followed 6,281 ordinary age-19 seasons across all nine existing eras f
 
 An isolated follow-up held the ballot and the rest of the season fixed in 18 trophyless age-19 worlds, with zero assists. Thirty and 40 goals produced no podiums. At 45 goals, four won and all 18 reached the podium. The same comparison yielded 12 wins at 55 goals, 17 at 65 and 18 at 75. Exceptional seasons can still win. The report omitted the original season and ballot, so this investigation leaves the award rules as they were.
 
+## Reaching 90 overall
+
+The Club Manager Training desk hid players once they turned 25, even with room under their ceilings. It now follows the positive age-growth range used to simulate the next birthday. Its mounted tests verify eligible ages 25 and 28, and keep players excluded once that range ends or they reach their ceiling. In seeded Barcelona and Arsenal careers, players who started below 90 reached 90 on Medium and Hard with the regular training and renewal controls.
+
+Soccer Career first-roll comparisons followed 36 matched seeds per path through retirement. Two reached 90 by staying without practice, compared with five who took available practice and stronger transfer offers. One striker started at 55 with an 88 ceiling, earned three ceiling points and reached 92 at age 31. Independent runs repeated the selected checks. The investigation found a reachable normal progression path and no specific defect in the player's growth engine.
+
 ## Build evidence
 
 Application types and Vite passed. The Soccer Career document was rebuilt from the exact candidate at three clock samples. It was the only URL with a new content-derived date. All 15 site-output checks passed with the new document and current build entry. [Clause browser check](../../scripts/qa/playClubManagerReleaseClauseTerms.mjs) · [Academy start browser check](../../scripts/qa/playSoccerCareerStartingAge.mjs) · [Archive lock browser check](../../scripts/qa/playSoccerCareerCompletedRecordLock.mjs)

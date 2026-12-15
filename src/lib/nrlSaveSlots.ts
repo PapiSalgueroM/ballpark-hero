@@ -43,13 +43,11 @@ export function writeNrlSaveSlot(key: string, expected: string | null, next: str
   }
   let sourceChanged = false;
   const written = saveFence.write(key, () => {
-    if (backupKey !== undefined) {
-      if (localStorage.getItem(backupKey) !== expected) return false;
-      if (localStorage.getItem(key) !== expected) { sourceChanged = true; return false; }
-    }
+    if (backupKey !== undefined && localStorage.getItem(backupKey) !== expected) return false;
+    if (localStorage.getItem(key) !== expected) { sourceChanged = true; return false; }
     if (next === null) localStorage.removeItem(key);
     else localStorage.setItem(key, next);
-    return backupKey === undefined || localStorage.getItem(key) === next;
+    return localStorage.getItem(key) === next;
   }, backupKey !== undefined);
   return sourceChanged ? 'moved' : written;
 }
@@ -178,7 +176,7 @@ export function deleteNrlCareerSlot(entry: ContinueSave, active: string, checkpo
           return false;
         }
         storage.removeItem(key);
-        return true;
+        return storage.getItem(key) === null;
       } catch {
         return false;
       }
@@ -296,8 +294,10 @@ export function restoreNrlCheckpoint(entry: ContinueSave, active: string, checkp
           return false;
         }
         storage.setItem(key, checkpoint);
-        landed = true;
-        return true;
+        const after = storage.getItem(key);
+        landed = after === checkpoint;
+        if (!landed && (after !== active || storage.getItem(fenceKey) !== claimed)) moved = true;
+        return landed;
       } catch {
         return false;
       }

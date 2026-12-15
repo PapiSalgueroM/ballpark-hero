@@ -4,7 +4,7 @@
  "country": "England",
  "tierNames": [
   {
-   "from": "1990-91",
+   "from": "1989-90",
    "to": "1991-92",
    "name": "First Division"
   },
@@ -16,7 +16,7 @@
  ],
  "sizes": [
   {
-   "from": "1990-91",
+   "from": "1989-90",
    "to": "1990-91",
    "size": 20
   },
@@ -41,6 +41,187 @@
  },
  "generated": "2026-10-06",
  "seasons": [
+  {
+   "season": "1989-90",
+   "startYear": 1989,
+   "size": 20,
+   "tier": "First Division",
+   "clubs": [
+    {
+     "printed": [
+      "Liverpool",
+      "Liverpool"
+     ],
+     "canon": "Liverpool",
+     "pos": 1
+    },
+    {
+     "printed": [
+      "Aston Villa",
+      "Aston Villa"
+     ],
+     "canon": "Aston Villa",
+     "pos": 2
+    },
+    {
+     "printed": [
+      "Tottenham Hotspur",
+      "Tottenham Hotspur"
+     ],
+     "canon": "Tottenham",
+     "pos": 3
+    },
+    {
+     "printed": [
+      "Arsenal",
+      "Arsenal"
+     ],
+     "canon": "Arsenal",
+     "pos": 4
+    },
+    {
+     "printed": [
+      "Chelsea",
+      "Chelsea"
+     ],
+     "canon": "Chelsea",
+     "pos": 5
+    },
+    {
+     "printed": [
+      "Everton",
+      "Everton"
+     ],
+     "canon": "Everton",
+     "pos": 6
+    },
+    {
+     "printed": [
+      "Southampton",
+      "Southampton"
+     ],
+     "canon": "Southampton",
+     "pos": 7
+    },
+    {
+     "printed": [
+      "Wimbledon",
+      "Wimbledon"
+     ],
+     "canon": null,
+     "pos": 8
+    },
+    {
+     "printed": [
+      "Nottingham Forest",
+      "Nottingham Forest"
+     ],
+     "canon": "Nottingham Forest",
+     "pos": 9
+    },
+    {
+     "printed": [
+      "Norwich City",
+      "Norwich City"
+     ],
+     "canon": "Norwich City",
+     "pos": 10
+    },
+    {
+     "printed": [
+      "Queens Park Rangers",
+      "Queens Park Rangers"
+     ],
+     "canon": "QPR",
+     "pos": 11
+    },
+    {
+     "printed": [
+      "Coventry City",
+      "Coventry City"
+     ],
+     "canon": "Coventry City",
+     "pos": 12
+    },
+    {
+     "printed": [
+      "Manchester United",
+      "Manchester United"
+     ],
+     "canon": "Man United",
+     "pos": 13
+    },
+    {
+     "printed": [
+      "Manchester City",
+      "Manchester City"
+     ],
+     "canon": "Man City",
+     "pos": 14
+    },
+    {
+     "printed": [
+      "Crystal Palace",
+      "Crystal Palace"
+     ],
+     "canon": "Crystal Palace",
+     "pos": 15
+    },
+    {
+     "printed": [
+      "Derby County",
+      "Derby County"
+     ],
+     "canon": "Derby County",
+     "pos": 16
+    },
+    {
+     "printed": [
+      "Luton Town",
+      "Luton Town"
+     ],
+     "canon": null,
+     "pos": 17
+    },
+    {
+     "printed": [
+      "Sheffield Wednesday",
+      "Sheffield Wednesday"
+     ],
+     "canon": null,
+     "pos": 18
+    },
+    {
+     "printed": [
+      "Charlton Athletic",
+      "Charlton Athletic"
+     ],
+     "canon": "Charlton Athletic",
+     "pos": 19
+    },
+    {
+     "printed": [
+      "Millwall",
+      "Millwall"
+     ],
+     "canon": "Millwall",
+     "pos": 20
+    }
+   ],
+   "sources": [
+    {
+     "host": "rsssf.org",
+     "url": "https://www.rsssf.org/tablese/eng90.html",
+     "read": "2026-12-15"
+    },
+    {
+     "host": "11v11.com",
+     "url": "https://www.11v11.com/league-tables/league-division-one/01-june-1990/",
+     "read": "2026-12-15"
+    }
+   ],
+   "verified": true
+  },
   {
    "season": "1990-91",
    "startYear": 1990,

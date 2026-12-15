@@ -11,6 +11,9 @@ const site = new URL(process.env.BASE ?? 'http://127.0.0.1:4173');
 assert(site.protocol === 'http:' && site.hostname === '127.0.0.1');
 const control = process.env.SC_START_AGE_CONTROL ?? '';
 assert(control === '' || control === 'original');
+const openingYear = Number(process.env.SC_START_AGE_ERA ?? 2020);
+assert([1989, 2020].includes(openingYear));
+const eraOption = openingYear === 1989 ? '1989 English academy' : '2020s (2020 start)';
 const routePath = '/soccer-career';
 const key = 'soccerCareerSave';
 const byButton = (page, name) => page.getByRole('button', { name, exact: true });
@@ -58,7 +61,14 @@ try {
         if (process.env.SC_START_AGE_BUNDLE) assert.equal(build, '/assets/' + process.env.SC_START_AGE_BUNDLE);
         const name = `Academy Age ${age}`;
         await page.getByLabel('Player Name').fill(name);
-        for (const [label, option] of [['Nationality', /^England$/], ['Position', /^Striker/], ['Starting Era', /^2020s/]]) {
+        if (openingYear === 1989) {
+          await page.getByRole('combobox', { name: 'Nationality' }).click();
+          await page.getByRole('option', { name: /France$/ }).click();
+          await page.getByRole('combobox', { name: 'Starting Era' }).click();
+          assert(await page.getByRole('option', { name: eraOption, exact: true }).isDisabled());
+          await page.keyboard.press('Escape');
+        }
+        for (const [label, option] of [['Nationality', /England$/], ['Position', /^Striker/], ['Starting Era', eraOption]]) {
           await page.getByRole('combobox', { name: label }).click();
           await page.getByRole('option', { name: option }).click();
         }
@@ -76,8 +86,8 @@ try {
         let accepted = await stored(page, age);
         const academy = accepted.value.currentClub;
         assert.deepEqual([accepted.value.playerName, accepted.value.phase, accepted.value.seasons.length,
-          accepted.value.seasons[0].year, accepted.value.seasons[0].age, accepted.value.seasons[0].apps], [name, 'youth', 1, 2020, age, 0]);
-        const trail = [`2020/${age}`];
+          accepted.value.seasons[0].year, accepted.value.seasons[0].age, accepted.value.seasons[0].apps], [name, 'youth', 1, openingYear, age, 0]);
+        const trail = [`${openingYear}/${age}`];
         for (let current = age; current < 17; current++) {
           await byButton(page, 'Next Year').waitFor();
           const placement = page.getByRole('checkbox', { name: /Train with the first team/ });
@@ -87,7 +97,7 @@ try {
           const row = stepped.value.seasons.at(-1);
           assert.deepEqual(stepped.value.seasons.slice(0, -1), accepted.value.seasons);
           assert.deepEqual([row.year, row.age, row.type, row.club, stepped.value.intStats.caps],
-            [2021 + current - age, current + 1, 'youth', academy, 0]);
+            [openingYear + 1 + current - age, current + 1, 'youth', academy, 0]);
           assert(row.apps > 0);
           assert.equal(stepped.value.phase, current === 16 ? 'contract_offer' : 'youth');
           assert.equal(stepped.value.pendingOffers.length > 0, current === 16);

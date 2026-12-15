@@ -46,9 +46,9 @@ const { chromium } = pw;
 const BASE = process.env.BASE ?? process.env.SWEEP_BASE ?? 'http://localhost:4173';
 
 const CONTROL = process.env.NATION_JOB_CONTROL || '';
-/* The offer's return, as the minified chunk writes it: {nation:t,blurb:`${t} want you ...`.
+/* The offer return as the minified chunk writes it: {nation:t,blurb:`${t} want you ...`.
    Property names and string literals survive minifying; nationOfferFor's name does not. */
-const OFFER = /\{nation:[\w$]+,blurb:`\$\{[\w$]+\} want you for the national team alongside the /g;
+const OFFER = /\{nation:[\w$]+,blurb:`\$\{[\w$]+\} want you to coach their tournament campaigns alongside your job at /g;
 /* Fix review of Round 1314: the control of the two "exactly once" tile checks. The Rival watch
    hub tile, always on the hub, is served with the title Manager, so a second tile carries the
    title the walk looks for (the failure Round 928's "Managers" switcher caused through a
@@ -170,7 +170,7 @@ say(await offer.count() === 1, 'the offer card is on the manager panel', true);
 
 const offerText = await offer.innerText();
 say(/England/.test(offerText), `an English club's manager is offered England (${offerText.split('\n')[1] ?? ''})`);
-say(/summer/i.test(offerText), 'the offer is honest that it is a summer job');
+say(/coach their tournament campaigns alongside your job at Manchester City/i.test(offerText), 'the offer explains how the international job fits alongside the club job');
 
 console.log('3) Taking it holds both jobs');
 await offer.locator('button').click();

@@ -142,6 +142,8 @@ import { buildSoccerOfferReview } from "@/lib/soccerOfferReview";
 import type { SignedNote } from "@/components/soccer-career/SignedSlip";
 import { AcademyFocusPicker, AcademyPlacementRecord, AcademyReportCard } from "@/components/soccer-career/AcademyReportCard";
 import { AcademyInvitations } from "@/components/soccer-career/AcademyInvitations";
+import { YouthInternationalPanel } from "@/components/soccer-career/YouthInternationalPanel";
+import { playYouthInternationalKnockout, playYouthInternationalRound } from "@/lib/soccerCareerYouthInternational";
 import { InternationalReturnCard } from "@/components/soccer-career/InternationalReturnCard";
 import { internationalReturnEligibility, makeInternationallyAvailable } from "@/lib/soccerInternationalReturn";
 import { savedAcademyReport, academyFocusOf, academyPlacementOf, canBookFirstTeamTraining, hasFirstTeamPlacement, PLACEMENT_SENIOR_GAMES, PLACEMENT_YOUTH_GAMES, withAcademyFocus, withFirstTeamTraining, type AcademyFocus } from "@/lib/soccerCareerAcademy";
@@ -1889,6 +1891,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               signedNote={signedNote && signedNote.forCareer === career ? signedNote : null}
               onAcademyFocus={handleAcademyFocus}
               onCareerPatch={handleCareerPatch}
+              youthInternationalCareer={admittedCareer}
               onCurrencyChange={() => setCurrencyTick(t => t + 1)}
               onAgentChange={handleChangeAgent}
               onNextSeason={handleNextSeason}
@@ -3584,7 +3587,7 @@ function SocialMediaActionCard({ career, onAction, onCoverAthlete, onDismiss }: 
 }
 
 /* ─── Game Screen ─── */
-function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick, onPlayContinentalFinal, onPlayPlayedLeague, onPlayPreparedLeague, playedLeagueDisabled, onAcceptOffer, onDismissSummary, onDismissNewspaper, onStay, onSignExtension, onRequestTransfer, onAcceptLoan, onEventChoice, onDismissDebut, onDismissWorldCup, onWorldCupSpeech, onRetireInternational, onReturnInternational, onDismissRivalryEvent, onDismissBallonDor, onBdorSpeech, onManualRetire, onPostRetirement, onCoachingStart, onAdvanceManager, onManagerReviewModeChange, onManagerJobResolve, onAcceptManagerOffer, onEndManager, onShare, onNewCareer, onOpenSaves, onOpenPhone, onSocialMediaAction, onCoverAthlete, onDismissSocialMedia, onMoralDilemmaChoice, onRehabChoice, onDismissMoralDilemma, onDismissAppeal, onAcceptRetirement, onDeclineRetirement, onAnnounceFarewell, onPunditAction, onEndPundit, onAdvanceOwner, onEndOwner, onCurrencyChange, onAgentChange, timelineRef, signedNote, onAcademyFocus, onCareerPatch, arrival }: {
+function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick, onPlayContinentalFinal, onPlayPlayedLeague, onPlayPreparedLeague, playedLeagueDisabled, onAcceptOffer, onDismissSummary, onDismissNewspaper, onStay, onSignExtension, onRequestTransfer, onAcceptLoan, onEventChoice, onDismissDebut, onDismissWorldCup, onWorldCupSpeech, onRetireInternational, onReturnInternational, onDismissRivalryEvent, onDismissBallonDor, onBdorSpeech, onManualRetire, onPostRetirement, onCoachingStart, onAdvanceManager, onManagerReviewModeChange, onManagerJobResolve, onAcceptManagerOffer, onEndManager, onShare, onNewCareer, onOpenSaves, onOpenPhone, onSocialMediaAction, onCoverAthlete, onDismissSocialMedia, onMoralDilemmaChoice, onRehabChoice, onDismissMoralDilemma, onDismissAppeal, onAcceptRetirement, onDeclineRetirement, onAnnounceFarewell, onPunditAction, onEndPundit, onAdvanceOwner, onEndOwner, onCurrencyChange, onAgentChange, timelineRef, signedNote, onAcademyFocus, onCareerPatch, youthInternationalCareer, arrival }: {
   /** Round 1330: set once per Begin Career ("begin-" and a count), null otherwise; the hub lands on the player card when it changes. */
   arrival?: string | null;
   career: CareerState;
@@ -3595,6 +3598,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   onAcademyFocus?: (focus: AcademyFocus | null) => void;
   /** Round 1047: the Season Centre's moments write through this. */
   onCareerPatch?: (fn: (prev: CareerState) => CareerState) => void;
+  youthInternationalCareer: CareerState | null;
   onNextSeason: () => void;
   onPlayShieldKick: () => void;
   onPlayContinentalFinal: () => void;
@@ -4218,6 +4222,17 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
           {/* Round 973: one optional focus for the academy year about to be played. */}
           {(career.phase === "youth" || career.phase === "playing" || career.phase === "retired") && (
             <AcademyInvitations career={career} clubs={clubs} onCareer={onCareerPatch} />
+          )}
+          {youthInternationalCareer && onCareerPatch && (
+            <YouthInternationalPanel career={youthInternationalCareer} disabled={playedLeagueDisabled}
+              onPlay={(id, round, tactic) => onCareerPatch(prev => {
+                const youthInternationals = playYouthInternationalRound(prev, prev.youthInternationals, id, round, tactic);
+                return youthInternationals ? { ...prev, youthInternationals } : prev;
+              })}
+              onPlayKnockout={(id, stage, tactic) => onCareerPatch(prev => {
+                const youthInternationals = playYouthInternationalKnockout(prev, prev.youthInternationals, id, stage, tactic);
+                return youthInternationals ? { ...prev, youthInternationals } : prev;
+              })} />
           )}
           {career.phase === "youth" && onAcademyFocus && (
             <AcademyFocusPicker position={career.position} focus={academyFocusOf(career)} onPick={onAcademyFocus} />

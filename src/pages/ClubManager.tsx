@@ -18,7 +18,7 @@ import {
   developingPlayers, INTENSITY_INFO, FOCUS_INFO,
   brokenPromises, DEFAULT_ERA_ID, eraById, projectedXIAvg, CM_BASE_YEAR,
   worldSeasonLabel, pressOf, pressHeadline, preMatchRead, cabinetTrophyLabel,
-  nationOfferFor, SHOOTOUT_MAX_ORDER, shootoutOrderOf, cupSatOutBy, leagueStarted, uclProgressRank,
+  nationApplicationFor, nationOfferFor, SHOOTOUT_MAX_ORDER, shootoutOrderOf, cupSatOutBy, leagueStarted, uclProgressRank,
 } from '@/lib/clubManager';
 // Round 1035: the A-League Men's squads come from their own generated file.
 import { generatedLeagueCountClauses, generatedLeagueMonthClause } from '@/data/clubManagerWorldRosters';
@@ -851,6 +851,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
   /* Round 202: does a federation want him this season? Recomputed on every
      render because it depends on the record, which moves every week. */
   const nationOffer = nationOfferFor(c);
+  const nationApplication = nationOffer ? null : nationApplicationFor(c);
   const fx = g.nextFx;
   const objStatuses = objectiveStatuses(c);
   // Round 74: tile summaries.
@@ -1129,8 +1130,12 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                 );
               })(),
               {
-                accent: !!c.approach || !!nationOffer || c.jobHunt?.open?.status === 'accepted',
-                value: c.jobHunt?.open?.status === 'accepted' ? '✅ A club said yes' : c.approach ? '📞 A club is calling' : nationOffer ? '🌐 Your country is calling' : recordLine(c.careerStats),
+                accent: !!c.approach || !!nationOffer || !!nationApplication || c.jobHunt?.open?.status === 'accepted',
+                value: c.jobHunt?.open?.status === 'accepted' ? '✅ A club said yes'
+                  : c.approach ? '📞 A club is calling'
+                    : nationOffer ? '🌐 Your country is calling'
+                      : nationApplication ? `🌐 Apply to coach ${nationApplication}`
+                        : recordLine(c.careerStats),
                 sub: c.jobHunt?.open?.status === 'accepted'
                   ? `${c.jobHunt.open.club}: now or in the summer`
                   : c.approach

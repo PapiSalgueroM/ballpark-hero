@@ -37,13 +37,14 @@ vi.mock('@/lib/freshBuild', async original => ({
 }));
 vi.mock('@/components/ui/select', () => ({
   Select: ({ value, onValueChange, children }: any) => <select value={value} onChange={event => onValueChange(event.target.value)}>{children}</select>,
-  SelectContent: ({ children }: any) => <>{children}</>, SelectItem: ({ value, children }: any) => <option value={value}>{children}</option>,
+  SelectContent: ({ children }: any) => <>{children}</>, SelectItem: ({ value, disabled, children }: any) => <option value={value} disabled={disabled}>{children}</option>,
   SelectGroup: ({ children }: any) => <>{children}</>, SelectLabel: () => null, SelectTrigger: () => null, SelectValue: () => null,
 }));
 
 import * as E from '@/lib/soccerCareerEngine';
 import { attrTreeFor, defaultPhysique } from '@/lib/soccerCareerAttributes';
 import { adjustClubsForYear } from '@/lib/careerEras';
+import { CAREER_LEAGUE_SEASONS } from '@/data/careerLeagueSeasons';
 import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION } from '@/lib/soccerCareerSave';
 import { withFirstTeamTraining } from '@/lib/soccerCareerAcademy';
 import SoccerCareer, { getCreationSupport } from '@/pages/SoccerCareer';
@@ -122,6 +123,61 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Soccer Career creation roll belongs to its selected position', () => {
+  it('limits the 1989 starting world to verified English division members', () => {
+    const first = CAREER_LEAGUE_SEASONS['Premier League'][1989];
+    const second = CAREER_LEAGUE_SEASONS.Championship[1989];
+    expect(first).toMatchObject({ name: 'First Division', size: 20 });
+    expect(second).toMatchObject({ name: 'Second Division', size: 24 });
+    const candidates = adjustClubsForYear(E.FALLBACK_CLUBS, 1989);
+    expect(candidates.filter(club => club.league === 'Premier League').map(club => club.name).sort()).toEqual([...first.clubs].sort());
+    expect(candidates.filter(club => club.league === 'Championship').map(club => club.name).sort()).toEqual([...second.clubs].sort());
+    expect(candidates.every(club => club.country === 'England')).toBe(true);
+    expect(candidates.find(club => club.name === 'Man City')?.league).toBe('Premier League');
+    expect(candidates.find(club => club.name === 'Leeds United')?.league).toBe('Championship');
+    expect(candidates.some(club => club.name === 'Brentford')).toBe(false);
+    expect(adjustClubsForYear(E.FALLBACK_CLUBS, 1990).some(club => club.country === 'France')).toBe(true);
+  });
+
+  it.each([13, 16])('starts the 1989 English academy at age %i and plays a senior season after reload', async age => {
+    let view = prepare();
+    const [nationality, , era] = view.container.querySelectorAll('select');
+    const early = view.getByRole('option', { name: '1989 English academy' });
+    expect(early).toBeEnabled();
+    fireEvent.change(era, { target: { value: '1989' } });
+    if (age === 13) {
+      fireEvent.change(nationality, { target: { value: 'France' } });
+      expect(early).toBeDisabled();
+      expect(begin(view)).toBeDisabled();
+      fireEvent.change(nationality, { target: { value: 'England' } });
+      expect(view.getByRole('button', { name: /Generate Starting Potential/ })).toBeDisabled();
+      fireEvent.change(era, { target: { value: '1989' } });
+    }
+    fireEvent.click(view.getByRole('radio', { name: String(age) }));
+    roll(view);
+    settle();
+    const shown = placement(view)!;
+    fireEvent.click(begin(view));
+    const opened = saved()!;
+    expect(opened).toMatchObject({ age, era: '1989', academyClubName: shown.name, phase: 'youth' });
+    expect(CAREER_LEAGUE_SEASONS[opened.currentLeague][1989].clubs).toContain(shown.name);
+    expect(opened.seasons[0]).toMatchObject({ year: 1989, type: 'youth', club: shown.name + ' Youth' });
+    expect(opened.rival).toBeNull();
+    view.unmount();
+    view = mount();
+    expect(saved()!.seasons).toEqual(opened.seasons);
+
+    for (let currentAge = age; currentAge < 17; currentAge++) {
+      fireEvent.click(view.getByRole('button', { name: 'Next Year' }));
+      expect(saved()!.seasons.at(-1)).toMatchObject({ year: 1990 + currentAge - age, type: 'youth' });
+    }
+    await act(async () => { await import('@/components/soccer-career/SoccerOfferReview'); });
+    fireEvent.click(view.getByRole('button', { name: `Review contract with ${shown.name}` }));
+    fireEvent.click(view.getByRole('button', { name: 'Sign contract' }));
+    expect(saved()!.phase).toBe('playing');
+    fireEvent.click(view.getByRole('button', { name: 'Next Season' }));
+    expect(saved()!.seasons.at(-1)).toMatchObject({ year: 1991 + 16 - age, type: 'playing', club: shown.name });
+  });
+
   it('restores setup after a reload that interrupted the initial engine load', async () => {
     const onBegin = vi.fn();
     const first = render(<MemoryRouter><SoccerCareerCreator onBegin={onBegin} loadSupport={() => new Promise<never>(() => {})} /></MemoryRouter>);

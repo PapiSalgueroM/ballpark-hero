@@ -259,6 +259,82 @@ describe('NRL career slots', () => {
     expect(raw(NRL_SAVE_KEY)).toBe(first);
   });
 
+  it('retries the exact Quick Sim when a normal save silently keeps the earlier bytes', () => {
+    const first = JSON.stringify(storm());
+    const second = JSON.stringify(perth());
+    const expected = JSON.stringify(reduceNrlCareer(readNrlCareerSave(second)!, { type: 'advance' }));
+    const fence = fenceKeyOf(secondKey);
+    localStorage.setItem(NRL_SAVE_KEY, first);
+    localStorage.setItem(secondKey, second);
+    localStorage.setItem(fence, '4');
+    open('?slot=2');
+    const set = Storage.prototype.setItem;
+    const ignored = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key !== secondKey) set.call(this, key, value);
+    });
+    click('Quick Sim');
+    expect(raw(secondKey)).toBe(second);
+    expect(screen.getByRole('button', { name: 'Retry save' })).toBeVisible();
+    expect(raw(fence)).toBe('4');
+    expect(ignored.mock.calls.filter(([key]) => key === secondKey)).toEqual([[secondKey, expected]]);
+    ignored.mockRestore();
+
+    const accepted = vi.spyOn(Storage.prototype, 'setItem');
+    click('Retry save');
+    expect(raw(secondKey)).toBe(expected);
+    expect(raw(fence)).toBe('5');
+    expect(accepted.mock.calls.filter(([key]) => key === secondKey)).toEqual([[secondKey, expected]]);
+    expect(screen.queryByRole('button', { name: 'Retry save' })).toBeNull();
+    expect(raw(NRL_SAVE_KEY)).toBe(first);
+  });
+
+  it('acknowledges ordinary deletion only after the active slot is actually removed', () => {
+    const first = JSON.stringify(storm());
+    const second = JSON.stringify(perth());
+    const fence = fenceKeyOf(secondKey);
+    localStorage.setItem(NRL_SAVE_KEY, first);
+    localStorage.setItem(secondKey, second);
+    localStorage.setItem(fence, '4');
+    open('?slot=2&view=saves');
+    const remove = Storage.prototype.removeItem;
+    const ignored = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key) {
+      if (key !== secondKey) remove.call(this, key);
+    });
+    click('Delete slot 2');
+    click('Delete career');
+    expect(raw(secondKey)).toBe(second);
+    expect(screen.getByText('This browser could not finish deleting the career.')).toBeVisible();
+    expect(raw(fence)).toBe('4');
+    ignored.mockRestore();
+
+    click('Delete slot 2');
+    click('Delete career');
+    expect(raw(secondKey)).toBeNull();
+    expect(raw(fence)).toBe('5');
+    expect(raw(NRL_SAVE_KEY)).toBe(first);
+  });
+
+  it('leaves a newer ordinary save untouched when it changes before the fenced callback', () => {
+    const initial = perth();
+    const first = JSON.stringify(initial);
+    const newer = JSON.stringify(reduceNrlCareer(initial, { type: 'advance' }));
+    const oldDraft = JSON.stringify(reduceNrlCareer(initial, { type: 'startLive' }));
+    expect(new Set([first, newer, oldDraft]).size).toBe(3);
+    const fence = fenceKeyOf(secondKey);
+    localStorage.setItem(secondKey, first);
+    localStorage.setItem(fence, '4');
+    saveFence.adopt(secondKey);
+    const set = Storage.prototype.setItem;
+    const race = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      set.call(this, key, value);
+      if (key === fence && value === '5') set.call(this, secondKey, newer);
+    });
+    const outcome = writeNrlSaveSlot(secondKey, first, oldDraft);
+    expect({ outcome, heldNewerBytes: raw(secondKey) === newer,
+      fence: raw(fence), slotWrites: race.mock.calls.filter(([key]) => key === secondKey).length,
+    }).toEqual({ outcome: 'moved', heldNewerBytes: true, fence: '4', slotWrites: 0 });
+  });
+
   it('confirms deletion for one slot, rejects a changed receipt, and fences a successful delete', () => {
     const first = JSON.stringify(storm());
     const second = perth();

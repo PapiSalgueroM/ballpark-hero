@@ -983,6 +983,7 @@ export interface CareerStorySeason {
 }
 
 export interface CareerState {
+  youthInternationals?: import('@/lib/soccerCareerYouthInternational').YouthInternationalRun[];
   importedFromFile?: true;
   restoredFromCheckpoint?: true;
   restoredFromAccount?: true;
