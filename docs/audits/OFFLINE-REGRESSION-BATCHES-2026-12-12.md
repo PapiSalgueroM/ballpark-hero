@@ -93,7 +93,11 @@ The repeat on `index-C23ryc4i.js` ran the same 189 paths and four widths with ze
 
 A later sweep on `index-D6RP61fK.js` completed the same 756 checks. It sampled zero text at 768 pixels on College Grid. Three isolated runs reached the normal screen within 256 ms. Holding only the shared stylesheet recreated the exact empty-text state while the boot logo was visible. Holding the College Grid module instead showed the React loading message. The fleet run retained the single finding because it collected no resource timings for that sample. [Sweep harness](../../scripts/sweepGames.mjs)
 
-The repeat on `index-BH2bO1L8.js` reported progress through 600 checks without a finding before the verification drive ran out of space. It produced no final results file. The full repeat remains open.
+The repeat on `index-BH2bO1L8.js` reported progress through 600 checks without a finding before the verification drive ran out of space. It produced no final results file. The December 15 follow-up completed all four widths.
+
+### December 15 four-viewport repeat
+
+Both `index-C5HJFSLT.js` and the final historical update `index-DfBBqfiG.js` completed 189 offline Chromium routes at each of 320, 390, 768 and 1366 pixels. Each full run passed 756 checks with zero page errors, blank screens, overflow or leaked values. All four lanes confirmed the same final entry and Club Manager document bytes and produced empty findings files. The targeted browser journeys separately verified actions inside the games.
 
 ## Ninth offline batch
 

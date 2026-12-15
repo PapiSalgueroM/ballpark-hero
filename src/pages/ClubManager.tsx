@@ -40,7 +40,7 @@ import { ClubManagerClubList } from '@/components/club-manager/ClubManagerClubLi
 import { ClubManagerFrame, ClubManagerStartup } from '@/components/club-manager/ClubManagerFrame';
 import { SoccerTransferNoticeTarget as SaveRecoveryNoticeTarget } from '@/components/BrokenSaveRestore';
 import { ClubHeading, ClubStatus, LeagueSeasonNotice } from '@/components/club-manager/ClubManagerHubHeader';
-import { ClubManagerEraPicker, ClubManagerPickerHeading } from '@/components/club-manager/ClubManagerEraPicker';
+import { ClubManagerEraPicker, ClubManagerPickerHeading, HistoricalMatchesTile } from '@/components/club-manager/ClubManagerEraPicker';
 import { CURRENCIES, STRICTNESS_DEFAULT, STRICTNESS_INFO, levelFrom, noSackFrom, startOptionsOf } from '@/lib/clubManagerStart';
 import { DIFFICULTY_INFO } from '@/lib/managerDifficulty';
 import { POINTS_CAP, readPointsIndex } from '@/lib/cmSavePointsStore';
@@ -127,6 +127,7 @@ const PressScreen = lazy(() => import('@/components/club-manager/PressScreen').t
 const MatchCentre = lazy(() => import('@/components/club-manager/MatchCentre').then(m => ({ default: m.MatchCentre })));
 const LiveSimScreen = lazy(() => import('@/components/club-manager/LiveSimScreen').then(m => ({ default: m.LiveSimScreen })));
 const LiveShootoutPanel = lazy(() => import('@/components/club-manager/LiveShootoutPanel').then(m => ({ default: m.LiveShootoutPanel })));
+const Spain1950MatchesScreen = lazy(() => import('@/components/club-manager/Spain1950MatchScreen').then(m => ({ default: m.Spain1950MatchesScreen })));
 
 function WorldEditorTile({ movedCount, onOpen }: { movedCount: number; onOpen: () => void }) {
   return (
@@ -213,6 +214,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
      idea as the era choice on the My Career create screen, laid out as tiles
      because this game is tiles. */
   const [pickStep, setPickStep] = useState<'era' | 'nation' | 'world' | 'league' | 'team' | 'custom' | 'manager'>('era');
+  const [historicalMatchOpen, setHistoricalMatchOpen] = useState(false);
   const [pickEra, setPickEra] = useState<string>(DEFAULT_ERA_ID);
   const [pickNation, setPickNation] = useState<NationDef | null>(null);
   const [pickLeagueId, setPickLeagueId] = useState<string | null>(null);
@@ -377,6 +379,11 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
     </>
   );
 
+  const historicalMatchTile = <HistoricalMatchesTile onOpen={() => setHistoricalMatchOpen(true)} />;
+  if (historicalMatchOpen) {
+    return <ScreenLoading><Spain1950MatchesScreen onBack={() => setHistoricalMatchOpen(false)} /></ScreenLoading>;
+  }
+
   /* ================= BOOT ================= */
   if (g.phase === 'boot') {
     /* Round 832: an era save waits for its era's squads, and a failed fetch
@@ -422,6 +429,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           onDelete={g.removeSlot}
           onImported={g.refreshSlots}
         />
+        {historicalMatchTile}
       </Suspense>
     );
   }
@@ -477,6 +485,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
 
         {pickStep === 'era' && <ClubManagerEraPicker onPick={pickEraAndContinue}
           onBackToManagers={g.slots.some(v => v.summary && !v.active) ? g.showSlots : undefined} />}
+        {pickStep === 'era' && historicalMatchTile}
 
         {/* -------- Step 1: nation -------- */}
         {pickStep === 'nation' && (

@@ -28,6 +28,7 @@ export const CLUB_MANAGEMENT_CONTENT: GameContentMap = {
         heading: "Pick an era, a nation and a real club",
         items: [
           "Pick your era (today, 2020-21, 2015-16, 2010-11 or 2005-06), then your nation, your league, and your club. Every tile quotes what that board will actually demand.",
+          "Open Historical matches to replay any of the eight 1950 Spanish opening fixtures. Start from the published lineups, choose tactics for each half and save the result separately from your club career.",
           "You pick how hard Club Manager plays when you start, from Very Easy through Easy, Medium and Hard to Impossible, and you can change it in Options any time between matches. A change counts from your next match and your next cheque (the market's prices to you change straight away), and nothing you have already played changes. Easy and Very Easy give you a kinder board, more money, cheaper signings and weaker opponents, but a career that is ever on either posts no leaderboard scores from then on.",
         ],
         subsections: [
