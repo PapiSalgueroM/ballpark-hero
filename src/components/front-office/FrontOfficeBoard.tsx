@@ -15,7 +15,7 @@ import {
   defenceRating,
   conferenceOf, conferenceSeeds, executeTalksTrade,
   REGULAR_WEEKS, cleanNflGamePersonnel, setTwoTightEndPlan, twoTightEndSkill, readNflSettledWeek, settleNflWeekResults,
-  type LeagueState, type Prospect, type PlayoffRound,
+  type LeagueState, type NflInjuryDiagnosis, type Prospect, type PlayoffRound,
   ensureFoLeagueIds, NFL_ROSTER_MIN,
   /* Round 723: the depth chart the sim reads, and the franchise tag. */
   DEPTH_GROUPS, depthChart, swapDepth, starterIds, hasSavedDepth, resetDepth, type DepthPos,
@@ -823,8 +823,9 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
        the week; with it off the week is called exactly as before. */
     const deskWeek = gm ? nflDeskWeekOptions(gm, lg, myTeam) : null;
     const scheduled = lg.teams[myTeam].practiceElevations?.filter(entry => entry.week === lg.week && !entry.played) ?? [];
+    const injuryEntries: NflInjuryDiagnosis[] = [];
     const { injuries, aiLog, told } = withPracticeElevations(lg, myTeam, () => {
-      const injuries = deskWeek ? injuryPass(lg.teams, Math.random, deskWeek.weeksFor) : injuryPass(lg.teams, Math.random);
+      const injuries = injuryPass(lg.teams, Math.random, deskWeek?.weeksFor, { team: myTeam, entries: injuryEntries });
       const aiLog = aiWeeklyMoves(lg, myTeam, Math.random);
       const games = lg.schedule[lg.week - 1].map(g => (deskWeek ? simGame(g, lg.teams, Math.random, deskWeek.edges) : simGame(g, lg.teams, Math.random)));
       /* The actual game and the scoring credits use the same active players. */
@@ -859,7 +860,7 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
       feed.push(outForPlayoffs ? `🚑 ${inj.player} is out for the playoffs.` : `🚑 ${inj.player} is out ${inj.weeks} week${inj.weeks === 1 ? '' : 's'}.`);
     }
     feed.push(...aiLog.slice(0, 2).map(l => `📰 ${l}`));
-    lg.schedule[lg.week - 1] = settleNflWeekResults(lg, told.map(t => t.game), myTeam);
+    lg.schedule[lg.week - 1] = settleNflWeekResults(lg, told.map(t => t.game), myTeam, injuryEntries);
     setNewsFeed(feed);
     setFeedSlam(null);
 

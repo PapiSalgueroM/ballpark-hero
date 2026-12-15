@@ -26,6 +26,10 @@ const cells = (name: RegExp) => {
 };
 const scores = (games: GmGame[]) => games.map(game => [`${game.home} ${game.homeScore}`, `${game.awayScore} ${game.away}`]);
 const scoreTuples = (league: LeagueState) => league.schedule.map(week => week.map(game => [game.home, game.away, game.homeScore, game.awayScore]));
+const playedWeek = (week: number) => fireEvent.change(screen.getByRole('combobox', { name: 'Played week' }), { target: { value: String(week) } });
+const recordedInjuries = () => screen.queryByRole('list', { name: 'Recorded injuries' });
+const injuryLines = () => within(screen.getByRole('list', { name: 'Recorded injuries' })).getAllByRole('listitem').map(row => row.textContent);
+const archiveInjuries = (league: LeagueState) => ({ team: 'SEA', weeks: league.schedule.flat().flatMap(game => game.injuryReport ? [game.injuryReport] : []) });
 
 function expectPlayoffBook(book: GmBracketSave | undefined, recap: ReturnType<typeof read>) {
   expect(book).toMatchObject({ v: 1, format: 'nfl-14', season: recap.league.season, seeds: expect.any(Array) });
@@ -69,6 +73,73 @@ function draftNextPick() {
 beforeAll(async () => { await loadNflCareerKit(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
 
+it('retains the real Week 1 injuries after Week 2 is saved and reopened', () => {
+  const team = 'SEA';
+  const league = initLeague(keyedRng('NFL Front Office regular archive audit'), { depth: FO_DEPTH, userTeam: team });
+  localStorage.setItem(key, JSON.stringify({ league, myTeam: team, phase: 'hub', trust: 100 }));
+  vi.spyOn(Math, 'random').mockImplementation(keyedRng('nfl injury history 0'));
+  const view = render(<FrontOfficeBoard />);
+  fireEvent.click(screen.getByText('This week'));
+  fireEvent.click(screen.getByRole('button', { name: 'Play Week 1' }));
+  expect(screen.getByText(/Leonard Williams is out 3 weeks/)).toBeInTheDocument();
+  const first = read().league.schedule[0];
+  const receipt = first.find(game => game.home === team)?.injuryReport;
+  expect(receipt).toEqual({ v: 1, team, season: league.season, week: 1, entries: [
+    ['Leonard Williams', 3], ['Rylie Mills', 1], ['Brandon Pili', 3],
+  ].map(([name, weeks]) => [league.teams[team].players.find(player => player.name === name)!.id, name, weeks]) });
+  expect(first.filter(game => game.injuryReport)).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Play Week 2' }));
+  expect(screen.queryByText(/Leonard Williams is out 3 weeks/)).toBeNull();
+  const accepted = raw();
+  view.unmount();
+  let reopened = render(<FrontOfficeBoard />);
+  fireEvent.click(screen.getByText('This week'));
+  playedWeek(1);
+  expect(cells(/^Week 1 league scores$/)).toEqual(scores(first));
+  expect(injuryLines()).toEqual([
+    'Leonard Williams · 3 weeks out', 'Rylie Mills · 1 week out', 'Brandon Pili · 3 weeks out',
+  ]);
+  expect(raw()).toBe(accepted);
+  reopened.unmount();
+  for (const fault of ['legacy', 'wrong season', 'wrong week', 'duplicate athlete', 'excess duration']) {
+    const variant = JSON.parse(accepted);
+    const game = variant.league.schedule[0].find((row: GmGame) => row.home === team);
+    if (fault === 'legacy') delete game.injuryReport;
+    else if (fault === 'wrong season') game.injuryReport.season += 1;
+    else if (fault === 'wrong week') game.injuryReport.week += 1;
+    else if (fault === 'duplicate athlete') game.injuryReport.entries[1][0] = game.injuryReport.entries[0][0];
+    else game.injuryReport.entries[0][2] = 5;
+    const changed = JSON.stringify(variant);
+    expect(changed).not.toBe(accepted);
+    localStorage.setItem(key, changed);
+    reopened = render(<FrontOfficeBoard />);
+    fireEvent.click(screen.getByText('This week'));
+    playedWeek(1);
+    expect(recordedInjuries()).toBeNull();
+    expect(cells(/^Week 1 league scores$/)).toEqual(scores(first));
+    expect(screen.getByText('SEA rating changes')).toBeVisible();
+    expect(raw()).toBe(changed);
+    reopened.unmount();
+  }
+});
+
+it('keeps an admitted earlier partial week without inventing an opponent for a club injury', () => {
+  const team = 'SEA';
+  const league = initLeague(keyedRng('NFL Front Office regular archive audit'), { depth: FO_DEPTH, userTeam: team });
+  league.schedule[0] = league.schedule[0].filter(game => game.home !== team && game.away !== team);
+  expect(league.schedule[0]).toHaveLength(15);
+  localStorage.setItem(key, JSON.stringify({ league, myTeam: team, phase: 'hub', trust: 100 }));
+  vi.spyOn(Math, 'random').mockImplementation(keyedRng('nfl injury history 0'));
+  render(<FrontOfficeBoard />);
+  fireEvent.click(screen.getByText('This week'));
+  fireEvent.click(screen.getByRole('button', { name: 'Play Week 1' }));
+  expect(screen.getByText(/Leonard Williams is out 3 weeks/)).toBeInTheDocument();
+  expect(read().league.week).toBe(2);
+  expect(cells(/^Week 1 league scores$/)).toHaveLength(15);
+  expect(read().league.schedule[0].every(game => game.home !== team && game.away !== team && !game.injuryReport)).toBe(true);
+  expect(recordedInjuries()).toBeNull();
+});
+
 it('commits a complete saved scoreboard with the draft rollover and reopens it without saving', () => {
   const league = initLeague(keyedRng('NFL Front Office regular archive audit'), { depth: FO_DEPTH, userTeam: 'SEA' });
   localStorage.setItem(key, JSON.stringify({ league, myTeam: 'SEA', phase: 'hub', trust: 100 }));
@@ -105,7 +176,7 @@ it('commits a complete saved scoreboard with the draft rollover and reopens it w
   expect(raw()).toBe(previous);
   expect(read().league.schedule).toEqual(closed.schedule);
   const earlier = JSON.parse(refused[0]).league.regularSeasonArchive;
-  expect(earlier).toEqual([{ v: 1, season: closed.season, weeks: expected, playoffs: expect.any(Object) }]);
+  expect(earlier).toEqual([{ v: 1, season: closed.season, weeks: expected, playoffs: expect.any(Object), injuries: archiveInjuries(closed) }]);
   expectPlayoffBook(earlier[0].playoffs, recap);
   write.mockRestore();
   fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
@@ -190,7 +261,8 @@ it('commits a complete saved scoreboard with the draft rollover and reopens it w
   const reopened = read();
   expect(reopened).toMatchObject({ phase: 'hub', league: { season: closed.season + 2, week: 1 } });
   const archive = reopened.league.regularSeasonArchive!;
-  expect(archive).toEqual([original, { v: 1, season: closed.season + 1, weeks: scoreTuples(secondRecap.league), playoffs: expect.any(Object) }]);
+  expect(archive).toEqual([original, { v: 1, season: closed.season + 1, weeks: scoreTuples(secondRecap.league),
+    playoffs: expect.any(Object), injuries: archiveInjuries(secondRecap.league) }]);
   expectPlayoffBook(archive[1].playoffs, secondRecap);
   console.log(`NFL scoreboard storage: ${Buffer.byteLength(JSON.stringify(archive[0]))} and ${Buffer.byteLength(JSON.stringify(archive[1]))} UTF-8 bytes for 272 regular and 13 playoff scores each`);
   const withDamagedEarlier = { ...reopened.league, regularSeasonArchive: [corrupt, archive[1]] };
@@ -229,7 +301,7 @@ it('preserves the real two-tight-end result in its settled week after winter', (
   const team = 'SEA';
   const league = initLeague(keyedRng('NFL Front Office regular archive audit'), { depth: FO_DEPTH, userTeam: team });
   localStorage.setItem(key, JSON.stringify({ league, myTeam: team, phase: 'hub', trust: 100 }));
-  vi.spyOn(Math, 'random').mockImplementation(keyedRng('NFL archive rollover'));
+  vi.spyOn(Math, 'random').mockImplementation(keyedRng('nfl injury history 0'));
   render(<FrontOfficeBoard />);
   fireEvent.click(screen.getByText('This week'));
   fireEvent.change(screen.getByRole('combobox', { name: /Offensive personnel this week/ }), { target: { value: 'two-te' } });
@@ -287,6 +359,8 @@ it('preserves the real two-tight-end result in its settled week after winter', (
   expect(raw()).toBe(before);
   const archive = JSON.parse(refused[0]).league.regularSeasonArchive[0];
   expect(archive.personnel).toEqual({ team, games: [[1, first?.home, first?.away, 'used'], [2, second?.home, second?.away, 'unavailable']] });
+  expect(archive.injuries).toEqual(archiveInjuries(recap.league));
+  expect(archive.injuries.weeks[0]).toEqual(first?.injuryReport);
   expect(archive.weeks).toEqual(scoreTuples(recap.league));
   expectPlayoffBook(archive.playoffs, recap);
   fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
@@ -303,6 +377,8 @@ it('preserves the real two-tight-end result in its settled week after winter', (
   expect(cells(/2026.*Week 1 league scores/)).toEqual(scores(recap.league.schedule[0]));
   expect(raw()).toBe(rolled);
   expect(within(historical).getByText('Your club played with two tight ends.')).toBeVisible();
+  const firstInjuries = ['Leonard Williams · 3 weeks out', 'Rylie Mills · 1 week out', 'Brandon Pili · 3 weeks out'];
+  expect(injuryLines()).toEqual(firstInjuries);
   const choose = (week: number) => fireEvent.change(screen.getByRole('combobox', { name: 'Played week' }), { target: { value: String(week) } });
   choose(2);
   expect(screen.getByText(fallback)).toBeVisible();
@@ -310,7 +386,8 @@ it('preserves the real two-tight-end result in its settled week after winter', (
   expect(screen.queryByText(/tight.ends.*kickoff|played with two tight ends/)).toBeNull();
   expect(raw()).toBe(rolled);
 
-  for (const fault of ['earlier edition', 'wrong owner', 'wrong fixture', 'bad disposition', 'duplicate week', 'different current club']) {
+  for (const fault of ['earlier edition', 'wrong owner', 'wrong fixture', 'bad disposition', 'duplicate week', 'different current club',
+    'older injury archive', 'bad injury version', 'duplicate injury week']) {
     const altered = JSON.parse(rolled);
     const edition = altered.league.regularSeasonArchive[0];
     const [firstRow] = edition.personnel.games;
@@ -323,6 +400,9 @@ it('preserves the real two-tight-end result in its settled week after winter', (
     if (fault === 'bad disposition') firstRow[3] = 'planned';
     if (fault === 'duplicate week') edition.personnel.games.push(firstRow);
     if (fault === 'different current club') altered.myTeam = 'DEN';
+    if (fault === 'older injury archive') delete edition.injuries;
+    if (fault === 'bad injury version') edition.injuries.weeks[0].v = 2;
+    if (fault === 'duplicate injury week') edition.injuries.weeks.push(edition.injuries.weeks[0]);
     const held = JSON.stringify(altered, null, 2);
     expect(held).not.toBe(rolled);
     cleanup();
@@ -333,7 +413,11 @@ it('preserves the real two-tight-end result in its settled week after winter', (
     expect(cells(/2026.*Week 1 league scores/)).toEqual(scores(recap.league.schedule[0]));
     expect(screen.getByText('Playoff results', { exact: true })).toBeVisible();
     if (fault === 'different current club') expect(screen.getByText('SEA played with two tight ends.')).toBeVisible();
+    else if (fault.includes('injur')) expect(screen.getByText('Your club played with two tight ends.')).toBeVisible();
     else expect(screen.queryByText('Your club played with two tight ends.')).toBeNull();
+    if (fault.includes('injur')) expect(recordedInjuries()).toBeNull();
+    else expect(injuryLines()).toEqual(firstInjuries);
+    if (fault === 'different current club') expect(screen.getByText('SEA injuries', { exact: true })).toBeVisible();
     choose(2);
     if (fault === 'earlier edition' || fault === 'wrong owner') expect(screen.queryByText(fallback)).toBeNull();
     else if (fault === 'different current club') expect(screen.getByText('SEA used the usual lineup because the two-tight-end group was short at kickoff.')).toBeVisible();

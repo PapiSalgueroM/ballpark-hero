@@ -1,7 +1,7 @@
 import type { YouthWorldCupId, YouthWorldCupStage } from '@/data/soccerYouthWorldCup2025';
 import { keyedRng } from '@/lib/keyedRng';
-import { eligibleYouthWorldCups, readYouthWorldCupEntry, youthWorldCupGroupFixtures } from '@/lib/soccerYouthWorldCup';
-import { drawYouthWorldCupKnockout2025 } from '@/lib/soccerYouthWorldCupKnockout';
+import { eligibleYouthWorldCups, findYouthWorldCupEdition, readYouthWorldCupEntry, youthWorldCupGroupFixtures } from '@/lib/soccerYouthWorldCup';
+import { drawYouthWorldCupKnockout2023, drawYouthWorldCupKnockout2025 } from '@/lib/soccerYouthWorldCupKnockout';
 import { drawU17WorldCupKnockout2025 } from '@/lib/soccerYouthWorldCupU17Knockout';
 import { settleYouthWorldCupGroups } from '@/lib/soccerYouthWorldCupStandings';
 import type { CareerState } from '@/lib/soccerCareerEngine';
@@ -99,12 +99,20 @@ function knockoutWinner(result: YouthKnockoutResult, fixture: KnockoutFixture) {
   return home > away ? fixture.home : fixture.away;
 }
 
+function needsExtraTime(fixture: KnockoutFixture, edition: YouthEntry['edition'], home: number, away: number) {
+  const tie = ('tie' in fixture ? fixture.tie : undefined) ?? edition.knockoutTie;
+  return home === away && tie === 'extra-time-then-penalties';
+}
+
 function knockoutFixtures(run: YouthInternationalRun) {
   const group = youthInternationalStandings(run);
-  if (!group) return null;
-  const draw = (winners: KnockoutWinners): readonly KnockoutFixture[] | null => group.editionId === 'u17-2025'
-    ? drawU17WorldCupKnockout2025(group, winners)
-    : drawYouthWorldCupKnockout2025(group.editionId, group.groupFinishes, group.bestThirdGroups, winners);
+  const edition = findYouthWorldCupEdition(run.editionId);
+  if (!group || !edition) return null;
+  const draw = (winners: KnockoutWinners): readonly KnockoutFixture[] | null => {
+    if (group.editionId === 'u17-2025') return drawU17WorldCupKnockout2025(group, winners);
+    if (group.editionId === 'u20-2023') return drawYouthWorldCupKnockout2023(group.groupFinishes, group.bestThirdGroups, winners);
+    return drawYouthWorldCupKnockout2025(group.editionId, group.groupFinishes, group.bestThirdGroups, winners);
+  };
   const winners: Partial<Record<number, string>> = {};
   let fixtures = draw(winners);
   for (const round of run.knockout ?? []) {
@@ -116,7 +124,7 @@ function knockoutFixtures(run: YouthInternationalRun) {
       const result = round.results[index];
       if (!result || result.number !== fixture.number || result.id !== fixture.id || !score(result.homeGoals, 8) || !score(result.awayGoals, 8)) return null;
       if (!score(result.homeRegulation, 7) || !score(result.awayRegulation, 7)) return null;
-      const extraTime = run.editionId === 'u20-2025' && result.homeRegulation === result.awayRegulation;
+      const extraTime = needsExtraTime(fixture, edition, result.homeRegulation, result.awayRegulation);
       if (result.extraTime !== (extraTime ? true : undefined)
         || result.homeGoals < result.homeRegulation || result.homeGoals > result.homeRegulation + Number(extraTime)
         || result.awayGoals < result.awayRegulation || result.awayGoals > result.awayRegulation + Number(extraTime)) return null;
@@ -158,13 +166,16 @@ export function readYouthInternationalRuns(career: YouthCareer, saved: unknown):
   if (birthYear === null) return null;
   const seen = new Set<YouthWorldCupId>();
   let finishedThrough = '';
-  for (const [index, run] of (saved as YouthInternationalRun[]).entries()) {
+  let priorRun: YouthInternationalRun | undefined;
+  for (const run of saved as YouthInternationalRun[]) {
     const entry = readYouthWorldCupEntry(run);
     const eligible = entry && eligibleYouthWorldCups(entry.edition.year, career.nationality, birthYear)
       .find(option => option.edition.id === entry.edition.id);
     if (!entry || entry.nationality !== eligible?.nationality || run.birthYear !== birthYear || run.v !== 1 || seen.has(run.editionId)
       || !Array.isArray(run.rounds) || run.rounds.length < 1 || run.rounds.length > 3) return null;
     if (entry.edition.calendar[0].from <= finishedThrough || !career.seasons.some(season => season.year === entry.edition.year)) return null;
+    if (priorRun && findYouthWorldCupEdition(priorRun.editionId)?.year === entry.edition.year
+      && !youthKnockoutProgress(priorRun)?.winner) return null;
     const fixtures = youthWorldCupGroupFixtures(entry.edition);
     for (const [index, round] of run.rounds.entries()) {
       const expected = fixtures.filter(fixture => fixture.round === index + 1);
@@ -178,8 +189,8 @@ export function readYouthInternationalRuns(career: YouthCareer, saved: unknown):
     }
     if (run.rounds.length === 3 && !youthInternationalStandings(run)) return null;
     if (run.knockout !== undefined && (!Array.isArray(run.knockout) || !knockoutFixtures(run))) return null;
-    if (index + 1 < saved.length && !youthKnockoutProgress(run)?.winner) return null;
     finishedThrough = entry.edition.calendar.at(-1)!.through;
+    priorRun = run;
     seen.add(run.editionId);
   }
   return saved as YouthInternationalRun[];
@@ -197,7 +208,7 @@ export function youthRoundAvailable(entry: YouthEntry, runs: YouthInternationalR
     const started = readYouthWorldCupEntry(run);
     if (!started || started.edition.id === entry.edition.id) return false;
     return started.edition.calendar[0].from > entry.edition.calendar[0].from
-      || (!youthKnockoutProgress(run)?.winner && started.edition.calendar[0].from < entry.edition.calendar[0].from);
+      || (started.edition.year === entry.edition.year && !youthKnockoutProgress(run)?.winner);
   });
 }
 
@@ -242,7 +253,7 @@ export function playYouthInternationalKnockout(career: YouthCareer, saved: unkno
       id: fixture.id, number: fixture.number, homeRegulation, awayRegulation,
       homeGoals: homeRegulation, awayGoals: awayRegulation,
     };
-    if (result.homeGoals === result.awayGoals && entry.edition.knockoutTie === 'extra-time-then-penalties') {
+    if (needsExtraTime(fixture, entry.edition, result.homeGoals, result.awayGoals)) {
       result.extraTime = true;
       if (random() < 0.35) result.homeGoals += 1;
       if (random() < 0.35) result.awayGoals += 1;

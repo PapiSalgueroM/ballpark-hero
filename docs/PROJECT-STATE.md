@@ -1,3 +1,7 @@
+### December 15, 2026. The 2023 youth tournament and NFL injury history
+
+Both widths played the actual 2023 under-20 field from a normal 2020 Soccer Career through all 52 recorded simulation results. Argentina's tied third-place match went straight to penalties. The final shared the scheduled date and reached extra time. Both existing 2025 editions retained their original outcomes. NFL Week Results now keeps the accepted diagnoses alongside the regular scores, through draft retry and rollover. The build passed application types, Vite, 131 focused tests, all 15 site-output checks and 756 route checks. [2023 tournament](audits/SOCCER-YOUTH-WORLD-CUP-2023-2026-12-15.md) · [NFL diagnoses](audits/NFL-FRONT-OFFICE-WEEK-INJURIES-2026-12-15.md)
+
 ### December 15, 2026. College dynasty verification
 
 The football and basketball dynasty, football recruiting and football staff source gates passed without network requests. The restored controls caught the final-week replay, a lost roster position, a recruiting filter writing twice, incorrect filter counts and schedule-insensitive ranking. [College test evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#december-15-college-dynasty-gates)

@@ -1,6 +1,7 @@
 import { FO_TEAMS } from '@/data/frontOfficePlayers';
 import { FO_HISTORY_CAP } from './foSeasonClose';
-import { readNflSettledWeek, REGULAR_WEEKS, settledNflGame, type GmGame, type LeagueState } from './frontOffice';
+import { readNflGameInjuries, readNflSettledWeek, REGULAR_WEEKS, settledNflGame,
+  type GmGame, type LeagueState, type NflWeekInjuryReceipt } from './frontOffice';
 import { archiveNflPlayoffBook, nflRoundsOf, NFL_POSTSEASON, readNflSettledPlayoffs } from './frontOfficePostseason';
 import type { GmBracketSave } from './gmBracket';
 
@@ -14,6 +15,7 @@ export interface NflArchivedRegularSeason {
   weeks: NflArchivedScore[][];
   playoffs?: GmBracketSave;
   personnel?: { team: string; games: PersonnelFixture[] };
+  injuries?: { team: string; weeks: NflWeekInjuryReceipt[] };
 }
 
 export function nflArchivedWeek(scores: readonly NflArchivedScore[], week: number): GmGame[] {
@@ -74,6 +76,16 @@ export function readNflArchivedPersonnel(edition: NflArchivedRegularSeason, week
   return { team: book.team, result };
 }
 
+export function readNflArchivedInjuries(edition: NflArchivedRegularSeason, week: number): NflWeekInjuryReceipt | undefined {
+  const book = edition.injuries;
+  if (!book || typeof book.team !== 'string' || !Array.isArray(book.weeks) || book.weeks.length > REGULAR_WEEKS) return undefined;
+  const matches = book.weeks.filter(report => report?.week === week);
+  const scores = edition.weeks[week - 1];
+  if (matches.length !== 1 || !scores) return undefined;
+  const game = nflArchivedWeek(scores, week).find(row => row.home === book.team || row.away === book.team);
+  return game ? readNflGameInjuries({ ...game, injuryReport: matches[0] }, book.team, edition.season) : undefined;
+}
+
 /** Keep the recorded scores and optional receipts before the next season replaces the schedule. */
 export function archiveNflRegularSeason(league: LeagueState, recap?: Parameters<typeof archiveNflPlayoffBook>[1], team?: string): NflArchivedRegularSeason[] | undefined {
   const settledWeeks = league.schedule.map((_, i) => readNflSettledWeek(league, i + 1));
@@ -86,13 +98,18 @@ export function archiveNflRegularSeason(league: LeagueState, recap?: Parameters<
   const playoffs = recap ? archiveNflPlayoffBook(league, recap) : null;
   if (playoffs) edition.playoffs = playoffs;
   if (team && Object.prototype.hasOwnProperty.call(league.teams, team)) {
-    const games = settledWeeks.flatMap<PersonnelFixture>(week => {
-      const game = week.find(row => row.home === team || row.away === team);
-      const plan = game?.personnel;
-      return game && plan?.team === team && (plan.result === 'used' || plan.result === 'unavailable')
+    const ownGames = settledWeeks.flatMap(week => week.filter(row => row.home === team || row.away === team));
+    const games = ownGames.flatMap<PersonnelFixture>(game => {
+      const plan = game.personnel;
+      return plan?.team === team && (plan.result === 'used' || plan.result === 'unavailable')
         ? [[game.week, game.home, game.away, plan.result]] : [];
     });
     if (games.length) edition.personnel = { team, games };
+    const weeks = ownGames.flatMap(game => {
+      const injuries = readNflGameInjuries(game, team, league.season);
+      return injuries ? [injuries] : [];
+    });
+    if (weeks.length) edition.injuries = { team, weeks };
   }
   return [...readNflRegularSeasonArchive(league), edition].slice(-FO_HISTORY_CAP);
 }

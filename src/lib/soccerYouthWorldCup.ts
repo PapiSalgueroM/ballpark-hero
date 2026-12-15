@@ -4,6 +4,13 @@ import {
   type YouthWorldCupGroup,
   type YouthWorldCupId,
 } from '@/data/soccerYouthWorldCup2025';
+import { YOUTH_WORLD_CUP_2023, YOUTH_WORLD_CUP_2023_GROUP_FIXTURES } from '@/data/soccerYouthWorldCup2023';
+
+const YOUTH_WORLD_CUP_EDITIONS = [YOUTH_WORLD_CUP_2023, ...YOUTH_WORLD_CUPS_2025];
+
+export function findYouthWorldCupEdition(id: unknown) {
+  return YOUTH_WORLD_CUP_EDITIONS.find(edition => edition.id === id);
+}
 
 const GROUP_MATCHUPS = [
   [[0, 1], [2, 3]],
@@ -33,6 +40,9 @@ function groupFixtures(editionId: YouthWorldCupId, { id: group, matchdays, teams
 }
 
 export function youthWorldCupGroupFixtures(edition: YouthWorldCupEdition) {
+  if (edition.id === 'u20-2023') return YOUTH_WORLD_CUP_2023_GROUP_FIXTURES.map(({ number, ...fixture }) => ({
+    id: `${edition.id}:group:${number}`, ...fixture,
+  }));
   return edition.groups.flatMap(group => groupFixtures(edition.id, group));
 }
 
@@ -44,8 +54,7 @@ function eligibleEntry(edition: YouthWorldCupEdition, nationality: string, birth
   for (const group of edition.groups) {
     const nation = group.teams.find(team => team.toLowerCase() === key);
     if (nation) {
-      const fixtures = groupFixtures(edition.id, group)
-        .filter(fixture => fixture.home === nation || fixture.away === nation);
+      const fixtures = youthWorldCupGroupFixtures(edition).filter(fixture => fixture.home === nation || fixture.away === nation);
       return { edition, birthYear, nationality: nation, group: group.id, fixtures };
     }
   }
@@ -54,7 +63,7 @@ function eligibleEntry(edition: YouthWorldCupEdition, nationality: string, birth
 
 /** Nationality and the fictional player's birth year establish entry eligibility. */
 export function eligibleYouthWorldCups(year: number, nationality: string, birthYear: number) {
-  return YOUTH_WORLD_CUPS_2025.flatMap(edition => {
+  return YOUTH_WORLD_CUP_EDITIONS.flatMap(edition => {
     if (edition.year !== year) return [];
     const entry = eligibleEntry(edition, nationality, birthYear);
     return entry ? [entry] : [];
@@ -66,6 +75,6 @@ export function readYouthWorldCupEntry(saved: unknown) {
   if (!saved || typeof saved !== 'object') return null;
   const { editionId, nationality, birthYear } = saved as Record<string, unknown>;
   if (typeof nationality !== 'string' || typeof birthYear !== 'number') return null;
-  const edition = YOUTH_WORLD_CUPS_2025.find(candidate => candidate.id === editionId);
+  const edition = findYouthWorldCupEdition(editionId);
   return edition ? eligibleEntry(edition, nationality, birthYear) : null;
 }

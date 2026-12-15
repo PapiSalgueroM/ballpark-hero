@@ -1,9 +1,11 @@
 import {
   YOUTH_WORLD_CUPS_2025,
+  type YouthWorldCupEdition,
   type YouthWorldCupGroupId,
   type YouthWorldCupId,
   type YouthWorldCupStage,
 } from '@/data/soccerYouthWorldCup2025';
+import { YOUTH_WORLD_CUP_2023, YOUTH_WORLD_CUP_2023_KNOCKOUT } from '@/data/soccerYouthWorldCup2023';
 
 export interface YouthWorldCupGroupFinish {
   readonly group: YouthWorldCupGroupId;
@@ -29,9 +31,20 @@ interface YouthKnockoutMatch {
   readonly id: string;
   readonly number: number;
   readonly stage: Exclude<YouthWorldCupStage, 'group' | 'round-of-32'>;
-  readonly date: `2025-10-${number}`;
+  readonly date: `${number}-${number}-${number}`;
   readonly home: string;
   readonly away: string;
+  readonly tie?: YouthWorldCupEdition['knockoutTie'];
+}
+
+function validatedGroupFinishes(edition: YouthWorldCupEdition, groupFinishes: readonly YouthWorldCupGroupFinish[]) {
+  const standings = new Map(groupFinishes.map(finish => [finish.group, finish.teams]));
+  if (standings.size !== edition.groups.length || groupFinishes.length !== standings.size) return null;
+  for (const group of edition.groups) {
+    const teams = standings.get(group.id);
+    if (!teams || teams.length !== group.teams.length || !group.teams.every(team => teams.includes(team))) return null;
+  }
+  return standings;
 }
 
 /** Draws the Chile bracket only after complete group tables and a settled best-third ranking. */
@@ -46,12 +59,8 @@ export function drawYouthWorldCupKnockout2025(
   if (!thirdOpponents) return null;
 
   const edition = YOUTH_WORLD_CUPS_2025.find(edition => edition.id === editionId)!;
-  const standings = new Map(groupFinishes.map(finish => [finish.group, finish.teams]));
-  if (standings.size !== edition.groups.length || groupFinishes.length !== standings.size) return null;
-  for (const group of edition.groups) {
-    const teams = standings.get(group.id);
-    if (!teams || teams.length !== group.teams.length || !group.teams.every(team => teams.includes(team))) return null;
-  }
+  const standings = validatedGroupFinishes(edition, groupFinishes);
+  if (!standings) return null;
   const place = (group: U20Group, index: 0 | 1 | 2) => standings.get(group)![index];
   const [againstA, againstB, againstC, againstD] = thirdOpponents;
   const matches = new Map<number, YouthKnockoutMatch>();
@@ -88,6 +97,41 @@ export function drawYouthWorldCupKnockout2025(
   add(52, 'final', '2025-10-19', won(49), won(50));
   for (const [number, winner] of Object.entries(winners)) {
     if (winner === undefined || won(Number(number)) !== winner) return null;
+  }
+  return [...matches.values()];
+}
+
+export function drawYouthWorldCupKnockout2023(
+  groupFinishes: readonly YouthWorldCupGroupFinish[],
+  bestThirdGroups: readonly YouthWorldCupGroupId[],
+  winners: Readonly<Partial<Record<number, string>>> = {},
+): readonly YouthKnockoutMatch[] | null {
+  const standings = validatedGroupFinishes(YOUTH_WORLD_CUP_2023, groupFinishes);
+  const thirds = THIRD_PLACE_OPPONENTS.get([...bestThirdGroups].sort().join(''));
+  if (!standings || !thirds) return null;
+  const matches = new Map<number, YouthKnockoutMatch>();
+  const resolve = (slot: string, opponent: string) => {
+    const position = slot[0];
+    if (position === 'W' || position === 'L') {
+      const number = Number(slot.slice(1));
+      const match = matches.get(number);
+      const winner = winners[number];
+      if (!match || (winner !== match.home && winner !== match.away)) return undefined;
+      return position === 'W' ? winner : winner === match.home ? match.away : match.home;
+    }
+    const group = position === '3' ? thirds['ABCD'.indexOf(opponent[1])] : slot[1];
+    if (position === '3' && (!group || !slot.slice(1).split('/').includes(group))) return undefined;
+    return standings.get(group as U20Group)?.[Number(position) - 1];
+  };
+  for (const { number, date, stage, home: homeSlot, away: awaySlot, tie } of YOUTH_WORLD_CUP_2023_KNOCKOUT) {
+    const home = resolve(homeSlot, awaySlot);
+    const away = resolve(awaySlot, homeSlot);
+    if (home && away) matches.set(number, { id: `u20-2023:knockout:${number}`, number, stage, date, home, away, tie });
+    else if (stage === 'round-of-16') return null;
+  }
+  for (const [number, winner] of Object.entries(winners)) {
+    const match = matches.get(Number(number));
+    if (!match || (winner !== match.home && winner !== match.away)) return null;
   }
   return [...matches.values()];
 }

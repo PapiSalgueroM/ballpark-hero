@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { readNflGameRatings, readNflSettledWeek, type LeagueState } from '@/lib/frontOffice';
-import { nflArchivedWeek, readNflArchivedPersonnel, readNflArchivedPlayoffRounds, readNflRegularSeasonArchive } from '@/lib/nflRegularSeasonArchive';
+import { readNflGameInjuries, readNflGameRatings, readNflSettledWeek, type LeagueState } from '@/lib/frontOffice';
+import { nflArchivedWeek, readNflArchivedInjuries, readNflArchivedPersonnel, readNflArchivedPlayoffRounds, readNflRegularSeasonArchive } from '@/lib/nflRegularSeasonArchive';
 import { cn } from '@/lib/utils';
 
 export function NflWeekResults({ league, team, compact = false }: { league: LeagueState; team: string; compact?: boolean }) {
@@ -27,6 +27,7 @@ export function NflWeekResults({ league, team, compact = false }: { league: Leag
   const currentPersonnel = mine?.personnel?.team === team ? mine.personnel : null;
   const personnel = archive ? readNflArchivedPersonnel(archive, week) : currentPersonnel;
   const personnelClub = personnel?.team === team ? 'Your club' : personnel?.team;
+  const injuries = archive ? readNflArchivedInjuries(archive, week) : mine && readNflGameInjuries(mine, team, season);
   const compactScores = compact && !archive;
   const title = `${archive ? `${season} · ` : ''}Week ${week} ${compactScores ? 'regular-season result' : 'league scores'}`;
 
@@ -83,6 +84,14 @@ export function NflWeekResults({ league, team, compact = false }: { league: Leag
       {personnel?.result && <p className="text-xs text-muted-foreground" data-two-te-result>
         {personnelClub} {personnel.result === 'used' ? 'played with two tight ends.' : 'used the usual lineup because the two-tight-end group was short at kickoff.'}
       </p>}
+      {injuries && (
+        <div className="text-xs text-muted-foreground">
+          {injuries.team !== team && <p>{injuries.team} injuries</p>}
+          <ul aria-label="Recorded injuries" className="space-y-1">
+            {injuries.entries.map(([id, name, weeks]) => <li key={id}>{name} · {weeks} {weeks === 1 ? 'week' : 'weeks'} out</li>)}
+          </ul>
+        </div>
+      )}
       {!compactScores && <div className="grid max-h-56 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
         {games.map(game => (
           <div key={game.home} className={cn('flex items-center justify-between rounded-lg border px-2 py-1 text-[11px]', game === mine ? 'border-gold/60 bg-gold/5' : 'border-border/60 bg-background')}>
