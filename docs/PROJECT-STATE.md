@@ -1,3 +1,7 @@
+### December 15, 2026. Three more European Cup finals
+
+Club Manager now opens the 1974, 1984 and 1992 finals at their actual halftime scores. Both widths verified the 1974 replay requirement, the penalties in the later editions, exact save retry and all previous historical and manager save slots. The match scores and penalty totals reopen separately from the archival results. App types, Vite, 84 focused tests, all 15 site-output checks and 756 route checks passed. [Finals, sources and native results](audits/CLUB-MANAGER-EUROPEAN-CUP-ERA-FINALS-2026-12-15.md)
+
 ### December 15, 2026. The 1960 final and shared baseball and hockey reports
 
 Club Manager now opens the 1960 final at the real 3-1 halftime score. Both widths reopened a decided extra-time result and a tied result that requires a replay. The eight 1950 replays and ordinary manager saves remained readable. MLB and NHL Front Office now use the shared winner-only reports through actual rollover and reload. Both widths kept all six tested baseball results, all four tested hockey results and Boston's overtime loss. The build passed types, 72 focused tests, all 15 site-output checks and all 756 route checks. [1960 final](audits/CLUB-MANAGER-EUROPEAN-CUP-1960-FINAL-2026-12-15.md) · [Shared reports](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#shared-winner-only-reports)

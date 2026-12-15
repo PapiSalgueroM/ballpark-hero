@@ -35,7 +35,7 @@ export function ClubManagerPickerHeading({ step, children }: { step: string; chi
 export function HistoricalMatchesTile({ onOpen }: { onOpen: () => void }) {
   return <button type="button" onClick={onOpen}
     className="mx-auto my-3 flex min-h-11 w-full max-w-2xl items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 text-left hover:border-primary">
-    <span><span className="block text-sm font-bold">Historical matches</span><span className="block text-xs text-muted-foreground">Play a match from 1950 or 1960</span></span>
+    <span><span className="block text-sm font-bold">Historical matches</span><span className="block text-xs text-muted-foreground">Play matches from 1950 to 1992</span></span>
     <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
   </button>;
 }

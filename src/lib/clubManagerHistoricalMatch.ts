@@ -1,7 +1,10 @@
 import { SPAIN_1950_OPENING } from '@/data/clubManagerSpain1950Opening';
 import { EUROPEAN_CUP_1960_FINAL } from '@/data/clubManagerEuropeanCup1960Final';
+import { EUROPEAN_CUP_1974_FINAL } from '@/data/clubManagerEuropeanCup1974Final';
+import { EUROPEAN_CUP_1984_FINAL } from '@/data/clubManagerEuropeanCup1984Final';
+import { EUROPEAN_CUP_1992_FINAL } from '@/data/clubManagerEuropeanCup1992Final';
 import { keyedRng } from '@/lib/keyedRng';
-import { poisson } from '@/lib/clubManager';
+import { poisson, runShootout } from '@/lib/clubManager';
 import { isSimulationWorldId } from '@/lib/simulationWorldId';
 
 const bilbaoId = 'spain-1950-bilbao-madrid';
@@ -12,10 +15,14 @@ export interface HistoricalFixture {
   away: string;
   venue?: string;
   competition: string;
-  format: 'spain-1950' | 'european-cup-1960';
+  format: 'league' | 'cup-replay' | 'cup-penalties';
+  halfGoals: { home: number; away: number };
   start: { minute: 0 | 45; homeGoals: number; awayGoals: number };
 }
 
+// Spain's 240 matches produced 726 home goals and 312 away goals.
+// https://www.rsssf.org/tabless/spanhist4959.html
+// https://www.bdfutbol.com/en/t/trgpp1.html
 export const SPAIN_1950_MATCHES: HistoricalFixture[] = SPAIN_1950_OPENING.fixtures.map(fixture => ({
   ...fixture,
   id: fixture.home === 'Atlético de Bilbao' ? bilbaoId
@@ -23,7 +30,8 @@ export const SPAIN_1950_MATCHES: HistoricalFixture[] = SPAIN_1950_OPENING.fixtur
   date: SPAIN_1950_OPENING.date,
   ...(fixture.home === 'Atlético de Bilbao' ? { venue: 'San Mamés' } : {}),
   competition: 'Spanish First Division',
-  format: 'spain-1950',
+  format: 'league',
+  halfGoals: { home: 726 / 480, away: 312 / 480 },
   start: { minute: 0, homeGoals: 0, awayGoals: 0 },
 }));
 export const SPAIN_1950_MATCH = SPAIN_1950_MATCHES.find(fixture => fixture.id === bilbaoId)!;
@@ -34,10 +42,54 @@ export const EUROPEAN_CUP_1960_MATCH: HistoricalFixture = {
   away: EUROPEAN_CUP_1960_FINAL.away,
   venue: EUROPEAN_CUP_1960_FINAL.venue,
   competition: 'European Cup final',
-  format: 'european-cup-1960',
+  format: 'cup-replay',
+  // Both clubs start at the same neutral rate, using 218 goals in 52 matches.
+  // https://rsssf.org/ec/ec195960det.html and https://footstat.net/uefa/seasons/1959-60
+  halfGoals: { home: 218 / (52 * 4), away: 218 / (52 * 4) },
   start: { minute: 45, ...EUROPEAN_CUP_1960_FINAL.halfTime },
 };
-const fixtures = [...SPAIN_1950_MATCHES, EUROPEAN_CUP_1960_MATCH];
+export const EUROPEAN_CUP_1974_MATCH: HistoricalFixture = {
+  id: EUROPEAN_CUP_1974_FINAL.id,
+  date: EUROPEAN_CUP_1974_FINAL.date,
+  home: EUROPEAN_CUP_1974_FINAL.home,
+  away: EUROPEAN_CUP_1974_FINAL.away,
+  venue: EUROPEAN_CUP_1974_FINAL.venue,
+  competition: 'European Cup final',
+  format: 'cup-replay',
+  // The competition's 180 goals across 60 matches give each side 0.75 per half.
+  // https://www.uefa.com/uefachampionsleague/history/seasons/1973/statistics/
+  // https://footstat.net/uefa/seasons/1973-74
+  halfGoals: { home: 180 / (60 * 4), away: 180 / (60 * 4) },
+  start: { minute: EUROPEAN_CUP_1974_FINAL.takeoverMinute, ...EUROPEAN_CUP_1974_FINAL.halfTime },
+};
+export const EUROPEAN_CUP_1984_MATCH: HistoricalFixture = {
+  id: EUROPEAN_CUP_1984_FINAL.id,
+  date: EUROPEAN_CUP_1984_FINAL.date,
+  home: EUROPEAN_CUP_1984_FINAL.home,
+  away: EUROPEAN_CUP_1984_FINAL.away,
+  venue: EUROPEAN_CUP_1984_FINAL.venue,
+  competition: 'European Cup final',
+  format: 'cup-penalties',
+  // Model a small home-ground advantage for Roma from the period's 165 goals over 59 matches.
+  // https://www.uefa.com/uefachampionsleague/history/seasons/1983/statistics/
+  // https://footstat.net/uefa/seasons/1983-84
+  halfGoals: { home: (165 / (59 * 2)) * 0.45, away: (165 / (59 * 2)) * 0.55 },
+  start: { minute: EUROPEAN_CUP_1984_FINAL.takeoverMinute, ...EUROPEAN_CUP_1984_FINAL.halfTime },
+};
+const wembleyHalfGoals = EUROPEAN_CUP_1992_FINAL.seasonTotals.goals / (EUROPEAN_CUP_1992_FINAL.seasonTotals.matches * 4);
+export const EUROPEAN_CUP_1992_MATCH: HistoricalFixture = {
+  id: EUROPEAN_CUP_1992_FINAL.id,
+  date: EUROPEAN_CUP_1992_FINAL.date,
+  home: EUROPEAN_CUP_1992_FINAL.home,
+  away: EUROPEAN_CUP_1992_FINAL.away,
+  venue: EUROPEAN_CUP_1992_FINAL.venue,
+  competition: 'European Cup final',
+  format: 'cup-penalties',
+  halfGoals: { home: wembleyHalfGoals, away: wembleyHalfGoals },
+  start: { minute: EUROPEAN_CUP_1992_FINAL.takeoverMinute, ...EUROPEAN_CUP_1992_FINAL.halfTime },
+};
+export const HISTORICAL_CUP_FINALS = [EUROPEAN_CUP_1960_MATCH, EUROPEAN_CUP_1974_MATCH, EUROPEAN_CUP_1984_MATCH, EUROPEAN_CUP_1992_MATCH];
+const fixtures = [...SPAIN_1950_MATCHES, ...HISTORICAL_CUP_FINALS];
 
 export const SPAIN_1950_MATCH_SAVE = 'dukb-cm-historical-match-v1';
 export function historicalMatchSaveKey(fixture: HistoricalFixture): string {
@@ -55,26 +107,19 @@ export type HistoricalMatch = {
   seed: string;
   managed: Side;
   halves: Half[];
+  shootout?: { home: number; away: number };
 };
 
 export function beginHistoricalMatch(seed: string, managed: Side, fixture = SPAIN_1950_MATCH): HistoricalMatch {
   return { version: 1, fixtureId: fixture.id, seed, managed, halves: [] };
 }
 
-// 726 home and 312 away goals in 240 matches, divided across two halves.
-// https://www.rsssf.org/tabless/spanhist4959.html
-// https://www.bdfutbol.com/en/t/trgpp1.html
-const spanishRate = { home: 726 / 480, away: 312 / 480 };
-// The 1959/60 cup averaged 218 goals in 52 matches. Split that rate equally at neutral Hampden.
-// https://rsssf.org/ec/ec195960det.html
-// https://footstat.net/uefa/seasons/1959-60
-const europeanRate = 218 / (52 * 4);
 const weight = { balanced: [1, 1], attack: [1.3, 1.25], defend: [0.72, 0.64] } as const;
 
 function simulateHalf(match: HistoricalMatch, fixture: HistoricalFixture, index: number, tactic: HistoricalTactic): Half {
   const [own, opponent] = weight[tactic];
-  const rate = fixture.format === 'spain-1950' ? spanishRate : { home: europeanRate, away: europeanRate };
-  const lengthFactor = fixture.format === 'european-cup-1960' && index === 1 ? 2 / 3 : 1;
+  const rate = fixture.halfGoals;
+  const lengthFactor = fixture.format !== 'league' && index === 1 ? 2 / 3 : 1;
   const home = poisson(rate.home * (match.managed === 'home' ? own : opponent) * lengthFactor, keyedRng(`${match.seed}|${match.fixtureId}|${index}|home`));
   const away = poisson(rate.away * (match.managed === 'away' ? own : opponent) * lengthFactor, keyedRng(`${match.seed}|${match.fixtureId}|${index}|away`));
   return { tactic, home, away };
@@ -85,19 +130,32 @@ export function historicalMatchProgress(match: HistoricalMatch, fixture: Histori
   let away = fixture.start.awayGoals;
   for (const half of match.halves) { home += half.home; away += half.away; }
   const played = match.halves.length;
-  if (fixture.format === 'spain-1950') {
+  if (fixture.format === 'league') {
     return { home, away, label: ['Kickoff', 'Half-time', 'Full-time'][played],
       next: ['Play first half', 'Play second half'][played] };
   }
   if (played === 0) return { home, away, label: 'Half-time', next: 'Play second half' };
   if (played === 1 && home === away) return { home, away, label: 'Level after 90 minutes', next: 'Play extra time' };
+  if (fixture.format === 'cup-penalties' && played === 2 && home === away) {
+    return { home, away, label: match.shootout ? 'After penalties' : 'Level after extra time',
+      next: match.shootout ? undefined : 'Play shootout' };
+  }
   return { home, away, label: played === 1 ? 'Full-time' : home === away ? 'Replay required' : 'After extra time', next: undefined };
 }
 
 export function playHistoricalPeriod(match: HistoricalMatch, period: number, tactic: HistoricalTactic): HistoricalMatch | null {
   const fixture = fixtures.find(entry => entry.id === match.fixtureId);
-  if (!fixture || match.halves.length !== period || !tactics.includes(tactic) || !historicalMatchProgress(match, fixture).next) return null;
+  if (!fixture || period >= 2 || match.halves.length !== period || !tactics.includes(tactic) || !historicalMatchProgress(match, fixture).next) return null;
   return { ...match, halves: [...match.halves, simulateHalf(match, fixture, period, tactic)] };
+}
+
+export function playHistoricalShootout(match: HistoricalMatch): HistoricalMatch | null {
+  const fixture = fixtures.find(entry => entry.id === match.fixtureId);
+  if (!fixture || historicalMatchProgress(match, fixture).next !== 'Play shootout') return null;
+  const random = keyedRng(`${match.seed}|${fixture.id}|shootout`);
+  const teams = { takers: [], keeperRating: null };
+  const result = runShootout({ mine: teams, theirs: teams, myFirst: random() < 0.5 }, random);
+  return { ...match, shootout: { home: result.mine, away: result.theirs } };
 }
 
 export function readHistoricalMatch(raw: string, fixture?: HistoricalFixture): HistoricalMatch | null {
@@ -114,6 +172,10 @@ export function readHistoricalMatch(raw: string, fixture?: HistoricalFixture): H
       const expected = next?.halves[index];
       if (!next || half.home !== expected?.home || half.away !== expected.away) return null;
       replay = next;
+    }
+    if (match.shootout !== undefined) {
+      const expected = playHistoricalShootout(replay)?.shootout;
+      if (!expected || !match.shootout || match.shootout.home !== expected.home || match.shootout.away !== expected.away) return null;
     }
     return match;
   } catch {
