@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Spain1950SeasonScreen } from '@/components/club-manager/Spain1950SeasonScreen';
 import { SPAIN_1950_OPENING_LINEUPS } from '@/data/clubManagerSpain1950Lineups';
-import { SPAIN_1950_OPENING_RESULTS } from '@/data/clubManagerSpain1950OpeningResults';
+import { SPAIN_1950_OPENING } from '@/data/clubManagerSpain1950Opening';
+import { SPAIN_1950_SECOND_ROUND_LINEUPS } from '@/data/clubManagerSpain1950SecondRoundLineups';
+import { SPAIN_1950_LEAGUE_RESULTS } from '@/data/clubManagerSpain1950SeasonResults';
 import { EUROPEAN_CUP_1960_FINAL } from '@/data/clubManagerEuropeanCup1960Final';
 import { EUROPEAN_CUP_1974_FINAL } from '@/data/clubManagerEuropeanCup1974Final';
 import { EUROPEAN_CUP_1984_FINAL } from '@/data/clubManagerEuropeanCup1984Final';
@@ -12,7 +15,8 @@ import { newSimulationWorldId } from '@/lib/simulationWorldId';
 import { spain1950Points } from '@/lib/clubManagerSpain1950Rules';
 import {
   beginHistoricalMatch, HISTORICAL_CUP_FINALS, historicalMatchProgress, historicalMatchSaveKey, playHistoricalPeriod, playHistoricalShootout,
-  readHistoricalMatch, SPAIN_1950_MATCH, SPAIN_1950_MATCHES, type HistoricalFixture, type HistoricalMatch, type HistoricalTactic,
+  readHistoricalMatch, SPAIN_1950_MATCH, SPAIN_1950_MATCHES, SPAIN_1950_SECOND_ROUND_MATCHES,
+  type HistoricalFixture, type HistoricalMatch, type HistoricalTactic,
 } from '@/lib/clubManagerHistoricalMatch';
 
 const tactics: [HistoricalTactic, string][] = [['balanced', 'Balanced'], ['attack', 'Attack'], ['defend', 'Defend']];
@@ -20,11 +24,13 @@ const cupArchives = [EUROPEAN_CUP_1960_FINAL, EUROPEAN_CUP_1974_FINAL, EUROPEAN_
 const matchDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
 
 export function HistoricalMatchesScreen({ onBack }: { onBack: () => void }) {
-  const [fixture, setFixture] = useState<HistoricalFixture | null>(null);
+  const [fixture, setFixture] = useState<HistoricalFixture | 'spain-season' | null>(null);
+  if (fixture === 'spain-season') return <Spain1950SeasonScreen onBack={() => setFixture(null)} />;
   if (fixture) return <HistoricalMatchScreen key={fixture.id} fixture={fixture} onBack={() => setFixture(null)} backLabel="Back to historical matches" />;
   return <section className="mx-auto max-w-2xl space-y-3">
     <Button variant="ghost" type="button" onClick={onBack}>Back to Club Manager</Button>
     <h1 className="text-xl font-bold">Historical matches</h1>
+    <Button variant="outline" type="button" onClick={() => setFixture('spain-season')}>1950-51 Spanish season archive</Button>
     <p className="text-sm text-muted-foreground">Spanish First Division opening round · 10 September 1950</p>
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {SPAIN_1950_MATCHES.map(match => <button key={match.id} type="button" onClick={() => setFixture(match)}
@@ -32,6 +38,15 @@ export function HistoricalMatchesScreen({ onBack }: { onBack: () => void }) {
         {match.home} vs {match.away}
       </button>)}
     </div>
+    <details className="rounded-lg border border-border p-2">
+      <summary className="min-h-9 cursor-pointer pt-1 text-sm font-semibold">Spanish First Division round 2 · 17 September 1950</summary>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {SPAIN_1950_SECOND_ROUND_MATCHES.map(match => <button key={match.id} type="button" onClick={() => setFixture(match)}
+          className="min-h-11 rounded-xl border border-border bg-card px-3 py-2 text-left text-sm font-semibold hover:border-primary">
+          {match.home} vs {match.away}
+        </button>)}
+      </div>
+    </details>
     <h2 className="text-sm font-semibold">European Cup finals</h2>
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {HISTORICAL_CUP_FINALS.map(match => <button key={match.id} type="button" onClick={() => setFixture(match)} aria-labelledby={`${match.id}-title`}
@@ -66,11 +81,12 @@ export function HistoricalMatchScreen({ onBack, fixture = SPAIN_1950_MATCH, back
   }, []);
 
   const cup = cupArchives.find(entry => entry.id === fixture.id);
+  const spanishLineups = fixture.date === SPAIN_1950_OPENING.date ? SPAIN_1950_OPENING_LINEUPS : SPAIN_1950_SECOND_ROUND_LINEUPS;
   const lineup: { homeXI: readonly { name: string; line?: string }[]; awayXI: readonly { name: string; line?: string }[];
     sources: readonly string[] } | undefined = cup
-      ?? SPAIN_1950_OPENING_LINEUPS.find(entry => entry.home === fixture.home && entry.away === fixture.away);
+      ?? spanishLineups.find(entry => entry.home === fixture.home && entry.away === fixture.away);
   const archive = cup?.fullTime
-    ?? SPAIN_1950_OPENING_RESULTS.find(entry => entry.home === fixture.home && entry.away === fixture.away);
+    ?? SPAIN_1950_LEAGUE_RESULTS.find(entry => entry.date === fixture.date && entry.home === fixture.home && entry.away === fixture.away);
   const archiveLink = lineup?.sources[fixture.format === 'cup-replay' ? 1 : 0];
   const match = raw === null ? null : readHistoricalMatch(raw, fixture);
   const progress = match ? historicalMatchProgress(match, fixture) : null;

@@ -1,3 +1,7 @@
+### December 15, 2026. Recorded 1950-51 season and second round
+
+Club Manager's historic menu now shows 240 recorded Spanish league scores and the exact table through each of 32 played dates. Both postponed-date checks and every final table row passed. All eight September 17 fixtures are playable with their independently qualified starting lineups. Both replay widths held the opening saves and the ordinary career while running a separate Murcia and Bilbao match. App types, Vite, 67 focused tests, all 15 site-output checks and 756 route checks passed. [Season and replay evidence](audits/CLUB-MANAGER-SPAIN-1950-SEASON-ARCHIVE-2026-12-15.md)
+
 ### December 15, 2026. Saved front-office injury diagnoses
 
 MLB, NHL and classic NBA Front Office retain the injury and its original recovery duration when later rounds play and a season rolls over. Both widths checked exact retry, earlier formats and a corrupted diagnosis without losing valid results. The exact build passed application types, Vite, 140 focused tests, all 15 site-output checks and 756 route checks. [Injury history and browser evidence](audits/FRONT-OFFICE-ROUND-INJURIES-2026-12-15.md)

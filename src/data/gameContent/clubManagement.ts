@@ -29,6 +29,8 @@ export const CLUB_MANAGEMENT_CONTENT: GameContentMap = {
         items: [
           "Pick your era (today, 2020-21, 2015-16, 2010-11 or 2005-06), then your nation, your league, and your club. Every tile quotes what that board will actually demand.",
           "Open Historical matches to replay any of the eight 1950 Spanish opening fixtures. Start from the published lineups, choose tactics for each half and save the result separately from your club career.",
+          "The 1950-51 Spanish season archive has the 240 recorded scores and a league table for every played date. A postponed match counts when it was played.",
+          "Open the second round to play any of the eight matches from September 17 using verified starting lineups. Those games keep their own saves beside the opening fixtures.",
           "In the 1960 European Cup final, take over either club at half-time. Real Madrid leads Eintracht Frankfurt 3-1. A level score after 90 minutes goes to extra time.",
           "Start at 0-0 in the 1974 final between Bayern Munich and Atletico Madrid, or at 1-1 in Liverpool's 1984 final against Roma. If extra time ends level, the 1974 match requires a replay and the 1984 match goes to penalties.",
           "In the 1992 final, take over Barcelona or Sampdoria with the match level at halftime. Try to find a winner before penalties. The real final was decided in extra time.",

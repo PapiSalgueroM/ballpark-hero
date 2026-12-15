@@ -1,4 +1,6 @@
 import { SPAIN_1950_OPENING } from '@/data/clubManagerSpain1950Opening';
+import { SPAIN_1950_LEAGUE_CALENDAR } from '@/data/clubManagerSpain1950Calendar';
+import { SPAIN_1950_SECOND_ROUND_LINEUPS } from '@/data/clubManagerSpain1950SecondRoundLineups';
 import { EUROPEAN_CUP_1960_FINAL } from '@/data/clubManagerEuropeanCup1960Final';
 import { EUROPEAN_CUP_1974_FINAL } from '@/data/clubManagerEuropeanCup1974Final';
 import { EUROPEAN_CUP_1984_FINAL } from '@/data/clubManagerEuropeanCup1984Final';
@@ -23,17 +25,25 @@ export interface HistoricalFixture {
 // Spain's 240 matches produced 726 home goals and 312 away goals.
 // https://www.rsssf.org/tabless/spanhist4959.html
 // https://www.bdfutbol.com/en/t/trgpp1.html
-export const SPAIN_1950_MATCHES: HistoricalFixture[] = SPAIN_1950_OPENING.fixtures.map(fixture => ({
-  ...fixture,
-  id: fixture.home === 'Atlético de Bilbao' ? bilbaoId
-    : 'spain-1950-' + fixture.home.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^a-z0-9]+/g, '-'),
-  date: SPAIN_1950_OPENING.date,
-  ...(fixture.home === 'Atlético de Bilbao' ? { venue: 'San Mamés' } : {}),
-  competition: 'Spanish First Division',
-  format: 'league',
-  halfGoals: { home: 726 / 480, away: 312 / 480 },
-  start: { minute: 0, homeGoals: 0, awayGoals: 0 },
-}));
+function spanishFixture({ home, away }: { home: string; away: string }, date: string, round: number): HistoricalFixture {
+  const slug = home.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^a-z0-9]+/g, '-');
+  const bilbao = round === 1 && home === 'Atlético de Bilbao';
+  return {
+    home, away, date,
+    id: bilbao ? bilbaoId : `spain-1950-${round === 1 ? '' : `round-${round}-`}${slug}`,
+    ...(bilbao ? { venue: 'San Mamés' } : {}),
+    competition: 'Spanish First Division',
+    format: 'league',
+    halfGoals: { home: 726 / 480, away: 312 / 480 },
+    start: { minute: 0, homeGoals: 0, awayGoals: 0 },
+  };
+}
+
+export const SPAIN_1950_MATCHES = SPAIN_1950_OPENING.fixtures.map(fixture => spanishFixture(fixture, SPAIN_1950_OPENING.date, 1));
+export const SPAIN_1950_SECOND_ROUND_MATCHES = SPAIN_1950_LEAGUE_CALENDAR.filter(day => day.round === 2)
+  .flatMap(({ date, round, fixtures }) => fixtures
+    .filter(fixture => SPAIN_1950_SECOND_ROUND_LINEUPS.some(lineup => lineup.home === fixture.home && lineup.away === fixture.away))
+    .map(fixture => spanishFixture(fixture, date, round)));
 export const SPAIN_1950_MATCH = SPAIN_1950_MATCHES.find(fixture => fixture.id === bilbaoId)!;
 export const EUROPEAN_CUP_1960_MATCH: HistoricalFixture = {
   id: EUROPEAN_CUP_1960_FINAL.id,
@@ -89,7 +99,7 @@ export const EUROPEAN_CUP_1992_MATCH: HistoricalFixture = {
   start: { minute: EUROPEAN_CUP_1992_FINAL.takeoverMinute, ...EUROPEAN_CUP_1992_FINAL.halfTime },
 };
 export const HISTORICAL_CUP_FINALS = [EUROPEAN_CUP_1960_MATCH, EUROPEAN_CUP_1974_MATCH, EUROPEAN_CUP_1984_MATCH, EUROPEAN_CUP_1992_MATCH];
-const fixtures = [...SPAIN_1950_MATCHES, ...HISTORICAL_CUP_FINALS];
+const fixtures = [...SPAIN_1950_MATCHES, ...SPAIN_1950_SECOND_ROUND_MATCHES, ...HISTORICAL_CUP_FINALS];
 
 export const SPAIN_1950_MATCH_SAVE = 'dukb-cm-historical-match-v1';
 export function historicalMatchSaveKey(fixture: HistoricalFixture): string {
