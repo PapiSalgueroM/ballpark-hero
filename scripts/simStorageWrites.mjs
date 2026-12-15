@@ -716,6 +716,12 @@ const NAMED = [
     why: 'the short season holds its exact refused bytes for an explicit retry and the app reload seam until the saved source moves' },
   { file: 'src/lib/connectionsDraftStorage.ts', keys: ['write:writeDraft'],
     why: 'each Daily or Unlimited key holds the exact refused notes and retries while its accepted source still matches' },
+  { file: 'src/pages/RankEm.tsx', keys: ['keeps:saveCircuit'],
+    why: 'queued and refused circuit results stay held until the exact prepared bytes are accepted or another tab owns the slot' },
+  { file: 'src/hooks/useStadiumTycoon.ts', keys: ['state:ticketSaveFailed'],
+    why: 'the ticket retry uses the original stadium key and checked owner while the app waits on the refused save' },
+  { file: 'src/hooks/useGamePicks.ts', keys: ['write:savePaths', 'keeps:savePaths'],
+    why: 'the tab keeps only the refused changes and retries them against the newest saved picks before app refresh' },
   { file: 'src/hooks/useAussieRulesLeague.ts', keys: ['write:savePrepared'],
     why: 'ordinary play and retry retain exact prepared bytes until a checked write or ownership moves' },
   { file: 'src/components/us-career/UsCareerBoard.tsx', keys: ['state:saveFailure'],
@@ -828,14 +834,8 @@ const NOTHING_HELD = [
     why: 'a refused switch of manager leaves the active career where it was (switchSlot rolled it back)' },
 ];
 const OWED = [
-  { file: 'src/pages/RankEm.tsx', keys: ['state:saveFailed', 'keeps:saveCircuit'], owner: 'the other lane', listed: '2026-10-10',
-    why: 'the circuit plays on in the page after saveCircuit answers false' },
-  { file: 'src/hooks/useStadiumTycoon.ts', keys: ['state:ticketSaveFailed', 'keeps:saveTicketState'], owner: 'to be named by the lead', listed: '2026-10-10',
-    why: 'a ticket policy is committed to the page first and saved after; refused, the card offers a retry and the seam is not told' },
   { file: 'src/lib/tycoonRewards.ts', keys: ['write:saveLedger'], owner: 'to be named by the lead', listed: '2026-10-10',
     why: 'a refused ledger write sets memoryOnly: the gems last for this visit only' },
-  { file: 'src/hooks/useGamePicks.ts', keys: ['write:toggle'], owner: 'to be named by the lead (low: a list of pinned games, not a game)', listed: '2026-10-10',
-    why: 'pinned games are kept for the visit when their write is refused' },
 ];
 /* Measured on 2026-10-10: 56 keys in 32 files (1 named, 39 with nothing held,
    16 owed; 55 before a function's second write got a key of its own). Well under that and the scan is not reading the tree it thinks

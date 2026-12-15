@@ -22,6 +22,8 @@ import {
 import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
 import { archiveNhlFoRounds, readNhlFoRoundArchive } from '@/lib/nhlFoRoundArchive';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
+import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
+import { createFoRegularCalendar, readFoRegularCalendar } from '@/lib/foRegularCalendar';
 import { FoRoundOpponents } from '@/components/front-office-shared/FoRoundOpponents';
 /* Round 631: waiving a man costs dead money and he cannot come back this season. */
 import { deadMoneyFor, deadCapUsed, signRefusal, cutRefusal, rosterFullRefusal, tradeRefusal } from '@/lib/frontOfficeCuts';
@@ -559,6 +561,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     careerKit.arrived(k);
     const { hostNewSeat, hostSeatTeams, leagueTiers, nhlDeskHost } = k;
     const lg = initNhlLeague(Math.random, NHL_OPENING_RATINGS);
+    lg.regularCalendar = createFoRegularCalendar('nhl', lg.season);
     worldId.current = newSimulationWorldId();
     lg.inSeasonRatings = true;
     setSaveError(false);
@@ -852,6 +855,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
         notes = [...summer.lines, ...summer.notes];
         setGm(deskAfter);
       } else notes = nhlOffseason(lg, Math.random, myTeam);
+      lg.regularCalendar = createFoRegularCalendar('nhl', lg.season);
       if (roundArchive) lg.roundArchive = roundArchive;
       setWaiverReceipt(null);
       /* Round 180: ownership re-reads the roster and sets next season's ask. */
@@ -1278,8 +1282,9 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
       </ul>
     </details>;
   };
+  const regularCalendar = readFoRegularCalendar(league.regularCalendar, 'nhl', league.season);
   const roundResults = <FoRoundResults completed={foCompletedRounds(league, NHL_FO_ROUNDS)} history={roundHistory.current} lastRound={lastRound.current}
-    gameClubs={{ team: myTeam, label }} archived={{ season: league.season, entries: archivedRounds, playoffSeries }} />;
+    gameClubs={{ team: myTeam, label }} calendar={regularCalendar} archived={{ season: league.season, entries: archivedRounds, playoffSeries }} />;
   const strength = Math.round(nhlStrength(my));
 
   /* Round 204: the facts each box carries, decided in src/lib/foHub.ts so
@@ -1586,6 +1591,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
         <span className="rounded-full border border-border bg-card px-3 py-1 text-muted-foreground">Strength <b className="text-primary">{strength}</b></span>
         <span className={cn('rounded-full border border-border bg-card px-3 py-1', room < 3 ? 'text-destructive' : 'text-muted-foreground')}>Cap space <b>${room}M</b></span>
       </div>
+      {regularCalendar && <div className="text-center text-xs"><FoRoundWindow calendar={regularCalendar} round={league.round} label="Upcoming modeled round window" /></div>}
 
       {overLimit > 0 && <div data-roster-limit role="status" className="rounded-xl border border-destructive/50 bg-destructive/10 p-3 text-xs space-y-2">
         <p>Your roster has {my.players.length} players, {overLimit} over this simulation's limit of {NHL_ROSTER_MAX}. Waive {overLimit === 1 ? 'one player' : `${overLimit} players`} before you play. Waivers keep the usual dead money costs.</p>

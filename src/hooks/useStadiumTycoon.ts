@@ -201,13 +201,16 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
   }, []);
   const writeStadium = useCallback((next: TycoonState, now = Date.now()): 'written' | 'moved' | 'failed' => {
     if (hasCareerSaveLock() && !ownsSaveLock.current) return 'failed';
-    if (checkSaveMoved()) return 'moved';
     const legacy = preLeagueBytes.current;
     const refuse = () => {
       if (legacy !== null && alive.current) setTicketSaveFailed(true);
       return 'failed' as const;
     };
     try {
+      if (saveMovedRef.current || localStorage.getItem(TYCOON_SAVE_KEY) !== savedBytes.current) {
+        markSaveMoved();
+        return 'moved';
+      }
       const bytes = serializeTycoon(next, now);
       if (legacy !== null) {
         const entry = routeSaveEntry('/stadium-tycoon');
@@ -235,7 +238,7 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
     } catch {
       return refuse();
     }
-  }, [checkSaveMoved, markSaveMoved]);
+  }, [markSaveMoved]);
   const saveTicketState = useCallback((next: TycoonState, now?: number) => {
     const result = writeStadium(next, now);
     if (result !== 'moved' && alive.current) setTicketSaveFailed(result === 'failed');
@@ -344,6 +347,10 @@ export function useStadiumTycoon(getEdge?: () => number, getAttackOptions?: () =
       const pending = heldGraduateWrite.current;
       return pending ? saveGraduateWrite(pending) : saveTicketState(stateRef.current);
     }, 'failed' as const), [saveGraduateWrite, saveTicketState, withStadiumLock]);
+
+  useLayoutEffect(() => {
+    if (ticketSaveFailed) return holdPendingSave(() => retryTicketSave() === 'written');
+  }, [ticketSaveFailed, retryTicketSave]);
 
   // The settlement for the time before this mount, before the loop starts.
   useEffect(() => {

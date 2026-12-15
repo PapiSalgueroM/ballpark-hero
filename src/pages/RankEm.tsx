@@ -17,6 +17,7 @@ import { Trophy, ArrowDown, RotateCcw } from 'lucide-react';
 import styles from './RankEmOrder.module.css';
 import { advanceCircuit, CIRCUIT_SAVE_KEY, CIRCUIT_SPORTS, circuitRound, circuitScore, createCircuit, editCircuit, lockCircuit, parseCircuit, readCircuitBytes, saveCircuit, startCircuit, type CircuitState } from '@/lib/rankEmCircuit';
 import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
+import { holdPendingSave } from '@/lib/safeStorage';
 import { formatNumber } from '@/lib/formatNumber';
 import {
   RankRound,
@@ -56,6 +57,9 @@ const RankEm = () => {
   const circuitRef = useRef(circuit);
   const circuitBytes = useRef(openingCircuitBytes);
   const circuitGeneration = useRef(0);
+  const pendingCircuitSave = useRef<CircuitState | null>(null);
+  const queuedCircuitSaves = useRef(0);
+  const circuitSaveHold = useRef<(() => void) | null>(null);
   const [circuitReload, setCircuitReload] = useState(0);
   const [reviewIndex, setReviewIndex] = useState<number | null>(null);
   const [circuitHelp, setCircuitHelp] = useState(false);
@@ -69,18 +73,34 @@ const RankEm = () => {
   const circuitViewReload = isCircuit ? circuitReload : 0;
   const circuitIndex = reviewIndex ?? circuit?.index ?? 0;
   const circuitArea = useRevealScroll<HTMLDivElement>(`${mode}:${circuit?.phase}:${circuit?.index}:${reviewIndex}`, { enabled: isCircuit && !circuitHelp, skipFirst: false });
-  const storeCircuit = useCallback((next: CircuitState) => {
-    if (next === circuitRef.current) return;
+  const clearCircuitHold = useCallback(() => {
+    circuitSaveHold.current?.();
+    circuitSaveHold.current = null;
+  }, []);
+  useLayoutEffect(() => () => {
+    circuitGeneration.current += 1;
+    pendingCircuitSave.current = null;
+    queuedCircuitSaves.current = 0;
+    clearCircuitHold();
+  }, [clearCircuitHold]);
+
+  const saveCircuitProgress = useCallback(function saveCircuitProgress(next?: CircuitState): boolean {
+    if (!next && queuedCircuitSaves.current) return false;
+    const candidate = next ?? pendingCircuitSave.current;
+    if (!candidate) return true;
+
     const generation = circuitGeneration.current;
-    circuitRef.current = next;
-    setCircuit(next);
     const commit = () => {
-      if (generation !== circuitGeneration.current) return;
+      if (generation !== circuitGeneration.current) return true;
       const stored = readCircuitBytes();
-      if (stored === undefined) { setCircuitNotice('failed'); return; }
-      if (stored !== (circuitBytes.current ?? null)) {
+      if (stored === undefined) { setCircuitNotice('failed'); return false; }
+      const encoded = JSON.stringify(candidate);
+      if (stored !== (circuitBytes.current ?? null) && stored !== encoded) {
         const current = parseCircuit(stored);
         circuitGeneration.current += 1;
+        pendingCircuitSave.current = null;
+        queuedCircuitSaves.current = 0;
+        clearCircuitHold();
         circuitBytes.current = stored;
         circuitRef.current = current;
         setCircuit(current);
@@ -88,22 +108,42 @@ const RankEm = () => {
         if (!current) setMode(mode => mode === 'circuit' ? 'daily' : mode);
         setCircuitReload(circuitGeneration.current);
         setCircuitNotice('moved');
-        return;
+        return true;
       }
-      const encoded = JSON.stringify(next);
-      if (!saveCircuit(next) || readCircuitBytes() !== encoded) {
+      if (stored !== encoded && (!saveCircuit(candidate) || readCircuitBytes() !== encoded)) {
         setCircuitNotice('failed');
-        return;
+        return false;
       }
       circuitBytes.current = encoded;
+      if (pendingCircuitSave.current === candidate) pendingCircuitSave.current = null;
       setCircuitNotice(null);
+      return true;
     };
     if (hasCareerSaveLock()) {
-      void withCareerSaveLock(localCareerSaveLockName(CIRCUIT_SAVE_KEY), commit).catch(() => {
-        if (generation === circuitGeneration.current) setCircuitNotice('failed');
-      });
-    } else commit();
-  }, []);
+      queuedCircuitSaves.current += 1;
+      circuitSaveHold.current ??= holdPendingSave(() => saveCircuitProgress());
+      const settle = (lockRefused: boolean) => {
+        if (generation !== circuitGeneration.current) return;
+        queuedCircuitSaves.current -= 1;
+        if (lockRefused) setCircuitNotice('failed');
+        if (!queuedCircuitSaves.current && !pendingCircuitSave.current) clearCircuitHold();
+      };
+      void withCareerSaveLock(localCareerSaveLockName(CIRCUIT_SAVE_KEY), commit).then(() => settle(false), () => settle(true));
+      return false;
+    }
+    const saved = commit();
+    if (saved) clearCircuitHold();
+    else circuitSaveHold.current ??= holdPendingSave(() => saveCircuitProgress());
+    return saved;
+  }, [clearCircuitHold]);
+
+  const storeCircuit = useCallback((next: CircuitState) => {
+    if (next === circuitRef.current) return;
+    circuitRef.current = next;
+    pendingCircuitSave.current = next;
+    setCircuit(next);
+    saveCircuitProgress(next);
+  }, [saveCircuitProgress]);
 
   const {
     guesses: dailyActions,
@@ -347,7 +387,10 @@ const RankEm = () => {
                   <span className="block text-xs text-muted-foreground">{circuit.orders[i] ? `${scoreRankGuess(circuit.orders[i]!, circuitRound(circuit, i))} / 5` : i === circuit.index && circuit.phase !== 'intro' ? 'Up now' : 'To play'}</span>
                 </div>)}
               </div>
-              {circuitNotice === 'failed' && <p role="alert" className="mb-3 rounded-lg border border-destructive/50 p-3 text-sm">Your run is open, but this browser could not save it. Keep this tab open to finish.</p>}
+              {circuitNotice === 'failed' && <div className="mb-3 rounded-lg border border-destructive/50 p-3 text-sm">
+                <p role="alert">Your circuit could not be saved. Keep this tab open and try again.</p>
+                <button type="button" onClick={() => saveCircuitProgress()} onKeyDown={guardRepeat} className={`mt-2 rounded-lg border border-border px-3 py-2 font-semibold ${styles.action}`}>Retry save</button>
+              </div>}
               {circuitNotice === 'moved' && <p role="status" className="mb-3 rounded-lg border border-border p-3 text-sm">Another tab updated this circuit. The latest order is open.</p>}
               {circuit.phase === 'intro' && <div className="rounded-2xl border border-primary/30 bg-card p-4 text-sm">
                 <h2 className="text-lg font-bold">Put the legends in order.</h2>

@@ -1,3 +1,7 @@
+### December 15, 2026. Front Office round dates and save recovery
+
+Both MLB and NHL widths kept their earlier modeled dates, booked results and postseason series. Both Rank 'Em and Stadium Ticket Office widths retried their exact held saves. Both sizes protected newer game picks, and the Tycoon ledger tests protected newer pack receipts. Application types, Vite and all 15 site-output checks passed on the pinned build. [Verification record](audits/FRONT-OFFICE-DATES-AND-SAVE-RECOVERY-2026-12-15.md)
+
 ### December 15, 2026. Connect 4 draft and award verdicts
 
 Ten new admin submissions brought the reviewed intake to 58. The local NBA and Soccer Connect 4 checks now accept the reported facts for Kyrie Irving and Harry Kane. Both earlier verdicts failed the exact regression. Nine related controls, both Deno type checks and 24 nearby app cases passed. The award migration inserted one row over two local runs. [Report evidence](audits/CONNECT4-DEC15-REPORTS-2026-12-15.md)
@@ -12,7 +16,7 @@ Footle Practice and Unlimited retried their exact completed save after quota ref
 
 ### December 13, 2026. Loading status and Connections note recovery
 
-Both grid routes showed a visible waiting status at four widths while the real stylesheet was held. Blocking the app entry revealed the original guide. Releasing a late entry still mounted the game. NBA and NHL Connections kept refused notes through Daily and Unlimited mode changes, then accepted the same draft with a later edit. Both Daily routes protected a newer tab's accepted notes. Types, Vite, 28 focused note tests and all 15 site-output checks passed. The first full repeat was interrupted at 600 recorded checks when the verification drive filled. A fresh repeat is in progress. [Loading status](audits/SNAPSHOT-LOADING-STATUS-2026-12-13.md) · [Connections recovery](audits/CONNECTIONS-REFUSED-NOTES-2026-12-13.md)
+Both grid routes showed a visible waiting status at four widths while the real stylesheet was held. Blocking the app entry revealed the original guide. Releasing a late entry still mounted the game. NBA and NHL Connections kept refused notes through Daily and Unlimited mode changes, then accepted the same draft with a later edit. Both Daily routes protected a newer tab's accepted notes. Types, Vite, 28 focused note tests and all 15 site-output checks passed. The first full repeat was interrupted at 600 recorded checks when the verification drive filled. The next repeat reached 640 recorded checks before the host stopped its browser process. The full repeat still needs a terminal result. [Loading status](audits/SNAPSHOT-LOADING-STATUS-2026-12-13.md) · [Connections recovery](audits/CONNECTIONS-REFUSED-NOTES-2026-12-13.md)
 
 ### December 13, 2026. Renewal history, Classic My Player and linked NBA training dates
 

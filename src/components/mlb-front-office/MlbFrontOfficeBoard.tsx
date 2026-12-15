@@ -27,6 +27,8 @@ import {
 import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
 import { archiveMlbFoRounds, readMlbFoRoundArchive } from '@/lib/mlbFoRoundArchive';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
+import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
+import { createFoRegularCalendar, readFoRegularCalendar } from '@/lib/foRegularCalendar';
 import { FoRoundOpponents } from '@/components/front-office-shared/FoRoundOpponents';
 /* Round 631: a DFA costs dead money and the man cannot come back this season. */
 import { deadMoneyFor, deadCapUsed, signRefusal, cutRefusal, rosterFullRefusal, tradeRefusal } from '@/lib/frontOfficeCuts';
@@ -386,6 +388,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
 
   const start = (abbr: string) => {
     const lg = initMlbLeague();
+    lg.regularCalendar = createFoRegularCalendar('mlb', lg.season);
     worldId.current = newSimulationWorldId();
     lg.inSeasonRatings = true;
     const m = mandateFor(lg, abbr, false);
@@ -642,6 +645,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
         notes = [...summer.lines, ...summer.notes];
         setGm(summer.desk);
       } else notes = mlbOffseason(lg, Math.random, myTeam);
+      lg.regularCalendar = createFoRegularCalendar('mlb', lg.season);
       if (roundArchive) lg.roundArchive = roundArchive;
       lastRound.current = null;
       roundHistory.current = null;
@@ -952,8 +956,9 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
       <OctoberRecap rows={rows} team={past.team} unavailable={false} label={label} />
     </details>;
   };
+  const regularCalendar = readFoRegularCalendar(league.regularCalendar, 'mlb', league.season);
   const roundResults = <FoRoundResults completed={foCompletedRounds(league, MLB_ROUNDS)} history={roundHistory.current}
-    lastRound={last ? { ...last, reports: roundPlanReports(last) } : null} gameClubs={{ team: myTeam, label }}
+    lastRound={last ? { ...last, reports: roundPlanReports(last) } : null} gameClubs={{ team: myTeam, label }} calendar={regularCalendar}
     archived={{ season: league.season, entries: archivedRounds, playoffSeries }} />;
 
   /* ---------------- Round 180: the reload path after a firing ---------------- */
@@ -1229,6 +1234,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
         <span className="rounded-full border border-border bg-card px-3 py-1 text-muted-foreground">Strength <b className="text-primary">{strength}</b></span>
         <span className={cn('rounded-full border border-border bg-card px-3 py-1', room < 5 ? 'text-destructive' : 'text-muted-foreground')}>Tax room <b>${room}M</b></span>
       </div>
+      {regularCalendar && <div className="text-center text-xs"><FoRoundWindow calendar={regularCalendar} round={league.round} label="Upcoming modeled round window" /></div>}
 
       {/* Round 180: the owner card, always visible on the hub. The cut is my
           league's six October seeds, the same read the bracket uses. */}

@@ -28,6 +28,14 @@ const controls = {
   draft: { file: page, from: 'storeCircuit(editCircuit(circuitRef.current, order));', to: 'void order;', test: 'restores a partial draft a reveal and a finished result through real remounts' },
   replay: { file: page, from: 'storeCircuit(startCircuit(next));', to: 'storeCircuit(state);', test: 'reviews completed sports and replays without inheriting points or answers' },
 };
+const outcomes = [...new Set([
+  baseline,
+  ...Object.values(controls).map(control => control.test),
+  'keeps the other tab’s accepted reveal when an older tab edits its last pick',
+  'preserves Daily bytes Unlimited play and circuit drafts when switching modes',
+  'accepts one lock and one advance from same-frame repeated actions',
+  'recovers from a corrupt circuit without erasing unrelated or daily saves',
+])].sort();
 const control = process.env.RANK_CIRCUIT_CONTROL || '';
 assert.ok(!control || control === 'all' || control in controls, 'Known circuit control');
 const evidence = path.resolve(process.env.RANK_CIRCUIT_ARTIFACTS || path.join(root, 'rank-em-circuit-artifacts/mounted'));
@@ -47,7 +55,7 @@ if (control === 'all') {
   }
   await writeFile(path.join(evidence, 'summary.json'), JSON.stringify(summary, null, 2));
   assert.ok(summary.every(row => row.passed), 'All normal and control outcomes must pass');
-  console.log(`simRankEmCircuit all: 14 normal outcomes and ${Object.keys(controls).length} effective controls accepted.`);
+  console.log(`simRankEmCircuit all: ${outcomes.length} normal outcomes and ${Object.keys(controls).length} effective controls accepted.`);
   process.exit(0);
 }
 const heldFiles = [helper, page, testFile, 'src/pages/RankEmOrder.module.css', 'src/lib/orderTheList.ts', 'src/hooks/useDailyPuzzle.ts', 'src/hooks/useGameCompletion.ts'];
@@ -78,17 +86,19 @@ try {
   assert.doesNotMatch(output, /Unhandled (?:Error|Rejection)|Test timed out|Timeout calling|Failed to (?:resolve import|load)|Cannot find module|No test files found|SyntaxError|Transform failed/, 'No runner fault earns control credit');
   const report = JSON.parse(await readFile(reportFile, 'utf8'));
   const rows = report.testResults.flatMap(file => file.assertionResults);
-  assert.equal(rows.length, 14); assert.equal(Number(report.numUnhandledErrors ?? 0), 0);
+  assert.deepEqual(rows.map(row => row.title).sort(), outcomes, 'Every model and mounted circuit outcome is present');
+  assert.equal(Number(report.numUnhandledErrors ?? 0), 0);
   if (control) {
-    assert.equal(run.status, 1); assert.equal(report.numFailedTests, 1); assert.equal(report.numPassedTests, 1); assert.equal(report.numPendingTests, 12);
+    assert.equal(run.status, 1); assert.equal(report.numFailedTests, 1); assert.equal(report.numPassedTests, 1);
+    assert.equal(report.numPendingTests, outcomes.length - 2);
     const row = rows.find(row => row.title === controls[control].test);
     assert.equal(row?.status, 'failed');
     assert.match(row.failureMessages.join('\n').replace(/\x1b\[[0-9;]*m/g, ''), /AssertionError:|Error: expect\(element\)/, 'Intended outcome assertion rejects the mutation');
     assert.equal(rows.find(row => row.title === baseline)?.status, 'passed');
-    console.log(`simRankEmCircuit ${control}: one intended assertion fails, independent Daily baseline passes, twelve intentional skips.`);
+    console.log(`simRankEmCircuit ${control}: one intended assertion fails, independent Daily baseline passes, ${outcomes.length - 2} intentional skips.`);
   } else {
-    assert.equal(run.status, 0); assert.equal(report.numPassedTests, 14); assert.equal(report.numFailedTests, 0); assert.equal(report.numPendingTests, 0);
-    console.log('simRankEmCircuit: fourteen actual model and mounted outcomes pass.');
+    assert.equal(run.status, 0); assert.equal(report.numPassedTests, outcomes.length); assert.equal(report.numFailedTests, 0); assert.equal(report.numPendingTests, 0);
+    console.log(`simRankEmCircuit: ${outcomes.length} actual model and mounted outcomes pass.`);
   }
 } finally {
   if (copy) await rm(copy, { force: true });

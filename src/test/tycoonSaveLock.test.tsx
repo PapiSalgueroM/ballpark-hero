@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StadiumTycoon from '@/pages/StadiumTycoon';
 import { backupKeysOf, BROKEN_SAVE_MARK, routeSaveEntry } from '@/lib/brokenSaveRecovery';
 import { localCareerSaveLockName } from '@/lib/careerSaveLock';
+import { reloadToRetryChunk } from '@/lib/freshBuild';
 import { settlePendingSaves } from '@/lib/safeStorage';
 import { runSaveKeeper, stageRestore, takeOutcome } from '@/lib/saveKeeper';
-import { buy, clubNameOptions, deserializeTycoon, newTycoon, offlineEarnings, serializeTycoon, setClubName, tap, TYCOON_SAVE_KEY } from '@/lib/stadiumTycoon';
+import { buy, clubNameOptions, deserializeTycoon, newTycoon, offlineEarnings, serializeTycoon, setClubName, setTicketPolicy, tap, TYCOON_SAVE_KEY } from '@/lib/stadiumTycoon';
 import { SAVE_KEY as ACADEMY_SAVE_KEY } from '@/lib/wonderkidFactory';
 
 const now = Date.parse('2026-12-12T14:00:00Z');
@@ -83,6 +84,39 @@ const visibility = async (value: DocumentVisibilityState) => {
 };
 
 describe('Stadium Tycoon locked saves and pagehide', () => {
+  it('keeps a refused ticket policy across app refresh while the retry waits for the save lock', async () => {
+    const game = open();
+    const locks = queuedLocks();
+    fireEvent.click(game.view.getByRole('button', { name: /Ticket offer/ }));
+    const nativeSet = Storage.prototype.setItem;
+    let blocked = true;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === TYCOON_SAVE_KEY && blocked) throw new DOMException('Quota full', 'QuotaExceededError');
+      nativeSet.call(this, key, value);
+    });
+    fireEvent.click(game.view.getByRole('button', { name: 'Premium' }));
+    await locks.grant();
+    expect(read()).toBe(currentBytes);
+    const retry = game.view.getByRole('button', { name: 'Retry save' });
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    expect(reloadToRetryChunk()).toBe(false);
+    await locks.grant();
+    expect(reload).not.toHaveBeenCalled();
+    expect(read()).toBe(currentBytes);
+
+    blocked = false;
+    fireEvent.click(retry);
+    expect(read()).toBe(currentBytes);
+    await locks.grant();
+    expect(read()).toBe(serializeTycoon(setTicketPolicy(deserializeTycoon(currentBytes, now)!, 'premium'), now));
+    expect(game.view.queryByRole('button', { name: 'Retry save' })).toBeNull();
+    expect(localStorage.getItem(ACADEMY_SAVE_KEY)).toBe('separate academy fixture');
+    expect(locks.request.mock.calls.map(call => call[0])).toEqual(Array(3).fill(localCareerSaveLockName(TYCOON_SAVE_KEY)));
+    expect(reloadToRetryChunk()).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the accepted Ticket Office purchase when a queued restore follows it during pagehide', async () => {
     const game = open();
     const locks = queuedLocks();

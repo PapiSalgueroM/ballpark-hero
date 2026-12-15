@@ -10,6 +10,7 @@ import { makeIdMinter, ensureLeagueEntityIds } from './entityIds';
 /* Round 851: a booked, balanced schedule, shared with the NBA and the NHL. */
 import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
 import type { FoRoundGameOutcome } from './foRoundHistory';
+import type { FoRegularCalendar } from './foRegularCalendar';
 import type { MlbArchivedRoundSeason } from './mlbFoRoundArchive';
 import { reviewFoRoundRatings, type FoGrowth } from './foRoundRating';
 /* Round 631: dead money and the no way back rule, shared by the four GM sims. */
@@ -112,6 +113,7 @@ export interface MlbLeague {
       Optional: a league saved before the round finishes that season the old
       way and is booked at its next summer. */
   schedule?: FoSchedule;
+  regularCalendar?: FoRegularCalendar;
   roundArchive?: MlbArchivedRoundSeason[];
 }
 

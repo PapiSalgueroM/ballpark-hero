@@ -1,3 +1,5 @@
+import type { FoRegularCalendar } from './foRegularCalendar';
+
 export type FoRoundChange = [name: string, delta: number, overall: number];
 
 export type FoRoundGameOutcome = {
@@ -23,7 +25,7 @@ export type FoRoundRecord = {
 
 type RoundOwner = { team: string; season: number };
 export type FoRoundResult = FoRoundRecord & { changes: FoRoundChange[] | null };
-export type FoRoundHistory = RoundOwner & { rounds: FoRoundResult[] };
+export type FoRoundHistory = RoundOwner & { rounds: FoRoundResult[]; calendar?: FoRegularCalendar };
 
 type RoundLeague = {
   season: number;

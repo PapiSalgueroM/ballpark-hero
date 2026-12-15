@@ -11,9 +11,11 @@ const source = buildSync({
     import { initMlbLeague, mlbBookSeason, mlbAiMoves, simMlbRound, runMlbPlayoffs, MLB_ROUNDS, setMlbOctoberRotation } from './src/lib/mlbFrontOffice';
     import { appendFoRoundHistory, foRatingChanges, readFoRoundHistory } from './src/lib/foRoundHistory';
     import { isSavedFrontOfficePostseason } from './src/lib/frontOfficeSave';
+    import { createFoRegularCalendar } from './src/lib/foRegularCalendar';
     import { keyedRng } from './src/lib/keyedRng';
-    export function makeFixture(myTeam, hasRounds) {
+    export function makeFixture(myTeam, hasRounds, calendar) {
       let league = initMlbLeague(keyedRng('MLB accepted outcome roster'));
+      if (calendar) league.regularCalendar = createFoRegularCalendar('mlb', league.season);
       league.inSeasonRatings = true;
       league.schedule = mlbBookSeason(league, keyedRng('MLB accepted outcome schedule'));
       const rng = keyedRng('MLB outcome receipt 5');
@@ -42,7 +44,9 @@ const source = buildSync({
 });
 const { makeFixture } = await import('data:text/javascript;base64,' + Buffer.from(source.outputFiles[0].contents).toString('base64'));
 const legacy = process.argv.includes('--legacy-only');
-const fixture = makeFixture(legacy ? 'NYY' : 'BOS', !legacy);
+const checkCalendar = process.argv.includes('--calendar');
+assert(!legacy || !checkCalendar);
+const fixture = makeFixture(legacy ? 'NYY' : 'BOS', !legacy, checkCalendar);
 const { season } = fixture.league;
 const input = JSON.stringify(fixture);
 const rounds = (fixture.roundHistory?.rounds ?? []).map(row => ({
@@ -51,7 +55,11 @@ const rounds = (fixture.roundHistory?.rounds ?? []).map(row => ({
   winners: row.gameOutcomes.map(game => game.winner),
 }));
 const { champion, series } = fixture.postseason;
-const expectedArchive = [{ v: 1, season, team: fixture.myTeam, rounds, postseason: { champion, series } }];
+const openingWindow = { v: 1, sport: 'mlb', opening: '2026-03-25', finalDay: '2026-09-27' };
+const nextWindow = { ...openingWindow, opening: '2027-03-25', finalDay: '2027-09-27' };
+const expectedArchive = [{ v: 1, season, team: fixture.myTeam, rounds, postseason: { champion, series },
+  ...(checkCalendar ? { calendar: openingWindow } : {}) }];
+if (checkCalendar) assert.deepEqual(fixture.league.regularCalendar, openingWindow);
 assert.equal(series.length, 11);
 assert.deepEqual(series.at(-1), { name: 'World Series', home: 'CLE', away: 'MIL', homeWins: 3, awayWins: 4, winner: 'MIL' });
 const octoberIndex = series.findIndex(row => row.october);
@@ -97,6 +105,11 @@ try {
       const savedString = () => page.evaluate(key => localStorage.getItem(key), key);
       const open = () => page.getByText('Play', { exact: true }).click();
       const view = page.getByRole('region', { name: 'Round results' });
+      const period = view.getByRole('group', { name: 'Modeled round window' });
+      const expectPeriod = async expected => {
+        await period.waitFor();
+        assert.deepEqual(await period.locator('time').evaluateAll(nodes => nodes.map(node => node.dateTime)), expected);
+      };
       const readEarlier = async () => {
         if (legacy) {
           await view.getByRole('heading', { name: '2026 · Season results', exact: true }).waitFor();
@@ -116,6 +129,7 @@ try {
       await page.goto(new URL('/mlb-front-office', base).href);
       await page.getByRole('button', { name: 'Go to the draft', exact: true }).waitFor();
       assert.equal(await savedString(), input);
+      if (checkCalendar) await expectPeriod(['2026-09-22', '2026-09-27']);
       await page.getByRole('button', { name: 'Go to the draft', exact: true }).click();
       await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.phase === 'draft', key);
       const draft = JSON.parse(await savedString());
@@ -142,10 +156,37 @@ try {
       const next = JSON.parse(rolled);
       assert(next.phase === 'hub' && next.league.season === season + 1 && next.league.round === 1);
       assert.deepEqual(next.league.roundArchive, expectedArchive);
+      if (checkCalendar) assert.deepEqual(next.league.regularCalendar, nextWindow);
       await page.reload();
       await open();
       await readEarlier();
       await readPlayoffs();
+      if (checkCalendar) {
+        await expectPeriod(['2026-03-25', '2026-03-31']);
+        const badCalendar = JSON.parse(rolled);
+        badCalendar.league.roundArchive[0].calendar.finalDay = openingWindow.opening;
+        const damaged = JSON.stringify(badCalendar);
+        assert.notEqual(damaged, rolled);
+        await page.evaluate(({ key, damaged }) => {
+          window.archiveProbe.hold = false;
+          localStorage.setItem(key, damaged);
+        }, { key, damaged });
+        await page.reload();
+        await open();
+        await readEarlier();
+        assert.equal(await period.count(), 0);
+        assert.equal(await view.getByRole('list', { name: 'Game outcomes' }).getByRole('listitem').count(), 6);
+        assert.equal(await savedString(), damaged);
+        await page.evaluate(({ key, rolled }) => {
+          window.archiveProbe.hold = false;
+          localStorage.setItem(key, rolled);
+        }, { key, rolled });
+        await page.reload();
+        await open();
+        await readEarlier();
+        await expectPeriod(['2026-03-25', '2026-03-31']);
+        console.log(`${width}px MLB held both season windows and omitted only the damaged archived date.`);
+      }
       if (legacy) {
         const october = view.getByRole('region', { name: 'October starters' });
         await october.getByText('ALDS vs Tampa Bay Rays', { exact: true }).click();

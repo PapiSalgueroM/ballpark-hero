@@ -1,14 +1,17 @@
 import { useState, type ReactNode } from 'react';
 import type { FoRoundHistory, FoRoundRecord } from '@/lib/foRoundHistory';
+import type { FoRegularCalendar } from '@/lib/foRegularCalendar';
+import { FoRoundWindow } from './FoRoundWindow';
 
 export function FoRoundResults({
-  completed, history, lastRound, gameClubs, archived,
+  completed, history, lastRound, gameClubs, archived, calendar,
 }: {
   completed: number;
   history: FoRoundHistory | null;
   lastRound: FoRoundRecord | null;
   gameClubs?: { team: string; label: (id: string) => string };
   archived?: { season: number; entries: FoRoundHistory[]; playoffSeries?: (season: number) => ReactNode };
+  calendar?: FoRegularCalendar;
 }) {
   const [edition, setEdition] = useState<{ current: number; completed: number; year: number } | null>(null);
   const [selected, setSelected] = useState<{ season: number | undefined; latest: number; round: number } | null>(null);
@@ -53,6 +56,7 @@ export function FoRoundResults({
       </div>
       {result ? (
         <>
+          <FoRoundWindow calendar={past ? past.calendar : calendar} round={result.round} label="Modeled round window" />
           {past && gameClubs && <p className="text-muted-foreground">{gameClubs.label(past.team)}</p>}
           <p className="font-medium">Won {result.wins} · Lost {result.losses}{result.otLosses !== undefined && ` · OT losses ${result.otLosses}`}</p>
           {result.reports?.map((line, i) => <p key={i} className="text-muted-foreground">{line}</p>)}

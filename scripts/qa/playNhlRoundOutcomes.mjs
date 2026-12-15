@@ -19,7 +19,9 @@ const archiveMode = process.env.NHL_ROUND_OUTCOME_ARCHIVE ?? '';
 assert(['', '1', 'legacy'].includes(archiveMode), 'Unknown NHL archive mode');
 const archive = archiveMode !== '';
 const legacyArchive = archiveMode === 'legacy';
+const checkCalendar = process.argv.includes('--calendar');
 assert(!archive || (nhl && !control), 'The NHL archive walk has its own saved-outcome control.');
+assert(!checkCalendar || (archive && !legacyArchive));
 const key = `${sport}-front-office-save-v1`;
 const team = 'BOS';
 const engine = nhl ? 'nhlFrontOffice' : 'mlbFrontOffice';
@@ -31,11 +33,18 @@ const source = buildSync({
     export { ${nhl ? 'initNhlLeague' : 'initMlbLeague'} as initLeague, ${nhl ? 'nhlBookSeason' : 'mlbBookSeason'} as bookSeason } from './src/lib/${engine}';
     ${archive ? "export { NHL_TEAM_MAP } from './src/data/conquestDataNhl';" : ''}
     export { keyedRng } from './src/lib/keyedRng';
+    export { createFoRegularCalendar } from './src/lib/foRegularCalendar';
   ` },
   bundle: true, format: 'esm', platform: 'node', write: false, tsconfig: 'tsconfig.app.json',
 });
-const { initLeague, bookSeason, keyedRng, NHL_TEAM_MAP } = await import(`data:text/javascript;base64,${Buffer.from(source.outputFiles[0].text).toString('base64')}`);
+const { initLeague, bookSeason, keyedRng, NHL_TEAM_MAP, createFoRegularCalendar } = await import(`data:text/javascript;base64,${Buffer.from(source.outputFiles[0].text).toString('base64')}`);
 const league = initLeague(keyedRng(nhl ? 'NHL accepted outcome team' : 'MLB accepted outcome roster'));
+const openingWindow = { v: 1, sport: 'nhl', opening: '2026-09-29', finalDay: '2027-04-10' };
+const nextWindow = { ...openingWindow, opening: '2027-09-29', finalDay: '2028-04-10' };
+if (checkCalendar) {
+  league.regularCalendar = createFoRegularCalendar('nhl', league.season);
+  assert.deepEqual(league.regularCalendar, openingWindow);
+}
 league.inSeasonRatings = true;
 league.schedule = bookSeason(league, keyedRng(nhl ? 'NHL accepted outcome fixtures' : 'MLB accepted outcome schedule'));
 const initial = JSON.stringify({ league, myTeam: team, phase: 'hub', titles: 0, seasonsPlayed: 0, draftClass: null, picksLeft: 0,
@@ -89,6 +98,11 @@ try {
       const open = () => page.getByText('Play', { exact: true }).click();
       const round = page.getByRole('region', { name: 'Round results' });
       const lines = round.getByRole('list', { name: 'Game outcomes' });
+      const period = round.getByRole('group', { name: 'Modeled round window' });
+      const expectPeriod = async expected => {
+        await period.waitFor();
+        assert.deepEqual(await period.locator('time').evaluateAll(nodes => nodes.map(node => node.dateTime)), expected);
+      };
       const displayed = () => lines.getByRole('listitem').evaluateAll(items =>
         items.map(item => Array.from(item.children, node => node.textContent.trim())));
       const waitForSavedRound = number => page.waitForFunction(({ key, number }) =>
@@ -106,6 +120,7 @@ try {
       await waitForSavedRound(1);
       assert.deepEqual(JSON.parse(await raw()).roundHistory.rounds[0].gameOutcomes, outcomes);
       assert.deepEqual(await displayed(), labels);
+      if (checkCalendar) await expectPeriod(['2026-09-29', '2026-10-08']);
       await page.getByRole('button', { name: /^Play Round 2\b/ }).click();
       await waitForSavedRound(2);
       let accepted = await raw();
@@ -164,6 +179,10 @@ try {
         assert.equal(settled.league.season, recap.league.season + 1);
         assert.equal(settled.league.round, 1);
         const edition = settled.league.roundArchive[0];
+        if (checkCalendar) {
+          assert.deepEqual(edition.calendar, openingWindow);
+          assert.deepEqual(settled.league.regularCalendar, nextWindow);
+        }
         assert(edition?.postseason, 'The accepted draft must preserve the settled playoff series.');
         assert.equal(edition.season, recap.league.season);
         assert.equal(recap.postseason.series.length, 15);
@@ -183,6 +202,29 @@ try {
           await round.getByRole('combobox', { name: 'Played round' }).selectOption('1');
           await round.getByText(tally, { exact: true }).waitFor();
           assert.deepEqual(await displayed(), labels);
+        }
+        if (checkCalendar) {
+          await expectPeriod(['2026-09-29', '2026-10-08']);
+          await round.getByRole('combobox', { name: 'Played round' }).selectOption('20');
+          await expectPeriod(['2027-04-02', '2027-04-10']);
+          await round.getByRole('combobox', { name: 'Played round' }).selectOption('1');
+          const badCalendar = JSON.parse(rolled);
+          badCalendar.league.roundArchive[0].calendar.sport = 'mlb';
+          const damaged = JSON.stringify(badCalendar);
+          assert.notEqual(damaged, rolled);
+          await page.evaluate(({ key, damaged }) => localStorage.setItem(key, damaged), { key, damaged });
+          await page.reload();
+          await open();
+          await round.getByRole('combobox', { name: 'Played round' }).selectOption('1');
+          assert.equal(await period.count(), 0);
+          assert.deepEqual(await displayed(), labels);
+          assert.equal(await raw(), damaged);
+          await page.evaluate(({ key, rolled }) => localStorage.setItem(key, rolled), { key, rolled });
+          await page.reload();
+          await open();
+          await round.getByRole('combobox', { name: 'Played round' }).selectOption('1');
+          await expectPeriod(['2026-09-29', '2026-10-08']);
+          console.log(`${width}px NHL held both season windows and omitted only the damaged archived date.`);
         }
         await round.getByText('Playoff series', { exact: true }).click();
         const visibleSeries = round.getByRole('list', { name: 'Saved playoff series' }).getByRole('listitem');
