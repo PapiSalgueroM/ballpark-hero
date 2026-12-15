@@ -6,6 +6,7 @@ import {
   type YouthWorldCupStage,
 } from '@/data/soccerYouthWorldCup2025';
 import { YOUTH_WORLD_CUP_2023, YOUTH_WORLD_CUP_2023_KNOCKOUT } from '@/data/soccerYouthWorldCup2023';
+import { YOUTH_WORLD_CUP_U17_2023, YOUTH_WORLD_CUP_U17_2023_KNOCKOUT } from '@/data/soccerYouthWorldCupU172023';
 
 export interface YouthWorldCupGroupFinish {
   readonly group: YouthWorldCupGroupId;
@@ -105,8 +106,10 @@ export function drawYouthWorldCupKnockout2023(
   groupFinishes: readonly YouthWorldCupGroupFinish[],
   bestThirdGroups: readonly YouthWorldCupGroupId[],
   winners: Readonly<Partial<Record<number, string>>> = {},
+  editionId: 'u20-2023' | 'u17-2023' = 'u20-2023',
 ): readonly YouthKnockoutMatch[] | null {
-  const standings = validatedGroupFinishes(YOUTH_WORLD_CUP_2023, groupFinishes);
+  const isUnder17 = editionId === 'u17-2023';
+  const standings = validatedGroupFinishes(isUnder17 ? YOUTH_WORLD_CUP_U17_2023 : YOUTH_WORLD_CUP_2023, groupFinishes);
   const thirds = THIRD_PLACE_OPPONENTS.get([...bestThirdGroups].sort().join(''));
   if (!standings || !thirds) return null;
   const matches = new Map<number, YouthKnockoutMatch>();
@@ -123,10 +126,11 @@ export function drawYouthWorldCupKnockout2023(
     if (position === '3' && (!group || !slot.slice(1).split('/').includes(group))) return undefined;
     return standings.get(group as U20Group)?.[Number(position) - 1];
   };
-  for (const { number, date, stage, home: homeSlot, away: awaySlot, tie } of YOUTH_WORLD_CUP_2023_KNOCKOUT) {
+  const bracket = isUnder17 ? YOUTH_WORLD_CUP_U17_2023_KNOCKOUT : YOUTH_WORLD_CUP_2023_KNOCKOUT;
+  for (const { number, date, stage, home: homeSlot, away: awaySlot, tie } of bracket) {
     const home = resolve(homeSlot, awaySlot);
     const away = resolve(awaySlot, homeSlot);
-    if (home && away) matches.set(number, { id: `u20-2023:knockout:${number}`, number, stage, date, home, away, tie });
+    if (home && away) matches.set(number, { id: `${editionId}:knockout:${number}`, number, stage, date, home, away, tie });
     else if (stage === 'round-of-16') return null;
   }
   for (const [number, winner] of Object.entries(winners)) {

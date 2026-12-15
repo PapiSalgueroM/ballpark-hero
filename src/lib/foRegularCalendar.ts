@@ -1,7 +1,7 @@
 import { isoDate, parseIsoDate } from './calDate';
 import { GM_LEAGUE_YEARS, periodRanges } from './gmCalendar';
 
-type CalendarSport = 'mlb' | 'nba' | 'nhl';
+type CalendarSport = 'mlb' | 'nba' | 'nfl' | 'nhl';
 
 export type FoRegularCalendar = { v: 1; sport: CalendarSport; opening: string; finalDay: string };
 

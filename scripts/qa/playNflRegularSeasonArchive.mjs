@@ -1,4 +1,5 @@
 // Add --injury-report to verify a real played diagnosis and its optional archive receipt.
+// Add --calendar to follow the saved modeled week windows through rollover and reload.
 import '../lib/offlineTransport.cjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -10,6 +11,7 @@ const key = 'front-office-save-v1';
 const route = '/front-office';
 const withPersonnel = process.argv.includes('--personnel');
 const withInjuries = process.argv.includes('--injury-report');
+const withCalendar = process.argv.includes('--calendar');
 const port = Number(process.env.NFL_WEEK_ARCHIVE_PORT || 45341);
 const base = 'http://127.0.0.1:' + port;
 const { outputFiles } = await build({
@@ -19,9 +21,11 @@ const { outputFiles } = await build({
     import { nflTell, nflWhere } from './src/lib/frontOfficeGameDay';
     import { isFrontOfficeSave } from './src/lib/frontOfficeSave';
     import { keyedRng } from './src/lib/keyedRng';
+    import { createFoRegularCalendar } from './src/lib/foRegularCalendar';
     const rng = keyedRng(${withInjuries ? "'nfl injury history 0'" : "'NFL native archived regular season'"});
     const myTeam = 'SEA';
     const league = initLeague(${withInjuries ? "keyedRng('NFL Front Office regular archive audit')" : 'rng'}, { depth: FO_DEPTH, userTeam: myTeam });
+    ${withCalendar ? "league.regularCalendar = createFoRegularCalendar('nfl', league.season);" : ''}
     export const kickoff = { league: structuredClone(league), myTeam, phase: 'hub', trust: 100 };
     export const openingDraws = ${withInjuries ? "Array.from({ length: 6000 }, keyedRng('nfl injury history 0'))" : '[]'};
     for (let week = 1; week <= REGULAR_WEEKS; week++) {
@@ -50,8 +54,11 @@ const { outputFiles } = await build({
 });
 const { fixture, admitted, kickoff, openingDraws } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
 const { season, schedule } = fixture.league;
+const calendar = { v: 1, sport: 'nfl', opening: '2026-09-09', finalDay: '2027-01-10' };
+const nextCalendar = { ...calendar, opening: '2027-09-09', finalDay: '2028-01-10' };
+if (withCalendar) assert.deepEqual(fixture.league.regularCalendar, calendar);
 const weeks = schedule.map(games => games.map(game => [game.home, game.away, game.homeScore, game.awayScore]));
-const archive = [{ v: 1, season, weeks }];
+const archive = [{ v: 1, season, weeks, ...(withCalendar ? { calendar } : {}) }];
 const injuries = withInjuries ? { team: fixture.myTeam, weeks: schedule.flat().flatMap(game => game.injuryReport ? [game.injuryReport] : []) } : undefined;
 const firstDiagnosis = injuries?.weeks[0];
 const injuryLabels = ['Leonard Williams · 3 weeks out', 'Rylie Mills · 1 week out', 'Brandon Pili · 3 weeks out'];
@@ -116,12 +123,22 @@ try {
         rows.map(row => [row.firstElementChild.textContent, row.lastElementChild.textContent]));
       const scoreLines = week => weeks[week - 1].map(([home, away, hs, as]) => [`${home} ${hs}`, `${as} ${away}`]);
       const diagnosisList = page.getByRole('list', { name: 'Recorded injuries' });
+      const weekWindow = page.getByRole('group', { name: 'Modeled week window', exact: true });
+      const upcomingWindow = page.getByRole('group', { name: 'Upcoming modeled week window', exact: true });
+      const expectWindow = async (group, start, end) => {
+        await group.waitFor();
+        assert.deepEqual(await group.locator('time').evaluateAll(times => times.map(time => time.dateTime)), [start, end]);
+      };
       const expectDiagnosis = async () => {
         await diagnosisList.waitFor();
         assert.deepEqual(await diagnosisList.getByRole('listitem').allTextContents(), injuryLabels);
       };
 
       await page.goto(base + route, { waitUntil: 'domcontentloaded' });
+      if (withCalendar) {
+        await page.getByText('Regular-season results', { exact: true }).click();
+        await expectWindow(weekWindow, '2027-01-04', '2027-01-10');
+      }
       await page.getByRole('button', { name: 'Go to the draft', exact: true }).click();
       await page.waitForFunction(id => JSON.parse(localStorage.getItem(id)).phase === 'draft', key);
       const draft = JSON.parse(await raw());
@@ -145,6 +162,7 @@ try {
       assert.deepEqual(savedPersonnel, personnel);
       assert.deepEqual(savedInjuries, injuries);
       assert.deepEqual([regular], archive, 'The retry payload must preserve all 272 regular-season scores.');
+      if (withCalendar) assert.deepEqual(JSON.parse(refused[0]).league.regularCalendar, nextCalendar);
       assert(playoffs, 'The retry payload must also preserve the scored playoff bracket.');
       assert.equal(playoffs.season, season);
       assert.equal(playoffs.played.length, 13);
@@ -157,6 +175,10 @@ try {
       await thisWeek().click();
       await page.getByRole('combobox', { name: 'Played week' }).selectOption('1');
       assert.deepEqual(await grid(`${season} · Week 1 league scores`), scoreLines(1));
+      if (withCalendar) {
+        await expectWindow(weekWindow, '2026-09-09', '2026-09-16');
+        await expectWindow(upcomingWindow, '2027-09-09', '2027-09-16');
+      }
       if (withInjuries) await expectDiagnosis();
       if (personnel) {
         await page.getByText('Your club played with two tight ends.', { exact: true }).waitFor();
@@ -172,6 +194,27 @@ try {
           round.games.map(game => [`${game.home} ${game.homeScore}`, `${game.awayScore} ${game.away}`]));
       }
       assert.equal(await raw(), refused[0]);
+
+      if (withCalendar) {
+        for (const fault of ['undated edition', 'unexpected closing day']) {
+          const changed = JSON.parse(refused[0]);
+          const earlier = changed.league.regularSeasonArchive[0];
+          if (fault === 'undated edition') delete earlier.calendar;
+          else earlier.calendar.finalDay = '2027-01-09';
+          const bytes = JSON.stringify(changed);
+          assert.notEqual(bytes, refused[0]);
+          await page.evaluate(({ key, bytes }) => localStorage.setItem(key, bytes), { key, bytes });
+          await page.reload({ waitUntil: 'domcontentloaded' });
+          await thisWeek().click();
+          await page.getByRole('combobox', { name: 'Played week' }).selectOption('1');
+          assert.deepEqual(await grid(`${season} · Week 1 league scores`), scoreLines(1));
+          assert.equal(await weekWindow.count(), 0);
+          if (withInjuries) await expectDiagnosis();
+          if (withPersonnel) await page.getByText('Your club played with two tight ends.', { exact: true }).waitFor();
+          assert.equal(await page.getByText('Playoff results', { exact: true }).count(), 1);
+          assert.equal(await raw(), bytes);
+        }
+      }
 
       if (withInjuries) {
         const changed = JSON.parse(refused[0]);
@@ -235,10 +278,11 @@ try {
       assert.equal(await page.getByRole('combobox', { name: 'Played week' }).count(), 0);
       assert.equal(await raw(), damaged);
       console.log(`NFL ${width}px: exact draft refusal and retry, 272 regular and 13 playoff archived scores, and isolated tied-score controls`);
-      if (withInjuries) {
+      if (withInjuries || withCalendar) {
         await page.evaluate(({ key, kickoff }) => localStorage.setItem(key, JSON.stringify(kickoff)), { key, kickoff });
         await page.reload({ waitUntil: 'domcontentloaded' });
         await thisWeek().click();
+        if (withCalendar) await expectWindow(upcomingWindow, '2026-09-09', '2026-09-16');
         await page.evaluate(draws => {
           const random = Math.random;
           let index = 0;
@@ -247,17 +291,25 @@ try {
         for (const week of [1, 2]) {
           await page.getByRole('button', { name: `Play Week ${week}`, exact: true }).click();
           await page.waitForFunction(({ key, week }) => JSON.parse(localStorage.getItem(key)).league.week === week + 1, { key, week });
-          const saved = JSON.parse(await raw());
-          assert.deepEqual(saved.league.schedule[0].find(game => game.injuryReport)?.injuryReport, firstDiagnosis);
-          if (week === 1) await expectDiagnosis();
+          if (withInjuries) {
+            const saved = JSON.parse(await raw());
+            assert.deepEqual(saved.league.schedule[0].find(game => game.injuryReport)?.injuryReport, firstDiagnosis);
+            if (week === 1) await expectDiagnosis();
+          }
+          if (withCalendar && week === 1) {
+            await expectWindow(weekWindow, '2026-09-09', '2026-09-16');
+            await expectWindow(upcomingWindow, '2026-09-17', '2026-09-23');
+          }
         }
         const accepted = await raw();
         await page.reload({ waitUntil: 'domcontentloaded' });
         await thisWeek().click();
         await page.getByRole('combobox', { name: 'Played week' }).selectOption('1');
-        await expectDiagnosis();
+        if (withInjuries) await expectDiagnosis();
+        if (withCalendar) await expectWindow(weekWindow, '2026-09-09', '2026-09-16');
         assert.equal(await raw(), accepted);
-        console.log(`NFL ${width}px: all three live Week 1 diagnoses reopened after Week 2 and rollover; the impossible archived duration left only the injury panel absent.`);
+        if (withInjuries) console.log(`NFL ${width}px: all three live Week 1 diagnoses reopened after Week 2 and rollover; the impossible archived duration left only the injury panel absent.`);
+        if (withCalendar) console.log(`NFL ${width}px: modeled Week 1 window advanced and reopened, the earlier edition and new opening remained distinct, and malformed or absent dates preserved exact scores and receipts.`);
       }
     } finally {
       await context.close();

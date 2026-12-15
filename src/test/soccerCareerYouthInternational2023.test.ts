@@ -20,8 +20,8 @@ it('admits the Argentina edition from the saved birth cohort and projects the or
   expect(eligibleYouthWorldCups(2023, 'Uruguay', 2002)).toEqual([]);
   expect(eligibleYouthWorldCups(2023, 'Uruguay', 2008)).toEqual([]);
   expect(eligibleYouthWorldCups(2023, 'Italy', 2003)).toHaveLength(1);
-  expect(eligibleYouthWorldCups(2023, 'Brazil', 2007)).toHaveLength(1);
-  expect(eligibleYouthWorldCups(2023, 'New Caledonia', 2007)).toEqual([]);
+  expect(eligibleYouthWorldCups(2023, 'Brazil', 2007).map(entry => entry.edition.id)).toEqual(['u20-2023', 'u17-2023']);
+  expect(eligibleYouthWorldCups(2023, 'New Caledonia', 2007).map(entry => entry.edition.id)).toEqual(['u17-2023']);
   expect(youthInternationalOptions(openCareer())[0].fixtures.map(({ id, date, home, away }) => [id, date, home, away])).toEqual([
     ['u20-2023:group:10', '2023-05-22', 'Uruguay', 'Iraq'],
     ['u20-2023:group:21', '2023-05-25', 'Uruguay', 'England'],

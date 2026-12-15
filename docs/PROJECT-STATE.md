@@ -1,3 +1,7 @@
+### December 15, 2026. The 2023 under-17 tournament and NFL week dates
+
+Both local browser widths played Soccer Career's 2023 under-17 tournament through 52 results and seven youth appearances without changing the senior or club records. They also replayed the 2023 under-20 edition. NFL Front Office kept its original modeled week windows alongside the scores, diagnoses and personnel decisions through a refused draft and exact retry. Both widths reopened 272 regular and 13 playoff scores after rollover. Application types, Vite, 167 focused tests and all 15 site-output checks passed on the exact build. [Under-17 tournament](audits/SOCCER-YOUTH-WORLD-CUP-U17-2023-2026-12-15.md) · [NFL week calendar](audits/NFL-FRONT-OFFICE-WEEK-CALENDAR-2026-12-15.md)
+
 ### December 15, 2026. Spanish academy and classic NBA round dates
 
 The 1989 Spanish academy route passed both starting ages on phone and desktop. Barcelona reached its first senior season in 1994, and Real Madrid reached 1991. Both earlier English ages and the modern save reopened intact. Classic NBA holds the original dated rounds and injury diagnoses through rollover, with both widths preserving 20 tallies and 21 playoff series. The exact build passed application types, Vite, 209 focused tests, all 15 site-output checks and 756 route checks. [Spanish academy](audits/SOCCER-1989-SPANISH-ACADEMY-2026-12-15.md) · [Classic NBA dates](audits/NBA-CLASSIC-ROUND-CALENDAR-2026-12-15.md)

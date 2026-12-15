@@ -118,7 +118,7 @@ export function settleYouthWorldCupGroups(
   if (lots.size !== lotOrder.length || !lotOrder.every(nation => nations.has(nation))) return null;
 
   const tables: { group: YouthWorldCupGroupId; rows: YouthWorldCupStanding[] }[] = [];
-  const groupTie = editionId === 'u20-2023'
+  const groupTie = edition.year === 2023
     ? (a: YouthWorldCupStanding, b: YouthWorldCupStanding) => byPoints(a, b) || byScoring(a, b)
     : byPoints;
   for (const group of edition.groups) {
@@ -144,7 +144,7 @@ export function settleYouthWorldCupGroups(
 
   const groupFinishes = tables.map(({ group, rows }) => ({ group, teams: rows.map(row => row.nation) }));
   const rankedThirds = rank(tables.map(table => table.rows[2]), byPerformance, lots,
-    edition.bestThirdPlaces, edition.ageGrade === 20);
+    edition.bestThirdPlaces, edition.roundOf === 16);
   if (!rankedThirds) return null;
   const bestThirdGroups = rankedThirds.map(row => row.group);
   if (editionId !== 'u17-2025') return { editionId, tables, groupFinishes, bestThirdGroups };

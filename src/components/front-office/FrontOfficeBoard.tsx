@@ -31,7 +31,9 @@ import {
   deepOverLimit,
 } from '@/lib/frontOffice';
 import { NflWeekResults } from '@/components/front-office/NflWeekResults';
-import { archiveNflRegularSeason } from '@/lib/nflRegularSeasonArchive';
+import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
+import { archiveNflRegularSeason, readNflRegularSeasonCalendar } from '@/lib/nflRegularSeasonArchive';
+import { createFoRegularCalendar } from '@/lib/foRegularCalendar';
 /* Round 631: a cut costs dead money and the man cannot come back this season. */
 import { deadMoneyFor, deadCapUsed, signRefusal, cutRefusal, tradeRefusal } from '@/lib/frontOfficeCuts';
 /* Round 531: the cap on screen says which day its figure was read. */
@@ -590,6 +592,7 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
     /* Round 828 follow up: every other club over 53 cuts itself before Week 1;
        yours is never cut behind your back and owes its cut on the board. */
     const lg = initLeague(Math.random, { depth, userTeam: abbr });
+    lg.regularCalendar = createFoRegularCalendar('nfl', lg.season);
     worldId.current = newSimulationWorldId();
     const m = mandateFor(lg, abbr, false);
     const owed = deepOverLimit(lg.teams[abbr]);
@@ -1028,6 +1031,7 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
       if (summer) setGm(summer.desk);
       const deskSummerLines = summer?.lines ?? [];
       const news = summer?.news ?? runOffseason(lg, Math.random, myTeam);
+      lg.regularCalendar = createFoRegularCalendar('nfl', lg.season);
       if (regularSeasonArchive) lg.regularSeasonArchive = regularSeasonArchive;
       const myTagged = lg.teams[myTeam].players.find(p => p.tagSeason === lg.season);
       /* Round 180: ownership re-reads the roster after the offseason churn
@@ -1538,6 +1542,7 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
   const room = capRoom(my, league.cap);
   const strength = Math.round(teamStrength(my));
 
+  const regularCalendar = readNflRegularSeasonCalendar(league);
   const myGameThisWeek = league.week <= REGULAR_WEEKS
     ? league.schedule[league.week - 1].find(g => g.home === myTeam || g.away === myTeam)
     : undefined;
@@ -1741,7 +1746,7 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
         {!arriving && readNflSettledWeek(league, REGULAR_WEEKS).length > 0 && (
           <details className="space-y-2 rounded-2xl border border-border bg-card p-3">
             <summary className="cursor-pointer py-2 text-sm font-semibold">Regular-season results</summary>
-            <NflWeekResults league={league} team={myTeam} />
+            <NflWeekResults league={league} team={myTeam} calendar={regularCalendar} />
           </details>
         )}
         {recapDesk && (
@@ -2205,6 +2210,10 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
           Cap room <b>${room}M</b>
         </span>
       </div>
+
+      {regularCalendar && seen.week <= REGULAR_WEEKS && <div className="text-center text-xs">
+        <FoRoundWindow calendar={regularCalendar} round={seen.week} label="Upcoming modeled week window" />
+      </div>}
 
       {/* Round 180: the owner card, always visible on the hub. */}
       {mandate && (
@@ -2867,7 +2876,7 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
               )}
             </div>
             {wideAtLoad && bracketBackRow}
-          {!hold && <NflWeekResults league={league} team={myTeam} compact={bracketRow} />}
+          {!hold && <NflWeekResults league={league} team={myTeam} calendar={regularCalendar} compact={bracketRow} />}
           </div>
           <div ref={setHelpHost} style={{ margin: 0 }} data-gameday-help-host />
         </div>

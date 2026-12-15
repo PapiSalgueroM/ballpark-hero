@@ -1,9 +1,13 @@
 import { useMemo, useState } from 'react';
+import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
+import { readFoRegularCalendar, type FoRegularCalendar } from '@/lib/foRegularCalendar';
 import { readNflGameInjuries, readNflGameRatings, readNflSettledWeek, type LeagueState } from '@/lib/frontOffice';
 import { nflArchivedWeek, readNflArchivedInjuries, readNflArchivedPersonnel, readNflArchivedPlayoffRounds, readNflRegularSeasonArchive } from '@/lib/nflRegularSeasonArchive';
 import { cn } from '@/lib/utils';
 
-export function NflWeekResults({ league, team, compact = false }: { league: LeagueState; team: string; compact?: boolean }) {
+export function NflWeekResults({ league, team, calendar, compact = false }: {
+  league: LeagueState; team: string; calendar?: FoRegularCalendar; compact?: boolean;
+}) {
   const current = league.schedule.flatMap((_, index) => {
     const games = readNflSettledWeek(league, index + 1);
     return games.length ? [{ week: index + 1, games }] : [];
@@ -14,6 +18,7 @@ export function NflWeekResults({ league, team, compact = false }: { league: Leag
   const archive = history.find(row => row.season === pickedYear) ?? (current.length ? null : history[0]);
   const playoffs = archive ? readNflArchivedPlayoffRounds(league, archive) : [];
   const season = archive?.season ?? league.season;
+  const resultCalendar = archive ? readFoRegularCalendar(archive.calendar, 'nfl', season) : calendar;
   const weeks = archive ? archive.weeks.map((scores, index) => ({ week: index + 1, games: nflArchivedWeek(scores, index + 1) })).reverse() : current;
   const latest = weeks[0];
   const [selection, setSelection] = useState<{ season: number; latest: number; week: number } | null>(null);
@@ -64,6 +69,7 @@ export function NflWeekResults({ league, team, compact = false }: { league: Leag
           </label>
         )}
       </div>
+      {resultCalendar && <div className="text-xs"><FoRoundWindow calendar={resultCalendar} round={week} label="Modeled week window" /></div>}
       {compactScores && mine && (
         <p className="text-xs text-muted-foreground">{mine.home} {mine.homeScore} · {mine.awayScore} {mine.away}</p>
       )}

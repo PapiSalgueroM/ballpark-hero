@@ -110,7 +110,9 @@ function knockoutFixtures(run: YouthInternationalRun) {
   if (!group || !edition) return null;
   const draw = (winners: KnockoutWinners): readonly KnockoutFixture[] | null => {
     if (group.editionId === 'u17-2025') return drawU17WorldCupKnockout2025(group, winners);
-    if (group.editionId === 'u20-2023') return drawYouthWorldCupKnockout2023(group.groupFinishes, group.bestThirdGroups, winners);
+    if (group.editionId === 'u20-2023' || group.editionId === 'u17-2023') {
+      return drawYouthWorldCupKnockout2023(group.groupFinishes, group.bestThirdGroups, winners, group.editionId);
+    }
     return drawYouthWorldCupKnockout2025(group.editionId, group.groupFinishes, group.bestThirdGroups, winners);
   };
   const winners: Partial<Record<number, string>> = {};
@@ -161,7 +163,8 @@ export function youthKnockoutProgress(run: YouthInternationalRun) {
 
 export function readYouthInternationalRuns(career: YouthCareer, saved: unknown): YouthInternationalRun[] | null {
   if (saved === undefined) return [];
-  if (!Array.isArray(saved) || saved.length > 2) return null;
+  // Each verified birth cohort can enter at most three of the four editions.
+  if (!Array.isArray(saved) || saved.length > 3) return null;
   const birthYear = cohort(career);
   if (birthYear === null) return null;
   const seen = new Set<YouthWorldCupId>();

@@ -15,6 +15,7 @@ import { type CutLedger, type CutPlayer, type DeadCapEntry, cutPlayer, cutRefusa
    types only, so nothing of that file is evaluated here and no import cycle runs. */
 import type { NflSeasonAwards, NflSeasonStats } from './nflSeasonStats';
 import type { NflArchivedRegularSeason } from './nflRegularSeasonArchive';
+import type { FoRegularCalendar } from './foRegularCalendar';
 
 /**
  * NFL Front Office engine (2026-08-05, the manager-for-every-sport push).
@@ -157,6 +158,7 @@ export interface LeagueState {
   teams: Record<string, GmTeamState>;
   freeAgents: GmPlayer[];
   schedule: GmGame[][]; // week -> games
+  regularCalendar?: FoRegularCalendar;
   week: number; // 1..17, 18 = playoffs
   regularSeasonArchive?: NflArchivedRegularSeason[];
   champions: { season: number; team: string }[];
