@@ -10,7 +10,7 @@
    a FILE      the generated file is exactly what the generator renders from
                the ledgers; every verified season is in it with its size and
                every canon club; every canon name is a club of the career's
-               world; for every club of that world and every season 1990 to
+               world; for every club of that world and every season 1989 to
                2025 the lookup answers what the ledgers say (this harness
                reads the ledgers itself, by exact canon name); no club of the
                world is matched to an unnamed member (a missed canon); every
@@ -316,11 +316,20 @@ for (const [k, row] of byLeague) {
   for (const c of got.clubs) ok(worldNames.has(c), `${label} ${span(Number(y))}: ${c} is not a club of the career's world`);
 }
 const verifiedCount = ledgers.reduce((n, l) => n + l.ledger.seasons.filter(s => s.verified === true).length, 0);
-ok(seasonsIn === verifiedCount && verifiedCount === 216, `${seasonsIn} seasons in the file for ${verifiedCount} verified in the ledgers (216 expected)`);
+const earlyLeagues = new Set(['Premier League', 'Championship', 'La Liga']);
+let requiredSeasons = 0;
+for (const { label } of ledgers) {
+  for (let year = earlyLeagues.has(label) ? 1989 : 1990; year < LIST_SEASON; year++) {
+    requiredSeasons++;
+    ok(byLeague.has(`${label}|${year}`), `${label} ${span(year)} is missing from the verified ledger`);
+  }
+}
+ok(seasonsIn === verifiedCount && verifiedCount === requiredSeasons,
+  `${seasonsIn} seasons in the file for ${verifiedCount} verified in the ledgers (${requiredSeasons} expected)`);
 /* every club of the world, every season the ledgers reach */
 let answers = 0; let placed = 0;
 for (const c of WORLD) {
-  for (let y = 1990; y < LIST_SEASON; y++) {
+  for (let y = 1989; y < LIST_SEASON; y++) {
     const want = truthOf(c.name, y);
     const got = L.leagueInYear(c, y);
     answers += 1;

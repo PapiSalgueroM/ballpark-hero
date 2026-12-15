@@ -1,3 +1,7 @@
+### December 15, 2026. Spanish academy and classic NBA round dates
+
+The 1989 Spanish academy route passed both starting ages on phone and desktop. Barcelona reached its first senior season in 1994, and Real Madrid reached 1991. Both earlier English ages and the modern save reopened intact. Classic NBA holds the original dated rounds and injury diagnoses through rollover, with both widths preserving 20 tallies and 21 playoff series. The exact build passed application types, Vite, 209 focused tests, all 15 site-output checks and 756 route checks. [Spanish academy](audits/SOCCER-1989-SPANISH-ACADEMY-2026-12-15.md) · [Classic NBA dates](audits/NBA-CLASSIC-ROUND-CALENDAR-2026-12-15.md)
+
 ### December 15, 2026. The 2023 youth tournament and NFL injury history
 
 Both widths played the actual 2023 under-20 field from a normal 2020 Soccer Career through all 52 recorded simulation results. Argentina's tied third-place match went straight to penalties. The final shared the scheduled date and reached extra time. Both existing 2025 editions retained their original outcomes. NFL Week Results now keeps the accepted diagnoses alongside the regular scores, through draft retry and rollover. The build passed application types, Vite, 131 focused tests, all 15 site-output checks and 756 route checks. [2023 tournament](audits/SOCCER-YOUTH-WORLD-CUP-2023-2026-12-15.md) · [NFL diagnoses](audits/NFL-FRONT-OFFICE-WEEK-INJURIES-2026-12-15.md)

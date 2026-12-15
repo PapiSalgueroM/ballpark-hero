@@ -1,4 +1,5 @@
 // Run against a built loopback site. --fixture-only verifies the real completed season without Chromium.
+// Add --calendar to verify the original regular-season window and the next accepted date.
 import '../lib/offlineTransport.cjs';
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
@@ -7,15 +8,20 @@ const base = new URL(process.env.BASE ?? 'http://127.0.0.1:4271');
 assert(base.protocol === 'http:' && base.hostname === '127.0.0.1');
 const key = 'nba-front-office-save-v1';
 const injuryMode = process.argv.includes('--injury-report');
+const calendarMode = process.argv.includes('--calendar');
+const legacy = process.argv.includes('--legacy-only');
+const dated = calendarMode && !legacy;
 const { outputFiles } = buildSync({
   stdin: { resolveDir: process.cwd(), loader: 'ts', contents: `
     import { initNbaLeague, NBA_ROUNDS, nbaTipOff, simRound, runNbaPlayoffs } from './src/lib/nbaFrontOffice';
     import { nbaCloseSeasonStats } from './src/lib/nbaSeasonStats';
     import { appendFoRoundHistory, foRatingChanges } from './src/lib/foRoundHistory';
     import { isSavedFrontOfficePostseason } from './src/lib/frontOfficeSave';
+    import { createFoRegularCalendar } from './src/lib/foRegularCalendar';
     import { keyedRng } from './src/lib/keyedRng';
 
     const league = initNbaLeague(keyedRng('NBA classic preserved results roster'));
+    ${dated ? "league.regularCalendar = createFoRegularCalendar('nba', league.season);" : ''}
     league.inSeasonRatings = true;
     const rng = keyedRng('NBA classic preserved results season');
     const myTeam = 'BOS';
@@ -40,12 +46,14 @@ const { outputFiles } = buildSync({
   bundle: true, platform: 'node', format: 'esm', write: false, tsconfig: 'tsconfig.app.json',
 });
 const { fixture } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
-const legacy = process.argv.includes('--legacy-only');
 const { season } = fixture.league;
 const { champion, series } = fixture.postseason;
 const rounds = (legacy ? [] : fixture.roundHistory.rounds).map(({ round, wins, losses, injuryReport }) => (
   { round, wins, losses, ...(injuryReport ? { injuryReport } : {}) }));
 const injured = ['Payton Pritchard · 2 rounds out', 'Jordan Walsh · 3 rounds out'];
+const calendar = { v: 1, sport: 'nba', opening: '2026-10-20', finalDay: '2027-04-11' };
+const nextCalendar = { ...calendar, opening: '2027-10-20', finalDay: '2028-04-11' };
+if (calendarMode) assert.deepEqual(fixture.league.regularCalendar, dated ? calendar : undefined);
 assert.equal(series.length, 21);
 assert.deepEqual(series.at(-1), { name: 'NBA Finals', home: 'BOS', away: 'DEN', homeWins: 2, awayWins: 4, winner: 'DEN' });
 if (legacy) {
@@ -60,7 +68,7 @@ if (legacy) {
   assert.equal(rounds.reduce((games, row) => games + row.wins + row.losses, 0), 80);
 }
 const input = JSON.stringify(fixture, null, 2);
-const expected = [{ v: 1, season, team: fixture.myTeam, rounds, postseason: { champion, series } }];
+const expected = [{ v: 1, season, team: fixture.myTeam, rounds, postseason: { champion, series }, ...(dated ? { calendar } : {}) }];
 console.log(`Classic NBA ${season}: ${rounds.length} stored round tallies / 21 settled series (${Buffer.byteLength(JSON.stringify(expected[0]))} UTF-8 bytes)`);
 if (process.argv.includes('--fixture-only')) process.exit(0);
 
@@ -72,6 +80,7 @@ try {
       storageState: { cookies: [], origins: [{ origin: base.origin, localStorage: [{ name: key, value: input }, { name: 'cookie-consent', value: 'essential' }] }] } });
     try {
       await context.route('**/*', route => new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort());
+      await context.routeWebSocket('**/*', socket => socket.close());
       await context.addInitScript(({ key, nextSeason }) => {
         window.archiveProbe = { hold: true, refused: [], accepted: [] };
         const set = Storage.prototype.setItem;
@@ -93,6 +102,12 @@ try {
       const results = page.getByRole('region', { name: 'Round results', exact: true });
       const playoffButton = results.getByText('Playoff series', { exact: true });
       const diagnosis = results.getByRole('list', { name: 'Recorded injuries', exact: true });
+      const archivedWindow = results.getByRole('group', { name: 'Modeled round window', exact: true });
+      const upcomingWindow = page.getByRole('group', { name: 'Upcoming modeled round window', exact: true });
+      const expectWindow = async (group, start, end) => {
+        await group.waitFor();
+        assert.deepEqual(await group.locator('time').evaluateAll(times => times.map(time => time.dateTime)), [start, end]);
+      };
       const recallPast = async () => {
         if (legacy) {
           await results.getByRole('heading', { name: `${season} · Season results` }).waitFor();
@@ -104,6 +119,7 @@ try {
       };
       await page.goto(new URL('/nba-front-office', base).href);
       await draft.waitFor();
+      if (dated) await expectWindow(archivedWindow, '2027-04-04', '2027-04-11');
       if (process.env.NBA_ROUND_ARCHIVE_BUNDLE) {
         const entry = await page.locator('script[type="module"][src^="/assets/index-"]').getAttribute('src');
         assert.equal(entry, '/assets/' + process.env.NBA_ROUND_ARCHIVE_BUNDLE);
@@ -133,10 +149,13 @@ try {
       const rolled = await read();
       const next = JSON.parse(rolled);
       assert(next.phase === 'hub' && next.league.season === season + 1 && next.league.round === 1 && next.postseason === null);
+      if (calendarMode) assert.deepEqual(next.league.regularCalendar, nextCalendar);
       await page.reload();
       await openPlay();
       await recallPast();
       if (injuryMode && !legacy) assert.deepEqual(await diagnosis.getByRole('listitem').allTextContents(), injured);
+      if (dated) await expectWindow(archivedWindow, '2027-01-15', '2027-01-23');
+      if (calendarMode && legacy) assert.equal(await archivedWindow.count(), 0);
       await playoffButton.click();
       const list = results.getByRole('list', { name: 'Playoff series', exact: true }).getByRole('listitem');
       assert.equal(await list.count(), 21);
@@ -156,6 +175,27 @@ try {
         await openPlay();
         await recallPast();
         assert.equal(await diagnosis.count(), 0);
+        if (dated) await expectWindow(archivedWindow, '2027-01-15', '2027-01-23');
+        await playoffButton.click();
+        assert.equal(await list.count(), 21);
+        assert.equal(await read(), damaged);
+      }
+
+      if (dated) {
+        const missingWindow = JSON.parse(rolled);
+        assert.equal(missingWindow.league.roundArchive[0].calendar.finalDay, calendar.finalDay);
+        missingWindow.league.roundArchive[0].calendar.finalDay = '2027-04-10';
+        const damaged = JSON.stringify(missingWindow);
+        assert.notEqual(damaged, rolled);
+        await page.evaluate(({ key, damaged }) => {
+          window.archiveProbe.hold = false;
+          localStorage.setItem(key, damaged);
+        }, { key, damaged });
+        await page.reload();
+        await openPlay();
+        await recallPast();
+        assert.equal(await archivedWindow.count(), 0);
+        if (injuryMode) assert.deepEqual(await diagnosis.getByRole('listitem').allTextContents(), injured);
         await playoffButton.click();
         assert.equal(await list.count(), 21);
         assert.equal(await read(), damaged);
@@ -179,6 +219,26 @@ try {
         if (injuryMode) assert.deepEqual(await diagnosis.getByRole('listitem').allTextContents(), injured);
       }
       assert.equal(await read(), altered);
+      if (calendarMode) {
+        await page.evaluate(({ key, rolled }) => {
+          window.archiveProbe.hold = false;
+          localStorage.setItem(key, rolled);
+        }, { key, rolled });
+        await page.reload();
+        await openPlay();
+        await expectWindow(upcomingWindow, '2027-10-20', '2027-10-28');
+        await page.evaluate(() => { window.archiveProbe.hold = false; });
+        await page.getByRole('button', { name: 'Play Round 1', exact: true }).click();
+        await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.league.round === 2, key);
+        const played = await read();
+        await expectWindow(archivedWindow, '2027-10-20', '2027-10-28');
+        await expectWindow(upcomingWindow, '2027-10-29', '2027-11-06');
+        await page.reload();
+        await openPlay();
+        await expectWindow(archivedWindow, '2027-10-20', '2027-10-28');
+        assert.equal(await read(), played);
+        console.log(`${width}px classic NBA ${dated ? 'dated archive and isolated malformed window' : 'undated legacy archive'}; one accepted round advanced the next season’s modeled date through reload.`);
+      }
       console.log(`${width}px classic NBA exact rollover refusal/retry; ${legacy ? 'postseason only' : '20 regular tallies'} and 21 stored series; altered progression isolated${injuryMode && !legacy ? '; round diagnoses survived and invalid duration was isolated' : ''}`);
     } finally {
       await context.close();

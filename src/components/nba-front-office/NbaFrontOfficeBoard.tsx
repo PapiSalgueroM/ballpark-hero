@@ -24,6 +24,8 @@ import {
 import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundHistory, readFoRoundInjuryReceipt,
   type FoRoundHistory, type FoRoundInjuryReceipt } from '@/lib/foRoundHistory';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
+import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
+import { createFoRegularCalendar, readFoRegularCalendar } from '@/lib/foRegularCalendar';
 import { archiveNbaFoRounds, readNbaFoRoundArchive } from '@/lib/nbaFoRoundArchive';
 import { FoCapPanel } from '@/components/front-office-shared/FoCapPanel';
 import { FoAwardBadge } from '@/components/front-office-shared/FoAwardBadge';
@@ -523,6 +525,7 @@ export default function NbaFrontOfficeBoard() {
     const { NBA_OPENING_RATINGS } = await import('@/data/nbaOpeningRatings');
     if (!alive.current) return;
     const lg = initNbaLeague(Math.random, NBA_OPENING_RATINGS);
+    lg.regularCalendar = createFoRegularCalendar('nba', lg.season);
     worldId.current = newSimulationWorldId();
     lg.inSeasonRatings = true;
     lastRound.current = null;
@@ -780,6 +783,7 @@ export default function NbaFrontOfficeBoard() {
       notes = [...summer.lines, ...summer.notes];
       setGm(summer.desk);
     } else notes = nbaOffseason(lg, Math.random, myTeam);
+    lg.regularCalendar = createFoRegularCalendar('nba', lg.season);
     if (roundArchive) lg.roundArchive = roundArchive;
     lastRound.current = null;
     roundHistory.current = null;
@@ -1186,9 +1190,10 @@ export default function NbaFrontOfficeBoard() {
       </ul>
     </details>;
   };
+  const regularCalendar = readFoRegularCalendar(league.regularCalendar, 'nba', league.season);
   const roundResults = <FoRoundResults completed={foCompletedRounds(league, NBA_ROUNDS)} history={roundHistory.current}
     lastRound={last ? { ...last, reports: restReports(last.rest) } : null}
-    archived={{ season: league.season, entries: archivedRounds, playoffSeries }} />;
+    calendar={regularCalendar} archived={{ season: league.season, entries: archivedRounds, playoffSeries }} />;
   /* Round 722: the tax as it stands today, shown all season as a projection. */
   const view = nbaTaxView(my, league);
 
@@ -1540,6 +1545,7 @@ export default function NbaFrontOfficeBoard() {
         {/* Round 722: the projected bill, all season. */}
         <span data-tax-chip className={cn('rounded-full border border-border bg-card px-3 py-1', view.bill > 0 ? 'text-destructive' : 'text-muted-foreground')}>{view.pending ? 'Tax inactive' : 'Current tax est.'} <b>{view.pending ? 'this season' : view.bill > 0 ? `$${view.bill}M` : 'none'}</b></span>
       </div>
+      {regularCalendar && <div className="text-center text-xs"><FoRoundWindow calendar={regularCalendar} round={league.round} label="Upcoming modeled round window" /></div>}
 
       {/* Round 180: the owner card, always visible on the hub. */}
       {mandate && (

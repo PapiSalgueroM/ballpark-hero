@@ -45,6 +45,7 @@ import * as E from '@/lib/soccerCareerEngine';
 import { attrTreeFor, defaultPhysique } from '@/lib/soccerCareerAttributes';
 import { adjustClubsForYear } from '@/lib/careerEras';
 import { CAREER_LEAGUE_SEASONS } from '@/data/careerLeagueSeasons';
+import { SPAIN_1989_ACADEMY } from '@/data/careerSpain1989Academy';
 import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION } from '@/lib/soccerCareerSave';
 import { withFirstTeamTraining } from '@/lib/soccerCareerAcademy';
 import SoccerCareer, { getCreationSupport } from '@/pages/SoccerCareer';
@@ -176,6 +177,67 @@ describe('Soccer Career creation roll belongs to its selected position', () => {
     expect(saved()!.phase).toBe('playing');
     fireEvent.click(view.getByRole('button', { name: 'Next Season' }));
     expect(saved()!.seasons.at(-1)).toMatchObject({ year: 1991 + 16 - age, type: 'playing', club: shown.name });
+  });
+
+  it.each([13, 16])('starts the 1989 Spanish academy at age %i and opens the recorded first-division format', async age => {
+    let view = prepare();
+    const [nationality, , era] = view.container.querySelectorAll('select');
+    const spanish = view.getByRole('option', { name: '1989 Spanish academy' });
+    const english = view.getByRole('option', { name: '1989 English academy' });
+    expect(spanish).toBeDisabled();
+    fireEvent.change(nationality, { target: { value: 'Spain' } });
+    expect(english).toBeDisabled();
+    expect(spanish).toBeEnabled();
+    fireEvent.change(era, { target: { value: SPAIN_1989_ACADEMY.era } });
+    if (age === 13) {
+      fireEvent.change(nationality, { target: { value: 'France' } });
+      expect(spanish).toBeDisabled();
+      expect(view.getByRole('button', { name: /Generate Starting Potential/ })).toBeDisabled();
+      fireEvent.change(nationality, { target: { value: 'Spain' } });
+      fireEvent.change(era, { target: { value: SPAIN_1989_ACADEMY.era } });
+    }
+    fireEvent.click(view.getByRole('radio', { name: String(age) }));
+    roll(view);
+    settle();
+    const shown = placement(view)!;
+    expect(SPAIN_1989_ACADEMY.clubs).toContain(shown.name);
+    fireEvent.click(begin(view));
+    const opened = saved()!;
+    expect(opened).toMatchObject({ age, nationality: 'Spain', era: SPAIN_1989_ACADEMY.era, academyClubName: shown.name,
+      currentClub: shown.name + ' Youth', currentLeague: 'La Liga', phase: 'youth' });
+    expect(CAREER_LEAGUE_SEASONS['La Liga'][1989]).toMatchObject({ size: 20 });
+    expect(CAREER_LEAGUE_SEASONS['La Liga'][1989].clubs).toContain(shown.name);
+    view.unmount();
+    view = mount();
+    expect(saved()).toMatchObject({ academyClubName: shown.name, seasons: opened.seasons, playedMatchArchive: opened.playedMatchArchive });
+    const reopened = localStorage.getItem(KEY);
+    view.unmount();
+    view = mount();
+    expect(localStorage.getItem(KEY)).toBe(reopened);
+    for (let currentAge = age; currentAge < 17; currentAge++) {
+      fireEvent.click(view.getByRole('button', { name: 'Next Year' }));
+      expect(saved()!.seasons.at(-1)).toMatchObject({ year: 1990 + currentAge - age, type: 'youth' });
+    }
+    await act(async () => { await import('@/components/soccer-career/SoccerOfferReview'); });
+    fireEvent.click(view.getByRole('button', { name: `Review contract with ${shown.name}` }));
+    fireEvent.click(view.getByRole('button', { name: 'Sign contract' }));
+    expect(saved()).toMatchObject({ phase: 'playing', currentClub: shown.name, currentLeague: 'La Liga', age: 17 });
+    fireEvent.click(view.getByRole('button', { name: 'Next Season' }));
+    const year = 1991 + 16 - age;
+    expect(saved()!.seasons.at(-1)).toMatchObject({ year, type: 'playing', club: shown.name });
+    expect(CAREER_LEAGUE_SEASONS['La Liga'][year]).toMatchObject({ size: 20 });
+    expect(CAREER_LEAGUE_SEASONS['La Liga'][year].clubs).toContain(shown.name);
+    expect(localStorage.getItem(OTHER)).toBe('untouched');
+  });
+
+  it('honors both verified Spanish placements and refuses an unrelated or unqualified preview at any overall', () => {
+    const route = SPAIN_1989_ACADEMY;
+    for (const club of route.clubs) {
+      expect(E.startingAcademyClub(E.FALLBACK_CLUBS, 'Spain', route.era, route.year, 25, club).name).toBe(club);
+    }
+    const ordinary = E.FALLBACK_CLUBS.filter(club => club.name === 'West Ham');
+    expect(route.clubs).toContain(E.startingAcademyClub(ordinary, 'Spain', route.era, route.year, 25, 'West Ham').name);
+    expect(route.clubs).toContain(E.startingAcademyClub(E.FALLBACK_CLUBS, 'Spain', route.era, route.year, 99, 'Athletic Bilbao').name);
   });
 
   it('restores setup after a reload that interrupted the initial engine load', async () => {

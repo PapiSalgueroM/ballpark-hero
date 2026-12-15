@@ -3,6 +3,7 @@
 import { recordSoccerHistoricalArrivals, type SoccerHistoricalArrivals } from './soccerHistoricalArrivals';
 import type { SimulationMatchHistory } from './simulationMatchArchive';
 import { K_LEAGUE_2026, kLeagueMember } from '@/data/kLeague2026';
+import { SPAIN_1989_ACADEMY } from '@/data/careerSpain1989Academy';
 import { rollCareerChance, type CareerChanceWheelReceipt } from '@/lib/careerChanceWheel';
 import { CAPTAIN_MIN_AGE, CAPTAIN_MIN_RATING } from '@/lib/captaincy';
 import type { SoccerAgentReview } from './soccerAgentReview';
@@ -2770,6 +2771,20 @@ export function getYouthAcademyClub(clubs: ClubData[], nationality: string, over
   return pickAcrossLeagues(getClubsByTier(clubs, 3));
 }
 
+export function startingAcademyClub(clubs: ClubData[], nationality: string, era: string, year: number,
+  overall: number, academyName?: string | null): ClubData {
+  const route = SPAIN_1989_ACADEMY;
+  if (era === route.era && year === route.year && nationality === route.nationality) {
+    const verified = (club: ClubData) => club.country === route.nationality && route.clubs.some(name => name === club.name);
+    const supplied = clubs.filter(verified);
+    const academyClubs = supplied.length ? supplied : FALLBACK_CLUBS.filter(verified);
+    return academyClubs.find(club => club.name === academyName) ?? pick(academyClubs);
+  }
+  const yearClubs = adjustClubsForYear(clubs, year).filter(club => careerClubAllowed(club));
+  return (academyName ? yearClubs.find(club => club.name === academyName) : undefined)
+    ?? getYouthAcademyClub(yearClubs, nationality, overall);
+}
+
 export function calcOverall(s: { pace: number; shooting: number; passing: number; dribbling: number; defending: number; physical: number; reflexes: number }, position: string): number {
   if (position === "GK") {
     return Math.round(s.reflexes * 0.3 + s.defending * 0.2 + s.physical * 0.2 + s.pace * 0.1 + s.passing * 0.1 + s.dribbling * 0.05 + s.shooting * 0.05);
@@ -5154,9 +5169,7 @@ export function initCareer(
   academyName?: string | null,
   startAge: SoccerCareerStartAge = 16,
 ): CareerState {
-  const yearClubs = adjustClubsForYear(clubs, startYear).filter(club => careerClubAllowed(club));
-  const academyClub = (academyName ? yearClubs.find(c => c.name === academyName) : undefined)
-    ?? getYouthAcademyClub(yearClubs, nationality, overall);
+  const academyClub = startingAcademyClub(clubs, nationality, era, startYear, overall, academyName);
   // Round 80: one text waiting on day one so the phone is alive immediately
   const age = startAge === 13 ? 13 : 16;
   const seedTexts = pickPhoneTexts(age, "youth", [], 1);

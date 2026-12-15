@@ -1,15 +1,15 @@
 /* Round 1604: Soccer Career's academy placement keeps its word (report 3f014b97).
 
    The create screen previews an academy with its own draw of
-   getYouthAcademyClub, and until this round initCareer drew again on Begin
+   startingAcademyClub, and before Round 1604 initCareer drew again on Begin
    Career, so the club a player was shown and the club he started at agreed
    about once in however many clubs sat in his band. initCareer now takes the
    shown club's name as an optional last argument and honours it whenever that
    club is in the start year's list (adjustClubsForYear); without it the draw
    runs exactly as before.
 
-   The grid is the page's own: every nationality and every era read out of
-   SoccerCareerCreator.tsx (NATIONALITIES and ERAS), five overall bands (35,
+   The grid uses each unrestricted era and nationality from the creator and
+   separately checks the two national academy options. Five overall bands (35,
    45, 60, 70, 80, one in each branch of getYouthAcademyClub), SEEDS seeds.
 
    Sections
@@ -82,11 +82,11 @@ const swap = (from, to) => s => {
   return s.replace(from, to);
 };
 const CONTROLS = {
-  redraw: ['1', swap('(academyName ? yearClubs.find(c => c.name === academyName) : undefined)', '(undefined)')],
+  redraw: ['1', swap('(academyName ? yearClubs.find(club => club.name === academyName) : undefined)', '(undefined)')],
   pickfirst: ['2', swap('export function getYouthAcademyClub(clubs: ClubData[], nationality: string, overall?: number): ClubData {\n',
     'export function getYouthAcademyClub(clubs: ClubData[], nationality: string, overall?: number): ClubData {\n  if (clubs.length) return clubs.find(c => c.country === nationality) ?? clubs[0];\n')],
-  extradraw: ['3', swap('  const yearClubs = adjustClubsForYear(clubs, startYear);\n',
-    '  const yearClubs = adjustClubsForYear(clubs, startYear);\n  if (!academyName) Math.random();\n')],
+  extradraw: ['3', swap('  const yearClubs = adjustClubsForYear(clubs, year).filter(club => careerClubAllowed(club));\n',
+    '  const yearClubs = adjustClubsForYear(clubs, year).filter(club => careerClubAllowed(club));\n  if (!academyName) Math.random();\n')],
 };
 if (CONTROL && !CONTROLS[CONTROL]) { console.error(`unknown control ${CONTROL} (${Object.keys(CONTROLS).join(', ')})`); process.exit(2); }
 
@@ -109,7 +109,7 @@ const natBlock = page.match(/\nconst NATIONALITIES = \[([\s\S]*?)\];/);
 const eraBlock = page.match(/\nconst ERAS = \[([\s\S]*?)\];/);
 if (!natBlock || !eraBlock) { console.error('NATIONALITIES or ERAS not found in SoccerCareerCreator.tsx'); process.exit(2); }
 const NATIONS = [...natBlock[1].matchAll(/"([^"]+)"/g)].map(m => m[1]);
-const ERAS = [...eraBlock[1].matchAll(/value: "([^"]+)", label: "[^"]*", startYear: (\d+)/g)].map(m => ({ value: m[1], startYear: Number(m[2]) }));
+const ERAS = [...eraBlock[1].matchAll(/value: "([^"]+)", label: "[^"]*", startYear: (\d+)\s*\}/g)].map(m => ({ value: m[1], startYear: Number(m[2]) }));
 if (NATIONS.length < 50 || ERAS.length < 4) { console.error(`grid too small: ${NATIONS.length} nations, ${ERAS.length} eras`); process.exit(2); }
 
 const transforms = CONTROL ? { 'lib/soccerCareerEngine.ts': CONTROLS[CONTROL][1] } : {};
@@ -123,7 +123,7 @@ const begin = (eng, nat, era, ovr, ...name) =>
   eng.initCareer('Academy Test', nat, 'ST', era.value, statsAt(ovr), ovr, era.startYear, CLUBS, null, undefined, null, null, ...name);
 console.log(`grid: ${NATIONS.length} nations x ${ERAS.length} eras x ${BANDS.length} bands x ${SEEDS} seeds, ${CLUBS.length} clubs`);
 const yearList = era => eras.adjustClubsForYear(CLUBS, era.startYear);
-const preview = (era, nat, ovr) => engine.getYouthAcademyClub(yearList(era), nat, ovr);
+const preview = (era, nat, ovr) => engine.startingAcademyClub(CLUBS, nat, era.value, era.startYear, ovr);
 
 head('1', 'KEPT: the career starts at the academy the screen showed');
 {
@@ -168,6 +168,19 @@ head('1', 'KEPT: the career starts at the academy the screen showed');
   }
   console.log(`  ${landed} of ${strays} stray names (no such club, and ${notYet?.name} before it existed in ${early.startYear}) fell back to a club in the list`);
   ok(strays > 0 && landed === strays, `${strays - landed} stray names were honoured or left the list`);
+
+  for (const [nationality, value, clubs] of [
+    ['England', '1989', yearList({ startYear: 1989 }).map(club => club.name)],
+    ['Spain', '1989-es', ['Barcelona', 'Real Madrid']],
+  ]) {
+    const era = { value, startYear: 1989 };
+    for (const ovr of BANDS) {
+      const shown = preview(era, nationality, ovr);
+      const started = begin(engine, nationality, era, ovr, shown.name);
+      ok(clubs.includes(shown.name) && shown.country === nationality && started.academyClubName === shown.name,
+        `${nationality} ${ovr}: ${shown.name} preview and ${started.academyClubName} opening did not agree within the verified academy set`);
+    }
+  }
 }
 
 head('2', 'OLD PATH: two independent draws, the way it was before this round');

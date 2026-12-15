@@ -23,6 +23,7 @@ import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
 import { reviewFoRoundRatings, type FoGrowth } from './foRoundRating';
 import type { FoRoundInjury, FoRoundInjuryReceipt } from './foRoundHistory';
 import type { NbaArchivedRoundSeason } from './nbaFoRoundArchive';
+import type { FoRegularCalendar } from './foRegularCalendar';
 
 /**
  * NBA Front Office engine (2026-08-05). Basketball sibling of
@@ -114,6 +115,7 @@ export interface NbaLeague {
    * season it was saved in the old way and is booked at its next summer.
    */
   schedule?: FoSchedule;
+  regularCalendar?: FoRegularCalendar;
   /** Accepted round and playoff results from previous editions of classic Front Office. */
   roundArchive?: NbaArchivedRoundSeason[];
 }

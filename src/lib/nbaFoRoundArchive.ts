@@ -1,11 +1,12 @@
 import { FO_HISTORY_CAP } from './foSeasonClose';
 import { readFoRoundHistory, readFoRoundInjuryReceipt, type FoRoundHistory, type FoRoundRecord } from './foRoundHistory';
+import { readFoRegularCalendar, type FoRegularCalendar } from './foRegularCalendar';
 import { isSavedFrontOfficePostseason } from './frontOfficeSave';
 import { EAST, WEST, GAMES_PER_ROUND, NBA_ROUNDS, type NbaLeague, type SeriesResult } from './nbaFrontOffice';
 
 type ArchivedRound = Pick<FoRoundRecord, 'round' | 'wins' | 'losses' | 'injuryReport'>;
 type NbaArchivedPostseason = { champion: string; series: SeriesResult[] };
-export type NbaArchivedRoundSeason = { v: 1; season: number; team: string; rounds: ArchivedRound[]; postseason?: NbaArchivedPostseason };
+export type NbaArchivedRoundSeason = { v: 1; season: number; team: string; rounds: ArchivedRound[]; postseason?: NbaArchivedPostseason; calendar?: FoRegularCalendar };
 type NbaArchivedRoundHistory = FoRoundHistory & { postseason?: NbaArchivedPostseason };
 
 function readPostseason(value: unknown, league: NbaLeague, season: number): NbaArchivedPostseason | undefined {
@@ -49,8 +50,9 @@ function readEdition(value: unknown, league: NbaLeague): NbaArchivedRoundHistory
     return [{ round: row.round, wins: row.wins, losses: row.losses, changes: null, ...(injuryReport ? { injuryReport } : {}) }];
   });
   const postseason = readPostseason(edition.postseason, league, season);
+  const calendar = readFoRegularCalendar(edition.calendar, 'nba', season);
   if ((!rounds.length && !postseason) || new Set(rounds.map(row => row.round)).size !== rounds.length) return null;
-  return { season, team, rounds, ...(postseason ? { postseason } : {}) };
+  return { season, team, rounds, ...(postseason ? { postseason } : {}), ...(calendar ? { calendar } : {}) };
 }
 
 function admittedEditions(league: NbaLeague) {
@@ -78,9 +80,10 @@ export function archiveNbaFoRounds(league: NbaLeague, team: string, history: FoR
     if (legacy) rounds.push(...legacy.rounds);
   }
   const postseason = readPostseason(recap, league, league.season);
+  const calendar = readFoRegularCalendar(league.regularCalendar, 'nba', league.season);
   if (!rounds.length && !postseason) return undefined;
   const edition: NbaArchivedRoundSeason = { v: 1, season: league.season, team,
     rounds: rounds.map(({ round, wins, losses, injuryReport }) => ({ round, wins, losses, ...(injuryReport ? { injuryReport } : {}) })),
-    ...(postseason ? { postseason } : {}) };
+    ...(postseason ? { postseason } : {}), ...(calendar ? { calendar } : {}) };
   return [...admittedEditions(league).map(({ entry }) => entry), edition].slice(-FO_HISTORY_CAP);
 }

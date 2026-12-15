@@ -14,13 +14,13 @@ import { attrTreeFor, deriveAttributes, defaultPhysique, POSITION_OFFSETS, type 
 import { defaultAppearance, getAccessory, getBoots, getCelebration, getFacialHair, getHairColor, getHairstyle, getSkinTone, type PlayerAppearance } from "@/lib/soccerCareerAppearance";
 import type { SoccerCareerStartAge } from "@/lib/soccerCareerAcademy";
 import type { ClubData } from "@/lib/soccerCareerEngine";
+import { SPAIN_1989_ACADEMY } from "@/data/careerSpain1989Academy";
 
 const BuildEditor = lazy(() => import("@/components/soccer-career/SoccerCareerBuildEditor"));
 
 export type CareerCreationSupport = {
   clubs: ClubData[];
-  getYouthAcademyClub: typeof import("@/lib/soccerCareerEngine").getYouthAcademyClub;
-  adjustClubsForYear: typeof import("@/lib/careerEras").adjustClubsForYear;
+  startingAcademyClub: typeof import("@/lib/soccerCareerEngine").startingAcademyClub;
   rollStartingOverall: typeof import("@/lib/careerEras").rollStartingOverall;
   rollPotential: typeof import("@/lib/careerEras").rollPotential;
   potentialTier: typeof import("@/lib/careerEras").potentialTier;
@@ -70,9 +70,9 @@ export const POSITIONS = [
    eight ERA_DEFS windows in careerEras.ts, and simCareerEras keeps that true.
    Old values ("1990s" etc) only ever lived in creation screen state, never in
    a save, so renaming them breaks nothing. */
-const EARLY_ENGLAND_ACADEMY = "1989";
 const ERAS = [
-  { value: EARLY_ENGLAND_ACADEMY, label: "1989 English academy", startYear: 1989 },
+  { value: "1989", label: "1989 English academy", startYear: 1989, nationality: "England" },
+  { value: SPAIN_1989_ACADEMY.era, label: "1989 Spanish academy", startYear: SPAIN_1989_ACADEMY.year, nationality: SPAIN_1989_ACADEMY.nationality },
   { value: "1990-94", label: "Early 90s (1990 start)", startYear: 1990 },
   { value: "1995-99", label: "Late 90s (1995 start)", startYear: 1995 },
   { value: "2000-04", label: "Early 2000s (2000 start)", startYear: 2000 },
@@ -83,6 +83,11 @@ const ERAS = [
   { value: "2025", label: "2025 start", startYear: 2025 },
   { value: "2026", label: "Current era (2026 start)", startYear: 2026 },
 ];
+
+function eraAvailable(era: string, nationality: string) {
+  const required = ERAS.find(option => option.value === era)?.nationality;
+  return !required || required === nationality;
+}
 
 type CreationSetup = Pick<SoccerCareerDraft, "playerName" | "nationality" | "position" | "era" | "appearance" | "startAge">;
 
@@ -96,7 +101,7 @@ function readCreationSetup(key: string): CreationSetup | undefined {
       || typeof position !== "string" || (position !== "" && !POSITIONS.some(option => option.value === position))
       || typeof era !== "string" || (era !== "" && !ERAS.some(option => option.value === era))) return;
     return {
-      playerName, nationality, position, era: era === EARLY_ENGLAND_ACADEMY && nationality !== "England" ? "" : era,
+      playerName, nationality, position, era: eraAvailable(era, nationality) ? era : "",
       ...(startAge === 13 && { startAge }),
       appearance: appearance ? {
         skinTone: getSkinTone(appearance.skinTone).id, hairstyle: getHairstyle(appearance.hairstyle).id,
@@ -271,7 +276,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   };
   const placeAcademy = (engine: CareerCreationSupport, ovr: number, nat: string, eraValue: string) => {
     const startYr = ERAS.find(er => er.value === eraValue)?.startYear ?? 2020;
-    showAcademy(engine.getYouthAcademyClub(engine.adjustClubsForYear(engine.clubs, startYr), nat, ovr), `${nat}|${eraValue}`);
+    showAcademy(engine.startingAcademyClub(engine.clubs, nat, eraValue, startYr, ovr), `${nat}|${eraValue}`);
   };
   const rollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   // A roll belongs to the position it was made for. Keep the form itself mounted.
@@ -467,7 +472,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
               sits to the RIGHT of the name, exactly as he asked. */}
           <Select value={nationality} onValueChange={next => {
             setNationality(next);
-            if (era === EARLY_ENGLAND_ACADEMY && next !== "England") setEra("");
+            if (!eraAvailable(era, next)) setEra("");
           }} open={nationalityOpen} onOpenChange={setNationalityOpen}>
             <SelectTrigger id="soccer-career-nationality" className="bg-muted/30"><SelectValue placeholder={<span>Choose nationality</span>} /></SelectTrigger>
             <SelectContent position="popper" className="max-h-72">
@@ -496,7 +501,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
           <Label htmlFor="soccer-career-era">Starting Era</Label>
           <Select value={era} onValueChange={setEra}>
             <SelectTrigger id="soccer-career-era" className="bg-muted/30"><SelectValue placeholder={<span>Choose era</span>} /></SelectTrigger>
-            <SelectContent>{ERAS.map(e => <SelectItem key={e.value} value={e.value} disabled={e.value === EARLY_ENGLAND_ACADEMY && nationality !== "England"}><span>{e.label}</span></SelectItem>)}</SelectContent>
+            <SelectContent>{ERAS.map(e => <SelectItem key={e.value} value={e.value} disabled={!eraAvailable(e.value, nationality)}><span>{e.label}</span></SelectItem>)}</SelectContent>
           </Select>
         </div>
         <fieldset>

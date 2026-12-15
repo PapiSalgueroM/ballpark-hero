@@ -1,8 +1,10 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import NbaFrontOfficeBoard from '@/components/nba-front-office/NbaFrontOfficeBoard';
 import { initNbaLeague, NBA_ROUNDS, runNbaPlayoffs, simRound, type NbaLeague, type SeriesResult } from '@/lib/nbaFrontOffice';
 import { isSavedFrontOfficePostseason } from '@/lib/frontOfficeSave';
+import { createFoRegularCalendar, foRegularRoundWindow, readFoRegularCalendar } from '@/lib/foRegularCalendar';
+import { daysBetween, isoDate } from '@/lib/calDate';
 import type { FoRoundChange, FoRoundRecord } from '@/lib/foRoundHistory';
 import { keyedRng } from '@/lib/keyedRng';
 
@@ -17,6 +19,9 @@ const region = () => within(screen.getByRole('region', { name: 'Round results' }
 const choose = (label: string, value: string) => fireEvent.change(region().getByRole('combobox', { name: label }), { target: { value } });
 const openPlay = () => fireEvent.click(screen.getByText('Play', { exact: true }));
 const play = (round: number) => fireEvent.click(screen.getByRole('button', { name: `Play Round ${round}` }));
+const calendar = { v: 1, sport: 'nba', opening: '2026-10-20', finalDay: '2027-04-11' } as const;
+const nextCalendar = { ...calendar, opening: '2027-10-20', finalDay: '2028-04-11' };
+const dates = (row: HTMLElement) => [...row.querySelectorAll('time')].map(node => node.dateTime);
 const fixture = () => {
   const league = initNbaLeague(keyedRng('NBA history fixture'));
   league.inSeasonRatings = true;
@@ -29,6 +34,58 @@ const fixture = () => {
 };
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
+
+it('covers the pinned NBA span once and keeps its cross-year boundary in ISO range', () => {
+  const slate = createFoRegularCalendar('nba', 2026)!;
+  const windows = Array.from({ length: NBA_ROUNDS }, (_, i) => foRegularRoundWindow(slate, i + 1)!);
+  expect(isoDate(windows[0].start)).toBe(calendar.opening);
+  expect(isoDate(windows[19].end)).toBe(calendar.finalDay);
+  expect(windows.slice(1).map((row, i) => daysBetween(windows[i].end, row.start))).toEqual(Array(19).fill(1));
+  expect(foRegularRoundWindow(slate, 21)).toBeUndefined();
+  expect(readFoRegularCalendar({ ...slate, sport: 'nhl' }, 'nba', 2026)).toBeUndefined();
+  expect(readFoRegularCalendar(slate, 'nba', 2027)).toBeUndefined();
+  expect(createFoRegularCalendar('nba', 9998)?.finalDay).toBe('9999-04-11');
+  expect(createFoRegularCalendar('nba', 9999)).toBeUndefined();
+});
+
+it('pins a new NBA franchise’s modeled calendar and advances one dated slate at a time', async () => {
+  vi.spyOn(Math, 'random').mockImplementation(keyedRng('classic NBA new calendar'));
+  render(<NbaFrontOfficeBoard />);
+  fireEvent.click(screen.getByRole('button', { name: /Boston Celtics/ }));
+  await waitFor(() => expect(localStorage.getItem(key)).not.toBeNull());
+  expect(parse().league.regularCalendar).toEqual(calendar);
+  expect(dates(screen.getByRole('group', { name: 'Upcoming modeled round window' }))).toEqual(['2026-10-20', '2026-10-28']);
+  const press = document.querySelector<HTMLElement>('[data-gm-press] button');
+  if (press) fireEvent.click(press);
+  openPlay();
+  play(1);
+  await waitFor(() => expect(parse().league.round).toBe(2));
+  expect(dates(region().getByRole('group', { name: 'Modeled round window' }))).toEqual(['2026-10-20', '2026-10-28']);
+  expect(dates(screen.getByRole('group', { name: 'Upcoming modeled round window' }))).toEqual(['2026-10-29', '2026-11-06']);
+  expect(parse().league.schedule).toHaveLength(20);
+  const accepted = localStorage.getItem(key)!;
+  cleanup();
+  render(<NbaFrontOfficeBoard />);
+  openPlay();
+  expect(dates(region().getByRole('group', { name: 'Modeled round window' }))).toEqual(['2026-10-20', '2026-10-28']);
+  expect(localStorage.getItem(key)).toBe(accepted);
+  for (const fault of ['legacy', 'wrong opening day']) {
+    const variant = JSON.parse(accepted);
+    if (fault === 'legacy') delete variant.league.regularCalendar;
+    else variant.league.regularCalendar.opening = '2026-10-21';
+    const raw = JSON.stringify(variant);
+    expect(raw).not.toBe(accepted);
+    cleanup();
+    localStorage.setItem(key, raw);
+    render(<NbaFrontOfficeBoard />);
+    openPlay();
+    expect(screen.queryByRole('group', { name: 'Upcoming modeled round window' })).toBeNull();
+    expect(region().queryByRole('group', { name: 'Modeled round window' })).toBeNull();
+    const { wins, losses } = variant.lastRound;
+    expect(region().getByText(`Won ${wins} · Lost ${losses}`)).toBeVisible();
+    expect(localStorage.getItem(key)).toBe(raw);
+  }
+});
 
 describe('NBA Front Office round results', () => {
   it('keeps actual batch and OVR changes through later plays and reloads without changing draws', () => {
@@ -97,6 +154,7 @@ describe('NBA Front Office round results', () => {
 
 it('keeps the accepted regular tally and playoffs through the draft', () => {
   const league = initNbaLeague(keyedRng('NBA classic preserved results roster'));
+  league.regularCalendar = calendar;
   const { season } = league;
   localStorage.setItem(key, JSON.stringify({ league, myTeam: 'BOS', phase: 'hub', titles: 0, seasonsPlayed: 0,
     draftClass: null, picksLeft: 0, trust: 100 }));
@@ -112,6 +170,8 @@ it('keeps the accepted regular tally and playoffs through the draft', () => {
     }
     if (round === 12) {
       choose('Played round', '11');
+      expect(dates(region().getByRole('group', { name: 'Modeled round window' }))).toEqual(['2027-01-15', '2027-01-23']);
+      expect(dates(screen.getByRole('group', { name: 'Upcoming modeled round window' }))).toEqual(['2027-02-02', '2027-02-10']);
       const injuries = within(region().getByRole('list', { name: 'Recorded injuries' }));
       expect(injuries.getAllByRole('listitem').map(row => row.textContent)).toEqual([
         'Payton Pritchard · 2 rounds out', 'Jordan Walsh · 3 rounds out',
@@ -122,6 +182,8 @@ it('keeps the accepted regular tally and playoffs through the draft', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Final stretch + playoffs' }));
   const recap = parse();
   expect(recap.phase).toBe('recap');
+  expect(recap.league.regularCalendar).toEqual(calendar);
+  expect(dates(region().getByRole('group', { name: 'Modeled round window' }))).toEqual(['2027-04-04', '2027-04-11']);
   expect(recap.roundHistory.rounds).toHaveLength(20);
   expect(recap.roundHistory.rounds[0]).toMatchObject({ round: 1, wins: 2, losses: 2 });
   expect(recap.roundHistory.rounds[10]).toMatchObject({ round: 11, wins: 3, losses: 1 });
@@ -153,12 +215,12 @@ it('keeps the accepted regular tally and playoffs through the draft', () => {
   expect(refused).toHaveLength(1);
   expect(localStorage.getItem(key)).toBe(before);
   const next = JSON.parse(refused[0]);
-  expect(next).toMatchObject({ phase: 'hub', postseason: null, league: { season: season + 1, round: 1 } });
+  expect(next).toMatchObject({ phase: 'hub', postseason: null, league: { season: season + 1, round: 1, regularCalendar: nextCalendar } });
   expect(next).not.toHaveProperty('roundHistory');
   expect(next).not.toHaveProperty('lastRound');
   const edition = { v: 1, season, team: 'BOS', rounds: recap.roundHistory.rounds.map(({ round, wins, losses, injuryReport }: FoRoundRecord) =>
     ({ round, wins, losses, ...(injuryReport ? { injuryReport } : {}) })),
-    postseason: { champion: recap.postseason.champion, series: recap.postseason.series } };
+    postseason: { champion: recap.postseason.champion, series: recap.postseason.series }, calendar };
   expect(next.league.roundArchive).toEqual([edition]);
   fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
   expect(localStorage.getItem(key)).toBe(refused[0]);
@@ -174,6 +236,8 @@ it('keeps the accepted regular tally and playoffs through the draft', () => {
   openPlay();
   choose('Played round', '11');
   expect(region().getByRole('heading', { name: '2026 · Round 11 results' })).toBeVisible();
+  expect(dates(region().getByRole('group', { name: 'Modeled round window' }))).toEqual(['2027-01-15', '2027-01-23']);
+  expect(dates(screen.getByRole('group', { name: 'Upcoming modeled round window' }))).toEqual(['2027-10-20', '2027-10-28']);
   expect(region().getByText('Won 3 · Lost 1')).toBeVisible();
   expect(within(region().getByRole('list', { name: 'Recorded injuries' })).getAllByRole('listitem').map(row => row.textContent)).toEqual([
     'Payton Pritchard · 2 rounds out', 'Jordan Walsh · 3 rounds out',
@@ -186,6 +250,7 @@ it('keeps the accepted regular tally and playoffs through the draft', () => {
   play(1);
   const current = localStorage.getItem(key)!;
   expect(region().getByRole('heading', { name: 'Round 1 results' })).toBeVisible();
+  expect(dates(region().getByRole('group', { name: 'Modeled round window' }))).toEqual(['2027-10-20', '2027-10-28']);
   expect(region().queryByText('Playoff series')).toBeNull();
   expect(parse().league.roundArchive).toEqual([edition]);
   choose('Season', String(season));
@@ -193,21 +258,32 @@ it('keeps the accepted regular tally and playoffs through the draft', () => {
   expect(region().getByText('Won 3 · Lost 1')).toBeVisible();
   expect(localStorage.getItem(key)).toBe(current);
 
-  const damaged = JSON.parse(current);
-  const damagedRound = damaged.league.roundArchive[0].rounds[10];
-  expect(damagedRound.injuryReport.entries[1][2]).toBe(3);
-  damagedRound.injuryReport.entries[1][2] = 4;
-  const bytes = JSON.stringify(damaged);
-  cleanup();
-  localStorage.setItem(key, bytes);
-  render(<NbaFrontOfficeBoard />);
-  openPlay();
-  choose('Season', String(season));
-  choose('Played round', '11');
-  expect(region().queryByRole('list', { name: 'Recorded injuries' })).toBeNull();
-  expect(region().getByText('Won 3 · Lost 1')).toBeVisible();
-  expect(playoffRows().getAllByRole('listitem')).toHaveLength(21);
-  expect(localStorage.getItem(key)).toBe(bytes);
+  for (const fault of ['injury duration', 'calendar close']) {
+    const damaged = JSON.parse(current);
+    const archived = damaged.league.roundArchive[0];
+    if (fault === 'injury duration') {
+      expect(archived.rounds[10].injuryReport.entries[1][2]).toBe(3);
+      archived.rounds[10].injuryReport.entries[1][2] = 4;
+    } else archived.calendar.finalDay = '2027-04-10';
+    const bytes = JSON.stringify(damaged);
+    expect(bytes).not.toBe(current);
+    cleanup();
+    localStorage.setItem(key, bytes);
+    render(<NbaFrontOfficeBoard />);
+    openPlay();
+    choose('Season', String(season));
+    choose('Played round', '11');
+    if (fault === 'injury duration') {
+      expect(region().queryByRole('list', { name: 'Recorded injuries' })).toBeNull();
+      expect(dates(region().getByRole('group', { name: 'Modeled round window' }))).toEqual(['2027-01-15', '2027-01-23']);
+    } else {
+      expect(region().getByText('Jordan Walsh · 3 rounds out')).toBeVisible();
+      expect(region().queryByRole('group', { name: 'Modeled round window' })).toBeNull();
+    }
+    expect(region().getByText('Won 3 · Lost 1')).toBeVisible();
+    expect(playoffRows().getAllByRole('listitem')).toHaveLength(21);
+    expect(localStorage.getItem(key)).toBe(bytes);
+  }
 }, 30_000);
 
 function savedClose() {
@@ -250,7 +326,7 @@ it.each(['postseason only', 'last tally only', 'no prior results'])('rolls and r
   }
   const rolled = localStorage.getItem(key)!;
   const next = parse();
-  expect(next).toMatchObject({ phase: 'hub', league: { season: closed.league.season + 1, round: 1 } });
+  expect(next).toMatchObject({ phase: 'hub', league: { season: closed.league.season + 1, round: 1, regularCalendar: nextCalendar } });
   const archive = next.league.roundArchive?.[0];
   cleanup();
   render(<NbaFrontOfficeBoard />);
@@ -262,6 +338,7 @@ it.each(['postseason only', 'last tally only', 'no prior results'])('rolls and r
     expect(archive).toEqual({ v: 1, season: closed.league.season, team: closed.myTeam, rounds: [expectedRound] });
     expect(region().getByText('Won ' + lastRound.wins + ' · Lost ' + lastRound.losses)).toBeVisible();
     expect(region().queryByText('Playoff series')).toBeNull();
+    expect(region().queryByRole('group', { name: 'Modeled round window' })).toBeNull();
   } else {
     expect(archive).toEqual({ v: 1, season: closed.league.season, team: closed.myTeam, rounds: [],
       postseason: { series: postseason.series, champion: postseason.champion } });

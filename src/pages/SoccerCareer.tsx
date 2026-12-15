@@ -49,7 +49,7 @@ import {
   applyRehabChoice,
   SOCIAL_MEDIA_ACTIONS, SPONSORSHIP_TIERS, SOCCER_COVER,
   dismissAppealResult,
-  generateShareText, getYouthAcademyClub,
+  generateShareText, startingAcademyClub,
   getCareerTotals, calcOverall, formatWage, formatNetWorth, formatFollowers,
   FALLBACK_CLUBS,
   answerPhoneText, unreadPhoneCount,
@@ -119,7 +119,7 @@ import { BAND_CLASS } from "@/lib/careerRatingBand";
 import { soccerRatingRows, readMatchRating, readOvr, readSeasonRatingPath, ratingBand } from "@/lib/careerSeasonRatings";
 import { applyDrillResult, type DrillKind } from "@/lib/careerDrills";
 import { isSoccerDeckId, loadSoccerDeck, soccerDeckReady } from "@/lib/soccerDeckGate";
-import { rollStartingOverall, rollPotential, potentialTier, adjustClubsForYear, allocOverall, normalizeAllocation, allocMax, ALLOC_MIN, playsLike, stepAllocation } from "@/lib/careerEras";
+import { rollStartingOverall, rollPotential, potentialTier, allocOverall, normalizeAllocation, allocMax, ALLOC_MIN, playsLike, stepAllocation } from "@/lib/careerEras";
 import { dugoutTableWords, ordinal, leagueWithArticle, readLeagueFinish, finishLeague, leagueInYear, leagueSeasonLine, namedInLeague } from "@/lib/soccerCareerLeague";
 import { SeasonDerbyLines, DerbyChip, CareerDerbyTotals } from "@/components/soccer-career/DerbyLines";
 import { SeasonCupExitLine, SeasonCupWinBlock } from "@/components/soccer-career/CupRunLines";
@@ -802,7 +802,7 @@ const PAGE_TOAST = {
 const DECK_WAIT_MS = 8000;
 
 export function getCreationSupport(): CareerCreationSupport {
-  return { clubs: FALLBACK_CLUBS, getYouthAcademyClub, adjustClubsForYear,
+  return { clubs: FALLBACK_CLUBS, startingAcademyClub,
     rollStartingOverall, rollPotential, potentialTier, playsLike, leagueSeasonLine };
 }
 

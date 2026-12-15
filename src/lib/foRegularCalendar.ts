@@ -1,7 +1,7 @@
 import { isoDate, parseIsoDate } from './calDate';
 import { GM_LEAGUE_YEARS, periodRanges } from './gmCalendar';
 
-type CalendarSport = 'mlb' | 'nhl';
+type CalendarSport = 'mlb' | 'nba' | 'nhl';
 
 export type FoRegularCalendar = { v: 1; sport: CalendarSport; opening: string; finalDay: string };
 
@@ -9,7 +9,7 @@ export type FoRegularCalendar = { v: 1; sport: CalendarSport; opening: string; f
 export function createFoRegularCalendar(sport: CalendarSport, season: number): FoRegularCalendar | undefined {
   const def = GM_LEAGUE_YEARS[sport];
   const offset = season - def.season;
-  if (!Number.isSafeInteger(season) || offset < 0 || season > (sport === 'nhl' ? 9998 : 9999)) return undefined;
+  if (!Number.isSafeInteger(season) || offset < 0 || season > (sport === 'mlb' ? 9999 : 9998)) return undefined;
   const shift = (iso: string) => {
     const date = parseIsoDate(iso);
     return isoDate({ ...date, y: date.y + offset });

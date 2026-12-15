@@ -27,7 +27,19 @@ describe("leagueInYear", () => {
     expect(leagueInYear(club("Boca Juniors", "Liga Profesional"), 2025)).toBeNull();
   });
   it("names nothing for a season the ledgers do not reach", () => {
-    expect(leagueInYear(club("Arsenal", "Premier League"), 1989)).toBeNull();
+    expect(leagueInYear(club("Arsenal", "Premier League"), 1988)).toBeNull();
+    expect(leagueInYear(club("Arsenal", "Premier League"), 1989)).toBe("First Division");
+  });
+  it("keeps the 1989 Spanish field and distinguishes the two Málaga clubs", () => {
+    const entry = ledgerLeague("La Liga", 1989)!;
+    expect(entry.clubs.length + entry.others.length).toBe(20);
+    expect(entry.clubs).toEqual(expect.arrayContaining(["Barcelona", "Real Madrid"]));
+    expect(clubLedgerSeason("Club Deportivo Málaga", 1989)).toMatchObject({ key: "La Liga", size: 20 });
+    expect(clubLedgerSeason("Málaga CF", 1989)).toBeNull();
+    for (const year of [1990, 1991, 1993, 1994]) {
+      expect(leagueInYear(club("Barcelona", "La Liga"), year)).toBe("La Liga");
+      expect(leagueInYear(club("Real Madrid", "La Liga"), year)).toBe("La Liga");
+    }
   });
   it("keeps today's label from LIST_SEASON on, exactly as before", () => {
     expect(LIST_SEASON).toBe(2026);
