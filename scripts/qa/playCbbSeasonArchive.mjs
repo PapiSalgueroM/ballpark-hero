@@ -1,0 +1,241 @@
+/* Play the modeled regular season and reopen its accepted results after recruiting. */
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
+import { build } from 'esbuild';
+import { chromium } from '../lib/playwrightLoader.mjs';
+
+const path = '/cbb-dynasty';
+const key = 'cbb-dynasty-save-v1';
+const dist = process.env.CBB_ARCHIVE_DIST || 'dist';
+const site = new URL(process.env.BASE || 'http://127.0.0.1:' + (process.env.CBB_ARCHIVE_PORT || 45526));
+assert(['http:', 'https:'].includes(site.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname));
+const widths = (process.env.CBB_ARCHIVE_WIDTHS || '320,390,1280').split(',').map(Number);
+assert.ok(widths.every(width => [320, 390, 1280].includes(width)));
+const html = await readFile(dist + '/index.html', 'utf8');
+const snapshot = await readFile(dist + path + '/index.html', 'utf8');
+const entry = html.match(/\/assets\/index-[\w-]+\.js/)?.[0];
+assert.ok(entry && snapshot.includes(entry));
+if (process.env.CBB_ARCHIVE_BUNDLE) assert.equal(entry, '/assets/' + process.env.CBB_ARCHIVE_BUNDLE);
+const entryBytes = await readFile(dist + entry);
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+const bundle = await build({ stdin: { loader: 'ts', resolveDir: process.cwd(), contents:
+  "import { CBB_SCHOOLS, CBB_CONFS } from './src/lib/cbbDynasty'; export { CBB_CONFS }; export const names = Object.fromEntries(CBB_SCHOOLS.map(s => [s.id, s.name]));",
+}, tsconfig: 'tsconfig.app.json', bundle: true, write: false, format: 'esm', platform: 'node' });
+const { names, CBB_CONFS } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+assert.equal(names.DUKE, 'Duke');
+const host = process.env.BASE ? null : spawn(process.execPath, ['scripts/lib/hostLikeServer.mjs', dist, site.port],
+  { windowsHide: true, stdio: 'ignore' });
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const raw = page => page.evaluate(key => localStorage.getItem(key), key);
+const put = (page, bytes) => page.evaluate(({ key, bytes }) => localStorage.setItem(key, bytes), { key, bytes });
+const dates = locator => locator.locator('time').evaluateAll(nodes => nodes.map(node => node.getAttribute('datetime')));
+const past = page => page.locator('[data-cbb-season-archive]');
+const windows = [
+  ['2026-11-02', '2026-11-05'], ['2026-11-16', '2026-11-19'], ['2026-11-30', '2026-12-03'],
+  ['2026-12-14', '2026-12-17'], ['2026-12-28', '2026-12-31'], ['2027-01-11', '2027-01-14'],
+  ['2027-01-25', '2027-01-28'], ['2027-02-08', '2027-02-11'], ['2027-02-22', '2027-02-25'],
+  ['2027-03-01', '2027-03-06'],
+];
+const conf = { B1G: 'Big Ten', B12: 'Big 12', BE: 'Big East', MM: 'Mid-Majors' };
+
+async function seed(page) {
+  await page.evaluate(() => {
+    let state = 392389127;
+    Math.random = () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+  });
+}
+
+async function refuseOnce(page, kind) {
+  await page.evaluate(({ key, kind }) => {
+    const write = Storage.prototype.setItem;
+    window.cbbRefusal = [];
+    Storage.prototype.setItem = function (name, bytes) {
+      const target = this === localStorage && name === key
+        && (kind === 'date' ? JSON.parse(bytes).st.round === 7 : JSON.parse(bytes).phase === 'recruit');
+      if (target) {
+        window.cbbRefusal.push(bytes);
+        if (window.cbbRefusal.length === 1) {
+          if (kind === 'recruit') throw new DOMException('CBB recruiting write control', 'QuotaExceededError');
+          return;
+        }
+      }
+      return write.call(this, name, bytes);
+    };
+  }, { key, kind });
+}
+
+async function playThroughJan14(page) {
+  await button(page, 'Play').click();
+  const before = await raw(page);
+  await seed(page);
+  for (let round = 1; round <= 6; round++) await button(page, 'Play Round ' + round).click();
+  await button(page, 'Play Round 7').waitFor();
+  const manual = await raw(page);
+  assert.deepEqual(JSON.parse(manual).st.mySlate.map(game => game.round), [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6]);
+  await put(page, before);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await button(page, 'Play').click();
+  const selected = page.getByRole('combobox', { name: 'Last round to play' });
+  const advance = button(page, 'Play through date');
+  for (const control of [selected, advance]) {
+    const box = await control.boundingBox();
+    assert.ok(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= page.viewportSize().width,
+      'Each date control must fit the viewport and have a 44px touch target.');
+  }
+  assert.equal(await selected.getByRole('option', { name: /Round 10/ }).count(), 0);
+  await selected.selectOption('6');
+  assert.equal(await selected.locator('option:checked').textContent(), 'Thu 14 Jan · Round 6');
+  assert.equal(await raw(page), before, 'Choosing the date does not advance a save.');
+  await seed(page);
+  await refuseOnce(page, 'date');
+  await advance.click();
+  await button(page, 'Retry save').waitFor();
+  assert.equal(await raw(page), before);
+  assert.equal(await page.locator('[data-college-schedule-date]').count(), 0);
+  assert.deepEqual(await page.evaluate(() => window.cbbRefusal), [manual]);
+  await button(page, 'Retry save').click();
+  await button(page, 'Play Round 7').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.cbbRefusal), [manual, manual]);
+  assert.equal(await raw(page), manual);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await button(page, 'Play').click();
+  await button(page, 'Play Round 7').waitFor();
+  assert.deepEqual(await dates(page.locator('[data-college-schedule-date]')), windows[6]);
+  assert.equal(await raw(page), manual);
+  return sha(manual);
+}
+
+async function review(page, archive, dated) {
+  const panel = past(page);
+  await panel.getByText('Past seasons', { exact: true }).click();
+  await panel.getByText('Duke · 2026', { exact: true }).click();
+  const regular = panel.getByRole('list', { name: 'Duke 2026 schedule results' });
+  const march = panel.getByRole('list', { name: '2026 postseason results' });
+  const labels = await regular.getByRole('listitem').allTextContents();
+  assert.deepEqual(await dates(regular), dated ? archive.regular.flatMap(game => windows[game.round - 1]) : []);
+  assert.deepEqual(labels.map(label => dated ? label.slice(0, label.lastIndexOf(' · ')).trimEnd() : label),
+    archive.regular.map(game => 'Round ' + game.round + ' · ' + (game.home ? 'vs ' : 'at ') + names[game.opp]
+      + ' · ' + (game.won ? 'W ' : 'L ') + game.us + '-' + game.them));
+  const namesByRound = [...CBB_CONFS.map(id => (conf[id] || id) + ' final'), ...archive.bracket.map(game => game.name)];
+  assert.deepEqual(await march.getByRole('listitem').allTextContents(), [...archive.confFinals, ...archive.bracket].map((game, i) =>
+    namesByRound[i] + ' · ' + names[game.home] + ' ' + game.hs + ', ' + names[game.away] + ' ' + game.as + ' · ' + names[game.winner] + ' won'));
+  assert.deepEqual(await dates(march), []);
+}
+
+let browser;
+try {
+  let served;
+  for (let i = 0; i < 50 && served !== html; i++) {
+    served = await fetch(new URL('/', site), { redirect: 'error' }).then(response => response.text()).catch(() => null);
+    if (served !== html) await delay(150);
+  }
+  assert.equal(served, html);
+  assert.equal(await fetch(new URL(path, site)).then(response => response.text()), snapshot);
+  assert.equal(sha(Buffer.from(await fetch(new URL(entry, site)).then(response => response.arrayBuffer()))), sha(entryBytes));
+  console.log('Entry ' + entry + ' SHA256 ' + sha(entryBytes));
+  browser = await chromium.launch();
+  for (const width of widths) {
+    const timezoneId = width === 1280 ? 'Pacific/Auckland' : 'America/Los_Angeles';
+    const context = await browser.newContext({ viewport: { width, height: 844 }, timezoneId, reducedMotion: 'reduce',
+      serviceWorkers: 'block', storageState: { cookies: [], origins: [{ origin: site.origin, localStorage: [
+        { name: 'cookie-consent', value: 'essential' }, { name: 'rules-gate-seen:' + path, value: '1' },
+      ] }] } });
+    try {
+      await context.route('**/*', route => new URL(route.request().url()).origin === site.origin ? route.continue() : route.abort());
+      await context.routeWebSocket('**/*', socket => socket.close());
+      const page = await context.newPage();
+      const errors = [];
+      page.setDefaultTimeout(12000);
+      page.on('pageerror', error => errors.push(error.message));
+      await page.goto(new URL(path, site).href, { waitUntil: 'domcontentloaded' });
+      await seed(page);
+      await button(page, /^Duke Prestige/).click();
+      await button(page, 'Schedule').waitFor();
+      const opening = await raw(page);
+      assert.deepEqual(JSON.parse(opening).st.calendar, { version: 1, opening: '2026-11-02' },
+        'The new CBB world must save its modeled opening date.');
+      await button(page, 'Schedule').click();
+      const upcoming = page.getByRole('list', { name: 'Upcoming round windows' });
+      assert.deepEqual(await dates(upcoming), windows.flat());
+      assert.equal(await upcoming.getByRole('listitem').count(), 10);
+      assert.ok(!(await upcoming.textContent()).match(/\b(vs|at)\b/));
+      assert.equal(await raw(page), opening);
+      const jan14 = await playThroughJan14(page);
+      for (let round = 7; round <= 9; round++) await button(page, 'Play Round ' + round).click();
+      const final = button(page, 'Final round + March');
+      await final.waitFor();
+      assert.equal(await button(page, 'Play through date').count(), 0);
+      assert.deepEqual(await dates(page.locator('[data-college-schedule-date]')), windows[9]);
+      await final.click();
+      const trail = button(page, 'Hit the recruiting trail');
+      await trail.waitFor();
+      const closed = JSON.parse(await raw(page));
+      assert.equal(closed.phase, 'recap');
+      assert.equal(closed.st.completedSeasons.length, 1);
+      const [archive] = closed.st.completedSeasons;
+      assert.deepEqual([archive.season, archive.school, archive.regular.length, archive.confFinals.length, archive.bracket.length],
+        [2026, 'DUKE', 20, 6, 31]);
+      assert.deepEqual([archive.regular, archive.confFinals, archive.bracket, archive.champion, archive.calendar],
+        [closed.st.mySlate, closed.march.result.confFinals, closed.march.result.bracket, closed.march.result.champion, closed.st.calendar]);
+
+      delete closed.st.completedSeasons;
+      const earlier = JSON.stringify(closed);
+      await put(page, earlier);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await trail.waitFor();
+      assert.equal(await raw(page), earlier, 'Opening a prior recap leaves the save exact.');
+      await refuseOnce(page, 'recruit');
+      await trail.click();
+      await button(page, 'Retry save').waitFor();
+      assert.equal(await raw(page), earlier);
+      const [attempted] = await page.evaluate(() => window.cbbRefusal);
+      assert.deepEqual(JSON.parse(attempted).st.completedSeasons, [archive]);
+      await button(page, 'Retry save').click();
+      await button(page, 'Close the class, run it back').waitFor();
+      assert.deepEqual(await page.evaluate(() => window.cbbRefusal), [attempted, attempted]);
+      assert.equal(await raw(page), attempted);
+      await review(page, archive, true);
+      assert.equal(await raw(page), attempted);
+      await button(page, 'Close the class, run it back').click();
+      await button(page, 'Schedule').waitFor();
+      const next = await raw(page);
+      const reopened = JSON.parse(next);
+      assert.deepEqual([reopened.st.season, reopened.st.round, reopened.st.mySlate, reopened.st.completedSeasons], [2027, 1, [], [archive]]);
+      assert.deepEqual(reopened.st.calendar, { version: 1, opening: '2027-11-01' });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await button(page, 'Schedule').click();
+      await review(page, archive, true);
+      assert.equal(await raw(page), next);
+
+      for (const ineligible of [undefined, { version: 1, opening: '2026-11-03' }]) {
+        const edited = JSON.parse(next);
+        edited.st.calendar = ineligible;
+        edited.st.completedSeasons[0].calendar = ineligible;
+        const undated = JSON.stringify(edited);
+        assert.notEqual(undated, next);
+        await put(page, undated);
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await button(page, 'Schedule').click();
+        assert.equal(await page.getByRole('list', { name: 'Upcoming round windows' }).count(), 0);
+        await review(page, archive, false);
+        assert.equal(await raw(page), undated);
+        await button(page, 'Play').click();
+        await button(page, 'Play Round 1').waitFor();
+        assert.equal(await button(page, 'Play through date').count(), 0);
+        assert.equal(await raw(page), undated);
+      }
+      assert.deepEqual(errors, []);
+      console.log(width + 'px (' + timezoneId + '): Jan 14 exact ' + jan14 + '; 20 regular and 37 March scores, champion '
+        + names[archive.champion] + ', silent date and quota recruiting retries, 2027 reload and both date controls.');
+    } finally { await context.close(); }
+  }
+} finally {
+  await browser?.close();
+  host?.kill();
+}

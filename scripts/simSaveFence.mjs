@@ -131,7 +131,7 @@ globalThis.window = { localStorage: stub };
 
 /* ---------- the bundle (controls patch it on load) ---------- */
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'saveFence-'));
-const NOFENCE_FROM = '          s.setItem(fenceKeyOf(saveKey), String(next));\n';
+const NOFENCE_FROM = '          s.setItem(fenceKey, String(next));\n';
 const LOADDRAW_FROM = '    const rawBudget: unknown = parsed.budget;\n';
 const REPAIRALL_FROM = "    if (typeof rawBudget !== 'number' || !Number.isFinite(rawBudget)) {\n";
 const SQUADLINE_FROM = '    if (parsed.squad.length < 11) {\n';

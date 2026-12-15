@@ -54,6 +54,12 @@ import {
 
 /** Round 1320: 'market' is a screen and never saved (the save stays on the recap it opened from). */
 export type CollegePhase = 'pick' | 'season' | 'recap' | 'recruit' | 'market';
+type CollegeRoundWindow = { from: string; through: string };
+
+export function CollegeRoundWindowDates({ from, through }: CollegeRoundWindow) {
+  return <><time dateTime={from}>{shortDate(parseIsoDate(from))}</time> to <time dateTime={through}>{shortDate(parseIsoDate(through))}</time></>;
+}
+
 type Tab = 'team' | 'play' | 'schedule' | 'rankings' | 'standings';
 
 type DynastySaveIssue = 'failed' | 'recruiting' | 'moved';
@@ -128,6 +134,7 @@ export interface CollegeSport<T extends CollegeTeam, S extends CollegeState<T>, 
   /** Round 1554: the weeks of my schedule still to play, when the sport fixes its slate at kickoff. */
   fixtures?: (st: S) => CollegeFixture[];
   calendarDate?: (st: S, round: number) => string | undefined;
+  calendarWindow?: (st: S, round: number) => CollegeRoundWindow | undefined;
 
   init: (id: string, rng: () => number, opts: { depth: boolean }) => S;
   ensureIds: (st: S, recruits: Rc[] | null | undefined, portal: Rc[] | null | undefined) => void;
@@ -479,10 +486,11 @@ export default function CollegeDynastyBoard<
   });
 
   const my = st?.teams[st.myTeam];
+  const roundEnd = (state: S, round: number) => sport.calendarWindow?.(state, round)?.through ?? sport.calendarDate?.(state, round);
   const playThrough = (lastRound?: number) => saveAction(() => {
     if (!st || !my) return null;
     if (lastRound !== undefined && (!Number.isInteger(lastRound) || lastRound <= st.round || lastRound >= sport.rounds
-      || !sport.calendarDate?.(st, lastRound))) return null;
+      || !roundEnd(st, lastRound))) return null;
     /* Round 823: a season's postseason runs once. A state whose record
        already holds this season is a closed season clicked again, and the
        answer is to do nothing. Basketball asks before the round is played,
@@ -1195,6 +1203,12 @@ export default function CollegeDynastyBoard<
           <div className="rounded-2xl border border-gold/40 bg-card p-4 text-center">
             <p className="mb-2 text-sm text-foreground">{w.playIntro(!!st.depth, st)}</p>
             {(() => {
+              const window = sport.calendarWindow?.(st, st.round);
+              return window && <p data-college-schedule-date className="mb-2 text-xs text-muted-foreground">
+                Modeled round window · <CollegeRoundWindowDates {...window} />
+              </p>;
+            })()}
+            {(() => {
               /* Round 1554: a slate set at kickoff knows this week's opponent. */
               const now = sport.fixtures?.(st).find(f => f.round === st.round);
               return now ? (
@@ -1212,16 +1226,18 @@ export default function CollegeDynastyBoard<
               <ShieldHalf className="h-4 w-4" /> {w.playButton(st.round, st.round >= sport.rounds)}
             </button>
             {(() => {
-              const choices = (sport.fixtures?.(st) ?? []).flatMap(fixture => {
-                if (fixture.round <= st.round || fixture.round >= sport.rounds) return [];
-                const date = sport.calendarDate?.(st, fixture.round);
-                return date ? [{ round: fixture.round, date }] : [];
+              const rounds = sport.fixtures?.(st).map(fixture => fixture.round)
+                ?? (sport.calendarWindow ? Array.from({ length: sport.rounds }, (_, i) => i + 1) : []);
+              const choices = rounds.flatMap(round => {
+                if (round <= st.round || round >= sport.rounds) return [];
+                const date = roundEnd(st, round);
+                return date ? [{ round, date }] : [];
               });
               if (!choices.length) return null;
               const selected = choices.find(choice => choice.round === throughRound);
               return <div data-college-date-advance className="mt-3 flex flex-wrap items-end justify-center gap-2 text-sm">
                 <label className="grid gap-1 text-left">
-                  Last week to play
+                  Last {roundWord} to play
                   <select value={selected?.round ?? ''} onChange={event => setThroughRound(Number(event.target.value) || null)}
                     className="min-h-11 rounded-md border border-border bg-background px-2">
                     <option value="">Choose a date</option>
@@ -1267,19 +1283,24 @@ export default function CollegeDynastyBoard<
               const date = sport.calendarDate?.(st, round);
               return date ? <span data-college-schedule-date className="mr-1 whitespace-nowrap font-normal text-muted-foreground"><time dateTime={date}>{shortDate(parseIsoDate(date))}</time></span> : null;
             };
+            const windowDate = (round: number) => {
+              const window = sport.calendarWindow?.(st, round);
+              return window && <span data-college-schedule-date className="mr-1 font-normal text-muted-foreground"><CollegeRoundWindowDates {...window} /></span>;
+            };
             return (
               <>
                 <p className="mb-2 text-center text-xs text-muted-foreground">
                   Strength of schedule {sos ? <><b className="text-primary">{sos.sos.toFixed(1)}</b>, #{sos.rank} of {sport.schools.length}</> : w.sosPending}
                 </p>
                 {sport.calendarDate?.(st, 1) && <p data-college-schedule-date className="mb-1 text-center text-[10px] text-muted-foreground">Simulated dates</p>}
+                {sport.calendarWindow?.(st, 1) && <p data-college-schedule-date className="mb-1 text-center text-[10px] text-muted-foreground">Modeled windows for a compressed season</p>}
                 <div className={sport.skin.slateList}>
                   {slate.map((g, i) => (
                     <div key={`${g.round}:${i}`} className={cn('flex items-center justify-between rounded px-2 py-0.5 text-[11px]', g.rivalry ? 'bg-amber-300/10' : '')}>
                       <span className="min-w-0 truncate text-foreground">
                         {w.slateTag}{g.round} {g.home ? 'vs' : 'at'} {label(g.opp)}{g.rivalry ? ' 🔥' : g.conference ? '' : w.nonConf}
                       </span>
-                      <span className={cn('ml-2 shrink-0 font-semibold', g.won ? 'text-primary' : 'text-destructive')}>{weekDate(g.round)}{g.won ? 'W' : 'L'} {g.us}-{g.them}</span>
+                      <span className={cn('ml-2 shrink-0 font-semibold', g.won ? 'text-primary' : 'text-destructive')}>{weekDate(g.round)}{windowDate(g.round)}{g.won ? 'W' : 'L'} {g.us}-{g.them}</span>
                     </div>
                   ))}
                   {/* Round 1554: the rest of a slate set at kickoff, in order; the
@@ -1293,6 +1314,13 @@ export default function CollegeDynastyBoard<
                     </div>
                   ))}
                   {fixtures.length === 0 && next !== null && <p className="rounded px-2 py-0.5 text-[11px] text-muted-foreground">{next}</p>}
+                  {sport.calendarWindow?.(st, st.round) && (
+                    <ol data-college-schedule-date aria-label="Upcoming round windows" className="space-y-0.5 px-2 py-0.5 text-[11px]">
+                      {Array.from({ length: sport.rounds - st.round + 1 }, (_, i) => st.round + i).map(round => (
+                        <li key={round}>{w.roundWord} {round} · {windowDate(round)}</li>
+                      ))}
+                    </ol>
+                  )}
                 </div>
                 <p className="mt-2 text-center text-[10px] text-muted-foreground">{w.scheduleNote}</p>
               </>

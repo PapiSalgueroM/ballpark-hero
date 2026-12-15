@@ -173,6 +173,64 @@ describe('saveFence', () => {
     expect(b.moved(KEY)).toBe(true);
   });
 
+  it('requires the claimed generation to be readable before replacing a save', () => {
+    const s = new FakeStore();
+    const a = createSaveFence(s);
+    const b = createSaveFence(s);
+    s.setItem(KEY, 'original');
+    a.adopt(KEY);
+    b.adopt(KEY);
+    const set = s.setItem.bind(s);
+    s.setItem = (key, value) => { if (key !== FENCE) set(key, value); };
+
+    expect(a.write(KEY, saveTo(s, 'replacement'), true)).toBe('failed');
+    expect(s.getItem(KEY)).toBe('original');
+    expect(s.getItem(FENCE)).toBeNull();
+    expect(a.moved(KEY)).toBe(false);
+    expect(b.moved(KEY)).toBe(false);
+
+    s.setItem = set;
+    expect(a.write(KEY, saveTo(s, 'replacement'), true)).toBe('written');
+    expect(s.getItem(KEY)).toBe('replacement');
+    expect(b.moved(KEY)).toBe(true);
+  });
+
+  it('keeps the accepted competing generation after a refused ordinary save', () => {
+    const s = new FakeStore();
+    const a = createSaveFence(s);
+    const b = createSaveFence(s);
+    s.setItem(KEY, 'original');
+    a.adopt(KEY);
+    expect(a.write(KEY, () => {
+      b.adopt(KEY);
+      expect(b.write(KEY, saveTo(s, 'accepted'))).toBe('written');
+      return false;
+    })).toBe('failed');
+    expect(s.getItem(FENCE)).toBe('2');
+    expect(a.moved(KEY)).toBe(true);
+    expect(b.moved(KEY)).toBe(false);
+    expect(a.write(KEY, saveTo(s, 'stale'))).toBe('moved');
+    expect(s.getItem(KEY)).toBe('accepted');
+  });
+
+  it('reports a move when a newer generation is already visible after the claim', () => {
+    const s = new FakeStore();
+    const a = createSaveFence(s);
+    a.adopt(KEY);
+    const set = s.setItem.bind(s);
+    s.setItem = (key, value) => {
+      set(key, value);
+      if (key === FENCE) {
+        set(KEY, 'accepted');
+        set(FENCE, '2');
+      }
+    };
+    expect(a.write(KEY, saveTo(s, 'stale'), true)).toBe('moved');
+    expect(s.getItem(FENCE)).toBe('2');
+    expect(s.getItem(KEY)).toBe('accepted');
+    expect(a.moved(KEY)).toBe(true);
+  });
+
   it('8. release: the page holds nothing and claims again', () => {
     const s = new FakeStore();
     const a = createSaveFence(s);

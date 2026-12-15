@@ -327,6 +327,7 @@ function saveLedger(l: RewardsLedger, mustPersist = false, retainRefusal?: () =>
   const raw = JSON.stringify(l);
   try {
     localStorage.setItem(REWARDS_KEY, raw);
+    if (localStorage.getItem(REWARDS_KEY) !== raw) throw new Error('Rewards ledger write refused');
     memoryOnly = false;
     refusedFullTimes = [];
     refusedDismissal = null;

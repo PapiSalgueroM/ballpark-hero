@@ -1,6 +1,10 @@
+### December 15, 2026. College basketball dates and shared save receipts
+
+College Basketball Dynasty now commits the covered regular rounds when a player chooses a modeled date. The exact browser build passed at 320, 390 and 1280 pixels. It kept 20 regular-season and 37 March outcomes after recruiting and rollover, and used the same prepared bytes when each refused action retried. The same build kept a newer NRL generation after an older failed write and withheld a paid Stadium Club Pack reveal when the browser ignored the debit. Both NRL and Stadium paths passed at 390 and 1280 pixels. Application types, Vite, 207 focused tests and all 15 site-output checks passed. [College basketball](audits/CBB-DYNASTY-DATED-SCHEDULE-2026-12-15.md) · [Shared save and Club Pack](audits/SHARED-FENCE-AND-TYCOON-READBACK-2026-12-15.md)
+
 ### December 15, 2026. The 2023 under-17 tournament and NFL week dates
 
-Both local browser widths played Soccer Career's 2023 under-17 tournament through 52 results and seven youth appearances without changing the senior or club records. They also replayed the 2023 under-20 edition. NFL Front Office kept its original modeled week windows alongside the scores, diagnoses and personnel decisions through a refused draft and exact retry. Both widths reopened 272 regular and 13 playoff scores after rollover. Application types, Vite, 167 focused tests and all 15 site-output checks passed on the exact build. [Under-17 tournament](audits/SOCCER-YOUTH-WORLD-CUP-U17-2023-2026-12-15.md) · [NFL week calendar](audits/NFL-FRONT-OFFICE-WEEK-CALENDAR-2026-12-15.md)
+Both local browser widths played Soccer Career's 2023 under-17 tournament through 52 results and seven youth appearances without changing the senior or club records. They also replayed the 2023 under-20 edition. NFL Front Office kept its original modeled week windows alongside the scores, diagnoses and personnel decisions through a refused draft and exact retry. Both widths reopened 272 regular and 13 playoff scores after rollover. Application types, Vite, 167 focused tests, all 15 site-output checks and 756 route checks passed on the exact build. [Under-17 tournament](audits/SOCCER-YOUTH-WORLD-CUP-U17-2023-2026-12-15.md) · [NFL week calendar](audits/NFL-FRONT-OFFICE-WEEK-CALENDAR-2026-12-15.md)
 
 ### December 15, 2026. Spanish academy and classic NBA round dates
 

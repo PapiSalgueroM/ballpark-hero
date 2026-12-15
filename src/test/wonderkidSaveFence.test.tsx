@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { mountPage } from './dailyReload/harness';
 import { useWonderkidFactory } from '@/hooks/useWonderkidFactory';
 import { backupKeysOf, BROKEN_SAVE_MARK, routeSaveEntry } from '@/lib/brokenSaveRecovery';
+import { localCareerSaveLockName } from '@/lib/careerSaveLock';
 import { settlePendingSaves } from '@/lib/safeStorage';
 import { fenceKeyOf } from '@/lib/saveFence';
 import { keepUpdateCopies, runSaveKeeper, stageRestore, takeOutcome } from '@/lib/saveKeeper';
@@ -73,7 +74,11 @@ function holdAcademyLock() {
   const request = vi.fn((_name: string, _options: LockOptions, mutate: () => unknown) => new Promise<unknown>(resolve => {
     grants.push(() => resolve(mutate()));
   }));
-  vi.stubGlobal('navigator', { locks: { request } });
+  const academyLock = localCareerSaveLockName(SAVE_KEY);
+  vi.stubGlobal('navigator', { locks: {
+    request: (name: string, options: LockOptions, mutate: () => unknown) =>
+      name === academyLock ? request(name, options, mutate) : Promise.resolve().then(mutate),
+  } });
   const grant = async () => act(async () => { grants.shift()?.(); });
   drainAcademyLocks = async () => { while (grants.length) await grant(); };
   return { request, grants, grant };

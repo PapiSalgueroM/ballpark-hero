@@ -40,7 +40,7 @@ function completed(state) {
 const review = completed(createNrlCareer('storm', 620));
 const previous = ' ' + JSON.stringify(review);
 const active = JSON.stringify(completed(reduceNrlCareer(review, { type: 'startNextSeason' })));
-const labels = ['quick-sim', 'delete', 'peer', 'season-restore', 'season-delete'];
+const labels = ['quick-sim', 'delete', 'peer', 'peer-generation', 'season-restore', 'season-delete'];
 const selected = process.env.NRL_READBACK_CASE ? [process.env.NRL_READBACK_CASE] : labels;
 assert(selected.every(name => labels.includes(name)));
 const browser = await chromium.launch({ args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
@@ -49,6 +49,7 @@ try {
   for (const width of [390, 1280]) {
     for (const mode of selected) {
       const isSeason = mode.startsWith('season-');
+        const displaced = mode === 'peer' || mode === 'peer-generation';
       const source = isSeason ? active : earlier;
       const chooser = isSeason || mode === 'delete';
       const context = await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block', reducedMotion: 'reduce',
@@ -101,16 +102,27 @@ try {
         else await sim.waitFor();
         assert.equal(await read(key) === source, true);
         await page.evaluate(({ key, fence, peer, mode }) => {
+          const get = Storage.prototype.getItem;
           const set = Storage.prototype.setItem;
           const remove = Storage.prototype.removeItem;
-          const data = { armed: true, writes: [], removals: 0, injected: 0 };
+          const data = { armed: true, writes: [], removals: 0, injected: 0, claimed: false };
           window.nrlReadback = data;
+          Storage.prototype.getItem = function (name) {
+            if (this === localStorage && name === key && mode === 'peer-generation' && data.claimed && data.injected === 0) {
+              // Let the ordinary turn claim 5 before its callback reads the slot.
+              set.call(this, fence, '6');
+              set.call(this, key, peer);
+              data.injected++;
+            }
+            return get.call(this, name);
+          };
           Storage.prototype.setItem = function (name, value) {
             if (this === localStorage && name === key) {
               data.writes.push(value);
               if (data.armed && (mode === 'quick-sim' || mode === 'season-restore')) return;
             }
             set.call(this, name, value);
+            if (this === localStorage && name === fence && value === '5' && mode === 'peer-generation') data.claimed = true;
             if (this === localStorage && name === fence && value === '5' && mode === 'peer' && data.injected === 0) {
               set.call(this, key, peer);
               data.injected++;
@@ -128,15 +140,16 @@ try {
         const deletion = mode === 'delete' || mode === 'season-delete';
         const action = deletion ? deleteSlot : mode === 'season-restore' ? restore : () => sim.click();
         await action();
-        await settle(mode === 'peer' ? 'injected' : deletion ? 'removals' : 'writes', 1);
-        assert.equal(await read(key) === (mode === 'peer' ? peer : source), true, 'NRL_NATIVE_KEEP_PRIOR_OR_PEER_BYTES');
-        assert.equal(await read(fence), '4', 'NRL_NATIVE_REFUSAL_KEEPS_GENERATION');
+        await settle(displaced ? 'injected' : deletion ? 'removals' : 'writes', 1);
+        assert.equal(await read(key) === (displaced ? peer : source), true, 'NRL_NATIVE_KEEP_PRIOR_OR_PEER_BYTES');
+        assert.equal(await read(fence), mode === 'peer-generation' ? '6' : '4', 'NRL_NATIVE_REFUSAL_KEEPS_GENERATION');
 
         let final = peer;
-        if (mode === 'peer') {
+        if (displaced) {
           assert.deepEqual((await proof()).writes, [], 'The stale callback does not write to the slot.');
           await button('Reload your season').click();
           await button('Play second half').waitFor();
+          assert.equal(await read(key), peer);
         } else {
           const turn = mode === 'quick-sim';
           const restoreSeason = mode === 'season-restore';

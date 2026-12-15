@@ -8,6 +8,8 @@ import {
 } from './collegeProgram';
 import { CBB_RIVALRY_SERIES } from '@/data/collegeRivalries';
 import { reviewCollegeRatings, type CollegeRatingReview, type CollegeRoundRating } from './collegeSeasonRating';
+import type { CbbSeasonCalendar } from './cbbSeasonCalendar';
+import type { CbbSeasonReceipt } from './cbbSeasonArchive';
 /**
  * CBB Dynasty engine (2026-08-05). College basketball sibling of
  * cfbDynasty.ts. Real programs, fully fictional generated players (class
@@ -252,6 +254,8 @@ export interface CbbState {
   depth?: number;
   lastRivalry?: CbbRivalryResult | null;
   mySlate?: CbbSlateGame[];
+  calendar?: CbbSeasonCalendar;
+  completedSeasons?: CbbSeasonReceipt[];
   staffWindow?: CbbStaffWindow | null;
   /** Round 1554: 1 once a season has started keeping league records, which
    *  the conference table then goes by. Absent on every older save, which

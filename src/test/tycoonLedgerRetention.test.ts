@@ -72,6 +72,30 @@ it('never repeats a refused credit whose match another tab already saved', async
   expect(first.recordFullTimes([win(2)])).toBe(0);
 });
 
+it('keeps the balance and draw unchanged when the ledger silently refuses a paid pack', async () => {
+  const { first, second } = await tabs();
+  const earned = Array.from({ length: 25 }, (_, index) => win(index + 1));
+  expect(first.recordFullTimes(earned)).toBe(75);
+  const before = bytes(first);
+  const set = Storage.prototype.setItem;
+  const storage = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (key !== first.REWARDS_KEY) set.call(this, key, value);
+  });
+
+  try {
+    expect(() => openClub(first)).toThrow();
+    expect(storage).toHaveBeenCalledWith(first.REWARDS_KEY, expect.any(String));
+    expect(first.loadLedger()).toMatchObject({ earned: 75, spent: 0, pending: null });
+    expect(bytes(first)).toBe(before);
+  } finally {
+    storage.mockRestore();
+  }
+
+  const pack = openClub(first);
+  expect(second.loadLedger()).toMatchObject({ earned: 75, spent: 71, pending: pack });
+  expect(bytes(first)).not.toBe(before);
+});
+
 it('binds a refused pack dismissal to its delivered draw when another tab opens a new pack', async () => {
   const { first, second } = await tabs();
   expect(second.recordFullTimes(Array.from({ length: 50 }, (_, index) => win(index + 1)))).toBe(150);
