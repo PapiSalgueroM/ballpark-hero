@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AlphabetSprint from '@/pages/AlphabetSprint';
 import { safeLocalStorage } from '@/lib/safeStorage';
 import {
-  currentPilotPrompt, pilotScore, pilotStorageKey, readPilotRun, updatePilotRun,
+  createPilotRun, currentPilotPrompt, pilotScore, pilotStorageKey, readPilotRun, updatePilotRun,
   type PilotMode, type PilotSport,
 } from '@/lib/sportChallengePilot';
 
@@ -160,11 +160,18 @@ describe('Alphabet Sprint Finals preview', () => {
     expect(pilotScore(receipt())).toBe(0);
   });
 
-  it('retains the daily clue and typed answer when storage is full, then credits the successful retry once', async () => {
+  it.each(['throws', 'ignores'] as const)('holds the daily board and retries the same answer and finish when storage %s', async (failure) => {
     const write = Storage.prototype.setItem;
+    const attempts: string[] = [];
     let denied = true;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
-      if (denied && key === dailyKey) throw new DOMException('Storage full', 'QuotaExceededError');
+      if (key === dailyKey) {
+        attempts.push(value);
+        if (denied) {
+          if (failure === 'throws') throw new DOMException('Storage full', 'QuotaExceededError');
+          return;
+        }
+      }
       write.call(this, key, value);
     });
     show(PREVIEW);
@@ -172,28 +179,103 @@ describe('Alphabet Sprint Finals preview', () => {
     fireEvent.click(start);
     expect(screen.getByRole('alert')).toHaveTextContent('could not start');
     expect(localStorage.getItem(dailyKey)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Current round' })).toBeNull();
     denied = false;
     fireEvent.click(start);
     const first = currentPilotPrompt(receipt())!;
+    const started = localStorage.getItem(dailyKey);
     denied = true;
     submit(first.finalists[0]);
     expect(screen.getByRole('alert')).toHaveTextContent('could not save this move');
     expect(activeClue()).toHaveTextContent(first.text);
     expect(screen.getByRole('textbox', { name: 'Team name' })).toHaveValue(first.finalists[0]);
-    expect(receipt().answers).toHaveLength(0);
+    expect(localStorage.getItem(dailyKey)).toBe(started);
     denied = false;
-    submit(first.finalists[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     expect(receipt().answers).toHaveLength(1);
+    expect(attempts.slice(-2)).toEqual([localStorage.getItem(dailyKey), localStorage.getItem(dailyKey)]);
+    const accepted = localStorage.getItem(dailyKey);
     denied = true;
     now += 61000;
     fireEvent(window, new Event('focus'));
-    expect(await screen.findByRole('region', { name: 'Round results' })).toBeVisible();
-    expect(JSON.parse(localStorage.getItem(dailyKey)!).completed).toBe(false);
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not save the finish');
+    expect(screen.queryByRole('region', { name: 'Round results' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share score' })).toBeNull();
+    expect(screen.getByRole('timer')).toHaveTextContent('0s');
+    expect(localStorage.getItem(dailyKey)).toBe(accepted);
     denied = false;
     fireEvent.click(screen.getByRole('button', { name: 'Retry saving result' }));
+    expect(await screen.findByRole('region', { name: 'Round results' })).toBeVisible();
+    expect(attempts.slice(-2)).toEqual([localStorage.getItem(dailyKey), localStorage.getItem(dailyKey)]);
     expect(JSON.parse(localStorage.getItem(dailyKey)!).completed).toBe(true);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(pilotScore(receipt())).toBe(first.points);
+  });
+
+  it('settles an expired daily on reopen only after its exact result is stored', async () => {
+    const started = createPilotRun('soccer', 'daily', START);
+    const first = currentPilotPrompt(started)!;
+    const accepted = updatePilotRun(started, { type: 'answer', text: first.finalists[0] }, START).run;
+    const before = JSON.stringify(accepted);
+    localStorage.setItem(dailyKey, before);
+    now = accepted.deadline + 1;
+
+    const write = Storage.prototype.setItem;
+    const attempts: string[] = [];
+    let denied = true;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === dailyKey) {
+        attempts.push(value);
+        if (denied) return;
+      }
+      write.call(this, key, value);
+    });
+    const mounted = show(PREVIEW);
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not save the finish');
+    expect(screen.queryByRole('region', { name: 'Round results' })).toBeNull();
+    expect(localStorage.getItem(dailyKey)).toBe(before);
+    expect(attempts).toEqual([JSON.stringify({ ...accepted, completed: true })]);
+
+    denied = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry saving result' }));
+    expect(await screen.findByRole('heading', { name: first.points + ' points' })).toBeVisible();
+    const settled = localStorage.getItem(dailyKey);
+    expect(attempts).toEqual([settled, settled]);
+
+    mounted.unmount();
+    show(PREVIEW);
+    expect(await screen.findByRole('heading', { name: first.points + ' points' })).toBeVisible();
+    expect(localStorage.getItem(dailyKey)).toBe(settled);
+    expect(attempts).toEqual([settled, settled]);
+  });
+
+  it('opens a new daily at Eastern midnight even if the previous timeout could not save', async () => {
+    const midnight = Date.parse('2026-06-15T04:00:00.000Z');
+    now = midnight - 90000;
+    show(PREVIEW);
+    fireEvent.click(await screen.findByRole('button', { name: 'Start daily preview' }));
+    const previous = receipt();
+    const previousRaw = localStorage.getItem(dailyKey);
+
+    const write = Storage.prototype.setItem;
+    let denied = true;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (!denied || key !== dailyKey) write.call(this, key, value);
+    });
+    now = previous.deadline + 1;
+    fireEvent(window, new Event('focus'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not save the finish');
+    expect(localStorage.getItem(dailyKey)).toBe(previousRaw);
+
+    now = midnight;
+    fireEvent(window, new Event('focus'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(localStorage.getItem(dailyKey)).toBe(previousRaw);
+    denied = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Start daily preview' }));
+    expect(receipt().day).not.toBe(previous.day);
+    expect(receipt().answers).toHaveLength(0);
+    expect(screen.getByRole('timer')).toHaveTextContent('60s');
   });
 
   it('keeps the practice round playable and replayable when the browser refuses storage writes', async () => {

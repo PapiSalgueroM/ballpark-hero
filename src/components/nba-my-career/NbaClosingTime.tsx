@@ -45,6 +45,7 @@ export function ClosingTimeBoard({ resume = false, onFinish }: { resume?: boolea
   const [run, setRun] = useState(() => readClosing(initial));
   const [playing, setPlaying] = useState(resume && run !== null);
   const [warning, setWarning] = useState('');
+  const [saveRefused, setSaveRefused] = useState(false);
   const focusResult = useRef<HTMLHeadingElement>(null);
   const state = run?.state ?? startClosing();
   const scenario = closingScenarios[state.game];
@@ -54,20 +55,32 @@ export function ClosingTimeBoard({ resume = false, onFinish }: { resume?: boolea
   }, [playing, state.game, state.side]);
   const save = (moves: ClosingCall[], next: ClosingState, finished = false) => {
     const expected = lastRaw.current;
+    const adopt = (raw: string | null) => {
+      if (raw === lastRaw.current) return;
+      lastRaw.current = raw;
+      setRun(readClosing(raw));
+      setPlaying(false);
+      setSaveRefused(false);
+      setWarning('This set changed in another tab. Resume the latest possession.');
+    };
     const commit = (canCredit: boolean) => {
       const raw = safeLocalStorage.getItem(CLOSING_KEY);
       if (raw !== expected) {
-        if (raw === lastRaw.current) return;
-        lastRaw.current = raw;
-        setRun(readClosing(raw));
-        setPlaying(false);
-        setWarning('This set changed in another tab. Resume the latest possession.');
+        adopt(raw);
         return;
       }
-      const saved = safeSetItem(CLOSING_KEY, JSON.stringify(moves));
-      lastRaw.current = safeLocalStorage.getItem(CLOSING_KEY);
+      const encoded = JSON.stringify(moves);
+      const written = safeSetItem(CLOSING_KEY, encoded);
+      const kept = safeLocalStorage.getItem(CLOSING_KEY);
+      if (kept !== expected && kept !== encoded) {
+        adopt(kept);
+        return;
+      }
+      const saved = written && kept === encoded;
+      lastRaw.current = kept;
       setRun({ moves, state: next });
       setPlaying(true);
+      setSaveRefused(!saved);
       if (!saved) setWarning('Your set is available for this visit. This browser could not save it.');
       else if (finished && onFinish && !canCredit) setWarning('Your result is saved on this device. This browser could not safely submit a score.');
       else setWarning('');
@@ -103,6 +116,9 @@ export function ClosingTimeBoard({ resume = false, onFinish }: { resume?: boolea
         </div>
       </details>
       {warning && <p role="status" className="text-xs">{warning}</p>}
+      {saveRefused && run && <button type="button" className={button} onClick={() => save(run.moves, run.state, final)}>
+        Retry set save
+      </button>}
       {!playing ? <button className={primary} onClick={() => run ? setPlaying(true) : save([], startClosing())}>
         {run ? (final ? 'Open set results' : 'Resume closing set') : 'Start closing set'}
       </button> : <>

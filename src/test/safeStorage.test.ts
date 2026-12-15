@@ -299,6 +299,30 @@ describe('safeStorage: safeSetItem, the write that cannot take a page down', () 
     expect(window.localStorage.getItem('footle-rules-seen')).toBe('1');
   });
 
+  it('does not acknowledge silently ignored or unverifiable writes', async () => {
+    const seam = await load();
+    window.localStorage.setItem('career-save', 'accepted');
+    const nativeSet = Storage.prototype.setItem;
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key !== 'career-save') nativeSet.call(this, key, value);
+    });
+    expect(seam.safeSetItem('career-save', 'prepared')).toBe(false);
+    expect(window.localStorage.getItem('career-save')).toBe('accepted');
+    expect(seam.getStorageTrouble()).toBeNull();
+    write.mockRestore();
+
+    const nativeGet = Storage.prototype.getItem;
+    const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key) {
+      if (key === 'career-save') throw new DOMException('Read unavailable', 'SecurityError');
+      return nativeGet.call(this, key);
+    });
+    expect(seam.safeSetItem('career-save', 'prepared')).toBe(false);
+    expect(seam.getStorageTrouble()).toBeNull();
+    read.mockRestore();
+    expect(window.localStorage.getItem('career-save')).toBe('prepared');
+    expect(seam.safeSetItem('career-save', 'prepared')).toBe(true);
+  });
+
   it('answers false and throws nothing when storage is full, and stores nothing a reader could not read back', async () => {
     fillStorage();
     const seam = await load();

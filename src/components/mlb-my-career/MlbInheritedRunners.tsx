@@ -43,7 +43,8 @@ function PitchTarget({ pitch }: { pitch: PitchCall }) {
 
 export default function MlbInheritedRunners({ owner }: { owner: string }) {
   const [saved, setSaved] = useState(() => restore(owner));
-  const [stored, setStored] = useState(true);
+  const [saveIssue, setSaveIssue] = useState<'refused' | 'moved' | null>(null);
+  const refusedSource = useRef<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const index = saved.card.length - 1;
@@ -54,9 +55,24 @@ export default function MlbInheritedRunners({ owner }: { owner: string }) {
   const complete = index === ENTRIES.length - 1 && !!outing.result;
   const leads = innings.filter(inning => inning.result === 'Lead held').length;
 
-  function save(card: PitchCard, open = true) {
+  function save(card: PitchCard, open = true, retry = false) {
+    const before = safeLocalStorage.getItem(storageKey);
+    if (retry && before !== refusedSource.current) {
+      setSaved({ ...restore(owner), open });
+      setSaveIssue('moved');
+      return;
+    }
     setSaved({ card, open });
-    setStored(safeSetItem(storageKey, JSON.stringify({ owner, card, open })));
+    const encoded = JSON.stringify({ owner, card, open });
+    const written = safeSetItem(storageKey, encoded);
+    const kept = safeLocalStorage.getItem(storageKey);
+    if (kept !== before && kept !== encoded) {
+      setSaved({ ...restore(owner), open });
+      setSaveIssue('moved');
+      return;
+    }
+    refusedSource.current = before;
+    setSaveIssue(written && kept === encoded ? null : 'refused');
   }
 
   useEffect(() => {
@@ -108,7 +124,11 @@ export default function MlbInheritedRunners({ owner }: { owner: string }) {
               <PitchTarget pitch={pitch} />{PITCH_CALLS[pitch]}
             </button>)}</div>}
       </section>}
-      {!stored && <p role="status" className="text-xs">Your scorecard is available for this visit. This browser could not save it.</p>}
+      {saveIssue === 'refused' && <>
+        <p role="status" className="text-xs">Your scorecard is available for this visit. This browser could not save it.</p>
+        <button type="button" className={button} onClick={() => save(saved.card, saved.open, true)}>Retry scorecard save</button>
+      </>}
+      {saveIssue === 'moved' && <p role="status" className="text-xs">This scorecard changed in another tab. The current card is open.</p>}
       <DialogClose asChild><button type="button" className={button}>Back to career</button></DialogClose>
     </DialogContent>
   </Dialog>;

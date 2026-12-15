@@ -152,7 +152,10 @@ export function pilotRecap(run: PilotRun) {
 }
 
 // Rebuild from the frozen edition. Never trust a saved score, deadline or answer list.
-export function readPilotRun(raw: string | null, sport: PilotSport, mode: PilotMode, now: number): PilotRun | null {
+export function readPilotRun(
+  raw: string | null, sport: PilotSport, mode: PilotMode, now: number,
+  { settleTimeout = true }: { settleTimeout?: boolean } = {},
+): PilotRun | null {
   if (!raw) return null;
   try {
     const record: PilotRun = JSON.parse(raw);
@@ -173,7 +176,7 @@ export function readPilotRun(raw: string | null, sport: PilotSport, mode: PilotM
       JSON.stringify(restored.order) !== JSON.stringify(record.order)) return null;
     // Once a timeout has been observed it stays settled if the device clock moves back.
     if (record.completed === true) restored = {...restored, completed: true};
-    return updatePilotRun(restored, {type: 'tick'}, now).run;
+    return settleTimeout ? updatePilotRun(restored, {type: 'tick'}, now).run : restored;
   } catch {
     return null;
   }

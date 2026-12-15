@@ -61,8 +61,9 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
   pickerToFocus: MutableRefObject<Picker | null>;
 }) {
   const storageKey = pilotStorageKey(sport, mode);
-  const read = useCallback((now: number) => readPilotRun(safeLocalStorage.getItem(storageKey), sport, mode, now),
-    [storageKey, sport, mode]);
+  const read = useCallback((now: number) => readPilotRun(safeLocalStorage.getItem(storageKey), sport, mode, now, {
+    settleTimeout: mode === 'practice',
+  }), [storageKey, sport, mode]);
   const [run, setRun] = useState(() => read(Date.now()));
   const [seconds, setSeconds] = useState(() => remainingSeconds(run, Date.now()));
   const [input, setInput] = useState('');
@@ -91,14 +92,22 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
       };
       const save = (next: PilotRun, step: NonNullable<typeof saveIssue>) => {
         const encoded = JSON.stringify(next);
-        if (mode === 'practice') safeLocalStorage.setItem(storageKey, encoded);
-        else if (!safeSetItem(storageKey, encoded)) { setSaveIssue(step); return false; }
+        if (mode === 'practice') {
+          safeLocalStorage.setItem(storageKey, encoded);
+        } else {
+          let stored = false;
+          try {
+            stored = safeSetItem(storageKey, encoded) && localStorage.getItem(storageKey) === encoded;
+          } catch { /* The daily write could not be confirmed. */ }
+          if (!stored) { setSaveIssue(step); return false; }
+        }
         setSaveIssue(null);
         return true;
       };
 
       if (action.type === 'start') {
         if (latest && (!latest.completed || mode === 'daily')) {
+          setSaveIssue(null);
           reveal(latest);
           return;
         }
@@ -111,17 +120,19 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
         return;
       }
       if (latest.completed) {
-        save(latest, 'result');
+        if (mode === 'practice') save(latest, 'result');
+        else setSaveIssue(null);
         reveal(latest);
         return;
       }
       const latestPrompt = currentPilotPrompt(latest);
       if (action.type !== 'tick' && latestPrompt?.id !== prompt?.id) {
+        setSaveIssue(null);
         reveal(latest, 'The clue changed. Try this one.');
         return;
       }
       const result = updatePilotRun(latest, action, now);
-      if (result.run !== latest && !save(result.run, 'move')) return;
+      if (result.run !== latest && !save(result.run, now >= latest.deadline ? 'result' : 'move')) return;
       reveal(result.run, result.feedback, result.run.completed || currentPilotPrompt(result.run)?.id !== latestPrompt?.id);
     });
   }, [storageKey, read, sport, mode, run, prompt?.id]);
@@ -139,6 +150,7 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
     };
     const id = window.setInterval(refresh, 250);
     window.addEventListener('focus', refresh);
+    refresh();
     return () => {
       window.clearInterval(id);
       window.removeEventListener('focus', refresh);
@@ -146,7 +158,7 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
   }, [run, change]);
 
   useEffect(() => {
-    if (mode !== 'daily' || !run?.completed) return;
+    if (mode !== 'daily' || !run) return;
     const midnight = Date.parse(getEasternDayRange(run.day).end);
     const rollover = () => {
       const now = Date.now();
@@ -154,6 +166,7 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
       const next = read(now);
       setRun(next);
       setSeconds(remainingSeconds(next, now));
+      setInput('');
       setFeedback('');
       setSaveIssue(null);
     };
