@@ -1746,7 +1746,7 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
         {!arriving && readNflSettledWeek(league, REGULAR_WEEKS).length > 0 && (
           <details className="space-y-2 rounded-2xl border border-border bg-card p-3">
             <summary className="cursor-pointer py-2 text-sm font-semibold">Regular-season results</summary>
-            <NflWeekResults league={league} team={myTeam} calendar={regularCalendar} />
+            <NflWeekResults league={league} team={myTeam} calendar={regularCalendar} worldId={worldId.current} />
           </details>
         )}
         {recapDesk && (
@@ -2876,7 +2876,7 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
               )}
             </div>
             {wideAtLoad && bracketBackRow}
-          {!hold && <NflWeekResults league={league} team={myTeam} calendar={regularCalendar} compact={bracketRow} />}
+          {!hold && <NflWeekResults league={league} team={myTeam} calendar={regularCalendar} worldId={worldId.current} compact={bracketRow} />}
           </div>
           <div ref={setHelpHost} style={{ margin: 0 }} data-gameday-help-host />
         </div>

@@ -5,6 +5,8 @@ import { readNflGameInjuries, readNflSettledWeek, REGULAR_WEEKS, settledNflGame,
   type GmGame, type LeagueState, type NflWeekInjuryReceipt } from './frontOffice';
 import { archiveNflPlayoffBook, nflRoundsOf, NFL_POSTSEASON, readNflSettledPlayoffs } from './frontOfficePostseason';
 import type { GmBracketSave } from './gmBracket';
+import { indexCompletedMatches, type MatchCompletedV1 } from './simulationMatchArchive';
+import { isSimulationWorldId } from './simulationWorldId';
 
 type NflArchivedScore = [home: string, away: string, homeScore: number, awayScore: number];
 type PersonnelResult = NonNullable<NonNullable<GmGame['personnel']>['result']>;
@@ -28,11 +30,11 @@ export function nflArchivedWeek(scores: readonly NflArchivedScore[], week: numbe
 
 function isScore(row: unknown): row is NflArchivedScore {
   return Array.isArray(row) && row.length === 4 && typeof row[0] === 'string' && typeof row[1] === 'string'
-    && typeof row[2] === 'number' && typeof row[3] === 'number';
+    && Number.isSafeInteger(row[2]) && Number.isSafeInteger(row[3]);
 }
 
-function isCompleteWeek(games: readonly GmGame[], teams: ReadonlySet<string>, week: number): boolean {
-  if (!Array.isArray(games) || games.length !== teams.size / 2) return false;
+function isWeekSlate(games: readonly GmGame[], teams: ReadonlySet<string>, week: number): boolean {
+  if (!Array.isArray(games) || !games.length || games.length > teams.size / 2) return false;
   const clubs = new Set<string>();
   for (const game of games) {
     if (!game || game.week !== week || game.home === game.away || !teams.has(game.home) || !teams.has(game.away)
@@ -41,6 +43,30 @@ function isCompleteWeek(games: readonly GmGame[], teams: ReadonlySet<string>, we
     clubs.add(game.away);
   }
   return true;
+}
+
+function isCompleteWeek(games: readonly GmGame[], teams: ReadonlySet<string>, week: number): boolean {
+  return isWeekSlate(games, teams, week) && games.length === teams.size / 2;
+}
+
+/** The fixture has a recorded week. Its modeled window does not specify kickoff day. */
+export function readNflWeekMatches(
+  league: Pick<LeagueState, 'teams'>, season: number, week: number, games: readonly GmGame[], worldId?: string,
+): MatchCompletedV1[] {
+  if ((worldId !== undefined && !isSimulationWorldId(worldId))
+    || !isWeekSlate(games, new Set(Object.keys(league.teams)), week)
+    || !games.every(game => settledNflGame(game, week))) return [];
+  try {
+    const matches = indexCompletedMatches({
+      competition: 'nfl-front-office', sport: 'american-football', startYear: season,
+      ...(worldId === undefined ? {} : { worldId }),
+    }, games.map(({ home, away, homeScore, awayScore }) => ({
+      id: `week-${week}:${home}:${away}`, stage: 'regular' as const, round: week, home, away, homeScore, awayScore,
+    })));
+    return [...matches.values()];
+  } catch {
+    return [];
+  }
 }
 
 /** The versioned model describes a complete classic schedule. Earlier partial slates keep their own rows. */

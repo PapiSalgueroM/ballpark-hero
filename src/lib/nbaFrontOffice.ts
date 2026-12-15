@@ -116,6 +116,7 @@ export interface NbaLeague {
    */
   schedule?: FoSchedule;
   regularCalendar?: FoRegularCalendar;
+  regularRngVersion?: 1;
   /** Accepted round and playoff results from previous editions of classic Front Office. */
   roundArchive?: NbaArchivedRoundSeason[];
 }
@@ -885,7 +886,7 @@ export interface NbaTipOff {
  * exactly as it was. Called by the board once, before the first round of a
  * season, and by the harness.
  */
-export function nbaTipOff(league: NbaLeague, rng: () => number, myTeam?: string): NbaTipOff {
+export function nbaTipOff(league: NbaLeague, rng: () => number, myTeam?: string, mintReserveId = fid): NbaTipOff {
   const filled: Record<string, NbaGmPlayer[]> = {};
   const refused: string[] = [];
   const taken = leagueNames(league);
@@ -901,7 +902,7 @@ export function nbaTipOff(league: NbaLeague, rng: () => number, myTeam?: string)
         league.freeAgents.splice(league.freeAgents.indexOf(pool[0]), 1);
         man = { ...pool[0], salary: nbaMinContract(league.cap), years: 1 };
       } else {
-        man = nbaMinimumMan(rng, taken, t.players.length, league.cap);
+        man = nbaMinimumMan(rng, taken, t.players.length, league.cap, mintReserveId);
       }
       t.players.push(man);
       added.push(man);

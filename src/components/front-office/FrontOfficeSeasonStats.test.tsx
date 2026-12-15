@@ -20,7 +20,8 @@ import path from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import type { ComponentType } from 'react';
-import { initLeague, simGame, runPlayoffs, REGULAR_WEEKS, deepOverLimit, cutDownToMax } from '@/lib/frontOffice';
+import { initLeague, simGame, runPlayoffs, REGULAR_WEEKS, deepOverLimit, cutDownToMax, type LeagueState } from '@/lib/frontOffice';
+import * as engine from '@/lib/frontOffice';
 import { FO_DEPTH } from '@/data/frontOfficeDepth';
 import { nflNewStats, readNflAwards, readNflStats } from '@/lib/nflSeasonStats';
 import { openNflDesk } from '@/lib/nflGmDesk';
@@ -389,22 +390,38 @@ describe('NFL front office: the season card and the history', () => {
 
 describe('NFL front office: the draft stamps its first year men', () => {
   it('every man the draft brings in, his and the computer clubs\', carries next season as his first year, and nobody else does', () => {
-    const lg: any = initLeague(lehmer(7));
+    const lg = initLeague(lehmer(7));
     lg.week = REGULAR_WEEKS;
     const post = runPlayoffs(lg.teams, lehmer(51));
     lg.champions.push({ season: lg.season, team: post.champion });
+    const menOf = (league: LeagueState) => [...Object.values(league.teams).flatMap(t => [...t.players, ...(t.practice ?? [])]), ...league.freeAgents];
+    const resident = new Set(menOf(lg).map(player => player.id));
+    const arrived = new Set<string>();
+    const offseason = engine.runOffseason;
+    const summer = vi.spyOn(engine, 'runOffseason').mockImplementation((league, rng, user) => {
+      for (const player of menOf(league)) if (!resident.has(player.id)) arrived.add(player.id);
+      return offseason(league, rng, user);
+    });
     const team = Object.keys(lg.teams)[3];
     save({ league: lg, myTeam: team, phase: 'recap', titles: 0, seasonsPlayed: 1, draftClass: null, picksLeft: 0, postseason: post });
     render(<Board />);
     fireEvent.click(screen.getByRole('button', { name: 'Go to the draft' }));
-    const cls: string[] = read().draftClass.map((p: any) => p.name);
-    for (let k = 0; k < 12 && read().picksLeft > 0; k += 1) fireEvent.click(screen.getByText(read().draftClass[0].name));
+    for (let k = 0; k < 12 && read().picksLeft > 0; k += 1) {
+      const left = read().picksLeft;
+      fireEvent.click(screen.getByText(read().draftClass[0].name));
+      expect(read().picksLeft).toBe(left);
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm draft' }));
+      expect(read().picksLeft).toBe(left - 1);
+    }
     const s = read();
     expect(s.league.season, 'the summer ran').toBe(lg.season + 1);
-    const men = [...Object.values(s.league.teams as Record<string, any>).flatMap(t => [...t.players, ...(t.practice ?? [])]), ...s.league.freeAgents];
-    const drafted = men.filter(p => cls.includes(p.name));
-    expect(drafted.length, 'his picks and the computer clubs\' batches').toBeGreaterThan(6);
+    expect(summer).toHaveBeenCalledTimes(1);
+    expect(arrived.size, 'three user picks and three batches of six rival selections').toBe(21);
+    const men = menOf(s.league);
+    const drafted = men.filter(p => arrived.has(p.id));
+    expect(drafted).toHaveLength(arrived.size);
     for (const p of drafted) expect(p.rookieSeason, p.name).toBe(lg.season + 1);
     expect(men.filter(p => p.rookieSeason !== undefined).length).toBe(drafted.length);
+    summer.mockRestore();
   });
 });

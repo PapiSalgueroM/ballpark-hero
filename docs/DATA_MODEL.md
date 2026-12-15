@@ -43,6 +43,8 @@ College Basketball keeps the original school and its regular and postseason resu
 
 Protected browser save replacements require the claimed generation to read back before the replacement starts. A failed write only rolls the generation back while its own claim is still current. [Shared save proof](audits/SHARED-FENCE-AND-TYCOON-READBACK-2026-12-15.md)
 
+New dated classic NBA worlds save `regularRngVersion` alongside their league state. The accepted world, season and round select the stable game stream and the season's minimum reserve IDs. Earlier worlds without the field stay on their original stream. [Saved classic NBA randomness](audits/NBA-CLASSIC-REGULAR-RNG-2026-12-15.md)
+
 Club Manager stores accepted renewals with the manager career's statistics. The versioned receipt uses the actual club and player, contract terms and reached calendar day. Contracts and the short agent Inbox path write that receipt in the same transaction as the budget and roster change. Club changes and new seasons retain the manager's earlier receipts. [Contract receipt](audits/CLUB-MANAGER-CONTRACT-WRITES-2026-12-12.md#accepted-renewal-history)
 
 A new 2025 Club World Cup fixture can hold an optional schedule receipt with its numbered slot, local date and venue. NBA Shared Season can attach a versioned training event to its current ledger and carry it into a completed season. Both are accepted with the action that produced them. Earlier records remain readable without the added fields. [Cup schedule](audits/SOCCER-2025-CLUB-WORLD-CUP-SCHEDULE-2026-12-12.md) and [Training ledger](audits/NBA-SHARED-TRAINING-HISTORY-2026-12-12.md)

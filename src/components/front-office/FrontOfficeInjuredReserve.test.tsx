@@ -186,8 +186,13 @@ describe('NFL Front Office injured reserve on the board', () => {
     fireEvent.click(retry ? screen.getByRole('button', { name: 'Retry save' }) : place);
     expect(raw()).toBe(newer);
     expect(attempts.mock.calls.filter(([name]) => name === key)).toEqual([]);
-    expect(screen.getByRole('alert')).toHaveTextContent('This franchise save changed');
-    expect(screen.getByRole('button', { name: 'Reload franchise' })).toBeVisible();
+    if (retry) {
+      const dialog = screen.getByRole('alertdialog', { name: 'This franchise changed in another tab. Reload to continue.' });
+      expect(within(dialog).getByRole('button', { name: 'Reload' })).toBeVisible();
+    } else {
+      expect(screen.getByRole('alert')).toHaveTextContent('This franchise save changed');
+      expect(screen.getByRole('button', { name: 'Reload franchise' })).toBeVisible();
+    }
   });
 
   it('keeps the injured-player display and exact old save on a reduced roster', () => {

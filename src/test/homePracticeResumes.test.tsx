@@ -137,7 +137,14 @@ it.each([sports[3], sports.at(-1)!])('preserves unread classic rules for later o
   expect(localStorage.getItem('classic-rules-seen')).toBe('1');
 });
 
-it.each([true, false])('reconciles a refused confidence boost before saving another pick (other tab played: %s)', competing => {
+const refusals = [
+  { competing: true, silent: false },
+  { competing: false, silent: false },
+  { competing: true, silent: true },
+  { competing: false, silent: true },
+];
+
+it.each(refusals)('reconciles a refused confidence boost (other tab: $competing, silent: $silent)', ({ competing, silent }) => {
   const target = sports[0];
   const raw = JSON.stringify(confidence);
   localStorage.setItem(target.key, raw);
@@ -146,7 +153,10 @@ it.each([true, false])('reconciles a refused confidence boost before saving anot
   const modal = within(screen.getByRole('dialog', { name: 'Confidence challenge' }));
   const setItem = Storage.prototype.setItem;
   const refusal = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
-    if (key === target.key) throw new DOMException('Storage full', 'QuotaExceededError');
+    if (key === target.key) {
+      if (silent) return;
+      throw new DOMException('Storage full', 'QuotaExceededError');
+    }
     setItem.call(this, key, value);
   });
   fireEvent.click(modal.getByRole('button', { name: /Use a boost/ }));
@@ -163,7 +173,7 @@ it.each([true, false])('reconciles a refused confidence boost before saving anot
   if (competing) expect(modal.getByText('Another tab played on. Your latest round is here.')).toBeVisible();
 });
 
-it.each([true, false])('reconciles a refused scouting clue when storage accepts writes again (other tab played: %s)', competing => {
+it.each(refusals)('reconciles a refused scouting clue (other tab: $competing, silent: $silent)', ({ competing, silent }) => {
   const target = sports.find(sport => sport.kind === 'shortlist')!;
   const raw = JSON.stringify(shortlist);
   localStorage.setItem(target.key, raw);
@@ -172,7 +182,10 @@ it.each([true, false])('reconciles a refused scouting clue when storage accepts 
   const modal = within(screen.getByRole('dialog', { name: 'Scout’s Shortlist' }));
   const setItem = Storage.prototype.setItem;
   const refusal = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
-    if (key === target.key) throw new DOMException('Storage full', 'QuotaExceededError');
+    if (key === target.key) {
+      if (silent) return;
+      throw new DOMException('Storage full', 'QuotaExceededError');
+    }
     setItem.call(this, key, value);
   });
   const clues = within(modal.getByRole('group', { name: 'Buy a clue' }));

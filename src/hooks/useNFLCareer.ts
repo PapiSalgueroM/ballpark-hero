@@ -6,6 +6,7 @@ import { ensureAnswerInOptions } from '@/lib/ensureAnswerInOptions';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { normalizeName } from '@/lib/playerSearch';
 import { markRestoredFinish } from '@/lib/restoredFinish';
+import { safeSetItem } from '@/lib/safeStorage';
 import { toast } from 'sonner';
 
 const TOTAL_CLUES = 6;
@@ -50,8 +51,7 @@ function loadDailyBytes(): string | null {
 function persistDaily(date: string, { status, cluesRevealed, guesses, requestedClues }: NflRound): string | null {
   const save = { date, status, cluesRevealed, guesses, ...(requestedClues ? { requestedClues } : {}) };
   const raw = JSON.stringify(status === 'playing' ? { ...save, player: nflCareerPlayers[getDailyIndex(date)].name } : save);
-  try { localStorage.setItem(DAILY_KEY, raw); return raw; }
-  catch { return null; }
+  return safeSetItem(DAILY_KEY, raw) ? raw : null;
 }
 
 /* Round 643 review: what a finished daily records. A win scores by the clues

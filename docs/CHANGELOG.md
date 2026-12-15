@@ -8,6 +8,7 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 - College Basketball Dynasty can play through a modeled date and retain its regular and March results after rollover. An older save can retain the March bracket alone. Classic NBA Front Office can advance through a modeled date and stop after a new injury or staff offer. [College Basketball](audits/CBB-DYNASTY-DATED-SCHEDULE-2026-12-15.md) · [Classic NBA](audits/NBA-CLASSIC-DATE-ADVANCE-2026-12-15.md)
 - Shared save claims keep the newer writer's generation. Stadium and Wonderkid Academy require the paid prospect delivery to read back before offering a welcome. [Save claims](audits/SHARED-FENCE-AND-TYCOON-READBACK-2026-12-15.md) · [Academy delivery](audits/ACADEMY-PAID-PACK-DELIVERY-READBACK-2026-12-15.md)
 - An ignored practice save can be retried in Closing Time and Inherited Runners. The Finals Sprint daily keeps the prior clue and waits for the completed save before opening its result. [Career drills](audits/STORAGE-ACKNOWLEDGEMENT-AND-DRILLS-2026-12-15.md) · [Finals Sprint](audits/FINALS-SPRINT-DAILY-RECEIPT-2026-12-15.md)
+- New dated classic NBA worlds use a stored regular-season stream. NFL Front Office opens saved regular weeks through the shared scored match reader, with the original modeled week windows. [Classic NBA stream](audits/NBA-CLASSIC-REGULAR-RNG-2026-12-15.md) · [NFL scored weeks](audits/NFL-FRONT-OFFICE-SCORED-WEEK-REPORTS-2026-12-15.md)
 
 ## December 13, 2026 linked careers
 

@@ -84,7 +84,10 @@ try {
       const rest = page.getByRole('combobox', { name: 'Rest a starter' });
       await rest.selectOption({ index: 1 });
       await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.league.restPlan?.round === 2, key);
-      return read(page);
+      const accepted = JSON.parse(await read(page));
+      // Exercise a dated save from before the dedicated regular-season stream.
+      delete accepted.league.regularRngVersion;
+      return JSON.stringify(accepted);
     });
 
     const ordinary = await play(width, async page => {

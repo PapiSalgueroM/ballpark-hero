@@ -156,11 +156,13 @@ describe('NFL Career Path Daily progress', () => {
     expect(recordCompletion).not.toHaveBeenCalled();
   });
 
-  it('keeps live misses and a finish on denied storage and retries without another finish', () => {
+  it.each([false, true])('keeps live misses and a finish on refused storage (silent: %s)', silent => {
     const view = renderHook(useNFLCareer);
     const target = view.result.current.targetPlayer.name;
     const [miss] = guessesFor(target);
-    const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage denied'); });
+    const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      if (!silent) throw new Error('Storage denied');
+    });
     act(() => view.result.current.makeGuess(miss));
     expect(view.result.current.saveWarning).toBe(true);
     act(() => view.result.current.switchMode('unlimited'));

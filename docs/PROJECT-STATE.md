@@ -1,3 +1,7 @@
+### December 15, 2026. Stable NBA rounds and shared NFL scores
+
+Classic NBA Front Office now saves the regular game stream for new dated worlds. Both local browser widths produced the same accepted bytes from the pre-tipoff save and the next season despite different browser draws. NFL Front Office's shared reader reopened all 272 verified scores after the draft and kept an earlier 15-game week undated. The expanded exact build passed application types, Vite, 599 source tests and all 15 site-output checks. The 16 previously red NFL assertions passed with their source expectations repaired. [NBA regular-season stream](audits/NBA-CLASSIC-REGULAR-RNG-2026-12-15.md) · [NFL score contract](audits/NFL-FRONT-OFFICE-SCORED-WEEK-REPORTS-2026-12-15.md) · [NFL source checks](audits/NFL-FRONT-OFFICE-SOURCE-REGRESSIONS-2026-12-15.md)
+
 ### December 15, 2026. Shared storage and practice scores
 
 At 390 and 1280 pixels, Closing Time, Inherited Runners and the Finals Sprint daily each kept the previous save through an ignored write and reopened the exact retry. Closing Time credited one completion after acknowledgement, and Finals Sprint unlocked Share only after saving its 20-point result. Inherited Runners kept the original athlete career. The exact build passed application types, Vite, 162 focused tests and all 15 site-output checks. [Career drills](audits/STORAGE-ACKNOWLEDGEMENT-AND-DRILLS-2026-12-15.md) · [Finals Sprint](audits/FINALS-SPRINT-DAILY-RECEIPT-2026-12-15.md)

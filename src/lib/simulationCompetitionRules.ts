@@ -35,6 +35,11 @@ const NFL_CAREER_COMPETITION_RULES = {
   supportsSeason: (year: number) => usSeasonLength('nfl', year) === US_FULL_SEASON.nfl,
 } as const;
 
+const NFL_FRONT_OFFICE_COMPETITION_RULES = {
+  sport: 'american-football', competition: 'nfl-front-office', version: 'nfl-front-office-v1',
+  firstSeason: 1, requiresWorld: false, allowsDraw: false, regularRounds: 17,
+} as const;
+
 // The v1 archives admit older editions and keep these same modeled round counts.
 export const FRONT_OFFICE_COMPETITION_RULES = {
   mlb: {
@@ -64,6 +69,7 @@ const competitions = {
   championship: PLAYED_SOCCER_FORMAT.Championship,
   nba: NBA_SHARED_COMPETITION_RULES,
   'nfl-my-career': NFL_CAREER_COMPETITION_RULES,
+  'nfl-front-office': NFL_FRONT_OFFICE_COMPETITION_RULES,
   'mlb-front-office': FRONT_OFFICE_COMPETITION_RULES.mlb,
   'nhl-front-office': FRONT_OFFICE_COMPETITION_RULES.nhl,
 } satisfies Record<string, SimulationCompetitionRules>;

@@ -3,6 +3,7 @@ import { HomePracticeResume } from '@/components/game/HomePracticeResume';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { HigherLowerThrough } from '@/components/game/HigherLowerThrough';
 import { withBingoLock } from '@/lib/playerBingoRecall';
+import { safeSetItem } from '@/lib/safeStorage';
 import { CONFIDENCE_ROUNDS, confidenceLedger, confidenceSaveKey, dealConfidence, unfinishedConfidence, parseConfidence, pickConfidence, type ConfidenceCard, type ConfidenceRun } from '@/lib/higherLowerConfidence';
 
 interface Props {
@@ -65,8 +66,13 @@ export function ConfidenceChallenge({ sport, metric, cards, resumedFromHome }: P
       if (!next) { setNotice('There are too few checked totals for a full challenge.'); return; }
       if (next === run) return;
       const raw = JSON.stringify(next);
-      try { localStorage.setItem(key, raw); unsaved.current = null; setNotice(''); }
-      catch { unsaved.current = { base: expected }; setNotice('This browser could not save. You can keep playing in this tab.'); }
+      if (safeSetItem(key, raw)) {
+        unsaved.current = null;
+        setNotice('');
+      } else {
+        unsaved.current = { base: expected };
+        setNotice('This browser could not save. You can keep playing in this tab.');
+      }
       adopt({ raw, run: next });
     });
   }

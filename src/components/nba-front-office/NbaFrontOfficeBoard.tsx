@@ -27,6 +27,7 @@ import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults'
 import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
 import { createFoRegularCalendar, foRegularRoundWindow, readFoRegularCalendar } from '@/lib/foRegularCalendar';
 import { shortDate } from '@/lib/calDate';
+import { keyedRng } from '@/lib/keyedRng';
 import { archiveNbaFoRounds, readNbaFoRoundArchive } from '@/lib/nbaFoRoundArchive';
 import { FoCapPanel } from '@/components/front-office-shared/FoCapPanel';
 import { FoAwardBadge } from '@/components/front-office-shared/FoAwardBadge';
@@ -344,6 +345,10 @@ export default function NbaFrontOfficeBoard() {
         setStartError('Could not restore this front office. Your saved career has not changed.');
         return;
       }
+      if (s.league.regularRngVersion !== undefined && (s.league.regularRngVersion !== 1 || !s.worldId)) {
+        setStartError('This save uses an unsupported regular-season random stream. Your saved career has not changed.');
+        return;
+      }
       if (!isSavedFrontOfficePostseason(s.postseason, s.league, 'NBA')) {
         setStartError('This save has inconsistent postseason results. It is still stored.');
         return;
@@ -543,6 +548,7 @@ export default function NbaFrontOfficeBoard() {
     if (!alive.current) return;
     const lg = initNbaLeague(Math.random, NBA_OPENING_RATINGS);
     lg.regularCalendar = createFoRegularCalendar('nba', lg.season);
+    if (lg.regularCalendar) lg.regularRngVersion = 1;
     worldId.current = newSimulationWorldId();
     lg.inSeasonRatings = true;
     lastRound.current = null;
@@ -629,6 +635,11 @@ export default function NbaFrontOfficeBoard() {
        is to do nothing rather than play an extra round. */
     if (league.champions.some(c => c.season === league.season)) return;
     const lg: NbaLeague = JSON.parse(JSON.stringify(league));
+    const seededWorld = lg.regularRngVersion === 1 ? worldId.current : undefined;
+    const roundRng = () => seededWorld
+      ? keyedRng(JSON.stringify(['nba-front-office', 'regular-round', 1, seededWorld, lg.season, lg.round]))
+      : Math.random;
+    const firstRoundRng = roundRng();
     /* Round 722: the first round of a season is tip off. A club above fifteen
        cannot start (the Play button is greyed with the reason; this is the belt
        to its braces), and every club short of fourteen is filled by the league
@@ -638,16 +649,18 @@ export default function NbaFrontOfficeBoard() {
       const why = nbaTipOffRefusal(lg.teams[myTeam]);
       if (why) { setFeed(f => [why, ...f].slice(0, 6)); return; }
       const before = lg.teams[myTeam].players.length;
-      const tip = nbaTipOff(lg, Math.random, myTeam);
+      let reserve = 0;
+      const mintReserveId = seededWorld ? () => `nba-tipoff-${seededWorld}-${lg.season}-${++reserve}` : undefined;
+      const tip = nbaTipOff(lg, firstRoundRng, myTeam, mintReserveId);
       const mine = tip.filled[myTeam];
       if (mine?.length) tipLines.push(`📋 You tipped off with ${before} under contract, so the league filled you to ${NBA_TIPOFF_MIN} on minimum deals: ${mine.map(p => p.name).join(', ')}, $${nbaMinContract(lg.cap)}M each.`);
     }
     const regular = league.round < NBA_ROUNDS;
     let nextGm = gm;
-    const settleRound = () => {
+    const settleRound = (rng: () => number) => {
       const round = lg.round;
       const openingRatings = new Map(lg.teams[myTeam].players.map(player => [player.id, player.ovr]));
-      const report = simRound(lg, myTeam, Math.random,
+      const report = simRound(lg, myTeam, rng,
         { ...(nextGm ? nbaDeskRoundOptions(nextGm, lg, myTeam) : {}), recordInjuries: true });
       const changes = foRatingChanges(lg.teams[myTeam].players, openingRatings);
       const tick = nextGm ? nbaDeskAfterRound(nextGm, lg, myTeam) : null;
@@ -693,12 +706,12 @@ export default function NbaFrontOfficeBoard() {
       });
     };
 
-    const first = settleRound();
+    const first = settleRound(firstRoundRng);
     if (regular) {
       let played = keepRound(first, lastRound.current, roundHistory.current);
       while (target !== undefined && lg.round <= target && !played.result.injuryReport
         && !(nextGm && nbaStaffOf(nextGm, lg, myTeam).block.poach)) {
-        played = keepRound(settleRound(), played.result, played.history);
+        played = keepRound(settleRound(roundRng()), played.result, played.history);
       }
       commitRound(played);
     } else {

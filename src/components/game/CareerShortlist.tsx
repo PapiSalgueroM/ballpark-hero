@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { HomePracticeResume } from '@/components/game/HomePracticeResume';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { withBingoLock } from '@/lib/playerBingoRecall';
+import { safeSetItem } from '@/lib/safeStorage';
 import { advanceShortlist, canBuyClue, dealShortlist, playShortlist, readShortlist, scoutBudget, scoutCosts, scoutCredits, scoutField, shortlistSaveKey, unfinishedShortlist, type ScoutFacts, type ScoutPlayer, type ScoutRun } from '@/lib/careerShortlist';
 
 const button = 'min-h-11 rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:border-primary focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50';
@@ -69,8 +70,7 @@ export function CareerShortlist({ sport, labels, players, resumedFromHome }: Pro
         return;
       }
       const written = JSON.stringify(next);
-      try { localStorage.setItem(key, written); unsaved.current = null; }
-      catch { unsaved.current = { base: expected }; }
+      unsaved.current = safeSetItem(key, written) ? null : { base: expected };
       latest.current = written;
       setRaw(written);
       setSelected(null);

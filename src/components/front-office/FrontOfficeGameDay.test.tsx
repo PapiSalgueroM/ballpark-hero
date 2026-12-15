@@ -285,10 +285,13 @@ describe('NFL front office: a press tells his game and keeps it', () => {
     expect(localStorage.getItem(SAVE_KEY)).toBe(raw);
     expect(seen.games).toEqual([]);
     expect(seen.told).toEqual([]);
-    const withReview = (games: typeof firstResults) => games.map(game => game.home === team || game.away === team
-      ? { ...game, ratingChanges: { team, changes: [] } }
+    const injured = league.teams[team].players.find((player: { name: string }) => player.name === 'Jacoby Brissett');
+    expect(injured).toBeDefined();
+    const firstInjury = { v: 1, team, season: league.season, week: 1, entries: [[injured.id, injured.name, 2]] };
+    const withReview = (games: typeof firstResults, injuryReport?: typeof firstInjury) => games.map(game => game.home === team || game.away === team
+      ? { ...game, ratingChanges: { team, changes: [] }, ...(injuryReport ? { injuryReport } : {}) }
       : game);
-    expect(read().league.schedule).toEqual([withReview(firstResults), withReview(secondResults), ...league.schedule.slice(2)]);
+    expect(read().league.schedule).toEqual([withReview(firstResults, firstInjury), withReview(secondResults), ...league.schedule.slice(2)]);
   });
 
   it('a save from before the round adopts the log at the week it is first played here: it starts at week 9 and is not his record', () => {

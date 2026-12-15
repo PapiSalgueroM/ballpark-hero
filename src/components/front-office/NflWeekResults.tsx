@@ -1,33 +1,42 @@
 import { useMemo, useState } from 'react';
 import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
 import { readFoRegularCalendar, type FoRegularCalendar } from '@/lib/foRegularCalendar';
-import { readNflGameInjuries, readNflGameRatings, readNflSettledWeek, type LeagueState } from '@/lib/frontOffice';
-import { nflArchivedWeek, readNflArchivedInjuries, readNflArchivedPersonnel, readNflArchivedPlayoffRounds, readNflRegularSeasonArchive } from '@/lib/nflRegularSeasonArchive';
+import { readNflGameInjuries, readNflGameRatings, readNflSettledWeek, type GmGame, type LeagueState } from '@/lib/frontOffice';
+import {
+  nflArchivedWeek, readNflArchivedInjuries, readNflArchivedPersonnel, readNflArchivedPlayoffRounds,
+  readNflRegularSeasonArchive, readNflWeekMatches,
+} from '@/lib/nflRegularSeasonArchive';
 import { cn } from '@/lib/utils';
 
-export function NflWeekResults({ league, team, calendar, compact = false }: {
-  league: LeagueState; team: string; calendar?: FoRegularCalendar; compact?: boolean;
+function projectWeek(league: LeagueState, season: number, week: number, games: GmGame[], worldId?: string) {
+  const matches = readNflWeekMatches(league, season, week, games, worldId);
+  return matches.length ? [{ week, games, matches }] : [];
+}
+
+export function NflWeekResults({ league, team, calendar, worldId, compact = false }: {
+  league: LeagueState; team: string; calendar?: FoRegularCalendar; worldId?: string; compact?: boolean;
 }) {
-  const current = league.schedule.flatMap((_, index) => {
-    const games = readNflSettledWeek(league, index + 1);
-    return games.length ? [{ week: index + 1, games }] : [];
-  }).reverse();
+  const current = useMemo(() => league.schedule.flatMap((_, index) =>
+    projectWeek(league, league.season, index + 1, readNflSettledWeek(league, index + 1), worldId)).reverse(), [league, worldId]);
   const history = useMemo(() => readNflRegularSeasonArchive(league).reverse(), [league]);
   const [seasonPick, setSeasonPick] = useState<{ current: number; period: number; year: number } | null>(null);
   const pickedYear = seasonPick?.current === league.season && seasonPick.period === league.week ? seasonPick.year : null;
   const archive = history.find(row => row.season === pickedYear) ?? (current.length ? null : history[0]);
   const playoffs = archive ? readNflArchivedPlayoffRounds(league, archive) : [];
   const season = archive?.season ?? league.season;
-  const resultCalendar = archive ? readFoRegularCalendar(archive.calendar, 'nfl', season) : calendar;
-  const weeks = archive ? archive.weeks.map((scores, index) => ({ week: index + 1, games: nflArchivedWeek(scores, index + 1) })).reverse() : current;
+  const resultCalendar = readFoRegularCalendar(archive ? archive.calendar : calendar, 'nfl', season);
+  const weeks = useMemo(() => archive ? archive.weeks.flatMap((scores, index) =>
+    projectWeek(league, archive.season, index + 1, nflArchivedWeek(scores, index + 1), worldId)).reverse() : current,
+  [archive, current, league, worldId]);
   const latest = weeks[0];
   const [selection, setSelection] = useState<{ season: number; latest: number; week: number } | null>(null);
   if (!latest) return null;
   const choice = selection?.season === season && selection.latest === latest.week
     ? weeks.find(row => row.week === selection.week) ?? latest
     : latest;
-  const { week, games } = choice;
+  const { week, games, matches } = choice;
   const mine = games.find(game => game.home === team || game.away === team);
+  const mineScore = matches.find(game => game.home === team || game.away === team);
   const changes = mine ? readNflGameRatings(mine, team) : null;
   const currentPersonnel = mine?.personnel?.team === team ? mine.personnel : null;
   const personnel = archive ? readNflArchivedPersonnel(archive, week) : currentPersonnel;
@@ -70,8 +79,8 @@ export function NflWeekResults({ league, team, calendar, compact = false }: {
         )}
       </div>
       {resultCalendar && <div className="text-xs"><FoRoundWindow calendar={resultCalendar} round={week} label="Modeled week window" /></div>}
-      {compactScores && mine && (
-        <p className="text-xs text-muted-foreground">{mine.home} {mine.homeScore} · {mine.awayScore} {mine.away}</p>
+      {compactScores && mineScore && (
+        <p className="text-xs text-muted-foreground">{mineScore.home} {mineScore.homeScore} · {mineScore.awayScore} {mineScore.away}</p>
       )}
       {mine && !archive && (
         <div className="rounded-lg border border-border/60 px-2 py-1.5 text-xs" data-nfl-week-ratings>
@@ -99,11 +108,11 @@ export function NflWeekResults({ league, team, calendar, compact = false }: {
         </div>
       )}
       {!compactScores && <div className="grid max-h-56 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
-        {games.map(game => (
-          <div key={game.home} className={cn('flex items-center justify-between rounded-lg border px-2 py-1 text-[11px]', game === mine ? 'border-gold/60 bg-gold/5' : 'border-border/60 bg-background')}>
-            <span className={cn('truncate', game.winner === game.home ? 'font-bold text-foreground' : 'text-muted-foreground')}>{game.home} {game.homeScore}</span>
+        {matches.map(game => (
+          <div key={game.id} className={cn('flex items-center justify-between rounded-lg border px-2 py-1 text-[11px]', game === mineScore ? 'border-gold/60 bg-gold/5' : 'border-border/60 bg-background')}>
+            <span className={cn('truncate', game.homeScore > game.awayScore ? 'font-bold text-foreground' : 'text-muted-foreground')}>{game.home} {game.homeScore}</span>
             <span className="px-1 text-muted-foreground/60">·</span>
-            <span className={cn('truncate', game.winner === game.away ? 'font-bold text-foreground' : 'text-muted-foreground')}>{game.awayScore} {game.away}</span>
+            <span className={cn('truncate', game.awayScore > game.homeScore ? 'font-bold text-foreground' : 'text-muted-foreground')}>{game.awayScore} {game.away}</span>
           </div>
         ))}
       </div>}
