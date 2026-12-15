@@ -200,12 +200,13 @@ console.log('4) the board: a reload on the recap draws the recap again and never
     const boardSrc = fs.readFileSync(path.join(ROOT, 'src/components/college-dynasty/CollegeDynastyBoard.tsx'), 'utf8').replaceAll('\r\n', '\n');
     const guard = 'closedAtFinal: state => state.natties.some(n => n.season === state.season),';
     const boardImport = "from '@/components/college-dynasty/CollegeDynastyBoard';";
-    const restored = boardSrc.replace(/if \(s\.phase === 'recap'\) \{\n\s*const held = sport\.recapOf\(s\);\n\s*if \(held\) \{ setRecap\(held\); setPhase\('recap'\); \}\n\s*else openRecruiting\(s\.st\);\n\s*\} else \{\n\s*setPhase\(s\.phase\);\n\s*\}/, "setPhase(s.phase === 'recap' ? 'season' : s.phase);");
-    if (wrapperSrc.split(guard).length !== 2 || wrapperSrc.split(boardImport).length !== 2 || restored === boardSrc
-      || !/setPhase\(s\.phase === 'recap' \? 'season' : s\.phase\);/.test(restored)) {
+    const recapRestore = /if \(s\.phase === 'recap'\) \{\n\s*const held = sport\.recapOf\(s\);\n\s*if \(held\) \{ setRecap\(held\); setPhase\('recap'\); \}\n\s*else openRecruiting\(s\.st, raw, true\);\n\s*\} else \{\n\s*setPhase\(s\.phase\);\n\s*\}/g;
+    if (wrapperSrc.split(guard).length !== 2 || wrapperSrc.split(boardImport).length !== 2
+      || [...boardSrc.matchAll(recapRestore)].length !== 1) {
       console.error('control cannot run: CfbDynastyBoard.tsx or CollegeDynastyBoard.tsx is not in the shape this control rewrites');
       process.exit(1);
     }
+    const restored = boardSrc.replace(recapRestore, "setPhase(s.phase === 'recap' ? 'season' : s.phase);");
     const dir = path.join(ROOT, 'dist', '.cfb-control');
     fs.mkdirSync(dir, { recursive: true });
     const boardCopy = path.join(dir, 'CollegeDynastyBoard.control.tsx');

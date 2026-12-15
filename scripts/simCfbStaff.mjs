@@ -30,7 +30,7 @@
      3) defense: the same for the defensive coordinator and points allowed;
      4) a ten season dynasty over DYN_SEEDS seeds, with a greedy player who
         signs recruits first and then hires the best coordinator he can,
-        completes: twelve games each, a twelve team field, a Heisman, rosters
+        completes: twelve games each, the field size for that format and season, a Heisman, rosters
         with their skill positions, every AI chair filled; and the budget is
         never negative after any step (hard), and a hire the pot cannot cover
         is refused with nothing changed (hard). The dynasties never walk
@@ -493,6 +493,7 @@ function runDynasty(st, rng, seasons, tag) {
     playSeason(st, rng, gameLog);
     if (st.depth) { checkSos(st, gameLog); checkConfRace(st); }
     const post = cfb.runCfbPostseason(st, rng);
+    const fieldSize = st.format && st.season >= 2027 ? 24 : 12;
     if (st.depth) {
       /* The field picked again off the same post title game table, once as
          the engine does it and once with the schedule taken out of the
@@ -510,10 +511,12 @@ function runDynasty(st, rng, seasons, tag) {
         if (state.format) {
           const g5 = ranked.find(id => cfb.CFB_SCHOOL_MAP.get(id).conf === 'G5');
           if (g5) autos.add(g5);
-          for (const id of ranked.slice(0, cfb.CFB_INDEPENDENT_CUT)) if (cfb.CFB_SCHOOL_MAP.get(id).conf === 'IND') autos.add(id);
+          if (fieldSize === 12) {
+            for (const id of ranked.slice(0, 12)) if (cfb.CFB_SCHOOL_MAP.get(id).conf === 'IND') autos.add(id);
+          }
         }
-        const atLarge = ranked.filter(id => !autos.has(id)).slice(0, 12 - autos.size);
-        return ranked.filter(id => autos.has(id) || atLarge.includes(id)).slice(0, 12);
+        const atLarge = ranked.filter(id => !autos.has(id)).slice(0, fieldSize - autos.size);
+        return ranked.filter(id => autos.has(id) || atLarge.includes(id)).slice(0, fieldSize);
       };
       const again = pick(st);
       if (again.join() !== post.field.join()) fail(`season ${st.season}: picking the field again off the same table gave a different field`);
@@ -521,7 +524,7 @@ function runDynasty(st, rng, seasons, tag) {
       for (const t of Object.values(shadow.teams)) t.opps = [];
       if ([...pick(shadow)].sort().join() !== [...post.field].sort().join()) dyn.fieldsChanged += 1;
     }
-    if (post.field.length !== 12 || new Set(post.field).size !== 12) dyn.badField += 1;
+    if (post.field.length !== fieldSize || new Set(post.field).size !== fieldSize) dyn.badField += 1;
     const race = cfb.heismanRace(st, rng);
     if (race.length === 0) dyn.emptyHeisman += 1;
     else st.heismanWinners = [...st.heismanWinners, race[0].name];

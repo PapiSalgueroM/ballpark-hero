@@ -1,3 +1,7 @@
+### December 15, 2026. College dynasty verification
+
+The football and basketball dynasty, football recruiting and football staff source gates passed without network requests. The restored controls caught the final-week replay, a lost roster position, a recruiting filter writing twice, incorrect filter counts and schedule-insensitive ranking. [College test evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#december-15-college-dynasty-gates)
+
 ### December 15, 2026. Recorded 1950-51 season and second round
 
 Club Manager's historic menu now shows 240 recorded Spanish league scores and the exact table through each of 32 played dates. Both postponed-date checks and every final table row passed. All eight September 17 fixtures are playable with their independently qualified starting lineups. Both replay widths held the opening saves and the ordinary career while running a separate Murcia and Bilbao match. App types, Vite, 67 focused tests, all 15 site-output checks and 756 route checks passed. [Season and replay evidence](audits/CLUB-MANAGER-SPAIN-1950-SEASON-ARCHIVE-2026-12-15.md)
