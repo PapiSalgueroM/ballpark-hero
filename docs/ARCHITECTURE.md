@@ -45,6 +45,8 @@ sequenceDiagram
 
 This sequence is common to the existing routes. Their validation and transaction guarantees differ, as detailed in the [data model](DATA_MODEL.md). The soccer modes share some presentation and statistics utilities but own their competitions separately. The NBA Shared Season currently demonstrates a single league result across two perspectives.
 
+Classic NBA Front Office and College Basketball Dynasty can also prepare several ordinary rounds as one browser save. The schedule and match engines remain mode-specific. The board waits for verified save bytes before showing the accepted batch, and a retry uses the already prepared result. [Classic NBA](audits/NBA-CLASSIC-DATE-ADVANCE-2026-12-15.md) · [College Basketball](audits/CBB-DYNASTY-DATED-SCHEDULE-2026-12-15.md)
+
 ### First shared archive reader
 
 The Soccer Career played league fixture list and both NBA Shared Season seats display saved scores through `MatchCompletedV1`. The original engines own settlement and the details behind each report. Their adapters supply edition, fixture ID, stage, round, teams and score. The NBA adapter carries its saved world ID. The Soccer adapter carries the simulated fixture day when its calendar provides one. The archive's rule table allows draws in the Premier League and Championship, and requires a linked world and a deciding score in the NBA. Shared validation also refuses duplicate fixture IDs and incomplete scores. [Reader](../src/lib/simulationMatchArchive.ts) · [Verification](../src/test/simulationMatchArchive.test.ts)

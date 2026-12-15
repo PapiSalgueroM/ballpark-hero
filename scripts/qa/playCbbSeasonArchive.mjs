@@ -9,6 +9,7 @@ import { chromium } from '../lib/playwrightLoader.mjs';
 
 const path = '/cbb-dynasty';
 const key = 'cbb-dynasty-save-v1';
+const postseasonOnly = process.argv.includes('--postseason-only');
 const dist = process.env.CBB_ARCHIVE_DIST || 'dist';
 const site = new URL(process.env.BASE || 'http://127.0.0.1:' + (process.env.CBB_ARCHIVE_PORT || 45526));
 assert(['http:', 'https:'].includes(site.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname));
@@ -21,10 +22,15 @@ assert.ok(entry && snapshot.includes(entry));
 if (process.env.CBB_ARCHIVE_BUNDLE) assert.equal(entry, '/assets/' + process.env.CBB_ARCHIVE_BUNDLE);
 const entryBytes = await readFile(dist + entry);
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-const bundle = await build({ stdin: { loader: 'ts', resolveDir: process.cwd(), contents:
-  "import { CBB_SCHOOLS, CBB_CONFS } from './src/lib/cbbDynasty'; export { CBB_CONFS }; export const names = Object.fromEntries(CBB_SCHOOLS.map(s => [s.id, s.name]));",
+const bundle = await build({ stdin: { loader: 'ts', resolveDir: process.cwd(), contents: `
+  import { CBB_SCHOOLS } from './src/lib/cbbDynasty';
+  export { CBB_CONFS, CBB_ROUNDS, initCbb, poyRace, runMarch, simCbbRound } from './src/lib/cbbDynasty';
+  export { keyedRng } from './src/lib/keyedRng';
+  export const names = Object.fromEntries(CBB_SCHOOLS.map(s => [s.id, s.name]));
+`,
 }, tsconfig: 'tsconfig.app.json', bundle: true, write: false, format: 'esm', platform: 'node' });
-const { names, CBB_CONFS } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const { names, CBB_CONFS, CBB_ROUNDS, initCbb, poyRace, runMarch, simCbbRound, keyedRng } =
+  await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 assert.equal(names.DUKE, 'Duke');
 const host = process.env.BASE ? null : spawn(process.execPath, ['scripts/lib/hostLikeServer.mjs', dist, site.port],
   { windowsHide: true, stdio: 'ignore' });
@@ -117,15 +123,81 @@ async function review(page, archive, dated) {
   await panel.getByText('Duke · 2026', { exact: true }).click();
   const regular = panel.getByRole('list', { name: 'Duke 2026 schedule results' });
   const march = panel.getByRole('list', { name: '2026 postseason results' });
-  const labels = await regular.getByRole('listitem').allTextContents();
-  assert.deepEqual(await dates(regular), dated ? archive.regular.flatMap(game => windows[game.round - 1]) : []);
-  assert.deepEqual(labels.map(label => dated ? label.slice(0, label.lastIndexOf(' · ')).trimEnd() : label),
-    archive.regular.map(game => 'Round ' + game.round + ' · ' + (game.home ? 'vs ' : 'at ') + names[game.opp]
-      + ' · ' + (game.won ? 'W ' : 'L ') + game.us + '-' + game.them));
+  if (archive.postseasonOnly) {
+    assert.ok(await panel.getByText('This season saved only the postseason scores.', { exact: true }).isVisible());
+    assert.equal(await regular.count(), 0);
+    assert.deepEqual(await dates(panel), []);
+  } else {
+    const labels = await regular.getByRole('listitem').allTextContents();
+    assert.deepEqual(await dates(regular), dated ? archive.regular.flatMap(game => windows[game.round - 1]) : []);
+    assert.deepEqual(labels.map(label => dated ? label.slice(0, label.lastIndexOf(' · ')).trimEnd() : label),
+      archive.regular.map(game => 'Round ' + game.round + ' · ' + (game.home ? 'vs ' : 'at ') + names[game.opp]
+        + ' · ' + (game.won ? 'W ' : 'L ') + game.us + '-' + game.them));
+  }
   const namesByRound = [...CBB_CONFS.map(id => (conf[id] || id) + ' final'), ...archive.bracket.map(game => game.name)];
   assert.deepEqual(await march.getByRole('listitem').allTextContents(), [...archive.confFinals, ...archive.bracket].map((game, i) =>
     namesByRound[i] + ' · ' + names[game.home] + ' ' + game.hs + ', ' + names[game.away] + ' ' + game.as + ' · ' + names[game.winner] + ' won'));
   assert.deepEqual(await dates(march), []);
+}
+
+async function playOlderRecap(page) {
+  const rng = keyedRng('older-cbb-closed');
+  const st = initCbb('DUKE', rng);
+  for (let round = 1; round <= CBB_ROUNDS; round++) {
+    st.round = round;
+    simCbbRound(st, rng);
+  }
+  const result = runMarch(st, rng);
+  const poy = poyRace(st, rng);
+  st.titles.push({ season: st.season, team: result.champion });
+  st.poyWinners.push(poy[0].name);
+  st.seasonsPlayed += 1;
+  if (result.champion === st.myTeam) st.myTitles += 1;
+  assert.equal(st.depth, undefined);
+  assert.equal(st.mySlate, undefined);
+  assert.equal(result.confFinals.length + result.bracket.length, 37);
+  const before = JSON.stringify({ st, phase: 'recap', recruits: null, portal: null, march: { result, poy } });
+  await put(page, before);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const trail = button(page, 'Hit the recruiting trail');
+  await trail.waitFor();
+  assert.equal(await raw(page), before, 'Opening the saved postseason keeps the original recap exact.');
+  await refuseOnce(page, 'recruit');
+  await trail.click();
+  await button(page, 'Retry save').waitFor();
+  assert.equal(await raw(page), before);
+  const archive = { version: 1, season: st.season, school: st.myTeam, regular: [], postseasonOnly: true,
+    champion: result.champion, confFinals: result.confFinals, bracket: result.bracket };
+  const [attempted] = await page.evaluate(() => window.cbbRefusal);
+  assert.deepEqual(JSON.parse(attempted).st.completedSeasons, [archive], 'Recruiting must retain the real 37-score older postseason.');
+  await button(page, 'Retry save').click();
+  const rollover = button(page, 'Close the class, run it back');
+  await rollover.waitFor();
+  assert.deepEqual(await page.evaluate(() => window.cbbRefusal), [attempted, attempted]);
+  assert.equal(await raw(page), attempted);
+  await review(page, archive, false);
+  await rollover.click();
+  await button(page, 'Schedule').waitFor();
+  const accepted = await raw(page);
+  const next = JSON.parse(accepted);
+  assert.deepEqual([next.st.season, next.st.round, next.st.depth, next.st.mySlate, next.st.completedSeasons],
+    [2027, 1, 1, [], [archive]]);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await button(page, 'Schedule').click();
+  await review(page, archive, false);
+  assert.equal(await raw(page), accepted);
+
+  delete next.st.completedSeasons[0].postseasonOnly;
+  const invalid = JSON.stringify(next);
+  assert.notEqual(invalid, accepted);
+  await put(page, invalid);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await button(page, 'Schedule').click();
+  assert.equal(await past(page).count(), 0);
+  await button(page, 'Play').click();
+  await button(page, 'Play Round 1').waitFor();
+  assert.equal(await raw(page), invalid);
+  console.log(page.viewportSize().width + 'px: older 37-score postseason, exact quota retry and 2027 reopening; missing marker withheld.');
 }
 
 let browser;
@@ -154,6 +226,11 @@ try {
       page.setDefaultTimeout(12000);
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(new URL(path, site).href, { waitUntil: 'domcontentloaded' });
+      if (postseasonOnly) {
+        await playOlderRecap(page);
+        assert.deepEqual(errors, []);
+        continue;
+      }
       await seed(page);
       await button(page, /^Duke Prestige/).click();
       await button(page, 'Schedule').waitFor();

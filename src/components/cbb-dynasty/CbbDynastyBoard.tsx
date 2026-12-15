@@ -50,15 +50,21 @@ function SeasonArchive({ st, label }: Pick<CollegeRecapView<CbbTeam, CbbState, R
         return (
           <details key={year} className="mt-2 rounded-lg border border-border p-2">
             <summary className="cursor-pointer font-semibold">{label(season.school)} · {year}</summary>
-            {isCbbSeasonCalendar(season.calendar, year) && <p className="mt-2 text-muted-foreground">Modeled windows for a compressed season</p>}
-            <ul aria-label={label(season.school) + ' ' + year + ' schedule results'} className="mt-2 space-y-1">
-              {season.regular.map((game, index) => {
-                const window = cbbCalendarRoundWindow(season.calendar, year, game.round);
-                return <li key={index}>Round {game.round} · {game.home ? 'vs' : 'at'} {label(game.opp)} · {game.won ? 'W' : 'L'} {game.us}-{game.them}
-                  {window && <> · <CollegeRoundWindowDates {...window} /></>}
-                </li>;
-              })}
-            </ul>
+            {season.postseasonOnly ? (
+              <p className="mt-2 text-muted-foreground">This season saved only the postseason scores.</p>
+            ) : (
+              <>
+                {isCbbSeasonCalendar(season.calendar, year) && <p className="mt-2 text-muted-foreground">Modeled windows for a compressed season</p>}
+                <ul aria-label={label(season.school) + ' ' + year + ' schedule results'} className="mt-2 space-y-1">
+                  {season.regular.map((game, index) => {
+                    const window = cbbCalendarRoundWindow(season.calendar, year, game.round);
+                    return <li key={index}>Round {game.round} · {game.home ? 'vs' : 'at'} {label(game.opp)} · {game.won ? 'W' : 'L'} {game.us}-{game.them}
+                      {window && <> · <CollegeRoundWindowDates {...window} /></>}
+                    </li>;
+                  })}
+                </ul>
+              </>
+            )}
             <ul aria-label={year + ' postseason results'} className="mt-2 space-y-1 text-muted-foreground">
               {season.confFinals.map((game, i) => (
                 <li key={CBB_CONFS[i]}>{confName(CBB_CONFS[i])} final · {label(game.home)} {game.hs}, {label(game.away)} {game.as} · {label(game.winner)} won</li>

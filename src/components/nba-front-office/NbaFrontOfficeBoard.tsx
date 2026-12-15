@@ -25,7 +25,8 @@ import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundHi
   type FoRoundHistory, type FoRoundInjuryReceipt } from '@/lib/foRoundHistory';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
 import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
-import { createFoRegularCalendar, readFoRegularCalendar } from '@/lib/foRegularCalendar';
+import { createFoRegularCalendar, foRegularRoundWindow, readFoRegularCalendar } from '@/lib/foRegularCalendar';
+import { shortDate } from '@/lib/calDate';
 import { archiveNbaFoRounds, readNbaFoRoundArchive } from '@/lib/nbaFoRoundArchive';
 import { FoCapPanel } from '@/components/front-office-shared/FoCapPanel';
 import { FoAwardBadge } from '@/components/front-office-shared/FoAwardBadge';
@@ -155,6 +156,13 @@ type Postseason = { series: SeriesResult[]; champion: string; gradeLine: string 
 type LastRound = { team: string; season: number; round: number; wins: number; losses: number; notes: string[];
   rest?: NbaRestReceipt; injuryReport?: FoRoundInjuryReceipt };
 
+function lastNbaDateAdvanceRound(league: NbaLeague, team: string, desk: GmDesk | null): number {
+  if (!desk) return NBA_ROUNDS - 1;
+  if (nbaStaffOf(desk, league, team).block.poach) return league.round;
+  const market = nbaTradeWindow(league);
+  return market.open ? market.deadlineAfter : NBA_ROUNDS - 1;
+}
+
 function readLastRound(value: unknown, league: NbaLeague, team: string): LastRound | null {
   if (!value || typeof value !== 'object') return null;
   const result = value as Partial<LastRound>;
@@ -235,10 +243,13 @@ export default function NbaFrontOfficeBoard() {
      tab key means you have opened that box. Club Manager's Round 74 rule,
      brought to the four GM games. */
   const [tab, setTab] = useState<Tab | null>(null);
+  const [throughRound, setThroughRound] = useState<number | null>(null);
+  const [dateAdvanceNote, setDateAdvanceNote] = useState<string | null>(null);
   const [myTeam, setMyTeam] = useState('');
   const [league, setLeague] = useState<NbaLeague | null>(null);
   const [unreadableAwards, setUnreadableAwards] = useState(false);
   const pendingSave = useRef<string | null>(null);
+  const roundAcceptance = useRef<(() => void) | null>(null);
   const confirmedBytes = useRef<string | null>();
   const worldId = useRef<string>();
   const namedStatsBytes = useRef<string | null>(null);
@@ -403,6 +414,7 @@ export default function NbaFrontOfficeBoard() {
 
   const markSaveMoved = useCallback(() => {
     pendingSave.current = null;
+    roundAcceptance.current = null;
     setSaveWriteFailed(false);
     setSaveMoved(true);
     return false;
@@ -442,11 +454,14 @@ export default function NbaFrontOfficeBoard() {
       namedStatsBytes.current = null;
       pendingSave.current = null;
       setSaveWriteFailed(false);
-      return true;
     } catch {
       setSaveWriteFailed(true);
       return false;
     }
+    const accept = roundAcceptance.current;
+    roundAcceptance.current = null;
+    accept?.();
+    return true;
   }, [markSaveMoved]);
 
   const retrySave = useCallback(function retrySave(): boolean {
@@ -476,10 +491,12 @@ export default function NbaFrontOfficeBoard() {
     if (saveWriteFailed && !hasCareerSaveLock()) return holdPendingSave(retrySave);
   }, [saveWriteFailed, retrySave]);
 
-  const persist = useCallback((patch: Partial<SaveShape>, lg: NbaLeague | null, team: string) => {
+  const persist = useCallback((patch: Partial<SaveShape>, lg: NbaLeague | null, team: string, acceptRound?: () => void) => {
     if (!lg) return;
-    const result = lastRound.current;
-    const history = roundHistory.current;
+    const result = patch.lastRound ?? lastRound.current;
+    const history = patch.roundHistory ?? roundHistory.current;
+    const desk = patch.gm ?? gmLive.current;
+    roundAcceptance.current = acceptRound ?? null;
     pendingSave.current = JSON.stringify({
       ...(worldId.current === undefined ? {} : { worldId: worldId.current }),
       league: lg, myTeam: team, phase, titles, seasonsPlayed, draftClass, picksLeft,
@@ -488,7 +505,7 @@ export default function NbaFrontOfficeBoard() {
       postseason: champion ? { series, champion, gradeLine, tax: taxClose } : null,
       ...(result?.team === team && result.season === lg.season ? { lastRound: result } : {}),
       ...(history?.team === team && history.season === lg.season ? { roundHistory: history } : {}),
-      ...(gmLive.current ? { gm: gmLive.current } : {}), ...patch,
+      ...(desk ? { gm: desk } : {}), ...patch,
     } satisfies SaveShape);
     retrySave();
   }, [retrySave, phase, titles, seasonsPlayed, draftClass, picksLeft, draftAiBatchesLeft, mandate, trust, fired, pressTilt, seasonTradeLine, champion, series, gradeLine, taxClose]);
@@ -601,12 +618,11 @@ export default function NbaFrontOfficeBoard() {
     ? nbaScoutRead(pr, myTeam, league.season, scoutLevel)
     : pr.grade;
 
-  const playRound = () => {
-    if (!league || !my) return;
-    /* Round 195: a played round counts as playing TODAY, the same per-session mark
-       Club Manager has had since Round 157. Unscored on purpose: the
-       scored completion stays the title. */
-    recordActivity('/nba-front-office');
+  const playThrough = (target?: number) => {
+    if (!league || !my || pendingSave.current !== null) return;
+    if (target !== undefined && (!Number.isInteger(target) || target <= league.round
+      || target > lastNbaDateAdvanceRound(league, myTeam, gm)
+      || !readFoRegularCalendar(league.regularCalendar, 'nba', league.season))) return;
     /* Round 431: a season's postseason runs once. The record carries an entry
        for this season the moment its playoffs are played, so a league that
        already has one is a closed season being clicked again, and the answer
@@ -626,39 +642,67 @@ export default function NbaFrontOfficeBoard() {
       const mine = tip.filled[myTeam];
       if (mine?.length) tipLines.push(`📋 You tipped off with ${before} under contract, so the league filled you to ${NBA_TIPOFF_MIN} on minimum deals: ${mine.map(p => p.name).join(', ')}, $${nbaMinContract(lg.cap)}M each.`);
     }
-    /* Round 1018: with the desk on, the staff's edge and the trainer ride on
-       the round; with it off the round is called exactly as before. */
-    const openingRatings = new Map(lg.teams[myTeam].players.map(player => [player.id, player.ovr]));
-    const report = simRound(lg, myTeam, Math.random, { ...(gm ? nbaDeskRoundOptions(gm, lg, myTeam) : {}), recordInjuries: true });
-    const changes = foRatingChanges(lg.teams[myTeam].players, openingRatings);
+    const regular = league.round < NBA_ROUNDS;
     let nextGm = gm;
-    const deskLines: string[] = [];
-    if (gm) {
-      const tick = nbaDeskAfterRound(gm, lg, myTeam);
-      nextGm = tick.desk;
-      if (tick.line) deskLines.push(tick.line);
-    }
-    const newFeed = [
-      `Round ${lg.round}: you went ${report.myWins}-${report.myLosses}.`,
-      ...tipLines,
-      ...deskLines,
-      ...report.notes,
-    ];
-    const keepRound = () => {
+    const settleRound = () => {
+      const round = lg.round;
+      const openingRatings = new Map(lg.teams[myTeam].players.map(player => [player.id, player.ovr]));
+      const report = simRound(lg, myTeam, Math.random,
+        { ...(nextGm ? nbaDeskRoundOptions(nextGm, lg, myTeam) : {}), recordInjuries: true });
+      const changes = foRatingChanges(lg.teams[myTeam].players, openingRatings);
+      const tick = nextGm ? nbaDeskAfterRound(nextGm, lg, myTeam) : null;
+      if (tick) nextGm = tick.desk;
+      const wasOpen = nextGm && nbaTradeWindow(lg).open;
+      if (regular) lg.round += 1;
+      const news = [
+        `Round ${round}: you went ${report.myWins}-${report.myLosses}.`,
+        ...(round === 1 ? tipLines : []),
+        ...(tick?.line ? [tick.line] : []),
+        ...report.notes,
+      ];
+      if (wasOpen && !nbaTradeWindow(lg).open) news.splice(1, 0, '🔒 The trade deadline has passed. Deals open again once the season is over.');
+      return { round, report, changes, news };
+    };
+    const keepRound = ({ round, report, changes, news }: ReturnType<typeof settleRound>,
+      previous: LastRound | null, history: FoRoundHistory | null) => {
       const result: LastRound = {
-        team: myTeam, season: lg.season, round: league.round, wins: report.myWins, losses: report.myLosses,
-        notes: newFeed.slice(1, 5).map(line => line.slice(0, 640)), ...(report.rest ? { rest: report.rest } : {}),
+        team: myTeam, season: lg.season, round, wins: report.myWins, losses: report.myLosses,
+        notes: news.slice(1, 5).map(line => line.slice(0, 640)), ...(report.rest ? { rest: report.rest } : {}),
         ...(report.injuryReport ? { injuryReport: report.injuryReport } : {}),
       };
-      const previous = lastRound.current;
       const reports = restReports(result.rest);
-      roundHistory.current = appendFoRoundHistory(roundHistory.current,
-        previous ? { ...previous, reports: restReports(previous.rest) } : null, { ...result, reports }, changes);
-      lastRound.current = result;
-      return [newFeed[0], ...reports, ...newFeed.slice(1)];
+      return {
+        result,
+        history: appendFoRoundHistory(history,
+          previous ? { ...previous, reports: restReports(previous.rest) } : null, { ...result, reports }, changes),
+        feed: [news[0], ...reports, ...news.slice(1)],
+      };
     };
-    if (nextGm !== gm) setGm(nextGm);
-    if (lg.round >= NBA_ROUNDS) {
+    const commitRound = (played: ReturnType<typeof keepRound>, patch: Partial<SaveShape> = {}, finish?: () => void) => {
+      persist({ lastRound: played.result, roundHistory: played.history, ...(nextGm ? { gm: nextGm } : {}), ...patch }, lg, myTeam, () => {
+        lastRound.current = played.result;
+        roundHistory.current = played.history;
+        if (nextGm !== gm) setGm(nextGm);
+        setLeague(lg); setFeed(played.feed); setFeedSlam(null);
+        setThroughRound(null);
+        const staffOffer = nextGm && nbaStaffOf(nextGm, lg, myTeam).block.poach;
+        setDateAdvanceNote(target !== undefined && played.result.round < target
+          ? `Stopped after Round ${played.result.round} for ${staffOffer ? 'a staff offer' : 'an injury'}.` : null);
+        recordActivity('/nba-front-office');
+        finish?.();
+      });
+    };
+
+    const first = settleRound();
+    if (regular) {
+      let played = keepRound(first, lastRound.current, roundHistory.current);
+      while (target !== undefined && lg.round <= target && !played.result.injuryReport
+        && !(nextGm && nbaStaffOf(nextGm, lg, myTeam).block.poach)) {
+        played = keepRound(settleRound(), played.result, played.history);
+      }
+      commitRound(played);
+    } else {
+      const newFeed = first.news;
       const { series: sr, champion: champ } = runNbaPlayoffs(lg, Math.random, nextGm ? nbaDeskEdges(nextGm, lg, myTeam) : undefined);
       lg.champions.push({ season: lg.season, team: champ });
       /* Round 722: the tax is assessed on every club at close, once. The GM's
@@ -681,14 +725,9 @@ export default function NbaFrontOfficeBoard() {
         repeater: myTax.repeater, trustDelta: reaction.trustDelta, payers: payers.length,
         biggest: payers[0] ? { team: payers[0].team, bill: payers[0].bill } : null,
       } : null;
-      setTaxClose(tax);
-      setSeries(sr);
-      setChampion(champ);
       const won = champ === myTeam;
-      setWonNow(won);
       const nt = titles + (won ? 1 : 0);
       const ns = seasonsPlayed + 1;
-      setTitles(nt); setSeasonsPlayed(ns);
       /* Round 180: ownership grades the season. Play-in games do not count
          as playoff appearances or wins. */
       let newTrust = trust, nowFired = fired;
@@ -701,30 +740,26 @@ export default function NbaFrontOfficeBoard() {
         const applied = applyMandateResult(trust, { ...grade, trustDelta: grade.trustDelta + reaction.trustDelta });
         newTrust = applied.trust; nowFired = applied.fired;
         gradeResult = grade.result;
-        setTrust(applied.trust); setFired(applied.fired); setGradeLine(grade.verdict);
         gradeVerdict = grade.verdict;
       }
       /* Round 192: the room reacts to the season that actually happened.
          A fired GM gets no presser, and a quiet, mandate-met, no-news
          summer gets provably nothing. */
-      setPresser(buildGmPresser(NBA_WORDS, {
+      const seasonPresser = buildGmPresser(NBA_WORDS, {
         justHired: false, teamLabel: label(myTeam), fired: nowFired, wonTitle: won,
         gradeResult, tradeLine: seasonTradeLine, seasonsPlayed: ns,
-      }));
-      setPhase('recap');
-      setLeague(lg);
-      setFeed(keepRound()); setFeedSlam(null);
-      persist({ phase: nowFired ? 'fired' : 'recap', titles: nt, seasonsPlayed: ns, trust: newTrust, fired: nowFired, postseason: { series: sr, champion: champ, gradeLine: gradeVerdict, tax } }, lg, myTeam);
-      return;
+      });
+      commitRound(keepRound(first, lastRound.current, roundHistory.current),
+        { phase: nowFired ? 'fired' : 'recap', titles: nt, seasonsPlayed: ns, trust: newTrust, fired: nowFired,
+          postseason: { series: sr, champion: champ, gradeLine: gradeVerdict, tax } }, () => {
+          setTaxClose(tax); setSeries(sr); setChampion(champ); setWonNow(won);
+          setTitles(nt); setSeasonsPlayed(ns);
+          if (mandate) { setTrust(newTrust); setFired(nowFired); setGradeLine(gradeVerdict); }
+          setPresser(seasonPresser); setPhase('recap');
+        });
     }
-    lg.round += 1;
-    /* Round 1018: the round the deadline shuts says so in the feed. */
-    if (nextGm && nbaTradeWindow(league).open && !nbaTradeWindow(lg).open) newFeed.splice(1, 0, '🔒 The trade deadline has passed. Deals open again once the season is over.');
-    const playedFeed = keepRound();
-    setLeague(lg);
-    setFeed(playedFeed); setFeedSlam(null);
-    persist({}, lg, myTeam);
   };
+  const playRound = () => playThrough();
 
   /* Round 431: the step after the recap, a draft class for the season just
      closed. Shared by the recap's button and by the restore of an older save
@@ -1083,7 +1118,7 @@ export default function NbaFrontOfficeBoard() {
     setRotationOpen(false); rotationReturn.current = false;
     setDraftClass(null); setDraftNight(null); setPicksLeft(0); setDraftAiBatchesLeft(null); setDraftError(''); draftPending.current = false;
     earnedUi.clear();
-    setPhase('pick'); setLeague(null); setMyTeam('');
+    setPhase('pick'); setLeague(null); setMyTeam(''); setThroughRound(null); setDateAdvanceNote(null);
     setMandate(null); setTrust(FO_TRUST_START); setFired(false); setGradeLine(null); setTaxClose(null);
     setPresser(null); setPressTilt(0); setSeasonTradeLine(null);
     setGm(null); setGmOpen(null);
@@ -1138,10 +1173,17 @@ export default function NbaFrontOfficeBoard() {
       {resetFailed && <p>Could not abandon the franchise on this device. Try again.</p>}
       {saveWriteFailed && <>
         <p>Franchise progress is not saved on this device. Keep this page open and retry.</p>
-        <button type="button" onClick={retrySave} className="mt-2 min-h-11 min-w-11 rounded-full border border-destructive/50 px-3 font-bold">Retry save</button>
+        <button type="button" onClick={retrySave} disabled={savePending} className="mt-2 min-h-11 min-w-11 rounded-full border border-destructive/50 px-3 font-bold">Retry save</button>
       </>}
     </div>
   );
+
+  if (roundAcceptance.current && (savePending || saveWriteFailed)) {
+    return <div className="space-y-4">
+      {saveNotice}
+      {savePending && <p role="status" data-no-prerender className="text-center text-sm text-muted-foreground">Saving franchise</p>}
+    </div>;
+  }
 
   if (phase === 'pick' || !league || !my) {
     return (
@@ -1527,6 +1569,14 @@ export default function NbaFrontOfficeBoard() {
   const restChoices = tab === 'round' ? nbaRestCandidates(league, myTeam) : [];
   const restPreview = restPlan ? nbaRestPreview(league, myTeam) : null;
   const tipShort = league.round === 1 ? Math.max(0, NBA_TIPOFF_MIN - my.players.length) : 0;
+  const dateChoices = regularCalendar && tab === 'round'
+    ? Array.from({ length: Math.max(0, lastNbaDateAdvanceRound(league, myTeam, gm) - league.round) }, (_, index) => league.round + index + 1)
+      .flatMap(round => {
+        const window = foRegularRoundWindow(regularCalendar, round);
+        return window ? [{ round, label: shortDate(window.end) }] : [];
+      })
+    : [];
+  const selectedDate = dateChoices.find(option => option.round === throughRound);
   const tipPayroll = nbaTipOffPayroll(my, league.cap);
   const tipTax = view.pending ? null : nbaTaxBill(tipPayroll, league.cap, view.repeater, league.taxScale);
   const apronNote = nbaApronNote(my, league.cap, league.taxScale);
@@ -1827,9 +1877,27 @@ export default function NbaFrontOfficeBoard() {
               </p> : restPlan && <p className="mt-1 text-xs text-muted-foreground">The saved choice is unavailable. Your usual rotation will play.</p>}
             </div>
           )}
-          <button onClick={playRound} disabled={!!tipBlock || savePending} aria-busy={savePending} title={tipBlock ?? undefined} className="inline-flex items-center gap-2 rounded-full bg-primary px-8 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90 disabled:opacity-40">
+          <button onClick={playRound} disabled={!!tipBlock || savePending || saveWriteFailed} aria-busy={savePending} title={tipBlock ?? undefined} className="inline-flex items-center gap-2 rounded-full bg-primary px-8 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90 disabled:opacity-40">
             <ShieldHalf className="h-4 w-4" /> {savePending ? 'Saving franchise' : league.round >= NBA_ROUNDS ? 'Final stretch + playoffs' : `Play Round ${league.round}`}
           </button>
+          {dateChoices.length > 0 && (
+            <div className="mx-auto mt-3 max-w-sm space-y-2 text-left">
+              <label className="block text-xs font-semibold">
+                Advance through date
+                <select value={selectedDate?.round ?? ''} onChange={event => setThroughRound(Number(event.target.value) || null)}
+                  disabled={!!tipBlock || savePending || saveWriteFailed}
+                  className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm">
+                  <option value="">Choose a modeled date</option>
+                  {dateChoices.map(option => <option key={option.round} value={option.round}>{option.label} · Round {option.round}</option>)}
+                </select>
+              </label>
+              <p className="text-xs text-muted-foreground">Stops after a new injury or staff offer. A rest choice applies only to the first round.</p>
+              <button type="button" disabled={!selectedDate || !!tipBlock || savePending || saveWriteFailed}
+                onClick={() => { if (selectedDate) playThrough(selectedDate.round); }}
+                className="min-h-11 rounded-lg border border-border px-3 text-sm font-semibold disabled:opacity-50">Play through date</button>
+            </div>
+          )}
+          {dateAdvanceNote && <p role="status" className="mt-2 text-xs text-muted-foreground">{dateAdvanceNote}</p>}
           <p className="mt-2 text-[10px] text-muted-foreground">The season ends with the play-in for seeds 7 to 10, then best-of-7 rounds to the Finals.</p>
           </div>
           {roundResults}

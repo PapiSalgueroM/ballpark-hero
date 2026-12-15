@@ -6,6 +6,7 @@ import type { RunState } from '@/lib/rebuildLoop';
 import * as table from '@/lib/rebuildTable';
 import type { SeatKind, TableData, TablePhase, TableState } from '@/lib/rebuildTable';
 import { saveFence } from '@/lib/saveFence';
+import { safeSetItem } from '@/lib/safeStorage';
 
 /**
  * Rebuild Challenge: the run, kept across a refresh. Round 477.
@@ -274,7 +275,7 @@ export function writeRebuildSave(save: RebuildSave | null, expected: string | nu
       if (backupKey !== undefined && localStorage.getItem(backupKey) !== expected) return false;
       if (localStorage.getItem(REBUILD_SAVE_KEY) !== expected) { sourceChanged = true; return false; }
       if (raw === null) localStorage.removeItem(REBUILD_SAVE_KEY);
-      else localStorage.setItem(REBUILD_SAVE_KEY, raw);
+      else if (!safeSetItem(REBUILD_SAVE_KEY, raw)) return false;
       return localStorage.getItem(REBUILD_SAVE_KEY) === raw;
     }, backupKey !== undefined);
     if (sourceChanged) return { outcome: 'moved' };

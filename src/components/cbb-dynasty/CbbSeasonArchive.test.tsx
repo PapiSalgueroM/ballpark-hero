@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import CbbDynastyBoard from '@/components/cbb-dynasty/CbbDynastyBoard';
-import { CBB_ROUNDS, CBB_SCHOOL_MAP, type CbbState, type MarchResult } from '@/lib/cbbDynasty';
+import { CBB_ROUNDS, CBB_SCHOOL_MAP, initCbb, poyRace, runMarch, simCbbRound, type CbbState, type MarchResult } from '@/lib/cbbDynasty';
 import { readCbbSeasonArchive, retainCbbSeason } from '@/lib/cbbSeasonArchive';
 import type { CollegeSeatState } from '@/lib/collegeSeatBind';
 import { keyedRng } from '@/lib/keyedRng';
@@ -220,3 +220,57 @@ it('keeps older and damaged active calendars undated while normal games remain p
     reopened.unmount();
   }
 });
+
+it('keeps the actual postseason from a pre-schedule season without inventing games or dates', () => {
+  const rng = keyedRng('older-cbb-closed');
+  const st = initCbb('DUKE', rng);
+  for (let round = 1; round <= CBB_ROUNDS; round++) {
+    st.round = round;
+    simCbbRound(st, rng);
+  }
+  const result = runMarch(st, rng);
+  const poy = poyRace(st, rng);
+  st.titles.push({ season: st.season, team: result.champion });
+  st.poyWinners.push(poy[0].name);
+  st.seasonsPlayed += 1;
+  if (result.champion === st.myTeam) st.myTitles += 1;
+  expect(st.depth).toBeUndefined();
+  expect(st.mySlate).toBeUndefined();
+  expect(result.confFinals.length + result.bracket.length).toBe(37);
+
+  const lostRegularLog = { ...st, depth: 1 };
+  retainCbbSeason(lostRegularLog, result);
+  expect(lostRegularLog.completedSeasons).toBeUndefined();
+
+  const bytes = JSON.stringify({ st, phase: 'recap', recruits: null, portal: null, march: { result, poy } });
+  localStorage.setItem(key, bytes);
+  vi.spyOn(Math, 'random').mockImplementation(rng);
+  const recap = render(<CbbDynastyBoard />);
+  expect(screen.getByText(/National Player of the Year:/)).toBeInTheDocument();
+  expect(raw()).toBe(bytes);
+  click('Hit the recruiting trail');
+  const [archive] = readCbbSeasonArchive(save().st);
+  expect(archive).toEqual({ version: 1, season: 2026, school: 'DUKE', regular: [], postseasonOnly: true,
+    champion: result.champion, confFinals: result.confFinals, bracket: result.bracket });
+  click('Close the class, run it back');
+  expect(save().st).toMatchObject({ season: 2027, depth: 1, mySlate: [], completedSeasons: [archive] });
+  const next = raw();
+  recap.unmount();
+
+  const reopened = render(<CbbDynastyBoard />);
+  click('Schedule');
+  fireEvent.click(screen.getByText('Past seasons', { exact: true }));
+  fireEvent.click(screen.getByText('Duke · 2026', { exact: true }));
+  expect(screen.getByText('This season saved only the postseason scores.')).toBeVisible();
+  expect(screen.queryByRole('list', { name: 'Duke 2026 schedule results' })).toBeNull();
+  const bracket = screen.getByRole('list', { name: '2026 postseason results' });
+  expect(within(bracket).getAllByRole('listitem')).toHaveLength(37);
+  expect(within(bracket).getByText(/National Championship/)).toHaveTextContent(CBB_SCHOOL_MAP.get(result.champion)!.name + ' won');
+  expect(times(reopened.container)).toEqual([]);
+  expect(raw()).toBe(next);
+
+  const invalid = save().st;
+  delete invalid.completedSeasons![0].postseasonOnly;
+  expect(readCbbSeasonArchive(invalid)).toEqual([]);
+  expect(raw()).toBe(next);
+}, 20_000);

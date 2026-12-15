@@ -2,6 +2,12 @@
 
 The [project state](PROJECT-STATE.md) records released rounds and qualification evidence. This file lists changes tied to the Word master specification. The working checklist includes individual reports, scoped verification and open work. A change listed here can still be awaiting release. [Master specification progress](PRODUCT_STATUS.md)
 
+## December 15, 2026 calendars and save receipts
+
+- Soccer Career plays both dated 2023 youth World Cup editions. NFL Front Office saves each modeled week window with its scorebook. [Under-17 edition](audits/SOCCER-YOUTH-WORLD-CUP-U17-2023-2026-12-15.md) · [NFL weeks](audits/NFL-FRONT-OFFICE-WEEK-CALENDAR-2026-12-15.md)
+- College Basketball Dynasty can play through a modeled date and retain its regular and March results after rollover. An older save can retain the March bracket alone. Classic NBA Front Office can advance through a modeled date and stop after a new injury or staff offer. [College Basketball](audits/CBB-DYNASTY-DATED-SCHEDULE-2026-12-15.md) · [Classic NBA](audits/NBA-CLASSIC-DATE-ADVANCE-2026-12-15.md)
+- Shared save claims keep the newer writer's generation. Stadium and Wonderkid Academy require the paid prospect delivery to read back before offering a welcome. [Save claims](audits/SHARED-FENCE-AND-TYCOON-READBACK-2026-12-15.md) · [Academy delivery](audits/ACADEMY-PAID-PACK-DELIVERY-READBACK-2026-12-15.md)
+
 ## December 13, 2026 linked careers
 
 - Shared snapshots show a loading status and restore their guide if the app entry stalls. NBA and NHL Connections keep a refused note when changing modes and retry it with a later edit. [Loading status](audits/SNAPSHOT-LOADING-STATUS-2026-12-13.md) · [Connections recovery](audits/CONNECTIONS-REFUSED-NOTES-2026-12-13.md)

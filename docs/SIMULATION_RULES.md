@@ -27,6 +27,8 @@ The [NBA Shared Season audit](audits/nba-shared-season-2026-12-04.md) records th
 
 The regular-season calendar assigns each saved slate a simulated date window. Sim to date previews rounds and games for the user's club, uses the ordinary transactional batches and stops after the selected slate. Individual games and postseason rounds have no modeled dates in this slice. [Calendar evidence](audits/NBA-SHARED-CALENDAR-2026-12-12.md)
 
+Classic NBA date advance leaves the last trade opportunity and the final regular-season round available for separate play. Rest applies to the first covered round. A new injury or staff offer ends the batch after its own result is saved. College Basketball's date advance stops before its final regular round and March bracket. [NBA date advance](audits/NBA-CLASSIC-DATE-ADVANCE-2026-12-15.md) · [College Basketball dates](audits/CBB-DYNASTY-DATED-SCHEDULE-2026-12-15.md)
+
 New linked NBA editions pin a trade deadline on the same calendar. The last tradable round is the slate containing that date. Playing and saving the slate closes trading. The date preview announces that consequence in advance. Older calendar editions keep their existing trade policy through rollover. [Trade deadline behavior](audits/NBA-SHARED-TRADE-DEADLINE-2026-12-12.md)
 
 Before the NBA Shared Season computes a fixture's odds, both clubs have eight eligible players in regular-season play or nine in the postseason. If necessary, the fixture receives the shortest shared recovery window that clears the minimum. Its original position and fixture ID keep the score, minutes and delay together. [Availability evidence](audits/NBA-SHARED-AVAILABILITY-2026-12-11.md)

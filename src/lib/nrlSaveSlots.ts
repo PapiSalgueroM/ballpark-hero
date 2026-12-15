@@ -2,6 +2,7 @@ import { CONTINUE_SAVES, continueSaveEntries, type ContinueSave } from '@/data/c
 import { backupKeysOf, browserStorage, copyAside, dismissBackup, pruneBackups, type ListableStorage } from '@/lib/brokenSaveRecovery';
 import { NRL_SAVE_MAX_CHARS, nrlOpeningClubId, readNrlCareerSave, type NrlCareerState } from '@/lib/nrlCareer';
 import { fenceKeyOf, saveFence, type FenceWrite } from '@/lib/saveFence';
+import { safeSetItem } from '@/lib/safeStorage';
 
 export const NRL_SAVE_ENTRY = CONTINUE_SAVES.find(entry => entry.path === '/nrl-team-manager')!;
 export const NRL_SAVE_SLOTS = continueSaveEntries(NRL_SAVE_ENTRY);
@@ -46,7 +47,7 @@ export function writeNrlSaveSlot(key: string, expected: string | null, next: str
     if (backupKey !== undefined && localStorage.getItem(backupKey) !== expected) return false;
     if (localStorage.getItem(key) !== expected) { sourceChanged = true; return false; }
     if (next === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, next);
+    else if (!safeSetItem(key, next)) return false;
     return localStorage.getItem(key) === next;
   }, backupKey !== undefined);
   return sourceChanged ? 'moved' : written;

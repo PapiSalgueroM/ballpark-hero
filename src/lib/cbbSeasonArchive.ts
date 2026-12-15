@@ -10,6 +10,7 @@ export interface CbbSeasonReceipt {
   confFinals: CbbGame[];
   bracket: CbbBracketGame[];
   champion: string;
+  postseasonOnly?: true;
   calendar?: CbbSeasonCalendar;
 }
 
@@ -64,13 +65,16 @@ export function retainCbbSeason(st: CbbState & CollegeSeatState, post: MarchResu
   const stint = st.seat?.career?.stints?.at(-1);
   if (st.seat && (!stint || stint.team !== st.myTeam || st.season < stint.from
     || !Array.isArray(stint.grades) || st.season >= stint.from + stint.grades.length)) return;
-  const regular = st.mySlate;
-  if (!validRegular(regular, st.myTeam) || !validMarch(post)) return;
-  st.completedSeasons = [...receipts, {
+  const postseasonOnly = st.depth === undefined && st.mySlate === undefined;
+  const regular = st.mySlate ?? [];
+  if ((!postseasonOnly && !validRegular(regular, st.myTeam)) || !validMarch(post)) return;
+  const receipt: CbbSeasonReceipt = {
     version: 1, season: st.season, school: st.myTeam, regular: regular.map(game => ({ ...game })),
     confFinals: post.confFinals.map(game => ({ ...game })), bracket: post.bracket.map(game => ({ ...game })), champion: post.champion,
-    ...(isCbbSeasonCalendar(st.calendar, st.season) ? { calendar: { ...st.calendar } } : {}),
-  }];
+  };
+  if (postseasonOnly) receipt.postseasonOnly = true;
+  else if (isCbbSeasonCalendar(st.calendar, st.season)) receipt.calendar = { ...st.calendar };
+  st.completedSeasons = [...receipts, receipt];
 }
 
 export function readCbbSeasonArchive(st: ArchiveState): CbbSeasonReceipt[] {
@@ -79,5 +83,7 @@ export function readCbbSeasonArchive(st: ArchiveState): CbbSeasonReceipt[] {
   return seasons.filter(row => row && row.version === 1 && Number.isSafeInteger(row.season) && row.season <= st.season
     && seasons.filter(other => other?.season === row.season).length === 1
     && CBB_SCHOOL_MAP.has(row.school) && championOnRecord(st, row.season, row.champion)
-    && validRegular(row.regular, row.school) && validMarch(row)).reverse();
+    && (row.postseasonOnly === true ? Array.isArray(row.regular) && row.regular.length === 0
+      : row.postseasonOnly === undefined && validRegular(row.regular, row.school))
+    && validMarch(row)).reverse();
 }

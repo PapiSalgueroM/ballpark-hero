@@ -53,7 +53,7 @@ const AcademyProspects = lazy(() => import('@/components/tycoon/AcademyProspects
 type Panel = 'scouting' | 'coaching' | 'dorms' | 'agents' | 'legacy' | 'packs' | 'firstTeam' | null;
 
 export default function AcademyPanel({ visible = true, stylesReady = false, onStatus, onSnapshot }: { visible?: boolean; stylesReady?: boolean; onStatus?: (s: AcademyStatus) => void; onSnapshot?: (s: FactoryState, readOwnedSnapshot: () => FactoryState | null) => void }) {
-  const { state: s, readOwnedSnapshot, saveMoved, recovery, saving, retryAcademySave, floaters, doBuy, doSetCoachingFocus, doDevelopmentTarget, doSell, doShowcase, doMoveUp, doOpenPack, doDismissPack, packSaveBlocked, doPromote, doSellSenior, academySaveBlocked, doEquipBoot, doUpgradeBoot, gearSaveBlocked } = useWonderkidFactory();
+  const { state: s, readOwnedSnapshot, saveMoved, recovery, saving, retryAcademySave, floaters, doBuy, doSetCoachingFocus, doDevelopmentTarget, doSell, doShowcase, doMoveUp, doOpenPack, retryPackDelivery, doDismissPack, packSaveBlocked, doPromote, doSellSenior, academySaveBlocked, doEquipBoot, doUpgradeBoot, gearSaveBlocked } = useWonderkidFactory();
   /* Round 585: the gem ledger, shared with the stadium that earns it. */
   const ledger = useTycoonRewards();
   const [panel, setPanel] = useState<Panel>(null);
@@ -308,7 +308,7 @@ export default function AcademyPanel({ visible = true, stylesReady = false, onSt
         <div className="space-y-2">
           <HubPanelHeader title="Packs" onBack={() => setPanel(null)} />
           <Suspense fallback={<p data-no-prerender role="status" className="min-h-48 p-3 text-sm text-muted-foreground">Opening packs...</p>}>
-            <PacksPanel ledger={ledger} bedFree={bedFree(s)} delivered={ledger.pending !== null && (s.packsDelivered ?? 0) >= ledger.pending.seq} saveBlocked={packSaveBlocked} onOpen={doOpenPack} onDismiss={doDismissPack} />
+            <PacksPanel ledger={ledger} bedFree={bedFree(s)} delivered={ledger.pending !== null && (s.packsDelivered ?? 0) >= ledger.pending.seq} saveBlocked={packSaveBlocked} onOpen={doOpenPack} onRetryDelivery={retryPackDelivery} onDismiss={doDismissPack} />
           </Suspense>
         </div>
       ) : panel === 'legacy' ? (

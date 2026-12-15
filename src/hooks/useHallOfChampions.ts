@@ -23,7 +23,7 @@ import { recordCompletion } from '@/lib/completions';
 import { CONTINUE_SAVES } from '@/data/continueSaves';
 import { backupKeysOf, browserStorage, copyAside, dismissBackup } from '@/lib/brokenSaveRecovery';
 import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
-import { holdPendingSave } from '@/lib/safeStorage';
+import { holdPendingSave, safeSetItem } from '@/lib/safeStorage';
 import { createSaveFence } from '@/lib/saveFence';
 
 /** Round 1548: a hidden spell shorter than this pays but shows no welcome, the load path's own bar. */
@@ -97,8 +97,8 @@ export function useHallOfChampions() {
       const result = fence.write(SAVE_KEY, () => {
         if (localStorage.getItem(SAVE_KEY) !== expected) { receiptIssue = 'moved'; return false; }
         if (protectedKey && localStorage.getItem(protectedKey) !== expected) { receiptIssue = 'backup-failed'; return false; }
-        let written: string;
-        localStorage.setItem(SAVE_KEY, (written = serialize(s, lastTickRef.current)));
+        const written = serialize(s, lastTickRef.current);
+        if (!safeSetItem(SAVE_KEY, written)) return false;
         if (localStorage.getItem(SAVE_KEY) !== written) return false;
         savedBytes.current = written;
         recoveryCopy.current = undefined;

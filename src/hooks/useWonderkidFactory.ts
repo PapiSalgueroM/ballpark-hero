@@ -161,15 +161,16 @@ export function useWonderkidFactory() {
       let moved = false;
       const persist = () => {
         try {
-          if (backupKey) {
-            if (localStorage.getItem(SAVE_KEY) !== expected || localStorage.getItem(generationKey) !== claimed) {
-              moved = true;
-              return false;
-            }
-            if (localStorage.getItem(backupKey) !== expected) return false;
+          if (localStorage.getItem(SAVE_KEY) !== expected || (backupKey && localStorage.getItem(generationKey) !== claimed)) {
+            moved = true;
+            return false;
           }
+          if (backupKey && localStorage.getItem(backupKey) !== expected) return false;
           localStorage.setItem(SAVE_KEY, bytes);
-          return true;
+          if (backupKey) return true;
+          const written = localStorage.getItem(SAVE_KEY);
+          if (written !== bytes && written !== expected) moved = true;
+          return written === bytes;
         } catch { return false; }
       };
       const result = sameBytes ? (persist() ? 'written' : 'failed') : fence.write(SAVE_KEY, persist, backupKey !== undefined);
@@ -476,6 +477,10 @@ export function useWonderkidFactory() {
     bump();
   }, () => setPackSaveBlocked(true)), [actionsBlocked, bump, deliverWaiting, runAction]);
 
+  const retryPackDelivery = useCallback(() => runAction(() => {
+    if (!actionsBlocked()) deliverWaiting(stateRef.current!);
+  }, () => setPackSaveBlocked(true)), [actionsBlocked, deliverWaiting, runAction]);
+
   const doDismissPack = useCallback(() => runAction(() => {
     if (actionsBlocked()) return;
     const s = stateRef.current!;
@@ -504,6 +509,7 @@ export function useWonderkidFactory() {
     doShowcase,
     doMoveUp,
     doOpenPack,
+    retryPackDelivery,
     doDismissPack,
     packSaveBlocked,
     doPromote,

@@ -19,13 +19,14 @@ import type { RewardsLedger } from '@/lib/tycoonRewards';
 
 const guaranteedLabel = GUARANTEED_TIERS.map(id => TIERS.find(t => t.id === id)?.label ?? id).join(' or ');
 
-export default function PacksPanel({ ledger, bedFree, delivered, saveBlocked, onOpen, onDismiss }: {
+export default function PacksPanel({ ledger, bedFree, delivered, saveBlocked, onOpen, onRetryDelivery, onDismiss }: {
   ledger: RewardsLedger;
   bedFree: boolean;
   /** the academy has this pack's kid in a bed */
   delivered: boolean;
   saveBlocked: boolean;
   onOpen: (id: PackId) => void;
+  onRetryDelivery: () => void;
   onDismiss: () => void;
 }) {
   const gems = balance(ledger);
@@ -43,7 +44,16 @@ export default function PacksPanel({ ledger, bedFree, delivered, saveBlocked, on
         </p>
       </div>
 
-      {saveBlocked && <p data-pack-save-blocked role="status" className="text-xs font-bold text-muted-foreground">Device storage is full or blocked. Make space or allow storage, then try again.{pending ? ' Your pack is still waiting.' : ''}</p>}
+      {saveBlocked && (
+        <div>
+          <p data-pack-save-blocked role="status" className="text-xs font-bold text-muted-foreground">Device storage is full or blocked. Make space or allow storage, then try again.{pending ? ' Your pack is still waiting.' : ''}</p>
+          {pending && !delivered && bedFree && (
+            <button type="button" onClick={onRetryDelivery} className="mt-2 min-h-11 rounded-full border border-border px-4 text-sm font-bold">
+              Retry delivery
+            </button>
+          )}
+        </div>
+      )}
 
       {pending && pendingTier && (
         <div data-pack-reveal data-tier={pending.tier} className="cm-rise rounded-2xl border border-gold/60 bg-card p-4 text-center">

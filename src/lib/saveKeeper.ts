@@ -369,7 +369,7 @@ function applyStaged(storage: ListableStorage, staged: StagedRestore | 'none' | 
         storage.setItem(entry.saveKey, replacement);
         return true;
       }, true);
-      if (moved) return done(false, { why: 'moved' });
+      if (moved || wrote === 'moved') return done(false, { why: 'moved' });
       if (wrote !== 'written') throw new Error('put back could not claim the career');
     } else {
       storage.setItem(entry.saveKey, replacement);
