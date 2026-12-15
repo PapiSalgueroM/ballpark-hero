@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from '../lib/playwrightLoader.mjs';
 
@@ -10,13 +11,15 @@ const legacy = { lineupId: 'cl-2011-final-barca', slotIndex: 3, misses: ['Gianlu
 const before = JSON.stringify(legacy);
 const accepted = JSON.stringify({ ...legacy, misses: [...legacy.misses, 'Andrea Pirlo'] });
 const port = Number(process.env.MISSING_XI_UNLIMITED_PORT || 45451);
+const ignoreRemoval = process.env.MISSING_XI_IGNORE_REMOVE === '1';
+const dist = process.env.MISSING_XI_DIST || 'dist';
 const site = new URL(process.env.BASE || 'http://127.0.0.1:' + port);
 assert(['http:', 'https:'].includes(site.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname),
   'Use a loopback build.');
-const html = await readFile('dist/index.html', 'utf8');
+const html = await readFile(join(dist, 'index.html'), 'utf8');
 const entry = html.match(/\/assets\/index-[\w-]+\.js/)?.[0];
 assert.ok(entry, 'Expected a compiled entry in dist.');
-const host = process.env.BASE ? null : spawn(process.execPath, ['scripts/lib/hostLikeServer.mjs', 'dist', String(port)],
+const host = process.env.BASE ? null : spawn(process.execPath, ['scripts/lib/hostLikeServer.mjs', dist, String(port)],
   { windowsHide: true, stdio: 'ignore' });
 const heading = (page, text) => page.getByText(text, { exact: true });
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -40,7 +43,7 @@ try {
   }
   assert.equal(served === html, true, 'The loopback index must equal the exact build.');
   console.log('entry ' + entry);
-  browser = await chromium.launch();
+  browser = await chromium.launch({ args: ['--disk-cache-size=1048576', '--media-cache-size=1048576'] });
   for (const width of [390, 1280]) {
     const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block',
       storageState: { cookies: [], origins: [{ origin: site.origin, localStorage: [
@@ -88,7 +91,7 @@ try {
       await heading(second, 'Already tried: Gianluigi Buffon, Andrea Pirlo').waitFor();
       assert.equal(await raw(second), accepted);
 
-      await second.evaluate(key => {
+      await second.evaluate(({ key, ignoreRemoval }) => {
         const request = navigator.locks.request.bind(navigator.locks), remove = Storage.prototype.removeItem;
         window.refusedUnlimitedRemovals = 0;
         navigator.locks.request = function(name, ...args) {
@@ -99,11 +102,13 @@ try {
           return request(name, ...args);
         };
         Storage.prototype.removeItem = function(storageKey) {
-          if (this === localStorage && storageKey === key && window.refusedUnlimitedRemovals++ === 0)
+          if (this === localStorage && storageKey === key && window.refusedUnlimitedRemovals++ === 0) {
+            if (ignoreRemoval) return;
             throw new DOMException('Unlimited storage control', 'QuotaExceededError');
+          }
           return remove.call(this, storageKey);
         };
-      }, key);
+      }, { key, ignoreRemoval });
       await wrong(second, 'Cristiano Ronaldo');
       await refusal(second).waitFor();
       assert.equal(await raw(second), accepted, 'A refused lock leaves the old draft exact.');

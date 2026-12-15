@@ -117,6 +117,7 @@ export interface NbaLeague {
   schedule?: FoSchedule;
   regularCalendar?: FoRegularCalendar;
   regularRngVersion?: 1;
+  postseasonRngVersion?: 1;
   /** Accepted round and playoff results from previous editions of classic Front Office. */
   roundArchive?: NbaArchivedRoundSeason[];
 }

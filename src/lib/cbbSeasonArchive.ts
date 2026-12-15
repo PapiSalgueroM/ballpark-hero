@@ -1,5 +1,5 @@
-import { CBB_CONFS, CBB_ROUNDS, CBB_SCHOOL_MAP, type CbbBracketGame, type CbbGame, type CbbSlateGame, type CbbState, type MarchResult } from './cbbDynasty';
-import { isCbbSeasonCalendar, type CbbSeasonCalendar } from './cbbSeasonCalendar';
+import { CBB_CONFS, CBB_MARCH_ROUNDS, CBB_ROUNDS, CBB_SCHOOL_MAP, type CbbBracketGame, type CbbGame, type CbbSlateGame, type CbbState, type MarchResult } from './cbbDynasty';
+import { isCbbSeasonCalendar, readCbbPostseasonCalendar, type CbbPostseasonCalendar, type CbbSeasonCalendar } from './cbbSeasonCalendar';
 import type { CollegeSeatState } from './collegeSeatBind';
 
 export interface CbbSeasonReceipt {
@@ -12,6 +12,7 @@ export interface CbbSeasonReceipt {
   champion: string;
   postseasonOnly?: true;
   calendar?: CbbSeasonCalendar;
+  postseasonCalendar?: CbbPostseasonCalendar;
 }
 
 type ArchiveState = Pick<CbbState, 'season' | 'titles' | 'completedSeasons'>;
@@ -31,8 +32,6 @@ function validGame(game: CbbGame) {
     && score(game.hs) && score(game.as) && game.hs !== game.as && game.winner === (game.hs > game.as ? game.home : game.away);
 }
 
-const marchRounds = [['Round of 32', 16], ['Sweet 16', 8], ['Elite Eight', 4], ['Final Four', 2], ['National Championship', 1]] as const;
-
 function validMarch({ confFinals, bracket, champion }: MarchScores) {
   if (!Array.isArray(confFinals) || confFinals.length !== CBB_CONFS.length
     || !confFinals.every((game, i) => validGame(game)
@@ -40,7 +39,7 @@ function validMarch({ confFinals, bracket, champion }: MarchScores) {
     || !Array.isArray(bracket) || bracket.length !== 31 || !bracket.every(validGame)) return false;
   let offset = 0;
   let advancing = confFinals.map(game => game.winner);
-  for (const [name, count] of marchRounds) {
+  for (const { name, games: count } of CBB_MARCH_ROUNDS) {
     const games = bracket.slice(offset, offset + count);
     const teams = new Set(games.flatMap(game => [game.home, game.away]));
     if (games.some(game => game.name !== name) || teams.size !== count * 2 || advancing.some(team => !teams.has(team))) return false;
@@ -73,7 +72,11 @@ export function retainCbbSeason(st: CbbState & CollegeSeatState, post: MarchResu
     confFinals: post.confFinals.map(game => ({ ...game })), bracket: post.bracket.map(game => ({ ...game })), champion: post.champion,
   };
   if (postseasonOnly) receipt.postseasonOnly = true;
-  else if (isCbbSeasonCalendar(st.calendar, st.season)) receipt.calendar = { ...st.calendar };
+  else {
+    if (isCbbSeasonCalendar(st.calendar, st.season)) receipt.calendar = { ...st.calendar };
+    const postseasonCalendar = readCbbPostseasonCalendar(st.postseasonCalendar, st.season);
+    if (postseasonCalendar) receipt.postseasonCalendar = postseasonCalendar;
+  }
   st.completedSeasons = [...receipts, receipt];
 }
 

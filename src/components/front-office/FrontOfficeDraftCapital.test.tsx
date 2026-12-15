@@ -317,7 +317,21 @@ describe('NFL draft capital outcomes', () => {
     vi.mocked(Math.random).mockImplementation(() => { const value = actualRandom(); actualTape.push(value); return value; });
     mount(originalSave); open(); pick(); pick(); pick();
     const withoutIds = (value: unknown) => JSON.parse(JSON.stringify(value, (key, item) => key === 'id' ? undefined : item));
-    expect(withoutIds(read().league)).toEqual(withoutIds(reference)); expect(actualTape).toEqual(expectedTape);
+    const { regularSeasonArchive, ...simulated } = read().league as LeagueState;
+    expect(withoutIds(simulated)).toEqual(withoutIds(reference));
+    expect(actualTape).toEqual(expectedTape);
+
+    expect(lg.schedule.flat().every(game => game.winner === '' && game.homeScore === 0 && game.awayScore === 0)).toBe(true);
+    expect(regularSeasonArchive).toEqual([{
+      v: 2, season: lg.season, weeks: lg.schedule.map(() => []), playoffs: expect.any(Object),
+    }]);
+    const recorded = regularSeasonArchive![0].playoffs!.played.flatMap(tie => tie.games.map(game => ({
+      home: tie.home, away: tie.away, ...game,
+    })));
+    expect(recorded).toHaveLength(13);
+    expect(recorded).toEqual(originalSave.postseason.rounds.flatMap(round => round.games.map(
+      ({ home, away, homeScore, awayScore, winner }) => ({ home, away, homeScore, awayScore, winner }),
+    )));
   });
 
   it('spends rival tokens once and moves to the next eligible clubs after exhaustion', () => {

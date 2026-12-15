@@ -43,7 +43,9 @@ export function writeMissingXiUnlimitedDraft(previous: string | null, next: stri
     if (next === null) store.removeItem(key);
     else if (temporary) store.setItem(key, next);
     else if (!safeSetItem(key, next)) return 'refused';
-    return 'saved';
+    const observed = store.getItem(key);
+    if (observed === next) return 'saved';
+    return observed === previous ? 'refused' : 'moved';
   } catch {
     return 'refused';
   }

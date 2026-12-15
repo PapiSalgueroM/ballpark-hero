@@ -206,3 +206,26 @@ it('keeps exact draft bytes and the selected guess when storage refuses the writ
   expect(screen.getByText(tried)).toBeVisible();
   expect(JSON.parse(localStorage.getItem(draftKey)!).misses).toEqual(['Gianluigi Buffon']);
 });
+
+it('does not reveal an Unlimited round when the browser ignores its draft removal', async () => {
+  await mount();
+  await click(unlimited());
+  const before = localStorage.getItem(draftKey);
+  const remove = Storage.prototype.removeItem;
+  const refused = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key) {
+    if (key !== draftKey) remove.call(this, key);
+  });
+  await click(screen.getByRole('button', { name: 'Give up' }));
+  await click(screen.getByRole('button', { name: 'Yes, reveal it' }));
+  expect(refused).toHaveBeenCalledWith(draftKey);
+  expect(localStorage.getItem(draftKey)).toBe(before);
+  expect(guess(1)).toBeVisible();
+  expect(screen.queryByText('Missed it this time.')).toBeNull();
+  expect(screen.getByText('Your Unlimited move could not be saved. Try again.')).toBeVisible();
+  refused.mockRestore();
+
+  await click(screen.getByRole('button', { name: 'Give up' }));
+  await click(screen.getByRole('button', { name: 'Yes, reveal it' }));
+  expect(screen.getByText('Missed it this time.')).toBeVisible();
+  expect(localStorage.getItem(draftKey)).toBeNull();
+});

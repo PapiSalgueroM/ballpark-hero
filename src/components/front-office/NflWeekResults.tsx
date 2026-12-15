@@ -24,26 +24,27 @@ export function NflWeekResults({ league, team, calendar, worldId, compact = fals
   const archive = history.find(row => row.season === pickedYear) ?? (current.length ? null : history[0]);
   const playoffs = archive ? readNflArchivedPlayoffRounds(league, archive) : [];
   const season = archive?.season ?? league.season;
-  const resultCalendar = readFoRegularCalendar(archive ? archive.calendar : calendar, 'nfl', season);
+  const resultCalendar = archive?.v === 2 ? undefined : readFoRegularCalendar(archive ? archive.calendar : calendar, 'nfl', season);
   const weeks = useMemo(() => archive ? archive.weeks.flatMap((scores, index) =>
     projectWeek(league, archive.season, index + 1, nflArchivedWeek(scores, index + 1), worldId)).reverse() : current,
   [archive, current, league, worldId]);
   const latest = weeks[0];
   const [selection, setSelection] = useState<{ season: number; latest: number; week: number } | null>(null);
-  if (!latest) return null;
-  const choice = selection?.season === season && selection.latest === latest.week
+  if (!latest && !playoffs.length) return null;
+  const choice = latest && selection?.season === season && selection.latest === latest.week
     ? weeks.find(row => row.week === selection.week) ?? latest
     : latest;
-  const { week, games, matches } = choice;
-  const mine = games.find(game => game.home === team || game.away === team);
-  const mineScore = matches.find(game => game.home === team || game.away === team);
+  const week = choice?.week;
+  const mine = choice?.games.find(game => game.home === team || game.away === team);
+  const mineScore = choice?.matches.find(game => game.home === team || game.away === team);
   const changes = mine ? readNflGameRatings(mine, team) : null;
   const currentPersonnel = mine?.personnel?.team === team ? mine.personnel : null;
-  const personnel = archive ? readNflArchivedPersonnel(archive, week) : currentPersonnel;
+  const personnel = archive && week !== undefined ? readNflArchivedPersonnel(archive, week) : currentPersonnel;
   const personnelClub = personnel?.team === team ? 'Your club' : personnel?.team;
-  const injuries = archive ? readNflArchivedInjuries(archive, week) : mine && readNflGameInjuries(mine, team, season);
+  const injuries = archive && week !== undefined ? readNflArchivedInjuries(archive, week) : mine && readNflGameInjuries(mine, team, season);
   const compactScores = compact && !archive;
-  const title = `${archive ? `${season} · ` : ''}Week ${week} ${compactScores ? 'regular-season result' : 'league scores'}`;
+  const title = week === undefined ? `${season} · Season results`
+    : `${archive ? `${season} · ` : ''}Week ${week} ${compactScores ? 'regular-season result' : 'league scores'}`;
 
   return (
     <section aria-label={title} className="space-y-1 text-left">
@@ -65,7 +66,7 @@ export function NflWeekResults({ league, team, calendar, worldId, compact = fals
             </select>
           </label>
         )}
-        {weeks.length > 1 && (
+        {latest && weeks.length > 1 && (
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             Played week
             <select
@@ -78,7 +79,10 @@ export function NflWeekResults({ league, team, calendar, worldId, compact = fals
           </label>
         )}
       </div>
-      {resultCalendar && <div className="text-xs"><FoRoundWindow calendar={resultCalendar} round={week} label="Modeled week window" /></div>}
+      {archive?.v === 2 && <p className="text-xs text-muted-foreground">
+        {latest ? 'Some regular-season scores were not recorded.' : 'No regular-season scores were recorded.'}
+      </p>}
+      {resultCalendar && week !== undefined && <div className="text-xs"><FoRoundWindow calendar={resultCalendar} round={week} label="Modeled week window" /></div>}
       {compactScores && mineScore && (
         <p className="text-xs text-muted-foreground">{mineScore.home} {mineScore.homeScore} · {mineScore.awayScore} {mineScore.away}</p>
       )}
@@ -107,8 +111,8 @@ export function NflWeekResults({ league, team, calendar, worldId, compact = fals
           </ul>
         </div>
       )}
-      {!compactScores && <div className="grid max-h-56 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
-        {matches.map(game => (
+      {!compactScores && choice && <div className="grid max-h-56 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
+        {choice.matches.map(game => (
           <div key={game.id} className={cn('flex items-center justify-between rounded-lg border px-2 py-1 text-[11px]', game === mineScore ? 'border-gold/60 bg-gold/5' : 'border-border/60 bg-background')}>
             <span className={cn('truncate', game.homeScore > game.awayScore ? 'font-bold text-foreground' : 'text-muted-foreground')}>{game.home} {game.homeScore}</span>
             <span className="px-1 text-muted-foreground/60">·</span>

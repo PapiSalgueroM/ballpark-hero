@@ -237,3 +237,36 @@ it('NHL holds a terminal result on a denied save and a retry records it only onc
   expect(localStorage.getItem(nhlDailyDraftKey(date))).toBeNull();
   expect(recordCompletion).toHaveBeenCalledTimes(1);
 });
+
+it('NHL retries the same daily reroll after an ignored draft write', async () => {
+  const path = '/perfect-season-nhl', date = getDailyDateET(), draftKey = nhlDailyDraftKey(date);
+  let page = mountPage(<PerfectSeasonNhl />, path);
+  let board = within(page.container);
+  await click(board.getByRole('button', { name: dailyMode }));
+  await tick(2);
+  await click(board.getByRole('button', { name: 'Spin the wheel' }));
+  const previous = localStorage.getItem(draftKey);
+  expect(previous).not.toBeNull();
+
+  const set = Storage.prototype.setItem;
+  const ignored = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (key !== draftKey) set.call(this, key, value);
+  });
+  await click(board.getByRole('button', { name: 'Reroll (2 left)' }));
+  expect(localStorage.getItem(draftKey)).toBe(previous);
+  const prepared = ignored.mock.calls.find(([key]) => key === draftKey)?.[1];
+  expect(JSON.parse(prepared ?? '').rerolls).toBe(1);
+  expect(board.getByRole('button', { name: 'Retry save' })).toBeVisible();
+  ignored.mockRestore();
+
+  await click(board.getByRole('button', { name: 'Retry save' }));
+  expect(localStorage.getItem(draftKey)).toBe(prepared);
+  expect(recordCompletion).not.toHaveBeenCalled();
+  page.unmount();
+  page = mountPage(<PerfectSeasonNhl />, path);
+  board = within(page.container);
+  await click(board.getByRole('button', { name: dailyMode }));
+  await tick(2);
+  expect(board.getByRole('button', { name: 'Reroll (1 left)' })).toBeVisible();
+  expect(localStorage.getItem(draftKey)).toBe(prepared);
+});

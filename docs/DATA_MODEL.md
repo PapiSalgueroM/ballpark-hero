@@ -39,11 +39,15 @@ New College Football Dynasty and College Basketball Dynasty saves store an optio
 
 College Football editions with a modeled calendar carry its version and opening date. The selected week runs each admitted round in order inside one existing save action. The next round and all completed scores commit together. A held draft retries the same serialized result. The completed archive carries the edition's dates into later seasons. [College Football date advance](audits/CFB-DYNASTY-DATED-SCHEDULE-2026-12-13.md#play-through-a-booked-date)
 
-College Basketball keeps the original school and its regular and postseason results under the accepted edition. A recorded older March bracket can be archived independently of a missing regular-season log. Its 37 actual results remain readable without a modeled calendar. [College Basketball archive](audits/CBB-DYNASTY-DATED-SCHEDULE-2026-12-15.md)
+College Basketball keeps the original school and its regular and postseason results under the accepted edition. A recorded older March bracket can be archived independently of a missing regular-season log. Its 37 saved results remain readable without a modeled calendar. New editions record optional postseason windows independently of the regular calendar. [College Basketball archive](audits/CBB-DYNASTY-DATED-SCHEDULE-2026-12-15.md) · [Postseason clock](audits/CBB-MODELED-POSTSEASON-CLOCK-2026-12-15.md)
+
+NFL Front Office v1 stores a full regular-season archive. The v2 partial archive retains admitted regular-score slates in their original week positions and allows a verified playoff bracket to stand alone. Optional bracket damage does not remove independently verified regular scores. [NFL season archives](audits/NFL-FRONT-OFFICE-PARTIAL-SEASON-ARCHIVE-2026-12-15.md)
 
 Protected browser save replacements require the claimed generation to read back before the replacement starts. A failed write only rolls the generation back while its own claim is still current. [Shared save proof](audits/SHARED-FENCE-AND-TYCOON-READBACK-2026-12-15.md)
 
 New dated classic NBA worlds save `regularRngVersion` alongside their league state. The accepted world, season and round select the stable game stream and the season's minimum reserve IDs. Earlier worlds without the field stay on their original stream. [Saved classic NBA randomness](audits/NBA-CLASSIC-REGULAR-RNG-2026-12-15.md)
+
+New dated classic NBA worlds also store a separate `postseasonRngVersion`. Each series uses the accepted world and season with the round and matchup. Earlier worlds with only the regular-season version still load with their original playoff behavior. [Saved NBA postseason stream](audits/NBA-CLASSIC-POSTSEASON-RNG-2026-12-15.md)
 
 Club Manager stores accepted renewals with the manager career's statistics. The versioned receipt uses the actual club and player, contract terms and reached calendar day. Contracts and the short agent Inbox path write that receipt in the same transaction as the budget and roster change. Club changes and new seasons retain the manager's earlier receipts. [Contract receipt](audits/CLUB-MANAGER-CONTRACT-WRITES-2026-12-12.md#accepted-renewal-history)
 

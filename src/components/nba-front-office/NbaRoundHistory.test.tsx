@@ -217,6 +217,7 @@ it('keeps the accepted regular tally and playoffs through the draft', () => {
   const next = JSON.parse(refused[0]);
   expect(next).toMatchObject({ phase: 'hub', postseason: null, league: { season: season + 1, round: 1, regularCalendar: nextCalendar } });
   expect(next.league).not.toHaveProperty('regularRngVersion');
+  expect(next.league).not.toHaveProperty('postseasonRngVersion');
   expect(next).not.toHaveProperty('roundHistory');
   expect(next).not.toHaveProperty('lastRound');
   const edition = { v: 1, season, team: 'BOS', rounds: recap.roundHistory.rounds.map(({ round, wins, losses, injuryReport }: FoRoundRecord) =>

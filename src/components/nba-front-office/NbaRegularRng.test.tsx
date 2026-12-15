@@ -101,7 +101,8 @@ it('keeps the same world stream after a normal playoffs and draft rollover and r
   expect(recap.phase).toBe('recap');
   expect(recap.roundHistory.rounds).toHaveLength(20);
   expect(recap.postseason.series).toHaveLength(21);
-  expect(random.mock.calls.length).toBeGreaterThan(20);
+  expect(recap.league.postseasonRngVersion).toBe(1);
+  expect(random).not.toHaveBeenCalled();
   const earlierIds = injuryIds(recap.roundHistory);
   expect(earlierIds.length).toBeGreaterThan(0);
   const franchisePlayer = recap.league.teams.BOS.players.find((player: { name: string }) => player.name === 'Jayson Tatum')!;

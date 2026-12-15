@@ -1,7 +1,7 @@
 import { FO_TEAMS } from '@/data/frontOfficePlayers';
 import { FO_HISTORY_CAP } from './foSeasonClose';
 import { readFoRegularCalendar, type FoRegularCalendar } from './foRegularCalendar';
-import { readNflGameInjuries, readNflSettledWeek, REGULAR_WEEKS, settledNflGame,
+import { readNflGameInjuries, REGULAR_WEEKS, settledNflGame,
   type GmGame, type LeagueState, type NflWeekInjuryReceipt } from './frontOffice';
 import { archiveNflPlayoffBook, nflRoundsOf, NFL_POSTSEASON, readNflSettledPlayoffs } from './frontOfficePostseason';
 import type { GmBracketSave } from './gmBracket';
@@ -13,7 +13,8 @@ type PersonnelResult = NonNullable<NonNullable<GmGame['personnel']>['result']>;
 type PersonnelFixture = [week: number, home: string, away: string, result: PersonnelResult];
 
 export interface NflArchivedRegularSeason {
-  v: 1;
+  /** V1 carries every regular fixture. V2 retains only known scores in their original week slots. */
+  v: 1 | 2;
   season: number;
   weeks: NflArchivedScore[][];
   playoffs?: GmBracketSave;
@@ -78,18 +79,25 @@ export function readNflRegularSeasonCalendar(league: LeagueState): FoRegularCale
     ? calendar : undefined;
 }
 
-function isCompleteSeason(value: unknown, teams: Set<string>): value is NflArchivedRegularSeason {
+function isArchivedSeason(value: unknown, league: LeagueState, teams: Set<string>): value is NflArchivedRegularSeason {
   if (!value || typeof value !== 'object' || teams.size !== FO_TEAMS.length) return false;
   const row = value as Partial<NflArchivedRegularSeason>;
-  if (row.v !== 1 || typeof row.season !== 'number' || !Number.isSafeInteger(row.season) || row.season < 1
+  if ((row.v !== 1 && row.v !== 2) || typeof row.season !== 'number' || !Number.isSafeInteger(row.season) || row.season < 1
     || !Array.isArray(row.weeks) || row.weeks.length !== REGULAR_WEEKS) return false;
 
-  return row.weeks.every((scores, index) => {
-    if (!Array.isArray(scores) || scores.length !== teams.size / 2 || !scores.every(isScore)) return false;
+  let complete = true;
+  let scored = 0;
+  for (const [index, scores] of row.weeks.entries()) {
+    if (!Array.isArray(scores) || scores.length > teams.size / 2 || !scores.every(isScore)) return false;
+    if (scores.length !== teams.size / 2) complete = false;
+    if (!scores.length) continue;
     const week = index + 1;
     const games = nflArchivedWeek(scores, week);
-    return isCompleteWeek(games, teams, week) && games.every(game => settledNflGame(game, week));
-  });
+    if (!isWeekSlate(games, teams, week) || !games.every(game => settledNflGame(game, week))) return false;
+    scored += scores.length;
+  }
+  if (row.v === 1) return complete;
+  return !complete && (scored > 0 || !!readNflSettledPlayoffs(league, row.season, row.playoffs));
 }
 
 /** A damaged optional edition does not block the active franchise or other editions. */
@@ -97,7 +105,7 @@ export function readNflRegularSeasonArchive(league: LeagueState): NflArchivedReg
   const seasons = league.regularSeasonArchive;
   if (!Array.isArray(seasons) || seasons.length > FO_HISTORY_CAP) return [];
   const teams = new Set(Object.keys(league.teams));
-  const admitted = seasons.filter(row => isCompleteSeason(row, teams) && row.season < league.season);
+  const admitted = seasons.filter(row => isArchivedSeason(row, league, teams) && row.season < league.season);
   return admitted.filter(row => admitted.filter(other => other.season === row.season).length === 1)
     .sort((a, b) => a.season - b.season);
 }
@@ -132,16 +140,26 @@ export function readNflArchivedInjuries(edition: NflArchivedRegularSeason, week:
 
 /** Keep the recorded scores and optional receipts before the next season replaces the schedule. */
 export function archiveNflRegularSeason(league: LeagueState, recap?: Parameters<typeof archiveNflPlayoffBook>[1], team?: string): NflArchivedRegularSeason[] | undefined {
-  const settledWeeks = league.schedule.map((_, i) => readNflSettledWeek(league, i + 1));
+  const teams = new Set(Object.keys(league.teams));
+  if (teams.size !== FO_TEAMS.length || league.schedule.length !== REGULAR_WEEKS
+    || !Number.isSafeInteger(league.season) || league.season < 1) return undefined;
+  const settledWeeks = league.schedule.map((games, index) => {
+    const week = index + 1;
+    if (week > league.week || !isWeekSlate(games, teams, week) || !games.every(game => game.winner === ''
+      ? game.homeScore === 0 && game.awayScore === 0
+      : settledNflGame(game, week) && Number.isSafeInteger(game.homeScore) && Number.isSafeInteger(game.awayScore))) return [];
+    return games.filter(game => game.winner !== '');
+  });
+  const complete = settledWeeks.every(games => games.length === teams.size / 2);
+  const playoffs = recap ? archiveNflPlayoffBook(league, recap) : null;
+  if (!playoffs && !settledWeeks.some(games => games.length)) return undefined;
   const edition: NflArchivedRegularSeason = {
-    v: 1,
+    v: complete ? 1 : 2,
     season: league.season,
     weeks: settledWeeks.map(games => games.map(game => [game.home, game.away, game.homeScore, game.awayScore])),
   };
-  if (!isCompleteSeason(edition, new Set(Object.keys(league.teams)))) return undefined;
-  const calendar = readFoRegularCalendar(league.regularCalendar, 'nfl', league.season);
+  const calendar = complete ? readFoRegularCalendar(league.regularCalendar, 'nfl', league.season) : undefined;
   if (calendar) edition.calendar = calendar;
-  const playoffs = recap ? archiveNflPlayoffBook(league, recap) : null;
   if (playoffs) edition.playoffs = playoffs;
   if (team && Object.prototype.hasOwnProperty.call(league.teams, team)) {
     const ownGames = settledWeeks.flatMap(week => week.filter(row => row.home === team || row.away === team));

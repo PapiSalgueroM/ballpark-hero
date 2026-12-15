@@ -8,7 +8,7 @@ import {
 } from './collegeProgram';
 import { CBB_RIVALRY_SERIES } from '@/data/collegeRivalries';
 import { reviewCollegeRatings, type CollegeRatingReview, type CollegeRoundRating } from './collegeSeasonRating';
-import type { CbbSeasonCalendar } from './cbbSeasonCalendar';
+import type { CbbPostseasonCalendar, CbbSeasonCalendar } from './cbbSeasonCalendar';
 import type { CbbSeasonReceipt } from './cbbSeasonArchive';
 /**
  * CBB Dynasty engine (2026-08-05). College basketball sibling of
@@ -103,6 +103,13 @@ export const CBB_CONFS = ['ACC', 'SEC', 'B1G', 'B12', 'BE', 'MM'] as const;
 export const CBB_ROUNDS = 10;
 export const CBB_GAMES_PER_ROUND = 2;
 export const DANCE_SIZE = 32;
+export const CBB_MARCH_ROUNDS = [
+  { name: 'Round of 32', games: 16 },
+  { name: 'Sweet 16', games: 8 },
+  { name: 'Elite Eight', games: 4 },
+  { name: 'Final Four', games: 2 },
+  { name: 'National Championship', games: 1 },
+] as const;
 
 /** Round 823: the state each school is in, copied from src/data/colleges.ts
  *  (one row per school, each with its IPEDS unit id) and held against it by
@@ -255,6 +262,7 @@ export interface CbbState {
   lastRivalry?: CbbRivalryResult | null;
   mySlate?: CbbSlateGame[];
   calendar?: CbbSeasonCalendar;
+  postseasonCalendar?: CbbPostseasonCalendar;
   completedSeasons?: CbbSeasonReceipt[];
   staffWindow?: CbbStaffWindow | null;
   /** Round 1554: 1 once a season has started keeping league records, which
@@ -589,7 +597,6 @@ export function runMarch(st: CbbState, rng: () => number): MarchResult {
   const seedOf = new Map(field.map((id, i) => [id, i + 1]));
 
   const bracket: CbbBracketGame[] = [];
-  const ROUND_NAMES = ['Round of 32', 'Sweet 16', 'Elite Eight', 'Final Four', 'National Championship'];
   // straight seeding: 1v32, 2v31... reseeded each round is NOT how it works; use fixed bracket pairing 1v32 etc, winners meet 1/32 vs 16/17 style
   let alive = [...field]; // in seed order
   let roundIdx = 0;
@@ -601,7 +608,7 @@ export function runMarch(st: CbbState, rng: () => number): MarchResult {
       const bId = alive[n - 1 - i];
       const g = playGame(aId, bId, st, rng, false);
       bracket.push({
-        name: ROUND_NAMES[Math.min(roundIdx, ROUND_NAMES.length - 1)],
+        name: CBB_MARCH_ROUNDS[Math.min(roundIdx, CBB_MARCH_ROUNDS.length - 1)].name,
         home: aId, away: bId, hs: g.hs, as: g.as, winner: g.winner,
         homeSeed: seedOf.get(aId)!, awaySeed: seedOf.get(bId)!,
       });

@@ -349,6 +349,10 @@ export default function NbaFrontOfficeBoard() {
         setStartError('This save uses an unsupported regular-season random stream. Your saved career has not changed.');
         return;
       }
+      if (s.league.postseasonRngVersion !== undefined && (s.league.postseasonRngVersion !== 1 || !s.worldId)) {
+        setStartError('This save uses an unsupported postseason format. Your saved career has not changed.');
+        return;
+      }
       if (!isSavedFrontOfficePostseason(s.postseason, s.league, 'NBA')) {
         setStartError('This save has inconsistent postseason results. It is still stored.');
         return;
@@ -548,7 +552,10 @@ export default function NbaFrontOfficeBoard() {
     if (!alive.current) return;
     const lg = initNbaLeague(Math.random, NBA_OPENING_RATINGS);
     lg.regularCalendar = createFoRegularCalendar('nba', lg.season);
-    if (lg.regularCalendar) lg.regularRngVersion = 1;
+    if (lg.regularCalendar) {
+      lg.regularRngVersion = 1;
+      lg.postseasonRngVersion = 1;
+    }
     worldId.current = newSimulationWorldId();
     lg.inSeasonRatings = true;
     lastRound.current = null;
@@ -635,7 +642,8 @@ export default function NbaFrontOfficeBoard() {
        is to do nothing rather than play an extra round. */
     if (league.champions.some(c => c.season === league.season)) return;
     const lg: NbaLeague = JSON.parse(JSON.stringify(league));
-    const seededWorld = lg.regularRngVersion === 1 ? worldId.current : undefined;
+    const savedWorld = worldId.current;
+    const seededWorld = lg.regularRngVersion === 1 ? savedWorld : undefined;
     const roundRng = () => seededWorld
       ? keyedRng(JSON.stringify(['nba-front-office', 'regular-round', 1, seededWorld, lg.season, lg.round]))
       : Math.random;
@@ -716,7 +724,10 @@ export default function NbaFrontOfficeBoard() {
       commitRound(played);
     } else {
       const newFeed = first.news;
-      const { series: sr, champion: champ } = runNbaPlayoffs(lg, Math.random, nextGm ? nbaDeskEdges(nextGm, lg, myTeam) : undefined);
+      const postseasonRng = lg.postseasonRngVersion === 1 && savedWorld
+        ? keyedRng(JSON.stringify(['nba-front-office', 'postseason', 1, savedWorld, lg.season]))
+        : Math.random;
+      const { series: sr, champion: champ } = runNbaPlayoffs(lg, postseasonRng, nextGm ? nbaDeskEdges(nextGm, lg, myTeam) : undefined);
       lg.champions.push({ season: lg.season, team: champ });
       /* Round 722: the tax is assessed on every club at close, once. The GM's
          own bill moves trust upstairs and the recap draws it beside the results. */

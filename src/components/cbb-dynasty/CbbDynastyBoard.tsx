@@ -20,7 +20,7 @@ import {
 } from '@/lib/cbbDynasty';
 import type { StaffRole } from '@/lib/collegeProgram';
 import { CBB_RECRUITING } from '@/lib/collegeRecruiting';
-import { cbbCalendarRoundWindow, createCbbSeasonCalendar, isCbbSeasonCalendar } from '@/lib/cbbSeasonCalendar';
+import { cbbCalendarRoundWindow, createCbbPostseasonCalendar, createCbbSeasonCalendar, isCbbSeasonCalendar, readCbbPostseasonCalendar } from '@/lib/cbbSeasonCalendar';
 import { readCbbSeasonArchive, retainCbbSeason } from '@/lib/cbbSeasonArchive';
 /* Round 1320: the athletic director, bound once in its own file. */
 import { cbbSeatBinding } from '@/lib/cbbSeatBind';
@@ -37,6 +37,21 @@ interface SaveShape {
      after a reload instead of the season being played a second time.
      Absent on older saves. */
   march?: Recap | null;
+}
+
+function MarchWindows({ calendar, season }: { calendar: unknown; season: number }) {
+  const accepted = readCbbPostseasonCalendar(calendar, season);
+  if (!accepted) return null;
+  return (
+    <div data-cbb-postseason-calendar className="mt-2 text-xs text-muted-foreground">
+      <p className="font-semibold">Modeled postseason dates</p>
+      <ol aria-label="Modeled postseason windows" className="mt-1 space-y-0.5">
+        {accepted.windows.map(({ stage, ...window }) => (
+          <li key={stage}>{stage} · <CollegeRoundWindowDates {...window} /></li>
+        ))}
+      </ol>
+    </div>
+  );
 }
 
 function SeasonArchive({ st, label }: Pick<CollegeRecapView<CbbTeam, CbbState, Recap>, 'st' | 'label'>) {
@@ -65,6 +80,7 @@ function SeasonArchive({ st, label }: Pick<CollegeRecapView<CbbTeam, CbbState, R
                 </ul>
               </>
             )}
+            {!season.postseasonOnly && <MarchWindows calendar={season.postseasonCalendar} season={year} />}
             <ul aria-label={year + ' postseason results'} className="mt-2 space-y-1 text-muted-foreground">
               {season.confFinals.map((game, i) => (
                 <li key={CBB_CONFS[i]}>{confName(CBB_CONFS[i])} final · {label(game.home)} {game.hs}, {label(game.away)} {game.as} · {label(game.winner)} won</li>
@@ -116,6 +132,7 @@ function MarchRecap({ st, my, recap, isChamp, label, signed }: CollegeRecapView<
       <p className="cm-tick-in mt-2 text-xs text-muted-foreground" style={{ animationDelay: revealDelay(0) }}>
         Title game: ({title.homeSeed}) {label(title.home)} vs ({title.awaySeed}) {label(title.away)}, {label(title.winner)} win {Math.max(title.hs, title.as)}-{Math.min(title.hs, title.as)}
       </p>
+      <MarchWindows calendar={st.postseasonCalendar} season={st.season} />
       <div className="mt-2 max-h-44 space-y-0.5 overflow-y-auto text-[11px] text-muted-foreground">
         {ledger.map((g, i) => (
           <p key={`${st.season}:${i}`} className="cm-tick-in" style={{ animationDelay: revealDelay(i + 1) }}>{g.name}: ({g.homeSeed}) {label(g.home)} vs ({g.awaySeed}) {label(g.away)}, {label(g.winner)} advance</p>
@@ -238,6 +255,7 @@ function cbbSport(): CollegeSport<CbbTeam, CbbState, CbbGame, CbbRecruit, Recap>
     init: (id, rng, opts) => {
       const state = initCbb(id, rng, { ...opts, badges: true });
       state.calendar = createCbbSeasonCalendar(state.season);
+      state.postseasonCalendar = createCbbPostseasonCalendar(state.season);
       return state;
     },
     ensureIds: (st, recruits, portal) => { ensureCbbIds(st, recruits, portal); },
@@ -278,8 +296,10 @@ function cbbSport(): CollegeSport<CbbTeam, CbbState, CbbGame, CbbRecruit, Recap>
     fireCoordinator: (st, role) => cbbFireCoordinator(st, role),
     offseason: (st, rng) => {
       const dated = isCbbSeasonCalendar(st.calendar, st.season);
+      const postseasonDated = readCbbPostseasonCalendar(st.postseasonCalendar, st.season);
       const news = cbbOffseason(st, rng, true, true);
       if (dated) st.calendar = createCbbSeasonCalendar(st.season);
+      if (postseasonDated) st.postseasonCalendar = createCbbPostseasonCalendar(st.season);
       return news;
     },
     enableDepth: (st, rng) => cbbEnableDepth(st, rng),

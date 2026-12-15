@@ -84,7 +84,7 @@ import CfbDynastyBoard from '@/components/cfb-dynasty/CfbDynastyBoard';
 import CbbDynastyBoard from '@/components/cbb-dynasty/CbbDynastyBoard';
 import { initCfb, CFB_SCHOOL_MAP } from '@/lib/cfbDynasty';
 import { readCfbSeasonArchive } from '@/lib/cfbSeasonArchive';
-import { isCbbSeasonCalendar } from '@/lib/cbbSeasonCalendar';
+import { isCbbSeasonCalendar, readCbbPostseasonCalendar } from '@/lib/cbbSeasonCalendar';
 import { readCbbSeasonArchive } from '@/lib/cbbSeasonArchive';
 import { isCfbSeasonCalendar } from '@/lib/cfbSeasonCalendar';
 import { initCbb, CBB_SCHOOL_MAP } from '@/lib/cbbDynasty';
@@ -178,7 +178,7 @@ function run(sport: Sport): Step[] {
     const seatNodes = [...kept.querySelectorAll('[data-college-seat]')];
     seatNodes.forEach(n => n.remove());
     // The earlier walkthrough predates the separately verified archives and calendars.
-    kept.querySelectorAll('[data-cfb-season-archive], [data-cbb-season-archive], [data-college-schedule-date], [data-college-date-advance]').forEach(n => n.remove());
+    kept.querySelectorAll('[data-cfb-season-archive], [data-cbb-season-archive], [data-college-schedule-date], [data-college-date-advance], [data-cbb-postseason-calendar]').forEach(n => n.remove());
     const html = kept.innerHTML;
     /* The text without the celebration keyframes, so the head reads as the screen does. */
     const shown = kept.cloneNode(true) as HTMLElement;
@@ -192,7 +192,8 @@ function run(sport: Sport): Step[] {
       const worldInSave = !!parsed?.st && Object.prototype.hasOwnProperty.call(parsed.st, 'worldId');
       const archiveInSave = !!parsed?.st && Object.prototype.hasOwnProperty.call(parsed.st, 'completedSeasons');
       const calendarInSave = !!parsed?.st && Object.prototype.hasOwnProperty.call(parsed.st, 'calendar');
-      if (seatInSave || worldInSave || archiveInSave || calendarInSave) {
+      const postseasonCalendarInSave = !!parsed?.st && Object.prototype.hasOwnProperty.call(parsed.st, 'postseasonCalendar');
+      if (seatInSave || worldInSave || archiveInSave || calendarInSave || postseasonCalendarInSave) {
         if (JSON.stringify(parsed) !== raw) throw new Error(`${sport.name} ${step}: the comparison expects the exact JSON serialization`);
         if (worldInSave && !isSimulationWorldId(parsed.st.worldId)) throw new Error(`${sport.name} ${step}: malformed world identity`);
         delete parsed.st.seat;
@@ -210,6 +211,11 @@ function run(sport: Sport): Step[] {
           if (!valid(parsed.st.calendar, parsed.st.season))
             throw new Error(sport.name + ' ' + step + ': malformed scheduled calendar');
           delete parsed.st.calendar;
+        }
+        if (postseasonCalendarInSave) {
+          if (sport.name !== 'cbb' || !readCbbPostseasonCalendar(parsed.st.postseasonCalendar, parsed.st.season))
+            throw new Error(sport.name + ' ' + step + ': malformed postseason calendar');
+          delete parsed.st.postseasonCalendar;
         }
         raw = JSON.stringify(parsed);
       }

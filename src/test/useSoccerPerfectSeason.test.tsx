@@ -30,10 +30,11 @@ function pickBestXI(game: { result: { current: ReturnType<typeof useSoccerPerfec
   }
 }
 
-function refuseWrites(saveKey: string, shouldRefuse: (run: { revealed: number; completionRecorded: boolean }) => boolean) {
+function refuseWrites(saveKey: string, shouldRefuse: (run: { revealed: number; completionRecorded: boolean }) => boolean, silent = false) {
   const setItem = Storage.prototype.setItem;
   return vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
     if (key === saveKey && shouldRefuse(JSON.parse(value))) {
+      if (silent) return;
       throw new DOMException('Storage full', 'QuotaExceededError');
     }
     setItem.call(this, key, value);
@@ -132,13 +133,13 @@ describe('Soccer Perfect Season saves', () => {
     expect(recordCompletion).toHaveBeenCalledTimes(1);
   });
 
-  it('waits for a durable terminal write and retries the same result exactly once', () => {
+  it.each([false, true])('waits for a durable terminal write and retries once (silent: %s)', silent => {
     const game = renderHook(() => useSoccerPerfectSeason());
     act(() => game.result.current.startDaily());
     pickBestXI(game);
     const draft = localStorage.getItem(dailyKey);
     expect(draft).toBe(JSON.stringify(game.result.current.run));
-    const refused = refuseWrites(dailyKey, run => run.completionRecorded);
+    const refused = refuseWrites(dailyKey, run => run.completionRecorded, silent);
 
     act(() => game.result.current.finishSeason());
     expect(game.result.current.view?.finished).toBe(true);

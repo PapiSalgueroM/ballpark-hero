@@ -10,6 +10,8 @@ import { chromium } from '../lib/playwrightLoader.mjs';
 const path = '/cbb-dynasty';
 const key = 'cbb-dynasty-save-v1';
 const postseasonOnly = process.argv.includes('--postseason-only');
+const marchCalendar = process.argv.includes('--march-calendar');
+assert.ok(!postseasonOnly || !marchCalendar);
 const dist = process.env.CBB_ARCHIVE_DIST || 'dist';
 const site = new URL(process.env.BASE || 'http://127.0.0.1:' + (process.env.CBB_ARCHIVE_PORT || 45526));
 assert(['http:', 'https:'].includes(site.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname));
@@ -45,7 +47,25 @@ const windows = [
   ['2027-01-25', '2027-01-28'], ['2027-02-08', '2027-02-11'], ['2027-02-22', '2027-02-25'],
   ['2027-03-01', '2027-03-06'],
 ];
+const marchWindows = { version: 1, windows: [
+  { stage: 'Conference finals', from: '2027-03-13', through: '2027-03-14' },
+  { stage: 'Round of 32', from: '2027-03-20', through: '2027-03-21' },
+  { stage: 'Sweet 16', from: '2027-03-25', through: '2027-03-26' },
+  { stage: 'Elite Eight', from: '2027-03-27', through: '2027-03-28' },
+  { stage: 'Final Four', from: '2027-04-03', through: '2027-04-03' },
+  { stage: 'National Championship', from: '2027-04-05', through: '2027-04-05' },
+] };
 const conf = { B1G: 'Big Ten', B12: 'Big 12', BE: 'Big East', MM: 'Mid-Majors' };
+const marchList = section => section.getByRole('list', { name: 'Modeled postseason windows' });
+
+async function reviewMarchWindows(section) {
+  const rows = marchList(section).getByRole('listitem');
+  assert.equal(await rows.count(), marchWindows.windows.length);
+  for (const [i, { stage, from, through }] of marchWindows.windows.entries()) {
+    assert.ok((await rows.nth(i).textContent()).startsWith(stage + ' · '));
+    assert.deepEqual(await dates(rows.nth(i)), from === through ? [from] : [from, through]);
+  }
+}
 
 async function seed(page) {
   await page.evaluate(() => {
@@ -63,7 +83,7 @@ async function refuseOnce(page, kind) {
     window.cbbRefusal = [];
     Storage.prototype.setItem = function (name, bytes) {
       const target = this === localStorage && name === key
-        && (kind === 'date' ? JSON.parse(bytes).st.round === 7 : JSON.parse(bytes).phase === 'recruit');
+        && (kind === 'date' ? JSON.parse(bytes).st.round === 7 : JSON.parse(bytes).phase === kind);
       if (target) {
         window.cbbRefusal.push(bytes);
         if (window.cbbRefusal.length === 1) {
@@ -117,7 +137,7 @@ async function playThroughJan14(page) {
   return sha(manual);
 }
 
-async function review(page, archive, dated) {
+async function review(page, archive, dated, marchDated = marchCalendar) {
   const panel = past(page);
   await panel.getByText('Past seasons', { exact: true }).click();
   await panel.getByText('Duke · 2026', { exact: true }).click();
@@ -134,6 +154,8 @@ async function review(page, archive, dated) {
       archive.regular.map(game => 'Round ' + game.round + ' · ' + (game.home ? 'vs ' : 'at ') + names[game.opp]
         + ' · ' + (game.won ? 'W ' : 'L ') + game.us + '-' + game.them));
   }
+  if (marchDated) await reviewMarchWindows(panel);
+  else if (marchCalendar) assert.equal(await marchList(panel).count(), 0);
   const namesByRound = [...CBB_CONFS.map(id => (conf[id] || id) + ' final'), ...archive.bracket.map(game => game.name)];
   assert.deepEqual(await march.getByRole('listitem').allTextContents(), [...archive.confFinals, ...archive.bracket].map((game, i) =>
     namesByRound[i] + ' · ' + names[game.home] + ' ' + game.hs + ', ' + names[game.away] + ' ' + game.as + ' · ' + names[game.winner] + ' won'));
@@ -237,6 +259,8 @@ try {
       const opening = await raw(page);
       assert.deepEqual(JSON.parse(opening).st.calendar, { version: 1, opening: '2026-11-02' },
         'The new CBB world must save its modeled opening date.');
+      if (marchCalendar) assert.deepEqual(JSON.parse(opening).st.postseasonCalendar, marchWindows,
+        'The new CBB world must record its six postseason windows.');
       await button(page, 'Schedule').click();
       const upcoming = page.getByRole('list', { name: 'Upcoming round windows' });
       assert.deepEqual(await dates(upcoming), windows.flat());
@@ -249,7 +273,16 @@ try {
       await final.waitFor();
       assert.equal(await button(page, 'Play through date').count(), 0);
       assert.deepEqual(await dates(page.locator('[data-college-schedule-date]')), windows[9]);
+      const beforeFinal = await raw(page);
+      if (marchCalendar) await refuseOnce(page, 'recap');
       await final.click();
+      if (marchCalendar) {
+        await button(page, 'Retry save').waitFor();
+        assert.equal(await raw(page), beforeFinal);
+        assert.equal(await marchList(page).count(), 0);
+        assert.equal(await page.getByText(/National Player of the Year:/).count(), 0);
+        await button(page, 'Retry save').click();
+      }
       const trail = button(page, 'Hit the recruiting trail');
       await trail.waitFor();
       const closed = JSON.parse(await raw(page));
@@ -260,6 +293,16 @@ try {
         [2026, 'DUKE', 20, 6, 31]);
       assert.deepEqual([archive.regular, archive.confFinals, archive.bracket, archive.champion, archive.calendar],
         [closed.st.mySlate, closed.march.result.confFinals, closed.march.result.bracket, closed.march.result.champion, closed.st.calendar]);
+      if (marchCalendar) {
+        const accepted = await raw(page);
+        assert.deepEqual(await page.evaluate(() => window.cbbRefusal), [accepted, accepted]);
+        assert.deepEqual(archive.postseasonCalendar, marchWindows);
+        await reviewMarchWindows(page);
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await trail.waitFor();
+        await reviewMarchWindows(page);
+        assert.equal(await raw(page), accepted);
+      }
 
       delete closed.st.completedSeasons;
       const earlier = JSON.stringify(closed);
@@ -285,6 +328,8 @@ try {
       const reopened = JSON.parse(next);
       assert.deepEqual([reopened.st.season, reopened.st.round, reopened.st.mySlate, reopened.st.completedSeasons], [2027, 1, [], [archive]]);
       assert.deepEqual(reopened.st.calendar, { version: 1, opening: '2027-11-01' });
+      if (marchCalendar) assert.deepEqual(reopened.st.postseasonCalendar.windows.at(-1),
+        { stage: 'National Championship', from: '2028-04-03', through: '2028-04-03' });
       await page.reload({ waitUntil: 'domcontentloaded' });
       await button(page, 'Schedule').click();
       await review(page, archive, true);
@@ -306,6 +351,22 @@ try {
         await button(page, 'Play Round 1').waitFor();
         assert.equal(await button(page, 'Play through date').count(), 0);
         assert.equal(await raw(page), undated);
+      }
+      if (marchCalendar) {
+        const altered = structuredClone(marchWindows);
+        altered.windows.at(-1).through = '2027-04-06';
+        for (const ineligible of [undefined, altered]) {
+          const edited = JSON.parse(next);
+          edited.st.completedSeasons[0].postseasonCalendar = ineligible;
+          const undatedMarch = JSON.stringify(edited);
+          assert.notEqual(undatedMarch, next);
+          await put(page, undatedMarch);
+          await page.reload({ waitUntil: 'domcontentloaded' });
+          await button(page, 'Schedule').click();
+          await review(page, archive, true, false);
+          assert.equal(await raw(page), undatedMarch);
+        }
+        console.log(width + 'px: all six postseason windows matched the saved calendar through an exact final-round retry and 2027 rollover.');
       }
       assert.deepEqual(errors, []);
       console.log(width + 'px (' + timezoneId + '): Jan 14 exact ' + jan14 + '; 20 regular and 37 March scores, champion '

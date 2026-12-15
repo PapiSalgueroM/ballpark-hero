@@ -57,7 +57,8 @@ export type CollegePhase = 'pick' | 'season' | 'recap' | 'recruit' | 'market';
 type CollegeRoundWindow = { from: string; through: string };
 
 export function CollegeRoundWindowDates({ from, through }: CollegeRoundWindow) {
-  return <><time dateTime={from}>{shortDate(parseIsoDate(from))}</time> to <time dateTime={through}>{shortDate(parseIsoDate(through))}</time></>;
+  const first = <time dateTime={from}>{shortDate(parseIsoDate(from))}</time>;
+  return from === through ? first : <>{first} to <time dateTime={through}>{shortDate(parseIsoDate(through))}</time></>;
 }
 
 type Tab = 'team' | 'play' | 'schedule' | 'rankings' | 'standings';

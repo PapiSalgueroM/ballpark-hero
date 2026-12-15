@@ -7,8 +7,9 @@ const base = new URL(process.env.BASE ?? 'http://127.0.0.1:4271');
 assert(base.protocol === 'http:' && base.hostname === '127.0.0.1');
 const bundle = process.env.NBA_ROUND_RNG_BUNDLE ?? process.env.NBA_DATE_ADVANCE_BUNDLE;
 assert(/^index-[\w-]+\.js$/.test(bundle), 'Pin the exact built asset.');
+const postseason = process.argv.includes('--postseason');
 const control = process.env.NBA_ROUND_RNG_CONTROL ?? '';
-assert(['', 'ignore-version'].includes(control));
+assert(['', postseason ? 'ignore-postseason-version' : 'ignore-version'].includes(control));
 const key = 'nba-front-office-save-v1';
 const world = '00000000000000000000000000000001';
 const read = page => page.evaluate(key => localStorage.getItem(key), key);
@@ -64,6 +65,15 @@ async function regular(page, round) {
   await page.waitForFunction(({ key, round }) => JSON.parse(localStorage.getItem(key))?.league.round === round + 1, { key, round });
 }
 
+async function draft(page) {
+  await page.reload();
+  await page.getByRole('button', { name: 'Go to the draft', exact: true }).click();
+  await page.locator('[data-lottery-continue]').click();
+  await page.locator('[data-gm-draft-staff]').click();
+  await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.league.season === 2027, key);
+  return read(page);
+}
+
 try {
   for (const width of [390, 1280]) {
     const opening = await play(width, async page => {
@@ -72,13 +82,15 @@ try {
       const fresh = JSON.parse(await read(page));
       assert.equal(fresh.worldId, world);
       assert.equal(fresh.league.regularRngVersion, 1, 'NBA_REGULAR_RNG_MARKER is required on the accepted new world.');
+      if (postseason) assert.equal(fresh.league.postseasonRngVersion, 1, 'NBA_POSTSEASON_RNG_MARKER is required on the accepted new world.');
       assert.equal(fresh.league.regularCalendar.opening, '2026-10-20');
       assert(!teamIds(fresh.league).some(id => id.startsWith('nba-tipoff-')));
       if (control === 'ignore-version') delete fresh.league.regularRngVersion;
+      if (control === 'ignore-postseason-version') delete fresh.league.postseasonRngVersion;
       return JSON.stringify(fresh);
     });
 
-    const { ordinary, rollover, earlierIds, reserveCount } = await play(width, async page => {
+    const { ordinary, preFinal, recapRaw, rollover, earlierIds, reserveCount } = await play(width, async page => {
       await openPlay(page);
       await page.evaluate(() => {
         window.nbaRoundRngProbe.originalRandom = Math.random;
@@ -89,27 +101,53 @@ try {
       const ids = teamIds(JSON.parse(ordinary).league);
       const reserveCount = ids.filter(id => id.startsWith(`nba-tipoff-${world}-2026-`)).length;
       assert.equal(new Set(ids).size, ids.length);
-      if (control) return { ordinary, reserveCount };
+      if (control === 'ignore-version') return { ordinary, reserveCount };
       await page.evaluate(() => { Math.random = window.nbaRoundRngProbe.originalRandom; });
       for (let round = 4; round < 20; round++) await regular(page, round);
+      const preFinal = await read(page);
+      if (postseason) await page.evaluate(() => { Math.random = () => .001; });
       await page.getByRole('button', { name: 'Final stretch + playoffs', exact: true }).click();
       await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.phase === 'recap', key);
-      const recap = JSON.parse(await read(page));
+      const recapRaw = await read(page);
+      const recap = JSON.parse(recapRaw);
       assert.equal(recap.postseason.series.length, 21);
       const earlierIds = injuryIds(recap.roundHistory.rounds);
       assert(earlierIds.length > 0, 'Check nonempty archived player identities.');
-      await page.reload();
-      await page.getByRole('button', { name: 'Go to the draft', exact: true }).click();
-      await page.locator('[data-lottery-continue]').click();
-      await page.locator('[data-gm-draft-staff]').click();
-      await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.league.season === 2027, key);
-      const rollover = await read(page);
+      if (control === 'ignore-postseason-version') return { ordinary, preFinal, recapRaw, earlierIds, reserveCount };
+      const rollover = await draft(page);
       const next = JSON.parse(rollover);
       assert.equal(next.worldId, world);
       assert.equal(next.league.round, 1);
       assert.deepEqual(injuryIds(next.league.roundArchive[0].rounds), earlierIds);
-      return { ordinary, rollover, earlierIds, reserveCount };
+      return { ordinary, preFinal, recapRaw, rollover, earlierIds, reserveCount };
     }, opening);
+
+    if (postseason) {
+      await play(width, async page => {
+        await openPlay(page);
+        await page.evaluate(() => { Math.random = () => .999; window.nbaRoundRngProbe.hold = true; });
+        await page.getByRole('button', { name: 'Final stretch + playoffs', exact: true }).click();
+        await page.getByRole('alert').getByText(/Franchise progress is not saved/).waitFor();
+        assert.equal(digest(await read(page)), digest(preFinal));
+        assert.equal(await page.getByText(/win the 2026 title/).count(), 0);
+        const [prepared] = await page.evaluate(() => window.nbaRoundRngProbe.attempts);
+        assert.equal(digest(prepared), digest(recapRaw), 'NBA_POSTSEASON_RNG_PARITY requires an exact committed recap across documents.');
+        await page.evaluate(() => { window.nbaRoundRngProbe.hold = false; Math.random = () => .33; });
+        await page.getByRole('button', { name: 'Retry save', exact: true }).click();
+        await page.getByText(/win the 2026 title/).waitFor();
+        const attempts = await page.evaluate(() => window.nbaRoundRngProbe.attempts);
+        assert.deepEqual(attempts.map(digest), [digest(recapRaw), digest(recapRaw)]);
+        assert.equal(digest(await read(page)), digest(recapRaw));
+        const recap = JSON.parse(recapRaw);
+        assert.equal(recap.league.champions.at(-1).team, recap.postseason.champion);
+        assert.equal(recap.roundHistory.rounds.length, 20);
+        assert.equal(recap.league.cap, JSON.parse(preFinal).league.cap);
+        const accepted = JSON.parse(await draft(page));
+        assert.deepEqual(accepted.league.roundArchive[0], JSON.parse(rollover).league.roundArchive[0]);
+        assert.equal(accepted.league.roundArchive[0].postseason.series.length, 21);
+        console.log(`${width}px: exact ${recap.postseason.champion} recap and tax, 20 regular receipts, 21 playoff series, and matching archive ${digest(recapRaw)}.`);
+      }, preFinal);
+    }
 
     await play(width, async page => {
       await openPlay(page);

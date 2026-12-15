@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { recordCompletion } from '@/lib/completions';
 import { getTodayET } from '@/lib/dateUtils';
 import { randomSeed } from '@/lib/perfectSeason';
-import { getStorageTrouble, holdPendingSave } from '@/lib/safeStorage';
+import { getStorageTrouble, holdPendingSave, safeSetItem } from '@/lib/safeStorage';
 import {
   SOCCER_PS_GAMES, SOCCER_PS_SLOTS, SOCCER_PS_VERSION,
   applySoccerAction, createSoccerRun, deriveSoccerRun, restoreSoccerRun,
@@ -48,10 +48,9 @@ export function useSoccerPerfectSeason() {
   const apply = (next: SoccerPSRun, before = savedRef.current[next.mode].raw) => {
     activate(next);
     const raw = JSON.stringify(next);
-    try {
-      localStorage.setItem(saveKey(next.mode), raw);
+    if (safeSetItem(saveKey(next.mode), raw)) {
       remember(next.mode, { run: next, invalid: false, raw });
-    } catch {
+    } else {
       remember(next.mode, { run: next, invalid: false, raw: before, refused: true });
     }
   };
@@ -72,8 +71,7 @@ export function useSoccerPerfectSeason() {
           if (runRef.current?.mode === mode) activate(newer.run);
           return true;
         }
-        localStorage.setItem(saveKey(mode), bytes);
-        written = true;
+        written = safeSetItem(saveKey(mode), bytes);
       }
     } catch {
       // Keep this result until the browser accepts it or a newer save takes its place.
