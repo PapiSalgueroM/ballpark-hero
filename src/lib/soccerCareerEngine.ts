@@ -192,7 +192,7 @@ import { getBootEvents } from "./soccerCareerBoot";
 /* Round 973: the academy focus. soccerCareerAcademy imports nothing from
    here, so this is a one way edge. */
 import { academyCohortPreview, bookedAcademyCohort, settleAcademyCohort, type AcademyCohortCancellation, type AcademyCohortChoice, type AcademyCohortPreview, type AcademyCohortReceipt } from './soccerCareerAcademyCohort';
-import { academyPlacementOf, academyReportReceipt, applyAcademyFocus, hasFirstTeamPlacement, PLACEMENT_SENIOR_GAMES, PLACEMENT_YOUTH_GAMES, type AcademyReportReceipt } from "./soccerCareerAcademy";
+import { academyPlacementOf, academyReportReceipt, applyAcademyFocus, hasFirstTeamPlacement, PLACEMENT_SENIOR_GAMES, PLACEMENT_YOUTH_GAMES, type AcademyReportReceipt, type SoccerCareerStartAge } from "./soccerCareerAcademy";
 /* Round 1047: the Season Centre's moments ledger. momentsSave imports
    nothing, so this is a one way edge too. */
 import { readSeasonMoments, type SeasonMomentsSave } from "./season/momentsSave";
@@ -5151,14 +5151,16 @@ export function initCareer(
      only when that club is in the start year's list; without it the draw
      below runs exactly as it always has. */
   academyName?: string | null,
+  startAge: SoccerCareerStartAge = 16,
 ): CareerState {
   const yearClubs = adjustClubsForYear(clubs, startYear).filter(club => careerClubAllowed(club));
   const academyClub = (academyName ? yearClubs.find(c => c.name === academyName) : undefined)
     ?? getYouthAcademyClub(yearClubs, nationality, overall);
   // Round 80: one text waiting on day one so the phone is alive immediately
-  const seedTexts = pickPhoneTexts(16, "youth", [], 1);
+  const age = startAge === 13 ? 13 : 16;
+  const seedTexts = pickPhoneTexts(age, "youth", [], 1);
   const created: CareerState = {
-    playerName, nationality, position, era, age: 16,
+    playerName, nationality, position, era, age,
     // Round 78: the hidden ceiling this career will fight to reach.
     // Round 79: clamped above the final overall, since the point-spend build
     // editor can nudge a keeper's overall a few points past the roll.
@@ -5181,14 +5183,14 @@ export function initCareer(
     })),
     currentClub: `${academyClub.name} Youth`, currentClubCountry: academyClub.country,
     currentClubTier: academyClub.tier, currentClubColor: academyClub.color, currentLeague: academyClub.league,
-    contractYearsLeft: 2, weeklyWage: 500, marketValue: 0.1, ...stats, overall,
+    contractYearsLeft: age === 13 ? 0 : 2, weeklyWage: age === 13 ? 0 : 500, marketValue: 0.1, ...stats, overall,
     seasons: [{
-      year: startYear, age: 16, club: `${academyClub.name} Youth`, clubCountry: academyClub.country, clubTier: academyClub.tier,
+      year: startYear, age, club: `${academyClub.name} Youth`, clubCountry: academyClub.country, clubTier: academyClub.tier,
       apps: 0, goals: 0, assists: 0, cleanSheets: 0, yellowCards: 0, redCards: 0, rating: 0,
       leagueTitle: false, domesticCup: false, championsLeague: false, worldCup: false, ballonDor: false, ballonDorRank: null, type: "youth",
       intApps: 0, intGoals: 0, intAssists: 0, intRating: 0, tournament: null, tournamentResult: null,
     }],
-    events: [`📋 Joined ${academyClub.name} Youth Academy aged 16`],
+    events: [`📋 Joined ${academyClub.name} Youth Academy aged ${age}`],
     retired: false, phase: "youth", pendingOffers: [], pendingSummary: null, transferSituation: null, loan: null, pendingLoanOffers: null,
     pendingEvents: [], lastEventId: null, statBoostNextSeason: {}, pendingNews: [],
     internationalCareer: false, sponsorDeal: null, totalEarnings: 0,

@@ -68,7 +68,7 @@ export function SoccerCareerFrame({ active = false, showPromotion = false, child
           title="Soccer Career Simulator | DoUKnowBall"
           description="Live out your soccer dream in a season by season career simulator. Create a player, join a youth academy, develop skills, sign contracts, win trophies, and compete for the Ballon d'Or."
           howToPlay={[
-            "Create your player: choose name, nationality, position, and starting era to begin your career.",
+            "Create your player and choose a starting age of 13 or 16. Senior contract offers arrive at 17.",
             "Each season, develop your skills through training, handle contract offers, and compete for trophies.",
             "Win the Ballon d'Or, lead your team to World Cup glory, and build a legendary career timeline."
           ]}

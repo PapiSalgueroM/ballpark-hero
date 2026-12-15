@@ -25,7 +25,7 @@ import type { CareerState, CMPlayer, MarketPlayer, SquadRole } from '@/lib/clubM
 import { money } from '@/lib/clubManager';
 import { staffLevel } from '@/lib/clubManagerStaff';
 import { valuationTighten } from '@/lib/clubManagerXp';
-import { VALUATION_EXACT_AT, bandRead, type OfferVerdict, type ValuationRead } from '@/lib/gmDealTable';
+import { VALUATION_EXACT_AT, bandRead, dealCloseness, offerVerdict, type OfferVerdict, type ValuationRead } from '@/lib/gmDealTable';
 
 /*
  * Round 908: the fee table (what an offer reads as, the closeness meter, what
@@ -159,6 +159,15 @@ export function valuationLine(state: CareerState, mp: MarketPlayer): string {
  */
 export const ASK_CONVERGENCE = 0.4;
 
+export function marketOfferRead(packageValue: number, ask: number, protectedFee?: number): { verdict: OfferVerdict; closeness: number } {
+  const verdict = offerVerdict(packageValue, ask);
+  const closeness = dealCloseness(packageValue, ask);
+  if (protectedFee !== undefined && packageValue < protectedFee) {
+    return { verdict: verdict === 'agreed' ? 'counter' : verdict, closeness: Math.min(closeness, 99) };
+  }
+  return { verdict, closeness };
+}
+
 /* ================================================================== */
 /* 3. Loans that carry terms                                          */
 /* ================================================================== */
@@ -272,11 +281,11 @@ export function expectedRole(mp: MarketPlayer): SquadRole {
  * years tick down at the summer rollover before a ball is kicked, so a one
  * year deal is a player who walks without ever playing under it.
  */
-export function askingTerms(mp: MarketPlayer): PersonalTerms {
+export function askingTerms(mp: MarketPlayer, wageScale = 1): PersonalTerms {
   const value = mp.value ?? mp.price;
   const market = Math.max(1, Math.round(Math.pow(Math.max(0.5, value), 0.72) * 3.6));
   const leverage = mp.age <= 23 ? 1.15 : mp.age <= 29 ? 1.3 : 0.95;
-  const wage = Math.max(1, Math.round(market * leverage));
+  const wage = Math.max(1, Math.round(market * leverage * wageScale));
   const years = mp.age >= 29 ? 2 : 4;
   const bonus = Math.max(0.1, Math.round(wage * years * 0.045 * 10) / 10);
   return { years, wage, bonus, role: expectedRole(mp) };

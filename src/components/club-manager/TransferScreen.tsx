@@ -26,7 +26,7 @@ import type { CareerState, CMPlayer, MarketPlayer, TransferStatus, DealExtras } 
    meter the engine judges with, so what the bar says while you are typing and
    what happens when you press send can never disagree. */
 import {
-  MAX_TERMS_YEARS, MIN_TERMS_YEARS, dealCloseness, offerVerdict, termsCloseness,
+  MAX_TERMS_YEARS, MIN_TERMS_YEARS, marketOfferRead, termsCloseness,
   termsVerdict, valuationLine, wageRoom, wageRoomLine, loanOutTermsFor,
 } from '@/lib/clubManagerDeals';
 import type { PersonalTerms } from '@/lib/clubManagerDeals';
@@ -169,6 +169,7 @@ export function TransferScreen({
      produced 180 out of an intended 80. The bid box above never had this
      because it keeps its own string, which is the shape copied here. */
   const [wageText, setWageText] = useState('');
+  const [bonusText, setBonusText] = useState('');
   const noteAnchor = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (noteAnchor.current) noteAnchor.current.style.bottom = deskNote ? bannerClearance() : '';
@@ -268,12 +269,16 @@ export function TransferScreen({
      phase and on what he is currently asking for, so his counter moves the
      sliders under you the way a counter should. */
   const wantKey = neg?.phase === 'terms' && neg.terms
-    ? `${neg.terms.want.years}:${neg.terms.want.wage}:${neg.terms.want.bonus}:${neg.terms.want.role}`
+    ? `${neg.player.club}:${neg.player.name}:${neg.terms.want.years}:${neg.terms.want.wage}:${neg.terms.want.bonus}:${neg.terms.want.role}`
     : '';
   useEffect(() => {
     if (!wantKey) return;
     const want = career.negotiation?.terms?.want;
-    if (want) { setTerms({ ...want }); setWageText(String(want.wage)); }
+    if (want) {
+      setTerms({ ...want });
+      setWageText(String(want.wage));
+      setBonusText(String(want.bonus));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantKey]);
 
@@ -358,7 +363,7 @@ export function TransferScreen({
   const rivalPrice = neg?.rivalBidder ? neg.rivalOffer : null;
   const closingLabel = rivalPrice != null ? 'Beat rival' : 'Meet ask';
   const closingBid = !neg ? 0 : rivalPrice != null
-    ? Math.max(rivalPrice * 1.06 - structureBonus, neg.theirAsk * 0.97 - structureBonus)
+    ? Math.max(rivalPrice * 1.06, neg.theirAsk * 0.97, neg.player.marketLeverage?.protectedFee ?? 0) - structureBonus
     : Math.max(0.1, neg.theirAsk - structureBonus);
 
   /* Round 506: the closeness meter, read off the same two functions the
@@ -368,12 +373,9 @@ export function TransferScreen({
   const typedPackage = neg && neg.status === 'open' && neg.phase !== 'terms'
     ? dealPackageValue(career, neg.theirAsk, typedBid, dealExtras)
     : 0;
-  const typedCloseness = neg && neg.status === 'open' && neg.phase !== 'terms'
-    ? dealCloseness(typedPackage, neg.theirAsk)
-    : 0;
-  const typedVerdict = neg && neg.status === 'open' && neg.phase !== 'terms'
-    ? offerVerdict(typedPackage, neg.theirAsk)
-    : 'counter';
+  const { verdict: typedVerdict, closeness: typedCloseness } = neg && neg.status === 'open' && neg.phase !== 'terms'
+    ? marketOfferRead(typedPackage, neg.theirAsk, neg.player.marketLeverage?.protectedFee)
+    : { verdict: 'counter' as const, closeness: 0 };
   /* Round 507 fix: makeOffer runs the beat the rival check BEFORE it asks
      offerVerdict, and returns early when the package does not beat the rival's
      cash. The meter only read offerVerdict, so with a rival ahead it could sit
@@ -534,6 +536,12 @@ export function TransferScreen({
 
           {neg.status === 'open' && neg.phase !== 'terms' && (
             <>
+              {neg.player.marketLeverage && <p className="mb-1 text-[11px] text-muted-foreground">
+                {neg.player.marketLeverage.protectedFee !== undefined && <>The club is protecting a key player.{' '}</>}
+                {neg.player.marketLeverage.wageScale !== 1 && (neg.player.marketLeverage.wageScale > 1
+                  ? 'The player needs convincing.'
+                  : 'The player is open to a move up.')}
+              </p>}
               <div className="flex items-center gap-3 text-[11px] mb-1">
                 <span className="text-foreground">Their ask: <span className="font-bold text-gold">{money(neg.theirAsk)}</span></span>
                 {neg.myOffer !== null && <span className="text-muted-foreground">Your last: {money(neg.myOffer)}</span>}
@@ -700,6 +708,9 @@ export function TransferScreen({
               {buybackTermsId && <p className="mb-2 rounded-md border border-border p-2 text-xs">
                 The buyback fee is fixed. Your club pays the fee and signing bonus if he signs.
               </p>}
+              {neg.releaseClauseFee !== undefined && <p className="mb-2 rounded-md border border-border p-2 text-xs">
+                Release clause {money(neg.releaseClauseFee)} to {neg.player.club}. Agree his wages, signing bonus and contract length before the fee is paid.
+              </p>}
               {neg.agreedExtras?.appearanceTrigger && <p className="mb-2 rounded-md border border-border p-2 text-xs">
                 {money(neg.agreedFee ?? 0)} transfer fee at signing. {money(neg.agreedExtras.addOn ?? 0)} more if {neg.player.name} makes {neg.agreedExtras.appearanceTrigger} league appearances for {career.clubName}.
                 {' '}Maximum transfer fee {money((neg.agreedFee ?? 0) + (neg.agreedExtras.addOn ?? 0))}. His signing bonus and wages are separate.
@@ -765,8 +776,14 @@ export function TransferScreen({
                     inputMode="decimal"
                     min={0}
                     step={0.5}
-                    value={terms.bonus}
-                    onChange={e => setTerms({ ...terms, bonus: Math.max(0, Math.round((parseFloat(e.target.value) || 0) * 10) / 10) })}
+                    value={bonusText}
+                    onChange={e => {
+                      const raw = e.target.value;
+                      setBonusText(raw);
+                      const value = raw === '' ? 0 : Number(raw);
+                      if (Number.isFinite(value) && value >= 0) setTerms({ ...terms, bonus: Math.round(value * 10) / 10 });
+                    }}
+                    onBlur={() => setBonusText(String(terms.bonus))}
                     aria-label="Signing bonus in millions"
                     className="h-7 flex-1 text-[11px]"
                   />
@@ -839,7 +856,11 @@ export function TransferScreen({
                      number left the box showing what you typed while the deal
                      was proposed and signed at his figure: the screen said 80k
                      and the contract said 120k. */
-                  onClick={() => { setTerms({ ...want }); setWageText(String(want.wage)); }}
+                  onClick={() => {
+                    setTerms({ ...want });
+                    setWageText(String(want.wage));
+                    setBonusText(String(want.bonus));
+                  }}
                   className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-border bg-card text-foreground hover:border-primary transition-all"
                 >
                   Give him what he wants
@@ -1037,7 +1058,7 @@ export function TransferScreen({
           />
           <div ref={marketList} className="bg-card border border-border rounded-xl p-2 max-h-96 overflow-y-auto">
             {filtered.map(m => {
-              const clause = releaseClauseOf(m, career.season);
+              const clause = releaseClauseOf(m, career.season, career);
               const canLoan = loanEligible(career, m) && loansUsed < 2;
               const negBusy = !!(neg && neg.status === 'open');
               const cold = (career.coldNames ?? []).includes(m.name);
@@ -1080,10 +1101,11 @@ export function TransferScreen({
                       {clause !== null && (
                         <button
                           onClick={() => onClause(m)}
-                          disabled={clause > career.budget}
-                          title={`Release clause: pay ${money(clause)} and the deal is instant`}
+                          disabled={negBusy || cold || clause > career.budget}
+                          title={`Agree personal terms at the ${money(clause)} release clause`}
+                          aria-label={`Open release-clause talks for ${m.name}`}
                           className={cn('flex-1 px-1.5 py-0.5 rounded text-[9px] font-bold border transition-all inline-flex items-center justify-center gap-0.5',
-                            clause <= career.budget ? 'border-gold/50 text-gold hover:bg-gold/10' : 'border-border text-muted-foreground cursor-not-allowed')}
+                            !negBusy && !cold && clause <= career.budget ? 'border-gold/50 text-gold hover:bg-gold/10' : 'border-border text-muted-foreground cursor-not-allowed')}
                         >
                           <Zap className="w-2.5 h-2.5" />{money(clause)}
                         </button>

@@ -8,7 +8,7 @@ import {
   marketForScreen, buyPlayer, autoPickXI, nextFixture, sortedLeagueTable,
   leaguePosition, currentSeasonScore, saveCareer, loadCareer, clearCareer, savedCareerEraId, savedCareerFixtureKey, leagueOf,
   startNegotiation, startBuybackNegotiation, buybackOptionsOf, makeOffer, offerTerms, exerciseLoanOption, breakLoan, recallLoanedPlayer, walkAway, respondApproach, expandGround, buyWageRoom, wageCapOf,
-  enterWilderness, wildernessWeek, acceptWildernessJob, takeNationJob, applyForNationJob, leaveNationJob, setNationMentality, payClause, loanIn, acceptBid, rejectBid, playPreseasonFriendly,
+  enterWilderness, wildernessWeek, acceptWildernessJob, takeNationJob, applyForNationJob, leaveNationJob, setNationMentality, startReleaseClauseNegotiation, loanIn, acceptBid, rejectBid, playPreseasonFriendly,
   answerMessage, setTransferStatus, loanOutPlayer, renewContract, renewContractWithClause,
   offerPlayingTimeAgreement, revisePlayingTimeAgreement,
   upgradeAcademy, hireScout, recallScout, promoteProspect, releaseProspect, setTrainingPlan, setShortTurnaroundRecovery,
@@ -1624,9 +1624,12 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   }, []);
 
   const clause = useCallback((mp: MarketPlayer) => {
-    explain(mp, 'clause');
-    setCareer(prev => (prev ? payClause(prev, mp) ?? prev : prev));
-  }, [explain]);
+    void afterClubManagerSave(commitClubAction(now => startReleaseClauseNegotiation(now, mp)), saved => {
+      if (saved) return;
+      const now = careerRef.current;
+      setDeskNote((now && doorRefusal(now, mp, 'clause')) ?? 'The release-clause talks could not be opened. Check the current deal and try again.');
+    });
+  }, [commitClubAction]);
 
   const loan = useCallback((mp: MarketPlayer) => {
     explain(mp, 'loan');
@@ -1680,7 +1683,14 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   }, [commitClubAction]);
 
   const proposeTerms = useCallback((terms: PersonalTerms) => {
-    const optionId = careerRef.current?.negotiation?.buybackId;
+    const negotiation = careerRef.current?.negotiation;
+    if (negotiation?.releaseClauseFee !== undefined) {
+      void afterClubManagerSave(commitClubAction(now => now.negotiation === negotiation ? offerTerms(now, terms) : null), saved => {
+        if (!saved) setDeskNote('The release-clause offer could not be saved. Try these terms again.');
+      });
+      return;
+    }
+    const optionId = negotiation?.buybackId;
     if (optionId === undefined) {
       proposeOrdinaryTerms(terms);
       return;

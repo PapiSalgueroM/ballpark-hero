@@ -44,7 +44,8 @@ vi.mock('@/components/ui/select', () => ({
 import * as E from '@/lib/soccerCareerEngine';
 import { attrTreeFor, defaultPhysique } from '@/lib/soccerCareerAttributes';
 import { adjustClubsForYear } from '@/lib/careerEras';
-import { isSoccerCareerSave, parseSoccerCareerSave } from '@/lib/soccerCareerSave';
+import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION } from '@/lib/soccerCareerSave';
+import { withFirstTeamTraining } from '@/lib/soccerCareerAcademy';
 import SoccerCareer, { getCreationSupport } from '@/pages/SoccerCareer';
 import { SoccerCareerCreator } from '@/components/soccer-career/SoccerCareerCreator';
 import { reloadToRetryChunk } from '@/lib/freshBuild';
@@ -102,7 +103,7 @@ function snapshot(view: ReturnType<typeof render>, pos: string) {
 function assertStarted(view: ReturnType<typeof render>, pos: string, shown: NonNullable<ReturnType<typeof preview>>) {
   const state = saved(); expect(state).not.toBeNull();
   expect(state!.playerName).toBe('Roll Tester'); expect(state!.nationality).toBe('England'); expect(state!.position).toBe(pos);
-  expect(state!.era).toBe('2020-24'); expect(state!.age).toBe(16); expect(state!.phase).toBe('youth');
+  expect(state).toMatchObject({ era: '2020-24', age: 16, phase: 'youth', contractYearsLeft: 2, weeklyWage: 500 });
   expect(state!.startingOverall).toBe(shown.overall); expect(state!.overall).toBe(shown.overall);
   for (const [key, value] of Object.entries(shown.stats)) expect(state![key as keyof E.CareerState]).toBe(value);
   expect(state!.physique).toEqual(defaultPhysique(pos)); expect(state!.attrShape).toEqual({});
@@ -128,22 +129,91 @@ describe('Soccer Career creation roll belongs to its selected position', () => {
     for (const [index, value] of ['England', 'ST', '2020-24'].entries()) {
       fireEvent.change(first.container.querySelectorAll('select')[index], { target: { value } });
     }
+    fireEvent.click(first.getByRole('radio', { name: '13' }));
     roll(first);
     position(first, 'GK');
     first.unmount();
 
     const second = render(<MemoryRouter><SoccerCareerCreator onBegin={onBegin} loadSupport={async () => getCreationSupport()} /></MemoryRouter>);
     expect(second.getByLabelText('Player Name')).toHaveValue('Reload Tester');
+    expect(second.getByRole('radio', { name: '13' })).toBeChecked();
     expect([...second.container.querySelectorAll('select')].map(select => select.value)).toEqual(['England', 'GK', '2020-24']);
     await act(async () => roll(second));
     settle();
     expect(second.getByText('Scout Projection')).toBeVisible();
     expect(begin(second)).toBeEnabled();
+    fireEvent.click(begin(second));
+    expect(onBegin).toHaveBeenCalledWith(expect.objectContaining({ startAge: 13, position: 'GK' }));
     expect(localStorage.getItem(KEY)).toBeNull();
     second.unmount();
 
     const fresh = render(<MemoryRouter><SoccerCareerCreator onBegin={onBegin} loadSupport={async () => getCreationSupport()} /></MemoryRouter>);
     expect(fresh.getByLabelText('Player Name')).toHaveValue('');
+    expect(fresh.getByRole('radio', { name: '16' })).toBeChecked();
+  });
+
+  it('admits an age-13 academy player and saves one academy year at a time until the first senior contract', async () => {
+    let view = prepare();
+    expect(view.getByRole('radio', { name: '16' })).toBeChecked();
+    fireEvent.click(view.getByRole('radio', { name: '13' }));
+    roll(view);
+    settle();
+    fireEvent.click(begin(view));
+    const opened = saved()!;
+    const academy = opened.academyClubName;
+    expect(opened).toMatchObject({ age: 13, phase: 'youth', pendingOffers: [], contractYearsLeft: 0, weeklyWage: 0 });
+    expect(opened.seasons).toMatchObject([{ age: 13, year: 2020, apps: 0, type: 'youth' }]);
+    expect(opened.events[0]).toContain('aged 13');
+    expect(withFirstTeamTraining(opened, true)).toBe(opened);
+
+    for (const age of [13, 14, 15, 16]) {
+      const accepted = localStorage.getItem(KEY)!;
+      const expected = age === 13
+        ? serializeSoccerCareerSave(E.repairCareer(parseSoccerCareerSave(accepted) as E.CareerState), SOCCER_CAREER_SAVE_VERSION)
+        : accepted;
+      view.unmount();
+      view = mount();
+      expect(localStorage.getItem(KEY)).toBe(expected);
+      expect(view.getByText(new RegExp(`Age ${age}\\b`))).toBeVisible();
+      expect(view.queryByRole('heading', { name: /Contract Offers/ })).toBeNull();
+      const training = view.queryByRole('checkbox', { name: /Train with the first team/ });
+      if (age === 16) {
+        expect(training).toBeVisible();
+        fireEvent.click(training!);
+        expect(saved()!.academyPlacementBooked).toBe(true);
+      } else expect(training).toBeNull();
+
+      const before = saved()!;
+      fireEvent.click(view.getByRole('button', { name: 'Next Year' }));
+      const advanced = saved()!;
+      expect(advanced.age).toBe(age + 1);
+      expect(advanced.seasons.slice(0, -1)).toEqual(before.seasons);
+      expect(advanced.seasons.at(-1)).toMatchObject({ age: age + 1, year: 2021 + age - 13, type: 'youth', club: `${academy} Youth` });
+      expect(advanced.seasons.at(-1)?.apps).toBeGreaterThan(0);
+      expect(advanced.intStats.caps).toBe(0);
+      expect(advanced).toMatchObject({ contractYearsLeft: 0, weeklyWage: 0 });
+      if (age < 16) expect(advanced).toMatchObject({ phase: 'youth', pendingOffers: [] });
+    }
+
+    const graduated = saved()!;
+    expect(graduated).toMatchObject({ age: 17, phase: 'contract_offer' });
+    expect(graduated.seasons.at(-1)?.academyPlacement).toEqual({ club: academy });
+    const graduationBytes = localStorage.getItem(KEY);
+    view.unmount();
+    view = mount();
+    expect(view.getByRole('heading', { name: /Contract Offers/ })).toBeVisible();
+    expect(localStorage.getItem(KEY)).toBe(graduationBytes);
+    await act(async () => { await import('@/components/soccer-career/SoccerOfferReview'); });
+    fireEvent.click(view.getByRole('button', { name: `Review contract with ${academy}` }));
+    fireEvent.click(view.getByRole('button', { name: 'Sign contract' }));
+    const signed = saved()!;
+    expect(signed).toMatchObject({ age: 17, phase: 'playing', currentClub: academy, pendingOffers: [] });
+    expect(signed.weeklyWage).toBeGreaterThan(0);
+    expect(signed.seasons.at(-1)?.academyPlacement).toEqual({ club: academy, signedWith: academy });
+    expect(E.nextSeasonYear(signed)).toBe(2025);
+    fireEvent.click(view.getByRole('button', { name: 'Next Season' }));
+    expect(saved()!.seasons.at(-1)).toMatchObject({ age: 18, year: 2025, type: 'playing', club: academy });
+    expect(localStorage.getItem(OTHER)).toBe('untouched');
   });
 
   it('keeps the keyboard target and ignores repeats while creation support loads', () => {
@@ -323,7 +393,6 @@ describe('Soccer Career creation: the academy shown is the academy joined', () =
 });
 
 
-import { serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 
 const RATING98_KEYS = ['pace', 'shooting', 'passing', 'dribbling', 'defending', 'physical', 'reflexes'] as const;
 const rating98Skills = (state: E.CareerState) => Object.fromEntries(RATING98_KEYS.map(key => [key, state[key]]));

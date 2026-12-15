@@ -170,8 +170,8 @@ import type { ClubStaff } from '@/lib/clubManagerStaff';
    at module scope, which is what keeps the cycle between the two files safe. */
 import {
   ASK_CONVERGENCE, MAX_TERMS_YEARS, MIN_TERMS_YEARS, OPENING_PATIENCE_MIN,
-  OPENING_PATIENCE_SPREAD, askingTerms, counterTerms, dealCloseness, loanTermsFor,
-  loanOutTermsFor, offerVerdict, patienceCost, termsNote, termsVerdict,
+  OPENING_PATIENCE_SPREAD, askingTerms, counterTerms, loanTermsFor,
+  loanOutTermsFor, marketOfferRead, patienceCost, termsNote, termsVerdict,
 } from '@/lib/clubManagerDeals';
 import type { LoanTerms, OutgoingLoanKind, PersonalTerms } from '@/lib/clubManagerDeals';
 import {
@@ -2336,6 +2336,8 @@ export interface MarketPlayer {
   nation?: string;
   /** Round 1344: another club bought him this season (marketForScreen); listed there, not for sale until the summer. */
   joinedThisSeason?: true;
+  /** The market's fee floor and estimated wage appetite, saved with new talks. */
+  marketLeverage?: { protectedFee?: number; wageScale: number };
 }
 
 export interface TransferRecord {
@@ -2370,6 +2372,7 @@ export interface DealExtras {
 /** One live fee negotiation with a selling club. */
 export interface Negotiation {
   buybackId?: string;
+  releaseClauseFee?: number;
   /** Snapshot of the target so the deal survives market rebuilds. */
   player: MarketPlayer;
   /** Haggle rounds used so far. */
@@ -11742,18 +11745,42 @@ export function buildMarket(career: CareerState): MarketPlayer[] {
     .filter(p => !squadNames.has(p.name) && !gone.has(p.name) && !retired.has(p.name) && !released.has(p.name) && !onLoanOut.some(mine => sameManNearAge(mine, p)));
 }
 
+function quoteMarket(career: CareerState, rows: MarketPlayer[]): MarketPlayer[] {
+  if (isHistoricEra(career.eraId)) return rows;
+  const buyerTier = eraClubDefFor(career.clubName, career.eraId, career).tier;
+  const sellers = new Map<string, ClubDef['tier']>();
+  return rows.map(player => {
+    if (player.joinedThisSeason || player.generated || player.value === undefined) return player;
+    let sellerTier = sellers.get(player.club);
+    if (sellerTier === undefined) {
+      sellerTier = eraClubDefFor(player.club, career.eraId, career).tier;
+      sellers.set(player.club, sellerTier);
+    }
+    const rival = RIVALS[career.clubName] === player.club || RIVALS[player.club] === career.clubName;
+    const wageScale = rival || buyerTier > sellerTier ? 1.12 : buyerTier < sellerTier ? 0.94 : 1;
+    const protectedFee = sellerTier <= 2 && player.rating >= 86 && player.age <= 28 && player.value >= 40
+      ? Math.round(player.value * (player.age <= 23 ? 1.8 : 1.5) * 10) / 10
+      : undefined;
+    if (wageScale === 1 && protectedFee === undefined) return player;
+    return {
+      ...player, price: Math.max(player.price, protectedFee ?? player.price),
+      marketLeverage: protectedFee === undefined ? { wageScale } : { protectedFee, wageScale },
+    };
+  });
+}
+
 /* Round 1344 (the player report: a man another club bought was "deleted from the database"). The market the transfer
    screen shows: buildMarket, plus, in a career with a readable ledger, every man another club bought this season (his
    name is on goneNames, this season's deal line takes him to the club the market lists him at, and the ledger owns
    him there), marked joinedThisSeason, in the
    market's own order. He can be found at his new club; every door refuses him with the reason until the summer
-   (joinedThisSeasonRefusal). buildMarket itself is unchanged: the window news and the board's asks read it. A man I
-   sold this season is the same case. With no ledger the answer is buildMarket's own list. scripts/simCmWorldMoves.mjs
+   (joinedThisSeasonRefusal). The recruitment desk adds its own quotes after selecting the rows.
+   The window news and the board still read buildMarket. A man I sold this season is the same case. scripts/simCmWorldMoves.mjs
    section 4 holds it. */
 export function marketForScreen(career: CareerState): MarketPlayer[] {
   const market = buildMarket(career);
   const gone = new Set(career.goneNames);
-  if (!gone.size || !worldRosterView(career)) return market;
+  if (!gone.size || !worldRosterView(career)) return quoteMarket(career, market);
   const squadNames = new Set(career.squad.map(p => p.name));
   const retired = new Set(career.retiredNames ?? []);
   const released = releasedByYouNames(career);
@@ -11767,9 +11794,11 @@ export function marketForScreen(career: CareerState): MarketPlayer[] {
   const joined = new Set(world.filter(p => gone.has(p.name)
     && !squadNames.has(p.name) && !retired.has(p.name) && !released.has(p.name) && !onLoanOut.some(mine => sameManNearAge(mine, p))
     && joinedHisClubThisSeason(career, p)).map(at));
-  if (!joined.size) return market;
+  if (!joined.size) return quoteMarket(career, market);
   const listed = new Set(market.map(at));
-  return world.filter(p => listed.has(at(p)) || joined.has(at(p))).map(p => joined.has(at(p)) ? { ...p, joinedThisSeason: true as const } : p);
+  const rows = world.filter(p => listed.has(at(p)) || joined.has(at(p)))
+    .map(p => joined.has(at(p)) ? { ...p, joinedThisSeason: true as const } : p);
+  return quoteMarket(career, rows);
 }
 
 /* Round 1344: whether a man joined the club the market lists him at this season: this season's deal line to that
@@ -11863,7 +11892,7 @@ export function doorRefusal(career: CareerState, mp: MarketPlayer, door: MarketD
   if (registration) return registration;
   if (door === 'buy') return signingRefusal(career, mp, mp.price);
   if (door === 'clause') {
-    const clause = releaseClauseOf(mp, career.season);
+    const clause = releaseClauseOf(mp, career.season, career);
     if (clause === null) return `${mp.name} has no release clause.`;
     return signingRefusal(career, mp, clause);
   }
@@ -11978,7 +12007,10 @@ export function buyPlayer(career: CareerState, mp: MarketPlayer): CareerState | 
  * and season so the market stays stable across renders. Pay it and the deal
  * is instant, no negotiation, no bidding war.
  */
-export function releaseClauseOf(mp: MarketPlayer, season: number): number | null {
+export function releaseClauseOf(mp: MarketPlayer, season: number, career?: CareerState): number | null {
+  // The reported 2022 Dortmund clause was about £51m. A recreated world can still hold that contract.
+  if (career?.transferWindow === 'summer' && career.season === season && worldYear(career) === 2022
+    && mp.club === 'Borussia Dortmund' && mp.name === 'Erling Haaland' && mp.generated !== true) return 51;
   const s = `${mp.name}:${season}`;
   let h = 0;
   for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
@@ -11993,11 +12025,23 @@ export function releaseClauseOf(mp: MarketPlayer, season: number): number | null
 
 /** Pay the release clause: instant signing at the clause price. */
 export function payClause(career: CareerState, mp: MarketPlayer): CareerState | null {
-  const clause = releaseClauseOf(mp, career.season);
+  const clause = releaseClauseOf(mp, career.season, career);
   if (clause === null) return null;
   const state = completeSigning(career, mp, clause);
   if (state) state.negotiation = null;
   return state;
+}
+
+export function startReleaseClauseNegotiation(career: CareerState, mp: MarketPlayer): CareerState | null {
+  if (career.negotiation?.status === 'open' || career.coldNames?.includes(mp.name) || doorRefusal(career, mp, 'clause')) return null;
+  const fee = releaseClauseOf(mp, career.season, career);
+  if (fee === null) return null;
+  const note = `Release clause fixed at ${money(fee, career)}. Agree personal terms to sign him.`;
+  return { ...career, negotiation: {
+    player: mp, releaseClauseFee: fee, stage: 0, patience: 3, myOffer: null, theirAsk: fee, status: 'open',
+    rivalBidder: null, rivalOffer: null, note, phase: 'terms', agreedFee: fee,
+    terms: { want: askingTerms(mp, mp.marketLeverage?.wageScale), offer: null, patience: 3, note },
+  } };
 }
 
 /**
@@ -12864,6 +12908,7 @@ export function startNegotiation(career: CareerState, mp: MarketPlayer): CareerS
      and both are the identity at their defaults. */
   const premium = (0.02 + Math.random() * 0.13) * askPremiumScale(career);
   const theirAsk = Math.round(mp.price * (1 + Math.max(0.02, premium - askEdge(career))) * 10) / 10;
+  const openingAsk = Math.max(theirAsk, mp.marketLeverage?.protectedFee ?? 0);
   return {
     ...career,
     negotiation: {
@@ -12882,7 +12927,7 @@ export function startNegotiation(career: CareerState, mp: MarketPlayer): CareerS
          a strict game is hard rather than impossible. */
       patience: Math.max(PATIENCE_FLOOR, OPENING_PATIENCE_MIN + ri(0, OPENING_PATIENCE_SPREAD) + patienceDelta(career)),
       myOffer: null,
-      theirAsk,
+      theirAsk: openingAsk,
       status: 'open',
       phase: 'fee',
       rivalBidder: null,
@@ -12998,8 +13043,9 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
   /* Round 506: one verdict function, four answers, shared with the screen so
      the meter you watched while typing cannot disagree with what happens when
      you press send. The agree line at 0.97 is Round 161's and has not moved. */
-  const verdict = offerVerdict(packageValue, next.theirAsk);
-  next.lastCloseness = dealCloseness(packageValue, next.theirAsk);
+  const protectedFee = next.player.marketLeverage?.protectedFee;
+  const { verdict, closeness } = marketOfferRead(packageValue, next.theirAsk, protectedFee);
+  next.lastCloseness = closeness;
 
   /* His "extreme lowballs can end talks entirely". Under 0.55 of the ask they
      do not counter, do not take another call, and he goes cold for the window.
@@ -13025,7 +13071,7 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
     next.agreedFee = amount;
     next.agreedExtras = extras && (extras.addOn || extras.sellOnPct || extras.swapId) ? { ...extras } : undefined;
     next.terms = {
-      want: askingTerms(next.player),
+      want: askingTerms(next.player, next.player.marketLeverage?.wageScale),
       offer: null,
       patience: 3,
       note: `${next.player.club} will do business at ${money(amount)}. Now he has to want to come.`,
@@ -13063,6 +13109,7 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
      its own. See the note on ASK_CONVERGENCE for the arithmetic and section 3
      of simClubManagerDeals for the measurement. */
   next.theirAsk = Math.max(
+    protectedFee ?? 0,
     Math.round(packageValue * 1.02 * 10) / 10,
     Math.round((next.theirAsk - (next.theirAsk - packageValue) * ASK_CONVERGENCE) * 10) / 10,
   );
@@ -13116,6 +13163,16 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
   if (!neg || neg.status !== 'open' || neg.phase !== 'terms' || !neg.terms) return null;
   if (career.transferWindow === null) return null;
   const talk = neg.terms;
+  if (neg.releaseClauseFee !== undefined) {
+    const fee = releaseClauseOf(neg.player, career.season, career);
+    if (fee === null || fee !== neg.releaseClauseFee || fee !== neg.agreedFee || neg.buybackId !== undefined
+      || neg.agreedExtras !== undefined || neg.rivalBidder !== null || neg.rivalOffer !== null
+      || ![offer.wage, offer.bonus, offer.years].every(Number.isFinite) || !ROLE_LADDER.includes(offer.role)) {
+      return { ...career, negotiation: { ...neg, terms: { ...talk, note: 'These release-clause terms could not be verified.' } } };
+    }
+    const refusal = doorRefusal(career, neg.player, 'clause');
+    if (refusal) return { ...career, negotiation: { ...neg, terms: { ...talk, note: refusal } } };
+  }
   let buyback: BuybackOption | undefined;
   if (neg.buybackId !== undefined) {
     const id = neg.buybackId;
@@ -13289,7 +13346,7 @@ function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: Personal
   } else if (addOn > 0) {
     signed.pendingAddOns = [...(signed.pendingAddOns ?? []), { name: neg.player.name, to: neg.player.club, amount: addOn }];
   }
-  const feeMoney = contingent || instalment || buyback ? moneyIn(signed) : money;
+  const feeMoney = contingent || instalment || buyback || neg.releaseClauseFee !== undefined ? moneyIn(signed) : money;
   const bits: string[] = [`${feeMoney(amount)} up front`];
   if (contingent) bits.push(`${feeMoney(contingent.amount)} after ${contingent.threshold} senior league appearances for ${signed.clubName}`);
   else if (instalment) bits.push(`${feeMoney(instalment.amount)} guaranteed to ${neg.player.club} at the start of season ${signed.season + 1}`);
@@ -13297,6 +13354,7 @@ function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: Personal
   if (sellOnPct > 0) bits.push(`a ${sellOnPct} percent sell-on`);
   if (swap) bits.push(`${swap.name} going the other way`);
   bits.push(`${terms.years} years at ${terms.wage}k a week`);
+  if (neg.releaseClauseFee !== undefined && terms.bonus > 0) bits.push(`${feeMoney(terms.bonus)} signing bonus`);
   signed.negotiation = {
     ...neg, status: 'agreed', phase: 'terms',
     note: `Done: ${bits.join(', ')}. Welcome to ${career.clubName}, ${neg.player.name}.`,

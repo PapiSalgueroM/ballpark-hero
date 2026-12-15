@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +12,7 @@ import { groupByConfederation } from "@/lib/confederationGroups";
 import { reloadToRetryChunk } from "@/lib/freshBuild";
 import { attrTreeFor, deriveAttributes, defaultPhysique, POSITION_OFFSETS, type AttrShape, type PlayerPhysique } from "@/lib/soccerCareerAttributes";
 import { defaultAppearance, getAccessory, getBoots, getCelebration, getFacialHair, getHairColor, getHairstyle, getSkinTone, type PlayerAppearance } from "@/lib/soccerCareerAppearance";
+import type { SoccerCareerStartAge } from "@/lib/soccerCareerAcademy";
 import type { ClubData } from "@/lib/soccerCareerEngine";
 
 const BuildEditor = lazy(() => import("@/components/soccer-career/SoccerCareerBuildEditor"));
@@ -30,6 +31,7 @@ export type CareerCreationSupport = {
 export type SoccerCareerDraft = {
   playerName: string; nationality: string; position: string; era: string;
   stats: Stats; overall: number; potential?: number; startYear: number; clubs: ClubData[];
+  startAge?: SoccerCareerStartAge;
   appearance: PlayerAppearance; physique: PlayerPhysique; attrShape: AttrShape; academyPreview: string | null;
   preferPlayedLeague?: true;
 };
@@ -80,19 +82,20 @@ const ERAS = [
   { value: "2026", label: "Current era (2026 start)", startYear: 2026 },
 ];
 
-type CreationSetup = Pick<SoccerCareerDraft, "playerName" | "nationality" | "position" | "era" | "appearance">;
+type CreationSetup = Pick<SoccerCareerDraft, "playerName" | "nationality" | "position" | "era" | "appearance" | "startAge">;
 
 function readCreationSetup(key: string): CreationSetup | undefined {
   try {
     const draft = JSON.parse(sessionStorage.getItem(key) ?? "null") as Partial<CreationSetup> | null;
     if (!draft) return;
-    const { playerName, nationality, position, era, appearance } = draft;
+    const { playerName, nationality, position, era, appearance, startAge } = draft;
     if (typeof playerName !== "string" || playerName.length > 40
       || typeof nationality !== "string" || (nationality !== "" && !NATIONALITIES.includes(nationality))
       || typeof position !== "string" || (position !== "" && !POSITIONS.some(option => option.value === position))
       || typeof era !== "string" || (era !== "" && !ERAS.some(option => option.value === era))) return;
     return {
       playerName, nationality, position, era,
+      ...(startAge === 13 && { startAge }),
       appearance: appearance ? {
         skinTone: getSkinTone(appearance.skinTone).id, hairstyle: getHairstyle(appearance.hairstyle).id,
         hairColor: getHairColor(appearance.hairColor).id, facialHair: getFacialHair(appearance.facialHair).id,
@@ -234,6 +237,8 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   const [nationalityOpen, setNationalityOpen] = useState(false);
   const [position, setPosition] = useState(restoredSetup?.position ?? "");
   const [era, setEra] = useState(restoredSetup?.era ?? "");
+  const [startAge, setStartAge] = useState<SoccerCareerStartAge>(restoredSetup?.startAge ?? 16);
+  const ageGroup = useId();
   const [preferPlayedLeague, setPreferPlayedLeague] = useState(false);
   const [previewStats, setPreviewStats] = useState<Stats | null>(null);
   const [appearance, setAppearance] = useState(() => restoredSetup?.appearance ?? defaultAppearance());
@@ -252,8 +257,8 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   const [displayOvr, setDisplayOvr] = useState(0);
   const [academyClub, setAcademyClub] = useState<ClubData | null>(null);
   useEffect(() => {
-    if (keepSetup && setupKey) keepCreationSetup(setupKey, { playerName, nationality, position, era, appearance });
-  }, [keepSetup, setupKey, playerName, nationality, position, era, appearance]);
+    if (keepSetup && setupKey) keepCreationSetup(setupKey, { playerName, nationality, position, era, appearance, startAge });
+  }, [keepSetup, setupKey, playerName, nationality, position, era, appearance, startAge]);
   /* Round 1604 (report 3f014b97): the club shown here is the club the career
      starts at. Every placement is drawn in one place, handed up to the page
      for initCareer, and remembers the nationality and era it was drawn for. */
@@ -352,7 +357,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
     }
     if (!loadSupport) return;
     // Write before requesting the lazy engine. The site can reload as soon as its chunk fails.
-    if (setupKey) keepCreationSetup(setupKey, { playerName, nationality, position, era, appearance });
+    if (setupKey) keepCreationSetup(setupKey, { playerName, nationality, position, era, appearance, startAge });
     setKeepSetup(true);
     const generation = ++loadGeneration.current;
     setClubsError(false);
@@ -376,6 +381,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
     onBegin({ playerName: playerName.trim(), nationality, position, era, stats: previewStats,
       overall: rolledOvr, potential: rolledPot ?? undefined, startYear: ERAS.find(e => e.value === era)?.startYear ?? 2020,
       clubs: support.clubs, appearance, physique, attrShape, academyPreview: academyClub?.name ?? null,
+      ...(startAge === 13 && { startAge }),
       ...(preferPlayedLeague && { preferPlayedLeague: true as const }) });
   };
 
@@ -488,6 +494,18 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
             <SelectContent>{ERAS.map(e => <SelectItem key={e.value} value={e.value}><span>{e.label}</span></SelectItem>)}</SelectContent>
           </Select>
         </div>
+        <fieldset>
+          <legend className="text-sm font-medium">Starting age</legend>
+          <div className="flex gap-2">
+            {([13, 16] as const).map(age => (
+              <label key={age} className="flex min-h-11 cursor-pointer items-center gap-2 px-2 text-sm">
+                <input type="radio" name={ageGroup} value={age} checked={startAge === age} onChange={() => setStartAge(age)} />
+                {age}
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">Start at 13 for three extra academy years.</p>
+        </fieldset>
       </div>
 
       {/* Round 54: create your appearance */}

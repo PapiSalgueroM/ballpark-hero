@@ -1,3 +1,7 @@
+### December 15, 2026. Club transfers and Soccer Career starts
+
+Both browser widths kept the Dortmund clause fee separate from Haaland's personal terms, retried a refused write and reopened one five-year signing. Market checks verified protected selling-club fees, distinct wage demands and the existing rival guard. Both widths took Soccer Career starts at ages 13 and 16 through the first senior contract. The retired-record archive saved both competing tabs once and kept their exact bytes. Application types, Vite and all 15 site-output checks passed. [Report and save evidence](audits/SOCCER-CAREER-AND-CLUB-TRANSFER-REPORTS-2026-12-15.md)
+
 ### December 15, 2026. Front Office round dates and save recovery
 
 Both MLB and NHL widths kept their earlier modeled dates, booked results and postseason series. Both Rank 'Em and Stadium Ticket Office widths retried their exact held saves. Both sizes protected newer game picks, and the Tycoon ledger tests protected newer pack receipts. Application types, Vite and all 15 site-output checks passed on the pinned build. [Verification record](audits/FRONT-OFFICE-DATES-AND-SAVE-RECOVERY-2026-12-15.md)

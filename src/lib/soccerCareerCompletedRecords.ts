@@ -1,6 +1,12 @@
 import type { CareerState, LegacyTier } from './soccerCareerEngine';
+import { localCareerSaveLockName, withCareerSaveLock } from './careerSaveLock';
 
 export const SC_CAREER_RECORDS_KEY = 'soccerCareerRecords:v1';
+export const SC_CAREER_RECORDS_LOCK = localCareerSaveLockName(SC_CAREER_RECORDS_KEY);
+
+export function withCompletedRecordLock<T>(action: () => T | PromiseLike<T>): Promise<T> {
+  return withCareerSaveLock(SC_CAREER_RECORDS_LOCK, action);
+}
 export type CompletedRecordSummary = Readonly<{ goals: number; trophies: number; ballonDors: number; caps: number }>;
 type Profile = readonly [string, string, string, string];
 type SavedLegacy = Readonly<{ score: number; tier: LegacyTier; breakdown: readonly Readonly<{ label: string; points: number }>[] }>;

@@ -115,6 +115,8 @@ export function PlayerCardScreen({ card: ref, career, onBack }: { card: CardRef;
       </div>
     );
   }
+  const completedTotal = (key: string) => card.past.reduce((sum, season) =>
+    sum + (season.metrics.find(metric => metric.key === key)?.value ?? 0), 0);
   return (
     <div data-cm-card={card.mine ? 'mine' : 'man'} className="space-y-2">
       {top}
@@ -145,7 +147,7 @@ export function PlayerCardScreen({ card: ref, career, onBack }: { card: CardRef;
       </div>
       {card.mine && (
         <div className={tile} data-cm-card-past>
-          <div className="text-xs text-muted-foreground uppercase tracking-wider">Seasons here</div>
+          <div className="text-xs text-muted-foreground uppercase tracking-wider">Career stats at this club</div>
           {card.past.length === 0
             ? <p data-cm-card-past-empty className="text-xs text-muted-foreground">Nothing kept for him yet. A season is kept when it ends, for a man who played in it and is still yours.</p>
             : <table className="w-full text-xs">
@@ -166,6 +168,16 @@ export function PlayerCardScreen({ card: ref, career, onBack }: { card: CardRef;
                   );
                 })}
               </tbody>
+              <tfoot>
+                <tr className="border-t border-border/60 font-semibold">
+                  <th scope="row" className="py-1 text-left">Completed seasons total</th>
+                  <td>{completedTotal('apps')}</td>
+                  <td>{completedTotal('goals')}</td>
+                  <td>{completedTotal('assists')}</td>
+                  {card.back && <td>{completedTotal('cleanSheets')}</td>}
+                  <td />
+                </tr>
+              </tfoot>
             </table>}
         </div>
       )}

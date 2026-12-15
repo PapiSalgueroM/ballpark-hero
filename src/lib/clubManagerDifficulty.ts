@@ -124,12 +124,18 @@ export function markedPriceOf(state: CareerState, mp: MarketPlayer): number {
   return Math.min(mp.price, Math.max(marked, Math.round(mp.value * SALE_SHARE * 10) / 10));
 }
 
-/** T1: the market as you see it. The same array at Normal; otherwise the same men in
- *  the same order, every field kept, only the price marked (never the value, which a
- *  signing stores on the man and a sale reads back). */
+/** T1: the market as you see it. The same array at Normal. Other levels adjust
+ * each asking price and its protected package floor. Valuations stay the same
+ * because a signing stores the valuation for a later sale. */
 export function marketForMe(state: CareerState, market: MarketPlayer[]): MarketPlayer[] {
   if (dialsOf(state).mark === 1) return market;
-  return market.map(mp => ({ ...mp, price: markedPriceOf(state, mp) }));
+  return market.map(mp => {
+    const price = markedPriceOf(state, mp);
+    const marketLeverage = mp.marketLeverage;
+    return marketLeverage?.protectedFee === undefined
+      ? { ...mp, price }
+      : { ...mp, price, marketLeverage: { ...marketLeverage, protectedFee: price } };
+  });
 }
 
 /** P1: what the other side adds to its strength in your match. */

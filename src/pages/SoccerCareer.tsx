@@ -8,7 +8,7 @@ import { soccerEventChoiceConsequence } from '@/lib/soccerCareerContracts';
 import { Fragment, lazy, Suspense, useState, useCallback, useContext, useRef, useEffect, useLayoutEffect, useMemo, type ComponentType, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatNumber } from '@/lib/formatNumber';
-import { completedRecordCandidate, readCompletedRecords, retainCompletedRecord, recordRetentionStatus, type CompletedRecordCandidate, type RetainResult } from '@/lib/soccerCareerCompletedRecords';
+import { completedRecordCandidate, readCompletedRecords, retainCompletedRecord, recordRetentionStatus, withCompletedRecordLock, type CompletedRecordCandidate, type RetainResult } from '@/lib/soccerCareerCompletedRecords';
 import { focusDialogOnMount, escapeCloses } from '@/lib/dialogA11y';
 import { useGameCompletion } from "@/hooks/useGameCompletion";
 import { recordCompletion, recordActivity, recordStreakDay } from "@/lib/completions";
@@ -144,7 +144,7 @@ import { AcademyFocusPicker, AcademyPlacementRecord, AcademyReportCard } from "@
 import { AcademyInvitations } from "@/components/soccer-career/AcademyInvitations";
 import { InternationalReturnCard } from "@/components/soccer-career/InternationalReturnCard";
 import { internationalReturnEligibility, makeInternationallyAvailable } from "@/lib/soccerInternationalReturn";
-import { savedAcademyReport, academyFocusOf, academyPlacementOf, hasFirstTeamPlacement, PLACEMENT_SENIOR_GAMES, PLACEMENT_YOUTH_GAMES, withAcademyFocus, withFirstTeamTraining, type AcademyFocus } from "@/lib/soccerCareerAcademy";
+import { savedAcademyReport, academyFocusOf, academyPlacementOf, canBookFirstTeamTraining, hasFirstTeamPlacement, PLACEMENT_SENIOR_GAMES, PLACEMENT_YOUTH_GAMES, withAcademyFocus, withFirstTeamTraining, type AcademyFocus } from "@/lib/soccerCareerAcademy";
 import { heatLabel } from "@/lib/soccerCareerCorruption";
 import ShareButtons from "@/components/game/ShareButtons";
 import { FlagImg, FlagFromEmoji, TextWithFlags } from "@/components/FlagImg";
@@ -805,8 +805,8 @@ export function getCreationSupport(): CareerCreationSupport {
 }
 
 export function startSoccerCareer(draft: SoccerCareerDraft): CareerState {
-  const { playerName, nationality, position, era, stats, overall, startYear, clubs, appearance, potential, physique, attrShape, academyPreview } = draft;
-  const career = initCareer(playerName, nationality, position, era, stats, overall, startYear, clubs, appearance, potential, physique, attrShape, academyPreview);
+  const { playerName, nationality, position, era, stats, overall, startYear, clubs, appearance, potential, physique, attrShape, academyPreview, startAge } = draft;
+  const career = initCareer(playerName, nationality, position, era, stats, overall, startYear, clubs, appearance, potential, physique, attrShape, academyPreview, startAge);
   career.playedMatchArchive = { worldId: newSimulationWorldId(), events: [] };
   if (draft.preferPlayedLeague) career.preferPlayedLeague = true;
   if (startYear >= 2025) {
@@ -834,6 +834,12 @@ interface MountedCareerSave {
 function savedSeasonCounts(career: CareerState | null) {
   return [career?.seasons.length ?? 0, career?.managerState?.season ?? 0,
     career?.punditState?.season ?? 0, career?.ownerState?.season ?? 0];
+}
+
+function withCareerSlotWrite<T>(saveKey: string, needsRecord: boolean, write: () => T): Promise<T> {
+  const lockSlot = () => withSoccerCareerSaveLock(saveKey, write);
+  // Retired writes share one record book. Always take its lock before the slot lock.
+  return needsRecord ? withCompletedRecordLock(lockSlot) : lockSlot();
 }
 
 export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission } = {}) {
@@ -867,6 +873,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     }
   });
   const [career, setCareer] = useState<CareerState | null>(restoredSave.career);
+  const needsCompletedRecord = career?.retired === true && career.phase === 'retired';
   const mountedSave = useRef<MountedCareerSave | null>(null);
   useLayoutEffect(() => {
     const view: MountedCareerSave = { career, saveKey };
@@ -1054,7 +1061,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
       recordSoccerCareerSavedAt(localStorage, saveKey, writtenRaw);
     }
     setSaveFailed(false);
-    if (career.retired === true && career.phase === 'retired') {
+    if (needsCompletedRecord) {
       const totals = getCareerTotals(career.seasons);
       ack.candidate = completedRecordCandidate(career, {
         goals: totals.goals,
@@ -1064,13 +1071,13 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
       });
     }
     acknowledgedCareer.current = ack;
-    if (career.retired === true && career.phase === 'retired') {
+    if (needsCompletedRecord) {
       setRecordOutcome(ack.candidate
         ? retainCompletedRecord(ack.candidate, completedRecordsStorage, () => sourceIsCurrent(ack))
         : { status: 'blocked', reason: 'unsupported-record' });
     } else setRecordOutcome(null);
     return ack;
-  }, [career, saveKey, sourceIsCurrent, checkSaveMoved]);
+  }, [career, saveKey, sourceIsCurrent, checkSaveMoved, needsCompletedRecord]);
   const [admittedCareer, setAdmittedCareer] = useState<CareerState | null>(null);
   const admittedSave = career !== null && admittedCareer === career;
   const queueCareerSave = useCallback(function queueCareerSave(): Promise<CareerSaveAcknowledgement | null> {
@@ -1082,7 +1089,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
       void queueCareerSave();
       return false;
     });
-    view.pending = withSoccerCareerSaveLock(saveKey, () => {
+    view.pending = withCareerSlotWrite(saveKey, needsCompletedRecord, () => {
       if (mountedSave.current !== view) return null;
       const ack = saveCurrentCareer();
       setAdmittedCareer(ack?.career ?? null);
@@ -1100,7 +1107,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
       return null;
     }).finally(() => { view.pending = undefined; });
     return view.pending;
-  }, [career, saveCurrentCareer, saveKey, saveMoved]);
+  }, [career, saveCurrentCareer, saveKey, saveMoved, needsCompletedRecord]);
   const retryCareerSave = () => {
     if (career && hasSoccerCareerSaveLock()) void queueCareerSave();
     else setAdmittedCareer(saveCurrentCareer()?.career ?? null);
@@ -1122,7 +1129,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     mountedSave.current.release = undefined;
   }, [saveMoved]);
 
-  const retryRecord = () => {
+  const retryRecord = () => writeCurrentSlot(() => {
     discardRecordAcknowledgement.current = null;
     setShowRecordDiscard(false);
     const ack = acknowledgedCareer.current;
@@ -1134,7 +1141,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     setRecordOutcome(ack.candidate
       ? retainCompletedRecord(ack.candidate, completedRecordsStorage, () => sourceIsCurrent(ack))
       : { status: 'blocked', reason: 'unsupported-record' });
-  };
+  }, 'Could not save the career record. Try again.', true);
 
   const openCareerSaves = () => {
     if (saveMoved) return;
@@ -1642,19 +1649,19 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     setCareer(prev => (prev ? fn(prev) : prev));
   }, []);
 
-  const writeCurrentSlot = (write: () => void, failure: string) => {
+  function writeCurrentSlot(write: () => void, failure: string, needsRecord = false) {
     if (!hasSoccerCareerSaveLock()) { write(); return; }
     const view = mountedSave.current;
     if (!view) return;
     const release = holdPendingSave(() => false);
-    void withSoccerCareerSaveLock(saveKey, () => {
+    void withCareerSlotWrite(saveKey, needsRecord, () => {
       if (mountedSave.current === view) write();
     }).catch(() => {
       if (mountedSave.current === view) toast.error(failure, PAGE_TOAST);
     }).finally(release);
-  };
+  }
   const confirmNewCareer = (discardRecord: boolean) => writeCurrentSlot(() => {
-    const needsRecord = career?.retired === true && career.phase === 'retired';
+    const needsRecord = needsCompletedRecord;
     let ack = acknowledgedCareer.current;
     if (career && !needsRecord && (!ack || ack.career !== career) && !saveCurrentCareer()) return;
     if (needsRecord) {
@@ -1743,7 +1750,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     setPhoneOpen(false);
     setTrainingOpen(false);
     setShowNewCareerConfirm(false);
-  }, 'Could not clear the slot. Try again.');
+  }, 'Could not clear the slot. Try again.', needsCompletedRecord);
   const handleConfirmNewCareer = () => confirmNewCareer(false);
   const handleDeleteUnusableSave = () => {
     const raw = expectedRaw.current;
@@ -4215,7 +4222,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
           {career.phase === "youth" && onAcademyFocus && (
             <AcademyFocusPicker position={career.position} focus={academyFocusOf(career)} onPick={onAcademyFocus} />
           )}
-          {career.phase === "youth" && onCareerPatch && (
+          {canBookFirstTeamTraining(career) && onCareerPatch && (
             <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card p-4">
               <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={career.academyPlacementBooked === true}
                 onChange={event => { const booked = event.currentTarget.checked; onCareerPatch(prev => withFirstTeamTraining(prev, booked)); }} />

@@ -1785,7 +1785,7 @@ export const SOCCER_CONTENT_2: GameContentMap = {
 
   '/soccer-career': {
     intro: [
-      "Every soccer career simulator promises the same fantasy: start as a nobody, retire as a legend. This one makes the middle the good part. You begin at 16 in a youth academy and live season by season through contracts, transfers, injuries, feuds, trophies, and increasingly questionable purchases, until the game hands down a legacy verdict. For scouting and development, try Wonderkid Factory.",
+      "Every soccer career simulator promises the same fantasy: start as a nobody, retire as a legend. This one makes the middle the good part. Start at 13 or 16 in a youth academy and live season by season through contracts, transfers, injuries, feuds, trophies, and increasingly questionable purchases, until the game hands down a legacy verdict. For scouting and development, try Wonderkid Factory.",
       "It is the most played game on DoUKnowBall, and it sits closer to a life sim than to a match engine. You never dribble anyone. You make decisions, and the sim turns them into a story that is different every run. Compare offers as the agent in Contract Chaos.",
       "Use Career saves to keep up to three players in this browser. Each slot has its own seasons, clubs and choices.",
       "You build your player's actual face before kickoff: skin tone, hairstyle and colour, facial hair, a boot line, an accessory, and a signature celebration that gets described every time you score. That look follows you onto the Ballon d'Or stage and into your retirement send off.",
