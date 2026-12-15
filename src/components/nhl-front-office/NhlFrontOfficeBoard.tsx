@@ -1284,7 +1284,10 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
   };
   const regularCalendar = readFoRegularCalendar(league.regularCalendar, 'nhl', league.season);
   const roundResults = <FoRoundResults completed={foCompletedRounds(league, NHL_FO_ROUNDS)} history={roundHistory.current} lastRound={lastRound.current}
-    gameClubs={{ team: myTeam, label }} calendar={regularCalendar} archived={{ season: league.season, entries: archivedRounds, playoffSeries }} />;
+    gameClubs={{ edition: {
+      sport: 'ice-hockey', competition: 'nhl-front-office', startYear: league.season,
+      ...(worldId.current ? { worldId: worldId.current } : {}),
+    }, team: myTeam, label }} calendar={regularCalendar} archived={{ season: league.season, entries: archivedRounds, playoffSeries }} />;
   const strength = Math.round(nhlStrength(my));
 
   /* Round 204: the facts each box carries, decided in src/lib/foHub.ts so

@@ -12,6 +12,7 @@ import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
 import type { FoRoundGameOutcome } from './foRoundHistory';
 import type { FoRegularCalendar } from './foRegularCalendar';
 import type { MlbArchivedRoundSeason } from './mlbFoRoundArchive';
+import { FRONT_OFFICE_COMPETITION_RULES } from './simulationCompetitionRules';
 import { reviewFoRoundRatings, type FoGrowth } from './foRoundRating';
 /* Round 631: dead money and the no way back rule, shared by the four GM sims. */
 import { type CutLedger, cutPlayer, payrollWithDeadCap, rollDeadCap, rosterFullRefusal, signRefusal, tradeRefusal } from './frontOfficeCuts';
@@ -34,7 +35,7 @@ import { type CutLedger, cutPlayer, payrollWithDeadCap, rollDeadCap, rosterFullR
  */
 
 export const MLB_TAX_BASE = MLB_CBT_THRESHOLD_2026; // $M, the 2026 competitive balance tax line; the 3% rise per season in game is the game's own assumption, see leagueCaps.ts
-export const MLB_ROUNDS = 27;
+export const MLB_ROUNDS = FRONT_OFFICE_COMPETITION_RULES.mlb.regularRounds;
 export const MLB_GAMES_PER_ROUND = 6;
 
 export const AL_EAST = ['BAL', 'BOS', 'NYY', 'TBR', 'TOR'];

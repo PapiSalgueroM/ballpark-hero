@@ -1,3 +1,7 @@
+### December 15, 2026. The 1960 final and shared baseball and hockey reports
+
+Club Manager now opens the 1960 final at the real 3-1 halftime score. Both widths reopened a decided extra-time result and a tied result that requires a replay. The eight 1950 replays and ordinary manager saves remained readable. MLB and NHL Front Office now use the shared winner-only reports through actual rollover and reload. Both widths kept all six tested baseball results, all four tested hockey results and Boston's overtime loss. The build passed types, 72 focused tests, all 15 site-output checks and all 756 route checks. [1960 final](audits/CLUB-MANAGER-EUROPEAN-CUP-1960-FINAL-2026-12-15.md) · [Shared reports](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#shared-winner-only-reports)
+
 ### December 15, 2026. Play the 1950 Spanish opening round
 
 Club Manager now opens the eight September 1950 fixtures from the regular and saved-career entry points. Phone and desktop retained exact accepted halves through a silent refusal, retry, stale-tab conflict and reload. Bilbao's simulated result and recorded result stayed separate, and Barcelona kept its own replay bytes. All 240 actual league dates and opponents and 176 opening starters are verified. The final build passed application types, 29 focused tests, all 15 site-output checks and the full 756-check route sweep. A complete playable historical season is still open. [Dates, lineups, rule limits and browser evidence](audits/CLUB-MANAGER-SPAIN-1950-OPENING-ROUND-2026-12-15.md)

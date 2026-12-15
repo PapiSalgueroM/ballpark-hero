@@ -1,4 +1,5 @@
 // Run against a built loopback site. Use --fixture-only to verify the saved input without Chromium.
+// Add --outcome-report to compare the winner-only rows in the current and archived editions.
 import '../lib/offlineTransport.cjs';
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
@@ -13,6 +14,7 @@ const source = buildSync({
     import { isSavedFrontOfficePostseason } from './src/lib/frontOfficeSave';
     import { createFoRegularCalendar } from './src/lib/foRegularCalendar';
     import { keyedRng } from './src/lib/keyedRng';
+    export { MLB_TEAM_MAP } from './src/data/conquestDataMlb';
     export function makeFixture(myTeam, hasRounds, calendar) {
       let league = initMlbLeague(keyedRng('MLB accepted outcome roster'));
       if (calendar) league.regularCalendar = createFoRegularCalendar('mlb', league.season);
@@ -42,10 +44,11 @@ const source = buildSync({
   `, loader: 'ts' },
   bundle: true, platform: 'node', format: 'esm', write: false, tsconfig: 'tsconfig.app.json',
 });
-const { makeFixture } = await import('data:text/javascript;base64,' + Buffer.from(source.outputFiles[0].contents).toString('base64'));
+const { makeFixture, MLB_TEAM_MAP } = await import('data:text/javascript;base64,' + Buffer.from(source.outputFiles[0].contents).toString('base64'));
 const legacy = process.argv.includes('--legacy-only');
 const checkCalendar = process.argv.includes('--calendar');
-assert(!legacy || !checkCalendar);
+const checkOutcomeReport = process.argv.includes('--outcome-report');
+assert(!legacy || (!checkCalendar && !checkOutcomeReport));
 const fixture = makeFixture(legacy ? 'NYY' : 'BOS', !legacy, checkCalendar);
 const { season } = fixture.league;
 const input = JSON.stringify(fixture);
@@ -106,6 +109,21 @@ try {
       const open = () => page.getByText('Play', { exact: true }).click();
       const view = page.getByRole('region', { name: 'Round results' });
       const period = view.getByRole('group', { name: 'Modeled round window' });
+      const expectWinnerOnly = async (games, description) => {
+        const outcomes = view.getByRole('list', { name: 'Game outcomes' });
+        await outcomes.waitFor();
+        const actual = await outcomes.getByRole('listitem').evaluateAll(items =>
+          items.map(item => [...item.children].map(child => child.textContent.trim())));
+        assert.equal(games.length, 6);
+        const expected = games.map(({ home, away, winner }) => {
+          const atHome = home === fixture.myTeam;
+          const opponent = MLB_TEAM_MAP.get(atHome ? away : home);
+          assert(opponent && (atHome || away === fixture.myTeam) && (winner === home || winner === away));
+          return [`${atHome ? 'Home vs' : 'Away at'} ${opponent.city} ${opponent.name}`, winner === fixture.myTeam ? 'Win' : 'Loss'];
+        });
+        assert.deepEqual(actual, expected, `${description} must show exact ordered winners with no run scores`);
+        assert.doesNotMatch(await outcomes.innerText(), /\bruns?\b|\b\d+\s*[-:\u2013]\s*\d+\b/i, description);
+      };
       const expectPeriod = async expected => {
         await period.waitFor();
         assert.deepEqual(await period.locator('time').evaluateAll(nodes => nodes.map(node => node.dateTime)), expected);
@@ -196,6 +214,7 @@ try {
         const matches = view.getByRole('list', { name: 'Game outcomes' }).getByRole('listitem');
         assert.match(await matches.filter({ hasText: 'Atlanta Braves' }).innerText(), /Loss/);
         assert.match(await matches.filter({ hasText: 'Los Angeles Angels' }).innerText(), /Win/);
+        if (checkOutcomeReport) await expectWinnerOnly(fixture.roundHistory.rounds[0].gameOutcomes, 'Archived MLB Round 1');
         next.league.roundArchive[0].rounds[0].winners[0] = 'ATL';
         next.league.roundArchive[0].postseason.series[2].away = 'BOS';
       }
@@ -217,6 +236,31 @@ try {
         assert.equal(await view.getByText('Playoff series', { exact: true }).count(), 0);
       }
       assert.equal(await savedString(), altered);
+      if (checkOutcomeReport) {
+        await page.evaluate(({ key, rolled }) => {
+          window.archiveProbe.hold = false;
+          localStorage.setItem(key, rolled);
+        }, { key, rolled });
+        await page.reload();
+        await open();
+        await page.evaluate(() => { window.archiveProbe.hold = false; });
+        await page.getByRole('button', { name: 'Play Round 1', exact: true }).click();
+        await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.lastRound?.round === 1, key);
+        const current = await savedString();
+        const saved = JSON.parse(current);
+        const games = saved.roundHistory.rounds[0].gameOutcomes;
+        assert.equal(saved.league.season, season + 1);
+        assert.deepEqual(games.map(({ fixtureIndex, home, away }) => [fixtureIndex, home + '-' + away]),
+          games.map(({ fixtureIndex }) => [fixtureIndex, saved.league.schedule[0][fixtureIndex]]));
+        await view.getByRole('heading', { name: 'Round 1 results', exact: true }).waitFor();
+        await expectWinnerOnly(games, 'Current MLB Round 1');
+        await page.reload();
+        await open();
+        await view.getByRole('heading', { name: 'Round 1 results', exact: true }).waitFor();
+        await expectWinnerOnly(games, 'Reloaded current MLB Round 1');
+        assert.equal(await savedString(), current);
+        console.log(`${width}px MLB current, reloaded and archived reports match the saved winners without run scores.`);
+      }
       console.log(width + 'px exact refusal/retry and untouched archive read: ' +
         (legacy ? 'Yankees postseason-only, altered October game withheld' : 'Boston 162 winners and 11 playoff series, altered winner and advancement withheld'));
     } finally {

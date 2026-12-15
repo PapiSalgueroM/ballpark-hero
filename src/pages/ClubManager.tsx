@@ -127,7 +127,7 @@ const PressScreen = lazy(() => import('@/components/club-manager/PressScreen').t
 const MatchCentre = lazy(() => import('@/components/club-manager/MatchCentre').then(m => ({ default: m.MatchCentre })));
 const LiveSimScreen = lazy(() => import('@/components/club-manager/LiveSimScreen').then(m => ({ default: m.LiveSimScreen })));
 const LiveShootoutPanel = lazy(() => import('@/components/club-manager/LiveShootoutPanel').then(m => ({ default: m.LiveShootoutPanel })));
-const Spain1950MatchesScreen = lazy(() => import('@/components/club-manager/Spain1950MatchScreen').then(m => ({ default: m.Spain1950MatchesScreen })));
+const HistoricalMatchesScreen = lazy(() => import('@/components/club-manager/HistoricalMatchesScreen').then(m => ({ default: m.HistoricalMatchesScreen })));
 
 function WorldEditorTile({ movedCount, onOpen }: { movedCount: number; onOpen: () => void }) {
   return (
@@ -381,7 +381,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
 
   const historicalMatchTile = <HistoricalMatchesTile onOpen={() => setHistoricalMatchOpen(true)} />;
   if (historicalMatchOpen) {
-    return <ScreenLoading><Spain1950MatchesScreen onBack={() => setHistoricalMatchOpen(false)} /></ScreenLoading>;
+    return <ScreenLoading><HistoricalMatchesScreen onBack={() => setHistoricalMatchOpen(false)} /></ScreenLoading>;
   }
 
   /* ================= BOOT ================= */

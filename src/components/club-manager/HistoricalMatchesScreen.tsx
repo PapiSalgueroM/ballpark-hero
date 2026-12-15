@@ -2,20 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { SPAIN_1950_OPENING_LINEUPS } from '@/data/clubManagerSpain1950Lineups';
 import { SPAIN_1950_OPENING_RESULTS } from '@/data/clubManagerSpain1950OpeningResults';
+import { EUROPEAN_CUP_1960_FINAL } from '@/data/clubManagerEuropeanCup1960Final';
 import { localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
 import { safeSetItem } from '@/lib/safeStorage';
 import { newSimulationWorldId } from '@/lib/simulationWorldId';
 import { spain1950Points } from '@/lib/clubManagerSpain1950Rules';
 import {
-  beginSpain1950Match, playSpain1950Half, readSpain1950Match, spain1950MatchSaveKey, SPAIN_1950_MATCH, SPAIN_1950_MATCHES,
-  type HistoricalTactic, type Spain1950Fixture, type Spain1950Match,
-} from '@/lib/clubManagerSpain1950Match';
+  beginHistoricalMatch, EUROPEAN_CUP_1960_MATCH, historicalMatchProgress, historicalMatchSaveKey, playHistoricalPeriod,
+  readHistoricalMatch, SPAIN_1950_MATCH, SPAIN_1950_MATCHES, type HistoricalFixture, type HistoricalMatch, type HistoricalTactic,
+} from '@/lib/clubManagerHistoricalMatch';
 
 const tactics: [HistoricalTactic, string][] = [['balanced', 'Balanced'], ['attack', 'Attack'], ['defend', 'Defend']];
 
-export function Spain1950MatchesScreen({ onBack }: { onBack: () => void }) {
-  const [fixture, setFixture] = useState<Spain1950Fixture | null>(null);
-  if (fixture) return <Spain1950MatchScreen key={fixture.id} fixture={fixture} onBack={() => setFixture(null)} backLabel="Back to historical matches" />;
+export function HistoricalMatchesScreen({ onBack }: { onBack: () => void }) {
+  const [fixture, setFixture] = useState<HistoricalFixture | null>(null);
+  if (fixture) return <HistoricalMatchScreen key={fixture.id} fixture={fixture} onBack={() => setFixture(null)} backLabel="Back to historical matches" />;
   return <section className="mx-auto max-w-2xl space-y-3">
     <Button variant="ghost" type="button" onClick={onBack}>Back to Club Manager</Button>
     <h1 className="text-xl font-bold">Historical matches</h1>
@@ -26,15 +27,20 @@ export function Spain1950MatchesScreen({ onBack }: { onBack: () => void }) {
         {match.home} vs {match.away}
       </button>)}
     </div>
+    <p className="text-sm text-muted-foreground">European Cup final · 18 May 1960</p>
+    <button type="button" onClick={() => setFixture(EUROPEAN_CUP_1960_MATCH)}
+      className="min-h-11 rounded-xl border border-border bg-card px-3 py-2 text-left text-sm font-semibold hover:border-primary">
+      {EUROPEAN_CUP_1960_MATCH.home} vs {EUROPEAN_CUP_1960_MATCH.away}
+    </button>
   </section>;
 }
 
-export function Spain1950MatchScreen({ onBack, fixture = SPAIN_1950_MATCH, backLabel = 'Back to Club Manager' }: {
+export function HistoricalMatchScreen({ onBack, fixture = SPAIN_1950_MATCH, backLabel = 'Back to Club Manager' }: {
   onBack: () => void;
-  fixture?: Spain1950Fixture;
+  fixture?: HistoricalFixture;
   backLabel?: string;
 }) {
-  const saveKey = spain1950MatchSaveKey(fixture);
+  const saveKey = historicalMatchSaveKey(fixture);
   const lock = localCareerSaveLockName(saveKey);
   const [raw, setRaw] = useState(() => {
     try { return localStorage.getItem(saveKey); } catch { return null; }
@@ -51,16 +57,18 @@ export function Spain1950MatchScreen({ onBack, fixture = SPAIN_1950_MATCH, backL
     return () => { active.current = false; };
   }, []);
 
-  const lineup = SPAIN_1950_OPENING_LINEUPS.find(entry => entry.home === fixture.home && entry.away === fixture.away);
-  const archive = SPAIN_1950_OPENING_RESULTS.find(entry => entry.home === fixture.home && entry.away === fixture.away);
-  const match = raw === null ? null : readSpain1950Match(raw, fixture);
-  const half = match?.halves.length ?? 0;
-  const home = match?.halves.reduce((total, part) => total + part.home, 0) ?? 0;
-  const away = match?.halves.reduce((total, part) => total + part.away, 0) ?? 0;
+  const cup = fixture.format === 'european-cup-1960';
+  const lineup: { homeXI: readonly { name: string; line?: string }[]; awayXI: readonly { name: string; line?: string }[];
+    sources: readonly string[] } | undefined = cup ? EUROPEAN_CUP_1960_FINAL
+    : SPAIN_1950_OPENING_LINEUPS.find(entry => entry.home === fixture.home && entry.away === fixture.away);
+  const archive = cup ? EUROPEAN_CUP_1960_FINAL.fullTime
+    : SPAIN_1950_OPENING_RESULTS.find(entry => entry.home === fixture.home && entry.away === fixture.away);
+  const match = raw === null ? null : readHistoricalMatch(raw, fixture);
+  const progress = match ? historicalMatchProgress(match, fixture) : null;
   const invalid = raw !== null && !match;
   const choosing = !invalid && (!match || replay);
 
-  function save(next: Spain1950Match) {
+  function save(next: HistoricalMatch) {
     if (writing.current) return;
     writing.current = true;
     setBusy(true);
@@ -96,13 +104,15 @@ export function Spain1950MatchScreen({ onBack, fixture = SPAIN_1950_MATCH, backL
     </div>
     <div>
       <h1 id="spain-1950-match" className="text-lg font-bold">{fixture.home} vs {fixture.away}</h1>
-      <p className="text-sm text-muted-foreground"><time dateTime={fixture.date}>10 September 1950</time>
-        {fixture.id === SPAIN_1950_MATCH.id && ' · San Mamés'} · Spanish First Division</p>
+      <p className="text-sm text-muted-foreground"><time dateTime={fixture.date}>{cup ? '18 May 1960' : '10 September 1950'}</time>
+        {fixture.venue && ` · ${fixture.venue}`} · {fixture.competition}</p>
     </div>
     {(choosing || rules) && <div className="space-y-1 text-sm" aria-label="Match rules">
-      <p>Manage either side from kickoff using the starting lineups from the actual match. Your tactical decisions drive a simulated score.</p>
+      <p>{cup ? 'Take over at the real 3-1 halftime score. Choose either club at neutral Hampden Park.'
+        : 'Manage either side from kickoff using the starting lineups from the actual match. Your tactical decisions drive a simulated score.'}</p>
       <p>Pick an approach before each half. Attacking increases chances at both ends. Defending slows the game. For example, switch to Defend at halftime to protect a 1-0 lead.</p>
-      <p>The period allowed one substitution for an injured goalkeeper. The match record has no verified reserve keeper.</p>
+      <p>{cup ? 'A tie after 90 minutes goes to 30 minutes of extra time. A tie after extra time requires a replay.'
+        : 'The period allowed one substitution for an injured goalkeeper. The match record has no verified reserve keeper.'}</p>
     </div>}
     {lineup && <details className="rounded-lg border border-border p-2">
       <summary className="min-h-11 cursor-pointer font-semibold">Original starting lineups</summary>
@@ -119,24 +129,26 @@ export function Spain1950MatchScreen({ onBack, fixture = SPAIN_1950_MATCH, backL
     {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
     {lineup && archive && choosing && <div className="flex flex-wrap gap-2">
       {(['home', 'away'] as const).map(side => <Button key={side} type="button" disabled={busy}
-        onClick={() => save(beginSpain1950Match(newSimulationWorldId(), side, fixture))}>Manage {fixture[side]}</Button>)}
+        onClick={() => save(beginHistoricalMatch(newSimulationWorldId(), side, fixture))}>Manage {fixture[side]}</Button>)}
     </div>}
-    {match && !replay && <div className="space-y-2">
+    {match && progress && !replay && <div className="space-y-2">
       <p className="text-sm font-semibold">Managing {fixture[match.managed]}</p>
-      <p className="text-lg font-bold" aria-label="Simulated score">{home}-{away} · {half === 0 ? 'Kickoff' : half === 1 ? 'Half-time' : 'Full-time'}</p>
-      {half < 2 ? <>
+      <p className="text-lg font-bold" aria-label="Simulated score">{progress.home}-{progress.away} · {progress.label}</p>
+      {progress.next ? <>
         <div role="group" aria-label="Match approach" className="flex flex-wrap gap-2">
           {tactics.map(([value, text]) => <Button key={value} type="button" variant="outline" aria-pressed={tactic === value} disabled={busy}
             onClick={() => setTactic(value)}>{text}</Button>)}
         </div>
         <Button type="button" disabled={busy} onClick={() => {
-          const next = playSpain1950Half(match, half, tactic);
+          const next = playHistoricalPeriod(match, match.halves.length, tactic);
           if (next) save(next);
-        }}>{half === 0 ? 'Play first half' : 'Play second half'}</Button>
+        }}>{progress.next}</Button>
       </> : <>
-        <p className="text-sm">League points for this result {spain1950Points(Number(match.managed === 'home' ? home > away : away > home), Number(home === away))}.</p>
+        {!cup && <p className="text-sm">League points for this result {spain1950Points(
+          Number(match.managed === 'home' ? progress.home > progress.away : progress.away > progress.home), Number(progress.home === progress.away),
+        )}.</p>}
         {archive && <p className="text-sm text-muted-foreground">Recorded result {fixture.home} {archive.homeGoals}-{archive.awayGoals} {fixture.away}.{' '}
-          {lineup && <a href={lineup.sources[0]} className="underline underline-offset-2">Match archive</a>}
+          {lineup && <a href={lineup.sources[cup ? 1 : 0]} className="underline underline-offset-2">Match archive</a>}
         </p>}
         <Button type="button" variant="outline" onClick={() => { setNotice(''); setTactic('balanced'); setReplay(true); }}>Play another replay</Button>
       </>}

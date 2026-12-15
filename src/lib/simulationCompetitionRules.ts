@@ -35,8 +35,20 @@ const NFL_CAREER_COMPETITION_RULES = {
   supportsSeason: (year: number) => usSeasonLength('nfl', year) === US_FULL_SEASON.nfl,
 } as const;
 
+// The v1 archives admit older editions and keep these same modeled round counts.
+export const FRONT_OFFICE_COMPETITION_RULES = {
+  mlb: {
+    sport: 'baseball', competition: 'mlb-front-office', version: 'mlb-front-office-v1',
+    firstSeason: 1, requiresWorld: false, allowsDraw: false, regularRounds: 27,
+  },
+  nhl: {
+    sport: 'ice-hockey', competition: 'nhl-front-office', version: 'nhl-front-office-v1',
+    firstSeason: 1, requiresWorld: false, allowsDraw: false, regularRounds: 20,
+  },
+} as const;
+
 interface SimulationCompetitionRules {
-  sport: 'soccer' | 'basketball' | 'american-football';
+  sport: 'soccer' | 'basketball' | 'american-football' | 'baseball' | 'ice-hockey';
   version: string;
   firstSeason: number;
   lastSeason?: number;
@@ -52,6 +64,8 @@ const competitions = {
   championship: PLAYED_SOCCER_FORMAT.Championship,
   nba: NBA_SHARED_COMPETITION_RULES,
   'nfl-my-career': NFL_CAREER_COMPETITION_RULES,
+  'mlb-front-office': FRONT_OFFICE_COMPETITION_RULES.mlb,
+  'nhl-front-office': FRONT_OFFICE_COMPETITION_RULES.nhl,
 } satisfies Record<string, SimulationCompetitionRules>;
 
 type Competitions = typeof competitions;
@@ -61,6 +75,10 @@ export type SimulationCompetitionEdition = { startYear: number } & {
     sport: Competitions[Competition]['sport'];
   } & (Competitions[Competition]['requiresWorld'] extends true ? { worldId: string } : { worldId?: string });
 }[keyof Competitions];
+
+export type FrontOfficeCompetitionEdition = Extract<SimulationCompetitionEdition, {
+  competition: typeof FRONT_OFFICE_COMPETITION_RULES[keyof typeof FRONT_OFFICE_COMPETITION_RULES]['competition'];
+}>;
 
 export function validSimulationSeasonYear(rules: SimulationCompetitionRules, year: unknown): year is number {
   return typeof year === 'number' && Number.isSafeInteger(year) && year >= rules.firstSeason

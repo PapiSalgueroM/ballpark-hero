@@ -5,6 +5,7 @@ import { FO_HISTORY_CAP } from '@/lib/foSeasonClose';
 import type { FoRoundResult } from '@/lib/foRoundHistory';
 import { keyedRng } from '@/lib/keyedRng';
 import { archiveMlbFoRounds } from '@/lib/mlbFoRoundArchive';
+import * as matchArchive from '@/lib/simulationMatchArchive';
 import {
   initMlbLeague, mlbBookSeason, mlbLeagueSeeds, mlbRotationChoices, mlbStrength, mlbStrengthUnits, MLB_ROUNDS, setMlbRotationPlan, simMlbRound,
   runMlbPlayoffs, setMlbOctoberRotation, readMlbOctoberReceipt,
@@ -100,13 +101,23 @@ it('reopens the six actual baseball outcomes and preserves a legacy or damaged o
 
 it('keeps Boston’s accepted baseball outcomes through the winter and reopens the original Atlanta and Angels results', () => {
   const league = initMlbLeague(keyedRng('MLB accepted outcome roster'));
+  const worldId = 'a'.repeat(32);
+  const reportRead = vi.spyOn(matchArchive, 'readCompletedMatchOutcomes');
+  const atlantaReport = () => reportRead.mock.results.at(-1)?.value?.find(game => game.away === 'ATL');
   league.inSeasonRatings = true;
   league.schedule = mlbBookSeason(league, keyedRng('MLB accepted outcome schedule'));
-  localStorage.setItem(key, JSON.stringify({ league, myTeam: 'BOS', phase: 'hub', titles: 0, seasonsPlayed: 0, draftClass: null, picksLeft: 0, trust: 100 }));
+  localStorage.setItem(key, JSON.stringify({ worldId, league, myTeam: 'BOS', phase: 'hub', titles: 0, seasonsPlayed: 0, draftClass: null, picksLeft: 0, trust: 100 }));
   render(<MlbFrontOfficeBoard />);
   openRound();
   vi.spyOn(Math, 'random').mockImplementation(keyedRng('MLB outcome receipt 5'));
-  for (let round = 1; round < MLB_ROUNDS; round++) fireEvent.click(screen.getByRole('button', { name: `Play Round ${round}` }));
+  fireEvent.click(screen.getByRole('button', { name: 'Play Round 1' }));
+  const acceptedReport = atlantaReport();
+  expect(acceptedReport).toEqual({
+    kind: 'MatchOutcome', version: 1, stage: 'regular', round: 1,
+    id: `mlb-front-office:${worldId}:2026:1:22`, home: 'BOS', away: 'ATL', winner: 'ATL',
+    edition: { sport: 'baseball', competition: 'mlb-front-office', startYear: 2026, worldId },
+  });
+  for (let round = 2; round < MLB_ROUNDS; round++) fireEvent.click(screen.getByRole('button', { name: `Play Round ${round}` }));
   fireEvent.click(screen.getByRole('button', { name: 'Final stretch + October' }));
   const recap = read();
   expect(recap.phase).toBe('recap');
@@ -173,6 +184,7 @@ it('keeps Boston’s accepted baseball outcomes through the winter and reopens t
   expect(results().getByRole('heading', { name: /2026.*Round 1 results/ })).toBeVisible();
   expect(results().getByText(/Atlanta Braves/).closest('li')).toHaveTextContent('Loss');
   expect(results().getByText(/Los Angeles Angels/).closest('li')).toHaveTextContent('Win');
+  expect(atlantaReport()).toEqual(acceptedReport);
   fireEvent.click(results().getByText('Playoff series'));
   const playoffs = results().getByRole('list', { name: 'Playoff series' });
   expect(within(playoffs).getAllByRole('listitem')).toHaveLength(11);
@@ -186,6 +198,7 @@ it('keeps Boston’s accepted baseball outcomes through the winter and reopens t
   fireEvent.change(results().getByRole('combobox', { name: 'Season' }), { target: { value: String(league.season) } });
   earlier();
   expect(results().getByText(/Los Angeles Angels/).closest('li')).toHaveTextContent('Win');
+  expect(atlantaReport()).toEqual(acceptedReport);
   expect(localStorage.getItem(key)).toBe(current);
 
   for (const change of ['legacy', 'winner', 'overtime', 'old postseason', 'broken progression', 'bad series wins']) {

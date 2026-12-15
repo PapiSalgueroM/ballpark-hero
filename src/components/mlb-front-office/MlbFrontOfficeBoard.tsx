@@ -958,7 +958,11 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
   };
   const regularCalendar = readFoRegularCalendar(league.regularCalendar, 'mlb', league.season);
   const roundResults = <FoRoundResults completed={foCompletedRounds(league, MLB_ROUNDS)} history={roundHistory.current}
-    lastRound={last ? { ...last, reports: roundPlanReports(last) } : null} gameClubs={{ team: myTeam, label }} calendar={regularCalendar}
+    lastRound={last ? { ...last, reports: roundPlanReports(last) } : null}
+    gameClubs={{ edition: {
+      sport: 'baseball', competition: 'mlb-front-office', startYear: league.season,
+      ...(worldId.current ? { worldId: worldId.current } : {}),
+    }, team: myTeam, label }} calendar={regularCalendar}
     archived={{ season: league.season, entries: archivedRounds, playoffSeries }} />;
 
   /* ---------------- Round 180: the reload path after a firing ---------------- */

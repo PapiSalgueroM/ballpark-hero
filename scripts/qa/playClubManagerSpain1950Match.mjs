@@ -19,7 +19,7 @@ const source = buildSync({
     import { leanCareer, startCareer } from './src/lib/clubManager';
     import { packCareerPairs } from './src/lib/clubManagerParkedSave';
     import { parkedKey, SAVE_KEY, SLOTS_INDEX_KEY } from './src/lib/clubManagerSaveKeys';
-    import { beginSpain1950Match, playSpain1950Half, spain1950MatchSaveKey, SPAIN_1950_MATCH_SAVE, SPAIN_1950_MATCHES } from './src/lib/clubManagerSpain1950Match';
+    import { beginHistoricalMatch, playHistoricalPeriod, historicalMatchSaveKey, SPAIN_1950_MATCH_SAVE, SPAIN_1950_MATCHES } from './src/lib/clubManagerHistoricalMatch';
     export function ordinarySaves() {
       return [
         [SAVE_KEY, JSON.stringify(leanCareer(startCareer('Everton')))],
@@ -28,24 +28,24 @@ const source = buildSync({
         [SLOTS_INDEX_KEY, JSON.stringify({ v: 1, active: 1 })],
       ];
     }
-    export { beginSpain1950Match, playSpain1950Half, spain1950MatchSaveKey, SPAIN_1950_MATCH_SAVE, SPAIN_1950_MATCHES };
+    export { beginHistoricalMatch, playHistoricalPeriod, historicalMatchSaveKey, SPAIN_1950_MATCH_SAVE, SPAIN_1950_MATCHES };
   ` },
   bundle: true, platform: 'node', format: 'esm', write: false,
   tsconfig: fileURLToPath(new URL('../../tsconfig.app.json', import.meta.url)),
 });
-const { ordinarySaves, beginSpain1950Match, playSpain1950Half, spain1950MatchSaveKey, SPAIN_1950_MATCH_SAVE: saveKey, SPAIN_1950_MATCHES: fixtures } = await import(
+const { ordinarySaves, beginHistoricalMatch, playHistoricalPeriod, historicalMatchSaveKey, SPAIN_1950_MATCH_SAVE: saveKey, SPAIN_1950_MATCHES: fixtures } = await import(
   'data:text/javascript;base64,' + Buffer.from(source.outputFiles[0].contents).toString('base64'));
 const savedManagers = ordinarySaves();
 assert(savedManagers.every(([key, value]) => typeof key === 'string' && typeof value === 'string' && value.length > 0));
 const digest = saves => saves.map(([key, value]) => [key, value === null ? null : createHash('sha256').update(value).digest('hex')]);
-const opening = beginSpain1950Match(seed, 'away');
-const half = playSpain1950Half(opening, 0, 'attack');
-const completed = playSpain1950Half(half, 1, 'defend');
+const opening = beginHistoricalMatch(seed, 'away');
+const half = playHistoricalPeriod(opening, 0, 'attack');
+const completed = playHistoricalPeriod(half, 1, 'defend');
 const alternate = fixtures.find(fixture => fixture.home === 'CF Barcelona' && fixture.away === 'Real Sociedad');
 assert(alternate);
-const alternateKey = spain1950MatchSaveKey(alternate);
-const alternateStart = beginSpain1950Match(seed, 'home', alternate);
-const alternateHalf = playSpain1950Half(alternateStart, 0, 'balanced');
+const alternateKey = historicalMatchSaveKey(alternate);
+const alternateStart = beginHistoricalMatch(seed, 'home', alternate);
+const alternateHalf = playHistoricalPeriod(alternateStart, 0, 'balanced');
 assert.notEqual(alternateKey, saveKey);
 const score = match => ['home', 'away'].map(side => match.halves.reduce((sum, period) => sum + period[side], 0)).join('-');
 assert.notEqual(score(completed), '4-0', 'The simulated score must differ from the archived score in this fixture.');

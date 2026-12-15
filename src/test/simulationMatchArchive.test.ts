@@ -5,7 +5,7 @@ import {
   advancePlayedLeague, openPlayedLeague, playedLeagueCompletedMatches, playedLeagueView,
 } from '@/lib/soccerCareerPlayedLeague';
 import { capturePlayedBook } from '@/lib/soccerCareerPlayedLeagueBookCapture';
-import { indexCompletedMatches } from '@/lib/simulationMatchArchive';
+import { indexCompletedMatches, readCompletedMatchOutcomes } from '@/lib/simulationMatchArchive';
 import { readSimulationCompetitionRules } from '@/lib/simulationCompetitionRules';
 
 describe('shared completed match archive', () => {
@@ -137,5 +137,44 @@ describe('shared completed match archive', () => {
     expect(() => indexCompletedMatches(edition, [{ ...row, round: 18 }])).toThrow(/fixture/i);
     expect(() => indexCompletedMatches(edition, [{ ...row, stage: 'postseason' }])).toThrow(/fixture/i);
     expect(() => indexCompletedMatches(edition, [{ ...row, away: row.home }])).toThrow(/fixture/i);
+  });
+});
+
+describe('shared completed match outcomes without scores', () => {
+  const baseball = { sport: 'baseball', competition: 'mlb-front-office', startYear: 2026 } as const;
+  const hockey = { sport: 'ice-hockey', competition: 'nhl-front-office', startYear: 2026 } as const;
+  const game = { id: 'recent-game', round: 20, home: 'NYR', away: 'BOS', winner: 'NYR' };
+
+  it('returns the exact winner and independently recorded hockey overtime without synthesizing scores', () => {
+    const worldId = 'f'.repeat(32);
+    const hockeyGame = { ...game, overtime: true };
+    expect(readCompletedMatchOutcomes({ ...hockey, worldId }, [hockeyGame])).toEqual([{
+      ...hockeyGame, kind: 'MatchOutcome', version: 1, stage: 'regular', edition: { ...hockey, worldId },
+    }]);
+    const baseballGame = { id: 'game-27', round: 27, home: 'BOS', away: 'ATL', winner: 'ATL' };
+    expect(readCompletedMatchOutcomes(baseball, [baseballGame])).toEqual([{
+      ...baseballGame, kind: 'MatchOutcome', version: 1, stage: 'regular', edition: baseball,
+    }]);
+    expect(readCompletedMatchOutcomes({ ...hockey, worldId: 'other' }, [hockeyGame])).toBeUndefined();
+  });
+
+  it('withholds a duplicate, invalid winner, missing hockey overtime or baseball overtime', () => {
+    const hockeyGame = { ...game, overtime: false };
+    const baseballGame = { id: 'game-27', round: 27, home: 'BOS', away: 'ATL', winner: 'ATL' };
+    expect(readCompletedMatchOutcomes(hockey, [hockeyGame, hockeyGame])).toBeUndefined();
+    expect(readCompletedMatchOutcomes(hockey, [hockeyGame, { ...hockeyGame, id: 'other', winner: 'VGK' }])).toBeUndefined();
+    expect(readCompletedMatchOutcomes(hockey, [game])).toBeUndefined();
+    expect(readCompletedMatchOutcomes(hockey, [{ ...hockeyGame, round: 21 }])).toBeUndefined();
+    expect(readCompletedMatchOutcomes(baseball, [{ ...baseballGame, overtime: false }])).toBeUndefined();
+    expect(readCompletedMatchOutcomes(baseball, [{ ...baseballGame, away: 'BOS', winner: 'BOS' }])).toBeUndefined();
+    expect(readCompletedMatchOutcomes(baseball, [{ ...baseballGame, round: 28 }])).toBeUndefined();
+  });
+
+  it('keeps scored results and modeled winner-only reports on their own competition paths', () => {
+    const fakeScoredEdition = baseball as unknown as Parameters<typeof indexCompletedMatches>[0];
+    expect(() => indexCompletedMatches(fakeScoredEdition, [{ ...game, stage: 'regular', homeScore: 1, awayScore: 0 }]))
+      .toThrow(/competition edition/i);
+    const wrongWinnerEdition = { sport: 'basketball', competition: 'nba', startYear: 2026, worldId: 'f'.repeat(32) };
+    expect(readCompletedMatchOutcomes(wrongWinnerEdition as unknown as typeof baseball, [game])).toBeUndefined();
   });
 });

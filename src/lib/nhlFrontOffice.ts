@@ -10,6 +10,7 @@ import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
 import type { FoRoundGameOutcome } from './foRoundHistory';
 import type { FoRegularCalendar } from './foRegularCalendar';
 import type { NhlArchivedRoundSeason } from './nhlFoRoundArchive';
+import { FRONT_OFFICE_COMPETITION_RULES } from './simulationCompetitionRules';
 import { reviewFoRoundRatings, type FoGrowth } from './foRoundRating';
 /* Round 631: dead money and the no way back rule, shared by the four GM sims. */
 import { type CutLedger, cutPlayer, payrollWithDeadCap, rollDeadCap, rosterFullRefusal, signRefusal, tradeRefusal } from './frontOfficeCuts';
@@ -33,7 +34,7 @@ import { type CutLedger, cutPlayer, payrollWithDeadCap, rollDeadCap, rosterFullR
  */
 
 export const NHL_CAP_BASE = NHL_UPPER_LIMIT_2026_27; // $M, the published 2026-27 upper limit; the 9% rise per season in game is the game's own assumption, see leagueCaps.ts
-export const NHL_FO_ROUNDS = 20;
+export const NHL_FO_ROUNDS = FRONT_OFFICE_COMPETITION_RULES.nhl.regularRounds;
 export const NHL_GAMES_PER_ROUND = 4;
 
 export const ATLANTIC = ['BOS', 'BUF', 'DET', 'FLA', 'MTL', 'OTT', 'TBL', 'TOR'];

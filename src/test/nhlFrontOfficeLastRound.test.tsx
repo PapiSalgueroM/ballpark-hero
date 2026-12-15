@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import NhlFrontOfficeBoard from '@/components/nhl-front-office/NhlFrontOfficeBoard';
 import { nhlCareerKitLoader } from '@/components/nhl-front-office/nhlCareerKitLoad';
 import { archiveNhlFoRounds } from '@/lib/nhlFoRoundArchive';
+import * as matchArchive from '@/lib/simulationMatchArchive';
 import { NHL_TEAM_MAP } from '@/data/conquestDataNhl';
 import { initNhlLeague, nhlAiMoves, nhlBookSeason, NHL_FO_ROUNDS, simNhlRound, type NhlLeague, type NhlProspect, type NhlSeriesResult } from '@/lib/nhlFrontOffice';
 import { keyedRng } from '@/lib/keyedRng';
@@ -57,6 +58,8 @@ describe('NHL Front Office last round', () => {
   it('carries only Boston’s accepted rounds through the offseason and reopens the original overtime loss', async () => {
     await nhlCareerKitLoader.load();
     const league = initNhlLeague(keyedRng('NHL accepted outcome team'));
+    const reportRead = vi.spyOn(matchArchive, 'readCompletedMatchOutcomes');
+    const rangersReport = () => reportRead.mock.results.at(-1)?.value?.find(game => game.home === 'NYR');
     const regularRangers = () => within(roundResults().getByRole('list', { name: 'Game outcomes' })).getByText(/New York Rangers/).closest('li');
     league.inSeasonRatings = true;
     league.schedule = nhlBookSeason(league, keyedRng('NHL accepted outcome fixtures'));
@@ -68,6 +71,12 @@ describe('NHL Front Office last round', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Play Round 1' }));
     const first = read().roundHistory.rounds[0] as FoRoundResult;
     expect(first.gameOutcomes?.[1]).toEqual({ fixtureIndex: 30, home: 'NYR', away: 'BOS', winner: 'NYR', overtime: true });
+    const acceptedReport = rangersReport();
+    expect(acceptedReport).toEqual({
+      kind: 'MatchOutcome', version: 1, stage: 'regular', round: 1,
+      id: 'nhl-front-office::2026:1:30', home: 'NYR', away: 'BOS', winner: 'NYR', overtime: true,
+      edition: { sport: 'ice-hockey', competition: 'nhl-front-office', startYear: 2026 },
+    });
     for (let round = 2; round < NHL_FO_ROUNDS; round++) fireEvent.click(screen.getByRole('button', { name: `Play Round ${round}` }));
     fireEvent.click(screen.getByRole('button', { name: 'Final stretch + playoffs' }));
     const recap = read();
@@ -127,6 +136,7 @@ describe('NHL Front Office last round', () => {
     fireEvent.change(roundResults().getByRole('combobox', { name: 'Played round' }), { target: { value: '1' } });
     expect(roundResults().getByRole('heading', { name: /2026.*Round 1 results/ })).toBeVisible();
     expect(regularRangers()).toHaveTextContent('OT loss');
+    expect(rangersReport()).toEqual(acceptedReport);
     fireEvent.click(roundResults().getByText('Playoff series', { exact: true }));
     const actualSeries = within(roundResults().getByRole('list', { name: 'Saved playoff series' })).getAllByRole('listitem');
     expect(actualSeries.map(row => [...row.children].map(child => child.textContent))).toEqual(recap.postseason.series.map((row: NhlSeriesResult) =>
@@ -141,6 +151,7 @@ describe('NHL Front Office last round', () => {
     fireEvent.change(roundResults().getByRole('combobox', { name: 'Season' }), { target: { value: String(league.season) } });
     fireEvent.change(roundResults().getByRole('combobox', { name: 'Played round' }), { target: { value: '1' } });
     expect(regularRangers()).toHaveTextContent('OT loss');
+    expect(rangersReport()).toEqual(acceptedReport);
     expect(localStorage.getItem(key)).toBe(current);
 
     for (const fault of ['absent', 'tied', 'wrong advance', 'changed champion']) {

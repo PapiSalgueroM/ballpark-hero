@@ -1,0 +1,50 @@
+// Archived fixture and starting elevens.
+// UEFA's compendium, the DFB match sheet and RSSSF agree on all 22 starters.
+// DFB and Eintracht confirm the halftime score. The clubs confirm both keepers.
+export const EUROPEAN_CUP_1960_FINAL = {
+  id: 'european-cup-1960-final',
+  competition: 'European Cup',
+  season: '1959/60',
+  date: '1960-05-18',
+  venue: 'Hampden Park, Glasgow',
+  neutral: true,
+  home: 'Real Madrid',
+  away: 'Eintracht Frankfurt',
+  halfTime: { homeGoals: 3, awayGoals: 1 },
+  fullTime: { homeGoals: 7, awayGoals: 3 },
+  // Match-sheet membership only. The sources arrange outfield players differently.
+  homeXI: [
+    { name: 'Rogelio Domínguez', line: 'GK' },
+    { name: 'Marquitos' },
+    { name: 'José Santamaría' },
+    { name: 'Pachín' },
+    { name: 'José María Vidal' },
+    { name: 'José María Zárraga' },
+    { name: 'Canario' },
+    { name: 'Luis del Sol' },
+    { name: 'Alfredo Di Stéfano' },
+    { name: 'Ferenc Puskás' },
+    { name: 'Francisco Gento' },
+  ],
+  awayXI: [
+    { name: 'Egon Loy', line: 'GK' },
+    { name: 'Friedel Lutz' },
+    { name: 'Hans-Walter Eigenbrodt' },
+    { name: 'Hermann Höfer' },
+    { name: 'Hans Weilbächer' },
+    { name: 'Dieter Stinka' },
+    { name: 'Richard Kreß' },
+    { name: 'Dieter Lindner' },
+    { name: 'Erwin Stein' },
+    { name: 'Alfred Pfaff' },
+    { name: 'Erich Meier' },
+  ],
+  sources: [
+    'https://www.uefa.com/newsfiles/461370.pdf#page=105',
+    'https://datencenter.dfb.de/en/data-center/champions-league/1959-1960/0/real-madrid-eintracht-frankfurt-649669',
+    'https://rsssf.org/ec/ec195960det.html',
+    'https://profis.eintracht.de/news/die-helden-von-glasgow-125337/',
+    'https://profis.eintracht.de/news/trauer-um-egon-loy-177545/',
+    'https://www.realmadrid.com/en-US/the-club/history/football-legends/rogelio-antonio-dominguez-lopez',
+  ],
+} as const;

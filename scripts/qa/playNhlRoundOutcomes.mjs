@@ -2,6 +2,7 @@
 // Set NHL_ROUND_OUTCOME_CONTROL or MLB_ROUND_OUTCOME_CONTROL to wrong-winner for the selected sport.
 // NHL_ROUND_OUTCOME_ARCHIVE=1 extends the NHL walk through a saved offseason and archive reopen.
 // NHL_ROUND_OUTCOME_ARCHIVE=legacy uses the same played recap with its regular receipts removed.
+// Add --outcome-report to the NHL archive walk to exercise retry and check winner-only reports.
 import '../lib/offlineTransport.cjs';
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
@@ -20,8 +21,10 @@ assert(['', '1', 'legacy'].includes(archiveMode), 'Unknown NHL archive mode');
 const archive = archiveMode !== '';
 const legacyArchive = archiveMode === 'legacy';
 const checkCalendar = process.argv.includes('--calendar');
+const checkOutcomeReport = process.argv.includes('--outcome-report');
 assert(!archive || (nhl && !control), 'The NHL archive walk has its own saved-outcome control.');
 assert(!checkCalendar || (archive && !legacyArchive));
+assert(!checkOutcomeReport || (nhl && archive && !legacyArchive));
 const key = `${sport}-front-office-save-v1`;
 const team = 'BOS';
 const engine = nhl ? 'nhlFrontOffice' : 'mlbFrontOffice';
@@ -31,13 +34,14 @@ const tally = nhl ? 'Won 2 · Lost 1 · OT losses 1' : 'Won 2 · Lost 4';
 const source = buildSync({
   stdin: { resolveDir: process.cwd(), contents: `
     export { ${nhl ? 'initNhlLeague' : 'initMlbLeague'} as initLeague, ${nhl ? 'nhlBookSeason' : 'mlbBookSeason'} as bookSeason } from './src/lib/${engine}';
+    ${checkOutcomeReport ? "export { simNhlRound } from './src/lib/nhlFrontOffice';" : ''}
     ${archive ? "export { NHL_TEAM_MAP } from './src/data/conquestDataNhl';" : ''}
     export { keyedRng } from './src/lib/keyedRng';
     export { createFoRegularCalendar } from './src/lib/foRegularCalendar';
   ` },
   bundle: true, format: 'esm', platform: 'node', write: false, tsconfig: 'tsconfig.app.json',
 });
-const { initLeague, bookSeason, keyedRng, NHL_TEAM_MAP, createFoRegularCalendar } = await import(`data:text/javascript;base64,${Buffer.from(source.outputFiles[0].text).toString('base64')}`);
+const { initLeague, bookSeason, keyedRng, NHL_TEAM_MAP, createFoRegularCalendar, simNhlRound } = await import(`data:text/javascript;base64,${Buffer.from(source.outputFiles[0].text).toString('base64')}`);
 const league = initLeague(keyedRng(nhl ? 'NHL accepted outcome team' : 'MLB accepted outcome roster'));
 const openingWindow = { v: 1, sport: 'nhl', opening: '2026-09-29', finalDay: '2027-04-10' };
 const nextWindow = { ...openingWindow, opening: '2027-09-29', finalDay: '2028-04-10' };
@@ -63,6 +67,10 @@ const outcomes = nhl ? [
   { fixtureIndex: 75, home: 'BOS', away: 'LAD', winner: 'LAD' },
 ];
 assert.deepEqual(outcomes.map(game => league.schedule[0][game.fixtureIndex]), outcomes.map(game => `${game.home}-${game.away}`));
+if (checkOutcomeReport) {
+  const report = simNhlRound(structuredClone(league), team, keyedRng(seed), { recordGameOutcomes: true });
+  assert.deepEqual(report.gameOutcomes, outcomes);
+}
 const rng = keyedRng(seed);
 const draws = Array.from({ length: 2048 }, rng);
 const labels = nhl ? [
@@ -105,6 +113,11 @@ try {
       };
       const displayed = () => lines.getByRole('listitem').evaluateAll(items =>
         items.map(item => Array.from(item.children, node => node.textContent.trim())));
+      const expectWinnerOnly = async description => {
+        await lines.waitFor();
+        assert.deepEqual(await displayed(), labels);
+        assert.doesNotMatch(await lines.innerText(), /\bgoals?\b|\b\d+\s*[-:\u2013]\s*\d+\b/i, description);
+      };
       const waitForSavedRound = number => page.waitForFunction(({ key, number }) =>
         JSON.parse(localStorage.getItem(key))?.lastRound?.round === number, { key, number });
 
@@ -120,6 +133,7 @@ try {
       await waitForSavedRound(1);
       assert.deepEqual(JSON.parse(await raw()).roundHistory.rounds[0].gameOutcomes, outcomes);
       assert.deepEqual(await displayed(), labels);
+      if (checkOutcomeReport) await expectWinnerOnly('Current NHL Round 1 must keep the overtime loss without a goal score');
       if (checkCalendar) await expectPeriod(['2026-09-29', '2026-10-08']);
       await page.getByRole('button', { name: /^Play Round 2\b/ }).click();
       await waitForSavedRound(2);
@@ -139,6 +153,7 @@ try {
       await round.getByText(tally).waitFor();
       if (control) assert.equal(await lines.count(), 0, 'Invalid winner leaves only the older aggregate view');
       else assert.deepEqual(await displayed(), labels);
+      if (checkOutcomeReport) await expectWinnerOnly('Reloaded current NHL Round 1');
       assert.equal(await raw(), accepted);
       assert.deepEqual(errors, []);
       console.log(`${width}px ${control || 'positive'} ${sport.toUpperCase()} outcome receipts passed`);
@@ -167,12 +182,38 @@ try {
         const draft = JSON.parse(await raw());
         assert.deepEqual(draft.postseason, recap.postseason);
         assert.deepEqual(draft.roundHistory, recap.roundHistory);
+        if (checkOutcomeReport) {
+          await page.evaluate(({ key, season }) => {
+            const write = Storage.prototype.setItem;
+            window.outcomeRollover = { refused: [], allowed: false };
+            Storage.prototype.setItem = function(saveKey, value) {
+              if (this === localStorage && saveKey === key && !window.outcomeRollover.allowed && JSON.parse(value).league.season === season + 1) {
+                window.outcomeRollover.refused.push(value);
+                throw new DOMException('outcome archive rollover control', 'QuotaExceededError');
+              }
+              return write.call(this, saveKey, value);
+            };
+          }, { key, season: recap.league.season });
+        }
+        let refusedRollover = false;
         for (let i = 0; i < 8; i++) {
           const before = await raw();
           if (JSON.parse(before).phase === 'hub') break;
           await page.getByRole('region', { name: 'Draft prospects' }).getByRole('button', { name: /· age \d+/ }).first().click();
-          await page.waitForFunction(({ key, before }) => localStorage.getItem(key) !== before, { key, before });
+          await page.waitForFunction(({ key, before }) =>
+            localStorage.getItem(key) !== before || !!window.outcomeRollover?.refused.length, { key, before });
+          if (!checkOutcomeReport) continue;
+          const refused = await page.evaluate(() => window.outcomeRollover.refused);
+          if (!refused.length) continue;
+          assert.equal(refused.length, 1);
+          assert.equal(await raw(), before);
+          await page.evaluate(() => { window.outcomeRollover.allowed = true; });
+          await page.getByRole('button', { name: 'Retry save', exact: true }).click();
+          await page.waitForFunction(({ key, value }) => localStorage.getItem(key) === value, { key, value: refused[0] });
+          refusedRollover = true;
+          break;
         }
+        if (checkOutcomeReport) assert(refusedRollover, 'NHL archive rollover must retry the exact refused bytes');
         const rolled = await raw();
         const settled = JSON.parse(rolled);
         assert.equal(settled.phase, 'hub');
@@ -202,6 +243,7 @@ try {
           await round.getByRole('combobox', { name: 'Played round' }).selectOption('1');
           await round.getByText(tally, { exact: true }).waitFor();
           assert.deepEqual(await displayed(), labels);
+          if (checkOutcomeReport) await expectWinnerOnly('Archived NHL Round 1 must keep the same overtime loss without a goal score');
         }
         if (checkCalendar) {
           await expectPeriod(['2026-09-29', '2026-10-08']);
@@ -262,6 +304,7 @@ try {
         assert.equal(await raw(), damaged);
         assert.deepEqual(errors, []);
         console.log(`${width}px NHL offseason reopened 80 own-club outcomes and 15 series totals, with independent archived corruption controls`);
+        if (checkOutcomeReport) console.log(`${width}px NHL current, reloaded and archived reports kept the saved winners and overtime without goal scores after exact refusal and retry.`);
       }
     } finally {
       await context.close();

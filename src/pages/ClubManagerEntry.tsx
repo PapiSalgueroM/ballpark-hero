@@ -7,7 +7,7 @@ import { clubManagerRequestedSlot } from '@/lib/clubManagerSaveKeys';
 
 const ClubManagerContents = lazy(() => import('./ClubManager').then(m => ({ default: m.ClubManagerContents })));
 const ClubManagerClubList = lazy(() => import('@/components/club-manager/ClubManagerClubList').then(m => ({ default: m.ClubManagerClubList })));
-const Spain1950MatchesScreen = lazy(() => import('@/components/club-manager/Spain1950MatchScreen').then(m => ({ default: m.Spain1950MatchesScreen })));
+const HistoricalMatchesScreen = lazy(() => import('@/components/club-manager/HistoricalMatchesScreen').then(m => ({ default: m.HistoricalMatchesScreen })));
 
 export default function ClubManagerEntry() {
   const { search } = useLocation();
@@ -46,7 +46,7 @@ export default function ClubManagerEntry() {
     )}>
       {historicalMatchOpen ? (
         <Suspense fallback={<ClubManagerStartup readingSave={false}>Loading historical match...</ClubManagerStartup>}>
-          <Spain1950MatchesScreen onBack={() => setHistoricalMatchOpen(false)} />
+          <HistoricalMatchesScreen onBack={() => setHistoricalMatchOpen(false)} />
         </Suspense>
       ) : openCareer ? (
         <Suspense fallback={openDirect
