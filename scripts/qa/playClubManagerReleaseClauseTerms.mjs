@@ -8,6 +8,7 @@ assert(site.protocol === 'http:' && site.hostname === '127.0.0.1');
 const key = 'dukb-club-manager-save';
 const player = 'Erling Haaland';
 const entryBundle = process.env.CM_CLAUSE_BUNDLE;
+const newClubClause = process.env.CM_NEW_CLUB_CLAUSE === '1';
 
 function changedFields(before, after, path = '') {
   if (Object.is(before, after)) return [];
@@ -58,6 +59,7 @@ try {
       await page.getByRole('button', { name: 'Open release-clause talks for ' + player, exact: true }).click();
       await page.getByText(/Release clause £51m to Borussia Dortmund/).waitFor();
       const held = await read();
+      const heldGeneration = await page.evaluate(key => localStorage.getItem('dukb-fence:' + key), key);
       const unsold = JSON.parse(held);
       assert.equal(unsold.budget, initial.budget);
       assert.equal(unsold.negotiation.agreedFee, 51);
@@ -69,17 +71,27 @@ try {
       assert.equal(await input.inputValue(), '');
       await input.fill(String(bonus));
       await page.getByRole('button', { name: '5y', exact: true }).click();
-      await page.evaluate(key => {
+      const askedWage = unsold.negotiation.terms.want.wage;
+      const wage = newClubClause ? Math.max(1, Math.round(askedWage * 0.88)) : askedWage;
+      const listing = unsold.negotiation.player;
+      const clausePrice = newClubClause ? Math.round(Math.max(0.3, Math.round((listing.value ?? listing.price) * 9) / 10) * 15) / 10 : undefined;
+      const newClause = page.getByRole('checkbox', { name: /release clause to his new contract/ });
+      if (newClubClause) {
+        await newClause.check();
+        assert.equal(await page.getByRole('spinbutton', { name: 'Weekly wage in thousands' }).inputValue(), String(wage));
+      }
+      await page.evaluate(({ key, silently }) => {
         const setItem = Storage.prototype.setItem;
         window.clauseProbe = { refuse: true, blocked: [] };
         Storage.prototype.setItem = function (name, bytes) {
           if (this === localStorage && name === key && JSON.parse(bytes).negotiation?.status === 'agreed' && window.clauseProbe.refuse) {
             window.clauseProbe.blocked.push(bytes);
+            if (silently) return;
             throw new DOMException('Clause fixture quota', 'QuotaExceededError');
           }
           setItem.call(this, name, bytes);
         };
-      }, key);
+      }, { key, silently: newClubClause });
       const submit = page.getByRole('button', { name: 'Put it to him', exact: true });
       await submit.click();
       await page.getByText('The release-clause offer could not be saved. Try these terms again.', { exact: true }).waitFor();
@@ -89,8 +101,13 @@ try {
         const rejected = JSON.parse(attempt);
         assert.equal(rejected.seasonSignings.at(-1).fee, 51);
         assert.equal(rejected.seasonSignings.at(-1).bonus, bonus);
+        assert.equal(rejected.squad.find(row => row.name === player).releaseClause, clausePrice);
       }
       assert.equal(await read(), held);
+      if (newClubClause) {
+        assert(await newClause.isChecked());
+        assert.equal(await page.evaluate(key => localStorage.getItem('dukb-fence:' + key), key), heldGeneration);
+      }
       assert.equal(await input.inputValue(), String(bonus));
       await page.evaluate(() => { window.clauseProbe.refuse = false; });
       await submit.click();
@@ -99,7 +116,8 @@ try {
       const signed = JSON.parse(accepted);
       const joined = signed.squad.find(row => row.name === player);
       assert.equal(joined.contractYears, 5);
-      assert.equal(joined.wage, unsold.negotiation.terms.want.wage);
+      assert.equal(joined.wage, wage);
+      assert.equal(joined.releaseClause, clausePrice);
       assert.equal(signed.budget, Math.round((unsold.budget - 51 - bonus) * 10) / 10);
       assert.deepEqual(signed.seasonSignings.filter(row => row.name === player).map(({ fee, bonus }) => [fee, bonus]), [[51, bonus]]);
       await page.reload();
@@ -111,7 +129,8 @@ try {
       await page.reload();
       await open();
       assert.equal(await read() === reopened, true, 'The reopened save should now be stable');
-      console.log(`${width}px accepted £51m plus the separate £${bonus}m bonus and five-year deal after a refused save.`);
+      const terms = clausePrice ? `, £${clausePrice}m future exit clause and ${wage}k wage` : '';
+      console.log(`${width}px accepted £51m plus the separate £${bonus}m bonus and five-year deal${terms} after a refused save.`);
     } finally {
       await context.close();
     }

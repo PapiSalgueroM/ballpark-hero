@@ -1684,7 +1684,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
 
   const proposeTerms = useCallback((terms: PersonalTerms) => {
     const negotiation = careerRef.current?.negotiation;
-    if (negotiation?.releaseClauseFee !== undefined) {
+    if (negotiation?.releaseClauseFee !== undefined || terms.releaseClause === true) {
       void afterClubManagerSave(commitClubAction(now => now.negotiation === negotiation ? offerTerms(now, terms) : null), saved => {
         if (!saved) setDeskNote('The release-clause offer could not be saved. Try these terms again.');
       });

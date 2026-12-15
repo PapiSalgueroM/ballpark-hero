@@ -171,7 +171,7 @@ import type { ClubStaff } from '@/lib/clubManagerStaff';
 import {
   ASK_CONVERGENCE, MAX_TERMS_YEARS, MIN_TERMS_YEARS, OPENING_PATIENCE_MIN,
   OPENING_PATIENCE_SPREAD, askingTerms, counterTerms, loanTermsFor,
-  loanOutTermsFor, marketOfferRead, patienceCost, termsNote, termsVerdict,
+  loanOutTermsFor, marketOfferRead, patienceCost, signingReleaseClause, termsNote, termsVerdict, wageWithReleaseClause,
 } from '@/lib/clubManagerDeals';
 import type { LoanTerms, OutgoingLoanKind, PersonalTerms } from '@/lib/clubManagerDeals';
 import {
@@ -10007,7 +10007,7 @@ export function renewalTerms(p: CMPlayer): { years: number; wage: number; fee: n
 /** The clause deal on the table: cheaper wage, and the exit door number. */
 export function renewalTermsWithClause(p: CMPlayer): { years: number; wage: number; fee: number; clause: number } {
   const base = renewalTerms(p);
-  const wage = Math.max(1, Math.round(base.wage * 0.88));
+  const wage = wageWithReleaseClause(base.wage);
   const fee = renewalFee(wage, base.years);
   const clause = Math.max(0.5, Math.round(sellValue(p) * 1.5 * 10) / 10);
   return { years: base.years, wage, fee, clause };
@@ -11924,6 +11924,7 @@ function completeSigning(
   loanTerms?: LoanTerms,
 ): CareerState | null {
   if (signingRefusal(career, mp, fee) !== null) return null;
+  const releaseClause = !loan && terms?.releaseClause === true ? signingReleaseClause(mp) : undefined;
   if (timedWorldRatings(career)) {
     const matching = worldRosterFor(career, mp.club).filter(p => mp.worldRosterKey ? mp.worldRosterKey === p.worldRosterKey
       : mp.name === p.n && mp.position === p.p && mp.age === p.a);
@@ -11970,7 +11971,9 @@ function completeSigning(
        back on it and the weekly morale swing all pick it up with no new
        machinery at all. */
     player.role = terms.role;
-    player.signedTerms = { years: terms.years, wage: terms.wage, role: terms.role, season: career.season };
+    if (releaseClause !== undefined) player.releaseClause = releaseClause;
+    player.signedTerms = { years: terms.years, wage: terms.wage, role: terms.role, season: career.season,
+      ...(releaseClause === undefined ? {} : { releaseClause }) };
   }
   if (loan) {
     player.loanFrom = mp.club;
@@ -13163,6 +13166,11 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
   if (!neg || neg.status !== 'open' || neg.phase !== 'terms' || !neg.terms) return null;
   if (career.transferWindow === null) return null;
   const talk = neg.terms;
+  if (offer.releaseClause !== undefined && (offer.releaseClause !== true
+    || ![offer.wage, offer.bonus, offer.years, signingReleaseClause(neg.player)].every(Number.isFinite)
+    || !ROLE_LADDER.includes(offer.role))) {
+    return { ...career, negotiation: { ...neg, terms: { ...talk, note: 'These release-clause terms could not be verified.' } } };
+  }
   if (neg.releaseClauseFee !== undefined) {
     const fee = releaseClauseOf(neg.player, career.season, career);
     if (fee === null || fee !== neg.releaseClauseFee || fee !== neg.agreedFee || neg.buybackId !== undefined
@@ -13191,6 +13199,7 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
     wage: Math.max(1, Math.round(offer.wage)),
     bonus: Math.max(0, Math.round(offer.bonus * 10) / 10),
     role: offer.role,
+    ...(offer.releaseClause === true ? { releaseClause: true } : {}),
   };
   const fee = neg.agreedFee ?? 0;
   /* The signing bonus comes out of the same transfer budget as the fee, so
@@ -13355,8 +13364,11 @@ function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: Personal
   if (swap) bits.push(`${swap.name} going the other way`);
   bits.push(`${terms.years} years at ${terms.wage}k a week`);
   if (neg.releaseClauseFee !== undefined && terms.bonus > 0) bits.push(`${feeMoney(terms.bonus)} signing bonus`);
+  const arrivalClause = terms.releaseClause === true && signed.squad.find(p => p.name === neg.player.name)?.releaseClause;
+  if (arrivalClause) bits.push(`${moneyIn(signed)(arrivalClause)} release clause with ${career.clubName}`);
   signed.negotiation = {
     ...neg, status: 'agreed', phase: 'terms',
+    ...(arrivalClause && neg.terms ? { terms: { ...neg.terms, offer: terms } } : {}),
     note: `Done: ${bits.join(', ')}. Welcome to ${career.clubName}, ${neg.player.name}.`,
   };
   return snapshotWorldRosterClub(signed, signed.clubName);
@@ -28912,28 +28924,33 @@ export function saveCareer(career: CareerState, receipt?: ClubManagerSaveReceipt
   const packed = writeActivePairSave(full, plain, receipt);
   if (packed !== null) return packed;
   let writtenRaw = plain;
+  // Preserve the generation if storage changed. The final read verifies which bytes landed.
   const saved = saveFence.write(SAVE_KEY, function saveCareer() {
     if (receipt && !receipt.ownsClaim()) return false;
+    const before = localStorage.getItem(SAVE_KEY);
     try {
       localStorage.setItem(SAVE_KEY, plain);
-      return true;
+      const after = localStorage.getItem(SAVE_KEY);
+      if (after === plain || after !== before) return true;
     } catch {
       /* quota, or a blocked store: once more, lean */
     }
     if (receipt && !receipt.ownsClaim()) return false;
     try {
+      if (localStorage.getItem(SAVE_KEY) !== before) return false;
       const lean = JSON.stringify(leanCareer(full));
       localStorage.setItem(SAVE_KEY, lean);
       writtenRaw = lean;
-      return true;
+      const after = localStorage.getItem(SAVE_KEY);
+      return after === lean || after !== before;
     } catch {
       return false;
     }
   }, !!receipt) === 'written';
-  if (!saved || !receipt) return saved;
+  if (!saved) return false;
   try {
     if (localStorage.getItem(SAVE_KEY) !== writtenRaw) return false;
-    receipt.acknowledge(writtenRaw);
+    receipt?.acknowledge(writtenRaw);
     return true;
   } catch { return false; }
 }

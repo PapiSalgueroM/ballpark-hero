@@ -1,3 +1,7 @@
+### December 15, 2026. New signing clauses and agent records
+
+Club Manager personal terms now offer a new release clause alongside a lower wage. Both widths confirmed the older and new contract choices, including an ignored write and exact retry. Contract Chaos opens from Club Manager Help, saves a bounded client history and retains a refused signature long enough for an exact retry. Both widths played the accepted client's five seasons and reopened the record. The pinned build passed application types, 87 focused tests and all 15 site-output checks. [Transfer and agent evidence](audits/CLUB-MANAGER-SIGNING-AND-AGENT-RECORDS-2026-12-15.md)
+
 ### December 15, 2026. Youth tournaments, earlier academy and NRL recovery
 
 Both widths played the 2025 under-20 and under-17 World Cup finals from a new Soccer Career save. An ignored write kept the prior tournament round and Retry reopened the exact accepted bytes. The 1989 English academy passed both start ages at both widths. Club Manager's Manager tile now surfaces eligible national applications. The route tests kept the club job while the country played its own recorded tournament. NRL passed all ten ignored-write and stale-turn cases after the earlier build failed all ten. The pinned build passed application types, 106 focused tests and all 15 site-output checks. [Youth tournaments](audits/SOCCER-YOUTH-WORLD-CUPS-2026-12-15.md) · [English academy](audits/SOCCER-1989-ENGLISH-ACADEMY-2026-12-15.md) · [NRL recovery](audits/NRL-SAVE-CONCURRENCY-2026-12-11.md#december-15-follow-up)

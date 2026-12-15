@@ -30,10 +30,49 @@ import { intlName } from '@/lib/intlNames';
 import { allOpponentNames } from '@/lib/stadiumTycoon';
 import { mulberry32, hash32 } from '@/lib/leagueCore';
 import { dailyPrngSeed } from '@/lib/dateUtils';
+import { isSimulationWorldId } from '@/lib/simulationWorldId';
 
 export const SAVE_KEY = 'dukb-contract-chaos-v1';
+export const RECENT_CLIENT_LIMIT = 8;
 /** Seasons every career is judged over, whatever contract you signed. */
 export const HORIZON = 5;
+
+export interface CcClientRecord {
+  id: string;
+  player: string;
+  club: string;
+  mode: 'daily' | 'free';
+  date: string;
+  score: number;
+  verdict: string;
+  finalOvr: number;
+}
+
+function isClientRecord(value: unknown): value is CcClientRecord {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as CcClientRecord;
+  return isSimulationWorldId(row.id)
+    && typeof row.player === 'string' && row.player.length > 0 && row.player.length <= 100
+    && typeof row.club === 'string' && row.club.length > 0 && row.club.length <= 100
+    && (row.mode === 'daily' || row.mode === 'free')
+    && typeof row.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(row.date)
+    && Number.isInteger(row.score) && row.score >= 0 && row.score <= 100
+    && typeof row.verdict === 'string' && row.verdict.length > 0 && row.verdict.length <= 100
+    && Number.isInteger(row.finalOvr) && row.finalOvr >= 0 && row.finalOvr <= 99;
+}
+
+export function readRecentClients(value: unknown): CcClientRecord[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const clients: CcClientRecord[] = [];
+  for (const row of value.slice(0, RECENT_CLIENT_LIMIT)) {
+    if (!isClientRecord(row) || seen.has(row.id)) continue;
+    const { id, player, club, mode, date, score, verdict, finalOvr } = row;
+    clients.push({ id, player, club, mode, date, score, verdict, finalOvr });
+    seen.add(id);
+  }
+  return clients;
+}
 
 export type Role = 'starter' | 'rotation' | 'squad';
 export type Seat = 'safe' | 'shaky' | 'hot';

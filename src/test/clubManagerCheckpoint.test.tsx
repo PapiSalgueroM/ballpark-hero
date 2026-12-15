@@ -121,16 +121,21 @@ describe('Club Manager automatic season checkpoints', () => {
     expect(set.mock.calls.filter(([key]) => key === checkpoint(2))).toHaveLength(0);
   });
 
-  it('waits for a refused active rollover write and keeps the exact review on retry', () => {
+  it.each(['quota', 'ignored'] as const)('keeps an exact review and generation after a %s packed rollover write', refusalMode => {
     const { hook, original, career } = openSeasonReview('packed');
     const set = Storage.prototype.setItem;
+    const generation = localStorage.getItem(fenceKeyOf(SAVE_KEY));
     const refusal = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
-      if (key === SAVE_KEY) throw new DOMException('quota', 'QuotaExceededError');
+      if (key === SAVE_KEY) {
+        if (refusalMode === 'quota') throw new DOMException('quota', 'QuotaExceededError');
+        return;
+      }
       set.call(this, key, value);
     });
     act(() => hook.result.current.nextSeason());
     expect(hook.result.current.saveFailed).toBe(true);
     expect(localStorage.getItem(SAVE_KEY) === original).toBe(true);
+    expect(localStorage.getItem(fenceKeyOf(SAVE_KEY))).toBe(generation);
     expect(localStorage.getItem(checkpoint(2))).toBeNull();
     refusal.mockRestore();
     act(() => window.dispatchEvent(new Event('pagehide')));

@@ -27,7 +27,7 @@ import type { CareerState, CMPlayer, MarketPlayer, TransferStatus, DealExtras } 
    what happens when you press send can never disagree. */
 import {
   MAX_TERMS_YEARS, MIN_TERMS_YEARS, marketOfferRead, termsCloseness,
-  termsVerdict, valuationLine, wageRoom, wageRoomLine, loanOutTermsFor,
+  signingReleaseClause, termsVerdict, valuationLine, wageRoom, wageRoomLine, loanOutTermsFor, wageWithReleaseClause,
 } from '@/lib/clubManagerDeals';
 import type { PersonalTerms } from '@/lib/clubManagerDeals';
 import { ROLE_INFO, ROLE_LADDER, wageBill, wageCapOf } from '@/lib/clubManager';
@@ -273,10 +273,13 @@ export function TransferScreen({
     : '';
   useEffect(() => {
     if (!wantKey) return;
-    const want = career.negotiation?.terms?.want;
+    const talk = career.negotiation?.terms;
+    const want = talk?.want;
     if (want) {
-      setTerms({ ...want });
-      setWageText(String(want.wage));
+      const releaseClause = talk?.offer?.releaseClause;
+      const wage = releaseClause ? wageWithReleaseClause(want.wage) : want.wage;
+      setTerms({ ...want, releaseClause, wage });
+      setWageText(String(wage));
       setBonusText(String(want.bonus));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -730,7 +733,7 @@ export function TransferScreen({
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[9px] text-muted-foreground uppercase tracking-wider">He is asking</span>
                   <span className="text-[10px] text-foreground font-bold">
-                    {want.years}y · {want.wage}k/w · {money(want.bonus)} on · {ROLE_INFO[want.role].label}
+                    {want.years}y · {terms.releaseClause ? wageWithReleaseClause(want.wage) : want.wage}k/w · {money(want.bonus)} on · {ROLE_INFO[want.role].label}
                   </span>
                 </div>
 
@@ -809,6 +812,18 @@ export function TransferScreen({
                 <div className="text-[9px] text-muted-foreground">
                   {ROLE_INFO[terms.role].promise} Going back on it later costs you six weeks of his wage a rung.
                 </div>
+                <label className="flex min-h-11 items-center gap-2 text-[11px]">
+                  <input type="checkbox" checked={terms.releaseClause === true} onChange={event => {
+                    const checked = event.currentTarget.checked;
+                    const priorDemand = terms.releaseClause ? wageWithReleaseClause(want.wage) : want.wage;
+                    const wage = terms.wage === priorDemand ? (checked ? wageWithReleaseClause(want.wage) : want.wage) : terms.wage;
+                    setTerms({ ...terms, releaseClause: checked ? true : undefined, wage });
+                    setWageText(String(wage));
+                  }} />
+                  <span>Add a {money(signingReleaseClause(neg.player))} release clause to his new contract
+                    <span className="block text-muted-foreground">He asks for less pay. Other clubs can trigger the clause later.</span>
+                  </span>
+                </label>
 
                 {terms.bonus > signOnRoom && (
                   <div className="text-[9px] text-red-400">
@@ -857,8 +872,9 @@ export function TransferScreen({
                      was proposed and signed at his figure: the screen said 80k
                      and the contract said 120k. */
                   onClick={() => {
-                    setTerms({ ...want });
-                    setWageText(String(want.wage));
+                    const wage = terms.releaseClause ? wageWithReleaseClause(want.wage) : want.wage;
+                    setTerms({ ...want, releaseClause: terms.releaseClause, wage });
+                    setWageText(String(wage));
                     setBonusText(String(want.bonus));
                   }}
                   className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-border bg-card text-foreground hover:border-primary transition-all"

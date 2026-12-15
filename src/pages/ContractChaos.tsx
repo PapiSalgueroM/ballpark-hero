@@ -71,6 +71,7 @@ const ContractChaos = () => {
                 <Stat label="best" value={g.save.best} />
                 <Stat label="average" value={avg} />
               </div>
+              {g.signingNotice && <p role="status" className="text-sm text-muted-foreground">{g.signingNotice}</p>}
 
               <div className="rounded-2xl border border-border bg-card p-4">
                 <h2 className="text-base font-bold text-foreground mb-1">🗓️ Daily deal</h2>
@@ -100,6 +101,28 @@ const ContractChaos = () => {
                   Deal me a client
                 </button>
               </div>
+              {g.save.recent.length > 0 && (
+                <section aria-labelledby="cc-recent-clients" className="rounded-2xl border border-border bg-card p-4">
+                  <details>
+                    <summary id="cc-recent-clients" className="cursor-pointer min-h-11 py-2 text-base font-bold text-foreground">Recent clients</summary>
+                    <ol className="mt-2 divide-y divide-border">
+                      {g.save.recent.map(client => (
+                        <li key={client.id} className="flex justify-between gap-3 py-2">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold break-words">{client.player}</p>
+                            <p className="text-xs text-muted-foreground break-words">{client.club}</p>
+                            <p className="text-xs text-muted-foreground">{client.mode === 'daily' ? 'Daily' : 'Free Play'} · <time dateTime={client.date}>{client.date}</time></p>
+                          </div>
+                          <div className="shrink-0 text-right tabular-nums">
+                            <p className="text-sm font-bold">{client.score}/100</p>
+                            <p className="text-xs text-muted-foreground">Finished at {client.finalOvr} OVR</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                </section>
+              )}
               <p className="text-[11px] text-muted-foreground text-center">Plays count toward your streak. There is no leaderboard score here yet.</p>
             </div>
           )}
@@ -135,10 +158,12 @@ const ContractChaos = () => {
                   player={`${deal.player.name}, ${deal.player.age}, rated ${deal.player.ovr}, potential ${deal.player.pot}`}
                   ovr={deal.player.ovr}
                   line={g.talk[g.focus]}
+                  saveStatus={g.saveStatus}
                   onBack={g.back}
                   onPush={() => g.push(g.focus)}
                   onCounterRole={g.mode === 'free' ? () => g.counterRole(g.focus) : undefined}
                   onSign={() => g.sign(g.focus)}
+                  onRetry={g.retrySigning}
                 />
               )}
             </div>
@@ -274,8 +299,10 @@ function PlayerCard({ deal }: { deal: NonNullable<ReturnType<typeof useContractC
   );
 }
 
-function OfferDetail({ offer: o, player, ovr, line, onBack, onPush, onCounterRole, onSign }: {
-  offer: CcOffer; player: string; ovr: number; line?: string; onBack: () => void; onPush: () => void; onCounterRole?: () => void; onSign: () => void;
+function OfferDetail({ offer: o, player, ovr, line, saveStatus, onBack, onPush, onCounterRole, onSign, onRetry }: {
+  offer: CcOffer; player: string; ovr: number; line?: string;
+  saveStatus: ReturnType<typeof useContractChaos>['saveStatus'];
+  onBack: () => void; onPush: () => void; onCounterRole?: () => void; onSign: () => void; onRetry: () => void;
 }) {
   const counter = onCounterRole ? roleCounterOffer(o) : null;
   const rows: [string, string][] = [
@@ -294,7 +321,7 @@ function OfferDetail({ offer: o, player, ovr, line, onBack, onPush, onCounterRol
   const pushLabel = o.fa.pushed ? (onCounterRole ? 'Counter used' : 'Already pushed') : 'Push for more';
   return (
     <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
-      <button onClick={onBack} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground min-h-[32px]">
+      <button onClick={onBack} disabled={saveStatus !== 'idle'} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground disabled:opacity-50 min-h-[32px]">
         <ArrowLeft className="w-4 h-4" aria-hidden="true" /> All offers
       </button>
       <p className="text-[11px] text-muted-foreground">For {player}</p>
@@ -312,7 +339,7 @@ function OfferDetail({ offer: o, player, ovr, line, onBack, onPush, onCounterRol
         ))}
       </dl>
       {line && <p className="text-sm font-semibold text-foreground" role="status">{line}</p>}
-      {counter && (
+      {saveStatus === 'idle' && counter && (
         <section aria-label="Playing time counteroffer" className="space-y-2 rounded-xl border border-border bg-muted/30 p-3 text-sm">
           <p className="font-semibold">{ROLE_WORD[o.role]} to {ROLE_WORD[counter.role]}</p>
           <p>Wage falls from {fmtM(o.fa.salary)} to {fmtM(counter.fa.salary)} a year. That’s {fmtM(totalValue(o) - totalValue(counter))} less in guaranteed pay over the deal.</p>
@@ -320,7 +347,14 @@ function OfferDetail({ offer: o, player, ovr, line, onBack, onPush, onCounterRol
           <button type="button" onClick={onCounterRole} className="min-h-11 w-full rounded-lg border border-primary px-3 text-sm font-semibold text-primary">Counter for {counter.role === 'starter' ? 'a starting role' : 'a rotation role'}</button>
         </section>
       )}
-      {o.fa.gone ? (
+      {saveStatus === 'failed' ? (
+        <div className="space-y-2">
+          <p role="alert" className="text-sm text-destructive">Could not save this signing. Keep this page open to retry the same deal.</p>
+          <button type="button" onClick={onRetry} className="w-full min-h-11 rounded-xl bg-primary px-3 font-bold text-primary-foreground">Retry signing</button>
+        </div>
+      ) : saveStatus === 'pending' ? (
+        <p role="status" className="text-sm text-muted-foreground">Saving this signing…</p>
+      ) : o.fa.gone ? (
         <p className="text-sm text-muted-foreground">This offer is off the table.</p>
       ) : (
         <div className="grid grid-cols-2 gap-2">
