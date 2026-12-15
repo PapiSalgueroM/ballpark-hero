@@ -100,12 +100,12 @@ const LETTER_VARIANTS: Record<string, string> = {
   k: "kķ", l: "lĺļľł", n: "nñńņň", o: "oóòôöõøōő", r: "rŕř", s: "sśşšș",
   t: "tţťț", u: "uúùûüūůűų", y: "yýÿ", z: "zźżž",
 };
-const namePattern = (folded: string) =>
+const namePattern = (folded: string, suffix = "") =>
   "^[ .'’-]*" + [...folded].map((ch) => {
     if (ch === " ") return "[ .'’-]+";
     const v = LETTER_VARIANTS[ch];
     return v ? `[${v}${v.toUpperCase()}]` : ch;
-  }).join("") + "[ .'’-]*$";
+  }).join("") + "[ .'’-]*" + suffix + "$";
 
 /* Returns the stored name when our table PROVES the player played for the
    franchise the attribute names, and null in every other case including every
@@ -131,6 +131,27 @@ async function confirmTeamAttribute(playerName: string, attribute: string): Prom
       return codes.some((c) => want.includes(c.trim().toUpperCase()));
     };
     return rows.every(played) ? String(rows[0][RECORDS_NAME]) : null;
+  } catch { return null; }
+}
+
+async function confirmRecordedAttribute(playerName: string, attribute: string): Promise<string | null> {
+  const clue = attrNorm(attribute);
+  const maxPick = clue === "#1 overall pick" ? 1 : clue === "top 5 pick" ? 5 : null;
+  if (maxPick === null) return confirmTeamAttribute(playerName, attribute);
+
+  const folded = foldName(playerName);
+  if (!folded) return null;
+  try {
+    // The draft archive can append career markers, as in "Kyrie Irving*~".
+    const { data, error } = await sb.from("nba_draft_picks").select("player_name, round, pick")
+      .filter("player_name", "imatch", namePattern(folded, "[*~]*")).limit(50);
+    if (error || !data || data.length >= 50) return null;
+    const players = data.filter(row => foldName(row.player_name) === folded);
+    if (players.length !== 1) return null;
+    const [player] = players;
+    return player.round === 1 && player.pick >= 1 && player.pick <= maxPick
+      ? player.player_name.replace(/[*~]+$/, "").trim()
+      : null;
   } catch { return null; }
 }
 
@@ -255,8 +276,8 @@ serve(async (req) => {
        waiting, because that refusal may rest on exactly the half a record
        overturns. */
     const recheck = (known: boolean | null) => pairRefusal !== null || known !== true;
-    const rowProved = recheck(rowKnown) ? await confirmTeamAttribute(playerName, rowAttribute) : null;
-    const colProved = recheck(colKnown) ? await confirmTeamAttribute(playerName, columnAttribute) : null;
+    const rowProved = recheck(rowKnown) ? await confirmRecordedAttribute(playerName, rowAttribute) : null;
+    const colProved = recheck(colKnown) ? await confirmRecordedAttribute(playerName, columnAttribute) : null;
     if (pairRefusal && !rowProved && !colProved) {
       /* A refusal our records do not touch is kept, exactly as before. */
       return new Response(JSON.stringify({ ...pairRefusal, cached: true }), {

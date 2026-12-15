@@ -18,9 +18,12 @@ vi.mock('@/integrations/supabase/client', () => {
       market_value_usd: 108_000_000, club: 'Liverpool FC',
     }],
     player_peak_values: [],
-    ballon_dor: [1971, 1973, 1974].map(year => ({
-      player_name: 'Johan Cruyff', nationality: 'Netherlands', rank: 1, award_type: 'Men', year,
-    })),
+    ballon_dor: [
+      ...[1971, 1973, 1974].map(year => ({
+        player_name: 'Johan Cruyff', nationality: 'Netherlands', rank: 1, award_type: 'Men', year,
+      })),
+      { player_name: 'Harry Kane', nationality: 'England', rank: 1, award_type: 'Men', year: 2026 },
+    ],
   };
   return {
     supabase: {
@@ -78,6 +81,7 @@ const lock = () => screen.getByRole('button', { name: 'Lock in answer' });
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   daily.searches.length = 0;
 });
 
@@ -115,6 +119,16 @@ describe('Rarity Round pool coverage', () => {
     fireEvent.click(await screen.findByRole('option', { name: /Johan Cruyff/ }));
     expect(lock()).toBeEnabled();
     fireEvent.click(lock());
-    expect(await screen.findByText('Ranked 1 of 1 by fame in this category')).toBeVisible();
+    expect(await screen.findByText(/Ranked [12] of 2 by fame in this category/)).toBeVisible();
+  });
+
+  it('accepts a newly recorded winner in the award round', async () => {
+    const input = await start('ballon-dor');
+    expect(screen.getByText("Men’s award, any year in the archive.")).toBeVisible();
+    type(input, 'Harry Kane');
+    fireEvent.click(await screen.findByRole('option', { name: /Harry Kane/ }));
+    expect(lock()).toBeEnabled();
+    fireEvent.click(lock());
+    expect(await screen.findByText(/Ranked [12] of 2 by fame in this category/)).toBeVisible();
   });
 });

@@ -434,7 +434,7 @@ export const CATEGORIES: RarityCategory[] = [
   {
     id: 'ballon-dor',
     prompt: "Name a Ballon d'Or winner",
-    hint: 'Any year, 1956 to 2025. Men\'s award.',
+    hint: 'Men’s award, any year in the archive.',
     fetchPool: cachedPool('ballon-dor', fetchBallonDorWinners),
     sourceConfig: {
       table: 'ballon_dor',

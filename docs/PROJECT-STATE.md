@@ -1,3 +1,7 @@
+### December 15, 2026. Connect 4 draft and award verdicts
+
+Ten new admin submissions brought the reviewed intake to 58. The local NBA and Soccer Connect 4 checks now accept the reported facts for Kyrie Irving and Harry Kane. Both earlier verdicts failed the exact regression. Nine related controls, both Deno type checks and 24 nearby app cases passed. The award migration inserted one row over two local runs. [Report evidence](audits/CONNECT4-DEC15-REPORTS-2026-12-15.md)
+
 ### December 13, 2026. Connections refresh and Classic My Career creator saves
 
 Both Connections games protected refused Daily and Unlimited drafts during the actual app refresh at two widths. Classic NFL kept a newer creator setup through automatic storage recovery, explicit retry and reload. Classic NBA retried the exact draft after both quota and silent refusal. Application types, Vite and all 15 site-output checks passed. [Connections refresh](audits/CONNECTIONS-REFUSED-NOTES-2026-12-13.md#app-managed-refresh) · [Creator recovery](audits/CLASSIC-CREATOR-SETUP-SAVE-2026-12-13.md)

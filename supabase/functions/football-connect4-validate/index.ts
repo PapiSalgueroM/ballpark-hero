@@ -468,13 +468,25 @@ async function confirmClubAttribute(
   } catch { return null; }
 }
 
-function confirmRecordedAttribute(playerName: string, attribute: string): Promise<string | null> {
+async function confirmRecordedAttribute(playerName: string, attribute: string): Promise<string | null> {
   // Both independent sources put Isak above the euro threshold. The fee
   // and the annual USD values used by other games are different figures.
   // https://www.transfermarkt.co.uk/alexander-isak/transfers/spieler/349066/transfer_id/5911786
   // https://footballbenchmark.com/documents/d/guest/football-benchmark-footbal-clubs-valuation-the-european-elite-2026_digital-version#page=21
   if (foldName(playerName) === "alexander isak" && norm(attribute) === "market value has exceeded €100m") {
-    return Promise.resolve("Alexander Isak");
+    return "Alexander Isak";
+  }
+  const clue = norm(attribute);
+  if (clue === "won the ballon d'or" || clue === "ballon d'or winner/nominee") {
+    const folded = foldName(playerName);
+    try {
+      // A win also satisfies the nominee clue. The archive can confirm winners
+      // but its coverage of other nominees does not support a refusal.
+      const { data, error } = await sb.from("ballon_dor").select("player_name")
+        .eq("award_type", "Men").eq("rank", 1);
+      if (error || !folded) return null;
+      return data?.find(row => foldName(row.player_name) === folded)?.player_name ?? null;
+    } catch { return null; }
   }
   return confirmClubAttribute(playerName, attribute);
 }
