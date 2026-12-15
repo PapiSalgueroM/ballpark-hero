@@ -21,7 +21,8 @@ import {
   /* Round 824: new deals are priced in the money of the season they start in. */
   nbaMinContract, nbaDraftSigning, nbaDraftCapital, nbaConsumeDraftPick, nbaAiDraftPicks,
 } from '@/lib/nbaFrontOffice';
-import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundHistory, type FoRoundHistory } from '@/lib/foRoundHistory';
+import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundHistory, readFoRoundInjuryReceipt,
+  type FoRoundHistory, type FoRoundInjuryReceipt } from '@/lib/foRoundHistory';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
 import { archiveNbaFoRounds, readNbaFoRoundArchive } from '@/lib/nbaFoRoundArchive';
 import { FoCapPanel } from '@/components/front-office-shared/FoCapPanel';
@@ -149,7 +150,8 @@ type TaxClose = {
   trustDelta: number; payers: number; biggest: { team: string; bill: number } | null;
 };
 type Postseason = { series: SeriesResult[]; champion: string; gradeLine: string | null; tax?: TaxClose | null };
-type LastRound = { team: string; season: number; round: number; wins: number; losses: number; notes: string[]; rest?: NbaRestReceipt };
+type LastRound = { team: string; season: number; round: number; wins: number; losses: number; notes: string[];
+  rest?: NbaRestReceipt; injuryReport?: FoRoundInjuryReceipt };
 
 function readLastRound(value: unknown, league: NbaLeague, team: string): LastRound | null {
   if (!value || typeof value !== 'object') return null;
@@ -163,7 +165,9 @@ function readLastRound(value: unknown, league: NbaLeague, team: string): LastRou
     || !Array.isArray(result.notes) || result.notes.length > 4
     || result.notes.some(line => typeof line !== 'string' || line.length > 640)) return null;
   const rest = readNbaRestReceipt(result.rest);
-  return { team, season: league.season, round: result.round, wins: result.wins, losses: result.losses, notes: result.notes, ...(rest ? { rest } : {}) };
+  const injuryReport = readFoRoundInjuryReceipt(result.injuryReport, 'nba');
+  return { team, season: league.season, round: result.round, wins: result.wins, losses: result.losses, notes: result.notes,
+    ...(rest ? { rest } : {}), ...(injuryReport ? { injuryReport } : {}) };
 }
 
 function restReports(rest: NbaRestReceipt | undefined): string[] {
@@ -363,7 +367,7 @@ export default function NbaFrontOfficeBoard() {
       worldId.current = s.worldId;
       setLeague({ ...s.league, inSeasonRatings: true }); setMyTeam(s.myTeam);
       lastRound.current = readLastRound(s.lastRound, s.league, s.myTeam);
-      roundHistory.current = readFoRoundHistory(s.roundHistory, s.league, s.myTeam, NBA_ROUNDS);
+      roundHistory.current = readFoRoundHistory(s.roundHistory, s.league, s.myTeam, NBA_ROUNDS, undefined, 'nba');
       if (lastRound.current) setFeed(roundHeadlines(lastRound.current));
       setTitles(s.titles ?? 0); setSeasonsPlayed(s.seasonsPlayed ?? 0);
       setDraftClass(s.draftClass ?? null); setPicksLeft(s.picksLeft ?? 0);
@@ -622,7 +626,7 @@ export default function NbaFrontOfficeBoard() {
     /* Round 1018: with the desk on, the staff's edge and the trainer ride on
        the round; with it off the round is called exactly as before. */
     const openingRatings = new Map(lg.teams[myTeam].players.map(player => [player.id, player.ovr]));
-    const report = simRound(lg, myTeam, Math.random, gm ? nbaDeskRoundOptions(gm, lg, myTeam) : undefined);
+    const report = simRound(lg, myTeam, Math.random, { ...(gm ? nbaDeskRoundOptions(gm, lg, myTeam) : {}), recordInjuries: true });
     const changes = foRatingChanges(lg.teams[myTeam].players, openingRatings);
     let nextGm = gm;
     const deskLines: string[] = [];
@@ -641,6 +645,7 @@ export default function NbaFrontOfficeBoard() {
       const result: LastRound = {
         team: myTeam, season: lg.season, round: league.round, wins: report.myWins, losses: report.myLosses,
         notes: newFeed.slice(1, 5).map(line => line.slice(0, 640)), ...(report.rest ? { rest: report.rest } : {}),
+        ...(report.injuryReport ? { injuryReport: report.injuryReport } : {}),
       };
       const previous = lastRound.current;
       const reports = restReports(result.rest);

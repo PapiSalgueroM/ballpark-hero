@@ -24,7 +24,7 @@ import {
   type MlbGmPlayer,
   mlbDraftCapital, mlbConsumeDraftPick, mlbAiDraftPicks, mlbActivePlayers, mlbIsInTripleA, mlbFarmChoice, mlbMoveFarmPlayer,
 } from '@/lib/mlbFrontOffice';
-import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
+import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, readFoRoundInjuryReceipt, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
 import { archiveMlbFoRounds, readMlbFoRoundArchive } from '@/lib/mlbFoRoundArchive';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
 import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
@@ -118,7 +118,8 @@ function readLastRound(value: unknown, league: MlbLeague, team: string): LastRou
   const development = readMlbDevelopmentReceipt(row.development);
   const record = { team, season: league.season, round: row.round, wins: row.wins, losses: row.losses, notes: row.notes };
   const gameOutcomes = readFoRoundGameOutcomes(row.gameOutcomes, league, team, record, 'winner-only');
-  return { ...record, ...(gameOutcomes ? { gameOutcomes } : {}),
+  const injuryReport = readFoRoundInjuryReceipt(row.injuryReport, 'mlb');
+  return { ...record, ...(gameOutcomes ? { gameOutcomes } : {}), ...(injuryReport ? { injuryReport } : {}),
     ...(rotation ? { rotation } : {}), ...(development ? { development } : {}),
     ...(typeof row.bullpen === 'string' && row.bullpen.length > 0 && row.bullpen.length <= 640 ? { bullpen: row.bullpen } : {}) };
 }
@@ -316,7 +317,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
       worldId.current = s.worldId;
       setLeague({ ...s.league, inSeasonRatings: true }); setMyTeam(s.myTeam);
       lastRound.current = readLastRound(s.lastRound, s.league, s.myTeam);
-      roundHistory.current = readFoRoundHistory(s.roundHistory, s.league, s.myTeam, MLB_ROUNDS, 'winner-only');
+      roundHistory.current = readFoRoundHistory(s.roundHistory, s.league, s.myTeam, MLB_ROUNDS, 'winner-only', 'mlb');
       if (lastRound.current) setFeed(roundHeadlines(lastRound.current));
       setTitles(s.titles ?? 0); setSeasonsPlayed(s.seasonsPlayed ?? 0);
       setDraftClass(s.draftClass ?? (s.phase === 'draft' ? [] : null)); setPicksLeft(s.picksLeft ?? 0);
@@ -480,7 +481,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
        the round; with it off the round is called exactly as before. */
     const openingRatings = new Map(lg.teams[myTeam].players.map(player => [player.id, player.ovr]));
     const report = simMlbRound(lg, myTeam, Math.random, {
-      ...(gm ? mlbDeskRoundOptions(gm, lg, myTeam) : undefined), recordGameOutcomes: true,
+      ...(gm ? mlbDeskRoundOptions(gm, lg, myTeam) : undefined), recordGameOutcomes: true, recordInjuries: true,
     });
     const changes = foRatingChanges(lg.teams[myTeam].players, openingRatings);
     mlbAiMoves(lg, myTeam, Math.random);
@@ -494,7 +495,8 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
     const result: LastRound = { team: myTeam, season: lg.season, round: lg.round, wins: report.myWins, losses: report.myLosses,
       notes: [...deskLines, ...report.notes].slice(0, 4), ...(report.rotation ? { rotation: report.rotation } : {}),
       ...(report.development ? { development: report.development } : {}), ...(report.bullpen ? { bullpen: report.bullpen } : {}),
-      ...(report.gameOutcomes ? { gameOutcomes: report.gameOutcomes } : {}) };
+      ...(report.gameOutcomes ? { gameOutcomes: report.gameOutcomes } : {}),
+      ...(report.injuryReport ? { injuryReport: report.injuryReport } : {}) };
     const keepRound = () => {
       const prior = lastRound.current;
       roundHistory.current = appendFoRoundHistory(

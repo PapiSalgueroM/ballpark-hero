@@ -3,6 +3,7 @@
 // NHL_ROUND_OUTCOME_ARCHIVE=1 extends the NHL walk through a saved offseason and archive reopen.
 // NHL_ROUND_OUTCOME_ARCHIVE=legacy uses the same played recap with its regular receipts removed.
 // Add --outcome-report to the NHL archive walk to exercise retry and check winner-only reports.
+// Add --injury-report to that walk to verify an actual diagnosis and reject an unsupported archived receipt.
 import '../lib/offlineTransport.cjs';
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
@@ -22,15 +23,17 @@ const archive = archiveMode !== '';
 const legacyArchive = archiveMode === 'legacy';
 const checkCalendar = process.argv.includes('--calendar');
 const checkOutcomeReport = process.argv.includes('--outcome-report');
+const checkInjuries = process.argv.includes('--injury-report');
 assert(!archive || (nhl && !control), 'The NHL archive walk has its own saved-outcome control.');
 assert(!checkCalendar || (archive && !legacyArchive));
 assert(!checkOutcomeReport || (nhl && archive && !legacyArchive));
+assert(!checkInjuries || checkOutcomeReport);
 const key = `${sport}-front-office-save-v1`;
 const team = 'BOS';
 const engine = nhl ? 'nhlFrontOffice' : 'mlbFrontOffice';
-const seed = nhl ? 'NHL outcome receipt 4' : 'MLB outcome receipt 5';
+const seed = checkInjuries ? 'fo injury review 3' : nhl ? 'NHL outcome receipt 4' : 'MLB outcome receipt 5';
 const invalidWinner = nhl ? 'NYR' : 'ATL';
-const tally = nhl ? 'Won 2 · Lost 1 · OT losses 1' : 'Won 2 · Lost 4';
+const tally = checkInjuries ? 'Won 3 · Lost 1 · OT losses 0' : nhl ? 'Won 2 · Lost 1 · OT losses 1' : 'Won 2 · Lost 4';
 const source = buildSync({
   stdin: { resolveDir: process.cwd(), contents: `
     export { ${nhl ? 'initNhlLeague' : 'initMlbLeague'} as initLeague, ${nhl ? 'nhlBookSeason' : 'mlbBookSeason'} as bookSeason } from './src/lib/${engine}';
@@ -53,7 +56,12 @@ league.inSeasonRatings = true;
 league.schedule = bookSeason(league, keyedRng(nhl ? 'NHL accepted outcome fixtures' : 'MLB accepted outcome schedule'));
 const initial = JSON.stringify({ league, myTeam: team, phase: 'hub', titles: 0, seasonsPlayed: 0, draftClass: null, picksLeft: 0,
   ...(archive ? { trust: 100 } : {}) });
-const outcomes = nhl ? [
+const outcomes = checkInjuries ? [
+  { fixtureIndex: 11, home: 'BOS', away: 'DAL', winner: 'BOS', overtime: false },
+  { fixtureIndex: 30, home: 'NYR', away: 'BOS', winner: 'BOS', overtime: false },
+  { fixtureIndex: 38, home: 'VGK', away: 'BOS', winner: 'BOS', overtime: false },
+  { fixtureIndex: 50, home: 'BOS', away: 'NSH', winner: 'NSH', overtime: false },
+] : nhl ? [
   { fixtureIndex: 11, home: 'BOS', away: 'DAL', winner: 'BOS', overtime: false },
   { fixtureIndex: 30, home: 'NYR', away: 'BOS', winner: 'NYR', overtime: true },
   { fixtureIndex: 38, home: 'VGK', away: 'BOS', winner: 'VGK', overtime: false },
@@ -67,13 +75,22 @@ const outcomes = nhl ? [
   { fixtureIndex: 75, home: 'BOS', away: 'LAD', winner: 'LAD' },
 ];
 assert.deepEqual(outcomes.map(game => league.schedule[0][game.fixtureIndex]), outcomes.map(game => `${game.home}-${game.away}`));
+let injuryReport;
 if (checkOutcomeReport) {
-  const report = simNhlRound(structuredClone(league), team, keyedRng(seed), { recordGameOutcomes: true });
+  const report = simNhlRound(structuredClone(league), team, keyedRng(seed), { recordGameOutcomes: true, recordInjuries: checkInjuries });
   assert.deepEqual(report.gameOutcomes, outcomes);
+  if (checkInjuries) {
+    const player = league.teams[team].players.find(player => player.name === 'Casey Mittelstadt');
+    injuryReport = { v: 1, entries: [[player.id, player.name, 2]] };
+    assert.deepEqual(report.injuryReport, injuryReport);
+  }
 }
 const rng = keyedRng(seed);
 const draws = Array.from({ length: 2048 }, rng);
-const labels = nhl ? [
+const labels = checkInjuries ? [
+  ['Home vs Dallas Stars', 'Win'], ['Away at New York Rangers', 'Win'],
+  ['Away at Vegas Golden Knights', 'Win'], ['Home vs Nashville Predators', 'Loss'],
+] : nhl ? [
   ['Home vs Dallas Stars', 'Win'], ['Away at New York Rangers', 'OT loss'],
   ['Away at Vegas Golden Knights', 'Loss'], ['Home vs Nashville Predators', 'Win'],
 ] : [
@@ -82,6 +99,7 @@ const labels = nhl ? [
 ];
 if (process.argv.includes('--fixture-only')) {
   console.log(`${sport.toUpperCase()} ${league.season}: ${outcomes.length} fixtures and original outcomes verified for the opening round`);
+  if (checkInjuries) console.log('Casey Mittelstadt: accepted engine diagnosis of 2 recovery rounds.');
   process.exit(0);
 }
 
@@ -106,6 +124,11 @@ try {
       const open = () => page.getByText('Play', { exact: true }).click();
       const round = page.getByRole('region', { name: 'Round results' });
       const lines = round.getByRole('list', { name: 'Game outcomes' });
+      const injuries = round.getByRole('list', { name: 'Recorded injuries' });
+      const expectInjury = async () => {
+        await injuries.waitFor();
+        assert.deepEqual(await injuries.getByRole('listitem').allTextContents(), ['Casey Mittelstadt · 2 rounds out']);
+      };
       const period = round.getByRole('group', { name: 'Modeled round window' });
       const expectPeriod = async expected => {
         await period.waitFor();
@@ -133,7 +156,11 @@ try {
       await waitForSavedRound(1);
       assert.deepEqual(JSON.parse(await raw()).roundHistory.rounds[0].gameOutcomes, outcomes);
       assert.deepEqual(await displayed(), labels);
-      if (checkOutcomeReport) await expectWinnerOnly('Current NHL Round 1 must keep the overtime loss without a goal score');
+      if (checkInjuries) {
+        assert.deepEqual(JSON.parse(await raw()).lastRound.injuryReport, injuryReport);
+        await expectInjury();
+      }
+      if (checkOutcomeReport) await expectWinnerOnly('Current NHL Round 1 must keep the recorded outcomes without a goal score');
       if (checkCalendar) await expectPeriod(['2026-09-29', '2026-10-08']);
       await page.getByRole('button', { name: /^Play Round 2\b/ }).click();
       await waitForSavedRound(2);
@@ -153,6 +180,10 @@ try {
       await round.getByText(tally).waitFor();
       if (control) assert.equal(await lines.count(), 0, 'Invalid winner leaves only the older aggregate view');
       else assert.deepEqual(await displayed(), labels);
+      if (checkInjuries) {
+        assert.deepEqual(JSON.parse(accepted).roundHistory.rounds[0].injuryReport, injuryReport);
+        await expectInjury();
+      }
       if (checkOutcomeReport) await expectWinnerOnly('Reloaded current NHL Round 1');
       assert.equal(await raw(), accepted);
       assert.deepEqual(errors, []);
@@ -232,6 +263,7 @@ try {
           round: row.round, wins: row.wins, losses: row.losses, otLosses: row.otLosses,
           booked: row.gameOutcomes.map(game => [game.fixtureIndex, game.home, game.away]),
           outcomes: row.gameOutcomes.map(game => [game.winner, game.overtime]),
+          ...(row.injuryReport ? { injuryReport: row.injuryReport } : {}),
         })));
         await page.reload();
         await open();
@@ -243,7 +275,8 @@ try {
           await round.getByRole('combobox', { name: 'Played round' }).selectOption('1');
           await round.getByText(tally, { exact: true }).waitFor();
           assert.deepEqual(await displayed(), labels);
-          if (checkOutcomeReport) await expectWinnerOnly('Archived NHL Round 1 must keep the same overtime loss without a goal score');
+          if (checkOutcomeReport) await expectWinnerOnly('Archived NHL Round 1 must keep the same results without a goal score');
+          if (checkInjuries) await expectInjury();
         }
         if (checkCalendar) {
           await expectPeriod(['2026-09-29', '2026-10-08']);
@@ -279,6 +312,27 @@ try {
           console.log(`${width}px NHL ${edition.season} playoffs-only archive reopened 15 exact series with no regular round rows`);
           continue;
         }
+        if (checkInjuries) {
+          for (const variant of ['legacy', 'unsupported version']) {
+            const changed = JSON.parse(rolled);
+            const first = changed.league.roundArchive[0].rounds[0];
+            assert.deepEqual(first.injuryReport, injuryReport);
+            if (variant === 'legacy') delete first.injuryReport;
+            else first.injuryReport.v = 2;
+            const bytes = JSON.stringify(changed);
+            assert.notEqual(bytes, rolled);
+            await page.evaluate(({ key, bytes }) => localStorage.setItem(key, bytes), { key, bytes });
+            await page.reload();
+            await open();
+            await round.getByRole('combobox', { name: 'Played round' }).selectOption('1');
+            await round.getByText(tally, { exact: true }).waitFor();
+            assert.equal(await injuries.count(), 0);
+            assert.deepEqual(await displayed(), labels);
+            assert.equal(await round.getByText('Playoff series', { exact: true }).count(), 1);
+            assert.equal(await raw(), bytes);
+          }
+          console.log(`${width}px NHL accepted Casey Mittelstadt’s 2-round diagnosis, reopened it after Round 2 and rollover, and kept exact legacy and unsupported receipt bytes.`);
+        }
         const badPostseason = JSON.parse(rolled);
         const final = badPostseason.league.roundArchive[0].postseason.series.at(-1);
         final.awayWins = final.homeWins;
@@ -304,7 +358,7 @@ try {
         assert.equal(await raw(), damaged);
         assert.deepEqual(errors, []);
         console.log(`${width}px NHL offseason reopened 80 own-club outcomes and 15 series totals, with independent archived corruption controls`);
-        if (checkOutcomeReport) console.log(`${width}px NHL current, reloaded and archived reports kept the saved winners and overtime without goal scores after exact refusal and retry.`);
+        if (checkOutcomeReport) console.log(`${width}px NHL current, reloaded and archived reports kept the saved results without goal scores after exact refusal and retry.`);
       }
     } finally {
       await context.close();

@@ -99,6 +99,65 @@ it('reopens the six actual baseball outcomes and preserves a legacy or damaged o
   }
 });
 
+it('retains Boston’s accepted IL diagnoses after the next round and ignores an unreadable diagnosis receipt', () => {
+  const league = initMlbLeague(keyedRng('MLB accepted outcome roster'));
+  league.inSeasonRatings = true;
+  league.schedule = mlbBookSeason(league, keyedRng('MLB accepted outcome schedule'));
+  const run = (recordInjuries?: true) => {
+    const world = structuredClone(league);
+    const rng = keyedRng('fo injury review 0');
+    let draws = 0;
+    const { injuryReport, ...result } = simMlbRound(world, 'BOS', () => { draws++; return rng(); }, {
+      recordGameOutcomes: true, recordInjuries, injuryRounds: (_club, _player, rounds) => Math.max(1, rounds - 1),
+    });
+    return { injuryReport, result, world, draws };
+  };
+  const { injuryReport, ...withReport } = run(true);
+  expect({ ...withReport, injuryReport: undefined }).toEqual(run());
+  expect(injuryReport?.entries.map(([, name, rounds]) => [name, rounds])).toEqual([['Connor Wong', 2], ['Sonny Gray', 1]]);
+
+  localStorage.setItem(key, JSON.stringify({ league, myTeam: 'BOS', phase: 'hub', trust: 100 }));
+  let view = render(<MlbFrontOfficeBoard />);
+  openRound();
+  vi.spyOn(Math, 'random').mockImplementation(keyedRng('fo injury review 0'));
+  fireEvent.click(screen.getByRole('button', { name: 'Play Round 1' }));
+  expect(read().lastRound.notes).toContain('🚑 Connor Wong hits the IL for 3 rounds.');
+  const first = read().lastRound as FoRoundResult;
+  expect(first.injuryReport).toEqual({ v: 1, entries: ['Connor Wong', 'Sonny Gray'].map((name, i) =>
+    [league.teams.BOS.players.find(player => player.name === name)!.id, name, i === 0 ? 3 : 2]) });
+  fireEvent.click(screen.getByRole('button', { name: 'Play Round 2' }));
+  const result = () => within(screen.getByRole('region', { name: 'Round results' }));
+  const injuries = () => within(result().getByRole('list', { name: 'Recorded injuries' }));
+  const viewEarlier = () => fireEvent.change(result().getByRole('combobox', { name: 'Played round' }), { target: { value: '1' } });
+  const saved = localStorage.getItem(key)!;
+  expect(read().roundHistory.rounds[0].injuryReport).toEqual(first.injuryReport);
+  view.unmount();
+  view = render(<MlbFrontOfficeBoard />);
+  openRound();
+  viewEarlier();
+  expect(injuries().getByText('Connor Wong · 3 rounds out')).toBeVisible();
+  expect(injuries().getByText('Sonny Gray · 2 rounds out')).toBeVisible();
+  expect(localStorage.getItem(key)).toBe(saved);
+  view.unmount();
+  for (const change of ['absent', 'too long', 'duplicate']) {
+    const variant = JSON.parse(saved);
+    const row = variant.roundHistory.rounds[0];
+    if (change === 'absent') delete row.injuryReport;
+    else if (change === 'too long') row.injuryReport.entries[0][2] = 5;
+    else row.injuryReport.entries[1][0] = row.injuryReport.entries[0][0];
+    const raw = JSON.stringify(variant);
+    expect(raw).not.toBe(saved);
+    localStorage.setItem(key, raw);
+    view = render(<MlbFrontOfficeBoard />);
+    openRound();
+    viewEarlier();
+    expect(result().queryByRole('list', { name: 'Recorded injuries' })).toBeNull();
+    expect(within(result().getByRole('list', { name: 'Game outcomes' })).getAllByRole('listitem')).toHaveLength(6);
+    expect(localStorage.getItem(key)).toBe(raw);
+    view.unmount();
+  }
+});
+
 it('keeps Boston’s accepted baseball outcomes through the winter and reopens the original Atlanta and Angels results', () => {
   const league = initMlbLeague(keyedRng('MLB accepted outcome roster'));
   const worldId = 'a'.repeat(32);
@@ -161,6 +220,7 @@ it('keeps Boston’s accepted baseball outcomes through the winter and reopens t
     round: row.round, wins: row.wins, losses: row.losses,
     booked: row.gameOutcomes!.map(({ fixtureIndex, home, away }) => [fixtureIndex, home, away]),
     winners: row.gameOutcomes!.map(({ winner }) => winner),
+    ...(row.injuryReport ? { injuryReport: row.injuryReport } : {}),
   })), postseason: { champion: recap.postseason.champion, series: recap.postseason.series } });
   const { postseason: _postseason, ...regular } = edition;
   const older = Array.from({ length: FO_HISTORY_CAP }, (_, i) => ({ ...regular, season: league.season - FO_HISTORY_CAP + i }));
@@ -185,6 +245,11 @@ it('keeps Boston’s accepted baseball outcomes through the winter and reopens t
   expect(results().getByText(/Atlanta Braves/).closest('li')).toHaveTextContent('Loss');
   expect(results().getByText(/Los Angeles Angels/).closest('li')).toHaveTextContent('Win');
   expect(atlantaReport()).toEqual(acceptedReport);
+  const earlierInjury = (recap.roundHistory.rounds as FoRoundResult[]).find(row => row.injuryReport)!;
+  expect(earlierInjury).toBeDefined();
+  const [, name, recovery] = earlierInjury.injuryReport!.entries[0];
+  fireEvent.change(results().getByRole('combobox', { name: 'Played round' }), { target: { value: String(earlierInjury.round) } });
+  expect(within(results().getByRole('list', { name: 'Recorded injuries' })).getByText(`${name} · ${recovery} ${recovery === 1 ? 'round' : 'rounds'} out`)).toBeVisible();
   fireEvent.click(results().getByText('Playoff series'));
   const playoffs = results().getByRole('list', { name: 'Playoff series' });
   expect(within(playoffs).getAllByRole('listitem')).toHaveLength(11);

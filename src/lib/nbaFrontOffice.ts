@@ -21,6 +21,7 @@ import { nbaRotationSlots, nbaReconcileRotation } from './nbaRotation';
 /* Round 851: a booked, balanced schedule, shared with MLB and the NHL. */
 import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
 import { reviewFoRoundRatings, type FoGrowth } from './foRoundRating';
+import type { FoRoundInjury, FoRoundInjuryReceipt } from './foRoundHistory';
 import type { NbaArchivedRoundSeason } from './nbaFoRoundArchive';
 
 /**
@@ -457,11 +458,13 @@ export interface RoundReport {
   myLosses: number;
   notes: string[];
   rest?: NbaRestReceipt;
+  injuryReport?: FoRoundInjuryReceipt;
 }
 
 /** Round 1018: what a GM desk may hand a round. Absent, the round plays exactly as it always has. */
 export interface NbaRoundOptions {
   growth?: FoGrowth<NbaGmPlayer>;
+  recordInjuries?: true;
   /** Strength points added to a club, by abbreviation. */
   edges?: Record<string, number>;
   /** The rounds a man is really out, given the rounds the engine drew. Draws nothing from rng. */
@@ -476,6 +479,7 @@ export interface NbaRoundOptions {
 export function simRound(league: NbaLeague, myTeam: string, rng: () => number, opts?: NbaRoundOptions): RoundReport {
   const abbrs = Object.keys(league.teams);
   const notes: string[] = [];
+  const injuries: FoRoundInjury[] = [];
   let myW = 0, myL = 0;
   const plan = nbaRestPlan(league, myTeam);
   const resting = plan ? nbaRestPreview(league, myTeam)?.player : undefined;
@@ -490,7 +494,10 @@ export function simRound(league: NbaLeague, myTeam: string, rng: () => number, o
         if (t.abbr === myTeam && resting?.id === p.id) continue;
         p.out = duration;
         if (opts?.injuryRounds) p.out = opts.injuryRounds(t.abbr, p, p.out);
-        if (t.abbr === myTeam) notes.push(`🚑 ${p.name} is out ${p.out} round${p.out === 1 ? '' : 's'}.`);
+        if (t.abbr === myTeam) {
+          notes.push(`🚑 ${p.name} is out ${p.out} round${p.out === 1 ? '' : 's'}.`);
+          if (opts?.recordInjuries) injuries.push([p.id, p.name, p.out]);
+        }
       }
     }
   }
@@ -535,7 +542,8 @@ export function simRound(league: NbaLeague, myTeam: string, rng: () => number, o
     sport: 'nba', rounds: NBA_ROUNDS, youngThrough: 24, declineFrom: 32,
     acceleratedFrom: 36, marketDeclineFrom: 32, floor: 64,
   }, myTeam, notes, opts?.growth);
-  return { myWins: myW, myLosses: myL, notes, ...(rest ? { rest } : {}) };
+  return { myWins: myW, myLosses: myL, notes, ...(rest ? { rest } : {}),
+    ...(injuries.length ? { injuryReport: { v: 1, entries: injuries } } : {}) };
 }
 
 export function nbaStandings(league: NbaLeague, conf?: 'East' | 'West'): NbaGmTeam[] {

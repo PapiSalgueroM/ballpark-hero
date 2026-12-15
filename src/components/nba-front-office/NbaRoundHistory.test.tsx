@@ -14,6 +14,7 @@ const key = 'nba-front-office-save-v1';
 const team = 'DEN';
 const parse = () => JSON.parse(localStorage.getItem(key)!);
 const region = () => within(screen.getByRole('region', { name: 'Round results' }));
+const choose = (label: string, value: string) => fireEvent.change(region().getByRole('combobox', { name: label }), { target: { value } });
 const openPlay = () => fireEvent.click(screen.getByText('Play', { exact: true }));
 const play = (round: number) => fireEvent.click(screen.getByRole('button', { name: `Play Round ${round}` }));
 const fixture = () => {
@@ -46,10 +47,11 @@ describe('NBA Front Office round results', () => {
     const expected: Array<FoRoundRecord & { changes: FoRoundChange[] }> = [];
     for (let round = 2; round <= 5; round += 1) {
       const before = paired.teams[team].players.map(player => player.ovr);
-      const report = simRound(paired, team, () => { engineDraws++; return compare(); });
+      const report = simRound(paired, team, () => { engineDraws++; return compare(); }, { recordInjuries: true });
       const changes = paired.teams[team].players.flatMap<FoRoundChange>((player, i) => player.ovr === before[i] ? []
         : [[player.name, player.ovr - before[i], player.ovr]]);
-      expected.push({ round, wins: report.myWins, losses: report.myLosses, changes });
+      expected.push({ round, wins: report.myWins, losses: report.myLosses, changes,
+        ...(report.injuryReport ? { injuryReport: report.injuryReport } : {}) });
       paired.round += 1;
       play(round);
       expect(parse().league).toEqual(paired);
@@ -65,7 +67,7 @@ describe('NBA Front Office round results', () => {
     openPlay();
     fireEvent.change(region().getByRole('combobox', { name: 'Played round' }), { target: { value: String(changed.round) } });
     expect(region().getByText(`Won ${changed.wins} · Lost ${changed.losses}`)).toBeVisible();
-    expect(region().getAllByRole('listitem').map(row => row.textContent))
+    expect(within(region().getByRole('list', { name: 'Rating changes' })).getAllByRole('listitem').map(row => row.textContent))
       .toEqual(changed.changes.map(([name, delta, ovr]) => `${name} ${delta === 1 ? '+1' : '-1'} OVR to ${ovr}`));
     expect(localStorage.getItem(key)).toBe(raw);
   });
@@ -101,7 +103,22 @@ it('keeps the accepted regular tally and playoffs through the draft', () => {
   render(<NbaFrontOfficeBoard />);
   openPlay();
   vi.spyOn(Math, 'random').mockImplementation(keyedRng('NBA classic preserved results season'));
-  for (let round = 1; round < NBA_ROUNDS; round++) play(round);
+  for (let round = 1; round < NBA_ROUNDS; round++) {
+    play(round);
+    if (round === 11) {
+      expect(parse().lastRound.notes).toEqual(expect.arrayContaining([
+        expect.stringContaining('Payton Pritchard is out 2 rounds'), expect.stringContaining('Jordan Walsh is out 3 rounds'),
+      ]));
+    }
+    if (round === 12) {
+      choose('Played round', '11');
+      const injuries = within(region().getByRole('list', { name: 'Recorded injuries' }));
+      expect(injuries.getAllByRole('listitem').map(row => row.textContent)).toEqual([
+        'Payton Pritchard · 2 rounds out', 'Jordan Walsh · 3 rounds out',
+      ]);
+      expect(parse().league.teams.BOS.players.find((player: { name: string }) => player.name === 'Jordan Walsh').out).toBe(2);
+    }
+  }
   fireEvent.click(screen.getByRole('button', { name: 'Final stretch + playoffs' }));
   const recap = parse();
   expect(recap.phase).toBe('recap');
@@ -139,7 +156,8 @@ it('keeps the accepted regular tally and playoffs through the draft', () => {
   expect(next).toMatchObject({ phase: 'hub', postseason: null, league: { season: season + 1, round: 1 } });
   expect(next).not.toHaveProperty('roundHistory');
   expect(next).not.toHaveProperty('lastRound');
-  const edition = { v: 1, season, team: 'BOS', rounds: recap.roundHistory.rounds.map(({ round, wins, losses }: FoRoundRecord) => ({ round, wins, losses })),
+  const edition = { v: 1, season, team: 'BOS', rounds: recap.roundHistory.rounds.map(({ round, wins, losses, injuryReport }: FoRoundRecord) =>
+    ({ round, wins, losses, ...(injuryReport ? { injuryReport } : {}) })),
     postseason: { champion: recap.postseason.champion, series: recap.postseason.series } };
   expect(next.league.roundArchive).toEqual([edition]);
   fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
@@ -147,7 +165,6 @@ it('keeps the accepted regular tally and playoffs through the draft', () => {
   expect(accepted).toEqual(refused);
   write.mockRestore();
 
-  const choose = (label: string, value: string) => fireEvent.change(region().getByRole('combobox', { name: label }), { target: { value } });
   const playoffRows = () => {
     fireEvent.click(region().getByText('Playoff series', { exact: true }));
     return within(region().getByRole('list', { name: 'Playoff series' }));
@@ -158,6 +175,9 @@ it('keeps the accepted regular tally and playoffs through the draft', () => {
   choose('Played round', '11');
   expect(region().getByRole('heading', { name: '2026 · Round 11 results' })).toBeVisible();
   expect(region().getByText('Won 3 · Lost 1')).toBeVisible();
+  expect(within(region().getByRole('list', { name: 'Recorded injuries' })).getAllByRole('listitem').map(row => row.textContent)).toEqual([
+    'Payton Pritchard · 2 rounds out', 'Jordan Walsh · 3 rounds out',
+  ]);
   const playoffs = playoffRows();
   expect(playoffs.getAllByRole('listitem')).toHaveLength(21);
   expect(playoffs.getByText('NBA Finals').closest('li')).toHaveTextContent('Boston Celtics 2 · Denver Nuggets 4');
@@ -172,6 +192,22 @@ it('keeps the accepted regular tally and playoffs through the draft', () => {
   choose('Played round', '11');
   expect(region().getByText('Won 3 · Lost 1')).toBeVisible();
   expect(localStorage.getItem(key)).toBe(current);
+
+  const damaged = JSON.parse(current);
+  const damagedRound = damaged.league.roundArchive[0].rounds[10];
+  expect(damagedRound.injuryReport.entries[1][2]).toBe(3);
+  damagedRound.injuryReport.entries[1][2] = 4;
+  const bytes = JSON.stringify(damaged);
+  cleanup();
+  localStorage.setItem(key, bytes);
+  render(<NbaFrontOfficeBoard />);
+  openPlay();
+  choose('Season', String(season));
+  choose('Played round', '11');
+  expect(region().queryByRole('list', { name: 'Recorded injuries' })).toBeNull();
+  expect(region().getByText('Won 3 · Lost 1')).toBeVisible();
+  expect(playoffRows().getAllByRole('listitem')).toHaveLength(21);
+  expect(localStorage.getItem(key)).toBe(bytes);
 }, 30_000);
 
 function savedClose() {

@@ -19,7 +19,7 @@ import {
   nhlGoalieTrial, nhlGoalieTrialChoices, setNhlGoalieTrial,
   type NhlContributors, type NhlGmTeam, type NhlGmPlayer,
 } from '@/lib/nhlFrontOffice';
-import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
+import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, readFoRoundInjuryReceipt, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
 import { archiveNhlFoRounds, readNhlFoRoundArchive } from '@/lib/nhlFoRoundArchive';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
 import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
@@ -140,7 +140,8 @@ function readLastRound(value: unknown, league: NhlLeague, team: string): LastRou
     && typeof row.reports[0] === 'string' && row.reports[0].length > 0 && row.reports[0].length <= 640 ? row.reports : undefined;
   const record = { team, season: league.season, round: row.round, wins: row.wins, losses: row.losses, otLosses: row.otLosses, notes: row.notes };
   const gameOutcomes = readFoRoundGameOutcomes(row.gameOutcomes, league, team, record);
-  return { ...record, ...(gameOutcomes ? { gameOutcomes } : {}),
+  const injuryReport = readFoRoundInjuryReceipt(row.injuryReport, 'nhl');
+  return { ...record, ...(gameOutcomes ? { gameOutcomes } : {}), ...(injuryReport ? { injuryReport } : {}),
     ...(reports ? { reports } : {}) };
 }
 
@@ -480,7 +481,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
       worldId.current = s.worldId;
       setLeague({ ...s.league, inSeasonRatings: true }); setMyTeam(s.myTeam);
       lastRound.current = readLastRound(s.lastRound, s.league, s.myTeam);
-      roundHistory.current = readFoRoundHistory(s.roundHistory, s.league, s.myTeam, NHL_FO_ROUNDS);
+      roundHistory.current = readFoRoundHistory(s.roundHistory, s.league, s.myTeam, NHL_FO_ROUNDS, 'overtime', 'nhl');
       if (lastRound.current) setFeed(roundHeadlines(lastRound.current));
       setTitles(s.titles ?? 0); setSeasonsPlayed(s.seasonsPlayed ?? 0);
       setDraftClass(s.draftClass ?? null); setPicksLeft(s.picksLeft ?? 0);
@@ -519,7 +520,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     try {
       if (!lg) { finish?.(false); return; }
       const result = readLastRound(lastRound.current, lg, team);
-      const history = readFoRoundHistory(roundHistory.current, lg, team, NHL_FO_ROUNDS);
+      const history = readFoRoundHistory(roundHistory.current, lg, team, NHL_FO_ROUNDS, 'overtime', 'nhl');
       const canPin = (patch.phase ?? phase) === 'draft' && (patch.picksLeft ?? picksLeft) > 0;
       const shortlist = canPin ? validDraftShortlist(patch.draftShortlist ?? draftShortlist, patch.draftClass === undefined ? draftClass : patch.draftClass) : [];
       const bytes = JSON.stringify({
@@ -669,7 +670,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
        the round; with it off the round is called exactly as before. */
     const openingRatings = new Map(lg.teams[myTeam].players.map(player => [player.id, player.ovr]));
     const report = simNhlRound(lg, myTeam, Math.random, {
-      ...(gm ? nhlDeskRoundOptions(gm, lg, myTeam) : undefined), recordGameOutcomes: true,
+      ...(gm ? nhlDeskRoundOptions(gm, lg, myTeam) : undefined), recordGameOutcomes: true, recordInjuries: true,
     });
     const changes = foRatingChanges(lg.teams[myTeam].players, openingRatings);
     nhlAiMoves(lg, myTeam, Math.random);
@@ -684,6 +685,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     const result: LastRound = { team: myTeam, season: lg.season, round: lg.round, wins: report.myWins,
       losses: report.myLosses, otLosses: report.myOtLosses, notes: roundNotes(news),
       ...(report.gameOutcomes ? { gameOutcomes: report.gameOutcomes } : {}),
+      ...(report.injuryReport ? { injuryReport: report.injuryReport } : {}),
       ...(report.goalieTrialLine ? { reports: [report.goalieTrialLine] } : {}) };
     const keepRound = () => {
       roundHistory.current = appendFoRoundHistory(roundHistory.current, lastRound.current, result, changes);

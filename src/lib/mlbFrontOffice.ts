@@ -9,7 +9,7 @@ import { MLB_CBT_THRESHOLD_2026 } from './leagueCaps';
 import { makeIdMinter, ensureLeagueEntityIds } from './entityIds';
 /* Round 851: a booked, balanced schedule, shared with the NBA and the NHL. */
 import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
-import type { FoRoundGameOutcome } from './foRoundHistory';
+import { FO_MAX_INJURY_ROUNDS, type FoRoundGameOutcome, type FoRoundInjury, type FoRoundInjuryReceipt } from './foRoundHistory';
 import type { FoRegularCalendar } from './foRegularCalendar';
 import type { MlbArchivedRoundSeason } from './mlbFoRoundArchive';
 import { FRONT_OFFICE_COMPETITION_RULES } from './simulationCompetitionRules';
@@ -437,12 +437,14 @@ export interface MlbRoundReport {
   development?: MlbDevelopmentReceipt;
   bullpen?: string;
   gameOutcomes?: FoRoundGameOutcome[];
+  injuryReport?: FoRoundInjuryReceipt;
 }
 
 /** Round 1020: what a GM desk may hand a round. Absent, the round plays exactly as it always has. */
 export interface MlbRoundOptions {
   growth?: FoGrowth<MlbGmPlayer>;
   recordGameOutcomes?: true;
+  recordInjuries?: true;
   /** Strength points added to a club, by abbreviation. */
   edges?: Record<string, number>;
   /** The rounds a man is really out, given the rounds the engine drew. Draws nothing from rng. */
@@ -476,16 +478,17 @@ function unitHash(seed: number, key: string, salt: number): number {
    man's roll comes from that draw and his own name. Same odds as before
    (2.5 percent a round, out 1 to 4 rounds). Saves from before this round
    keep the old pass, so they play exactly as they did. */
-function rollDepthInjuries(league: MlbLeague, myTeam: string, rng: () => number, notes: string[], opts?: MlbRoundOptions, protectedIds?: Set<string>): void {
+function rollDepthInjuries(league: MlbLeague, myTeam: string, rng: () => number, reportInjury: (player: MlbGmPlayer) => void,
+  opts?: MlbRoundOptions, protectedIds?: Set<string>): void {
   const roundSeed = Math.floor(rng() * 4294967296);
   for (const t of Object.values(league.teams)) {
     for (const p of mlbActivePlayers(t)) {
       if (p.out > 0) { p.out = ilRoundsAfterCountdown(p.out); continue; }
       const risk = t.abbr === myTeam && protectedIds?.has(p.id) ? PROTECTED_INJURY_RISK : DEFAULT_INJURY_RISK;
       if (unitHash(roundSeed, p.name, 1) < risk) {
-        p.out = 1 + Math.floor(unitHash(roundSeed, p.name, 2) * 4);
+        p.out = 1 + Math.floor(unitHash(roundSeed, p.name, 2) * FO_MAX_INJURY_ROUNDS.mlb);
         if (opts?.injuryRounds) p.out = opts.injuryRounds(t.abbr, p, p.out);
-        if (t.abbr === myTeam) notes.push(`🚑 ${p.name} hits the IL for ${p.out} round${p.out === 1 ? '' : 's'}.`);
+        if (t.abbr === myTeam) reportInjury(p);
       }
     }
   }
@@ -494,6 +497,11 @@ function rollDepthInjuries(league: MlbLeague, myTeam: string, rng: () => number,
 export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number, opts?: MlbRoundOptions): MlbRoundReport {
   const abbrs = Object.keys(league.teams);
   const notes: string[] = [];
+  const injuries: FoRoundInjury[] = [];
+  const reportInjury = (player: MlbGmPlayer) => {
+    notes.push(`🚑 ${player.name} hits the IL for ${player.out} round${player.out === 1 ? '' : 's'}.`);
+    if (opts?.recordInjuries) injuries.push([player.id, player.name, player.out]);
+  };
   let myW = 0, myL = 0;
   const deep = Object.values(league.teams).some(t => !!t.depth);
   const planned = mlbRotationPlanned(league, myTeam);
@@ -501,15 +509,15 @@ export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number
   const protect = planned && mlbRotationChoices(league, myTeam);
   const protectedIds = protect ? new Set(mlbStrengthUnits(league.teams[myTeam], MLB_PROTECTED_STARTERS).rot.map(p => p.id)) : undefined;
   if (league.rotationPlan) delete league.rotationPlan;
-  if (deep) rollDepthInjuries(league, myTeam, rng, notes, opts, protectedIds);
+  if (deep) rollDepthInjuries(league, myTeam, rng, reportInjury, opts, protectedIds);
   else {
     for (const t of Object.values(league.teams)) {
       for (const p of mlbActivePlayers(t)) {
         if (p.out > 0) p.out = ilRoundsAfterCountdown(p.out);
         else if (rng() < DEFAULT_INJURY_RISK) {
-          p.out = 1 + Math.floor(rng() * 4);
+          p.out = 1 + Math.floor(rng() * FO_MAX_INJURY_ROUNDS.mlb);
           if (opts?.injuryRounds) p.out = opts.injuryRounds(t.abbr, p, p.out);
-          if (t.abbr === myTeam) notes.push(`🚑 ${p.name} hits the IL for ${p.out} round${p.out === 1 ? '' : 's'}.`);
+          if (t.abbr === myTeam) reportInjury(p);
         }
       }
     }
@@ -575,7 +583,8 @@ export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number
     : bookedPen?.season === league.season && bookedPen.round === league.round && bookedPen.team === myTeam
       ? 'Bullpen card unavailable. The usual relief unit covered this round.' : undefined;
   return { myWins: myW, myLosses: myL, notes, ...(rotation ? { rotation } : {}), ...(development ? { development } : {}),
-    ...(bullpen ? { bullpen } : {}), ...(gameOutcomes.length ? { gameOutcomes } : {}) };
+    ...(bullpen ? { bullpen } : {}), ...(gameOutcomes.length ? { gameOutcomes } : {}),
+    ...(injuries.length ? { injuryReport: { v: 1, entries: injuries } } : {}) };
 }
 
 export function mlbStandings(league: MlbLeague, group?: string[]): MlbGmTeam[] {

@@ -6,6 +6,7 @@ import { buildSync } from 'esbuild';
 const base = new URL(process.env.BASE ?? 'http://127.0.0.1:4271');
 assert(base.protocol === 'http:' && base.hostname === '127.0.0.1');
 const key = 'nba-front-office-save-v1';
+const injuryMode = process.argv.includes('--injury-report');
 const { outputFiles } = buildSync({
   stdin: { resolveDir: process.cwd(), loader: 'ts', contents: `
     import { initNbaLeague, NBA_ROUNDS, nbaTipOff, simRound, runNbaPlayoffs } from './src/lib/nbaFrontOffice';
@@ -23,8 +24,9 @@ const { outputFiles } = buildSync({
     for (let round = 1; round <= NBA_ROUNDS; round++) {
       league.round = round;
       const opening = new Map(league.teams[myTeam].players.map(player => [player.id, player.ovr]));
-      const report = simRound(league, myTeam, rng);
-      const result = { round, team: myTeam, season: league.season, wins: report.myWins, losses: report.myLosses, notes: report.notes.slice(0, 4) };
+      const report = simRound(league, myTeam, rng, ${injuryMode ? '{ recordInjuries: true }' : 'undefined'});
+      const result = { round, team: myTeam, season: league.season, wins: report.myWins, losses: report.myLosses, notes: report.notes.slice(0, 4),
+        ...(report.injuryReport ? { injuryReport: report.injuryReport } : {}) };
       roundHistory = appendFoRoundHistory(roundHistory, lastRound, result, foRatingChanges(league.teams[myTeam].players, opening));
       lastRound = result;
     }
@@ -41,7 +43,9 @@ const { fixture } = await import('data:text/javascript;base64,' + Buffer.from(ou
 const legacy = process.argv.includes('--legacy-only');
 const { season } = fixture.league;
 const { champion, series } = fixture.postseason;
-const rounds = (legacy ? [] : fixture.roundHistory.rounds).map(({ round, wins, losses }) => ({ round, wins, losses }));
+const rounds = (legacy ? [] : fixture.roundHistory.rounds).map(({ round, wins, losses, injuryReport }) => (
+  { round, wins, losses, ...(injuryReport ? { injuryReport } : {}) }));
+const injured = ['Payton Pritchard · 2 rounds out', 'Jordan Walsh · 3 rounds out'];
 assert.equal(series.length, 21);
 assert.deepEqual(series.at(-1), { name: 'NBA Finals', home: 'BOS', away: 'DEN', homeWins: 2, awayWins: 4, winner: 'DEN' });
 if (legacy) {
@@ -49,7 +53,10 @@ if (legacy) {
   delete fixture.lastRound;
 } else {
   assert.equal(rounds.length, 20);
-  assert.deepEqual(rounds[10], { round: 11, wins: 3, losses: 1 });
+  const { injuryReport, ...tally } = rounds[10];
+  assert.deepEqual(tally, { round: 11, wins: 3, losses: 1 });
+  if (injuryMode) assert.deepEqual(injuryReport.entries.map(([, name, count]) => `${name} · ${count} rounds out`), injured);
+  else assert.equal(injuryReport, undefined);
   assert.equal(rounds.reduce((games, row) => games + row.wins + row.losses, 0), 80);
 }
 const input = JSON.stringify(fixture, null, 2);
@@ -85,6 +92,7 @@ try {
       const openPlay = () => page.getByText('Play', { exact: true }).click();
       const results = page.getByRole('region', { name: 'Round results', exact: true });
       const playoffButton = results.getByText('Playoff series', { exact: true });
+      const diagnosis = results.getByRole('list', { name: 'Recorded injuries', exact: true });
       const recallPast = async () => {
         if (legacy) {
           await results.getByRole('heading', { name: `${season} · Season results` }).waitFor();
@@ -96,6 +104,10 @@ try {
       };
       await page.goto(new URL('/nba-front-office', base).href);
       await draft.waitFor();
+      if (process.env.NBA_ROUND_ARCHIVE_BUNDLE) {
+        const entry = await page.locator('script[type="module"][src^="/assets/index-"]').getAttribute('src');
+        assert.equal(entry, '/assets/' + process.env.NBA_ROUND_ARCHIVE_BUNDLE);
+      }
       assert.equal(await read(), input);
       await draft.click();
       await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.phase === 'draft', key);
@@ -124,11 +136,30 @@ try {
       await page.reload();
       await openPlay();
       await recallPast();
+      if (injuryMode && !legacy) assert.deepEqual(await diagnosis.getByRole('listitem').allTextContents(), injured);
       await playoffButton.click();
       const list = results.getByRole('list', { name: 'Playoff series', exact: true }).getByRole('listitem');
       assert.equal(await list.count(), 21);
       assert.match(await list.filter({ hasText: 'NBA Finals' }).innerText(), /Boston Celtics 2\s*·\s*Denver Nuggets 4/);
       assert.equal(await read(), rolled);
+
+      if (injuryMode && !legacy) {
+        const missingDiagnosis = JSON.parse(rolled);
+        assert.equal(missingDiagnosis.league.roundArchive[0].rounds[10].injuryReport.entries[1][2], 3);
+        missingDiagnosis.league.roundArchive[0].rounds[10].injuryReport.entries[1][2] = 4;
+        const damaged = JSON.stringify(missingDiagnosis);
+        await page.evaluate(({ key, damaged }) => {
+          window.archiveProbe.hold = false;
+          localStorage.setItem(key, damaged);
+        }, { key, damaged });
+        await page.reload();
+        await openPlay();
+        await recallPast();
+        assert.equal(await diagnosis.count(), 0);
+        await playoffButton.click();
+        assert.equal(await list.count(), 21);
+        assert.equal(await read(), damaged);
+      }
 
       const semi = next.league.roundArchive[0].postseason.series[7];
       const loser = semi.winner === semi.home ? 'away' : 'home';
@@ -145,9 +176,10 @@ try {
       else {
         await recallPast();
         assert.equal(await playoffButton.count(), 0);
+        if (injuryMode) assert.deepEqual(await diagnosis.getByRole('listitem').allTextContents(), injured);
       }
       assert.equal(await read(), altered);
-      console.log(`${width}px classic NBA exact rollover refusal/retry; ${legacy ? 'postseason only' : '20 regular tallies'} and 21 stored series; altered progression isolated`);
+      console.log(`${width}px classic NBA exact rollover refusal/retry; ${legacy ? 'postseason only' : '20 regular tallies'} and 21 stored series; altered progression isolated${injuryMode && !legacy ? '; round diagnoses survived and invalid duration was isolated' : ''}`);
     } finally {
       await context.close();
     }

@@ -7,7 +7,7 @@ import { NHL_UPPER_LIMIT_2026_27 } from './leagueCaps';
 import { makeIdMinter, ensureLeagueEntityIds } from './entityIds';
 /* Round 851: a booked, balanced schedule, shared with the NBA and MLB. */
 import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
-import type { FoRoundGameOutcome } from './foRoundHistory';
+import { FO_MAX_INJURY_ROUNDS, type FoRoundGameOutcome, type FoRoundInjury, type FoRoundInjuryReceipt } from './foRoundHistory';
 import type { FoRegularCalendar } from './foRegularCalendar';
 import type { NhlArchivedRoundSeason } from './nhlFoRoundArchive';
 import { FRONT_OFFICE_COMPETITION_RULES } from './simulationCompetitionRules';
@@ -432,12 +432,14 @@ export interface NhlRoundReport {
   notes: string[];
   goalieTrialLine?: string;
   gameOutcomes?: FoRoundGameOutcome[];
+  injuryReport?: FoRoundInjuryReceipt;
 }
 
 /** Round 987: what a GM desk may hand a round. Absent, the round plays exactly as it always has. */
 export interface NhlRoundOptions {
   growth?: FoGrowth<NhlGmPlayer>;
   recordGameOutcomes?: true;
+  recordInjuries?: true;
   /** Strength points added to a club, by abbreviation. */
   edges?: Record<string, number>;
   /** The rounds a man is really out, given the rounds the engine drew. Draws nothing from rng. */
@@ -451,14 +453,18 @@ export function simNhlRound(league: NhlLeague, myTeam: string, rng: () => number
     && !league.champions.some(row => row.season === league.season) ? bookedTrial : null;
   const abbrs = Object.keys(league.teams);
   const notes: string[] = [];
+  const injuries: FoRoundInjury[] = [];
   let myW = 0, myL = 0, myOtl = 0;
   for (const t of Object.values(league.teams)) {
     for (const p of t.players) {
       if (p.out > 0) p.out -= 1;
       else if (rng() < 0.022) {
-        p.out = 1 + Math.floor(rng() * 3);
+        p.out = 1 + Math.floor(rng() * FO_MAX_INJURY_ROUNDS.nhl);
         if (opts?.injuryRounds) p.out = opts.injuryRounds(t.abbr, p, p.out);
-        if (t.abbr === myTeam) notes.push(`🚑 ${p.name} is out ${p.out} round${p.out === 1 ? '' : 's'}.`);
+        if (t.abbr === myTeam) {
+          notes.push(`🚑 ${p.name} is out ${p.out} round${p.out === 1 ? '' : 's'}.`);
+          if (opts?.recordInjuries) injuries.push([p.id, p.name, p.out]);
+        }
       }
     }
     repairNhlContributors(t);
@@ -509,7 +515,7 @@ export function simNhlRound(league: NhlLeague, myTeam: string, rng: () => number
     acceleratedFrom: 37, marketDeclineFrom: 32, floor: 63,
   }, myTeam, notes, opts?.growth);
   const report: NhlRoundReport = { myWins: myW, myLosses: myL, myOtLosses: myOtl, notes,
-    ...(gameOutcomes.length ? { gameOutcomes } : {}) };
+    ...(gameOutcomes.length ? { gameOutcomes } : {}), ...(injuries.length ? { injuryReport: { v: 1, entries: injuries } } : {}) };
   if (trial) {
     const next = { ...trial, starts: trial.starts + trialStarts };
     if (prospect && next.starts === 4 && prospect.ovr < prospect.pot && prospect.ovr < 99) {

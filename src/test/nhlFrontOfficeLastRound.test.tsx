@@ -5,7 +5,8 @@ import { nhlCareerKitLoader } from '@/components/nhl-front-office/nhlCareerKitLo
 import { archiveNhlFoRounds } from '@/lib/nhlFoRoundArchive';
 import * as matchArchive from '@/lib/simulationMatchArchive';
 import { NHL_TEAM_MAP } from '@/data/conquestDataNhl';
-import { initNhlLeague, nhlAiMoves, nhlBookSeason, NHL_FO_ROUNDS, simNhlRound, type NhlLeague, type NhlProspect, type NhlSeriesResult } from '@/lib/nhlFrontOffice';
+import { initNhlLeague, nhlAiMoves, nhlBookSeason, nhlRelease, NHL_FO_ROUNDS, simNhlRound,
+  type NhlLeague, type NhlProspect, type NhlSeriesResult } from '@/lib/nhlFrontOffice';
 import { keyedRng } from '@/lib/keyedRng';
 import type { FoRoundResult } from '@/lib/foRoundHistory';
 
@@ -55,6 +56,44 @@ function chooseOracle(league: NhlLeague, exact: boolean) {
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
 describe('NHL Front Office last round', () => {
+  it('retains Boston’s accepted hockey diagnosis after the next round and reload', () => {
+    const league = initNhlLeague(keyedRng('NHL accepted outcome team'));
+    league.inSeasonRatings = true;
+    league.schedule = nhlBookSeason(league, keyedRng('NHL accepted outcome fixtures'));
+    const run = (recordInjuries?: true) => {
+      const world = structuredClone(league);
+      const rng = keyedRng('fo injury review 3');
+      let draws = 0;
+      const { injuryReport, ...result } = simNhlRound(world, team, () => { draws++; return rng(); }, {
+        recordGameOutcomes: true, recordInjuries, injuryRounds: (_club, _player, rounds) => Math.max(1, rounds - 1),
+      });
+      return { injuryReport, result, world, draws };
+    };
+    const { injuryReport, ...withReport } = run(true);
+    expect({ ...withReport, injuryReport: undefined }).toEqual(run());
+    expect(injuryReport?.entries.map(([, name, rounds]) => [name, rounds])).toEqual([['Casey Mittelstadt', 1]]);
+
+    install(league);
+    const view = render(<NhlFrontOfficeBoard />);
+    openRound();
+    vi.spyOn(Math, 'random').mockImplementation(keyedRng('fo injury review 3'));
+    fireEvent.click(screen.getByRole('button', { name: 'Play Round 1' }));
+    expect(read().lastRound.notes).toContain('🚑 Casey Mittelstadt is out 2 rounds.');
+    const player = league.teams[team].players.find(player => player.name === 'Casey Mittelstadt')!;
+    const expected = { v: 1, entries: [[player.id, player.name, 2]] };
+    expect(read().lastRound.injuryReport).toEqual(expected);
+    fireEvent.click(screen.getByRole('button', { name: 'Play Round 2' }));
+    const saved = localStorage.getItem(key)!;
+    expect(read().roundHistory.rounds[0].injuryReport).toEqual(expected);
+    view.unmount();
+    render(<NhlFrontOfficeBoard />);
+    openRound();
+    fireEvent.change(roundResults().getByRole('combobox', { name: 'Played round' }), { target: { value: '1' } });
+    const injuries = within(roundResults().getByRole('list', { name: 'Recorded injuries' }));
+    expect(injuries.getByText('Casey Mittelstadt · 2 rounds out')).toBeVisible();
+    expect(localStorage.getItem(key)).toBe(saved);
+  });
+
   it('carries only Boston’s accepted rounds through the offseason and reopens the original overtime loss', async () => {
     await nhlCareerKitLoader.load();
     const league = initNhlLeague(keyedRng('NHL accepted outcome team'));
@@ -86,7 +125,7 @@ describe('NHL Front Office last round', () => {
     expect(recap.postseason.series).toHaveLength(15);
     expect(recap.postseason.series.at(-1)).toEqual({ name: 'Stanley Cup Final', home: 'NYR', away: 'COL', homeWins: 4, awayWins: 1, winner: 'NYR' });
     expect(archiveNhlFoRounds(recap.league, team, null, null)).toBeUndefined();
-    const earlierTally = { ...first, team, season: league.season, gameOutcomes: undefined };
+    const earlierTally = { ...first, team, season: league.season, gameOutcomes: undefined, injuryReport: undefined };
     expect(archiveNhlFoRounds(recap.league, team, null, earlierTally)).toEqual([
       { v: 1, season: league.season, team, rounds: [{ round: 1, wins: 2, losses: 1, otLosses: 1 }] },
     ]);
@@ -121,6 +160,7 @@ describe('NHL Front Office last round', () => {
       round: row.round, wins: row.wins, losses: row.losses, otLosses: row.otLosses,
       booked: row.gameOutcomes!.map(({ fixtureIndex, home, away }) => [fixtureIndex, home, away]),
       outcomes: row.gameOutcomes!.map(({ winner, overtime }) => [winner, overtime]),
+      ...(row.injuryReport ? { injuryReport: row.injuryReport } : {}),
     })));
     console.log(`NHL season archive: ${Buffer.byteLength(JSON.stringify(edition))} UTF-8 bytes for 80 own-club outcomes and 15 postseason series`);
     write.mockRestore();
@@ -137,6 +177,13 @@ describe('NHL Front Office last round', () => {
     expect(roundResults().getByRole('heading', { name: /2026.*Round 1 results/ })).toBeVisible();
     expect(regularRangers()).toHaveTextContent('OT loss');
     expect(rangersReport()).toEqual(acceptedReport);
+    const earlierInjury = (recap.roundHistory.rounds as FoRoundResult[]).find(row => row.injuryReport)!;
+    expect(earlierInjury).toBeDefined();
+    const [id, name, recovery] = earlierInjury.injuryReport!.entries[0];
+    const injuryText = `${name} · ${recovery} ${recovery === 1 ? 'round' : 'rounds'} out`;
+    const injuryRound = { target: { value: String(earlierInjury.round) } };
+    fireEvent.change(roundResults().getByRole('combobox', { name: 'Played round' }), injuryRound);
+    expect(within(roundResults().getByRole('list', { name: 'Recorded injuries' })).getByText(injuryText)).toBeVisible();
     fireEvent.click(roundResults().getByText('Playoff series', { exact: true }));
     const actualSeries = within(roundResults().getByRole('list', { name: 'Saved playoff series' })).getAllByRole('listitem');
     expect(actualSeries.map(row => [...row.children].map(child => child.textContent))).toEqual(recap.postseason.series.map((row: NhlSeriesResult) =>
@@ -199,6 +246,34 @@ describe('NHL Front Office last round', () => {
     expect(roundResults().getByText('Won 2 · Lost 1 · OT losses 1')).toBeVisible();
     expect(roundResults().queryByRole('list', { name: 'Game outcomes' })).toBeNull();
     expect(localStorage.getItem(key)).toBe(corruptBytes);
+
+    const unsupported = JSON.parse(current);
+    unsupported.league.roundArchive[0].rounds.find((row: FoRoundResult) => row.round === earlierInjury.round).injuryReport.v = 2;
+    const unsupportedBytes = JSON.stringify(unsupported);
+    expect(unsupportedBytes).not.toBe(current);
+    cleanup();
+    localStorage.setItem(key, unsupportedBytes);
+    render(<NhlFrontOfficeBoard />);
+    openRound();
+    fireEvent.change(roundResults().getByRole('combobox', { name: 'Season' }), { target: { value: String(league.season) } });
+    fireEvent.change(roundResults().getByRole('combobox', { name: 'Played round' }), injuryRound);
+    expect(roundResults().queryByRole('list', { name: 'Recorded injuries' })).toBeNull();
+    expect(roundResults().getByRole('list', { name: 'Game outcomes' })).toBeVisible();
+    expect(roundResults().getByText('Playoff series', { exact: true })).toBeVisible();
+    expect(localStorage.getItem(key)).toBe(unsupportedBytes);
+
+    const departed = JSON.parse(current);
+    const nextLeague = departed.league as NhlLeague;
+    expect(nhlRelease(nextLeague.teams[team], nextLeague.freeAgents, id, nextLeague.ratingModelVersion)).toBe(true);
+    const departedBytes = JSON.stringify(departed);
+    cleanup();
+    localStorage.setItem(key, departedBytes);
+    render(<NhlFrontOfficeBoard />);
+    openRound();
+    fireEvent.change(roundResults().getByRole('combobox', { name: 'Season' }), { target: { value: String(league.season) } });
+    fireEvent.change(roundResults().getByRole('combobox', { name: 'Played round' }), injuryRound);
+    expect(within(roundResults().getByRole('list', { name: 'Recorded injuries' })).getByText(injuryText)).toBeVisible();
+    expect(localStorage.getItem(key)).toBe(departedBytes);
   }, 30_000);
 
   it('reopens the settled outcome of each booked game in a completed round', () => {
@@ -308,14 +383,14 @@ describe('NHL Front Office last round', () => {
     let moved = 0, overtimeLosses = 0;
     for (let round = 2; round <= 6; round += 1) {
       const starting = paired.teams[team].players.map(player => player.ovr);
-      const batch = simNhlRound(paired, team, draw, { recordGameOutcomes: true });
+      const batch = simNhlRound(paired, team, draw, { recordGameOutcomes: true, recordInjuries: true });
       const changes = paired.teams[team].players.flatMap<[string, number, number]>((player, i) => player.ovr === starting[i]
         ? [] : [[player.name, player.ovr - starting[i], player.ovr]]);
       nhlAiMoves(paired, team, draw);
       paired.round += 1;
       fireEvent.click(screen.getByRole('button', { name: `Play Round ${round}` }));
       historical.push({ round, wins: batch.myWins, losses: batch.myLosses, otLosses: batch.myOtLosses, changes,
-        ...(batch.gameOutcomes ? { gameOutcomes: batch.gameOutcomes } : {}) });
+        ...(batch.gameOutcomes ? { gameOutcomes: batch.gameOutcomes } : {}), ...(batch.injuryReport ? { injuryReport: batch.injuryReport } : {}) });
       expect(JSON.stringify(read().league)).toBe(JSON.stringify(paired));
       expect(read().roundHistory).toEqual({ team, season: league.season, rounds: historical });
       if (!changes.length) expect(roundResults().getByText('No rating changes this round.')).toBeVisible();

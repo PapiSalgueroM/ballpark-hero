@@ -1,5 +1,6 @@
 import { FO_HISTORY_CAP } from './foSeasonClose';
-import { ownFoRoundBookings, readFoBookedRoundOutcomes, readFoRoundHistory, type FoRoundHistory, type FoRoundRecord } from './foRoundHistory';
+import { ownFoRoundBookings, readFoBookedRoundOutcomes, readFoRoundHistory, readFoRoundInjuryReceipt,
+  type FoRoundHistory, type FoRoundInjuryReceipt, type FoRoundRecord } from './foRoundHistory';
 import { isSavedFrontOfficePostseason } from './frontOfficeSave';
 import { readFoRegularCalendar, type FoRegularCalendar } from './foRegularCalendar';
 import { AL, NL, MLB_GAMES_PER_ROUND, MLB_ROUNDS, readMlbOctoberReceipt, type MlbLeague, type MlbSeriesResult } from './mlbFrontOffice';
@@ -10,6 +11,7 @@ type ArchivedRound = {
   losses: number;
   booked?: [fixtureIndex: number, home: string, away: string][];
   winners?: string[];
+  injuryReport?: FoRoundInjuryReceipt;
 };
 
 type MlbArchivedPostseason = { champion: string; series: MlbSeriesResult[] };
@@ -77,7 +79,9 @@ function readEdition(value: unknown, league: MlbLeague): MlbArchivedRoundHistory
       || ![row.wins, row.losses].every(count => Number.isSafeInteger(count) && count >= 0)
       || row.wins + row.losses > maxRoundGames) return [];
     const gameOutcomes = readWinners(row, league, team);
-    return [{ round: row.round, wins: row.wins, losses: row.losses, changes: null, ...(gameOutcomes ? { gameOutcomes } : {}) }];
+    const injuryReport = readFoRoundInjuryReceipt(row.injuryReport, 'mlb');
+    return [{ round: row.round, wins: row.wins, losses: row.losses, changes: null,
+      ...(gameOutcomes ? { gameOutcomes } : {}), ...(injuryReport ? { injuryReport } : {}) }];
   });
   const postseason = readPostseason(edition.postseason, league, season, team);
   const calendar = readFoRegularCalendar(edition.calendar, 'mlb', season);
@@ -104,17 +108,17 @@ export function readMlbFoRoundArchive(league: MlbLeague): MlbArchivedRoundHistor
 export function archiveMlbFoRounds(league: MlbLeague, team: string, history: FoRoundHistory | null,
   last: (FoRoundRecord & { team: string; season: number }) | null, recap?: MlbArchivedPostseason): MlbArchivedRoundSeason[] | undefined {
   if (league.round !== MLB_ROUNDS) return undefined;
-  const rounds = readFoRoundHistory(history, league, team, MLB_ROUNDS, 'winner-only')?.rounds ?? [];
+  const rounds = readFoRoundHistory(history, league, team, MLB_ROUNDS, 'winner-only', 'mlb')?.rounds ?? [];
   if (last && !rounds.some(row => row.round === last.round)) {
-    const single = readFoRoundHistory({ team: last.team, season: last.season, rounds: [{ ...last, changes: null }] }, league, team, MLB_ROUNDS, 'winner-only');
+    const single = readFoRoundHistory({ team: last.team, season: last.season, rounds: [{ ...last, changes: null }] }, league, team, MLB_ROUNDS, 'winner-only', 'mlb');
     if (single) rounds.push(...single.rounds);
   }
   const postseason = readPostseason(recap, league, league.season, team);
   const calendar = readFoRegularCalendar(league.regularCalendar, 'mlb', league.season);
   if (!rounds.length && !postseason) return undefined;
   const edition: MlbArchivedRoundSeason = { v: 1, season: league.season, team,
-    rounds: rounds.map(({ round, wins, losses, gameOutcomes }) => {
-      const row: ArchivedRound = { round, wins, losses };
+    rounds: rounds.map(({ round, wins, losses, gameOutcomes, injuryReport }) => {
+      const row: ArchivedRound = { round, wins, losses, ...(injuryReport ? { injuryReport } : {}) };
       const fixtures = league.schedule?.[round - 1];
       if (fixtures && gameOutcomes) {
         row.booked = ownFoRoundBookings(fixtures, team).map(({ fixtureIndex, home, away }) => [fixtureIndex, home, away]);

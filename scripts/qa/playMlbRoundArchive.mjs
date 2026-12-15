@@ -1,5 +1,6 @@
 // Run against a built loopback site. Use --fixture-only to verify the saved input without Chromium.
 // Add --outcome-report to compare the winner-only rows in the current and archived editions.
+// Add --injury-report to also walk a saved injury across reload and distinguish damaged optional data.
 import '../lib/offlineTransport.cjs';
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
@@ -15,7 +16,8 @@ const source = buildSync({
     import { createFoRegularCalendar } from './src/lib/foRegularCalendar';
     import { keyedRng } from './src/lib/keyedRng';
     export { MLB_TEAM_MAP } from './src/data/conquestDataMlb';
-    export function makeFixture(myTeam, hasRounds, calendar) {
+    export { simMlbRound, keyedRng };
+    export function makeFixture(myTeam, hasRounds, calendar, recordInjuries) {
       let league = initMlbLeague(keyedRng('MLB accepted outcome roster'));
       if (calendar) league.regularCalendar = createFoRegularCalendar('mlb', league.season);
       league.inSeasonRatings = true;
@@ -26,17 +28,18 @@ const source = buildSync({
         league.round = round;
         if (!hasRounds && round === MLB_ROUNDS) league = setMlbOctoberRotation(league, myTeam, 'elimination');
         const opening = new Map(league.teams[myTeam].players.map(player => [player.id, player.ovr]));
-        const report = simMlbRound(league, myTeam, rng, { recordGameOutcomes: true });
+        const report = simMlbRound(league, myTeam, rng, { recordGameOutcomes: true, ...(recordInjuries ? { recordInjuries: true } : {}) });
         const changes = foRatingChanges(league.teams[myTeam].players, opening);
         mlbAiMoves(league, myTeam, rng);
         const result = { team: myTeam, season: league.season, round, wins: report.myWins, losses: report.myLosses,
-          notes: report.notes.slice(0, 4), gameOutcomes: report.gameOutcomes };
+          notes: report.notes.slice(0, 4), gameOutcomes: report.gameOutcomes,
+          ...(report.injuryReport ? { injuryReport: report.injuryReport } : {}) };
         history = appendFoRoundHistory(history, lastRound, result, changes);
         lastRound = result;
       }
       const postseason = { ...runMlbPlayoffs(league, rng, undefined, myTeam), gradeLine: 'Saved season verdict' };
       league.champions.push({ season: league.season, team: postseason.champion });
-      const roundHistory = readFoRoundHistory(history, league, myTeam, MLB_ROUNDS, 'winner-only');
+      const roundHistory = readFoRoundHistory(history, league, myTeam, MLB_ROUNDS, 'winner-only', 'mlb');
       if (!isSavedFrontOfficePostseason(postseason, league, 'MLB')) throw new Error('Inadmissible fixture');
       return { league, myTeam, phase: 'recap', postseason, ...(hasRounds ? { roundHistory, lastRound } : {}),
         seasonsPlayed: 1, titles: Number(postseason.champion === myTeam), draftClass: null, picksLeft: 0, trust: 100 };
@@ -44,19 +47,27 @@ const source = buildSync({
   `, loader: 'ts' },
   bundle: true, platform: 'node', format: 'esm', write: false, tsconfig: 'tsconfig.app.json',
 });
-const { makeFixture, MLB_TEAM_MAP } = await import('data:text/javascript;base64,' + Buffer.from(source.outputFiles[0].contents).toString('base64'));
+const { makeFixture, MLB_TEAM_MAP, simMlbRound, keyedRng } = await import('data:text/javascript;base64,' + Buffer.from(source.outputFiles[0].contents).toString('base64'));
 const legacy = process.argv.includes('--legacy-only');
 const checkCalendar = process.argv.includes('--calendar');
 const checkOutcomeReport = process.argv.includes('--outcome-report');
+const checkInjuries = process.argv.includes('--injury-report');
 assert(!legacy || (!checkCalendar && !checkOutcomeReport));
-const fixture = makeFixture(legacy ? 'NYY' : 'BOS', !legacy, checkCalendar);
+assert(!checkInjuries || checkOutcomeReport);
+const fixture = makeFixture(legacy ? 'NYY' : 'BOS', !legacy, checkCalendar, checkInjuries);
 const { season } = fixture.league;
 const input = JSON.stringify(fixture);
 const rounds = (fixture.roundHistory?.rounds ?? []).map(row => ({
   round: row.round, wins: row.wins, losses: row.losses,
   booked: row.gameOutcomes.map(game => [game.fixtureIndex, game.home, game.away]),
   winners: row.gameOutcomes.map(game => game.winner),
+  ...(row.injuryReport ? { injuryReport: row.injuryReport } : {}),
 }));
+const injuredRound = fixture.roundHistory?.rounds.find(row => row.injuryReport);
+if (checkInjuries) {
+  assert(injuredRound, 'The accepted season must contain a real Boston injury.');
+  console.log(`MLB Round ${injuredRound.round} engine diagnoses:`, injuredRound.injuryReport.entries.map(([, name, rounds]) => [name, rounds]));
+}
 const { champion, series } = fixture.postseason;
 const openingWindow = { v: 1, sport: 'mlb', opening: '2026-03-25', finalDay: '2026-09-27' };
 const nextWindow = { ...openingWindow, opening: '2027-03-25', finalDay: '2027-09-27' };
@@ -109,6 +120,12 @@ try {
       const open = () => page.getByText('Play', { exact: true }).click();
       const view = page.getByRole('region', { name: 'Round results' });
       const period = view.getByRole('group', { name: 'Modeled round window' });
+      const injuries = view.getByRole('list', { name: 'Recorded injuries' });
+      const expectInjuries = async ({ entries }) => {
+        await injuries.waitFor();
+        const labels = entries.map(([, name, rounds]) => `${name} · ${rounds} ${rounds === 1 ? 'round' : 'rounds'} out`);
+        assert.deepEqual(await injuries.getByRole('listitem').allTextContents(), labels);
+      };
       const expectWinnerOnly = async (games, description) => {
         const outcomes = view.getByRole('list', { name: 'Game outcomes' });
         await outcomes.waitFor();
@@ -205,6 +222,36 @@ try {
         await expectPeriod(['2026-03-25', '2026-03-31']);
         console.log(`${width}px MLB held both season windows and omitted only the damaged archived date.`);
       }
+      if (checkInjuries) {
+        const chooseInjuredRound = () => view.getByRole('combobox', { name: 'Played round' }).selectOption(String(injuredRound.round));
+        await chooseInjuredRound();
+        await expectInjuries(injuredRound.injuryReport);
+        assert.equal(await savedString(), rolled);
+        const broken = JSON.parse(rolled);
+        const diagnosis = broken.league.roundArchive[0].rounds.find(row => row.round === injuredRound.round).injuryReport;
+        diagnosis.entries[0][2] = 5;
+        const damaged = JSON.stringify(broken);
+        assert.notEqual(damaged, rolled);
+        await page.evaluate(({ key, damaged }) => {
+          window.archiveProbe.hold = false;
+          localStorage.setItem(key, damaged);
+        }, { key, damaged });
+        await page.reload();
+        await open();
+        await chooseInjuredRound();
+        await expectWinnerOnly(injuredRound.gameOutcomes, 'MLB Round with a damaged diagnosis');
+        assert.equal(await injuries.count(), 0);
+        assert.equal(await view.getByText('Playoff series', { exact: true }).count(), 1);
+        assert.equal(await savedString(), damaged);
+        await page.evaluate(({ key, rolled }) => {
+          window.archiveProbe.hold = false;
+          localStorage.setItem(key, rolled);
+        }, { key, rolled });
+        await page.reload();
+        await open();
+        await readEarlier();
+        console.log(`${width}px MLB archived Boston diagnoses reopen after exact rollover retry and an impossible duration stays hidden.`);
+      }
       if (legacy) {
         const october = view.getByRole('region', { name: 'October starters' });
         await october.getByText('ALDS vs Tampa Bay Rays', { exact: true }).click();
@@ -244,6 +291,22 @@ try {
         await page.reload();
         await open();
         await page.evaluate(() => { window.archiveProbe.hold = false; });
+        let openingDiagnosis;
+        if (checkInjuries) {
+          for (let attempt = 0; attempt < 32 && !openingDiagnosis; attempt++) {
+            const seed = 'MLB native opening injury ' + attempt;
+            const simulated = simMlbRound({ ...structuredClone(next.league), inSeasonRatings: true }, fixture.myTeam, keyedRng(seed),
+              { recordInjuries: true });
+            if (!simulated.injuryReport) continue;
+            openingDiagnosis = simulated.injuryReport;
+            await page.evaluate(draws => {
+              const random = Math.random;
+              let index = 0;
+              Math.random = () => index < draws.length ? draws[index++] : random();
+            }, Array.from({ length: 2048 }, keyedRng(seed)));
+          }
+          assert(openingDiagnosis, 'The new accepted roster must have a source-proven opening diagnosis.');
+        }
         await page.getByRole('button', { name: 'Play Round 1', exact: true }).click();
         await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.lastRound?.round === 1, key);
         const current = await savedString();
@@ -254,10 +317,15 @@ try {
           games.map(({ fixtureIndex }) => [fixtureIndex, saved.league.schedule[0][fixtureIndex]]));
         await view.getByRole('heading', { name: 'Round 1 results', exact: true }).waitFor();
         await expectWinnerOnly(games, 'Current MLB Round 1');
+        if (checkInjuries) {
+          assert.deepEqual(saved.roundHistory.rounds[0].injuryReport, openingDiagnosis);
+          await expectInjuries(openingDiagnosis);
+        }
         await page.reload();
         await open();
         await view.getByRole('heading', { name: 'Round 1 results', exact: true }).waitFor();
         await expectWinnerOnly(games, 'Reloaded current MLB Round 1');
+        if (checkInjuries) await expectInjuries(openingDiagnosis);
         assert.equal(await savedString(), current);
         console.log(`${width}px MLB current, reloaded and archived reports match the saved winners without run scores.`);
       }

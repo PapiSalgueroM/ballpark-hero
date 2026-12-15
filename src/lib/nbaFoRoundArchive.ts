@@ -1,9 +1,9 @@
 import { FO_HISTORY_CAP } from './foSeasonClose';
-import { readFoRoundHistory, type FoRoundHistory, type FoRoundRecord } from './foRoundHistory';
+import { readFoRoundHistory, readFoRoundInjuryReceipt, type FoRoundHistory, type FoRoundRecord } from './foRoundHistory';
 import { isSavedFrontOfficePostseason } from './frontOfficeSave';
 import { EAST, WEST, GAMES_PER_ROUND, NBA_ROUNDS, type NbaLeague, type SeriesResult } from './nbaFrontOffice';
 
-type ArchivedRound = Pick<FoRoundRecord, 'round' | 'wins' | 'losses'>;
+type ArchivedRound = Pick<FoRoundRecord, 'round' | 'wins' | 'losses' | 'injuryReport'>;
 type NbaArchivedPostseason = { champion: string; series: SeriesResult[] };
 export type NbaArchivedRoundSeason = { v: 1; season: number; team: string; rounds: ArchivedRound[]; postseason?: NbaArchivedPostseason };
 type NbaArchivedRoundHistory = FoRoundHistory & { postseason?: NbaArchivedPostseason };
@@ -45,7 +45,8 @@ function readEdition(value: unknown, league: NbaLeague): NbaArchivedRoundHistory
   const rounds = edition.rounds.flatMap(row => {
     if (!row || !Number.isInteger(row.round) || row.round < 1 || row.round > NBA_ROUNDS
       || ![row.wins, row.losses].every(count => Number.isSafeInteger(count) && count >= 0) || row.wins + row.losses > maxGames) return [];
-    return [{ round: row.round, wins: row.wins, losses: row.losses, changes: null }];
+    const injuryReport = readFoRoundInjuryReceipt(row.injuryReport, 'nba');
+    return [{ round: row.round, wins: row.wins, losses: row.losses, changes: null, ...(injuryReport ? { injuryReport } : {}) }];
   });
   const postseason = readPostseason(edition.postseason, league, season);
   if ((!rounds.length && !postseason) || new Set(rounds.map(row => row.round)).size !== rounds.length) return null;
@@ -71,14 +72,15 @@ export function readNbaFoRoundArchive(league: NbaLeague): NbaArchivedRoundHistor
 export function archiveNbaFoRounds(league: NbaLeague, team: string, history: FoRoundHistory | null,
   last: (FoRoundRecord & { team: string; season: number }) | null, recap?: NbaArchivedPostseason): NbaArchivedRoundSeason[] | undefined {
   if (league.round !== NBA_ROUNDS) return undefined;
-  const rounds = readFoRoundHistory(history, league, team, NBA_ROUNDS)?.rounds ?? [];
+  const rounds = readFoRoundHistory(history, league, team, NBA_ROUNDS, undefined, 'nba')?.rounds ?? [];
   if (last && !rounds.some(row => row.round === last.round)) {
-    const legacy = readFoRoundHistory({ team: last.team, season: last.season, rounds: [{ ...last, changes: null }] }, league, team, NBA_ROUNDS);
+    const legacy = readFoRoundHistory({ team: last.team, season: last.season, rounds: [{ ...last, changes: null }] }, league, team, NBA_ROUNDS, undefined, 'nba');
     if (legacy) rounds.push(...legacy.rounds);
   }
   const postseason = readPostseason(recap, league, league.season);
   if (!rounds.length && !postseason) return undefined;
   const edition: NbaArchivedRoundSeason = { v: 1, season: league.season, team,
-    rounds: rounds.map(({ round, wins, losses }) => ({ round, wins, losses })), ...(postseason ? { postseason } : {}) };
+    rounds: rounds.map(({ round, wins, losses, injuryReport }) => ({ round, wins, losses, ...(injuryReport ? { injuryReport } : {}) })),
+    ...(postseason ? { postseason } : {}) };
   return [...admittedEditions(league).map(({ entry }) => entry), edition].slice(-FO_HISTORY_CAP);
 }

@@ -82,6 +82,13 @@ export function FoRoundResults({
               })}
             </ul>
           ) : null}
+          {result.injuryReport && (
+            <ul aria-label="Recorded injuries" className="space-y-1 text-muted-foreground">
+              {result.injuryReport.entries.map(([id, name, rounds]) => (
+                <li key={id}>{name} · {rounds} {rounds === 1 ? 'round' : 'rounds'} out</li>
+              ))}
+            </ul>
+          )}
           {!past && <div className="rounded-lg border border-border/60 px-2 py-1.5">
             <h4 className="font-semibold">Rating changes</h4>
             {record?.changes?.length ? (

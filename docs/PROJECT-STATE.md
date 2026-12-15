@@ -1,3 +1,7 @@
+### December 15, 2026. Saved front-office injury diagnoses
+
+MLB, NHL and classic NBA Front Office retain the injury and its original recovery duration when later rounds play and a season rolls over. Both widths checked exact retry, earlier formats and a corrupted diagnosis without losing valid results. The exact build passed application types, Vite, 140 focused tests, all 15 site-output checks and 756 route checks. [Injury history and browser evidence](audits/FRONT-OFFICE-ROUND-INJURIES-2026-12-15.md)
+
 ### December 15, 2026. Three more European Cup finals
 
 Club Manager now opens the 1974, 1984 and 1992 finals at their actual halftime scores. Both widths verified the 1974 replay requirement, the penalties in the later editions, exact save retry and all previous historical and manager save slots. The match scores and penalty totals reopen separately from the archival results. App types, Vite, 84 focused tests, all 15 site-output checks and 756 route checks passed. [Finals, sources and native results](audits/CLUB-MANAGER-EUROPEAN-CUP-ERA-FINALS-2026-12-15.md)
