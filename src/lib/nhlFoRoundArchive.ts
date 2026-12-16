@@ -5,6 +5,8 @@ import { isSavedFrontOfficePostseason } from './frontOfficeSave';
 import { readFoRegularCalendar, type FoRegularCalendar } from './foRegularCalendar';
 import { NHL_FO_DIVISIONS, NHL_FO_ROUNDS, NHL_GAMES_PER_ROUND, type NhlLeague, type NhlSeriesResult } from './nhlFrontOffice';
 import { nhlSeasonGoals, readNhlRoundGoals, type NhlSeasonGoals } from './nhlFoRoundGoals';
+import { readNhlPlayoffScorebook } from './nhlFoPlayoffGoals';
+import { NHL_PLAYOFF_SERIES_COUNT } from './simulationCompetitionRules';
 
 type ArchivedRound = {
   round: number;
@@ -23,11 +25,11 @@ export type NhlArchivedRoundSeason = {
 };
 type NhlArchivedRoundHistory = FoRoundHistory & { postseason?: NhlArchivedPostseason; roundGoals?: NhlSeasonGoals };
 
-function readPostseason(value: unknown, league: NhlLeague, season: number): NhlArchivedPostseason | undefined {
+export function readNhlFoPostseason(value: unknown, league: NhlLeague, season: number): NhlArchivedPostseason | undefined {
   if (!value || !isSavedFrontOfficePostseason(value, { season, teams: league.teams, champions: league.champions }, 'NHL')) return undefined;
   const { champion, series } = value as NhlArchivedPostseason;
   const recorded = league.champions.filter(row => row.season === season);
-  if (series.length !== 15 || recorded.length !== 1 || recorded[0].team !== champion) return undefined;
+  if (series.length !== NHL_PLAYOFF_SERIES_COUNT || recorded.length !== 1 || recorded[0].team !== champion) return undefined;
 
   const conferenceWinners: string[] = [];
   for (const [side, conference] of ['Eastern', 'Western'].entries()) {
@@ -50,7 +52,11 @@ function readPostseason(value: unknown, league: NhlLeague, season: number): NhlA
 
   const cup = series.at(-1)!;
   if (cup.name !== 'Stanley Cup Final' || cup.home !== conferenceWinners[0] || cup.away !== conferenceWinners[1]) return undefined;
-  return { champion, series: series.map(({ name, home, away, homeWins, awayWins, winner }) => ({ name, home, away, homeWins, awayWins, winner })) };
+  return { champion, series: series.map((row, index) => {
+    const { name, home, away, homeWins, awayWins, winner } = row;
+    const goalScores = readNhlPlayoffScorebook(row, index, season);
+    return { name, home, away, homeWins, awayWins, winner, ...(goalScores ? { goalScores } : {}) };
+  }) };
 }
 
 function readOutcomes(row: ArchivedRound, league: NhlLeague, team: string) {
@@ -89,7 +95,7 @@ function readEdition(value: unknown, league: NhlLeague, throughSeason: number): 
     return [{ round: round.round, wins: round.wins, losses: round.losses, otLosses: round.otLosses, changes: null,
       ...(gameOutcomes ? { gameOutcomes } : {}), ...(injuryReport ? { injuryReport } : {}) }];
   });
-  const postseason = readPostseason(row.postseason, league, season);
+  const postseason = readNhlFoPostseason(row.postseason, league, season);
   const calendar = readFoRegularCalendar(row.calendar, 'nhl', season);
   if ((!rounds.length && !postseason) || new Set(rounds.map(round => round.round)).size !== rounds.length) return null;
   const roundGoals = nhlSeasonGoals(row.roundGoals, season, team);
@@ -115,8 +121,9 @@ export function readNhlFoRoundArchive(league: NhlLeague): NhlArchivedRoundHistor
 export function archiveNhlFoRounds(league: NhlLeague, team: string, history: FoRoundHistory | null,
   last: (FoRoundRecord & { team: string; season: number }) | null, recap?: NhlArchivedPostseason): NhlArchivedRoundSeason[] | undefined {
   if (league.round !== NHL_FO_ROUNDS) return undefined;
-  const previous = admittedEditions(league, league.roundGoals?.v === 1 ? league.season : league.season - 1)
-    .filter(({ history }) => history.season < league.season
+  const prospective = league.roundGoals?.v === 1 || league.playoffGoalScoring === 1;
+  const previous = admittedEditions(league, prospective ? league.season : league.season - 1)
+    .filter(({ history }) => history.season < league.season || history.postseason?.series.some(row => row.goalScores)
       || history.rounds.some(round => readNhlRoundGoals(history.roundGoals, history.season, history.team, round)))
     .map(({ entry }) => entry);
   // A seat change can already have archived this season under the earlier club.
@@ -126,7 +133,7 @@ export function archiveNhlFoRounds(league: NhlLeague, team: string, history: FoR
     const single = readFoRoundHistory({ team: last.team, season: last.season, rounds: [{ ...last, changes: null }] }, league, team, NHL_FO_ROUNDS, 'overtime', 'nhl');
     if (single) rounds.push(...single.rounds);
   }
-  const postseason = readPostseason(recap, league, league.season);
+  const postseason = readNhlFoPostseason(recap, league, league.season);
   const calendar = readFoRegularCalendar(league.regularCalendar, 'nhl', league.season);
   if (!rounds.length && !postseason) return undefined;
   const goals = rounds.flatMap(round => readNhlRoundGoals(league.roundGoals, league.season, team, round) ?? []);

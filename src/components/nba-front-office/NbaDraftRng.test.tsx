@@ -4,7 +4,7 @@ import NbaFrontOfficeBoard from './NbaFrontOfficeBoard';
 import { initNbaLeague, NBA_ROUNDS, nbaNextCap, type NbaLeague, type NbaProspect } from '@/lib/nbaFrontOffice';
 import { keyedRng } from '@/lib/keyedRng';
 import type { FoRoundResult } from '@/lib/foRoundHistory';
-import type { NbaEarnedDraftEdition } from '@/lib/nbaFoDraftArchive';
+import type { NbaEarnedDraftEdition, NbaOrdinaryDraftEdition, NbaOrdinaryPickReceipt } from '@/lib/nbaFoDraftArchive';
 
 vi.mock('@/hooks/useGameCompletion', () => ({ useGameCompletion: () => undefined }));
 vi.mock('@/lib/completions', () => ({ recordActivity: () => undefined }));
@@ -20,6 +20,23 @@ const openDraft = () => fireEvent.click(screen.getByRole('button', { name: 'Go t
 const startOffseason = () => fireEvent.click(screen.getByRole('button', { name: 'Start offseason' }));
 const rookieIds = (league: NbaLeague) => Object.values(league.teams)
   .flatMap(club => club.players.filter(player => player.id.startsWith(`nba-rookie-${scope}-`)).map(player => player.id));
+type DraftState = { league: NbaLeague; draftClass: NbaProspect[] };
+
+function expectOrdinarySignings(before: DraftState, after: DraftState, signings: NbaOrdinaryPickReceipt[]) {
+  const remaining = new Set(after.draftClass.map(prospect => prospect.id));
+  const selected = before.draftClass.filter(prospect => !remaining.has(prospect.id));
+  expect(signings.map(receipt => receipt.prospectId).sort()).toEqual(selected.map(prospect => prospect.id).sort());
+  for (const [abbr, club] of Object.entries(after.league.teams)) {
+    const previous = before.league.teams[abbr];
+    const earlierIds = new Set(previous.players.map(player => player.id));
+    const arrived = club.players.filter(player => !earlierIds.has(player.id));
+    expect(signings.filter(receipt => receipt.team === abbr)).toEqual(arrived.map((player, index) => ({
+      team: abbr, prospectId: selected.find(prospect => `nba-rookie-${prospect.id}` === player.id)?.id,
+      playerId: player.id, name: player.name, position: player.pos, rightRound: previous.picks[index],
+    })));
+    expect(club.picks).toEqual(previous.picks.slice(arrived.length));
+  }
+}
 const savedRounds = (rounds: FoRoundResult[]) => rounds.map(({ round, wins, losses, injuryReport }) => (
   { round, wins, losses, ...(injuryReport ? { injuryReport } : {}) }
 ));
@@ -121,6 +138,7 @@ it('commits identical earned picks and complete offseason results across documen
   const finished = bytes();
   const result = read();
   expect(result).toMatchObject({ phase: 'draft', picksLeft: 0, draftAiBatchesLeft: 0, league: { season: 2026 } });
+  expect(result.league).not.toHaveProperty('ordinaryDraftArchive');
   expect(result.gm.blocks.draft.made).toBe(60);
   expect(result.league.cap).toBe(accepted.league.cap);
   expect(result.roundHistory).toEqual(accepted.roundHistory);
@@ -216,6 +234,7 @@ it('keeps ordinary draft classes, rival batches and recovery stable for a marked
   openDraft();
   const opened = bytes();
   const first = read().draftClass[0] as NbaProspect;
+  expect(read().league).not.toHaveProperty('ordinaryDraftArchive');
   expect(first.id.startsWith(`${scope}-ordinary-`)).toBe(true);
   expect(document.querySelector('[data-gm-earned-draft]')).toBeNull();
   const pick = (name: string) => fireEvent.click(screen.getByText(name, { exact: true }).closest('button')!);
@@ -224,6 +243,11 @@ it('keeps ordinary draft classes, rival batches and recovery stable for a marked
   expect(read().picksLeft).toBe(1);
   expect(rookieIds(read().league)).toHaveLength(6);
   expect(rookieIds(read().league)).toContain(`nba-rookie-${first.id}`);
+  const [firstEdition] = read().league.ordinaryDraftArchive as NbaOrdinaryDraftEdition[];
+  expect(firstEdition).toMatchObject({ v: 1, draftYear: 2027 });
+  expect(firstEdition.selections).toHaveLength(6);
+  expect(firstEdition.selections[0]).toMatchObject({ team: 'BOS', prospectId: first.id, rightRound: 1 });
+  expectOrdinarySignings(JSON.parse(opened), read(), firstEdition.selections);
 
   reopen(withoutDesk);
   random.mockReturnValue(.79).mockClear();
@@ -235,17 +259,42 @@ it('keeps ordinary draft classes, rival batches and recovery stable for a marked
   expect(read()).toMatchObject({ phase: 'draft', picksLeft: 0, draftAiBatchesLeft: 0, league: { season: 2026 } });
   expect(rookieIds(read().league)).toHaveLength(12);
   expect(read().league).not.toHaveProperty('earnedDraftArchive');
+  const [edition] = read().league.ordinaryDraftArchive as NbaOrdinaryDraftEdition[];
+  expect(edition.selections.slice(0, 6)).toEqual(firstEdition.selections);
+  expect(edition.selections).toHaveLength(12);
+  expect(edition.selections[6]).toMatchObject({ team: 'BOS', prospectId: second.id, rightRound: 2 });
+  expectOrdinarySignings(JSON.parse(picked), read(), edition.selections.slice(6));
   reopen(closed);
   expect(screen.getByRole('button', { name: 'Start offseason' })).toBeVisible();
   random.mockImplementation(keyedRng('ordinary summer A'));
   startOffseason();
   const summer = bytes();
   expect(read()).toMatchObject({ phase: 'hub', league: { season: 2027, offseasonRngVersion: 1 } });
+  expect(read().league.ordinaryDraftArchive).toEqual([edition]);
   fireEvent.click(screen.getByRole('button', { name: /Standings/ }));
   expect(screen.queryByRole('region', { name: 'Earned draft history' })).toBeNull();
+  const history = within(screen.getByRole('region', { name: 'Ordinary draft history' }));
+  expect(history.getByText('Partial record. 12 recorded signings.')).toBeVisible();
+  const archived = history.getAllByRole('listitem');
+  expect(archived).toHaveLength(12);
+  expect(archived[0]).toHaveTextContent(first.name);
+  expect(archived[0]).toHaveTextContent('Boston Celtics · Round 1 right');
+  expect(archived[6]).toHaveTextContent(second.name);
   reopen(closed);
   random.mockImplementation(keyedRng('ordinary summer B'));
   retryExact(closed, summer, startOffseason);
+
+  const preArchive = JSON.parse(closed);
+  delete preArchive.league.ordinaryDraftArchive;
+  reopen(JSON.stringify(preArchive));
+  startOffseason();
+  expect(read().league).not.toHaveProperty('ordinaryDraftArchive');
+
+  const inProgress = JSON.parse(picked);
+  delete inProgress.league.ordinaryDraftArchive;
+  reopen(JSON.stringify(inProgress));
+  pick(second.name);
+  expect(read().league.ordinaryDraftArchive).toEqual([{ ...edition, selections: edition.selections.slice(6) }]);
 
   const earlier = JSON.parse(closed);
   delete earlier.league.offseasonRngVersion;
@@ -333,4 +382,34 @@ it.each(['draftRngVersion', 'offseasonRngVersion'])('holds exact bytes for an un
   expect(screen.getByRole('alert')).toHaveTextContent(/unsupported (draft|offseason) format/);
   expect(writer.mock.calls.some(([name]) => name === key)).toBe(false);
   expect(bytes() === raw).toBe(true);
+});
+
+it('accepts and retries the ordinary rival signings when the managed club has no rights', () => {
+  const ordinary = JSON.parse(recap);
+  delete ordinary.gm;
+  ordinary.league.teams.BOS.picks = [];
+  reopen(JSON.stringify(ordinary));
+  openDraft();
+  const opened = bytes();
+  const finish = () => fireEvent.click(screen.getByRole('button', { name: 'Finish the draft' }));
+  finish();
+  const closed = bytes();
+  const [edition] = read().league.ordinaryDraftArchive as NbaOrdinaryDraftEdition[];
+  expect(edition.selections).toHaveLength(10);
+  expect(edition.selections.every(pick => pick.team !== 'BOS')).toBe(true);
+  expectOrdinarySignings(JSON.parse(opened), read(), edition.selections);
+  reopen(opened);
+  vi.spyOn(Math, 'random').mockReturnValue(.71);
+  retryExact(opened, closed, finish);
+  startOffseason();
+  expect(read().league.ordinaryDraftArchive).toEqual([edition]);
+
+  delete ordinary.league.draftRngVersion;
+  delete ordinary.league.offseasonRngVersion;
+  reopen(JSON.stringify(ordinary));
+  vi.spyOn(Math, 'random').mockImplementation(keyedRng('legacy ordinary without owned rights'));
+  openDraft();
+  fireEvent.click(screen.getByRole('button', { name: 'Finish draft and offseason' }));
+  expect(read()).toMatchObject({ phase: 'hub', league: { season: 2027 } });
+  expect(read().league).not.toHaveProperty('ordinaryDraftArchive');
 });

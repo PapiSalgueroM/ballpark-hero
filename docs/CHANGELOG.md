@@ -4,6 +4,8 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 15, 2026 calendars and save receipts
 
+- Soccer Career plays Chile 2015 under-17. New NHL Front Office seasons can reopen every played playoff score. Classic NBA Standings keeps the known ordinary draft signings with their round and selecting club. [Chile 2015](audits/SOCCER-YOUTH-WORLD-CUP-U17-2015-2026-12-15.md) · [NHL playoffs](audits/NHL-FRONT-OFFICE-PLAYOFF-GOALS-2026-12-15.md) · [NBA ordinary draft](audits/NBA-ORDINARY-DRAFT-HISTORY-2026-12-15.md)
+- Soccer Perfect Season and Closing Time retain refused active play for retry. The full storage scanner now classifies all of the detected refusal keys. [Storage verification](audits/STORAGE-REFUSAL-CLASSIFICATION-2026-12-15.md)
 - Soccer Career plays both dated 2023 youth World Cup editions. NFL Front Office saves each modeled week window with its scorebook. [Under-17 edition](audits/SOCCER-YOUTH-WORLD-CUP-U17-2023-2026-12-15.md) · [NFL weeks](audits/NFL-FRONT-OFFICE-WEEK-CALENDAR-2026-12-15.md)
 - College Basketball Dynasty can play through a modeled date and retain its regular and March results after rollover. An older save can retain the March bracket alone. Classic NBA Front Office can advance through a modeled date and stop after a new injury or staff offer. [College Basketball](audits/CBB-DYNASTY-DATED-SCHEDULE-2026-12-15.md) · [Classic NBA](audits/NBA-CLASSIC-DATE-ADVANCE-2026-12-15.md)
 - Shared save claims keep the newer writer's generation. Stadium and Wonderkid Academy require the paid prospect delivery to read back before offering a welcome. [Save claims](audits/SHARED-FENCE-AND-TYCOON-READBACK-2026-12-15.md) · [Academy delivery](audits/ACADEMY-PAID-PACK-DELIVERY-READBACK-2026-12-15.md)

@@ -61,6 +61,26 @@ it('shows the exact saved youth result separately and lets the player choose a m
   expect(callback).toHaveBeenCalledWith('u20-2025', 2, 'attack');
 });
 
+it('lets a 2015 USA player skip May and explains why a prior finals entry blocks October', () => {
+  const opening = openCareer();
+  const career = { ...opening, nationality: 'USA', seasons: [{ ...opening.seasons[0], year: 2015 }] };
+  const onPlay = vi.fn();
+  const view = render(<YouthInternationalPanel career={career} disabled={false} onPlay={onPlay} />);
+  const details = view.getByText('2015 U-17 World Cup', { selector: 'summary' }).closest('details')!;
+  fireEvent.click(details.querySelector('summary')!);
+  const cup = within(details);
+  expect(cup.getByText(/Choose one 2015 youth cup/)).toBeVisible();
+  expect(cup.queryByText(/Start the earlier cup first/)).toBeNull();
+  fireEvent.click(cup.getByRole('button', { name: 'Play group match 1' }));
+  expect(onPlay).toHaveBeenCalledWith('u17-2015', 1, 'balanced');
+
+  const earlier = playYouthInternationalRound(career, [], 'u20-2015', 1, 'balanced')!;
+  view.rerender(<YouthInternationalPanel career={{ ...career, youthInternationals: earlier }} disabled={false} onPlay={onPlay} />);
+  expect(cup.getByText('An earlier youth finals entry makes you ineligible for this cup.')).toBeVisible();
+  expect(cup.queryByRole('button', { name: 'Play group match 1' })).toBeNull();
+  expect(cup.queryByText(/Choose one 2015 youth cup/)).toBeNull();
+});
+
 it('plays both editions to the final in order and reopens the same records without changing senior caps', () => {
   const career = openCareer();
   const before = structuredClone(career.intStats);

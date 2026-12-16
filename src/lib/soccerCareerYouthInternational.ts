@@ -110,7 +110,7 @@ function knockoutFixtures(run: YouthInternationalRun) {
   if (!group || !edition) return null;
   const draw = (winners: KnockoutWinners): readonly KnockoutFixture[] | null => {
     if (group.editionId === 'u17-2025') return drawU17WorldCupKnockout2025(group, winners);
-    if (group.editionId === 'u20-2015' || group.editionId === 'u20-2017' || group.editionId === 'u17-2017' || group.editionId === 'u20-2019'
+    if (group.editionId === 'u20-2015' || group.editionId === 'u17-2015' || group.editionId === 'u20-2017' || group.editionId === 'u17-2017' || group.editionId === 'u20-2019'
       || group.editionId === 'u17-2019' || group.editionId === 'u20-2023' || group.editionId === 'u17-2023') {
       return drawHistoricalYouthWorldCupKnockout(group.editionId, group.groupFinishes, group.bestThirdGroups, winners);
     }
@@ -177,6 +177,7 @@ export function readYouthInternationalRuns(career: YouthCareer, saved: unknown):
     if (!entry || entry.nationality !== eligible?.nationality || run.birthYear !== birthYear || run.v !== 1 || seen.has(run.editionId)
       || !Array.isArray(run.rounds) || run.rounds.length < 1 || run.rounds.length > 3) return null;
     if (entry.edition.calendar[0].from <= finishedThrough || !career.seasons.some(season => season.year === entry.edition.year)) return null;
+    if (entry.edition.requiresFirstYouthFinals && priorRun) return null;
     if (priorRun && findYouthWorldCupEdition(priorRun.editionId)?.year === entry.edition.year
       && !youthKnockoutProgress(priorRun)?.winner) return null;
     const fixtures = youthWorldCupGroupFixtures(entry.edition);
@@ -211,6 +212,7 @@ export function youthRoundAvailable(entry: YouthEntry, runs: YouthInternationalR
     const started = readYouthWorldCupEntry(run);
     if (!started || started.edition.id === entry.edition.id) return false;
     return started.edition.calendar[0].from > entry.edition.calendar[0].from
+      || entry.edition.requiresFirstYouthFinals === true
       || (started.edition.year === entry.edition.year && !youthKnockoutProgress(run)?.winner);
   });
 }

@@ -39,7 +39,7 @@ export function ConfidenceChallenge({ sport, metric, cards, resumedFromHome }: P
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const { run } = saved;
-  const pendingSave = unsaved.current !== null;
+  const [saveRefused, setSaveRefused] = useState(false);
   const adopt = useCallback((value: ReturnType<typeof readSaved>) => {
     latest.current = value;
     setSaved(value);
@@ -57,6 +57,7 @@ export function ConfidenceChallenge({ sport, metric, cards, resumedFromHome }: P
     try { raw = localStorage.getItem(key); } catch { /* Keep playing in this tab until storage returns. */ }
     if (raw !== undefined && raw !== expected) {
       unsaved.current = null;
+      setSaveRefused(false);
       adopt({ raw, run: parseConfidence(raw) });
       setNotice('Another tab played on. Your latest round is here.');
       return;
@@ -64,7 +65,8 @@ export function ConfidenceChallenge({ sport, metric, cards, resumedFromHome }: P
     const next = prepare();
     if (!next) return;
     unsaved.current = raw !== undefined && safeSetItem(key, next.raw) ? null : { base: expected };
-    setNotice(unsaved.current ? 'This browser could not save. You can keep playing in this tab.' : '');
+    setSaveRefused(unsaved.current !== null);
+    setNotice('');
     adopt(next);
   }, [adopt, key]);
 
@@ -83,8 +85,8 @@ export function ConfidenceChallenge({ sport, metric, cards, resumedFromHome }: P
   }, [key, write]);
 
   useEffect(() => {
-    if (pendingSave) return holdPendingSave(retrySave);
-  }, [pendingSave, retrySave]);
+    if (saveRefused) return holdPendingSave(retrySave);
+  }, [saveRefused, retrySave]);
 
   function commit(change: () => ConfidenceRun | null) {
     // A queued tap belongs to the screen that offered it, including across tabs.
@@ -140,7 +142,8 @@ export function ConfidenceChallenge({ sport, metric, cards, resumedFromHome }: P
           <details className="text-sm"><summary className="cursor-pointer py-1 text-muted-foreground">Rules and scoring</summary><Rules /></details>
         </>}
       {notice && <p role="status" className="text-xs text-muted-foreground">{notice}</p>}
-      {pendingSave && <button type="button" className={button} onClick={retrySave}>Retry save</button>}
+      {saveRefused && <p role="status" className="text-sm text-muted-foreground">This browser could not save. You can keep playing in this tab.</p>}
+      {saveRefused && <button type="button" className={button} onClick={retrySave}>Retry save</button>}
     </DialogContent>
   </Dialog>;
 }

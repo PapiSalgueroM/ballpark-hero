@@ -38,7 +38,7 @@ export function CareerShortlist({ sport, labels, players, resumedFromHome }: Pro
   const complete = run?.stage === 3;
   const started = Boolean(run);
   const picked = card?.pick !== undefined;
-  const pendingSave = unsaved.current !== null;
+  const [saveRefused, setSaveRefused] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -62,6 +62,7 @@ export function CareerShortlist({ sport, labels, players, resumedFromHome }: Pro
     try { stored = localStorage.getItem(key); } catch { /* Keep the in-tab choices until storage can be read. */ }
     if (stored !== undefined && stored !== expected) {
       unsaved.current = null;
+      setSaveRefused(false);
       latest.current = stored;
       setRaw(stored);
       setSelected(null);
@@ -72,7 +73,8 @@ export function CareerShortlist({ sport, labels, players, resumedFromHome }: Pro
     latest.current = written;
     setRaw(written);
     if (clearSelected) setSelected(null);
-    setNotice(unsaved.current ? 'Playing in this tab. Your browser could not save these choices for your next visit.' : '');
+    setSaveRefused(unsaved.current !== null);
+    setNotice('');
   }, [key]);
 
   const retrySave = useCallback(() => {
@@ -89,8 +91,8 @@ export function CareerShortlist({ sport, labels, players, resumedFromHome }: Pro
   }, [commit, key]);
 
   useEffect(() => {
-    if (pendingSave) return holdPendingSave(retrySave);
-  }, [pendingSave, retrySave]);
+    if (saveRefused) return holdPendingSave(retrySave);
+  }, [saveRefused, retrySave]);
 
   function save(next: ScoutRun) {
     if (next === run) return;
@@ -147,7 +149,8 @@ export function CareerShortlist({ sport, labels, players, resumedFromHome }: Pro
       </>}
       {run && <details><summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">? Rules and example</summary>{rules}</details>}
       {notice && <p role="status" className="text-sm">{notice}</p>}
-      {pendingSave && <button type="button" className={button} onClick={retrySave}>Retry save</button>}
+      {saveRefused && <p role="status" className="text-sm text-muted-foreground">Playing in this tab. Your browser could not save these choices for your next visit.</p>}
+      {saveRefused && <button type="button" className={button} onClick={retrySave}>Retry save</button>}
       </div>
     </DialogContent>
   </Dialog>;

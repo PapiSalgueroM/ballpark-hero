@@ -11,7 +11,8 @@ import { FO_MAX_INJURY_ROUNDS, type FoRoundGameOutcome, type FoRoundInjury, type
 import type { FoRegularCalendar } from './foRegularCalendar';
 import type { NhlArchivedRoundSeason } from './nhlFoRoundArchive';
 import { nhlSeasonGoals, settleNhlFixtureGoals, type NhlSeasonGoals } from './nhlFoRoundGoals';
-import { FRONT_OFFICE_COMPETITION_RULES } from './simulationCompetitionRules';
+import { settleNhlPlayoffGoals, type NhlPlayoffScorebook } from './nhlFoPlayoffGoals';
+import { FRONT_OFFICE_COMPETITION_RULES, NHL_FRONT_OFFICE_PLAYOFF_SCORED_RULES } from './simulationCompetitionRules';
 import { reviewFoRoundRatings, type FoGrowth } from './foRoundRating';
 /* Round 631: dead money and the no way back rule, shared by the four GM sims. */
 import { type CutLedger, cutPlayer, payrollWithDeadCap, rollDeadCap, rosterFullRefusal, signRefusal, tradeRefusal } from './frontOfficeCuts';
@@ -103,6 +104,7 @@ export interface NhlLeague {
   regularCalendar?: FoRegularCalendar;
   roundArchive?: NhlArchivedRoundSeason[];
   roundGoals?: NhlSeasonGoals;
+  playoffGoalScoring?: 1;
   goalieTrial?: NhlGoalieTrial;
 }
 
@@ -556,15 +558,30 @@ export function nhlFoStandings(league: NhlLeague, group?: string[]): NhlGmTeam[]
     nhlPoints(b) - nhlPoints(a) || b.wins - a.wins || nhlStrength(b) - nhlStrength(a));
 }
 
-export interface NhlSeriesResult { name: string; home: string; away: string; homeWins: number; awayWins: number; winner: string }
+export interface NhlSeriesResult {
+  name: string; home: string; away: string; homeWins: number; awayWins: number; winner: string;
+  goalScores?: NhlPlayoffScorebook;
+}
 
-function playNhlSeries(name: string, home: NhlGmTeam, away: NhlGmTeam, rng: () => number, edges?: Record<string, number>): NhlSeriesResult {
+function playNhlSeries(
+  name: string, home: NhlGmTeam, away: NhlGmTeam, rng: () => number, edges?: Record<string, number>,
+  goalScope?: { season: number; round: number },
+): NhlSeriesResult {
   const p = edges ? nhlWinProb(home, away, edges[home.abbr] ?? 0, edges[away.abbr] ?? 0) : nhlWinProb(home, away);
+  const games: NhlPlayoffScorebook['games'] = [];
   let hw = 0, aw = 0;
   while (hw < 4 && aw < 4) {
-    if (rng() < p) hw += 1; else aw += 1;
+    const draw = rng();
+    const homeWon = draw < p;
+    if (goalScope) games.push(settleNhlPlayoffGoals(goalScope.season, goalScope.round, {
+      fixtureIndex: hw + aw, home: home.abbr, away: away.abbr, winner: homeWon ? home.abbr : away.abbr,
+    }, draw));
+    if (homeWon) hw += 1; else aw += 1;
   }
-  return { name, home: home.abbr, away: away.abbr, homeWins: hw, awayWins: aw, winner: hw === 4 ? home.abbr : away.abbr };
+  return {
+    name, home: home.abbr, away: away.abbr, homeWins: hw, awayWins: aw, winner: hw === 4 ? home.abbr : away.abbr,
+    ...(goalScope ? { goalScores: { v: 1, ...goalScope, home: home.abbr, away: away.abbr, games } } : {}),
+  };
 }
 
 /**
@@ -574,6 +591,13 @@ function playNhlSeries(name: string, home: NhlGmTeam, away: NhlGmTeam, rng: () =
  */
 export function runNhlFoPlayoffs(league: NhlLeague, rng: () => number, edges?: Record<string, number>): { series: NhlSeriesResult[]; champion: string } {
   const series: NhlSeriesResult[] = [];
+  const play = (name: string, home: NhlGmTeam, away: NhlGmTeam) => {
+    const goalScope = league.playoffGoalScoring === 1
+      ? { season: league.season, round: NHL_FRONT_OFFICE_PLAYOFF_SCORED_RULES.postseason.firstRound + series.length } : undefined;
+    const result = playNhlSeries(name, home, away, rng, edges, goalScope);
+    series.push(result);
+    return result;
+  };
   const confChamps: string[] = [];
   for (const conf of [
     { name: 'Eastern', divs: [{ name: 'Atlantic', teams: ATLANTIC }, { name: 'Metropolitan', teams: METRO }], all: EASTERN },
@@ -592,18 +616,15 @@ export function runNhlFoPlayoffs(league: NhlLeague, rng: () => number, edges?: R
     for (const [di, d] of conf.divs.entries()) {
       const table = divTables[di];
       const one = table[0];
-      const semi1 = playNhlSeries(`${d.name} Semi`, one, wcFor.get(one.abbr)!, rng, edges);
-      const semi2 = playNhlSeries(`${d.name} Semi`, table[1], table[2], rng, edges);
-      const dFinal = playNhlSeries(`${d.name} Final`, league.teams[semi1.winner], league.teams[semi2.winner], rng, edges);
-      series.push(semi1, semi2, dFinal);
+      const semi1 = play(`${d.name} Semi`, one, wcFor.get(one.abbr)!);
+      const semi2 = play(`${d.name} Semi`, table[1], table[2]);
+      const dFinal = play(`${d.name} Final`, league.teams[semi1.winner], league.teams[semi2.winner]);
       divWinners.push(dFinal.winner);
     }
-    const cf = playNhlSeries(`${conf.name} Final`, league.teams[divWinners[0]], league.teams[divWinners[1]], rng, edges);
-    series.push(cf);
+    const cf = play(`${conf.name} Final`, league.teams[divWinners[0]], league.teams[divWinners[1]]);
     confChamps.push(cf.winner);
   }
-  const cup = playNhlSeries('Stanley Cup Final', league.teams[confChamps[0]], league.teams[confChamps[1]], rng, edges);
-  series.push(cup);
+  const cup = play('Stanley Cup Final', league.teams[confChamps[0]], league.teams[confChamps[1]]);
   return { series, champion: cup.winner };
 }
 

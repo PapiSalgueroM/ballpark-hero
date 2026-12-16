@@ -23,7 +23,7 @@ import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
 import { reviewFoRoundRatings, type FoGrowth } from './foRoundRating';
 import type { FoRoundInjury, FoRoundInjuryReceipt } from './foRoundHistory';
 import type { NbaArchivedRoundSeason } from './nbaFoRoundArchive';
-import type { NbaEarnedDraftEdition } from './nbaFoDraftArchive';
+import type { NbaEarnedDraftEdition, NbaOrdinaryDraftEdition, NbaOrdinaryPickReceipt } from './nbaFoDraftArchive';
 import type { FoRegularCalendar } from './foRegularCalendar';
 
 /**
@@ -124,6 +124,7 @@ export interface NbaLeague {
   /** Accepted round and playoff results from previous editions of classic Front Office. */
   roundArchive?: NbaArchivedRoundSeason[];
   earnedDraftArchive?: NbaEarnedDraftEdition[];
+  ordinaryDraftArchive?: NbaOrdinaryDraftEdition[];
 }
 
 /* Round 568: this counter used to live at module scope, which restarts on
@@ -826,9 +827,10 @@ export function nbaConsumeDraftPick(t: Pick<NbaGmTeam, 'picks'>): boolean {
 /** The existing abbreviated league draft uses at most five eligible rivals per batch. */
 export function nbaAiDraftPicks(
   league: NbaLeague, remaining: NbaProspect[], order: string[], rng: () => number, sign?: NbaDraftSigner,
-): { remaining: NbaProspect[]; picks: { team: string; playerName: string; pos: string; grade: number }[] } {
+): { remaining: NbaProspect[]; picks: { team: string; playerName: string; pos: string; grade: number }[]; signings: NbaOrdinaryPickReceipt[] } {
   const rest = remaining.slice();
   const picks: { team: string; playerName: string; pos: string; grade: number }[] = [];
+  const signings: NbaOrdinaryPickReceipt[] = [];
   const seen = new Set<string>();
   const signing = nbaDraftSigning(league);
   for (const abbr of order) {
@@ -836,12 +838,15 @@ export function nbaAiDraftPicks(
     const team = league.teams[abbr];
     if (seen.has(abbr) || !team) continue;
     seen.add(abbr);
+    const rightRound = team.picks?.[0];
     if (!nbaConsumeDraftPick(team)) continue;
     const prospect = rest.shift()!;
-    team.players.push(sign ? sign(prospect, signing) : nbaProspectToPlayer(prospect, rng, signing));
+    const player = sign ? sign(prospect, signing) : nbaProspectToPlayer(prospect, rng, signing);
+    team.players.push(player);
     picks.push({ team: abbr, playerName: prospect.name, pos: String(prospect.pos), grade: prospect.grade });
+    signings.push({ team: abbr, prospectId: prospect.id, playerId: player.id, name: player.name, position: player.pos, rightRound });
   }
-  return { remaining: rest, picks };
+  return { remaining: rest, picks, signings };
 }
 
 /* Round 722: the end of bench. A man on the minimum, one year, no upside:

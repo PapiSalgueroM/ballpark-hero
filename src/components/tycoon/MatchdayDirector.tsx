@@ -12,7 +12,7 @@ export default function MatchdayDirector() {
   const [initial] = useState(() => safeLocalStorage.getItem(saveKey));
   const stored = useRef(initial);
   const pending = useRef<string | null>(null);
-  const [savePending, setSavePending] = useState(false);
+  const [saveRefused, setSaveRefused] = useState(false);
   const [season, setSeason] = useState(() => readDirectorSeason(stored.current));
   const [shift, setShift] = useState<Shift>(openingShift);
   const [notice, setNotice] = useState('');
@@ -21,7 +21,7 @@ export default function MatchdayDirector() {
   const loadStored = useCallback((raw: string | null, message: string) => {
     stored.current = raw;
     pending.current = null;
-    setSavePending(false);
+    setSaveRefused(false);
     setSeason(readDirectorSeason(raw));
     setShift(openingShift);
     setShowReceipt(false);
@@ -39,14 +39,14 @@ export default function MatchdayDirector() {
     if (raw !== bytes && !safeSetItem(saveKey, bytes)) return false;
     stored.current = bytes;
     pending.current = null;
-    setSavePending(false);
+    setSaveRefused(false);
     setNotice('');
     return true;
   }, [loadStored]);
 
   useEffect(() => {
-    if (savePending) return holdPendingSave(retrySave);
-  }, [retrySave, savePending]);
+    if (saveRefused) return holdPendingSave(retrySave);
+  }, [retrySave, saveRefused]);
 
   useEffect(() => {
     const sync = (event: StorageEvent) => {
@@ -73,7 +73,7 @@ export default function MatchdayDirector() {
     setShowReceipt(next.shifts.length > 0);
     setShift(openingShift);
     if (!retrySave()) {
-      setSavePending(true);
+      setSaveRefused(true);
       setNotice('Your shift is in this tab. Browser storage is unavailable.');
     }
   };
@@ -98,7 +98,7 @@ export default function MatchdayDirector() {
       <p>Two on gates and two on food can admit 66 fans and serve 34 meals on opening day. Turning fans away reduces the next crowd. Community prices bring in 18 extra fans and build your following. Premium prices draw 22 fewer. Meals sell for $3. Your lease and crew cost $200 per fixture.</p>
     </div>}
     {notice && <p role="status" className="my-2 text-sm">{notice}</p>}
-    {savePending && <button type="button" className={button} onClick={retrySave}>Retry save</button>}
+    {saveRefused && <button type="button" className={button} onClick={retrySave}>Retry save</button>}
     {campaign && <div className="my-3 grid grid-cols-2 gap-2 rounded-lg bg-background p-3 text-sm">
       <p>Admissions <strong className="block text-lg tabular-nums">{ground.admitted} / {campaign.target}</strong></p>
       <p>Cash <strong className="block text-lg tabular-nums">{dollars(ground.cash)} / {dollars(campaign.reserve)}</strong></p>

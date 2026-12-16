@@ -125,6 +125,10 @@ try {
         await retry.waitFor();
         await page.evaluate(() => { window.blockDrillWrite = false; });
         await retry.click();
+        await page.waitForFunction(({ key, creditKey, batting, closing, prepared }) => {
+          if ((batting ? sessionStorage : localStorage).getItem(key) !== prepared) return false;
+          return !closing || JSON.parse(localStorage.getItem(creditKey) ?? 'null')?.slugs?.includes('closing-time') === true;
+        }, { key, creditKey, batting, closing, prepared });
         await retry.waitFor({ state: 'hidden' });
         const accepted = await status();
         assert.equal(accepted.raw, prepared, choice + ' saved the same prepared bytes');

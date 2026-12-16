@@ -5,6 +5,7 @@
 // Add --outcome-report to the NHL archive walk to exercise retry and check winner-only reports.
 // Add --injury-report to that walk to verify an actual diagnosis and reject an unsupported archived receipt.
 // Add --goal-scores to the NHL archive walk to check a new opening, accepted goals and earlier results.
+// Add --playoff-goals to extend the NHL archive walk through the prospective scorebook.
 import '../lib/offlineTransport.cjs';
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
@@ -22,7 +23,8 @@ const archiveMode = process.env.NHL_ROUND_OUTCOME_ARCHIVE ?? '';
 assert(['', '1', 'legacy'].includes(archiveMode), 'Unknown NHL archive mode');
 const archive = archiveMode !== '';
 const legacyArchive = archiveMode === 'legacy';
-const checkGoalScores = process.argv.includes('--goal-scores');
+const checkPlayoffGoals = process.argv.includes('--playoff-goals');
+const checkGoalScores = checkPlayoffGoals || process.argv.includes('--goal-scores');
 const checkCalendar = checkGoalScores || process.argv.includes('--calendar');
 const checkOutcomeReport = checkGoalScores || process.argv.includes('--outcome-report');
 const checkInjuries = process.argv.includes('--injury-report');
@@ -41,13 +43,14 @@ const source = buildSync({
   stdin: { resolveDir: process.cwd(), contents: `
     export { ${nhl ? 'initNhlLeague' : 'initMlbLeague'} as initLeague, ${nhl ? 'nhlBookSeason' : 'mlbBookSeason'} as bookSeason } from './src/lib/${engine}';
     ${checkOutcomeReport ? "export { simNhlRound } from './src/lib/nhlFrontOffice';" : ''}
+    ${checkPlayoffGoals ? "export { runNhlFoPlayoffs } from './src/lib/nhlFrontOffice';" : ''}
     ${archive ? "export { NHL_TEAM_MAP } from './src/data/conquestDataNhl';" : ''}
     export { keyedRng } from './src/lib/keyedRng';
     export { createFoRegularCalendar } from './src/lib/foRegularCalendar';
   ` },
   bundle: true, format: 'esm', platform: 'node', write: false, tsconfig: 'tsconfig.app.json',
 });
-const { initLeague, bookSeason, keyedRng, NHL_TEAM_MAP, createFoRegularCalendar, simNhlRound } = await import(`data:text/javascript;base64,${Buffer.from(source.outputFiles[0].text).toString('base64')}`);
+const { initLeague, bookSeason, keyedRng, NHL_TEAM_MAP, createFoRegularCalendar, simNhlRound, runNhlFoPlayoffs } = await import(`data:text/javascript;base64,${Buffer.from(source.outputFiles[0].text).toString('base64')}`);
 const league = initLeague(keyedRng(nhl ? 'NHL accepted outcome team' : 'MLB accepted outcome roster'));
 const openingWindow = { v: 1, sport: 'nhl', opening: '2026-09-29', finalDay: '2027-04-10' };
 const nextWindow = { ...openingWindow, opening: '2027-09-29', finalDay: '2028-04-10' };
@@ -57,6 +60,7 @@ if (checkCalendar) {
 }
 const openingGoals = season => ({ v: 1, season, team, rounds: [] });
 if (checkGoalScores) league.roundGoals = openingGoals(league.season);
+if (checkPlayoffGoals) league.playoffGoalScoring = 1;
 league.inSeasonRatings = true;
 league.schedule = bookSeason(league, keyedRng(nhl ? 'NHL accepted outcome fixtures' : 'MLB accepted outcome schedule'));
 const initial = JSON.stringify({ league, myTeam: team, phase: 'hub', titles: 0, seasonsPlayed: 0, draftClass: null, picksLeft: 0,
@@ -107,6 +111,11 @@ const labels = checkInjuries ? [
 if (process.argv.includes('--fixture-only')) {
   console.log(`${sport.toUpperCase()} ${league.season}: ${outcomes.length} fixtures and original outcomes verified for the opening round`);
   if (checkGoalScores) console.log('NHL goal fixture verified exact winners and a one-goal overtime margin.');
+  if (checkPlayoffGoals) {
+    const playoff = runNhlFoPlayoffs(league, keyedRng('NHL playoff goal native preflight'));
+    checkPlayoffScorebook(playoff.series, league.season);
+    console.log('NHL playoff goal fixture verified all 15 exact series totals and clinchers.');
+  }
   if (checkInjuries) console.log('Casey Mittelstadt: accepted engine diagnosis of 2 recovery rounds.');
   process.exit(0);
 }
@@ -121,6 +130,26 @@ function checkSettledGoals(goalRound, playedRound) {
     assert.equal(homeGoals > awayGoals ? home : away, saved.winner);
     assert.equal(homeGoals === awayGoals, false);
     if (overtime) assert.equal(Math.abs(homeGoals - awayGoals), 1);
+  });
+}
+
+function checkPlayoffScorebook(rows, season) {
+  assert.equal(rows.length, 15);
+  rows.forEach(({ home, away, homeWins, awayWins, winner, goalScores }, i) => {
+    assert.deepEqual([goalScores.v, goalScores.season, goalScores.round, goalScores.home, goalScores.away], [1, season, 21 + i, home, away]);
+    assert.equal(goalScores.games.length, homeWins + awayWins);
+    let firstWins = 0;
+    let secondWins = 0;
+    goalScores.games.forEach(([index, gameWinner, homeGoals, awayGoals], game) => {
+      assert.equal(index, game);
+      assert(firstWins < 4 && secondWins < 4, 'A playoff series already ended.');
+      assert([homeGoals, awayGoals].every(score => Number.isInteger(score) && score >= 0) && homeGoals !== awayGoals);
+      assert.equal(gameWinner, homeGoals > awayGoals ? home : away);
+      if (gameWinner === home) firstWins += 1;
+      else secondWins += 1;
+    });
+    assert.deepEqual([firstWins, secondWins], [homeWins, awayWins]);
+    assert.equal(goalScores.games.at(-1)[1], winner);
   });
 }
 
@@ -147,6 +176,20 @@ try {
       const round = page.getByRole('region', { name: 'Round results' });
       const lines = round.getByRole('list', { name: 'Game outcomes' });
       const injuries = round.getByRole('list', { name: 'Recorded injuries' });
+      const playoffPanel = page.getByRole('region', { name: 'Modeled playoff game scores' });
+      const club = id => { const row = NHL_TEAM_MAP.get(id); return `${row.city} ${row.name}`; };
+      const playoffSeriesTitle = row => `${row.name} · ${club(row.home)} vs ${club(row.away)}`;
+      const showPlayoffScore = async row => {
+        const outer = playoffPanel.getByText('Modeled playoff game scores', { exact: true });
+        if (!await outer.evaluate(summary => summary.parentElement.open)) await outer.click();
+        const name = playoffPanel.getByText(playoffSeriesTitle(row), { exact: true });
+        if (!await name.evaluate(summary => summary.parentElement.open)) await name.click();
+        const results = name.locator('..').getByRole('list', { name: 'Game scores' });
+        assert.deepEqual(await results.getByRole('listitem').evaluateAll(items => items.map(item => Array.from(item.children, node => node.textContent))),
+          row.goalScores.games.map(([index, , home, away]) => [`Game ${index + 1}`, `${club(row.home)} ${home} · ${club(row.away)} ${away}`]));
+        assert.equal(await results.locator('time').count(), 0);
+        assert.doesNotMatch(await results.innerText(), /overtime|regulation|home vs|away at/i);
+      };
       const expectInjury = async () => {
         await injuries.waitFor();
         assert.deepEqual(await injuries.getByRole('listitem').allTextContents(), ['Casey Mittelstadt · 2 rounds out']);
@@ -173,6 +216,7 @@ try {
         await page.waitForFunction(key => localStorage.getItem(key) !== null, key);
         const fresh = JSON.parse(await raw());
         assert.deepEqual(fresh.league.roundGoals, openingGoals(fresh.league.season), 'The real opening enrolls only new worlds in goal scoring.');
+        if (checkPlayoffGoals) assert.equal(fresh.league.playoffGoalScoring, 1, 'The real opening opts in to playoff game scores.');
         assert.deepEqual(fresh.league.regularCalendar, openingWindow);
         await page.evaluate(({ key, initial }) => localStorage.setItem(key, initial), { key, initial });
         await page.reload();
@@ -259,7 +303,35 @@ try {
           await page.getByRole('button', { name: `Play Round ${n}`, exact: true }).click();
           await waitForSavedRound(n);
         }
+        let beforeFinal;
+        if (checkPlayoffGoals) {
+          beforeFinal = await raw();
+          await page.evaluate(key => {
+            const write = Storage.prototype.setItem;
+            window.playoffGoalWrite = { refused: null, allowed: false };
+            Storage.prototype.setItem = function(saveKey, value) {
+              if (this === localStorage && saveKey === key && !window.playoffGoalWrite.allowed && JSON.parse(value).phase === 'recap') {
+                window.playoffGoalWrite.refused = value;
+                return;
+              }
+              return write.call(this, saveKey, value);
+            };
+          }, key);
+        }
         await page.getByRole('button', { name: 'Final stretch + playoffs', exact: true }).click();
+        if (checkPlayoffGoals) {
+          const retry = page.getByRole('button', { name: 'Retry save', exact: true });
+          await retry.waitFor();
+          assert.equal(await raw(), beforeFinal);
+          assert.equal(await playoffPanel.count(), 0);
+          const refused = await page.evaluate(() => {
+            window.playoffGoalWrite.allowed = true;
+            return window.playoffGoalWrite.refused;
+          });
+          assert(refused);
+          await retry.click();
+          await page.waitForFunction(({ key, refused }) => localStorage.getItem(key) === refused, { key, refused });
+        }
         await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.phase === 'recap', key);
         const recapBytes = await raw();
         const recap = JSON.parse(recapBytes);
@@ -268,6 +340,10 @@ try {
         if (checkGoalScores) {
           assert.equal(recap.league.roundGoals.rounds.length, 20);
           recap.league.roundGoals.rounds.forEach((goalRound, i) => checkSettledGoals(goalRound, recap.roundHistory.rounds[i]));
+        }
+        if (checkPlayoffGoals) {
+          checkPlayoffScorebook(recap.postseason.series, recap.league.season);
+          await showPlayoffScore(recap.postseason.series.at(-1));
         }
         if (legacyArchive) {
           assert(recap.lastRound && recap.postseason.series.length === 15);
@@ -377,7 +453,6 @@ try {
         }
         await round.getByText('Playoff series', { exact: true }).click();
         const visibleSeries = round.getByRole('list', { name: 'Saved playoff series' }).getByRole('listitem');
-        const club = id => { const row = NHL_TEAM_MAP.get(id); return `${row.city} ${row.name}`; };
         assert.deepEqual(await visibleSeries.evaluateAll(rows => rows.map(row => [...row.children].map(child => child.textContent))),
           recap.postseason.series.map(row => [row.name, `${club(row.home)} ${row.homeWins}`, `${club(row.away)} ${row.awayWins}`]));
         assert.equal(await raw(), rolled);
@@ -385,6 +460,37 @@ try {
           assert.deepEqual(errors, []);
           console.log(`${width}px NHL ${edition.season} playoffs-only archive reopened 15 exact series with no regular round rows`);
           continue;
+        }
+        if (checkPlayoffGoals) {
+          const firstSeries = edition.postseason.series[0];
+          const finalSeries = edition.postseason.series.at(-1);
+          await showPlayoffScore(finalSeries);
+          for (const variant of ['conflicting winner', 'older totals-only playoffs']) {
+            const changed = JSON.parse(rolled);
+            const savedSeries = changed.league.roundArchive[0].postseason.series;
+            if (variant === 'conflicting winner') {
+              const game = savedSeries[0].goalScores.games[0];
+              game[1] = game[1] === firstSeries.home ? firstSeries.away : firstSeries.home;
+            } else {
+              savedSeries.forEach(series => { delete series.goalScores; });
+            }
+            const bytes = JSON.stringify(changed);
+            assert.notEqual(bytes, rolled);
+            await page.evaluate(({ key, bytes }) => localStorage.setItem(key, bytes), { key, bytes });
+            await page.reload();
+            await open();
+            await round.getByText('Playoff series', { exact: true }).click();
+            assert.equal(await visibleSeries.count(), 15);
+            if (variant === 'conflicting winner') {
+              assert.equal(await playoffPanel.getByText(playoffSeriesTitle(firstSeries), { exact: true }).count(), 0);
+              await showPlayoffScore(finalSeries);
+            } else {
+              assert.equal(await playoffPanel.count(), 0);
+            }
+            assert.equal(await raw(), bytes);
+          }
+          const gameCount = recap.postseason.series.reduce((total, series) => total + series.goalScores.games.length, 0);
+          console.log(`${width}px NHL verified ${gameCount} accepted playoff game scores across 15 series, retried the exact finals save and reopened the final. A conflicting winner left the other series scores and all aggregates available.`);
         }
         if (checkGoalScores) {
           for (const variant of ['two-goal OT margin', 'older winner-only']) {

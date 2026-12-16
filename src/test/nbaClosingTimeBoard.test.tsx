@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 import NbaClosingTime from '@/components/nba-my-career/NbaClosingTime';
 import { CLOSING_KEY } from '@/lib/nbaClosingTime';
+import { hasPendingSaves, settlePendingSaves } from '@/lib/safeStorage';
 
-afterEach(() => { cleanup(); localStorage.clear(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
 const button = (name: string) => screen.getByRole('button', { name });
 const click = (name: string) => fireEvent.click(button(name));
 
@@ -51,4 +52,35 @@ it('keeps another tab’s committed possession when the current room is stale', 
   expect(localStorage.getItem(CLOSING_KEY)).toBe('["rim","shoot"]');
   click('Resume closing set');
   expect(screen.getByRole('group', { name: 'Defensive half court' })).toBeVisible();
+});
+
+it('preserves a refused possession when closing the room or refreshing the app', () => {
+  render(<NbaClosingTime />);
+  click('Closing Time');
+  click('Start closing set');
+  expect(localStorage.getItem(CLOSING_KEY)).toBe('[]');
+  const set = Storage.prototype.setItem;
+  const ignore = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, value) {
+    if (name !== CLOSING_KEY) set.call(this, name, value);
+  });
+  click('Cut to rim');
+  expect(ignore).toHaveBeenLastCalledWith(CLOSING_KEY, '["rim"]');
+  expect(localStorage.getItem(CLOSING_KEY)).toBe('[]');
+  expect(button('Retry set save')).toBeVisible();
+  expect(hasPendingSaves()).toBe(true);
+
+  click('Back to career');
+  expect(screen.getByRole('dialog')).toBeVisible();
+  expect(button('Shoot from rim')).toBeVisible();
+  act(() => expect(settlePendingSaves()).toBe(false));
+  expect(localStorage.getItem(CLOSING_KEY)).toBe('[]');
+
+  ignore.mockRestore();
+  click('Back to career');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(localStorage.getItem(CLOSING_KEY)).toBe('["rim"]');
+  expect(hasPendingSaves()).toBe(false);
+  click('Closing Time');
+  click('Resume closing set');
+  expect(button('Shoot from rim')).toBeVisible();
 });

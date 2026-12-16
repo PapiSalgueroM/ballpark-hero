@@ -69,10 +69,10 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
   const practiceReceipt = useRef<PracticeReceipt | null>(null);
   const practiceUsesNative = useRef(false);
   const practiceRetrying = useRef(false);
-  const [practiceSavePending, setPracticeSavePending] = useState(false);
+  const [practiceSaveRefused, setPracticeSaveRefused] = useState(false);
   const holdPractice = useCallback((receipt: PracticeReceipt | null) => {
     practiceReceipt.current = receipt;
-    setPracticeSavePending(receipt !== null);
+    setPracticeSaveRefused(receipt !== null);
   }, []);
   const read = useCallback((now: number) => {
     const pending = practiceReceipt.current;
@@ -195,8 +195,8 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
   }, [read, storageKey, writePractice]);
 
   useEffect(() => {
-    if (practiceSavePending) return holdPendingSave(retryPractice);
-  }, [practiceSavePending, retryPractice]);
+    if (practiceSaveRefused) return holdPendingSave(retryPractice);
+  }, [practiceSaveRefused, retryPractice]);
 
   useEffect(() => {
     if (!run || run.completed) return;
@@ -293,7 +293,7 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
           : 'Time is up. Your browser could not save the finish.'}
         {saveIssue === 'result' && <button type="button" className={SECONDARY + ' ml-2'} onClick={() => change({ type: 'tick' })}>Retry saving result</button>}
       </div>}
-      {practiceSavePending && <div role="status" className="mb-3 rounded-lg border border-border p-3 text-sm">
+      {practiceSaveRefused && <div role="status" className="mb-3 rounded-lg border border-border p-3 text-sm">
         This practice round is open in this tab. Your browser has not saved it.
         <button type="button" className={SECONDARY + ' ml-2'} onClick={retryPractice}>Retry practice save</button>
       </div>}

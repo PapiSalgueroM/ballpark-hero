@@ -43,7 +43,8 @@ it('uses the final 2015 field, open age boundary and actual numbered draw', () =
     ['Nigeria', 'Brazil', 'North Korea', 'Hungary'],
     ['Germany', 'Fiji', 'Uzbekistan', 'Honduras'],
   ]);
-  const entries = (nation: string, year: number) => eligibleYouthWorldCups(2015, nation, year);
+  const entries = (nation: string, year: number) => eligibleYouthWorldCups(2015, nation, year)
+    .filter(({ edition }) => edition.id === 'u20-2015');
   expect(entries('USA', 1994)).toEqual([]);
   expect(entries('USA', 1995)).toHaveLength(1);
   expect(entries('USA', 2002)).toHaveLength(1);
@@ -75,7 +76,9 @@ it('uses lots when tied in a group or for the fourth best third place', () => {
 it('completes a normal 2015 campaign and keeps it exact when 2017 opens', () => {
   const career = careerAt(16, 2015);
   expect(career.seasons[0]).toMatchObject({ year: 2015, age: 16 });
-  expect(youthInternationalOptions(career).map(({ edition, birthYear }) => [edition.id, birthYear])).toEqual([['u20-2015', 1999]]);
+  expect(youthInternationalOptions(career).map(({ edition, birthYear }) => [edition.id, birthYear])).toEqual([
+    ['u20-2015', 1999], ['u17-2015', 1999],
+  ]);
   const newZealand = playCup(career, 'u20-2015');
   const receipt = structuredClone(newZealand[0]);
   const progress = youthKnockoutProgress(receipt)!;

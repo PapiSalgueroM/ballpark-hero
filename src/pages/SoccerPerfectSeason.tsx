@@ -104,7 +104,8 @@ function ModeMenu({ game, act }: { game: Game; act: ButtonAction }) {
         {savedDaily.invalid ? 'Start fresh Daily' : daily ? "Play today's Daily" : 'Play Daily'}
       </button>}
       {daily && !dailyIsToday && <p className="text-xs text-muted-foreground">{game.pendingDaily
-        ? "Starting today's Daily discards your unsaved result." : "Starting today's Daily replaces your previous Daily save."}</p>}
+        ? `Starting today's Daily discards your unsaved ${daily.completionRecorded ? 'result' : 'progress'}.`
+        : "Starting today's Daily replaces your previous Daily save."}</p>}
     </div>
     <div className="space-y-2 rounded-2xl border border-border bg-card p-3">
       <h2 className="font-display font-bold">Unlimited</h2>
@@ -122,7 +123,8 @@ function ModeMenu({ game, act }: { game: Game; act: ButtonAction }) {
       <button type="button" data-soccer-ps-action="unlimited" className={cn(primaryButton, 'w-full')}
         onClick={event => act(event, () => game.startUnlimited(noRerolls))}>New Unlimited</button>
       {unlimited && <p className="text-xs text-muted-foreground">{game.pendingUnlimited
-        ? 'A new draw discards your unsaved result.' : 'A new draw replaces your last Unlimited run.'}</p>}
+        ? `A new draw discards your unsaved ${unlimited.completionRecorded ? 'result' : 'progress'}.`
+        : 'A new draw replaces your last Unlimited run.'}</p>}
     </div>
   </div>;
 }
@@ -264,13 +266,12 @@ export default function SoccerPerfectSeason() {
         <GameHelp inline firstVisit className="h-11 w-11 shrink-0" />
       </header>
       <div data-no-prerender>
-        {game.storageNotice && !game.canRetrySave && <p role="status" className="mb-3 rounded-xl border border-border bg-card p-3 text-sm">
-          Your season can continue here, but this browser could not save it.
-        </p>}
         {view && <StartingXI view={view} />}
         <section key={panelKey} ref={revealRef} data-soccer-ps={phase} className="space-y-3">
           {game.canRetrySave && <div className="rounded-xl border border-border bg-card p-3 text-sm">
-            <p role="status">{run?.noRerolls ? "Your practice result could not be saved. Try saving it again." : "Your result could not be saved. Retry to submit your score."}</p>
+            <p role="status">{run?.completionRecorded
+              ? (run.noRerolls ? 'Your practice result could not be saved. Try saving it again.' : 'Your result could not be saved. Retry to submit your score.')
+              : 'Your progress could not be saved. You can keep playing here or retry the save.'}</p>
             <button type="button" className={cn(secondaryButton, 'mt-2')}
               onClick={event => act(event, game.retrySave)}>Retry save</button>
           </div>}

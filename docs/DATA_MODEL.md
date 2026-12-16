@@ -78,8 +78,12 @@ Soccer Career assigns a world ID when a new career accepts its initial academy s
 
 Classic NBA earned draft history stores the old season, recorded cursor range, pick number, selecting club and both prospect and signed roster IDs. It keeps previously recorded editions through rollover. A partially recovered draft lists only observed outcomes. [Earned draft archive](audits/NBA-EARNED-DRAFT-ARCHIVE-2026-12-15.md)
 
+The prospective ordinary draft archive keeps the known round, selecting club, prospect ID and signed roster ID. A league-wide slot is available only for earned drafts. The ordinary archive is labeled partial and can coexist with complete earned editions. [Ordinary draft archive](audits/NBA-ORDINARY-DRAFT-HISTORY-2026-12-15.md)
+
 Optional MLB October scorebooks retain both club run totals in played series order. The reader reconciles them with the bracket, the clinch and any accepted pitching decisions. Modeled games omit dates and venue. [October archive](audits/MLB-FRONT-OFFICE-OCTOBER-SCORES-2026-12-15.md)
 
 An eligible College Basketball Dynasty can reserve the versioned March draw tape after round 10. The saved stage retains only completed outcomes. Its reader verifies the prefix and the remaining draw count before admitting another stage. The final stage records the award, title and finished season. [Dated postseason](audits/CBB-DATED-MARCH-ADVANCE-2026-12-15.md)
 
 The optional NHL Front Office regular-season goal book records the managed club's final counts against its accepted bookings and winner. Each overtime result must have a one-goal margin. Invalid goals leave independently accepted outcomes and calendar information available. Earlier careers keep their winner-only data. [Goal archive](audits/NHL-FRONT-OFFICE-REGULAR-GOALS-2026-12-15.md)
+
+The optional NHL Front Office playoff scorebook records goal totals in each series' played order. The reader checks every scored winner and the clinch against the accepted aggregate and isolates any contradictory series. Individual playoff dates, venues and overtime status remain unknown. [Playoff goal archive](audits/NHL-FRONT-OFFICE-PLAYOFF-GOALS-2026-12-15.md)

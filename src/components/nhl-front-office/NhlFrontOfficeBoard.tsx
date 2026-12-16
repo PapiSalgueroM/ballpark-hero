@@ -20,8 +20,9 @@ import {
   type NhlContributors, type NhlGmTeam, type NhlGmPlayer,
 } from '@/lib/nhlFrontOffice';
 import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, readFoRoundInjuryReceipt, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
-import { archiveNhlFoRounds, readNhlFoRoundArchive } from '@/lib/nhlFoRoundArchive';
+import { archiveNhlFoRounds, readNhlFoPostseason, readNhlFoRoundArchive } from '@/lib/nhlFoRoundArchive';
 import { readNhlRoundScoredMatches } from '@/lib/nhlFoRoundGoals';
+import { NhlPlayoffScores } from './NhlPlayoffScores';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
 import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
 import { createFoRegularCalendar, readFoRegularCalendar } from '@/lib/foRegularCalendar';
@@ -565,6 +566,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     const lg = initNhlLeague(Math.random, NHL_OPENING_RATINGS);
     lg.regularCalendar = createFoRegularCalendar('nhl', lg.season);
     lg.roundGoals = { v: 1, season: lg.season, team: abbr, rounds: [] };
+    lg.playoffGoalScoring = 1;
     worldId.current = newSimulationWorldId();
     lg.inSeasonRatings = true;
     setSaveError(false);
@@ -1138,7 +1140,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     if (next) changeDesk(next);
   };
   const keepScoredSeasonBeforeLeaving = (nextLeague: NhlLeague) => {
-    if (league?.roundGoals?.v !== 1) return;
+    if (!league || (league.roundGoals?.v !== 1 && league.playoffGoalScoring !== 1)) return;
     const archive = archiveNhlFoRounds(league, myTeam, roundHistory.current, lastRound.current, champion ? { series, champion } : undefined);
     if (archive) nextLeague.roundArchive = archive;
   };
@@ -1292,7 +1294,13 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
           </li>
         ))}
       </ul>
+      {save.status === 'idle' && <NhlPlayoffScores rows={postseason.series} season={season} worldId={worldId.current} label={label} />}
     </details>;
+  };
+  const currentPlayoffScores = () => {
+    if (save.status !== 'idle' || !champion) return null;
+    const postseason = readNhlFoPostseason({ champion, series }, league, league.season);
+    return postseason ? <NhlPlayoffScores rows={postseason.series} season={league.season} worldId={worldId.current} label={label} /> : null;
   };
   const regularCalendar = readFoRegularCalendar(league.regularCalendar, 'nhl', league.season);
   const roundResults = <FoRoundResults completed={foCompletedRounds(league, NHL_FO_ROUNDS)} history={roundHistory.current} lastRound={lastRound.current}
@@ -1360,6 +1368,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
           onDesk={changeDesk}
           onNewFrontOffice={reset}
         />
+        {currentPlayoffScores()}
         {(roundHistory.current || lastRound.current || archivedRounds.length > 0) && roundResults}
       </div>
     );
@@ -1480,6 +1489,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
             {roundHeadlines(lastRound.current).map((line, index) => <p key={index}>{line}</p>)}
           </div>
         )}
+        {currentPlayoffScores()}
         {!arriving && roundResults}
         {gm && recapDesk && (
           <GmDeskMount sport="nhl" desk={gm} facts={recapDesk} panels={NHL_RECAP_PANELS} open={gmOpen} onOpen={openDesk} onDesk={changeDesk} />

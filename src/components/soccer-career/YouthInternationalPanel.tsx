@@ -34,7 +34,8 @@ export function YouthInternationalPanel({ career, disabled, onPlay, onPlayKnocko
         const { edition, fixtures, nationality } = entry;
         const recorded = runs.find(run => run.editionId === edition.id);
         const round = (recorded?.rounds.length ?? 0) + 1;
-        const active = options.some(option => option.edition.id === edition.id) && youthRoundAvailable(entry, runs);
+        const current = options.some(option => option.edition.id === edition.id);
+        const active = current && youthRoundAvailable(entry, runs);
         const upcoming = active ? fixtures.find(fixture => fixture.round === round) : undefined;
         const knockout = recorded && youthKnockoutProgress(recorded);
         const standings = recorded && youthInternationalStandings(recorded);
@@ -55,6 +56,9 @@ export function YouthInternationalPanel({ career, disabled, onPlay, onPlayKnocko
           <details key={edition.id} className="rounded-xl border border-border bg-card p-3">
             <summary className="min-h-11 cursor-pointer text-sm font-semibold">{edition.year} {edition.name}</summary>
             <p className="text-xs text-muted-foreground">{nationality} in Group {entry.group}, hosted by {edition.host}. The original draw sets the fixtures. Your career simulates the results.</p>
+            {edition.requiresFirstYouthFinals && current && !active && (
+              <p className="mt-1 text-xs">An earlier youth finals entry makes you ineligible for this cup.</p>
+            )}
             {caps > 0 && <p className="mt-2 text-sm font-semibold">Youth appearances {caps} · Goals {goals}</p>}
             {groupPlace > 0 && <p className="mt-1 text-xs">Group finish {groupPlace} · {qualified ? 'Qualified' : 'Eliminated'}</p>}
             {ownResults.length > 0 && <ul aria-label={edition.name + ' group results'} className="mt-1 space-y-1 text-xs">
@@ -79,7 +83,11 @@ export function YouthInternationalPanel({ career, disabled, onPlay, onPlayKnocko
               {final.result.homePenalties === undefined && final.result.extraTime && ' (after extra time)'}
             </p>}
             {(upcoming || nextKnockout) && <div className="mt-2 space-y-2">
-              {skipsEarlierCup && <p className="text-xs text-muted-foreground">Start the earlier cup first if you want to play both.</p>}
+              {skipsEarlierCup && <p className="text-xs text-muted-foreground">
+                {edition.requiresFirstYouthFinals
+                  ? 'Choose one 2015 youth cup. Playing the U-20 World Cup makes you ineligible for the U-17 World Cup.'
+                  : 'Start the earlier cup first if you want to play both.'}
+              </p>}
               {(upcoming || ownNextKnockout) && <label className="flex items-center gap-2 text-sm">Match approach
                 <select className="min-h-11 rounded-lg border border-border bg-background px-2" value={tactic}
                   onChange={event => setTactic(event.target.value as YouthTactic)}>

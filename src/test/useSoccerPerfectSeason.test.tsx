@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recordCompletion } from '@/lib/completions';
 import { useSoccerPerfectSeason } from '@/hooks/useSoccerPerfectSeason';
 import { getStorageTrouble, settlePendingSaves } from '@/lib/safeStorage';
-import { applySoccerAction, createSoccerRun, deriveSoccerRun, SOCCER_PS_VERSION } from '@/lib/soccerPerfectSeason';
+import { reloadToRetryChunk } from '@/lib/freshBuild';
+import { applySoccerAction, createSoccerRun, deriveSoccerRun, SOCCER_PS_VERSION, type SoccerPSRun } from '@/lib/soccerPerfectSeason';
 import SoccerPerfectSeason from '@/pages/SoccerPerfectSeason';
 
 vi.mock('@/lib/completions', () => ({ recordCompletion: vi.fn() }));
@@ -30,7 +31,7 @@ function pickBestXI(game: { result: { current: ReturnType<typeof useSoccerPerfec
   }
 }
 
-function refuseWrites(saveKey: string, shouldRefuse: (run: { revealed: number; completionRecorded: boolean }) => boolean, silent = false) {
+function refuseWrites(saveKey: string, shouldRefuse: (run: SoccerPSRun) => boolean, silent = false) {
   const setItem = Storage.prototype.setItem;
   return vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
     if (key === saveKey && shouldRefuse(JSON.parse(value))) {
@@ -47,7 +48,10 @@ describe('Soccer Perfect Season saves', () => {
     vi.clearAllMocks();
     vi.mocked(getStorageTrouble).mockReturnValue(null);
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   it('resumes an Unlimited practice challenge and saves its finish without awarding site credit', () => {
     const oldDaily = createSoccerRun('daily', '2026-11-12');
@@ -268,6 +272,74 @@ describe('Soccer Perfect Season saves', () => {
     expect(game.result.current.run?.revealed).toBe(2);
     expect(game.result.current.storageNotice).toBe(false);
     expect(localStorage.getItem(dailyKey)).toBe(JSON.stringify(game.result.current.run));
+    expect(recordCompletion).not.toHaveBeenCalled();
+  });
+
+  it('holds app reload for an ignored draft pick and reopens the exact retried lineup without credit', () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    const page = render(<SoccerPerfectSeason />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play Daily' }));
+    const accepted = localStorage.getItem(dailyKey);
+    expect(accepted).toBeTruthy();
+    const opening = JSON.parse(accepted!) as SoccerPSRun;
+    const choice = deriveSoccerRun(opening).best!;
+    const prepared = JSON.stringify(applySoccerAction(opening, { type: 'pick', ...choice }));
+    const refused = refuseWrites(dailyKey, run => run.actions.length === 1, true);
+    fireEvent.click(page.container.querySelector<HTMLButtonElement>(`[data-soccer-ps-offer="${choice.playerId}"]`)!);
+    fireEvent.click(page.container.querySelector<HTMLButtonElement>(`[data-soccer-ps-slot="${choice.slot}"]`)!);
+    expect(screen.getByText('Pick 2 of 11')).toBeVisible();
+    expect(localStorage.getItem(dailyKey)).toBe(accepted);
+    act(() => expect(reloadToRetryChunk()).toBe(false));
+    expect(reload).not.toHaveBeenCalled();
+    expect(screen.getByText(/Your progress could not be saved/)).toBeVisible();
+    expect(refused.mock.calls.filter(([key]) => key === dailyKey)).toEqual([[dailyKey, prepared], [dailyKey, prepared]]);
+    expect(recordCompletion).not.toHaveBeenCalled();
+    refused.mockRestore();
+
+    const writes = vi.spyOn(Storage.prototype, 'setItem');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
+    expect(writes.mock.calls.filter(([key]) => key === dailyKey)).toEqual([[dailyKey, prepared]]);
+    expect(localStorage.getItem(dailyKey)).toBe(prepared);
+    expect(screen.queryByRole('button', { name: 'Retry save' })).toBeNull();
+    act(() => expect(reloadToRetryChunk()).toBe(true));
+    expect(reload).toHaveBeenCalledOnce();
+    page.unmount();
+    render(<SoccerPerfectSeason />);
+    fireEvent.click(screen.getByRole('button', { name: /Resume Daily/ }));
+    expect(screen.getByText('Pick 2 of 11')).toBeVisible();
+    expect(localStorage.getItem(dailyKey)).toBe(prepared);
+    expect(recordCompletion).not.toHaveBeenCalled();
+  });
+
+  it('adopts a newer Daily draft during refresh settlement while Unlimited stays open', () => {
+    const first = renderHook(() => useSoccerPerfectSeason());
+    act(() => first.result.current.startDaily());
+    const peer = renderHook(() => useSoccerPerfectSeason());
+    act(() => peer.result.current.resumeDaily());
+    const refused = refuseWrites(dailyKey, run => run.actions.length === 1, true);
+    act(() => first.result.current.reroll());
+    expect(first.result.current.pendingDaily).toBe(true);
+    act(() => first.result.current.startUnlimited());
+    const unlimited = localStorage.getItem(unlimitedKey);
+    expect(first.result.current.pendingUnlimited).toBe(false);
+    expect(first.result.current.canRetrySave).toBe(false);
+    act(() => expect(first.result.current.retrySave()).toBe(true));
+    expect(first.result.current.pendingDaily).toBe(true);
+    refused.mockRestore();
+
+    const choice = peer.result.current.view!.best!;
+    act(() => peer.result.current.choosePlayer(choice.playerId, choice.slot));
+    const newer = localStorage.getItem(dailyKey);
+    const writes = vi.spyOn(Storage.prototype, 'setItem');
+    act(() => expect(settlePendingSaves()).toBe(true));
+    expect(writes).not.toHaveBeenCalled();
+    expect(localStorage.getItem(dailyKey)).toBe(newer);
+    expect(localStorage.getItem(unlimitedKey)).toBe(unlimited);
+    expect(JSON.stringify(first.result.current.run)).toBe(unlimited);
+    expect(first.result.current.pendingDaily).toBe(false);
+    act(() => first.result.current.resumeDaily());
+    expect(JSON.stringify(first.result.current.run)).toBe(newer);
     expect(recordCompletion).not.toHaveBeenCalled();
   });
 

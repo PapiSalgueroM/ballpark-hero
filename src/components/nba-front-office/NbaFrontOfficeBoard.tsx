@@ -29,7 +29,8 @@ import { createFoRegularCalendar, foRegularRoundWindow, readFoRegularCalendar } 
 import { shortDate } from '@/lib/calDate';
 import { keyedRng } from '@/lib/keyedRng';
 import { archiveNbaFoRounds, readNbaFoRoundArchive } from '@/lib/nbaFoRoundArchive';
-import { appendNbaEarnedDraftArchive, readNbaEarnedDraftArchive } from '@/lib/nbaFoDraftArchive';
+import { appendNbaEarnedDraftArchive, appendNbaOrdinaryDraftArchive, readNbaEarnedDraftArchive, readNbaOrdinaryDraftArchive,
+  type NbaOrdinaryPickReceipt } from '@/lib/nbaFoDraftArchive';
 import { FoCapPanel } from '@/components/front-office-shared/FoCapPanel';
 import { FoAwardBadge } from '@/components/front-office-shared/FoAwardBadge';
 /* Round 824: the season's lines and awards, engine in nbaSeasonStats.ts, box shared. */
@@ -99,6 +100,7 @@ import { GmEarnedDraftScreen } from '@/components/front-office-shared/GmEarnedDr
 import { useGmEarnedDraft } from '@/components/front-office-shared/useGmEarnedDraft';
 import { NBA_DESK_PANELS, NBA_RECAP_PANELS, type NbaDeskFacts } from '@/components/nba-front-office/NbaGmDesk';
 import { NbaEarnedDraftHistory } from './NbaEarnedDraftHistory';
+import { NbaOrdinaryDraftHistory } from './NbaOrdinaryDraftHistory';
 
 /* Round 180: 'fired' is new. Zero trust upstairs ends the save. */
 type Phase = 'pick' | 'hub' | 'draft' | 'recap' | 'fired';
@@ -339,6 +341,7 @@ export default function NbaFrontOfficeBoard() {
   const earnedNight = gm && league ? nbaDraftNightOf(gm, league) : null;
   const archivedRounds = useMemo(() => league ? readNbaFoRoundArchive(league) : [], [league]);
   const archivedDrafts = useMemo(() => league ? readNbaEarnedDraftArchive(league) : [], [league]);
+  const ordinaryDrafts = useMemo(() => league ? readNbaOrdinaryDraftArchive(league) : [], [league]);
   const earnedChances = useMemo(
     () => (earnedNight ? nbaDraftChances(earnedNight, myTeam) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -963,12 +966,14 @@ export default function NbaFrontOfficeBoard() {
     let nextClass = draftClass.filter(p => p.id !== id);
     let batches = draftAiBatchesLeft ?? Math.min(2, picksLeft);
     const rivalPicks: { team: string; playerName: string; pos: string; grade: number }[] = [];
+    const signings: NbaOrdinaryPickReceipt[] = [{ team: myTeam, prospectId: pr.id, playerId: drafted.id,
+      name: drafted.name, position: drafted.pos, rightRound: pickRound }];
     const nextPicks = Math.min(picksLeft - 1, team.picks.length);
     do {
       if (batches === 0) break;
       const order = nbaStandings(lg).map(t => t.abbr).reverse().filter(a => a !== myTeam);
       const result = nbaAiDraftPicks(lg, nextClass, order, Math.random, sign);
-      nextClass = result.remaining; rivalPicks.push(...result.picks); batches--;
+      nextClass = result.remaining; rivalPicks.push(...result.picks); signings.push(...result.signings); batches--;
     } while (nextPicks === 0 && batches > 0);
     /* Round 1018: with the desk on, every grade on the card is your scout's
        read, the rivals' picks too (names are unique in a league, Round 211).
@@ -987,6 +992,7 @@ export default function NbaFrontOfficeBoard() {
       setDraftClass(nextClass); setPicksLeft(nextPicks); setDraftAiBatchesLeft(batches);
       setFeed(f => [`📥 Drafted ${pr.name} (${pr.pos}), true rating ${pr.trueOvr} vs scouted ${gradeOf(pr)}.`, ...f].slice(0, 6));
     };
+    if (sign) appendNbaOrdinaryDraftArchive(lg, signings);
     if (nextPicks === 0 && !sign) { show(); finishDraft(lg, true, deskNow); return; }
     writeDraft({ draftClass: nextClass, picksLeft: nextPicks, draftAiBatchesLeft: batches, ...(deskNow ? { gm: deskNow } : {}) }, lg, myTeam,
       () => { show(); setLeague(lg); });
@@ -1004,11 +1010,15 @@ export default function NbaFrontOfficeBoard() {
     lg.teams[myTeam].picks = [];
     const sign = classicDraftSigner(classicDraftScope(lg, worldId.current));
     let remaining = draftClass ?? [];
+    const signings: NbaOrdinaryPickReceipt[] = [];
     for (let batches = draftAiBatchesLeft ?? Math.min(2, picksLeft); batches > 0; batches--) {
       const order = nbaStandings(lg).map(t => t.abbr).reverse().filter(a => a !== myTeam);
-      remaining = nbaAiDraftPicks(lg, remaining, order, Math.random, sign).remaining;
+      const result = nbaAiDraftPicks(lg, remaining, order, Math.random, sign);
+      remaining = result.remaining;
+      signings.push(...result.signings);
     }
     if (sign) {
+      appendNbaOrdinaryDraftArchive(lg, signings);
       writeDraft({ draftClass: remaining, picksLeft: 0, draftAiBatchesLeft: 0 }, lg, myTeam, () => {
         setLeague(lg); setDraftClass(remaining); setPicksLeft(0); setDraftAiBatchesLeft(0);
       });
@@ -2079,6 +2089,7 @@ export default function NbaFrontOfficeBoard() {
             );
           })()}
           <NbaEarnedDraftHistory entries={archivedDrafts} clubName={label} />
+          <NbaOrdinaryDraftHistory entries={ordinaryDrafts} clubName={label} />
         </div>
       )}
 

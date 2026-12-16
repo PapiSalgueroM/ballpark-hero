@@ -10,11 +10,12 @@ assert(/^index-[\w-]+\.js$/.test(bundle), 'Pin the exact built asset.');
 const postseason = process.argv.includes('--postseason');
 const offseason = process.argv.includes('--offseason');
 const archiveMode = process.argv.includes('--draft-archive');
-const draftMode = offseason || archiveMode || process.argv.includes('--draft');
+const ordinaryHistory = process.argv.includes('--ordinary-draft-history');
+const draftMode = offseason || archiveMode || ordinaryHistory || process.argv.includes('--draft');
 const control = process.env.NBA_ROUND_RNG_CONTROL ?? '';
 const supportedControl = offseason ? 'ignore-offseason-version'
   : draftMode ? 'ignore-draft-version' : postseason ? 'ignore-postseason-version' : 'ignore-version';
-assert(['', supportedControl].includes(control));
+assert((ordinaryHistory ? [''] : ['', supportedControl]).includes(control));
 const key = 'nba-front-office-save-v1';
 const world = '00000000000000000000000000000001';
 const read = page => page.evaluate(key => localStorage.getItem(key), key);
@@ -283,6 +284,121 @@ async function verifyDraft(width, recap) {
   if (offseason) await verifyOffseason(width, ordinaryTerminal, 'ordinary');
 }
 
+function verifyOrdinaryBatch(previous, accepted, offset, chosen) {
+  const before = JSON.parse(previous);
+  const after = JSON.parse(accepted);
+  const editions = after.league.ordinaryDraftArchive;
+  assert.equal(editions?.length, 1, 'NBA_ORDINARY_DRAFT_HISTORY requires an accepted ordinary edition.');
+  const [edition] = editions;
+  assert.deepEqual([edition.v, edition.draftYear, edition.selections.length], [1, before.league.season + 1, offset + 6]);
+  const batch = edition.selections.slice(offset);
+  assert.equal(batch[0].team, 'BOS');
+  assert.equal(batch[0].prospectId, chosen.id);
+  assert.equal(batch.filter(pick => pick.team !== 'BOS').length, 5);
+  const remaining = new Set(after.draftClass.map(prospect => prospect.id));
+  const consumed = before.draftClass.filter(prospect => !remaining.has(prospect.id));
+  assert.deepEqual(batch.map(pick => pick.prospectId).sort(), consumed.map(prospect => prospect.id).sort());
+  for (const [team, club] of Object.entries(after.league.teams)) {
+    const oldClub = before.league.teams[team];
+    const earlier = new Set(oldClub.players.map(player => player.id));
+    const signed = club.players.filter(player => !earlier.has(player.id));
+    assert.deepEqual(batch.filter(pick => pick.team === team), signed.map((player, index) => ({
+      team, prospectId: consumed.find(prospect => `nba-rookie-${prospect.id}` === player.id)?.id,
+      playerId: player.id, name: player.name, position: player.pos, rightRound: oldClub.picks[index],
+    })));
+    assert.deepEqual(club.picks, oldClub.picks.slice(signed.length));
+  }
+  return edition;
+}
+
+async function verifyOrdinaryDraftHistory(width, recap) {
+  const previousYear = JSON.parse(await play(width, draft, recap));
+  const earned = previousYear.league.earnedDraftArchive;
+  assert.equal(earned?.length, 1);
+  assert.deepEqual([earned[0].draftYear, earned[0].selections.length], [2027, 60]);
+  // Give the same franchise enough ownership trust to reach a second draft without the desk.
+  delete previousYear.gm;
+  previousYear.trust = 100;
+  const nextRecap = await play(width, async page => {
+    await openPlay(page);
+    for (let round = 1; round < 20; round++) await regular(page, round);
+    await page.getByRole('button', { name: 'Final stretch + playoffs', exact: true }).click();
+    await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.league.champions.some(row => row.season === 2027), key);
+    const settled = await read(page);
+    assert.equal(JSON.parse(settled).phase, 'recap', 'The second fixture season reached an eligible draft recap.');
+    return settled;
+  }, JSON.stringify(previousYear));
+
+  const pick = (page, prospect) => page.getByRole('button').filter({ has: page.getByText(prospect.name, { exact: true }) }).click();
+  const waitForPick = (page, prospect) => page.waitForFunction(({ key, id }) => (
+    JSON.parse(localStorage.getItem(key))?.league.teams.BOS.players.some(player => player.id === 'nba-rookie-' + id)
+  ), { key, id: prospect.id });
+  const draftState = await play(width, async page => {
+    await page.getByRole('button', { name: 'Go to the draft', exact: true }).click();
+    await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.phase === 'draft', key);
+    const opened = await read(page);
+    const first = JSON.parse(opened).draftClass[0];
+    await pick(page, first);
+    await waitForPick(page, first);
+    const picked = await read(page);
+    const firstEdition = verifyOrdinaryBatch(opened, picked, 0, first);
+    return { opened, first, picked, firstEdition };
+  }, nextRecap);
+
+  await play(width, async page => {
+    const { opened, first, picked, firstEdition } = draftState;
+    await retryDraft(page, () => pick(page, first), opened, picked, 'The ordinary archive must be part of the exact retried pick.');
+    const [heldChoice, peerChoice] = JSON.parse(picked).draftClass;
+    await page.evaluate(() => {
+      window.nbaRoundRngProbe.attempts = [];
+      window.nbaRoundRngProbe.hold = true;
+    });
+    await pick(page, heldChoice);
+    await page.getByRole('alert').getByText(/Franchise progress is not saved/).waitFor();
+    assert.equal(await read(page), picked);
+    const [held] = await page.evaluate(() => window.nbaRoundRngProbe.attempts);
+    verifyOrdinaryBatch(picked, held, 6, heldChoice);
+
+    const peer = await page.context().newPage();
+    let peerBytes;
+    try {
+      await peer.goto(new URL('/nba-front-office', base).href);
+      await pick(peer, peerChoice);
+      await waitForPick(peer, peerChoice);
+      peerBytes = await read(peer);
+    } finally {
+      await peer.close();
+    }
+    const edition = verifyOrdinaryBatch(picked, peerBytes, 6, peerChoice);
+    assert.deepEqual(edition.selections.slice(0, 6), firstEdition.selections);
+    await page.evaluate(() => { window.nbaRoundRngProbe.hold = false; });
+    await page.getByRole('button', { name: 'Retry save', exact: true }).click();
+    const moved = page.getByRole('alertdialog').filter({ hasText: 'This franchise changed in another tab.' });
+    await moved.waitFor();
+    assert.equal(await read(page), peerBytes);
+    assert.deepEqual(await page.evaluate(() => window.nbaRoundRngProbe.attempts), [held]);
+
+    await moved.getByRole('button', { name: 'Reload', exact: true }).click();
+    await page.getByRole('button', { name: 'Start offseason', exact: true }).click();
+    await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.league.season === 2028, key);
+    const rolled = await read(page);
+    assert.deepEqual(JSON.parse(rolled).league.ordinaryDraftArchive, [edition]);
+    assert.deepEqual(JSON.parse(rolled).league.earnedDraftArchive, earned);
+    await page.reload();
+    await page.getByRole('button', { name: /Standings/ }).click();
+    const history = page.getByRole('region', { name: 'Ordinary draft history' });
+    assert.equal(await history.getByRole('combobox', { name: 'Ordinary draft year' }).inputValue(), '2028');
+    await history.getByText('Partial record. 12 recorded signings.', { exact: true }).waitFor();
+    const rows = history.getByRole('list', { name: '2028 ordinary draft signings' }).getByRole('listitem');
+    assert.deepEqual(await rows.evaluateAll(items => items.map(item => [item.firstElementChild.textContent, item.hasAttribute('value')])),
+      edition.selections.map(selection => [`${selection.name} · ${selection.position}`, false]));
+    const earnedHistory = page.getByRole('region', { name: 'Earned draft history' });
+    assert.equal(await earnedHistory.getByRole('list', { name: '2027 earned draft selections' }).getByRole('listitem').count(), 60);
+    assert.equal(await read(page), rolled);
+    console.log(`${width}px: 12 ordinary signings and 60 earlier earned signings reopened in Standings. Exact ordinary retry and accepted peer bytes ${digest(peerBytes)}.`);
+  }, draftState.opened);
+}
+
 try {
   for (const width of [390, 1280]) {
     const opening = await play(width, async page => {
@@ -336,7 +452,8 @@ try {
     }, opening);
 
     if (draftMode) {
-      await verifyDraft(width, recapRaw);
+      if (ordinaryHistory) await verifyOrdinaryDraftHistory(width, recapRaw);
+      else await verifyDraft(width, recapRaw);
       continue;
     }
 

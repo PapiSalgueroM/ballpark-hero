@@ -6,14 +6,17 @@ import { fixtureFlagImages } from '../lib/fixtureFlagImages.mjs';
 import { seedPages } from '../lib/pageSeed.mjs';
 import { chromium } from '../lib/playwrightLoader.mjs';
 
-// Use the exact build on loopback. Pass --india-2017 or --brazil-2019 for the historical paths.
+// Use the exact build on loopback. Pass --chile-2015, --india-2017 or --brazil-2019 for historical paths.
 const site = new URL(process.env.BASE ?? 'http://127.0.0.1:4173');
 assert(site.protocol === 'http:' && site.hostname === '127.0.0.1');
 const brazil2019 = process.argv.includes('--brazil-2019');
 const india2017 = process.argv.includes('--india-2017');
-assert(!(brazil2019 && india2017));
-const startYear = brazil2019 || india2017 ? 2015 : 2020;
-const tournamentYear = india2017 ? 2017 : brazil2019 ? 2019 : 2023;
+const chile2015 = process.argv.includes('--chile-2015');
+assert([brazil2019, india2017, chile2015].filter(Boolean).length <= 1);
+const startYear = brazil2019 || india2017 || chile2015 ? 2015 : 2020;
+const tournamentYear = chile2015 ? 2015 : india2017 ? 2017 : brazil2019 ? 2019 : 2023;
+const startAge = chile2015 ? 16 : 13;
+const nation = chile2015 ? 'Chile' : 'Japan';
 const control = process.env['SOCCER_YOUTH_U17_' + tournamentYear + '_CONTROL'] ?? '';
 assert(['', 'accept-refused-write'].includes(control));
 const route = '/soccer-career';
@@ -24,16 +27,20 @@ const fenceKey = 'dukb-fence:' + key;
 const edition = 'u17-' + tournamentYear;
 const title = tournamentYear + ' U-17 World Cup';
 const earlierTitle = tournamentYear + ' U-20 World Cup';
-const worldSeed = india2017 ? 0x56 : 0x15;
+const worldSeed = chile2015 ? 0x173 : india2017 ? 0x56 : 0x15;
 const worldId = worldSeed.toString(16).padStart(32, '0');
-const player = india2017 ? 'Japan India Youth Run' : brazil2019 ? 'Japan Brazil Youth Run' : 'Japan Indonesia Youth Run';
-const groupId = india2017 ? 'E' : 'D';
-const tournamentHost = india2017 ? 'India' : 'Indonesia';
-const tournamentWinner = india2017 ? 'Ghana' : 'Burkina Faso';
+const player = chile2015 ? 'Chile 2015 Youth Run' : india2017 ? 'Japan India Youth Run' : brazil2019 ? 'Japan Brazil Youth Run' : 'Japan Indonesia Youth Run';
+const groupId = chile2015 ? 'A' : india2017 ? 'E' : 'D';
+const tournamentHost = chile2015 ? 'Chile' : india2017 ? 'India' : 'Indonesia';
+const tournamentWinner = chile2015 ? 'North Korea' : india2017 ? 'Ghana' : 'Burkina Faso';
 const admitted = '[data-soccer-admitted]';
 
 // Published group fixtures and a witnessed simulated bracket for this world identity.
-const groups = india2017 ? [
+const groups = chile2015 ? [
+  [3, '2015-10-17', 'Chile', 'Croatia', 4, 0, 'defend'],
+  [15, '2015-10-20', 'Chile', 'Nigeria', 1, 0, 'attack'],
+  [27, '2015-10-23', 'USA', 'Chile', 1, 1, 'balanced'],
+] : india2017 ? [
   [10, '2017-10-08', 'Honduras', 'Japan', 0, 0, 'defend'],
   [21, '2017-10-11', 'France', 'Japan', 0, 2, 'attack'],
   [34, '2017-10-14', 'Japan', 'New Caledonia', 2, 1, 'balanced'],
@@ -42,7 +49,30 @@ const groups = india2017 ? [
   [19, '2023-11-14', 'Japan', 'Argentina', 3, 1, 'attack'],
   [31, '2023-11-17', 'Senegal', 'Japan', 0, 3, 'balanced'],
 ];
-const bracket = india2017 ? [
+const bracket = chile2015 ? [
+  ['round-of-16', 'round of 16', [
+    [37, '2015-10-28', 'South Korea', 'New Zealand', 3, 1],
+    [38, '2015-10-28', 'Argentina', 'Guinea', 3, 1],
+    [39, '2015-10-28', 'Chile', 'Russia', 0, 0, 5, 4],
+    [40, '2015-10-28', 'Brazil', 'USA', 0, 2],
+    [41, '2015-10-29', 'Nigeria', 'Mexico', 0, 0, 5, 4],
+    [42, '2015-10-29', 'Honduras', 'France', 2, 1],
+    [43, '2015-10-29', 'Costa Rica', 'Mali', 0, 3],
+    [44, '2015-10-29', 'Syria', 'North Korea', 1, 3],
+  ]],
+  ['quarterfinal', 'quarterfinals', [
+    [45, '2015-11-01', 'South Korea', 'Chile', 0, 1],
+    [46, '2015-11-01', 'Nigeria', 'Honduras', 0, 1],
+    [47, '2015-11-02', 'Mali', 'Argentina', 2, 1],
+    [48, '2015-11-02', 'USA', 'North Korea', 1, 2],
+  ]],
+  ['semifinal', 'semifinals', [
+    [49, '2015-11-05', 'Honduras', 'North Korea', 0, 2],
+    [50, '2015-11-05', 'Mali', 'Chile', 0, 1],
+  ]],
+  ['third-place', 'third-place match', [[51, '2015-11-08', 'Honduras', 'Mali', 1, 1, 5, 4]]],
+  ['final', 'final', [[52, '2015-11-08', 'North Korea', 'Chile', 0, 0, 5, 4]]],
+] : india2017 ? [
   ['round-of-16', 'round of 16', [
     [37, '2017-10-16', 'India', 'Costa Rica', 1, 0],
     [38, '2017-10-16', 'Turkey', 'Ghana', 0, 0, 4, 5],
@@ -135,18 +165,18 @@ function cupDetails(page, name) {
 async function openCup(page, name, group, host) {
   const details = cupDetails(page, name);
   if (await details.getAttribute('open') === null) await details.locator('summary').click();
-  await details.getByText(`Japan in Group ${group}, hosted by ${host}.`, { exact: false }).waitFor();
+  await details.getByText(`${nation} in Group ${group}, hosted by ${host}.`, { exact: false }).waitFor();
   return details;
 }
 
 async function createCareer(page) {
   await page.getByLabel('Player Name').fill(player);
   const era = startYear === 2015 ? /^Late 2010s \(2015 start\)$/ : /^2020s \(2020 start\)$/;
-  for (const [label, option] of [['Nationality', /Japan$/], ['Position', /^Striker/], ['Starting Era', era]]) {
+  for (const [label, option] of [['Nationality', chile2015 ? /Chile$/ : /Japan$/], ['Position', /^Striker/], ['Starting Era', era]]) {
     await page.getByRole('combobox', { name: label }).click();
     await page.getByRole('option', { name: option }).click();
   }
-  await page.getByRole('radio', { name: '13', exact: true }).check();
+  await page.getByRole('radio', { name: String(startAge), exact: true }).check();
   await button(page, /Generate Starting Potential/).click();
   await page.evaluate(seed => {
     const nativeRandom = crypto.getRandomValues;
@@ -160,8 +190,24 @@ async function createCareer(page) {
   await button(page, /Begin Career/).click();
   let save = await accepted(page);
   assert.deepEqual([save.career.phase, save.career.nationality, save.career.seasons[0].year, save.career.age,
-    save.career.playedMatchArchive.worldId], ['youth', 'Japan', startYear, 13, worldId]);
+    save.career.playedMatchArchive.worldId], ['youth', nation, startYear, startAge, worldId]);
   await button(page, 'Next Year').waitFor();
+  if (chile2015) {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const hydrated = await accepted(page);
+    const assets = ['ladder', 'bricks', 'cleats', 'screens', 'spark'];
+    const money = {
+      seed: 1060221051, vault: 0,
+      hold: Object.fromEntries(assets.map(asset => [asset, 0])),
+      cost: Object.fromEntries(assets.map(asset => [asset, 0])),
+      price: Object.fromEntries(assets.map(asset => [asset, 100])),
+      hist: Object.fromEntries(assets.map(asset => [asset, [100]])),
+      log: [], year: 0, age: 0, won: 0, lost: 0,
+      cPlays: 0, cNet: 0, cYear: 0, cShut: false, aYear: 0, aBest: 0, aPlays: 0,
+    };
+    assert.deepEqual(hydrated.career, { ...save.career, badSeasonStreak: 0, frozenOut: 0, money, sponsorBonus: 0, story: [] });
+    return exactReload(page, hydrated);
+  }
   assert.equal(await cupDetails(page, title).count(), 0);
   for (let year = startYear + 1; year <= tournamentYear; year++) {
     await button(page, 'Next Year').click();
@@ -261,19 +307,19 @@ function receipt(save, baseline) {
   assert.deepEqual(other, baseline, 'Youth play keeps senior international, club and academy season records unchanged.');
   assert.equal(youthInternationals.length, 1);
   const [run] = youthInternationals;
-  assert.deepEqual([run.editionId, run.nationality, run.birthYear], [edition, 'Japan', startYear - 13]);
+  assert.deepEqual([run.editionId, run.nationality, run.birthYear], [edition, nation, startYear - startAge]);
   return run;
 }
 
 async function playCup(page, opening) {
-  if (india2017) {
+  if (india2017 || chile2015) {
     assert.equal(await cupDetails(page, earlierTitle).count(), 0);
   } else {
     const earlier = await openCup(page, earlierTitle, 'C', 'Argentina');
     await button(earlier, 'Play group match 1').waitFor();
   }
   let details = await openCup(page, title, groupId, tournamentHost);
-  if (!india2017) await details.getByText('Start the earlier cup first if you want to play both.', { exact: true }).waitFor();
+  if (!india2017 && !chile2015) await details.getByText('Start the earlier cup first if you want to play both.', { exact: true }).waitFor();
   let save = opening;
   for (const [index, match] of groups.entries()) {
     const [number, , , , homeGoals, awayGoals, tactic] = match;
@@ -284,7 +330,7 @@ async function playCup(page, opening) {
       save = await refusedGroup(page, action, save);
       await exactReload(page, save);
       details = await openCup(page, title, groupId, tournamentHost);
-      if (!india2017) {
+      if (!india2017 && !chile2015) {
         const skipped = await openCup(page, earlierTitle, 'C', 'Argentina');
         assert.equal(await button(skipped, /^(Play|Simulate) /).count(), 0, 'The unstarted May cup stays unplayed after starting November.');
       }
@@ -305,7 +351,7 @@ async function playCup(page, opening) {
   await details.getByText('Group finish 1 · Qualified', { exact: true }).waitFor();
 
   for (const [index, [stage, label, matches]] of bracket.entries()) {
-    const ownMatch = matches.find(([, , home, away]) => home === 'Japan' || away === 'Japan');
+    const ownMatch = matches.find(([, , home, away]) => home === nation || away === nation);
     const approach = details.getByRole('combobox', { name: 'Match approach' });
     if (ownMatch) {
       await verifyUpcoming(details, ownMatch);
@@ -428,7 +474,9 @@ async function play2019Cups(page, opening) {
 
 const browser = await chromium.launch({ args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
 try {
-  for (const width of startYear === 2015 ? [320, 390, 1280] : [390, 1280]) {
+  const widths = process.env.SOCCER_YOUTH_U17_WIDTHS?.split(',').map(Number) ?? (startYear === 2015 ? [320, 390, 1280] : [390, 1280]);
+  assert(widths.length > 0 && widths.every(width => [320, 390, 1280].includes(width)));
+  for (const width of widths) {
     const context = await browser.newContext({
       viewport: { width, height: 844 }, hasTouch: width < 768, reducedMotion: 'reduce', serviceWorkers: 'block',
       storageState: { cookies: [], origins: [{ origin: site.origin, localStorage: [
@@ -458,7 +506,9 @@ try {
       assert.equal(await storage(page, otherSlot), 'other slot held');
       assert.deepEqual(errors, []);
       const hash = createHash('sha256').update(closing.raw).digest('hex');
-      if (india2017) {
+      if (chile2015) {
+        console.log(`PASS 2015 U-17 ${width}px ${bundle}. Normal 2015 age-16 Chile creator, 52 numbered results, shootouts at 90 minutes, unchanged senior record, exact save retry and reload ${hash}.`);
+      } else if (india2017) {
         console.log(`PASS 2017 U-17 ${width}px ${bundle}. Normal 2015 age-13 creator to India 2017 and both 2019 editions. 156 numbered results, a direct-penalty final, exact save retry and reload ${hash}.`);
       } else if (brazil2019) {
         console.log(`PASS 2019 U-17 ${width}px ${bundle}. Normal 2015 age-13 creator to 2019 age 17. Japan completed Poland U-20 and Brazil U-17 in order with 104 receipts, distinct tie rules, unchanged senior records and exact save retry and reload ${hash}.`);

@@ -46,7 +46,7 @@ it('keeps a 2015 age-16 career eligible and saves both tie policies through the 
     pace: 63, shooting: 62, passing: 59, dribbling: 61, defending: 38, physical: 55, reflexes: 25,
   }, 61, 2015, FALLBACK_CLUBS);
   expect(opening.seasons[0]).toMatchObject({ year: 2015, age: 16 });
-  expect(youthInternationalOptions(opening)).toEqual([]);
+  expect(youthInternationalOptions(opening).map(({ edition }) => edition.id)).toEqual(['u17-2015']);
   const career = {
     ...opening, age: 18, phase: 'playing' as const,
     seasons: [...opening.seasons, ...[2016, 2017].map(year => ({ ...opening.seasons[0], year, age: year - 1999 }))],
