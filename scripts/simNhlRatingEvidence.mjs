@@ -23,7 +23,7 @@ const titles = [
   'keeps opening estimates separate from developed grades after a real saved trade',
   'qualifies actual defense goalie and unmeasured evidence by their different limits',
   'marks damaged saved basis and version unavailable while preserving exact save bytes',
-  'refuses an invalid opening version without overwriting another save and retries cleanly',
+  'preserves another tab’s save during a failed opening and stale retry, then starts cleanly from an empty slot',
   'forwards saved quote version through actual waiver market display and signing',
   'forwards saved quote version through an actual GM pick and guarded AI draft',
 ];
@@ -100,7 +100,9 @@ try {
   assert.equal(run.status, expected.length ? 1 : 0);
   assert.equal(report.numFailedTests, expected.length); assert.equal(report.numPassedTests, 10 - expected.length);
   for (const row of failed) {
-    assert.match(row.failureMessages.join('\n'), /AssertionError:|Error: expect\(element\)\.to(?:HaveTextContent|BeDisabled)\(\)|Error: Unable to find (?:role|an accessible element)/, 'Failure is an outcome assertion or deliberately missing evidence UI');
+    const message = row.failureMessages.join('\n');
+    const missingRetryWarning = mode === 'retry' && /^TestingLibraryElementError: Unable to find an element with the text: This franchise changed in another tab\. Reload to continue\./.test(message);
+    if (!missingRetryWarning) assert.match(message, /AssertionError:|Error: expect\(element\)\.to(?:HaveTextContent|BeDisabled)\(\)|Error: Unable to find (?:role|an accessible element)/, 'Failure is an outcome assertion or deliberately missing evidence UI');
     assert.doesNotMatch(row.failureMessages.join('\n'), /TypeError:|ReferenceError:|Test timed out|SyntaxError|Transform failed|SIM_OFFLINE_BLOCK/);
     assert.ok(row.failureMessages.some(message => message.includes(test.replaceAll('/', '\\')) || message.includes(test)), 'Assertion belongs to the actual unchanged suite');
   }

@@ -158,6 +158,101 @@ it('commits each shared postseason round once, including after a failed write an
   expect(await loadNbaSharedSeason()).toEqual(next);
 }, 20_000);
 
+
+it('saves the actual opening payroll once, reopens it in both roles and keeps it distinct from a later signing', async () => {
+  const opening = createNbaSharedSeason({ ...options, team: 'MIN', slot: 2, stagedPostseason: true });
+  let completed = advanceNbaSharedSeason(opening, NBA_SHARED_ROUNDS);
+  for (const stage of [1, 2, 3, 4, 5]) completed = playStage(completed, stage);
+  expect(completed.league.teams.MIN.taxHistory?.at(-1)).toMatchObject({
+    season: 2026, payroll: 393.4, line: 337.3, bill: 189.9,
+  });
+  const identity = { worldId: opening.id, season: 2026, round: 42, role: 'career' } as const;
+  const snapshot = { cap: 177, payroll: 367.8, deadMoney: 0, taxHeld: 189.9, capRoom: -380.7 };
+  const expected = rollNbaSharedSeasonWithReceipt(completed, { ...identity, choice: 'ordinary', includeOpeningPayroll: true });
+  expect(expected.seasonArchive?.[0].seasonAdvance?.payload.openingPayroll).toEqual(snapshot);
+  const staff = rollNbaSharedSeasonWithReceipt(completed, { ...identity, choice: 'staff-draft', includeOpeningPayroll: true });
+  expect(staff.seasonArchive?.[0].seasonAdvance?.payload.openingPayroll).toEqual({ ...snapshot, payroll: 368.9, capRoom: -381.8 });
+  expect(staff.seasonArchive?.[0].draft?.picks.filter(pick => pick.team === 'MIN').map(pick => pick.playerId))
+    .toEqual(['shared-2027-prospect-32', 'shared-2027-prospect-74']);
+
+  const sibling = createNbaSharedSeason(options);
+  const storage = storedWorld(sibling, { 'slot-2': completed });
+  const held = storage.bytes('slot-2');
+  const heldSibling = storage.bytes();
+  const forged = structuredClone(expected);
+  Object.assign(forged.seasonArchive![0].seasonAdvance!.payload.openingPayroll!, { payroll: 368.8, capRoom: -381.7 });
+  await expect(commitNbaSharedSeason(completed, () => forged, 2)).rejects.toThrow('must be archived before advancing');
+  expect(storage.put).not.toHaveBeenCalled();
+  expect(storage.bytes('slot-2')).toBe(held);
+
+  const career = await linkedRoutes('/nba-my-career?season=shared&slot=2');
+  const rollover = await career.findByRole('button', { name: 'Start next season' });
+  storage.refuse(true);
+  fireEvent.click(rollover);
+  expect(await career.findByRole('alert')).toHaveTextContent('The change could not be saved');
+  expect(storage.bytes('slot-2')).toBe(held);
+  expect(storage.bytes()).toBe(heldSibling);
+  expect(storage.put.mock.calls[0][0]).toEqual({ ...expected, revision: 1 });
+  storage.refuse(false);
+  fireEvent.click(rollover);
+  await career.findByText('2027 season');
+  expect(storage.put.mock.calls[1][0]).toEqual(storage.put.mock.calls[0][0]);
+  const saved = (await loadNbaSharedSeason(2))!;
+  const savedBytes = storage.bytes('slot-2');
+
+  fireEvent.click(career.getByRole('button', { name: 'Payroll' }));
+  const accepted = career.getByRole('region', { name: 'Accepted opening payroll' });
+  expect(accepted).toHaveTextContent('2026 closing payroll $393.4M · Assessed luxury tax $189.9M');
+  expect(accepted).toHaveTextContent('$367.8M');
+  expect(accepted).toHaveTextContent('-$380.7M');
+  expect(career.getByRole('region', { name: 'Current payroll' })).toHaveTextContent('Projected luxury tax');
+  expect(storage.bytes('slot-2')).toBe(savedBytes);
+  career.unmount();
+
+  const office = await linkedRoutes('/nba-front-office?season=shared&slot=2');
+  fireEvent.click(await office.findByRole('button', { name: 'Free agents' }));
+  fireEvent.change(office.getByLabelText('Free agent'), { target: { value: 'LAL-11' } });
+  fireEvent.click(office.getByRole('button', { name: 'Sign for one year' }));
+  await office.findByText(/^Signed /);
+  const signed = (await loadNbaSharedSeason(2))!;
+  expect(signed.openingSigning).toMatchObject({ playerId: 'LAL-11', salary: 2.1 });
+  expect(signed.seasonArchive?.[0].seasonAdvance).toEqual(saved.seasonArchive?.[0].seasonAdvance);
+  const signedBytes = storage.bytes('slot-2');
+
+  fireEvent.click(office.getByRole('button', { name: 'Back to season' }));
+  fireEvent.click(office.getByRole('button', { name: 'Payroll' }));
+  expect(office.getByRole('region', { name: 'Current payroll' })).toHaveTextContent('$369.9M');
+  expect(office.getByRole('region', { name: 'Accepted opening payroll' })).toHaveTextContent('$367.8M');
+  fireEvent.click(office.getByRole('button', { name: 'Back to season' }));
+  fireEvent.click(office.getByRole('button', { name: 'Season archive' }));
+  expect(office.getByRole('region', { name: 'Accepted opening payroll' })).toHaveTextContent('-$380.7M');
+  expect(storage.bytes('slot-2')).toBe(signedBytes);
+  expect(storage.bytes()).toBe(heldSibling);
+  expect(storage.put).toHaveBeenCalledTimes(3);
+  office.unmount();
+
+  const damaged = structuredClone(signed);
+  Object.assign(damaged.seasonArchive![0].seasonAdvance!.payload.openingPayroll!, { taxHeld: 0, capRoom: -190.8 });
+  const corrupt = storedWorld(sibling, { 'slot-2': damaged });
+  const damagedBytes = corrupt.bytes('slot-2');
+  await expect(loadNbaSharedSeason(2)).rejects.toThrow(unreadable);
+  expect(corrupt.bytes('slot-2')).toBe(damagedBytes);
+  expect(corrupt.put).not.toHaveBeenCalled();
+
+  const earlier = rollNbaSharedSeasonWithReceipt(completed, { ...identity, choice: 'ordinary' });
+  expect(earlier.seasonArchive?.[0].seasonAdvance?.payload).toEqual({
+    choice: 'ordinary', nextSeason: 2027, nextOpening: '2027-10-20',
+  });
+  const earlierStorage = storedWorld(sibling, { 'slot-2': earlier });
+  const earlierBytes = earlierStorage.bytes('slot-2');
+  const old = await linkedRoutes('/nba-my-career?season=shared&slot=2');
+  fireEvent.click(await old.findByRole('button', { name: 'Season archive' }));
+  expect(old.getByText(/^Simulated opening/)).toHaveTextContent('2027-10-20 · Ordinary rollover');
+  expect(old.queryByRole('region', { name: 'Accepted opening payroll' })).toBeNull();
+  expect(earlierStorage.bytes('slot-2')).toBe(earlierBytes);
+  expect(earlierStorage.put).not.toHaveBeenCalled();
+}, 20_000);
+
 it('rejects uncommanded postseason health changes and wrong bracket progression without writing the saved round', async () => {
   const ready = advanceNbaSharedSeason(createNbaSharedSeason({ ...options, stagedPostseason: true }), NBA_SHARED_ROUNDS);
   const opening = playStage(ready, 1);

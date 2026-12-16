@@ -1,12 +1,13 @@
 import { validNbaSharedCalendar, type NbaSharedCalendar } from './nbaSharedCalendar';
 import { startNextNbaSharedSeason, startNextNbaSharedSeasonWithStaffDraft, type NbaSharedSeason, type NbaSharedSeasonArchive } from './nbaSharedSeason';
 import { NBA_SHARED_ROUNDS } from './simulationCompetitionRules';
+import { nbaSharedPayroll, validNbaSharedOpeningPayroll, type NbaSharedPayrollReceipt } from './nbaSharedPayroll';
 
 type Role = 'career' | 'front-office';
 
 export type NbaSharedRolloverChoice = { choice: 'ordinary' | 'staff-draft' } | { choice: 'manager-draft'; prospectId: string };
 
-type RolloverCommand = NbaSharedRolloverChoice & { worldId: string; season: number; round: number; role: Role };
+type RolloverCommand = NbaSharedRolloverChoice & { worldId: string; season: number; round: number; role: Role; includeOpeningPayroll?: boolean };
 
 export interface NbaSharedSeasonAdvanceEvent {
   kind: 'SeasonAdvanced';
@@ -18,7 +19,7 @@ export interface NbaSharedSeasonAdvanceEvent {
   timestamp: { season: number; round: number };
   source: { adapter: 'nba-shared-season'; edition: string; commandId: string; action: 'start-next-season' };
   references: { club: string };
-  payload: { choice: NbaSharedRolloverChoice['choice']; nextSeason: number; nextOpening: string };
+  payload: { choice: NbaSharedRolloverChoice['choice']; nextSeason: number; nextOpening: string; openingPayroll?: NbaSharedPayrollReceipt };
 }
 
 function choiceFromArchive(archive: NbaSharedSeasonArchive): NbaSharedRolloverChoice['choice'] {
@@ -32,7 +33,9 @@ function receiptRole(archive: NbaSharedSeasonArchive): Role | undefined {
   if (actor === 'front-office') return 'front-office';
 }
 
-function seasonAdvanceEvent(worldId: string, past: NbaSharedSeasonArchive, calendar: NbaSharedCalendar, role: Role): NbaSharedSeasonAdvanceEvent {
+function seasonAdvanceEvent(
+  worldId: string, past: NbaSharedSeasonArchive, calendar: NbaSharedCalendar, role: Role, openingPayroll?: NbaSharedPayrollReceipt,
+): NbaSharedSeasonAdvanceEvent {
   const { season, round } = past.league;
   const edition = `nba-${season}`;
   const subjectId = `${worldId}:${edition}`;
@@ -45,7 +48,8 @@ function seasonAdvanceEvent(worldId: string, past: NbaSharedSeasonArchive, calen
     subject: { kind: 'season', id: subjectId }, timestamp: { season, round },
     source: { adapter: 'nba-shared-season', edition, commandId, action: 'start-next-season' },
     references: { club: past.team },
-    payload: { choice: choiceFromArchive(past), nextSeason: season + 1, nextOpening: calendar.regularStart },
+    payload: { choice: choiceFromArchive(past), nextSeason: season + 1, nextOpening: calendar.regularStart,
+      ...(openingPayroll ? { openingPayroll } : {}) },
   };
 }
 
@@ -65,24 +69,26 @@ export function rollNbaSharedSeasonWithReceipt(world: NbaSharedSeason, command: 
   }
   const archive = next.seasonArchive?.at(-1);
   if (next === world || !archive || !next.calendar || choiceFromArchive(archive) !== choice) return world;
-  return {
-    ...next,
-    seasonArchive: [...next.seasonArchive!.slice(0, -1), { ...archive, seasonAdvance: seasonAdvanceEvent(worldId, archive, next.calendar, role) }],
-  };
+  const openingPayroll = command.includeOpeningPayroll ? nbaSharedPayroll(next.league, next.team) : undefined;
+  const seasonAdvance = seasonAdvanceEvent(worldId, archive, next.calendar, role, openingPayroll);
+  return { ...next, seasonArchive: [...next.seasonArchive!.slice(0, -1), { ...archive, seasonAdvance }] };
 }
 
 export function validNbaSharedSeasonAdvance(worldId: string, archive: NbaSharedSeasonArchive, calendar: unknown): boolean {
   if (archive.seasonAdvance === undefined) return true;
   const role = receiptRole(archive);
+  const openingPayroll = archive.seasonAdvance.payload?.openingPayroll;
   return !!role && !!calendar && validNbaSharedCalendar(calendar, archive.league.season + 1, NBA_SHARED_ROUNDS)
-    && JSON.stringify(archive.seasonAdvance) === JSON.stringify(seasonAdvanceEvent(worldId, archive, calendar, role));
+    && (openingPayroll === undefined || validNbaSharedOpeningPayroll(openingPayroll, archive))
+    && JSON.stringify(archive.seasonAdvance) === JSON.stringify(seasonAdvanceEvent(worldId, archive, calendar, role, openingPayroll));
 }
 
 export function matchesNbaSharedSeasonAdvance(current: NbaSharedSeason, next: NbaSharedSeason, archive: NbaSharedSeasonArchive): boolean {
   const role = receiptRole(archive);
   if (!role) return false;
   const choice = choiceFromArchive(archive);
-  const command = { worldId: current.id, season: current.league.season, round: current.league.round, role };
+  const command = { worldId: current.id, season: current.league.season, round: current.league.round, role,
+    includeOpeningPayroll: archive.seasonAdvance?.payload.openingPayroll !== undefined };
   const expected = choice === 'manager-draft'
     ? rollNbaSharedSeasonWithReceipt(current, { ...command, choice, prospectId: archive.draft!.picks.find(pick => pick.selectedBy === 'manager')!.playerId })
     : rollNbaSharedSeasonWithReceipt(current, { ...command, choice });

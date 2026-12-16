@@ -27,8 +27,8 @@ function canonical(value: unknown) {
   return replace(value);
 }
 function build(options: object) {
-  const run = spawnSync(process.execPath, ['--require', path.join(root, 'scripts/lib/offlineTransport.cjs'), '-e', "process.stdout.write(JSON.stringify(require('esbuild').buildSync(JSON.parse(process.argv[1]))))", JSON.stringify(options)], { cwd: root, encoding: 'utf8', timeout: 15000 });
-  if (run.status !== 0 || run.error || run.signal) throw new Error('Offline NHL baseline compilation failed: ' + run.stderr);
+  const run = spawnSync(process.execPath, ['--require', path.join(root, 'scripts/lib/offlineTransport.cjs'), '-e', "const { metafile } = require('esbuild').buildSync(JSON.parse(process.argv[1])); process.stdout.write(JSON.stringify({ metafile }))", JSON.stringify(options)], { cwd: root, encoding: 'utf8', timeout: 15000 });
+  if (run.status !== 0 || run.error || run.signal) throw new Error('Offline NHL baseline compilation failed: ' + (run.error?.message || run.stderr || run.signal || run.status));
   return JSON.parse(run.stdout);
 }
 let folder: string, old: typeof E;

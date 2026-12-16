@@ -140,6 +140,8 @@ import { SignedSlip } from "@/components/soccer-career/SignedSlip";
 const SoccerOfferReview = lazy(() => import("@/components/soccer-career/SoccerOfferReview").then(m => ({ default: m.SoccerOfferReview })));
 import { buildSoccerOfferReview } from "@/lib/soccerOfferReview";
 import type { SignedNote } from "@/components/soccer-career/SignedSlip";
+import { SoccerCareerDeals } from "@/components/soccer-career/SoccerCareerDeals";
+import { readSoccerCareerDeals, recordSoccerCareerDeal, type SoccerCareerDeal } from "@/lib/soccerCareerDealHistory";
 import { AcademyFocusPicker, AcademyPlacementRecord, AcademyReportCard } from "@/components/soccer-career/AcademyReportCard";
 import { AcademyInvitations } from "@/components/soccer-career/AcademyInvitations";
 import { YouthInternationalPanel } from "@/components/soccer-career/YouthInternationalPanel";
@@ -913,6 +915,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
      dismisses it without anybody having to clear it. */
   const [signedNote, setSignedNote] = useState<SignedNote | null>(null);
   const announcedSigning = useRef<SignedNote | null>(null);
+  const dealPress = useRef<CareerState | null>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   useCareerDock(mainRef, !!career, career?.phase);
@@ -1305,10 +1308,14 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     setCareer(withAcademyFocus(career, focus));
   };
 
+  const canPrepareDeal = (source: CareerState) => !saveMoved && !saveFailed && dealPress.current !== source;
+
   const handleAcceptOffer = (offer: ContractOffer) => {
-    if (!career) return;
-    const next = acceptOffer(career, offer);
-    if (next === career) return;
+    if (!career || !canPrepareDeal(career)) return;
+    const signed = acceptOffer(career, offer);
+    if (signed === career) return;
+    dealPress.current = career;
+    const next = recordSoccerCareerDeal(career, signed, nextSeasonYear(career), { kind: "transfer", fee: offer.transferFee });
     setCareer(next);
     // Round 530: the slip prints the engine's wage, after the agent's cut, never the offer's.
     setSignedNote({ kind: "transfer", club: next.currentClub, years: next.contractYearsLeft, wage: next.weeklyWage, forCareer: next });
@@ -1335,9 +1342,8 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   };
 
   const onAcceptLoan = (offer: ContractOffer) => {
-    if (!career) return;
-    const next = acceptLoan(career, offer);
-    setCareer(next);
+    if (!career || !canPrepareDeal(career)) return;
+    const loaned = acceptLoan(career, offer);
     /* Round 530 review: test the MOVE, not object identity. acceptLoan opens
        with a shallow copy and returns that copy on a refusal, so the old
        next !== career was true on every path and the comment beside it had the
@@ -1347,14 +1353,19 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
        and clubVerdict both return null while state.loan is set, so no loan
        button is drawn; this is the guard saying what it meant. The slip and
        the toast go together, so a refusal cannot announce a move either. */
-    if (!career.loan && next.loan && next.currentClub === offer.club.name) {
-      setSignedNote({ kind: "loan", club: next.currentClub, years: 1, wage: next.weeklyWage, from: next.loan.parentClub, forCareer: next });
-    }
+    if (!career.loan && loaned.loan && loaned.currentClub === offer.club.name) {
+      dealPress.current = career;
+      const next = recordSoccerCareerDeal(career, loaned, nextSeasonYear(career), { kind: "loan" });
+      setCareer(next);
+      setSignedNote({ kind: "loan", club: next.currentClub, years: 1, wage: next.weeklyWage, from: loaned.loan.parentClub, forCareer: next });
+    } else setCareer(loaned);
   };
 
   const handleSignExtension = () => {
-    if (!career) return;
-    const next = signExtension(career);
+    if (!career || !canPrepareDeal(career)) return;
+    dealPress.current = career;
+    const signed = signExtension(career);
+    const next = recordSoccerCareerDeal(career, signed, nextSeasonYear(career), { kind: "extension" });
     setCareer(next);
     setSignedNote({ kind: "extension", club: next.currentClub, years: next.contractYearsLeft, wage: next.weeklyWage, forCareer: next });
   };
@@ -1898,6 +1909,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               resumeGame={saveKey === SAVE_KEY ? 'soccer' : saveKey}
               arrival={arrivalCount > 0 ? `begin-${arrivalCount}` : null}
               signedNote={savedSigning}
+              dealHistory={admittedCareer ? readSoccerCareerDeals(admittedCareer) : []}
               onAcademyFocus={handleAcademyFocus}
               onCareerPatch={handleCareerPatch}
               youthInternationalCareer={admittedCareer}
@@ -3596,7 +3608,7 @@ function SocialMediaActionCard({ career, onAction, onCoverAthlete, onDismiss }: 
 }
 
 /* ─── Game Screen ─── */
-function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick, onPlayContinentalFinal, onPlayPlayedLeague, onPlayPreparedLeague, playedLeagueDisabled, onAcceptOffer, onDismissSummary, onDismissNewspaper, onStay, onSignExtension, onRequestTransfer, onAcceptLoan, onEventChoice, onDismissDebut, onDismissWorldCup, onWorldCupSpeech, onRetireInternational, onReturnInternational, onDismissRivalryEvent, onDismissBallonDor, onBdorSpeech, onManualRetire, onPostRetirement, onCoachingStart, onAdvanceManager, onManagerReviewModeChange, onManagerJobResolve, onAcceptManagerOffer, onEndManager, onShare, onNewCareer, onOpenSaves, onOpenPhone, onSocialMediaAction, onCoverAthlete, onDismissSocialMedia, onMoralDilemmaChoice, onRehabChoice, onDismissMoralDilemma, onDismissAppeal, onAcceptRetirement, onDeclineRetirement, onAnnounceFarewell, onPunditAction, onEndPundit, onAdvanceOwner, onEndOwner, onCurrencyChange, onAgentChange, timelineRef, signedNote, onAcademyFocus, onCareerPatch, youthInternationalCareer, arrival }: {
+function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick, onPlayContinentalFinal, onPlayPlayedLeague, onPlayPreparedLeague, playedLeagueDisabled, onAcceptOffer, onDismissSummary, onDismissNewspaper, onStay, onSignExtension, onRequestTransfer, onAcceptLoan, onEventChoice, onDismissDebut, onDismissWorldCup, onWorldCupSpeech, onRetireInternational, onReturnInternational, onDismissRivalryEvent, onDismissBallonDor, onBdorSpeech, onManualRetire, onPostRetirement, onCoachingStart, onAdvanceManager, onManagerReviewModeChange, onManagerJobResolve, onAcceptManagerOffer, onEndManager, onShare, onNewCareer, onOpenSaves, onOpenPhone, onSocialMediaAction, onCoverAthlete, onDismissSocialMedia, onMoralDilemmaChoice, onRehabChoice, onDismissMoralDilemma, onDismissAppeal, onAcceptRetirement, onDeclineRetirement, onAnnounceFarewell, onPunditAction, onEndPundit, onAdvanceOwner, onEndOwner, onCurrencyChange, onAgentChange, timelineRef, signedNote, dealHistory, onAcademyFocus, onCareerPatch, youthInternationalCareer, arrival }: {
   /** Round 1330: set once per Begin Career ("begin-" and a count), null otherwise; the hub lands on the player card when it changes. */
   arrival?: string | null;
   career: CareerState;
@@ -3604,6 +3616,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
   resumeGame: string;
   /** Round 530: the deal slip under the toast, already scoped to this career object by the page. */
   signedNote?: SignedNote | null;
+  dealHistory: readonly SoccerCareerDeal[];
   onAcademyFocus?: (focus: AcademyFocus | null) => void;
   /** Round 1047: the Season Centre's moments write through this. */
   onCareerPatch?: (fn: (prev: CareerState) => CareerState) => void;
@@ -3896,6 +3909,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
             {visibleCareer.seasons.map((s, i) => (
               <TimelineEntry key={s.year + s.club} season={s} position={career.position} isCurrent={i === career.seasons.length - 1} isLast={i === career.seasons.length - 1} shieldWin={shieldWinningYears.has(s.year) && readCommunityShield(s)?.player.title === true} germanSupercupWin={germanWinningYears.has(s.year) && readGermanSupercup(s)?.player.title === true} />
             ))}
+            <SoccerCareerDeals deals={dealHistory} />
           </div>
         </div>
 

@@ -2,6 +2,7 @@
 
 import { recordSoccerHistoricalArrivals, type SoccerHistoricalArrivals } from './soccerHistoricalArrivals';
 import type { SimulationMatchHistory } from './simulationMatchArchive';
+import type { SoccerCareerDealHistory } from './soccerCareerDealHistory';
 import { K_LEAGUE_2026, kLeagueMember } from '@/data/kLeague2026';
 import { SPAIN_1989_ACADEMY } from '@/data/careerSpain1989Academy';
 import { rollCareerChance, type CareerChanceWheelReceipt } from '@/lib/careerChanceWheel';
@@ -1006,6 +1007,7 @@ export interface CareerState {
   playedLeagueCareer?: true;
   pendingPlayedLeague?: PendingCareerPlayedLeague;
   playedMatchArchive?: SimulationMatchHistory;
+  dealHistory?: SoccerCareerDealHistory;
   playedLeagueAfterRetirement?: true | 'with-preparation';
   germanSupercupQualification?: GermanSupercupQualification;
   /** Round 1180: one optional personal target for the next club season. */

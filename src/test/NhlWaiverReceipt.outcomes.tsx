@@ -7,6 +7,7 @@ import { NHL_OPENING_RATINGS } from '@/data/nhlOpeningRatings';
 import { leagueNames } from '@/lib/foNames';
 import { deadCapUsed, deadMoneyFor } from '@/lib/frontOfficeCuts';
 import { buildOwnerMandate, strengthRank } from '@/lib/foOwnerMandate';
+import { appendFoRoundHistory, foRatingChanges } from '@/lib/foRoundHistory';
 
 const KEY = 'nhl-front-office-save-v1', SENTINEL = 'nhl970-unrelated';
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -36,6 +37,7 @@ function handler(element: HTMLButtonElement): () => void {
   return callback;
 }
 function hubSave(league: E.NhlLeague, myTeam: string, seasonsPlayed: number) {
+  league.inSeasonRatings = true;
   const strengths = Object.fromEntries(Object.entries(league.teams).map(([id, team]) => [id, E.nhlStrength(team)]));
   const mandate = buildOwnerMandate(strengthRank(strengths, myTeam), Object.keys(league.teams).length, false,
     { title: 'the Stanley Cup', playoffs: 'the playoffs', round: 'a series', games: 80 }, league.season);
@@ -129,9 +131,26 @@ export async function run() {
       const state = hubSave(league, myTeam, 0);
       const mounted = await mount(state), expected = clone(league), rng = random(970), baseline = random(970);
       quiet(); Math.random = rng;
-      E.simNhlRound(expected, myTeam, baseline); E.nhlAiMoves(expected, myTeam, baseline); expected.round++;
+      const opening = new Map(expected.teams[myTeam].players.map(player => [player.id, player.ovr]));
+      const report = E.simNhlRound(expected, myTeam, baseline, { recordGameOutcomes: true, recordInjuries: true });
+      const changes = foRatingChanges(expected.teams[myTeam].players, opening);
+      E.nhlAiMoves(expected, myTeam, baseline); expected.round++;
       await click(button(/Play/)); await click(button(/^Play Round 1$/));
-      assert.deepEqual(normalized(read()), normalized({ ...state, league: expected })); assert.equal(rng.calls(), baseline.calls());
+      const { lastRound, roundHistory, ...accepted } = read();
+      assert.deepEqual(normalized(accepted), normalized({ ...state, league: expected }));
+      if (process.env.NHL_WAIVER_PHYSICAL_ORIGINAL === '1') {
+        assert.equal(lastRound, undefined); assert.equal(roundHistory, undefined);
+      } else {
+        assert.ok(lastRound, 'The current Board saved its accepted regular-round receipt');
+        const recorded = { team: myTeam, season: league.season, round: 1, wins: report.myWins, losses: report.myLosses,
+          otLosses: report.myOtLosses, ...(report.gameOutcomes ? { gameOutcomes: report.gameOutcomes } : {}),
+          ...(report.injuryReport ? { injuryReport: report.injuryReport } : {}) };
+        const { notes, ...result } = lastRound;
+        assert.deepEqual(result, recorded);
+        assert.ok(Array.isArray(notes) && notes.length <= 4 && notes.every(note => report.notes.includes(note)));
+        assert.deepEqual(roundHistory, appendFoRoundHistory(null, null, recorded, changes));
+      }
+      assert.equal(rng.calls(), baseline.calls());
       assert.equal(mounted.writes.length, 1); quiet();
     }],
     ['two actual waivers show exact earned counts cap and dead money while preserving the full save', async () => {

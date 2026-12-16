@@ -11,10 +11,14 @@ const origin = `http://127.0.0.1:${port}`;
 const career = origin + '/nba-my-career?season=shared';
 const office = origin + '/nba-front-office?season=shared';
 const control = process.env.NBA_ROLLOVER_CONTROL;
-assert(!control || control === 'drop-receipt' || control === 'drop-window', 'Unknown rollover proof control.');
+assert(!control || ['drop-receipt', 'drop-window', 'drop-payroll'].includes(control), 'Unknown rollover proof control.');
+const team = control === 'drop-payroll' ? 'MIN' : (process.env.NBA_ROLLOVER_TEAM || 'BOS');
+assert(['BOS', 'MIN'].includes(team), 'Unknown rollover proof team.');
 const target = 'slot-2';
 const receiptCheck = 'The accepted rollover must keep its SeasonAdvanced receipt';
 const windowCheck = 'The new edition must keep its pinned postseason window';
+const payrollCheck = 'The accepted rollover must keep its opening payroll';
+const money = amount => (amount < 0 ? '-$' : '$') + Math.abs(amount).toFixed(1) + 'M';
 const unreadable = 'The shared season could not be opened.';
 const bytes = JSON.stringify;
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -110,6 +114,11 @@ try {
         delete record.calendar.postseason;
         proof.dropped++;
       }
+      if (firstRollover && control === 'drop-payroll' && record.seasonArchive.at(-1).seasonAdvance.payload.openingPayroll) {
+        record = structuredClone(record);
+        delete record.seasonArchive.at(-1).seasonAdvance.payload.openingPayroll;
+        proof.dropped++;
+      }
       const request = put.call(this, record, key);
       this.transaction.addEventListener('complete', () => proof.writes.push([key, record.revision]), { once: true });
       return request;
@@ -122,9 +131,9 @@ try {
   page.setDefaultTimeout(25000);
   const opening = page.locator('p').filter({ hasText: /^Next simulated opening/ });
   const recorded = page.locator('p').filter({ hasText: /^Simulated opening/ });
-  async function create(name) {
+  async function create(name, team = 'BOS') {
     await page.getByLabel('Player name').fill(name);
-    await page.getByLabel('Team').selectOption('BOS');
+    await page.getByLabel('Team').selectOption(team);
     await button(page, 'Start shared season').click();
     await page.locator('[data-shared-season-phase]').filter({ hasText: /^Round 1 of 41/ }).waitFor();
   }
@@ -133,7 +142,7 @@ try {
   const sibling = bytes(await read(page, 'active'));
   await page.getByRole('navigation', { name: 'Shared NBA worlds' }).getByRole('link', { name: 'World 2', exact: true }).click();
   await page.waitForURL(career + '&slot=2');
-  await create('Dana Orbit');
+  await create('Dana Orbit', team);
   assert.equal(await opening.count(), 0);
 
   const choices = [
@@ -247,7 +256,40 @@ try {
     assert.equal(event.worldId, before.id);
     assert.equal(event.actor.kind, role);
     assert.deepEqual(event.timestamp, { season: closed, round: 42 });
-    assert.deepEqual(event.payload, { choice, nextSeason: closed + 1, nextOpening });
+    const { openingPayroll, ...rollover } = event.payload;
+    assert.deepEqual(rollover, { choice, nextSeason: closed + 1, nextOpening });
+    if (control === 'drop-payroll') {
+      assert.equal(await page.evaluate(() => window.seasonRollProof.dropped), 1);
+      assert.equal(openingPayroll, undefined);
+      await page.reload();
+      await button(page, 'Payroll').click();
+      assert.equal(await page.getByRole('region', { name: 'Accepted opening payroll' }).count(), 0);
+      assert.equal(bytes(await read(page, target)), bytes(next));
+      assert.equal(bytes(await read(page, 'active')), sibling);
+      assert.deepEqual(await page.evaluate(() => window.seasonRollProof.writes), []);
+      controlFired = true;
+    }
+    const newClub = next.league.teams[next.team];
+    const roundMoney = amount => Math.round(amount * 10) / 10;
+    const deadMoney = roundMoney((newClub.deadCap ?? []).reduce((total, row) => total + row.amount, 0));
+    const payroll = roundMoney(newClub.players.reduce((total, player) => total + player.salary, 0) + deadMoney);
+    const taxHeld = newClub.taxDue ?? 0;
+    const cap = next.league.cap;
+    assert.deepEqual(openingPayroll, { cap, payroll, deadMoney, taxHeld, capRoom: roundMoney(cap - payroll - taxHeld) }, payrollCheck);
+    if (team === 'MIN' && closed === 2026) {
+      assert.deepEqual(openingPayroll, { cap: 177, payroll: 367.8, deadMoney: 0, taxHeld: 189.9, capRoom: -380.7 });
+      const assessed = archive.league.teams.MIN.taxHistory.find(row => row.season === closed);
+      assert.equal(assessed.payroll, 393.4);
+      assert.equal(assessed.bill, 189.9);
+      console.log('Minnesota accepted $367.8M opening payroll and $189.9M tax held from its 2026 assessment.');
+    }
+    await button(page, 'Payroll').click();
+    const currentLedger = page.getByRole('region', { name: 'Current payroll' });
+    const openingLedger = page.getByRole('region', { name: 'Accepted opening payroll' });
+    await openingLedger.getByText(money(openingPayroll.capRoom), { exact: true }).waitFor();
+    assert((await currentLedger.innerText()).includes(money(openingPayroll.payroll)));
+    assert.equal(bytes(await read(page, target)), bytes(next));
+    await button(page, 'Back to season').click();
     const picks = archive.draft?.picks ?? [];
     assert.equal(picks.length, choice === 'ordinary' ? 0 : 60);
     if (prospect) assert.equal(picks.find(pick => pick.selectedBy === 'manager').playerId, prospect);
@@ -264,6 +306,10 @@ try {
       await page.getByLabel('Archived season').selectOption(String(closed));
       await recorded.filter({ hasText: label }).locator(`time[datetime="${closed + 1}-10-20"]`).waitFor();
       const archive = finished.seasonArchive.find(entry => entry.league.season === closed);
+      const savedPayroll = archive.seasonAdvance.payload.openingPayroll;
+      const ledger = page.getByRole('region', { name: 'Accepted opening payroll' });
+      await ledger.getByRole('heading', { name: (closed + 1) + ' opening payroll', exact: true }).waitFor();
+      assert((await ledger.innerText()).includes(money(savedPayroll.capRoom)));
       await assertWindow(page, closed);
       const played = appearances(archive, 'regular');
       assert(played.every(player => typeof player.starter === 'boolean'));
@@ -282,6 +328,8 @@ try {
     delete edition.calendar.postseason;
     edition.calendar.version = 1;
   }
+  assert(heldV1.seasonArchive[0].seasonAdvance.payload.openingPayroll);
+  delete heldV1.seasonArchive[0].seasonAdvance.payload.openingPayroll;
   const heldBytes = bytes(heldV1);
   assert.notEqual(heldBytes, exact);
   await replaceWorld(page, target, heldV1);
@@ -291,6 +339,9 @@ try {
     await page.getByLabel('Archived season').selectOption('2027');
     await recorded.filter({ hasText: 'Staff draft' }).locator('time[datetime="2028-10-20"]').waitFor();
     assert.equal(await postseasonWindow(page).count(), 0);
+    await page.getByLabel('Archived season').selectOption('2026');
+    await recorded.filter({ hasText: 'Ordinary rollover' }).locator('time[datetime="2027-10-20"]').waitFor();
+    assert.equal(await page.getByRole('region', { name: 'Accepted opening payroll' }).count(), 0);
     assert.equal(bytes(await read(page, target)), heldBytes);
     assert.deepEqual(await page.evaluate(() => window.seasonRollProof.writes), []);
   }
@@ -321,13 +372,14 @@ try {
     assert.deepEqual(await page.evaluate(() => window.seasonRollProof.writes), []);
   }
   assert.deepEqual(errors, []);
-  console.log(`PASS linked NBA offseason at ${width}px. Both roles reopened the modeled postseason window, three rollover choices and regular-season starts. Refused postseason and rollover writes each retried once. Held V1 reopened, shifted V2 was refused, the missing start flag stayed unrecorded, and World 1 stayed exact.`);
+  console.log(`PASS linked NBA offseason at ${width}px. Both roles reopened the modeled postseason window, three rollover choices, accepted payroll and regular-season starts. Refused postseason and rollover writes each retried once. Held V1 reopened, shifted V2 was refused, the missing start flag stayed unrecorded, and World 1 stayed exact.`);
 } catch (error) {
-  const fired = controlFired && error.code === 'ERR_ASSERTION'
-    && error.message.startsWith(control === 'drop-window' ? windowCheck : receiptCheck);
+  const controlCheck = { 'drop-window': windowCheck, 'drop-receipt': receiptCheck, 'drop-payroll': payrollCheck }[control];
+  const fired = controlFired && error.code === 'ERR_ASSERTION' && error.message.startsWith(controlCheck);
   if (fired) console.error(control === 'drop-window'
     ? 'CONTROL FIRED: the missing V2 window refused reload without changing the corrupted bytes.'
-    : 'CONTROL FIRED: native storage kept the new season and old results after the rollover receipt was removed.');
+    : control === 'drop-payroll' ? 'CONTROL FIRED: removing the actual opening payroll withheld that ledger after reload and held exact bytes.'
+      : 'CONTROL FIRED: native storage kept the new season and old results after the rollover receipt was removed.');
   console.error(error);
   process.exitCode = control && !fired ? 2 : 1;
 } finally {

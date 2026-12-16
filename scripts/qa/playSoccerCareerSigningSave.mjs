@@ -8,6 +8,8 @@ const base = new URL(process.env.BASE ?? 'http://127.0.0.1:4271');
 const bundle = process.env.SOCCER_SIGNING_BUNDLE;
 const widthOverride = process.env.SOCCER_SIGNING_WIDTH;
 const predecessor = process.argv.includes('--predecessor');
+const historyControl = process.argv.includes('--predecessor-history');
+const usesHistory = historyControl || process.argv.includes('--history');
 assert(base.protocol === 'http:' && base.hostname === '127.0.0.1');
 assert(/^index-[\w-]+\.js$/.test(bundle));
 const widths = widthOverride ? [Number(widthOverride)] : [390, 1280];
@@ -18,7 +20,7 @@ const fixtureModule = buildSync({
   stdin: { resolveDir: process.cwd(), contents: `
     import { FALLBACK_CLUBS, initCareer, repairCareer } from './src/lib/soccerCareerEngine';
     import { serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION } from './src/lib/soccerCareerSave';
-    export function fixture(kind) {
+    export function fixture(kind, usesHistory) {
       const arsenal = FALLBACK_CLUBS.find(row => row.name === 'Arsenal');
       const wolves = FALLBACK_CLUBS.find(row => row.name === 'Wolves');
       const ratings = { pace: 70, shooting: 70, passing: 70, dribbling: 70, defending: 70, physical: 70, reflexes: 70 };
@@ -32,6 +34,7 @@ const fixtureModule = buildSync({
         transferSituation: extension ? { type: 'contract_expiry', offers: [] }
           : loan ? { type: 'no_interest' } : { type: 'one_offer', offer },
         pendingLoanOffers: loan ? [offer] : null };
+      if (usesHistory) world.playedMatchArchive = { worldId: '00000000000000000000000000000521', events: [] };
       return serializeSoccerCareerSave(repairCareer(world), SOCCER_CAREER_SAVE_VERSION);
     }
   ` },
@@ -54,7 +57,7 @@ try {
       const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce',
         serviceWorkers: 'block', storageState: { cookies: [], origins: [{ origin: base.origin, localStorage: [
           { name: 'cookie-consent', value: 'essential' }, { name: 'dukb-guest-handle', value: 'StatsScout-42' },
-          { name: key, value: fixture(kind) },
+          { name: key, value: fixture(kind, usesHistory) },
         ] }] },
       });
       try {
@@ -91,6 +94,7 @@ try {
         assert.equal(await read(), old);
         assert.equal(await slip.count(), 0, 'SOCCER_SIGNING_CONFIRMED_WITHOUT_SAVE');
         assert.equal(await toast.count(), 0, 'SOCCER_SIGNING_TOAST_WITHOUT_SAVE');
+        if (usesHistory) assert.equal(await page.getByText('Career deals', { exact: true }).count(), 0);
         assert(!predecessor, 'The predecessor should have shown an unaccepted confirmation.');
         await page.evaluate(() => { window.signingProbe.hold = false; });
         await retry.click();
@@ -104,6 +108,18 @@ try {
         await ready();
         assert.equal(await read(), proposed);
         assert.equal(await toast.count(), 0);
+        if (usesHistory) {
+          const saved = JSON.parse(proposed);
+          assert.equal(saved.dealHistory?.deals.length, 1, 'SOCCER_SIGNING_HISTORY_REQUIRED');
+          assert.equal(saved.dealHistory.deals[0].kind, kind);
+          assert.equal(saved.dealHistory.deals[0].club, club);
+          assert.equal(saved.dealHistory.deals[0].weeklyWage, saved.weeklyWage);
+          assert(!historyControl, 'The predecessor should lack the accepted deal history.');
+          await page.getByText('Career deals', { exact: true }).click();
+          const deal = page.locator(`[data-career-deal="${kind}"]`);
+          await deal.waitFor();
+          assert((await deal.innerText()).includes(club));
+        }
         const digest = createHash('sha256').update(proposed).digest('hex');
         console.log(`${width}px ${kind} accepted once and reopened ${digest}`);
       } finally {

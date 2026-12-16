@@ -142,7 +142,8 @@ export async function run(reference: typeof E, trace: Trace) {
       const lg = fresh(), team = Object.keys(lg.teams)[0]; lg.season++; lg.champions.push({ season: lg.season - 1, team });
       const state = draft(lg, team, 0); state.league.round = 1;
       const raw = await mount(state); assert.equal(localStorage.getItem(KEY), raw); assert.ok(document.body.textContent?.includes('The offseason has run'));
-      await click(button('Continue to the hub')); assert.equal(saved().phase, 'hub'); assert.deepEqual(saved().league, lg);
+      await click(button('Continue to the hub')); assert.equal(saved().phase, 'hub');
+      assert.deepEqual(saved().league, { ...lg, inSeasonRatings: true }, 'Only the Board rating schedule is adopted on the accepted write');
       assert.equal(trace.summers.length, 0); assert.equal(trace.ai.length, 0); await reload();
     }],
     ['zero saved rival quota remains valid while positive acquired human tokens are used', async () => {

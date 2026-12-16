@@ -28,9 +28,10 @@ import { NbaSharedRotationHistory, nbaSharedRotationSlotName } from './NbaShared
 import { setNbaSharedRotationWithReceipt } from '@/lib/nbaSharedRotationHistory';
 import { readNbaSharedStarterCover } from '@/lib/nbaSharedStarterCover';
 import { rollNbaSharedSeasonWithReceipt, type NbaSharedRolloverChoice } from '@/lib/nbaSharedSeasonRollover';
+import { NbaSharedOpeningPayroll, NbaSharedPayroll } from './NbaSharedPayroll';
 
 type Role = 'career' | 'front-office';
-type Panel = 'home' | 'schedule' | 'standings' | 'rotation' | 'trades' | 'free-agents' | 'archive' | 'draft';
+type Panel = 'home' | 'schedule' | 'standings' | 'rotation' | 'trades' | 'free-agents' | 'archive' | 'draft' | 'payroll';
 
 const CAREER_PATH = '/nba-my-career';
 const OFFICE_PATH = '/nba-front-office';
@@ -469,6 +470,7 @@ function SeasonArchive({ world }: { world: NbaSharedSeason }) {
       </label>
       <SeasonRecap world={archived} />
       {archived.seasonAdvance && <SeasonOpening date={archived.seasonAdvance.payload.nextOpening} choice={archived.seasonAdvance.payload.choice} />}
+      <NbaSharedOpeningPayroll closed={archived} />
       <SeasonLine world={archived} />
       {archived.openingSigning && <SigningReceipt signing={archived.openingSigning} />}
       <TradeHistory receipts={archived.trades} />
@@ -749,6 +751,7 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
   const panels = [
     { id: 'schedule', label: 'Schedule and results', note: `${played} of ${REGULAR_GAMES} regular-season games played` },
     { id: 'standings', label: 'Standings', note: 'East and West' },
+    { id: 'payroll', label: 'Payroll', note: 'Salaries, cap room and tax' },
     ...(world?.seasonArchive?.length ? [{ id: 'archive', label: 'Season archive', note: 'Past results and standings' }] as const : []),
     ...(!career ? [
       { id: 'rotation', label: 'Rotation', note: 'Five starters, three bench slots' },
@@ -791,7 +794,7 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
   };
   const rollOver = (selection: NbaSharedRolloverChoice) => {
     if (!world) return Promise.resolve(false);
-    const command = { ...selection, worldId: world.id, season: world.league.season, round: world.league.round, role };
+    const command = { ...selection, worldId: world.id, season: world.league.season, round: world.league.round, role, includeOpeningPayroll: true };
     return perform(current => rollNbaSharedSeasonWithReceipt(current, command));
   };
   const help = (
@@ -865,6 +868,7 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
             }} />
           )}
           {activePanel.id === 'standings' && <Standings world={world} />}
+          {activePanel.id === 'payroll' && <NbaSharedPayroll world={world} />}
           {activePanel.id === 'archive' && <SeasonArchive world={world} />}
           {activePanel.id === 'draft' && <DraftRoom preview={draftPreview} nextOpening={nextOpening} pending={pending} select={async id => {
             if (await rollOver({ choice: 'manager-draft', prospectId: id })) setPanel('home');

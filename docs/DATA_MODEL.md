@@ -86,6 +86,10 @@ An eligible College Basketball Dynasty can reserve the versioned March draw tape
 
 New linked NBA worlds save an optional versioned postseason record. Each entry holds the accepted stage and acting role. Only settled series and their scores are persisted. The saved calendar provides the stage windows without assigning each game a date. Earlier single-turn worlds and completed season archives retain their saved results and formats. [Staged playoff evidence](audits/NBA-SHARED-STAGED-POSTSEASON-2026-12-16.md)
 
+A newly accepted linked NBA rollover can store the opening payroll, cap, prior assessed tax hold and room in its existing season event. The active view reads the latest roster and keeps the opening snapshot available after a signing. Earlier rollover events keep their existing payload. [Opening payroll](audits/NBA-SHARED-OPENING-PAYROLL-2026-12-16.md)
+
+Soccer Career can attach a versioned deal ledger to an admitted world. Accepted extension, loan and transfer entries retain the effective season, clubs, term and wage. A transfer also keeps the accepted fee. A deal ID uses the stored world and sequence. The timeline reads this saved ledger after acknowledgement. [Career deal history](audits/SOCCER-CAREER-DEAL-HISTORY-2026-12-16.md)
+
 The optional NHL Front Office regular-season goal book records the managed club's final counts against its accepted bookings and winner. Each overtime result must have a one-goal margin. Invalid goals leave independently accepted outcomes and calendar information available. Earlier careers keep their winner-only data. [Goal archive](audits/NHL-FRONT-OFFICE-REGULAR-GOALS-2026-12-15.md)
 
 The optional NHL Front Office playoff scorebook records goal totals in each series' played order. The reader checks every scored winner and the clinch against the accepted aggregate and isolates any contradictory series. Individual playoff dates, venues and overtime status remain unknown. [Playoff goal archive](audits/NHL-FRONT-OFFICE-PLAYOFF-GOALS-2026-12-15.md)

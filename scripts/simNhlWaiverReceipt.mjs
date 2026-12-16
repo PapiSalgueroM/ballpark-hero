@@ -73,7 +73,8 @@ try {
     await writeFile(path.join(folder, 'entry.ts'), `export { run } from '${path.join(root, fixture).replaceAll('\\', '/')}';\n`);
     const built = await build({ entryPoints: [path.join(folder, 'entry.ts')], outfile: path.join(folder, 'product.mjs'), bundle: true,
       platform: 'node', format: 'esm', packages: 'external', jsx: 'automatic', logLevel: 'silent', metafile: true,
-      alias: { '@/components/nhl-front-office/NhlFrontOfficeBoard': path.join(folder, 'Board.tsx'), '@': path.join(root, 'src') },
+      alias: { '@/components/nhl-front-office/NhlFrontOfficeBoard': path.join(folder, 'Board.tsx'), '@': path.join(root, 'src'),
+        'lz-string': fileURLToPath(import.meta.resolve('lz-string')) },
       plugins: [{ name: 'explicit-quiet-completion-boundaries', setup(builder) {
         builder.onResolve({ filter: /useGameCompletion|(?:\/|^)completions(?:\.ts)?$|ShareButtons/ }, args => ({ path: args.path, namespace: 'quiet' }));
         builder.onLoad({ filter: /.*/, namespace: 'quiet' }, args => ({ contents: args.path.includes('useGameCompletion') ? 'export const useGameCompletion=()=>undefined;'
@@ -87,7 +88,8 @@ try {
     const reportFile = path.join(receipts, `${current || 'normal'}.json`), transport = path.join(receipts, `${current || 'normal'}-transport.txt`);
     const child = spawnSync(process.execPath, ['--require', path.join(root, 'scripts/lib/offlineTransport.cjs'), path.join(folder, 'runner.mjs')], {
       cwd: root, encoding: 'utf8', timeout: 120000, maxBuffer: 4 * 1024 * 1024,
-      env: { ...process.env, NODE_ENV: 'test', NHL_WAIVER_REPORT: reportFile, SIM_OFFLINE_RECEIPT: transport } });
+      env: { ...process.env, NODE_ENV: 'test', NHL_WAIVER_REPORT: reportFile, NHL_WAIVER_PHYSICAL_ORIGINAL: current === 'original' ? '1' : '0',
+        SIM_OFFLINE_RECEIPT: transport } });
     const output = `${child.stdout || ''}\n${child.stderr || ''}`;
     await writeFile(path.join(receipts, `${current || 'normal'}.log`), output);
     await writeFile(path.join(receipts, `${current || 'normal'}-child.json`), JSON.stringify({ status: child.status, signal: child.signal, error: child.error?.message ?? null }, null, 2));

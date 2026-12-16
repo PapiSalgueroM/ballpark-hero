@@ -55,6 +55,7 @@ import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } 
 import { CHAMPIONSHIP_PROMOTION_2026 } from '@/lib/soccerCareerChampionshipPromotion';
 import { advancePlayedLeagueWithArchive } from '@/lib/soccerCareerPlayedLeagueEvents';
 import { restoreSoccerCareerCheckpoint } from '@/lib/soccerCareerCheckpoint';
+import { readSoccerCareerDeals, recordSoccerCareerDeal } from '@/lib/soccerCareerDealHistory';
 import { recordCompletion, recordActivity, recordStreakDay } from '@/lib/completions';
 import { toast } from 'sonner';
 import SoccerCareer from '@/pages/SoccerCareer';
@@ -481,7 +482,10 @@ describe('Soccer Career failed write recovery', () => {
     expect(m.attempts).toHaveLength(3); expect(new Set(m.attempts).size).toBe(1); expect(localStorage.getItem(KEY)).toBe(m.raw);
     expect(m.removes).not.toHaveBeenCalledWith(KEY); expect(localStorage.getItem(FENCE)).toBeNull(); expect(toast.error).toHaveBeenCalledTimes(1); noReplay(); expect(recordCompletion).not.toHaveBeenCalled();
   });
-  it.each(['extension', 'loan', 'transfer'] as const)('confirms the %s only after an exact career write', async kind => {
+  it.each([
+    ['extension', false], ['loan', false], ['transfer', false],
+    ['extension', true], ['loan', true], ['transfer', true],
+  ] as const)('confirms the %s only after an exact career write (saved world %s)', async (kind, scoped) => {
     const club = E.FALLBACK_CLUBS.find(row => row.name === 'Arsenal')!;
     const destination = E.FALLBACK_CLUBS.find(row => row.name === 'Wolves')!;
     const offer: E.ContractOffer = { club: destination, contractYears: kind === 'loan' ? 1 : 3, wage: 32000, transferFee: 0, isLoan: kind === 'loan' };
@@ -491,6 +495,8 @@ describe('Soccer Career failed write recovery', () => {
       transferSituation: kind === 'extension' ? { type: 'contract_expiry', offers: [] }
         : kind === 'transfer' ? { type: 'one_offer', offer } : { type: 'no_interest' },
       pendingLoanOffers: kind === 'loan' ? [offer] : null };
+    const worldId = '00000000000000000000000000000521';
+    if (scoped) fixture.playedMatchArchive = { worldId, events: [] };
     const m = mount(fixture), before = read(), raw = localStorage.getItem(KEY);
     const next = kind === 'extension' ? E.signExtension(copy(before)) : kind === 'loan' ? E.acceptLoan(copy(before), offer) : E.acceptOffer(copy(before), offer);
     expect(next).toMatchObject({ phase: 'playing', currentClub: kind === 'extension' ? club.name : destination.name });
@@ -501,11 +507,22 @@ describe('Soccer Career failed write recovery', () => {
     const name = kind === 'extension' ? /Sign Extension with Arsenal/ : kind === 'loan' ? /Go on loan/ : 'Sign contract';
     const button = m.view.getByRole('button', { name });
     const message = kind === 'extension' ? 'Contract extended!' : kind === 'loan' ? 'Off on loan to Wolves for the season' : 'Signed with Wolves!';
+    const sign = vi.spyOn(E, kind === 'extension' ? 'signExtension' : kind === 'loan' ? 'acceptLoan' : 'acceptOffer');
+    const beforeClick = m.attempts.length;
     m.refuse(true);
-    fireEvent.click(button); assertWarning(m.view);
+    act(() => { fireEvent.click(button); fireEvent.click(button); });
+    assertWarning(m.view);
+    expect(sign).toHaveBeenCalledTimes(1);
+    expect(m.attempts.length).toBe(beforeClick + 1);
     const pending = m.attempts.at(-1);
-    expect(pending && JSON.parse(pending)).toEqual(next);
+    const expected = scoped ? { ...next, dealHistory: { version: 1, worldId, deals: [{
+      kind, ...(kind === 'transfer' ? { fee: 0 } : {}), id: `${worldId}:deal:1`,
+      season: E.nextSeasonYear(before), from: club.name, club: next.currentClub,
+      years: kind === 'loan' ? 1 : next.contractYearsLeft, weeklyWage: next.weeklyWage,
+    }] } } : next;
+    expect(pending && JSON.parse(pending)).toEqual(expected);
     expect(localStorage.getItem(KEY)).toBe(raw);
+    expect(m.view.queryByText('Career deals')).toBeNull();
     expect(toast.success).not.toHaveBeenCalledWith(message, expect.anything());
     expect(m.view.container.querySelector('[data-signed-slip]')).toBeNull();
     const count = m.attempts.length;
@@ -516,6 +533,33 @@ describe('Soccer Career failed write recovery', () => {
     expect(toast.success).toHaveBeenCalledExactlyOnceWith(message, expect.objectContaining({ position: 'top-center' }));
     expect(m.view.container.querySelector('[data-signed-slip]')).toBeVisible();
     expect(localStorage.getItem(OTHER)).toBe('untouched progress'); noReplay();
+    if (!scoped) { expect(m.view.queryByText('Career deals')).toBeNull(); return; }
+    const accepted = read();
+    m.view.unmount(); vi.restoreAllMocks(); vi.spyOn(Math, 'random').mockReturnValue(0.52);
+    const reopened = mount(accepted);
+    expect(localStorage.getItem(KEY)).toBe(pending);
+    const panel = reopened.view.getByText('Career deals');
+    const deal = panel.parentElement?.querySelector(`[data-career-deal=${kind}]`);
+    expect(deal).toHaveTextContent(next.currentClub);
+    expect(deal).toHaveTextContent(E.formatWage(next.weeklyWage));
+    expect(reopened.view.container.querySelector('[data-signed-slip]')).toBeNull();
+  });
+  it('keeps accepted deal history through a later season and withholds a copy from another world', () => {
+    const worldId = '00000000000000000000000000000521';
+    const arsenal = E.FALLBACK_CLUBS.find(row => row.name === 'Arsenal')!;
+    const wolves = E.FALLBACK_CLUBS.find(row => row.name === 'Wolves')!;
+    const before: E.CareerState = { ...nativeCareer(), playedMatchArchive: { worldId, events: [] },
+      age: 23, currentClub: arsenal.name, currentClubCountry: arsenal.country, currentClubTier: arsenal.tier,
+      currentLeague: arsenal.league, currentClubColor: arsenal.color, phase: 'transfer_window', contractYearsLeft: 2, weeklyWage: 26000 };
+    const offer: E.ContractOffer = { club: wolves, isLoan: true, contractYears: 1, wage: 26000, transferFee: 0 };
+    const onLoan = recordSoccerCareerDeal(before, E.acceptLoan(before, offer), E.nextSeasonYear(before), { kind: 'loan' });
+    const later = E.advanceProSeason(onLoan, E.FALLBACK_CLUBS, true);
+    expect(later.seasons).toHaveLength(onLoan.seasons.length + 1);
+    expect(readSoccerCareerDeals(later)).toEqual(readSoccerCareerDeals(onLoan));
+    expect(readSoccerCareerDeals(later)[0]).toMatchObject({ id: `${worldId}:deal:1`, from: arsenal.name, club: wolves.name, years: 1 });
+    const foreign: E.CareerState = { ...later, playedMatchArchive: { worldId: '00000000000000000000000000000522', events: [] } };
+    expect(readSoccerCareerDeals(foreign)).toEqual([]);
+    expect(foreign.dealHistory).toEqual(onLoan.dealHistory);
   });
   it('retries the actually earned training result exactly once and restores it on the next mount', async () => {
     const m = mount(), before = read(), oldBytes = localStorage.getItem(KEY), expected = copy(E.applyTrainingResult(copy(before), 'pace', 80));
