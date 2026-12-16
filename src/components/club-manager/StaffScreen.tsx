@@ -190,6 +190,11 @@ export function StaffScreen({ career, onHire, onSack, onMatch, onLetGo }: StaffS
                     {profile?.appointedSeason !== undefined && (
                       <div className="text-[9px] text-muted-foreground">In post since season {profile.appointedSeason}</div>
                     )}
+                    {profile?.appointmentFee !== undefined && (
+                      <div className="text-[9px] text-muted-foreground">
+                        {profile.appointmentFee > 0 ? `Hiring fee ${money(profile.appointmentFee)}` : 'No hiring fee'}
+                      </div>
+                    )}
                   </div>
                   <span className="shrink-0">
                     {person ? (

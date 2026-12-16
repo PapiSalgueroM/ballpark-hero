@@ -20,9 +20,9 @@ try {
   if (control) {
     const changes = {
       unconfirm: ['onClick={() => setConfirm({ post, personId: person.id })}', 'onClick={() => { setConfirm({ post, personId: person.id }); onSack(post); }}'],
-      close: ['    callback();', '    callback();\n    setOpen(null);'],
+      close: ['    void afterClubManagerSave(callback(), saved => {', '    setOpen(null);\n    void afterClubManagerSave(callback(), saved => {'],
       uncued: ["styles.committed)}>{cue.text}", "false && styles.committed)}>{cue.text}"],
-      unfocus: ['posts.current[request.post]?.focus({ preventScroll: true });', 'void posts.current[request.post];'],
+      unfocus: ['posts.current[post]?.focus({ preventScroll: true });', 'void posts.current[post];'],
     };
     const [anchor, replacement] = changes[control];
     assert.equal(source.split(anchor).length - 1, 1, 'Actual outcome binding must occur exactly once');
@@ -37,7 +37,7 @@ try {
     await writeFile(copy, changed);
     env.NO_DOUBLE_SWAP = JSON.stringify({ '@/components/club-manager/StaffScreen': copy });
   }
-  const run = spawnSync(process.execPath, [path.join(root, 'node_modules/vitest/vitest.mjs'), 'run', 'src/test/staffScreen.test.tsx', '--reporter=verbose'], { cwd: root, env, encoding: 'utf8', timeout: 120000 });
+  const run = spawnSync(process.execPath, [path.join(root, 'node_modules/vitest/vitest.mjs'), 'run', 'src/test/staffScreen.test.tsx', '--reporter=verbose', '--maxWorkers=1', '--minWorkers=1', '--no-file-parallelism'], { cwd: root, env, encoding: 'utf8', timeout: 120000 });
   const output = `${run.stdout || ''}\n${run.stderr || ''}`;
   const diagnostic = output.slice(-2500);
   process.stdout.write(control ? output.split('\n').filter(line => /[✓×]|FAIL |Tests\s|Test Files|Duration/.test(line)).join('\n') + '\n' + diagnostic + '\n' : output);

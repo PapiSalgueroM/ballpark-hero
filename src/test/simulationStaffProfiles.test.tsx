@@ -46,6 +46,22 @@ describe('staff profiles on saved management routes', () => {
     expect(simulationStaffProfile(null, 'Assistant', 12, 2026)).toBeNull();
   });
 
+  it('accepts the fee for a recorded current appointment and omits contradictory data', () => {
+    const person = { name: 'Ellis Morgan', level: 7, potential: 11, since: 2026 };
+    for (const appointmentFee of [0, 2.2]) {
+      expect(simulationStaffProfile({ ...person, appointmentFee }, 'Assistant', 12, 2026)).toMatchObject({
+        appointedSeason: 2026, appointmentFee,
+      });
+    }
+    for (const appointmentFee of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const profile = simulationStaffProfile({ ...person, appointmentFee }, 'Assistant', 12, 2026);
+      expect(profile).not.toHaveProperty('appointmentFee');
+      expect(profile).not.toHaveProperty('appointedSeason');
+    }
+    expect(simulationStaffProfile({ ...person, since: 2027, appointmentFee: 1 }, 'Assistant', 12, 2026))
+      .not.toHaveProperty('appointmentFee');
+  });
+
   it.each(['complete', 'legacy'] as const)('reads the Club Manager staff desk over a %s save without writing it', async kind => {
     const career = startCareer('Everton');
     career.season = 3;

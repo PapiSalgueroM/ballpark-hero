@@ -89,3 +89,5 @@ The optional NHL Front Office regular-season goal book records the managed club'
 The optional NHL Front Office playoff scorebook records goal totals in each series' played order. The reader checks every scored winner and the clinch against the accepted aggregate and isolates any contradictory series. Individual playoff dates, venues and overtime status remain unknown. [Playoff goal archive](audits/NHL-FRONT-OFFICE-PLAYOFF-GOALS-2026-12-15.md)
 
 NFL Front Office now projects its saved single-game playoff ties into shared completed matches. The reader uses the same tie IDs, original home and away scores, and logical rounds 18 through 21. The existing bracket and earlier save format remain the authority. [NFL playoff matches](audits/NFL-FRONT-OFFICE-PLAYOFF-MATCHES-2026-12-15.md)
+
+Club Manager records an optional appointment fee on a newly hired staff member. The same save commits the new holder and the charge. Older staff and generated opening roles have no fee to display. Staying at the club carries the appointment through summer. [Club Manager appointment record](audits/CLUB-MANAGER-STAFF-APPOINTMENTS-2026-12-15.md)

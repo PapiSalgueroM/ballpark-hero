@@ -1,5 +1,6 @@
 /** Inspect saved staff profiles in built routes while another tab holds the save lock. */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -13,10 +14,16 @@ assert(['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname), 'Use a loopb
 const control = process.env.STAFF_PROFILE_CONTROL;
 assert(!control || control === 'same-byte-write', 'Unknown staff profile proof control.');
 const holderPage = new URL('/__staff_profile_holder', site).href;
+const appointments = process.argv.includes('--appointments');
+const appointmentBundle = process.env.STAFF_APPOINTMENT_BUNDLE;
+if (appointments) {
+  assert(!control, 'The read-only profile control requires the ordinary profile check.');
+  assert(/^index-[\w-]+\.js$/.test(appointmentBundle ?? ''));
+}
 const { outputFiles } = await build({
   stdin: { resolveDir: root, loader: 'ts', contents: `
-    import { startCareer } from './src/lib/clubManager';
-    import { staffOf } from './src/lib/clubManagerStaff';
+    import { money, startCareer } from './src/lib/clubManager';
+    import { staffOf, staffShortlist } from './src/lib/clubManagerStaff';
     import { SAVE_KEY as CLUB_SAVE_KEY } from './src/lib/clubManagerSaveKeys';
     import { careerSaveLockName } from './src/lib/careerSaveLock';
     import { initNbaLeague } from './src/lib/nbaFrontOffice';
@@ -56,9 +63,18 @@ const { outputFiles } = await build({
       ];
       return worlds.map(world => ({ ...world, lock: careerSaveLockName(world.route, world.key) }));
     }
+    export function createAppointmentFixture(promotion) {
+      const opening = seeds(false)[0];
+      const career = JSON.parse(opening.bytes);
+      career.staff.attack = null;
+      const candidate = staffShortlist(career, 'attack').find(row => row.person.academy === promotion);
+      if (!candidate) throw new Error('The appointment fixture has no candidate');
+      return { key: opening.key, bytes: JSON.stringify(career), candidate, beforeBudget: career.budget,
+        feeLabel: candidate.fee ? 'Hiring fee ' + money(candidate.fee, career) : 'No hiring fee' };
+    }
   ` }, bundle: true, write: false, format: 'esm', platform: 'node', define: { 'import.meta.env': '{}' },
 });
-const { seeds } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
+const { seeds, createAppointmentFixture } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
 const cases = [false, true].flatMap(legacy => seeds(legacy).map(fixture => ({ ...fixture, legacy })));
 for (const { route, bytes, person, lock, staffKey, legacy } of cases) {
   assert(person?.name && lock, 'Every fixture must include a named incumbent and its route save lock.');
@@ -159,6 +175,78 @@ async function check(browser, width, { route, key, bytes, person, lock, legacy }
   }
 }
 
+async function checkAppointment(browser, width, promotion) {
+  const { key, bytes, candidate, beforeBudget, feeLabel } = createAppointmentFixture(promotion);
+  const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block',
+    storageState: { cookies: [], origins: [{ origin: site.origin, localStorage: [
+      { name: key, value: bytes }, { name: 'cookie-consent', value: 'essential' },
+    ] }] } });
+  try {
+    await context.route('**/*', request => {
+      const current = request.request();
+      return new URL(current.url()).origin === site.origin && ['GET', 'HEAD'].includes(current.method())
+        ? request.continue() : request.abort();
+    });
+    await context.routeWebSocket('**/*', socket => socket.close());
+    await context.addInitScript(key => {
+      const write = Storage.prototype.setItem;
+      window.staffAppointment = { ignore: false, writes: [] };
+      Storage.prototype.setItem = function (k, value) {
+        if (this === localStorage && k === key) {
+          window.staffAppointment.writes.push(value);
+          if (window.staffAppointment.ignore) return;
+        }
+        return write.call(this, k, value);
+      };
+    }, key);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.setDefaultTimeout(15000);
+    const saved = () => page.evaluate(key => localStorage.getItem(key), key);
+    const open = async () => {
+      const response = await page.goto(new URL('/club-manager', site).href, { waitUntil: 'domcontentloaded' });
+      assert((await response.text()).includes('/assets/' + appointmentBundle));
+      await page.getByTestId('cm-slot-1').getByRole('button', { name: 'Resume Career', exact: true }).click();
+      await page.getByRole('button').filter({ has: page.getByText('Staff', { exact: true }) }).click();
+    };
+    await open();
+    const post = page.getByRole('group', { name: 'Attack coach post', exact: true });
+    await post.getByRole('button', { name: 'Find one', exact: true }).click();
+    const target = page.locator('[data-staff-candidate="' + candidate.person.id + '"]');
+    await target.getByText(candidate.person.name, { exact: true }).waitFor();
+    const action = target.getByRole('button', { name: promotion ? 'Promote' : /^Hire/ });
+    const before = await saved();
+    assert.equal(JSON.parse(before).staff.attack, null);
+    await page.evaluate(() => { window.staffAppointment = { ignore: true, writes: [] }; });
+    await action.click();
+    await page.getByText('The staff change could not be saved. Try again.', { exact: true }).waitFor();
+    assert(await saved() === before, 'Refusal replaced the accepted career');
+    assert.match(await post.innerText(), /Attack coach: nobody/);
+    const refused = await page.evaluate(() => window.staffAppointment.writes.length);
+    assert(refused > 0);
+    await page.evaluate(() => { window.staffAppointment.ignore = false; });
+    await action.click();
+    await post.getByText(promotion ? 'Academy staff member promoted.' : 'Staff member hired.', { exact: true }).waitFor();
+    const accepted = await saved();
+    const { staff, budget } = JSON.parse(accepted);
+    assert.deepEqual([staff.attack.id, staff.attack.since, staff.attack.appointmentFee],
+      [candidate.person.id, candidate.person.since, candidate.fee], 'STAFF_APPOINTMENT_ACCEPTED');
+    assert.equal(budget, Math.round((beforeBudget - candidate.fee) * 100) / 100);
+    const writes = await page.evaluate(() => window.staffAppointment.writes);
+    assert(writes.length > refused && writes.every(row => row === accepted), 'Refused and retried appointments differ');
+    await post.getByText('In post since season ' + candidate.person.since, { exact: true }).waitFor();
+    await post.getByText(feeLabel, { exact: true }).waitFor();
+    await open();
+    await post.getByText(feeLabel, { exact: true }).waitFor();
+    assert(await saved() === accepted, 'Reload changed the accepted appointment bytes');
+    assert.deepEqual(errors, []);
+    console.log('PASS Club Manager ' + (promotion ? 'promotion' : 'hire') + ' at ' + width + 'px. Exact retry and reload. Fee ' + candidate.fee);
+  } finally {
+    await context.close();
+  }
+}
+
 const server = process.env.BASE ? null : spawn(process.execPath,
   ['scripts/lib/hostLikeServer.mjs', 'dist', String(port)], { cwd: root, stdio: 'inherit', windowsHide: true });
 let browser;
@@ -167,9 +255,20 @@ try {
     if (i === 49) throw Error('The loopback build did not start.');
     await delay(200);
   }
+  if (appointments) {
+    assert(/^index-[\w-]+\.js$/.test(appointmentBundle ?? ''));
+    const response = await fetch(new URL('/assets/' + appointmentBundle, site));
+    assert(response.ok);
+    assert.equal(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'),
+      process.env.STAFF_APPOINTMENT_SHA256);
+  }
   browser = await chromium.launch({ headless: true });
   for (const width of (process.env.WIDTH ? [Number(process.env.WIDTH)] : [390, 1280])) {
-    for (const fixture of cases) await check(browser, width, fixture);
+    if (appointments) {
+      for (const promotion of [false, true]) await checkAppointment(browser, width, promotion);
+    } else {
+      for (const fixture of cases) await check(browser, width, fixture);
+    }
   }
 } finally {
   await browser?.close();
