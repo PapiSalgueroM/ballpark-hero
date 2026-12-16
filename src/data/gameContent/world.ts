@@ -2,6 +2,40 @@ import type { GameContentMap } from './types';
 
 // World, Olympic and game-show style guides. Casual human tone, no em dashes anywhere.
 export const WORLD_CONTENT: GameContentMap = {
+  '/career-hub': {
+    intro: [
+      'Pick a sport and a job. Take an athlete through a season or make decisions for a team, a programme or a competitor. The Career Hub brings the established games and new fictional competitions together.',
+      'In the new circuits, results come from your preparation, your strategy and every rival in the field. You can revisit a contest from the schedule and compare it with the season table.',
+    ],
+    howToPlay: [
+      'Choose My Career or Manager under your sport. Existing games open with their own rules and saved careers.',
+      'In a new circuit, name your character and pick a role and starting strength. Check the competition format before starting.',
+      'Choose a training plan, an off-field decision and a strategy. Check your projected rating and energy before competing.',
+      'Open Development to spend experience or bring in a specialist. Review results in the season log and compare rivals in Standings.',
+      'Open Quick sim options to play a stretch of events with the same tactic. It uses your first plan, then chooses free options, rests below 80 energy and stops for setbacks.',
+      'In the offseason, you can stay or accept an offer from another team. Check the changes to trust and funding before you sign. Signing a funding agreement confirms your destination and starts next season.',
+    ],
+    rules: [
+      'Each fictional circuit has its own scoring, schedule and tie breaks. The setup shows them before you play.',
+      'Readiness below 70 reduces effective ratings. Below 60, a setback can reduce performance for the next two events. Recovery days help restore energy.',
+      'One specialist works for the rest of the season. Permanent skills have three ranks. At rank three a trait adds four more points to that skill during competition. Spend 110 XP on a peak to add up to six more for one event. Skills cap at 99.',
+      'Athletes in the college circuits play up to four seasons. Other new careers last up to twelve seasons. Each sport and role has a separate save in this browser.',
+    ],
+    example: [
+      'Before a tennis event on a slow surface, choose recovery to restore energy and use longer rallies to test your opponent. Check the match scores after the draw plays out.',
+      'A sponsor appearance could pay for a specialist, but the energy cost might affect the next tournament. Compare both plans before committing.',
+    ],
+    tips: [
+      'Check the calendar before paying for a specialist. The boost expires when the season ends.',
+      'Use the funding offer that fits your results. A guaranteed payment can beat a large bonus if you rarely reach the target.',
+      'Look at the event report when your rank changes. A rival may have earned enough points to pass you even after a good performance.',
+    ],
+    faqs: [
+      { q: 'Are the new competitions official leagues?', a: 'No. They use fictional fields, simulated budgets and custom seasons. Check the format panel for the exact scoring rules.' },
+      { q: 'Will a new career replace my other saves?', a: 'Existing games retain their own saves. The new circuits store one career per sport and job. Starting over in that slot requires confirmation.' },
+      { q: 'Can I play both roles?', a: 'Yes. Return to Career Hub to choose the other role. Each one advances independently.' },
+    ],
+  },
   '/rank-em': {
     intro: [
       "One stat, five players, one shot at the right order. Rank 'Em names a career stat, gives you five greats who sit near the top of it, and asks you to place them most to fewest.",

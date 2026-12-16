@@ -1388,6 +1388,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             onSlot={g.setXiSlot}
             onSwap={g.swapXiSlots}
             onAutoPick={g.autoPick}
+            onCommitRotation={g.commitClubAction}
             onDuty={g.setSlotDuty}
             onSetPiece={g.assignSetPiece}
             onAutoSetPieces={g.autoPickSetPieces}

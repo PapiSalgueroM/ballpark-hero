@@ -11,7 +11,22 @@ export interface FinderFilters {
   position?: string;
   noSalaryIncrease?: boolean;
   keepPicks?: boolean;
+  maxSalary?: number;
+  maxAge?: number;
+  minRating?: number;
+  sort?: 'value' | 'role' | 'fit' | 'upside';
 }
+
+export interface FinderFinance {
+  payroll: number;
+  room: number;
+  deadMoney?: number;
+  tax?: number;
+  apron?: string;
+}
+
+interface FinanceChange { before: FinderFinance; after: FinderFinance }
+interface DepthChange { position: string; before: number[]; after: number[]; slots: number }
 
 export interface FinderOffer {
   teamId: string;      // who is offering
@@ -21,12 +36,55 @@ export interface FinderOffer {
   playerOvr: number;
   playerAge: number;
   playerSalary: number;
+  playerYears?: number;
   sweeten: boolean;    // true = you must attach one of your picks
+  pickRound?: number;
   gain: number;        // their player's trade value minus yours (pick cost discounted)
+  role?: 'Core' | 'Depth' | 'Unavailable';
+  depth?: DepthChange[];
+  finances?: { mine: FinanceChange; partner: FinanceChange };
 }
 
-interface FinderPlayer { id: string; name: string; pos: string; age: number; ovr: number; salary: number }
+export interface FinderPlayer {
+  id: string;
+  name: string;
+  pos: string;
+  age: number;
+  ovr: number;
+  salary: number;
+  years?: number;
+  out?: number;
+}
 interface FinderTeam { players: FinderPlayer[]; picks: unknown[] }
+export type FinderDepthSlots = Readonly<Record<string, number>>;
+
+export function hasFinderFilters(filters: FinderFilters): boolean {
+  return Boolean(filters.position || filters.noSalaryIncrease || filters.keepPicks
+    || filters.maxSalary !== undefined || filters.maxAge !== undefined || filters.minRating !== undefined);
+}
+
+function positionDepth(players: readonly FinderPlayer[], position: string, slots: number) {
+  return players.filter(p => p.pos === position && !p.out).sort((a, b) => b.ovr - a.ovr).slice(0, slots);
+}
+
+export function finderRosterNeeds(players: readonly FinderPlayer[], positions: readonly string[], depthSlots: FinderDepthSlots) {
+  return positions.map(position => {
+    const slots = depthSlots[position] ?? 1;
+    const core = positionDepth(players, position, slots);
+    return { position, openSlots: slots - core.length, rating: core[core.length - 1]?.ovr ?? 0 };
+  }).sort((a, b) => b.openSlots - a.openSlots || a.rating - b.rating || a.position.localeCompare(b.position)).slice(0, 3);
+}
+
+function compareOffers(a: FinderOffer, b: FinderOffer, sort: FinderFilters['sort']): number {
+  const role = { Core: 2, Depth: 1, Unavailable: 0 };
+  const fit = (offer: FinderOffer) => (offer.depth ?? []).reduce((sum, line) => (
+    sum + line.after.reduce((n, rating) => n + rating, 0) - line.before.reduce((n, rating) => n + rating, 0)
+  ), 0);
+  if (sort === 'role') return role[b.role ?? 'Depth'] - role[a.role ?? 'Depth'] || b.playerOvr - a.playerOvr || b.gain - a.gain;
+  if (sort === 'fit') return fit(b) - fit(a) || b.gain - a.gain;
+  if (sort === 'upside') return a.playerAge - b.playerAge || b.playerOvr - a.playerOvr || b.gain - a.gain;
+  return b.gain - a.gain;
+}
 
 type TradeResult = 'accepted' | 'rejected' | 'invalid';
 type TradeFn<T> = (my: T, their: T, myId: string, theirId: string, sweeten: boolean, cap: number) => TradeResult;
@@ -49,7 +107,10 @@ export function findTrades<T extends FinderTeam>(
     pickPenalty?: number;
     cloneTeam?: (t: T) => T;
     filters?: FinderFilters;
-    isEligible?: (teamId: string, playerId: string) => boolean;
+    isEligible?: (teamId: string, playerId: string, sweeten: boolean) => boolean;
+    depthSlots?: FinderDepthSlots;
+    roster?: (team: T) => readonly FinderPlayer[];
+    finances?: (team: T, trade?: { partner: T; outgoing: FinderPlayer }) => FinderFinance;
   },
 ): FinderOffer[] {
   const maxOffers = opts?.maxOffers ?? 4;
@@ -65,7 +126,10 @@ export function findTrades<T extends FinderTeam>(
   const mine = myTeam?.players.find(p => p.id === myPlayerId);
   if (!myTeam || !mine) return [];
   const myValue = valueFn(mine);
-  const offers: FinderOffer[] = [];
+  const offers: Array<{ offer: FinderOffer; myClone: T; theirClone: T; target: FinderPlayer }> = [];
+  const roster = opts?.roster ?? ((team: T) => team.players);
+  const depthSlots = opts?.depthSlots;
+  const active = roster(myTeam);
   /* Round 829: each probe still gets a fresh deep copy, but each team is
      written out once rather than once per probe. Nothing here touches the
      originals, so the copy is the same; MLB's 26 man rosters doubled both
@@ -77,12 +141,15 @@ export function findTrades<T extends FinderTeam>(
     if (teamId === myTeamId) continue;
     // Probe their roster, best players first, and keep only this team's
     // single best accepted deal so the list spans several franchises.
-    let best: FinderOffer | null = null;
+    let best: typeof offers[number] | null = null;
     const sorted = [...theirTeam.players].sort((a, b) => b.ovr - a.ovr);
     const theirJson = cheap ? null : JSON.stringify(theirTeam);
     for (const target of sorted) {
       if (filters?.position && target.pos !== filters.position) continue;
       if (filters?.noSalaryIncrease && target.salary > mine.salary) continue;
+      if (filters?.maxSalary !== undefined && target.salary > filters.maxSalary) continue;
+      if (filters?.maxAge !== undefined && target.age > filters.maxAge) continue;
+      if (filters?.minRating !== undefined && target.ovr < filters.minRating) continue;
       // try the pickless deal first; only spend a pick when we must
       for (const sweeten of [false, true]) {
         if (sweeten && (filters?.keepPicks || myTeam.picks.length === 0)) continue;
@@ -93,15 +160,29 @@ export function findTrades<T extends FinderTeam>(
         const theirClone = cheap ? cheap(theirTeam) : JSON.parse(theirJson!) as T;
         if (tradeFn(myClone, theirClone, myPlayerId, target.id, sweeten, cap) === 'accepted') {
           // A club-specific cap check applies to the players even if a pick is included.
-          if (opts?.isEligible && !opts.isEligible(teamId, target.id)) break;
+          if (opts?.isEligible && !opts.isEligible(teamId, target.id, sweeten)) break;
           const gain = valueFn(target) - myValue - (sweeten ? pickPenalty : 0);
-          if (!best || gain > best.gain) {
-            best = {
-              teamId, playerId: target.id, playerName: target.name, playerPos: target.pos,
-              playerOvr: target.ovr, playerAge: target.age, playerSalary: target.salary,
-              sweeten, gain: Math.round(gain * 10) / 10,
-            };
+          const pick = sweeten ? myTeam.picks[myTeam.picks.length - 1] : null;
+          const offer: FinderOffer = {
+            teamId, playerId: target.id, playerName: target.name, playerPos: target.pos,
+            playerOvr: target.ovr, playerAge: target.age, playerSalary: target.salary, playerYears: target.years,
+            sweeten, pickRound: typeof pick === 'number' ? pick : undefined, gain,
+          };
+          if (depthSlots) {
+            const next = roster(myClone);
+            const incoming = positionDepth(next, target.pos, depthSlots[target.pos] ?? 1);
+            offer.role = target.out || !next.some(p => p.id === target.id) ? 'Unavailable'
+              : incoming.some(p => p.id === target.id) ? 'Core' : 'Depth';
+            offer.depth = [...new Set([target.pos, mine.pos])].map(position => {
+              const slots = depthSlots[position] ?? 1;
+              return {
+                position, slots,
+                before: positionDepth(active, position, slots).map(p => p.ovr),
+                after: positionDepth(next, position, slots).map(p => p.ovr),
+              };
+            });
           }
+          if (!best || compareOffers(offer, best.offer, filters?.sort) < 0) best = { offer, myClone, theirClone, target };
           break; // pickless accepted: no need to probe the sweetened version
         }
       }
@@ -109,5 +190,14 @@ export function findTrades<T extends FinderTeam>(
     if (best) offers.push(best);
   }
 
-  return offers.sort((a, b) => b.gain - a.gain).slice(0, maxOffers);
+  return offers.sort((a, b) => compareOffers(a.offer, b.offer, filters?.sort)).slice(0, maxOffers).map(entry => {
+    const { offer, myClone, theirClone, target } = entry;
+    if (opts?.finances) {
+      offer.finances = {
+        mine: { before: opts.finances(myTeam), after: opts.finances(myClone, { partner: theirClone, outgoing: mine }) },
+        partner: { before: opts.finances(teams[offer.teamId]), after: opts.finances(theirClone, { partner: myClone, outgoing: target }) },
+      };
+    }
+    return { ...offer, gain: Math.round(offer.gain * 10) / 10 };
+  });
 }

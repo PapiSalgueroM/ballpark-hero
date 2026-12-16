@@ -17,6 +17,7 @@ import { InstructionsPicker } from '@/components/club-manager/InstructionsPicker
 import { ratingTint, SecondPositionChips } from '@/components/club-manager/SquadScreen';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { MatchPlansCard } from '@/components/club-manager/MatchPlansCard';
+import { FixtureRotationPlanner } from '@/components/club-manager/FixtureRotationPlanner';
 import { readCustomShape, type CustomShapePoint } from '@/lib/clubManagerPositions';
 
 const PenaltyRoom = lazy(() => import('@/components/club-manager/PenaltyRoom'));
@@ -77,6 +78,7 @@ interface TacticsScreenProps {
   onApplyMatchPlan?: (slot: number) => boolean;
   onDeleteMatchPlan?: (slot: number) => boolean;
   onHalftimePlan?: (plan: HalftimePlan | 'off') => boolean;
+  onCommitRotation?: (make: (current: CareerState) => CareerState | null) => boolean;
   /** Round 782: the hub's pre match card can ask for the shootout tile to be
    *  open on arrival; the screen opens it once and says so. */
   openTileRequest?: 'shootout' | 'setpieces' | null;
@@ -127,7 +129,7 @@ interface TacticsScreenProps {
  */
 export function TacticsScreen({
   career: savedCareer, onFormation, onMentality, onInstructions, theirOpponent, onSlot, onSwap, onAutoPick, onDuty, onSetPiece, onAutoSetPieces,
-  onShootoutOrder, openTileRequest, onOpenTileRequestDone, onSaveMatchPlan, onApplyMatchPlan, onDeleteMatchPlan, onHalftimePlan, onCustomShape,
+  onShootoutOrder, openTileRequest, onOpenTileRequestDone, onSaveMatchPlan, onApplyMatchPlan, onDeleteMatchPlan, onHalftimePlan, onCustomShape, onCommitRotation,
 }: TacticsScreenProps) {
   const career = useMemo(() => withUpcomingMatchAvailability(savedCareer), [savedCareer]);
   const [openSlot, setOpenSlot] = useState<number | null>(null);
@@ -648,6 +650,8 @@ export function TacticsScreen({
         {positionWaiting && <p role="status" className="text-xs text-muted-foreground">Waiting for the saved shape.</p>}
         {positionError && <p role="alert" className="text-xs text-destructive">{positionError}</p>}
       </div>}
+
+      {onCommitRotation && <FixtureRotationPlanner career={savedCareer} onCommit={onCommitRotation} />}
 
       {/* Pitch */}
       <div ref={pitchWrapRef}>

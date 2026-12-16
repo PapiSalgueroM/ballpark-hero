@@ -110,6 +110,13 @@ export function FeaturedStage() {
           </Link>
         ))}
       </div>
+      <Link to="/career-hub" data-google-vignette="false" className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 hover:bg-primary/20">
+        <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <strong className="font-display font-bold">Career Hub</strong>
+          <span className="text-sm">All sports · My Career &amp; Manager</span>
+        </span>
+        <ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
+      </Link>
       <details className={styles.careerMenu}>
         <summary>More career games<ChevronDown aria-hidden="true" /></summary>
         <div className={styles.careerChoices}>

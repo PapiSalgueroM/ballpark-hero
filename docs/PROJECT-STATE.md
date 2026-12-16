@@ -1,3 +1,9 @@
+### December 16, 2026. Career Hub, development and front office decisions
+
+The [Career Hub](audits/career-hub.md) links the existing games and adds ten fictional competitions with independent athlete and manager saves. The new circuits include prepared event simulations, standings, career development, season history, offseason moves and contract decisions.
+
+Soccer Career and the four US pro careers gained optional development choices. Club Manager previews squad rotation against upcoming fixtures. The four US front offices can filter offers and inspect the consequences for both clubs. The new competition sweep completed 1,000 seasons and 14,200 events with independent replays. All 20 new sport and role combinations passed a production browser check.
+
 ### December 16, 2026. Soccer save integrity and master specification baseline
 
 Soccer Career refuses a season start when another tab has moved the save and accepts one start per career state. Club Manager keeps save points and rollback data when the browser refuses to clear a career. The seeded Manager walkthrough now continues from a completed season into Season 2 and checks its league record and the complete next-season save after reload.

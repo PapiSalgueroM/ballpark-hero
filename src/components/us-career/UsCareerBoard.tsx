@@ -77,6 +77,8 @@ import { createUsCareerProspect, loadUsCareerProspect, type UsCareerProspect } f
 import { loadPreDraft, type PreDraftState } from '@/lib/careerPreDraft';
 import { keyedRng } from '@/lib/keyedRng';
 import { bankTrainingRating, trainingBankNote, trainingScore, trainingSessionOpen } from '@/lib/careerTraining';
+import { changeUsCareerDevelopment, prepareUsCareerDevelopment, settleUsCareerDevelopment } from '@/lib/usCareerDevelopment';
+import UsCareerDevelopment from '@/components/us-career/UsCareerDevelopment';
 import { buildCareerDecisionOutcome, type CareerDecisionOutcomeData } from '@/lib/usCareerDecisionOutcome';
 import CareerDecisionOutcome from '@/components/us-career/CareerDecisionOutcome';
 import { answerSummerCard, newSummerSalt, repairSummerOnLoad, seekSummerCard, startSummer, summerCareerKey, summerOn, summerPlace } from '@/lib/usCareerSummer';
@@ -263,6 +265,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   }, [phase]);
   const [practiceOpen, setPracticeOpen] = useState(false);
   const practiceBankedRef = useRef(false);
+  const developmentActionSource = useRef<CareerState | null>(null);
   const practiceButtonRef = useRef<HTMLButtonElement>(null);
   const [teamQuality, setTeamQuality] = useState<number | null>(null);
   const creatorSport = sport.slug === 'nba' ? null : sport.slug;
@@ -926,6 +929,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       return;
     }
 
+    const developmentHealth = prepareUsCareerDevelopment(c, sport.slug);
     /* Round 182: every season starts with a camp, and camps have losers. */
     const campNote = rotation?.held(c) ? rotation.annual(c, teamQuality, Math.random) : sport.campBattle(c, teamQuality, Math.random);
     const programmePreparation = prepareUsCareerProgramme(c, sport.slug);
@@ -934,6 +938,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     restoreUsCareerProgramme(c, programmePreparation);
     const progressNotes = sport.progress(c, Math.random, line.seasonRating);
     settleUsCareerProgramme(c, line, sport.slug, programmePreparation);
+    notes.push(...settleUsCareerDevelopment(c, sport.slug, line, developmentHealth));
     /* Round 469: the paper writes the season up, position aware, and the
        lines stay on the save so the News screen survives a reload. */
     c.headlines = pushHeadlines(c.headlines, sport.headlinesFor(c, line));
@@ -2341,6 +2346,18 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
             setCareer(next);
             persist(next, 'season', teamQuality);
           }} />
+          <UsCareerDevelopment career={career} sport={sport.slug}
+            disabled={!!marketTalk || practiceOpen || !!saveFailure || tradeSaveMoved}
+            onAction={action => {
+              if (phase !== 'season' || developmentActionSource.current === career || pendingSave.current || marketRef.current
+                || practiceOpen || careerSaveMoved(true)) return false;
+              const next = changeUsCareerDevelopment(career, sport.slug, action);
+              if (next === career) return false;
+              developmentActionSource.current = career;
+              setCareer(next);
+              persist(next, 'season', teamQuality);
+              return true;
+            }} />
           <section data-career-practice aria-label="Season practice" className="mt-4 rounded-xl border border-primary/30 bg-gradient-to-br from-primary/15 via-card to-card p-3 text-left">
             <div className="flex items-start justify-between gap-3">
               <div>

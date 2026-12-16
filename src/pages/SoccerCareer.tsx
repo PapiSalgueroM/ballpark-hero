@@ -105,6 +105,7 @@ import type { TrophyCategory } from "@/components/soccer-career/TrophyCabinet";
 import { CareerRecordsTile } from '@/components/soccer-career/CareerRecordsTile';
 import { SeasonAmbitionTile, SeasonAmbitionResult } from '@/components/soccer-career/SeasonAmbitionTile';
 import { PreseasonPlanTile, PreseasonPlanResult } from '@/components/soccer-career/PreseasonPlanTile';
+import { PlayerDevelopmentResult, PlayerDevelopmentTile } from '@/components/soccer-career/PlayerDevelopmentTile';
 import { CareerMentorTile } from '@/components/soccer-career/CareerMentorTile';
 import { coachingStartChoices, type CoachingStartQuote } from '@/lib/soccerCareerCoachingStart';
 import { useSoccerCoachingStart } from '@/hooks/useSoccerCoachingStart';
@@ -676,6 +677,7 @@ function SeasonSummaryCard({ season, position, onContinue, continueRef, appearan
       <SeasonCupExitLine season={season} />
       <SeasonAmbitionResult season={season} />
       <PreseasonPlanResult season={season} />
+      <PlayerDevelopmentResult season={season} position={position} />
       {typeof cornerReport === 'string' && <p data-corner-duty-result className="rounded-lg bg-muted/20 p-3 text-sm">{cornerReport}</p>}
       <CupFirstSeasonReview season={season} />
       <ShieldKickReview season={season} />
@@ -3715,6 +3717,8 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
         </div>
       </div>
 
+      {actionBarFloats && <div ref={setTransferNoticeTarget} data-career-save-notice="" className="empty:hidden" />}
+
       {/* Finances Bar, always visible */}
       {!career.retired && (
         <div className="bg-card/90 backdrop-blur border border-border rounded-xl px-3 py-2 flex items-center justify-between gap-2">
@@ -4132,6 +4136,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
           )}
           {career.phase === "playing" && onCareerPatch && <SeasonAmbitionTile career={career} onCareer={onCareerPatch} />}
           {career.phase === "playing" && onCareerPatch && <PreseasonPlanTile career={career} onCareer={onCareerPatch} />}
+          {career.phase === "playing" && onCareerPatch && <PlayerDevelopmentTile career={career} onCareer={onCareerPatch} />}
           {(career.phase === "playing" || career.phase === "retired") && <CareerMentorTile career={career} onCareer={onCareerPatch} />}
           {career.phase === "playing" && <ReducedRolePlanNote career={career} />}
           {career.phase === "playing" && hasFirstTeamPlacement(career) && (

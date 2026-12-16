@@ -1,0 +1,116 @@
+// Run against a local Vite build. External requests are blocked, and all saves
+// are confined to a new, temporary browser context.
+import assert from 'node:assert/strict';
+import { chromium } from './lib/playwrightLoader.mjs';
+
+const origin = 'http://127.0.0.1:' + Number(process.env.CAREER_PORT || 45904);
+const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+const context = await browser.newContext({ viewport: { width: 1366, height: 940 }, serviceWorkers: 'block' });
+const errors = [];
+await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+await context.addInitScript(() => localStorage.setItem('cookie-consent', 'essential'));
+const page = await context.newPage();
+page.setDefaultTimeout(10000);
+page.on('pageerror', err => errors.push(String(err)));
+const btn = name => page.getByRole('button', { name, exact: true });
+const career = page.locator('[data-career]');
+const snapshot = async name => {
+  if (process.env.CAREER_SHOTS) await page.screenshot({ path: process.env.CAREER_SHOTS + '/' + name + '.png' });
+};
+async function noOverflow(where) {
+  const width = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(width <= 1, where + ' overflows by ' + width + 'px');
+}
+async function resume(path) {
+  const url = new URL(path, origin);
+  const key = 'dukb:career-world:' + url.searchParams.get('sport') + ':' + url.searchParams.get('job');
+  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
+}
+try {
+  await page.goto(origin + '/career-hub', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: 'Career Hub', exact: true }).waitFor();
+  const cards = page.getByRole('region', { name: 'Sports' }).locator('article');
+  assert.equal(await cards.count(), 16);
+  const urls = await cards.locator('a[href^="/career-hub?"]').evaluateAll(items => items.map(el => el.getAttribute('href')));
+  assert.equal(new Set(urls).size, 20);
+  await page.evaluate(() => document.fonts.ready);
+  await noOverflow('directory');
+  await snapshot('directory');
+  await page.getByRole('searchbox').fill('tennis');
+  assert.equal(await cards.count(), 1);
+  await page.getByRole('searchbox').fill('');
+  for (const [i, path] of urls.entries()) {
+    const width = [320, 390, 768, 1366][i % 4];
+    await page.setViewportSize({ width, height: 915 });
+    await noOverflow('directory ' + width);
+    if (!i) await snapshot('directory-320');
+    await cards.locator('a[href="' + path + '"]').click();
+    await career.waitFor();
+    const input = career.getByLabel('Your name');
+    await input.fill('Taylor River');
+    await career.locator('select').first().selectOption({ index: 1 });
+    await career.locator('fieldset label').nth(1).click();
+    await noOverflow(path + ' setup');
+    if (i === 1 || i === 3) { await page.evaluate(() => window.scrollTo(0,0)); await snapshot('setup-' + width); }
+    await btn('Start career').click();
+    await btn('Play event').waitFor();
+    assert.equal((await resume(path)).field[0].skills[1], 80);
+    await career.locator('fieldset').last().locator('label').last().click();
+    await noOverflow(path + ' plan');
+    if (i === 0 || i === 7) { await page.evaluate(() => window.scrollTo(0,0)); await snapshot('plan-' + width); }
+    await btn('Development').click();
+    await career.getByRole('button', { name: /Hire specialist/ }).first().click();
+    assert.equal((await resume(path)).staff, 0);
+    await btn('Next event').click();
+    if (i === 1) await career.getByLabel('Starting unit').selectOption({ index: 4 });
+    await btn('Play event').click();
+    await career.getByText('Decisions, highlights and all results').click();
+    const w = await resume(path);
+    assert.equal(w.events.length, 1);
+    assert.equal(w.events[0].plan, w.events[0].plan.trim());
+    if (i === 1) assert.equal(w.role, 'Cornerback');
+    await noOverflow(path + ' event');
+    if (i === 4 || i === 11) { await page.evaluate(() => window.scrollTo(0,0)); await snapshot('result-' + width); }
+    await btn('Standings').click();
+    await career.getByText('Open a row', { exact: false }).waitFor();
+    await noOverflow(path + ' standings');
+    await btn('Season log').click();
+    await career.getByText('Open a completed event', { exact: false }).waitFor();
+    await noOverflow(path + ' log');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await btn('Play event').waitFor();
+    assert.deepEqual(await resume(path), w);
+    if (i === 0) {
+      await career.getByText('Quick sim options').click();
+      await btn('Sim next 3 events').click();
+      assert.equal((await resume(path)).events.length, 4);
+      await career.getByText('Quick sim options').click();
+      await btn('Sim remaining 3 events').click();
+      await btn('Season review').waitFor();
+      const final = await resume(path);
+      assert.equal(final.history[0].events.length, 7);
+      await noOverflow('offseason');
+      await career.locator('fieldset label').last().click();
+      await snapshot('market');
+      await career.getByRole('button', { name: /Sign ·/ }).first().click();
+      const next = await resume(path);
+      assert.equal(next.season, 2);
+      assert.equal(next.events.length, 0);
+      assert.equal(next.staff, null);
+      assert.notEqual(next.field[0].team, final.field[0].team);
+      assert.equal(next.history[0].entries[0].team, final.field[0].team);
+      await btn('Development').click();
+      await career.getByRole('button', { name: /Upgrade/ }).first().click();
+      assert.equal((await resume(path)).levels[0], 1);
+    }
+    console.log('OK', width, path);
+    await page.getByRole('link', { name: 'Career Hub', exact: true }).first().click();
+    await cards.first().waitFor();
+  }
+  assert.deepEqual(errors, []);
+  console.log('20 career starts, reports, standings, logs and resumes plus season rollover passed.');
+} catch (error) {
+  await snapshot('failure');
+  console.error(page.url(), errors, (await page.locator('body').innerText()).slice(0, 700));
+  throw error;
+} finally { await browser.close(); }

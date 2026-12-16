@@ -32,7 +32,7 @@ import { deadMoneyFor, deadCapUsed, signRefusal, cutRefusal, rosterFullRefusal, 
 import { capNote } from '@/lib/leagueCaps';
 import { leagueNames } from '@/lib/foNames';
 import { foldName } from '@/lib/careerGuess';
-import { findTrades, type FinderFilters, type FinderOffer } from '@/lib/tradeFinder';
+import { findTrades, hasFinderFilters, type FinderFilters, type FinderOffer } from '@/lib/tradeFinder';
 import { TradeFinderFilters, TradeFinderOfferDetails } from '@/components/front-office-shared/TradeFinderFilters';
 /* Round 190: true negotiations, shared engine and shared card. The direct
    propose is a phone call now, not a coin flip. */
@@ -78,6 +78,7 @@ import { MLB_DESK_PANELS, MLB_RECAP_PANELS, MlbDeskHelp, type MlbDeskFacts } fro
 type Phase = 'pick' | 'hub' | 'draft' | 'recap' | 'fired';
 type Tab = 'team' | 'market' | 'trade' | 'round' | 'standings';
 
+const TRADE_DEPTH_SLOTS = { C: 1, '1B': 1, '2B': 1, '3B': 1, SS: 1, LF: 1, CF: 1, RF: 1, OF: 3, DH: 1, SP: 3, RP: 2, CL: 1 };
 const SAVE_KEY = 'mlb-front-office-save-v1';
 const FREE_AGENT_PAGE_SIZE = 20;
 /* Round 631: what the market and the trade screen say about a man you let go this season. */
@@ -227,6 +228,7 @@ export default function MlbFrontOfficeBoard() {
   const [shopOffers, setShopOffers] = useState<FinderOffer[]>([]);
   const [shopTried, setShopTried] = useState(false);
   const [shopFilters, setShopFilters] = useState<FinderFilters>({});
+  const shopQuoteContext = useRef<{ league: MlbLeague; desk: GmDesk | null } | null>(null);
   const [myTradePiece, setMyTradePiece] = useState('');
   const [tradeOwnVisible, setTradeOwnVisible] = useState(8);
   const [tradePartnerVisible, setTradePartnerVisible] = useState(8);
@@ -825,10 +827,18 @@ export default function MlbFrontOfficeBoard() {
   const doShop = () => {
     if (!league || !myTradePiece || deadlineBlock()) return;
     /* Round 1020: with the desk on, a sweetened offer is off the table (ordinary MLB picks cannot be traded). */
-    const offers = findTrades(league.teams, myTeam, myTradePiece, league.cap, gm ? mlbDeskFinderTrade : mlbTrade, mlbTradeValue, { filters: shopFilters });
+    const offers = findTrades(league.teams, myTeam, myTradePiece, league.cap, gm ? mlbDeskFinderTrade : mlbTrade, mlbTradeValue, {
+      filters: shopFilters,
+      depthSlots: TRADE_DEPTH_SLOTS,
+      roster: mlbActivePlayers,
+      finances: team => ({ payroll: mlbCapUsed(team), room: mlbCapRoom(team, league.cap) }),
+    });
+    shopQuoteContext.current = { league, desk: gm };
     setShopOffers(offers); setShopTried(true);
   };
+  const shopNeedsRefresh = shopTried && (shopQuoteContext.current?.league !== league || shopQuoteContext.current?.desk !== gm);
   const acceptShopOffer = (o: FinderOffer) => {
+    if (shopNeedsRefresh) return;
     if (!league || !myTradePiece || deadlineBlock()) return;
     const lg: MlbLeague = JSON.parse(JSON.stringify(league));
     const res = (gm ? mlbDeskFinderTrade : mlbTrade)(lg.teams[myTeam], lg.teams[o.teamId], myTradePiece, o.playerId, o.sweeten, lg.cap);
@@ -1428,7 +1438,7 @@ export default function MlbFrontOfficeBoard() {
             <p className="text-center text-[11px] font-bold text-foreground">🔍 Trade Finder</p>
             <p className="text-center text-[10px] text-muted-foreground">Pick one of your players and shop him. Only deals the AI genuinely accepts show up, payroll checked.{gm ? ' No pick sweeteners: in MLB only Competitive Balance picks can be traded, and this game awards none.' : ''}</p>
             <p tabIndex={-1} data-mlb-trade-count className="text-center text-[10px] text-muted-foreground">Showing {Math.min(tradeOwnVisible, tradeOwnPlayers.length)} of {tradeOwnPlayers.length} players</p>
-            <div className={cn(tradeRosterStyles.list, 'grid grid-cols-2 gap-1')} data-mlb-trade-list="finder">
+            <div data-trade-shop-list className={cn(tradeRosterStyles.list, 'grid grid-cols-2 gap-1')} data-mlb-trade-list="finder">
               {tradeOwnPlayers.slice(0, tradeOwnVisible).map(p => (
                 <button key={p.id} data-mlb-trade-choice={p.id} aria-pressed={myTradePiece === p.id} onKeyDown={e => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); }} onClick={() => selectTradePlayer(p.id)} className={cn(tradeRosterStyles.player, 'flex items-center justify-between gap-1 rounded-lg border px-2 py-1 text-[11px]', myTradePiece === p.id ? 'border-gold bg-gold/10' : 'border-border/60 bg-background')}>
                   <span className={cn(tradeRosterStyles.name, 'text-foreground')}>{p.name} ({p.pos})</span><b className="shrink-0 text-primary">{p.ovr}</b>
@@ -1436,26 +1446,27 @@ export default function MlbFrontOfficeBoard() {
               ))}
             </div>
             <button type="button" disabled={tradeOwnVisible >= tradeOwnPlayers.length} onClick={e => revealTradeRoster(e.currentTarget, tradeOwnVisible, () => setTradeOwnVisible(n => n + 8))} className={cn(tradeRosterStyles.action, 'w-full rounded-lg border border-border text-xs font-semibold disabled:opacity-50')}>{tradeOwnVisible < tradeOwnPlayers.length ? 'Load more players' : 'All players shown'}</button>
-            <TradeFinderFilters teams={league.teams} myTeam={myTeam} filters={shopFilters} onChange={changeShopFilters} allowPickOffers={!gm} />
+            <TradeFinderFilters teams={league.teams} myTeam={myTeam} roster={active} depthSlots={TRADE_DEPTH_SLOTS} filters={shopFilters} onChange={changeShopFilters} allowPickOffers={!gm} />
             <button onClick={doShop} disabled={!myTradePiece} className={cn(tradeRosterStyles.action, 'w-full rounded-full bg-primary px-4 py-1.5 text-[11px] font-bold text-primary-foreground disabled:opacity-40')}>
               Shop him around the league
             </button>
-            {shopTried && shopOffers.length === 0 && (
-              <p role="status" className="text-center text-[10px] text-muted-foreground">
-                {shopFilters.position || shopFilters.noSalaryIncrease || shopFilters.keepPicks
+            {shopNeedsRefresh && <p role="status" className="text-center text-xs text-muted-foreground">The league changed. Search again for current offers.</p>}
+            {shopTried && !shopNeedsRefresh && shopOffers.length === 0 && (
+              <p role="status" className="text-center text-xs text-muted-foreground">
+                {hasFinderFilters(shopFilters)
                   ? 'No offers match your filters. Try changing them or shop another player.'
                   : 'Nobody bit. Shop another player or build a deal below.'}
               </p>
             )}
-            {shopOffers.map(o => (
-              <div key={o.teamId + o.playerId} className="flex items-center justify-between gap-1 rounded-lg border border-border/60 bg-background px-2 py-1.5 text-[11px]">
-                <span className="min-w-0">
-                  <span className="block truncate text-foreground"><b>{o.teamId}</b> offer: {o.playerName} ({o.playerPos}) <b className="text-primary">{o.playerOvr}</b></span>
-                  <TradeFinderOfferDetails offer={o} outgoingSalary={my.players.find(p => p.id === myTradePiece)?.salary ?? o.playerSalary} />
-                </span>
-                <button onClick={() => acceptShopOffer(o)} className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-[9px] font-bold text-primary-foreground">Accept</button>
-              </div>
-            ))}
+            {!shopNeedsRefresh && shopOffers.map(o => {
+              const outgoing = my.players.find(p => p.id === myTradePiece);
+              return outgoing && (
+                <TradeFinderOfferDetails key={o.teamId + o.playerId} offer={o} outgoing={outgoing}
+                  teamLabel={label(myTeam)} partnerLabel={label(o.teamId)} season={league.season}
+                  budgetLabel="Payroll room"
+                  onAccept={() => acceptShopOffer(o)} />
+              );
+            })}
           </div>
           <p className="text-center text-[10px] font-bold uppercase text-muted-foreground pt-1">Or build your own deal</p>
           <div className="flex flex-wrap items-center justify-center gap-1">

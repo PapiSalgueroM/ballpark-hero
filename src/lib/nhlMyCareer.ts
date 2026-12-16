@@ -1,4 +1,5 @@
 import type { CareerDraftEntry, PreDraftState } from './careerPreDraft';
+import { applyUsCareerDevelopmentStats, usCareerCampRating, type UsCareerDevelopmentState } from './usCareerDevelopment';
 import { formatNumber } from './formatNumber';
 /**
  * NHL My Career engine (2026-08-05). Hockey sibling of nflMyCareer.ts:
@@ -151,6 +152,7 @@ export const NHL_CAREER_PLAYOFF_RESULTS: readonly string[] = [
 ];
 
 export interface NhlCareerState {
+  development?: UsCareerDevelopmentState;
   name: string;
   pos: NhlCareerPos;
   archetype: NhlArchetype;
@@ -414,7 +416,7 @@ export function nhlCampBattle(c: NhlCareerState, teamQuality: number, rng: () =>
   const incumbent = nhlIncumbentOvr(teamQuality, rng);
   const previous = c.seasons.at(-1);
   const drawTrust = c.pos === 'C' && previous?.team === c.team && previous.year === c.year - 1 && earnedDrawTrust(previous.defensiveDraws);
-  const campRating = c.ovr + (drawTrust ? NHL_DRAW_CAMP_EDGE : 0);
+  const campRating = usCareerCampRating(c, 'nhl') + (drawTrust ? NHL_DRAW_CAMP_EDGE : 0);
   if (c.role === 'starter') {
     if (campRating < incumbent - 5) {
       c.role = 'backup';
@@ -562,6 +564,7 @@ export function simNhlSeason(
   };
   if (slate !== US_ENGINE_SEASON.nhl) full.slate = slate;
   Object.assign(full, nhlStatLineFor({ form, pos: c.pos, scoringMult: c.archetype.scoringMult, games: fullGames, iceShare: offensiveIceShare }, rng));
+  applyUsCareerDevelopmentStats(c, 'nhl', full, fullGames);
   const line = nhlLineOnSlate(full, work);
   const plan = programme?.plan;
   if (c.pos === 'G' && c.contractYears > 0 && !c.retired && !(c.suspendedSeasons ?? 0)

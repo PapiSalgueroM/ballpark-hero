@@ -1,0 +1,85 @@
+import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
+import { createSaveFence, type FenceStore } from '../saveFence';
+import type { Job, SportFormat } from './format';
+import { seasonLimit, type World } from './engine';
+
+export const saveKey = (sport: string, job: Job) => 'dukb:career-world:' + sport + ':' + job;
+const bounded = (n: number, max: number) => Number.isInteger(n) && n >= 0 && n <= max;
+const label = (v: unknown) => typeof v === 'string' && v.length > 0;
+const list = (v: unknown, size: number) => Array.isArray(v) && v.length === size;
+
+// Full snapshots preserve the exact results and finances even as future formats change.
+export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
+  try {
+    const w: World = JSON.parse(raw.startsWith('lz1:') ? decompressFromUTF16(raw.slice(4)) : raw);
+    if (w.version !== 1 || w.job !== job || w.sport !== f.id || !label(w.name) || w.name.length > 28
+      || !label(w.seed) || !f.roles.includes(w.role) || typeof w.retired !== 'boolean'
+      || !bounded(w.season, seasonLimit(w)) || !w.season || !bounded(w.resources, 1e9) || !bounded(w.xp, 1e7)
+      || !bounded(w.contract, 2) || (w.staff !== null && !bounded(w.staff, 2))
+      || !bounded(w.recovery, 2) || ![w.trust, w.energy, w.morale].every(n => bounded(n, 100))
+      || !Array.isArray(w.ledger) || !w.ledger.every(label) || !list(w.levels, 3) || !w.levels.every(l => bounded(l, 3))
+      || !list(w.field, f.field.length) || !Array.isArray(w.events) || w.events.length > f.calendar.length) return null;
+    if (!w.field.every((p, id) => p.id === id && label(p.name) && label(p.team) && Number.isFinite(p.points)
+      && p.drawRating === undefined && bounded(p.starts, w.events.length) && bounded(p.wins, p.starts) && bounded(p.rating, 99) && p.rating >= 40
+      && list(p.skills, 3) && p.skills.every(n => bounded(n, 99) && n >= 40)
+      && Array.isArray(p.log) && p.log.every(Number.isFinite))) return null;
+    const complete = w.events.length === f.calendar.length;
+    const eventOK = (e: World['events'][number]) => label(e.headline) && typeof e.detail === 'string'
+      && f.roles.includes(e.role) && label(e.report) && bounded(e.income, 1e7) && bounded(e.rating, 99) && e.rating >= 40 && bounded(e.readiness, 100)
+      && (e.peak === null || label(e.peak)) && typeof e.automatic === 'boolean' && typeof e.setback === 'boolean' && [e.trustChange, e.moraleChange].every(n => bounded(Math.abs(n), 100) && typeof n === 'number')
+      && list(e.marks, f.field.length) && e.marks.every(label) && Array.isArray(e.stats)
+      && e.stats.every(s => label(s.label) && typeof s.value === 'string')
+      && Array.isArray(e.highlights) && e.highlights.every(label) && bounded(e.performance, 100)
+      && [e.choice, e.plan, e.prep].every(label) && [e.earned, e.cash, e.points].every(Number.isFinite)
+      && bounded(e.rank, f.field.length) && e.rank > 0;
+    if (!w.events.every(eventOK) || (w.retired && !complete) || !list(w.history, w.season - Number(!complete))
+      || !w.history.every((h, i) => h.season === i + 1 && label(h.winner) && label(h.review) && label(h.contract)
+        && bounded(h.finish, f.field.length) && h.finish > 0 && Number.isFinite(h.points)
+        && list(h.entries, f.field.length) && h.entries.every(row => label(row.name) && label(row.team))
+        && bounded(h.wins, f.calendar.length) && list(h.standings, f.field.length)
+        && h.standings.every(r => label(r.name) && label(r.team) && Number.isFinite(r.points) && bounded(r.wins, f.calendar.length))
+        && list(h.events, f.calendar.length) && h.events.every(eventOK))) return null;
+    return w;
+  } catch { return null; }
+}
+
+export type StoreResult = 'written' | 'moved' | 'failed';
+export function openSlot(f: SportFormat, job: Job, readStorage: () => FenceStore = () => window.localStorage) {
+  const key = saveKey(f.id, job);
+  const fence = createSaveFence(readStorage);
+  fence.adopt(key);
+  let raw: string | null = null;
+  let blocked = false;
+  try { raw = readStorage().getItem(key); } catch { blocked = true; }
+  const initial = raw === null ? null : readWorld(raw, f, job);
+  const damaged = raw !== null && !initial;
+  return {
+    initial, blocked, damaged, key,
+    write(next: World | null): StoreResult {
+      if (blocked || damaged && next) return 'failed';
+      let data: string | null = null;
+      try {
+        if (next) {
+          const json = JSON.stringify(next);
+          // Keep short careers cheap to update. Long schedules share a storage
+          // quota with other sports and benefit from the repeated event keys.
+          data = json.length > 65536 ? 'lz1:' + compressToUTF16(json) : json;
+          if (!readWorld(data, f, job)) return 'failed';
+        }
+      } catch { return 'failed'; }
+      let changed = false;
+      const outcome = fence.write(key, () => {
+        try {
+          const store = readStorage();
+          if (store.getItem(key) !== raw) { changed = true; return false; }
+          if (data === null) store.removeItem(key);
+          else store.setItem(key, data);
+          if (store.getItem(key) !== data) return false;
+          raw = data;
+          return true;
+        } catch { return false; }
+      }, true);
+      return changed ? 'moved' : outcome;
+    },
+  };
+}

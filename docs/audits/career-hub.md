@@ -1,0 +1,55 @@
+# Career Hub release notes
+
+The home page links to [/career-hub](../../src/pages/CareerHub.tsx). The [directory](../../src/lib/careerWorld/catalog.ts) has 16 entries across 14 site categories. College basketball and football each have a card, as do boxing and mixed martial arts. Each card offers a playing role and a management role.
+
+## Existing games
+
+Soccer Career, Club Manager, the four US pro career and front office pairs, Fight Career and Fight Promoter keep their existing routes and saves. The full college Dynasty games and the existing Aussie Rules and Rugby League manager games also remain available directly from the directory.
+
+* Soccer Career offers a permanent choice between two development paths. The first rank requires 15 senior club appearances. The next two require sustained playing time and, for rank three, a position-specific milestone. Training and personal commitments influence performance and wellbeing. The profile shows both the requirements and the effects.
+* Club Manager's Tactics screen uses the real schedule, fitness rules and eligible squad. The rotation planner previews up to three changes and shows adjusted lineup ratings before saving an XI.
+* US careers give each supported position two ranked skill paths. A player may take one capstone trait. Yearly off-field decisions affect training, health or income. Training is optional. A career with no development choices retains its original simulation path.
+* The four US front offices can search trades by age, salary, rating, position and offered picks where permitted. Projections include roster depth and both clubs' budgets. The NFL desk includes dead charges. NBA search checks future first-round availability. Each game applies its existing transaction rules when the player accepts an offer.
+
+## New circuits
+
+The schedules, competitors, prize amounts and funding contracts below are fictional. A player sees the actual format and tiebreaks in setup and can reopen them during play. Results are simulations. No new league data feed, account requirement, shared cloud world or paid transaction is involved.
+
+| Circuit | Competition | Management decisions |
+| --- | --- | --- |
+| College football | Eight schools, seven conference games. Drives, downs, field position and overtime decide the score. | Choose a focal unit and adjust the playbook. |
+| College basketball | Eight schools, fourteen games. Possessions, shooting, rebounding and overtime. | Set the focal position, pace and shot approach. |
+| Aussie Rules | Ten clubs, eighteen rounds. Goals and behinds, win and draw points, then percentage. | Prioritize a unit and choose how to create forward entries. |
+| Rugby league | Ten clubs, eighteen rounds. Sets, field position, tries, conversions and golden point. | Choose a focal unit and balance territory against risk. |
+| Formula racing | Eleven two-car teams, 24 Grands Prix, ten sprint weekends. Team totals use both cars. | Coordinate both cars, tyres and pit stops. |
+| Stock cars | 36 races. Stage points and a 16-car title field after race 26. | Coordinate two drivers, fuel, drafting and pit timing. |
+| Tennis | Six seeded eight-player knockout tournaments. Best of three sets, advantage games and tiebreaks. | Adapt the academy plan to the court and draw. |
+| Golf | Six stroke-play events. A 36-hole cut, 72-hole totals and sudden death for first place. | Manage risk as a tour caddie. |
+| Athletics | Six meets. Choose 100 m, 1500 m or long jump. Qualifying, finals and wind eligibility are recorded. | Set preparation as a federation director. |
+| Mixed martial arts | Three selectable eight-person divisions, seven bouts per fighter. Decisions use three scorecards. | Pick a camp plan as the head coach. |
+
+A circuit is a self-contained competition. Athlete and manager timelines advance independently. The college circuits cover conference play and allow four player seasons. Pro careers, tour careers and management roles allow twelve seasons. The new circuits model entry-level decisions at the event and season scale. Full recruiting offices, payroll negotiations and roster-wide trades remain in the established games.
+
+## Simulation and storage
+
+The [shared engine](../../src/lib/careerWorld/engine.ts) computes readiness and financial effects before handing an immutable field to a [sport adapter](../../src/lib/careerWorld/format.ts). The adapter returns one result per entrant. The engine rejects incomplete classifications and records the awards, table, decisions, net XP and net funds. A seed, season, event number and purpose determine each draw. Quick sim uses the chosen first plan, keeps its tactic, avoids later cash spending, rests below 80 energy and stops at setbacks. It does not accept a new deal or spend additional XP.
+
+Rank three unlocks a permanent contest bonus. At that rank, the event planner can spend 110 XP for a one-event peak. A skill already at the cap incurs no charge. Offseason [offers](../../src/lib/careerWorld/market.ts) depend on trust and finish. A move and new funding agreement settle together, after checking trust at the destination. Each archive holds the closing entry names so an old result survives later transfers.
+
+[Local storage](../../src/lib/careerWorld/storage.ts) holds one versioned slot per sport and job. It checks the generation and bytes before writes, verifies stored data and returns an error on a stale tab, denied storage or quota failure. Saves over 65,536 JSON characters use UTF-16 compression. Browser storage still has a finite quota and clearing site data removes the careers. A stale tab should reload. A damaged slot stays intact until a confirmed clear. The soccer save paths are described in the [foundation audit](soccer-simulation-foundation.md).
+
+## Reproducible checks
+
+Run the following from the repository root.
+
+```sh
+node_modules/.bin/tsc --noEmit -p tsconfig.app.json
+node_modules/.bin/vitest run src/lib/careerWorld --maxWorkers=2
+node scripts/simCareerWorld.mjs
+npm run build
+node_modules/.bin/vite preview --host 127.0.0.1 --port 45904 --strictPort
+```
+
+In a second terminal, run `node scripts/playCareerWorld.mjs`. Set `CHROME_PATH` to the installed Chromium binary if Playwright has no bundled browser. The harness blocks external requests, uses an isolated browser profile, checks 20 new starts, advances events, reloads saves and checks a transfer and contract renewal at mobile width.
+
+The sweep plays 25 two-season careers per role and circuit and independently replays each one. It checks 1,000 seasons and 14,200 events. It verifies replayability and accounting. Sampling a fixed rotation of strategies cannot establish real-world title odds or historical accuracy.
