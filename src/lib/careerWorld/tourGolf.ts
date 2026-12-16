@@ -1,3 +1,4 @@
+import { stageTactic, type TourStage } from './tourRounds';
 import { keyedRng } from '../keyedRng';
 import type { Entrant, EventContext, EventResult, SportFormat } from './format';
 
@@ -10,8 +11,8 @@ const courses = [
   { name: 'Grey Orchard Tour Final', terrain: 'rolling greens and deep bunkers', wind: 0.2, trouble: 0.65, greens: 1 },
 ];
 
-const par = [4, 4, 3, 5, 4, 4, 3, 4, 5, 4, 5, 3, 4, 4, 3, 5, 4, 4];
-const roundPar = par.reduce((total, hole) => total + hole, 0);
+export const golfPar = [4, 4, 3, 5, 4, 4, 3, 4, 5, 4, 5, 3, 4, 4, 3, 5, 4, 4];
+const roundPar = golfPar.reduce((total, hole) => total + hole, 0);
 const tourPoints = [110, 78, 60, 48, 40, 34, 28, 23, 18, 14, 11, 8];
 type Course = typeof courses[number];
 interface Hole {
@@ -29,10 +30,13 @@ interface Card {
   points: number;
 }
 
+export function holeConditions(holeIndex: number, eventIndex: number) {
+  return { exposed: (holeIndex + eventIndex) % 4 < 2, guarded: (holeIndex * 3 + eventIndex) % 7 < 3 };
+}
+
 function playHole(player: Entrant, course: Course, holeIndex: number, round: number, ctx: EventContext, rng: () => number): Hole {
-  const holePar = par[holeIndex];
-  const exposed = (holeIndex + ctx.round) % 4 < 2;
-  const guarded = (holeIndex * 3 + ctx.round) % 7 < 3;
+  const holePar = golfPar[holeIndex];
+  const { exposed, guarded } = holeConditions(holeIndex, ctx.round);
   const gust = exposed ? course.wind : course.wind * 0.35;
   const danger = guarded ? course.trouble : course.trouble * 0.3;
   const [power, approach, putting] = player.skills.map(skill => skill * 0.64 + player.rating * 0.36);
@@ -53,7 +57,7 @@ function playHole(player: Entrant, course: Course, holeIndex: number, round: num
       { attack: 0.10, avoidance: -0.025 - 0.065 * danger, read: -0.01 },
       { attack: -0.038, avoidance: 0.06 + 0.05 * danger, read: 0.006 },
       { attack: longHole ? 0.075 : -0.01, avoidance: longHole ? -0.025 : 0.022, read: 0 },
-    ][ctx.tactic];
+    ][stageTactic(ctx, Math.min(round, 3))];
     attack += plan.attack;
     avoidance += plan.avoidance;
     read += plan.read;
@@ -62,7 +66,7 @@ function playHole(player: Entrant, course: Course, holeIndex: number, round: num
       { attack: -0.034, avoidance: 0.024 + 0.048 * danger, read: 0 },
       { attack: -0.02, avoidance: 0, read: 0.026 + 0.036 * course.greens },
       { attack: holePar === 3 ? 0 : 0.027, avoidance: holePar === 3 ? 0 : 0.012 + gust * 0.03, read: 0 },
-    ][ctx.tactic];
+    ][stageTactic(ctx, Math.min(round, 3))];
     attack += plan.attack;
     avoidance += plan.avoidance;
     read += plan.read;
@@ -108,7 +112,7 @@ function play(ctx: EventContext): EventResult {
   const cards: Card[] = ctx.field.map(player => ({ player, rounds: [], strokes: 0, cut: false, place: 0, points: 0 }));
   const byStrokes = (a: Card, b: Card) => a.strokes - b.strokes || a.player.id - b.player.id;
   const addRound = (card: Card, round: number) => {
-    const holes = par.map((_, hole) => playHole(card.player, course, hole, round, ctx, keyedRng('golf/' + seed + '/' + card.player.id + '/' + round + '/' + hole)));
+    const holes = golfPar.map((_, hole) => playHole(card.player, course, hole, round, ctx, keyedRng('golf/' + seed + '/' + card.player.id + '/' + round + '/' + hole)));
     card.rounds.push(holes);
     card.strokes += scoreOf(holes);
   };
@@ -152,6 +156,35 @@ function play(ctx: EventContext): EventResult {
   }
 
   const user = cards.find(card => card.player.id === 0)!;
+  // Use only the holes already completed by each player. A Sunday result
+  // cannot change the projected cut or ranking shown on Thursday.
+  const stages = user.rounds.map((holes, round): TourStage => {
+    const board = cards.filter(card => card.rounds.length > round).map(card => ({
+      player: card.player,
+      score: scoreOf(card.rounds.slice(0, round + 1).flat()) - (round + 1) * roundPar,
+    })).sort((a, b) => a.score - b.score || a.player.id - b.player.id);
+    const total = board.find(r => r.player.id === 0)!.score;
+    const place = 1 + board.filter(r => r.score < total).length;
+    const toLead = total - board[0].score;
+    const next = round === 0 ? 'Projected cut ' + scoreLabel(board[6].score) + '. Top seven and ties after round 2 advance.'
+      : round + 1 < user.rounds.length ? (round === 1 ? 'Made the cut at ' + scoreLabel(board[6].score) + '. ' : '')
+        + (toLead ? toLead + (toLead === 1 ? ' stroke' : ' strokes') + ' behind ' + board[0].player.name + '.' : 'At the top of the leaderboard.')
+        + (round === 2 ? ' Pressure rises over the last four holes.' : '') : undefined;
+    return {
+      title: 'Round ' + (round + 1), tactic: stageTactic(ctx, round), holes: holes.map(h => h.strokes), next,
+      summary: scoreOf(holes) + ' strokes · ' + scoreLabel(total) + ' overall · ' +
+        (round === 3 ? 'P' + user.place : round === 1 && user.cut ? 'Missed cut' : 'P' + place),
+      stats: [
+        { label: 'Front nine', value: String(scoreOf(holes.slice(0, 9))) },
+        { label: 'Back nine', value: String(scoreOf(holes.slice(9))) },
+        { label: 'Putts', value: String(holes.reduce((sum, h) => sum + h.putts, 0)) },
+        { label: 'Under par holes', value: String(holes.filter(h => h.strokes < h.par).length) },
+        { label: 'Over par holes', value: String(holes.filter(h => h.strokes > h.par).length) },
+        { label: 'Penalties', value: String(holes.filter(h => h.penalty).length) },
+      ],
+      field: board.map(row => row.player.name + ' · ' + scoreLabel(row.score)),
+    };
+  });
   const score = scoreLabel(user.strokes - user.rounds.length * roundPar);
   const holes = user.rounds.flat();
   const birdies = holes.filter(hole => hole.strokes === hole.par - 1).length;
@@ -159,6 +192,7 @@ function play(ctx: EventContext): EventResult {
   const penalties = holes.filter(hole => hole.penalty).length;
   const putts = holes.reduce((total, hole) => total + hole.putts, 0);
   return {
+    stages,
     results: cards.map(card => ({
       id: card.player.id, points: card.points, win: card === champion,
       mark: (card.cut ? 'CUT' : 'P' + card.place) + ' ' + scoreLabel(card.strokes - card.rounds.length * roundPar),

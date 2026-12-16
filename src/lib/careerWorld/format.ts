@@ -1,3 +1,4 @@
+import type { TourStage } from './tourRounds';
 import type { CarReport, Garage } from './garage';
 
 // Sport adapters settle an entire field. The caller owns durable identity, history,
@@ -28,6 +29,7 @@ export interface EventContext {
   job: Job;
   role: string; // athlete role selected at start
   garage?: Garage;
+  stageTactics?: readonly number[];
   opportunity?: number; // athlete usage relative to a starting assignment
   tactic: number; // index in plans[job], 0..2
   rng: () => number; // seeded, fresh for each event
@@ -42,6 +44,7 @@ export interface ResultLine {
 }
 export interface EventResult {
   cars?: [CarReport, CarReport];
+  stages?: TourStage[];
   results: ResultLine[]; // exactly one per entrant, including byes
   headline: string; // user's result
   detail: string; // what happened and why

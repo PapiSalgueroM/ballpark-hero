@@ -50,6 +50,17 @@ The two racing circuits share [garage decisions](../../src/lib/careerWorld/garag
 * Managers fund engineering projects from the budget. Drivers spend XP on simulator work. Each rank adds 3 to one attribute for both cars after two weekends. Staying carries one rank from each finished two-rank project. Moving resets development. Setups and manual calls persist through quick sim and reset at season rollover.
 * Each race saves two reports with the grid, strategy, pit service, retirement lap and points by source. The Teammates tab uses the original pairing for each season. It compares on-track points without counting the stock-car Chase reset as points earned. Weekends saved before this update have no car reports and are excluded from this comparison.
 
+## Playing round by round
+
+Tennis, golf, athletics and mixed martial arts support stepping through one round at a time alongside the existing full-event and quick sim controls. The [round controls](../../src/components/career-world/TourDesk.tsx) use each competition's own scoring engine.
+
+* Tennis shows all four seeded quarterfinals. Each match records the opponent, sets, aces, double faults, service points, break points and tiebreaks. Winners can change tactics after seeing the next opponent.
+* Golf maps exposure and guarded targets for all 18 holes. Each round records a scorecard, penalties, putts and a leaderboard using only rounds played to that point. The first round shows a projected cut. A missed cut ends play after two rounds.
+* Athletics uses the base rating to seed heats before preparation. Track events show the automatic and time qualifiers. Long jump carries marks into the final three jumps. Marks over the wind limit are flagged. Qualifying effort contributes to recovery in the final.
+* MMA shows the opponent's skills and record. The opening plan determines initial reserve use. A fighter or coach can change the pace between rounds. Judge scores appear only after the bout ends. Each bout has a separate random sequence, so a stoppage cannot change unrelated results on the card.
+
+The [event engine](../../src/lib/careerWorld/engine.ts) locks preparation, off-field choices and spending during play. It saves completed rounds locally and replays the contest from its original seed with the committed tactics at each step. The engine publishes results, applies costs and awards XP once, on settlement. A stale round action cannot advance the next round or a different event. Older completed events keep their original summaries without invented round details.
+
 ## Simulation and storage
 
 The [shared engine](../../src/lib/careerWorld/engine.ts) computes readiness and financial effects before handing an immutable field to a [sport adapter](../../src/lib/careerWorld/format.ts). The adapter returns one result per entrant. The engine rejects incomplete classifications and records the awards, table, decisions, net XP and net funds. A seed, season, event number and purpose determine each draw. Quick sim uses the chosen first plan, keeps its tactic, avoids later cash spending, rests below 80 energy and stops at setbacks. It does not accept a new deal or spend additional XP.

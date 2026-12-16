@@ -1,3 +1,4 @@
+import { stageTactic, type TourStage } from './tourRounds';
 import { keyedRng } from '../keyedRng';
 import type { Entrant, EventContext, EventResult, SportFormat } from './format';
 
@@ -27,6 +28,10 @@ interface MatchResult {
   aces: [number, number];
   breaks: [number, number];
   tiebreaks: number;
+  chances: Pair;
+  faults: Pair;
+  serves: Pair;
+  serviceWins: Pair;
 }
 type Pair = [number, number];
 const other = (side: 0 | 1): 0 | 1 => side === 0 ? 1 : 0;
@@ -60,6 +65,7 @@ export function playSingles(players: [MatchPlayer, MatchPlayer], court: Court, r
   const won: Pair = [0, 0];
   const aces: Pair = [0, 0];
   const breaks: Pair = [0, 0];
+  const chances: Pair = [0, 0], faults: Pair = [0, 0], serves: Pair = [0, 0], serviceWins: Pair = [0, 0];
   let server: 0 | 1 = rng() < 0.5 ? 0 : 1;
   let played = priorMatches * 22;
   let tiebreaks = 0;
@@ -77,8 +83,13 @@ export function playSingles(players: [MatchPlayer, MatchPlayer], court: Court, r
     ));
     played++;
     const roll = rng();
-    if (roll < faultChance) return returning;
+    serves[serving]++;
+    if (roll < faultChance) {
+      faults[serving]++;
+      return returning;
+    }
     if (roll >= serveChance) return returning;
+    serviceWins[serving]++;
     if (roll < faultChance + acesChance) aces[serving]++;
     return serving;
   };
@@ -100,7 +111,11 @@ export function playSingles(players: [MatchPlayer, MatchPlayer], court: Court, r
         break;
       }
       const score: Pair = [0, 0];
-      while (!ahead(score, 4)) score[point(server)]++;
+      while (!ahead(score, 4)) {
+        const receiver = other(server);
+        if (score[receiver] >= 3 && score[receiver] > score[server]) chances[receiver]++;
+        score[point(server)]++;
+      }
       const gameWinner = score[0] > score[1] ? 0 : 1;
       games[gameWinner]++;
       if (gameWinner !== server) breaks[gameWinner]++;
@@ -110,7 +125,7 @@ export function playSingles(players: [MatchPlayer, MatchPlayer], court: Court, r
     won[games[0] > games[1] ? 0 : 1]++;
   }
 
-  return { sets, winner: won[0] === 2 ? 0 : 1, aces, breaks, tiebreaks };
+  return { sets, winner: won[0] === 2 ? 0 : 1, aces, breaks, tiebreaks, chances, faults, serves, serviceWins };
 }
 
 function setScores(match: MatchResult, side: 0 | 1): string {
@@ -122,21 +137,30 @@ function compare(a: Entrant, b: Entrant) {
     || (b.log[1] ?? 0) - (a.log[1] ?? 0) || a.id - b.id;
 }
 
+export function singlesDraw(field: readonly Entrant[]) {
+  const seeded = [...field].sort(compareForSeed);
+  return bracket.map(index => ({ player: seeded[index], seed: index + 1 }));
+}
+
 function play(ctx: EventContext): EventResult {
   const court = events[ctx.round];
   const rngSeed = ctx.rng();
-  const seeded = [...ctx.field].sort(compareForSeed);
-  let players = bracket.map(index => seeded[index]);
+  let players = singlesDraw(ctx.field).map(slot => slot.player);
   const tallies = new Map(ctx.field.map(player => [player.id, { round: 0, matches: 0, sets: 0, aces: 0, breaks: 0, tiebreaks: 0, mark: '', opponent: '' }]));
   const highlights: string[] = [];
+  const stages: TourStage[] = [];
   const stage = ['Quarterfinal', 'Semifinal', 'Final'];
 
   for (let round = 0; players.length > 1; round++) {
     const advancing: Entrant[] = [];
+    const tactic = stageTactic(ctx, round);
+    const field: string[] = [];
+    const strategy = { ...ctx, tactic };
     for (let i = 0; i < players.length; i += 2) {
       const pair: [Entrant, Entrant] = [players[i], players[i + 1]];
       const rng = keyedRng('singles/' + rngSeed + '/' + round + '/' + pair.map(p => p.id).join('/'));
-      const match = playSingles([profile(pair[0], court, ctx), profile(pair[1], court, ctx)], court, rng, round);
+      const match = playSingles([profile(pair[0], court, strategy), profile(pair[1], court, strategy)], court, rng, round);
+      field.push(pair[match.winner].name + ' beat ' + pair[other(match.winner)].name + ' · ' + setScores(match, match.winner));
       for (const side of [0, 1] as const) {
         const result = tallies.get(pair[side].id)!;
         const won = side === match.winner;
@@ -149,9 +173,26 @@ function play(ctx: EventContext): EventResult {
         result.tiebreaks += match.tiebreaks;
         result.mark = (won ? 'W ' : 'L ') + setScores(match, side);
         result.opponent = opponent;
-        if (pair[side].id === 0) highlights.push(stage[round] + ' · ' + result.mark + ' vs ' + opponent);
+        if (pair[side].id === 0) {
+          const summary = result.mark + ' vs ' + opponent;
+          highlights.push(stage[round] + ' · ' + summary);
+          stages.push({ title: stage[round], summary, tactic, field, stats: [
+            { label: 'Aces', value: String(match.aces[side]) },
+            { label: 'Double faults', value: String(match.faults[side]) },
+            { label: 'Service points won', value: match.serviceWins[side] + '/' + match.serves[side] },
+            { label: 'Break points won', value: match.breaks[side] + '/' + match.chances[side] },
+            { label: 'Break points saved', value: (match.chances[other(side)] - match.breaks[other(side)]) + '/' + match.chances[other(side)] },
+            { label: 'Tiebreaks', value: String(match.tiebreaks) },
+          ] });
+        }
       }
       advancing.push(pair[match.winner]);
+    }
+    const slot = advancing.findIndex(p => p.id === 0);
+    if (slot >= 0 && advancing.length > 1) {
+      const rival = advancing[slot ^ 1];
+      stages[round].next = stage[round + 1] + ' vs ' + rival.name + ' · ' + rival.rating + ' OVR. '
+        + tennis.skills.map((name, i) => name + ' ' + rival.skills[i]).join(' · ');
     }
     players = advancing;
   }
@@ -161,6 +202,7 @@ function play(ctx: EventContext): EventResult {
   if (champion.id !== 0) highlights.push(champion.name + ' won the title.');
   const plan = tennis.plans[ctx.job][ctx.tactic];
   return {
+    stages,
     results: ctx.field.map(player => {
       const total = tallies.get(player.id)!;
       return {

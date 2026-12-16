@@ -1,3 +1,5 @@
+import { keyedRng } from '../keyedRng';
+import type { TourStage } from './tourRounds';
 import type { EventContext, SportFormat, ResultLine } from './format';
 
 const pool = ['Luca Vela', 'Arlo Tan', 'Ezra Park', 'Ivan Silva', 'Raul Soto', 'Mateo Carr', 'Kofi Hale', 'Nico Laurent'];
@@ -17,16 +19,22 @@ function pairing(round: number) {
   const ring = Array.from({ length: 7 }, (_, i) => 1 + (round + i) % 7);
   return [[0, ring[0]], [ring[1], ring[6]], [ring[2], ring[5]], [ring[3], ring[4]]];
 }
-function rival(round: number) { return pairing(round)[0][1]; }
+export function rival(round: number) { return pairing(round)[0][1]; }
 
 function bout(ctx: EventContext) {
-  const { field, rng, job, tactic, round } = ctx;
+  const { field, job, tactic, round } = ctx;
+  const seed = ctx.rng();
+  const stages: TourStage[] = [];
   const results: ResultLine[] = [];
   const highlights: string[] = [];
   let headline = '', detail = '', performance = 0;
   let stats: { label: string; value: string }[] = [];
   for (const [i, j] of pairing(round)) {
+    // Isolate the bouts. A stoppage must not reroll the rest of the card.
+    const rng = keyedRng('mma/' + seed + '/' + i + '/' + j);
     const a = field[i], b = field[j];
+    let reserve = 100;
+    const cardsByRound: string[] = [];
     const approach = i === 0 ? tactic : Math.floor(rng() * 3);
     const other = Math.floor(rng() * 3);
     const rounds = [0, 1, 2];
@@ -40,25 +48,57 @@ function bout(ctx: EventContext) {
       const form = (index: number, managed: boolean) => managed
         ? [[5, 2, -3], [-2, 3, 6], [1, 2, 2]][index][r]
         : [[8, 0, -6], [-5, 2, 8], [1, 1, 1]][index][r];
+      const call = r === 0 ? approach : i === 0 ? ctx.stageTactics?.[r] ?? 2 : 2;
+      const cost = r === 0 ? [36, 18, 28][approach] : [45, 15, 28][call];
+      const surge = r > 0 && call === 0;
+      const steady = r > 0 && call === 1;
+      const shortfall = Math.max(0, cost - reserve);
+      reserve = Math.max(0, reserve - cost);
+      const change = (surge ? 4 : steady ? -2 : 0) - shortfall * 0.65;
+      const spread = surge ? 43 : steady ? 19 : 31;
       const margin = (a.rating - b.rating) * 0.48 + (a.skills[r] - b.skills[r]) * 0.52
-        + form(approach, i === 0 && job === 'manager') - form(other, false) + (rng() - 0.5) * 31;
-      const finish = rng() < Math.min(0.4, 0.06 + Math.abs(margin) * 0.009);
+        + form(approach, i === 0 && job === 'manager') - form(other, false) + change + (rng() - 0.5) * spread;
+      const risk = 0.06 + Math.abs(margin) * 0.009 + (surge ? 0.06 : steady ? -0.035 : 0);
+      const finish = rng() < Math.min(0.4, risk);
       last = r + 1;
       edge += margin;
+      if (i === 0) {
+        const ahead = margin >= 0;
+        const read = Math.abs(margin) < 4 ? 'Too close to call' : (ahead ? a.name : b.name) + ' had the edge';
+        stages.push({
+          title: 'Round ' + last, tactic: call,
+          summary: finish ? 'Stoppage · ' + (ahead ? a.name : b.name) + ' wins' : 'Corner view · ' + read,
+          stats: [
+            { label: 'Reserve left', value: String(reserve) + '/100' },
+            { label: 'Key skill', value: format.skills[r] },
+            { label: 'Skill matchup', value: a.skills[r] + ' vs ' + b.skills[r] },
+          ],
+          field: [
+            'Opponent · ' + b.name + ' · ' + b.team,
+            'Observed pace · ' + ['Fast opening', 'Building late', 'Even'][other],
+            shortfall ? 'Pace dropped. Your reserve fell short by ' + shortfall + '.' : 'Reserve used · ' + cost,
+          ],
+          next: !finish && r < 2 ? 'Next matchup · ' + format.skills[r + 1] + ' · ' + a.skills[r + 1] + ' vs ' + b.skills[r + 1]
+            + '. Judges’ cards stay sealed until the bout ends.' : undefined,
+        });
+      }
       if (finish) {
         winner = margin >= 0 ? i : j;
         ending = 'Stoppage';
         if (i === 0) highlights.push(`Round ${last} · Stoppage in favour of ${field[winner].name}.`);
         break;
       }
+      const roundCards: string[] = [];
       let votes = 0;
       for (const k of rounds) {
         const given = margin + (rng() - 0.5) * 10 > 0;
+        roundCards.push(given ? '10-9' : '9-10');
         if (given) votes++;
         judges[k] += given ? 1 : -1;
       }
-      if (i === 0) highlights.push(`Round ${last} · ${votes} of 3 judges scored it for ${a.name}.`);
+      if (i === 0) cardsByRound.push('Round ' + last + ' · ' + votes + ' of 3 for ' + a.name + ' · ' + roundCards.join(' / '));
     }
+    if (i === 0) highlights.unshift(...cardsByRound);
     if (winner === -1) {
       const cards = judges.filter(n => n > 0).length;
       winner = cards >= 2 ? i : j;
@@ -78,7 +118,7 @@ function bout(ctx: EventContext) {
         { label: 'Result', value: winner === i ? 'Win' : 'Loss' }];
     }
   }
-  return { headline, detail, performance, highlights, stats, results };
+  return { headline, detail, performance, highlights, stats, results, stages };
 }
 const format: SportFormat = {
   id: 'mma', name: 'Mixed martial arts', competition: 'Open Mat League', athlete: 'Fighter', manager: 'Head coach',

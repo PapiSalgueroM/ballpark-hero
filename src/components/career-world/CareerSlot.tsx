@@ -1,3 +1,4 @@
+import { isTour } from '@/lib/careerWorld/tourRounds';
 import { useRef, useState } from 'react';
 import { ArrowRight, CalendarDays, Check, RotateCcw, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -63,6 +64,7 @@ function Create({ f, job, start }: SlotProps & { start: (w: World) => void }) {
       <h2 className={title}>{f.competition}</h2>
       <div className="flex items-center gap-2 text-sm font-medium text-primary"><CalendarDays size={17} />{f.calendar.length} events per season · Up to {student ? 4 : 12} seasons</div>
       <p className="text-sm leading-relaxed">{f.rules}</p>
+      {isTour(f.id) && <p className={subtle}>Play round by round to change tactics after each result, or finish the event in one click. Completed rounds save automatically.</p>}
       {paired && <p className={subtle}>{manager
         ? 'Use Garage to set up both cars, choose a second pit call and fund team upgrades. Compare results in Teammates.'
         : 'Use Garage to tune your car and spend XP on simulator feedback for your team. Compare qualifying and finishes in Teammates.'}</p>}
@@ -97,7 +99,7 @@ export function CareerSlot({ f, job }: SlotProps) {
     setConfirm(false);
     setWorld(next);
     if (!next) setSlot(openSlot(f, job));
-    if (!w || !next || w.events.length !== next.events.length || next.retired) window.scrollTo(0, 0);
+    if (!w || !next || w.events.length !== next.events.length || next.live || next.retired) window.scrollTo(0, 0);
   }
   function send(action: Action) {
     if (!w) return;

@@ -166,6 +166,42 @@ try {
         assert.equal(w.depth.units[0].players[1].starts, 1);
       }
     }
+    const tour = {
+      mma: ['Play round 1', 'Bout breakdown'],
+      tennis: ['Play quarterfinal', 'Match breakdown'],
+      golf: ['Play round 1', 'Round scorecards'],
+      athletics: ['Play heat', 'Meet breakdown'],
+    }[entry.sport];
+    if (tour) {
+      const guide = { mma: 'Opponent report', tennis: 'Singles draw', golf: 'Course guide', athletics: 'Heat assignments' }[entry.sport];
+      await career.getByText(guide, { exact: true }).click();
+      await noOverflow(path + ' scouting');
+      await career.getByText(tour[1], { exact: true }).click();
+      await noOverflow(path + ' stage log');
+      await btn(tour[0]).click();
+      let current = await resume(path);
+      if (entry.sport === 'golf') assert(current.live);
+      if (current.live) {
+        assert.equal(current.resources, w.resources);
+        assert.equal(current.events.length, 1);
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await career.getByText('Event decisions and rules').waitFor();
+        assert.deepEqual(await resume(path), current);
+        await noOverflow(path + ' in progress');
+        await career.getByRole('heading', { name: current.live.stages[0].summary, exact: true }).evaluate(el => el.scrollIntoView({ block: 'start' }));
+        await snapshot(entry.sport + '-stage-' + width);
+        await career.locator('fieldset label').last().click();
+        if (entry.sport === 'athletics') await btn('Play final').click();
+        else await btn('Finish with this plan').click();
+        current = await resume(path);
+        assert.equal(current.events[1].stages[1].tactic, 2);
+      }
+      assert.equal(current.events.length, 2);
+      assert.equal(current.live, undefined);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await career.getByText(tour[1], { exact: true }).waitFor();
+      assert.deepEqual(await resume(path), current);
+    }
     if (i === 0) {
       await career.getByText('Quick sim options').click();
       await btn('Sim next 3 events').click();

@@ -1,3 +1,4 @@
+import { isTour, type TourAction, type TourStage } from './tourRounds';
 import { calls, finishProject, garageAction, nextGarage, projects, type Garage, type GarageAction } from './garage';
 import { afterGame, changeSquad, createDepth, hasSquad, lineup, renewDepth, rotate, selection, type Depth, type SquadAction } from './depth';
 import { move } from './market';
@@ -42,6 +43,7 @@ export interface World {
   version: 1;
   depth?: Depth;
   garage?: Garage;
+  live?: { plan: Plan; stages: TourStage[] };
   sport: Discipline;
   job: Job;
   name: string;
@@ -65,7 +67,7 @@ export interface World {
 }
 type Option = { title: string; reason: string; energy?: number; morale?: number; trust?: number; cash?: number; xp?: number; boost?: number };
 export type Plan = { tactic: number; prep: number; choice: number; unit?: string; peak?: number };
-export type Action = GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number } | { type: 'retire' };
+export type Action = TourAction | GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number } | { type: 'retire' };
 const meter = (n: number) => Math.min(100, Math.max(0, n));
 const rating = (n: number) => Math.min(99, Math.max(40, Math.round(n)));
 const indexOfThree = (i: number) => Number.isInteger(i) && i >= 0 && i <= 2;
@@ -246,7 +248,7 @@ export const PEAK_COST = 110;
 export const STAFF_FEE = 4300;
 const addNote = (w: World, message: string) => [`S${w.season} · ${message}`, ...w.ledger].slice(0, 60);
 
-function compete(f: SportFormat, w: World, p: Plan, automatic = false): World {
+function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTactics?: number[], finish = false): World {
   if (p?.unit !== undefined) {
     if (w.job !== 'manager' || f.field[0].name !== f.field[0].team || !f.roles.includes(p.unit)) return w;
   }
@@ -254,7 +256,15 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false): World {
   if (!quote || w.resources + quote.cost < 0) return w;
   const { a, b, trust, energy, morale, effective, risk } = quote;
   const role = p.unit ?? w.role;
-  const result = f.play({ ...eventContext(w), opportunity: quote.battle?.usage, role, field: [effective, ...w.field.slice(1)], tactic: p.tactic, rng: keyedRng(key(w, 'contest')) });
+  const result = f.play({ ...eventContext(w), stageTactics, opportunity: quote.battle?.usage, role, field: [effective, ...w.field.slice(1)], tactic: p.tactic, rng: keyedRng(key(w, 'contest')) });
+  // A step replays the same seeded contest with the committed choices. Only
+  // completed rounds leave the adapter until the player exits or wins.
+  if (stageTactics && result.stages) {
+    const played = stageTactics.length;
+    if (!finish && result.stages.length > played) {
+      return { ...w, live: { plan: { ...p }, stages: result.stages.slice(0, played) } };
+    }
+  }
   const { results, ...receipt } = result;
   const byId = new Map(results.map(r => [r.id, r]));
   if (results.length !== w.field.length || byId.size !== results.length || !Number.isFinite(result.performance)
@@ -302,7 +312,7 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false): World {
       ? 'Lead car · ' + calls(f.id)[p.tactic] + ' / Second car · ' + calls(f.id)[w.garage.secondCall]
       : f.plans[w.job][p.tactic].name, cash, earned, setback };
   const events = [...w.events, event];
-  const next = { ...w, role, field, events, garage, depth: played && w.depth ? afterGame(w.depth) : w.depth, xp: w.xp + earned, resources: w.resources + cash, energy: meter(energy - 6),
+  const next = { ...w, live: undefined, role, field, events, garage, depth: played && w.depth ? afterGame(w.depth) : w.depth, xp: w.xp + earned, resources: w.resources + cash, energy: meter(energy - 6),
     morale: moraleFinal, trust: trustFinal,
     recovery: setback ? 2 : Math.max(0, w.recovery - 1) };
   if (!endOfSeason(f, next)) return next;
@@ -316,6 +326,18 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false): World {
 
 export function act(f: SportFormat, w: World, action: Action): World {
   if (!action || w.retired || f.id !== w.sport) return w;
+  if (action.type === 'beginTour' || action.type === 'continueTour') {
+    if (!isTour(w.sport) || endOfSeason(f, w) || action.season !== w.season || action.round !== w.events.length) return w;
+    if (action.type === 'beginTour') {
+      if (w.live || !action.plan) return w;
+      return compete(f, w, action.plan, false, [action.plan.tactic]);
+    }
+    if (!w.live || action.played !== w.live.stages.length || !indexOfThree(action.tactic)) return w;
+    const choices = [...w.live.stages.map(s => s.tactic), action.tactic];
+    if (action.finish) while (choices.length < 4) choices.push(action.tactic);
+    return compete(f, w, w.live.plan, false, choices, action.finish);
+  }
+  if (w.live) return w;
   if (action.type === 'compete') return endOfSeason(f, w) ? w : compete(f, w, action.plan);
   if (action.type === 'simulate') {
     if (endOfSeason(f, w) || !['three', 'season'].includes(action.until)) return w;

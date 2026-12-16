@@ -1,3 +1,4 @@
+import { stageTactic, type TourStage } from './tourRounds';
 import { keyedRng } from '../keyedRng';
 import type { Entrant, EventContext, EventResult, SportFormat } from './format';
 
@@ -99,7 +100,12 @@ const label = (type: Discipline, mark: number | null) => {
 function windLabel(wind: number) {
   return (wind >= 0 ? '+' : '') + wind.toFixed(1) + ' m/s';
 }
-const seedOrder = (a: Competitor, b: Competitor) => b.player.points - a.player.points || b.player.rating - a.player.rating || a.player.id - b.player.id;
+const bySeed = (a: Entrant, b: Entrant) => b.points - a.points || (b.drawRating ?? b.rating) - (a.drawRating ?? a.rating) || a.id - b.id;
+const seedOrder = (a: Competitor, b: Competitor) => bySeed(a.player, b.player);
+const heatIndex = (i: number) => i % 4 === 0 || i % 4 === 3 ? 0 : 1;
+export function qualifyingField(field: readonly Entrant[]) {
+  return [...field].sort(bySeed).map((player, i) => ({ player, heat: heatIndex(i) + 1 }));
+}
 const legal = (type: Discipline, attempt: Attempt) => attempt.mark !== null && (type === 'distance' || attempt.wind <= 2);
 const finalWinner = (competitor: Competitor) => competitor.place === 1 && competitor.final.length > 0;
 
@@ -129,19 +135,33 @@ function play(ctx: EventContext): EventResult {
   const field: Competitor[] = ctx.field.map(player => ({
     player, preparation: preparation(player, meet, ctx), opening: [], final: [], place: 0, points: 0,
   })).sort(seedOrder);
-  const attempt = (entry: Competitor, index: number, final: boolean) => measure(type, entry.preparation, meet, final, keyedRng('athletics/' + seed + '/' + entry.player.id + '/' + index));
+  const finalTactic = stageTactic(ctx, 1);
+  const attempt = (entry: Competitor, index: number, final: boolean) => {
+    const opening = entry.preparation;
+    let prep = opening;
+    if (final && entry.player.id === 0 && finalTactic !== ctx.tactic) {
+      const adjusted = preparation(entry.player, meet, { ...ctx, tactic: finalTactic });
+      // Keep half the recovery effect of the qualifying effort.
+      prep = { ...adjusted, recovery: (adjusted.recovery + opening.recovery) / 2 };
+    }
+    return measure(type, prep, meet, final, keyedRng('athletics/' + seed + '/' + entry.player.id + '/' + index));
+  };
   const openingOrder = (a: Competitor, b: Competitor) => compareMarks(marks(a, type), marks(b, type)) || seedOrder(a, b);
   let finalists: Competitor[];
+  const heat = new Map<number, number>();
+  const direct = new Set<number>();
   if (type === 'jump') {
     for (const entry of field) entry.opening = [0, 1, 2].map(index => attempt(entry, index, false));
     finalists = field.filter(entry => marks(entry, type).length > 0).sort(openingOrder).slice(0, 8);
     for (const entry of finalists) entry.final = [3, 4, 5].map(index => attempt(entry, index, true));
   } else {
     const heats: [Competitor[], Competitor[]] = [[], []];
-    field.forEach((entry, i) => heats[(i % 4 === 0 || i % 4 === 3) ? 0 : 1].push(entry));
+    field.forEach((entry, i) => heats[heatIndex(i)].push(entry));
     for (const entry of field) entry.opening = [attempt(entry, 0, false)];
+    heats.forEach((group, i) => group.forEach(e => heat.set(e.player.id, i + 1)));
     const ranked = heats.map(heat => heat.filter(entry => entry.opening[0].mark !== null).sort(openingOrder));
     const automatic = ranked.flatMap(heat => heat.slice(0, 3));
+    automatic.forEach(e => direct.add(e.player.id));
     const onTime = ranked.flatMap(heat => heat.slice(3)).sort(openingOrder).slice(0, 8 - automatic.length);
     finalists = [...automatic, ...onTime];
     for (const entry of finalists) entry.final = [attempt(entry, 1, true)];
@@ -176,8 +196,37 @@ function play(ctx: EventContext): EventResult {
   const best = getBest(user);
   const userQualified = finalists.includes(user);
   const marksText = (attempts: Attempt[]) => attempts.map(a => label(type, a.mark)).join(' / ');
+  const describe = (a: Attempt) => label(type, a.mark) + (type === 'distance' ? '' : ' · ' + windLabel(a.wind));
+  const board = (entries: Competitor[], final: boolean) => entries.map(entry => {
+    const result = marks(entry, type, final)[0];
+    const value = label(type, result === undefined ? null : Math.abs(result));
+    const tag = final ? '' : direct.has(entry.player.id) ? ' · Auto' : finalists.includes(entry) ? type === 'jump' ? ' · Q' : ' · Time' : '';
+    return (!final && type !== 'jump' ? 'H' + heat.get(entry.player.id) + ' · ' : '') + entry.player.name + ' · ' + value + tag;
+  });
+  const qualifying = [...field].sort(openingOrder);
+  const qualifyBy = type === 'jump' ? 'Top eight' : direct.has(0) ? 'Automatic' : 'On time';
+  const details = (attempts: Attempt[], offset: number) => attempts.map((a, i) => ({
+    label: type === 'jump' ? 'Jump ' + (i + 1 + offset) : offset ? 'Final' : 'Heat ' + heat.get(0),
+    value: describe(a) + (a.mark !== null && !legal(type, a) ? ' · Assisted' : ''),
+  }));
+  const leader = [...finalists].sort(openingOrder)[0];
+  const stages: TourStage[] = [{
+    title: type === 'jump' ? 'Opening jumps' : 'Heat ' + heat.get(0), tactic: ctx.tactic,
+    summary: userQualified ? 'Qualified · ' + qualifyBy : 'Eliminated in qualifying',
+    field: board(qualifying, false), stats: details(user.opening, 0),
+    next: userQualified ? (type === 'jump' ? 'Leading qualifier' : 'Fastest qualifier')
+      + ' · ' + leader.player.name + ' · ' + label(type, Math.abs(marks(leader, type)[0]))
+      + (type === 'jump' ? '. Opening marks carry into the final.' : '. The final starts from scratch.') : undefined,
+  }];
+  if (userQualified) stages.push({
+    title: type === 'jump' ? 'Final jumps' : 'Final', tactic: finalTactic,
+    summary: user.place ? 'Place ' + user.place + ' · ' + label(type, best.mark) : 'No valid mark',
+    stats: details(user.final, user.opening.length),
+    field: board([...finalists].sort((a, b) => compareMarks(marks(a, type, true), marks(b, type, true)) || seedOrder(a, b)), true),
+  });
   const recordText = best.mark === null ? 'No legal mark' : legal(type, best) ? 'Eligible mark' : 'Wind-assisted';
   return {
+    stages,
     results: field.map(entry => {
       const bestLegal = [...entry.opening, ...entry.final].filter(a => legal(type, a)).map(a => a.mark! * (type === 'jump' ? 1 : -1));
       const best = Math.max(entry.player.log[1] ?? -Infinity, ...bestLegal);

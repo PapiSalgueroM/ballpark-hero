@@ -1,3 +1,5 @@
+import { isTour, stageName } from '@/lib/careerWorld/tourRounds';
+import { TourDesk, TourPreview } from './TourDesk';
 import { useState } from 'react';
 import { Wrench, Flag, ListOrdered, ArrowRight, CalendarDays, ChartNoAxesColumn, CirclePlay, GitBranch, Trophy, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -42,6 +44,7 @@ function Planner({ f, w, send, plan, setPlan }: Screen & { plan: Plan; setPlan: 
         <p className={label}>Up next · {round + 1} / {f.calendar.length}</p>
         <h2 className="font-display text-2xl font-bold text-primary">{f.calendar[round]}</h2>
         <p className="text-sm leading-relaxed">{f.preview({ ...eventContext(w), role: plan.unit ?? w.role })}</p>
+        {isTour(f.id) && <TourPreview w={w} f={f} />}
       </header>
       <Pick group="choice" legend={incident.prompt} options={incident.options.map(option)} selected={plan.choice} onPick={choice => setPlan({ ...plan, choice })} />
       <Pick group="prep" legend="Preparation" options={training(w).map(option)} selected={plan.prep} onPick={prep => setPlan({ ...plan, prep })} />
@@ -89,6 +92,13 @@ function Planner({ f, w, send, plan, setPlan }: Screen & { plan: Plan; setPlan: 
       {w.recovery > 0 && <p role="status" className="text-sm font-medium">Recovery penalty · -6 to skills for {w.recovery} more {w.recovery === 1 ? 'event' : 'events'}.</p>}
       <p className={subtle}>Each event costs 6 energy. Below 70, skills drop. Below 60, you risk a two-event setback.</p>
       {!valid && <p role="alert" className="text-sm font-medium">Choose a lower-cost plan to stay within budget.</p>}
+      {isTour(f.id) && <div className="space-y-2 border-t pt-3">
+        <Button className="min-h-12 w-full" variant="secondary" disabled={!valid}
+          onClick={() => send({ type: 'beginTour', season: w.season, round, plan })}>
+          Play {stageName(f.id, 0, w.role).toLowerCase()} <ArrowRight />
+        </Button>
+        <p className={subtle}>Play one round at a time and adjust tactics as you advance. Play event uses the same plan throughout.</p>
+      </div>}
       <Button className="min-h-12 w-full" disabled={!valid} onClick={() => send({ type: 'compete', plan })}>Play event <ArrowRight /></Button>
       {f.calendar.length - round > 1 && <details className="text-sm">
         <summary className="cursor-pointer py-1 font-semibold text-primary">Quick sim options</summary>
@@ -186,6 +196,7 @@ function Offseason({ f, w, send }: Screen) {
 }
 
 export function CareerDesk(props: Screen) {
+  if (props.w.live) return <TourDesk key={props.w.live.stages.length} {...props} />;
   return <EventDesk key={props.w.season + '-' + props.w.events.length} {...props} />;
 }
 

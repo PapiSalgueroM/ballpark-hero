@@ -1,9 +1,10 @@
+import { validStages } from './tourRounds';
 import { validGarage, validRaceReport } from './garage';
 import { createDepth, hasSquad, validDepth } from './depth';
 import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
 import { createSaveFence, type FenceStore } from '../saveFence';
 import type { Job, SportFormat } from './format';
-import { seasonLimit, type World } from './engine';
+import { previewPlan, seasonLimit, type World } from './engine';
 
 export const saveKey = (sport: string, job: Job) => 'dukb:career-world:' + sport + ':' + job;
 const bounded = (n: number, max: number) => Number.isInteger(n) && n >= 0 && n <= max;
@@ -27,12 +28,19 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
       && Array.isArray(p.log) && p.log.every(Number.isFinite))) return null;
     if (w.garage !== undefined && !validGarage(w.garage, f, job, w.events.length)) return null;
     const complete = w.events.length === f.calendar.length;
+    if (w.live !== undefined) {
+      if (complete || !w.live || !validStages(w.live.stages, w.sport, true)) return null;
+      const quote = previewPlan(w, w.live.plan);
+      if (!quote || w.resources + quote.cost < 0 || w.live.plan.unit !== undefined
+        || w.live.plan.tactic !== w.live.stages[0].tactic) return null;
+    }
     const eventOK = (e: World['events'][number]) => label(e.headline) && (e.selection === undefined || label(e.selection)) && typeof e.detail === 'string'
       && (e.assignment === undefined || (job === 'athlete' && hasSquad(w) && ['Starter', 'Rotation', 'Reserve'].includes(e.assignment)))
       && f.roles.includes(e.role) && label(e.report) && bounded(e.income, 1e7) && bounded(e.rating, 99) && e.rating >= 40 && bounded(e.readiness, 100)
       && (e.peak === null || label(e.peak)) && typeof e.automatic === 'boolean' && typeof e.setback === 'boolean' && [e.trustChange, e.moraleChange].every(n => bounded(Math.abs(n), 100) && typeof n === 'number')
       && list(e.marks, f.field.length) && e.marks.every(label) && Array.isArray(e.stats)
       && e.stats.every(s => label(s.label) && typeof s.value === 'string')
+      && (e.stages === undefined || validStages(e.stages, w.sport, false))
       && (e.cars === undefined || (validRaceReport(e.cars, f) && e.cars.every((c, i) =>
         new RegExp('^' + (c.out ? 'DNF ' : '') + 'P[1-9][0-9]?$').test(e.marks[i])
         && Number(e.marks[i].split('P')[1]) <= f.field.length)))
