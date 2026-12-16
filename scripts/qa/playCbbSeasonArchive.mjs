@@ -10,7 +10,8 @@ import { chromium } from '../lib/playwrightLoader.mjs';
 const path = '/cbb-dynasty';
 const key = 'cbb-dynasty-save-v1';
 const postseasonOnly = process.argv.includes('--postseason-only');
-const marchCalendar = process.argv.includes('--march-calendar');
+const scoredReports = process.argv.includes('--scored-reports');
+const marchCalendar = scoredReports || process.argv.includes('--march-calendar');
 assert.ok(!postseasonOnly || !marchCalendar);
 const dist = process.env.CBB_ARCHIVE_DIST || 'dist';
 const site = new URL(process.env.BASE || 'http://127.0.0.1:' + (process.env.CBB_ARCHIVE_PORT || 45526));
@@ -222,6 +223,52 @@ async function playOlderRecap(page) {
   console.log(page.viewportSize().width + 'px: older 37-score postseason, exact quota retry and 2027 reopening; missing marker withheld.');
 }
 
+function eliminatedFinalist(bracket) {
+  const final = bracket.at(-1);
+  const side = final.winner === final.home ? 'away' : 'home';
+  const semifinal = bracket.slice(-3, -1).find(game => game.winner === final[side]);
+  const loser = semifinal.winner === semifinal.home ? 'away' : 'home';
+  assert.notEqual(final[side], semifinal[loser]);
+  final[side] = semifinal[loser];
+  final[side === 'home' ? 'homeSeed' : 'awaySeed'] = semifinal[loser === 'home' ? 'homeSeed' : 'awaySeed'];
+}
+
+async function checkScoredReports(page, beforeFinal, closedBytes, next) {
+  const damagedMarch = JSON.parse(closedBytes);
+  eliminatedFinalist(damagedMarch.march.result.bracket);
+  const invalidRecap = JSON.stringify(damagedMarch);
+  await put(page, invalidRecap);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await button(page, 'Hit the recruiting trail').waitFor();
+  assert.equal(await page.getByText(/^Title game:/).count(), 0, 'A saved postseason with an eliminated finalist is withheld.');
+  assert.ok(await page.getByText('Postseason results are unavailable for this save.', { exact: true }).isVisible());
+  assert.equal(await raw(page), invalidRecap);
+
+  const damagedRegular = JSON.parse(beforeFinal);
+  const roundNine = damagedRegular.st.mySlate.find(match => match.round === 9);
+  assert.notEqual(roundNine.opp, damagedRegular.st.myTeam);
+  roundNine.opp = damagedRegular.st.myTeam;
+  const invalidGame = JSON.stringify(damagedRegular);
+  await put(page, invalidGame);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await button(page, 'Play').click();
+  const prior = page.getByRole('region', { name: 'Round 8 results', exact: true });
+  await prior.waitFor();
+  assert.equal(await prior.getByRole('list', { name: 'Your results' }).getByRole('listitem').count(), 2);
+  assert.equal(await page.getByRole('region', { name: 'Round 9 results', exact: true }).count(), 0);
+  assert.equal(await raw(page), invalidGame);
+
+  const damagedArchive = JSON.parse(next);
+  eliminatedFinalist(damagedArchive.st.completedSeasons[0].bracket);
+  const invalidSeason = JSON.stringify(damagedArchive);
+  await put(page, invalidSeason);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await button(page, 'Schedule').click();
+  assert.equal(await past(page).count(), 0);
+  assert.equal(await raw(page), invalidSeason);
+  console.log(page.viewportSize().width + 'px: shared score reports withheld a self-match and an eliminated finalist on both March routes.');
+}
+
 let browser;
 try {
   let served;
@@ -285,7 +332,8 @@ try {
       }
       const trail = button(page, 'Hit the recruiting trail');
       await trail.waitFor();
-      const closed = JSON.parse(await raw(page));
+      const closedBytes = await raw(page);
+      const closed = JSON.parse(closedBytes);
       assert.equal(closed.phase, 'recap');
       assert.equal(closed.st.completedSeasons.length, 1);
       const [archive] = closed.st.completedSeasons;
@@ -294,14 +342,13 @@ try {
       assert.deepEqual([archive.regular, archive.confFinals, archive.bracket, archive.champion, archive.calendar],
         [closed.st.mySlate, closed.march.result.confFinals, closed.march.result.bracket, closed.march.result.champion, closed.st.calendar]);
       if (marchCalendar) {
-        const accepted = await raw(page);
-        assert.deepEqual(await page.evaluate(() => window.cbbRefusal), [accepted, accepted]);
+        assert.deepEqual(await page.evaluate(() => window.cbbRefusal), [closedBytes, closedBytes]);
         assert.deepEqual(archive.postseasonCalendar, marchWindows);
         await reviewMarchWindows(page);
         await page.reload({ waitUntil: 'domcontentloaded' });
         await trail.waitFor();
         await reviewMarchWindows(page);
-        assert.equal(await raw(page), accepted);
+        assert.equal(await raw(page), closedBytes);
       }
 
       delete closed.st.completedSeasons;
@@ -368,6 +415,7 @@ try {
         }
         console.log(width + 'px: all six postseason windows matched the saved calendar through an exact final-round retry and 2027 rollover.');
       }
+      if (scoredReports) await checkScoredReports(page, beforeFinal, closedBytes, next);
       assert.deepEqual(errors, []);
       console.log(width + 'px (' + timezoneId + '): Jan 14 exact ' + jan14 + '; 20 regular and 37 March scores, champion '
         + names[archive.champion] + ', silent date and quota recruiting retries, 2027 reload and both date controls.');

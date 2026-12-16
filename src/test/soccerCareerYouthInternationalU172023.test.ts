@@ -4,7 +4,7 @@ import { FALLBACK_CLUBS, initCareer } from '@/lib/soccerCareerEngine';
 import { playYouthInternationalKnockout, playYouthInternationalRound, readYouthInternationalRuns,
   youthKnockoutProgress, type YouthInternationalRun } from '@/lib/soccerCareerYouthInternational';
 import { eligibleYouthWorldCups, youthWorldCupGroupFixtures } from '@/lib/soccerYouthWorldCup';
-import { drawYouthWorldCupKnockout2023 } from '@/lib/soccerYouthWorldCupKnockout';
+import { drawHistoricalYouthWorldCupKnockout } from '@/lib/soccerYouthWorldCupKnockout';
 import { settleYouthWorldCupGroups } from '@/lib/soccerYouthWorldCupStandings';
 
 const edition = YOUTH_WORLD_CUP_U17_2023;
@@ -36,8 +36,8 @@ it('reproduces the six-point Group D tie and routes the distinct Indonesia knock
   expect(settled.tables.find(row => row.group === 'D')?.rows.slice(0, 3).map(row => [row.nation, row.points, row.goalDifference]))
     .toEqual([['Argentina', 6, 5], ['Senegal', 6, 2], ['Japan', 6, 1]]);
 
-  const draw = (winners: Record<number, string>) => drawYouthWorldCupKnockout2023(
-    settled.groupFinishes, settled.bestThirdGroups, winners, 'u17-2023')!;
+  const draw = (winners: Record<number, string>) => drawHistoricalYouthWorldCupKnockout(
+    'u17-2023', settled.groupFinishes, settled.bestThirdGroups, winners)!;
   const round = draw({});
   expect(round).toHaveLength(8);
   const winners = Object.fromEntries(round.map(match => [match.number, match.home]));
@@ -45,7 +45,7 @@ it('reproduces the six-point Group D tie and routes the distinct Indonesia knock
   expect(quarters.find(match => match.number === 47)).toMatchObject({ home: winners[39], away: winners[42], date: '2023-11-25' });
   const next = { ...winners, ...Object.fromEntries(quarters.map(match => [match.number, match.away])) };
   expect(draw(next).find(match => match.number === 49)).toMatchObject({ home: next[46], away: next[45], date: '2023-11-28' });
-  expect(drawYouthWorldCupKnockout2023(settled.groupFinishes, settled.bestThirdGroups, { 52: 'Japan' }, 'u17-2023')).toBeNull();
+  expect(drawHistoricalYouthWorldCupKnockout('u17-2023', settled.groupFinishes, settled.bestThirdGroups, { 52: 'Japan' })).toBeNull();
 });
 
 it('plays both 2023 editions in order and reopens a third campaign in the later season', () => {

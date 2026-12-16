@@ -8,8 +8,9 @@ assert(base.protocol === 'http:' && base.hostname === '127.0.0.1');
 const bundle = process.env.NBA_ROUND_RNG_BUNDLE ?? process.env.NBA_DATE_ADVANCE_BUNDLE;
 assert(/^index-[\w-]+\.js$/.test(bundle), 'Pin the exact built asset.');
 const postseason = process.argv.includes('--postseason');
+const draftMode = process.argv.includes('--draft');
 const control = process.env.NBA_ROUND_RNG_CONTROL ?? '';
-assert(['', postseason ? 'ignore-postseason-version' : 'ignore-version'].includes(control));
+assert(['', draftMode ? 'ignore-draft-version' : postseason ? 'ignore-postseason-version' : 'ignore-version'].includes(control));
 const key = 'nba-front-office-save-v1';
 const world = '00000000000000000000000000000001';
 const read = page => page.evaluate(key => localStorage.getItem(key), key);
@@ -70,8 +71,122 @@ async function draft(page) {
   await page.getByRole('button', { name: 'Go to the draft', exact: true }).click();
   await page.locator('[data-lottery-continue]').click();
   await page.locator('[data-gm-draft-staff]').click();
+  const ready = await page.waitForFunction(key => {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (saved?.league.season === 2027) return 'rolled';
+    if (saved?.league.draftRngVersion === 1 && saved?.phase === 'draft'
+      && saved.picksLeft === 0 && saved.draftAiBatchesLeft === 0) return 'finished';
+  }, key);
+  if (await ready.jsonValue() === 'finished') await page.getByRole('button', { name: 'Start offseason', exact: true }).click();
   await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.league.season === 2027, key);
   return read(page);
+}
+
+async function retryDraft(page, action, previous, expected, label) {
+  await page.evaluate(() => {
+    window.nbaRoundRngProbe.attempts = [];
+    window.nbaRoundRngProbe.hold = true;
+  });
+  await action();
+  await page.getByRole('alert').getByText(/Franchise progress is not saved/).waitFor();
+  assert.equal(digest(await read(page)), digest(previous), 'The refused draft command must stay uncommitted.');
+  const [attempt] = await page.evaluate(() => window.nbaRoundRngProbe.attempts);
+  assert.equal(digest(attempt), digest(expected), label);
+  await page.evaluate(() => { window.nbaRoundRngProbe.hold = false; });
+  await page.getByRole('button', { name: 'Retry save', exact: true }).click();
+  await page.waitForFunction(({ key, expected }) => localStorage.getItem(key) === expected, { key, expected });
+  assert.deepEqual((await page.evaluate(() => window.nbaRoundRngProbe.attempts)).map(digest), [digest(expected), digest(expected)]);
+}
+
+async function verifyDraft(width, recap) {
+  const waitClass = page => page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.phase === 'draft', key);
+  const openDraft = page => page.getByRole('button', { name: 'Go to the draft', exact: true }).click();
+  const onClock = page => page.locator('[data-lottery-continue]').click();
+  const pick = (page, id) => page.locator(`[data-gm-draft-choice="${id}"]`).click();
+  const staff = page => page.locator('[data-gm-draft-staff]').click();
+  const waitForPick = (page, id) => page.waitForFunction(({ key, id }) => (
+    JSON.parse(localStorage.getItem(key))?.league.teams.BOS.players.some(player => player.id === 'nba-rookie-' + id)
+  ), { key, id });
+  const waitDone = page => page.getByRole('button', { name: 'Start offseason', exact: true }).waitFor();
+  const ambient = (page, value) => page.evaluate(value => {
+    window.nbaRoundRngProbe.originalRandom = Math.random;
+    Math.random = () => value;
+  }, value);
+  const rollover = async page => {
+    await page.evaluate(() => { Math.random = window.nbaRoundRngProbe.originalRandom ?? Math.random; });
+    await page.getByRole('button', { name: 'Start offseason', exact: true }).click();
+    await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.league.season === 2027, key);
+    return read(page);
+  };
+
+  const a = await play(width, async page => {
+    await ambient(page, .17);
+    await openDraft(page);
+    await waitClass(page);
+    const opened = await read(page);
+    if (control) return { opened };
+    const prospects = JSON.parse(opened).draftClass;
+    assert(prospects.length > 60 && prospects.every(p => p.id.startsWith(`nba-draft-v1-${world}-2027-earned-`)));
+    await onClock(page);
+    const chosen = await page.locator('[data-gm-draft-choice]').first().getAttribute('data-gm-draft-choice');
+    const clock = await read(page);
+    await pick(page, chosen);
+    await waitForPick(page, chosen);
+    const picked = await read(page);
+    await staff(page);
+    await waitDone(page);
+    const terminal = await read(page);
+    return { opened, chosen, clock, picked, terminal, rolled: await rollover(page) };
+  }, recap);
+
+  await play(width, async page => {
+    await ambient(page, .83);
+    await retryDraft(page, () => openDraft(page), recap, a.opened, 'NBA_DRAFT_CLASS_PARITY requires the same saved class across documents.');
+  }, recap);
+  await play(width, async page => {
+    await ambient(page, .67);
+    await retryDraft(page, () => pick(page, a.chosen), a.clock, a.picked, 'The same saved pick must sign the same rookie and rivals.');
+  }, a.clock);
+  await play(width, async page => {
+    await ambient(page, .94);
+    await retryDraft(page, () => staff(page), a.picked, a.terminal, 'The same staff command must finish the same sixty slots.');
+    const finished = JSON.parse(a.terminal);
+    assert.equal(finished.league.season, 2026);
+    assert.equal(finished.league.cap, JSON.parse(recap).league.cap);
+    assert.equal(finished.gm.blocks.draft.made, 60);
+    const rookies = teamIds(finished.league).filter(id => id.startsWith(`nba-rookie-nba-draft-v1-${world}-2027-`));
+    assert.equal(new Set(rookies).size, 60);
+    await page.reload();
+    await waitDone(page);
+    assert.equal(digest(await read(page)), digest(a.terminal));
+    const rolled = JSON.parse(await rollover(page));
+    assert.deepEqual(rolled.league.roundArchive[0], JSON.parse(a.rolled).league.roundArchive[0]);
+    assert.equal(rolled.league.roundArchive[0].postseason.series.length, 21);
+    assert(teamIds(rolled.league).includes('nba-rookie-' + a.chosen));
+    console.log(`${width}px: earned class, manual pick and staff completion retried exactly, with 60 stable rookies, cap and season archive ${digest(a.terminal)}.`);
+  }, a.picked);
+
+  const noDesk = JSON.parse(recap);
+  delete noDesk.gm;
+  const fallback = JSON.stringify(noDesk);
+  const ordinary = await play(width, async page => {
+    await ambient(page, .23);
+    await openDraft(page);
+    await waitClass(page);
+    const opened = await read(page);
+    const first = JSON.parse(opened).draftClass[0];
+    await page.getByRole('button', { name: new RegExp(first.name) }).click();
+    await waitForPick(page, first.id);
+    return { opened, first, picked: await read(page) };
+  }, fallback);
+  await play(width, async page => {
+    await ambient(page, .78);
+    await retryDraft(page, () => openDraft(page), fallback, ordinary.opened, 'The ordinary draft must prepare the same class.');
+    await retryDraft(page, () => page.getByRole('button', { name: new RegExp(ordinary.first.name) }).click(),
+      ordinary.opened, ordinary.picked, 'The ordinary pick and its rival batch must match.');
+    assert.equal(teamIds(JSON.parse(ordinary.picked).league).filter(id => id.startsWith(`nba-rookie-nba-draft-v1-${world}-2027-`)).length, 6);
+    console.log(`${width}px: ordinary class, own pick and five rival signings matched across separate documents ${digest(ordinary.picked)}.`);
+  }, fallback);
 }
 
 try {
@@ -83,10 +198,12 @@ try {
       assert.equal(fresh.worldId, world);
       assert.equal(fresh.league.regularRngVersion, 1, 'NBA_REGULAR_RNG_MARKER is required on the accepted new world.');
       if (postseason) assert.equal(fresh.league.postseasonRngVersion, 1, 'NBA_POSTSEASON_RNG_MARKER is required on the accepted new world.');
+      if (draftMode) assert.equal(fresh.league.draftRngVersion, 1, 'NBA_DRAFT_RNG_MARKER is required on the accepted new world.');
       assert.equal(fresh.league.regularCalendar.opening, '2026-10-20');
       assert(!teamIds(fresh.league).some(id => id.startsWith('nba-tipoff-')));
       if (control === 'ignore-version') delete fresh.league.regularRngVersion;
       if (control === 'ignore-postseason-version') delete fresh.league.postseasonRngVersion;
+      if (control === 'ignore-draft-version') delete fresh.league.draftRngVersion;
       return JSON.stringify(fresh);
     });
 
@@ -113,6 +230,7 @@ try {
       assert.equal(recap.postseason.series.length, 21);
       const earlierIds = injuryIds(recap.roundHistory.rounds);
       assert(earlierIds.length > 0, 'Check nonempty archived player identities.');
+      if (draftMode) return { recapRaw };
       if (control === 'ignore-postseason-version') return { ordinary, preFinal, recapRaw, earlierIds, reserveCount };
       const rollover = await draft(page);
       const next = JSON.parse(rollover);
@@ -121,6 +239,11 @@ try {
       assert.deepEqual(injuryIds(next.league.roundArchive[0].rounds), earlierIds);
       return { ordinary, preFinal, recapRaw, rollover, earlierIds, reserveCount };
     }, opening);
+
+    if (draftMode) {
+      await verifyDraft(width, recapRaw);
+      continue;
+    }
 
     if (postseason) {
       await play(width, async page => {

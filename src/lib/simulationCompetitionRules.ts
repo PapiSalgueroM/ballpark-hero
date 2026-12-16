@@ -40,6 +40,13 @@ const NFL_FRONT_OFFICE_COMPETITION_RULES = {
   firstSeason: 1, requiresWorld: false, allowsDraw: false, regularRounds: 17,
 } as const;
 
+const CBB_DYNASTY_REGULAR_ROUNDS = 10;
+export const CBB_DYNASTY_COMPETITION_RULES = {
+  sport: 'basketball', competition: 'cbb-dynasty', version: 'cbb-dynasty-v1',
+  firstSeason: 1, requiresWorld: false, allowsDraw: false, regularRounds: CBB_DYNASTY_REGULAR_ROUNDS,
+  postseason: { firstRound: CBB_DYNASTY_REGULAR_ROUNDS + 1, lastRound: CBB_DYNASTY_REGULAR_ROUNDS + 6 },
+} as const;
+
 // The v1 archives admit older editions and keep these same modeled round counts.
 export const FRONT_OFFICE_COMPETITION_RULES = {
   mlb: {
@@ -50,6 +57,10 @@ export const FRONT_OFFICE_COMPETITION_RULES = {
     sport: 'ice-hockey', competition: 'nhl-front-office', version: 'nhl-front-office-v1',
     firstSeason: 1, requiresWorld: false, allowsDraw: false, regularRounds: 20,
   },
+} as const;
+
+export const MLB_FRONT_OFFICE_SCORED_RULES = {
+  ...FRONT_OFFICE_COMPETITION_RULES.mlb, competition: 'mlb-front-office-regular-scores', version: 'mlb-front-office-regular-scores-v1',
 } as const;
 
 interface SimulationCompetitionRules {
@@ -70,7 +81,9 @@ const competitions = {
   nba: NBA_SHARED_COMPETITION_RULES,
   'nfl-my-career': NFL_CAREER_COMPETITION_RULES,
   'nfl-front-office': NFL_FRONT_OFFICE_COMPETITION_RULES,
+  'cbb-dynasty': CBB_DYNASTY_COMPETITION_RULES,
   'mlb-front-office': FRONT_OFFICE_COMPETITION_RULES.mlb,
+  [MLB_FRONT_OFFICE_SCORED_RULES.competition]: MLB_FRONT_OFFICE_SCORED_RULES,
   'nhl-front-office': FRONT_OFFICE_COMPETITION_RULES.nhl,
 } satisfies Record<string, SimulationCompetitionRules>;
 

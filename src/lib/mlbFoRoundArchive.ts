@@ -3,6 +3,7 @@ import { ownFoRoundBookings, readFoBookedRoundOutcomes, readFoRoundHistory, read
   type FoRoundHistory, type FoRoundInjuryReceipt, type FoRoundRecord } from './foRoundHistory';
 import { isSavedFrontOfficePostseason } from './frontOfficeSave';
 import { readFoRegularCalendar, type FoRegularCalendar } from './foRegularCalendar';
+import { mlbSeasonRuns, readMlbRoundRuns, type MlbSeasonRuns } from './mlbFoRoundRuns';
 import { AL, NL, MLB_GAMES_PER_ROUND, MLB_ROUNDS, readMlbOctoberReceipt, type MlbLeague, type MlbSeriesResult } from './mlbFrontOffice';
 
 type ArchivedRound = {
@@ -15,8 +16,10 @@ type ArchivedRound = {
 };
 
 type MlbArchivedPostseason = { champion: string; series: MlbSeriesResult[] };
-export type MlbArchivedRoundSeason = { v: 1; season: number; team: string; rounds: ArchivedRound[]; postseason?: MlbArchivedPostseason; calendar?: FoRegularCalendar };
-type MlbArchivedRoundHistory = FoRoundHistory & { postseason?: MlbArchivedPostseason };
+export type MlbArchivedRoundSeason = {
+  v: 1; season: number; team: string; rounds: ArchivedRound[]; postseason?: MlbArchivedPostseason; calendar?: FoRegularCalendar; roundRuns?: MlbSeasonRuns;
+};
+type MlbArchivedRoundHistory = FoRoundHistory & { postseason?: MlbArchivedPostseason; roundRuns?: MlbSeasonRuns };
 
 function readPostseason(value: unknown, league: MlbLeague, season: number, team: string): MlbArchivedPostseason | undefined {
   if (!value || !isSavedFrontOfficePostseason(value, { season, teams: league.teams, champions: league.champions }, 'MLB')) return undefined;
@@ -86,7 +89,8 @@ function readEdition(value: unknown, league: MlbLeague): MlbArchivedRoundHistory
   const postseason = readPostseason(edition.postseason, league, season, team);
   const calendar = readFoRegularCalendar(edition.calendar, 'mlb', season);
   if ((!rounds.length && !postseason) || new Set(rounds.map(row => row.round)).size !== rounds.length) return null;
-  return { season, team, rounds, ...(postseason ? { postseason } : {}), ...(calendar ? { calendar } : {}) };
+  const roundRuns = mlbSeasonRuns(edition.roundRuns, season, team);
+  return { season, team, rounds, ...(postseason ? { postseason } : {}), ...(calendar ? { calendar } : {}), ...(roundRuns ? { roundRuns } : {}) };
 }
 
 function admittedEditions(league: MlbLeague) {
@@ -116,6 +120,7 @@ export function archiveMlbFoRounds(league: MlbLeague, team: string, history: FoR
   const postseason = readPostseason(recap, league, league.season, team);
   const calendar = readFoRegularCalendar(league.regularCalendar, 'mlb', league.season);
   if (!rounds.length && !postseason) return undefined;
+  const runs = rounds.flatMap(row => readMlbRoundRuns(league.roundRuns, league.season, team, row) ?? []);
   const edition: MlbArchivedRoundSeason = { v: 1, season: league.season, team,
     rounds: rounds.map(({ round, wins, losses, gameOutcomes, injuryReport }) => {
       const row: ArchivedRound = { round, wins, losses, ...(injuryReport ? { injuryReport } : {}) };
@@ -125,6 +130,7 @@ export function archiveMlbFoRounds(league: MlbLeague, team: string, history: FoR
         row.winners = gameOutcomes.map(({ winner }) => winner);
       }
       return row;
-    }), ...(postseason ? { postseason } : {}), ...(calendar ? { calendar } : {}) };
+    }), ...(postseason ? { postseason } : {}), ...(calendar ? { calendar } : {}),
+    ...(runs.length ? { roundRuns: { v: 1, team, season: league.season, rounds: runs } } : {}) };
   return [...admittedEditions(league).map(({ entry }) => entry), edition].slice(-FO_HISTORY_CAP);
 }

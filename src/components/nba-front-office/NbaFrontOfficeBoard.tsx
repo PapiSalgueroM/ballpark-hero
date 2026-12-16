@@ -14,7 +14,7 @@ import {
   nbaRelease, nbaSign, nbaTrade, nbaTradeValue, EAST,
   NBA_ROUNDS,
   nbaRestCandidates, nbaRestPlan, nbaRestPreview, readNbaRestReceipt, setNbaRestPlan, type NbaRestReceipt,
-  type NbaLeague, type NbaGmPlayer, type NbaProspect, type SeriesResult, nbaExecuteTalksTrade,
+  type NbaLeague, type NbaGmPlayer, type NbaProspect, type NbaDraftSigner, type SeriesResult, nbaExecuteTalksTrade,
   ensureNbaLeagueIds, NBA_ROSTER_MIN, NBA_ROSTER_MAX,
   /* Round 722: the luxury tax, the aprons and the fourteen man tip off floor. */
   nbaTipOff, nbaTipOffRefusal, nbaAssessTax, nbaTaxView, nbaApronNote, NBA_TIPOFF_MIN, nbaTipOffPayroll, nbaTaxBill,
@@ -164,6 +164,22 @@ function lastNbaDateAdvanceRound(league: NbaLeague, team: string, desk: GmDesk |
   return market.open ? market.deadlineAfter : NBA_ROUNDS - 1;
 }
 
+function classicDraftScope(league: NbaLeague, world: string | undefined) {
+  return league.draftRngVersion === 1 && world ? `nba-draft-v1-${world}-${league.season + 1}` : undefined;
+}
+
+function classicDraftClassSource(scope: string | undefined, kind: string) {
+  if (!scope) return { rng: Math.random, mint: undefined };
+  let next = 0;
+  const classKey = `${scope}-${kind}`;
+  return { rng: keyedRng(classKey), mint: () => `${classKey}-${++next}` };
+}
+
+function classicDraftSigner(scope: string | undefined): NbaDraftSigner | undefined {
+  if (scope) return (prospect, signing) => nbaProspectToPlayer(prospect,
+    keyedRng(JSON.stringify([scope, 'sign', prospect.id])), signing, `nba-rookie-${prospect.id}`);
+}
+
 function readLastRound(value: unknown, league: NbaLeague, team: string): LastRound | null {
   if (!value || typeof value !== 'object') return null;
   const result = value as Partial<LastRound>;
@@ -250,7 +266,7 @@ export default function NbaFrontOfficeBoard() {
   const [league, setLeague] = useState<NbaLeague | null>(null);
   const [unreadableAwards, setUnreadableAwards] = useState(false);
   const pendingSave = useRef<string | null>(null);
-  const roundAcceptance = useRef<(() => void) | null>(null);
+  const saveAcceptance = useRef<(() => void) | null>(null);
   const confirmedBytes = useRef<string | null>();
   const worldId = useRef<string>();
   const namedStatsBytes = useRef<string | null>(null);
@@ -353,13 +369,22 @@ export default function NbaFrontOfficeBoard() {
         setStartError('This save uses an unsupported postseason format. Your saved career has not changed.');
         return;
       }
+      if (s.league.draftRngVersion !== undefined && (s.league.draftRngVersion !== 1 || !s.worldId)) {
+        setStartError('This save uses an unsupported draft format. Your saved career has not changed.');
+        return;
+      }
       if (!isSavedFrontOfficePostseason(s.postseason, s.league, 'NBA')) {
         setStartError('This save has inconsistent postseason results. It is still stored.');
         return;
       }
+      const savedDesk = s.gm === undefined ? null : readGmDesk(s.gm);
       if (s.phase === 'draft') {
         const draftTeam = s.league.teams?.[s.myTeam];
         const capital = draftTeam ? nbaDraftCapital(draftTeam) : null;
+        const scope = classicDraftScope(s.league, s.worldId);
+        const night = savedDesk && nbaDraftNightOf(savedDesk, s.league);
+        const completedDraft = !!scope && s.league.champions.some(row => row.season === s.league.season)
+          && (night ? night.made === night.slots.length : capital === 0);
         const completedLegacy = s.picksLeft === 0 && s.draftAiBatchesLeft === undefined
           && s.league.round === 1 && s.league.champions.some(c => c.season === s.league.season - 1);
         if (capital == null || !Number.isInteger(s.picksLeft) || s.picksLeft < 0 || s.picksLeft > 60
@@ -370,8 +395,10 @@ export default function NbaFrontOfficeBoard() {
             || !p.name.trim() || !['G', 'F', 'C'].includes(p.pos) || !Number.isInteger(p.age) || p.age <= 0
             || !Number.isFinite(p.grade) || p.grade < 0 || p.grade > 99
             || !Number.isFinite(p.trueOvr) || p.trueOvr < 0 || p.trueOvr > 99)
+          || (scope && (s.draftClass.some(p => typeof p.id !== 'string' || !p.id.startsWith(scope + '-') || p.id.length > 128)
+            || new Set(s.draftClass.map(p => p.id)).size !== s.draftClass.length))
           || (!completedLegacy && s.league.round !== NBA_ROUNDS)
-          || (s.picksLeft === 0 && !completedLegacy && s.draftAiBatchesLeft === 0)) {
+          || (s.picksLeft === 0 && !completedLegacy && s.draftAiBatchesLeft === 0 && !completedDraft)) {
           setStartError('Could not restore this draft. Your saved career has not changed. Start another front office to replace it.');
           return;
         }
@@ -401,7 +428,7 @@ export default function NbaFrontOfficeBoard() {
       setPressTilt(s.pressTilt ?? 0);
       setSeasonTradeLine(s.seasonTradeLine ?? null);
       /* Round 1018: no `gm` on the save means the desk stays off until it is opened. */
-      setGm(s.gm === undefined ? null : readGmDesk(s.gm));
+      setGm(savedDesk);
       /* Round 431: a reload on the recap screen used to replay the season.
          The save carried phase 'recap' with the league still at the final
          round and no postseason, this effect mapped it back to 'hub', the
@@ -423,7 +450,7 @@ export default function NbaFrontOfficeBoard() {
 
   const markSaveMoved = useCallback(() => {
     pendingSave.current = null;
-    roundAcceptance.current = null;
+    saveAcceptance.current = null;
     setSaveWriteFailed(false);
     setSaveMoved(true);
     return false;
@@ -467,8 +494,8 @@ export default function NbaFrontOfficeBoard() {
       setSaveWriteFailed(true);
       return false;
     }
-    const accept = roundAcceptance.current;
-    roundAcceptance.current = null;
+    const accept = saveAcceptance.current;
+    saveAcceptance.current = null;
     accept?.();
     return true;
   }, [markSaveMoved]);
@@ -500,12 +527,12 @@ export default function NbaFrontOfficeBoard() {
     if (saveWriteFailed && !hasCareerSaveLock()) return holdPendingSave(retrySave);
   }, [saveWriteFailed, retrySave]);
 
-  const persist = useCallback((patch: Partial<SaveShape>, lg: NbaLeague | null, team: string, acceptRound?: () => void) => {
+  const persist = useCallback((patch: Partial<SaveShape>, lg: NbaLeague | null, team: string, afterSave?: () => void) => {
     if (!lg) return;
     const result = patch.lastRound ?? lastRound.current;
     const history = patch.roundHistory ?? roundHistory.current;
     const desk = patch.gm ?? gmLive.current;
-    roundAcceptance.current = acceptRound ?? null;
+    saveAcceptance.current = afterSave ?? null;
     pendingSave.current = JSON.stringify({
       ...(worldId.current === undefined ? {} : { worldId: worldId.current }),
       league: lg, myTeam: team, phase, titles, seasonsPlayed, draftClass, picksLeft,
@@ -555,6 +582,7 @@ export default function NbaFrontOfficeBoard() {
     if (lg.regularCalendar) {
       lg.regularRngVersion = 1;
       lg.postseasonRngVersion = 1;
+      lg.draftRngVersion = 1;
     }
     worldId.current = newSimulationWorldId();
     lg.inSeasonRatings = true;
@@ -785,6 +813,14 @@ export default function NbaFrontOfficeBoard() {
   };
   const playRound = () => playThrough();
 
+  const writeDraft = (patch: Partial<SaveShape>, lg: NbaLeague, team: string, show: () => void) => {
+    if (lg.draftRngVersion === 1) persist(patch, lg, team, show);
+    else {
+      show();
+      persist(patch, lg, team);
+    }
+  };
+
   /* Round 431: the step after the recap, a draft class for the season just
      closed. Shared by the recap's button and by the restore of an older save
      written on the recap screen, which has no postseason to draw. That restore
@@ -793,36 +829,39 @@ export default function NbaFrontOfficeBoard() {
   /* Round 1540: the earned night. It opens only with the desk on and the playoff field on hand: the patch's
      postseason first, because the load path runs with the first render's closure, where `series` is still empty
      (and a save from before Round 431 carries none, so it keeps the old draft). Null from the library writes
-     nothing and the old draft runs. The class is drawn once, after the guard is taken; the desk is set before the
-     save is written, because persist reads it from gmLive. */
+     nothing and the old draft runs. The class and its desk share one save. */
   const openEarnedDraft = (lg: NbaLeague, team: string, patch: Partial<SaveShape>): boolean => {
     const desk = gmLive.current;
     if (!desk) return false;
     const opened = openNbaDraftNight(desk, lg, patch.postseason?.series ?? series, team);
     if (!opened) return false;
     draftPending.current = true;
-    const cls = nbaEarnedDraftClass(Math.random, opened.night.slots.length, leagueNames(lg));
+    const source = classicDraftClassSource(classicDraftScope(lg, worldId.current), 'earned');
+    const cls = nbaEarnedDraftClass(source.rng, opened.night.slots.length, leagueNames(lg), source.mint);
     const slots = slotsLeftFor(opened.night.slots, opened.night.made, team).length;
-    setGm(opened.desk);
-    setDraftClass(cls); setPicksLeft(slots); setDraftAiBatchesLeft(2);
-    earnedUi.opened();
-    setDraftNight(null); setDraftError(''); setPhase('draft');
-    persist({ ...patch, phase: 'draft', draftClass: cls, picksLeft: slots, draftAiBatchesLeft: 2 }, lg, team);
+    writeDraft({ ...patch, phase: 'draft', draftClass: cls, picksLeft: slots, draftAiBatchesLeft: 2, gm: opened.desk }, lg, team, () => {
+      setGm(opened.desk);
+      setDraftClass(cls); setPicksLeft(slots); setDraftAiBatchesLeft(2);
+      earnedUi.opened();
+      setDraftNight(null); setDraftError(''); setPhase('draft');
+    });
     return true;
   };
 
   const openDraft = (lg: NbaLeague, team: string, patch: Partial<SaveShape> = {}) => {
-    if (draftPending.current) return;
+    if (draftPending.current || (lg.draftRngVersion === 1 && pendingSave.current !== null)) return;
     if (openEarnedDraft(lg, team, patch)) return;
     const capital = nbaDraftCapital(lg.teams[team]);
     if (capital == null) { setDraftError('Draft rights are unavailable. Your save has not changed.'); return; }
     draftPending.current = true;
     const rivalCapital = Object.values(lg.teams).filter(t => t.abbr !== team)
       .reduce((total, t) => total + (nbaDraftCapital(t) ?? 0), 0);
-    const cls = nbaDraftClass(Math.random, Math.max(24, capital + Math.min(10, rivalCapital)), leagueNames(lg));
-    setDraftClass(cls); setPicksLeft(capital); setDraftAiBatchesLeft(2);
-    setDraftNight(null); setDraftError(''); setPhase('draft');
-    persist({ ...patch, phase: 'draft', draftClass: cls, picksLeft: capital, draftAiBatchesLeft: 2 }, lg, team);
+    const source = classicDraftClassSource(classicDraftScope(lg, worldId.current), 'ordinary');
+    const cls = nbaDraftClass(source.rng, Math.max(24, capital + Math.min(10, rivalCapital)), leagueNames(lg), source.mint);
+    writeDraft({ ...patch, phase: 'draft', draftClass: cls, picksLeft: capital, draftAiBatchesLeft: 2 }, lg, team, () => {
+      setDraftClass(cls); setPicksLeft(capital); setDraftAiBatchesLeft(2);
+      setDraftNight(null); setDraftError(''); setPhase('draft');
+    });
   };
 
   const startDraft = () => {
@@ -869,6 +908,14 @@ export default function NbaFrontOfficeBoard() {
 
   };
 
+  const draftComplete = league?.draftRngVersion === 1 && league.round === NBA_ROUNDS
+    && picksLeft === 0 && draftAiBatchesLeft === 0;
+  const startDraftOffseason = () => {
+    if (!draftComplete || !league || draftPending.current || pendingSave.current !== null) return;
+    draftPending.current = true;
+    finishDraft(JSON.parse(JSON.stringify(league)), false);
+  };
+
   const draftPick = (id: string) => {
     if (draftPending.current || !league || !draftClass || picksLeft <= 0) return;
     const pr = draftClass.find(p => p.id === id);
@@ -882,13 +929,14 @@ export default function NbaFrontOfficeBoard() {
     if (!nbaConsumeDraftPick(team)) return;
     draftPending.current = true;
     setDraftError('');
-    const drafted = nbaProspectToPlayer(pr, Math.random, nbaDraftSigning(lg));
+    const sign = classicDraftSigner(classicDraftScope(lg, worldId.current));
+    const terms = nbaDraftSigning(lg);
+    const drafted = sign ? sign(pr, terms) : nbaProspectToPlayer(pr, Math.random, terms);
     /* Round 1018: with the desk on a first round pick signs the rookie scale,
        and the re-sign desk learns he is a draft pick, with his round. */
     if (gm) nbaSignDraftee(drafted, pickRound);
     team.players.push(drafted);
     const deskNow = gm ? nbaNoteArrivals(gm, lg, myTeam, [drafted.id], 'draft', pickRound) : null;
-    if (deskNow) setGm(deskNow);
     let nextClass = draftClass.filter(p => p.id !== id);
     let batches = draftAiBatchesLeft ?? Math.min(2, picksLeft);
     const rivalPicks: { team: string; playerName: string; pos: string; grade: number }[] = [];
@@ -896,7 +944,7 @@ export default function NbaFrontOfficeBoard() {
     do {
       if (batches === 0) break;
       const order = nbaStandings(lg).map(t => t.abbr).reverse().filter(a => a !== myTeam);
-      const result = nbaAiDraftPicks(lg, nextClass, order, Math.random);
+      const result = nbaAiDraftPicks(lg, nextClass, order, Math.random, sign);
       nextClass = result.remaining; rivalPicks.push(...result.picks); batches--;
     } while (nextPicks === 0 && batches > 0);
     /* Round 1018: with the desk on, every grade on the card is your scout's
@@ -907,18 +955,22 @@ export default function NbaFrontOfficeBoard() {
       const scouted = new Map(draftClass.map(p => [p.name, p]));
       rivalPicks.splice(0, rivalPicks.length, ...rivalPicks.map(x => { const p = scouted.get(x.playerName); return p ? { ...x, grade: gradeOf(p) } : x; }));
     }
-    setDraftNight(buildDraftNight(
+    const reveal = buildDraftNight(
       { team: myTeam, playerName: pr.name, pos: String(pr.pos), grade: gradeOf(pr) }, rivalPicks,
-    ));
-    setDraftClass(nextClass); setPicksLeft(nextPicks); setDraftAiBatchesLeft(batches);
-    setFeed(f => [`📥 Drafted ${pr.name} (${pr.pos}), true rating ${pr.trueOvr} vs scouted ${gradeOf(pr)}.`, ...f].slice(0, 6));
-    if (nextPicks === 0) { finishDraft(lg, true, deskNow); return; }
-    setLeague(lg);
-    persist({ draftClass: nextClass, picksLeft: nextPicks, draftAiBatchesLeft: batches }, lg, myTeam);
+    );
+    const show = () => {
+      if (deskNow) setGm(deskNow);
+      setDraftNight(reveal);
+      setDraftClass(nextClass); setPicksLeft(nextPicks); setDraftAiBatchesLeft(batches);
+      setFeed(f => [`📥 Drafted ${pr.name} (${pr.pos}), true rating ${pr.trueOvr} vs scouted ${gradeOf(pr)}.`, ...f].slice(0, 6));
+    };
+    if (nextPicks === 0 && !sign) { show(); finishDraft(lg, true, deskNow); return; }
+    writeDraft({ draftClass: nextClass, picksLeft: nextPicks, draftAiBatchesLeft: batches, ...(deskNow ? { gm: deskNow } : {}) }, lg, myTeam,
+      () => { show(); setLeague(lg); });
   };
 
   const draftWithoutPicks = () => {
-    if (draftPending.current || !league || picksLeft > 0 && (nbaDraftCapital(league.teams[myTeam]) ?? 0) > 0) return;
+    if (draftPending.current || draftComplete || !league || picksLeft > 0 && (nbaDraftCapital(league.teams[myTeam]) ?? 0) > 0) return;
     draftPending.current = true;
     const lg: NbaLeague = JSON.parse(JSON.stringify(league));
     if (lg.round === 1 && lg.champions.some(c => c.season === lg.season - 1)) {
@@ -927,20 +979,25 @@ export default function NbaFrontOfficeBoard() {
       return;
     }
     lg.teams[myTeam].picks = [];
+    const sign = classicDraftSigner(classicDraftScope(lg, worldId.current));
     let remaining = draftClass ?? [];
     for (let batches = draftAiBatchesLeft ?? Math.min(2, picksLeft); batches > 0; batches--) {
       const order = nbaStandings(lg).map(t => t.abbr).reverse().filter(a => a !== myTeam);
-      remaining = nbaAiDraftPicks(lg, remaining, order, Math.random).remaining;
+      remaining = nbaAiDraftPicks(lg, remaining, order, Math.random, sign).remaining;
     }
-    finishDraft(lg, false);
+    if (sign) {
+      writeDraft({ draftClass: remaining, picksLeft: 0, draftAiBatchesLeft: 0 }, lg, myTeam, () => {
+        setLeague(lg); setDraftClass(remaining); setPicksLeft(0); setDraftAiBatchesLeft(0);
+      });
+    } else finishDraft(lg, false);
   };
 
   const recoverDraftClass = () => {
     if (draftPending.current || !league || picksLeft <= 0) return;
     draftPending.current = true;
-    const cls = nbaDraftClass(Math.random, Math.max(24, picksLeft + 10), leagueNames(league));
-    setDraftClass(cls); setDraftError('');
-    persist({ draftClass: cls }, league, myTeam);
+    const source = classicDraftClassSource(classicDraftScope(league, worldId.current), `replacement-${picksLeft}-${draftAiBatchesLeft ?? 0}`);
+    const cls = nbaDraftClass(source.rng, Math.max(24, picksLeft + 10), leagueNames(league), source.mint);
+    writeDraft({ draftClass: cls }, league, myTeam, () => { setDraftClass(cls); setDraftError(''); });
   };
 
   const leaveDraft = () => { setPhase('hub'); setTab(null); };
@@ -948,23 +1005,31 @@ export default function NbaFrontOfficeBoard() {
   /* Round 1540: the earned night's three presses (Continue, his pick, his staff). Each hands the library a copy of
      the league (the presses mutate what they are handed), saves the night where it now stands, and runs the summer
      when the answer says no slot is left, whichever press that was. A refused press changes nothing. */
-  const earnedPress = (go: (lg: NbaLeague, desk: GmDesk, cls: NbaProspect[]) => NbaDraftPress | null) => {
+  const earnedPress = (go: (lg: NbaLeague, desk: GmDesk, cls: NbaProspect[], sign?: NbaDraftSigner) => NbaDraftPress | null) => {
     const desk = gmLive.current;
-    if (!league || !desk || !draftClass || !earnedUi.begin()) return;
+    if (!league || !desk || !draftClass || draftComplete
+      || (league.draftRngVersion === 1 && pendingSave.current !== null) || !earnedUi.begin()) return;
     const lg: NbaLeague = JSON.parse(JSON.stringify(league));
-    const press = go(lg, desk, draftClass);
+    const sign = classicDraftSigner(classicDraftScope(lg, worldId.current));
+    const press = go(lg, desk, draftClass, sign);
     if (!press) { earnedUi.refused(); return; }
-    setGm(press.desk);
-    earnedUi.answered(press);
     const night = nbaDraftNightOf(press.desk, lg);
     const slots = night ? slotsLeftFor(night.slots, night.made, myTeam).length : 0;
     const byName = new Map(draftClass.map(p => [p.name, p]));
-    const signed = press.steps.filter(s => s.mine).map(s => byName.get(s.playerName)).filter((p): p is NbaProspect => !!p);
-    if (signed.length) setFeed(f => [...signed.reverse().map(p => `📥 Drafted ${p.name} (${p.pos}), true rating ${p.trueOvr} vs scouted ${gradeOf(p)}.`), ...f].slice(0, 6));
-    setDraftClass(press.left); setPicksLeft(slots);
-    setLeague(lg);
-    persist({ draftClass: press.left, picksLeft: slots, draftAiBatchesLeft: 2 }, lg, myTeam);
-    if (press.done && night) {
+    const announcements = press.steps.flatMap(step => {
+      const player = step.mine ? byName.get(step.playerName) : undefined;
+      return player ? [`📥 Drafted ${player.name} (${player.pos}), true rating ${player.trueOvr} vs scouted ${gradeOf(player)}.`] : [];
+    }).reverse();
+    const batches = sign && press.done ? 0 : 2;
+    writeDraft({ draftClass: press.left, picksLeft: slots, draftAiBatchesLeft: batches, gm: press.desk }, lg, myTeam, () => {
+      setGm(press.desk);
+      earnedUi.answered(press);
+      if (announcements.length) setFeed(f => [...announcements, ...f].slice(0, 6));
+      setDraftClass(press.left); setPicksLeft(slots);
+      if (sign) setDraftAiBatchesLeft(batches);
+      setLeague(lg);
+    });
+    if (!sign && press.done && night) {
       earnedUi.finished({
         year: night.order.draftYear,
         lines: [...nbaDraftHeading(night, myTeam), 'That is your draft done. The offseason has run and the new season is set up on the hub.'],
@@ -973,9 +1038,9 @@ export default function NbaFrontOfficeBoard() {
       finishDraft(lg, true, press.desk);
     }
   };
-  const pressContinue = () => earnedPress((lg, desk, cls) => nbaDraftContinue(lg, desk, myTeam, cls, Math.random));
-  const pressPick = (id: string) => earnedPress((lg, desk, cls) => nbaDraftPick(lg, desk, myTeam, cls, id, Math.random));
-  const pressStaff = () => earnedPress((lg, desk, cls) => nbaDraftByStaff(lg, desk, myTeam, cls, Math.random));
+  const pressContinue = () => earnedPress((lg, desk, cls, sign) => nbaDraftContinue(lg, desk, myTeam, cls, Math.random, sign));
+  const pressPick = (id: string) => earnedPress((lg, desk, cls, sign) => nbaDraftPick(lg, desk, myTeam, cls, id, Math.random, sign));
+  const pressStaff = () => earnedPress((lg, desk, cls, sign) => nbaDraftByStaff(lg, desk, myTeam, cls, Math.random, sign));
   const leaveEarned = () => { earnedUi.clear(); leaveDraft(); };
 
   const doRelease = (pid: string) => {
@@ -1134,6 +1199,7 @@ export default function NbaFrontOfficeBoard() {
     confirmedBytes.current = null;
     setResetFailed(false);
     pendingSave.current = null;
+    saveAcceptance.current = null;
     releaseSaveHold();
     namedStatsBytes.current = null;
     lastRound.current = null;
@@ -1202,7 +1268,7 @@ export default function NbaFrontOfficeBoard() {
     </div>
   );
 
-  if (roundAcceptance.current && (savePending || saveWriteFailed)) {
+  if (saveAcceptance.current && (savePending || saveWriteFailed)) {
     return <div className="space-y-4">
       {saveNotice}
       {savePending && <p role="status" data-no-prerender className="text-center text-sm text-muted-foreground">Saving franchise</p>}
@@ -1504,8 +1570,11 @@ export default function NbaFrontOfficeBoard() {
             positionFilter={positionFilter}
             onPick={pressPick}
             staff={left > 0 ? { label: `Let your staff make your ${left === 1 ? 'pick' : `${left} picks`}`, onPress: pressStaff } : null}
-            finish={earnedNight && left === 0 ? { label: 'Finish the draft and the summer', onPress: pressStaff } : null}
-            finishLine="Every pick of the draft is in. The summer still has to run."
+            finish={earnedNight && left === 0 ? {
+              label: draftComplete ? 'Start offseason' : league.draftRngVersion === 1 ? 'Finish the draft' : 'Finish the draft and the summer',
+              onPress: draftComplete ? startDraftOffseason : pressStaff,
+            } : null}
+            finishLine={draftComplete ? 'The draft is saved. The offseason is ready.' : 'Every pick of the draft is in. The summer still has to run.'}
             onLeave={leaveEarned}
             error={earnedUi.error}
           />
@@ -1524,7 +1593,7 @@ export default function NbaFrontOfficeBoard() {
     const draftDone = picksLeft <= 0 && league.round === 1;
     const noRights = (nbaDraftCapital(my) ?? 0) === 0;
     const availablePicks = Math.min(picksLeft, nbaDraftCapital(my) ?? 0);
-    const needsExit = !draftNight && (picksLeft <= 0 || noRights);
+    const needsExit = draftComplete || (!draftNight && (picksLeft <= 0 || noRights));
     return (
       <div className="space-y-4">
         {saveNotice}
@@ -1535,7 +1604,7 @@ export default function NbaFrontOfficeBoard() {
             <p className="mt-1 text-xs text-muted-foreground">
               That is your draft done. The offseason has run and the new season is set up on the hub.
             </p>
-          ) : (
+          ) : !draftComplete && (
             <p className="mt-1 text-xs text-muted-foreground">
               You hold <b className="text-gold">{availablePicks}</b> pick{availablePicks === 1 ? '' : 's'}. Scout grades carry error.
             </p>
@@ -1544,8 +1613,15 @@ export default function NbaFrontOfficeBoard() {
         {draftNight && <DraftNightCard night={draftNight} onContinue={draftDone ? leaveDraft : undefined} />}
         {draftError && <p role="alert" className="text-xs text-destructive">{draftError}</p>}
         {needsExit && <div className="rounded-2xl border border-border bg-card p-4 text-center">
-          <p className="text-xs text-muted-foreground">{draftDone ? 'Your new season is ready.' : 'You have no selections remaining. Finish the league draft and offseason to start the next season.'}</p>
-          <button onClick={draftWithoutPicks} className="mt-3 min-h-11 rounded-full bg-primary px-5 py-2 text-sm font-bold text-primary-foreground">{draftDone ? 'Continue to the hub' : 'Finish draft and offseason'}</button>
+          <p className="text-xs text-muted-foreground">{draftDone ? 'Your new season is ready.'
+            : draftComplete ? 'The draft is saved. The offseason is ready.'
+            : league.draftRngVersion === 1 ? 'You have no selections remaining. Finish the league draft.'
+            : 'You have no selections remaining. Finish the league draft and offseason to start the next season.'}</p>
+          <button onClick={draftComplete ? startDraftOffseason : draftWithoutPicks}
+            className="mt-3 min-h-11 rounded-full bg-primary px-5 py-2 text-sm font-bold text-primary-foreground">
+            {draftDone ? 'Continue to the hub' : draftComplete ? 'Start offseason'
+              : league.draftRngVersion === 1 ? 'Finish the draft' : 'Finish draft and offseason'}
+          </button>
         </div>}
         {!draftDone && !noRights && draftClass.length === 0 && <div className="rounded-2xl border border-border bg-card p-4 text-center">
           <p role="alert" className="text-xs text-muted-foreground">This saved draft has no prospects left. Generate a new simulated class to use your remaining rights.</p>

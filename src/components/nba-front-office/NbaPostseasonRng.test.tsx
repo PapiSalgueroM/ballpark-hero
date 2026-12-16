@@ -56,6 +56,7 @@ async function advanceThroughDraft() {
   await waitFor(() => expect(document.querySelector('[data-lottery-continue]')).toBeTruthy());
   fireEvent.click(document.querySelector<HTMLButtonElement>('[data-lottery-continue]')!);
   fireEvent.click(document.querySelector<HTMLButtonElement>('[data-gm-draft-staff]')!);
+  fireEvent.click(screen.getByRole('button', { name: 'Start offseason' }));
   expect(read()).toMatchObject({ worldId: world, league: { season: 2027, postseasonRngVersion: 1 } });
 }
 

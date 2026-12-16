@@ -138,6 +138,22 @@ describe('shared completed match archive', () => {
     expect(() => indexCompletedMatches(edition, [{ ...row, stage: 'postseason' }])).toThrow(/fixture/i);
     expect(() => indexCompletedMatches(edition, [{ ...row, away: row.home }])).toThrow(/fixture/i);
   });
+
+  it('indexes the compact college basketball competition by real completed stage with optional world identity', () => {
+    const edition = { sport: 'basketball', competition: 'cbb-dynasty', startYear: 2026 } as const;
+    const finalRegular = { id: 'regular-10-1', stage: 'regular', round: 10, home: 'DUKE', away: 'UNC', homeScore: 84, awayScore: 78 } as const;
+    const conference = { ...finalRegular, id: 'postseason-11-1', stage: 'postseason', round: 11 } as const;
+    const title = { ...conference, id: 'postseason-16-1', round: 16 } as const;
+    expect(readSimulationCompetitionRules(edition)).toMatchObject({ version: 'cbb-dynasty-v1', regularRounds: 10 });
+    expect([...indexCompletedMatches(edition, [finalRegular, conference, title]).values()]).toEqual(
+      [finalRegular, conference, title].map(row => ({ ...row, edition, kind: 'MatchCompleted', version: 1 })),
+    );
+    const withWorld = { ...edition, worldId: 'a'.repeat(32) };
+    expect(indexCompletedMatches(withWorld, [title]).get(title.id)?.edition).toEqual(withWorld);
+    expect(() => indexCompletedMatches(edition, [{ ...title, round: 17 }])).toThrow(/fixture/i);
+    expect(() => indexCompletedMatches(edition, [{ ...conference, stage: 'regular' }])).toThrow(/fixture/i);
+    expect(() => indexCompletedMatches(edition, [{ ...title, homeScore: title.awayScore }])).toThrow(/score/i);
+  });
 });
 
 describe('shared completed match outcomes without scores', () => {

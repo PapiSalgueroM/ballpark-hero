@@ -1,6 +1,7 @@
 // Run against a built loopback site. Use --fixture-only to verify the saved input without Chromium.
 // Add --outcome-report to compare the winner-only rows in the current and archived editions.
 // Add --injury-report to also walk a saved injury across reload and distinguish damaged optional data.
+// Add --run-scores for the scored regular-season edition, exact rollover, and a new opening.
 import '../lib/offlineTransport.cjs';
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
@@ -17,9 +18,10 @@ const source = buildSync({
     import { keyedRng } from './src/lib/keyedRng';
     export { MLB_TEAM_MAP } from './src/data/conquestDataMlb';
     export { simMlbRound, keyedRng };
-    export function makeFixture(myTeam, hasRounds, calendar, recordInjuries) {
+    export function makeFixture(myTeam, hasRounds, calendar, recordInjuries, scored) {
       let league = initMlbLeague(keyedRng('MLB accepted outcome roster'));
       if (calendar) league.regularCalendar = createFoRegularCalendar('mlb', league.season);
+      if (scored) league.roundRuns = { v: 1, season: league.season, team: myTeam, rounds: [] };
       league.inSeasonRatings = true;
       league.schedule = mlbBookSeason(league, keyedRng('MLB accepted outcome schedule'));
       const rng = keyedRng('MLB outcome receipt 5');
@@ -49,12 +51,14 @@ const source = buildSync({
 });
 const { makeFixture, MLB_TEAM_MAP, simMlbRound, keyedRng } = await import('data:text/javascript;base64,' + Buffer.from(source.outputFiles[0].contents).toString('base64'));
 const legacy = process.argv.includes('--legacy-only');
-const checkCalendar = process.argv.includes('--calendar');
-const checkOutcomeReport = process.argv.includes('--outcome-report');
+const checkScores = process.argv.includes('--run-scores');
+const checkCalendar = checkScores || process.argv.includes('--calendar');
+const checkOutcomeReport = checkScores || process.argv.includes('--outcome-report');
 const checkInjuries = process.argv.includes('--injury-report');
 assert(!legacy || (!checkCalendar && !checkOutcomeReport));
 assert(!checkInjuries || checkOutcomeReport);
-const fixture = makeFixture(legacy ? 'NYY' : 'BOS', !legacy, checkCalendar, checkInjuries);
+assert(!checkScores || !checkInjuries, 'Run scores and injury-report controls run independently.');
+const fixture = makeFixture(legacy ? 'NYY' : 'BOS', !legacy, checkCalendar, checkInjuries, checkScores);
 const { season } = fixture.league;
 const input = JSON.stringify(fixture);
 const rounds = (fixture.roundHistory?.rounds ?? []).map(row => ({
@@ -72,7 +76,7 @@ const { champion, series } = fixture.postseason;
 const openingWindow = { v: 1, sport: 'mlb', opening: '2026-03-25', finalDay: '2026-09-27' };
 const nextWindow = { ...openingWindow, opening: '2027-03-25', finalDay: '2027-09-27' };
 const expectedArchive = [{ v: 1, season, team: fixture.myTeam, rounds, postseason: { champion, series },
-  ...(checkCalendar ? { calendar: openingWindow } : {}) }];
+  ...(checkCalendar ? { calendar: openingWindow } : {}), ...(checkScores ? { roundRuns: fixture.league.roundRuns } : {}) }];
 if (checkCalendar) assert.deepEqual(fixture.league.regularCalendar, openingWindow);
 assert.equal(series.length, 11);
 assert.deepEqual(series.at(-1), { name: 'World Series', home: 'CLE', away: 'MIL', homeWins: 3, awayWins: 4, winner: 'MIL' });
@@ -87,6 +91,13 @@ if (legacy) {
   assert.deepEqual(rounds[0].winners, ['BOS', 'ATL', 'MIA', 'MIL', 'BOS', 'LAD']);
   assert.equal(octoberIndex, -1);
   console.log('MLB 2026: 162 accepted Boston winners and 11 actual postseason series');
+}
+if (checkScores) {
+  assert.equal(fixture.league.roundRuns.rounds.length, 27);
+  assert.equal(fixture.league.roundRuns.rounds.flatMap(row => row.games).length, 162);
+  assert(fixture.league.roundRuns.rounds.every(row => row.games.every(([, home, away, hs, as], index) =>
+    hs !== as && (hs > as ? home : away) === rounds[row.round - 1].winners[index])));
+  console.log('MLB 162 original runs reconcile to the same booked winners and 11 postseason series');
 }
 if (process.argv.includes('--fixture-only')) process.exit(0);
 
@@ -126,20 +137,26 @@ try {
         const labels = entries.map(([, name, rounds]) => `${name} · ${rounds} ${rounds === 1 ? 'round' : 'rounds'} out`);
         assert.deepEqual(await injuries.getByRole('listitem').allTextContents(), labels);
       };
-      const expectWinnerOnly = async (games, description) => {
+      const expectOutcomes = async (games, description, runRow) => {
         const outcomes = view.getByRole('list', { name: 'Game outcomes' });
         await outcomes.waitFor();
         const actual = await outcomes.getByRole('listitem').evaluateAll(items =>
           items.map(item => [...item.children].map(child => child.textContent.trim())));
         assert.equal(games.length, 6);
-        const expected = games.map(({ home, away, winner }) => {
+        const expected = games.map(({ fixtureIndex, home, away, winner }, i) => {
           const atHome = home === fixture.myTeam;
           const opponent = MLB_TEAM_MAP.get(atHome ? away : home);
           assert(opponent && (atHome || away === fixture.myTeam) && (winner === home || winner === away));
-          return [`${atHome ? 'Home vs' : 'Away at'} ${opponent.city} ${opponent.name}`, winner === fixture.myTeam ? 'Win' : 'Loss'];
+          const outcome = winner === fixture.myTeam ? 'Win' : 'Loss';
+          if (!runRow) return [`${atHome ? 'Home vs' : 'Away at'} ${opponent.city} ${opponent.name}`, outcome];
+          const [index, host, visitor, hs, as] = runRow.games[i];
+          assert.deepEqual([fixtureIndex, home, away], [index, host, visitor]);
+          assert.equal(hs > as ? home : away, winner);
+          const ordered = atHome ? [hs, as] : [as, hs];
+          return [`${atHome ? 'Home vs' : 'Away at'} ${opponent.city} ${opponent.name}`, outcome + ' · ' + ordered.join('-')];
         });
-        assert.deepEqual(actual, expected, `${description} must show exact ordered winners with no run scores`);
-        assert.doesNotMatch(await outcomes.innerText(), /\bruns?\b|\b\d+\s*[-:\u2013]\s*\d+\b/i, description);
+        assert.deepEqual(actual, expected, `${description} must show the exact ordered results`);
+        if (!runRow) assert.doesNotMatch(await outcomes.innerText(), /\bruns?\b|\b\d+\s*[-:\u2013]\s*\d+\b/i, description);
       };
       const expectPeriod = async expected => {
         await period.waitFor();
@@ -165,6 +182,7 @@ try {
       await page.getByRole('button', { name: 'Go to the draft', exact: true }).waitFor();
       assert.equal(await savedString(), input);
       if (checkCalendar) await expectPeriod(['2026-09-22', '2026-09-27']);
+      if (checkScores) await expectOutcomes(fixture.lastRound.gameOutcomes, 'Active MLB Round 27', fixture.league.roundRuns.rounds.at(-1));
       await page.getByRole('button', { name: 'Go to the draft', exact: true }).click();
       await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.phase === 'draft', key);
       const draft = JSON.parse(await savedString());
@@ -191,6 +209,7 @@ try {
       const next = JSON.parse(rolled);
       assert(next.phase === 'hub' && next.league.season === season + 1 && next.league.round === 1);
       assert.deepEqual(next.league.roundArchive, expectedArchive);
+      if (checkScores) assert.deepEqual(next.league.roundRuns, { v: 1, team: fixture.myTeam, season: season + 1, rounds: [] });
       if (checkCalendar) assert.deepEqual(next.league.regularCalendar, nextWindow);
       await page.reload();
       await open();
@@ -222,6 +241,40 @@ try {
         await expectPeriod(['2026-03-25', '2026-03-31']);
         console.log(`${width}px MLB held both season windows and omitted only the damaged archived date.`);
       }
+      if (checkScores) {
+        const first = fixture.roundHistory.rounds[0];
+        const corrupted = JSON.parse(rolled);
+        const [firstGame] = corrupted.league.roundArchive[0].roundRuns.rounds[0].games;
+        firstGame[2] = 'SEA';
+        const damaged = JSON.stringify(corrupted);
+        assert.notEqual(damaged, rolled);
+        await page.evaluate(({ key, damaged }) => { window.archiveProbe.hold = false; localStorage.setItem(key, damaged); }, { key, damaged });
+        await page.reload();
+        await open();
+        await readEarlier();
+        await expectOutcomes(first.gameOutcomes, 'Earlier MLB Round 1 with a damaged runs receipt');
+        await view.getByText('Run scores are unavailable for this round.', { exact: true }).waitFor();
+        await expectPeriod(['2026-03-25', '2026-03-31']);
+        await readPlayoffs();
+        await view.getByRole('combobox', { name: 'Played round' }).selectOption('2');
+        await expectOutcomes(fixture.roundHistory.rounds[1].gameOutcomes, 'Unrelated MLB Round 2', fixture.league.roundRuns.rounds[1]);
+        assert.equal(await savedString(), damaged);
+        const older = JSON.parse(rolled);
+        delete older.league.roundArchive[0].roundRuns;
+        delete older.league.roundArchive[0].calendar;
+        const earlier = JSON.stringify(older);
+        await page.evaluate(({ key, earlier }) => { window.archiveProbe.hold = false; localStorage.setItem(key, earlier); }, { key, earlier });
+        await page.reload();
+        await open();
+        await readEarlier();
+        await expectOutcomes(first.gameOutcomes, 'Legacy undated MLB Round 1');
+        assert.equal(await period.count(), 0);
+        assert.equal(await savedString(), earlier);
+        await page.evaluate(({ key, rolled }) => { window.archiveProbe.hold = false; localStorage.setItem(key, rolled); }, { key, rolled });
+        await page.reload();
+        await open();
+        await readEarlier();
+      }
       if (checkInjuries) {
         const chooseInjuredRound = () => view.getByRole('combobox', { name: 'Played round' }).selectOption(String(injuredRound.round));
         await chooseInjuredRound();
@@ -239,7 +292,7 @@ try {
         await page.reload();
         await open();
         await chooseInjuredRound();
-        await expectWinnerOnly(injuredRound.gameOutcomes, 'MLB Round with a damaged diagnosis');
+        await expectOutcomes(injuredRound.gameOutcomes, 'MLB Round with a damaged diagnosis');
         assert.equal(await injuries.count(), 0);
         assert.equal(await view.getByText('Playoff series', { exact: true }).count(), 1);
         assert.equal(await savedString(), damaged);
@@ -261,7 +314,7 @@ try {
         const matches = view.getByRole('list', { name: 'Game outcomes' }).getByRole('listitem');
         assert.match(await matches.filter({ hasText: 'Atlanta Braves' }).innerText(), /Loss/);
         assert.match(await matches.filter({ hasText: 'Los Angeles Angels' }).innerText(), /Win/);
-        if (checkOutcomeReport) await expectWinnerOnly(fixture.roundHistory.rounds[0].gameOutcomes, 'Archived MLB Round 1');
+        if (checkOutcomeReport) await expectOutcomes(fixture.roundHistory.rounds[0].gameOutcomes, 'Archived MLB Round 1', fixture.league.roundRuns?.rounds[0]);
         next.league.roundArchive[0].rounds[0].winners[0] = 'ATL';
         next.league.roundArchive[0].postseason.series[2].away = 'BOS';
       }
@@ -316,7 +369,8 @@ try {
         assert.deepEqual(games.map(({ fixtureIndex, home, away }) => [fixtureIndex, home + '-' + away]),
           games.map(({ fixtureIndex }) => [fixtureIndex, saved.league.schedule[0][fixtureIndex]]));
         await view.getByRole('heading', { name: 'Round 1 results', exact: true }).waitFor();
-        await expectWinnerOnly(games, 'Current MLB Round 1');
+        if (checkScores) assert.equal(saved.league.roundRuns.rounds.length, 1);
+        await expectOutcomes(games, 'Current MLB Round 1', saved.league.roundRuns?.rounds[0]);
         if (checkInjuries) {
           assert.deepEqual(saved.roundHistory.rounds[0].injuryReport, openingDiagnosis);
           await expectInjuries(openingDiagnosis);
@@ -324,10 +378,45 @@ try {
         await page.reload();
         await open();
         await view.getByRole('heading', { name: 'Round 1 results', exact: true }).waitFor();
-        await expectWinnerOnly(games, 'Reloaded current MLB Round 1');
+        await expectOutcomes(games, 'Reloaded current MLB Round 1', saved.league.roundRuns?.rounds[0]);
         if (checkInjuries) await expectInjuries(openingDiagnosis);
         assert.equal(await savedString(), current);
-        console.log(`${width}px MLB current, reloaded and archived reports match the saved winners without run scores.`);
+        console.log(`${width}px MLB current, reloaded and archived reports match the saved ${checkScores ? 'run scores' : 'winners without run scores'}.`);
+      }
+      if (checkScores) {
+        await page.evaluate(key => localStorage.removeItem(key), key);
+        await page.reload();
+        await page.getByRole('button', { name: /Boston Red Sox/ }).click();
+        await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.myTeam === 'BOS', key);
+        const newBytes = await savedString();
+        assert.deepEqual(JSON.parse(newBytes).league.roundRuns, { v: 1, season, team: fixture.myTeam, rounds: [] },
+          'A newly admitted board must opt into scored regular games.');
+        await open();
+        await page.evaluate(key => {
+          const set = Storage.prototype.setItem;
+          window.opening = { hold: true, attempts: [] };
+          Storage.prototype.setItem = function(name, bytes) {
+            if (this === localStorage && name === key) {
+              window.opening.attempts.push(bytes);
+              if (window.opening.hold) return;
+            }
+            return set.call(this, name, bytes);
+          };
+        }, key);
+        await page.getByRole('button', { name: 'Play Round 1', exact: true }).click();
+        await page.getByRole('button', { name: 'Retry save', exact: true }).waitFor();
+        assert.equal(await savedString(), newBytes);
+        const [proposal] = await page.evaluate(() => window.opening.attempts);
+        const opening = JSON.parse(proposal);
+        const { gameOutcomes } = opening.lastRound;
+        await expectOutcomes(gameOutcomes, 'Refused and unconfirmed opening MLB round');
+        await page.evaluate(() => { window.opening.hold = false; });
+        await page.getByRole('button', { name: 'Retry save', exact: true }).click();
+        await page.waitForFunction(({ key, proposal }) => localStorage.getItem(key) === proposal, { key, proposal });
+        assert.deepEqual(await page.evaluate(() => window.opening.attempts), [proposal, proposal]);
+        await expectOutcomes(gameOutcomes, 'Accepted opening MLB round', opening.league.roundRuns.rounds[0]);
+        await expectPeriod(['2026-03-25', '2026-03-31']);
+        console.log(`${width}px new scored opening kept exact bytes across a silent write refusal and retry. A damaged archive row kept the valid outcomes, window and October.`);
       }
       console.log(width + 'px exact refusal/retry and untouched archive read: ' +
         (legacy ? 'Yankees postseason-only, altered October game withheld' : 'Boston 162 winners and 11 playoff series, altered winner and advancement withheld'));

@@ -26,6 +26,7 @@ import {
 } from '@/lib/mlbFrontOffice';
 import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, readFoRoundInjuryReceipt, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
 import { archiveMlbFoRounds, readMlbFoRoundArchive } from '@/lib/mlbFoRoundArchive';
+import { mlbSeasonRuns, readMlbRoundScoredMatches } from '@/lib/mlbFoRoundRuns';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
 import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
 import { createFoRegularCalendar, readFoRegularCalendar } from '@/lib/foRegularCalendar';
@@ -390,6 +391,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
   const start = (abbr: string) => {
     const lg = initMlbLeague();
     lg.regularCalendar = createFoRegularCalendar('mlb', lg.season);
+    lg.roundRuns = { v: 1, season: lg.season, team: abbr, rounds: [] };
     worldId.current = newSimulationWorldId();
     lg.inSeasonRatings = true;
     const m = mandateFor(lg, abbr, false);
@@ -640,6 +642,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
          Round 1020: with the desk on, the winter runs through the re-sign
          desk: nobody of yours leaves on the engine's coin flip. */
       const roundArchive = archiveMlbFoRounds(lg, myTeam, roundHistory.current, lastRound.current, champion ? { series, champion } : undefined);
+      const scoredSeason = mlbSeasonRuns(lg.roundRuns, lg.season, myTeam);
       let notes: string[];
       if (deskNow) {
         const summer = mlbDeskOffseason(lg, deskNow, myTeam, Math.random);
@@ -648,6 +651,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
         setGm(summer.desk);
       } else notes = mlbOffseason(lg, Math.random, myTeam);
       lg.regularCalendar = createFoRegularCalendar('mlb', lg.season);
+      if (scoredSeason) lg.roundRuns = { v: 1, season: lg.season, team: myTeam, rounds: [] };
       if (roundArchive) lg.roundArchive = roundArchive;
       lastRound.current = null;
       roundHistory.current = null;
@@ -965,6 +969,10 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
       sport: 'baseball', competition: 'mlb-front-office', startYear: league.season,
       ...(worldId.current ? { worldId: worldId.current } : {}),
     }, team: myTeam, label }} calendar={regularCalendar}
+    scoredMatches={save.status === 'idle' ? (season, club, record) => readMlbRoundScoredMatches(
+      season === league.season ? league.roundRuns : archivedRounds.find(entry => entry.season === season)?.roundRuns,
+      season, club, record, worldId.current,
+    ) : undefined}
     archived={{ season: league.season, entries: archivedRounds, playoffSeries }} />;
 
   /* ---------------- Round 180: the reload path after a firing ---------------- */

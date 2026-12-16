@@ -88,7 +88,7 @@ function tally(group: YouthWorldCupGroupId, nations: readonly string[], fixtures
 
 /**
  * The 2025 editions use the tied-sides mini-table before all-group scoring.
- * In 2023, overall goal difference and goals came before the mini-table.
+ * In 2019 and 2023, overall goal difference and goals came before the mini-table.
  * U-17 also ranks each seed pool across groups.
  * FIFA U-20 World Cup regulations Art. 13 https://digitalhub.fifa.com/m/26983ccd3059721a/original/Regulations-for-the-FIFA-U20-World-Cup-Chile-2025_EN.pdf#page=22
  * FIFA U-17 World Cup regulations Art. 13 https://digitalhub.fifa.com/m/5c308779ec05eb77/original/FU17WC25-regulations_EN-1.pdf#page=25
@@ -118,7 +118,7 @@ export function settleYouthWorldCupGroups(
   if (lots.size !== lotOrder.length || !lotOrder.every(nation => nations.has(nation))) return null;
 
   const tables: { group: YouthWorldCupGroupId; rows: YouthWorldCupStanding[] }[] = [];
-  const groupTie = edition.year === 2023
+  const groupTie = edition.year < 2025
     ? (a: YouthWorldCupStanding, b: YouthWorldCupStanding) => byPoints(a, b) || byScoring(a, b)
     : byPoints;
   for (const group of edition.groups) {

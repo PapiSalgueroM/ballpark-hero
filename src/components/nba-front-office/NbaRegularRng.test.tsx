@@ -114,6 +114,7 @@ it('keeps the same world stream after a normal playoffs and draft rollover and r
   await waitFor(() => expect(document.querySelector('[data-lottery-continue]')).toBeTruthy());
   fireEvent.click(document.querySelector<HTMLButtonElement>('[data-lottery-continue]')!);
   fireEvent.click(document.querySelector<HTMLButtonElement>('[data-gm-draft-staff]')!);
+  fireEvent.click(screen.getByRole('button', { name: 'Start offseason' }));
   const following = read();
   expect(following).toMatchObject({ worldId: world, phase: 'hub', league: { season: 2027, round: 1, regularRngVersion: 1,
     regularCalendar: { opening: '2027-10-20', finalDay: '2028-04-11' } } });

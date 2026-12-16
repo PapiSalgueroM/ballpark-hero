@@ -118,6 +118,7 @@ export interface NbaLeague {
   regularCalendar?: FoRegularCalendar;
   regularRngVersion?: 1;
   postseasonRngVersion?: 1;
+  draftRngVersion?: 1;
   /** Accepted round and playoff results from previous editions of classic Front Office. */
   roundArchive?: NbaArchivedRoundSeason[];
 }
@@ -786,6 +787,7 @@ export function nbaDraftClass(rng: () => number, size = 24, taken: Set<string> =
  * priced in that season's money, and the rookies debut that season.
  */
 export interface NbaSigning { cap: number; season: number }
+export type NbaDraftSigner = (prospect: NbaProspect, signing: NbaSigning) => NbaGmPlayer;
 export function nbaDraftSigning(league: Pick<NbaLeague, 'cap' | 'season'>): NbaSigning {
   return { cap: nbaNextCap(league.cap), season: league.season + 1 };
 }
@@ -820,7 +822,7 @@ export function nbaConsumeDraftPick(t: Pick<NbaGmTeam, 'picks'>): boolean {
 
 /** The existing abbreviated league draft uses at most five eligible rivals per batch. */
 export function nbaAiDraftPicks(
-  league: NbaLeague, remaining: NbaProspect[], order: string[], rng: () => number,
+  league: NbaLeague, remaining: NbaProspect[], order: string[], rng: () => number, sign?: NbaDraftSigner,
 ): { remaining: NbaProspect[]; picks: { team: string; playerName: string; pos: string; grade: number }[] } {
   const rest = remaining.slice();
   const picks: { team: string; playerName: string; pos: string; grade: number }[] = [];
@@ -833,7 +835,7 @@ export function nbaAiDraftPicks(
     seen.add(abbr);
     if (!nbaConsumeDraftPick(team)) continue;
     const prospect = rest.shift()!;
-    team.players.push(nbaProspectToPlayer(prospect, rng, signing));
+    team.players.push(sign ? sign(prospect, signing) : nbaProspectToPlayer(prospect, rng, signing));
     picks.push({ team: abbr, playerName: prospect.name, pos: String(prospect.pos), grade: prospect.grade });
   }
   return { remaining: rest, picks };

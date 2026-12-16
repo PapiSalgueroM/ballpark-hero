@@ -49,6 +49,10 @@ New dated classic NBA worlds save `regularRngVersion` alongside their league sta
 
 New dated classic NBA worlds also store a separate `postseasonRngVersion`. Each series uses the accepted world and season with the round and matchup. Earlier worlds with only the regular-season version still load with their original playoff behavior. [Saved NBA postseason stream](audits/NBA-CLASSIC-POSTSEASON-RNG-2026-12-15.md)
 
+New dated classic NBA worlds store `draftRngVersion` independently of the other random streams. The world and upcoming draft year select the class. Each signed prospect keeps a stable roster ID. The terminal earned draft saves its final picks and payroll before the offseason opens. [Saved NBA draft](audits/NBA-CLASSIC-DRAFT-RNG-2026-12-15.md)
+
+New MLB Front Office worlds save optional regular-season run totals beside the original winner records. Each draw can be checked against its booked clubs and winner, and a damaged score report leaves the older result format available. Earlier winner-only seasons still reopen with their saved information. [MLB round scores](audits/MLB-FRONT-OFFICE-SCORED-ROUNDS-2026-12-15.md)
+
 Club Manager stores accepted renewals with the manager career's statistics. The versioned receipt uses the actual club and player, contract terms and reached calendar day. Contracts and the short agent Inbox path write that receipt in the same transaction as the budget and roster change. Club changes and new seasons retain the manager's earlier receipts. [Contract receipt](audits/CLUB-MANAGER-CONTRACT-WRITES-2026-12-12.md#accepted-renewal-history)
 
 A new 2025 Club World Cup fixture can hold an optional schedule receipt with its numbered slot, local date and venue. NBA Shared Season can attach a versioned training event to its current ledger and carry it into a completed season. Both are accepted with the action that produced them. Earlier records remain readable without the added fields. [Cup schedule](audits/SOCCER-2025-CLUB-WORLD-CUP-SCHEDULE-2026-12-12.md) and [Training ledger](audits/NBA-SHARED-TRAINING-HISTORY-2026-12-12.md)

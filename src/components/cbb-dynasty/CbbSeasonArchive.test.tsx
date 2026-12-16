@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, expect, it, vi } from 'vitest';
 import CbbDynastyBoard from '@/components/cbb-dynasty/CbbDynastyBoard';
 import { CBB_ROUNDS, CBB_SCHOOL_MAP, initCbb, poyRace, runMarch, simCbbRound, type CbbState, type MarchResult } from '@/lib/cbbDynasty';
-import { readCbbSeasonArchive, retainCbbSeason } from '@/lib/cbbSeasonArchive';
+import { readCbbActiveMarch, readCbbSeasonArchive, readCbbSeasonReports, retainCbbSeason } from '@/lib/cbbSeasonArchive';
 import type { CbbPostseasonCalendar } from '@/lib/cbbSeasonCalendar';
 import type { CollegeSeatState } from '@/lib/collegeSeatBind';
 import { keyedRng } from '@/lib/keyedRng';
@@ -195,6 +195,23 @@ it('keeps the six accepted postseason windows and all results through final-roun
   expect(archive.regular).toHaveLength(20);
   expect(archive.confFinals).toHaveLength(6);
   expect(archive.bracket).toHaveLength(31);
+  const [report] = readCbbSeasonReports(accepted.st);
+  const edition = { sport: 'basketball', competition: 'cbb-dynasty', startYear: 2026, worldId: accepted.st.worldId };
+  expect(report.regular.map(({ match }) => [match.round, match.home, match.homeScore, match.away, match.awayScore]))
+    .toEqual(archive.regular.map(game => game.home ? [game.round, 'DUKE', game.us, game.opp, game.them]
+      : [game.round, game.opp, game.them, 'DUKE', game.us]));
+  const marchReport = [...report.march.confFinals, ...report.march.bracket];
+  expect(marchReport.map(game => [game.home, game.homeScore, game.away, game.awayScore, game.winner]))
+    .toEqual([...archive.confFinals, ...archive.bracket].map(game => [game.home, game.hs, game.away, game.as, game.winner]));
+  expect(marchReport.map(game => game.round)).toEqual([
+    ...Array(6).fill(11), ...Array(16).fill(12), ...Array(8).fill(13), ...Array(4).fill(14), 15, 15, 16,
+  ]);
+  const matches = [...report.regular.map(row => row.match), ...marchReport];
+  expect(new Set(matches.map(match => match.id)).size).toBe(57);
+  for (const match of matches) {
+    expect(match).toMatchObject({ kind: 'MatchCompleted', version: 1, edition });
+    expect(match).not.toHaveProperty('date');
+  }
   const closed = raw();
   dated.unmount();
   const recap = render(<CbbDynastyBoard />);
@@ -341,6 +358,12 @@ it('keeps the actual postseason from a pre-schedule season without inventing gam
   const [archive] = readCbbSeasonArchive(save().st);
   expect(archive).toEqual({ version: 1, season: 2026, school: 'DUKE', regular: [], postseasonOnly: true,
     champion: result.champion, confFinals: result.confFinals, bracket: result.bracket });
+  const [report] = readCbbSeasonReports(save().st);
+  expect(report.regular).toEqual([]);
+  for (const match of [...report.march.confFinals, ...report.march.bracket]) {
+    expect(match.edition).toEqual({ sport: 'basketball', competition: 'cbb-dynasty', startYear: 2026 });
+    expect(match).not.toHaveProperty('date');
+  }
   click('Close the class, run it back');
   expect(save().st).toMatchObject({ season: 2027, depth: 1, mySlate: [], completedSeasons: [archive] });
   const next = raw();
@@ -362,4 +385,73 @@ it('keeps the actual postseason from a pre-schedule season without inventing gam
   delete invalid.completedSeasons![0].postseasonOnly;
   expect(readCbbSeasonArchive(invalid)).toEqual([]);
   expect(raw()).toBe(next);
+}, 20_000);
+
+it('keeps other played rounds readable if a round names a malformed participant', () => {
+  vi.spyOn(Math, 'random').mockImplementation(keyedRng('cbb-scored-regular-edition'));
+  const first = render(<CbbDynastyBoard />);
+  click(/^Duke Prestige/);
+  click('Play');
+  playRegular(2);
+  const held = save();
+  const firstRound = held.st.mySlate!.slice(0, 2);
+  first.unmount();
+  held.st.mySlate![2].opp = held.st.myTeam;
+  store(held);
+  const bytes = raw();
+  render(<CbbDynastyBoard />);
+  click('Play');
+  expect(screen.queryByRole('region', { name: 'Round 2 results' })).toBeNull();
+  const report = screen.getByRole('region', { name: 'Round 1 results' });
+  const scores = within(report).getAllByRole('listitem');
+  expect(scores).toHaveLength(2);
+  for (const [i, game] of firstRound.entries()) {
+    expect(scores[i]).toHaveTextContent(CBB_SCHOOL_MAP.get(game.opp)!.name);
+    expect(scores[i]).toHaveTextContent(`${game.won ? 'W' : 'L'} ${game.us}-${game.them}`);
+  }
+  expect(raw()).toBe(bytes);
+  click('Schedule');
+  expect(screen.queryByText(/R2 (vs|at)/)).toBeNull();
+  expect(raw()).toBe(bytes);
+}, 20_000);
+
+it('withholds a final with an eliminated participant from the ordinary recap and stored archive', () => {
+  vi.spyOn(Math, 'random').mockImplementation(keyedRng('cbb-scored-postseason-edition'));
+  const first = render(<CbbDynastyBoard />);
+  click(/^Duke Prestige/);
+  click('Play');
+  playRegular(9);
+  click('Final round + March');
+  const held = save();
+  expect(readCbbSeasonReports(held.st)).toHaveLength(1);
+  const firstRoundSeed = structuredClone(held.st);
+  firstRoundSeed.completedSeasons![0].bracket[0].awaySeed = firstRoundSeed.completedSeasons![0].bracket[0].homeSeed;
+  expect(readCbbSeasonReports(firstRoundSeed)).toHaveLength(0);
+  const mismatchedField = structuredClone(held.march!.result);
+  [mismatchedField.field[0], mismatchedField.field[1]] = [mismatchedField.field[1], mismatchedField.field[0]];
+  expect(readCbbActiveMarch(held.st, mismatchedField)).toBeUndefined();
+  expect(screen.getByText(/^Title game:/)).toBeInTheDocument();
+  first.unmount();
+
+  for (const book of [held.march!.result, held.st.completedSeasons![0]]) {
+    const final = book.bracket.at(-1)!;
+    const side = final.winner === final.home ? 'away' : 'home';
+    const semifinal = book.bracket.slice(-3, -1).find(game => game.winner === final[side])!;
+    const eliminated = semifinal.home === semifinal.winner ? 'away' : 'home';
+    expect(final[side]).not.toBe(semifinal[eliminated]);
+    final[side] = semifinal[eliminated];
+    final[side === 'home' ? 'homeSeed' : 'awaySeed'] = semifinal[eliminated === 'home' ? 'homeSeed' : 'awaySeed'];
+  }
+  store(held);
+  const bytes = raw();
+  expect(readCbbSeasonReports(save().st)).toHaveLength(0);
+  render(<CbbDynastyBoard />);
+  expect(screen.getByText('Postseason results are unavailable for this save.')).toBeVisible();
+  expect(screen.queryByText(/^Title game:/)).toBeNull();
+  expect(screen.queryByRole('list', { name: 'Modeled postseason windows' })).toBeNull();
+  expect(raw()).toBe(bytes);
+  click('Hit the recruiting trail');
+  expect(save().phase).toBe('recruit');
+  expect(screen.queryByText('Past seasons', { exact: true })).toBeNull();
+  expect(save().st.completedSeasons).toEqual(held.st.completedSeasons);
 }, 20_000);

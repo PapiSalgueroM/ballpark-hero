@@ -12,6 +12,7 @@ import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
 import { FO_MAX_INJURY_ROUNDS, type FoRoundGameOutcome, type FoRoundInjury, type FoRoundInjuryReceipt } from './foRoundHistory';
 import type { FoRegularCalendar } from './foRegularCalendar';
 import type { MlbArchivedRoundSeason } from './mlbFoRoundArchive';
+import { mlbSeasonRuns, settleMlbFixtureRuns, type MlbSeasonRuns } from './mlbFoRoundRuns';
 import { FRONT_OFFICE_COMPETITION_RULES } from './simulationCompetitionRules';
 import { reviewFoRoundRatings, type FoGrowth } from './foRoundRating';
 /* Round 631: dead money and the no way back rule, shared by the four GM sims. */
@@ -116,6 +117,7 @@ export interface MlbLeague {
   schedule?: FoSchedule;
   regularCalendar?: FoRegularCalendar;
   roundArchive?: MlbArchivedRoundSeason[];
+  roundRuns?: MlbSeasonRuns;
 }
 
 /* Round 568: this counter used to live at module scope, which restarts on
@@ -532,6 +534,8 @@ export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number
   const assigned = pen?.calls.some(call => call !== 'auto') ? pen : null;
   const reliefLog: string[][] = [[], []];
   const gameOutcomes: FoRoundGameOutcome[] = [];
+  const scores = mlbSeasonRuns(league.roundRuns, league.season, myTeam);
+  const ownRuns: MlbSeasonRuns['rounds'][number]['games'] = [];
   const plannedStrength = protectedIds || batting
     ? mlbStrength(league.teams[myTeam], protectedIds ? MLB_PROTECTED_STARTERS : 3, undefined, batting?.bats)
     : undefined;
@@ -554,9 +558,12 @@ export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number
       roundStrength(me, arm) + (opts?.edges?.[abbr] ?? 0),
       roundStrength(them, arm) + (opts?.edges?.[opp] ?? 0),
     );
-    const homeWon = rng() < p;
-    if (opts?.recordGameOutcomes && involved && league.schedule?.[league.round - 1]) {
-      gameOutcomes.push({ fixtureIndex, home: abbr, away: opp, winner: homeWon ? abbr : opp });
+    const draw = rng();
+    const homeWon = draw < p;
+    if (involved && league.schedule?.[league.round - 1] && (opts?.recordGameOutcomes || scores)) {
+      const fixture = { fixtureIndex, home: abbr, away: opp, winner: homeWon ? abbr : opp };
+      if (opts?.recordGameOutcomes) gameOutcomes.push(fixture);
+      if (scores) ownRuns.push(settleMlbFixtureRuns(league.season, league.round, fixture, draw));
     }
     if (arm && assigned) {
       const won = homeWon === (abbr === myTeam);
@@ -565,6 +572,10 @@ export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number
     if (homeWon) { me.wins += 1; them.losses += 1; if (abbr === myTeam) myW += 1; if (opp === myTeam) myL += 1; }
     else { me.losses += 1; them.wins += 1; if (abbr === myTeam) myL += 1; if (opp === myTeam) myW += 1; }
   }, () => mlbBookSeason(league, rng));
+  if (scores && scores.rounds.length < MLB_ROUNDS && ownRuns.length === MLB_GAMES_PER_ROUND
+    && !scores.rounds.some(row => row?.round === league.round)) {
+    scores.rounds.push({ round: league.round, games: ownRuns });
+  }
   if (league.inSeasonRatings) reviewFoRoundRatings(league, {
     sport: 'mlb', rounds: MLB_ROUNDS, youngThrough: 25, declineFrom: 33,
     acceleratedFrom: 37, marketDeclineFrom: 33, floor: 63,

@@ -5,6 +5,7 @@ import {
   type YouthWorldCupId,
   type YouthWorldCupStage,
 } from '@/data/soccerYouthWorldCup2025';
+import { YOUTH_WORLD_CUP_2019, YOUTH_WORLD_CUP_2019_KNOCKOUT } from '@/data/soccerYouthWorldCup2019';
 import { YOUTH_WORLD_CUP_2023, YOUTH_WORLD_CUP_2023_KNOCKOUT } from '@/data/soccerYouthWorldCup2023';
 import { YOUTH_WORLD_CUP_U17_2023, YOUTH_WORLD_CUP_U17_2023_KNOCKOUT } from '@/data/soccerYouthWorldCupU172023';
 
@@ -102,14 +103,20 @@ export function drawYouthWorldCupKnockout2025(
   return [...matches.values()];
 }
 
-export function drawYouthWorldCupKnockout2023(
+const HISTORICAL_YOUTH_WORLDS = {
+  'u20-2019': { edition: YOUTH_WORLD_CUP_2019, bracket: YOUTH_WORLD_CUP_2019_KNOCKOUT },
+  'u20-2023': { edition: YOUTH_WORLD_CUP_2023, bracket: YOUTH_WORLD_CUP_2023_KNOCKOUT },
+  'u17-2023': { edition: YOUTH_WORLD_CUP_U17_2023, bracket: YOUTH_WORLD_CUP_U17_2023_KNOCKOUT },
+};
+
+export function drawHistoricalYouthWorldCupKnockout(
+  editionId: keyof typeof HISTORICAL_YOUTH_WORLDS,
   groupFinishes: readonly YouthWorldCupGroupFinish[],
   bestThirdGroups: readonly YouthWorldCupGroupId[],
   winners: Readonly<Partial<Record<number, string>>> = {},
-  editionId: 'u20-2023' | 'u17-2023' = 'u20-2023',
 ): readonly YouthKnockoutMatch[] | null {
-  const isUnder17 = editionId === 'u17-2023';
-  const standings = validatedGroupFinishes(isUnder17 ? YOUTH_WORLD_CUP_U17_2023 : YOUTH_WORLD_CUP_2023, groupFinishes);
+  const { edition, bracket } = HISTORICAL_YOUTH_WORLDS[editionId];
+  const standings = validatedGroupFinishes(edition, groupFinishes);
   const thirds = THIRD_PLACE_OPPONENTS.get([...bestThirdGroups].sort().join(''));
   if (!standings || !thirds) return null;
   const matches = new Map<number, YouthKnockoutMatch>();
@@ -126,7 +133,6 @@ export function drawYouthWorldCupKnockout2023(
     if (position === '3' && (!group || !slot.slice(1).split('/').includes(group))) return undefined;
     return standings.get(group as U20Group)?.[Number(position) - 1];
   };
-  const bracket = isUnder17 ? YOUTH_WORLD_CUP_U17_2023_KNOCKOUT : YOUTH_WORLD_CUP_2023_KNOCKOUT;
   for (const { number, date, stage, home: homeSlot, away: awaySlot, tie } of bracket) {
     const home = resolve(homeSlot, awaySlot);
     const away = resolve(awaySlot, homeSlot);

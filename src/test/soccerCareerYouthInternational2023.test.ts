@@ -5,7 +5,7 @@ import { playYouthInternationalKnockout, playYouthInternationalRound, readYouthI
   youthInternationalOptions, youthKnockoutProgress, type YouthInternationalRun } from '@/lib/soccerCareerYouthInternational';
 import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 import { eligibleYouthWorldCups, youthWorldCupGroupFixtures } from '@/lib/soccerYouthWorldCup';
-import { drawYouthWorldCupKnockout2023 } from '@/lib/soccerYouthWorldCupKnockout';
+import { drawHistoricalYouthWorldCupKnockout } from '@/lib/soccerYouthWorldCupKnockout';
 import { settleYouthWorldCupGroups } from '@/lib/soccerYouthWorldCupStandings';
 
 const edition = YOUTH_WORLD_CUP_2023;
@@ -47,12 +47,12 @@ it('uses overall scoring before head-to-head in 2023 and keeps all 15 possible t
   for (const [firstIndex, first] of groups.entries()) {
     for (const second of groups.slice(firstIndex + 1)) {
       const thirdPlaces = groups.filter(group => group !== first && group !== second);
-      const draw = drawYouthWorldCupKnockout2023(settled.groupFinishes, thirdPlaces)!;
+      const draw = drawHistoricalYouthWorldCupKnockout('u20-2023', settled.groupFinishes, thirdPlaces)!;
       expect(draw.map(match => match.number)).toEqual([37, 38, 39, 40, 41, 42, 43, 44]);
       expect(new Set(draw.flatMap(match => [match.home, match.away])).size).toBe(16);
       const qualifiers = settled.groupFinishes.filter(finish => thirdPlaces.includes(finish.group)).map(finish => finish.teams[2]);
       expect(draw.map(match => match.away)).toEqual(expect.arrayContaining(qualifiers));
-      expect(drawYouthWorldCupKnockout2023(settled.groupFinishes, thirdPlaces, { 51: 'Uruguay' })).toBeNull();
+      expect(drawHistoricalYouthWorldCupKnockout('u20-2023', settled.groupFinishes, thirdPlaces, { 51: 'Uruguay' })).toBeNull();
       draws++;
     }
   }

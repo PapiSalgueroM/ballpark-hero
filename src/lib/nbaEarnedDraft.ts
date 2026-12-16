@@ -23,7 +23,7 @@ import {
   NBA_DRAFT_NEED_WEIGHT, NBA_ROUNDS, nbaConsumeDraftRound, nbaDraftCapital, nbaDraftNeed, nbaDraftSigning,
   nbaEarnedClassSize, nbaMinContract, nbaProspectToPlayer,
 } from './nbaFrontOffice';
-import type { NbaLeague, NbaProspect, SeriesResult } from './nbaFrontOffice';
+import type { NbaDraftSigner, NbaLeague, NbaProspect, SeriesResult } from './nbaFrontOffice';
 import { nbaGamePickRules, nbaNoteArrivals, nbaPicksOf, nbaScoutRead, nbaSignDraftee, nbaStaffOf } from './nbaGmDesk';
 import { withGmBlock } from './gmDesk';
 import type { GmDesk } from './gmDesk';
@@ -129,6 +129,7 @@ export interface NbaDraftHostCtx {
   scoutLevel: number;
   rng: () => number;
   playerId?: (prospect: NbaProspect) => string;
+  signProspect?: NbaDraftSigner;
   scaleRivals?: boolean;
 }
 
@@ -146,7 +147,7 @@ export function nbaDraftHost(ctx: NbaDraftHostCtx): { host: GmDraftHost<NbaLeagu
     },
     sign: (league, club, p, slot) => {
       const signing = nbaDraftSigning(league);
-      const man = nbaProspectToPlayer(p, ctx.rng, signing, ctx.playerId?.(p));
+      const man = ctx.signProspect ? ctx.signProspect(p, signing) : nbaProspectToPlayer(p, ctx.rng, signing, ctx.playerId?.(p));
       if (club === ctx.me || ctx.scaleRivals) nbaSignDraftee(man, slot.round);
       if (club === ctx.me) {
         signedMine.push({ id: man.id, round: slot.round });
@@ -182,11 +183,12 @@ export interface NbaDraftPress {
 function press(
   league: NbaLeague, desk: GmDesk, me: string, rng: () => number,
   go: (host: GmDraftHost<NbaLeague, NbaProspect>, night: GmDraftNight) => EarnedDraftStep<NbaProspect> | null,
+  signProspect?: NbaDraftSigner,
 ): NbaDraftPress | null {
   const night = nbaDraftNightOf(desk, league);
   if (!night || !league.teams[me]) return null;
   const scoutLevel = gmStaffLevel(nbaStaffOf(desk, league, me).block, 'scouting');
-  const { host, signedMine } = nbaDraftHost({ me, season: league.season, scoutLevel, rng });
+  const { host, signedMine } = nbaDraftHost({ me, season: league.season, scoutLevel, rng, signProspect });
   const run = go(host, night);
   if (!run) return null;
   let next = withGmBlock(desk, NBA_DRAFT_BLOCK, run.night);
@@ -197,19 +199,19 @@ function press(
 }
 
 /** "Continue to the draft". Mutates the league handed in, as the engine's own draft does: the board hands a copy. */
-export function nbaDraftContinue(league: NbaLeague, desk: GmDesk, me: string, cls: NbaProspect[], rng: () => number): NbaDraftPress | null {
-  return press(league, desk, me, rng, (host, night) => earnedContinue(host, league, night, me, cls));
+export function nbaDraftContinue(league: NbaLeague, desk: GmDesk, me: string, cls: NbaProspect[], rng: () => number, sign?: NbaDraftSigner): NbaDraftPress | null {
+  return press(league, desk, me, rng, (host, night) => earnedContinue(host, league, night, me, cls), sign);
 }
 
 /** His pick of `prospectId`, then the clubs to his next slot or the end. Null, with nothing changed, when it is
     refused. */
-export function nbaDraftPick(league: NbaLeague, desk: GmDesk, me: string, cls: NbaProspect[], prospectId: string, rng: () => number): NbaDraftPress | null {
-  return press(league, desk, me, rng, (host, night) => earnedPick(host, league, night, me, cls, prospectId));
+export function nbaDraftPick(league: NbaLeague, desk: GmDesk, me: string, cls: NbaProspect[], prospectId: string, rng: () => number, sign?: NbaDraftSigner): NbaDraftPress | null {
+  return press(league, desk, me, rng, (host, night) => earnedPick(host, league, night, me, cls, prospectId), sign);
 }
 
 /** "Let your staff make your picks", and the draft to its end. */
-export function nbaDraftByStaff(league: NbaLeague, desk: GmDesk, me: string, cls: NbaProspect[], rng: () => number): NbaDraftPress | null {
-  return press(league, desk, me, rng, (host, night) => earnedByStaff(host, league, night, me, cls));
+export function nbaDraftByStaff(league: NbaLeague, desk: GmDesk, me: string, cls: NbaProspect[], rng: () => number, sign?: NbaDraftSigner): NbaDraftPress | null {
+  return press(league, desk, me, rng, (host, night) => earnedByStaff(host, league, night, me, cls), sign);
 }
 
 /** A run of picks as the existing draft night card draws it, with true pick numbers. */

@@ -150,13 +150,11 @@ for (const engineName of wantEngines) {
   try {
     await page.goto(BASE + route, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await page.waitForTimeout(1500);
-    const readBody = () => page.locator('body').innerText({ timeout: 5000 });
-    let body = await readBody();
-    const bootStatus = page.locator('#dukb-boot[role="status"]');
-    if (body.trim().length < 60 && await bootStatus.isVisible()) {
-      await bootStatus.waitFor({ state: 'hidden', timeout: 13000 });
-      body = await readBody();
-    }
+    const boot = page.locator('#dukb-boot[role="status"]:visible');
+    const routeLoading = page.locator('#root [role="status"][data-no-prerender]:visible')
+      .filter({ hasText: /^Loading\.\.\.$/ });
+    await boot.or(routeLoading).first().waitFor({ state: 'hidden', timeout: 13000 });
+    const body = await page.locator('body').innerText({ timeout: 5000 });
     const clean = body.replace(/\s+/g, ' ').trim();
     if (errs.length) note(`${label} ${route}`, 'THROWS ', errs[0]);
     if (clean.length < 60) note(`${label} ${route}`, 'BLANK  ', `only ${clean.length} chars of text`);

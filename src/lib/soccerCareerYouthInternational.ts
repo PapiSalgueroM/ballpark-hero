@@ -1,7 +1,7 @@
 import type { YouthWorldCupId, YouthWorldCupStage } from '@/data/soccerYouthWorldCup2025';
 import { keyedRng } from '@/lib/keyedRng';
 import { eligibleYouthWorldCups, findYouthWorldCupEdition, readYouthWorldCupEntry, youthWorldCupGroupFixtures } from '@/lib/soccerYouthWorldCup';
-import { drawYouthWorldCupKnockout2023, drawYouthWorldCupKnockout2025 } from '@/lib/soccerYouthWorldCupKnockout';
+import { drawHistoricalYouthWorldCupKnockout, drawYouthWorldCupKnockout2025 } from '@/lib/soccerYouthWorldCupKnockout';
 import { drawU17WorldCupKnockout2025 } from '@/lib/soccerYouthWorldCupU17Knockout';
 import { settleYouthWorldCupGroups } from '@/lib/soccerYouthWorldCupStandings';
 import type { CareerState } from '@/lib/soccerCareerEngine';
@@ -110,8 +110,8 @@ function knockoutFixtures(run: YouthInternationalRun) {
   if (!group || !edition) return null;
   const draw = (winners: KnockoutWinners): readonly KnockoutFixture[] | null => {
     if (group.editionId === 'u17-2025') return drawU17WorldCupKnockout2025(group, winners);
-    if (group.editionId === 'u20-2023' || group.editionId === 'u17-2023') {
-      return drawYouthWorldCupKnockout2023(group.groupFinishes, group.bestThirdGroups, winners, group.editionId);
+    if (group.editionId === 'u20-2019' || group.editionId === 'u20-2023' || group.editionId === 'u17-2023') {
+      return drawHistoricalYouthWorldCupKnockout(group.editionId, group.groupFinishes, group.bestThirdGroups, winners);
     }
     return drawYouthWorldCupKnockout2025(group.editionId, group.groupFinishes, group.bestThirdGroups, winners);
   };
@@ -163,7 +163,7 @@ export function youthKnockoutProgress(run: YouthInternationalRun) {
 
 export function readYouthInternationalRuns(career: YouthCareer, saved: unknown): YouthInternationalRun[] | null {
   if (saved === undefined) return [];
-  // Each verified birth cohort can enter at most three of the four editions.
+  // Each verified birth cohort can enter at most three supported editions.
   if (!Array.isArray(saved) || saved.length > 3) return null;
   const birthYear = cohort(career);
   if (birthYear === null) return null;

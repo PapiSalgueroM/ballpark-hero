@@ -99,6 +99,10 @@ The repeat on `index-BH2bO1L8.js` reported progress through 600 checks without a
 
 Both `index-C5HJFSLT.js` and the final historical update `index-DfBBqfiG.js` completed 189 offline Chromium routes at each of 320, 390, 768 and 1366 pixels. Each full run passed 756 checks with zero page errors, blank screens, overflow or leaked values. All four lanes confirmed the same final entry and Club Manager document bytes and produced empty findings files. The targeted browser journeys separately verified actions inside the games.
 
+### Delayed route control
+
+The `index-NxUxAKaM.js` sweep completed 189 routes at each of 320, 390, 820 and 1440 pixels. The tablet lane sampled Squad Deal while only 41 characters were visible. Three isolated tablet visits on the same entry reopened the game with the normal content. Holding only the actual Squad Deal module established a separate coverage gap. The original sweep could report zero findings before the game heading existed because the surrounding shell already had enough text. The updated sweep waited for the route status to clear after a 3.6-second hold, then saw the game headings with zero findings. Holding the same module beyond the 13-second deadline produced one failed route. [Sweep readiness check](../../scripts/sweepGames.mjs)
+
 ## Ninth offline batch
 
 Eight of the eleven selected checks passed on `878480025`, including Career Life, Life Cooldowns, Parity, Pre Draft, Press, Realism, Recorded Stats and Rivalry Events. The Played Championship check completed 397,440 fixtures across 720 seasons. Its original two-line output caused the aggregate runner to classify it as empty. It now reports fixture coverage, goals, draws and point spread on separate lines and passes in the aggregate. The same three copied scoring faults still break the original goals, draw-rate and spread checks. [Championship benchmark](../../scripts/simCareerPlayedChampionship.mjs)

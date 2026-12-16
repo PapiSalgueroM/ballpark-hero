@@ -4,10 +4,11 @@ import {
   type YouthWorldCupGroup,
   type YouthWorldCupId,
 } from '@/data/soccerYouthWorldCup2025';
+import { YOUTH_WORLD_CUP_2019 } from '@/data/soccerYouthWorldCup2019';
 import { YOUTH_WORLD_CUP_2023, YOUTH_WORLD_CUP_2023_GROUP_FIXTURES } from '@/data/soccerYouthWorldCup2023';
 import { YOUTH_WORLD_CUP_U17_2023, YOUTH_WORLD_CUP_U17_2023_GROUP_FIXTURES } from '@/data/soccerYouthWorldCupU172023';
 
-const YOUTH_WORLD_CUP_EDITIONS = [YOUTH_WORLD_CUP_2023, YOUTH_WORLD_CUP_U17_2023, ...YOUTH_WORLD_CUPS_2025];
+const YOUTH_WORLD_CUP_EDITIONS = [YOUTH_WORLD_CUP_2019, YOUTH_WORLD_CUP_2023, YOUTH_WORLD_CUP_U17_2023, ...YOUTH_WORLD_CUPS_2025];
 const GROUP_FIXTURES_2023 = { 'u20-2023': YOUTH_WORLD_CUP_2023_GROUP_FIXTURES, 'u17-2023': YOUTH_WORLD_CUP_U17_2023_GROUP_FIXTURES };
 
 export function findYouthWorldCupEdition(id: unknown) {
@@ -45,6 +46,16 @@ export function youthWorldCupGroupFixtures(edition: YouthWorldCupEdition) {
   if (edition.id === 'u20-2023' || edition.id === 'u17-2023') return GROUP_FIXTURES_2023[edition.id].map(({ number, ...fixture }) => ({
     id: `${edition.id}:group:${number}`, ...fixture,
   }));
+  if (edition.id === 'u20-2019') return GROUP_MATCHUPS.flatMap((pairs, round) =>
+    edition.groups.flatMap(({ id: group, teams, matchdays }, groupIndex) => pairs.map(([home, away], index) => ({
+      id: `${edition.id}:group:${round * 12 + groupIndex * 2 + index + 1}`,
+      group,
+      round: round + 1,
+      date: matchdays[round],
+      home: teams[home],
+      away: teams[away],
+    }))),
+  );
   return edition.groups.flatMap(group => groupFixtures(edition.id, group));
 }
 

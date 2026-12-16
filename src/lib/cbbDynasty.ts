@@ -10,6 +10,7 @@ import { CBB_RIVALRY_SERIES } from '@/data/collegeRivalries';
 import { reviewCollegeRatings, type CollegeRatingReview, type CollegeRoundRating } from './collegeSeasonRating';
 import type { CbbPostseasonCalendar, CbbSeasonCalendar } from './cbbSeasonCalendar';
 import type { CbbSeasonReceipt } from './cbbSeasonArchive';
+import { CBB_DYNASTY_COMPETITION_RULES } from './simulationCompetitionRules';
 /**
  * CBB Dynasty engine (2026-08-05). College basketball sibling of
  * cfbDynasty.ts. Real programs, fully fictional generated players (class
@@ -100,7 +101,7 @@ export const CBB_SCHOOLS: CbbSchool[] = [
 
 export const CBB_SCHOOL_MAP = new Map(CBB_SCHOOLS.map(s => [s.id, s]));
 export const CBB_CONFS = ['ACC', 'SEC', 'B1G', 'B12', 'BE', 'MM'] as const;
-export const CBB_ROUNDS = 10;
+export const CBB_ROUNDS = CBB_DYNASTY_COMPETITION_RULES.regularRounds;
 export const CBB_GAMES_PER_ROUND = 2;
 export const DANCE_SIZE = 32;
 export const CBB_MARCH_ROUNDS = [

@@ -2,11 +2,11 @@ import { useState, type ReactNode } from 'react';
 import type { FoRoundHistory, FoRoundRecord } from '@/lib/foRoundHistory';
 import type { FoRegularCalendar } from '@/lib/foRegularCalendar';
 import type { FrontOfficeCompetitionEdition } from '@/lib/simulationCompetitionRules';
-import { readCompletedMatchOutcomes } from '@/lib/simulationMatchArchive';
+import { readCompletedMatchOutcomes, type MatchCompletedV1 } from '@/lib/simulationMatchArchive';
 import { FoRoundWindow } from './FoRoundWindow';
 
 export function FoRoundResults({
-  completed, history, lastRound, gameClubs, archived, calendar,
+  completed, history, lastRound, gameClubs, archived, calendar, scoredMatches,
 }: {
   completed: number;
   history: FoRoundHistory | null;
@@ -14,6 +14,7 @@ export function FoRoundResults({
   gameClubs?: { edition: FrontOfficeCompetitionEdition; team: string; label: (id: string) => string };
   archived?: { season: number; entries: FoRoundHistory[]; playoffSeries?: (season: number) => ReactNode };
   calendar?: FoRegularCalendar;
+  scoredMatches?: (season: number, club: string, record: FoRoundRecord) => readonly MatchCompletedV1[] | undefined;
 }) {
   const [edition, setEdition] = useState<{ current: number; completed: number; year: number } | null>(null);
   const [selected, setSelected] = useState<{ season: number | undefined; latest: number; round: number } | null>(null);
@@ -34,6 +35,7 @@ export function FoRoundResults({
       id: [gameClubs.edition.competition, gameClubs.edition.worldId, season, result.round, fixtureIndex].join(':'),
     })))
     : undefined;
+  const scores = result && club && season !== undefined ? scoredMatches?.(season, club, result) : undefined;
 
   return (
     <section aria-label="Round results" className="space-y-2 rounded-2xl border border-border bg-card p-3 text-left text-xs">
@@ -70,18 +72,21 @@ export function FoRoundResults({
           {result.reports?.map((line, i) => <p key={i} className="text-muted-foreground">{line}</p>)}
           {gameClubs && outcomes?.length ? (
             <ul aria-label="Game outcomes" className="space-y-1 text-muted-foreground">
-              {outcomes.map(game => {
+              {outcomes.map((game, index) => {
                 const home = game.home === club;
                 const won = game.winner === club;
                 const outcome = game.overtime ? (won ? 'OT win' : 'OT loss') : (won ? 'Win' : 'Loss');
                 const opponent = gameClubs.label(home ? game.away : game.home);
+                const score = scores?.[index];
+                const runs = score && (home ? [score.homeScore, score.awayScore] : [score.awayScore, score.homeScore]);
                 return <li key={game.id} className="flex justify-between gap-2">
                   <span>{home ? 'Home vs' : 'Away at'} {opponent}</span>
-                  <span className="shrink-0 font-semibold text-foreground">{outcome}</span>
+                  <span className="shrink-0 font-semibold text-foreground">{outcome}{runs && " · " + runs.join("-")}</span>
                 </li>;
               })}
             </ul>
           ) : null}
+          {scoredMatches && outcomes?.length && !scores && <p className="text-muted-foreground">Run scores are unavailable for this round.</p>}
           {result.injuryReport && (
             <ul aria-label="Recorded injuries" className="space-y-1 text-muted-foreground">
               {result.injuryReport.entries.map(([id, name, rounds]) => (

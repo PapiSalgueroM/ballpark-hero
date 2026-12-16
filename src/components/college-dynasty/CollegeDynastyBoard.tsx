@@ -121,7 +121,7 @@ export interface CollegeSport<T extends CollegeTeam, S extends CollegeState<T>, 
   recapOf: (save: { st: S; phase: CollegePhase; recruits?: Rc[] | null; portal?: Rc[] | null }) => R | null | undefined;
   /** Whether a held recap can be drawn (both halves present). */
   recapDrawable: (recap: R) => boolean;
-  championOf: (recap: R) => string;
+  championOf: (recap: R, st: S) => string | undefined;
 
   schools: readonly CollegeSchool[];
   schoolMap: Map<string, CollegeSchool>;
@@ -134,6 +134,7 @@ export interface CollegeSport<T extends CollegeTeam, S extends CollegeState<T>, 
   positions: readonly string[];
   /** Round 1554: the weeks of my schedule still to play, when the sport fixes its slate at kickoff. */
   fixtures?: (st: S) => CollegeFixture[];
+  playedSlate?: (st: S, through: number) => SlateGame[];
   calendarDate?: (st: S, round: number) => string | undefined;
   calendarWindow?: (st: S, round: number) => CollegeRoundWindow | undefined;
 
@@ -514,7 +515,7 @@ export default function CollegeDynastyBoard<
         return null;
       }
       const held = sport.closeSeason(state, Math.random);
-      const won = sport.championOf(held) === state.myTeam;
+      const won = sport.championOf(held, state) === state.myTeam;
       if (won) state.myTitles += 1;
       state.seasonsPlayed += 1;
       if (sport.seat) applyCollegeClose(state, sport.seat, held);
@@ -819,11 +820,12 @@ export default function CollegeDynastyBoard<
   const ratingsDown = (ratingReview?.changes.length ?? 0) - ratingsUp;
   const ratingSummary = ratingReview && `Ratings review · ${w.roundWord} ${ratingReview.round} · ${ratingsUp} up, ${ratingsDown} down`;
   const lastRound = phase === 'recap' ? st.round : st.round - 1;
-  const playedRounds = [...new Set(st.mySlate?.filter(game => game.round <= lastRound).map(game => game.round))]
+  const slate = sport.playedSlate?.(st, lastRound) ?? st.mySlate ?? [];
+  const playedRounds = [...new Set(slate.filter(game => game.round <= lastRound).map(game => game.round))]
     .sort((a, b) => b - a);
   const reportRound = pickedRound?.season === st.season && pickedRound.latest === lastRound && playedRounds.includes(pickedRound.round)
     ? pickedRound.round : playedRounds[0];
-  const reviewedGames = st.mySlate?.filter(game => game.round === reportRound);
+  const reviewedGames = slate.filter(game => game.round === reportRound);
   const reportReview = (Array.isArray(st.ratingHistory) ? st.ratingHistory.find(row => row && row.round === reportRound
     && row.teamId === st.myTeam && Array.isArray(row.changes)) : undefined)
     ?? (ratingReview?.round === reportRound ? ratingReview : undefined);
@@ -874,7 +876,7 @@ export default function CollegeDynastyBoard<
   const myRank = sport.rankings(st).findIndex(t => t.id === st.myTeam) + 1;
 
   if (phase === 'recap' && recap && sport.recapDrawable(recap)) {
-    const isChamp = sport.championOf(recap) === st.myTeam;
+    const isChamp = sport.championOf(recap, st) === st.myTeam;
     const { RecapBody } = sport;
     const recapView = sport.seat && st.seat ? sport.seat.view(st) : null;
     const seatRecap = recapView ? collegeRecapView(st.seat!, recapView) : null;
@@ -1277,7 +1279,6 @@ export default function CollegeDynastyBoard<
                average strength of everyone actually played, the same number
                the committee reads. */
             const sos = sport.sosTable(st).get(st.myTeam);
-            const slate = st.mySlate ?? [];
             const next = w.upNext(st, rivalry(st.myTeam));
             const fixtures = sport.fixtures?.(st) ?? [];
             const weekDate = (round: number) => {
