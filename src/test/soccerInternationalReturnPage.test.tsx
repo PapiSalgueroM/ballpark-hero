@@ -147,9 +147,13 @@ describe('Soccer international return real page actions', () => {
     expect(view.getByRole('button', { name: 'Retire from International Football 🚶' })).toBeVisible();
   });
   it('holds the complete returned save and saved read-only help across reload with no mutation or action draw', () => {
-    const saved = R.makeInternationallyAvailable(senior()), values = tape(), mutation = vi.spyOn(R, 'makeInternationallyAvailable');
-    const first = mount(saved), raw = localStorage.getItem(KEY); expect(read()).toEqual(saved); first.unmount();
-    const view = mount(read()); expect(localStorage.getItem(KEY)).toBe(raw); expect(read()).toEqual(saved);
+    const first = mount(senior());
+    fireEvent.click(confirm());
+    const saved = read(), raw = localStorage.getItem(KEY);
+    expect(R.readInternationalReturn(saved)).toMatchObject({ version: 1, nationality: saved.nationality });
+    first.unmount();
+    const values = tape(), mutation = vi.spyOn(R, 'makeInternationallyAvailable');
+    const view = mount(saved); expect(localStorage.getItem(KEY)).toBe(raw); expect(read()).toEqual(saved);
     const opener = view.getByRole('button', { name: 'International comeback help' }); fireEvent.click(opener);
     expect(document.querySelector('[data-international-return-help]')).toBeVisible();
     expect(document.querySelector('[data-international-return-confirm]')).toBeNull();

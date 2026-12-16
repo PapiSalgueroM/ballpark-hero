@@ -1,5 +1,6 @@
 /** Exercise native save-slot navigation and rollover using a disposable loopback build. */
 import assert from 'node:assert/strict';
+import { playNbaSharedPostseasonRounds } from './nbaSharedPostseasonBrowser.mjs';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -138,7 +139,7 @@ try {
   await selection(page, 2).click();
   await phase(page).filter({ hasText: /^Round 2 of 41/ }).waitFor();
   await button(page, 'Sim regular season').click();
-  await button(page, 'Play postseason').click();
+  await playNbaSharedPostseasonRounds(page);
   await button(page, 'Start next season').waitFor();
   const finished = await read(page, 'slot-2');
   await button(page, 'Start next season').click();

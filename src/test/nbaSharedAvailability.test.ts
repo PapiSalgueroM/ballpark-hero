@@ -1,9 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { advanceNbaSharedSeason, createNbaSharedSeason, tradeNbaSharedPlayers } from '@/lib/nbaSharedSeason';
+import { advanceNbaSharedPostseasonStage, advanceNbaSharedSeason, createNbaSharedSeason, nbaSharedStandings, tradeNbaSharedPlayers } from '@/lib/nbaSharedSeason';
 
 const options = { name: 'Probe Guard', position: 'G' } as const;
 
 describe('NBA Shared Season game availability', () => {
+  it('carries the nine-player floor and game-count recovery across accepted postseason stages', () => {
+    const opening = createNbaSharedSeason({ ...options, team: 'PHI', seed: 7070, stagedPostseason: true });
+    const ready = advanceNbaSharedSeason(opening, 41);
+    const [top, , , , , , seven] = nbaSharedStandings(ready, 'East');
+    for (const club of Object.values(ready.league.teams)) for (const player of club.players) player.out = 0;
+    top.players[0].out = 3;
+    seven.players.forEach((player, index) => { player.out = index < 8 ? 0 : index === 8 ? 1 : 3; });
+    const readyBytes = JSON.stringify(ready);
+    const first = advanceNbaSharedPostseasonStage(ready, { stage: 1, role: 'front-office' });
+    expect(first.results[ready.results.length]).toMatchObject({
+      id: 'p1', home: seven.abbr, availabilityDelay: { required: 9, recoveryRounds: 1, clubs: expect.arrayContaining([{ team: seven.abbr, available: 8 }]) },
+    });
+    expect(first.postseason).toHaveLength(6);
+    expect(first.champion).toBeNull();
+    expect(first.league.teams[top.abbr].players[0].out).toBe(3);
+    expect(JSON.stringify(ready)).toBe(readyBytes);
+    const second = advanceNbaSharedPostseasonStage(first, { stage: 2, role: 'career' });
+    const topGames = second.results.slice(first.results.length).filter(game => game.home === top.abbr || game.away === top.abbr);
+    expect(topGames.length).toBeGreaterThanOrEqual(4);
+    expect(second.league.teams[top.abbr].players[0].out).toBe(Math.max(0, 3 - Math.floor(topGames.length / 2)));
+    expect(second.results.slice(0, first.results.length)).toEqual(first.results);
+    expect(second.postseason).toHaveLength(14);
+  });
+
   it('waits for contracted players before settling a four-player roster after trades', () => {
     const swaps = [
       ['IND', 'ATL-11', 'IND-13'], ['SAC', 'ATL-12', 'SAC-13'], ['WAS', 'ATL-13', 'WAS-11'],

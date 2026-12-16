@@ -1,5 +1,6 @@
 /** Check real saved NBA player boxes and recovery through both built linked roles. */
 import assert from 'node:assert/strict';
+import { playNbaSharedPostseasonRounds } from './nbaSharedPostseasonBrowser.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
@@ -147,8 +148,7 @@ try {
   await openRole(career);
   await originalScore(activeGame).waitFor();
   await button(page, 'Sim regular season').click();
-  await phase(/Postseason ready/).waitFor();
-  await button(page, 'Play postseason').click();
+  await playNbaSharedPostseasonRounds(page);
   await phase(/^Season complete/).waitFor();
   const complete = await record(page, key);
   await button(page, 'Start next season').click();

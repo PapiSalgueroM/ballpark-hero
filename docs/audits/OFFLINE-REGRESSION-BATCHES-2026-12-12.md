@@ -155,3 +155,9 @@ The exact December 15 entry `index-DxQ7quHS.js` matched SHA-256 `8015aa61691645e
 The immutable source at `7a6ed8d380654b52598c0746fdbc0a67d60310e2` replayed the entire original fixture. All 40 runs, 2,541 lines, 611 desk events and 760 opening club rows matched from 46 verified Git-backed inputs. The current source independently repeated 40 complete traces with 621 desk events and passed every staff rules section. The copied historical wage change reached 41 expected failures and the copied staff growth change reached 18. The fixture bytes and its original checksum were preserved. [Shared staff gate](../../scripts/simGmStaff.mjs)
 
 With one test worker, Club Manager Save Size passed all eight sections and all six mounted cases. The three 15-season careers ended at 224,536, 228,828 and 225,482 stored code units against the existing 234,000-unit budget. The market checked 2,632 actions and kept 44 loaned-out players off the transfer list. Removing pagehide from a copied hook failed its intended case alone, with the hidden-tab write still green. [Save-size gate](../../scripts/simClubManagerSaveSize.mjs)
+
+## December 16 career archive checks
+
+Career Pre-Draft, Career Press and Career Recorded Stats all passed the offline aggregate on exact `index-C8uUaC-V.js` sources. Separate runs checked each harness through its normal entry point and exited zero. [Pre-Draft](../../scripts/simCareerPreDraft.mjs) · [Press](../../scripts/simCareerPress.mjs) · [Recorded Stats](../../scripts/simCareerRecordedStats.mjs)
+
+Site Search passed on exact `index-BWUfGeMa.js` with all 138 games indexed. The old generated file missed Formula 1 Bingo for three mechanic queries. The regenerated index ranked it first for each and kept name and category searches. The existing catalog-output control triggered 48 findings. [Search gate](../../scripts/simSiteSearch.mjs)

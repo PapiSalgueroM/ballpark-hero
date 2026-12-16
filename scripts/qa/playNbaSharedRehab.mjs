@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { playNbaSharedPostseasonRounds } from './nbaSharedPostseasonBrowser.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -203,7 +204,7 @@ try {
   assert.deepEqual(minutes, [30, 30], 'Rehab returns the athlete to the rotation for both second-round fixtures.');
   assert.deepEqual(returned.games.slice(0, 2), injured.games);
   await page.getByRole('button', { name: 'Sim regular season' }).click();
-  await page.getByRole('button', { name: 'Play postseason' }).click();
+  await playNbaSharedPostseasonRounds(page);
   const startNext = page.getByRole('button', { name: 'Start next season', exact: true });
   await startNext.waitFor();
   const completed = await readShared(page);

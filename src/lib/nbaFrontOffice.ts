@@ -595,6 +595,8 @@ function playSeries(
   return { name, home: home.abbr, away: away.abbr, homeWins: hw, awayWins: aw, winner: hw === toWins ? home.abbr : away.abbr };
 }
 
+export { playSeries as playNbaPostseasonSeries, type NbaPostseasonGame };
+
 /** Play-in (7-10) then three rounds per conference, then the Finals. Round
     1018: `edges` are strength points a GM desk adds (src/lib/nbaGmDesk.ts);
     absent, every series is played exactly as before. */

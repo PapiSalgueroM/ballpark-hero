@@ -1,5 +1,6 @@
 /** On the built Linked NBA routes, identify which role committed each selected score. */
 import assert from 'node:assert/strict';
+import { playNbaSharedPostseasonRounds } from './nbaSharedPostseasonBrowser.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
@@ -144,15 +145,20 @@ try {
   await scored(page, athlete.game).waitFor();
   assert.equal(bytes(await record(page, key)), bytes(manager.world));
   await button(page, 'Back to season').click();
-  const batch = await played('front-office', 'Sim regular season', /Postseason ready/);
+  const batch = await played('front-office', 'Sim regular season', /Postseason · Play-in next/);
   assert.equal(batch.event.source.action, 'sim-regular-season');
   await show('Regular season simulated from Front office');
   await openRole(career);
   await show('Regular season simulated from Front office');
-  const playoff = await played('athlete', 'Play postseason', /^Season complete/);
+  await playNbaSharedPostseasonRounds(page);
+  const finish = await record(page, key);
+  const playoff = { world: finish, game: finish.games.at(-1), event: finish.matchEvents.at(-1) };
   assert.equal(playoff.game.stage, 'postseason');
-  assert.equal(playoff.event.source.action, 'play-postseason');
-  await show('Postseason played from Player career');
+  assert.equal(playoff.event.subject.id, playoff.game.id);
+  assert.equal(playoff.event.actor.kind, 'athlete');
+  assert.equal(playoff.event.source.action, 'play-postseason-stage');
+  await scored(page, playoff.game).waitFor();
+  await show('Postseason round played from Player career');
   await button(page, 'Start next season').click();
   await page.getByText('2027 season', { exact: true }).waitFor();
   const full = await record(page, key);
@@ -168,7 +174,7 @@ try {
       [athlete, 'Round played from Player career'],
       [manager, 'Round played from Front office'],
       [batch, 'Regular season simulated from Front office'],
-      [playoff, 'Postseason played from Player career'],
+      [playoff, 'Postseason round played from Player career'],
     ]) {
       await picker.selectOption(step.game.id);
       await show(expected);

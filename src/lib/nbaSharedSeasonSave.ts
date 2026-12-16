@@ -2,7 +2,9 @@ import { NBA_ROSTER_MAX, NBA_TIPOFF_MIN, nbaMinContract, type NbaLeague } from '
 import { signNbaSharedMinimum } from './nbaSharedSigning';
 import type { NbaSharedDraftReceipt } from './nbaSharedDraft';
 import { readNbaSharedStarterCover } from './nbaSharedStarterCover';
-import { hasNbaSharedClubs, isNbaSharedSlate, startNextNbaSharedSeasonWithStaffDraft, tradeNbaSharedPlayers, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, trainNbaSharedAthlete, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive, type NbaSharedSeasonRecord } from './nbaSharedSeason';
+import { hasNbaSharedClubs, isNbaSharedSlate, nbaSharedStandings, startNextNbaSharedSeasonWithStaffDraft, tradeNbaSharedPlayers, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, trainNbaSharedAthlete, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive, type NbaSharedSeasonRecord } from './nbaSharedSeason';
+import { NBA_SHARED_POSTSEASON_STAGES, NBA_SHARED_POSTSEASON_TIES, nbaSharedPostseasonPair, nbaSharedPostseasonSeeds, nbaSharedSeriesOutcome } from './nbaSharedPostseason';
+import type { TieOutcome } from './finalsBracket';
 import { advanceNbaSharedDateBatch, advanceNbaSharedSeasonWithEvents, validNbaSharedMatchEvents } from './nbaSharedSeasonEvents';
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
 import { validNbaSharedTrainingEvents } from './nbaSharedTraining';
@@ -82,6 +84,7 @@ function delaysAgree(game: Record<string, unknown>, result: Record<string, unkno
 
 function readFeaturedResults(
   results: unknown[], teams: Record<string, unknown>, schedule: string[][], season: number, nextRound: number, phase: unknown, featuredClub: string,
+  staged: boolean,
 ): Map<string, Record<string, unknown>> | null {
   const rules = NBA_SHARED_COMPETITION_RULES;
   if (nextRound < 1 || nextRound > rules.postseason.firstRound
@@ -108,7 +111,7 @@ function readFeaturedResults(
       table.get(loser)!.losses++;
       regularResults++;
     } else {
-      if (phase !== 'complete' || id !== `p${++postseasonResults}`) return null;
+      if ((phase !== 'complete' && (phase !== 'postseason' || !staged)) || id !== `p${++postseasonResults}`) return null;
     }
     seen.add(id);
     if (home === featuredClub || away === featuredClub) featured.set(id, row);
@@ -176,6 +179,16 @@ function validBookedRosters(teams: Record<string, unknown>): boolean {
     && club.players.every(isRecord));
 }
 
+function validStagedPostseason(value: unknown, phase: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isRecord(value) || value.v !== 1 || !Array.isArray(value.stages)) return false;
+  const { stages } = value;
+  const limit = NBA_SHARED_POSTSEASON_STAGES.length;
+  if (phase === 'regular' ? stages.length !== 0 : phase === 'complete' ? stages.length !== limit : stages.length >= limit) return false;
+  return [...stages].every((turn, index) => isRecord(turn) && turn.stage === index + 1
+    && (turn.role === 'career' || turn.role === 'front-office'));
+}
+
 function validSeasonRecord(value: Record<string, unknown>, phase: unknown): boolean {
   if (typeof value.team !== 'string' || typeof value.athleteId !== 'string'
     || !isRecord(value.league) || !isRecord(value.league.teams)
@@ -184,8 +197,9 @@ function validSeasonRecord(value: Record<string, unknown>, phase: unknown): bool
     || !Array.isArray(value.league.schedule) || value.league.schedule.length !== NBA_SHARED_ROUNDS
     || !value.league.schedule.every(isNbaSharedSlate) || !Array.isArray(value.league.freeAgents)
     || !Array.isArray(value.games) || !Array.isArray(value.results) || !Array.isArray(value.postseason)
+    || !validStagedPostseason(value.stagedPostseason, phase)
     || !validRehabSessions(value.rehabSessions, value.athleteId, Number(value.league.round))
-    || !validNbaSharedCalendar(value.calendar, value.league.season, value.league.schedule.length)) return false;
+    || !validNbaSharedCalendar(value.calendar, value.league.season, value.league.schedule.length, value.stagedPostseason !== undefined)) return false;
   const lastTradeRound = nbaSharedLastTradeRound(value.calendar, value.league.schedule.length) ?? NBA_SHARED_ROUNDS;
   if (!validTradeReceipts(value.trades, value.league.teams, value.team, value.athleteId,
     Math.min(Number(value.league.round), lastTradeRound))) return false;
@@ -196,7 +210,7 @@ function validSeasonRecord(value: Record<string, unknown>, phase: unknown): bool
     || signing.years !== 1 || typeof value.league.cap !== 'number' || !Number.isFinite(value.league.cap)
     || typeof signing.salary !== 'number' || signing.salary <= 0 || signing.salary !== nbaMinContract(value.league.cap))) return false;
   const featured = readFeaturedResults(value.results, value.league.teams, value.league.schedule,
-    value.league.season, Number(value.league.round), phase, value.team);
+    value.league.season, Number(value.league.round), phase, value.team, value.stagedPostseason !== undefined);
   const club = value.league.teams[value.team];
   if (!featured || featured.size !== value.games.length || !isRecord(club) || !Array.isArray(club.players)
     || !club.players.some((player: unknown) => isRecord(player) && player.id === value.athleteId)) {
@@ -215,13 +229,27 @@ function validSeasonRecord(value: Record<string, unknown>, phase: unknown): bool
   return true;
 }
 
-function validPostseasonRecord({ league, results, postseason, champion }: NbaSharedSeasonRecord): boolean {
-  if (typeof champion !== 'string' || !Array.isArray(league.champions)
-    || !league.champions.some(winner => isRecord(winner) && winner.season === league.season && winner.team === champion)) return false;
+function validPostseasonRecord(record: NbaSharedSeasonRecord): boolean {
+  const { league, results, postseason, champion, stagedPostseason } = record;
+  const complete = !stagedPostseason || stagedPostseason.stages.length === NBA_SHARED_POSTSEASON_STAGES.length;
+  if (!Array.isArray(league.champions) || (complete
+    ? typeof champion !== 'string' || !league.champions.some(winner => isRecord(winner) && winner.season === league.season && winner.team === champion)
+    : champion !== null || league.champions.some(winner => isRecord(winner) && winner.season === league.season))) return false;
+  const ties = stagedPostseason && NBA_SHARED_POSTSEASON_TIES.filter(tie => tie.week <= stagedPostseason.stages.length);
+  if (ties && ties.length !== postseason.length) return false;
+  const standings = ties ? nbaSharedStandings(record).map(team => team.abbr) : [];
+  const seeds = ties ? nbaSharedPostseasonSeeds(standings) : [];
+  const settled: Record<string, TieOutcome> = {};
   const games = results.filter(result => result.stage === 'postseason');
+  if (ties && games.length > ties.reduce((max, tie) => max + (tie.week === 1 ? 1 : 7), 0)) return false;
   let index = 0;
-  for (const series of postseason) {
+  for (const [seriesIndex, series] of postseason.entries()) {
     if (!isRecord(series) || typeof series.name !== 'string' || !isScore(series.homeWins) || !isScore(series.awayWins)) return false;
+    const tie = ties?.[seriesIndex];
+    if (tie) {
+      const pair = nbaSharedPostseasonPair(tie, seeds, standings, settled);
+      if (!pair || series.name !== tie.label || series.home !== pair.home || series.away !== pair.away) return false;
+    }
     const target = series.name.includes('Play-In') ? 1 : 4;
     const winningClub = series.homeWins === target ? series.home : series.away;
     if (Math.max(series.homeWins, series.awayWins) !== target || Math.min(series.homeWins, series.awayWins) >= target
@@ -231,14 +259,16 @@ function validPostseasonRecord({ league, results, postseason, champion }: NbaSha
       const game = games[index++];
       if (!game || game.label !== series.name
         || !((game.home === series.home && game.away === series.away) || (game.home === series.away && game.away === series.home))) return false;
+      if (tie && game.home !== (played < 2 || played === 4 || played === 6 ? series.home : series.away)) return false;
       const winner = game.homePoints > game.awayPoints ? game.home : game.away;
       wins[winner === series.home ? 'home' : 'away']++;
       if (played + 1 < series.homeWins + series.awayWins && Math.max(wins.home, wins.away) >= target) return false;
     }
     if (wins.home !== series.homeWins || wins.away !== series.awayWins) return false;
+    if (tie) settled[tie.id] = nbaSharedSeriesOutcome(series);
   }
   const final = postseason.at(-1);
-  return index === games.length && final?.name === 'NBA Finals' && final.winner === champion;
+  return index === games.length && (!complete || (final?.name === 'NBA Finals' && final.winner === champion));
 }
 
 function validDraftReceipt(archive: NbaSharedSeasonArchive): boolean {
@@ -286,7 +316,7 @@ function readWorld(value: unknown, slot: NbaSharedSlot): NbaSharedSeason | null 
   const world = value as unknown as NbaSharedSeason;
   const scoped = slot === NBA_SHARED_DEFAULT_SLOT ? world.slot === undefined
     : world.slot === slot && world.id.endsWith(`-${nbaSharedSlotKey(slot)}`);
-  if (!scoped || (world.phase === 'complete' && !validPostseasonRecord(world))
+  if (!scoped || ((world.phase === 'complete' || world.stagedPostseason) && !validPostseasonRecord(world))
     || !validNbaSharedMatchEvents(world.id, world) || !validNbaSharedDateAdvance(world)
     || !validNbaSharedTrainingEvents(world.id, world)
     || !validNbaSharedInjuryEvents(world.id, world, world.injuryEvents)
@@ -332,7 +362,7 @@ function keepsArchive(current: NbaSharedSeason, next: NbaSharedSeason): boolean 
     || next.team !== current.team || next.athleteId !== current.athleteId) return false;
   const finished = updated[history.length];
   if (finished.seasonAdvance) return matchesNbaSharedSeasonAdvance(current, next, finished);
-  const { league, games, results, postseason, champion, team, athleteId, openingSigning, matchEvents, rehabSessions, trainingEvents, injuryEvents, rotationEvents, trades, calendar } = current;
+  const { league, games, results, postseason, champion, team, athleteId, openingSigning, matchEvents, rehabSessions, trainingEvents, injuryEvents, rotationEvents, trades, calendar, stagedPostseason } = current;
   const { draft, ...archived } = finished;
   if (draft?.source === 'staff') {
     const expected = startNextNbaSharedSeasonWithStaffDraft(current);
@@ -342,7 +372,7 @@ function keepsArchive(current: NbaSharedSeason, next: NbaSharedSeason): boolean 
     ...(openingSigning ? { openingSigning } : {}), ...(matchEvents ? { matchEvents } : {}),
     ...(rehabSessions ? { rehabSessions } : {}), ...(trainingEvents ? { trainingEvents } : {}),
     ...(injuryEvents ? { injuryEvents } : {}), ...(rotationEvents ? { rotationEvents } : {}),
-    ...(trades ? { trades } : {}), ...(calendar ? { calendar } : {}) })
+    ...(trades ? { trades } : {}), ...(calendar ? { calendar } : {}), ...(stagedPostseason ? { stagedPostseason } : {}) })
     && (!draft || draftRostersMatch(next.league, draft));
 }
 
@@ -361,6 +391,28 @@ function keepsMatchEvents(current: NbaSharedSeason, next: NbaSharedSeason): bool
     && event.source.rulesetVersion === NBA_SHARED_COMPETITION_RULES.version);
 }
 
+function keepsStagedPostseason(current: NbaSharedSeason | null, next: NbaSharedSeason): boolean {
+  const progress = next.stagedPostseason;
+  if (!current) return !progress || (next.phase === 'regular' && progress.stages.length === 0);
+  const before = current.stagedPostseason;
+  if (!before || !progress) return before === progress;
+  if (current.league.season !== next.league.season) return progress.stages.length === 0;
+  if (current.seed !== next.seed) return false;
+  if (JSON.stringify(before) === JSON.stringify(progress)) {
+    if (current.phase === 'regular') return true;
+    // A genuine rotation between rounds is compared in full by keepsRotationEvents.
+    if (current.rotationEvents?.length !== next.rotationEvents?.length) return current.phase === 'postseason';
+    return JSON.stringify({ ...current, revision: next.revision }) === JSON.stringify(next);
+  }
+  if (progress.stages.length !== before.stages.length + 1) return false;
+  const turn = progress.stages.at(-1)!;
+  const expected = advanceNbaSharedSeasonWithEvents(current, {
+    worldId: current.id, season: current.league.season, round: current.league.round, role: turn.role,
+    action: 'play-postseason-stage', postseasonStage: turn.stage,
+  });
+  return expected !== current && JSON.stringify({ ...expected, revision: next.revision }) === JSON.stringify(next);
+}
+
 function validateAvailabilityHistory(current: NbaSharedSeason | null, next: NbaSharedSeason): void {
   const injuryError = 'Injury history must match the accepted rounds.';
   const coverError = 'Starter cover must match the settled games.';
@@ -369,6 +421,8 @@ function validateAvailabilityHistory(current: NbaSharedSeason | null, next: NbaS
     if (next.games.some(game => game.starterCover !== undefined)) throw new Error(coverError);
     return;
   }
+  // The stage transaction compares the whole batch, including injury and starter coverage.
+  if (current.stagedPostseason && current.stagedPostseason.stages.length !== next.stagedPostseason?.stages.length) return;
   const incoming = new Map(next.games.map(game => [game.id, game]));
   for (const game of current.games) {
     if (JSON.stringify(game.starterCover) !== JSON.stringify(incoming.get(game.id)?.starterCover)) throw new Error(coverError);
@@ -539,13 +593,14 @@ export function commitNbaSharedSeason(
     readWorld(next, slot);
     if (current && !keepsArchive(current, next)) throw new Error('The previous shared season must be archived before advancing.');
     const expectedCalendar = current && next.league.season === current.league.season
-      ? current.calendar : createNbaSharedCalendar(next.league.season);
+      ? current.calendar : createNbaSharedCalendar(next.league.season, !!next.stagedPostseason);
     if (JSON.stringify(next.calendar) !== JSON.stringify(expectedCalendar)) {
       throw new Error('The shared season calendar must stay pinned to its edition.');
     }
     if (current ? !keepsMatchEvents(current, next) : next.matchEvents !== undefined) {
       throw new Error('Match events must keep the saved history and match the newly settled fixtures.');
     }
+    if (!keepsStagedPostseason(current, next)) throw new Error('The postseason stage must match the accepted bracket and results.');
     validateAvailabilityHistory(current, next);
     if (current ? !keepsDateAdvance(current, next) : next.dateAdvance !== undefined) {
       throw new Error('The paused date advance must match the saved checkpoint.');

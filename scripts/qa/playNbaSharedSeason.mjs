@@ -47,6 +47,7 @@ function checkMatchEvents(before, after, action, kind) {
   const events = after.matchEvents ?? [];
   const edition = `nba-${after.league.season}`;
   const scope = `${after.id}:${edition}`;
+  const stage = action === 'play-postseason-stage' ? `:${after.stagedPostseason.stages.at(-1).stage}` : '';
   const fixtures = after.results.slice(before.results.length).filter(row => row.home === after.team || row.away === after.team);
   assert.equal(events.length, past.length + fixtures.length, 'Only newly settled featured games emit events.');
   assert.deepEqual(events.slice(0, past.length), past);
@@ -60,7 +61,7 @@ function checkMatchEvents(before, after, action, kind) {
       subject: { kind: 'match', id: row.id },
       timestamp: { season: after.league.season, round: row.round },
       source: { adapter: 'nba-shared-season', edition, rulesetVersion: 'nba-linked-2026-v1',
-        commandId: `${scope}:round-${round}:${action}`, action },
+        commandId: `${scope}:round-${round}:${action}${stage}`, action },
       references: { homeClub: row.home, awayClub: row.away },
       payload: {
         id: row.id, stage: row.stage, round: row.round, home: row.home, away: row.away,
@@ -198,7 +199,7 @@ async function checkOptionalDraft(finished) {
     assert.equal(rolled.revision, finished.revision + 1);
     assert.equal(rolled.league.round, 1);
     assert.equal(archived.draft.year, year);
-    for (const field of ['league', 'games', 'results', 'postseason', 'champion', 'team', 'athleteId', 'matchEvents']) {
+    for (const field of ['league', 'games', 'results', 'postseason', 'champion', 'team', 'athleteId', 'matchEvents', 'stagedPostseason']) {
       assert.deepEqual(archived[field], finished[field], 'The draft preserves the archived ' + field + '.');
     }
     const [managerPick] = managerPicks;
@@ -510,10 +511,18 @@ try {
     assert.equal(Object.values(regular.league.teams).filter(team => team.wins + team.losses === 82).length, 30);
     checkMatchEvents(afterRetry, regular, 'sim-regular-season', 'athlete');
 
-    await page.getByRole('button', { name: 'Play postseason' }).click();
-    const finished = await waitForWorld(page, world => world.phase === 'complete');
+    let finished = regular;
+    for (const [index, seriesCount] of [6, 14, 18, 20, 21].entries()) {
+      const prior = finished;
+      await page.getByRole('button', { name: 'Play next postseason round', exact: true }).click();
+      finished = await waitForWorld(page, world => world.stagedPostseason?.stages.length === index + 1);
+      assert.equal(finished.revision, prior.revision + 1);
+      assert.equal(finished.postseason.length, seriesCount);
+      assert.equal(finished.phase, seriesCount === 21 ? 'complete' : 'postseason');
+      assert.deepEqual(finished.results.slice(0, prior.results.length), prior.results);
+      checkMatchEvents(prior, finished, 'play-postseason-stage', 'athlete');
+    }
     assert(finished.champion);
-    checkMatchEvents(regular, finished, 'play-postseason', 'athlete');
     if (width === 320) draftFixture = finished;
     const recap = await page.getByRole('region', { name: 'Season recap' }).innerText();
     assert.match(recap, /Champions/);
@@ -566,7 +575,7 @@ try {
     assert.equal(resumed.athleteId, opening.athleteId);
     assert.equal(resumed.seasonArchive.length, 1);
     assert.equal(resumed.seasonArchive[0].results.length, finished.results.length, 'Archive retains every settled league and postseason score.');
-    for (const field of ['league', 'games', 'results', 'postseason', 'champion', 'team', 'athleteId', 'matchEvents']) {
+    for (const field of ['league', 'games', 'results', 'postseason', 'champion', 'team', 'athleteId', 'matchEvents', 'stagedPostseason']) {
       assert.deepEqual(resumed.seasonArchive[0][field], finished[field]);
     }
     assert.equal(resumed.matchEvents, undefined);

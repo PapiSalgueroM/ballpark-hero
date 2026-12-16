@@ -1,10 +1,11 @@
-import { advanceNbaSharedSeason, NBA_SHARED_ROUNDS, nbaSharedCompletedMatches, type NbaSharedSeason, type NbaSharedSeasonRecord } from './nbaSharedSeason';
+import { advanceNbaSharedPostseasonStage, advanceNbaSharedSeason, NBA_SHARED_ROUNDS, nbaSharedCompletedMatches, type NbaSharedSeason, type NbaSharedSeasonRecord } from './nbaSharedSeason';
 import { planNbaSharedDateAdvance, type NbaSharedDateAdvanceV1 } from './nbaSharedCalendar';
 import type { MatchCompletedEventV1, MatchCompletedV1 } from './simulationMatchArchive';
 import { NBA_SHARED_COMPETITION_RULES } from './simulationCompetitionRules';
 import { nbaSharedInjuryEvent, type NbaSharedInjuryEvent } from './nbaSharedInjuries';
+import { nbaSharedPostseasonGameStage } from './nbaSharedPostseason';
 
-export type NbaSharedTurnAction = 'play-round' | 'sim-regular-season' | 'play-postseason';
+export type NbaSharedTurnAction = 'play-round' | 'sim-regular-season' | 'play-postseason' | 'play-postseason-stage';
 export const NBA_SHARED_BATCH_ROUNDS = 5;
 
 export interface NbaSharedTurnCommand {
@@ -13,12 +14,14 @@ export interface NbaSharedTurnCommand {
   round: number;
   action: NbaSharedTurnAction;
   role: 'career' | 'front-office';
+  postseasonStage?: number;
 }
 
 function completedEvent(record: NbaSharedSeasonRecord, match: MatchCompletedV1, command: NbaSharedTurnCommand): MatchCompletedEventV1 {
   const { worldId, season, round, action, role } = command;
   const edition = `nba-${season}`;
   const scope = `${worldId}:${edition}`;
+  const stage = action === 'play-postseason-stage' ? `:${command.postseasonStage}` : '';
   return {
     kind: 'MatchCompleted', version: 1, id: `${scope}:match:${match.id}`, worldId,
     actor: role === 'career'
@@ -27,7 +30,7 @@ function completedEvent(record: NbaSharedSeasonRecord, match: MatchCompletedV1, 
     subject: { kind: 'match', id: match.id },
     timestamp: { season, round: match.round },
     source: { adapter: 'nba-shared-season', edition, rulesetVersion: NBA_SHARED_COMPETITION_RULES.version,
-      commandId: `${scope}:round-${round}:${action}`, action },
+      commandId: `${scope}:round-${round}:${action}${stage}`, action },
     references: { homeClub: match.home, awayClub: match.away },
     payload: match,
   };
@@ -41,14 +44,19 @@ export function advanceNbaSharedSeasonWithEvents(
   if (world.id !== worldId || world.league.season !== season || world.league.round !== round
     || (role !== 'career' && role !== 'front-office')) return world;
   if (action === 'play-postseason') {
-    if (world.phase !== 'postseason') return world;
-  } else if (world.phase !== 'regular' || (action !== 'play-round' && action !== 'sim-regular-season')) return world;
+    if (world.phase !== 'postseason' || world.stagedPostseason || command.postseasonStage !== undefined) return world;
+  } else if (action === 'play-postseason-stage') {
+    if (world.phase !== 'postseason' || !world.stagedPostseason || command.postseasonStage === undefined) return world;
+  } else if (world.phase !== 'regular' || command.postseasonStage !== undefined
+    || (action !== 'play-round' && action !== 'sim-regular-season')) return world;
 
   const diagnosed: NbaSharedInjuryEvent[] = [];
-  const next = advanceNbaSharedSeason(world, action === 'sim-regular-season' ? regularRounds : 1, (injuryRound, recoveryRounds) => {
-    const event = nbaSharedInjuryEvent(worldId, world, injuryRound, recoveryRounds);
-    if (event) diagnosed.push(event);
-  });
+  const next = action === 'play-postseason-stage'
+    ? advanceNbaSharedPostseasonStage(world, { stage: command.postseasonStage!, role })
+    : advanceNbaSharedSeason(world, action === 'sim-regular-season' ? regularRounds : 1, (injuryRound, recoveryRounds) => {
+      const event = nbaSharedInjuryEvent(worldId, world, injuryRound, recoveryRounds);
+      if (event) diagnosed.push(event);
+    });
   const settled = next.results.slice(world.results.length).filter(row => row.home === world.team || row.away === world.team);
   if (settled.length === 0) return next;
   const matches = nbaSharedCompletedMatches({ id: world.id, league: next.league, results: settled });
@@ -74,7 +82,7 @@ export function advanceNbaSharedDateBatch(
 
 function commandRoundMatches(action: string, round: number, match: MatchCompletedV1): action is NbaSharedTurnAction {
   if (!Number.isInteger(round) || round < 1 || round > match.round) return false;
-  if (match.stage === 'postseason') return action === 'play-postseason' && round === match.round;
+  if (match.stage === 'postseason') return (action === 'play-postseason' || action === 'play-postseason-stage') && round === match.round;
   return action === 'sim-regular-season' || (action === 'play-round' && round === match.round);
 }
 
@@ -98,7 +106,11 @@ export function validNbaSharedMatchEvents(worldId: string, record: NbaSharedSeas
     const round = Number(commandId.slice(commandPrefix.length).split(':')[0]);
     if (!commandRoundMatches(action, round, match)) return false;
     const role = event.actor.kind === 'athlete' ? 'career' : 'front-office';
-    const expected = completedEvent(record, match, { worldId, season, round, action, role });
+    const postseasonStage = action === 'play-postseason-stage' ? nbaSharedPostseasonGameStage(suffix[index].label) : undefined;
+    if (action === 'play-postseason-stage' && (postseasonStage === undefined
+      || record.stagedPostseason?.stages[postseasonStage - 1]?.role !== role)) return false;
+    if (action === 'play-postseason' && record.stagedPostseason) return false;
+    const expected = completedEvent(record, match, { worldId, season, round, action, role, postseasonStage });
     const { payload } = event;
     if (event.kind !== expected.kind || event.version !== expected.version || event.id !== expected.id || event.worldId !== worldId
       || event.actor.id !== expected.actor.id || event.subject.kind !== 'match'

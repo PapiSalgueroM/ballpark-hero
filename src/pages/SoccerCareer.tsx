@@ -912,6 +912,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
      game produces a new career object, so the next action of any kind
      dismisses it without anybody having to clear it. */
   const [signedNote, setSignedNote] = useState<SignedNote | null>(null);
+  const announcedSigning = useRef<SignedNote | null>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   useCareerDock(mainRef, !!career, career?.phase);
@@ -1082,6 +1083,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
   }, [career, saveKey, sourceIsCurrent, checkSaveMoved, needsCompletedRecord]);
   const [admittedCareer, setAdmittedCareer] = useState<CareerState | null>(null);
   const admittedSave = career !== null && admittedCareer === career;
+  const savedSigning = admittedSave && !saveFailed && !saveMoved && signedNote?.forCareer === career ? signedNote : null;
   const queueCareerSave = useCallback(function queueCareerSave(): Promise<CareerSaveAcknowledgement | null> {
     const view = mountedSave.current;
     if (saveMoved || !career || !view || view.career !== career || view.saveKey !== saveKey) return Promise.resolve(null);
@@ -1130,6 +1132,16 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     mountedSave.current.release?.();
     mountedSave.current.release = undefined;
   }, [saveMoved]);
+
+  useEffect(() => {
+    const ack = acknowledgedCareer.current;
+    if (!savedSigning || announcedSigning.current === savedSigning || !ack || !sourceIsCurrent(ack)) return;
+    announcedSigning.current = savedSigning;
+    const message = savedSigning.kind === "extension" ? "Contract extended!"
+      : savedSigning.kind === "loan" ? `Off on loan to ${savedSigning.club} for the season`
+      : `Signed with ${savedSigning.club}!`;
+    toast.success(message, PAGE_TOAST);
+  }, [savedSigning, sourceIsCurrent]);
 
   const retryRecord = () => writeCurrentSlot(() => {
     discardRecordAcknowledgement.current = null;
@@ -1300,7 +1312,6 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     setCareer(next);
     // Round 530: the slip prints the engine's wage, after the agent's cut, never the offer's.
     setSignedNote({ kind: "transfer", club: next.currentClub, years: next.contractYearsLeft, wage: next.weeklyWage, forCareer: next });
-    toast.success(`Signed with ${offer.club.name}!`, PAGE_TOAST);
   };
 
   const handleDismissSummary = () => {
@@ -1338,7 +1349,6 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
        the toast go together, so a refusal cannot announce a move either. */
     if (!career.loan && next.loan && next.currentClub === offer.club.name) {
       setSignedNote({ kind: "loan", club: next.currentClub, years: 1, wage: next.weeklyWage, from: next.loan.parentClub, forCareer: next });
-      toast.success(`Off on loan to ${offer.club.name} for the season`, PAGE_TOAST);
     }
   };
 
@@ -1347,7 +1357,6 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
     const next = signExtension(career);
     setCareer(next);
     setSignedNote({ kind: "extension", club: next.currentClub, years: next.contractYearsLeft, wage: next.weeklyWage, forCareer: next });
-    toast.success("Contract extended!", PAGE_TOAST);
   };
 
   const handleRequestTransfer = () => {
@@ -1888,7 +1897,7 @@ export default function SoccerCareer({ entry }: { entry?: SoccerCareerAdmission 
               clubs={clubs}
               resumeGame={saveKey === SAVE_KEY ? 'soccer' : saveKey}
               arrival={arrivalCount > 0 ? `begin-${arrivalCount}` : null}
-              signedNote={signedNote && signedNote.forCareer === career ? signedNote : null}
+              signedNote={savedSigning}
               onAcademyFocus={handleAcademyFocus}
               onCareerPatch={handleCareerPatch}
               youthInternationalCareer={admittedCareer}

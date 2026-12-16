@@ -1,5 +1,6 @@
 /** Prove one deliberate linked NBA rotation change and its historical record in native storage. */
 import assert from 'node:assert/strict';
+import { playNbaSharedPostseasonRounds } from './nbaSharedPostseasonBrowser.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -154,7 +155,7 @@ try {
   assert.deepEqual(restored.results, played.results);
   await button(page, 'Back to season').click();
   await button(page, 'Sim regular season').click();
-  await button(page, 'Play postseason').click();
+  await playNbaSharedPostseasonRounds(page);
   await button(page, 'Start next season').waitFor();
   const complete = await read(page, target);
   await button(page, 'Start next season').click();

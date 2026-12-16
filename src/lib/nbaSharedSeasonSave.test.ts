@@ -10,7 +10,8 @@ import { nbaSharedMinimumAgents, signNbaSharedMinimum } from './nbaSharedSigning
 import { advanceNbaSharedDateBatch, advanceNbaSharedSeasonWithEvents } from './nbaSharedSeasonEvents';
 import { nbaSharedAthleteProfile } from './simulationAthleteProfile';
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
-import { cancelNbaSharedDateAdvance, nbaSharedRoundWindows, planNbaSharedDateAdvance } from './nbaSharedCalendar';
+import { cancelNbaSharedDateAdvance, nbaSharedPostseasonStageWindow, nbaSharedRoundWindows, planNbaSharedDateAdvance } from './nbaSharedCalendar';
+import { NBA_SHARED_POSTSEASON_STAGES } from './nbaSharedPostseason';
 import { nbaSharedRequestedSlot } from './nbaSharedSeasonSlots';
 import { delegateNbaSharedDraft } from './nbaSharedDraft';
 import { rollNbaSharedSeasonWithReceipt } from './nbaSharedSeasonRollover';
@@ -70,6 +71,115 @@ function storedWorld(initial: unknown, siblings: Record<string, unknown> = {}) {
   });
   return { bytes: (key = 'active') => JSON.stringify(worlds.get(key)), get, put, refuse: (blocked: boolean) => { refusal = blocked; } };
 }
+
+function playStage(world: NbaSharedSeason, postseasonStage: number, role: 'career' | 'front-office' = 'front-office') {
+  return advanceNbaSharedSeasonWithEvents(world, {
+    worldId: world.id, season: world.league.season, round: world.league.round, role, action: 'play-postseason-stage', postseasonStage,
+  });
+}
+
+it('commits each shared postseason round once, including after a failed write and reopening from the other seat', async () => {
+  const ready = advanceNbaSharedSeason(createNbaSharedSeason({ ...options, stagedPostseason: true }), NBA_SHARED_ROUNDS);
+  const { stagedPostseason: _missingPolicy, ...misclassified } = ready;
+  const invalid = storedWorld(misclassified);
+  const invalidBytes = invalid.bytes();
+  await expect(loadNbaSharedSeason()).rejects.toThrow(unreadable);
+  expect(invalid.bytes()).toBe(invalidBytes);
+  expect(invalid.put).not.toHaveBeenCalled();
+
+  const storage = storedWorld(ready);
+  const held = storage.bytes();
+  const expected = playStage(ready, 1);
+  expect(expected).toMatchObject({ phase: 'postseason', champion: null, stagedPostseason: { v: 1, stages: [{ stage: 1, role: 'front-office' }] } });
+  expect(expected.postseason).toHaveLength(6);
+  expect(expected.results.slice(ready.results.length).map(game => game.id)).toEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6']);
+  storage.refuse(true);
+  await expect(commitNbaSharedSeason(ready, world => world && playStage(world, 1))).rejects.toThrow();
+  expect(storage.bytes()).toBe(held);
+  expect(storage.put.mock.calls[0][0]).toEqual({ ...expected, revision: 1 });
+  storage.refuse(false);
+
+  const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
+  const office = render(createElement(MemoryRouter, null, createElement(Board, { role: 'front-office' })));
+  const playIn = await office.findByRole('button', { name: 'Play next postseason round' });
+  expect(office.getByText('2027-04-13', { exact: true })).toBeInTheDocument();
+  expect(office.getByText('2027-04-16', { exact: true })).toBeInTheDocument();
+  fireEvent.click(playIn);
+  await office.findByText('Postseason · First round next');
+  expect(office.queryByRole('button', { name: 'Start next season' })).toBeNull();
+  expect(storage.put.mock.calls[1][0]).toEqual(storage.put.mock.calls[0][0]);
+  const first = (await loadNbaSharedSeason())!;
+  await expect(commitNbaSharedSeason(ready, world => world && playStage(world, 1))).rejects.toBeInstanceOf(NbaSharedSeasonConflict);
+  await expect(commitNbaSharedSeason(first, world => world && playStage(world, 1))).resolves.toEqual(first);
+  expect(storage.put).toHaveBeenCalledTimes(2);
+  office.unmount();
+
+  const rotated = (await commitNbaSharedSeason(first, world => world && setNbaSharedRotationWithReceipt(world, {
+    worldId: first.id, season: first.league.season, round: first.league.round, role: 'front-office', slot: 0, playerId: first.athleteId,
+  })))!;
+  expect(rotated.rotationEvents).toHaveLength(1);
+  expect(rotated.results).toEqual(first.results);
+  expect(rotated.stagedPostseason).toEqual(first.stagedPostseason);
+  const career = render(createElement(MemoryRouter, null, createElement(Board, { role: 'career' })));
+  const saved = storage.bytes();
+  await career.findByText('Postseason · First round next');
+  expect(storage.bytes()).toBe(saved);
+  fireEvent.click(career.getByRole('button', { name: 'Play next postseason round' }));
+  await career.findByText('Postseason · Conference semifinals next');
+  const second = (await loadNbaSharedSeason())!;
+  expect(second.stagedPostseason?.stages).toEqual([{ stage: 1, role: 'front-office' }, { stage: 2, role: 'career' }]);
+  expect(second.postseason).toHaveLength(14);
+  expect(second.results.slice(0, first.results.length)).toEqual(first.results);
+  expect(second.games.slice(0, first.games.length)).toEqual(first.games);
+  career.unmount();
+
+  let current = second;
+  for (const stage of [3, 4, 5]) {
+    const candidate = playStage(current, stage);
+    expect(candidate).not.toBe(current);
+    current = (await commitNbaSharedSeason(current, world => world && playStage(world, stage)))!;
+    expect(current).toEqual({ ...candidate, revision: candidate.revision + 1 });
+  }
+  expect(current.phase).toBe('complete');
+  expect(current.postseason).toHaveLength(21);
+  expect(current.champion).toBe(current.postseason.at(-1)?.winner);
+  expect(current.league.champions).toEqual([{ season: current.league.season, team: current.champion }]);
+  expect(current.stagedPostseason?.stages).toHaveLength(NBA_SHARED_POSTSEASON_STAGES.length);
+  expect(current.matchEvents?.every(event => event.source.action === 'play-postseason-stage' && event.timestamp.round === 42) ?? true).toBe(true);
+  const next = (await commitNbaSharedSeason(current, world => world && startNextNbaSharedSeason(world)))!;
+  expect(next.seasonArchive?.[0].stagedPostseason).toEqual(current.stagedPostseason);
+  expect(next.seasonArchive?.[0].results).toEqual(current.results);
+  expect(next.seasonArchive?.[0].rotationEvents).toEqual(rotated.rotationEvents);
+  expect(next.stagedPostseason).toEqual({ v: 1, stages: [] });
+  expect(nbaSharedPostseasonStageWindow(next.calendar, 1)).toEqual({ start: '2028-04-13', end: '2028-04-16' });
+  expect(nbaSharedPostseasonStageWindow(ready.calendar, 1)).toEqual({ start: '2027-04-13', end: '2027-04-16' });
+  expect(nbaSharedPostseasonStageWindow(createNbaSharedSeason(options).calendar, 1)).toBeUndefined();
+  expect(nbaSharedPostseasonStageWindow(next.calendar, 5)?.end).toBe('2028-06-25');
+  expect(await loadNbaSharedSeason()).toEqual(next);
+}, 20_000);
+
+it('rejects uncommanded postseason health changes and wrong bracket progression without writing the saved round', async () => {
+  const ready = advanceNbaSharedSeason(createNbaSharedSeason({ ...options, stagedPostseason: true }), NBA_SHARED_ROUNDS);
+  const opening = playStage(ready, 1);
+  const storage = storedWorld(opening);
+  const held = storage.bytes();
+  await expect(commitNbaSharedSeason(opening, world => {
+    const next = structuredClone(world!);
+    next.league.teams.BOS.players[0].out += 1;
+    return next;
+  })).rejects.toThrow('The postseason stage must match');
+  expect(storage.bytes()).toBe(held);
+  expect(storage.put).not.toHaveBeenCalled();
+  const next = playStage(opening, 2);
+  const damaged = structuredClone(next);
+  damaged.postseason[6].home = damaged.postseason[0].home;
+  expect(damaged.postseason[6].home).not.toBe(next.postseason[6].home);
+  const corrupt = storedWorld(damaged);
+  const bytes = corrupt.bytes();
+  await expect(loadNbaSharedSeason()).rejects.toThrow(unreadable);
+  expect(corrupt.bytes()).toBe(bytes);
+  expect(corrupt.put).not.toHaveBeenCalled();
+});
 
 it.each(['career', 'front-office'] as const)('holds the saved world and closes stale controls when the %s view refocuses on invalid data', async role => {
   const { default: Board } = await import('@/components/nba-shared-season/NbaSharedSeasonBoard');
@@ -176,6 +286,7 @@ it('opens another NBA world and carries it between roles without changing the le
   fireEvent.change(view.getByLabelText('Team'), { target: { value: 'NYK' } });
   fireEvent.click(entry);
   expect(await view.findByText(/Dana Orbit · G/)).toBeVisible();
+  expect(JSON.parse(storage.bytes('slot-2')).stagedPostseason).toEqual({ v: 1, stages: [] });
   expect(storage.put.mock.calls.map(([, key]) => key)).toEqual(['slot-2']);
   const slotTwo = storage.bytes('slot-2');
 

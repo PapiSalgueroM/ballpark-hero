@@ -1,5 +1,6 @@
 /** Prove two delegated linked NBA drafts and exact slot isolation using native storage. */
 import assert from 'node:assert/strict';
+import { playNbaSharedPostseasonRounds } from './nbaSharedPostseasonBrowser.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -98,7 +99,7 @@ try {
   async function runDraft(year, refuse) {
     assert.equal(await staff.count(), 0);
     await button(page, 'Sim regular season').click();
-    await button(page, 'Play postseason').click();
+    await playNbaSharedPostseasonRounds(page);
     await staff.waitFor();
     await button(page, 'Start next season').click({ trial: true });
     const finished = await read(page, 'slot-2');

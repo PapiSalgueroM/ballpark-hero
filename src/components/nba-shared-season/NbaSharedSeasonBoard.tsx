@@ -13,7 +13,8 @@ import {
 } from '@/lib/nbaSharedSeason';
 import { advanceNbaSharedSeasonWithEvents, type NbaSharedTurnAction } from '@/lib/nbaSharedSeasonEvents';
 import { GM_LEAGUE_YEARS } from '@/lib/gmCalendar';
-import { createNbaSharedCalendar, nbaSharedLastTradeRound, nbaSharedRoundWindows, type NbaSharedDateAdvanceV1, type NbaSharedRoundWindow } from '@/lib/nbaSharedCalendar';
+import { createNbaSharedCalendar, nbaSharedLastTradeRound, nbaSharedPostseasonStageWindow, nbaSharedRoundWindows, type NbaSharedDateAdvanceV1, type NbaSharedRoundWindow } from '@/lib/nbaSharedCalendar';
+import { NBA_SHARED_POSTSEASON_STAGES, nextNbaSharedPostseasonStage } from '@/lib/nbaSharedPostseason';
 import { nbaSharedMinimumAgents, signNbaSharedMinimum, type NbaSharedSigningReceipt } from '@/lib/nbaSharedSigning';
 import { availableNbaSharedRehab, rehabNbaSharedAthlete, type NbaSharedRehabReceipt } from '@/lib/nbaSharedRehab';
 import { nbaSharedAthleteProfile } from '@/lib/simulationAthleteProfile';
@@ -117,6 +118,7 @@ const matchActions = new Map([
   ['play-round', 'Round played'],
   ['sim-regular-season', 'Regular season simulated'],
   ['play-postseason', 'Postseason played'],
+  ['play-postseason-stage', 'Postseason round played'],
 ]);
 
 function MatchSource({ gameId, events }: { gameId: string; events: NbaSharedSeasonRecord['matchEvents'] }) {
@@ -727,7 +729,7 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
     const playerName = name.trim();
     if (!playerName || pending || world || error) return;
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-    void commit(current => current ?? createNbaSharedSeason({ name: playerName, position, team: selectedTeam, seed, slot }));
+    void commit(current => current ?? createNbaSharedSeason({ name: playerName, position, team: selectedTeam, seed, slot, stagedPostseason: true }));
   };
 
   const team = world?.league.teams[world.team];
@@ -735,6 +737,9 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
   const profile = world && athlete && nbaSharedAthleteProfile(world.id, athlete);
   const completed = useMemo(() => world && nbaSharedCompletedMatches(world), [world]);
   const currentWindow = world?.phase === 'regular' ? nbaSharedRoundWindows(world)[world.league.round - 1] : undefined;
+  const postseasonStage = world?.phase === 'postseason' && world.stagedPostseason
+    ? nextNbaSharedPostseasonStage(world.stagedPostseason) : undefined;
+  const postseasonStageWindow = postseasonStage ? nbaSharedPostseasonStageWindow(world?.calendar, postseasonStage) : undefined;
   const nextOpening = world?.phase === 'complete' ? createNbaSharedCalendar(world.league.season + 1).regularStart : undefined;
   const latestOpening = world?.league.round === 1 ? world.seasonArchive?.at(-1)?.seasonAdvance?.payload : undefined;
   const draftPreview = useMemo(() => world?.phase === 'complete' ? previewNbaSharedDraft(world) : null, [world]);
@@ -780,7 +785,8 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
   };
   const play = (action: NbaSharedTurnAction) => {
     if (!world) return;
-    const command = { worldId: world.id, season: world.league.season, round: world.league.round, action, role };
+    const command = { worldId: world.id, season: world.league.season, round: world.league.round, action, role,
+      ...(action === 'play-postseason-stage' ? { postseasonStage } : {}) };
     void perform(current => advanceNbaSharedSeasonWithEvents(current, command));
   };
   const rollOver = (selection: NbaSharedRolloverChoice) => {
@@ -898,12 +904,17 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
             <p ref={phaseLabel} tabIndex={-1} className="mt-1 text-sm" data-shared-season-phase role={simulatingRegularSeason ? 'status' : undefined}>
               {simulatingRegularSeason ? `Saved ${world.league.round - 1} of ${simulationTargetRound} rounds`
                 : world.phase === 'regular' ? `Round ${world.league.round} of ${NBA_SHARED_ROUNDS}${nextOpponent ? ` · Next ${nextOpponent}` : ''}`
-                  : world.phase === 'postseason' ? 'Regular season finished · Postseason ready' : 'Season complete'}
+                  : postseasonStage ? `Postseason · ${NBA_SHARED_POSTSEASON_STAGES[postseasonStage - 1]} next`
+                    : world.phase === 'postseason' ? 'Regular season finished · Postseason ready' : 'Season complete'}
             </p>
             {currentWindow && <p className="mt-1 text-xs text-muted-foreground" data-shared-calendar-cursor>
               Simulated round dates <RoundDates window={currentWindow} />
             </p>}
-            {world.phase === 'postseason' && <PostseasonWindow calendar={world.calendar} />}
+            {world.phase === 'postseason' && (postseasonStageWindow
+              ? <p className="mt-1 text-xs text-muted-foreground" data-shared-postseason-stage-window>
+                Simulated postseason round <RoundDates window={postseasonStageWindow} />
+              </p>
+              : <PostseasonWindow calendar={world.calendar} />)}
             {nextOpening && <SeasonOpening date={nextOpening} />}
             {latestOpening && <SeasonOpening date={latestOpening.nextOpening} choice={latestOpening.choice} />}
             {world.dateAdvance && !simulatingRegularSeason && <p className="mt-1 text-sm" data-shared-date-advance>
@@ -920,7 +931,10 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
                   ? <button type="button" className={buttonClass} onClick={pauseRegularSeason}>Pause after this batch</button>
                   : <button type="button" className={buttonClass} disabled={pending} onClick={() => { void simulateRegularSeason(role); }}>Sim regular season</button>}
               </>}
-              {world.phase === 'postseason' && <button type="button" className={primaryButtonClass} disabled={pending} onClick={() => play('play-postseason')}>Play postseason</button>}
+              {world.phase === 'postseason' && <button type="button" className={primaryButtonClass} disabled={pending}
+                onClick={() => play(postseasonStage ? 'play-postseason-stage' : 'play-postseason')}>
+                {postseasonStage ? 'Play next postseason round' : 'Play postseason'}
+              </button>}
               {world.phase === 'complete' && <>
                 <button type="button" className={primaryButtonClass} disabled={pending}
                   onClick={() => { void rollOver({ choice: 'ordinary' }); }}>Start next season</button>

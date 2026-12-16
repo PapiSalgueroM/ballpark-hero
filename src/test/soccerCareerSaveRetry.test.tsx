@@ -481,6 +481,42 @@ describe('Soccer Career failed write recovery', () => {
     expect(m.attempts).toHaveLength(3); expect(new Set(m.attempts).size).toBe(1); expect(localStorage.getItem(KEY)).toBe(m.raw);
     expect(m.removes).not.toHaveBeenCalledWith(KEY); expect(localStorage.getItem(FENCE)).toBeNull(); expect(toast.error).toHaveBeenCalledTimes(1); noReplay(); expect(recordCompletion).not.toHaveBeenCalled();
   });
+  it.each(['extension', 'loan', 'transfer'] as const)('confirms the %s only after an exact career write', async kind => {
+    const club = E.FALLBACK_CLUBS.find(row => row.name === 'Arsenal')!;
+    const destination = E.FALLBACK_CLUBS.find(row => row.name === 'Wolves')!;
+    const offer: E.ContractOffer = { club: destination, contractYears: kind === 'loan' ? 1 : 3, wage: 32000, transferFee: 0, isLoan: kind === 'loan' };
+    const fixture: E.CareerState = { ...nativeCareer(), age: 23, currentClub: club.name, currentClubCountry: club.country,
+      currentClubTier: club.tier, currentClubColor: club.color, currentLeague: club.league, phase: 'transfer_window',
+      weeklyWage: 26000, contractYearsLeft: kind === 'extension' ? 0 : 2,
+      transferSituation: kind === 'extension' ? { type: 'contract_expiry', offers: [] }
+        : kind === 'transfer' ? { type: 'one_offer', offer } : { type: 'no_interest' },
+      pendingLoanOffers: kind === 'loan' ? [offer] : null };
+    const m = mount(fixture), before = read(), raw = localStorage.getItem(KEY);
+    const next = kind === 'extension' ? E.signExtension(copy(before)) : kind === 'loan' ? E.acceptLoan(copy(before), offer) : E.acceptOffer(copy(before), offer);
+    expect(next).toMatchObject({ phase: 'playing', currentClub: kind === 'extension' ? club.name : destination.name });
+    if (kind === 'transfer') {
+      await act(async () => { await import('@/components/soccer-career/SoccerOfferReview'); });
+      fireEvent.click(m.view.getByRole('button', { name: 'Review contract with Wolves' }));
+    }
+    const name = kind === 'extension' ? /Sign Extension with Arsenal/ : kind === 'loan' ? /Go on loan/ : 'Sign contract';
+    const button = m.view.getByRole('button', { name });
+    const message = kind === 'extension' ? 'Contract extended!' : kind === 'loan' ? 'Off on loan to Wolves for the season' : 'Signed with Wolves!';
+    m.refuse(true);
+    fireEvent.click(button); assertWarning(m.view);
+    const pending = m.attempts.at(-1);
+    expect(pending && JSON.parse(pending)).toEqual(next);
+    expect(localStorage.getItem(KEY)).toBe(raw);
+    expect(toast.success).not.toHaveBeenCalledWith(message, expect.anything());
+    expect(m.view.container.querySelector('[data-signed-slip]')).toBeNull();
+    const count = m.attempts.length;
+    clearReplayCounts(); m.refuse(false); retry(m.view);
+    expect(m.attempts.slice(count)).toEqual([pending]);
+    expect(localStorage.getItem(KEY)).toBe(pending);
+    expect(warning(m.view)).toBeNull();
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith(message, expect.objectContaining({ position: 'top-center' }));
+    expect(m.view.container.querySelector('[data-signed-slip]')).toBeVisible();
+    expect(localStorage.getItem(OTHER)).toBe('untouched progress'); noReplay();
+  });
   it('retries the actually earned training result exactly once and restores it on the next mount', async () => {
     const m = mount(), before = read(), oldBytes = localStorage.getItem(KEY), expected = copy(E.applyTrainingResult(copy(before), 'pace', 80));
     const fenceBefore = localStorage.getItem(FENCE); expect(fenceBefore).not.toBeNull();

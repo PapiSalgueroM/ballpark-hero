@@ -1,5 +1,6 @@
 /** Reconcile active and archived NBA regular-season minutes to the native saved boxes. */
 import assert from 'node:assert/strict';
+import { playNbaSharedPostseasonRounds } from './nbaSharedPostseasonBrowser.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
@@ -148,8 +149,7 @@ try {
   await open(office);
   await line(2, 72, '36.0');
   await button(page, 'Sim regular season').click();
-  await phase(/Postseason ready/).waitFor();
-  await button(page, 'Play postseason').click();
+  await playNbaSharedPostseasonRounds(page);
   await phase(/^Season complete/).waitFor();
   const complete = await record(page, key);
   const regular = appearances(complete, 'regular');

@@ -1,0 +1,11 @@
+# Soccer Career deal confirmations
+
+Contract extensions, loans and reviewed transfers use the existing slot save authority. The deal panel and success toast now open after the same career snapshot is saved and read back. Retrying uses the prepared terms and emits one confirmation. The last accepted save still carries the earlier club and contract while a write is refused. The signing panel remains a transient confirmation tied to the accepted career. [Career page](../../src/pages/SoccerCareer.tsx)
+
+The predecessor passed the blocked-write setup and retained the old bytes in each mounted case, then incorrectly showed success for all three deals. On exact T build `index-C8uUaC-V.js`, the 390-pixel browser reached the refused extension and found a signing panel before acceptance. The browser assertion was `SOCCER_SIGNING_CONFIRMED_WITHOUT_SAVE`. [Mounted refusal cases](../../src/test/soccerCareerSaveRetry.test.tsx) · [Native witness](../../scripts/qa/playSoccerCareerSigningSave.mjs)
+
+The updated source passed 74 cases across the career save, contract, international comeback and transfer brief suites. All three deals withheld both success indicators on refusal, submitted the identical candidate bytes on retry and emitted a single success. The retired and restored career cases passed in the same run. The international comeback check now opens an earlier save and uses the actual comeback action before comparing the accepted bytes across reload. [Return replay](../../src/test/soccerInternationalReturnPage.test.tsx)
+
+The loan regression gate found seven real transfer-window calls across six engine paths, including recovery after an expired contract and the skipped-event branch. It kept the usual vacancy, loan lifecycle and benchmark checks. The dedicated harness reads executable call sites and exercises the missing-rehab control against a source copy. [Loan gate](../../scripts/simLoanSpell.mjs)
+
+Exact build `index-BWUfGeMa.js` with SHA-256 `cc1601f597f2cbe57c421ee1fec6e177fc1a1653bf3b8dbda2312cddd1cab81d` passed all six native cases. At 390 and 1280 pixels, the browser held the saved contract on each refused extension, loan and transfer. The signing panel and toast appeared once after the same bytes were accepted. Every action reopened with those exact bytes. Native logs record each save digest.

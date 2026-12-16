@@ -95,7 +95,9 @@ try {
     assert.equal(saved.team, 'BOS');
     assert.equal(saved.revision, 0);
     assert.equal(saved.seed, 48219);
-    assert.equal(saved.calendar.version, 1);
+    assert.equal(saved.calendar.version, 2);
+    assert.deepEqual(saved.calendar.postseason, { start: '2027-04-13', end: '2027-06-25' });
+    assert.deepEqual(saved.stagedPostseason, { v: 1, stages: [] });
     assert.equal(Object.keys(saved.league.teams).length, 30);
     assert.equal(saved.league.schedule.length, 41);
     assert.equal(saved.league.schedule[0].length, 30);
@@ -202,13 +204,17 @@ try {
     await savedWorld(page, { seed: opening });
     await page.goto(office);
     await button(page, 'Sim regular season').click();
-    await button(page, 'Play postseason').click();
+    for (const phase of ['First round', 'Conference semifinals', 'Conference finals', 'NBA Finals', 'Season complete']) {
+      await button(page, 'Play next postseason round').click();
+      await page.locator('[data-shared-season-phase]').filter({ hasText: phase }).waitFor();
+    }
     await button(page, 'Start next season').waitFor();
     const finished = await savedWorld(page);
     assert.equal(finished.phase, 'complete');
     assert.equal(finished.postseason.at(-1).winner, finished.champion);
     assert.equal(finished.results.filter(game => game.stage === 'regular').length, 1230);
     assert(finished.results.some(game => game.stage === 'postseason'));
+    assert.equal(finished.stagedPostseason.stages.length, 5);
     await page.goto(career);
     await button(page, 'Start next season').waitFor();
     assert.equal(bytes(await savedWorld(page)), bytes(finished));
@@ -218,7 +224,27 @@ try {
   const final = completed.postseason.at(-1);
   const otherFinalist = final.home === completed.champion ? final.away : final.home;
   assert.notEqual(otherFinalist, completed.champion);
-  const { calendar: _calendar, matchEvents: _events, ...earlier } = completed;
+  const legacy = await withPage(browser, async page => {
+    const { stagedPostseason: _staged, calendar: { version: _version, postseason: _postseason, ...regular }, ...earlierOpening } = opening;
+    await page.goto(holder);
+    await savedWorld(page, { seed: { ...earlierOpening, calendar: { version: 1, ...regular } } });
+    await page.goto(office);
+    await button(page, 'Sim regular season').click();
+    await button(page, 'Play postseason').waitFor();
+    const ready = await savedWorld(page);
+    assert.equal(await button(page, 'Play next postseason round').count(), 0);
+    await button(page, 'Play postseason').click();
+    await button(page, 'Start next season').waitFor();
+    const finished = await savedWorld(page);
+    assert.equal(finished.revision, ready.revision + 1);
+    assert.equal(finished.postseason.length, 21);
+    assert.equal(finished.stagedPostseason, undefined);
+    assert.equal(finished.calendar.version, 1);
+    assert.deepEqual(finished.results.slice(0, ready.results.length), ready.results);
+    console.log('Earlier linked NBA world retained its one-click postseason and all regular results.');
+    return finished;
+  });
+  const { calendar: _calendar, matchEvents: _events, ...earlier } = legacy;
   await withPage(browser, async page => {
     await page.goto(holder);
     await savedWorld(page, { seed: earlier });

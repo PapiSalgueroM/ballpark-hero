@@ -20,12 +20,15 @@ const bytes = JSON.stringify;
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const windowFor = season => ({ start: `${season + 1}-04-13`, end: `${season + 1}-06-25` });
 const postseasonWindow = page => page.locator('[data-shared-postseason-window]');
+const phase = page => page.locator('[data-shared-season-phase]');
+async function assertPlayInWindow(page, season) {
+  const window = page.locator('[data-shared-postseason-stage-window]');
+  const start = `${season + 1}-04-13`, end = `${season + 1}-04-16`;
+  await window.getByText(start, { exact: true }).waitFor();
+  assert.deepEqual(await window.locator('time').evaluateAll(times => times.map(time => time.dateTime)), [start, end]);
+}
 async function assertWindow(page, season) {
   const window = postseasonWindow(page);
-  if (season === 2026) {
-    assert.equal(await window.count(), 0);
-    return;
-  }
   const { start, end } = windowFor(season);
   await window.getByText(start, { exact: true }).waitFor();
   assert.equal(await window.count(), 1);
@@ -146,34 +149,42 @@ try {
       await officeRole.and(page.locator('[aria-current="page"]')).waitFor();
     }
     await button(page, 'Sim regular season').click();
-    await button(page, 'Play postseason').waitFor();
-    await assertWindow(page, closed);
+    await button(page, 'Play next postseason round').waitFor();
+    await assertPlayInWindow(page, closed);
     const ready = await read(page, target);
-    if (closed === 2027) {
+    if (closed < 2028) {
       const playerView = await context.newPage();
       try {
-        await playerView.goto(career + '&slot=2');
-        await button(playerView, 'Play postseason').waitFor();
-        await assertWindow(playerView, closed);
+        await playerView.goto((closed === 2026 ? office : career) + '&slot=2');
+        await button(playerView, 'Play next postseason round').waitFor();
+        await assertPlayInWindow(playerView, closed);
         assert.equal(bytes(await read(playerView, target)), bytes(ready));
         assert.deepEqual(await playerView.evaluate(() => window.seasonRollProof.writes), []);
       } finally {
         await playerView.close();
       }
-      await button(page, 'Play postseason').click();
-      await page.getByRole('alert').filter({ hasText: 'The change could not be saved.' }).waitFor();
-      assert.equal(await page.evaluate(() => window.seasonRollProof.refusedPostseason), 1);
-      assert.equal(bytes(await read(page, target)), bytes(ready));
-      assert.equal(bytes(await read(page, 'active')), sibling);
-      await assertWindow(page, closed);
-      await page.evaluate(() => { window.seasonRollProof.refusePostseason = false; });
     }
-    await button(page, 'Play postseason').click();
+    for (const [index, nextPhase] of ['First round', 'Conference semifinals', 'Conference finals', 'NBA Finals', 'Season complete'].entries()) {
+      if (closed === 2027 && index === 4) {
+        const beforeFinal = bytes(await read(page, target));
+        await button(page, 'Play next postseason round').click();
+        await page.getByRole('alert').filter({ hasText: 'The change could not be saved.' }).waitFor();
+        assert.equal(await page.evaluate(() => window.seasonRollProof.refusedPostseason), 1);
+        assert.equal(bytes(await read(page, target)), beforeFinal);
+        assert.equal(bytes(await read(page, 'active')), sibling);
+        await page.evaluate(() => { window.seasonRollProof.refusePostseason = false; });
+      }
+      await button(page, 'Play next postseason round').click();
+      await phase(page).filter({ hasText: nextPhase }).waitFor();
+      const checkpoint = await read(page, target);
+      assert.equal(checkpoint.revision, ready.revision + index + 1);
+      assert.equal(checkpoint.stagedPostseason.stages.length, index + 1);
+    }
     const nextOpening = `${closed + 1}-10-20`;
     await opening.locator(`time[datetime="${nextOpening}"]`).waitFor();
     const before = await read(page, target);
     await assertWindow(page, closed);
-    assert.equal(before.revision, ready.revision + 1);
+    assert.equal(before.revision, ready.revision + 5);
     assert.deepEqual(before.calendar, ready.calendar);
     assert.deepEqual(before.results.slice(0, ready.results.length), ready.results);
     assert(before.results.slice(ready.results.length).every(result => result.stage === 'postseason'
@@ -181,7 +192,8 @@ try {
     if (closed === 2027) {
       assert(before.results.length - ready.results.length > 60);
       const newEvents = before.matchEvents.slice(ready.matchEvents.length);
-      assert(newEvents.length > 0);
+      assert.equal(newEvents.length, before.results.slice(ready.results.length)
+        .filter(game => game.home === before.team || game.away === before.team).length);
       assert(newEvents.every(event => event.timestamp.round === 42 && !Object.hasOwn(event.timestamp, 'date')));
       assert.equal((await page.evaluate(() => window.seasonRollProof.writes))
         .filter(([key, revision]) => key === target && revision === before.revision).length, 1);
@@ -211,6 +223,8 @@ try {
     assert.equal(next.calendar.version, 2);
     assert.deepEqual(archive.results, before.results);
     assert.deepEqual(archive.calendar, before.calendar);
+    assert.deepEqual(archive.stagedPostseason, before.stagedPostseason);
+    assert.deepEqual(next.stagedPostseason, { v: 1, stages: [] });
     assert.deepEqual(next.seasonArchive.slice(0, -1), before.seasonArchive ?? []);
     assert.equal((await page.evaluate(() => window.seasonRollProof.writes)).filter(([key, revision]) => key === target && revision === next.revision).length, 1);
     if (control === 'drop-receipt') {

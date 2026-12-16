@@ -3,6 +3,7 @@
  * NBA_CALENDAR_CONTROL=missing-date-job deletes the target from the first native checkpoint.
  */
 import assert from 'node:assert/strict';
+import { playNbaSharedPostseasonRounds } from './nbaSharedPostseasonBrowser.mjs';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { build } from 'esbuild';
@@ -120,7 +121,10 @@ try {
   await button(page, 'Start shared season').click();
   await phase(page).filter({ hasText: /^Round 1 of 41/ }).waitFor();
   const opening = await read(page);
-  assert.deepEqual(opening.calendar, { version: 1, regularStart: '2026-10-20', regularEnd: '2027-04-11', tradeDeadline: '2027-02-11' });
+  assert.deepEqual(opening.calendar, {
+    version: 2, regularStart: '2026-10-20', regularEnd: '2027-04-11', tradeDeadline: '2027-02-11',
+    postseason: { start: '2027-04-13', end: '2027-06-25' },
+  });
   const count = opening.league.schedule.length;
   const window = round => windowFor(opening.calendar, round, count);
   assert.deepEqual(await dates(page).allTextContents(), window(1));
@@ -171,7 +175,7 @@ try {
   if (control === 'unbounded') {
     await button(page, 'Back to season').click();
     await button(page, 'Sim regular season').click();
-    await button(page, 'Play postseason').waitFor();
+    await button(page, 'Play next postseason round').waitFor();
     crossed = (await read(page)).league.round === count + 1;
   } else {
     await page.evaluate(() => { window.calendarProof.refuse = true; });
@@ -204,9 +208,11 @@ try {
   assert.deepEqual(await read(page), stopped);
   assert.deepEqual(await checkpoints(page), []);
   await button(page, 'Sim regular season').click();
-  await button(page, 'Play postseason').waitFor();
+  await button(page, 'Play next postseason round').waitFor();
   assert.equal(await dates(page).count(), 0);
-  await button(page, 'Play postseason').click();
+  const stageDates = page.locator('[data-shared-postseason-stage-window] time');
+  assert.deepEqual(await stageDates.evaluateAll(times => times.map(time => time.dateTime)), ['2027-04-13', '2027-04-16']);
+  await playNbaSharedPostseasonRounds(page);
   await button(page, 'Start next season').waitFor();
   const finished = await read(page);
   await button(page, 'Start next season').click();

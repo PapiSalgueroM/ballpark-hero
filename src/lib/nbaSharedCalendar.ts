@@ -1,6 +1,7 @@
-import { daysBetween, isoDate, parseIsoDate } from './calDate';
+import { addDays, daysBetween, isoDate, parseIsoDate } from './calDate';
 import { GM_LEAGUE_YEARS, NBA_2026_POSTSEASON_WINDOW, NBA_2026_TRADE_DEADLINE, periodRanges } from './gmCalendar';
 import type { NbaSharedSeason, NbaSharedSeasonRecord } from './nbaSharedSeason';
+import { NBA_SHARED_POSTSEASON_STAGES } from './nbaSharedPostseason';
 
 const FIRST_POSTSEASON_WINDOW_SEASON = 2027;
 
@@ -44,19 +45,21 @@ function postseasonWindow(season: number): NbaSharedCalendarV2['postseason'] {
   };
 }
 
-export function createNbaSharedCalendar(season: number): NbaSharedCalendar {
+export function createNbaSharedCalendar(season: number, stagedPostseason = false): NbaSharedCalendar {
   const { regularStart, regularEnd } = GM_LEAGUE_YEARS.nba;
   const regular = {
     regularStart: `${season}${regularStart.slice(4)}`,
     regularEnd: `${season + 1}${regularEnd.slice(4)}`,
     tradeDeadline: `${season + 1}${NBA_2026_TRADE_DEADLINE.slice(4)}`,
   };
-  return season >= FIRST_POSTSEASON_WINDOW_SEASON
+  return stagedPostseason || season >= FIRST_POSTSEASON_WINDOW_SEASON
     ? { version: 2, ...regular, postseason: postseasonWindow(season) }
     : { version: 1, ...regular };
 }
 
-export function validNbaSharedCalendar(calendar: unknown, season: number, rounds: number): calendar is NbaSharedCalendar | undefined {
+export function validNbaSharedCalendar(
+  calendar: unknown, season: number, rounds: number, stagedPostseason = false,
+): calendar is NbaSharedCalendar | undefined {
   if (calendar === undefined) return true;
   if (typeof calendar !== 'object' || calendar === null) return false;
   const { version, regularStart, regularEnd, tradeDeadline } = calendar as Partial<NbaSharedCalendar>;
@@ -64,7 +67,7 @@ export function validNbaSharedCalendar(calendar: unknown, season: number, rounds
   if (version === 2) {
     const { postseason } = calendar as Partial<NbaSharedCalendarV2>;
     const expected = postseasonWindow(season);
-    if (season < FIRST_POSTSEASON_WINDOW_SEASON || !postseason || typeof postseason !== 'object' || Array.isArray(postseason)
+    if ((!stagedPostseason && season < FIRST_POSTSEASON_WINDOW_SEASON) || !postseason || typeof postseason !== 'object' || Array.isArray(postseason)
       || postseason.start !== expected.start || postseason.end !== expected.end || postseason.start <= regularEnd) return false;
   }
   try {
@@ -90,6 +93,16 @@ function roundWindows(calendar: NbaSharedCalendar, rounds: number): NbaSharedRou
 export function nbaSharedRoundWindows(world: Pick<NbaSharedSeasonRecord, 'calendar' | 'league'>): NbaSharedRoundWindow[] {
   const { calendar, league } = world;
   return calendar && league.schedule?.length ? roundWindows(calendar, league.schedule.length) : [];
+}
+
+export function nbaSharedPostseasonStageWindow(calendar: NbaSharedCalendar | undefined, stage: number) {
+  if (calendar?.version !== 2 || !Number.isInteger(stage) || stage < 1 || stage > NBA_SHARED_POSTSEASON_STAGES.length) return undefined;
+  const first = parseIsoDate(calendar.postseason.start);
+  // The model reserves four days for the play-in before distributing the remaining span.
+  const playInEnd = addDays(first, 3);
+  if (stage === 1) return { start: isoDate(first), end: isoDate(playInEnd) };
+  const window = periodRanges(addDays(playInEnd, 1), parseIsoDate(calendar.postseason.end), NBA_SHARED_POSTSEASON_STAGES.length - 1, 0)[stage - 2];
+  return { start: isoDate(window.start), end: isoDate(window.end) };
 }
 
 /** Trade decisions happen before a slate is played. The deadline's slate is the last chance. */

@@ -17,8 +17,8 @@ const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), loader: 'ts', contents: `
     import { createNbaSharedSeason, advanceNbaSharedSeason, NBA_SHARED_ROUNDS, startNextNbaSharedSeason } from './src/lib/nbaSharedSeason';
     import { readNbaSharedStarterCover } from './src/lib/nbaSharedStarterCover';
-    const opening = createNbaSharedSeason({ name: 'Riley Mercer', position: 'G', team: 'BOS', seed: ${seed}, slot: 2 });
-    export const first = advanceNbaSharedSeason(opening);
+    export const earlierOpening = createNbaSharedSeason({ name: 'Riley Mercer', position: 'G', team: 'BOS', seed: ${seed}, slot: 2 });
+    export const first = advanceNbaSharedSeason(earlierOpening);
     export const completed = advanceNbaSharedSeason(advanceNbaSharedSeason(first, NBA_SHARED_ROUNDS));
     export const archive = startNextNbaSharedSeason(completed).seasonArchive[0];
     export const recovered = archive.games.find(game => game.id === 'r3-2');
@@ -28,7 +28,7 @@ const { outputFiles } = await build({
   ` },
   bundle: true, write: false, format: 'esm', platform: 'node', tsconfig: 'tsconfig.app.json',
 });
-const { first, completed, archive, recovered, wear, playoffReturn, visible } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+const { earlierOpening, first, completed, archive, recovered, wear, playoffReturn, visible } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
 const required = [{ slot: 4, preferred: { id: 'BOS-athlete', name: 'Riley Mercer' }, replacementId: 'BOS-8' }];
 assert.deepEqual(first.games.map(game => [game.id, game.box.home.pts, game.box.away.pts]), [['r1-10', 126, 104], ['r1-20', 95, 112]]);
 assert.deepEqual(first.games.map(game => game.starterCover), [required, required]);
@@ -95,17 +95,19 @@ try {
       page.setDefaultTimeout(25_000);
       const button = name => page.getByRole('button', { name, exact: true });
       const href = (role, slot = '') => origin + (role === 'career' ? '/nba-my-career' : '/nba-front-office') + '?season=shared' + slot;
-      const read = key => page.evaluate(key => new Promise((resolve, reject) => {
+      const record = (key, value) => page.evaluate(({ key, value }) => new Promise((resolve, reject) => {
         const open = indexedDB.open('dukb-nba-shared-season', 1);
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
           const db = open.result;
-          const tx = db.transaction('worlds', 'readonly');
-          const request = tx.objectStore('worlds').get(key);
+          const tx = db.transaction('worlds', value ? 'readwrite' : 'readonly');
+          const store = tx.objectStore('worlds');
+          const request = value ? store.put(value, key) : store.get(key);
           tx.oncomplete = () => { db.close(); resolve(request.result); };
           tx.onabort = () => { db.close(); reject(tx.error); };
         };
-      }), key);
+      }), { key, value });
+      const read = key => record(key);
       const selectBox = async (id, player, minutes, receipt = null) => {
         await page.getByRole('combobox', { name: 'Completed games' }).selectOption(id);
         const details = page.locator('details').filter({ has: page.getByText('Full box score', { exact: true }) });
@@ -127,9 +129,12 @@ try {
       await page.goto(href('career'));
       await create('Separate World');
       const sibling = JSON.stringify(await read('active'));
+      // Keep the earlier draw stream for the known p18/p20 availability witness.
+      await record(target, earlierOpening);
       await page.goto(href('career', '&slot=2'));
-      await create('Riley Mercer');
+      await button('Play next round').waitFor();
       const opening = await read(target);
+      assert.deepEqual(opening, earlierOpening);
       assert.equal(opening.seed, seed);
       await button('Play next round').click();
       await page.getByRole('alert').filter({ hasText: 'could not be saved' }).waitFor();
@@ -158,9 +163,13 @@ try {
       }
       await button('Back to season').click();
       await button('Sim regular season').click();
+      await button('Play postseason').waitFor();
+      const beforePostseason = await read(target);
+      assert.equal(await button('Play next postseason round').count(), 0);
       await button('Play postseason').click();
       await button('Start next season').waitFor();
       const closed = await read(target);
+      assert.equal(closed.revision, beforePostseason.revision + 1);
       assert.deepEqual(closed.results, completed.results);
       assert.deepEqual(closed.games, completed.games);
       await button('Start next season').click();

@@ -69,6 +69,8 @@ The shared minutes statistic uses one observation per saved fixture. Soccer Care
 
 The linked NBA advance command pins its date target with the first accepted batch. An IndexedDB revision check admits each later batch and the original target can reopen from either role. The UI resumes on explicit input and finishes at the requested round. [Checkpoint evidence](audits/NBA-SHARED-DATE-ADVANCE-RECOVERY-2026-12-12.md)
 
+A new linked NBA world accepts the playoffs in five dated stages. The same IndexedDB transaction checks the next stage against accepted results and admits its series, role and featured-club events together. Either role can reopen the next stage from the saved revision. Older worlds still accept their original single playoff action. [Staged playoff evidence](audits/NBA-SHARED-STAGED-POSTSEASON-2026-12-16.md)
+
 ## Reuse decisions
 
 | Classification | Existing component | Boundary to preserve |

@@ -1,5 +1,6 @@
 /** Prove linked NBA training, retry and archival against a built app and native IndexedDB. */
 import assert from 'node:assert/strict';
+import { playNbaSharedPostseasonRounds } from './nbaSharedPostseasonBrowser.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -166,7 +167,7 @@ try {
   assert.deepEqual(await page.evaluate(() => window.nbaTrainingProof.written), []);
 
   await button(page, 'Sim regular season').click();
-  await button(page, 'Play postseason').click();
+  await playNbaSharedPostseasonRounds(page);
   await button(page, 'Start next season').waitFor();
   const finished = await read(page);
   assert.equal(finished.phase, 'complete');
