@@ -1,3 +1,4 @@
+import { TransferWindowPlan } from './TransferWindowPlan';
 import { useEffect, useRef, useState } from 'react';
 import { moneyIn, transferApproach, type CareerState, type MarketPlayer } from '@/lib/clubManager';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
@@ -94,6 +95,7 @@ export function RecruitmentBoard({ career, market, initial, onCommit, onBack, on
           <button ref={successionButton} className={button + ' w-full'} onClick={() => setSuccessionOpen(true)}>Squad succession</button>
           {closed && <p className="text-sm text-muted-foreground">The transfer window is shut. You can compare and remove targets; Find in Buy returns when it opens.</p>}
           {!targets.length && <p className="rounded-xl border border-border p-3 text-sm">No saved targets for this club and world. Use Save beside a player on Buy.</p>}
+          {targets.length > 0 && !selectedTarget && <TransferWindowPlan career={career} market={market} onFind={onFind} />}
           {overview ? <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {targets.map(target => {
               const key = recruitmentKey(target), player = resolveRecruitmentTarget(career, target, market);
