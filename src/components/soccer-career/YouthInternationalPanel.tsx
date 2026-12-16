@@ -85,7 +85,7 @@ export function YouthInternationalPanel({ career, disabled, onPlay, onPlayKnocko
             {(upcoming || nextKnockout) && <div className="mt-2 space-y-2">
               {skipsEarlierCup && <p className="text-xs text-muted-foreground">
                 {edition.requiresFirstYouthFinals
-                  ? 'Choose one 2015 youth cup. Playing the U-20 World Cup makes you ineligible for the U-17 World Cup.'
+                  ? `Choose one ${edition.year} youth cup. Playing the U-20 World Cup makes you ineligible for the U-17 World Cup.`
                   : 'Start the earlier cup first if you want to play both.'}
               </p>}
               {(upcoming || ownNextKnockout) && <label className="flex items-center gap-2 text-sm">Match approach

@@ -75,6 +75,7 @@ it('matches three ordinary rounds including goalie development and goals, and re
   await screen.findByText('Play', { exact: true });
   const created = read();
   const opening: NhlLeague = created.league;
+  delete opening.regularRngVersion;
   const fowler = opening.teams[team].players.find(player => player.name === 'Jacob Fowler')!;
   const tried = setNhlGoalieTrial(opening, team, fowler.id);
   expect(tried.goalieTrial?.firstRound).toBe(1);

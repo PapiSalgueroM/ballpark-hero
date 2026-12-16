@@ -10,6 +10,7 @@ const bundle = process.env.MLB_DATE_ADVANCE_BUNDLE;
 assert(/^index-[\w-]+\.js$/.test(bundle), 'Pin the exact built asset.');
 const predecessor = process.argv.includes('--predecessor');
 const regularRng = process.argv.includes('--regular-rng');
+const octoberRng = process.argv.includes('--october-rng');
 const key = 'mlb-front-office-save-v1';
 const read = page => page.evaluate(key => localStorage.getItem(key), key);
 const digest = raw => createHash('sha256').update(raw).digest('hex');
@@ -19,11 +20,12 @@ const selectDate = (page, round) => picker(page).selectOption(String(round));
 const dateButton = page => page.getByRole('button', { name: 'Play through date', exact: true });
 
 const harness = buildSync({ stdin: { resolveDir: process.cwd(), contents: `
-  import { mlbAiMoves, simMlbRound } from './src/lib/mlbFrontOffice';
+  import { MLB_ROUNDS, mlbAiMoves, runMlbPlayoffs, setMlbOctoberRotation, simMlbRound } from './src/lib/mlbFrontOffice';
   import { keyedRng } from './src/lib/keyedRng';
-  import { foRegularRoundWindow } from './src/lib/foRegularCalendar';
+  import { createFoRegularCalendar, foRegularRoundWindow } from './src/lib/foRegularCalendar';
   import { shortDate } from './src/lib/calDate';
-  export { MLB_ROUNDS } from './src/lib/mlbFrontOffice';
+  export { MLB_ROUNDS };
+  export { MLB_TEAM_MAP } from './src/data/conquestDataMlb';
   export { mlbTradeWindow, openMlbDesk } from './src/lib/mlbGmDesk';
   export const labelFor = (calendar, round) => shortDate(foRegularRoundWindow(calendar, round).end) + ' · Round ' + round;
   export function tapeFor(league, team, pattern) {
@@ -39,8 +41,35 @@ const harness = buildSync({ stdin: { resolveDir: process.cwd(), contents: `
     }
     throw new Error('Could not find a deterministic injury witness.');
   }
+  export function octoberFixture(opening) {
+    delete opening.gm;
+    const { league, myTeam } = opening;
+    league.season = 2027;
+    league.round = MLB_ROUNDS;
+    league.regularCalendar = createFoRegularCalendar('mlb', league.season);
+    league.roundRuns = { v: 1, season: league.season, team: myTeam, rounds: [] };
+    for (const club of Object.values(league.teams)) {
+      club.wins = club.abbr === myTeam ? 97 : club.abbr === 'NYY' ? 106 : 78;
+      club.losses = 156 - club.wins;
+    }
+    const simulated = setMlbOctoberRotation(structuredClone(league), myTeam, 'elimination');
+    const tape = [], regular = keyedRng('MLB October marked final regular round');
+    const rng = () => { const draw = regular(); tape.push(draw); return draw; };
+    simMlbRound(simulated, myTeam, rng, { recordGameOutcomes: true, recordInjuries: true });
+    mlbAiMoves(simulated, myTeam, rng);
+    for (let trial = 1; trial <= 128; trial++) {
+      const worldId = trial.toString(16).padStart(32, '0');
+      const expected = runMlbPlayoffs(structuredClone(simulated),
+        keyedRng(JSON.stringify(['mlb-front-office', 'postseason', 1, worldId, league.season])), undefined, myTeam);
+      const clubSeries = expected.series.filter(row => row.october);
+      if (clubSeries.length === 4 && clubSeries.some(row => row.october.games.some(game => game.shortRest))) {
+        return { raw: JSON.stringify({ ...opening, worldId }), tape, expected };
+      }
+    }
+    throw new Error('Could not find a four-series October witness.');
+  }
 `, loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', write: false, tsconfig: 'tsconfig.app.json' });
-const { labelFor, tapeFor, mlbTradeWindow, openMlbDesk, MLB_ROUNDS } = await import(
+const { labelFor, tapeFor, octoberFixture, mlbTradeWindow, openMlbDesk, MLB_ROUNDS, MLB_TEAM_MAP } = await import(
   'data:text/javascript;base64,' + Buffer.from(harness.outputFiles[0].contents).toString('base64'));
 
 const browser = await chromium.launch({ args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
@@ -145,16 +174,80 @@ async function verifyRegularRng(width, opening) {
   console.log(`${width}px: 18 regular scores and a protected rotation matched across saved checkpoints, ambient streams and an exact dated retry ${digest(accepted)}.`);
 }
 
+async function verifyOctoberRng(width, created) {
+  const fresh = JSON.parse(created);
+  assert.equal(fresh.league.postseasonRngVersion, 1, 'MLB_OCTOBER_RNG_REQUIRED on a newly saved franchise.');
+  const { raw, tape, expected } = octoberFixture(fresh);
+  const final = page => page.getByRole('button', { name: 'Final stretch + October', exact: true });
+  const scorebooks = page => page.getByRole('region', { name: 'October game scores' });
+  const settled = await visit(width, async page => {
+    await play(page);
+    await page.getByRole('combobox', { name: 'October rotation' }).selectOption('elimination');
+    await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.league.octoberRotation?.mode === 'elimination', key);
+    const opening = await read(page);
+    await setTape(page, tape, .03);
+    await final(page).click();
+    await scorebooks(page).waitFor();
+    const accepted = await read(page);
+    assert.equal(await page.evaluate(() => window.dateAdvanceProbe.draws), tape.length);
+    const { postseason } = JSON.parse(accepted);
+    assert.deepEqual({ series: postseason.series, champion: postseason.champion }, expected);
+    return { opening, accepted };
+  }, raw);
+
+  await visit(width, async page => {
+    await play(page);
+    await setTape(page, tape, .97);
+    await page.evaluate(() => { window.dateAdvanceProbe.hold = true; window.dateAdvanceProbe.writes = []; });
+    await final(page).click();
+    await page.getByRole('alert').getByText(/Franchise progress is not saved/).waitFor();
+    assert.equal(await scorebooks(page).count(), 0);
+    assert.equal(digest(await read(page)), digest(settled.opening));
+    assert.deepEqual((await page.evaluate(() => window.dateAdvanceProbe.writes)).map(digest), [digest(settled.accepted)]);
+    await page.evaluate(() => { window.dateAdvanceProbe.hold = false; });
+    await page.getByRole('button', { name: 'Retry save', exact: true }).click();
+    await scorebooks(page).waitFor();
+    assert.equal(digest(await read(page)), digest(settled.accepted));
+    assert.deepEqual((await page.evaluate(() => window.dateAdvanceProbe.writes)).map(digest), [digest(settled.accepted), digest(settled.accepted)]);
+    assert.equal(await page.evaluate(() => window.dateAdvanceProbe.draws), tape.length);
+    await page.reload();
+    const scores = scorebooks(page);
+    await scores.waitFor();
+    const summaries = scores.locator('summary');
+    assert.equal(await summaries.count(), 11);
+    const name = team => {
+      const club = MLB_TEAM_MAP.get(team);
+      return `${club.city} ${club.name}`;
+    };
+    for (const [index, row] of expected.series.entries()) {
+      await summaries.nth(index).click();
+      assert.deepEqual(await scores.locator('details').nth(index).getByRole('listitem').allTextContents(),
+        row.runScores.games.map(([game, home, away, hs, as]) => `Game ${game + 1}${name(home)} ${hs} · ${name(away)} ${as}`));
+    }
+    const pitchers = page.getByRole('region', { name: 'October starters' }).locator('summary');
+    assert.equal(await pitchers.count(), 4);
+    for (let series = 0; series < 4; series++) await pitchers.nth(series).click();
+    assert(await page.getByRole('region', { name: 'October starters' }).getByText(/Short rest/).first().isVisible());
+    assert.equal(digest(await read(page)), digest(settled.accepted));
+  }, settled.opening);
+  console.log(`${width}px: 11 October scorebooks and four managed pitching series matched separate documents and exact retry ${digest(settled.accepted)}.`);
+}
+
 try {
   for (const width of [390, 1280]) {
     const created = await visit(width, async page => {
       await page.getByRole('button', { name: /Boston Red Sox/ }).click();
       await waitRound(page, 1);
+      if (octoberRng) return read(page);
       await play(page);
       await page.getByRole('combobox', { name: 'Pitching plan for Round 1' }).selectOption('protect');
       await page.waitForFunction(key => !!JSON.parse(localStorage.getItem(key))?.league.rotationPlan, key);
       return read(page);
     });
+    if (octoberRng) {
+      await verifyOctoberRng(width, created);
+      continue;
+    }
     if (regularRng) {
       await verifyRegularRng(width, created);
       continue;
@@ -162,6 +255,7 @@ try {
     const start = JSON.parse(created);
     // This mode verifies the earlier ambient date advance from an existing P-shaped save.
     delete start.league.regularRngVersion;
+    delete start.league.postseasonRngVersion;
     const opening = JSON.stringify(start);
     const tape = tapeFor(start.league, start.myTeam, [false, false, false]);
     const ordinary = await visit(width, async page => {

@@ -102,6 +102,7 @@ export interface NhlLeague {
       way and is booked at its next summer. */
   schedule?: FoSchedule;
   regularCalendar?: FoRegularCalendar;
+  regularRngVersion?: 1;
   roundArchive?: NhlArchivedRoundSeason[];
   roundGoals?: NhlSeasonGoals;
   playoffGoalScoring?: 1;

@@ -118,6 +118,7 @@ export interface MlbLeague {
   schedule?: FoSchedule;
   regularCalendar?: FoRegularCalendar;
   regularRngVersion?: 1;
+  postseasonRngVersion?: 1;
   roundArchive?: MlbArchivedRoundSeason[];
   roundRuns?: MlbSeasonRuns;
   octoberScoring?: 1;

@@ -250,7 +250,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
   const [picksLeft, setPicksLeft] = useState(0);
   const [draftBatchesLeft, setDraftBatchesLeft] = useState<number | null>(null);
   const [draftCompleted, setDraftCompleted] = useState(false);
-  const [saveError, setSaveError] = useState<'draft' | 'postseason' | 'regular-rng' | null>(null);
+  const [saveError, setSaveError] = useState<'draft' | 'postseason' | 'regular-rng' | 'postseason-rng' | null>(null);
   const legacyRecap = useRef<string | null>(null);
   const draftAction = useRef(false);
   useEffect(() => { draftAction.current = false; }, [league, draftClass, picksLeft, draftBatchesLeft]);
@@ -309,6 +309,9 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
       if (s.worldId !== undefined && !isSimulationWorldId(s.worldId)) { setSaveError('draft'); return; }
       if (s.league.regularRngVersion !== undefined && (s.league.regularRngVersion !== 1 || !s.worldId)) {
         setSaveError('regular-rng'); return;
+      }
+      if (s.league.postseasonRngVersion !== undefined && (s.league.postseasonRngVersion !== 1 || !s.worldId)) {
+        setSaveError('postseason-rng'); return;
       }
       if (!isSavedFrontOfficePostseason(s.postseason, s.league, 'MLB')) { setSaveError('postseason'); return; }
       const mine = s.league.teams?.[s.myTeam];
@@ -411,7 +414,10 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
     lg.roundRuns = { v: 1, season: lg.season, team: abbr, rounds: [] };
     lg.octoberScoring = 1;
     worldId.current = newSimulationWorldId();
-    if (lg.regularCalendar) lg.regularRngVersion = 1;
+    if (lg.regularCalendar) {
+      lg.regularRngVersion = 1;
+      lg.postseasonRngVersion = 1;
+    }
     lg.inSeasonRatings = true;
     const m = mandateFor(lg, abbr, false);
     setLeague(lg); setMyTeam(abbr); setPhase('hub'); setTab(null);
@@ -562,7 +568,11 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
     if (nextGm !== gm) setGm(nextGm);
     if (!regular) {
       const unavailable = mlbOctoberRotationPlanned(lg, myTeam) && mlbStrengthUnits(lg.teams[myTeam]).rot.length !== 3;
-      const { series: sr, champion: champ } = runMlbPlayoffs(lg, Math.random, nextGm ? mlbDeskEdges(nextGm, lg, myTeam) : undefined, myTeam);
+      const world = worldId.current;
+      const octoberRng = lg.postseasonRngVersion === 1 && world
+        ? keyedRng(JSON.stringify(['mlb-front-office', 'postseason', 1, world, lg.season]))
+        : Math.random;
+      const { series: sr, champion: champ } = runMlbPlayoffs(lg, octoberRng, nextGm ? mlbDeskEdges(nextGm, lg, myTeam) : undefined, myTeam);
       const octoberFallback = unavailable && sr.some(row => row.home === myTeam || row.away === myTeam);
       setOctoberUnavailable(octoberFallback);
       lg.champions.push({ season: lg.season, team: champ });
@@ -948,7 +958,8 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
       <p className="text-sm text-foreground">{saveError === 'postseason'
         ? 'This save has inconsistent postseason results. It is still stored.'
         : saveError === 'regular-rng' ? 'This save uses an unsupported regular-season format. It is still stored.'
-          : 'This save has invalid draft information. It is still stored.'}</p>
+          : saveError === 'postseason-rng' ? 'This save uses an unsupported October format. It is still stored.'
+            : 'This save has invalid draft information. It is still stored.'}</p>
       <button type="button" onClick={reset} className="min-h-[44px] rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Delete this save and choose a team</button>
     </div>
   );

@@ -28,6 +28,7 @@ import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
 import { createFoRegularCalendar, foRegularRoundWindow, readFoRegularCalendar } from '@/lib/foRegularCalendar';
 import { shortDate } from '@/lib/calDate';
 import { foRoundOpponentProfiles } from '@/lib/foRoundOpponentProfiles';
+import { keyedRng } from '@/lib/keyedRng';
 import { FoRoundOpponents } from '@/components/front-office-shared/FoRoundOpponents';
 /* Round 631: waiving a man costs dead money and he cannot come back this season. */
 import { deadMoneyFor, deadCapUsed, signRefusal, cutRefusal, rosterFullRefusal, tradeRefusal } from '@/lib/frontOfficeCuts';
@@ -482,6 +483,10 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
       const parsed: unknown = JSON.parse(raw);
       if (!isFrontOfficeSave(parsed, 'NHL', NHL_FO_ROUNDS)) { setSaveError(true); return; }
       const s = parsed as SaveShape;
+      if (s.league.regularRngVersion !== undefined && (s.league.regularRngVersion !== 1 || !s.worldId)) {
+        setSaveError(true);
+        return;
+      }
       const capital = nhlDraftCapital(s.league.teams[s.myTeam]);
       const legacyFinished = s.draftBatchesLeft === undefined && s.phase === 'draft' && s.picksLeft === 0
         && s.league.round === 1 && s.league.champions.some(c => c.season === s.league.season - 1);
@@ -586,6 +591,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     lg.roundGoals = { v: 1, season: lg.season, team: abbr, rounds: [] };
     lg.playoffGoalScoring = 1;
     worldId.current = newSimulationWorldId();
+    if (lg.regularCalendar) lg.regularRngVersion = 1;
     lg.inSeasonRatings = true;
     setSaveError(false);
     const m = mandateFor(lg, abbr, false);
@@ -693,17 +699,21 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     if (league.round >= NHL_FO_ROUNDS && !kit) return;
     const lg: NhlLeague = JSON.parse(JSON.stringify(league));
     const regular = lg.round < NHL_FO_ROUNDS;
+    const seededWorld = regular && lg.regularRngVersion === 1 ? worldId.current : undefined;
     let nextGm = gm;
     /* Round 987: with the desk on, the staff's edge and the trainer ride on
        the round; with it off the round is called exactly as before. */
     const prepareRound = (prior: LastRound | null, history: FoRoundHistory | null): PlayedRounds => {
+      const rng = seededWorld
+        ? keyedRng(JSON.stringify(['nhl-front-office', 'regular-round', 1, seededWorld, lg.season, lg.round]))
+        : Math.random;
       const marketWasOpen = regular && nextGm && nhlTradeWindow(lg).open;
       const openingRatings = new Map(lg.teams[myTeam].players.map(player => [player.id, player.ovr]));
-      const report = simNhlRound(lg, myTeam, Math.random, {
+      const report = simNhlRound(lg, myTeam, rng, {
         ...(nextGm ? nhlDeskRoundOptions(nextGm, lg, myTeam) : undefined), recordGameOutcomes: true, recordInjuries: true,
       });
       const changes = foRatingChanges(lg.teams[myTeam].players, openingRatings);
-      nhlAiMoves(lg, myTeam, Math.random);
+      nhlAiMoves(lg, myTeam, rng);
       const tick = nextGm ? nhlDeskAfterRound(nextGm, lg, myTeam) : null;
       if (tick) nextGm = tick.desk;
       const news = [...(tick?.line ? [tick.line] : []), ...report.notes];

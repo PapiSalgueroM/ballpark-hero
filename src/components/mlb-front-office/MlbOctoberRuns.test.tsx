@@ -4,7 +4,9 @@ import { MLB_TEAM_MAP } from '@/data/conquestDataMlb';
 import { keyedRng } from '@/lib/keyedRng';
 import { readMlbOctoberScoredMatches } from '@/lib/mlbFoOctoberRuns';
 import { archiveMlbFoRounds, readMlbFoRoundArchive } from '@/lib/mlbFoRoundArchive';
-import { initMlbLeague, mlbWinProb, readMlbOctoberReceipt, runMlbPlayoffs, setMlbOctoberRotation, MLB_ROUNDS, type MlbLeague, type MlbSeriesResult } from '@/lib/mlbFrontOffice';
+import { createFoRegularCalendar } from '@/lib/foRegularCalendar';
+import { initMlbLeague, mlbAiMoves, mlbWinProb, readMlbOctoberReceipt, runMlbPlayoffs, setMlbOctoberRotation, simMlbRound,
+  MLB_ROUNDS, type MlbLeague, type MlbSeriesResult } from '@/lib/mlbFrontOffice';
 import { indexCompletedMatches } from '@/lib/simulationMatchArchive';
 import MlbFrontOfficeBoard from './MlbFrontOfficeBoard';
 
@@ -22,6 +24,15 @@ const label = (club: string) => {
   const row = MLB_TEAM_MAP.get(club)!;
   return [row.city, row.name].join(' ');
 };
+const startPlay = () => fireEvent.click(screen.getByText('Play', { exact: true }));
+const finishSeason = () => fireEvent.click(screen.getByRole('button', { name: 'Final stretch + October' }));
+
+function reopen(raw: string) {
+  cleanup();
+  localStorage.setItem(key, raw);
+  render(<MlbFrontOfficeBoard />);
+  expect(stored()).toBe(raw);
+}
 
 function endOfRegularSeason() {
   const league = initMlbLeague(keyedRng('October scored roster'));
@@ -203,4 +214,128 @@ describe('MLB Front Office October game results', () => {
     check(final);
     expect(stored()).toBe(proposed);
   });
+
+  it('settles the same eleven October scorebooks and four managed series after the same ambient final round', () => {
+    const ambient = vi.spyOn(Math, 'random').mockImplementation(keyedRng('MLB October franchise creator'));
+    render(<MlbFrontOfficeBoard />);
+    fireEvent.click(screen.getByRole('button', { name: /Boston Red Sox/ }));
+    const admitted = saved();
+    expect(admitted.league).toMatchObject({ regularRngVersion: 1, postseasonRngVersion: 1, octoberScoring: 1 });
+
+    const prior = endOfRegularSeason();
+    const priorPostseason = runMlbPlayoffs(prior, keyedRng('Earlier aggregate October data'), undefined, team);
+    prior.champions.push({ season: prior.season, team: priorPostseason.champion });
+    const priorArchive = archiveMlbFoRounds(prior, team, null, null, priorPostseason);
+    expect(priorArchive?.[0].postseason?.series).toHaveLength(11);
+
+    const league: MlbLeague = { ...admitted.league, season: 2027, round: MLB_ROUNDS, champions: prior.champions,
+      regularCalendar: createFoRegularCalendar('mlb', 2027), roundRuns: { v: 1, season: 2027, team, rounds: [] }, roundArchive: priorArchive };
+    for (const club of Object.values(league.teams)) {
+      club.wins = club.abbr === team ? 97 : club.abbr === 'NYY' ? 106 : 78;
+      club.losses = 156 - club.wins;
+    }
+    const simulated = setMlbOctoberRotation(structuredClone(league), team, 'elimination');
+    const regular = keyedRng('MLB October marked final regular round');
+    const finalDraws: number[] = [];
+    const draw = () => { const value = regular(); finalDraws.push(value); return value; };
+    simMlbRound(simulated, team, draw, { recordGameOutcomes: true, recordInjuries: true });
+    mlbAiMoves(simulated, team, draw);
+
+    function scorebooks(id: string) {
+      return runMlbPlayoffs(structuredClone(simulated),
+        keyedRng(JSON.stringify(['mlb-front-office', 'postseason', 1, id, league.season])), undefined, team);
+    }
+    const octoberWorld = Array.from({ length: 128 }, (_, slot) => (slot + 1).toString(16).padStart(32, '0')).find(id => {
+      const clubSeries = scorebooks(id).series.filter(row => row.october);
+      return clubSeries.length === 4 && clubSeries.some(row => row.october!.games.some(game => game.shortRest));
+    });
+    expect(octoberWorld).toBeDefined();
+    const expected = scorebooks(octoberWorld!);
+    const input = JSON.stringify({ league, myTeam: team, worldId: octoberWorld, phase: 'hub', seasonsPlayed: 1,
+      titles: 0, trust: 100, draftClass: null, picksLeft: 0 });
+    const bookPitching = (raw: string) => {
+      reopen(raw);
+      startPlay();
+      fireEvent.change(screen.getByRole('combobox', { name: 'October rotation' }), { target: { value: 'elimination' } });
+      expect(saved().league.octoberRotation.mode).toBe('elimination');
+      return stored();
+    };
+    const opening = bookPitching(input);
+    const useFinalTape = (fallback: number) => {
+      let cursor = 0;
+      ambient.mockImplementation(() => finalDraws[cursor++] ?? fallback).mockClear();
+    };
+    useFinalTape(.03);
+    finishSeason();
+    const accepted = stored();
+    const result = saved();
+    expect(ambient.mock.results.map(value => value.value)).toEqual(finalDraws);
+    expect(result.postseason).toMatchObject(expected);
+    expect(result.postseason.series).toHaveLength(11);
+    expect(result.league.roundArchive).toEqual(priorArchive);
+    expect(result.league.champions.at(-1)).toEqual({ season: 2027, team: expected.champion });
+    expect(result.league.roundRuns.rounds[0].games).toHaveLength(6);
+    for (const [slot, row] of (result.postseason.series as MlbSeriesResult[]).entries()) {
+      const scored = readMlbOctoberScoredMatches(row, slot, 2027, team, octoberWorld);
+      expect(scored).toHaveLength(row.homeWins + row.awayWins);
+    }
+
+    reopen(opening);
+    startPlay();
+    const set = Storage.prototype.setItem;
+    const attempts: string[] = [];
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, value) {
+      if (name === key && attempts.push(value) === 1) return;
+      set.call(this, name, value);
+    });
+    useFinalTape(.97);
+    finishSeason();
+    expect(stored() === opening && attempts[0] === accepted).toBe(true);
+    expect(screen.queryByRole('region', { name: 'October game scores' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
+    expect(attempts.length === 2 && attempts[1] === accepted && stored() === accepted).toBe(true);
+    expect(ambient.mock.results.map(value => value.value)).toEqual(finalDraws);
+    reopen(accepted);
+    expect(within(screen.getByRole('region', { name: 'October game scores' })).getByText(/World Series/)).toBeVisible();
+    ambient.mockImplementation(keyedRng('MLB October marked winter'));
+    fireEvent.click(screen.getByRole('button', { name: 'Go to the draft' }));
+    expect(saved().picksLeft).toBe(2);
+    for (let selection = 0; selection < 2; selection++) {
+      fireEvent.click(screen.getAllByRole('button', { name: /· age \d+/ })[0]);
+    }
+    expect(saved().league).toMatchObject({ season: 2028, postseasonRngVersion: 1 });
+    const archive = saved().league.roundArchive;
+    expect(archive.find((entry: { season: number }) => entry.season === 2026)).toEqual(priorArchive![0]);
+    expect(archive.find((entry: { season: number }) => entry.season === 2027).postseason).toEqual(expected);
+
+    const earlier = JSON.parse(opening);
+    delete earlier.league.postseasonRngVersion;
+    const older = JSON.stringify(earlier);
+    const unmarked = [.03, .97].map(end => {
+      reopen(older);
+      startPlay();
+      useFinalTape(end);
+      finishSeason();
+      const replay = saved();
+      expect(replay.league.regularRngVersion).toBe(1);
+      expect(replay.league.postseasonRngVersion).toBeUndefined();
+      expect(ambient.mock.results.map(value => value.value)).toEqual([
+        ...finalDraws, ...Array(replay.postseason.series.flatMap((row: MlbSeriesResult) => row.runScores!.games).length).fill(end),
+      ]);
+      expect(replay.league.roundArchive).toEqual(priorArchive);
+      return replay.postseason;
+    });
+    expect(unmarked[0]).not.toEqual(unmarked[1]);
+  });
+
+  it.each([{ version: 2, worldId }, { version: 1, worldId: undefined }])(
+    'holds a franchise with unsupported October stream metadata ($version)', ({ version, worldId }) => {
+      const league = { ...endOfRegularSeason(), postseasonRngVersion: version };
+      const raw = JSON.stringify({ league, myTeam: team, worldId, phase: 'hub' });
+      reopen(raw);
+      expect(screen.getByRole('alert')).toHaveTextContent('This save uses an unsupported October format. It is still stored.');
+      expect(screen.queryByText('Play', { exact: true })).toBeNull();
+      expect(stored()).toBe(raw);
+    },
+  );
 });

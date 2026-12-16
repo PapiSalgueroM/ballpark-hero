@@ -9,6 +9,7 @@ assert(base.protocol === 'http:' && base.hostname === '127.0.0.1');
 const bundle = process.env.NHL_DATE_ADVANCE_BUNDLE;
 const predecessor = process.argv.includes('--predecessor');
 const fixtureOnly = process.argv.includes('--fixture-only');
+const useSeeded = process.argv.includes('--seeded-rounds');
 assert(fixtureOnly || /^index-[\w-]+\.js$/.test(bundle), 'Pin the exact built asset.');
 const key = 'nhl-front-office-save-v1';
 const read = page => page.evaluate(key => localStorage.getItem(key), key);
@@ -20,7 +21,7 @@ const dateButton = page => page.getByRole('button', { name: 'Play through date',
 
 const harness = buildSync({ stdin: { resolveDir: process.cwd(), contents: `
   import { nhlAiMoves, simNhlRound } from './src/lib/nhlFrontOffice';
-  import { nhlDeskAfterRound, nhlDeskRoundOptions } from './src/lib/nhlGmDesk';
+  import { nhlDeskAfterRound, nhlDeskRoundOptions, nhlStaffOf } from './src/lib/nhlGmDesk';
   import { keyedRng } from './src/lib/keyedRng';
   import { foRegularRoundWindow } from './src/lib/foRegularCalendar';
   import { shortDate } from './src/lib/calDate';
@@ -63,14 +64,34 @@ const harness = buildSync({ stdin: { resolveDir: process.cwd(), contents: `
     }
     throw new Error('The native witness needs the requested injury boundaries.');
   }
+  export function worldFor(league, team, desk) {
+    for (let trial = 0; trial < 64; trial++) {
+      const world = trial.toString(16).padStart(32, 'e');
+      const snapshot = structuredClone(league);
+      let gm = desk;
+      const clear = Array.from({ length: 3 }, () => {
+        const rng = keyedRng(JSON.stringify(['nhl-front-office', 'regular-round', 1, world, snapshot.season, snapshot.round]));
+        const report = simNhlRound(snapshot, team, rng, {
+          ...nhlDeskRoundOptions(gm, snapshot, team), recordGameOutcomes: true, recordInjuries: true,
+        });
+        nhlAiMoves(snapshot, team, rng);
+        gm = nhlDeskAfterRound(gm, snapshot, team).desk;
+        snapshot.round += 1;
+        return !report.injuryReport && !nhlStaffOf(gm, snapshot, team).block.poach;
+      });
+      if (clear.every(Boolean) && snapshot.goalieTrial?.result?.kind === 'developed') return world;
+    }
+    throw new Error('The native witness needs three settled, uninterrupted goalie rounds.');
+  }
 `, loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', write: false, tsconfig: 'tsconfig.app.json' });
-const { labelFor, tapeFor, nhlTradeWindow, NHL_FO_ROUNDS, fixture } = await import(
+const { labelFor, tapeFor, worldFor, nhlTradeWindow, NHL_FO_ROUNDS, fixture } = await import(
   'data:text/javascript;base64,' + Buffer.from(harness.outputFiles[0].contents).toString('base64'));
 if (fixtureOnly) {
   const { league, team, desk } = fixture();
   assert.match(labelFor(league.regularCalendar, 3), /Oct.*2026 · Round 3/);
   assert(tapeFor(league, team, desk, [false, false, false]).length > 1_000);
   assert(tapeFor(league, team, desk, [false, true]).length > 500);
+  if (useSeeded) assert(/^[a-f0-9]{32}$/.test(worldFor(league, team, desk)));
   console.log('NHL native date fixture verified the modeled date, goalie booking and both play streams.');
   process.exit(0);
 }
@@ -88,7 +109,7 @@ async function visit(width, exercise, raw) {
     await context.routeWebSocket('**/*', socket => socket.close());
     await context.addInitScript(key => {
       const set = Storage.prototype.setItem;
-      window.dateAdvanceProbe = { hold: false, writes: [], draws: 0 };
+      window.dateAdvanceProbe = { hold: false, writes: [], draws: 0, ambient: Math.random };
       Storage.prototype.setItem = function (name, value) {
         if (this === localStorage && name === key) {
           window.dateAdvanceProbe.writes.push(value);
@@ -106,17 +127,75 @@ async function visit(width, exercise, raw) {
   }
 }
 
-const setTape = (page, tape) => page.evaluate(tape => {
+const setTape = (page, tape, fallback = .73) => page.evaluate(({ tape, fallback }) => {
   window.dateAdvanceProbe.draws = 0;
-  const ambient = Math.random;
+  const ambient = window.dateAdvanceProbe.ambient;
   Math.random = () => {
     const caller = new Error().stack?.split('\n')[2] ?? '';
     // The lazy client uses ambient draws to name its local storage probe.
     if (/\/assets\/client-[\w-]+\.js/.test(caller)) return ambient();
-    return tape[window.dateAdvanceProbe.draws++] ?? .73;
+    return tape[window.dateAdvanceProbe.draws++] ?? fallback;
   };
-}, tape);
+}, { tape, fallback });
 const waitRound = (page, round) => page.waitForFunction(({ key, round }) => JSON.parse(localStorage.getItem(key))?.league.round === round, { key, round });
+const roundButton = (page, round) => page.getByRole('button', { name: `Play Round ${round}`, exact: true });
+
+async function checkSeededDate(width, minted) {
+  const start = JSON.parse(minted);
+  assert.equal(start.league.regularRngVersion, 1, 'NHL_REGULAR_RNG_MARKER_REQUIRED on the actual dated opening.');
+  assert(/^[a-f0-9]{32}$/.test(start.worldId));
+  start.worldId = worldFor(start.league, start.myTeam, start.gm);
+  const opening = JSON.stringify(start);
+  let checkpoint;
+  const ordinary = await visit(width, async page => {
+    await play(page);
+    await setTape(page, [], .27);
+    for (const round of [1, 2, 3]) {
+      await roundButton(page, round).click();
+      await waitRound(page, round + 1);
+      if (round === 1) checkpoint = await read(page);
+    }
+    assert.equal(await page.evaluate(() => window.dateAdvanceProbe.draws), 0);
+    return read(page);
+  }, opening);
+  const played = JSON.parse(ordinary);
+  assert.equal(played.league.roundGoals.rounds.flatMap(row => row.games).length, 12);
+  assert.equal(played.league.goalieTrial.result.kind, 'developed');
+
+  await visit(width, async page => {
+    await play(page);
+    await selectDate(page, 3);
+    await setTape(page, [], .79);
+    await page.evaluate(() => { window.dateAdvanceProbe.hold = true; window.dateAdvanceProbe.writes = []; });
+    await dateButton(page).click();
+    await page.getByRole('button', { name: 'Retry save', exact: true }).waitFor();
+    assert.equal(await read(page), opening);
+    assert.deepEqual(await page.evaluate(() => window.dateAdvanceProbe.writes), [ordinary]);
+    assert.equal(await page.evaluate(() => window.dateAdvanceProbe.draws), 0);
+    await page.evaluate(() => { window.dateAdvanceProbe.hold = false; });
+    await setTape(page, [], .91);
+    await page.getByRole('button', { name: 'Retry save', exact: true }).click();
+    await waitRound(page, 4);
+    assert.equal(await read(page), ordinary);
+    assert.deepEqual(await page.evaluate(() => window.dateAdvanceProbe.writes), [ordinary, ordinary]);
+    assert.equal(await page.evaluate(() => window.dateAdvanceProbe.draws), 0);
+  }, opening);
+
+  await visit(width, async page => {
+    await play(page);
+    await selectDate(page, 3);
+    await setTape(page, [], .09);
+    await dateButton(page).click();
+    await waitRound(page, 4);
+    assert.equal(await read(page), ordinary);
+    assert.equal(await page.evaluate(() => window.dateAdvanceProbe.draws), 0);
+    await page.reload();
+    await play(page);
+    await roundButton(page, 4).waitFor();
+    assert.equal(await read(page), ordinary);
+  }, checkpoint);
+  console.log(`${width}px NHL: 12 exact goal scores and four goalie-trial starts with zero ambient simulation draws across ordinary play, dated batch, exact retry and checkpoint reopen.`);
+}
 
 try {
   for (const width of predecessor ? [390] : [390, 1280]) {
@@ -131,8 +210,14 @@ try {
       await prospect.selectOption(fowler);
       await page.getByRole('button', { name: 'Book goalie trial', exact: true }).click();
       await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.league.goalieTrial?.goalieName === 'Jacob Fowler', key);
-      return read(page);
+      const saved = JSON.parse(await read(page));
+      if (!useSeeded) delete saved.league.regularRngVersion;
+      return JSON.stringify(saved);
     });
+    if (useSeeded) {
+      await checkSeededDate(width, opening);
+      continue;
+    }
     const start = JSON.parse(opening);
     const tape = tapeFor(start.league, start.myTeam, start.gm, [false, false, false]);
     const ordinary = await visit(width, async page => {
