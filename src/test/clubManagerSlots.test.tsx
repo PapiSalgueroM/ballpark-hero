@@ -12,7 +12,10 @@ import { MemoryRouter } from 'react-router-dom';
 import { SAVE_KEY, leanCareer, startCareer } from '@/lib/clubManager';
 import { parkedKey, readSlots, activeSlot, SLOTS_INDEX_KEY } from '@/lib/clubManagerSlots';
 import { clubManagerRequestedSlot, type ClubManagerSlotRequest } from '@/lib/clubManagerSaveKeys';
+import { clubManagerCheckpointKey, pointKey, pointsIndexKey } from '@/lib/cmSavePointsStore';
+import { createSaveFence, fenceKeyOf } from '@/lib/saveFence';
 import { savedGames } from '@/data/continueSaves';
+import ManagerSlotsScreen from '@/components/club-manager/ManagerSlotsScreen';
 
 vi.mock('@/lib/completions', () => ({
   recordCompletion: vi.fn(),
@@ -24,14 +27,30 @@ const { useClubManager } = await import('@/hooks/useClubManager');
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let api: any = null;
-function Harness({ requestedSlot }: { requestedSlot?: ClubManagerSlotRequest } = {}) {
+function Harness({ requestedSlot, showSlotActions }: {
+  requestedSlot?: ClubManagerSlotRequest;
+  showSlotActions?: boolean;
+} = {}) {
   api = useClubManager(requestedSlot);
+  if (showSlotActions && api.phase === 'resume') return <ManagerSlotsScreen
+    slots={api.slots} note={api.slotNote} onContinue={api.openSlot} onNew={api.newInSlot} onDelete={api.removeSlot}
+  />;
   return null;
 }
 const clubAt = (key: string): string | null => {
   const raw = localStorage.getItem(key);
   return raw ? JSON.parse(raw).clubName : null;
 };
+const recoveryKeys = (slot: number) => [pointsIndexKey(slot), pointKey(slot, 'extra'), clubManagerCheckpointKey(slot)];
+const slotBytes = (slot: number) => [SAVE_KEY, parkedKey(slot), SLOTS_INDEX_KEY, fenceKeyOf(SAVE_KEY), ...recoveryKeys(slot)]
+  .map(key => localStorage.getItem(key));
+
+function keepRecovery(slot: number) {
+  const [index, point, checkpoint] = recoveryKeys(slot);
+  localStorage.setItem(index, '{"v":1,"points":[],"credited":[1],"blocked":[2]}');
+  localStorage.setItem(point, 'saved point bytes ' + slot);
+  localStorage.setItem(checkpoint, 'prior season bytes ' + slot);
+}
 
 beforeEach(() => { localStorage.clear(); api = null; });
 
@@ -158,7 +177,12 @@ describe('Club Manager: three manager slots', () => {
     act(() => api.newInSlot(3));
     await start('Lincoln City');
     act(() => api.showSlots());
+    keepRecovery(1);
+    keepRecovery(3);
+    const remaining = slotBytes(3);
     act(() => api.removeSlot(1));
+    expect(recoveryKeys(1).map(key => localStorage.getItem(key))).toEqual([null, null, null]);
+    expect(slotBytes(3)).toEqual(remaining);
     expect(api.slots.map((v: any) => v.summary?.clubName ?? null)).toEqual([null, null, 'Lincoln City']);
     expect(api.phase).toBe('resume');
     /* New manager never starts over a career. */
@@ -168,7 +192,81 @@ describe('Club Manager: three manager slots', () => {
     act(() => api.removeSlot(3));
     expect(api.phase).toBe('clubSelect');
     expect(localStorage.getItem(SAVE_KEY)).toBeNull();
+    expect(recoveryKeys(3).map(key => localStorage.getItem(key))).toEqual([null, null, null]);
     r.unmount();
+  });
+
+  it('keeps the active career and recovery when another tab saves before delete is confirmed', async () => {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(startCareer('Everton')));
+    const r = render(<Harness showSlotActions />);
+    const tile = within(await r.findByTestId('cm-slot-1'));
+    keepRecovery(1);
+    fireEvent.click(tile.getByRole('button', { name: 'Delete' }));
+
+    const otherTab = createSaveFence(localStorage);
+    otherTab.adopt(SAVE_KEY);
+    expect(otherTab.write(SAVE_KEY, () => {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ ...api.career, mentality: 'attacking' }));
+      return true;
+    })).toBe('written');
+    const before = slotBytes(1);
+    fireEvent.click(tile.getByRole('button', { name: 'Delete' }));
+
+    expect(api.saveMoved).toBe(true);
+    expect(api.phase).toBe('resume');
+    expect(slotBytes(1)).toEqual(before);
+    r.unmount();
+  });
+
+  it.each([1, 2])('keeps slot %i and its recovery when the browser refuses a confirmed delete', async slot => {
+    const key = slot === 1 ? SAVE_KEY : parkedKey(slot);
+    localStorage.setItem(key, JSON.stringify(startCareer('Everton')));
+    const r = render(<Harness showSlotActions />);
+    const tile = within(await r.findByTestId(`cm-slot-${slot}`));
+    keepRecovery(slot);
+    const before = slotBytes(slot);
+    const originalRemove = Storage.prototype.removeItem;
+    const remove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, name) {
+      if (name === key) {
+        if (slot === 2) throw new DOMException('Blocked', 'SecurityError');
+        return;
+      }
+      return originalRemove.call(this, name);
+    });
+    try {
+      fireEvent.click(tile.getByRole('button', { name: 'Delete' }));
+      fireEvent.click(tile.getByRole('button', { name: 'Delete' }));
+      expect(r.getByText(/manager slot could not be cleared/i)).toBeInTheDocument();
+      expect(api.phase).toBe('resume');
+      expect(api.slots[slot - 1].summary?.clubName).toBe('Everton');
+      expect(slotBytes(slot)).toEqual(before);
+    } finally {
+      remove.mockRestore();
+      r.unmount();
+    }
+  });
+
+  it('keeps the damaged save and recovery when the browser ignores a confirmed Clear it', async () => {
+    localStorage.setItem(SAVE_KEY, 'damaged save bytes');
+    const r = render(<Harness showSlotActions />);
+    const tile = within(await r.findByTestId('cm-slot-1'));
+    keepRecovery(1);
+    const before = slotBytes(1);
+    const originalRemove = Storage.prototype.removeItem;
+    const remove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, name) {
+      if (name !== SAVE_KEY) originalRemove.call(this, name);
+    });
+    try {
+      fireEvent.click(tile.getByRole('button', { name: 'Clear it, new manager' }));
+      fireEvent.click(tile.getByRole('button', { name: 'Clear it' }));
+      expect(r.getByText(/manager slot could not be cleared/i)).toBeInTheDocument();
+      expect(api.phase).toBe('resume');
+      expect(api.slots[0].damaged).toBe(true);
+      expect(slotBytes(1)).toEqual(before);
+    } finally {
+      remove.mockRestore();
+      r.unmount();
+    }
   });
 });
 

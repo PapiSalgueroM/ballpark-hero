@@ -667,6 +667,13 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setSlotEpoch(n => n + 1);
   }, [career, resume, leaveActive, holdsActiveSlot]);
 
+  const slotClearRefused = useCallback(() => {
+    if (movedOn()) return;
+    setSlots(readSlots());
+    setSlotNote('The manager slot could not be cleared. Any save points and recovery copies are still available.');
+    setPhase('resume');
+  }, [movedOn]);
+
   /** A new manager in an empty slot: the current career is parked, and the
    *  picker starts a fresh one that lands in this slot. */
   const newInSlot = useCallback((slot: number) => {
@@ -679,10 +686,11 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
       setSlotNote('That slot holds a career now, so nothing was started over it. Here are your managers as they stand.');
       return;
     }
-    /* Round 1323: a stale page clears nothing; the notice says why. */
     if (movedOn()) return;
+    const active = activeResumeSlot();
+    if (active === null) { slotClearRefused(); return; }
     const damaged = !!readSlots()[slot - 1]?.damaged;
-    if (slot !== activeSlot() && !leaveActive(slot)) return;
+    if (slot !== active && !leaveActive(slot)) return;
     /* Round 1323: an unreadable save is never thrown away. Its bytes are set
        aside to a backup first, the error boundary's own fresh start, so the
        restore card offers it back; with no room for the copy nothing is
@@ -699,7 +707,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     /* Clears the engine's registrations; SAVE_KEY is already empty for a
        slot just switched to, and a damaged active one is cleared for good
        (the screen asks first). The career the picker starts is this slot's. */
-    clearCareer();
+    if (!clearCareer()) { slotClearRefused(); return; }
     /* Round 1513: a new career never finds an old one's save points. */
     clearSlotPoints(slot);
     forgetRollover();
@@ -709,20 +717,22 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setDeskNote(null);
     setSlots(readSlots());
     setPhase('clubSelect');
-  }, [leaveActive, movedOn, forgetRollover]);
+  }, [leaveActive, movedOn, forgetRollover, slotClearRefused]);
 
   /** Delete one slot's career for good (the screen asks first). */
   const removeSlot = useCallback((slot: number) => {
-    if (slot === activeSlot()) {
-      clearCareer();
+    if (movedOn()) return;
+    const active = activeResumeSlot();
+    if (active === null) { slotClearRefused(); return; }
+    const cleared = slot === active ? clearCareer() : deleteSlot(slot);
+    if (!cleared) { slotClearRefused(); return; }
+    if (slot === active) {
       forgetRollover();
       ownSlot.current = slot;
       careerRef.current = null;
       setCareer(null);
       setReport(null);
       setSummary(null);
-    } else {
-      deleteSlot(slot);
     }
     /* Round 1513: the career's save points and its score record go with it. */
     clearSlotPoints(slot);
@@ -730,7 +740,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     setSlots(views);
     setSlotNote(null);
     if (!views.some(v => v.summary || v.damaged)) setPhase('clubSelect');
-  }, [forgetRollover]);
+  }, [forgetRollover, movedOn, slotClearRefused]);
 
   /** Back to the slots screen from inside a career, or from an era whose
    *  squads would not load (review: that screen had no way back). */

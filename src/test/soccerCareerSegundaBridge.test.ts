@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,8 +31,9 @@ const palettes: Record<string, string> = {
   Castellon: '#2b2b2b', Burgos: '#d9d9d9', Sabadell: '#1b458f', Tenerife: '#1b458f', Leganes: '#1b458f',
   Cordoba: '#0a7040', Eldense: '#7d1c2a', 'FC Andorra': '#1b458f', Ceuta: '#d9d9d9', Albacete: '#d9d9d9',
 };
-const legacyGenerated = CAREER_CLUB_POOL.filter(club => !ids.includes(club.id));
-const legacyClubs = [...E.HAND_CLUBS, ...legacyGenerated];
+const preSegundaCount = 307;
+const legacyGenerated = CAREER_CLUB_POOL.slice(0, preSegundaCount);
+const clubsWithoutSegunda = [...E.HAND_CLUBS, ...CAREER_CLUB_POOL.filter(club => !ids.includes(club.id))];
 const json = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 type Draw = { value: number; sites: string[] };
 function trace<T>(seed: number, action: () => T): { result: T; draws: Draw[] } {
@@ -88,9 +90,12 @@ describe('Soccer Career Segunda canonical bridge', () => {
       since: CAREER_POOL_SINCE, legacy: { hand: E.HAND_CLUBS, generated: legacyGenerated, oldSince, oldLadder } });
     expect(added.map(club => club.id), 'SC_SEGUNDA_CANONICAL_POOL').toEqual(ids);
     expect(added.map(club => club.name)).toEqual(names);
-    expect(E.HAND_CLUBS).toHaveLength(190); expect(legacyGenerated).toHaveLength(307);
-    expect(CAREER_CLUB_POOL.slice(0, 307)).toEqual(legacyGenerated);
-    expect(CAREER_CLUB_POOL).toHaveLength(326); expect(E.FALLBACK_CLUBS).toHaveLength(516);
+    // Pin the ordered club catalogue immediately before the Segunda rollout.
+    const legacyClubs = [...E.HAND_CLUBS, ...legacyGenerated];
+    expect(createHash('sha256').update(JSON.stringify(legacyClubs)).digest('hex'))
+      .toBe('8c08842d310d330a557aa5f22a4bf2b4a46142ca65e9db0b5ea31bd08877d37c');
+    expect(CAREER_CLUB_POOL.slice(preSegundaCount, preSegundaCount + ids.length)).toEqual(added);
+    expect(E.FALLBACK_CLUBS.slice(0, legacyClubs.length + added.length)).toEqual([...legacyClubs, ...added]);
     expect(E.FALLBACK_CLUBS.filter(club => club.name === 'Girona').map(club => club.id)).toEqual(['fb-96']);
     for (const club of added) {
       expect(club.league).toBe('Segunda Division'); expect(club.tier).toBe(4);
@@ -157,7 +162,7 @@ describe('Soccer Career Segunda canonical bridge', () => {
   it('holds historical pools Girona and the first manager-job boundary before 2026', () => {
     const years = [1990, 2010, 2025];
     const historical = years.map(year => ({ year, clubs: adjustClubsForYear(E.FALLBACK_CLUBS, year),
-      reference: adjustClubsForYear(legacyClubs, year), manager: E.FALLBACK_CLUBS.filter(club => E.managerEntryClubInYear(club, year)) }));
+      reference: adjustClubsForYear(clubsWithoutSegunda, year), manager: E.FALLBACK_CLUBS.filter(club => E.managerEntryClubInYear(club, year)) }));
     const setup = trace(1301, () => { const state = create('Spain', 2010); state.retired = true; return state; });
     const manager = trace(1302, () => E.choosePostRetirement(json(setup.result), 'manager', E.FALLBACK_CLUBS));
     retain('history', { held: { historical, setup, manager } });

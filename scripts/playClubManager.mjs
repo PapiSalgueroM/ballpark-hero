@@ -102,7 +102,10 @@
  * findings fails); one that did not fire as designed, refused to start, or
  * crashed exits 2 (last line "control: RED" or "control: CRASHED"). Before the
  * fix review a RED or a crash under nobusiness exited 1 as well.
+ * The default seeded walk also continues from the review into its next
+ * season and checks the saved career after a full reload.
  */
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -840,6 +843,49 @@ if (reviewSeen && signingsMade === 0) {
 }
 if (windows > 0 && signingsMade === 0) {
   note('SHALLOW', `${windows} transfer window(s) opened and not one signing completed, so the market was not exercised either`);
+}
+
+if (!CONTROL && SEED === pageSeedOf(import.meta.url)) {
+  if (!reviewSeen) {
+    note('SHALLOW', 'the default seed never reached the season review, so it could not check the next season');
+  } else {
+    // Both the plain and packed formats keep these fields at the top level.
+    const key = 'dukb-club-manager-save';
+    const readSave = () => page.evaluate(saveKey => JSON.parse(localStorage.getItem(saveKey)), key);
+    try {
+      const before = await readSave();
+      assert.ok(before?.pendingSummary && before.pendingSummary.season === before.season, 'The completed season review is missing from the save');
+      const { season, club, wins: w, draws: d, losses: l, gf, ga } = before.pendingSummary;
+      assert.ok(w + d + l > 0, 'The review is missing the played league matches');
+
+      const expiringDeals = page.locator('[data-cm-deals-rest]:enabled');
+      if (await expiringDeals.count()) await expiringDeals.click({ timeout: 5000 });
+      await page.getByRole('button', { name: `Continue to Season ${season + 1}`, exact: true }).click({ timeout: 5000 });
+      const hub = page.locator('[data-cm-hub]');
+      await hub.waitFor({ timeout: 15000 });
+      await page.waitForFunction(({ key, season }) => JSON.parse(localStorage.getItem(key))?.season === season, { key, season: season + 1 });
+      const next = await readSave();
+      assert.equal(next.clubName, club, 'Continuing in the same job changed the club');
+      assert.equal(next.week, 0, 'The next season should start on its first calendar entry');
+      assert.equal(next.pendingSummary, null, 'The next season retained the completed review as pending');
+      const priorSeasons = next.history.filter(row => row.season === season && row.club === club);
+      assert.equal(priorSeasons.length, 1, 'The completed season should have one history row for this club');
+      assert.deepEqual(priorSeasons[0].leagueRecord, { w, d, l, gf, ga }, 'The history row disagrees with the reviewed league record');
+      assert.ok(next.squad.length >= 11 && next.calendar.some(entry => entry.type === 'league'), 'The new season is missing its roster or league fixtures');
+      const ownRow = next.table.find(row => row.club === club);
+      assert.ok(ownRow && ownRow.w + ownRow.d + ownRow.l === 0, 'The new league table is missing the club or contains played matches');
+
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.getByTestId('cm-slot-1').getByRole('button', { name: 'Resume Career', exact: true }).click({ timeout: 15000 });
+      await hub.getByText(new RegExp(`Season ${season + 1}\\b`)).first().waitFor({ timeout: 15000 });
+      assert.deepEqual(await readSave(), next, 'The resumed save changed the next season');
+      assert.equal(await page.getByTestId('cm-save-failed').count(), 0, 'The game reported a save failure');
+      assert.deepEqual(errs, [], 'Rollover or reload caused a browser error');
+      console.log(`   resumed ${club} in Season ${season + 1} with the completed league record and new-season save intact`);
+    } catch (error) {
+      note('BROKEN ', `next-season rollover or resume failed: ${String(error.message).split('\n')[0]}`);
+    }
+  }
 }
 
 console.log(`\nPlayed Club Manager through its own screens. ${findings.length} findings.`);
