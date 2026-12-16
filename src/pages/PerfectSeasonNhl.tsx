@@ -13,7 +13,7 @@ import {
   DraftablePlayer, SpinSquad, SimResult, GameMode,
   teamOverall, simulateSeason, randomSeed, ratingTier, squadFillsAny,
   GAME_MODE_LABELS, GAME_MODE_BLURBS, HIDDEN_RATING_DISPLAY, isRatingHidden,
-  getDailyDateET, makeDailyPicker, loadDailyAttempt, saveDailyAttempt,
+  getDailyDateET, makeDailyPicker, loadDailyAttempt, dailyStorageKey,
   msUntilNextDailyET, formatCountdown, DailyAttemptRecord, dailyUsesOldWheel,
 } from '@/lib/perfectSeason';
 import {
@@ -26,6 +26,8 @@ import {
 import { recordCompletion, getCurrentPlayerName } from '@/lib/completions';
 import { perfectSeasonTagline } from '@/lib/perfectSeasonOdds';
 import { usePerfectSeasonBest } from '@/hooks/usePerfectSeasonBest';
+import { usePerfectSeasonDailyReceipt } from '@/hooks/usePerfectSeasonDailyReceipt';
+import { DailyResultSaveNotice } from '@/components/perfect-season/DailyResultSaveNotice';
 import { BestSoFar, SeasonOddsLines } from '@/components/perfect-season/SeasonOdds';
 import { SeasonVerdict } from '@/components/perfect-season/SeasonVerdict';
 import { NhlCupSeries } from '@/components/perfect-season/NhlCupSeries';
@@ -58,6 +60,7 @@ const PerfectSeasonNhl = () => {
      under TOMORROW, so the next day opened already finished. The lib already
      takes the date, this just stops the page asking twice. */
   const todayStr = useRef(getDailyDateET()).current;
+  const { accepted: dailyAccepted, reset: resetDaily, retry: retryResultSave, save: saveDaily, status: dailySaveStatus } = usePerfectSeasonDailyReceipt(SPORT_KEY, todayStr);
   const [mode, setMode] = useState<GameMode>('classic');
   const [phase, setPhase] = useState<Phase>('mode-select');
   const [lockedAttempt, setLockedAttempt] = useState<DailyAttemptRecord | null>(null);
@@ -90,8 +93,6 @@ const PerfectSeasonNhl = () => {
   const spinning = useRef(false);
   const [draftConflict, setDraftConflict] = useState(false);
   const [dailySaveWarning, setDailySaveWarning] = useState(false);
-  const [settleRetry, setSettleRetry] = useState(0);
-  const terminalHeld = useRef(false);
   const seasonSeed = useRef(0);
 
   const openSlots = useMemo(
@@ -173,7 +174,7 @@ const PerfectSeasonNhl = () => {
   useEffect(() => {
     if (mode !== 'daily' || (phase !== 'spin' && phase !== 'draft') || index.length === 0) return;
     const onStorage = (event: StorageEvent) => {
-      if (event.key === nhlDailyDraftKey(todayStr) || event.key === `perfect-season-nhl-daily-${todayStr}`) takeNewerDaily();
+      if (event.key === nhlDailyDraftKey(todayStr) || event.key === dailyStorageKey(SPORT_KEY, todayStr)) takeNewerDaily();
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -305,7 +306,7 @@ const PerfectSeasonNhl = () => {
 
   // Auto-start the sim once the lineup is complete
   useEffect(() => {
-    if (!draftDone || phase === 'sim' || phase === 'done' || sim) return;
+    if (!draftDone || phase !== 'spin' || sim) return;
     const seed = mode === 'daily' && dailyPicker.current
       ? Math.floor(dailyPicker.current(2 ** 31))
       : randomSeed();
@@ -318,7 +319,7 @@ const PerfectSeasonNhl = () => {
 
   // Progressive reveal
   useEffect(() => {
-    if (phase !== 'sim' || !sim) return;
+    if (phase !== 'sim' || !sim || (mode === 'daily' && !dailyAccepted)) return;
     if (revealed >= NHL_GAMES) {
       setPhase('done');
       return;
@@ -327,7 +328,7 @@ const PerfectSeasonNhl = () => {
       setRevealed(r => Math.min(NHL_GAMES, r + 1));
     }, 30);
     return () => { if (simTimer.current) clearInterval(simTimer.current); };
-  }, [phase, sim, revealed >= NHL_GAMES]);
+  }, [phase, sim, mode, dailyAccepted, revealed >= NHL_GAMES]);
 
   // A Daily result is complete before the animation. Save it with its
   // completion credit so a reload during the reveal can reopen the recap.
@@ -335,55 +336,35 @@ const PerfectSeasonNhl = () => {
   const readyToRecord = phase === 'done' || (mode === 'daily' && phase === 'sim');
   useEffect(() => {
     if (!readyToRecord || !sim || completionSaved.current) return;
-    if (mode === 'daily') {
-      if (terminalHeld.current) return;
-      const existing = loadDailyAttempt(SPORT_KEY, todayStr);
-      if (existing) {
-        completionSaved.current = true;
-        reopenResult(existing);
-        return;
-      }
-      if (takeNewerDaily()) {
-        setSim(null);
-        setRevealed(0);
-        return;
-      }
-      saveDailyAttempt(SPORT_KEY, {
-        date: todayStr,
-        sim,
-        overall: Math.round(overall),
-        spins,
-        teamNames,
-        themeId: dailyTheme?.id,
-      });
-      if (!loadDailyAttempt(SPORT_KEY, todayStr)) {
-        terminalHeld.current = true;
-        setDailySaveWarning(true);
-        return;
-      }
-      try { localStorage.removeItem(nhlDailyDraftKey(todayStr)); } catch { /* The final result takes precedence. */ }
-      setDailySaveWarning(false);
-    }
+    if (mode === 'daily' && takeNewerDaily()) return;
     completionSaved.current = true;
-    recordCompletion('/perfect-season-nhl', sim.wins, getCurrentPlayerName());
-    // Round 820: every finished run, in any mode, is weighed against the best.
-    recordBest({ wins: sim.wins, losses: sim.losses, overall: Math.round(overall), date: todayStr, mode });
-  }, [readyToRecord, sim, overall, mode, todayStr, spins, teamNames, dailyTheme, recordBest, reopenResult, takeNewerDaily, settleRetry]);
-
-  const retryDailySave = () => {
-    if (takeNewerDaily()) return;
-    if (sim) {
-      terminalHeld.current = false;
-      setSettleRetry(value => value + 1);
+    const credit = () => {
+      recordCompletion('/perfect-season-nhl', sim.wins, getCurrentPlayerName());
+      recordBest({ wins: sim.wins, losses: sim.losses, overall: Math.round(overall), date: todayStr, mode });
+    };
+    if (mode === 'daily') {
+      const expectedDraft = heldDraft.current;
+      saveDaily({ sim, overall: Math.round(overall), spins, teamNames, themeId: dailyTheme?.id }, () => {
+        if (expectedDraft !== null && readNhlDailyDraft(todayStr) === expectedDraft) {
+          try { localStorage.removeItem(nhlDailyDraftKey(todayStr)); } catch { /* The accepted result takes precedence. */ }
+        }
+        setDailySaveWarning(false);
+        credit();
+      }, reopenResult);
+      return;
     }
-    else if (lastDraft.current) storeDraft(lastDraft.current);
+    credit();
+  }, [readyToRecord, sim, overall, mode, todayStr, spins, teamNames, dailyTheme, recordBest, reopenResult, takeNewerDaily, saveDaily]);
+
+  const retryDraftSave = () => {
+    if (!takeNewerDaily() && lastDraft.current) storeDraft(lastDraft.current);
   };
 
   const skipSim = () => setRevealed(NHL_GAMES);
 
   const restart = () => {
     completionSaved.current = false;
-    terminalHeld.current = false;
+    resetDaily();
     setDailySaveWarning(false);
     resetBest();
     setPicks(Object.fromEntries(NHL_SLOTS.map(s => [s.key, null])));
@@ -546,10 +527,10 @@ const PerfectSeasonNhl = () => {
           </div>
         )}
 
-        {mode === 'daily' && dailySaveWarning && (
+        {mode === 'daily' && dailySaveWarning && phase !== 'sim' && (
           <div role="alert" className="mb-4 flex items-center justify-between gap-2 rounded-lg border border-border px-3 text-sm">
             Keep this tab open. Daily progress could not be saved.
-            <button type="button" onClick={retryDailySave} className="min-h-[44px] shrink-0 px-1 font-semibold text-primary">Retry save</button>
+            <button type="button" onClick={retryDraftSave} className="min-h-[44px] shrink-0 px-1 font-semibold text-primary">Retry save</button>
           </div>
         )}
 
@@ -698,7 +679,9 @@ const PerfectSeasonNhl = () => {
           </div>
         )}
 
-        {(phase === 'sim' || phase === 'done') && sim && (
+        {mode === 'daily' && phase === 'sim' && !dailyAccepted && <DailyResultSaveNotice status={dailySaveStatus} retry={retryResultSave} />}
+
+        {(phase === 'sim' || phase === 'done') && sim && (mode !== 'daily' || dailyAccepted) && (
           <div className="max-w-2xl mx-auto">
             <div className="bg-card border border-border rounded-2xl p-6 text-center mb-4">
               <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1">

@@ -119,6 +119,7 @@ export interface NbaLeague {
   regularRngVersion?: 1;
   postseasonRngVersion?: 1;
   draftRngVersion?: 1;
+  offseasonRngVersion?: 1;
   /** Accepted round and playoff results from previous editions of classic Front Office. */
   roundArchive?: NbaArchivedRoundSeason[];
 }

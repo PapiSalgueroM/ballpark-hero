@@ -12,6 +12,7 @@ vi.mock('@/components/game/ShareButtons', () => ({ default: () => null }));
 const key = 'nba-front-office-save-v1';
 const world = '00000000000000000000000000000001';
 const scope = `nba-draft-v1-${world}-2027`;
+const summerScope = `nba-offseason-v1-${world}-2027-reserve-`;
 const bytes = () => localStorage.getItem(key)!;
 const read = () => JSON.parse(bytes());
 const openDraft = () => fireEvent.click(screen.getByRole('button', { name: 'Go to the draft' }));
@@ -81,7 +82,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it('commits identical earned classes, chosen picks and staff picks before the separate offseason', async () => {
+it('commits identical earned picks and complete offseason results across documents', async () => {
   const random = vi.spyOn(Math, 'random');
   reopen(recap);
   random.mockReturnValue(.16).mockClear();
@@ -132,20 +133,39 @@ it('commits identical earned classes, chosen picks and staff picks before the se
   reopen(finished);
   expect(screen.getByRole('button', { name: 'Start offseason' })).toBeVisible();
   expect(document.querySelector('[data-gm-draft-choice]')).toBeNull();
-  const archives = [];
+  const summers = [];
   for (const seed of ['summer A', 'summer B']) {
     reopen(finished);
     random.mockImplementation(keyedRng(seed));
     startOffseason();
     const next = read();
-    expect(next).toMatchObject({ worldId: world, phase: 'hub', league: { season: 2027, cap: nbaNextCap(result.league.cap), draftRngVersion: 1 } });
+    expect(next).toMatchObject({
+      worldId: world, phase: 'hub', league: { season: 2027, cap: nbaNextCap(result.league.cap), draftRngVersion: 1, offseasonRngVersion: 1 },
+    });
     expect(next.league.teams.BOS.players).toEqual(expect.arrayContaining([expect.objectContaining({ id: `nba-rookie-${chosen}` })]));
     const archive = next.league.roundArchive[0];
     expect(archive.rounds).toEqual(savedRounds(accepted.roundHistory.rounds));
     expect(archive.postseason.series).toEqual(accepted.postseason.series);
-    archives.push(JSON.stringify(archive));
+    const reserves = Object.values((next.league as NbaLeague).teams)
+      .flatMap(team => team.players.filter(player => player.id.startsWith(summerScope)));
+    expect(reserves.length).toBeGreaterThan(0);
+    expect(new Set(reserves.map(player => player.id)).size).toBe(reserves.length);
+    summers.push(bytes());
   }
-  expect(archives[0] === archives[1]).toBe(true);
+  expect(summers[0] === summers[1]).toBe(true);
+  reopen(finished);
+  random.mockImplementation(keyedRng('summer C'));
+  const { attempts, writer } = refuseOnce();
+  startOffseason();
+  expect(screen.getByRole('alert')).toHaveTextContent('Franchise progress is not saved');
+  expect(screen.queryByText('Play', { exact: true })).not.toBeInTheDocument();
+  expect(bytes() === finished).toBe(true);
+  expect(attempts.length === 1 && attempts[0] === summers[0]).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
+  expect(attempts.length === 2 && attempts[1] === summers[0] && bytes() === summers[0]).toBe(true);
+  writer.mockRestore();
+  reopen(summers[0]);
+  expect(read().league.season).toBe(2027);
 }, 30_000);
 
 it('keeps ordinary draft classes, rival batches and recovery stable for a marked world', () => {
@@ -178,6 +198,27 @@ it('keeps ordinary draft classes, rival batches and recovery stable for a marked
   expect(rookieIds(read().league)).toHaveLength(12);
   reopen(closed);
   expect(screen.getByRole('button', { name: 'Start offseason' })).toBeVisible();
+  random.mockImplementation(keyedRng('ordinary summer A'));
+  startOffseason();
+  const summer = bytes();
+  expect(read()).toMatchObject({ phase: 'hub', league: { season: 2027, offseasonRngVersion: 1 } });
+  reopen(closed);
+  random.mockImplementation(keyedRng('ordinary summer B'));
+  retryExact(closed, summer, startOffseason);
+
+  const earlier = JSON.parse(closed);
+  delete earlier.league.offseasonRngVersion;
+  const earlierBytes = JSON.stringify(earlier);
+  const earlierSchedules = [];
+  for (const seed of ['earlier summer A', 'earlier summer B']) {
+    reopen(earlierBytes);
+    random.mockImplementation(keyedRng(seed)).mockClear();
+    startOffseason();
+    expect(random).toHaveBeenCalled();
+    expect(read().league).not.toHaveProperty('offseasonRngVersion');
+    earlierSchedules.push(read().league.schedule);
+  }
+  expect(earlierSchedules[0]).not.toEqual(earlierSchedules[1]);
 
   const empty = JSON.parse(picked);
   empty.draftClass = [];
@@ -198,6 +239,7 @@ it('keeps the original class stream for an existing postseason-version world', (
   const random = vi.spyOn(Math, 'random');
   const older = JSON.parse(recap);
   delete older.league.draftRngVersion;
+  delete older.league.offseasonRngVersion;
   const raw = JSON.stringify(older);
   const classes: NbaProspect[][] = [];
   for (const seed of ['old draft A', 'old draft B']) {
@@ -212,13 +254,13 @@ it('keeps the original class stream for an existing postseason-version world', (
   expect(classes[0].map(prospect => prospect.name)).not.toEqual(classes[1].map(prospect => prospect.name));
 }, 20_000);
 
-it('holds exact bytes for a draft format it cannot read', () => {
+it.each(['draftRngVersion', 'offseasonRngVersion'])('holds exact bytes for an unsupported %s', version => {
   const league = initNbaLeague(keyedRng('unsupported NBA draft stream'));
-  const raw = JSON.stringify({ worldId: world, league: { ...league, draftRngVersion: 2 }, myTeam: 'BOS', phase: 'hub' });
+  const raw = JSON.stringify({ worldId: world, league: { ...league, [version]: 2 }, myTeam: 'BOS', phase: 'hub' });
   localStorage.setItem(key, raw);
   const writer = vi.spyOn(Storage.prototype, 'setItem');
   render(<NbaFrontOfficeBoard />);
-  expect(screen.getByRole('alert')).toHaveTextContent('Your saved career has not changed');
+  expect(screen.getByRole('alert')).toHaveTextContent(/unsupported (draft|offseason) format/);
   expect(writer.mock.calls.some(([name]) => name === key)).toBe(false);
   expect(bytes() === raw).toBe(true);
 });

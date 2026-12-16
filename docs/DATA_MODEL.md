@@ -57,7 +57,9 @@ Club Manager stores accepted renewals with the manager career's statistics. The 
 
 A new 2025 Club World Cup fixture can hold an optional schedule receipt with its numbered slot, local date and venue. NBA Shared Season can attach a versioned training event to its current ledger and carry it into a completed season. Both are accepted with the action that produced them. Earlier records remain readable without the added fields. [Cup schedule](audits/SOCCER-2025-CLUB-WORLD-CUP-SCHEDULE-2026-12-12.md) and [Training ledger](audits/NBA-SHARED-TRAINING-HISTORY-2026-12-12.md)
 
-MLB, NBA and NFL Perfect Season keep the existing browser Daily keys and version 1 envelopes. Earlier records open without a receipt identifier. New attempts carry a local identifier so a peer's accepted result can be recognized even when two simulations produce the same scores. The exact accepted attempt controls completion credit and Best. [MLB Daily](audits/PERFECT-SEASON-DAILY-RESULTS-MLB-2026-12-15.md) · [NBA and NFL Daily](audits/PERFECT-SEASON-DAILY-RESULTS-NBA-NFL-2026-12-15.md)
+MLB, NBA, NFL and NHL Perfect Season keep the existing browser Daily keys and version 1 envelopes. Earlier records open without a receipt identifier. New attempts carry a local identifier so a peer's accepted result can be recognized even when two simulations produce the same scores. The exact accepted attempt controls completion credit and Best. NHL keeps its separate draft until the same tab confirms its terminal receipt and verifies that the draft still has the expected bytes. [MLB Daily](audits/PERFECT-SEASON-DAILY-RESULTS-MLB-2026-12-15.md) · [NBA and NFL Daily](audits/PERFECT-SEASON-DAILY-RESULTS-NBA-NFL-2026-12-15.md) · [NHL Daily](audits/PERFECT-SEASON-DAILY-RESULTS-NHL-2026-12-15.md)
+
+New dated classic NBA worlds save `offseasonRngVersion` for the transition after the last accepted draft selection. Their world and upcoming year select both the summer stream and the IDs for newly signed minimum-contract reserves. The completed earlier edition stays available in season history. [NBA offseason](audits/NBA-CLASSIC-OFFSEASON-RNG-2026-12-15.md)
 
 ## Migration and backup approach
 

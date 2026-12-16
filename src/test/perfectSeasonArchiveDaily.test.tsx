@@ -298,31 +298,127 @@ it('NHL rejects mismatched Daily wheel bytes and always prefers a finished attem
   expect(recordCompletion).not.toHaveBeenCalled();
 });
 
-it('NHL holds a terminal result on a denied save and a retry records it only once', async () => {
+async function prepareNhlTerminalPick() {
   const path = '/perfect-season-nhl', date = getDailyDateET();
   const board = within(mountPage(<PerfectSeasonNhl />, path).container);
   await click(board.getByRole('button', { name: dailyMode }));
   await tick(2);
-  const set = Storage.prototype.setItem;
-  const fail = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function(key, value) {
-    if (key === `perfect-season-nhl-daily-${date}`) throw new Error('Terminal fixture');
-    set.call(this, key, value);
-  });
+  const choose = (slot: string) => click(board.getByRole('button', { name: new RegExp(`Fixture ${slot}\\b`) }));
   for (const [i, { key }] of NHL_SLOTS.entries()) {
     await click(board.getByRole('button', { name: i ? 'Next spin' : 'Spin the wheel' }));
-    await click(board.getByRole('button', { name: new RegExp(`Fixture ${key}\\b`) }));
+    if (i + 1 < NHL_SLOTS.length) await choose(key);
   }
+  return { board, date, draftKey: nhlDailyDraftKey(date), finalKey: `perfect-season-nhl-daily-${date}`,
+    lastPick: () => choose(NHL_SLOTS[NHL_SLOTS.length - 1].key) };
+}
+
+it('NHL keeps the exact finished draft through denied and ignored terminal writes, then retries the same result once', async () => {
+  const { board, date, draftKey, finalKey, lastPick } = await prepareNhlTerminalPick();
+  const attempts: string[] = [];
+  const set = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
+    if (key === finalKey) {
+      attempts.push(value);
+      if (attempts.length === 1) throw new DOMException('Terminal fixture', 'QuotaExceededError');
+      if (attempts.length === 2) return;
+    }
+    set.call(this, key, value);
+  });
+  await lastPick();
   expect(loadDailyAttempt('nhl', date)).toBeNull();
-  expect(localStorage.getItem(nhlDailyDraftKey(date))).toBeTruthy();
+  const finishedDraft = localStorage.getItem(draftKey);
+  expect(Object.values(JSON.parse(finishedDraft!).picks).filter(Boolean)).toHaveLength(NHL_SLOTS.length);
   expect(recordCompletion).not.toHaveBeenCalled();
-  fail.mockRestore();
-  await click(board.getByRole('button', { name: 'Skip to result' }));
-  await tick(2);
-  expect(loadDailyAttempt('nhl', date)).toBeNull();
+  expect(board.queryByRole('button', { name: 'Skip to result' })).toBeNull();
   await click(board.getByRole('button', { name: 'Retry save' }));
-  expect(loadDailyAttempt('nhl', date)).toBeTruthy();
-  expect(localStorage.getItem(nhlDailyDraftKey(date))).toBeNull();
+  expect(loadDailyAttempt('nhl', date)).toBeNull();
+  expect(localStorage.getItem(draftKey)).toBe(finishedDraft);
+  expect(recordCompletion).not.toHaveBeenCalled();
+  await click(board.getByRole('button', { name: 'Retry save' }));
+  expect(attempts).toHaveLength(3);
+  expect(attempts).toEqual(Array(3).fill(localStorage.getItem(finalKey)));
+  expect(localStorage.getItem(draftKey)).toBeNull();
+  expect(board.getByRole('button', { name: 'Skip to result' })).toBeVisible();
   expect(recordCompletion).toHaveBeenCalledTimes(1);
+});
+
+it('NHL resumes the same terminal simulation from its saved full draft after reload', async () => {
+  const { draftKey, finalKey, lastPick } = await prepareNhlTerminalPick();
+  const set = Storage.prototype.setItem;
+  let intended: string | undefined;
+  const refusal = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
+    if (key === finalKey) { intended = value; return; }
+    set.call(this, key, value);
+  });
+  await lastPick();
+  expect(localStorage.getItem(draftKey)).not.toBeNull();
+  expect(localStorage.getItem(finalKey)).toBeNull();
+  expect(recordCompletion).not.toHaveBeenCalled();
+  cleanup();
+  refusal.mockRestore();
+  const reopened = within(mountPage(<PerfectSeasonNhl />, '/perfect-season-nhl').container);
+  await click(reopened.getByRole('button', { name: dailyMode }));
+  await tick(2);
+  expect(reopened.getByRole('button', { name: 'Skip to result' })).toBeVisible();
+  const { receiptId, ...result } = JSON.parse(localStorage.getItem(finalKey)!);
+  const { receiptId: refusedId, ...refusedResult } = JSON.parse(intended!);
+  expect(result).toEqual(refusedResult);
+  expect(receiptId).not.toBe(refusedId);
+  expect(localStorage.getItem(draftKey)).toBeNull();
+  expect(recordCompletion).toHaveBeenCalledTimes(1);
+});
+
+it('NHL adopts a different result read back on the same date without clearing its draft or earning credit', async () => {
+  const { board, date, draftKey, finalKey, lastPick } = await prepareNhlTerminalPick();
+  const peer = JSON.stringify({ v: 1, date, sim: simulateSeason(71, NHL_GAMES, 42), overall: 71, spins: 6, teamNames: [] });
+  const attempts: string[] = [];
+  const set = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
+    if (key === finalKey) {
+      attempts.push(value);
+      set.call(this, key, peer);
+      return;
+    }
+    set.call(this, key, value);
+  });
+  await lastPick();
+  const finishedDraft = localStorage.getItem(draftKey);
+  expect(attempts).toHaveLength(1);
+  expect(JSON.parse(attempts[0]).sim).not.toEqual(JSON.parse(peer).sim);
+  expect(localStorage.getItem(finalKey)).toBe(peer);
+  expect(finishedDraft).not.toBeNull();
+  expect(recordCompletion).not.toHaveBeenCalled();
+  expect(board.queryByRole('button', { name: 'Skip to result' })).toBeNull();
+  await click(board.getByRole('button', { name: 'Retry save' }));
+  expect(board.getByRole('heading', { name: "Today's daily is done" })).toBeVisible();
+  expect(board.getByText(/Team overall 71 · drafted/)).toBeVisible();
+  expect(attempts).toHaveLength(1);
+  expect(localStorage.getItem(finalKey)).toBe(peer);
+  expect(localStorage.getItem(draftKey)).toBe(finishedDraft);
+  expect(localStorage.getItem('perfect-season-nhl-best')).toBeNull();
+  expect(recordCompletion).not.toHaveBeenCalled();
+});
+
+it('NHL keeps a newer draft written before its own final result was confirmed', async () => {
+  const { board, draftKey, finalKey, lastPick } = await prepareNhlTerminalPick();
+  let newerDraft: string | undefined;
+  const set = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
+    if (key === finalKey) {
+      const draft = JSON.parse(this.getItem(draftKey)!);
+      const reserve = fixtureSquad(NHL_SLOTS).players.at(-1)!;
+      draft.picks[NHL_SLOTS[NHL_SLOTS.length - 1].key] = reserve;
+      newerDraft = JSON.stringify(draft);
+      set.call(this, draftKey, newerDraft);
+    }
+    set.call(this, key, value);
+  });
+  await lastPick();
+  expect(board.getByRole('button', { name: 'Skip to result' })).toBeVisible();
+  expect(recordCompletion).toHaveBeenCalledTimes(1);
+  expect(localStorage.getItem(finalKey)).not.toBeNull();
+  expect(newerDraft).toBeDefined();
+  expect(localStorage.getItem(draftKey)).toBe(newerDraft);
 });
 
 it('NHL retries the same daily reroll after an ignored draft write', async () => {

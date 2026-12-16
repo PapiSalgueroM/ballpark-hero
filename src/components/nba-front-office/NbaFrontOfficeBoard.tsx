@@ -373,6 +373,10 @@ export default function NbaFrontOfficeBoard() {
         setStartError('This save uses an unsupported draft format. Your saved career has not changed.');
         return;
       }
+      if (s.league.offseasonRngVersion !== undefined && (s.league.offseasonRngVersion !== 1 || !s.worldId)) {
+        setStartError('This save uses an unsupported offseason format.');
+        return;
+      }
       if (!isSavedFrontOfficePostseason(s.postseason, s.league, 'NBA')) {
         setStartError('This save has inconsistent postseason results. It is still stored.');
         return;
@@ -583,6 +587,7 @@ export default function NbaFrontOfficeBoard() {
       lg.regularRngVersion = 1;
       lg.postseasonRngVersion = 1;
       lg.draftRngVersion = 1;
+      lg.offseasonRngVersion = 1;
     }
     worldId.current = newSimulationWorldId();
     lg.inSeasonRatings = true;
@@ -874,37 +879,52 @@ export default function NbaFrontOfficeBoard() {
        Round 1018: with the desk on, the summer runs through the re-sign desk:
        nobody of yours leaves on the engine's coin flip. */
     const roundArchive = archiveNbaFoRounds(lg, myTeam, roundHistory.current, lastRound.current, champion ? { series, champion } : undefined);
+    const world = worldId.current;
+    const scope = lg.offseasonRngVersion === 1 && world ? `nba-offseason-v1-${world}-${lg.season + 1}` : undefined;
+    const rng = scope ? keyedRng(scope) : Math.random;
+    let nextReserve = 0;
+    const mintReserveId = scope ? () => `${scope}-reserve-${++nextReserve}` : undefined;
+    let nextDesk = deskNow;
     let notes: string[];
     if (deskNow) {
-      const summer = nbaDeskOffseason(lg, deskNow, myTeam, Math.random);
+      const summer = nbaDeskOffseason(lg, deskNow, myTeam, rng, mintReserveId);
       if (!summer.ok) { draftPending.current = false; setFeed(f => [...summer.lines, ...f].slice(0, 6)); return; }
       notes = [...summer.lines, ...summer.notes];
-      setGm(summer.desk);
-    } else notes = nbaOffseason(lg, Math.random, myTeam);
+      nextDesk = summer.desk;
+    } else notes = nbaOffseason(lg, rng, myTeam, mintReserveId ? { mintReserveId } : undefined);
     lg.regularCalendar = createFoRegularCalendar('nba', lg.season);
     if (roundArchive) lg.roundArchive = roundArchive;
-    lastRound.current = null;
-    roundHistory.current = null;
     /* Round 180: ownership re-reads the roster and sets next season's ask. */
     /* Round 192: what you said at the podium tilts the ask, then the
        tilt is spent. */
     const m = mandateFor(lg, myTeam, champion === myTeam, pressTilt);
-    setMandate(m);
-    setFeed([
-      `🏛️ The new mandate: ${m.text}`,
-      ...(pressTilt === 1 ? ['🎙️ Your season-end answer raised the bar upstairs.']
-        : pressTilt === -1 ? ['🎙️ Your ask for patience was heard. The bar sits softer.'] : []),
-      ...notes,
-    ].slice(0, 6));
-    setPressTilt(0); setSeasonTradeLine(null);
-    setSeries([]); setChampion(''); setWonNow(false); setTaxClose(null);
-    /* Round 530: the phase stays 'draft' so the last pick's card is seen;
-       leaveDraft moves it on. The save says 'hub' as it always did, so a
-       reload skips the reveal and opens where it opened before. */
-    setFeedSlam(null); setTab(null);
-    setLeague(lg); setPicksLeft(0); setDraftAiBatchesLeft(0);
-    if (!showPick) { setPhase('hub'); setDraftClass(null); setDraftNight(null); }
-    persist({ phase: 'hub', draftClass: null, picksLeft: 0, draftAiBatchesLeft: 0, mandate: m, pressTilt: 0, seasonTradeLine: null, postseason: null }, lg, myTeam);
+    const showSummer = () => {
+      if (nextDesk) setGm(nextDesk);
+      lastRound.current = null;
+      roundHistory.current = null;
+      setMandate(m);
+      setFeed([
+        `🏛️ The new mandate: ${m.text}`,
+        ...(pressTilt === 1 ? ['🎙️ Your season-end answer raised the bar upstairs.']
+          : pressTilt === -1 ? ['🎙️ Your ask for patience was heard. The bar sits softer.'] : []),
+        ...notes,
+      ].slice(0, 6));
+      setPressTilt(0); setSeasonTradeLine(null);
+      setSeries([]); setChampion(''); setWonNow(false); setTaxClose(null);
+      /* Earlier drafts still show the last pick until leaveDraft runs. */
+      setFeedSlam(null); setTab(null);
+      setLeague(lg); setPicksLeft(0); setDraftAiBatchesLeft(0);
+      if (!showPick) { setPhase('hub'); setDraftClass(null); setDraftNight(null); }
+    };
+    const patch: Partial<SaveShape> = {
+      phase: 'hub', draftClass: null, picksLeft: 0, draftAiBatchesLeft: 0, mandate: m, pressTilt: 0,
+      seasonTradeLine: null, postseason: null, ...(nextDesk ? { gm: nextDesk } : {}),
+    };
+    if (scope) persist(patch, lg, myTeam, showSummer);
+    else {
+      showSummer();
+      persist(patch, lg, myTeam);
+    }
 
   };
 
