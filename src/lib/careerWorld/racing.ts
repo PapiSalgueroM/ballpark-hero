@@ -1,3 +1,4 @@
+import { carAttributes, secondCall, type CarReport } from './garage';
 import type { Entrant, EventContext, EventResult, ResultLine, SportFormat } from './format';
 import { grandPrixGrid, grandPrixTour, stockGrid, stockTour, type Track } from './racingCalendar';
 
@@ -75,15 +76,35 @@ function order(cars: Car[]) {
     || a.time - b.time || a.driver.id - b.driver.id);
 }
 
+function carPace(driver: Entrant, ctx: Preview, track: Track, c: ReturnType<typeof conditions>) {
+  const stock = !!track.stages;
+  const speciality = driver.id === 0 && ctx.job === 'athlete' ? (stock ? stockRoles : gpRoles).indexOf(ctx.role) : -1;
+  const fits = stock && (speciality === 0 && track.kind === 'road course'
+    || speciality === 1 && c.traffic || speciality === 2 && c.pack);
+  const attribute = (i: number) => driver.rating * 0.45 + driver.skills[i] * 0.55 + (fits ? 4 : 0);
+  const [pace, care, craft] = carAttributes([
+    attribute(0), attribute(1) + Number(!stock && speciality === 1) * 5,
+    attribute(2) + Number(!stock && speciality === 2 && c.rain) * 12,
+  ], ctx.garage, driver.id);
+  return { pace, care, craft, qualifyingBonus: Number(!stock && speciality === 0) * 6 };
+}
+
+export function garagePreview(f: SportFormat, ctx: Preview) {
+  const track = (f.id === 'f1' ? grandPrixTour : stockTour)[ctx.round];
+  const c = conditions(track, ctx);
+  const cars = ctx.field.slice(0, 2).map(driver => carPace(driver, ctx, track, c));
+  return { cars, brief: c.brief };
+}
+
 function startGrid(track: Track, ctx: EventContext, c: ReturnType<typeof conditions>): Car[] {
-  const { rng, job, role, tactic } = ctx;
+  const { rng, job, tactic } = ctx;
   const stock = !!track.stages;
   const expected = stock
     ? (c.pack ? 2 : c.wear === 3 ? 0 : 1)
     : (c.rain ? 1 : c.traffic && c.wear < 3 ? 0 : 2);
   const cut = stock && ctx.round >= 20 && ctx.round <= cutRound ? [...ctx.field].sort(compare)[15].points : null;
   const cars = ctx.field.map((driver): Car => {
-    const { id, rating, skills } = driver;
+    const { id, rating } = driver;
     const human = id === 0 && job === 'athlete';
     const team = id < 2 && job === 'manager';
     const pick = rng();
@@ -95,18 +116,10 @@ function startGrid(track: Track, ctx: EventContext, c: ReturnType<typeof conditi
     // secure now, even if that means sacrificing late track position.
     if (cut !== null && Math.abs(driver.points - cut) <= 25 && pick < .72) call = 0;
     if (team || human) call = tactic;
-    if (team && id === 1 && !stock) call = 2 - tactic;
-    // The second stock car covers the stage when the lead car short-pits.
-    if (team && id === 1 && stock && tactic === 1) call = 0;
-    const speciality = human ? (stock ? stockRoles : gpRoles).indexOf(role) : -1;
-    const fits = stock && (speciality === 0 && track.kind === 'road course'
-      || speciality === 1 && c.traffic || speciality === 2 && c.pack);
-    const attribute = (i: number) => rating * 0.45 + skills[i] * 0.55 + (fits ? 4 : 0);
-    const pace = attribute(0);
-    const care = attribute(1) + Number(!stock && speciality === 1) * 5;
-    const craft = attribute(2) + Number(!stock && speciality === 2 && c.rain) * 12;
+    if (team && id === 1) call = secondCall(stock ? 'nascar' : 'f1', tactic, ctx.garage);
+    const { pace, care, craft, qualifyingBonus } = carPace(driver, ctx, track, c);
     const qualifying = pace * .75 + craft * .25 + (rng() + rng() - 1) * (stock ? 23 : 14)
-      + Number(!stock && speciality === 0) * 6;
+      + qualifyingBonus;
     return { driver, call, pace, care, craft, time: -qualifying, grid: 0, out: 0, base: 0, bonus: 0,
       finish: 0, splits: [], stop: '', pitLap: 0, wait: 0 };
   });
@@ -306,6 +319,11 @@ function play(track: Track, ctx: EventContext): EventResult {
   const points = (r: Car) => r.base + r.bonus;
   const mark = (r: Car) => results[r.driver.id].mark;
   const stops = (r: Car) => r.stop + (r.wait ? `, queued ${r.wait.toFixed(1)}s` : '');
+  const report = (r: Car): CarReport => ({
+    grid: r.grid, out: r.out, call: r.call, setup: ctx.garage?.setup[r.driver.id] ?? 0,
+    service: stops(r), base: r.base, bonus: r.bonus,
+    attributes: [Math.round(r.pace), Math.round(r.care), Math.round(r.craft)],
+  });
   const winner = cars.find(r => r.finish === 1)!;
   const splits = car.splits.map(p => 'P' + p).join(' / ');
   const status = car.out ? `Retired on lap ${car.out}.`
@@ -335,7 +353,7 @@ function play(track: Track, ctx: EventContext): EventResult {
   const performance = ctx.job === 'manager' ? .6 * score(car) + .4 * score(mate) : score(car);
   const stageText = stock ? ` Stages ${splits || 'incomplete'} earned ${car.bonus} points.` : '';
   return {
-    results, stats, highlights, performance: Math.round(performance),
+    results, stats, highlights, cars: [report(car), report(mate)], performance: Math.round(performance),
     headline: `${track.name} · ${mark(car)} · ${points(car)} pts`,
     detail: `${c.brief}. ${car.driver.name} started P${car.grid}.${stageText} ${winner.driver.name} won.`,
   };

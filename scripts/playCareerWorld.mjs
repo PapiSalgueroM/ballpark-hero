@@ -59,7 +59,26 @@ try {
     await noOverflow(path + ' plan');
     if (i === 0 || i === 7) { await page.evaluate(() => window.scrollTo(0,0)); await snapshot('plan-' + width); }
     const entry = await resume(path);
+    const race = entry.sport === 'f1' || entry.sport === 'nascar';
     const team = ['cfb', 'cbb', 'afl', 'nrl'].includes(entry.sport);
+    if (race) {
+      await btn('Garage').click();
+      await career.getByLabel('Car 1 setup').selectOption('1');
+      if (entry.job === 'manager') {
+        await career.getByLabel('Car 2 setup').selectOption('2');
+        await career.getByLabel('Second car strategy').selectOption('1');
+        await btn('Fund · $2,500').first().click();
+        const saved = await resume(path);
+        assert.deepEqual(saved.garage.setup, [1, 2]);
+        assert.equal(saved.garage.project.ready, 2);
+        assert.equal(saved.resources, 5500);
+      } else {
+        assert.equal(await career.getByLabel('Car 2 setup').count(), 0);
+      }
+      await noOverflow(path + ' garage');
+      await career.getByRole('heading', { name: 'Race setup' }).evaluate(el => el.scrollIntoView({ block: 'start' }));
+      await snapshot('garage-' + width);
+    }
     if (entry.depth) {
       await btn('Squad').click();
       await career.getByRole('button', { name: /^Start / }).click();
@@ -114,6 +133,19 @@ try {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await btn('Play event').waitFor();
     assert.deepEqual(await resume(path), w);
+    if (race) {
+      assert.equal(w.events[0].cars[0].setup, 1);
+      assert.equal(w.events[0].cars[0].call, 2);
+      if (entry.job === 'manager') assert.equal(w.events[0].cars[1].call, 1);
+      await career.getByText('Two-car report', { exact: true }).click();
+      await noOverflow(path + ' car report');
+      await btn('Teammates').click();
+      await career.getByText('Classified ahead').waitFor();
+      await noOverflow(path + ' teammate comparison');
+      await career.getByRole('heading', { name: 'Teammate comparison' }).evaluate(el => el.scrollIntoView({ block: 'start' }));
+      await snapshot('teammates-' + width);
+      await btn('Next event').click();
+    }
     if (team) {
       await btn('Stats').click();
       await career.getByText('Avg. performance', { exact: true }).waitFor();

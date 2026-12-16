@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { ListOrdered, ArrowRight, CalendarDays, ChartNoAxesColumn, CirclePlay, GitBranch, Trophy, Users } from 'lucide-react';
+import { Wrench, Flag, ListOrdered, ArrowRight, CalendarDays, ChartNoAxesColumn, CirclePlay, GitBranch, Trophy, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { offers, move } from '@/lib/careerWorld/market';
 import { teamManagerRole } from '@/lib/careerWorld/teamSports';
 import { contracts, dilemma, endOfSeason, eventContext, previewPlan, seasonLimit, skillCost, STAFF_FEE, PEAK_COST, training, type Plan, type World } from '@/lib/careerWorld/engine';
+import { leadStrategies, isRace } from '@/lib/careerWorld/garage';
+import { GarageDesk, StrategySummary, Teammates } from './RaceDesk';
 import { TeamStats } from './TeamStats';
 import { PositionBattle, Squad } from './TeamDesk';
 import { EventReport, SeasonLog, Standings } from './Results';
@@ -32,6 +34,7 @@ function Planner({ f, w, send, plan, setPlan }: Screen & { plan: Plan; setPlan: 
   const incident = dilemma(w);
   const quote = previewPlan(w, plan)!;
   const round = w.events.length;
+  const manual = w.garage?.secondCall != null;
   const valid = quote.cost + w.resources >= 0;
   return <div className="grid items-start gap-4 lg:grid-cols-[1fr_18rem]">
     <section className={panel + ' space-y-5'}>
@@ -51,8 +54,10 @@ function Planner({ f, w, send, plan, setPlan }: Screen & { plan: Plan; setPlan: 
         </label>
         <p className={subtle}>{unit.description}</p>
       </div>}
-      <Pick group="tactic" legend={w.job === 'manager' ? 'Management plan' : 'Competition strategy'}
-        options={f.plans[w.job]} selected={plan.tactic} onPick={tactic => setPlan({ ...plan, tactic })} />
+      <Pick group="tactic" legend={manual ? 'Lead car strategy' : w.job === 'manager' ? 'Management plan' : 'Competition strategy'}
+        options={manual ? leadStrategies(f.id) : f.plans[w.job]}
+        selected={plan.tactic} onPick={tactic => setPlan({ ...plan, tactic })} />
+      {isRace(f.id) && <StrategySummary f={f} w={w} plan={plan} />}
     </section>
     <aside className={panel + ' space-y-4 lg:sticky lg:top-20'}>
       <h3 className={title}>Before the event</h3>
@@ -154,6 +159,7 @@ function Offseason({ f, w, send }: Screen) {
     </div> : <>
       <h3 className={title}>Offseason offers</h3>
       <p className={subtle}>Your finish and trust determine who approaches you. Choose a destination, then sign a funding deal to confirm both decisions.</p>
+      {isRace(f.id) && <p className={subtle}>Setups reset. Stay to carry one rank of each fully developed project into next season. A new team starts with its own base car.</p>}
       {w.depth && <p className={subtle}>Stay to keep returning players and refill vacant spots. Moving gives you a new depth chart.</p>}
       <Pick group="destination" legend="Next season" selected={destination ? options.findIndex(o => o.index === destination) + 1 : 0}
         onPick={i => setDestination(i === 0 ? 0 : options[i - 1].index)}
@@ -195,6 +201,7 @@ function EventDesk({ f, w, send }: Screen) {
   const tabs = [
     { name: ended ? 'Season review' : 'Next event', Icon: CirclePlay },
     { name: 'Development', Icon: GitBranch }, { name: 'Standings', Icon: ChartNoAxesColumn }, { name: 'Season log', Icon: CalendarDays },
+    ...(isRace(f.id) ? [{ name: 'Garage', Icon: Wrench }, { name: 'Teammates', Icon: Flag }] : []),
     ...(clubSport(f) ? [{ name: w.depth ? 'Squad' : 'My role', Icon: Users }, { name: 'Stats', Icon: ListOrdered }] : []),
   ];
   return <>
@@ -217,7 +224,7 @@ function EventDesk({ f, w, send }: Screen) {
         <Metric name="Base OVR" value={entry.rating} /><Metric name="Energy" value={w.energy} /><Metric name="Morale" value={w.morale} /><Metric name="Trust" value={w.trust} />
       </dl>
     </div>
-    <nav aria-label="Career sections" className={cn('grid grid-cols-2 gap-1.5 rounded-xl bg-secondary/50 p-1.5', clubSport(f) ? 'sm:grid-cols-3 lg:grid-cols-6' : 'sm:grid-cols-4')}>
+    <nav aria-label="Career sections" className={cn('grid grid-cols-2 gap-1.5 rounded-xl bg-secondary/50 p-1.5', tabs.length === 6 ? 'sm:grid-cols-3 lg:grid-cols-6' : 'sm:grid-cols-4')}>
       {tabs.map(({ name, Icon }, i) => <Button key={i} className="min-h-11 gap-1 px-1 text-xs sm:gap-2 sm:text-sm" variant={tab === i ? 'default' : 'ghost'}
         aria-pressed={tab === i} onClick={() => setTab(i)}><Icon />{name}</Button>)}
     </nav>
@@ -234,7 +241,7 @@ function EventDesk({ f, w, send }: Screen) {
     {tab === 1 && <Development f={f} w={w} send={send} />}
     {tab === 2 && <Standings f={f} w={w} />}
     {tab === 3 && <SeasonLog f={f} w={w} />}
-    {tab === 5 && <TeamStats f={f} w={w} />}
-    {tab === 4 && (w.depth ? <Squad f={f} w={w} send={send} plan={plan} /> : <PositionBattle f={f} w={w} plan={plan} />)}
+    {tab === 5 && (isRace(f.id) ? <Teammates f={f} w={w} /> : <TeamStats f={f} w={w} />)}
+    {tab === 4 && (isRace(f.id) ? <GarageDesk f={f} w={w} send={send} plan={plan} /> : w.depth ? <Squad f={f} w={w} send={send} plan={plan} /> : <PositionBattle f={f} w={w} plan={plan} />)}
   </>;
 }

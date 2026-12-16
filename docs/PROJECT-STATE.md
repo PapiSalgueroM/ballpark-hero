@@ -4,6 +4,8 @@ The [Career Hub](audits/career-hub.md) links the existing games and adds ten fic
 
 The four new team competitions now include position battles, key-position depth charts, scouting and one funded signing per season. The Stats tab compares season and career records by assignment or focal unit. Existing saves keep their archived events.
 
+The racing circuits add separate car setups, second-car pit calls, two-weekend upgrades and archived teammate comparisons. Drivers contribute XP to team projects and managers fund them from the budget.
+
 Soccer Career and the four US pro careers gained optional development choices. Club Manager previews squad rotation against upcoming fixtures. The four US front offices can filter offers and inspect the consequences for both clubs. The new competition sweep completed 1,000 seasons and 14,200 events with independent replays. All 20 new sport and role combinations passed a production browser check.
 
 ### December 16, 2026. Soccer save integrity and master specification baseline

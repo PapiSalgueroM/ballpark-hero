@@ -1,3 +1,4 @@
+import { calls, finishProject, garageAction, nextGarage, projects, type Garage, type GarageAction } from './garage';
 import { afterGame, changeSquad, createDepth, hasSquad, lineup, renewDepth, rotate, selection, type Depth, type SquadAction } from './depth';
 import { move } from './market';
 import { keyedRng } from '../keyedRng';
@@ -40,6 +41,7 @@ interface Archive {
 export interface World {
   version: 1;
   depth?: Depth;
+  garage?: Garage;
   sport: Discipline;
   job: Job;
   name: string;
@@ -63,7 +65,7 @@ export interface World {
 }
 type Option = { title: string; reason: string; energy?: number; morale?: number; trust?: number; cash?: number; xp?: number; boost?: number };
 export type Plan = { tactic: number; prep: number; choice: number; unit?: string; peak?: number };
-export type Action = SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number } | { type: 'retire' };
+export type Action = GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number } | { type: 'retire' };
 const meter = (n: number) => Math.min(100, Math.max(0, n));
 const rating = (n: number) => Math.min(99, Math.max(40, Math.round(n)));
 const indexOfThree = (i: number) => Number.isInteger(i) && i >= 0 && i <= 2;
@@ -236,7 +238,7 @@ export function previewPlan(w: World, p: Plan) {
 }
 
 export function eventContext(w: World) {
-  return { job: w.job, field: w.field, role: w.role, round: w.events.length, season: w.season };
+  return { job: w.job, field: w.field, garage: w.garage, role: w.role, round: w.events.length, season: w.season };
 }
 
 export function skillCost(level: number) { return [70, 130, 215][level] ?? Infinity; }
@@ -286,14 +288,21 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false): World {
   const moraleFinal = meter(morale + Math.round((score - 50) / 11) - 1);
   const played = !byId.get(0)!.bye;
   if (played && quote.squad) receipt.highlights = [...receipt.highlights, quote.squad.starters];
+  const garage = w.garage && finishProject(w.garage, w.events.length + 1);
+  if (w.garage?.project && !garage?.project) {
+    const i = w.garage.project.index;
+    receipt.highlights = [...receipt.highlights, projects(w.sport)[i] + ' ready. Both cars gain 3 in ' + f.skills[i] + ' from the next race.'];
+  }
   const event: Award = { ...receipt, report, role, income, automatic,
     assignment: played ? quote.battle?.status : undefined,
     selection: played ? quote.squad?.note ?? quote.battle?.note : undefined,
     peak: quote.peak === null ? null : f.traits[quote.peak] + ' +' + quote.gains[quote.peak], rating: effective.rating, readiness: energy,
     trustChange: trustFinal - w.trust, moraleChange: moraleFinal - w.morale, performance: score, marks: field.map(row => byId.get(row.id)!.mark),
-    rank, points: field[0].points, prep: a.title, choice: b.title, plan: f.plans[w.job][p.tactic].name, cash, earned, setback };
+    rank, points: field[0].points, prep: a.title, choice: b.title, plan: w.garage?.secondCall != null
+      ? 'Lead car · ' + calls(f.id)[p.tactic] + ' / Second car · ' + calls(f.id)[w.garage.secondCall]
+      : f.plans[w.job][p.tactic].name, cash, earned, setback };
   const events = [...w.events, event];
-  const next = { ...w, role, field, events, depth: played && w.depth ? afterGame(w.depth) : w.depth, xp: w.xp + earned, resources: w.resources + cash, energy: meter(energy - 6),
+  const next = { ...w, role, field, events, garage, depth: played && w.depth ? afterGame(w.depth) : w.depth, xp: w.xp + earned, resources: w.resources + cash, energy: meter(energy - 6),
     morale: moraleFinal, trust: trustFinal,
     recovery: setback ? 2 : Math.max(0, w.recovery - 1) };
   if (!endOfSeason(f, next)) return next;
@@ -329,6 +338,9 @@ export function act(f: SportFormat, w: World, action: Action): World {
     return next;
   }
   if (action.type === 'retire') return endOfSeason(f, w) ? { ...w, retired: true } : w;
+  if (action.type === 'setup' || action.type === 'pit' || action.type === 'project') {
+    return endOfSeason(f, w) ? w : garageAction(w, f, action);
+  }
   if (action.type === 'squad') return endOfSeason(f, w) ? w : changeSquad(w, action);
   const i = action.index;
   if (!indexOfThree(i)) return w;
@@ -350,6 +362,7 @@ export function act(f: SportFormat, w: World, action: Action): World {
     const next = { ...w, field, season: w.season + 1, events: [], contract: i, staff: null, resources: w.resources + deal.upfront,
       energy: 95, morale: meter(55 + Math.round(w.morale / 3)), recovery: 0,
       ledger: addNote(w, `Signed ${deal.name} for season ${w.season + 1}. +$${deal.upfront.toLocaleString('en-US')}`) };
+    if (w.garage) next.garage = w === closing ? nextGarage(w.garage) : undefined;
     if (w.depth) next.depth = w === closing ? renewDepth(next, w.depth) : createDepth(f, next);
     return next;
   }

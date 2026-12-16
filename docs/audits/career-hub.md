@@ -41,6 +41,15 @@ College football, college basketball, Aussie Rules and rugby league model four o
 
 These are simplified rules for the fictional competitions. A depth chart covers key positions. It does not model every roster slot, scholarship rule, registration window or league salary cap.
 
+## Garage and teammate comparison
+
+The two racing circuits share [garage decisions](../../src/lib/careerWorld/garage.ts) and resolve them in the [race engine](../../src/lib/careerWorld/racing.ts). Both use fictional costs, schedules and development rules.
+
+* A driver chooses the lead car setup. A manager can tune both cars independently and override the second car's pit strategy. Returning to the team preset restores the paired calls. The existing race model handles shared pit queues, changing weather, tyre wear, drafting and collision risk.
+* Qualifying trim adds 5 pace at a cost of 5 care and 2 racecraft. Long-run trim trades 4 pace for 5 care and 1 racecraft. The preview and the race use the same ratings. The projections include setup and specialty modifiers beyond the base driver ratings.
+* Managers fund engineering projects from the budget. Drivers spend XP on simulator work. Each rank adds 3 to one attribute for both cars after two weekends. Staying carries one rank from each finished two-rank project. Moving resets development. Setups and manual calls persist through quick sim and reset at season rollover.
+* Each race saves two reports with the grid, strategy, pit service, retirement lap and points by source. The Teammates tab uses the original pairing for each season. It compares on-track points without counting the stock-car Chase reset as points earned. Weekends saved before this update have no car reports and are excluded from this comparison.
+
 ## Simulation and storage
 
 The [shared engine](../../src/lib/careerWorld/engine.ts) computes readiness and financial effects before handing an immutable field to a [sport adapter](../../src/lib/careerWorld/format.ts). The adapter returns one result per entrant. The engine rejects incomplete classifications and records the awards, table, decisions, net XP and net funds. A seed, season, event number and purpose determine each draw. Quick sim uses the chosen first plan, keeps its tactic, avoids later cash spending, rests below 80 energy and stops at setbacks. It does not accept a new deal or spend additional XP.

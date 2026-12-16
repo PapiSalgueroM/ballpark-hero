@@ -1,3 +1,4 @@
+import { validGarage, validRaceReport } from './garage';
 import { createDepth, hasSquad, validDepth } from './depth';
 import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
 import { createSaveFence, type FenceStore } from '../saveFence';
@@ -24,6 +25,7 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
       && p.drawRating === undefined && bounded(p.starts, w.events.length) && bounded(p.wins, p.starts) && bounded(p.rating, 99) && p.rating >= 40
       && list(p.skills, 3) && p.skills.every(n => bounded(n, 99) && n >= 40)
       && Array.isArray(p.log) && p.log.every(Number.isFinite))) return null;
+    if (w.garage !== undefined && !validGarage(w.garage, f, job, w.events.length)) return null;
     const complete = w.events.length === f.calendar.length;
     const eventOK = (e: World['events'][number]) => label(e.headline) && (e.selection === undefined || label(e.selection)) && typeof e.detail === 'string'
       && (e.assignment === undefined || (job === 'athlete' && hasSquad(w) && ['Starter', 'Rotation', 'Reserve'].includes(e.assignment)))
@@ -31,6 +33,9 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
       && (e.peak === null || label(e.peak)) && typeof e.automatic === 'boolean' && typeof e.setback === 'boolean' && [e.trustChange, e.moraleChange].every(n => bounded(Math.abs(n), 100) && typeof n === 'number')
       && list(e.marks, f.field.length) && e.marks.every(label) && Array.isArray(e.stats)
       && e.stats.every(s => label(s.label) && typeof s.value === 'string')
+      && (e.cars === undefined || (validRaceReport(e.cars, f) && e.cars.every((c, i) =>
+        new RegExp('^' + (c.out ? 'DNF ' : '') + 'P[1-9][0-9]?$').test(e.marks[i])
+        && Number(e.marks[i].split('P')[1]) <= f.field.length)))
       && Array.isArray(e.highlights) && e.highlights.every(label) && bounded(e.performance, 100)
       && [e.choice, e.plan, e.prep].every(label) && [e.earned, e.cash, e.points].every(Number.isFinite)
       && bounded(e.rank, f.field.length) && e.rank > 0;

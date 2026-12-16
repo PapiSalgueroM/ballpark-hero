@@ -1,3 +1,4 @@
+import { RaceReport } from './RaceDesk';
 import { cn } from '@/lib/utils';
 import { endOfSeason, standings, type World } from '@/lib/careerWorld/engine';
 import { clubSport, type Info, label, Metric, money, panel, signed, subtle, title } from './shared';
@@ -16,6 +17,7 @@ export function EventReport({ f, w, event, round, entries = w.field }: Info & { 
     </dl>
     <p className="text-sm font-semibold tabular-nums">Performance {event.performance}/100 · {signed(event.earned)} XP · {event.cash >= 0 && '+'}{money(event.cash)} net · Rank #{event.rank}</p>
     {event.setback && <p className="text-sm font-semibold">Setback · Skills drop by 6 for the next two events this season.</p>}
+    {event.cars && <RaceReport event={event} f={f} entries={entries} />}
     <details className="border-t text-sm">
       <summary className="cursor-pointer pt-3 font-semibold text-primary">Decisions, highlights and all results</summary>
       <p className="my-3">{event.choice} · {event.prep} · {event.plan}
