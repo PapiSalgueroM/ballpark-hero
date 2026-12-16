@@ -119,6 +119,7 @@ export interface MlbLeague {
   regularCalendar?: FoRegularCalendar;
   regularRngVersion?: 1;
   postseasonRngVersion?: 1;
+  winterRngVersion?: 1;
   roundArchive?: MlbArchivedRoundSeason[];
   roundRuns?: MlbSeasonRuns;
   octoberScoring?: 1;
@@ -461,6 +462,7 @@ export interface MlbRoundOptions {
 export interface MlbOffseasonOptions {
   /** The rating points a young man really gains, given the points the engine drew. Draws nothing from rng. */
   growth?: (abbr: string, p: MlbGmPlayer, gain: number) => number;
+  mintReserveId?: () => string;
 }
 
 /* Round 829: a number in [0, 1) from a round's draw, a man's name and a salt,
@@ -912,13 +914,13 @@ export function mlbExecuteTalksTrade(
 
 export interface MlbProspect { id: string; name: string; pos: MlbPos; age: number; grade: number; trueOvr: number }
 
-export function mlbDraftClass(rng: () => number, size = 24, taken: Set<string> = new Set()): MlbProspect[] {
+export function mlbDraftClass(rng: () => number, size = 24, taken: Set<string> = new Set(), mintId = fid): MlbProspect[] {
   const POS = ['SP', 'SP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'OF', 'OF'];
   const out: MlbProspect[] = [];
   for (let i = 0; i < size; i++) {
     const trueOvr = 69 + Math.floor(rng() * 18);
     out.push({
-      id: fid(), name: mlbGenName(rng, taken), pos: POS[Math.floor(rng() * POS.length)],
+      id: mintId(), name: mlbGenName(rng, taken), pos: POS[Math.floor(rng() * POS.length)],
       age: 18 + Math.floor(rng() * 4),
       grade: Math.max(65, Math.min(93, trueOvr + Math.floor(rng() * 9) - 4)),
       trueOvr,
@@ -927,9 +929,9 @@ export function mlbDraftClass(rng: () => number, size = 24, taken: Set<string> =
   return out.sort((a, b) => b.grade - a.grade);
 }
 
-export function mlbProspectToPlayer(pr: MlbProspect, rng: () => number): MlbGmPlayer {
+export function mlbProspectToPlayer(pr: MlbProspect, rng: () => number, playerId?: string): MlbGmPlayer {
   return {
-    id: fid(), name: pr.name, pos: pr.pos, age: pr.age, ovr: pr.trueOvr,
+    id: playerId ?? fid(), name: pr.name, pos: pr.pos, age: pr.age, ovr: pr.trueOvr,
     salary: Math.max(0.8, Math.round((pr.trueOvr - 66) * 0.25 * 10) / 10),
     years: 4, out: 0,
     pot: Math.min(99, pr.trueOvr + 4 + Math.floor(rng() * 9)),
@@ -950,7 +952,8 @@ export function mlbConsumeDraftPick(t: Pick<MlbGmTeam, 'picks'>): boolean {
 }
 
 /** The existing abbreviated league draft uses at most five eligible rivals per batch. */
-export function mlbAiDraftPicks(league: MlbLeague, remaining: MlbProspect[], order: string[], rng: () => number) {
+export function mlbAiDraftPicks(league: MlbLeague, remaining: MlbProspect[], order: string[], rng: () => number,
+  sign?: (prospect: MlbProspect) => MlbGmPlayer) {
   const rest = remaining.slice();
   const picks: { team: string; playerName: string; pos: string; grade: number }[] = [];
   const seen = new Set<string>();
@@ -961,7 +964,7 @@ export function mlbAiDraftPicks(league: MlbLeague, remaining: MlbProspect[], ord
     seen.add(abbr);
     if (!mlbConsumeDraftPick(team)) continue;
     const prospect = rest.shift()!;
-    team.players.push(mlbProspectToPlayer(prospect, rng));
+    team.players.push(sign ? sign(prospect) : mlbProspectToPlayer(prospect, rng));
     picks.push({ team: abbr, playerName: prospect.name, pos: String(prospect.pos), grade: prospect.grade });
   }
   return { remaining: rest, picks };
@@ -1040,7 +1043,7 @@ export function mlbOffseason(league: MlbLeague, rng: () => number, userTeam?: st
     t.players = keep;
     t.wins = 0; t.losses = 0; t.picks = [1, 2];
     rollDeadCap(t);
-    replenishMlbRoster(t, rng, taken);
+    replenishMlbRoster(t, rng, taken, opts?.mintReserveId);
   }
   /* Round 829 review: the cut down to 28, last, once the draft, the
      departures and the refill have all landed. The pool is trimmed after it,
@@ -1067,11 +1070,11 @@ export function mlbOffseason(league: MlbLeague, rng: () => number, userTeam?: st
 /** Keep every club playable: at least 6 bats, 3 SP, 2 relievers, 11 players.
     Round 829: a full roster club keeps a real one's spine instead: nine bats,
     a five man rotation, a pen of five, and the 22 man floor. */
-export function replenishMlbRoster(t: MlbGmTeam, rng: () => number, taken: Set<string> = new Set()): void {
+export function replenishMlbRoster(t: MlbGmTeam, rng: () => number, taken: Set<string> = new Set(), mintId = fid): void {
   const add = (pos: string) => {
     const ovr = 69 + Math.floor(rng() * 7);
     t.players.push({
-      id: fid(), name: mlbGenName(rng, taken), pos,
+      id: mintId(), name: mlbGenName(rng, taken), pos,
       age: 24 + Math.floor(rng() * 8), ovr, salary: mlbSalaryFor(ovr),
       years: 1 + Math.floor(rng() * 2), out: 0, pot: ovr,
     });

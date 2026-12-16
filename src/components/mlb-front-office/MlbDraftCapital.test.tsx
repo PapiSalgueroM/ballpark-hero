@@ -4,6 +4,7 @@ import MlbFrontOfficeBoard from '@/components/mlb-front-office/MlbFrontOfficeBoa
 import * as engine from '@/lib/mlbFrontOffice';
 import type { MlbLeague, MlbProspect } from '@/lib/mlbFrontOffice';
 import { leagueNames } from '@/lib/foNames';
+import { createFoRegularCalendar } from '@/lib/foRegularCalendar';
 
 vi.mock('@/hooks/useGameCompletion', () => ({ useGameCompletion: () => undefined }));
 vi.mock('@/lib/completions', () => ({ recordActivity: () => undefined }));
@@ -28,6 +29,10 @@ function seed(lg: MlbLeague, myTeam = 'ARI', patch: Record<string, unknown> = {}
 }
 const select = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s`) });
 const pickFirst = () => fireEvent.click(select(saved().draftClass[0].name));
+function completeReferenceWinter(league: MlbLeague, draw: () => number) {
+  engine.mlbOffseason(league, draw, 'ARI');
+  league.regularCalendar = createFoRegularCalendar('mlb', league.season);
+}
 const noIds = (lg: MlbLeague) => {
   const clean = clone(lg);
   for (const team of Object.values(clean.teams)) for (const player of team.players) {
@@ -109,7 +114,7 @@ describe('966 MLB real draft-capital consequences', () => {
       const order = engine.mlbStandings(reference).map(t => t.abbr).reverse().filter(t => t !== 'ARI');
       const rivals = old.splice(0, 5); rivals.forEach((p, i) => reference.teams[order[i]].players.push(engine.mlbProspectToPlayer(p, draw.draw)));
     }
-    engine.mlbOffseason(reference, draw.draw, 'ARI');
+    completeReferenceWinter(reference, draw.draw);
     seed(lg, 'ARI', { draftClass: cls }); render(<MlbFrontOfficeBoard />); fireEvent.click(select(cls[0].name)); pickFirst();
     expect(noIds(saved().league)).toEqual(noIds(reference)); expect(random).toHaveBeenCalledTimes(draw.count()); expect(saved().league.season).toBe(2027);
     expect(localStorage.getItem(OTHER)).toBe('held exact unrelated bytes');
@@ -151,7 +156,7 @@ describe('966 MLB real draft-capital consequences', () => {
     for (let batch = 0; batch < 2; batch++) { const order = engine.mlbStandings(reference).map(t => t.abbr).reverse().filter(t => t !== 'ARI');
       old.splice(0, 5).forEach((p, i) => reference.teams[order[i]].players.push(engine.mlbProspectToPlayer(p, draw.draw)));
     }
-    engine.mlbOffseason(reference, draw.draw, 'ARI');
+    completeReferenceWinter(reference, draw.draw);
     expect(document.querySelectorAll('[data-draft-night]')).toHaveLength(0); const button = screen.getByRole('button', { name: 'Finish draft and run offseason' }), summer = vi.spyOn(engine, 'mlbOffseason');
     act(() => { fireEvent.click(button); fireEvent.click(button); }); const result = saved().league as MlbLeague;
     expect(summer).toHaveBeenCalledTimes(1); expect(result.season).toBe(2027); expect(saved().phase).toBe('hub'); expect(result.teams.ARI.players.some(p => cls.some(pr => pr.name === p.name))).toBe(false);
@@ -175,7 +180,7 @@ describe('966 MLB real draft-capital consequences', () => {
     for (let batch = 0; batch < 2; batch++) { const order = engine.mlbStandings(reference).map(t => t.abbr).reverse().filter(t => t !== 'ARI');
       old.splice(0, 5).forEach((p, i) => reference.teams[order[i]].players.push(engine.mlbProspectToPlayer(p, draw.draw)));
     }
-    engine.mlbOffseason(reference, draw.draw, 'ARI');
+    completeReferenceWinter(reference, draw.draw);
     expect(localStorage.getItem(KEY)).toBe(raw); expect(screen.getByText(/You hold/)).toHaveTextContent('You hold 1'); pickFirst();
     expect(saved().league.season).toBe(2027); expect(saved().phase).toBe('hub');
     expect(noIds(saved().league)).toEqual(noIds(reference)); expect(random).toHaveBeenCalledTimes(draw.count());

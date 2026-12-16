@@ -135,10 +135,13 @@ it('settles 52 fixtures with 2013 medal rules and rejects the wrong tie receipt'
 
 it('opens through ordinary academy years and keeps the 2013 receipt exact when 2015 opens', () => {
   let usa = academy('USA', 13);
+  expect(youthInternationalOptions(usa)).toEqual([]);
   for (const year of [2011, 2012, 2013]) {
-    expect(youthInternationalOptions(usa)).toEqual([]);
     usa = advanceYouthYear(usa, FALLBACK_CLUBS, true);
     expect(usa.seasons.at(-1)?.year).toBe(year);
+    if (year < 2013) {
+      expect(youthInternationalOptions(usa).map(({ edition }) => edition.id)).toEqual(year === 2011 ? ['u17-2011'] : []);
+    }
   }
   expect(usa.phase).toBe('youth');
   expect(youthInternationalOptions(usa).map(({ edition, birthYear }) => [edition.id, birthYear])).toEqual([

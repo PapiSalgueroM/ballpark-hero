@@ -90,7 +90,7 @@ function tally(group: YouthWorldCupGroupId, nations: readonly string[], fixtures
 /**
  * The Qatar U-17 editions and 2025 U-20 use the tied-sides mini-table before all-group scoring.
  * Earlier editions use overall goal difference and goals before the mini-table.
- * Both 2013 editions and the 2015 U-20 edition use lots without a conduct tiebreak.
+ * Mexico 2011, both 2013 editions and the 2015 U-20 edition use lots without a conduct tiebreak.
  * U-17 also ranks each seed pool across groups.
  * FIFA U-20 World Cup regulations Art. 13 https://digitalhub.fifa.com/m/26983ccd3059721a/original/Regulations-for-the-FIFA-U20-World-Cup-Chile-2025_EN.pdf#page=22
  * FIFA U-17 World Cup regulations Art. 13 https://digitalhub.fifa.com/m/5c308779ec05eb77/original/FU17WC25-regulations_EN-1.pdf#page=25
@@ -121,7 +121,7 @@ export function settleYouthWorldCupGroups(
 
   const tables: { group: YouthWorldCupGroupId; rows: YouthWorldCupStanding[] }[] = [];
   const groupTie = edition.year < 2025 ? byGroupScore : byPoints;
-  const performance = edition.year === 2013 || editionId === 'u20-2015' ? byGroupScore : byPerformance;
+  const performance = editionId === 'u17-2011' || edition.year === 2013 || editionId === 'u20-2015' ? byGroupScore : byPerformance;
   for (const group of edition.groups) {
     const matches = scored.filter(fixture => fixture.group === group.id);
     const rows = [...tally(group.id, group.teams, matches).values()];

@@ -5,6 +5,7 @@ import lz from 'lz-string';
 import { fixtureFlagImages } from '../lib/fixtureFlagImages.mjs';
 import { seedPages } from '../lib/pageSeed.mjs';
 import { chromium } from '../lib/playwrightLoader.mjs';
+import { acknowledgeSoccerChance, settleSoccerSeason } from '../lib/soccerCareerBrowserSeason.mjs';
 
 // Serve the frozen build with hostLikeServer. SOCCER_YOUTH_BUNDLE pins the entry.
 const site = new URL(process.env.BASE ?? 'http://127.0.0.1:4173');
@@ -124,77 +125,13 @@ async function exactReload(page, previous) {
   return reopened;
 }
 
-async function acknowledgeChance(page, save) {
-  const wheel = save.career.chanceWheel;
-  if (!wheel || wheel.seen) return save;
-  const dialog = page.locator('[data-career-chance-wheel]');
-  await button(dialog, 'Show result').click();
-  await button(dialog, 'Continue').click();
-  const after = await savedChange(page, save.raw);
-  assert.deepEqual(after.career.chanceWheel, { ...wheel, seen: true });
-  return after;
-}
-
-async function settleSeason(page, save, year) {
-  let current = save;
-  for (let step = 0; step < 24; step++) {
-    current = await acknowledgeChance(page, current);
-    const { career } = current;
-    assert.equal(career.seasons.at(-1).year, year);
-    if (career.phase === 'playing') return current;
-    let action;
-    switch (career.phase) {
-      case 'newspaper':
-        action = button(page, /^Continue to Season Summary/);
-        break;
-      case 'season_summary': case 'international_debut': case 'world_cup':
-      case 'rivalry_event': case 'red_card_appeal_result': case 'ballon_dor':
-        action = button(page, /^Continue/);
-        break;
-      case 'rehab_choice':
-        action = button(page, /Follow the club's plan/);
-        break;
-      case 'random_events': case 'moral_dilemma': {
-        const pending = career.phase === 'random_events' ? career.pendingEvents[0] : career.pendingMoralDilemma;
-        if (pending) {
-          const label = page.getByText(pending.choices[0].label, { exact: true });
-          action = page.locator('button:visible').filter({ has: label });
-        } else action = button(page, /^Continue/);
-        break;
-      }
-      case 'social_media_action':
-        action = career.pendingCoverAthleteEvent ? button(page, /Decline: Stay Selective/)
-          : career.socialMediaActionUsedThisSeason ? button(page, /^Continue/) : button(page, /Post training video/i);
-        break;
-      case 'transfer_window':
-        action = button(page, /^(?:Stay (?:at|and|with)|Reject & Stay|Reject and stay|Renew at current club|Accept (?:the )?extension|Sign (?:the )?extension|Refuse to leave|Continue at)/i);
-        if (!await action.first().isVisible()) {
-          await button(page, /^Review contract with/).first().click();
-          action = button(page.locator('[data-soccer-offer-review]'), 'Sign contract');
-        }
-        break;
-      default:
-        throw new Error('No normal settlement action for the ' + year + ' phase ' + career.phase);
-    }
-    try {
-      await action.first().click();
-    } catch (error) {
-      const pending = career.phase === 'random_events' ? career.pendingEvents[0] : career.pendingMoralDilemma;
-      const headings = await page.getByRole('heading').allTextContents();
-      throw new Error(year + ' ' + career.phase + ' ' + (pending?.title ?? '') + ' visible headings ' + JSON.stringify(headings), { cause: error });
-    }
-    current = await savedChange(page, current.raw);
-  }
-  throw new Error('The normal ' + year + ' season did not return to its career hub.');
-}
-
 async function signFirstContract(page, previous) {
   await button(page, 'Next Year').click();
   let save = await savedChange(page, previous.raw);
   assert.deepEqual([save.career.phase, save.career.seasons.at(-1).year, save.career.age], ['contract_offer', startYear + 1, 17]);
   await button(page, 'Review contract with ' + save.career.pendingOffers[0].club.name).click();
   await button(page.locator('[data-soccer-offer-review]'), 'Sign contract').click();
-  save = await acknowledgeChance(page, await savedChange(page, save.raw));
+  save = await acknowledgeSoccerChance(page, await savedChange(page, save.raw), savedChange);
   assert.equal(save.career.phase, 'playing');
   return save;
 }
@@ -243,7 +180,7 @@ async function createCareer(page) {
   for (const year of years.slice(2)) {
     const actionBar = page.locator('[data-career-action-bar]');
     await button(actionBar, /^(Next Season|Fast season)$/).click();
-    save = await settleSeason(page, await savedChange(page, save.raw), year);
+    save = await settleSoccerSeason(page, await savedChange(page, save.raw), year, savedChange);
     assert.equal(save.career.youthInternationals, undefined);
     if (year < cupYear) assert.equal(await page.getByText(title, { exact: true }).count(), 0);
   }
@@ -405,7 +342,7 @@ async function reachNextEdition(page, previous) {
   for (let year = save.career.seasons.at(-1).year + 1; year <= nextYear; year++) {
     const actionBar = page.locator('[data-career-action-bar]');
     await button(actionBar, /^(Next Season|Fast season)$/).click();
-    save = await settleSeason(page, await savedChange(page, save.raw), year);
+    save = await settleSoccerSeason(page, await savedChange(page, save.raw), year, savedChange);
     assert.deepEqual(save.career.youthInternationals, [archived]);
   }
   assert.deepEqual([save.career.age, save.career.seasons.at(-1).year], [nextYear - startYear + 16, nextYear]);

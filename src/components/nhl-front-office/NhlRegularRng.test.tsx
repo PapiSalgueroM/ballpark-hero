@@ -142,6 +142,7 @@ it('keeps the combined last round and playoffs on the previous ambient tape', as
   const random = vi.spyOn(Math, 'random').mockImplementation(keyedRng('NHL prospective final opening'));
   const opening = await start();
   const before = { ...read(), league: { ...opening.league, round: NHL_FO_ROUNDS } };
+  delete before.league.postseasonRngVersion;
   let baseline: unknown;
   let tape: unknown[] = [];
   for (const marked of [false, true]) {
@@ -170,6 +171,7 @@ it('keeps the combined last round and playoffs on the previous ambient tape', as
 it('holds the source bytes for an unsupported RNG version or missing world identity', async () => {
   const started = await start();
   const saved = read();
+  delete saved.league.postseasonRngVersion;
   for (const before of [
     JSON.stringify({ ...saved, league: { ...started.league, regularRngVersion: 2 } }),
     JSON.stringify({ ...saved, worldId: undefined }),

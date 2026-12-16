@@ -5,6 +5,7 @@ import lz from 'lz-string';
 import { fixtureFlagImages } from '../lib/fixtureFlagImages.mjs';
 import { seedPages } from '../lib/pageSeed.mjs';
 import { chromium } from '../lib/playwrightLoader.mjs';
+import { settleSoccerSeason } from '../lib/soccerCareerBrowserSeason.mjs';
 
 // Use the exact build on loopback. Select a historical edition or the fresh/returning Qatar 2026 path.
 const site = new URL(process.env.BASE ?? 'http://127.0.0.1:4173');
@@ -12,15 +13,16 @@ assert(site.protocol === 'http:' && site.hostname === '127.0.0.1');
 const brazil2019 = process.argv.includes('--brazil-2019');
 const india2017 = process.argv.includes('--india-2017');
 const chile2015 = process.argv.includes('--chile-2015');
+const mexico2011 = process.argv.includes('--mexico-2011');
 const uaeBlocked = process.argv.includes('--uae-2013-blocked');
 const uae2013 = process.argv.includes('--uae-2013') || uaeBlocked;
 const qatarReturn = process.argv.includes('--qatar-2026-return');
 const qatar2026 = process.argv.includes('--qatar-2026') || qatarReturn;
-assert([brazil2019, india2017, chile2015, uae2013, qatar2026].filter(Boolean).length <= 1);
-const startYear = uae2013 ? 2010 : qatar2026 ? (qatarReturn ? 2025 : 2026) : brazil2019 || india2017 || chile2015 ? 2015 : 2020;
-const tournamentYear = uae2013 ? 2013 : qatar2026 ? 2026 : chile2015 ? 2015 : india2017 ? 2017 : brazil2019 ? 2019 : 2023;
-const startAge = chile2015 || qatar2026 ? 16 : 13;
-const nation = uae2013 ? 'Mexico' : qatar2026 ? 'Italy' : chile2015 ? 'Chile' : 'Japan';
+assert([brazil2019, india2017, chile2015, mexico2011, uae2013, qatar2026].filter(Boolean).length <= 1);
+const startYear = mexico2011 || uae2013 ? 2010 : qatar2026 ? (qatarReturn ? 2025 : 2026) : brazil2019 || india2017 || chile2015 ? 2015 : 2020;
+const tournamentYear = mexico2011 ? 2011 : uae2013 ? 2013 : qatar2026 ? 2026 : chile2015 ? 2015 : india2017 ? 2017 : brazil2019 ? 2019 : 2023;
+const startAge = mexico2011 || chile2015 || qatar2026 ? 16 : 13;
+const nation = mexico2011 || uae2013 ? 'Mexico' : qatar2026 ? 'Italy' : chile2015 ? 'Chile' : 'Japan';
 const control = process.env['SOCCER_YOUTH_U17_' + tournamentYear + '_CONTROL'] ?? '';
 assert(['', 'accept-refused-write'].includes(control));
 const route = '/soccer-career';
@@ -31,18 +33,24 @@ const fenceKey = 'dukb-fence:' + key;
 const edition = 'u17-' + tournamentYear;
 const title = tournamentYear + ' U-17 World Cup';
 const earlierTitle = tournamentYear + ' U-20 World Cup';
-const worldSeed = uae2013 ? 0x77 : qatar2026 ? 0x156 : chile2015 ? 0x173 : india2017 ? 0x56 : 0x15;
+const worldSeed = mexico2011 ? 0x2e : uae2013 ? 0x77 : qatar2026 ? 0x156 : chile2015 ? 0x173 : india2017 ? 0x56 : 0x15;
 const worldId = worldSeed.toString(16).padStart(32, '0');
-const player = uae2013 ? 'Mexico UAE Youth Run'
+const player = mexico2011 ? 'Mexico 2011 Youth Run' : uae2013 ? 'Mexico UAE Youth Run'
   : qatar2026 ? 'Italy Qatar Youth Run' : chile2015 ? 'Chile 2015 Youth Run' : india2017 ? 'Japan India Youth Run'
     : brazil2019 ? 'Japan Brazil Youth Run' : 'Japan Indonesia Youth Run';
-const groupId = uae2013 ? 'F' : qatar2026 || india2017 ? 'E' : chile2015 ? 'A' : 'D';
-const tournamentHost = uae2013 ? 'United Arab Emirates' : qatar2026 ? 'Qatar' : chile2015 ? 'Chile' : india2017 ? 'India' : 'Indonesia';
-const tournamentWinner = uae2013 ? 'Tunisia' : qatar2026 ? 'Tajikistan' : chile2015 ? 'North Korea' : india2017 ? 'Ghana' : 'Burkina Faso';
+const groupId = uae2013 ? 'F' : qatar2026 || india2017 ? 'E' : mexico2011 || chile2015 ? 'A' : 'D';
+const tournamentHost = mexico2011 ? 'Mexico' : uae2013 ? 'United Arab Emirates'
+  : qatar2026 ? 'Qatar' : chile2015 ? 'Chile' : india2017 ? 'India' : 'Indonesia';
+const tournamentWinner = mexico2011 ? 'Mexico' : uae2013 ? 'Tunisia'
+  : qatar2026 ? 'Tajikistan' : chile2015 ? 'North Korea' : india2017 ? 'Ghana' : 'Burkina Faso';
 const admitted = '[data-soccer-admitted]';
 
 // Published group fixtures and a witnessed simulated bracket for this world identity.
-const groups = uae2013 ? [
+const groups = mexico2011 ? [
+  [2, '2011-06-18', 'Mexico', 'North Korea', 0, 0, 'defend'],
+  [14, '2011-06-21', 'Mexico', 'Congo', 3, 1, 'attack'],
+  [26, '2011-06-24', 'Mexico', 'Netherlands', 2, 1, 'balanced'],
+] : uae2013 ? [
   [10, '2013-10-19', 'Mexico', 'Nigeria', 0, 0, 'defend'],
   [22, '2013-10-22', 'Mexico', 'Iraq', 3, 0, 'attack'],
   [34, '2013-10-25', 'Sweden', 'Mexico', 0, 4, 'balanced'],
@@ -63,7 +71,30 @@ const groups = uae2013 ? [
   [19, '2023-11-14', 'Japan', 'Argentina', 3, 1, 'attack'],
   [31, '2023-11-17', 'Senegal', 'Japan', 0, 3, 'balanced'],
 ];
-const bracket = uae2013 ? [
+const bracket = mexico2011 ? [
+  ['round-of-16', 'round of 16', [
+    [37, '2011-06-29', 'USA', 'Denmark', 4, 3],
+    [38, '2011-06-29', 'Brazil', 'Panama', 1, 0],
+    [39, '2011-06-29', 'Netherlands', 'England', 0, 0, 5, 4],
+    [40, '2011-06-29', 'Japan', 'Congo', 0, 0, 5, 4],
+    [41, '2011-06-30', 'Burkina Faso', 'New Zealand', 4, 2],
+    [42, '2011-06-30', 'Uruguay', 'Argentina', 0, 2],
+    [43, '2011-06-30', 'Jamaica', 'Ivory Coast', 0, 0, 5, 4],
+    [44, '2011-06-30', 'Mexico', 'Canada', 1, 0],
+  ]],
+  ['quarterfinal', 'quarterfinals', [
+    [45, '2011-07-03', 'Netherlands', 'USA', 1, 0],
+    [46, '2011-07-03', 'Japan', 'Brazil', 0, 0, 4, 5],
+    [47, '2011-07-04', 'Burkina Faso', 'Argentina', 1, 0],
+    [48, '2011-07-04', 'Jamaica', 'Mexico', 0, 2],
+  ]],
+  ['semifinal', 'semifinals', [
+    [49, '2011-07-07', 'Netherlands', 'Brazil', 0, 2],
+    [50, '2011-07-07', 'Burkina Faso', 'Mexico', 1, 3],
+  ]],
+  ['third-place', 'third-place match', [[51, '2011-07-10', 'Netherlands', 'Burkina Faso', 3, 1]]],
+  ['final', 'final', [[52, '2011-07-10', 'Brazil', 'Mexico', 2, 2, 4, 5]]],
+] : uae2013 ? [
   ['round-of-16', 'round of 16', [
     [37, '2013-10-28', 'Uruguay', 'Sweden', 0, 1],
     [38, '2013-10-28', 'Russia', 'Canada', 2, 4],
@@ -305,7 +336,7 @@ async function createCareer(page) {
     if (year !== tournamentYear) assert.equal(await cupDetails(page, title).count(), 0);
     save = await exactReload(page, next);
   }
-  if (brazil2019) save = await signFirstContract(page, save, 2019);
+  if (brazil2019 || mexico2011) save = await signFirstContract(page, save, tournamentYear);
   assert.equal(save.career.playedMatchArchive.worldId, worldId);
   return save;
 }
@@ -423,15 +454,13 @@ function receipt(save, baseline) {
 }
 
 async function playCup(page, opening) {
-  const hasEarlierCup = !india2017 && !chile2015 && !qatar2026;
+  const hasEarlierCup = !india2017 && !chile2015 && !mexico2011 && !qatar2026;
   const earlierGroup = uae2013 ? 'D' : 'C';
   const earlierHost = uae2013 ? 'Turkey' : 'Argentina';
-  if (!hasEarlierCup) {
-    assert.equal(await cupDetails(page, earlierTitle).count(), 0);
-  } else {
+  if (hasEarlierCup) {
     const earlier = await openCup(page, earlierTitle, earlierGroup, earlierHost);
     await button(earlier, 'Play group match 1').waitFor();
-  }
+  } else if (!mexico2011) assert.equal(await cupDetails(page, earlierTitle).count(), 0);
   let details = await openCup(page, title, groupId, tournamentHost);
   if (hasEarlierCup) {
     const note = uae2013 ? 'Choose one 2013 youth cup. Playing the U-20 World Cup makes you ineligible for the U-17 World Cup.'
@@ -518,6 +547,37 @@ async function advanceUaeCareer(page, previous) {
   await verifyResult(archived, bracket.at(-1)[2][0]);
   assert.equal(await button(archived, /^(Play|Simulate) /).count(), 0);
   return signed;
+}
+
+async function advanceMexicoCareer(page, previous) {
+  let save = previous;
+  const accepted2011 = previous.career.youthInternationals;
+  const nextTitle = '2013 U-20 World Cup';
+  for (const year of [2012, 2013]) {
+    await button(page.locator('[data-career-action-bar]'), /^(Next Season|Fast season)$/).click();
+    save = await settleSoccerSeason(page, await savedChange(page, save.raw), year, savedChange);
+    assert.deepEqual([save.career.age, save.career.youthInternationals], [year - 1994, accepted2011]);
+    if (year === 2012) assert.equal(await cupDetails(page, nextTitle).count(), 0);
+    save = await exactReload(page, save);
+  }
+  const archived = await openCup(page, title, groupId, tournamentHost);
+  await verifyResult(archived, bracket.at(-1)[2][0]);
+  assert.equal(await button(archived, /^(Play|Simulate) /).count(), 0);
+  assert.equal(await cupDetails(page, '2013 U-17 World Cup').count(), 0);
+  const next = await openCup(page, nextTitle, 'D', 'Turkey');
+  const match = [6, '2013-06-22', 'Mexico', 'Greece', 1, 0];
+  await verifyUpcoming(next, match);
+  await button(next, 'Play group match 1').click();
+  const played = await savedChange(page, save.raw);
+  const { youthInternationals, ...other } = played.career;
+  const { youthInternationals: earlier, ...baseline } = save.career;
+  assert.deepEqual(other, baseline);
+  assert.deepEqual(youthInternationals.slice(0, 1), earlier);
+  assert.deepEqual(youthInternationals.map(run => [run.editionId, run.birthYear]), [['u17-2011', 1994], ['u20-2013', 1994]]);
+  await exactReload(page, played);
+  await verifyResult(await openCup(page, nextTitle, 'D', 'Turkey'), match);
+  await verifyResult(await openCup(page, title, groupId, tournamentHost), bracket.at(-1)[2][0]);
+  return played;
 }
 
 async function checkUaeExclusion(page, opening) {
@@ -626,7 +686,7 @@ async function play2019Cups(page, opening) {
 const browser = await chromium.launch({ args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
 try {
   const widths = process.env.SOCCER_YOUTH_U17_WIDTHS?.split(',').map(Number)
-    ?? (uaeBlocked ? [320] : uae2013 || startYear === 2015 || qatar2026 ? [320, 390, 1280] : [390, 1280]);
+    ?? (uaeBlocked ? [320] : mexico2011 || uae2013 || startYear === 2015 || qatar2026 ? [320, 390, 1280] : [390, 1280]);
   assert(widths.length > 0 && widths.every(width => [320, 390, 1280].includes(width)));
   for (const width of widths) {
     const context = await browser.newContext({
@@ -655,12 +715,15 @@ try {
       const first = uaeBlocked ? await checkUaeExclusion(page, opening)
         : brazil2019 ? await play2019Cups(page, opening) : await playCup(page, opening);
       assert.deepEqual(first.career.intStats, opening.career.intStats);
-      const closing = india2017 ? await play2019Cups(page, await advanceIndiaCareer(page, first))
+      const closing = mexico2011 ? await advanceMexicoCareer(page, first)
+        : india2017 ? await play2019Cups(page, await advanceIndiaCareer(page, first))
         : uae2013 && !uaeBlocked ? await advanceUaeCareer(page, first) : first;
       assert.equal(await storage(page, otherSlot), 'other slot held');
       assert.deepEqual(errors, []);
       const hash = createHash('sha256').update(closing.raw).digest('hex');
-      if (uae2013) {
+      if (mexico2011) {
+        console.log(`PASS 2011 U-17 ${width}px ${bundle}. Normal 2010 age-16 Mexico career, first contract, 52 numbered results, and Brazil 2-2 Mexico (4-5 on penalties) directly from 90 minutes. Exact save refusal, retry and reload preserved through the 2013 Turkey opener ${hash}.`);
+      } else if (uae2013) {
         const outcome = uaeBlocked ? 'earlier Turkey U-20 acceptance blocked October and reopened byte-for-byte'
           : 'skipped June, completed 52 UAE U-17 fixtures including a direct-penalty final, then signed in 2014 with the exact receipt';
         console.log(`PASS 2013 U-17 ${width}px ${bundle}. Normal 2010 age-13 Mexico creator, ${outcome} ${hash}.`);

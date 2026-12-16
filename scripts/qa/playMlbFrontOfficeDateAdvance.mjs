@@ -11,6 +11,7 @@ assert(/^index-[\w-]+\.js$/.test(bundle), 'Pin the exact built asset.');
 const predecessor = process.argv.includes('--predecessor');
 const regularRng = process.argv.includes('--regular-rng');
 const octoberRng = process.argv.includes('--october-rng');
+const winterRng = process.argv.includes('--winter-rng');
 const key = 'mlb-front-office-save-v1';
 const read = page => page.evaluate(key => localStorage.getItem(key), key);
 const digest = raw => createHash('sha256').update(raw).digest('hex');
@@ -92,7 +93,7 @@ async function visit(width, exercise, raw) {
         };
       }
       const set = Storage.prototype.setItem;
-      window.dateAdvanceProbe = { hold: false, writes: [], draws: 0 };
+      window.dateAdvanceProbe = { hold: false, writes: [], draws: 0, ambient: Math.random };
       Storage.prototype.setItem = function (name, value) {
         if (this === localStorage && name === key) {
           window.dateAdvanceProbe.writes.push(value);
@@ -111,15 +112,21 @@ async function visit(width, exercise, raw) {
 }
 
 const setTape = (page, tape, fallback = .73) => page.evaluate(({ tape, fallback }) => {
-  window.dateAdvanceProbe.draws = 0;
-  const ambient = Math.random;
+  const probe = window.dateAdvanceProbe;
+  probe.draws = 0;
+  probe.randomCalls = [];
   Math.random = () => {
-    const caller = new Error().stack?.split('\n')[2] ?? '';
+    const stack = new Error().stack?.split('\n') ?? [];
+    const caller = stack[2] ?? '';
     // Supabase's lazy client names a browser storage probe with two ambient draws.
-    if (/\/assets\/client-[\w-]+\.js/.test(caller)) return ambient();
-    return tape[window.dateAdvanceProbe.draws++] ?? fallback;
+    if (/\/assets\/client-[\w-]+\.js/.test(caller)) return probe.ambient();
+    if (!tape.length && probe.randomCalls.length < 4) probe.randomCalls.push(stack.slice(2, 6).join('\n'));
+    return tape[probe.draws++] ?? fallback;
   };
 }, { tape, fallback });
+const expectNoAmbientDraws = async (page) => {
+  assert.deepEqual(await page.evaluate(() => window.dateAdvanceProbe.randomCalls), []);
+};
 const waitRound = (page, round) => page.waitForFunction(({ key, round }) => JSON.parse(localStorage.getItem(key))?.league.round === round, { key, round });
 
 async function verifyRegularRng(width, opening) {
@@ -233,17 +240,105 @@ async function verifyOctoberRng(width, created) {
   console.log(`${width}px: 11 October scorebooks and four managed pitching series matched separate documents and exact retry ${digest(settled.accepted)}.`);
 }
 
+async function verifyWinterRng(width, created) {
+  const fresh = JSON.parse(created);
+  assert.equal(fresh.league.winterRngVersion, 1, 'MLB_WINTER_RNG_REQUIRED on a newly saved franchise.');
+  const { raw, tape } = octoberFixture(fresh);
+  const beforeOctober = JSON.parse(raw);
+  const yankees = beforeOctober.league.teams.NYY;
+  const starters = yankees.players.filter(player => player.pos === 'SP').slice(0, 2);
+  yankees.players = yankees.players.filter(player => player.pos !== 'SP' || starters.includes(player));
+  const recap = await visit(width, async page => {
+    await play(page);
+    await setTape(page, tape, .62);
+    await page.getByRole('button', { name: 'Final stretch + October', exact: true }).click();
+    await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.postseason?.series.length === 11, key);
+    const accepted = await read(page);
+    assert.equal(JSON.parse(accepted).phase, 'recap');
+    return accepted;
+  }, JSON.stringify(beforeOctober));
+
+  const draft = page => page.getByRole('button', { name: 'Go to the draft', exact: true });
+  const pick = (page, prospect) => page.getByRole('button').filter({ has: page.getByText(prospect.name, { exact: true }) });
+  const ids = league => [...Object.values(league.teams).flatMap(club => club.players), ...league.freeAgents].map(player => player.id);
+  const witness = await visit(width, async page => {
+    // Wait for the lazy board and its legacy entity ID epoch before counting command draws.
+    await draft(page).waitFor();
+    await setTape(page, [], .17);
+    await draft(page).click();
+    await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.phase === 'draft', key);
+    const opened = await read(page);
+    const { draftClass, worldId } = JSON.parse(opened);
+    const scope = `mlb-winter-v1-${worldId}-2028`;
+    assert.equal(draftClass.length, 24);
+    assert(draftClass.every(prospect => prospect.id.startsWith(`${scope}-class-opening-`)));
+    const first = draftClass[0];
+    await pick(page, first).click();
+    await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.picksLeft === 1, key);
+    const checkpoint = await read(page);
+    const beforeIds = new Set(ids(JSON.parse(opened).league));
+    assert.equal(ids(JSON.parse(checkpoint).league).filter(id => !beforeIds.has(id)).length, 6);
+    const second = JSON.parse(checkpoint).draftClass[0];
+    await pick(page, second).click();
+    await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.league.season === 2028, key);
+    const winter = await read(page);
+    const rolled = JSON.parse(winter).league;
+    const settled = ids(rolled);
+    assert.equal(new Set(settled).size, settled.length);
+    assert(settled.some(id => id.startsWith(`${scope}-reserve-`)));
+    for (const prospect of [first, second]) assert.equal(settled.filter(id => id === `mlb-rookie-${prospect.id}`).length, 1);
+    const october = JSON.parse(recap).postseason;
+    assert.deepEqual(rolled.roundArchive[0].postseason, { champion: october.champion, series: october.series });
+    await expectNoAmbientDraws(page);
+    return { opened, first, checkpoint, second, winter };
+  }, recap);
+
+  async function retry(page, action, previous, prepared) {
+    await page.evaluate(() => { window.dateAdvanceProbe.hold = true; window.dateAdvanceProbe.writes = []; });
+    await action();
+    await page.getByRole('alert').getByText(/Franchise progress is not saved/).waitFor();
+    assert.equal(digest(await read(page)), digest(previous));
+    assert.deepEqual((await page.evaluate(() => window.dateAdvanceProbe.writes)).map(digest), [digest(prepared)]);
+    await page.evaluate(() => { window.dateAdvanceProbe.hold = false; });
+    await page.getByRole('button', { name: 'Retry save', exact: true }).click();
+    await page.waitForFunction(({ key, prepared }) => localStorage.getItem(key) === prepared, { key, prepared });
+    assert.deepEqual((await page.evaluate(() => window.dateAdvanceProbe.writes)).map(digest), [digest(prepared), digest(prepared)]);
+  }
+
+  await visit(width, async page => {
+    await draft(page).waitFor();
+    await setTape(page, [], .82);
+    await retry(page, () => draft(page).click(), recap, witness.opened);
+    await retry(page, () => pick(page, witness.first).click(), witness.opened, witness.checkpoint);
+    await expectNoAmbientDraws(page);
+  }, recap);
+  await visit(width, async page => {
+    await pick(page, witness.second).waitFor();
+    await setTape(page, [], .94);
+    await retry(page, () => pick(page, witness.second).click(), witness.checkpoint, witness.winter);
+    await expectNoAmbientDraws(page);
+    await page.reload();
+    await page.getByText('Play', { exact: true }).waitFor();
+    assert.equal(digest(await read(page)), digest(witness.winter));
+  }, witness.checkpoint);
+  console.log(`${width}px: MLB winter class, accepted draft checkpoint, stable reserve IDs and archived October matched exact retries ${digest(witness.winter)}.`);
+}
+
 try {
   for (const width of [390, 1280]) {
     const created = await visit(width, async page => {
       await page.getByRole('button', { name: /Boston Red Sox/ }).click();
       await waitRound(page, 1);
-      if (octoberRng) return read(page);
+      if (octoberRng || winterRng) return read(page);
       await play(page);
       await page.getByRole('combobox', { name: 'Pitching plan for Round 1' }).selectOption('protect');
       await page.waitForFunction(key => !!JSON.parse(localStorage.getItem(key))?.league.rotationPlan, key);
       return read(page);
     });
+    if (winterRng) {
+      await verifyWinterRng(width, created);
+      continue;
+    }
     if (octoberRng) {
       await verifyOctoberRng(width, created);
       continue;
@@ -256,6 +351,7 @@ try {
     // This mode verifies the earlier ambient date advance from an existing P-shaped save.
     delete start.league.regularRngVersion;
     delete start.league.postseasonRngVersion;
+    delete start.league.winterRngVersion;
     const opening = JSON.stringify(start);
     const tape = tapeFor(start.league, start.myTeam, [false, false, false]);
     const ordinary = await visit(width, async page => {

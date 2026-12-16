@@ -94,6 +94,7 @@ it('prepares the same saved run scores, pitching receipts and draws as three ord
   const older = JSON.parse(bookOpeningPlans());
   delete older.league.regularRngVersion;
   delete older.league.postseasonRngVersion;
+  delete older.league.winterRngVersion;
   const before = JSON.stringify(older);
   open(before);
   const seed = streamFor(read().league, [false, false, false]);

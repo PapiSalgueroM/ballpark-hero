@@ -103,6 +103,7 @@ export interface NhlLeague {
   schedule?: FoSchedule;
   regularCalendar?: FoRegularCalendar;
   regularRngVersion?: 1;
+  postseasonRngVersion?: 1;
   roundArchive?: NhlArchivedRoundSeason[];
   roundGoals?: NhlSeasonGoals;
   playoffGoalScoring?: 1;

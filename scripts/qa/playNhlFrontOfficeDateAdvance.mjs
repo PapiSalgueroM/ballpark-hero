@@ -10,6 +10,8 @@ const bundle = process.env.NHL_DATE_ADVANCE_BUNDLE;
 const predecessor = process.argv.includes('--predecessor');
 const fixtureOnly = process.argv.includes('--fixture-only');
 const useSeeded = process.argv.includes('--seeded-rounds');
+const usePlayoffs = process.argv.includes('--seeded-playoffs');
+assert(!(useSeeded && usePlayoffs), 'Choose one random stream witness.');
 assert(fixtureOnly || /^index-[\w-]+\.js$/.test(bundle), 'Pin the exact built asset.');
 const key = 'nhl-front-office-save-v1';
 const read = page => page.evaluate(key => localStorage.getItem(key), key);
@@ -20,7 +22,7 @@ const selectDate = (page, round) => picker(page).selectOption(String(round));
 const dateButton = page => page.getByRole('button', { name: 'Play through date', exact: true });
 
 const harness = buildSync({ stdin: { resolveDir: process.cwd(), contents: `
-  import { nhlAiMoves, simNhlRound } from './src/lib/nhlFrontOffice';
+  import { nhlAiMoves, simNhlRound, NHL_FO_ROUNDS } from './src/lib/nhlFrontOffice';
   import { nhlDeskAfterRound, nhlDeskRoundOptions, nhlStaffOf } from './src/lib/nhlGmDesk';
   import { keyedRng } from './src/lib/keyedRng';
   import { foRegularRoundWindow } from './src/lib/foRegularCalendar';
@@ -83,8 +85,49 @@ const harness = buildSync({ stdin: { resolveDir: process.cwd(), contents: `
     }
     throw new Error('The native witness needs three settled, uninterrupted goalie rounds.');
   }
+  ${usePlayoffs ? `
+    import { runNhlFoPlayoffs, setNhlGoalieTrial as bookTrial } from './src/lib/nhlFrontOffice';
+    import { nhlDeskEdges } from './src/lib/nhlGmDesk';
+    export { NHL_TEAM_MAP } from './src/data/conquestDataNhl';
+    function regularRound(source, team, desk, rng) {
+      const league = structuredClone(source);
+      const report = simNhlRound(league, team, rng, {
+        ...nhlDeskRoundOptions(desk, league, team), recordGameOutcomes: true, recordInjuries: true,
+      });
+      nhlAiMoves(league, team, rng);
+      return { league, report, desk: nhlDeskAfterRound(desk, league, team).desk };
+    }
+    export function playoffOpening(start) {
+      const goalie = start.league.goalieTrial?.goalieId;
+      const league = { ...start.league, goalieTrial: undefined, round: NHL_FO_ROUNDS - 1 };
+      const booked = bookTrial(league, start.myTeam, goalie);
+      if (booked.goalieTrial?.goalieId !== goalie) throw new Error('The goalie trial must be bookable for the last two rounds.');
+      const worlds = [start.worldId, ...Array.from({ length: 64 }, (_, i) => i.toString(16).padStart(32, 'f'))];
+      for (const worldId of worlds) {
+        const rng = keyedRng(JSON.stringify(['nhl-front-office', 'regular-round', 1, worldId, booked.season, booked.round]));
+        const earlier = regularRound(booked, start.myTeam, start.gm, rng);
+        if (earlier.league.goalieTrial?.starts === 2) return { ...start, worldId, league: booked };
+      }
+      throw new Error('The fixture needs a first round with two actual trial starts.');
+    }
+    export function finalExpectation(start) {
+      for (let i = 0; i < 64; i++) {
+        const tape = [], next = keyedRng('NHL final-round witness ' + i);
+        const result = regularRound(start.league, start.myTeam, start.gm, () => {
+          const draw = next();
+          tape.push(draw);
+          return draw;
+        });
+        if (result.league.goalieTrial?.result?.kind !== 'developed') continue;
+        const rng = keyedRng(JSON.stringify(['nhl-front-office', 'postseason', 1, start.worldId, result.league.season]));
+        const playoffs = runNhlFoPlayoffs(result.league, rng, nhlDeskEdges(result.desk, result.league, start.myTeam));
+        return { tape, result, playoffs };
+      }
+      throw new Error('The native witness needs an actual completed goalie trial.');
+    }
+  ` : ''}
 `, loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', write: false, tsconfig: 'tsconfig.app.json' });
-const { labelFor, tapeFor, worldFor, nhlTradeWindow, NHL_FO_ROUNDS, fixture } = await import(
+const { labelFor, tapeFor, worldFor, nhlTradeWindow, NHL_FO_ROUNDS, fixture, playoffOpening, finalExpectation, NHL_TEAM_MAP } = await import(
   'data:text/javascript;base64,' + Buffer.from(harness.outputFiles[0].contents).toString('base64'));
 if (fixtureOnly) {
   const { league, team, desk } = fixture();
@@ -197,6 +240,75 @@ async function checkSeededDate(width, minted) {
   console.log(`${width}px NHL: 12 exact goal scores and four goalie-trial starts with zero ambient simulation draws across ordinary play, dated batch, exact retry and checkpoint reopen.`);
 }
 
+async function checkSeededPlayoffs(width, minted) {
+  const opened = JSON.parse(minted);
+  assert.equal(opened.league.regularRngVersion, 1, 'The ordinary regular RNG marker must still be present.');
+  assert.equal(opened.league.postseasonRngVersion, 1, 'NHL_POSTSEASON_RNG_MARKER_REQUIRED on the actual dated opening.');
+  const checkpoint = await visit(width, async page => {
+    await play(page);
+    await roundButton(page, NHL_FO_ROUNDS - 1).click();
+    await waitRound(page, NHL_FO_ROUNDS);
+    const raw = await read(page);
+    assert.equal(JSON.parse(raw).league.goalieTrial.starts, 2);
+    return raw;
+  }, JSON.stringify(playoffOpening(opened)));
+  const { tape, result, playoffs } = finalExpectation(JSON.parse(checkpoint));
+  const finalButton = page => page.getByRole('button', { name: 'Final stretch + playoffs', exact: true });
+  const waitFinal = page => page.waitForFunction(key => Boolean(JSON.parse(localStorage.getItem(key))?.postseason?.champion), key);
+  const probeDraws = page => page.evaluate(() => window.dateAdvanceProbe.draws);
+
+  const ordinary = await visit(width, async page => {
+    await play(page);
+    await setTape(page, tape, .17);
+    await finalButton(page).click();
+    await waitFinal(page);
+    assert.equal(await probeDraws(page), tape.length);
+    return read(page);
+  }, checkpoint);
+  const stored = JSON.parse(ordinary);
+  assert.equal(stored.postseason.champion, playoffs.champion);
+  assert.deepEqual(stored.postseason.series, playoffs.series);
+  assert.deepEqual(stored.league.roundGoals, result.league.roundGoals);
+  assert.deepEqual(stored.league.goalieTrial, result.league.goalieTrial);
+  assert.equal(stored.league.goalieTrial.starts, 4);
+  assert.equal(stored.postseason.series.length, 15);
+  const cup = playoffs.series.at(-1);
+
+  await visit(width, async page => {
+    await play(page);
+    await setTape(page, tape, .83);
+    await page.evaluate(() => { window.dateAdvanceProbe.hold = true; window.dateAdvanceProbe.writes = []; });
+    await finalButton(page).click();
+    await page.getByRole('button', { name: 'Retry save', exact: true }).waitFor();
+    assert.equal(await probeDraws(page), tape.length);
+    assert.equal(await read(page), checkpoint);
+    assert.deepEqual(await page.evaluate(() => window.dateAdvanceProbe.writes), [ordinary]);
+    const panel = page.getByRole('region', { name: 'Modeled playoff game scores' });
+    assert.equal(await panel.count(), 0);
+    await page.evaluate(() => { window.dateAdvanceProbe.hold = false; });
+    await setTape(page, [], .41);
+    await page.getByRole('button', { name: 'Retry save', exact: true }).click();
+    await waitFinal(page);
+    assert.equal(await probeDraws(page), 0);
+    assert.equal(await read(page), ordinary);
+    assert.deepEqual(await page.evaluate(() => window.dateAdvanceProbe.writes), [ordinary, ordinary]);
+    await page.reload();
+    await panel.getByText('Modeled playoff game scores', { exact: true }).click();
+    const name = id => { const club = NHL_TEAM_MAP.get(id); return club.city + ' ' + club.name; };
+    const title = panel.getByText(cup.name + ' · ' + name(cup.home) + ' vs ' + name(cup.away), { exact: true });
+    await title.click();
+    const games = title.locator('..').getByRole('list', { name: 'Game scores' });
+    assert.deepEqual(await games.getByRole('listitem').evaluateAll(items =>
+      items.map(item => Array.from(item.children, child => child.textContent))),
+    cup.goalScores.games.map(([index, , home, away]) =>
+      ['Game ' + (index + 1), name(cup.home) + ' ' + home + ' · ' + name(cup.away) + ' ' + away]));
+    assert.equal(await games.locator('time').count(), 0);
+    assert.equal(await read(page), ordinary);
+  }, checkpoint);
+  const total = playoffs.series.reduce((count, series) => count + series.goalScores.games.length, 0);
+  console.log(`${width}px NHL: ${tape.length} exact ambient final-round draws, four goalie starts, ${total} keyed playoff scores in 15 series, and byte-identical retry and reload.`);
+}
+
 try {
   for (const width of predecessor ? [390] : [390, 1280]) {
     const opening = await visit(width, async page => {
@@ -211,9 +323,16 @@ try {
       await page.getByRole('button', { name: 'Book goalie trial', exact: true }).click();
       await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.league.goalieTrial?.goalieName === 'Jacob Fowler', key);
       const saved = JSON.parse(await read(page));
-      if (!useSeeded) delete saved.league.regularRngVersion;
+      if (!useSeeded && !usePlayoffs) {
+        delete saved.league.regularRngVersion;
+        delete saved.league.postseasonRngVersion;
+      }
       return JSON.stringify(saved);
     });
+    if (usePlayoffs) {
+      await checkSeededPlayoffs(width, opening);
+      continue;
+    }
     if (useSeeded) {
       await checkSeededDate(width, opening);
       continue;

@@ -483,7 +483,8 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
       const parsed: unknown = JSON.parse(raw);
       if (!isFrontOfficeSave(parsed, 'NHL', NHL_FO_ROUNDS)) { setSaveError(true); return; }
       const s = parsed as SaveShape;
-      if (s.league.regularRngVersion !== undefined && (s.league.regularRngVersion !== 1 || !s.worldId)) {
+      if ([s.league.regularRngVersion, s.league.postseasonRngVersion].some(version => version !== undefined
+        && (version !== 1 || !s.worldId))) {
         setSaveError(true);
         return;
       }
@@ -591,7 +592,10 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     lg.roundGoals = { v: 1, season: lg.season, team: abbr, rounds: [] };
     lg.playoffGoalScoring = 1;
     worldId.current = newSimulationWorldId();
-    if (lg.regularCalendar) lg.regularRngVersion = 1;
+    if (lg.regularCalendar) {
+      lg.regularRngVersion = 1;
+      lg.postseasonRngVersion = 1;
+    }
     lg.inSeasonRatings = true;
     setSaveError(false);
     const m = mandateFor(lg, abbr, false);
@@ -756,7 +760,10 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     const { result } = played;
     if (nextGm !== gm) setGm(nextGm);
     if (!regular) {
-      const { series: sr, champion: champ } = runNhlFoPlayoffs(lg, Math.random, nextGm ? nhlDeskEdges(nextGm, lg, myTeam) : undefined);
+      const postseasonRng = lg.postseasonRngVersion === 1 && worldId.current
+        ? keyedRng(JSON.stringify(['nhl-front-office', 'postseason', 1, worldId.current, lg.season]))
+        : Math.random;
+      const { series: sr, champion: champ } = runNhlFoPlayoffs(lg, postseasonRng, nextGm ? nhlDeskEdges(nextGm, lg, myTeam) : undefined);
       lg.champions.push({ season: lg.season, team: champ });
       setSeries(sr);
       setChampion(champ);
