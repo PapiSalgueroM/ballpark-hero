@@ -86,7 +86,9 @@ export function FoRoundResults({
               })}
             </ul>
           ) : null}
-          {scoredMatches && outcomes?.length && !scores && <p className="text-muted-foreground">Run scores are unavailable for this round.</p>}
+          {scoredMatches && outcomes?.length && !scores && <p className="text-muted-foreground">
+            {gameClubs?.edition.sport === 'ice-hockey' ? 'Goal totals' : 'Run scores'} are unavailable for this round.
+          </p>}
           {result.injuryReport && (
             <ul aria-label="Recorded injuries" className="space-y-1 text-muted-foreground">
               {result.injuryReport.entries.map(([id, name, rounds]) => (

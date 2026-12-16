@@ -9,6 +9,7 @@ import PerfectSeasonNhl from '@/pages/PerfectSeasonNhl';
 import { click, mountPage, type MountedPage } from './dailyReload/harness';
 import { recordCompletion, resetMocks } from './dailyReload/mocks';
 import { nhlDailyDraftKey } from '@/lib/nhlPerfectSeasonDraft';
+import { hasPendingSaves, settlePendingSaves } from '@/lib/safeStorage';
 
 vi.mock('@/lib/perfectSeasonMlb', async original => {
   const real = await original<typeof import('@/lib/perfectSeasonMlb')>();
@@ -421,7 +422,7 @@ it('NHL keeps a newer draft written before its own final result was confirmed', 
   expect(localStorage.getItem(draftKey)).toBe(newerDraft);
 });
 
-it('NHL retries the same daily reroll after an ignored draft write', async () => {
+it('NHL holds the same Daily reroll for a reload check and keeps an accepted peer draft', async () => {
   const path = '/perfect-season-nhl', date = getDailyDateET(), draftKey = nhlDailyDraftKey(date);
   let page = mountPage(<PerfectSeasonNhl />, path);
   let board = within(page.container);
@@ -440,6 +441,10 @@ it('NHL retries the same daily reroll after an ignored draft write', async () =>
   const prepared = ignored.mock.calls.find(([key]) => key === draftKey)?.[1];
   expect(JSON.parse(prepared ?? '').rerolls).toBe(1);
   expect(board.getByRole('button', { name: 'Retry save' })).toBeVisible();
+  expect(hasPendingSaves()).toBe(true);
+  act(() => { expect(settlePendingSaves()).toBe(false); });
+  expect(ignored.mock.calls.filter(([key]) => key === draftKey)).toEqual([[draftKey, prepared], [draftKey, prepared]]);
+  expect(localStorage.getItem(draftKey)).toBe(previous);
   ignored.mockRestore();
 
   await click(board.getByRole('button', { name: 'Retry save' }));
@@ -452,4 +457,24 @@ it('NHL retries the same daily reroll after an ignored draft write', async () =>
   await tick(2);
   expect(board.getByRole('button', { name: 'Reroll (1 left)' })).toBeVisible();
   expect(localStorage.getItem(draftKey)).toBe(prepared);
+  expect(hasPendingSaves()).toBe(false);
+
+  const secondRefusal = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (key !== draftKey) set.call(this, key, value);
+  });
+  await click(board.getByRole('button', { name: 'Reroll (1 left)' }));
+  expect(hasPendingSaves()).toBe(true);
+  const newer = JSON.parse(prepared!);
+  const slot = NHL_SLOTS[0].key;
+  newer.picks[slot] = newer.squad.players.find((player: { eligible: string[] }) => player.eligible.includes(slot));
+  newer.squad = null;
+  const peer = JSON.stringify(newer);
+  expect(peer).not.toBe(prepared);
+  set.call(localStorage, draftKey, peer);
+  act(() => { expect(settlePendingSaves()).toBe(true); });
+  expect(secondRefusal.mock.calls.filter(([key]) => key === draftKey)).toHaveLength(1);
+  expect(localStorage.getItem(draftKey)).toBe(peer);
+  expect(within(board.getByRole('complementary')).getByText(newer.picks[slot].name)).toBeVisible();
+  expect(hasPendingSaves()).toBe(false);
+  expect(recordCompletion).not.toHaveBeenCalled();
 });

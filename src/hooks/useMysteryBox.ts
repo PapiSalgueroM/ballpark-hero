@@ -1,9 +1,9 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
-import { useGameCompletion } from '@/hooks/useGameCompletion';
+import { useCompletionRecorder } from '@/hooks/useGameCompletion';
+import { useLocalCareerSave } from '@/hooks/useLocalCareerSave';
 import { getTodayET, dailyDraw } from '@/lib/dateUtils';
 import { FORMATIONS, playerRating, type FormationSlot } from '@/lib/squadDeal';
 import { fetchPackPool, type PackPlayer, type PackTier } from '@/lib/fetchPackPool';
-import { markRestoredFinish } from '@/lib/restoredFinish';
 
 export const TOTAL_PACKS = 15;
 const EMPTY_SLOT_RATING = 45;
@@ -35,6 +35,8 @@ export interface MysteryBoxState {
   swapSlots: number[];
   swapStatus: 'available' | 'used' | null;
   swapSaveFailed: boolean;
+  saveRefused: boolean;
+  retryDraftSave: () => void;
   discards: number;
   staleDraft: boolean;
   finished: boolean;
@@ -74,6 +76,23 @@ function swapTargets(slots: readonly FormationSlot[], squad: (PackPlayer | undef
     const outgoing = squad[i];
     return outgoing && slot.allowed.includes(incoming.position) && rating > playerRating(outgoing) ? [i] : [];
   });
+}
+
+function buildSquad(slots: readonly FormationSlot[], decisions: Saved['decisions'], packs: PackPlayer[], swapsEnabled: boolean) {
+  const squad: (PackPlayer | undefined)[] = Array(slots.length).fill(undefined);
+  let swapped = false;
+  decisions.forEach((decision, i) => {
+    const incoming = packs[i];
+    if (decision.slot === null || !incoming) return;
+    if (decision.replace) {
+      if (!swapsEnabled || swapped || !swapTargets(slots, squad, incoming).includes(decision.slot)) return;
+      swapped = true;
+    }
+    squad[decision.slot] = incoming;
+  });
+  const filled = squad.filter(Boolean).length;
+  const total = squad.reduce((sum, player) => sum + (player ? playerRating(player) : EMPTY_SLOT_RATING), 0);
+  return { squad, swapped, filled, rating: Math.round(total / squad.length) };
 }
 
 function loadSaved(key: string): { raw: string | null; draft: Saved | null } {
@@ -126,7 +145,9 @@ export function useMysteryBox(): MysteryBoxState {
   const [pool, setPool] = useState<PackPlayer[]>([]);
   const [loading, setLoading] = useState(true);
   const [saved] = useState(() => loadSaved(key));
-  const storedDraft = useRef(saved.raw);
+  const { confirmed, status: saveStatus, write, retry: retryDraftSave } = useLocalCareerSave(key);
+  useEffect(() => { confirmed.current = saved.raw; }, [confirmed, saved]);
+  const recordDraft = useCompletionRecorder('mystery-box');
   const [draft, setDraft] = useState<Saved>(() => ({
     decisions: saved.draft?.decisions ?? [],
     revealedCurrent: saved.draft?.revealedCurrent ?? false,
@@ -141,19 +162,11 @@ export function useMysteryBox(): MysteryBoxState {
     let cancelled = false;
     fetchPackPool().then(p => {
       if (cancelled) return;
-      /* Round 643: the saved decisions are restored in a state initializer,
-         but `finished` needs the packs, and they arrive here, after mount. A
-         run the saved decisions already finish is a restored finish and says
-         so first, or the completion hook sees false then true and records it
-         again on every reload. */
-      const count = dailyPacks(p, today).length;
-      const decided = saved.draft?.decisions;
-      if (count > 0 && Array.isArray(decided) && decided.length >= count) markRestoredFinish('mystery-box');
       setPool(p);
       setLoading(false);
     });
     return () => { cancelled = true; };
-  }, [today, saved]);
+  }, []);
 
   const packs = useMemo(() => dailyPacks(pool, today), [pool, today]);
 
@@ -161,20 +174,10 @@ export function useMysteryBox(): MysteryBoxState {
   const finished = packs.length > 0 && packIndex >= packs.length;
   const current = !finished && revealed ? (packs[packIndex] ?? null) : null;
 
-  const { squad, swapped } = useMemo(() => {
-    const squad: (PackPlayer | undefined)[] = Array(formation.slots.length).fill(undefined);
-    let swapped = false;
-    decisions.forEach((decision, i) => {
-      const incoming = packs[i];
-      if (decision.slot === null || !incoming) return;
-      if (decision.replace) {
-        if (!swapsEnabled || swapped || !swapTargets(formation.slots, squad, incoming).includes(decision.slot)) return;
-        swapped = true;
-      }
-      squad[decision.slot] = incoming;
-    });
-    return { squad, swapped };
-  }, [decisions, packs, formation.slots, swapsEnabled]);
+  const { squad, swapped, filled, rating } = useMemo(
+    () => buildSquad(formation.slots, decisions, packs, swapsEnabled),
+    [decisions, packs, formation.slots, swapsEnabled],
+  );
 
   const compatibleSlots = useMemo(() => {
     if (!current) return [];
@@ -190,42 +193,42 @@ export function useMysteryBox(): MysteryBoxState {
   ), [current, formation.slots, squad, swapStatus]);
 
   const discards = decisions.filter(d => d.slot === null).length;
-  const filled = squad.filter(Boolean).length;
-
-  const rating = useMemo(() => {
-    const vals = squad.map(p => (p ? playerRating(p) : EMPTY_SLOT_RATING));
-    return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
-  }, [squad]);
-
   const bestPull = useMemo(() => {
     const kept = squad.filter(Boolean) as PackPlayer[];
     if (kept.length === 0) return null;
     return kept.reduce((best, p) => (playerRating(p) > playerRating(best) ? p : best));
   }, [squad]);
 
-  useGameCompletion('mystery-box', finished, rating * 10, filled);
-
   const commitDraft = useCallback((next: Saved, requiresSave = false) => {
     if (staleDraft || latestDraft.current !== draft) return;
-    try {
-      if (localStorage.getItem(key) !== storedDraft.current) {
-        setStaleDraft(true);
-        return;
-      }
-      const raw = JSON.stringify(next);
-      localStorage.setItem(key, raw);
-      storedDraft.current = raw;
-    } catch {
-      // A swap spends the one upgrade. Leave the reveal open if it cannot be saved.
-      if (requiresSave) {
-        setSwapSaveFailed(true);
-        return;
-      }
-    }
-    latestDraft.current = next;
-    setDraft(next);
-    setSwapSaveFailed(false);
-  }, [draft, key, staleDraft]);
+    const terminal = next.decisions.length >= packs.length;
+    const bytes = JSON.stringify(next);
+    let alreadyFinished = false;
+    write(bytes, {
+      continueOnFailure: true,
+      prepare: current => {
+        alreadyFinished = terminal && current === bytes && confirmed.current !== bytes;
+        return true;
+      },
+      finish: result => {
+        if (result === 'moved') {
+          setStaleDraft(true);
+          return;
+        }
+        if (result === 'failed' && (requiresSave || terminal)) {
+          setSwapSaveFailed(requiresSave);
+          return;
+        }
+        latestDraft.current = next;
+        setDraft(next);
+        setSwapSaveFailed(false);
+        if (terminal && result === 'written' && !alreadyFinished) {
+          const resultSquad = buildSquad(formation.slots, next.decisions, packs, swapsEnabled);
+          recordDraft(resultSquad.rating * 10, resultSquad.filled);
+        }
+      },
+    });
+  }, [confirmed, draft, formation.slots, packs, recordDraft, staleDraft, swapsEnabled, write]);
 
   const openPack = useCallback(() => {
     if (finished || revealed || loading) return;
@@ -258,6 +261,6 @@ export function useMysteryBox(): MysteryBoxState {
 
   return {
     loading, formation, packIndex, current, revealed, squad, compatibleSlots, swapSlots, swapStatus, swapSaveFailed,
-    discards, staleDraft, finished, rating, filled, bestPull, openPack, place, swap, discard, shareText,
+    saveRefused: saveStatus === 'failed', retryDraftSave, discards, staleDraft, finished, rating, filled, bestPull, openPack, place, swap, discard, shareText,
   };
 }

@@ -21,6 +21,7 @@ import {
 } from '@/lib/nhlFrontOffice';
 import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, readFoRoundInjuryReceipt, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
 import { archiveNhlFoRounds, readNhlFoRoundArchive } from '@/lib/nhlFoRoundArchive';
+import { readNhlRoundScoredMatches } from '@/lib/nhlFoRoundGoals';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
 import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
 import { createFoRegularCalendar, readFoRegularCalendar } from '@/lib/foRegularCalendar';
@@ -563,6 +564,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     const { hostNewSeat, hostSeatTeams, leagueTiers, nhlDeskHost } = k;
     const lg = initNhlLeague(Math.random, NHL_OPENING_RATINGS);
     lg.regularCalendar = createFoRegularCalendar('nhl', lg.season);
+    lg.roundGoals = { v: 1, season: lg.season, team: abbr, rounds: [] };
     worldId.current = newSimulationWorldId();
     lg.inSeasonRatings = true;
     setSaveError(false);
@@ -858,6 +860,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
         setGm(deskAfter);
       } else notes = nhlOffseason(lg, Math.random, myTeam);
       lg.regularCalendar = createFoRegularCalendar('nhl', lg.season);
+      if (lg.roundGoals?.v === 1) lg.roundGoals = { v: 1, season: lg.season, team: myTeam, rounds: [] };
       if (roundArchive) lg.roundArchive = roundArchive;
       setWaiverReceipt(null);
       /* Round 180: ownership re-reads the roster and sets next season's ask. */
@@ -1134,6 +1137,11 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     const next = hostSpendPoint(gm, tree, NHL_XP_LIVE);
     if (next) changeDesk(next);
   };
+  const keepScoredSeasonBeforeLeaving = (nextLeague: NhlLeague) => {
+    if (league?.roundGoals?.v !== 1) return;
+    const archive = archiveNhlFoRounds(league, myTeam, roundHistory.current, lastRound.current, champion ? { series, champion } : undefined);
+    if (archive) nextLeague.roundArchive = archive;
+  };
   /* Round 1561: take another club's seat in the same league, the second tap of an offer (the NFL board's takeSeat).
      The host reads the offer off the market itself (never trusted from the screen) and refuses anything else, leaving
      the league as it was. On a move: the new club, trust back to the start, its ask, a new stint on his record from
@@ -1150,6 +1158,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     });
     const r = nhlTakeSeat(lg, gm, { myTeam, trust, fired, mandate, pressTilt, seasonTradeLine }, legacy, teamId, label);
     if (!r) { setFeed(f => [hostOfferGoneLine(), ...f].slice(0, 6)); return; }
+    keepScoredSeasonBeforeLeaving(lg);
     const next = r.save;
     setLeague(lg);
     lastRound.current = null;
@@ -1196,6 +1205,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     });
     const r = hostSeasonAway({ host: nhlDeskHost, away: nhlAwayHost(myTeam), league: lg, desk, legacy, rng: Math.random });
     if (r.ok === false) { const why = hostAwayRefusalLine(nhlDeskHost.pack, r.reason); setFeed(f => [why, ...f].slice(0, 6)); return; }
+    keepScoredSeasonBeforeLeaving(lg);
     setLeague(lg);
     lastRound.current = null;
     roundHistory.current = null;
@@ -1289,7 +1299,12 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     gameClubs={{ edition: {
       sport: 'ice-hockey', competition: 'nhl-front-office', startYear: league.season,
       ...(worldId.current ? { worldId: worldId.current } : {}),
-    }, team: myTeam, label }} calendar={regularCalendar} archived={{ season: league.season, entries: archivedRounds, playoffSeries }} />;
+    }, team: myTeam, label }} calendar={regularCalendar}
+    scoredMatches={save.status === 'idle' ? (season, club, record) => readNhlRoundScoredMatches(
+      season === league.season ? league.roundGoals : archivedRounds.find(entry => entry.season === season)?.roundGoals,
+      season, club, record, worldId.current,
+    ) : undefined}
+    archived={{ season: league.season, entries: archivedRounds, playoffSeries }} />;
   const strength = Math.round(nhlStrength(my));
 
   /* Round 204: the facts each box carries, decided in src/lib/foHub.ts so

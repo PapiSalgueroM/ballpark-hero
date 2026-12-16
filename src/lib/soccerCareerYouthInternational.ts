@@ -1,6 +1,6 @@
 import type { YouthWorldCupId, YouthWorldCupStage } from '@/data/soccerYouthWorldCup2025';
 import { keyedRng } from '@/lib/keyedRng';
-import { eligibleYouthWorldCups, findYouthWorldCupEdition, readYouthWorldCupEntry, youthWorldCupGroupFixtures } from '@/lib/soccerYouthWorldCup';
+import { eligibleYouthWorldCups, findYouthWorldCupEdition, readYouthWorldCupEntry, youthWorldCupEditionCount, youthWorldCupGroupFixtures } from '@/lib/soccerYouthWorldCup';
 import { drawHistoricalYouthWorldCupKnockout, drawYouthWorldCupKnockout2025 } from '@/lib/soccerYouthWorldCupKnockout';
 import { drawU17WorldCupKnockout2025 } from '@/lib/soccerYouthWorldCupU17Knockout';
 import { settleYouthWorldCupGroups } from '@/lib/soccerYouthWorldCupStandings';
@@ -110,7 +110,7 @@ function knockoutFixtures(run: YouthInternationalRun) {
   if (!group || !edition) return null;
   const draw = (winners: KnockoutWinners): readonly KnockoutFixture[] | null => {
     if (group.editionId === 'u17-2025') return drawU17WorldCupKnockout2025(group, winners);
-    if (group.editionId === 'u20-2017' || group.editionId === 'u17-2017' || group.editionId === 'u20-2019'
+    if (group.editionId === 'u20-2015' || group.editionId === 'u20-2017' || group.editionId === 'u17-2017' || group.editionId === 'u20-2019'
       || group.editionId === 'u17-2019' || group.editionId === 'u20-2023' || group.editionId === 'u17-2023') {
       return drawHistoricalYouthWorldCupKnockout(group.editionId, group.groupFinishes, group.bestThirdGroups, winners);
     }
@@ -164,8 +164,7 @@ export function youthKnockoutProgress(run: YouthInternationalRun) {
 
 export function readYouthInternationalRuns(career: YouthCareer, saved: unknown): YouthInternationalRun[] | null {
   if (saved === undefined) return [];
-  // Each verified birth cohort can enter at most three supported editions.
-  if (!Array.isArray(saved) || saved.length > 3) return null;
+  if (!Array.isArray(saved) || saved.length > youthWorldCupEditionCount) return null;
   const birthYear = cohort(career);
   if (birthYear === null) return null;
   const seen = new Set<YouthWorldCupId>();

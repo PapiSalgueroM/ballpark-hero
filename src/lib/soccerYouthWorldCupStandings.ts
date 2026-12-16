@@ -27,7 +27,8 @@ type ScoredFixture = ReturnType<typeof youthWorldCupGroupFixtures>[number] & You
 type StandingComparison = (a: YouthWorldCupStanding, b: YouthWorldCupStanding) => number;
 const byPoints: StandingComparison = (a, b) => b.points - a.points;
 const byScoring: StandingComparison = (a, b) => b.goalDifference - a.goalDifference || b.goalsFor - a.goalsFor;
-const byPerformance: StandingComparison = (a, b) => byPoints(a, b) || byScoring(a, b) || a.conduct - b.conduct;
+const byGroupScore: StandingComparison = (a, b) => byPoints(a, b) || byScoring(a, b);
+const byPerformance: StandingComparison = (a, b) => byGroupScore(a, b) || a.conduct - b.conduct;
 const wholeNonNegative = (value: number) => Number.isSafeInteger(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER / 3;
 
 function tiedBlocks(rows: readonly YouthWorldCupStanding[], compare: StandingComparison) {
@@ -88,7 +89,8 @@ function tally(group: YouthWorldCupGroupId, nations: readonly string[], fixtures
 
 /**
  * The 2025 editions use the tied-sides mini-table before all-group scoring.
- * In 2019 and 2023, overall goal difference and goals came before the mini-table.
+ * Earlier editions use overall goal difference and goals before the mini-table.
+ * The 2015 U-20 edition uses lots without a conduct tiebreak.
  * U-17 also ranks each seed pool across groups.
  * FIFA U-20 World Cup regulations Art. 13 https://digitalhub.fifa.com/m/26983ccd3059721a/original/Regulations-for-the-FIFA-U20-World-Cup-Chile-2025_EN.pdf#page=22
  * FIFA U-17 World Cup regulations Art. 13 https://digitalhub.fifa.com/m/5c308779ec05eb77/original/FU17WC25-regulations_EN-1.pdf#page=25
@@ -118,9 +120,8 @@ export function settleYouthWorldCupGroups(
   if (lots.size !== lotOrder.length || !lotOrder.every(nation => nations.has(nation))) return null;
 
   const tables: { group: YouthWorldCupGroupId; rows: YouthWorldCupStanding[] }[] = [];
-  const groupTie = edition.year < 2025
-    ? (a: YouthWorldCupStanding, b: YouthWorldCupStanding) => byPoints(a, b) || byScoring(a, b)
-    : byPoints;
+  const groupTie = edition.year < 2025 ? byGroupScore : byPoints;
+  const performance = editionId === 'u20-2015' ? byGroupScore : byPerformance;
   for (const group of edition.groups) {
     const matches = scored.filter(fixture => fixture.group === group.id);
     const rows = [...tally(group.id, group.teams, matches).values()];
@@ -134,7 +135,7 @@ export function settleYouthWorldCupGroups(
       const resolved = rank(block, (a, b) => {
         const headA = mini.get(a.nation)!;
         const headB = mini.get(b.nation)!;
-        return byPoints(headA, headB) || byScoring(headA, headB) || byPerformance(a, b);
+        return byGroupScore(headA, headB) || performance(a, b);
       }, lots);
       if (!resolved) return null;
       ranked.push(...resolved);
@@ -143,7 +144,7 @@ export function settleYouthWorldCupGroups(
   }
 
   const groupFinishes = tables.map(({ group, rows }) => ({ group, teams: rows.map(row => row.nation) }));
-  const rankedThirds = rank(tables.map(table => table.rows[2]), byPerformance, lots,
+  const rankedThirds = rank(tables.map(table => table.rows[2]), performance, lots,
     edition.bestThirdPlaces, edition.roundOf === 16);
   if (!rankedThirds) return null;
   const bestThirdGroups = rankedThirds.map(row => row.group);

@@ -6,6 +6,7 @@ import { recordCompletion } from '@/lib/completions';
 import type { PlayerEntity } from '@/lib/playerSearch';
 import { fetchWhoAmIPool, whoAmIPlayerFromEntity, type WhoAmIPlayer } from '@/lib/whoAmI';
 import { WHO_AM_I_ROUND_KEY } from '@/lib/whoAmIRoundSave';
+import { hasPendingSaves, settlePendingSaves } from '@/lib/safeStorage';
 import WhoAmI from '@/pages/WhoAmI';
 
 vi.mock('@/lib/whoAmI', async original => ({
@@ -236,6 +237,65 @@ describe('Who Am I guess lookup ownership', () => {
     cleanup();
     const reopened = openGame();
     expect(await reopened.findByRole('heading', { name: 'Found him in 1 guess' })).toBeVisible();
+    expect(recordCompletion).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an ignored ordinary guess available for exact retry before a refresh', async () => {
+    const view = await start();
+    const playing = roundBytes();
+    const put = Storage.prototype.setItem;
+    const ignore = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key !== WHO_AM_I_ROUND_KEY) put.call(this, key, value);
+    });
+    lookup.mockResolvedValueOnce(second);
+    await act(async () => click(view, 'Guess Fixture Birch'));
+    const prepared = ignore.mock.calls.find(([key]) => key === WHO_AM_I_ROUND_KEY)?.[1];
+    expect(JSON.parse(prepared!).guesses).toHaveLength(1);
+    expect(view.getByText('24 left')).toBeVisible();
+    expect(roundBytes()).toBe(playing);
+    expect(hasPendingSaves()).toBe(true);
+    act(() => expect(settlePendingSaves()).toBe(false));
+    expect(ignore).toHaveBeenLastCalledWith(WHO_AM_I_ROUND_KEY, prepared);
+
+    ignore.mockRestore();
+    click(view, 'Retry round save');
+    expect(roundBytes()).toBe(prepared);
+    expect(hasPendingSaves()).toBe(false);
+    view.unmount();
+    const reopened = openGame();
+    expect(await reopened.findByText('24 left')).toBeVisible();
+    expect(roundBytes()).toBe(prepared);
+    expect(recordCompletion).not.toHaveBeenCalled();
+  });
+
+  it('records an ignored terminal result only after exact bytes are accepted before refresh', async () => {
+    const view = await start();
+    const playing = roundBytes();
+    const put = Storage.prototype.setItem;
+    const ignore = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key !== WHO_AM_I_ROUND_KEY) put.call(this, key, value);
+    });
+    lookup.mockResolvedValueOnce(first);
+    await act(async () => click(view, 'Guess Fixture Alder'));
+    const prepared = ignore.mock.calls.find(([key]) => key === WHO_AM_I_ROUND_KEY)?.[1];
+    expect(JSON.parse(prepared!).phase).toBe('won');
+    expect(roundBytes()).toBe(playing);
+    expect(view.getByRole('heading', { name: 'Found him in 1 guess' })).toBeVisible();
+    expect(recordCompletion).not.toHaveBeenCalled();
+    expect(hasPendingSaves()).toBe(true);
+    act(() => expect(settlePendingSaves()).toBe(false));
+
+    ignore.mockRestore();
+    act(() => {
+      expect(settlePendingSaves()).toBe(true);
+      expect(roundBytes()).toBe(prepared);
+      expect(recordCompletion).toHaveBeenCalledExactlyOnceWith('/who-am-i', undefined, 'FixtureBaller');
+    });
+    expect(hasPendingSaves()).toBe(false);
+    view.unmount();
+    const reopened = openGame();
+    expect(await reopened.findByRole('heading', { name: 'Found him in 1 guess' })).toBeVisible();
+    expect(roundBytes()).toBe(prepared);
     expect(recordCompletion).toHaveBeenCalledTimes(1);
   });
 

@@ -23,6 +23,7 @@ import ThroughBallBoard from "@/components/soccer-career/ThroughBallBoard";
 import { DRILL_META, drillForPosition, drillStatFor, type DrillKind } from "@/lib/careerDrills";
 import feedback from "./TrainingFeedback.module.css";
 import { usePracticeClock } from "@/hooks/usePracticeClock";
+import { settlePendingSaves } from "@/lib/safeStorage";
 
 /* Round 468: "arcade" is the position drill, played on the shared arcade
    engine in DrillBoard. It sits beside the Round 81 tiles rather than
@@ -111,7 +112,11 @@ export default function TrainingPanel({ career, available, onComplete, onDrill, 
 
   const toMenu = () => { clock.reset(); setShowRules(false); setScreen("menu"); };
   const openBoard = (next: Screen) => { clock.reset(); setShowRules(false); setScreen(next); };
-  const close = () => { clock.clearAll(); onClose(); };
+  const close = () => {
+    if (screen === "press" && !settlePendingSaves()) return;
+    clock.clearAll();
+    onClose();
+  };
 
   const finish = (d: TrainingDrill, sc: number, reading = false) => {
     clock.clearAll();

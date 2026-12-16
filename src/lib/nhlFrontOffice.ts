@@ -10,6 +10,7 @@ import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
 import { FO_MAX_INJURY_ROUNDS, type FoRoundGameOutcome, type FoRoundInjury, type FoRoundInjuryReceipt } from './foRoundHistory';
 import type { FoRegularCalendar } from './foRegularCalendar';
 import type { NhlArchivedRoundSeason } from './nhlFoRoundArchive';
+import { nhlSeasonGoals, settleNhlFixtureGoals, type NhlSeasonGoals } from './nhlFoRoundGoals';
 import { FRONT_OFFICE_COMPETITION_RULES } from './simulationCompetitionRules';
 import { reviewFoRoundRatings, type FoGrowth } from './foRoundRating';
 /* Round 631: dead money and the no way back rule, shared by the four GM sims. */
@@ -101,6 +102,7 @@ export interface NhlLeague {
   schedule?: FoSchedule;
   regularCalendar?: FoRegularCalendar;
   roundArchive?: NhlArchivedRoundSeason[];
+  roundGoals?: NhlSeasonGoals;
   goalieTrial?: NhlGoalieTrial;
 }
 
@@ -481,6 +483,8 @@ export function simNhlRound(league: NhlLeague, myTeam: string, rng: () => number
     ? nhlStrength({ ...trialClub, contributors: { ...usual, goalie: prospect.id } }) - nhlStrength(trialClub) : null;
   let myGames = 0, trialStarts = 0;
   const gameOutcomes: FoRoundGameOutcome[] = [];
+  const goalSeason = nhlSeasonGoals(league.roundGoals, league.season, myTeam);
+  const ownGoals: NhlSeasonGoals['rounds'][number]['games'] = [];
   const loseGame = (loser: NhlGmTeam, isMe: boolean) => {
     const overtime = rng() < 0.25;
     if (overtime) { loser.otLosses += 1; if (isMe) myOtl += 1; }
@@ -497,7 +501,8 @@ export function simNhlRound(league: NhlLeague, myTeam: string, rng: () => number
     const startEdge = trialStart ? trialEdge : 0;
     const p = nhlWinProb(me, them, (opts?.edges?.[abbr] ?? 0) + (abbr === myTeam ? startEdge : 0),
       (opts?.edges?.[opp] ?? 0) + (opp === myTeam ? startEdge : 0));
-    const homeWon = rng() < p;
+    const draw = rng();
+    const homeWon = draw < p;
     let overtime: boolean;
     if (homeWon) {
       me.wins += 1; if (abbr === myTeam) myW += 1;
@@ -506,10 +511,16 @@ export function simNhlRound(league: NhlLeague, myTeam: string, rng: () => number
       them.wins += 1; if (opp === myTeam) myW += 1;
       overtime = loseGame(me, abbr === myTeam);
     }
-    if (opts?.recordGameOutcomes && league.schedule?.[league.round - 1] && (abbr === myTeam || opp === myTeam)) {
-      gameOutcomes.push({ fixtureIndex, home: abbr, away: opp, winner: homeWon ? abbr : opp, overtime });
+    if ((opts?.recordGameOutcomes || goalSeason) && league.schedule?.[league.round - 1] && (abbr === myTeam || opp === myTeam)) {
+      const game = { fixtureIndex, home: abbr, away: opp, winner: homeWon ? abbr : opp, overtime };
+      if (opts?.recordGameOutcomes) gameOutcomes.push(game);
+      if (goalSeason) ownGoals.push(settleNhlFixtureGoals(league.season, league.round, game, draw));
     }
   }, () => nhlBookSeason(league, rng));
+  if (goalSeason && goalSeason.rounds.length < NHL_FO_ROUNDS && ownGoals.length === NHL_GAMES_PER_ROUND
+    && !goalSeason.rounds.some(row => row?.round === league.round)) {
+    goalSeason.rounds.push({ round: league.round, games: ownGoals });
+  }
   if (league.inSeasonRatings) reviewFoRoundRatings(league, {
     sport: 'nhl', rounds: NHL_FO_ROUNDS, youngThrough: 23, declineFrom: p => p.pos === 'G' ? 34 : 31,
     acceleratedFrom: 37, marketDeclineFrom: 32, floor: 63,

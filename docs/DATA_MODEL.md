@@ -81,3 +81,5 @@ Classic NBA earned draft history stores the old season, recorded cursor range, p
 Optional MLB October scorebooks retain both club run totals in played series order. The reader reconciles them with the bracket, the clinch and any accepted pitching decisions. Modeled games omit dates and venue. [October archive](audits/MLB-FRONT-OFFICE-OCTOBER-SCORES-2026-12-15.md)
 
 An eligible College Basketball Dynasty can reserve the versioned March draw tape after round 10. The saved stage retains only completed outcomes. Its reader verifies the prefix and the remaining draw count before admitting another stage. The final stage records the award, title and finished season. [Dated postseason](audits/CBB-DATED-MARCH-ADVANCE-2026-12-15.md)
+
+The optional NHL Front Office regular-season goal book records the managed club's final counts against its accepted bookings and winner. Each overtime result must have a one-goal margin. Invalid goals leave independently accepted outcomes and calendar information available. Earlier careers keep their winner-only data. [Goal archive](audits/NHL-FRONT-OFFICE-REGULAR-GOALS-2026-12-15.md)

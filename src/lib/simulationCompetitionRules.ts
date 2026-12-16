@@ -70,6 +70,10 @@ export const MLB_FRONT_OFFICE_OCTOBER_RULES = {
   postseason: { firstRound: MLB_FRONT_OFFICE_REGULAR_ROUNDS + 1, lastRound: MLB_FRONT_OFFICE_REGULAR_ROUNDS + MLB_OCTOBER_SERIES_COUNT },
 } as const;
 
+export const NHL_FRONT_OFFICE_SCORED_RULES = {
+  ...FRONT_OFFICE_COMPETITION_RULES.nhl, competition: 'nhl-front-office-regular-scores', version: 'nhl-front-office-regular-scores-v1',
+} as const;
+
 interface SimulationCompetitionRules {
   sport: 'soccer' | 'basketball' | 'american-football' | 'baseball' | 'ice-hockey';
   version: string;
@@ -93,6 +97,7 @@ const competitions = {
   [MLB_FRONT_OFFICE_SCORED_RULES.competition]: MLB_FRONT_OFFICE_SCORED_RULES,
   [MLB_FRONT_OFFICE_OCTOBER_RULES.competition]: MLB_FRONT_OFFICE_OCTOBER_RULES,
   'nhl-front-office': FRONT_OFFICE_COMPETITION_RULES.nhl,
+  [NHL_FRONT_OFFICE_SCORED_RULES.competition]: NHL_FRONT_OFFICE_SCORED_RULES,
 } satisfies Record<string, SimulationCompetitionRules>;
 
 type Competitions = typeof competitions;

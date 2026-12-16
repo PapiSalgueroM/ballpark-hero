@@ -32,6 +32,7 @@ import { BestSoFar, SeasonOddsLines } from '@/components/perfect-season/SeasonOd
 import { SeasonVerdict } from '@/components/perfect-season/SeasonVerdict';
 import { NhlCupSeries } from '@/components/perfect-season/NhlCupSeries';
 import { makeCupRun } from '@/lib/nhlCupSeries';
+import { holdPendingSave } from '@/lib/safeStorage';
 import {
   decodeNhlDailyDraft, nhlDailyDraftKey, nhlDailyWheelIdentity, readNhlDailyDraft, writeNhlDailyDraft,
   NHL_DAILY_REROLLS, NHL_DAILY_SPIN_TRIES, type NhlPerfectSeasonDraft,
@@ -185,6 +186,7 @@ const PerfectSeasonNhl = () => {
     const raw = writeNhlDailyDraft(todayStr, wheelIdentity.current, draft);
     if (raw !== null) heldDraft.current = raw;
     setDailySaveWarning(raw === null);
+    return raw !== null;
   }, [todayStr]);
 
   const chooseMode = (m: GameMode) => {
@@ -356,9 +358,17 @@ const PerfectSeasonNhl = () => {
     credit();
   }, [readyToRecord, sim, overall, mode, todayStr, spins, teamNames, dailyTheme, recordBest, reopenResult, takeNewerDaily, saveDaily]);
 
-  const retryDraftSave = () => {
-    if (!takeNewerDaily() && lastDraft.current) storeDraft(lastDraft.current);
-  };
+  const retryDraftSave = useCallback(() => {
+    if (spinning.current) return false;
+    if (takeNewerDaily() || !lastDraft.current) return true;
+    return storeDraft(lastDraft.current);
+  }, [takeNewerDaily, storeDraft]);
+
+  useEffect(() => {
+    if (mode === 'daily' && dailySaveWarning && (phase === 'spin' || phase === 'spinning' || phase === 'draft')) {
+      return holdPendingSave(retryDraftSave);
+    }
+  }, [dailySaveWarning, mode, phase, retryDraftSave]);
 
   const skipSim = () => setRevealed(NHL_GAMES);
 

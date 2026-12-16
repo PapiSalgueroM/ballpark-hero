@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { PassingPitch, PitchBall } from '@/components/soccer-career/PassingPitch';
+import { useLocalCareerSave } from '@/hooks/useLocalCareerSave';
 import { pressBoards, squareName } from '@/lib/breakThePress';
-import { safeLocalStorage, safeSetItem } from '@/lib/safeStorage';
+import { safeLocalStorage } from '@/lib/safeStorage';
 import {
   coverDistance, CUP_KEY, cupTies, currentCounter, NEXT_TIE, playCupMove, readCup, replayCup, startCup,
   type CupReceipt, type CupState,
@@ -10,7 +11,7 @@ import {
 const button = 'min-h-11 rounded-lg border px-3 py-2 text-sm font-semibold';
 const primary = button + ' bg-primary text-primary-foreground';
 
-function DefensivePitch({ state, onMove }: { state: CupState; onMove: (square: number) => void }) {
+function DefensivePitch({ state, pending, onMove }: { state: CupState; pending: boolean; onMove: (square: number) => void }) {
   const [armed, setArmed] = useState(false);
   const pitch = useRef<HTMLDivElement>(null);
   useEffect(() => { pitch.current?.focus({ preventScroll: true }); }, []);
@@ -25,7 +26,7 @@ function DefensivePitch({ state, onMove }: { state: CupState; onMove: (square: n
         const distance = coverDistance(state.defender, square);
         const enabled = distance <= 1 || (state.recovery && armed && distance === 2);
         const label = distance === 0 ? 'Hold at ' : distance === 2 ? 'Spend recovery at ' : 'Cover ';
-        return <button type="button" key={square} disabled={!enabled} aria-label={label + squareName(square)}
+        return <button type="button" key={square} disabled={!enabled || pending} aria-label={label + squareName(square)}
           className={'relative grid min-h-11 place-items-center border border-white/20 text-[11px] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white ' + (enabled ? 'bg-emerald-800' : '')}
           onClick={event => { if (event.detail === 0) pitch.current?.focus({ preventScroll: true }); move(square); }}>
           <span className="absolute left-1 top-0 text-[9px] opacity-75">{squareName(square)}</span>
@@ -50,8 +51,10 @@ function resultText(line: CupReceipt) {
 
 export function TransitionCup({ onBack }: { onBack: () => void }) {
   const [initialRaw] = useState(() => safeLocalStorage.getItem(CUP_KEY));
-  const lastRaw = useRef(initialRaw);
   const [moves, setMoves] = useState<number[] | null>(() => readCup(initialRaw));
+  const save = useLocalCareerSave(CUP_KEY);
+  if (save.confirmed.current === undefined) save.confirmed.current = initialRaw;
+  const pending = save.status === 'pending';
   const [open, setOpen] = useState(false);
   const [rules, setRules] = useState(false);
   const [message, setMessage] = useState('');
@@ -63,24 +66,26 @@ export function TransitionCup({ onBack }: { onBack: () => void }) {
     if (open && state.phase === 'result') title.current?.focus({ preventScroll: true });
   }, [open, state.phase]);
 
-  const save = (next: number[]) => {
-    const raw = safeLocalStorage.getItem(CUP_KEY);
-    if (raw !== lastRaw.current) {
-      lastRaw.current = raw;
-      setMoves(readCup(raw));
-      setOpen(false);
-      setMessage('This cup changed in another tab. Open the latest run to continue.');
-      return;
-    }
-    const stored = safeSetItem(CUP_KEY, JSON.stringify(next));
-    lastRaw.current = safeLocalStorage.getItem(CUP_KEY);
+  const saveMoves = (next: number[]) => {
+    if (pending) return;
     setMoves(next);
     setOpen(true);
     setRules(false);
-    setMessage(stored ? '' : 'Progress is available for this visit. This browser could not save the cup.');
+    setMessage('');
+    save.write(JSON.stringify(next), {
+      continueOnFailure: true,
+      finish: result => {
+        if (result !== 'moved') return;
+        const raw = safeLocalStorage.getItem(CUP_KEY);
+        save.confirmed.current = raw;
+        setMoves(readCup(raw));
+        setOpen(false);
+        setMessage('This cup changed in another tab. Open the latest run to continue.');
+      },
+    });
   };
   const play = (move: number) => {
-    if (moves && playCupMove(state, move)) save([...moves, move]);
+    if (moves && playCupMove(state, move)) saveMoves([...moves, move]);
   };
   const attackScore = state.attack.result === 'won' ? 1 : 0;
   return <section aria-label="Transition Cup" className="space-y-3 p-4">
@@ -88,9 +93,14 @@ export function TransitionCup({ onBack }: { onBack: () => void }) {
       <h3 ref={title} tabIndex={-1} className="text-lg font-black">
         {open && finished ? (last.advanced ? 'Transition Cup won' : 'Cup run ended') : 'Transition Cup'}
       </h3>
-      <button type="button" className={button} onClick={onBack}>Back to practice</button>
+      <button type="button" className={button} onClick={() => { if (save.retry()) onBack(); }}>Back to practice</button>
     </div>
     {message && <p role="status" className="text-xs">{message}</p>}
+    {pending && <p role="status" className="text-xs">Saving your cup progress...</p>}
+    {save.status === 'failed' && <div className="space-y-1">
+      <p role="status" className="text-xs">Your cup progress is still here. Retry the save before leaving practice.</p>
+      <button type="button" className={button} onClick={() => save.retry()}>Retry cup save</button>
+    </div>}
     {open && <button type="button" className={button} aria-label="Transition Cup rules" aria-expanded={rules} onClick={() => setRules(!rules)}>?</button>}
     {(!open || rules) && <div className="space-y-2 rounded-lg border bg-muted/20 p-3 text-sm">
       <p>Win a quarterfinal, semifinal and final against simulated training teams. Each tie gives you one attack and one counter to defend. A level score sends you to a deciding counter. Intercept it to advance.</p>
@@ -100,27 +110,27 @@ export function TransitionCup({ onBack }: { onBack: () => void }) {
       <p className="text-xs text-muted-foreground">Tap a player or square, or use Tab and Enter. Shirt numbers work on the passing pitch. Every move saves on this device. This practice cup has its own results.</p>
     </div>}
     {!open ? <button type="button" className={primary} onClick={() => {
-      if (moves) setOpen(true); else save([]);
+      if (moves) setOpen(true); else saveMoves([]);
     }}>{moves ? (finished ? 'Open cup result' : 'Resume ' + tie.name.toLowerCase()) : 'Start cup'}</button> : <>
       <p className="text-sm font-bold">{tie.name} · {tie.opponent}</p>
       {state.phase === 'attack' && <>
         <p role="status" className="text-sm">Your attack · {pressBoards[state.round].name}. {pressBoards[state.round].budget - state.attack.passes} passes left.</p>
         <p className="text-xs text-muted-foreground">Scout report: {tie.counter.scout}</p>
-        <PassingPitch state={state.attack} active onPass={play} />
+        <PassingPitch state={state.attack} active={!pending} onPass={play} />
       </>}
       {(state.phase === 'defend' || state.phase === 'tiebreak') && <>
         <p className="font-bold">{state.phase === 'tiebreak'
           ? 'Level at ' + attackScore + '-' + attackScore + '. Defend the deciding counter.'
           : 'Your attack ' + (attackScore ? 'scored' : 'ended without a goal') + '. Defend their reply.'}</p>
-        <DefensivePitch key={state.round + state.phase} state={state} onMove={play} />
+        <DefensivePitch key={state.round + state.phase} state={state} pending={pending} onMove={play} />
       </>}
       {state.phase === 'result' && <>
         <ul className="divide-y rounded-lg border px-3 text-sm" aria-label="Cup results">
           {state.receipts.map(line => <li key={line.round} className="py-2"><strong>{cupTies[line.round].name}</strong> · {resultText(line)} · {line.advanced ? 'Won' : 'Out'}</li>)}
         </ul>
         <p className="text-xs text-muted-foreground">{state.recovery ? 'Recovery run available' : 'Recovery run used'}</p>
-        {finished ? <button type="button" className={primary} onClick={() => save([])}>Replay the same draw</button>
-          : <button type="button" className={primary} onClick={() => play(NEXT_TIE)}>Play {cupTies[state.round + 1].name.toLowerCase()}</button>}
+        {finished ? <button type="button" className={primary} disabled={pending} onClick={() => saveMoves([])}>Replay the same draw</button>
+          : <button type="button" className={primary} disabled={pending} onClick={() => play(NEXT_TIE)}>Play {cupTies[state.round + 1].name.toLowerCase()}</button>}
       </>}
     </>}
   </section>;

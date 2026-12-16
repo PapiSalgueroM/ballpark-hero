@@ -13,16 +13,18 @@ const control = process.env.SOCCER_YOUTH_CONTROL ?? process.env.SOCCER_YOUTH_202
 assert(['', 'accept-refused-write'].includes(control));
 const poland = process.argv.includes('--poland-2019');
 const korea = process.argv.includes('--korea-2017');
-assert(!(poland && korea));
+const zealand = process.argv.includes('--new-zealand-2015');
+assert([poland, korea, zealand].filter(Boolean).length <= 1);
 const route = '/soccer-career';
 const careerUrl = new URL(route, site).href;
 const key = 'soccerCareerSave';
 const otherSlot = key + '-slot-2';
 const fenceKey = 'dukb-fence:' + key;
-const [startYear, cupYear, nation, host, group, era, seed, winner] = korea
-  ? [2015, 2017, 'South Korea', 'South Korea', 'A', 'Late 2010s (2015 start)', 0x161, 'Iran']
-  : poland ? [2015, 2019, 'Ecuador', 'Poland', 'B', 'Late 2010s (2015 start)', 0x69, 'Italy']
-    : [2020, 2023, 'Argentina', 'Argentina', 'A', '2020s (2020 start)', 0x16, 'Slovakia'];
+const [startYear, cupYear, nation, host, group, era, seed, winner] = zealand
+  ? [2015, 2015, 'USA', 'New Zealand', 'A', 'Late 2010s (2015 start)', 0x199, 'Austria']
+  : korea ? [2015, 2017, 'South Korea', 'South Korea', 'A', 'Late 2010s (2015 start)', 0x161, 'Iran']
+    : poland ? [2015, 2019, 'Ecuador', 'Poland', 'B', 'Late 2010s (2015 start)', 0x69, 'Italy']
+      : [2020, 2023, 'Argentina', 'Argentina', 'A', '2020s (2020 start)', 0x16, 'Slovakia'];
 const years = Array.from({ length: cupYear - startYear + 1 }, (_, index) => startYear + index);
 const edition = 'u20-' + cupYear;
 const title = cupYear + ' U-20 World Cup';
@@ -30,7 +32,11 @@ const player = host + ' ' + cupYear + ' Youth Run';
 const worldId = seed.toString(16).padStart(32, '0');
 const admitted = '[data-soccer-admitted]';
 
-const groups = korea ? [
+const groups = zealand ? [
+  [2, '2015-05-30', 'USA', 'Myanmar', '0-0', 'balanced'],
+  [13, '2015-06-02', 'New Zealand', 'USA', '2-0', 'balanced'],
+  [26, '2015-06-05', 'Ukraine', 'USA', '0-1', 'balanced'],
+] : korea ? [
   [1, '2017-05-20', 'South Korea', 'Guinea', '3-4', 'balanced'],
   [13, '2017-05-23', 'South Korea', 'Argentina', '1-0', 'balanced'],
   [25, '2017-05-26', 'England', 'South Korea', '2-3', 'balanced'],
@@ -43,7 +49,13 @@ const groups = korea ? [
   [14, '2023-05-23', 'Argentina', 'Guatemala', '1-0', 'attack'],
   [28, '2023-05-26', 'New Zealand', 'Argentina', '2-0', 'balanced'],
 ];
-const bracket = korea ? [
+const bracket = zealand ? [
+  ['round-of-16', 'round of 16', [37, 38, 39, 40, 41, 42, 43, 44], [37, '2015-06-10', 'Argentina', 'USA', '0-1']],
+  ['quarterfinal', 'quarterfinals', [45, 46, 47, 48], [46, '2015-06-14', 'USA', 'Nigeria', '4-1']],
+  ['semifinal', 'semifinals', [49, 50], [50, '2015-06-17', 'Myanmar', 'USA', '1-0']],
+  ['third-place', 'third-place match', [51], [51, '2015-06-20', 'Colombia', 'USA', '0-0', '5-4 on penalties']],
+  ['final', 'final', [52]],
+] : korea ? [
   ['round-of-16', 'round of 16', [37, 38, 39, 40, 41, 42, 43, 44], [38, '2017-05-30', 'South Korea', 'Portugal', '1-0', 'after extra time']],
   ['quarterfinal', 'quarterfinals', [45, 46, 47, 48], [45, '2017-06-04', 'South Korea', 'USA', '1-0']],
   ['semifinal', 'semifinals', [49, 50], [49, '2017-06-08', 'South Korea', 'Argentina', '0-1']],
@@ -164,6 +176,17 @@ async function settleSeason(page, save, year) {
   throw new Error('The normal ' + year + ' season did not return to its career hub.');
 }
 
+async function signFirstContract(page, previous) {
+  await button(page, 'Next Year').click();
+  let save = await savedChange(page, previous.raw);
+  assert.deepEqual([save.career.phase, save.career.seasons.at(-1).year, save.career.age], ['contract_offer', startYear + 1, 17]);
+  await button(page, 'Review contract with ' + save.career.pendingOffers[0].club.name).click();
+  await button(page.locator('[data-soccer-offer-review]'), 'Sign contract').click();
+  save = await acknowledgeChance(page, await savedChange(page, save.raw));
+  assert.equal(save.career.phase, 'playing');
+  return save;
+}
+
 async function createCareer(page) {
   await page.getByLabel('Player Name').fill(player);
   for (const [label, option] of [['Nationality', nation], ['Position', 'Striker'], ['Starting Era', era]]) {
@@ -185,14 +208,25 @@ async function createCareer(page) {
   let save = await accepted(page);
   assert.deepEqual([save.career.phase, save.career.nationality, save.career.seasons[0].year, save.career.age,
     save.career.playedMatchArchive.worldId], ['youth', nation, startYear, 16, worldId]);
+  if (cupYear === startYear) {
+    // A new youth save gains its defaults on first hydration. Keep the full comparison on every later reopen.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const hydrated = await accepted(page);
+    const assets = ['ladder', 'bricks', 'cleats', 'screens', 'spark'];
+    const money = {
+      seed: 2823209975, vault: 0,
+      hold: Object.fromEntries(assets.map(asset => [asset, 0])),
+      cost: Object.fromEntries(assets.map(asset => [asset, 0])),
+      price: Object.fromEntries(assets.map(asset => [asset, 100])),
+      hist: Object.fromEntries(assets.map(asset => [asset, [100]])),
+      log: [], year: 0, age: 0, won: 0, lost: 0,
+      cPlays: 0, cNet: 0, cYear: 0, cShut: false, aYear: 0, aBest: 0, aPlays: 0,
+    };
+    assert.deepEqual(hydrated.career, { ...save.career, badSeasonStreak: 0, frozenOut: 0, money, sponsorBonus: 0, story: [] });
+    return exactReload(page, hydrated);
+  }
   assert.equal(await page.getByText(title, { exact: true }).count(), 0);
-  await button(page, 'Next Year').click();
-  save = await savedChange(page, save.raw);
-  assert.deepEqual([save.career.phase, save.career.seasons.at(-1).year, save.career.age], ['contract_offer', startYear + 1, 17]);
-  await button(page, 'Review contract with ' + save.career.pendingOffers[0].club.name).click();
-  await button(page.locator('[data-soccer-offer-review]'), 'Sign contract').click();
-  save = await acknowledgeChance(page, await savedChange(page, save.raw));
-  assert.equal(save.career.phase, 'playing');
+  save = await signFirstContract(page, save);
 
   for (const year of years.slice(2)) {
     const actionBar = page.locator('[data-career-action-bar]');
@@ -296,7 +330,7 @@ async function playCup(page, initial) {
     await verifyResult(recorded, own[0], match.slice(0, 5));
     assert.equal(await recorded.getByRole('listitem').count(), index + 1);
   }
-  await details.getByText('Group finish 2 · Qualified', { exact: true }).waitFor();
+  await details.getByText('Group finish ' + (zealand ? 3 : 2) + ' · Qualified', { exact: true }).waitFor();
 
   for (const [index, [stage, label, numbers, match]] of bracket.entries()) {
     if (match) {
@@ -318,16 +352,18 @@ async function playCup(page, initial) {
       if (stage === 'third-place') {
         assert.equal(own[0].homeRegulation, own[0].awayRegulation);
         assert.deepEqual([own[0].extraTime, own[0].homePenalties, own[0].awayPenalties], [poland ? true : undefined, 5, 4]);
-        if (korea) assert.deepEqual([own[0].homeRegulation, own[0].awayRegulation], [0, 0]);
+        if (korea || zealand) assert.deepEqual([own[0].homeRegulation, own[0].awayRegulation], [0, 0]);
       }
     } else {
       const [final] = round.results;
+      const regulationGoals = zealand ? 2 : 0;
       assert.deepEqual([final.homeRegulation, final.awayRegulation, final.extraTime, final.homePenalties, final.awayPenalties],
-        [0, 0, true, undefined, undefined]);
-      const fixture = korea
-        ? [52, '2017-06-11', 'Argentina', 'Iran', '0-1', 'after extra time']
-        : poland ? [52, '2019-06-15', 'Italy', 'Colombia', '1-0', 'after extra time']
-          : [52, '2023-06-11', 'South Korea', 'Slovakia', '0-1', 'after extra time'];
+        [regulationGoals, regulationGoals, true, undefined, undefined]);
+      const fixture = zealand
+        ? [52, '2015-06-20', 'Austria', 'Myanmar', '3-2', 'after extra time']
+        : korea ? [52, '2017-06-11', 'Argentina', 'Iran', '0-1', 'after extra time']
+          : poland ? [52, '2019-06-15', 'Italy', 'Colombia', '1-0', 'after extra time']
+            : [52, '2023-06-11', 'South Korea', 'Slovakia', '0-1', 'after extra time'];
       await verifyResult(details, final, fixture);
     }
   }
@@ -347,20 +383,25 @@ async function playCup(page, initial) {
 
 async function reachNextEdition(page, previous) {
   const archived = previous.career.youthInternationals[0];
-  let save = previous;
-  for (const year of [2018, 2019]) {
+  let save = zealand ? await signFirstContract(page, previous) : previous;
+  assert.deepEqual(save.career.youthInternationals, [archived]);
+  const nextYear = zealand ? 2017 : 2019;
+  for (let year = save.career.seasons.at(-1).year + 1; year <= nextYear; year++) {
     const actionBar = page.locator('[data-career-action-bar]');
     await button(actionBar, /^(Next Season|Fast season)$/).click();
     save = await settleSeason(page, await savedChange(page, save.raw), year);
     assert.deepEqual(save.career.youthInternationals, [archived]);
   }
-  assert.deepEqual([save.career.age, save.career.seasons.at(-1).year], [20, 2019]);
+  assert.deepEqual([save.career.age, save.career.seasons.at(-1).year], [nextYear - startYear + 16, nextYear]);
   const past = await openCup(page);
-  await past.getByText('Iran won the cup.', { exact: true }).waitFor();
+  await past.getByText(winner + ' won the cup.', { exact: true }).waitFor();
   assert.equal(await button(past, /^(Play|Simulate) /).count(), 0);
-  const nextTitle = '2019 U-20 World Cup';
-  let next = await openCup(page, nextTitle, 'F', 'Poland');
-  const opening = [11, '2019-05-25', 'Portugal', 'South Korea', '1-1'];
+  const nextTitle = nextYear + ' U-20 World Cup';
+  const nextHost = zealand ? 'South Korea' : 'Poland';
+  let next = await openCup(page, nextTitle, 'F', nextHost);
+  const opening = zealand
+    ? [11, '2017-05-22', 'Ecuador', 'USA', '4-1']
+    : [11, '2019-05-25', 'Portugal', 'South Korea', '1-1'];
   await verifyUpcoming(next, opening);
   await next.getByRole('combobox', { name: 'Match approach' }).selectOption('balanced');
   await button(next, 'Play group match 1').click();
@@ -370,20 +411,22 @@ async function reachNextEdition(page, previous) {
   assert.deepEqual(other, previousCareer);
   assert.deepEqual(youthInternationals[0], previousRuns[0]);
   assert.deepEqual(youthInternationals.map(({ editionId, birthYear }) => [editionId, birthYear]),
-    [['u20-2017', 1999], ['u20-2019', 1999]]);
+    [[edition, 1999], ['u20-' + nextYear, 1999]]);
   assert.equal(youthInternationals[1].rounds[0].results.length, 12);
   const result = youthInternationals[1].rounds[0].results.find(row => row.playerGoals !== undefined);
-  assert.equal(result?.id, 'u20-2019:group:11');
+  assert.equal(result?.id, 'u20-' + nextYear + ':group:11');
   await exactReload(page, played);
-  next = await openCup(page, nextTitle, 'F', 'Poland');
+  next = await openCup(page, nextTitle, 'F', nextHost);
   await verifyResult(next, result, opening);
-  await (await openCup(page)).getByText('Iran won the cup.', { exact: true }).waitFor();
+  await (await openCup(page)).getByText(winner + ' won the cup.', { exact: true }).waitFor();
   return played;
 }
 
 const browser = await chromium.launch({ args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
 try {
-  for (const width of korea ? [320, 390, 1280] : [390, 1280]) {
+  const widths = process.env.SOCCER_YOUTH_WIDTHS?.split(',').map(Number) ?? (korea || zealand ? [320, 390, 1280] : [390, 1280]);
+  assert(widths.length > 0 && widths.every(width => [320, 390, 1280].includes(width)));
+  for (const width of widths) {
     const context = await browser.newContext({
       viewport: { width, height: 844 }, hasTouch: width < 768, reducedMotion: 'reduce', serviceWorkers: 'block',
       storageState: { cookies: [], origins: [{ origin: site.origin, localStorage: [
@@ -409,11 +452,14 @@ try {
       const opening = await createCareer(page);
       const completed = await playCup(page, opening);
       assert.deepEqual(completed.career.intStats, opening.career.intStats);
-      const closing = korea ? await reachNextEdition(page, completed) : completed;
+      const closing = korea || zealand ? await reachNextEdition(page, completed) : completed;
       assert.equal(await storage(page, otherSlot), 'other slot held');
       assert.deepEqual(errors, []);
       const hash = createHash('sha256').update(closing.raw).digest('hex');
-      if (korea) {
+      if (zealand) {
+        console.log('PASS 2015 U-20 ' + width + 'px ' + bundle + '. Normal 2015 age-16 USA creator, 52 results retained through Korea 2017. '
+          + 'Simulated bronze at 90 minutes and final after extra time. Exact save refusal, retry and reload ' + hash);
+      } else if (korea) {
         console.log('PASS 2017 U-20 ' + width + 'px ' + bundle + '. Normal 2015 age-16 creator to Korea 2017, 52 results retained '
           + 'when Poland 2019 opened. South Korea beat Portugal after extra time and Senegal 5-4 on penalties at 90 minutes for bronze. '
           + 'Exact save refusal, retry and reload ' + hash);

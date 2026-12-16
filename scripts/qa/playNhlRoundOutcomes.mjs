@@ -4,6 +4,7 @@
 // NHL_ROUND_OUTCOME_ARCHIVE=legacy uses the same played recap with its regular receipts removed.
 // Add --outcome-report to the NHL archive walk to exercise retry and check winner-only reports.
 // Add --injury-report to that walk to verify an actual diagnosis and reject an unsupported archived receipt.
+// Add --goal-scores to the NHL archive walk to check a new opening, accepted goals and earlier results.
 import '../lib/offlineTransport.cjs';
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
@@ -21,13 +22,15 @@ const archiveMode = process.env.NHL_ROUND_OUTCOME_ARCHIVE ?? '';
 assert(['', '1', 'legacy'].includes(archiveMode), 'Unknown NHL archive mode');
 const archive = archiveMode !== '';
 const legacyArchive = archiveMode === 'legacy';
-const checkCalendar = process.argv.includes('--calendar');
-const checkOutcomeReport = process.argv.includes('--outcome-report');
+const checkGoalScores = process.argv.includes('--goal-scores');
+const checkCalendar = checkGoalScores || process.argv.includes('--calendar');
+const checkOutcomeReport = checkGoalScores || process.argv.includes('--outcome-report');
 const checkInjuries = process.argv.includes('--injury-report');
 assert(!archive || (nhl && !control), 'The NHL archive walk has its own saved-outcome control.');
 assert(!checkCalendar || (archive && !legacyArchive));
 assert(!checkOutcomeReport || (nhl && archive && !legacyArchive));
 assert(!checkInjuries || checkOutcomeReport);
+assert(!(checkInjuries && checkGoalScores), 'Use a separate fixture for injury reports and goals.');
 const key = `${sport}-front-office-save-v1`;
 const team = 'BOS';
 const engine = nhl ? 'nhlFrontOffice' : 'mlbFrontOffice';
@@ -52,6 +55,8 @@ if (checkCalendar) {
   league.regularCalendar = createFoRegularCalendar('nhl', league.season);
   assert.deepEqual(league.regularCalendar, openingWindow);
 }
+const openingGoals = season => ({ v: 1, season, team, rounds: [] });
+if (checkGoalScores) league.roundGoals = openingGoals(league.season);
 league.inSeasonRatings = true;
 league.schedule = bookSeason(league, keyedRng(nhl ? 'NHL accepted outcome fixtures' : 'MLB accepted outcome schedule'));
 const initial = JSON.stringify({ league, myTeam: team, phase: 'hub', titles: 0, seasonsPlayed: 0, draftClass: null, picksLeft: 0,
@@ -77,8 +82,10 @@ const outcomes = checkInjuries ? [
 assert.deepEqual(outcomes.map(game => league.schedule[0][game.fixtureIndex]), outcomes.map(game => `${game.home}-${game.away}`));
 let injuryReport;
 if (checkOutcomeReport) {
-  const report = simNhlRound(structuredClone(league), team, keyedRng(seed), { recordGameOutcomes: true, recordInjuries: checkInjuries });
+  const simulated = structuredClone(league);
+  const report = simNhlRound(simulated, team, keyedRng(seed), { recordGameOutcomes: true, recordInjuries: checkInjuries });
   assert.deepEqual(report.gameOutcomes, outcomes);
+  if (checkGoalScores) checkSettledGoals(simulated.roundGoals.rounds[0], { round: 1, gameOutcomes: report.gameOutcomes });
   if (checkInjuries) {
     const player = league.teams[team].players.find(player => player.name === 'Casey Mittelstadt');
     injuryReport = { v: 1, entries: [[player.id, player.name, 2]] };
@@ -99,11 +106,26 @@ const labels = checkInjuries ? [
 ];
 if (process.argv.includes('--fixture-only')) {
   console.log(`${sport.toUpperCase()} ${league.season}: ${outcomes.length} fixtures and original outcomes verified for the opening round`);
+  if (checkGoalScores) console.log('NHL goal fixture verified exact winners and a one-goal overtime margin.');
   if (checkInjuries) console.log('Casey Mittelstadt: accepted engine diagnosis of 2 recovery rounds.');
   process.exit(0);
 }
 
-const browser = await chromium.launch({ args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
+function checkSettledGoals(goalRound, playedRound) {
+  assert.equal(goalRound.round, playedRound.round);
+  assert.equal(goalRound.games.length, 4);
+  goalRound.games.forEach(([index, home, away, homeGoals, awayGoals, overtime], i) => {
+    const saved = playedRound.gameOutcomes[i];
+    assert.deepEqual([index, home, away, overtime], [saved.fixtureIndex, saved.home, saved.away, saved.overtime]);
+    assert([homeGoals, awayGoals].every(score => Number.isInteger(score) && score >= 0));
+    assert.equal(homeGoals > awayGoals ? home : away, saved.winner);
+    assert.equal(homeGoals === awayGoals, false);
+    if (overtime) assert.equal(Math.abs(homeGoals - awayGoals), 1);
+  });
+}
+
+const browser = await chromium.launch({ args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+  '--disk-cache-size=8388608', '--media-cache-size=1048576'] });
 try {
   for (const width of [390, 1280]) {
     const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
@@ -111,10 +133,10 @@ try {
       await context.addInitScript(({ key, initial }) => {
         if (sessionStorage.getItem('front-office-outcome-proof')) return;
         sessionStorage.setItem('front-office-outcome-proof', '1');
-        localStorage.setItem(key, initial);
+        if (initial !== null) localStorage.setItem(key, initial);
         localStorage.setItem('cookie-consent', 'essential');
         localStorage.setItem('cookie-consent-v2', JSON.stringify({ version: 2, advertising: false, analytics: false, updatedAt: Date.now() }));
-      }, { key, initial });
+      }, { key, initial: checkGoalScores ? null : initial });
       await context.routeWebSocket('**/*', ws => ws.close());
       await context.route('**/*', route => new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort());
       const page = await context.newPage();
@@ -136,6 +158,7 @@ try {
       };
       const displayed = () => lines.getByRole('listitem').evaluateAll(items =>
         items.map(item => Array.from(item.children, node => node.textContent.trim())));
+      let firstRoundDisplay = labels;
       const expectWinnerOnly = async description => {
         await lines.waitFor();
         assert.deepEqual(await displayed(), labels);
@@ -145,6 +168,15 @@ try {
         JSON.parse(localStorage.getItem(key))?.lastRound?.round === number, { key, number });
 
       await page.goto(`${base.origin}/${sport}-front-office`);
+      if (checkGoalScores) {
+        await page.getByRole('button', { name: /Boston Bruins/ }).click();
+        await page.waitForFunction(key => localStorage.getItem(key) !== null, key);
+        const fresh = JSON.parse(await raw());
+        assert.deepEqual(fresh.league.roundGoals, openingGoals(fresh.league.season), 'The real opening enrolls only new worlds in goal scoring.');
+        assert.deepEqual(fresh.league.regularCalendar, openingWindow);
+        await page.evaluate(({ key, initial }) => localStorage.setItem(key, initial), { key, initial });
+        await page.reload();
+      }
       await open();
       assert.equal(await raw(), initial);
       await page.evaluate(sequence => {
@@ -152,15 +184,49 @@ try {
         let next = 0;
         Math.random = () => next < sequence.length ? sequence[next++] : random();
       }, draws);
+      if (checkGoalScores) {
+        await page.evaluate(key => {
+          const write = Storage.prototype.setItem;
+          window.goalWrite = { refused: null, allowed: false };
+          Storage.prototype.setItem = function(saveKey, value) {
+            if (this === localStorage && saveKey === key && !window.goalWrite.allowed && JSON.parse(value).lastRound?.round === 1) {
+              window.goalWrite.refused = value;
+              return;
+            }
+            return write.call(this, saveKey, value);
+          };
+        }, key);
+      }
       await page.getByRole('button', { name: /^Play Round 1\b/ }).click();
+      if (checkGoalScores) {
+        const retry = page.getByRole('button', { name: 'Retry save', exact: true });
+        await retry.waitFor();
+        assert.equal(await raw(), initial);
+        await expectWinnerOnly('NHL round score is held until the ignored write succeeds.');
+        const refused = await page.evaluate(() => {
+          window.goalWrite.allowed = true;
+          return window.goalWrite.refused;
+        });
+        assert(refused);
+        await retry.click();
+        await page.waitForFunction(({ key, refused }) => localStorage.getItem(key) === refused, { key, refused });
+      }
       await waitForSavedRound(1);
-      assert.deepEqual(JSON.parse(await raw()).roundHistory.rounds[0].gameOutcomes, outcomes);
-      assert.deepEqual(await displayed(), labels);
+      const firstSave = JSON.parse(await raw());
+      assert.deepEqual(firstSave.roundHistory.rounds[0].gameOutcomes, outcomes);
+      if (checkGoalScores) {
+        const goals = firstSave.league.roundGoals.rounds[0];
+        checkSettledGoals(goals, firstSave.roundHistory.rounds[0]);
+        firstRoundDisplay = goals.games.map(([, home, , homeGoals, awayGoals], i) => [
+          labels[i][0], labels[i][1] + ' · ' + (home === team ? [homeGoals, awayGoals] : [awayGoals, homeGoals]).join('-'),
+        ]);
+      }
+      assert.deepEqual(await displayed(), firstRoundDisplay);
       if (checkInjuries) {
         assert.deepEqual(JSON.parse(await raw()).lastRound.injuryReport, injuryReport);
         await expectInjury();
       }
-      if (checkOutcomeReport) await expectWinnerOnly('Current NHL Round 1 must keep the recorded outcomes without a goal score');
+      if (checkOutcomeReport && !checkGoalScores) await expectWinnerOnly('Current NHL Round 1 must keep the recorded outcomes without a goal score');
       if (checkCalendar) await expectPeriod(['2026-09-29', '2026-10-08']);
       await page.getByRole('button', { name: /^Play Round 2\b/ }).click();
       await waitForSavedRound(2);
@@ -179,12 +245,12 @@ try {
       await round.getByRole('combobox', { name: 'Played round' }).selectOption('1');
       await round.getByText(tally).waitFor();
       if (control) assert.equal(await lines.count(), 0, 'Invalid winner leaves only the older aggregate view');
-      else assert.deepEqual(await displayed(), labels);
+      else assert.deepEqual(await displayed(), firstRoundDisplay);
       if (checkInjuries) {
         assert.deepEqual(JSON.parse(accepted).roundHistory.rounds[0].injuryReport, injuryReport);
         await expectInjury();
       }
-      if (checkOutcomeReport) await expectWinnerOnly('Reloaded current NHL Round 1');
+      if (checkOutcomeReport && !checkGoalScores) await expectWinnerOnly('Reloaded current NHL Round 1');
       assert.equal(await raw(), accepted);
       assert.deepEqual(errors, []);
       console.log(`${width}px ${control || 'positive'} ${sport.toUpperCase()} outcome receipts passed`);
@@ -199,6 +265,10 @@ try {
         const recap = JSON.parse(recapBytes);
         assert.equal(recap.roundHistory.rounds.length, 20);
         assert.equal(recap.roundHistory.rounds.flatMap(row => row.gameOutcomes).length, 80);
+        if (checkGoalScores) {
+          assert.equal(recap.league.roundGoals.rounds.length, 20);
+          recap.league.roundGoals.rounds.forEach((goalRound, i) => checkSettledGoals(goalRound, recap.roundHistory.rounds[i]));
+        }
         if (legacyArchive) {
           assert(recap.lastRound && recap.postseason.series.length === 15);
           delete recap.roundHistory;
@@ -251,6 +321,10 @@ try {
         assert.equal(settled.league.season, recap.league.season + 1);
         assert.equal(settled.league.round, 1);
         const edition = settled.league.roundArchive[0];
+        if (checkGoalScores) {
+          assert.deepEqual(edition.roundGoals, recap.league.roundGoals);
+          assert.deepEqual(settled.league.roundGoals, openingGoals(settled.league.season));
+        }
         if (checkCalendar) {
           assert.deepEqual(edition.calendar, openingWindow);
           assert.deepEqual(settled.league.regularCalendar, nextWindow);
@@ -274,8 +348,8 @@ try {
         } else {
           await round.getByRole('combobox', { name: 'Played round' }).selectOption('1');
           await round.getByText(tally, { exact: true }).waitFor();
-          assert.deepEqual(await displayed(), labels);
-          if (checkOutcomeReport) await expectWinnerOnly('Archived NHL Round 1 must keep the same results without a goal score');
+          assert.deepEqual(await displayed(), firstRoundDisplay);
+          if (checkOutcomeReport && !checkGoalScores) await expectWinnerOnly('Archived NHL Round 1 must keep the same results without a goal score');
           if (checkInjuries) await expectInjury();
         }
         if (checkCalendar) {
@@ -292,7 +366,7 @@ try {
           await open();
           await round.getByRole('combobox', { name: 'Played round' }).selectOption('1');
           assert.equal(await period.count(), 0);
-          assert.deepEqual(await displayed(), labels);
+          assert.deepEqual(await displayed(), firstRoundDisplay);
           assert.equal(await raw(), damaged);
           await page.evaluate(({ key, rolled }) => localStorage.setItem(key, rolled), { key, rolled });
           await page.reload();
@@ -311,6 +385,32 @@ try {
           assert.deepEqual(errors, []);
           console.log(`${width}px NHL ${edition.season} playoffs-only archive reopened 15 exact series with no regular round rows`);
           continue;
+        }
+        if (checkGoalScores) {
+          for (const variant of ['two-goal OT margin', 'older winner-only']) {
+            const changed = JSON.parse(rolled);
+            const scoredEdition = changed.league.roundArchive[0];
+            if (variant === 'older winner-only') {
+              delete scoredEdition.roundGoals;
+              delete changed.league.roundGoals;
+            } else {
+              const goal = scoredEdition.roundGoals.rounds[0].games.find(game => game[5]);
+              assert(goal && Math.abs(goal[3] - goal[4]) === 1, 'The invalid margin control requires an actual one-goal overtime result.');
+              if (goal[3] > goal[4]) goal[3] += 1;
+              else goal[4] += 1;
+            }
+            const bytes = JSON.stringify(changed);
+            assert.notEqual(bytes, rolled);
+            await page.evaluate(({ key, bytes }) => localStorage.setItem(key, bytes), { key, bytes });
+            await page.reload();
+            await open();
+            await round.getByRole('combobox', { name: 'Played round' }).selectOption('1');
+            await round.getByText('Goal totals are unavailable for this round.').waitFor();
+            await expectWinnerOnly(variant);
+            assert.equal(await round.getByText('Playoff series', { exact: true }).count(), 1);
+            assert.equal(await raw(), bytes);
+          }
+          console.log(`${width}px NHL opened a scored world, verified all 80 settled goals, retried exact rollover, and reopened exact scores, the earlier winner-only report and an impossible overtime margin control.`);
         }
         if (checkInjuries) {
           for (const variant of ['legacy', 'unsupported version']) {
@@ -343,7 +443,7 @@ try {
         await open();
         await round.getByRole('combobox', { name: 'Played round' }).selectOption('1');
         await round.getByText(tally, { exact: true }).waitFor();
-        assert.deepEqual(await displayed(), labels);
+        assert.deepEqual(await displayed(), firstRoundDisplay);
         assert.equal(await round.getByText('Playoff series', { exact: true }).count(), 0);
         assert.equal(await raw(), badPostseasonBytes);
         edition.rounds[0].outcomes[0][0] = invalidWinner;
@@ -358,7 +458,7 @@ try {
         assert.equal(await raw(), damaged);
         assert.deepEqual(errors, []);
         console.log(`${width}px NHL offseason reopened 80 own-club outcomes and 15 series totals, with independent archived corruption controls`);
-        if (checkOutcomeReport) console.log(`${width}px NHL current, reloaded and archived reports kept the saved results without goal scores after exact refusal and retry.`);
+        if (checkOutcomeReport && !checkGoalScores) console.log(`${width}px NHL current, reloaded and archived reports kept the saved results without goal scores after exact refusal and retry.`);
       }
     } finally {
       await context.close();
