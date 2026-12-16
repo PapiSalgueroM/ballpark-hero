@@ -20,3 +20,7 @@ The continuous manager browser path completed 380 league scores, reconciled all 
 Save Keeper passed 887 interrupted writes across its 22 game fixtures. The missing boot initializer, missing render wait and write-on-boot controls each failed on their changed behavior. Save Fence passed 15 actual tab ordering checks and 26 source checks. Against the earlier tree `c4f94517a`, 1,987 seeded save payloads and RNG draw counts matched and four old fixtures reopened identically. [Keeper harness](../../scripts/simSaveKeeper.mjs) · [Fence harness](../../scripts/simSaveFence.mjs)
 
 The broader storage scanner still flags 13 existing writes and 63 existing refusal findings. The predecessor flagged the same 13 writes and 67 refusals. The native failure-state disconnection control increased the refusal count and fired on the World Cup warning. [Storage scanner](../../scripts/simStorageWrites.mjs)
+
+## December 15 Academy promotion fixtures
+
+Two source promotion tests sometimes reached the query deadline while the lazy Academy control was still loading or picked up an extra live autosave interval while the lock was held. Their test setup now loads the same promotion module, admits the Academy through the held boot operation and advances the selected autosave callbacks explicitly. The complete promotion and save-fence file passed all 35 cases in the isolated source run and again on the exact H candidate, including both earlier failures. [Academy promotion checks](../../src/test/wonderkidSaveFence.test.tsx)

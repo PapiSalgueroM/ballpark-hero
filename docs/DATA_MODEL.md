@@ -57,6 +57,8 @@ Club Manager stores accepted renewals with the manager career's statistics. The 
 
 A new 2025 Club World Cup fixture can hold an optional schedule receipt with its numbered slot, local date and venue. NBA Shared Season can attach a versioned training event to its current ledger and carry it into a completed season. Both are accepted with the action that produced them. Earlier records remain readable without the added fields. [Cup schedule](audits/SOCCER-2025-CLUB-WORLD-CUP-SCHEDULE-2026-12-12.md) and [Training ledger](audits/NBA-SHARED-TRAINING-HISTORY-2026-12-12.md)
 
+MLB, NBA and NFL Perfect Season keep the existing browser Daily keys and version 1 envelopes. Earlier records open without a receipt identifier. New attempts carry a local identifier so a peer's accepted result can be recognized even when two simulations produce the same scores. The exact accepted attempt controls completion credit and Best. [MLB Daily](audits/PERFECT-SEASON-DAILY-RESULTS-MLB-2026-12-15.md) · [NBA and NFL Daily](audits/PERFECT-SEASON-DAILY-RESULTS-NBA-NFL-2026-12-15.md)
+
 ## Migration and backup approach
 
 1. Capture a representative old save for each affected mode and preserve a byte copy. Fixtures use synthetic test saves or approved scrubbed payloads.

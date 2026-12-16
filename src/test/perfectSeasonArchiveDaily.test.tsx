@@ -134,6 +134,93 @@ describe.each([
     expect(second.getByRole('heading', { name: "Today's daily is done" })).toBeVisible();
   });
 
+  if (sport === 'mlb') {
+    it('keeps a Daily final on quota and silent-write refusal, then accepts the exact retry once', async () => {
+      const key = 'perfect-season-mlb-daily-' + getDailyDateET();
+      const bestKey = 'perfect-season-mlb-best';
+      const page = mount();
+      const board = await chooseMode(page);
+      await reachLastPick(board);
+      const set = Storage.prototype.setItem;
+      const writes: string[] = [];
+      let storage: 'quota' | 'ignore' | 'write' = 'quota';
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, raw) {
+        if (name === key) {
+          writes.push(raw);
+          if (storage === 'quota') throw new DOMException('Daily quota control', 'QuotaExceededError');
+          if (storage === 'ignore') return;
+        }
+        set.call(this, name, raw);
+      });
+
+      await pick(board, lastPlayer.name);
+      expect(writes).toHaveLength(1);
+      expect(localStorage.getItem(key)).toBeNull();
+      expect(localStorage.getItem(bestKey)).toBeNull();
+      expect(recordCompletion).not.toHaveBeenCalled();
+      expect(board.queryByRole('button', { name: 'Skip to result' })).toBeNull();
+
+      storage = 'ignore';
+      await click(board.getByRole('button', { name: 'Retry save' }));
+      expect(writes).toEqual([writes[0], writes[0]]);
+      expect(localStorage.getItem(key)).toBeNull();
+      expect(recordCompletion).not.toHaveBeenCalled();
+
+      storage = 'write';
+      await click(board.getByRole('button', { name: 'Retry save' }));
+      expect(writes).toEqual([writes[0], writes[0], writes[0]]);
+      expect(localStorage.getItem(key)).toBe(writes[0]);
+      expect(localStorage.getItem(bestKey)).toBeTruthy();
+      expect(recordCompletion).toHaveBeenCalledExactlyOnceWith(path, JSON.parse(writes[0]).sim.wins, 'Tester');
+      expect(board.getByRole('button', { name: 'Skip to result' })).toBeVisible();
+      page.unmount();
+      const reopened = await chooseMode(mount());
+      expect(reopened.getByRole('heading', { name: "Today's daily is done" })).toBeVisible();
+      expect(recordCompletion).toHaveBeenCalledTimes(1);
+    });
+
+    it('reopens an earlier v1 Daily result from before receipt IDs', async () => {
+      const date = getDailyDateET();
+      const key = 'perfect-season-mlb-daily-' + date;
+      const older = JSON.stringify({ v: 1, date, sim: simulateSeason(76, games, 19), overall: 76, spins: slots.length, teamNames: [] }, null, 2);
+      localStorage.setItem(key, older);
+      const board = await chooseMode(mount());
+      expect(board.getByRole('heading', { name: "Today's daily is done" })).toBeVisible();
+      expect(board.getByText(/Team overall 76 · drafted/)).toBeVisible();
+      expect(localStorage.getItem(key)).toBe(older);
+      expect(recordCompletion).not.toHaveBeenCalled();
+    });
+
+    it('opens an identical Daily result accepted by a peer after an MLB final was refused', async () => {
+      const date = getDailyDateET();
+      const key = 'perfect-season-mlb-daily-' + date;
+      const board = await chooseMode(mount());
+      await reachLastPick(board);
+      const set = Storage.prototype.setItem;
+      const ignored = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, raw) {
+        if (name !== key) set.call(this, name, raw);
+      });
+      await pick(board, lastPlayer.name);
+      expect(localStorage.getItem(key)).toBeNull();
+      expect(recordCompletion).not.toHaveBeenCalled();
+      const missed = ignored.mock.calls.find(([name]) => name === key)?.[1];
+      expect(missed).toBeDefined();
+      const proposal = JSON.parse(missed!);
+      expect(proposal.receiptId).toMatch(/^[0-9a-f-]{36}$/);
+      const peer = JSON.stringify({ ...proposal, receiptId: '27ee01cc-f3da-4086-b36e-518c1d65c998' });
+      expect(peer).not.toBe(missed);
+      set.call(localStorage, key, peer);
+      const writes = ignored.mock.calls.filter(([name]) => name === key).length;
+
+      await click(board.getByRole('button', { name: 'Retry save' }));
+      expect(ignored.mock.calls.filter(([name]) => name === key)).toHaveLength(writes);
+      expect(localStorage.getItem(key)).toBe(peer);
+      expect(board.getByRole('heading', { name: "Today's daily is done" })).toBeVisible();
+      expect(board.getByText(new RegExp("Team overall " + proposal.overall + " · drafted"))).toBeVisible();
+      expect(recordCompletion).not.toHaveBeenCalled();
+    });
+  }
+
   it('keeps Classic result timing and does not create a Daily lock', async () => {
     const board = await chooseMode(mount(), 'Classic');
     await reachLastPick(board);

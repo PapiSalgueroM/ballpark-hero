@@ -13,7 +13,7 @@ import {
   DraftablePlayer, SpinSquad, SimResult, GameMode,
   teamOverall, randomSeed, ratingTier, squadFillsAny,
   GAME_MODE_LABELS, GAME_MODE_BLURBS, HIDDEN_RATING_DISPLAY, isRatingHidden,
-  getDailyDateET, makeDailyPicker, loadDailyAttempt, saveDailyAttempt,
+  getDailyDateET, makeDailyPicker, loadDailyAttempt,
   msUntilNextDailyET, formatCountdown, DailyAttemptRecord, dailyUsesOldWheel,
 } from '@/lib/perfectSeason';
 import {
@@ -31,6 +31,8 @@ import {
 import { recordCompletion, getCurrentPlayerName } from '@/lib/completions';
 import { perfectSeasonTagline } from '@/lib/perfectSeasonOdds';
 import { usePerfectSeasonBest } from '@/hooks/usePerfectSeasonBest';
+import { usePerfectSeasonDailyReceipt } from '@/hooks/usePerfectSeasonDailyReceipt';
+import { DailyResultSaveNotice } from '@/components/perfect-season/DailyResultSaveNotice';
 import { BestSoFar, SeasonOddsLines } from '@/components/perfect-season/SeasonOdds';
 import { SeasonVerdict } from '@/components/perfect-season/SeasonVerdict';
 
@@ -64,6 +66,7 @@ const PerfectSeasonNfl = () => {
      under TOMORROW, so the next day opened already finished. The lib already
      takes the date, this just stops the page asking twice. */
   const todayStr = useRef(getDailyDateET()).current;
+  const { accepted: dailyAccepted, reset: resetDaily, retry: retryDaily, save: saveDaily, status: dailySaveStatus } = usePerfectSeasonDailyReceipt(SPORT_KEY, todayStr);
   const [mode, setMode] = useState<GameMode>('classic');
   const [phase, setPhase] = useState<Phase>('mode-select');
   const [lockedAttempt, setLockedAttempt] = useState<DailyAttemptRecord | null>(null);
@@ -91,7 +94,6 @@ const PerfectSeasonNfl = () => {
   const simTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const countdownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const dailyPicker = useRef<((len: number) => number) | null>(null);
-  const dailySaved = useRef(false);
   const spinning = useRef(false);
   const retryReroll = useRef(false);
 
@@ -130,7 +132,7 @@ const PerfectSeasonNfl = () => {
         setPhase('daily-locked');
         return;
       }
-      dailyPicker.current = makeDailyPicker(SPORT_KEY);
+      dailyPicker.current = makeDailyPicker(SPORT_KEY, todayStr);
     }
     setIndex([]);
     setPhase('boot');
@@ -257,7 +259,7 @@ const PerfectSeasonNfl = () => {
 
   // Progressive reveal, one game at a time
   useEffect(() => {
-    if (phase !== 'sim' || !sim) return;
+    if (phase !== 'sim' || !sim || (mode === 'daily' && !dailyAccepted)) return;
     if (revealed >= NFL_GAMES) {
       setPhase('done');
       return;
@@ -266,42 +268,33 @@ const PerfectSeasonNfl = () => {
       setRevealed(r => Math.min(NFL_GAMES, r + 1));
     }, 220);
     return () => { if (simTimer.current) clearInterval(simTimer.current); };
-  }, [phase, sim, revealed >= NFL_GAMES]);
+  }, [phase, sim, mode, dailyAccepted, revealed >= NFL_GAMES]);
 
-  // Lock in the daily attempt exactly once, right when the result lands.
-  // The stored `overall` is the raw drafted value, matching what the results
-  // screen shows and what the locked recap's playoff replay expects.
-  useEffect(() => {
-    if (mode !== 'daily' || phase !== 'done' || !sim || dailySaved.current) return;
-    dailySaved.current = true;
-    saveDailyAttempt(SPORT_KEY, {
-      date: todayStr,
-      sim,
-      overall: Math.round(overall),
-      spins,
-      teamNames,
-      themeId: dailyTheme?.id,
-    });
-  }, [mode, phase, sim, overall, spins, teamNames, dailyTheme]);
-
-  // Round 299, the scoring audit: finishing a season never recorded a play,
-  // so a run earned no streak day, no played-today credit and no points.
-  // The season landing on the final record is the completion moment. One
-  // row per run (the ref, reset by restart), score is the win count the
-  // result screen leads with.
+  // Daily results need a confirmed save before credit and the reveal.
   const completionSaved = useRef(false);
+  const readyToRecord = phase === 'done' || (mode === 'daily' && phase === 'sim');
   useEffect(() => {
-    if (phase !== 'done' || !sim || completionSaved.current) return;
+    if (!readyToRecord || !sim || completionSaved.current) return;
     completionSaved.current = true;
-    recordCompletion('/perfect-season-nfl', sim.wins, getCurrentPlayerName());
-    // Round 820: every finished run, in any mode, is weighed against the best.
-    recordBest({ wins: sim.wins, losses: sim.losses, overall: Math.round(overall), date: todayStr, mode });
-  }, [phase, sim, overall, mode, todayStr, recordBest]);
+    const credit = () => {
+      recordCompletion('/perfect-season-nfl', sim.wins, getCurrentPlayerName());
+      recordBest({ wins: sim.wins, losses: sim.losses, overall: Math.round(overall), date: todayStr, mode });
+    };
+    if (mode === 'daily') {
+      saveDaily({ sim, overall: Math.round(overall), spins, teamNames, themeId: dailyTheme?.id }, credit, attempt => {
+        setLockedAttempt(attempt);
+        setPhase('daily-locked');
+      });
+      return;
+    }
+    credit();
+  }, [readyToRecord, sim, overall, mode, todayStr, recordBest, spins, teamNames, dailyTheme, saveDaily]);
 
   const skipSim = () => setRevealed(NFL_GAMES);
 
   const restart = () => {
     completionSaved.current = false;
+    resetDaily();
     resetBest();
     setPicks(Object.fromEntries(NFL_SLOTS.map(s => [s.key, null])));
     setUsedNames(new Set());
@@ -317,7 +310,6 @@ const PerfectSeasonNfl = () => {
   };
 
   const backToModes = () => {
-    dailySaved.current = false;
     setLockedAttempt(null);
     setDailyTheme(null);
     restart();
@@ -689,7 +681,9 @@ const PerfectSeasonNfl = () => {
           </div>
         )}
 
-        {(phase === 'sim' || phase === 'done') && sim && (
+        {mode === 'daily' && phase === 'sim' && !dailyAccepted && <DailyResultSaveNotice status={dailySaveStatus} retry={retryDaily} />}
+
+        {(phase === 'sim' || phase === 'done') && sim && (mode !== 'daily' || dailyAccepted) && (
           <div className="max-w-2xl mx-auto">
             <div className="bg-card border border-border rounded-2xl p-6 text-center mb-4">
               <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1">

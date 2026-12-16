@@ -19,7 +19,7 @@ it('uses the qualified field, inclusive birth cohorts and published group fixtur
     Array.from({ length: 36 }, (_, index) => index + 1),
   );
   expect(eligibleYouthWorldCups(2019, 'Ecuador', 1998)).toEqual([]);
-  expect(eligibleYouthWorldCups(2019, 'Ecuador', 2004)).toEqual([]);
+  expect(eligibleYouthWorldCups(2019, 'Ecuador', 2004).map(({ edition }) => edition.id)).toEqual(['u17-2019']);
   expect(eligibleYouthWorldCups(2019, 'Costa Rica', 1999)).toEqual([]);
   expect(eligibleYouthWorldCups(2019, 'Honduras', 2003)[0].fixtures[2]).toMatchObject({
     id: 'u20-2019:group:29', date: '2019-05-30', home: 'Norway', away: 'Honduras',

@@ -13,7 +13,7 @@ import {
   DraftablePlayer, SpinSquad, SimResult, GameMode,
   teamOverall, simulateSeason, randomSeed, ratingTier, squadFillsAny,
   GAME_MODE_LABELS, GAME_MODE_BLURBS, HIDDEN_RATING_DISPLAY, isRatingHidden,
-  getDailyDateET, makeDailyPicker, loadDailyAttempt, saveDailyAttempt,
+  getDailyDateET, makeDailyPicker, loadDailyAttempt, dailyStorageKey, readDailyAttemptBytes, encodeDailyAttempt,
   msUntilNextDailyET, formatCountdown, DailyAttemptRecord, dailyUsesOldWheel,
 } from '@/lib/perfectSeason';
 import {
@@ -26,6 +26,7 @@ import {
 import { recordCompletion, getCurrentPlayerName } from '@/lib/completions';
 import { perfectSeasonTagline, MLB_WINS_RECORD } from '@/lib/perfectSeasonOdds';
 import { usePerfectSeasonBest } from '@/hooks/usePerfectSeasonBest';
+import { useLocalCareerSave } from '@/hooks/useLocalCareerSave';
 import { BestSoFar, SeasonOddsLines } from '@/components/perfect-season/SeasonOdds';
 import { SeasonVerdict } from '@/components/perfect-season/SeasonVerdict';
 
@@ -54,6 +55,9 @@ const PerfectSeasonMlb = () => {
      under TOMORROW, so the next day opened already finished. The lib already
      takes the date, this just stops the page asking twice. */
   const todayStr = useRef(getDailyDateET()).current;
+  const dailyKey = dailyStorageKey(SPORT_KEY, todayStr);
+  const { confirmed: confirmedDaily, write: writeDaily, retry: retryDaily, status: dailySaveStatus } = useLocalCareerSave(dailyKey);
+  const [dailyAccepted, setDailyAccepted] = useState(false);
   const [mode, setMode] = useState<GameMode>('classic');
   const [phase, setPhase] = useState<Phase>('mode-select');
   const [lockedAttempt, setLockedAttempt] = useState<DailyAttemptRecord | null>(null);
@@ -223,7 +227,7 @@ const PerfectSeasonMlb = () => {
 
   // Progressive reveal
   useEffect(() => {
-    if (phase !== 'sim' || !sim) return;
+    if (phase !== 'sim' || !sim || (mode === 'daily' && !dailyAccepted)) return;
     if (revealed >= MLB_GAMES) {
       setPhase('done');
       return;
@@ -232,7 +236,7 @@ const PerfectSeasonMlb = () => {
       setRevealed(r => Math.min(MLB_GAMES, r + 1));
     }, 30);
     return () => { if (simTimer.current) clearInterval(simTimer.current); };
-  }, [phase, sim, revealed >= MLB_GAMES]);
+  }, [phase, sim, mode, dailyAccepted, revealed >= MLB_GAMES]);
 
   // A Daily result is complete before the animation. Save it with its
   // completion credit so a reload during the reveal can reopen the recap.
@@ -240,32 +244,49 @@ const PerfectSeasonMlb = () => {
   const readyToRecord = phase === 'done' || (mode === 'daily' && phase === 'sim');
   useEffect(() => {
     if (!readyToRecord || !sim || completionSaved.current) return;
+    const credit = () => {
+      recordCompletion('/perfect-season-mlb', sim.wins, getCurrentPlayerName());
+      recordBest({ wins: sim.wins, losses: sim.losses, overall: Math.round(overall), date: todayStr, mode });
+    };
     completionSaved.current = true;
-    if (mode === 'daily') {
-      const existing = loadDailyAttempt(SPORT_KEY, todayStr);
-      if (existing) {
-        setLockedAttempt(existing);
-        setPhase('daily-locked');
-        return;
-      }
-      saveDailyAttempt(SPORT_KEY, {
-        date: todayStr,
-        sim,
-        overall: Math.round(overall),
-        spins,
-        teamNames,
-        themeId: dailyTheme?.id,
-      });
+    if (mode !== 'daily') {
+      credit();
+      return;
     }
-    recordCompletion('/perfect-season-mlb', sim.wins, getCurrentPlayerName());
-    // Round 820: every finished run, in any mode, is weighed against the best.
-    recordBest({ wins: sim.wins, losses: sim.losses, overall: Math.round(overall), date: todayStr, mode });
-  }, [readyToRecord, sim, overall, mode, todayStr, spins, teamNames, dailyTheme, recordBest]);
+
+    const openEarlier = (attempt: DailyAttemptRecord) => {
+      setLockedAttempt(attempt);
+      setPhase('daily-locked');
+    };
+    let original: string | null = null;
+    try { original = localStorage.getItem(dailyKey); } catch { /* The save fence will check again under the lock. */ }
+    const existing = readDailyAttemptBytes(original, todayStr);
+    if (existing) {
+      openEarlier(existing);
+      return;
+    }
+    confirmedDaily.current = original;
+    writeDaily(encodeDailyAttempt({
+      date: todayStr, sim, overall: Math.round(overall), spins, teamNames, themeId: dailyTheme?.id,
+      receiptId: crypto.randomUUID(),
+    }), {
+      finish: result => {
+        if (result === 'written') {
+          setDailyAccepted(true);
+          credit();
+        } else if (result === 'moved') {
+          const earlier = loadDailyAttempt(SPORT_KEY, todayStr);
+          if (earlier) openEarlier(earlier);
+        }
+      },
+    });
+  }, [readyToRecord, sim, overall, mode, todayStr, spins, teamNames, dailyTheme, recordBest, dailyKey, confirmedDaily, writeDaily]);
 
   const skipSim = () => setRevealed(MLB_GAMES);
 
   const restart = () => {
     completionSaved.current = false;
+    setDailyAccepted(false);
     resetBest();
     setPicks(Object.fromEntries(MLB_SLOTS.map(s => [s.key, null])));
     setUsedNames(new Set());
@@ -571,7 +592,20 @@ const PerfectSeasonMlb = () => {
           </div>
         )}
 
-        {(phase === 'sim' || phase === 'done') && sim && (
+        {mode === 'daily' && phase === 'sim' && !dailyAccepted && (
+          <div className="mx-auto max-w-2xl rounded-2xl border border-border bg-card p-4 text-sm">
+            {dailySaveStatus === 'failed' ? (
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-2">
+                <p>Your Daily result is ready. Keep this page open and retry saving it.</p>
+                <button type="button" onClick={retryDaily} className="min-h-11 px-2 font-semibold text-primary">Retry save</button>
+              </div>
+            ) : dailySaveStatus === 'moved' ? (
+              <p role="alert">Your Daily save changed in another tab. Reload to open it.</p>
+            ) : <p role="status">Saving your Daily result...</p>}
+          </div>
+        )}
+
+        {(phase === 'sim' || phase === 'done') && sim && (mode !== 'daily' || dailyAccepted) && (
           <div className="max-w-2xl mx-auto">
             <div className="bg-card border border-border rounded-2xl p-6 text-center mb-4">
               <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1">

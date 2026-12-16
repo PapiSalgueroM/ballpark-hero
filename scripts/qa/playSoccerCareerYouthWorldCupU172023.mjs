@@ -6,10 +6,13 @@ import { fixtureFlagImages } from '../lib/fixtureFlagImages.mjs';
 import { seedPages } from '../lib/pageSeed.mjs';
 import { chromium } from '../lib/playwrightLoader.mjs';
 
-// Use the exact build on a loopback host. SOCCER_YOUTH_U17_2023_BUNDLE pins its entry.
+// Use the exact build on a loopback host. Pass --brazil-2019 for the two 2019 cups.
 const site = new URL(process.env.BASE ?? 'http://127.0.0.1:4173');
 assert(site.protocol === 'http:' && site.hostname === '127.0.0.1');
-const control = process.env.SOCCER_YOUTH_U17_2023_CONTROL ?? '';
+const brazil2019 = process.argv.includes('--brazil-2019');
+const startYear = brazil2019 ? 2015 : 2020;
+const tournamentYear = brazil2019 ? 2019 : 2023;
+const control = (brazil2019 ? process.env.SOCCER_YOUTH_U17_2019_CONTROL : process.env.SOCCER_YOUTH_U17_2023_CONTROL) ?? '';
 assert(['', 'accept-refused-write'].includes(control));
 const route = '/soccer-career';
 const careerUrl = new URL(route, site).href;
@@ -17,10 +20,10 @@ const key = 'soccerCareerSave';
 const otherSlot = key + '-slot-2';
 const fenceKey = 'dukb-fence:' + key;
 const edition = 'u17-2023';
-const title = '2023 U-17 World Cup';
-const earlierTitle = '2023 U-20 World Cup';
+const title = tournamentYear + ' U-17 World Cup';
+const earlierTitle = tournamentYear + ' U-20 World Cup';
 const worldId = '00000000000000000000000000000015';
-const player = 'Japan Indonesia Youth Run';
+const player = brazil2019 ? 'Japan Brazil Youth Run' : 'Japan Indonesia Youth Run';
 const admitted = '[data-soccer-admitted]';
 
 // Published group fixtures and a witnessed simulated bracket for this world identity.
@@ -103,9 +106,10 @@ async function openCup(page, name, group, host) {
   return details;
 }
 
-async function create2023(page) {
+async function createCareer(page) {
   await page.getByLabel('Player Name').fill(player);
-  for (const [label, option] of [['Nationality', /Japan$/], ['Position', /^Striker/], ['Starting Era', /^2020s \(2020 start\)$/]]) {
+  const era = brazil2019 ? /^Late 2010s \(2015 start\)$/ : /^2020s \(2020 start\)$/;
+  for (const [label, option] of [['Nationality', /Japan$/], ['Position', /^Striker/], ['Starting Era', era]]) {
     await page.getByRole('combobox', { name: label }).click();
     await page.getByRole('option', { name: option }).click();
   }
@@ -123,18 +127,33 @@ async function create2023(page) {
   await button(page, /Begin Career/).click();
   let save = await accepted(page);
   assert.deepEqual([save.career.phase, save.career.nationality, save.career.seasons[0].year, save.career.age,
-    save.career.playedMatchArchive.worldId], ['youth', 'Japan', 2020, 13, worldId]);
+    save.career.playedMatchArchive.worldId], ['youth', 'Japan', startYear, 13, worldId]);
   await button(page, 'Next Year').waitFor();
   assert.equal(await cupDetails(page, title).count(), 0);
-  for (const year of [2021, 2022, 2023]) {
+  for (let year = startYear + 1; year <= tournamentYear; year++) {
     await button(page, 'Next Year').click();
     const next = await savedChange(page, save.raw);
     const row = next.career.seasons.at(-1);
-    assert.deepEqual([next.career.phase, row.year, row.age, row.type, next.career.intStats.caps], ['youth', year, year - 2007, 'youth', 0]);
+    const age = 13 + year - startYear;
+    const phase = age === 17 ? 'contract_offer' : 'youth';
+    assert.deepEqual([next.career.phase, row.year, row.age, row.type, next.career.intStats.caps], [phase, year, age, 'youth', 0]);
     assert.deepEqual(next.career.seasons.slice(0, -1), save.career.seasons);
     assert.equal(next.career.youthInternationals, undefined);
-    if (year !== 2023) assert.equal(await cupDetails(page, title).count(), 0);
+    if (year !== tournamentYear) assert.equal(await cupDetails(page, title).count(), 0);
     save = await exactReload(page, next);
+  }
+  if (brazil2019) {
+    await button(page, 'Review contract with ' + save.career.pendingOffers[0].club.name).click();
+    await button(page.locator('[data-soccer-offer-review]'), 'Sign contract').click();
+    save = await savedChange(page, save.raw);
+    if (save.career.chanceWheel && !save.career.chanceWheel.seen) {
+      const dialog = page.locator('[data-career-chance-wheel]');
+      await button(dialog, 'Show result').click();
+      await button(dialog, 'Continue').click();
+      save = await savedChange(page, save.raw);
+    }
+    assert.deepEqual([save.career.phase, save.career.age, save.career.seasons.at(-1).year], ['playing', 17, 2019]);
+    save = await exactReload(page, save);
   }
   assert.equal(save.career.playedMatchArchive.worldId, worldId);
   return save;
@@ -155,7 +174,7 @@ async function refusedGroup(page, action, before) {
   }, { key, allow: !!control });
   await action.click();
   await page.waitForFunction(() => window.u17Probe.attempts.length > 0);
-  assert((await storage(page)) === before.raw, 'U17_2023_REFUSAL must preserve the prior accepted save.');
+  assert((await storage(page)) === before.raw, 'U17_' + tournamentYear + '_REFUSAL must preserve the prior accepted save.');
   assert.equal(await storage(page, fenceKey), fence);
   const retry = button(page.locator('[data-soccer-save-status="failed"]'), 'Retry save');
   await retry.waitFor();
@@ -264,11 +283,87 @@ async function playCup(page, opening) {
   return save;
 }
 
+async function play2019Cups(page, opening) {
+  const editions = [
+    { id: 'u20-2019', name: earlierTitle, group: 'B', host: 'Poland', final: '2019-06-15', groups: [
+      [4, '2019-05-23', 'Japan', 'Ecuador'],
+      [15, '2019-05-26', 'Mexico', 'Japan'],
+      [28, '2019-05-29', 'Italy', 'Japan'],
+    ] },
+    { id: 'u17-2019', name: title, group: 'D', host: 'Brazil', final: '2019-11-17', groups: [
+      [8, '2019-10-27', 'Japan', 'Netherlands'],
+      [19, '2019-10-30', 'USA', 'Japan'],
+      [32, '2019-11-02', 'Senegal', 'Japan'],
+    ] },
+  ];
+  const later = await openCup(page, title, 'D', 'Brazil');
+  await later.getByText('Start the earlier cup first if you want to play both.', { exact: true }).waitFor();
+  assert.deepEqual(await page.getByRole('region', { name: 'Youth internationals' }).locator('summary').allTextContents(),
+    [earlierTitle, title]);
+  let save = opening;
+  for (const [cupIndex, cup] of editions.entries()) {
+    let details = await openCup(page, cup.name, cup.group, cup.host);
+    for (const [index, match] of cup.groups.entries()) {
+      await verifyUpcoming(details, match);
+      const action = button(details, 'Play group match ' + (index + 1));
+      if (cupIndex === 1 && index === 0) {
+        save = await refusedGroup(page, action, save);
+        await exactReload(page, save);
+        details = await openCup(page, cup.name, cup.group, cup.host);
+      } else {
+        await action.click();
+        save = await savedChange(page, save.raw);
+      }
+      if (cupIndex === 0) assert.equal(await button(later, /^(Play|Simulate) /).count(), 0);
+      const round = save.career.youthInternationals[cupIndex].rounds[index];
+      assert.equal(round.results.length, 12);
+      const own = round.results.filter(row => row.playerGoals !== undefined);
+      assert.deepEqual(own.map(row => row.id), [cup.id + ':group:' + match[0]]);
+      await verifyResult(details, [...match, own[0].homeGoals, own[0].awayGoals]);
+    }
+    for (const [index, [stage, label]] of bracket.entries()) {
+      const previous = save.raw;
+      await button(details, new RegExp('^(Play|Simulate) ' + label + '$')).click();
+      save = await savedChange(page, previous);
+      const round = save.career.youthInternationals[cupIndex].knockout[index];
+      assert.deepEqual([round.stage, round.results.length], [stage, [8, 4, 2, 1, 1][index]]);
+      for (const result of round.results) {
+        assert.equal(result.id, cup.id + ':knockout:' + result.number);
+        const tiedAtRegulation = result.homeRegulation === result.awayRegulation;
+        assert.equal(result.extraTime, cup.id === 'u20-2019' && tiedAtRegulation ? true : undefined);
+        if (cup.id === 'u17-2019') assert.deepEqual([result.homeGoals, result.awayGoals], [result.homeRegulation, result.awayRegulation]);
+        if (result.homeGoals === result.awayGoals) assert.notEqual(result.homePenalties, result.awayPenalties);
+      }
+      if (cupIndex === 0 && stage !== 'final') assert.equal(await button(later, /^(Play|Simulate) /).count(), 0);
+    }
+    const run = save.career.youthInternationals[cupIndex];
+    assert.deepEqual([run.editionId, run.nationality, run.birthYear], [cup.id, 'Japan', 2002]);
+    const groups = run.rounds.flatMap(round => round.results);
+    const knockout = run.knockout.flatMap(round => round.results);
+    assert.equal(new Set(groups.map(row => row.id)).size, 36);
+    assert.equal(new Set(knockout.map(row => row.id)).size, 16);
+    if (cup.id === 'u17-2019') assert(knockout.some(row => row.homeRegulation === row.awayRegulation));
+    await details.getByText(/ won the cup\.$/).waitFor();
+    await details.locator('time[datetime="' + cup.final + '"]').first().waitFor();
+    assert.equal(await button(details, /^(Play|Simulate) /).count(), 0);
+  }
+  const { youthInternationals, ...other } = save.career;
+  assert.deepEqual(other, opening.career);
+  assert.deepEqual(youthInternationals.map(run => run.editionId), ['u20-2019', 'u17-2019']);
+  await exactReload(page, save);
+  for (const cup of editions) {
+    const details = await openCup(page, cup.name, cup.group, cup.host);
+    await details.getByText(/ won the cup\.$/).waitFor();
+    await details.locator('time[datetime="' + cup.final + '"]').first().waitFor();
+  }
+  return save;
+}
+
 const browser = await chromium.launch({ args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
 try {
-  for (const width of [390, 1280]) {
+  for (const width of brazil2019 ? [320, 390, 1280] : [390, 1280]) {
     const context = await browser.newContext({
-      viewport: { width, height: 844 }, hasTouch: width === 390, reducedMotion: 'reduce', serviceWorkers: 'block',
+      viewport: { width, height: 844 }, hasTouch: width < 768, reducedMotion: 'reduce', serviceWorkers: 'block',
       storageState: { cookies: [], origins: [{ origin: site.origin, localStorage: [
         { name: 'cookie-consent', value: 'essential' }, { name: 'rules-gate-seen:' + route, value: '1' },
         { name: otherSlot, value: 'other slot held' },
@@ -287,14 +382,19 @@ try {
       await page.goto(careerUrl, { waitUntil: 'domcontentloaded' });
       const bundle = await page.locator('script[type="module"][src^="/assets/index-"]').getAttribute('src');
       assert(bundle);
-      if (process.env.SOCCER_YOUTH_U17_2023_BUNDLE) assert.equal(bundle, '/assets/' + process.env.SOCCER_YOUTH_U17_2023_BUNDLE);
-      const opening = await create2023(page);
-      const closing = await playCup(page, opening);
+      const pin = brazil2019 ? process.env.SOCCER_YOUTH_U17_2019_BUNDLE : process.env.SOCCER_YOUTH_U17_2023_BUNDLE;
+      if (pin) assert.equal(bundle, '/assets/' + pin);
+      const opening = await createCareer(page);
+      const closing = brazil2019 ? await play2019Cups(page, opening) : await playCup(page, opening);
       assert.deepEqual(closing.career.intStats, opening.career.intStats);
       assert.equal(await storage(page, otherSlot), 'other slot held');
       assert.deepEqual(errors, []);
       const hash = createHash('sha256').update(closing.raw).digest('hex');
-      console.log(`PASS 2023 U-17 ${width}px ${bundle}. Normal age-13 creator to 2023, 36 group and 16 knockout receipts, Japan 0-0 Burkina Faso (4-5 on penalties) at 90 minutes, 7 youth appearances, unchanged senior records and exact save retry and reload ${hash}.`);
+      if (brazil2019) {
+        console.log(`PASS 2019 U-17 ${width}px ${bundle}. Normal 2015 age-13 creator to 2019 age 17. Japan completed Poland U-20 and Brazil U-17 in order with 104 receipts, distinct tie rules, unchanged senior records and exact save retry and reload ${hash}.`);
+      } else {
+        console.log(`PASS 2023 U-17 ${width}px ${bundle}. Normal age-13 creator to 2023, 36 group and 16 knockout receipts, Japan 0-0 Burkina Faso (4-5 on penalties) at 90 minutes, 7 youth appearances, unchanged senior records and exact save retry and reload ${hash}.`);
+      }
     } finally {
       await context.close();
     }

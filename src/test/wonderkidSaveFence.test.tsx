@@ -34,9 +34,10 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(now);
   const setInterval = window.setInterval.bind(window);
   vi.spyOn(window, 'setInterval').mockImplementation((callback, ms, ...args) => {
-    if (typeof callback === 'function') {
-      if (ms === 5_000) academySavers.push(() => callback(...args));
-      if (ms === 250) academyTicks.push(() => callback(...args));
+    // Drive the academy clock and autosave only where the test invokes them.
+    if (typeof callback === 'function' && (ms === 5_000 || ms === 250)) {
+      (ms === 5_000 ? academySavers : academyTicks).push(() => callback(...args));
+      return 0;
     }
     return setInterval(callback, ms, ...args);
   });
@@ -62,10 +63,18 @@ afterEach(async () => {
   localStorage.clear();
 });
 
-async function openDoor(stadium: boolean) {
+async function openDoor(stadium: boolean, grantBoot?: () => Promise<void>) {
   const view = stadium ? mountPage(<StadiumTycoon />, '/stadium-tycoon') : mountPage(<WonderkidFactory />, '/wonderkid-factory');
-  if (stadium) fireEvent.click(within(view.container).getByRole('button', { name: /^🎓 Academy/ }));
+  if (stadium) {
+    await act(async () => {
+      fireEvent.click(within(view.container).getByRole('button', { name: /^🎓 Academy/ }));
+      await import('@/components/tycoon/AcademyPanel');
+    });
+  }
+  await grantBoot?.();
+  await act(async () => { await import('@/components/tycoon/AcademyProspects'); });
   const promote = await within(view.container).findByRole('button', { name: 'Promote to first team' }, { timeout: 4_000 });
+  expect(promote).toBeEnabled();
   return { ...view, promote };
 }
 
@@ -91,10 +100,8 @@ it('serializes promotions from both academy entrances and preserves the first ac
   const generationKey = fenceKeyOf(SAVE_KEY);
   localStorage.setItem(generationKey, '7');
   const lock = holdAcademyLock();
-  const factory = await openDoor(false);
-  await lock.grant();
-  const stadium = await openDoor(true);
-  await lock.grant();
+  const factory = await openDoor(false, lock.grant);
+  const stadium = await openDoor(true, lock.grant);
   lock.request.mockClear();
 
   fireEvent.click(factory.promote);
@@ -122,13 +129,12 @@ it('serializes promotions from both academy entrances and preserves the first ac
   expect(ledger()).toBe(rewardsBefore);
   expect(localStorage.getItem(TYCOON_SAVE_KEY)).toBe(groundBefore);
   expect(settlePendingSaves()).toBe(true);
-});
+}, 15_000);
 
 it('leaves an academy promotion available for retry when the native lock is refused', async () => {
   const before = save();
   const lock = holdAcademyLock();
-  const view = await openDoor(false);
-  await lock.grant();
+  const view = await openDoor(false, lock.grant);
   lock.request.mockRejectedValueOnce(new DOMException('Lock refused', 'SecurityError'));
   await act(async () => { fireEvent.click(view.promote); });
 
@@ -142,7 +148,7 @@ it('leaves an academy promotion available for retry when the native lock is refu
   expect(deserialize(save(), now)?.firstTeam).toHaveLength(1);
   expect(localStorage.getItem(fenceKeyOf(SAVE_KEY))).toBe('1');
   expect(settlePendingSaves()).toBe(true);
-});
+}, 15_000);
 
 it('keeps a completed promotion when the queued boot restore and background writers run', async () => {
   const before = save();
@@ -155,8 +161,7 @@ it('keeps a completed promotion when the queued boot restore and background writ
   const pending = commitOpenPack(PACKS[0].id, true, (min, max, rng) => makeProspectInBand(deserialize(before, now)!, min, max, rng))!;
   const rewardsBefore = ledger();
   const lock = holdAcademyLock();
-  const view = await openDoor(false);
-  await lock.grant();
+  const view = await openDoor(false, lock.grant);
   lock.request.mockClear();
 
   fireEvent.click(view.promote);

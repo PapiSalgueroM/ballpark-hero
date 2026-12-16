@@ -6,6 +6,7 @@ import {
   type YouthWorldCupStage,
 } from '@/data/soccerYouthWorldCup2025';
 import { YOUTH_WORLD_CUP_2019, YOUTH_WORLD_CUP_2019_KNOCKOUT } from '@/data/soccerYouthWorldCup2019';
+import { YOUTH_WORLD_CUP_U17_2019, YOUTH_WORLD_CUP_U17_2019_KNOCKOUT } from '@/data/soccerYouthWorldCupU172019';
 import { YOUTH_WORLD_CUP_2023, YOUTH_WORLD_CUP_2023_KNOCKOUT } from '@/data/soccerYouthWorldCup2023';
 import { YOUTH_WORLD_CUP_U17_2023, YOUTH_WORLD_CUP_U17_2023_KNOCKOUT } from '@/data/soccerYouthWorldCupU172023';
 
@@ -105,6 +106,7 @@ export function drawYouthWorldCupKnockout2025(
 
 const HISTORICAL_YOUTH_WORLDS = {
   'u20-2019': { edition: YOUTH_WORLD_CUP_2019, bracket: YOUTH_WORLD_CUP_2019_KNOCKOUT },
+  'u17-2019': { edition: YOUTH_WORLD_CUP_U17_2019, bracket: YOUTH_WORLD_CUP_U17_2019_KNOCKOUT },
   'u20-2023': { edition: YOUTH_WORLD_CUP_2023, bracket: YOUTH_WORLD_CUP_2023_KNOCKOUT },
   'u17-2023': { edition: YOUTH_WORLD_CUP_U17_2023, bracket: YOUTH_WORLD_CUP_U17_2023_KNOCKOUT },
 };

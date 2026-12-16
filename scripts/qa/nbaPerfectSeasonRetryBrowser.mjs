@@ -9,9 +9,20 @@ import pw from '../lib/playwrightLoader.mjs';
 assert(process.env.CI, 'Remote CI only');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), BASE = process.env.BASE || process.env.SWEEP_BASE;
 assert(BASE && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(BASE).hostname), 'Use the supplied loopback production server');
+const hash = body => createHash('sha256').update(body).digest('hex'), copy = value => JSON.parse(JSON.stringify(value));
+const positions = ['PG', 'SG', 'SF', 'PF', 'C', 'PG', 'SG'];
+const fixture = Array.from({ length: 300 }, (_, team) => positions.map((position, i) => ({ id: team * 10 + i + 1,
+  season: '2000-01', team: `FXR${team}`, player_name: i < 5 ? `Retry Browser ${position}` : `Retry Browser Reserve ${i}`,
+  position, minutes: 2000 - i * 10, pts: 800, trb: 400, ast: 300 }))).flat();
+
+if (process.argv.includes('--daily-receipt')) {
+  await verifyDailyReceipt();
+  await new Promise(resolve => process.stdout.write('', resolve));
+  process.exit(0);
+}
+
 const OUT = path.resolve(ROOT, process.env.NBA_RETRY_BROWSER_OUT || 'nba-retry-artifacts/browser');
 assert(!fs.existsSync(OUT)); fs.mkdirSync(OUT, { recursive: true });
-const hash = body => createHash('sha256').update(body).digest('hex'), copy = value => JSON.parse(JSON.stringify(value));
 const put = (name, value) => { const body = Buffer.isBuffer(value) ? value : Buffer.from(typeof value === 'string' ? value : JSON.stringify(value, null, 2));
   const target = path.join(OUT, name); fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, body); return { path: name, bytes: body.length, sha256: hash(body) }; };
 const whole = body => { const bytes = Buffer.from(body), name = `bodies/${hash(bytes)}.bin`, target = path.join(OUT, name);
@@ -19,10 +30,6 @@ const whole = body => { const bytes = Buffer.from(body), name = `bodies/${hash(b
 const sources = ['src/pages/PerfectSeasonNba.tsx', 'src/lib/perfectSeasonNba.ts', 'src/lib/perfectSeason.ts', 'src/lib/perfectSeasonExpansion.ts',
   'src/lib/fetchAllRows.ts', 'src/components/perfect-season/SeasonVerdict.tsx', 'scripts/qa/nbaPerfectSeasonRetryBrowser.mjs'];
 const source = () => sources.map(file => ({ file, ...whole(fs.readFileSync(path.join(ROOT, file))) }));
-const positions = ['PG', 'SG', 'SF', 'PF', 'C', 'PG', 'SG'];
-const fixture = Array.from({ length: 300 }, (_, team) => positions.map((position, i) => ({ id: team * 10 + i + 1,
-  season: '2000-01', team: `FXR${team}`, player_name: i < 5 ? `Retry Browser ${position}` : `Retry Browser Reserve ${i}`,
-  position, minutes: 2000 - i * 10, pts: 800, trb: 400, ast: 300 }))).flat();
 const report = { status: 'running', declarations: { widths: [390, 1280], cases: 2, captures: ['draft', 'failed-fetch', 'recovered-draft'], controls: ['no-reload-picks', 'layout'] },
   scope: 'Actual built page draft/failure/retry only. Fictional raw archive rows satisfy the actual adapter size and position rules. No real sports data or archive authority.',
   qualifications: ['External requests are fulfilled or aborted locally and retained. No production database or external font call is forwarded.',
@@ -204,3 +211,108 @@ console.log(`NBA retry browser controls: ${report.controls.filter(row => row.sta
 console.log(`NBA retry originals, public state, requests and full draw callers: ${OUT}`);
 console.log(`${report.status === 'pass' ? 'PASS' : 'FAIL'} NBA Perfect Season retry browser`);
 if (report.status !== 'pass') process.exitCode = 1;
+
+async function verifyDailyReceipt() {
+  const base = new URL(BASE);
+  const asset = process.env.NBA_DAILY_BUNDLE;
+  const sha = process.env.NBA_DAILY_SHA256?.toLowerCase();
+  assert(/^index-[\w-]+\.js$/.test(asset) && /^[a-f0-9]{64}$/.test(sha), 'Pin the served NBA Daily bundle.');
+  const loaded = await fetch(new URL(`/assets/${asset}`, base), { redirect: 'error' });
+  assert.equal(loaded.status, 200);
+  assert.equal(hash(Buffer.from(await loaded.arrayBuffer())), sha);
+  const routeUrl = new URL('/perfect-season-nba', base).href;
+  const browser = await pw.chromium.launch({ headless: true, args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'] });
+  try {
+    for (const width of [390, 1280]) {
+      const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block',
+        storageState: { cookies: [], origins: [{ origin: base.origin, localStorage: [{ name: 'cookie-consent', value: 'essential' },
+          { name: 'dukb-guest-handle', value: 'RetryFixture-18' }, { name: 'rules-gate-seen:/perfect-season-nba', value: '1' }] }] } });
+      try {
+        await context.routeWebSocket('**/*', socket => socket.close());
+        await context.addInitScript(() => {
+          const set = Storage.prototype.setItem;
+          window.nbaDailyProbe = { hold: true, attempts: [] };
+          Storage.prototype.setItem = function (key, bytes) {
+            if (key.startsWith('perfect-season-nba-daily-')) {
+              window.nbaDailyProbe.attempts.push({ key, bytes });
+              if (window.nbaDailyProbe.hold) return;
+            }
+            return set.call(this, key, bytes);
+          };
+        });
+        await context.route('**/*', async route => {
+          const request = route.request();
+          const url = new URL(request.url());
+          if (url.origin === base.origin) return route.continue();
+          if (!url.hostname.endsWith('.supabase.co')) return route.abort();
+          const headers = { 'access-control-allow-origin': '*',
+            'access-control-allow-headers': request.headers()['access-control-request-headers'] || 'authorization,apikey,content-type,x-client-info',
+            'access-control-allow-methods': 'GET,POST,OPTIONS' };
+          if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+          let json = request.method() === 'GET' ? [] : {};
+          if (url.pathname === '/rest/v1/bref_nba_player_seasons') {
+            assert.equal(request.method(), 'GET');
+            const query = url.searchParams;
+            if (query.get('select') === 'season,team') {
+              const from = Number(request.headers().range?.split('-')[0] ?? query.get('offset') ?? 0);
+              json = fixture.slice(from, from + 1000).map(({ season, team }) => ({ season, team }));
+            } else {
+              assert.equal(query.get('select'), 'id,player_name,position,minutes,pts,trb,ast');
+              json = fixture.filter(row => `eq.${row.team}` === query.get('team'));
+              assert.equal(json.length, 7);
+            }
+          }
+          return route.fulfill({ status: 200, headers, json });
+        });
+        const page = await context.newPage();
+        page.setDefaultTimeout(15_000);
+        await page.goto(routeUrl);
+        assert.equal(await page.locator('script[type="module"][src^="/assets/index-"]').getAttribute('src'), '/assets/' + asset);
+        assert(await page.evaluate(() => typeof navigator.locks?.request === 'function'));
+        const chooseDaily = () => page.getByRole('button').filter({ has: page.getByText('Daily', { exact: true }) }).click();
+        const state = key => page.evaluate(key => ({
+          receipt: key ? localStorage.getItem(key) : null,
+          best: localStorage.getItem('perfect-season-nba-best'),
+          plays: JSON.parse(localStorage.getItem('dukb-streaks-v1') || '{}').totalPlays || 0,
+        }), key);
+        const before = await state(null);
+        await chooseDaily();
+        for (const [index, slot] of [...positions.slice(0, 5), 'SIXTH'].entries()) {
+          await page.getByRole('button', { name: index ? 'Next spin' : 'Spin the wheel', exact: true }).click();
+          const name = slot === 'SIXTH' ? 'Retry Browser Reserve 5' : `Retry Browser ${slot}`;
+          await page.getByRole('button', { name: new RegExp(`\\b${name}\\b`) }).click();
+          if (slot !== 'SIXTH') await page.getByRole('button', { name: slot, exact: true }).click();
+        }
+        const retry = page.getByRole('button', { name: 'Retry save', exact: true });
+        const skip = page.getByRole('button', { name: 'Skip to result', exact: true });
+        const branch = await Promise.race([retry.waitFor().then(() => 'retry'), skip.waitFor().then(() => 'reveal')]);
+        assert.equal(branch, 'retry', 'NBA_DAILY_WRITE_HOLD must keep the reveal behind a confirmed save.');
+        const attempts = () => page.evaluate(() => window.nbaDailyProbe.attempts);
+        const refused = await attempts();
+        assert.equal(refused.length, 1);
+        const [original] = refused;
+        assert.deepEqual(await state(original.key), before);
+        await page.evaluate(() => { window.nbaDailyProbe.hold = false; });
+        await retry.click();
+        await skip.waitFor();
+        assert.deepEqual(await attempts(), [original, original]);
+        const accepted = await state(original.key);
+        assert.equal(accepted.receipt, original.bytes);
+        assert.equal(accepted.plays, before.plays + 1);
+        assert.equal(JSON.parse(accepted.best).wins, JSON.parse(accepted.receipt).sim.wins);
+        assert.equal(JSON.parse(accepted.receipt).sim.games.length, 82);
+
+        await page.reload();
+        await chooseDaily();
+        await page.getByRole('heading', { name: "Today's daily is done", exact: true }).waitFor();
+        assert.deepEqual(await state(original.key), accepted);
+        assert.deepEqual(await attempts(), []);
+        console.log(`PASS NBA Daily ${width}px on ${asset}: ignored write, exact retry and one local completion through reload. Receipt ${hash(original.bytes)}.`);
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+}
