@@ -5,7 +5,7 @@ import { ArrowLeft, ChevronDown, Wand2, X } from 'lucide-react';
 import {
   FORMATIONS, MENTALITIES, resolveXI, isAvailable, xiFitReport, fitGrade, FIT_PENALTY,
   slotPosition, defensiveLineY, lineLabel,
-  benchFor, dutyOptions, slotDuty,
+  benchFor, dutyOptions, slotDuty, outfieldChanceShares,
   SET_PIECE_KEYS, setPieceCandidates,
   SHOOTOUT_MAX_ORDER, shootoutOrderOf, instructionsOf, withUpcomingMatchAvailability,
 } from '@/lib/clubManager';
@@ -36,7 +36,7 @@ const DUTY_SHORT: Record<Duty, string> = {
   boxToBox: 'Box to box', playmaker: 'Playmaker',
   creator: 'Creator', shadowStriker: 'Shadow',
   winger: 'Winger', insideForward: 'Inside',
-  poacher: 'Poacher', targetMan: 'Target', falseNine: 'False 9',
+  poacher: 'Poacher', targetMan: 'Target', falseNine: 'False 9', primaryFinisher: 'Finish',
 };
 
 /** What a fit grade costs, in the words the screen uses. */
@@ -504,6 +504,12 @@ export function TacticsScreen({
   const dutySheetSlot = dutySlot !== null ? formation.slots[dutySlot] ?? null : null;
   const dutyNow = dutySlot !== null ? slotDuty(career, formation, dutySlot) : null;
   const sp = career.setPieces;
+  const chances = outfieldChanceShares(career);
+  const shareLabel = (duty: Duty | null) => {
+    if (dutySlot === null) return null;
+    const row = outfieldChanceShares(career, { slot: dutySlot, duty }).find(r => r.slot === dutySlot);
+    return row ? <span className="float-right ml-2 text-xs font-bold tabular-nums">{(row.share * 100).toFixed(1)}%</span> : null;
+  };
 
   return (
     <div className="space-y-4">
@@ -864,6 +870,26 @@ export function TacticsScreen({
           <p key={w} className="text-[10px] text-red-400 text-center" data-cm-keeper-warning>{w}</p>
         ))}
 
+        {chances.length > 0 && !moveMode && (
+          <details className="mt-2 rounded-xl border border-border bg-card text-xs">
+            <summary className="cursor-pointer px-3 py-3 font-bold">Chance distribution · {lastName(chances[0].player.name)} leads at {Math.round(chances[0].share * 100)}%</summary>
+            <p className="px-3 pb-2 text-muted-foreground">Estimated open-play shot share for the selected XI. Choose a player to change the duty for that spot. Substitutes inherit the duty. Set pieces are separate.</p>
+            {chances.map(({ slot, player, duty, share }) => (
+              <button type="button" key={slot} className="block w-full border-t border-border px-3 py-2 text-left hover:bg-muted/50"
+                onClick={() => setDutySlot(slot)} data-cm-shot-share={slot}>
+                <span className="flex items-baseline justify-between gap-2 font-bold">
+                  <span>{formation.slots[slot].label} · {player.name}</span>
+                  <span className="text-primary tabular-nums">{(share * 100).toFixed(1)}%</span>
+                </span>
+                <span className="my-1 block h-1 rounded-full bg-muted">
+                  <span className="block h-full rounded-full bg-primary" style={{ width: (share * 100) + '%' }} />
+                </span>
+                <span className="text-[11px] text-muted-foreground">{duty ? DUTY_INFO[duty].label : 'No duty'}{sp?.penalties === player.id && ' · Penalties'} · {player.seasonGoals} goals in {player.apps} appearances</span>
+              </button>
+            ))}
+          </details>
+        )}
+
         {/* Round 505: the duty sheet, under the pitch, for the chip you tapped. */}
         {dutySlot !== null && dutySheetSlot && (
           <div ref={dutyRef} className="mt-2 bg-card border border-border rounded-xl p-3" data-cm-duty-sheet={dutySlot}>
@@ -881,6 +907,9 @@ export function TacticsScreen({
               </button>
             </div>
             <div className="space-y-1 mt-1">
+              {chances.some(row => row.slot === dutySlot) && (
+                <p className="pb-1 text-[11px] text-muted-foreground">Estimated share of open-play shots with this XI. Other finishers compete for the same chances.</p>
+              )}
               {dutyOptions(dutySheetSlot).map(d => (
                 <button
                   key={d}
@@ -892,6 +921,7 @@ export function TacticsScreen({
                     dutyNow === d ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50',
                   )}
                 >
+                  {shareLabel(d)}
                   <span className={cn('block text-xs font-bold', dutyNow === d ? 'text-primary' : 'text-foreground')}>{DUTY_INFO[d].label}</span>
                   <span className="block text-[9px] text-muted-foreground leading-tight">{DUTY_INFO[d].blurb}</span>
                 </button>
@@ -905,6 +935,7 @@ export function TacticsScreen({
                   dutyNow === null ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50',
                 )}
               >
+                {shareLabel(null)}
                 <span className={cn('block text-xs font-bold', dutyNow === null ? 'text-primary' : 'text-foreground')}>No duty</span>
                 <span className="block text-[9px] text-muted-foreground leading-tight">Plays the spot straight, no nudge either way.</span>
               </button>

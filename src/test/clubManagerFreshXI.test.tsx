@@ -244,3 +244,38 @@ describe('Club Manager fresh XI', () => {
     expect(JSON.stringify(squad)).toBe(before); expect(draws.length - at).toBe(0);
   });
 });
+
+describe('Club Manager finishing duties', () => {
+  it('reallocates open-play shots within the XI without drawing randomness or changing player ratings', async () => {
+    const { E, c, formation } = await fixture();
+    E.resolveXI(c)[8]!.rating = 98;
+    const before = copy(c), start = draws.length;
+    const base = E.outfieldChanceShares(c);
+    const preview = E.outfieldChanceShares(c, { slot: 8, duty: 'primaryFinisher' });
+    expect(preview).toHaveLength(10);
+    expect(preview[0].slot).toBe(8);
+    expect(preview[0].share).toBeGreaterThan(base[0].share);
+    expect(preview.reduce((sum, r) => sum + r.share, 0)).toBeCloseTo(1);
+    const focused = E.setDuty(c, 8, 'primaryFinisher')!;
+    expect(E.outfieldChanceShares(focused)).toEqual(preview);
+    expect(E.outfieldChanceShares(E.setDuty(focused, 9, 'primaryFinisher')!)[0].share).toBeLessThan(preview[0].share);
+    expect(E.dutyAssistMult(E.slotDuty(focused, formation, 8))).toBeLessThan(1);
+    expect(E.setDuty(c, 2, 'primaryFinisher')).toBeNull();
+    expect(E.outfieldChanceShares(E.setDuty(focused, 8, null)!)).toEqual(base);
+    expect(copy(c)).toEqual(before);
+    expect(draws.length).toBe(start);
+  });
+
+  it('shows projected shares in the duty sheet and saves the choice through the real hook', async () => {
+    const { E, c } = await fixture();
+    const f = await mountTactics(c, E);
+    const projected = E.outfieldChanceShares(c, { slot: 9, duty: 'primaryFinisher' })[0];
+    fireEvent.click(screen.getByText(/Chance distribution/));
+    fireEvent.click(f.view.container.querySelector('[data-cm-shot-share="9"]')!);
+    const button = screen.getByRole('button', { name: /Primary finisher/ });
+    expect(button.textContent).toContain((projected.share * 100).toFixed(1) + '%');
+    fireEvent.click(button);
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(E.SAVE_KEY)!).xiDuties[9]).toBe('primaryFinisher'));
+    expect(E.outfieldChanceShares(E.loadCareer()!)[0].share).toBeCloseTo(projected.share);
+  });
+});

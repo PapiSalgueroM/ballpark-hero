@@ -8349,7 +8349,7 @@ export type Duty =
   | 'boxToBox' | 'playmaker'
   | 'creator' | 'shadowStriker'
   | 'winger' | 'insideForward'
-  | 'poacher' | 'targetMan' | 'falseNine';
+  | 'poacher' | 'targetMan' | 'falseNine' | 'primaryFinisher';
 
 export type DutyLine = 'keeper' | 'centreBack' | 'fullBack' | 'holdingMid' | 'centralMid' | 'attackingMid' | 'wide' | 'striker';
 
@@ -8359,9 +8359,9 @@ export const DUTIES_BY_LINE: Record<DutyLine, Duty[]> = {
   fullBack: ['attackingFullBack', 'holdingFullBack'],
   holdingMid: ['anchor', 'deepPlaymaker'],
   centralMid: ['boxToBox', 'playmaker'],
-  attackingMid: ['creator', 'shadowStriker'],
-  wide: ['winger', 'insideForward'],
-  striker: ['poacher', 'targetMan', 'falseNine'],
+  attackingMid: ['creator', 'shadowStriker', 'primaryFinisher'],
+  wide: ['winger', 'insideForward', 'primaryFinisher'],
+  striker: ['poacher', 'targetMan', 'falseNine', 'primaryFinisher'],
 };
 
 
@@ -8391,15 +8391,16 @@ export const DUTY_EFFECT: Record<Duty, { atk: number; def: number }> = {
   poacher: { atk: 0.02, def: 0.01 },
   targetMan: { atk: 0.015, def: 0 },
   falseNine: { atk: 0.02, def: -0.005 },
+  primaryFinisher: { atk: 0, def: 0.025 },
 };
 export const DUTY_BOOST_CAP = 0.12;
 
 /** Who gets on the end of things: multiplies the scorer weight of a man on that duty. */
 export const DUTY_SCORING: Partial<Record<Duty, number>> = {
-  poacher: 1.4, insideForward: 1.25, shadowStriker: 1.2, falseNine: 1.1, targetMan: 0.9,
+  primaryFinisher: 1.85, poacher: 1.4, insideForward: 1.25, shadowStriker: 1.2, falseNine: 1.1, targetMan: 0.9,
 };
 /** And who lays them on: multiplies the assist weight. */
-export const DUTY_ASSISTING: Partial<Record<Duty, number>> = { targetMan: 1.3 };
+export const DUTY_ASSISTING: Partial<Record<Duty, number>> = { targetMan: 1.3, primaryFinisher: 0.75 };
 
 export const dutyScoringMult = (d: Duty | null | undefined): number => (d ? DUTY_SCORING[d] ?? 1 : 1);
 export const dutyAssistMult = (d: Duty | null | undefined): number => (d ? DUTY_ASSISTING[d] ?? 1 : 1);
@@ -18859,8 +18860,23 @@ export function matchStrengthNow(state: CareerState): number {
 }
 
 /** Round 1229: the table itself lives in clubManagerGoalWeight.ts, one copy for my men, theirs and the league book. */
-function scorerWeight(p: CMPlayer): number {
-  return goalWeight(p.position, p.rating);
+function scorerWeight(p: CMPlayer, duty?: Duty | null): number {
+  return goalWeight(p.position, p.rating) * dutyScoringMult(duty);
+}
+
+/** Open-play shot selection for the chosen XI. Exclude keepers as the live shooter
+ * picker does. Previewing a duty never changes the saved eleven or consumes RNG. */
+export function outfieldChanceShares(career: CareerState, preview?: { slot: number; duty: Duty | null }) {
+  const formation = FORMATIONS[career.formationIndex] ?? FORMATIONS[0];
+  const state = preview ? setDuty(career, preview.slot, preview.duty) ?? career : career;
+  const rows = resolveXI(state).flatMap((player, slot) => {
+    if (!formation.slots[slot] || !player || player.position === 'GK') return [];
+    const duty = slotDuty(state, formation, slot);
+    return [{ slot, player, duty, weight: scorerWeight(player, duty) }];
+  });
+  const total = rows.reduce((sum, row) => sum + row.weight, 0);
+  return rows.map(row => ({ ...row, share: total ? row.weight / total : 0 }))
+    .sort((a, b) => b.share - a.share);
 }
 
 function weightedPick(xi: CMPlayer[], weight: (p: CMPlayer) => number): CMPlayer | null {
@@ -18960,7 +18976,7 @@ function pickMyScorerLines(
   const minutes = distinctMinutes(count, minLo, minHi, taken, board);
   const lines: MyGoalLine[] = [];
   for (let g = 0; g < count; g++) {
-    const scorer = weightedPick(xi, p => scorerWeight(p) * dutyScoringMult(dutyOf?.(p)));
+    const scorer = weightedPick(xi, p => scorerWeight(p, dutyOf?.(p)));
     if (!scorer) break;
     lines.push({ id: scorer.id, name: scorer.name, minute: minutes[g] });
   }
@@ -20198,7 +20214,7 @@ function drawSegmentPlay(inp: SegmentPlayIn): PlayEvent[] {
   };
   /* Round 505: the assigned man's name when he is on my pitch at that minute, else null and the weighted pick decides. */
   const assigned = (key: SetPieceKey, m: number): string | null => assignedOnPitch(inp.setPieces, key, inp.mineAt(m))?.name ?? null;
-  const myShotWeight = (p: CMPlayer): number => scorerWeight(p) * dutyScoringMult(inp.myDuty?.(p));
+  const myShotWeight = (p: CMPlayer): number => scorerWeight(p, inp.myDuty?.(p));
   forSide('me', inp.lamMine, inp.myGoals, inp.myCards, {
     shooter: m => myPick(m, myShotWeight, true),
     penTaker: m => assigned('penalties', m) ?? myPick(m, myShotWeight, true),
