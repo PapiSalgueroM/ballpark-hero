@@ -4,6 +4,8 @@ import { ownFoRoundBookings, readFoBookedRoundOutcomes, readFoRoundHistory, read
 import { isSavedFrontOfficePostseason } from './frontOfficeSave';
 import { readFoRegularCalendar, type FoRegularCalendar } from './foRegularCalendar';
 import { mlbSeasonRuns, readMlbRoundRuns, type MlbSeasonRuns } from './mlbFoRoundRuns';
+import { readMlbOctoberScorebook } from './mlbFoOctoberRuns';
+import { MLB_OCTOBER_SERIES_COUNT } from './simulationCompetitionRules';
 import { AL, NL, MLB_GAMES_PER_ROUND, MLB_ROUNDS, readMlbOctoberReceipt, type MlbLeague, type MlbSeriesResult } from './mlbFrontOffice';
 
 type ArchivedRound = {
@@ -24,7 +26,7 @@ type MlbArchivedRoundHistory = FoRoundHistory & { postseason?: MlbArchivedPostse
 function readPostseason(value: unknown, league: MlbLeague, season: number, team: string): MlbArchivedPostseason | undefined {
   if (!value || !isSavedFrontOfficePostseason(value, { season, teams: league.teams, champions: league.champions }, 'MLB')) return undefined;
   const { champion, series } = value as MlbArchivedPostseason;
-  if (series.length !== 11) return undefined;
+  if (series.length !== MLB_OCTOBER_SERIES_COUNT) return undefined;
 
   // The old season's seeding is gone after winter. Check progression against the recorded field.
   for (const [offset, name, members] of [[0, 'AL', AL], [5, 'NL', NL]] as const) {
@@ -39,13 +41,15 @@ function readPostseason(value: unknown, league: MlbLeague, season: number, team:
   const final = series[10];
   if (final.name !== 'World Series' || final.home !== series[4].winner || final.away !== series[9].winner) return undefined;
 
-  return { champion, series: series.map(row => {
+  return { champion, series: series.map((row, index) => {
     const { name, home, away, homeWins, awayWins, winner } = row;
     const saved: MlbSeriesResult = { name, home, away, homeWins, awayWins, winner };
     const october = readMlbOctoberReceipt(row, team);
     if (october) saved.october = { team, games: october.games.map(({ pitcher, rating, won, shortRest, aceOverride }) => ({
       pitcher, rating, won, ...(shortRest ? { shortRest } : {}), ...(aceOverride ? { aceOverride } : {}),
     })), ...(october.mode ? { mode: october.mode } : {}) };
+    const runScores = readMlbOctoberScorebook(row, index, season, team);
+    if (runScores) saved.runScores = runScores;
     return saved;
   }) };
 }

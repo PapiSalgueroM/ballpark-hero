@@ -2,6 +2,7 @@
 // Add --outcome-report to compare the winner-only rows in the current and archived editions.
 // Add --injury-report to also walk a saved injury across reload and distinguish damaged optional data.
 // Add --run-scores for the scored regular-season edition, exact rollover, and a new opening.
+// Add --october-scores for the real October scorebooks and their exact winter retry.
 import '../lib/offlineTransport.cjs';
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
@@ -18,10 +19,11 @@ const source = buildSync({
     import { keyedRng } from './src/lib/keyedRng';
     export { MLB_TEAM_MAP } from './src/data/conquestDataMlb';
     export { simMlbRound, keyedRng };
-    export function makeFixture(myTeam, hasRounds, calendar, recordInjuries, scored) {
+    export function makeFixture(myTeam, hasRounds, calendar, recordInjuries, scored, scoredOctober) {
       let league = initMlbLeague(keyedRng('MLB accepted outcome roster'));
       if (calendar) league.regularCalendar = createFoRegularCalendar('mlb', league.season);
       if (scored) league.roundRuns = { v: 1, season: league.season, team: myTeam, rounds: [] };
+      if (scoredOctober) league.octoberScoring = 1;
       league.inSeasonRatings = true;
       league.schedule = mlbBookSeason(league, keyedRng('MLB accepted outcome schedule'));
       const rng = keyedRng('MLB outcome receipt 5');
@@ -50,7 +52,8 @@ const source = buildSync({
   bundle: true, platform: 'node', format: 'esm', write: false, tsconfig: 'tsconfig.app.json',
 });
 const { makeFixture, MLB_TEAM_MAP, simMlbRound, keyedRng } = await import('data:text/javascript;base64,' + Buffer.from(source.outputFiles[0].contents).toString('base64'));
-const legacy = process.argv.includes('--legacy-only');
+const checkOctoberScores = process.argv.includes('--october-scores');
+const legacy = checkOctoberScores || process.argv.includes('--legacy-only');
 const checkScores = process.argv.includes('--run-scores');
 const checkCalendar = checkScores || process.argv.includes('--calendar');
 const checkOutcomeReport = checkScores || process.argv.includes('--outcome-report');
@@ -58,7 +61,7 @@ const checkInjuries = process.argv.includes('--injury-report');
 assert(!legacy || (!checkCalendar && !checkOutcomeReport));
 assert(!checkInjuries || checkOutcomeReport);
 assert(!checkScores || !checkInjuries, 'Run scores and injury-report controls run independently.');
-const fixture = makeFixture(legacy ? 'NYY' : 'BOS', !legacy, checkCalendar, checkInjuries, checkScores);
+const fixture = makeFixture(legacy ? 'NYY' : 'BOS', !legacy, checkCalendar, checkInjuries, checkScores, checkOctoberScores);
 const { season } = fixture.league;
 const input = JSON.stringify(fixture);
 const rounds = (fixture.roundHistory?.rounds ?? []).map(row => ({
@@ -79,7 +82,8 @@ const expectedArchive = [{ v: 1, season, team: fixture.myTeam, rounds, postseaso
   ...(checkCalendar ? { calendar: openingWindow } : {}), ...(checkScores ? { roundRuns: fixture.league.roundRuns } : {}) }];
 if (checkCalendar) assert.deepEqual(fixture.league.regularCalendar, openingWindow);
 assert.equal(series.length, 11);
-assert.deepEqual(series.at(-1), { name: 'World Series', home: 'CLE', away: 'MIL', homeWins: 3, awayWins: 4, winner: 'MIL' });
+const { runScores: finalRuns, ...finalSeries } = series.at(-1);
+assert.deepEqual(finalSeries, { name: 'World Series', home: 'CLE', away: 'MIL', homeWins: 3, awayWins: 4, winner: 'MIL' });
 const octoberIndex = series.findIndex(row => row.october);
 if (legacy) {
   assert.equal(rounds.length, 0);
@@ -98,6 +102,20 @@ if (checkScores) {
   assert(fixture.league.roundRuns.rounds.every(row => row.games.every(([, home, away, hs, as], index) =>
     hs !== as && (hs > as ? home : away) === rounds[row.round - 1].winners[index])));
   console.log('MLB 162 original runs reconcile to the same booked winners and 11 postseason series');
+}
+if (checkOctoberScores) {
+  let counted = 0;
+  for (const [index, row] of series.entries()) {
+    assert.deepEqual({ v: row.runScores.v, season: row.runScores.season, round: row.runScores.round }, { v: 1, season, round: 28 + index });
+    const games = row.runScores.games;
+    assert.equal(games.length, row.homeWins + row.awayWins);
+    assert.equal(games.filter(([, , , hs, as]) => hs > as).length, row.homeWins);
+    assert.deepEqual(games.map(([game, home, away]) => [game, home, away]), games.map((_, game) => [game, row.home, row.away]));
+    if (row.october) assert.deepEqual(games.map(([, home, , hs, as]) => (hs > as) === (home === fixture.myTeam)), row.october.games.map(game => game.won));
+    counted += games.length;
+  }
+  assert.equal(finalRuns.games.length, 7);
+  console.log('MLB October exact accepted game scores:', counted, 'games across 11 series, including all pitched decisions');
 }
 if (process.argv.includes('--fixture-only')) process.exit(0);
 
@@ -172,6 +190,19 @@ try {
           await view.getByText('Won 2 · Lost 4', { exact: true }).waitFor();
         }
       };
+      const octoberScores = () => page.getByRole('region', { name: 'October game scores' });
+      const showOctoberScores = async row => {
+        const label = id => { const club = MLB_TEAM_MAP.get(id); return [club.city, club.name].join(' '); };
+        const title = row.name + ' · ' + label(row.home) + ' vs ' + label(row.away);
+        const series = octoberScores().getByText(title, { exact: true });
+        await series.click();
+        const list = series.locator('..').getByRole('list', { name: 'Game scores' });
+        const rows = row.runScores.games.map(([index, home, away, homeRuns, awayRuns]) =>
+          'Game ' + (index + 1) + label(home) + ' ' + homeRuns + ' · ' + label(away) + ' ' + awayRuns);
+        assert.deepEqual(await list.getByRole('listitem').allTextContents(), rows, title + ' must show the accepted run scores.');
+        assert.equal(await list.locator('time').count(), 0);
+      };
+
       const readPlayoffs = async () => {
         await view.getByText('Playoff series', { exact: true }).click();
         const rows = view.getByRole('list', { name: 'Playoff series', exact: true }).getByRole('listitem');
@@ -183,6 +214,7 @@ try {
       assert.equal(await savedString(), input);
       if (checkCalendar) await expectPeriod(['2026-09-22', '2026-09-27']);
       if (checkScores) await expectOutcomes(fixture.lastRound.gameOutcomes, 'Active MLB Round 27', fixture.league.roundRuns.rounds.at(-1));
+      if (checkOctoberScores) await showOctoberScores(series.at(-1));
       await page.getByRole('button', { name: 'Go to the draft', exact: true }).click();
       await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.phase === 'draft', key);
       const draft = JSON.parse(await savedString());
@@ -215,6 +247,39 @@ try {
       await open();
       await readEarlier();
       await readPlayoffs();
+      if (checkOctoberScores) {
+        await showOctoberScores(series.at(-1));
+        assert.equal(await octoberScores().locator('summary').count(), 11);
+        const damaged = JSON.parse(rolled);
+        const scorebook = damaged.league.roundArchive[0].postseason.series[octoberIndex].runScores;
+        scorebook.games[0][0] = 1;
+        const altered = JSON.stringify(damaged);
+        assert.notEqual(altered, rolled);
+        await page.evaluate(({ key, altered }) => { window.archiveProbe.hold = false; localStorage.setItem(key, altered); }, { key, altered });
+        await page.reload();
+        await open();
+        await readPlayoffs();
+        assert.equal(await octoberScores().locator('summary').count(), 10);
+        await showOctoberScores(series.at(-1));
+        assert.equal(await view.getByRole('region', { name: 'October starters' }).count(), 1);
+        assert.equal(await savedString(), altered);
+        const prior = JSON.parse(rolled);
+        for (const row of prior.league.roundArchive[0].postseason.series) delete row.runScores;
+        const priorBytes = JSON.stringify(prior);
+        assert.notEqual(priorBytes, rolled);
+        await page.evaluate(({ key, priorBytes }) => { window.archiveProbe.hold = false; localStorage.setItem(key, priorBytes); }, { key, priorBytes });
+        await page.reload();
+        await open();
+        await readPlayoffs();
+        assert.equal(await octoberScores().count(), 0);
+        assert.equal(await view.getByRole('region', { name: 'October starters' }).count(), 1);
+        assert.equal(await savedString(), priorBytes);
+        await page.evaluate(({ key, rolled }) => { window.archiveProbe.hold = false; localStorage.setItem(key, rolled); }, { key, rolled });
+        await page.reload();
+        await open();
+        await readPlayoffs();
+        console.log(width + 'px October game scores survived exact winter retry, omitted a damaged series and preserved earlier pitching and scores.');
+      }
       if (checkCalendar) {
         await expectPeriod(['2026-03-25', '2026-03-31']);
         const badCalendar = JSON.parse(rolled);

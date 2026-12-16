@@ -23,6 +23,7 @@ import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
 import { reviewFoRoundRatings, type FoGrowth } from './foRoundRating';
 import type { FoRoundInjury, FoRoundInjuryReceipt } from './foRoundHistory';
 import type { NbaArchivedRoundSeason } from './nbaFoRoundArchive';
+import type { NbaEarnedDraftEdition } from './nbaFoDraftArchive';
 import type { FoRegularCalendar } from './foRegularCalendar';
 
 /**
@@ -122,6 +123,7 @@ export interface NbaLeague {
   offseasonRngVersion?: 1;
   /** Accepted round and playoff results from previous editions of classic Front Office. */
   roundArchive?: NbaArchivedRoundSeason[];
+  earnedDraftArchive?: NbaEarnedDraftEdition[];
 }
 
 /* Round 568: this counter used to live at module scope, which restarts on

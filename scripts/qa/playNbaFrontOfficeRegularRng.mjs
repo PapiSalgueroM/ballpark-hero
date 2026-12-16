@@ -9,7 +9,8 @@ const bundle = process.env.NBA_ROUND_RNG_BUNDLE ?? process.env.NBA_DATE_ADVANCE_
 assert(/^index-[\w-]+\.js$/.test(bundle), 'Pin the exact built asset.');
 const postseason = process.argv.includes('--postseason');
 const offseason = process.argv.includes('--offseason');
-const draftMode = offseason || process.argv.includes('--draft');
+const archiveMode = process.argv.includes('--draft-archive');
+const draftMode = offseason || archiveMode || process.argv.includes('--draft');
 const control = process.env.NBA_ROUND_RNG_CONTROL ?? '';
 const supportedControl = offseason ? 'ignore-offseason-version'
   : draftMode ? 'ignore-draft-version' : postseason ? 'ignore-postseason-version' : 'ignore-version';
@@ -207,13 +208,46 @@ async function verifyDraft(width, recap) {
     assert.equal(finished.gm.blocks.draft.made, 60);
     const rookies = teamIds(finished.league).filter(id => id.startsWith(`nba-rookie-nba-draft-v1-${world}-2027-`));
     assert.equal(new Set(rookies).size, 60);
+
+    let archive;
+    if (archiveMode) {
+      const editions = finished.league.earnedDraftArchive;
+      assert.equal(editions?.length, 1, 'NBA_EARNED_DRAFT_ARCHIVE requires the accepted season receipt.');
+      [archive] = editions;
+      const prospects = new Map(JSON.parse(a.opened).draftClass.map(prospect => [prospect.id, prospect]));
+      const slots = finished.gm.blocks.draft.slots;
+      assert.deepEqual([archive.v, archive.draftYear, archive.firstSlot, archive.throughSlot, archive.totalSlots], [1, 2027, 1, 60, 60]);
+      assert.deepEqual(archive.selections.map(pick => [pick.overall, pick.round, pick.slot, pick.team]),
+        slots.map(slot => [slot.overall, slot.round, slot.slot, slot.holder]));
+      assert.deepEqual(archive.selections.map(pick => pick.playerId).sort(), [...rookies].sort());
+      for (const pick of archive.selections) {
+        assert.deepEqual([pick.name, pick.position], [prospects.get(pick.prospectId)?.name, prospects.get(pick.prospectId)?.pos]);
+        assert.equal(pick.playerId, `nba-rookie-${pick.prospectId}`);
+        assert.equal(finished.league.teams[pick.team].players.find(player => player.id === pick.playerId)?.name, pick.name);
+      }
+    }
     await page.reload();
     await waitDone(page);
     assert.equal(digest(await read(page)), digest(a.terminal));
-    const rolled = JSON.parse(await rollover(page));
+    const rolledBytes = await rollover(page);
+    const rolled = JSON.parse(rolledBytes);
     assert.deepEqual(rolled.league.roundArchive[0], JSON.parse(a.rolled).league.roundArchive[0]);
     assert.equal(rolled.league.roundArchive[0].postseason.series.length, 21);
     assert(teamIds(rolled.league).includes('nba-rookie-' + a.chosen));
+    if (archive) {
+      assert.deepEqual(rolled.league.earnedDraftArchive, [archive]);
+      await page.reload();
+      await page.getByRole('button', { name: /Standings/ }).click();
+      const history = page.getByRole('region', { name: 'Earned draft history' });
+      assert.equal(await history.getByRole('combobox', { name: 'Draft year' }).inputValue(), '2027');
+      const listed = history.getByRole('list', { name: '2027 earned draft selections' });
+      assert.deepEqual(await listed.getByRole('listitem').evaluateAll(rows => rows.map(row => row.value)),
+        Array.from({ length: 60 }, (_, index) => index + 1));
+      assert.match(await listed.getByRole('listitem').first().innerText(), /^#1\b/);
+      assert((await listed.getByRole('listitem').last().innerText()).includes(`#60 ${archive.selections.at(-1).name}`));
+      assert.equal(digest(await read(page)), digest(rolledBytes));
+      console.log(`${width}px: Standings reopened 60 exact earned signings in slot order after rollover ${digest(JSON.stringify(archive))}.`);
+    }
     console.log(`${width}px: earned class, manual pick and staff completion retried exactly, with 60 stable rookies, cap and season archive ${digest(a.terminal)}.`);
   }, a.picked);
   if (offseason) await verifyOffseason(width, a.terminal, 'earned');
@@ -237,6 +271,7 @@ async function verifyDraft(width, recap) {
     await retryDraft(page, () => page.getByRole('button', { name: new RegExp(ordinary.first.name) }).click(),
       ordinary.opened, ordinary.picked, 'The ordinary pick and its rival batch must match.');
     assert.equal(teamIds(JSON.parse(ordinary.picked).league).filter(id => id.startsWith(`nba-rookie-nba-draft-v1-${world}-2027-`)).length, 6);
+    if (archiveMode) assert.equal(JSON.parse(ordinary.picked).league.earnedDraftArchive, undefined);
     console.log(`${width}px: ordinary class, own pick and five rival signings matched across separate documents ${digest(ordinary.picked)}.`);
     if (offseason) {
       const next = JSON.parse(await read(page)).draftClass[0];

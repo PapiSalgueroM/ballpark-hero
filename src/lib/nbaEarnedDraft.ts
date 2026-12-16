@@ -24,6 +24,7 @@ import {
   nbaEarnedClassSize, nbaMinContract, nbaProspectToPlayer,
 } from './nbaFrontOffice';
 import type { NbaDraftSigner, NbaLeague, NbaProspect, SeriesResult } from './nbaFrontOffice';
+import type { NbaEarnedPickReceipt } from './nbaFoDraftArchive';
 import { nbaGamePickRules, nbaNoteArrivals, nbaPicksOf, nbaScoutRead, nbaSignDraftee, nbaStaffOf } from './nbaGmDesk';
 import { withGmBlock } from './gmDesk';
 import type { GmDesk } from './gmDesk';
@@ -137,8 +138,9 @@ export interface NbaDraftHostCtx {
     (nbaProspectToPlayer, one draw a man, in slot order) and, for his club, the rookie scale and a line on
     `signedMine`; then the two knobs, on every club's man alike. Rivals choose on the engine's own grade; he and his staff choose on his scout's read, and every
     grade a card shows is his scout's read. */
-export function nbaDraftHost(ctx: NbaDraftHostCtx): { host: GmDraftHost<NbaLeague, NbaProspect>; signedMine: { id: string; round: number }[] } {
+export function nbaDraftHost(ctx: NbaDraftHostCtx) {
   const signedMine: { id: string; round: number }[] = [];
+  const selections: NbaEarnedPickReceipt[] = [];
   const scout = (p: NbaProspect) => nbaScoutRead(p, ctx.me, ctx.season, ctx.scoutLevel);
   const host: GmDraftHost<NbaLeague, NbaProspect> = {
     consume: (league, club, slot) => {
@@ -159,6 +161,8 @@ export function nbaDraftHost(ctx: NbaDraftHostCtx): { host: GmDraftHost<NbaLeagu
       const late = NBA_DRAFT_KNOBS.latePot;
       if (late && slot.overall >= late.from) man.pot = Math.max(man.ovr, Math.min(man.pot, late.cap));
       league.teams[club].players.push(man);
+      selections.push({ overall: slot.overall, round: slot.round, slot: slot.slot, team: club,
+        prospectId: p.id, playerId: man.id, name: man.name, position: man.pos });
     },
     need: (league, club) => nbaDraftNeed(league.teams[club]),
     needWeight: NBA_DRAFT_NEED_WEIGHT,
@@ -168,7 +172,7 @@ export function nbaDraftHost(ctx: NbaDraftHostCtx): { host: GmDraftHost<NbaLeagu
     id: p => p.id,
     name: p => p.name,
   };
-  return { host, signedMine };
+  return { host, signedMine, selections };
 }
 
 /** What each press answers: the desk with the block written back and his draftees on the re-sign ledger. */
@@ -176,6 +180,8 @@ export interface NbaDraftPress {
   desk: GmDesk;
   left: NbaProspect[];
   steps: RunStep[];
+  previousSlots: number;
+  selections: NbaEarnedPickReceipt[];
   onClock: EarnedSlot | null;
   done: boolean;
 }
@@ -188,14 +194,14 @@ function press(
   const night = nbaDraftNightOf(desk, league);
   if (!night || !league.teams[me]) return null;
   const scoutLevel = gmStaffLevel(nbaStaffOf(desk, league, me).block, 'scouting');
-  const { host, signedMine } = nbaDraftHost({ me, season: league.season, scoutLevel, rng, signProspect });
+  const { host, signedMine, selections } = nbaDraftHost({ me, season: league.season, scoutLevel, rng, signProspect });
   const run = go(host, night);
   if (!run) return null;
   let next = withGmBlock(desk, NBA_DRAFT_BLOCK, run.night);
   for (const round of [...new Set(signedMine.map(s => s.round))]) {
     next = nbaNoteArrivals(next, league, me, signedMine.filter(s => s.round === round).map(s => s.id), 'draft', round);
   }
-  return { desk: next, left: run.left, steps: run.steps, onClock: run.onClock, done: run.done };
+  return { desk: next, left: run.left, steps: run.steps, onClock: run.onClock, done: run.done, previousSlots: night.made, selections };
 }
 
 /** "Continue to the draft". Mutates the league handed in, as the engine's own draft does: the board hands a copy. */

@@ -27,6 +27,7 @@ import {
 import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, readFoRoundInjuryReceipt, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
 import { archiveMlbFoRounds, readMlbFoRoundArchive } from '@/lib/mlbFoRoundArchive';
 import { mlbSeasonRuns, readMlbRoundScoredMatches } from '@/lib/mlbFoRoundRuns';
+import { MlbOctoberScores } from './MlbOctoberScores';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
 import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
 import { createFoRegularCalendar, readFoRegularCalendar } from '@/lib/foRegularCalendar';
@@ -392,6 +393,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
     const lg = initMlbLeague();
     lg.regularCalendar = createFoRegularCalendar('mlb', lg.season);
     lg.roundRuns = { v: 1, season: lg.season, team: abbr, rounds: [] };
+    lg.octoberScoring = 1;
     worldId.current = newSimulationWorldId();
     lg.inSeasonRatings = true;
     const m = mandateFor(lg, abbr, false);
@@ -959,6 +961,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
           </li>
         ))}
       </ul>
+      {save.status === 'idle' && <MlbOctoberScores rows={rows} season={season} team={past.team} worldId={worldId.current} label={label} />}
       <OctoberRecap rows={rows} team={past.team} unavailable={false} label={label} />
     </details>;
   };
@@ -989,6 +992,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
             <RotateCcw className="h-4 w-4" /> Take another front office
           </button>
         </div>
+        {save.status === 'idle' && <MlbOctoberScores rows={series} season={league.season} team={myTeam} worldId={worldId.current} label={label} />}
         <OctoberRecap rows={series} team={myTeam} unavailable={octoberUnavailable} label={label} />
         {(roundHistory.current || last || archivedRounds.length > 0) && roundResults}
       </div>
@@ -1120,6 +1124,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
             </div>
           )}
         </div>
+        {save.status === 'idle' && <MlbOctoberScores rows={series} season={league.season} team={myTeam} worldId={worldId.current} label={label} />}
         <OctoberRecap rows={series} team={myTeam} unavailable={octoberUnavailable} label={label} />
         {lastRound.current && (
           <div className="rounded-2xl border border-border bg-card p-3 text-xs text-muted-foreground">

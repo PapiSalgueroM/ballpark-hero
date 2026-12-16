@@ -5,7 +5,7 @@ import { MLB_FRONT_OFFICE_SCORED_RULES } from './simulationCompetitionRules';
 import { indexCompletedMatches } from './simulationMatchArchive';
 import { isSimulationWorldId } from './simulationWorldId';
 
-type MlbFixtureRuns = [fixture: number, home: string, away: string, homeRuns: number, awayRuns: number];
+export type MlbFixtureRuns = [fixture: number, home: string, away: string, homeRuns: number, awayRuns: number];
 type MlbRoundRuns = { round: number; games: MlbFixtureRuns[] };
 export type MlbSeasonRuns = { v: 1; season: number; team: string; rounds: MlbRoundRuns[] };
 
@@ -17,17 +17,25 @@ export function mlbSeasonRuns(history: MlbSeasonRuns | undefined, season: number
 
 /** Sample the baseball run law conditional on the winner. The original game draw
  *  seeds this fixture's score stream without advancing the league's random tape. */
-export function settleMlbFixtureRuns(season: number, round: number, fixture: FoRoundGameOutcome, draw: number): MlbFixtureRuns {
+export function settleMlbFixtureRuns(season: number, round: number, fixture: FoRoundGameOutcome, draw: number, park: true | null = true): MlbFixtureRuns {
   const { fixtureIndex, home, away, winner } = fixture;
   const rng = keyedRng(['mlb-fo-runs-v1', season, round, fixtureIndex, home, away, draw].join(':'));
   const homeWon = winner === home;
-  let [homeRuns, awayRuns] = mlbScore(0, true, rng, undefined);
+  let [homeRuns, awayRuns] = mlbScore(0, park, rng, undefined);
   for (let attempt = 1; attempt < 32 && (homeRuns > awayRuns) !== homeWon; attempt += 1) {
-    [homeRuns, awayRuns] = mlbScore(0, true, rng, undefined);
+    [homeRuns, awayRuns] = mlbScore(0, park, rng, undefined);
   }
   // An exhausted search keeps the last draw's run totals in the settled order.
   if ((homeRuns > awayRuns) !== homeWon) [homeRuns, awayRuns] = [awayRuns, homeRuns];
   return [fixtureIndex, home, away, homeRuns, awayRuns];
+}
+
+export function isMlbFixtureRuns(game: unknown, fixtureIndex: number, home: string, away: string): game is MlbFixtureRuns {
+  if (!Array.isArray(game) || game.length !== 5
+    || game[0] !== fixtureIndex || game[1] !== home || game[2] !== away) return false;
+  const [, , , homeRuns, awayRuns] = game;
+  return Number.isInteger(homeRuns) && Number.isInteger(awayRuns)
+    && homeRuns >= 0 && awayRuns >= 0 && homeRuns <= MLB_MAX_FINAL_RUNS && awayRuns <= MLB_MAX_FINAL_RUNS && homeRuns !== awayRuns;
 }
 
 /** The winner report has already been checked against the original booked fixtures. */
@@ -39,12 +47,7 @@ export function readMlbRoundRuns(history: MlbSeasonRuns | undefined, season: num
   if (!Array.isArray(receipt.games) || receipt.games.length !== outcomes.length) return undefined;
   const valid = outcomes.every(({ fixtureIndex, home, away, winner }, index) => {
     const game = receipt.games[index];
-    if (!Array.isArray(game) || game.length !== 5
-      || game[0] !== fixtureIndex || game[1] !== home || game[2] !== away) return false;
-    const [, , , homeRuns, awayRuns] = game;
-    return Number.isInteger(homeRuns) && Number.isInteger(awayRuns)
-      && homeRuns >= 0 && awayRuns >= 0 && homeRuns <= MLB_MAX_FINAL_RUNS && awayRuns <= MLB_MAX_FINAL_RUNS
-      && homeRuns !== awayRuns && (homeRuns > awayRuns ? home : away) === winner;
+    return isMlbFixtureRuns(game, fixtureIndex, home, away) && (game[3] > game[4] ? home : away) === winner;
   });
   return valid ? receipt : undefined;
 }

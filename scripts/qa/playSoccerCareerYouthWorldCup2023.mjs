@@ -12,14 +12,17 @@ assert(site.protocol === 'http:' && site.hostname === '127.0.0.1');
 const control = process.env.SOCCER_YOUTH_CONTROL ?? process.env.SOCCER_YOUTH_2023_CONTROL ?? '';
 assert(['', 'accept-refused-write'].includes(control));
 const poland = process.argv.includes('--poland-2019');
+const korea = process.argv.includes('--korea-2017');
+assert(!(poland && korea));
 const route = '/soccer-career';
 const careerUrl = new URL(route, site).href;
 const key = 'soccerCareerSave';
 const otherSlot = key + '-slot-2';
 const fenceKey = 'dukb-fence:' + key;
-const [startYear, cupYear, nation, host, group, era, seed, winner] = poland
-  ? [2015, 2019, 'Ecuador', 'Poland', 'B', 'Late 2010s (2015 start)', 0x69, 'Italy']
-  : [2020, 2023, 'Argentina', 'Argentina', 'A', '2020s (2020 start)', 0x16, 'Slovakia'];
+const [startYear, cupYear, nation, host, group, era, seed, winner] = korea
+  ? [2015, 2017, 'South Korea', 'South Korea', 'A', 'Late 2010s (2015 start)', 0x161, 'Iran']
+  : poland ? [2015, 2019, 'Ecuador', 'Poland', 'B', 'Late 2010s (2015 start)', 0x69, 'Italy']
+    : [2020, 2023, 'Argentina', 'Argentina', 'A', '2020s (2020 start)', 0x16, 'Slovakia'];
 const years = Array.from({ length: cupYear - startYear + 1 }, (_, index) => startYear + index);
 const edition = 'u20-' + cupYear;
 const title = cupYear + ' U-20 World Cup';
@@ -27,7 +30,11 @@ const player = host + ' ' + cupYear + ' Youth Run';
 const worldId = seed.toString(16).padStart(32, '0');
 const admitted = '[data-soccer-admitted]';
 
-const groups = poland ? [
+const groups = korea ? [
+  [1, '2017-05-20', 'South Korea', 'Guinea', '3-4', 'balanced'],
+  [13, '2017-05-23', 'South Korea', 'Argentina', '1-0', 'balanced'],
+  [25, '2017-05-26', 'England', 'South Korea', '2-3', 'balanced'],
+] : poland ? [
   [4, '2019-05-23', 'Japan', 'Ecuador', '0-3', 'balanced'],
   [16, '2019-05-26', 'Ecuador', 'Italy', '1-2', 'balanced'],
   [27, '2019-05-29', 'Ecuador', 'Mexico', '0-0', 'balanced'],
@@ -36,7 +43,13 @@ const groups = poland ? [
   [14, '2023-05-23', 'Argentina', 'Guatemala', '1-0', 'attack'],
   [28, '2023-05-26', 'New Zealand', 'Argentina', '2-0', 'balanced'],
 ];
-const bracket = poland ? [
+const bracket = korea ? [
+  ['round-of-16', 'round of 16', [37, 38, 39, 40, 41, 42, 43, 44], [38, '2017-05-30', 'South Korea', 'Portugal', '1-0', 'after extra time']],
+  ['quarterfinal', 'quarterfinals', [45, 46, 47, 48], [45, '2017-06-04', 'South Korea', 'USA', '1-0']],
+  ['semifinal', 'semifinals', [49, 50], [49, '2017-06-08', 'South Korea', 'Argentina', '0-1']],
+  ['third-place', 'third-place match', [51], [51, '2017-06-11', 'South Korea', 'Senegal', '0-0', '5-4 on penalties']],
+  ['final', 'final', [52]],
+] : poland ? [
   ['round-of-16', 'round of 16', [37, 38, 39, 40, 41, 42, 43, 44], [42, '2019-06-04', 'Ecuador', 'South Korea', '2-2', '5-4 on penalties']],
   ['quarterfinal', 'quarterfinals', [45, 46, 47, 48], [48, '2019-06-08', 'Ecuador', 'Norway', '1-0']],
   ['semifinal', 'semifinals', [49, 50], [50, '2019-06-11', 'Colombia', 'Ecuador', '3-1']],
@@ -193,13 +206,13 @@ async function createCareer(page) {
   return exactReload(page, save);
 }
 
-async function openCup(page) {
+async function openCup(page, cupTitle = title, cupGroup = group, cupHost = host) {
   const details = page.getByRole('region', { name: 'Youth internationals' }).locator('details')
-    .filter({ has: page.getByText(title, { exact: true }) });
+    .filter({ has: page.getByText(cupTitle, { exact: true }) });
   const summary = details.locator('summary');
   await summary.waitFor();
   if (await details.getAttribute('open') === null) await summary.click();
-  await details.getByText(nation + ' in Group ' + group + ', hosted by ' + host, { exact: false }).waitFor();
+  await details.getByText(nation + ' in Group ' + cupGroup + ', hosted by ' + cupHost, { exact: false }).waitFor();
   return details;
 }
 
@@ -299,17 +312,22 @@ async function playCup(page, initial) {
     assert.deepEqual(own.map(row => row.number), match ? [match[0]] : []);
     if (match) {
       await verifyResult(details.getByRole('list', { name: 'U-20 World Cup knockout results' }), own[0], match);
+      if (korea && stage === 'round-of-16') {
+        assert.deepEqual([own[0].homeRegulation, own[0].awayRegulation, own[0].extraTime], [0, 0, true]);
+      }
       if (stage === 'third-place') {
         assert.equal(own[0].homeRegulation, own[0].awayRegulation);
         assert.deepEqual([own[0].extraTime, own[0].homePenalties, own[0].awayPenalties], [poland ? true : undefined, 5, 4]);
+        if (korea) assert.deepEqual([own[0].homeRegulation, own[0].awayRegulation], [0, 0]);
       }
     } else {
       const [final] = round.results;
       assert.deepEqual([final.homeRegulation, final.awayRegulation, final.extraTime, final.homePenalties, final.awayPenalties],
         [0, 0, true, undefined, undefined]);
-      const fixture = poland
-        ? [52, '2019-06-15', 'Italy', 'Colombia', '1-0', 'after extra time']
-        : [52, '2023-06-11', 'South Korea', 'Slovakia', '0-1', 'after extra time'];
+      const fixture = korea
+        ? [52, '2017-06-11', 'Argentina', 'Iran', '0-1', 'after extra time']
+        : poland ? [52, '2019-06-15', 'Italy', 'Colombia', '1-0', 'after extra time']
+          : [52, '2023-06-11', 'South Korea', 'Slovakia', '0-1', 'after extra time'];
       await verifyResult(details, final, fixture);
     }
   }
@@ -327,11 +345,47 @@ async function playCup(page, initial) {
   return save;
 }
 
+async function reachNextEdition(page, previous) {
+  const archived = previous.career.youthInternationals[0];
+  let save = previous;
+  for (const year of [2018, 2019]) {
+    const actionBar = page.locator('[data-career-action-bar]');
+    await button(actionBar, /^(Next Season|Fast season)$/).click();
+    save = await settleSeason(page, await savedChange(page, save.raw), year);
+    assert.deepEqual(save.career.youthInternationals, [archived]);
+  }
+  assert.deepEqual([save.career.age, save.career.seasons.at(-1).year], [20, 2019]);
+  const past = await openCup(page);
+  await past.getByText('Iran won the cup.', { exact: true }).waitFor();
+  assert.equal(await button(past, /^(Play|Simulate) /).count(), 0);
+  const nextTitle = '2019 U-20 World Cup';
+  let next = await openCup(page, nextTitle, 'F', 'Poland');
+  const opening = [11, '2019-05-25', 'Portugal', 'South Korea', '1-1'];
+  await verifyUpcoming(next, opening);
+  await next.getByRole('combobox', { name: 'Match approach' }).selectOption('balanced');
+  await button(next, 'Play group match 1').click();
+  const played = await savedChange(page, save.raw);
+  const { youthInternationals, ...other } = played.career;
+  const { youthInternationals: previousRuns, ...previousCareer } = save.career;
+  assert.deepEqual(other, previousCareer);
+  assert.deepEqual(youthInternationals[0], previousRuns[0]);
+  assert.deepEqual(youthInternationals.map(({ editionId, birthYear }) => [editionId, birthYear]),
+    [['u20-2017', 1999], ['u20-2019', 1999]]);
+  assert.equal(youthInternationals[1].rounds[0].results.length, 12);
+  const result = youthInternationals[1].rounds[0].results.find(row => row.playerGoals !== undefined);
+  assert.equal(result?.id, 'u20-2019:group:11');
+  await exactReload(page, played);
+  next = await openCup(page, nextTitle, 'F', 'Poland');
+  await verifyResult(next, result, opening);
+  await (await openCup(page)).getByText('Iran won the cup.', { exact: true }).waitFor();
+  return played;
+}
+
 const browser = await chromium.launch({ args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
 try {
-  for (const width of [390, 1280]) {
+  for (const width of korea ? [320, 390, 1280] : [390, 1280]) {
     const context = await browser.newContext({
-      viewport: { width, height: 844 }, hasTouch: width === 390, reducedMotion: 'reduce', serviceWorkers: 'block',
+      viewport: { width, height: 844 }, hasTouch: width < 768, reducedMotion: 'reduce', serviceWorkers: 'block',
       storageState: { cookies: [], origins: [{ origin: site.origin, localStorage: [
         { name: 'cookie-consent', value: 'essential' }, { name: 'rules-gate-seen:' + route, value: '1' },
         { name: otherSlot, value: 'other slot held' },
@@ -353,15 +407,22 @@ try {
       const pin = process.env.SOCCER_YOUTH_BUNDLE ?? process.env.SOCCER_YOUTH_2023_BUNDLE;
       if (pin) assert.equal(bundle, '/assets/' + pin);
       const opening = await createCareer(page);
-      const closing = await playCup(page, opening);
-      assert.deepEqual(closing.career.intStats, opening.career.intStats);
+      const completed = await playCup(page, opening);
+      assert.deepEqual(completed.career.intStats, opening.career.intStats);
+      const closing = korea ? await reachNextEdition(page, completed) : completed;
       assert.equal(await storage(page, otherSlot), 'other slot held');
       assert.deepEqual(errors, []);
       const hash = createHash('sha256').update(closing.raw).digest('hex');
-      const bronzeRule = poland ? 'Uruguay 5-4 bronze penalties after extra time' : 'Argentina 5-4 bronze penalties at 90 minutes';
-      console.log('PASS ' + cupYear + ' U-20 ' + width + 'px ' + bundle + '. Normal ' + startYear + ' creator to ' + cupYear + ', '
-        + '36 group and 16 knockout receipts, ' + bronzeRule + ', ' + winner + ' won the final after extra time, '
-        + '7 youth appearances, unchanged senior records, exact save refusal/retry and reload ' + hash);
+      if (korea) {
+        console.log('PASS 2017 U-20 ' + width + 'px ' + bundle + '. Normal 2015 age-16 creator to Korea 2017, 52 results retained '
+          + 'when Poland 2019 opened. South Korea beat Portugal after extra time and Senegal 5-4 on penalties at 90 minutes for bronze. '
+          + 'Exact save refusal, retry and reload ' + hash);
+      } else {
+        const bronzeRule = poland ? 'Uruguay 5-4 bronze penalties after extra time' : 'Argentina 5-4 bronze penalties at 90 minutes';
+        console.log('PASS ' + cupYear + ' U-20 ' + width + 'px ' + bundle + '. Normal ' + startYear + ' creator to ' + cupYear + ', '
+          + '36 group and 16 knockout receipts, ' + bronzeRule + ', ' + winner + ' won the final after extra time, '
+          + '7 youth appearances, unchanged senior records, exact save refusal/retry and reload ' + hash);
+      }
     } finally {
       await context.close();
     }

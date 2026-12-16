@@ -12,7 +12,8 @@ import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
 import { FO_MAX_INJURY_ROUNDS, type FoRoundGameOutcome, type FoRoundInjury, type FoRoundInjuryReceipt } from './foRoundHistory';
 import type { FoRegularCalendar } from './foRegularCalendar';
 import type { MlbArchivedRoundSeason } from './mlbFoRoundArchive';
-import { mlbSeasonRuns, settleMlbFixtureRuns, type MlbSeasonRuns } from './mlbFoRoundRuns';
+import { mlbSeasonRuns, settleMlbFixtureRuns, type MlbFixtureRuns, type MlbSeasonRuns } from './mlbFoRoundRuns';
+import type { MlbOctoberScorebook } from './mlbFoOctoberRuns';
 import { FRONT_OFFICE_COMPETITION_RULES } from './simulationCompetitionRules';
 import { reviewFoRoundRatings, type FoGrowth } from './foRoundRating';
 /* Round 631: dead money and the no way back rule, shared by the four GM sims. */
@@ -118,6 +119,7 @@ export interface MlbLeague {
   regularCalendar?: FoRegularCalendar;
   roundArchive?: MlbArchivedRoundSeason[];
   roundRuns?: MlbSeasonRuns;
+  octoberScoring?: 1;
 }
 
 /* Round 568: this counter used to live at module scope, which restarts on
@@ -655,6 +657,7 @@ export interface MlbSeriesResult {
   awayWins: number;
   winner: string;
   october?: MlbOctoberReceipt;
+  runScores?: MlbOctoberScorebook;
 }
 
 export function readMlbOctoberReceipt(series: MlbSeriesResult, team: string): MlbOctoberReceipt | null {
@@ -669,7 +672,8 @@ export function readMlbOctoberReceipt(series: MlbSeriesResult, team: string): Ml
     && (row.aceOverride === undefined || (receipt.mode === 'elimination' && row.aceOverride === true))
     && typeof row.won === 'boolean')) return null;
   const wins = receipt.games.filter(row => row.won).length;
-  return wins === (series.home === team ? series.homeWins : series.awayWins) ? receipt : null;
+  return wins === (series.home === team ? series.homeWins : series.awayWins)
+    && receipt.games.at(-1)?.won === (series.winner === team) ? receipt : null;
 }
 
 type OctoberRotation = {
@@ -681,7 +685,7 @@ type OctoberRotation = {
 
 function playMlbSeries(
   name: string, home: MlbGmTeam, away: MlbGmTeam, rng: () => number, toWins: number,
-  edges?: Record<string, number>, rotation?: OctoberRotation,
+  edges?: Record<string, number>, rotation?: OctoberRotation, scoreScope?: { season: number; round: number },
 ): MlbSeriesResult {
   const homeEdge = edges?.[home.abbr] ?? 0, awayEdge = edges?.[away.abbr] ?? 0;
   const myHome = rotation?.team === home.abbr;
@@ -694,6 +698,7 @@ function playMlbSeries(
   const rest = active?.shortRest;
   const shortRestChance = rest ? odds(rest.strength) : 0;
   const games: OctoberGame[] = [];
+  const runScores: MlbFixtureRuns[] = [];
   let hw = 0, aw = 0;
   while (hw < toWins && aw < toWins) {
     const scheduled = (hw + aw) % chances.length;
@@ -706,7 +711,11 @@ function playMlbSeries(
       if (mustWin && aceRating > active.starters[scheduled].ovr) index = 0;
       shortRest = index === 0 && aceTired;
     }
-    const homeWon = rng() < (shortRest ? shortRestChance : chances[index]);
+    const draw = rng();
+    const homeWon = draw < (shortRest ? shortRestChance : chances[index]);
+    if (scoreScope) runScores.push(settleMlbFixtureRuns(scoreScope.season, scoreScope.round, {
+      fixtureIndex: hw + aw, home: home.abbr, away: away.abbr, winner: homeWon ? home.abbr : away.abbr,
+    }, draw, null));
     if (homeWon) hw += 1; else aw += 1;
     if (active) {
       const pitcher = active.starters[index];
@@ -718,6 +727,7 @@ function playMlbSeries(
   return {
     name, home: home.abbr, away: away.abbr, homeWins: hw, awayWins: aw, winner: hw === toWins ? home.abbr : away.abbr,
     ...(active ? { october: { team: active.team, games, ...(rest ? { mode: 'elimination' } : {}) } } : {}),
+    ...(scoreScope ? { runScores: { v: 1, season: scoreScope.season, round: scoreScope.round, games: runScores } } : {}),
   };
 }
 
@@ -736,22 +746,24 @@ export function runMlbPlayoffs(league: MlbLeague, rng: () => number, edges?: Rec
     rotation.shortRest = { gamesSinceAce: MLB_OCTOBER_REST_GAMES, rating, strength: mlbStrength(club, 3, { ...starters[0], ovr: rating }) };
   }
   if (league.octoberRotation) delete league.octoberRotation;
+  const play = (name: string, home: MlbGmTeam, away: MlbGmTeam, toWins: number) => {
+    const scoreScope = league.octoberScoring === 1 ? { season: league.season, round: MLB_ROUNDS + series.length + 1 } : undefined;
+    const result = playMlbSeries(name, home, away, rng, toWins, edges, rotation, scoreScope);
+    series.push(result);
+    return result;
+  };
   for (const al of [true, false]) {
     const tag = al ? 'AL' : 'NL';
     const s = mlbLeagueSeeds(league, al);
     const T = (i: number) => league.teams[s[i]];
-    const wc1 = playMlbSeries(`${tag} Wild Card 3v6`, T(2), T(5), rng, 2, edges, rotation);
-    const wc2 = playMlbSeries(`${tag} Wild Card 4v5`, T(3), T(4), rng, 2, edges, rotation);
-    series.push(wc1, wc2);
-    const lds1 = playMlbSeries(`${tag}DS`, T(0), league.teams[wc2.winner], rng, 3, edges, rotation);
-    const lds2 = playMlbSeries(`${tag}DS`, T(1), league.teams[wc1.winner], rng, 3, edges, rotation);
-    series.push(lds1, lds2);
-    const lcs = playMlbSeries(`${tag}CS`, league.teams[lds1.winner], league.teams[lds2.winner], rng, 4, edges, rotation);
-    series.push(lcs);
+    const wc1 = play(`${tag} Wild Card 3v6`, T(2), T(5), 2);
+    const wc2 = play(`${tag} Wild Card 4v5`, T(3), T(4), 2);
+    const lds1 = play(`${tag}DS`, T(0), league.teams[wc2.winner], 3);
+    const lds2 = play(`${tag}DS`, T(1), league.teams[wc1.winner], 3);
+    const lcs = play(`${tag}CS`, league.teams[lds1.winner], league.teams[lds2.winner], 4);
     pennants.push(lcs.winner);
   }
-  const ws = playMlbSeries('World Series', league.teams[pennants[0]], league.teams[pennants[1]], rng, 4, edges, rotation);
-  series.push(ws);
+  const ws = play('World Series', league.teams[pennants[0]], league.teams[pennants[1]], 4);
   return { series, champion: ws.winner };
 }
 

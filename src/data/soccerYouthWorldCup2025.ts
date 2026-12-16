@@ -1,5 +1,5 @@
 type MatchDate = `${number}-${number}-${number}`;
-export type YouthWorldCupId = 'u17-2025' | 'u20-2025' | 'u17-2023' | 'u20-2023' | 'u20-2019' | 'u17-2019';
+export type YouthWorldCupId = 'u17-2025' | 'u20-2025' | 'u17-2023' | 'u20-2023' | 'u20-2019' | 'u17-2019' | 'u20-2017';
 export type YouthWorldCupStage = 'group' | 'round-of-32' | 'round-of-16' | 'quarterfinal' | 'semifinal' | 'third-place' | 'final';
 export type YouthWorldCupGroupId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L';
 type Matchdays = readonly [MatchDate, MatchDate, MatchDate];

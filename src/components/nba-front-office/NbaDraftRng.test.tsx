@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import NbaFrontOfficeBoard from './NbaFrontOfficeBoard';
 import { initNbaLeague, NBA_ROUNDS, nbaNextCap, type NbaLeague, type NbaProspect } from '@/lib/nbaFrontOffice';
 import { keyedRng } from '@/lib/keyedRng';
 import type { FoRoundResult } from '@/lib/foRoundHistory';
+import type { NbaEarnedDraftEdition } from '@/lib/nbaFoDraftArchive';
 
 vi.mock('@/hooks/useGameCompletion', () => ({ useGameCompletion: () => undefined }));
 vi.mock('@/lib/completions', () => ({ recordActivity: () => undefined }));
@@ -124,6 +125,19 @@ it('commits identical earned picks and complete offseason results across documen
   expect(result.league.cap).toBe(accepted.league.cap);
   expect(result.roundHistory).toEqual(accepted.roundHistory);
   expect(new Set(rookieIds(result.league)).size).toBe(60);
+  expect(result.league.earnedDraftArchive, 'The accepted earned draft must retain its selections').toHaveLength(1);
+  const [draftArchive] = result.league.earnedDraftArchive as NbaEarnedDraftEdition[];
+  expect(draftArchive).toMatchObject({ v: 1, draftYear: 2027, firstSlot: 1, throughSlot: 60, totalSlots: 60 });
+  expect(draftArchive.selections.map(row => row.overall)).toEqual(Array.from({ length: 60 }, (_, i) => i + 1));
+  expect(draftArchive.selections.map(row => row.playerId).sort()).toEqual(rookieIds(result.league).sort());
+  const prospects = new Map((accepted.draftClass as NbaProspect[]).map(prospect => [prospect.id, prospect]));
+  for (const selection of draftArchive.selections) {
+    const slot = result.gm.blocks.draft.slots[selection.overall - 1];
+    const prospect = prospects.get(selection.prospectId)!;
+    expect(selection).toEqual({ overall: slot.overall, round: slot.round, slot: slot.slot, team: slot.holder,
+      prospectId: prospect.id, playerId: `nba-rookie-${prospect.id}`, name: prospect.name, position: prospect.pos });
+    expect(result.league.teams[selection.team].players.find((player: { id: string }) => player.id === selection.playerId)?.name).toBe(selection.name);
+  }
   expect(random).not.toHaveBeenCalled();
 
   reopen(picked);
@@ -146,6 +160,7 @@ it('commits identical earned picks and complete offseason results across documen
     const archive = next.league.roundArchive[0];
     expect(archive.rounds).toEqual(savedRounds(accepted.roundHistory.rounds));
     expect(archive.postseason.series).toEqual(accepted.postseason.series);
+    expect(next.league.earnedDraftArchive).toEqual([draftArchive]);
     const reserves = Object.values((next.league as NbaLeague).teams)
       .flatMap(team => team.players.filter(player => player.id.startsWith(summerScope)));
     expect(reserves.length).toBeGreaterThan(0);
@@ -166,6 +181,29 @@ it('commits identical earned picks and complete offseason results across documen
   writer.mockRestore();
   reopen(summers[0]);
   expect(read().league.season).toBe(2027);
+  fireEvent.click(screen.getByText('Play', { exact: true }));
+  for (let round = 1; round < NBA_ROUNDS; round++) fireEvent.click(screen.getByRole('button', { name: `Play Round ${round}` }));
+  fireEvent.click(screen.getByRole('button', { name: 'Final stretch + playoffs' }));
+  fireEvent.click(screen.getByRole('button', { name: /Say the right, empty things/ }));
+  openDraft();
+  await waitFor(() => expect(document.querySelector('[data-lottery-continue]')).toBeTruthy());
+  fireEvent.click(document.querySelector<HTMLButtonElement>('[data-lottery-continue]')!);
+  staff();
+  startOffseason();
+  const latest = bytes();
+  reopen(latest);
+  expect(read().league.season).toBe(2028);
+  expect(read().league.earnedDraftArchive).toEqual([draftArchive, expect.objectContaining({ draftYear: 2028, totalSlots: 60 })]);
+  fireEvent.click(screen.getByRole('button', { name: /Standings/ }));
+  const history = within(screen.getByRole('region', { name: 'Earned draft history' }));
+  const year = history.getByRole('combobox', { name: 'Draft year' });
+  expect(year).toHaveValue('2028');
+  fireEvent.change(year, { target: { value: '2027' } });
+  const selected = within(history.getByRole('list', { name: '2027 earned draft selections' })).getAllByRole('listitem');
+  expect(selected).toHaveLength(60);
+  expect(selected[0]).toHaveTextContent(`#1 ${draftArchive.selections[0].name}`);
+  expect(selected[59]).toHaveTextContent(`#60 ${draftArchive.selections[59].name}`);
+  expect(bytes() === latest).toBe(true);
 }, 30_000);
 
 it('keeps ordinary draft classes, rival batches and recovery stable for a marked world', () => {
@@ -196,12 +234,15 @@ it('keeps ordinary draft classes, rival batches and recovery stable for a marked
   const closed = bytes();
   expect(read()).toMatchObject({ phase: 'draft', picksLeft: 0, draftAiBatchesLeft: 0, league: { season: 2026 } });
   expect(rookieIds(read().league)).toHaveLength(12);
+  expect(read().league).not.toHaveProperty('earnedDraftArchive');
   reopen(closed);
   expect(screen.getByRole('button', { name: 'Start offseason' })).toBeVisible();
   random.mockImplementation(keyedRng('ordinary summer A'));
   startOffseason();
   const summer = bytes();
   expect(read()).toMatchObject({ phase: 'hub', league: { season: 2027, offseasonRngVersion: 1 } });
+  fireEvent.click(screen.getByRole('button', { name: /Standings/ }));
+  expect(screen.queryByRole('region', { name: 'Earned draft history' })).toBeNull();
   reopen(closed);
   random.mockImplementation(keyedRng('ordinary summer B'));
   retryExact(closed, summer, startOffseason);
@@ -235,7 +276,7 @@ it('keeps ordinary draft classes, rival batches and recovery stable for a marked
   expect(random).not.toHaveBeenCalled();
 }, 25_000);
 
-it('keeps the original class stream for an existing postseason-version world', () => {
+it('keeps the original class stream for an existing postseason-version world', async () => {
   const random = vi.spyOn(Math, 'random');
   const older = JSON.parse(recap);
   delete older.league.draftRngVersion;
@@ -250,8 +291,37 @@ it('keeps the original class stream for an existing postseason-version world', (
     expect(read().league).not.toHaveProperty('draftRngVersion');
     expect(read().league.postseasonRngVersion).toBe(1);
     classes.push(read().draftClass);
+    if (seed === 'old draft A') {
+      await waitFor(() => expect(document.querySelector('[data-lottery-continue]')).toBeTruthy());
+      fireEvent.click(document.querySelector<HTMLButtonElement>('[data-lottery-continue]')!);
+      fireEvent.click(document.querySelector<HTMLButtonElement>('[data-gm-draft-staff]')!);
+      expect(read().league.season).toBe(2027);
+      expect(read().league).not.toHaveProperty('earnedDraftArchive');
+    }
   }
   expect(classes[0].map(prospect => prospect.name)).not.toEqual(classes[1].map(prospect => prospect.name));
+}, 20_000);
+
+it('starts history at the actual cursor of a marked save already part way through its draft', async () => {
+  reopen(recap);
+  openDraft();
+  await waitFor(() => expect(document.querySelector('[data-lottery-continue]')).toBeTruthy());
+  fireEvent.click(document.querySelector<HTMLButtonElement>('[data-lottery-continue]')!);
+  const old = read();
+  const through = old.gm.blocks.draft.made as number;
+  expect(through).toBeGreaterThan(0);
+  delete old.league.earnedDraftArchive;
+  reopen(JSON.stringify(old));
+  fireEvent.click(document.querySelector<HTMLButtonElement>('[data-gm-draft-staff]')!);
+  expect(read().league.earnedDraftArchive, 'Resumed drafts record the newly accepted slots').toHaveLength(1);
+  const [partial] = read().league.earnedDraftArchive as NbaEarnedDraftEdition[];
+  expect(partial).toMatchObject({ firstSlot: through + 1, throughSlot: 60, totalSlots: 60 });
+  expect(partial.selections.map(selection => selection.overall)).toEqual(Array.from({ length: 60 - through }, (_, index) => index + through + 1));
+  startOffseason();
+  fireEvent.click(screen.getByRole('button', { name: /Standings/ }));
+  const history = within(screen.getByRole('region', { name: 'Earned draft history' }));
+  expect(history.getByText(`Partial record. Recorded slots ${through + 1} to 60 of 60.`)).toBeVisible();
+  expect(within(history.getByRole('list')).getAllByRole('listitem')).toHaveLength(60 - through);
 }, 20_000);
 
 it.each(['draftRngVersion', 'offseasonRngVersion'])('holds exact bytes for an unsupported %s', version => {

@@ -63,6 +63,13 @@ export const MLB_FRONT_OFFICE_SCORED_RULES = {
   ...FRONT_OFFICE_COMPETITION_RULES.mlb, competition: 'mlb-front-office-regular-scores', version: 'mlb-front-office-regular-scores-v1',
 } as const;
 
+export const MLB_OCTOBER_SERIES_COUNT = 11;
+const MLB_FRONT_OFFICE_REGULAR_ROUNDS = FRONT_OFFICE_COMPETITION_RULES.mlb.regularRounds;
+export const MLB_FRONT_OFFICE_OCTOBER_RULES = {
+  ...FRONT_OFFICE_COMPETITION_RULES.mlb, competition: 'mlb-front-office-october-scores', version: 'mlb-front-office-october-scores-v1', regularRounds: 0,
+  postseason: { firstRound: MLB_FRONT_OFFICE_REGULAR_ROUNDS + 1, lastRound: MLB_FRONT_OFFICE_REGULAR_ROUNDS + MLB_OCTOBER_SERIES_COUNT },
+} as const;
+
 interface SimulationCompetitionRules {
   sport: 'soccer' | 'basketball' | 'american-football' | 'baseball' | 'ice-hockey';
   version: string;
@@ -84,6 +91,7 @@ const competitions = {
   'cbb-dynasty': CBB_DYNASTY_COMPETITION_RULES,
   'mlb-front-office': FRONT_OFFICE_COMPETITION_RULES.mlb,
   [MLB_FRONT_OFFICE_SCORED_RULES.competition]: MLB_FRONT_OFFICE_SCORED_RULES,
+  [MLB_FRONT_OFFICE_OCTOBER_RULES.competition]: MLB_FRONT_OFFICE_OCTOBER_RULES,
   'nhl-front-office': FRONT_OFFICE_COMPETITION_RULES.nhl,
 } satisfies Record<string, SimulationCompetitionRules>;
 

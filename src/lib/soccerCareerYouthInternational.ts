@@ -110,7 +110,8 @@ function knockoutFixtures(run: YouthInternationalRun) {
   if (!group || !edition) return null;
   const draw = (winners: KnockoutWinners): readonly KnockoutFixture[] | null => {
     if (group.editionId === 'u17-2025') return drawU17WorldCupKnockout2025(group, winners);
-    if (group.editionId === 'u20-2019' || group.editionId === 'u17-2019' || group.editionId === 'u20-2023' || group.editionId === 'u17-2023') {
+    if (group.editionId === 'u20-2017' || group.editionId === 'u20-2019' || group.editionId === 'u17-2019'
+      || group.editionId === 'u20-2023' || group.editionId === 'u17-2023') {
       return drawHistoricalYouthWorldCupKnockout(group.editionId, group.groupFinishes, group.bestThirdGroups, winners);
     }
     return drawYouthWorldCupKnockout2025(group.editionId, group.groupFinishes, group.bestThirdGroups, winners);

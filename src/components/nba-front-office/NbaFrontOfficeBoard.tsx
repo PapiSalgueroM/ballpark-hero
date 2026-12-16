@@ -29,6 +29,7 @@ import { createFoRegularCalendar, foRegularRoundWindow, readFoRegularCalendar } 
 import { shortDate } from '@/lib/calDate';
 import { keyedRng } from '@/lib/keyedRng';
 import { archiveNbaFoRounds, readNbaFoRoundArchive } from '@/lib/nbaFoRoundArchive';
+import { appendNbaEarnedDraftArchive, readNbaEarnedDraftArchive } from '@/lib/nbaFoDraftArchive';
 import { FoCapPanel } from '@/components/front-office-shared/FoCapPanel';
 import { FoAwardBadge } from '@/components/front-office-shared/FoAwardBadge';
 /* Round 824: the season's lines and awards, engine in nbaSeasonStats.ts, box shared. */
@@ -97,6 +98,7 @@ import {
 import { GmEarnedDraftScreen } from '@/components/front-office-shared/GmEarnedDraftScreen';
 import { useGmEarnedDraft } from '@/components/front-office-shared/useGmEarnedDraft';
 import { NBA_DESK_PANELS, NBA_RECAP_PANELS, type NbaDeskFacts } from '@/components/nba-front-office/NbaGmDesk';
+import { NbaEarnedDraftHistory } from './NbaEarnedDraftHistory';
 
 /* Round 180: 'fired' is new. Zero trust upstairs ends the save. */
 type Phase = 'pick' | 'hub' | 'draft' | 'recap' | 'fired';
@@ -336,6 +338,7 @@ export default function NbaFrontOfficeBoard() {
   const earnedUi = useGmEarnedDraft([gm, phase, league]);
   const earnedNight = gm && league ? nbaDraftNightOf(gm, league) : null;
   const archivedRounds = useMemo(() => league ? readNbaFoRoundArchive(league) : [], [league]);
+  const archivedDrafts = useMemo(() => league ? readNbaEarnedDraftArchive(league) : [], [league]);
   const earnedChances = useMemo(
     () => (earnedNight ? nbaDraftChances(earnedNight, myTeam) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1034,6 +1037,7 @@ export default function NbaFrontOfficeBoard() {
     const press = go(lg, desk, draftClass, sign);
     if (!press) { earnedUi.refused(); return; }
     const night = nbaDraftNightOf(press.desk, lg);
+    if (sign && night) appendNbaEarnedDraftArchive(lg, press.previousSlots, night, press.selections);
     const slots = night ? slotsLeftFor(night.slots, night.made, myTeam).length : 0;
     const byName = new Map(draftClass.map(p => [p.name, p]));
     const announcements = press.steps.flatMap(step => {
@@ -2074,6 +2078,7 @@ export default function NbaFrontOfficeBoard() {
               </div>
             );
           })()}
+          <NbaEarnedDraftHistory entries={archivedDrafts} clubName={label} />
         </div>
       )}
 

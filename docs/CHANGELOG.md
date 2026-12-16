@@ -184,3 +184,4 @@ The 2026/27 Championship has 46 playable rounds with 552 verified pairings and 5
 - NBA Shared Season links consecutive 82-game seasons and retains the prior season's results for both roles. [Rollover audit](audits/NBA-SHARED-ROLLOVER-2026-12-11.md)
 
 Source changes are in the [draft pull request](https://github.com/PapiSalgueroM/ballpark-hero/pull/1254). Publishing the site or its validators requires release authorization and verification.
+- Soccer Career plays the sourced Korea 2017 under-20 tournament. Classic NBA Standings opens older earned draft picks, and new MLB Front Office worlds keep October's individual run totals through winter. [Korea tournament](audits/SOCCER-YOUTH-WORLD-CUP-2017-2026-12-15.md) · [Earned draft history](audits/NBA-EARNED-DRAFT-ARCHIVE-2026-12-15.md) · [October scores](audits/MLB-FRONT-OFFICE-OCTOBER-SCORES-2026-12-15.md)

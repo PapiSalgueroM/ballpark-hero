@@ -76,10 +76,11 @@ export function mlbSpreadRuns(total: number, mins: readonly number[], q: number,
 }
 
 /** [his side, the other side] for a side `edge` runs a game stronger. Never
- *  level: a game level after nine goes to extra innings and one side wins it. */
-export function mlbScore(edge: number, home: boolean, rng: Rng, eraId: string | undefined): [number, number] {
+ *  level: a game level after nine goes to extra innings and one side wins it.
+ *  Pass null for the park when the simulation has no individual game venue. */
+export function mlbScore(edge: number, home: boolean | null, rng: Rng, eraId: string | undefined): [number, number] {
   const mean = MLB_SCORING[eraId ?? 'now'] ?? MLB_SCORING.now;
-  const park = home ? HOME_RUNS : -HOME_RUNS;
+  const park = home === null ? 0 : home ? HOME_RUNS : -HOME_RUNS;
   const side = (m: number): number => {
     const q = scoringShare(m);
     let runs = 0;
@@ -90,7 +91,7 @@ export function mlbScore(edge: number, home: boolean, rng: Rng, eraId: string | 
   let them = side(mean - edge / 2 - park);
   if (us === them) {
     const more = 1 + (rng() < 0.3 ? 1 : 0);
-    if (rng() < 0.5 + (home ? 0.02 : -0.02)) us += more; else them += more;
+    if (rng() < 0.5 + (home === null ? 0 : home ? 0.02 : -0.02)) us += more; else them += more;
   }
   return [us, them];
 }
