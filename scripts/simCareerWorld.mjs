@@ -53,6 +53,12 @@ try {
         assert.equal(state.staff, index);
       }
       for (let round = 0; round < format.calendar.length; round++) {
+        const start = sample % (format.calendar.length - 2);
+        if (round === start && sample % 4 !== 3) {
+          const id = 2 + (sample % 3) * 2;
+          state = act(format, state, { type: 'challenge', id, start, season, public: sample % 2 === 0 });
+          assert.equal(state.challenge.id, id);
+        }
         const upgrade = [0, 1, 2].map(i => (i + sample + round) % 3).find(i => state.xp >= skillCost(state.levels[i]));
         if (upgrade !== undefined) {
           const level = state.levels[upgrade];
@@ -83,6 +89,14 @@ try {
         assert.equal(state.history.length, round + 1 === format.calendar.length ? season : season - 1);
 
         const event = state.events[round];
+        const challenged = !!state.challenge && round >= start && round < start + 3;
+        assert.equal(!!event.duel, challenged);
+        if (event.duel) {
+          const { total, against, xp } = event.duel;
+          assert.equal(xp, round === start + 2 && total > against ? state.challenge.reward : 0);
+          assert.equal(total, state.events.slice(start).reduce((n, e) => n + e.duel.own, 0));
+          assert.equal(against, state.events.slice(start).reduce((n, e) => n + e.duel.rival, 0));
+        }
         assert.equal(event.rating, finalQuote.effective.rating);
         assert.equal(!!event.mentored, !!finalQuote.mentor?.active);
         assert.equal(event.plan, format.plans[job][plan.tactic].name);

@@ -10,6 +10,10 @@ Soccer Career offers an age-13 academy start with U17 and U20 friendlies and an 
 
 MLB, NBA, NFL and NHL My Career show the champion for supported seasons. New NFL Front Office saves include the Jacksonville roster correction. Player Bingo and Rarity Round now share dated valuations while keeping current and peak clues separate. NFL Connect 4 protects pending turns. Football Connect 4 and NBA Chain use additional verified player records in their validators.
 
+Club Manager can compare up to three shortlist signings together. The temporary window plan adds fees, bonuses and annual wages, and checks the transfer budget, wage ceiling, available squad places and foreign registration limits. It can suggest upgrades from the existing shortlist. The ordinary Buy screen still handles negotiations.
+
+Soccer Career carries sustained scoring form into Champions League goal shares below the previous elite threshold. Campaign comparisons use confirmed match scores and show a player's share of the club's goals. The number of fixtures and goals available in that competition still matter.
+
 ### December 16, 2026. Recent admin report fixes
 
 NBA Connect 4 checks verified first-overall draft records even when an older cache rejects the clue. NHL Connect 4 suggests verified goalies alongside skaters. Transfer Path excludes the nonoverlapping Barcelona stints of Gerard Piqué and Lamine Yamal and keeps a valid route through Sergio Busquets. UFC Division opens with eligible fighter suggestions when the search field receives focus.
@@ -35,6 +39,8 @@ The new circuits include preseason funding negotiations, season targets, itemize
 Soccer Career and the four US pro careers gained optional development choices. Club Manager previews squad rotation against upcoming fixtures. The four US front offices can filter offers and inspect the consequences for both clubs. The new competition sweep completed 1,000 seasons and 14,200 events with independent replays. All 20 new sport and role combinations passed a production browser check.
 
 All ten circuits offer a seasonal skill focus and named specialists. Matching a specialist's training preference earns XP and a later performance bonus. The planner accounts for the skill cap, setbacks and recovery. On narrow phones the home page puts the Daily card before the introductory text.
+
+A three-event rival challenge is available in both jobs in all ten new competitions. The Rivals screen compares recent results and base attributes, tracks the running score and preserves previous seasons. Private targets reward XP. Public challenges also affect trust.
 
 ### December 16, 2026. Soccer save integrity and master specification baseline
 

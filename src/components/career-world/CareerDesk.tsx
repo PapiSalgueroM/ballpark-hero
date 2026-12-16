@@ -1,3 +1,4 @@
+import { Rivals, RivalStatus } from './Rivals';
 import { Paths, PlanBenefits, Specialist } from './DevelopmentPaths';
 import { DestinationReport } from './DestinationReport';
 import { RecordBook } from './RecordBook';
@@ -7,7 +8,7 @@ import { PromisePlan, Relationships } from './Relationships';
 import { isTour, stageName } from '@/lib/careerWorld/tourRounds';
 import { TourDesk, TourPreview } from './TourDesk';
 import { useState } from 'react';
-import { Wallet, MessagesSquare, Wrench, Flag, ListOrdered, ArrowRight, CalendarDays, ChartNoAxesColumn, CirclePlay, GitBranch, Trophy, Users } from 'lucide-react';
+import { Target, Wallet, MessagesSquare, Wrench, Flag, ListOrdered, ArrowRight, CalendarDays, ChartNoAxesColumn, CirclePlay, GitBranch, Trophy, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { offers, move } from '@/lib/careerWorld/market';
@@ -259,12 +260,13 @@ function EventDesk({ f, w, send }: Screen) {
       {tabs.map(({ name, Icon }, i) => <Button key={i} className="min-h-11 gap-1 px-1 text-xs sm:gap-2 sm:text-sm" variant={tab === i ? 'default' : 'ghost'}
         aria-pressed={tab === i} onClick={() => setTab(i)}><Icon />{name}</Button>)}
     </nav>
-    <nav aria-label="Career history and contacts" className="flex flex-wrap gap-2">
-      {[{ name: 'Finances', Icon: Wallet, id: 7 }, { name: 'Relationships', Icon: MessagesSquare, id: 6 }, { name: 'Records', Icon: Trophy, id: 8 }].map(({ name, Icon, id }) =>
+    <nav aria-label="Career history and contacts" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {[{ name: 'Finances', Icon: Wallet, id: 7 }, { name: 'Relationships', Icon: MessagesSquare, id: 6 }, { name: 'Records', Icon: Trophy, id: 8 }, { name: 'Rivals', Icon: Target, id: 9 }].map(({ name, Icon, id }) =>
         <Button key={id} variant={tab === id ? 'default' : 'outline'} className="min-h-11 flex-1 gap-1 px-1.5 text-xs sm:gap-2 sm:text-sm"
           aria-pressed={tab === id} onClick={() => setTab(tab === id ? 0 : id)}><Icon className="hidden min-[375px]:block" />{name}</Button>)}
     </nav>
     <div hidden={tab !== 0} className="space-y-4">
+      <RivalStatus f={f} w={w} open={() => setTab(9)} />
       {batch.length > 1 && <details className={panel}>
         <summary className="cursor-pointer font-display font-bold">Quick sim · {batch.length} events · {signed(batch.reduce((sum, e) => sum + e.earned, 0))} XP · {money(batch.reduce((sum, e) => sum + e.cash, 0))} net</summary>
         <ul className="mt-2 divide-y text-sm">{batch.map((event, i) => <li key={i} className="py-2">
@@ -274,6 +276,7 @@ function EventDesk({ f, w, send }: Screen) {
       {last && <EventReport f={f} w={w} event={last} round={w.events.length - 1} key={w.events.length} />}
       {ended ? <Offseason f={f} w={w} send={send} /> : <Planner finances={() => { setTab(7); window.scrollTo(0, 0); }} open={() => setTab(6)} plan={plan} setPlan={setPlan} f={f} w={w} send={send} />}
     </div>
+    {tab === 9 && <Rivals f={f} w={w} send={send} back={() => setTab(0)} />}
     {tab === 8 && <RecordBook f={f} w={w} report={m => <EventReport w={w} f={f} round={m.round} event={m.event}
       entries={w.history[m.season - 1]?.entries ?? w.field} />} />}
     {tab === 7 && <Finances f={f} w={w} send={send} back={() => setTab(0)} />}

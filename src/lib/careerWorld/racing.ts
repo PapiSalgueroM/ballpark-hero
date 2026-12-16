@@ -287,7 +287,7 @@ function classify(cars: Car[], stock: boolean, round: number): ResultLine[] {
     car.finish = i + 1;
     car.base = stock ? (i === 0 ? 55 : Math.max(1, 36 - i)) : car.out ? 0 : gpPoints[i] ?? 0;
   });
-  const results = cars.map(({ driver, base, bonus, finish, out }) => {
+  const results: ResultLine[] = cars.map(({ driver, base, bonus, finish, out }) => {
     const log: number[] = driver.log.length ? driver.log.slice() : Array(cars.length + 1).fill(0);
     if (!out || stock) log[finish] = (log[finish] ?? 0) + 1;
     return { id: driver.id, points: base + bonus, win: finish === 1 && !out,
@@ -302,6 +302,7 @@ function classify(cars: Car[], stock: boolean, round: number): ResultLine[] {
     })).sort(compare);
     chaseSeeds.forEach((points, i) => {
       const id = regular[i].id;
+      results[id].eventPoints = results[id].points;
       results[id].points = points - cars[id].driver.points;
       results[id].log[0] = i + 1;
     });

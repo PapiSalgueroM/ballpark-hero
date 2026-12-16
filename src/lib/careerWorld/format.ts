@@ -40,6 +40,7 @@ export interface ResultLine {
   win: boolean;
   mark: string; // compact display e.g. '1:43.82', 'W 24-13'
   log?: number[]; // replacement tie-break counters if changed
+  eventPoints?: number; // points earned before any championship reseeding
   bye?: boolean;
 }
 export interface EventResult {

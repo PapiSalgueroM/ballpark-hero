@@ -121,6 +121,17 @@ try {
       await snapshot('role-' + width);
     }
     await btn('Development').click();
+    await btn('Rivals').click();
+    await career.getByLabel('Compare with').selectOption({ value: '2' });
+    await noOverflow(path + ' rival scouting');
+    await career.getByRole('button', { name: i % 2 ? /^Go public/ : /^Private target/ }).click();
+    await career.getByRole('region', { name: 'Season 1 challenge' }).waitFor();
+    const challenge = (await resume(path)).challenge;
+    assert.equal(challenge.id, 2);
+    assert.equal(challenge.public, !!(i % 2));
+    assert.equal(await career.getByRole('button', { name: /^Go public/ }).count(), 0);
+    await noOverflow(path + ' challenge');
+    await btn('Development').click();
     await noOverflow(path + ' staff candidates');
     await career.getByRole('button', { name: /Hire specialist/ }).first().click();
     assert.equal((await resume(path)).staff, 0);
@@ -137,6 +148,8 @@ try {
     await career.getByText('Decisions, highlights and all results').click();
     const w = await resume(path);
     assert.equal(w.events.length, 1);
+    assert.equal(w.events[0].duel.xp, 0);
+    assert.equal(w.events[0].duel.total, w.events[0].duel.own);
     assert.equal(w.events[0].plan, w.events[0].plan.trim());
     if (i === 1) assert.equal(w.role, 'Cornerback');
     await noOverflow(path + ' event');
@@ -251,6 +264,11 @@ try {
       assert.equal(next.xp, final.xp - 90);
       assert.equal(next.events.length, 0);
       assert.equal(next.staff, null);
+      assert.equal(next.challenge, undefined);
+      assert.deepEqual(next.history[0].challenge, challenge);
+      await btn('Rivals').click();
+      await career.getByRole('region', { name: 'Season 1 challenge' }).waitFor();
+      await noOverflow('archived rivalry');
       assert.equal(next.agreement, undefined);
       await btn('Finances').click();
       await career.getByLabel('Statement season').selectOption('1');

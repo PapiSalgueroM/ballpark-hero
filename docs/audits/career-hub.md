@@ -37,6 +37,14 @@ Both jobs in every new circuit use the [development rules](../../src/lib/careerW
 * At rank two in any skill, choose one focus across the three skills. Game plan adds four to that skill when the opening tactic matches. Resilience adds five below 80 energy or while recovering and halves setback risk, rounded up. Rank three adds two more to the active bonus. The forecast shows the actual gain after the 99 cap, before any one-event peak.
 * Each season has three named candidates. One hire costs $4,300 and adds four to their skill. Matching the specialist's preparation earns eight extra XP. Starting with the third match between preparation and specialty, that session adds another two to the skill in competition. Only settled events count. Saves with an earlier hire retain the original four-point bonus until renewal.
 
+## Rival challenges
+
+Both jobs can open [Rivals](../../src/components/career-world/Rivals.tsx) and compare ratings, individual skills, recent results and season totals. Once per season, select an opponent with at least three events left. The next three events count, including quick simulations. Comparing results on the same schedule allows challenges between competitors who never play each other directly.
+
+* Each side starts at zero. The higher sum of event points wins. College teams compare wins. Racing managers add both drivers' race and bonus points, while drivers compete individually. The stock car championship reset does not change the challenge score.
+* A private target pays 30 XP for winning against an opponent within four rating points. The reward rises to 45 against a stronger opponent and falls to 15 against a weaker one. Going public doubles the reward and puts six trust points at stake. A draw has no effect.
+* Only complete events count. A multi-round event can be paused, but a challenge cannot be started or replaced mid-event. The final receipt includes XP and trust changes once. Previous seasons keep the competitors' original names even after a transfer.
+
 ## Team selection and records
 
 College football, college basketball, Aussie Rules and rugby league model four or five key positions each. The [selection rules](../../src/lib/careerWorld/depth.ts) affect actual match opportunities and team strength.

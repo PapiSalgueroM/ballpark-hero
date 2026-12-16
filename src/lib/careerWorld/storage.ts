@@ -1,3 +1,4 @@
+import { validChallenges } from './rivals';
 import { validDevelopment } from './development';
 import { validAccounts } from './agreements';
 import { validMemories } from './life';
@@ -60,7 +61,7 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
         && bounded(h.wins, f.calendar.length) && list(h.standings, f.field.length)
         && h.standings.every(r => label(r.name) && label(r.team) && Number.isFinite(r.points) && bounded(r.wins, f.calendar.length))
         && list(h.events, f.calendar.length) && h.events.every(eventOK))) return null;
-    if (!validMemories(w, f.calendar.length) || !validAccounts(w, f.calendar.length)) return null;
+    if (!validChallenges(w, f.calendar.length) || !validMemories(w, f.calendar.length) || !validAccounts(w, f.calendar.length)) return null;
     if (job === 'manager' && hasSquad(w)) {
       if (w.depth === undefined) w.depth = createDepth(f, w);
       else if (!validDepth(w, f, w.depth)) return null;

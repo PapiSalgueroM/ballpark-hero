@@ -1,3 +1,4 @@
+import { challengeOffer, challengeResult, fieldName, type Challenge, type ChallengeAction, type Duel } from './rivals';
 import { candidate, focusEffect, focusName, mentoring, type Focus, type FocusAction } from './development';
 import { eventDeal, funding, journal, packageNames, propose, settle, type Agreement, type Negotiation, type Settlement, type Transaction } from './agreements';
 import { lifePlan, pending, type Memory, type Person } from './life';
@@ -9,6 +10,7 @@ import { keyedRng } from '../keyedRng';
 import type { Discipline, Entrant, EventResult, Job, SportFormat, Triple } from './format';
 
 type Award = Omit<EventResult, 'results'> & {
+  duel?: Duel;
   mentored?: true;
   settlement?: Settlement;
   memory?: Memory;
@@ -35,6 +37,7 @@ type Award = Omit<EventResult, 'results'> & {
   moraleChange: number;
 };
 interface Archive {
+  challenge?: Challenge;
   agreement?: Agreement;
   season: number;
   finish: number;
@@ -49,6 +52,7 @@ interface Archive {
 }
 export interface World {
   version: 1;
+  challenge?: Challenge;
   agreement?: Agreement;
   transactions?: Transaction[];
   accountsFrom?: number;
@@ -80,7 +84,7 @@ export interface World {
 }
 type Option = { title: string; reason: string; energy?: number; morale?: number; trust?: number; cash?: number; xp?: number; boost?: number };
 export type Plan = { tactic: number; prep: number; choice: number; unit?: string; peak?: number; promise?: Person; reply?: number };
-export type Action = FocusAction | Negotiation | TourAction | GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number; position?: string } | { type: 'retire' };
+export type Action = ChallengeAction | FocusAction | Negotiation | TourAction | GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number; position?: string } | { type: 'retire' };
 const meter = (n: number) => Math.min(100, Math.max(0, n));
 const rating = (n: number) => Math.min(99, Math.max(40, Math.round(n)));
 const indexOfThree = (i: number) => Number.isInteger(i) && i >= 0 && i <= 2;
@@ -299,14 +303,16 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTact
   const contract = eventDeal(w.job, w.contract, w.agreement);
   const score = meter(Math.round(result.performance));
   const partnerBonus = score >= contract.target ? quote.life.sponsor : 0;
-  const trustAfter = meter(trust + Math.round((score - 50) / 12));
+  const performanceTrust = meter(trust + Math.round((score - 50) / 12));
+  const duel = challengeResult(w, byId, performanceTrust);
+  const trustAfter = performanceTrust + (duel?.trust ?? 0);
   const last = w.events.length + 1 === f.calendar.length;
   const standardTrust = !last ? trustAfter : meter(trustAfter + (rank === 1 ? 12 : rank <= field.length / 2 ? 5 : -8));
   const settlement = last && w.agreement && w.agreement.option !== 'guarantee'
     ? settle(w.agreement, [...w.events, { rank, performance: score }], contract.target, standardTrust) : undefined;
   const trustFinal = standardTrust + (settlement?.trust ?? 0);
   const income = (settlement?.paid ?? 0) + contract.base + (score >= contract.target ? contract.bonus : 0) + partnerBonus;
-  const earned = quote.xp + 12 + Math.round(score / 5) - (quote.peak === null ? 0 : PEAK_COST);
+  const earned = (duel?.xp ?? 0) + quote.xp + 12 + Math.round(score / 5) - (quote.peak === null ? 0 : PEAK_COST);
   const setback = keyedRng(key(w, 'recovery'))() * 100 < risk;
   const cash = quote.cost + income;
   const oldLeader = w.events.length ? standings(f, w)[0] : null;
@@ -334,7 +340,12 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTact
     receipt.highlights = [...receipt.highlights, focusName(f, w, quote.focus) + ' · +' + quote.focusGain + ' ' + f.skills[quote.focus.index]
       + (quote.focus.path === 'resilience' ? ' · Setback risk ' + risk + '%' : '')];
   }
-  const event: Award = { ...receipt, mentored: quote.mentor?.active || undefined, report, role, income, settlement, automatic, memory: quote.life.memory,
+  if (duel && w.challenge) {
+    receipt.highlights = [...receipt.highlights, 'Challenge vs ' + fieldName(w, w.field, w.challenge.id)
+      + ' · ' + duel.own + '–' + duel.rival + ' this event · ' + duel.total + '–' + duel.against + ' overall'
+      + (duel.xp ? ' · +' + duel.xp + ' XP' : '') + (duel.trust ? ' · ' + (duel.trust > 0 ? '+' : '') + duel.trust + ' trust' : '')];
+  }
+  const event: Award = { ...receipt, duel, mentored: quote.mentor?.active || undefined, report, role, income, settlement, automatic, memory: quote.life.memory,
     partnerBonus: partnerBonus || undefined,
     assignment: played ? quote.battle?.status : undefined,
     selection: played ? quote.squad?.note ?? quote.battle?.note : undefined,
@@ -349,7 +360,7 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTact
     recovery: setback ? 2 : Math.max(0, w.recovery - 1) };
   if (!endOfSeason(f, next)) return next;
   const review = rank === 1 ? 'Champion' : rank <= Math.ceil(field.length / 3) ? 'Top third' : rank > field.length / 2 ? 'Outside the top half' : 'Top half';
-  const archive = { agreement: w.agreement, season: w.season, finish: rank, winner: table[0].name, points: field[0].points,
+  const archive = { challenge: w.challenge, agreement: w.agreement, season: w.season, finish: rank, winner: table[0].name, points: field[0].points,
     wins: field[0].wins, contract: contract.name, review, events,
     entries: field.map(({ name, team }) => ({ name, team })),
     standings: table.map(({ name, team, points, wins }) => ({ name, team, points, wins })) };
@@ -376,6 +387,12 @@ function resolveAction(f: SportFormat, w: World, action: Action): World {
     return compete(f, w, w.live.plan, false, choices, action.finish);
   }
   if (w.live) return w;
+  if (action.type === 'challenge') {
+    const challenge = challengeOffer(f, w, action);
+    if (!challenge) return w;
+    const name = fieldName(w, w.field, challenge.id);
+    return { ...w, challenge, ledger: addNote(w, (challenge.public ? 'Public' : 'Private') + ' challenge against ' + name + ' · ' + challenge.reward + ' XP for a win') };
+  }
   if (action.type === 'negotiate') {
     if (action.season !== w.season) return w;
     const agreement = propose(f, w, action.option, action.ask);
@@ -427,9 +444,15 @@ function resolveAction(f: SportFormat, w: World, action: Action): World {
       const skills = copy3(j => rating(row.skills[j] + change));
       return nextSeason({ ...row, rating: rating(row.rating + change), skills });
     });
-    const next = { ...w, field, season: w.season + 1, events: [], agreement: undefined, accountsFrom: w.accountsFrom ?? w.season + 1, contract: i, staff: null, hiredAt: undefined, focus: undefined, resources: w.resources + deal.upfront,
+    const next: World = { ...w, field, season: w.season + 1, events: [], accountsFrom: w.accountsFrom ?? w.season + 1, contract: i, staff: null, resources: w.resources + deal.upfront,
       energy: 95, morale: meter(55 + Math.round(w.morale / 3)), recovery: 0,
       ledger: addNote(w, `Signed ${deal.name} for season ${w.season + 1}. +$${deal.upfront.toLocaleString('en-US')}`) };
+    // JSON omits undefined properties. Remove expired choices so a later
+    // signature has the same insertion order with or without a midseason reload.
+    delete next.challenge;
+    delete next.focus;
+    delete next.agreement;
+    delete next.hiredAt;
     if (change) {
       next.role = action.position!;
       next.xp -= RETRAIN_COST;
