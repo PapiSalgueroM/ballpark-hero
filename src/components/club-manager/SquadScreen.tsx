@@ -632,6 +632,7 @@ export function SquadScreen({ squad, xiIds, eraId, captainId = null, career, onS
   return (
     <CmHost hold={hold}><RestoredOpen.Provider value={restored}>
     <div data-cm-squad-list data-cm-sort-key={sort.key} data-cm-sort-dir={sort.dir} className="bg-card border border-border rounded-2xl p-3 md:p-4">
+      <p className="mb-2 text-xs text-muted-foreground">Open <strong>Tactics</strong> to put a player in your starting XI.</p>
       {back.length > 0 && (
         <div data-cm-intl-banner className="mb-2 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-foreground">
           <span className="font-bold">🌍 Back from international duty{backOpp ? ` for ${backOpp}` : ''}: {back.length} {back.length === 1 ? 'player' : 'players'}.</span>{' '}

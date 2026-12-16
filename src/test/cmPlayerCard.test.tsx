@@ -79,6 +79,49 @@ describe('the card screen', () => {
     expect(line).toContain(p.seasonGoals === 1 ? '1 goal,' : '1 assist');
     expect(line).not.toMatch(/\b1 (apps|goals|assists|clean sheets)\b/);
   });
+  it('totals the current line once and only earlier recorded seasons at the saved club', () => {
+    const career = structuredClone(s2);
+    const player = career.squad.find(p => p.position === 'GK')!;
+    Object.assign(player, { apps: 5, seasonGoals: 2, seasonAssists: 1, cleanSheets: 1 });
+    player.comp = { league: { apps: 2, goals: 1, assists: 0, yellows: 0, reds: 0, ratingSum: 13 } };
+    career.season = 6;
+    career.history = [
+      { season: 1, club: career.clubName },
+      { season: 2, club: 'Arsenal' },
+      { season: 4, club: career.clubName },
+      { season: 6, club: career.clubName },
+    ].map(row => ({ ...row, position: 5, points: 60, trophies: [] }));
+    career.pastLines = [[player.id, [
+      [1, 12, 0, 3, 8, 588],
+      [2, 30, 6, 9, 15, 2100],
+      [3, 40, 8, 9, 17, 2500],
+      [4, 7, 1, 2, 5, 480],
+      [6, 5, 2, 1, 1, 325],
+    ]]];
+    const saved = JSON.stringify(career);
+    const view = render(<PlayerCardScreen card={{ k: 'mine', id: player.id }} career={career} onBack={() => {}} />);
+
+    expect(view.getByText('24 appearances, 3 goals, 6 assists, 14 clean sheets')).toBeVisible();
+    expect(view.getByText('All competitions at Everton in this save, from this season and 2 earlier recorded seasons.')).toBeVisible();
+    expect(view.getByText('Club not on record')).toBeVisible();
+    expect(JSON.stringify(career)).toBe(saved);
+  });
+  it('omits the total on a card with no earlier known club seasons and omits clean sheets for an outfield attacker', () => {
+    const career = structuredClone(s2);
+    const player = career.squad.find(p => p.position === 'ST')!;
+    Object.assign(player, { apps: 1, seasonGoals: 1, seasonAssists: 0, cleanSheets: 1 });
+    const ref: CardRef = { k: 'mine', id: player.id };
+    delete career.pastLines;
+    const view = render(<PlayerCardScreen card={ref} career={career} onBack={() => {}} />);
+    expect(view.getByText('1 app, 1 goal, 0 assists')).toBeVisible();
+    expect(view.queryByText('Recorded totals')).toBeNull();
+
+    const withHistory: CareerState = { ...career, pastLines: [[player.id, [[1, 9, 2, 1, 3, 620]]]] };
+    view.rerender(<PlayerCardScreen card={ref} career={withHistory} onBack={() => {}} />);
+    expect(view.getByText('10 appearances, 3 goals, 1 assist')).toBeVisible();
+    expect(view.getByText('All competitions at Everton in this save, from this season and 1 earlier recorded season.')).toBeVisible();
+    expect(view.queryByText(/clean sheets/)).toBeNull();
+  });
   it('draws a rival of my league with the book\'s count and no apps', () => {
     const boards = leagueBoardsOf(s2);
     const top = boards ? leaders(boards.input, 'goals', Number.MAX_SAFE_INTEGER).find(m => !m.mine) : undefined;
@@ -88,12 +131,14 @@ describe('the card screen', () => {
     expect(line).toContain(`${top.n} ${top.n === 1 ? 'goal' : 'goals'}`);
     expect(line).not.toContain('apps');
     expect(container.querySelector('[data-cm-card-past]')).toBeNull();
+    expect(container).not.toHaveTextContent('Recorded totals');
   });
   it('draws a man outside the league with the outside line, and a man who left with a plain line', () => {
     const man = oppRosterFor(s2, 'Real Madrid')[0];
     const { container } = render(<PlayerCardScreen card={{ k: 'man', name: man.n, pos: man.p, club: 'Real Madrid' }} career={s2} onBack={() => {}} />);
     expect(container.querySelector('[data-cm-card-note="outside"]')).toBeTruthy();
     expect(container.querySelector('[data-cm-card-line]')).toBeNull();
+    expect(container).not.toHaveTextContent('Recorded totals');
     const gone = render(<PlayerCardScreen card={{ k: 'mine', id: 'sold-long-ago' }} career={s2} onBack={() => {}} />);
     expect(gone.container.querySelector('[data-cm-card-gone]')).toBeTruthy();
   });

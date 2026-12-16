@@ -19,6 +19,7 @@ import { nationalQualifierView } from '@/lib/clubManagerNationalQualifiers';
 import { nationalFinalsView } from '@/lib/clubManagerNationalFinals';
 import { type NationalMentality } from '@/lib/soccerInternational';
 import { SummerBudgetForecast } from '@/components/club-manager/SummerBudgetForecast';
+import { PreseasonFriendlies } from '@/components/club-manager/PreseasonFriendlies';
 
 /* Round 633: the five terms, in the order they are worth. Kept beside the
    screen that prints them rather than in the engine, because the wording is
@@ -42,7 +43,7 @@ const FATE_WORD: Record<SeasonFate, string> = { up: 'promoted', down: 'relegated
 export default function ClubManagerSeasonSummary({ sm, c, g }: {
   sm: SeasonSummary;
   c: CareerState;
-  g: Pick<ReturnType<typeof useClubManager>, 'nextSeason' | 'startNew'> & Partial<Pick<ReturnType<typeof useClubManager>, 'pointsSlot' | 'renew' | 'playNextNationalQualifier' | 'playNextNationalFinal'>>;
+  g: Pick<ReturnType<typeof useClubManager>, 'nextSeason' | 'startNew'> & Partial<Pick<ReturnType<typeof useClubManager>, 'pointsSlot' | 'renew' | 'playNextNationalQualifier' | 'playNextNationalFinal' | 'commitFriendly'>>;
 }) {
   const trophyLine = sm.trophies.length ? sm.trophies.map(() => '🏆').join('') : '-';
   const reviewedSeason = c.history.find(row => row.season === sm.season && row.club === sm.club);
@@ -436,6 +437,9 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
               </div>
             )}
           </div>
+          {g.commitFriendly && (
+            <div className="mt-3"><PreseasonFriendlies career={c} onAction={g.commitFriendly} /></div>
+          )}
           {/* Round 1513 review: the save points, before the summer runs. */}
           {g.pointsSlot && <div className="mt-3"><SavePointsDoor career={c} pointsSlot={g.pointsSlot} /></div>}
           {/* Round 1597: the summer contracts checkpoint, the last thing before Continue. */}
@@ -443,7 +447,7 @@ export default function ClubManagerSeasonSummary({ sm, c, g }: {
             c={c}
             ids={deals.ids}
             letGo={deals.letGo}
-            onRenew={id => g.renew?.(id)}
+            onRenew={(id, years) => years === undefined ? g.renew?.(id) : g.renew?.(id, years)}
             onLetGo={id => setDeals(d => ({ ...d, letGo: new Set([...d.letGo, id]) }))}
             onLetRestGo={() => setDeals(d => ({ ...d, letGo: new Set([...d.letGo, ...dealAnswers(c, d.ids, d.letGo).filter(r => r.answer === 'open').map(r => r.id)]) }))}
           />

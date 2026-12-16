@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  ensureAcademy, loadCareer, promoteProspect, SAVE_KEY, saveCareer, sellValue, startCareer,
+  academyContract, ensureAcademy, loadCareer, promoteProspect, SAVE_KEY, saveCareer, sellValue, startCareer,
 } from '@/lib/clubManager';
 import type { CareerState, Prospect } from '@/lib/clubManager';
 import { keyedRng } from '@/lib/keyedRng';
@@ -73,7 +73,7 @@ describe('Club Manager academy first professional contract', { timeout: 120000 }
     const { next, player } = promoted(career, prospect);
     expect(player).toMatchObject({
       name: prospect.name, position: prospect.position, age: prospect.age, rating: prospect.rating,
-      potential: prospect.potential, academyGrad: true, isYouth: false, contractYears: 4,
+      potential: prospect.potential, academyGrad: true, isYouth: false, contractYears: 3,
     });
     expect(next.budget).toBe(97.6);
     expect(next.academy!.prospects).toHaveLength(0);
@@ -104,6 +104,32 @@ describe('Club Manager academy first professional contract', { timeout: 120000 }
     const { player } = promoted(career, prospect);
     expect(player.academyGrad).toBe(true);
     expect(random.mock.calls).toHaveLength(0);
+  });
+
+  it('signs an adult graduate for six years by default and respects the minor limit', () => {
+    const { career, prospect } = fixture();
+    expect(academyContract(career, prospect).lengths).toEqual([2, 3]);
+    expect(promoteProspect(career, prospect.id, 6)).toBeNull();
+    prospect.age = 18;
+    expect(promoted(career, prospect).player.contractYears).toBe(6);
+    expect(promoteProspect(career, prospect.id, 7)).toBeNull();
+  });
+
+  it('quotes and charges the extra signing fee for a longer Premier League academy deal', () => {
+    const { prospect } = fixture({ age: 18 });
+    const career = startCareer('Brentford');
+    ensureAcademy(career);
+    career.academy!.prospects = [prospect];
+    career.budget = 100;
+    const base = academyContract(career, prospect);
+    const quote = academyContract(career, prospect, 8);
+    expect(base.years).toBe(6);
+    expect(quote.fee).toBeGreaterThan(base.fee);
+    expect(promoteProspect({ ...career, budget: base.fee }, prospect.id, 8)).toBeNull();
+    const next = promoteProspect(career, prospect.id, 8);
+    expect(next?.squad.find(player => player.name === prospect.name)).toMatchObject({ contractYears: 8, wage: quote.wage });
+    expect(next?.budget).toBeCloseTo(100 - quote.fee);
+    expect(promoteProspect(next!, prospect.id, 8)).toBeNull();
   });
 
   it('CM_ACADEMY_SAVED_CONTRACT: opening an older save preserves its signed salary and clauses', () => {

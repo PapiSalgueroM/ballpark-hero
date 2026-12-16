@@ -1,6 +1,6 @@
 /**
  * Round 1601: the player card, drawn alone with a Back button (the tile rule), lazy. It prints what the reader
- * (src/lib/clubManagerCards.ts) returns and computes nothing of its own but the words; its "?" holds the rules and
+ * (src/lib/clubManagerCards.ts) returns and totals its recorded club lines. Its "?" holds the rules and
  * a worked example run through the same averageOf the card uses.
  */
 import { useMemo, useState } from 'react';
@@ -50,6 +50,38 @@ function Line({ label, line, back, cards }: { label: string; line: SeasonLine; b
       <div className="text-xs text-muted-foreground uppercase tracking-wider">{label}</div>
       <div className="text-sm font-bold text-foreground">{bits.join(', ')}</div>
       {sub.length > 0 && <div className="text-xs text-muted-foreground">{sub.join(', ')}</div>}
+    </div>
+  );
+}
+
+function RecordedTotals({ card, currentSeason }: { card: PlayerCard; currentSeason: number }) {
+  const now = card.now;
+  // The archive can already contain this season's row while the season review is open.
+  const earlier = card.past.filter(line => line.season < currentSeason && line.club === card.club);
+  if (!now || earlier.length === 0) return null;
+
+  const metrics = [
+    ['apps', 'appearance', 'appearances'],
+    ['goals', 'goal', 'goals'],
+    ['assists', 'assist', 'assists'],
+    ['cleanSheets', 'clean sheet', 'clean sheets'],
+  ] as const;
+  const totals = metrics.flatMap(([key, singular, plural]) => {
+    let total = now[key];
+    if (total === null) return [];
+    for (const line of earlier) {
+      const value = line.metrics.find(metric => metric.key === key)?.value;
+      if (value == null) return [];
+      total += value;
+    }
+    return [count(total, singular, plural)];
+  });
+
+  return (
+    <div className="space-y-1 border-t border-border/40 pt-2">
+      <div className="text-xs text-muted-foreground uppercase tracking-wider">Recorded totals</div>
+      <p className="text-sm font-bold text-foreground">{totals.join(', ')}</p>
+      <p className="text-xs text-muted-foreground">All competitions at {card.club} in this save, from this season and {count(earlier.length, 'earlier recorded season', 'earlier recorded seasons')}.</p>
     </div>
   );
 }
@@ -167,6 +199,7 @@ export function PlayerCardScreen({ card: ref, career, onBack }: { card: CardRef;
                 })}
               </tbody>
             </table>}
+          <RecordedTotals card={card} currentSeason={career.season} />
         </div>
       )}
       {card.leagueOvr && <LeagueOvr history={card.leagueOvr} />}

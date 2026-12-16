@@ -8,9 +8,10 @@ import { FreeAgentPool } from '@/components/club-manager/FreeAgentPool';
 import { DeskCueLine, useDeskCue } from '@/components/club-manager/deskCue';
 import type { DeskCueRead } from '@/components/club-manager/deskCue';
 import { expiringDeals } from '@/lib/clubManager';
-import { relegationRenewalLocked, renewContractWithRelegationTerms } from '@/lib/clubManager';
+import { relegationRenewalLocked, renewalLengthOptions, renewContractWithRelegationTerms } from '@/lib/clubManager';
 import { RelegationRenewalOffer, RelegationTermsList } from './RelegationRenewal';
 import { gameWageText, OpeningContractEnd, OpeningContractOption, OpeningLoanTerms } from './OpeningTerms';
+import { ContractLengthPicker } from './ContractLengthPicker';
 
 /* Round 619 review: what the button says when the engine would refuse, so a
    disabled button always says why. Keyed on the engine's own reason codes, so
@@ -43,8 +44,8 @@ function ShowTheOther({ n, what, onShow }: { n: number; what: string; onShow: ()
 
 interface ContractsCardProps {
   career: CareerState;
-  onRenew: (playerId: string) => void;
-  onRenewWithClause: (playerId: string) => void;
+  onRenew: (playerId: string, years?: number) => void;
+  onRenewWithClause: (playerId: string, years?: number) => void;
   onCommit?: (make: (current: CareerState) => CareerState | null) => boolean;
   /** Round 619: end a deal early. The cost is shown before it is agreed. */
   onRelease?: (playerId: string) => void;
@@ -83,6 +84,8 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
   const [allExpiring, setAllExpiring] = useState(false);
   const [allClaused, setAllClaused] = useState(false);
   const [unpublishedPage, setUnpublishedPage] = useState<number | null>(null);
+  const [earlyId, setEarlyId] = useState('');
+  const [selectedLengths, setSelectedLengths] = useState<Record<string, number>>({});
   /* Round 982: the line that says what a press just did. */
   const { cue, press } = useDeskCue<string, CareerState>(career);
   const signedRider = useRef<string | null>(null);
@@ -158,7 +161,10 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
   const lastUnpublishedPage = Math.max(0, Math.ceil(unpublished.length / SHOWN) - 1);
   const currentUnpublishedPage = Math.min(unpublishedPage ?? 0, lastUnpublishedPage);
   const unpublishedStart = currentUnpublishedPage * SHOWN;
-  const loanClub = new Map(deals.filter(d => d.loanClub).map(d => [d.player.id, d.loanClub as string]));
+  const loanClub = new Map((career.loanedOut ?? []).map(loan => [loan.player.id, loan.club]));
+  const earlyPlayers = [...career.squad, ...(career.loanedOut ?? []).map(loan => loan.player)]
+    .filter(p => !p.isYouth && (p.contractYears ?? 0) > 1 && p.openingContract?.status !== 'undisclosed' && renewalLengthOptions(career, p).length);
+  const earlyPlayer = earlyPlayers.find(p => p.id === earlyId);
   const openingLoans = [
     ...career.squad.filter(p => p.onLoan && p.openingLoan).map(player => ({ player, parent: player.loanFrom, borrower: career.clubName })),
     ...(career.loanedOut ?? []).filter(l => l.player.openingLoan).map(l => ({ player: l.player, parent: career.clubName, borrower: l.club })),
@@ -166,7 +172,7 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
   /* Round 619: who the Let somebody go list offers. Round 1325: the desk's
      note shows when a list that prints a wage and years holds a real man. */
   const releasable = career.squad.filter(p => !p.onLoan && !p.isYouth && p.age >= 20);
-  const deskHasReal = unpublished.length > 0 || expiring.some(isRealPlayer) || (!!onRelease && releasable.some(isRealPlayer));
+  const deskHasReal = unpublished.length > 0 || expiring.some(isRealPlayer) || (earlyPlayer && isRealPlayer(earlyPlayer)) || (!!onRelease && releasable.some(isRealPlayer));
   const claused = career.squad
     .filter(p => !p.onLoan && (p.releaseClause ?? 0) > 0)
     .sort((a, b) => (sellValue(b) / (b.releaseClause as number)) - (sellValue(a) / (a.releaseClause as number)));
@@ -185,27 +191,35 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
             <p>Wage bill: {nextBill}k of {nextCap}k a week.</p>
             {nextBill > nextCap && <p className="text-amber-400">Over the wage budget by {nextBill - nextCap}k a week. The board notice every week.</p>}
           </>
-        ) : <p className="text-amber-400">Need {money(terms.fee - career.budget)} more for the signing fee.</p>}
+        ) : <p className="text-amber-400">{terms.fee > career.budget
+          ? `Need ${money(terms.fee - career.budget)} more for the signing fee.`
+          : 'This deal is currently unavailable.'}</p>}
       </div>
     );
   };
 
-  const row = (p: CMPlayer) => {
+  const row = (p: CMPlayer, early = false) => {
     const isUnpublished = p.openingContract?.status === 'undisclosed';
-    const terms = renewalTerms(p);
-    const withClause = renewalTermsWithClause(p);
-    const affordable = terms.fee <= career.budget;
-    const clauseAffordable = withClause.fee <= career.budget;
-    const plain = renewContract(career, p.id);
-    const clause = renewContractWithClause(career, p.id);
-    const submitRenewal = (next: CareerState | null, action: (playerId: string) => void) => {
+    const lengths = renewalLengthOptions(career, p);
+    const standard = renewalTerms(p).years;
+    const chosen = selectedLengths[p.id];
+    const years = lengths.includes(chosen) ? chosen : lengths.includes(standard) ? standard : lengths[0];
+    const term = early || years !== standard ? years : undefined;
+    const terms = renewalTerms(p, term);
+    const withClause = renewalTermsWithClause(p, term);
+    const plain = lengths.length ? renewContract(career, p.id, term) : null;
+    const clause = lengths.length ? renewContractWithClause(career, p.id, term) : null;
+    const submitRenewal = (next: CareerState | null, action: (playerId: string, years?: number) => void) => {
+      if (!next) return;
       press(p.id, renewRead(p.id, next), () => {
         if (isUnpublished && onCommit) onCommit(current => current === career ? next : null);
-        else action(p.id);
+        else if (term === undefined) action(p.id);
+        else action(p.id, term);
       });
     };
     return (
-      <div key={p.id} data-cm-final-year={isUnpublished ? undefined : p.id} data-cm-unpublished-deal={isUnpublished ? p.id : undefined}
+      <div key={p.id} data-cm-final-year={isUnpublished || early ? undefined : p.id} data-cm-unpublished-deal={isUnpublished ? p.id : undefined}
+        data-cm-early-renewal={early ? p.id : undefined}
         data-cm-deal-loan={loanClub.get(p.id)} className="py-1.5 border-b border-border/30 last:border-0">
         <div className="flex items-center gap-2">
           <span className="w-9 shrink-0 text-[10px] font-bold text-muted-foreground bg-secondary rounded px-1 py-0.5 text-center">{p.position}</span>
@@ -214,7 +228,7 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
             <div className="text-xs text-muted-foreground break-words">
               {p.age}y · {p.openingContract
                 ? <><OpeningContractEnd player={p} /> · {gameWageText(p)}</>
-                : <>{isRealPlayer(p) && <><span data-cm-deal-label>{career.openingContractTerms ? 'deal in this save' : "this game's deal"}</span>: </>}{p.wage ?? 0}k a week, final year</>}
+                : <>{isRealPlayer(p) && <><span data-cm-deal-label>{career.openingContractTerms ? 'deal in this save' : "this game's deal"}</span>: </>}{p.wage ?? 0}k a week, {early ? `${p.contractYears} years left` : 'final year'}</>}
               {(p.releaseClause ?? 0) > 0 ? ` · clause ${money(p.releaseClause as number)}` : ''}{loanClub.has(p.id) ? ` · on loan at ${loanClub.get(p.id)}` : ''}
               <OpeningContractOption player={p} />
             </div>
@@ -222,38 +236,40 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
           <span className={cn('text-sm font-bold font-display', ratingTint(p.rating))}>{p.rating}</span>
         </div>
         {relegationRenewalLocked(career, p) ? <p className="py-2 text-xs text-muted-foreground">Relegation terms are locked through the summer deadline.</p> : <>
+        {lengths.length > 0 && <div className="mt-1">
+          <ContractLengthPicker name={p.name} lengths={lengths} years={years} onChange={length => setSelectedLengths(current => ({ ...current, [p.id]: length }))} />
+          {early && <p className="text-[10px] text-muted-foreground">The new deal replaces his remaining term.</p>}
+        </div>}
         <div className="mt-1 grid grid-cols-2 gap-1.5">
           <div className="min-w-0">
             <button
               onClick={() => submitRenewal(plain, onRenew)}
-              disabled={!affordable}
-              title={affordable
-                ? `${terms.years} more years at ${terms.wage}k a week, ${money(terms.fee)} to sign. No clause; deletes any he carries.`
-                : `You cannot afford the ${money(terms.fee)} signing on fee`}
+              disabled={!plain}
+              title={plain ? `${terms.years} years at ${terms.wage}k a week, ${money(terms.fee)} to sign. No clause; deletes any he carries.` : undefined}
               className={cn('w-full min-h-11 px-2 py-1.5 rounded-lg text-[10px] font-bold transition-all',
-                affordable ? 'bg-primary text-primary-foreground hover:opacity-90' : 'bg-secondary text-muted-foreground cursor-not-allowed')}
+                plain ? 'bg-primary text-primary-foreground hover:opacity-90' : 'bg-secondary text-muted-foreground cursor-not-allowed')}
             >
-              Renew · {terms.wage}k/w · {money(terms.fee)}
+              {early ? 'Extend' : 'Renew'} · {terms.wage}k/w · {money(terms.fee)}
             </button>
             {forecast(p, 'plain', terms, plain)}
           </div>
           <div className="min-w-0">
             <button
               onClick={() => submitRenewal(clause, onRenewWithClause)}
-              disabled={!clauseAffordable}
-              title={clauseAffordable
+              disabled={!clause}
+              title={clause
                 ? `${withClause.years} years at only ${withClause.wage}k a week, ${money(withClause.fee)} to sign, but a ${money(withClause.clause)} release clause any club can pay. It cannot be rejected or blocked.`
-                : `You cannot afford the ${money(withClause.fee)} signing on fee`}
+                : undefined}
               className={cn('w-full min-h-11 px-2 py-1.5 rounded-lg text-[10px] font-bold transition-all border',
-                clauseAffordable ? 'border-gold/60 bg-gold/10 text-foreground hover:border-gold' : 'border-border bg-secondary text-muted-foreground cursor-not-allowed')}
+                clause ? 'border-gold/60 bg-gold/10 text-foreground hover:border-gold' : 'border-border bg-secondary text-muted-foreground cursor-not-allowed')}
             >
               +Clause · {withClause.wage}k/w · exit {money(withClause.clause)}
             </button>
             {forecast(p, 'clause', withClause, clause)}
           </div>
         </div>
-        {onCommit && <RelegationRenewalOffer career={career} player={p} onSign={() => {
-          const next = renewContractWithRelegationTerms(career, p.id);
+        {onCommit && lengths.length > 0 && <RelegationRenewalOffer career={career} player={p} years={term} onSign={() => {
+          const next = renewContractWithRelegationTerms(career, p.id, term);
           if (!next) return false;
           let saved = false;
           press(p.id, renewRead(p.id, next), () => { saved = onCommit(current => current === career ? next : null); });
@@ -315,7 +331,7 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
               row in half on a phone. Three rows sit whole in the page, and the
               rest come in under them on a press, where the button was. */}
           <div data-cm-final-year-list>
-            {(allExpiring ? expiring : expiring.slice(0, SHOWN)).map(row)}
+            {(allExpiring ? expiring : expiring.slice(0, SHOWN)).map(p => row(p))}
             {!allExpiring && expiring.length > SHOWN && (
               <ShowTheOther n={expiring.length - SHOWN} what=" in their final year" onShow={() => setAllExpiring(true)} />
             )}
@@ -337,7 +353,7 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
           {unpublishedPage !== null && (
             <div id="cm-unpublished-deals" className="pt-1.5">
               <p className="text-xs text-muted-foreground">These opening deals have no published end date. You can offer a new deal now or leave them as they are.</p>
-              {unpublished.slice(unpublishedStart, unpublishedStart + SHOWN).map(row)}
+              {unpublished.slice(unpublishedStart, unpublishedStart + SHOWN).map(p => row(p))}
               {lastUnpublishedPage > 0 && (
                 <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
                   <button type="button" aria-label="Previous unpublished deals" disabled={currentUnpublishedPage === 0}
@@ -354,6 +370,19 @@ export function ContractsCard({ career, onRenew, onRenewWithClause, onCommit, on
         </div>
       )}
 
+      {earlyPlayers.length > 0 && (
+        <div className="border-t border-border/40 pt-2">
+          <label className="flex flex-wrap items-center gap-2 text-xs font-bold">
+            Extend a contract early
+            <select value={earlyPlayer?.id ?? ''} onChange={event => setEarlyId(event.target.value)}
+              className="min-h-11 max-w-full rounded-md border border-border bg-card px-2 text-xs">
+              <option value="">Choose a player</option>
+              {earlyPlayers.map(p => <option key={p.id} value={p.id}>{p.name} · {p.contractYears} years left</option>)}
+            </select>
+          </label>
+          {earlyPlayer && row(earlyPlayer, true)}
+        </div>
+      )}
       <RelegationTermsList career={career} />
       {claused.length > 0 && (
         <>

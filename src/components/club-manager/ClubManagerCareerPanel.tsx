@@ -3,6 +3,7 @@ import { formatNumber } from '@/lib/formatNumber';
 import { Pencil, UserPlus } from 'lucide-react';
 import { FlagImg } from '@/components/FlagImg';
 import { MANAGER_BACKGROUNDS, CLUB_IDENTITIES, MANAGER_AGE_BANDS, MENTALITIES, money, managerLookOf } from '@/lib/clubManager';
+import { NATION_APPLICATION_MIN_SEASONS, NATION_APPLICATION_MIN_STANDING, nationApplicationFor } from '@/lib/clubManager';
 import type { CareerState, nationOfferFor } from '@/lib/clubManager';
 import type { useClubManager } from '@/hooks/useClubManager';
 import JobHuntCard from '@/components/club-manager/JobHuntCard';
@@ -55,7 +56,7 @@ export default function ClubManagerCareerPanel({ c, g, nationOffer, onRetireOpen
   c: CareerState;
   /* Round 1343: retire is optional, and the door is drawn only when it is passed. */
   g: Pick<ReturnType<typeof useClubManager>, 'resignNation' | 'acceptNation' | 'answerApproach' | 'applyJob' | 'joinNow' | 'joinSummer' | 'updateManager'>
-    & Partial<Pick<ReturnType<typeof useClubManager>, 'retire' | 'setNationalTactics' | 'saveNationalXI' | 'saveNationalSquad'>>;
+    & Partial<Pick<ReturnType<typeof useClubManager>, 'retire' | 'setNationalTactics' | 'saveNationalXI' | 'saveNationalSquad' | 'applyNation'>>;
   nationOffer: ReturnType<typeof nationOfferFor>;
   onRetireOpen?: () => void;
 }) {
@@ -69,6 +70,7 @@ export default function ClubManagerCareerPanel({ c, g, nationOffer, onRetireOpen
      background table, so it only shows once the point has been handed over. */
   const bgTree = c.manager && c.managerXp?.gift && BACKGROUND_TREE[c.manager.background] === c.managerXp.gift ? c.managerXp.gift : undefined;
   const campaign = c.nationCampaign;
+  const application = !nationOffer && g.applyNation ? nationApplicationFor(c) : null;
   const mentality = c.nationJob?.mentality ?? 'balanced';
   const summer = nationalSummerOf(c);
   const onSave = g.saveNationalXI;
@@ -134,9 +136,11 @@ export default function ClubManagerCareerPanel({ c, g, nationOffer, onRetireOpen
                   </div>
                 ) : nationOffer ? (
                   <div data-nation-offer className="bg-card border border-primary/50 rounded-xl p-3 mb-2">
-                    <div className="text-[10px] text-primary uppercase tracking-wider mb-1.5 font-bold">🌐 Your country is calling</div>
+                    <div className="text-[10px] text-primary uppercase tracking-wider mb-1.5 font-bold">
+                      🌐 {nationOffer.source === 'application' ? 'National team offer' : 'Your country is calling'}
+                    </div>
                     <p className="text-sm text-foreground font-bold mb-0.5">{nationOffer.nation} want you.</p>
-                    <p className="text-[11px] text-muted-foreground mb-2">{nationOffer.blurb}</p>
+                    <p role={nationOffer.source === 'application' ? 'status' : undefined} className="text-[11px] text-muted-foreground mb-2">{nationOffer.blurb}</p>
                     <button
                       onClick={g.acceptNation}
                       className="w-full min-h-11 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 transition-opacity"
@@ -144,6 +148,23 @@ export default function ClubManagerCareerPanel({ c, g, nationOffer, onRetireOpen
                       🌐 Take the {nationOffer.nation} job as well
                     </button>
                   </div>
+                ) : application ? (
+                  <section aria-label="National team applications" className="mb-2 space-y-2 rounded-xl border border-border bg-card p-3">
+                    <h3 className="text-sm font-bold">National team applications</h3>
+                    <p className="text-xs text-muted-foreground">
+                      {application.nation} considers managers after {NATION_APPLICATION_MIN_SEASONS} completed club seasons and {NATION_APPLICATION_MIN_STANDING} standing.
+                      Standing reflects your club level, trophies, experience and win rate.
+                    </p>
+                    <p className="text-xs">Completed seasons {formatNumber(application.completedSeasons)} · Standing {formatNumber(application.standing)}</p>
+                    {application.submitted ? (
+                      <p className="text-xs text-muted-foreground">You have already applied this season.</p>
+                    ) : (
+                      <button type="button" disabled={!application.eligible} onClick={() => g.applyNation?.(c)}
+                        className="w-full min-h-11 rounded-lg bg-primary px-2 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">
+                        Apply for the {application.nation} job
+                      </button>
+                    )}
+                  </section>
                 ) : null}
                 {campaign && (
                   <details data-cm-nation-campaign className="mb-2 rounded-xl border border-border bg-card px-3">

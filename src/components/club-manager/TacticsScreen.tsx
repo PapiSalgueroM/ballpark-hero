@@ -499,7 +499,7 @@ export function TacticsScreen({
       ? `Tap a spot on the pitch for ${lastName(benchMan.name)}.`
       : benchSlot
         ? `${benchSlot.label} picked. Tap a bench man below to put him there.`
-        : 'Drag a player onto another to swap them. Tap a spot to pick someone else, or a bench man below then a spot.';
+        : 'Tap a position on the pitch, then tap a player in the list to put them in your starting XI. You can also drag players to swap positions.';
 
   const dutySheetSlot = dutySlot !== null ? formation.slots[dutySlot] ?? null : null;
   const dutyNow = dutySlot !== null ? slotDuty(career, formation, dutySlot) : null;

@@ -233,6 +233,8 @@ export function loanTermsFor(mp: MarketPlayer, loanFee: number): Required<LoanTe
  */
 
 export interface PersonalTerms {
+  /** Use the standard exit price. A submitted amount can never set its value. */
+  grantReleaseClause?: true;
   /** Length of the deal in seasons. */
   years: number;
   /** Weekly wage in thousands, the same unit as wageFor and wageBill. */
@@ -272,20 +274,41 @@ export function expectedRole(mp: MarketPlayer): SquadRole {
  * years tick down at the summer rollover before a ball is kicked, so a one
  * year deal is a player who walks without ever playing under it.
  */
-export function askingTerms(mp: MarketPlayer): PersonalTerms {
+export function askingTerms(mp: MarketPlayer, willingness = 1): PersonalTerms {
   const value = mp.value ?? mp.price;
   const market = Math.max(1, Math.round(Math.pow(Math.max(0.5, value), 0.72) * 3.6));
   const leverage = mp.age <= 23 ? 1.15 : mp.age <= 29 ? 1.3 : 0.95;
-  const wage = Math.max(1, Math.round(market * leverage));
-  const years = mp.age >= 29 ? 2 : 4;
+  const stance = willingness === 0.95 || willingness === 1.15 || willingness === 1.22 ? willingness : 1;
+  const wage = Math.max(1, Math.round(market * leverage * stance));
+  const years = mp.age < 18 ? 3 : mp.age >= 29 ? 2 : 4;
   const bonus = Math.max(0.1, Math.round(wage * years * 0.045 * 10) / 10);
   return { years, wage, bonus, role: expectedRole(mp) };
 }
 
 /** The shortest deal anybody signs, for the Round 132 reason above. */
 export const MIN_TERMS_YEARS = 2;
-/** Nobody signs past this, so a slider cannot promise a decade. */
+/** Standard limit for the existing game rules. */
 export const MAX_TERMS_YEARS = 6;
+
+/** Longer deals tie the player down through more of his prime. Price that commitment up front. */
+export function longDealBonusFloor(want: PersonalTerms, years: number): number {
+  return years > MAX_TERMS_YEARS ? Math.round(want.bonus * years / want.years * 10) / 10 : 0;
+}
+
+/** Older saves can open at an unsigned four-year offer to a minor. */
+export function eligibleAskingTerms(want: PersonalTerms, maxYears: number): PersonalTerms {
+  if (want.years <= maxYears) return want;
+  return { ...want, years: maxYears, bonus: Math.round(want.bonus * maxYears / want.years * 10) / 10 };
+}
+
+export function signingReleasePrice(mp: MarketPlayer): number {
+  return Math.max(0.5, Math.round((mp.value ?? mp.price) * 1.5 * 10) / 10);
+}
+
+/** Same weekly concession as the renewal desk. */
+export function signingWageTarget(want: PersonalTerms, withClause: boolean) {
+  return Math.max(1, withClause ? Math.round(want.wage * 0.88) : want.wage);
+}
 
 /**
  * How your offer reads to him, where 1.0 is exactly what he asked for.
@@ -301,7 +324,7 @@ export const MAX_TERMS_YEARS = 6;
  * that makes overpaying a real strategy rather than a rounding error.
  */
 export function termsScore(want: PersonalTerms, offer: PersonalTerms): number {
-  const wageTerm = Math.min(offer.wage / Math.max(1, want.wage), 1.6);
+  const wageTerm = Math.min(offer.wage / signingWageTarget(want, offer.grantReleaseClause === true), 1.6);
   const yearTerm = Math.min(offer.years / Math.max(1, want.years), 1.25);
   const bonusTerm = Math.min(offer.bonus / Math.max(0.1, want.bonus), 2);
   const drop = rungIndex(offer.role) - rungIndex(want.role);
@@ -342,7 +365,11 @@ export function termsCloseness(want: PersonalTerms, offer: PersonalTerms): numbe
  * for at the start.
  */
 export function counterTerms(want: PersonalTerms, offer: PersonalTerms): PersonalTerms {
-  const wageGap = Math.max(0, want.wage - offer.wage);
+  // Compare against the same wage target as termsScore, then update the base ask.
+  const wageOffer = offer.grantReleaseClause === true
+    ? Math.round(offer.wage * want.wage / signingWageTarget(want, true))
+    : offer.wage;
+  const wageGap = Math.max(0, want.wage - wageOffer);
   const next: PersonalTerms = { ...want };
   /* He comes down about a third of the way on wage, once, never below what you
      offered and NEVER ABOVE WHAT HE OPENED ON.
@@ -352,7 +379,7 @@ export function counterTerms(want: PersonalTerms, offer: PersonalTerms): Persona
      meet it: overpay on wage to buy him down a rung and his counter moved the
      deal further away, which inverts the one thing this file says the rung is
      for. Both invariants are now enforced rather than just described. */
-  next.wage = Math.min(want.wage, Math.max(offer.wage, want.wage - Math.round(wageGap * 0.34)));
+  next.wage = Math.min(want.wage, Math.max(wageOffer, want.wage - Math.round(wageGap * 0.34)));
   /* If the rung is the problem he says so by holding it, since the rung is
      the one thing he will not sell cheaply. */
   next.role = want.role;
@@ -373,7 +400,8 @@ export function termsNote(verdict: OfferVerdict, want: PersonalTerms, offer: Per
     }
     return 'His agent says that is a long way short of what he is being offered elsewhere.';
   }
-  if (offer.wage < want.wage) return `His agent wants ${want.wage}k a week to get this done.`;
+  const target = signingWageTarget(want, offer.grantReleaseClause === true);
+  if (offer.wage < target) return `His agent wants ${target}k a week to get this done.`;
   return 'His agent is talking it over with him. Close, not done.';
 }
 
