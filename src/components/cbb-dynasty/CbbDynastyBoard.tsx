@@ -15,12 +15,14 @@ import {
   poyRace, cbbRecruitClass, cbbPortalPool, cbbSignRecruit, cbbOffseason,
   cbbStrength, cbbEnableDepth, cbbOpenOffseason, cbbHireCoordinator, cbbFireCoordinator,
   cbbPayroll, cbbUnits, cbbSosTable, cbbRivalOf, cbbPlayerBadge,
-  type CbbState, type CbbTeam, type CbbGame, type CbbRecruit, type MarchResult, type PoyFinalist,
+  type CbbState, type CbbTeam, type CbbGame, type CbbRecruit,
   ensureCbbIds,
 } from '@/lib/cbbDynasty';
 import type { StaffRole } from '@/lib/collegeProgram';
 import { CBB_RECRUITING } from '@/lib/collegeRecruiting';
-import { cbbCalendarRoundWindow, createCbbPostseasonCalendar, createCbbSeasonCalendar, isCbbSeasonCalendar, readCbbPostseasonCalendar } from '@/lib/cbbSeasonCalendar';
+import { CBB_POSTSEASON_STAGES, cbbCalendarRoundWindow, createCbbPostseasonCalendar, createCbbSeasonCalendar,
+  isCbbSeasonCalendar, readCbbPostseasonCalendar } from '@/lib/cbbSeasonCalendar';
+import { advanceCbbMarch, canStartCbbMarch, readCbbMarchProgress, recordCbbMarch, startCbbMarch, type CbbMarchRecap } from '@/lib/cbbMarchProgress';
 import { readCbbActiveMarch, readCbbSeasonReports, retainCbbSeason } from '@/lib/cbbSeasonArchive';
 import { readCbbPlayedSlate } from '@/lib/cbbMatchReports';
 /* Round 1320: the athletic director, bound once in its own file. */
@@ -28,7 +30,7 @@ import { cbbSeatBinding } from '@/lib/cbbSeatBind';
 
 const SAVE_KEY = 'cbb-dynasty-save-v1';
 
-type Recap = { result: MarchResult; poy: PoyFinalist[] };
+type Recap = CbbMarchRecap;
 
 interface SaveShape {
   st: CbbState; phase: CollegePhase;
@@ -52,6 +54,39 @@ function MarchWindows({ calendar, season }: { calendar: unknown; season: number 
         ))}
       </ol>
     </div>
+  );
+}
+
+function DatedPostseason({ st, label, onAdvance }: { st: CbbState; label: (id: string) => string; onAdvance: () => void }) {
+  const accepted = readCbbMarchProgress(st);
+  if (!accepted) return <p role="alert" className="rounded-xl border border-border bg-card p-3 text-sm">Postseason progress is unavailable for this save.</p>;
+  const stage = CBB_POSTSEASON_STAGES[accepted.nextStage];
+  const window = readCbbPostseasonCalendar(st.postseasonCalendar, st.season)?.windows[accepted.nextStage];
+  const report = accepted.report;
+  return (
+    <section aria-label="Dated postseason" data-cbb-dated-postseason className="space-y-2 rounded-xl border border-border bg-card p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="font-semibold">{stage}</h3>
+          {window && <p className="text-xs text-muted-foreground" data-cbb-next-postseason><CollegeRoundWindowDates {...window} /></p>}
+        </div>
+        <button type="button" onClick={onAdvance} className="min-h-11 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground">
+          Play {stage}
+        </button>
+      </div>
+      {report && <div className="max-h-60 space-y-2 overflow-y-auto text-xs text-muted-foreground">
+        <ul aria-label="Conference finals results">
+          {report.confFinals.map((game, index) => (
+            <li key={game.id}>{confName(CBB_CONFS[index])} final · {label(game.home)} {game.homeScore}, {label(game.away)} {game.awayScore}</li>
+          ))}
+        </ul>
+        {report.bracket.length > 0 && <ul aria-label="National bracket results">
+          {report.bracket.map(game => (
+            <li key={game.id}>{game.name} · ({game.homeSeed}) {label(game.home)} {game.homeScore}, ({game.awaySeed}) {label(game.away)} {game.awayScore}</li>
+          ))}
+        </ul>}
+      </div>}
+    </section>
   );
 }
 
@@ -284,15 +319,10 @@ function cbbSport(): CollegeSport<CbbTeam, CbbState, CbbGame, CbbRecruit, Recap>
        entry for this season the moment March is played, so a state that
        already has one is a closed season clicked again, and the answer is
        to do nothing rather than play the last round twice. */
-    closedBeforeRound: st => st.titles.some(t => t.season === st.season),
+    closedBeforeRound: st => st.marchProgress !== undefined || st.titles.some(t => t.season === st.season),
     closedAtFinal: () => false,
-    closeSeason: (state, rng) => {
-      const result = runMarch(state, rng);
-      const race = poyRace(state, rng);
-      state.poyWinners = [...(state.poyWinners ?? []), race[0].name];
-      state.titles.push({ season: state.season, team: result.champion });
-      return { result, poy: race };
-    },
+    closeSeason: (state, rng) => recordCbbMarch(state, runMarch(state, rng), poyRace(state, rng)),
+    datedPostseason: { canStart: canStartCbbMarch, start: startCbbMarch, advance: advanceCbbMarch, Body: DatedPostseason },
     openOffseason: (st, rng) => cbbOpenOffseason(st, rng),
     recruitClass: rng => cbbRecruitClass(rng, undefined, true),
     portalPool: rng => cbbPortalPool(rng, undefined, true),

@@ -29,8 +29,8 @@ export function cbbCalendarRoundWindow(value: unknown, season: number, round: nu
   return { from: isoDate(from), through: isoDate(addDays(from, final ? 5 : 3)) };
 }
 
-const MARCH_STAGES = ['Conference finals', ...CBB_MARCH_ROUNDS.map(round => round.name)] as const;
-type MarchStage = typeof MARCH_STAGES[number];
+export const CBB_POSTSEASON_STAGES = ['Conference finals', ...CBB_MARCH_ROUNDS.map(round => round.name)] as const;
+type MarchStage = typeof CBB_POSTSEASON_STAGES[number];
 
 export interface CbbPostseasonCalendar {
   version: 1;
@@ -52,7 +52,7 @@ export function createCbbPostseasonCalendar(season: number): CbbPostseasonCalend
   const last = cbbCalendarRoundWindow(createCbbSeasonCalendar(season), season, CBB_ROUNDS);
   if (!last) return undefined;
   const close = parseIsoDate(last.through);
-  const windows = MARCH_STAGES.map(stage => {
+  const windows = CBB_POSTSEASON_STAGES.map(stage => {
     const [from, through] = MARCH_OFFSETS[stage];
     return { stage, from: isoDate(addDays(close, from)), through: isoDate(addDays(close, through)) };
   });

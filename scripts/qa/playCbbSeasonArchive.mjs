@@ -11,7 +11,8 @@ const path = '/cbb-dynasty';
 const key = 'cbb-dynasty-save-v1';
 const postseasonOnly = process.argv.includes('--postseason-only');
 const scoredReports = process.argv.includes('--scored-reports');
-const marchCalendar = scoredReports || process.argv.includes('--march-calendar');
+const datedMarch = process.argv.includes('--dated-march');
+const marchCalendar = datedMarch || scoredReports || process.argv.includes('--march-calendar');
 assert.ok(!postseasonOnly || !marchCalendar);
 const dist = process.env.CBB_ARCHIVE_DIST || 'dist';
 const site = new URL(process.env.BASE || 'http://127.0.0.1:' + (process.env.CBB_ARCHIVE_PORT || 45526));
@@ -269,6 +270,114 @@ async function checkScoredReports(page, beforeFinal, closedBytes, next) {
   console.log(page.viewportSize().width + 'px: shared score reports withheld a self-match and an eliminated finalist on both March routes.');
 }
 
+async function playDatedMarch(page) {
+  await button(page, 'Play').click();
+  const selector = page.getByRole('combobox', { name: 'Last round to play' });
+  await selector.selectOption('9');
+  await seed(page);
+  await button(page, 'Play through date').click();
+  await button(page, 'Final round + March').waitFor();
+  const start = button(page, 'Start dated postseason');
+  assert.equal(await start.count(), 1, 'The final regular round must offer dated postseason play.');
+  const beforeFinal = await raw(page);
+  assert.equal(JSON.parse(beforeFinal).st.mySlate.length, 18);
+
+  await seed(page);
+  await button(page, 'Final round + March').click();
+  const trail = button(page, 'Hit the recruiting trail');
+  await trail.waitFor();
+  const expectedClosed = await raw(page);
+  const expected = JSON.parse(expectedClosed);
+  const [archive] = expected.st.completedSeasons;
+  await put(page, beforeFinal);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await button(page, 'Play').click();
+  await seed(page);
+  await start.click();
+
+  const staged = page.getByRole('region', { name: 'Dated postseason' });
+  await staged.waitFor();
+  const prepared = JSON.parse(await raw(page));
+  assert.equal(prepared.phase, 'postseason');
+  assert.equal(prepared.march, null);
+  assert.deepEqual(prepared.st.mySlate, archive.regular);
+  assert.deepEqual([prepared.st.marchProgress.confFinals, prepared.st.marchProgress.bracket, prepared.st.titles], [[], [], []]);
+  assert.equal(await trail.count(), 0);
+  assert.equal(await staged.getByRole('list', { name: 'Conference finals results' }).count(), 0);
+  assert.equal(await staged.getByRole('list', { name: 'National bracket results' }).count(), 0);
+
+  for (const [index, { stage, from, through }] of marchWindows.windows.entries()) {
+    await staged.waitFor();
+    assert.deepEqual(await dates(staged), from === through ? [from] : [from, through]);
+    const advance = button(staged, 'Play ' + stage);
+    const target = await advance.boundingBox();
+    assert.ok(target && target.height >= 44 && target.x >= 0 && target.x + target.width <= page.viewportSize().width,
+      'The stage action must fit the viewport and have a 44px touch target.');
+    const before = await raw(page);
+    const refusedPhase = index === 0 ? 'postseason' : index === 5 ? 'recap' : undefined;
+    if (refusedPhase) await refuseOnce(page, refusedPhase);
+    await advance.click();
+    if (refusedPhase) {
+      const retry = button(page, 'Retry save');
+      await retry.waitFor();
+      const [attempt] = await page.evaluate(() => window.cbbRefusal);
+      assert.equal(await raw(page), before);
+      assert.equal(await staged.count(), 0);
+      assert.equal(await trail.count(), 0);
+      assert.equal(JSON.parse(attempt).phase, refusedPhase);
+      await retry.click();
+      if (index === 5) await trail.waitFor();
+      else await staged.waitFor();
+      assert.deepEqual(await page.evaluate(() => window.cbbRefusal), [attempt, attempt]);
+      assert.equal(await raw(page), attempt);
+    }
+    if (index === 5) break;
+    await button(staged, 'Play ' + marchWindows.windows[index + 1].stage).waitFor();
+
+    const accepted = await raw(page);
+    const state = JSON.parse(accepted);
+    const reached = [0, 16, 24, 28, 30][index];
+    assert.equal(state.phase, 'postseason');
+    assert.equal(state.march, null);
+    assert.deepEqual(state.st.titles, []);
+    assert.equal(state.st.completedSeasons?.length ?? 0, 0);
+    assert.deepEqual(state.st.marchProgress.confFinals, archive.confFinals);
+    const played = archive.bracket.slice(0, reached);
+    assert.deepEqual(state.st.marchProgress.bracket, played);
+    const confList = staged.getByRole('list', { name: 'Conference finals results' }).getByRole('listitem');
+    assert.deepEqual(await confList.allTextContents(), archive.confFinals.map((game, position) =>
+      (conf[CBB_CONFS[position]] || CBB_CONFS[position]) + ' final · ' + names[game.home] + ' ' + game.hs + ', ' + names[game.away] + ' ' + game.as));
+    const bracketList = staged.getByRole('list', { name: 'National bracket results' }).getByRole('listitem');
+    assert.deepEqual(await bracketList.allTextContents(), played.map(game =>
+      game.name + ' · (' + game.homeSeed + ') ' + names[game.home] + ' ' + game.hs + ', (' + game.awaySeed + ') ' + names[game.away] + ' ' + game.as));
+    assert.equal(await trail.count(), 0);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await staged.getByRole('list', { name: 'Conference finals results' }).waitFor();
+    assert.equal(await raw(page), accepted);
+  }
+
+  assert.equal(await raw(page), expectedClosed, 'Dated and one-click March must write the same complete recap.');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await trail.waitFor();
+  await reviewMarchWindows(page);
+  assert.equal(await raw(page), expectedClosed);
+  await trail.click();
+  const rollover = button(page, 'Close the class, run it back');
+  await rollover.waitFor();
+  assert.deepEqual(JSON.parse(await raw(page)).st.completedSeasons, [archive]);
+  await rollover.click();
+  await button(page, 'Schedule').waitFor();
+  const next = await raw(page);
+  assert.deepEqual([JSON.parse(next).st.season, JSON.parse(next).st.completedSeasons], [2027, [archive]]);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await button(page, 'Schedule').click();
+  await review(page, archive, true, true);
+  assert.equal(await raw(page), next);
+  if (scoredReports) await checkScoredReports(page, beforeFinal, expectedClosed, next);
+  console.log(page.viewportSize().width + 'px: six dated March stages; exact conference and title refusals/retries, '
+    + '20 regular and 37 March results matching the one-click save, stage reloads and 2027 archive ' + sha(expectedClosed) + '.');
+}
+
 let browser;
 try {
   let served;
@@ -314,6 +423,11 @@ try {
       assert.equal(await upcoming.getByRole('listitem').count(), 10);
       assert.ok(!(await upcoming.textContent()).match(/\b(vs|at)\b/));
       assert.equal(await raw(page), opening);
+      if (datedMarch) {
+        await playDatedMarch(page);
+        assert.deepEqual(errors, []);
+        continue;
+      }
       const jan14 = await playThroughJan14(page);
       for (let round = 7; round <= 9; round++) await button(page, 'Play Round ' + round).click();
       const final = button(page, 'Final round + March');

@@ -53,7 +53,7 @@ import {
 } from '@/components/college-dynasty/AthleticDirectorCard';
 
 /** Round 1320: 'market' is a screen and never saved (the save stays on the recap it opened from). */
-export type CollegePhase = 'pick' | 'season' | 'recap' | 'recruit' | 'market';
+export type CollegePhase = 'pick' | 'season' | 'postseason' | 'recap' | 'recruit' | 'market';
 type CollegeRoundWindow = { from: string; through: string };
 
 export function CollegeRoundWindowDates({ from, through }: CollegeRoundWindow) {
@@ -149,6 +149,12 @@ export interface CollegeSport<T extends CollegeTeam, S extends CollegeState<T>, 
   closedAtFinal: (st: S) => boolean;
   /** The postseason, its award and the title record, in the engine's order. */
   closeSeason: (st: S, rng: () => number) => R;
+  datedPostseason?: {
+    canStart: (st: S) => boolean;
+    start: (st: S, rng: () => number) => boolean;
+    advance: (st: S) => { recap?: R } | null;
+    Body: (view: { st: S; label: (id: string) => string; onAdvance: () => void }) => ReactNode;
+  };
   openOffseason: (st: S, rng: () => number) => string[];
   recruitClass: (rng: () => number) => Rc[];
   portalPool: (rng: () => number) => Rc[];
@@ -457,6 +463,7 @@ export default function CollegeDynastyBoard<
         if (held) { setRecap(held); setPhase('recap'); }
         else openRecruiting(s.st, raw, true);
       } else {
+        if (s.phase === 'postseason' && sport.datedPostseason) setTab('play');
         setPhase(s.phase);
       }
     } catch { /* fresh */ }
@@ -489,8 +496,23 @@ export default function CollegeDynastyBoard<
 
   const my = st?.teams[st.myTeam];
   const roundEnd = (state: S, round: number) => sport.calendarWindow?.(state, round)?.through ?? sport.calendarDate?.(state, round);
-  const playThrough = (lastRound?: number) => saveAction(() => {
-    if (!st || !my) return null;
+  const finishSeason = (state: S, held: R, games: G[], lines: string[]) => {
+    const won = sport.championOf(held, state) === state.myTeam;
+    if (won) state.myTitles += 1;
+    state.seasonsPlayed += 1;
+    if (sport.seat) applyCollegeClose(state, sport.seat, held);
+    return saveDraft(state, 'recap', () => {
+      setLastGames(games);
+      setSeatOpen(false);
+      setWonNow(won);
+      setRecap(held);
+      setPhase('recap');
+      setSt(state);
+      setFeed(lines);
+    }, null, null, held);
+  };
+  const playThrough = (lastRound?: number, dated = false) => saveAction(() => {
+    if (!st || !my || (dated && !sport.datedPostseason?.canStart(st))) return null;
     if (lastRound !== undefined && (!Number.isInteger(lastRound) || lastRound <= st.round || lastRound >= sport.rounds
       || !roundEnd(st, lastRound))) return null;
     /* Round 823: a season's postseason runs once. A state whose record
@@ -514,20 +536,16 @@ export default function CollegeDynastyBoard<
         setLastGames(games);
         return null;
       }
-      const held = sport.closeSeason(state, Math.random);
-      const won = sport.championOf(held, state) === state.myTeam;
-      if (won) state.myTitles += 1;
-      state.seasonsPlayed += 1;
-      if (sport.seat) applyCollegeClose(state, sport.seat, held);
-      return saveDraft(state, 'recap', () => {
-        setLastGames(games);
-        setSeatOpen(false);
-        setWonNow(won);
-        setRecap(held);
-        setPhase('recap');
-        setSt(state);
-        setFeed(lines);
-      }, null, null, held);
+      if (dated) {
+        if (!sport.datedPostseason?.start(state, Math.random)) return null;
+        return saveDraft(state, 'postseason', () => {
+          setLastGames(games);
+          setSt(state);
+          setFeed(lines);
+          setPhase('postseason');
+        });
+      }
+      return finishSeason(state, sport.closeSeason(state, Math.random), games, lines);
     }
     state.round += 1;
     return saveDraft(state, 'season', () => {
@@ -538,6 +556,14 @@ export default function CollegeDynastyBoard<
     }, recruits, portal);
   });
   const playRound = () => playThrough();
+  const advancePostseason = () => saveAction(() => {
+    if (!st || phase !== 'postseason' || !sport.datedPostseason) return null;
+    const state: S = JSON.parse(JSON.stringify(st));
+    const advanced = sport.datedPostseason.advance(state);
+    if (!advanced) return null;
+    if (advanced.recap) return finishSeason(state, advanced.recap, [], []);
+    return saveDraft(state, 'postseason', () => setSt(state));
+  });
 
   const startRecruiting = () => {
     if (!st) return;
@@ -819,7 +845,7 @@ export default function CollegeDynastyBoard<
   const ratingsUp = ratingReview?.changes.filter(change => change.to > change.from).length ?? 0;
   const ratingsDown = (ratingReview?.changes.length ?? 0) - ratingsUp;
   const ratingSummary = ratingReview && `Ratings review · ${w.roundWord} ${ratingReview.round} · ${ratingsUp} up, ${ratingsDown} down`;
-  const lastRound = phase === 'recap' ? st.round : st.round - 1;
+  const lastRound = phase === 'recap' || phase === 'postseason' ? st.round : st.round - 1;
   const slate = sport.playedSlate?.(st, lastRound) ?? st.mySlate ?? [];
   const playedRounds = [...new Set(slate.filter(game => game.round <= lastRound).map(game => game.round))]
     .sort((a, b) => b - a);
@@ -1201,7 +1227,13 @@ export default function CollegeDynastyBoard<
         </div>
       )}
 
-      {!seatCard && tab === 'play' && (
+      {!seatCard && tab === 'play' && phase === 'postseason' && sport.datedPostseason && (
+        <div className="space-y-3">
+          <sport.datedPostseason.Body st={st} label={label} onAdvance={advancePostseason} />
+          {roundReview}
+        </div>
+      )}
+      {!seatCard && tab === 'play' && phase !== 'postseason' && (
         <div className="space-y-3">
           <div className="rounded-2xl border border-gold/40 bg-card p-4 text-center">
             <p className="mb-2 text-sm text-foreground">{w.playIntro(!!st.depth, st)}</p>
@@ -1228,6 +1260,11 @@ export default function CollegeDynastyBoard<
             <button onClick={playRound} className="inline-flex items-center gap-2 rounded-full bg-primary px-8 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90">
               <ShieldHalf className="h-4 w-4" /> {w.playButton(st.round, st.round >= sport.rounds)}
             </button>
+            {sport.datedPostseason?.canStart(st) && <p className="mt-2">
+              <button type="button" onClick={() => playThrough(undefined, true)} className="min-h-11 rounded-full border border-border px-4 text-sm font-semibold">
+                Start dated postseason
+              </button>
+            </p>}
             {(() => {
               const rounds = sport.fixtures?.(st).map(fixture => fixture.round)
                 ?? (sport.calendarWindow ? Array.from({ length: sport.rounds }, (_, i) => i + 1) : []);
@@ -1279,7 +1316,7 @@ export default function CollegeDynastyBoard<
                average strength of everyone actually played, the same number
                the committee reads. */
             const sos = sport.sosTable(st).get(st.myTeam);
-            const next = w.upNext(st, rivalry(st.myTeam));
+            const next = phase === 'postseason' ? null : w.upNext(st, rivalry(st.myTeam));
             const fixtures = sport.fixtures?.(st) ?? [];
             const weekDate = (round: number) => {
               const date = sport.calendarDate?.(st, round);
@@ -1316,7 +1353,7 @@ export default function CollegeDynastyBoard<
                     </div>
                   ))}
                   {fixtures.length === 0 && next !== null && <p className="rounded px-2 py-0.5 text-[11px] text-muted-foreground">{next}</p>}
-                  {sport.calendarWindow?.(st, st.round) && (
+                  {phase !== 'postseason' && sport.calendarWindow?.(st, st.round) && (
                     <ol data-college-schedule-date aria-label="Upcoming round windows" className="space-y-0.5 px-2 py-0.5 text-[11px]">
                       {Array.from({ length: sport.rounds - st.round + 1 }, (_, i) => st.round + i).map(round => (
                         <li key={round}>{w.roundWord} {round} · {windowDate(round)}</li>

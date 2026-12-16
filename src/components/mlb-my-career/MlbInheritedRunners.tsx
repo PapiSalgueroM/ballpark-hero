@@ -1,15 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { ENTRIES, PITCH_CALLS, SCOUTS, freshCard, pitchOuting, restorePitchCard, type Outing, type PitchCall, type PitchCard } from '@/lib/mlbInheritedRunners';
-import { safeLocalStorage, safeSetItem } from '@/lib/safeStorage';
+import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
+import { holdPendingSave, safeLocalStorage, safeSetItem } from '@/lib/safeStorage';
 
 const storageKey = 'dukb-mlb-inherited-runners-v1';
 const button = 'min-h-11 rounded-lg border border-border px-3 py-2 text-sm font-bold hover:border-primary focus-visible:ring-2';
 const primary = button + ' bg-primary text-primary-foreground';
 
-function restore(owner: string) {
+type Scorecard = { card: PitchCard; open: boolean };
+type ScorecardSave = { view: Scorecard; bytes: string };
+
+function readScorecardBytes(): string | null | undefined {
+  try { return localStorage.getItem(storageKey); } catch { return undefined; }
+}
+
+function restore(owner: string, raw: string | null): Scorecard {
   try {
-    const saved = JSON.parse(safeLocalStorage.getItem(storageKey) ?? 'null');
+    const saved = JSON.parse(raw ?? 'null');
     if (saved?.owner === owner) return { card: restorePitchCard(saved.card), open: saved.open === true };
   } catch { /* A damaged scorecard can be played again. */ }
   return { card: freshCard(), open: false };
@@ -42,9 +50,12 @@ function PitchTarget({ pitch }: { pitch: PitchCall }) {
 }
 
 export default function MlbInheritedRunners({ owner }: { owner: string }) {
-  const [saved, setSaved] = useState(() => restore(owner));
+  const [original] = useState(() => safeLocalStorage.getItem(storageKey));
+  const [saved, setSaved] = useState(() => restore(owner, original));
   const [saveIssue, setSaveIssue] = useState<'refused' | 'moved' | null>(null);
-  const refusedSource = useRef<string | null>(null);
+  const confirmed = useRef(original);
+  const latest = useRef(saved);
+  const held = useRef<ScorecardSave | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const index = saved.card.length - 1;
@@ -55,24 +66,55 @@ export default function MlbInheritedRunners({ owner }: { owner: string }) {
   const complete = index === ENTRIES.length - 1 && !!outing.result;
   const leads = innings.filter(inning => inning.result === 'Lead held').length;
 
-  function save(card: PitchCard, open = true, retry = false) {
-    const before = safeLocalStorage.getItem(storageKey);
-    if (retry && before !== refusedSource.current) {
-      setSaved({ ...restore(owner), open });
-      setSaveIssue('moved');
-      return;
-    }
-    setSaved({ card, open });
-    const encoded = JSON.stringify({ owner, card, open });
-    const written = safeSetItem(storageKey, encoded);
-    const kept = safeLocalStorage.getItem(storageKey);
-    if (kept !== before && kept !== encoded) {
-      setSaved({ ...restore(owner), open });
-      setSaveIssue('moved');
-      return;
-    }
-    refusedSource.current = before;
-    setSaveIssue(written && kept === encoded ? null : 'refused');
+  const publish = useCallback((view: Scorecard, issue: 'refused' | 'moved' | null) => {
+    latest.current = view;
+    setSaved(view);
+    setSaveIssue(issue);
+  }, []);
+
+  const write = useCallback((draft: ScorecardSave, offered: Scorecard) => {
+    const hold = () => {
+      held.current = draft;
+      publish(draft.view, 'refused');
+    };
+    const move = (raw: string | null) => {
+      confirmed.current = raw;
+      held.current = null;
+      publish({ ...restore(owner, raw), open: draft.view.open }, 'moved');
+    };
+    const commit = () => {
+      if (latest.current !== offered) return;
+      const before = readScorecardBytes();
+      if (before === undefined) { hold(); return; }
+      if (before !== confirmed.current && before !== draft.bytes) { move(before); return; }
+
+      if (before !== draft.bytes) safeSetItem(storageKey, draft.bytes);
+      const after = readScorecardBytes();
+      if (after === draft.bytes) {
+        confirmed.current = after;
+        held.current = null;
+        publish(draft.view, null);
+      } else if (after !== undefined && after !== before) move(after);
+      else hold();
+    };
+    if (hasCareerSaveLock()) {
+      void withCareerSaveLock(localCareerSaveLockName(storageKey), commit).catch(() => {
+        if (latest.current === offered) hold();
+      });
+    } else commit();
+  }, [owner, publish]);
+
+  const retry = useCallback(() => {
+    if (held.current) write(held.current, latest.current);
+    return held.current === null;
+  }, [write]);
+
+  useEffect(() => {
+    if (saveIssue === 'refused') return holdPendingSave(retry);
+  }, [retry, saveIssue]);
+
+  function save(card: PitchCard, open = true) {
+    write({ view: { card, open }, bytes: JSON.stringify({ owner, card, open }) }, saved);
   }
 
   useEffect(() => {
@@ -126,7 +168,7 @@ export default function MlbInheritedRunners({ owner }: { owner: string }) {
       </section>}
       {saveIssue === 'refused' && <>
         <p role="status" className="text-xs">Your scorecard is available for this visit. This browser could not save it.</p>
-        <button type="button" className={button} onClick={() => save(saved.card, saved.open, true)}>Retry scorecard save</button>
+        <button type="button" className={button} onClick={retry}>Retry scorecard save</button>
       </>}
       {saveIssue === 'moved' && <p role="status" className="text-xs">This scorecard changed in another tab. The current card is open.</p>}
       <DialogClose asChild><button type="button" className={button}>Back to career</button></DialogClose>

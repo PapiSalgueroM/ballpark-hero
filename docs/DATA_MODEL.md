@@ -79,3 +79,5 @@ Soccer Career assigns a world ID when a new career accepts its initial academy s
 Classic NBA earned draft history stores the old season, recorded cursor range, pick number, selecting club and both prospect and signed roster IDs. It keeps previously recorded editions through rollover. A partially recovered draft lists only observed outcomes. [Earned draft archive](audits/NBA-EARNED-DRAFT-ARCHIVE-2026-12-15.md)
 
 Optional MLB October scorebooks retain both club run totals in played series order. The reader reconciles them with the bracket, the clinch and any accepted pitching decisions. Modeled games omit dates and venue. [October archive](audits/MLB-FRONT-OFFICE-OCTOBER-SCORES-2026-12-15.md)
+
+An eligible College Basketball Dynasty can reserve the versioned March draw tape after round 10. The saved stage retains only completed outcomes. Its reader verifies the prefix and the remaining draw count before admitting another stage. The final stage records the award, title and finished season. [Dated postseason](audits/CBB-DATED-MARCH-ADVANCE-2026-12-15.md)

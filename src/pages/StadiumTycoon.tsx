@@ -128,6 +128,7 @@ export default function StadiumTycoon() {
   }, []);
   const g = useStadiumTycoon(getEdge, getAttackOptions);
   const [room, setRoom] = useState<Room>('stadium');
+  const [directorOpened, setDirectorOpened] = useState(false);
   /* A returning first team keeps its clock even before the Academy tab opens. */
   const [academyOpened, setAcademyOpened] = useState(() => Boolean(savedAcademy?.firstTeam?.length));
   const [academyStatus, setAcademyStatus] = useState<AcademyStatus | null>(null);
@@ -135,6 +136,7 @@ export default function StadiumTycoon() {
 
   const openRoom = (next: Room) => {
     if (next === 'academy') setAcademyOpened(true);
+    if (next === 'director') setDirectorOpened(true);
     setRoom(next);
   };
   /* A tab lights when the room behind it needs you. Never the room you are in. */
@@ -206,7 +208,11 @@ export default function StadiumTycoon() {
           </p>
         )}
         <StadiumRoom g={g} visible={room === 'stadium'} onNeedsYou={setStadiumNeedsYou} />
-        {room === 'director' && <Suspense fallback={<p role="status">Opening Matchday Director...</p>}><MatchdayDirector /></Suspense>}
+        {directorOpened && (
+          <div hidden={room !== 'director'}>
+            <Suspense fallback={<p role="status">Opening Matchday Director...</p>}><MatchdayDirector /></Suspense>
+          </div>
+        )}
         <LeagueRoom g={g} visible={room === 'league'} attackOptions={room === 'league' && academyRef.current
           ? graduateAttackOptions(academyRef.current, loadLedger().gearLevel) : []} />
         {academyOpened && (

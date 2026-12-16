@@ -179,6 +179,11 @@ function run(sport: Sport): Step[] {
     seatNodes.forEach(n => n.remove());
     // The earlier walkthrough predates the separately verified archives and calendars.
     kept.querySelectorAll('[data-cfb-season-archive], [data-cbb-season-archive], [data-college-schedule-date], [data-college-date-advance], [data-cbb-postseason-calendar]').forEach(n => n.remove());
+    if (sport.name === 'cbb') {
+      const datedPostseason = [...kept.querySelectorAll('p > button')]
+        .find(control => txt(control) === 'Start dated postseason');
+      datedPostseason?.parentElement?.remove();
+    }
     const html = kept.innerHTML;
     /* The text without the celebration keyframes, so the head reads as the screen does. */
     const shown = kept.cloneNode(true) as HTMLElement;

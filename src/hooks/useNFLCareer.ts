@@ -3,10 +3,9 @@ import { getTodayET } from '@/lib/dateUtils';
 import { nflCareerPlayers } from '@/data/nflCareerPlayers';
 import { NFLCareerPlayer } from '@/types/nflCareer';
 import { ensureAnswerInOptions } from '@/lib/ensureAnswerInOptions';
-import { useGameCompletion } from '@/hooks/useGameCompletion';
+import { useCompletionRecorder } from '@/hooks/useGameCompletion';
+import { useLocalCareerSave } from '@/hooks/useLocalCareerSave';
 import { normalizeName } from '@/lib/playerSearch';
-import { markRestoredFinish } from '@/lib/restoredFinish';
-import { safeSetItem } from '@/lib/safeStorage';
 import { toast } from 'sonner';
 
 const TOTAL_CLUES = 6;
@@ -48,10 +47,11 @@ function loadDailyBytes(): string | null {
   catch { return null; }
 }
 
-function persistDaily(date: string, { status, cluesRevealed, guesses, requestedClues }: NflRound): string | null {
+function encodeDaily(date: string, { status, cluesRevealed, guesses, requestedClues }: NflRound): string {
   const save = { date, status, cluesRevealed, guesses, ...(requestedClues ? { requestedClues } : {}) };
-  const raw = JSON.stringify(status === 'playing' ? { ...save, player: nflCareerPlayers[getDailyIndex(date)].name } : save);
-  return safeSetItem(DAILY_KEY, raw) ? raw : null;
+  return JSON.stringify(status === 'playing'
+    ? { ...save, player: nflCareerPlayers[getDailyIndex(date)].name }
+    : { ...save, receiptId: crypto.randomUUID() });
 }
 
 /* Round 643 review: what a finished daily records. A win scores by the clues
@@ -70,6 +70,11 @@ export function useNFLCareer() {
   // Daily stays date-seeded; unlimited deals random players back to back
   // without the old full-page reload.
   const [mode, setMode] = useState<NflCareerMode>('daily');
+  const activeMode = useRef<NflCareerMode>('daily');
+  const changeMode = useCallback((next: NflCareerMode) => {
+    activeMode.current = next;
+    setMode(next);
+  }, []);
   /* Round 643 review: the day of the daily on the board, set when it is
      dealt (at mount and on the Daily tab) and never read off the clock
      again. The player is dealt from it, and the save and the record are
@@ -87,52 +92,46 @@ export function useNFLCareer() {
   const [round, setRound] = useState(initialRound);
   const roundRef = useRef<NflRound>(initialRound);
   const droppingDailyAction = useRef(false);
+  const { confirmed, write, retry, status: saveStatus } = useLocalCareerSave(DAILY_KEY);
+  const savePending = saveStatus === 'pending';
+  const recordDaily = useCompletionRecorder('nfl-career');
   const { status: gameStatus, cluesRevealed, guesses: guessHistory } = round;
   const [hard, setHard] = useState(false);
-  /* Round 643: the daily's finish, on its own, whatever mode is on screen.
-     The completion hook used to read the shared gameStatus behind a mode
-     check, so the Daily tab after Unlimited flipped it false then true over a
-     daily already recorded and paid it again. Restored in the initializer, so
-     a finished daily mounts complete and records nothing. Round 643 review:
-     it carries the day it belongs to and the score it records, so a new day
-     dealt in the same tab records its own daily, and the score is the daily's
-     own, never the clue count of whatever is on screen. */
-  const [dailyFinish, setDailyFinish] = useState<{ date: string; score: number } | null>(() => {
-    return initialRound.status === 'playing' ? null : {
-      date: dealtDay, score: dailyScoreOf(initialRound.status, initialRound.cluesRevealed),
-    };
-  });
   const applyRound = useCallback((next: NflRound) => {
     roundRef.current = next;
     setRound(next);
   }, []);
-  const [saveWarning, setSaveWarning] = useState(false);
-  const saveRound = useCallback((day: string, next: NflRound) => {
-    const raw = persistDaily(day, next);
-    dailyRef.current = { day, round: next, bytes: raw ?? dailyRef.current.bytes };
-    setSaveWarning(raw === null);
-  }, []);
-  const commitRound = useCallback((next: NflRound) => {
-    applyRound(next);
-    if (mode !== 'daily') return;
-    saveRound(dailyRef.current.day, next);
-    if (next.status !== 'playing') setDailyFinish({ date: dealtDay, score: dailyScoreOf(next.status, next.cluesRevealed) });
-  }, [applyRound, dealtDay, mode, saveRound]);
-  const dailyDone = dailyFinish !== null && dailyFinish.date === dealtDay;
-
   const openDaily = useCallback((day: string, next: NflRound, bytes: string | null) => {
-    if (next.status !== 'playing' && dailyRef.current.round.status === 'playing') {
-      markRestoredFinish('nfl-career');
-    }
     dailyRef.current = { day, round: next, bytes };
-    setDailyFinish(next.status === 'playing' ? null : { date: day, score: dailyScoreOf(next.status, next.cluesRevealed) });
+    if (activeMode.current !== 'daily') return;
     setDealtDay(day);
     setTargetPlayer(nflCareerPlayers[getDailyIndex(day)]);
     applyRound(next);
   }, [applyRound]);
 
+  const commitRound = useCallback((next: NflRound) => {
+    applyRound(next);
+    if (mode !== 'daily') return;
+    const { day, bytes } = dailyRef.current;
+    const prepared = encodeDaily(day, next);
+    dailyRef.current = { day, round: next, bytes };
+    confirmed.current = bytes;
+    write(prepared, { continueOnFailure: true, finish: outcome => {
+      if (outcome === 'written') {
+        dailyRef.current = { day, round: next, bytes: prepared };
+        if (next.status !== 'playing') recordDaily(dailyScoreOf(next.status, next.cluesRevealed));
+      } else if (outcome === 'moved') {
+        const raw = loadDailyBytes();
+        const saved = parseDailySave(raw);
+        if (activeMode.current === 'daily') droppingDailyAction.current = true;
+        if (saved && saved.date >= day && saved.date <= getTodayET()) openDaily(saved.date, saved, raw);
+        else openDaily(day, freshRound, raw);
+      }
+    } });
+  }, [applyRound, confirmed, mode, openDaily, recordDaily, write]);
+
   const takeNewerDaily = useCallback(() => {
-    if (droppingDailyAction.current) return true;
+    if (savePending || droppingDailyAction.current) return true;
     const raw = loadDailyBytes();
     const current = dailyRef.current;
     if (raw === current.bytes) return false;
@@ -140,19 +139,19 @@ export function useNFLCareer() {
     if (!saved || saved.date < current.day || saved.date > getTodayET()) return false;
     if (saved.date === current.day && saved.status === 'playing'
       && (current.round.status !== 'playing' || saved.cluesRevealed < current.round.cluesRevealed)) return false;
-    openDaily(saved.date, saved, raw);
-    droppingDailyAction.current = true;
-    setSaveWarning(false);
+    if (saveStatus === 'failed') retry();
+    else {
+      droppingDailyAction.current = true;
+      openDaily(saved.date, saved, raw);
+    }
     return true;
-  }, [openDaily]);
+  }, [openDaily, retry, savePending, saveStatus]);
 
   useEffect(() => { droppingDailyAction.current = false; }, [round]);
 
   const retrySave = useCallback(() => {
-    if (!saveWarning || mode !== 'daily' || takeNewerDaily()) return;
-    const { day, round } = dailyRef.current;
-    saveRound(day, round);
-  }, [saveWarning, mode, takeNewerDaily, saveRound]);
+    if (mode === 'daily') retry();
+  }, [mode, retry]);
 
   useEffect(() => {
     if (mode !== 'daily') return;
@@ -174,29 +173,33 @@ export function useNFLCareer() {
   }, []);
 
   const switchMode = useCallback((m: NflCareerMode) => {
-    setMode(m);
+    changeMode(m);
     if (m === 'daily') {
+      const current = dailyRef.current;
+      if (savePending || saveStatus === 'failed') {
+        openDaily(current.day, current.round, current.bytes);
+        if (saveStatus === 'failed') takeNewerDaily();
+        return;
+      }
       const day = getTodayET();
       const raw = loadDailyBytes();
       const saved = parseDailySave(raw);
-      const current = dailyRef.current;
       const keepCurrent = current.day === day && (raw === current.bytes || saved?.date !== day
         || (saved.status === 'playing' && (current.round.status !== 'playing' || saved.cluesRevealed < current.round.cluesRevealed)));
       openDaily(day, keepCurrent ? current.round : saved?.date === day ? saved : freshRound, raw);
-      if (!keepCurrent) setSaveWarning(false);
     } else {
       dealRound(randomPlayer());
     }
-  }, [dealRound, randomPlayer, openDaily]);
+  }, [changeMode, dealRound, randomPlayer, openDaily, savePending, saveStatus, takeNewerDaily]);
 
   /* Round 643: from the daily this is the result screen's "Play Unlimited",
      and it used to deal a random player while staying in daily mode, so
      solving him recorded under the daily again and overwrote today's save
      with his result. It really leaves the daily now. */
   const nextUnlimited = useCallback(() => {
-    setMode('unlimited');
+    changeMode('unlimited');
     dealRound(randomPlayer(targetPlayer.name));
-  }, [dealRound, randomPlayer, targetPlayer]);
+  }, [changeMode, dealRound, randomPlayer, targetPlayer]);
 
   const score = useMemo(() => Math.max(1, TOTAL_CLUES + 1 - cluesRevealed), [cluesRevealed]);
 
@@ -279,8 +282,6 @@ export function useNFLCareer() {
   // rules used throughout the search layer).
   const excludedNames = useMemo(() => new Set(guessHistory.map(normalizeName)), [guessHistory]);
 
-  useGameCompletion('nfl-career', dailyDone, dailyDone ? dailyFinish.score : 0);
-
   const toggleHard = useCallback(() => setHard(h => !h), []);
 
   return {
@@ -294,7 +295,7 @@ export function useNFLCareer() {
     score,
     gameStatus,
     guessHistory,
-    saveWarning: mode === 'daily' && saveWarning,
+    saveWarning: mode === 'daily' && saveStatus === 'failed',
     retrySave,
     excludedNames,
     makeGuess,

@@ -37,6 +37,10 @@ type RoundAction = Parameters<typeof updatePilotRun>[1] | { type: 'start' };
 type Picker = 'sport' | 'mode';
 type PracticeReceipt = { base: string | null; encoded: string };
 
+function readPracticeBytes(key: string): string | null | undefined {
+  try { return localStorage.getItem(key); } catch { return undefined; }
+}
+
 function withRoundLock(key: string, commit: () => void) {
   const locks = navigator.locks;
   if (!locks) { commit(); return; }
@@ -63,6 +67,7 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
 }) {
   const storageKey = pilotStorageKey(sport, mode);
   const practiceReceipt = useRef<PracticeReceipt | null>(null);
+  const practiceUsesNative = useRef(false);
   const practiceRetrying = useRef(false);
   const [practiceSavePending, setPracticeSavePending] = useState(false);
   const holdPractice = useCallback((receipt: PracticeReceipt | null) => {
@@ -70,11 +75,30 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
     setPracticeSavePending(receipt !== null);
   }, []);
   const read = useCallback((now: number) => {
-    const stored = safeLocalStorage.getItem(storageKey);
     const pending = practiceReceipt.current;
-    if (pending && stored !== pending.base) holdPractice(null);
+    const native = pending || practiceUsesNative.current ? readPracticeBytes(storageKey) : undefined;
+    if (pending && native !== undefined && native !== pending.base) {
+      practiceUsesNative.current = true;
+      holdPractice(null);
+    }
+    const stored = practiceUsesNative.current && native !== undefined ? native : safeLocalStorage.getItem(storageKey);
     return readPilotRun(practiceReceipt.current?.encoded ?? stored, sport, mode, now, { settleTimeout: mode === 'practice' });
   }, [storageKey, sport, mode, holdPractice]);
+
+  const writePractice = useCallback((encoded: string, expected?: string | null) => {
+    const before = readPracticeBytes(storageKey);
+    if (before === undefined) { holdPractice({ base: expected ?? null, encoded }); return true; }
+    const moved = expected !== undefined && before !== expected && before !== encoded;
+    if (!moved && before !== encoded) safeLocalStorage.setItem(storageKey, encoded);
+    const after = moved ? before : readPracticeBytes(storageKey);
+    if (!moved && (after === undefined || (after === before && after !== encoded))) {
+      holdPractice({ base: before, encoded });
+      return true;
+    }
+    practiceUsesNative.current = true;
+    holdPractice(null);
+    return after === encoded;
+  }, [holdPractice, storageKey]);
   const [run, setRun] = useState(() => read(Date.now()));
   const [seconds, setSeconds] = useState(() => remainingSeconds(run, Date.now()));
   const [input, setInput] = useState('');
@@ -104,13 +128,10 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
       const save = (next: PilotRun, step: NonNullable<typeof saveIssue>) => {
         const encoded = JSON.stringify(next);
         if (mode === 'practice') {
-          let before: string | null | undefined;
-          try { before = localStorage.getItem(storageKey); } catch { /* The practice storage still has its in-tab fallback. */ }
-          safeLocalStorage.setItem(storageKey, encoded);
-          const stored = safeLocalStorage.getItem(storageKey);
-          if (stored === encoded) holdPractice(null);
-          else if (stored === before) holdPractice({ base: stored, encoded });
-          else { reveal(read(now), 'The round changed. Check the current round.'); return false; }
+          if (!writePractice(encoded, practiceReceipt.current?.base)) {
+            reveal(read(now), 'The round changed. Check the current round.');
+            return false;
+          }
         } else {
           let stored = false;
           try {
@@ -153,7 +174,7 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
       if (result.run !== latest && !save(result.run, now >= latest.deadline ? 'result' : 'move')) return;
       reveal(result.run, result.feedback, result.run.completed || currentPilotPrompt(result.run)?.id !== latestPrompt?.id);
     });
-  }, [storageKey, read, sport, mode, run, prompt?.id, holdPractice]);
+  }, [storageKey, read, sport, mode, run, prompt?.id, writePractice]);
 
   const retryPractice = useCallback(() => {
     const pending = practiceReceipt.current;
@@ -163,15 +184,15 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
     withRoundLock(storageKey, () => {
       practiceRetrying.current = false;
       if (practiceReceipt.current !== pending) return;
-      if (safeLocalStorage.getItem(storageKey) !== pending.base) {
+      if (!writePractice(pending.encoded, pending.base)) {
         const now = Date.now();
         const next = read(now);
         setRun(next); setSeconds(remainingSeconds(next, now)); setInput('');
         setFeedback('The round changed. Check the current round.');
-      } else if (safeSetItem(storageKey, pending.encoded)) holdPractice(null);
+      }
     });
     return practiceReceipt.current === null;
-  }, [holdPractice, read, storageKey]);
+  }, [read, storageKey, writePractice]);
 
   useEffect(() => {
     if (practiceSavePending) return holdPendingSave(retryPractice);

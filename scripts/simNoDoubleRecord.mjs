@@ -141,7 +141,7 @@ const VITEST_CONTROLS = {
     point: /coaching round trip 1 records nothing/,
   },
   playunlimited: {
-    edits: [{ file: 'src/hooks/useNFLCareer.ts', from: "  const nextUnlimited = useCallback(() => {\n    setMode('unlimited');\n", to: '  const nextUnlimited = useCallback(() => {\n' }],
+    edits: [{ file: 'src/hooks/useNFLCareer.ts', from: "  const nextUnlimited = useCallback(() => {\n    changeMode('unlimited');\n", to: '  const nextUnlimited = useCallback(() => {\n' }],
     why: "NFL Career Path's Play Unlimited deals a random player inside the daily again, and solving him overwrites today's save",
     red: row => row.title === 'nfl-career',
     point: /Play Unlimited leaves the daily/,
@@ -203,8 +203,8 @@ const VITEST_CONTROLS = {
   nflstamp: {
     edits: [{
       file: 'src/hooks/useNFLCareer.ts',
-      from: '    saveRound(dailyRef.current.day, { status, cluesRevealed: clues, guesses });\n    setDailyFinish({ date: dealtDay, score: dailyScoreOf(status, clues) });\n',
-      to: '    saveRound(getTodayET(), { status, cluesRevealed: clues, guesses });\n    setDailyFinish({ date: getTodayET(), score: dailyScoreOf(status, clues) });\n',
+      from: '    const { day, bytes } = dailyRef.current;\n    const prepared = encodeDaily(day, next);\n',
+      to: "    const { bytes } = dailyRef.current;\n    const day = next.status === 'playing' ? dailyRef.current.day : getTodayET();\n    const prepared = encodeDaily(day, next);\n",
     }],
     why: 'NFL Career Path stamps its finish with the clock again, so a daily dealt before midnight and solved after it lands on the next day',
     red: row => row.title === 'nfl-career: a daily dealt before midnight and solved after it',

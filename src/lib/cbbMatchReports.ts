@@ -91,18 +91,16 @@ function postseasonRows(edition: CbbEdition, round: number, games: CbbGame[]): M
   return matches?.map((match, i) => ({ ...match, winner: games[i].winner }));
 }
 
-/** Project the accepted scoreboard, checking the actual seed pairings and advancement. */
-export function readCbbMarchMatches(edition: CbbEdition, { confFinals, bracket, champion, autoBids, field: recordedField }: CbbMarchScores): CbbMarchReport | undefined {
+/** Project the scores of whole reached rounds against the published seeds and advancement. */
+export function readCbbMarchPrefix(edition: CbbEdition, { confFinals, bracket, field, autoBids }:
+  Pick<MarchResult, 'confFinals' | 'bracket' | 'field'> & Partial<Pick<MarchResult, 'autoBids'>>): Omit<CbbMarchReport, 'champion'> | undefined {
   if (!Array.isArray(confFinals) || confFinals.length !== CBB_CONFS.length
     || !confFinals.every((game, i) => validWinner(game)
       && CBB_SCHOOL_MAP.get(game.home)?.conf === CBB_CONFS[i] && CBB_SCHOOL_MAP.get(game.away)?.conf === CBB_CONFS[i])
-    || !Array.isArray(bracket) || bracket.length !== DANCE_SIZE - 1 || !bracket.every(validWinner)) return undefined;
-  const firstRound = bracket.slice(0, DANCE_SIZE / 2);
-  const field = [...firstRound.map(game => game.home), ...firstRound.map(game => game.away).reverse()];
-  const seed = new Map(field.map((team, i) => [team, i + 1]));
+    || !Array.isArray(bracket) || bracket.length >= DANCE_SIZE || !bracket.every(validWinner)
+    || !Array.isArray(field) || field.length !== DANCE_SIZE || !field.every(team => CBB_SCHOOL_MAP.has(team))) return undefined;
+  const seed = new Map(field.map((team, index) => [team, index + 1]));
   if (seed.size !== DANCE_SIZE || confFinals.some(game => !seed.has(game.winner))
-    || (recordedField !== undefined && (!Array.isArray(recordedField) || recordedField.length !== DANCE_SIZE
-      || field.some((team, i) => team !== recordedField[i])))
     || (autoBids !== undefined && (!Array.isArray(autoBids) || autoBids.length !== CBB_CONFS.length
       || confFinals.some((game, i) => game.winner !== autoBids[i])))) return undefined;
 
@@ -113,8 +111,9 @@ export function readCbbMarchMatches(edition: CbbEdition, { confFinals, bracket, 
   let offset = 0;
   let advancing = field;
   for (const [round, { name, games: count }] of CBB_MARCH_ROUNDS.entries()) {
+    if (offset === bracket.length) break;
     const games = bracket.slice(offset, offset + count);
-    if (games.some((game, i) => game.name !== name || game.home !== advancing[i]
+    if (games.length !== count || games.some((game, i) => game.name !== name || game.home !== advancing[i]
       || game.away !== advancing[advancing.length - i - 1] || game.homeSeed !== seed.get(game.home)
       || game.awaySeed !== seed.get(game.away))) return undefined;
     const matches = postseasonRows(edition, conferenceRound + round + 1, games);
@@ -126,5 +125,17 @@ export function readCbbMarchMatches(edition: CbbEdition, { confFinals, bracket, 
     advancing = games.map(game => game.winner).sort((a, b) => seed.get(a)! - seed.get(b)!);
     offset += count;
   }
-  return advancing[0] === champion ? { confFinals: finals, bracket: tournament, champion } : undefined;
+  return { confFinals: finals, bracket: tournament };
+}
+
+/** A closed archive always has all rounds, and older editions recover the original seeds from round one. */
+export function readCbbMarchMatches(edition: CbbEdition, { confFinals, bracket, champion, autoBids, field: recordedField }: CbbMarchScores): CbbMarchReport | undefined {
+  if (!Array.isArray(bracket) || bracket.length !== DANCE_SIZE - 1) return undefined;
+  const firstRound = bracket.slice(0, DANCE_SIZE / 2);
+  if (!firstRound.every(validWinner)) return undefined;
+  const field = [...firstRound.map(game => game.home), ...firstRound.map(game => game.away).reverse()];
+  if (recordedField !== undefined && (!Array.isArray(recordedField) || recordedField.length !== DANCE_SIZE
+    || field.some((team, i) => team !== recordedField[i]))) return undefined;
+  const report = readCbbMarchPrefix(edition, { confFinals, bracket, field, autoBids });
+  return report && report.bracket.at(-1)?.winner === champion ? { ...report, champion } : undefined;
 }

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AlphabetSprint from '@/pages/AlphabetSprint';
-import { hasPendingSaves, safeLocalStorage } from '@/lib/safeStorage';
+import { hasPendingSaves, safeLocalStorage, settlePendingSaves } from '@/lib/safeStorage';
 import {
   createPilotRun, currentPilotPrompt, pilotScore, pilotStorageKey, readPilotRun, updatePilotRun,
   type PilotMode, type PilotSport,
@@ -278,14 +278,17 @@ describe('Alphabet Sprint Finals preview', () => {
     expect(screen.getByRole('timer')).toHaveTextContent('60s');
   });
 
-  it('continues a Practice round after silent start and answer writes, then retries the exact result', async () => {
+  it.each(['silent', 'quota'] as const)('continues a Practice round after %s refusals and retries the exact result', async fault => {
     const write = Storage.prototype.setItem;
     const attempts: string[] = [];
     let deny = true;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
       if (key === practiceKey) {
         attempts.push(value);
-        if (deny) return;
+        if (deny) {
+          if (fault === 'quota') throw new DOMException('Practice quota fixture', 'QuotaExceededError');
+          return;
+        }
       }
       write.call(this, key, value);
     });
@@ -311,6 +314,8 @@ describe('Alphabet Sprint Finals preview', () => {
     expect(result).toHaveTextContent('2/6 solved');
     const terminal = attempts.at(-1)!;
     expect(localStorage.getItem(practiceKey)).toBeNull();
+    act(() => { expect(settlePendingSaves()).toBe(false); });
+    expect(attempts.at(-1)).toBe(terminal);
     deny = false;
     fireEvent.click(screen.getByRole('button', { name: 'Retry practice save' }));
     expect(attempts.slice(-2)).toEqual([terminal, terminal]);
@@ -323,13 +328,14 @@ describe('Alphabet Sprint Finals preview', () => {
     expect(localStorage.getItem(practiceKey)).toBe(terminal);
   });
 
-  it('keeps and reopens a different accepted Practice move from a peer before Retry', async () => {
+  it.each(['silent', 'quota'] as const)('keeps a peer’s accepted Practice move after this tab’s %s refusal', async fault => {
     const opened = createPilotRun('nba', 'practice', START);
     const initial = JSON.stringify(opened);
     localStorage.setItem(practiceKey, initial);
     const write = Storage.prototype.setItem;
     const denied = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
       if (key !== practiceKey) write.call(this, key, value);
+      else if (fault === 'quota') throw new DOMException('Practice quota fixture', 'QuotaExceededError');
     });
     show(PREVIEW + '&sport=nba&mode=practice');
     await screen.findByRole('region', { name: 'Current round' });

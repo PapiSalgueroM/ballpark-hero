@@ -3,6 +3,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useNFLCareer } from '@/hooks/useNFLCareer';
 import { consumeRestoredFinish } from '@/lib/restoredFinish';
+import { settlePendingSaves } from '@/lib/safeStorage';
 import { recordCompletion, resetMocks } from './dailyReload/mocks';
 
 const key = 'nfl-career-daily';
@@ -20,6 +21,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -160,8 +162,18 @@ describe('NFL Career Path Daily progress', () => {
     const view = renderHook(useNFLCareer);
     const target = view.result.current.targetPlayer.name;
     const [miss] = guessesFor(target);
-    const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      if (!silent) throw new Error('Storage denied');
+    const attempts: string[] = [];
+    const set = Storage.prototype.setItem;
+    let blocked = true;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, bytes) {
+      if (name === key) {
+        attempts.push(bytes);
+        if (blocked) {
+          if (!silent) throw new Error('Storage denied');
+          return;
+        }
+      }
+      set.call(this, name, bytes);
     });
     act(() => view.result.current.makeGuess(miss));
     expect(view.result.current.saveWarning).toBe(true);
@@ -172,13 +184,96 @@ describe('NFL Career Path Daily progress', () => {
     expect(view.result.current.gameStatus).toBe('won');
     expect(view.result.current.saveWarning).toBe(true);
     expect(localStorage.getItem(key)).toBeNull();
-    refuse.mockRestore();
-    act(() => view.result.current.retrySave());
+    expect(recordCompletion, 'A refused Daily result cannot earn credit').not.toHaveBeenCalled();
+    act(() => expect(settlePendingSaves()).toBe(false));
+    blocked = false;
+    act(() => {
+      if (silent) expect(settlePendingSaves()).toBe(true);
+      else view.result.current.retrySave();
+      expect(recordCompletion, 'Credit must be recorded before an automatic reload can proceed').toHaveBeenCalledTimes(1);
+    });
     expect(view.result.current.saveWarning).toBe(false);
-    expect(JSON.parse(localStorage.getItem(key) ?? '').guesses).toEqual([miss, target]);
+    const stored = localStorage.getItem(key);
+    expect(JSON.parse(stored ?? '')).toMatchObject({ guesses: [miss, target], receiptId: expect.any(String) });
+    expect(attempts.filter(bytes => JSON.parse(bytes).status === 'won')).toEqual([stored, stored, stored]);
     view.unmount();
     expect(renderHook(useNFLCareer).result.current.gameStatus).toBe('won');
+    expect(localStorage.getItem(key)).toBe(stored);
     expect(recordCompletion.mock.calls.map(([path, score]) => [path, score])).toEqual([['/nfl-career', 5]]);
+  });
+
+  it('does not credit a refused finish twice after a manual reload and a successful solve', () => {
+    const earlier = renderHook(useNFLCareer);
+    const target = earlier.result.current.targetPlayer.name;
+    const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
+    act(() => earlier.result.current.makeGuess(target));
+    expect(earlier.result.current.gameStatus).toBe('won');
+    expect(localStorage.getItem(key)).toBeNull();
+    earlier.unmount();
+    refuse.mockRestore();
+
+    const second = renderHook(useNFLCareer);
+    expect(second.result.current.gameStatus).toBe('playing');
+    act(() => second.result.current.makeGuess(target));
+    expect(recordCompletion.mock.calls.map(([path, score]) => [path, score]), 'Only the accepted solve earns credit').toEqual([['/nfl-career', 6]]);
+    const accepted = localStorage.getItem(key);
+    second.unmount();
+    expect(renderHook(useNFLCareer).result.current.gameStatus).toBe('won');
+    expect(localStorage.getItem(key)).toBe(accepted);
+    expect(recordCompletion).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the competing result when the store reads back a different terminal receipt', () => {
+    const view = renderHook(useNFLCareer);
+    const target = view.result.current.targetPlayer.name;
+    const peer = JSON.stringify({ date: day, status: 'lost', cluesRevealed: 3, guesses: guessesFor(target) });
+    const set = Storage.prototype.setItem;
+    const attempts: string[] = [];
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, bytes) {
+      if (name === key) {
+        attempts.push(bytes);
+        set.call(this, name, peer);
+      } else set.call(this, name, bytes);
+    });
+    act(() => view.result.current.makeGuess(target));
+    expect(localStorage.getItem(key)).toBe(peer);
+    expect(view.result.current.saveWarning).toBe(true);
+    expect(recordCompletion).not.toHaveBeenCalled();
+    act(() => view.result.current.retrySave());
+    expect(view.result.current.gameStatus).toBe('lost');
+    expect(view.result.current.cluesRevealed).toBe(3);
+    expect(localStorage.getItem(key)).toBe(peer);
+    expect(attempts).toHaveLength(1);
+    expect(recordCompletion).not.toHaveBeenCalled();
+    expect(settlePendingSaves()).toBe(true);
+  });
+
+  it('credits only the accepted tab when two identical solves queue behind the Daily lock', async () => {
+    const grants: (() => void)[] = [];
+    const request = vi.fn((name: string, options: LockOptions, mutate: () => unknown) => new Promise<unknown>(resolve => {
+      grants.push(() => resolve(mutate()));
+    }));
+    vi.stubGlobal('navigator', { locks: { request } });
+    const first = renderHook(useNFLCareer);
+    const second = renderHook(useNFLCareer);
+    const target = first.result.current.targetPlayer.name;
+    act(() => first.result.current.makeGuess(target));
+    act(() => second.result.current.makeGuess(target));
+    expect(request.mock.calls.map(([name, options]) => [name, options])).toEqual([
+      ['dukb-career-save:nfl-career-daily', { mode: 'exclusive' }],
+      ['dukb-career-save:nfl-career-daily', { mode: 'exclusive' }],
+    ]);
+    expect(recordCompletion).not.toHaveBeenCalled();
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(settlePendingSaves()).toBe(false);
+    await act(async () => { grants.shift()!(); });
+    const accepted = localStorage.getItem(key);
+    expect(accepted).not.toBeNull();
+    await act(async () => { grants.shift()!(); });
+    expect(second.result.current.gameStatus).toBe('won');
+    expect(localStorage.getItem(key)).toBe(accepted);
+    expect(recordCompletion.mock.calls.map(([path, score]) => [path, score])).toEqual([['/nfl-career', 6]]);
+    expect(settlePendingSaves()).toBe(true);
   });
 
   it('keeps a legacy finished result and rejects a wrong-target partial record', () => {
