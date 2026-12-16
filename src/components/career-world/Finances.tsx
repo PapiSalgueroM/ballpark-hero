@@ -1,3 +1,4 @@
+import { activeBooking, bookingLength, offerBooking, services, type Service } from '@/lib/careerWorld/bookings';
 import { useState } from 'react';
 import { ArrowLeft, Handshake, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -89,6 +90,52 @@ function Negotiate({ f, w, send }: Screen) {
   </section>;
 }
 
+function Bookings({ f, w, send }: Screen) {
+  const [selected, choose] = useState<Service | null>(null);
+  const active = activeBooking(w);
+  const round = w.events.length;
+  if (w.retired || round === f.calendar.length || w.live) return null;
+  const count = active?.left ?? bookingLength(f.calendar.length, round);
+  const calendar = f.calendar.slice(round, round + count);
+  const review = selected && offerBooking(f, w, selected);
+  return <section className={panel + ' space-y-3'} aria-label="Bookings">
+    <div>
+      <p className={label}>{w.job === 'manager' ? 'Team operations' : 'Life outside competition'}</p>
+      <h3 className={title}>{active ? active.name : 'Plan your routine'}</h3>
+    </div>
+    {active ? <div role="status" className="space-y-1 text-sm">
+      <p className="font-semibold text-primary">Prepaid · {count} {count === 1 ? 'event' : 'events'} left</p>
+      <p>{active.benefit}</p>
+    </div> : <>
+      <p className={subtle}>Pay once for the next {count} {count === 1 ? 'event' : 'events'}. Choose one routine or keep your money. Every scheduled event counts, including byes and simulated events. Bookings expire automatically.</p>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {services.map(service => {
+          const item = offerBooking(f, w, service)!;
+          return <button key={service} type="button" aria-pressed={selected === service} disabled={item.cost > w.resources}
+            onClick={() => choose(service)}
+            className={cn('flex flex-col gap-2 rounded-xl border p-3 text-left text-sm hover:border-primary disabled:opacity-70', selected === service && 'border-primary bg-primary/5 ring-1 ring-primary')}>
+            <strong>{item.name}</strong>
+            <span className={subtle}>{item.description}</span>
+            <span>{item.benefit}</span>
+            <span className="mt-auto font-semibold">{money(item.cost)} total · {money(item.rate)} each</span>
+            {item.cost > w.resources && <span>Need {money(item.cost - w.resources)} more</span>}
+          </button>;
+        })}
+      </div>
+    </>}
+    <ol className="flex flex-wrap gap-2 text-xs font-semibold">
+      {calendar.map((name, i) => <li key={i} className="rounded-lg bg-secondary px-3 py-2">{round + i + 1} · {name}</li>)}
+    </ol>
+    {review && selected && <div className="space-y-3 border-t pt-3 text-sm" aria-live="polite">
+      <p>Pay <strong>{money(review.cost)}</strong> for {review.name} now? This leaves <strong>{money(w.resources - review.cost)}</strong> before event expenses. You can change routines after {calendar.at(-1)}.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => send({ type: 'book', service: selected, season: w.season, round })}>Confirm booking</Button>
+        <Button variant="outline" onClick={() => choose(null)}>Cancel</Button>
+      </div>
+    </div>}
+  </section>;
+}
+
 function Accounts({ f, w }: Info) {
   const [season, setSeason] = useState(w.season);
   const { items, events, net, pay, extras, other, closing, opening } = statement(w, season);
@@ -144,6 +191,7 @@ export function Finances({ back, ...props }: Screen & { back: () => void }) {
       </dl>
       <CurrentDeal w={w} f={f} />
     </section>
+    <Bookings {...props} />
     <div className={cn("grid items-start gap-4", !w.agreement && !w.events.length && "lg:grid-cols-2")}>
       <Negotiate {...props} />
       <Accounts w={w} f={f} />

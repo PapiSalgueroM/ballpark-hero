@@ -162,6 +162,25 @@ try {
     await btn('Finances').click();
     await career.getByText('Specialist', { exact: true }).waitFor();
     assert.equal(await btn('Review terms').count(), 0);
+    const booking = career.getByRole('region', { name: 'Bookings' });
+    const available = booking.locator('button:enabled');
+    if (await available.count()) {
+      const index = i % await available.count();
+      await available.nth(index).click();
+      await btn('Cancel').click();
+      assert.deepEqual(await resume(path), w);
+      await available.nth(index).click();
+      await noOverflow(path + ' review routine');
+      await btn('Confirm booking').click();
+      await booking.getByText('Prepaid · 3 events left').waitFor();
+      const booked = await resume(path);
+      const receipt = booked.transactions.at(-1);
+      assert.equal(receipt.kind, 'Booking');
+      assert.equal(booked.resources, w.resources + receipt.amount);
+      Object.assign(w, booked);
+    } else {
+      assert(w.resources < 900);
+    }
     await noOverflow(path + ' statement');
     await btn('Standings').click();
     await career.getByText('Open a row', { exact: false }).waitFor();
@@ -172,6 +191,7 @@ try {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await btn('Play event').waitFor();
     assert.deepEqual(await resume(path), w);
+    if (w.transactions.at(-1).booking) await career.getByText('Prepaid · 3 left').waitFor();
     if (race) {
       assert.equal(w.events[0].cars[0].setup, 1);
       assert.equal(w.events[0].cars[0].call, 2);

@@ -98,6 +98,12 @@ function Planner({ f, w, send, plan, setPlan, open, finances }: Screen & { finan
         </select>
       </label>}
       <PlanBenefits f={f} w={w} quote={quote} />
+      {quote.booking && <div className="rounded-xl bg-secondary/60 p-3 text-sm" aria-live="polite">
+        <p className={label}>Prepaid · {quote.booking.left} left</p>
+        <p className="my-1 font-semibold">{quote.booking.name}</p>
+        <p>{quote.booking.summary}</p>
+        {quote.booking.left === 1 && <p className={subtle}>Ends after this event.</p>}
+      </div>}
       {!!(quote.life.home || quote.life.coach || quote.life.sponsor) && <div className="space-y-1 border-t pt-3 text-sm">
         <p className={label}>Relationship benefits</p>
         {!!quote.life.home && <p>Friend · +{quote.life.home} morale included</p>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findTrades, finderRosterNeeds, type FinderFilters } from './tradeFinder';
+import { findTrades, finderRosterNeeds, salarySchedule, hasFinderFilters, type FinderFilters } from './tradeFinder';
 
 const player = (id: string, pos: string, ovr: number, salary: number) =>
   ({ id, name: id, pos, ovr, salary, age: 24 });
@@ -76,4 +76,34 @@ it('uses the chosen ranking within each club and across the league', () => {
   expect(find({ maxSalary: 7, maxAge: 23, minRating: 84 })).toEqual([]);
   expect(finderRosterNeeds(teams.mine.players, ['C', 'F', 'G'], depthSlots).map(n => n.position)).toEqual(['F', 'G', 'C']);
   expect(JSON.stringify(teams)).toBe(snapshot);
+});
+
+describe('Contract planning in Trade Finder', () => {
+  const run = (filters: FinderFilters) => findTrades({
+    me: { players: [player('mine', 'G', 86, 7)], picks: [] },
+    east: { players: [
+      { ...player('under-control', 'G', 92, 6), years: 4 },
+      { ...player('rental', 'G', 85, 10), years: 1 },
+      player('unknown', 'G', 96, 1),
+    ], picks: [] },
+    west: { players: [{ ...player('option', 'G', 89, 3), years: 1, fifthYearOption: { season: 2027, salary: 12 } }], picks: [] },
+  }, 'me', 'mine', 100, () => 'accepted', p => p.ovr, { filters });
+
+  it('compares full terms before choosing the best deal at each team', () => {
+    expect(run({ contract: 'expiring' }).map(o => o.playerId)).toEqual(['rental']);
+    expect(run({ contract: 'multi' }).map(o => o.playerId)).toEqual(['under-control', 'option']);
+    expect(run({ contract: 'long' }).map(o => o.playerId)).toEqual(['under-control']);
+    expect(run({ sort: 'commitment' }).map(o => o.playerId)).toEqual(['rental', 'option']);
+    expect(run({ maxRemaining: 15, maxSalary: 5 })[0]).toMatchObject({ playerId: 'option', optionSalary: 12 });
+    expect(run({ maxRemaining: 14.99, maxSalary: 5 })).toEqual([]);
+    expect(hasFinderFilters({ maxRemaining: 0 })).toBe(true);
+    expect(hasFinderFilters({ contract: 'multi' })).toBe(true);
+  });
+
+  it('only counts exercised options, handles missing terms and rounds at the end', () => {
+    expect(salarySchedule(3.3, 3, null)).toEqual({ amounts: [3.3, 3.3, 3.3], total: 9.9 });
+    expect(salarySchedule(3, 1, 12)).toEqual({ amounts: [3, 12], total: 15 });
+    expect(salarySchedule(3)).toBeNull();
+    expect(salarySchedule(3, -1)).toBeNull();
+  });
 });

@@ -53,6 +53,11 @@ try {
         assert.equal(state.staff, index);
       }
       for (let round = 0; round < format.calendar.length; round++) {
+        if (round % 3 === 0 && sample % 4 !== 3 && state.resources >= 1650) {
+          const service = ['rest', 'practice', 'community'][(sample + round / 3) % 3];
+          state = act(format, state, { type: 'book', service, round, season });
+          assert.equal(state.transactions.at(-1).booking.service, service);
+        }
         const start = sample % (format.calendar.length - 2);
         if (round === start && sample % 4 !== 3) {
           const id = 2 + (sample % 3) * 2;
@@ -96,6 +101,10 @@ try {
           assert.equal(xp, round === start + 2 && total > against ? state.challenge.reward : 0);
           assert.equal(total, state.events.slice(start).reduce((n, e) => n + e.duel.own, 0));
           assert.equal(against, state.events.slice(start).reduce((n, e) => n + e.duel.rival, 0));
+        }
+        if (finalQuote.booking) {
+          assert.ok(event.highlights.some(line => line.includes(finalQuote.booking.summary)));
+          assert.equal(event.readiness, finalQuote.energy);
         }
         assert.equal(event.rating, finalQuote.effective.rating);
         assert.equal(!!event.mentored, !!finalQuote.mentor?.active);

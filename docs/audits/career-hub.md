@@ -9,7 +9,7 @@ Soccer Career, Club Manager, the four US pro career and front office pairs, Figh
 * Soccer Career offers a permanent choice between two development paths. The first rank requires 15 senior club appearances. The next two require sustained playing time and, for rank three, a position-specific milestone. Training and personal commitments influence performance and wellbeing. The profile shows both the requirements and the effects.
 * Club Manager's Tactics screen uses the real schedule, fitness rules and eligible squad. The rotation planner previews up to three changes and shows adjusted lineup ratings before saving an XI.
 * US careers give each supported position two ranked skill paths. A player may take one capstone trait. Yearly off-field decisions affect training, health or income. Training is optional. A career with no development choices retains its original simulation path.
-* The four US front offices can search trades by age, salary, rating, position and offered picks where permitted. Projections include roster depth and both clubs' budgets. The NFL desk includes dead charges. NBA search checks future first-round availability. Each game applies its existing transaction rules when the player accepts an offer.
+* The four US front offices can search trades by age, annual salary, full remaining salary, contract length, rating, position and offered picks where permitted. The salary comparison uses the current annual amount until expiry and adds exercised NFL fifth-year options at their own rate. It excludes future extensions and replacement salaries. Projections include roster depth and both clubs' budgets. The NFL desk includes dead charges. NBA search checks future first-round availability. Each game applies its existing transaction rules when the player accepts an offer.
 
 ## New circuits
 
@@ -84,6 +84,16 @@ A friend, professional contact and sponsor can each ask once per season. Keep th
 
 The season log holds the original people, replies and scores. The career reads each season once. Personal and sponsor relationships follow the player through a move. Staff, teammates and clients are tied to the organization. A return to the same contact restores the relationship. Older saves have no invented history.
 
+## Life outside competition and team operations
+
+[Bookings](../../src/lib/careerWorld/bookings.ts) cover up to three consecutive calendar events. A short end-of-season booking charges only for the dates left. Each has a single prepaid [statement entry](../../src/components/career-world/Finances.tsx) that also determines when it ends. Byes and simulated events count once. In an event with multiple rounds, only the final result uses the booking.
+
+* Staying near training or providing recovery rooms costs $550 per event and adds up to 8 energy before the setback check.
+* Sport-specific practice space costs $400 per event and adds 14 XP on training days. Rest days still use the space allocation.
+* Mentoring or running clinics costs $300 per event and trades 4 energy for 3 trust and 5 morale. The preview uses actual changes after limits.
+
+Choosing a routine shows the dates and balance before confirmation. Old careers can continue with no booking. Active bookings never renew automatically.
+
 ## Contracts, statements and records
 
 Both roles in all ten new circuits can [negotiate funding](../../src/lib/careerWorld/agreements.ts) once before the first event of each season. Playing without a change keeps the original pay schedule. Athletes deal with a sponsor and managers with their board. The simulated offers are one-season amendments to the circuit funding deal.
@@ -118,4 +128,4 @@ node_modules/.bin/vite preview --host 127.0.0.1 --port 45904 --strictPort
 
 The team scenarios also verify lineup edits, scouting, cancellation, signing, assignment history and statistics filters. In a second terminal, run `node scripts/playCareerWorld.mjs`. Set `CHROME_PATH` to the installed Chromium binary if Playwright has no bundled browser. The harness blocks external requests, uses an isolated browser profile, checks 20 new starts, advances events, reloads saves and checks a transfer and contract renewal at mobile width.
 
-The sweep plays 25 two-season careers per role and circuit and independently replays each one. It alternates standard funding and each amendment, reconciles opening and closing balances, verifies event pay and checks the record book count. It checks 1,000 seasons and 14,200 events. It verifies replayability and accounting. Sampling a fixed rotation of strategies cannot establish real-world title odds or historical accuracy.
+The sweep plays 25 two-season careers per role and circuit and independently replays each one. It rotates prepaid routines, alternates standard funding and each amendment, reconciles opening and closing balances, verifies event pay and checks the record book count. It checks 1,000 seasons and 14,200 events. It verifies replayability and accounting. Sampling a fixed rotation of strategies cannot establish real-world title odds or historical accuracy.

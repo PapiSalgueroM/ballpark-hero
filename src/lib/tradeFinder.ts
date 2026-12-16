@@ -14,7 +14,9 @@ export interface FinderFilters {
   maxSalary?: number;
   maxAge?: number;
   minRating?: number;
-  sort?: 'value' | 'role' | 'fit' | 'upside';
+  contract?: 'expiring' | 'multi' | 'long';
+  maxRemaining?: number;
+  sort?: 'value' | 'role' | 'fit' | 'upside' | 'commitment';
 }
 
 export interface FinderFinance {
@@ -37,6 +39,7 @@ export interface FinderOffer {
   playerAge: number;
   playerSalary: number;
   playerYears?: number;
+  optionSalary?: number;
   sweeten: boolean;    // true = you must attach one of your picks
   pickRound?: number;
   gain: number;        // their player's trade value minus yours (pick cost discounted)
@@ -53,14 +56,31 @@ export interface FinderPlayer {
   ovr: number;
   salary: number;
   years?: number;
+  fifthYearOption?: { season: number; salary: number | null };
   out?: number;
 }
 interface FinderTeam { players: FinderPlayer[]; picks: unknown[] }
 export type FinderDepthSlots = Readonly<Record<string, number>>;
 
 export function hasFinderFilters(filters: FinderFilters): boolean {
-  return Boolean(filters.position || filters.noSalaryIncrease || filters.keepPicks
+  return Boolean(filters.contract || filters.maxRemaining !== undefined || filters.position || filters.noSalaryIncrease || filters.keepPicks
     || filters.maxSalary !== undefined || filters.maxAge !== undefined || filters.minRating !== undefined);
+}
+
+// Compare the salaries on file. Actual cap room, tax and dead money are
+// computed separately by the sport. An exercised NFL option has its own rate.
+export function salarySchedule(salary: number, years?: number, optionSalary?: number | null) {
+  if (!Number.isSafeInteger(years) || !years || years < 1 || years > 50 || !Number.isFinite(salary) || salary < 0) return null;
+  const amounts = Array<number>(years).fill(salary);
+  if (optionSalary != null) {
+    if (!Number.isFinite(optionSalary) || optionSalary < 0) return null;
+    amounts.push(optionSalary);
+  }
+  return { amounts, total: Math.round(amounts.reduce((total, amount) => total + amount, 0) * 100) / 100 };
+}
+
+function remaining(offer: FinderOffer) {
+  return salarySchedule(offer.playerSalary, offer.playerYears, offer.optionSalary)?.total ?? Infinity;
 }
 
 function positionDepth(players: readonly FinderPlayer[], position: string, slots: number) {
@@ -80,6 +100,7 @@ function compareOffers(a: FinderOffer, b: FinderOffer, sort: FinderFilters['sort
   const fit = (offer: FinderOffer) => (offer.depth ?? []).reduce((sum, line) => (
     sum + line.after.reduce((n, rating) => n + rating, 0) - line.before.reduce((n, rating) => n + rating, 0)
   ), 0);
+  if (sort === 'commitment') return remaining(a) - remaining(b) || b.gain - a.gain;
   if (sort === 'role') return role[b.role ?? 'Depth'] - role[a.role ?? 'Depth'] || b.playerOvr - a.playerOvr || b.gain - a.gain;
   if (sort === 'fit') return fit(b) - fit(a) || b.gain - a.gain;
   if (sort === 'upside') return a.playerAge - b.playerAge || b.playerOvr - a.playerOvr || b.gain - a.gain;
@@ -150,6 +171,14 @@ export function findTrades<T extends FinderTeam>(
       if (filters?.maxSalary !== undefined && target.salary > filters.maxSalary) continue;
       if (filters?.maxAge !== undefined && target.age > filters.maxAge) continue;
       if (filters?.minRating !== undefined && target.ovr < filters.minRating) continue;
+      const optionSalary = target.fifthYearOption?.salary;
+      if (filters?.contract || filters?.maxRemaining !== undefined) {
+        const schedule = salarySchedule(target.salary, target.years, optionSalary);
+        if (!schedule || (filters.maxRemaining !== undefined && schedule.total > filters.maxRemaining)) continue;
+        if (filters.contract === 'expiring' && schedule.amounts.length !== 1) continue;
+        if (filters.contract === 'multi' && schedule.amounts.length < 2) continue;
+        if (filters.contract === 'long' && schedule.amounts.length < 3) continue;
+      }
       // try the pickless deal first; only spend a pick when we must
       for (const sweeten of [false, true]) {
         if (sweeten && (filters?.keepPicks || myTeam.picks.length === 0)) continue;
@@ -166,6 +195,7 @@ export function findTrades<T extends FinderTeam>(
           const offer: FinderOffer = {
             teamId, playerId: target.id, playerName: target.name, playerPos: target.pos,
             playerOvr: target.ovr, playerAge: target.age, playerSalary: target.salary, playerYears: target.years,
+            ...(optionSalary != null && { optionSalary }),
             sweeten, pickRound: typeof pick === 'number' ? pick : undefined, gain,
           };
           if (depthSlots) {

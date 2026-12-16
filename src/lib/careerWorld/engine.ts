@@ -1,3 +1,4 @@
+import { bookingEffect, offerBooking, type BookingAction } from './bookings';
 import { challengeOffer, challengeResult, fieldName, type Challenge, type ChallengeAction, type Duel } from './rivals';
 import { candidate, focusEffect, focusName, mentoring, type Focus, type FocusAction } from './development';
 import { eventDeal, funding, journal, packageNames, propose, settle, type Agreement, type Negotiation, type Settlement, type Transaction } from './agreements';
@@ -84,7 +85,7 @@ export interface World {
 }
 type Option = { title: string; reason: string; energy?: number; morale?: number; trust?: number; cash?: number; xp?: number; boost?: number };
 export type Plan = { tactic: number; prep: number; choice: number; unit?: string; peak?: number; promise?: Person; reply?: number };
-export type Action = ChallengeAction | FocusAction | Negotiation | TourAction | GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number; position?: string } | { type: 'retire' };
+export type Action = BookingAction | ChallengeAction | FocusAction | Negotiation | TourAction | GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number; position?: string } | { type: 'retire' };
 const meter = (n: number) => Math.min(100, Math.max(0, n));
 const rating = (n: number) => Math.min(99, Math.max(40, Math.round(n)));
 const indexOfThree = (i: number) => Number.isInteger(i) && i >= 0 && i <= 2;
@@ -232,9 +233,13 @@ export function previewPlan(w: World, p: Plan) {
   if (!a || !life) return null;
   const extra = life.action;
   const cost = (a.cash ?? 0) + (b.cash ?? 0) + (extra?.cash ?? 0);
-  const energy = meter(w.energy + (a.energy ?? 0) + (b.energy ?? 0) + (extra?.energy ?? 0));
-  const morale = meter(w.morale + (a.morale ?? 0) + (b.morale ?? 0) + (extra?.morale ?? 0) + life.home);
-  const trust = meter(w.trust + (a.trust ?? 0) + (b.trust ?? 0) + (extra?.trust ?? 0));
+  const baseEnergy = meter(w.energy + (a.energy ?? 0) + (b.energy ?? 0) + (extra?.energy ?? 0));
+  const baseMorale = meter(w.morale + (a.morale ?? 0) + (b.morale ?? 0) + (extra?.morale ?? 0) + life.home);
+  const baseTrust = meter(w.trust + (a.trust ?? 0) + (b.trust ?? 0) + (extra?.trust ?? 0));
+  const booking = bookingEffect(w, p.prep, baseEnergy, baseMorale, baseTrust);
+  const energy = baseEnergy + (booking?.energyGain ?? 0);
+  const morale = baseMorale + (booking?.moraleGain ?? 0);
+  const trust = baseTrust + (booking?.trustGain ?? 0);
   const mentor = mentoring(w, p.prep);
   const focus = focusEffect(w, p.tactic, energy);
   const normalRisk = Math.max(0, Math.ceil((60 - energy) / 2));
@@ -257,7 +262,7 @@ export function previewPlan(w: World, p: Plan) {
   const squad = w.depth ? lineup(w.depth, p.unit ?? w.role, strength(skills)) : null;
   const battle = w.job === 'athlete' && hasSquad(w) ? selection(w, strength(skills), trust) : null;
   const effective = { ...base, skills, drawRating: base.rating, rating: rating(strength(skills) + (squad?.boost ?? 0)) };
-  return { focus, focusGain, staffGain, mentor, squad, battle, life, energy, morale, trust, risk, cost, effective, gains, peak, xp: (a.xp ?? 0) + (b.xp ?? 0) + (extra?.xp ?? 0) + life.coach + (mentor?.xp ?? 0), a, b };
+  return { booking, focus, focusGain, staffGain, mentor, squad, battle, life, energy, morale, trust, risk, cost, effective, gains, peak, xp: (booking?.xp ?? 0) + (a.xp ?? 0) + (b.xp ?? 0) + (extra?.xp ?? 0) + life.coach + (mentor?.xp ?? 0), a, b };
 }
 
 export function eventContext(w: World) {
@@ -326,6 +331,10 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTact
       : `${closest.name} trails by ${gap} ${f.pointsLabel === 'Wins' ? (gap === 1 ? 'win' : 'wins') : (gap === 1 ? 'point' : 'points')}.`);
   const moraleFinal = meter(morale + Math.round((score - 50) / 11) - 1);
   const played = !byId.get(0)!.bye;
+  if (quote.booking) {
+    const { name, summary, left } = quote.booking;
+    receipt.highlights = [...receipt.highlights, name + ' · ' + summary + (left === 1 ? ' · Booking ended' : ' · ' + (left - 1) + ' left')];
+  }
   if (played && quote.squad) receipt.highlights = [...receipt.highlights, quote.squad.starters];
   const garage = w.garage && finishProject(w.garage, w.events.length + 1);
   if (w.garage?.project && !garage?.project) {
@@ -387,6 +396,12 @@ function resolveAction(f: SportFormat, w: World, action: Action): World {
     return compete(f, w, w.live.plan, false, choices, action.finish);
   }
   if (w.live) return w;
+  if (action.type === 'book') {
+    if (action.season !== w.season || action.round !== w.events.length) return w;
+    const offer = offerBooking(f, w, action.service);
+    if (!offer || w.resources < offer.cost) return w;
+    return { ...w, resources: w.resources - offer.cost, ledger: addNote(w, 'Booked ' + offer.name + ' · -$' + offer.cost.toLocaleString('en-US')) };
+  }
   if (action.type === 'challenge') {
     const challenge = challengeOffer(f, w, action);
     if (!challenge) return w;

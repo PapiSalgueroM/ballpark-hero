@@ -1,3 +1,4 @@
+import { bookingLength, serviceDetails, validBookings, type Booking } from './bookings';
 import type { Action, World } from './engine';
 import type { SportFormat } from './format';
 import { connections } from './life';
@@ -84,11 +85,12 @@ export function settle(a: Agreement, events: Pick<Event, 'performance' | 'rank'>
 
 // Cash from contests is already recorded once in the event history. Journal
 // only the other movements, including both legs of a transfer and renewal.
-const kinds = ['Specialist', 'Scouting', 'Recruitment', 'Car development', 'Signing bonus', 'Relocation', 'Funding advance'] as const;
+const kinds = ['Booking', 'Specialist', 'Scouting', 'Recruitment', 'Car development', 'Signing bonus', 'Relocation', 'Funding advance'] as const;
 export interface Transaction {
   season: number;
   round: number;
   kind: typeof kinds[number];
+  booking?: Booking;
   amount: number;
   detail: string;
 }
@@ -99,7 +101,12 @@ export function journal(f: SportFormat, w: World, next: World, action: Action): 
     if (amount) changes.push({ season: next.season, round: next.events.length, kind, amount, detail });
   }
   const delta = next.resources - w.resources;
-  if (action.type === 'renew') {
+  if (action.type === 'book') {
+    const duration = bookingLength(f.calendar.length, w.events.length);
+    const service = action.service;
+    changes.push({ season: w.season, round: w.events.length, kind: 'Booking', amount: delta,
+      booking: { service, duration }, detail: serviceDetails(w, service).name + ' · ' + duration + (duration === 1 ? ' event' : ' events') });
+  } else if (action.type === 'renew') {
     const deal = funding(w.job)[next.contract];
     const fee = delta - deal.upfront;
     add(fee < 0 ? 'Relocation' : 'Signing bonus', fee, next.field[0].team);
@@ -130,6 +137,7 @@ export function validAccounts(w: World, length: number) {
     !w.transactions.every(t => Number.isInteger(t.season) && t.season >= 1 && t.season <= w.season
       && Number.isInteger(t.round) && t.round >= 0 && t.round < length && (t.season < w.season || t.round <= w.events.length)
       && kinds.includes(t.kind) && Number.isInteger(t.amount) && Math.abs(t.amount) <= 1e7 && typeof t.detail === 'string' && t.detail.length <= 120))) return false;
+  if (!validBookings(w, length)) return false;
   for (const h of [...w.history, w]) {
     const a = h.agreement;
     if (a !== undefined && (!a || !packages.includes(a.option) || !Number.isInteger(a.ask) || a.ask < 0 || a.ask > 2

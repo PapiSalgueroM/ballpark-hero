@@ -54,6 +54,8 @@ describe('Trade Finder with the real Front Office trade engines', () => {
     expect(view.container.querySelector('[data-trade-offer]')).toBeNull();
 
     fireEvent.change(maximumAge, { target: { value: '33' } });
+    fireEvent.change(view.getByLabelText('Contract length'), { target: { value: 'multi' } });
+    fireEvent.change(view.getByLabelText('Maximum remaining salary ($M)'), { target: { value: '120' } });
     fireEvent.change(view.getByLabelText('Maximum annual salary ($M)'), { target: { value: '40' } });
     fireEvent.change(view.getByLabelText('Minimum rating'), { target: { value: '75' } });
     fireEvent.change(view.getByLabelText('Rank offers by'), { target: { value: 'upside' } });
@@ -68,6 +70,12 @@ describe('Trade Finder with the real Front Office trade engines', () => {
     expect(incoming!.age).toBeLessThanOrEqual(33);
     expect(incoming!.salary).toBeLessThanOrEqual(40);
     expect(incoming!.ovr).toBeGreaterThanOrEqual(75);
+    expect(incoming!.years!).toBeGreaterThanOrEqual(2);
+    expect(incoming!.years! * incoming!.salary).toBeLessThanOrEqual(120);
+    fireEvent.click(within(offer).getByText(/^Remaining salary/));
+    const schedule = within(offer).getByRole('table', { name: 'Salary remaining on both contracts' });
+    expect(within(schedule).getByText('Total')).toBeVisible();
+    expect(within(schedule).getByText(String(league.season))).toBeVisible();
     expect(within(offer).getByText('You send').parentElement).toHaveTextContent(outgoing.name);
     expect(within(receive).getByText(new RegExp(`${incoming!.years} years? left`))).toBeVisible();
     expect(within(offer).getByText('Projected role')).toBeVisible();

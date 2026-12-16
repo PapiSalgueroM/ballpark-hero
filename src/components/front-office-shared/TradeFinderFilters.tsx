@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ArrowDown, ArrowRight, ArrowUpDown } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { finderRosterNeeds, type FinderDepthSlots, type FinderFilters, type FinderOffer, type FinderPlayer } from '@/lib/tradeFinder';
+import { finderRosterNeeds, salarySchedule, type FinderDepthSlots, type FinderFilters, type FinderOffer, type FinderPlayer } from '@/lib/tradeFinder';
 import { cn } from '@/lib/utils';
 
 interface TradeFinderFiltersProps {
@@ -17,6 +17,7 @@ interface TradeFinderFiltersProps {
 const selectClass = 'min-h-9 w-full rounded-md border border-border bg-background px-2 text-xs text-foreground';
 const numericFilters = [
   { key: 'maxSalary', label: 'Maximum annual salary ($M)', step: 0.1, max: undefined },
+  { key: 'maxRemaining', label: 'Maximum remaining salary ($M)', step: 0.1, max: undefined },
   { key: 'maxAge', label: 'Maximum age', step: 1, max: undefined },
   { key: 'minRating', label: 'Minimum rating', step: 1, max: 100 },
 ] as const;
@@ -53,6 +54,15 @@ export function TradeFinderFilters({ teams, roster, depthSlots, myTeam, filters,
             {positions.map(position => <option key={position} value={position}>{position}</option>)}
           </select>
         </label>
+        <label className="space-y-1">
+          <span className="block">Contract length</span>
+          <select value={filters.contract ?? ''} onChange={event => onChange({ ...filters, contract: (event.target.value || undefined) as FinderFilters['contract'] })} className={selectClass}>
+            <option value="">Any term</option>
+            <option value="expiring">Expiring this season</option>
+            <option value="multi">2+ seasons</option>
+            <option value="long">3+ seasons</option>
+          </select>
+        </label>
         {numericFilters.map(({ key, label, step, max }) => (
           <label key={key} className="space-y-1">
             <span className="block">{label}</span>
@@ -68,6 +78,7 @@ export function TradeFinderFilters({ teams, roster, depthSlots, myTeam, filters,
           <span className="flex items-center gap-1.5"><ArrowUpDown aria-hidden="true" className="size-3" />Rank offers by</span>
           <select value={filters.sort ?? 'value'} onChange={event => onChange({ ...filters, sort: event.target.value as FinderFilters['sort'] })} className={selectClass}>
             <option value="value">Net trade value</option>
+            <option value="commitment">Lowest remaining salary</option>
             <option value="role">Projected roster role</option>
             <option value="fit">Improvement to roster depth</option>
             <option value="upside">Upside (younger players first)</option>
@@ -109,6 +120,38 @@ interface OfferProps {
   onAccept: () => void;
 }
 
+function ContractComparison({ offer, outgoing, season }: Pick<OfferProps, 'offer' | 'outgoing' | 'season'>) {
+  const sent = salarySchedule(outgoing.salary, outgoing.years, outgoing.fifthYearOption?.salary);
+  const received = salarySchedule(offer.playerSalary, offer.playerYears, offer.optionSalary);
+  if (!sent || !received) return <p className="text-muted-foreground">Full salary comparison unavailable. A contract term is missing.</p>;
+  const delta = Math.round((received.total - sent.total) * 100) / 100;
+  const length = Math.max(sent.amounts.length, received.amounts.length);
+  return <details className="rounded-lg border border-border/60 px-2.5">
+    <summary className="cursor-pointer py-3 font-semibold">
+      Remaining salary · {delta ? money(Math.abs(delta)) + (delta > 0 ? ' more' : ' less') : 'No change'}
+    </summary>
+    <table className="w-full text-right tabular-nums max-[400px]:text-[10px]">
+      <caption className="sr-only">Salary remaining on both contracts</caption>
+      <thead><tr><th className="text-left">Season</th><th>Send</th><th>Receive</th><th>Change</th></tr></thead>
+      <tbody>
+        {Array.from({ length }, (_, i) => {
+          const before = sent.amounts[i], after = received.amounts[i];
+          return <tr key={i} className="border-t border-border/50">
+            <th className="py-1.5 text-left">{season + i}</th>
+            <td>{before == null ? '—' : money(before)}</td><td>{after == null ? '—' : money(after)}</td>
+            <td>{money((after ?? 0) - (before ?? 0))}</td>
+          </tr>;
+        })}
+      </tbody>
+      <tfoot className="border-t font-semibold"><tr><th className="py-2 text-left">Total</th>
+        <td>{money(sent.total)}</td><td>{money(received.total)}</td><td>{money(delta)}</td>
+      </tr></tfoot>
+    </table>
+    <p className="pb-2.5 leading-relaxed text-muted-foreground">Current annual rates through expiry. A dash means the contract has ended. Excludes renewals, tax, dead money and replacement costs.
+      {(outgoing.fifthYearOption?.salary != null || offer.optionSalary != null) && ' Includes the exercised fifth-year option at its own rate.'}</p>
+  </details>;
+}
+
 export function TradeFinderOfferDetails({
   offer, outgoing, teamLabel, partnerLabel, season, budgetLabel = 'Cap room', incomingRatingMark, onAccept,
 }: OfferProps) {
@@ -127,14 +170,14 @@ export function TradeFinderOfferDetails({
       </div>
       <div className="grid grid-cols-2 gap-2">
         {[
-          { label: 'You send', name: outgoing.name, age: outgoing.age, position: outgoing.pos, salary: outgoing.salary, years: outgoing.years, rating: outgoing.ovr, mark: null },
-          { label: 'You receive', name: offer.playerName, age: offer.playerAge, position: offer.playerPos, salary: offer.playerSalary, years: offer.playerYears, rating: offer.playerOvr, mark: incomingRatingMark },
+          { label: 'You send', name: outgoing.name, age: outgoing.age, position: outgoing.pos, salary: outgoing.salary, years: outgoing.years, option: outgoing.fifthYearOption?.salary, rating: outgoing.ovr, mark: null },
+          { label: 'You receive', name: offer.playerName, age: offer.playerAge, position: offer.playerPos, salary: offer.playerSalary, years: offer.playerYears, option: offer.optionSalary, rating: offer.playerOvr, mark: incomingRatingMark },
         ].map(player => (
           <div key={player.label} className="min-w-0 rounded-lg bg-card p-2.5">
             <p className="mb-1 text-muted-foreground">{player.label}</p>
             <p className="break-words font-bold text-foreground">{player.name}</p>
             <p>{player.position} <span aria-hidden="true">·</span> Age {player.age} <span aria-hidden="true">·</span> <b className="text-primary">{player.rating} OVR{player.mark}</b></p>
-            <p className="text-muted-foreground">{money(player.salary)}/year <span aria-hidden="true">·</span> {term(player.years)}</p>
+            <p className="text-muted-foreground">{money(player.salary)}/year <span aria-hidden="true">·</span> {term(player.years)}{player.option != null && <span className="block">+ 1 option year at {money(player.option)}</span>}</p>
           </div>
         ))}
       </div>
@@ -148,6 +191,7 @@ export function TradeFinderOfferDetails({
         ))}
         {offer.depth && <p className="text-[10px] text-muted-foreground">By available player ratings. Set the lineup on the roster screen.</p>}
       </div>
+      <ContractComparison offer={offer} outgoing={outgoing} season={season} />
       {offer.finances && (
         <div className="grid grid-cols-2 gap-2">
           {[

@@ -2,6 +2,14 @@
 
 The following notes cover two independent pull requests. Check [player feedback fixes](https://github.com/PapiSalgueroM/ballpark-hero/pull/1255) and [career games](https://github.com/PapiSalgueroM/ballpark-hero/pull/1256) for their current release status.
 
+### December 16, 2026. Finishing duties and career spending
+
+In Club Manager on #1255, open **Tactics → Chance distribution** to see each outfield starter’s share of open-play shots. Select a striker, wide player or attacking midfielder and compare duties. Primary finisher directs more opportunities to that spot in exchange for fewer assists and less defensive cover. Substitutes inherit the duty. The estimate uses the selected lineup and does not predict a goal total.
+
+The four US front offices on #1256 can filter incoming contracts by term and remaining salary. Each offer compares annual salary by season through expiry. Exercised NFL fifth-year options use their own rate.
+
+In Career Hub on #1256, both jobs across the ten fictional circuits can book recovery, training space or community work under **Finances**. A single payment covers up to three scheduled events. The planner shows the effect on the current session. The event log keeps the outcome and the statement keeps the expense.
+
 ### December 16, 2026. Admin feedback from the last two weeks
 
 Club Manager now supports applying to your home federation after three completed seasons at 55 standing, inviting up to four opponents to preseason friendlies, reviewing a player's recorded totals at your club and choosing eligible contract lengths. The scout explains willingness to move. Teams can protect valuable young players from primary rivals. The signing screen separates a buyout fee from its signing bonus and lets a player trade a wage concession for a release clause.
