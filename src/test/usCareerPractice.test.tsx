@@ -152,6 +152,36 @@ describe('US career practice on the actual boards', () => {
     expect(localStorage.getItem('unrelated-practice-fixture')).toBe('keep this save');
   });
 
+  it.each(SPORTS)('$label confirms practice only after an exact save readback', async row => {
+    const before = seed(row), key = row.sport.saveKey, raw = localStorage.getItem(key);
+    const view = mount(row), dialog = await open(view);
+    playBurst(dialog, row);
+    const original = Storage.prototype.setItem;
+    let refuse = true;
+    const writes = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, value) {
+      if (this === localStorage && k === key && refuse) return;
+      original.call(this, k, value);
+    });
+    bank(dialog);
+    const prepared = writes.mock.calls.filter(([k]) => k === key).map(([, value]) => value);
+    expect(prepared).toHaveLength(1);
+    expect(localStorage.getItem(key)).toBe(raw);
+    expect(within(dialog).queryByText(/OVR 70 to 72/)).toBeNull();
+    expect(view.container.querySelector('[data-practice-receipt]')).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Back to your career' })).toBeNull();
+    refuse = false;
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retry save' }));
+    await waitFor(() => expect(localStorage.getItem(key)).toBe(prepared[0]));
+    expect(writes.mock.calls.filter(([k]) => k === key).map(([, value]) => value)).toEqual([prepared[0], prepared[0]]);
+    expect(within(dialog).getByRole('status')).toHaveTextContent('OVR 70 to 72');
+    expect(saved(row).c.practice).toMatchObject({ year: before.c.year, score: 80, gain: 2 });
+    expect(localStorage.getItem('unrelated-practice-fixture')).toBe('keep this save');
+    view.unmount();
+    const reopened = mount(row);
+    expect(reopened.container.querySelector('[data-practice-receipt]')).toHaveTextContent('OVR 70 to 72');
+    expect(localStorage.getItem(key)).toBe(prepared[0]);
+  });
+
   it.each(SPORTS)('$label zero and solid scores bank only the rating earned', async row => {
     for (const tier of [{ taps: 0, gain: 0, note: 'No gains this time' }, { taps: 16, gain: 1, note: 'Rating +1.' }]) {
       const before = seed(row);

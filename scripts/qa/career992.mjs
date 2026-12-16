@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -16,8 +17,13 @@ import { chromium } from '../lib/playwrightLoader.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.resolve(process.env.CAREER992_ARTIFACTS || path.join(ROOT, 'career-practice-artifacts/native'));
 const HISTORY = process.env.CAREER992_PRACTICE_HISTORY === '1';
+const REFUSAL = process.env.CAREER992_REFUSAL;
+const DIST = path.resolve(process.env.CAREER992_DIST || path.join(ROOT, 'dist'));
+const ENTRY = process.env.CAREER992_ENTRY;
+const ENTRY_SHA = process.env.CAREER992_ENTRY_SHA;
 fs.mkdirSync(OUT, { recursive: true });
-assert(fs.existsSync(path.join(ROOT, 'dist/index.html')), 'Build dist before the native practice walk');
+assert(fs.existsSync(path.join(DIST, 'index.html')), 'Build dist before the native practice walk');
+assert(!REFUSAL || (['candidate', 'predecessor'].includes(REFUSAL) && !HISTORY && ENTRY && ENTRY_SHA), 'Pin the native refusal build');
 
 // Generate through the current engines. Only the fictional player's starting
 // rating/headroom are fixed, so every sport must visibly bank the same +2.
@@ -56,7 +62,7 @@ const burst = {
   nfl: { name: 'The 40', drill: 'forty' }, nba: { name: 'Lane Agility', drill: 'lane' },
   mlb: { name: 'Home to First', drill: 'first' }, nhl: { name: 'Blue Line Sprint', drill: 'sprint' },
 };
-const profiles = HISTORY ? [
+const fullProfiles = HISTORY ? [
   ...fixtures.map(game => ({ game, width: 390, height: 844, touch: true, reduced: true })),
   { game: { ...fixtures[0], save: { ...fixtures[0].save, c: { ...fixtures[0].save.c, suspendedSeasons: 1 } } },
     width: 1280, height: 800, touch: false, reduced: true },
@@ -65,6 +71,7 @@ const profiles = HISTORY ? [
   { game: fixtures[1], width: 320, height: 740, touch: true, reduced: true },
   { game: fixtures[1], width: 1440, height: 1000, touch: false, reduced: false },
 ];
+const profiles = REFUSAL === 'predecessor' ? fullProfiles.slice(0, 1) : fullProfiles;
 const report = { started: new Date().toISOString(), cases: [] };
 const saveReport = () => fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2));
 const port = await new Promise((resolve, reject) => {
@@ -73,7 +80,7 @@ const port = await new Promise((resolve, reject) => {
   probe.listen(0, '127.0.0.1', () => { const chosen = probe.address().port; probe.close(error => error ? reject(error) : resolve(chosen)); });
 });
 const BASE = `http://127.0.0.1:${port}`;
-const server = spawn(process.execPath, ['scripts/lib/hostLikeServer.mjs', 'dist', String(port)], {
+const server = spawn(process.execPath, ['scripts/lib/hostLikeServer.mjs', DIST, String(port)], {
   cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
 });
 let serverLog = '', browser;
@@ -267,6 +274,13 @@ try {
     };
     try {
       await page.goto(`${BASE}${result.route}`, { waitUntil: 'domcontentloaded' });
+      if (ENTRY) {
+        const entry = await page.locator('script[type="module"][src*="/assets/index-"]').getAttribute('src');
+        assert.equal(entry, `/assets/${ENTRY}`);
+        const asset = await page.request.get(`${BASE}${entry}`);
+        assert(asset.ok());
+        assert.equal(createHash('sha256').update(await asset.body()).digest('hex'), ENTRY_SHA);
+      }
       if (HISTORY) {
         await checkPracticeHistory(page, game, touch, result);
         assert.deepEqual(result.pageErrors, [], 'Browser raised an uncaught app error');
@@ -332,7 +346,42 @@ try {
       }
       await layout(page, dialog); await shot('result');
       const bank = dialog.getByRole('button', { name: 'Bank the session', exact: true });
+      if (REFUSAL) await page.evaluate(key => {
+        const write = Storage.prototype.setItem;
+        window.__practiceWriteAttempts = [];
+        window.__practiceRefuseWrite = true;
+        Storage.prototype.setItem = function (name, value) {
+          if (this === localStorage && name === key) {
+            window.__practiceWriteAttempts.push(value);
+            if (window.__practiceRefuseWrite) return;
+          }
+          write.call(this, name, value);
+        };
+      }, game.key);
       await tapSize(bank); await activate(bank, touch);
+      let prepared = null;
+      if (REFUSAL) {
+        await page.waitForFunction(() => window.__practiceWriteAttempts.length === 1);
+        assert.equal(await readSave(page, game.key), original);
+        const confirmed = dialog.getByText(/OVR 70 to 72/);
+        const retry = dialog.getByRole('button', { name: 'Retry save' });
+        await Promise.race([confirmed.waitFor({ state: 'visible' }), retry.waitFor({ state: 'visible' })]);
+        assert.equal(await confirmed.count(), 0, 'US_PRACTICE_CONFIRMED_WITHOUT_SAVE');
+        assert.equal(await card.locator('[data-practice-receipt]').count(), 0);
+        if (!touch) assert(await dialog.evaluate(el => el.contains(document.activeElement)), 'Practice retry lost keyboard focus');
+        if (touch) {
+          await retry.scrollIntoViewIfNeeded();
+          assert(await retry.evaluate(button => {
+            const box = button.getBoundingClientRect();
+            return button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+          }), 'Practice retry did not receive pointer input');
+        }
+        prepared = await page.evaluate(() => {
+          window.__practiceRefuseWrite = false;
+          return window.__practiceWriteAttempts[0];
+        });
+        await tapSize(retry); await activate(retry, touch);
+      }
       await dialog.getByRole('button', { name: 'Back to your career', exact: true }).waitFor();
       assert.match(await dialog.getByRole('status').innerText(), /Rating \+2\. OVR 70 to 72\./);
       const expected = structuredClone(game.save);
@@ -340,6 +389,11 @@ try {
       expected.c.practice = { ovr: 72, tier: 2, gain: 2, year: expected.c.year, drill: burst[game.slug].drill, score: 80, before: 70 };
       const banked = await readSave(page, game.key);
       assert.deepEqual(JSON.parse(banked), expected, 'Banking changed the wrong career data');
+      if (prepared) {
+        assert.equal(banked, prepared);
+        assert.deepEqual(await page.evaluate(() => window.__practiceWriteAttempts), [prepared, prepared]);
+        result.prepared = createHash('sha256').update(prepared).digest('hex');
+      }
       result.practice = JSON.parse(banked).c.practice;
       await shot('banked');
       const view = card.getByRole('button', { name: 'View practice', exact: true });
@@ -353,8 +407,9 @@ try {
       await layout(page); await shot('restored');
       await activate(view, touch);
       dialog = page.getByRole('dialog');
-      await dialog.getByText('Already trained this season', { exact: true }).waitFor();
-      assert.equal(await dialog.getByRole('button', { name: new RegExp(burst[game.slug].name) }).count(), 0, 'Reload reopened the spent session');
+      const freePractice = game.slug === 'nba' || game.slug === 'nfl';
+      await dialog.getByText(freePractice ? 'Practice only. No career boost.' : 'Already trained this season', { exact: true }).waitFor();
+      assert.equal(await dialog.getByRole('button', { name: new RegExp(burst[game.slug].name) }).count(), freePractice ? 1 : 0);
       assert.equal(await dialog.getByRole('button', { name: 'Bank the session', exact: true }).count(), 0);
       await layout(page, dialog); await shot('locked');
       await closeAndCheck(page, dialog, view, touch);
@@ -363,7 +418,7 @@ try {
       assert.deepEqual(result.pageErrors, [], 'Browser raised an uncaught app error');
       assert.deepEqual(result.localFailures, [], 'A local app asset failed to load');
       result.passed = true;
-      console.log(`${id}: score 80, OVR 70 to 72, reload locked, layout and focus passed`);
+      console.log(`${id}: score 80, OVR 70 to 72, reload locked, layout and focus passed${result.prepared ? `, exact retry ${result.prepared}` : ''}`);
     } catch (error) {
       result.passed = false; result.error = error.stack || String(error);
       console.error(`${id}: ${result.error}`);

@@ -5,6 +5,8 @@ import { SPAIN_1950_OPENING_LINEUPS } from '@/data/clubManagerSpain1950Lineups';
 import { SPAIN_1950_OPENING } from '@/data/clubManagerSpain1950Opening';
 import { SPAIN_1950_SECOND_ROUND_LINEUPS } from '@/data/clubManagerSpain1950SecondRoundLineups';
 import { SPAIN_1950_THIRD_ROUND_LINEUPS } from '@/data/clubManagerSpain1950ThirdRoundLineups';
+import { SPAIN_1950_FOURTH_ROUND_LINEUPS } from '@/data/clubManagerSpain1950FourthRoundLineups';
+import { SPAIN_1950_FIFTH_ROUND_LINEUPS, type Spain1950KeeperChange } from '@/data/clubManagerSpain1950FifthRoundLineups';
 import { SPAIN_1950_LEAGUE_RESULTS } from '@/data/clubManagerSpain1950SeasonResults';
 import { EUROPEAN_CUP_1960_FINAL } from '@/data/clubManagerEuropeanCup1960Final';
 import { EUROPEAN_CUP_1974_FINAL } from '@/data/clubManagerEuropeanCup1974Final';
@@ -17,6 +19,7 @@ import { spain1950Points } from '@/lib/clubManagerSpain1950Rules';
 import {
   beginHistoricalMatch, HISTORICAL_CUP_FINALS, historicalMatchProgress, historicalMatchSaveKey, playHistoricalPeriod, playHistoricalShootout,
   readHistoricalMatch, SPAIN_1950_MATCH, SPAIN_1950_MATCHES, SPAIN_1950_SECOND_ROUND_MATCHES, SPAIN_1950_THIRD_ROUND_MATCHES,
+  SPAIN_1950_FOURTH_ROUND_MATCHES, SPAIN_1950_FIFTH_ROUND_MATCHES,
   type HistoricalFixture, type HistoricalMatch, type HistoricalTactic,
 } from '@/lib/clubManagerHistoricalMatch';
 
@@ -26,6 +29,8 @@ const matchDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'nume
 const laterRounds = [
   { number: 2, matches: SPAIN_1950_SECOND_ROUND_MATCHES, lineups: SPAIN_1950_SECOND_ROUND_LINEUPS },
   { number: 3, matches: SPAIN_1950_THIRD_ROUND_MATCHES, lineups: SPAIN_1950_THIRD_ROUND_LINEUPS },
+  { number: 4, matches: SPAIN_1950_FOURTH_ROUND_MATCHES, lineups: SPAIN_1950_FOURTH_ROUND_LINEUPS },
+  { number: 5, matches: SPAIN_1950_FIFTH_ROUND_MATCHES, lineups: SPAIN_1950_FIFTH_ROUND_LINEUPS },
 ];
 
 export function HistoricalMatchesScreen({ onBack }: { onBack: () => void }) {
@@ -91,8 +96,9 @@ export function HistoricalMatchScreen({ onBack, fixture = SPAIN_1950_MATCH, back
   const spanishLineups = fixture.date === SPAIN_1950_OPENING.date ? SPAIN_1950_OPENING_LINEUPS
     : laterRounds.find(round => round.matches.some(match => match.date === fixture.date))?.lineups;
   const lineup: { homeXI: readonly { name: string; line?: string }[]; awayXI: readonly { name: string; line?: string }[];
-    sources: readonly string[] } | undefined = cup
+    sources: readonly string[]; keeperChange?: Spain1950KeeperChange } | undefined = cup
       ?? spanishLineups?.find(entry => entry.home === fixture.home && entry.away === fixture.away);
+  const keeperChange = lineup?.keeperChange;
   const archive = cup?.fullTime
     ?? SPAIN_1950_LEAGUE_RESULTS.find(entry => entry.date === fixture.date && entry.home === fixture.home && entry.away === fixture.away);
   const archiveLink = lineup?.sources[fixture.format === 'cup-replay' ? 1 : 0];
@@ -147,7 +153,7 @@ export function HistoricalMatchScreen({ onBack, fixture = SPAIN_1950_MATCH, back
       <p>Pick an approach before each half. Attacking increases chances at both ends. Defending slows the game. For example, switch to Defend at halftime to protect a 1-0 lead.</p>
       <p>{cup ? `A tie after 90 minutes goes to 30 minutes of extra time. ${fixture.format === 'cup-replay'
         ? 'A tie after extra time requires a replay.' : 'A tie after extra time goes to penalties.'}`
-        : 'The period allowed one substitution for an injured goalkeeper. The match record has no verified reserve keeper.'}</p>
+        : `The period allowed one substitution for an injured goalkeeper.${keeperChange ? '' : ' The match record has no verified reserve keeper.'}`}</p>
     </div>}
     {lineup && <details className="rounded-lg border border-border p-2">
       <summary className="min-h-11 cursor-pointer font-semibold">Original starting lineups</summary>
@@ -160,6 +166,9 @@ export function HistoricalMatchScreen({ onBack, fixture = SPAIN_1950_MATCH, back
         </div>)}
       </div>
     </details>}
+    {keeperChange && <p className="text-sm text-muted-foreground">
+      Recorded keeper change · {keeperChange.replacement} replaced {keeperChange.starter} in goal for {fixture[keeperChange.side]} at {keeperChange.minute} minutes.
+    </p>}
     {invalid && <p role="status">The saved historical match could not be read.</p>}
     {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
     {lineup && archive && choosing && <div className="flex flex-wrap gap-2">

@@ -2,7 +2,7 @@
    player, the next simulated season and the displayed receipt must agree.
    Controls copy production source, prove a unique edit and require exactly
    the named outcomes to fail. Reports and copies are retained in TEMP.
-   US_CAREER_PRACTICE_CONTROL=before|gain|cap|once|save|receipt|renew|rules|abort|pending|reset|carry
+   US_CAREER_PRACTICE_CONTROL=before|gain|cap|once|save|readback|receipt|renew|rules|abort|pending|reset|carry
    The before control mounts the actual pre-992 boards from a0ba8344. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -17,19 +17,21 @@ const CONTROL = process.env.US_CAREER_PRACTICE_CONTROL || '';
 const BOARD = 'src/components/us-career/UsCareerBoard.tsx';
 const RULE = 'src/lib/careerTraining.ts';
 const GAIN = 'banks played skill into the real save once and survives reload';
+const READBACK = 'confirms practice only after an exact save readback';
 const QUIET = 'quiet legacy restore preserves the existing career unchanged';
 const controls = {
   gain: { file: BOARD, from: '...career, ovr: bank.ovr,', to: '...career, ovr: career.ovr,', test: GAIN },
   cap: { file: RULE, from: 'raiseWithinPotential(ovr, pot, tier)', to: 'Math.min(99, ovr + tier)', test: 'ceiling pays only the available headroom' },
   once: { file: RULE, from: 'return lastTrainedSeason !== season;', to: 'return true;', test: GAIN },
-  save: { file: BOARD, from: "setFeed(f => [`Practice: ${trainingBankNote(bank)}`, ...f].slice(0, 8));\n    persist(c, 'season', teamQuality);", to: "setFeed(f => [`Practice: ${trainingBankNote(bank)}`, ...f].slice(0, 8));", test: GAIN },
+  save: { file: BOARD, from: "    persist(c, 'season', teamQuality, () => {", to: "    return;\n    persist(c, 'season', teamQuality, () => {", test: GAIN },
+  readback: { file: BOARD, from: "        if (localStorage.getItem(pending.key) !== pending.value) throw new Error('career save did not read back');", to: '', test: READBACK },
   receipt: { file: 'src/components/us-career/UsCareerPractice.tsx', from: '${trainingBankNote(result)}', to: 'Rating +2.', test: 'ceiling pays only the available headroom' },
   renew: { file: RULE, from: 'return lastTrainedSeason !== season;', to: 'return lastTrainedSeason == null;', test: 'earned rating reaches the next real season and practice renews afterwards' },
   rules: { file: 'src/components/us-career/UsCareerPractice.tsx', from: 'Example: an 80 score at 74 OVR with a 75 ceiling earns +1.', to: 'Every score earns a rating increase.', test: GAIN },
   abort: { file: BOARD, from: 'const closePractice = () => {', to: "const closePractice = () => { bankPractice('closed', 80);", test: 'abort leaves no save changes and rules reopen during play' },
   pending: { file: BOARD, from: 'if (career.pendingRivalryEvent) {', to: 'if (false && career.pendingRivalryEvent) {', test: 'keeps pending rivalry ahead of practice and resets a finished career cleanly' },
-  reset: { file: BOARD, from: 'const reset = () => {\n    setMarketTalk(null);\n    extDeclinedRef.current = false;\n    saveValue(null);', to: 'const reset = () => {\n    setMarketTalk(null);\n    extDeclinedRef.current = false;\n    void sport.saveKey;', test: 'keeps pending rivalry ahead of practice and resets a finished career cleanly' },
-  carry: { file: BOARD, from: 'const campNote = sport.campBattle(c, teamQuality, Math.random);', to: 'c.ovr -= c.practice?.gain ?? 0;\n    const campNote = sport.campBattle(c, teamQuality, Math.random);', test: 'earned rating reaches the next real season and practice renews afterwards' },
+  reset: { file: BOARD, from: '    saveValue(null);\n    setCareer(null);\n    prospectRef.current = null;', to: '    setCareer(null);\n    prospectRef.current = null;', test: 'keeps pending rivalry ahead of practice and resets a finished career cleanly' },
+  carry: { file: BOARD, from: '    const campNote = rotation?.held(c) ? rotation.annual(c, teamQuality, Math.random) : sport.campBattle(c, teamQuality, Math.random);', to: '    c.ovr -= c.practice?.gain ?? 0;\n    const campNote = rotation?.held(c) ? rotation.annual(c, teamQuality, Math.random) : sport.campBattle(c, teamQuality, Math.random);', test: 'earned rating reaches the next real season and practice renews afterwards' },
 };
 assert(!CONTROL || CONTROL === 'before' || controls[CONTROL], `Unknown practice control: ${CONTROL}`);
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'dukb-practice992-'));
@@ -99,8 +101,13 @@ if (CONTROL === 'before') {
   const control = controls[CONTROL];
   const source = fs.readFileSync(path.join(ROOT, control.file), 'utf8').replaceAll('\r\n', '\n');
   assert.equal(source.split(control.from).length - 1, 1, `${CONTROL} must change exactly one source anchor`);
-  const broken = source.replace(control.from, control.to);
+  let broken = source.replace(control.from, control.to);
   assert.notEqual(broken, source, `${CONTROL} did not change source`);
+  if (control.file === BOARD) {
+    const from = "from './RotationCampContext'";
+    assert.equal(broken.split(from).length - 1, 1, 'The copied board loads the same rotation context');
+    broken = broken.replace(from, "from '@/components/us-career/RotationCampContext'");
+  }
   swaps[alias(control.file)] = writeControl(path.basename(control.file), broken);
 }
 const report = path.join(work, 'report.json');
@@ -136,12 +143,14 @@ if (!CONTROL) {
   for (const test of failed) console.error(`${test.fullName}\n${test.failureMessages.join('\n')}`.slice(0, 6000));
   assert.equal(run.status, 0, `Practice failed: ${failed.map(t => t.fullName).join('; ')}`);
   assert.equal(failed.length, 0);
-  assert.equal(passed.length, 32, 'All 32 actual-board outcomes must run');
+  assert.equal(passed.length, 41, 'All 41 actual-board outcomes must run');
+  assert(passed.some(t => t.title === 'keeps a real practice result when a suspension settles without appearances'));
   for (const label of labels) {
-    assert.equal(passed.filter(t => outcomeTitle(t).startsWith(`${label} `)).length, 8, `${label} outcomes missing`);
-    console.log(`   ${label}: 8 actual-board outcomes passed, including saved gains, reload and the next season`);
+    assert.equal(passed.filter(t => outcomeTitle(t).startsWith(`${label} `)).length, 10, `${label} outcomes missing`);
+    assert(passed.some(t => outcomeTitle(t) === `${label} ${READBACK}`));
+    console.log(`   ${label}: 10 actual-board outcomes passed, including save readback, reload and the next season`);
   }
-  console.log('simUsCareerPractice: 32 actual-board outcomes passed across NFL, NBA, MLB and NHL');
+  console.log('simUsCareerPractice: 41 actual-board outcomes passed across NFL, NBA, MLB and NHL');
 } else {
   assert.equal(run.status, 1, `${CONTROL} must be an assertion failure, not a stall or runner error`);
   assert.equal(failed.length, 4, `${CONTROL}: exactly four named sport outcomes must fail`);

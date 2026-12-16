@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import TrainingGround from '@/components/career/TrainingGround';
 import { trainingBankNote, type TrainingSport } from '@/lib/careerTraining';
 import type { UsCareerPracticeResult, UsCareerSport } from '@/lib/usCareerSport';
 import { escapeCloses, focusDialogOnMount } from '@/lib/dialogA11y';
 
-export default function UsCareerPractice({ sport, pos, available, result, onComplete, onClose }: {
+export default function UsCareerPractice({ sport, pos, available, result, saveStatus, onComplete, onClose }: {
   sport: UsCareerSport;
   pos: string;
   available: boolean;
   result?: UsCareerPracticeResult;
+  saveStatus: ReactNode;
   onComplete: (drill: string, score: number) => void;
   onClose: () => void;
 }) {
@@ -38,6 +39,8 @@ export default function UsCareerPractice({ sport, pos, available, result, onComp
     sport={skin}
     available={available}
     allowFreePractice={freePractice}
+    confirmSave
+    saveStatus={saveStatus}
     onComplete={onComplete}
     onClose={onClose}
     bankedNote={result ? `${trainingBankNote(result)} OVR ${result.before} to ${result.ovr}.` : undefined}

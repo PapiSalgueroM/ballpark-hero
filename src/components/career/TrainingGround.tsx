@@ -33,7 +33,7 @@ export interface TrainingExtra {
   screen: (back: () => void) => ReactNode;
 }
 
-export default function TrainingGround<Id extends string>({ sport, available, onComplete, onClose, extras = [], bankedNote, instructions, allowFreePractice = false }: {
+export default function TrainingGround<Id extends string>({ sport, available, onComplete, onClose, extras = [], bankedNote, instructions, allowFreePractice = false, confirmSave = false, saveStatus }: {
   sport: TrainingSport<Id>;
   /** false once this season's session has been banked */
   available: boolean;
@@ -44,19 +44,23 @@ export default function TrainingGround<Id extends string>({ sport, available, on
   extras?: TrainingExtra[];
   bankedNote?: string;
   instructions?: string;
+  confirmSave?: boolean;
+  saveStatus?: ReactNode;
 }) {
   const [screen, setScreen] = useState<string>("menu");
   const dialogRef = useRef<HTMLDivElement>(null);
+  const hasSaveStatus = Boolean(saveStatus);
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     focusDialogOnMount(dialog);
-    // Changing screens can remove the focused control and leave Escape on the page behind the dialog.
+    // A screen or save transition can remove the focused control.
     if (dialog && document.activeElement === document.body) dialog.focus({ preventScroll: true });
-  }, [screen]);
+  }, [screen, hasSaveStatus]);
   const [drill, setDrill] = useState<Id>(sport.drills[0].id);
   const [score, setScore] = useState(0);
-  const [banked, setBanked] = useState(false);
+  const [bankedHere, setBanked] = useState(false);
   const [practiceOnly, setPracticeOnly] = useState(allowFreePractice && !available);
+  const banked = confirmSave ? !available && !practiceOnly : bankedHere;
   const practiceRandom = useRef(0x4e424146);
   const nextRandom = () => {
     if (!practiceOnly) return Math.random();
@@ -182,9 +186,13 @@ export default function TrainingGround<Id extends string>({ sport, available, on
               </div>
               <p className="text-sm font-bold" role={bankedNote && banked || practiceOnly ? 'status' : undefined}>{banked && bankedNote && !practiceOnly ? bankedNote : tierText}</p>
             </div>
-            {!banked && (!allowFreePractice || available && !practiceOnly) ? (
+            {saveStatus || (!banked && (!allowFreePractice || available && !practiceOnly) ? (
               <button
-                onClick={() => { if (allowFreePractice && (!available || practiceOnly)) return; setBanked(true); onComplete(drill, score); }}
+                onClick={() => {
+                  if (allowFreePractice && (!available || practiceOnly)) return;
+                  if (!confirmSave) setBanked(true);
+                  onComplete(drill, score);
+                }}
                 className="w-full h-11 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-black text-sm font-black">
                 {sport.bank}
               </button>
@@ -192,7 +200,7 @@ export default function TrainingGround<Id extends string>({ sport, available, on
               <button onClick={close} data-training-banked={banked ? true : undefined} className={`w-full h-11 rounded-lg bg-muted/40 hover:bg-muted/60 text-sm font-black ${feedback.banked}`}>
                 {sport.done}
               </button>
-            )}
+            ))}
             {allowFreePractice && (banked || !available) && <div className="grid grid-cols-2 gap-2">
               <button onClick={() => openDrill(drill)} className="min-h-11 rounded-lg border border-border text-sm font-bold">Try again</button>
               <button onClick={toMenu} className="min-h-11 rounded-lg border border-border text-sm font-bold">Choose a drill</button>

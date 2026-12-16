@@ -178,7 +178,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   const campRevisionRead = useRef<Promise<number | null> | null>(null);
   const campWriting = useRef(false);
   const campRetry = useRef(false);
-  const pendingSave = useRef<{ key: string; value: string | null } | null>(null);
+  const pendingSave = useRef<{ key: string; value: string | null; onAccepted?: () => void } | null>(null);
   const pendingClaim = useRef<Promise<void> | null>(null);
   const actionClaim = useRef<Promise<void> | null>(null);
   const saveLockHeld = useRef(false);
@@ -194,8 +194,11 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   const [saveFailure, setSaveFailure] = useState<'write' | 'remove' | null>(null);
   const [saveWriting, setSaveWriting] = useState(false);
   const saveFailed = saveFailure !== null;
+  const [practiceOpen, setPracticeOpen] = useState(false);
+  const practiceBankedRef = useRef(false);
+  const practiceHasSave = practiceOpen && practiceBankedRef.current;
   useEffect(() => {
-    if (!saveFailed) return;
+    if (!saveFailed || practiceHasSave) return;
     /* Round 1144: the toast carries a Retry of its own. With the Week by week
        viewer open the notice that holds Retry save is under the viewer's
        cover, and the toast was telling the player to use a button he could
@@ -218,7 +221,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
        player to Home and back, where nothing is pending and there is no Retry
        button to use. */
     return () => { toast.dismiss(said); };
-  }, [saveFailed]);
+  }, [saveFailed, practiceHasSave]);
   const [phase, setPhase] = useState<Phase>('create');
   const [unreadableHistory, setUnreadableHistory] = useState<string | null>(null);
   const [prospect, setProspect] = useState<UsCareerProspect | null>(null);
@@ -276,8 +279,6 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       careerEntryButton.current?.focus({ preventScroll: true });
     }
   }, [phase]);
-  const [practiceOpen, setPracticeOpen] = useState(false);
-  const practiceBankedRef = useRef(false);
   const practiceButtonRef = useRef<HTMLButtonElement>(null);
   const [teamQuality, setTeamQuality] = useState<number | null>(null);
   const creatorSport = sport.slug === 'nba' ? null : sport.slug;
@@ -675,6 +676,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       setSaveFailure(pending.value === null ? 'remove' : 'write');
       return;
     }
+    pending.onAccepted?.();
     if (pending.value !== null && creatorSport) {
       clearUsCareerCreatorDraft(creatorSport, storedCreator.current);
       storedCreator.current = null;
@@ -722,13 +724,13 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     if (!saveFailed) return;
     return holdPendingSave(() => { retrySave(); return pendingSave.current === null; });
   }, [saveFailed, retrySave]);
-  const saveValue = useCallback((value: string | null) => {
+  const saveValue = useCallback((value: string | null, onAccepted?: () => void) => {
     if (saveOwnerLost.current) return;
     campRetry.current = false;
-    pendingSave.current = { key: sport.saveKey, value };
+    pendingSave.current = { key: sport.saveKey, value, onAccepted };
     claimPendingSave();
   }, [sport.saveKey, claimPendingSave]);
-  const persist = useCallback((c: CareerState, ph: Phase, tq: number | null) => {
+  const persist = useCallback((c: CareerState, ph: Phase, tq: number | null, onAccepted?: () => void) => {
     expireUsCareerProgramme(c);
     if (sport.hall) stampOnRetirement(c, sport.saveKey); // Round 1051: the calibration stamp, on the write that retires a career
     /* Release AO: the stamp stays above the write. Round 1084's saveValue holds the write's try (and the retry
@@ -736,7 +738,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     const heldTalk = restoreMarketTalk(marketRef.current, c, sport.slug, sport.freeAgencyContact?.teams(c).map(t => t.id));
     if (!heldTalk && marketRef.current) setMarketTalk(null);
     saveValue(JSON.stringify({ c, phase: ph, teamQuality: tq, coach: coachRef.current,
-      ...(heldTalk ? { contractTalk: heldTalk } : {}) } satisfies SaveShape));
+      ...(heldTalk ? { contractTalk: heldTalk } : {}) } satisfies SaveShape), onAccepted);
   }, [sport, saveValue, setMarketTalk]);
 
   // Keep read, simulation and write together for actions that inspect the active career.
@@ -759,7 +761,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   };
 
   const openPractice = () => {
-    if (!career || phase !== 'season') return;
+    if (!career || phase !== 'season' || pendingSave.current) return;
     practiceBankedRef.current = false;
     setPracticeOpen(true);
   };
@@ -769,7 +771,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     practiceButtonRef.current?.focus({ preventScroll: true });
   };
   const bankPractice = (drill: string, rawScore: number) => {
-    if (!career || !practiceOpen || phase !== 'season' || career.retired || practiceBankedRef.current
+    if (!career || !practiceOpen || phase !== 'season' || career.retired || practiceBankedRef.current || pendingSave.current
       || !trainingSessionOpen(career.practice?.year, career.year)) return;
     // Consume the tap immediately, before a second event can use this render.
     practiceBankedRef.current = true;
@@ -779,9 +781,10 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       ...career, ovr: bank.ovr,
       practice: { ...bank, year: career.year, drill, score, before: career.ovr },
     };
-    setCareer(c);
-    setFeed(f => [`Practice: ${trainingBankNote(bank)}`, ...f].slice(0, 8));
-    persist(c, 'season', teamQuality);
+    persist(c, 'season', teamQuality, () => {
+      setCareer(c);
+      setFeed(f => [`Practice: ${trainingBankNote(bank)}`, ...f].slice(0, 8));
+    });
   };
 
   const saveProspect = (next: UsCareerProspect) => {
@@ -1615,9 +1618,10 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     setCampOpen(false);
     requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[data-rotation-camp-open]')?.focus({ preventScroll: true }));
   };
+  const savingCareer = saveWriting && <p role="status" className="mb-2 text-sm text-muted-foreground">Saving career…</p>;
+  const saveError = saveFailure && <UsCareerSaveNotice operation={saveFailure} onRetry={retrySave} />;
   const withSaveStatus = (content: ReactNode) => <div ref={boardTop}>
-    {saveWriting && <p role="status" className="mb-2 text-sm text-muted-foreground">Saving career…</p>}
-    {saveFailure && <UsCareerSaveNotice operation={saveFailure} onRetry={retrySave} />}
+    {!practiceHasSave && <>{savingCareer}{saveError}</>}
     {startOver && <UsCareerStartOver sport={sport.label} onConfirm={reset} hallCard={hallOnRestart} hallKept={hallKept} />}
     {content}
     {campOpen && rotation && career && phase === 'season' && teamQuality != null && <rotation.Panel view={camp}
@@ -2471,7 +2475,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
               </div>
             </div>
             {career.practice?.year === career.year && <p className="mt-2 text-xs font-bold" data-practice-receipt>{trainingBankNote(career.practice)} OVR {career.practice.before} to {career.practice.ovr}. Session banked for {career.year}.</p>}
-            <button ref={practiceButtonRef} onClick={openPractice} className="mt-3 min-h-11 w-full rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground hover:opacity-90">
+            <button ref={practiceButtonRef} onClick={openPractice} disabled={saveWriting || saveFailed} className="mt-3 min-h-11 w-full rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground hover:opacity-90">
               {trainingSessionOpen(career.practice?.year, career.year) ? 'Start practice' : 'View practice'}
             </button>
             <p className="mt-2 text-[10px] text-muted-foreground">One banked session each season. Your ceiling still applies.</p>
@@ -2480,6 +2484,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
               <UsCareerPractice sport={sport} pos={career.pos}
                 available={trainingSessionOpen(career.practice?.year, career.year)}
                 result={career.practice?.year === career.year ? career.practice : undefined}
+                saveStatus={practiceHasSave ? saveError || savingCareer : null}
                 onComplete={bankPractice} onClose={closePractice} />
             </Suspense>}
           </section>

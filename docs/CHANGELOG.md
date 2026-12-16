@@ -2,6 +2,11 @@
 
 The [project state](PROJECT-STATE.md) records released rounds and qualification evidence. This file lists changes tied to the Word master specification. The working checklist includes individual reports, scoped verification and open work. A change listed here can still be awaiting release. [Master specification progress](PRODUCT_STATUS.md)
 
+## December 16, 2026 October replays and career practice
+
+- Club Manager opens all 16 Spanish league replays from October 1 and 8, 1950 and shows the two recorded October 8 goalkeeper changes. [October 1](audits/CLUB-MANAGER-SPAIN-1950-FOURTH-ROUND-2026-12-16.md) · [October 8](audits/CLUB-MANAGER-SPAIN-1950-FIFTH-ROUND-2026-12-16.md)
+- NFL, NBA, MLB and NHL My Career show the new practice rating after the actual save succeeds, with Retry save within the practice dialog. [Career practice](audits/US-CAREER-PRACTICE-SAVE-READBACK-2026-12-16.md)
+
 ## December 16, 2026 linked NBA contracts and NHL draft history
 
 - The linked NBA Front Office can offer eligible free agents multi-year contracts using cap room. Both roles can reopen the original terms after the next rollover. [Terms and browser checks](audits/NBA-SHARED-CAP-ROOM-SIGNING-2026-12-16.md)
