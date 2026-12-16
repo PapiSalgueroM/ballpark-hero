@@ -1,7 +1,7 @@
 import StadiumGateControl from '@/components/tycoon/StadiumGateControl';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { campaigns, earnedContracts, forecast, openingGround, openingShift, playSeason, projects, readDirectorSeason, ticketPrices, winningScore, type Campaign, type Season, type Shift } from '@/lib/matchdayDirector';
-import { safeLocalStorage, safeSetItem } from '@/lib/safeStorage';
+import { holdPendingSave, safeLocalStorage, safeSetItem } from '@/lib/safeStorage';
 
 const saveKey = 'dukb-matchday-director-v1';
 const button = 'min-h-11 rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold hover:border-primary focus-visible:outline-primary';
@@ -11,44 +11,71 @@ const dollars = (value: number) => new Intl.NumberFormat('en-US', { style: 'curr
 export default function MatchdayDirector() {
   const [initial] = useState(() => safeLocalStorage.getItem(saveKey));
   const stored = useRef(initial);
+  const pending = useRef<string | null>(null);
+  const [savePending, setSavePending] = useState(false);
   const [season, setSeason] = useState(() => readDirectorSeason(stored.current));
   const [shift, setShift] = useState<Shift>(openingShift);
   const [notice, setNotice] = useState('');
   const [showRules, setShowRules] = useState(false);
   const [showReceipt, setShowReceipt] = useState(false);
+  const loadStored = useCallback((raw: string | null, message: string) => {
+    stored.current = raw;
+    pending.current = null;
+    setSavePending(false);
+    setSeason(readDirectorSeason(raw));
+    setShift(openingShift);
+    setShowReceipt(false);
+    setNotice(message);
+  }, []);
+
+  const retrySave = useCallback(() => {
+    const bytes = pending.current;
+    if (bytes === null) return true;
+    const raw = safeLocalStorage.getItem(saveKey);
+    if (raw !== stored.current && raw !== bytes) {
+      loadStored(raw, 'Another tab played this fixture. Check the updated books.');
+      return true;
+    }
+    if (raw !== bytes && !safeSetItem(saveKey, bytes)) return false;
+    stored.current = bytes;
+    pending.current = null;
+    setSavePending(false);
+    setNotice('');
+    return true;
+  }, [loadStored]);
+
+  useEffect(() => {
+    if (savePending) return holdPendingSave(retrySave);
+  }, [retrySave, savePending]);
+
   useEffect(() => {
     const sync = (event: StorageEvent) => {
       if (event.key !== null && event.key !== saveKey) return;
       const raw = safeLocalStorage.getItem(saveKey);
       if (raw === stored.current) return;
-      stored.current = raw;
-      setSeason(readDirectorSeason(raw));
-      setShift(openingShift);
-      setShowReceipt(false);
-      setNotice('Loaded the latest shift from this browser.');
+      if (raw !== null && raw === pending.current) retrySave();
+      else loadStored(raw, 'Loaded the latest shift from this browser.');
     };
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
-  }, []);
+  }, [loadStored, retrySave]);
 
   const commit = (next: Season) => {
     const raw = safeLocalStorage.getItem(saveKey);
     if (raw !== stored.current) {
-      stored.current = raw;
-      setSeason(readDirectorSeason(raw));
-      setShowReceipt(false);
-      setNotice('Another tab played this fixture. Check the updated books.');
-    } else {
-      const cabinet = earnedContracts(next);
-      const settled = cabinet ? { ...next, cabinet } : next;
-      const bytes = JSON.stringify(settled);
-      const saved = safeSetItem(saveKey, bytes);
-      if (saved) stored.current = bytes;
-      setSeason(settled);
-      setShowReceipt(next.shifts.length > 0);
-      setNotice(saved ? '' : 'Your shift is in this tab. Browser storage is unavailable.');
+      loadStored(raw, 'Another tab played this fixture. Check the updated books.');
+      return;
     }
+    const cabinet = earnedContracts(next);
+    const settled = cabinet ? { ...next, cabinet } : next;
+    pending.current = JSON.stringify(settled);
+    setSeason(settled);
+    setShowReceipt(next.shifts.length > 0);
     setShift(openingShift);
+    if (!retrySave()) {
+      setSavePending(true);
+      setNotice('Your shift is in this tab. Browser storage is unavailable.');
+    }
   };
   const rows = season ? playSeason(season) : [];
   const week = rows.length;
@@ -71,6 +98,7 @@ export default function MatchdayDirector() {
       <p>Two on gates and two on food can admit 66 fans and serve 34 meals on opening day. Turning fans away reduces the next crowd. Community prices bring in 18 extra fans and build your following. Premium prices draw 22 fewer. Meals sell for $3. Your lease and crew cost $200 per fixture.</p>
     </div>}
     {notice && <p role="status" className="my-2 text-sm">{notice}</p>}
+    {savePending && <button type="button" className={button} onClick={retrySave}>Retry save</button>}
     {campaign && <div className="my-3 grid grid-cols-2 gap-2 rounded-lg bg-background p-3 text-sm">
       <p>Admissions <strong className="block text-lg tabular-nums">{ground.admitted} / {campaign.target}</strong></p>
       <p>Cash <strong className="block text-lg tabular-nums">{dollars(ground.cash)} / {dollars(campaign.reserve)}</strong></p>

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AlphabetSprint from '@/pages/AlphabetSprint';
-import { safeLocalStorage } from '@/lib/safeStorage';
+import { hasPendingSaves, safeLocalStorage } from '@/lib/safeStorage';
 import {
   createPilotRun, currentPilotPrompt, pilotScore, pilotStorageKey, readPilotRun, updatePilotRun,
   type PilotMode, type PilotSport,
@@ -276,6 +276,75 @@ describe('Alphabet Sprint Finals preview', () => {
     expect(receipt().day).not.toBe(previous.day);
     expect(receipt().answers).toHaveLength(0);
     expect(screen.getByRole('timer')).toHaveTextContent('60s');
+  });
+
+  it('continues a Practice round after silent start and answer writes, then retries the exact result', async () => {
+    const write = Storage.prototype.setItem;
+    const attempts: string[] = [];
+    let deny = true;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === practiceKey) {
+        attempts.push(value);
+        if (deny) return;
+      }
+      write.call(this, key, value);
+    });
+    const route = PREVIEW + '&sport=nba&mode=practice';
+    const mounted = show(route);
+    fireEvent.click(await screen.findByRole('button', { name: 'Start practice' }));
+    const started = JSON.parse(attempts[0]);
+    expect(localStorage.getItem(practiceKey)).toBeNull();
+    const first = currentPilotPrompt(started)!;
+    submit(first.finalists[0]);
+    expect(screen.getByRole('region', { name: 'Current round' })).toBeVisible();
+    const answered = JSON.parse(attempts.at(-1)!);
+    expect(answered.answers).toHaveLength(1);
+    const second = currentPilotPrompt(answered)!;
+    expect(activeClue()).toHaveTextContent(second.text);
+    submit(second.finalists.find(name => name !== first.finalists[0])!);
+    expect(JSON.parse(attempts.at(-1)!).answers).toHaveLength(2);
+    expect(hasPendingSaves()).toBe(true);
+
+    now = started.deadline + 1;
+    fireEvent(window, new Event('focus'));
+    const result = await screen.findByRole('region', { name: 'Round results' });
+    expect(result).toHaveTextContent('2/6 solved');
+    const terminal = attempts.at(-1)!;
+    expect(localStorage.getItem(practiceKey)).toBeNull();
+    deny = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry practice save' }));
+    expect(attempts.slice(-2)).toEqual([terminal, terminal]);
+    expect(localStorage.getItem(practiceKey)).toBe(terminal);
+    expect(hasPendingSaves()).toBe(false);
+
+    mounted.unmount();
+    show(route);
+    expect(await screen.findByRole('region', { name: 'Round results' })).toHaveTextContent('2/6 solved');
+    expect(localStorage.getItem(practiceKey)).toBe(terminal);
+  });
+
+  it('keeps and reopens a different accepted Practice move from a peer before Retry', async () => {
+    const opened = createPilotRun('nba', 'practice', START);
+    const initial = JSON.stringify(opened);
+    localStorage.setItem(practiceKey, initial);
+    const write = Storage.prototype.setItem;
+    const denied = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key !== practiceKey) write.call(this, key, value);
+    });
+    show(PREVIEW + '&sport=nba&mode=practice');
+    await screen.findByRole('region', { name: 'Current round' });
+    submit(currentPilotPrompt(opened)!.finalists[0]);
+    expect(hasPendingSaves()).toBe(true);
+    expect(localStorage.getItem(practiceKey)).toBe(initial);
+    const peer = updatePilotRun(opened, { type: 'defer' }, START).run;
+    const peerBytes = JSON.stringify(peer);
+    expect(peerBytes).not.toBe(initial);
+    write.call(localStorage, practiceKey, peerBytes);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry practice save' }));
+    expect(localStorage.getItem(practiceKey)).toBe(peerBytes);
+    expect(denied.mock.calls.filter(([key]) => key === practiceKey)).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Defer used' })).toBeDisabled();
+    expect(hasPendingSaves()).toBe(false);
   });
 
   it('keeps the practice round playable and replayable when the browser refuses storage writes', async () => {

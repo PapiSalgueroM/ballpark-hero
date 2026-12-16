@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FightGymBoard from '@/components/fight-gym/FightGymBoard';
 import BoxingPromoter from '@/components/fight-promoter/FightPromoterBoard';
+import FightPromoterModes from '@/components/fight-promoter/FightPromoterModes';
 import MmaPromotion from '@/components/fight-promoter/MmaPromotionBoard';
 import { advanceWeek, newGym } from '@/lib/fightGym';
 import { legalMatch, newPromoter } from '@/lib/fightPromoter';
@@ -137,7 +138,7 @@ const plan = { venueId: 'club', ticketPrice: 25, bookings: [] };
 const mmaBytes = (state: ReturnType<typeof newMmaPromotion>) =>
   JSON.stringify({ version: 1, state, plan, view: 'dashboard', resultIndex: null });
 
-function activePromotion(mode: 'boxing' | 'mma') {
+function activePromotion(mode: 'boxing' | 'mma', throughModePicker = false) {
   const address = `/fight-promoter?mode=${mode}`;
   const entry = routeSaveEntry(address)!;
   const otherEntry = routeSaveEntry(`/fight-promoter?mode=${mode === 'boxing' ? 'mma' : 'boxing'}`)!;
@@ -151,7 +152,8 @@ function activePromotion(mode: 'boxing' | 'mma') {
   localStorage.setItem(saveKey, raw);
   localStorage.setItem(chosen, older);
   localStorage.setItem(otherEntry.saveKey, 'exact other mode bytes');
-  const page = render(<MemoryRouter initialEntries={[address]}>{mode === 'boxing' ? <BoxingPromoter /> : <MmaPromotion />}</MemoryRouter>);
+  const board = mode === 'boxing' ? <BoxingPromoter /> : <MmaPromotion />;
+  const page = render(<MemoryRouter initialEntries={[address]}>{throughModePicker ? <FightPromoterModes /> : board}</MemoryRouter>);
   if (mode === 'boxing') {
     const first = boxing.pool.find(f => boxing.pool.some(other => legalMatch(f, other)))!;
     const second = boxing.pool.find(other => legalMatch(first, other))!;
@@ -211,6 +213,47 @@ describe.each(['boxing', 'mma'] as const)('%s promoter save ownership', mode => 
     expect(game.page.getByText('This promotion changed in another tab. Reload to continue.')).toBeVisible();
     expect(writes.mock.calls.some(([name]) => name === game.saveKey)).toBe(false);
     expect(game.read()).toBe(game.older);
+    expect(localStorage.getItem(game.otherKey)).toBe('exact other mode bytes');
+  });
+
+  it('holds Change sport while the current promotion save needs retry', async () => {
+    const locks = queue();
+    const game = activePromotion(mode, true);
+    const set = Storage.prototype.setItem;
+    const attempts: string[] = [];
+    let refuse = true;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === game.saveKey) {
+        attempts.push(value);
+        if (refuse) throw new DOMException('Fixture quota refusal', 'QuotaExceededError');
+      }
+      set.call(this, key, value);
+    });
+    const changeSport = () => fireEvent.click(game.page.getByRole('button', { name: 'Change sport' }));
+    const sportPicker = () => game.page.queryByRole('button', { name: 'Boxing' });
+    game.play();
+    changeSport();
+    expect(sportPicker(), 'A queued save must keep the current promotion mounted').toBeNull();
+    expect(locks.request.mock.calls).toHaveLength(1);
+    await locks.grant();
+    expect(game.read()).toBe(game.raw);
+    expect(game.page.getByRole('button', { name: 'Retry save' })).toBeVisible();
+
+    changeSport();
+    expect(sportPicker(), 'A refused save must keep the current promotion mounted').toBeNull();
+    await locks.grant();
+    expect(game.read()).toBe(game.raw);
+    expect(attempts).toEqual([attempts[0], attempts[0]]);
+
+    refuse = false;
+    fireEvent.click(game.page.getByRole('button', { name: 'Retry save' }));
+    await locks.grant();
+    const accepted = game.read()!;
+    expect(attempts).toEqual([accepted, accepted, accepted]);
+    game.check(accepted);
+    changeSport();
+    expect(sportPicker()).toBeVisible();
+    expect(game.read()).toBe(accepted);
     expect(localStorage.getItem(game.otherKey)).toBe('exact other mode bytes');
   });
 });

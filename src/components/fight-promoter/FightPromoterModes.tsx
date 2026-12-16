@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import FightPromoterBoard from '@/components/fight-promoter/FightPromoterBoard';
 import MmaPromotionBoard from '@/components/fight-promoter/MmaPromotionBoard';
+import { settlePendingSaves } from '@/lib/safeStorage';
 import {
   FIGHT_PROMOTER_MODE_KEY, fightPromoterModeFromSearch, savedFightPromoterMode, type FightPromoterMode,
 } from '@/lib/fightPromoterRoutes';
@@ -31,6 +32,7 @@ export default function FightPromoterModes() {
     rememberMode(requested);
   }, [requested]);
   const choose = (next: Mode) => {
+    if (next === null && !settlePendingSaves()) return;
     setPreferred(next);
     rememberMode(next);
     const params = new URLSearchParams(search);

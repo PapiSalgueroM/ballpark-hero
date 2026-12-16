@@ -5,17 +5,19 @@ import {
   type YouthWorldCupId,
 } from '@/data/soccerYouthWorldCup2025';
 import { YOUTH_WORLD_CUP_2017, YOUTH_WORLD_CUP_2017_GROUP_FIXTURES } from '@/data/soccerYouthWorldCup2017';
+import { YOUTH_WORLD_CUP_U17_2017, YOUTH_WORLD_CUP_U17_2017_GROUP_FIXTURES } from '@/data/soccerYouthWorldCupU172017';
 import { YOUTH_WORLD_CUP_2019 } from '@/data/soccerYouthWorldCup2019';
 import { YOUTH_WORLD_CUP_U17_2019, YOUTH_WORLD_CUP_U17_2019_GROUP_FIXTURES } from '@/data/soccerYouthWorldCupU172019';
 import { YOUTH_WORLD_CUP_2023, YOUTH_WORLD_CUP_2023_GROUP_FIXTURES } from '@/data/soccerYouthWorldCup2023';
 import { YOUTH_WORLD_CUP_U17_2023, YOUTH_WORLD_CUP_U17_2023_GROUP_FIXTURES } from '@/data/soccerYouthWorldCupU172023';
 
 const YOUTH_WORLD_CUP_EDITIONS = [
-  YOUTH_WORLD_CUP_2017, YOUTH_WORLD_CUP_2019, YOUTH_WORLD_CUP_U17_2019,
+  YOUTH_WORLD_CUP_2017, YOUTH_WORLD_CUP_U17_2017, YOUTH_WORLD_CUP_2019, YOUTH_WORLD_CUP_U17_2019,
   YOUTH_WORLD_CUP_2023, YOUTH_WORLD_CUP_U17_2023, ...YOUTH_WORLD_CUPS_2025,
 ];
 const NUMBERED_GROUP_FIXTURES = {
   'u20-2017': YOUTH_WORLD_CUP_2017_GROUP_FIXTURES,
+  'u17-2017': YOUTH_WORLD_CUP_U17_2017_GROUP_FIXTURES,
   'u17-2019': YOUTH_WORLD_CUP_U17_2019_GROUP_FIXTURES,
   'u20-2023': YOUTH_WORLD_CUP_2023_GROUP_FIXTURES,
   'u17-2023': YOUTH_WORLD_CUP_U17_2023_GROUP_FIXTURES,
@@ -53,7 +55,8 @@ function groupFixtures(editionId: YouthWorldCupId, { id: group, matchdays, teams
 }
 
 export function youthWorldCupGroupFixtures(edition: YouthWorldCupEdition) {
-  if (edition.id === 'u20-2017' || edition.id === 'u17-2019' || edition.id === 'u20-2023' || edition.id === 'u17-2023') {
+  if (edition.id === 'u20-2017' || edition.id === 'u17-2017' || edition.id === 'u17-2019'
+    || edition.id === 'u20-2023' || edition.id === 'u17-2023') {
     return NUMBERED_GROUP_FIXTURES[edition.id].map(({ number, ...fixture }) => ({
       id: `${edition.id}:group:${number}`, ...fixture,
     }));

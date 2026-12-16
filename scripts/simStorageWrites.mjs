@@ -720,6 +720,8 @@ const NAMED = [
     why: 'queued and refused circuit results stay held until the exact prepared bytes are accepted or another tab owns the slot' },
   { file: 'src/hooks/useStadiumTycoon.ts', keys: ['state:ticketSaveFailed'],
     why: 'the ticket retry uses the original stadium key and checked owner while the app waits on the refused save' },
+  { file: 'src/lib/tycoonRewards.ts', keys: ['write:saveLedger'],
+    why: 'refused gem receipts and pack dismissals wait for exact acceptance or a matching receipt from another tab' },
   { file: 'src/hooks/useGamePicks.ts', keys: ['write:savePaths', 'keeps:savePaths'],
     why: 'the tab keeps only the refused changes and retries them against the newest saved picks before app refresh' },
   { file: 'src/hooks/useAussieRulesLeague.ts', keys: ['write:savePrepared'],
@@ -833,10 +835,7 @@ const NOTHING_HELD = [
   { file: 'src/hooks/useClubManager.ts', keys: ['keeps:switchSlot'],
     why: 'a refused switch of manager leaves the active career where it was (switchSlot rolled it back)' },
 ];
-const OWED = [
-  { file: 'src/lib/tycoonRewards.ts', keys: ['write:saveLedger'], owner: 'to be named by the lead', listed: '2026-10-10',
-    why: 'a refused ledger write sets memoryOnly: the gems last for this visit only' },
-];
+const OWED = [];
 /* Measured on 2026-10-10: 56 keys in 32 files (1 named, 39 with nothing held,
    16 owed; 55 before a function's second write got a key of its own). Well under that and the scan is not reading the tree it thinks
    it is. */
@@ -878,13 +877,6 @@ let owedTotal = 0;
     plant(rel(bare), "function plantedRefusedSave(setPlantedNotice: (v: boolean) => void) { try { localStorage.setItem('planted', '1'); } catch { setPlantedNotice(true); } }");
     aim.what = `${rel(bare)} state:plantedNotice`;
   }
-  if (CONTROL === 'stale') {
-    const entry = OWED.find(o => o.keys.some(k => k.startsWith('state:')));
-    if (!entry) { console.error('REFUSING TO RUN: control stale found no OWED entry with a state to plant a hold for.'); process.exit(2); }
-    const state = entry.keys.find(k => k.startsWith('state:')).slice('state:'.length);
-    plant(entry.file, `function plantedHold() { if (!${state}) return undefined; return holdPendingSave(() => true); }`);
-    aim.what = `${entry.file} ${entry.keys.join(' + ')}`;
-  }
   if (CONTROL === 'unnamed' || CONTROL === 'deadhold') aim.what = `${NAMED[0].file} ${NAMED[0].keys.join(' + ')}`;
   if (CONTROL === 'nativeunlink') aim.what = 'src/components/nrl-manager/NrlWorldCup.tsx state:saveFailed + keeps:safeSetItem';
   if (CONTROL === 'classic-nba-hold') aim.what = 'src/components/nba-front-office/NbaFrontOfficeBoard.tsx state:saveWriteFailed + keeps:writeFranchiseSave';
@@ -896,6 +888,12 @@ let owedTotal = 0;
     if (!bare) { console.error(`REFUSING TO RUN: control ${CONTROL} found no file without a storage write to plant in.`); process.exit(2); }
     return rel(bare);
   };
+  if (CONTROL === 'stale') {
+    const file = plantFile();
+    plant(file, "function usePlantedStaleSave() { const [plantedBlocked, setPlantedBlocked] = useState(false); const save = () => { try { localStorage.setItem('planted-stale', '1'); } catch { setPlantedBlocked(true); } }; useEffect(() => { if (!plantedBlocked) return undefined; return holdPendingSave(() => true); }, [plantedBlocked]); return save; }");
+    OWED.push({ file, keys: ['state:plantedBlocked'], owner: 'the control', listed: 'in memory', why: 'the save hold already exists' });
+    aim.what = `${file} state:plantedBlocked`;
+  }
   if (CONTROL === 'partial') {
     const file = plantFile();
     plant(file, "function usePlantedTwoSaves() { const [plantedOneBlocked, setPlantedOneBlocked] = useState(false); const [plantedTwoBlocked, setPlantedTwoBlocked] = useState(false); const saveOne = () => { try { localStorage.setItem('planted-one', '1'); } catch { setPlantedOneBlocked(true); } }; const saveTwo = () => { try { localStorage.setItem('planted-two', '1'); } catch { setPlantedTwoBlocked(true); } }; useEffect(() => { if (!plantedOneBlocked) return undefined; return holdPendingSave(() => true); }, [plantedOneBlocked]); return { saveOne, saveTwo, plantedTwoBlocked }; }");
