@@ -1,0 +1,7 @@
+# Classic career yearly rating support
+
+The season rating report shows the OVR that yearly support actually contributed. It reads the season’s saved `support` amount after the rating ceiling has been applied. A career with purchased support can still have a season with zero contribution. The report selects its amount from the season being viewed. [Rating report](../../src/components/us-career/SeasonRating.tsx) · [Season rating model](../../src/lib/usInSeasonRating.ts)
+
+All 20 focused tests passed. The four new Career Log checks use real NFL, NBA, MLB and NHL season outputs with paid support and compare the displayed amount to the saved rating. The same career shows no attribution in a row that records zero or lacks a rating receipt. All reads preserved the exact stored bytes. On the earlier source, those four positive checks failed at the missing display. [Rating and Career Log tests](../../src/test/usInSeasonRating.test.ts)
+
+The compiled `index-DBSW-mqe.js` entry passed all eight Chromium cases across the four routes. Touch ran at 390 × 844 and keyboard at 1280 × 720. The real season result and reopened Career Log both showed the accepted gain of one OVR in NFL and two in NBA, MLB and NHL. Reopening preserved save bytes and random draws. Both zero and absent support controls kept the purchases and hid the attribution. Each real Play produced its usual unscored activity, and opening the archived report produced no write. [Native season report checks](../../scripts/qa/careerSeasonReview1008.mjs)

@@ -31,18 +31,26 @@ vi.mock('@/components/seo/GameSeoContent', () => ({ default: () => null }));
 vi.mock('@/components/auth/AuthModal', () => ({ AuthModal: () => null }));
 vi.mock('@/components/soccer-career/AppearanceBuilder', () => ({ default: () => null }));
 vi.mock('@/components/soccer-career/PlayerAvatar', () => ({ default: () => null }));
+vi.mock('@/lib/freshBuild', async original => ({
+  ...await original<typeof import('@/lib/freshBuild')>(),
+  reloadToRetryChunk: vi.fn(() => true),
+}));
 vi.mock('@/components/ui/select', () => ({
   Select: ({ value, onValueChange, children }: any) => <select value={value} onChange={event => onValueChange(event.target.value)}>{children}</select>,
-  SelectContent: ({ children }: any) => <>{children}</>, SelectItem: ({ value, children }: any) => <option value={value}>{children}</option>,
+  SelectContent: ({ children }: any) => <>{children}</>, SelectItem: ({ value, disabled, children }: any) => <option value={value} disabled={disabled}>{children}</option>,
   SelectGroup: ({ children }: any) => <>{children}</>, SelectLabel: () => null, SelectTrigger: () => null, SelectValue: () => null,
 }));
 
 import * as E from '@/lib/soccerCareerEngine';
 import { attrTreeFor, defaultPhysique } from '@/lib/soccerCareerAttributes';
 import { adjustClubsForYear } from '@/lib/careerEras';
-import { isSoccerCareerSave, parseSoccerCareerSave } from '@/lib/soccerCareerSave';
-import SoccerCareer from '@/pages/SoccerCareer';
+import { CAREER_LEAGUE_SEASONS } from '@/data/careerLeagueSeasons';
+import { SPAIN_1989_ACADEMY } from '@/data/careerSpain1989Academy';
+import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION } from '@/lib/soccerCareerSave';
+import { withFirstTeamTraining } from '@/lib/soccerCareerAcademy';
+import SoccerCareer, { getCreationSupport } from '@/pages/SoccerCareer';
 import { SoccerCareerCreator } from '@/components/soccer-career/SoccerCareerCreator';
+import { reloadToRetryChunk } from '@/lib/freshBuild';
 
 const KEY = 'soccerCareerSave', OTHER = 'creation-unrelated-save';
 const raw: Record<string, unknown> = {};
@@ -97,7 +105,7 @@ function snapshot(view: ReturnType<typeof render>, pos: string) {
 function assertStarted(view: ReturnType<typeof render>, pos: string, shown: NonNullable<ReturnType<typeof preview>>) {
   const state = saved(); expect(state).not.toBeNull();
   expect(state!.playerName).toBe('Roll Tester'); expect(state!.nationality).toBe('England'); expect(state!.position).toBe(pos);
-  expect(state!.era).toBe('2020-24'); expect(state!.age).toBe(16); expect(state!.phase).toBe('youth');
+  expect(state).toMatchObject({ era: '2020-24', age: 16, phase: 'youth', contractYearsLeft: 2, weeklyWage: 500 });
   expect(state!.startingOverall).toBe(shown.overall); expect(state!.overall).toBe(shown.overall);
   for (const [key, value] of Object.entries(shown.stats)) expect(state![key as keyof E.CareerState]).toBe(value);
   expect(state!.physique).toEqual(defaultPhysique(pos)); expect(state!.attrShape).toEqual({});
@@ -107,7 +115,7 @@ function assertStarted(view: ReturnType<typeof render>, pos: string, shown: NonN
   return state!;
 }
 beforeEach(() => {
-  localStorage.clear(); localStorage.setItem(OTHER, 'untouched'); vi.clearAllMocks(); vi.useFakeTimers();
+  localStorage.clear(); sessionStorage.clear(); localStorage.setItem(OTHER, 'untouched'); vi.clearAllMocks(); vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-10-16T12:00:00Z')); vi.spyOn(Math, 'random').mockReturnValue(0.52);
   vi.stubGlobal('requestAnimationFrame', () => 1); vi.stubGlobal('cancelAnimationFrame', () => undefined);
   vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
@@ -116,6 +124,216 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Soccer Career creation roll belongs to its selected position', () => {
+  it('limits the 1989 starting world to verified English division members', () => {
+    const first = CAREER_LEAGUE_SEASONS['Premier League'][1989];
+    const second = CAREER_LEAGUE_SEASONS.Championship[1989];
+    expect(first).toMatchObject({ name: 'First Division', size: 20 });
+    expect(second).toMatchObject({ name: 'Second Division', size: 24 });
+    const candidates = adjustClubsForYear(E.FALLBACK_CLUBS, 1989);
+    expect(candidates.filter(club => club.league === 'Premier League').map(club => club.name).sort()).toEqual([...first.clubs].sort());
+    expect(candidates.filter(club => club.league === 'Championship').map(club => club.name).sort()).toEqual([...second.clubs].sort());
+    expect(candidates.every(club => club.country === 'England')).toBe(true);
+    expect(candidates.find(club => club.name === 'Man City')?.league).toBe('Premier League');
+    expect(candidates.find(club => club.name === 'Leeds United')?.league).toBe('Championship');
+    expect(candidates.some(club => club.name === 'Brentford')).toBe(false);
+    expect(adjustClubsForYear(E.FALLBACK_CLUBS, 1990).some(club => club.country === 'France')).toBe(true);
+  });
+
+  it.each([13, 16])('starts the 1989 English academy at age %i and plays a senior season after reload', async age => {
+    let view = prepare();
+    const [nationality, , era] = view.container.querySelectorAll('select');
+    const early = view.getByRole('option', { name: '1989 English academy' });
+    expect(early).toBeEnabled();
+    fireEvent.change(era, { target: { value: '1989' } });
+    if (age === 13) {
+      fireEvent.change(nationality, { target: { value: 'France' } });
+      expect(early).toBeDisabled();
+      expect(begin(view)).toBeDisabled();
+      fireEvent.change(nationality, { target: { value: 'England' } });
+      expect(view.getByRole('button', { name: /Generate Starting Potential/ })).toBeDisabled();
+      fireEvent.change(era, { target: { value: '1989' } });
+    }
+    fireEvent.click(view.getByRole('radio', { name: String(age) }));
+    roll(view);
+    settle();
+    const shown = placement(view)!;
+    fireEvent.click(begin(view));
+    const opened = saved()!;
+    expect(opened).toMatchObject({ age, era: '1989', academyClubName: shown.name, phase: 'youth' });
+    expect(CAREER_LEAGUE_SEASONS[opened.currentLeague][1989].clubs).toContain(shown.name);
+    expect(opened.seasons[0]).toMatchObject({ year: 1989, type: 'youth', club: shown.name + ' Youth' });
+    expect(opened.rival).toBeNull();
+    view.unmount();
+    view = mount();
+    expect(saved()!.seasons).toEqual(opened.seasons);
+
+    for (let currentAge = age; currentAge < 17; currentAge++) {
+      fireEvent.click(view.getByRole('button', { name: 'Next Year' }));
+      expect(saved()!.seasons.at(-1)).toMatchObject({ year: 1990 + currentAge - age, type: 'youth' });
+    }
+    await act(async () => { await import('@/components/soccer-career/SoccerOfferReview'); });
+    fireEvent.click(view.getByRole('button', { name: `Review contract with ${shown.name}` }));
+    fireEvent.click(view.getByRole('button', { name: 'Sign contract' }));
+    expect(saved()!.phase).toBe('playing');
+    fireEvent.click(view.getByRole('button', { name: 'Next Season' }));
+    expect(saved()!.seasons.at(-1)).toMatchObject({ year: 1991 + 16 - age, type: 'playing', club: shown.name });
+  });
+
+  it.each([13, 16])('starts the 1989 Spanish academy at age %i and opens the recorded first-division format', async age => {
+    let view = prepare();
+    const [nationality, , era] = view.container.querySelectorAll('select');
+    const spanish = view.getByRole('option', { name: '1989 Spanish academy' });
+    const english = view.getByRole('option', { name: '1989 English academy' });
+    expect(spanish).toBeDisabled();
+    fireEvent.change(nationality, { target: { value: 'Spain' } });
+    expect(english).toBeDisabled();
+    expect(spanish).toBeEnabled();
+    fireEvent.change(era, { target: { value: SPAIN_1989_ACADEMY.era } });
+    if (age === 13) {
+      fireEvent.change(nationality, { target: { value: 'France' } });
+      expect(spanish).toBeDisabled();
+      expect(view.getByRole('button', { name: /Generate Starting Potential/ })).toBeDisabled();
+      fireEvent.change(nationality, { target: { value: 'Spain' } });
+      fireEvent.change(era, { target: { value: SPAIN_1989_ACADEMY.era } });
+    }
+    fireEvent.click(view.getByRole('radio', { name: String(age) }));
+    roll(view);
+    settle();
+    const shown = placement(view)!;
+    expect(SPAIN_1989_ACADEMY.clubs).toContain(shown.name);
+    fireEvent.click(begin(view));
+    const opened = saved()!;
+    expect(opened).toMatchObject({ age, nationality: 'Spain', era: SPAIN_1989_ACADEMY.era, academyClubName: shown.name,
+      currentClub: shown.name + ' Youth', currentLeague: 'La Liga', phase: 'youth' });
+    expect(CAREER_LEAGUE_SEASONS['La Liga'][1989]).toMatchObject({ size: 20 });
+    expect(CAREER_LEAGUE_SEASONS['La Liga'][1989].clubs).toContain(shown.name);
+    view.unmount();
+    view = mount();
+    expect(saved()).toMatchObject({ academyClubName: shown.name, seasons: opened.seasons, playedMatchArchive: opened.playedMatchArchive });
+    const reopened = localStorage.getItem(KEY);
+    view.unmount();
+    view = mount();
+    expect(localStorage.getItem(KEY)).toBe(reopened);
+    for (let currentAge = age; currentAge < 17; currentAge++) {
+      fireEvent.click(view.getByRole('button', { name: 'Next Year' }));
+      expect(saved()!.seasons.at(-1)).toMatchObject({ year: 1990 + currentAge - age, type: 'youth' });
+    }
+    await act(async () => { await import('@/components/soccer-career/SoccerOfferReview'); });
+    fireEvent.click(view.getByRole('button', { name: `Review contract with ${shown.name}` }));
+    fireEvent.click(view.getByRole('button', { name: 'Sign contract' }));
+    expect(saved()).toMatchObject({ phase: 'playing', currentClub: shown.name, currentLeague: 'La Liga', age: 17 });
+    fireEvent.click(view.getByRole('button', { name: 'Next Season' }));
+    const year = 1991 + 16 - age;
+    expect(saved()!.seasons.at(-1)).toMatchObject({ year, type: 'playing', club: shown.name });
+    expect(CAREER_LEAGUE_SEASONS['La Liga'][year]).toMatchObject({ size: 20 });
+    expect(CAREER_LEAGUE_SEASONS['La Liga'][year].clubs).toContain(shown.name);
+    expect(localStorage.getItem(OTHER)).toBe('untouched');
+  });
+
+  it('honors both verified Spanish placements and refuses an unrelated or unqualified preview at any overall', () => {
+    const route = SPAIN_1989_ACADEMY;
+    for (const club of route.clubs) {
+      expect(E.startingAcademyClub(E.FALLBACK_CLUBS, 'Spain', route.era, route.year, 25, club).name).toBe(club);
+    }
+    const ordinary = E.FALLBACK_CLUBS.filter(club => club.name === 'West Ham');
+    expect(route.clubs).toContain(E.startingAcademyClub(ordinary, 'Spain', route.era, route.year, 25, 'West Ham').name);
+    expect(route.clubs).toContain(E.startingAcademyClub(E.FALLBACK_CLUBS, 'Spain', route.era, route.year, 99, 'Athletic Bilbao').name);
+  });
+
+  it('restores setup after a reload that interrupted the initial engine load', async () => {
+    const onBegin = vi.fn();
+    const first = render(<MemoryRouter><SoccerCareerCreator onBegin={onBegin} loadSupport={() => new Promise<never>(() => {})} /></MemoryRouter>);
+    fireEvent.change(first.getByLabelText('Player Name'), { target: { value: 'Reload Tester' } });
+    for (const [index, value] of ['England', 'ST', '2020-24'].entries()) {
+      fireEvent.change(first.container.querySelectorAll('select')[index], { target: { value } });
+    }
+    fireEvent.click(first.getByRole('radio', { name: '13' }));
+    roll(first);
+    position(first, 'GK');
+    first.unmount();
+
+    const second = render(<MemoryRouter><SoccerCareerCreator onBegin={onBegin} loadSupport={async () => getCreationSupport()} /></MemoryRouter>);
+    expect(second.getByLabelText('Player Name')).toHaveValue('Reload Tester');
+    expect(second.getByRole('radio', { name: '13' })).toBeChecked();
+    expect([...second.container.querySelectorAll('select')].map(select => select.value)).toEqual(['England', 'GK', '2020-24']);
+    await act(async () => roll(second));
+    settle();
+    expect(second.getByText('Scout Projection')).toBeVisible();
+    expect(begin(second)).toBeEnabled();
+    fireEvent.click(begin(second));
+    expect(onBegin).toHaveBeenCalledWith(expect.objectContaining({ startAge: 13, position: 'GK' }));
+    expect(localStorage.getItem(KEY)).toBeNull();
+    second.unmount();
+
+    const fresh = render(<MemoryRouter><SoccerCareerCreator onBegin={onBegin} loadSupport={async () => getCreationSupport()} /></MemoryRouter>);
+    expect(fresh.getByLabelText('Player Name')).toHaveValue('');
+    expect(fresh.getByRole('radio', { name: '16' })).toBeChecked();
+  });
+
+  it('admits an age-13 academy player and saves one academy year at a time until the first senior contract', async () => {
+    let view = prepare();
+    expect(view.getByRole('radio', { name: '16' })).toBeChecked();
+    fireEvent.click(view.getByRole('radio', { name: '13' }));
+    roll(view);
+    settle();
+    fireEvent.click(begin(view));
+    const opened = saved()!;
+    const academy = opened.academyClubName;
+    expect(opened).toMatchObject({ age: 13, phase: 'youth', pendingOffers: [], contractYearsLeft: 0, weeklyWage: 0 });
+    expect(opened.seasons).toMatchObject([{ age: 13, year: 2020, apps: 0, type: 'youth' }]);
+    expect(opened.events[0]).toContain('aged 13');
+    expect(withFirstTeamTraining(opened, true)).toBe(opened);
+
+    for (const age of [13, 14, 15, 16]) {
+      const accepted = localStorage.getItem(KEY)!;
+      const expected = age === 13
+        ? serializeSoccerCareerSave(E.repairCareer(parseSoccerCareerSave(accepted) as E.CareerState), SOCCER_CAREER_SAVE_VERSION)
+        : accepted;
+      view.unmount();
+      view = mount();
+      expect(localStorage.getItem(KEY)).toBe(expected);
+      expect(view.getByText(new RegExp(`Age ${age}\\b`))).toBeVisible();
+      expect(view.queryByRole('heading', { name: /Contract Offers/ })).toBeNull();
+      const training = view.queryByRole('checkbox', { name: /Train with the first team/ });
+      if (age === 16) {
+        expect(training).toBeVisible();
+        fireEvent.click(training!);
+        expect(saved()!.academyPlacementBooked).toBe(true);
+      } else expect(training).toBeNull();
+
+      const before = saved()!;
+      fireEvent.click(view.getByRole('button', { name: 'Next Year' }));
+      const advanced = saved()!;
+      expect(advanced.age).toBe(age + 1);
+      expect(advanced.seasons.slice(0, -1)).toEqual(before.seasons);
+      expect(advanced.seasons.at(-1)).toMatchObject({ age: age + 1, year: 2021 + age - 13, type: 'youth', club: `${academy} Youth` });
+      expect(advanced.seasons.at(-1)?.apps).toBeGreaterThan(0);
+      expect(advanced.intStats.caps).toBe(0);
+      expect(advanced).toMatchObject({ contractYearsLeft: 0, weeklyWage: 0 });
+      if (age < 16) expect(advanced).toMatchObject({ phase: 'youth', pendingOffers: [] });
+    }
+
+    const graduated = saved()!;
+    expect(graduated).toMatchObject({ age: 17, phase: 'contract_offer' });
+    expect(graduated.seasons.at(-1)?.academyPlacement).toEqual({ club: academy });
+    const graduationBytes = localStorage.getItem(KEY);
+    view.unmount();
+    view = mount();
+    expect(view.getByRole('heading', { name: /Contract Offers/ })).toBeVisible();
+    expect(localStorage.getItem(KEY)).toBe(graduationBytes);
+    await act(async () => { await import('@/components/soccer-career/SoccerOfferReview'); });
+    fireEvent.click(view.getByRole('button', { name: `Review contract with ${academy}` }));
+    fireEvent.click(view.getByRole('button', { name: 'Sign contract' }));
+    const signed = saved()!;
+    expect(signed).toMatchObject({ age: 17, phase: 'playing', currentClub: academy, pendingOffers: [] });
+    expect(signed.weeklyWage).toBeGreaterThan(0);
+    expect(signed.seasons.at(-1)?.academyPlacement).toEqual({ club: academy, signedWith: academy });
+    expect(E.nextSeasonYear(signed)).toBe(2025);
+    fireEvent.click(view.getByRole('button', { name: 'Next Season' }));
+    expect(saved()!.seasons.at(-1)).toMatchObject({ age: 18, year: 2025, type: 'playing', club: academy });
+    expect(localStorage.getItem(OTHER)).toBe('untouched');
+  });
+
   it('keeps the keyboard target and ignores repeats while creation support loads', () => {
     const loadSupport = vi.fn(() => new Promise<never>(() => {}));
     const view = render(<MemoryRouter><SoccerCareerCreator onBegin={vi.fn()} loadSupport={loadSupport} /></MemoryRouter>);
@@ -135,7 +353,7 @@ describe('Soccer Career creation roll belongs to its selected position', () => {
 
   it('reserves the result areas only after a roll, and releases them on a load failure', async () => {
     let failSupport!: (error: Error) => void;
-    const loadSupport = () => new Promise<never>((_resolve, reject) => { failSupport = reject; });
+    const loadSupport = vi.fn(() => new Promise<never>((_resolve, reject) => { failSupport = reject; }));
     const view = render(<MemoryRouter><SoccerCareerCreator onBegin={vi.fn()} loadSupport={loadSupport} /></MemoryRouter>);
     fireEvent.change(view.getByPlaceholderText('Enter your player name...'), { target: { value: 'Roll Tester' } });
     for (const [index, value] of ['England', 'ST', '2020-24'].entries()) {
@@ -154,9 +372,16 @@ describe('Soccer Career creation roll belongs to its selected position', () => {
     await act(async () => { failSupport(new Error('Blocked for the fixture')); });
     expect(card).not.toHaveClass('min-h-[490px]');
     expect(card.nextElementSibling).not.toHaveClass('min-h-[420px]');
-    expect(view.getByText("Couldn't load the clubs. Try generating again.")).toBeVisible();
+    expect(view.getByText("Couldn't load the clubs. Reload to try again.")).toBeVisible();
     expect(generate).toHaveFocus();
     expect(begin(view)).toBeDisabled();
+    const reload = view.getByRole('button', { name: 'Reload to try again' });
+    vi.mocked(reloadToRetryChunk).mockReturnValueOnce(false);
+    fireEvent.click(reload);
+    expect(view.getByRole('status').textContent).toMatch(/Reload paused/);
+    fireEvent.click(reload);
+    expect(reloadToRetryChunk).toHaveBeenCalledTimes(2);
+    expect(loadSupport).toHaveBeenCalledOnce();
   });
 
   it('creation roll preservation: a fresh settled roll starts and saves the displayed player', () => {
@@ -286,7 +511,6 @@ describe('Soccer Career creation: the academy shown is the academy joined', () =
 });
 
 
-import { serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 
 const RATING98_KEYS = ['pace', 'shooting', 'passing', 'dribbling', 'defending', 'physical', 'reflexes'] as const;
 const rating98Skills = (state: E.CareerState) => Object.fromEntries(RATING98_KEYS.map(key => [key, state[key]]));

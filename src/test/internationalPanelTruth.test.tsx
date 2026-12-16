@@ -46,6 +46,23 @@ beforeEach(() => { window.sessionStorage.clear(); window.localStorage.clear(); r
 afterEach(() => { cleanup(); });
 
 describe('the card', () => {
+  it('shows the recorded third-place match in the edition and its reopened bracket', () => {
+    const played: IntlTournament = { ...edition(2022, 'Third place'), thirdPlace: {
+      home: 'England', away: 'France', homeGoals: 2, awayGoals: 1, winner: 'England', mine: true,
+    } };
+    const report = card(played);
+    expect(report.getByText('Third place')).toBeVisible();
+    fireEvent.click(report.getByRole('button', { name: /Bracket/ }));
+    expect(report.getByText('Third-place match')).toBeVisible();
+    expect(report.getByText('France')).toBeVisible();
+    report.unmount();
+    const reloaded: IntlTournament = JSON.parse(JSON.stringify(played));
+    const archive = tile([entry(reloaded)], reloaded);
+    fireEvent.click(archive.getByText('WC 2022'));
+    expect(archive.getByText('Third-place match')).toBeVisible();
+    expect(archive.getByText('France')).toBeVisible();
+  });
+
   it('names no winner and offers no bracket for a 2006 World Cup he missed, with a tidy three tile grid', () => {
     const { container } = card(edition(2006, 'Did Not Qualify'));
     expect(container.textContent).not.toContain('Champions:');

@@ -336,7 +336,7 @@ function cleanupOldEntries(gameSlug: string, currentKey: string): void {
     // Collect first, modifying localStorage while iterating is unsafe
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && key.startsWith(prefix) && key !== currentKey) {
+      if (key && key.startsWith(prefix) && key < currentKey) {
         toRemove.push(key);
       }
     }
@@ -439,7 +439,7 @@ export function useDailyPuzzle<T, G>(
     if (puzzle == null && puzzles.length === 0) return;
     loadedForKey.current = loadKey;
 
-    // Remove yesterday's (and older) entries for this game slug
+    // Keep later dates if an older tab's puzzle finishes loading after midnight.
     cleanupOldEntries(storageSlug, storageKey);
 
     // Restore saved progress if the stored entry is valid for today's puzzle

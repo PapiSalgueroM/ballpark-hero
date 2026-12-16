@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getTodayET } from '@/lib/dateUtils';
 import { ensureAnswerInList } from '@/lib/ensureAnswerInOptions';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
+import { useDailyClueProgress } from '@/hooks/useDailyClueProgress';
 import { readDailyRecord, writeDailyRecord } from '@/lib/dailyRecord';
 import { markRestoredFinish } from '@/lib/restoredFinish';
 
@@ -60,6 +61,7 @@ export function useTennisPlayer() {
      a reload after midnight deals the new day fresh. */
   const todayStr = useRef(getTodayET()).current;
   const [gameState, setGameState] = useState<TennisPlayerState | null>(null);
+  const { takeSavedProgress, isAdopted } = useDailyClueProgress(SLUG, todayStr, gameState, setGameState, validate);
   const [allPlayers, setAllPlayers] = useState<TennisPlayerPuzzle[]>([]);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -135,6 +137,7 @@ export function useTennisPlayer() {
 
   const makeGuess = useCallback((input: string) => {
     if (!gameState || gameState.gameStatus !== 'playing') return;
+    if (takeSavedProgress()) return;
 
     const norm = input.trim().toLowerCase();
     const isCorrect = gameState.puzzle.common_names.some(n => n.toLowerCase() === norm) ||
@@ -176,17 +179,19 @@ export function useTennisPlayer() {
         } : null
       );
     }
-  }, [gameState]);
+  }, [gameState, takeSavedProgress]);
 
   const revealHint = useCallback(() => {
     if (!gameState || gameState.gameStatus !== 'playing' || gameState.revealedClues >= MAX_CLUES) return;
+    if (takeSavedProgress()) return;
     setGameState(prev => prev ? { ...prev, revealedClues: prev.revealedClues + 1 } : null);
-  }, [gameState]);
+  }, [gameState, takeSavedProgress]);
 
   const giveUp = useCallback(() => {
     if (!gameState || gameState.gameStatus !== 'playing') return;
+    if (takeSavedProgress()) return;
     setGameState(prev => prev ? { ...prev, gameStatus: 'lost', score: 0, ...(prev.revealedClues === MAX_CLUES && { finalClueMiss: false }) } : null);
-  }, [gameState]);
+  }, [gameState, takeSavedProgress]);
 
   const resetGame = useCallback(() => setGameState(null), []);
 
@@ -203,7 +208,7 @@ export function useTennisPlayer() {
   /* ROUND 428: the daily board is kept current on every move, the fields
      validate reads back. Unlimited is never written. */
   useEffect(() => {
-    if (gameState?.mode !== 'daily') return;
+    if (gameState?.mode !== 'daily' || isAdopted) return;
     writeDailyRecord(SLUG, todayStr, {
       puzzle: gameState.puzzle,
       revealedClues: gameState.revealedClues,
@@ -212,7 +217,7 @@ export function useTennisPlayer() {
       score: gameState.score,
       finalClueMiss: gameState.finalClueMiss,
     });
-  }, [gameState]);
+  }, [gameState, isAdopted, todayStr]);
 
   return { gameState, startGame, makeGuess, giveUp, revealHint, resetGame, maxClues: MAX_CLUES, pointsForCurrentClue, allPlayers: validatedPlayers, loading, status, reloadPlayers: loadPlayers };
 }

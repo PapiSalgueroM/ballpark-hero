@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNhlConnect4 } from '@/hooks/useNhlConnect4';
 import { GameNav } from '@/components/game/GameNav';
 import { GameShell } from '@/components/game/GameShell';
 import { NhlConnect4HowToPlay } from '@/components/nhl-connect4/NhlConnect4HowToPlay';
 import { PlayerAutocomplete } from '@/components/game/PlayerAutocomplete';
 import { type PlayerEntity } from '@/lib/playerSearch';
-import { NHL_STATS_PLAYER_SOURCE } from '@/lib/hockeyGrid';
+import { fetchNhlRosterGoalieNames, NHL_STATS_PLAYER_SOURCE } from '@/lib/hockeyGrid';
 import { cn } from '@/lib/utils';
 import { Loader2, AlertCircle, HelpCircle, SkipForward, ArrowDown } from 'lucide-react';
 import { Connect4Finish, Connect4FinishStatus } from '@/components/connect4/Connect4Finish';
@@ -16,10 +16,8 @@ import GameSeoContent from '@/components/seo/GameSeoContent';
 
 /**
  * NHL Connect 4, final Connect 4 port (task #22 follow-on). Autocomplete
- * pool is nhl_player_stats (all-era SKATERS, goalies are absent from that
- * table), so free-text submission is ENABLED: goalie answers like Patrick
- * Roy are typed directly and judged by the AI validator, which covers
- * everyone. Keep the connect-4 pages in lockstep if the mechanic changes.
+ * Autocomplete combines all-era skaters with goalies in the roster pool.
+ * Free text lets players submit other goalies directly to the same validator.
  */
 
 const ROWS = 6;
@@ -45,6 +43,17 @@ const NhlConnect4 = () => {
 
   const [playerInput, setPlayerInput] = useState('');
   const [showHowToPlay, setShowHowToPlay] = useState(false);
+  const [goalieNames, setGoalieNames] = useState<string[] | null>(null);
+  const answerOpen = phase === 'playing' && selectedCol !== null;
+
+  useEffect(() => {
+    if (!answerOpen || goalieNames !== null) return;
+    let cancelled = false;
+    void fetchNhlRosterGoalieNames().then(names => {
+      if (!cancelled && names !== null) setGoalieNames(names);
+    });
+    return () => { cancelled = true; };
+  }, [answerOpen, goalieNames]);
 
   const handleSelectPlayer = async (entity: PlayerEntity) => {
     if (isValidating) return;
@@ -236,6 +245,7 @@ const NhlConnect4 = () => {
                   onSelect={handleSelectPlayer}
                   onSubmitFreeText={handleFreeText}
                   searchOptions={{ source: NHL_STATS_PLAYER_SOURCE, exclude: usedPlayers }}
+                  localNames={goalieNames ?? undefined}
                   placeholder="Enter any NHL player (any era)..."
                   disabled={isValidating}
                   autoFocus
@@ -248,7 +258,7 @@ const NhlConnect4 = () => {
               )}
             </div>
             <p className="text-[11px] text-center text-muted-foreground">
-              Suggestions cover skaters, type a goalie's full name and hit Enter.
+              If your player is missing from the list, enter their full name and press Enter.
             </p>
             {validationError && (
               <div className="flex items-center gap-2 text-destructive text-sm bg-destructive/10 rounded-lg px-3 py-2 animate-fade-in">

@@ -8,9 +8,10 @@ import { useDailyPuzzle } from '@/hooks/useDailyPuzzle';
 import { isFootleLog } from '@/lib/dailySaveShapes';
 import { getTodayET, getDailyTier, dailyIndex } from '@/lib/dateUtils';
 import { fetchFootlePlayerPool } from '@/lib/fetchFootlePlayerPool';
-import { createPracticeRun, FOOTLE_PRACTICE_KEY, giveUpPractice, guessPractice, loadPracticeRun, nextPractice, practiceCandidates, practiceFinished, type FootlePracticeRun } from '@/lib/footlePracticeRun';
+import { createPracticeRun, FOOTLE_PRACTICE_KEY, giveUpPractice, guessPractice, nextPractice, parsePracticeRun, practiceCandidates, practiceFinished, type FootlePracticeRun } from '@/lib/footlePracticeRun';
 import { createUnlimitedSession, FOOTLE_UNLIMITED_KEY, giveUpUnlimited, guessUnlimited, nextUnlimitedPuzzle, parseUnlimitedSession, reshuffleUnlimited, selectUnlimitedTier, unlimitedRemaining, type FootleUnlimitedSession } from '@/lib/footleUnlimitedSession';
 import { normalizeName } from '@/lib/playerSearch';
+import { holdPendingSave } from '@/lib/safeStorage';
 
 const MAX_GUESSES = 8;
 
@@ -59,37 +60,83 @@ function buildTargetPool(tier: Difficulty, pool: Player[]): Player[] {
 // Hook
 // ---------------------------------------------------------------------------
 
+type FootleSaveIssue = 'failed' | 'moved';
+
+function useFootleModeSave<T>(key: string, restore: (raw: string | null) => T, warnOnReadFailure = false) {
+  const [initial] = useState(() => {
+    try {
+      const bytes = localStorage.getItem(key);
+      return { bytes, record: restore(bytes), failed: false };
+    } catch {
+      return { bytes: null, record: restore(null), failed: warnOnReadFailure };
+    }
+  });
+  const [record, setRecord] = useState(initial.record);
+  const recordRef = useRef(record);
+  const accepted = useRef(initial.bytes);
+  const pending = useRef<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState<FootleSaveIssue | null>(initial.failed ? 'failed' : null);
+
+  const retrySave = useCallback((): boolean => {
+    const bytes = pending.current;
+    if (bytes === null) return true;
+    try {
+      const stored = localStorage.getItem(key);
+      if (stored !== accepted.current && stored !== bytes) {
+        setSaveFailed('moved');
+        return false;
+      }
+      if (stored !== bytes) {
+        localStorage.setItem(key, bytes);
+        if (localStorage.getItem(key) !== bytes) {
+          setSaveFailed('failed');
+          return false;
+        }
+      }
+      accepted.current = bytes;
+      pending.current = null;
+      setSaveFailed(null);
+      return true;
+    } catch {
+      setSaveFailed('failed');
+      return false;
+    }
+  }, [key]);
+
+  const save = useCallback((next: T) => {
+    if (next === recordRef.current) return;
+    recordRef.current = next;
+    setRecord(next);
+    try { pending.current = JSON.stringify(next); }
+    catch {
+      pending.current = null;
+      setSaveFailed('failed');
+      return;
+    }
+    retrySave();
+  }, [retrySave]);
+
+  const hasPending = pending.current !== null;
+  useEffect(() => {
+    if (saveFailed && hasPending) return holdPendingSave(retrySave);
+  }, [saveFailed, hasPending, retrySave]);
+
+  return { record, recordRef, save, saveIssue: saveFailed, retry: hasPending ? retrySave : undefined };
+}
+
 export function useGame() {
   // ---- MODE ----------------------------------------------------------------
-  const [practiceRun, setPracticeRun] = useState(loadPracticeRun);
-  const practiceRef = useRef(practiceRun);
-  const [practiceSaveFailed, setPracticeSaveFailed] = useState(false);
-  const [initialUnlimited] = useState(() => {
-    try { return { session: parseUnlimitedSession(localStorage.getItem(FOOTLE_UNLIMITED_KEY)) ?? createUnlimitedSession(), failed: false }; }
-    catch { return { session: createUnlimitedSession(), failed: true }; }
-  });
-  const [unlimitedSession, setUnlimitedSession] = useState(initialUnlimited.session);
-  const unlimitedRef = useRef(unlimitedSession);
-  const [unlimitedSaveFailed, setUnlimitedSaveFailed] = useState(initialUnlimited.failed);
-  const [mode, setMode] = useState<FootleMode>(() => practiceRun?.active ? 'practice' : initialUnlimited.session.active ? 'unlimited' : 'daily');
-  const saveUnlimited = useCallback((session: FootleUnlimitedSession) => {
-    if (session === unlimitedRef.current) return;
-    unlimitedRef.current = session;
-    setUnlimitedSession(session);
-    try {
-      localStorage.setItem(FOOTLE_UNLIMITED_KEY, JSON.stringify(session));
-      setUnlimitedSaveFailed(false);
-    } catch { setUnlimitedSaveFailed(true); }
-  }, []);
-  const savePractice = useCallback((run: FootlePracticeRun) => {
-    if (run === practiceRef.current) return;
-    practiceRef.current = run;
-    setPracticeRun(run);
-    try {
-      localStorage.setItem(FOOTLE_PRACTICE_KEY, JSON.stringify(run));
-      setPracticeSaveFailed(false);
-    } catch { setPracticeSaveFailed(true); }
-  }, []);
+  const {
+    record: practiceRun, recordRef: practiceRef, save: savePractice,
+    saveIssue: practiceSaveIssue, retry: retryPracticeSave,
+  } = useFootleModeSave<FootlePracticeRun | null>(FOOTLE_PRACTICE_KEY, parsePracticeRun);
+  const {
+    record: unlimitedSession, recordRef: unlimitedRef, save: saveUnlimited,
+    saveIssue: unlimitedSaveIssue, retry: retryUnlimitedSave,
+  } = useFootleModeSave<FootleUnlimitedSession>(
+    FOOTLE_UNLIMITED_KEY, raw => parseUnlimitedSession(raw) ?? createUnlimitedSession(), true,
+  );
+  const [mode, setMode] = useState<FootleMode>(() => practiceRun?.active ? 'practice' : unlimitedSession.active ? 'unlimited' : 'daily');
 
   // ---- PLAYER POOL ---------------------------------------------------------
   // Starts as the hardcoded fallback (players.ts). Replaced by Supabase data
@@ -325,13 +372,15 @@ export function useGame() {
     isLoading: mode === 'daily' ? isLoading : mode === 'unlimited' && isLoadingPool,
     isLoadingPool,
     practiceRun,
-    practiceSaveFailed,
+    practiceSaveIssue,
+    retryPracticeSave,
     startPractice,
     advancePractice,
     practiceComplete: practiceRun ? practiceFinished(practiceRun) : false,
     practiceReady: !isLoadingPool && !!dailyTarget && practiceCandidates(playerPool, practiceDifficulty, dailyTarget.name).length >= 5,
     unlimitedSession,
-    unlimitedSaveFailed,
+    unlimitedSaveIssue,
+    retryUnlimitedSave,
     unlimitedRemaining: dailyTarget ? unlimitedRemaining(unlimitedSession, dailyTarget.name) : 0,
     unlimitedPaused,
     reshuffleUnlimited: reshuffleUnlimitedDeck,

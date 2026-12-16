@@ -1,9 +1,26 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { recordCompletion, getCurrentPlayerName } from '@/lib/completions';
 import { getNewlyEarnedBadges } from '@/lib/badges';
 import { consumeRestoredFinish } from '@/lib/restoredFinish';
+
+export function useCompletionRecorder(gameSlug: string) {
+  const { user, profile, refreshProfile } = useAuth();
+  useEffect(() => {
+    if (!user) return undefined;
+    const onSaved = () => refreshProfile();
+    window.addEventListener('game-completion-saved', onSaved);
+    return () => window.removeEventListener('game-completion-saved', onSaved);
+  }, [user, refreshProfile]);
+
+  return useCallback((score?: number, correctAnswers = 0) => {
+    recordCompletion(`/${gameSlug}`, score, getCurrentPlayerName(profile), correctAnswers);
+    getNewlyEarnedBadges(profile)
+      .then(newBadges => newBadges.forEach(b => toast.success(`Badge unlocked ${b.emoji}`, { description: `${b.name} - ${b.desc}` })))
+      .catch(() => { /* best effort */ });
+  }, [gameSlug, profile]);
+}
 
 /**
  * Marks a finished game for the hook-style callers.
@@ -34,7 +51,7 @@ export function useGameCompletion(
   score: number | undefined,
   correctAnswers: number = 0
 ) {
-  const { user, profile, refreshProfile } = useAuth();
+  const record = useCompletionRecorder(gameSlug);
   const trackedRef = useRef(false);
   /* Round 399: a finish restored from storage is not a new finish. This
      hook used to record whenever isComplete was true and its per mount ref
@@ -67,21 +84,6 @@ export function useGameCompletion(
     /* A finish the daily hook restored after mount said so first. */
     if (consumeRestoredFinish(gameSlug)) return;
 
-    recordCompletion(`/${gameSlug}`, score, getCurrentPlayerName(profile), correctAnswers);
-
-    // Badge toasts, best effort, guest or signed in.
-    getNewlyEarnedBadges(profile)
-      .then(newBadges => newBadges.forEach(b => toast.success(`Badge unlocked ${b.emoji}`, { description: `${b.name} - ${b.desc}` })))
-      .catch(() => { /* best effort */ });
-  }, [isComplete, gameSlug, score, correctAnswers, profile]);
-
-  /* The lib announces the signed in save with a second
-     game-completion-saved event; refresh the profile then so the header
-     moves without waiting for a poll. Listening beats guessing a delay. */
-  useEffect(() => {
-    if (!user) return undefined;
-    const onSaved = () => refreshProfile();
-    window.addEventListener('game-completion-saved', onSaved);
-    return () => window.removeEventListener('game-completion-saved', onSaved);
-  }, [user, refreshProfile]);
+    record(score, correctAnswers);
+  }, [isComplete, gameSlug, score, correctAnswers, record]);
 }

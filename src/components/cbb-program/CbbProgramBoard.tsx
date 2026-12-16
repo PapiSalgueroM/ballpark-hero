@@ -13,7 +13,7 @@ import { formatNumber } from '@/lib/formatNumber';
 const CLUE_LABELS = ['Vibe', 'Region & State', 'Conference', 'Tournament History', 'Championships', 'Mascot'];
 
 export function CbbProgramBoard() {
-  const { gameState, startGame, makeGuess, giveUp, resetGame, pointsForCurrentClue, allPrograms, loading, programsStatus, reloadPrograms } = useCbbProgram();
+  const { gameState, startGame, makeGuess, giveUp, resetGame, pointsForCurrentClue, allPrograms, loading, programsStatus, reloadPrograms, isAdopted } = useCbbProgram();
   const gameRef = useScrollToGame(gameState);
   const [feedback, setFeedback] = useState<{ kind: 'correct' | 'wrong'; turn: number; status: CbbProgramState['gameStatus'] } | null>(null);
   const previous = useRef(gameState);
@@ -21,14 +21,14 @@ export function CbbProgramBoard() {
   useEffect(() => {
     const prior = previous.current;
     previous.current = gameState;
-    if (!gameState || !prior || prior.puzzle.id !== gameState.puzzle.id || prior.mode !== gameState.mode || gameState.guesses.length < prior.guesses.length) {
+    if (!gameState || !prior || isAdopted || prior.puzzle.id !== gameState.puzzle.id || prior.mode !== gameState.mode || gameState.guesses.length < prior.guesses.length) {
       setFeedback(null);
     } else if (prior.gameStatus === 'playing' && gameState.guesses.length === prior.guesses.length + 1 && prior.guesses.every((guess, index) => gameState.guesses[index] === guess)) {
       setFeedback({ kind: gameState.gameStatus === 'won' ? 'correct' : 'wrong', turn: gameState.guesses.length, status: gameState.gameStatus });
     } else if (gameState.gameStatus !== prior.gameStatus) {
       setFeedback(null);
     }
-  }, [gameState]);
+  }, [gameState, isAdopted]);
 
   useEffect(() => {
     if (!feedback) return;
@@ -183,7 +183,7 @@ export function CbbProgramBoard() {
 
         {isOver && (
           <div data-cbb-program-result={shownFeedback ? gameStatus : undefined} className={`text-center space-y-4 rounded-2xl border border-amber-500/20 bg-slate-900 p-6 ${shownFeedback ? gameStatus === 'won' ? feedbackStyles.won : feedbackStyles.lost : ''}`}>
-            <ClueFinishMoment won={gameStatus === 'won'} gamePath="/guess-cbb-team" score={score} live={liveFinish} />
+            <ClueFinishMoment won={gameStatus === 'won'} gamePath="/guess-cbb-team" score={score} live={liveFinish && !isAdopted} />
             {gameStatus === 'won' ? (
               <>
                 <p className={`${feedbackStyles.guessName} text-xl font-bold text-amber-400`}>{puzzle.school_name}</p>

@@ -1,0 +1,11 @@
+# NBA and NFL Perfect Season Daily results
+
+The NBA and NFL pages previously sent a result to completion and best-record tracking even when local storage rejected the Daily receipt. A tab that had started earlier could finish later, replace the first accepted result and record a second completion. Both pages also selected their Daily stream using the time the player pressed Daily, while the receipt and theme used the date the page opened.
+
+The Daily wheel and receipt now use the same mounted Eastern date. The final result is prepared before the reveal, then written and confirmed through the existing per-key save guard. A rejected or ignored write keeps the finished result available to retry using the same bytes. The first accepted result earns one completion and updates the best record. A competing tab opens that result when it discovers the receipt. Earlier version 1 receipts remain readable, including those without a receipt ID. Classic and Hard completion timing and NBA playoff continuation stay on the existing paths.
+
+All six mounted cases passed. They cover quota and silent refusal, exact retry, reload during an accepted reveal, simultaneous final picks and earlier receipts. Fifteen retained cases passed across the NBA archive retry, NBA rotation and NFL archive retry files. [Mounted tests](../../src/test/perfectSeasonNbaNflDailyReceipt.test.tsx)
+
+The exact `1a21dd8af` pages failed the two blocked-write checks and the two peer lock checks. Both older v1 reads passed on that predecessor. Restoring only the current-date picker in the new pages failed the stored simulation check in each sport, after persistence and exact retry had passed.
+
+The NBA browser route passed at 390 and 1280 pixels on `index-ZUBvh4ux.js` (SHA-256 `2e06192096871ab7803b9d1af2130f55886fd038225a86a2590f20b676745745`). The browser ignored the actual Daily storage write before the reveal. Retry accepted the same bytes, and reload kept the result and the same one local lifetime completion. The accepted receipts are `64426d1465c6ffd88953b7f3cc46ae8c9bed0cb0b7fc664a69e929707d62784b` and `8cab171b6441192349648fc43b68d2723ede42d32d7fbcbb7be37180847cb4b7` respectively. The NFL exercise used the mounted route, including the persistence, peer and midnight controls. [NBA browser runner](../../scripts/qa/nbaPerfectSeasonRetryBrowser.mjs)

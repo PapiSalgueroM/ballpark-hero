@@ -15,12 +15,14 @@ interface Props {
   onOpenPortal: (keep: string[]) => Promise<boolean>;
   onFinish: () => Promise<boolean>;
   error: string;
+  retryPending: boolean;
 }
 
-export default function CollegeRecruitingOffice({ cycle, sport, roster, schoolName, trait, onAdvance, onOpenPortal, onFinish, error }: Props) {
+export default function CollegeRecruitingOffice({ cycle, sport, roster, schoolName, trait, onAdvance, onOpenPortal, onFinish, error, retryPending }: Props) {
   const [retention, setRetention] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const trail = cycle.portal ?? cycle.highSchool;
+  const disabled = busy || retryPending;
   const names = (ids: string[]) => ids.map(id => roster.find(player => player.id === id)?.name).filter(Boolean).join(', ');
 
   const submit = async (action: () => Promise<boolean>) => {
@@ -30,7 +32,7 @@ export default function CollegeRecruitingOffice({ cycle, sport, roster, schoolNa
 
   return (
     <div className="space-y-3">
-      <CollegeRecruitingTrail key={trail.phase} trail={trail} schoolName={schoolName} result={cycle.lastWeek} trait={trait} onAdvance={onAdvance} disabled={busy} />
+      <CollegeRecruitingTrail key={trail.phase} trail={trail} schoolName={schoolName} result={cycle.lastWeek} trait={trait} onAdvance={onAdvance} disabled={disabled} />
       {error && <p role="alert" className="rounded-lg border border-destructive/50 p-3 text-sm">{error}</p>}
       {cycle.portal && (cycle.lost.length > 0 || cycle.retained.length > 0) && (
         <div className="space-y-1 rounded-xl border border-border bg-card p-3 text-sm text-muted-foreground">
@@ -46,17 +48,17 @@ export default function CollegeRecruitingOffice({ cycle, sport, roster, schoolNa
             <div className="max-h-52 overflow-y-auto">
               {roster.filter(player => portalRisk(player, sport) > 0).map(player => (
                 <label key={player.id} className="flex min-h-11 items-center gap-2 border-b border-border/70 text-sm">
-                  <input type="checkbox" checked={retention.includes(player.id)} disabled={busy || (!retention.includes(player.id) && retention.length >= sport.retainSlots)}
+                  <input type="checkbox" checked={retention.includes(player.id)} disabled={disabled || (!retention.includes(player.id) && retention.length >= sport.retainSlots)}
                     onChange={event => setRetention(event.target.checked ? [...retention, player.id] : retention.filter(id => id !== player.id))} />
                   <span>{player.name} · {player.pos} · {Math.round(100 * portalRisk(player, sport))}% chance to leave</span>
                 </label>
               ))}
             </div>
           </fieldset>
-          <button type="button" className={actionStyle} disabled={busy} onClick={() => void submit(() => onOpenPortal(retention))}>Open transfer portal</button>
+          <button type="button" className={actionStyle} disabled={disabled} onClick={() => void submit(() => onOpenPortal(retention))}>Open transfer portal</button>
         </div>
       )}
-      {cycle.portal?.done && <button type="button" className={actionStyle} disabled={busy} onClick={() => void submit(onFinish)}>Start next season</button>}
+      {cycle.portal?.done && <button type="button" className={actionStyle} disabled={disabled} onClick={() => void submit(onFinish)}>Start next season</button>}
     </div>
   );
 }

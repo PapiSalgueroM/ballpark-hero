@@ -212,6 +212,9 @@ try {
     await writeFile(resolve(artifactDir, 'soccer-career-project-browser-proof.json'), JSON.stringify({ ...project, control, moraleEffect }, null, 2) + '\n');
   }
   const season = project.beforeReload.seasons.at(-1);
+  console.log(`Fresh creation and first senior signing matched in both careers at ${project.pro.club}.`);
+  console.log(`The matched senior seasons recorded ${season.apps} appearances and a ${moraleEffect}-point morale difference.`);
+  console.log('The project receipt reopened with identical save bytes and no page errors.');
   console.log(JSON.stringify({ seed: startingSeed, academy: project.academy.club, club: project.pro.club, age: project.beforeReload.age,
     season: season.year, appearances: season.apps, goals: season.goals, assists: season.assists, rating: season.rating,
     receiptOnScreen: project.receiptOnScreen.replace(/\n+/g, ' | '), controlMorale: control.end.morale, projectMorale: project.beforeReload.morale,

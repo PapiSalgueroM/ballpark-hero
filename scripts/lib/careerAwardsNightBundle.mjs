@@ -23,10 +23,11 @@ import { createRequire } from 'node:module';
  * @param root the tree to bundle (its src is what gets measured)
  * @param opts.patches [{ file: 'src/lib/x.ts', from: 'exact text', to: 'replacement' }]
  * @param opts.extra { exportName: 'src/relative/path.ts' } more modules to expose
+ * @param opts.dependencyRoot checkout used to resolve test tooling for a Git archive
  */
-export async function bundleAwardsNight(root, { patches = [], extra = {} } = {}) {
+export async function bundleAwardsNight(root, { patches = [], extra = {}, dependencyRoot = root } = {}) {
   const R = root.replaceAll('\\', '/');
-  const require = createRequire(path.join(root, 'package.json'));
+  const require = createRequire(path.join(dependencyRoot, 'package.json'));
   let esbuild;
   try { esbuild = require('esbuild'); } catch { throw new Error(`esbuild not found in any node_modules above ${root}`); }
   const reactPkg = require.resolve('react/package.json');

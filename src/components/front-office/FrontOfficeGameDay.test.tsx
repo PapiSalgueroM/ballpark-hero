@@ -42,7 +42,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import type { ComponentType } from 'react';
-import { initLeague, simGame, winProb, REGULAR_WEEKS, DEEP_ROSTER_MAX } from '@/lib/frontOffice';
+import { initLeague, simGame, winProb, REGULAR_WEEKS, DEEP_ROSTER_MAX, type LeagueState } from '@/lib/frontOffice';
 import { FO_TEAMS } from '@/data/frontOfficePlayers';
 import { gmLogRecord, readGmGameLog, type GmGameLog } from '@/lib/gmGameLog';
 import { nflGameKey, nflIsRegular } from '@/lib/frontOfficeGameDay';
@@ -157,6 +157,38 @@ beforeEach(() => {
 afterEach(() => { cleanup(); restoreRandom?.(); });
 
 describe('NFL front office: a press tells his game and keeps it', () => {
+  it('reads the next opponent and its saved regular-season record before and after a committed week', () => {
+    const { league, team } = leagueAt(6);
+    save(shape(league, team));
+    const before = localStorage.getItem(SAVE_KEY);
+    const expectWeek = (saved: LeagueState, week: number) => {
+      const game = saved.schedule[week - 1].find(row => row.home === team || row.away === team)!;
+      const other = game.home === team ? game.away : game.home;
+      const otherTeam = FO_TEAMS.find(t => t.abbr === other)!;
+      const { wins, losses } = saved.teams[other];
+      expect(document.querySelector('[data-week-matchup]')).toHaveTextContent(`Week ${week}:`);
+      expect(document.querySelector('[data-week-matchup]')).toHaveTextContent(`${otherTeam.city} ${otherTeam.name}`);
+      const record = document.querySelector('[data-nfl-opponent-record]');
+      expect(record).toHaveAttribute('data-nfl-opponent-stage', 'regular');
+      expect(record).toHaveTextContent(`Regular season record · ${wins} ${wins === 1 ? 'win' : 'wins'}, ${losses} ${losses === 1 ? 'loss' : 'losses'}`);
+    };
+    const active = render(<Board />);
+    openWeek();
+    expectWeek(league, 6);
+    expect(localStorage.getItem(SAVE_KEY)).toBe(before);
+
+    play('Play Week 6');
+    const accepted = read().league;
+    expect(accepted.week).toBe(7);
+    expectWeek(accepted, 7);
+    const bytes = localStorage.getItem(SAVE_KEY);
+    active.unmount();
+    render(<Board />);
+    openWeek();
+    expectWeek(accepted, 7);
+    expect(localStorage.getItem(SAVE_KEY)).toBe(bytes);
+  });
+
   it('his game of the week is in the save, and the grid shows that very score, a football score', () => {
     const { league, team } = leagueAt(6);
     const before = { w: league.teams[team].wins, l: league.teams[team].losses };
@@ -253,10 +285,13 @@ describe('NFL front office: a press tells his game and keeps it', () => {
     expect(localStorage.getItem(SAVE_KEY)).toBe(raw);
     expect(seen.games).toEqual([]);
     expect(seen.told).toEqual([]);
-    const withReview = (games: typeof firstResults) => games.map(game => game.home === team || game.away === team
-      ? { ...game, ratingChanges: { team, changes: [] } }
+    const injured = league.teams[team].players.find((player: { name: string }) => player.name === 'Jacoby Brissett');
+    expect(injured).toBeDefined();
+    const firstInjury = { v: 1, team, season: league.season, week: 1, entries: [[injured.id, injured.name, 2]] };
+    const withReview = (games: typeof firstResults, injuryReport?: typeof firstInjury) => games.map(game => game.home === team || game.away === team
+      ? { ...game, ratingChanges: { team, changes: [] }, ...(injuryReport ? { injuryReport } : {}) }
       : game);
-    expect(read().league.schedule).toEqual([withReview(firstResults), withReview(secondResults), ...league.schedule.slice(2)]);
+    expect(read().league.schedule).toEqual([withReview(firstResults, firstInjury), withReview(secondResults), ...league.schedule.slice(2)]);
   });
 
   it('a save from before the round adopts the log at the week it is first played here: it starts at week 9 and is not his record', () => {

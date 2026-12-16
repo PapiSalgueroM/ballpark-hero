@@ -1,8 +1,9 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useState } from 'react';
 import type { CareerState } from '@/lib/clubManager';
 import { academyGraduates, academyMentors, canStartMentoring, MENTORING_GAMES, MENTORING_MINUTES } from '@/lib/clubManagerMentoring';
 
-type Props = { career: CareerState; onStart: (graduate: string, mentor: string) => boolean };
+type Props = { career: CareerState; onStart: (graduate: string, mentor: string) => ClubManagerSaveResult };
 
 export default function AcademyMentoringCard({ career, onStart }: Props) {
   const [chosenGraduate, setGraduate] = useState('');
@@ -41,7 +42,7 @@ export default function AcademyMentoringCard({ career, onStart }: Props) {
           <select id="cm-mentoring-mentor" className={select} value={mentor.id} onChange={e => { setMentor(e.target.value); setFailed(false); }}>
             {mentors.map(p => <option key={p.id} value={p.id}>{p.name} · {p.position} · {p.age}</option>)}
           </select>
-          <button type="button" className="min-h-11 rounded-md bg-primary px-3 font-semibold text-primary-foreground" onClick={() => setFailed(!onStart(graduate.id, mentor.id))}>Start four-match plan</button>
+          <button type="button" className="min-h-11 rounded-md bg-primary px-3 font-semibold text-primary-foreground" onClick={() => afterClubManagerSave(onStart(graduate.id, mentor.id), saved => setFailed(!saved))}>Start four-match plan</button>
           {failed && <p role="status">The plan could not be saved. Check the active career and try again.</p>}
         </> : <p>No permanent senior teammate in this graduate’s position group qualifies.</p>}
       </> : <p>Promote an eligible outfield prospect to choose a pairing.</p>

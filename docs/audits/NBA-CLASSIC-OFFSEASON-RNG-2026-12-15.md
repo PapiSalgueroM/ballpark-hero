@@ -1,0 +1,16 @@
+# Classic NBA Front Office offseason
+
+New dated franchises version the summer simulation separately from regular rounds, playoffs and drafting. The accepted world ID and upcoming year select the summer stream. New minimum-contract reserves get stable IDs from that same world and year. The existing engine still applies the contract rules, roster limits, ages, scouting and growth. The GM desk retains its usual contract decisions, staff rollover and draft rights. Earlier saves without a summer version retain the previous engine path. [Board](../../src/components/nba-front-office/NbaFrontOfficeBoard.tsx) · [Offseason engine](../../src/lib/nbaFrontOffice.ts) · [GM desk](../../src/lib/nbaGmDesk.ts)
+
+The start command prepares the next season from the already accepted draft. It keeps the original draft and its results in storage during refusal, then retries the same payload through the existing browser save guard. The accepted payload contains the next schedule and payroll and the previous season's regular and playoff records. The new hub opens after storage confirms the payload.
+
+The mounted checks compared complete earned and ordinary offseason saves from the same accepted drafts under different ambient streams. The accepted bytes included stable reserve IDs, the previous regular results and the same playoff series. Both variants kept the original draft through a refused write and committed the exact retry. Removing the summer version from an ordinary draft left the previous ambient stream and produced different schedules with different draws. The older automatic engine fingerprints and the existing offseason-dependent draft and round tests passed within the 101-case isolated run. An earlier assertion expected the draft button to be visible inside the existing recovery view after refusal. The corrected check verifies that the new hub does not open while the old draft bytes remain held. [Mounted tests](../../src/components/nba-front-office/NbaDraftRng.test.tsx)
+
+The exact `index-DxQ7quHS.js` browser build (SHA-256 `8015aa61691645e6a80cabcc40edecc739ebe4d532d58ffdb320368b98069069`) passed at 390 and 1280 pixels. Both earned and ordinary drafts repeated the complete next-season save across separate documents with different browser draws. A refused write kept the original completed draft and its earlier season. Each retry wrote exactly the prepared bytes and retained 20 regular results, 21 playoff series and the original opening calendar. The four runs added 17 and 57 stable reserves at 390 pixels and 17 and 56 at 1280 pixels for earned and ordinary drafts respectively.
+
+| Viewport | Earned offseason SHA-256 | Ordinary offseason SHA-256 |
+| --- | --- | --- |
+| 390 px | `c8bddef301562c06af8d7e8602d43ceea8c72692f0a62d2e1bfacf69dba1bab1` | `e3198806af4b4a854334afde415eab11993822bef7e5aa0bccf6962b47dac583` |
+| 1280 px | `b3b03923cd4d189d549ac596ec48a446e4fc852d5ac0749bbda3bb58e9ac0488` | `73914d91120ae1a4f5ed07d7a46a1fc344424256ba30905cf5108fb4057e38d9` |
+
+The preceding `index-ZUBvh4ux.js` build failed the offseason version assertion on its actual new franchise. Removing only that marker from a completed draft on the new build produced different prepared summer bytes under the two browser streams, failing the exact comparison. [Native browser runner](../../scripts/qa/playNbaFrontOfficeRegularRng.mjs)

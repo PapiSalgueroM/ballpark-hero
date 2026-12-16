@@ -1,0 +1,13 @@
+# U.S. career practice save readback
+
+NFL, NBA, MLB and NHL My Career used to display the higher rating immediately, while the browser lock was still acquiring or the save was refused. The empty progress could then reopen after a refresh. The hosted practice workflow observed all six confirmation and storage mismatches. [Hosted practice run](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/49746431181/job/153247083810)
+
+The same career writer now updates the rating, the training note and the result controls after the prepared save is acknowledged. A refusal keeps the old rating and places the existing Retry save inside the practice dialog. Retry accepts the same prepared score without running the drill again. The other callers of Training Ground keep their existing confirmation behavior.
+
+The four mounted checks failed on the previous code because it showed `OVR 70 to 72` while the original bytes were held. The updated code passed those exact cases along with the existing four career flows, the shared drill suite and the mounted Front Office recovery cases, for 141 passing checks across three files. Both sports that offer scoreless repeat practice still expose their current drill menu after a banked session. [Mounted practice checks](../../src/test/usCareerPractice.test.tsx) · [Shared drill checks](../../src/test/careerTrainingGround.test.tsx)
+
+The exact predecessor `index-BSoCHUj1.js` (SHA-256 `1dc1017fb2c89f9d02c8124c88b0ff57f62a989960087695729a9e5e79655ed8`) reached the real 80-point NFL drill on a 390-pixel touch viewport. Local storage reported success without storing the prepared value. The old dialog showed the higher rating while the old save remained exact, reaching `US_PRACTICE_CONFIRMED_WITHOUT_SAVE`. [Native runner](../../scripts/qa/career992.mjs)
+
+The first candidate `index-BWl6U-Dr.js` passed all four 390-pixel paths. The 320-pixel reduced-motion NBA run found the outer save toast intercepting the dialog's Retry save button. The 1440-pixel keyboard run found that focus left the dialog when the banking button disappeared. The final candidate uses the existing alert inside the open dialog and restores focus when that transition removes the active control.
+
+Final `index-BapS4elh.js` (SHA-256 `54822529c0602982e46118d94a325f400b42a151a6c16d449a54927dcc980b10`) passed all six native cases. The browser checked the actual Retry save hit target by touch and kept keyboard focus inside at 1440 pixels. Each run held the old save and rating until the exact retry, reopened the banked 80-point drill and kept sibling sports' saves exact. Both eligible games kept their repeat practice buttons with the scoreless practice label. [Native runner](../../scripts/qa/career992.mjs)

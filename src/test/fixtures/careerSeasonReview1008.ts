@@ -3,6 +3,7 @@ import { NBA_CAREER_SPORT } from '@/lib/nbaCareerSport';
 import { MLB_CAREER_SPORT } from '@/lib/mlbCareerSport';
 import { NHL_CAREER_SPORT } from '@/lib/nhlCareerSport';
 import { defaultAppearance } from '@/lib/soccerCareerAppearance';
+import { keyedRng } from '@/lib/keyedRng';
 import type { UsCareerCore, UsCareerSeason, UsCareerSport } from '@/lib/usCareerSport';
 
 // Fictional saved seasons. Expectations are literal saved values, never a review formatter.
@@ -81,6 +82,22 @@ export function makeReviewCareer(fixture: ReviewFixture, retired = false): UsCar
   Object.assign(career, { year: 2034, age: 38, ovr: 96, salary: 99, contractYears: 3,
     retired, role: 'starter', netWorth: 20, pendingRivalryEvent: null, pendingRivalryChoice: null });
   return career;
+}
+
+export const classicFinalFixtures = [
+  { slug: 'mlb', seed: 128, title: 'World Series', result: 'Lost the World Series', club: 'TEX', champion: 'NYM' },
+  { slug: 'nba', seed: 6, title: 'NBA', result: 'Lost the NBA Finals', club: 'GSW', champion: 'MIA', firstOpponent: 'SAS' },
+  { slug: 'nfl', seed: 73, title: 'Super Bowl', result: 'Lost the Super Bowl', club: 'SEA', champion: 'KC', firstOpponent: 'ARI' },
+  { slug: 'nhl', seed: 63, title: 'Stanley Cup', result: 'Lost the Cup Final', club: 'CGY', champion: 'PIT' },
+] as const;
+
+export function makeClassicFinal({ slug, seed }: typeof classicFinalFixtures[number]) {
+  const sport = reviewSports[slug], pos = sport.create.defaultPos;
+  const rng = keyedRng('classic saved final ' + slug.toUpperCase() + seed);
+  const career = sport.startCareer('Fixture Athlete', pos, sport.create.archetypes[pos][0], rng, defaultAppearance(), 'now');
+  Object.assign(career, { ovr: 86, pot: 91, health: 100, contractYears: 3, role: 'starter' });
+  const { line } = sport.simSeason(career, 82, rng);
+  return { career, line, sport };
 }
 
 export function reviewSave(career: UsCareerCore): string {

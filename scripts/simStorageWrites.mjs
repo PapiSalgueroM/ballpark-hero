@@ -83,6 +83,8 @@
  *                                        storage inside the consent writer.
  *   SIM_STORAGE_WRITES_CONTROL=seamraw  rebinds the seam export to native
  *                                        storage, so safe imports cannot qualify.
+ *   SIM_STORAGE_WRITES_CONTROL=sessionseamraw rebinds the session seam export
+ *                                        to native session storage.
  *   SIM_STORAGE_WRITES_CONTROL=probe    puts the write probe back in resolve,
  *                                        which runs as the seam loads.
  *   SIM_STORAGE_WRITES_CONTROL=recheck  (Round 1144) takes "the seam already
@@ -151,10 +153,10 @@
  *      guarded writes, 85 with an empty catch, 37 that do something; the
  *      union is in the summary line. Fewer keys than SITE_FLOOR means the
  *      scanner is broken, not that the games stopped remembering.
- *   SIM_STORAGE_WRITES_CONTROL=unnamed  (Round 1210) takes the holdPendingSave
- *                                        call out of the US career board:
- *                                        section 7 must say its NAMED entry
- *                                        names nothing.
+ *   SIM_STORAGE_WRITES_CONTROL=unnamed  (Round 1210) removes the US career
+ *                                        board's retry and both in-flight
+ *                                        holds: section 7 must find no hold
+ *                                        for its NAMED entry.
  *   SIM_STORAGE_WRITES_CONTROL=newsite  (Round 1210) plants a guarded write
  *                                        whose catch calls a setter in a file
  *                                        that has no storage write: section 7
@@ -165,11 +167,11 @@
  *                                        entry stale.
  *   The six below came out of the review of Round 1210 (2026-10-10), which
  *   moved a hold into a function that reads nothing and stayed green:
- *   SIM_STORAGE_WRITES_CONTROL=deadhold moves the US board's hold into a
- *                                        nested function of the same effect
- *                                        that reads nothing: section 7 must
- *                                        say NAMED names nothing although
- *                                        the file still has a hold.
+ *   SIM_STORAGE_WRITES_CONTROL=deadhold moves the US board's retry hold into
+ *                                        a nested function of the same effect
+ *                                        that reads nothing. The in-flight
+ *                                        holds still exist. Section 7 must
+ *                                        say NAMED names nothing.
  *   SIM_STORAGE_WRITES_CONTROL=partial  plants a hook that keeps two refused
  *                                        saves and holds one, with one OWED
  *                                        entry for both: section 7 must call
@@ -183,7 +185,7 @@
  *                                        well: "on two lists".
  *   SIM_STORAGE_WRITES_CONTROL=gone     lists a key no write gives: the
  *                                        entry must be called stale.
- *   SIM_STORAGE_WRITES_CONTROL=floor    narrows the scan to src/lib: the
+ *   SIM_STORAGE_WRITES_CONTROL=floor    narrows the scan to one known file: the
  *                                        floor must refuse the count.
  *      Each of the nine prints FIRED or DID NOT FIRE on the last line, since
  *      a control that aborts exits red just like one that fires (exit 1 is a
@@ -211,7 +213,7 @@ const fail = msg => { failures += 1; console.log('   FAIL  ' + msg); };
 const overrides = new Map();
 function control(file, from, to, unique = false) {
   const full = path.join(ROOT, file);
-  const text = fs.readFileSync(full, 'utf8');
+  const text = overrides.get(full) ?? fs.readFileSync(full, 'utf8');
   if (!text.includes(from) || (unique && text.split(from).length !== 2)) {
     console.error(`REFUSING TO RUN: control ${CONTROL} wants to change "${from}" in ${file} and it is not there.`);
     process.exit(2);
@@ -227,13 +229,31 @@ else if (CONTROL === 'nocatch') control('src/lib/safeStorage.ts', 'try { below.s
 else if (CONTROL === 'rawconsent') control('src/lib/consentPreferences.ts', 'safeLocalStorage.setItem(CONSENT_KEY, JSON.stringify(next));', 'window.localStorage.setItem(CONSENT_KEY, JSON.stringify(next));', true);
 else if (CONTROL === 'shadowseam') control('src/lib/consentPreferences.ts', 'function writeConsentPreferences(purposes: ConsentPurposes): ConsentPreferences {', 'function writeConsentPreferences(purposes: ConsentPurposes, safeLocalStorage = window.localStorage): ConsentPreferences {', true);
 else if (CONTROL === 'seamraw') control('src/lib/safeStorage.ts', 'export const safeLocalStorage: Storage = local.storage;', 'export const safeLocalStorage: Storage = window.localStorage;', true);
+else if (CONTROL === 'sessionseamraw') control('src/lib/safeStorage.ts', 'export const safeSessionStorage: Storage = session.storage;', 'export const safeSessionStorage: Storage = window.sessionStorage;', true);
 else if (CONTROL === 'probe') control('src/lib/safeStorage.ts', 'real.getItem(PROBE_KEY);', "real.setItem(PROBE_KEY, '1'); real.removeItem(PROBE_KEY);");
 else if (CONTROL === 'recheck') control('src/lib/safeStorage.ts', 'if (refusedWrite && !raw && local.real) {', 'if (!raw && local.real) {');
 else if (CONTROL === 'once') control('src/lib/safeStorage.ts', 'if (!probedWrites && !raw && local.real) {', 'if (!raw && local.real) {');
 else if (CONTROL === 'unlearn') control('src/lib/safeStorage.ts', 'localStorage.setItem(key, value);', 'localStorage.setItem(key, value); setRefusedWrite(false);');
 else if (CONTROL === 'held') control('src/lib/safeStorage.ts', 'if (pendingSaves.size > 0) return getStorageTrouble();', '');
-else if (CONTROL === 'unnamed') control('src/components/us-career/UsCareerBoard.tsx', 'return holdPendingSave(() => { retrySave(); return pendingSave.current === null; });', 'return undefined;');
-else if (CONTROL === 'deadhold') control('src/components/us-career/UsCareerBoard.tsx', 'return holdPendingSave(() => { retrySave(); return pendingSave.current === null; });', 'const dead = () => holdPendingSave(() => true); void dead; return undefined;');
+else if (CONTROL === 'unnamed' || CONTROL === 'deadhold') {
+  const file = 'src/components/us-career/UsCareerBoard.tsx';
+  control(file, 'return holdPendingSave(() => { retrySave(); return pendingSave.current === null; });',
+    CONTROL === 'unnamed' ? 'return undefined;' : 'const dead = () => holdPendingSave(() => true); void dead; return undefined;', true);
+  if (CONTROL === 'unnamed') {
+    control(file, 'const stopWaiting = holdPendingSave(() => pendingSave.current === null);', 'const stopWaiting = () => {};', true);
+    control(file, 'const stopWaiting = holdPendingSave(() => false);', 'const stopWaiting = () => {};', true);
+  }
+}
+else if (CONTROL === 'nativeunlink') control('src/components/nrl-manager/NrlWorldCup.tsx', "setSaveFailed(outcome === 'failed');", 'setSaveFailed(false);', true);
+else if (CONTROL === 'classic-nba-hold') {
+  const file = 'src/components/nba-front-office/NbaFrontOfficeBoard.tsx';
+  control(file, 'saveHold.current ??= holdPendingSave(retrySave);', '', true);
+  control(file, 'if (saveWriteFailed && !hasCareerSaveLock()) return holdPendingSave(retrySave);', '', true);
+}
+else if (CONTROL === 'aussie-hold') control('src/hooks/useAussieRulesLeague.ts',
+  'saveHold.current ??= holdPendingSave(() => {', 'saveHold.current ??= ((ignored: () => boolean) => () => { void ignored; })(() => {', true);
+else if (CONTROL === 'soccer-draft-unlink') control('src/hooks/useSoccerPerfectSeason.ts',
+  'if (next && !persistRun(next)) settled = false;', 'if (next) settled = false;', true);
 else if (['newsite', 'stale', 'partial', 'second', 'twolists', 'gone', 'floor'].includes(CONTROL)) { /* set up in section 7, once the scan knows where */ }
 else if (CONTROL) { console.error(`unknown SIM_STORAGE_WRITES_CONTROL=${CONTROL}`); process.exit(2); }
 /** Section 7's planted controls add text at the end of a file, in memory only. */
@@ -288,7 +308,7 @@ const lineOf = (sf, n) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line 
 /** Only the actual nonthrowing seam, never an object with the same spelling.
  *  A second binding anywhere in the file fails closed rather than guessing
  *  which scope owns the receiver. The seam's native writes remain audited. */
-function safeSeamImports(sf) {
+function safeSeamImports(sf, exports) {
   const names = new Set();
   for (const statement of sf.statements) {
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)
@@ -296,7 +316,7 @@ function safeSeamImports(sf) {
     const bindings = statement.importClause?.namedBindings;
     if (!bindings || !ts.isNamedImports(bindings)) continue;
     for (const item of bindings.elements) {
-      if (!item.isTypeOnly && (item.propertyName ?? item.name).text === 'safeLocalStorage') names.add(item.name.text);
+      if (!item.isTypeOnly && exports.has((item.propertyName ?? item.name).text)) names.add(item.name.text);
     }
   }
   const counts = new Map([...names].map(name => [name, 0]));
@@ -340,13 +360,141 @@ function safeSeamBindingHolds() {
     ? store.properties.find(n => ts.isMethodDeclaration(n) && n.name.getText(sf) === 'setItem') : undefined;
   const writes = writer ? calls(writer, n => ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'setItem') : [];
   const returns = ownReturns(constructor);
-  return text(initializer('safeLocalStorage')) === 'local.storage'
-    && text(initializer('local')) === "raw?{storage:window.localStorage,real:null,blocked:false}:resolve('localStorage',noteRefusedWrite)"
-    && returnedStorage.length === 2 && text(returnedStorage[0]) === 'createMemoryStorage(real,onRefused)'
+  const held = new Set();
+  const caught = returnedStorage.length === 2 && text(returnedStorage[0]) === 'createMemoryStorage(real,onRefused)'
     && text(returnedStorage[1]) === 'memory' && text(initializer('memory')) === 'createMemoryStorage()'
     && returns.length === 1 && text(returns[0].expression) === 'storeasStorage'
     && writes.length === 1 && guarded(writes[0]);
+  if (!caught) return held;
+  if (text(initializer('safeLocalStorage')) === 'local.storage'
+    && text(initializer('local')) === "raw?{storage:window.localStorage,real:null,blocked:false}:resolve('localStorage',noteRefusedWrite)") {
+    held.add('safeLocalStorage');
+  }
+  const session = initializer('session');
+  if (text(initializer('safeSessionStorage')) === 'session.storage' && session && ts.isConditionalExpression(session)
+    && text(session.condition) === 'raw' && text(session.whenTrue) === '{storage:window.sessionStorage,real:null,blocked:false}'
+    && ts.isCallExpression(session.whenFalse) && text(session.whenFalse.expression) === 'resolve') {
+    const [name, onRefused] = session.whenFalse.arguments;
+    if (session.whenFalse.arguments.length === 2 && ts.isStringLiteral(name) && name.text === 'sessionStorage'
+      && ts.isArrowFunction(onRefused) && ts.isBlock(onRefused.body) && onRefused.body.statements.length === 0) {
+      held.add('safeSessionStorage');
+    }
+  }
+  return held;
 }
+const FENCE_MODULE = '@/lib/saveFence';
+const only = entries => entries.length === 1 ? entries[0] : undefined;
+const hasModifier = (node, kind) => node.modifiers?.some(modifier => modifier.kind === kind);
+const synchronous = fn => !fn.asteriskToken && !hasModifier(fn, ts.SyntaxKind.AsyncKeyword);
+function matchingNodes(root, test) {
+  const found = [];
+  const walk = node => { if (test(node)) found.push(node); ts.forEachChild(node, walk); };
+  walk(root);
+  return found;
+}
+function boundName(node) {
+  return (ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node)
+    || ts.isImportSpecifier(node) || ts.isImportClause(node) || ts.isNamespaceImport(node)
+    || ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node)
+    || ts.isClassDeclaration(node) || ts.isClassExpression(node) || ts.isEnumDeclaration(node)
+    || ts.isImportEqualsDeclaration(node) || ts.isModuleDeclaration(node))
+    && node.name && ts.isIdentifier(node.name) ? node.name.text : undefined;
+}
+function containingFunction(node) {
+  for (let parent = node.parent; parent; parent = parent.parent) if (isFunction(parent)) return parent;
+}
+
+/** Verify the object the exported factory returns and the caught invocation in its write method. */
+function fenceWriteContract(sf) {
+  const factory = only(sf.statements.filter(node => ts.isFunctionDeclaration(node) && node.name?.text === 'createSaveFence'));
+  if (!factory?.body || !hasModifier(factory, ts.SyntaxKind.ExportKeyword)
+    || hasModifier(factory, ts.SyntaxKind.DefaultKeyword) || !synchronous(factory)) return;
+  const refs = matchingNodes(sf, node => ts.isIdentifier(node) && node.text === factory.name.text);
+  if (!refs.every(ref => ref === factory.name || ts.isCallExpression(ref.parent) && ref.parent.expression === ref)) return;
+  if (matchingNodes(factory, node => node.kind === ts.SyntaxKind.ThisKeyword || ts.isIdentifier(node) && node.text === 'eval').length) return;
+  const result = only(matchingNodes(factory.body, node => ts.isReturnStatement(node) && containingFunction(node) === factory));
+  if (!result?.expression || !ts.isObjectLiteralExpression(result.expression)) return;
+  const methods = new Set();
+  let write;
+  for (const member of result.expression.properties) {
+    if (!member.name || !ts.isIdentifier(member.name) || methods.has(member.name.text)) return;
+    const name = member.name.text;
+    if (ts.isMethodDeclaration(member)) {
+      if (name === 'write') write = member;
+    } else if (ts.isShorthandPropertyAssignment(member)) {
+      const local = only(matchingNodes(factory.body, node => boundName(node) === name));
+      if (!local || !ts.isVariableDeclaration(local) || !ts.isVariableDeclarationList(local.parent)
+        || !(local.parent.flags & ts.NodeFlags.Const) || !local.initializer || !ts.isArrowFunction(local.initializer)
+        || local.parent.parent.parent !== factory.body) return;
+    } else return;
+    methods.add(name);
+  }
+  const parameter = write?.parameters[1]?.name;
+  if (!parameter || !ts.isIdentifier(parameter) || !write.body || !synchronous(write)) return;
+  if (matchingNodes(write, node => ts.isIdentifier(node) && node.text === 'arguments').length) return;
+  const reference = only(matchingNodes(write, node => ts.isIdentifier(node) && node.text === parameter.text && node !== parameter));
+  if (!reference || !ts.isCallExpression(reference.parent) || reference.parent.expression !== reference
+    || containingFunction(reference) !== write || !guarded(reference)) return;
+  const guard = only(write.body.statements.filter(node => ts.isTryStatement(node)
+    && node.tryBlock.pos <= reference.pos && reference.end <= node.tryBlock.end));
+  const compact = node => node.getText(sf).replace(/\s+/g, '');
+  if (!guard?.catchClause || guard.finallyBlock || guard.tryBlock.statements.length !== 1
+    || guard.catchClause.block.statements.length !== 1
+    || compact(guard.tryBlock.statements[0]) !== 'ok=' + parameter.text + '()===true;'
+    || compact(guard.catchClause.block.statements[0]) !== 'ok=false;') return;
+  return { guard, methods };
+}
+
+/** Only count an inline synchronous callback on a local const that never escapes. */
+function fenceImportForWrite(node, contract) {
+  if (!contract) return;
+  const callback = containingFunction(node);
+  if (!callback || !ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback) || !synchronous(callback)) return;
+  const call = callback.parent;
+  if (!ts.isCallExpression(call) || call.arguments[1] !== callback || call.questionDotToken) return;
+  const method = call.expression;
+  if (!ts.isPropertyAccessExpression(method) || method.name.text !== 'write' || method.questionDotToken
+    || !ts.isIdentifier(method.expression)) return;
+  const sf = node.getSourceFile();
+  const owner = method.expression.text;
+  const receiver = only(matchingNodes(sf, entry => boundName(entry) === owner));
+  if (!receiver || !ts.isVariableDeclaration(receiver) || !ts.isVariableDeclarationList(receiver.parent)
+    || !(receiver.parent.flags & ts.NodeFlags.Const)) return;
+  const statement = receiver.parent.parent;
+  if (!ts.isVariableStatement(statement) || hasModifier(statement, ts.SyntaxKind.ExportKeyword) || statement.end > call.getStart(sf)) return;
+  const scope = statement.parent;
+  if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) return;
+  let ancestor = call.parent;
+  while (ancestor && ancestor !== scope) ancestor = ancestor.parent;
+  if (!ancestor || calls(scope, entry => ts.isIdentifier(entry.expression) && entry.expression.text === 'eval').length) return;
+  const initializer = receiver.initializer;
+  if (!initializer || !ts.isCallExpression(initializer) || initializer.questionDotToken || !ts.isIdentifier(initializer.expression)) return;
+  const factory = only(matchingNodes(sf, entry => boundName(entry) === initializer.expression.text));
+  if (!factory || !ts.isImportSpecifier(factory) || factory.isTypeOnly || (factory.propertyName ?? factory.name).text !== 'createSaveFence') return;
+  const clause = factory.parent.parent;
+  if (!ts.isImportClause(clause) || clause.isTypeOnly || !ts.isImportDeclaration(clause.parent)) return;
+  const specifier = clause.parent.moduleSpecifier;
+  if (!ts.isStringLiteral(specifier) || specifier.text !== FENCE_MODULE) return;
+  const refs = matchingNodes(sf, entry => ts.isIdentifier(entry) && entry.text === owner);
+  if (!refs.every(ref => {
+    if (ref === receiver.name) return true;
+    const access = ref.parent;
+    return ts.isPropertyAccessExpression(access) && access.expression === ref && contract.methods.has(access.name.text)
+      && ts.isCallExpression(access.parent) && access.parent.expression === access;
+  })) return;
+  return specifier;
+}
+
+/** Give the scanner a different in-memory source tree for each control. */
+function copyWithReplacement(node, replacement) {
+  const sf = node.getSourceFile();
+  const start = node.getStart(sf);
+  const original = sf.text.slice(start, node.end);
+  if (original === replacement) throw new Error('storage write control must change source');
+  return ts.createSourceFile(sf.fileName, sf.text.slice(0, start) + replacement + sf.text.slice(node.end),
+    ts.ScriptTarget.Latest, true, sf.scriptKind);
+}
+
 /** Every file under src that ships: no test, no spec, no outcomes file and
  *  nothing under a test folder. A path is put on forward slashes before the
  *  filter reads it, so this PC and the Linux runner scan the same files
@@ -388,21 +536,25 @@ const ALLOWED = [
 ];
 
 let consentControlFired = false;
-console.log('1. every storage write is caught, uses the unshadowed safe seam, or is allowed with a reason that still holds');
+let sessionControlFired = false;
+console.log('1. every storage write is caught, uses a verified storage seam or fence, or is allowed with a reason that still holds');
 {
   const files = sourceFiles();
-  const seamBinding = safeSeamBindingHolds();
-  if (!seamBinding) fail('safeLocalStorage no longer resolves to the caught memory-backed writer; imported calls cannot be exempted');
+  const seamBindings = safeSeamBindingHolds();
+  const brokenSeams = ['safeLocalStorage', 'safeSessionStorage'].filter(name => !seamBindings.has(name));
+  if (brokenSeams.length) fail('cannot verify the caught memory-backed writer for ' + brokenSeams.join(' and '));
   let total = 0;
   let inTry = 0;
   let viaSeam = 0;
   let allowed = 0;
   let withWrites = 0;
   const offenders = [];
+  const localFences = [];
+  const fence = fenceWriteContract(parse(path.join(SRC, 'lib', 'saveFence.ts')));
   for (const full of files) {
     if (!read(full).includes('.setItem(')) continue;
     const sf = parse(full);
-    const safeImports = seamBinding ? safeSeamImports(sf) : new Set();
+    const safeImports = safeSeamImports(sf, seamBindings);
     const writes = calls(sf, n => ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'setItem');
     if (!writes.length) continue;
     withWrites += 1;
@@ -410,10 +562,16 @@ console.log('1. every storage write is caught, uses the unshadowed safe seam, or
       total += 1;
       if (guarded(w)) { inTry += 1; continue; }
       if (ts.isIdentifier(w.expression.expression) && safeImports.has(w.expression.expression.text)) { viaSeam += 1; continue; }
+      const fenceModule = fenceImportForWrite(w, fence);
+      if (fenceModule) {
+        localFences.push({ w, fenceModule, site: rel(full) + ':' + lineOf(sf, w) });
+        continue;
+      }
       const entry = ALLOWED.find(a => a.file === rel(full) && a.owner === ownerName(w));
       if (!entry) {
         offenders.push(`${rel(full)}:${lineOf(sf, w)}  ${w.getText(sf).slice(0, 80)}`);
         if (rel(full) === 'src/lib/consentPreferences.ts' && ownerName(w) === 'writeConsentPreferences') consentControlFired = true;
+        if (rel(full) === 'src/components/missing-xi/FullXiRecall.tsx' && w.getText(sf) === 'safeSessionStorage.setItem(selectionKey, id)') sessionControlFired = true;
         continue;
       }
       const broken = entry.holds(sf, w);
@@ -421,12 +579,31 @@ console.log('1. every storage write is caught, uses the unshadowed safe seam, or
       else allowed += 1;
     }
   }
+  if (localFences.length) {
+    // Removing the catch from the actual factory must expose each accepted write.
+    const unguarded = fenceWriteContract(copyWithReplacement(fence.guard, fence.guard.tryBlock.getText()));
+    let rejectedBindings = 0;
+    for (const { w, fenceModule, site } of localFences) {
+      if (unguarded) fail('local fence catch-removal control did not expose ' + site);
+      // Keep the callback and its receiver spelling, but import the factory from a different module.
+      const wrongModule = "'./untrustedFence'";
+      const copy = copyWithReplacement(fenceModule, wrongModule);
+      const start = w.getStart();
+      const offset = fenceModule.end < start ? start + wrongModule.length - fenceModule.getWidth() : start;
+      const copiedWrite = only(calls(copy, call => call.getStart() === offset && call.getText() === w.getText()));
+      if (!copiedWrite || guarded(copiedWrite) || fenceImportForWrite(copiedWrite, fence)) {
+        fail('local fence wrong-binding control did not expose ' + site);
+      } else rejectedBindings += 1;
+    }
+    console.log('           ' + localFences.length + ' writes through verified local fences: ' + localFences.map(item => item.site).join(', '));
+    if (!unguarded && rejectedBindings === localFences.length) ok('local fence controls rejected catch removal and wrong binding at all ' + localFences.length + ' sites');
+  }
   if (total < 100) fail(`only ${total} .setItem calls found in src: the scan is not reading the tree it thinks it is`);
   if (offenders.length) {
     fail(`${offenders.length} storage write(s) that can throw into a render, an effect or a handler:`);
     for (const o of offenders) console.log('           ' + o);
     console.log('           use safeSetItem from @/lib/safeStorage, or guard the write where it is made');
-  } else ok(`${total} .setItem calls in ${withWrites} files: ${inTry} inside a try of their own function, ${viaSeam} through the unshadowed safe seam, ${allowed} allowed, 0 that can throw`);
+  } else ok(`${total} .setItem calls in ${withWrites} files: ${inTry} inside a try of their own function, ${viaSeam} through the unshadowed safe seam, ${localFences.length} through a verified fence, ${allowed} allowed, 0 that can throw`);
 }
 
 console.log('2. the storage seam is the first thing src/main.tsx imports');
@@ -535,22 +712,58 @@ console.log('6. "full" is taken back in one place, the recheck, and never while 
    scan gives it there. Reasons name the line that shows them, as read on
    2026-10-10; the keys, not the lines, are what the harness holds. */
 const NAMED = [
+  { file: 'src/hooks/useGame.ts', keys: ['state:saveFailed'],
+    why: 'each Footle practice or Unlimited draft holds its exact bytes and checks the previous local save before retrying' },
+  { file: 'src/hooks/useAussieRulesManager.ts', keys: ['state:storageNotice'],
+    why: 'the short season holds its exact refused bytes for an explicit retry and the app reload seam until the saved source moves' },
+  { file: 'src/lib/connectionsDraftStorage.ts', keys: ['write:writeDraft'],
+    why: 'each Daily or Unlimited key holds the exact refused notes and retries while its accepted source still matches' },
+  { file: 'src/pages/RankEm.tsx', keys: ['keeps:saveCircuit'],
+    why: 'queued and refused circuit results stay held until the exact prepared bytes are accepted or another tab owns the slot' },
+  { file: 'src/hooks/useStadiumTycoon.ts', keys: ['state:ticketSaveFailed', 'write:writeStadium'],
+    why: 'the ticket retry uses the original stadium key and checked owner while the app waits on the refused save' },
+  { file: 'src/pages/WhoAmI.tsx', keys: ['state:saveRefused', 'write:writeRound'],
+    why: 'the refresh hold retries the exact current round or releases it after a newer tab owns the slot' },
+  { file: 'src/pages/FantasyDraft.tsx', keys: ['state:pickRetry'],
+    why: 'the current draft holds the same pick or final removal until storage reads back' },
+  { file: 'src/pages/NrlTeamManager.tsx', keys: ['state:saveFailed', 'keeps:persist'],
+    why: 'a refused NRL season mutation holds its exact current draft through the same locked writer' },
+  { file: 'src/components/game/CareerShortlist.tsx', keys: ['state:saveRefused', 'keeps:safeSetItem'],
+    why: 'the latest shortlist stays held and the retry compares it with the original accepted keys' },
+  { file: 'src/components/higher-lower/ConfidenceChallenge.tsx', keys: ['state:saveRefused', 'keeps:safeSetItem'],
+    why: 'the complete guess and score remain held until the exact bytes or a newer peer record read back' },
+  { file: 'src/components/game/FinalsSprintPreview.tsx', keys: ['state:practiceSaveRefused', 'keeps:safeSetItem'],
+    why: 'the practice receipt holds a refused write for exact retry, and Daily reveals each step after its own confirmed write' },
+  { file: 'src/components/tycoon/MatchdayDirector.tsx', keys: ['state:saveRefused', 'keeps:safeSetItem', 'keeps:retrySave'],
+    why: 'the current receipt and source stay paired during retry even while the director room is hidden' },
+  { file: 'src/hooks/useSoccerPerfectSeason.ts', keys: ['keeps:safeSetItem'],
+    why: 'the refresh callback retries the active or final save separately for each mode against its accepted bytes' },
+  { file: 'src/hooks/useContractChaos.ts', keys: ['keeps:safeSetItem'],
+    why: 'the held signing retries under its lock and only shows the career after exact acceptance or a matching recent receipt' },
+  { file: 'src/lib/tycoonRewards.ts', keys: ['write:saveLedger'],
+    why: 'refused gem receipts and pack dismissals wait for exact acceptance or a matching receipt from another tab' },
+  { file: 'src/hooks/useGamePicks.ts', keys: ['write:savePaths', 'keeps:savePaths'],
+    why: 'the tab keeps only the refused changes and retries them against the newest saved picks before app refresh' },
+  { file: 'src/hooks/useAussieRulesLeague.ts', keys: ['write:savePrepared'],
+    why: 'ordinary play and retry retain exact prepared bytes until a checked write or ownership moves' },
   { file: 'src/components/us-career/UsCareerBoard.tsx', keys: ['state:saveFailure'],
-    why: 'the effect under retrySave holds the save while saveFailed (saveFailure !== null) is true, Round 1144' },
+    why: 'the refusal effect retries the same pending athlete bytes or removal with a source check under the career lock; the shorter in-flight holds only protect queued work' },
   { file: 'src/pages/SoccerCareer.tsx', keys: ['state:saveFailed'],
     why: 'the page retries the latest fenced career save before an app refresh while the save warning is active' },
-  { file: 'src/components/front-office/FrontOfficeBoard.tsx', keys: ['state:saveWriteFailed'],
-    why: 'the active board retries its most recent serialized save before an app refresh while the save warning is active' },
-  { file: 'src/components/front-office/FrontOfficeBoard.tsx', keys: ['write:retryLegacyDraft'],
-    why: 'the held legacy recap retries the same serialized draft after checking the original and its backup' },
-  { file: 'src/components/college-dynasty/CollegeDynastyBoard.tsx', keys: ['write:retryRecruitingLoad'],
-    why: 'the held college recap retries the same recruiting class and portal after checking the original and its backup' },
-  { file: 'src/components/nhl-front-office/NhlFrontOfficeBoard.tsx', keys: ['state:recapWrite', 'keeps:retryLegacyDraft'],
-    why: 'the effect holds the first draft save from an older recap until it can keep the verified original and save the draft' },
-  { file: 'src/components/mlb-front-office/MlbFrontOfficeBoard.tsx', keys: ['state:recapWrite', 'keeps:retryLegacyDraft'],
-    why: 'the effect holds the first draft save from an older recap until the verified original and the pending draft can both be saved' },
+  { file: 'src/hooks/useLocalCareerSave.ts', keys: ['write:mutate'],
+    why: 'the shared local writer holds queued and refused career bytes until its checked retry writes them or discovers a moved slot' },
+  { file: 'src/components/college-dynasty/CollegeDynastyBoard.tsx', keys: ['write:commitDraft', 'keeps:retrySave'],
+    why: 'the retry holds and compares the source before committing the same draft under the shared save lock' },
   { file: 'src/components/nrl-manager/NrlWorldCup.tsx', keys: ['state:saveFailed', 'keeps:safeSetItem'],
-    why: 'the effect holds refused World Cup progress and retries the current run before reload or returning to the club screen' },
+    why: 'the verdict sets the save warning and holds the same refused World Cup run before a reload' },
+  { file: 'src/hooks/useClubManager.ts', keys: ['state:saveFailed', 'keeps:saveCareer', 'keeps:persist', 'keeps:retrySave'],
+    why: 'the ordinary and rollover writers hold the latest career until it is acknowledged or the slot moves' },
+  { file: 'src/hooks/useHallOfChampions.ts', keys: ['keeps:retrySave'],
+    why: 'the museum holds its latest snapshot through the save lock and a refused write' },
+  { file: 'src/components/nba-front-office/NbaFrontOfficeBoard.tsx', keys: ['state:saveWriteFailed', 'keeps:writeFranchiseSave'],
+    why: 'the pending native franchise writer and the legacy refusal effect both retain the exact prepared snapshot' },
+  { file: 'src/hooks/useRebuild.ts', keys: ['keeps:persist'],
+    why: 'the queued writer holds the latest draft through a refusal and retries through the same queue' },
 ];
 const NOTHING_HELD = [
   /* the seam and the pieces around it: none of them is a game's progress */
@@ -558,11 +771,13 @@ const NOTHING_HELD = [
     why: 'the seam itself: its catches are how it learns the store is full' },
   { file: 'src/lib/freshBuild.ts', keys: ['write:check', 'write:reloadOnceForStaleChunk', 'keeps:reloadOnceForStaleChunk'],
     why: 'reload once markers in session storage; a refused marker means no reload, and it asks settlePendingSaves first' },
+  { file: 'src/lib/usCareerCreatorDraft.ts', keys: ['keeps:safeSetItem'],
+    why: 'the checked writer returns a result without staging an overlay; useUsCareerCreatorDraftSave holds the pending setup and checks its source again before retrying' },
   { file: 'src/components/RouteErrorBoundary.tsx', keys: ['keeps:reloadOnceForStaleChunk'],
     why: 'the same reload once marker, asked from the error boundary' },
   { file: 'src/lib/brokenSaveRecovery.ts', keys: ['write:copyAside', 'write:restoreBackup', 'write:dismissBackup'],
     why: 'recovery of a save that would not open: each answers its caller and leaves the stored bytes where they were (Round 1219 moved the guarded write of moveAside into copyAside)' },
-  { file: 'src/lib/saveKeeper.ts', keys: ['write:stageRestore', 'write:applyPending'],
+  { file: 'src/lib/saveKeeper.ts', keys: ['write:stageRestore', 'write:applyStaged'],
     why: 'a put back that cannot be staged or applied changes nothing: the save stays at its key, the backup stays kept aside, and the card says so (Round 1219)' },
   { file: 'src/lib/cmSavePointsStore.ts', keys: ['write:writePointsIndex'],
     why: 'the save points index (Round 1513): a refused write answers false, the screen says nothing was saved, and the career is not touched' },
@@ -571,8 +786,6 @@ const NOTHING_HELD = [
   { file: 'src/lib/completions.ts', keys: ['write:getGuestHandle'],
     why: 'a guest handle kept for the visit when it cannot be stored: a name, not progress' },
   /* a flag that says "seen", not a save */
-  { file: 'src/pages/CollegeGrid.tsx', keys: ['state:showRules'],
-    why: 'the rules seen flag could not be read or written, so the rules show again' },
   { file: 'src/components/conquest/ImperialismBoardShared.tsx', keys: ['write:(anonymous)'],
     why: 'the help seen flag: refused, the help does not open by itself' },
   { file: 'src/components/soccer-career/SquadSheet.tsx', keys: ['write:markHintShown'],
@@ -588,12 +801,28 @@ const NOTHING_HELD = [
     why: 'the selected file holds the original career, and retry checks an empty slot again before starting the import' },
   { file: 'src/lib/nrlPortable.ts', keys: ['write:commitImportedCareer'],
     why: 'the selected file holds the original career, and retry checks the empty slot, checkpoint and fence again' },
-  { file: 'src/lib/nrlSaveSlots.ts', keys: ['write:replaceWithSeasonCheckpoint'],
-    why: 'the saved season point and verified recovery copy stay available while the slot is checked again' },
+  { file: 'src/lib/nrlSaveSlots.ts', keys: ['keeps:safeSetItem'],
+    why: 'the fenced raw writer returns a refusal or moved verdict to its owning route before the route commits the selected bytes' },
+  { file: 'src/lib/nrlSaveSlots.ts', keys: ['write:saveNrlCheckpoint', 'write:restoreNrlCheckpoint', 'write:replaceWithSeasonCheckpoint'],
+    why: 'a refused optional copy leaves the active save in place, and a refused restore preserves the original saved career and checkpoint for another attempt' },
+  { file: 'src/lib/soccerCareerCheckpoint.ts', keys: ['write:keepSoccerCareerCheckpoint'],
+    why: 'the optional checkpoint runs only after the active slot is verified and does not write to that slot' },
+  { file: 'src/lib/soccerCareerCompletedRecords.ts', keys: ['write:retainCompletedRecord'],
+    why: 'the candidate comes from the accepted career save, which stays available until the record is confirmed' },
+  { file: 'src/lib/rebuildSave.ts', keys: ['keeps:safeSetItem'],
+    why: 'the checked writer returns a failure result. The useRebuild queue retains and retries its prepared draft' },
+  { file: 'src/hooks/useHallOfChampions.ts', keys: ['keeps:safeSetItem'],
+    why: 'the lower writer returns a failure result to retrySave, which keeps the museum snapshot in the separately verified save hold' },
   { file: 'src/lib/clubManagerCheckpoint.ts', keys: ['write:keepClubManagerCheckpoint', 'write:replaceWithCheckpoint'],
     why: 'the completed rollover is verified before the optional checkpoint write; a refused restore already has a saved checkpoint and requires new confirmation' },
-  { file: 'src/hooks/useAussieRulesLeague.ts', keys: ['write:switchNames'],
+  { file: 'src/hooks/useAussieRulesLeague.ts', keys: ['write:writeClubNames'],
     why: 'the name change advances no gameplay, and a refused switch leaves either the original career or its exact recovery copy available for retry' },
+  { file: 'src/components/fight-gym/FightGymBoard.tsx', keys: ['keeps:persist'],
+    why: 'the shared career hook owns the queued and refused coaching turn and publishes the change after readback' },
+  { file: 'src/components/fight-promoter/FightPromoterBoard.tsx', keys: ['keeps:persist'],
+    why: 'the shared career hook owns the queued promotion and the sport switch settles its held save before closing the board' },
+  { file: 'src/components/fight-career/FightCareerBoard.tsx', keys: ['write:keepPastFighter', 'keeps:keepPastFighter', 'keeps:persist'],
+    why: 'an archive failure leaves the retired fighter active, and a reset verifies that same archive first. The shared local writer holds active turns and resets until acknowledged' },
   { file: 'src/lib/clubManagerHandOver.ts', keys: ['write:writeParked', 'keeps:saveCareer', 'keeps:writeParked', 'keeps:switchSlot'],
     why: 'handOverCareer, Hot Seat\'s hand over to Club Manager (Round 1592): a refused write answers "failed" with every career where it was (the parked write is taken back out, a refused swap rolls itself back, a replaced career\'s kept aside copy is removed), and the run stays in the hot seat save' },
   { file: 'src/lib/rankEmCircuit.ts', keys: ['write:saveCircuit'],
@@ -601,18 +830,43 @@ const NOTHING_HELD = [
   /* Round 1330: the soccer save's write runs inside saveFence.write */
   { file: 'src/pages/SoccerCareer.tsx', keys: ['write:saveCareer'],
     why: 'answers false and holds nothing itself; saveFence.write hands the answer back to saveCurrentCareer, which keeps it as state:saveFailed, listed under NAMED' },
+  { file: 'src/pages/FantasyDraft.tsx', keys: ['state:draftNotice'],
+    why: 'the text describes the result of the source check or refused pick, and pickRetry names the held choice' },
+  { file: 'src/components/club-manager/CalendarScreen.tsx', keys: ['state:friendlySaveError'],
+    why: 'the selection stays available for another invitation, and the manager shows scores from the accepted career' },
+  { file: 'src/components/club-manager/ContractsCard.tsx', keys: ['state:termSaveError'],
+    why: 'only a confirmed renewal clears the player and term selection, and the signed contract comes from the accepted career' },
+  { file: 'src/components/club-manager/HistoricalMatchesScreen.tsx', keys: ['keeps:safeSetItem'],
+    why: 'under the match lock the latest accepted period stays visible until the exact new period reads back' },
+  { file: 'src/components/budget-builder/BudgetBuilderBoard.tsx', keys: ['keeps:safeSetItem'],
+    why: 'a refused cup entry keeps the accepted cup and its original score for another attempt' },
+  { file: 'src/lib/missingXiUnlimitedDraft.ts', keys: ['write:writeMissingXiUnlimitedDraft', 'keeps:safeSetItem'],
+    why: 'the exact save or deletion result controls publication of the next board, and a refusal leaves the earlier board available' },
+  { file: 'src/components/soccer-career/SoccerCareerOverlays.tsx', keys: ['keeps:safeSetItem'],
+    why: 'the optional finished record is derived from the accepted career that the page keeps through a refused copy' },
+  { file: 'src/components/ufc/UfcDivisionRun.tsx', keys: ['keeps:safeSetItem'],
+    why: 'the saved fighter and remaining guesses change only after the next exact move is accepted' },
+  { file: 'src/components/missing-xi/FullXiRecall.tsx', keys: ['keeps:safeSetItem'],
+    why: 'a refused attempt leaves the accepted recall and typed input available for retry' },
+  { file: 'src/components/missing-xi/ScoutSheet.tsx', keys: ['keeps:safeSetItem'],
+    why: 'a refused note or reveal retains the previous accepted scout sheet and its credit balance' },
+  { file: 'src/hooks/useLineupBuilder.ts', keys: ['keeps:safeSetItem'],
+    why: 'the reviewed XI stays available and the new approach or settled result appears after the corresponding exact write' },
+  { file: 'src/lib/nhlPerfectSeasonDraft.ts', keys: ['keeps:safeSetItem'],
+    why: 'the draft writer passes refusal to the route which owns the original save and the exact held draft for retry' },
+  { file: 'src/hooks/useMysteryBox.ts', keys: ['state:swapSaveFailed'],
+    why: 'the shared career writer holds the exact swap and only settles the visible draft once it has read back' },
   { file: 'src/lib/squadDeal.ts', keys: ['write:saveScore'],
     why: 'a refused leaderboard row is dropped and the stored board is answered; nothing waits for a retry' },
   { file: 'src/hooks/useHofOrBust.ts', keys: ['keeps:safeSetItem'],
     why: 'a vote the browser will not keep is not sent, so one player is never counted once a visit; the verdict still shows' },
-  { file: 'src/hooks/useStadiumTycoon.ts', keys: ['state:gearSaveBlocked', 'write:step'],
+  { file: 'src/hooks/useStadiumTycoon.ts', keys: ['state:sponsorSaveError', 'state:seasonTicketSaveError', 'state:juniorSaveError',
+    'state:programmeSaveError', 'state:scoutingSaveError', 'state:standsConstructionSaveError', 'state:expansionTargetSaveFailed'],
+    why: 'each warning leaves the exact stadium before the offer, and the next attempt starts from the same ground and cash' },
+  { file: 'src/hooks/useStadiumTycoon.ts', keys: ['state:gearSaveBlocked'],
     why: 'title equipment is only awarded after the match is saved: refused, no equipment is added (allowGear = false)' },
-  { file: 'src/hooks/useStadiumTycoon.ts', keys: ['state:setPieceError'],
-    why: 'a kick that cannot be saved is not opened: doBeginSetPiece returns before commit' },
-  { file: 'src/hooks/useStadiumTycoon.ts', keys: ['write:doPrestige'],
-    why: 'a sale that cannot be saved does not happen: doPrestige returns false before the state changes' },
-  { file: 'src/hooks/useStadiumTycoon.ts', keys: ['write:doSetPieceResult'],
-    why: 'a goal that cannot be saved is not awarded: "save-failed" is answered before commit' },
+  { file: 'src/hooks/useStadiumTycoon.ts', keys: ['state:saveActionFailed'],
+    why: 'the lock or write refusal leaves the previous stadium state and cash in place, and the user can take the action again' },
   { file: 'src/components/tycoon/TycoonSaleReview.tsx', keys: ['state:saveFailed'],
     why: 'the sale was refused (doPrestige answered false): the notice says so and the ground is as it was' },
   { file: 'src/hooks/useWonderkidFactory.ts', keys: ['state:academySaveBlocked', 'state:packSaveBlocked', 'state:gearSaveBlocked', 'write:persist', 'keeps:persist'],
@@ -620,6 +874,10 @@ const NOTHING_HELD = [
   /* Round 1570: a Hall wall plaque is derived from the retired career's own save, never progress of its own */
   { file: 'src/components/us-career/UsCareerBoard.tsx', keys: ['state:wallRefused'],
     why: 'the Hall wall plaque the browser refused: it is built from the retired career, which is still on its own save, so the next load puts it up again; the state only lets the wall say this player was not kept' },
+  { file: 'src/components/mlb-front-office/MlbFrontOfficeBoard.tsx', keys: ['state:rotationSaveError', 'state:farmSaveError', 'state:developmentSaveError', 'state:bullpenSaveError', 'state:octoberSaveError'],
+    why: 'the roster or lineup choice updates the board only after a verified write; a refused choice can be selected again and leaves the existing franchise in place' },
+  { file: 'src/components/nhl-front-office/NhlFrontOfficeBoard.tsx', keys: ['state:trialSaveFailed', 'state:shortlistSaveFailed'],
+    why: 'the goalie trial or shortlist updates the board only after a verified write; a refused choice can be selected again and leaves the existing franchise in place' },
   /* "the save on disk was bad", which is not a refused write */
   { file: 'src/pages/SoccerCareer.tsx', keys: ['state:saveError'],
     why: 'true when the stored save could not be opened (restoredSave.invalid), not when a write was refused' },
@@ -627,35 +885,12 @@ const NOTHING_HELD = [
     why: 'the stored save could not be opened; the page offers to delete it' },
   { file: 'src/components/nhl-front-office/NhlFrontOfficeBoard.tsx', keys: ['state:saveError'],
     why: 'the stored save could not be opened; the page offers to delete it' },
-  { file: 'src/components/mlb-front-office/MlbFrontOfficeBoard.tsx', keys: ['state:draftSaveError'],
-    why: 'the stored save holds invalid draft information; it is still stored and the page offers to delete it' },
+  { file: 'src/components/mlb-front-office/MlbFrontOfficeBoard.tsx', keys: ['state:saveError'],
+    why: 'invalid draft or postseason data stops the board from advancing and the existing save remains on disk' },
   { file: 'src/hooks/useClubManager.ts', keys: ['keeps:switchSlot'],
     why: 'a refused switch of manager leaves the active career where it was (switchSlot rolled it back)' },
 ];
-const OWED = [
-  { file: 'src/hooks/useGame.ts', keys: ['state:practiceSaveFailed', 'state:unlimitedSaveFailed'], owner: 'the other lane', listed: '2026-10-10',
-    why: 'the Footle practice run and the unlimited session play on in the page ("reloading may lose your progress")' },
-  { file: 'src/pages/RankEm.tsx', keys: ['state:saveFailed', 'keeps:saveCircuit'], owner: 'the other lane', listed: '2026-10-10',
-    why: 'the circuit plays on in the page after saveCircuit answers false' },
-  { file: 'src/hooks/useClubManager.ts', keys: ['state:saveFailed', 'keeps:saveCareer'], owner: 'this lane, after Release AT lands (the train edits this file)', listed: '2026-10-10',
-    why: 'the career plays on in the page under a banner while saveCareer answers false' },
-  { file: 'src/hooks/useAussieRulesLeague.ts', keys: ['state:storageNotice'], owner: 'this lane', listed: '2026-10-10',
-    why: '"Your season is running here, but this browser could not save it": the season lives in the page' },
-  { file: 'src/hooks/useAussieRulesManager.ts', keys: ['state:storageNotice'], owner: 'this lane', listed: '2026-10-10',
-    why: 'the same words and the same shape as the league hook' },
-  { file: 'src/hooks/useStadiumTycoon.ts', keys: ['state:ticketSaveFailed', 'keeps:saveTicketState'], owner: 'to be named by the lead', listed: '2026-10-10',
-    why: 'a ticket policy is committed to the page first and saved after; refused, the card offers a retry and the seam is not told' },
-  { file: 'src/lib/tycoonRewards.ts', keys: ['write:saveLedger'], owner: 'to be named by the lead', listed: '2026-10-10',
-    why: 'a refused ledger write sets memoryOnly: the gems last for this visit only' },
-  { file: 'src/hooks/useMmaPromotion.ts', keys: ['write:change'], owner: 'to be named by the lead', listed: '2026-10-10',
-    why: 'a refused write sets blocked.current and the session carries on in the page under its notice' },
-  { file: 'src/hooks/useNbaConnections.ts', keys: ['state:notesWarning'], owner: 'to be named by the lead (low: scratch notes, the daily result has its own save)', listed: '2026-10-10',
-    why: 'the working groups stay in the page when their write is refused' },
-  { file: 'src/hooks/useNhlConnections.ts', keys: ['state:notesWarning'], owner: 'to be named by the lead (low: scratch notes, the daily result has its own save)', listed: '2026-10-10',
-    why: 'the working groups stay in the page when their write is refused' },
-  { file: 'src/hooks/useGamePicks.ts', keys: ['write:toggle'], owner: 'to be named by the lead (low: a list of pinned games, not a game)', listed: '2026-10-10',
-    why: 'pinned games are kept for the visit when their write is refused' },
-];
+const OWED = [];
 /* Measured on 2026-10-10: 56 keys in 32 files (1 named, 39 with nothing held,
    16 owed; 55 before a function's second write got a key of its own). Well under that and the scan is not reading the tree it thinks
    it is. */
@@ -697,14 +932,11 @@ let owedTotal = 0;
     plant(rel(bare), "function plantedRefusedSave(setPlantedNotice: (v: boolean) => void) { try { localStorage.setItem('planted', '1'); } catch { setPlantedNotice(true); } }");
     aim.what = `${rel(bare)} state:plantedNotice`;
   }
-  if (CONTROL === 'stale') {
-    const entry = OWED.find(o => o.keys.some(k => k.startsWith('state:')));
-    if (!entry) { console.error('REFUSING TO RUN: control stale found no OWED entry with a state to plant a hold for.'); process.exit(2); }
-    const state = entry.keys.find(k => k.startsWith('state:')).slice('state:'.length);
-    plant(entry.file, `function plantedHold() { if (!${state}) return undefined; return holdPendingSave(() => true); }`);
-    aim.what = `${entry.file} ${entry.keys.join(' + ')}`;
-  }
-  if (CONTROL === 'unnamed' || CONTROL === 'deadhold') aim.what = `${NAMED[0].file} ${NAMED[0].keys.join(' + ')}`;
+  if (CONTROL === 'unnamed' || CONTROL === 'deadhold') aim.what = 'src/components/us-career/UsCareerBoard.tsx state:saveFailure';
+  if (CONTROL === 'nativeunlink') aim.what = 'src/components/nrl-manager/NrlWorldCup.tsx state:saveFailed + keeps:safeSetItem';
+  if (CONTROL === 'classic-nba-hold') aim.what = 'src/components/nba-front-office/NbaFrontOfficeBoard.tsx state:saveWriteFailed + keeps:writeFranchiseSave';
+  if (CONTROL === 'aussie-hold') aim.what = 'src/hooks/useAussieRulesLeague.ts write:savePrepared';
+  if (CONTROL === 'soccer-draft-unlink') aim.what = 'src/hooks/useSoccerPerfectSeason.ts keeps:safeSetItem';
   /* The controls below bring their own file and their own list entry, so
      they keep working whatever the lists hold on the day. */
   const plantFile = () => {
@@ -712,6 +944,12 @@ let owedTotal = 0;
     if (!bare) { console.error(`REFUSING TO RUN: control ${CONTROL} found no file without a storage write to plant in.`); process.exit(2); }
     return rel(bare);
   };
+  if (CONTROL === 'stale') {
+    const file = plantFile();
+    plant(file, "function usePlantedStaleSave() { const [plantedBlocked, setPlantedBlocked] = useState(false); const save = () => { try { localStorage.setItem('planted-stale', '1'); } catch { setPlantedBlocked(true); } }; useEffect(() => { if (!plantedBlocked) return undefined; return holdPendingSave(() => true); }, [plantedBlocked]); return save; }");
+    OWED.push({ file, keys: ['state:plantedBlocked'], owner: 'the control', listed: 'in memory', why: 'the save hold already exists' });
+    aim.what = `${file} state:plantedBlocked`;
+  }
   if (CONTROL === 'partial') {
     const file = plantFile();
     plant(file, "function usePlantedTwoSaves() { const [plantedOneBlocked, setPlantedOneBlocked] = useState(false); const [plantedTwoBlocked, setPlantedTwoBlocked] = useState(false); const saveOne = () => { try { localStorage.setItem('planted-one', '1'); } catch { setPlantedOneBlocked(true); } }; const saveTwo = () => { try { localStorage.setItem('planted-two', '1'); } catch { setPlantedTwoBlocked(true); } }; useEffect(() => { if (!plantedOneBlocked) return undefined; return holdPendingSave(() => true); }, [plantedOneBlocked]); return { saveOne, saveTwo, plantedTwoBlocked }; }");
@@ -734,8 +972,15 @@ let owedTotal = 0;
   }
   if (CONTROL === 'floor') aim.what = 'the floor';
 
-  const files = CONTROL === 'floor' ? sourceFiles().filter(f => rel(f).startsWith('src/lib/')) : sourceFiles();
-  if (CONTROL === 'floor') console.log(`   control floor: the scan reads src/lib alone, ${files.length} of ${sourceFiles().length} files, in memory`);
+  const allFiles = sourceFiles();
+  const files = CONTROL === 'floor' ? allFiles.filter(f => rel(f) === 'src/hooks/useGame.ts') : allFiles;
+  if (CONTROL === 'floor') {
+    if (files.length !== 1 || files.length === allFiles.length) {
+      console.error('REFUSING TO RUN: the floor control did not narrow the scan to one known source file.');
+      process.exit(2);
+    }
+    console.log(`   control floor: the scan reads ${rel(files[0])} alone, one of ${allFiles.length} files, in memory`);
+  }
   /** file -> key -> the first line that gave it */
   const sites = new Map();
   const add = (file, key, line) => {
@@ -755,7 +1000,8 @@ let owedTotal = 0;
   };
   const parsed = new Map();
   const tree = full => { if (!parsed.has(full)) parsed.set(full, parse(full)); return parsed.get(full); };
-  const answers = new Set(['safeSetItem']);
+  // A retry may refuse before the raw write when a native lock is pending.
+  const answers = new Set(['safeSetItem', 'retrySave']);
   let guardedWrites = 0;
   let emptyCatches = 0;
   for (const full of files) {
@@ -829,21 +1075,75 @@ let owedTotal = 0;
    *  the function that calls holdPendingSave (the innermost one, an effect's
    *  own callback, with the retry it hands over) must spell one of the key's
    *  names, or the hook call it is handed to must list one in its
-   *  dependencies. The climb stops there. It used to go on through every
+   *  dependencies. A verdict callback may also publish the failure state and
+   *  hold the write on the same branch. The climb stops at that callback.
+   *  It used to go on through every
    *  enclosing function, and the outermost is the component or hook that
    *  declares the state, so one hold anywhere in a hook passed for every save
    *  the hook keeps (review of Round 1210, both reviewers; the controls
    *  deadhold and partial hold this). */
+  /** Follow direct calls from an identifier handed to a hold. Search the
+   *  nearest lexical binding and the retry's body. A callback listed for
+   *  useCallback or useEffect dependencies is not a call. */
+  const localCallback = identifier => {
+    const name = identifier.text;
+    for (let scope = identifier.parent; scope; scope = scope.parent) {
+      if (isFunction(scope) && scope.parameters.some(p => p.name.getText() === name)) return undefined;
+      if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue;
+      for (const statement of scope.statements) {
+        if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) return statement;
+        if (!ts.isVariableStatement(statement)) continue;
+        const bound = statement.declarationList.declarations.find(row => row.name.getText() === name);
+        if (!bound) continue;
+        const initializer = bound.initializer;
+        if (initializer && isFunction(initializer)) return initializer;
+        if (initializer && ts.isCallExpression(initializer) && calleeName(initializer) === 'useCallback'
+          && initializer.arguments[0] && isFunction(initializer.arguments[0])) return initializer.arguments[0];
+        return undefined;
+      }
+    }
+    return undefined;
+  };
+  const holdCallsWriter = (retry, names, reached = new Set()) => {
+    if (!retry || !ts.isIdentifier(retry)) return false;
+    const callback = localCallback(retry);
+    if (!callback?.body || reached.has(callback)) return false;
+    reached.add(callback);
+    const visit = node => {
+      if (isFunction(node)) return undefined;
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)
+        && (names.has(node.expression.text) || holdCallsWriter(node.expression, names, reached))) return true;
+      return ts.forEachChild(node, visit);
+    };
+    return visit(callback.body) === true;
+  };
+
   const holdsKey = (file, key) => {
     const sf = tree(path.join(ROOT, file));
     const names = spellings(sf, key);
     if (!names) return false;
     const spells = node => { let found = false; each(node, c => { if (ts.isIdentifier(c) && names.has(c.text)) found = true; }); return found; };
+    const setters = new Set();
+    if (key.startsWith('state:')) each(sf, n => {
+      if (!ts.isVariableDeclaration(n) || !ts.isArrayBindingPattern(n.name) || !n.initializer
+        || !ts.isCallExpression(n.initializer) || !/^(React\.)?useState$/.test(n.initializer.expression.getText(sf))) return;
+      const [state, setter] = n.name.elements;
+      if (state && setter && ts.isBindingElement(state) && ts.isBindingElement(setter)
+        && state.name.getText(sf) === key.slice(6) && ts.isIdentifier(setter.name)) setters.add(setter.name.text);
+    });
     return holdsIn(file).some(h => {
       let fn = h.parent;
       while (fn && !isFunction(fn)) fn = fn.parent;
       if (!fn) return false;
-      if (spells(fn)) return true;
+      if (spells(fn) || (key.startsWith('keeps:') && holdCallsWriter(h.arguments[0], names))) return true;
+      for (let branch = h; setters.size && branch.parent !== fn; branch = branch.parent) {
+        const statement = branch.parent;
+        if (!ts.isIfStatement(statement) || statement.thenStatement !== branch || !ts.isBlock(statement.parent)) continue;
+        const prior = statement.parent.statements.slice(0, statement.parent.statements.indexOf(statement)).findLast(s =>
+          ts.isExpressionStatement(s) && ts.isCallExpression(s.expression)
+          && ts.isIdentifier(s.expression.expression) && setters.has(s.expression.expression.text));
+        if (prior?.expression.arguments[0]?.getText(sf) === statement.expression.getText(sf)) return true;
+      }
       const hook = fn.parent;
       return !!hook && ts.isCallExpression(hook) && hook.arguments.some(a => a !== fn && ts.isArrayLiteralExpression(a) && spells(a));
     });
@@ -891,7 +1191,9 @@ let owedTotal = 0;
     if (!unheld.length) continue;
     const holds = holdsIn(entry.file).length;
     bad.push(`NAMED names nothing for ${unheld.join(' and ')}: ${entry.file} has ${holds} holdPendingSave call(s) and none sits in a function that reads it (the state or a const made from it, or the save function by name, in the function's own body or its hook's dependency list), so a reload would throw the refused save away. A hold answers for the save its own function reads, never for the whole file`);
-    if (aim.what === `${entry.file} ${entry.keys.join(' + ')}` && (CONTROL !== 'deadhold' || holds > 0)) aim.fired = true;
+    if (aim.what === `${entry.file} ${entry.keys.join(' + ')}`
+      && (CONTROL !== 'unnamed' || holds === 0)
+      && (CONTROL !== 'deadhold' || holds > 0)) aim.fired = true;
   }
   for (const entry of OWED) {
     if (!sites.has(entry.file)) continue;
@@ -914,8 +1216,12 @@ let owedTotal = 0;
   for (const entry of OWED) console.log(`           owed: ${entry.file} [${entry.keys.join(', ')}], owner ${entry.owner}, listed ${entry.listed}`);
 }
 
-const AIMED = ['unnamed', 'newsite', 'stale', 'deadhold', 'partial', 'second', 'twolists', 'gone', 'floor'].includes(CONTROL);
+const AIMED = ['unnamed', 'newsite', 'stale', 'deadhold', 'nativeunlink', 'classic-nba-hold', 'aussie-hold', 'soccer-draft-unlink', 'partial', 'second', 'twolists', 'gone', 'floor'].includes(CONTROL);
 const CONSENT_AIMED = ['rawconsent', 'shadowseam', 'seamraw'].includes(CONTROL);
+if (CONTROL === 'sessionseamraw' && !sessionControlFired) {
+  console.log('\nsimStorageWrites: the session seam control missed the Full XI selection writer');
+  process.exit(3);
+}
 if (CONSENT_AIMED && !consentControlFired) {
   console.log(`\nsimStorageWrites (control ${CONTROL}): DID NOT FIRE. Section 1 never rejected the consent writer, so other failures prove nothing`);
   process.exit(3);

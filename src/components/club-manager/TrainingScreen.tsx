@@ -35,7 +35,7 @@ const INTENSITY_INFO: Record<TrainingIntensity, { label: string; desc: string; e
 const FOCUS_INFO: Record<TrainingFocus, { label: string; desc: string; emoji: string }> = {
   firstTeam: { label: 'First team', desc: 'Sessions built around the senior XI. The kids get left behind.', emoji: '\u{1F454}' },
   balanced: { label: 'Balanced', desc: 'Everyone gets the same session. Nothing is wasted, nothing is special.', emoji: '\u{2696}\uFE0F' },
-  youth: { label: 'Youth', desc: 'The whole week is about the teenagers. Your senior players stagnate.', emoji: '\u{1F476}' },
+  youth: { label: 'Youth', desc: 'Young players develop faster. Senior players can still improve more slowly.', emoji: '\u{1F476}' },
 };
 
 const INTENSITIES: TrainingIntensity[] = ['light', 'normal', 'double'];

@@ -62,12 +62,16 @@ export interface UsCareerSeason {
   games: number;
   awards: string[];
   teamResult: string;
+  championTeam?: string;
   salary: number;
   seasonRating?: UsSeasonRating;
+  practice?: UsCareerPracticeResult;
 }
 
 /** The part of a career every sport keeps, which is all the board reads by name. */
 export interface UsCareerCore {
+  /** The world created when a new career is admitted. Older careers may omit it. */
+  worldId?: string;
   name: string;
   pos: string;
   team: string;
@@ -262,6 +266,13 @@ export interface UsCareerCreate {
   archetypes: Record<string, UsCareerArchetype[]>;
 }
 
+export function usCareerArchetypeForPosition(
+  create: Pick<UsCareerCreate, 'positions' | 'archetypes'>, position: unknown, id: unknown,
+): UsCareerArchetype | undefined {
+  if (typeof position !== 'string' || !create.positions.includes(position)) return undefined;
+  return create.archetypes[position]?.find(archetype => archetype.id === id);
+}
+
 /**
  * One sport's binding. C is the sport's own career state and L its season
  * line; the board holds them as the core shapes above and hands them back to
@@ -454,6 +465,7 @@ export interface UsCareerSport<C extends UsCareerCore = any, L extends UsCareerS
    *  watches a season. Optional: a binding without it shows no button, which is the NHL today (baseball
    *  was bound in Round 1212). */
   loadSeasonCentre?: () => Promise<UsSeasonSource>;
+  loadSeasonRecorder?: (career: C) => Promise<(career: C, line: L) => void> | null;
   /** Round 1048: why the coming season has no game by game view (its real length is not the one this
    *  career plays), or null. Tiny and eager, from src/data/usSeasonLengths.ts. Absent: never held.
    *  Round 1212: handed who is asking as well (his position and his club of that season), for a position

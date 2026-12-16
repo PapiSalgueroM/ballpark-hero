@@ -1,9 +1,10 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useEffect, useRef, useState } from 'react';
 import { livePenaltyProgress, shootoutKickChance, type CareerState } from '@/lib/clubManager';
 import { ShootoutKicks } from './ShootoutKicks';
 
 export function LiveShootoutPanel({ career, onKick, onFinish }: {
-  career: CareerState; onKick: (id: string) => boolean; onFinish: () => void;
+  career: CareerState; onKick: (id: string) => ClubManagerSaveResult; onFinish: () => void;
 }) {
   const [help, setHelp] = useState(false);
   const [pick, setPick] = useState('');
@@ -37,10 +38,10 @@ export function LiveShootoutPanel({ career, onKick, onFinish }: {
           </select>
         </label>
         {selected && <p className="text-sm">{selected.name} has a {Math.round(100 * shootoutKickChance(selected, run.keeperRating))}% chance to score this kick in the simulation.</p>}
-        <button type="button" className="min-h-11 w-full rounded-lg bg-primary font-bold text-primary-foreground" onClick={() => {
-          if (selected && onKick(selected.id)) { setError(''); setPick(''); }
+        <button type="button" className="min-h-11 w-full rounded-lg bg-primary font-bold text-primary-foreground" onClick={() => afterClubManagerSave(selected ? onKick(selected.id) : false, saved => {
+          if (saved) { setError(''); setPick(''); }
           else setError('Could not save the kick. Check the save notice and try again.');
-        }}>Take penalty</button>
+        })}>Take penalty</button>
         <button type="button" className="min-h-11 w-full rounded-lg border border-border font-bold" onClick={onFinish}>Delegate remaining kicks</button>
       </>}
       {!!run.kicks.length && <details><summary className="min-h-11 cursor-pointer py-2 font-bold">Kick record</summary>

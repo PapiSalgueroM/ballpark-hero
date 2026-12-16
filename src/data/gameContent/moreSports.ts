@@ -2,6 +2,32 @@ import type { GameContentMap } from './types';
 
 // F1, tennis, golf, NASCAR and combat sports game guides. Casual human tone, no em dashes anywhere.
 export const MORE_SPORTS_CONTENT: GameContentMap = {
+  '/f1-bingo': {
+    intro: ['Formula 1 Bingo deals a three-by-three card of career wins and title clues. You get eighteen driver names, from past champions to modern race winners. Match each driver to one square and finish a line before you pick up three strikes.'],
+    headings: {
+      howToPlay: 'How to play Formula 1 Bingo',
+      rules: 'Formula 1 Bingo rules and scoring',
+      example: 'Formula 1 Bingo example with Lewis Hamilton',
+      tips: 'Formula 1 Bingo tips for picking a square',
+      faq: 'Formula 1 Bingo FAQ',
+    },
+    howToPlay: [
+      'Deal a board. Read the driver at the top, then tap a square they fit. The centre is free.',
+      'Skip a driver if they do not fit the line you want to finish.',
+      'Complete any row, column or diagonal. Deal again for a different mix of clues and drivers.',
+    ],
+    rules: [
+      'A correct match fills the square and draws the next driver. A wrong match draws the next driver and costs one strike.',
+      'Three strikes or an empty deck ends the game. A line earns 100 points. If you finish without a line, each driver you placed is worth ten points.',
+      'The pool covers drivers with at least eight Grand Prix wins through the race named in How to Play. Sprint wins do not count.',
+    ],
+    example: ['Lewis Hamilton fits World champion and 25+ GP wins. If either square closes a line, use the driver there and take the win.'],
+    tips: ['Read the whole board before committing. A broad clue may be easier to fill with the next driver than an exact title count.'],
+    faqs: [
+      { q: 'Can one driver fill more than one square?', a: 'No. Choose one square before the next driver is shown.' },
+      { q: 'Can I play again when the deck runs out?', a: 'Yes. Deal another board to mix up the clues and drivers.' },
+    ],
+  },
   '/cage-clash': {
     intro: [
       'Cage Clash puts you in control of an original pixel fighter. Move around the cage, find a gap in the guard and decide whether to keep trading shots or take the fight to the ground. Every hit, takedown and submission comes from what happens in the fight.',

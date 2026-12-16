@@ -25,7 +25,7 @@ import type { CareerState, CMPlayer, MarketPlayer, SquadRole } from '@/lib/clubM
 import { money } from '@/lib/clubManager';
 import { staffLevel } from '@/lib/clubManagerStaff';
 import { valuationTighten } from '@/lib/clubManagerXp';
-import { VALUATION_EXACT_AT, bandRead, type OfferVerdict, type ValuationRead } from '@/lib/gmDealTable';
+import { VALUATION_EXACT_AT, bandRead, dealCloseness, offerVerdict, type OfferVerdict, type ValuationRead } from '@/lib/gmDealTable';
 
 /*
  * Round 908: the fee table (what an offer reads as, the closeness meter, what
@@ -159,6 +159,15 @@ export function valuationLine(state: CareerState, mp: MarketPlayer): string {
  */
 export const ASK_CONVERGENCE = 0.4;
 
+export function marketOfferRead(packageValue: number, ask: number, protectedFee?: number): { verdict: OfferVerdict; closeness: number } {
+  const verdict = offerVerdict(packageValue, ask);
+  const closeness = dealCloseness(packageValue, ask);
+  if (protectedFee !== undefined && packageValue < protectedFee) {
+    return { verdict: verdict === 'agreed' ? 'counter' : verdict, closeness: Math.min(closeness, 99) };
+  }
+  return { verdict, closeness };
+}
+
 /* ================================================================== */
 /* 3. Loans that carry terms                                          */
 /* ================================================================== */
@@ -241,6 +250,18 @@ export interface PersonalTerms {
   bonus: number;
   /** The rung you are promising him, straight into the Round 127 ladder. */
   role: SquadRole;
+  releaseClause?: true;
+}
+
+const RELEASE_CLAUSE_WAGE_FACTOR = 0.88;
+
+export function wageWithReleaseClause(wage: number): number {
+  return Math.max(1, Math.round(wage * RELEASE_CLAUSE_WAGE_FACTOR));
+}
+
+export function signingReleaseClause(player: Pick<MarketPlayer, 'value' | 'price'>): number {
+  const estimatedSellValue = Math.max(0.3, Math.round((player.value ?? player.price) * 9) / 10);
+  return Math.max(0.5, Math.round(estimatedSellValue * 15) / 10);
 }
 
 /** Best rung first, so a lower index is a bigger promise. Mirrors ROLE_LADDER. */
@@ -272,11 +293,11 @@ export function expectedRole(mp: MarketPlayer): SquadRole {
  * years tick down at the summer rollover before a ball is kicked, so a one
  * year deal is a player who walks without ever playing under it.
  */
-export function askingTerms(mp: MarketPlayer): PersonalTerms {
+export function askingTerms(mp: MarketPlayer, wageScale = 1): PersonalTerms {
   const value = mp.value ?? mp.price;
   const market = Math.max(1, Math.round(Math.pow(Math.max(0.5, value), 0.72) * 3.6));
   const leverage = mp.age <= 23 ? 1.15 : mp.age <= 29 ? 1.3 : 0.95;
-  const wage = Math.max(1, Math.round(market * leverage));
+  const wage = Math.max(1, Math.round(market * leverage * wageScale));
   const years = mp.age >= 29 ? 2 : 4;
   const bonus = Math.max(0.1, Math.round(wage * years * 0.045 * 10) / 10);
   return { years, wage, bonus, role: expectedRole(mp) };
@@ -301,7 +322,8 @@ export const MAX_TERMS_YEARS = 6;
  * that makes overpaying a real strategy rather than a rounding error.
  */
 export function termsScore(want: PersonalTerms, offer: PersonalTerms): number {
-  const wageTerm = Math.min(offer.wage / Math.max(1, want.wage), 1.6);
+  const wageDemand = offer.releaseClause === true ? wageWithReleaseClause(want.wage) : want.wage;
+  const wageTerm = Math.min(offer.wage / Math.max(1, wageDemand), 1.6);
   const yearTerm = Math.min(offer.years / Math.max(1, want.years), 1.25);
   const bonusTerm = Math.min(offer.bonus / Math.max(0.1, want.bonus), 2);
   const drop = rungIndex(offer.role) - rungIndex(want.role);
@@ -342,7 +364,8 @@ export function termsCloseness(want: PersonalTerms, offer: PersonalTerms): numbe
  * for at the start.
  */
 export function counterTerms(want: PersonalTerms, offer: PersonalTerms): PersonalTerms {
-  const wageGap = Math.max(0, want.wage - offer.wage);
+  const wageEquivalent = offer.releaseClause === true ? Math.round(offer.wage / RELEASE_CLAUSE_WAGE_FACTOR) : offer.wage;
+  const wageGap = Math.max(0, want.wage - wageEquivalent);
   const next: PersonalTerms = { ...want };
   /* He comes down about a third of the way on wage, once, never below what you
      offered and NEVER ABOVE WHAT HE OPENED ON.
@@ -352,7 +375,7 @@ export function counterTerms(want: PersonalTerms, offer: PersonalTerms): Persona
      meet it: overpay on wage to buy him down a rung and his counter moved the
      deal further away, which inverts the one thing this file says the rung is
      for. Both invariants are now enforced rather than just described. */
-  next.wage = Math.min(want.wage, Math.max(offer.wage, want.wage - Math.round(wageGap * 0.34)));
+  next.wage = Math.min(want.wage, Math.max(wageEquivalent, want.wage - Math.round(wageGap * 0.34)));
   /* If the rung is the problem he says so by holding it, since the rung is
      the one thing he will not sell cheaply. */
   next.role = want.role;
@@ -373,7 +396,8 @@ export function termsNote(verdict: OfferVerdict, want: PersonalTerms, offer: Per
     }
     return 'His agent says that is a long way short of what he is being offered elsewhere.';
   }
-  if (offer.wage < want.wage) return `His agent wants ${want.wage}k a week to get this done.`;
+  const wageDemand = offer.releaseClause === true ? wageWithReleaseClause(want.wage) : want.wage;
+  if (offer.wage < wageDemand) return `His agent wants ${wageDemand}k a week to get this done.`;
   return 'His agent is talking it over with him. Close, not done.';
 }
 
@@ -434,6 +458,7 @@ export interface SignedTerms {
   role: SquadRole;
   /** The season the promise was made, so a screen can say how old it is. */
   season: number;
+  releaseClause?: number;
 }
 
 /** True when this player was signed on a promise you are not keeping. */

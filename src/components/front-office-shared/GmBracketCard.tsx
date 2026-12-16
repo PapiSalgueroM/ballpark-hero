@@ -43,7 +43,7 @@ export function scrollToShow(at: number, view: number, start: number, size: numb
   return at;
 }
 
-export function GmBracketCard({ format, save, my, name, onOpenGame, helpHost, help, seedOf, weekLabel }: GmBracketCardProps) {
+export function GmBracketCard({ format, save, completedMatches, my, name, onOpenGame, helpHost, help, seedOf, weekLabel }: GmBracketCardProps) {
   const { weeks, open } = gmBracketWeeks(format, save);
   /* the week he asked to see, kept only while the card shows the same bracket standing where it stood when he asked
      (after a press, or for another season's bracket or a rebuilt one, the card opens on the week to play); viewing only */
@@ -67,7 +67,7 @@ export function GmBracketCard({ format, save, my, name, onOpenGame, helpHost, he
 
   const week = asked && asked.open === open && asked.bracket === bracket && weeks.includes(asked.week) ? asked.week : open;
   const place = gmBracketPlace(format, save, my, name);
-  const rows = gmBracketRows(format, save, week, my);
+  const rows = gmBracketRows(format, save, week, my, completedMatches);
 
   /* HIS PART OF THE CARD IS IN VIEW (the review of 2026-10-12, at 320, 390 and 1280): the week shown has its chip in
      the chip row's view, and his tie, when the week holds one, is in the list's view; with none the list starts at its

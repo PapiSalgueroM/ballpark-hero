@@ -482,7 +482,7 @@ export interface MlbDeskSummer {
  * season ahead, and the staff roll over. Mutates the league handed in, like
  * the engine's own offseason.
  */
-export function mlbDeskOffseason(league: MlbLeague, desk: GmDesk, team: string, rng: () => number): MlbDeskSummer {
+export function mlbDeskOffseason(league: MlbLeague, desk: GmDesk, team: string, rng: () => number, mintReserveId?: () => string): MlbDeskSummer {
   const closed = league.season;
   const ids = Object.keys(league.teams);
   const picksBefore = mlbPicksOf(desk, league);
@@ -491,7 +491,7 @@ export function mlbDeskOffseason(league: MlbLeague, desk: GmDesk, team: string, 
   const ledger = deskCopy(mlbContractsOf(desk, league, team));
   const host: GmContractHost<MlbLeague, string[]> = {
     ...mlbContractHost,
-    runOffseason: (lg, r, t) => mlbOffseason(lg, r, t, mlbDeskOffseasonOptions(staffBefore.block, team, closed)),
+    runOffseason: (lg, r, t) => mlbOffseason(lg, r, t, { ...mlbDeskOffseasonOptions(staffBefore.block, team, closed), mintReserveId }),
   };
   const autoSettled = autoDecide(host, league, ledger);
   const run = runDeskOffseason(host, league, ledger, rng);

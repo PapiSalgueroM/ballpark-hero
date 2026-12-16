@@ -62,6 +62,7 @@
      default    the old `?? 40` default for unlisted nations         -> 2
      equal      the award at the record instead of past it (>=)      -> 2
      unwired    the season stops calling awardAllTimeTopScorer       -> 3
+     nosummer   the regular season stops running its summer          -> 3
      label      Norwich City (verified Championship) relabelled
                 "Premier League"                                     -> 4
      relabel    Hertha Berlin (released by Round 1037 to its verified
@@ -142,10 +143,11 @@ const CONTROLS = {
   default: ['2', swap('const record = INT_SCORING_RECORDS[s.nationality];', 'const record = INT_SCORING_RECORDS[s.nationality] ?? 40;')],
   equal: ['2', swap('if (intGoals <= record ||', 'if (intGoals < record ||')],
   unwired: ['3', swap('  awardAllTimeTopScorer(s, thisYear);\n', '\n')],
+  nosummer: ['3', swap('  runTournamentSummer(s, season, thisYear, false, firstInternationalSeason);\n', '\n')],
   label: ['4', swap('name: "Norwich City", country: "England", tier: 4, color: "#FFF200", league: "Championship"', 'name: "Norwich City", country: "England", tier: 4, color: "#FFF200", league: "Premier League"')],
   relabel: ['4', swap('name: "Hertha Berlin", country: "Germany", tier: 4, color: "#004C9E", league: "2. Bundesliga"', 'name: "Hertha Berlin", country: "Germany", tier: 4, color: "#004C9E", league: "Bundesliga"')],
   early: ['5', s => swap('  // Fair Play Award', '  awardAllTimeTopScorer(s, thisYear);\n  // Fair Play Award')(swap('  awardAllTimeTopScorer(s, thisYear);\n', '')(s))],
-  early2: ['5', s => swap('  const intSeason = generateIntSeasonStats(s, thisYear);\n', '  awardAllTimeTopScorer(s, thisYear);\n  const intSeason = generateIntSeasonStats(s, thisYear);\n')(swap('  awardAllTimeTopScorer(s, thisYear);\n', '')(s))],
+  early2: ['5', s => swap('  const intSeason = generateIntSeasonStats(s, season, nationsLeague?.apps ?? 0);\n', '  awardAllTimeTopScorer(s, thisYear);\n  const intSeason = generateIntSeasonStats(s, season, nationsLeague?.apps ?? 0);\n')(swap('  awardAllTimeTopScorer(s, thisYear);\n', '')(s))],
   wrongkey: ['5', swap('const record = INT_SCORING_RECORDS[s.nationality];', 'const record = INT_SCORING_RECORDS[s.currentClubCountry] ?? INT_SCORING_RECORDS[s.nationality];')],
   onesource: ['1', s => s, f => {
     if (!(f.intRecords.Spain && f.intRecords.Spain.sources.length === 2)) { console.error('control onesource: Spain has no two sources to cut'); process.exit(2); }
@@ -329,8 +331,11 @@ head('3', 'WIRING: the season calls the award, nothing else grants it, no fallba
 const code = stripComments(engineCode);
 const calls = code.split('awardAllTimeTopScorer(s, thisYear);').length - 1;
 ok(calls === 1, `the season calls awardAllTimeTopScorer(s, thisYear) ${calls} times, 1 expected`);
-const summerAt = code.indexOf('runTournamentSummer(s, season, thisYear);');
-ok(summerAt > 0 && code.indexOf('awardAllTimeTopScorer(s, thisYear);') > summerAt, 'the award is checked before the summer tournament, so tournament goals count a season late');
+const summerCalls = [...code.matchAll(/^[ \t]*runTournamentSummer\(\s*s,\s*season,\s*thisYear(?=[,\s)])/gm)];
+ok(summerCalls.length === 1, 'expected one regular season summer tournament call, found ' + summerCalls.length);
+if (summerCalls.length === 1 && calls === 1) {
+  ok(code.indexOf('awardAllTimeTopScorer(s, thisYear);') > summerCalls[0].index, 'the award is checked before the summer tournament, so tournament goals count a season late');
+}
 const grants = code.split('name: "All Time Top Scorer"').length - 1;
 ok(grants === 1, `"All Time Top Scorer" is granted at ${grants} places in the engine, only awardAllTimeTopScorer may grant it`);
 const a = code.indexOf('export function awardAllTimeTopScorer(');
@@ -338,7 +343,7 @@ const body = a < 0 ? '' : code.slice(a, code.indexOf('\n}\n', a));
 ok(body.includes('name: "All Time Top Scorer"'), 'the grant is not inside awardAllTimeTopScorer');
 ok(!/\?\?\s*\d|\|\|\s*\d/.test(body), 'awardAllTimeTopScorer falls back to a number for a nation with no record');
 ok(!/\bINT_RECORDS\b/.test(code), 'the old INT_RECORDS table is back');
-console.log(`  1 call from the season, after the summer tournament, 1 grant, inside awardAllTimeTopScorer, no fallback`);
+console.log(`  ${summerCalls.length} summer tournament call(s), ${calls} award call(s), ${grants} grant(s)`);
 
 /* ─── 4. LABELS ─── */
 head('4', 'LABELS: every HAND_CLUBS league label verified, pinned or listed as unverified');

@@ -238,7 +238,7 @@ describe('Club Manager senior relegation renewal', () => {
       const hull = seeded(9, () => turnOnNoSack(beginLeagueCoachSeason(startCareer('Hull City', 'now', undefined, undefined, undefined, undefined, rules))));
       const cho = hull.squad.find(p => p.name === 'Mohamed-Ali Cho')!;
       const deal = renewContractWithRelegationTerms(hull, cho.id)!;
-      for (const [seed, finish, points] of (modern ? [[1, 16, 43], [2, 20, 20]] : [[1, 10, 52], [2, 20, 25]])) {
+      for (const [seed, finish, points] of (modern ? [[1, 16, 46], [2, 20, 20]] : [[1, 13, 48], [2, 20, 25]])) {
         let state = loadCareer(JSON.stringify(deal))!;
         const next = seeded(seed, () => {
           while (state.week < state.calendar.length) {
@@ -251,7 +251,10 @@ describe('Club Manager senior relegation renewal', () => {
           if (modern) expect(state.championshipPlayoffs).toBeDefined();
           const reviewed = finishSeason(state);
           expect(reviewed.summary).toMatchObject({ position: finish, points });
-          return startNextSeason(reviewed.state);
+          const restored = loadCareer(JSON.stringify(reviewed.state))!;
+          expect(restored.table).toEqual(reviewed.state.table);
+          expect(restored.pendingSummary).toMatchObject({ position: finish, points });
+          return startNextSeason(restored);
         });
         const current = player(next, cho.id);
         expect(next.leagueOverrides!.championship.includes('Hull City')).toBe(finish === 20);

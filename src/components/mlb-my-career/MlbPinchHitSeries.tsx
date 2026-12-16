@@ -1,16 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { MATCHUPS, newSeries, playAtBat, readSeries, SWINGS, type SeriesCard, type Swing } from '@/lib/mlbPinchHit';
-import { safeSessionStorage } from '@/lib/safeStorage';
+import { holdPendingSave, safeSessionStorage } from '@/lib/safeStorage';
 import type { UsCareerCore } from '@/lib/usCareerSport';
 
 const storageKey = 'mlb-pinch-hit-series-v1';
 const actionClass = 'min-h-11 rounded-lg border border-border bg-card px-3 py-2 text-sm font-bold hover:border-primary focus-visible:ring-2';
 const primaryClass = 'min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground focus-visible:ring-2';
 
-function restore(owner: string) {
+type OpenCard = SeriesCard & { open: boolean };
+type CardSave = { view: OpenCard; bytes: string };
+
+function readSessionBytes(): string | null | undefined {
+  try { return window.sessionStorage.getItem(storageKey); } catch { return undefined; }
+}
+
+function restore(owner: string, raw: string | null): OpenCard {
   try {
-    const raw = safeSessionStorage.getItem(storageKey);
     const saved = JSON.parse(raw ?? 'null');
     if (saved?.owner === owner) return { ...readSeries(raw), open: saved.open === true };
   } catch { /* A new card can still be played when storage is unavailable. */ }
@@ -34,8 +40,18 @@ export default function MlbPinchHitSeries({ career }: { career: UsCareerCore }) 
 }
 
 function HitterSeries({ owner }: { owner: string }) {
-  const [card, setCard] = useState(() => restore(owner));
-  const [storageWarning, setStorageWarning] = useState(false);
+  const [initial] = useState(() => {
+    const durable = readSessionBytes() ?? null;
+    const cached = safeSessionStorage.getItem(storageKey);
+    const view = restore(owner, cached);
+    const pending = cached !== null && cached !== durable && cached === JSON.stringify({ ...view, owner })
+      ? { view, bytes: cached } : null;
+    return { durable, view, pending };
+  });
+  const [card, setCard] = useState(initial.view);
+  const [saveIssue, setSaveIssue] = useState<'refused' | 'moved' | null>(initial.pending ? 'refused' : null);
+  const confirmed = useRef(initial.durable);
+  const pending = useRef<CardSave | null>(initial.pending);
   const nextControl = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const index = card.atBats.length - 1;
@@ -45,14 +61,43 @@ function HitterSeries({ owner }: { owner: string }) {
   const rbi = played.reduce((sum, plate) => sum + plate.rbi, 0);
   const finished = index === MATCHUPS.length - 1 && !!current.outcome;
 
+  const write = useCallback((draft: CardSave) => {
+    const move = (raw: string | null) => {
+      confirmed.current = raw;
+      pending.current = null;
+      setCard({ ...restore(owner, raw), open: draft.view.open });
+      setSaveIssue('moved');
+    };
+    const before = readSessionBytes();
+    if (before !== undefined && before !== confirmed.current && before !== draft.bytes) { move(before); return; }
+    setCard(draft.view);
+    if (before !== undefined && before !== draft.bytes) {
+      try { safeSessionStorage.setItem(storageKey, draft.bytes); } catch { /* Keep the draft in the open tab. */ }
+    }
+    const after = readSessionBytes();
+    if (after === draft.bytes) {
+      confirmed.current = after;
+      pending.current = null;
+      setSaveIssue(null);
+    } else if (after !== undefined && after !== before) move(after);
+    else {
+      pending.current = draft;
+      setSaveIssue('refused');
+    }
+  }, [owner]);
+
+  const retry = useCallback(() => {
+    if (pending.current) write(pending.current);
+    return pending.current === null;
+  }, [write]);
+
+  useEffect(() => {
+    if (saveIssue === 'refused') return holdPendingSave(retry);
+  }, [retry, saveIssue]);
+
   function save(next: SeriesCard, open = true) {
-    const state = { ...next, open };
-    setCard(state);
-    try {
-      const encoded = JSON.stringify({ ...state, owner });
-      safeSessionStorage.setItem(storageKey, encoded);
-      setStorageWarning(window.sessionStorage.getItem(storageKey) !== encoded);
-    } catch { setStorageWarning(true); }
+    const view = { ...next, open };
+    write({ view, bytes: JSON.stringify({ ...view, owner }) });
   }
 
   function choose(swing: Swing) {
@@ -106,7 +151,11 @@ function HitterSeries({ owner }: { owner: string }) {
           : <div className="grid grid-cols-2 gap-2">{(Object.keys(SWINGS) as Swing[]).map(swing =>
             <button type="button" key={swing} className={actionClass} onClick={() => choose(swing)}>{SWINGS[swing]}</button>)}</div>}
       </section>}
-      {storageWarning && <p role="status" className="text-xs">Your browser could not keep this card through a reload.</p>}
+      {saveIssue === 'refused' && <>
+        <p role="status" className="text-xs">Your browser could not keep this card through a reload.</p>
+        <button type="button" className={actionClass} onClick={retry}>Retry scorecard save</button>
+      </>}
+      {saveIssue === 'moved' && <p role="status" className="text-xs">This tab’s scorecard changed. The current card is open.</p>}
       <DialogClose asChild><button type="button" className={actionClass}>Back to career</button></DialogClose>
     </DialogContent>
   </Dialog>;

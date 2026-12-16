@@ -1,3 +1,4 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useMemo, useState } from 'react';
 import { FORMATIONS, type CareerState } from '@/lib/clubManager';
 import { defaultNationalSquad, defaultNationalXI, nationalPool, NATIONAL_KEEPER_PLACES, NATIONAL_SQUAD_SIZE, resolveNationalSquad, resolveNationalXI, type NationalSquad, type NationalXI } from '@/lib/clubManagerNationalXI';
@@ -6,8 +7,8 @@ export function ClubManagerNationalLineup({ career, year, name, onSave, onSaveSq
   career: CareerState;
   year: number;
   name: string;
-  onSave: (plan: NationalXI | null) => boolean;
-  onSaveSquad?: (plan: NationalSquad | null) => boolean;
+  onSave: (plan: NationalXI | null) => ClubManagerSaveResult;
+  onSaveSquad?: (plan: NationalSquad | null) => ClubManagerSaveResult;
   onBack: () => void;
 }) {
   const eligible = useMemo(() => nationalPool(career), [career]);
@@ -26,7 +27,9 @@ export function ClubManagerNationalLineup({ career, year, name, onSave, onSaveSq
   const formation = FORMATIONS[plan.formation];
   const resolved = resolveNationalXI(plan, pool);
   const save = (next: NationalXI | null) => {
-    setNotice(onSave(next) ? (next ? `Lineup saved for ${year}.` : 'Automatic selection restored.') : 'The lineup could not be saved.');
+    void afterClubManagerSave(onSave(next), saved => {
+      setNotice(saved ? (next ? `Lineup saved for ${year}.` : 'Automatic selection restored.') : 'The lineup could not be saved.');
+    });
   };
   const openSquad = () => {
     setSquadKeys(Array.isArray(heldSquad?.keys)
@@ -36,15 +39,15 @@ export function ClubManagerNationalLineup({ career, year, name, onSave, onSaveSq
     setNotice('');
     setEditingSquad(true);
   };
-  const saveSquad = (next: NationalSquad | null) => {
-    if (!onSaveSquad?.(next)) { setNotice('The squad could not be saved.'); return; }
+  const saveSquad = (next: NationalSquad | null) => afterClubManagerSave(onSaveSquad?.(next) ?? false, saved => {
+    if (!saved) { setNotice('The squad could not be saved.'); return; }
     const newPool = resolveNationalSquad(next ?? undefined, eligible) ?? eligible;
     const pinned = career.nationJob?.xi;
     setPlan(pinned?.year === year && Array.isArray(pinned.keys) && resolveNationalXI(pinned, newPool)
       ? pinned : { year, formation: plan.formation, keys: defaultNationalXI(plan.formation, newPool) });
     setEditingSquad(false);
     setNotice(next ? `Squad saved for ${year}.` : 'Full eligible pool restored.');
-  };
+  });
   if (editingSquad) {
     const selected = new Set(squadKeys);
     const players = eligible.filter(player => player.name.toLowerCase().includes(query.trim().toLowerCase()));

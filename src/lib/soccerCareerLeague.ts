@@ -454,8 +454,22 @@ function ledgerMember(club: string, year: number): LedgerMember | null {
   if (!byClub) return null;
   /* a club the rivalry table spells another way is matched only under that
      spelling: Leipzig is RB Leipzig, never the VfB Leipzig of 1993-94 */
+  const identity = identityKey(SC_CLUB_CANON[club] ?? MARKET_SPELLINGS[club] ?? club);
   return byClub.get(clubKey(club))
-    ?? byClub.get(`#${identityKey(SC_CLUB_CANON[club] ?? MARKET_SPELLINGS[club] ?? club)}`)
+    ?? byClub.get(`#${identity}`)
+    // Older saves used the senior club's full name, which was indexed as an unnamed member.
+    ?? (identity === "montpellier hsc" || identity === "montpellier herault" ? byClub.get("#montpellier") : undefined)
+    ?? (identity === "uc sampdoria" ? byClub.get("#sampdoria") : undefined)
+    ?? (identity === "st etienne" ? byClub.get("#saint etienne") : undefined)
+    ?? (identity === "en avant guingamp" ? byClub.get("#guingamp") : undefined)
+    ?? (identity === "citta di palermo" ? byClub.get("#palermo") : undefined)
+    ?? (identity === "sochaux montbeliard" ? byClub.get("#sochaux") : undefined)
+    ?? (identity === "nancy lorraine" ? byClub.get("#nancy") : undefined)
+    ?? (identity === "grenoble foot" ? byClub.get("#grenoble") : undefined)
+    ?? (identity === "boulogne sur mer co" || identity === "u s boulogne cote d opale" ? byClub.get("#boulogne") : undefined)
+    ?? (identity === "dijon fco" ? byClub.get("#dijon") : undefined)
+    ?? (identity === "stade de reims" ? byClub.get("#reims") : undefined)
+    ?? (identity === "hellas verona" ? byClub.get("#verona") : undefined)
     ?? null;
 }
 
@@ -478,9 +492,7 @@ export function clubLedgerSeason(club: string, year: number): (LedgerSeason & { 
   /* A current-only profile does not bind an unnamed historical alias.
      An explicitly verified historical canon result remains authoritative. */
   const since = CAREER_POOL_SINCE[club];
-  if (m?.canon === null && since !== undefined && year < since
-    && (CAREER_LEAGUE_LADDER["Segunda Division"]?.some(group => group.includes(club))
-      || CAREER_LEAGUE_LADDER["K League 1"]?.some(group => group.includes(club)))) return null;
+  if (m?.canon === null && since !== undefined && year < since) return null;
   const s = m ? ledgerLeague(m.key, year) : null;
   return s && m ? { ...s, canon: m.canon } : null;
 }

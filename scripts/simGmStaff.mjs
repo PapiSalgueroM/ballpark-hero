@@ -138,6 +138,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { replayGmStaffHistory } from './lib/gmStaffHistory.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT_URL = ROOT.replaceAll('\\', '/');
@@ -194,6 +195,12 @@ const PATHS = {
   packs: `${ROOT_URL}/src/data/gmStaff/packs.ts`,
 };
 const SOURCES = { desk: 'src/lib/clubManagerStaff.ts', core: 'src/lib/gmStaff.ts', packs: 'src/data/gmStaff/packs.ts' };
+const fixtureControls = {
+  fixturewage: ['desk', '  wagePerLevel: 2.1,', '  wagePerLevel: 2.2,', 'a Club Manager coach earns 2.2 a level instead of 2.1'],
+  fixturecore: ['core', 'const chance = p.potential - p.level >= 3 ? rules.growChanceRoomy : rules.growChance;', 'const chance = rules.growChance;',
+    'the shared summer forgets that a man with three levels of room grows more often'],
+};
+const fixtureControl = Object.hasOwn(fixtureControls, CONTROL) ? fixtureControls[CONTROL] : undefined;
 /** Bundle a copy of one module with one line changed. Refuses to run when the line is not there. */
 function controlCopy(which, fixed, broken, what) {
   const src = lf(fs.readFileSync(path.join(ROOT, SOURCES[which]), 'utf8'));
@@ -202,11 +209,7 @@ function controlCopy(which, fixed, broken, what) {
   fs.writeFileSync(PATHS[which], src.replace(fixed, broken));
   console.log(`NEGATIVE CONTROL ON: ${what}`);
 }
-if (CONTROL === 'fixturewage') controlCopy('desk', '  wagePerLevel: 2.1,', '  wagePerLevel: 2.2,', 'a Club Manager coach earns 2.2 a level instead of 2.1');
-if (CONTROL === 'fixturecore') {
-  controlCopy('core', 'const chance = p.potential - p.level >= 3 ? rules.growChanceRoomy : rules.growChance;', 'const chance = rules.growChance;',
-    'the shared summer forgets that a man with three levels of room grows more often');
-}
+if (fixtureControl) controlCopy(...fixtureControl);
 if (CONTROL === 'flat') {
   /* The two ends stay right and every level between them does nothing: the
      shape a check on level 1 against level 10 alone would wave through. */
@@ -508,11 +511,20 @@ if (RECORD) {
 }
 
 /* ---------- 1. Club Manager's desk still does exactly what it did ---------- */
-console.log('1) The Club Manager staff history replays identically');
+console.log('1) The recorded Club Manager staff history and current repeat runs replay identically');
 {
   if (!fs.existsSync(FIXTURE)) { console.error('no fixture: scripts/data/cmStaffFixture.json is missing'); process.exit(1); }
   const fixture = JSON.parse(lf(fs.readFileSync(FIXTURE, 'utf8')));
-  const now = recordAll();
+  if (sha(serialise({ runs: fixture.runs, tables: fixture.tables })) !== fixture.sha) {
+    throw new Error('Club Manager staff fixture contents no longer match its recorded checksum');
+  }
+  const patch = fixtureControl && { file: SOURCES[fixtureControl[0]], from: fixtureControl[1], to: fixtureControl[2] };
+  const { outcome: now, sources } = await replayGmStaffHistory(process.env.GM_STAFF_GIT_ROOT || ROOT, fixture.recordedAt, patch);
+  const current = recordAll();
+  if (serialise(current) !== serialise(recordAll())) fail('current staff season replays differ across the same seeded decisions');
+  const currentEvents = current.runs.flatMap(run => run.lines).filter(line => /W\d+ (tick|match|release|ignore|sack|hire)\b/.test(line));
+  if (current.runs.length !== fixture.runs.length || currentEvents.length < 200) fail('current staff replay did not exercise every planned club run and enough desk events');
+  console.log(`   current source repeated ${current.runs.length} exact runs and ${currentEvents.length} desk events`);
   let counted = 0;
   let events = 0;
   if (now.runs.length !== fixture.runs.length) fail(`the fixture holds ${fixture.runs.length} runs and the replay made ${now.runs.length}`);
@@ -536,7 +548,7 @@ console.log('1) The Club Manager staff history replays identically');
     fail(`day one levels: ${now.tables.startsCount} clubs hash ${now.tables.startsSha}, the fixture has ${fixture.tables.startsCount} at ${fixture.tables.startsSha}`);
   }
   if (events < 200) fail(`the history only holds ${events} desk events, too thin to prove anything`);
-  console.log(`   ${now.runs.length} runs, ${counted} lines, ${events} desk events, ${now.tables.startsCount} clubs' day one levels (recorded at ${fixture.recordedAt})`);
+  console.log(`   ${now.runs.length} runs, ${counted} lines, ${events} desk events, ${now.tables.startsCount} clubs' day one levels from ${sources} certified inputs (recorded at ${fixture.recordedAt})`);
 }
 
 /* ================= the packs ================= */

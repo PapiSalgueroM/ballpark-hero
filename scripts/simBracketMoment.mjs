@@ -80,8 +80,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fwd = p => p.replaceAll('\\', '/');
 const CONTROL = process.env.BRACKET_MOMENT_CONTROL || '';
 const SEEDS = (process.env.BRACKET_MOMENT_SEEDS || '1,2,3').split(',').map(Number);
-/* The 2010 era opens the Champions League at a two legged round of 16, so that rung is walked too. */
-const CLUBS = [['Real Madrid', 'now'], ['Manchester City', 'now'], ['Real Madrid', 'era2010']];
+/* Current careers still exercise the domestic cards. Their Champions League
+   runs on the league phase screen. The 2010 and 2020 careers exercise the
+   group format bracket card from its two legged round of 16 to the final. */
+const CLUBS = [
+  ['Real Madrid', 'now'], ['Manchester City', 'now'],
+  ['Real Madrid', 'era2010'], ['Manchester City', 'era2020'], ['Bayern Munich', 'era2020'],
+];
 const SEASONS = 2;
 
 /* A worktree has no node_modules of its own: walk up to the first that does. */
@@ -425,8 +430,9 @@ window.__draw = (comp, career) => {
    18 career seasons qualified); the 2010 round of 16 twice, then 6; the
    ladder had 98 rungs, then 300; silent steps 545, then 1664. The floors are
    per seed and sit under seed 1's numbers: 4 for each of QF, SF and F, 1 for
-   the round of 16, 80 rungs, 400 silent steps. The cup is a rule, not a
-   sample: every round settles once a season. */
+   the round of 16, 80 rungs, 400 silent steps. The historical fixtures
+   now supply the Champions League card samples. Every cup round settles
+   once per career season. */
 section = '4';
 console.log('4) Coverage floors');
 {

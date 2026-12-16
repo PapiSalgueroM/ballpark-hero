@@ -1,10 +1,11 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useId, useState } from 'react';
 import { activeRelegationExit, incomingBidRegistrationRefusal, moneyIn, ownedRelegationTerms, relegationRenewalLocked, relegationRenewalTerms, squadDepartureRefusal, type CareerState, type CMPlayer } from '@/lib/clubManager';
 
 export function RelegationRenewalOffer({ career, player, onSign }: {
   career: CareerState;
   player: CMPlayer;
-  onSign: () => boolean;
+  onSign: () => ClubManagerSaveResult;
 }) {
   const [open, setOpen] = useState(false);
   const [refused, setRefused] = useState(false);
@@ -28,7 +29,7 @@ export function RelegationRenewalOffer({ career, player, onSign }: {
         <p>In return, a club that can register him and pay <strong className="text-foreground">{money(terms.exitFee)}</strong> can trigger a move that summer.
           Your last keeper and minimum squad are protected. The exit closes on deadline day. If the player stays, the lower wage continues.</p>
         <button type="button" data-cm-rider-sign={player.id} disabled={!canAfford}
-          onClick={() => setRefused(!onSign())}
+          onClick={() => afterClubManagerSave(onSign(), saved => setRefused(!saved))}
           className="min-h-11 w-full rounded-lg bg-primary px-2 py-1.5 text-xs font-bold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
           Sign relegation terms · {money(terms.fee)}
         </button>

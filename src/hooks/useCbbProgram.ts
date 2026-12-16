@@ -4,6 +4,7 @@ import { CbbProgramPuzzle, CbbProgramState, MAX_CLUES, POINTS_BY_CLUE } from '@/
 import { supabase } from '@/integrations/supabase/client';
 import { ensureAnswerInList } from '@/lib/ensureAnswerInOptions';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
+import { useDailyClueProgress } from '@/hooks/useDailyClueProgress';
 import { readDailyRecord, writeDailyRecord } from '@/lib/dailyRecord';
 import { markRestoredFinish } from '@/lib/restoredFinish';
 import { dedupePrograms, type CbbProgramRowLike } from '@/lib/cbbPrograms';
@@ -59,6 +60,8 @@ export function useCbbProgram() {
      a reload after midnight deals the new day fresh. */
   const todayStr = useRef(getTodayET()).current;
   const [gameState, setGameState] = useState<CbbProgramState | null>(null);
+  const restoredRound = useRef<CbbProgramState | null>(null);
+  const { takeSavedProgress, isAdopted } = useDailyClueProgress(SLUG, todayStr, gameState, setGameState, validate);
   const [allPrograms, setAllPrograms] = useState<CbbProgramPuzzle[]>([]);
   const [loading, setLoading] = useState(false);
   const [programsStatus, setProgramsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -116,12 +119,15 @@ export function useCbbProgram() {
            and a finished one says so before it is set, because this restore
            runs in a click handler after mount and useGameCompletion would
            otherwise record it as a new finish (the Round 399 double record). */
-        const saved = readDailyRecord(SLUG, today, validate);
-        if (saved) {
+        const restoreSavedDaily = () => {
+          const saved = readDailyRecord(SLUG, today, validate);
+          if (!saved) return false;
           if (saved.gameStatus !== 'playing') markRestoredFinish(SLUG);
+          restoredRound.current = saved;
           setGameState(saved);
-          return;
-        }
+          return true;
+        };
+        if (restoreSavedDaily()) return;
         /* Round 706: the twin map and the daily pool are filled by
            loadPrograms, so a Daily click that beats the mount load waits for
            it rather than dealing a hidden twin or an empty pool. */
@@ -132,6 +138,7 @@ export function useCbbProgram() {
           .eq('puzzle_date', today)
           .maybeSingle();
 
+        let puzzle: CbbProgramPuzzle | undefined;
         if (daily?.program_id) {
           const { data: prog } = await supabase
             .from('cbb_programs')
@@ -140,18 +147,18 @@ export function useCbbProgram() {
             .single();
           if (prog) {
             const kept = replacedByRef.current.get(prog.id) ?? prog;
-            setGameState({ puzzle: mapRow(kept), revealedClues: 1, guesses: [], gameStatus: 'playing', score: 0, mode });
-            setLoading(false);
-            return;
+            puzzle = mapRow(kept);
           }
         }
+        // Another tab can finish this daily while the request is in flight.
+        if (restoreSavedDaily()) return;
         // Fallback: deterministic pick over the rows as they arrived (Round 706: a hidden twin's slot deals its kept row)
         const pool = dailyPoolRef.current;
-        if (pool.length > 0) {
+        if (!puzzle && pool.length > 0) {
           const seed = parseInt(today.replace(/-/g, ''), 10);
-          const puzzle = pool[seed % pool.length];
-          setGameState({ puzzle, revealedClues: 1, guesses: [], gameStatus: 'playing', score: 0, mode });
+          puzzle = pool[seed % pool.length];
         }
+        if (puzzle) setGameState({ puzzle, revealedClues: 1, guesses: [], gameStatus: 'playing', score: 0, mode });
       } else {
         if (allPrograms.length > 0) {
           const puzzle = allPrograms[Math.floor(Math.random() * allPrograms.length)];
@@ -164,7 +171,7 @@ export function useCbbProgram() {
   }, [allPrograms, loadPrograms]);
 
   const makeGuess = useCallback((input: string) => {
-    if (!gameState || gameState.gameStatus !== 'playing') return;
+    if (!gameState || gameState.gameStatus !== 'playing' || takeSavedProgress()) return;
 
     const norm = input.trim().toLowerCase();
     const isCorrect = gameState.puzzle.common_names.some(n => n.toLowerCase() === norm) ||
@@ -206,12 +213,12 @@ export function useCbbProgram() {
         } : null
       );
     }
-  }, [gameState]);
+  }, [gameState, takeSavedProgress]);
 
   const giveUp = useCallback(() => {
-    if (!gameState || gameState.gameStatus !== 'playing') return;
+    if (!gameState || gameState.gameStatus !== 'playing' || takeSavedProgress()) return;
     setGameState(prev => prev ? { ...prev, gameStatus: 'lost', score: 0 } : null);
-  }, [gameState]);
+  }, [gameState, takeSavedProgress]);
 
   const resetGame = useCallback(() => setGameState(null), []);
 
@@ -228,7 +235,7 @@ export function useCbbProgram() {
   /* ROUND 428: the daily board is kept current on every move, the fields
      validate reads back. Unlimited is never written. */
   useEffect(() => {
-    if (gameState?.mode !== 'daily') return;
+    if (gameState?.mode !== 'daily' || isAdopted || gameState === restoredRound.current) return;
     writeDailyRecord(SLUG, todayStr, {
       puzzle: gameState.puzzle,
       revealedClues: gameState.revealedClues,
@@ -236,7 +243,7 @@ export function useCbbProgram() {
       gameStatus: gameState.gameStatus,
       score: gameState.score,
     });
-  }, [gameState]);
+  }, [gameState, isAdopted, todayStr]);
 
-  return { gameState, startGame, makeGuess, giveUp, resetGame, maxClues: MAX_CLUES, pointsForCurrentClue, allPrograms: validatedPrograms, loading, programsStatus, reloadPrograms: loadPrograms };
+  return { gameState, startGame, makeGuess, giveUp, resetGame, maxClues: MAX_CLUES, pointsForCurrentClue, allPrograms: validatedPrograms, loading, programsStatus, reloadPrograms: loadPrograms, isAdopted };
 }

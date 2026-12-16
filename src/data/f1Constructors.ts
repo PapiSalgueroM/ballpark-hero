@@ -407,8 +407,7 @@ export const F1_CONSTRUCTORS: F1ConstructorPuzzle[] = [
   },
 ];
 
-export function getDailyF1ConstructorPuzzle(): F1ConstructorPuzzle {
-  const today = new Date();
+export function getDailyF1ConstructorPuzzle(today = getTodayET()): F1ConstructorPuzzle {
   /* ROUND 366: seeded from ET, not from the viewer's own clock. This used
      new Date()'s local getFullYear/getMonth/getDate, so the seed was whatever
      calendar date the visitor's machine was on: Europe rolls over five to six
@@ -417,7 +416,7 @@ export function getDailyF1ConstructorPuzzle(): F1ConstructorPuzzle {
      tells the visitor to play the daily "for a shared puzzle". Grepping src for
      this pattern returned exactly these two files, so it was an isolated pair
      rather than a convention. */
-  const seed = dateSeed(getTodayET());
+  const seed = dateSeed(today);
   // Different offset from driver game so they don't overlap. The offset only
   // decorrelates the two games; it never had anything to do with the timezone.
   return F1_CONSTRUCTORS[(seed + 17) % F1_CONSTRUCTORS.length];

@@ -23,6 +23,7 @@ import { recordCompletion, getCurrentPlayerName } from '@/lib/completions';
 import { settleSeason, type SdSeason } from '@/lib/searchDiscard';
 import type { Player } from '@/types/game';
 import { getTodayET } from '@/lib/dateUtils';
+import { holdPendingSave } from '@/lib/safeStorage';
 import { FANTASY_TOTAL_PICKS as TOTAL_PICKS, getPickOwner,
   parseFantasyDraft, readFantasyDraft, restoreFantasyDraft, withFantasyDraftLock, type FantasyDraftSave } from '@/lib/fantasyDraftSave';
 
@@ -52,6 +53,12 @@ function fantasyShareText(verdict: SdSeason | null): string {
   return `${result} ${line} ${tail}`;
 }
 
+interface RefusedDraftPick {
+  player: DraftPlayer;
+  side: 'user' | 'ai';
+  bytes: string | null;
+}
+
 interface AnalysisData {
   strengths: string[];
   weaknesses: string[];
@@ -71,7 +78,8 @@ const FantasyDraft = () => {
   const [resumeAvailable, setResumeAvailable] = useState(() => !!parseFantasyDraft(readFantasyDraft(saveKey), draftDate));
   const [draftNotice, setDraftNotice] = useState('');
   const [draftCriteria, setDraftCriteria] = useState<string | null>(null);
-  const [finalRetry, setFinalRetry] = useState<{ player: DraftPlayer; side: 'user' | 'ai' } | null>(null);
+  const [pickRetry, setPickRetry] = useState<RefusedDraftPick | null>(null);
+  const heldPick = useRef<RefusedDraftPick | null>(null);
   const pendingResume = useRef<FantasyDraftSave | null>(null);
   const expectedSave = useRef<string | null>(null);
   const committedPicks = useRef<string[]>([]);
@@ -114,22 +122,6 @@ const FantasyDraft = () => {
   const validXis = fantasyXiComplete(userTeam) && fantasyXiComplete(aiTeam);
   const currentTurn = draftComplete ? 'user' : getPickOwner(pickIndex, userFirst);
   const seasonSimulated = teamAStory !== null && teamBStory !== null;
-
-  /* Round 299 gave this page a completion record; Round 326 moves it to the
-     VERDICT moment and gives it an honest score. The old completion waited
-     on the narrated stories, which come from an edge function, so a network
-     hiccup meant a finished draft earned nothing; the verdict is computed
-     locally the moment the draft completes, and the score is the season
-     points share, the same shape Search and Discard records. */
-  const completionRef = useRef(false);
-  useEffect(() => {
-    if (!draftComplete || completionRef.current || !validXis) return;
-    completionRef.current = true;
-    const season = settleSeason(userTeam.map(toSettlePlayer), aiTeam.map(toSettlePlayer));
-    setVerdict(season);
-    const score = seasonScore(season.points[0]);
-    recordCompletion('/fantasy-draft', score, getCurrentPlayerName(profile), season.winner === 0 ? 1 : 0);
-  }, [draftComplete, validXis, userTeam, aiTeam, profile]);
 
   // Owner 2026-08-05: the daily criteria is a real rule, not decoration.
   // Both sides keep the 4-3-3. Daily criteria relax only when no eligible
@@ -226,39 +218,64 @@ const FantasyDraft = () => {
   const draftPlayer = useCallback((player: DraftPlayer, side: 'user' | 'ai') => {
     withFantasyDraftLock(saveKey, () => {
       if (!mounted.current || committedPicks.current.length !== pickIndex || getPickOwner(pickIndex, userFirst) !== side) return;
-      if (readFantasyDraft(saveKey) !== expectedSave.current) {
-        setFinalRetry(null);
+      const pending = heldPick.current;
+      if (pending && (pending.player.id !== player.id || pending.side !== side)) return;
+      const currentBytes = readFantasyDraft(saveKey);
+      const alreadyAccepted = pending !== null && pending.bytes !== null && currentBytes === pending.bytes;
+      if (currentBytes !== expectedSave.current && !alreadyAccepted) {
+        heldPick.current = null;
+        setPickRetry(null);
         setDraftNotice('Your saved draft changed in another tab. Reload to resume its latest picks.');
         return;
       }
       const picks = [...committedPicks.current, player.id];
+      const finishing = picks.length === TOTAL_PICKS;
+      const save: FantasyDraftSave = { v: 1, date: draftDate, userFirst, criteria: draftCriteria, picks, ...(scoutRival ? { rival: 'scout' } : {}) };
+      const bytes = finishing ? null : pending?.bytes ?? JSON.stringify(save);
       try {
-        if (picks.length === TOTAL_PICKS) {
+        if (bytes === null) {
           if (expectedSave.current !== null) localStorage.removeItem(saveKey);
-          expectedSave.current = null;
-          setFinalRetry(null);
-          setDraftNotice('');
-        } else {
-          const save: FantasyDraftSave = { v: 1, date: draftDate, userFirst, criteria: draftCriteria, picks, ...(scoutRival ? { rival: 'scout' } : {}) };
-          const raw = JSON.stringify(save);
-          localStorage.setItem(saveKey, raw);
-          expectedSave.current = raw;
+        } else if (!alreadyAccepted) {
+          localStorage.setItem(saveKey, bytes);
         }
+        if (localStorage.getItem(saveKey) !== bytes) throw new Error('Draft write refused');
       } catch {
-        if (picks.length === TOTAL_PICKS) {
-          setFinalRetry({ player, side });
-          setDraftNotice('Could not clear the saved draft.');
-          return;
-        }
+        const refused = pending ?? { player, side, bytes };
+        heldPick.current = refused;
+        setPickRetry(refused);
+        setDraftNotice(finishing ? 'Could not clear the saved draft.' : 'Could not save that pick.');
+        return;
       }
+      expectedSave.current = bytes;
+      heldPick.current = null;
+      setPickRetry(null);
+      setDraftNotice('');
       committedPicks.current = picks;
       if (side === 'user') setUserTeam((prev) => [...prev, player]);
       else setAiTeam((prev) => [...prev, player]);
       setDraftedIds((prev) => new Set(prev).add(player.id));
       setLastPickId(player.id);
       setPickIndex((prev) => prev + 1);
+      if (finishing) {
+        const home = side === 'user' ? [...userTeam, player] : userTeam;
+        const away = side === 'ai' ? [...aiTeam, player] : aiTeam;
+        if (!fantasyXiComplete(home) || !fantasyXiComplete(away)) return;
+        const season = settleSeason(home.map(toSettlePlayer), away.map(toSettlePlayer));
+        setVerdict(season);
+        recordCompletion('/fantasy-draft', seasonScore(season.points[0]), getCurrentPlayerName(profile), season.winner === 0 ? 1 : 0);
+      }
     });
-  }, [draftCriteria, draftDate, pickIndex, saveKey, userFirst, scoutRival]);
+  }, [aiTeam, draftCriteria, draftDate, pickIndex, profile, saveKey, scoutRival, userFirst, userTeam]);
+
+  const retryPick = useCallback(() => {
+    const pending = heldPick.current;
+    if (pending) draftPlayer(pending.player, pending.side);
+    return heldPick.current === null;
+  }, [draftPlayer]);
+
+  useEffect(() => {
+    if (pickRetry) return holdPendingSave(retryPick);
+  }, [pickRetry, retryPick]);
 
   const handleUserPick = useCallback((player: DraftPlayer) => {
     if (currentTurn !== 'user' || draftComplete || draftedIds.has(player.id)) return;
@@ -431,7 +448,7 @@ const FantasyDraft = () => {
             {started && (
               <>
                 {draftNotice && <p role="status" className="text-sm text-muted-foreground">{draftNotice}</p>}
-                {finalRetry && <Button variant="outline" onClick={() => draftPlayer(finalRetry.player, finalRetry.side)}>Retry final pick</Button>}
+                {pickRetry && <Button variant="outline" onClick={retryPick}>{pickRetry.bytes === null ? 'Retry final pick' : 'Retry pick'}</Button>}
                 {!draftComplete ? (
                   <div className={cn(
                     'inline-flex items-center gap-2 px-5 py-2.5 rounded-full border text-sm font-bold uppercase tracking-wider animate-pulse',

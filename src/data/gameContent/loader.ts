@@ -101,6 +101,7 @@ export const PATH_BUNDLE: Record<string, ContentBundle> = {
   '/fight-gym': 'moreSports',
   '/fight-promoter': 'moreSports',
   '/f1-constructor': 'moreSports',
+  '/f1-bingo': 'moreSports',
   '/f1-driver': 'moreSports',
   '/f1-higher-lower': 'moreSports',
   '/golf-higher-lower': 'moreSports',

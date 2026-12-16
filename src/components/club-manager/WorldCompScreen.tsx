@@ -1,20 +1,28 @@
+import type { ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { Suspense, cloneElement, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, HelpCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { CareerState, CupRound, TableRow } from '@/lib/clubManager';
 import { careerLeagueOf, championsLeagueScorerRace, cupSatOutBy, domesticCupScorerRace, uclGroupRule, worldUclFormatOf } from '@/lib/clubManager';
-import { shortDate, worldYearOf, type CalDate } from '@/lib/clubManagerCalendar';
+import { intercontinentalPublicationDay, shortDate, worldYearOf, type CalDate } from '@/lib/clubManagerCalendar';
 import { uclGroupFootnote } from '@/lib/clubManagerUclGroups';
 import { leaguePhaseFootnote } from '@/lib/uclLeaguePhase';
 import type { WorldCompKey, WorldKoRound } from '@/lib/worldCompetition';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { ClubWorldCupCard } from '@/components/club-manager/ClubWorldCupCard';
+import { readClubWorldCupOwnKnockouts } from '@/lib/soccerClubWorldCup';
 import { UclSquadDesk } from './UclSquadDesk';
 import { IntercontinentalCupCard } from '@/components/club-manager/IntercontinentalCupCard';
+import { Intercontinental2027StageACard } from '@/components/club-manager/Intercontinental2027StageACard';
+import { AfcQualifierCard } from './AfcQualifierCard';
+import { CafQualifierCard } from './CafQualifierCard';
+import { Concacaf2027PreviewCard } from './Concacaf2027PreviewCard';
+import { Libertadores2027CalendarCard } from './Libertadores2027CalendarCard';
+import type { Ofc2027Record } from '@/lib/clubManagerOfc2027';
 import { CupScorersCard, cupScorerStatusLabel, type CupScorerScope } from '@/components/club-manager/CupScorersCard';
 import { cupScorerRace, type CupScorerRace } from '@/lib/clubManagerCupScorers';
-import { INTERCONTINENTAL_CUP_SCHEDULE, INTERCONTINENTAL_CUP_YEAR } from '@/lib/clubIntercontinentalCup';
+import { ANNUAL_INTERCONTINENTAL_EDITION, intercontinentalCupSchedule, INTERCONTINENTAL_CUP_YEAR } from '@/lib/clubIntercontinentalCup';
 import {
   clubRun, firstStageNights, nextNight, nightLabel, ordinal, realFifthNation, roundPlural, routeWords, worldCompView, worldUclStatus, worldUelStatus,
   superCupStatus, superCupView, type SuperCupView,
@@ -38,11 +46,44 @@ import {
  */
 
 type Tab = 'table' | 'matchdays' | 'knockouts' | 'final' | 'scorers';
-interface Nav { at: 'tiles' | 'cup' | 'ucl' | 'uel' | 'dsc' | 'usc' | 'cwc' | 'icc'; tab: Tab | null; run: string | null; night: number | null; ko: WorldKoRound | null; group: string | null }
+interface Nav { at: 'tiles' | 'cup' | 'ucl' | 'uel' | 'dsc' | 'usc' | 'cwc' | 'icc' | 'icc2024'; tab: Tab | null; run: string | null; night: number | null; ko: WorldKoRound | null; group: string | null }
 const HOME: Nav = { at: 'tiles', tab: null, run: null, night: null, ko: null, group: null };
 /** Round 1509: the competitions this screen shows, by key. */
 const COMP_NAME: Record<WorldCompKey, string> = { ucl: 'Champions League', uel: 'Europa League' };
 const depthOf = (n: Nav): number => (n.at === 'tiles' ? 0 : n.run ? 3 : n.tab ? 2 : 1);
+
+function OfcQualifierCard({ record }: { record: Ofc2027Record }) {
+  return (
+    <details className="space-y-2 rounded-xl border border-border bg-card p-3 text-left" data-cm-ofc-qualifier>
+      <summary className="cursor-pointer text-sm font-bold">{record.qualifier} qualified for the 2027 Intercontinental Cup</summary>
+      <p className="text-xs text-muted-foreground">Simulated OFC Pro League results from your save. {record.champion} won the final.
+        {record.champion !== record.qualifier && ' South Melbourne is affiliated with the AFC, so the place goes to the highest-finishing OFC club.'}</p>
+      <table className="w-full text-left text-xs">
+        <caption className="font-semibold">Circuit standings</caption>
+        <thead><tr><th scope="col">Club</th><th scope="col">Pts</th><th scope="col">GD</th></tr></thead>
+        <tbody>{record.table.map(row => <tr key={row.club}><th scope="row" className="font-normal">{row.club}</th><td>{row.points}</td><td>{row.goalDifference}</td></tr>)}</tbody>
+      </table>
+      <details className="text-xs">
+        <summary className="cursor-pointer font-semibold">Circuit scores</summary>
+        <ul className="divide-y divide-border">
+          {record.circuit.map(match => (
+            <li key={match.clubA + match.clubB} className="py-1">{shortDate(match.date)} · {match.clubA} {match.goalsA}:{match.goalsB} {match.clubB}</li>
+          ))}
+        </ul>
+      </details>
+      <ul className="divide-y divide-border text-xs" aria-label="OFC Pro League finals scores">
+        {record.knockout.map(match => (
+          <li key={match.clubA + match.clubB + match.stage} className="py-1">
+            <span className="block text-muted-foreground">{shortDate(match.date)} · {match.stage}</span>
+            {match.clubA} {match.goalsA}:{match.goalsB} {match.clubB}
+            {match.decidedBy === 'penalties' && <span> ({match.winner} on penalties)</span>}
+            {match.decidedBy === 'extra time' && <span> (after extra time)</span>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 /* The club page replaces the whole hub (ClubManager.tsx draws ClubDetailScreen alone), which unmounts this panel.
    A club page opened from here leaves where the player stood, and the panel takes it back on its next mount, once,
@@ -663,7 +704,7 @@ function SuperCupCard({ view, myClub, onClub }: { view: SuperCupView; myClub: st
 
 interface CupsPanelProps {
   career: CareerState;
-  onCommit?: (change: (current: CareerState) => CareerState | null) => boolean;
+  onCommit?: (change: (current: CareerState) => CareerState | null) => ClubManagerSaveResult;
   /** Opens a club page (ClubManager.tsx's setClubView). */
   onClubClick: (club: string) => void;
   cupTitle: string;
@@ -731,9 +772,18 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
   /* Round 1593: and not a season my club plays the Europa League. */
   const noEurope = status.mode !== 'in' && uelStatus.mode !== 'in';
   const euro = careerLeagueOf(career).euro;
-  const intercontinentalCup = career.intercontinentalCup2025;
-  const showIntercontinentalCup = !!intercontinentalCup || worldYearOf(career) === INTERCONTINENTAL_CUP_YEAR;
-  const cupWinner = intercontinentalCup?.length === INTERCONTINENTAL_CUP_SCHEDULE.length ? intercontinentalCup.at(-1)?.winner : undefined;
+  const annual = career.annualIntercontinental?.edition === ANNUAL_INTERCONTINENTAL_EDITION ? career.annualIntercontinental : undefined;
+  const intercontinentalCup = annual?.openingMatches ?? career.intercontinentalCup2025;
+  const openingCupYear = annual ? 2026 : INTERCONTINENTAL_CUP_YEAR;
+  const currentYear = worldYearOf(career);
+  const inauguralCup = career.intercontinentalCup2024;
+  const inauguralCupSize = intercontinentalCupSchedule(2024).length;
+  const inauguralWinner = inauguralCup?.length === inauguralCupSize ? inauguralCup.at(-1)?.winner : undefined;
+  const nextCup = !!annual && currentYear > openingCupYear;
+  const qualifiedClub = nextCup ? annual.uefaQualifiers.find(row => row.year === currentYear)?.club : undefined;
+  const pending2027 = [...(annual?.afc2027 ? [] : ['AFC']), ...(annual?.caf2027 ? [] : ['CAF']), 'Concacaf', 'CONMEBOL', ...(annual?.ofc2027 ? [] : ['OFC'])];
+  const showIntercontinentalCup = !!annual || !!intercontinentalCup || currentYear === INTERCONTINENTAL_CUP_YEAR;
+  const cupWinner = intercontinentalCup?.length === intercontinentalCupSchedule(openingCupYear).length ? intercontinentalCup.at(-1)?.winner : undefined;
 
   let body: ReactNode;
   if (nav.at === 'cup') {
@@ -811,11 +861,35 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
         <ClubWorldCupCard cup={career.clubWorldCup2025} />
       </div>
     );
+  } else if (nav.at === 'icc2024' && inauguralCup) {
+    body = (
+      <div className="space-y-2" data-cm-cups-view="icc2024">
+        <Back label="Cups" onClick={() => go(HOME)} />
+        <IntercontinentalCupCard matches={inauguralCup} year={2024} />
+      </div>
+    );
   } else if (nav.at === 'icc' && showIntercontinentalCup) {
+    const day = intercontinentalPublicationDay(career);
     body = (
       <div className="space-y-2" data-cm-cups-view="icc">
         <Back label="Cups" onClick={() => go(HOME)} />
-        <IntercontinentalCupCard matches={intercontinentalCup ?? []} />
+        {nextCup && <section className="space-y-1 rounded-xl border border-border bg-card p-3 text-left">
+          <h3 className="text-sm font-bold">{currentYear} Intercontinental Cup</h3>
+          <p className="text-xs text-muted-foreground">{qualifiedClub ? `${qualifiedClub} qualified for the final as Champions League winner.` : 'The Champions League winner takes the European place in the final.'}</p>
+          <p className="text-xs text-muted-foreground">
+            {currentYear === 2027 && pending2027.length < 5
+              ? `The ${pending2027.slice(0, -1).join(', ')} and ${pending2027.at(-1)} places are pending.`
+              : 'The other five qualifying places are pending.'}
+          </p>
+        </section>}
+        {annual?.stageA2027 && <Intercontinental2027StageACard stage={annual.stageA2027}
+          uefa={annual.uefaQualifiers.find(row => row.year === 2027)?.club} />}
+        {annual?.ofc2027 && <OfcQualifierCard record={annual.ofc2027} />}
+        {annual?.caf2027 && <CafQualifierCard record={annual.caf2027} />}
+        {annual?.afc2027 && <AfcQualifierCard record={annual.afc2027} />}
+        {day && <Concacaf2027PreviewCard day={day} />}
+        {day && <Libertadores2027CalendarCard day={day} />}
+        <IntercontinentalCupCard matches={intercontinentalCup ?? []} year={openingCupYear} />
       </div>
     );
   } else if (nav.at === 'uel') {
@@ -839,8 +913,14 @@ export function CupsPanel({ career, onCommit, onClubClick, cupTitle, cupValue, c
           {uelOn && <Tile icon="🌍" title="Europa League" value={uelStatus.value} sub={uelStatus.sub} testId="uel" onClick={() => go({ ...HOME, at: 'uel' })} />}
           <Tile icon="🛡️" title="Super cup" value={dscStatus.value} sub={dscStatus.sub} testId="dsc" onClick={() => go({ ...HOME, at: 'dsc' })} />
           {uscStatus && <Tile icon="🏆" title="UEFA Super Cup" value={uscStatus.value} sub={uscStatus.sub} testId="usc" onClick={() => go({ ...HOME, at: 'usc' })} />}
-          {career.clubWorldCup2025 && <Tile icon="🌐" title="2025 Club World Cup" value={career.clubWorldCup2025.club} sub={career.clubWorldCup2025.result} testId="cwc" onClick={() => go({ ...HOME, at: 'cwc' })} />}
-          {showIntercontinentalCup && <Tile icon="🌐" title="2025 Intercontinental Cup" value={cupWinner ?? `${intercontinentalCup?.length ?? 0}/5 played`} sub={cupWinner && 'Winner'} testId="icc" onClick={() => go({ ...HOME, at: 'icc' })} />}
+          {career.clubWorldCup2025 && <Tile icon="🌐" title="2025 Club World Cup" value={career.clubWorldCup2025.club}
+            sub={readClubWorldCupOwnKnockouts(career.clubWorldCup2025) ? career.clubWorldCup2025.result : 'Result unavailable'} testId="cwc" onClick={() => go({ ...HOME, at: 'cwc' })} />}
+          {inauguralCup && (currentYear === 2024 || inauguralCup.length > 0) && <Tile icon="🌐" title="2024 Intercontinental Cup"
+            value={inauguralWinner ?? `${inauguralCup.length}/${inauguralCupSize} played`} sub={inauguralWinner && 'Winner'}
+            testId="icc2024" onClick={() => go({ ...HOME, at: 'icc2024' })} />}
+          {showIntercontinentalCup && <Tile icon="🌐" title={`${nextCup ? currentYear : openingCupYear} Intercontinental Cup`}
+            value={nextCup ? qualifiedClub ?? 'Places pending' : cupWinner ?? `${intercontinentalCup?.length ?? 0}/5 played`}
+            sub={nextCup ? qualifiedClub && 'Champions League qualifier' : cupWinner && 'Winner'} testId="icc" onClick={() => go({ ...HOME, at: 'icc' })} />}
         </div>
       </div>
     );

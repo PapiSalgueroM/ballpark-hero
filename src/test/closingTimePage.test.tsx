@@ -137,3 +137,35 @@ it('keeps a local final when a lock or a durable write is unavailable', async ()
     cleanup();
   }
 });
+
+it('keeps a silently refused final local until the exact score is saved once', () => {
+  const before = JSON.stringify([...firstTwo, 'timeout', 'corner', 'shoot']);
+  const after = JSON.stringify([...firstTwo, 'timeout', 'corner', 'shoot', 'deny-rim']);
+  localStorage.setItem(CLOSING_KEY, before);
+  const nativeSet = Storage.prototype.setItem;
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (key !== CLOSING_KEY) nativeSet.call(this, key, value);
+  });
+  try {
+    direct();
+    click('Resume closing set');
+    click('Protect the rim');
+    expect(write).toHaveBeenCalledWith(CLOSING_KEY, after);
+    expect(localStorage.getItem(CLOSING_KEY)).toBe(before);
+    expect(screen.getByText('3 of 3 won in regulation.')).toBeVisible();
+    expect(recordCompletion).not.toHaveBeenCalled();
+    expect(screen.getByText(/could not save it/)).toBeVisible();
+  } finally {
+    write.mockRestore();
+  }
+
+  click('Retry set save');
+  expect(localStorage.getItem(CLOSING_KEY)).toBe(after);
+  expect(recordCompletion).toHaveBeenCalledExactlyOnceWith('/closing-time', 100);
+  expect(screen.queryByRole('button', { name: 'Retry set save' })).toBeNull();
+  cleanup();
+  direct();
+  click('Open set results');
+  expect(screen.getByText(/104-103/)).toBeVisible();
+  expect(recordCompletion).toHaveBeenCalledTimes(1);
+});

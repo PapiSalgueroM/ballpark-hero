@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { readFileSync } from 'node:fs';
@@ -12,11 +12,16 @@ import { formatNumber } from '@/lib/formatNumber';
 const fixture = vi.hoisted(() => ({
   puzzle: { id: 'fiction-school', school_name: 'Fixture School', common_names: ['Fixture School'], clues: ['Generated first clue', 'Generated second clue', 'Generated third clue', 'Generated fourth clue', 'Generated fifth clue', 'Generated sixth clue'] },
   clipboard: vi.fn(async (_text: string) => {}), insert: vi.fn(async (_value: unknown) => ({})), daily: true,
+  nextDaily: null as Promise<{ data: { program_id: string } | null }> | null,
 }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: (table: string) => {
   const row = { id: fixture.puzzle.id, school_name: fixture.puzzle.school_name, common_names: fixture.puzzle.common_names, vibe_word: fixture.puzzle.clues[0], region_hint: fixture.puzzle.clues[1], conference_hint: fixture.puzzle.clues[2], tournament_hint: fixture.puzzle.clues[3], championships_hint: fixture.puzzle.clues[4], mascot_hint: fixture.puzzle.clues[5] };
   if (table === 'cbb_scores') return { insert: fixture.insert };
-  if (table === 'cbb_daily') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: fixture.daily ? { program_id: row.id } : null }) }) }) };
+  if (table === 'cbb_daily') return { select: () => ({ eq: () => ({ maybeSingle: async () => {
+    const held = fixture.nextDaily;
+    fixture.nextDaily = null;
+    return held ?? { data: fixture.daily ? { program_id: row.id } : null };
+  } }) }) };
   if (table === 'cbb_programs') return { select: () => ({ order: async () => ({ data: [row], error: null }), eq: () => ({ single: async () => ({ data: row }) }) }) };
   throw new Error('Unexpected table');
 } } }));
@@ -40,12 +45,38 @@ const saved = () => JSON.parse(localStorage.getItem('guess-cbb-team-daily-2026-1
 const exactSaved = (clues: number, guesses: string[], status: string, score: number) => ({ puzzle: fixture.puzzle, revealedClues: clues, guesses, gameStatus: status, score, v: 1, date: '2026-10-01' });
 
 beforeEach(() => {
-  fixture.daily = true; localStorage.clear(); vi.clearAllMocks(); vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-01T16:00:00Z'));
+  fixture.daily = true; fixture.nextDaily = null; localStorage.clear(); vi.clearAllMocks(); vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-01T16:00:00Z'));
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: fixture.clipboard } });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('actual CBB program committed feedback', () => {
+  it('keeps a completed daily when an earlier opening request finishes loading', async () => {
+    let releaseDaily!: (response: { data: { program_id: string } }) => void;
+    fixture.nextDaily = new Promise(resolve => { releaseDaily = resolve; });
+    const waiting = await mount();
+    await start(waiting, true);
+    expect(fixture.nextDaily).toBeNull();
+    expect(waiting.getByRole('button', { name: /Daily Challenge/ })).toBeDisabled();
+
+    const later = await mount();
+    await act(async () => { fireEvent.click(within(later.container).getByRole('button', { name: /Daily Challenge/ })); });
+    correct(later);
+    const key = 'guess-cbb-team-daily-2026-10-01';
+    const accepted = localStorage.getItem(key);
+    expect(JSON.parse(accepted ?? 'null')).toEqual(exactSaved(1, ['Fixture School'], 'won', 1000));
+    later.unmount();
+
+    const writes = vi.spyOn(Storage.prototype, 'setItem');
+    await act(async () => { releaseDaily({ data: { program_id: fixture.puzzle.id } }); });
+    expect(localStorage.getItem(key)).toBe(accepted);
+    expect(writes.mock.calls.filter(([address]) => address === key)).toEqual([]);
+    expect(waiting.getByText('1,000 pts')).toBeVisible();
+    expect(waiting.queryByRole('button', { name: 'Fixture correct guess' })).toBeNull();
+    expect(fixture.insert).toHaveBeenCalledExactlyOnceWith({ puzzle_date: '2026-10-01', clues_used: 1, score: 1000, guessed: true, mode: 'daily' });
+    expect(recordCompletion).toHaveBeenCalledExactlyOnceWith('/guess-cbb-team', 1000, 'FixtureBaller', 0);
+  });
+
   it('never calls a committed first-clue win wrong at the old delayed boundary', async () => {
     const view = await mount(); await start(view, true); correct(view);
     tick(50); expect(view.queryByText('Wrong guess! Try again...')).toBeNull();

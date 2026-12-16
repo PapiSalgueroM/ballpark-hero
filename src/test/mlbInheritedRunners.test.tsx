@@ -13,6 +13,7 @@ vi.mock('@/lib/badges', () => ({ getNewlyEarnedBadges: async () => [] }));
 const holds: PitchCall[][] = [['sinker'], ['fastball', 'changeup'], ['fastball', 'changeup', 'sinker']];
 const losses: PitchCall[][] = [['fastball'], ['changeup'], ['fastball', 'fastball']];
 const careerKey = 'mlb-my-career-save-v1';
+const cardKey = 'dukb-mlb-inherited-runners-v1';
 
 function seed(pos: MlbCareerPos) {
   const c = startMlbCareer('Archive arm', pos, MLB_ARCHETYPES[pos][0], keyedRng('bullpen:' + pos), null, 'y2004');
@@ -76,6 +77,37 @@ describe('Inherited Runners', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(sessionStorage.getItem('mlb-pinch-hit-series-v1')).toBe('other practice');
     expect(localStorage.getItem(careerKey)).toBe(before);
+  });
+
+  it('retries the same scorecard after a silent write refusal without changing the career', async () => {
+    seed('SP');
+    const board = mount();
+    await screen.findByRole('button', { name: 'Inherited Runners' });
+    const career = localStorage.getItem(careerKey);
+    click('Inherited Runners');
+    const prior = localStorage.getItem(cardKey);
+    const candidate = JSON.stringify({ ...JSON.parse(prior!), card: [['sinker']] });
+    const nativeSet = Storage.prototype.setItem;
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key !== cardKey) nativeSet.call(this, key, value);
+    });
+    try {
+      click('Sinker down');
+      expect(write).toHaveBeenCalledWith(cardKey, candidate);
+      expect(localStorage.getItem(cardKey)).toBe(prior);
+      expect(screen.getByText('Lead held')).toBeVisible();
+      expect(screen.getByText(/browser could not save it/)).toBeVisible();
+    } finally {
+      write.mockRestore();
+    }
+
+    click('Retry scorecard save');
+    expect(localStorage.getItem(cardKey)).toBe(candidate);
+    expect(localStorage.getItem(careerKey)).toBe(career);
+    board.unmount();
+    mount();
+    expect(await screen.findByText('Lead held')).toBeVisible();
+    expect(localStorage.getItem(cardKey)).toBe(candidate);
   });
 
   it('opens for a relief pitcher, while the hitter retains only the batting series', async () => {

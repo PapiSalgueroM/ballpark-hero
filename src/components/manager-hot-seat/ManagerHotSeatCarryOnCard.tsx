@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { canCarryOn, carryOnInClubManager, carryOnSummary, ordinal, type HotSeatRun } from '@/lib/managerHotSeat';
+import { CLUB_MANAGER_SAVE_LOCK, hasCareerSaveLock, withCareerSaveLock } from '@/lib/careerSaveLock';
+import { holdPendingSave } from '@/lib/safeStorage';
 
 /* Round 956: a manager who keeps the job keeps it in Club Manager. The run's
    own state goes across through Club Manager's save, so the season, the table
@@ -36,6 +38,8 @@ export function CarryOnCard({ run, openPath = openPage }: { run: HotSeatRun; ope
   const [choosing, setChoosing] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [going, setGoing] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
   /* Below every hook: a sacked manager gets no card at all. */
   if (!canCarryOn(run)) return null;
   const s = carryOnSummary(run);
@@ -43,25 +47,43 @@ export function CarryOnCard({ run, openPath = openPage }: { run: HotSeatRun; ope
   const held = slots.filter(v => v.summary || v.damaged);
 
   const go = (replace?: SlotView) => {
-    if (going) return;
-    const res = carryOnInClubManager(run, career => handOverCareer(career, replace));
-    if (res === 'saved') {
-      setGoing(true);
-      /* Round 1323: and Club Manager opens it on the hub, not the managers screen. */
-      markLandOnHub();
-      openPath('/club-manager');
-      return;
-    }
-    setSlots(readSlots());
-    if (res === 'full') {
-      setChoosing(true);
-      setNote(null);
-    } else if (res === 'changed') {
-      setNote('That slot changed since this card read it, so nothing was replaced. Here are your careers as they stand now.');
-    } else if (res === 'failed') {
-      setChoosing(false);
-      setNote('Your browser would not save it, so nothing changed. Free up some space for this site and try again.');
-    }
+    if (going || pending.current) return;
+    const write = () => carryOnInClubManager(run, career => handOverCareer(career, replace));
+    const finish = (res: ReturnType<typeof write>) => {
+      if (res === 'saved') {
+        setGoing(true);
+        /* Round 1323: and Club Manager opens it on the hub, not the managers screen. */
+        markLandOnHub();
+        openPath('/club-manager');
+        return;
+      }
+      setGoing(false);
+      setSlots(readSlots());
+      if (res === 'full') {
+        setChoosing(true);
+        setNote(null);
+      } else if (res === 'changed') {
+        setNote('That slot changed since this card read it, so nothing was replaced. Here are your careers as they stand now.');
+      } else if (res === 'failed') {
+        setChoosing(false);
+        setNote('Your browser would not save it, so nothing changed. Free up some space for this site and try again.');
+      }
+    };
+    if (!hasCareerSaveLock()) { finish(write()); return; }
+
+    const operation = new AbortController();
+    pending.current = operation;
+    setGoing(true);
+    const release = holdPendingSave(() => false);
+    operation.signal.addEventListener('abort', release, { once: true });
+    void withCareerSaveLock<ReturnType<typeof write>>(CLUB_MANAGER_SAVE_LOCK, () => operation.signal.aborted ? 'failed' : write())
+      .catch(() => 'failed' as const)
+      .then(result => {
+        release();
+        if (operation.signal.aborted) return;
+        pending.current = null;
+        finish(result);
+      });
   };
 
   const cancel = () => {
@@ -97,7 +119,7 @@ export function CarryOnCard({ run, openPath = openPage }: { run: HotSeatRun; ope
                 Replace {slotWords(v)}
               </button>
             ))}
-            <button type="button" onClick={cancel} className="min-h-[44px] rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">Cancel, keep all three</button>
+            <button type="button" onClick={cancel} disabled={going} className="min-h-[44px] rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">Cancel, keep all three</button>
           </div>
         </div>
       ) : (

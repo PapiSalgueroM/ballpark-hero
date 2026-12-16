@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -10,6 +10,7 @@ import type { CareerState } from '@/lib/soccerCareerEngine';
 import { readSoccerCareerCheckpoint, restoreSoccerCareerCheckpoint, soccerCareerCheckpointKey } from '@/lib/soccerCareerCheckpoint';
 import { importSoccerCareerSave, readSoccerCareerFile, soccerCareerDownload } from '@/lib/soccerCareerPortable';
 import { isSoccerCareerSave, parseSoccerCareerSave } from '@/lib/soccerCareerSave';
+import { hasSoccerCareerSaveLock, withSoccerCareerSaveLock } from '@/lib/soccerCareerSaveLock';
 import { readSoccerCareerSavedAt, soccerCareerReceiptKey } from '@/lib/soccerCareerSaveReceipt';
 import { getStorageTrouble } from '@/lib/safeStorage';
 
@@ -79,7 +80,7 @@ const SoccerCareerAccountSaves = lazy(() => import('./SoccerCareerAccountSaves')
 
 export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly ContinueSave[]; backPath: string }) {
   const [summaries, setSummaries] = useState(() => slots.map(slot => readSlot(slot.saveKey)));
-  const [importing, setImporting] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [restoreRequest, setRestoreRequest] = useState<CheckpointRestore | null>(null);
@@ -87,11 +88,11 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
   const restoreOpener = useRef<HTMLButtonElement | null>(null);
   const focusRestoredSlot = useRef<number | null>(null);
   const fileInputs = useRef(new Map<string, HTMLInputElement>());
-  const importJob = useRef<AbortController | null>(null);
+  const saveJob = useRef<AbortController | null>(null);
   const focusImportedSlot = useRef('');
   const refresh = useCallback(() => setSummaries(slots.map(slot => readSlot(slot.saveKey))), [slots]);
 
-  useEffect(() => () => importJob.current?.abort(), []);
+  useEffect(() => () => saveJob.current?.abort(), []);
   useEffect(() => {
     const onStorage = ({ key }: StorageEvent) => {
       if (key === null || slots.some(({ saveKey }) => [saveKey, soccerCareerReceiptKey(saveKey), soccerCareerCheckpointKey(saveKey)].includes(key))) refresh();
@@ -126,24 +127,38 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
     refresh();
   };
 
-  const importSave = async (saveKey: string, number: number, file: File) => {
-    if (importJob.current) return;
+  const startSaveJob = () => {
+    if (saveJob.current) return null;
     const job = new AbortController();
-    importJob.current = job;
-    setImporting(true);
+    saveJob.current = job;
+    setBusy(true);
+    return job;
+  };
+
+  const finishSaveJob = (job: AbortController) => {
+    if (job.signal.aborted) return false;
+    saveJob.current = null;
+    setBusy(false);
+    return true;
+  };
+
+  const importSave = async (saveKey: string, number: number, file: File) => {
+    const job = startSaveJob();
+    if (!job) return;
     setMessage('Reading save file...');
     const save = await readSoccerCareerFile(file);
     if (job.signal.aborted) return;
-    importJob.current = null;
-    setImporting(false);
     if (save.kind !== 'ready') {
+      finishSaveJob(job);
       setMessage(FILE_MESSAGES[save.kind]);
       return;
     }
-    let result: ReturnType<typeof importSoccerCareerSave> = 'failed';
-    try {
-      if (getStorageTrouble() !== 'blocked') result = importSoccerCareerSave(localStorage, saveKey, save);
-    } catch { /* Access to storage itself may be blocked. */ }
+    setMessage('Importing save...');
+    const result = await withSoccerCareerSaveLock(saveKey, () => {
+      if (job.signal.aborted || getStorageTrouble() === 'blocked') return 'failed';
+      return importSoccerCareerSave(localStorage, saveKey, save);
+    }).catch(() => 'failed' as const);
+    if (!finishSaveJob(job)) return;
     if (result === 'imported') {
       focusImportedSlot.current = saveKey;
       setMessage(`Career imported into slot ${number}.`);
@@ -163,16 +178,28 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
     setRestoreRequest({ saveKey, number, raw: current.raw, checkpoint: current.checkpoint });
   };
 
-  const confirmRestore = () => {
+  const confirmRestore = async (event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
     if (!restoreRequest) return;
+    const job = startSaveJob();
+    if (!job) return;
     const { saveKey, number, raw, checkpoint } = restoreRequest;
-    let result: ReturnType<typeof restoreSoccerCareerCheckpoint> = 'failed';
-    try { result = restoreSoccerCareerCheckpoint(localStorage, saveKey, raw, checkpoint.raw); } catch { /* Storage may be blocked. */ }
+    const restore = (): ReturnType<typeof restoreSoccerCareerCheckpoint> => {
+      if (job.signal.aborted) return 'failed';
+      try {
+        return restoreSoccerCareerCheckpoint(localStorage, saveKey, raw, checkpoint.raw);
+      } catch { return 'failed'; }
+    };
+    const result = hasSoccerCareerSaveLock()
+      ? await withSoccerCareerSaveLock(saveKey, restore).catch(() => 'failed' as const)
+      : restore();
+    if (!finishSaveJob(job)) return;
     if (result === 'restored') {
       focusRestoredSlot.current = number;
       setMessage(`Checkpoint restored in slot ${number}.`);
     } else setMessage(RESTORE_MESSAGES[result]);
     refresh();
+    setRestoreRequest(null);
   };
 
   return (
@@ -187,7 +214,7 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
         </Button>
       </div>
       <Button id="soccer-career-account-toggle" type="button" variant="outline" size="lg" className="w-full sm:w-auto"
-        aria-expanded={accountOpen} aria-controls="soccer-career-account-saves" disabled={importing}
+        aria-expanded={accountOpen} aria-controls="soccer-career-account-saves" disabled={busy}
         onClick={() => setAccountOpen(open => !open)}>
         {accountOpen ? 'Back to browser saves' : 'Account saves'}
       </Button>
@@ -231,7 +258,7 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
                 </Button>
               )}
             {slot.kind === 'saved' && (
-              <Button type="button" variant="outline" size="lg" disabled={importing} aria-label={`Download save for slot ${number}`} onClick={() => downloadSave(saveKey, number)}>
+              <Button type="button" variant="outline" size="lg" disabled={busy} aria-label={`Download save for slot ${number}`} onClick={() => downloadSave(saveKey, number)}>
                 Download save
               </Button>
             )}
@@ -249,7 +276,7 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
                     if (file) void importSave(saveKey, number, file);
                   }}
                 />
-                <Button type="button" variant="outline" size="lg" disabled={importing} aria-label={`Import save to slot ${number}`} onClick={() => fileInputs.current.get(saveKey)?.click()}>
+                <Button type="button" variant="outline" size="lg" disabled={busy} aria-label={`Import save to slot ${number}`} onClick={() => fileInputs.current.get(saveKey)?.click()}>
                   Import save
                 </Button>
               </>
@@ -260,7 +287,7 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
                   Last season checkpoint
                 </summary>
                 <p className="break-words px-1 pb-2 text-sm text-muted-foreground">{checkpointLabel(slot.checkpoint)}</p>
-                <Button type="button" variant="outline" size="lg" className="w-full whitespace-normal" disabled={importing}
+                <Button type="button" variant="outline" size="lg" className="w-full whitespace-normal" disabled={busy}
                   onClick={event => askToRestore(saveKey, number, slot, event.currentTarget)}>
                   Restore checkpoint
                 </Button>
@@ -271,7 +298,7 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
         })}
       </ul>}
       {!accountOpen && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
-      <AlertDialog open={restoreRequest !== null} onOpenChange={open => { if (!open) setRestoreRequest(null); }}>
+      <AlertDialog open={restoreRequest !== null} onOpenChange={open => { if (!open && !saveJob.current) setRestoreRequest(null); }}>
         <AlertDialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-xl" onCloseAutoFocus={event => {
           event.preventDefault();
           const number = focusRestoredSlot.current;
@@ -296,8 +323,10 @@ export default function SoccerCareerSlots({ slots, backPath }: { slots: readonly
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="min-h-11">Cancel</AlertDialogCancel>
-            <AlertDialogAction className="min-h-11" onClick={confirmRestore}>Restore checkpoint</AlertDialogAction>
+            <AlertDialogCancel className="min-h-11" disabled={busy}>Cancel</AlertDialogCancel>
+            <AlertDialogAction className="min-h-11" disabled={busy} onClick={confirmRestore}>
+              {busy ? 'Restoring...' : 'Restore checkpoint'}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -4,9 +4,18 @@ import { recordMentoringMatch, restoreMentoring, type AcademyMentoring } from '@
 import { closeSeniorSeason, type SeniorClub } from '@/lib/clubManagerSecondClub';
 import { foldSpecialLatin } from '@/lib/nameFold';
 import { nameModerationError } from '@/lib/nameModeration';
+import { recordClubManagerLeagueMatch, usesClubManagerLeagueReceipts, type ClubManagerLeagueArchive } from '@/lib/clubManagerLeagueReceipt';
+import { recordClubManagerCupMatch, usesClubManagerCupReceipts, type ClubManagerCupReceipt } from '@/lib/clubManagerCupReceipt';
+import type { MatchCompletedEventV1 } from '@/lib/simulationMatchArchive';
 import { realLeagueFixtureKeyForStart, realLeagueFixturePairs, realLeagueFixtureCoverage } from '@/lib/clubManagerFixtures';
 import { clubWorldCup2025TeamCampaign } from '@/lib/soccerClubWorldCup';
-import { INTERCONTINENTAL_CUP_SCHEDULE, INTERCONTINENTAL_CUP_YEAR, intercontinentalCupDate, simIntercontinentalCupMatch, type IntercontinentalCupMatch } from '@/lib/clubIntercontinentalCup';
+import { CLUB_MANAGER_HISTORICAL_DEBUTS, HISTORICAL_DEBUT_EDITION, type HistoricalDebutIntake } from '@/data/clubManagerHistoricalDebuts';
+import { AFC_2027_FINALS_WINDOW } from '@/data/clubManagerAfc2027Fixtures';
+import { CAF_2027_FINAL_WINDOW } from '@/data/clubManagerCaf2027Fixtures';
+import { ANNUAL_INTERCONTINENTAL_EDITION, INTERCONTINENTAL_CUP_YEAR, intercontinental2027StageA, intercontinentalCupSchedule, intercontinentalCupDate, simIntercontinentalCupMatch, type AnnualIntercontinentalState, type IntercontinentalCupMatch, type IntercontinentalCupYear } from '@/lib/clubIntercontinentalCup';
+import { simulateAfc2027 } from '@/lib/clubManagerAfc2027';
+import { simulateCaf2027 } from '@/lib/clubManagerCaf2027';
+import { OFC_2027_FINAL, simulateOfc2027 } from '@/lib/clubManagerOfc2027';
 import { noteHighestScoring } from '@/lib/clubManagerRecords';
 import { premierLeagueGoalRates } from '@/lib/leagueScoreLaw';
 import { settleGoalReviews, penaltyReviews, awardReviewedPenalties, cmVarCovers, cmVarKindsAsked, cmVarKindsOf, cmVarGoalLift, type CmVarDecision, type CmVarKind, type CmVarAsk } from '@/lib/clubManagerVar';
@@ -21,7 +30,7 @@ import { realJobOffers, allOfferClubs, invalidateOfferClubCache } from '@/lib/ma
 /* Round 202: the national team job runs on the international engine Soccer
    Career has used since Round 124, rather than a second thinner one. */
 import { runManagerSummer, NATION_CONFED, type IntlTournament, type ManagerSummerMatch } from '@/lib/soccerInternational';
-import { selectedNationalXI, type NationalSquad, type NationalXI } from '@/lib/clubManagerNationalXI';
+import { nationalSummerOf, selectedNationalXI, type NationalSquad, type NationalXI } from '@/lib/clubManagerNationalXI';
 import { nationalQualifierView, type NationalQualifiers } from '@/lib/clubManagerNationalQualifiers';
 import { nationalFinalsView, type NationalFinals } from '@/lib/clubManagerNationalFinals';
 /* Round 965: the manager's face reads Soccer Career's look tables, never a
@@ -164,8 +173,8 @@ import type { ClubStaff } from '@/lib/clubManagerStaff';
    at module scope, which is what keeps the cycle between the two files safe. */
 import {
   ASK_CONVERGENCE, MAX_TERMS_YEARS, MIN_TERMS_YEARS, OPENING_PATIENCE_MIN,
-  OPENING_PATIENCE_SPREAD, askingTerms, counterTerms, dealCloseness, loanTermsFor,
-  loanOutTermsFor, offerVerdict, patienceCost, termsNote, termsVerdict,
+  OPENING_PATIENCE_SPREAD, askingTerms, counterTerms, loanTermsFor,
+  loanOutTermsFor, marketOfferRead, patienceCost, signingReleaseClause, termsNote, termsVerdict, wageWithReleaseClause,
 } from '@/lib/clubManagerDeals';
 import type { LoanTerms, OutgoingLoanKind, PersonalTerms } from '@/lib/clubManagerDeals';
 import {
@@ -195,7 +204,7 @@ import type { IntlDuty } from '@/lib/clubManagerInternationals';
 /* Round 1021: the late 2020-21 start's summer window. Called inside
    startCareer only, never at module scope: the calendar module imports this
    one, the same loop the internationals module already closes. */
-import { dateOfEntries, entryDatesOf, kickoffOf, lateSummerWindowWeeks, placePremierEuropeanNights, premierLeagueRoundDates, seasonPlanOf, usesPremierLeagueCalendar, worldYearOf } from '@/lib/clubManagerCalendar';
+import { dateOfEntries, entryDatesOf, kickoffOf, lateSummerWindowWeeks, placePremierEuropeanNights, premierLeagueRoundDates, reachedClubManagerDay, seasonPlanOf, usesPremierLeagueCalendar, worldYearOf } from '@/lib/clubManagerCalendar';
 import {
   readShortTurnaroundRecovery, SHORT_TURNAROUND_MAX_DAYS, type ShortTurnaroundRecoveryReceipt, type ShortTurnaroundRecoveryState,
 } from '@/lib/clubManagerRecovery';
@@ -2330,6 +2339,8 @@ export interface MarketPlayer {
   nation?: string;
   /** Round 1344: another club bought him this season (marketForScreen); listed there, not for sale until the summer. */
   joinedThisSeason?: true;
+  /** The market's fee floor and estimated wage appetite, saved with new talks. */
+  marketLeverage?: { protectedFee?: number; wageScale: number };
 }
 
 export interface TransferRecord {
@@ -2364,6 +2375,7 @@ export interface DealExtras {
 /** One live fee negotiation with a selling club. */
 export interface Negotiation {
   buybackId?: string;
+  releaseClauseFee?: number;
   /** Snapshot of the target so the deal survives market rebuilds. */
   player: MarketPlayer;
   /** Haggle rounds used so far. */
@@ -2742,6 +2754,8 @@ export interface RivalTeamReport {
 }
 
 export interface MatchWeekReport {
+  leagueMatchEvent?: MatchCompletedEventV1;
+  cupMatchEvent?: MatchCompletedEventV1;
   rivalTeams?: RivalTeamReport[];
   shortTurnaroundRecovery?: ShortTurnaroundRecoveryReceipt;
   competition: Competition;
@@ -2953,6 +2967,20 @@ export interface SeasonRecord {
   fate?: SeasonFate;
 }
 
+export interface ContractRenewalReceipt {
+  version: 1;
+  club: string;
+  playerId: string;
+  playerName: string;
+  season: number;
+  date?: string;
+  years: number;
+  wage: number;
+  fee: number;
+  releaseClause?: number;
+  relegation?: { wage: number; exitFee: number };
+}
+
 export interface CareerStats {
   played: number;
   wins: number;
@@ -2964,6 +2992,7 @@ export interface CareerStats {
   mostExpensiveBuy?: { name: string; fee: number } | null;
   mostExpensiveSale?: { name: string; fee: number } | null;
   clubsManaged?: string[];
+  contractRenewals?: ContractRenewalReceipt[];
   /** Round 1343: the match with the most goals in it (clubManagerRecords.ts). Absent until the first match
    *  played on Round 1343's engine, and then read from the book; null means counted with no game yet. */
   highestScoring?: import('@/lib/clubManagerRecords').ScoringGame | null;
@@ -3073,13 +3102,17 @@ export function nationStanding(career: CareerState): number {
  * manager the game has never asked to name.
  */
 export function nationOfferFor(career: CareerState): NationOffer | null {
+  return nationalOpportunity(career, 70);
+}
+
+function nationalOpportunity(career: CareerState, minimumStanding: number): NationOffer | null {
   /* Round 514: he can turn the international job off before kickoff, and then
      the country never calls. On by default, so an older save is unchanged. */
   if (!nationJobsOn(career)) return null;
   if (career.nationJob) return null;
   if (career.eraId && isHistoricEra(career.eraId)) return null;
   const standing = nationStanding(career);
-  if (standing < 70) return null;
+  if (standing < minimumStanding) return null;
   /* Round 303: a created manager has a homeland, and his own federation is
      the one that calls when the tournament engine can run its games. Before
      the manager had a name, the club's own country was the only honest
@@ -3105,13 +3138,28 @@ export function nationOfferFor(career: CareerState): NationOffer | null {
 export function takeNationJob(career: CareerState): CareerState {
   const offer = nationOfferFor(career);
   if (!offer) return career;
+  return appointNationManager(career, offer.nation, `${offer.nation} have their manager: you take the national team job alongside ${career.clubName}.`);
+}
+
+/** Experienced managers can approach the same federation that could offer them the job. */
+export function nationApplicationFor(career: CareerState): string | null {
+  if (career.history.length < 3 || career.nationApplicationSeason === career.season || career.retired
+    || career.sacked || career.wilderness || career.live || career.pendingSummary || nationOfferFor(career)) return null;
+  return nationalOpportunity(career, 60)?.nation ?? null;
+}
+
+export function applyForNationJob(career: CareerState): CareerState | null {
+  const nation = nationApplicationFor(career);
+  if (!nation) return null;
+  return appointNationManager({ ...career, nationApplicationSeason: career.season }, nation,
+    `${nation} accepted your application. You will manage the national team alongside ${career.clubName}.`);
+}
+
+function appointNationManager(career: CareerState, nation: string, news: string): CareerState {
   return {
     ...career,
-    nationJob: { nation: offer.nation, since: career.season, played: 0, lastResult: null, lastYear: null, won: 0 },
-    aiHeadlines: [
-      `\u{1F310} ${offer.nation} have their manager: you take the national team job alongside ${career.clubName}.`,
-      ...career.aiHeadlines,
-    ].slice(0, 8),
+    nationJob: { nation, since: career.season, played: 0, lastResult: null, lastYear: null, won: 0 },
+    aiHeadlines: [`\u{1F310} ${news}`, ...career.aiHeadlines].slice(0, 8),
   };
 }
 
@@ -3636,6 +3684,8 @@ export interface SeasonSummary {
 }
 
 export interface CareerState {
+  managedLeagueArchive?: ClubManagerLeagueArchive;
+  managedCupReceipt?: ClubManagerCupReceipt;
   buybackOptions?: BuybackOption[];
   uclRegistration?: UclRegistration;
   analystNotebook?: AnalystNotebook;
@@ -3669,6 +3719,8 @@ export interface CareerState {
   worldRatingRunIn?: true;
   /** Index into calendar of the next entry to play. */
   week: number;
+  /** The exact date reached by an accepted advance via the calendar. */
+  calendarAdvance?: { club: string; season: number; week: number; date: string };
   budget: number;
   boardConfidence: number;
   sacked: boolean;
@@ -3787,6 +3839,8 @@ export interface CareerState {
   /** Round 95: live standings for every league that is not mine, by league id. */
   world?: Record<string, WorldLeague>;
   worldRoster?: WorldRosterState;
+  /** The saved career's identity across slots, appointments and seasons. */
+  worldId?: string;
   worldSeed?: number;
   /** Round 95: the full Champions League knockout bracket. */
   uclBracket?: UclTie[];
@@ -3857,9 +3911,15 @@ export interface CareerState {
   wilderness?: WildernessState | null;
   /** Round 202: the national team post, held alongside the club job. */
   nationJob?: NationJob | null;
+  nationApplicationSeason?: number;
   nationCampaign?: NationCampaign;
+  historicalDebuts?: HistoricalDebutIntake;
+  preseasonFriendlies?: { season: number; club: string; results: PreseasonFriendlyResult[] };
   clubWorldCup2025?: NonNullable<ReturnType<typeof clubWorldCup2025TeamCampaign>>;
+  /** Present from career creation when the 2024 historical edition is enabled. */
+  intercontinentalCup2024?: IntercontinentalCupMatch[];
   intercontinentalCup2025?: IntercontinentalCupMatch[];
+  annualIntercontinental?: AnnualIntercontinentalState;
   /** Round 102: the domestic cup as a real sixteen club bracket. */
   cupBracket?: CupTie[];
   /** Round 1035: a cup field short of sixteen clubs (a one league nation:
@@ -5091,9 +5151,9 @@ export const LEAGUE_RULES: Record<string, LeagueRules> = {
     lateStart: { kickoff: { y: 2020, m: 8, d: 22 }, summerClose: SUMMER_2020_CLOSE },
     simplified: `The real relegation playoff (eighteenth against Ligue 2's third) is not played: two go straight down. ${CONFERENCE_LEAGUE_UNPLAYED}`,
   },
-  kleague1: { nationId: 'southkorea', flag: 'South Korea', cup: null, europe: null, drop: 0, ladder: 'top', season: 'calendarYear',
+  kleague1: { nationId: 'southkorea', flag: 'South Korea', cup: null, europe: null, drop: 0, ladder: 'top', season: 'calendarYear', boardTopHalf: true,
     simplified: 'K League 1 uses a simplified double round robin with generated simulation squads. The real split, promotion and relegation, Korea Cup and AFC competitions are not played.' },
-  j1: { nationId: 'japan', flag: 'Japan', cup: null, europe: null, drop: 0, ladder: 'top', season: 'autumnSpring', tiebreak: 'gdGfH2h',
+  j1: { nationId: 'japan', flag: 'Japan', cup: null, europe: null, drop: 0, ladder: 'top', season: 'autumnSpring', tiebreak: 'gdGfH2h', boardTopHalf: true,
     simplified: 'J1 has generated opening squads and a simulated calendar. The Emperor\'s Cup, J.League Cup, AFC competitions and J2 promotion and relegation are outside this league model.' },
   csl: { nationId: 'china', flag: 'China', cup: null, europe: null, drop: 0, ladder: 'top', season: 'calendarYear', tiebreak: 'h2h', boardTopHalf: true,
     simplified: 'Chinese Super League uses generated squads and fixtures. The CFA Cup, Super Cup, AFC competitions and promotion and relegation are outside this league model.' },
@@ -9753,6 +9813,7 @@ export function signFreeAgent(career: CareerState, name: string): CareerState | 
        transfer fee. */
     seasonSignings: [...career.seasonSignings, { dir: 'in', name: fa.name, fee: 0, bonus: fee }],
   };
+  ensureRoles({ ...state, squad: [...career.squad.map(member => ({ ...member })), player] });
   /* Release AZ fix (reviewer 1, minor 6): the one ledger writer that does not pass recordActualRosterTransfer, so
      ruling Y1's guard did not stand in front of it. Inert before this line too (it needs a readable ledger, which a
      career with no seed never gets), now said where it is done. Round 1508: until its first summer here, when it is
@@ -9911,6 +9972,10 @@ export function ensureContracts(state: CareerState): void {
   if (state.wageCap === undefined) state.wageCap = wageCapFrom(wageBill(state));
 }
 
+function renewalFee(wage: number, years: number): number {
+  return Math.max(0.1, Math.round(wage * years * 0.045 * 10) / 10);
+}
+
 /** What he wants to sign again: longer and dearer the better he is. */
 export function renewalTerms(p: CMPlayer): { years: number; wage: number; fee: number } {
   const current = p.wage ?? wageFor(p);
@@ -9930,7 +9995,7 @@ export function renewalTerms(p: CMPlayer): { years: number; wage: number; fee: n
      signed is one year played, which is what the screen has always implied. */
   const years = p.age >= 32 ? 2 : p.age >= 29 ? 2 : 4;
   // Signing on fee, out of the transfer budget, in millions.
-  const fee = Math.max(0.1, Math.round(wage * years * 0.045 * 10) / 10);
+  const fee = renewalFee(wage, years);
   return { years, wage, fee };
 }
 
@@ -9949,8 +10014,8 @@ export function renewalTerms(p: CMPlayer): { years: number; wage: number; fee: n
 /** The clause deal on the table: cheaper wage, and the exit door number. */
 export function renewalTermsWithClause(p: CMPlayer): { years: number; wage: number; fee: number; clause: number } {
   const base = renewalTerms(p);
-  const wage = Math.max(1, Math.round(base.wage * 0.88));
-  const fee = Math.max(0.1, Math.round(wage * base.years * 0.045 * 10) / 10);
+  const wage = wageWithReleaseClause(base.wage);
+  const fee = renewalFee(wage, base.years);
   const clause = Math.max(0.5, Math.round(sellValue(p) * 1.5 * 10) / 10);
   return { years: base.years, wage, fee, clause };
 }
@@ -10024,12 +10089,22 @@ export function relegationRenewalTerms(career: CareerState, playerId: string) {
 }
 
 function signRenewal(career: CareerState, p: CMPlayer, terms: ReturnType<typeof renewalTerms>, releaseClause?: number,
-  rider?: CMPlayer['relegationTerms']): CareerState | null {
+  rider?: CMPlayer['relegationTerms'], recordInWorld = false): CareerState | null {
   if (p.onLoan || terms.fee > career.budget || relegationRenewalLocked(career, p)
     || p.openingContract?.status === 'verified' && terms.years <= (p.contractYears ?? 0)) return null;
+  const day = reachedClubManagerDay(career);
+  const earlier = career.careerStats?.contractRenewals;
+  const renewal: ContractRenewalReceipt = {
+    version: 1, club: career.clubName, playerId: p.id, playerName: p.name,
+    season: worldYearOf(career), years: terms.years, wage: terms.wage, fee: terms.fee,
+    ...(day ? { date: isoDate(day) } : {}),
+    ...(releaseClause !== undefined ? { releaseClause } : {}),
+    ...(rider ? { relegation: { wage: rider.relegatedWage, exitFee: rider.exitFee } } : {}),
+  };
   const state = {
     ...career,
     budget: Math.round((career.budget - terms.fee) * 10) / 10,
+    careerStats: { ...career.careerStats, contractRenewals: [...(Array.isArray(earlier) ? earlier : []), renewal] },
     ...withDealRewritten(career, p.id, x => {
       const renewed = { ...x, contractYears: terms.years, wage: terms.wage, morale: clamp(x.morale + 9, 5, 99), releaseClause };
       delete renewed.openingContract;
@@ -10039,12 +10114,36 @@ function signRenewal(career: CareerState, p: CMPlayer, terms: ReturnType<typeof 
     }),
   };
   // Keep the signed contract with its registered club when the manager changes jobs.
-  if ((rider || p.relegationTerms || p.openingContract) && livingWorldOf(state)) {
+  if ((recordInWorld || rider || p.relegationTerms || p.openingContract) && livingWorldOf(state)) {
     const player = dealHolder(state, p.id)!;
     const source = actualRosterTransferSource(state, player, state.clubName);
     if (source) return recordWorldRosterTransfer(state, { player, from: state.clubName, to: state.clubName, kind: 'snapshot', ...source });
   }
   return state;
+}
+
+/** Longer plain terms that a player will consider now. Existing clauses keep their own renewal path. */
+export function availableRenewalYears(career: CareerState, playerId: string): number[] {
+  const p = dealHolder(career, playerId);
+  if (!p || p.onLoan || p.isYouth || p.releaseClause || p.relegationTerms || career.live
+    || career.sacked || career.retired || career.wilderness || career.pendingSummary) return [];
+  const max = p.age < 18 ? 3 : p.age >= 32 ? 2 : 5;
+  const years: number[] = [];
+  for (let term = Math.max(2, (p.contractYears ?? 0) + 1); term <= max; term++) years.push(term);
+  return years;
+}
+
+export function renewalTermsForYears(career: CareerState, playerId: string, years: number): ReturnType<typeof renewalTerms> | null {
+  const p = dealHolder(career, playerId);
+  if (!p || !availableRenewalYears(career, playerId).includes(years)) return null;
+  const { wage } = renewalTerms(p);
+  return { years, wage, fee: renewalFee(wage, years) };
+}
+
+export function renewContractForTerm(career: CareerState, playerId: string, years: number): CareerState | null {
+  const p = dealHolder(career, playerId);
+  const terms = renewalTermsForYears(career, playerId, years);
+  return p && terms ? signRenewal(career, p, terms, undefined, undefined, true) : null;
 }
 
 export function renewContractWithRelegationTerms(career: CareerState, playerId: string): CareerState | null {
@@ -11569,6 +11668,7 @@ export function sellValue(p: CMPlayer): number {
   return Math.max(1, Math.round(baseValue(p.rating, p.age) * 0.9 * youthF * runDown * wantsOut));
 }
 
+const MARKET_BASE_CACHE_LIMIT = 16;
 const MARKET_BASE_CACHE = new Map<string, MarketPlayer[]>();
 
 /**
@@ -11620,6 +11720,9 @@ function marketBase(yearsOnNow: number, eraId: string = 'now', worldSeed?: numbe
   }
   out.sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
   MARKET_BASE_CACHE.set(key, out);
+  if (MARKET_BASE_CACHE.size > MARKET_BASE_CACHE_LIMIT) {
+    MARKET_BASE_CACHE.delete(MARKET_BASE_CACHE.keys().next().value!);
+  }
   return out;
 }
 
@@ -11649,18 +11752,42 @@ export function buildMarket(career: CareerState): MarketPlayer[] {
     .filter(p => !squadNames.has(p.name) && !gone.has(p.name) && !retired.has(p.name) && !released.has(p.name) && !onLoanOut.some(mine => sameManNearAge(mine, p)));
 }
 
+function quoteMarket(career: CareerState, rows: MarketPlayer[]): MarketPlayer[] {
+  if (isHistoricEra(career.eraId)) return rows;
+  const buyerTier = eraClubDefFor(career.clubName, career.eraId, career).tier;
+  const sellers = new Map<string, ClubDef['tier']>();
+  return rows.map(player => {
+    if (player.joinedThisSeason || player.generated || player.value === undefined) return player;
+    let sellerTier = sellers.get(player.club);
+    if (sellerTier === undefined) {
+      sellerTier = eraClubDefFor(player.club, career.eraId, career).tier;
+      sellers.set(player.club, sellerTier);
+    }
+    const rival = RIVALS[career.clubName] === player.club || RIVALS[player.club] === career.clubName;
+    const wageScale = rival || buyerTier > sellerTier ? 1.12 : buyerTier < sellerTier ? 0.94 : 1;
+    const protectedFee = sellerTier <= 2 && player.rating >= 86 && player.age <= 28 && player.value >= 40
+      ? Math.round(player.value * (player.age <= 23 ? 1.8 : 1.5) * 10) / 10
+      : undefined;
+    if (wageScale === 1 && protectedFee === undefined) return player;
+    return {
+      ...player, price: Math.max(player.price, protectedFee ?? player.price),
+      marketLeverage: protectedFee === undefined ? { wageScale } : { protectedFee, wageScale },
+    };
+  });
+}
+
 /* Round 1344 (the player report: a man another club bought was "deleted from the database"). The market the transfer
    screen shows: buildMarket, plus, in a career with a readable ledger, every man another club bought this season (his
    name is on goneNames, this season's deal line takes him to the club the market lists him at, and the ledger owns
    him there), marked joinedThisSeason, in the
    market's own order. He can be found at his new club; every door refuses him with the reason until the summer
-   (joinedThisSeasonRefusal). buildMarket itself is unchanged: the window news and the board's asks read it. A man I
-   sold this season is the same case. With no ledger the answer is buildMarket's own list. scripts/simCmWorldMoves.mjs
+   (joinedThisSeasonRefusal). The recruitment desk adds its own quotes after selecting the rows.
+   The window news and the board still read buildMarket. A man I sold this season is the same case. scripts/simCmWorldMoves.mjs
    section 4 holds it. */
 export function marketForScreen(career: CareerState): MarketPlayer[] {
   const market = buildMarket(career);
   const gone = new Set(career.goneNames);
-  if (!gone.size || !worldRosterView(career)) return market;
+  if (!gone.size || !worldRosterView(career)) return quoteMarket(career, market);
   const squadNames = new Set(career.squad.map(p => p.name));
   const retired = new Set(career.retiredNames ?? []);
   const released = releasedByYouNames(career);
@@ -11674,9 +11801,11 @@ export function marketForScreen(career: CareerState): MarketPlayer[] {
   const joined = new Set(world.filter(p => gone.has(p.name)
     && !squadNames.has(p.name) && !retired.has(p.name) && !released.has(p.name) && !onLoanOut.some(mine => sameManNearAge(mine, p))
     && joinedHisClubThisSeason(career, p)).map(at));
-  if (!joined.size) return market;
+  if (!joined.size) return quoteMarket(career, market);
   const listed = new Set(market.map(at));
-  return world.filter(p => listed.has(at(p)) || joined.has(at(p))).map(p => joined.has(at(p)) ? { ...p, joinedThisSeason: true as const } : p);
+  const rows = world.filter(p => listed.has(at(p)) || joined.has(at(p)))
+    .map(p => joined.has(at(p)) ? { ...p, joinedThisSeason: true as const } : p);
+  return quoteMarket(career, rows);
 }
 
 /* Round 1344: whether a man joined the club the market lists him at this season: this season's deal line to that
@@ -11770,7 +11899,7 @@ export function doorRefusal(career: CareerState, mp: MarketPlayer, door: MarketD
   if (registration) return registration;
   if (door === 'buy') return signingRefusal(career, mp, mp.price);
   if (door === 'clause') {
-    const clause = releaseClauseOf(mp, career.season);
+    const clause = releaseClauseOf(mp, career.season, career);
     if (clause === null) return `${mp.name} has no release clause.`;
     return signingRefusal(career, mp, clause);
   }
@@ -11802,6 +11931,7 @@ function completeSigning(
   loanTerms?: LoanTerms,
 ): CareerState | null {
   if (signingRefusal(career, mp, fee) !== null) return null;
+  const releaseClause = !loan && terms?.releaseClause === true ? signingReleaseClause(mp) : undefined;
   if (timedWorldRatings(career)) {
     const matching = worldRosterFor(career, mp.club).filter(p => mp.worldRosterKey ? mp.worldRosterKey === p.worldRosterKey
       : mp.name === p.n && mp.position === p.p && mp.age === p.a);
@@ -11848,7 +11978,9 @@ function completeSigning(
        back on it and the weekly morale swing all pick it up with no new
        machinery at all. */
     player.role = terms.role;
-    player.signedTerms = { years: terms.years, wage: terms.wage, role: terms.role, season: career.season };
+    if (releaseClause !== undefined) player.releaseClause = releaseClause;
+    player.signedTerms = { years: terms.years, wage: terms.wage, role: terms.role, season: career.season,
+      ...(releaseClause === undefined ? {} : { releaseClause }) };
   }
   if (loan) {
     player.loanFrom = mp.club;
@@ -11885,7 +12017,10 @@ export function buyPlayer(career: CareerState, mp: MarketPlayer): CareerState | 
  * and season so the market stays stable across renders. Pay it and the deal
  * is instant, no negotiation, no bidding war.
  */
-export function releaseClauseOf(mp: MarketPlayer, season: number): number | null {
+export function releaseClauseOf(mp: MarketPlayer, season: number, career?: CareerState): number | null {
+  // The reported 2022 Dortmund clause was about £51m. A recreated world can still hold that contract.
+  if (career?.transferWindow === 'summer' && career.season === season && worldYear(career) === 2022
+    && mp.club === 'Borussia Dortmund' && mp.name === 'Erling Haaland' && mp.generated !== true) return 51;
   const s = `${mp.name}:${season}`;
   let h = 0;
   for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
@@ -11900,11 +12035,23 @@ export function releaseClauseOf(mp: MarketPlayer, season: number): number | null
 
 /** Pay the release clause: instant signing at the clause price. */
 export function payClause(career: CareerState, mp: MarketPlayer): CareerState | null {
-  const clause = releaseClauseOf(mp, career.season);
+  const clause = releaseClauseOf(mp, career.season, career);
   if (clause === null) return null;
   const state = completeSigning(career, mp, clause);
   if (state) state.negotiation = null;
   return state;
+}
+
+export function startReleaseClauseNegotiation(career: CareerState, mp: MarketPlayer): CareerState | null {
+  if (career.negotiation?.status === 'open' || career.coldNames?.includes(mp.name) || doorRefusal(career, mp, 'clause')) return null;
+  const fee = releaseClauseOf(mp, career.season, career);
+  if (fee === null) return null;
+  const note = `Release clause fixed at ${money(fee, career)}. Agree personal terms to sign him.`;
+  return { ...career, negotiation: {
+    player: mp, releaseClauseFee: fee, stage: 0, patience: 3, myOffer: null, theirAsk: fee, status: 'open',
+    rivalBidder: null, rivalOffer: null, note, phase: 'terms', agreedFee: fee,
+    terms: { want: askingTerms(mp, mp.marketLeverage?.wageScale), offer: null, patience: 3, note },
+  } };
 }
 
 /**
@@ -12139,25 +12286,77 @@ function runIntlBreaks(state: CareerState): void {
   for (const msg of fireDueBreaks(state)) pushMessage(state, msg);
 }
 
-function advanceIntercontinentalCup(state: CareerState, previousWeek = state.week): void {
-  if (worldYear(state) !== INTERCONTINENTAL_CUP_YEAR || state.week === 0) return;
-  const matches = state.intercontinentalCup2025 ?? [];
-  if (matches.length === INTERCONTINENTAL_CUP_SCHEDULE.length) return;
-  const dates = entryDatesOf(state);
+function replayCupQualifier<T>(saved: T | undefined, due: boolean, verify: boolean, simulate: () => T): T | undefined {
+  if (saved !== undefined && !verify) return saved;
+  const replay = due ? simulate() : undefined;
+  return JSON.stringify(saved) === JSON.stringify(replay) ? saved : replay;
+}
+
+function advanceIntercontinentalCup(state: CareerState, previousWeek = state.week, checkSavedQualifiers = false): void {
+  const year = worldYear(state);
+  const annual = state.annualIntercontinental;
+  let dates: CalDate[] | undefined;
+  if (annual?.edition === ANNUAL_INTERCONTINENTAL_EDITION
+    && (checkSavedQualifiers || annual.ofc2027 === undefined || annual.caf2027 === undefined || annual.afc2027 === undefined
+      || (year >= 2027 && annual.stageA2027?.matches.length !== 2))) {
+    if (year >= 2026 && state.week > 0) dates = entryDatesOf(state);
+    const reached = state.week === 0 ? kickoffOf(state) : dates?.[state.week - 1];
+    const day = reached ? isoDate(reached) : '';
+    const seed = String(worldSeedOf(state) ?? 'legacy');
+    const ofc = replayCupQualifier(annual.ofc2027, !!reached && dateKey(reached) >= dateKey(OFC_2027_FINAL),
+      checkSavedQualifiers, () => simulateOfc2027(seed));
+    const caf = replayCupQualifier(annual.caf2027, day >= CAF_2027_FINAL_WINDOW.end,
+      checkSavedQualifiers, () => simulateCaf2027(seed));
+    const afc = replayCupQualifier(annual.afc2027, day >= AFC_2027_FINALS_WINDOW.end,
+      checkSavedQualifiers, () => simulateAfc2027(seed));
+    const stageA = afc && caf && ofc ? intercontinental2027StageA(afc.champion, caf.champion, ofc.qualifier, day, seed) : undefined;
+    const stageChanged = JSON.stringify(annual.stageA2027) !== JSON.stringify(stageA);
+    if (annual.ofc2027 !== ofc || annual.caf2027 !== caf || annual.afc2027 !== afc || stageChanged) {
+      state.annualIntercontinental = { ...annual };
+      if (ofc) state.annualIntercontinental.ofc2027 = ofc;
+      else delete state.annualIntercontinental.ofc2027;
+      if (caf) state.annualIntercontinental.caf2027 = caf;
+      else delete state.annualIntercontinental.caf2027;
+      if (afc) state.annualIntercontinental.afc2027 = afc;
+      else delete state.annualIntercontinental.afc2027;
+      if (stageChanged) {
+        if (stageA) state.annualIntercontinental.stageA2027 = stageA;
+        else delete state.annualIntercontinental.stageA2027;
+      }
+    }
+  }
+  if (state.week === 0) return;
+  let edition: IntercontinentalCupYear;
+  let matches: IntercontinentalCupMatch[];
+  if (year === 2024 && state.intercontinentalCup2024) {
+    edition = year;
+    matches = state.intercontinentalCup2024;
+  } else if (year === INTERCONTINENTAL_CUP_YEAR) {
+    edition = year;
+    matches = state.intercontinentalCup2025 ?? [];
+  } else if (year === 2026 && annual?.edition === ANNUAL_INTERCONTINENTAL_EDITION) {
+    edition = year;
+    matches = annual.openingMatches ?? [];
+  } else return;
+  const schedule = intercontinentalCupSchedule(edition);
+  if (matches.length >= schedule.length) return;
+  dates ??= entryDatesOf(state);
   const playedThrough = dates[state.week - 1];
   if (!playedThrough) return;
   const due = dateKey(playedThrough);
   const next = [...matches];
-  for (const match of INTERCONTINENTAL_CUP_SCHEDULE.slice(matches.length)) {
-    if (dateKey(intercontinentalCupDate(match)) > due) break;
-    next.push(simIntercontinentalCupMatch(next, String(worldSeedOf(state) ?? 'legacy'), name => eraClubDefFor(name, state.eraId, state).tier));
+  for (const match of schedule.slice(matches.length)) {
+    if (dateKey(intercontinentalCupDate(match, edition)) > due) break;
+    next.push(simIntercontinentalCupMatch(next, String(worldSeedOf(state) ?? 'legacy'), name => eraClubDefFor(name, state.eraId, state).tier, edition));
   }
   if (next.length === matches.length) return;
-  state.intercontinentalCup2025 = next;
-  const final = INTERCONTINENTAL_CUP_SCHEDULE.at(-1)!;
+  if (edition === 2024) state.intercontinentalCup2024 = next;
+  else if (edition === 2025) state.intercontinentalCup2025 = next;
+  else if (state.annualIntercontinental) state.annualIntercontinental = { ...state.annualIntercontinental, openingMatches: next };
+  const final = schedule.at(-1)!;
   const before = dates[previousWeek - 1];
-  if (next.length === INTERCONTINENTAL_CUP_SCHEDULE.length && previousWeek < state.week
-    && (!before || dateKey(before) < dateKey(intercontinentalCupDate(final)))
+  if (next.length === schedule.length && previousWeek < state.week
+    && (!before || dateKey(before) < dateKey(intercontinentalCupDate(final, edition)))
     && !state.sacked && state.customClub?.name !== state.clubName
     && clubKeyOf(next.at(-1)!.winner) === clubKeyOf(state.clubName)
     && !state.trophies.some(trophy => trophy.name === 'Intercontinental Cup' && trophy.season === state.season)) {
@@ -12503,6 +12702,7 @@ export function answerMessage(career: CareerState, messageId: string, optionIdx:
   let press = career.press;
   let finance = career.finance;
   let books = career.books;
+  let careerStats = career.careerStats;
   let resolved = '';
   const bump = (id: string, delta: number) => {
     squad = squad.map(p => (p.id === id ? { ...p, morale: clamp(p.morale + delta, 5, 99) } : p));
@@ -12590,12 +12790,12 @@ export function answerMessage(career: CareerState, messageId: string, optionIdx:
 
     /* ---- Round 474: the agent ---- */
     case 'renewDeal': {
-      /* Round 1597 fix: renewContract now also renews a man out on loan, and this case writes back the squad and
-         the budget only, so it keeps to the squad as before (a man lent out since the message gets the old answer). */
+      /* The inbox renewal applies to players still at the club. */
       const applied = squad.some(p => p.id === msg.playerId) ? renewContract({ ...career, squad, budget }, msg.playerId) : null;
       if (applied) {
         squad = applied.squad;
         budget = applied.budget;
+        careerStats = applied.careerStats;
         resolved = 'Signed. His deal is off the danger list and the contracts desk says so.';
       } else {
         bump(msg.playerId, -5);
@@ -12677,6 +12877,7 @@ export function answerMessage(career: CareerState, messageId: string, optionIdx:
     press,
     finance,
     books,
+    careerStats,
     inbox: inbox.map(m => (m.id === messageId ? { ...m, resolved } : m)),
   };
 }
@@ -12717,6 +12918,7 @@ export function startNegotiation(career: CareerState, mp: MarketPlayer): CareerS
      and both are the identity at their defaults. */
   const premium = (0.02 + Math.random() * 0.13) * askPremiumScale(career);
   const theirAsk = Math.round(mp.price * (1 + Math.max(0.02, premium - askEdge(career))) * 10) / 10;
+  const openingAsk = Math.max(theirAsk, mp.marketLeverage?.protectedFee ?? 0);
   return {
     ...career,
     negotiation: {
@@ -12735,7 +12937,7 @@ export function startNegotiation(career: CareerState, mp: MarketPlayer): CareerS
          a strict game is hard rather than impossible. */
       patience: Math.max(PATIENCE_FLOOR, OPENING_PATIENCE_MIN + ri(0, OPENING_PATIENCE_SPREAD) + patienceDelta(career)),
       myOffer: null,
-      theirAsk,
+      theirAsk: openingAsk,
       status: 'open',
       phase: 'fee',
       rivalBidder: null,
@@ -12851,8 +13053,9 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
   /* Round 506: one verdict function, four answers, shared with the screen so
      the meter you watched while typing cannot disagree with what happens when
      you press send. The agree line at 0.97 is Round 161's and has not moved. */
-  const verdict = offerVerdict(packageValue, next.theirAsk);
-  next.lastCloseness = dealCloseness(packageValue, next.theirAsk);
+  const protectedFee = next.player.marketLeverage?.protectedFee;
+  const { verdict, closeness } = marketOfferRead(packageValue, next.theirAsk, protectedFee);
+  next.lastCloseness = closeness;
 
   /* His "extreme lowballs can end talks entirely". Under 0.55 of the ask they
      do not counter, do not take another call, and he goes cold for the window.
@@ -12878,7 +13081,7 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
     next.agreedFee = amount;
     next.agreedExtras = extras && (extras.addOn || extras.sellOnPct || extras.swapId) ? { ...extras } : undefined;
     next.terms = {
-      want: askingTerms(next.player),
+      want: askingTerms(next.player, next.player.marketLeverage?.wageScale),
       offer: null,
       patience: 3,
       note: `${next.player.club} will do business at ${money(amount)}. Now he has to want to come.`,
@@ -12916,6 +13119,7 @@ export function makeOffer(career: CareerState, amount: number, extras?: DealExtr
      its own. See the note on ASK_CONVERGENCE for the arithmetic and section 3
      of simClubManagerDeals for the measurement. */
   next.theirAsk = Math.max(
+    protectedFee ?? 0,
     Math.round(packageValue * 1.02 * 10) / 10,
     Math.round((next.theirAsk - (next.theirAsk - packageValue) * ASK_CONVERGENCE) * 10) / 10,
   );
@@ -12969,6 +13173,21 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
   if (!neg || neg.status !== 'open' || neg.phase !== 'terms' || !neg.terms) return null;
   if (career.transferWindow === null) return null;
   const talk = neg.terms;
+  if (offer.releaseClause !== undefined && (offer.releaseClause !== true
+    || ![offer.wage, offer.bonus, offer.years, signingReleaseClause(neg.player)].every(Number.isFinite)
+    || !ROLE_LADDER.includes(offer.role))) {
+    return { ...career, negotiation: { ...neg, terms: { ...talk, note: 'These release-clause terms could not be verified.' } } };
+  }
+  if (neg.releaseClauseFee !== undefined) {
+    const fee = releaseClauseOf(neg.player, career.season, career);
+    if (fee === null || fee !== neg.releaseClauseFee || fee !== neg.agreedFee || neg.buybackId !== undefined
+      || neg.agreedExtras !== undefined || neg.rivalBidder !== null || neg.rivalOffer !== null
+      || ![offer.wage, offer.bonus, offer.years].every(Number.isFinite) || !ROLE_LADDER.includes(offer.role)) {
+      return { ...career, negotiation: { ...neg, terms: { ...talk, note: 'These release-clause terms could not be verified.' } } };
+    }
+    const refusal = doorRefusal(career, neg.player, 'clause');
+    if (refusal) return { ...career, negotiation: { ...neg, terms: { ...talk, note: refusal } } };
+  }
   let buyback: BuybackOption | undefined;
   if (neg.buybackId !== undefined) {
     const id = neg.buybackId;
@@ -12987,6 +13206,7 @@ export function offerTerms(career: CareerState, offer: PersonalTerms): CareerSta
     wage: Math.max(1, Math.round(offer.wage)),
     bonus: Math.max(0, Math.round(offer.bonus * 10) / 10),
     role: offer.role,
+    ...(offer.releaseClause === true ? { releaseClause: true } : {}),
   };
   const fee = neg.agreedFee ?? 0;
   /* The signing bonus comes out of the same transfer budget as the fee, so
@@ -13142,7 +13362,7 @@ function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: Personal
   } else if (addOn > 0) {
     signed.pendingAddOns = [...(signed.pendingAddOns ?? []), { name: neg.player.name, to: neg.player.club, amount: addOn }];
   }
-  const feeMoney = contingent || instalment || buyback ? moneyIn(signed) : money;
+  const feeMoney = contingent || instalment || buyback || neg.releaseClauseFee !== undefined ? moneyIn(signed) : money;
   const bits: string[] = [`${feeMoney(amount)} up front`];
   if (contingent) bits.push(`${feeMoney(contingent.amount)} after ${contingent.threshold} senior league appearances for ${signed.clubName}`);
   else if (instalment) bits.push(`${feeMoney(instalment.amount)} guaranteed to ${neg.player.club} at the start of season ${signed.season + 1}`);
@@ -13150,8 +13370,12 @@ function settleAgreedDeal(career: CareerState, neg: Negotiation, terms: Personal
   if (sellOnPct > 0) bits.push(`a ${sellOnPct} percent sell-on`);
   if (swap) bits.push(`${swap.name} going the other way`);
   bits.push(`${terms.years} years at ${terms.wage}k a week`);
+  if (neg.releaseClauseFee !== undefined && terms.bonus > 0) bits.push(`${feeMoney(terms.bonus)} signing bonus`);
+  const arrivalClause = terms.releaseClause === true && signed.squad.find(p => p.name === neg.player.name)?.releaseClause;
+  if (arrivalClause) bits.push(`${moneyIn(signed)(arrivalClause)} release clause with ${career.clubName}`);
   signed.negotiation = {
     ...neg, status: 'agreed', phase: 'terms',
+    ...(arrivalClause && neg.terms ? { terms: { ...neg.terms, offer: terms } } : {}),
     note: `Done: ${bits.join(', ')}. Welcome to ${career.clubName}, ${neg.player.name}.`,
   };
   return snapshotWorldRosterClub(signed, signed.clubName);
@@ -15899,7 +16123,7 @@ function worldUelField(state: CareerState, tables: { league: Pick<LeagueDef, 'id
  * stripped of worldComps anyway; this skips opening them, which cost a daily start a median of 55 ms a date on a
  * runner (simWorldEuro section 6). Opening draws nothing, so no deal moves either way.
  */
-export interface StartCareerOptions { premierLeagueReserves?: typeof PL_OPENING_RESERVES_2026; openingContractTerms?: typeof OPENING_CONTRACT_EDITION; noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring; premierLeagueAvailability?: PremierLeagueAvailability; premierLeagueRivalAvailability?: PremierLeagueRivalAvailability }
+export interface StartCareerOptions { historicalDebuts?: typeof HISTORICAL_DEBUT_EDITION; historicalIntercontinental?: true; intercontinentalEdition?: typeof ANNUAL_INTERCONTINENTAL_EDITION; premierLeagueReserves?: typeof PL_OPENING_RESERVES_2026; openingContractTerms?: typeof OPENING_CONTRACT_EDITION; noWorldComps?: boolean; kLeagueActive?: boolean; championshipPlayoffs?: true; bundesligaPlayoff?: true; frenchPlayoffs?: true; inSeasonRatings?: true; worldRatingTiming?: true; opening2026Loans?: true; opening2026Transfers?: true; premierLeagueScoring?: PremierLeagueScoring; premierLeagueAvailability?: PremierLeagueAvailability; premierLeagueRivalAvailability?: PremierLeagueRivalAvailability }
 /** The options both dailies start a career with. */
 export const DAILY_START: StartCareerOptions = { noWorldComps: true };
 /* The states a start was asked to open nothing on, read by openWorldUclOnStart (a set of objects, never saved). */
@@ -18670,6 +18894,42 @@ function myMatchStrength(state: CareerState, xi: XiSlot[]): number {
  *  scripts/simCmInternationals.mjs prices a break with it. */
 export function matchStrengthNow(state: CareerState): number {
   return myMatchStrength(state, effectiveXIWithSlots(state));
+}
+
+interface PreseasonFriendlyResult {
+  opponent: string;
+  homeGoals: number;
+  awayGoals: number;
+}
+
+export function preseasonFriendlyResults(career: CareerState): PreseasonFriendlyResult[] {
+  const record = career.preseasonFriendlies;
+  if (record?.season !== career.season || record.club !== career.clubName || !Array.isArray(record.results)) return [];
+  return record.results.slice(0, 3).filter(row => row && typeof row.opponent === 'string'
+    && Number.isInteger(row.homeGoals) && row.homeGoals >= 0 && row.homeGoals <= 7
+    && Number.isInteger(row.awayGoals) && row.awayGoals >= 0 && row.awayGoals <= 7);
+}
+
+export function preseasonFriendlyLeagues(career: CareerState): Pick<LeagueDef, 'id' | 'name' | 'clubs'>[] {
+  const results = preseasonFriendlyResults(career);
+  if (career.week !== 0 || career.transferWindow !== 'summer' || career.live || career.pendingSummary
+    || career.sacked || career.retired || career.wilderness || results.length >= 3) return [];
+  const excluded = new Set([...career.leagueClubs, career.clubName, ...results.map(result => result.opponent)]);
+  const leagueId = careerLeagueOf(career).id;
+  const leagues = career.eraId && isHistoricEra(career.eraId) ? eraLeaguesFor(career.eraId) : startLeaguesFor(leagueId);
+  return leagues.filter(league => league.id !== leagueId).map(league => ({ id: league.id, name: league.name,
+    clubs: (career.leagueOverrides?.[league.id] ?? league.clubs).filter(club => !excluded.has(club) && ordinaryClubAllowed(club, career.customClub)),
+  })).filter(league => league.clubs.length > 0);
+}
+
+export function playPreseasonFriendly(career: CareerState, opponent: string): CareerState | null {
+  if (!preseasonFriendlyLeagues(career).some(league => league.clubs.includes(opponent))) return null;
+  const seed = keyedRng(`preseason-friendly|${worldSeedOf(career) ?? career.eraId}|${career.season}|${career.clubName}|${opponent}`);
+  const tactics = MENT_MOD[career.mentality] ?? MENT_MOD.balanced;
+  const [homeGoals, awayGoals] = simScore(matchStrengthNow(career), oppStrengthVsMe(career, opponent),
+    0.2 + tactics.atk, -0.08 + tactics.def, 1, seed);
+  const results = [...preseasonFriendlyResults(career), { opponent, homeGoals, awayGoals }];
+  return { ...career, preseasonFriendlies: { season: career.season, club: career.clubName, results } };
 }
 
 /** Round 1229: the table itself lives in clubManagerGoalWeight.ts, one copy for my men, theirs and the league book. */
@@ -24205,6 +24465,7 @@ export function promoteProspect(career: CareerState, prospectId: string): Career
   if (nation) player.nation = nation;
   player.wage = wageFor(player);
   next.squad = [...next.squad, player];
+  ensureRoles(next);
   next.academyGraduates = (next.academyGraduates ?? 0) + 1;
   next.aiHeadlines = [
     `\u{1F393} ${pr.name} has signed his first professional deal at ${next.clubName}.`,
@@ -24412,9 +24673,8 @@ function applyLeagueRatingChanges(state: CareerState, events: string[]): LeagueR
  * so a count on today's apps read zero all pre-season, exactly when a manager
  * hires. The cards say "as regulars" for that reason.
  *
- * Not developingPlayers' filter: no age 24 cut, because the lifts reach every
- * age that can still grow, but nobody whose next birthday's drift band tops
- * out at zero (thirty and up), since his growth never reads the rate at all.
+ * Like the Training list, this leaves out players whose next birthday's
+ * drift band tops out at zero, since their growth never reads the rate.
  */
 export function growingAtCeiling(career: CareerState, applies: (p: CMPlayer) => boolean): CMPlayer[] {
   return career.squad.filter(p => !p.onLoan && (p.potential ?? p.rating) > p.rating
@@ -24422,10 +24682,10 @@ export function growingAtCeiling(career: CareerState, applies: (p: CMPlayer) => 
     && developmentRate({ ...p, apps: Math.max(p.apps ?? 0, REGULAR_APPS) }, career) >= DEVELOPMENT_RATE_MAX);
 }
 
-/** Everyone under 24 with room left, worst prepared first, for the UI. */
+/** Players who can still gain rating, ordered by remaining room to grow. */
 export function developingPlayers(career: CareerState): CMPlayer[] {
   return career.squad
-    .filter(p => !p.onLoan && p.age <= 24 && (p.potential ?? p.rating) > p.rating)
+    .filter(p => !p.onLoan && ageDriftBand(p.age + 1)[1] > 0 && (p.potential ?? p.rating) > p.rating)
     .sort((a, b) => ((b.potential ?? b.rating) - b.rating) - ((a.potential ?? a.rating) - a.rating));
 }
 
@@ -24599,6 +24859,12 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
     week: 0,
     startYear: era.startYear,
     eraId: era.id,
+    ...(!world && historic && !opts?.noWorldComps && opts?.historicalDebuts === HISTORICAL_DEBUT_EDITION
+      ? { historicalDebuts: { edition: HISTORICAL_DEBUT_EDITION, admitted: [] } } : {}),
+    ...(!world && historic && !custom && !opts?.noWorldComps && era.startYear <= 2024 && opts?.historicalIntercontinental
+      ? { intercontinentalCup2024: [] } : {}),
+    ...(!world && !historic && !custom && !opts?.noWorldComps && era.startYear === 2026 && opts?.intercontinentalEdition === ANNUAL_INTERCONTINENTAL_EDITION
+      ? { annualIntercontinental: { edition: ANNUAL_INTERCONTINENTAL_EDITION, openingMatches: [], uefaQualifiers: [] } } : {}),
     retiredNames: [],
     retiredLastSummer: [],
     budget: club.budget,
@@ -24807,6 +25073,41 @@ export function startCareer(clubName: string, eraId: string = DEFAULT_ERA_ID, cu
   return recordAiDeals(state, unrecorded);
 }
 
+function registerHistoricalDebuts(state: CareerState): void {
+  const intake = state.historicalDebuts;
+  if (intake?.edition !== HISTORICAL_DEBUT_EDITION || !Array.isArray(intake.admitted)
+    || !state.startYear || !state.eraId || !isHistoricEra(state.eraId)) return;
+  const pending = CLUB_MANAGER_HISTORICAL_DEBUTS.filter(entry => entry.debutDate >= state.startYear! * 10000 + 801
+    && entry.debutDate < (worldYear(state) + 2) * 10000 && !intake.admitted.includes(entry.id));
+  if (!pending.length) return;
+  const current = entryDatesOf(state)[state.week];
+  if (!current) return;
+  const now = dateKey(current);
+  for (const entry of pending) {
+    if (now < entry.debutDate || !eraLeagueOf(entry.club, state.eraId) || state.customClub?.replacedClub === entry.club) continue;
+    const age = current.y - Math.floor(entry.birthDate / 10000) - Number(now % 10000 < entry.birthDate % 10000);
+    const player = bakedToCMPlayer({ n: entry.name, p: entry.role, a: age, r: entry.rating,
+      v: customFounderValue(entry.rating, state.eraId, age) });
+    player.nation = entry.nation;
+    const joinsMySquad = state.clubName === entry.club && state.squad.length < 30;
+    if (joinsMySquad) {
+      player.id = freeSquadId(state.squad, player.id);
+      player.wage = wageFor(player);
+      player.contractYears = 3;
+    }
+    const next = recordWorldRosterTransfer(state, { player, from: entry.club, to: entry.club, kind: 'intake', since: yearsOn(state) });
+    const registered = worldRosterView(next)?.records.find(record => record.origin.name === entry.name && record.origin.club === entry.club);
+    if (!registered) continue;
+    state.worldRoster = next.worldRoster;
+    if (next !== state && joinsMySquad && !state.squad.some(man => man.name === player.name)) {
+      state.squad = [...state.squad, registered.player];
+      ensureRoles(state);
+    }
+    state.historicalDebuts = { ...state.historicalDebuts!, admitted: [...state.historicalDebuts!.admitted, entry.id] };
+    if (next !== state) state.aiHeadlines = [`${entry.name} is now registered at ${entry.club}.`, ...state.aiHeadlines].slice(0, 8);
+  }
+}
+
 /**
  * Advances the calendar: skips entries that no longer involve us (cup/UCL
  * ties after elimination), opens the January window, or plays my next match.
@@ -24910,7 +25211,10 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
        played before the next entry. The hook after my match below fires
        every break straight after the last match of mine before its window,
        so this only catches a save that reaches one some other way. */
-    if (!state.live) runIntlBreaks(state);
+    if (!state.live) {
+      registerHistoricalDebuts(state);
+      runIntlBreaks(state);
+    }
     /* Round 504: a match already kicked off and paused (the save closed mid
        match) is picked back up, never kicked off a second time over the top
        of itself. The quick sim finishes it without you, which is what a
@@ -24921,6 +25225,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
     }
     const entry = state.calendar[state.week];
     if (entry.type === 'window') {
+      delete state.calendarAdvance;
       state.week += 1;
       advanceContinentalScorers(state);
       tickWeek(state, null, state.week - 1);
@@ -24988,6 +25293,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
         advanceCupBracket(state, entry.cupRound);
       }
       if (entry.type === 'promotion') advanceChampionshipPlayoffs(state, entry.round);
+      delete state.calendarAdvance;
       state.week += 1;
       advanceContinentalScorers(state, entry.type === 'uclNight' ? 'ucl' : entry.type === 'uel' ? 'uel' : undefined);
       /* Round 1510 (ruling 2a): a night I do not play (a semi final lost, a stub) moves the week on and ticks nothing. */
@@ -25048,6 +25354,7 @@ export function playNextEntry(career: CareerState, opts?: { skipHalftime?: boole
         return { state: career, kind: 'reached', blocked: 'late-equalizer-unavailable' };
       }
     }
+    delete state.calendarAdvance;
     const live = kickOff(state, entry, opts?.varReviews, !opts?.noBook, flankOrder, phase, analyst, defensive);
     if (equalizer) live.lateEqualizerPlan = { ...equalizer, decision: opts?.skipHalftime ? 'auto' : equalizer.decision };
     if (dismissal) live.dismissalPlan = { ...dismissal, decision: opts?.skipHalftime ? 'auto' : dismissal.decision };
@@ -25997,9 +26304,21 @@ export function resumeMatch(career: CareerState, finishPenalties = false): PlayR
   const live = state.live;
   if (!live) return playNextEntry(state);
   const entry = state.calendar[live.week];
+  const cupDate = entry?.type === 'cup' && entry.cupRound === 'R16' && usesClubManagerCupReceipts(career)
+    ? entryDatesOf(career)[live.week] : undefined;
   state.live = null;
   const report = playMyMatch(state, entry, live);
   state.week = live.week + 1;
+  delete state.calendarAdvance;
+  if (entry.type === 'league' && usesClubManagerLeagueReceipts(state)) {
+    const date = entryDatesOf(state)[live.week];
+    const event = date && recordClubManagerLeagueMatch(state, live.week, isoDate(date));
+    if (event) report.leagueMatchEvent = event;
+  }
+  if (cupDate) {
+    const event = recordClubManagerCupMatch(state, live.week, isoDate(cupDate), report);
+    if (event) report.cupMatchEvent = event;
+  }
   advanceContinentalScorers(state);
   if (entry.type === 'league' && entry.round === leagueRounds(state.leagueClubs.length) - 1) {
     prepareChampionshipPlayoffs(state);
@@ -28371,7 +28690,8 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     const mentality = job.mentality ?? 'balanced';
     const xi = selectedNationalXI(career, summer);
     const qualifiers = playedQualifiers?.year === summer && !playedQualifiers.next && playedQualifiers.played.length ? playedQualifiers : null;
-    const t = playedFinals?.completed ?? runManagerSummer(job.nation, summer, nationLift(career), mentality, xi?.adjustment, qualifiers?.table);
+    const t = playedFinals?.completed ?? runManagerSummer(job.nation, summer, nationLift(career), mentality,
+      xi?.adjustment, qualifiers?.table, undefined, !!nationalSummerOf(career));
     if (t) {
       const won = t.champion === job.nation;
       const missed = t.myResult === 'Did Not Qualify';
@@ -28403,7 +28723,9 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
           ? `\u{1F310} ${job.nation} are ${t.name} champions. You lifted it.`
           : missed
             ? `\u{1F310} ${job.nation} did not qualify for the ${t.name}. The federation has seen enough.`
-            : `\u{1F310} ${job.nation} went out at the ${t.myResult.toLowerCase()} of the ${t.name}. ${t.champion} won it.`,
+            : t.thirdPlace?.mine
+              ? `\u{1F310} ${job.nation} finished in ${t.myResult.toLowerCase()} at the ${t.name}. ${t.champion} won it.`
+              : `\u{1F310} ${job.nation} went out at the ${t.myResult.toLowerCase()} of the ${t.name}. ${t.champion} won it.`,
         ...state.aiHeadlines,
       ].slice(0, 8);
       if (missed) state.nationJob = null;
@@ -28424,7 +28746,17 @@ export function startNextSeason(career: CareerState, acceptOfferClub?: string): 
     // Round 1035: last season's byes do not follow a manager into a cupless one.
     delete state.cupByes;
   }
+  delete state.calendarAdvance;
   updateInjuryClock(state, kickoffOf(state));
+  if (career.week >= career.calendar.length) advanceIntercontinentalCup(state);
+  if (state.annualIntercontinental?.edition === ANNUAL_INTERCONTINENTAL_EDITION && watchHolder && career.week >= career.calendar.length) {
+    const year = worldYear(state);
+    const club = moving ? customExitUclField(career, [watchHolder])[0] : watchHolder;
+    const qualifiers = state.annualIntercontinental.uefaQualifiers;
+    if (!qualifiers.some(row => row.year === year)) {
+      state.annualIntercontinental = { ...state.annualIntercontinental, uefaQualifiers: [...qualifiers, { year, club }].slice(-80) };
+    }
+  }
   if (state.premierLeagueRivalAvailability === PREMIER_LEAGUE_RIVAL_AVAILABILITY_2026_V1) {
     state.rivalAvailability = createRivalAvailability(state.season, readRivalAvailability(career.rivalAvailability) ?? undefined, kickoffOf(state));
     restoreRivalInjuries(state, kickoffOf(state));
@@ -28610,28 +28942,33 @@ export function saveCareer(career: CareerState, receipt?: ClubManagerSaveReceipt
   const packed = writeActivePairSave(full, plain, receipt);
   if (packed !== null) return packed;
   let writtenRaw = plain;
+  // Preserve the generation if storage changed. The final read verifies which bytes landed.
   const saved = saveFence.write(SAVE_KEY, function saveCareer() {
     if (receipt && !receipt.ownsClaim()) return false;
+    const before = localStorage.getItem(SAVE_KEY);
     try {
       localStorage.setItem(SAVE_KEY, plain);
-      return true;
+      const after = localStorage.getItem(SAVE_KEY);
+      if (after === plain || after !== before) return true;
     } catch {
       /* quota, or a blocked store: once more, lean */
     }
     if (receipt && !receipt.ownsClaim()) return false;
     try {
+      if (localStorage.getItem(SAVE_KEY) !== before) return false;
       const lean = JSON.stringify(leanCareer(full));
       localStorage.setItem(SAVE_KEY, lean);
       writtenRaw = lean;
-      return true;
+      const after = localStorage.getItem(SAVE_KEY);
+      return after === lean || after !== before;
     } catch {
       return false;
     }
   }, !!receipt) === 'written';
-  if (!saved || !receipt) return saved;
+  if (!saved) return false;
   try {
     if (localStorage.getItem(SAVE_KEY) !== writtenRaw) return false;
-    receipt.acknowledge(writtenRaw);
+    receipt?.acknowledge(writtenRaw);
     return true;
   } catch { return false; }
 }
@@ -28775,7 +29112,7 @@ export function loadCareer(slotSave?: string): CareerState | null {
     /* Round 978: a damaged international block goes on the way in, so the
        squad screen never reads half of one. */
     ensureIntl(parsed);
-    advanceIntercontinentalCup(parsed);
+    advanceIntercontinentalCup(parsed, parsed.week, true);
     /* Round 462: the pair ledger, empty and honest on a save from before it
        existed, and the round of 16 week an era save's old calendar lacks,
        both before any screen reads the table or the calendar. */

@@ -1,0 +1,9 @@
+# Stadium Tycoon purchase and restore
+
+The mounted predecessor lost a Ticket Office purchase when an active tab closed during a staged restore. The old active copy still had level zero. The newer Northquay Swifts save had level one and $15, and it disappeared when the restore installed the selected club.
+
+Ticket Office and other saved transactions now use the same browser lock as Keeper. A successful purchase is saved and read back before it appears in the club. A late action rechecks which bytes are active before it can change the state. Close and hidden-tab saves take the lock only if available and compare the active bytes before writing. The existing elapsed-time calculation still credits time away.
+
+The 390-pixel Chromium run verified both orders. Purchase first left the exact Northquay level-one save in one recovery copy, and the older club became active. Keeper first declined the later purchase. A stale page close and navigation kept the restored bytes unchanged. Bypassing the purchase lock made that same upgrade write while recovery held the lock and failed the expected assertion. [Browser proof](../../scripts/qa/playStadiumRecovery.mjs)
+
+The broad Tycoon test run passed 190 tests across 28 files. The final seven focused cases also verified quota refusal and retry, rapid taps around a pending purchase, return from a hidden page during an outstanding write, and byte-for-byte parity over 350 frames with and without Web Locks. The clock and away simulations passed, including the control that removed the return-path calculation. Keeper passed 967 interruption points and the writer check for all 22 games. The wider scanner stayed at 12 direct-write and 49 refusal findings. [Mounted checks](../../src/test/tycoonSaveLock.test.tsx) · [Keeper check](../../scripts/simSaveKeeper.mjs)

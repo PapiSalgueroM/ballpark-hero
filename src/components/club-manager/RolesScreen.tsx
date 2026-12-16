@@ -1,3 +1,4 @@
+import type { ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { ChevronLeft, Users } from 'lucide-react';
@@ -13,8 +14,8 @@ import { PlayingTimeAgreements } from './PlayingTimeAgreements';
 interface RolesScreenProps {
   career: CareerState;
   onSetRole: (playerId: string, role: SquadRole) => void;
-  onOfferAgreement: (playerId: string) => boolean;
-  onReviseAgreement: (agreementId: string) => boolean;
+  onOfferAgreement: (playerId: string) => ClubManagerSaveResult;
+  onReviseAgreement: (agreementId: string) => ClubManagerSaveResult;
 }
 
 const TONE: Record<'good' | 'ok' | 'bad' | 'none', string> = {

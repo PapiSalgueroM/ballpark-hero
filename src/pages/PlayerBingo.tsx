@@ -369,6 +369,13 @@ const PlayerBingo = () => {
                 </p>
               </section>
               <section>
+                <h3 className="font-bold text-foreground mb-2">Market value squares</h3>
+                <p className="text-muted-foreground">
+                  These squares use the value we recorded for the player&apos;s latest listed season, in US dollars.
+                  A transfer fee is a separate figure.
+                </p>
+              </section>
+              <section>
                 <h3 className="font-bold text-foreground mb-2">Cards and trophies</h3>
                 <p className="text-muted-foreground">
                   A verified straight red or second yellow in a senior club or international match counts for

@@ -23,6 +23,7 @@
  * `unset` names literal keys a fresh save does not carry, with the reason.
  * `indirect` marks a writer whose setItem does not name the key itself (the
  * key arrives through a binding): the harness holds the anchors named there.
+ * `sharedLocal` checks the game's actual key at its shared writer call.
  *
  * PLAYED, NOT JUST STARTED (Release AU fix pass, 2026-10-10). Soccer Career
  * and the four US careers are played before they are saved (see soccerPlayed
@@ -58,34 +59,41 @@ export const WRITERS = {
     'localStorage.setItem(SAVE_KEY, bytes);',
   ] },
   '/rebuild': { kind: 'engine', file: 'src/lib/rebuildSave.ts', fn: 'writeRebuildSave' },
-  '/front-office': { kind: 'literal', file: 'src/components/front-office/FrontOfficeBoard.tsx' },
+  '/front-office': { kind: 'literal', file: 'src/components/front-office/FrontOfficeBoard.tsx',
+    sharedLocal: true, indirect: ['write: writeSave', 'writeSave(JSON.stringify(base),'] },
   '/nfl-my-career': { kind: 'literal', file: 'src/components/us-career/UsCareerBoard.tsx', indirect: ['saveValue(JSON.stringify(', 'localStorage.setItem(pending.key, pending.value)'] },
   '/cfb-dynasty': { kind: 'literal', file: 'src/components/cfb-dynasty/CfbDynastyBoard.tsx', indirect: ['encodeSave:'], unset: { postseason: 'only written from the recap screen (SaveShape, Round 426 part three)' } },
   '/cbb-dynasty': { kind: 'literal', file: 'src/components/cbb-dynasty/CbbDynastyBoard.tsx', indirect: ['encodeSave:'], unset: { march: 'only written from the recap screen (SaveShape, Round 823)' } },
   '/nba-front-office': { kind: 'literal', file: 'src/components/nba-front-office/NbaFrontOfficeBoard.tsx' },
   '/nba-my-career': { kind: 'literal', file: 'src/components/us-career/UsCareerBoard.tsx', indirect: ['saveValue(JSON.stringify(', 'localStorage.setItem(pending.key, pending.value)'] },
   '/mlb-my-career': { kind: 'literal', file: 'src/components/us-career/UsCareerBoard.tsx', indirect: ['saveValue(JSON.stringify(', 'localStorage.setItem(pending.key, pending.value)'] },
-  '/mlb-front-office': { kind: 'literal', file: 'src/components/mlb-front-office/MlbFrontOfficeBoard.tsx', unset: {
+  '/mlb-front-office': { kind: 'literal', file: 'src/components/mlb-front-office/MlbFrontOfficeBoard.tsx',
+    sharedLocal: true, indirect: ['write: writeSave', 'const bytes = JSON.stringify({', 'writeSave(bytes,'], unset: {
     draftBatchesLeft: 'written as undefined outside a draft, which JSON drops',
     roundHistory: 'written after a played round for the same team and season',
   } },
   '/nhl-my-career': { kind: 'literal', file: 'src/components/us-career/UsCareerBoard.tsx', indirect: ['saveValue(JSON.stringify(', 'localStorage.setItem(pending.key, pending.value)'] },
-  '/nhl-front-office': { kind: 'literal', file: 'src/components/nhl-front-office/NhlFrontOfficeBoard.tsx', unset: {
+  '/nhl-front-office': { kind: 'literal', file: 'src/components/nhl-front-office/NhlFrontOfficeBoard.tsx',
+    sharedLocal: true, indirect: ['write: writeSave', 'const bytes = JSON.stringify({', 'writeSave(bytes,'], unset: {
     lastRound: 'written after a round has a held result',
     roundHistory: 'written when the franchise has a round history',
     draftShortlist: 'written when the shortlist holds prospects',
   } },
   '/aussie-rules-manager': { kind: 'whole', file: 'src/hooks/useAussieRulesLeague.ts',
-    indirect: ['const bytes = next ? JSON.stringify(next) : null;', 'else localStorage.setItem(SAVE_KEY, bytes);'] },
+    indirect: ['const pending = { bytes: next ? JSON.stringify(next) : null,', 'else localStorage.setItem(SAVE_KEY, pending.bytes);'] },
   '/nrl-team-manager': { kind: 'whole', file: 'src/pages/NrlTeamManager.tsx', indirect: [
     'resolveContinueSave(NRL_SAVE_ENTRY, search)', 'const raw = JSON.stringify(next);',
     'const before = committed.current;', 'writeNrlSaveSlot(entry.saveKey, before, raw)',
   ] },
-  '/fight-career': { kind: 'literal', file: 'src/components/fight-career/FightCareerBoard.tsx', literalWriter: 'writeSave', unset: { offerId: 'only set while a camp is being run for one fight (SaveShape, Round 916)' } },
-  '/fight-promoter': { kind: 'literal', file: 'src/components/fight-promoter/FightPromoterBoard.tsx' },
-  '/fight-gym': { kind: 'literal', file: 'src/components/fight-gym/FightGymBoard.tsx' },
+  '/fight-career': { kind: 'literal', file: 'src/components/fight-career/FightCareerBoard.tsx', sharedLocal: true,
+    literalWriter: 'writeSave', unset: { offerId: 'only set while a camp is being run for one fight (SaveShape, Round 916)' } },
+  '/fight-promoter': { kind: 'literal', file: 'src/components/fight-promoter/FightPromoterBoard.tsx',
+    sharedLocal: true, indirect: ['write(JSON.stringify({ st: next }),'] },
+  '/fight-gym': { kind: 'literal', file: 'src/components/fight-gym/FightGymBoard.tsx',
+    sharedLocal: true, indirect: ['write(JSON.stringify({ g: next }),'] },
   '/hall-of-champions': { kind: 'serializer', file: 'src/hooks/useHallOfChampions.ts', fn: 'serialize' },
-  '/idle-arena': { kind: 'serializer', file: 'src/hooks/useIdleArena.ts', fn: 'serialize' },
+  '/idle-arena': { kind: 'serializer', file: 'src/hooks/useIdleArena.ts', fn: 'serialize',
+    sharedLocal: true, indirect: ['const bytes = serialize(next);', 'write(bytes, {'] },
 };
 
 /* The games whose engine exports a pure check of a stored save. */

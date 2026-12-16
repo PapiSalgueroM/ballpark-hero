@@ -136,3 +136,74 @@ it.each([sports[3], sports.at(-1)!])('preserves unread classic rules for later o
   expect(screen.getByText('Classic first-visit rules')).toBeVisible();
   expect(localStorage.getItem('classic-rules-seen')).toBe('1');
 });
+
+const refusals = [
+  { competing: true, silent: false },
+  { competing: false, silent: false },
+  { competing: true, silent: true },
+  { competing: false, silent: true },
+];
+
+it.each(refusals)('reconciles a refused confidence boost (other tab: $competing, silent: $silent)', ({ competing, silent }) => {
+  const target = sports[0];
+  const raw = JSON.stringify(confidence);
+  localStorage.setItem(target.key, raw);
+  render(<MemoryRouter initialEntries={[target.path]}>{board(target)}</MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Resume confidence challenge' }));
+  const modal = within(screen.getByRole('dialog', { name: 'Confidence challenge' }));
+  const setItem = Storage.prototype.setItem;
+  const refusal = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (key === target.key) {
+      if (silent) return;
+      throw new DOMException('Storage full', 'QuotaExceededError');
+    }
+    setItem.call(this, key, value);
+  });
+  fireEvent.click(modal.getByRole('button', { name: /Use a boost/ }));
+  expect(modal.getByText(/You can keep playing in this tab/)).toBeVisible();
+  expect(localStorage.getItem(target.key)).toBe(raw);
+  refusal.mockRestore();
+
+  const outcome = competing ? pickConfidence(confidence, 1) : pickConfidence({ ...confidence, armed: true }, 0);
+  const accepted = JSON.stringify(outcome);
+  if (competing) setItem.call(localStorage, target.key, accepted);
+  fireEvent.click(modal.getByRole('button', { name: new RegExp(confidence.cards[0].name + ' Private position') }));
+  expect(localStorage.getItem(target.key)).toBe(accepted);
+  expect(modal.getByRole('button', { name: 'Next matchup' })).toBeVisible();
+  if (competing) expect(modal.getByText('Another tab played on. Your latest round is here.')).toBeVisible();
+});
+
+it.each(refusals)('reconciles a refused scouting clue (other tab: $competing, silent: $silent)', ({ competing, silent }) => {
+  const target = sports.find(sport => sport.kind === 'shortlist')!;
+  const raw = JSON.stringify(shortlist);
+  localStorage.setItem(target.key, raw);
+  render(<MemoryRouter initialEntries={[target.path]}>{board(target)}</MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Resume Scout’s Shortlist' }));
+  const modal = within(screen.getByRole('dialog', { name: 'Scout’s Shortlist' }));
+  const setItem = Storage.prototype.setItem;
+  const refusal = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (key === target.key) {
+      if (silent) return;
+      throw new DOMException('Storage full', 'QuotaExceededError');
+    }
+    setItem.call(this, key, value);
+  });
+  const clues = within(modal.getByRole('group', { name: 'Buy a clue' }));
+  fireEvent.click(clues.getAllByRole('button')[clue - 1]);
+  expect(modal.getByText(/Your browser could not save these choices/)).toBeVisible();
+  expect(localStorage.getItem(target.key)).toBe(raw);
+  refusal.mockRestore();
+
+  const known = shortlist.cases[0].names;
+  const localPick = playShortlist(bought, 0, { pick: 0 });
+  const otherPick = playShortlist(shortlist, 0, { pick: 1 });
+  const accepted = JSON.stringify(competing ? otherPick : localPick);
+  if (competing) setItem.call(localStorage, target.key, accepted);
+  fireEvent.click(modal.getByRole('button', { name: known[0].name }));
+  fireEvent.click(modal.getByRole('button', { name: 'Lock in ' + known[0].name }));
+  const after = localStorage.getItem(target.key);
+  if (competing) expect(after).toBe(accepted);
+  else expect(JSON.parse(after!)).toEqual(localPick);
+  expect(modal.getByRole('button', { name: 'Open the next case' })).toBeVisible();
+  if (competing) expect(modal.getByText('Your shortlist changed in another tab. The latest case is open.')).toBeVisible();
+});

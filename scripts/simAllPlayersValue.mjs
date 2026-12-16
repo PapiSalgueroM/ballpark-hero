@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { basePrice as oldPrice } from './fixtures/playerValue585.mjs';
+import { tycoonMatchBaseline } from './lib/tycoonMatchBaseline.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'all-players-value-'));
@@ -22,7 +23,7 @@ const lib = name => path.join(ROOT, 'src/lib', `${name}.ts`);
 const baseline = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/data/allPlayersValueBaseline.json'), 'utf8'));
 assert.equal(baseline.cases.length, 12, 'the frozen stadium corpus must not be thinned');
 const CONTROL = process.env.VALUE_CONTROL || '';
-assert(['', 'noprime', 'flatedge'].includes(CONTROL), 'unknown VALUE_CONTROL');
+assert(['', 'noprime', 'flatedge', 'missing-result'].includes(CONTROL), 'unknown VALUE_CONTROL');
 const POSITIONS = ['GK', 'DF', 'MF', 'FW'];
 const NOW = 1767225600000;
 const hash = text => createHash('sha256').update(text).digest('hex');
@@ -54,6 +55,7 @@ function replaceOnce(source, before, after) {
 async function modules(control = '') {
   let value = lib('playerValue');
   let academy = lib('wonderkidFactory');
+  let stadium = lib('stadiumTycoon');
   if (control === 'noprime') {
     const source = fs.readFileSync(value, 'utf8');
     value = path.join(TEMP, 'playerValue-noprime.ts');
@@ -64,8 +66,13 @@ async function modules(control = '') {
     academy = path.join(TEMP, 'wonderkidFactory-flatedge.ts');
     fs.writeFileSync(academy, replaceOnce(source, 'return Math.min(0.40, total * 0.002);', 'return Math.min(0.40, total * 0);'));
   }
+  if (control === 'missing-result') {
+    const source = fs.readFileSync(stadium, 'utf8');
+    stadium = path.join(TEMP, 'stadiumTycoon-missing-result.ts');
+    fs.writeFileSync(stadium, replaceOnce(source, 'results: [...(lg.results ?? []), result]', 'results: lg.results ?? []'));
+  }
   const file = path.join(TEMP, `engines-${control || 'live'}.mjs`);
-  const imports = [['W', academy], ['V', value], ['T', lib('stadiumTycoon')], ['R', lib('tycoonRewards')], ['F', path.join(ROOT, 'scripts/fixtures/tycoonV1/wonderkidFactory.ts')]];
+  const imports = [['W', academy], ['V', value], ['T', stadium], ['R', lib('tycoonRewards')], ['F', path.join(ROOT, 'scripts/fixtures/tycoonV1/wonderkidFactory.ts')]];
   await build({ stdin: { contents: imports.map(([name, entry]) => `export * as ${name} from ${JSON.stringify(entry.replaceAll('\\', '/'))};`).join('\n'), resolveDir: ROOT, loader: 'ts' },
     outfile: file, bundle: true, format: 'esm', platform: 'node', logLevel: 'error',
     alias: { '@/lib/playerValue': value, '@/lib/wonderkidFactory': academy, '@': path.join(ROOT, 'src') } });
@@ -102,22 +109,56 @@ function strictPrime(W) {
   return `${pairs} strict senior age declines at fixed rating and ceiling`;
 }
 
+function recordScores(scores, pending, events) {
+  for (const event of events) {
+    if (event.kind === 'goal') pending.gf++;
+    if (event.kind === 'conceded') pending.ga++;
+    if (['win', 'draw', 'loss'].includes(event.kind)) {
+      scores.push({ ...pending });
+      pending.gf = 0;
+      pending.ga = 0;
+    }
+  }
+}
+
+function verifySavedScores(state, scores, label) {
+  const leagues = [...(state.completedLeagueHistory ?? []), state.lastCompletedLeague, state.league].filter(Boolean);
+  const saved = leagues.flatMap(league => {
+    assert.equal(league.results?.length ?? 0, league.matchday, `${label}: every settled day has a receipt`);
+    return (league.results ?? []).map(({ day, gf, ga }, index) => {
+      assert.equal(day, index + 1, `${label}: each receipt kept its matchday`);
+      return { gf, ga };
+    });
+  });
+  assert(scores.length > 0, `${label}: the replay settled games`);
+  assert.deepEqual(saved, scores, `${label}: every saved score matches its full-time events`);
+  return saved.length;
+}
+
 function emptyIdentity({ W, T }) {
   assert.equal(W.squadEdge(W.newFactory(NOW, 7)), 0);
   assert.equal(W.squadEdge({ ...W.newFactory(NOW, 7), firstTeam: [] }), 0);
+  let receipts = 0;
   for (const row of baseline.cases) {
     let s = structuredClone(row.initial);
+    const watched = [], score = { gf: s.goalsFor, ga: s.goalsAgainst };
     const roll = rng(row.seed);
     const sum = createHash('sha256');
     for (let i = 0; i < baseline.steps; i += 1) {
       const result = T.tick(s, baseline.dt[i % baseline.dt.length], roll, 0);
       s = result.state;
-      sum.update(JSON.stringify(result));
+      sum.update(JSON.stringify(tycoonMatchBaseline(result)));
+      recordScores(watched, score, result.events);
     }
     assert.equal(sum.digest('hex'), row.watchedHash, `watched baseline seed${row.seed}`);
-    assert.equal(hash(JSON.stringify(T.playAwayMatchdays(structuredClone(row.initial), 40, rng(row.seed), 0))), row.awayHash, `away baseline seed${row.seed}`);
+    const away = T.playAwayMatchdays(structuredClone(row.initial), 40, rng(row.seed), 0);
+    assert.equal(hash(JSON.stringify(tycoonMatchBaseline(away))), row.awayHash, `away baseline seed${row.seed}`);
+    const awayScores = [];
+    recordScores(awayScores, { gf: row.initial.goalsFor, ga: row.initial.goalsAgainst }, away.events);
+    receipts += verifySavedScores(s, watched, `watched seed ${row.seed}`);
+    receipts += verifySavedScores(away.state, awayScores, `away seed ${row.seed}`);
   }
-  return `${baseline.cases.length} frozen pre-round watched histories and away runs match byte for byte`;
+  return `${baseline.cases.length} watched and away replays match the original fields byte for byte. ${receipts} saved scores match full-time events`;
 }
 
 function edgeSteps({ W, T }) {
@@ -192,7 +233,8 @@ function saves({ W, T, F }) {
   const quote = W.seniorBirthdayPreview(birthday, birthday.firstTeam[0]);
   W.tick(birthday, 1);
   assert.equal(birthday.firstTeam[0].age, 30);
-  assert.equal(birthday.firstTeam[0].rating, 78.8);
+  assert.equal(birthday.firstTeam[0].rating, 80 - W.SENIOR_DECLINE / W.SENIOR_YEAR_SEC);
+  assert.equal(birthday.firstTeam[0].rating, quote.rating);
   assert.equal(W.salePrice(birthday, birthday.firstTeam[0]), quote.price);
   const cash = birthday.cash;
   birthday.firstTeam[0].age = 33;
@@ -389,12 +431,12 @@ try {
       return `twelve greedy runs reach star 6, median ${median.toFixed(3)}h (trigger 100h from start); one representative continuation reaches all ${live.W.MAX_REP} stars at ${pace[0].times.at(-1).toFixed(3)}h`;
     });
   } else {
-    const expected = CONTROL === 'noprime' ? ['prime', 'policy-cash'] : ['edge', 'policy-wins'];
+    const expected = CONTROL === 'noprime' ? ['prime', 'policy-cash'] : CONTROL === 'flatedge' ? ['edge', 'policy-wins'] : ['empty'];
     console.log(`  CONTROL ${CONTROL} applied; expected failing sections ${expected.join(',')}; observed ${failures.join(',')}`);
     assert.deepEqual([...failures].sort(), expected.sort(), 'control must break exactly its intended checks');
     for (const sample of [policy, holdout]) {
       if (CONTROL === 'noprime') assert(sample.sellFee - sample.holdFee < baseline.policy.cashGapFloor, 'no-prime must also break the independent holdout cash effect');
-      else assert.equal(sample.holdWins, sample.sellWins, 'flat edge must remove the policy win effect in both seed sets');
+      if (CONTROL === 'flatedge') assert.equal(sample.holdWins, sample.sellWins, 'flat edge must remove the policy win effect in both seed sets');
     }
   }
   if (failures.length) process.exitCode = 1;

@@ -1,0 +1,11 @@
+# NBA Shared Season date advance recovery
+
+The specification's §5.5 requires recoverable simulation checkpoints and explicit protection against duplicate commands and competing tabs. The previous linked season kept completed rounds but held the selected date only in the open screen. The reproduced path stopped after five rounds, saved all 150 results, then reopened Player career without a way to resume to the date selected in Front office.
+
+A date advance now saves its world, season, start round, target round and target date with the first committed batch. Every later batch keeps the original target. Either linked role can reopen and resume it or cancel it without changing game results. Loading a world performs no extra simulation. A regular turn can settle the saved target as part of normal play, and completed or cancelled advances stay out of edition archives. Older saves can open with the field absent.
+
+All 108 focused tests passed. The mounted recovery test reopened into Player career, refused a follow-up save, kept the paused bytes and resumed through round 12. Additional store checks cover cancellation, competing revisions, attempted retargeting, invalid scope and first-write refusal. [Mounted and store scenarios](../../src/lib/nbaSharedSeasonSave.test.ts)
+
+The exact build passed at 390 and 1280 pixels. The browser committed through rounds 5, 10 and 12, reopened the pinned target in Player career without a write, and kept the exact checkpoint when a native IndexedDB write was refused. The event ledger attributed ten games to Front office and fourteen to the athlete. Rollover kept 1,319 exact results and the archived calendar. The missing-target control removed the job from the first committed batch and failed the saved-target check. The full-season control deliberately ran past the selected date and failed the boundary check. [Browser scenario](../../scripts/qa/playNbaSharedCalendar.mjs)
+
+The native whole-season regression began with a pre-calendar save and played all 1,230 regular-season fixtures across eight committed revisions. The calendar and date job stayed absent. Suppressing the Pause click let a second batch commit and failed that control. [Legacy browser scenario](../../scripts/qa/playNbaSharedSeasonBatches.mjs)

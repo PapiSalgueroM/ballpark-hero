@@ -66,7 +66,7 @@ export { premierLeagueRoundDates } from '@/lib/premierLeagueCalendar';
    here unchanged, so every import from this module keeps working; the
    fixture scripts/data/calDateFixture946.json, recorded before the move,
    proves the calendar built on them did not move a day. */
-import { addDays, dateKey, dayOfWeek, daysBetween, daysInMonth, shortDate } from '@/lib/calDate';
+import { addDays, dateKey, dayOfWeek, daysBetween, daysInMonth, isoDate, parseIsoDate, shortDate } from '@/lib/calDate';
 import type { CalDate } from '@/lib/calDate';
 import { tickingWeeksDone, tickingWeeksIn } from '@/lib/worldNights';
 export { addDays, dateKey, dayOfWeek, daysBetween, daysInMonth, MONTH_NAMES, shortDate } from '@/lib/calDate';
@@ -320,6 +320,22 @@ export function kickoffOf(state: CalendarCareer): CalDate {
   return usesPremierLeagueCalendar(state)
     ? premierLeagueKickoff(year)
     : seasonPlanOf(state)?.kickoff ?? seasonKickoff(year);
+}
+
+/** Conference publications stay visible once this career has reached their dates. */
+export function intercontinentalPublicationDay(
+  state: CalendarCareer & Pick<CareerState, 'annualIntercontinental' | 'calendar' | 'week'>,
+): CalDate | undefined {
+  if (!state.annualIntercontinental) return;
+  const current = state.week === 0 ? kickoffOf(state) : entryDatesOf(state)[state.week - 1];
+  const saved = state.annualIntercontinental.publicationThrough;
+  if (typeof saved !== 'string') return current;
+  try {
+    const previous = parseIsoDate(saved);
+    return !current || dateKey(previous) > dateKey(current) ? previous : current;
+  } catch {
+    return current;
+  }
 }
 
 /**
@@ -635,7 +651,7 @@ export function seasonDays(state: CareerState): SeasonDays {
     const entry = state.calendar[w];
     if (entry.type === 'window' || fixtureFor(state, entry)) { todayIdx = w; break; }
   }
-  const today = entryDates[todayIdx] ?? seasonStart;
+  const today = acceptedCalendarDate(state, entryDates) ?? entryDates[todayIdx] ?? seasonStart;
   const todayKey = dateKey(today);
   const windows = windowSpans(state);
   const played = new Map((state.resultLog ?? []).map(result => [result.week, result]));
@@ -781,6 +797,36 @@ export function targetWeekForDate(entryDates: CalDate[], week: number, date: Cal
   return target > week ? target : null;
 }
 
+/** Read the accepted date against the current club and the settled calendar interval. */
+function acceptedCalendarDate(state: CareerState, dates: CalDate[]): CalDate | undefined {
+  const receipt = state.calendarAdvance;
+  const previous = dates[state.week - 1];
+  const next = dates[state.week];
+  if (!receipt || receipt.club !== state.clubName || receipt.season !== state.season || receipt.week !== state.week
+    || !previous || state.live || typeof receipt.date !== 'string') return undefined;
+  try {
+    const date = parseIsoDate(receipt.date);
+    const number = dateKey(date);
+    return number >= dateKey(previous) && (next ? number < dateKey(next) : number === dateKey(previous)) ? date : undefined;
+  } catch { return undefined; }
+}
+
+/** The current reached day for an action taken outside a match. */
+export function reachedClubManagerDay(state: CareerState): CalDate | undefined {
+  if (state.week === 0) return kickoffOf(state);
+  const dates = entryDatesOf(state);
+  return acceptedCalendarDate(state, dates) ?? dates[state.week - 1];
+}
+
+/** An exact date can also move within an interval already reached through this calendar. */
+export function targetWeekForCalendarDate(state: CareerState, dates: CalDate[], date: CalDate): number | null {
+  const last = dates.at(-1);
+  if (!last || dateKey(date) > dateKey(last)) return null;
+  const target = targetWeekForDate(dates, state.week, date);
+  const reached = target === null ? acceptedCalendarDate(state, dates) : undefined;
+  return target ?? (reached && dateKey(date) > dateKey(reached) ? state.week : null);
+}
+
 export type SimHalt = 'window' | 'seasonOver' | 'sacked' | 'approach' | 'position-state-invalid' | 'ucl-registration-cover' | null;
 
 export interface SimRun {
@@ -821,10 +867,15 @@ export function simToWeek(career: CareerState, targetWeek: number, opts?: { varR
 }
 
 /** A tap on a day: the date rule, then the loop. Null when the day has nothing to sim. */
-export function simToDate(career: CareerState, date: CalDate): SimRun | null {
+export function simToDate(career: CareerState, date: CalDate, opts?: { varReviews?: CmVarAsk }): SimRun | null {
   const entryDates = entryDatesOf(career);
-  const target = targetWeekForDate(entryDates, career.week, date);
-  return target === null ? null : simToWeek(career, target);
+  const target = targetWeekForCalendarDate(career, entryDates, date);
+  if (target === null) return null;
+  const run = simToWeek(career, target, opts);
+  if (run.halt !== null || run.state.week !== target || run.state.live) return run;
+  const calendarAdvance = { club: run.state.clubName, season: run.state.season, week: target, date: isoDate(date) };
+  const state = { ...run.state, calendarAdvance };
+  return acceptedCalendarDate(state, entryDatesOf(state)) ? { ...run, state } : run;
 }
 
 /**
@@ -1146,6 +1197,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
     return null;
   }
   if (fresh.clubName !== club) return null;
+  if (career.worldId !== undefined) fresh.worldId = career.worldId;
   if (career.inSeasonRatings) fresh.inSeasonRatings = true;
   if (career.worldRatingSeason === career.season) fresh.worldRatingSeason = fresh.season;
   /* Round 1021 review: fresh is a season one save, so in the 2020-21 era it
@@ -1232,11 +1284,17 @@ export function joinClubNow(career: CareerState): CareerState | null {
     manager: career.manager,
     managerXp: career.managerXp,
     nationJob: career.nationJob,
+    ...(career.nationApplicationSeason ? { nationApplicationSeason: career.nationApplicationSeason } : {}),
+    ...(career.historicalDebuts ? { historicalDebuts: plainCopy(career.historicalDebuts) } : {}),
     ...(career.nationCampaign ? { nationCampaign: career.nationCampaign } : {}),
     ...(career.clubWorldCup2025 ? { clubWorldCup2025: career.clubWorldCup2025 } : {}),
+    ...(career.intercontinentalCup2024 ? { intercontinentalCup2024: [...career.intercontinentalCup2024] } : {}),
     ...(career.intercontinentalCup2025 ? { intercontinentalCup2025: career.intercontinentalCup2025 } : {}),
+    ...(career.annualIntercontinental ? { annualIntercontinental: plainCopy(career.annualIntercontinental) } : {}),
     startOptions: career.startOptions,
     h2h: career.h2h,
+    ...(career.managedLeagueArchive !== undefined ? { managedLeagueArchive: career.managedLeagueArchive } : {}),
+    ...(career.managedCupReceipt !== undefined ? { managedCupReceipt: career.managedCupReceipt } : {}),
     retiredNames: career.retiredNames,
     /* Round 1344, the lead's ruling (brief decision 3): the run in started from the departed career's ledger and
        wrote every deal it played (the new club's opening window and any January between other clubs, a sale through
@@ -1284,6 +1342,13 @@ export function joinClubNow(career: CareerState): CareerState | null {
   /* Round 1501: the level's cheque and wage room on the new job (the identity on Normal). */
   carrySeniorClub(career, joined);
   restoreRivalInjuries(joined);
+  if (joined.annualIntercontinental) {
+    const before = intercontinentalPublicationDay(career);
+    const after = intercontinentalPublicationDay(joined);
+    if (before && (!after || dateKey(before) > dateKey(after))) {
+      joined.annualIntercontinental.publicationThrough = isoDate(before);
+    }
+  }
   const appointed = applyNewJobDials(joined);
   if (appointed.transferInstalments) settleTransferInstalments(appointed, {season:appointed.season, week:appointed.week});
   return appointed;

@@ -153,5 +153,7 @@ export const NFL_CAREER_SPORT: UsCareerSport<CareerState, SeasonLine> = withBank
      when he first watches a season; the held line is tiny and eager, so the
      hub can say a year has no game by game view before he presses. */
   loadSeasonCentre: () => import('@/lib/season/nfl').then(m => m.NFL_SEASON),
+  loadSeasonRecorder: career => career.suspendedSeasons || usSeasonHeldLine('nfl', career.year)
+    ? null : import('@/lib/season/nfl').then(m => m.recordNflPlayedSeason),
   seasonCentreHeld: year => usSeasonHeldLine('nfl', year),
 });

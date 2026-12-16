@@ -246,6 +246,7 @@ export const CATEGORIES: GameCategory[] = [
     title: 'Formula 1',
     emoji: '🏎️',
     games: [
+      { path: '/f1-bingo', label: 'Formula 1 Bingo', emoji: '🎱', description: 'Fit real F1 drivers to wins and title clues to complete a line', addedOn: '2026-12-11' },
       { path: '/f1-driver', label: 'Guess The F1 Driver', emoji: '🏎️', description: 'Guess the mystery F1 driver from clues', daily: true, addedOn: '2026-03-09' },
       { path: '/f1-higher-lower', label: 'F1 Higher or Lower', emoji: '📊', description: 'Which driver won more Grands Prix?', daily: true, addedOn: '2026-03-08' },
       { path: '/f1-constructor', label: 'Guess The Constructor', emoji: '🏗️', description: 'Guess the mystery F1 team from clues', daily: true, addedOn: '2026-03-09' },

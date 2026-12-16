@@ -22,7 +22,7 @@
  * Nothing here reaches the network: the hooks are mocked, the supabase
  * client is a stub that throws on any use, and fetch rejects.
  */
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import type { ComponentType, ReactNode } from 'react';
@@ -31,14 +31,14 @@ import MlbConnect4 from '@/pages/MlbConnect4';
 import NflConnect4 from '@/pages/NflConnect4';
 import NhlConnect4 from '@/pages/NhlConnect4';
 
-const hook = vi.hoisted(() => ({ current: null as unknown }));
+const hook = vi.hoisted(() => ({ current: null as unknown, from: vi.fn() }));
 
 vi.mock('@/hooks/useNbaConnect4', () => ({ useNbaConnect4: () => hook.current }));
 vi.mock('@/hooks/useMlbConnect4', () => ({ useMlbConnect4: () => hook.current }));
 vi.mock('@/hooks/useNflConnect4', () => ({ useNflConnect4: () => hook.current }));
 vi.mock('@/hooks/useNhlConnect4', () => ({ useNhlConnect4: () => hook.current }));
 vi.mock('@/integrations/supabase/client', () => ({
-  supabase: new Proxy({}, { get: () => { throw new Error('the supabase client is blocked in this test'); } }),
+  supabase: { from: hook.from },
   SUPABASE_URL: 'http://127.0.0.1:9',
   SUPABASE_PUBLISHABLE_KEY: 'blocked',
 }));
@@ -174,5 +174,41 @@ describe('Round 952: every US Connect 4 page mounts the shared finish', () => {
       fireEvent.click(newGame!);
       expect(state.resetGame).toHaveBeenCalledTimes(1);
     }, 30000);
+  }
+});
+
+it('suggests roster goaltenders on NHL Connect 4 and submits their canonical names', async () => {
+  const goalieRows = [
+    { full_name: 'Darcy Kuemper' }, { full_name: 'Jonathan Quick' },
+    { full_name: 'Darcy Kuemper' },
+  ];
+  const range = vi.fn(async () => ({ data: goalieRows, error: null }));
+  const eq = vi.fn(() => ({ order: vi.fn(() => ({ range })) }));
+  const skaterQuery = {
+    select: () => skaterQuery, ilike: () => skaterQuery, order: () => skaterQuery,
+    limit: () => skaterQuery, abortSignal: async () => ({ data: [], error: null }),
+  };
+  hook.from.mockImplementation(table => table === 'nhl_players' ? { select: () => ({ eq }) } : skaterQuery);
+  const state = {
+    ...endState('playing'), selectedCol: 0, usedPlayers: new Set<string>(),
+    board: { id: 'crease-1', name: 'Between the Pipes', columnAttributes: ['Goaltender', ...COLUMNS.slice(1)],
+      rowAttributes: ['Canadiens', 'Devils', 'Rangers', 'Avalanche', 'Islanders', 'Kings'] },
+  };
+  hook.current = state;
+  try {
+    mount(NhlConnect4);
+    const input = screen.getByPlaceholderText('Enter any NHL player (any era)...');
+    fireEvent.change(input, { target: { value: 'Kuemper' } });
+    fireEvent.click(await screen.findByRole('option', { name: 'Darcy Kuemper' }));
+    expect(state.submitPlayer).toHaveBeenLastCalledWith('Darcy Kuemper');
+    await waitFor(() => expect(input).toHaveValue(''));
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'Quick' } });
+    fireEvent.click(await screen.findByRole('option', { name: 'Jonathan Quick' }));
+    expect(state.submitPlayer).toHaveBeenLastCalledWith('Jonathan Quick');
+    expect(eq).toHaveBeenCalledWith('position', 'G');
+    expect(range).toHaveBeenCalledTimes(1);
+  } finally {
+    hook.from.mockReset();
   }
 });

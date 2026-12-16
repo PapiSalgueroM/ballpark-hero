@@ -1,0 +1,7 @@
+# NBA Shared Season simulation checkpoints
+
+The regular-season simulation saves up to five rounds in each revision. The progress line counts saved rounds. Pause lets the current transaction finish before stopping. Resuming starts from the last accepted round. Closing the route lets the current write settle and stops the remaining batches. A quota refusal leaves earlier checkpoints intact. A concurrent change reopens the newer revision and stops the run.
+
+The simulation uses the same existing seed for each round. Four paired engine runs matched all 1,230 regular-season outcomes and the complete playoff records whether the 41 rounds were run together or in nine batches. The 56 focused tests covered the normal commit, a failed second batch followed by an exact resume, a pause during the first batch, and another tab's score and event winning the next revision. [Hook tests](../../src/test/nbaSharedSeasonHook.test.tsx) · [Existing round engine](../../src/lib/nbaSharedSeason.ts)
+
+The built 390-pixel browser paused while a genuine IndexedDB writer held the first batch. After release, exactly five rounds and one revision settled. Resuming exposed the intermediate `Saved 13 of 41 rounds` state and finished with all 1,230 seeded scores. The run had eight accepted revisions because its fixture started after three rounds. Suppressing the actual Pause click made it advance through all eight revisions and fail the one-revision check. [Browser proof](../../scripts/qa/playNbaSharedSeasonBatches.mjs)

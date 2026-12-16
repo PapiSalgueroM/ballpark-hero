@@ -644,13 +644,13 @@ export const nflTeamPuzzles: NflTeamPuzzle[] = [
   },
 ];
 
-export function getDailyNflTeamPuzzle(): NflTeamPuzzle {
+export function getDailyNflTeamPuzzle(today = getTodayET()): NflTeamPuzzle {
   /* ROUND 366: elapsed days from a fixed instant against Date.now() rolls the
      puzzle at 00:00 UTC, which is 8pm ET in summer, and it was recomputed
      inside startGame rather than pinned, so a player finishing at 7:55pm ET and
      starting again at 8:05pm was handed a different team the same evening. Same
      date seed as every other daily on the site. */
-  return nflTeamPuzzles[dateSeed(getTodayET()) % nflTeamPuzzles.length];
+  return nflTeamPuzzles[dateSeed(today) % nflTeamPuzzles.length];
 }
 
 export function getRandomNflTeamPuzzle(

@@ -19,6 +19,9 @@ import {
   ensureCfbIds,
 } from '@/lib/cfbDynasty';
 import type { StaffRole } from '@/lib/collegeProgram';
+import { readCfbSeasonArchive, retainCfbSeason } from '@/lib/cfbSeasonArchive';
+import { cfbCalendarWeekDate, createCfbSeasonCalendar, isCfbSeasonCalendar } from '@/lib/cfbSeasonCalendar';
+import { parseIsoDate, shortDate } from '@/lib/calDate';
 import { CFB_RECRUITING } from '@/lib/collegeRecruiting';
 /* Round 1320: the athletic director, bound once in its own file. */
 import { cfbSeatBinding } from '@/lib/cfbSeatBind';
@@ -34,6 +37,36 @@ interface SaveShape {
   /* Round 426 part three: present on a save written from the recap screen,
      so the recap can be drawn again after a reload. Absent on older saves. */
   postseason?: Postseason | null;
+}
+
+function SeasonArchive({ st, label }: Pick<CollegeRecapView<CfbTeam, CfbState, Postseason>, 'st' | 'label'>) {
+  const seasons = readCfbSeasonArchive(st);
+  if (!seasons.length) return null;
+  return (
+    <details data-cfb-season-archive className="rounded-2xl border border-border bg-card p-3 text-xs">
+      <summary className="cursor-pointer font-semibold">Past seasons</summary>
+      {seasons.map(season => (
+        <details key={season.season} className="mt-2 rounded-lg border border-border p-2">
+          <summary className="cursor-pointer font-semibold">{label(season.school)} · {season.season}</summary>
+          {season.regular.length > 0 && (
+            <ul aria-label={label(season.school) + ' ' + season.season + ' schedule results'} className="mt-2 space-y-1">
+              {season.regular.map(game => {
+                const date = cfbCalendarWeekDate(season.calendar, season.season, game.round);
+                return <li key={game.round}>Week {game.round} · {game.home ? 'vs' : 'at'} {label(game.opp)} · {game.won ? 'W' : 'L'} {game.us}-{game.them}
+                  {date && <> · <time dateTime={date}>{shortDate(parseIsoDate(date))}</time></>}
+                </li>;
+              })}
+            </ul>
+          )}
+          <ul aria-label={season.season + ' postseason results'} className="mt-2 space-y-1 text-muted-foreground">
+            {[...season.ccgs, ...season.bracket].map((game, index) => (
+              <li key={index}>{game.name} · {label(game.home)} {game.hs}, {label(game.away)} {game.as} · {label(game.winner)} won</li>
+            ))}
+          </ul>
+        </details>
+      ))}
+    </details>
+  );
 }
 
 const ROLE_NAME: Record<StaffRole, string> = { OC: 'Offensive coordinator', DC: 'Defensive coordinator' };
@@ -178,8 +211,15 @@ function cfbSport(): CollegeSport<CfbTeam, CfbState, CfbGame, CfbRecruit, Postse
   return (sport ??= {
     completionId: 'cfb-dynasty',
     saveKey: SAVE_KEY,
-    encodeSave: (st, phase, recruits, portal, postseason) => JSON.stringify({ st, phase, recruits, portal, postseason } satisfies SaveShape),
-    recapOf: s => (s as SaveShape).postseason,
+    encodeSave: (st, phase, recruits, portal, postseason) => {
+      if (phase === 'recap') retainCfbSeason(st, postseason);
+      return JSON.stringify({ st, phase, recruits, portal, postseason } satisfies SaveShape);
+    },
+    recapOf: s => {
+      const held = (s as SaveShape).postseason;
+      retainCfbSeason(s.st, held);
+      return held;
+    },
     recapDrawable: () => true,
     championOf: p => p.champion,
 
@@ -197,10 +237,15 @@ function cfbSport(): CollegeSport<CfbTeam, CfbState, CfbGame, CfbRecruit, Postse
       recruit: (player, cost) => ({ ...player, pos: player.pos as CfbRecruit['pos'], grade: player.trueOvr, nilAsk: cost }),
     },
 
-    init: (id, rng, opts) => initCfb(id, rng, opts),
+    init: (id, rng, opts) => {
+      const state = initCfb(id, rng, opts);
+      state.calendar = createCfbSeasonCalendar(state.season);
+      return state;
+    },
     /* Round 1554: a save loaded before its season's first kickoff gets its slate here, so the Schedule tab shows it. */
     ensureIds: (st, recruits, portal) => { ensureCfbIds(st, recruits, portal); ensureCfbSlate(st); },
     fixtures: st => cfbFixtures(st),
+    calendarDate: (st, round) => cfbCalendarWeekDate(st.calendar, st.season, round),
     playRound: (state, rng, { label }) => {
       const { games, myGame } = simCfbRound(state, rng, true);
       const lines: string[] = [];
@@ -249,7 +294,12 @@ function cfbSport(): CollegeSport<CfbTeam, CfbState, CfbGame, CfbRecruit, Postse
     signRecruit: (st, r, cls, rng) => signRecruit(st, r, cls, rng),
     hireCoordinator: (st, id) => cfbHireCoordinator(st, id),
     fireCoordinator: (st, role) => cfbFireCoordinator(st, role),
-    offseason: (st, rng) => cfbOffseason(st, rng, true),
+    offseason: (st, rng) => {
+      const hasCalendar = isCfbSeasonCalendar(st.calendar, st.season);
+      const news = cfbOffseason(st, rng, true);
+      if (hasCalendar) st.calendar = createCfbSeasonCalendar(st.season);
+      return news;
+    },
     enableDepth: (st, rng) => cfbEnableDepth(st, rng),
     strength: t => cfbStrength(t),
     units: t => cfbUnits(t),
@@ -261,6 +311,7 @@ function cfbSport(): CollegeSport<CfbTeam, CfbState, CfbGame, CfbRecruit, Postse
       : { id: t.id, record: `${t.wins}-${t.losses}`, mark: conf === 'G5' && i === 0 ? ' (auto spot)' : '' })),
 
     RecapBody: PlayoffRecap,
+    SeasonArchive,
     recapTitles: 'Natties',
     share: (st, isChamp, postseason, label) => ({
       gameName: 'CFB Dynasty',

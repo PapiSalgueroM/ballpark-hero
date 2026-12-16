@@ -46,9 +46,11 @@ fs.mkdirSync(retained, { recursive: true });
 for (const [file, source] of sources) fs.writeFileSync(path.join(retained, path.basename(file) + '.before'), source);
 fs.writeFileSync(path.join(retained, 'soccerCareerLife.ts.original'), original);
 const appBindings = [ENGINE, SAVE, files[3], files[4]].map(file => {
-  const relative = path.relative(ROOT, file).replaceAll('\\', '/'), parent = git(['show', `${BASE}:${relative}`]);
-  assert.equal(sha(sources.get(file)), sha(parent), `Unchanged app source must match base: ${relative}`);
-  return { file: relative, sha256: sha(parent) };
+  const relative = path.relative(ROOT, file).replaceAll('\\', '/');
+  const ref = PHASE === 'fixed' && (file === ENGINE || file === SAVE) ? head : BASE;
+  const sha256 = sha(git(['show', `${ref}:${relative}`]));
+  assert.equal(sha(sources.get(file)), sha256, `App source must match its pinned revision ${ref}: ${relative}`);
+  return { file: relative, ref, sha256 };
 });
 if (PHASE === 'baseline') assert.equal(sources.get(LIFE), original, 'Baseline Life must be unchanged');
 if (CONTROL) assert.notEqual(sources.get(LIFE), original, 'Original control must actually replace changed product source');
@@ -135,7 +137,7 @@ try {
   receipt({ completed: cases.length, passed: report.numPassedTests, failed: report.numFailedTests,
     raw: { file: 'raw.json', bytes: rawBytes.length, sha256: sha(rawBytes), observations: raw.length }, qualified: true });
   console.log(`Money ${arm}: ${cases.length} completed; ${report.numPassedTests} passed; ${report.numFailedTests} exact missing-callback failures; setup faults 0.`);
-  console.log(`Source held: ${sources.size} exact leaves; app base ${BASE}; complete reports and source copies retained.`);
+  console.log(`Source held: ${sources.size} exact leaves. App bindings recorded in source.json. Original Life base ${BASE}.`);
 } catch (error) {
   receipt({ methodError: error?.stack || String(error) }); throw error;
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }

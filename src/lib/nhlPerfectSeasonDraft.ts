@@ -1,5 +1,6 @@
 import type { DraftablePlayer, SpinSquad } from '@/lib/perfectSeason';
 import { NHL_SLOTS, type TeamEraIndexEntry } from '@/lib/perfectSeasonNhl';
+import { safeSetItem } from '@/lib/safeStorage';
 
 export const NHL_DAILY_REROLLS = 2;
 export const NHL_DAILY_SPIN_TRIES = 6;
@@ -64,6 +65,5 @@ export function decodeNhlDailyDraft(raw: string, wheel: string, index: TeamEraIn
 
 export function writeNhlDailyDraft(date: string, wheel: string, draft: NhlPerfectSeasonDraft): string | null {
   const raw = JSON.stringify({ v: 1, wheel, ...draft });
-  try { localStorage.setItem(nhlDailyDraftKey(date), raw); return raw; }
-  catch { return null; }
+  return safeSetItem(nhlDailyDraftKey(date), raw) ? raw : null;
 }

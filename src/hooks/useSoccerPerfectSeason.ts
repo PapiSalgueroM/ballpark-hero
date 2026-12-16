@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { recordCompletion } from '@/lib/completions';
 import { getTodayET } from '@/lib/dateUtils';
 import { randomSeed } from '@/lib/perfectSeason';
-import { getStorageTrouble, holdPendingSave } from '@/lib/safeStorage';
+import { getStorageTrouble, holdPendingSave, safeSetItem } from '@/lib/safeStorage';
 import {
   SOCCER_PS_GAMES, SOCCER_PS_SLOTS, SOCCER_PS_VERSION,
   applySoccerAction, createSoccerRun, deriveSoccerRun, restoreSoccerRun,
@@ -12,7 +12,7 @@ import {
 export const SOCCER_PS_PATH = '/soccer-perfect-season';
 const saveKey = (mode: SoccerPSMode) => `dukb-soccer-perfect-season-${SOCCER_PS_VERSION}-${mode}`;
 type Saved = { run: SoccerPSRun | null; invalid: boolean; raw: string | null | undefined; refused?: boolean };
-const pendingFinish = (saved: Saved) => saved.refused && saved.run?.completionRecorded ? saved.run : null;
+const pendingRun = (saved: Saved) => saved.refused ? saved.run : null;
 
 function readRaw(mode: SoccerPSMode): string | null | undefined {
   try {
@@ -48,15 +48,14 @@ export function useSoccerPerfectSeason() {
   const apply = (next: SoccerPSRun, before = savedRef.current[next.mode].raw) => {
     activate(next);
     const raw = JSON.stringify(next);
-    try {
-      localStorage.setItem(saveKey(next.mode), raw);
+    if (safeSetItem(saveKey(next.mode), raw)) {
       remember(next.mode, { run: next, invalid: false, raw });
-    } catch {
+    } else {
       remember(next.mode, { run: next, invalid: false, raw: before, refused: true });
     }
   };
 
-  const persistFinish = useCallback((next: SoccerPSRun) => {
+  const persistRun = useCallback((next: SoccerPSRun) => {
     const { mode } = next;
     const before = savedRef.current[mode].raw;
     const bytes = JSON.stringify(next);
@@ -66,39 +65,40 @@ export function useSoccerPerfectSeason() {
       if (getStorageTrouble() !== 'blocked') {
         const raw = localStorage.getItem(saveKey(mode));
         if (raw !== (before ?? null)) {
-          // The result belongs to the old board. Never overwrite a different save.
+          // The pending changes belong to the earlier board.
           const newer = readSaved(mode, raw);
           remember(mode, newer);
           if (runRef.current?.mode === mode) activate(newer.run);
           return true;
         }
-        localStorage.setItem(saveKey(mode), bytes);
-        written = true;
+        written = safeSetItem(saveKey(mode), bytes);
       }
     } catch {
-      // Keep this result until the browser accepts it or a newer save takes its place.
+      // Keep the pending changes available for another retry.
     }
     remember(mode, { run: next, invalid: false, raw: written ? bytes : before, refused: !written });
     if (runRef.current?.mode === mode) activate(next);
-    if (written && !next.noRerolls) recordCompletion(SOCCER_PS_PATH, deriveSoccerRun(next).record.score);
+    if (written && next.completionRecorded && !next.noRerolls) {
+      recordCompletion(SOCCER_PS_PATH, deriveSoccerRun(next).record.score);
+    }
     return written;
   }, [activate, remember]);
 
-  const retryFinishes = useCallback((mode?: SoccerPSMode) => {
+  const retrySaves = useCallback((mode?: SoccerPSMode) => {
     let settled = true;
     for (const key of mode ? [mode] : ['daily', 'unlimited'] as const) {
-      const next = pendingFinish(savedRef.current[key]);
-      if (next && !persistFinish(next)) settled = false;
+      const next = pendingRun(savedRef.current[key]);
+      if (next && !persistRun(next)) settled = false;
     }
     return settled;
-  }, [persistFinish]);
+  }, [persistRun]);
 
-  const pendingDaily = Boolean(pendingFinish(saved.daily));
-  const pendingUnlimited = Boolean(pendingFinish(saved.unlimited));
-  const hasPendingFinish = pendingDaily || pendingUnlimited;
+  const pendingDaily = Boolean(pendingRun(saved.daily));
+  const pendingUnlimited = Boolean(pendingRun(saved.unlimited));
+  const hasPendingSave = pendingDaily || pendingUnlimited;
   useEffect(() => {
-    if (hasPendingFinish) return holdPendingSave(retryFinishes);
-  }, [hasPendingFinish, retryFinishes]);
+    if (hasPendingSave) return holdPendingSave(retrySaves);
+  }, [hasPendingSave, retrySaves]);
 
   const latest = (mode: SoccerPSMode) => {
     const inMemory = savedRef.current[mode];
@@ -159,7 +159,7 @@ export function useSoccerPerfectSeason() {
     const revealed = all ? SOCCER_PS_GAMES : current.revealed + 1;
     const completionRecorded = revealed === SOCCER_PS_GAMES;
     const next = { ...current, revealed, completionRecorded };
-    if (completionRecorded) persistFinish(next);
+    if (completionRecorded) persistRun(next);
     else apply(next);
     return true;
   };
@@ -169,8 +169,8 @@ export function useSoccerPerfectSeason() {
     savedDaily: { run: saved.daily.run, invalid: saved.daily.invalid },
     savedUnlimited: { run: saved.unlimited.run, invalid: saved.unlimited.invalid },
     storageNotice: run ? Boolean(saved[run.mode].refused) : Boolean(saved.daily.refused || saved.unlimited.refused),
-    canRetrySave: run ? Boolean(pendingFinish(saved[run.mode])) : hasPendingFinish,
-    pendingDaily, pendingUnlimited, retrySave: () => retryFinishes(runRef.current?.mode),
+    canRetrySave: run ? Boolean(pendingRun(saved[run.mode])) : hasPendingSave,
+    pendingDaily, pendingUnlimited, retrySave: () => retrySaves(runRef.current?.mode),
     startDaily, startUnlimited, resumeDaily: () => resume('daily'), resumeUnlimited: () => resume('unlimited'),
     backToMenu: () => activate(null),
     choosePlayer: (playerId: string, slot: SoccerPSSlot) => draft({ type: 'pick', playerId, slot }),

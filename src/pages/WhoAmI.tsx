@@ -16,6 +16,7 @@ import PlayerAutocomplete from '@/components/game/PlayerAutocomplete';
 import { SOCCER_MARKET_VALUE_SOURCE, type PlayerEntity } from '@/lib/playerSearch';
 import { fmtCompactUsd } from '@/lib/dealPlayers';
 import { recordCompletion, getCurrentPlayerName } from '@/lib/completions';
+import { holdPendingSave } from '@/lib/safeStorage';
 import {
   WhoAmIData,
   WhoAmIDifficulty,
@@ -71,8 +72,9 @@ const WhoAmI = () => {
   const latestRound = useRef(restored);
   const savedBytes = useRef(raw);
   const hasSavedRound = useRef(restored?.phase === 'playing');
-  const pendingFinish = useRef<WhoAmIRound | null>(null);
-  const [finishNeedsSave, setFinishNeedsSave] = useState(false);
+  const pendingRound = useRef<{ round: WhoAmIRound | null; creditOnAccept: boolean } | null>(null);
+  const [saveRefused, setSaveRefused] = useState(false);
+  const finishNeedsSave = pendingRound.current?.creditOnAccept === true;
   const lastSecretName = useRef(restored?.secret.name);
   const [saveChanged, setSaveChanged] = useState(false);
   const [poolPhase, setPoolPhase] = useState<PoolPhase>('boot');
@@ -108,14 +110,14 @@ const WhoAmI = () => {
     return () => { checkingRequest.current = null; };
   }, [boot]);
 
-  const isCurrentSave = (bytes: string | null | undefined) => {
+  const isCurrentSave = useCallback((bytes: string | null | undefined) => {
     if (saveChanged) return false;
     if (bytes === undefined || bytes === (savedBytes.current ?? null)) return true;
     setSaveChanged(true);
     return false;
-  };
+  }, [saveChanged]);
 
-  const writeRound = (next: WhoAmIRound | null): 'saved' | 'unavailable' | 'stale' => {
+  const writeRound = useCallback((next: WhoAmIRound | null): 'saved' | 'unavailable' | 'stale' => {
     const before = readWhoAmIRoundBytes();
     if (!isCurrentSave(before)) return 'stale';
     if (before === undefined) return 'unavailable';
@@ -123,43 +125,55 @@ const WhoAmI = () => {
       const bytes = next ? JSON.stringify({ version: 1, ...next }) : null;
       if (bytes === null) localStorage.removeItem(WHO_AM_I_ROUND_KEY);
       else localStorage.setItem(WHO_AM_I_ROUND_KEY, bytes);
+      if (readWhoAmIRoundBytes() !== bytes) return 'unavailable';
       savedBytes.current = bytes;
       return 'saved';
     } catch {
       return 'unavailable';
     }
-  };
+  }, [isCurrentSave]);
 
   const commitRound = (next: WhoAmIRound | null) => {
-    if (pendingFinish.current) return false;
+    if (pendingRound.current?.creditOnAccept) return false;
     const write = writeRound(next);
-    if (write === 'stale') return false;
+    if (write === 'stale') {
+      pendingRound.current = null;
+      setSaveRefused(false);
+      return false;
+    }
     const wasPlaying = latestRound.current?.phase === 'playing';
     if (next?.phase === 'playing') {
       hasSavedRound.current = write === 'saved' || (wasPlaying && hasSavedRound.current);
     }
+    const finished = wasPlaying && next !== null && next.phase !== 'playing';
+    const creditOnAccept = finished && hasSavedRound.current && write === 'unavailable';
+    pendingRound.current = write === 'unavailable' ? { round: next, creditOnAccept } : null;
+    setSaveRefused(pendingRound.current !== null);
     latestRound.current = next;
     setRound(next);
     if (next) lastSecretName.current = next.secret.name;
-    if (wasPlaying && next && next.phase !== 'playing') {
-      // A saved round can still be finished after reload, so credit it only once its result is saved.
-      if (hasSavedRound.current && write === 'unavailable') {
-        pendingFinish.current = next;
-        setFinishNeedsSave(true);
-      } else {
-        recordCompletion('/who-am-i', undefined, getCurrentPlayerName());
-      }
-    }
+    if (finished && !creditOnAccept) recordCompletion('/who-am-i', undefined, getCurrentPlayerName());
     return true;
   };
 
-  const retryResultSave = () => {
-    const result = pendingFinish.current;
-    if (!result || writeRound(result) !== 'saved') return;
-    pendingFinish.current = null;
-    setFinishNeedsSave(false);
-    recordCompletion('/who-am-i', undefined, getCurrentPlayerName());
-  };
+  const retryRoundSave = useCallback(() => {
+    const pending = pendingRound.current;
+    if (!pending) return true;
+    const write = writeRound(pending.round);
+    if (write === 'unavailable') return false;
+
+    pendingRound.current = null;
+    setSaveRefused(false);
+    if (write === 'saved') {
+      if (pending.round?.phase === 'playing') hasSavedRound.current = true;
+      if (pending.creditOnAccept) recordCompletion('/who-am-i', undefined, getCurrentPlayerName());
+    }
+    return true;
+  }, [writeRound]);
+
+  useEffect(() => {
+    if (saveRefused) return holdPendingSave(retryRoundSave);
+  }, [retryRoundSave, saveRefused]);
 
   /* Round 668: who has been guessed, by person rather than by folded name, so
      guessing the Fenerbahce keeper Ederson no longer hides the Atalanta
@@ -401,14 +415,6 @@ const WhoAmI = () => {
 
   const endButtons = (
     <div className="flex flex-wrap justify-center gap-3 mt-4">
-      {finishNeedsSave && !saveChanged && (
-        <div className="basis-full text-sm">
-          <p role="status" className="text-muted-foreground">This result could not be saved. Retry to record your finish.</p>
-          <button type="button" onClick={retryResultSave} className="min-h-11 font-semibold text-primary underline">
-            Retry result save
-          </button>
-        </div>
-      )}
       <button
         onClick={() => startGame(budget)}
         disabled={!data || saveChanged || finishNeedsSave}
@@ -498,6 +504,17 @@ const WhoAmI = () => {
           <p role="status" className="mb-4 text-center text-sm text-muted-foreground">
             This round changed in another tab. Reload to continue.
           </p>
+        )}
+
+        {saveRefused && !saveChanged && (
+          <div className="mb-4 text-center text-sm">
+            <p role="status" className="text-muted-foreground">
+              {finishNeedsSave ? 'This result could not be saved. Retry to record your finish.' : 'Your browser could not save this round.'}
+            </p>
+            <button type="button" onClick={retryRoundSave} className="min-h-11 font-semibold text-primary underline">
+              {finishNeedsSave ? 'Retry result save' : 'Retry round save'}
+            </button>
+          </div>
         )}
 
         {phase === 'boot' && (

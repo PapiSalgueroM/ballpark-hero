@@ -2,6 +2,7 @@ import { isNrlOpeningYear, nrlSeasonPlan, NRL_2026_ORIGIN_STAND_DOWN_ROUNDS, NRL
 import { clampi, hashLabel, rngFrom } from '@/lib/careerEngine';
 import { uniqueName } from '@/lib/foNames';
 import { isNrlCustomClub, type NrlCustomClub } from '@/lib/nrlClubIdentity';
+import { isSimulationWorldId } from '@/lib/simulationWorldId';
 import {
   appendNrlLeagueMatches, createNrlLeagueBook, validNrlActiveLeagueBook, validNrlArchivedLeagueBook,
   type NrlLeagueBook, type NrlLeaguePlayer,
@@ -232,6 +233,7 @@ interface NrlSavedMatchPlan { attackPlan: NrlAttackPlan; kickingPlan: NrlKicking
 
 export interface NrlCareerState {
   version: 2;
+  worldId?: string;
   importedFromFile?: true;
   openingYear: NrlYear;
   openingRoster?: 'matchday-2026' | 'perth-signings-2027';
@@ -2581,6 +2583,7 @@ function acceptCaretakerJob(state: NrlCareerState, action: Extract<NrlCareerActi
   }, true);
   return {
     version: state.version, openingYear: state.openingYear, openingRoster: state.openingRoster, customClub: state.customClub,
+    ...(state.worldId && { worldId: state.worldId }),
     ...(state.importedFromFile && { importedFromFile: true as const }),
     season: next, players, history: state.history, finance: returningClubBook(state.history, clubId, year, round), legacySeason: false,
     caretakerJobs: true, caretakerDeparture: { clubId: season.clubId, ...nrlCoachingRecord(season), finance: nrlCareerFinance(state) },
@@ -4855,6 +4858,7 @@ function validIndividualSkillWork({ season, players }: NrlCareerState): boolean 
 
 export function isNrlCareerState(value: unknown): value is NrlCareerState {
   if (!record(value) || value.version !== 2 || !isNrlOpeningYear(value.openingYear)
+    || (value.worldId !== undefined && !isSimulationWorldId(value.worldId))
     || (value.importedFromFile !== undefined && value.importedFromFile !== true)
     || !isNrlSeasonProgress(value.season) || value.season.year < value.openingYear
     || typeof value.legacySeason !== 'boolean'

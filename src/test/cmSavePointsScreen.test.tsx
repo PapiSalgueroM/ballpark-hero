@@ -4,19 +4,20 @@
  * browser was out of room, a delete said it was still there), a damaged point
  * is named, and a restore with no room says nothing changed.
  */
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { SavePointsScreen } from '@/components/club-manager/SavePointsScreen';
 import { BrokenSaveRestore } from '@/components/BrokenSaveRestore';
 import { CONTINUE_SAVES } from '@/data/continueSaves';
-import { SAVE_KEY, startCareer } from '@/lib/clubManager';
+import { finishSeason, SAVE_KEY, startCareer, startNextSeason, trimCareer } from '@/lib/clubManager';
 import { createPoint, pointText, stageCopy } from '@/lib/cmSavePoints';
-import { runSaveKeeper } from '@/lib/saveKeeper';
-import { pointKey, pointsIndexKey, readPointsIndex, writePointsIndex } from '@/lib/cmSavePointsStore';
+import { PENDING_COPY_KEY, PENDING_RESTORE_KEY, runSaveKeeper } from '@/lib/saveKeeper';
+import { clubManagerCheckpointKey, pointKey, pointsIndexKey, readPointsIndex, writePointsIndex } from '@/lib/cmSavePointsStore';
 import { DifficultyOption } from '@/components/club-manager/StartOptionsScreen';
 import { activeSlot } from '@/lib/clubManagerSlots';
+import { backupKeysOf } from '@/lib/brokenSaveRecovery';
 
-afterEach(() => { cleanup(); localStorage.clear(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
 
 function screenWithOnePoint(name: string) {
   const c = startCareer('Everton');
@@ -75,6 +76,28 @@ describe('the save points screen names the right cause', () => {
     expect(v.getByTestId('cm-point-cap').textContent).toContain('three newest kept aside saves, so a fourth drops the oldest');
   });
 
+  it('keeps a newer active career when a named point waits for the manager slot lock', async () => {
+    const { c, v } = screenWithOnePoint('Before the derby');
+    localStorage.setItem(SAVE_KEY, pointText(c));
+    let grant: (() => void) | undefined;
+    const request = vi.fn((_key: string, _options: LockOptions, work: () => unknown) => new Promise(resolve => {
+      grant = () => resolve(work());
+    }));
+    vi.stubGlobal('navigator', { locks: { request } });
+    fireEvent.click(v.getByTestId('cm-point-restore'));
+    fireEvent.click(v.getByTestId('cm-point-confirm'));
+    expect(request).toHaveBeenCalledWith('dukb-cm-save:' + SAVE_KEY, { mode: 'exclusive' }, expect.any(Function));
+    expect(localStorage.getItem(PENDING_RESTORE_KEY)).toBeNull();
+    const latest = pointText({ ...c, budget: c.budget + 0.5 });
+    localStorage.setItem(SAVE_KEY, latest);
+    await act(async () => grant!());
+
+    expect(localStorage.getItem(SAVE_KEY)).toBe(latest);
+    expect(localStorage.getItem(PENDING_RESTORE_KEY)).toBeNull();
+    expect(localStorage.getItem(PENDING_COPY_KEY)).toBeNull();
+    expect(note(v)).toMatch(/manager slot changed/i);
+  });
+
   it('a damaged point is named in the refusal, and nothing is staged', () => {
     const { id, v } = screenWithOnePoint('Before the derby');
     const packed = localStorage.getItem(pointKey(1, id))!;
@@ -122,4 +145,32 @@ describe('the card after the load says what a save point restore did', () => {
     expect(localStorage.getItem(SAVE_KEY)).toBe(`${text} `);
     expect(said()).toContain('Its season still won\'t post a score.');
   });
+});
+
+it('checks the season review again after the Club Manager slot lock is granted', async () => {
+  const season = startCareer('Everton');
+  const review = finishSeason({ ...season, week: season.calendar.length }).state;
+  const active = startNextSeason(review);
+  const original = JSON.stringify(trimCareer(active));
+  localStorage.setItem(SAVE_KEY, original);
+  localStorage.setItem(clubManagerCheckpointKey(1), JSON.stringify(trimCareer(review)));
+  const entry = CONTINUE_SAVES.find(item => item.saveKey === SAVE_KEY)!;
+  let grant: (() => void) | undefined;
+  const request = vi.fn((_key: string, _options: LockOptions, work: () => unknown) => new Promise(resolve => {
+    grant = () => resolve(work());
+  }));
+  vi.stubGlobal('navigator', { locks: { request } });
+  const screen = render(<SavePointsScreen career={active} slot={1} />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Restore checkpoint' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Restore season review' }));
+  expect(request).toHaveBeenCalledWith('dukb-cm-save:' + SAVE_KEY, { mode: 'exclusive' }, expect.any(Function));
+  expect(localStorage.getItem(SAVE_KEY)).toBe(original);
+  const newer = JSON.stringify(trimCareer({ ...active, budget: active.budget + 0.5 }));
+  localStorage.setItem(SAVE_KEY, newer);
+  await act(async () => grant!());
+
+  expect(localStorage.getItem(SAVE_KEY)).toBe(newer);
+  expect(backupKeysOf(entry, localStorage)).toEqual([]);
+  expect(note(screen)).toMatch(/checkpoint or manager slot changed/i);
 });

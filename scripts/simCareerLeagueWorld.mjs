@@ -815,9 +815,7 @@ head('A', 'LEDGERS: every league the pool reads is sized, odd or waiting with it
       for (const win of odd) {
         for (const y of YEARS.filter(v => v >= win.from && (win.to === undefined || v <= win.to))) ok(FMT.leagueFormatFor(label, y) === null && LG.leagueSizeFor(label, y, true) === null, `${label} ${y}: an odd format and a size or a table format in the same season`);
         ok(w.shape === win.shape && w.size === win.clubs && w.games === win.games, `${label}: the odd row says ${win.shape}, ${win.clubs} clubs, ${win.games} games; the facts file ${w.shape}, ${w.size}, ${w.games}`);
-        /* brief A2 (review fix): the games after the league divides too. The
-           facts file states none today (no row's count was read from two
-           hosts), so a number typed into a row with no fact behind it is red */
+        /* Count games after the split only when the facts file records them. */
         ok(win.after === (w.after ?? null), `${label}: the odd row says ${win.after} games after it divides, the facts file ${w.after ?? 'states none'}`);
         ok(hosts(w.membership).size >= 2 && hosts(w.format).size >= 2 && dated(w.format), `${label}: an odd row needs its lineup and its format read from two dated hosts each`);
         ok(flat.length === win.clubs, `${label}: ladder of ${flat.length} in a league of ${win.clubs}`);

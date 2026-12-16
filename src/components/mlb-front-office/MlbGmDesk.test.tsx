@@ -183,13 +183,17 @@ describe('1020 MLB GM desk on the board', () => {
     expect(screen.getByText(new RegExp(`You left ${up.length} deals? open, so your staff settled`))).toBeTruthy();
   });
 
-  it('an old save walks the same season with no desk: nothing handed to the engine, nothing written down', () => {
+  it('records the played outcomes from an old save with the GM desk still off', () => {
     const round = vi.mocked(engine.simMlbRound), october = vi.mocked(engine.runMlbPlayoffs);
     round.mockClear(); october.mockClear();
-    const { after } = walk(false);
+    const { afterSeason, after } = walk(false);
     expect(round).toHaveBeenCalledTimes(1);
-    expect(round.mock.calls[0][3]).toBeUndefined();
+    expect(round.mock.calls[0][3]).toStrictEqual({ recordGameOutcomes: true });
+    const outcomes = round.mock.results[0].value.gameOutcomes;
+    expect(outcomes).toHaveLength(6);
+    expect(afterSeason.lastRound.gameOutcomes).toEqual(outcomes);
     expect(october.mock.calls[0][2]).toBeUndefined();
+    expect(afterSeason.gm).toBeUndefined();
     expect(after.gm).toBeUndefined();
     expect(screen.queryByText(/The re-sign desk:/)).toBeNull();
   });

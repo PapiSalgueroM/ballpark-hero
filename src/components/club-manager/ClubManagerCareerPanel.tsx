@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { formatNumber } from '@/lib/formatNumber';
 import { Pencil, UserPlus } from 'lucide-react';
 import { FlagImg } from '@/components/FlagImg';
-import { MANAGER_BACKGROUNDS, CLUB_IDENTITIES, MANAGER_AGE_BANDS, MENTALITIES, money, managerLookOf } from '@/lib/clubManager';
+import { MANAGER_BACKGROUNDS, CLUB_IDENTITIES, MANAGER_AGE_BANDS, MENTALITIES, money, managerLookOf, nationApplicationFor } from '@/lib/clubManager';
 import type { CareerState, nationOfferFor } from '@/lib/clubManager';
 import type { useClubManager } from '@/hooks/useClubManager';
 import JobHuntCard from '@/components/club-manager/JobHuntCard';
@@ -55,7 +55,7 @@ export default function ClubManagerCareerPanel({ c, g, nationOffer, onRetireOpen
   c: CareerState;
   /* Round 1343: retire is optional, and the door is drawn only when it is passed. */
   g: Pick<ReturnType<typeof useClubManager>, 'resignNation' | 'acceptNation' | 'answerApproach' | 'applyJob' | 'joinNow' | 'joinSummer' | 'updateManager'>
-    & Partial<Pick<ReturnType<typeof useClubManager>, 'retire' | 'setNationalTactics' | 'saveNationalXI' | 'saveNationalSquad'>>;
+    & Partial<Pick<ReturnType<typeof useClubManager>, 'retire' | 'applyNation' | 'setNationalTactics' | 'saveNationalXI' | 'saveNationalSquad'>>;
   nationOffer: ReturnType<typeof nationOfferFor>;
   onRetireOpen?: () => void;
 }) {
@@ -63,6 +63,7 @@ export default function ClubManagerCareerPanel({ c, g, nationOffer, onRetireOpen
      the man in the dugout after all. */
   const [editing, setEditing] = useState(false);
   const [showNationalXI, setShowNationalXI] = useState(false);
+  const [applicationError, setApplicationError] = useState(false);
   const look = managerLookOf(c.manager?.appearance);
   const bg = c.manager ? MANAGER_BACKGROUNDS[c.manager.background] : undefined;
   /* The +1 line reads the XP block's own record of the point, not the
@@ -71,6 +72,7 @@ export default function ClubManagerCareerPanel({ c, g, nationOffer, onRetireOpen
   const campaign = c.nationCampaign;
   const mentality = c.nationJob?.mentality ?? 'balanced';
   const summer = nationalSummerOf(c);
+  const application = g.applyNation ? nationApplicationFor(c) : null;
   const onSave = g.saveNationalXI;
   if (showNationalXI && summer && onSave) {
     const onBack = () => setShowNationalXI(false);
@@ -144,7 +146,16 @@ export default function ClubManagerCareerPanel({ c, g, nationOffer, onRetireOpen
                       🌐 Take the {nationOffer.nation} job as well
                     </button>
                   </div>
-                ) : null}
+                ) : application && (
+                  <div className="mb-2 rounded-xl border border-border bg-card p-3">
+                    <p className="text-xs text-muted-foreground">Your record qualifies you to coach {application}. Apply to take the national job alongside your club.</p>
+                    <button type="button" onClick={() => setApplicationError(!g.applyNation?.())}
+                      className="mt-2 w-full min-h-11 rounded-lg bg-primary px-2 text-xs font-bold text-primary-foreground">
+                      Apply for the {application} job
+                    </button>
+                    {applicationError && <p role="alert" className="mt-2 text-xs text-red-400">The application could not be saved. Try again from the latest save.</p>}
+                  </div>
+                )}
                 {campaign && (
                   <details data-cm-nation-campaign className="mb-2 rounded-xl border border-border bg-card px-3">
                     <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold">

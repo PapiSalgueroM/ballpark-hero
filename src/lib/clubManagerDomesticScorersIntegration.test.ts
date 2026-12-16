@@ -78,24 +78,31 @@ describe('Domestic cup scorer settlement', () => {
 
     const played = playTo(eliminated, seed, 49);
     expect(played.reports).toHaveLength(0);
-    expect(played.state.cupBracket?.find(tie => tie.round === 'F')).toMatchObject({ winner: 'Bournemouth', pens: true });
+    expect(played.state.cupBracket?.find(tie => tie.round === 'F')).toMatchObject({
+      home: 'Chelsea', away: 'Bournemouth', homeGoals: 1, awayGoals: 1, winner: 'Bournemouth', pens: true,
+    });
     expect(played.state.domesticCupScorers?.nights).toBe(4);
     expect(played.state.domesticCupScorers?.players.filter(([, , club]) => club === 'Everton')).toEqual(known);
     expectReconciled(played.state);
     expect(domesticCupScorerRace(played.state)).toMatchObject({
-      status: 'winner', leaders: [expect.objectContaining({ name: 'João Pedro', club: 'Chelsea', goals: 3 })],
+      status: 'shared', leaders: [
+        expect.objectContaining({ name: 'Emiliano Buendía', club: 'Aston Villa', goals: 3 }),
+        expect.objectContaining({ name: 'João Pedro', club: 'Chelsea', goals: 3 }),
+      ],
     });
   });
 
   it('credits the played match by club through away and neutral fixtures when Liverpool wins', () => {
-    const seed = 987427;
+    const seed = 987426;
     const initial = tape(seed, () => startCareer('Liverpool')).value;
     const played = playTo(initial, seed, 49);
     expect(played.state.cupRound).toBe('won');
     expect(played.reports).toHaveLength(4);
-    expect(played.reports[1].away).toBe('Liverpool');
+    expect(played.reports[1]).toMatchObject({ home: 'Bristol City', away: 'Liverpool', homeGoals: 0, awayGoals: 2 });
     expect(played.reports[3].detail?.venue).toBe('neutral');
-    expect(played.state.cupBracket?.find(tie => tie.round === 'F')?.winner).toBe('Liverpool');
+    expect(played.state.cupBracket?.find(tie => tie.round === 'F')).toMatchObject({
+      home: 'Liverpool', away: 'Coventry City', homeGoals: 2, awayGoals: 0, winner: 'Liverpool',
+    });
     expect(played.state.domesticCupScorers?.nights).toBe(4);
     expectReconciled(played.state);
     const ownGoals = played.reports.flatMap(report => report.myScorers).filter(goal => !goal.og);
@@ -104,7 +111,7 @@ describe('Domestic cup scorer settlement', () => {
       expect(goals).toBe(ownGoals.filter(goal => goal.name === player).length);
     }
     expect(recorded.reduce((sum, row) => sum + row[3], 0)).toBe(ownGoals.length);
-    const winner = { name: 'Brandon Thomas-Asante', club: 'Coventry City', goals: 4 };
+    const winner = { name: 'Brandon Thomas-Asante', club: 'Coventry City', goals: 3 };
     expect(domesticCupScorerRace(played.state)).toMatchObject({ status: 'winner', leaders: [expect.objectContaining(winner)] });
 
     const season = playTo(played.state, seed, played.state.calendar.length).state;
@@ -169,7 +176,7 @@ describe('Domestic cup scorer settlement', () => {
   });
 
   it('archives a completed FA Cup award after taking an accepted job before the season ends', () => {
-    const seed = 987427;
+    const seed = 987432;
     const initial = tape(seed, () => startCareer('Liverpool')).value;
     const beforeFinal = playTo(initial, seed, 43).state;
     const random = vi.spyOn(Math, 'random').mockReturnValue(0.01);
@@ -178,12 +185,15 @@ describe('Domestic cup scorer settlement', () => {
     expect(applied?.jobHunt?.open?.status).toBe('pending');
     const final = playTo(applied!, seed, 49).state;
     expect(final.cupRound).toBe('won');
+    expect(final.cupBracket?.find(tie => tie.round === 'F')).toMatchObject({
+      home: 'Liverpool', away: 'Crystal Palace', homeGoals: 3, awayGoals: 1, winner: 'Liverpool',
+    });
     expect(final.jobHunt?.open?.status).toBe('accepted');
     expect(final.week).toBeLessThan(final.calendar.length);
     const moved = tape(seed + 202, () => joinClubNow(final)).value;
     expect(moved?.clubName).toBe('Bayern Munich');
     expect(domesticCupScorerRace(moved!).status).toBe('unavailable');
-    const award = { competition: 'FA Cup', winners: [{ name: 'Brandon Thomas-Asante', club: 'Coventry City', goals: 4 }] };
+    const award = { competition: 'FA Cup', winners: [{ name: 'Yankuba Minteh', club: 'Brighton', goals: 4 }] };
     expect(moved?.pendingDomesticScorerAward).toEqual({ club: 'Liverpool', award });
     expect(moved?.domesticCupScorers).toBeUndefined();
     const stored = loadCareer(JSON.stringify(moved));
@@ -218,10 +228,14 @@ describe('Domestic cup scorer settlement', () => {
       status: 'winner', leaders: [expect.objectContaining({ name: 'Dejan Kulusevski', club: 'Tottenham', goals: 3 })],
     });
     let dismissed = final;
+    let lastResult: MatchWeekReport | undefined;
     while (!dismissed.sacked && dismissed.week < dismissed.calendar.length) {
-      dismissed = next(dismissed, seed + 1).value.state;
+      const { value: step } = next(dismissed, 982043);
+      dismissed = step.state;
+      lastResult = step.report;
     }
-    expect(dismissed).toMatchObject({ week: 52, sacked: true, pendingSummary: null });
+    expect(lastResult).toMatchObject({ competition: 'league', home: 'Ipswich Town', away: 'Everton', homeGoals: 2, awayGoals: 1 });
+    expect(dismissed).toMatchObject({ week: 53, boardConfidence: 0, sacked: true, pendingSummary: null });
     const original = JSON.stringify(dismissed);
     let out = enterWilderness(dismissed);
     for (let week = 0; week < 12 && !out.wilderness?.offers.length; week++) {

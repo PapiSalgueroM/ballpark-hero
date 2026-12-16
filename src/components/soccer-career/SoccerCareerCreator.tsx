@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,16 +9,18 @@ import { CentreMountBoundary } from "@/components/soccer-career/SoccerCareerOver
 import { useAuth } from "@/contexts/AuthContext";
 import { useRevealScroll } from "@/hooks/useRevealScroll";
 import { groupByConfederation } from "@/lib/confederationGroups";
+import { reloadToRetryChunk } from "@/lib/freshBuild";
 import { attrTreeFor, deriveAttributes, defaultPhysique, POSITION_OFFSETS, type AttrShape, type PlayerPhysique } from "@/lib/soccerCareerAttributes";
-import { defaultAppearance, type PlayerAppearance } from "@/lib/soccerCareerAppearance";
+import { defaultAppearance, getAccessory, getBoots, getCelebration, getFacialHair, getHairColor, getHairstyle, getSkinTone, type PlayerAppearance } from "@/lib/soccerCareerAppearance";
+import type { SoccerCareerStartAge } from "@/lib/soccerCareerAcademy";
 import type { ClubData } from "@/lib/soccerCareerEngine";
+import { SPAIN_1989_ACADEMY } from "@/data/careerSpain1989Academy";
 
 const BuildEditor = lazy(() => import("@/components/soccer-career/SoccerCareerBuildEditor"));
 
 export type CareerCreationSupport = {
   clubs: ClubData[];
-  getYouthAcademyClub: typeof import("@/lib/soccerCareerEngine").getYouthAcademyClub;
-  adjustClubsForYear: typeof import("@/lib/careerEras").adjustClubsForYear;
+  startingAcademyClub: typeof import("@/lib/soccerCareerEngine").startingAcademyClub;
   rollStartingOverall: typeof import("@/lib/careerEras").rollStartingOverall;
   rollPotential: typeof import("@/lib/careerEras").rollPotential;
   potentialTier: typeof import("@/lib/careerEras").potentialTier;
@@ -29,6 +31,7 @@ export type CareerCreationSupport = {
 export type SoccerCareerDraft = {
   playerName: string; nationality: string; position: string; era: string;
   stats: Stats; overall: number; potential?: number; startYear: number; clubs: ClubData[];
+  startAge?: SoccerCareerStartAge;
   appearance: PlayerAppearance; physique: PlayerPhysique; attrShape: AttrShape; academyPreview: string | null;
   preferPlayedLeague?: true;
 };
@@ -68,6 +71,8 @@ export const POSITIONS = [
    Old values ("1990s" etc) only ever lived in creation screen state, never in
    a save, so renaming them breaks nothing. */
 const ERAS = [
+  { value: "1989", label: "1989 English academy", startYear: 1989, nationality: "England" },
+  { value: SPAIN_1989_ACADEMY.era, label: "1989 Spanish academy", startYear: SPAIN_1989_ACADEMY.year, nationality: SPAIN_1989_ACADEMY.nationality },
   { value: "1990-94", label: "Early 90s (1990 start)", startYear: 1990 },
   { value: "1995-99", label: "Late 90s (1995 start)", startYear: 1995 },
   { value: "2000-04", label: "Early 2000s (2000 start)", startYear: 2000 },
@@ -78,6 +83,42 @@ const ERAS = [
   { value: "2025", label: "2025 start", startYear: 2025 },
   { value: "2026", label: "Current era (2026 start)", startYear: 2026 },
 ];
+
+function eraAvailable(era: string, nationality: string) {
+  const required = ERAS.find(option => option.value === era)?.nationality;
+  return !required || required === nationality;
+}
+
+type CreationSetup = Pick<SoccerCareerDraft, "playerName" | "nationality" | "position" | "era" | "appearance" | "startAge">;
+
+function readCreationSetup(key: string): CreationSetup | undefined {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(key) ?? "null") as Partial<CreationSetup> | null;
+    if (!draft) return;
+    const { playerName, nationality, position, era, appearance, startAge } = draft;
+    if (typeof playerName !== "string" || playerName.length > 40
+      || typeof nationality !== "string" || (nationality !== "" && !NATIONALITIES.includes(nationality))
+      || typeof position !== "string" || (position !== "" && !POSITIONS.some(option => option.value === position))
+      || typeof era !== "string" || (era !== "" && !ERAS.some(option => option.value === era))) return;
+    return {
+      playerName, nationality, position, era: eraAvailable(era, nationality) ? era : "",
+      ...(startAge === 13 && { startAge }),
+      appearance: appearance ? {
+        skinTone: getSkinTone(appearance.skinTone).id, hairstyle: getHairstyle(appearance.hairstyle).id,
+        hairColor: getHairColor(appearance.hairColor).id, facialHair: getFacialHair(appearance.facialHair).id,
+        celebration: getCelebration(appearance.celebration).id, boots: getBoots(appearance.boots).id,
+        accessory: getAccessory(appearance.accessory).id,
+      } : defaultAppearance(),
+    };
+  } catch { return undefined; }
+}
+
+function keepCreationSetup(key: string, setup?: CreationSetup) {
+  try {
+    if (setup) sessionStorage.setItem(key, JSON.stringify(setup));
+    else sessionStorage.removeItem(key);
+  } catch { /* The creator still works if tab storage is unavailable. */ }
+}
 
 type Stats = { pace: number; shooting: number; passing: number; dribbling: number; defending: number; physical: number; reflexes: number };
 
@@ -194,19 +235,26 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   loadSupport?: () => Promise<CareerCreationSupport>;
 }) {
   const { user } = useAuth();
-  const [playerName, setPlayerName] = useState("");
-  const [nationality, setNationality] = useState("");
+  const setupKey = loadSupport && typeof window !== "undefined"
+    ? `dukb-soccer-creation-retry-v1:${window.location.pathname}${window.location.search}` : null;
+  const [restoredSetup] = useState(() => setupKey ? readCreationSetup(setupKey) : undefined);
+  const [keepSetup, setKeepSetup] = useState(!!restoredSetup);
+  const [playerName, setPlayerName] = useState(restoredSetup?.playerName ?? "");
+  const [nationality, setNationality] = useState(restoredSetup?.nationality ?? "");
   const [nationalityOpen, setNationalityOpen] = useState(false);
-  const [position, setPosition] = useState("");
-  const [era, setEra] = useState("");
+  const [position, setPosition] = useState(restoredSetup?.position ?? "");
+  const [era, setEra] = useState(restoredSetup?.era ?? "");
+  const [startAge, setStartAge] = useState<SoccerCareerStartAge>(restoredSetup?.startAge ?? 16);
+  const ageGroup = useId();
   const [preferPlayedLeague, setPreferPlayedLeague] = useState(false);
   const [previewStats, setPreviewStats] = useState<Stats | null>(null);
-  const [appearance, setAppearance] = useState(() => defaultAppearance());
-  const [physique, setPhysique] = useState(() => defaultPhysique("ST"));
+  const [appearance, setAppearance] = useState(() => restoredSetup?.appearance ?? defaultAppearance());
+  const [physique, setPhysique] = useState(() => defaultPhysique(restoredSetup?.position || "ST"));
   const [attrShape, setAttrShape] = useState<AttrShape>({});
   const [support, setSupport] = useState(initialSupport);
   const [clubsLoading, setClubsLoading] = useState(false);
   const [clubsError, setClubsError] = useState(false);
+  const [reloadHeld, setReloadHeld] = useState(false);
   const loadGeneration = useRef(0);
   const [rolledOvr, setRolledOvr] = useState<number | null>(null);
   const [rolledPot, setRolledPot] = useState<number | null>(null);
@@ -215,6 +263,9 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   const [isRolling, setIsRolling] = useState(false);
   const [displayOvr, setDisplayOvr] = useState(0);
   const [academyClub, setAcademyClub] = useState<ClubData | null>(null);
+  useEffect(() => {
+    if (keepSetup && setupKey) keepCreationSetup(setupKey, { playerName, nationality, position, era, appearance, startAge });
+  }, [keepSetup, setupKey, playerName, nationality, position, era, appearance, startAge]);
   /* Round 1604 (report 3f014b97): the club shown here is the club the career
      starts at. Every placement is drawn in one place, handed up to the page
      for initCareer, and remembers the nationality and era it was drawn for. */
@@ -225,7 +276,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   };
   const placeAcademy = (engine: CareerCreationSupport, ovr: number, nat: string, eraValue: string) => {
     const startYr = ERAS.find(er => er.value === eraValue)?.startYear ?? 2020;
-    showAcademy(engine.getYouthAcademyClub(engine.adjustClubsForYear(engine.clubs, startYr), nat, ovr), `${nat}|${eraValue}`);
+    showAcademy(engine.startingAcademyClub(engine.clubs, nat, eraValue, startYr, ovr), `${nat}|${eraValue}`);
   };
   const rollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   // A roll belongs to the position it was made for. Keep the form itself mounted.
@@ -300,14 +351,28 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
   };
 
   const doRoll = () => {
+    if (clubsError) {
+      if (!reloadToRetryChunk()) setReloadHeld(true);
+      return;
+    }
     if (!canGenerate || clubsLoading || isRolling) return;
-    if (support) { startRoll(support); return; }
+    if (support) {
+      if (keepSetup && setupKey) keepCreationSetup(setupKey);
+      setKeepSetup(false);
+      startRoll(support);
+      return;
+    }
     if (!loadSupport) return;
+    // Write before requesting the lazy engine. The site can reload as soon as its chunk fails.
+    if (setupKey) keepCreationSetup(setupKey, { playerName, nationality, position, era, appearance, startAge });
+    setKeepSetup(true);
     const generation = ++loadGeneration.current;
     setClubsError(false);
     setClubsLoading(true);
     loadSupport().then(engine => {
       if (generation !== loadGeneration.current) return;
+      if (setupKey) keepCreationSetup(setupKey);
+      setKeepSetup(false);
       setSupport(engine);
       setClubsLoading(false);
       startRoll(engine);
@@ -323,6 +388,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
     onBegin({ playerName: playerName.trim(), nationality, position, era, stats: previewStats,
       overall: rolledOvr, potential: rolledPot ?? undefined, startYear: ERAS.find(e => e.value === era)?.startYear ?? 2020,
       clubs: support.clubs, appearance, physique, attrShape, academyPreview: academyClub?.name ?? null,
+      ...(startAge === 13 && { startAge }),
       ...(preferPlayedLeague && { preferPlayedLeague: true as const }) });
   };
 
@@ -404,7 +470,10 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
               its own scroll, fixing his bug where the item-aligned popup shot
               off the top of the screen and cut off the first nations. Flag
               sits to the RIGHT of the name, exactly as he asked. */}
-          <Select value={nationality} onValueChange={setNationality} open={nationalityOpen} onOpenChange={setNationalityOpen}>
+          <Select value={nationality} onValueChange={next => {
+            setNationality(next);
+            if (!eraAvailable(era, next)) setEra("");
+          }} open={nationalityOpen} onOpenChange={setNationalityOpen}>
             <SelectTrigger id="soccer-career-nationality" className="bg-muted/30"><SelectValue placeholder={<span>Choose nationality</span>} /></SelectTrigger>
             <SelectContent position="popper" className="max-h-72">
               {/* Keep the closed options for Radix typeahead and only draw flags in the open list or selected value. */}
@@ -432,9 +501,21 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
           <Label htmlFor="soccer-career-era">Starting Era</Label>
           <Select value={era} onValueChange={setEra}>
             <SelectTrigger id="soccer-career-era" className="bg-muted/30"><SelectValue placeholder={<span>Choose era</span>} /></SelectTrigger>
-            <SelectContent>{ERAS.map(e => <SelectItem key={e.value} value={e.value}><span>{e.label}</span></SelectItem>)}</SelectContent>
+            <SelectContent>{ERAS.map(e => <SelectItem key={e.value} value={e.value} disabled={!eraAvailable(e.value, nationality)}><span>{e.label}</span></SelectItem>)}</SelectContent>
           </Select>
         </div>
+        <fieldset>
+          <legend className="text-sm font-medium">Starting age</legend>
+          <div className="flex gap-2">
+            {([13, 16] as const).map(age => (
+              <label key={age} className="flex min-h-11 cursor-pointer items-center gap-2 px-2 text-sm">
+                <input type="radio" name={ageGroup} value={age} checked={startAge === age} onChange={() => setStartAge(age)} />
+                {age}
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">Start at 13 for three extra academy years.</p>
+        </fieldset>
       </div>
 
       {/* Round 54: create your appearance */}
@@ -457,8 +538,8 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
           </div>
         )}
         {!clubsLoading && clubsError && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-center text-xs text-amber-400">
-            Couldn't load the clubs. Try generating again.
+          <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-center text-xs text-amber-400">
+            {reloadHeld ? "Reload paused. Check your connection or finish saving in this tab, then try again." : "Couldn't load the clubs. Reload to try again."}
           </div>
         )}
 
@@ -486,12 +567,12 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
         <div className="flex gap-2">
           <Button
             onClick={doRoll}
-            disabled={!canGenerate}
+            disabled={!canGenerate && !clubsError}
             aria-disabled={isRolling || clubsLoading || undefined}
             className={`h-auto min-h-11 min-w-0 flex-1 whitespace-normal text-sm font-bold text-black aria-disabled:pointer-events-none aria-disabled:opacity-50 ${rolledOvr !== null ? "bg-muted/40 hover:bg-muted/60 text-foreground" : "bg-emerald-600 hover:bg-emerald-500"}`}
             variant={rolledOvr !== null ? "outline" : "default"}
           >
-            {clubsLoading && canGenerate ? "Loading..." : isRolling ? "🎰 Rolling..." : rolledOvr !== null ? "🎲 Roll again" : "🎲 Generate Starting Potential"}
+            {clubsError ? "Reload to try again" : clubsLoading && canGenerate ? "Loading..." : isRolling ? "🎰 Rolling..." : rolledOvr !== null ? "🎲 Roll again" : "🎲 Generate Starting Potential"}
           </Button>
         </div>
         {!canGenerate && <p className="text-[11px] text-muted-foreground text-center">{missingLine}</p>}
@@ -556,7 +637,7 @@ export function SoccerCareerCreator({ onBegin, initialSupport, loadSupport }: {
             <input type="checkbox" checked={preferPlayedLeague} onChange={event => setPreferPlayedLeague(event.target.checked)} aria-describedby="played-league-creation" />
             Prefer played league seasons
           </label>
-          <p id="played-league-creation" className="text-xs text-muted-foreground">At Premier League clubs from 2026 onward, play one matchday at a time. A late chance can change the score, the table and next year's Champions League places. Fast season is always available before kickoff.</p>
+          <p id="played-league-creation" className="text-xs text-muted-foreground">Play one matchday at a time in the Premier League from 2026/27 and in the 2026/27 Championship. Your match decisions can change the final table. You can still choose Fast season before kickoff.</p>
         </div>
       )}
       <Button onClick={beginCareer} disabled={!canGenerate || rolledOvr === null || !previewStats || isRolling || !support}

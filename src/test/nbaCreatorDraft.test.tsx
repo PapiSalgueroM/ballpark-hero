@@ -87,3 +87,42 @@ it('ignores damaged creator data and replaces it after an edit', () => {
   expect(JSON.parse(localStorage.getItem(draftKey)!)).toMatchObject({ nameInput: 'New Setup', pos: 'PG', archetypeId: 'pointgod' });
   expect(localStorage.getItem(careerKey)).toBeNull();
 });
+
+it('retries the exact refused creator draft and verifies it before clearing the failure', () => {
+  const view = mount();
+  customize(view.container);
+  const earlier = localStorage.getItem(draftKey)!;
+  const previous = Storage.prototype.setItem;
+  const attempts: string[] = [];
+  let write: 'refuse' | 'ignore' | 'accept' = 'refuse';
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, bytes) {
+    if (key === draftKey) {
+      attempts.push(bytes);
+      if (write === 'refuse') throw new DOMException('Setup fixture refusal', 'QuotaExceededError');
+      if (write === 'ignore') return;
+    }
+    previous.call(this, key, bytes);
+  });
+  fireEvent.change(name(), { target: { value: 'Latest Center Setup' } });
+  expect(name()).toHaveValue('Latest Center Setup');
+  expect(localStorage.getItem(draftKey)).toBe(earlier);
+  expect(localStorage.getItem(careerKey)).toBeNull();
+  const latest = JSON.stringify({ ...JSON.parse(earlier), nameInput: 'Latest Center Setup' });
+  expect(attempts).toEqual([latest]);
+
+  write = 'ignore';
+  fireEvent.click(button('Retry setup save'));
+  expect(screen.getByRole('alert')).toHaveTextContent('Your setup could not be saved.');
+  expect(localStorage.getItem(draftKey)).toBe(earlier);
+
+  write = 'accept';
+  fireEvent.click(button('Retry setup save'));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(localStorage.getItem(draftKey)).toBe(latest);
+  expect(localStorage.getItem(careerKey)).toBeNull();
+  expect(attempts).toEqual([latest, latest, latest]);
+  view.unmount();
+  mount();
+  expect(name()).toHaveValue('Latest Center Setup');
+  expect(localStorage.getItem(draftKey)).toBe(latest);
+});

@@ -14,6 +14,8 @@ import { type CutLedger, type CutPlayer, type DeadCapEntry, cutPlayer, cutRefusa
 /* Round 1542: the season's lines and awards are the board's (src/lib/nflSeasonStats.ts); the engine carries their
    types only, so nothing of that file is evaluated here and no import cycle runs. */
 import type { NflSeasonAwards, NflSeasonStats } from './nflSeasonStats';
+import type { NflArchivedRegularSeason } from './nflRegularSeasonArchive';
+import type { FoRegularCalendar } from './foRegularCalendar';
 
 /**
  * NFL Front Office engine (2026-08-05, the manager-for-every-sport push).
@@ -33,6 +35,7 @@ import type { NflSeasonAwards, NflSeasonStats } from './nflSeasonStats';
 
 export const SALARY_CAP_BASE = NFL_SALARY_CAP_2026; // $M; the 5% rise per season in game is the game's own assumption, see leagueCaps.ts
 export const REGULAR_WEEKS = 17;
+const NFL_MAX_INJURY_WEEKS = 4;
 
 export interface GmPlayer extends FoPlayer {
   id: string;
@@ -127,9 +130,12 @@ export interface GmGame {
   personnel?: NflGamePersonnel;
   /** Optional on legacy saves. Only the user's settled regular-season matchup gets a review. */
   ratingChanges?: { team: string; changes: NflRatingChange[] };
+  injuryReport?: NflWeekInjuryReceipt;
 }
 
 type NflRatingChange = [name: string, delta: 1 | -1];
+export type NflInjuryDiagnosis = [playerId: string, name: string, recoveryWeeks: number];
+export type NflWeekInjuryReceipt = { v: 1; team: string; season: number; week: number; entries: NflInjuryDiagnosis[] };
 
 type NflGamePersonnel = {
   team: string;
@@ -152,7 +158,9 @@ export interface LeagueState {
   teams: Record<string, GmTeamState>;
   freeAgents: GmPlayer[];
   schedule: GmGame[][]; // week -> games
+  regularCalendar?: FoRegularCalendar;
   week: number; // 1..17, 18 = playoffs
+  regularSeasonArchive?: NflArchivedRegularSeason[];
   champions: { season: number; team: string }[];
   ratingReview?: { week: number; team?: string; changes: NflRatingChange[] };
   /** Round 828: present on a league started with full rosters. Absent on every older save. */
@@ -826,6 +834,7 @@ export function simGame(g: GmGame, teams: Record<string, GmTeamState>, rng: () =
 export function injuryPass(
   teams: Record<string, GmTeamState>, rng: () => number,
   weeksFor?: (abbr: string, p: GmPlayer, weeks: number) => number,
+  capture?: { team: string; entries: NflInjuryDiagnosis[] },
 ): { team: string; player: string; weeks: number }[] {
   const news: { team: string; player: string; weeks: number }[] = [];
   for (const t of Object.values(teams)) {
@@ -835,9 +844,10 @@ export function injuryPass(
       if (p.out > 0) { p.out -= 1; continue; }
       if (injuredReserveEntry(t, p.id)) continue;
       if (rng() < 0.012) {
-        p.out = 1 + Math.floor(rng() * 4);
+        p.out = 1 + Math.floor(rng() * NFL_MAX_INJURY_WEEKS);
         if (weeksFor) p.out = weeksFor(t.abbr, p, p.out);
         news.push({ team: t.abbr, player: p.name, weeks: p.out });
+        if (capture?.team === t.abbr) capture.entries.push([p.id, p.name, p.out]);
       }
     }
   }
@@ -1599,7 +1609,7 @@ export function reviewNflWeekRatings(league: LeagueState, ownTeam?: string): voi
   league.ratingReview = { week, ...(ownTeam ? { team: ownTeam } : {}), changes };
 }
 
-function settledNflGame(game: GmGame, week: number): boolean {
+export function settledNflGame(game: GmGame, week: number): boolean {
   return game.week === week && week >= 1 && week <= REGULAR_WEEKS
     && Number.isInteger(game.homeScore) && Number.isInteger(game.awayScore)
     && Math.min(game.homeScore, game.awayScore) >= 0 && game.homeScore !== game.awayScore
@@ -1611,12 +1621,17 @@ export function readNflSettledWeek(league: LeagueState, week: number): GmGame[] 
   return games?.length && games.every(game => settledNflGame(game, week)) ? games : [];
 }
 
-export function settleNflWeekResults(league: LeagueState, games: GmGame[], team: string): GmGame[] {
-  const review = league.ratingReview;
-  if (review?.week !== league.week || review.team !== team) return games;
-  return games.map(game => (game.home === team || game.away === team) && settledNflGame(game, league.week)
-    ? { ...game, ratingChanges: { team, changes: review.changes } }
-    : game);
+export function settleNflWeekResults(league: LeagueState, games: GmGame[], team: string, injuries?: NflInjuryDiagnosis[]): GmGame[] {
+  const { week, season, ratingReview } = league;
+  const ratingChanges = ratingReview?.week === week && ratingReview.team === team ? { team, changes: ratingReview.changes } : undefined;
+  const matches = injuries?.length ? games.filter(game => game.home === team || game.away === team) : [];
+  const diagnosed = matches.length === 1 ? matches[0] : undefined;
+  if (!ratingChanges && !diagnosed) return games;
+  return games.map(game => {
+    if ((game.home !== team && game.away !== team) || !settledNflGame(game, week)) return game;
+    const injuryReport: NflWeekInjuryReceipt | undefined = game === diagnosed && injuries ? { v: 1, team, season, week, entries: injuries } : undefined;
+    return ratingChanges || injuryReport ? { ...game, ...(ratingChanges ? { ratingChanges } : {}), ...(injuryReport ? { injuryReport } : {}) } : game;
+  });
 }
 
 /** Read an optional result independently so a bad review cannot hide a valid legacy score. */
@@ -1627,6 +1642,26 @@ export function readNflGameRatings(game: GmGame, team: string): readonly NflRati
     || !review.changes.every(row => Array.isArray(row) && row.length === 2 && typeof row[0] === 'string'
       && row[0].length > 0 && row[0].length <= 160 && (row[1] === 1 || row[1] === -1))) return null;
   return review.changes;
+}
+
+/** The original recovery estimate for an injury reported in this settled fixture. */
+export function readNflGameInjuries(game: GmGame, team: string, season: number): NflWeekInjuryReceipt | undefined {
+  const report = game.injuryReport;
+  if (!report || report.v !== 1 || report.team !== team || report.season !== season || report.week !== game.week
+    || (game.home !== team && game.away !== team) || !settledNflGame(game, game.week)
+    || !Array.isArray(report.entries) || report.entries.length === 0 || report.entries.length > DEEP_ROSTER_MAX + NFL_ELEVATIONS_PER_GAME) return undefined;
+  const players = new Set<string>();
+  const entries: NflInjuryDiagnosis[] = [];
+  for (const entry of report.entries) {
+    if (!Array.isArray(entry) || entry.length !== 3) return undefined;
+    const [id, name, weeks] = entry;
+    if (typeof id !== 'string' || !id.trim() || id.length > 160 || players.has(id)
+      || typeof name !== 'string' || !name.trim() || name.length > 160
+      || !Number.isInteger(weeks) || weeks < 1 || weeks > NFL_MAX_INJURY_WEEKS) return undefined;
+    players.add(id);
+    entries.push([id, name, weeks]);
+  }
+  return { v: 1, team, season, week: game.week, entries };
 }
 
 /** Old paused desk drafts padded first-year deals for the summer's old contract tick. */
@@ -1739,6 +1774,7 @@ export function runOffseason(league: LeagueState, rng: () => number, userTeam?: 
     // Expiring players already aged on their team's roster.
     if (!openingMarket.has(fa)) continue;
     fa.age += 1;
+    fa.out = 0;
   }
   /* Round 828: a full club refills from its own practice squad first and cuts
      down to 53 last. A fifteen man club goes through the old pass untouched.

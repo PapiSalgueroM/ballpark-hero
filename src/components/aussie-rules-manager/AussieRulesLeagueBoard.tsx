@@ -15,6 +15,7 @@ import styles from './AussieRulesManagerBoard.module.css';
 import own from './AussieRulesLeagueBoard.module.css';
 
 type Panel = 'match' | 'ladder' | 'squad' | 'finals' | 'club' | 'draft';
+type LeagueDispatch = (action: LeagueAction, applied?: () => void) => boolean;
 const score = (value: Score) => `${value.goals}.${value.behinds} (${value.total})`;
 /** The seed is drawn when you pick a club, never at render, so the menu itself is the same on every visit. */
 const newSeed = () => Math.floor(Math.random() * 4294967295) + 1;
@@ -30,18 +31,29 @@ function bands(): { tier: number; heading: string }[] {
   return out;
 }
 
-function Menu({ onPick, notice }: { onPick: (clubId: string) => void; notice: string | null }) {
+type SaveStatusProps = { notice: string | null; pending: boolean; retry?: () => void };
+
+function SaveStatus({ notice, pending, retry }: SaveStatusProps) {
+  if (pending) return <p role="status" className={styles.muted} data-no-prerender="">Saving season...</p>;
+  if (!notice) return null;
+  return <div>
+    <p role="status" className={styles.muted}>{notice}</p>
+    {retry && <button type="button" onClick={retry} className={styles.secondary}>Retry save</button>}
+  </div>;
+}
+
+function Menu({ onPick, status }: { onPick: (clubId: string) => void; status: SaveStatusProps }) {
   const clubs = clubIdentities(CURRENT_CLUB_SET);
-  return <section className={styles.board} data-arl-phase="menu">
+  return <section className={styles.board} data-arl-phase="menu" aria-busy={status.pending || undefined}>
     <h2>Choose your club</h2>
     <p className={styles.muted}>The 18 AFL clubs of 2026, by name. Every player, rating and result is made up by this game. 23 rounds, then the finals: a wildcard week for 7th to 10th, then the final eight, a Grand Final, and a draft into next season.</p>
     {bands().map(band => <div key={band.tier} className={own.tierGroup}>
       <h3>{band.heading}</h3>
-      <div className={styles.clubs}>{clubs.filter(club => club.tier === band.tier).map(club => <button key={club.id} className={styles.tile} data-arl-club={club.id} onClick={() => onPick(club.id)}>
+      <div className={styles.clubs}>{clubs.filter(club => club.tier === band.tier).map(club => <button key={club.id} className={styles.tile} data-arl-club={club.id} disabled={status.pending} onClick={() => onPick(club.id)}>
         <strong>{club.full}</strong><span>{TACTICS.find(value => value.id === club.style)!.label} style in this game · 36 players</span>
       </button>)}</div>
     </div>)}
-    {notice && <p role="status" className={styles.muted}>{notice}</p>}
+    <SaveStatus {...status} />
   </section>;
 }
 
@@ -260,7 +272,7 @@ function FinalsPanel({ state }: { state: LeagueState }) {
   </div>;
 }
 
-function ClubPanel({ state, onSwitch }: { state: LeagueState; onSwitch: () => boolean }) {
+function ClubPanel({ state, onSwitch }: { state: LeagueState; onSwitch: (applied: () => void) => boolean }) {
   const [asking, setAsking] = useState(false);
   const rows = [...state.history].reverse();
   return <div className={styles.card}>
@@ -270,7 +282,7 @@ function ClubPanel({ state, onSwitch }: { state: LeagueState; onSwitch: () => bo
       <p className={styles.muted}>Play on with the real AFL club names? {state.clubName} become {clubFull({ clubSet: 'afl2026' }, state.myClub)}. Players, results and your history stay exactly as they are.</p>
       {asking ? <div className={styles.actions}>
         <button className={styles.secondary} data-arl-switchkeep onClick={() => setAsking(false)}>Keep these names</button>
-        <button className={styles.action} data-arl-switchconfirm onClick={() => { if (onSwitch()) setAsking(false); }}>Switch</button></div>
+        <button className={styles.action} data-arl-switchconfirm onClick={() => onSwitch(() => setAsking(false))}>Switch</button></div>
         : <button className={styles.secondary} data-arl-switchask onClick={() => setAsking(true)}>Switch to the real names</button>}
     </div>}
     <h3>Honour board</h3>
@@ -288,7 +300,7 @@ function TradeReceipt({ state }: { state: LeagueState }) {
   return <p role="status">{trade.playerName} has joined your list. Pick {trade.pick} went to {clubShort(state, trade.fromClub)}{trade.drafted ? `, who selected ${trade.drafted.name}.` : '.'}</p>;
 }
 
-function DraftPanel({ state, act }: { state: LeagueState; act: (action: LeagueAction) => boolean }) {
+function DraftPanel({ state, act }: { state: LeagueState; act: LeagueDispatch }) {
   const [refusal, setRefusal] = useState<string | null>(null);
   const [nightFrom, setNightFrom] = useState<number | null>(null);
   const [position, setPosition] = useState<Role | ''>('');
@@ -310,7 +322,7 @@ function DraftPanel({ state, act }: { state: LeagueState; act: (action: LeagueAc
     const reason = pickRefusal(state, id);
     if (reason) { setRefusal(reason); return; }
     const at = draft.made.length;
-    if (act({ type: 'pick', prospectId: id })) { setRefusal(null); setNightFrom(at); }
+    act({ type: 'pick', prospectId: id }, () => { setRefusal(null); setNightFrom(at); });
   };
   const pool = draftPool(state).filter(prospect => !position || prospect.role === position)
     .sort((a, b) => scoutedPotential(state, b).mid - scoutedPotential(state, a).mid || a.skill - b.skill);
@@ -462,14 +474,15 @@ export default function AussieRulesLeagueBoard({ onStarted }: { onStarted?: () =
   const setPanel = (next: Panel | null) => setView({ panel: next, moment });
   const [confirmReset, setConfirmReset] = useState(false);
   const reveal = useRevealScroll<HTMLDivElement>(`${state?.season}:${state?.round}:${state?.week}:${state?.phase}:${panel}`);
-  if (!state) return <Menu notice={game.storageNotice} onPick={clubId => { if (game.start(newSeed(), clubId)) { setPanel(null); onStarted?.(); } }} />;
-  const act = (action: LeagueAction) => game.dispatch(action);
-  return <section className={styles.board} data-arl-phase={state.phase} data-arl-stage={state.stage} data-arl-season={state.season}>
+  const status = { notice: game.storageNotice, pending: game.savePending, retry: game.saveFailed ? game.retrySave : undefined };
+  if (!state) return <Menu status={status} onPick={clubId => { game.start(newSeed(), clubId, () => { setPanel(null); onStarted?.(); }); }} />;
+  const act = game.dispatch;
+  return <section className={styles.board} data-arl-phase={state.phase} data-arl-stage={state.stage} data-arl-season={state.season} aria-busy={game.savePending || undefined}>
     <header className={styles.heading}><div><p className={styles.muted}>{state.clubName} · Season {state.season}</p><h2 tabIndex={-1}>{headline(state)}</h2></div>
       <button className={styles.secondary} data-arl-newcareer onClick={() => setConfirmReset(true)}>New career</button></header>
     {confirmReset ? <div className={styles.card}><h3>Start a new career?</h3><p>Your current career, every season of it, will be replaced.</p><div className={styles.actions}>
       <button className={styles.secondary} onClick={() => setConfirmReset(false)}>Keep this career</button>
-      <button className={styles.action} data-arl-confirmreset onClick={() => { game.reset(); setConfirmReset(false); setPanel(null); }}>Start again</button></div></div>
+      <button className={styles.action} data-arl-confirmreset disabled={game.savePending} onClick={() => game.reset(() => { setConfirmReset(false); setPanel(null); })}>Start again</button></div></div>
     : <div ref={reveal} className={own.stack}>
       {panel === null ? <><StatusCard state={state} act={act} /><HubTiles tiles={hubTiles(state)} onOpen={key => setPanel(key as Panel)} /></>
         : <><HubPanelHeader title={PANEL_TITLES[panel]} onBack={() => setPanel(null)} />
@@ -477,9 +490,9 @@ export default function AussieRulesLeagueBoard({ onStarted }: { onStarted?: () =
           {panel === 'ladder' && <LadderPanel state={state} />}
           {panel === 'squad' && <SquadPanel state={state} act={act} />}
           {panel === 'finals' && <FinalsPanel state={state} />}
-          {panel === 'club' && <ClubPanel state={state} onSwitch={() => game.switchNames()} />}
+          {panel === 'club' && <ClubPanel state={state} onSwitch={game.switchNames} />}
           {panel === 'draft' && <DraftPanel state={state} act={act} />}</>}
     </div>}
-    {game.storageNotice && <p role="status" className={styles.muted}>{game.storageNotice}</p>}
+    <SaveStatus {...status} />
   </section>;
 }

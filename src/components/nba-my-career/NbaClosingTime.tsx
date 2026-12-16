@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { safeLocalStorage, safeSetItem } from '@/lib/safeStorage';
+import { useLocalCareerSave } from '@/hooks/useLocalCareerSave';
+import { hasCareerSaveLock } from '@/lib/careerSaveLock';
+import { safeLocalStorage, settlePendingSaves } from '@/lib/safeStorage';
 import {
   CLOSING_KEY, closingCost, closingScenarios, closingScore, closingSpots, hasOutlet, opponentLook, playClosing, readClosing, startClosing,
   type ClosingCall, type ClosingState, type Spot,
@@ -41,10 +43,12 @@ function HalfCourt({ state, play }: { state: ClosingState; play: (call: ClosingC
 
 export function ClosingTimeBoard({ resume = false, onFinish }: { resume?: boolean; onFinish?: (score: number) => void }) {
   const [initial] = useState(() => safeLocalStorage.getItem(CLOSING_KEY));
-  const lastRaw = useRef(initial);
+  const { confirmed, status: saveStatus, retry, write } = useLocalCareerSave(CLOSING_KEY);
+  useEffect(() => { confirmed.current = initial; }, [confirmed, initial]);
   const [run, setRun] = useState(() => readClosing(initial));
   const [playing, setPlaying] = useState(resume && run !== null);
   const [warning, setWarning] = useState('');
+  const saveRefused = saveStatus === 'failed';
   const focusResult = useRef<HTMLHeadingElement>(null);
   const state = run?.state ?? startClosing();
   const scenario = closingScenarios[state.game];
@@ -53,39 +57,32 @@ export function ClosingTimeBoard({ resume = false, onFinish }: { resume?: boolea
     if (playing) focusResult.current?.focus({ preventScroll: true });
   }, [playing, state.game, state.side]);
   const save = (moves: ClosingCall[], next: ClosingState, finished = false) => {
-    const expected = lastRaw.current;
-    const commit = (canCredit: boolean) => {
-      const raw = safeLocalStorage.getItem(CLOSING_KEY);
-      if (raw !== expected) {
-        if (raw === lastRaw.current) return;
-        lastRaw.current = raw;
-        setRun(readClosing(raw));
-        setPlaying(false);
-        setWarning('This set changed in another tab. Resume the latest possession.');
-        return;
-      }
-      const saved = safeSetItem(CLOSING_KEY, JSON.stringify(moves));
-      lastRaw.current = safeLocalStorage.getItem(CLOSING_KEY);
-      setRun({ moves, state: next });
-      setPlaying(true);
-      if (!saved) setWarning('Your set is available for this visit. This browser could not save it.');
-      else if (finished && onFinish && !canCredit) setWarning('Your result is saved on this device. This browser could not safely submit a score.');
-      else setWarning('');
-      if (saved && finished && canCredit) onFinish?.(closingScore(next.receipts));
-    };
-    let acquired = false;
-    try {
-      if (!navigator.locks) {
-        commit(false);
-        return;
-      }
-      void navigator.locks.request(CLOSING_KEY, () => {
-        acquired = true;
-        commit(true);
-      }).catch(() => { if (!acquired) commit(false); });
-    } catch {
-      if (!acquired) commit(false);
-    }
+    const encoded = JSON.stringify(moves);
+    const canCredit = hasCareerSaveLock();
+    let alreadyAccepted = false;
+    write(encoded, {
+      continueOnFailure: true,
+      prepare: current => {
+        alreadyAccepted = current === encoded && confirmed.current !== encoded;
+        return true;
+      },
+      finish: result => {
+        if (result === 'moved') {
+          const raw = safeLocalStorage.getItem(CLOSING_KEY);
+          confirmed.current = raw;
+          setRun(readClosing(raw));
+          setPlaying(false);
+          setWarning('This set changed in another tab. Resume the latest possession.');
+          return;
+        }
+        setRun({ moves, state: next });
+        setPlaying(true);
+        if (result === 'failed') setWarning('Your set is available for this visit. This browser could not save it.');
+        else if (finished && onFinish && !canCredit) setWarning('Your result is saved on this device. This browser could not safely submit a score.');
+        else setWarning('');
+        if (finished && result === 'written' && canCredit && !alreadyAccepted) onFinish?.(closingScore(next.receipts));
+      },
+    });
   };
   const play = (call: ClosingCall) => {
     if (!run) return;
@@ -103,6 +100,9 @@ export function ClosingTimeBoard({ resume = false, onFinish }: { resume?: boolea
         </div>
       </details>
       {warning && <p role="status" className="text-xs">{warning}</p>}
+      {saveRefused && run && <button type="button" className={button} onClick={retry}>
+        Retry set save
+      </button>}
       {!playing ? <button className={primary} onClick={() => run ? setPlaying(true) : save([], startClosing())}>
         {run ? (final ? 'Open set results' : 'Resume closing set') : 'Start closing set'}
       </button> : <>
@@ -136,7 +136,8 @@ export function ClosingTimeBoard({ resume = false, onFinish }: { resume?: boolea
 
 export default function NbaClosingTime() {
   const heading = useRef<HTMLHeadingElement>(null);
-  return <Dialog>
+  const [open, setOpen] = useState(false);
+  return <Dialog open={open} onOpenChange={next => { if (next || settlePendingSaves()) setOpen(next); }}>
     <DialogTrigger asChild><button type="button" className={button + ' mt-3 w-full'}>Closing Time</button></DialogTrigger>
     <DialogContent data-nba-closing-time="" className="max-h-[90dvh] w-[calc(100%-1rem)] max-w-md gap-3 overflow-y-auto rounded-xl p-4 sm:p-5"
       onOpenAutoFocus={event => { event.preventDefault(); heading.current?.focus({ preventScroll: true }); }}>

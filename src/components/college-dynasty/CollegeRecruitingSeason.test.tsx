@@ -117,6 +117,63 @@ describe.each(sports)('$id mounted recruiting season', ({ id, Board, seed }) => 
     expect(state.teams[state.myTeam].players.some((p: { id: string }) => lost.includes(p.id))).toBe(false);
   });
 
+  it('retries one refused contact without using next week’s time or replaying the action', async () => {
+    start();
+    const [recruit, another] = cycle().highSchool.recruits;
+    const original = raw();
+    const hours = cycle().highSchool.hoursPerWeek;
+    const runWeek = () => act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Run recruiting week' }));
+    });
+    const contact = (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name: `Open ${name}` }));
+      fireEvent.click(screen.getByRole('button', { name: 'Queue contact' }));
+    };
+    const known = (recruitId: string) => cycle().highSchool.recruits.find(player => player.id === recruitId)?.known;
+    contact(recruit.name);
+
+    let prepared: string | undefined;
+    const write = Storage.prototype.setItem;
+    const refusal = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, target, value) {
+      if (target === key) {
+        prepared = value;
+        throw new DOMException('Controlled capacity refusal', 'QuotaExceededError');
+      }
+      return write.call(this, target, value);
+    });
+    await runWeek();
+    expect(prepared).toBeDefined();
+    expect(raw()).toBe(original);
+    expect(screen.getByText('The recruiting week could not be saved. Your plan is still queued.')).toBeVisible();
+    expect(screen.getByRole('list', { name: 'Queued actions' })).toHaveTextContent(`${recruit.name} · Contact · 1h`);
+    expect(screen.getByRole('button', { name: 'Queue evaluation' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: `Remove Contact for ${recruit.name}` })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Run recruiting week' })).toBeDisabled();
+
+    refusal.mockRestore();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retry save' })); });
+    expect(raw()).toBe(prepared);
+    expect(cycle().highSchool.week).toBe(1);
+    expect(known(recruit.id)).toBe(1);
+    expect(cycle().lastWeek?.spent).toBe(1);
+    expect(screen.getByRole('status', { name: 'Recruiting resources' })).toHaveTextContent(`${hours} of ${hours} hours left`);
+    expect(screen.queryByRole('list', { name: 'Queued actions' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Your plan is still queued/)).not.toBeInTheDocument();
+
+    await runWeek();
+    expect(cycle().highSchool.week).toBe(2);
+    expect(known(recruit.id)).toBe(1);
+    expect(cycle().lastWeek?.spent).toBe(0);
+    expect(cycle().highSchool.nilLeft).toBe(JSON.parse(original).st.recruitingCycle.highSchool.nilLeft);
+
+    contact(another.name);
+    await runWeek();
+    expect(cycle().highSchool.week).toBe(3);
+    expect(known(recruit.id)).toBe(1);
+    expect(known(another.id)).toBe(1);
+    expect(cycle().lastWeek?.spent).toBe(1);
+  });
+
   it('leaves the newest save intact if this board is stale', async () => {
     start();
     const newer = JSON.stringify({ ...save(), witness: 'newer tab' });

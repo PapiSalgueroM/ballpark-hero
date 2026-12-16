@@ -255,6 +255,7 @@ describe('Soccer Career: saves on the dilemma screens load and carry on', () => 
   }, 120_000);
 
   it('a match fixing ban closes its season through the page and the next one is played', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('prefers-reduced-motion'), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
     const start = playTo(8194, seasonStart);
     const banned: CareerState = { ...start, matchFixBanned: 2 };
     localStorage.setItem(SAVE_KEY, JSON.stringify(banned));

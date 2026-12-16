@@ -7,6 +7,7 @@ import { UsSeasonCentreOpen } from '@/components/us-career/season/UsSeasonCentre
 import { keyedRng } from '@/lib/keyedRng';
 import { NBA_CAREER_SPORT as sport } from '@/lib/nbaCareerSport';
 import { NBA_ROTATION_CAMP } from '@/lib/nbaRotationCamp';
+import { careerSaveLockName } from '@/lib/careerSaveLock';
 import { nbaCampSaveRevision } from '@/lib/nbaCampSaveRevision';
 
 vi.mock('@/lib/nbaCampSaveRevision', () => ({ nbaCampSaveRevision: vi.fn() }));
@@ -14,6 +15,7 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null, profile
 vi.mock('@/lib/completions', () => ({ recordActivity: vi.fn(), recordCompletion: vi.fn(), getCurrentPlayerName: () => null }));
 vi.mock('@/lib/badges', () => ({ getNewlyEarnedBadges: async () => [] }));
 
+const nativeLocks = Object.getOwnPropertyDescriptor(navigator, 'locks');
 let revision: number;
 beforeEach(() => {
   revision = 0;
@@ -22,7 +24,11 @@ beforeEach(() => {
     return expected === revision ? ++revision : null;
   });
 });
-afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup(); localStorage.clear(); vi.restoreAllMocks();
+  if (nativeLocks) Object.defineProperty(navigator, 'locks', nativeLocks);
+  else Reflect.deleteProperty(navigator, 'locks');
+});
 
 async function openPossession() {
   const career = sport.startCareer('Camp Guard', 'PG', sport.create.archetypes.PG[0], () => 0.5, null, 'now');
@@ -36,6 +42,28 @@ async function openPossession() {
   fireEvent.click(document.querySelector('[data-rotation-camp-choice="rim"]')!);
   return { screen, before, commit: () => fireEvent.click(document.querySelector('[data-rotation-camp-commit]')!) };
 }
+
+it('waits for the same physical lock as a Keeper restore before reserving its camp revision', async () => {
+  const { screen, before, commit } = await openPossession();
+  let release: (() => void) | undefined;
+  const request = vi.fn((_name: string, _options: { mode: string }, write: () => unknown) =>
+    new Promise(resolve => { release = () => resolve(write()); }));
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } });
+  const latest = JSON.parse(before);
+  latest.c.name = 'Restored guard';
+  const restored = JSON.stringify(latest);
+
+  commit();
+  expect(request).toHaveBeenCalledExactlyOnceWith(careerSaveLockName('/nba-my-career', sport.saveKey),
+    { mode: 'exclusive' }, expect.any(Function));
+  expect(localStorage.getItem(sport.saveKey)).toBe(before);
+  expect(revision).toBe(0);
+  localStorage.setItem(sport.saveKey, restored);
+  await act(async () => { release!(); });
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('This career changed in another tab');
+  expect(localStorage.getItem(sport.saveKey)).toBe(restored);
+  expect(revision).toBe(0);
+});
 
 it('refuses an opposing camp action even if localStorage still returns the original career', async () => {
   const { screen, before, commit } = await openPossession();

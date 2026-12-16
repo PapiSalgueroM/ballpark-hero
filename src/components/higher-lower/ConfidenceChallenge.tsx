@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { HomePracticeResume } from '@/components/game/HomePracticeResume';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { HigherLowerThrough } from '@/components/game/HigherLowerThrough';
 import { withBingoLock } from '@/lib/playerBingoRecall';
+import { holdPendingSave, safeSetItem } from '@/lib/safeStorage';
 import { CONFIDENCE_ROUNDS, confidenceLedger, confidenceSaveKey, dealConfidence, unfinishedConfidence, parseConfidence, pickConfidence, type ConfidenceCard, type ConfidenceRun } from '@/lib/higherLowerConfidence';
 
 interface Props {
@@ -33,39 +34,69 @@ export function ConfidenceChallenge({ sport, metric, cards, resumedFromHome }: P
   const key = confidenceSaveKey(sport);
   const [saved, setSaved] = useState(() => readSaved(key));
   const latest = useRef(saved);
-  const inMemory = useRef(false);
+  const unsaved = useRef<{ base: string | null } | null>(null);
+  const retrying = useRef(false);
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const { run } = saved;
-  function adopt(value: typeof saved) {
+  const [saveRefused, setSaveRefused] = useState(false);
+  const adopt = useCallback((value: ReturnType<typeof readSaved>) => {
     latest.current = value;
     setSaved(value);
-  }
+  }, []);
   useEffect(() => {
     function sync(event: StorageEvent) {
-      if (!inMemory.current && (event.key === key || event.key === null)) adopt(readSaved(key));
+      if (!unsaved.current && (event.key === key || event.key === null)) adopt(readSaved(key));
     }
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
-  }, [key]);
+  }, [key, adopt]);
+
+  const write = useCallback((expected: string | null, prepare: () => { raw: string; run: ConfidenceRun } | null) => {
+    let raw: string | null | undefined;
+    try { raw = localStorage.getItem(key); } catch { /* Keep playing in this tab until storage returns. */ }
+    if (raw !== undefined && raw !== expected) {
+      unsaved.current = null;
+      setSaveRefused(false);
+      adopt({ raw, run: parseConfidence(raw) });
+      setNotice('Another tab played on. Your latest round is here.');
+      return;
+    }
+    const next = prepare();
+    if (!next) return;
+    unsaved.current = raw !== undefined && safeSetItem(key, next.raw) ? null : { base: expected };
+    setSaveRefused(unsaved.current !== null);
+    setNotice('');
+    adopt(next);
+  }, [adopt, key]);
+
+  const retrySave = useCallback(() => {
+    const pending = unsaved.current;
+    const current = latest.current;
+    const { raw, run } = current;
+    if (!pending || raw === null || !run) return true;
+    if (retrying.current) return false;
+    retrying.current = true;
+    withBingoLock(key, () => {
+      retrying.current = false;
+      if (unsaved.current === pending && latest.current === current) write(pending.base, () => ({ raw, run }));
+    });
+    return unsaved.current === null;
+  }, [key, write]);
+
+  useEffect(() => {
+    if (saveRefused) return holdPendingSave(retrySave);
+  }, [saveRefused, retrySave]);
 
   function commit(change: () => ConfidenceRun | null) {
     // A queued tap belongs to the screen that offered it, including across tabs.
     withBingoLock(key, () => {
       if (latest.current !== saved) return;
-      const disk = readSaved(key);
-      if (!inMemory.current && disk.raw !== saved.raw) {
-        adopt(disk);
-        setNotice('Another tab played on. Your latest round is here.');
-        return;
-      }
-      const next = change();
-      if (!next) { setNotice('There are too few checked totals for a full challenge.'); return; }
-      if (next === run) return;
-      const raw = JSON.stringify(next);
-      try { localStorage.setItem(key, raw); inMemory.current = false; setNotice(''); }
-      catch { inMemory.current = true; setNotice('This browser could not save. You can keep playing in this tab.'); }
-      adopt({ raw, run: next });
+      write(unsaved.current ? unsaved.current.base : saved.raw, () => {
+        const next = change();
+        if (!next) { setNotice('There are too few checked totals for a full challenge.'); return null; }
+        return next === run ? null : { raw: JSON.stringify(next), run: next };
+      });
     });
   }
   const ledger = run && confidenceLedger(run);
@@ -74,7 +105,7 @@ export function ConfidenceChallenge({ sport, metric, cards, resumedFromHome }: P
   const pair = run?.cards.slice(index * 2, index * 2 + 2) ?? [];
   const result = run?.reveal ? ledger?.rounds[index] : null;
   return <Dialog open={open} onOpenChange={value => {
-    if (value && !inMemory.current) adopt(readSaved(key));
+    if (value && !unsaved.current) adopt(readSaved(key));
     setOpen(value);
   }}>
     <HomePracticeResume mode="confidence" eligible={unfinishedConfidence(run)} resumedFromHome={resumedFromHome} setOpen={setOpen} />
@@ -111,6 +142,8 @@ export function ConfidenceChallenge({ sport, metric, cards, resumedFromHome }: P
           <details className="text-sm"><summary className="cursor-pointer py-1 text-muted-foreground">Rules and scoring</summary><Rules /></details>
         </>}
       {notice && <p role="status" className="text-xs text-muted-foreground">{notice}</p>}
+      {saveRefused && <p role="status" className="text-sm text-muted-foreground">This browser could not save. You can keep playing in this tab.</p>}
+      {saveRefused && <button type="button" className={button} onClick={retrySave}>Retry save</button>}
     </DialogContent>
   </Dialog>;
 }

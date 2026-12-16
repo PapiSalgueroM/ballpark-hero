@@ -4,6 +4,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { useClubManager } from '@/hooks/useClubManager';
 import * as E from '@/lib/clubManager';
 import type { CareerState } from '@/lib/clubManager';
+import type { ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { readCustomShape } from '@/lib/clubManagerPositions';
 import { createSaveFence, saveFence } from '@/lib/saveFence';
 import { activeSlot, switchSlot } from '@/lib/clubManagerSlots';
@@ -14,7 +15,7 @@ vi.mock('@/lib/completions', () => ({
 }));
 
 type Point = { x: number; y: number };
-type PositionWriter = (formationIndex: number, points: readonly Point[] | null) => boolean;
+type PositionWriter = (formationIndex: number, points: readonly Point[] | null) => ClubManagerSaveResult;
 type Api = ReturnType<typeof useClubManager> & { setCustomShape?: PositionWriter };
 type Commit = { career: CareerState | null; raw: string | null };
 let current: Api | null = null;
@@ -114,7 +115,7 @@ describe('Custom base positions through the actual career hook and storage', { t
     const formation = E.FORMATIONS[before.formationIndex], canonical = formation.slots, canonicalBody = JSON.stringify(canonical);
     const points = changed(), wanted = points.map(point => ({ ...point }));
     const set = action();
-    let ok = false;
+    let ok: ClubManagerSaveResult = false;
     act(() => { ok = set(before.formationIndex, points); });
     expect(ok, 'CM_POSITION_HOOK_VALID_SAVE_SUCCEEDS').toBe(true);
     const after = career(), published = commits.find(row => row.career === after);
@@ -142,7 +143,7 @@ describe('Custom base positions through the actual career hook and storage', { t
     await boot();
     const set = action(), before = career(), oldRaw = raw(), points = changed(), allOld = storage();
     const fault = refuseNativeCareerWrites();
-    let ok = true;
+    let ok: ClubManagerSaveResult = true;
     act(() => { ok = set(before.formationIndex, points); });
     expect(fault.mock.calls.some(([key]) => key === E.SAVE_KEY), 'CM_POSITION_HOOK_QUOTA_FAULT_REACHED_REAL_WRITER').toBe(true);
     expect(ok, 'CM_POSITION_HOOK_FAILED_MOVE_FALSE').toBe(false);
@@ -165,7 +166,7 @@ describe('Custom base positions through the actual career hook and storage', { t
     act(() => { expect(set(career().formationIndex, changed())).toBe(true); });
     const before = career(), oldRaw = raw();
     const fault = refuseNativeCareerWrites();
-    let ok = true;
+    let ok: ClubManagerSaveResult = true;
     act(() => { ok = set(before.formationIndex, null); });
     expect(ok, 'CM_POSITION_HOOK_FAILED_RESET_FALSE').toBe(false);
     expect(career(), 'CM_POSITION_HOOK_FAILED_RESET_MEMORY_HELD').toBe(before);
@@ -184,7 +185,8 @@ describe('Custom base positions through the actual career hook and storage', { t
   it('uses the current ref for a set and reset in one pending React turn', async () => {
     await boot();
     const set = action(), before = career(), points = changed();
-    let saved = false, reset = false;
+    let saved: ClubManagerSaveResult = false;
+    let reset: ClubManagerSaveResult = false;
     act(() => { saved = set(before.formationIndex, points); reset = set(before.formationIndex, null); });
     expect([saved, reset], 'CM_POSITION_HOOK_SAME_TURN_REF_SUCCESS').toEqual([true, true]);
     expect(Object.prototype.hasOwnProperty.call(career(), 'customShape'), 'CM_POSITION_HOOK_SAME_TURN_FINAL_PRESET').toBe(false);
@@ -312,7 +314,7 @@ describe('Custom base positions through the actual career hook and storage', { t
     act(() => { read().setTeamInstructions(mix); read().setMentality('attacking'); });
     const before = career(), oldRaw = raw(), expectedShape = JSON.parse(JSON.stringify(before.customShape));
     const firstFault = refuseNativeCareerWrites();
-    let ok = true;
+    let ok: ClubManagerSaveResult = true;
     act(() => { ok = read().saveMatchPlan(0, 'Actual custom plan'); });
     expect(ok, 'CM_CUSTOM_PLAN_HOOK_SAVE_REFUSAL_FALSE').toBe(false);
     expect(career()).toBe(before); expect(raw()).toBe(oldRaw);
@@ -362,7 +364,7 @@ describe('Custom base positions through the actual career hook and storage', { t
     expect(recorded.map(plan => plan.version), 'CM_CUSTOM_PLAN_HOOK_V2_APPLY_FIXTURE').toEqual([2, 2]);
     expect(recorded[0].customShape).not.toEqual(recorded[1].customShape);
     const before = career(), oldRaw = raw(), fault = refuseNativeCareerWrites();
-    let ok = true;
+    let ok: ClubManagerSaveResult = true;
     act(() => { ok = read().applyMatchPlan(0); });
     expect(ok, 'CM_CUSTOM_PLAN_HOOK_V2_APPLY_REFUSAL_FALSE').toBe(false);
     expect(career()).toBe(before); expect(raw()).toBe(oldRaw);
@@ -394,7 +396,7 @@ describe('Custom base positions through the actual career hook and storage', { t
     expect(plan, 'CM_POSITION_HOOK_REAL_LEGACY_PLAN_FOUNDATION').toBeTruthy();
     act(() => { expect(set(career().formationIndex, changed())).toBe(true); });
     const before = career(), oldRaw = raw(), fault = refuseNativeCareerWrites();
-    let ok = true;
+    let ok: ClubManagerSaveResult = true;
     act(() => { ok = read().applyMatchPlan(0); });
     expect(ok, 'CM_POSITION_HOOK_FAILED_PLAN_APPLY_FALSE').toBe(false);
     expect(career()).toBe(before); expect(raw()).toBe(oldRaw);

@@ -10,7 +10,7 @@
    a FILE      the generated file is exactly what the generator renders from
                the ledgers; every verified season is in it with its size and
                every canon club; every canon name is a club of the career's
-               world; for every club of that world and every season 1990 to
+               world; for every club of that world and every season 1989 to
                2025 the lookup answers what the ledgers say (this harness
                reads the ledgers itself, by exact canon name); no club of the
                world is matched to an unnamed member (a missed canon); every
@@ -70,6 +70,7 @@
      todaylabel   a past offer card prints today's label              -> b
      finishwrong  the finish drawn in today's league again           -> b
      cardwire     the club card prints the saved label again          -> d
+     academywire  the academy card prints the saved label again       -> d
      oldsize      finishLeague's saved size guard deleted             -> a
      jobleak      the dugout no longer told whether the game placed
                   his club, so a job's label seats it again           -> b
@@ -168,6 +169,8 @@ const swap = (from, to) => s => {
   if (!s.includes(from)) { console.error(`control ${CONTROL}: anchor not found: ${from}`); process.exit(2); }
   return s.replace(from, to);
 };
+const CREATOR = 'src/components/soccer-career/SoccerCareerCreator.tsx';
+const ACADEMY_LOOKUP = 'support!.leagueSeasonLine(academyClub, ERAS.find(er => er.value === era)?.startYear ?? 2020)';
 const CONTROLS = {
   wrongseason: ['a', 'src/data/careerLeagueSeasons.ts', s => {
     const pl = s.indexOf('    2011: { name: "Premier League"');
@@ -179,6 +182,7 @@ const CONTROLS = {
   todaylabel: ['b', 'src/lib/soccerCareerLeague.ts', swap('return `${name}, ${seasonSpan(year)}`;', 'return `${club.league}, ${seasonSpan(year)}`;')],
   finishwrong: ['b', 'src/lib/soccerCareerEngine.ts', swap('league: leagueKeyInYear({ name: state.currentClub, league: state.currentLeague }, seasonYear), year: seasonYear,', 'league: state.currentLeague, year: seasonYear,')],
   cardwire: ['d', 'src/pages/SoccerCareer.tsx', swap('`${clubCardLeague(career, currentSeason.year)}${career.contractYearsLeft}yr left · ', '`${career.currentLeague} · ${career.contractYearsLeft}yr left · ')],
+  academywire: ['d', CREATOR, swap(ACADEMY_LOOKUP, 'academyClub.league')],
   oldsize: ['a', 'src/lib/soccerCareerLeague.ts', swap('if (savedSize !== null && savedSize !== leagueSizeFor(key, year)) return null;', '')],
   jobleak: ['b', 'src/lib/soccerCareerEngine.ts', swap('year: calYear, from: movedFrom, placed }', 'year: calYear, from: movedFrom }')],
   jobyear: ['b', 'src/lib/soccerCareerEngine.ts', swap('?? 2024) + (s.managerState?.season ?? 0) + 1;', '?? 2024) + (s.managerState?.season ?? 0);')],
@@ -219,7 +223,7 @@ const tmp = fs.mkdtempSync(path.join(process.env.TEMP || process.env.TMP || os.t
 const replayOut = process.env.SIM_LEAGUE_SEASONS_ARTIFACTS ? path.resolve(process.env.SIM_LEAGUE_SEASONS_ARTIFACTS) : null;
 if (replayOut) fs.mkdirSync(replayOut, { recursive: true });
 const sha = value => createHash('sha256').update(value).digest('hex');
-const heldSources = ['scripts/simCareerLeagueSeasons.mjs', 'src/lib/soccerCareerEngine.ts', 'src/lib/soccerCareerSelection.ts',
+const heldSources = ['scripts/simCareerLeagueSeasons.mjs', CREATOR, 'src/lib/soccerCareerEngine.ts', 'src/lib/soccerCareerSelection.ts', 'src/lib/soccerInternational.ts',
   'src/lib/soccerCareerPreparation.ts', 'src/lib/soccerCareerMentor.ts', 'src/lib/soccerPhone.ts', 'src/lib/clubManager.ts',
   'src/data/careerLeagueSeasons.ts', 'src/data/clubRivalries.ts', 'src/data/leagueFormat.ts', 'src/data/soccerCareerClubPool.ts',
   'src/lib/careerEras.ts', 'src/lib/soccerCareerDerby.ts', 'src/lib/soccerCareerLeague.ts',
@@ -312,11 +316,20 @@ for (const [k, row] of byLeague) {
   for (const c of got.clubs) ok(worldNames.has(c), `${label} ${span(Number(y))}: ${c} is not a club of the career's world`);
 }
 const verifiedCount = ledgers.reduce((n, l) => n + l.ledger.seasons.filter(s => s.verified === true).length, 0);
-ok(seasonsIn === verifiedCount && verifiedCount === 216, `${seasonsIn} seasons in the file for ${verifiedCount} verified in the ledgers (216 expected)`);
+const earlyLeagues = new Set(['Premier League', 'Championship', 'La Liga']);
+let requiredSeasons = 0;
+for (const { label } of ledgers) {
+  for (let year = earlyLeagues.has(label) ? 1989 : 1990; year < LIST_SEASON; year++) {
+    requiredSeasons++;
+    ok(byLeague.has(`${label}|${year}`), `${label} ${span(year)} is missing from the verified ledger`);
+  }
+}
+ok(seasonsIn === verifiedCount && verifiedCount === requiredSeasons,
+  `${seasonsIn} seasons in the file for ${verifiedCount} verified in the ledgers (${requiredSeasons} expected)`);
 /* every club of the world, every season the ledgers reach */
 let answers = 0; let placed = 0;
 for (const c of WORLD) {
-  for (let y = 1990; y < LIST_SEASON; y++) {
+  for (let y = 1989; y < LIST_SEASON; y++) {
     const want = truthOf(c.name, y);
     const got = L.leagueInYear(c, y);
     answers += 1;
@@ -852,6 +865,30 @@ const r1318Out = { name: 'r1318out', setup(b) {
   });
 } };
 const futurePlugins = CONTROL === 'future' ? [controlPlugin] : [];
+/* This base already contains the earlier changes. Its last international
+   tournament rule predates the separate third-place match, which adds a
+   real appearance to some future seasons without changing the title bracket. */
+const BEFORE_THIRD_PLACE = '0800e9da0bcbbb5983c252f99ca4192f734cb72c';
+async function treeWithoutThirdPlace() {
+  const file = 'src/lib/soccerInternational.ts';
+  let applied = 0;
+  const plugin = { name: 'third-place-out', setup(b) {
+    b.onLoad({ filter: /soccerInternational\.ts$/ }, args => {
+      if (path.relative(ROOT, args.path).split(path.sep).join('/') !== file) return undefined;
+      const text = readSrc(file);
+      const anchor = '  includePlacement = !managerFixtures,\n';
+      if (text.split(anchor).length !== 2) throw new Error('The third-place default must appear exactly once');
+      const withoutPlacement = text.replace(anchor, '  includePlacement = false,\n');
+      applied += 1;
+      replayReceipt.inverses.push({ addition: 'third-place-default', file, arm: 'third-place',
+        beforeSha256: sha(text), afterSha256: sha(withoutPlacement) });
+      return { contents: withoutPlacement, loader: 'ts' };
+    });
+  } };
+  const bundled = await bundle(ROOT, 'tree-third-place-out', [plugin, ...futurePlugins]);
+  if (applied !== 1) throw new Error('The third-place inverse must serve exactly one tournament module');
+  return bundled;
+}
 const MORALE_ARM = soccerMoraleOut('SIM_LEAGUE_SEASONS_MORALE');
 const r1523Seen = [];
 const r1523Out = { name: 'r1523out', setup(b) {
@@ -984,7 +1021,15 @@ if (baseRoot) {
   const Bkeep = await bundle(baseRoot, 'basekeep', [releasePins(false)], false);
   let by1327 = 0; let Mout1327 = null; let by1329 = 0; let Mout1329 = null;
   let by1523 = 0; let Mout1523 = null; let by1525 = 0; let Mout1525 = null;
+  let byThirdPlace = 0; let MoutThirdPlace = null;
+  const prePlacementBase = replayReceipt.baseCommit === BEFORE_THIRD_PLACE;
   let same = 0; let differ = 0; let pinsMove = 0; let rows = 0; let by1041 = 0; let by1100 = 0; let by1052 = 0; let byBoth = 0; let by1185 = 0; let by1318 = 0;
+  const noteDifference = (mine, base, seed) => {
+    differ += 1;
+    const a = JSON.parse(mine); const b = JSON.parse(base);
+    const at = a.seasons.findIndex((r, j) => JSON.stringify(r) !== JSON.stringify(b.seasons[j]));
+    fail(`career ${seed}: from 2026-27 it plays differently from ${BASE} (first at ${at >= 0 ? `season ${a.seasons[at]?.year} ${a.seasons[at]?.club}` : 'the dugout'})`);
+  };
   let Mout = null; let Mout1100 = null; let Mout1052 = null; let MoutBoth = null; let Mout1318 = null;
   /* Release AQ: the Soccer Career train (Rounds 1169 to 1178) moves a career
      in every era on purpose: bans are served, a deal after 30 follows form,
@@ -1038,6 +1083,10 @@ if (baseRoot) {
     };
     rows += JSON.parse(mine).seasons.length + JSON.parse(mine).dug.length;
     if (mine === base) { same += 1; receipt.acceptedArm = 'raw'; }
+    else if (prePlacementBase) {
+      if (await tryArm('third-place', MoutThirdPlace ??= await treeWithoutThirdPlace())) { same += 1; byThirdPlace += 1; }
+      else noteDifference(mine, base, seed);
+    }
     else if (AWARDS_ARM && await tryArm('1525', Mout1525 ??= await tree1525Out())) { same += 1; by1525 += 1; }
     else if (MORALE_ARM && await tryArm('1523', Mout1523 ??= await tree1523Out())) { same += 1; by1523 += 1; }
     else if (await tryArm('1329', Mout1329 ??= await tree1329Out())) { same += 1; by1329 += 1; }
@@ -1052,15 +1101,11 @@ if (baseRoot) {
     else if (await tryArm('1100+1052', MoutBoth ??= await leagueArm('tree1100and1052out', [r1100Out, r1052Out, ...futurePlugins]))) { same += 1; byBoth += 1; console.log(`  career ${seed}: moved by Rounds 1100 and 1052 together (equal to the base only with both taken out)`); }
     else if (CONTROL !== 'future' && (MoutTrain ??= await trainOutArm(trainOut.plugin)) && trainStrip(await replay(MoutTrain, seed)) === trainStrip(base)) { same += 1; byTrain += 1; receipt.acceptedArm = 'train1178'; }
     else if (await tryFormArms()) { same += 1; by1185 += 1; console.log(`  career ${seed}: moved by Rounds 1185 and 1187's form selection and Youth Mentor catalog (${receipt.acceptedArm}; complete replay equals the base only after the declared copied inverses)`); }
-    else {
-      differ += 1;
-      const a = JSON.parse(mine); const b = JSON.parse(base);
-      const at = a.seasons.findIndex((r, j) => JSON.stringify(r) !== JSON.stringify(b.seasons[j]));
-      fail(`career ${seed}: from 2026-27 it plays differently from ${BASE} (first at ${at >= 0 ? `season ${a.seasons[at]?.year} ${a.seasons[at]?.club}` : 'the dugout'})`);
-    }
+    else noteDifference(mine, base, seed);
     if (base !== kept) pinsMove += 1;
   }
   console.log(`  ${same} of ${BASELINE_CAREERS} careers from 2025 identical from 2026-27 on (${rows} seasons and dugout rows compared); releasing the seven pins alone moves ${pinsMove} of them (attributed to the release, not the binds); ${by1041} of the identical ones only once Round 1041's two truth fixes are taken out, ${by1100} only once Round 1100's seven files are read from the base (the pool, the rows and the band moved them, on purpose)`);
+  if (byThirdPlace) console.log(`  ${byThirdPlace} of the identical careers match only with the third-place match removed from the copied tournament module`);
   if (by1523) console.log(`  ${by1523} of the identical careers are identical only with Round 1523's morale step and Puskas year taken out`);
   if (!MORALE_ARM) console.log('  SIM_LEAGUE_SEASONS_MORALE is empty: the Round 1523 arm is off, the unattributed run');
   if (by1525) console.log(`  ${by1525} of the identical careers are identical only with Round 1525's season awards taken out`);
@@ -1072,7 +1117,7 @@ if (baseRoot) {
   if (byTrain) console.log(`  ${byTrain} of the identical careers are identical only with the Soccer Career train (Rounds 1169 to 1178) taken out (${trainOut.seen().join(', ')} rewritten in memory)`);
   if (by1185) console.log(`  ${by1185} complete replays equal the historical base only with Rounds 1185 and 1187's form adjustment and whole Youth Mentor catalog restored, plus any explicitly named earlier inverse arms`);
   if (by1318) console.log(`  ${by1318} of them equal the base only with the saved Ballon d'Or rivals of Rounds 1280 to 1282 and 1318 taken out`);
-  replayReceipt.baseline = { careers: BASELINE_CAREERS, same, differ, rows, pinsMove, by1525, by1329, by1327, by1318, by1041, by1100, by1052, byBoth, byTrain, by1185 };
+  replayReceipt.baseline = { careers: BASELINE_CAREERS, same, differ, rows, pinsMove, byThirdPlace, by1525, by1329, by1327, by1318, by1041, by1100, by1052, byBoth, byTrain, by1185 };
   /* 430, 428 and 431 rows over seeds 1 to 3 */
   ok(rows >= BASELINE_CAREERS * 25, `only ${rows} rows compared over ${BASELINE_CAREERS} careers (floor ${BASELINE_CAREERS * 25})`);
 }
@@ -1081,9 +1126,9 @@ if (baseRoot) {
 head('d', 'WIRING: the page prints a past season\'s league only through the lookup');
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1').replace(/\{\s*\}/g, '{}');
 const page = strip(readSrc('src/pages/SoccerCareer.tsx'));
+const creator = strip(readSrc(CREATOR));
 const RAW = [
   ['offer.club.league}', 'an offer or loan card prints the club\'s saved label'],
-  ['academyClub.league}', 'the academy card prints the saved label'],
   ['· {o.league}', 'the dugout market prints the market\'s label'],
   ['${career.currentLeague} ·', 'the club card prints the saved label'],
   ['league={clubs.find(', 'the season summary takes today\'s label'],
@@ -1092,7 +1137,6 @@ for (const [s, why] of RAW) ok(!page.includes(s), `${why} (${s})`);
 const NEED = [
   ['leagueSeasonLine(offer.club, nextSeasonYear(career))', 'the offer card'],
   ['leagueSeasonLine(club, nextSeasonYear(career))', 'the loan cards'],
-  ['leagueSeasonLine(academyClub,', 'the academy card'],
   ['leagueSeasonLine({ name: o.club, league: o.league }, managerNextSeasonYear(career))', 'the dugout market'],
   ['clubCardLeague(career, currentSeason.year)', 'the club card'],
   ['leagueInYear({ name: career.currentClub, league: career.currentLeague }, year)', 'the club card\'s lookup'],
@@ -1100,9 +1144,11 @@ const NEED = [
   ['namedInLeague(crowned, league, season.year)', 'the summary\'s champion'],
 ];
 for (const [s, where] of NEED) ok(page.includes(s), `${where} no longer reads the lookup (${s})`);
+ok(!creator.includes('academyClub.league'), 'the academy card prints the saved label');
+ok(creator.includes(ACADEMY_LOOKUP), 'the academy card no longer reads the league lookup for the selected era');
 const loanUses = page.split('loanLeagueLine(offer.club, career)').length - 1;
 ok(loanUses === 2, `the loan line is used ${loanUses} times, 2 expected (both loan screens)`);
-console.log(`  ${RAW.length} raw label prints absent, ${NEED.length} lookups present, both loan screens wired`);
+console.log(`  checked ${RAW.length + 1} raw labels, ${NEED.length + 1} lookups and both loan screens`);
 
 /* ─── Summary ─── */
 replayReceipt.sourceAfter = sourceHashes();

@@ -373,6 +373,25 @@ function inBracket(edit: (league: any, team: string) => void = () => undefined) 
 }
 
 describe('NFL front office: Week 18 reads as the playoffs', () => {
+  it('reads the playoff pairing and regular-season record from the saved bracket and league', () => {
+    const { league, team, seeds, format } = seasonOver();
+    const playoffs = openBracket(format, league.season, seeds);
+    const pairing = bracketPairings(format, playoffs, 1)!.find(game => game.homeId === team || game.awayId === team)!;
+    const other = pairing.homeId === team ? pairing.awayId : pairing.homeId;
+    const { city, name } = FO_TEAMS.find(t => t.abbr === other)!;
+    const { wins, losses } = league.teams[other];
+    save(shape(league, team, { playoffs }));
+    const bytes = localStorage.getItem(SAVE_KEY);
+    render(<Board />);
+    fireEvent.click(screen.getByText('This week'));
+    expect(document.querySelector('[data-week-matchup]')).toHaveTextContent('Your game: the AFC Wild Card.');
+    const profile = document.querySelector('[data-nfl-opponent-record]');
+    expect(profile).toHaveAttribute('data-nfl-opponent-stage', 'postseason');
+    expect(profile).toHaveTextContent(`${city} ${name} · Regular season record · ${wins} wins, ${losses} losses`);
+    expect(wins + losses).toBe(REGULAR_WEEKS);
+    expect(localStorage.getItem(SAVE_KEY)).toBe(bytes);
+  });
+
   it('the chip, the week box line and its buttons: no Week 18 of 17, no bye line, no old button', () => {
     const { o, log } = inBracket();
     /* the AFC's second seed played the Wild Card round: through, his next game is a Divisional one; out, he has none */
@@ -412,6 +431,7 @@ describe('NFL front office: Week 18 reads as the playoffs', () => {
     render(<Board />);
     fireEvent.click(screen.getByText('This week'));
     expect(document.querySelector('[data-week-matchup]')!.textContent, 'the top seed sits out the first round').toBe('No game for you this round. The playoffs play on.');
+    expect(document.querySelector('[data-nfl-opponent-record]')).toBeNull();
     expect(text()).not.toContain('Bye week for you');
     expect(screen.getByText('Play the next round')).toBeTruthy();
   });
@@ -658,13 +678,14 @@ describe('NFL front office: Watch in the playoffs', () => {
     counted(31);
     render(<Board />);
     await openBox();
-    const before = { line: textOf('[data-week-matchup]'), round: textOf('[data-press="round"]'), chip: textOf('[data-week-chip]') };
+    const before = { line: textOf('[data-week-matchup]'), round: textOf('[data-press="round"]'), chip: textOf('[data-week-chip]'), record: textOf('[data-nfl-opponent-record]') };
     expect(before.round).toBe('Play the AFC Wild Card');
     fireEvent.click(btn('[data-watch-round]'));
     expect(localStorage.getItem(SAVE_KEY), 'the watched round saved what the played round saved').toBe(played);
     await waitFor(() => expect(q('[data-match-clock]')).not.toBeNull());
     expect(face()).toBe('game');
-    expect([textOf('[data-week-matchup]'), textOf('[data-press="round"]'), textOf('[data-week-chip]')]).toEqual([before.line, before.round, before.chip]);
+    expect([textOf('[data-week-matchup]'), textOf('[data-press="round"]'), textOf('[data-week-chip]'), textOf('[data-nfl-opponent-record]')])
+      .toEqual([before.line, before.round, before.chip, before.record]);
     for (const sel of ['[data-press="round"]', '[data-watch-round]', '[data-press="rest"]', '[data-bracket-back]']) expect(btn(sel).disabled, `${sel} is shut while he watches`).toBe(true);
     expect(q('[data-bracket]'), 'the bracket and its place line are not drawn while he watches').toBeNull();
     for (const sel of ['[data-gameday-final]', '[data-line-score]', '[data-gameday-chips]']) expect(q(sel)).toBeNull();

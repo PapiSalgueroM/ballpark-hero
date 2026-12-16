@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { CareerSaveGate } from '@/components/CareerSaveGate';
 import ShareButtons from '@/components/game/ShareButtons';
 import MmaBoutRecap from '@/components/fight-promoter/MmaBoutRecap';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
@@ -31,6 +32,10 @@ function MmaRules() {
 
 export default function MmaPromotionBoard() {
   const game = useMmaPromotion();
+  return <CareerSaveGate save={game.save} subject="promotion"><Promotion game={game} /></CareerSaveGate>;
+}
+
+function Promotion({ game }: { game: ReturnType<typeof useMmaPromotion> }) {
   const { state, plan, view, result, notice } = game;
   const [name, setName] = useState('');
   const [panel, setPanel] = useState<Panel>('dashboard');

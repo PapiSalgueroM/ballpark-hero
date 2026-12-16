@@ -128,6 +128,7 @@ export default function StadiumTycoon() {
   }, []);
   const g = useStadiumTycoon(getEdge, getAttackOptions);
   const [room, setRoom] = useState<Room>('stadium');
+  const [directorOpened, setDirectorOpened] = useState(false);
   /* A returning first team keeps its clock even before the Academy tab opens. */
   const [academyOpened, setAcademyOpened] = useState(() => Boolean(savedAcademy?.firstTeam?.length));
   const [academyStatus, setAcademyStatus] = useState<AcademyStatus | null>(null);
@@ -135,6 +136,7 @@ export default function StadiumTycoon() {
 
   const openRoom = (next: Room) => {
     if (next === 'academy') setAcademyOpened(true);
+    if (next === 'director') setDirectorOpened(true);
     setRoom(next);
   };
   /* A tab lights when the room behind it needs you. Never the room you are in. */
@@ -200,8 +202,17 @@ export default function StadiumTycoon() {
             <button type="button" onClick={g.retryTicketSave} className="mt-2 min-h-11 min-w-11 rounded-full border border-destructive/50 px-3 font-bold">Retry save</button>
           </div>
         )}
+        {!g.saveMoved && g.saveActionFailed && !g.ticketSaveFailed && (
+          <p role="alert" data-no-prerender className="mb-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs">
+            Your last stadium action could not be saved. Try it again.
+          </p>
+        )}
         <StadiumRoom g={g} visible={room === 'stadium'} onNeedsYou={setStadiumNeedsYou} />
-        {room === 'director' && <Suspense fallback={<p role="status">Opening Matchday Director...</p>}><MatchdayDirector /></Suspense>}
+        {directorOpened && (
+          <div hidden={room !== 'director'}>
+            <Suspense fallback={<p role="status">Opening Matchday Director...</p>}><MatchdayDirector /></Suspense>
+          </div>
+        )}
         <LeagueRoom g={g} visible={room === 'league'} attackOptions={room === 'league' && academyRef.current
           ? graduateAttackOptions(academyRef.current, loadLedger().gearLevel) : []} />
         {academyOpened && (
@@ -1109,7 +1120,12 @@ function StadiumRoom({ g, visible, onNeedsYou }: { g: ReturnType<typeof useStadi
                       <span className="shrink-0 text-[9px] font-bold text-gold">MAXED</span>
                     ) : (
                       <button
-                        onClick={() => setFailedPerk(g.doLegacyPerk(p.id) ? null : p.id)}
+                        onClick={() => {
+                          const result = g.doLegacyPerk(p.id);
+                          const settle = (saved: boolean) => setFailedPerk(saved ? null : p.id);
+                          if (result instanceof Promise) void result.then(settle);
+                          else settle(result);
+                        }}
                         aria-label={`Buy ${p.name}, level ${lvl + 1}, ${cost} pt${cost === 1 ? '' : 's'}`}
                         disabled={!ok}
                         className={cn('shrink-0 min-h-[30px] rounded-full px-2.5 py-1 text-[9px] font-bold transition-all active:scale-95',

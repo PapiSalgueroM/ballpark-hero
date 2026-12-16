@@ -36,6 +36,23 @@ beforeEach(() => {
 });
 
 describe('the Dugout step', () => {
+  it('focuses and describes an invalid manager name without blocking the unnamed route', () => {
+    const onConfirm = vi.fn();
+    render(<ManagerForm clubName="Test FC" defaultNation="England" onBack={() => {}} onConfirm={onConfirm} />);
+    const name = screen.getByLabelText('Manager name');
+    const submit = screen.getByRole('button', { name: 'Take the job' });
+    submit.focus();
+    fireEvent.click(submit);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(name).toHaveFocus();
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveAccessibleDescription('Give the manager a name, at least 2 characters.');
+    fireEvent.change(name, { target: { value: 'Sam Calloway' } });
+    expect(name).not.toHaveAttribute('aria-invalid', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Skip: just manage' }));
+    expect(onConfirm).toHaveBeenCalledWith(null, undefined, undefined);
+  });
+
   it('starts with No sacking off and Skip hands nothing on', () => {
     const onConfirm = vi.fn();
     render(<ManagerForm clubName="Test FC" defaultNation="England" onBack={() => {}} onConfirm={onConfirm} />);

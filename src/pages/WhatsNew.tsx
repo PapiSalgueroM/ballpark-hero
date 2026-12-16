@@ -25,6 +25,12 @@ const WhatsNew = () => {
 
       <section className="space-y-8 text-sm leading-relaxed text-muted-foreground">
         <div>
+          <h2 className="text-lg font-semibold text-foreground mb-2">December 11, 2026</h2>
+          <ul className="list-disc pl-5">
+            <li>Try <Link to="/f1-bingo" className="text-primary hover:underline">Formula 1 Bingo</Link>. Place real drivers on career wins and title clues and finish a line before three strikes.</li>
+          </ul>
+        </div>
+        <div>
           <h2 className="text-lg font-semibold text-foreground mb-2">December 2, 2026</h2>
           <ul className="list-disc pl-5 space-y-2">
             <li>Give two starters a defensive job in the <Link to="/build-your-xi" className="text-primary hover:underline">Build Your XI</Link> Tactical Cup. Close down cutbacks or screen the through ball. At halftime, see which passes they cut out and who got a shot in the space they left.</li>

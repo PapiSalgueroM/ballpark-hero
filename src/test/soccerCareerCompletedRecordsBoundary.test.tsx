@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HelmetProvider } from 'react-helmet-async';
 import { MemoryRouter } from 'react-router-dom';
@@ -41,7 +41,9 @@ vi.mock('@/components/ui/select', () => ({
 import * as E from '@/lib/soccerCareerEngine';
 import { backupKeysOf, offeredBackup } from '@/lib/brokenSaveRecovery';
 import { SOCCER_CAREER_SAVE } from '@/data/continueSaves';
-import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
+import { soccerCareerSaveLockName } from '@/lib/careerSaveLock';
+import { readCompletedRecords, SC_CAREER_RECORDS_LOCK } from '@/lib/soccerCareerCompletedRecords';
+import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave, SOCCER_CAREER_SAVE_VERSION } from '@/lib/soccerCareerSave';
 import SoccerCareer from '@/pages/SoccerCareer';
 
 const KEY = 'soccerCareerSave', RECORDS = 'soccerCareerRecords:v1', OTHER = 'records-boundary-unrelated';
@@ -98,6 +100,39 @@ function raw(name: string, observations: unknown) {
 }
 function otherHeld() { expect(localStorage.getItem(OTHER), 'SC_RECORD_BOUNDARY_UNRELATED_KEY').toBe('untouched'); }
 
+function holdCareerLocks() {
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, 'locks');
+  const held = new Set<string>();
+  const requests: { name: string; grant: () => void }[] = [];
+  const admitted: string[] = [];
+  const grant = (name?: string): boolean => {
+    const index = requests.findIndex(request => !held.has(request.name) && (!name || request.name === name));
+    if (index < 0) return false;
+    const [request] = requests.splice(index, 1);
+    request.grant();
+    return true;
+  };
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: {
+    request(name: string, _options: unknown, callback: () => unknown) {
+      return new Promise((resolve, reject) => requests.push({ name, grant: () => {
+        admitted.push(name);
+        held.add(name);
+        Promise.resolve(callback()).then(resolve, reject).finally(() => { held.delete(name); });
+      } }));
+    },
+  } });
+  const drain = async () => {
+    for (let pass = 0; pass < 8; pass++) await act(async () => { while (grant()) { /* grant each free lock */ } });
+    expect(requests).toHaveLength(0);
+    expect(held.size).toBe(0);
+  };
+  const restore = () => {
+    if (descriptor) Object.defineProperty(navigator, 'locks', descriptor);
+    else Reflect.deleteProperty(navigator, 'locks');
+  };
+  return { admitted, grant, held, drain, restore };
+}
+
 beforeEach(() => {
   localStorage.clear(); localStorage.setItem(OTHER, 'untouched'); vi.clearAllMocks(); resetCounters();
   mainFault = 'none'; recordsRefuse = false; removalIgnored = false;
@@ -136,6 +171,80 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); window.history.replaceState({}, '', '/'); });
 
 describe('Soccer Career completed record storage boundaries', () => {
+  it('retains both records when different retired slots request admission together', async () => {
+    const sibling = 'soccerCareerSave-slot-2';
+    const firstRaw = serializeSoccerCareerSave(completed(), SOCCER_CAREER_SAVE_VERSION);
+    const secondRaw = serializeSoccerCareerSave({ ...completed(), playerName: 'Second Boundary Keeper' }, SOCCER_CAREER_SAVE_VERSION);
+    nativeSet.call(localStorage, KEY, firstRaw);
+    nativeSet.call(localStorage, sibling, secondRaw);
+    nativeSet.call(localStorage, RECORDS, EMPTY_BOOK);
+    const locks = holdCareerLocks();
+    const getItem = Storage.prototype.getItem;
+    let firstRead = false;
+    const reader = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key) {
+      const raw = getItem.call(this, key);
+      if (key === RECORDS && locks.held.has(soccerCareerSaveLockName(KEY)) && !firstRead) {
+        firstRead = true;
+        // A separately granted sibling can finish its read/write while this tab still has the old read.
+        // With a shared archive lock the sibling has not been granted its slot lock yet.
+        locks.grant(soccerCareerSaveLockName(sibling));
+      }
+      return raw;
+    });
+    try {
+      const page = (saveKey: string, saved: string) => render(<HelmetProvider><MemoryRouter initialEntries={['/soccer-career']}>
+        <SoccerCareer entry={{ saveKey, saved }} />
+      </MemoryRouter></HelmetProvider>);
+      const first = page(KEY, firstRaw), second = page(sibling, secondRaw);
+      await locks.drain();
+      expect(firstRead).toBe(true);
+      expect(first.container.querySelector('[data-soccer-admitted]')).not.toBeNull();
+      expect(second.container.querySelector('[data-soccer-admitted]')).not.toBeNull();
+      expect(localStorage.getItem(KEY)).toBe(firstRaw);
+      expect(localStorage.getItem(sibling)).toBe(secondRaw);
+      const archive = readCompletedRecords(localStorage);
+      expect(archive.status).toBe('known');
+      if (archive.status !== 'known') throw new Error('Completed archive could not be read');
+      expect(archive.records.map(record => record.profile[0]).sort()).toEqual(['Boundary Keeper', 'Second Boundary Keeper']);
+      expect(archive.records.map(record => record.ackSequence).sort()).toEqual([1, 2]);
+      expect(locks.admitted).toEqual([SC_CAREER_RECORDS_LOCK, soccerCareerSaveLockName(KEY),
+        SC_CAREER_RECORDS_LOCK, soccerCareerSaveLockName(sibling)]);
+      otherHeld();
+    } finally {
+      reader.mockRestore();
+      locks.restore();
+    }
+  });
+
+  it('takes the shared archive lock before the slot for a record retry and restart', async () => {
+    const locks = holdCareerLocks();
+    try {
+      const source = serializeSoccerCareerSave(completed(), SOCCER_CAREER_SAVE_VERSION);
+      const view = mount(source, 'none', true);
+      await locks.drain();
+      expect(recordRefusals).toBe(1);
+      expect(localStorage.getItem(KEY)).toBe(source);
+      expect(localStorage.getItem(RECORDS)).toBe(EMPTY_BOOK);
+      recordsRefuse = false;
+      fireEvent.click(view.getByRole('button', { name: 'Retry record' }));
+      expect(localStorage.getItem(RECORDS)).toBe(EMPTY_BOOK);
+      await locks.drain();
+      const archived = localStorage.getItem(RECORDS);
+      expect(readCompletedRecords(localStorage)).toMatchObject({ status: 'known', nextSequence: 2 });
+
+      ordinaryConfirm(view);
+      expect(localStorage.getItem(KEY)).toBe(source);
+      await locks.drain();
+      expect(localStorage.getItem(KEY)).toBeNull();
+      const backup = offeredBackup(SOCCER_CAREER_SAVE, localStorage);
+      expect(backup).not.toBeNull();
+      expect(localStorage.getItem(backup!)).toBe(source);
+      expect(localStorage.getItem(RECORDS)).toBe(archived);
+      expect(locks.admitted).toEqual(Array.from({ length: 3 }, () => [SC_CAREER_RECORDS_LOCK, soccerCareerSaveLockName(KEY)]).flat());
+      otherHeld();
+    } finally { locks.restore(); }
+  });
+
   it.each(['ignore', 'alter'] as const)('rejects a nonthrowing %s source write before archive or discard', async mode => {
     // Pretty valid JSON differs from the real canonical serializer, so ignored writes cannot accidentally match.
     const original = JSON.stringify(completed(), null, 2);

@@ -6,7 +6,7 @@ import { shuffled } from '@/lib/keyedShuffle';
 import { NHL_CAREER_PLAYOFF_RESULTS } from '@/lib/nhlMyCareer';
 import { slateOf } from '@/lib/usSeasonShape';
 import type { DerivedGame, DerivedSeason, SeasonEvent } from './core';
-import { poissonDraw } from './law';
+import { nhlGoals } from './nhlScoring';
 import type { NhlSeasonViewer, UsSeasonCtx } from './us';
 
 const UNNAMED = 'another team';
@@ -98,8 +98,7 @@ function goalsFor(game: DerivedGame, rng: () => number): SeasonEvent[] {
 function scoreGames(fixtures: readonly GameFixture[], lines: Record<string, number>[], played: Set<number>, wins: Set<number>, scoring: number, rng: () => number) {
   return fixtures.map(({ opp, home }, i): DerivedGame => {
     const won = wins.has(i);
-    const below = Math.min(6, poissonDraw(scoring - 0.65, rng));
-    const margin = rng() < 0.66 ? 1 : rng() < 0.82 ? 2 : 3;
+    const { below, margin } = nhlGoals(scoring, rng);
     const personalFloor = lines[i].points ?? 0;
     const us = Math.max(personalFloor, won ? below + margin : below);
     const them = won ? below : Math.max(us + 1, below + margin);

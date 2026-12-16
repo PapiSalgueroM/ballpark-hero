@@ -6,7 +6,7 @@
  * the conference tournaments and March.
  */
 import CollegeDynastyBoard, {
-  type CollegePhase, type CollegeRecapView, type CollegeSport,
+  CollegeRoundWindowDates, type CollegePhase, type CollegeRecapView, type CollegeSport,
 } from '@/components/college-dynasty/CollegeDynastyBoard';
 import { revealDelay } from '@/components/club-manager/Celebration';
 import {
@@ -15,17 +15,22 @@ import {
   poyRace, cbbRecruitClass, cbbPortalPool, cbbSignRecruit, cbbOffseason,
   cbbStrength, cbbEnableDepth, cbbOpenOffseason, cbbHireCoordinator, cbbFireCoordinator,
   cbbPayroll, cbbUnits, cbbSosTable, cbbRivalOf, cbbPlayerBadge,
-  type CbbState, type CbbTeam, type CbbGame, type CbbRecruit, type MarchResult, type PoyFinalist,
+  type CbbState, type CbbTeam, type CbbGame, type CbbRecruit,
   ensureCbbIds,
 } from '@/lib/cbbDynasty';
 import type { StaffRole } from '@/lib/collegeProgram';
 import { CBB_RECRUITING } from '@/lib/collegeRecruiting';
+import { CBB_POSTSEASON_STAGES, cbbCalendarRoundWindow, createCbbPostseasonCalendar, createCbbSeasonCalendar,
+  isCbbSeasonCalendar, readCbbPostseasonCalendar } from '@/lib/cbbSeasonCalendar';
+import { advanceCbbMarch, canStartCbbMarch, readCbbMarchProgress, recordCbbMarch, startCbbMarch, type CbbMarchRecap } from '@/lib/cbbMarchProgress';
+import { readCbbActiveMarch, readCbbSeasonReports, retainCbbSeason } from '@/lib/cbbSeasonArchive';
+import { readCbbPlayedSlate } from '@/lib/cbbMatchReports';
 /* Round 1320: the athletic director, bound once in its own file. */
 import { cbbSeatBinding } from '@/lib/cbbSeatBind';
 
 const SAVE_KEY = 'cbb-dynasty-save-v1';
 
-type Recap = { result: MarchResult; poy: PoyFinalist[] };
+type Recap = CbbMarchRecap;
 
 interface SaveShape {
   st: CbbState; phase: CollegePhase;
@@ -37,6 +42,96 @@ interface SaveShape {
   march?: Recap | null;
 }
 
+function MarchWindows({ calendar, season }: { calendar: unknown; season: number }) {
+  const accepted = readCbbPostseasonCalendar(calendar, season);
+  if (!accepted) return null;
+  return (
+    <div data-cbb-postseason-calendar className="mt-2 text-xs text-muted-foreground">
+      <p className="font-semibold">Modeled postseason dates</p>
+      <ol aria-label="Modeled postseason windows" className="mt-1 space-y-0.5">
+        {accepted.windows.map(({ stage, ...window }) => (
+          <li key={stage}>{stage} · <CollegeRoundWindowDates {...window} /></li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function DatedPostseason({ st, label, onAdvance }: { st: CbbState; label: (id: string) => string; onAdvance: () => void }) {
+  const accepted = readCbbMarchProgress(st);
+  if (!accepted) return <p role="alert" className="rounded-xl border border-border bg-card p-3 text-sm">Postseason progress is unavailable for this save.</p>;
+  const stage = CBB_POSTSEASON_STAGES[accepted.nextStage];
+  const window = readCbbPostseasonCalendar(st.postseasonCalendar, st.season)?.windows[accepted.nextStage];
+  const report = accepted.report;
+  return (
+    <section aria-label="Dated postseason" data-cbb-dated-postseason className="space-y-2 rounded-xl border border-border bg-card p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="font-semibold">{stage}</h3>
+          {window && <p className="text-xs text-muted-foreground" data-cbb-next-postseason><CollegeRoundWindowDates {...window} /></p>}
+        </div>
+        <button type="button" onClick={onAdvance} className="min-h-11 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground">
+          Play {stage}
+        </button>
+      </div>
+      {report && <div className="max-h-60 space-y-2 overflow-y-auto text-xs text-muted-foreground">
+        <ul aria-label="Conference finals results">
+          {report.confFinals.map((game, index) => (
+            <li key={game.id}>{confName(CBB_CONFS[index])} final · {label(game.home)} {game.homeScore}, {label(game.away)} {game.awayScore}</li>
+          ))}
+        </ul>
+        {report.bracket.length > 0 && <ul aria-label="National bracket results">
+          {report.bracket.map(game => (
+            <li key={game.id}>{game.name} · ({game.homeSeed}) {label(game.home)} {game.homeScore}, ({game.awaySeed}) {label(game.away)} {game.awayScore}</li>
+          ))}
+        </ul>}
+      </div>}
+    </section>
+  );
+}
+
+function SeasonArchive({ st, label }: Pick<CollegeRecapView<CbbTeam, CbbState, Recap>, 'st' | 'label'>) {
+  const seasons = readCbbSeasonReports(st);
+  if (!seasons.length) return null;
+  return (
+    <details data-cbb-season-archive className="rounded-2xl border border-border bg-card p-3 text-xs">
+      <summary className="cursor-pointer font-semibold">Past seasons</summary>
+      {seasons.map(({ archive: season, regular, march }) => {
+        const year = season.season;
+        return (
+          <details key={year} className="mt-2 rounded-lg border border-border p-2">
+            <summary className="cursor-pointer font-semibold">{label(season.school)} · {year}</summary>
+            {season.postseasonOnly ? (
+              <p className="mt-2 text-muted-foreground">This season saved only the postseason scores.</p>
+            ) : (
+              <>
+                {isCbbSeasonCalendar(season.calendar, year) && <p className="mt-2 text-muted-foreground">Modeled windows for a compressed season</p>}
+                <ul aria-label={label(season.school) + ' ' + year + ' schedule results'} className="mt-2 space-y-1">
+                  {regular.map(({ match, slate }) => {
+                    const window = cbbCalendarRoundWindow(season.calendar, year, match.round);
+                    return <li key={match.id}>Round {match.round} · {slate.home ? 'vs' : 'at'} {label(slate.opp)} · {slate.won ? 'W' : 'L'} {slate.us}-{slate.them}
+                      {window && <> · <CollegeRoundWindowDates {...window} /></>}
+                    </li>;
+                  })}
+                </ul>
+              </>
+            )}
+            {!season.postseasonOnly && <MarchWindows calendar={season.postseasonCalendar} season={year} />}
+            <ul aria-label={year + ' postseason results'} className="mt-2 space-y-1 text-muted-foreground">
+              {march.confFinals.map((game, i) => (
+                <li key={game.id}>{confName(CBB_CONFS[i])} final · {label(game.home)} {game.homeScore}, {label(game.away)} {game.awayScore} · {label(game.winner)} won</li>
+              ))}
+              {march.bracket.map(game => (
+                <li key={game.id}>{game.name} · {label(game.home)} {game.homeScore}, {label(game.away)} {game.awayScore} · {label(game.winner)} won</li>
+              ))}
+            </ul>
+          </details>
+        );
+      })}
+    </details>
+  );
+}
+
 /* Round 823: the two chairs are the two ends of the floor. */
 const ROLE_NAME: Record<StaffRole, string> = { OC: 'Offensive assistant', DC: 'Defensive assistant' };
 const END_NAME: Record<StaffRole, string> = { OC: 'Offense', DC: 'Defense' };
@@ -46,15 +141,21 @@ const END_NAME: Record<StaffRole, string> = { OC: 'Offense', DC: 'Defense' };
    Cinderella after him, then the title game and the bracket tick in round by
    round in the order the engine played them. */
 function MarchRecap({ st, my, recap, isChamp, label, signed }: CollegeRecapView<CbbTeam, CbbState, Recap>) {
-  const march = recap.result;
+  const march = readCbbActiveMarch(st, recap.result);
+  if (!march) return <p className="mt-2 text-sm text-muted-foreground">Postseason results are unavailable for this save.</p>;
   const poy = recap.poy;
   const title = march.bracket[march.bracket.length - 1];
   const ledger = march.bracket.filter(g => g.name !== 'Round of 32');
+  const loss = march.bracket.find(game => game.winner !== st.myTeam && (game.home === st.myTeam || game.away === st.myTeam));
+  const exit = loss ? `Out in the ${loss.name}` : 'Missed the field';
+  const cinderella = recap.result.cinderella;
+  const showedInFinalFour = cinderella && march.bracket.some(game => game.name === 'Final Four'
+    && ((game.home === cinderella.team && game.homeSeed === cinderella.seed) || (game.away === cinderella.team && game.awaySeed === cinderella.seed)));
   return (
     <>
       <p className="cm-slam mt-2 font-display text-2xl font-black text-foreground" style={{ animationDelay: '0.05s' }}>{label(march.champion)} cut down the nets</p>
       <p className="cm-rise mt-1 text-sm text-muted-foreground" style={{ animationDelay: '0.25s' }}>
-        {isChamp ? 'One Shining Moment is about you this year.' : `Your ${label(st.myTeam)}: ${my.wins}-${my.losses}. ${march.myExit}.`}
+        {isChamp ? 'One Shining Moment is about you this year.' : `Your ${label(st.myTeam)}: ${my.wins}-${my.losses}. ${exit}.`}
       </p>
       {/* Round 823: what rivalry night swung, read off the engine's record. */}
       {st.lastRivalry && st.lastRivalry.season === st.season && (
@@ -65,17 +166,18 @@ function MarchRecap({ st, my, recap, isChamp, label, signed }: CollegeRecapView<
       <p className="cm-rise mt-1 text-xs text-amber-300 font-bold" style={{ animationDelay: '0.45s' }}>
         🏆 National Player of the Year: {poy[0].name} ({poy[0].pos}, {label(poy[0].team)})
       </p>
-      {march.cinderella && (
+      {cinderella && showedInFinalFour && (
         <p className="cm-rise mt-1 text-xs font-bold text-emerald-400" style={{ animationDelay: '0.55s' }}>
-          🕰️ Cinderella: {label(march.cinderella.team)} crashed the Final Four as a {march.cinderella.seed} seed
+          🕰️ Cinderella: {label(cinderella.team)} crashed the Final Four as a {cinderella.seed} seed
         </p>
       )}
       <p className="cm-tick-in mt-2 text-xs text-muted-foreground" style={{ animationDelay: revealDelay(0) }}>
-        Title game: ({title.homeSeed}) {label(title.home)} vs ({title.awaySeed}) {label(title.away)}, {label(title.winner)} win {Math.max(title.hs, title.as)}-{Math.min(title.hs, title.as)}
+        Title game: ({title.homeSeed}) {label(title.home)} vs ({title.awaySeed}) {label(title.away)}, {label(title.winner)} win {Math.max(title.homeScore, title.awayScore)}-{Math.min(title.homeScore, title.awayScore)}
       </p>
+      <MarchWindows calendar={st.postseasonCalendar} season={st.season} />
       <div className="mt-2 max-h-44 space-y-0.5 overflow-y-auto text-[11px] text-muted-foreground">
         {ledger.map((g, i) => (
-          <p key={`${st.season}:${i}`} className="cm-tick-in" style={{ animationDelay: revealDelay(i + 1) }}>{g.name}: ({g.homeSeed}) {label(g.home)} vs ({g.awaySeed}) {label(g.away)}, {label(g.winner)} advance</p>
+          <p key={g.id} className="cm-tick-in" style={{ animationDelay: revealDelay(i + 1) }}>{g.name}: ({g.homeSeed}) {label(g.home)} vs ({g.awaySeed}) {label(g.away)}, {label(g.winner)} advance</p>
         ))}
       </div>
     </>
@@ -164,12 +266,19 @@ function cbbSport(): CollegeSport<CbbTeam, CbbState, CbbGame, CbbRecruit, Recap>
   return (sport ??= {
     completionId: 'cbb-dynasty',
     saveKey: SAVE_KEY,
-    encodeSave: (st, phase, recruits, portal, march) => JSON.stringify({ st, phase, recruits, portal, march } satisfies SaveShape),
-    recapOf: s => (s as SaveShape).march,
+    encodeSave: (st, phase, recruits, portal, march) => {
+      if (phase === 'recap') retainCbbSeason(st, march?.result);
+      return JSON.stringify({ st, phase, recruits, portal, march } satisfies SaveShape);
+    },
+    recapOf: s => {
+      const held = (s as SaveShape).march;
+      retainCbbSeason(s.st, held?.result);
+      return held;
+    },
     /* The recap is drawn only with both halves, the way the two separate
        pieces of state were checked before Round 912. */
     recapDrawable: r => !!r.result && !!r.poy,
-    championOf: r => r.result.champion,
+    championOf: (r, st) => readCbbActiveMarch(st, r.result)?.champion,
 
     schools: CBB_SCHOOLS,
     schoolMap: CBB_SCHOOL_MAP,
@@ -185,8 +294,15 @@ function cbbSport(): CollegeSport<CbbTeam, CbbState, CbbGame, CbbRecruit, Recap>
       recruit: (player, cost) => cbbTrailRecruitTrait({ ...player, pos: player.pos as CbbRecruit['pos'], grade: player.trueOvr, nilAsk: cost }),
     },
 
-    init: (id, rng, opts) => initCbb(id, rng, { ...opts, badges: true }),
+    init: (id, rng, opts) => {
+      const state = initCbb(id, rng, { ...opts, badges: true });
+      state.calendar = createCbbSeasonCalendar(state.season);
+      state.postseasonCalendar = createCbbPostseasonCalendar(state.season);
+      return state;
+    },
     ensureIds: (st, recruits, portal) => { ensureCbbIds(st, recruits, portal); },
+    playedSlate: readCbbPlayedSlate,
+    calendarWindow: (st, round) => cbbCalendarRoundWindow(st.calendar, st.season, round),
     playRound: (state, rng, { label }) => {
       const { games, myGames } = simCbbRound(state, rng, true);
       const lines: string[] = [];
@@ -203,15 +319,10 @@ function cbbSport(): CollegeSport<CbbTeam, CbbState, CbbGame, CbbRecruit, Recap>
        entry for this season the moment March is played, so a state that
        already has one is a closed season clicked again, and the answer is
        to do nothing rather than play the last round twice. */
-    closedBeforeRound: st => st.titles.some(t => t.season === st.season),
+    closedBeforeRound: st => st.marchProgress !== undefined || st.titles.some(t => t.season === st.season),
     closedAtFinal: () => false,
-    closeSeason: (state, rng) => {
-      const result = runMarch(state, rng);
-      const race = poyRace(state, rng);
-      state.poyWinners = [...(state.poyWinners ?? []), race[0].name];
-      state.titles.push({ season: state.season, team: result.champion });
-      return { result, poy: race };
-    },
+    closeSeason: (state, rng) => recordCbbMarch(state, runMarch(state, rng), poyRace(state, rng)),
+    datedPostseason: { canStart: canStartCbbMarch, start: startCbbMarch, advance: advanceCbbMarch, Body: DatedPostseason },
     openOffseason: (st, rng) => cbbOpenOffseason(st, rng),
     recruitClass: rng => cbbRecruitClass(rng, undefined, true),
     portalPool: rng => cbbPortalPool(rng, undefined, true),
@@ -221,7 +332,14 @@ function cbbSport(): CollegeSport<CbbTeam, CbbState, CbbGame, CbbRecruit, Recap>
     signRecruit: (st, r, cls, rng) => cbbSignRecruit(st, r, cls, rng),
     hireCoordinator: (st, id) => cbbHireCoordinator(st, id),
     fireCoordinator: (st, role) => cbbFireCoordinator(st, role),
-    offseason: (st, rng) => cbbOffseason(st, rng, true, true),
+    offseason: (st, rng) => {
+      const dated = isCbbSeasonCalendar(st.calendar, st.season);
+      const postseasonDated = readCbbPostseasonCalendar(st.postseasonCalendar, st.season);
+      const news = cbbOffseason(st, rng, true, true);
+      if (dated) st.calendar = createCbbSeasonCalendar(st.season);
+      if (postseasonDated) st.postseasonCalendar = createCbbPostseasonCalendar(st.season);
+      return news;
+    },
     enableDepth: (st, rng) => cbbEnableDepth(st, rng),
     strength: t => cbbStrength(t),
     units: t => cbbUnits(t),
@@ -233,13 +351,18 @@ function cbbSport(): CollegeSport<CbbTeam, CbbState, CbbGame, CbbRecruit, Recap>
     })),
 
     RecapBody: MarchRecap,
+    SeasonArchive,
     recapTitles: 'Titles',
-    share: (st, isChamp, recap, label) => ({
-      gameName: 'CBB Dynasty',
-      gamePath: '/cbb-dynasty',
-      score: `${st.myTitles} titles in ${st.seasonsPlayed} seasons`,
-      customText: `CBB Dynasty 🏀 ${isChamp ? `${label(st.myTeam)} just cut down the nets!` : `${label(recap.result.champion)} won it all.`} ${st.myTitles} titles in ${st.seasonsPlayed} seasons. douknowball.com/cbb-dynasty`,
-    }),
+    share: (st, isChamp, recap, label) => {
+      const champion = readCbbActiveMarch(st, recap.result)?.champion;
+      const result = isChamp ? `${label(st.myTeam)} just cut down the nets! ` : champion ? `${label(champion)} won it all. ` : '';
+      return {
+        gameName: 'CBB Dynasty',
+        gamePath: '/cbb-dynasty',
+        score: `${st.myTitles} titles in ${st.seasonsPlayed} seasons`,
+        customText: `CBB Dynasty 🏀 ${result}${st.myTitles} titles in ${st.seasonsPlayed} seasons. douknowball.com/cbb-dynasty`,
+      };
+    },
     words: CBB_WORDS,
     skin: {
       focus: '',

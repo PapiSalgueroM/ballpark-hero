@@ -40,7 +40,7 @@ import {
   ownRowRounds, roundRobinRounds,
   type DerivedGame, type FixedGame, type Frame, type SeasonSport, type SlotFacts, type SlotLabel, type StatTotal, type TableZone, type TeamTarget,
 } from './core';
-import { finishLeague, leagueKeyInYear, leagueSizeFor, managerLeagueField, namedInLeague, readLeagueFinish } from '../soccerCareerLeague';
+import { clubLedgerSeason, finishLeague, leagueKeyInYear, leagueSizeFor, LIST_SEASON, managerLeagueField, namedInLeague, readLeagueFinish } from '../soccerCareerLeague';
 import { careerDerbyRecord, derbyMeetings, readSeasonDerbies, type DerbyRecord } from '../soccerCareerDerby';
 import { adjustClubsForYear } from '../careerEras';
 import { keyedRng } from '../keyedRng';
@@ -88,6 +88,8 @@ export interface SoccerSeasonCtx {
   championshipTopEight?: string[];
   /** Clubs that may be named as opponents besides his, the rivals and the champion. */
   named: string[];
+  /** Verified historical names added after the original unnamed slots were assigned. */
+  historicalLinkedNames?: string[];
   /** The game's era tier of every club it knows, that season. */
   tiers: Record<string, number>;
   goldenBoot: boolean;
@@ -127,6 +129,15 @@ export function finishFifth(finish: number, size: number): number {
 }
 
 const clubKey = (name: string) => (SC_CLUB_CANON[name] ?? name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+// Each later set fills the slots that were still anonymous after earlier names were placed.
+const HISTORICAL_LINKED_NAME_GROUPS = [
+  new Set(['Cremonese', 'Benevento', 'Empoli', 'Montpellier']),
+  new Set(['Sampdoria', 'Metz']),
+  new Set(['Saint-Etienne', 'Guingamp']),
+  new Set(['Palermo', 'Sochaux']),
+  new Set(['Nancy', 'Grenoble', 'Boulogne', 'Dijon', 'Reims']),
+  new Set(['Ascoli', 'Cesena', 'Modena', 'Padova', 'Pisa', 'Verona']),
+];
 
 function worldFor(career: CareerState, year: number): WorldSeason | null {
   const w = career.phone?.world;
@@ -178,6 +189,14 @@ export function buildSoccerSeasonCtx(career: CareerState, clubs: ClubData[], row
     const held = new Set([row.club, ...rivals, ...(champion ? [champion] : [])].map(clubKey));
     named = named.filter(n => !held.has(clubKey(n)));
   }
+  let historicalLinkedNames = !snapshot && row.year < LIST_SEASON
+    ? HISTORICAL_LINKED_NAME_GROUPS.flatMap(group => named.filter(name => group.has(name))) : [];
+  if (historicalLinkedNames.length) {
+    const savedNames = [...rivals, ...(champion ? [champion] : [])];
+    const savedCanon = new Set(savedNames.map(name => clubLedgerSeason(name, row.year)?.canon));
+    named = named.filter(name => !historicalLinkedNames.includes(name) || !savedCanon.has(name));
+    historicalLinkedNames = historicalLinkedNames.filter(name => !savedCanon.has(name));
+  }
   const tiers: Record<string, number> = {};
   for (const c of adjustClubsForYear([...clubs], row.year)) if (tiers[c.name] === undefined) tiers[c.name] = c.tier;
   const at = career.seasons.indexOf(row);
@@ -201,6 +220,7 @@ export function buildSoccerSeasonCtx(career: CareerState, clubs: ClubData[], row
     ...(snapshot ? worldZoneOf(snapshot, promotion) : {}),
     ...(promotion ? { championshipTopEight: [...promotion.automatic, ...promotion.seeds] } : {}),
     named,
+    ...(historicalLinkedNames.length ? { historicalLinkedNames } : {}),
     tiers,
     goldenBoot: (career.awards ?? []).some(a => a.year === row.year && a.name === 'Golden Boot'),
     keepsSheets: KEEPS_SHEETS.has(career.position),
@@ -434,7 +454,9 @@ function soccerLabels(slots: SlotFacts[], ctx: SoccerSeasonCtx, rng: () => numbe
     out[slot.slot] = { name, named: true, key: name };
     return false;
   });
-  const entries = ctx.named.filter(name => !rankedKeys.has(clubKey(name))).map(name => ({ name: name as string | null, at: (ctx.tiers[name] ?? 3) + rng() * 1.5 }));
+  const linked = (ctx.historicalLinkedNames ?? []).filter(name => ctx.named.includes(name));
+  const entries = ctx.named.filter(name => !rankedKeys.has(clubKey(name)) && !linked.includes(name))
+    .map(name => ({ name: name as string | null, at: (ctx.tiers[name] ?? 3) + rng() * 1.5 }));
   for (let i = entries.length; i < remaining.length; i += 1) entries.push({ name: null, at: 1 + rng() * 3.5 });
   entries.sort((a, b) => a.at - b.at);
   /* Release AQ: the clubs the save moved take the places that changed hands.
@@ -455,9 +477,11 @@ function soccerLabels(slots: SlotFacts[], ctx: SoccerSeasonCtx, rng: () => numbe
     const first = entries.findIndex(e => e.name !== null);
     if (first > 0) entries.unshift(...entries.splice(first, 1));
   }
+  // Preserve the original draw, then fill open anonymous slots in the same order.
+  let nextLinked = 0;
   remaining.forEach((s, i) => {
-    const e = entries[i];
-    if (e && e.name) out[s.slot] = { name: e.name, named: true, key: e.name };
+    const name = entries[i]?.name ?? linked[nextLinked++];
+    if (name) out[s.slot] = { name, named: true, key: name };
   });
   return out;
 }

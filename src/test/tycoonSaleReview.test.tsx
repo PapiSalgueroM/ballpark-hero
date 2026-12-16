@@ -232,7 +232,7 @@ describe('Tycoon sell up review', () => {
     const before = snapshot();
     const tapped = E.tap(clone(g().state));
     const expected = E.prestige(tapped, Date.now());
-    let sold: boolean;
+    let sold: boolean | Promise<boolean>;
     act(() => { g().doTap(50, 50); sold = g().doPrestige(); hide(); });
     const raw = localStorage.getItem(E.TYCOON_SAVE_KEY);
     check('same task tap sale hide', { sold: sold!, state: g().state, raw }, { sold: true, state: expected, raw: E.serializeTycoon(expected, Date.now()) }, { before, after: snapshot() });
@@ -280,7 +280,7 @@ describe('Tycoon sell up review', () => {
     const before = snapshot(), confirm = button('Sell and restart');
     check('ineligible confirm disabled', (confirm as HTMLButtonElement).disabled, true);
     fireEvent.click(confirm);
-    let result: boolean;
+    let result: boolean | Promise<boolean>;
     act(() => { result = g().doPrestige(); });
     check('ineligible hook has no effects', { result: result!, state: g().state, storage: storage(), writes },
       { result: false, state: before.state, storage: before.storage, writes: before.writes }, { before, after: snapshot() });

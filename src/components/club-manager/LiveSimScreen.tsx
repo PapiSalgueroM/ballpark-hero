@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { Pause, Play, FastForward, Users, ArrowLeft, ArrowLeftRight, Gauge, X } from 'lucide-react';
 import {
@@ -137,6 +138,7 @@ interface LiveSimScreenProps {
   report: MatchWeekReport | null;
   clubColor: string;
   positionNotice?: string | null;
+  saveNotice?: ReactNode;
   onSub: (outId: string, inId: string) => void;
   onShape: (m: Mentality) => void;
   onTalk: (tone: TalkTone | null) => void;
@@ -157,9 +159,9 @@ interface LiveSimScreenProps {
    *  page going hidden), so a reload resumes from there rather than from
    *  the last change. Never called on a tick. */
   onMark: (minute: number, plus?: number) => void;
-  onDismissal?: (minute: number, plus: number | undefined, action: 'apply' | 'keep') => boolean;
-  onFitnessBench?: (minute: number, action: 'apply' | 'keep') => boolean;
-  onLateEqualizer?: (minute: number, choice: LateEqualizerChoice) => boolean;
+  onDismissal?: (minute: number, plus: number | undefined, action: 'apply' | 'keep') => ClubManagerSaveResult;
+  onFitnessBench?: (minute: number, action: 'apply' | 'keep') => ClubManagerSaveResult;
+  onLateEqualizer?: (minute: number, choice: LateEqualizerChoice) => ClubManagerSaveResult;
 }
 
 const SPEEDS = [0.5, 1, 2, 4] as const;
@@ -639,7 +641,7 @@ function LiveStats({ stats, counts, clubName, opponent, mineFirst }: { stats: Ma
 }
 
 export function LiveSimScreen({
-  career, live, report, clubColor, positionNotice, onSub, onShape, onTalk, onSecondHalf, onExit, onStartSecondHalf, onStartExtraTime, onChange, onMark, onPenaltyMode, onDismissal, onFitnessBench, onLateEqualizer,
+  career, live, report, clubColor, positionNotice, saveNotice, onSub, onShape, onTalk, onSecondHalf, onExit, onStartSecondHalf, onStartExtraTime, onChange, onMark, onPenaltyMode, onDismissal, onFitnessBench, onLateEqualizer,
 }: LiveSimScreenProps) {
   /* The clock and the stage come off the save, so a match closed at the 30th
      minute opens again at the 30th. No randomness in here. */
@@ -801,7 +803,7 @@ export function LiveSimScreen({
     if (dismissalAttempt.current === key) return;
     dismissalAttempt.current = key;
     if (dismissalPlan.decision === 'ask') onMark(dismissalRed.minute, dismissalPlus);
-    else if (!onDismissal(dismissalRed.minute, dismissalPlus, 'apply')) setDismissalError(true);
+    else void afterClubManagerSave(onDismissal(dismissalRed.minute, dismissalPlus, 'apply'), saved => { if (!saved) setDismissalError(true); });
   }, [dismissalReady, dismissalRed, dismissalPlan, dismissalPlus, onDismissal, collapsed, onMark]);
   useEffect(() => {
     if (!fitnessReady || !fitnessTrigger || !fitnessPlan || !onFitnessBench || collapsed) return;
@@ -809,7 +811,7 @@ export function LiveSimScreen({
     if (fitnessAttempt.current === at) return;
     fitnessAttempt.current = at;
     if (fitnessPlan.decision === 'ask') onMark(at);
-    else if (!onFitnessBench(at, 'apply')) setFitnessError(true);
+    else void afterClubManagerSave(onFitnessBench(at, 'apply'), saved => { if (!saved) setFitnessError(true); });
   }, [fitnessReady, fitnessTrigger, fitnessPlan, onFitnessBench, collapsed, onMark]);
   useEffect(() => {
     if (!equalizerReady || !equalizer || !equalizerPlan || !onLateEqualizer || collapsed) return;
@@ -817,7 +819,7 @@ export function LiveSimScreen({
     if (equalizerAttempt.current === at) return;
     equalizerAttempt.current = at;
     if (equalizerPlan.decision === 'ask') onMark(at);
-    else if (!onLateEqualizer(at, equalizerPlan.fallback)) setEqualizerError(true);
+    else void afterClubManagerSave(onLateEqualizer(at, equalizerPlan.fallback), saved => { if (!saved) setEqualizerError(true); });
   }, [equalizerReady, equalizer, equalizerPlan, onLateEqualizer, collapsed, onMark]);
   /* Round 670 review: no change while the engine is answering at 90. */
   /* Round 1302: nor during a stoppage, nor once the clock is at the whistle (it can stand there for a moment now,
@@ -1611,6 +1613,7 @@ export function LiveSimScreen({
   };
   /* Escape closes whatever is open, and with nothing open it is Back. */
   const stageBox = useRef<HTMLDivElement>(null);
+  const saveNoticeBox = useRef<HTMLDivElement>(null);
   const onEscape = useRef<() => void>(() => {});
   onEscape.current = () => {
     if (picking !== null) closeSheet();
@@ -1639,6 +1642,10 @@ export function LiveSimScreen({
       document.body.style.overflow = was;
     };
   }, [stageUp]);
+  const hasSaveNotice = !!saveNotice;
+  useEffect(() => {
+    if (stageUp && finished && hasSaveNotice) saveNoticeBox.current?.querySelector('button')?.focus({ preventScroll: true });
+  }, [finished, hasSaveNotice, stageUp]);
   const changeMinute = Math.min(stageEnd, Math.floor(clock));
   /* The sheet holds the clock, and the pause button is locked under it, so
      the only way the picked man leaves the grass with it open is a skip or
@@ -1731,15 +1738,15 @@ export function LiveSimScreen({
 
   const chooseDismissal = (action: 'apply' | 'keep') => {
     if (!dismissalRed || !onDismissal) return;
-    setDismissalError(!onDismissal(dismissalRed.minute, dismissalPlus, action));
+    void afterClubManagerSave(onDismissal(dismissalRed.minute, dismissalPlus, action), saved => setDismissalError(!saved));
   };
   const chooseFitnessBench = (action: 'apply' | 'keep') => {
     if (!fitnessTrigger || !onFitnessBench) return;
-    setFitnessError(!onFitnessBench(fitnessTrigger.minute, action));
+    void afterClubManagerSave(onFitnessBench(fitnessTrigger.minute, action), saved => setFitnessError(!saved));
   };
   const chooseEqualizer = (choice: LateEqualizerChoice) => {
     if (!equalizer || !onLateEqualizer) return;
-    setEqualizerError(!onLateEqualizer(equalizer.minute, choice));
+    void afterClubManagerSave(onLateEqualizer(equalizer.minute, choice), saved => setEqualizerError(!saved));
   };
 
   /* ---- the interval: the real dressing room, embedded ---- */
@@ -1765,6 +1772,7 @@ export function LiveSimScreen({
   if (stage === 'interval' && career.live) {
     return (
       <div className="max-w-md mx-auto space-y-3" data-cm-live-stage="interval">
+        {saveNotice}
         <div className="bg-card border border-border rounded-2xl p-3 text-center">
           <div className="text-[10px] text-muted-foreground uppercase tracking-widest">{compLabel} · Half time</div>
           {/* Round 1340: home side first, each number marked with whose it is like the strip's digits. */}
@@ -1839,6 +1847,7 @@ export function LiveSimScreen({
   return (
     <div className="max-w-md mx-auto" data-cm-live-stage={stage} data-cm-live-minute={minute} data-cm-live-plus={plus ?? 0}>
       <CelebrationStyles />
+      {collapsed && saveNotice}
       {collapsed ? (
         /* Back was pressed: the match waits here, paused, one tap from the stage. */
         <div data-cm-live-compact="1" className="bg-card border border-border rounded-2xl p-4 text-center">
@@ -1877,6 +1886,7 @@ export function LiveSimScreen({
            to the stage and the layers over it (tabRoundTheStage, Round 1568). */
         <div ref={stageBox} role="dialog" aria-label={`${career.clubName} against ${opponent}, the match`} tabIndex={-1} data-cm-live-stagebox="1" className="cm-stagebox bg-background text-foreground outline-none">
           <div className="cm-stage">
+            {saveNotice && <div ref={saveNoticeBox} className="relative z-40 mx-auto w-full max-w-lg shrink-0 px-2 pt-2">{saveNotice}</div>}
             <div className="cm-stage-main">
               {positionNotice && <div role="alert" data-cm-live-position-notice="1" className="shrink-0 border-b border-destructive/60 bg-destructive/10 px-3 py-2 text-xs text-foreground">{positionNotice}</div>}
               {/* The strip: Back, the help, both clubs and the score, the clock. Two rows on a phone. */}

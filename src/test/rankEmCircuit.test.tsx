@@ -151,6 +151,22 @@ describe('Rank Em Legends circuit', () => {
     expect(loadCircuit()).toBeNull();
   });
 
+  it('keeps the other tab’s accepted reveal when an older tab edits its last pick', async () => {
+    const playing = startCircuit(fresh());
+    const all = names(playing);
+    expect(saveCircuit(editCircuit(playing, all.slice(0, 4)))).toBe(true);
+    const view = await mount();
+    await enter(view, false);
+    const accepted = answer(playing, 5);
+    expect(saveCircuit(accepted)).toBe(true);
+    const bytes = localStorage.getItem(CIRCUIT_SAVE_KEY);
+    fill(view, [all[4]]);
+    await flush();
+    expect(localStorage.getItem(CIRCUIT_SAVE_KEY)).toBe(bytes);
+    expect(view.container.querySelector('[data-circuit-phase="reveal"]')).not.toBeNull();
+    expect(view.getByRole('button', { name: 'Next sport' })).toBeVisible();
+  });
+
   it('shows worked instructions before play and safely reopens circuit rules', async () => {
     const view = await mount(); await enter(view, false);
     expect(view.getByRole('button', { name: 'Start circuit' })).toBeVisible();

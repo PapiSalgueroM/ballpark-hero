@@ -1,8 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Briefcase, ChevronLeft, Crown, RotateCcw, ShieldHalf } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
-import SaveMovedNotice from '@/components/SaveMovedNotice';
-import { backupKeysOf, copyAside, routeSaveEntry } from '@/lib/brokenSaveRecovery';
+import { CareerSaveGate } from '@/components/CareerSaveGate';
+import { keepFrontOfficeRecap } from '@/components/front-office-shared/keepFrontOfficeRecap';
+import { useLocalCareerSave, type LocalCareerSave } from '@/hooks/useLocalCareerSave';
 import { FO_TEAMS, FO_TEAM_MAP } from '@/data/frontOfficePlayers';
 import { DraftNightCard } from '@/components/front-office-shared/DraftNightCard';
 import { buildDraftNight } from '@/lib/draftNight';
@@ -14,7 +15,7 @@ import {
   defenceRating,
   conferenceOf, conferenceSeeds, executeTalksTrade,
   REGULAR_WEEKS, cleanNflGamePersonnel, setTwoTightEndPlan, twoTightEndSkill, readNflSettledWeek, settleNflWeekResults,
-  type LeagueState, type Prospect, type PlayoffRound,
+  type LeagueState, type NflInjuryDiagnosis, type Prospect, type PlayoffRound,
   ensureFoLeagueIds, NFL_ROSTER_MIN,
   /* Round 723: the depth chart the sim reads, and the franchise tag. */
   DEPTH_GROUPS, depthChart, swapDepth, starterIds, hasSavedDepth, resetDepth, type DepthPos,
@@ -30,6 +31,10 @@ import {
   deepOverLimit,
 } from '@/lib/frontOffice';
 import { NflWeekResults } from '@/components/front-office/NflWeekResults';
+import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
+import { archiveNflRegularSeason, readNflRegularSeasonCalendar } from '@/lib/nflRegularSeasonArchive';
+import { readNflPlayoffMatches, readNflPlayoffMatchRounds } from '@/lib/nflPlayoffMatches';
+import { createFoRegularCalendar } from '@/lib/foRegularCalendar';
 /* Round 631: a cut costs dead money and the man cannot come back this season. */
 import { deadMoneyFor, deadCapUsed, signRefusal, cutRefusal, tradeRefusal } from '@/lib/frontOfficeCuts';
 /* Round 531: the cap on screen says which day its figure was read. */
@@ -43,7 +48,6 @@ import { openTalks, standFirm, type TalksState } from '@/lib/foTradeTalks';
 import { TradeTalksCard } from '@/components/front-office-shared/TradeTalksCard';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { recordActivity } from '@/lib/completions';
-import { holdPendingSave } from '@/lib/safeStorage';
 import { cn } from '@/lib/utils';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 // Round 180: the owner upstairs, shared engine and card.
@@ -81,6 +85,7 @@ import { ConfettiBurst, CelebrationStyles, revealDelay } from '@/components/club
 import { foHubTiles, type FoPanelKey } from '@/lib/foHub';
 import { FoHubTiles, FoPanelHeader } from '@/components/front-office-shared/FoHubTiles';
 import { isFrontOfficeSave } from '@/lib/frontOfficeSave';
+import { newSimulationWorldId } from '@/lib/simulationWorldId';
 /* Round 1019: the GM desk (staff, the re-sign desk, the pick ledger, packages
    and the deadline), the shape Round 987 gave the NHL. One optional `gm`
    field on the save; absent, the board plays exactly as before. */
@@ -107,7 +112,7 @@ import { addToGmGameLog, lastGmGame, readGmGameLog, GM_GAME_DAY_BOX, type GmGame
    they are static; the bracket card and every word only it prints are not
    imported here (they ride with the card's lazy chunk). */
 import { inGmPostseason, loadGmPostseason, type GmBracketMount } from '@/lib/gmPostseason';
-import { NFL_POSTSEASON, nflPlayTie, nflRoundsOf } from '@/lib/frontOfficePostseason';
+import { archiveNflPlayoffBook, NFL_POSTSEASON, nflPlayTie, nflRoundsOf } from '@/lib/frontOfficePostseason';
 import {
   bracketChampion, bracketPairings, bracketWeek, openBracket, playBracketAll, playBracketWeek, type BracketFormat, type GmBracketSave,
 } from '@/lib/gmBracket';
@@ -117,6 +122,8 @@ import {
   nflAwardList, nflAwardsOf, nflCleanSave, nflMarkRookies, nflPlaysFor, nflRecordGame, nflRecordWeek, NFL_AWARD_LABEL,
 } from '@/lib/nflSeasonStats';
 import { FoAwardBadge } from '@/components/front-office-shared/FoAwardBadge';
+import { nflSavedOpponentProfile } from '@/lib/nflOpponentProfile';
+import { formatSimulationTeamRecord } from '@/lib/simulationTeamProfile';
 import type { NflSeasonCardProps } from '@/components/front-office/NflSeasonStats';
 /* Round 1307: the Game Day tile of the week box. The card, the story of a
    game, the match clock and the "?" are one chunk the week box asks for
@@ -168,6 +175,7 @@ const overLimitLine = (carrying: number, over: number, when = 'before Week 1') =
 type Postseason = { rounds: PlayoffRound[]; champion: string; gradeLine: string | null };
 
 interface SaveShape {
+  worldId?: string;
   league: LeagueState;
   myTeam: string;
   phase: Phase;
@@ -203,13 +211,17 @@ interface SaveShape {
 }
 
 export default function FrontOfficeBoard() {
+  const save = useLocalCareerSave(SAVE_KEY);
+  return <CareerSaveGate save={save}><NflFranchise save={save} /></CareerSaveGate>;
+}
+
+function NflFranchise({ save }: { save: LocalCareerSave }) {
+  const { confirmed: savedBytes, write: writeSave } = save;
+  const worldId = useRef<string>();
   const [phase, setPhase] = useState<Phase>('pick');
   const [saveError, setSaveError] = useState(false);
-  const [saveWriteFailed, setSaveWriteFailed] = useState(false);
-  const legacyRecap = useRef<{ raw: string; draft: string | null; attempted: boolean } | null>(null);
-  const [recapWrite, setRecapWrite] = useState<'failed' | 'moved' | null>(null);
-  const pendingSave = useRef<string | null>(null);
-  const savedBytes = useRef<string | null>(null);
+  const saveWriteFailed = save.status === 'failed';
+  const legacyRecap = useRef<string | null>(null);
   const reserveSaveBase = useRef<string | null>(null);
   const [reserveSaveChanged, setReserveSaveChanged] = useState(false);
   /* Round 204: the hub is tiles now, so null means the hub itself and a
@@ -415,6 +427,7 @@ export default function FrontOfficeBoard() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
+      savedBytes.current = raw;
       if (!raw) return;
       const parsed: unknown = JSON.parse(raw);
       if (!isFrontOfficeSave(parsed, 'NFL', REGULAR_WEEKS)) { setSaveError(true); return; }
@@ -428,7 +441,6 @@ export default function FrontOfficeBoard() {
          is minted from the same counter, so it shares the id space. */
       ensureFoLeagueIds(s.league, s.draftClass);
       if (!validNflInjuredReserve(s.league)) { setSaveError(true); return; }
-      savedBytes.current = raw;
       /* Round 1542: a season block, an award history, a man's awards or first year that does not read whole is
          deleted from the stored league ITSELF, here, before any restore path below hands the stored save back to
          persist (openDraft's restore and a rebuilt bracket both do): the save then loads as it would without it. */
@@ -447,6 +459,7 @@ export default function FrontOfficeBoard() {
         period: s.league.week, phase: s.phase, seasonHasChampion: s.league.champions.some(c => c.season === s.league.season),
       }, NFL_POSTSEASON.bracketPeriod), s.playoffs);
       if (s.phase === 'hub' && s.league.week > REGULAR_WEEKS && !(bracketLoad && bracketLoad.kind === 'bracket')) { setSaveError(true); return; }
+      worldId.current = s.worldId;
       setLeague(s.league);
       setMyTeam(s.myTeam);
       setTitles(s.titles ?? 0);
@@ -492,7 +505,7 @@ export default function FrontOfficeBoard() {
          this round has nothing to draw, so it opens on the draft, which is
          where the recap's only button leads. */
       if (s.postseason) { setPlayoffRounds(s.postseason.rounds); setChampion(s.postseason.champion); setGradeLine(s.postseason.gradeLine ?? null); }
-      if (!s.fired && s.phase === 'recap' && !s.postseason) legacyRecap.current = { raw, draft: null, attempted: false };
+      if (!s.fired && s.phase === 'recap' && !s.postseason) legacyRecap.current = raw;
       if (s.fired) setPhase('fired');
       else if (s.phase !== 'recap') setPhase(s.phase);
       else if (s.postseason) setPhase('recap');
@@ -512,104 +525,43 @@ export default function FrontOfficeBoard() {
     } catch {
       // A reserve move needs a readable base so it cannot replace a newer franchise.
     }
-    pendingSave.current = null;
-    setSaveWriteFailed(false);
     setReserveSaveChanged(true);
     return false;
   }, []);
 
-  const retryLegacyDraft = useCallback(() => {
-    const pending = legacyRecap.current;
-    if (!pending?.draft) return true;
-    const { raw, draft } = pending;
-    const refuse = (status: 'failed' | 'moved') => {
-      setRecapWrite(status);
-      return false;
-    };
-    try {
-      const current = localStorage.getItem(SAVE_KEY);
-      if (current !== raw && !(pending.attempted && current === draft)) return refuse('moved');
-      const entry = routeSaveEntry('/front-office');
-      if (!entry) return refuse('failed');
-      let backup = backupKeysOf(entry, localStorage).find(key => localStorage.getItem(key) === raw);
-      if (backup === undefined && current === raw) {
-        const copy = copyAside(entry, localStorage, undefined, false, { raw, slot: 1 });
-        if (copy.ok && copy.backupKey) backup = copy.backupKey;
-      }
-      const kept = backup !== undefined && localStorage.getItem(backup) === raw;
-      const active = localStorage.getItem(SAVE_KEY);
-      if (active !== raw && !(pending.attempted && active === draft)) return refuse('moved');
-      if (!kept) return refuse('failed');
-      if (active === raw) {
-        pending.attempted = true;
-        localStorage.setItem(SAVE_KEY, draft);
-      }
-      if (localStorage.getItem(SAVE_KEY) !== draft) return refuse('failed');
-      savedBytes.current = draft;
-      legacyRecap.current = null;
-      setRecapWrite(null);
-      return true;
-    } catch { return refuse('failed'); }
-  }, []);
-
-  useEffect(() => {
-    if (recapWrite === 'failed') return holdPendingSave(retryLegacyDraft);
-  }, [recapWrite, retryLegacyDraft]);
-
   const persist = useCallback((patch: Partial<SaveShape>, lg: LeagueState | null, team: string) => {
-    try {
-      if (!lg || !reserveSaveUnchanged()) return;
-      const base: SaveShape = {
-        league: lg, myTeam: team, phase, titles, seasonsPlayed, draftClass, picksLeft,
-        ...(draftBatchesLeft !== null ? { draftBatchesLeft } : {}),
-        mandate, trust, fired, pressTilt, seasonTradeLine,
-        postseason: champion ? { rounds: playoffRounds, champion, gradeLine } : null,
-        ...(gmLive.current ? { gm: gmLive.current } : {}),
-        ...patch,
-        ...(gameLogLive.current ? { gameLog: gameLogLive.current } : {}),
-        ...(playoffsLive.current ? { playoffs: playoffsLive.current } : {}),
-      };
-      /* Round 1305: the log in a save is the one the reader read or a press
-         built, and nothing else. A load that opens the draft hands the whole
-         stored save in as its patch, so a log in it that did not read is
-         dropped here and never goes back to storage unread. */
-      if (!gameLogLive.current) delete base.gameLog;
-      /* Round 1309: the same for the bracket: the key is the ref's, or absent */
-      if (!playoffsLive.current) delete base.playoffs;
-      const legacy = legacyRecap.current;
-      if (legacy) {
-        legacy.draft ??= JSON.stringify(base);
-        retryLegacyDraft();
-        return;
-      }
-      pendingSave.current = JSON.stringify(base);
-      localStorage.setItem(SAVE_KEY, pendingSave.current);
-      savedBytes.current = pendingSave.current;
-      pendingSave.current = null;
-      reserveSaveBase.current = null;
-      setSaveWriteFailed(false);
-    } catch { setSaveWriteFailed(true); }
-  }, [phase, titles, seasonsPlayed, draftClass, picksLeft, draftBatchesLeft, mandate, trust, fired, pressTilt, seasonTradeLine, champion, playoffRounds, gradeLine, reserveSaveUnchanged, retryLegacyDraft]);
-
-  const retrySave = useCallback(() => {
-    const bytes = pendingSave.current;
-    if (bytes === null || !reserveSaveUnchanged()) return;
-    try {
-      localStorage.setItem(SAVE_KEY, bytes);
-      savedBytes.current = bytes;
-      pendingSave.current = null;
-      reserveSaveBase.current = null;
-      setSaveWriteFailed(false);
-    } catch { setSaveWriteFailed(true); }
-  }, [reserveSaveUnchanged]);
-
-  useEffect(() => {
-    if (!saveWriteFailed || pendingSave.current === null) return;
-    return holdPendingSave(() => {
-      retrySave();
-      return pendingSave.current === null;
+    if (!lg) return;
+    const base: SaveShape = {
+      ...(worldId.current === undefined ? {} : { worldId: worldId.current }),
+      league: lg, myTeam: team, phase, titles, seasonsPlayed, draftClass, picksLeft,
+      ...(draftBatchesLeft !== null ? { draftBatchesLeft } : {}),
+      mandate, trust, fired, pressTilt, seasonTradeLine,
+      postseason: champion ? { rounds: playoffRounds, champion, gradeLine } : null,
+      ...(gmLive.current ? { gm: gmLive.current } : {}),
+      ...patch,
+      ...(gameLogLive.current ? { gameLog: gameLogLive.current } : {}),
+      ...(playoffsLive.current ? { playoffs: playoffsLive.current } : {}),
+    };
+    /* Round 1305: the log in a save is the one the reader read or a press
+       built, and nothing else. A load that opens the draft hands the whole
+       stored save in as its patch, so a log in it that did not read is
+       dropped here and never goes back to storage unread. */
+    if (!gameLogLive.current) delete base.gameLog;
+    /* Round 1309: the same for the bracket: the key is the ref's, or absent */
+    if (!playoffsLive.current) delete base.playoffs;
+    const legacy = legacyRecap.current;
+    writeSave(JSON.stringify(base), {
+      ...(legacy !== null ? {
+        prepare: current => keepFrontOfficeRecap('/front-office', legacy, current),
+        failureMessage: 'Your season recap was kept. Keep this page open and retry saving the draft.',
+      } : { continueOnFailure: true }),
+      finish: result => {
+        if (result !== 'written') return;
+        legacyRecap.current = null;
+        reserveSaveBase.current = null;
+      },
     });
-  }, [saveWriteFailed, retrySave]);
+  }, [phase, titles, seasonsPlayed, draftClass, picksLeft, draftBatchesLeft, mandate, trust, fired, pressTilt, seasonTradeLine, champion, playoffRounds, gradeLine, writeSave]);
 
   /* Round 828: a new league carries every club's whole roster and practice
      squad. That data is its own chunk, fetched here on the tap rather than
@@ -641,6 +593,8 @@ export default function FrontOfficeBoard() {
     /* Round 828 follow up: every other club over 53 cuts itself before Week 1;
        yours is never cut behind your back and owes its cut on the board. */
     const lg = initLeague(Math.random, { depth, userTeam: abbr });
+    lg.regularCalendar = createFoRegularCalendar('nfl', lg.season);
+    worldId.current = newSimulationWorldId();
     const m = mandateFor(lg, abbr, false);
     const owed = deepOverLimit(lg.teams[abbr]);
     setLeague(lg);
@@ -873,8 +827,9 @@ export default function FrontOfficeBoard() {
        the week; with it off the week is called exactly as before. */
     const deskWeek = gm ? nflDeskWeekOptions(gm, lg, myTeam) : null;
     const scheduled = lg.teams[myTeam].practiceElevations?.filter(entry => entry.week === lg.week && !entry.played) ?? [];
+    const injuryEntries: NflInjuryDiagnosis[] = [];
     const { injuries, aiLog, told } = withPracticeElevations(lg, myTeam, () => {
-      const injuries = deskWeek ? injuryPass(lg.teams, Math.random, deskWeek.weeksFor) : injuryPass(lg.teams, Math.random);
+      const injuries = injuryPass(lg.teams, Math.random, deskWeek?.weeksFor, { team: myTeam, entries: injuryEntries });
       const aiLog = aiWeeklyMoves(lg, myTeam, Math.random);
       const games = lg.schedule[lg.week - 1].map(g => (deskWeek ? simGame(g, lg.teams, Math.random, deskWeek.edges) : simGame(g, lg.teams, Math.random)));
       /* The actual game and the scoring credits use the same active players. */
@@ -909,7 +864,7 @@ export default function FrontOfficeBoard() {
       feed.push(outForPlayoffs ? `🚑 ${inj.player} is out for the playoffs.` : `🚑 ${inj.player} is out ${inj.weeks} week${inj.weeks === 1 ? '' : 's'}.`);
     }
     feed.push(...aiLog.slice(0, 2).map(l => `📰 ${l}`));
-    lg.schedule[lg.week - 1] = settleNflWeekResults(lg, told.map(t => t.game), myTeam);
+    lg.schedule[lg.week - 1] = settleNflWeekResults(lg, told.map(t => t.game), myTeam, injuryEntries);
     setNewsFeed(feed);
     setFeedSlam(null);
 
@@ -1071,11 +1026,14 @@ export default function FrontOfficeBoard() {
          Round 1019: with the desk on, the summer runs through the re-sign
          desk: nobody of yours leaves on the engine's coin flip, and a man you
          tagged is held by the tag exactly as before. */
+      const regularSeasonArchive = archiveNflRegularSeason(lg, champion ? { rounds: playoffRounds, champion } : undefined, myTeam);
       const summer = deskNow ? nflDeskOffseason(lg, deskNow, myTeam, Math.random) : null;
       if (summer && (!summer.ok || !summer.news)) { setNewsFeed(f => [...summer.lines, ...f].slice(0, 6)); return; }
       if (summer) setGm(summer.desk);
       const deskSummerLines = summer?.lines ?? [];
       const news = summer?.news ?? runOffseason(lg, Math.random, myTeam);
+      lg.regularCalendar = createFoRegularCalendar('nfl', lg.season);
+      if (regularSeasonArchive) lg.regularSeasonArchive = regularSeasonArchive;
       const myTagged = lg.teams[myTeam].players.find(p => p.tagSeason === lg.season);
       /* Round 180: ownership re-reads the roster after the offseason churn
          and sets next season's ask. A defending champ is never asked for
@@ -1372,26 +1330,25 @@ export default function FrontOfficeBoard() {
   };
 
   const reset = () => {
-    localStorage.removeItem(SAVE_KEY);
-    pendingSave.current = null;
-    savedBytes.current = null;
-    reserveSaveBase.current = null;
-    setReserveSaveChanged(false);
-    setSaveWriteFailed(false);
-    setPhase('pick');
-    setLeague(null);
-    setMyTeam('');
-    setMandate(null);
-    setTrust(FO_TRUST_START);
-    setFired(false);
-    setGradeLine(null);
-    setXpLine(null);
-    setPresser(null);
-    setPressTilt(0);
-    setSeasonTradeLine(null);
-    setGm(null); setGmOpen(null);
-    setGameLog(null); /* abandoned */
-    setPlayoffs(null); ask.current = 'week'; setHeld(null); /* Round 1309: abandoned in the playoffs */
+    writeSave(null, { continueOnFailure: true, finish: result => {
+      if (result !== 'written') return;
+      reserveSaveBase.current = null;
+      setReserveSaveChanged(false);
+      setPhase('pick');
+      setLeague(null);
+      setMyTeam('');
+      setMandate(null);
+      setTrust(FO_TRUST_START);
+      setFired(false);
+      setGradeLine(null);
+      setXpLine(null);
+      setPresser(null);
+      setPressTilt(0);
+      setSeasonTradeLine(null);
+      setGm(null); setGmOpen(null);
+      setGameLog(null); /* abandoned */
+      setPlayoffs(null); ask.current = 'week'; setHeld(null); /* Round 1309: abandoned in the playoffs */
+    } });
   };
 
   /* Round 1019: the desk boxes. The first tap on one, on a save from before
@@ -1534,36 +1491,23 @@ export default function FrontOfficeBoard() {
     </div>
   );
 
-  const saveNotice = saveWriteFailed && (
-    <div role="alert" data-no-prerender className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs">
-      <p>Franchise progress is not saved on this device. Keep this page open and retry.</p>
-      <button type="button" onClick={retrySave} className="mt-2 min-h-11 min-w-11 rounded-full border border-destructive/50 px-3 font-bold">Retry save</button>
-    </div>
-  );
-
-  if (recapWrite === 'moved') return <SaveMovedNotice message="This franchise changed in another tab. Reload to continue." />;
-  if (recapWrite === 'failed') return (
-    <div role="alert" data-no-prerender className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs">
-      <p>Your season recap was kept. Keep this page open and retry saving the draft.</p>
-      <button type="button" onClick={retryLegacyDraft} className="mt-2 min-h-11 min-w-11 rounded-full border border-destructive/50 px-3 font-bold">Retry save</button>
-    </div>
-  );
+  if (save.status === 'failed' && save.failureMessage) return null;
 
   /* ------------------------------ pick screen ------------------------------ */
   if (phase === 'pick' || !league || !my) {
     return (
       <div className="space-y-4">
-        {saveNotice}
         {saveError && (
           <div role="alert" className="rounded-xl border border-destructive/40 bg-card p-4 text-sm">
             <p>We couldn&apos;t open this save. Pick a team to start a new franchise. Your old save stays here until you pick a team or delete it.</p>
-            <button onClick={() => { localStorage.removeItem(SAVE_KEY); setSaveError(false); }} className="mt-3 rounded-lg border border-border px-3 py-2 font-semibold hover:border-primary">Delete unusable save</button>
+            <button onClick={() => { writeSave(null, { finish: result => { if (result === 'written') setSaveError(false); } }); }} className="mt-3 rounded-lg border border-border px-3 py-2 font-semibold hover:border-primary">Delete unusable save</button>
           </div>
         )}
         <div className="rounded-2xl border border-border bg-card p-4 text-center">
           <p className="font-display text-lg font-bold text-foreground">Take over a front office</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Real 2026 roster snapshot, with original simulation ratings using
+            Start with NFL rosters from Week 4 of 2026. The clubs change as your
+            franchise plays. Original simulation ratings use
             2023 to 2025 performance, playing time and draft priors. Limited
             evidence is marked. The whole club too: men on the 53 and the practice squad
             (kickers, punters and long snappers sit this one out). Manage the cap, sign free
@@ -1599,6 +1543,7 @@ export default function FrontOfficeBoard() {
   const room = capRoom(my, league.cap);
   const strength = Math.round(teamStrength(my));
 
+  const regularCalendar = readNflRegularSeasonCalendar(league);
   const myGameThisWeek = league.week <= REGULAR_WEEKS
     ? league.schedule[league.week - 1].find(g => g.home === myTeam || g.away === myTeam)
     : undefined;
@@ -1663,13 +1608,12 @@ export default function FrontOfficeBoard() {
   if (phase === 'fired') {
     /* Round 1550: the out of work screen is the career kit's. A save that loads straight into it waits for the kit
        in a holding box, then draws (useGmCareerKit asks for it). */
-    if (!kit) return <>{saveNotice}<GmCareerKitHolding failed={kitFailed} onRetry={retryKit} /></>;
+    if (!kit) return <GmCareerKitHolding failed={kitFailed} onRetry={retryKit} />;
     const { GmOutOfWork, hostOutOfWorkCard, nflDeskHost } = kit;
     const outFacts = deskFacts(hubFacts)!; /* the league is set past the pick screen */
     const market = outFacts.career.market;
     return (
       <div ref={careerRevealRef}>
-        {saveNotice}
         <GmOutOfWork<NflDeskFacts>
           sport="nfl"
           card={market ? hostOutOfWorkCard(nflDeskHost, league, outFacts.career.seat, market, label) : { title: `Let go by the ${label(myTeam)}`, lines: [] }}
@@ -1690,7 +1634,7 @@ export default function FrontOfficeBoard() {
     /* Round 1550: the recap reads his record through the kit (the arrival line, the market line). A season closed
        in this tab already has it (the last week's buttons waited for it); a save that loads on the recap waits in a
        holding box, then draws. */
-    if (!kit) return <>{saveNotice}<GmCareerKitHolding failed={kitFailed} onRetry={retryKit} /></>;
+    if (!kit) return <GmCareerKitHolding failed={kitFailed} onRetry={retryKit} />;
     const { hostArrivalLine, hostArriving, nflDeskHost, Phone } = kit;
     const table = standings(league.teams);
     const myRank = table.findIndex(t => t.abbr === myTeam) + 1;
@@ -1715,14 +1659,15 @@ export default function FrontOfficeBoard() {
     if (gm && recapDesk && gmPanelFor(NFL_RECAP_PANELS, gmOpen)) {
       return (
         <div className="space-y-4">
-          {saveNotice}
           <GmDeskMount sport="nfl" desk={gm} facts={recapDesk} panels={NFL_RECAP_PANELS} open={gmOpen} onOpen={openDesk} onDesk={changeDesk} />
         </div>
       );
     }
+    const book = champion ? archiveNflPlayoffBook(league, { champion, rounds: playoffRounds }) : null;
+    const scoredRounds = book ? readNflPlayoffMatchRounds(league, league.season, book, worldId.current) : [];
+    const displayedRounds = scoredRounds.length ? scoredRounds : playoffRounds;
     return (
       <div className="space-y-4">
-        {saveNotice}
         <div
           ref={careerRevealRef}
           data-verdict-reveal
@@ -1757,10 +1702,13 @@ export default function FrontOfficeBoard() {
             <p data-gm-xp-recap className="cm-rise mt-1 text-[11px] font-semibold text-gold" style={{ animationDelay: '0.75s' }}>{xpLine}</p>
           )}
           <div className="mt-3 space-y-1 text-xs text-muted-foreground">
-            {playoffRounds.map((r, i) => (
+            {displayedRounds.map((r, i) => (
               <p key={i} className="cm-tick-in" style={{ animationDelay: revealDelay(i, 0.8, 0.15) }}>
                 <b className="text-foreground">{r.name}:</b>{' '}
-                {r.games.map(g => `${label(g.winner)} beat ${label(g.winner === g.home ? g.away : g.home)} ${Math.max(g.homeScore, g.awayScore)}-${Math.min(g.homeScore, g.awayScore)}`).join(' · ')}
+                {r.games.map(g => {
+                  const winner = 'winner' in g ? g.winner : g.homeScore > g.awayScore ? g.home : g.away;
+                  return `${label(winner)} beat ${label(winner === g.home ? g.away : g.home)} ${Math.max(g.homeScore, g.awayScore)}-${Math.min(g.homeScore, g.awayScore)}`;
+                }).join(' · ')}
               </p>
             ))}
           </div>
@@ -1805,7 +1753,7 @@ export default function FrontOfficeBoard() {
         {!arriving && readNflSettledWeek(league, REGULAR_WEEKS).length > 0 && (
           <details className="space-y-2 rounded-2xl border border-border bg-card p-3">
             <summary className="cursor-pointer py-2 text-sm font-semibold">Regular-season results</summary>
-            <NflWeekResults league={league} team={myTeam} />
+            <NflWeekResults league={league} team={myTeam} calendar={regularCalendar} worldId={worldId.current} />
           </details>
         )}
         {recapDesk && (
@@ -1831,7 +1779,6 @@ export default function FrontOfficeBoard() {
     const current = reviewed ? my.players.filter(p => p.pos === reviewed.pos) : [];
     return (
       <div ref={draftArea} style={{ overflowAnchor: 'none', height: draftReview ? draftHeight.current : undefined, overflowY: draftReview ? 'auto' : undefined }} className="space-y-4">
-        {saveNotice}
         <CelebrationStyles />
         <div className="rounded-2xl border border-border bg-card p-4 text-center">
           <p className="font-display text-lg font-bold text-foreground">The {draftDone ? league.season : league.season + 1} Draft</p>
@@ -2077,7 +2024,7 @@ export default function FrontOfficeBoard() {
     persist({}, lg, myTeam);
   };
   const doInjuredReserve = (player: GmPlayer, activate: boolean) => {
-    if (pendingSave.current || savedBytes.current === null) return;
+    if (save.status !== 'idle' || savedBytes.current == null) return;
     const next: LeagueState = JSON.parse(JSON.stringify(league));
     const update = activate ? activateFromInjuredReserve : placeOnInjuredReserve;
     if (!update(next, myTeam, player.id)) return;
@@ -2193,13 +2140,20 @@ export default function FrontOfficeBoard() {
   const seenPlayoffs = hold ? heldBracket : playoffs;
   const bracketFormat = seenPlayoffs ? NFL_POSTSEASON.formatFor(league.season) : null;
   const bracketOpen = !!seenPlayoffs && seen.week > REGULAR_WEEKS;
-  const roundNow = ((): { round: string | null; mine: boolean } => {
+  const roundNow = (() => {
     const fmt = bracketFormat;
     const w = fmt && seenPlayoffs ? bracketWeek(fmt, seenPlayoffs) : null;
     const pairs = fmt && seenPlayoffs && w !== null ? bracketPairings(fmt, seenPlayoffs, w) : null;
     const his = pairs ? pairs.find(p => p.homeId === myTeam || p.awayId === myTeam) ?? null : null;
-    return { round: his && fmt ? fmt.ties.find(x => x.id === his.id)?.round ?? null : null, mine: !!his };
+    return {
+      round: his && fmt ? fmt.ties.find(x => x.id === his.id)?.round ?? null : null,
+      mine: !!his,
+      fixture: his ? { home: his.homeId, away: his.awayId } : null,
+    };
   })();
+  const nextFixture = bracketOpen ? roundNow.fixture : seenGame && !seenGame.winner ? seenGame : null;
+  const opponentProfile = tab === 'week' && nextFixture
+    ? nflSavedOpponentProfile(seen, myTeam, nextFixture, bracketOpen ? 'postseason' : 'regular', label) : null;
   /* the row of the back chip (under the box from sm up, above it under sm): drawn for the whole bracket, and through the watch of the press that
      opened it, so the box never moves when its face changes or a watch ends */
   const bracketRow = bracketOpen || (!!playoffs && league.week > REGULAR_WEEKS);
@@ -2250,7 +2204,6 @@ export default function FrontOfficeBoard() {
 
   return (
     <div className="space-y-4">
-      {saveNotice}
       <CelebrationStyles />
       {/* Round 1550: the last week's buttons wait for the career kit; a fetch that failed says so here and asks again */}
       {kitFailed && closeWaits && <GmCareerKitHolding failed onRetry={retryKit} minHeight={0} />}
@@ -2264,6 +2217,10 @@ export default function FrontOfficeBoard() {
           Cap room <b>${room}M</b>
         </span>
       </div>
+
+      {regularCalendar && seen.week <= REGULAR_WEEKS && <div className="text-center text-xs">
+        <FoRoundWindow calendar={regularCalendar} round={seen.week} label="Upcoming modeled week window" />
+      </div>}
 
       {/* Round 180: the owner card, always visible on the hub. */}
       {mandate && (
@@ -2757,6 +2714,10 @@ export default function FrontOfficeBoard() {
           ) : (
             <p className="text-sm text-muted-foreground">Bye week for you. The league plays on.</p>
           )}
+          {opponentProfile && <p className="text-xs text-muted-foreground" data-nfl-opponent-record data-nfl-opponent-stage={opponentProfile.stage}>
+            {opponentProfile.stage === 'postseason' && `${opponentProfile.team.name} · `}
+            Regular season record · {formatSimulationTeamRecord(opponentProfile.team.record)}
+          </p>}
           {overLimit > 0 && (
             <p data-over-limit className="text-xs text-destructive">
               {overLimitLine(activeRoster.length, overLimit, 'before you play')}
@@ -2898,6 +2859,7 @@ export default function FrontOfficeBoard() {
                 <NflBracket
                   format={bracketFormat}
                   save={seenPlayoffs}
+                  completedMatches={readNflPlayoffMatches(seen, seen.season, seenPlayoffs, worldId.current) ?? new Map()}
                   my={myTeam}
                   name={nickname}
                   onOpenGame={tieId => setBoxGame(tieId)}
@@ -2922,7 +2884,7 @@ export default function FrontOfficeBoard() {
               )}
             </div>
             {wideAtLoad && bracketBackRow}
-          {!hold && <NflWeekResults league={league} team={myTeam} compact={bracketRow} />}
+          {!hold && <NflWeekResults league={league} team={myTeam} calendar={regularCalendar} worldId={worldId.current} compact={bracketRow} />}
           </div>
           <div ref={setHelpHost} style={{ margin: 0 }} data-gameday-help-host />
         </div>

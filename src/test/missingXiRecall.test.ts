@@ -49,6 +49,24 @@ describe('Full XI match archive', () => {
     expect(recallStarter(shared, 'Shared').sheet).toBe(shared);
   });
 
+  it.each([
+    ['Marc-Andre ter Stegen', 'ter Stegen'],
+    ['Virgil van Dijk', 'van Dijk'],
+    ['Kevin De Bruyne', 'De Bruyne'],
+  ])('accepts %s by the full family name across the archive and existing saves', (name, surname) => {
+    const matches = LINEUPS.filter(lineup => !HELD_LINEUP_IDS.has(lineup.id)
+      && lineup.slots.some(slot => slot.name === name));
+    expect(matches.length).toBeGreaterThan(1);
+    for (const lineup of matches) {
+      const index = lineup.slots.findIndex(slot => slot.name === name);
+      const sheet = newRecallSheet(lineup);
+      sheet.starters[index].aliases = [];
+      const restored = readRecallSheet(JSON.stringify(sheet))!;
+      expect(recallStarter(restored, surname).sheet.found, lineup.id).toEqual([index]);
+      expect(recallStarter(restored, surname.split(' ')[0]).sheet).toBe(restored);
+    }
+  });
+
   it('keeps a closed result through restore and rejects inconsistent stored scores', () => {
     const initial = newRecallSheet(LINEUPS[0]);
     const partial = recallStarter(initial, 'mÉssi').sheet;

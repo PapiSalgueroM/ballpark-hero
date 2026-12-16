@@ -163,7 +163,7 @@ const HallOfChampions = () => {
             : saveIssue === 'backup-failed' ? 'Your previous museum is still here. Free up some space to keep a copy before saving this one.'
               : 'Your browser could not save this museum. Keep this tab open and try again.'}{' '}
           <button type="button" className="min-h-11 font-bold underline"
-            onClick={() => saveIssue === 'moved' ? window.location.reload() : retrySave()}>
+            onClick={() => { if (saveIssue === 'moved') window.location.reload(); else void retrySave(); }}>
             {saveIssue === 'moved' ? 'Reload museum' : 'Retry save'}
           </button>
         </div>}

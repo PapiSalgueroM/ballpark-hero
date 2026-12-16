@@ -48,18 +48,13 @@ export function readDailyRecord<T>(
 export function writeDailyRecord(slug: string, today: string, fields: Record<string, unknown>): void {
   try {
     localStorage.setItem(dailyRecordKey(slug, today), JSON.stringify({ ...fields, v: 1, date: today }));
-    /* Round 428 part three: yesterday's record for this game goes when today's
-       is written. Nothing reads a past day (readDailyRecord refuses any date
-       but the one asked for), and without this a daily player accumulated one
-       key per game per day for ever: fifteen a day across the games on this
-       helper, which eventually fills the origin's storage and makes the write
-       above start failing silently. useDailyPuzzle prunes for the same reason
-       (its cleanupOldEntries), on the same key shape. */
+    /* Prune older ISO dates for this game to bound storage. A tab pinned to
+       yesterday can still save a turn after midnight, so keep later dates. */
     const mine = `${slug}-daily-`;
     const stale: string[] = [];
     for (let i = 0; i < localStorage.length; i += 1) {
       const k = localStorage.key(i);
-      if (k && k.startsWith(mine) && k !== dailyRecordKey(slug, today)) stale.push(k);
+      if (k && k.startsWith(mine) && k.slice(mine.length) < today) stale.push(k);
     }
     for (const k of stale) localStorage.removeItem(k);
   } catch {

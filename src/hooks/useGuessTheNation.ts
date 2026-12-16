@@ -6,6 +6,7 @@ import {
 } from '@/types/guessTheNation';
 import { ensureAnswerInList } from '@/lib/ensureAnswerInOptions';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
+import { useDailyClueProgress } from '@/hooks/useDailyClueProgress';
 import { readDailyRecord, writeDailyRecord } from '@/lib/dailyRecord';
 import { markRestoredFinish } from '@/lib/restoredFinish';
 
@@ -57,6 +58,9 @@ export function useGuessTheNation() {
   const todayStr = useRef(getTodayStr()).current;
   const [countries, setCountries] = useState<NationPuzzle[]>([]);
   const [gameState, setGameState] = useState<GuessTheNationState | null>(null);
+  const { takeSavedProgress, isAdopted } = useDailyClueProgress(
+    SLUG, todayStr, gameState, setGameState, (fields, round) => restoreDaily(fields, round.puzzle, round.difficulty),
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [streak, setStreak] = useState(0);
@@ -147,7 +151,7 @@ export function useGuessTheNation() {
 
   const makeGuess = useCallback(
     (guess: string) => {
-      if (!gameState || gameState.gameStatus !== 'playing') return;
+      if (!gameState || gameState.gameStatus !== 'playing' || takeSavedProgress()) return false;
       const normalize = (s: string) => s.toLowerCase().trim();
       const target = gameState.puzzle;
       const allNames = [target.countryName, ...target.commonNames].map(normalize);
@@ -188,20 +192,24 @@ export function useGuessTheNation() {
           }).then(() => {});
         }
       }
+      return true;
     },
-    [gameState]
+    [gameState, takeSavedProgress]
   );
 
   const revealHint = useCallback(() => {
-    if (!gameState || gameState.gameStatus !== 'playing' || gameState.revealedClues >= MAX_CLUES) return;
+    if (!gameState || gameState.gameStatus !== 'playing' || gameState.revealedClues >= MAX_CLUES) return false;
+    if (takeSavedProgress()) return false;
     setGameState(prev => prev ? { ...prev, revealedClues: (prev.revealedClues ?? 0) + 1 } : null);
-  }, [gameState]);
+    return true;
+  }, [gameState, takeSavedProgress]);
 
   const giveUp = useCallback(() => {
-    if (!gameState || gameState.gameStatus !== 'playing') return;
+    if (!gameState || gameState.gameStatus !== 'playing' || takeSavedProgress()) return false;
     setGameState({ ...gameState, gameStatus: 'lost', score: 0, revealedClues: MAX_CLUES });
     setStreak(0);
-  }, [gameState]);
+    return true;
+  }, [gameState, takeSavedProgress]);
 
   const resetGame = useCallback(() => setGameState(null), []);
 
@@ -216,10 +224,10 @@ export function useGuessTheNation() {
   useGameCompletion('guess-the-nation', gameState?.gameStatus === 'won' || gameState?.gameStatus === 'lost', gameState?.score ?? 0);
 
   useEffect(() => {
-    if (gameState?.mode !== 'daily') return;
+    if (gameState?.mode !== 'daily' || isAdopted) return;
     const { puzzle, revealedClues, guesses, gameStatus, score } = gameState;
     writeDailyRecord(SLUG, todayStr, { puzzleId: puzzle.id, revealedClues, guesses, gameStatus, score });
-  }, [gameState]);
+  }, [gameState, isAdopted, todayStr]);
 
   return { countries: validatedCountries, loading, error, retryLoad, gameState, streak, currentBadge, pointsForCurrentClue, startGame, makeGuess, giveUp, revealHint, resetGame };
 }

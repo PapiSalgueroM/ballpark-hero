@@ -7,7 +7,7 @@ import { homePracticeSaves, practiceSaveKeys } from '@/data/homePracticeSaves';
 import { sportOf } from '@/data/homeFront';
 import { BUILD_XI_DRAFT_KEY, readBuildXiDraft } from '@/lib/buildXiDraft';
 import { readWhoAmIRound, readWhoAmIRoundBytes, WHO_AM_I_ROUND_KEY } from '@/lib/whoAmIRoundSave';
-import { FIGHT_PROMOTER_MODE_KEY } from '@/lib/fightPromoterRoutes';
+import { FIGHT_PROMOTER_MODE_KEY, FIGHT_PROMOTER_PATH } from '@/lib/fightPromoterRoutes';
 import { parkedKey, SLOT_COUNT, SLOTS_INDEX_KEY } from '@/lib/clubManagerSaveKeys';
 import { drives, playoffSaveKey, practiceSaveKey } from '@/lib/twoMinuteDrive';
 import { homeSaveStorage, useHomeSaveRefresh } from './homeSaveRefresh';
@@ -137,7 +137,7 @@ export function ContinueRow() {
             const line = savedDescription ?? lines[entry.path];
             const description = slot === undefined ? line ?? SAVED_FALLBACK : [`Slot ${slot}`, line].filter(Boolean).join(' · ');
             return (
-              <li key={entry.path}>
+              <li key={game.path === FIGHT_PROMOTER_PATH ? game.path : entry.path}>
                 <Link
                   to={entry.path}
                   state={resumeState}

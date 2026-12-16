@@ -9,8 +9,8 @@
  *
  * Each history is recomputed exactly as simAllPlayersValue's emptyIdentity does:
  * `steps` ticks of the case's initial state on its own seeded stream, the dt list
- * cycled, edge 0, every tick result hashed in order; and 40 away matchdays on a
- * fresh stream of the same seed, hashed.
+ * cycled, edge 0, every tick result projected to the original fields and
+ * hashed in order; and 40 away matchdays on a fresh stream of the same seed.
  *
  *   node scripts/retakeTycoonHistories.mjs --root <base tree>   exit 0 only when that
  *        tree reproduces every committed hash (the leg that proves the recipe)
@@ -26,6 +26,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
+import { tycoonMatchBaseline } from './lib/tycoonMatchBaseline.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = name => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : undefined; };
@@ -58,9 +59,10 @@ const now = baseline.cases.map(row => {
   for (let i = 0; i < baseline.steps; i += 1) {
     const result = T.tick(s, baseline.dt[i % baseline.dt.length], roll, 0);
     s = result.state;
-    sum.update(JSON.stringify(result));
+    sum.update(JSON.stringify(tycoonMatchBaseline(result)));
   }
-  return { seed: row.seed, watchedHash: sum.digest('hex'), awayHash: hash(JSON.stringify(T.playAwayMatchdays(structuredClone(row.initial), 40, rng(row.seed), 0))) };
+  const away = T.playAwayMatchdays(structuredClone(row.initial), 40, rng(row.seed), 0);
+  return { seed: row.seed, watchedHash: sum.digest('hex'), awayHash: hash(JSON.stringify(tycoonMatchBaseline(away))) };
 });
 fs.rmSync(tmp, { recursive: true, force: true });
 

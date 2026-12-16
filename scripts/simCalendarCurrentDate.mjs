@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const component = 'src/components/club-manager/CalendarScreen.tsx';
 const test = 'src/test/calendarCurrentDate.test.tsx';
+const cases = 9;
 const baselines = ['preserves bounded month browsing and day inspection without simulating', 'preserves explicit fast forward and training callbacks'];
 const controls = {
   view: { anchor: 'setView({ y: days.today.y, m: days.today.m });', replacement: 'void days.today;', test: 'returns from a distant future month to the actual simulated date without taking a turn' },
@@ -34,7 +35,11 @@ try {
     const spec = controls[control], source = held.find(([file]) => file === component)[1].source;
     assert.equal(source.split(spec.anchor).length - 1, 1, 'An actual executable control must bind exactly once');
     const changed = source.replace(spec.anchor, spec.replacement); assert.notEqual(changed, source);
-    const copy = path.join(folder, 'CalendarScreen.tsx'); await writeFile(copy, changed); owned.push(copy);
+    const deskCue = "from './deskCue';";
+    assert.equal(changed.split(deskCue).length - 1, 1, 'The relocated component must bind its actual relative import');
+    const copy = path.join(folder, 'CalendarScreen.tsx');
+    await writeFile(copy, changed.replace(deskCue, "from '@/components/club-manager/deskCue';"));
+    owned.push(copy);
     env.NO_DOUBLE_SWAP = JSON.stringify({ '@/components/club-manager/CalendarScreen': copy });
     args.push('--testNamePattern', [spec.test, ...baselines].join('|'));
   }
@@ -44,19 +49,23 @@ try {
   assert.doesNotMatch(output, /Unhandled (?:Error|Rejection)|Test timed out|Timeout calling|STACK_TRACE_ERROR|\bRPC\b|Failed to (?:resolve import|load)|Cannot find module|SyntaxError|Transform failed/);
   const report = JSON.parse(await readFile(reportFile, 'utf8'));
   assert.equal(Number(report.numUnhandledErrors ?? 0), 0);
-  const rows = report.testResults.flatMap(file => file.assertionResults); assert.equal(rows.length, 8);
+  const rows = report.testResults.flatMap(file => file.assertionResults);
+  assert.equal(rows.length, cases, report.testResults.map(file => file.message).filter(Boolean).join('\n'));
   if (control) {
-    assert.equal(run.status, 1); assert.equal(report.numFailedTests, 1); assert.equal(report.numPassedTests, 2); assert.equal(report.numPendingTests, 5);
+    assert.equal(run.status, 1); assert.equal(report.numFailedTests, 1); assert.equal(report.numPassedTests, 2); assert.equal(report.numPendingTests, cases - 3);
     const target = rows.find(row => row.title === controls[control].test); assert.equal(target?.status, 'failed');
     for (const title of baselines) assert.equal(rows.find(row => row.title === title)?.status, 'passed');
     assert.match(target.failureMessages.join('\n'), /AssertionError:|expect\(element\)|TestingLibraryElementError: Unable to find an element with the text:/);
     console.log(`Calendar Current date ${control}: one actual executable binding changed in an isolated component copy.`);
-    console.log(`Calendar Current date ${control}: one intended outcome failed, both original browsing/callback baselines passed, five explicit skips.`);
+    console.log(`Calendar Current date ${control}: one intended outcome failed, both original browsing/callback baselines passed, ${cases - 3} explicit skips.`);
     console.log(`CALENDAR_CURRENT_CONTROL: ${JSON.stringify({ control, title: target.title, messages: target.failureMessages })}`);
   } else {
-    if (run.status !== 0) process.stdout.write(output);
-    assert.equal(run.status, 0); assert.equal(report.numPassedTests, 8); assert.equal(report.numPendingTests, 0);
-    console.log('Calendar Current date:8/8 actual-screen cases passed, none skipped, with the real career/calendar engine.');
+    if (run.status !== 0) {
+      process.stdout.write(output);
+      for (const row of rows.filter(row => row.status === 'failed')) console.error(row.title, ...row.failureMessages);
+    }
+    assert.equal(run.status, 0); assert.equal(report.numPassedTests, cases); assert.equal(report.numPendingTests, 0);
+    console.log(`Calendar Current date: ${cases}/${cases} actual-screen cases passed, none skipped, with the real career/calendar engine.`);
     console.log('Calendar Current date: distant past/future months return to the actual simulated day and clear the inspected day.');
     console.log('Calendar Current date: advanced career date/year stays authoritative; browsing remains where the user left it until asked.');
     console.log('Calendar Current date: same-month returns and repeated clicks clear inspection without simulation, training, storage writes or career changes.');

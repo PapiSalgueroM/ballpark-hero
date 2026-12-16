@@ -46,6 +46,8 @@
  * set: a digest test that passes with nothing recorded proves nothing.
  * The in-season ratings change refreshed the 28 save hashes. The recorded
  * fixture seeds, playoff winners and 12 ending cases still held.
+ * The eight next-season hashes now include the four-year contracts, draft
+ * ages and first-round option records. All 20 recap and draft hashes held.
  *
  * WHAT A DIGEST READS, so a later round knows when to record again on its
  * own base: src/lib/frontOffice.ts, src/data/frontOfficePlayers.ts and
@@ -73,6 +75,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { createHash } from 'node:crypto';
 import type { ComponentType } from 'react';
 import { readGmGameLog } from '@/lib/gmGameLog';
+import type { GmGame } from '@/lib/frontOffice';
 
 vi.mock('@/hooks/useGameCompletion', () => ({ useGameCompletion: () => undefined }));
 vi.mock('@/lib/completions', () => ({ recordActivity: () => undefined }));
@@ -103,12 +106,12 @@ const RECORDED: Record<string, string> = {
   'deep|desk off|fired|recap': '0a6b5befaf3babc4fa4725b3c98b47018ef38b1e',
   'deep|desk off|fired|winners': 'IND,JAX,PIT,GB,DET,ATL,NE,PIT,SF,DET,PIT,SF,SF',
   'deep|desk off|ordinary|draft': '01f3eb641fb4370e34673cb929e080ac346fc7e8',
-  'deep|desk off|ordinary|hub': '9b083792844ba433883d36cfac65a4e9707e9257',
+  'deep|desk off|ordinary|hub': '63ac6dce02cf69230489dc9501b993e2db4971ef',
   'deep|desk off|ordinary|press seed': '11',
   'deep|desk off|ordinary|recap': '711dfca332e1a05782e9190617274a702a515333',
   'deep|desk off|ordinary|winners': 'IND,JAX,PIT,GB,DET,ATL,NE,PIT,SF,DET,PIT,SF,SF',
   'deep|desk off|title|draft': '252fc9f459ceaf4d5d93f6e47404e6caa2c0ac2e',
-  'deep|desk off|title|hub': '55983ef403310cc6ac73e5f59f26f117f118650f',
+  'deep|desk off|title|hub': 'f640b16dc05391b087e54f1385a161f4391f42d0',
   'deep|desk off|title|press seed': '11',
   'deep|desk off|title|recap': '9f4d9bd61896ac980c40399b585f98cec6615260',
   'deep|desk off|title|winners': 'IND,JAX,BAL,DAL,DET,ATL,NE,BAL,ARI,DET,BAL,ARI,ARI',
@@ -116,12 +119,12 @@ const RECORDED: Record<string, string> = {
   'deep|desk on|fired|recap': '9983bfaf4705875438c5437047163b709afc01db',
   'deep|desk on|fired|winners': 'IND,JAX,PIT,GB,DET,ATL,NE,PIT,SF,DET,PIT,SF,SF',
   'deep|desk on|ordinary|draft': '270a984f4f1d4626848bd5957396dd8250a93b1e',
-  'deep|desk on|ordinary|hub': '595a7ffcc1cf62da82a30e3d2cd88470a0aa79ff',
+  'deep|desk on|ordinary|hub': '4569d43544c4cec6c21b67251206360c86b5581a',
   'deep|desk on|ordinary|press seed': '11',
   'deep|desk on|ordinary|recap': '03eb836f6e93243c6548a5a06cf089c468ee506a',
   'deep|desk on|ordinary|winners': 'IND,JAX,PIT,GB,DET,ATL,NE,PIT,SF,DET,PIT,SF,SF',
   'deep|desk on|title|draft': '6125179ec097fc1651e6eb898536e2f2e72aaa3b',
-  'deep|desk on|title|hub': 'c3138d36f671f390595cd4b564b3a7045bcaf7cf',
+  'deep|desk on|title|hub': '364c34941976e450e2725f683b31f0a91dbd40aa',
   'deep|desk on|title|press seed': '11',
   'deep|desk on|title|recap': 'c2b77b7d02cce2c42dfff6d6b0e549de795bc3f7',
   'deep|desk on|title|winners': 'IND,JAX,BAL,DAL,DET,ATL,NE,BAL,ARI,DET,BAL,ARI,ARI',
@@ -129,12 +132,12 @@ const RECORDED: Record<string, string> = {
   'fifteen|desk off|fired|recap': '6ec023b1e46615353318ce6c83c7e7ba773dbaaa',
   'fifteen|desk off|fired|winners': 'LAC,KC,IND,GB,PHI,DET,BAL,KC,DET,GB,KC,DET,KC',
   'fifteen|desk off|ordinary|draft': '9dfed09cc5d1c671366c84a1c31b50309129d1c4',
-  'fifteen|desk off|ordinary|hub': '6156ffd9b05590ab99148952268f4c0275d96cad',
+  'fifteen|desk off|ordinary|hub': '30dd3cebcaf35f5aaa248d9bde9db96b3fb70b93',
   'fifteen|desk off|ordinary|press seed': '11',
   'fifteen|desk off|ordinary|recap': 'e488467546f30e14dd74f64816250052bd3e7f54',
   'fifteen|desk off|ordinary|winners': 'LAC,KC,IND,GB,PHI,DET,BAL,KC,DET,GB,KC,DET,KC',
   'fifteen|desk off|title|draft': '8b3b59c5430d481031de33e4fdeed6c366222b40',
-  'fifteen|desk off|title|hub': '8f158a20830ab21b3dd5798a48e74b60d392b2e6',
+  'fifteen|desk off|title|hub': '0bf319e8891e838c914b6a2ff25b28834c593fda',
   'fifteen|desk off|title|press seed': '12',
   'fifteen|desk off|title|recap': '34a65faf443750c4d6b6284cca2a54fe0d2ae32f',
   'fifteen|desk off|title|winners': 'NE,DEN,BUF,SF,LA,TB,BAL,NE,ARI,LA,BAL,ARI,ARI',
@@ -142,12 +145,12 @@ const RECORDED: Record<string, string> = {
   'fifteen|desk on|fired|recap': '726a93b3b77278d6ad440ef7d8d1e853000875f0',
   'fifteen|desk on|fired|winners': 'LAC,KC,IND,GB,PHI,DET,BAL,KC,DET,GB,KC,DET,KC',
   'fifteen|desk on|ordinary|draft': 'b46f47b26e378a1573d8f2dcbe8895682de023c3',
-  'fifteen|desk on|ordinary|hub': '90cec8e11a9873989eb1ffbb479ac3e186f9ba77',
+  'fifteen|desk on|ordinary|hub': 'd3ed54dc11b99fb7b731721d55131deaf00d36c8',
   'fifteen|desk on|ordinary|press seed': '11',
   'fifteen|desk on|ordinary|recap': 'd61d9c3cdaf5fb13c37fafb8ab68274cd9ba75f9',
   'fifteen|desk on|ordinary|winners': 'LAC,KC,IND,GB,PHI,DET,BAL,KC,DET,GB,KC,DET,KC',
   'fifteen|desk on|title|draft': '81a1ef7baf6b597d4306d8b4252be0bc50840d03',
-  'fifteen|desk on|title|hub': '67bf0ce7d16ddd40f703a90c5a62320107231da1',
+  'fifteen|desk on|title|hub': '51ab20831707f1c9b8a6df951743ed5e9ceea90e',
   'fifteen|desk on|title|press seed': '11',
   'fifteen|desk on|title|recap': '6a48546fba91182f454ced925f62c587bd920d18',
   'fifteen|desk on|title|winners': 'KC,LAC,IND,DET,PHI,GB,BAL,LAC,ARI,DET,BAL,ARI,ARI',
@@ -170,10 +173,13 @@ function onePressDigest(raw: string): string {
   if (s.league) {
     delete s.league.stats;
     delete s.league.awards;
-    // Final scores and the rating receipt are checked separately. Fixtures and standings still count toward the digest.
+    // The result and calendar receipts have their own checks. Fixtures and standings still count toward the digest.
+    delete s.league.regularSeasonArchive;
+    delete s.league.regularCalendar;
     for (const week of s.league.schedule ?? []) for (const g of week) {
       g.homeScore = 0; g.awayScore = 0; g.winner = '';
       delete g.ratingChanges;
+      delete g.injuryReport;
     }
     const teams = Object.values((s.league.teams ?? {}) as Record<string, any>);
     for (const p of [...teams.flatMap(t => [...(t.players ?? []), ...(t.practice ?? [])]), ...(s.league.freeAgents ?? [])]) { delete p.awards; delete p.rookieSeason; }
@@ -279,6 +285,7 @@ for (const kind of KINDS) {
           expect(took, `the ${ending} case of ${id} must take the ${ending} ending`).toBe(ending);
           expect(recap.seasonsPlayed).toBe(1);
           expect(recap.postseason.rounds.flatMap((r: any) => r.games)).toHaveLength(13);
+          expect(recap.league.regularCalendar).toBeUndefined();
           hold(`${id}|press seed`, String(seed));
           hold(`${id}|winners`, recap.postseason.rounds.flatMap((r: any) => r.games.map((g: any) => g.winner)).join(','));
           hold(`${id}|recap`, onePressDigest(raw()));
@@ -295,6 +302,10 @@ for (const kind of KINDS) {
             week: 17, home: log!.games[0].home, away: log!.games[0].away,
             ratingChanges: { team, changes: recap.league.ratingReview.changes },
           });
+          const injuredGames = (recap.league.schedule as GmGame[][]).flat().filter(game => game.injuryReport);
+          expect(injuredGames).toEqual(ratings);
+          const diagnosis = G.E.readNflGameInjuries(injuredGames[0], team, recap.league.season);
+          expect(diagnosis).toEqual(injuredGames[0].injuryReport);
           his.forEach((x: any, k: number) => {
             const e = log!.games[k + 1];
             expect([e.home, e.away, e.homeScore, e.awayScore, e.winner]).toEqual([x.g.home, x.g.away, x.g.homeScore, x.g.awayScore, x.g.winner]);
@@ -325,6 +336,7 @@ for (const kind of KINDS) {
           expect(hub.phase, `the draft closed after ${presses} picks`).toBe('hub');
           expect(hub.league.season).toBe(recap.league.season + 1);
           expect(hub.league.week).toBe(1);
+          expect(hub.league.regularCalendar).toEqual({ v: 1, sport: 'nfl', opening: '2027-09-09', finalDay: '2028-01-10' });
           hold(`${id}|hub`, onePressDigest(raw()));
           expect('gameLog' in hub, 'the summer ends the log: the new season holds no key').toBe(false);
           expect(hub.league.schedule.flat().some((g: any) => g.ratingChanges)).toBe(false);

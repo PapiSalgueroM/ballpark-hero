@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { nrlClubName } from '@/lib/nrlClubIdentity';
 import { NrlCustomBadge } from '@/components/nrl-manager/NrlClubIdentity';
 import { BACKUPS_KEPT, browserStorage } from '@/lib/brokenSaveRecovery';
+import { useNrlSaveMutation } from '@/hooks/useNrlSaveMutation';
 import {
   captureNrlImportTarget, importNrlCareerFile, nrlCareerDownload, readNrlCareerFile, type NrlCareerFile, type NrlImportTarget,
 } from '@/lib/nrlPortable';
@@ -23,6 +24,7 @@ type Confirmation = { index: number; raw: string } & (
 );
 
 export default function NrlCareerSlots({ onOpen, onBack }: { onOpen: (path: string) => void; onBack: () => void }) {
+  const { pending: saving, write } = useNrlSaveMutation();
   const [slots, setSlots] = useState(readSlots);
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
   const [notice, setNotice] = useState('');
@@ -108,18 +110,21 @@ export default function NrlCareerSlots({ onOpen, onBack }: { onOpen: (path: stri
   }
 
   function confirmImport(number: number) {
-    const storage = browserStorage();
     if (!review) return;
-    const outcome = storage ? importNrlCareerFile(storage, review.target, review.file) : 'failed';
-    if (outcome === 'failed') {
-      setNotice('The browser could not save this career. Try again.');
-      return;
-    }
-    setReview(null);
-    setNotice(outcome === 'moved' ? 'This slot changed. Choose an empty slot to import.'
-      : outcome === 'unverified' ? 'Could not verify the import. Check the slot before trying again.'
-      : 'Career imported into slot ' + number + '.');
-    setSlots(readSlots());
+    write(review.target.key, () => {
+      const storage = browserStorage();
+      return storage ? importNrlCareerFile(storage, review.target, review.file) : 'failed';
+    }, outcome => {
+      if (outcome === 'failed') {
+        setNotice('The browser could not save this career. Try again.');
+        return;
+      }
+      setReview(null);
+      setNotice(outcome === 'moved' ? 'This slot changed. Choose an empty slot to import.'
+        : outcome === 'unverified' ? 'Could not verify the import. Check the slot before trying again.'
+        : 'Career imported into slot ' + number + '.');
+      setSlots(readSlots());
+    }, 'failed');
   }
 
   function confirmAction() {
@@ -127,16 +132,16 @@ export default function NrlCareerSlots({ onOpen, onBack }: { onOpen: (path: stri
     const entry = NRL_SAVE_SLOTS[confirm.index];
     const { saveKey } = entry;
     if (confirm.kind === 'delete') {
-      const result = deleteNrlCareerSlot(entry, confirm.raw, confirm.seasonCheckpoint);
-      finish(saveKey, result, '', 'This browser could not finish deleting the career.');
+      write(saveKey, () => deleteNrlCareerSlot(entry, confirm.raw, confirm.seasonCheckpoint),
+        result => finish(saveKey, result, '', 'This browser could not finish deleting the career.'), 'failed');
     } else if (confirm.kind === 'replace') {
-      const result = saveNrlCheckpoint(saveKey, confirm.raw, confirm.checkpoint);
-      finish(saveKey, result, 'Checkpoint replaced.', 'This browser could not replace the checkpoint.');
+      write(saveKey, () => saveNrlCheckpoint(saveKey, confirm.raw, confirm.checkpoint),
+        result => finish(saveKey, result, 'Checkpoint replaced.', 'This browser could not replace the checkpoint.'), 'failed');
     } else {
-      const result = restoreNrlCheckpoint(entry, confirm.raw, confirm.checkpoint, confirm.kind === 'restore-season' ? 'season' : 'manual');
-      finish(saveKey, result, 'Checkpoint restored. Your previous progress is in recovery.',
-        confirm.kind === 'restore-season' ? 'Could not verify the restore. Check the career in this slot.'
-          : 'This browser could not restore the checkpoint. The career is still in its slot.');
+      write(saveKey, () => restoreNrlCheckpoint(entry, confirm.raw, confirm.checkpoint, confirm.kind === 'restore-season' ? 'season' : 'manual'),
+        result => finish(saveKey, result, 'Checkpoint restored. Your previous progress is in recovery.',
+          confirm.kind === 'restore-season' ? 'Could not verify the restore. Check the career in this slot.'
+            : 'This browser could not restore the checkpoint. The career is still in its slot.'), 'failed');
     }
   }
 
@@ -149,10 +154,10 @@ export default function NrlCareerSlots({ onOpen, onBack }: { onOpen: (path: stri
           <p className="mt-1 text-sm text-muted-foreground">Keep a manual checkpoint alongside the last saved season.</p>
           <p className="mt-1 text-sm text-muted-foreground">Download a copy to keep outside this browser.</p>
         </div>
-        <Button type="button" size="lg" variant="ghost" className="px-3" onClick={onBack}>Back</Button>
+        <Button type="button" size="lg" variant="ghost" className="px-3" disabled={saving} onClick={onBack}>Back</Button>
       </div>
       <input ref={picker} type="file" accept=".json,application/json" hidden aria-label="NRL career file" onChange={loadImport} />
-      {notice && <p role="status" className="rounded-xl border border-border bg-card p-3 text-sm">{notice}</p>}
+      {(saving || notice) && <p role="status" className="rounded-xl border border-border bg-card p-3 text-sm">{saving ? 'Saving career...' : notice}</p>}
       <ul className="grid gap-3 sm:grid-cols-3">
         {slots.map(({ raw, career, available, checkpoint, seasonCheckpoint }, index) => {
           const entry = NRL_SAVE_SLOTS[index];
@@ -200,8 +205,8 @@ export default function NrlCareerSlots({ onOpen, onBack }: { onOpen: (path: stri
                       {nrlClubName(incoming.season.year, incoming.season.clubId, incoming.customClub, 'full')} · {incoming.season.year} season. Imported careers are for local play.
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      <Button type="button" size="lg" variant="outline" className="px-3" onClick={() => { setReview(null); setNotice(''); }}>Cancel</Button>
-                      <Button type="button" size="lg" className="px-3" onClick={() => confirmImport(number)}>Import career</Button>
+                      <Button type="button" size="lg" variant="outline" className="px-3" disabled={saving} onClick={() => { setReview(null); setNotice(''); }}>Cancel</Button>
+                      <Button type="button" size="lg" className="px-3" disabled={saving} onClick={() => confirmImport(number)}>Import career</Button>
                     </div>
                   </>
                 ) : pending ? (
@@ -214,11 +219,11 @@ export default function NrlCareerSlots({ onOpen, onBack }: { onOpen: (path: stri
                           : `Go back to this checkpoint? Your current progress becomes a recovery copy. Recovery keeps up to ${BACKUPS_KEPT} recovery copies for this slot. Older copies may be removed.`}
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      <Button type="button" size="lg" className="px-3" variant="outline"
+                      <Button type="button" size="lg" className="px-3" variant="outline" disabled={saving}
                         onClick={() => { saveFence.release(entry.saveKey); setConfirm(null); }}>
                         {pending.kind === 'delete' ? 'Keep career' : 'Cancel'}
                       </Button>
-                      <Button type="button" size="lg" className="px-3" variant={pending.kind === 'delete' ? 'destructive' : 'default'}
+                      <Button type="button" size="lg" className="px-3" variant={pending.kind === 'delete' ? 'destructive' : 'default'} disabled={saving}
                         onClick={confirmAction}>
                         {pending.kind === 'delete' ? 'Delete career' : pending.kind === 'replace' ? 'Replace saved checkpoint' : 'Restore saved checkpoint'}
                       </Button>
@@ -226,29 +231,29 @@ export default function NrlCareerSlots({ onOpen, onBack }: { onOpen: (path: stri
                   </>
                 ) : (
                   <div className="flex flex-wrap gap-2">
-                    {career && <Button type="button" size="lg" className="px-3" onClick={() => onOpen(entry.path)}>{career.retired ? 'View' : 'Resume'} slot {number}</Button>}
-                    {career && <Button type="button" size="lg" variant="outline" className="px-3"
+                    {career && <Button type="button" size="lg" className="px-3" disabled={saving} onClick={() => onOpen(entry.path)}>{career.retired ? 'View' : 'Resume'} slot {number}</Button>}
+                    {career && <Button type="button" size="lg" variant="outline" className="px-3" disabled={saving}
                       onClick={() => downloadSlot(entry.saveKey, number)}>Download slot {number}</Button>}
-                    {raw === null && <Button type="button" size="lg" className="px-3" variant="outline" disabled={!available}
+                    {raw === null && <Button type="button" size="lg" className="px-3" variant="outline" disabled={saving || !available}
                       onClick={() => onOpen(entry.path)}>New career in slot {number}</Button>}
                     {raw === null && available && checkpointRaw === null && checkpoint.available && lastRaw === null && seasonCheckpoint.available && <Button type="button" size="lg" className="px-3" variant="outline"
-                      disabled={reading || review !== null || confirm !== null} onClick={() => chooseImport(entry.saveKey)}>Import into slot {number}</Button>}
+                      disabled={saving || reading || review !== null || confirm !== null} onClick={() => chooseImport(entry.saveKey)}>Import into slot {number}</Button>}
                     {career && raw !== null && <Button type="button" size="lg" className="px-3" variant="outline"
-                      disabled={confirm !== null || review !== null || reading || !checkpoint.available || checkpointRaw === raw} onClick={() => {
+                      disabled={saving || confirm !== null || review !== null || reading || !checkpoint.available || checkpointRaw === raw} onClick={() => {
                         if (checkpointRaw !== null) ask({ kind: 'replace', index, raw, checkpoint: checkpointRaw });
                         else {
                           saveFence.adopt(entry.saveKey);
-                          const result = saveNrlCheckpoint(entry.saveKey, raw, null);
-                          finish(entry.saveKey, result, 'Checkpoint saved.', 'This browser could not save a checkpoint.');
+                          write(entry.saveKey, () => saveNrlCheckpoint(entry.saveKey, raw, null),
+                            result => finish(entry.saveKey, result, 'Checkpoint saved.', 'This browser could not save a checkpoint.'), 'failed');
                         }
                       }}>{checkpointRaw === null ? 'Save checkpoint' : 'Replace checkpoint'}</Button>}
                     {ownCheckpoint && raw !== null && checkpointRaw !== null && checkpointRaw !== raw && <Button type="button" size="lg" className="px-3"
-                      variant="outline" disabled={confirm !== null || review !== null || reading}
+                      variant="outline" disabled={saving || confirm !== null || review !== null || reading}
                       onClick={() => ask({ kind: 'restore', index, raw, checkpoint: checkpointRaw })}>Restore checkpoint</Button>}
                     {canRestoreSeason && raw !== null && lastRaw !== null && <Button type="button" size="lg" className="px-3"
-                      variant="outline" disabled={confirm !== null || review !== null || reading}
+                      variant="outline" disabled={saving || confirm !== null || review !== null || reading}
                       onClick={() => ask({ kind: 'restore-season', index, raw, checkpoint: lastRaw })}>Restore season checkpoint</Button>}
-                    {raw !== null && <Button type="button" size="lg" className="px-3" variant="ghost" disabled={confirm !== null || review !== null || reading}
+                    {raw !== null && <Button type="button" size="lg" className="px-3" variant="ghost" disabled={saving || confirm !== null || review !== null || reading}
                       onClick={() => ask({ kind: 'delete', index, raw, club, seasonCheckpoint: lastRaw })}>Delete slot {number}</Button>}
                   </div>
                 )}

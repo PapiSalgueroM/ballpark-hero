@@ -4,6 +4,8 @@ import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { cn } from '@/lib/utils';
 import { formatNumber } from '@/lib/formatNumber';
 import { careerSeasonOverviewStat } from '@/lib/usCareerSeasonReview';
+import { usCareerChampionText } from '@/lib/usCareerChampion';
+import { readUsCareerPracticeResult } from '@/lib/careerTraining';
 import CareerSeasonComparison from '@/components/us-career/CareerSeasonComparison';
 import CareerSeasonHighs from '@/components/us-career/CareerSeasonHighs';
 import SeasonRating from '@/components/us-career/SeasonRating';
@@ -43,9 +45,11 @@ export default function CareerSeasonReview({ career, sport, onBack, backLabel, c
   const back = useRef<HTMLButtonElement>(null);
   const area = useRevealScroll<HTMLDivElement>(`${selected}:${tab}:${comparing}:${highs}`, { skipFirst: false });
   const season = selected === null ? undefined : career.seasons[selected];
+  const practice = season && readUsCareerPracticeResult(season.practice === undefined ? career.practice : season.practice, season.year);
   const previous = selected !== null && selected > 0 ? career.seasons[selected - 1] : undefined;
   const detail = season ? sport.reviewStats(season, career.pos) : null;
   const overviewStat = season && careerSeasonOverviewStat(season, sport.slug, career.pos);
+  const champion = season && usCareerChampionText(sport, season, career.eraId);
   const openSeason = async (event: MouseEvent<HTMLButtonElement>, playoffsOnly = false) => {
     if (!centre || !season || loadingReplay) return;
     const from = event.currentTarget;
@@ -56,12 +60,14 @@ export default function CareerSeasonReview({ career, sport, onBack, backLabel, c
       ? { career, row: season, playoffsOnly: true, from }
       : { career, row: season, from });
   };
+  const nfl = sport.slug === 'nfl';
   const mlbPitcher = sport.slug === 'mlb' && (career.pos === 'SP' || career.pos === 'RP');
-  const showReplay = (sport.slug === 'nba' || sport.slug === 'nhl' || mlbPitcher) && !!(centre && sport.loadSeasonCentre && season);
+  const showReplay = (nfl || sport.slug === 'nba' || sport.slug === 'nhl' || mlbPitcher) && !!(centre && sport.loadSeasonCentre && season);
   const replayReason = showReplay && season
     ? !finite(season.games) || season.games <= 0 || season.teamResult === 'SUSPENDED'
       ? 'No games were recorded for this season.'
-      : sport.seasonCentreHeld?.(season.year, career.eraId, { pos: career.pos, team: season.team })
+      : nfl ? ('nflReplay' in season ? null : 'Game replay unavailable for this season.')
+        : sport.seasonCentreHeld?.(season.year, career.eraId, { pos: career.pos, team: season.team })
     : null;
 
   useEffect(() => {
@@ -123,8 +129,13 @@ export default function CareerSeasonReview({ career, sport, onBack, backLabel, c
             {overviewStat && <div data-season-extra-stat className="col-span-2 rounded-xl bg-secondary/50 p-3"><dt className="text-xs text-muted-foreground">{overviewStat.label}</dt><dd className="font-semibold">{overviewStat.value}</dd></div>}
           </dl>
           <SeasonRating rating={season.seasonRating} />
+          {practice && <section aria-label="Season practice" className="rounded-xl bg-secondary/50 p-3">
+            <h3 className="text-xs font-semibold text-muted-foreground">Season practice</h3>
+            <p className="mt-1 text-sm font-semibold">Score {practice.score}/100 · OVR {practice.before} to {practice.ovr}.</p>
+          </section>}
           {campReview?.(season)}
           <div><h3 className="text-xs font-semibold text-muted-foreground">Team result</h3><p data-season-result="" className="mt-1 break-words text-sm font-semibold">{season.teamResult || 'Not recorded'}</p></div>
+          {champion && <p className="break-words text-sm font-semibold">{champion}</p>}
           <div><h3 className="text-xs font-semibold text-muted-foreground">Awards</h3><p data-season-awards="" className="mt-1 break-words text-sm">{Array.isArray(season.awards) ? season.awards.length ? season.awards.join(', ') : 'No awards that season' : 'Not recorded'}</p></div>
         </> : <>
           <h3 className="text-sm font-semibold">{tab} performance</h3>
@@ -136,13 +147,14 @@ export default function CareerSeasonReview({ career, sport, onBack, backLabel, c
           <p className="text-xs text-muted-foreground">These are the numbers kept in your save. Older saves may not have every field.</p>
           {tab === 'Regular season' && showReplay && (
             replayReason ? <p className="text-xs text-muted-foreground">{replayReason}</p> : <div className="space-y-2">
-              <p id={`${sport.slug}-season-replay-details`} className="text-xs text-muted-foreground">{sport.slug === 'nhl'
-                ? 'Games are recreated from your saved season totals. Individual scores, shots and saves are simulated.'
-                : mlbPitcher ? 'Games are recreated from your saved season totals. Individual scores and pitching lines are simulated.'
-                  : 'Games are recreated from your saved season totals. Individual scores and quarters are estimates.'}</p>
+              <p id={`${sport.slug}-season-replay-details`} className="text-xs text-muted-foreground">{nfl
+                ? 'The replay uses the simulated fixtures and results saved when you played this season.'
+                : sport.slug === 'nhl' ? 'Games are recreated from your saved season totals. Individual scores, shots and saves are simulated.'
+                  : mlbPitcher ? 'Games are recreated from your saved season totals. Individual scores and pitching lines are simulated.'
+                    : 'Games are recreated from your saved season totals. Individual scores and quarters are estimates.'}</p>
               {sport.seasonCentreReviewNote && <p className="text-xs text-muted-foreground">{sport.seasonCentreReviewNote(season, career.pos)}</p>}
               <button type="button" className={control} aria-describedby={`${sport.slug}-season-replay-details`} aria-busy={loadingReplay || undefined} onClick={event => void openSeason(event)}>
-                {loadingReplay ? 'Loading Season Center...' : 'Watch reconstructed games'}
+                {loadingReplay ? 'Loading Season Center...' : nfl ? 'Watch saved games' : 'Watch reconstructed games'}
               </button>
             </div>
           )}

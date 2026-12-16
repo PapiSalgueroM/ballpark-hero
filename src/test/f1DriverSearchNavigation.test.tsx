@@ -60,6 +60,7 @@ describe('actual F1 driver search navigation', () => {
     expect(input(view).getAttribute('aria-controls')).toBe(view.getByRole('listbox').id);
     arrow(view, 1); expect(input(view).getAttribute('aria-activedescendant')).toBe(options(view)[1].id);
     fireEvent.keyDown(input(view), { key: 'Escape' }); expect(view.queryByRole('listbox')).toBeNull(); expect(input(view)).toHaveAttribute('aria-expanded', 'false'); expect(input(view)).not.toHaveAttribute('aria-activedescendant'); expect(onGuess).not.toHaveBeenCalled();
+    fireEvent.keyDown(input(view), { key: 'Enter' }); expect(onGuess).not.toHaveBeenCalled();
     fireEvent.focus(input(view)); expect(options(view)[1]).toHaveAttribute('aria-selected', 'true');
   });
 

@@ -21,6 +21,10 @@ import { nbaRotationSlots, nbaReconcileRotation } from './nbaRotation';
 /* Round 851: a booked, balanced schedule, shared with MLB and the NHL. */
 import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
 import { reviewFoRoundRatings, type FoGrowth } from './foRoundRating';
+import type { FoRoundInjury, FoRoundInjuryReceipt } from './foRoundHistory';
+import type { NbaArchivedRoundSeason } from './nbaFoRoundArchive';
+import type { NbaEarnedDraftEdition, NbaOrdinaryDraftEdition, NbaOrdinaryPickReceipt } from './nbaFoDraftArchive';
+import type { FoRegularCalendar } from './foRegularCalendar';
 
 /**
  * NBA Front Office engine (2026-08-05). Basketball sibling of
@@ -112,6 +116,15 @@ export interface NbaLeague {
    * season it was saved in the old way and is booked at its next summer.
    */
   schedule?: FoSchedule;
+  regularCalendar?: FoRegularCalendar;
+  regularRngVersion?: 1;
+  postseasonRngVersion?: 1;
+  draftRngVersion?: 1;
+  offseasonRngVersion?: 1;
+  /** Accepted round and playoff results from previous editions of classic Front Office. */
+  roundArchive?: NbaArchivedRoundSeason[];
+  earnedDraftArchive?: NbaEarnedDraftEdition[];
+  ordinaryDraftArchive?: NbaOrdinaryDraftEdition[];
 }
 
 /* Round 568: this counter used to live at module scope, which restarts on
@@ -454,15 +467,19 @@ export interface RoundReport {
   myLosses: number;
   notes: string[];
   rest?: NbaRestReceipt;
+  injuryReport?: FoRoundInjuryReceipt;
 }
 
 /** Round 1018: what a GM desk may hand a round. Absent, the round plays exactly as it always has. */
 export interface NbaRoundOptions {
   growth?: FoGrowth<NbaGmPlayer>;
+  recordInjuries?: true;
   /** Strength points added to a club, by abbreviation. */
   edges?: Record<string, number>;
   /** The rounds a man is really out, given the rounds the engine drew. Draws nothing from rng. */
   injuryRounds?: (abbr: string, p: NbaGmPlayer, rounds: number) => number;
+  /** After the round's injury rolls, before each fixture's odds and box are set. */
+  beforeGame?: (home: NbaGmTeam, away: NbaGmTeam) => void;
   /** The same box that updates the league's season totals. */
   onGame?: (box: NbaBox, minutes: Record<string, number>, index: number) => void;
 }
@@ -471,6 +488,7 @@ export interface NbaRoundOptions {
 export function simRound(league: NbaLeague, myTeam: string, rng: () => number, opts?: NbaRoundOptions): RoundReport {
   const abbrs = Object.keys(league.teams);
   const notes: string[] = [];
+  const injuries: FoRoundInjury[] = [];
   let myW = 0, myL = 0;
   const plan = nbaRestPlan(league, myTeam);
   const resting = plan ? nbaRestPreview(league, myTeam)?.player : undefined;
@@ -485,7 +503,10 @@ export function simRound(league: NbaLeague, myTeam: string, rng: () => number, o
         if (t.abbr === myTeam && resting?.id === p.id) continue;
         p.out = duration;
         if (opts?.injuryRounds) p.out = opts.injuryRounds(t.abbr, p, p.out);
-        if (t.abbr === myTeam) notes.push(`🚑 ${p.name} is out ${p.out} round${p.out === 1 ? '' : 's'}.`);
+        if (t.abbr === myTeam) {
+          notes.push(`🚑 ${p.name} is out ${p.out} round${p.out === 1 ? '' : 's'}.`);
+          if (opts?.recordInjuries) injuries.push([p.id, p.name, p.out]);
+        }
       }
     }
   }
@@ -509,6 +530,7 @@ export function simRound(league: NbaLeague, myTeam: string, rng: () => number, o
     const them = league.teams[opp];
     const playingHome = restedLineup && abbr === myTeam ? restedLineup : me;
     const playingAway = restedLineup && opp === myTeam ? restedLineup : them;
+    opts?.beforeGame?.(playingHome, playingAway);
     const p = opts?.edges ? nbaWinProb(playingHome, playingAway, opts.edges[abbr] ?? 0, opts.edges[opp] ?? 0) : nbaWinProb(playingHome, playingAway);
     /* Round 824: the deciding draw is kept so the box score can be read off
        it. Still exactly one draw, so every result is what it always was. */
@@ -529,7 +551,8 @@ export function simRound(league: NbaLeague, myTeam: string, rng: () => number, o
     sport: 'nba', rounds: NBA_ROUNDS, youngThrough: 24, declineFrom: 32,
     acceleratedFrom: 36, marketDeclineFrom: 32, floor: 64,
   }, myTeam, notes, opts?.growth);
-  return { myWins: myW, myLosses: myL, notes, ...(rest ? { rest } : {}) };
+  return { myWins: myW, myLosses: myL, notes, ...(rest ? { rest } : {}),
+    ...(injuries.length ? { injuryReport: { v: 1, entries: injuries } } : {}) };
 }
 
 export function nbaStandings(league: NbaLeague, conf?: 'East' | 'West'): NbaGmTeam[] {
@@ -572,12 +595,15 @@ function playSeries(
   return { name, home: home.abbr, away: away.abbr, homeWins: hw, awayWins: aw, winner: hw === toWins ? home.abbr : away.abbr };
 }
 
+export { playSeries as playNbaPostseasonSeries, type NbaPostseasonGame };
+
 /** Play-in (7-10) then three rounds per conference, then the Finals. Round
     1018: `edges` are strength points a GM desk adds (src/lib/nbaGmDesk.ts);
     absent, every series is played exactly as before. */
 export function runNbaPlayoffs(
   league: NbaLeague, rng: () => number, edges?: Record<string, number>,
   onGame?: (game: NbaPostseasonGame) => void, seedOrder?: readonly string[],
+  beforeSeries?: (home: NbaGmTeam, away: NbaGmTeam) => void,
 ): { series: SeriesResult[]; champion: string } {
   const seedRank = seedOrder && new Map(seedOrder.map((team, index) => [team, index]));
   const played = new Map<string, number>();
@@ -597,9 +623,9 @@ export function runNbaPlayoffs(
     const awayHigher = seedRank
       ? (seedRank.get(away.abbr) ?? Infinity) < (seedRank.get(home.abbr) ?? Infinity)
       : away.wins > home.wins;
-    return onGame && toWins > 1 && awayHigher
-      ? playSeries(name, away, home, r, toWins, edges, recordGame)
-      : playSeries(name, home, away, r, toWins, edges, recordGame);
+    if (onGame && toWins > 1 && awayHigher) [home, away] = [away, home];
+    beforeSeries?.(home, away);
+    return playSeries(name, home, away, r, toWins, edges, recordGame);
   };
   const series: SeriesResult[] = [];
   const confWinners: string[] = [];
@@ -651,15 +677,18 @@ export function nbaRelease(t: NbaGmTeam, fas: NbaGmPlayer[], id: string): boolea
   return released;
 }
 
-export function nbaSign(t: NbaGmTeam, fas: NbaGmPlayer[], id: string, cap: number): boolean {
+export function nbaSign(t: NbaGmTeam, fas: NbaGmPlayer[], id: string, cap: number, terms: 'cap-room' | 'minimum-exception' = 'cap-room'): boolean {
   const i = fas.findIndex(p => p.id === id);
   if (i < 0 || rosterFullRefusal(t, NBA_ROSTER_MAX)) return false;
   /* Round 631: the same refusal the board shows beside the greyed button. */
   if (signRefusal(t, id)) return false;
   const p = fas[i];
-  if (nbaCapRoom(t, cap) < p.salary) return false;
+  if (terms === 'minimum-exception') {
+    const minimum = nbaMinContract(cap);
+    if (!Number.isFinite(minimum) || minimum <= 0 || p.salary !== minimum) return false;
+  } else if (nbaCapRoom(t, cap) < p.salary) return false;
   fas.splice(i, 1);
-  t.players.push(p);
+  t.players.push(terms === 'minimum-exception' ? { ...p, years: 1 } : p);
   nbaReconcileRotation(t);
   return true;
 }
@@ -743,13 +772,13 @@ export function nbaExecuteTalksTrade(
 
 export interface NbaProspect { id: string; name: string; pos: NbaPos; age: number; grade: number; trueOvr: number }
 
-export function nbaDraftClass(rng: () => number, size = 24, taken: Set<string> = new Set()): NbaProspect[] {
+export function nbaDraftClass(rng: () => number, size = 24, taken: Set<string> = new Set(), mintId = fid): NbaProspect[] {
   const POS: NbaPos[] = ['G', 'G', 'F', 'F', 'C'];
   const out: NbaProspect[] = [];
   for (let i = 0; i < size; i++) {
     const trueOvr = 70 + Math.floor(rng() * 18);
     out.push({
-      id: fid(), name: nbaGenName(rng, taken), pos: POS[Math.floor(rng() * POS.length)],
+      id: mintId(), name: nbaGenName(rng, taken), pos: POS[Math.floor(rng() * POS.length)],
       age: 19 + Math.floor(rng() * 3),
       grade: Math.max(66, Math.min(94, trueOvr + Math.floor(rng() * 9) - 4)),
       trueOvr,
@@ -764,6 +793,7 @@ export function nbaDraftClass(rng: () => number, size = 24, taken: Set<string> =
  * priced in that season's money, and the rookies debut that season.
  */
 export interface NbaSigning { cap: number; season: number }
+export type NbaDraftSigner = (prospect: NbaProspect, signing: NbaSigning) => NbaGmPlayer;
 export function nbaDraftSigning(league: Pick<NbaLeague, 'cap' | 'season'>): NbaSigning {
   return { cap: nbaNextCap(league.cap), season: league.season + 1 };
 }
@@ -772,10 +802,10 @@ export function nbaDraftSigning(league: Pick<NbaLeague, 'cap' | 'season'>): NbaS
    rookie of the year race reads it). Without it the deal is priced in the
    opening season's money and the man is not marked, which is what every
    caller got before the round. */
-export function nbaProspectToPlayer(pr: NbaProspect, rng: () => number, signing?: NbaSigning): NbaGmPlayer {
+export function nbaProspectToPlayer(pr: NbaProspect, rng: () => number, signing?: NbaSigning, playerId?: string): NbaGmPlayer {
   const scale = signing ? nbaPayScale(signing.cap) : 1;
   return {
-    id: fid(), name: pr.name, pos: pr.pos, age: pr.age, ovr: pr.trueOvr,
+    id: playerId ?? fid(), name: pr.name, pos: pr.pos, age: pr.age, ovr: pr.trueOvr,
     salary: Math.round(Math.max(3, Math.round((pr.trueOvr - 62) * 0.4 * 10) / 10) * scale * 10) / 10,
     years: 4, out: 0,
     pot: Math.min(99, pr.trueOvr + 4 + Math.floor(rng() * 9)),
@@ -798,10 +828,11 @@ export function nbaConsumeDraftPick(t: Pick<NbaGmTeam, 'picks'>): boolean {
 
 /** The existing abbreviated league draft uses at most five eligible rivals per batch. */
 export function nbaAiDraftPicks(
-  league: NbaLeague, remaining: NbaProspect[], order: string[], rng: () => number,
-): { remaining: NbaProspect[]; picks: { team: string; playerName: string; pos: string; grade: number }[] } {
+  league: NbaLeague, remaining: NbaProspect[], order: string[], rng: () => number, sign?: NbaDraftSigner,
+): { remaining: NbaProspect[]; picks: { team: string; playerName: string; pos: string; grade: number }[]; signings: NbaOrdinaryPickReceipt[] } {
   const rest = remaining.slice();
   const picks: { team: string; playerName: string; pos: string; grade: number }[] = [];
+  const signings: NbaOrdinaryPickReceipt[] = [];
   const seen = new Set<string>();
   const signing = nbaDraftSigning(league);
   for (const abbr of order) {
@@ -809,22 +840,25 @@ export function nbaAiDraftPicks(
     const team = league.teams[abbr];
     if (seen.has(abbr) || !team) continue;
     seen.add(abbr);
+    const rightRound = team.picks?.[0];
     if (!nbaConsumeDraftPick(team)) continue;
     const prospect = rest.shift()!;
-    team.players.push(nbaProspectToPlayer(prospect, rng, signing));
+    const player = sign ? sign(prospect, signing) : nbaProspectToPlayer(prospect, rng, signing);
+    team.players.push(player);
     picks.push({ team: abbr, playerName: prospect.name, pos: String(prospect.pos), grade: prospect.grade });
+    signings.push({ team: abbr, prospectId: prospect.id, playerId: player.id, name: player.name, position: player.pos, rightRound });
   }
-  return { remaining: rest, picks };
+  return { remaining: rest, picks, signings };
 }
 
 /* Round 722: the end of bench. A man on the minimum, one year, no upside:
    what the league hands a short roster at tip off and what a CPU club fills
    its fourteen with. Rated under the pool's worst, so he never displaces a
    real player from the eight who decide games. */
-function nbaMinimumMan(rng: () => number, taken: Set<string>, slot: number, cap: number): NbaGmPlayer {
+function nbaMinimumMan(rng: () => number, taken: Set<string>, slot: number, cap: number, mintId = fid): NbaGmPlayer {
   const ovr = 66 + Math.floor(rng() * 6);
   return {
-    id: fid(), name: nbaGenName(rng, taken),
+    id: mintId(), name: nbaGenName(rng, taken),
     pos: (['G', 'F', 'C'] as NbaPos[])[slot % 3],
     /* Round 824: the minimum of the season he signs into. */
     age: 23 + Math.floor(rng() * 9), ovr, salary: nbaMinContract(cap),
@@ -865,7 +899,7 @@ export interface NbaTipOff {
  * exactly as it was. Called by the board once, before the first round of a
  * season, and by the harness.
  */
-export function nbaTipOff(league: NbaLeague, rng: () => number, myTeam?: string): NbaTipOff {
+export function nbaTipOff(league: NbaLeague, rng: () => number, myTeam?: string, mintReserveId = fid): NbaTipOff {
   const filled: Record<string, NbaGmPlayer[]> = {};
   const refused: string[] = [];
   const taken = leagueNames(league);
@@ -881,7 +915,7 @@ export function nbaTipOff(league: NbaLeague, rng: () => number, myTeam?: string)
         league.freeAgents.splice(league.freeAgents.indexOf(pool[0]), 1);
         man = { ...pool[0], salary: nbaMinContract(league.cap), years: 1 };
       } else {
-        man = nbaMinimumMan(rng, taken, t.players.length, league.cap);
+        man = nbaMinimumMan(rng, taken, t.players.length, league.cap, mintReserveId);
       }
       t.players.push(man);
       added.push(man);
@@ -936,10 +970,19 @@ export function nbaAssessTax(league: NbaLeague): NbaTaxAssessment[] {
 export interface NbaOffseasonOptions {
   /** The rating points a young man gains, given the points the engine drew. Draws nothing from rng. */
   growth?: (abbr: string, p: NbaGmPlayer, step: number) => number;
+  /** The linked career retains control of its created athlete's future. */
+  retainedPlayerId?: string;
+  /** Linked worlds give new reserves deterministic IDs scoped to the booked year. */
+  mintReserveId?: () => string;
+  bookSchedule?: typeof nbaBookSeason;
+  /** Draft deals already use the coming year's cap and debit one summer before tipoff. */
+  keepIncomingDraftees?: boolean;
+  /** A player who just left a roster has already aged in the roster pass. */
+  ageNewFreeAgentsOnce?: boolean;
 }
 
 export function nbaOffseason(league: NbaLeague, rng: () => number, myTeam?: string, opts?: NbaOffseasonOptions): string[] {
-  const openingMarket = league.inSeasonRatings ? new Set(league.freeAgents) : null;
+  const openingMarket = league.inSeasonRatings || opts?.ageNewFreeAgentsOnce ? new Set(league.freeAgents) : null;
   const notes: string[] = [];
   /* Round 211: one name book for the whole offseason, so the men who
      arrive to fill rosters cannot duplicate each other or anybody left. */
@@ -947,6 +990,7 @@ export function nbaOffseason(league: NbaLeague, rng: () => number, myTeam?: stri
   /* Round 722: next season's cap, under whose tax line a CPU club that just
      wrote a cheque, or would write one at today's payroll, steers. */
   const nextCap = nbaNextCap(league.cap);
+  const rookieYear = opts?.keepIncomingDraftees ? league.season + 1 : undefined;
   for (const t of Object.values(league.teams)) {
     const cpu = t.abbr !== myTeam;
     /* Round 722: a CPU club facing a cheque stops re-signing its depth: an
@@ -958,6 +1002,12 @@ export function nbaOffseason(league: NbaLeague, rng: () => number, myTeam?: stri
     const core = new Set([...t.players].sort((a, b) => b.ovr - a.ovr).slice(0, 5).map(p => p.id));
     const keep: NbaGmPlayer[] = [];
     for (const p of t.players) {
+      if (rookieYear !== undefined && p.rookieSeason === rookieYear) {
+        p.years -= 1;
+        keep.push(p);
+        continue;
+      }
+      const retained = p.id === opts?.retainedPlayerId;
       p.age += 1;
       p.out = 0;
       if (p.age <= 24 && p.ovr < p.pot) {
@@ -968,14 +1018,16 @@ export function nbaOffseason(league: NbaLeague, rng: () => number, myTeam?: stri
         const drop = 1 + Math.floor(rng() * 2) + (p.age >= 36 ? 2 : 0);
         if (!league.inSeasonRatings) p.ovr = Math.max(64, p.ovr - drop);
       }
-      if (p.age >= 36 && (p.ovr <= 74 || rng() < 0.35)) { notes.push(`👋 ${p.name} retires.`); continue; }
+      if (!retained && p.age >= 36 && (p.ovr <= 74 || rng() < 0.35)) { notes.push(`👋 ${p.name} retires.`); continue; }
       p.years -= 1;
       if (p.years <= 0) {
         p.years = p.age <= 26 ? 4 : p.age <= 30 ? 3 : 2;
         /* Round 824: the new deal starts next season, so it is priced in next season's money. */
         p.salary = nbaSalaryFor(p.ovr, nextCap);
-        if (taxAverse && !core.has(p.id)) { league.freeAgents.push({ ...p, years: 1 }); continue; }
-        if (p.ovr < 80 && rng() < 0.45) { league.freeAgents.push({ ...p, years: 1 }); continue; }
+        if (!retained && ((taxAverse && !core.has(p.id)) || (p.ovr < 80 && rng() < 0.45))) {
+          league.freeAgents.push({ ...p, years: 1 });
+          continue;
+        }
       }
       keep.push(p);
     }
@@ -986,8 +1038,9 @@ export function nbaOffseason(league: NbaLeague, rng: () => number, myTeam?: stri
        summer still ends with a clean release list on every club. */
     if (cpu) {
       while (t.players.length > NBA_ROSTER_MAX) {
-        const worst = [...t.players].sort((a, b) => a.ovr - b.ovr)[0];
-        if (!cutPlayer(t, league.freeAgents, worst.id, NBA_ROSTER_MIN)) break;
+        const worst = [...t.players].sort((a, b) => a.ovr - b.ovr).find(player =>
+          player.id !== opts?.retainedPlayerId && (rookieYear === undefined || player.rookieSeason !== rookieYear));
+        if (!worst || !cutPlayer(t, league.freeAgents, worst.id, NBA_ROSTER_MIN)) break;
       }
     }
     rollDeadCap(t);
@@ -995,7 +1048,7 @@ export function nbaOffseason(league: NbaLeague, rng: () => number, myTeam?: stri
        here; the GM's club is filled at tip off, from the pool, after he has
        had the summer to sign whom he likes. */
     if (cpu) {
-      while (t.players.length < NBA_TIPOFF_MIN) t.players.push(nbaMinimumMan(rng, taken, t.players.length, nextCap));
+      while (t.players.length < NBA_TIPOFF_MIN) t.players.push(nbaMinimumMan(rng, taken, t.players.length, nextCap, opts?.mintReserveId));
     }
     nbaReconcileRotation(t);
   }
@@ -1020,7 +1073,7 @@ export function nbaOffseason(league: NbaLeague, rng: () => number, myTeam?: stri
      league keeps its scale, and its lines rise with the cap. */
   if (league.taxScale == null) nbaCalibrateLeagueTax(league);
   /* Round 851: the new season's fixtures, for an old save too. */
-  league.schedule = nbaBookSeason(league, rng);
+  league.schedule = (opts?.bookSchedule ?? nbaBookSeason)(league, rng);
   return notes;
 }
 
@@ -1060,16 +1113,16 @@ export function nbaEarnedClassSize(slots: number): number {
     today (the twelve best by grade of nbaDraftClass(rng, 24, taken)); every
     man after them is drawn along NBA_EARNED_CLASS_CURVE with nbaDraftClass's
     own draws and clamps. Sorted by grade, best first, as nbaDraftClass is. */
-export function nbaEarnedDraftClass(rng: () => number, slots: number, taken: Set<string> = new Set()): NbaProspect[] {
+export function nbaEarnedDraftClass(rng: () => number, slots: number, taken: Set<string> = new Set(), mintId = fid): NbaProspect[] {
   const size = nbaEarnedClassSize(slots);
-  const out = nbaDraftClass(rng, 24, taken).slice(0, Math.min(12, size));
+  const out = nbaDraftClass(rng, 24, taken, mintId).slice(0, Math.min(12, size));
   const POS: NbaPos[] = ['G', 'G', 'F', 'F', 'C'];
   const last = NBA_EARNED_CLASS_CURVE[NBA_EARNED_CLASS_CURVE.length - 1];
   for (let man = out.length + 1; man <= size; man++) {
     const [lo, hi] = (NBA_EARNED_CLASS_CURVE.find(b => man >= b.from && man <= b.to) ?? last).ovr;
     const trueOvr = lo + Math.floor(rng() * (hi - lo + 1));
     out.push({
-      id: fid(), name: nbaGenName(rng, taken), pos: POS[Math.floor(rng() * POS.length)],
+      id: mintId(), name: nbaGenName(rng, taken), pos: POS[Math.floor(rng() * POS.length)],
       age: 19 + Math.floor(rng() * 3),
       grade: Math.max(66, Math.min(94, trueOvr + Math.floor(rng() * 9) - 4)),
       trueOvr,

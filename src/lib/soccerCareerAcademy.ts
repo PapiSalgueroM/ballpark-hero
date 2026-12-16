@@ -1,7 +1,7 @@
 /**
  * Round 973: the academy year gets a report card and one choice.
  *
- * A Soccer Career opens at 16 in an academy, and that year used to be one
+ * A Soccer Career normally opens at 16 in an academy, and that year used to be one
  * press of Next Year: the stats grew, a row of random numbers was written and
  * the contract offers arrived with nothing to say what the year had been. Two
  * things change, and both are kept apart from the engine's dice on purpose.
@@ -31,6 +31,11 @@ import type { CareerState, SeasonRecord } from "./soccerCareerEngine";
 
 export const PLACEMENT_YOUTH_GAMES = 2;
 export const PLACEMENT_SENIOR_GAMES = 3;
+export type SoccerCareerStartAge = 13 | 16;
+
+export function canBookFirstTeamTraining(state: CareerState): boolean {
+  return state.phase === 'youth' && state.age >= 16 && !state.retired;
+}
 
 export function academyPlacementOf(row: SeasonRecord | undefined) {
   const placement = row?.type === 'youth' ? row.academyPlacement : undefined;
@@ -44,7 +49,7 @@ export function hasFirstTeamPlacement(state: CareerState): boolean {
 }
 
 export function withFirstTeamTraining(state: CareerState, booked: boolean): CareerState {
-  if (state.phase !== 'youth' || state.retired) return state;
+  if (!canBookFirstTeamTraining(state)) return state;
   const next = { ...state };
   if (booked) next.academyPlacementBooked = true;
   else delete next.academyPlacementBooked;

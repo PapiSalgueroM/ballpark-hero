@@ -433,7 +433,6 @@ export function safeSetItem(key: string, value: string): boolean {
   }
   try {
     localStorage.setItem(key, value);
-    return true;
   } catch {
     /* a refused write is how the full case is learned (see the header) */
     let need = key.length + value.length;
@@ -441,4 +440,6 @@ export function safeSetItem(key: string, value: string): boolean {
     noteRefusedWrite(need);
     return false;
   }
+  try { return localStorage.getItem(key) === value; }
+  catch { return false; }
 }

@@ -6,6 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { settleSeason, type SdSeason } from '@/lib/searchDiscard';
 import { recordCompletion } from '@/lib/completions';
 import { getTodayET } from '@/lib/dateUtils';
+import { hasPendingSaves, settlePendingSaves } from '@/lib/safeStorage';
 
 const remote = vi.hoisted(() => ({
   players: [] as DraftPlayer[],
@@ -220,6 +221,69 @@ describe('Fantasy Draft unfinished receipt', () => {
     const again = render(<FantasyDraft />);
     await act(async () => {});
     expect(again.queryByRole('button', { name: 'Resume Draft' })).toBeNull();
+    expect(recordCompletion).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds the exact ordinary pick until the browser accepts its bytes', async () => {
+    const draft = await openDraft();
+    const keeper = available(draft, 'GK');
+    const set = Storage.prototype.setItem;
+    const ignore = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, value) {
+      if (name !== key()) set.call(this, name, value);
+    });
+    fireEvent.click(searchPlayer(draft, keeper));
+    const wanted = ignore.mock.calls.find(([name]) => name === key())?.[1];
+    expect(JSON.parse(wanted!).picks).toEqual([keeper.id]);
+    expect(localStorage.getItem(key())).toBeNull();
+    expect(roster(draft, 'Your XI')).toEqual([]);
+    expect(hasPendingSaves()).toBe(true);
+    act(() => expect(settlePendingSaves()).toBe(false));
+    expect(ignore).toHaveBeenLastCalledWith(key(), wanted);
+
+    ignore.mockRestore();
+    fireEvent.click(draft.getByRole('button', { name: 'Retry pick' }));
+    expect(localStorage.getItem(key())).toBe(wanted);
+    expect(roster(draft, 'Your XI')).toEqual([keeper]);
+    expect(hasPendingSaves()).toBe(false);
+    draft.unmount();
+
+    const reopened = render(<FantasyDraft />);
+    fireEvent.click(reopened.getByRole('button', { name: 'Resume Draft' }));
+    await act(async () => {});
+    expect(roster(reopened, 'Your XI')).toEqual([keeper]);
+    expect(localStorage.getItem(key())).toBe(wanted);
+  });
+
+  it('withholds the final score and credits only once when a silent deletion is retried before refresh', async () => {
+    const { receipt, final } = beforeFinalPick(false);
+    const raw = JSON.stringify(receipt);
+    localStorage.setItem(key(), raw);
+    const draft = render(<FantasyDraft />);
+    fireEvent.click(draft.getByRole('button', { name: 'Resume Draft' }));
+    await act(async () => {});
+    const remove = Storage.prototype.removeItem;
+    const ignore = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, name) {
+      if (name !== key()) remove.call(this, name);
+    });
+    fireEvent.click(searchPlayer(draft, final));
+    expect(ignore).toHaveBeenCalledWith(key());
+    expect(localStorage.getItem(key())).toBe(raw);
+    expect(draft.queryByText('Draft Complete!', { exact: true })).toBeNull();
+    expect(recordCompletion).not.toHaveBeenCalled();
+    expect(hasPendingSaves()).toBe(true);
+    expect(draft.getByRole('button', { name: 'Retry final pick' })).toBeVisible();
+
+    ignore.mockRestore();
+    act(() => {
+      expect(settlePendingSaves()).toBe(true);
+      expect(localStorage.getItem(key())).toBeNull();
+      expect(recordCompletion).toHaveBeenCalledTimes(1);
+    });
+    expect(draft.getByText('Draft Complete!', { exact: true })).toBeVisible();
+    draft.unmount();
+    const reopened = render(<FantasyDraft />);
+    await act(async () => {});
+    expect(reopened.queryByRole('button', { name: 'Resume Draft' })).toBeNull();
     expect(recordCompletion).toHaveBeenCalledTimes(1);
   });
 

@@ -66,7 +66,7 @@ export function summerHappened(year: number): boolean {
 /** His own result says he was at the finals. "Did Not Qualify", "Not
     Selected" and the blank a player with no international career gets are
     all summers he watched from home. */
-const FINALS_RESULTS = new Set(["Group Stage", "Round of 32", "Round of 16", "Quarter-final", "Semi-final", "Runner-up", "Winner"]);
+const FINALS_RESULTS = new Set(["Group Stage", "Round of 32", "Round of 16", "Quarter-final", "Semi-final", "Fourth place", "Third place", "Runner-up", "Winner"]);
 export function playedFinals(myResult: string | null | undefined): boolean {
   return typeof myResult === "string" && FINALS_RESULTS.has(myResult);
 }

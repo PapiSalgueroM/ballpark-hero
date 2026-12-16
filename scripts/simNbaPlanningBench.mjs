@@ -10,6 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const self = fileURLToPath(import.meta.url);
 const hook = 'src/hooks/useNbaConnections.ts', page = 'src/pages/NbaConnections.tsx';
 const helper = 'src/lib/nbaConnectionDrafts.ts', testFile = 'src/test/nbaPlanningBench.test.tsx';
+const storage = 'src/lib/connectionsDraftStorage.ts';
 const titles = {
   model: 'moves canonical notes without duplication and rejects malformed or stale documents',
   free: 'plans four drafts freely and never submits the fifth selection',
@@ -23,6 +24,9 @@ const titles = {
   roster: 'rejects a same-id changed roster and foreign saved names without overwriting during load',
   help: 'shows worked help and blocks background submission while its rules are open',
   warning: 'keeps live notes usable and warns when browser persistence fails',
+  retainedDaily: 'keeps the refused daily draft across an in-page mode change',
+  retainedUnlimited: 'keeps the refused unlimited draft across an in-page mode change',
+  concurrent: 'keeps the newer saved notes when an older refused draft tries to write',
   baseline: 'restores the original completed Daily payload quietly and keeps its exact bytes',
 };
 const controls = {
@@ -41,10 +45,12 @@ const controls = {
   restore: { file: hook, from: 'if (savedIndex >= 0) {', to: 'if (false) {', test: titles.reset },
   progress: { file: hook, from: 'const progress = parseNbaUnlimitedProgress(raw, loadedPool[savedIndex]);', to: 'const progress = emptyNbaUnlimitedProgress;', test: titles.progress },
   partition: { file: helper, from: 'if (!saved || saved.partition !== nbaUnlimitedPartition(puzzle))', to: 'if (!saved)', test: titles.partition },
-  stale: { file: hook, from: 'if (localStorage.getItem(key) !== heldUnlimitedBytes.current)', to: 'if (false)', test: titles.stale },
+  stale: { file: storage, from: 'if (!owns(slot, raw)) {', to: 'if (false) {', test: titles.stale },
   reset: { file: hook, from: "emptyNbaDrafts(nbaDraftScope('unlimited', nextPuzzle.id, todayStr), nextPuzzle.groups.flatMap(group => group.players))", to: 'emptyNbaDrafts(scope, roster)', test: titles.reset },
   help: { file: page, from: 'onClick={() => { if (!showRules) submitSelection(); }}', to: 'onClick={() => { submitSelection(); }}', test: titles.help },
-  warning: { file: hook, from: 'catch { setNotesWarning(true); }\n    return true;', to: 'catch { setNotesWarning(false); }\n    return true;', test: titles.warning },
+  warning: { file: hook, from: "setWarningScope(result.kind === 'failed' ? next.scope : null);", to: 'setWarningScope(null);', test: titles.warning },
+  pending: { file: storage, from: 'pending?.bytes ?? slot.accepted ?? null', to: 'slot.accepted ?? null', test: titles.retainedDaily },
+  concurrent: { file: storage, from: 'if (!owns(slot, raw)) {', to: 'if (false) {', test: titles.concurrent },
 };
 const control = process.env.NBA_PLANNING_CONTROL || '';
 assert(!control || control === 'all' || control in controls, 'Known planning control');
@@ -67,7 +73,7 @@ if (control === 'all') {
   process.exit(0);
 }
 const held = [];
-for (const relative of [hook, page, helper, testFile, 'src/components/nba-connections/NbaConnectionsHowToPlay.tsx', 'src/data/nbaConnectionsPuzzles.ts', 'src/hooks/useDailyPuzzle.ts', 'src/hooks/useGameCompletion.ts']) {
+for (const relative of [hook, page, helper, storage, testFile, 'src/components/nba-connections/NbaConnectionsHowToPlay.tsx', 'src/data/nbaConnectionsPuzzles.ts', 'src/hooks/useDailyPuzzle.ts', 'src/hooks/useGameCompletion.ts']) {
   const file = path.join(root, relative);
   const bytes = await readFile(file);
   held.push(() => readFile(file).then(current => assert.deepEqual(current, bytes, relative + ' raw bytes held')));

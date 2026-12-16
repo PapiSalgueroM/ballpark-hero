@@ -20,7 +20,7 @@ export function UfcHowToPlay({ open, onOpenChange }: UfcHowToPlayProps) {
         <div className="space-y-4 text-sm text-muted-foreground">
           <p>Guess the mystery UFC fighter in <strong className="text-foreground">8 tries</strong>.</p>
           <p>Each guess reveals nine clues. Higher and Lower describe the mystery fighter. For example, 12 wins with Higher means the answer has more than 12 wins.</p>
-          <p>In a Division run, all three mystery fighters come from the weight class you choose. A fighter's division comes from their last UFC bout in the game's records. Every guess costs one of your eight tries. Finding a fighter opens the next round with a fresh clue board.</p>
+          <p>In a Division run, all three mystery fighters come from the weight class you choose. Use Browse fighters to see who you can guess. A fighter's division comes from their last UFC bout in the game's records. Every guess costs one of your eight tries. Finding a fighter opens the next round with a fresh clue board.</p>
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <div className="w-5 h-5 rounded bg-correct" />

@@ -2,9 +2,9 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AlphabetSprint from '@/pages/AlphabetSprint';
-import { safeLocalStorage } from '@/lib/safeStorage';
+import { hasPendingSaves, safeLocalStorage, settlePendingSaves } from '@/lib/safeStorage';
 import {
-  currentPilotPrompt, pilotScore, pilotStorageKey, readPilotRun, updatePilotRun,
+  createPilotRun, currentPilotPrompt, pilotScore, pilotStorageKey, readPilotRun, updatePilotRun,
   type PilotMode, type PilotSport,
 } from '@/lib/sportChallengePilot';
 
@@ -160,11 +160,18 @@ describe('Alphabet Sprint Finals preview', () => {
     expect(pilotScore(receipt())).toBe(0);
   });
 
-  it('retains the daily clue and typed answer when storage is full, then credits the successful retry once', async () => {
+  it.each(['throws', 'ignores'] as const)('holds the daily board and retries the same answer and finish when storage %s', async (failure) => {
     const write = Storage.prototype.setItem;
+    const attempts: string[] = [];
     let denied = true;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
-      if (denied && key === dailyKey) throw new DOMException('Storage full', 'QuotaExceededError');
+      if (key === dailyKey) {
+        attempts.push(value);
+        if (denied) {
+          if (failure === 'throws') throw new DOMException('Storage full', 'QuotaExceededError');
+          return;
+        }
+      }
       write.call(this, key, value);
     });
     show(PREVIEW);
@@ -172,28 +179,178 @@ describe('Alphabet Sprint Finals preview', () => {
     fireEvent.click(start);
     expect(screen.getByRole('alert')).toHaveTextContent('could not start');
     expect(localStorage.getItem(dailyKey)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Current round' })).toBeNull();
     denied = false;
     fireEvent.click(start);
     const first = currentPilotPrompt(receipt())!;
+    const started = localStorage.getItem(dailyKey);
     denied = true;
     submit(first.finalists[0]);
     expect(screen.getByRole('alert')).toHaveTextContent('could not save this move');
     expect(activeClue()).toHaveTextContent(first.text);
     expect(screen.getByRole('textbox', { name: 'Team name' })).toHaveValue(first.finalists[0]);
-    expect(receipt().answers).toHaveLength(0);
+    expect(localStorage.getItem(dailyKey)).toBe(started);
     denied = false;
-    submit(first.finalists[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     expect(receipt().answers).toHaveLength(1);
+    expect(attempts.slice(-2)).toEqual([localStorage.getItem(dailyKey), localStorage.getItem(dailyKey)]);
+    const accepted = localStorage.getItem(dailyKey);
     denied = true;
     now += 61000;
     fireEvent(window, new Event('focus'));
-    expect(await screen.findByRole('region', { name: 'Round results' })).toBeVisible();
-    expect(JSON.parse(localStorage.getItem(dailyKey)!).completed).toBe(false);
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not save the finish');
+    expect(screen.queryByRole('region', { name: 'Round results' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share score' })).toBeNull();
+    expect(screen.getByRole('timer')).toHaveTextContent('0s');
+    expect(localStorage.getItem(dailyKey)).toBe(accepted);
     denied = false;
     fireEvent.click(screen.getByRole('button', { name: 'Retry saving result' }));
+    expect(await screen.findByRole('region', { name: 'Round results' })).toBeVisible();
+    expect(attempts.slice(-2)).toEqual([localStorage.getItem(dailyKey), localStorage.getItem(dailyKey)]);
     expect(JSON.parse(localStorage.getItem(dailyKey)!).completed).toBe(true);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(pilotScore(receipt())).toBe(first.points);
+  });
+
+  it('settles an expired daily on reopen only after its exact result is stored', async () => {
+    const started = createPilotRun('soccer', 'daily', START);
+    const first = currentPilotPrompt(started)!;
+    const accepted = updatePilotRun(started, { type: 'answer', text: first.finalists[0] }, START).run;
+    const before = JSON.stringify(accepted);
+    localStorage.setItem(dailyKey, before);
+    now = accepted.deadline + 1;
+
+    const write = Storage.prototype.setItem;
+    const attempts: string[] = [];
+    let denied = true;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === dailyKey) {
+        attempts.push(value);
+        if (denied) return;
+      }
+      write.call(this, key, value);
+    });
+    const mounted = show(PREVIEW);
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not save the finish');
+    expect(screen.queryByRole('region', { name: 'Round results' })).toBeNull();
+    expect(localStorage.getItem(dailyKey)).toBe(before);
+    expect(attempts).toEqual([JSON.stringify({ ...accepted, completed: true })]);
+
+    denied = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry saving result' }));
+    expect(await screen.findByRole('heading', { name: first.points + ' points' })).toBeVisible();
+    const settled = localStorage.getItem(dailyKey);
+    expect(attempts).toEqual([settled, settled]);
+
+    mounted.unmount();
+    show(PREVIEW);
+    expect(await screen.findByRole('heading', { name: first.points + ' points' })).toBeVisible();
+    expect(localStorage.getItem(dailyKey)).toBe(settled);
+    expect(attempts).toEqual([settled, settled]);
+  });
+
+  it('opens a new daily at Eastern midnight even if the previous timeout could not save', async () => {
+    const midnight = Date.parse('2026-06-15T04:00:00.000Z');
+    now = midnight - 90000;
+    show(PREVIEW);
+    fireEvent.click(await screen.findByRole('button', { name: 'Start daily preview' }));
+    const previous = receipt();
+    const previousRaw = localStorage.getItem(dailyKey);
+
+    const write = Storage.prototype.setItem;
+    let denied = true;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (!denied || key !== dailyKey) write.call(this, key, value);
+    });
+    now = previous.deadline + 1;
+    fireEvent(window, new Event('focus'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not save the finish');
+    expect(localStorage.getItem(dailyKey)).toBe(previousRaw);
+
+    now = midnight;
+    fireEvent(window, new Event('focus'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(localStorage.getItem(dailyKey)).toBe(previousRaw);
+    denied = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Start daily preview' }));
+    expect(receipt().day).not.toBe(previous.day);
+    expect(receipt().answers).toHaveLength(0);
+    expect(screen.getByRole('timer')).toHaveTextContent('60s');
+  });
+
+  it.each(['silent', 'quota'] as const)('continues a Practice round after %s refusals and retries the exact result', async fault => {
+    const write = Storage.prototype.setItem;
+    const attempts: string[] = [];
+    let deny = true;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === practiceKey) {
+        attempts.push(value);
+        if (deny) {
+          if (fault === 'quota') throw new DOMException('Practice quota fixture', 'QuotaExceededError');
+          return;
+        }
+      }
+      write.call(this, key, value);
+    });
+    const route = PREVIEW + '&sport=nba&mode=practice';
+    const mounted = show(route);
+    fireEvent.click(await screen.findByRole('button', { name: 'Start practice' }));
+    const started = JSON.parse(attempts[0]);
+    expect(localStorage.getItem(practiceKey)).toBeNull();
+    const first = currentPilotPrompt(started)!;
+    submit(first.finalists[0]);
+    expect(screen.getByRole('region', { name: 'Current round' })).toBeVisible();
+    const answered = JSON.parse(attempts.at(-1)!);
+    expect(answered.answers).toHaveLength(1);
+    const second = currentPilotPrompt(answered)!;
+    expect(activeClue()).toHaveTextContent(second.text);
+    submit(second.finalists.find(name => name !== first.finalists[0])!);
+    expect(JSON.parse(attempts.at(-1)!).answers).toHaveLength(2);
+    expect(hasPendingSaves()).toBe(true);
+
+    now = started.deadline + 1;
+    fireEvent(window, new Event('focus'));
+    const result = await screen.findByRole('region', { name: 'Round results' });
+    expect(result).toHaveTextContent('2/6 solved');
+    const terminal = attempts.at(-1)!;
+    expect(localStorage.getItem(practiceKey)).toBeNull();
+    act(() => { expect(settlePendingSaves()).toBe(false); });
+    expect(attempts.at(-1)).toBe(terminal);
+    deny = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry practice save' }));
+    expect(attempts.slice(-2)).toEqual([terminal, terminal]);
+    expect(localStorage.getItem(practiceKey)).toBe(terminal);
+    expect(hasPendingSaves()).toBe(false);
+
+    mounted.unmount();
+    show(route);
+    expect(await screen.findByRole('region', { name: 'Round results' })).toHaveTextContent('2/6 solved');
+    expect(localStorage.getItem(practiceKey)).toBe(terminal);
+  });
+
+  it.each(['silent', 'quota'] as const)('keeps a peer’s accepted Practice move after this tab’s %s refusal', async fault => {
+    const opened = createPilotRun('nba', 'practice', START);
+    const initial = JSON.stringify(opened);
+    localStorage.setItem(practiceKey, initial);
+    const write = Storage.prototype.setItem;
+    const denied = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key !== practiceKey) write.call(this, key, value);
+      else if (fault === 'quota') throw new DOMException('Practice quota fixture', 'QuotaExceededError');
+    });
+    show(PREVIEW + '&sport=nba&mode=practice');
+    await screen.findByRole('region', { name: 'Current round' });
+    submit(currentPilotPrompt(opened)!.finalists[0]);
+    expect(hasPendingSaves()).toBe(true);
+    expect(localStorage.getItem(practiceKey)).toBe(initial);
+    const peer = updatePilotRun(opened, { type: 'defer' }, START).run;
+    const peerBytes = JSON.stringify(peer);
+    expect(peerBytes).not.toBe(initial);
+    write.call(localStorage, practiceKey, peerBytes);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry practice save' }));
+    expect(localStorage.getItem(practiceKey)).toBe(peerBytes);
+    expect(denied.mock.calls.filter(([key]) => key === practiceKey)).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Defer used' })).toBeDisabled();
+    expect(hasPendingSaves()).toBe(false);
   });
 
   it('keeps the practice round playable and replayable when the browser refuses storage writes', async () => {

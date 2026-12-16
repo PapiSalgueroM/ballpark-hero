@@ -7,6 +7,7 @@ import { formatNumber } from '@/lib/formatNumber';
 import { earnedDrawTrust } from '@/lib/nhlDefensiveDraws';
 import { NHL_SHOOTOUT_STANCES } from '@/lib/nhlShootout';
 import { CHANGEUP_REPS } from '@/lib/mlbChangeup';
+import { usSeasonLength } from '@/data/usSeasonLengths';
 
 export interface CareerReviewStat { label: string; value: string; numeric?: { raw?: number; digits?: number } }
 export interface CareerReviewStats { regular: CareerReviewStat[]; postseason: CareerReviewStat[]; gamesLabel: string; regularValues: CareerReviewStat[] }
@@ -61,6 +62,11 @@ export function nflSeasonReview(s: SeasonLine, pos: CareerPos): CareerReviewStat
       regular.push(text('Quarterback plan', 'Designed runs unavailable after camp'));
     }
   }
+  const missed = s.injuryGamesMissed;
+  const length = usSeasonLength('nfl', s.year) ?? 17;
+  if (typeof missed === 'number' && Number.isInteger(missed) && missed >= 2 && missed <= 10 && missed <= length - s.games) {
+    regular.push(text('Games missed with injury', String(missed)));
+  }
   const appearances = s.poPlayerGames;
   const teamGames = s.poGames;
   if ((s.teamResult === 'Missed the playoffs' || s.teamResult === 'Missed playoffs') &&
@@ -104,6 +110,12 @@ export function nbaSeasonReview(s: NbaSeasonLine): CareerReviewStats {
     regular.push(text('Team record', `${s.clubWins} wins, ${s.clubLosses} losses`));
   }
   if (recorded(s.restGames) && s.restGames > 0) regular.push(text('Rest plan', `${s.restGames} planned games`));
+  const missed = s.injuryGamesMissed;
+  const length = usSeasonLength('nba', s.year) ?? 82;
+  if (typeof missed === 'number' && Number.isSafeInteger(missed) && missed >= Math.round(8 * length / 82)
+    && missed <= Math.round(42 * length / 82) && s.games + (s.restGames ?? 0) + missed === length) {
+    regular.push(text('Games missed with injury', String(missed)));
+  }
   if (recorded(s.benchAppearances) && s.benchAppearances > 0) {
     regular.push(number('Bench appearances', s.benchAppearances, 0));
   }
@@ -162,6 +174,7 @@ export function mlbSeasonReview(s: MlbSeasonLine, pos: MlbCareerPos): CareerRevi
       ? [number('Saves', s.saves), number('Holds', s.holds), number('ERA', s.era, 2), number('Strikeouts', s.so),
         number('Wins', s.wins), number('Losses', s.lossesP)]
       : [number('Batting average', s.avg, 3), number('Home runs', s.hr), number('Runs batted in', s.rbi), number('Stolen bases', s.sb), number('On base percentage', s.obp, 3), number('Doubles', s.doubles)];
+  if (s.injuryReported === true) regular.push(text('Availability', 'Injury reported'));
   const bullpenRole = pos === 'RP' && (s.bullpenRole === 'closer' || s.bullpenRole === 'setup')
     ? [text('Bullpen role', s.bullpenRole === 'closer' ? 'Closer' : 'Setup')] : [];
   const battingApproach = pos !== 'SP' && pos !== 'RP' && s.contactApproach === true
@@ -196,8 +209,7 @@ export function nhlSeasonReview(s: NhlSeasonLine, pos: NhlCareerPos): CareerRevi
   const goaliePostseason = hasStarts
     ? [number('Team games', poGames), number('Starts', poStarts), ...(poStarts > 0 ? goalieResults : [])]
     : [number('Games', poGames), ...goalieResults];
-  const detail = stats(s.teamResult,
-    pos === 'G' ? [number('Wins', s.wins), number('Save percentage', s.svpct, 3),
+  const regular = pos === 'G' ? [number('Wins', s.wins), number('Save percentage', s.svpct, 3),
       ...perOpportunity('Wins per 100 appearances', recorded(s.wins) && s.wins <= s.games ? s.wins : undefined, s.games, 100),
       ...(tandem ? [text('Goalie workload', 'Shared crease'), number('Planned starts', s.tandemStarts)] : []),
       ...(shootout ? [text('Shootout stance', NHL_SHOOTOUT_STANCES[shootout.stance]),
@@ -207,7 +219,9 @@ export function nhlSeasonReview(s: NhlSeasonLine, pos: NhlCareerPos): CareerRevi
       : [number('Goals', s.goals), number('Assists', s.assists), number('Points', s.points),
         ...perOpportunity('Points per game', s.points, s.games),
         ...(draws ? [number('Defensive draws won', draws.won), number('Defensive draws lost', draws.taken - draws.won),
-          text('Next camp with this club', earnedDrawTrust(draws) ? 'Faceoff edge earned' : 'Usual evaluation')] : [])],
+          text('Next camp with this club', earnedDrawTrust(draws) ? 'Faceoff edge earned' : 'Usual evaluation')] : [])];
+  if (s.injuryReported === true) regular.push(text('Availability', 'Injury reported'));
+  const detail = stats(s.teamResult, regular,
     pos === 'G' ? goaliePostseason
       : [number('Games', s.poGames), number('Goals', s.poGoals), number('Assists', s.poAssists), number('Points', s.poPoints),
         ...(s.poChecking && recorded(s.poChecking.seriesEdge) && recorded(s.poChecking.pointsTraded)

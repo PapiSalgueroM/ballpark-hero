@@ -6,6 +6,7 @@ import { useMysteryBox } from '@/hooks/useMysteryBox';
 import type { PackPlayer, PackTier } from '@/lib/fetchPackPool';
 import { recordCompletion } from '@/lib/completions';
 import { consumeRestoredFinish } from '@/lib/restoredFinish';
+import { hasPendingSaves, settlePendingSaves } from '@/lib/safeStorage';
 
 const fixture = vi.hoisted(() => ({ day: '2026-11-15', pool: [] as PackPlayer[], load: undefined as (() => Promise<PackPlayer[]>) | undefined }));
 vi.mock('@/lib/dateUtils', async importOriginal => ({
@@ -156,6 +157,89 @@ describe('Mystery Box daily draft saves', () => {
     expect(localStorage.getItem(otherDay)).toBe(bytes([{ slot: null }]));
   });
 
+  it('keeps an ignored ordinary placement available for the same save before a refresh', async () => {
+    const view = await mount();
+    expect(open(view)).not.toBeNull();
+    const before = saved();
+    const setItem = Storage.prototype.setItem;
+    const ignore = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, value) {
+      if (name !== key) setItem.call(this, name, value);
+    });
+    const slot = useFirstSlot(view);
+    const expected = bytes([{ slot }]);
+    expect(ignore).toHaveBeenLastCalledWith(key, expected);
+    expect(view.result.current.filled).toBe(1);
+    expect(saved()).toBe(before);
+    expect(hasPendingSaves()).toBe(true);
+    act(() => expect(settlePendingSaves()).toBe(false));
+
+    ignore.mockRestore();
+    act(() => expect(settlePendingSaves()).toBe(true));
+    expect(saved()).toBe(expected);
+    expect(hasPendingSaves()).toBe(false);
+    view.unmount();
+    const reopened = await mount();
+    expect(reopened.result.current.filled).toBe(1);
+    expect(saved()).toBe(expected);
+  });
+
+  it('holds an ignored last discard and records its score exactly when refresh confirms the retry', async () => {
+    const decisions = Array.from({ length: 14 }, () => ({ slot: null }));
+    const before = bytes(decisions, true);
+    localStorage.setItem(key, before);
+    const view = await mount();
+    const set = Storage.prototype.setItem;
+    const ignore = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, value) {
+      if (name !== key) set.call(this, name, value);
+    });
+    act(() => view.result.current.discard());
+    const expected = bytes([...decisions, { slot: null }]);
+    expect(ignore).toHaveBeenLastCalledWith(key, expected);
+    expect(saved()).toBe(before);
+    expect(view.result.current.finished).toBe(false);
+    expect(recordCompletion).not.toHaveBeenCalled();
+    expect(hasPendingSaves()).toBe(true);
+
+    ignore.mockRestore();
+    act(() => {
+      expect(settlePendingSaves()).toBe(true);
+      expect(saved()).toBe(expected);
+      expect(recordCompletion).toHaveBeenCalledExactlyOnceWith('/mystery-box', 450, 'Fixture Manager', 0);
+    });
+    view.unmount();
+    const reopened = await mount();
+    expect(reopened.result.current.finished).toBe(true);
+    expect(saved()).toBe(expected);
+    expect(recordCompletion).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not pay again when a peer accepted the exact same held final choice', async () => {
+    const decisions = Array.from({ length: 14 }, () => ({ slot: null }));
+    const before = bytes(decisions, true);
+    localStorage.setItem(key, before);
+    const firstTab = await mount();
+    const peer = await mount();
+    const set = Storage.prototype.setItem;
+    const ignore = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, value) {
+      if (name !== key) set.call(this, name, value);
+    });
+    act(() => firstTab.result.current.discard());
+    expect(hasPendingSaves()).toBe(true);
+    expect(recordCompletion).not.toHaveBeenCalled();
+    ignore.mockRestore();
+
+    act(() => peer.result.current.discard());
+    const accepted = bytes([...decisions, { slot: null }]);
+    expect(saved()).toBe(accepted);
+    expect(recordCompletion).toHaveBeenCalledTimes(1);
+    const writes = vi.spyOn(Storage.prototype, 'setItem');
+    act(() => expect(settlePendingSaves()).toBe(true));
+    expect(firstTab.result.current.finished).toBe(true);
+    expect(saved()).toBe(accepted);
+    expect(writes).not.toHaveBeenCalled();
+    expect(recordCompletion).toHaveBeenCalledTimes(1);
+  });
+
   it('bases restored-completion detection on the mounted draft while the pack pool loads', async () => {
     const decisions = Array.from({ length: 14 }, () => ({ slot: null }));
     localStorage.setItem(key, bytes(decisions, true));
@@ -294,7 +378,7 @@ describe('Mystery Box Daily swap', () => {
     expect(localStorage.getItem(swapKey)).toBe(blocked);
   });
 
-  it('holds a refused final swap on the board and saves the same upgrade on retry', async () => {
+  it.each(['throws', 'ignores'])('holds a final swap when the browser %s and saves the same upgrade on retry', async refusal => {
     const swapKey = setSwapDeck();
     const decisions = [...startingDecisions, { slot: null }, { slot: null }, { slot: null }];
     const raw = bytes(decisions, true);
@@ -303,8 +387,8 @@ describe('Mystery Box Daily swap', () => {
     const swap = await board.findByRole('button', { name: /Swap in.*Starter CB 3.*\+22 OVR/ });
     const setItem = Storage.prototype.setItem;
     const refused = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, value) {
-      if (name === swapKey) throw new DOMException('Unavailable', 'QuotaExceededError');
-      setItem.call(this, name, value);
+      if (name !== swapKey) setItem.call(this, name, value);
+      else if (refusal === 'throws') throw new DOMException('Unavailable', 'QuotaExceededError');
     });
     fireEvent.click(swap);
     expect(localStorage.getItem(swapKey)).toBe(raw);

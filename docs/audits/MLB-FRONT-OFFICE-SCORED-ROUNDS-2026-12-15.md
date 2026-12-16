@@ -1,0 +1,17 @@
+# MLB Front Office regular-season run reports
+
+Classic MLB previously stored the winner of a booked game, its round and the modeled round window when known. The earlier rotation and bullpen decisions referred to those winners. The October record stored series wins and optional starter decisions. None of those earlier records had per-game runs.
+
+Newly opened MLB Front Office careers record home and away runs for their six booked club games per regular round. The simulator keeps the original winner draw and uses that draw to seed a separate stream for the existing baseball run law. The accepted winner determines which samples qualify. Roster changes, injuries, standings and October continue to use their original random stream. The round opens through the shared completed-match reader after the storage write is confirmed. The stored report associates each score with the original fixture index and clubs. [Engine](../../src/lib/mlbFrontOffice.ts) · [Run law](../../src/lib/season/mlbScoring.ts) · [Scored report](../../src/lib/mlbFoRoundRuns.ts)
+
+The winter archive carries the accepted regular scores together with the booked winners, known round windows and independent October recap. Its reader checks each round of runs against those winners and original sides. An inconsistent score receipt leaves the earlier winners and window readable. Older careers still use the records they saved. The classic engine has no individual fixture dates inside the round window and the October results remain series totals. [Archive](../../src/lib/mlbFoRoundArchive.ts)
+
+## Verification
+
+Five keyed samples of 20,000 games each measured 4.543 to 4.560 runs per club per game, 26.7% to 27.8% one-run finals, 8.9% to 9.4% shutouts and 12.3% to 12.7% games with a side scoring at least 10. The sample repeated tests the conditional score law independently of the engine's results. [Source cases](../../src/components/mlb-front-office/MlbRoundRuns.test.tsx)
+
+The paired engine check passed through 27 rounds and 162 club results. It compared the same schedules, rotation decisions, roster and league snapshots, October results and random draws into the offseason. An earlier source run timed out in the mounted opening check and in two existing athlete score-law checks during concurrent verification. The exact build's serialized source run passed all 3 scored-round cases and all 23 existing MLB athlete score-law cases.
+
+Native Chromium passed at 390 and 1280 pixels on the exact local build `index-C9yyG7AX.js` with SHA256 `efe5bc47aed97cb53629148bcba04383116902bd2d048070b68448f656e447e9`. The browser saw the saved Round 27 report before winter, compared all 162 runs in the rollover payload, and reopened the same game rows and modeled windows. The native rollover and a newly opened franchise each retried the original bytes after a refused write. A contradictory scores receipt withheld only that round's runs. The winner rows, the round window, the 11 October series and the other round remained readable. The earlier undated fixture reopened the saved winners with exact bytes.
+
+The immutable predecessor `index-B-mkCiJa.js` with SHA256 `57fdc6a3e1da3ff789518c27979fccb87e148c08f3cdbdf2a926a410b9d9ed7b` failed at the first active Round 27 comparison. It showed the six original winners and losses, including Boston's win over Cleveland, without the new run pairs such as 5-0. [Native runner](../../scripts/qa/playMlbRoundArchive.mjs)

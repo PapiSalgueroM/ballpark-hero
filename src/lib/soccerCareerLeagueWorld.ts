@@ -109,7 +109,7 @@ export function leagueWorldOrder(world: CareerLeagueWorld, league: string, playe
 
 /** Finish exactly once. A supplied order comes from the very final table
  *  Season Centre displays; all other leagues use the fictional world form. */
-export function finishLeagueWorld(world: CareerLeagueWorld, playerName: string, clubs: ClubData[], played?: { league: string; order: string[] }): CareerLeagueWorld {
+export function finishLeagueWorld(world: CareerLeagueWorld, playerName: string, clubs: ClubData[], played?: { league: string; order: string[]; promotion?: ChampionshipPromotionReceipt }): CareerLeagueWorld {
   const leagues = Object.fromEntries(Object.entries(world.leagues).map(([league, members]) => [league, [...members]]));
   const movements: LeagueMovement[] = [];
   let englishPromotion: ChampionshipPromotionReceipt | undefined;
@@ -119,12 +119,18 @@ export function finishLeagueWorld(world: CareerLeagueWorld, playerName: string, 
     return supplied && supplied.length === members.length && new Set(supplied.map(clubKey)).size === members.length && supplied.every(n => members.some(m => same(m, n)))
       ? supplied.map(n => members.find(m => same(m, n))!) : leagueWorldOrder(world, league, playerName, clubs);
   };
+  if (played?.promotion) {
+    const promotion = readPromotionReceipt(played.promotion, world.year);
+    const order = orderFor('Championship');
+    if (!promotion || played.league !== 'Championship' || world.championshipPromotionRules !== CHAMPIONSHIP_PROMOTION_2026
+      || ![...promotion.automatic, ...promotion.seeds].every((club, index) => same(club, order[index]))) return world;
+  }
   for (const p of PYRAMIDS) {
     const down = orderFor(p.upper).slice(-p.count);
     const lowerOrder = orderFor(p.lower);
     let up = lowerOrder.slice(0, p.count);
     if (p.lower === 'Championship' && world.championshipPromotionRules === CHAMPIONSHIP_PROMOTION_2026) {
-      const receipt = simulateChampionshipPromotion(lowerOrder, playerName, world.year);
+      const receipt = played?.promotion ?? simulateChampionshipPromotion(lowerOrder, playerName, world.year);
       const winner = promotionWinner(readPromotionReceipt(receipt, world.year)?.playoffs);
       if (receipt && winner) {
         englishPromotion = receipt;
@@ -160,6 +166,13 @@ function wholeWorld(world: CareerLeagueWorld | undefined): world is CareerLeague
     return Array.isArray(names) && names.length === initialMembers(league).length && names.every(n => typeof n === 'string' && !!n.trim())
       && (world.championshipPromotionRules !== CHAMPIONSHIP_PROMOTION_2026 || new Set(names.map(clubKey)).size === names.length);
   }));
+}
+
+export function matchesPlayedChampionshipWorld(world: CareerLeagueWorld | undefined, year: number, members: readonly string[]): boolean {
+  if (!wholeWorld(world) || world.year !== year || world.championshipPromotionRules !== CHAMPIONSHIP_PROMOTION_2026) return false;
+  const lower = new Set(world.leagues.Championship.map(clubKey));
+  return lower.size === members.length && members.every(club => lower.has(clubKey(club)))
+    && world.leagues['Premier League'].every(club => !lower.has(clubKey(club)));
 }
 
 /** A year with no played season behind it (a ban, a prison year) is finished
@@ -279,7 +292,9 @@ export function settleLeagueWorld(career: CareerState, clubs: ClubData[], row: S
   if (!world || world.year !== row.year) return;
   const snapshot = readLeagueWorldSeason(row);
   const order = snapshot ? tableOrder ?? settledLeagueOrder(world, snapshot.league, career.playerName, clubs, row) : undefined;
-  const next = finishLeagueWorld(world, career.playerName, clubs, snapshot && order ? { league: snapshot.league, order } : undefined);
+  const next = finishLeagueWorld(world, career.playerName, clubs, snapshot && order
+    ? { league: snapshot.league, order, promotion: snapshot.englishPromotion } : undefined);
+  if (next === world) return;
   if (snapshot) {
     snapshot.movements = next.movements.map(m => ({ ...m, club: snapshot.members.find(n => same(n, m.club)) ?? m.club })).filter(m => m.from === snapshot.league);
     if (next.englishPromotion && (snapshot.league === 'Championship' || snapshot.league === 'Premier League')) {

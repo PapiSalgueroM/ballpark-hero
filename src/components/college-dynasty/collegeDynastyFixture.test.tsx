@@ -68,6 +68,11 @@
  * All 104 football and 100 basketball steps still run. Both first move on
  * the third game press, in markup, text and save only. Later scores can
  * reflect the current ratings, and rollover only advances class years.
+ *
+ * The December 12 refresh was recorded on a7f8fb237, before the world ID
+ * change. Its school picker and opening ratings already differed from the
+ * previous fixture. All 204 current steps match that independent recording
+ * after the valid optional world ID is removed from the comparison copy.
  */
 import type { ComponentType } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -78,8 +83,13 @@ import path from 'node:path';
 import CfbDynastyBoard from '@/components/cfb-dynasty/CfbDynastyBoard';
 import CbbDynastyBoard from '@/components/cbb-dynasty/CbbDynastyBoard';
 import { initCfb, CFB_SCHOOL_MAP } from '@/lib/cfbDynasty';
+import { readCfbSeasonArchive } from '@/lib/cfbSeasonArchive';
+import { isCbbSeasonCalendar, readCbbPostseasonCalendar } from '@/lib/cbbSeasonCalendar';
+import { readCbbSeasonArchive } from '@/lib/cbbSeasonArchive';
+import { isCfbSeasonCalendar } from '@/lib/cfbSeasonCalendar';
 import { initCbb, CBB_SCHOOL_MAP } from '@/lib/cbbDynasty';
 import { makeIdMinter } from '@/lib/entityIds';
+import { isSimulationWorldId } from '@/lib/simulationWorldId';
 
 /* What the board hands the three things it does not draw itself. Kept as
    the latest value rather than a log of calls, so the count of renders is
@@ -167,6 +177,13 @@ function run(sport: Sport): Step[] {
     const kept = view.container.cloneNode(true) as HTMLElement;
     const seatNodes = [...kept.querySelectorAll('[data-college-seat]')];
     seatNodes.forEach(n => n.remove());
+    // The earlier walkthrough predates the separately verified archives and calendars.
+    kept.querySelectorAll('[data-cfb-season-archive], [data-cbb-season-archive], [data-college-schedule-date], [data-college-date-advance], [data-cbb-postseason-calendar]').forEach(n => n.remove());
+    if (sport.name === 'cbb') {
+      const datedPostseason = [...kept.querySelectorAll('p > button')]
+        .find(control => txt(control) === 'Start dated postseason');
+      datedPostseason?.parentElement?.remove();
+    }
     const html = kept.innerHTML;
     /* The text without the celebration keyframes, so the head reads as the screen does. */
     const shown = kept.cloneNode(true) as HTMLElement;
@@ -176,11 +193,36 @@ function run(sport: Sport): Step[] {
     let seatInSave = false;
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed?.st && Object.prototype.hasOwnProperty.call(parsed.st, 'seat')) {
-        if (JSON.stringify(parsed) !== raw) throw new Error(`${sport.name} ${step}: the save is not what JSON.stringify writes, so setting st.seat aside could move its hash`);
+      seatInSave = !!parsed?.st && Object.prototype.hasOwnProperty.call(parsed.st, 'seat');
+      const worldInSave = !!parsed?.st && Object.prototype.hasOwnProperty.call(parsed.st, 'worldId');
+      const archiveInSave = !!parsed?.st && Object.prototype.hasOwnProperty.call(parsed.st, 'completedSeasons');
+      const calendarInSave = !!parsed?.st && Object.prototype.hasOwnProperty.call(parsed.st, 'calendar');
+      const postseasonCalendarInSave = !!parsed?.st && Object.prototype.hasOwnProperty.call(parsed.st, 'postseasonCalendar');
+      if (seatInSave || worldInSave || archiveInSave || calendarInSave || postseasonCalendarInSave) {
+        if (JSON.stringify(parsed) !== raw) throw new Error(`${sport.name} ${step}: the comparison expects the exact JSON serialization`);
+        if (worldInSave && !isSimulationWorldId(parsed.st.worldId)) throw new Error(`${sport.name} ${step}: malformed world identity`);
         delete parsed.st.seat;
+        // The save-lock tests cover the generated ID and its legacy shape.
+        delete parsed.st.worldId;
+        if (archiveInSave) {
+          const archive = sport.name === 'cfb' ? readCfbSeasonArchive(parsed.st) : readCbbSeasonArchive(parsed.st);
+          if (!Array.isArray(parsed.st.completedSeasons) || !parsed.st.completedSeasons.length
+            || archive.length !== parsed.st.completedSeasons.length)
+            throw new Error(sport.name + ' ' + step + ': malformed completed season receipt');
+          delete parsed.st.completedSeasons;
+        }
+        if (calendarInSave) {
+          const valid = sport.name === 'cfb' ? isCfbSeasonCalendar : isCbbSeasonCalendar;
+          if (!valid(parsed.st.calendar, parsed.st.season))
+            throw new Error(sport.name + ' ' + step + ': malformed scheduled calendar');
+          delete parsed.st.calendar;
+        }
+        if (postseasonCalendarInSave) {
+          if (sport.name !== 'cbb' || !readCbbPostseasonCalendar(parsed.st.postseasonCalendar, parsed.st.season))
+            throw new Error(sport.name + ' ' + step + ': malformed postseason calendar');
+          delete parsed.st.postseasonCalendar;
+        }
         raw = JSON.stringify(parsed);
-        seatInSave = true;
       }
     }
     SEAT_FACTS[sport.name].push({ step, seatInSave, removed: seatNodes.map(n => n.getAttribute('data-college-seat') ?? '') });
@@ -292,6 +334,7 @@ function run(sport: Sport): Step[] {
   /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
   const old: any = JSON.parse(recapSave);
   delete old.postseason; delete old.march;
+  if (sport.name === 'cfb') { delete old.st.completedSeasons; delete old.st.calendar; }
   localStorage.setItem(sport.key, JSON.stringify(old));
   view = render(<sport.Board />);
   snap('old recap save');

@@ -1,0 +1,18 @@
+# 2026/27 Championship senior registration snapshot
+
+The September 8 EFL register contains 572 senior entries across 24 clubs. The join corroborated 533 players, with 18 to 25 named players per club. For most included players, the ESPN season squad confirms the identity and its position group agrees with the club's first-team squad in the recorded English Wikipedia revision. Individual entries with two additional linked checks are recorded in the receipt. Position groups are goalkeeper, defender, midfielder and forward. [EFL publication](https://www.efl.com/news/2026/september/08/efl-squad-list--season-2026-27/) · [September register](https://images.gc.eflservices.co.uk/c0eadad0-aba0-11f1-ab8f-c3717d4e1e2b.pdf) · [ESPN league field](https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams) · [Championship club pages](https://en.wikipedia.org/wiki/2026%E2%80%9327_EFL_Championship#Teams)
+
+The [receipt](../../scripts/data/championshipSeniorSquads2026.receipt.json) records the numbered PDF page, source URLs, ESPN response hashes, Wikipedia revision and exclusion details for every club. The extractor reads the PDF's physical pages 2 to 48 and counts only consecutive rows on pages headed In Squad Players. The two comparison sources can include academy players and post-registration squad changes. The join requires the September registration for every row, ignores players listed only in academy or loan-out sections and uses reviewed aliases where a legal name differs from the display name. The cross-check uses factual squad rows, without publisher graphics or personal data beyond the professional player's name and assigned source group.
+
+Thirty-nine registered entries were withheld. Twenty-six still have conflicting broad positions, 11 lack an independent position in the compared lists, one does not have a secure identity match and one was out on loan. The individually reviewed exceptions include two sourced namesakes. Southampton lists its Jack Stephens as a defender, and Sheffield United reporting and match data identify Adam Rhys Davies as a goalkeeper. The ESPN entries for those two names had different positions and dates of birth, so the game uses registration-based IDs for those identities. These gaps leave room for clearly identified simulated role slots. Shirt numbers, exact positions, wages, injuries, ratings and birth dates are outside this signed dataset. The separate [Wolves birth-date audit](WOLVES-CHAMPIONSHIP-PLAYER-CHECK-2026-12-09.md) reports 21 of 24 confirmed dates. All 24 Wolves identities and broad positions passed this join, which does not use birthdays. Wikipedia first-team rows are credited to their contributors and linked to revision IDs in the receipt. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+
+## Reproduce
+
+The extractor requires Python and `pypdf`. Keep the source copies outside the repository. The source directory uses `efl-september.pdf`, `espn-teams.json`, and files named `espn-<team id>.json` and `wiki-<team id>.html`. The third-party source pages can change. The hashes identify the exact copies used for this edition.
+
+```powershell
+python scripts/genChampionshipSeniorSquads.py <source-directory> --check
+node scripts/simChampionshipSeniorSquads.mjs
+```
+
+The offline simulation checks the 24-club fixture field, every registered and verified count, unique player IDs, verified goalkeeper presence at each club and the generated data digest. Run the negative control with `CHAMPIONSHIP_ROSTER_CONTROL=wrong-role` to substitute the first verified goalkeeper's position in memory. The integrity check must reject the change.

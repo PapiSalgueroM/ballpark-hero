@@ -56,6 +56,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build, transform } from 'esbuild';
+import ts from 'typescript';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTROL = process.env.CAREER_DEADEND_CONTROL || '';
@@ -259,7 +260,7 @@ console.log('4) every phase whose bar shows the Next button gets a handler that 
   const barAt = pageSrc.indexOf('data-career-action-bar=');
   const genericAt = barAt < 0 ? -1 : pageSrc.indexOf(') : showActionButton ? (', barAt);
   const genericBtn = genericAt < 0 ? '' : pageSrc.slice(genericAt, pageSrc.indexOf('</Button>', genericAt));
-  const prop = genericBtn.match(/<Button onClick=\{(\w+)\}/)?.[1];
+  const prop = genericBtn.match(/<Button onClick=\{(?:\w+ \? \w+ : )?(\w+)\}/)?.[1];
   const handlerName = prop ? pageSrc.match(new RegExp(`${prop}=\\{(\\w+)\\}`))?.[1] : undefined;
   if (genericAt < 0 || !prop || !handlerName) {
     console.error('could not find the action bar, its generic Next button or the handler wired to it; refusing to run rather than pass on nothing');
@@ -267,28 +268,26 @@ console.log('4) every phase whose bar shows the Next button gets a handler that 
   }
   const own = new Set([...pageSrc.slice(barAt, genericAt).matchAll(/career\.phase === "([a-z_]+)" \?/g)].map(m => m[1]));
   const generic = [...withButton].filter(p => !own.has(p));
-  /* The handler's own text, from its arrow to its closing brace, with
-     comments and strings skipped so an apostrophe in a comment cannot
-     unbalance the count. */
-  const declAt = pageSrc.indexOf(`const ${handlerName} = `);
-  const arrowAt = declAt < 0 ? -1 : pageSrc.indexOf('=>', declAt);
-  const openAt = arrowAt < 0 ? -1 : pageSrc.indexOf('{', arrowAt);
-  let depth = 0, end = -1;
-  for (let i = openAt; openAt >= 0 && i < pageSrc.length; i += 1) {
-    const c = pageSrc[i], d = pageSrc[i + 1];
-    if (c === '/' && d === '*') { i = pageSrc.indexOf('*/', i + 2) + 1; continue; }
-    if (c === '/' && d === '/') { i = pageSrc.indexOf('\n', i); continue; }
-    if (c === '"' || c === "'" || c === '`') {
-      let j = i + 1;
-      while (j < pageSrc.length && pageSrc[j] !== c) j += pageSrc[j] === '\\' ? 2 : 1;
-      i = j; continue;
+  const template = ts.createSourceFile('SoccerCareer.tsx', pageSrc, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const findArrow = name => {
+    const matches = [];
+    function visit(node) {
+      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name
+        && node.initializer && ts.isArrowFunction(node.initializer)) matches.push(node.initializer);
+      ts.forEachChild(node, visit);
     }
-    if (c === '{') depth += 1;
-    if (c === '}') { depth -= 1; if (depth === 0) { end = i; break; } }
+    visit(template);
+    if (matches.length !== 1) throw new Error(`expected one real ${name} handler in the page`);
+    return matches[0];
+  };
+  const handler = findArrow(handlerName);
+  const call = handler.body;
+  if (!ts.isCallExpression(call) || !ts.isIdentifier(call.expression)) {
+    throw new Error(`expected ${handlerName} to forward to the season action`);
   }
-  if (end < 0) { console.error(`could not lift ${handlerName} out of the page; refusing to run`); process.exit(1); }
-  const fnText = pageSrc.slice(pageSrc.indexOf('(', declAt), end + 1);
-  const js = (await transform(`const __h = ${fnText};`, { loader: 'ts' })).code;
+  const action = call.expression.text;
+  const engineAction = findArrow(action);
+  const js = (await transform(`const ${action} = ${engineAction.getText(template)}; const __h = ${handler.getText(template)};`, { loader: 'ts' })).code;
   const compile = new Function('scope', `with (scope) { ${js} return __h; }`);
   const clubs = E.FALLBACK_CLUBS ?? [];
   const stubbed = new Set();

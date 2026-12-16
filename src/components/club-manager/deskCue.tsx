@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 
 /* ─── Round 982: the desk cue, lifted so three desks share one. ───
    The staff room (StaffScreen, Codex) already had the right shape: the press
@@ -36,11 +37,16 @@ export function useDeskCue<K, S extends object>(state: S | null | undefined, hol
   const [cue, setCue] = useState<DeskCue<K> | null>(null);
   const counter = useRef(0);
 
-  /** Run the screen's callback. With `read`, listen for the save it writes;
-      with null (the engine would refuse) just pass the press on. */
-  const press = useCallback((key: K, read: DeskCueRead<S> | null, callback: () => void) => {
-    if (read && state) setRequest({ key, read, before: state });
-    callback();
+  /** Read the next state after the action confirms its write, when it returns an acknowledgement. */
+  const press = useCallback((key: K, read: DeskCueRead<S> | null, callback: () => void | ClubManagerSaveResult) => {
+    const result = callback();
+    if (!read || !state) return;
+    const request = { key, read, before: state };
+    if (result instanceof Promise) {
+      void result.then(saved => { if (saved) setRequest(request); });
+    } else if (result !== false) {
+      setRequest(request);
+    }
   }, [state]);
 
   useLayoutEffect(() => {

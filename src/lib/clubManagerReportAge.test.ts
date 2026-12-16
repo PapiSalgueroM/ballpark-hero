@@ -63,6 +63,16 @@ describe('reported historical Club Manager retirement', () => {
   });
   afterEach(() => { vi.restoreAllMocks(); saveFence.release(SAVE_KEY); });
 
+  it('starts 2015-16 Barcelona with Neymar on the left and keeps a saved position on reload', () => {
+    const initial = startCareer('Barcelona', 'era2015');
+    const neymar = initial.squad.find(player => player.name === 'Neymar')!;
+    expect(neymar.position).toBe('LW');
+    const older = { ...initial, squad: initial.squad.map(player => player.id === neymar.id
+      ? { ...player, position: 'CAM' as const }
+      : player) };
+    expect(roundTrip(older).squad.find(player => player.id === neymar.id)?.position).toBe('CAM');
+  });
+
   it('classifies the first simulated Messi contract expiry separately from retirement and renewal', () => {
     const baked = ERA2010_ROSTERS.Barcelona.find(p => p.n === 'Lionel Messi')!;
     expect(baked.a).toBe(22);

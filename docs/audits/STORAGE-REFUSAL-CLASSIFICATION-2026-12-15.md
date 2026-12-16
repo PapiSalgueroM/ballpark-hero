@@ -1,0 +1,7 @@
+# Storage write and refusal checks
+
+The production-shaped scan now finds 166 guarded or verified local storage write sites in 123 files, with zero unguarded writes. Section 7 found 137 refusal keys in 71 files. It checked 41 keys named to the writer that retries them, 96 keys whose outcome remains at the prior accepted state or whose retry is owned by the shared writer, and zero outstanding owed keys.
+
+The earlier exact run reported 43 unclassified sites. The work traced accepted bytes for observed refusals, added live holds for cases that could lose visible progress, and listed rejected actions against their actual owner. The source gate also checks a retry callback that reaches its writer through local callbacks. Its new negative control leaves the registered retry and its dependencies present while removing the actual call that renews Soccer Perfect Season's save. The gate identifies that detached writer. The existing stale list control also detects an already registered hold. [Storage write scanner](../../scripts/simStorageWrites.mjs)
+
+The exact candidate passed the count and classification checks. The existing missing and unreachable hold controls now target the same US Career board they modify. The narrowed-scan control reads one known source file, detects one refusal key and fails below the floor of 45. Keeping the Soccer Perfect retry registration while disconnecting its writer, duplicating one list key and adding a second uncovered refusal also reached their assigned checks.

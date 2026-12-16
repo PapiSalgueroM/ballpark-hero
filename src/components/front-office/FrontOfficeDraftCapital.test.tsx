@@ -295,6 +295,7 @@ describe('NFL draft capital outcomes', () => {
     const addProspect = (team: string, prospect: engine.Prospect) => {
       const player = prospectToPlayer(prospect, rng)!;
       draftAges.set(player.id, player.age);
+      if (reference.teams[team].picks.shift() === 1) player.rookieOptionEligible = true;
       reference.teams[team].players.push(player);
     };
     let prospects = generateDraftClass(rng, 40, leagueNames(reference));
@@ -306,6 +307,7 @@ describe('NFL draft capital outcomes', () => {
       prospects = remaining.slice(takes.length);
     }
     runOffseason(reference, rng, 'SEA');
+    reference.regularCalendar = { v: 1, sport: 'nfl', opening: '2027-09-09', finalDay: '2028-01-10' };
     expect(draftAges.size).toBe(21);
     for (const team of Object.values(reference.teams)) for (const player of team.players) {
       const age = draftAges.get(player.id);
@@ -315,7 +317,21 @@ describe('NFL draft capital outcomes', () => {
     vi.mocked(Math.random).mockImplementation(() => { const value = actualRandom(); actualTape.push(value); return value; });
     mount(originalSave); open(); pick(); pick(); pick();
     const withoutIds = (value: unknown) => JSON.parse(JSON.stringify(value, (key, item) => key === 'id' ? undefined : item));
-    expect(withoutIds(read().league)).toEqual(withoutIds(reference)); expect(actualTape).toEqual(expectedTape);
+    const { regularSeasonArchive, ...simulated } = read().league as LeagueState;
+    expect(withoutIds(simulated)).toEqual(withoutIds(reference));
+    expect(actualTape).toEqual(expectedTape);
+
+    expect(lg.schedule.flat().every(game => game.winner === '' && game.homeScore === 0 && game.awayScore === 0)).toBe(true);
+    expect(regularSeasonArchive).toEqual([{
+      v: 2, season: lg.season, weeks: lg.schedule.map(() => []), playoffs: expect.any(Object),
+    }]);
+    const recorded = regularSeasonArchive![0].playoffs!.played.flatMap(tie => tie.games.map(game => ({
+      home: tie.home, away: tie.away, ...game,
+    })));
+    expect(recorded).toHaveLength(13);
+    expect(recorded).toEqual(originalSave.postseason.rounds.flatMap(round => round.games.map(
+      ({ home, away, homeScore, awayScore, winner }) => ({ home, away, homeScore, awayScore, winner }),
+    )));
   });
 
   it('spends rival tokens once and moves to the next eligible clubs after exhaustion', () => {

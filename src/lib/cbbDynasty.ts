@@ -8,6 +8,10 @@ import {
 } from './collegeProgram';
 import { CBB_RIVALRY_SERIES } from '@/data/collegeRivalries';
 import { reviewCollegeRatings, type CollegeRatingReview, type CollegeRoundRating } from './collegeSeasonRating';
+import type { CbbPostseasonCalendar, CbbSeasonCalendar } from './cbbSeasonCalendar';
+import type { CbbMarchProgress } from './cbbMarchProgress';
+import type { CbbSeasonReceipt } from './cbbSeasonArchive';
+import { CBB_DYNASTY_COMPETITION_RULES } from './simulationCompetitionRules';
 /**
  * CBB Dynasty engine (2026-08-05). College basketball sibling of
  * cfbDynasty.ts. Real programs, fully fictional generated players (class
@@ -98,9 +102,16 @@ export const CBB_SCHOOLS: CbbSchool[] = [
 
 export const CBB_SCHOOL_MAP = new Map(CBB_SCHOOLS.map(s => [s.id, s]));
 export const CBB_CONFS = ['ACC', 'SEC', 'B1G', 'B12', 'BE', 'MM'] as const;
-export const CBB_ROUNDS = 10;
+export const CBB_ROUNDS = CBB_DYNASTY_COMPETITION_RULES.regularRounds;
 export const CBB_GAMES_PER_ROUND = 2;
 export const DANCE_SIZE = 32;
+export const CBB_MARCH_ROUNDS = [
+  { name: 'Round of 32', games: 16 },
+  { name: 'Sweet 16', games: 8 },
+  { name: 'Elite Eight', games: 4 },
+  { name: 'Final Four', games: 2 },
+  { name: 'National Championship', games: 1 },
+] as const;
 
 /** Round 823: the state each school is in, copied from src/data/colleges.ts
  *  (one row per school, each with its IPEDS unit id) and held against it by
@@ -235,6 +246,7 @@ export type CbbSlateGame = SlateGame;
 export type CbbStaffWindow = StaffWindow;
 
 export interface CbbState {
+  worldId?: string;
   season: number;
   teams: Record<string, CbbTeam>;
   round: number;
@@ -251,6 +263,10 @@ export interface CbbState {
   depth?: number;
   lastRivalry?: CbbRivalryResult | null;
   mySlate?: CbbSlateGame[];
+  calendar?: CbbSeasonCalendar;
+  postseasonCalendar?: CbbPostseasonCalendar;
+  marchProgress?: CbbMarchProgress;
+  completedSeasons?: CbbSeasonReceipt[];
   staffWindow?: CbbStaffWindow | null;
   /** Round 1554: 1 once a season has started keeping league records, which
    *  the conference table then goes by. Absent on every older save, which
@@ -564,8 +580,17 @@ export interface MarchResult {
   myExit: string;              // round name of my exit or 'Champions' or 'Missed the field'
 }
 
-/** Conference tournaments (top four, semis + final), then the 32-team Dance. */
-export function runMarch(st: CbbState, rng: () => number): MarchResult {
+type CbbMarchField = Pick<MarchResult, 'confFinals' | 'autoBids' | 'field'>;
+
+export function cbbMarchField(st: CbbState, autoBids: readonly string[]): string[] {
+  const ranked = cbbRankings(st).map(t => t.id);
+  const bidSet = new Set(autoBids);
+  const atLarge = ranked.filter(id => !bidSet.has(id)).slice(0, DANCE_SIZE - autoBids.length);
+  return ranked.filter(id => bidSet.has(id) || atLarge.includes(id)).slice(0, DANCE_SIZE);
+}
+
+/** The top four in each conference play two semifinals and a final. */
+export function playCbbConferenceFinals(st: CbbState, rng: () => number): CbbMarchField {
   const confFinals: CbbGame[] = [];
   const autoBids: string[] = [];
   for (const conf of CBB_CONFS) {
@@ -577,38 +602,26 @@ export function runMarch(st: CbbState, rng: () => number): MarchResult {
     st.teams[final.winner].confChamp = true;
     autoBids.push(final.winner);
   }
-  const ranked = cbbRankings(st).map(t => t.id);
-  const bidSet = new Set(autoBids);
-  const atLarge = ranked.filter(id => !bidSet.has(id)).slice(0, DANCE_SIZE - autoBids.length);
-  const field = ranked.filter(id => bidSet.has(id) || atLarge.includes(id)).slice(0, DANCE_SIZE);
+  return { confFinals, autoBids, field: cbbMarchField(st, autoBids) };
+}
+
+export function playCbbNationalRound(st: CbbState, rng: () => number, field: readonly string[],
+  played: readonly CbbBracketGame[], round: number): CbbBracketGame[] {
+  const { name, games } = CBB_MARCH_ROUNDS[round];
   const seedOf = new Map(field.map((id, i) => [id, i + 1]));
+  const alive = round === 0 ? field : played.slice(-games * 2).map(game => game.winner)
+    .sort((a, b) => seedOf.get(a)! - seedOf.get(b)!);
+  return Array.from({ length: games }, (_, index) => {
+    const home = alive[index];
+    const away = alive[alive.length - index - 1];
+    const game = playGame(home, away, st, rng, false);
+    return { name, home, away, hs: game.hs, as: game.as, winner: game.winner,
+      homeSeed: seedOf.get(home)!, awaySeed: seedOf.get(away)! };
+  });
+}
 
-  const bracket: CbbBracketGame[] = [];
-  const ROUND_NAMES = ['Round of 32', 'Sweet 16', 'Elite Eight', 'Final Four', 'National Championship'];
-  // straight seeding: 1v32, 2v31... reseeded each round is NOT how it works; use fixed bracket pairing 1v32 etc, winners meet 1/32 vs 16/17 style
-  let alive = [...field]; // in seed order
-  let roundIdx = 0;
-  while (alive.length > 1) {
-    const next: string[] = [];
-    const n = alive.length;
-    for (let i = 0; i < n / 2; i++) {
-      const aId = alive[i];
-      const bId = alive[n - 1 - i];
-      const g = playGame(aId, bId, st, rng, false);
-      bracket.push({
-        name: ROUND_NAMES[Math.min(roundIdx, ROUND_NAMES.length - 1)],
-        home: aId, away: bId, hs: g.hs, as: g.as, winner: g.winner,
-        homeSeed: seedOf.get(aId)!, awaySeed: seedOf.get(bId)!,
-      });
-      next.push(g.winner);
-    }
-    // keep bracket integrity: winners ordered by their original seed
-    next.sort((x, y) => seedOf.get(x)! - seedOf.get(y)!);
-    alive = next;
-    roundIdx += 1;
-  }
-  const champion = alive[0];
-
+export function finishCbbMarch(st: CbbState, { confFinals, autoBids, field }: CbbMarchField, bracket: CbbBracketGame[]): MarchResult {
+  const champion = bracket[bracket.length - 1].winner;
   const finalFour = bracket.filter(g => g.name === 'Final Four').flatMap(g => [
     { team: g.home, seed: g.homeSeed }, { team: g.away, seed: g.awaySeed },
   ]);
@@ -626,19 +639,32 @@ export function runMarch(st: CbbState, rng: () => number): MarchResult {
   return { confFinals, autoBids, field, bracket, champion, cinderella, myExit };
 }
 
+/** Conference tournaments, then the same five national rounds used by dated play. */
+export function runMarch(st: CbbState, rng: () => number): MarchResult {
+  const field = playCbbConferenceFinals(st, rng);
+  const bracket: CbbBracketGame[] = [];
+  for (const [round] of CBB_MARCH_ROUNDS.entries()) {
+    bracket.push(...playCbbNationalRound(st, rng, field.field, bracket, round));
+  }
+  return finishCbbMarch(st, field, bracket);
+}
+
 export interface PoyFinalist { name: string; team: string; pos: CbbPos; score: number }
 
-export function poyRace(st: CbbState, rng: () => number): PoyFinalist[] {
+function cbbPoyCandidates(st: CbbState) {
   const past = new Set(st.poyWinners ?? []);
-  const out: PoyFinalist[] = [];
-  for (const t of Object.values(st.teams)) {
-    for (const p of t.players) {
-      if (past.has(p.name)) continue;
-      const score = p.ovr * 1.3 + t.wins * 1.6 + rng() * 8;
-      out.push({ name: p.name, team: t.id, pos: p.pos, score: Math.round(score * 10) / 10 });
-    }
-  }
-  return out.sort((a, b) => b.score - a.score).slice(0, 4);
+  return Object.values(st.teams).flatMap(team => team.players.filter(player => !past.has(player.name))
+    .map(player => ({ player, team: team.id, wins: team.wins })));
+}
+
+export function cbbPoyDrawCount(st: CbbState): number {
+  return cbbPoyCandidates(st).length;
+}
+
+export function poyRace(st: CbbState, rng: () => number): PoyFinalist[] {
+  return cbbPoyCandidates(st).map(({ player, team, wins }) => ({
+    name: player.name, team, pos: player.pos, score: Math.round((player.ovr * 1.3 + wins * 1.6 + rng() * 8) * 10) / 10,
+  })).sort((a, b) => b.score - a.score).slice(0, 4);
 }
 
 // ---- Recruiting ----

@@ -30,7 +30,8 @@
 import './dailyReload/mocks';
 import { recordCompletion, resetMocks } from './dailyReload/mocks';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
-import { act, cleanup, fireEvent } from '@testing-library/react';
+import { act, cleanup, fireEvent, within } from '@testing-library/react';
+import { hasPendingSaves } from '@/lib/safeStorage';
 import { mountPage } from './dailyReload/harness';
 import StadiumTycoon from '@/pages/StadiumTycoon';
 import WonderkidFactory from '@/pages/WonderkidFactory';
@@ -103,7 +104,7 @@ async function settle() {
   }
 }
 
-async function openTab(room: 'stadium' | 'academy' | 'league') {
+async function openTab(room: 'stadium' | 'academy' | 'league' | 'director') {
   const tab = document.querySelector(`[data-room="${room}"]`);
   if (!tab) throw new Error(`no ${room} tab on the page`);
   await act(async () => { fireEvent.click(tab); });
@@ -348,5 +349,39 @@ describe('Stadium Tycoon rooms', () => {
     expect(document.querySelector('[data-club-name-pick]'), 'the picker came back after a reload').toBeNull();
     expect(document.querySelector('[data-league-room]')?.textContent ?? '', 'the picked name is not in the reloaded table').toContain(picked);
     measured(`league tab: ${rows} rows, three names offered, "${picked}" picked, saved and still there after a reload`);
+  }, TEST_MS);
+
+  it('keeps a refused Matchday Director shift while another Tycoon room is open', async () => {
+    localStorage.setItem(TYCOON_SAVE_KEY, save('stadium', 'fresh').raw);
+    const page = mountPage(<StadiumTycoon />, '/stadium-tycoon');
+    const ui = within(page.container);
+    const key = 'dukb-matchday-director-v1';
+    expect(ui.queryByRole('region', { name: 'Matchday Director' })).toBeNull();
+
+    await openTab('director');
+    const director = within(ui.getByRole('region', { name: 'Matchday Director' }));
+    fireEvent.click(director.getByRole('button', { name: /Start Community season/ }));
+    const previous = localStorage.getItem(key);
+    const set = Storage.prototype.setItem;
+    const prevent = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, value) {
+      if (name !== key) set.call(this, name, value);
+    });
+    fireEvent.click(director.getByRole('button', { name: 'Play fixture 1' }));
+    const wanted = prevent.mock.calls.find(([name]) => name === key)?.[1];
+    expect(JSON.parse(wanted!).shifts).toHaveLength(1);
+    expect(hasPendingSaves()).toBe(true);
+    expect(localStorage.getItem(key)).toBe(previous);
+
+    await openTab('league');
+    expect(ui.queryByRole('region', { name: 'Matchday Director' })).toBeNull();
+    expect(hasPendingSaves(), 'the hidden room lost its pending shift').toBe(true);
+    await openTab('director');
+    expect(director.getByRole('button', { name: 'Plan fixture 2' })).toBeVisible();
+    expect(localStorage.getItem(key)).toBe(previous);
+    prevent.mockRestore();
+    fireEvent.click(director.getByRole('button', { name: 'Retry save' }));
+    expect(localStorage.getItem(key)).toBe(wanted);
+    expect(hasPendingSaves()).toBe(false);
+    measured('Matchday Director kept an exact refused shift while League was open');
   }, TEST_MS);
 });

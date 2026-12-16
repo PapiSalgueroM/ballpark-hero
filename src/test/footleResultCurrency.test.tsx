@@ -33,14 +33,14 @@ function state(mode: 'daily' | 'unlimited', gameStatus: 'playing' | 'won' | 'los
     mode, gameStatus, targetPlayer, guesses, dailyTier: 'easy', difficulty: 'easy', maxGuesses: 8,
     switchMode: vi.fn(), changeDifficulty: vi.fn(), makeGuess: vi.fn(), giveUp: vi.fn(), resetGame: vi.fn(),
     availablePlayers: [targetPlayer], guessedPlayerNames: guesses.map(guess => guess.playerName), isLoading: false, isLoadingPool: false,
-    practiceRun: null, practiceSaveFailed: false, practiceComplete: false, practiceReady: false,
+    practiceRun: null, practiceSaveIssue: null, retryPracticeSave: undefined, practiceComplete: false, practiceReady: false,
     startPractice: vi.fn(), advancePractice: vi.fn(), examplePlayer: undefined,
     unlimitedSession: { v: 1, active: mode === 'unlimited', tier: 'easy', decks: { easy: {
       pool: [targetPlayer, ...guessPlayers.filter(player => player.name !== targetPlayer.name)],
       seen: [targetPlayer.name.toLowerCase()],
       current: { target: targetPlayer.name, guesses: guesses.map(guess => guess.playerName), status: gameStatus },
     } } },
-    unlimitedSaveFailed: false, unlimitedRemaining: 8, unlimitedPaused: false, reshuffleUnlimited: vi.fn(),
+    unlimitedSaveIssue: null, retryUnlimitedSave: undefined, unlimitedRemaining: 8, unlimitedPaused: false, reshuffleUnlimited: vi.fn(),
   };
 }
 

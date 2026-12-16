@@ -147,6 +147,9 @@ const NFL_2026: GmLeagueYearDef = {
   ],
 };
 
+export const NBA_2026_TRADE_DEADLINE = '2027-02-11';
+export const NBA_2026_POSTSEASON_WINDOW = { start: '2027-04-13', end: '2027-06-25' } as const;
+
 const NBA_2026: GmLeagueYearDef = {
   sport: 'nba', label: '2026-27', season: 2026,
   regularStart: '2026-10-20', regularEnd: '2027-04-11',
@@ -170,10 +173,9 @@ const NBA_2026: GmLeagueYearDef = {
       thin: 'One source (nba.com).' },
     { id: 'opening', label: 'Opening night', start: '2026-10-20', end: '2026-10-20', halts: false,
       sources: [`${NBACOM}: Oct. 20, start of the regular season`, `${WIKI}: 2026-27 NBA season, regular season from October 20, 2026`, `${ESPN}: Boston at Detroit, 20 October`] },
-    { id: 'deadline', label: 'Trade deadline', start: '2027-02-11', end: '2027-02-11', halts: true,
-      sources: [`${NBACOM}: Feb. 11, NBA trade deadline`],
-      thin: 'One source (nba.com); the Wikipedia season article does not carry it yet.' },
-    { id: 'playoffs', label: 'Play-in and playoffs', start: '2027-04-13', end: '2027-06-25', halts: false,
+    { id: 'deadline', label: 'Trade deadline', start: NBA_2026_TRADE_DEADLINE, end: NBA_2026_TRADE_DEADLINE, halts: true,
+      sources: [`${NBACOM}: Feb. 11, NBA trade deadline`, 'Hoops Wire, NBA sets 2027 trade deadline (5 August 2026): Feb. 11 at 3 p.m. ET'] },
+    { id: 'playoffs', label: 'Play-in and playoffs', ...NBA_2026_POSTSEASON_WINDOW, halts: false,
       sources: [`${NBACOM}: play-in April 13 to 16, playoffs begin April 17`, `${WIKI}: 2026-27 NBA season, play-in April 13 to 16, Finals in June 2027`],
       thin: 'The start is two sourced. The last day is ESPN\'s season window (it closes 26 June 2027 UTC): the Finals dates are not set.' },
   ],

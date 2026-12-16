@@ -1,3 +1,4 @@
+import { afterClubManagerSave } from '@/lib/clubManagerSaveResult';
 import { useEffect, useRef, useState } from 'react';
 import { moneyIn, renewContract, renewalTerms, type CareerState, type MarketPlayer } from '@/lib/clubManager';
 import { type RecruitmentBrief, type RecruitmentCommit } from '@/lib/clubManagerRecruitment';
@@ -73,11 +74,10 @@ export function SuccessionDesk({ career, market, onCommit, onBack }: {
         {terms.years <= years ? <p>The offered deal ends at the same time as his current one.</p>
           : terms.fee > career.budget ? <p>The fee is {cash(terms.fee - career.budget)} over your transfer budget.</p> : <>
             <p>Transfer budget after signing: {cash(Math.round((career.budget - terms.fee) * 10) / 10)}.</p>
-            <button className={button + ' w-full'} onClick={() => {
-              const renewed = onCommit(current => current === career ? renewContract(current, player.id) : null);
+            <button className={button + ' w-full'} onClick={() => afterClubManagerSave(onCommit(current => current === career ? renewContract(current, player.id) : null), renewed => {
               if (renewed) setSelected(player.id);
               setNotice(renewed ? player.name + ' renewed for ' + terms.years + ' years. Signing fee paid: ' + cash(terms.fee) + '.' : 'The renewal could not be saved. Check the save notice and review his deal again.');
-            }}>Renew for {terms.years} years</button>
+            })}>Renew for {terms.years} years</button>
           </>}
       </div>
     </>}

@@ -84,6 +84,7 @@ export function F1DriverSearch({ onGuess, disabled, guesses, currentPuzzle }: Pr
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (disabled || (e.repeat && (e.key === 'Enter' || e.key === ' '))) { e.preventDefault(); return; }
     if (e.key === 'Escape') setShowSuggestions(false);
+    else if (!showSuggestions) return;
     else if (e.key === 'ArrowDown') { e.preventDefault(); setHighlightIndex(i => Math.max(0, Math.min(i + 1, filtered.length - 1))); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setHighlightIndex(i => Math.max(i - 1, 0)); }
     else if (e.key === 'Enter') {

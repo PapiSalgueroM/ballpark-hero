@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import NflMyCareerBoard from '@/components/nfl-my-career/NflMyCareerBoard';
@@ -111,6 +111,7 @@ describe('NFL backup quarterback postseason appearances', () => {
     let draws = 0;
     vi.spyOn(Math, 'random').mockImplementation(() => ++draws === 12 && wildCard ? 0.99 : 0.21);
     fireEvent.click(view.getByRole('button', { name: 'Play the ' + c.year + ' season' }));
+    await waitFor(() => expect(read().seasons).toHaveLength(c.seasons.length + 1));
     const settled = localStorage.getItem(sport.saveKey)!;
     const teamGames = wildCard ? 1 : 4;
     const apps = wildCard ? 0 : 1;

@@ -25,13 +25,13 @@ const controls = {
   human: [board, '    if (!nhlConsumeDraftPick(mine)) return;', '    void mine;', [1, 3, 4, 6, 9, 10, 12, 14]],
   eligible: [engine, '(nhlDraftCapital(league.teams[abbr]) ?? 0) > 0', 'true', [5, 12]],
   ai: [engine, 'nhlConsumeDraftPick(team);', 'void team;', [5], 2],
-  quota: [board, 'persist({ draftClass: nextClass, picksLeft: nextPicks, draftBatchesLeft: beforeBatches - batchCount }, lg, myTeam);', 'persist({ draftClass: nextClass, picksLeft: nextPicks, draftBatchesLeft: 2 }, lg, myTeam);', [3, 4, 6, 9]],
+  quota: [board, 'commitDraft({ draftClass: nextClass, picksLeft: nextPicks, draftBatchesLeft: beforeBatches - batchCount, draftShortlist: shortlist,', 'commitDraft({ draftClass: nextClass, picksLeft: nextPicks, draftBatchesLeft: 2, draftShortlist: shortlist,', [3, 4, 6, 9]],
   batches: [board, '    const batchCount = nextPicks === 0 ? beforeBatches : Math.min(1, beforeBatches);', '    const batchCount = 1;', [1, 3, 9, 12]],
   legacy: [board, '    if (draftBatchesLeft === null && mine.picks.length > picksLeft) mine.picks = mine.picks.slice(-picksLeft);', '    void mine;', [6]],
   duplicate: [board, ' || draftAction.current', '', [10], 3],
   zero: [board, '(picksLeft > 0 && league.teams[myTeam].picks.length > 0)', 'league.teams[myTeam].picks.length > 0', [7]],
-  recovery: [board, '    setDraftClass(cls); persist({ draftClass: cls }, league, myTeam);', '    void cls;', [11]],
-  pool: [board, 'nhlDraftClass(Math.random, Math.max(24, count + 10), leagueNames(lg));', 'nhlDraftClass(Math.random, 24, leagueNames(lg));', [12]],
+  recovery: [board, "    commitDraft({ draftClass: cls, draftShortlist: [] }, league, myTeam, () => {\n      setDraftClass(cls); setDraftFilter('all'); setDraftPage(0); setDraftShortlist([]);\n    });", '    void cls;', [11]],
+  pool: [board, "draftClassFor(lg, worldId.current, Math.max(24, count + 10), 'opening');", "draftClassFor(lg, worldId.current, 24, 'opening');", [12]],
   damaged: [board, damaged, '      void capital; void legacyFinished;', [13]],
   completed: [board, "      persist({ phase: 'hub', draftClass: null, picksLeft: 0, draftBatchesLeft: 0 }, league, myTeam);", '      void league;', [8]],
   spent: [board, '    if (draftBatchesLeft === null && picksLeft === 0) lg.teams[myTeam].picks = [];', '    void lg;', [7]],
@@ -85,7 +85,8 @@ try {
     await writeFile(path.join(folder, 'EngineTrace.ts'), `export * from './Engine';\nimport * as actual from './Engine';\nexport const trace = { ai: [], summers: [], drafts: [], clear() { this.ai.length = 0; this.summers.length = 0; this.drafts.length = 0; } };\nexport function nhlDraftClass(...args) { const result = actual.nhlDraftClass(...args); trace.drafts.push(result.length); return result; }\nexport function nhlAiDraftPicks(...args) { const result = actual.nhlAiDraftPicks(...args); trace.ai.push({ order: [...args[2]], picks: result.picks.map(p => p.prospect.name) }); return result; }\nexport function nhlOffseason(...args) { trace.summers.push(JSON.parse(JSON.stringify(args[0]))); return actual.nhlOffseason(...args); }\n`);
     await writeFile(path.join(folder, 'entry.ts'), `export { run } from '${path.join(root, fixture).replaceAll('\\', '/')}';\nexport * as reference from './Original';\nexport { trace } from './EngineTrace';\n`);
     const built = await build({ entryPoints: [path.join(folder, 'entry.ts')], outfile: path.join(folder, 'product.mjs'), bundle: true, platform: 'node', format: 'esm', packages: 'external', jsx: 'automatic', logLevel: 'silent', metafile: true,
-      alias: { '@/components/nhl-front-office/NhlFrontOfficeBoard': path.join(folder, 'Board.tsx'), '@/lib/nhlFrontOffice': path.join(folder, 'EngineTrace.ts'), '@': path.join(root, 'src') },
+      alias: { '@/components/nhl-front-office/NhlFrontOfficeBoard': path.join(folder, 'Board.tsx'), '@/lib/nhlFrontOffice': path.join(folder, 'EngineTrace.ts'), '@': path.join(root, 'src'),
+        'lz-string': fileURLToPath(import.meta.resolve('lz-string')) },
       plugins: [{ name: 'explicit-quiet-seams', setup(builder) {
         builder.onResolve({ filter: /useGameCompletion|(?:\/|^)completions(?:\.ts)?$|ShareButtons/ }, args => ({ path: args.path, namespace: 'quiet' }));
         builder.onLoad({ filter: /.*/, namespace: 'quiet' }, args => ({ contents: args.path.includes('useGameCompletion') ? 'export const useGameCompletion=()=>undefined;' : args.path.includes('ShareButtons') ? 'export default ()=>null;' : 'export const recordActivity=()=>undefined;', loader: 'js' }));

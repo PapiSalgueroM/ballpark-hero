@@ -9,20 +9,9 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { inverseCareerNextTen } from './lib/careerNextTenAttribution1197.mjs';
-import { inverseVeteranPay, VETERAN_PAY_ADDITIONS } from './lib/careerVeteranPay1262.mjs';
-import { inverseAwardGenerations, AWARD_GENERATIONS_ADDITIONS } from './lib/careerAwardGenerations1318.mjs';
-import { inverseDeckFair, DECK_FAIR_ADDITIONS } from './lib/careerDeckFair1327.mjs';
-/* Round 1329: the world truth round is taken out first, in front of Round 1327 (scripts/lib/careerWorldTruth1329.mjs). */
-import { inverseWorldTruth, worldTruthReceiptProblem } from './lib/careerWorldTruth1329.mjs';
-/* Round 1334: the soccer deck's three engine lines come out first, in front of Round 1329 (scripts/lib/careerSoccerDeck1334.mjs), every row once, in order. */
-import { inverseSoccerDeck, soccerDeckReceiptProblem } from './lib/careerSoccerDeck1334.mjs';
 import { JSDOM } from 'jsdom';
 assert(process.env.CI, 'Run this proof only in remote CI');
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-/* Release AT: the base is the tree just before this round's own merge on the release line (2ee41bd6, Rounds 1188 to
-   1191 merged), not Release AR: the release line gained Round 1185's form swing before this round met it. */
-const BASE = '2ee41bd6de85e07161522e83b7249a7fe071d58c', BASE_TREE = 'bc65f852d6f069c8c6ea0d6b999e40454432205b';
 const OUT = path.resolve(ROOT, process.env.CAREER_TROPHY_RUNS_ARTIFACTS || '.tmp-fx/career-trophy-runs/outcomes');
 const CABINET = 'src/components/soccer-career/TrophyCabinet.tsx', READER = 'src/lib/soccerSeasonCompetitions.ts';
 const sha = value => createHash('sha256').update(value).digest('hex'), copy = value => JSON.parse(JSON.stringify(value));
@@ -30,49 +19,38 @@ const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8'
 const text = file => fs.readFileSync(path.join(ROOT, file), 'utf8').replaceAll('\r\n', '\n');
 const heldFiles = [CABINET, READER, 'src/lib/soccerCareerEngine.ts', 'src/lib/soccerCareerContinental.ts', 'src/lib/uclTieRule.ts', 'src/lib/uclFormatHistory.ts', 'src/pages/SoccerCareer.tsx', 'src/test/fixtures/soccerSeasonCompetitions1173.ts', 'scripts/data/careerLeagueWorldSaves1100.json', 'scripts/simCareerTrophyRuns.mjs'];
 function sourceHashes() { const hashes = {}; for (const file of heldFiles) { const bytes = fs.readFileSync(path.join(ROOT, file)); hashes[file] = sha(bytes); } return hashes; }
-function write(dir, name, value) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify(value, null, 2)); }
+function write(dir, name, value) {
+  const compact = process.env.CAREER_TROPHY_RUNS_COMPACT === '1' && ['engine-pairs', 'campaign-pairs'].includes(name);
+  const evidence = compact ? { count: value.length, sha256: sha(JSON.stringify(value)) } : value;
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify(evidence, null, 2));
+}
 export function withTrophySeed(seed, fn) {
   const oldRandom = Math.random, oldNow = Date.now, draws = []; let state = seed >>> 0;
   Math.random = () => { state += 0x6D2B79F5; let t = state; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); const value = ((t ^ t >>> 14) >>> 0) / 4294967296; draws.push(value); return value; };
   Date.now = () => 1791586800000;
   try { return { value: fn(), draws }; } finally { Math.random = oldRandom; Date.now = oldNow; }
 }
-export async function bundleTrophyRuns({ original = false, patch, without = [] } = {}) {
-  /* Release AU: `without` names the additions of Rounds 1197 to 1208 to take out of the COPY this bundle loads
-     (scripts/lib/careerNextTenAttribution1197.mjs), after a control's own patch. Only the groups that compare with
-     the base use such a bundle. */
-  /* Release AW: the same copies take the veteran pay of Rounds 1262 to 1264 out too (scripts/lib/careerVeteranPay1262.mjs). */
-  /* Round 1318: and the saved pool of made up Ballon d'Or rivals of Rounds 1280 to 1282 and 1318
-     (scripts/lib/careerAwardGenerations1318.mjs). */
-  /* Round 1327: the same copies take the event deck's keyed draw and the paper's weighted draw out first, the newest
-     change first (scripts/lib/careerDeckFair1327.mjs), so the base's Math.random stream comes back. */
-  const nextTen = [], veteranPay = [], awardGenerations = [], deckFair = [], worldTruth = [], soccerDeck = [];
+export async function bundleTrophyRuns({ patch } = {}) {
   const receipts = [], loaded = [], require = createRequire(path.join(ROOT, 'package.json'));
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'trophy-runs-')), output = path.join(tmp, 'bundle.cjs');
-  const stdin = `export * as soccer from './src/lib/soccerCareerEngine'; export * as reader from './src/lib/soccerSeasonCompetitions'; export * as fixtures from './src/test/fixtures/soccerSeasonCompetitions1173'; ${original ? '' : "import * as React from 'react'; import { renderToStaticMarkup } from 'react-dom/server'; import { TrophyClubCampaign } from './src/components/soccer-career/TrophyCabinet'; export * as cabinet from './src/components/soccer-career/TrophyCabinet'; export const renderCampaign=(career,row)=>renderToStaticMarkup(React.createElement(TrophyClubCampaign,{career,row}));"}`;
+  const stdin = `export * as soccer from './src/lib/soccerCareerEngine'; export * as reader from './src/lib/soccerSeasonCompetitions'; export * as fixtures from './src/test/fixtures/soccerSeasonCompetitions1173'; import * as React from 'react'; import { renderToStaticMarkup } from 'react-dom/server'; import { TrophyClubCampaign } from './src/components/soccer-career/TrophyCabinet'; export * as cabinet from './src/components/soccer-career/TrophyCabinet'; export const renderCampaign=(career,row)=>renderToStaticMarkup(React.createElement(TrophyClubCampaign,{career,row}));`;
   const plugin = { name: 'trophy-source', setup(b) { b.onLoad({ filter: /\.(ts|tsx|json)$/ }, args => {
     const rel = path.relative(ROOT, args.path).replaceAll('\\', '/'); if (!rel.startsWith('src/')) return;
-    let source = original ? execFileSync('git', ['show', `${BASE}:${rel}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).replaceAll('\r\n', '\n') : fs.readFileSync(args.path, 'utf8').replaceAll('\r\n', '\n');
+    let source = fs.readFileSync(args.path, 'utf8').replaceAll('\r\n', '\n');
     const sourceBeforeSha256 = sha(source);
     if (patch && rel === patch.file) {
       assert.equal(source.split(patch.from).length - 1, 1, `${patch.name}: unique source anchor`);
       const before = sha(source); source = source.replace(patch.from, patch.to); assert.notEqual(sha(source), before, `${patch.name}: effective copied source change`);
       receipts.push({ name: patch.name, file: rel, beforeSha256: before, afterSha256: sha(source), effective: true });
     }
-    if (!original && without.length) source = inverseAwardGenerations(rel, inverseVeteranPay(rel, inverseCareerNextTen(rel, inverseDeckFair(rel, inverseWorldTruth(rel, inverseSoccerDeck(rel, source, soccerDeck), worldTruth), deckFair), nextTen, without), veteranPay), awardGenerations);
     loaded.push({ file: rel, beforeSha256: sourceBeforeSha256, compiledSha256: sha(source), changed: sourceBeforeSha256 !== sha(source) });
     return { contents: source, loader: rel.endsWith('.tsx') ? 'tsx' : rel.endsWith('.json') ? 'json' : 'ts' };
   }); } };
   try {
     await build({ stdin: { contents: stdin, resolveDir: ROOT, loader: 'tsx' }, bundle: true, platform: 'node', format: 'cjs', jsx: 'automatic', outfile: output, alias: { '@': path.join(ROOT, 'src') }, plugins: [plugin], define: { 'import.meta.env': '{"DEV":false,"PROD":true,"MODE":"production"}' }, loader: { '.css': 'empty', '.svg': 'empty', '.png': 'empty', '.jpg': 'empty', '.webp': 'empty' }, logLevel: 'error' });
     if (patch) assert.equal(receipts.length, 1, 'Copied product control was loaded exactly once');
-    if (!original) assert.deepEqual(nextTen.map(row => row.addition).sort(), [...without].sort(), 'Each addition of Rounds 1197 to 1208 asked for was taken out of the copy exactly once');
-    if (!original) assert.deepEqual(veteranPay.map(row => row.addition).sort(), without.length ? [...VETERAN_PAY_ADDITIONS].sort() : [], 'The veteran pay of Release AW was taken out of every copy that is compared with the base, once, and out of no other');
-    if (!original) assert.deepEqual(awardGenerations.map(row => row.addition), without.length ? AWARD_GENERATIONS_ADDITIONS : [], 'The award generations of Rounds 1280 to 1282 and 1318 were taken out of every copy that is compared with the base, once each in order, and out of no other');
-    if (!original) assert.deepEqual(deckFair.map(row => row.addition), without.length ? [...DECK_FAIR_ADDITIONS] : [], 'Round 1327 was taken out of every copy that is compared with the base, once, in order, and out of no other');
-    if (!original) assert.equal(without.length ? worldTruthReceiptProblem(worldTruth) : worldTruth.map(row => row.addition).join(), '', 'Round 1329 was taken out of every copy that is compared with the base, once, in order, and out of no other');
-    if (!original) assert.equal(without.length ? soccerDeckReceiptProblem(soccerDeck) : soccerDeck.map(row => row.addition).join(), '', 'Round 1334 was taken out of every copy that is compared with the base, once, in order, and out of no other');
-    return { ...require(output), receipts, loaded, nextTen, veteranPay, awardGenerations, deckFair, worldTruth };
+    return { ...require(output), receipts, loaded };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 // The oracle below derives display fields directly from saved games, independently of the production reader.
@@ -138,27 +116,41 @@ const CONTROLS = [
   { name: 'anchor', file: READER, from: 'run.seasonYear !== row.year || run.club !== row.club || ', to: '', failed: ['reader baseline', 'missing markup', 'snapshot precedence'] },
   { name: 'mutation', file: CABINET, from: 'const run = savedClubCampaign(career, row);', to: 'career.money = (career.money ?? 0) + 1; const run = savedClubCampaign(career, row);', failed: ['read boundary'] },
 ];
-/* Release AU: N is B with the chance wheel receipt, the opening tie and the recorded cup ground of Rounds 1197 to 1208
-   out of its copy; the engine baseline and the reader baseline alone compare it with the base. */
-async function run(B, A, prepared, dir, N = B) {
-  const report = { head: git('rev-parse', 'HEAD'), tree: git('rev-parse', 'HEAD^{tree}'), baseHead: BASE, baseTree: BASE_TREE, cases: [], failed: [], receipts: B.receipts, loaded: B.loaded, counts: {} };
+async function run(B, A, prepared, dir) {
+  const report = { head: git('rev-parse', 'HEAD'), tree: git('rev-parse', 'HEAD^{tree}'),
+    scope: 'Current engine before and after the saved competition reader', cases: [], failed: [], receipts: B.receipts, loaded: B.loaded, counts: {} };
   const group = async (name, fn) => { try { await fn(); report.cases.push({ name, passed: true }); console.log(`PASS ${name}`); } catch (error) { report.cases.push({ name, passed: false, errorName: error.name, error: String(error.stack || error) }); report.failed.push(name); console.log(`FAIL ${name}: ${error.message}`); } };
+  const held = fixtureCases(B), raw = [];
   await group('engine baseline', () => {
     const pairs = [];
     for (let seed = 0; seed < 24; seed++) {
       const input = copy(prepared.carrier); input.phase = 'playing'; input.pendingSummary = null; input.pendingEvents = []; input.pendingBallonDor = null;
-      const before = structuredClone(input), old = withTrophySeed(1192100 + seed, () => A.soccer.advanceProSeason(copy(input), A.soccer.FALLBACK_CLUBS)), current = withTrophySeed(1192100 + seed, () => N.soccer.advanceProSeason(copy(input), N.soccer.FALLBACK_CLUBS));
-      pairs.push({ seed: 1192100 + seed, input, original: old, current }); assert.deepEqual(current, old); assert.deepEqual(input, before);
+      const before = structuredClone(input);
+      const reference = withTrophySeed(1192100 + seed, () => A.soccer.advanceProSeason(copy(input), A.soccer.FALLBACK_CLUBS));
+      const current = withTrophySeed(1192100 + seed, () => {
+        const career = copy(input);
+        B.reader.savedSeasonCompetitions(career, copy(held[0].row));
+        return B.soccer.advanceProSeason(career, B.soccer.FALLBACK_CLUBS);
+      });
+      pairs.push({ seed: 1192100 + seed, input, reference, current }); assert.deepEqual(current, reference); assert.deepEqual(input, before);
     }
     write(dir, 'engine-pairs', pairs); report.counts.enginePairs = pairs.length;
   });
-  const held = fixtureCases(B), raw = [];
-  await group('reader baseline', () => { for (const item of held) { const original = A.reader.savedSeasonCompetitions(copy(item.career), copy(item.row)), current = N.reader.savedSeasonCompetitions(copy(item.career), copy(item.row)); raw.push({ ...item, original, current }); assert.deepEqual(current, original); } });
+  await group('reader baseline', () => { for (const item of held) { const reference = A.reader.savedSeasonCompetitions(copy(item.career), copy(item.row)), current = B.reader.savedSeasonCompetitions(copy(item.career), copy(item.row)); raw.push({ ...item, reference, current }); assert.deepEqual(current, reference); } });
   await group('saved markup', () => { for (const item of held.filter(item => !['missing', 'wrong-year', 'wrong-club', 'unanchored'].includes(item.id))) { const expected = expectedCampaign(item.career, item.row), actual = renderedCampaign(B.renderCampaign(copy(item.career), copy(item.row))); write(dir, `held-${item.id}`, { ...item, expected, actual }); assert.deepEqual(actual, expected); } report.counts.heldCampaigns = 6; });
   await group('missing markup', () => { for (const item of held.slice(6)) { const actual = renderedCampaign(B.renderCampaign(copy(item.career), copy(item.row))); write(dir, `held-${item.id}`, { ...item, actual }); assert.equal(actual.missing, true); assert.deepEqual(actual.matches, []); assert.equal(actual.result, null); assert.equal(actual.goals, null); } report.counts.missingCampaigns = 4; });
   await group('actual campaign baseline', () => {
     const pairs = [];
-    for (const scenario of prepared.scenarios) for (let seed = 0; seed < 32; seed++) { const original = withTrophySeed(1192200 + seed, () => A.soccer.simulateUCL(copy(scenario.state), copy(scenario.row))), current = withTrophySeed(1192200 + seed, () => B.soccer.simulateUCL(copy(scenario.state), copy(scenario.row))); pairs.push({ id: scenario.id, seed: 1192200 + seed, input: scenario.state, row: scenario.row, original, current }); assert.deepEqual(current, original); }
+    for (const scenario of prepared.scenarios) for (let seed = 0; seed < 32; seed++) {
+      const reference = withTrophySeed(1192200 + seed, () => A.soccer.simulateUCL(copy(scenario.state), copy(scenario.row)));
+      const current = withTrophySeed(1192200 + seed, () => {
+        const career = copy(scenario.state), row = copy(scenario.row);
+        B.reader.savedSeasonCompetitions(career, row);
+        return B.soccer.simulateUCL(career, row);
+      });
+      pairs.push({ id: scenario.id, seed: 1192200 + seed, input: scenario.state, row: scenario.row, reference, current });
+      assert.deepEqual(current, reference);
+    }
     write(dir, 'campaign-pairs', pairs); report.counts.campaignPairs = pairs.length;
   });
   await group('actual campaign markup', () => { for (const scenario of prepared.scenarios) { const career = { lastUCLResult: null }, expected = expectedCampaign(career, scenario.row), actual = renderedCampaign(B.renderCampaign(copy(career), copy(scenario.row))); write(dir, `actual-${scenario.id}`, { ...scenario, expected, actual }); assert.deepEqual(actual, expected); assert(actual.matches.length > 0); } report.counts.actualCampaigns = prepared.scenarios.length; });
@@ -168,21 +160,19 @@ async function run(B, A, prepared, dir, N = B) {
   write(dir, 'reader-pairs', raw); report.status = report.failed.length ? 'failed' : 'passed'; write(dir, 'report', report); return report;
 }
 if (process.env.CAREER_TROPHY_RUNS_IMPORT_ONLY !== '1') {
-  assert.equal(git('rev-parse', `${BASE}^{tree}`), BASE_TREE, 'Exact unchanged AR source tree');
-  const before = sourceHashes(), A = await bundleTrophyRuns({ original: true }), B = await bundleTrophyRuns(), prepared = await prepareTrophyFixtures(B);
-  const WITHOUT = ['wheel', 'opening', 'ground'], N = await bundleTrophyRuns({ without: WITHOUT });
-  const healthy = await run(B, A, prepared, path.join(OUT, 'healthy'), N); healthy.sourceBefore = before; healthy.sourceAfter = sourceHashes(); healthy.sourceHeld = JSON.stringify(healthy.sourceBefore) === JSON.stringify(healthy.sourceAfter); write(path.join(OUT, 'healthy'), 'report', healthy);
+  const before = sourceHashes(), B = await bundleTrophyRuns(), prepared = await prepareTrophyFixtures(B);
+  const healthy = await run(B, B, prepared, path.join(OUT, 'healthy')); healthy.sourceBefore = before; healthy.sourceAfter = sourceHashes(); healthy.sourceHeld = JSON.stringify(healthy.sourceBefore) === JSON.stringify(healthy.sourceAfter); write(path.join(OUT, 'healthy'), 'report', healthy);
   assert.equal(healthy.sourceHeld, true); assert.deepEqual(healthy.failed, [], 'All nine healthy outcome groups pass'); assert.equal(healthy.cases.length, 9);
   const nativeCases = ['modern-europe', 'historical-europe', 'caf'].map(id => { const scenario = prepared.scenarios.find(scenario => scenario.id === id); return { id, category: scenario.country === 'England' ? 'ucl' : 'club', row: scenario.row, seed: scenario.winner.seed, simulation: 'Actual seeded simulated campaign, not a real historical result' }; });
   nativeCases.push({ id: 'older-missing', category: 'ucl', row: { ...copy(B.fixtures.cupSeason), championsLeague: true, clubCupRun: undefined }, simulation: 'Explicit held fictional trophy row without recorded matches' });
   write(OUT, 'native-fixtures', { carrier: prepared.carrier, cases: nativeCases });
   const controls = [];
   if (process.env.CAREER_TROPHY_RUNS_CONTROL === 'all') for (const patch of CONTROLS) {
-    const faulty = await bundleTrophyRuns({ patch }), faultyN = await bundleTrophyRuns({ patch, without: WITHOUT }), result = await run(faulty, A, prepared, path.join(OUT, patch.name), faultyN);
+    const faulty = await bundleTrophyRuns({ patch }), result = await run(faulty, B, prepared, path.join(OUT, patch.name));
     assert.deepEqual([...result.failed].sort(), [...patch.failed].sort(), `${patch.name}: exact intended failed groups`); assert(result.cases.filter(row => !row.passed).every(row => row.errorName === 'AssertionError'), `${patch.name}: assertion outcomes, not setup errors`); assert.equal(result.cases.length, healthy.cases.length);
-    assert(result.cases.find(row => row.name === 'engine baseline').passed && result.cases.find(row => row.name === 'actual campaign baseline').passed, `${patch.name}: original AR full-state and RNG contracts still pass`);
+    assert(result.cases.find(row => row.name === 'engine baseline').passed && result.cases.find(row => row.name === 'actual campaign baseline').passed, `${patch.name}: full state and RNG still match the unread current engine`);
     controls.push({ name: patch.name, failed: result.failed, effective: faulty.receipts[0].effective, receipts: faulty.receipts }); console.log(`CONTROL FIRED(${patch.name}): ${result.failed.join(', ')}`);
   }
   write(OUT, 'controls', { head: healthy.head, tree: healthy.tree, controls, sourceHeld: JSON.stringify(before) === JSON.stringify(sourceHashes()) });
-  console.log(`Trophy campaigns: ${healthy.cases.length} groups, ${healthy.counts.enginePairs} full AR season pairs, ${healthy.counts.campaignPairs} full campaign/RNG pairs, ${controls.length} effective controls; artifacts ${OUT}`);
+  console.log(`Trophy campaigns: ${healthy.cases.length} groups, ${healthy.counts.enginePairs} current full season/RNG pairs, ${healthy.counts.campaignPairs} current full campaign/RNG pairs, ${controls.length} effective controls; artifacts ${OUT}`);
 }

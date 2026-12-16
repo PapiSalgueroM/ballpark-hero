@@ -91,7 +91,7 @@
       "MONTPELLIER",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 7
     },
@@ -136,7 +136,7 @@
       "METZ",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 12
     },
@@ -145,7 +145,7 @@
       "ST.ETIENNE",
       "Saint Etienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 13
     },
@@ -181,7 +181,7 @@
       "NANCY",
       "Nancy"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 17
     },
@@ -190,7 +190,7 @@
       "SOCHAUX",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 18
     },
@@ -286,7 +286,7 @@
       "MONTPELLIER",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 6
     },
@@ -322,7 +322,7 @@
       "ST.ETIENNE",
       "Saint Etienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 10
     },
@@ -340,7 +340,7 @@
       "METZ",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 12
     },
@@ -385,7 +385,7 @@
       "SOCHAUX",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 17
     },
@@ -412,7 +412,7 @@
       "NANCY",
       "Nancy"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 20
     }
@@ -499,7 +499,7 @@
       "ST.ETIENNE",
       "Saint Etienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 7
     },
@@ -526,7 +526,7 @@
       "MONTPELLIER",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 10
     },
@@ -544,7 +544,7 @@
       "METZ",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 12
     },
@@ -580,7 +580,7 @@
       "SOCHAUX",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 16
     },
@@ -703,7 +703,7 @@
       "MONTPELLIER",
       "Montpellier Hérault SC"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 7
     },
@@ -739,7 +739,7 @@
       "ST.ETIENNE",
       "AS Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 11
     },
@@ -748,7 +748,7 @@
       "METZ",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 12
     },
@@ -766,7 +766,7 @@
       "SOCHAUX",
       "FC Sochaux-Montbéliard"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 14
     },
@@ -916,7 +916,7 @@
       "METZ",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 8
     },
@@ -997,7 +997,7 @@
       "MONTPELLIER",
       "Montpellier Hérault SC"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 17
     },
@@ -1006,7 +1006,7 @@
       "ST.ETIENNE",
       "AS Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 18
     },
@@ -1024,7 +1024,7 @@
       "SOCHAUX",
       "FC Sochaux-Montbéliard"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 20
     }
@@ -1084,7 +1084,7 @@
       "METZ",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 4
     },
@@ -1102,7 +1102,7 @@
       "MONTPELLIER",
       "Montpellier Hérault SC"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 6
     },
@@ -1138,7 +1138,7 @@
       "GUINGAMP",
       "En Avant Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 10
     },
@@ -1219,7 +1219,7 @@
       "ST.ETIENNE",
       "AS Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 19
     },
@@ -1297,7 +1297,7 @@
       "METZ",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 5
     },
@@ -1342,7 +1342,7 @@
       "MONTPELLIER",
       "Montpellier Hérault SC"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 10
     },
@@ -1360,7 +1360,7 @@
       "GUINGAMP",
       "En Avant Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 12
     },
@@ -1414,7 +1414,7 @@
       "NANCY",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 18
     },
@@ -1474,7 +1474,7 @@
       "FC Metz",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 2
     },
@@ -1564,7 +1564,7 @@
       "Montpellier HSC",
       "Montpellier Hérault SC"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 12
     },
@@ -1600,7 +1600,7 @@
       "En Avant Guingamp",
       "En Avant Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 16
     },
@@ -1717,7 +1717,7 @@
       "Montpellier HSC",
       "Montpellier Hérault SC"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 8
     },
@@ -1735,7 +1735,7 @@
       "FC Metz",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 10
     },
@@ -1744,7 +1744,7 @@
       "AS Nancy-Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 11
     },
@@ -1798,7 +1798,7 @@
       "FC Sochaux-Montbéliard",
       "FC Sochaux-Montbéliard"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 17
     },
@@ -1885,7 +1885,7 @@
       "AS Saint-Etienne",
       "AS Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 6
     },
@@ -1930,7 +1930,7 @@
       "FC Metz",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 11
     },
@@ -1975,7 +1975,7 @@
       "AS Nancy-Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 16
     },
@@ -1993,7 +1993,7 @@
       "Montpellier HSC",
       "Montpellier Hérault SC"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 18
     }
@@ -2107,7 +2107,7 @@
       "En Avant Guingamp",
       "En Avant Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 10
     },
@@ -2125,7 +2125,7 @@
       "FC Metz",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 12
     },
@@ -2173,7 +2173,7 @@
       "AS Saint-Etienne",
       "AS Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "posPrinted": [
       17,
@@ -2284,7 +2284,7 @@
       "FC Sochaux-Montbéliard",
       "FC Sochaux-Montbéliard"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 8
     },
@@ -2329,7 +2329,7 @@
       "Montpellier HSC",
       "Montpellier Hérault SC"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 13
     },
@@ -2356,7 +2356,7 @@
       "En Avant Guingamp",
       "En Avant Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 16
     },
@@ -2365,7 +2365,7 @@
       "FC Metz",
       "FC Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 17
     },
@@ -2448,7 +2448,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 5
     },
@@ -2468,7 +2468,7 @@
       "En Avant Guingamp",
       "Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 7
     },
@@ -2558,7 +2558,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 16
     },
@@ -2679,7 +2679,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 5
     },
@@ -2769,7 +2769,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 14
     },
@@ -2809,7 +2809,7 @@
       "En Avant Guingamp",
       "Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 18
     },
@@ -2829,7 +2829,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 20
     }
@@ -2920,7 +2920,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 6
     },
@@ -2960,7 +2960,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 10
     },
@@ -3020,7 +3020,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 16
     },
@@ -3211,7 +3211,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 12
     },
@@ -3221,7 +3221,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 13
     },
@@ -3241,7 +3241,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 15
     },
@@ -3291,7 +3291,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 20
     }
@@ -3392,7 +3392,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 7
     },
@@ -3432,7 +3432,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 11
     },
@@ -3452,7 +3452,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 13
     },
@@ -3593,7 +3593,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 4
     },
@@ -3603,7 +3603,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 5
     },
@@ -3693,7 +3693,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 14
     },
@@ -3753,7 +3753,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 20
     }
@@ -3914,7 +3914,7 @@
       "Grenoble Foot 38",
       "Grenoble"
      ],
-     "canon": null,
+     "canon": "Grenoble",
      "key": "grenoble",
      "pos": 13
     },
@@ -3924,7 +3924,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 14
     },
@@ -3934,7 +3934,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 15
     },
@@ -3954,7 +3954,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 17
     },
@@ -4065,7 +4065,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 5
     },
@@ -4135,7 +4135,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 12
     },
@@ -4175,7 +4175,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 16
     },
@@ -4185,7 +4185,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 17
     },
@@ -4205,7 +4205,7 @@
       "U.S. Boulogne Cote d'Opale",
       "Boulogne"
      ],
-     "canon": null,
+     "canon": "Boulogne",
      "key": "boulogne",
      "pos": 19
     },
@@ -4215,7 +4215,7 @@
       "Grenoble Foot 38",
       "Grenoble"
      ],
-     "canon": null,
+     "canon": "Grenoble",
      "key": "grenoble",
      "pos": 20
     }
@@ -4296,7 +4296,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 5
     },
@@ -4346,7 +4346,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 10
     },
@@ -4376,7 +4376,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 13
     },
@@ -4386,7 +4386,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 14
     },
@@ -4487,7 +4487,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 1
     },
@@ -4547,7 +4547,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 7
     },
@@ -4587,7 +4587,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 11
     },
@@ -4617,7 +4617,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 14
     },
@@ -4667,7 +4667,7 @@
       "Dijon FCO",
       "Dijon FCO"
      ],
-     "canon": null,
+     "canon": "Dijon",
      "key": "dijon",
      "pos": 19
     },
@@ -4758,7 +4758,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 5
     },
@@ -4798,7 +4798,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 9
     },
@@ -4848,7 +4848,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 14
     },
@@ -4858,7 +4858,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 15
     },
@@ -4888,7 +4888,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 18
     },
@@ -4979,7 +4979,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 4
     },
@@ -5049,7 +5049,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 11
     },
@@ -5089,7 +5089,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 15
     },
@@ -5099,7 +5099,7 @@
       "En Avant Guingamp",
       "Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 16
     },
@@ -5119,7 +5119,7 @@
       "FC Sochaux-Montbéliard",
       "Sochaux"
      ],
-     "canon": null,
+     "canon": "Sochaux",
      "key": "sochaux",
      "pos": 18
     },
@@ -5220,7 +5220,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 5
     },
@@ -5240,7 +5240,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 7
     },
@@ -5270,7 +5270,7 @@
       "En Avant Guingamp",
       "Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 10
     },
@@ -5320,7 +5320,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 15
     },
@@ -5360,7 +5360,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 19
     },
@@ -5461,7 +5461,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 6
     },
@@ -5521,7 +5521,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 12
     },
@@ -5561,7 +5561,7 @@
       "En Avant Guingamp",
       "Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 16
     },
@@ -5581,7 +5581,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 18
     },
@@ -5712,7 +5712,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 8
     },
@@ -5732,7 +5732,7 @@
       "En Avant Guingamp",
       "Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 10
     },
@@ -5772,7 +5772,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 14
     },
@@ -5782,7 +5782,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 15
     },
@@ -5792,7 +5792,7 @@
       "Dijon FCO",
       "Dijon FCO"
      ],
-     "canon": null,
+     "canon": "Dijon",
      "key": "dijon",
      "pos": 16
     },
@@ -5822,7 +5822,7 @@
       "AS Nancy Lorraine",
       "AS Nancy Lorraine"
      ],
-     "canon": null,
+     "canon": "Nancy",
      "key": "nancy",
      "pos": 19
     },
@@ -5933,7 +5933,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 7
     },
@@ -5963,7 +5963,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 10
     },
@@ -5973,7 +5973,7 @@
       "Dijon FCO",
       "Dijon FCO"
      ],
-     "canon": null,
+     "canon": "Dijon",
      "key": "dijon",
      "pos": 11
     },
@@ -5983,7 +5983,7 @@
       "En Avant Guingamp",
       "Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 12
     },
@@ -6063,7 +6063,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 20
     }
@@ -6134,7 +6134,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 4
     },
@@ -6154,7 +6154,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 6
     },
@@ -6174,7 +6174,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 8
     },
@@ -6274,7 +6274,7 @@
       "Dijon FCO",
       "Dijon FCO"
      ],
-     "canon": null,
+     "canon": "Dijon",
      "key": "dijon",
      "pos": 18
     },
@@ -6294,7 +6294,7 @@
       "En Avant Guingamp",
       "Guingamp"
      ],
-     "canon": null,
+     "canon": "Guingamp",
      "key": "guingamp",
      "pos": 20
     }
@@ -6385,7 +6385,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 6
     },
@@ -6405,7 +6405,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 8
     },
@@ -6475,7 +6475,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 15
     },
@@ -6485,7 +6485,7 @@
       "Dijon FCO",
       "Dijon FCO"
      ],
-     "canon": null,
+     "canon": "Dijon",
      "key": "dijon",
      "pos": 16
     },
@@ -6495,7 +6495,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 17
     },
@@ -6642,7 +6642,7 @@
       "Montpellier",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 8
     },
@@ -6662,7 +6662,7 @@
       "Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 10
     },
@@ -6672,7 +6672,7 @@
       "St Etienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 11
     },
@@ -6702,7 +6702,7 @@
       "Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 14
     },
@@ -6762,7 +6762,7 @@
       "Dijon",
       "Dijon FCO"
      ],
-     "canon": null,
+     "canon": "Dijon",
      "key": "dijon",
      "pos": 20
     }
@@ -6913,7 +6913,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 12
     },
@@ -6923,7 +6923,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 13
     },
@@ -6973,7 +6973,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 18
     },
@@ -6983,7 +6983,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 19
     },
@@ -7134,7 +7134,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 11
     },
@@ -7144,7 +7144,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 12
     },
@@ -7345,7 +7345,7 @@
       "Stade de Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 9
     },
@@ -7375,7 +7375,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 12
     },
@@ -7415,7 +7415,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 16
     },
@@ -7626,7 +7626,7 @@
       "Stade DE Reims",
       "Stade de Reims"
      ],
-     "canon": null,
+     "canon": "Reims",
      "key": "reims",
      "pos": 16
     },
@@ -7636,7 +7636,7 @@
       "AS Saint-Étienne",
       "Saint-Étienne"
      ],
-     "canon": null,
+     "canon": "Saint-Etienne",
      "key": "saint-etienne",
      "pos": 17
     },
@@ -7646,7 +7646,7 @@
       "Montpellier Hérault SC",
       "Montpellier"
      ],
-     "canon": null,
+     "canon": "Montpellier",
      "key": "montpellier",
      "pos": 18
     }
@@ -7867,7 +7867,7 @@
       "FC Metz",
       "Metz"
      ],
-     "canon": null,
+     "canon": "Metz",
      "key": "metz",
      "pos": 18
     }

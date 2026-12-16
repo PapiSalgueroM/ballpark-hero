@@ -105,7 +105,8 @@ describe('NBA Front Office named statistics recovery', () => {
       return set.call(this, name, value);
     });
     fireEvent.click(screen.getByRole('button', { name: 'Play Round 19' }));
-    expect(screen.getByRole('button', { name: 'Final stretch + playoffs' })).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent('Franchise progress is not saved');
+    expect(screen.queryByRole('button', { name: 'Final stretch + playoffs' })).toBeNull();
     expect(localStorage.getItem(key) === raw).toBe(true);
     const copy = onlyBackup(raw);
 
@@ -115,6 +116,7 @@ describe('NBA Front Office named statistics recovery', () => {
     expect(random.mock.calls.length).toBe(draws);
     expect(read().league.round).toBe(20);
     expect(read().lastRound.round).toBe(19);
+    expect(screen.getByRole('button', { name: 'Final stretch + playoffs' })).toBeVisible();
     const stats = read().league.stats;
     for (const [club, lines] of Object.entries(packed.lines)) {
       expect(stats.lines[club]).toMatchObject(lines);

@@ -9,6 +9,13 @@ import { MLB_CBT_THRESHOLD_2026 } from './leagueCaps';
 import { makeIdMinter, ensureLeagueEntityIds } from './entityIds';
 /* Round 851: a booked, balanced schedule, shared with the NBA and the NHL. */
 import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
+import { FO_MAX_INJURY_ROUNDS, type FoRoundGameOutcome, type FoRoundInjury, type FoRoundInjuryReceipt } from './foRoundHistory';
+import type { FoRegularCalendar } from './foRegularCalendar';
+import type { MlbArchivedRoundSeason } from './mlbFoRoundArchive';
+import type { MlbDraftEdition, MlbDraftSigning } from './mlbFoDraftArchive';
+import { mlbSeasonRuns, settleMlbFixtureRuns, type MlbFixtureRuns, type MlbSeasonRuns } from './mlbFoRoundRuns';
+import type { MlbOctoberScorebook } from './mlbFoOctoberRuns';
+import { FRONT_OFFICE_COMPETITION_RULES } from './simulationCompetitionRules';
 import { reviewFoRoundRatings, type FoGrowth } from './foRoundRating';
 /* Round 631: dead money and the no way back rule, shared by the four GM sims. */
 import { type CutLedger, cutPlayer, payrollWithDeadCap, rollDeadCap, rosterFullRefusal, signRefusal, tradeRefusal } from './frontOfficeCuts';
@@ -31,7 +38,7 @@ import { type CutLedger, cutPlayer, payrollWithDeadCap, rollDeadCap, rosterFullR
  */
 
 export const MLB_TAX_BASE = MLB_CBT_THRESHOLD_2026; // $M, the 2026 competitive balance tax line; the 3% rise per season in game is the game's own assumption, see leagueCaps.ts
-export const MLB_ROUNDS = 27;
+export const MLB_ROUNDS = FRONT_OFFICE_COMPETITION_RULES.mlb.regularRounds;
 export const MLB_GAMES_PER_ROUND = 6;
 
 export const AL_EAST = ['BAL', 'BOS', 'NYY', 'TBR', 'TOR'];
@@ -52,6 +59,7 @@ export const MLB_DIVISIONS: { name: string; teams: string[] }[] = [
 ];
 
 export type MlbPos = string; // C 1B 2B 3B SS LF CF RF OF DH SP RP CL
+export const MLB_PLAYER_POSITIONS: readonly string[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'OF', 'DH', 'SP', 'RP', 'CL'];
 
 export interface MlbGmPlayer {
   id: string;
@@ -110,6 +118,14 @@ export interface MlbLeague {
       Optional: a league saved before the round finishes that season the old
       way and is booked at its next summer. */
   schedule?: FoSchedule;
+  regularCalendar?: FoRegularCalendar;
+  regularRngVersion?: 1;
+  postseasonRngVersion?: 1;
+  winterRngVersion?: 1;
+  draftArchive?: MlbDraftEdition[];
+  roundArchive?: MlbArchivedRoundSeason[];
+  roundRuns?: MlbSeasonRuns;
+  octoberScoring?: 1;
 }
 
 /* Round 568: this counter used to live at module scope, which restarts on
@@ -430,11 +446,15 @@ export interface MlbRoundReport {
   rotation?: MlbRotationReceipt;
   development?: MlbDevelopmentReceipt;
   bullpen?: string;
+  gameOutcomes?: FoRoundGameOutcome[];
+  injuryReport?: FoRoundInjuryReceipt;
 }
 
 /** Round 1020: what a GM desk may hand a round. Absent, the round plays exactly as it always has. */
 export interface MlbRoundOptions {
   growth?: FoGrowth<MlbGmPlayer>;
+  recordGameOutcomes?: true;
+  recordInjuries?: true;
   /** Strength points added to a club, by abbreviation. */
   edges?: Record<string, number>;
   /** The rounds a man is really out, given the rounds the engine drew. Draws nothing from rng. */
@@ -445,6 +465,7 @@ export interface MlbRoundOptions {
 export interface MlbOffseasonOptions {
   /** The rating points a young man really gains, given the points the engine drew. Draws nothing from rng. */
   growth?: (abbr: string, p: MlbGmPlayer, gain: number) => number;
+  mintReserveId?: () => string;
 }
 
 /* Round 829: a number in [0, 1) from a round's draw, a man's name and a salt,
@@ -468,16 +489,17 @@ function unitHash(seed: number, key: string, salt: number): number {
    man's roll comes from that draw and his own name. Same odds as before
    (2.5 percent a round, out 1 to 4 rounds). Saves from before this round
    keep the old pass, so they play exactly as they did. */
-function rollDepthInjuries(league: MlbLeague, myTeam: string, rng: () => number, notes: string[], opts?: MlbRoundOptions, protectedIds?: Set<string>): void {
+function rollDepthInjuries(league: MlbLeague, myTeam: string, rng: () => number, reportInjury: (player: MlbGmPlayer) => void,
+  opts?: MlbRoundOptions, protectedIds?: Set<string>): void {
   const roundSeed = Math.floor(rng() * 4294967296);
   for (const t of Object.values(league.teams)) {
     for (const p of mlbActivePlayers(t)) {
       if (p.out > 0) { p.out = ilRoundsAfterCountdown(p.out); continue; }
       const risk = t.abbr === myTeam && protectedIds?.has(p.id) ? PROTECTED_INJURY_RISK : DEFAULT_INJURY_RISK;
       if (unitHash(roundSeed, p.name, 1) < risk) {
-        p.out = 1 + Math.floor(unitHash(roundSeed, p.name, 2) * 4);
+        p.out = 1 + Math.floor(unitHash(roundSeed, p.name, 2) * FO_MAX_INJURY_ROUNDS.mlb);
         if (opts?.injuryRounds) p.out = opts.injuryRounds(t.abbr, p, p.out);
-        if (t.abbr === myTeam) notes.push(`🚑 ${p.name} hits the IL for ${p.out} round${p.out === 1 ? '' : 's'}.`);
+        if (t.abbr === myTeam) reportInjury(p);
       }
     }
   }
@@ -486,6 +508,11 @@ function rollDepthInjuries(league: MlbLeague, myTeam: string, rng: () => number,
 export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number, opts?: MlbRoundOptions): MlbRoundReport {
   const abbrs = Object.keys(league.teams);
   const notes: string[] = [];
+  const injuries: FoRoundInjury[] = [];
+  const reportInjury = (player: MlbGmPlayer) => {
+    notes.push(`🚑 ${player.name} hits the IL for ${player.out} round${player.out === 1 ? '' : 's'}.`);
+    if (opts?.recordInjuries) injuries.push([player.id, player.name, player.out]);
+  };
   let myW = 0, myL = 0;
   const deep = Object.values(league.teams).some(t => !!t.depth);
   const planned = mlbRotationPlanned(league, myTeam);
@@ -493,15 +520,15 @@ export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number
   const protect = planned && mlbRotationChoices(league, myTeam);
   const protectedIds = protect ? new Set(mlbStrengthUnits(league.teams[myTeam], MLB_PROTECTED_STARTERS).rot.map(p => p.id)) : undefined;
   if (league.rotationPlan) delete league.rotationPlan;
-  if (deep) rollDepthInjuries(league, myTeam, rng, notes, opts, protectedIds);
+  if (deep) rollDepthInjuries(league, myTeam, rng, reportInjury, opts, protectedIds);
   else {
     for (const t of Object.values(league.teams)) {
       for (const p of mlbActivePlayers(t)) {
         if (p.out > 0) p.out = ilRoundsAfterCountdown(p.out);
         else if (rng() < DEFAULT_INJURY_RISK) {
-          p.out = 1 + Math.floor(rng() * 4);
+          p.out = 1 + Math.floor(rng() * FO_MAX_INJURY_ROUNDS.mlb);
           if (opts?.injuryRounds) p.out = opts.injuryRounds(t.abbr, p, p.out);
-          if (t.abbr === myTeam) notes.push(`🚑 ${p.name} hits the IL for ${p.out} round${p.out === 1 ? '' : 's'}.`);
+          if (t.abbr === myTeam) reportInjury(p);
         }
       }
     }
@@ -515,6 +542,9 @@ export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number
   delete league.bullpenCard;
   const assigned = pen?.calls.some(call => call !== 'auto') ? pen : null;
   const reliefLog: string[][] = [[], []];
+  const gameOutcomes: FoRoundGameOutcome[] = [];
+  const scores = mlbSeasonRuns(league.roundRuns, league.season, myTeam);
+  const ownRuns: MlbSeasonRuns['rounds'][number]['games'] = [];
   const plannedStrength = protectedIds || batting
     ? mlbStrength(league.teams[myTeam], protectedIds ? MLB_PROTECTED_STARTERS : 3, undefined, batting?.bats)
     : undefined;
@@ -525,7 +555,7 @@ export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number
   };
   /* Round 851: the round's booked games (foSchedule.ts); a league saved mid
      season before the round finishes that season the old way. */
-  foPlayRound(league, abbrs, MLB_GAMES_PER_ROUND, rng, (abbr, opp) => {
+  foPlayRound(league, abbrs, MLB_GAMES_PER_ROUND, rng, (abbr, opp, fixtureIndex) => {
     const me = league.teams[abbr];
     const them = league.teams[opp];
     const involved = abbr === myTeam || opp === myTeam;
@@ -537,7 +567,13 @@ export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number
       roundStrength(me, arm) + (opts?.edges?.[abbr] ?? 0),
       roundStrength(them, arm) + (opts?.edges?.[opp] ?? 0),
     );
-    const homeWon = rng() < p;
+    const draw = rng();
+    const homeWon = draw < p;
+    if (involved && league.schedule?.[league.round - 1] && (opts?.recordGameOutcomes || scores)) {
+      const fixture = { fixtureIndex, home: abbr, away: opp, winner: homeWon ? abbr : opp };
+      if (opts?.recordGameOutcomes) gameOutcomes.push(fixture);
+      if (scores) ownRuns.push(settleMlbFixtureRuns(league.season, league.round, fixture, draw));
+    }
     if (arm && assigned) {
       const won = homeWon === (abbr === myTeam);
       reliefLog[arm === assigned.lead ? 0 : 1].push(`G${game + 1} ${assigned.games[game].label} ${won ? 'W' : 'L'}`);
@@ -545,6 +581,10 @@ export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number
     if (homeWon) { me.wins += 1; them.losses += 1; if (abbr === myTeam) myW += 1; if (opp === myTeam) myL += 1; }
     else { me.losses += 1; them.wins += 1; if (abbr === myTeam) myL += 1; if (opp === myTeam) myW += 1; }
   }, () => mlbBookSeason(league, rng));
+  if (scores && scores.rounds.length < MLB_ROUNDS && ownRuns.length === MLB_GAMES_PER_ROUND
+    && !scores.rounds.some(row => row?.round === league.round)) {
+    scores.rounds.push({ round: league.round, games: ownRuns });
+  }
   if (league.inSeasonRatings) reviewFoRoundRatings(league, {
     sport: 'mlb', rounds: MLB_ROUNDS, youngThrough: 25, declineFrom: 33,
     acceleratedFrom: 37, marketDeclineFrom: 33, floor: 63,
@@ -562,7 +602,9 @@ export function simMlbRound(league: MlbLeague, myTeam: string, rng: () => number
   const bullpen = assigned ? `Bullpen card. ${assigned.lead.name}: ${reliefLog[0].join(', ')}. ${assigned.partner.name}: ${reliefLog[1].join(', ')}.`
     : bookedPen?.season === league.season && bookedPen.round === league.round && bookedPen.team === myTeam
       ? 'Bullpen card unavailable. The usual relief unit covered this round.' : undefined;
-  return { myWins: myW, myLosses: myL, notes, ...(rotation ? { rotation } : {}), ...(development ? { development } : {}), ...(bullpen ? { bullpen } : {}) };
+  return { myWins: myW, myLosses: myL, notes, ...(rotation ? { rotation } : {}), ...(development ? { development } : {}),
+    ...(bullpen ? { bullpen } : {}), ...(gameOutcomes.length ? { gameOutcomes } : {}),
+    ...(injuries.length ? { injuryReport: { v: 1, entries: injuries } } : {}) };
 }
 
 export function mlbStandings(league: MlbLeague, group?: string[]): MlbGmTeam[] {
@@ -622,6 +664,7 @@ export interface MlbSeriesResult {
   awayWins: number;
   winner: string;
   october?: MlbOctoberReceipt;
+  runScores?: MlbOctoberScorebook;
 }
 
 export function readMlbOctoberReceipt(series: MlbSeriesResult, team: string): MlbOctoberReceipt | null {
@@ -636,7 +679,8 @@ export function readMlbOctoberReceipt(series: MlbSeriesResult, team: string): Ml
     && (row.aceOverride === undefined || (receipt.mode === 'elimination' && row.aceOverride === true))
     && typeof row.won === 'boolean')) return null;
   const wins = receipt.games.filter(row => row.won).length;
-  return wins === (series.home === team ? series.homeWins : series.awayWins) ? receipt : null;
+  return wins === (series.home === team ? series.homeWins : series.awayWins)
+    && receipt.games.at(-1)?.won === (series.winner === team) ? receipt : null;
 }
 
 type OctoberRotation = {
@@ -648,7 +692,7 @@ type OctoberRotation = {
 
 function playMlbSeries(
   name: string, home: MlbGmTeam, away: MlbGmTeam, rng: () => number, toWins: number,
-  edges?: Record<string, number>, rotation?: OctoberRotation,
+  edges?: Record<string, number>, rotation?: OctoberRotation, scoreScope?: { season: number; round: number },
 ): MlbSeriesResult {
   const homeEdge = edges?.[home.abbr] ?? 0, awayEdge = edges?.[away.abbr] ?? 0;
   const myHome = rotation?.team === home.abbr;
@@ -661,6 +705,7 @@ function playMlbSeries(
   const rest = active?.shortRest;
   const shortRestChance = rest ? odds(rest.strength) : 0;
   const games: OctoberGame[] = [];
+  const runScores: MlbFixtureRuns[] = [];
   let hw = 0, aw = 0;
   while (hw < toWins && aw < toWins) {
     const scheduled = (hw + aw) % chances.length;
@@ -673,7 +718,11 @@ function playMlbSeries(
       if (mustWin && aceRating > active.starters[scheduled].ovr) index = 0;
       shortRest = index === 0 && aceTired;
     }
-    const homeWon = rng() < (shortRest ? shortRestChance : chances[index]);
+    const draw = rng();
+    const homeWon = draw < (shortRest ? shortRestChance : chances[index]);
+    if (scoreScope) runScores.push(settleMlbFixtureRuns(scoreScope.season, scoreScope.round, {
+      fixtureIndex: hw + aw, home: home.abbr, away: away.abbr, winner: homeWon ? home.abbr : away.abbr,
+    }, draw, null));
     if (homeWon) hw += 1; else aw += 1;
     if (active) {
       const pitcher = active.starters[index];
@@ -685,6 +734,7 @@ function playMlbSeries(
   return {
     name, home: home.abbr, away: away.abbr, homeWins: hw, awayWins: aw, winner: hw === toWins ? home.abbr : away.abbr,
     ...(active ? { october: { team: active.team, games, ...(rest ? { mode: 'elimination' } : {}) } } : {}),
+    ...(scoreScope ? { runScores: { v: 1, season: scoreScope.season, round: scoreScope.round, games: runScores } } : {}),
   };
 }
 
@@ -703,22 +753,24 @@ export function runMlbPlayoffs(league: MlbLeague, rng: () => number, edges?: Rec
     rotation.shortRest = { gamesSinceAce: MLB_OCTOBER_REST_GAMES, rating, strength: mlbStrength(club, 3, { ...starters[0], ovr: rating }) };
   }
   if (league.octoberRotation) delete league.octoberRotation;
+  const play = (name: string, home: MlbGmTeam, away: MlbGmTeam, toWins: number) => {
+    const scoreScope = league.octoberScoring === 1 ? { season: league.season, round: MLB_ROUNDS + series.length + 1 } : undefined;
+    const result = playMlbSeries(name, home, away, rng, toWins, edges, rotation, scoreScope);
+    series.push(result);
+    return result;
+  };
   for (const al of [true, false]) {
     const tag = al ? 'AL' : 'NL';
     const s = mlbLeagueSeeds(league, al);
     const T = (i: number) => league.teams[s[i]];
-    const wc1 = playMlbSeries(`${tag} Wild Card 3v6`, T(2), T(5), rng, 2, edges, rotation);
-    const wc2 = playMlbSeries(`${tag} Wild Card 4v5`, T(3), T(4), rng, 2, edges, rotation);
-    series.push(wc1, wc2);
-    const lds1 = playMlbSeries(`${tag}DS`, T(0), league.teams[wc2.winner], rng, 3, edges, rotation);
-    const lds2 = playMlbSeries(`${tag}DS`, T(1), league.teams[wc1.winner], rng, 3, edges, rotation);
-    series.push(lds1, lds2);
-    const lcs = playMlbSeries(`${tag}CS`, league.teams[lds1.winner], league.teams[lds2.winner], rng, 4, edges, rotation);
-    series.push(lcs);
+    const wc1 = play(`${tag} Wild Card 3v6`, T(2), T(5), 2);
+    const wc2 = play(`${tag} Wild Card 4v5`, T(3), T(4), 2);
+    const lds1 = play(`${tag}DS`, T(0), league.teams[wc2.winner], 3);
+    const lds2 = play(`${tag}DS`, T(1), league.teams[wc1.winner], 3);
+    const lcs = play(`${tag}CS`, league.teams[lds1.winner], league.teams[lds2.winner], 4);
     pennants.push(lcs.winner);
   }
-  const ws = playMlbSeries('World Series', league.teams[pennants[0]], league.teams[pennants[1]], rng, 4, edges, rotation);
-  series.push(ws);
+  const ws = play('World Series', league.teams[pennants[0]], league.teams[pennants[1]], 4);
   return { series, champion: ws.winner };
 }
 
@@ -865,13 +917,13 @@ export function mlbExecuteTalksTrade(
 
 export interface MlbProspect { id: string; name: string; pos: MlbPos; age: number; grade: number; trueOvr: number }
 
-export function mlbDraftClass(rng: () => number, size = 24, taken: Set<string> = new Set()): MlbProspect[] {
+export function mlbDraftClass(rng: () => number, size = 24, taken: Set<string> = new Set(), mintId = fid): MlbProspect[] {
   const POS = ['SP', 'SP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'OF', 'OF'];
   const out: MlbProspect[] = [];
   for (let i = 0; i < size; i++) {
     const trueOvr = 69 + Math.floor(rng() * 18);
     out.push({
-      id: fid(), name: mlbGenName(rng, taken), pos: POS[Math.floor(rng() * POS.length)],
+      id: mintId(), name: mlbGenName(rng, taken), pos: POS[Math.floor(rng() * POS.length)],
       age: 18 + Math.floor(rng() * 4),
       grade: Math.max(65, Math.min(93, trueOvr + Math.floor(rng() * 9) - 4)),
       trueOvr,
@@ -880,9 +932,9 @@ export function mlbDraftClass(rng: () => number, size = 24, taken: Set<string> =
   return out.sort((a, b) => b.grade - a.grade);
 }
 
-export function mlbProspectToPlayer(pr: MlbProspect, rng: () => number): MlbGmPlayer {
+export function mlbProspectToPlayer(pr: MlbProspect, rng: () => number, playerId?: string): MlbGmPlayer {
   return {
-    id: fid(), name: pr.name, pos: pr.pos, age: pr.age, ovr: pr.trueOvr,
+    id: playerId ?? fid(), name: pr.name, pos: pr.pos, age: pr.age, ovr: pr.trueOvr,
     salary: Math.max(0.8, Math.round((pr.trueOvr - 66) * 0.25 * 10) / 10),
     years: 4, out: 0,
     pot: Math.min(99, pr.trueOvr + 4 + Math.floor(rng() * 9)),
@@ -903,7 +955,8 @@ export function mlbConsumeDraftPick(t: Pick<MlbGmTeam, 'picks'>): boolean {
 }
 
 /** The existing abbreviated league draft uses at most five eligible rivals per batch. */
-export function mlbAiDraftPicks(league: MlbLeague, remaining: MlbProspect[], order: string[], rng: () => number) {
+export function mlbAiDraftPicks(league: MlbLeague, remaining: MlbProspect[], order: string[], rng: () => number,
+  sign?: (prospect: MlbProspect) => MlbGmPlayer, signings?: MlbDraftSigning[]) {
   const rest = remaining.slice();
   const picks: { team: string; playerName: string; pos: string; grade: number }[] = [];
   const seen = new Set<string>();
@@ -912,9 +965,12 @@ export function mlbAiDraftPicks(league: MlbLeague, remaining: MlbProspect[], ord
     const team = league.teams[abbr];
     if (seen.has(abbr) || !team) continue;
     seen.add(abbr);
+    const rightRound = team.picks?.[0];
     if (!mlbConsumeDraftPick(team)) continue;
     const prospect = rest.shift()!;
-    team.players.push(mlbProspectToPlayer(prospect, rng));
+    const player = sign ? sign(prospect) : mlbProspectToPlayer(prospect, rng);
+    team.players.push(player);
+    signings?.push({ team: abbr, prospectId: prospect.id, playerId: player.id, name: player.name, position: player.pos, rightRound });
     picks.push({ team: abbr, playerName: prospect.name, pos: String(prospect.pos), grade: prospect.grade });
   }
   return { remaining: rest, picks };
@@ -993,7 +1049,7 @@ export function mlbOffseason(league: MlbLeague, rng: () => number, userTeam?: st
     t.players = keep;
     t.wins = 0; t.losses = 0; t.picks = [1, 2];
     rollDeadCap(t);
-    replenishMlbRoster(t, rng, taken);
+    replenishMlbRoster(t, rng, taken, opts?.mintReserveId);
   }
   /* Round 829 review: the cut down to 28, last, once the draft, the
      departures and the refill have all landed. The pool is trimmed after it,
@@ -1001,7 +1057,10 @@ export function mlbOffseason(league: MlbLeague, rng: () => number, userTeam?: st
   for (const t of Object.values(league.teams)) if (t.abbr !== userTeam) mlbCutDownToMax(t, league.freeAgents);
   league.freeAgents = league.freeAgents.sort((a, b) => b.ovr - a.ovr).slice(0, 30);
   for (const fa of league.freeAgents) {
-    if (!openingMarket || openingMarket.has(fa)) fa.age += 1;
+    if (!openingMarket || openingMarket.has(fa)) {
+      fa.age += 1;
+      if (openingMarket) fa.out = 0;
+    }
     if (!league.inSeasonRatings && fa.age >= 33) fa.ovr = Math.max(63, fa.ovr - 1);
   }
   league.cap = Math.round(league.cap * 1.03);
@@ -1017,11 +1076,11 @@ export function mlbOffseason(league: MlbLeague, rng: () => number, userTeam?: st
 /** Keep every club playable: at least 6 bats, 3 SP, 2 relievers, 11 players.
     Round 829: a full roster club keeps a real one's spine instead: nine bats,
     a five man rotation, a pen of five, and the 22 man floor. */
-export function replenishMlbRoster(t: MlbGmTeam, rng: () => number, taken: Set<string> = new Set()): void {
+export function replenishMlbRoster(t: MlbGmTeam, rng: () => number, taken: Set<string> = new Set(), mintId = fid): void {
   const add = (pos: string) => {
     const ovr = 69 + Math.floor(rng() * 7);
     t.players.push({
-      id: fid(), name: mlbGenName(rng, taken), pos,
+      id: mintId(), name: mlbGenName(rng, taken), pos,
       age: 24 + Math.floor(rng() * 8), ovr, salary: mlbSalaryFor(ovr),
       years: 1 + Math.floor(rng() * 2), out: 0, pot: ovr,
     });

@@ -1,0 +1,11 @@
+# NBA Shared Season trade deadline
+
+New linked editions pin a trade deadline in their saved season calendar. The 2026/27 edition uses February 11, 2027. Later editions model the same month and day and identify the date as simulated in the trade room. [NBA key dates](https://www.nba.com/news/key-dates?os=w) · [Hoops Wire](https://hoopswire.com/nba-trade-rumors-news-2027-deadline/)
+
+Trade decisions occur before a simulated round is played. Round 27 contains the opening edition's deadline. Managers can trade before playing it, and the trade window closes when that round is saved. The date advance preview warns when the selection will close the market. Both linked roles continue to show committed trade receipts. A calendar saved before this feature keeps its original trade policy for that edition.
+
+The mounted Front office test accepted a real roster swap in round 27, preserved the exact receipt, and advanced through the deadline using the date selector. Round 28 opened with 810 settled results and a closed trade form. The engine refused an otherwise acceptable swap with no save write. Store tests also refused a late swap with an invented receipt or with its receipt erased, kept the original save bytes, and preserved a valid late trade in the older calendar's archive.
+
+The candidate passed 105 tests across six files. The pre-change run failed four assertions covering missing deadline data, the open room and the accepted late write. A separate control confirmed a receipt-less late swap could still commit until the new roster guard was added. The two calendar harness controls reached their named NBA errors.
+
+The built trade journey passed at 390 and 1280 pixels. A real IndexedDB refusal preserved the original roster. Two accepted swaps kept their receipts through the deadline, all 1,230 regular-season scores and the complete 1,319-result archive in both roles. The control stopped after round 26 and failed the required closure assertion with the market still open. The earlier missing-receipt control also failed after deliberately removing a saved receipt. The built calendar still paused after five rounds, stopped on the selected round 12 and reopened round 13 in both roles. [Trade browser proof](../../scripts/qa/playNbaSharedTrades.mjs) · [Calendar browser proof](../../scripts/qa/playNbaSharedCalendar.mjs)

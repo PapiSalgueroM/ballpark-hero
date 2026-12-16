@@ -1,8 +1,9 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { GuessNflTeamState, GameMode, Difficulty, POINTS_BY_CLUE } from '@/types/guessNflTeam';
+import { GuessNflTeamState, GameMode, Difficulty, NflTeamPuzzle, POINTS_BY_CLUE } from '@/types/guessNflTeam';
 import { getDailyNflTeamPuzzle, getRandomNflTeamPuzzle, nflTeamPuzzles } from '@/data/nflTeamPuzzles';
 import { nflTeamFacts } from '@/data/nflTeamFacts';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
+import { useDailyClueProgress } from '@/hooks/useDailyClueProgress';
 import { getTodayET } from '@/lib/dateUtils';
 import { readDailyRecord, writeDailyRecord } from '@/lib/dailyRecord';
 import { markRestoredFinish } from '@/lib/restoredFinish';
@@ -19,15 +20,14 @@ const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every
    today's pick; every field is range checked because scripts/sweepSaves.mjs
    reloads this route with the key set to garbage. A win reveals every clue,
    so revealedClues may sit one past MAX_CLUES. */
-function validate(f: Record<string, unknown>): GuessNflTeamState | null {
-  const puzzle = getDailyNflTeamPuzzle();
+function validate(f: Record<string, unknown>, puzzle: NflTeamPuzzle, difficulty: Difficulty): GuessNflTeamState | null {
   if (f.puzzleId !== puzzle.id) return null;
   const { revealedClues, guesses, gameStatus, score } = f;
   if (typeof revealedClues !== 'number' || !Number.isInteger(revealedClues) || revealedClues < 1 || revealedClues > MAX_CLUES + 1) return null;
   if (!isStringArray(guesses)) return null;
   if (gameStatus !== 'playing' && gameStatus !== 'won' && gameStatus !== 'lost') return null;
   if (typeof score !== 'number' || !Number.isFinite(score)) return null;
-  return { puzzle, revealedClues, guesses, gameStatus, score, mode: 'daily', difficulty: 'easy' };
+  return { puzzle, revealedClues, guesses, gameStatus, score, mode: 'daily', difficulty };
 }
 
 export function useGuessNflTeam() {
@@ -41,6 +41,9 @@ export function useGuessNflTeam() {
      a reload after midnight deals the new day fresh. */
   const todayStr = useRef(getTodayET()).current;
   const [gameState, setGameState] = useState<GuessNflTeamState | null>(null);
+  const { takeSavedProgress, isAdopted } = useDailyClueProgress(
+    SLUG, todayStr, gameState, setGameState, (fields, round) => validate(fields, round.puzzle, round.difficulty),
+  );
 
   const startGame = useCallback((
     mode: GameMode,
@@ -49,22 +52,21 @@ export function useGuessNflTeam() {
     division?: string
   ) => {
     const excludeRelocated = difficulty === 'easy';
-    let puzzle;
+    const puzzle = mode === 'daily'
+      ? getDailyNflTeamPuzzle(todayStr)
+      : getRandomNflTeamPuzzle(excludeRelocated, conference, division);
     
     if (mode === 'daily') {
       /* ROUND 428: a daily already played today comes back as it was left,
          and a finished one says so before it is set, because this restore
          runs in a click handler after mount and useGameCompletion would
          otherwise record it as a new finish (the Round 399 double record). */
-      const saved = readDailyRecord(SLUG, todayStr, validate);
+      const saved = readDailyRecord(SLUG, todayStr, f => validate(f, puzzle, difficulty));
       if (saved) {
         if (saved.gameStatus !== 'playing') markRestoredFinish(SLUG);
         setGameState({ ...saved, difficulty });
         return;
       }
-      puzzle = getDailyNflTeamPuzzle();
-    } else {
-      puzzle = getRandomNflTeamPuzzle(excludeRelocated, conference, division);
     }
 
     setGameState({
@@ -78,10 +80,11 @@ export function useGuessNflTeam() {
       conferenceFilter: conference,
       divisionFilter: division,
     });
-  }, []);
+  }, [todayStr]);
 
   const makeGuess = useCallback((teamName: string) => {
     if (!gameState || gameState.gameStatus !== 'playing') return;
+    if (takeSavedProgress()) return;
 
     const isCorrect = teamName.toLowerCase() === gameState.puzzle.fullName.toLowerCase();
     const newGuesses = [...gameState.guesses, teamName];
@@ -107,22 +110,24 @@ export function useGuessNflTeam() {
         score: 0,
       } : null);
     }
-  }, [gameState]);
+  }, [gameState, takeSavedProgress]);
 
   const revealNextClue = useCallback(() => {
     if (!gameState || gameState.gameStatus !== 'playing') return;
     if (gameState.revealedClues >= MAX_CLUES) return;
+    if (takeSavedProgress()) return;
 
     setGameState(prev => prev ? {
       ...prev,
       revealedClues: prev.revealedClues + 1,
     } : null);
-  }, [gameState]);
+  }, [gameState, takeSavedProgress]);
 
   const giveUp = useCallback(() => {
     if (!gameState || gameState.gameStatus !== 'playing') return;
+    if (takeSavedProgress()) return;
     setGameState(prev => prev ? { ...prev, gameStatus: 'lost', score: 0, revealedClues: MAX_CLUES + 1 } : null);
-  }, [gameState]);
+  }, [gameState, takeSavedProgress]);
 
   const resetGame = useCallback(() => {
     setGameState(null);
@@ -168,7 +173,7 @@ export function useGuessNflTeam() {
   /* ROUND 428: the daily board is kept current on every move, the fields
      validate reads back. Unlimited and conference play are never written. */
   useEffect(() => {
-    if (gameState?.mode !== 'daily') return;
+    if (gameState?.mode !== 'daily' || isAdopted) return;
     writeDailyRecord(SLUG, todayStr, {
       puzzleId: gameState.puzzle.id,
       revealedClues: gameState.revealedClues,
@@ -176,7 +181,7 @@ export function useGuessNflTeam() {
       gameStatus: gameState.gameStatus,
       score: gameState.score,
     });
-  }, [gameState]);
+  }, [gameState, isAdopted, todayStr]);
 
   return {
     gameState,

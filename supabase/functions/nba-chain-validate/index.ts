@@ -103,6 +103,16 @@ const NICKNAMES: Record<string, string> = {
 };
 const resolve = (n: string) => NICKNAMES[norm(n)] ?? norm(n);
 
+// Both players logged minutes for Oklahoma City in the same regular-season
+// game. This exact link fills the gap after the team's historical stint data.
+// https://statsdmz.nba.com/pdfs/20261113/20261113_OKCLAC_book.pdf
+// https://www.landofbasketball.com/box_scores/2026/1113OKCLAC.htm
+const VERIFIED_RECENT_GAME = {
+  players: ["Alex Caruso", "Nikola Topić"],
+  team: "Oklahoma City Thunder",
+  season: "2026-27",
+};
+
 // Verified team and start-season codes for the complete unkeyed archive sets.
 // NBA game books: 2016 Finals Game 5 (CLE), 2022 East Finals Game 2 (BOS).
 const ROSTER_STINT_ALIASES = new Map([
@@ -191,6 +201,18 @@ serve(async (req) => {
 
     if (resolve(previousPlayer) === resolve(newPlayer)) {
       return json({ valid: false, reason: "That is the same player." }, corsHeaders);
+    }
+
+    const knownOld = VERIFIED_RECENT_GAME.players.find(name => resolve(name) === resolve(previousPlayer));
+    const knownNew = VERIFIED_RECENT_GAME.players.find(name => resolve(name) === resolve(newPlayer));
+    if (knownOld && knownNew) {
+      const { team, season } = VERIFIED_RECENT_GAME;
+      return json({
+        valid: true,
+        connection: `${team} (${season})`,
+        reason: `${knownNew} and ${knownOld} were teammates on the ${team} in ${season}.`,
+        fullName: knownNew,
+      }, corsHeaders);
     }
 
     const [prevStints, newStints] = await Promise.all([lookup(sb, previousPlayer), lookup(sb, newPlayer)]);

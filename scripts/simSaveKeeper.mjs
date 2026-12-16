@@ -90,6 +90,7 @@
  *                 PART_VERSIONS                                        (1)
  *   soccerslot    Soccer Career writes to its legacy key from each slot (0)
  *   fightwriter   Fight Career saves the inner fighter without its phase (0)
+ *   sharedwriter  the local writer stores every turn at the wrong key (0)
  *   soccerversion Soccer Career drops the version on writes            (0)
  *   partshield    the Community Shield qualification row is left out   (1)
  *   partgerman    the German Supercup qualification row is left out     (1)
@@ -193,9 +194,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTROL = process.env.SIM_SAVE_KEEPER_CONTROL || '';
 const WRITER_ROUTE = process.env.SIM_SAVE_KEEPER_WRITER_ROUTE || '';
 const CONTROLS = ['dropkey', 'versiontable', 'norow', 'onebyte', 'bootwrite', 'noaside', 'journalfirst', 'pileup',
-  'nocopycheck', 'hidebehind', 'twins', 'numberonly', 'nomaincall', 'assign', 'partrow', 'partrowus',
+  'nocopycheck', 'hidebehind', 'twins', 'numberonly', 'nomaincall', 'unwaited', 'assign', 'partrow', 'partrowus',
   'partbrief', 'partagent', 'partreturn', 'partfarewell', 'partpress', 'partgamelog', 'partballon', 'partplayoffs',
-  'soccerslot', 'soccerversion', 'fightwriter', 'partshield', 'partgerman'];
+  'soccerslot', 'soccerversion', 'fightwriter', 'sharedwriter', 'partshield', 'partgerman'];
 if (CONTROL && !CONTROLS.includes(CONTROL)) { console.error(`SIM_SAVE_KEEPER_CONTROL=${CONTROL} is not a control this harness knows`); process.exit(2); }
 if (WRITER_ROUTE && !Object.hasOwn(WRITERS, WRITER_ROUTE)) { console.error(`SIM_SAVE_KEEPER_WRITER_ROUTE=${WRITER_ROUTE} is not a writer this harness knows`); process.exit(2); }
 const SEEDS = [0, 1, 2, 3];
@@ -218,10 +219,11 @@ const RECOVERY = 'src/lib/brokenSaveRecovery.ts';
 const MAIN = 'src/main.tsx';
 const SOCCER_CAREER_WRITER = WRITERS['/soccer-career'].file;
 const FIGHT_CAREER_WRITER = WRITERS['/fight-career'].file;
+const LOCAL_CAREER_WRITER = 'src/hooks/useLocalCareerSave.ts';
 const SWAPS = {
   versiontable: ["'/club-manager': { at: ['saveVersion'], current: 3, oldest: 3, other: 'refuses' },", "'/club-manager': { at: ['saveVersion'], current: 4, oldest: 4, other: 'refuses' },"],
   norow: ["  '/stadium-tycoon': { at: ['v'], current: 1, oldest: 1, other: 'refuses' },\n", ''],
-  bootwrite: ['    const outcome = applyPending(storage);\n', "    try { storage.setItem('dukb-control-marker', '1'); } catch { /* control */ }\n    const outcome = applyPending(storage);\n"],
+  bootwrite: ['    const staged = readStaged(storage);\n', "    try { storage.setItem('dukb-control-marker', '1'); } catch { /* control */ }\n    const staged = readStaged(storage);\n"],
   noaside: ["      const copied = copyAside(entry, storage, now);\n      if (!copied.ok) return done(false, { why: 'no-room' });\n      made = copied.backupKey;", '      const copied = { ok: true, backupKey: null as string | null };\n      made = copied.backupKey;'],
   journalfirst: ['  try {\n    /* Written OVER the old save', '  forget(storage);\n  try {\n    /* Written OVER the old save'],
   pileup: ['      if (heldAside(entry, storage, raw)) continue;\n', ''],
@@ -234,17 +236,20 @@ const SWAPS = {
 const SWAPS_ELSEWHERE = {
   hidebehind: [RECOVERY, '      if (playing !== null && storage.getItem(k) === playing) continue;\n', '      if (playing !== null && storage.getItem(k) === playing) return null;\n'],
   twins: [RECOVERY, '      if (kept !== null && storage.getItem(k) === kept) storage.removeItem(k);\n      else others.push(k);\n', '      others.push(k);\n'],
-  nomaincall: [MAIN, 'runSaveKeeper();\n', ''],
+  nomaincall: [MAIN, 'const pendingRestore = runSaveKeeper();\n', 'const pendingRestore = undefined;\n'],
+  unwaited: [MAIN, '  if (pendingRestore) void pendingRestore.then(render);\n  else render();\n', '  render();\n'],
   soccerslot: [SOCCER_CAREER_WRITER, 'localStorage.setItem(saveKey, raw);', 'localStorage.setItem(SAVE_KEY, raw);'],
-  fightwriter: [FIGHT_CAREER_WRITER, 'const raw = JSON.stringify(save);', 'const raw = JSON.stringify(save.st);'],
+  fightwriter: [FIGHT_CAREER_WRITER, 'write(JSON.stringify(save),', 'write(JSON.stringify(save.st),'],
+  sharedwriter: [LOCAL_CAREER_WRITER, 'localStorage.setItem(saveKey, task.bytes);', 'localStorage.setItem("wrong-save", task.bytes);'],
   soccerversion: [SOCCER_CAREER_WRITER, 'const raw = serializeSoccerCareerSave(career, SOCCER_CAREER_SAVE_VERSION);', 'const raw = serializeSoccerCareerSave(career);'],
 };
 /* Every source file a section reads or the bundle loads, as the control left it. */
 const sources = { [KEEPER]: readLF(KEEPER), [RECOVERY]: readLF(RECOVERY), [MAIN]: readLF(MAIN), [SOCCER_CAREER_WRITER]: readLF(SOCCER_CAREER_WRITER), [FIGHT_CAREER_WRITER]: readLF(FIGHT_CAREER_WRITER) };
 if (CONTROL in SWAPS || CONTROL in SWAPS_ELSEWHERE) {
   const [file, from, to] = CONTROL in SWAPS ? [KEEPER, ...SWAPS[CONTROL]] : SWAPS_ELSEWHERE[CONTROL];
-  if (!sources[file].includes(from)) { console.error(`simSaveKeeper control ${CONTROL}: CANNOT RUN. The text it rewrites is not in ${file}, so the control would change nothing.`); process.exit(2); }
-  sources[file] = sources[file].replace(from, to);
+  const source = sources[file] ?? readLF(file);
+  if (!source.includes(from)) { console.error(`simSaveKeeper control ${CONTROL}: CANNOT RUN. The text it rewrites is not in ${file}, so the control would change nothing.`); process.exit(2); }
+  sources[file] = source.replace(from, to);
   console.log(`NEGATIVE CONTROL ON: ${CONTROL} (${file} rewritten in memory)`);
 } else if (CONTROL) {
   console.log(`NEGATIVE CONTROL ON: ${CONTROL} (harness side, no source changed)`);
@@ -336,7 +341,7 @@ const backupsIn = (m, e) => [...m.keys()].filter(k => k.startsWith(`${e.saveKey}
 
 /* ------------------------------------------------------------------ */
 section = '0';
-console.log('\n0. the fixtures: real saves of all 21 games, and each one is what its game writes');
+console.log(`\n0. the fixtures: real saves of all ${ENTRIES.length} games, and each one is what its game writes`);
 const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const topKeys = raw => { const o = JSON.parse(raw); return o && typeof o === 'object' && !Array.isArray(o) ? Object.keys(o) : null; };
 {
@@ -378,8 +383,8 @@ const resolveModule = (fromRel, spec) => {
   for (const ext of ['.ts', '.tsx', '/index.ts']) { const p = (base + ext).replace(/\\/g, '/'); if (fs.existsSync(path.join(ROOT, p))) return p; }
   return null;
 };
-/** Every string a .setItem( first argument resolves to in this file, with the call's second argument. */
-function setItemKeys(rel) {
+/** Resolve the first argument of a storage write or shared writer binding. */
+function keyCalls(rel, sharedLocal = false) {
   const sf = parse(rel);
   const local = constsOf(sf);
   const imported = new Map();
@@ -395,28 +400,29 @@ function setItemKeys(rel) {
   });
   const out = [];
   walkTree(sf, n => {
-    if (!ts.isCallExpression(n) || !ts.isPropertyAccessExpression(n.expression) || n.expression.name.text !== 'setItem' || n.arguments.length < 2) return;
+    if (!ts.isCallExpression(n)) return;
+    if (sharedLocal) {
+      if (!ts.isIdentifier(n.expression) || n.expression.text !== 'useLocalCareerSave' || n.arguments.length !== 1) return;
+    } else if (!ts.isPropertyAccessExpression(n.expression) || n.expression.name.text !== 'setItem' || n.arguments.length < 2) return;
     const a = unwrap(n.arguments[0]);
     const key = ts.isStringLiteralLike(a) ? a.text : ts.isIdentifier(a) ? (local.get(a.text) ?? imported.get(a.text)) : undefined;
-    if (key !== undefined) out.push({ key, value: n.arguments[1].getText(sf) });
+    if (key !== undefined) out.push({ key, value: n.arguments[1]?.getText(sf) });
   });
   return out;
 }
 /** Read literals handed to JSON.stringify, including a registered writer that stores its serialized argument. */
-function stringifiedLiterals(rel, writer, saveKey) {
+function stringifiedLiterals(rel, writer) {
   const sf = parse(rel);
   if (writer) {
-    const keys = constsOf(sf);
     let stored = false;
     walkTree(sf, n => {
       if (!ts.isVariableDeclaration(n) || n.name.getText(sf) !== writer || !n.initializer || !ts.isArrowFunction(n.initializer)) return;
       const param = n.initializer.parameters[0]?.name.getText(sf);
-      const values = new Set();
       walkTree(n.initializer.body, node => {
-        if (ts.isVariableDeclaration(node) && node.initializer && ts.isCallExpression(node.initializer)
-          && node.initializer.expression.getText(sf) === 'JSON.stringify' && node.initializer.arguments[0]?.getText(sf) === param) values.add(node.name.getText(sf));
-        if (ts.isCallExpression(node) && node.expression.getText(sf) === 'localStorage.setItem'
-          && keys.get(node.arguments[0]?.getText(sf)) === saveKey && values.has(node.arguments[1]?.getText(sf))) stored = true;
+        if (!ts.isCallExpression(node) || node.expression.getText(sf) !== 'write') return;
+        const value = node.arguments[0];
+        if (value && ts.isCallExpression(value) && value.expression.getText(sf) === 'JSON.stringify'
+          && value.arguments[0]?.getText(sf) === param) stored = true;
       });
     });
     if (!stored) return [];
@@ -450,7 +456,8 @@ function stringifiedLiterals(rel, writer, saveKey) {
   const scan = dir => { for (const f of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) { const rel = `${dir}/${f.name}`; if (f.isDirectory()) scan(rel); else if (/\.tsx?$/.test(f.name) && !/\.test\.tsx?$/.test(f.name) && !rel.startsWith('src/test/') && stripComments(readLF(rel)).includes('.setItem(')) srcFiles.push(rel); } };
   scan('src');
   const writersByKey = new Map();
-  for (const rel of srcFiles) for (const w of setItemKeys(rel)) { if (!writersByKey.has(w.key)) writersByKey.set(w.key, []); writersByKey.get(w.key).push({ rel, value: w.value }); }
+  for (const rel of srcFiles) for (const w of keyCalls(rel)) { if (!writersByKey.has(w.key)) writersByKey.set(w.key, []); writersByKey.get(w.key).push({ rel, value: w.value }); }
+  const localWriter = stripComments(sources[LOCAL_CAREER_WRITER] ?? readLF(LOCAL_CAREER_WRITER));
   let held = 0;
   const writerEntries = WRITER_ROUTE ? ENTRIES.filter(e => e.path === WRITER_ROUTE) : ENTRIES;
   for (const e of writerEntries) {
@@ -458,11 +465,16 @@ function stringifiedLiterals(rel, writer, saveKey) {
     if (!row) { fail(`${e.path}: no row in WRITERS (scripts/lib/realSaves.mjs), so nothing says how its save is written`); continue; }
     const found = writersByKey.get(e.saveKey) ?? [];
     const here = found.filter(w => w.rel === row.file);
+    if (row.sharedLocal && (!localWriter.includes('localStorage.setItem(saveKey, task.bytes);')
+      || !keyCalls(row.file, true).some(call => call.key === e.saveKey))) {
+      fail(`${e.path}: the shared local writer does not write ${e.saveKey} through ${row.file}`);
+      continue;
+    }
     if (row.indirect) {
       const code = stripComments(sources[row.file] ?? readLF(row.file));
       const gone = row.indirect.filter(a => !code.includes(a));
       if (gone.length) { fail(`${e.path}: its writer reaches the key through a binding, and the anchor(s) that show it are gone from ${row.file}: ${gone.join(' | ')}`); continue; }
-    } else if (here.length === 0) {
+    } else if (!row.sharedLocal && here.length === 0) {
       fail(`${e.path}: no .setItem( in ${row.file} names the key ${e.saveKey} (writers found for that key: ${found.map(w => w.rel).join(', ') || 'none anywhere in src'})`);
       continue;
     }
@@ -485,7 +497,7 @@ function stringifiedLiterals(rel, writer, saveKey) {
       continue;
     }
     if (row.kind === 'literal') {
-      const lits = stringifiedLiterals(row.file, row.literalWriter, e.saveKey);
+      const lits = stringifiedLiterals(row.file, row.literalWriter);
       const unset = Object.keys(row.unset ?? {});
       const bad = [];
       for (const raw of shapeFleet[e.path] ?? []) {
@@ -745,7 +757,7 @@ const at = ms => new Date(T0.getTime() + ms);
     page.reset();
     const staged = K.restoreNow(e, src);
     const untouchedByStage = page.m.get(e.saveKey) === B && page.m.has(PENDING);
-    K.runSaveKeeper();
+    await K.runSaveKeeper();
     const out = K.takeOutcome(e.path);
     const copies = backupsIn(page.m, e).filter(k => page.m.get(k) === B);
     const good = staged.ok === true && untouchedByStage && page.m.get(e.saveKey) === A && page.m.get(src) === A && copies.length === 1
@@ -764,7 +776,7 @@ const at = ms => new Date(T0.getTime() + ms);
         const asked = offered ? page.m.get(offered) : null;
         if (asked !== (holds === A ? B : A)) break;
         const st = K.restoreNow(e, offered);
-        K.runSaveKeeper();
+        await K.runSaveKeeper();
         const o = K.takeOutcome(e.path);
         const texts = backupsIn(page.m, e).map(k => page.m.get(k)).sort();
         if (!(st.ok === true && o && o.ok === true && page.m.get(e.saveKey) === asked && JSON.stringify(texts) === JSON.stringify([A, B].sort()))) break;
@@ -939,7 +951,7 @@ console.log('\n5. what the boot pass costs (printed, not asserted)');
   time(50);
   const empty = time(300);
   const ms = x => x.toFixed(3);
-  console.log(`         all 21 saves held (the ${acting.length} that are parsed total ${chars} chars): median ${ms(heldAll[150])} ms, 95th ${ms(heldAll[285])} ms a pass`);
+  console.log(`         all ${ENTRIES.length} saves held (the ${acting.length} that are parsed total ${chars} chars): median ${ms(heldAll[150])} ms, 95th ${ms(heldAll[285])} ms a pass`);
   console.log(`         an empty store:                                                   median ${ms(empty[150])} ms, 95th ${ms(empty[285])} ms a pass`);
   if (writes !== 0) fail(`the timed passes wrote ${writes} time(s); an ordinary boot must write nothing`);
 }
@@ -953,9 +965,13 @@ console.log('\n6. the wiring: the boot call, and the load that leaves no way bac
   const calledIn = node => { const out = []; walkTree(node, n => { if (ts.isCallExpression(n)) out.push(n.expression.getText().replace(/\s+/g, '')); }); return out; };
   const mainSf = ts.createSourceFile(MAIN, sources[MAIN], ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const top = [...mainSf.statements];
-  const isBootCall = st => ts.isExpressionStatement(st) && ts.isCallExpression(st.expression) && ts.isIdentifier(st.expression.expression) && st.expression.expression.text === 'runSaveKeeper';
-  const bootAt = top.findIndex(isBootCall);
-  const bootCalls = top.filter(isBootCall).length;
+  const isBootCall = node => !!node && ts.isCallExpression(node)
+    && ts.isIdentifier(node.expression) && node.expression.text === 'runSaveKeeper';
+  const declarations = st => ts.isVariableStatement(st) ? [...st.declarationList.declarations] : [];
+  const bootDeclaration = st => declarations(st).find(decl => ts.isIdentifier(decl.name) && isBootCall(decl.initializer));
+  const bootAt = top.findIndex(st => !!bootDeclaration(st));
+  const bootName = bootAt < 0 ? undefined : bootDeclaration(top[bootAt]).name.text;
+  const bootCalls = top.flatMap(st => calledIn(st)).filter(call => call === 'runSaveKeeper').length;
   const mountAt = top.findIndex(st => calledIn(st).includes('createRoot'));
   const imported = top.some(st => ts.isImportDeclaration(st) && /(^|\/)lib\/saveKeeper$/.test(st.moduleSpecifier.text)
     && !!st.importClause?.namedBindings && ts.isNamedImports(st.importClause.namedBindings)
@@ -963,6 +979,22 @@ console.log('\n6. the wiring: the boot call, and the load that leaves no way bac
   check(imported && bootCalls === 1 && mountAt > -1 && bootAt > -1 && bootAt < mountAt,
     `${MAIN} imports runSaveKeeper from the keeper and calls it once, as statement ${bootAt + 1}, before the app is mounted (createRoot, statement ${mountAt + 1})`,
     `${MAIN}: runSaveKeeper imported from the keeper ${imported}, called ${bootCalls} time(s) at the top level (want 1), ${bootAt < 0 ? 'no call' : `call at statement ${bootAt + 1}`}, createRoot ${mountAt < 0 ? 'not found' : `at statement ${mountAt + 1}`}. Without that call before the mount, Put that save back stages, reloads and does nothing, with no word on screen`);
+  const render = mountAt < 0 ? undefined : declarations(top[mountAt]).find(decl =>
+    ts.isIdentifier(decl.name) && decl.initializer && calledIn(decl.initializer).includes('createRoot'));
+  let gated = false;
+  walkTree(mainSf, node => {
+    if (!bootName || !render || !ts.isIfStatement(node) || !ts.isIdentifier(node.expression)
+      || node.expression.text !== bootName || !ts.isExpressionStatement(node.thenStatement) || !node.elseStatement) return;
+    const body = node.thenStatement.expression;
+    const wait = ts.isVoidExpression(body) ? body.expression : body;
+    if (!ts.isCallExpression(wait) || !ts.isPropertyAccessExpression(wait.expression)
+      || !ts.isIdentifier(wait.expression.expression)) return;
+    gated ||= wait.expression.expression.text === bootName && wait.expression.name.text === 'then'
+      && wait.arguments.length === 1 && ts.isIdentifier(wait.arguments[0]) && wait.arguments[0].text === render.name.text
+      && calledIn(node.elseStatement).includes(render.name.text);
+  });
+  check(gated, 'the pending restore settles before the render callback, with immediate rendering on an ordinary boot',
+    `${MAIN}: the career restore promise does not guard the render callback`);
 
   const keeperSf = ts.createSourceFile(KEEPER, sources[KEEPER], ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   let reopen = null;
@@ -977,8 +1009,8 @@ console.log('\n6. the wiring: the boot call, and the load that leaves no way bac
 const red = [...failed].sort();
 console.log('');
 const OWN = { dropkey: '0', versiontable: '1', norow: '1', onebyte: '2', bootwrite: '2', noaside: '3', journalfirst: '3', pileup: '4',
-  nocopycheck: '3', hidebehind: '3', twins: '3', numberonly: '4', nomaincall: '6', assign: '6', partrow: '1', partrowus: '1', partbrief: '1', partagent: '1', partreturn: '1', partfarewell: '1', partpress: '1', partgamelog: '1', partballon: '1', partplayoffs: '1',
-  soccerslot: '0', soccerversion: '0', fightwriter: '0', partshield: '1', partgerman: '1' };
+  nocopycheck: '3', hidebehind: '3', twins: '3', numberonly: '4', nomaincall: '6', unwaited: '6', assign: '6', partrow: '1', partrowus: '1', partbrief: '1', partagent: '1', partreturn: '1', partfarewell: '1', partpress: '1', partgamelog: '1', partballon: '1', partplayoffs: '1',
+  soccerslot: '0', soccerversion: '0', fightwriter: '0', sharedwriter: '0', partshield: '1', partgerman: '1' };
 /* A lie in the table or a write on every boot is also seen by the sections that boot the keeper. A card that hides
    behind the save being played is also seen where the quiet copy sits in front of older backups. */
 const ALSO = { versiontable: ['2', '3', '4', '5'], bootwrite: ['3', '4', '5'], norow: ['4'], hidebehind: ['4'] };
@@ -990,6 +1022,10 @@ if (CONTROL) {
   const ownLine = ownPart ? failLines.find(line => line.includes(`(${ownPart}=`) && line.includes('has a row for it')) : null;
   if (CONTROL === 'fightwriter' && !failLines.some(line => line.startsWith('/fight-career: a fixture\'s top level keys'))) {
     console.error('simSaveKeeper control fightwriter: DID NOT FIRE on the Fight Career save shape.');
+    process.exit(2);
+  }
+  if (CONTROL === 'sharedwriter' && !failLines.some(line => line.includes('the shared local writer does not write'))) {
+    console.error('simSaveKeeper control sharedwriter: DID NOT FIRE on the local save key.');
     process.exit(2);
   }
   if (ownPart && !ownLine) {
@@ -1005,5 +1041,5 @@ if (CONTROL) {
   process.exit(2);
 }
 if (red.length) { console.log(`simSaveKeeper: RED in section(s) ${red.join(', ')}.`); process.exit(1); }
-console.log('simSaveKeeper: all green. The keeper holds on real saves of all 21 long games.');
+console.log(`simSaveKeeper: all green. The keeper holds on real saves of all ${ENTRIES.length} long games.`);
 

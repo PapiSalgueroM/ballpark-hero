@@ -17,6 +17,9 @@ import NhlMyCareerBoard from '@/components/nhl-my-career/NhlMyCareerBoard';
 import { recordCompletion } from '@/lib/completions';
 import { seasonHighs } from '@/lib/usCareerSeasonReview';
 import { answerSummerCard, summerCardAt } from '@/lib/usCareerSummer';
+import { keyedRng } from '@/lib/keyedRng';
+import { NFL_CAREER_SPORT } from '@/lib/nflCareerSport';
+import { NFL_SEASON, recordNflPlayedSeason } from '@/lib/season/nfl';
 import { makeReviewCareer, reviewFixtures, reviewSave, reviewSports } from '@/test/fixtures/careerSeasonReview1008';
 import type { ReviewFixture } from '@/test/fixtures/careerSeasonReview1008';
 import type { UsCareerCore } from '@/lib/usCareerSport';
@@ -82,6 +85,74 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('saved career season review', () => {
+  it('uses the surviving same-year practice from a legacy save without changing bytes', () => {
+    const fixture = reviewFixtures.find(row => row.slug === 'nfl')!;
+    const career = makeReviewCareer(fixture);
+    career.practice = { year: career.seasons[0].year, drill: 'forty', score: 51, before: 70, ovr: 71, tier: 1, gain: 1 };
+    const bytes = reviewSave(career);
+    const key = reviewSports.nfl.saveKey;
+    localStorage.setItem(key, bytes);
+    const { unmount } = mountReview(fixture, career);
+    choose(0);
+    expect(screen.getByRole('region', { name: 'Season practice' })).toHaveTextContent('Score 51/100 · OVR 70 to 71.');
+    click('Back to seasons');
+    choose(1);
+    expect(screen.queryByRole('region', { name: 'Season practice' })).not.toBeInTheDocument();
+    expect(localStorage.getItem(key)).toBe(bytes);
+    unmount();
+
+    Object.assign(career.seasons[0], { practice: { ...career.practice, gain: 2 } });
+    mountReview(fixture, career);
+    choose(0);
+    expect(screen.queryByRole('region', { name: 'Season practice' })).not.toBeInTheDocument();
+  });
+
+  it('reopens the selected earlier NFL receipt through Career Log with no save write', async () => {
+    const sport = NFL_CAREER_SPORT;
+    const career = sport.startCareer('Riley Mercer', 'QB', sport.create.archetypes.QB[0], keyedRng('NFL archive draft'), null, 'now');
+    Object.assign(career, { ovr: 87, contractYears: 3, role: 'starter' });
+    const legacy = sport.simSeason(career, 83, keyedRng('NFL archive legacy')).line;
+    career.year++;
+    const recorded = sport.simSeason(career, 83, keyedRng('NFL archive earlier')).line;
+    recordNflPlayedSeason(career, recorded);
+    career.year++;
+    const latest = sport.simSeason(career, 83, keyedRng('NFL archive latest')).line;
+    recordNflPlayedSeason(career, latest);
+    career.year++;
+    career.seasons = [legacy, recorded, latest];
+    career.pendingRivalryChoice = null;
+    const bytes = reviewSave(career);
+    localStorage.setItem(sport.saveKey, bytes);
+    localStorage.setItem('seasonCentre:help:nfl', '1');
+    const { container } = render(<MemoryRouter><NflMyCareerBoard /></MemoryRouter>);
+    await screen.findByRole('button', { name: /Career Log/ });
+    const writes = vi.spyOn(Storage.prototype, 'setItem');
+    const reconstruct = vi.spyOn(NFL_SEASON, 'deal').mockImplementation(() => { throw new Error('Must play the saved games'); });
+    expect(screen.getByRole('button', { name: new RegExp(`Watch the ${latest.year} season again`) })).toBeVisible();
+
+    click(/Career Log/);
+    await screen.findByRole('group', { name: 'Choose a season' });
+    choose(1);
+    click('Regular season');
+    const opener = screen.getByRole('button', { name: 'Watch saved games' });
+    fireEvent.click(opener);
+    expect(await screen.findByText(/saved simulated fixtures and results/, {}, { timeout: 10000 })).toBeInTheDocument();
+    expect(container.querySelector('[data-kickoff]')).toHaveTextContent(NFL_SEASON.seasonLabel(recorded.year));
+    fireEvent.click(container.querySelector('[data-centre-exit]')!);
+    expect(document.activeElement).toBe(opener);
+
+    click('Back to seasons');
+    choose(0);
+    click('Regular season');
+    expect(screen.getByText('Game replay unavailable for this season.')).toBeVisible();
+    expect(stats()['Passing yards']).toBe(legacy.passYds!.toLocaleString('en-US'));
+    expect(screen.queryByRole('button', { name: 'Watch saved games' })).not.toBeInTheDocument();
+    expect(reconstruct).not.toHaveBeenCalled();
+    expect(writes).not.toHaveBeenCalled();
+    expect(recordCompletion).not.toHaveBeenCalled();
+    expect(localStorage.getItem(sport.saveKey)).toBe(bytes);
+  });
+
   it('opens the selected earlier NBA season for reconstruction without saving or credit', async () => {
     const fixture = reviewFixtures.find(row => row.slug === 'nba')!;
     const sport = reviewSports.nba;

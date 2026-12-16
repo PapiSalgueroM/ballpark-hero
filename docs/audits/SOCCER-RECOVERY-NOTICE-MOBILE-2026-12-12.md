@@ -1,0 +1,9 @@
+# Soccer Career mobile recovery notice
+
+On a 390-pixel legacy save, the floating kept-aside notice could cover the fixed `Next Season` action. The recovery card now sits inline beneath the ordinary Soccer Career controls. The same restore, dismiss and delete controls remain available. Other game routes keep their existing placement, and the transfer screen still uses its dedicated slot.
+
+The mounted regression failed before the placement fix. The updated save fence and route-recovery batches passed 91 tests. The covered case kept the offer visible, advanced the ordinary season without a scroll call and preserved the exact original backup. [Save fence regression](../../src/test/soccerCareerSaveFence.test.tsx)
+
+At 390 pixels the exact browser build kept both controls under the pointer and the page at its original scroll position. The user could click `Next Season` while the offer was visible. The season wrote successfully and the original backup remained byte-identical. Restoring the old fixed position failed the pointer check. The played Championship passed all 16 checks, including its 552 league scores and 46 saved club events. [Browser checks](../../scripts/playSoccerCareerChampionship.mjs)
+
+A cross-game browser check found the same fixed-dock conflict in Club Manager. At 320 and 390 pixels each of `Take the job` and `Found the club` was covered at all 25 interior touch points while a valid slot backup was offered. Dismissing the offer restored the tap and left both backup copies byte-identical. On the active hub, `Quick Sim` was reachable at 390 pixels and reachable after scrolling at 320 pixels. NFL My Career's modal footer remained reachable and its recovery choices worked when the modal closed. The Club Manager placement fix is tracked in the [master checklist](../PRODUCT_STATUS.md).

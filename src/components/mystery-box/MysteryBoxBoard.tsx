@@ -21,7 +21,7 @@ const TIER_STYLE: Record<PackTier, { label: string; cls: string }> = {
 export function MysteryBoxBoard() {
   const {
     loading, formation, packIndex, current, revealed, squad, compatibleSlots, swapSlots, swapStatus, swapSaveFailed,
-    discards, staleDraft, finished, rating, filled, bestPull, openPack, place, swap, discard, shareText,
+    discards, saveRefused, retryDraftSave, staleDraft, finished, rating, filled, bestPull, openPack, place, swap, discard, shareText,
   } = useMysteryBox();
   const [placedSlot, setPlacedSlot] = useState<number | null>(null);
   const previous = useRef({ packIndex, squad });
@@ -93,6 +93,16 @@ export function MysteryBoxBoard() {
           <button type="button" onClick={() => window.location.reload()}
             className="mt-1 inline-flex min-h-11 items-center rounded-lg border border-border px-3 font-semibold hover:bg-muted">
             Reload saved draft
+          </button>
+        </div>
+      )}
+
+      {saveRefused && !swapSaveFailed && !staleDraft && (
+        <div className="mt-4 rounded-xl border border-border bg-card p-3 text-sm">
+          <p role="status">Your browser could not save this draft.</p>
+          <button type="button" onClick={retryDraftSave}
+            className="mt-1 inline-flex min-h-11 items-center rounded-lg border border-border px-3 font-semibold hover:bg-muted">
+            Retry draft save
           </button>
         </div>
       )}

@@ -1,0 +1,9 @@
+# Club Manager saved staff appointments
+
+The Staff screen shows the actual hiring fee and appointment season after Club Manager accepts an outside hire or an academy promotion. The optional fee is saved with the club's incumbent, preserves the zero cost of promotion and stays with the same person across the ordinary summer staff rollover. Same-season fallback staff without a confirmed fee keep the earlier display. Existing accepted older tenure remains readable.
+
+The two mounted cases first ignored every browser write for the staff action. Each kept the vacancy and the exact original save, then accepted the same prepared bytes on retry. The fee matched the shortlist, the saved budget and the newly occupied position. The tests reopened both appointments and verified the next season. All 12 staff cases across Club Manager and the four Front Office desks passed. Before the change, both new cases reached the accepted appointment and found the fee missing. [Mounted desk checks](../../src/test/clubManagerStaffSave.test.tsx) · [Profile checks](../../src/test/simulationStaffProfiles.test.tsx)
+
+The exact 390-pixel `index-DknFSGrH.js` predecessor held and retried an outside appointment through the ordinary Staff screen, then failed `STAFF_APPOINTMENT_ACCEPTED`. It saved the correct incumbent and season but had no fee. [Browser runner](../../scripts/qa/playSimulationStaffProfiles.mjs)
+
+The exact `index-DdIMAapg.js` build matched SHA-256 `e7093b253e5366c3265f33ae213d19fe71257d148c9364f16f7f6cc4807faf85`. At 390 and 1280 pixels, Chromium saved the 2.2-million hiring fee and the zero-fee promotion only after the ignored write retried. Both reopened the same appointment, budget and career bytes. The Staff Screen harness now targets the current accepted callback and runs one worker. Its negative controls continue to exercise omitted confirmation, early closure, missing successful feedback and lost focus.

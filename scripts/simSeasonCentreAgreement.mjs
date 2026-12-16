@@ -39,6 +39,7 @@
  *   leagueapps  the league target is one game over critic C2's  -> item 1
  *               (the review's M2: item 1 now restates the target itself;
  *               2026-10-07, 1990 failures at item 1, exit 1)
+ *   cupstats    the replay includes separate opening cup totals -> items 1, 4, 6, 7
  *   offtime     a yellow may land after he went off (the first cut), self check off -> item 8
  *               (2026-10-07: 29 failures at item 8, a yellow at 79' after an
  *               injury at 77', exit 1)
@@ -91,7 +92,8 @@ const CONTROLS = {
   derby: [{ file: 'src/lib/season/soccer.ts', from: 'const g: FixedGame = { key: d.rival, home: m.home,', to: 'const g: FixedGame = { key: d.rival, home: !m.home,' }],
   cleansheet: [{ file: 'src/lib/season/core.ts', from: "marks[i] = s ? 'shutout' : 'concede';", to: 'marks[i] = undefined;' }, SELF_OFF],
   points: [{ file: 'src/data/leagueFormat.ts', from: '"Serie A": [{ from: 1995 }],', to: '"Serie A": [{ from: 1990 }],' }],
-  leagueapps: [{ file: 'src/lib/season/soccer.ts', from: 'const want = Math.min(row.leagueApps ?? row.apps, room, row.apps);', to: 'const want = Math.min((row.leagueApps ?? row.apps) + 1, room, row.apps);' }],
+  leagueapps: [{ file: 'src/lib/season/soccer.ts', from: 'const want = Math.min(row.leagueApps ?? annual.apps, room, annual.apps);', to: 'const want = Math.min((row.leagueApps ?? annual.apps) + 1, room, annual.apps);' }],
+  cupstats: [{ file: 'src/lib/season/soccer.ts', from: "import { careerOpeningAnnualStats } from '../soccerCareerExtraCups';", to: 'const careerOpeningAnnualStats = (row: SeasonRecord) => row;' }],
   offtime: [{ file: 'src/lib/season/soccerEvents.ts', from: 'Math.max(1, offAt - lastMine)', to: 'Math.max(1, SOCCER_FULL_TIME + 1 - lastMine)' }, SELF_OFF],
   ladder: [{ file: 'src/lib/season/soccer.ts', from: "const tier = fromFinish ?? (target.kind === 'band' ? 1 : byTier);", to: "const tier = target.kind === 'band' ? 1 : fromFinish ?? byTier;" }],
   resultstitle: [{ file: 'src/lib/season/core.ts', from: "    return ppg < target.ppgMin ? { slot: 0, dir: 1 } : ppg > target.ppgMax ? { slot: 0, dir: -1 } : null;", to: '    return null;' }, SELF_OFF],
@@ -201,14 +203,32 @@ function replayTable(rounds, teams, upto) {
 }
 
 /** Items 1 to 13 of DESIGN 3.6 for one derived season. */
-function checkSeason(career, row, ctx, s, tag) {
+function savedPreCupStats(row, tag) {
+  const matches = row.clubWorldCup?.matches;
+  const opening = row.germanSupercup ?? row.extraCups?.[0];
+  const played = matches ? matches.flatMap(match => match.player ? [match.player] : []) : opening?.player?.apps ? [opening.player] : [];
+  if (!played.length) return row;
+  const cupGoals = played.reduce((total, player) => total + player.goals, 0);
+  const cupAssists = played.reduce((total, player) => total + player.assists, 0);
+  const cupSheets = played.filter(player => matches ? player.cleanSheet : player.cleanSheets === 1).length;
+  const cupRating = played.reduce((total, player) => total + player.rating, 0);
+  const savedRating = matches ? row.clubWorldCup.annualRating : opening.annualRating;
+  const stats = { apps: row.apps - played.length, goals: row.goals - cupGoals,
+    assists: row.assists - cupAssists, cleanSheets: row.cleanSheets - cupSheets, rating: savedRating };
+  if (Math.round((stats.rating * stats.apps + cupRating) * 10 / row.apps) / 10 !== row.rating) {
+    fail('16 opening cups', `${tag}: annual and separately booked cup ratings disagree with the combined row`);
+  }
+  return stats;
+}
+
+function checkSeason(career, row, ctx, s, tag, annual = savedPreCupStats(row, tag)) {
   const on = s.games.filter(g => g.played);
   const bucket = s.bucket ?? { apps: 0, line: {} };
   const sum = k => on.reduce((a, g) => a + (g.line[k] ?? 0), 0) + (bucket.line[k] ?? 0);
   const pos = career.position;
   const M = s.games.length;
   /* 1 apps */
-  if (on.length + bucket.apps !== row.apps) fail('1 apps', `${tag}: ${on.length}+${bucket.apps} != ${row.apps}`);
+  if (on.length + bucket.apps !== annual.apps) fail('1 apps', `${tag}: ${on.length}+${bucket.apps} != ${annual.apps}`);
   {
     /* critic C2's league target, restated here (Round 1045 review): the
        games shown are min(leagueApps or apps, the games the injury block
@@ -218,7 +238,7 @@ function checkSeason(career, row, ctx, s, tag) {
     const missedDerbies = DB.readSeasonDerbies(row).reduce((a, d) => a + d.meetings.filter(m => !m.played).length, 0);
     const room = Math.min(row.injurySevere && blk > 0 ? M : M - blk, M - missedDerbies);
     const derbiesPlayed = DB.readSeasonDerbies(row).reduce((a, d) => a + d.meetings.filter(m => m.played).length, 0);
-    const want = Math.min(Math.max(Math.min(row.leagueApps ?? row.apps, room, row.apps), derbiesPlayed), room, row.apps);
+    const want = Math.min(Math.max(Math.min(row.leagueApps ?? annual.apps, room, annual.apps), derbiesPlayed), room, annual.apps);
     if (on.length !== want) fail('1 apps', `${tag}: ${on.length} league games shown for a target of ${want} (leagueApps ${row.leagueApps}, ${M} games, block ${blk})`);
   }
   const size = s.mode === 'table' ? row.leagueSize : null;
@@ -276,8 +296,8 @@ function checkSeason(career, row, ctx, s, tag) {
     } else if (s.clinch) fail('13 clinch', `${tag}: a clinch on a season he did not win`);
   }
   /* 4 goals and assists */
-  if (sum('goals') !== row.goals) fail('4 goals', `${tag}: ${sum('goals')} goals for ${row.goals}`);
-  if (sum('assists') !== row.assists) fail('4 goals', `${tag}: ${sum('assists')} assists for ${row.assists}`);
+  if (sum('goals') !== annual.goals) fail('4 goals', `${tag}: ${sum('goals')} goals for ${annual.goals}`);
+  if (sum('assists') !== annual.assists) fail('4 goals', `${tag}: ${sum('assists')} assists for ${annual.assists}`);
   if (pos === 'GK' && sum('goals') > 0) fail('4 goals', `${tag}: a keeper scored`);
   if (ctx.goldenBoot && (bucket.line.goals ?? 0) > 0) fail('4 goals', `${tag}: Golden Boot goals in the bucket`);
   for (const g of on) {
@@ -319,13 +339,13 @@ function checkSeason(career, row, ctx, s, tag) {
   /* 6 clean sheets */
   if (KEEPS.has(pos)) {
     const shown = on.filter(g => g.them === 0).length;
-    if (shown + (bucket.line.cs ?? 0) !== row.cleanSheets) fail('6 cleansheet', `${tag}: ${shown}+${bucket.line.cs ?? 0} for ${row.cleanSheets}`);
+    if (shown + (bucket.line.cs ?? 0) !== annual.cleanSheets) fail('6 cleansheet', `${tag}: ${shown}+${bucket.line.cs ?? 0} for ${annual.cleanSheets}`);
     if ((bucket.line.cs ?? 0) > bucket.apps) fail('6 cleansheet', `${tag}: more bucket clean sheets than games`);
   }
   /* 7 rating */
   if (on.length) {
     const mean = on.reduce((a, g) => a + g.line.rating, 0) / on.length;
-    if (Math.round(mean * 10 + 1e-9) !== Math.round(row.rating * 10)) fail('7 rating', `${tag}: mean ${mean.toFixed(3)} for ${row.rating}`);
+    if (Math.round(mean * 10 + 1e-9) !== Math.round(annual.rating * 10)) fail('7 rating', `${tag}: mean ${mean.toFixed(3)} for ${annual.rating}`);
     if (on.some(g => g.line.rating < 3 || g.line.rating > 10)) fail('7 rating', `${tag}: a rating out of range`);
   }
   /* 8 cards */
@@ -412,7 +432,8 @@ function onSeason(career, row, c) {
   stats.ok[r.mode] += 1;
   bump(stats.attempts, r.attempt < 3 ? r.attempt : r.attempt < 10 ? '3-9' : '10+');
   bump(stats.repairs, r.repairs === 0 ? '0' : r.repairs <= 5 ? '1-5' : r.repairs <= 15 ? '6-15' : '16-40');
-  checkSeason(career, row, ctx, r, tag);
+  const annual = savedPreCupStats(row, tag);
+  checkSeason(career, row, ctx, r, tag, annual);
   /* 14 determinism: again, and from a JSON round trip of the row */
   const again = C.deriveSeason(S.SOCCER, row, ctx);
   const trip = C.deriveSeason(S.SOCCER, JSON.parse(JSON.stringify(row)), S.buildSoccerSeasonCtx(career, CLUBS, JSON.parse(JSON.stringify(row))));
@@ -425,8 +446,8 @@ function onSeason(career, row, c) {
     const simulationOnly = snapshot && ['Ligue 2', 'Serie B', 'Segunda Division'].includes(snapshot.league);
     const drawn = simulationOnly ? { leagueFinish: LW.drawLeagueWorldFinish(row, career.playerName, snapshot.members.length) } : LG.drawLeagueFinish({
       league: snapshot?.league ?? LG.leagueKeyInYear({ name: row.club, league: career.currentLeague }, row.year), year: row.year, tier: row.clubTier,
-      elite: LG.eliteInYear(soccer.ELITE_CLUBS, row.club, row.year), rating: row.rating, leagueTitle: false,
-      seedKey: `${career.playerName}|${row.club}|${row.year}|${row.apps}|${row.goals}|${row.assists}|${row.rating}`,
+      elite: LG.eliteInYear(soccer.ELITE_CLUBS, row.club, row.year), rating: annual.rating, leagueTitle: false,
+      seedKey: `${career.playerName}|${row.club}|${row.year}|${annual.apps}|${annual.goals}|${annual.assists}|${annual.rating}`,
     });
     if (drawn.leagueFinish === row.leagueFinish) stats.keyOk += 1; else { stats.keyBad += 1; fail('14 key', `${tag}: drew ${drawn.leagueFinish} for ${row.leagueFinish}`); }
   }

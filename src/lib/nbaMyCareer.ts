@@ -32,6 +32,7 @@ import { getNbaCorruptionEvents } from './nbaCareerCorruption';
 import { buildFaWindow, contactFaTeam } from './usCareerFreeAgency';
 import type { FaBuildArgs, FaWindow, FaPushArgs } from './usCareerFreeAgency';
 import { keyedRng } from './keyedRng';
+import { settleUsCareerChampion } from './usCareerChampion';
 import { playNbaLateClock, type LateClockResult } from './nbaLateClock';
 import { applyNbaRotationCamp, applyRotationRole, drawNbaCampIncumbent, drawRotationComparison, ordinaryRotationRole, readNbaRotationCampReceipt, takeNbaRotationCampReceipt, type NbaRotationCamp } from './nbaRotationCamp';
 import { summerCareerKey } from './usCareerSummer';
@@ -106,6 +107,8 @@ export interface NbaSeasonLine {
   ovr: number;
   games: number;
   restGames?: number;
+  /** The injury absence on this regular-season slate, separate from scheduled rest. */
+  injuryGamesMissed?: number;
   /** Appearances from an opted-in regular-season second-unit assignment. */
   benchAppearances?: number;
   lateClock?: LateClockResult;
@@ -118,6 +121,7 @@ export interface NbaSeasonLine {
   poMpg?: number; poSpg?: number; poBpg?: number;
   awards: string[];
   teamResult: string;
+  championTeam?: string;
   salary: number;
   /** Round 1103: minutes, steals and blocks a game. An absent key is a season saved before Round 1103, whose
    *  whole number points and three part line stay exactly as saved. */
@@ -737,16 +741,16 @@ export function setNbaRestPlan(c: NbaCareerState, enabled: boolean): NbaCareerSt
   return next;
 }
 
-function gamesFor(c: NbaCareerState, rng: () => number, restGames: number): { games: number; note: string | null } {
+function gamesFor(c: NbaCareerState, rng: () => number, restGames: number): { games: number; injuryGamesMissed: number } {
   const L = nbaSeasonGames(c.year);
   const risk = careerRecoveryRisk('nba', c.purchased, (1 - c.archetype.durability) * 0.5 + (100 - c.health) / 240);
   if (rng() < risk * (restGames ? 0.7 : 1)) {
     /* With L at 82 every number here is what the old line returned for the same draws. */
     const missed = 8 + Math.floor(rng() * 35);
     const lost = Math.round(missed * L / 82);
-    return { games: Math.max(Math.round(20 * L / 82), L - lost) - restGames, note: `Missed ${lost} games hurt.` };
+    return { games: Math.max(Math.round(20 * L / 82), L - lost) - restGames, injuryGamesMissed: lost };
   }
-  return { games: L - 4 + Math.floor(rng() * 5) - restGames, note: null };
+  return { games: L - 4 + Math.floor(rng() * 5) - restGames, injuryGamesMissed: 0 };
 }
 
 /* ─── Round 1112: the rival plays on the player's own line ───
@@ -844,9 +848,9 @@ export function simNbaSeason(
     notes.push(secondUnit ? 'The second-unit assignment replaced your scheduled rest games.' : 'Camp put you on the bench, so your rest plan was dropped.');
   }
   delete c.restPlan;
-  const { games, note } = gamesFor(c, rng, restGames);
+  const { games, injuryGamesMissed } = gamesFor(c, rng, restGames);
   if (restGames) notes.push(`Sat ${restGames} games as planned. Your injury chance was 30% lower.`);
-  if (note) { notes.push(`🚑 ${note}`); c.health -= 7; }
+  if (injuryGamesMissed) { notes.push(`🚑 Missed ${injuryGamesMissed} games hurt.`); c.health -= 7; }
   const swing = seasonSwing(rng, c.age);
   const L = nbaSeasonGames(c.year);
   const seasonRating = inSeasonRating ? stageUsSeasonRating('nba', c, L, nextNbaRating) : undefined;
@@ -906,6 +910,7 @@ export function simNbaSeason(
   }
   if (seasonRating) line.seasonRating = seasonRating;
   if (restGames) line.restGames = restGames;
+  if (injuryGamesMissed) line.injuryGamesMissed = injuryGamesMissed;
   /* The season card's stat line stays three parts (the hub tile has room for three), so the rest is said here. */
   notes.push(`📊 ${stat.mpg.toFixed(1)} mpg, ${stat.spg.toFixed(1)} spg, ${stat.bpg.toFixed(1)} bpg.`);
   const strength = teamQuality + (seasonOverall - 78) * 0.5;
@@ -928,6 +933,7 @@ export function simNbaSeason(
     }
   }
   line.teamResult = result;
+  line.championTeam = settleUsCareerChampion('nba', line, c, nbaEraTeamIds(c.eraId));
   /* Round 1103: the club's record, one draw inside the band its result implies, higher for a stronger club.
      Saved, because the MVP is decided on it; the Season Center shows this record when the key is there. */
   {

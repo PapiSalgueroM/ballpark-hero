@@ -7,16 +7,28 @@ import GameSeoContent from '@/components/seo/GameSeoContent';
 import AussieRulesManagerBoard from '@/components/aussie-rules-manager/AussieRulesManagerBoard';
 import AussieRulesLeagueBoard from '@/components/aussie-rules-manager/AussieRulesLeagueBoard';
 import { chooseBoard, LEGACY_SAVE_KEY, SAVE_KEY } from '@/lib/aussieRulesLeague';
+import { readManagerSave } from '@/lib/aussieRulesManager';
 
 /** A saved full season opens the league, an unfinished ten round season opens the old board, otherwise the club menu. */
-function firstBoard(): 'league' | 'legacy' | 'menu' {
-  try { return chooseBoard(localStorage.getItem(SAVE_KEY), localStorage.getItem(LEGACY_SAVE_KEY)); }
-  catch { return 'menu'; }
+function firstBoard() {
+  try {
+    const legacy = localStorage.getItem(LEGACY_SAVE_KEY);
+    const board = chooseBoard(localStorage.getItem(SAVE_KEY), legacy);
+    return { board, finished: board === 'menu' && readManagerSave(legacy)?.state.phase === 'complete' };
+  } catch { return { board: 'menu' as const, finished: false }; }
 }
 
 export default function AussieRulesManager() {
-  const [board, setBoard] = useState(firstBoard);
+  const [opening] = useState(firstBoard);
+  const [board, setBoard] = useState(opening.board);
+  const [finished, setFinished] = useState(opening.finished);
   const [leaving, setLeaving] = useState(false);
+  const showMenu = () => {
+    setLeaving(false);
+    setBoard('menu');
+    try { setFinished(readManagerSave(localStorage.getItem(LEGACY_SAVE_KEY))?.state.phase === 'complete'); }
+    catch { setFinished(false); }
+  };
   return <><PageSeo title="Aussie Rules Manager - Run an AFL Club Through a Full Season | DoUKnowBall" description="Pick one of the 18 AFL clubs and run it through 23 rounds, the wildcard week, the finals, the Grand Final and a national draft. Players and results are made up." path="/aussie-rules-manager" />
     <div className="min-h-screen bg-background text-foreground"><GameNavbar /><main id="dukb-main" className="container max-w-2xl mx-auto px-4 py-6 pb-20">
       <header className="mb-4"><div className="flex items-center justify-between gap-3"><h1 className="text-2xl font-display font-bold text-primary">Aussie Rules Manager</h1>
@@ -41,13 +53,17 @@ export default function AussieRulesManager() {
         </RulesGate></div><p className="mt-1 text-xs text-muted-foreground">The 18 AFL clubs by name, with made up players. 23 rounds, the finals, then the draft.</p></header>
       {board === 'legacy' ? <>
         <div className="mb-3 rounded-2xl border border-border bg-card p-3 text-sm" data-arm-legacy>
-          <p>This is the old ten round league. Finish it, or start the full season (replaces it).</p>
+          <p>{finished ? 'Your completed ten-round season.' : 'This is the old ten round league. Finish it, or start the full season (replaces it).'}</p>
           {leaving ? <div className="mt-2 flex gap-2"><button className="min-h-11 flex-1 rounded-lg border border-border bg-secondary px-3 text-sm font-semibold" onClick={() => setLeaving(false)}>Keep playing</button>
-            <button className="min-h-11 flex-1 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground" data-arm-leave onClick={() => setBoard('menu')}>Choose a club</button></div>
+            <button className="min-h-11 flex-1 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground" data-arm-leave onClick={showMenu}>Choose a club</button></div>
             : <button className="mt-2 min-h-11 rounded-lg border border-border bg-secondary px-3 text-sm font-semibold" data-arm-fullseason onClick={() => setLeaving(true)}>Start the full season</button>}
         </div>
-        <AussieRulesManagerBoard onReset={() => setBoard('menu')} />
-      </> : <AussieRulesLeagueBoard />}
+        <AussieRulesManagerBoard onReset={showMenu} />
+      </> : <>
+        {board === 'menu' && finished && <button className="mb-3 min-h-11 rounded-lg border border-border bg-secondary px-3 text-sm font-semibold"
+          type="button" onClick={() => setBoard('legacy')}>Review the finished short season</button>}
+        <AussieRulesLeagueBoard />
+      </>}
       <GameSeoContent pageHasOwnH1 title="Aussie Rules Manager: A Full AFL Club Season" description="Choose one of the 18 AFL clubs, pick your 23 from a made up list, play 23 rounds and the 2026 style finals, then age your list and draft into the next season." /><GameNav />
     </main></div></>;
 }

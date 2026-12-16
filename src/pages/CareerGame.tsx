@@ -55,6 +55,7 @@ const CareerGame = () => {
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') { setShowSuggestions(false); return; }
+    if (!showSuggestions) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); setSelectedIdx((prev) => Math.min(prev + 1, filtered.length - 1)); return; }
     if (e.key === 'ArrowUp') { e.preventDefault(); setSelectedIdx((prev) => Math.max(prev - 1, -1)); return; }
     if (e.key === 'Enter') {

@@ -1,3 +1,4 @@
+import { afterClubManagerSave } from '@/lib/clubManagerSaveResult';
 import { useEffect, useRef, useState } from 'react';
 import { moneyIn, type CareerState, type MarketPlayer } from '@/lib/clubManager';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
@@ -43,14 +44,14 @@ export function RecruitmentBoard({ career, market, initial, onCommit, onBack, on
     attempted.current = initial;
     /* Release BS fix: a full list refuses the save, and the board says so rather than blaming the save */
     const full = (recruitmentOf(initial.career)?.targets.length ?? 0) >= RECRUITMENT_LIMIT;
-    const ok = onCommit(current => current === initial.career ? addRecruitment(current, initial.player) : null);
-    setMessage(ok ? 'Target saved.' : full ? `Your shortlist is full: ${RECRUITMENT_LIMIT} of ${RECRUITMENT_LIMIT}. Remove a target to save another.` : 'Could not save this target. Check the save notice and try again.');
+    void afterClubManagerSave(onCommit(current => current === initial.career ? addRecruitment(current, initial.player) : null), ok => {
+      setMessage(ok ? 'Target saved.' : full ? `Your shortlist is full: ${RECRUITMENT_LIMIT} of ${RECRUITMENT_LIMIT}. Remove a target to save another.` : 'Could not save this target. Check the save notice and try again.');
+    });
   }, [initial, onCommit]);
-  const remove = (target: RecruitmentTarget) => {
-    const ok = onCommit(current => current === career ? removeRecruitment(current, target) : null);
+  const remove = (target: RecruitmentTarget) => afterClubManagerSave(onCommit(current => current === career ? removeRecruitment(current, target) : null), ok => {
     setMessage(ok ? 'Target removed.' : 'Could not remove this target. Check the save notice and try again.');
     if (ok) { setSelected(null); requestAnimationFrame(() => heading.current?.focus({ preventScroll: true })); }
-  };
+  });
   if (successionOpen) return <SuccessionDesk career={career} market={market} onCommit={onCommit} onBack={() => {
     setSuccessionOpen(false);
     requestAnimationFrame(() => successionButton.current?.focus({ preventScroll: true }));

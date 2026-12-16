@@ -609,10 +609,7 @@ console.log('7) Continue playing: the right keys, real fields, hostile saves, on
     }
     if (!code(s.binding).includes('saveKey: SAVE_KEY,')) fail(7, `${s.binding} does not hand the board the key it declares`);
   }
-  /* Round 1084: the board no longer writes in one line. The career goes to
-     saveValue, saveValue holds it under the binding's key, and retrySave is
-     the one place that writes what is held (so a refused write can be tried
-     again). All three links have to be there for the key to be the binding's. */
+  /* Trace the serialized career through the pending value to storage. */
   const boardCode = code(US_CAREER_BOARD);
   const clubManager = code('src/lib/clubManager.ts');
   if (!clubManager.includes("import { SAVE_KEY } from '@/lib/clubManagerSaveKeys';") || !clubManager.includes('saveFence.write(SAVE_KEY,')) {
@@ -620,10 +617,25 @@ console.log('7) Continue playing: the right keys, real fields, hostile saves, on
   }
   const SAVE_CHAIN = [
     'saveValue(JSON.stringify({ c,',
-    'pendingSave.current = { key: sport.saveKey, value };',
+    'pendingSave.current = { key: sport.saveKey, value, onAccepted };',
     'else localStorage.setItem(pending.key, pending.value);',
   ];
   if (!SAVE_CHAIN.every(link => boardCode.includes(link))) fail(7, `${US_CAREER_BOARD} no longer writes the save under the binding's key`);
+
+  const fightWriter = code(WHERE['/fight-career'][0]);
+  const fightSource = controlled('fightwrapper', fightWriter, 'write(JSON.stringify(save),', 'write(JSON.stringify(save.st),');
+  const localCareerWriter = code('src/hooks/useLocalCareerSave.ts');
+  const fightWriteChain = [
+    'const save = useLocalCareerSave(SAVE_KEY);',
+    '<FightCareer save={save} />',
+    'function FightCareer({ save: { confirmed, write } }',
+  ].every(link => fightSource.includes(link)) &&
+    /const writeSave = \(save: SaveShape, accepted: \(\) => void\) => \{\s*write\(JSON\.stringify\(save\),/.test(fightSource) &&
+    [
+      'held.current = { bytes, expected: confirmed.current,',
+      'const task = held.current;',
+      'localStorage.setItem(saveKey, task.bytes);',
+    ].every(link => localCareerWriter.includes(link));
 
   /* a: live games, one card each */
   const paths = CONTINUE_SAVES.map(e => e.path);
@@ -684,11 +696,7 @@ console.log('7) Continue playing: the right keys, real fields, hostile saves, on
           const writer = WRITER[e.path] ?? files[0];
           const board = code(writer);
           let wrapped = new RegExp(`JSON\\.stringify\\(\\{\\s*${seg}\\b`).test(board);
-          if (e.path === '/fight-career') {
-            const source = controlled('fightwrapper', board, 'JSON.stringify(save)', 'JSON.stringify(save.st)');
-            wrapped = new RegExp(`writeSave\\(\\{\\s*${seg}:`).test(source) &&
-              /const writeSave = \(save: SaveShape\) => \{\s*try \{\s*const raw = JSON\.stringify\(save\);\s*localStorage\.setItem\(SAVE_KEY, raw\)/.test(source);
-          }
+          if (e.path === '/fight-career') wrapped = fightWriteChain && new RegExp(`writeSave\\(\\{\\s*${seg}:`).test(fightSource);
           if (!wrapped) fail(7, `${e.path} reads the save through ${JSON.stringify(seg)}, and ${writer} does not write a save wrapped in it`);
           return;
         }

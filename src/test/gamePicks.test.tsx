@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import Index from '@/pages/Index';
 import Search from '@/pages/Search';
 import { GAME_PICKS_KEY, useGamePicks } from '@/hooks/useGamePicks';
+import { settlePendingSaves } from '@/lib/safeStorage';
 
 const network = vi.hoisted(() => ({ recordCompletion: vi.fn() }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null, profile: null }) }));
@@ -190,6 +191,59 @@ describe('browser-local game picks', () => {
     expect(view.queryByText(warning)).toBeVisible();
     showSoccerGames(view);
     expect(shelfLinks(view)).toEqual([]); expect(pin(view, 'Footle')).toBeEnabled();
+  });
+
+  it('keeps a refused pin and both changes from a newer tab when storage recovers', async () => {
+    localStorage.setItem(KEY, JSON.stringify(['/nhl-connections']));
+    const home = await mount(), before = protectedBytes();
+    const write = Storage.prototype.setItem;
+    const refusal = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function(this: Storage, key, value) {
+      if (key === KEY) throw new DOMException('Picks quota', 'QuotaExceededError');
+      write.call(this, key, value);
+    });
+    showSoccerGames(home);
+    fireEvent.click(pin(home, 'Footle'));
+    expect(shelfLinks(home).map(link => link.path)).toEqual(['/nhl-connections', '/footle']);
+    expect(saved()).toEqual(['/nhl-connections']);
+    refusal.mockRestore();
+
+    const newer = JSON.stringify(['/nba-connections']);
+    act(() => {
+      write.call(localStorage, KEY, newer);
+      window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: newer, storageArea: localStorage }));
+    });
+    expect(shelfLinks(home).map(link => link.path)).toEqual(['/nba-connections', '/footle']);
+    expect(localStorage.getItem(KEY)).toBe(newer);
+    home.unmount();
+
+    const search = await mount('/search?q=NHL%20Connections');
+    fireEvent.click(pin(search, 'NHL Connections'));
+    expect(saved()).toEqual(['/nba-connections', '/footle', '/nhl-connections']);
+    expect(search.queryByText(warning)).toBeNull();
+    expect(protectedBytes()).toEqual(before);
+  });
+
+  it('holds the latest picks across navigation until app refresh can save the merged result', async () => {
+    localStorage.setItem(KEY, JSON.stringify(['/nhl-connections', '/footle']));
+    const home = await mount(), before = protectedBytes();
+    const write = Storage.prototype.setItem;
+    const refusal = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function(this: Storage, key, value) {
+      if (key === KEY) throw new DOMException('Picks quota', 'QuotaExceededError');
+      write.call(this, key, value);
+    });
+    fireEvent.click(within(shelf(home)).getByRole('button', { name: 'Unpin Footle' }));
+    home.unmount();
+    expect(settlePendingSaves()).toBe(false);
+    const newer = JSON.stringify(['/footle', '/nba-connections']);
+    write.call(localStorage, KEY, newer);
+    expect(localStorage.getItem(KEY)).toBe(newer);
+    const reopened = await mount();
+    expect(shelfLinks(reopened).map(link => link.path)).toEqual(['/nba-connections']);
+    refusal.mockRestore();
+    act(() => { expect(settlePendingSaves()).toBe(true); });
+    expect(saved()).toEqual(['/nba-connections']);
+    expect(reopened.queryByText(warning)).toBeNull();
+    expect(protectedBytes()).toEqual(before);
   });
 
   it('adopts cross-tab updates removals and clear without echoing a storage write', async () => {

@@ -676,7 +676,9 @@ if (CONTROL === 'noleave') {
 }
 let run;
 try {
-  run = spawnSync(process.execPath, [VITEST, 'run', TEST], { cwd: ROOT, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  run = spawnSync(process.execPath, [VITEST, 'run', TEST, '--maxWorkers=1', '--minWorkers=1', '--no-file-parallelism'], {
+    cwd: ROOT, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+  });
 } finally {
   if (hookCopyDir) fs.rmSync(hookCopyDir, { recursive: true, force: true });
 }

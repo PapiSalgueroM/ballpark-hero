@@ -5,6 +5,7 @@ import AussieRulesManagerBoard from '@/components/aussie-rules-manager/AussieRul
 import AussieRulesManager from '@/pages/AussieRulesManager';
 import { clubById, createManager, ladderFor, playerById, readManagerSave, reduceManager, SAVE_KEY, type ManagerAction, type ManagerState } from '@/lib/aussieRulesManager';
 import { recordCompletion } from '@/lib/completions';
+import { hasPendingSaves, settlePendingSaves } from '@/lib/safeStorage';
 import styles from '@/components/aussie-rules-manager/AussieRulesManagerBoard.module.css';
 
 vi.mock('@/lib/completions', () => ({ recordCompletion: vi.fn(), getCurrentPlayerName: () => null }));
@@ -44,6 +45,40 @@ function season(view: ReturnType<typeof render>, state = saved().state, stored =
     if (state.match) exactScore(view, state);
   }
   return state;
+}
+
+function openFinalReport() {
+  let state = createManager(SEED, 'club-0')!;
+  const actions: ManagerAction[] = [];
+  while (state.phase !== 'report' || state.round !== 9) {
+    const action: ManagerAction = state.phase === 'prepare' ? { type: 'prepare', choice: 'rest' }
+      : state.phase === 'quarter' ? { type: 'play', tactic: 'direct' } : { type: 'next' };
+    const next = reduceManager(state, action);
+    expect(next).not.toBe(state);
+    state = next;
+    actions.push(action);
+  }
+  const before = JSON.stringify({ version: 1, seed: SEED, clubId: state.clubId, actions });
+  localStorage.setItem(SAVE_KEY, before);
+  return { view: draw(), before };
+}
+
+function refuseFinish(view: ReturnType<typeof render>) {
+  const write = Storage.prototype.setItem;
+  let refused: string | undefined;
+  const mock = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (key === SAVE_KEY) {
+      refused = value;
+      throw new DOMException('Quota', 'QuotaExceededError');
+    }
+    write.call(this, key, value);
+  });
+  tab(view, 'Finish the season');
+  mock.mockRestore();
+  expect(typeof refused).toBe('string');
+  expect(phase(view)).toHaveAttribute('data-arm-phase', 'complete');
+  expect(view.getByText(/could not save it/)).toBeVisible();
+  return refused!;
 }
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] }); localStorage.clear(); vi.clearAllMocks();
@@ -141,6 +176,56 @@ describe('actual Aussie Rules Manager Board', () => {
     const view = start(); expect(view.getByText(/could not save it/)).toBeVisible();
     const complete = season(view, createManager(SEED, 'club-0')!, false); expect(complete.results).toHaveLength(30);
     expect(localStorage.getItem(SAVE_KEY)).toBeNull(); expect(recordCompletion).toHaveBeenCalledExactlyOnceWith('/aussie-rules-manager', undefined, null, 0);
+    expect(hasPendingSaves()).toBe(true);
+    act(() => { expect(settlePendingSaves()).toBe(false); });
+  });
+
+  it('retries a refused final save with the exact completed ten-round season', () => {
+    const { view, before } = openFinalReport();
+    const refused = refuseFinish(view);
+    expect(localStorage.getItem(SAVE_KEY)).toBe(before);
+    expect(hasPendingSaves()).toBe(true);
+    expect(view.queryByRole('button', { name: 'Retry save' })).toBeVisible();
+    tab(view, 'Retry save');
+    expect(hasPendingSaves()).toBe(false);
+    expect(localStorage.getItem(SAVE_KEY)).toBe(refused);
+    expect(saved().state.results).toHaveLength(30);
+    expect(recordCompletion).toHaveBeenCalledTimes(1);
+    view.unmount();
+    const restored = draw();
+    expect(phase(restored)).toHaveAttribute('data-arm-phase', 'complete');
+    expect(restored.queryByRole('button', { name: 'Retry save' })).toBeNull();
+    expect(recordCompletion).toHaveBeenCalledTimes(1);
+    restored.unmount();
+
+    const route = render(<MemoryRouter initialEntries={['/aussie-rules-manager']}><AussieRulesManager /></MemoryRouter>);
+    const guide = route.queryByRole('dialog', { name: 'How to Play Aussie Rules Manager' });
+    if (guide) fireEvent.click(within(guide).getByRole('button', { name: "Let's Play!" }));
+    expect(route.container.querySelectorAll('[data-arl-club]')).toHaveLength(18);
+    tab(route, 'Review the finished short season');
+    expect(phase(route)).toHaveAttribute('data-arm-phase', 'complete');
+    expect(localStorage.getItem(SAVE_KEY)).toBe(refused);
+    expect(recordCompletion).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a different accepted season when the older finished save retries', () => {
+    const { view } = openFinalReport();
+    const refused = refuseFinish(view);
+    const newer = JSON.stringify({ version: 1, seed: SEED + 1, clubId: 'club-0', actions: [] });
+    expect(newer).not.toBe(refused);
+    localStorage.setItem(SAVE_KEY, newer);
+    expect(view.queryByRole('button', { name: 'Retry save' })).toBeVisible();
+    tab(view, 'Retry save');
+    expect(localStorage.getItem(SAVE_KEY)).toBe(newer);
+    expect(phase(view)).toHaveAttribute('data-arm-phase', 'complete');
+    expect(view.getByText(/another tab saved/i)).toBeVisible();
+    expect(view.queryByRole('button', { name: 'Retry save' })).toBeNull();
+    expect(hasPendingSaves()).toBe(false);
+    view.unmount();
+    const restored = draw();
+    expect(phase(restored)).toHaveAttribute('data-arm-phase', 'prepare');
+    expect(localStorage.getItem(SAVE_KEY)).toBe(newer);
+    expect(recordCompletion).toHaveBeenCalledTimes(1);
   });
 
   it('requires confirmation before replacing a season and restores focus on both cancel and the new club menu', () => {

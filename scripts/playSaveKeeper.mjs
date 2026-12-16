@@ -201,18 +201,19 @@ const HALL = '/hall-of-champions';
 
 const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-/* The routes come from the list itself, one line per row, the way
-   scripts/playCorruptSaves.mjs reads them. */
-const listSrc = stripComments(fs.readFileSync(path.join(ROOT, 'src/data/continueSaves.ts'), 'utf8'));
-const ENTRIES = [];
-for (const line of listSrc.split('\n')) {
-  const m = /^\s*\{ path: '([^']+)', saveKey: '([^']+)'/.exec(line);
-  if (m) ENTRIES.push({ path: m[1], saveKey: m[2] });
-}
-if (ENTRIES.length < 21) { console.error(`read ${ENTRIES.length} long games from continueSaves.ts, expected at least 21; the row pattern no longer matches`); process.exit(2); }
+const manifest = await build({
+  stdin: {
+    contents: "export { CONTINUE_SAVES } from './src/data/continueSaves';",
+    resolveDir: ROOT, loader: 'ts',
+  },
+  bundle: true, format: 'esm', platform: 'node', write: false,
+  alias: { '@': path.join(ROOT, 'src') },
+});
+const { CONTINUE_SAVES: ENTRIES } = await import(`data:text/javascript;base64,${Buffer.from(manifest.outputFiles[0].text).toString('base64')}`);
+if (ENTRIES.length < 21) throw new Error(`Continue playing only listed ${ENTRIES.length} long games`);
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',').map(s => s.trim()) : null;
 const routes = ONLY ? ENTRIES.filter(e => ONLY.includes(e.path)) : ENTRIES;
-if (routes.length === 0) { console.error('no routes matched ONLY'); process.exit(2); }
+if (ONLY && routes.length !== ONLY.length) throw new Error(`Unknown or duplicate routes in ONLY: ${ONLY.join(', ')}`);
 const entryOf = p => ENTRIES.find(e => e.path === p);
 
 const restoreCode = stripComments(fs.readFileSync(path.join(ROOT, 'src/components/BrokenSaveRestore.tsx'), 'utf8'));

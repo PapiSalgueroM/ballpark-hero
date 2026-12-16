@@ -2,7 +2,7 @@
    edit this folder: edit src/data/seoMeta.ts. Every vite build rewrites what
    has fallen behind, and simSeoTitles section 6 fails if the committed copy
    is not what the source makes. */
-/* Part 5 of 32: 4 entries. */
+/* Part 5 of 32: 5 entries. */
 import type { SeoMeta } from '../seoMeta';
 
 export const SEO_META_PART: Record<string, SeoMeta> = {
@@ -17,6 +17,10 @@ export const SEO_META_PART: Record<string, SeoMeta> = {
   "/mlb-connect-4": {
     title: "MLB Connect 4: Baseball Trivia Grid Game",
     description: "Four in a row with a baseball brain. Every row and column is a category, and claiming a cell means naming an MLB player who fits both. Free trivia for two.",
+  },
+  "/f1-bingo": {
+    title: "Formula 1 Bingo: F1 Wins and Titles Trivia",
+    description: "Match real Formula 1 drivers to wins and championship clues. Complete a row, column or diagonal before three strikes.",
   },
   "/f1-higher-lower": {
     title: "F1 Higher or Lower: Formula 1 Race Wins Quiz",

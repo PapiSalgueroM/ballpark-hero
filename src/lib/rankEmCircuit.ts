@@ -91,8 +91,11 @@ export function advanceCircuit(state: CircuitState): CircuitState {
   if (state.phase !== 'reveal') return state;
   return state.index === 2 ? { ...state, phase: 'done' } : { ...state, index: state.index + 1, phase: 'playing' };
 }
+export function readCircuitBytes(): string | null | undefined {
+  try { return localStorage.getItem(CIRCUIT_SAVE_KEY); } catch { return undefined; }
+}
 export function loadCircuit(): CircuitState | null {
-  try { return parseCircuit(localStorage.getItem(CIRCUIT_SAVE_KEY)); } catch { return null; }
+  return parseCircuit(readCircuitBytes());
 }
 export function saveCircuit(state: CircuitState): boolean {
   if (!parseCircuit(state)) return false;

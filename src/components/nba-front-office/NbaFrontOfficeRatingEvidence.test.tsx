@@ -196,8 +196,11 @@ describe('NBA actual opening ratings and readable saved evidence', () => {
   });
 
   it('refuses an invalid opening version without overwriting another save and retries cleanly', async () => {
+    const old = engine.initNbaLeague(rng(86));
+    const raw = JSON.stringify({ worldId: 'unsupported', league: old, myTeam: 'BOS', phase: 'hub', titles: 0, seasonsPlayed: 0 });
+    localStorage.setItem(KEY, raw);
     render(<NbaFrontOfficeBoard />);
-    const old = engine.initNbaLeague(rng(86)), raw = seed(old, 'BOS');
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not restore this front office.');
     const first = NBA_TEAMS.find(t => t.id === 'DEN')!.players![0];
     const rating = NBA_OPENING_RATINGS.DEN[`${first.name}|${first.position}`];
     const version = rating.evidence.modelVersion;

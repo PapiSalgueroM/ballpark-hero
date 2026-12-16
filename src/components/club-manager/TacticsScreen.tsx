@@ -1,3 +1,4 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -56,7 +57,7 @@ const BACK_LINES: { label: string; digit: string }[] = [
 
 interface TacticsScreenProps {
   career: CareerState;
-  onCustomShape?: (formationIndex: number, points: readonly CustomShapePoint[] | null) => boolean;
+  onCustomShape?: (formationIndex: number, points: readonly CustomShapePoint[] | null) => ClubManagerSaveResult;
   onFormation: (idx: number) => void;
   onMentality: (m: Mentality) => void;
   /** Round 1522: the four standing instructions. Without it the block is not drawn. */
@@ -73,10 +74,10 @@ interface TacticsScreenProps {
   onAutoSetPieces: () => void;
   /** Round 782: the shootout order, player ids in kicking order; an empty list clears it. */
   onShootoutOrder: (ids: string[], expected?: CareerState) => void;
-  onSaveMatchPlan?: (slot: number, name: string) => boolean;
-  onApplyMatchPlan?: (slot: number) => boolean;
-  onDeleteMatchPlan?: (slot: number) => boolean;
-  onHalftimePlan?: (plan: HalftimePlan | 'off') => boolean;
+  onSaveMatchPlan?: (slot: number, name: string) => ClubManagerSaveResult;
+  onApplyMatchPlan?: (slot: number) => ClubManagerSaveResult;
+  onDeleteMatchPlan?: (slot: number) => ClubManagerSaveResult;
+  onHalftimePlan?: (plan: HalftimePlan | 'off') => ClubManagerSaveResult;
   /** Round 782: the hub's pre match card can ask for the shootout tile to be
    *  open on arrival; the screen opens it once and says so. */
   openTileRequest?: 'shootout' | 'setpieces' | null;
@@ -227,8 +228,13 @@ export function TacticsScreen({
   const savePositions = (points: readonly CustomShapePoint[] | null) => {
     if (!canMovePositions || positionWaiting || !onCustomShape) return;
     setPositionError(null);
-    if (onCustomShape(career.formationIndex, points)) setPositionWaiting(true);
-    else setPositionError('This position change was not saved. Your saved shape is still shown.');
+    setPositionWaiting(true);
+    void afterClubManagerSave(onCustomShape(career.formationIndex, points), saved => {
+      if (!saved) {
+        setPositionWaiting(false);
+        setPositionError('This position change was not saved. Your saved shape is still shown.');
+      }
+    });
   };
   const nudgePosition = (index: number, dx: number, dy: number) => {
     if (!moveMode || !canMovePositions || positionWaiting) return;

@@ -27,6 +27,8 @@
  * about a single player.
  */
 
+import { transferPathSpellsOverlap } from '../../src/lib/transferPathOverlap.mjs';
+
 const CALENDAR_SEASON = /^\d{4}$/;
 
 /** the keys one spell contributes: written out, calendar year, and the years a split runs through */
@@ -58,7 +60,7 @@ export function buildGraph(players, verifiedStints = []) {
   for (const [name, k] of keys) for (const bucket of ['exact', 'calendar', 'span']) for (const key of k[bucket]) (at[bucket].get(key) ?? at[bucket].set(key, []).get(key)).push(name);
   const adj = new Map();
   const link = (a, b, club, season) => {
-    if (a === b) return;
+    if (a === b || !transferPathSpellsOverlap(a, b, club)) return;
     const row = adj.get(a) ?? adj.set(a, new Map()).get(a);
     const shared = row.get(b) ?? row.set(b, []).get(b);
     if (!shared.some(s => s.club === club && s.season === season)) shared.push({ club, season });

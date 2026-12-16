@@ -1,0 +1,7 @@
+# NFL My Career injury history
+
+The normal season turn already distinguishes injury from a coach's decision to limit appearances. Career Log now displays the injury count from the accepted season. The fixture replay continues to identify which games the player appeared in. The injury outcome provides a season total, so individual absence reasons still depend on their own evidence. [Season engine](../../src/lib/nflMyCareer.ts) · [Career Log reader](../../src/lib/usCareerSeasonReview.ts)
+
+Both 390- and 1280-pixel browsers on `index-CJDVDLJ9.js` played the 2027 season on the normal route. The live report said the player missed seven games hurt. The accepted season stored 10 appearances and kept the earlier year unchanged. Career Log reopened the seven-game count and the 17 saved team fixtures. Reading the earlier year and reopening an intentionally invalid count kept the original passing totals and exact local save bytes. The earlier build and a copy with only the injury field removed both failed at the expected archive row. [Browser test](../../scripts/qa/playNflCareerInjuryHistory.mjs)
+
+The focused NFL and shared review group passed 56 cases. A comparison against the prior engine matched 128 season turns and all 3,165 ordered draws after removing the new optional field. Its injury fixtures included 28 backups. One actual backup turn had two appearances and seven injury absences. The replay recorded 15 games without an appearance and assigned no specific game an injury reason. [Mounted cases](../../src/test/nflCareerAvailability.test.tsx)

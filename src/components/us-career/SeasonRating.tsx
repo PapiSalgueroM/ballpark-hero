@@ -13,6 +13,10 @@ export default function SeasonRating({ rating }: { rating?: UsSeasonRating }) {
         {saved.checkpoints.map(([game, ovr], index) => (
           <div key={index}><dt className="text-muted-foreground">{index === 3 ? 'Finish' : `Game ${game}`}</dt><dd className="font-bold tabular-nums">{ovr}</dd></div>
         ))}
+        {saved.support > 0 && <div className="col-span-full flex items-baseline gap-2">
+          <dt className="text-muted-foreground">Yearly support</dt>
+          <dd className="font-bold tabular-nums">+{saved.support} OVR</dd>
+        </div>}
       </dl>
     </section>
   );

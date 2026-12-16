@@ -22,7 +22,7 @@
  *     rots on the bench. A ends up better AND with far more football played.
  *  5. OLD SAVES. A state with neither loan field runs exactly as before:
  *     repairCareer maps absent to null and a full season advances clean.
- *  6. THE WIRING. All five window entries go through enterTransferWindow,
+ *  6. THE WIRING. Each window entry goes through enterTransferWindow,
  *     and the screen carries the loan copy it claims to.
  *
  * NEGATIVE CONTROL: LOAN_CONTROL=shut closes the loan market in a copy of the
@@ -38,6 +38,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import ts from "typescript";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(os.tmpdir(), 'loan-engine.mjs');
@@ -404,9 +405,34 @@ console.log("5) a save from before this round runs exactly as before");
 /* ------------------------------------------------------------ 6. wiring */
 console.log("6) the wiring and the words");
 {
-  const eng = fs.readFileSync(path.join(ROOT, "src/lib/soccerCareerEngine.ts"), "utf8");
-  const entries = eng.split("enterTransferWindow(s, clubs);").length - 1;
-  if (entries !== 5) fail(`expected all five window entries through enterTransferWindow, found ${entries}`);
+  const eng = fs.readFileSync(path.join(ROOT, ENGINE_SRC), "utf8");
+  function actualWindows(text) {
+    const ast = ts.createSourceFile(ENGINE_SRC, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+    const calls = [];
+    for (const owner of ast.statements) {
+      if (!ts.isFunctionDeclaration(owner) || !owner.name || !owner.body) continue;
+      function visit(node) {
+        if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "enterTransferWindow") {
+          calls.push({ owner: owner.name.text, start: node.getStart(ast), end: node.end });
+        }
+        ts.forEachChild(node, visit);
+      }
+      visit(owner.body);
+    }
+    return calls;
+  }
+  const expected = ["advanceToNextPhase", "applyEventChoice", "applyEventChoice", "applyRehabChoice", "dismissAppealResult", "dismissMoralDilemma", "dismissSocialMediaPhase"];
+  const calls = actualWindows(eng);
+  if (calls.map(call => call.owner).sort().join("|") !== expected.join("|")) {
+    fail(`transfer window entry points differ from the seven expected calls: ${calls.map(call => call.owner).join(", ")}`);
+  } else {
+    const rehab = calls.find(call => call.owner === "applyRehabChoice");
+    const copy = eng.slice(0, rehab.start) + eng.slice(rehab.end);
+    const remaining = actualWindows(copy).map(call => call.owner).sort();
+    if (remaining.join("|") !== expected.filter(owner => owner !== "applyRehabChoice").join("|")) {
+      fail("the skipped rehab control did not remove just the transfer window call");
+    }
+  }
   const page = fs.readFileSync(path.join(ROOT, "src/pages/SoccerCareer.tsx"), "utf8");
   if (!page.includes("The loan window is open")) fail("the loan window copy is missing from the screen");
   if (!page.includes("Go on loan")) fail("no loan button on the screen");
@@ -416,7 +442,7 @@ console.log("6) the wiring and the words");
     const txt = fs.readFileSync(path.join(ROOT, f), "utf8");
     if (/[–—]/.test(txt)) fail(`${f} carries an em or en dash`);
   }
-  console.log("   five entries, the copy, the button, the record tag and the shared table all present");
+  console.log("   seven executable entries across six routes, the skipped-rehab check, the copy, the button and the shared table all present");
 }
 
 console.log("");

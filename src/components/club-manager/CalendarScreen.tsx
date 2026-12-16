@@ -1,13 +1,18 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { CalendarDays, ChevronLeft, ChevronRight, FastForward } from 'lucide-react';
-import { INTENSITY_INFO, careerFixtureCoverage } from '@/lib/clubManager';
+import { INTENSITY_INFO, careerFixtureCoverage, preseasonFriendlyLeagues, preseasonFriendlyResults } from '@/lib/clubManager';
 import type { CareerState, TrainingPlan, TrainingIntensity } from '@/lib/clubManager';
 import {
-  seasonDays, monthGrid, fastForwardTargets, targetWeekForDate, dayEmoji, clubTag, shortDate, windowOpenLine,
+  seasonDays, monthGrid, fastForwardTargets, targetWeekForCalendarDate, dayEmoji, clubTag, shortDate, windowOpenLine,
   MONTH_NAMES,
 } from '@/lib/clubManagerCalendar';
-import type { CalendarDay, FastForward as FastForwardTarget } from '@/lib/clubManagerCalendar';
+import type { CalDate, CalendarDay, FastForward as FastForwardTarget } from '@/lib/clubManagerCalendar';
+import { isoDate } from '@/lib/calDate';
+import { readClubManagerLeagueEvents } from '@/lib/clubManagerLeagueReceipt';
+import { domesticCupShootoutAt } from '@/lib/clubManagerDomesticCalendarResult';
+import { readClubManagerCupMatch, usesClubManagerCupReceipts } from '@/lib/clubManagerCupReceipt';
 import { bannerClearance } from './deskCue';
 /* Round 978: the international breaks on the grid. */
 import { intlMarks, intlMarkLine } from '@/lib/clubManagerInternationals';
@@ -67,11 +72,11 @@ function venueLine(day: CalendarDay): string {
 }
 
 /** What a day holds, in one line, for the strip and the cell's title. */
-function dayLine(day: CalendarDay): string {
+function dayLine(day: CalendarDay, shootout: boolean): string {
   if (day.kind === 'window') return 'January window opens';
   if (day.kind === 'match') {
     if (day.potential) return `${day.compLabel ?? ''}, if you get there`;
-    const played = day.res ? ` · ${day.res} ${day.score}` : '';
+    const played = day.res ? ` · ${day.res} ${day.score}${shootout ? ' on penalties' : ''}` : '';
     return `${venueLine(day)} · ${day.compLabel ?? ''}${played}`;
   }
   return day.kind === 'training' ? 'Training day' : 'Rest day';
@@ -82,17 +87,24 @@ const WINDOW_NAME: Record<'summer' | 'january', string> = { summer: 'summer', ja
 interface CalendarScreenProps {
   career: CareerState;
   /** Sim the save forward to a calendar index, through the hook's one loop. */
-  onSimTo: (targetWeek: number) => void;
+  onSimTo: (targetWeek: number, date?: CalDate) => void;
   onSetTraining: (plan: TrainingPlan) => void;
+  onFriendly?: (opponent: string) => ClubManagerSaveResult;
 }
 
-export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScreenProps) {
+export function CalendarScreen({ career, onSimTo, onSetTraining, onFriendly }: CalendarScreenProps) {
   const c = career;
   const fixtureCoverage = careerFixtureCoverage(c);
   const days = useMemo(() => seasonDays(c), [c]);
+  const onPenalties = (day: CalendarDay) => day.competition === 'cup' && domesticCupShootoutAt(c, day.weekIdx);
   const intensity: TrainingIntensity = c.training?.intensity ?? 'normal';
   const [view, setView] = useState<{ y: number; m: number }>({ y: days.today.y, m: days.today.m });
   const [selectedKey, setSelectedKey] = useState<number | null>(null);
+  const [friendlyOpponent, setFriendlyOpponent] = useState('');
+  const [friendlySaveError, setFriendlySaveError] = useState(false);
+  const friendlyResults = preseasonFriendlyResults(c);
+  const friendlyLeagues = useMemo(() => onFriendly ? preseasonFriendlyLeagues(c) : [], [c, onFriendly]);
+  const selectedFriendly = friendlyLeagues.some(league => league.clubs.includes(friendlyOpponent)) ? friendlyOpponent : '';
 
   const grid = useMemo(() => monthGrid(days, view.y, view.m, intensity), [days, view, intensity]);
   const ff = useMemo(() => fastForwardTargets(c, days), [c, days]);
@@ -103,7 +115,16 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
     () => (selectedKey === null ? null : grid.find(cell => cell !== null && cell.key === selectedKey) ?? null),
     [grid, selectedKey],
   );
-  const selectedTarget = selected ? targetWeekForDate(days.entryDates, c.week, selected.date) : null;
+  const cupMatch = selected?.competition === 'cup' && selected.res && usesClubManagerCupReceipts(c)
+    ? readClubManagerCupMatch(c) : undefined;
+  const selectedCup = cupMatch && selected && cupMatch.payload.date === isoDate(selected.date)
+    && cupMatch.payload.home === c.clubName && cupMatch.payload.away === selected.opponent ? cupMatch : undefined;
+  const selectedMatch = selected?.competition === 'league' && selected.res && c.season === 1
+    ? readClubManagerLeagueEvents(c).find(({ payload }) => payload.date === isoDate(selected.date)
+      && (selected.home === true ? payload.home === c.clubName && payload.away === selected.opponent
+        : selected.home === false && payload.away === c.clubName && payload.home === selected.opponent))
+    : selectedCup;
+  const selectedTarget = selected ? targetWeekForCalendarDate(c, days.entryDates, selected.date) : null;
   /* What a sim to the selected day would play. A run stops at a transfer
      window on the way (simToWeek halts on one, because a window needs the
      manager), so the count stops there too: the strip used to promise every
@@ -264,14 +285,16 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
             if (!cell) return <div key={i} />;
             const isSelected = selectedKey === cell.key;
             const emoji = dayEmoji(cell);
+            const line = dayLine(cell, onPenalties(cell));
             return (
               <button
                 key={i}
                 type="button"
                 onClick={() => setSelectedKey(cell.key)}
-                aria-label={`${shortDate(cell.date)}: ${dayLine(cell)}`}
+                aria-label={`${shortDate(cell.date)}: ${line}`}
                 aria-pressed={isSelected}
-                title={dayLine(cell)}
+                aria-current={cell.isToday ? 'date' : undefined}
+                title={line}
                 className={cn(
                   'relative rounded-md min-h-[46px] flex flex-col items-center justify-start pt-0.5 pb-0.5 border overflow-hidden transition-colors',
                   cell.isToday ? 'border-primary bg-primary/10' : 'border-transparent',
@@ -317,7 +340,7 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
           <div ref={stripRef} className="sticky bottom-3 z-10 mt-2 rounded-lg bg-card" data-testid="cm-calendar-day">
             <div className="rounded-lg border border-primary/40 bg-primary/5 p-2">
               <div className="text-xs font-bold text-foreground">{shortDate(selected.date)}{selected.isToday ? ' · today' : ''}</div>
-              <div className="text-xs text-foreground/90">{dayEmoji(selected) ? `${dayEmoji(selected)} ` : ''}{dayLine(selected)}</div>
+              <div className="text-xs text-foreground/90" data-cm-match-receipt={selectedMatch?.id}>{dayEmoji(selected) ? `${dayEmoji(selected)} ` : ''}{dayLine(selected, onPenalties(selected))}</div>
               {selected.kind === 'match' && selected.competition === 'league' && selected.res && (
                 <div className="mt-1 text-xs text-muted-foreground" data-testid="cm-calendar-rating-review">
                   {selected.ratingChanges === undefined ? 'Squad OVR review was not recorded.'
@@ -335,7 +358,7 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
               <div className="mt-1.5 flex items-center gap-2">
                 {selectedTarget !== null ? (
                   <button
-                    onClick={() => onSimTo(selectedTarget)}
+                    onClick={() => onSimTo(selectedTarget, selected.date)}
                     className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-primary bg-primary/15 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/25 transition-colors"
                   >
                     Sim to {shortDate(selected.date)}
@@ -381,7 +404,7 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
                     'ml-auto shrink-0 px-1.5 rounded-full text-[9px] font-bold',
                     day.res === 'W' ? 'bg-emerald-500/20 text-emerald-400' : day.res === 'D' ? 'bg-yellow-500/20 text-yellow-400' : 'bg-red-500/20 text-red-400',
                   )}>
-                    {day.res} {day.score}
+                    {day.res} {day.score}{onPenalties(day) && ' (pens)'}
                   </span>
                 ) : (
                   <span className="ml-auto shrink-0 text-[9px] text-muted-foreground truncate max-w-[88px]">
@@ -406,6 +429,37 @@ export function CalendarScreen({ career, onSimTo, onSetTraining }: CalendarScree
           <span>Season: {MONTH_NAMES[days.seasonStart.m - 1]} {days.seasonStart.y} to {MONTH_NAMES[days.seasonEnd.m - 1]} {days.seasonEnd.y}</span>
         </div>
       </div>
+
+      {(friendlyLeagues.length > 0 || friendlyResults.length > 0) && (
+        <details className="rounded-xl border border-border bg-card px-3">
+          <summary className="min-h-11 cursor-pointer py-3 text-xs font-bold">Preseason friendlies</summary>
+          <div className="space-y-2 pb-3">
+            {friendlyLeagues.length > 0 && <>
+              <p className="text-xs text-muted-foreground">Play up to three home exhibitions before your first competitive fixture. Friendly scores stay separate from the league and player stats.</p>
+              <label className="block text-xs">Friendly opponent
+                <select className="mt-1 block min-h-11 w-full rounded border border-border bg-background px-2" value={selectedFriendly}
+                  onChange={event => { setFriendlyOpponent(event.target.value); setFriendlySaveError(false); }}>
+                  <option value="">Choose a club from another league</option>
+                  {friendlyLeagues.map(league => <optgroup label={league.name} key={league.id}>
+                    {league.clubs.map(club => <option key={club} value={club}>{club}</option>)}
+                  </optgroup>)}
+                </select>
+              </label>
+              <button type="button" disabled={!selectedFriendly} className="min-h-11 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-40"
+                onClick={() => {
+                  void afterClubManagerSave((selectedFriendly && onFriendly?.(selectedFriendly)) || false, saved => {
+                    setFriendlySaveError(!saved);
+                    if (saved) setFriendlyOpponent('');
+                  });
+                }}>Invite and play friendly</button>
+              {friendlySaveError && <p role="alert" className="text-xs text-red-400">The friendly could not be saved. Try again from the latest save.</p>}
+            </>}
+            {friendlyResults.length > 0 && <ul aria-label="Friendly results" className="space-y-1 text-xs tabular-nums">
+              {friendlyResults.map(result => <li key={result.opponent}>{c.clubName} {result.homeGoals}-{result.awayGoals} {result.opponent}</li>)}
+            </ul>}
+          </div>
+        </details>
+      )}
 
       {/* Training policy: how the days between matches are spent. */}
       <div className="bg-card border border-border rounded-xl p-3">

@@ -1,6 +1,6 @@
 import { fundSecondYouthPlace } from '@/lib/clubManagerYouthTeam';
 import { startMentoring } from '@/lib/clubManagerMentoring';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import type { MidSeasonEntry } from '@/lib/clubManagerCalendar';
@@ -18,7 +18,7 @@ import {
   developingPlayers, INTENSITY_INFO, FOCUS_INFO,
   brokenPromises, DEFAULT_ERA_ID, eraById, projectedXIAvg, CM_BASE_YEAR,
   worldSeasonLabel, pressOf, pressHeadline, preMatchRead, cabinetTrophyLabel,
-  nationOfferFor, SHOOTOUT_MAX_ORDER, shootoutOrderOf, cupSatOutBy, leagueStarted, uclProgressRank,
+  nationApplicationFor, nationOfferFor, SHOOTOUT_MAX_ORDER, shootoutOrderOf, cupSatOutBy, leagueStarted, uclProgressRank,
 } from '@/lib/clubManager';
 // Round 1035: the A-League Men's squads come from their own generated file.
 import { generatedLeagueCountClauses, generatedLeagueMonthClause } from '@/data/clubManagerWorldRosters';
@@ -38,8 +38,9 @@ import { reloadToRetryChunk } from '@/lib/freshBuild';
 import { FlagImg } from '@/components/FlagImg';
 import { ClubManagerClubList } from '@/components/club-manager/ClubManagerClubList';
 import { ClubManagerFrame, ClubManagerStartup } from '@/components/club-manager/ClubManagerFrame';
+import { SoccerTransferNoticeTarget as SaveRecoveryNoticeTarget } from '@/components/BrokenSaveRestore';
 import { ClubHeading, ClubStatus, LeagueSeasonNotice } from '@/components/club-manager/ClubManagerHubHeader';
-import { ClubManagerEraPicker, ClubManagerPickerHeading } from '@/components/club-manager/ClubManagerEraPicker';
+import { ClubManagerEraPicker, ClubManagerPickerHeading, HistoricalMatchesTile } from '@/components/club-manager/ClubManagerEraPicker';
 import { CURRENCIES, STRICTNESS_DEFAULT, STRICTNESS_INFO, levelFrom, noSackFrom, startOptionsOf } from '@/lib/clubManagerStart';
 import { DIFFICULTY_INFO } from '@/lib/managerDifficulty';
 import { POINTS_CAP, readPointsIndex } from '@/lib/cmSavePointsStore';
@@ -126,6 +127,7 @@ const PressScreen = lazy(() => import('@/components/club-manager/PressScreen').t
 const MatchCentre = lazy(() => import('@/components/club-manager/MatchCentre').then(m => ({ default: m.MatchCentre })));
 const LiveSimScreen = lazy(() => import('@/components/club-manager/LiveSimScreen').then(m => ({ default: m.LiveSimScreen })));
 const LiveShootoutPanel = lazy(() => import('@/components/club-manager/LiveShootoutPanel').then(m => ({ default: m.LiveShootoutPanel })));
+const HistoricalMatchesScreen = lazy(() => import('@/components/club-manager/HistoricalMatchesScreen').then(m => ({ default: m.HistoricalMatchesScreen })));
 
 function WorldEditorTile({ movedCount, onOpen }: { movedCount: number; onOpen: () => void }) {
   return (
@@ -191,6 +193,7 @@ type HubPanel = 'board' | 'inbox' | 'calendar' | 'manager' | 'treatment' | 'cups
 
 const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null; requestedSlot?: ClubManagerSlotRequest }) => {
   const g = useClubManager(requestedSlot);
+  const setRecoveryNoticeTarget = useContext(SaveRecoveryNoticeTarget);
   useLayoutEffect(() => registerClubManagerReport(() => clubManagerSeasonReport(g)), [g]);
   // Round 65: the owner's no scroll rule. Full time and season end screens are
   // what you were waiting for after pressing Play, so they pull themselves into
@@ -211,6 +214,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
      idea as the era choice on the My Career create screen, laid out as tiles
      because this game is tiles. */
   const [pickStep, setPickStep] = useState<'era' | 'nation' | 'world' | 'league' | 'team' | 'custom' | 'manager'>('era');
+  const [historicalMatchOpen, setHistoricalMatchOpen] = useState(false);
   const [pickEra, setPickEra] = useState<string>(DEFAULT_ERA_ID);
   const [pickNation, setPickNation] = useState<NationDef | null>(null);
   const [pickLeagueId, setPickLeagueId] = useState<string | null>(null);
@@ -340,24 +344,26 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
     [g.career],
   );
 
-  const shell = (inner: ReactNode) => (
+  /* Round 634: the save was refused and the player is told, in plain
+      words, once per phase screen and only while it stays refused.
+      Before this a full or blocked browser store dropped the career
+      silently, which is the first live report of 2026-09-13. */
+  const saveNotice = g.saveFailed && (
+    <div role="alert" data-testid="cm-save-failed" className="mb-4 rounded-xl border border-destructive/60 bg-destructive/10 px-4 py-3 text-sm text-foreground">
+      <div className="font-bold">Your career is not being saved right now.</div>
+      <div className="mt-1 text-muted-foreground">
+        Keep this tab open. Make space or allow site storage in this browser, then retry here to keep your progress.
+        Clearing this site's data deletes its saved careers.
+      </div>
+      <button type="button" className="mt-2 min-h-11 rounded-lg border border-current px-3 font-semibold" onClick={g.retrySave}>
+        Retry saving
+      </button>
+    </div>
+  );
+
+  const shell = (inner: ReactNode, showSaveNotice = true) => (
     <>
-      {/* Round 634: the save was refused and the player is told, in plain
-          words, once per phase screen and only while it stays refused.
-          Before this a full or blocked browser store dropped the career
-          silently, which is the first live report of 2026-09-13. */}
-      {g.saveFailed && (
-        <div role="alert" data-testid="cm-save-failed" className="mb-4 rounded-xl border border-destructive/60 bg-destructive/10 px-4 py-3 text-sm text-foreground">
-          <div className="font-bold">Your career is not being saved right now.</div>
-          <div className="mt-1 text-muted-foreground">
-            Keep this tab open. Make space or allow site storage in this browser, then retry here to keep your progress.
-            Clearing this site's data deletes its saved careers.
-          </div>
-          <button type="button" className="mt-2 min-h-11 rounded-lg border border-current px-3 font-semibold" onClick={g.retrySave}>
-            Retry saving
-          </button>
-        </div>
-      )}
+      {showSaveNotice && saveNotice}
       {/* Round 1522 review: this career's tactics did not load (a dropped connection, or a deploy since the
           page opened), so no match of it can be played until the page loads them again. */}
       {g.tacticsFailed && (
@@ -374,6 +380,11 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
       {inner}
     </>
   );
+
+  const historicalMatchTile = <HistoricalMatchesTile onOpen={() => setHistoricalMatchOpen(true)} />;
+  if (historicalMatchOpen) {
+    return <ScreenLoading><HistoricalMatchesScreen onBack={() => setHistoricalMatchOpen(false)} /></ScreenLoading>;
+  }
 
   /* ================= BOOT ================= */
   if (g.phase === 'boot') {
@@ -420,6 +431,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           onDelete={g.removeSlot}
           onImported={g.refreshSlots}
         />
+        {historicalMatchTile}
       </Suspense>
     );
   }
@@ -475,6 +487,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
 
         {pickStep === 'era' && <ClubManagerEraPicker onPick={pickEraAndContinue}
           onBackToManagers={g.slots.some(v => v.summary && !v.active) ? g.showSlots : undefined} />}
+        {pickStep === 'era' && historicalMatchTile}
 
         {/* -------- Step 1: nation -------- */}
         {pickStep === 'nation' && (
@@ -691,6 +704,9 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             onConfirm={confirmAndReset}
           /></ScreenLoading>
         )}
+        {!waitingForEra && (pickStep === 'custom' || pickStep === 'manager' || (pickStep === 'team' && Boolean(g.pendingClub))) && (
+          <div ref={setRecoveryNoticeTarget} data-cm-save-notice="setup" className="mt-3 empty:hidden" />
+        )}
       </div>
     );
   }
@@ -721,6 +737,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           live={g.career.live ?? null}
           report={g.phase === 'matchResult' ? g.report : null}
           positionNotice={g.positionNotice}
+          saveNotice={saveNotice}
           clubColor={liveClub.color}
           onSub={g.subAtHalftime}
           onShape={g.shapeAtHalftime}
@@ -736,7 +753,8 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           onMark={g.markMinute}
           onExit={() => setWatchMode(false)}
         /></ScreenLoading>
-      </div>
+      </div>,
+      false,
     );
   }
 
@@ -846,6 +864,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
   /* Round 202: does a federation want him this season? Recomputed on every
      render because it depends on the record, which moves every week. */
   const nationOffer = nationOfferFor(c);
+  const nationApplication = nationOffer ? null : nationApplicationFor(c);
   const fx = g.nextFx;
   const objStatuses = objectiveStatuses(c);
   // Round 74: tile summaries.
@@ -913,7 +932,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           />
           {/* Round 928: back to the three manager slots, this career saved first. */}
           <button onClick={g.showSlots} data-testid="cm-show-slots" className="inline-flex min-h-[44px] items-center underline underline-offset-2 hover:text-primary transition-colors">
-            Managers
+            Managers &amp; new career
           </button>
         </div>
         {/* Round 465: the board and the fans, on every tab, words by default
@@ -999,6 +1018,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
             windowAction={fx && fx.kind === 'window' ? () => g.play() : null}
             seasonAction={fx && fx.kind === 'seasonOver' ? () => g.play() : null}
           /></ScreenLoading>
+          {hubPanel === null && <div ref={setRecoveryNoticeTarget} data-cm-save-notice="hub" className="empty:hidden" />}
           {/* Round 74: the tile rule. Everything below the next match is a
               box; tapping one opens its own screen instead of one long page
               (his words: "make it smaller and with boxes and when they open
@@ -1123,8 +1143,12 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                 );
               })(),
               {
-                accent: !!c.approach || !!nationOffer || c.jobHunt?.open?.status === 'accepted',
-                value: c.jobHunt?.open?.status === 'accepted' ? '✅ A club said yes' : c.approach ? '📞 A club is calling' : nationOffer ? '🌐 Your country is calling' : recordLine(c.careerStats),
+                accent: !!c.approach || !!nationOffer || !!nationApplication || c.jobHunt?.open?.status === 'accepted',
+                value: c.jobHunt?.open?.status === 'accepted' ? '✅ A club said yes'
+                  : c.approach ? '📞 A club is calling'
+                    : nationOffer ? '🌐 Your country is calling'
+                      : nationApplication ? `🌐 Apply to coach ${nationApplication}`
+                        : recordLine(c.careerStats),
                 sub: c.jobHunt?.open?.status === 'accepted'
                   ? `${c.jobHunt.open.club}: now or in the summer`
                   : c.approach
@@ -1228,7 +1252,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
                   any day can be tapped and simmed to, through the same loop
                   the fast forwards use. */}
               {hubPanel === 'calendar' && (
-                <ScreenLoading><CalendarScreen career={c} onSimTo={g.simToWeek} onSetTraining={g.setTraining} /></ScreenLoading>
+                <ScreenLoading><CalendarScreen career={c} onSimTo={g.simToWeek} onSetTraining={g.setTraining} onFriendly={g.playFriendly} /></ScreenLoading>
               )}
 
               {hubPanel === 'academy' && (

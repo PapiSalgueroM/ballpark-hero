@@ -1,0 +1,19 @@
+# Recovery in classic front offices and dynasties
+
+The browser audit reproduced one save race in classic NBA Front Office, College Football Dynasty and College Basketball Dynasty. Each run let a normal game action save its next round or week after recovery copied the old active bytes. Recovery then installed the other career. The accepted result was absent from the active key and all backups. The same sequence performed in order kept the accepted result exactly once.
+
+Both college dynasties and classic NBA Front Office use their own save key's exclusive browser lock for active writes and recovery. The active writer compares the source it loaded before applying its prepared save. Destructive changes check the same source. A refused write keeps the prepared progress available to retry. [Shared lock names](../../src/lib/careerSaveLock.ts) · [NBA regressions](../../src/test/nbaFrontOfficeSaveLock.test.tsx) · [College regressions](../../src/components/college-dynasty/collegeDynastySaveLock.test.tsx)
+
+The college source passed 111 focused tests, including late restore, a repeated action, exact refused writes and separate career keys. Against the previous source, a paired run matched all recorded content, saves and random draws across 104 football steps and 100 basketball steps. The two mismatches against the older checked-in fixture already occurred on the predecessor. The prior fixture was kept intact.
+
+The built browser ran each active writer against recovery in two tabs. Georgia, North Carolina and Miami each became active. The accepted Alabama Week 1, Duke Round 2 and Boston Round 1 each appeared in exactly one backup with the original bytes. Duke also advanced while the Alabama lock was held. Deliberately removing the writer lock in football and basketball front office failed when the game wrote before recovery finished. The classic NBA static control also detected removal of both save holds.
+
+The wider storage scanner still reports 12 direct-write and 62 refusal findings. The preceding checkpoint reported 13 and 63. The focused bundle passed 54 tests. The build, application type check and all 15 site-output checks passed. [Browser harness](../../scripts/qa/playLocalCareerSaveLock.mjs)
+
+## NFL, MLB, NHL and classic My Career follow-up
+
+Separate mounted reproduction found the same overwrite in classic NFL, MLB and NHL Front Office and in NFL My Career. The three front offices use the same write and retry hook. NFL, NBA, MLB and NHL My Career use the shared athlete writer. The write and restore share one lock per career key. The writer checks the exact active bytes while it holds that lock. A queued stale action stops before simulation. A refused action can retry the prepared bytes.
+
+All seven built browser cases passed together. Before their selected restores, Seattle saved an NFL result, Boston saved a 3-3 MLB round and a 1-0-3 NHL round, and Mason Calloway saved a 17-game Green Bay season with 2,836 passing yards. Every accepted career remained byte for byte in one recovery copy. The browser controls bypassed the lock in NFL Front Office and NFL My Career and failed because their actions wrote before recovery finished.
+
+The classic front offices passed 157 focused tests and the shared athlete writer passed 227. Mounted cases cover both lock orderings, retries, old saves and, in the athlete writer, stale reset. The source scanner still reports 12 direct-write and 51 refusal findings. Removing the athlete retry hold or replacing it with a function that never reads the refusal both failed the targeted check. Application types, the build and all 15 site-output checks passed. [Front office tests](../../src/test/frontOfficeSaveConcurrency.test.tsx) · [Athlete tests](../../src/test/usCareerSaveRetry.test.tsx) · [Browser harness](../../scripts/qa/playLocalCareerSaveLock.mjs)

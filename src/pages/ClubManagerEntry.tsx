@@ -1,12 +1,13 @@
 import { lazy, Suspense, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { ClubManagerEraPicker, ClubManagerPickerHeading } from '@/components/club-manager/ClubManagerEraPicker';
+import { ClubManagerEraPicker, ClubManagerPickerHeading, HistoricalMatchesTile } from '@/components/club-manager/ClubManagerEraPicker';
 import { ClubManagerFrame, ClubManagerStartup, ManagerSaveFilesButton } from '@/components/club-manager/ClubManagerFrame';
 import { hasClubManagerBootData } from '@/lib/clubManagerOpening';
 import { clubManagerRequestedSlot } from '@/lib/clubManagerSaveKeys';
 
 const ClubManagerContents = lazy(() => import('./ClubManager').then(m => ({ default: m.ClubManagerContents })));
 const ClubManagerClubList = lazy(() => import('@/components/club-manager/ClubManagerClubList').then(m => ({ default: m.ClubManagerClubList })));
+const HistoricalMatchesScreen = lazy(() => import('@/components/club-manager/HistoricalMatchesScreen').then(m => ({ default: m.HistoricalMatchesScreen })));
 
 export default function ClubManagerEntry() {
   const { search } = useLocation();
@@ -17,6 +18,7 @@ export default function ClubManagerEntry() {
   });
   const [pickedEra, setPickedEra] = useState<{ id: string; wasFocused: boolean } | null>(null);
   const [readCatalogue, setReadCatalogue] = useState(false);
+  const [historicalMatchOpen, setHistoricalMatchOpen] = useState(false);
   const openDirect = direct || requestedSlot !== undefined;
   const openCareer = openDirect || pickedEra !== null;
   const picker = <>
@@ -26,9 +28,10 @@ export default function ClubManagerEntry() {
       pendingEra={pickedEra?.id}
       preserveFocus={pickedEra?.wasFocused}
     />
-    {!pickedEra && <div className="mt-3 text-center" data-no-prerender>
-      <ManagerSaveFilesButton>Import a career</ManagerSaveFilesButton>
-    </div>}
+    {!pickedEra && <>
+      <HistoricalMatchesTile onOpen={() => setHistoricalMatchOpen(true)} />
+      <div className="mt-3 text-center" data-no-prerender><ManagerSaveFilesButton>Import a career</ManagerSaveFilesButton></div>
+    </>}
   </>;
 
   return (
@@ -41,7 +44,11 @@ export default function ClubManagerEntry() {
         Browse clubs by league
       </button>
     )}>
-      {openCareer ? (
+      {historicalMatchOpen ? (
+        <Suspense fallback={<ClubManagerStartup readingSave={false}>Loading historical match...</ClubManagerStartup>}>
+          <HistoricalMatchesScreen onBack={() => setHistoricalMatchOpen(false)} />
+        </Suspense>
+      ) : openCareer ? (
         <Suspense fallback={openDirect
           ? <ClubManagerStartup>Loading Club Manager...</ClubManagerStartup>
           : picker}>

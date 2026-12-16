@@ -1,3 +1,4 @@
+import { hasPendingSaves } from '@/lib/safeStorage';
 import type { ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, renderHook, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -257,6 +258,66 @@ describe('Footle practice mounted outcomes', () => {
     expect(savedRun().rounds[0].guesses).toEqual([]);
     expect(savedRun().targets).toHaveLength(5);
   });
+
+  it('retries the exact refused finished Practice receipt without taking another turn', async () => {
+    let view = await page();
+    await view.findByRole('combobox');
+    submit(view, fixture.pool.find(player => player.name !== dailyTarget().name)!.name);
+    const dailyKey = 'footle-daily-' + getTodayET();
+    const dailyBytes = localStorage.getItem(dailyKey);
+    await start(view);
+    const run = savedRun();
+    for (const answer of run.targets.slice(0, 4)) {
+      submit(view, answer);
+      fireEvent.click(view.getByRole('button', { name: 'Next puzzle' }));
+    }
+    const answer = run.targets[4];
+    const wrong = run.pool.find(player => player.name !== answer)!.name;
+    submit(view, wrong);
+    const earlier = localStorage.getItem(FOOTLE_PRACTICE_KEY);
+    const original = Storage.prototype.setItem;
+    const denied: string[] = [];
+    const written: string[] = [];
+    let blocked = true;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, raw) {
+      if (key === FOOTLE_PRACTICE_KEY) {
+        if (blocked) {
+          denied.push(raw);
+          throw new DOMException('Temporary quota refusal', 'QuotaExceededError');
+        }
+        written.push(raw);
+      }
+      original.call(this, key, raw);
+    });
+
+    submit(view, answer);
+    expect(view.getByTestId('practice-receipt')).toHaveTextContent('5 of 5 solved');
+    expect(parsePracticeRun(denied[0])!.rounds[4]).toMatchObject({ guesses: [wrong, answer], status: 'won' });
+    expect(localStorage.getItem(FOOTLE_PRACTICE_KEY)).toBe(earlier);
+    expect(hasPendingSaves()).toBe(true);
+    const retry = view.getByRole('button', { name: 'Retry save' });
+    fireEvent.click(retry);
+    expect(denied).toEqual([denied[0], denied[0]]);
+    expect(written).toEqual([]);
+    expect(localStorage.getItem(FOOTLE_PRACTICE_KEY)).toBe(earlier);
+
+    blocked = false;
+    const rng = vi.spyOn(Math, 'random');
+    fireEvent.click(retry);
+    expect(written).toEqual([denied[0]]);
+    expect(rng).not.toHaveBeenCalled();
+    expect(hasPendingSaves()).toBe(false);
+    expect(view.queryByRole('alert')).toBeNull();
+    expect(view.queryByRole('button', { name: 'Retry save' })).toBeNull();
+    expect(localStorage.getItem(FOOTLE_PRACTICE_KEY)).toBe(denied[0]);
+    expect(localStorage.getItem(dailyKey)).toBe(dailyBytes);
+    view.unmount();
+
+    view = await page();
+    expect(await view.findByTestId('practice-receipt')).toHaveTextContent('5 of 5 solved');
+    expect(localStorage.getItem(FOOTLE_PRACTICE_KEY)).toBe(denied[0]);
+  });
+
 
   it('reports a failed save while keeping the current run playable', async () => {
     const original = Storage.prototype.setItem;

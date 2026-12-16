@@ -71,6 +71,7 @@ const GuessTheYear = lazy(() => import("./pages/GuessTheYear"));
 const GuessNflTeam = lazy(() => import("./pages/GuessNflTeam"));
 const GuessTheNation = lazy(() => import("./pages/GuessTheNation"));
 const F1Driver = lazy(() => import("./pages/F1Driver"));
+const F1Bingo = lazy(() => import("./pages/F1Bingo"));
 const F1Constructor = lazy(() => import("./pages/F1Constructor"));
 const GuessCbbTeam = lazy(() => import("./pages/GuessCbbTeam"));
 const GuessTennisPlayer = lazy(() => import("./pages/GuessTennisPlayer"));
@@ -355,8 +356,9 @@ export const ScrollToTop = () => {
    4.9MB JS bundle; every game now loads its own chunk on demand, so the home
    page (and every first paint) is a fraction of the download. */
 const RouteLoader = () => (
-  <div className="flex min-h-[60vh] items-center justify-center">
-    <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-label="Loading" />
+  <div className="flex min-h-[60vh] items-center justify-center gap-3" role="status" data-no-prerender="">
+    <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-hidden="true" />
+    <p className="text-sm text-muted-foreground">Loading...</p>
   </div>
 );
 
@@ -465,6 +467,7 @@ const AppContent = () => {
         <Route path="/guess-soccer-club" element={<Navigate to="/" replace />} />
         <Route path="/guess-the-nation" element={<GuessTheNation />} />
         <Route path="/f1-driver" element={<F1Driver />} />
+        <Route path="/f1-bingo" element={<F1Bingo />} />
         <Route path="/f1-constructor" element={<F1Constructor />} />
         <Route path="/guess-cbb-team" element={<GuessCbbTeam />} />
         <Route path="/guess-tennis-player" element={<GuessTennisPlayer />} />

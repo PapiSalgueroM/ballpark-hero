@@ -5,7 +5,7 @@ import type { FactoryState } from '@/lib/wonderkidFactory';
 
 export default function AcademyProspects({ s, doSell, doPromote }: {
   s: FactoryState;
-  doSell: (id: number, minimumPrice: number) => 'price-changed' | void;
+  doSell: (id: number, minimumPrice: number, onPriceChanged: () => void) => void;
   doPromote: (id: number) => void;
 }) {
   const pressedSale = useRef<{ id: number; pointerId?: number; price: number } | null>(null);
@@ -62,7 +62,8 @@ export default function AcademyProspects({ s, doSell, doPromote }: {
                 pressedSale.current = null;
                 const sameInput = (event.detail > 0) === (press?.pointerId !== undefined);
                 const minimumPrice = sameInput && press?.id === p.id ? press.price : price;
-                setLowerQuoteId(doSell(p.id, minimumPrice) === 'price-changed' ? p.id : null);
+                setLowerQuoteId(null);
+                doSell(p.id, minimumPrice, () => setLowerQuoteId(p.id));
               }}
               className="mt-2 w-full rounded-lg bg-primary text-primary-foreground text-xs font-bold py-2 hover:opacity-90 transition-opacity"
             >

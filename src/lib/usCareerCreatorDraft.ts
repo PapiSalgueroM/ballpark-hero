@@ -1,6 +1,6 @@
 import type { UsCareerDraft } from '@/components/us-career/UsCareerCreator';
 import { safeLocalStorage, safeSetItem } from '@/lib/safeStorage';
-import type { UsCareerCreate } from '@/lib/usCareerSport';
+import { usCareerArchetypeForPosition, type UsCareerCreate } from '@/lib/usCareerSport';
 import type { UsSport } from '@/lib/usCareerToCoach';
 import {
   ACCESSORIES, BOOTS, CELEBRATIONS, FACIAL_HAIR, HAIR_COLORS, HAIRSTYLES, SKIN_TONES,
@@ -23,15 +23,15 @@ function isCreatorDraft(draft: Partial<UsCareerDraft> | null, create: UsCareerCr
   return draft !== null && typeof draft === 'object'
     && typeof draft.nameInput === 'string' && draft.nameInput.length <= 24
     && create.eras.some(era => era.id === draft.eraId)
-    && create.positions.some(pos => pos === draft.pos)
-    && create.archetypes[draft.pos].some(archetype => archetype.id === draft.archetypeId)
+    && usCareerArchetypeForPosition(create, draft.pos, draft.archetypeId) !== undefined
     && isAppearance(draft.appearance);
 }
 
 export function readUsCareerCreatorDraft(sport: UsSport, create: UsCareerCreate, careerKey: string) {
-  const raw = safeLocalStorage.getItem(keyFor(sport));
-  if (raw === null || safeLocalStorage.getItem(careerKey)) return { raw, draft: null };
+  let raw: string | null = null;
   try {
+    raw = localStorage.getItem(keyFor(sport));
+    if (raw === null || localStorage.getItem(careerKey)) return { raw, draft: null };
     const draft = JSON.parse(raw);
     return { raw, draft: isCreatorDraft(draft, create) ? draft : null };
   } catch {
@@ -39,16 +39,29 @@ export function readUsCareerCreatorDraft(sport: UsSport, create: UsCareerCreate,
   }
 }
 
-export function keepUsCareerCreatorDraft(sport: UsSport, careerKey: string, previous: string | null, current: string): boolean {
+export type CreatorDraftSaveResult = 'saved' | 'failed' | 'moved';
+
+export function keepUsCareerCreatorDraft(
+  sport: UsSport, careerKey: string, expected: string | null, bytes: string,
+): CreatorDraftSaveResult {
   const key = keyFor(sport);
-  if (safeLocalStorage.getItem(careerKey) || safeLocalStorage.getItem(key) !== previous) return false;
-  safeLocalStorage.setItem(key, current);
-  return true;
+  try {
+    if (localStorage.getItem(careerKey) !== null) return 'moved';
+    const current = localStorage.getItem(key);
+    if (current === bytes) return 'saved';
+    if (current !== expected) return 'moved';
+    return safeSetItem(key, bytes) && localStorage.getItem(key) === bytes ? 'saved' : 'failed';
+  } catch {
+    return 'failed';
+  }
 }
 
 export function clearUsCareerCreatorDraft(sport: UsSport, expected: string | null) {
+  if (expected === null) return;
   const key = keyFor(sport);
-  if (expected !== null && safeLocalStorage.getItem(key) === expected) safeLocalStorage.removeItem(key);
+  try {
+    if (localStorage.getItem(key) === expected) localStorage.removeItem(key);
+  } catch { /* The accepted career already contains the setup. */ }
 }
 
 export function keepReturningCreatorDraft(sport: Exclude<UsSport, 'nba'>, previous: string | null, current: string): boolean {

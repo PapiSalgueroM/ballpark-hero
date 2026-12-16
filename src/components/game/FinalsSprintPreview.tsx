@@ -5,7 +5,7 @@ import { HowToPlayPopover } from '@/components/game/HowToPlayPopover';
 import PageSeo from '@/components/seo/PageSeo';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { getEasternDayRange } from '@/lib/dateUtils';
-import { safeLocalStorage, safeSetItem } from '@/lib/safeStorage';
+import { holdPendingSave, safeLocalStorage, safeSetItem } from '@/lib/safeStorage';
 import { shareResult } from '@/lib/share';
 import {
   createPilotRun, currentPilotPrompt, pilotRecap, pilotScore, pilotStorageKey, readPilotRun, updatePilotRun,
@@ -35,6 +35,11 @@ const PRIMARY = ACTION + ' bg-primary text-primary-foreground hover:opacity-90 d
 const SECONDARY = ACTION + ' border border-border bg-background text-foreground hover:bg-accent disabled:opacity-50';
 type RoundAction = Parameters<typeof updatePilotRun>[1] | { type: 'start' };
 type Picker = 'sport' | 'mode';
+type PracticeReceipt = { base: string | null; encoded: string };
+
+function readPracticeBytes(key: string): string | null | undefined {
+  try { return localStorage.getItem(key); } catch { return undefined; }
+}
 
 function withRoundLock(key: string, commit: () => void) {
   const locks = navigator.locks;
@@ -61,8 +66,39 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
   pickerToFocus: MutableRefObject<Picker | null>;
 }) {
   const storageKey = pilotStorageKey(sport, mode);
-  const read = useCallback((now: number) => readPilotRun(safeLocalStorage.getItem(storageKey), sport, mode, now),
-    [storageKey, sport, mode]);
+  const practiceReceipt = useRef<PracticeReceipt | null>(null);
+  const practiceUsesNative = useRef(false);
+  const practiceRetrying = useRef(false);
+  const [practiceSaveRefused, setPracticeSaveRefused] = useState(false);
+  const holdPractice = useCallback((receipt: PracticeReceipt | null) => {
+    practiceReceipt.current = receipt;
+    setPracticeSaveRefused(receipt !== null);
+  }, []);
+  const read = useCallback((now: number) => {
+    const pending = practiceReceipt.current;
+    const native = pending || practiceUsesNative.current ? readPracticeBytes(storageKey) : undefined;
+    if (pending && native !== undefined && native !== pending.base) {
+      practiceUsesNative.current = true;
+      holdPractice(null);
+    }
+    const stored = practiceUsesNative.current && native !== undefined ? native : safeLocalStorage.getItem(storageKey);
+    return readPilotRun(practiceReceipt.current?.encoded ?? stored, sport, mode, now, { settleTimeout: mode === 'practice' });
+  }, [storageKey, sport, mode, holdPractice]);
+
+  const writePractice = useCallback((encoded: string, expected?: string | null) => {
+    const before = readPracticeBytes(storageKey);
+    if (before === undefined) { holdPractice({ base: expected ?? null, encoded }); return true; }
+    const moved = expected !== undefined && before !== expected && before !== encoded;
+    if (!moved && before !== encoded) safeLocalStorage.setItem(storageKey, encoded);
+    const after = moved ? before : readPracticeBytes(storageKey);
+    if (!moved && (after === undefined || (after === before && after !== encoded))) {
+      holdPractice({ base: before, encoded });
+      return true;
+    }
+    practiceUsesNative.current = true;
+    holdPractice(null);
+    return after === encoded;
+  }, [holdPractice, storageKey]);
   const [run, setRun] = useState(() => read(Date.now()));
   const [seconds, setSeconds] = useState(() => remainingSeconds(run, Date.now()));
   const [input, setInput] = useState('');
@@ -91,14 +127,25 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
       };
       const save = (next: PilotRun, step: NonNullable<typeof saveIssue>) => {
         const encoded = JSON.stringify(next);
-        if (mode === 'practice') safeLocalStorage.setItem(storageKey, encoded);
-        else if (!safeSetItem(storageKey, encoded)) { setSaveIssue(step); return false; }
+        if (mode === 'practice') {
+          if (!writePractice(encoded, practiceReceipt.current?.base)) {
+            reveal(read(now), 'The round changed. Check the current round.');
+            return false;
+          }
+        } else {
+          let stored = false;
+          try {
+            stored = safeSetItem(storageKey, encoded) && localStorage.getItem(storageKey) === encoded;
+          } catch { /* The daily write could not be confirmed. */ }
+          if (!stored) { setSaveIssue(step); return false; }
+        }
         setSaveIssue(null);
         return true;
       };
 
       if (action.type === 'start') {
         if (latest && (!latest.completed || mode === 'daily')) {
+          setSaveIssue(null);
           reveal(latest);
           return;
         }
@@ -111,20 +158,45 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
         return;
       }
       if (latest.completed) {
-        save(latest, 'result');
+        if (mode === 'practice') {
+          if (!save(latest, 'result')) return;
+        } else setSaveIssue(null);
         reveal(latest);
         return;
       }
       const latestPrompt = currentPilotPrompt(latest);
       if (action.type !== 'tick' && latestPrompt?.id !== prompt?.id) {
+        setSaveIssue(null);
         reveal(latest, 'The clue changed. Try this one.');
         return;
       }
       const result = updatePilotRun(latest, action, now);
-      if (result.run !== latest && !save(result.run, 'move')) return;
+      if (result.run !== latest && !save(result.run, now >= latest.deadline ? 'result' : 'move')) return;
       reveal(result.run, result.feedback, result.run.completed || currentPilotPrompt(result.run)?.id !== latestPrompt?.id);
     });
-  }, [storageKey, read, sport, mode, run, prompt?.id]);
+  }, [storageKey, read, sport, mode, run, prompt?.id, writePractice]);
+
+  const retryPractice = useCallback(() => {
+    const pending = practiceReceipt.current;
+    if (!pending) return true;
+    if (practiceRetrying.current) return false;
+    practiceRetrying.current = true;
+    withRoundLock(storageKey, () => {
+      practiceRetrying.current = false;
+      if (practiceReceipt.current !== pending) return;
+      if (!writePractice(pending.encoded, pending.base)) {
+        const now = Date.now();
+        const next = read(now);
+        setRun(next); setSeconds(remainingSeconds(next, now)); setInput('');
+        setFeedback('The round changed. Check the current round.');
+      }
+    });
+    return practiceReceipt.current === null;
+  }, [read, storageKey, writePractice]);
+
+  useEffect(() => {
+    if (practiceSaveRefused) return holdPendingSave(retryPractice);
+  }, [practiceSaveRefused, retryPractice]);
 
   useEffect(() => {
     if (!run || run.completed) return;
@@ -139,6 +211,7 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
     };
     const id = window.setInterval(refresh, 250);
     window.addEventListener('focus', refresh);
+    refresh();
     return () => {
       window.clearInterval(id);
       window.removeEventListener('focus', refresh);
@@ -146,7 +219,7 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
   }, [run, change]);
 
   useEffect(() => {
-    if (mode !== 'daily' || !run?.completed) return;
+    if (mode !== 'daily' || !run) return;
     const midnight = Date.parse(getEasternDayRange(run.day).end);
     const rollover = () => {
       const now = Date.now();
@@ -154,6 +227,7 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
       const next = read(now);
       setRun(next);
       setSeconds(remainingSeconds(next, now));
+      setInput('');
       setFeedback('');
       setSaveIssue(null);
     };
@@ -218,6 +292,10 @@ function FinalsRound({ sport, mode, choose, pickerToFocus }: {
           : saveIssue === 'move' ? 'Your browser could not save this move. Try again while the clock is running.'
           : 'Time is up. Your browser could not save the finish.'}
         {saveIssue === 'result' && <button type="button" className={SECONDARY + ' ml-2'} onClick={() => change({ type: 'tick' })}>Retry saving result</button>}
+      </div>}
+      {practiceSaveRefused && <div role="status" className="mb-3 rounded-lg border border-border p-3 text-sm">
+        This practice round is open in this tab. Your browser has not saved it.
+        <button type="button" className={SECONDARY + ' ml-2'} onClick={retryPractice}>Retry practice save</button>
       </div>}
       {!prompt && <p className="mb-5 mt-1 text-sm text-muted-foreground">Play a 60-second round on this device.</p>}
 

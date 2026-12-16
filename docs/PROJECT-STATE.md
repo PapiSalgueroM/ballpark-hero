@@ -1,3 +1,523 @@
+### December 16, 2026. Copa del Rey match receipt
+
+Exact `index-r0h_wtuB.js` passed Quick Sim, Live and selected-date play at 390 and 1280 pixels, plus a Quick Sim write that silently stored nothing. Full Time waited for the exact accepted bytes. The report and Calendar reopened the same September 23 modeled date and saved penalty decision when applicable. Application types, Vite, 83 tests across nine green suites, all 15 site-output checks, search and guide checks passed. The wider scorer comparison found 12 matching failures on both this candidate and its prior draft runtime. The seven English domestic integration cases now pass against verified match and award paths. [Cup receipt](audits/CLUB-MANAGER-COPA-R16-RESULT-RECEIPT-2026-12-16.md) · [Adjacent checks](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#december-16-cup-scorer-regression)
+
+### December 16, 2026. October 1950 replays and U.S. practice saves
+
+Exact `index-BapS4elh.js` opened all 16 October 1 and 8 replays at 320, 390 and 1280 pixels. Both rounds held earlier saves through a refused write and kept their recorded scores separate. All six U.S. career practice runs held the old rating until the exact save was accepted. The 320-pixel button received the pointer and the 1440-pixel dialog kept keyboard focus. Application types, Vite, 195 focused checks, all 15 site-output checks, search and guide checks passed. The separate Footle and HomeFront gates reported their targeted outcomes and controls. [October 1](audits/CLUB-MANAGER-SPAIN-1950-FOURTH-ROUND-2026-12-16.md) · [October 8](audits/CLUB-MANAGER-SPAIN-1950-FIFTH-ROUND-2026-12-16.md) · [Practice saves](audits/US-CAREER-PRACTICE-SAVE-READBACK-2026-12-16.md) · [Offline checks](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#december-16-practice-and-footle-verification)
+
+### December 16, 2026. Linked NBA contracts and NHL draft history
+
+Exact `index-BSoCHUj1.js` passed at 390 and 1280 pixels. Both NBA roles reopened Cleveland's three-year signing at $27.3M per season and $29.8M remaining cap room. The next opening retained two contract years and the original receipt. NHL Standings reopened 12 accepted signings twice with the exact used rights, including both managed picks. Earlier playoff results and exact retries held in both sports. Application types, Vite, 142 focused cases, all 15 site-output checks, search and guide checks passed. [NBA terms](audits/NBA-SHARED-CAP-ROOM-SIGNING-2026-12-16.md) · [NHL draft](audits/NHL-FRONT-OFFICE-DRAFT-HISTORY-2026-12-16.md)
+
+### December 16, 2026. Third 1950 Spanish matchday and Front Office recovery
+
+The exact `index-D4GbypvA.js` build opened eight September 24 replays at 320, 390 and 1280 pixels. The Barcelona and Madrid replay reopened its exact retry after an ignored write and kept the recorded 7-2, the first two replay rounds and the ordinary career. Application types, standard Vite, 52 historical tests, all 15 site-output checks, search and guide checks passed. The separate Front Office recovery gate passed 56 mounted cases and both disposable reader controls. The prior deal and payroll candidate also finished 756 route checks with zero findings. [Third matchday](audits/CLUB-MANAGER-SPAIN-1950-THIRD-ROUND-2026-12-16.md) · [Recovery checks](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#december-16-front-office-recovery)
+
+### December 16, 2026. Soccer Career deals and linked NBA opening payroll
+
+The exact `index-BFxExfWV.js` build reopened extensions, loans and transfers in Career Timeline at 390 and 1280 pixels. Each path withheld the new record through refusal and preserved the saved terms after retry and reload. Both NBA roles reopened Minnesota’s $367.8M opening payroll and $189.9M tax hold. The omission control reached the assigned payroll assertion and opened the rest of the accepted season with its original bytes. Application types, standard Vite, 235 focused tests, all 15 site-output checks, search and guide checks passed. Six separate NHL source suites passed 67 outcomes with their saved regressions and controls. [Career deals](audits/SOCCER-CAREER-DEAL-HISTORY-2026-12-16.md) · [Opening payroll](audits/NBA-SHARED-OPENING-PAYROLL-2026-12-16.md) · [Offline checks](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#december-16-career-archive-checks)
+
+### December 16, 2026. Club Manager match receipts and guide checks
+
+The exact `index-DFOxjawy.js` build passed Quick Sim, Live and calendar advance at 320, 390 and 1280 pixels. A refused write kept the old save and withheld the new report. Live focused its retry inside the dialog. Both no-op acceptance controls held the prepared bytes until the proper retry, and every accepted result reopened from Calendar. Application types, the standard build, all 15 site gates, search, guide heading checks and 88 focused cases passed. Separately, the corrected Season Centre gate reconstructed all 834 eligible finish keys and matched all 2,134 replayable seasons. [Club Manager match receipts](audits/CLUB-MANAGER-MANAGED-LEAGUE-RECEIPTS-2026-12-16.md) · [Guide and season checks](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#december-16-career-archive-checks)
+
+### December 16, 2026. Linked NBA playoff rounds and Soccer Career deal saves
+
+The exact `index-BWUfGeMa.js` build accepted all five dated NBA playoff stages and reopened the current stage from either role. Both browser widths kept the six play-in results and all 1,230 regular scores, retried the Finals and rollover, and exercised the earlier one-click playoff. Twenty-four earlier checkpoints matched the old engine byte for byte. At both widths, Soccer Career held the extension, loan and transfer confirmations until the exact prepared save was accepted. Search covered all 138 indexed games, including Formula 1 Bingo. Application types, full Vite build, all 15 site gates, the separate search gate and 230 focused source checks in 17 files passed. [NBA playoff evidence](audits/NBA-SHARED-STAGED-POSTSEASON-2026-12-16.md) · [Soccer save evidence](audits/SOCCER-CAREER-DEAL-SAVE-2026-12-16.md)
+
+### December 16, 2026. Colombia youth play, NHL winter and MLB draft history
+
+The exact `index-C8uUaC-V.js` build kept all 104 results from Mexico and Colombia 2011 through the Turkey 2013 opener at 320, 390 and 1280 pixels. Both NHL widths retried draft setup and both picks with the exact saved bytes, kept two complete playoffs and generated stable rookies and reserves. Both MLB widths reopened 12 actual winter signings and kept the earlier October record. The earlier exact build failed each assigned missing-feature check. Application types, the standard Vite build, all 15 site gates and all 217 focused tests in 36 files passed. The 1:50 a.m. ET admin refresh returned 44 reviewed reports in the 14-day window, with 58 reviewed cumulatively. [Colombia](audits/SOCCER-YOUTH-WORLD-CUP-2011-2026-12-16.md) · [NHL winter](audits/NHL-FRONT-OFFICE-WINTER-RNG-2026-12-15.md) · [MLB draft history](audits/MLB-FRONT-OFFICE-DRAFT-HISTORY-2026-12-16.md)
+
+### December 15, 2026. Mexico youth play, NHL postseason and MLB winter drafts
+
+Mexico 2011 under-17 reopened all 52 results from the ordinary 2010 career at 320, 390 and 1280 pixels, including the exact retry and the 2013 Turkey opener. Both NHL widths reopened 15 playoff series, with 88 and 84 booked scores respectively, after holding each final regular round and goalie trial intact. Both MLB widths repeated class opening, selection and winter rollover from accepted saves and retained their earlier October scores. All three paths passed their assigned refusal or predecessor controls. Application types, all 15 site-output gates and 207 focused tests in 34 files passed. Vite completed the 186 output snapshots with compressed-size reporting disabled after Windows interrupted that reporting step. The app entry matched the original output byte for byte. [Mexico audit](audits/SOCCER-YOUTH-WORLD-CUP-U17-2011-2026-12-16.md) · [NHL postseason audit](audits/NHL-FRONT-OFFICE-POSTSEASON-RNG-2026-12-15.md) · [MLB winter audit](audits/MLB-FRONT-OFFICE-WINTER-RNG-2026-12-16.md)
+
+### December 15, 2026. Club Manager save-size and tab safeguards
+
+The one-worker Club Manager save gate completed all eight sections on the current app source. It played 15 seasons each for Real Madrid, Everton and Lincoln City and verified all six mounted write and recovery cases. The ending stored sizes were 224,536, 228,828 and 225,482 code units. All were below the existing 234,000-unit budget. Removing the pagehide listener failed the exact pagehide case and left the hidden-tab case green. [Save-size evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#shared-staff-history-replay)
+
+### December 15, 2026. UAE youth play and repeatable hockey and October rounds
+
+The exact `index-QOLaRjUD.js` build played the 52-match UAE 2013 edition at 320, 390 and 1280 pixels. A separate 2010 Mexico career that accepted Turkey first kept that receipt and correctly skipped UAE. Both paths reopened the same bytes across the three widths. NHL's two widths matched 12 regular goals, four goalie trial starts and an exact retry under different browser draws. MLB's two widths matched 11 October scorebooks and all four Boston pitching series after an identical final regular round. The exact predecessor, ignored-write and retry cases reached their assigned outcomes. Application types, Vite, all 15 site-output gates and all 158 focused tests passed. The shared staff gate also recovered the complete certified fixture and passed both intended historical controls. [UAE verification](audits/SOCCER-YOUTH-WORLD-CUP-U17-2013-2026-12-16.md) · [NHL stream](audits/NHL-FRONT-OFFICE-REGULAR-RNG-2026-12-15.md) · [MLB October stream](audits/MLB-FRONT-OFFICE-OCTOBER-RNG-2026-12-16.md) · [Staff history](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#shared-staff-history-replay)
+
+### December 15, 2026. Turkey youth play, NHL dates and saved MLB draws
+
+The exact `index-DVTG3u28.js` build played 52 Turkey 2013 results from the ordinary 2010 creator on 320, 390 and 1280 pixels. All three widths reopened the same accepted bytes and verified the extra-time and direct-penalty cases. NHL Front Office played the same 12 scores and 1,740 draws through a selected date at both widths. MLB kept the same 18 regular scores across different ambient browser draws and an exact retry after an ignored write. The predecessor controls missed only their assigned new entries or capabilities. Application types, Vite, all 15 site-output gates and 147 focused tests in 27 suites passed. The staff ledger gate reconciled three seasons, including Napoli's 17 midweek entries, and the separate public archive check verified 3,650 Champ or Not claims. [Turkey qualification](audits/SOCCER-YOUTH-WORLD-CUP-2013-2026-12-16.md) · [NHL dates](audits/NHL-FRONT-OFFICE-DATE-ADVANCE-2026-12-15.md) · [MLB saved stream](audits/MLB-FRONT-OFFICE-REGULAR-RNG-2026-12-16.md) · [Wider checks](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#december-15-club-and-archive-checks)
+
+### December 15, 2026. MLB date advance and recorded Club Manager appointments
+
+The exact `index-DdIMAapg.js` build matched three ordinary MLB rounds to a dated advance at 390 and 1280 pixels. Each run saved 18 scores from 360 matching simulation draws, held the earlier season through refusal and accepted the same payload on retry. Separate checks reached the injury stop, trade deadline and October boundary and kept older undated play. Club Manager saved and reopened the actual appointment season and fee for both an outside hire and a promotion at each width. Application types, Vite, all 15 site-output gates and 135 focused cases across 13 files passed. The 12 Staff Screen cases passed and all four controls failed at their assigned actions. [MLB dates](audits/MLB-FRONT-OFFICE-DATE-ADVANCE-2026-12-15.md) · [Staff appointments](audits/CLUB-MANAGER-STAFF-APPOINTMENTS-2026-12-15.md)
+
+### December 15, 2026. Qatar youth cups and shared NFL playoff results
+
+The exact `index-DknFSGrH.js` build completed both Qatar 2026 paths at 320, 390 and 1280 pixels. All 104 booked results reopened in each run. The returning Italy career preserved its accepted 2025 result and first senior contract, and the separate source replay kept the full earlier edition identical. NFL Front Office retained six Wild Card finals and four unplayed Divisional pairings before completing 13 finals. Both browser widths kept all 13 playoff and 272 regular results after the normal draft action refused and accepted its exact retry. The predecessor or corruption controls reached their assigned checks. Application types, Vite, all 15 site-output gates and 180 focused source tests passed. [Qatar audit](audits/SOCCER-YOUTH-WORLD-CUP-U17-2026-2026-12-16.md) · [NFL audit](audits/NFL-FRONT-OFFICE-PLAYOFF-MATCHES-2026-12-15.md)
+
+### December 15, 2026. Chile youth play, scored NHL playoffs and ordinary NBA draft records
+
+The exact `index-CEckNoSv.js` build reopened all 52 Chile 2015 results at 320, 390 and 1280 pixels. It replayed the ignored group write and checked the direct round-of-16, bronze and final shootouts. NHL Front Office reopened 86 and 78 playoff game scores across all 15 series at 390 and 1280 pixels, with the same 80 regular-season scores at each width. NBA Standings saved 12 known ordinary signings at both widths and retained all 60 earlier earned selections. Active Soccer Perfect Season and Closing Time keep refused turns for retry. Types, Vite, 15 site-output gates and 125 focused tests passed. The revised storage scan found zero unguarded writes or unclassified refusal keys and all 12 selected controls failed at their assigned checks. The final source rebuilt all 1,005 output files byte for byte. [Chile](audits/SOCCER-YOUTH-WORLD-CUP-U17-2015-2026-12-15.md) · [NHL playoffs](audits/NHL-FRONT-OFFICE-PLAYOFF-GOALS-2026-12-15.md) · [NBA ordinary draft](audits/NBA-ORDINARY-DRAFT-HISTORY-2026-12-15.md) · [Storage scanner](audits/STORAGE-REFUSAL-CLASSIFICATION-2026-12-15.md)
+
+### December 15, 2026. New Zealand youth play and accepted hockey goals
+
+The exact `index-Dl9v2Vst.js` build opened New Zealand 2015 from the normal 2015 USA creator at 320, 390 and 1280 pixels. It replayed the refused group write exactly, verified the separate bronze and final tie rules and retained all 52 results into Korea 2017. The first youth reopen added the five established default fields. The corrected runner verified those exact values and required byte equality from the next reload onward. NHL Front Office saved all 80 managed regular-season scores and replayed opening, refusal, rollover and impossible overtime margin checks at 390 and 1280 pixels. The focused cases also preserved active NHL Daily Draft, Soccer practice, Who Am I and Mystery Box saves. Application types, Vite, all 15 site-output checks and all 153 focused source cases passed. [New Zealand edition](audits/SOCCER-YOUTH-WORLD-CUP-2015-2026-12-15.md) · [NHL goals](audits/NHL-FRONT-OFFICE-REGULAR-GOALS-2026-12-15.md) · [Mystery Box receipt](audits/MYSTERY-BOX-DRAFT-SAVE-READBACK-2026-12-15.md)
+
+### December 15, 2026. Dated March and exact draft and drill saves
+
+The exact `index-Dh4eLqt1.js` build replayed six College Basketball postseason stages at 320, 390 and 1280 pixels with the original 20 regular results and 37 March scores. It reproduced refused conference and title writes, reopened each stage and retained 2026 through the 2027 opening. MLB Inherited Runners and Pinch-Hit passed both native widths, including the real competing pitch and session-only retry. Fantasy Draft and NFL Career Path held ranking credit until the correct bytes were acknowledged. Finals Sprint Practice and Matchday Director held the exact round during quota failure or room changes. Application types, Vite, all 15 output checks and 189 phone routes passed. The initial 175-case run passed 174. The old College Basketball comparison differed only at the separately verified dated action. After excluding that one new optional control from the old snapshot comparison, all 12 College Basketball and Football rechecks passed with the original fixture. [Dated March](audits/CBB-DATED-MARCH-ADVANCE-2026-12-15.md) · [NFL Daily](audits/NFL-CAREER-PATH-DAILY-SAVE-2026-12-15.md) · [MLB hitter drill](audits/MLB-PINCH-HIT-SERIES-TAB-SAVE-2026-12-15.md)
+
+### December 15, 2026. India youth play and refused game progress
+
+The exact `index-plh7bgLp.js` build played India 2017 from the normal 2015 age-13 Japan creator at 320, 390 and 1280 pixels. It replayed the refused opening and reopened all 156 results through both 2019 tournaments with identical final save bytes. Stadium rewards and Matchday Director held their exact retry or took the newer accepted peer. The mounted cases also covered Scout’s Shortlist, Finals Sprint Practice, Confidence Challenge and sport switches in Boxing and MMA Promoter. Application types, Vite, all 15 site-output gates and all 89 focused tests passed. The comment correction produced the same 1,003 output files byte for byte. The wide storage scanner verified zero unguarded writes and still has 43 refusal classifications to resolve. [India tournament](audits/SOCCER-YOUTH-WORLD-CUP-U17-2017-2026-12-15.md) · [Stadium rewards](audits/STADIUM-REWARDS-AND-MATCHDAY-RECOVERY-2026-12-15.md) · [Fight Promoter](audits/FIGHT-PROMOTER-SAVE-ON-SPORT-CHANGE-2026-12-15.md)
+
+### December 15, 2026. Korea youth play and saved NBA and MLB archives
+
+On the exact `index-DCAtE2r6.js` build, Soccer Career played all 52 Korea 2017 under-20 results from the ordinary 2015 creator at three widths. Refusal and retry preserved the previous accepted bytes and the same 52 results remained when Poland 2019 opened. Classic NBA Standings reopened 60 exact earned signings at 390 and 1280 pixels. MLB Front Office reopened 48 October scores across 11 series at both widths, held the accepted season through a refused winter write and isolated the edited scorebook data. The respective predecessor or refusal controls failed at the intended checks. Application types, Vite, all 15 site-output checks and all 140 selected source tests passed. [Korea 2017](audits/SOCCER-YOUTH-WORLD-CUP-2017-2026-12-15.md) · [NBA draft history](audits/NBA-EARNED-DRAFT-ARCHIVE-2026-12-15.md) · [MLB October scores](audits/MLB-FRONT-OFFICE-OCTOBER-SCORES-2026-12-15.md)
+
+### December 15, 2026. NBA offseason and NHL Daily confirmation
+
+The exact `index-DxQ7quHS.js` build reproduced the complete NBA offseason for earned and ordinary drafts at 390 and 1280 pixels. The browser retries preserved the earlier draft, and the accepted new seasons retained their original archives and stable reserve identities. Removing the summer version broke the full-save comparison. The mounted NHL route retained the finished draft across denied and ignored terminal writes, resumed the same simulation after a reload, and reopened a peer's accepted result without another local completion. Its four focused predecessor controls failed at the intended checks. Application types, Vite, all 15 site-output checks and all 101 focused source tests passed. Chromium swept all 189 routes at 320, 390, 820 and 1440 pixels and found zero issues across 756 checks. [NBA offseason](audits/NBA-CLASSIC-OFFSEASON-RNG-2026-12-15.md) · [NHL Daily](audits/PERFECT-SEASON-DAILY-RESULTS-NHL-2026-12-15.md)
+
+### December 15, 2026. Both 2019 youth editions and confirmed Daily results
+
+On `index-ZUBvh4ux.js`, three browser widths created a 13-year-old Japan player in 2015, reached the first senior deal at age 17 and saved both 2019 youth tournaments in order. All 104 results reopened with the same final bytes. MLB and NBA Perfect Season each passed the actual Daily storage refusal, exact retry and reload on phone and desktop. The NFL mounted checks covered the equivalent acceptance path and the Daily stream across midnight. The Academy tests now wait for the real promotion control before exercising the held save and drive their test autosave timers explicitly. Application types, Vite, all 15 site-output checks and all 151 focused source tests passed. [Japan youth tournaments](audits/SOCCER-YOUTH-WORLD-CUP-U17-2019-2026-12-15.md) · [MLB Daily](audits/PERFECT-SEASON-DAILY-RESULTS-MLB-2026-12-15.md) · [NBA and NFL Daily](audits/PERFECT-SEASON-DAILY-RESULTS-NBA-NFL-2026-12-15.md)
+
+### December 15, 2026. Historical youth play, draft receipts and scored reports
+
+On the exact `index-C9yyG7AX.js` build, Soccer Career played all 52 fixtures in the 2019 Poland under-20 edition at both browser widths and reopened the same result bytes after refusal. Both widths also replayed the 2023 edition. College Basketball's three widths reopened 20 regular results and 37 March results, with separate controls for damaged active and archived reports. The classic NBA draft reopened 60 accepted earned selections and retained the 21 playoff series, and MLB Front Office reopened its 162 regular-season scores and 11 playoff series. Both sports passed the exact browser checks at two widths with the preceding builds used as controls. Application types, Vite, all 15 site-output checks and all 199 focused tests passed. [Soccer tournament](audits/SOCCER-YOUTH-WORLD-CUP-2019-2026-12-15.md) · [College basketball scores](audits/CBB-SCORED-SEASON-REPORTS-2026-12-15.md) · [NBA draft](audits/NBA-CLASSIC-DRAFT-RNG-2026-12-15.md) · [MLB round scores](audits/MLB-FRONT-OFFICE-SCORED-ROUNDS-2026-12-15.md)
+
+### December 15, 2026. March calendars, NBA playoffs and partial NFL archives
+
+The exact candidate `index-B-mkCiJa.js` retains College Basketball's new modeled postseason windows after rollover. Three local browser widths replayed the refused final save and reopened 37 results. Classic NBA used the same 21 playoff series at both widths through a refused write and exact retry. NFL Front Office reopened a 15-game earlier week and the playoff-only archive after the draft. Missing XI's native deletion check passed at both widths, and the two Perfect Season modes held pending results in mounted tests. Application types, Vite and 15 site-output checks passed. The first expanded source run passed 662 of 663 checks. The exact Draft Capital file passed all 28 checks after the sole failing comparison was updated to verify both the original simulation and the new playoff-only archive. A later scoped run passed 84 of 88. Two already passing Perfect Season MLB cases and two Academy promotion cases failed during the repeat. Those timing and fixture cases are under follow-up. [College basketball](audits/CBB-MODELED-POSTSEASON-CLOCK-2026-12-15.md) · [NBA playoffs](audits/NBA-CLASSIC-POSTSEASON-RNG-2026-12-15.md) · [NFL partial archives](audits/NFL-FRONT-OFFICE-PARTIAL-SEASON-ARCHIVE-2026-12-15.md) · [Tournament saves](audits/TOURNAMENT-SAVE-READBACK-2026-12-15.md)
+
+### December 15, 2026. Stable NBA rounds and shared NFL scores
+
+Classic NBA Front Office now saves the regular game stream for new dated worlds. Both local browser widths produced the same accepted bytes from the pre-tipoff save and the next season despite different browser draws. NFL Front Office's shared reader reopened all 272 verified scores after the draft and kept an earlier 15-game week undated. The expanded exact build passed application types, Vite, 599 source tests and all 15 site-output checks. The 16 previously red NFL assertions passed with their source expectations repaired. [NBA regular-season stream](audits/NBA-CLASSIC-REGULAR-RNG-2026-12-15.md) · [NFL score contract](audits/NFL-FRONT-OFFICE-SCORED-WEEK-REPORTS-2026-12-15.md) · [NFL source checks](audits/NFL-FRONT-OFFICE-SOURCE-REGRESSIONS-2026-12-15.md)
+
+### December 15, 2026. Shared storage and practice scores
+
+At 390 and 1280 pixels, Closing Time, Inherited Runners and the Finals Sprint daily each kept the previous save through an ignored write and reopened the exact retry. Closing Time credited one completion after acknowledgement, and Finals Sprint unlocked Share only after saving its 20-point result. Inherited Runners kept the original athlete career. The exact build passed application types, Vite, 162 focused tests and all 15 site-output checks. [Career drills](audits/STORAGE-ACKNOWLEDGEMENT-AND-DRILLS-2026-12-15.md) · [Finals Sprint](audits/FINALS-SPRINT-DAILY-RECEIPT-2026-12-15.md)
+
+### December 15, 2026. Classic NBA dates and earlier college recaps
+
+Classic NBA Front Office matched three single rounds to a date advance at both browser widths with the same simulation draws. It kept the original save when the browser ignored the batch and stopped after an accepted injury. College Basketball reopened all 37 March results from an older career with no regular-season log at three widths. Both Academy entrances retried an ignored paid delivery and kept the one original debit. Application types, Vite, all 15 site-output checks and all 756 route checks passed on the exact build. The expanded source run passed 477 of 493 checks and reproduced 16 NFL Front Office failures on the predecessor. [Classic NBA dates](audits/NBA-CLASSIC-DATE-ADVANCE-2026-12-15.md) · [Older college recaps](audits/CBB-DYNASTY-DATED-SCHEDULE-2026-12-15.md#older-postseason-only-recaps) · [Academy delivery](audits/ACADEMY-PAID-PACK-DELIVERY-READBACK-2026-12-15.md)
+
+### December 15, 2026. College basketball dates and shared save receipts
+
+College Basketball Dynasty now commits the covered regular rounds when a player chooses a modeled date. The exact browser build passed at 320, 390 and 1280 pixels. It kept 20 regular-season and 37 March outcomes after recruiting and rollover, and used the same prepared bytes when each refused action retried. The same build kept a newer NRL generation after an older failed write and withheld a paid Stadium Club Pack reveal when the browser ignored the debit. Both NRL and Stadium paths passed at 390 and 1280 pixels. Application types, Vite, 207 focused tests, all 15 site-output checks and 756 route checks passed. [College basketball](audits/CBB-DYNASTY-DATED-SCHEDULE-2026-12-15.md) · [Shared save and Club Pack](audits/SHARED-FENCE-AND-TYCOON-READBACK-2026-12-15.md)
+
+### December 15, 2026. The 2023 under-17 tournament and NFL week dates
+
+Both local browser widths played Soccer Career's 2023 under-17 tournament through 52 results and seven youth appearances without changing the senior or club records. They also replayed the 2023 under-20 edition. NFL Front Office kept its original modeled week windows alongside the scores, diagnoses and personnel decisions through a refused draft and exact retry. Both widths reopened 272 regular and 13 playoff scores after rollover. Application types, Vite, 167 focused tests, all 15 site-output checks and 756 route checks passed on the exact build. [Under-17 tournament](audits/SOCCER-YOUTH-WORLD-CUP-U17-2023-2026-12-15.md) · [NFL week calendar](audits/NFL-FRONT-OFFICE-WEEK-CALENDAR-2026-12-15.md)
+
+### December 15, 2026. Spanish academy and classic NBA round dates
+
+The 1989 Spanish academy route passed both starting ages on phone and desktop. Barcelona reached its first senior season in 1994, and Real Madrid reached 1991. Both earlier English ages and the modern save reopened intact. Classic NBA holds the original dated rounds and injury diagnoses through rollover, with both widths preserving 20 tallies and 21 playoff series. The exact build passed application types, Vite, 209 focused tests, all 15 site-output checks and 756 route checks. [Spanish academy](audits/SOCCER-1989-SPANISH-ACADEMY-2026-12-15.md) · [Classic NBA dates](audits/NBA-CLASSIC-ROUND-CALENDAR-2026-12-15.md)
+
+### December 15, 2026. The 2023 youth tournament and NFL injury history
+
+Both widths played the actual 2023 under-20 field from a normal 2020 Soccer Career through all 52 recorded simulation results. Argentina's tied third-place match went straight to penalties. The final shared the scheduled date and reached extra time. Both existing 2025 editions retained their original outcomes. NFL Week Results now keeps the accepted diagnoses alongside the regular scores, through draft retry and rollover. The build passed application types, Vite, 131 focused tests, all 15 site-output checks and 756 route checks. [2023 tournament](audits/SOCCER-YOUTH-WORLD-CUP-2023-2026-12-15.md) · [NFL diagnoses](audits/NFL-FRONT-OFFICE-WEEK-INJURIES-2026-12-15.md)
+
+### December 15, 2026. College dynasty verification
+
+The football and basketball dynasty, football recruiting and football staff source gates passed without network requests. The restored controls caught the final-week replay, a lost roster position, a recruiting filter writing twice, incorrect filter counts and schedule-insensitive ranking. [College test evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#december-15-college-dynasty-gates)
+
+### December 15, 2026. Recorded 1950-51 season and second round
+
+Club Manager's historic menu now shows 240 recorded Spanish league scores and the exact table through each of 32 played dates. Both postponed-date checks and every final table row passed. All eight September 17 fixtures are playable with their independently qualified starting lineups. Both replay widths held the opening saves and the ordinary career while running a separate Murcia and Bilbao match. App types, Vite, 67 focused tests, all 15 site-output checks and 756 route checks passed. [Season and replay evidence](audits/CLUB-MANAGER-SPAIN-1950-SEASON-ARCHIVE-2026-12-15.md)
+
+### December 15, 2026. Saved front-office injury diagnoses
+
+MLB, NHL and classic NBA Front Office retain the injury and its original recovery duration when later rounds play and a season rolls over. Both widths checked exact retry, earlier formats and a corrupted diagnosis without losing valid results. The exact build passed application types, Vite, 140 focused tests, all 15 site-output checks and 756 route checks. [Injury history and browser evidence](audits/FRONT-OFFICE-ROUND-INJURIES-2026-12-15.md)
+
+### December 15, 2026. Three more European Cup finals
+
+Club Manager now opens the 1974, 1984 and 1992 finals at their actual halftime scores. Both widths verified the 1974 replay requirement, the penalties in the later editions, exact save retry and all previous historical and manager save slots. The match scores and penalty totals reopen separately from the archival results. App types, Vite, 84 focused tests, all 15 site-output checks and 756 route checks passed. [Finals, sources and native results](audits/CLUB-MANAGER-EUROPEAN-CUP-ERA-FINALS-2026-12-15.md)
+
+### December 15, 2026. The 1960 final and shared baseball and hockey reports
+
+Club Manager now opens the 1960 final at the real 3-1 halftime score. Both widths reopened a decided extra-time result and a tied result that requires a replay. The eight 1950 replays and ordinary manager saves remained readable. MLB and NHL Front Office now use the shared winner-only reports through actual rollover and reload. Both widths kept all six tested baseball results, all four tested hockey results and Boston's overtime loss. The build passed types, 72 focused tests, all 15 site-output checks and all 756 route checks. [1960 final](audits/CLUB-MANAGER-EUROPEAN-CUP-1960-FINAL-2026-12-15.md) · [Shared reports](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#shared-winner-only-reports)
+
+### December 15, 2026. Play the 1950 Spanish opening round
+
+Club Manager now opens the eight September 1950 fixtures from the regular and saved-career entry points. Phone and desktop retained exact accepted halves through a silent refusal, retry, stale-tab conflict and reload. Bilbao's simulated result and recorded result stayed separate, and Barcelona kept its own replay bytes. All 240 actual league dates and opponents and 176 opening starters are verified. The final build passed application types, 29 focused tests, all 15 site-output checks and the full 756-check route sweep. A complete playable historical season is still open. [Dates, lineups, rule limits and browser evidence](audits/CLUB-MANAGER-SPAIN-1950-OPENING-ROUND-2026-12-15.md)
+
+### December 15, 2026. New signing clauses and agent records
+
+Club Manager personal terms now offer a new release clause alongside a lower wage. Both widths confirmed the older and new contract choices, including an ignored write and exact retry. Contract Chaos opens from Club Manager Help, saves a bounded client history and retains a refused signature long enough for an exact retry. Both widths played the accepted client's five seasons and reopened the record. The pinned build passed application types, 87 focused tests and all 15 site-output checks. [Transfer and agent evidence](audits/CLUB-MANAGER-SIGNING-AND-AGENT-RECORDS-2026-12-15.md)
+
+### December 15, 2026. Youth tournaments, earlier academy and NRL recovery
+
+Both widths played the 2025 under-20 and under-17 World Cup finals from a new Soccer Career save. An ignored write kept the prior tournament round and Retry reopened the exact accepted bytes. The 1989 English academy passed both start ages at both widths. Club Manager's Manager tile now surfaces eligible national applications. The route tests kept the club job while the country played its own recorded tournament. NRL passed all ten ignored-write and stale-turn cases after the earlier build failed all ten. The pinned build passed application types, 106 focused tests and all 15 site-output checks. [Youth tournaments](audits/SOCCER-YOUTH-WORLD-CUPS-2026-12-15.md) · [English academy](audits/SOCCER-1989-ENGLISH-ACADEMY-2026-12-15.md) · [NRL recovery](audits/NRL-SAVE-CONCURRENCY-2026-12-11.md#december-15-follow-up)
+
+### December 15, 2026. Club transfers and Soccer Career starts
+
+Both browser widths kept the Dortmund clause fee separate from Haaland's personal terms, retried a refused write and reopened one five-year signing. Market checks verified protected selling-club fees, distinct wage demands and the existing rival guard. Both widths took Soccer Career starts at ages 13 and 16 through the first senior contract. The retired-record archive saved both competing tabs once and kept their exact bytes. Application types, Vite and all 15 site-output checks passed. [Report and save evidence](audits/SOCCER-CAREER-AND-CLUB-TRANSFER-REPORTS-2026-12-15.md)
+
+### December 15, 2026. Front Office round dates and save recovery
+
+Both MLB and NHL widths kept their earlier modeled dates, booked results and postseason series. Both Rank 'Em and Stadium Ticket Office widths retried their exact held saves. Both sizes protected newer game picks, and the Tycoon ledger tests protected newer pack receipts. Application types, Vite and all 15 site-output checks passed on the pinned build. [Verification record](audits/FRONT-OFFICE-DATES-AND-SAVE-RECOVERY-2026-12-15.md)
+
+### December 15, 2026. Connect 4 draft and award verdicts
+
+Ten new admin submissions brought the reviewed intake to 58. The local NBA and Soccer Connect 4 checks now accept the reported facts for Kyrie Irving and Harry Kane. Both earlier verdicts failed the exact regression. Nine related controls, both Deno type checks and 24 nearby app cases passed. The award migration inserted one row over two local runs. [Report evidence](audits/CONNECT4-DEC15-REPORTS-2026-12-15.md)
+
+### December 13, 2026. Connections refresh and Classic My Career creator saves
+
+Both Connections games protected refused Daily and Unlimited drafts during the actual app refresh at two widths. Classic NFL kept a newer creator setup through automatic storage recovery, explicit retry and reload. Classic NBA retried the exact draft after both quota and silent refusal. Application types, Vite and all 15 site-output checks passed. [Connections refresh](audits/CONNECTIONS-REFUSED-NOTES-2026-12-13.md#app-managed-refresh) · [Creator recovery](audits/CLASSIC-CREATOR-SETUP-SAVE-2026-12-13.md)
+
+### December 13, 2026. Footle results and Aussie Rules short-season recovery
+
+Footle Practice and Unlimited retried their exact completed save after quota refusal at 390 and 1280 pixels. A two-tab Unlimited check kept the newer Hard save. The older Aussie Rules short season saved and reopened all 30 finished results at the same widths, and a newer accepted tab retained its result. The main menu kept the current 18-club season available. Application types, Vite and all 15 site-output checks passed. [Save recovery](audits/FOOTLE-AUSSIE-TERMINAL-SAVES-2026-12-13.md)
+
+### December 13, 2026. Loading status and Connections note recovery
+
+Both grid routes showed a visible waiting status at four widths while the real stylesheet was held. Blocking the app entry revealed the original guide. Releasing a late entry still mounted the game. NBA and NHL Connections kept refused notes through Daily and Unlimited mode changes, then accepted the same draft with a later edit. Both Daily routes protected a newer tab's accepted notes. Types, Vite, 28 focused note tests and all 15 site-output checks passed. Two earlier full sweeps were interrupted. The December 15 repeat completed 756 route checks with zero findings. [Loading status](audits/SNAPSHOT-LOADING-STATUS-2026-12-13.md) · [Connections recovery](audits/CONNECTIONS-REFUSED-NOTES-2026-12-13.md) · [Four-width sweep](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#december-15-four-viewport-repeat)
+
+### December 13, 2026. Renewal history, Classic My Player and linked NBA training dates
+
+Both built Club Manager widths retained one accepted contract after real lock contention and quota refusal. The Classic profile passed all four widths in each sport. Both linked NBA roles opened the original modeled training interval after rollover. Application types, Vite and all 15 site-output checks passed. Both full Soccer journeys passed again, including 38 athlete fixtures, the transfer and next year, plus 380 manager scores, 20 final table rows and the earlier Sevilla slot. [Renewal history](audits/CLUB-MANAGER-CONTRACT-WRITES-2026-12-12.md#accepted-renewal-history) · [Classic profiles](audits/CLASSIC-CAREER-ATHLETE-PROFILES-2026-12-13.md) · [NBA training dates](audits/NBA-SHARED-TRAINING-HISTORY-2026-12-12.md#modeled-round-interval) · [Soccer preservation](audits/SOCCER-FOUNDATION-FEATURE-INVENTORY-2026-12-11.md#combined-local-requalification-on-december-13)
+
+### December 13, 2026. College playoff advancement and classic pro injury records
+
+All four reference widths reopened the normal College Football playoff and withheld a conflicting final involving an eliminated school. Classic NBA then reopened a real 62-game season with eight planned rest games and 12 injury absences, plus a shortened edition from 2020. Classic NHL reopened its actual 54 planned and 32 played tandem starts with the recorded injury. Earlier and damaged records kept their exact bytes. Application types, Vite and all 15 site-output checks passed. The storage scanner also recognized three verified local guarded writes. [Playoff advancement](audits/CFB-DYNASTY-DATED-SCHEDULE-2026-12-13.md#playoff-advancement) · [Injury history](audits/NBA-NHL-CAREER-INJURY-HISTORY-2026-12-13.md) · [Scanner proof](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#local-save-fence-classification)
+
+### December 13, 2026. College Football date advance and MLB injury archive
+
+Both built College Football widths advanced to October 10 with the same six results as weekly play, kept Week 1 during quota refusal and reopened the same accepted Week 7 on retry. Both then kept the full dated season and 15 postseason scores on rollover. Both MLB widths played and reopened the injured starter's 13-start season, then reopened the healthy 13-start backup and earlier formats with exact bytes. Application types, Vite and all 15 site-output checks passed. The Soccer Career Squad fleet passed its 2,226 checks. [Date advance](audits/CFB-DYNASTY-DATED-SCHEDULE-2026-12-13.md#play-through-a-booked-date) · [MLB injury history](audits/MLB-CAREER-INJURY-HISTORY-2026-12-13.md) · [Squad gate](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#tenth-offline-batch)
+
+### December 13, 2026. NFL injury archive and college prospect names
+
+Both built NFL widths played the injury season, reopened the seven absences and 17 saved fixtures, and held the earlier and damaged optional saves exact. Both college recruiting offices identified which same-name prospect was selected and committed the other contact's exact ID. The earlier builds failed the matching archive and selection checks. Application types, Vite and all 15 site-output checks passed. The tenth offline batch added verified Season Review, Social Brands and Story checks. [NFL injury history](audits/NFL-CAREER-INJURY-HISTORY-2026-12-13.md) · [Recruiting names](audits/COLLEGE-RECRUITING-RETRY-2026-12-13.md#recruits-with-the-same-name) · [Tenth batch](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#tenth-offline-batch)
+
+### December 13, 2026. College dates and pro availability
+
+Both College Football browser sizes kept all 12 dated games after rollover. Both linked NBA roles reopened the actual same-round and playoff starter covers. Three Front Office routes preserved the earlier recaps and cleared the old free-agent injury timer before the new signing. The predecessor and effective native controls reproduced the losses. Application types, Vite and all 15 site-output checks passed. [College calendar](audits/CFB-DYNASTY-DATED-SCHEDULE-2026-12-13.md) · [Starter cover](audits/NBA-SHARED-STARTER-COVER-2026-12-13.md) · [Market recovery](audits/FRONT-OFFICE-MARKET-INJURY-2026-12-13.md)
+
+### December 13, 2026. College recruiting retry and Rank 'Em Circuit
+
+Both built college dynasties kept the exact prepared recruiting week and cleared its plan after retry. The four browser cases showed one hour, zero hours and one hour across the next three weeks. Rank 'Em's phone and desktop kept the other tab's NBA reveal through a real held lock and reopened the following sport. The earlier app failed both controls. Application types, Vite, the 33 college cases, the 48 practice and ranking cases, and all 15 site-output checks passed. Club Manager's combined golden path also matched 380 scores and reached its second season. [College recruiting](audits/COLLEGE-RECRUITING-RETRY-2026-12-13.md) · [Rank 'Em Circuit](audits/RANK-CIRCUIT-SAVE-LOCK-2026-12-13.md) · [Club Manager golden path](audits/CLUB-MANAGER-SELECTED-DATE-2026-12-12.md)
+
+### December 12, 2026. Club Manager calendar and Scout's Shortlist
+
+Both browser sizes saved the selected quiet date and kept the next booked match playable. Scout's Shortlist saved its refused clue together with a later pick on NFL and MLB, then reopened the exact bytes. The earlier builds reproduced both faults. Types, Vite, the expanded calendar harness and all 15 site-output checks passed. The ninth offline batch also passed the restored Press Market and Season Ratings source gates. [Calendar date](audits/CLUB-MANAGER-SELECTED-DATE-2026-12-12.md) · [Shortlist save](audits/SCOUT-SHORTLIST-SAVE-RECOVERY-2026-12-12.md) · [Ninth batch](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#ninth-offline-batch)
+
+### December 12, 2026. Confidence Challenge, NFL personnel and linked NBA contracts
+
+College Football and Formula 1 Confidence Challenge kept a saved guess when a second tab retried after quota refusal. NFL Front Office retained both Seattle formation decisions with its original 285 scores. Linked NBA moved an expiring player from age 31 to 32 through the actual draft and one-year signing. The built phone and desktop passed all three journeys, the original defects failed at their intended checks, and types, Vite and all 15 site-output checks passed. The earlier all-route repeat recorded zero findings across 756 checks. [Confidence save](audits/CONFIDENCE-SAVE-RECOVERY-2026-12-12.md) · [Personnel archive](audits/NFL-FRONT-OFFICE-REGULAR-SEASON-ARCHIVE-2026-12-12.md#saved-offensive-personnel) · [Contract expiry](audits/NBA-SHARED-MINIMUM-SIGNING-2026-12-12.md#one-year-of-aging-at-contract-expiry) · [Route sweep](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#whole-site-route-sweep)
+
+### December 12, 2026. College Football and classic NBA season history
+
+Both built widths reopened the 12-week Alabama schedule and 15 postseason games after recruiting and the next season. Classic NBA reopened the normal 20-round Boston edition and an earlier playoffs-only one, each with 21 settled series. Both modes held the earlier bytes through refusal and committed an exact retry. The old build missed each archive at its intended check. The 34 College and 93 classic NBA focused cases, application types, Vite and all 15 site-output checks passed. [College Football archive](audits/CFB-DYNASTY-SEASON-ARCHIVE-2026-12-12.md) · [Classic NBA archive](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#classic-nba-season-archive)
+
+### December 12, 2026. MLB Front Office October history
+
+Both built widths held the exact winter save through refusal and retry, then reopened all 11 actual October series. The normal edition retained all 162 Boston winners. The earlier Yankees recap kept its recorded short-rest start and the 11 series with no regular rows. Changing a postseason advancement left the regular results available. Changing an October start left the series intact. The earlier build failed at the missing postseason archive. All 126 focused cases, application types, Vite and the 15 site-output checks passed. [October history](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#mlb-postseason-archive)
+
+### December 12, 2026. Missing XI Unlimited and the NHL playoffs
+
+Both built Unlimited sizes preserved the accepted earlier draft through a native held lock, a stale Reveal and exact refusal and retry. NHL Front Office reopens all 15 settled series after the draft. The phone and desktop tests kept both an 80-game standard edition and a genuine playoffs-only prior recap. The older browser exposed both original defects. [Unlimited save](audits/MISSING-XI-UNLIMITED-SAVE-LOCK-2026-12-12.md) · [NHL playoffs](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#nhl-playoff-series-archive)
+
+### December 12, 2026. Shared route loading status and multi-width verification
+
+The 756-check loopback sweep at 320, 390, 768 and 1366 pixels found one early NFL hub text sample. Five isolated loads reached the heading with full content. Holding the actual hub chunk reproduced a spinner with no loading text or live status. The newer build shows the loading message at 390 and 1366 pixels for the held route, then removes it when the hub opens. It passed types, Vite and all 15 site-output gates. [Browser evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#whole-site-route-sweep)
+
+### December 12, 2026. Full XI saves and NFL playoff history
+
+Full XI now commits the archived team sheet under its lineup lock. Two real tabs kept the first accepted guess, retried a stale attempt and held the earlier bytes on an actual quota refusal. NFL Front Office now keeps its 13 actual playoff scores with each 272-game regular-season archive. Both local browser widths preserved the complete edition and refused the corrupted optional playoff book without hiding its regular scores. [Missing XI save lock](audits/MISSING-XI-FULL-SHEET-SAVE-LOCK-2026-12-12.md) · [NFL playoffs](audits/NFL-FRONT-OFFICE-REGULAR-SEASON-ARCHIVE-2026-12-12.md#playoff-scorebook)
+
+### December 12, 2026. Pending Soccer Career decisions
+
+All nine current, original-control and restored decision gates mounted on the verified current engine. Money, Overall and Popularity passed all 29 current cases and all 29 restored cases. The original controls reproduced all 17 expected failures while keeping the certified archive protections. Money matched the complete earlier observations byte for byte. Overall's only fixed archival difference was the previously corrected Statue Vote preview text. [Decision verification](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#eighth-offline-batch)
+
+### December 12, 2026. Position ratings and NHL Connect 4 goalies
+
+The full Soccer Career rating comparison keeps opponent ballots and rival ratings in both identity arms. All 120 neutral-position careers and 112 earlier ratings stayed exact. The added striker draw failed only the intended identity check. The built NHL Connect 4 route listed both named goalies at 390 and 1280 pixels, submitted their original clues and left the turn open on a local unverified response. The removed-roster control hit the missing-option assertion. [Position ratings evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#eighth-offline-batch) · [NHL goalie proof](../scripts/qa/playNhlConnect4Goalies.mjs)
+
+### December 12, 2026. Full League World and League Finish verification
+
+The full natural Soccer Career League World ran 5,100 careers across 17 nations and checked 64,494 playing seasons, including the K League split and all seven earlier saves. League Finish separately replayed all 756 careers in the current engine and 756 on the certified historical source. Its current comparisons matched all 16 full state and random-draw pairs and all 2,880 named rule cases. The historical replay retained all 16 earlier digests and random vectors. All three behavior controls and the wrong-ref check hit their intended cases. [Verification ledger](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)
+
+### December 12, 2026. MLB outcomes and the domestic Cup calendar
+
+Both built MLB widths preserved 162 booked club outcomes through draft refusal, exact retry and reload. Earlier Boston rounds kept their original opponents and winners. Club Manager's Calendar shows the witnessed domestic cup shootout decisions across all five tested widths, including the original date and monthly entry. Regulation, earlier saves and the conflicting-winner control preserved the plain result. [MLB offseason](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#mlb-offseason-archive) · [Domestic calendar](audits/CLUB-MANAGER-DOMESTIC-CALENDAR-RESULTS-2026-12-12.md)
+
+### December 12, 2026. NHL outcomes, Cup notices and league history
+
+The accepted NHL draft carries the club's 80 booked regular-season outcomes into the next season. Both built widths reopened the earlier outcome and accepted no second save on read. Club Manager retained already published Concacaf and Libertadores notices after the real Arsenal-to-Nantes appointment. Removing the retained publication date hid both notices, and the upcoming-date control exercised the original early announcement. The complete Soccer League Seasons regression passed all sections after separating the current Vicenza profile from five unconfirmed same-name joins. Both full Soccer golden paths also passed locally. [NHL offseason](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md#nhl-offseason-archive) · [Cup handoff](audits/CLUB-MANAGER-CONCACAF-2027-PREVIEW-2026-12-12.md#midseason-appointments) · [League history](audits/SOCCER-CAREER-SIX-SERIE-A-MEMBERSHIPS-2026-12-12.md#current-only-vicenza-profile) · [Golden paths](audits/SOCCER-FOUNDATION-FEATURE-INVENTORY-2026-12-11.md#combined-local-requalification-on-december-12)
+
+### December 12, 2026. NFL Front Office archives and Cup qualification labels
+
+The complete NFL Front Office regular season now keeps its 272 settled scores after an accepted draft rollover. Both built widths reopened the earlier week, held a refused save byte for byte and saved the same rollover on retry. The previous compiled build failed the missing archive assertion. Both soccer modes now hide a draw label when a saved head-to-head win decided advancement. The built tests preserved original rankings and exact saves for genuine and earlier draws. [NFL archive](audits/NFL-FRONT-OFFICE-REGULAR-SEASON-ARCHIVE-2026-12-12.md) · [Cup qualification](audits/SOCCER-2025-CLUB-WORLD-CUP-DRAW-2026-12-12.md#conduct-inputs-and-saved-head-to-head-checks)
+
+### December 12, 2026. Club World Cup knockouts, NFL opponents and career data
+
+Both soccer modes reopen the 15 saved Club World Cup knockout matches, including extra time and penalties, while keeping the personal reports and earlier save bytes. The two NFL athlete browser runs passed all 70 checks for active and earlier named-opponent records. Career Fallback reproduced the 418,421-byte dataset from 253 players and 3,641 seasons. Career Ladder replayed three full live-pool windows, with no unknown or repeated-out-of-order picks. The transport recorded 70 reads and zero other requests in the two healthy checks. [Soccer knockout book](audits/SOCCER-2025-CLUB-WORLD-CUP-KNOCKOUTS-2026-12-12.md) · [NFL opponent records](audits/NFL-MY-CAREER-OPPONENT-RECORDS-2026-12-12.md) · [Career data checks](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)
+
+### December 12, 2026. K League field and historical Italian replays
+
+The Ulsan HD manager career now saves the real 12-club K League field. Both browser widths reopened an older 20-place row and the new 12-place result without affecting Slot 1. The true current-field control caught a deliberately substituted 20. Soccer Career also reconciled 29 historical memberships across six Italian clubs. Both widths preserved the 2014 Hellas and Lazio replays and the stored Roma score. The exact build passed types, Vite and all 15 site-output gates. [K League format](audits/SOCCER-CAREER-K-LEAGUE-FORMAT-2026-12-12.md) · [Italian membership](audits/SOCCER-CAREER-SIX-SERIE-A-MEMBERSHIPS-2026-12-12.md)
+
+### December 12, 2026. Whole-site phone route sweep
+
+Chromium opened all 189 paths from the registry and sitemap at 320 pixels on `index-OyxA94it.js`. The loopback-only sweep reported zero findings. Its checks cover page errors, blank renders, horizontal overflow and visible text errors. [Browser sweep](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#whole-site-route-sweep)
+
+### December 12, 2026. College Hoops Program, Guess the Year and historical French clubs
+
+Both browser widths preserved the accepted College Hoops Program and Guess the Year Daily results in two tabs. Two masked-checkpoint controls reproduced the stale writes. Soccer Career now links 34 sourced French seasons to Nancy, Grenoble, Boulogne, Dijon and Reims. Both widths played the stored Boulogne and Dijon archive reads and their alias controls, preserving existing opponents and accepted scores. The candidate built as `index-OyxA94it.js`. [Daily evidence](audits/CBB-YEAR-DAILY-AUTHORITY-2026-12-12.md) · [French membership](audits/SOCCER-CAREER-FIVE-FRENCH-MEMBERSHIPS-2026-12-12.md)
+
+### December 12, 2026. Front Office results and same-day saves
+
+NHL and MLB Front Office now retain who won each booked game for the player's club. NHL also retains overtime. Both browser widths reopened the exact accepted histories and retained the aggregate when optional detail had a contradictory winner. The active clue fix preserved the committed Daily through stale actions. Native F1 Driver held its 800-point result at both sizes. Guess The Nation held its 1,100-point result and one intercepted ranking entry. The exact build passed types, Vite and all 15 site-output gates. [Front Office outcomes](audits/FRONT-OFFICE-ROUND-OUTCOMES-2026-12-12.md) · [Same-day records](audits/DAILY-CLUE-SAME-DATE-2026-12-12.md)
+
+### December 12, 2026. Daily dates, recorded match rules and the full form check
+
+The native builds preserved earlier and newer dated daily results across the direct clue routes and Career Ladder. Soccer Career and linked NBA now save the version of the competition rules on new match events and keep earlier events byte for byte. The Championship run reconciled all 46 played rounds and seven play-off results. The two NBA widths each retained 1,319 results across rollover. The full natural Soccer Career Form comparison passed both 9,600-career samples. [Daily dates](audits/DAILY-PUZZLE-DATE-IDENTITY-2026-12-12.md) · [Rules versions](audits/SIMULATION-MATCH-RULESET-VERSION-2026-12-12.md) · [Offline evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#sixth-offline-batch)
+
+### December 12, 2026. Historical soccer replays and Stadium save identity
+
+Both widths passed 122 historical replay checks across Saint-Etienne, Guingamp, Palermo and Sochaux. The four served controls caught both expected missing-table cases and kept exact archived bytes. Stadium Tycoon now distinguishes two careers with the same name and starting time. Phone and desktop kept both through real recovery and retained the active career's ID after selling the ground. [Saint-Etienne and Guingamp](audits/SOCCER-CAREER-SAINT-ETIENNE-GUINGAMP-MEMBERSHIP-2026-12-12.md) · [Palermo and Sochaux](audits/SOCCER-CAREER-PALERMO-SOCHAUX-MEMBERSHIP-2026-12-12.md) · [Stadium Tycoon](audits/STADIUM-WORLD-IDENTITY-2026-12-12.md)
+
+### December 12, 2026. Soccer Career progression and retirement checks
+
+The actual youth and senior Next handlers advanced their saved careers. All 19 playable engine phases have a view. The historical news, stranded-save and pundit controls each caught its intended dead end. Retirement banking passed 2,150 seasons over 86 saved paths. The League Seasons academy assertion now follows the real setup card and passed its separate raw-label controls. The complete League Seasons gate remains partial. [Offline evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#seventh-offline-batch)
+
+### December 12, 2026. Keep Playing regression qualified
+
+The full Keep Playing check passed 1,514 original assertions. The current and earlier paths kept 151 first-stop prefixes and 29 full careers without a stop exact. All 307 continued-career actions kept their expected result, and all 22 older saves with prior age gaps retained their existing rows. The separate seeded controls each caught the intended outcome. This brings the first six offline batches to 88 of 94. [Batch evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#sixth-offline-batch)
+
+### December 12, 2026. NBA season minutes and more historical opponents
+
+Both linked NBA roles group regular-season minutes by settled fixture. The phone and desktop run kept 72 live minutes and 2,736 archived minutes and showed incomplete earlier totals as unrecorded, with exact bytes through reload. Historical Lazio and PSG replays now name Sampdoria and Metz, preserving their earlier opponents and saved derby results. The source set matches the built app at `index-Dko-2-KJ.js`. [Participation evidence](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md#linked-nba-regular-season-minutes) · [Historical membership](audits/SOCCER-CAREER-SAMPDORIA-METZ-MEMBERSHIP-2026-12-12.md)
+
+### December 12, 2026. Historical opponents and career save history
+
+Soccer Career links Empoli and Montpellier in 44 verified top-flight seasons. Newly identified clubs fill earlier anonymous replay fixtures while the original named opponents and scores stay in place. Four historical club scopes passed 90 browser checks. Both linked NBA roles safely reopened a replaced world on real focus. The four classic My Career games held unreadable archives without a write, and classic NBA Front Office protected the accepted bracket and completed the draft. The exact build passed types and all 15 site-output checks. [Empoli](audits/SOCCER-CAREER-EMPOLI-MEMBERSHIP-2026-12-12.md) · [Montpellier](audits/SOCCER-CAREER-MONTPELLIER-MEMBERSHIP-2026-12-12.md) · [Career history](audits/CLASSIC-CAREER-HISTORY-INTEGRITY-2026-12-12.md) · [NBA refocus](audits/NBA-SHARED-BOX-INTEGRITY-2026-12-12.md#reading-a-replaced-save-on-refocus)
+
+The NBA Career Hall gate passed its complete 24-seed, 48,000-record replay, closing the last of four sports for that check and bringing the six offline batches to 87 of 94 qualified. [Batch evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#sixth-offline-batch)
+
+### December 12, 2026. NBA player box integrity
+
+The linked NBA save reader checks active and archived player box rows. The phone and desktop routes in both roles refused malformed rows with exact bytes held, and earlier supported boxes with optional fields absent still opened. App types, Vite and all 15 site-output checks passed. [Box evidence](audits/NBA-SHARED-BOX-INTEGRITY-2026-12-12.md)
+
+### December 12, 2026. NBA postseason window and match sources
+
+New linked NBA editions save their modeled postseason window. Both widths verified all three rollover paths, the earlier calendar, two exact retries and refused contradictory current recaps. Active and historical box scores now identify the saved acting role and how it advanced the match. App types, Vite and all 15 site-output checks passed. [NBA evidence](audits/NBA-SHARED-POSTSEASON-AND-MATCH-SOURCE-2026-12-12.md)
+
+### December 12, 2026. Benevento historical fixtures
+
+Benevento now links to its two sourced Serie A tables. Phone and desktop kept all 38 Lazio fixtures, showed the team home and away and reopened the original Roma derby. Both views held the admitted save byte for byte. [Membership evidence](audits/SOCCER-CAREER-BENEVENTO-MEMBERSHIP-2026-12-12.md)
+
+### December 12, 2026. Cremonese historical fixtures
+
+Six sourced historical Serie A seasons now link to the playable Cremonese. Both browser sizes reopened the correct Lazio fixtures and original derby result. The existing version migration kept the original bytes in recovery, and subsequent reads held the accepted save byte for byte. The served predecessor changed only the expected Cremonese checks. [Membership evidence](audits/SOCCER-CAREER-CREMONESE-MEMBERSHIP-2026-12-12.md)
+
+### December 12, 2026. Saved play-off minutes and NBA roster authority
+
+Soccer Career shows Championship play-off starts and minutes separately from the league total. Both browser widths reopened two starts and 205 minutes in their sampled career and kept 30 league starts and 3,075 league minutes. The linked NBA save store now requires an accepted roster receipt before changing same-season membership or the market. The actual trade and minimum signing flows passed on the built app. [Play-off stats](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md#championship-play-off-participation) · [NBA roster checks](audits/NBA-SHARED-ROSTER-AUTHORITY-2026-12-12.md)
+
+### December 12, 2026. Sixth verification batch and historical screens
+
+Passing evidence covers 86 of the first 94 discovered checks. Five career wrappers recovered their historical and current assertions, two still need live sections, and the full Career Hall run is active. The NBA and NFL screen verification now runs its original 22 pairs on the certified source and its independently measured current pairs in the normal source suite. Both fixtures and their controls passed. [Batch evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#sixth-offline-batch) · [Screen evidence](audits/US-CAREER-CHAMPION-INTEGRITY-2026-12-12.md)
+
+### December 12, 2026. Later preparation, upcoming opponents and group standings
+
+Eligible Soccer Careers can choose preparation in later Premier League seasons. Both browser widths carried the Arsenal archive into Chelsea, verified an exact save retry and continued through the retirement recommendation. NHL and MLB Front Office read their scheduled opponents and pregame records, including overtime losses and the case with no available relief pitcher. The two soccer cups now compare their complete 2025 group scorebook with the saved table. App types, the combined build and all 15 site-output checks passed. [Later preparation](audits/SOCCER-CAREER-PREMIER-PREPARATION-2026-12-12.md#optional-preparation-in-later-premier-league-seasons) · [Round opponents](audits/FRONT-OFFICE-ROUND-OPPONENTS-2026-12-12.md) · [Group standings](audits/SOCCER-2025-CLUB-WORLD-CUP-GROUP-SCORES-2026-12-12.md#agreement-with-the-saved-standings)
+
+### December 12, 2026. Classic My Career champion integrity
+
+Career Log validates the stored champion in MLB, NBA, NFL and NHL. Both built widths reopened all four final losses with exact save bytes. The NBA browser control exposed the original same-conference error and the NBA and NFL engine tests held the earlier playoff opponents. The preceding yearly support browser coverage passed in both widths. [Champion evidence](audits/US-CAREER-CHAMPION-INTEGRITY-2026-12-12.md)
+
+### December 12, 2026. Full first-season Premier League preparation
+
+New Soccer Careers can prepare throughout their first played Premier League season. Both advance controls can skip preparation after matchday six while keeping earned shooting and defensive stops. Both browser widths played the matchday 34 winning goal, retried the exact save and reopened all 38 preparation receipts. All 119 focused tests passed and the golden career retained its transfer and second season. [Full-season evidence](audits/SOCCER-CAREER-PREMIER-PREPARATION-2026-12-12.md#full-first-season)
+
+### December 12, 2026. NFL and NHL saved score integrity
+
+Classic NFL and NHL Front Office compare the recorded winner with the settled score. Both built widths showed the original NFL week, reached the draft from both originals and kept all 18 rejected payloads byte for byte. All 125 focused tests and the earlier four-sport fixture cases passed. [Score evidence](audits/FRONT-OFFICE-FIXTURE-INTEGRITY-2026-12-12.md#nfl-and-nhl-score-and-winner-agreement)
+
+### December 12, 2026. Club Manager projection retention and awards replay
+
+The complete Academy harness passed all eight sections after the world and market cache limits, including 60 six-season careers. Both built widths reopened the earlier market squads and six played youth fixtures. The awards wrapper's exact historical and current paths passed 179 checks and its draw-order control reached the intended historical failure. App types, the build and all 15 site-output checks passed. The offline checklist has passing evidence for 67 of the first 70 items. [Projection evidence](audits/CLUB-MANAGER-PROJECTION-CACHE-2026-12-12.md) · [Offline results](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)
+
+### December 12, 2026. Premier League player preparation
+
+New Soccer Careers can train or recover through six matchdays of their first played Premier League season. Existing shooting and defensive decisions remain available at their recorded fixtures. The matchday-six defense, refusal, exact retry and saved 90-minute report passed at 390 and 1280 pixels. The normal creator saved the new edition and the golden career completed 38 fixtures, a permanent transfer and a second senior season. All 117 focused tests, app types, the build and all 15 site-output checks passed. [Preparation evidence](audits/SOCCER-CAREER-PREMIER-PREPARATION-2026-12-12.md)
+
+### December 12, 2026. Admin report submission metadata
+
+The production catalog confirmed that the public insert policy left creation time and delivery status open to submissions. The draft migration keeps both fields under database and relay ownership. Local Postgres denied eight modified submissions and preserved normal form, admin and service paths and earlier rows. The 19 form tests and 11 offline relay diagnostics passed. [Metadata policy](audits/ADMIN-REPORT-INSERT-METADATA-2026-12-12.md)
+
+### December 12, 2026. Libertadores dates and classic postseason integrity
+
+Club Manager shows the published Copa Libertadores calendar and the separately announced preliminary draw. Both browser widths read all 17 dates from the dated Cups view and kept the exact save. Classic MLB and NBA Front Office accepted real complete and partial recaps at both widths and refused contradictory results before they could enter a draft. The app types, build and all 15 site-output checks passed. [Libertadores evidence](audits/CLUB-MANAGER-LIBERTADORES-2027-CALENDAR-2026-12-12.md) · [Classic postseason evidence](audits/FRONT-OFFICE-FIXTURE-INTEGRITY-2026-12-12.md#mlb-and-nba-postseason-results)
+
+### December 12, 2026. Fifth offline regression batch
+
+Twenty-three of the next 24 discovered harnesses passed. The Calendar Current Date wrapper covers all nine cases and verifies all five effective controls. Two Cage checks passed with their pinned source available through Git. Career Awards Night still has a historical fixture assertion open. Overall, 65 of the first 70 checks have passing evidence. [Offline results](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)
+
+### December 12, 2026. NRL and Aussie Rules career ownership
+
+NRL Team Manager now refuses a deleted career's checkpoint when a new career starts in the same slot with the same club and seed. An accepted ID also scopes replay credit. Aussie Rules Manager keeps distinct IDs for full-season starts with the same club and seed. Both widths reopened exact accepted and earlier save bytes. All 151 focused tests, app types, the build and all 15 site-output checks passed. [World identity and restore proof](audits/NRL-AUSSIE-WORLD-IDENTITY-2026-12-12.md)
+
+### December 12, 2026. Master requirements trace
+
+The permanent checklist now maps 32 Word specification sections to scoped evidence and the work still open. All 85 source and evidence references resolve to tracked files. [Requirements trace](audits/MASTER-REQUIREMENTS-TRACE-2026-12-12.md)
+
+### December 12, 2026. Linked NBA rotation history
+
+Both linked NBA roles now reopen accepted front office lineup choices during the season and from a finished archive. The exact build at 390 and 1280 pixels refused and retried one swap, kept both 36-minute game boxes through the lineup restoration and preserved the sibling world. Removing the real receipt failed both controls. All 122 focused tests, app types, the build and all 15 site-output checks passed. [Rotation history](audits/NBA-SHARED-ROTATION-HISTORY-2026-12-12.md)
+
+### December 12, 2026. College dynasty world identities
+
+Both college dynasties write a stable world ID with the first accepted appointment. Football and basketball passed a refused opening write, an exact retry, a real round and both new and earlier format reloads at 390 and 1280 pixels. A discarded ID triggered the exact retry assertion. All 204 deterministic board checkpoints, app types, the build and all 15 site-output checks passed. [College dynasty identity](audits/COLLEGE-DYNASTY-WORLD-IDENTITY-2026-12-12.md)
+
+### December 12, 2026. Shared starts, classic fixture integrity and historical replay checks
+
+Soccer Career and linked NBA show regular-season starts from their accepted match records. Both soccer widths reopened 30 starts and 3,075 minutes after seven playoffs. Both NBA roles reopened each selected season and kept the earlier games count when a starter flag was missing. Both NFL and NHL Front Office readers kept the recovery path available for impossible opponents or winners. Exact types, build and all 15 site-output checks passed. The AFL naming and bracket tests also passed their historical and current replay checks. [Participation](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md), [Fixture integrity](audits/FRONT-OFFICE-FIXTURE-INTEGRITY-2026-12-12.md) and [Offline replay evidence](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)
+
+### December 12, 2026. Classic Front Office worlds and modeled Club Manager board targets
+
+The four classic Front Office games now retain a world ID from the first accepted appointment. Eight built admissions saved distinct IDs through real press decisions and reopened their exact bytes and older formats. Club Manager's generated Korean and Japanese leagues use top-half board targets, with accepted earlier objectives preserved. Both built Board views passed at 390 and 1280 pixels. App types, the build and all 15 site-output checks passed. [Front Office identity](audits/CLASSIC-FRONT-OFFICE-WORLD-IDENTITY-2026-12-12.md) and [Board expectations](audits/CLUB-MANAGER-MODELED-BOARD-2026-12-12.md)
+
+### December 12, 2026. Complete group scorebook, NBA rollover records and classic yearly support
+
+Both soccer careers reopened the same six saved Club World Cup group scores, with exact earlier saves. Both NBA roles previewed and reopened three rollover choices and modeled opening days. A refused write preserved the old league and retry accepted one decision. The four classic athlete routes read the saved yearly support gain at both widths. Zero and absent values held through exact archive reads. App types, the build and all 15 site-output checks passed. [Group scorebook](audits/SOCCER-2025-CLUB-WORLD-CUP-GROUP-SCORES-2026-12-12.md), [NBA rollover](audits/NBA-SHARED-ROLLOVER-2026-12-11.md) and [Yearly support](audits/US-CAREER-RATING-SUPPORT-2026-12-12.md)
+
+### December 12, 2026. Contract and finance saves, Concacaf preview and career history
+
+Club Manager completed 16 phone and desktop checks of contracts and finance decisions. Each kept the previous save through a held lock and quota refusal, then reopened one accepted action byte for byte. The Concacaf preview appears after the simulated announcement and retains the published field and dates. Four classic athlete modes keep each season's practice result, and both NBA Shared Season roles reopen the initial injury diagnosis after rehab and rollover. App types, the build and all 15 site-output checks passed. [Contracts](audits/CLUB-MANAGER-CONTRACT-WRITES-2026-12-12.md), [Finance](audits/CLUB-MANAGER-FINANCE-WRITES-2026-12-12.md), [Concacaf](audits/CLUB-MANAGER-CONCACAF-2027-PREVIEW-2026-12-12.md), [Practice](audits/US-CAREER-PRACTICE-HISTORY-2026-12-12.md) and [Injury](audits/NBA-SHARED-REHAB-2026-12-12.md#injury-history)
+
+### December 12, 2026. Club World Cup cutoff draws, NBA staff drafts and Club Manager desks
+
+Club Manager and Soccer Career now show when a simulated draw decided a Club World Cup group qualifier. Both widths kept the exact group results. Both linked NBA roles reopened two delegated 60-pick drafts and kept the sibling world unchanged. Club Manager waits for an accepted facility upgrade or academy signing and saves a graduate's squad role on signing. A blocked write and quota retry preserved the exact saves on both widths. App types, the build and all 15 site-output checks passed. [Cup qualification](audits/SOCCER-2025-CLUB-WORLD-CUP-DRAW-2026-12-12.md), [NBA draft](audits/NBA-SHARED-DRAFT-2026-12-12.md) and [Desk saves](audits/CLUB-MANAGER-DESK-WRITES-2026-12-12.md)
+
+### December 12, 2026. Staff write confirmation and NFL opponent integrity
+
+Club Manager now waits for a saved staff decision before confirming it. Both browser widths kept the prior staff member through a held lock and quota refusal. Retrying saved one payoff and reopened its exact bytes. The NFL reader also refused a saved same-team match without losing the season totals. It reopened all 17 valid rows on both widths. The achievement and full-season activity harnesses passed with an effective control each. App types, the build and all 15 site-output checks passed. [Staff save](audits/CLUB-MANAGER-STAFF-SAVE-2026-12-12.md), [NFL saved replay](audits/NFL-MY-CAREER-SAVED-REPLAY-2026-12-12.md) and [Offline batches](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md)
+
+### December 12, 2026. Club World Cup schedule and NBA training receipts
+
+Both soccer modes now keep the official local date and stadium for each simulated 2025 Club World Cup fixture. Cups, Season Centre and Trophy Cabinet passed exact browser checks at 390 and 1280 pixels. Older campaigns reopened byte for byte. In linked NBA, the existing training action saves a TrainingCompleted event with the rating increase. A refused write left the season intact. Retry saved one event, and both roles reopened it from the following edition's archive. Twenty-four full season comparisons held 31,755 scores and all existing state. [Cup schedule](audits/SOCCER-2025-CLUB-WORLD-CUP-SCHEDULE-2026-12-12.md) and [NBA training](audits/NBA-SHARED-TRAINING-HISTORY-2026-12-12.md)
+
+### December 12, 2026. Competition validation, classic career IDs and Quiz keyboard fixes
+
+The played Soccer and linked NBA archives use a shared versioned competition registry. Both built NBA roles refused a roster missing a booked club without a write, and a legally contracted injured roster settled 30 fixtures with its recovery delay. The four US My Career routes verified 12 distinct world IDs across quick and prospect starts, exact reload and earlier careers. Soccer Career Quiz no longer spends a guess from a dismissed dropdown. Both built sizes kept the saved score after an intentional typed attempt and reload. [Competition rules](audits/SIMULATION-COMPETITION-RULES-2026-12-12.md), [Classic career identity](audits/US-CAREER-WORLD-IDENTITY-2026-12-12.md) and [Quiz keyboard](audits/SOCCER-CAREER-QUIZ-KEYBOARD-2026-12-12.md)
+
+### December 12, 2026. Club Manager world identity and NFL Career Log replays
+
+Club Manager saved a distinct world ID for new current, historical and custom appointments. Normal reload and slot switches kept each ID and its original simulation seed. Opening an older save produced the same normalized bytes on the old and new builds. The unchanged Hot Seat harness covered 40 accepted handovers and 360 slot-handling cases. NFL My Career played a second year and reopened its first year's 17 games from Career Log at 390 and 1280 pixels. A changed replay can only open if it still agrees with the saved season. The same original 22 historical markup comparisons failed both before and after this change. [Club Manager identity](audits/CLUB-MANAGER-WORLD-IDENTITY-2026-12-12.md) and [NFL replay archive](audits/NFL-MY-CAREER-SAVED-REPLAY-2026-12-12.md)
+
+### December 12, 2026. Three isolated NBA Shared Season worlds
+
+Both roles now open Worlds 1, 2 and 3. World 1 keeps the original link and active save. Phone and desktop reopened World 2 across roles and preserved its 1,319 archived scores. An identical-seed World 3 stayed distinct and untouched. Redirecting a native write to the original key failed the intended byte comparison. [Linked worlds verification](audits/NBA-SHARED-WORLDS-2026-12-12.md)
+
+### December 12, 2026. First 2027 Intercontinental ties and saved NFL athlete replay
+
+Club Manager played the first two 2027 Intercontinental ties and reopened them through Cups at 390 and 1280 pixels. The in-game dates use modeled September and October weekends. A saved score planted before either fixture stayed hidden until the career reached its match day. The same build checked both Tactics lineup actions at the 559-pixel height from two admin reports. NFL My Career saved and reopened all 17 own-club fixtures with identical Fast and Week-by-week bytes. A modified saved scoreboard changed the corresponding replay row, and a receipt-less season reopened through the previous replay path. App types, the Vite build and all 15 site-output checks passed. [Intercontinental evidence](audits/CLUB-MANAGER-INTERCONTINENTAL-2027-STAGE-A-2026-12-12.md), [NFL replay evidence](audits/NFL-MY-CAREER-SAVED-REPLAY-2026-12-12.md), and [report checklist](PRODUCT_STATUS.md#priority-1-admin-intake)
+
+### December 12, 2026. Asian qualification and linked NBA date recovery
+
+Club Manager settled the Asian qualifier in its opening season through the ordinary May 1 match. The built Cups desk showed all 128 league games and 23 knockout games and reopened the accepted save at 390 and 1280 pixels. The linked NBA browser paused after round 5, switched roles and resumed the original target after a refused write. It committed rounds 10 and 12, kept the role on each event and carried all 1,319 results into the next edition's archive. [Asian qualification](audits/CLUB-MANAGER-AFC-2027-2026-12-12.md) · [NBA date recovery](audits/NBA-SHARED-DATE-ADVANCE-RECOVERY-2026-12-12.md)
+
+### December 12, 2026. Club Manager Africa qualification and saved match views
+
+Club Manager read both 2027 continental qualifier scorebooks after normal review and rollover. Phone and desktop displayed 48 African group games and 14 knockout legs alongside Oceania's 56 circuit games and seven finals. Soccer Career reopened 3,075 league minutes after 46 regular rounds and seven promotion playoff matches. NFL Front Office read saved Week and playoff opponents, kept the right record during Watch and reopened the accepted result. [Africa qualification](audits/CLUB-MANAGER-CAF-2027-2026-12-12.md) · [League minutes](audits/SHARED-PARTICIPATION-STATS-2026-12-12.md) · [NFL opponents](audits/NFL-FRONT-OFFICE-OPPONENTS-2026-12-12.md)
+
+### December 12, 2026. Saved staff profiles and linked NBA trading calendar
+
+Club Manager and classic NBA Front Office share a staff profile readout. Complete and older saves passed on phone and desktop while another tab held the writer lock. New NBA Shared Season editions pin the modeled deadline. The two built runs accepted trades before closure, kept the existing roster when a write was refused and reopened both receipts with all 1,319 scores in the season archive. [Staff profiles](audits/SIMULATION-STAFF-PROFILES-2026-12-12.md) · [Linked trade deadline](audits/NBA-SHARED-TRADE-DEADLINE-2026-12-12.md)
+
+### December 12, 2026. Club Manager Oceania qualification
+
+Club Manager can settle the 2027 Oceania representative in a saved season. The simulator uses the published eight-club circuit and finals structure. The built browser played Arsenal through the normal season review and rollover, opened all 56 circuit scores and seven finals and reopened the exact saved result at 390 and 1280 pixels. An older career crossed the same point using its own edition rules. [Qualification evidence](audits/CLUB-MANAGER-OFC-2027-2026-12-12.md)
+
+### December 12, 2026. UFC division roster and dismissed searches
+
+UFC Division Run can browse the eligible fighters in the saved division. The exact browser checks showed all 18 Welterweight choices, kept the selected fighter through reload and retained the prior Daily puzzle on phone and desktop. The same audit found that Combat Chain, F1 Driver, NASCAR Driver and Tennis Player could submit a dismissed suggestion with Enter. Four original-scope controls reproduced the unwanted submission. The fixed component tests passed all 58 focused checks. [Search evidence](audits/UFC-DIVISION-SEARCH-2026-12-12.md)
+
+### December 12, 2026. Linked NBA regular-season calendar
+
+New linked NBA editions pin the regular-season start and end dates and group the 82 games into 41 modeled round windows. Both roles can preview and play through a chosen date. The built browser paused after five rounds, resumed to the requested round 12 and reopened at round 13 on phone and desktop. The previous edition reopened with all 1,319 scores. Application types, the build and all 15 site-output checks passed. [Linked calendar evidence](audits/NBA-SHARED-CALENDAR-2026-12-12.md)
+
+### December 12, 2026. Stadium Tycoon purchase and restore
+
+The Ticket Office purchase now saves under the same lock as recovery. At 390 pixels, Northquay kept the exact level-one purchase before an older club became active. When Keeper went first, the late purchase and page close left the recovered club untouched. The full Tycoon suite passed 190 tests, and the final focused cases checked 350 frames of exact clock and save parity. Keeper held all 22 writer formats across 967 interruption points. [Stadium recovery evidence](audits/STADIUM-RECOVERY-2026-12-12.md)
+
+### December 12, 2026. Wider local recovery and NBA trade history
+
+Aussie Rules Manager, Fight Gym, Fight Career, both Fight Promoter modes and Idle Arena now serialize active writes with staged recovery. Six built browser cases retained the exact accepted action, and Idle Arena could no longer replace a recovered save when the stale tab closed. The homepage Fight Promoter link also keeps keyboard focus when the selected mode changes. NBA Shared Season stores each accepted trade with its roster swap. The browser made two trades, preserved all 1,319 game results and reopened both receipts from the next season. Stadium Tycoon's independently reproduced race remains in progress. [Local recovery evidence](audits/WIDER-CAREER-RECOVERY-2026-12-12.md) · [Trade evidence](audits/NBA-SHARED-TRADES-2026-12-12.md)
+
+### December 12, 2026. Played promotion events and NBA rehab
+
+Soccer Career now saves the match event for each played Championship promotion fixture. The browser reconciled the receipts against the match-day and playoff reports at 390 and 1280 pixels. Both reference sports now display the next opponent's saved regular-season record. In the linked NBA season, spending one preparation session reduced a two-round injury to one. The athlete played 30 minutes in each of the next two games, and zero in the no-rehab control. Both NBA roles kept the saved receipt through rollover. Application types, the build and all 15 site-output checks passed. [Soccer play-offs](audits/SOCCER-PLAYED-MATCH-EVENTS-2026-12-12.md) · [NBA rehab](audits/NBA-SHARED-REHAB-2026-12-12.md)
+
+### December 12, 2026. NFL, MLB, NHL and My Career recovery
+
+The NFL, MLB and NHL front offices and the four classic My Career routes now check the save they opened before writing under the same lock as recovery. The browser preserved the exact accepted Seattle, Boston baseball, Boston hockey and Green Bay athlete turns before restoring the chosen career. It also repeated the earlier three recoveries. The front office suite passed 157 focused tests and the shared athlete suite passed 227. The wider scanner still reports 12 direct-write and 51 refusal findings. [Classic recovery follow-up](audits/CLASSIC-CAREER-RECOVERY-2026-12-12.md#nfl-mlb-nhl-and-classic-my-career-follow-up)
+
+### December 12, 2026. Classic career recovery and the shared athlete profile
+
+Classic NBA Front Office and both college dynasties now protect each active turn with the same browser lock as restore. All three built routes kept the exact accepted turn under an intentional two-tab interleave. A Duke career advanced while Alabama's lock was held. Soccer Career and NBA Shared Season also share a read profile that displays the athlete's saved age, position and rating. The Soccer journey kept its exact bytes and both NBA roles reopened the same updated profile after rollover. [Classic career recovery](audits/CLASSIC-CAREER-RECOVERY-2026-12-12.md) · [Shared athlete profile](audits/SHARED-ATHLETE-READ-PROFILE-2026-12-12.md)
+
+### December 12, 2026. Club Manager recovery, career identity and NBA checkpoints
+
+Club Manager keeps both recovery choices and its pinned setup actions tappable at 320 and 390 pixels. The browser also reached Quick Sim before scrolling and preserved both backups and the parked career. New Soccer Career saves carry a stable world ID from the academy through club moves. The phone path kept that ID through two senior seasons and two exact reloads. NBA regular-season simulation now saves in five-round batches, shows its saved progress and lets the player pause. A native blocked writer confirmed one saved batch before a resume that matched all 1,230 scores. [Club Manager recovery](audits/CLUB-MANAGER-RECOVERY-DOCKS-2026-12-12.md) · [World identity](audits/SOCCER-CAREER-WORLD-IDENTITY-2026-12-12.md) · [NBA batch verification](audits/NBA-REGULAR-SEASON-CHECKPOINTS-2026-12-12.md)
+
+### December 12, 2026. NBA match events and Soccer Career recovery controls
+
+Both reference sports now store club match events alongside their settled results. NBA Shared Season requires one matching event per newly covered club fixture and keeps the prior event sequence in the next season's archive. The browser verified both roles, 1,319 preserved results, the draft and the opening signing. The corrupted-event control left all saved bytes untouched. Soccer Career's mobile recovery notice now leaves the ordinary season button reachable, and the 390-pixel browser saved a season while the backup stayed available. [NBA event evidence](audits/NBA-SHARED-MATCH-EVENTS-2026-12-12.md) · [Mobile recovery evidence](audits/SOCCER-RECOVERY-NOTICE-MOBILE-2026-12-12.md)
+
+### December 12, 2026. NBA Shared Season opening signing
+
+The linked Front office can use a modeled one-year minimum contract to fill its last roster spot before round one. Both roles read the committed receipt. The browser saved one above-cap signing, kept the old draft and classic saves intact, and played the new signing in the first round. The build passed types, 99 focused tests and all 15 site-output checks. The common archive rule table accepts soccer draws and requires a winner in the NBA. [Signing verification](audits/NBA-SHARED-MINIMUM-SIGNING-2026-12-12.md)
+
+### December 12, 2026. NBA Shared Season draft
+
+Front office can choose its first-round prospect before opening the next season. Rival clubs and staff complete the remaining selections. The save includes all 60 picks, 60 roster additions, the prior season and the next schedule in one revision. Both roles can reopen the receipt. On the built route, Boston's pick 19 played in the first round and all 1,319 prior results survived. [Draft verification](audits/NBA-SHARED-DRAFT-2026-12-12.md)
+
+### December 12, 2026. Played match events and 2025 club group fixtures
+
+The played Soccer Career league stores the player's club's real simulated result as a versioned event under the same save lock. The Championship browser runs reconciled and reopened all 46 events on phone and desktop. The 2025 Club World Cup uses the published order and nominal sides for all 48 group matches in both soccer modes. The Club Manager Cups card reopened both the new order and a previously recorded order. [Match event verification](audits/SOCCER-PLAYED-MATCH-EVENTS-2026-12-12.md) · [Group schedule verification](audits/SOCCER-2025-CLUB-WORLD-CUP-FIXTURES-2026-12-11.md)
+
+### December 11, 2026. NBA Shared Season rollover
+
+The linked athlete and club can move past the finals into another 82-game season. The original schedule, complete scores, standings, playoffs and club box scores stay in the shared archive. Tests completed two seasons and opened a third. Both browser roles retained 1,319 first-season results at 320 and 1366 pixels, rejected stale or refused rollover attempts and preserved their classic saves. [Rollover verification](audits/NBA-SHARED-ROLLOVER-2026-12-11.md)
+
+### December 11, 2026. Recovery across the long games
+
+Club Manager, Rebuild, Wonderkid Factory and Hall of Champions now serialize active writes and staged recovery through the same browser lock. The live Club Manager minute has a separate receipt for the saved match and generation. Six affected routes and the Stadium Academy retained their recovered careers in all 18 browser journeys at phone and desktop widths. The actual Club Manager two-tab check preserved the Quick Sim result and reopened the same live match. Save Fence matched all 1,987 seeded save payloads and RNG draw counts against its predecessor. The wider storage scanner still has existing findings. [Recovery verification](audits/CAREER-RECOVERY-CONCURRENCY-2026-12-11.md)
+
+### December 11, 2026. NRL Team Manager save concurrency
+
+NRL Team Manager now serializes active turns and recovery through the same lock per slot. The browser rejected a stale manual restore after a real turn committed. The latest turn and sibling slot stayed byte for byte. Two focused batches passed 64 club and 19 standalone World Cup tests. The initial Club Manager recovery and route-error tests also verified their lock and selected-slot checks. [NRL save evidence](audits/NRL-SAVE-CONCURRENCY-2026-12-11.md)
+
+### December 11, 2026. Soccer Career save concurrency
+
+Two tabs could overwrite a saved turn during restore or both claim the same empty slot during import. Soccer Career now compares and writes the selected slot under one exclusive browser lock. A real two-tab run kept the exact last academy turn in a recovery copy before the older save became active. The focused bundle passed 207 tests. Club Manager and NRL Team Manager also reproduced lost updates during recovery and are the next save fixes. [Save concurrency audit](audits/SOCCER-CAREER-SAVE-CONCURRENCY-2026-12-11.md)
+
+### December 11, 2026. Tournament and NBA follow-up
+
+Club Manager now plays third-place matches in supported national tournaments and includes the verified 2024 Intercontinental Cup in new historical careers. The national placement tests covered live and automatic play, reload and an earlier finals save. The format harness passed 461 checks. The Cup tests played from 2020 into December 2024, checked each of the five arrival dates and reopened the completed bracket. [National placement](audits/SOCCER-INTERNATIONAL-PLACEMENT-2026-12-11.md) · [Intercontinental Cup](audits/CLUB-MANAGER-2024-INTERCONTINENTAL-2026-12-11.md)
+
+NBA Shared Season models a recovery delay when a club is short of eight eligible players in a regular-season game or nine in the playoffs. The scoreboard and box archive share the saved delay. Both built routes reopened the same delayed fixture and exact save. The Club Manager hosted run passed 74 tests, 461 format checks and the continuous manager journey. [NBA availability](audits/NBA-SHARED-AVAILABILITY-2026-12-11.md) · [Club Manager build](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48893991824)
+
+The first shared archive reader uses the settled Soccer Career and NBA score records. The built run passed 46 focused tests, the modern and older Soccer Career paths and both NBA roles. A reversed score control caught a home and away mismatch. The refreshed Club Manager scorer suite passed 25 cases, including the 189-game modern Champions League format, a legacy knockout save and a seeded final with an own goal. The miscredit control failed at the own-goal assertion. [Shared archive build](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48894621922) · [Scorer verification](../src/lib/clubManagerChampionsScorersIntegration.test.ts)
+
+The full Soccer Career browser path went from Bournemouth's academy to a 38-fixture senior season and a permanent transfer to Columbus Crew. It completed the second senior year, advanced the world to 2029 and preserved exact bytes on reload. The intentionally changed match score failed at the expected assertion. [Browser result](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48892697225/job/150363103345)
+
+### December 11, 2026. Played Championship in Soccer Career
+
+A new eligible 2026/27 Championship career can play 46 matchdays and make choices in its own promotion play-off matches. The season uses 552 verified opponent and venue pairings with simulated dates. Match reports follow the dated registration, with 533 corroborated senior identities across all 24 clubs. The resulting table, bracket, career statistics and promoted clubs remain tied to the saved outcomes. When a player suffers a severe injury, the game finishes the league calendar and archives it before the existing rehab decision. [Championship audit](audits/SOCCER-CAREER-PLAYED-CHAMPIONSHIP-2026-12-11.md)
+
+Three complete regular-season match books reopened and reconciled all 552 reports each. Three Premier League careers matched 128 earlier checkpoints. The 720-season comparison averaged 2.581 goals per match, 26.09% draws and a 68.33-point spread. The separate 384-season holdout found a higher points cutoff around eighth place than three observed seasons. The final isolated build passed 81 focused tests, all 15 site-output checks, the old Championship save and 14 browser checks at each of 390 and 1280 pixels. Both browser sessions reopened complete play-off reports from the archived result. No production publish. [Release checks](https://github.com/PapiSalgueroM/ballpark-hero/actions/runs/48890153944)
+
+### December 11, 2026. Admin follow-up and master specification
+
+The working branch reviews all 47 submissions in the 14-day window and records an issue-by-issue disposition in [master specification progress](PRODUCT_STATUS.md). Reproduced changes include Soccer Career wages, European scoring and creator recovery, Club Manager career controls and dated debuts, offscreen champions in four US career modes, and arcade answer and setup issues. New local Formula 1 Bingo uses the verified driver wins and titles archive.
+
+The source type check and SEO build passed. The focused batch passed 277 tests across 21 files, with separate 59-test international and 108-test recovery and club-cup runs. Formula 1 Bingo passed at 320, 390, 768 and 1366 pixels. The Club Manager browser walk finished its full season. Soccer Career passed a fresh start through first-year review and exact save reload, plus the saved competition replay at 390 and 1280 pixels. The archived replay reproduced and verified a fix for the kept-aside save notice blocking match buttons. An earlier generic Soccer Career walk reached no European campaign in four attempts. Production is held. The architecture map, save and data inventory, sport adapter inventory and test plan record the first unfinished foundation work.
+
 ### December 9, 2026. Soccer Career Premier League club strength
 
 New modern played careers pin `played-premier-club-strength-2026-v1`. Matchday shows how your club and the next opponent compare with the league's attack and defensive averages. The estimate combines verified results through 2025/26 with modeled preseason form or a pooled promoted-team baseline. Both sides' estimates now affect the six-interval score and carry through save reloads and the finished season. The next Premier League field uses the committed promotion result, including a simulated eighth-place play-off winner. [Strength and source audit](audits/SOCCER-CAREER-PREMIER-STRENGTH-2026-12-09.md)

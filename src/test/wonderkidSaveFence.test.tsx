@@ -5,9 +5,11 @@ import { HelmetProvider } from 'react-helmet-async';
 import { MemoryRouter } from 'react-router-dom';
 import { mountPage } from './dailyReload/harness';
 import { useWonderkidFactory } from '@/hooks/useWonderkidFactory';
-import { backupKeysOf, routeSaveEntry } from '@/lib/brokenSaveRecovery';
+import { backupKeysOf, BROKEN_SAVE_MARK, routeSaveEntry } from '@/lib/brokenSaveRecovery';
+import { localCareerSaveLockName } from '@/lib/careerSaveLock';
+import { settlePendingSaves } from '@/lib/safeStorage';
 import { fenceKeyOf } from '@/lib/saveFence';
-import { keepUpdateCopies } from '@/lib/saveKeeper';
+import { keepUpdateCopies, runSaveKeeper, stageRestore, takeOutcome } from '@/lib/saveKeeper';
 import { BOOTS } from '@/lib/soccerCareerAppearance';
 import { deserializeTycoon, newTycoon, serializeTycoon, TYCOON_SAVE_KEY } from '@/lib/stadiumTycoon';
 import { commitOpenPack, creditFullTimes, loadLedger, newLedger, REWARDS_KEY } from '@/lib/tycoonRewards';
@@ -22,6 +24,7 @@ const ledger = () => localStorage.getItem(REWARDS_KEY);
 const academySavers: (() => void)[] = [];
 const academyTicks: (() => void)[] = [];
 let prospectId: number;
+let drainAcademyLocks: (() => Promise<void>) | undefined;
 
 beforeEach(() => {
   localStorage.clear();
@@ -31,9 +34,10 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(now);
   const setInterval = window.setInterval.bind(window);
   vi.spyOn(window, 'setInterval').mockImplementation((callback, ms, ...args) => {
-    if (typeof callback === 'function') {
-      if (ms === 5_000) academySavers.push(() => callback(...args));
-      if (ms === 250) academyTicks.push(() => callback(...args));
+    // Drive the academy clock and autosave only where the test invokes them.
+    if (typeof callback === 'function' && (ms === 5_000 || ms === 250)) {
+      (ms === 5_000 ? academySavers : academyTicks).push(() => callback(...args));
+      return 0;
     }
     return setInterval(callback, ms, ...args);
   });
@@ -50,18 +54,148 @@ beforeEach(() => {
   ])));
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await drainAcademyLocks?.();
+  drainAcademyLocks = undefined;
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   localStorage.clear();
 });
 
-async function openDoor(stadium: boolean) {
+async function openDoor(stadium: boolean, grantBoot?: () => Promise<void>) {
   const view = stadium ? mountPage(<StadiumTycoon />, '/stadium-tycoon') : mountPage(<WonderkidFactory />, '/wonderkid-factory');
-  if (stadium) fireEvent.click(within(view.container).getByRole('button', { name: /^🎓 Academy/ }));
+  if (stadium) {
+    await act(async () => {
+      fireEvent.click(within(view.container).getByRole('button', { name: /^🎓 Academy/ }));
+      await import('@/components/tycoon/AcademyPanel');
+    });
+  }
+  await grantBoot?.();
+  await act(async () => { await import('@/components/tycoon/AcademyProspects'); });
   const promote = await within(view.container).findByRole('button', { name: 'Promote to first team' }, { timeout: 4_000 });
+  expect(promote).toBeEnabled();
   return { ...view, promote };
 }
+
+function holdAcademyLock() {
+  const grants: (() => void)[] = [];
+  const request = vi.fn((_name: string, _options: LockOptions, mutate: () => unknown) => new Promise<unknown>(resolve => {
+    grants.push(() => resolve(mutate()));
+  }));
+  const academyLock = localCareerSaveLockName(SAVE_KEY);
+  vi.stubGlobal('navigator', { locks: {
+    request: (name: string, options: LockOptions, mutate: () => unknown) =>
+      name === academyLock ? request(name, options, mutate) : Promise.resolve().then(mutate),
+  } });
+  const grant = async () => act(async () => { grants.shift()?.(); });
+  drainAcademyLocks = async () => { while (grants.length) await grant(); };
+  return { request, grants, grant };
+}
+
+it('serializes promotions from both academy entrances and preserves the first accepted save', async () => {
+  const before = save();
+  const rewardsBefore = ledger();
+  const groundBefore = localStorage.getItem(TYCOON_SAVE_KEY);
+  const generationKey = fenceKeyOf(SAVE_KEY);
+  localStorage.setItem(generationKey, '7');
+  const lock = holdAcademyLock();
+  const factory = await openDoor(false, lock.grant);
+  const stadium = await openDoor(true, lock.grant);
+  lock.request.mockClear();
+
+  fireEvent.click(factory.promote);
+  fireEvent.click(stadium.promote);
+  expect(lock.request.mock.calls.map(([name, options]) => [name, options])).toEqual([
+    ['dukb-career-save:wonderkidFactoryV1', { mode: 'exclusive' }],
+    ['dukb-career-save:wonderkidFactoryV1', { mode: 'exclusive' }],
+  ]);
+  expect(factory.promote).toBeDisabled();
+  expect(stadium.promote).toBeDisabled();
+  expect(save()).toBe(before);
+  expect(recordCompletion).not.toHaveBeenCalled();
+  expect(settlePendingSaves()).toBe(false);
+
+  await lock.grant();
+  const accepted = save();
+  expect(accepted).not.toBe(before);
+  expect(deserialize(accepted, now)?.firstTeam).toHaveLength(1);
+  expect(localStorage.getItem(generationKey)).toBe('8');
+  expect(settlePendingSaves()).toBe(false);
+  await lock.grant();
+  expect(within(stadium.container).getByRole('button', { name: 'Reload academy' })).toBeVisible();
+  expect(save()).toBe(accepted);
+  expect(localStorage.getItem(generationKey)).toBe('8');
+  expect(ledger()).toBe(rewardsBefore);
+  expect(localStorage.getItem(TYCOON_SAVE_KEY)).toBe(groundBefore);
+  expect(settlePendingSaves()).toBe(true);
+}, 15_000);
+
+it('leaves an academy promotion available for retry when the native lock is refused', async () => {
+  const before = save();
+  const lock = holdAcademyLock();
+  const view = await openDoor(false, lock.grant);
+  lock.request.mockRejectedValueOnce(new DOMException('Lock refused', 'SecurityError'));
+  await act(async () => { fireEvent.click(view.promote); });
+
+  expect(save()).toBe(before);
+  expect(localStorage.getItem(fenceKeyOf(SAVE_KEY))).toBeNull();
+  expect(recordCompletion).not.toHaveBeenCalled();
+  expect(within(view.container).getByText(/The academy could not save that change/)).toBeVisible();
+  expect(view.promote).toBeEnabled();
+  fireEvent.click(view.promote);
+  await lock.grant();
+  expect(deserialize(save(), now)?.firstTeam).toHaveLength(1);
+  expect(localStorage.getItem(fenceKeyOf(SAVE_KEY))).toBe('1');
+  expect(settlePendingSaves()).toBe(true);
+}, 15_000);
+
+it('keeps a completed promotion when the queued boot restore and background writers run', async () => {
+  const before = save();
+  const old = serialize(newFactory(now, 318));
+  const backup = SAVE_KEY + BROKEN_SAVE_MARK + '2026-11-11T00-00-00';
+  const generationKey = fenceKeyOf(SAVE_KEY);
+  localStorage.setItem(backup, old);
+  localStorage.setItem(generationKey, '7');
+  expect(stageRestore(routeSaveEntry('/wonderkid-factory')!, backup, localStorage)).toEqual({ ok: true });
+  const pending = commitOpenPack(PACKS[0].id, true, (min, max, rng) => makeProspectInBand(deserialize(before, now)!, min, max, rng))!;
+  const rewardsBefore = ledger();
+  const lock = holdAcademyLock();
+  const view = await openDoor(false, lock.grant);
+  lock.request.mockClear();
+
+  fireEvent.click(view.promote);
+  const restore = runSaveKeeper();
+  act(() => {
+    academyTicks[0]();
+    academyTicks[0]();
+    academySavers[0]();
+    window.dispatchEvent(new Event('pagehide'));
+  });
+  expect(lock.request.mock.calls.map(([name]) => name)).toEqual(Array(4).fill('dukb-career-save:wonderkidFactoryV1'));
+  expect(save()).toBe(before);
+  expect(ledger()).toBe(rewardsBefore);
+
+  await lock.grant();
+  const promoted = save();
+  expect(deserialize(promoted, now)?.firstTeam).toHaveLength(1);
+  expect(localStorage.getItem(generationKey)).toBe('8');
+  await lock.grant();
+  await restore;
+  expect(takeOutcome('/wonderkid-factory')).toMatchObject({ ok: true, kept: true });
+  expect(save()).toBe(old);
+  expect(academyBackups().map(key => localStorage.getItem(key))).toContain(promoted);
+  expect(localStorage.getItem(generationKey)).toBe('9');
+
+  await lock.grant();
+  await lock.grant();
+  expect(save()).toBe(old);
+  expect(localStorage.getItem(generationKey)).toBe('9');
+  expect(ledger()).toBe(rewardsBefore);
+  expect(loadLedger().pending?.seq).toBe(pending.seq);
+  expect(within(view.container).getByRole('button', { name: 'Reload academy' })).toBeVisible();
+  expect(settlePendingSaves()).toBe(true);
+});
 
 const evolvedAcademy = tycoonSaves.entries.find(row => row.key === 'academy' && row.name === 'midAcademy')!.raw;
 const academyEntry = routeSaveEntry('/wonderkid-factory')!;
@@ -478,6 +612,31 @@ function advanceSaleTick() {
   vi.mocked(Date.now).mockReturnValue(now + 250);
   act(academyTicks[0]);
 }
+
+it('uses the current sale quote after a native save wait', async () => {
+  const academy = saleFixture(DEADLINE_EVERY + DEADLINE_SEC - 0.25);
+  localStorage.setItem(SAVE_KEY, serialize(academy));
+  const before = save();
+  const lock = holdAcademyLock();
+  const view = within(mountPage(<WonderkidFactory />, '/wonderkid-factory').container);
+  await lock.grant();
+  const sell = await view.findByRole('button', { name: 'Sell for $357' }, { timeout: 4_000 });
+
+  fireEvent.click(sell);
+  expect(sell).toBeDisabled();
+  advanceSaleTick();
+  await lock.grant();
+  expect(save()).toBe(before);
+  expect(view.getByText('The sale price fell to $238. Choose Sell again to accept.')).toBeVisible();
+  expect(recordCompletion).not.toHaveBeenCalled();
+
+  fireEvent.click(view.getByRole('button', { name: 'Sell for $238' }));
+  await lock.grant();
+  const sold = deserialize(save(), Date.now())!;
+  expect(sold.cash).toBe(238);
+  expect(sold.sold).toBe(1);
+  expect(recordCompletion.mock.calls).toEqual([['/wonderkid-factory']]);
+});
 
 it.each([
   { stadium: false, keyboard: false },

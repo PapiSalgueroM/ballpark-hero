@@ -27,9 +27,12 @@ import { acknowledgeMarketWheel, declineMarketExtension, extensionMarketProbabil
 import ExtensionCard from '@/components/us-career/ExtensionCard';
 // Round 186: the season curtain, shared engine and shared card.
 import { buildSeasonReveal, draftPressureLine, type SeasonReveal } from '@/lib/usCareerReveal';
+import { usCareerChampionText } from '@/lib/usCareerChampion';
 import { SeasonRevealCard } from '@/components/us-career/SeasonRevealCard';
 import { UsSeasonCentreEntry } from '@/components/us-career/season/UsSeasonCentreEntry';
 import { holdPendingSave } from '@/lib/safeStorage';
+import { newSimulationWorldId } from '@/lib/simulationWorldId';
+import { classicUsCareerAthleteProfile } from '@/lib/simulationAthleteProfile';
 /* Round 530: draft day as a moment, and the retirement card on the same
    celebration kit the season curtain uses. */
 import DraftDayCard, { type DraftDayFacts } from '@/components/us-career/DraftDayCard';
@@ -37,11 +40,15 @@ import USCareerActionConfirm from '@/components/us-career/USCareerActionConfirm'
 import UsCareerStartOver from '@/components/us-career/UsCareerStartOver';
 import { noOfferWhy, seasonAheadIsLast } from '@/lib/usCareerNoOffer';
 import UsCareerSaveNotice from '@/components/us-career/UsCareerSaveNotice';
+import UsCareerHistoryRecovery from '@/components/us-career/UsCareerHistoryRecovery';
 import SaveMovedNotice from '@/components/SaveMovedNotice';
+import { readableUsCareerSeasonHistory } from '@/lib/usCareerSeasonHistory';
+import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
 import { CelebrationStyles, revealDelay } from '@/components/club-manager/Celebration';
 import PlayerAvatar from '@/components/soccer-career/PlayerAvatar';
 import UsCareerCreator, { emptyUsCareerDraft, type UsCareerDraft } from '@/components/us-career/UsCareerCreator';
-import { clearUsCareerCreatorDraft, keepReturningCreatorDraft, keepUsCareerCreatorDraft, readUsCareerCreatorDraft } from '@/lib/usCareerCreatorDraft';
+import { clearUsCareerCreatorDraft, keepReturningCreatorDraft, readUsCareerCreatorDraft } from '@/lib/usCareerCreatorDraft';
+import { useUsCareerCreatorDraftSave } from '@/hooks/useUsCareerCreatorDraftSave';
 import { Confetti } from '@/components/soccer-career/CareerFx';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { markRestoredFinish } from '@/lib/restoredFinish';
@@ -76,7 +83,7 @@ import ProspectJourney, { ProspectRecord } from '@/components/us-career/Prospect
 import { createUsCareerProspect, loadUsCareerProspect, type UsCareerProspect } from '@/lib/usCareerProspect';
 import { loadPreDraft, type PreDraftState } from '@/lib/careerPreDraft';
 import { keyedRng } from '@/lib/keyedRng';
-import { bankTrainingRating, trainingBankNote, trainingScore, trainingSessionOpen } from '@/lib/careerTraining';
+import { bankTrainingRating, readUsCareerPracticeResult, trainingBankNote, trainingScore, trainingSessionOpen } from '@/lib/careerTraining';
 import { buildCareerDecisionOutcome, type CareerDecisionOutcomeData } from '@/lib/usCareerDecisionOutcome';
 import CareerDecisionOutcome from '@/components/us-career/CareerDecisionOutcome';
 import { answerSummerCard, newSummerSalt, repairSummerOnLoad, seekSummerCard, startSummer, summerCareerKey, summerOn, summerPlace } from '@/lib/usCareerSummer';
@@ -171,17 +178,27 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   const campRevisionRead = useRef<Promise<number | null> | null>(null);
   const campWriting = useRef(false);
   const campRetry = useRef(false);
-  const pendingSave = useRef<{ key: string; value: string | null } | null>(null);
+  const pendingSave = useRef<{ key: string; value: string | null; onAccepted?: () => void } | null>(null);
+  const pendingClaim = useRef<Promise<void> | null>(null);
+  const actionClaim = useRef<Promise<void> | null>(null);
+  const saveLockHeld = useRef(false);
+  const loadedSaveKey = useRef<string | null>(null);
+  const saveLock = localCareerSaveLockName(sport.saveKey);
   const savedBytes = useRef<string | null>(null);
+  const viewedCareerBytes = savedBytes.current;
   const unconfirmedWrite = useRef<{ key: string; value: string | null } | null>(null);
   const saveOwnerLost = useRef(false);
   const [writeMoved, setWriteMoved] = useState(false);
   const [tradeSaveMoved, setTradeSaveMoved] = useState(false);
   const onEntrySaved = useRef(entry?.onSaved);
   const [saveFailure, setSaveFailure] = useState<'write' | 'remove' | null>(null);
+  const [saveWriting, setSaveWriting] = useState(false);
   const saveFailed = saveFailure !== null;
+  const [practiceOpen, setPracticeOpen] = useState(false);
+  const practiceBankedRef = useRef(false);
+  const practiceHasSave = practiceOpen && practiceBankedRef.current;
   useEffect(() => {
-    if (!saveFailed) return;
+    if (!saveFailed || practiceHasSave) return;
     /* Round 1144: the toast carries a Retry of its own. With the Week by week
        viewer open the notice that holds Retry save is under the viewer's
        cover, and the toast was telling the player to use a button he could
@@ -204,8 +221,9 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
        player to Home and back, where nothing is pending and there is no Retry
        button to use. */
     return () => { toast.dismiss(said); };
-  }, [saveFailed]);
+  }, [saveFailed, practiceHasSave]);
   const [phase, setPhase] = useState<Phase>('create');
+  const [unreadableHistory, setUnreadableHistory] = useState<string | null>(null);
   const [prospect, setProspect] = useState<UsCareerProspect | null>(null);
   const prospectRef = useRef<UsCareerProspect | null>(null);
   const [prospectNotice, setProspectNotice] = useState('');
@@ -261,23 +279,16 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       careerEntryButton.current?.focus({ preventScroll: true });
     }
   }, [phase]);
-  const [practiceOpen, setPracticeOpen] = useState(false);
-  const practiceBankedRef = useRef(false);
   const practiceButtonRef = useRef<HTMLButtonElement>(null);
   const [teamQuality, setTeamQuality] = useState<number | null>(null);
   const creatorSport = sport.slug === 'nba' ? null : sport.slug;
   const [restoredCreator] = useState(() => creatorSport ? readUsCareerCreatorDraft(creatorSport, sport.create, sport.saveKey) : undefined);
   const [draft, setDraft] = useState(() => entry?.draft ?? restoredCreator?.draft ?? emptyUsCareerDraft(sport.create));
-  const initialCreator = useRef(draft);
-  const storedCreator = useRef(restoredCreator?.raw ?? null);
+  const {
+    initialDraft: initialCreator, storedDraft: storedCreator, status: creatorDraftStatus, retry: retryCreatorDraft,
+  } = useUsCareerCreatorDraftSave(creatorSport, sport.saveKey, draft, restoredCreator?.raw ?? null,
+    phase === 'create' && saveFailure !== 'remove');
   const [creatorReturnRefused, setCreatorReturnRefused] = useState(false);
-  useLayoutEffect(() => {
-    if (!creatorSport || phase !== 'create' || draft === initialCreator.current || saveFailure === 'remove') return;
-    const bytes = JSON.stringify(draft);
-    if (bytes !== storedCreator.current && keepUsCareerCreatorDraft(creatorSport, sport.saveKey, storedCreator.current, bytes)) {
-      storedCreator.current = bytes;
-    }
-  }, [draft, creatorSport, phase, saveFailure, sport.saveKey]);
   const consumedEntry = useRef(false);
   const { nameInput, eraId, pos, archetypeId, appearance } = draft;
   const [feed, setFeed] = useState<string[]>([]);
@@ -418,7 +429,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
      Resume coaching then Back went false then true and paid the whole legacy
      again. The same shape in all four My Career boards. */
   const lastFinish = useRef(false);
-  const done = (phase === 'retired' || phase === 'coach') && !writeMoved && (!saveFailure || lastFinish.current);
+  const done = (phase === 'retired' || phase === 'coach') && !writeMoved && ((!saveFailure && !saveWriting) || lastFinish.current);
   useGameCompletion(sport.gameSlug, done, career ? sport.legacyOf(career).score : 0);
   useEffect(() => { lastFinish.current = done; }, [done]);
   /* Round 1039: the Hall record is derived (src/lib/careerHallOfFame.ts says
@@ -463,7 +474,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
      lifts in the render that holds the face, with the repaired copy when the repair changed anything. */
   const intlRepairPending = !!sport.intl && (career as { intl?: unknown } | null)?.intl !== undefined && !intl;
   useEffect(() => {
-    if (!sport.hall || !career?.retired || writeMoved || saveFailure || intlRepairPending) return;
+    if (!sport.hall || !career?.retired || writeMoved || saveFailure || saveWriting || intlRepairPending) return;
     const retired = career, mine = wallKeyOf(career, sport.hall);
     let live = true;
     import('@/lib/usCareerHallWall').then(m => {
@@ -482,9 +493,11 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       } catch { setWallRefused(mine); /* the career is still on its save, and the prompt keeps saying the card goes */ }
     }).catch(() => { /* a chunk that fails to load: the site's preloadError listener reloads once */ });
     return () => { live = false; };
-  }, [career, sport, writeMoved, saveFailure, intlRepairPending]);
+  }, [career, sport, writeMoved, saveFailure, saveWriting, intlRepairPending]);
 
   useEffect(() => {
+    if (hasCareerSaveLock() && loadedSaveKey.current === sport.saveKey) return;
+    loadedSaveKey.current = sport.saveKey;
     campRevision.current = null;
     campRevisionRead.current = null;
     campRetry.current = false;
@@ -500,6 +513,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     try { raw = localStorage.getItem(sport.saveKey); } catch { /* The game can still play without saving. */ }
     savedBytes.current = raw;
     setTradeSaveMoved(false);
+    setUnreadableHistory(null);
     if (!raw) {
       if (entry && !consumedEntry.current) {
         consumedEntry.current = true;
@@ -519,6 +533,10 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
             setPhase('prospect');
           } else setProspectNotice('This prospect save is incomplete. Create a new prospect to play again.');
         }
+        return;
+      }
+      if (!readableUsCareerSeasonHistory(s.c.seasons, sport.slug)) {
+        setUnreadableHistory(raw);
         return;
       }
       /* Round 182, repair-on-load: a pre-182 career was a de facto starter. */
@@ -602,6 +620,12 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     setWriteMoved(true);
   }, []);
 
+  const finishInsideSaveLock = useCallback((write: () => void) => {
+    saveLockHeld.current = true;
+    try { write(); }
+    finally { saveLockHeld.current = false; }
+  }, []);
+
   const withCampRevision = useCallback((ready: () => boolean, write: () => void) => {
     const expected = campRevision.current;
     if (!rotation || expected === null || campWriting.current) return;
@@ -613,14 +637,14 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       if (next === null) { refuseMovedSave(); return; }
       campRevision.current = next;
       if (ready()) {
-        write();
+        finishInsideSaveLock(write);
         campRetry.current = !!pendingSave.current;
       }
     };
-    const request = navigator.locks ? navigator.locks.request(sport.saveKey, commit) : commit();
+    const request = hasCareerSaveLock() ? withCareerSaveLock(saveLock, commit) : commit();
     return request.catch(() => { toast.error('Could not reserve this career save. Check browser storage and try again.'); })
       .finally(() => { campWriting.current = false; });
-  }, [rotation, sport.saveKey, refuseMovedSave]);
+  }, [rotation, saveLock, refuseMovedSave, finishInsideSaveLock]);
 
   const writePendingSave = useCallback(() => {
     const pending = pendingSave.current;
@@ -652,6 +676,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       setSaveFailure(pending.value === null ? 'remove' : 'write');
       return;
     }
+    pending.onAccepted?.();
     if (pending.value !== null && creatorSport) {
       clearUsCareerCreatorDraft(creatorSport, storedCreator.current);
       storedCreator.current = null;
@@ -662,12 +687,34 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       onSaved();
     }
   }, [sport.saveKey, creatorSport, ownsSave, refuseMovedSave]);
+  const claimPendingSave = useCallback(() => {
+    if (!pendingSave.current || saveOwnerLost.current) return;
+    if (saveLockHeld.current || !hasCareerSaveLock()) return writePendingSave();
+    if (pendingClaim.current) return pendingClaim.current;
+
+    const stopWaiting = holdPendingSave(() => pendingSave.current === null);
+    setSaveWriting(true);
+    const claim = withCareerSaveLock(saveLock, writePendingSave).catch(() => {
+      const pending = pendingSave.current;
+      if (pending?.key === sport.saveKey) setSaveFailure(pending.value === null ? 'remove' : 'write');
+    }).finally(() => {
+      if (pendingClaim.current === claim) {
+        pendingClaim.current = null;
+        setSaveWriting(false);
+      }
+      stopWaiting();
+    });
+    pendingClaim.current = claim;
+    return claim;
+  }, [saveLock, sport.saveKey, writePendingSave]);
+
   const retrySave = useCallback(() => {
     const pending = pendingSave.current;
     if (campRetry.current && pending) {
-      withCampRevision(() => pendingSave.current === pending && !saveOwnerLost.current, writePendingSave);
-    } else writePendingSave();
-  }, [withCampRevision, writePendingSave]);
+      return withCampRevision(() => pendingSave.current === pending && !saveOwnerLost.current, writePendingSave);
+    }
+    return claimPendingSave();
+  }, [withCampRevision, writePendingSave, claimPendingSave]);
   /* Round 1144: while a save is refused the storage seam knows one is
      waiting here, so a reload the app makes on its own account (a new build,
      a stale chunk, the Season Center tile's Reload) retries it once first and
@@ -677,12 +724,13 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     if (!saveFailed) return;
     return holdPendingSave(() => { retrySave(); return pendingSave.current === null; });
   }, [saveFailed, retrySave]);
-  const saveValue = useCallback((value: string | null) => {
+  const saveValue = useCallback((value: string | null, onAccepted?: () => void) => {
     if (saveOwnerLost.current) return;
-    pendingSave.current = { key: sport.saveKey, value };
-    writePendingSave();
-  }, [sport.saveKey, writePendingSave]);
-  const persist = useCallback((c: CareerState, ph: Phase, tq: number | null) => {
+    campRetry.current = false;
+    pendingSave.current = { key: sport.saveKey, value, onAccepted };
+    claimPendingSave();
+  }, [sport.saveKey, claimPendingSave]);
+  const persist = useCallback((c: CareerState, ph: Phase, tq: number | null, onAccepted?: () => void) => {
     expireUsCareerProgramme(c);
     if (sport.hall) stampOnRetirement(c, sport.saveKey); // Round 1051: the calibration stamp, on the write that retires a career
     /* Release AO: the stamp stays above the write. Round 1084's saveValue holds the write's try (and the retry
@@ -690,11 +738,30 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     const heldTalk = restoreMarketTalk(marketRef.current, c, sport.slug, sport.freeAgencyContact?.teams(c).map(t => t.id));
     if (!heldTalk && marketRef.current) setMarketTalk(null);
     saveValue(JSON.stringify({ c, phase: ph, teamQuality: tq, coach: coachRef.current,
-      ...(heldTalk ? { contractTalk: heldTalk } : {}) } satisfies SaveShape));
+      ...(heldTalk ? { contractTalk: heldTalk } : {}) } satisfies SaveShape), onAccepted);
   }, [sport, saveValue, setMarketTalk]);
 
+  // Keep read, simulation and write together for actions that inspect the active career.
+  const withCareerAction = (action: () => void, prepared?: Promise<(() => void) | null>) => {
+    const commit = (write: () => void) => {
+      if (viewedCareerBytes === savedBytes.current) finishInsideSaveLock(write);
+    };
+    const run = () => prepared ? prepared.then(write => { if (write) commit(write); }) : commit(action);
+    if (saveLockHeld.current || !hasCareerSaveLock()) return prepared ? run() : action();
+    if (actionClaim.current) return actionClaim.current;
+    const stopWaiting = holdPendingSave(() => false);
+    const claim = withCareerSaveLock(saveLock, run).catch(() => {
+      toast.error('Could not reserve this career save. Check browser storage and try again.');
+    }).finally(() => {
+      if (actionClaim.current === claim) actionClaim.current = null;
+      stopWaiting();
+    });
+    actionClaim.current = claim;
+    return claim;
+  };
+
   const openPractice = () => {
-    if (!career || phase !== 'season') return;
+    if (!career || phase !== 'season' || pendingSave.current) return;
     practiceBankedRef.current = false;
     setPracticeOpen(true);
   };
@@ -704,7 +771,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     practiceButtonRef.current?.focus({ preventScroll: true });
   };
   const bankPractice = (drill: string, rawScore: number) => {
-    if (!career || !practiceOpen || phase !== 'season' || career.retired || practiceBankedRef.current
+    if (!career || !practiceOpen || phase !== 'season' || career.retired || practiceBankedRef.current || pendingSave.current
       || !trainingSessionOpen(career.practice?.year, career.year)) return;
     // Consume the tap immediately, before a second event can use this render.
     practiceBankedRef.current = true;
@@ -714,9 +781,10 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       ...career, ovr: bank.ovr,
       practice: { ...bank, year: career.year, drill, score, before: career.ovr },
     };
-    setCareer(c);
-    setFeed(f => [`Practice: ${trainingBankNote(bank)}`, ...f].slice(0, 8));
-    persist(c, 'season', teamQuality);
+    persist(c, 'season', teamQuality, () => {
+      setCareer(c);
+      setFeed(f => [`Practice: ${trainingBankNote(bank)}`, ...f].slice(0, 8));
+    });
   };
 
   const saveProspect = (next: UsCareerProspect) => {
@@ -759,6 +827,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       c.draftPick > 0 ? `With pick ${c.draftPick}, the ${team} select ${c.name}.` : `${c.name} joins ${team} as an undrafted signing.`,
       draftPressureLine(c.draftPick, sport.preDraft(pending.eraId).teamIds().length), roleNote,
     ]);
+    c.worldId = newSimulationWorldId();
     prospectRef.current = null;
     setProspect(null);
     setCareer(c);
@@ -783,6 +852,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     /* Round 1038: the summer's salt, drawn after everything else the day
        you arrive draws. The one card knob draws nothing here. */
     if (summerOn(sport.summer)) c.summerSalt = newSummerSalt(Math.random);
+    c.worldId = newSimulationWorldId();
     setCareer(c);
     setTeamQuality(tq);
     const pressureLine = draftPressureLine(c.draftPick, sport.firstRoundEnd);
@@ -805,6 +875,41 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
      keep. Null after a press that played no season (a talk, the market, a
      banned year). */
   const playedRef = useRef<CareerState | null>(null);
+  type RecordSeason = (career: CareerState, line: SeasonLine) => void;
+  const replayClaim = useRef<Promise<void> | null>(null);
+  const replayMounted = useRef(false);
+  const replayContext = useRef({ career, phase, practiceOpen, tradeSaveMoved });
+  replayContext.current = { career, phase, practiceOpen, tradeSaveMoved };
+  const [preparingReplay, setPreparingReplay] = useState(false);
+  useEffect(() => {
+    replayMounted.current = true;
+    return () => { replayMounted.current = false; };
+  }, []);
+
+  const withSeasonRecorder = (play: (record?: RecordSeason) => void) => {
+    if (replayClaim.current) return replayClaim.current;
+    if (actionClaim.current) return actionClaim.current;
+    const ready = career && sport.loadSeasonRecorder?.(career);
+    if (!ready) return withCareerAction(play);
+    setPreparingReplay(true);
+    const expected = savedBytes.current;
+    const prepared = ready.then(recorder => () => {
+      const current = replayContext.current;
+      if (replayMounted.current && current.career === career && current.phase === phase
+        && current.practiceOpen === practiceOpen && current.tradeSaveMoved === tradeSaveMoved && savedBytes.current === expected) {
+        play(recorder);
+      }
+    }, () => {
+      if (replayMounted.current) toast.error('The season replay could not load. Try playing again.');
+      return null;
+    });
+    const claim = Promise.resolve(withCareerAction(play, prepared)).finally(() => {
+      if (replayClaim.current === claim) replayClaim.current = null;
+      if (replayMounted.current) setPreparingReplay(false);
+    });
+    replayClaim.current = claim;
+    return claim;
+  };
 
   const teamPlanSaveChanged = (requesting: boolean) => {
     const trade = sport.tradeRequest;
@@ -853,7 +958,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     return requesting || Boolean(currentBullpen || currentTandem || currentPassingDown || currentQbRun || currentBatting || currentRest);
   };
 
-  const playSeason = () => {
+  const playSeason = (record?: RecordSeason) => {
     playedRef.current = null;
     if (pendingCampSave.current || (career && teamQuality != null && rotation?.held(career)
       && !rotation.view(career, teamQuality)?.roleAfter)) return;
@@ -863,12 +968,14 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
        scored completion stays the retirement legacy. */
     recordActivity(`/${sport.gameSlug}`);
     const c: CareerState = JSON.parse(JSON.stringify(career));
+    const practice = readUsCareerPracticeResult(c.practice, c.year);
 
     // Round 56: an indefinite suspension costs the whole season. It still
     // counts as a year of your life, so you age, decline and lose the money.
     if ((c.suspendedSeasons ?? 0) > 0) {
       c.suspendedSeasons = (c.suspendedSeasons ?? 0) - 1;
       const banned: SeasonLine = sport.suspendedLine(c);
+      if (practice) banned.practice = practice;
       c.seasons.push(banned);
       c.headlines = pushHeadlines(c.headlines, sport.headlinesFor(c, banned));
       const banNotes = sport.progress(c, Math.random);
@@ -930,6 +1037,8 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     const campNote = rotation?.held(c) ? rotation.annual(c, teamQuality, Math.random) : sport.campBattle(c, teamQuality, Math.random);
     const programmePreparation = prepareUsCareerProgramme(c, sport.slug);
     const { line, notes } = sport.simSeason(c, teamQuality, Math.random, inSeasonRating, programmePreparation);
+    if (practice) line.practice = practice;
+    record?.(c, line);
     playedRef.current = c;
     restoreUsCareerProgramme(c, programmePreparation);
     const progressNotes = sport.progress(c, Math.random, line.seasonRating);
@@ -943,13 +1052,18 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     /* Round 1544: the national team's call, from the binding's static gate, closes the curtain (critic advice
        22: it is shown after the season, so it says what comes next). The feed below is unchanged. */
     const intlCurtain = sport.intl?.curtainLine(c) ?? null;
+    const champion = usCareerChampionText(sport, line, c.eraId);
     setReveal(buildSeasonReveal({
       year: line.year,
       subHeader: `${sport.teamLabelOf(line.team, c.eraId)} · age ${line.age} · ${c.pos}`,
       teamResult: line.teamResult, statLine: statLine(line, c.pos),
       seasonRating: line.seasonRating,
       /* Round 1039: the last season of an announced farewell says so. */
-      campNote, notes: isFarewellSeason(c.retirement, line.year) ? ['Farewell season', ...notes] : notes,
+      campNote, notes: [
+        ...(isFarewellSeason(c.retirement, line.year) ? ['Farewell season'] : []),
+        ...(champion ? [champion] : []),
+        ...notes,
+      ],
       progressNotes: intlCurtain ? [...progressNotes, intlCurtain] : progressNotes,
     }));
     const newFeed = [...(campNote ? [campNote] : []), ...notes, ...progressNotes];
@@ -1176,7 +1290,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     persist(career, 'extension', teamQuality);
   };
 
-  const declineExt = () => {
+  const declineExt = () => withSeasonRecorder(record => {
     if (talkMovedElsewhere()) return;
     const held = marketRef.current;
     if (!career || held?.kind !== 'extension' || held.declined || (held.wheel && !held.wheel.seen)) return;
@@ -1184,8 +1298,8 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     setMarketTalk(declineMarketExtension(held));
     setPhase('season');
     persist(career, 'season', teamQuality);
-    playSeason();
-  };
+    playSeason(record);
+  });
 
   const signFa = (idx: number) => {
     if (talkMovedElsewhere()) return;
@@ -1363,7 +1477,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     </div>
   );
 
-  const reset = () => {
+  const reset = () => withCareerAction(() => {
     if (careerSaveMoved(true)) return;
     pendingCampSave.current = null;
     setCampOpen(false);
@@ -1409,7 +1523,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     setCoachFeed([]);
     setPracticeOpen(false);
     practiceBankedRef.current = false;
-  };
+  });
 
   /* Round 126: the second life. */
   const startCoaching = () => {
@@ -1494,18 +1608,20 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     return withCampRevision(() => campBytes === savedBytes.current && !pendingSave.current && !careerSaveMoved(true), action);
   };
   const playFromHub = () => {
-    if (!campReady || typeof indexedDB === 'undefined') return playSeason();
+    if (!campReady || typeof indexedDB === 'undefined') return withSeasonRecorder(playSeason);
     return readCampRevision().then(revision => {
-      if (revision === null) playSeason();
-      else return withCampSave(playSeason);
+      if (revision === null) return withSeasonRecorder(playSeason);
+      return withCampSave(playSeason);
     });
   };
   const closeCamp = () => {
     setCampOpen(false);
     requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[data-rotation-camp-open]')?.focus({ preventScroll: true }));
   };
+  const savingCareer = saveWriting && <p role="status" className="mb-2 text-sm text-muted-foreground">Saving career…</p>;
+  const saveError = saveFailure && <UsCareerSaveNotice operation={saveFailure} onRetry={retrySave} />;
   const withSaveStatus = (content: ReactNode) => <div ref={boardTop}>
-    {saveFailure && <UsCareerSaveNotice operation={saveFailure} onRetry={retrySave} />}
+    {!practiceHasSave && <>{savingCareer}{saveError}</>}
     {startOver && <UsCareerStartOver sport={sport.label} onConfirm={reset} hallCard={hallOnRestart} hallKept={hallKept} />}
     {content}
     {campOpen && rotation && career && phase === 'season' && teamQuality != null && <rotation.Panel view={camp}
@@ -1523,11 +1639,12 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
   </div>;
 
   if (writeMoved) return <SaveMovedNotice message="This career changed in another tab. Reload to continue." />;
+  if (unreadableHistory !== null) return <UsCareerHistoryRecovery path={`/${sport.gameSlug}`} saveKey={sport.saveKey} raw={unreadableHistory} />;
 
   if (phase === 'prospect' && prospect) {
     return withSaveStatus(<>
       {creatorReturnRefused && <p role="alert" className="mb-2 text-sm text-destructive">Your setup could not be saved. Try Back to player again.</p>}
-      <ProspectJourney sport={sport} prospect={prospect} onChange={advanceProspect} onJoin={joinCareer} onBack={() => {
+      <ProspectJourney sport={sport} prospect={prospect} onChange={advanceProspect} onJoin={joinCareer} onBack={() => withCareerAction(() => {
         if (prospect.state || careerSaveMoved(true)) return;
         const next = { nameInput: prospect.name, pos: prospect.pos, archetypeId: prospect.archetypeId, eraId: prospect.eraId, appearance: prospect.appearance };
         if (creatorSport) {
@@ -1544,7 +1661,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
         setProspect(null);
         setPhase('create');
         saveValue(null);
-      }} />
+      })} />
     </>);
   }
 
@@ -1578,6 +1695,8 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
         onEnterDraft={create}
         prospectNotice={prospectNotice}
         creatorSaveNote={creatorSport ? 'Your setup stays in this browser if you leave before starting.' : undefined}
+        setupSaveStatus={creatorDraftStatus}
+        onRetrySetupSave={retryCreatorDraft}
       >
         {/* Round 1570: below the last control on purpose. The wall is read after mount, so this row arrives
             one paint late, and below everything it moves nothing a player is reading. */}
@@ -1840,6 +1959,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     /* Round 796: karma joins the meters. The inbox has moved it since Round 521
        and the rival choice buttons now print it, so it has to be somewhere the
        player can see it move. A save that never answered a text reads 50. */
+    const profile = panel === 'stats' ? classicUsCareerAthleteProfile(career, sport.create) : null;
     const meters: [string, number][] = [['Morale', career.morale], ['Fanbase', career.fanbase], ['Health', career.health], ['Karma', career.karma ?? 50]];
     return withSaveStatus(
       <div ref={panelRef} className="space-y-3">
@@ -1874,7 +1994,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
             }} />
           </Suspense>
         )}
-        {panel === 'stats' && (draftClassOpen && DraftClassPanel && sport.historicalDraft?.available(career) ? (
+        {profile && (draftClassOpen && DraftClassPanel && sport.historicalDraft?.available(career) ? (
           <Suspense fallback={<p role="status">Opening draft class...</p>}>
             <DraftClassPanel career={career} onBack={() => {
               setDraftClassOpen(false);
@@ -1889,9 +2009,10 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
               {sport.historicalDraft.label}
             </button>}
             <div className="rounded-2xl border border-border bg-card p-4 text-center">
-              <p className="text-4xl font-black text-primary">{career.ovr}</p>
+              <p className="text-4xl font-black text-primary">{profile.overall}</p>
               <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">overall</p>
-              <p className="mt-1 text-xs text-muted-foreground">{career.name} · {career.pos} · age {career.age}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{profile.name} · {profile.position} · age {profile.age}</p>
+              {profile.playingStyle && <p className="mt-1 text-xs text-muted-foreground">Playing style · {profile.playingStyle}</p>}
             </div>
             <div className="space-y-2">
               {meters.map(([lbl, v]) => (
@@ -2198,12 +2319,13 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
           <button
             ref={careerEntryButton}
             onClick={playFromHub}
-            disabled={tradeSaveMoved}
+            disabled={tradeSaveMoved || preparingReplay}
+            aria-busy={preparingReplay || undefined}
             className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-8 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90"
           >
             <Dumbbell className="h-4 w-4" /> Play the {career.year} season
           </button>
-          <UsSeasonCentreEntry sport={sport} career={career} busy={practiceOpen || tradeSaveMoved} onPlay={playFromHub} played={() => playedRef.current} />
+          <UsSeasonCentreEntry sport={sport} career={career} busy={practiceOpen || tradeSaveMoved || preparingReplay} onPlay={playFromHub} played={() => playedRef.current} />
           {campReady && <button type="button" data-rotation-camp-open="" disabled={!!saveFailure || tradeSaveMoved}
             className="mt-2 min-h-11 w-full rounded-xl border border-border px-3 text-sm font-bold hover:border-primary" onClick={openCamp}>
             Play rotation camp
@@ -2353,7 +2475,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
               </div>
             </div>
             {career.practice?.year === career.year && <p className="mt-2 text-xs font-bold" data-practice-receipt>{trainingBankNote(career.practice)} OVR {career.practice.before} to {career.practice.ovr}. Session banked for {career.year}.</p>}
-            <button ref={practiceButtonRef} onClick={openPractice} className="mt-3 min-h-11 w-full rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground hover:opacity-90">
+            <button ref={practiceButtonRef} onClick={openPractice} disabled={saveWriting || saveFailed} className="mt-3 min-h-11 w-full rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground hover:opacity-90">
               {trainingSessionOpen(career.practice?.year, career.year) ? 'Start practice' : 'View practice'}
             </button>
             <p className="mt-2 text-[10px] text-muted-foreground">One banked session each season. Your ceiling still applies.</p>
@@ -2362,6 +2484,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
               <UsCareerPractice sport={sport} pos={career.pos}
                 available={trainingSessionOpen(career.practice?.year, career.year)}
                 result={career.practice?.year === career.year ? career.practice : undefined}
+                saveStatus={practiceHasSave ? saveError || savingCareer : null}
                 onComplete={bankPractice} onClose={closePractice} />
             </Suspense>}
           </section>

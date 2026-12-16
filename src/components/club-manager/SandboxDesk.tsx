@@ -1,3 +1,4 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useMemo, useState } from 'react';
 import { ALL_POSITIONS } from '@/lib/positionFit';
 import { sandboxClubs, sandboxRoster, type SandboxEdit } from '@/lib/clubManagerSandbox';
@@ -6,7 +7,7 @@ import type { Position } from '@/types/game';
 
 export interface SandboxDeskProps {
   career: CareerState;
-  onEdit: (expected: CareerState, edit: SandboxEdit) => boolean;
+  onEdit: (expected: CareerState, edit: SandboxEdit) => ClubManagerSaveResult;
   onBack: () => void;
 }
 
@@ -26,11 +27,10 @@ export function SandboxDesk({ career, onEdit, onBack }: SandboxDeskProps) {
   const clubs = useMemo(() => sandboxClubs(career), [career]);
   const roster = useMemo(() => career.sandbox ? sandboxRoster(career, club) : [], [career, club]);
   const selected = roster.find(row => row.id === chosen) ?? roster[0];
-  const apply = (edit: SandboxEdit, message: string) => {
-    const saved = onEdit(career, edit);
+  const apply = (edit: SandboxEdit, message: string, committed?: () => void) => afterClubManagerSave(onEdit(career, edit), saved => {
     setNotice(saved ? message : 'Could not save that edit. Check the squad limit, player availability and save status.');
-    return saved;
-  };
+    if (saved) committed?.();
+  });
   const panel = 'rounded-xl border border-border bg-card p-4 space-y-3';
   return <section data-cm-sandbox className="mx-auto max-w-xl space-y-3">
     <button type="button" className={button} onClick={onBack}>← Options</button>
@@ -65,8 +65,8 @@ export function SandboxDesk({ career, onEdit, onBack }: SandboxDeskProps) {
           {tool === 'create' ? <form className="space-y-3" onSubmit={e => {
             e.preventDefault();
             const data = new FormData(e.currentTarget);
-            if (apply({ kind: 'create', club, name, position, age: Number(data.get('age')), overall: Number(data.get('overall')) },
-              name.trim() + ' added to ' + club + '.')) setName('');
+            void apply({ kind: 'create', club, name, position, age: Number(data.get('age')), overall: Number(data.get('overall')) },
+              name.trim() + ' added to ' + club + '.', () => setName(''));
           }}>
             <label className="block text-sm">New fictional player name<input className={field} value={name} minLength={2} maxLength={32} required aria-describedby="sandbox-player-name-help" onChange={e => setName(e.target.value)} /></label>
             <p id="sandbox-player-name-help" className="text-xs text-muted-foreground">Pick a name nobody in this career already uses.</p>
@@ -88,7 +88,7 @@ export function SandboxDesk({ career, onEdit, onBack }: SandboxDeskProps) {
             <label className="block text-sm">Move to<select value={destination} className={field} onChange={e => setDestination(e.target.value)}>
               <option value="">Choose destination</option>{clubs.filter(c => c !== club).map(c => <option key={c}>{c}</option>)}</select></label>
             <button type="button" disabled={!destination} className={primary} onClick={() => {
-              if (apply({ kind: 'move', club, id: selected.id, destination }, selected.player.name + ' moved to ' + destination + '.')) setChosen('');
+              void apply({ kind: 'move', club, id: selected.id, destination }, selected.player.name + ' moved to ' + destination + '.', () => setChosen(''));
             }}>Move player</button>
           </div> : <p className="text-sm">This club has no recorded players. You can add one in Create player.</p>}
         </>}

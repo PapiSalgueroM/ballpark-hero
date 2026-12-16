@@ -1,5 +1,5 @@
 import { StrictMode, type ComponentType } from 'react';
-import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import NflMyCareerBoard from '@/components/nfl-my-career/NflMyCareerBoard';
 import NbaMyCareerBoard from '@/components/nba-my-career/NbaMyCareerBoard';
@@ -15,7 +15,7 @@ import type { UsCareerCore, UsCareerSport } from '@/lib/usCareerSport';
 vi.mock('@/lib/completions', () => ({ recordCompletion: vi.fn(), recordActivity: vi.fn(), getCurrentPlayerName: () => 'Practice fixture' }));
 vi.mock('@/lib/badges', () => ({ getNewlyEarnedBadges: () => Promise.resolve([]) }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null, profile: null, refreshProfile: () => undefined }) }));
-vi.mock('sonner', () => ({ toast: { success: () => undefined } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
 
 interface SportCase { label: string; Board: ComponentType; sport: UsCareerSport; burst: RegExp; drill: string }
 const SPORTS: SportCase[] = [
@@ -152,6 +152,36 @@ describe('US career practice on the actual boards', () => {
     expect(localStorage.getItem('unrelated-practice-fixture')).toBe('keep this save');
   });
 
+  it.each(SPORTS)('$label confirms practice only after an exact save readback', async row => {
+    const before = seed(row), key = row.sport.saveKey, raw = localStorage.getItem(key);
+    const view = mount(row), dialog = await open(view);
+    playBurst(dialog, row);
+    const original = Storage.prototype.setItem;
+    let refuse = true;
+    const writes = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, value) {
+      if (this === localStorage && k === key && refuse) return;
+      original.call(this, k, value);
+    });
+    bank(dialog);
+    const prepared = writes.mock.calls.filter(([k]) => k === key).map(([, value]) => value);
+    expect(prepared).toHaveLength(1);
+    expect(localStorage.getItem(key)).toBe(raw);
+    expect(within(dialog).queryByText(/OVR 70 to 72/)).toBeNull();
+    expect(view.container.querySelector('[data-practice-receipt]')).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Back to your career' })).toBeNull();
+    refuse = false;
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retry save' }));
+    await waitFor(() => expect(localStorage.getItem(key)).toBe(prepared[0]));
+    expect(writes.mock.calls.filter(([k]) => k === key).map(([, value]) => value)).toEqual([prepared[0], prepared[0]]);
+    expect(within(dialog).getByRole('status')).toHaveTextContent('OVR 70 to 72');
+    expect(saved(row).c.practice).toMatchObject({ year: before.c.year, score: 80, gain: 2 });
+    expect(localStorage.getItem('unrelated-practice-fixture')).toBe('keep this save');
+    view.unmount();
+    const reopened = mount(row);
+    expect(reopened.container.querySelector('[data-practice-receipt]')).toHaveTextContent('OVR 70 to 72');
+    expect(localStorage.getItem(key)).toBe(prepared[0]);
+  });
+
   it.each(SPORTS)('$label zero and solid scores bank only the rating earned', async row => {
     for (const tier of [{ taps: 0, gain: 0, note: 'No gains this time' }, { taps: 16, gain: 1, note: 'Rating +1.' }]) {
       const before = seed(row);
@@ -215,10 +245,28 @@ describe('US career practice on the actual boards', () => {
   it.each(SPORTS)('$label earned rating reaches the next real season and practice renews afterwards', async row => {
     const before = seed(row), view = mount(row), dialog = await open(view);
     playBurst(dialog, row); bank(dialog); close(dialog);
+    const key = row.sport.saveKey;
+    const bankedBytes = localStorage.getItem(key), firstPractice = saved(row).c.practice;
+    const nativeSet = Storage.prototype.setItem;
+    let refused: string | undefined;
+    const writes = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, bytes) {
+      if (name === key) {
+        refused = bytes;
+        throw new DOMException('Storage refused', 'QuotaExceededError');
+      }
+      return nativeSet.call(this, name, bytes);
+    });
     fireEvent.click(view.getByRole('button', { name: /^Play the \d+ season$/ }));
+    const retry = await view.findByRole('button', { name: 'Retry save' }, { timeout: 10000 });
+    expect(localStorage.getItem(key)).toBe(bankedBytes);
+    expect(refused).toBeDefined();
+    writes.mockRestore();
+    fireEvent.click(retry);
+    expect(localStorage.getItem(key)).toBe(refused);
     const progressed = saved(row);
     expect(progressed.c.seasons).toHaveLength(1);
     expect(progressed.c.seasons[0].ovr).toBe(72);
+    expect(progressed.c.seasons[0]).toHaveProperty('practice', firstPractice);
     expect(progressed.c.year).toBe(before.c.year + 1);
     expect(progressed.c.practice?.year).toBe(before.c.year);
     expect(view.queryByRole('button', { name: 'Start practice' })).toBeNull();
@@ -237,8 +285,27 @@ describe('US career practice on the actual boards', () => {
     }
     expect(view.getByRole('button', { name: 'Start practice' })).toBeEnabled();
     const nextDialog = await open(view);
-    playBurst(nextDialog, row); bank(nextDialog);
+    playBurst(nextDialog, row, 0); bank(nextDialog); close(nextDialog);
     expect(saved(row).c.practice?.year).toBe(before.c.year + 1);
+    const afterSecondPractice = localStorage.getItem(key);
+    view.unmount();
+    const reloaded = mount(row);
+    fireEvent.click(reloaded.getByRole('button', { name: /Career Log/ }));
+    fireEvent.click(await reloaded.findByRole('button', { name: `Review ${before.c.year} season` }, { timeout: 10000 }));
+    expect(reloaded.getByRole('region', { name: 'Season practice' })).toHaveTextContent('Score 80/100 · OVR 70 to 72.');
+    expect(localStorage.getItem(key)).toBe(afterSecondPractice);
+  });
+
+  it('keeps a real practice result when a suspension settles without appearances', async () => {
+    const row = SPORTS[0];
+    const before = seed(row, { suspendedSeasons: 1 });
+    const view = mount(row), dialog = await open(view);
+    playBurst(dialog, row, 16); bank(dialog); close(dialog);
+    const practice = saved(row).c.practice;
+    expect(practice).toMatchObject({ year: before.c.year, score: 51, gain: 1 });
+    fireEvent.click(view.getByRole('button', { name: /^Play the \d+ season$/ }));
+    await waitFor(() => expect(saved(row).c.seasons).toHaveLength(1));
+    expect(saved(row).c.seasons[0]).toMatchObject({ year: before.c.year, games: 0, teamResult: 'SUSPENDED', practice });
   });
 
   it.each(SPORTS)('$label keeps pending rivalry ahead of practice and resets a finished career cleanly', async row => {

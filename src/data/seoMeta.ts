@@ -421,6 +421,10 @@ export const SEO_META: Record<string, SeoMeta> = {
     title: 'Guess The F1 Driver: Formula 1 Trivia Game',
     description: 'A mystery Formula 1 great hides behind six clues: race wins, titles, teams, nationality and a famous moment. Solve it early to score big. Free daily F1 quiz.',
   },
+  '/f1-bingo': {
+    title: 'Formula 1 Bingo: F1 Wins and Titles Trivia',
+    description: 'Match real Formula 1 drivers to wins and championship clues. Complete a row, column or diagonal before three strikes.',
+  },
   '/f1-higher-lower': {
     title: 'F1 Higher or Lower: Formula 1 Race Wins Quiz',
     description: 'Two drivers, one question: who won more Grands Prix? The pool is every F1 driver with at least 8 wins, from the 1950s on. Free daily Formula 1 trivia.',

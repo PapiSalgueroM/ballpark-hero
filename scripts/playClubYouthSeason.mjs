@@ -5,6 +5,8 @@ import { chromium } from './lib/playwrightLoader.mjs';
 
 const base = new URL(process.env.BASE || 'http://127.0.0.1:4173');
 assert.ok(base.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname));
+const control = process.env.U21_TEST_CONTROL;
+assert(!control || control === 'unplayed-cursor', 'Unknown U21 test control.');
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined });
 const key = 'dukb-club-manager-save';
 const width = Number(process.env.WIDTH || 390);
@@ -81,16 +83,40 @@ try {
       await click(/^Club home$/i);
       rotations.add(count);
     }
+    const opponent = await page.locator('[data-cm-next-match] [data-cm-next-side="opp"]').innerText();
     await page.locator('[data-cm-way="quick"]').first().click();
     await page.getByText(/^Full time$/i).first().waitFor();
     await click(/^Continue$/i);
     await page.waitForFunction(([k, w]) => JSON.parse(localStorage.getItem(k)).week > w, [key, before.week]);
     const next = await save();
-    if (before.calendar[before.week].type !== 'league') {
+    const played = next.resultLog?.at(-1);
+    assert.equal(next.season, before.season);
+    assert(played && Number.isInteger(played.week) && played.week >= before.week && played.week < next.week,
+      'Quick Sim must commit a newly played senior fixture.');
+    assert.notDeepEqual(played, before.resultLog?.at(-1));
+    assert.equal(played.opp, opponent, 'The settled opponent must match the senior fixture on the hub.');
+    const entry = next.calendar[played.week];
+    assert(entry && typeof played.competition === 'string');
+    const league = played.competition === 'league';
+    assert.equal(entry.type === 'league', league, 'The settled result and its calendar entry must agree.');
+    const fixtures = next.academy.youthTeam.campaign.fixtures;
+    assert.deepEqual(fixtures.slice(0, count), before.academy.youthTeam.campaign.fixtures);
+    assert.equal(fixtures.length, count + Number(league), 'Only a settled senior league game plays a youth fixture.');
+    if (league) {
+      const youth = fixtures[count];
+      assert.equal(youth.season, next.season);
+      assert.equal(youth.round, entry.round);
+      assert.equal(youth.opponent, played.opp);
+    } else {
       midweekDates++;
-      assert.equal(next.academy.youthTeam.campaign.fixtures.length, count);
+    }
+    const cursor = before.calendar[before.week];
+    if (control === 'unplayed-cursor' && league && cursor && cursor.type !== 'league' && played.week > before.week) {
+      console.error(`CONTROL FIRED: skipped ${cursor.type} at ${before.week}, then played league at ${played.week} against ${played.opp}.`);
+      assert.equal(fixtures.length, count, 'Classifying by the unplayed cursor missed the committed youth fixture.');
     }
   }
+  assert(!control, 'CONTROL DID NOT FIRE: this run did not skip a non-league entry before a settled league fixture.');
   const played = await save();
   const campaign = played.academy.youthTeam.campaign;
   assert.equal(campaign.fixtures.length, 6);
@@ -114,7 +140,10 @@ try {
     await writeFile(path.join(process.env.OUTPUT, file + '.json'), JSON.stringify({ width, seniorFixtures, startingBudget: 100, afterFounding: 55, campaign, midweekDates,
       development: played.academy.prospects.filter(p => p.id === 'u21-proof' || p.id === 'u21-second').map(p => ({ name: p.name, rating: p.rating })), errors }, null, 2));
   }
-  console.log('Six U21 fixtures retained after reload, featured prospect grew from 62 to 64, one founding charge, senior fixtures:', seniorFixtures);
+  console.log(`Verified ${seniorFixtures} settled senior games, including ${midweekDates} outside the league.`);
+  console.log(`The six youth results reopened on rounds ${campaign.fixtures.map(match => match.round).join(', ')}.`);
+  console.log(`The saved development gains were ${campaign.fixtures.map(match => match.gain).join(', ')}.`);
+  console.log('The featured prospect grew from 62 to 64 and the club paid one founding charge.');
   // The six archived fixtures are the ones just played. Move the registration
   // clock to next season so the manager can enter again on the same save.
   if (process.env.U21_TEST_REENTRY === '1') {

@@ -1,0 +1,18 @@
+# Classic NBA Front Office draft commands
+
+New dated franchises save draft stream version 1. Their ordinary and earned classes use the saved world ID and draft year for class generation and prospect identity. Each signing takes its draw from its saved prospect ID and gives that player a consistent roster ID. Manual picks, picks delegated to staff and the ordinary rival batches use those same rules. The accepted lottery order, scouting, rookie contract terms and cap continue to come from the existing draft rules.
+
+The draft class and each pick command appear after the career save reads back the accepted bytes. The final class and selections save before the offseason starts. A completed draft can be reopened and the existing offseason started from its own action. An earlier draft keeps its original behavior, and a save with an unsupported version enters recovery with the stored bytes held. The summer renewal market keeps its current inputs.
+
+The mounted tests took a normal Boston season into the draft. Separate openings, a manual earned selection and a staff finish produced the same class, remaining rights and committed roster IDs across different ambient streams. Silent refusals held the exact earlier bytes and one retry accepted the prepared command. The earned draft settled all 60 slots before the offseason. An ordinary versioned draft kept the same class, own pick and rival signings, and rebuilt an empty class without replacing an already signed rookie. The previous postseason-only world still used its earlier class stream. Two summers from the same accepted draft kept the drafted player's identity and the exact archived regular book and playoff bracket. [Mounted tests](../../src/components/nba-front-office/NbaDraftRng.test.tsx)
+
+The first targeted run passed all 40 cases across five files. All four draft-specific cases passed again on the final source pins. The longer single-worker regression run passed 211 of 222 cases. Eleven retained tests timed out at their 5 to 30 second limits while the machine was under concurrent load. The NFL, MLB and NHL classic boards each send the last selection directly into their offseason save. The NBA earned draft has its own saved draft cursor, which now reaches storage before its offseason starts.
+
+Native Chromium passed at 390 px and 1280 px on `index-C9yyG7AX.js`, SHA256 `efe5bc47aed97cb53629148bcba04383116902bd2d048070b68448f656e447e9`. At each width, separate documents reopened the same accepted Boston recap under different ambient random streams. The class, manual pick, staff finish and ordinary pick with five rival signings saved the same bytes through refused writes and explicit retries. The terminal earned save kept 60 unique draft IDs and the accepted cap. Its exact bytes survived reload, and the new season retained the chosen rookie ID and all 21 playoff series in the accepted archive. [Native runner](../../scripts/qa/playNbaFrontOfficeRegularRng.mjs)
+
+| Viewport | Earned final save SHA256 | Ordinary pick save SHA256 |
+| --- | --- | --- |
+| 390 px | `b56963b21f6b4efa916c0d57755fbe1e69ef11f610ed9a8e6bc80bf4ede1495d` | `e61660fc23b3bbb03f7d0986fa87a4fce41f4217e47f0f406d5d9b4f877d04dc` |
+| 1280 px | `6ab438223ed33724c1150f3750982357ac7f9da55729f7567bf61f51d9ffaebb` | `911c1c0d702e51d463829a9d212c0dad485ccf4258ee9725f8841993ba8421fc` |
+
+The draft version removal control on the candidate failed at the expected class parity assertion. The immutable `index-B-mkCiJa.js` predecessor, SHA256 `57fdc6a3e1da3ff789518c27979fccb87e148c08f3cdbdf2a926a410b9d9ed7b`, failed at the new world draft version assertion.

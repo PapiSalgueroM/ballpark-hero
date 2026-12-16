@@ -1,0 +1,5 @@
+# Scout's Shortlist save recovery
+
+After its first storage refusal, Scout's Shortlist continued in the open tab and stopped attempting writes for the rest of that visit. It now retries a later action when the last accepted save is still current. If another tab already played that case, it opens the other tab's saved result and leaves those bytes intact. The four Career Path games use the same component. [Shortlist](../../src/components/game/CareerShortlist.tsx)
+
+In the predecessor, a real NFL clue was visible after quota refusal and its subsequent pick never reached storage. On `index-Co-iw6Cq.js` the 390-pixel NFL and 1280-pixel MLB routes committed a clue and pick together after storage recovered. Both reopened the exact saved pick and original player pool. The focused Home practice suite also verified another tab's accepted pick and the continued earlier draft. [Native runner](../../scripts/qa/playCareerShortlistRecovery.mjs) · [Mounted cases](../../src/test/homePracticeResumes.test.tsx)

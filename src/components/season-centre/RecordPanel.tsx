@@ -10,7 +10,7 @@
    fixed height that scrolls inside itself, so nothing under it moves.
    Sport neutral: wins, losses and level games only. */
 import { useState } from 'react';
-import type { DerivedGame } from '@/lib/season/core';
+import type { DerivedGame, SlotLabel } from '@/lib/season/core';
 import type { CentreModel } from './SeasonCentre';
 
 interface Props {
@@ -45,6 +45,55 @@ export function streakOf(games: readonly DerivedGame[], tie: string): string {
   let n = 0;
   for (let i = games.length - 1; i >= 0 && resOf(games[i]) === last; i -= 1) n += 1;
   return `${last === 'D' ? tie : last}${n}`;
+}
+
+function OpponentRecord({ games, labels }: { games: readonly DerivedGame[]; labels: readonly SlotLabel[] }) {
+  const opponents = new Map<string, { name: string; wins: number; losses: number; ties: number; pointsFor: number; pointsAgainst: number }>();
+  for (const game of games) {
+    const opponent = labels[game.opp];
+    if (!opponent?.named) continue;
+    const totals = opponents.get(opponent.key) ?? { name: opponent.name, wins: 0, losses: 0, ties: 0, pointsFor: 0, pointsAgainst: 0 };
+    const result = resOf(game);
+    if (result === 'W') totals.wins++;
+    else if (result === 'L') totals.losses++;
+    else totals.ties++;
+    totals.pointsFor += game.us;
+    totals.pointsAgainst += game.them;
+    opponents.set(opponent.key, totals);
+  }
+  if (!opponents.size) return null;
+
+  return (
+    <details className="rounded-lg border border-border text-xs">
+      <summary className="cursor-pointer px-2 py-2.5 font-semibold">Against each opponent</summary>
+      <div className="max-h-44 overflow-y-auto px-1 pb-1">
+        <table className="w-full text-right text-[11px] tabular-nums" aria-label="Your club against each opponent">
+          <thead className="text-muted-foreground">
+            <tr>
+              <th scope="col" className="px-1 text-left">Opponent</th>
+              <th scope="col" className="px-1" aria-label="Wins">W</th>
+              <th scope="col" className="px-1" aria-label="Losses">L</th>
+              <th scope="col" className="px-1" aria-label="Ties">T</th>
+              <th scope="col" className="px-1" aria-label="Points for">PF</th>
+              <th scope="col" className="px-1" aria-label="Points against">PA</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...opponents].sort(([, a], [, b]) => a.name.localeCompare(b.name)).map(([key, row]) => (
+              <tr key={key} className="border-t border-border/60" data-record-opponent={key}>
+                <th scope="row" className="px-1 py-1 text-left font-medium">{row.name}</th>
+                <td className="px-1">{row.wins}</td>
+                <td className="px-1">{row.losses}</td>
+                <td className="px-1">{row.ties}</td>
+                <td className="px-1">{row.pointsFor}</td>
+                <td className="px-1">{row.pointsAgainst}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
 }
 
 export function RecordPanel({ model, played, compact, reduced = false, tie = 'D', groups, short }: Props) {
@@ -107,6 +156,7 @@ export function RecordPanel({ model, played, compact, reduced = false, tie = 'D'
           </div>
         )}
       </div>
+      {model.recordedOpponents && done.length > 0 && <OpponentRecord games={done} labels={s.labels} />}
       {compact
         ? <button type="button" onClick={() => setLogOpen(true)} className="h-10 w-full rounded-lg border border-border text-xs font-semibold" data-game-log-open>📋 Game log</button>
         : <div><div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Game log</div>{log}</div>}

@@ -90,7 +90,10 @@ export const POACH_WEEKS = 2;
  * he came up from the academy staff instead of the shortlist. The shape is
  * the shared one, so a save written before Round 910 is this already.
  */
-export type StaffPerson = GmStaffPerson;
+export interface StaffPerson extends GmStaffPerson {
+  /** Fee charged when this person took the post. Older appointments may omit it. */
+  appointmentFee?: number;
+}
 
 /** A rival's approach, sitting on the desk: the real club making it (a club acting, never a person speaking) and the weeks before he walks. */
 export type StaffPoach = GmStaffPoach<StaffPostId>;
@@ -375,7 +378,7 @@ export function hireStaff(career: CareerState, post: StaffPostId, candidateId: s
   const done = gmHireStaff(CM_STAFF_RULES, staffOf(career), ctxOf(career), post, candidateId, career.budget);
   if (!done) return null;
   const { cand } = done;
-  const state = withStaff(career, done.next);
+  const state = withStaff(career, { ...done.next, [post]: { ...cand.person, appointmentFee: cand.fee } });
   state.budget = done.purse;
   state.aiHeadlines = headline(career, cand.fee > 0
     ? `${STAFF_POST_INFO[post].emoji} ${career.clubName} have appointed ${cand.person.name} as ${STAFF_POST_INFO[post].label.toLowerCase()}, ${money(cand.fee)} to bring him in.`

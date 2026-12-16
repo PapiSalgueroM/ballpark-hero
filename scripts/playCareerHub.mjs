@@ -60,6 +60,8 @@
  *
  * Run: npm run build && node scripts/lib/hostLikeServer.mjs dist 4173, then
  *      ENGINES=chromium node scripts/playCareerHub.mjs
+ * CAREER_HUB_WORLD_ONLY=1 checks fresh world IDs and legacy restores.
+ * CAREER_HUB_CONTROL=world-id removes the served career ID assignments.
  */
 import pw from './lib/playwrightLoader.mjs';
 import { installServedCodeControl, controlledChecks } from './lib/servedCodeControl.mjs';
@@ -70,11 +72,13 @@ const { chromium } = pw;
 const BASE = process.env.BASE ?? process.env.SWEEP_BASE ?? 'http://localhost:4173';
 
 const CONTROL = process.env.CAREER_HUB_CONTROL || '';
-const CONTROLS = ['revert', 'logback', 'deadback'];
+const WORLD_ONLY = process.env.CAREER_HUB_WORLD_ONLY === '1';
+const CONTROLS = ['revert', 'logback', 'deadback', 'world-id'];
 if (CONTROL && !CONTROLS.includes(CONTROL)) {
   console.error(`CAREER_HUB_CONTROL=${CONTROL} is not a control this harness knows (${CONTROLS.join(', ')})`);
   process.exit(1);
 }
+if (CONTROL && WORLD_ONLY !== (CONTROL === 'world-id')) throw new Error('Run the world-id control with CAREER_HUB_WORLD_ONLY=1.');
 const { say, verdict } = controlledChecks(CONTROL);
 /* Which checks a control is aimed at depends on the control that is on. */
 const on = name => CONTROL === name;
@@ -89,6 +93,7 @@ const MUTATIONS = {
   /* The season review's way back, as the board hands it over (once in source,
      UsCareerBoard.tsx, outside the tests). */
   logback: [{ label: 'logBack', find: LOG_BACK, replace: 'Probe way back' }],
+  'world-id': [{ label: 'worldCreation', find: /(\.worldId=)[A-Za-z_$][\w$]*\(\)/g, replace: '$1void 0' }],
 };
 const proof = {};
 
@@ -126,10 +131,83 @@ const browser = await chromium.launch();
    which the walk put its listener on the way back. */
 if (on('deadback')) proof.deadBack = 0;
 
-async function walkGame(game) {
+const freshIds = new Set();
+const careerBytes = (page, key) => page.evaluate(k => localStorage.getItem(k), key);
+const waitForCareer = (page, key, seasons) => page.waitForFunction(([k, count]) => JSON.parse(localStorage.getItem(k))?.c?.seasons?.length === count, [key, seasons]);
+
+function verifyWorldId(raw, tag) {
+  const { worldId } = JSON.parse(raw).c;
+  const unique = typeof worldId === 'string' && /^[a-f0-9]{32}$/.test(worldId) && !freshIds.has(worldId);
+  say(unique, `${tag}: admission writes a distinct world ID`, on('world-id'));
+  if (unique) freshIds.add(worldId);
+  return worldId;
+}
+
+async function playProspectToAdmission(page, game, tag) {
+  await page.evaluate(key => localStorage.removeItem(key), game.key);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('textbox', { name: 'Your player name' }).fill('Probe Player');
+  await page.getByRole('button', { name: 'Play your road to the draft' }).click();
+  const panel = page.locator('[data-prospect-journey]');
+  await panel.getByRole('button', { name: 'Got it', exact: true }).click();
+  await panel.getByRole('button', { name: /Start at age/ }).first().click();
+  const actions = {
+    season: panel.getByRole('button', { name: /Play your first season|Play the next season/ }),
+    choice: panel.getByTestId('pre-draft-choice').getByRole('button').first(),
+    showcase: panel.getByRole('button', { name: /Play it safe/ }),
+    draft: panel.getByRole('button', { name: 'Draft day', exact: true }),
+  };
+  for (let step = 0; step < 12; step++) {
+    const phase = await panel.getAttribute('data-prospect-phase');
+    if (phase === 'done') break;
+    const before = await careerBytes(page, game.key);
+    if (!actions[phase]) throw new Error(`Unexpected draft phase ${phase}`);
+    await actions[phase].click();
+    await page.waitForFunction(([key, raw]) => localStorage.getItem(key) !== raw, [game.key, before]);
+  }
+  const beforeJoin = JSON.parse(await careerBytes(page, game.key));
+  say(beforeJoin.c === null && beforeJoin.prospect?.state?.phase === 'done' && beforeJoin.worldId === undefined
+    && beforeJoin.prospect.worldId === undefined, `${tag}: the completed prospect remains outside the career save before joining`);
+  await panel.getByRole('button', { name: 'Start your career', exact: true }).click();
+  await waitForCareer(page, game.key, 0);
+  const joined = await careerBytes(page, game.key);
+  verifyWorldId(joined, `${tag} prospect`);
+  if (on('world-id')) return;
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Start over', exact: true }).waitFor();
+  say(await careerBytes(page, game.key) === joined, `${tag}: the admitted prospect reopens with exact bytes`);
+}
+
+async function worldIdentityProof(page, game, width, errors) {
+  const tag = `${game.name} ${width}px`;
+  await waitForCareer(page, game.key, 0);
+  const first = await careerBytes(page, game.key);
+  const id = verifyWorldId(first, `${tag} quick draft`);
+  if (!on('world-id')) {
+    await page.getByRole('button', { name: /^Play the \d+ season$/ }).click();
+    await waitForCareer(page, game.key, 1);
+    const played = await careerBytes(page, game.key);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Start over', exact: true }).waitFor();
+    say(JSON.parse(played).c.worldId === id && await careerBytes(page, game.key) === played, `${tag}: a played season and reload retain the ID and exact bytes`);
+
+    const legacy = JSON.parse(played);
+    delete legacy.c.worldId;
+    const oldBytes = JSON.stringify(legacy);
+    await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [game.key, oldBytes]);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Start over', exact: true }).waitFor();
+    say(oldBytes !== played && await careerBytes(page, game.key) === oldBytes, `${tag}: a legacy career reload preserves its exact pre-ID bytes`);
+  }
+  if (width === 390) await playProspectToAdmission(page, game, tag);
+  say(errors.length === 0, `${tag}: no page errors during identity checks${errors.length ? ` (${errors[0]})` : ''}`);
+}
+
+async function walkGame(game, viewport = { width: 390, height: 844 }) {
   console.log(`${game.name} My Career`);
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ctx = await browser.newContext({ viewport, ...(WORLD_ONLY ? { reducedMotion: 'reduce' } : {}) });
   /* The walk never talks to the live database: a career is local storage. */
+  if (WORLD_ONLY) await ctx.route('**/*', r => new URL(r.request().url()).origin === new URL(BASE).origin ? r.continue() : r.abort());
   await ctx.route(/supabase\.co/, r => r.abort());
   if (MUTATIONS[CONTROL]) await installServedCodeControl(ctx, MUTATIONS[CONTROL], proof);
   const page = await ctx.newPage();
@@ -144,6 +222,11 @@ async function walkGame(game) {
   await answerConsent(page); await page.waitForTimeout(300);
   await page.locator('input[placeholder*="name"]').first().fill('Probe Player');
   await page.locator('button:has-text("Enter the draft")').click();
+  if (WORLD_ONLY) {
+    try { await worldIdentityProof(page, game, viewport.width, errors); }
+    finally { await ctx.close(); }
+    return;
+  }
   await page.waitForTimeout(1000);
 
   /* A known history, written straight onto the save. Three seasons, five
@@ -273,26 +356,28 @@ async function walkGame(game) {
 /* A game that throws fails by name and the walk goes on: a stack in the first
    game is how this walk stayed unread for five days. */
 let finished = 0;
-for (const game of GAMES) {
+const cases = WORLD_ONLY ? GAMES.flatMap(game => [{ game }, { game, viewport: { width: 1280, height: 800 } }]) : GAMES.map(game => ({ game }));
+for (const { game, viewport } of cases) {
   try {
-    await walkGame(game);
+    await walkGame(game, viewport);
     finished += 1;
   } catch (e) {
     say(false, `${game.name}: the walk got through this game (it threw: ${String(e).split('\n')[0].slice(0, 200)})`);
   }
 }
-say(finished === GAMES.length, `the walk finished all ${GAMES.length} games (finished ${finished})`);
+say(finished === cases.length, `the walk finished all ${cases.length} cases (finished ${finished})`);
 
 await browser.close();
 /* Per game under revert: the box count, the hub naming the Inbox, the Inbox
    box itself, the Bank's headline, and the way back from the five boxes that
    are still there (nine). Per game under logback: the Career Log's way back
    (one). Per game under deadback: coming back from the Career Log (one). */
-const MIN_GUARDED = { revert: GAMES.length * 9, logback: GAMES.length, deadback: GAMES.length };
+const MIN_GUARDED = { revert: GAMES.length * 9, logback: GAMES.length, deadback: GAMES.length, 'world-id': GAMES.length * 3 };
 if (on('deadback') && proof.deadBack !== GAMES.length) {
   console.error(`playCareerHub control deadback: REFUSING TO COUNT. The listener went on in ${proof.deadBack} of ${GAMES.length} games.`);
   process.exit(1);
 }
 const code = verdict('playCareerHub', CONTROL ? proof : null, { minGuarded: MIN_GUARDED[CONTROL] ?? 1 });
 if (code || CONTROL) process.exit(code);
-console.log('playCareerHub: green. Four career games on live boxes, and every award on the screen has a year on it.');
+console.log(WORLD_ONLY ? `playCareerHub: green. ${freshIds.size} distinct saved career world IDs.`
+  : 'playCareerHub: green. Four career games on live boxes, and every award on the screen has a year on it.');

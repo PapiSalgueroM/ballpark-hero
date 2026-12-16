@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  acceptOffer, advanceProSeason, applyMoralDilemmaChoice, completeClubVerdictMove, dismissAppealResult,
+  acceptOffer, acceptClubWageReview, advanceProSeason, applyMoralDilemmaChoice, clubWageReview, completeClubVerdictMove, dismissAppealResult,
   dismissMoralDilemma, FALLBACK_CLUBS, initCareer, MORAL_DILEMMAS, repairCareer, seasonStrikes, signExtension, stayAtClub,
   type CareerState, type ContractOffer, type SeasonRecord,
 } from '@/lib/soccerCareerEngine';
@@ -73,6 +73,49 @@ describe('Soccer Career extension terms', () => {
     expect(random).toHaveBeenCalledTimes(1);
     random.mockClear();
     expect(stayAtClub({ ...state, contractYearsLeft: 0 })).toMatchObject({ weeklyWage: 100000, contractYearsLeft: 2 + Math.floor(draw * 3) });
+    expect(random).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Soccer Career same-club wage review', () => {
+  it('lets an underpaid regular stay on the club wage floor with the same contract term', () => {
+    const state = { ...career(33, 87, 7.8), weeklyWage: 34000, contractYearsLeft: 2,
+      transferSituation: { type: 'no_interest' as const } };
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    expect(clubWageReview(state)).toBe(150000);
+    const next = acceptClubWageReview(state);
+    expect(next).toMatchObject({ phase: 'playing', weeklyWage: 150000, contractYearsLeft: 2,
+      currentClub: state.currentClub, transferSituation: null });
+    expect(next.seasons).toEqual(state.seasons);
+    expect(next.events.at(-1)).toContain('wage review');
+    expect(acceptClubWageReview(next)).toBe(next);
+    expect(state.weeklyWage).toBe(34000);
+    expect(random).not.toHaveBeenCalled();
+  });
+
+  it('leaves the normal transfer decisions in place if the player is fairly paid, underused or listed', () => {
+    const state = { ...career(27, 87, 7.8), transferSituation: { type: 'no_interest' as const } };
+    const cases = [
+      { ...state, weeklyWage: 150000 },
+      { ...state, seasons: [{ ...state.seasons[0], leagueApps: 4 }] },
+      { ...state, transferSituation: listing().transferSituation },
+      { ...state, phase: 'playing' as const },
+    ];
+    for (const candidate of cases) {
+      expect(clubWageReview(candidate)).toBeNull();
+      expect(acceptClubWageReview(candidate)).toBe(candidate);
+    }
+  });
+
+  it('renews an expired deal at the quoted wage while keeping its standard term draw', () => {
+    const state = { ...career(27, 87, 7.8), weeklyWage: 34000, contractYearsLeft: 0,
+      transferSituation: { type: 'contract_expiry' as const, offers: [] } };
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    expect(clubWageReview(state)).toBe(150000);
+    expect(random).not.toHaveBeenCalled();
+    const next = acceptClubWageReview(state);
+    expect(next).toMatchObject({ phase: 'playing', weeklyWage: 150000, contractYearsLeft: 3 });
+    expect(acceptClubWageReview(next)).toBe(next);
     expect(random).toHaveBeenCalledTimes(1);
   });
 });

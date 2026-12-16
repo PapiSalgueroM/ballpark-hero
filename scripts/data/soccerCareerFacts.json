@@ -3769,7 +3769,8 @@
         "Pohang Steelers"
       ],
       "size": 12,
-      "games": 38,
+      "games": 33,
+      "after": 5,
       "shape": "split",
       "points": [
         3,
@@ -3848,6 +3849,13 @@
           "read": "2026-11-05",
           "says": "Own2026 K League1 FinalB schedule, rounds34 through38, five fixtures.",
           "locator": "Lines301-330"
+        },
+        {
+          "url": "https://www.koreatimes.co.kr/sports/20260113/new-k-league-1-season-to-kick-off-feb-28",
+          "publisher": "The Korea Times (Yonhap)",
+          "read": "2026-12-12",
+          "says": "Twelve clubs play 33 rounds, then five more against the other clubs in Final A or Final B.",
+          "locator": "2026 fixture announcement, third paragraph"
         }
       ],
       "pointsEvidence": [

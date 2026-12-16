@@ -1,9 +1,10 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { nhlConnectionsPuzzles } from '@/data/nhlConnectionsPuzzles';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { useDailyPuzzle } from '@/hooks/useDailyPuzzle';
 import { isSportConnectionsLog } from '@/lib/dailySaveShapes';
 import { isSameConnectionsGroup } from '@/lib/connectionsSolvedMatch';
+import { createConnectionsDraftStorage } from '@/lib/connectionsDraftStorage';
 import { fetchNhlConnectionsPuzzles } from '@/lib/fetchNhlConnectionsPuzzles';
 import { dailyIndex, getTodayET } from '@/lib/dateUtils';
 import { emptyNhlDrafts, nhlDraftKey, nhlDraftScope, parseNhlDrafts, toggleNhlDraft, type NhlConnectionDrafts } from '@/lib/nhlConnectionDrafts';
@@ -51,6 +52,11 @@ function shufflePlayers(players: string[], seed: number): string[] {
 export function useNhlConnections() {
   // ---- MODE ----------------------------------------------------------------
   const [mode, setMode] = useState<NhlConnMode>('daily');
+  const [warningScope, setWarningScope] = useState<string | null>(null);
+  const [draftStorage] = useState(() => createConnectionsDraftStorage(scope => {
+    setWarningScope(current => current === scope ? null : current);
+  }));
+  useLayoutEffect(() => draftStorage.releasePending, [draftStorage]);
 
   // ---- SUPABASE POOL -------------------------------------------------------
   const [puzzlePool, setPuzzlePool] = useState<Puzzle[]>(fallbackNhlPuzzles);
@@ -184,7 +190,7 @@ export function useNhlConnections() {
   const draftsRef = useRef<NhlConnectionDrafts | null>(null);
   const submittedRef = useRef('');
   const [notice, setNotice] = useState({ id: 0, text: '' });
-  const [notesWarning, setNotesWarning] = useState(false);
+  const notesWarning = warningScope === scope;
   const loadingGame = isLoadingPool || (mode === 'daily' && isLoading);
   const notesReady = !loadingGame && drafts?.scope === scope && JSON.stringify(drafts.roster) === rosterSignature
     && drafts.groups.every(group => group.every(name => remainingPlayers.includes(name)));
@@ -197,9 +203,9 @@ export function useNhlConnections() {
       draftsRef.current = next; setDrafts(next);
       return;
     }
-    let loaded: NhlConnectionDrafts | null = null;
-    try { loaded = parseNhlDrafts(localStorage.getItem(nhlDraftKey(mode)), scope, roster, remainingPlayers); }
-    catch { setNotesWarning(true); }
+    const stored = draftStorage.load(nhlDraftKey(mode), scope);
+    setWarningScope(stored.failed ? scope : null);
+    const loaded = parseNhlDrafts(stored.raw, scope, roster, remainingPlayers);
     const next = loaded ?? emptyNhlDrafts(scope, roster);
     draftsRef.current = next; setDrafts(next); submittedRef.current = '';
     setNotice(previous => ({ id: previous.id, text: '' }));
@@ -208,11 +214,23 @@ export function useNhlConnections() {
   }, [loadingGame, scope, rosterSignature, remainingSignature]);
 
   const writeDrafts = useCallback((next: NhlConnectionDrafts) => {
+    const result = draftStorage.save(nhlDraftKey(mode), next.scope, JSON.stringify(next));
+    if (result.kind === 'moved') {
+      const current = draftsRef.current;
+      if (current) {
+        const restored = parseNhlDrafts(result.raw, current.scope, current.roster, remainingPlayers)
+          ?? emptyNhlDrafts(current.scope, current.roster);
+        draftsRef.current = restored; setDrafts(restored);
+      }
+      submittedRef.current = '';
+      setWarningScope(null);
+      return false;
+    }
     if (JSON.stringify(next.groups) !== JSON.stringify(draftsRef.current?.groups)) submittedRef.current = '';
     draftsRef.current = next; setDrafts(next);
-    try { localStorage.setItem(nhlDraftKey(mode), JSON.stringify(next)); setNotesWarning(false); }
-    catch { setNotesWarning(true); }
-  }, [mode]);
+    setWarningScope(result.kind === 'failed' ? next.scope : null);
+    return true;
+  }, [mode, draftStorage, remainingPlayers]);
 
   const selectDraft = useCallback((active: number) => {
     const current = draftsRef.current;
@@ -304,11 +322,11 @@ export function useNhlConnections() {
     } else {
       const nextIndex = Math.floor(Math.random() * puzzlePool.length);
       const nextPuzzle = puzzlePool[nextIndex];
+      if (!writeDrafts(emptyNhlDrafts(nhlDraftScope('unlimited', nextPuzzle.id, todayStr), nextPuzzle.groups.flatMap(group => group.players)))) return;
       setUnlimitedIndex(nextIndex);
       setUnlimitedSolvedGroups([]);
       setUnlimitedRevealed([]);
       setUnlimitedLives(4);
-      writeDrafts(emptyNhlDrafts(nhlDraftScope('unlimited', nextPuzzle.id, todayStr), nextPuzzle.groups.flatMap(group => group.players)));
     }
     setNotice(previous => ({ id: previous.id, text: '' }));
   }, [mode, resetDailyHook, puzzlePool, puzzle, scope, roster, todayStr, writeDrafts]);

@@ -8,6 +8,8 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import pw from './lib/playwrightLoader.mjs';
+import { fixtureFlagImages } from './lib/fixtureFlagImages.mjs';
+import { answerConsent } from './lib/answerConsent.mjs';
 import { bundleAwardsNight } from './lib/careerAwardsNightBundle.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -50,19 +52,22 @@ async function walk(width, height) {
     if (!sessionStorage.getItem('competition-harness')) {
       sessionStorage.setItem('competition-harness', '1');
       localStorage.setItem('soccerCareerSave', bytes);
-      localStorage.setItem('cookie-consent', 'essential');
       localStorage.setItem('seasonCentre:help', '1');
       localStorage.setItem('soccerSquad:help', '1');
     }
   }, JSON.stringify(fixture));
   await ctx.route(/supabase\.co/, route => route.abort());
+  await fixtureFlagImages(ctx);
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(String(error).slice(0, 180)));
   const tag = `${width}x${height}`;
   try {
     await page.goto(`${BASE}/soccer-career`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await answerConsent(page);
     await page.waitForSelector('[data-watch-week-by-week]', { timeout: 45000 });
+    const keptAside = page.getByRole('region', { name: 'Your kept aside save' });
+    await keptAside.waitFor({ state: 'visible' });
     const bytes = await saved(page);
     const recordedTotals = await page.locator('[data-career-recorded-stats]').innerText();
     const view = B.squad.squadView(JSON.parse(bytes));
@@ -148,6 +153,7 @@ async function walk(width, height) {
     await page.keyboard.press('Escape');
     await page.waitForSelector('[data-season-centre]', { state: 'detached' });
     check(await saved(page) === bytes && await y(page) === initialY, `${tag}: switching competitions and squads preserves save bytes and page scroll`);
+    check(await keptAside.isVisible(), `${tag}: the kept-aside save notice is still available outside the replay`);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await keyClick(page, '[data-watch-week-by-week]');
     await page.waitForSelector('[data-kickoff]');
@@ -199,7 +205,7 @@ try {
   fs.mkdirSync(SHOTS, { recursive: true });
   browser = await pw.chromium.launch({ args: ['--no-sandbox', '--no-proxy-server'] });
   for (const [width, height] of [[390, 844], [1280, 900]]) {
-    try { await walk(width, height); } catch (error) { check(false, `${width}x${height}: ${String(error.stack || error).slice(0, 500)}`); }
+    try { await walk(width, height); } catch (error) { check(false, `${width}x${height}: ${String(error.stack || error).slice(0, 2000)}`); }
   }
 } catch (error) { check(false, String(error.stack || error).slice(0, 500)); }
 finally { await browser?.close(); server?.kill(); }

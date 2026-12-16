@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { hasPendingSaves, settlePendingSaves } from '@/lib/safeStorage';
 import MatchdayDirector from '@/components/tycoon/MatchdayDirector';
 import { campaigns, earnedContracts, forecast, openingGround, openingShift, playSeason, readDirectorSeason, winningScore, type Campaign, type Shift } from '@/lib/matchdayDirector';
 
-afterEach(() => { cleanup(); localStorage.clear(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
 
 const scenarios: [Campaign, [Shift['price'], number, Shift['project']][], number, number][] = [
   ['community', [['standard', 2, 'gate'], ['community', 3, 'hold'], ['premium', 3, 'gate'], ['standard', 3, 'hold'], ['premium', 2, 'gate'], ['standard', 4, 'kiosk']], 710, 1172],
@@ -65,6 +66,61 @@ it('keeps a preview free, stores one settled fixture and adopts a newer tab befo
 });
 
 const winningOrders = (index: number) => scenarios[index][1].map(([price, gates, project]) => ({ price, gates, project }));
+
+it('holds a final contract and reopens the exact receipt when the browser accepts a retry', () => {
+  const key = 'dukb-matchday-director-v1';
+  const orders = winningOrders(0);
+  const original = JSON.stringify({ campaign: 'community', shifts: orders.slice(0, 5) });
+  localStorage.setItem(key, original);
+  const view = render(<MatchdayDirector />);
+  fireEvent.change(screen.getByLabelText('Crew assignment'), { target: { value: '4' } });
+  fireEvent.change(screen.getByLabelText('Ground investment'), { target: { value: 'kiosk' } });
+  const set = Storage.prototype.setItem;
+  const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, value) {
+    if (name !== key) set.call(this, name, value);
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Play fixture 6' }));
+  const expected = JSON.stringify({ campaign: 'community', shifts: orders, cabinet: { community: orders } });
+  expect(refuse).toHaveBeenLastCalledWith(key, expected);
+  expect(localStorage.getItem(key)).toBe(original);
+  expect(screen.getByText(/wins the contract/)).toBeVisible();
+  expect(hasPendingSaves()).toBe(true);
+  act(() => expect(settlePendingSaves()).toBe(false));
+  expect(refuse).toHaveBeenLastCalledWith(key, expected);
+
+  refuse.mockRestore();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
+  expect(localStorage.getItem(key)).toBe(expected);
+  expect(hasPendingSaves()).toBe(false);
+  view.unmount();
+  render(<MatchdayDirector />);
+  expect(screen.getByText(/wins the contract/)).toBeVisible();
+  expect(localStorage.getItem(key)).toBe(expected);
+});
+
+it('uses a newer fixture already accepted by another tab and leaves its exact bytes intact', () => {
+  const key = 'dukb-matchday-director-v1';
+  const original = JSON.stringify({ campaign: 'community', shifts: [] });
+  localStorage.setItem(key, original);
+  render(<MatchdayDirector />);
+  const set = Storage.prototype.setItem;
+  const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, value) {
+    if (name !== key) set.call(this, name, value);
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Play fixture 1' }));
+  expect(hasPendingSaves()).toBe(true);
+  expect(localStorage.getItem(key)).toBe(original);
+  refuse.mockRestore();
+  const accepted = JSON.stringify({ campaign: 'community', shifts: [{ ...openingShift, price: 'premium' }, openingShift] });
+  localStorage.setItem(key, accepted);
+  act(() => expect(settlePendingSaves()).toBe(true));
+  expect(hasPendingSaves()).toBe(false);
+  expect(localStorage.getItem(key)).toBe(accepted);
+  expect(screen.getByRole('button', { name: 'Play fixture 3' })).toBeVisible();
+  expect(screen.getByText(/Another tab/)).toBeVisible();
+});
 
 it('keeps only the best legal winning orders per contract and ignores corrupt cabinet entries', () => {
   const community = winningOrders(0), cup = winningOrders(1);

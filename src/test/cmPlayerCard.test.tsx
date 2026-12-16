@@ -64,6 +64,9 @@ describe('the card screen', () => {
     expect(container.querySelector('[data-cm-card="mine"]')).toBeTruthy();
     expect(container.querySelector('[data-cm-card-line="This season"]')?.textContent).toContain(`${p.apps} apps`);
     expect(container.querySelectorAll('[data-cm-card-season]').length).toBe(card?.past.length);
+    const savedFirstSeason = s2.pastLines!.find(entry => entry[0] === p.id)![1][0];
+    const total = screen.getByRole('rowheader', { name: 'Completed seasons total' }).parentElement!;
+    expect([...total.querySelectorAll('td')].slice(0, 3).map(cell => Number(cell.textContent))).toEqual(savedFirstSeason.slice(1, 4));
     fireEvent.click(screen.getByRole('button', { name: 'How the player card works' }));
     const example = container.querySelector('[data-cm-card-example]')?.textContent ?? '';
     expect(example).toContain(`over ${p.apps} games`);

@@ -138,6 +138,7 @@
  *                 builds again; the walk only names the point                  point 12
  *   titlespoil    (the fix pass) the room's verdict written into the owner
  *                 card while the title game is watched                         point 18
+ *   missing-opponent-record  remove the verified Wild Card record              point 20
  * (The hold itself removed from the board is a control of the unit test:
  * node scripts/controlFrontOfficeBoard.mjs recordspoils; pacespoils and
  * seedoff there mutate the board itself.)
@@ -147,6 +148,7 @@
  *
  * Run: a served build (scripts/lib/hostLikeServer.mjs) on BASE, then
  *      ENGINES=chromium node scripts/playFrontOfficeGameDay.mjs
+ * FO_GAMEDAY_OPPONENTS_ONLY=1 checks only the saved opponent records.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -157,12 +159,19 @@ import { answerConsent } from './lib/answerConsent.mjs';
 const { chromium } = pw;
 const BASE = process.env.BASE ?? process.env.SWEEP_BASE ?? 'http://localhost:4173';
 const CONTROL = process.env.FO_GAMEDAY_WALK_CONTROL || '';
-const CONTROLS = { recordspoils: 3, spoiler: 3, tall: 8, noreveal: 3, helpjump: 6, pacespoils: 9, seedoff: 10, revealdown: 12, bracketjump: 14, playoffspoil: 14, lostblock: 15, titlespoil: 18 };
+const OPPONENTS_ONLY = process.env.FO_GAMEDAY_OPPONENTS_ONLY === '1' || CONTROL === 'missing-opponent-record';
+const CONTROLS = { recordspoils: 3, spoiler: 3, tall: 8, noreveal: 3, helpjump: 6, pacespoils: 9, seedoff: 10, revealdown: 12, bracketjump: 14, playoffspoil: 14, lostblock: 15, titlespoil: 18, 'missing-opponent-record': 20 };
 /* the controls planted in the 390 walk itself; pacespoils and seedoff are planted in the pass after it */
 const WALK_PLANTS = ['recordspoils', 'spoiler', 'tall', 'noreveal', 'helpjump'];
 /* Round 1309: the controls planted in the 390 playoffs walk (revealdown is a board mutation: the walk only names its point) */
 const PLAYOFF_PLANTS = ['bracketjump', 'playoffspoil', 'lostblock', 'titlespoil'];
 if (CONTROL && !Object.prototype.hasOwnProperty.call(CONTROLS, CONTROL)) { console.error(`playFrontOfficeGameDay: unknown control "${CONTROL}". Known: ${Object.keys(CONTROLS).join(', ')}`); process.exit(2); }
+if (OPPONENTS_ONLY && !['localhost', '127.0.0.1', '[::1]'].includes(new URL(BASE).hostname)) {
+  throw new Error('Use a loopback build for the NFL opponent record checks.');
+}
+if (OPPONENTS_ONLY && CONTROL && CONTROL !== 'missing-opponent-record') {
+  throw new Error('The opponent walk only accepts the missing-opponent-record control.');
+}
 const OUT = process.env.RC_OUT || process.env.FO_GAMEDAY_SHOTS || '';
 const SAVE_KEY = 'front-office-save-v1';
 const SIZES = [{ w: 320, h: 640 }, { w: 390, h: 844 }, { w: 1280, h: 800 }];
@@ -608,6 +617,7 @@ async function ownerAndSeedWalk(browser, size) {
    does not press sixteen weeks to reach Week 17. Every save is then loaded by the board itself. ---- */
 const { M: PO } = await bundle([
   "export { initLeague, simGame, REGULAR_WEEKS } from './src/lib/frontOffice.ts';",
+  "export { FO_TEAM_MAP } from './src/data/frontOfficePlayers.ts';",
   "export { NFL_POSTSEASON, nflPlayTie } from './src/lib/frontOfficePostseason.ts';",
   "export { openBracket, playBracketWeek, bracketPairings, bracketWeek } from './src/lib/gmBracket.ts';",
   "export { nflTell, nflWhere } from './src/lib/frontOfficeGameDay.ts';",
@@ -702,7 +712,9 @@ function week17TitleSave() {
   const mandate = { tier: 'title', text: 'Win the Super Bowl. Anything less is a failed season upstairs.', winFloor: 0, reqLevel: 4, season: s.league.season };
   return JSON.stringify({ ...s, mandate, trust: 60 });
 }
-const FIXTURES = { A: week17Save(), B: divisionalLossSave(), C: bracketOpenSave(), D: titleGameSaves(), E: week17TitleSave() };
+const FIXTURES = OPPONENTS_ONLY
+  ? { A: week17Save(), C: bracketOpenSave() }
+  : { A: week17Save(), B: divisionalLossSave(), C: bracketOpenSave(), D: titleGameSaves(), E: week17TitleSave() };
 
 /* in the page: the bracket's parts, the press row and where his result is */
 const playoffOf = () => {
@@ -742,6 +754,111 @@ async function pressAt(page, sel) {
   if (r.y < 0 || r.y > r.vh) { await page.locator(sel).scrollIntoViewIfNeeded(); return pressAt(page, sel); }
   await page.mouse.click(r.x, r.y);
   await page.waitForTimeout(1100);
+}
+
+const opponentRecord = '[data-nfl-opponent-record]';
+
+function opponentFromSave(raw) {
+  const { league, myTeam, playoffs } = JSON.parse(raw);
+  const regular = league.week <= PO.REGULAR_WEEKS;
+  let game;
+  let round;
+  if (regular) {
+    game = league.schedule[league.week - 1].find(({ home, away }) => home === myTeam || away === myTeam);
+    round = `Week ${league.week}`;
+  } else if (playoffs) {
+    const format = PO.NFL_POSTSEASON.formatFor(league.season);
+    const week = PO.bracketWeek(format, playoffs);
+    const pair = week === null ? null : PO.bracketPairings(format, playoffs, week)?.find(row => row.homeId === myTeam || row.awayId === myTeam);
+    if (pair) {
+      game = { home: pair.homeId, away: pair.awayId };
+      round = format.ties.find(row => row.id === pair.id).round;
+    }
+  }
+  if (!game) return null;
+  const teamName = id => {
+    const { city, name } = PO.FO_TEAM_MAP.get(id);
+    return `${city} ${name}`;
+  };
+  const id = game.home === myTeam ? game.away : game.home;
+  const { wins, losses } = league.teams[id];
+  return {
+    stage: regular ? 'regular' : 'postseason',
+    matchup: regular ? `${round}: ${teamName(game.away)} at ${teamName(game.home)}` : `Your game: the ${round}.`,
+    record: `${regular ? '' : `${teamName(id)} · `}Regular season record · ${wins} ${wins === 1 ? 'win' : 'wins'}, ${losses} ${losses === 1 ? 'loss' : 'losses'}`,
+  };
+}
+
+async function checkOpponent(page, expected, label) {
+  const record = page.locator(opponentRecord);
+  if (!expected) {
+    say(20, await record.count() === 0, `${label}: the saved round has no opponent`);
+    return;
+  }
+  const rendered = await record.count() === 1 && await record.isVisible() && await record.evaluate(node => ({
+    stage: node.getAttribute('data-nfl-opponent-stage'),
+    text: node.innerText.replace(/\s+/g, ' ').trim(),
+    fits: node.scrollWidth <= node.clientWidth + 1,
+  }));
+  const matchup = (await state(page)).matchup;
+  say(20, matchup === expected.matchup && rendered && rendered.stage === expected.stage && rendered.text === expected.record && rendered.fits,
+    `${label}: expected ${expected.matchup} and ${expected.record}; read ${rendered?.text || 'no visible record'}`);
+}
+
+async function opponentWalk(browser, size) {
+  const { ctx, page, errors } = await newPage(browser, size);
+  try {
+    const origin = new URL(BASE).origin;
+    await ctx.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    await loadSave(page, FIXTURES.A);
+    const regular = opponentFromSave((await saved(page)).raw);
+    if (regular?.stage !== 'regular') throw new Error('The Week 17 fixture is missing.');
+    await checkOpponent(page, regular, `${size.w}px opening Week 17`);
+
+    if (!CONTROL) {
+      await pressAt(page, '[data-press="week"]');
+      const bye = await saved(page);
+      if (bye.week !== PO.REGULAR_WEEKS + 1 || opponentFromSave(bye.raw)) throw new Error('Week 17 did not reach the playoff bye.');
+      await checkOpponent(page, null, `${size.w}px top-seed bye`);
+    }
+
+    await loadSave(page, FIXTURES.C);
+    const before = (await saved(page)).raw;
+    const wildCard = opponentFromSave(before);
+    if (wildCard?.stage !== 'postseason') throw new Error('The saved Wild Card pairing is missing.');
+    if (CONTROL === 'missing-opponent-record') {
+      if (failures || realErrors(errors).length) throw new Error('The opponent control reached a failed setup check.');
+      const record = page.locator(opponentRecord);
+      if (!await record.isVisible() || (await record.innerText()).replace(/\s+/g, ' ').trim() !== wildCard.record
+        || await record.getAttribute('data-nfl-opponent-stage') !== 'postseason') {
+        throw new Error('The control needs the correct visible Wild Card record before it can remove it.');
+      }
+      await record.evaluate(node => node.remove());
+      if (await record.count() !== 0 || (await saved(page)).raw !== before) throw new Error('The control did not isolate the rendered record.');
+    }
+    await checkOpponent(page, wildCard, `${size.w}px saved Wild Card round`);
+    if (CONTROL) return;
+
+    await pressAt(page, '[data-watch-round]');
+    await page.locator('[data-match-clock]').waitFor();
+    const accepted = (await saved(page)).raw;
+    if (JSON.parse(accepted).playoffs.played.length <= JSON.parse(before).playoffs.played.length) {
+      throw new Error('The watched playoff round did not advance the saved bracket.');
+    }
+    await checkOpponent(page, wildCard, `${size.w}px during the Wild Card watch`);
+    await page.locator('[data-gameday-speed="Results"]').click();
+    await page.locator('[data-gameday-final]').waitFor();
+    const next = opponentFromSave(accepted);
+    await checkOpponent(page, next, `${size.w}px at playoff full time`);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.locator('button:has-text("This week")').click();
+    await page.locator('[data-bracket]').waitFor();
+    await checkOpponent(page, next, `${size.w}px after reopening the playoff save`);
+    say(20, (await saved(page)).raw === accepted, `${size.w}px watch and reopening preserved the accepted save bytes`);
+    say(0, realErrors(errors).length === 0, `${size.w}px opponent walk had no page error`);
+  } finally {
+    await ctx.close();
+  }
 }
 
 /* 12's reveal (the ruling of Round 1307's review): from sm up, after the FIRST press of a visit, the first button is on
@@ -1112,12 +1229,16 @@ async function playoffsWalk(browser, size) {
 let crashed = null;
 const browser = await chromium.launch();
 try {
-  for (const size of SIZES) await walk(browser, size);
-  await reducedWalk(browser, SIZES[1]);
-  await ownerAndSeedWalk(browser, SIZES[1]);
-  for (const size of SIZES) await playoffsWalk(browser, size);
-  await revealPass(browser, { w: 1280, h: 900 });
-  await landscapePass(browser, { w: 844, h: 390 });
+  if (OPPONENTS_ONLY) {
+    for (const size of (CONTROL ? [SIZES[1]] : SIZES.slice(1))) await opponentWalk(browser, size);
+  } else {
+    for (const size of SIZES) await walk(browser, size);
+    await reducedWalk(browser, SIZES[1]);
+    await ownerAndSeedWalk(browser, SIZES[1]);
+    for (const size of SIZES) await playoffsWalk(browser, size);
+    await revealPass(browser, { w: 1280, h: 900 });
+    await landscapePass(browser, { w: 844, h: 390 });
+  }
 } catch (e) {
   crashed = e;
 } finally {

@@ -148,6 +148,20 @@
    pool at every generated call (it draws nothing): the pool mean goes to
    8,547 (r1318-fix-a), and it fails check 5 and nothing else.
 
+   COMPETITION RECEIPTS (2026-12-13). On the four original seeds x 24
+   careers, be92b9da has 63,445 code units in the former rest. Settled
+   Community Shield, Nations League, 2025 Club World Cup and German Supercup
+   records and the two upcoming supercup qualifications account for 18,845.
+   They are measured separately, including their property names and any
+   pending season copies. The remaining 44,600 uses the unchanged old
+   band, as does the 45,694 measured on the original 9e4052ca source.
+   Mean code units per recorded field, by seed: Shield 868-869 (1,349
+   fields), Nations League 1,638-1,691 (278), Club World Cup 4,728-4,852 (14),
+   German Supercup 859-890 (30), upcoming Shield 402-409 (96), upcoming German
+   Supercup 416-428 (96). The limits give about half again over the largest
+   seeded mean. =cwccopy duplicates every saved Club World Cup campaign in
+   the bundled engine, and must fail only its own campaign budget.
+
    Run: node scripts/simCareerStory.mjs [careersPerSeed]
    Reads no network: fetch is replaced with a thrower before the engine loads. */
 import { build } from "esbuild";
@@ -167,6 +181,7 @@ const RESET = "s.age += 1; s.story = archiveSeasonStory(s); s.events = [];";
 const WORLD_FILTER = ".filter(m => m.from === snapshot.league);";
 const CUP_COPY = "if (uclResult.qualified) season.clubCupRun = JSON.parse(JSON.stringify(s.lastUCLResult)) as UCLResult;";
 const POOL_WRITE = "    state.generatedBallonPool = pool;";
+const CLUB_WORLD_CUP_WRITE = "season.clubWorldCup = clubWorldCup;";
 const MUTATIONS = {
   reset: { anchor: RESET, count: 2, apply: src => { const i = src.lastIndexOf(RESET); return src.slice(0, i) + "s.age += 1; s.events = [];" + src.slice(i + RESET.length); } },
   cap: { anchor: "export const STORY_LINES_PER_SEASON = 40;", count: 1, apply: src => src.replace("export const STORY_LINES_PER_SEASON = 40;", "export const STORY_LINES_PER_SEASON = 5;") },
@@ -180,8 +195,9 @@ const MUTATIONS = {
   cuptwice: { anchor: CUP_COPY, count: 1, apply: src => src.replace(CUP_COPY, CUP_COPY + " if (season.clubCupRun) (season.clubCupRun as unknown as Record<string, unknown>).again = JSON.parse(JSON.stringify(s.lastUCLResult));") },
   /* Round 1318: the saved pool of made up Ballon d'Or rivals carries a second copy of its entries */
   poolcopy: { anchor: POOL_WRITE, count: 1, apply: src => src.replace(POOL_WRITE, POOL_WRITE + " (pool as unknown as Record<string, unknown>).again = JSON.parse(JSON.stringify(pool.entries));") },
+  cwccopy: { anchor: CLUB_WORLD_CUP_WRITE, count: 1, apply: src => src.replace(CLUB_WORLD_CUP_WRITE, CLUB_WORLD_CUP_WRITE + " Object.assign(clubWorldCup, { again: JSON.parse(JSON.stringify(clubWorldCup)) });") },
 };
-const EXPECT_FAIL = { reset: "completeness", cap: "completeness", draw: "draws", wipe: "log", worldmoves: "parts", cuptwice: "parts", poolcopy: "parts" };
+const EXPECT_FAIL = { reset: "completeness", cap: "completeness", draw: "draws", wipe: "log", worldmoves: "parts", cuptwice: "parts", poolcopy: "parts", cwccopy: "parts" };
 if (CONTROL && !MUTATIONS[CONTROL]) { console.error(`unknown CAREER_STORY_CONTROL ${CONTROL}`); process.exit(2); }
 
 const original = fs.readFileSync(ENGINE, "utf8");
@@ -327,25 +343,57 @@ const PART_BANDS = {
 /* Seasons a career that must stand behind a part's mean (measured 4.8 to 7.2
    with cup games, 5.6 to 7.3 with a division). */
 const PART_FLOORS = { cupRows: 2, divisionRows: 3 };
+const SEASON_COMPETITION_LIMITS = { extraCups: 1350, nationsLeague: 2550, clubWorldCup: 7300, germanSupercup: 1350 };
+const QUALIFICATION_LIMITS = { extraCupQualification: 650, germanSupercupQualification: 650 };
+const COMPETITION_LIMITS = { ...SEASON_COMPETITION_LIMITS, ...QUALIFICATION_LIMITS };
+const competitionTotals = () => Object.fromEntries(Object.keys(COMPETITION_LIMITS).map(name => [name, { bytes: 0, fields: 0 }]));
 
 /* Check 5: the save in the parts the Soccer Career train made of it. The two
    things it keeps on a season row, the career's ten divisions, and the rest,
    which is everything the save held before the train. */
 const bytesOf = v => (v === undefined ? 0 : JSON.stringify(v).length);
+function measureFields(record, limits, totals) {
+  const core = { ...record };
+  let remaining = bytesOf(core);
+  for (const name of Object.keys(limits)) {
+    if (core[name] === undefined) continue;
+    delete core[name];
+    const next = bytesOf(core);
+    totals[name].bytes += remaining - next;
+    totals[name].fields++;
+    remaining = next;
+  }
+  return core;
+}
+
 function saveParts(s) {
   const cupRows = s.seasons.filter(r => r.clubCupRun);
   const divisionRows = s.seasons.filter(r => r.leagueWorld);
+  const previousRest = { ...s, leagueWorld: undefined, generatedBallonPool: undefined,
+    seasons: s.seasons.map(r => ({ ...r, clubCupRun: undefined, leagueWorld: undefined })) };
+  const competition = competitionTotals();
+  const rest = bytesOf(measureFields({
+    ...previousRest,
+    seasons: previousRest.seasons.map(row => measureFields(row, SEASON_COMPETITION_LIMITS, competition)),
+    pendingSummary: previousRest.pendingSummary == null ? previousRest.pendingSummary
+      : measureFields(previousRest.pendingSummary, SEASON_COMPETITION_LIMITS, competition),
+  }, QUALIFICATION_LIMITS, competition));
+  const previousRestBytes = bytesOf(previousRest);
+  if (rest + Object.values(competition).reduce((total, part) => total + part.bytes, 0) !== previousRestBytes) {
+    throw new Error("Competition field sizes did not reconcile with the previous rest.");
+  }
   return {
     cup: cupRows.reduce((n, r) => n + bytesOf(r.clubCupRun), 0), cupRows: cupRows.length,
     division: divisionRows.reduce((n, r) => n + bytesOf(r.leagueWorld), 0), divisionRows: divisionRows.length,
     ten: bytesOf(s.leagueWorld),
     pool: bytesOf(s.generatedBallonPool),
-    rest: bytesOf({ ...s, leagueWorld: undefined, generatedBallonPool: undefined, seasons: s.seasons.map(r => ({ ...r, clubCupRun: undefined, leagueWorld: undefined })) }),
+    rest, previousRestBytes, competition,
   };
 }
 
 const fails = { completeness: [], draws: [], size: [], log: [], parts: [] };
-const part = { cup: 0, cupRows: 0, division: 0, divisionRows: 0, ten: 0, pool: 0, rest: 0 };
+const part = { cup: 0, cupRows: 0, division: 0, divisionRows: 0, ten: 0, pool: 0, rest: 0, previousRestBytes: 0 };
+const competition = competitionTotals();
 const partBySeed = { ...part };
 let loans = 0, transfers = 0;
 let careers = 0, seasonsKept = 0, linesKept = 0, linesWritten = 0, liveLines = 0, cut = 0;
@@ -380,6 +428,10 @@ for (const seed of SEEDS) {
     saves.push(bytes);
     const p = saveParts(a.s);
     for (const k of Object.keys(part)) part[k] += p[k];
+    for (const [name, values] of Object.entries(p.competition)) {
+      competition[name].bytes += values.bytes;
+      competition[name].fields += values.fields;
+    }
   }
   const n = careers - bySeed.careers, sb = storyBytes - bySeed.storyBytes, ss = seasonsKept - bySeed.seasons, vb = saveBytes - bySeed.saveBytes;
   console.log(`seed ${seed}: ${n} careers, story ${(sb / Math.max(1, ss)).toFixed(0)} bytes a season, ${(ss / Math.max(1, n)).toFixed(1)} seasons a career, save mean ${(vb / Math.max(1, n)).toFixed(0)} bytes`);
@@ -408,6 +460,11 @@ for (const [name, value] of Object.entries(partMeans)) {
 }
 if (part.cupRows < careers * PART_FLOORS.cupRows) fails.parts.push(`only ${part.cupRows} seasons with continental cup games over ${careers} careers: too few to measure`);
 if (part.divisionRows < careers * PART_FLOORS.divisionRows) fails.parts.push(`only ${part.divisionRows} seasons with a division over ${careers} careers: too few to measure`);
+for (const [name, { bytes, fields }] of Object.entries(competition)) {
+  if (fields && bytes / fields > COMPETITION_LIMITS[name]) {
+    fails.parts.push(`${name} mean ${(bytes / fields).toFixed(0)} outside its ${COMPETITION_LIMITS[name]} code unit limit`);
+  }
+}
 
 saves.sort((x, y) => x - y);
 console.log(`moves the log check saw: ${transfers} signings, ${loans} loans`);
@@ -415,6 +472,10 @@ console.log(`careers ${careers} (${SEEDS.length} seeds x ${PER_SEED}), story sea
 console.log(`baseline before Round 974: a finished career could read ${liveLines} of ${linesWritten} lines (${(100 * liveLines / Math.max(1, linesWritten)).toFixed(1)}%); now ${linesKept + liveLines} (${(100 * (linesKept + liveLines) / Math.max(1, linesWritten)).toFixed(1)}%)`);
 console.log(`size: story ${perSeason.toFixed(0)} bytes a season, save mean ${meanSave.toFixed(0)} bytes, median ${saves[Math.floor(saves.length / 2)]}`);
 console.log(`parts: rest mean ${partMeans.restBytesMean.toFixed(0)} bytes (the save before the train's parts), cup games ${partMeans.cupBytesPerSeason.toFixed(0)} bytes a season over ${part.cupRows} seasons, division ${partMeans.divisionBytesPerSeason.toFixed(0)} bytes a season over ${part.divisionRows} seasons, ten divisions mean ${partMeans.tenDivisionsBytesMean.toFixed(0)} bytes, award pool mean ${partMeans.poolBytesMean.toFixed(0)} bytes`);
+console.log(`previous rest mean ${(part.previousRestBytes / Math.max(1, careers)).toFixed(0)} code units, reconciled for every save`);
+for (const [name, { bytes, fields }] of Object.entries(competition)) {
+  if (fields) console.log(`${name}: ${(bytes / fields).toFixed(0)} code units a field over ${fields} records, mean ${(bytes / careers).toFixed(0)} per career`);
+}
 for (const [name, list] of Object.entries(fails)) {
   console.log(`check ${name}: ${list.length === 0 ? "ok" : `FAIL (${list.length})`}`);
   for (const f of list.slice(0, 5)) console.log(`  ${f}`);
@@ -422,6 +483,10 @@ for (const [name, list] of Object.entries(fails)) {
 const failed = Object.keys(fails).filter(k => fails[k].length > 0);
 if (CONTROL) {
   const want = EXPECT_FAIL[CONTROL];
+  if (CONTROL === "cwccopy" && (failed.length !== 1 || fails.parts.length !== 1 || !fails.parts[0].startsWith("clubWorldCup mean "))) {
+    console.log("simCareerStory control cwccopy: DID NOT ISOLATE the Club World Cup budget");
+    process.exit(1);
+  }
   if (failed.includes(want)) { console.log(`simCareerStory control ${CONTROL}: fired, check ${want} failed as it must (failed: ${failed.join(", ")})`); process.exit(0); }
   console.log(`simCareerStory control ${CONTROL}: DID NOT FIRE, check ${want} stayed green`); process.exit(1);
 }

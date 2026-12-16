@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { GameNavbar } from '@/components/game/GameNavbar';
 import NbaSharedSeasonEntry, { NbaSharedSeasonLink } from '@/components/nba-shared-season/NbaSharedSeasonEntry';
 import { GameHelp } from '@/components/game/GameHelp';
@@ -12,7 +12,8 @@ import { nbaIntlHelpRules } from '@/lib/nbaCareerIntlRules';
 import UsCareerCreator, { emptyUsCareerDraft } from '@/components/us-career/UsCareerCreator';
 import type { UsCareerStart } from '@/components/us-career/UsCareerBoard';
 import { NBA_CAREER_CREATE, NBA_CAREER_SAVE_KEY } from '@/lib/nbaCareerCreation';
-import { clearUsCareerCreatorDraft, keepUsCareerCreatorDraft, readUsCareerCreatorDraft } from '@/lib/usCareerCreatorDraft';
+import { clearUsCareerCreatorDraft, readUsCareerCreatorDraft } from '@/lib/usCareerCreatorDraft';
+import { useUsCareerCreatorDraftSave } from '@/hooks/useUsCareerCreatorDraftSave';
 import { hallWallKey } from '@/lib/usCareerHallWallKey';
 import { GameNav } from '@/components/game/GameNav';
 import PageSeo from '@/components/seo/PageSeo';
@@ -28,16 +29,11 @@ function NbaCareerEntry() {
   });
   const [restored] = useState(() => saved ? null : readUsCareerCreatorDraft('nba', NBA_CAREER_CREATE, NBA_CAREER_SAVE_KEY));
   const [draft, setDraft] = useState(() => restored?.draft ?? emptyUsCareerDraft(NBA_CAREER_CREATE));
-  const initialDraft = useRef(draft);
-  const savedDraft = useRef(restored?.raw ?? null);
   const [opened, setOpened] = useState<{ Board: Awaited<ReturnType<typeof loadBoard>>['default']; entry: UsCareerStart } | null>(null);
   const loading = useRef(false);
   const [status, setStatus] = useState<'loading' | 'error' | null>(null);
-  useLayoutEffect(() => {
-    if (saved || opened || draft === initialDraft.current) return;
-    const bytes = JSON.stringify(draft);
-    if (bytes !== savedDraft.current && keepUsCareerCreatorDraft('nba', NBA_CAREER_SAVE_KEY, savedDraft.current, bytes)) savedDraft.current = bytes;
-  }, [draft, opened, saved]);
+  const { storedDraft: savedDraft, status: creatorDraftStatus, retry: retryCreatorDraft } =
+    useUsCareerCreatorDraftSave('nba', NBA_CAREER_SAVE_KEY, draft, restored?.raw ?? null, !saved && !opened);
 
   if (saved) return <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">Opening your career…</p>}><SavedBoard /></Suspense>;
   if (opened) return <opened.Board entry={opened.entry} />;
@@ -58,6 +54,8 @@ function NbaCareerEntry() {
   return <UsCareerCreator sport="nba" create={NBA_CAREER_CREATE} draft={draft} setDraft={setDraft}
     onBeginProspect={() => start('prospect')} onEnterDraft={() => start('draft')}
     creatorSaveNote="Your setup stays in this browser if you leave before starting."
+    setupSaveStatus={creatorDraftStatus}
+    onRetrySetupSave={retryCreatorDraft}
     pending={status === 'loading'}
     draftStatus={status === 'loading' ? 'Opening the draft…' : status === 'error' ? 'The draft could not load. Try again.' : undefined} />;
 }

@@ -20,11 +20,11 @@
       for every played row and null for every row nobody played, so a 0.0 can
       never be printed; plus synthetic BANNED, BANNED (PED), PRISON, CONVICTED,
       retired and apps 0 rows, so the check has teeth whatever the seeds reach;
-   3. the stream did not move, with no frozen baseline: the engine and a copy
-      without the stamp run the same 16 seeds side by side, and at every step
-      they make the same number of Math.random calls and, once ovr is taken off
-      season shaped objects, reach the same state. A later round that moves the
-      stream moves both engines, so this never goes stale;
+   3. the stream and state agree for the same 16 seeds, step by step. On the
+      certified historical tree the original counterfactual removes the stamp.
+      Today's continental rules consume it, so the current counterfactual
+      independently computes the same stamp and compares the complete state
+      and draw values, including those continental results;
    4. old saves: played careers with ovr deleted everywhere (section 3 is what
       makes that an exact stand in for a save from before this round) pass
       isSoccerCareerSave, come out of repairCareer with their rows unchanged,
@@ -65,8 +65,15 @@
    is missing or doubled, the name is unknown, nothing went red, or the red set
    is any other set.
 
-   Run: node scripts/simCareerSeasonRatings.mjs */
+   Run: node scripts/simCareerSeasonRatings.mjs
+   --historical replays the original five checks and controls on their exact
+   authored Git tree. --verify-historical-pin checks those Git objects only.
+   --modern-only isolates the current checkpoint and campaign proof. Set
+   SIM_SEASON_RATINGS_MODERN_CONTROL=opening there to replace the weighted
+   stamp with opening overall and check that the modern proof rejects it. */
+import assert from 'node:assert/strict';
 import { build } from 'esbuild';
+import { openSeasonRatingsHistory } from './lib/careerSeasonRatingsHistory.mjs';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import fs from 'node:fs';
@@ -74,20 +81,38 @@ import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ENGINE_FILE = path.join(ROOT, 'src/lib/soccerCareerEngine.ts');
-const RATINGS_FILE = path.join(ROOT, 'src/lib/careerSeasonRatings.ts');
+const ENGINE_PATH = 'src/lib/soccerCareerEngine.ts';
+const RATINGS_PATH = 'src/lib/careerSeasonRatings.ts';
+const ENGINE_FILE = path.join(ROOT, ENGINE_PATH);
+const RATINGS_FILE = path.join(ROOT, RATINGS_PATH);
 const CONTROL = process.env.SIM_SEASON_RATINGS_CONTROL || '';
+const MODERN_CONTROL = process.env.SIM_SEASON_RATINGS_MODERN_CONTROL || '';
+const PIN_CONTROL = process.env.SIM_SEASON_RATINGS_PIN_CONTROL || '';
+const args = process.argv.slice(2);
+const PIN_ONLY = args.includes('--verify-historical-pin');
+const MODERN_ONLY = args.includes('--modern-only');
+const HISTORICAL = args.includes('--historical');
+assert(!MODERN_CONTROL || (MODERN_ONLY && !HISTORICAL && !CONTROL && MODERN_CONTROL === 'opening'), 'Use opening only with the isolated modern proof');
+assert(!PIN_CONTROL || (PIN_ONLY && PIN_CONTROL === 'wrong-commit'), 'Use wrong-commit only with the historical pin check');
+assert(!MODERN_ONLY || (!HISTORICAL && !CONTROL), 'The original controls run with the five-section proof');
+const history = HISTORICAL || PIN_ONLY ? openSeasonRatingsHistory(ROOT, !!PIN_CONTROL) : null;
+if (history) console.log('Certified ratings history: ' + history.commit + ', tree ' + history.tree + ', original runner ' + history.runner);
+if (PIN_ONLY) process.exit(0);
 /* An argument shifts every seed, so the floors can be measured over several draws. */
-const SEED0 = Number(process.argv[2] || 0) * 1000003;
+const SEED0 = Number(args.find(arg => !arg.startsWith('--')) || 0) * 1000003;
 
-const ENGINE_SRC = fs.readFileSync(ENGINE_FILE, 'utf8').replace(/\r\n/g, '\n');
-const RATINGS_SRC = fs.readFileSync(RATINGS_FILE, 'utf8').replace(/\r\n/g, '\n');
-const STAMP = '    ovr: overall,\n';
+const source = file => (history ? history.read(file) : fs.readFileSync(path.join(ROOT, file), 'utf8')).replace(/\r\n/g, '\n');
+const ENGINE_SRC = source(ENGINE_PATH);
+const RATINGS_SRC = source(RATINGS_PATH);
+const stampValue = history ? 'overall' : 'effectiveOvr';
+const STAMP = '    ovr: ' + stampValue + ',\n';
+/* The weights here are separate from the engine's seasonAverageOvr calculation. */
+const REFERENCE_STAMP = '    ovr: ratingPath ? Math.round(ratingPath.reduce((sum, point, i) => sum + point * (i === 0 || i === 4 ? 1 : 2), 0) / 8) : overall,\n';
 const APPEND = '  s.seasons = [...s.seasons, season];\n';
 const CONTROLS = {
   nofield: { file: 'engine', from: STAMP, to: '', red: [1, 4] },
   aftergrowth: { file: 'engine', from: APPEND, to: '  season.ovr = s.overall;\n' + APPEND, red: [1] },
-  stream: { file: 'engine', from: STAMP, to: '    ovr: overall + 0 * Math.random(),\n', red: [3] },
+  stream: { file: 'engine', from: STAMP, to: '    ovr: ' + stampValue + ' + 0 * Math.random(),\n', red: [3] },
   guess: { file: 'ratings', from: 'ovr: readOvr(row.ovr),', to: 'ovr: readOvr(row.ovr) ?? 75,', red: [4] },
   trackedfrom: { file: 'ratings', from: 'return first > 0 ? played[first].year : null;', to: 'return first >= 0 ? played[first].year : null;', red: [4] },
   zerorating: {
@@ -112,8 +137,8 @@ function swap(src, from, to, label) {
   return src.replace(from, () => to);
 }
 if (CONTROL && !CONTROLS[CONTROL]) { console.error(`unknown control ${CONTROL} (known: ${Object.keys(CONTROLS).join(', ')})`); process.exit(2); }
-/* the stamp itself must be there, or section 3 compares the engine with itself */
-const BASE_SRC = swap(ENGINE_SRC, STAMP, '', 'the stamp');
+/* The stamp must occur once in either source so the comparison changes actual code. */
+const BASE_SRC = swap(ENGINE_SRC, STAMP, history ? '' : REFERENCE_STAMP, 'the stamp');
 let CUR_ENGINE = ENGINE_SRC;
 let CUR_RATINGS = RATINGS_SRC;
 if (CONTROL) {
@@ -123,12 +148,11 @@ if (CONTROL) {
   console.log(`CONTROL ${CONTROL}: expected red set {${c.red.join(', ')}}`);
 }
 
-/* Two bundles from source, the way simCareerKeepPlaying builds its two
-   engines: CUR is the tree (or the control's copy of it), BASE is the same
-   engine without the stamp, for section 3. The entry stubs localStorage
-   because the engine's import chain reaches the Supabase client module, which
-   reads it as it loads. Nothing here fetches anything. */
-const TMP = fs.mkdtempSync(path.join(process.env.TEMP || process.env.TMP || os.tmpdir(), 'sc-seasonratings-'));
+/* Bind the measured engine and the appropriate reference from the same source tree.
+   The engine's Supabase import reads localStorage while loading, so give it an empty store. */
+const tempRoot = fs.realpathSync(os.tmpdir());
+const TMP = fs.mkdtempSync(path.join(tempRoot, 'sc-seasonratings-'));
+assert.equal(path.dirname(fs.realpathSync(TMP)), tempRoot);
 const fwd = p => p.replaceAll('\\', '/');
 async function bundle(name, engineSrc, ratingsSrc) {
   const entry = path.join(TMP, `${name}-entry.mjs`);
@@ -142,7 +166,7 @@ async function bundle(name, engineSrc, ratingsSrc) {
   await build({
     entryPoints: [entry], bundle: true, format: 'esm', platform: 'node',
     outfile: out, logLevel: 'error', alias: { '@': path.join(ROOT, 'src') },
-    plugins: [{
+    plugins: history ? [history.plugin(new Map([[ENGINE_PATH, engineSrc], [RATINGS_PATH, ratingsSrc]]))] : [{
       name: 'swap-sources',
       setup(b) {
         b.onLoad({ filter: /[\\/]src[\\/]lib[\\/]soccerCareerEngine\.ts$/ }, () => ({ contents: engineSrc, loader: 'ts', resolveDir: path.join(ROOT, 'src/lib') }));
@@ -152,9 +176,18 @@ async function bundle(name, engineSrc, ratingsSrc) {
   });
   return import(pathToFileURL(out).href);
 }
-const CUR = await bundle('current', CUR_ENGINE, CUR_RATINGS);
-const BASE = await bundle('base', BASE_SRC, RATINGS_SRC);
-fs.rmSync(TMP, { recursive: true, force: true });
+let CUR, BASE, STREAM_ENGINE;
+try {
+  const engine = MODERN_CONTROL ? swap(ENGINE_SRC, STAMP, '    ovr: overall,\n', 'modern opening instead of weighted') : CUR_ENGINE;
+  CUR = await bundle('current', engine, CUR_RATINGS);
+  BASE = await bundle('base', BASE_SRC, RATINGS_SRC);
+  // Deliberately missing or restamped OVR tests the reader/receipt assertions. New competitors use that receipt,
+  // so only the stream control changes the current state/draw comparison arm.
+  STREAM_ENGINE = !history && (CONTROL === 'nofield' || CONTROL === 'aftergrowth')
+    ? await bundle('healthy-stream', ENGINE_SRC, RATINGS_SRC) : CUR;
+} finally {
+  fs.rmSync(TMP, { recursive: true, force: true });
+}
 const R = CUR.R;
 const NEED = ['initCareer', 'advanceYouthYear', 'acceptOffer', 'advanceProSeason', 'dismissSummary', 'dismissNewspaper', 'declineRetirementSuggestion', 'acceptRetirementSuggestion', 'repairCareer', 'isSoccerCareerSave'];
 for (const k of NEED) if (typeof CUR[k] !== 'function') { console.error(`engine export missing: ${k}, so nothing below measures anything`); process.exit(1); }
@@ -164,6 +197,7 @@ const clubs = CUR.FALLBACK_CLUBS;
 /* A seeded generator that also counts its calls, and a frozen clock, so the
    two engines can be compared step for step. */
 let calls = 0;
+let drawValues = null;
 function seedRandom(n) {
   let seed = n | 0;
   calls = 0;
@@ -172,7 +206,9 @@ function seedRandom(n) {
     seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    const value = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    drawValues?.push(value);
+    return value;
   };
 }
 const REAL_RANDOM = Math.random;
@@ -183,11 +219,11 @@ const stats = v => ({ pace: v, shooting: v, passing: v, dribbling: v, defending:
 
 /* simCareerLeagueFinish's full phase switch, with the retirement question
    answered by policy: 'accept' retires, 'decline' plays on (Keep Playing). */
-function step(E, s, policy) {
+function step(E, s, policy, modern) {
   switch (s.phase) {
-    case 'youth': return E.advanceYouthYear(s, clubs);
+    case 'youth': return modern ? E.advanceYouthYear(s, clubs, true) : E.advanceYouthYear(s, clubs);
     case 'contract_offer': { const offers = s.pendingOffers || []; return offers.length ? E.acceptOffer(s, offers[0]) : { ...s, phase: 'playing' }; }
-    case 'playing': return E.advanceProSeason(s, clubs);
+    case 'playing': return modern ? E.advanceProSeason(s, clubs, true) : E.advanceProSeason(s, clubs);
     case 'newspaper': return E.dismissNewspaper(s);
     case 'season_summary': return E.dismissSummary(s, clubs);
     case 'international_debut': return E.dismissDebut(s, clubs);
@@ -208,7 +244,7 @@ function step(E, s, policy) {
       return E.applyEventChoice(s, ev.choices.length - 1, clubs);
     }
     case 'contract_expiring': case 'transfer_window': return E.stayAtClub(s);
-    default: { const n = E.advanceProSeason(s, clubs); return n.phase === s.phase ? { ...n, retired: true } : n; }
+    default: { const n = modern ? E.advanceProSeason(s, clubs, true) : E.advanceProSeason(s, clubs); return n.phase === s.phase ? { ...n, retired: true } : n; }
   }
 }
 
@@ -216,7 +252,7 @@ function step(E, s, policy) {
    holds rehabFragility at the engine's own cap (0.06) before every season so
    the injury fleet reaches severe injuries often. Stops when retired, at
    `until`, or at the guard. */
-function runCareer(E, seed, { era, startYear, position, ovr = 64, policy = 'accept', fragile = false, until = null, onStep = null, from = null }) {
+function runCareer(E, seed, { era, startYear, position, ovr = 64, policy = 'accept', fragile = false, until = null, onStep = null, from = null, modern = false }) {
   seedRandom(seed);
   try {
     let s = from ?? E.initCareer(`Rate ${seed}`, 'England', position, era, stats(ovr), ovr, startYear, clubs, null, 82);
@@ -224,7 +260,7 @@ function runCareer(E, seed, { era, startYear, position, ovr = 64, policy = 'acce
       if (until && until(s)) break;
       if (fragile && s.phase === 'playing') s = { ...s, rehabFragility: 0.06 };
       const prev = { overall: s.overall, len: (s.seasons || []).length, phase: s.phase };
-      const next = step(E, s, policy);
+      const next = step(E, s, policy, modern);
       if (onStep) onStep(prev, next);
       s = next;
     }
@@ -240,7 +276,16 @@ let section = 0;
 const fail = m => { failures += 1; red.add(section); if (failures <= 30) console.error('  FAIL: ' + m); };
 const floorCheck = (n, floor, what) => { if (n < floor) fail(`${what}: ${n}, under the floor of ${floor}, so this part measured too little to mean anything`); };
 
-/* ── the fleets, all on the current engine ── */
+/* The original counterfactual omitted ovr and the separately keyed domestic cupRun only on season rows.
+   Current comparisons retain both fields and all dependent results. */
+const isSeasonRow = o => o && typeof o === 'object' && 'rating' in o && 'leagueTitle' in o;
+const digest = s => crypto.createHash('sha256').update(history
+  ? JSON.stringify(s, function (k, v) { return (k === 'ovr' || k === 'cupRun') && isSeasonRow(this) ? undefined : v; })
+  : JSON.stringify(s)).digest('hex');
+
+if (MODERN_ONLY) runModernProof();
+
+/* ── the original fleets, with their historical/default season action ── */
 const ERAS = [[2020, '2020-24'], [1990, '1990-94']];
 const PER = 4;
 const kinds = { normal: 0, injury: 0, keep: 0 };
@@ -335,35 +380,33 @@ for (const [r, band] of [[3, 'poor'], [6.3, 'poor'], [6.4, 'ok'], [6.7, 'ok'], [
 }
 
 section = 3;
-console.log('3) the stream did not move: the engine and a copy without the stamp, side by side');
-/* ovr leaves season shaped objects only (they carry both rating and
-   leagueTitle, which also covers pendingSummary); everywhere else it stays in. */
-const isSeasonRow = o => o && typeof o === 'object' && 'rating' in o && 'leagueTitle' in o;
-/* Release AI note: Round 1041's cup run reads the stamp on purpose (each tie's
-   odds use the overall he had that season, season.ovr ?? s.overall), so the
-   copy without the stamp draws a different cupRun on rows where growth moved
-   s.overall. That run comes from its own keyed generator and never touches the
-   main stream (simCareerDomesticCup section 1 proves it: 0 Math.random count
-   differences over 2400 seasons), and this section's question is the stream,
-   so cupRun on a season row is left out of the digest beside ovr. The call
-   counts are still compared at every step. */
-const digest = s => crypto.createHash('sha256').update(JSON.stringify(s, function (k, v) { return (k === 'ovr' || k === 'cupRun') && isSeasonRow(this) ? undefined : v; })).digest('hex').slice(0, 16);
-function trace(E, seed, policy) {
-  const out = [];
-  runCareer(E, seed, { era: '2020-24', startYear: 2020, position: POSITIONS[seed % POSITIONS.length], ovr: 64, policy, onStep: (_p, next) => out.push(`${calls}:${digest(next)}`) });
-  return out;
+console.log(history ? '3) the original stream: engine and exact no-stamp copy, side by side' : '3) current full state and draw stream against an independent rating stamp');
+function trace(E, seed, policy, modern = false) {
+  const out = [], tape = [];
+  let continental = 0, weighted = 0;
+  drawValues = history ? null : tape;
+  try {
+    runCareer(E, seed, { era: '2020-24', startYear: 2020, position: POSITIONS[seed % POSITIONS.length], ovr: 64, policy, modern, onStep: (prev, next) => {
+      out.push(calls + ':' + digest(next));
+      if (modern) for (const row of next.seasons.slice(prev.len)) {
+        if (row.clubCupRun?.matches?.length || row.clubCupRun?.firstStage?.stages?.length) continental++;
+        if (row.type === 'playing' && row.ratingPath && row.ovr !== row.ratingPath[0]) weighted++;
+      }
+    } });
+    return { out, tape, continental, weighted };
+  } finally { drawValues = null; }
 }
 const DIGEST_SEEDS = 16;
 let stepsCompared = 0, careersEqual = 0;
 for (let i = 1; i <= DIGEST_SEEDS; i++) {
   const policy = i % 2 ? 'accept' : 'decline';
-  const a = trace(CUR, SEED0 + i * 7919 + 13, policy);
-  const b = trace(BASE, SEED0 + i * 7919 + 13, policy);
+  const { out: a, tape: drawsA } = trace(STREAM_ENGINE, SEED0 + i * 7919 + 13, policy);
+  const { out: b, tape: drawsB } = trace(BASE, SEED0 + i * 7919 + 13, policy);
   const n = Math.min(a.length, b.length);
   let at = -1;
   for (let k = 0; k < n; k++) if (a[k] !== b[k]) { at = k; break; }
   stepsCompared += n;
-  if (at === -1 && a.length === b.length) careersEqual += 1;
+  if (at === -1 && a.length === b.length && JSON.stringify(drawsA) === JSON.stringify(drawsB)) careersEqual += 1;
   else fail(`seed ${i}: the two engines part at step ${at === -1 ? n : at} of ${a.length} and ${b.length} (calls:digest ${a[at === -1 ? n : at] || 'end'} against ${b[at === -1 ? n : at] || 'end'})`);
 }
 console.log(`   ${careersEqual} of ${DIGEST_SEEDS} careers equal at every step, ${stepsCompared} steps compared on Math.random calls and state`);
@@ -476,6 +519,7 @@ floorCheck(backLine, FLOOR.backLine, 'back line rows with 10 or more apps');
 if (share < FLOOR.cleanShare) fail(`only ${(share * 100).toFixed(1)}% of back line rows with 10 or more apps kept a clean sheet, under the floor of ${(FLOOR.cleanShare * 100).toFixed(0)}%, so the column would be an empty promise`);
 
 /* ── verdict ── */
+if (!history && !CONTROL && !failures) runModernProof();
 console.log('');
 const redList = [...red].sort((a, b) => a - b);
 if (CONTROL) {
@@ -487,3 +531,53 @@ if (CONTROL) {
 }
 if (failures) { console.error(`simCareerSeasonRatings: ${failures} failure(s) in section(s) ${redList.join(', ')}`); process.exit(1); }
 console.log(`simCareerSeasonRatings: green. ${careers.length} careers, ${played} played rows stamped true, ${rated} ratings read back, ${careersEqual} of ${DIGEST_SEEDS} streams unmoved, ${oldSaves} old saves honest, ${statRows} stat rows from real fields.`);
+
+function runModernProof() {
+  const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/data/careerLeagueWorldSaves1100.json'), 'utf8')).saves.find(save => save.id === 'ere')?.state;
+  assert(fixture?.currentClub === 'Twente' && fixture.phase === 'playing', 'The existing growth/decline fixture must be the admitted Twente save');
+  const weightedOverall = values => Math.round((values[0] + 2 * (values[1] + values[2] + values[3]) + values[4]) / 8);
+  const calculate = (engine, age) => {
+    const player = { ...structuredClone(fixture), age, overall: 74, potential: 98, primeType: 'normal', retirementSuggested: true,
+      pace: 74, shooting: 74, passing: 74, dribbling: 74, defending: 74, physical: 74, reflexes: 74 };
+    const draws = [];
+    Math.random = () => { draws.push(0.62); return 0.62; };
+    try { return { after: engine.advanceProSeason(player, clubs, true), draws }; }
+    finally { Math.random = REAL_RANDOM; }
+  };
+  let wrong = 0;
+  console.log('6) modern checkpoints and observed continental campaigns, full state and draw values');
+  for (const [age, direction] of [[19, 1], [34, -1]]) {
+    const actual = calculate(CUR, age), reference = calculate(BASE, age);
+    const row = actual.after.seasons.at(-1), expected = reference.after.seasons.at(-1);
+    assert(row.ratingPath?.length === 5 && expected.ratingPath?.length === 5, 'The actual opt-in must produce five checkpoints');
+    assert((expected.ratingPath[4] - expected.ratingPath[0]) * direction > 0 && expected.ovr !== expected.ratingPath[0], 'The fixture must distinguish weighted and opening overall');
+    assert.equal(expected.ovr, weightedOverall(expected.ratingPath));
+    assert(actual.draws.length > 0 && reference.draws.length > 0, 'The engine must actually play the age fixture');
+    if (row.ovr !== weightedOverall(row.ratingPath) || JSON.stringify(actual) !== JSON.stringify(reference)) wrong++;
+    console.log('   age ' + age + ': ' + row.ratingPath.join(', ') + ', stored ' + row.ovr + ', reference ' + expected.ovr + ', ' + actual.draws.length + ' draws');
+  }
+  let compared = 0, differing = 0, campaigns = 0, weighted = 0, states = 0, draws = 0;
+  for (const i of [4, 7, 10, 13]) {
+    const seed = i * 7919 + 13;
+    const policy = i % 2 ? 'accept' : 'decline';
+    const a = trace(CUR, seed, policy, true), b = trace(BASE, seed, policy, true);
+    assert(a.out.length >= 40 && b.out.length >= 40 && a.tape.length > 0 && b.tape.length > 0, 'A complete opted-in journey must actually run in both engines');
+    compared++;
+    campaigns += b.continental;
+    weighted += b.weighted;
+    states += b.out.length;
+    draws += b.tape.length;
+    if (JSON.stringify(a.out) !== JSON.stringify(b.out) || JSON.stringify(a.tape) !== JSON.stringify(b.tape)) differing++;
+  }
+  console.log('   ' + compared + ' opted-in careers, ' + states + ' full states, ' + draws + ' draws, ' + campaigns + ' actual continental campaigns, ' + weighted + ' non-opening stamps');
+  assert(campaigns > 0 && weighted > 0, 'The current comparison must reach dependent continental results and meaningful weighted ratings');
+  if (MODERN_CONTROL) {
+    assert.equal(wrong, 2, 'Both real age fixtures must reject the opening-only stamp');
+    assert(differing > 0, 'The opening-only stamp must also change a complete observed journey');
+    console.log('simCareerSeasonRatings: modern opening control changed both checkpoints and ' + differing + ' complete journeys. The check works.');
+    process.exit(1);
+  }
+  assert.equal(wrong + differing, 0, 'Current weighted ratings, continental state and draw vectors must agree with the independent reference');
+  console.log('   all current weighted states and draw vectors agree');
+  if (MODERN_ONLY) process.exit(0);
+}

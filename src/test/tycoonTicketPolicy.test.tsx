@@ -1,6 +1,8 @@
 import { recordCompletion, resetMocks } from './dailyReload/mocks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { reloadToRetryChunk } from '@/lib/freshBuild';
+import { hasPendingSaves } from '@/lib/safeStorage';
 import * as engine from '@/lib/stadiumTycoon';
 import type { TicketPolicy, TycoonState } from '@/lib/stadiumTycoon';
 import { mountPage } from './dailyReload/harness';
@@ -489,6 +491,102 @@ describe('Stadium ticket policy', () => {
     fireEvent.click(retry!);
     expect(JSON.parse(localStorage.getItem(engine.TYCOON_SAVE_KEY)!)).toEqual(JSON.parse(engine.serializeTycoon(current, Date.now())));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps a refused ticket choice through app reload and commits the exact retry once', () => {
+    const { container, unmount } = mountPage(<StadiumTycoon />, '/stadium-tycoon');
+    const board = within(container);
+    fireEvent.click(board.getByRole('button', { name: /Ticket offer/ }));
+    fireEvent.click(board.getByRole('button', { name: 'Premium' }));
+    const before = localStorage.getItem(engine.TYCOON_SAVE_KEY)!;
+    expect(JSON.parse(before).ticketPolicy).toBe('premium');
+
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    const nativeSet = Storage.prototype.setItem;
+    let refusal: 'quota' | 'ignore' | null = 'quota';
+    const accepted: string[] = [];
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === engine.TYCOON_SAVE_KEY) {
+        if (refusal === 'quota') throw new DOMException('Quota full', 'QuotaExceededError');
+        if (refusal === 'ignore') return;
+        accepted.push(value);
+      }
+      nativeSet.call(this, key, value);
+    });
+    fireEvent.click(board.getByRole('button', { name: 'Community' }));
+    expect(board.getByRole('button', { name: 'Community' })).toHaveAttribute('aria-pressed', 'true');
+    const retry = board.getByRole('button', { name: 'Retry save' });
+    expect(localStorage.getItem(engine.TYCOON_SAVE_KEY)).toBe(before);
+    act(() => { expect(reloadToRetryChunk(), 'app-managed refresh must keep the unsaved ticket choice').toBe(false); });
+    expect(reload).not.toHaveBeenCalled();
+    expect(hasPendingSaves()).toBe(true);
+
+    refusal = 'ignore';
+    fireEvent.click(retry);
+    expect(localStorage.getItem(engine.TYCOON_SAVE_KEY)).toBe(before);
+    expect(accepted).toEqual([]);
+    expect(hasPendingSaves()).toBe(true);
+
+    refusal = null;
+    fireEvent.click(retry);
+    const after = localStorage.getItem(engine.TYCOON_SAVE_KEY)!;
+    expect(JSON.parse(after)).toEqual({ ...JSON.parse(before), ticketPolicy: 'community' });
+    expect(accepted).toEqual([after]);
+    expect(hasPendingSaves()).toBe(false);
+    expect(board.queryByRole('button', { name: 'Retry save' })).toBeNull();
+    expect(reloadToRetryChunk()).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+    unmount();
+    const reopened = mountPage(<StadiumTycoon />, '/stadium-tycoon');
+    expect(within(reopened.container).getByRole('button', { name: /Ticket offer Community/ })).toBeVisible();
+    expect(localStorage.getItem(engine.TYCOON_SAVE_KEY)).toBe(after);
+  });
+
+  it.each([false, true])('preserves a newer mounted ticket choice when owner read fails: %s', failRead => {
+    const older = mountPage(<StadiumTycoon />, '/stadium-tycoon');
+    const oldBoard = within(older.container);
+    fireEvent.click(oldBoard.getByRole('button', { name: /Ticket offer/ }));
+    fireEvent.click(oldBoard.getByRole('button', { name: 'Standard' }));
+    const original = localStorage.getItem(engine.TYCOON_SAVE_KEY);
+    const nativeSet = Storage.prototype.setItem;
+    const writer = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === engine.TYCOON_SAVE_KEY) throw new DOMException('Quota full', 'QuotaExceededError');
+      nativeSet.call(this, key, value);
+    });
+    fireEvent.click(oldBoard.getByRole('button', { name: 'Community' }));
+    const retry = oldBoard.getByRole('button', { name: 'Retry save' });
+    expect(localStorage.getItem(engine.TYCOON_SAVE_KEY)).toBe(original);
+    writer.mockRestore();
+
+    const newer = mountPage(<StadiumTycoon />, '/stadium-tycoon');
+    const newBoard = within(newer.container);
+    fireEvent.click(newBoard.getByRole('button', { name: /Ticket offer/ }));
+    fireEvent.click(newBoard.getByRole('button', { name: 'Premium' }));
+    const winner = localStorage.getItem(engine.TYCOON_SAVE_KEY)!;
+    expect(JSON.parse(winner).ticketPolicy).toBe('premium');
+    newer.unmount();
+
+    const nativeGet = Storage.prototype.getItem;
+    let readRefused = false;
+    const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key) {
+      if (key === engine.TYCOON_SAVE_KEY && failRead && !readRefused) {
+        readRefused = true;
+        throw new DOMException('Owner read unavailable', 'SecurityError');
+      }
+      return nativeGet.call(this, key);
+    });
+    const observedWrites = vi.spyOn(Storage.prototype, 'setItem');
+    fireEvent.click(retry);
+    expect(readRefused).toBe(failRead);
+    read.mockRestore();
+    expect(localStorage.getItem(engine.TYCOON_SAVE_KEY), 'retry must keep the newer accepted ticket bytes').toBe(winner);
+    expect(observedWrites.mock.calls.filter(([key]) => key === engine.TYCOON_SAVE_KEY)).toEqual([]);
+    if (failRead) fireEvent.click(retry);
+    expect(oldBoard.getByRole('button', { name: 'Reload latest save' })).toBeVisible();
+    expect(oldBoard.getByRole('button', { name: 'Community' })).toHaveAttribute('aria-pressed', 'true');
+    older.unmount();
+    expect(localStorage.getItem(engine.TYCOON_SAVE_KEY)).toBe(winner);
   });
 
   it('autosave recovers failure and hide settlement pays the chosen saved rate only once', () => {

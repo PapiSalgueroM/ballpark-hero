@@ -1,0 +1,956 @@
+{
+  "date": "2026-09-08",
+  "checkedOn": "2026-12-11",
+  "register": {
+    "url": "https://images.gc.eflservices.co.uk/c0eadad0-aba0-11f1-ab8f-c3717d4e1e2b.pdf",
+    "bytes": 706689,
+    "sha256": "f051ee94b3473f5441cbbd9061d2c196b0f69f303de979e394c374887721dd53"
+  },
+  "espnIndex": {
+    "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams",
+    "sha256": "b44a7030d490674efec4e22501d2c4a21f48c9b32d7ab05ce4804bcc519985ad"
+  },
+  "clubs": {
+    "Birmingham City": {
+      "registered": 25,
+      "verified": 22,
+      "registerPage": 2,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/392/roster?season=2026",
+        "sha256": "abd1787ba00ff096f188729842d366fa2faa2f962f4881498ed42adb201c4a69"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Birmingham_City_F.C.",
+        "revision": 1389175030,
+        "rows": 27,
+        "sha256": "04a82ceb19c7267965ac020a8f6a7417ca76be2bb527b72554fb5263855814fd"
+      },
+      "supplemental": [
+        {
+          "registerRow": 9,
+          "name": "Kanya Fujimoto",
+          "role": "MID",
+          "sources": [
+            "https://eflchampionship.co.uk/transfers/fujimoto-joins-tokyo-verdy-on-loan-from-birmingham",
+            "https://en.wikipedia.org/wiki/Kanya_Fujimoto"
+          ]
+        }
+      ],
+      "withheld": [
+        {
+          "registerRow": 11,
+          "registeredName": "Gray, Demarai Remelle",
+          "reason": "role-conflict",
+          "comparison": [
+            "Demarai Gray",
+            "FWD",
+            "MID"
+          ]
+        },
+        {
+          "registerRow": 21,
+          "registeredName": "Roberts, Patrick John Joseph",
+          "reason": "role-conflict",
+          "comparison": [
+            "Patrick Roberts",
+            "MID",
+            "FWD"
+          ]
+        },
+        {
+          "registerRow": 25,
+          "registeredName": "Vicente Robles, Carlos",
+          "reason": "role-conflict",
+          "comparison": [
+            "Carlos Vicente",
+            "FWD",
+            "MID"
+          ]
+        }
+      ]
+    },
+    "Blackburn Rovers": {
+      "registered": 23,
+      "verified": 21,
+      "registerPage": 4,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/365/roster?season=2026",
+        "sha256": "885ad843b6bcbeed18e9e67a9fc6f249fa5ff5b688638731947193ed216af5f2"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Blackburn_Rovers_F.C.",
+        "revision": 1389238933,
+        "rows": 34,
+        "sha256": "4884fd5ae36a9afda80b688cb11bc46f35f4bdaac97fc8aad2fa790442e6e466"
+      },
+      "supplemental": [
+        {
+          "registerRow": 1,
+          "name": "Oladapo Afolayan",
+          "role": "FWD",
+          "sources": [
+            "https://theanalyst.com/players/295/oladapo-afolayan",
+            "https://www.premierleague.com/en/players/247620/oladapo-afolayan/overview"
+          ]
+        },
+        {
+          "registerRow": 10,
+          "name": "Felix Goddard",
+          "role": "GK",
+          "sources": [
+            "https://www.rovers.co.uk/teams/u21",
+            "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/365/roster?season=2026"
+          ]
+        }
+      ],
+      "withheld": [
+        {
+          "registerRow": 7,
+          "registeredName": "Fevrier, Jayden Raymond",
+          "reason": "role-conflict",
+          "comparison": [
+            "Jayden Fevrier",
+            "FWD",
+            "MID"
+          ]
+        },
+        {
+          "registerRow": 17,
+          "registeredName": "Morsy, Samy Sayed",
+          "reason": "role-missing",
+          "comparison": [
+            "Sam Morsy",
+            "MID",
+            null
+          ]
+        }
+      ]
+    },
+    "Bolton Wanderers": {
+      "registered": 25,
+      "verified": 19,
+      "registerPage": 6,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/358/roster?season=2026",
+        "sha256": "d400d3c29eb41b669cde2b19eb0027fb27c547d8362427bffbc330ef24f4b038"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Bolton_Wanderers_F.C.",
+        "revision": 1388583908,
+        "rows": 40,
+        "sha256": "7aaf6d452a4c3c3f7e30ea594d253889772f664623791b7816ec86dc05628d58"
+      },
+      "supplemental": [],
+      "withheld": [
+        {
+          "registerRow": 4,
+          "registeredName": "Broome, Nathan Lee",
+          "reason": "role-missing",
+          "comparison": [
+            "Nathan Broome",
+            "GK",
+            null
+          ]
+        },
+        {
+          "registerRow": 7,
+          "registeredName": "Da Rocha Rodrigues, Ruben",
+          "reason": "role-conflict",
+          "comparison": [
+            "Ruben Rodrigues",
+            "FWD",
+            "MID"
+          ]
+        },
+        {
+          "registerRow": 10,
+          "registeredName": "Dong, Kyliane Isaac Yanis",
+          "reason": "role-conflict",
+          "comparison": [
+            "Kyliane Dong",
+            "FWD",
+            "MID"
+          ]
+        },
+        {
+          "registerRow": 17,
+          "registeredName": "Iling-Junior, Samuel",
+          "reason": "role-conflict",
+          "comparison": [
+            "Samuel Iling-Junior",
+            "FWD",
+            "MID"
+          ]
+        },
+        {
+          "registerRow": 21,
+          "registeredName": "Nelson, Jayden",
+          "reason": "role-conflict",
+          "comparison": [
+            "Jayden Nelson",
+            "FWD",
+            "MID"
+          ]
+        },
+        {
+          "registerRow": 24,
+          "registeredName": "Stephenson, Luca Bobby",
+          "reason": "role-conflict",
+          "comparison": [
+            "Luca Stephenson",
+            "MID",
+            "DEF"
+          ]
+        }
+      ]
+    },
+    "Bristol City": {
+      "registered": 25,
+      "verified": 23,
+      "registerPage": 8,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/333/roster?season=2026",
+        "sha256": "758b4671ff259395f81fd26cba6cee1ff60f7eee5edf9a8b8c234e4dc627a58b"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Bristol_City_F.C.",
+        "revision": 1390992637,
+        "rows": 29,
+        "sha256": "a9c58d6002bf9411292ccfec817d8e7b1cda088fb091f096fa20f187fbb7ba96"
+      },
+      "supplemental": [],
+      "withheld": [
+        {
+          "registerRow": 12,
+          "registeredName": "Hirakawa, Yu",
+          "reason": "role-conflict",
+          "comparison": [
+            "Yu Hirakawa",
+            "MID",
+            "FWD"
+          ]
+        },
+        {
+          "registerRow": 24,
+          "registeredName": "Williams, Joseph Michael",
+          "reason": "role-conflict",
+          "comparison": [
+            "Joe Williams",
+            "DEF",
+            "MID"
+          ]
+        }
+      ]
+    },
+    "Burnley": {
+      "registered": 24,
+      "verified": 22,
+      "registerPage": 10,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/379/roster?season=2026",
+        "sha256": "de520e42328407d31a74ff6e30b73138366d0d6d66c7f159d8c5d8ee9714cfb4"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Burnley_F.C.",
+        "revision": 1390326173,
+        "rows": 37,
+        "sha256": "3d10e3273485e92282cdeda28bd1e01ac835ad712eb0d7a4819b5f48dbcd3d0d"
+      },
+      "supplemental": [],
+      "withheld": [
+        {
+          "registerRow": 7,
+          "registeredName": "Cullen, Joshua Jon",
+          "reason": "role-conflict",
+          "comparison": [
+            "Josh Cullen",
+            "DEF",
+            "MID"
+          ]
+        },
+        {
+          "registerRow": 20,
+          "registeredName": "Satpayev, Dastan",
+          "reason": "role-missing",
+          "comparison": [
+            "Dastan Satpaev",
+            "FWD",
+            null
+          ]
+        }
+      ]
+    },
+    "Cardiff City": {
+      "registered": 21,
+      "verified": 20,
+      "registerPage": 12,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/347/roster?season=2026",
+        "sha256": "cdb8ced1c37ff3a313336546d7a34286684a61ce1d916e21111f15c9c5e0ca55"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Cardiff_City_F.C.",
+        "revision": 1388695339,
+        "rows": 28,
+        "sha256": "6c3acaca5201a8716836f9bef928c4716649f0af61612b9d972681c3e7268dcd"
+      },
+      "supplemental": [],
+      "withheld": [
+        {
+          "registerRow": 1,
+          "registeredName": "Ashford, Cian Ty",
+          "reason": "role-conflict",
+          "comparison": [
+            "Cian Ashford",
+            "FWD",
+            "MID"
+          ]
+        }
+      ]
+    },
+    "Charlton Athletic": {
+      "registered": 25,
+      "verified": 25,
+      "registerPage": 14,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/372/roster?season=2026",
+        "sha256": "02551ad283c337ca621c2a3b0ca41adcea8220a3e3f1e56f9c880a9bed86e89a"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Charlton_Athletic_F.C.",
+        "revision": 1390931424,
+        "rows": 31,
+        "sha256": "38891a875bff0013c76d1e768e4465a81a96f8a7d96a32ca4de0f37e093af726"
+      },
+      "supplemental": [],
+      "withheld": []
+    },
+    "Derby County": {
+      "registered": 24,
+      "verified": 23,
+      "registerPage": 16,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/374/roster?season=2026",
+        "sha256": "ec360b7dfc2732d60eb9f6fa3af092ee32d8e612af5c3de8649e1f477f912572"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Derby_County_F.C.",
+        "revision": 1387992085,
+        "rows": 37,
+        "sha256": "6ff02366df70575409efbff39679a6a090f5d21970d5e48ff0e35cf8057d15ac"
+      },
+      "supplemental": [],
+      "withheld": [
+        {
+          "registerRow": 19,
+          "registeredName": "Szmodics, Samuel Joseph",
+          "reason": "role-conflict",
+          "comparison": [
+            "Sammie Szmodics",
+            "FWD",
+            "MID"
+          ]
+        }
+      ]
+    },
+    "Lincoln City": {
+      "registered": 25,
+      "verified": 24,
+      "registerPage": 18,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/314/roster?season=2026",
+        "sha256": "151add8e958ab854f1d9a95a7cee9fdce28e92d8c7edde524acd59d2caf4a032"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Lincoln_City_F.C.",
+        "revision": 1390705842,
+        "rows": 33,
+        "sha256": "4fe81291d6d0d7aba34540b861f6663841b04e7d2f73694e6507720b5890e979"
+      },
+      "supplemental": [],
+      "withheld": [
+        {
+          "registerRow": 20,
+          "registeredName": "Reach, Adam Michael",
+          "reason": "role-conflict",
+          "comparison": [
+            "Adam Reach",
+            "MID",
+            "DEF"
+          ]
+        }
+      ]
+    },
+    "Middlesbrough": {
+      "registered": 24,
+      "verified": 18,
+      "registerPage": 20,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/369/roster?season=2026",
+        "sha256": "e9150eafa47e23f67540052a3537ab79b11d1f068ac18a38bf7e00a22795be21"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Middlesbrough_F.C.",
+        "revision": 1390337629,
+        "rows": 31,
+        "sha256": "a5a3e473866c8422f53ce3da84fb90e4999b620659fab6570f4cc67045cb0282"
+      },
+      "supplemental": [],
+      "withheld": [
+        {
+          "registerRow": 2,
+          "registeredName": "Bangura, Alex",
+          "reason": "role-missing",
+          "comparison": [
+            "Alex Bangura",
+            "DEF",
+            null
+          ]
+        },
+        {
+          "registerRow": 10,
+          "registeredName": "Cozier-Duberry, Amario",
+          "reason": "role-conflict",
+          "comparison": [
+            "Amario Cozier-Duberry",
+            "MID",
+            "FWD"
+          ]
+        },
+        {
+          "registerRow": 11,
+          "registeredName": "Edmundson, Samuel George Alan",
+          "reason": "role-missing",
+          "comparison": [
+            "Sam Edmundson",
+            "DEF",
+            null
+          ]
+        },
+        {
+          "registerRow": 12,
+          "registeredName": "Hamilton, Micah",
+          "reason": "role-missing",
+          "comparison": [
+            "Micah Hamilton",
+            "FWD",
+            null
+          ]
+        },
+        {
+          "registerRow": 14,
+          "registeredName": "Jones, Alfie Charles",
+          "reason": "role-conflict",
+          "comparison": [
+            "Alfie Jones",
+            "MID",
+            "DEF"
+          ]
+        },
+        {
+          "registerRow": 21,
+          "registeredName": "Sarmiento Morante, Jeremy Leonel",
+          "reason": "role-conflict",
+          "comparison": [
+            "Jeremy Sarmiento",
+            "FWD",
+            "MID"
+          ]
+        }
+      ]
+    },
+    "Millwall": {
+      "registered": 25,
+      "verified": 23,
+      "registerPage": 22,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/391/roster?season=2026",
+        "sha256": "05894256a7507ed4b5bbf166b5650e3f92e12b9de62539ee3df396e6c68497a7"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Millwall_F.C.",
+        "revision": 1390521071,
+        "rows": 31,
+        "sha256": "5f5eba1fefb3b95914256eceb41713af2abcc3267ca2aee4a222932dd858ec6d"
+      },
+      "supplemental": [],
+      "withheld": [
+        {
+          "registerRow": 10,
+          "registeredName": "Doughty, Alfie Henry",
+          "reason": "role-conflict",
+          "comparison": [
+            "Alfie Doughty",
+            "MID",
+            "DEF"
+          ]
+        },
+        {
+          "registerRow": 12,
+          "registeredName": "Esse, Romain Joy Kouakou",
+          "reason": "role-conflict",
+          "comparison": [
+            "Romain Esse",
+            "MID",
+            "FWD"
+          ]
+        }
+      ]
+    },
+    "Norwich City": {
+      "registered": 24,
+      "verified": 23,
+      "registerPage": 24,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/381/roster?season=2026",
+        "sha256": "25859e725cc498c5b0534e14224c720518997bf3803a3cd2f706d27a6fca1ff0"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Norwich_City_F.C.",
+        "revision": 1390533541,
+        "rows": 32,
+        "sha256": "3887565d51b8ce3e48478eb394b8a85f9db6066080ff35bc2a6abc22861990a1"
+      },
+      "supplemental": [
+        {
+          "registerRow": 20,
+          "name": "Vicente Reyes",
+          "role": "GK",
+          "sources": [
+            "https://www.canaries.co.uk/content/reyes-signs-new-norwich-city-contract",
+            "https://en.wikipedia.org/wiki/Vicente_Reyes_(footballer)"
+          ]
+        }
+      ],
+      "withheld": [
+        {
+          "registerRow": 8,
+          "registeredName": "Diallo, Papa Amadou",
+          "reason": "role-missing",
+          "comparison": [
+            "Pape Diallo",
+            "FWD",
+            null
+          ]
+        }
+      ]
+    },
+    "Portsmouth": {
+      "registered": 22,
+      "verified": 22,
+      "registerPage": 26,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/385/roster?season=2026",
+        "sha256": "904669134b6e3386e882ca77a8c2e8bde31a60301131a75d1a7550716ffb162d"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Portsmouth_F.C.",
+        "revision": 1390108983,
+        "rows": 31,
+        "sha256": "b94f1869ed7aae8658b266848df77f04171d3abba4c1bd694675067e4cf98f57"
+      },
+      "supplemental": [
+        {
+          "registerRow": 6,
+          "name": "Terry Devlin",
+          "role": "MID",
+          "sources": [
+            "https://www.portsmouthfc.co.uk/teams/first-team/",
+            "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/385/roster?season=2026"
+          ]
+        },
+        {
+          "registerRow": 12,
+          "name": "Marko Milovanović",
+          "role": "FWD",
+          "sources": [
+            "https://www.portsmouthfc.co.uk/news/2026/october/14/three-changes-against-sheffield-united/",
+            "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/385/roster?season=2026"
+          ]
+        },
+        {
+          "registerRow": 17,
+          "name": "Adrian Segečić",
+          "role": "MID",
+          "sources": [
+            "https://www.portsmouthfc.co.uk/teams/first-team/",
+            "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/385/roster?season=2026"
+          ]
+        }
+      ],
+      "withheld": []
+    },
+    "Preston North End": {
+      "registered": 24,
+      "verified": 24,
+      "registerPage": 28,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/394/roster?season=2026",
+        "sha256": "02ac2a2e6080c15e18f703e12567d2b10de6c5adcf4db0619f60e628f271dbf0"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Preston_North_End_F.C.",
+        "revision": 1389139968,
+        "rows": 27,
+        "sha256": "86c0c33d1e990c13946fa4aebaad2848e840b263035d03d99194c8996a545c6c"
+      },
+      "supplemental": [],
+      "withheld": []
+    },
+    "QPR": {
+      "registered": 24,
+      "verified": 21,
+      "registerPage": 30,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/334/roster?season=2026",
+        "sha256": "2e3ef9a80183e4587e0b4a333ac970478cbfe665127082266f4ecf190fec7487"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Queens_Park_Rangers_F.C.",
+        "revision": 1390713565,
+        "rows": 26,
+        "sha256": "a813c6d8f67abb02c4584959a557804a32f1d7a53ffc276b97305964e0f74271"
+      },
+      "supplemental": [
+        {
+          "registerRow": 20,
+          "name": "Matteo Salamon",
+          "role": "GK",
+          "sources": [
+            "https://sportsgazette.co.uk/qprs-matteo-salamon-talks-loan-lessons-and-what-hes-learnt-from-pierce-charles/",
+            "https://en.wikipedia.org/wiki/2026%E2%80%9327_Queens_Park_Rangers_F.C._season"
+          ]
+        }
+      ],
+      "withheld": [
+        {
+          "registerRow": 7,
+          "registeredName": "Clarke-Salter, Jake Liam",
+          "reason": "role-missing",
+          "comparison": [
+            "Jake Clark-Salter",
+            "DEF",
+            null
+          ]
+        },
+        {
+          "registerRow": 19,
+          "registeredName": "Saito, Koki",
+          "reason": "role-conflict",
+          "comparison": [
+            "Koki Saito",
+            "FWD",
+            "MID"
+          ]
+        },
+        {
+          "registerRow": 21,
+          "registeredName": "Smyth, Paul Patrick",
+          "reason": "role-conflict",
+          "comparison": [
+            "Paul Smyth",
+            "FWD",
+            "MID"
+          ]
+        }
+      ]
+    },
+    "Sheffield United": {
+      "registered": 25,
+      "verified": 23,
+      "registerPage": 32,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/398/roster?season=2026",
+        "sha256": "6e788b3157c53fd204764c936bb37923ac6eb0ecabcb6e93849dd2fcc9c52924"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Sheffield_United_F.C.",
+        "revision": 1390470197,
+        "rows": 30,
+        "sha256": "dd9c2c28c4abe4ade81ad9a3b2cac59aa188cfd3d0849ee80055e0c95aa7a12b"
+      },
+      "supplemental": [
+        {
+          "registerRow": 11,
+          "name": "Adam Davies",
+          "role": "GK",
+          "sources": [
+            "https://www.thestar.co.uk/sport/football/sheffield-united/sheffield-united-make-key-decision-over-players-future-as-another-puzzle-piece-put-in-place-ahead-of-rebuild-7842446",
+            "https://www.soccerbase.com/players/player.sd?player_id=67979"
+          ]
+        }
+      ],
+      "withheld": [
+        {
+          "registerRow": 4,
+          "registeredName": "Baptiste, Jamal Marcus",
+          "reason": "role-conflict",
+          "comparison": [
+            "Jamal Baptiste",
+            "MID",
+            "DEF"
+          ]
+        },
+        {
+          "registerRow": 14,
+          "registeredName": "Donovan, Romelle Troy",
+          "reason": "role-conflict",
+          "comparison": [
+            "Romelle Donovan",
+            "MID",
+            "FWD"
+          ]
+        }
+      ]
+    },
+    "Southampton": {
+      "registered": 24,
+      "verified": 24,
+      "registerPage": 34,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/376/roster?season=2026",
+        "sha256": "d03c8ed0e4b8cab9391dc6f82eb392b9f68486823c64e478d56dd7506388a25e"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Southampton_F.C.",
+        "revision": 1388694404,
+        "rows": 25,
+        "sha256": "7357ef673d403faab545848ea665463f604b2dc8e8bde7f002412a7901407fa6"
+      },
+      "supplemental": [
+        {
+          "registerRow": 21,
+          "name": "Jack Stephens",
+          "role": "DEF",
+          "sources": [
+            "https://www.southamptonfc.com/en/teams/mens-team",
+            "https://en.wikipedia.org/wiki/Southampton_F.C.#Players"
+          ]
+        }
+      ],
+      "withheld": []
+    },
+    "Stoke City": {
+      "registered": 25,
+      "verified": 23,
+      "registerPage": 36,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/336/roster?season=2026",
+        "sha256": "11a89ae7e37a7e13bf1a9fd111795220ca0d76f41eedaea1e327c1d20f1d82eb"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Stoke_City_F.C.",
+        "revision": 1389295282,
+        "rows": 33,
+        "sha256": "e106e6609b1a34d370c26cbeeb1829bb722086fa857b43900c703c5333299368"
+      },
+      "supplemental": [],
+      "withheld": [
+        {
+          "registerRow": 17,
+          "registeredName": "Lawal, Mohammed Olabosun",
+          "reason": "role-conflict",
+          "comparison": [
+            "Bosun Lawal",
+            "DEF",
+            "MID"
+          ]
+        },
+        {
+          "registerRow": 23,
+          "registeredName": "Talovierov, Maksym",
+          "reason": "role-missing",
+          "comparison": [
+            "Maksym Taloverov",
+            "DEF",
+            null
+          ]
+        }
+      ]
+    },
+    "Swansea City": {
+      "registered": 24,
+      "verified": 22,
+      "registerPage": 38,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/318/roster?season=2026",
+        "sha256": "5442eccfe47031cfd6427abd4fcb19ed9d44c438fd870b5c111eab643e9d8dee"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Swansea_City_A.F.C.",
+        "revision": 1390941702,
+        "rows": 26,
+        "sha256": "e287e14e14ed19d00fbcb6c8481f15f1d5d0c074b016fe6d2395c4b61ebdd830"
+      },
+      "supplemental": [],
+      "withheld": [
+        {
+          "registerRow": 10,
+          "registeredName": "Just, Elijah Henry",
+          "reason": "role-conflict",
+          "comparison": [
+            "Elijah Just",
+            "FWD",
+            "MID"
+          ]
+        },
+        {
+          "registerRow": 21,
+          "registeredName": "Watts, Evan Thomas",
+          "reason": "role-missing",
+          "comparison": [
+            "Evan Watts",
+            "GK",
+            null
+          ]
+        }
+      ]
+    },
+    "Watford": {
+      "registered": 22,
+      "verified": 20,
+      "registerPage": 40,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/395/roster?season=2026",
+        "sha256": "35442c7d977d015f6073ff702c6b47c37e4ad0490553dffe842c2dbb7d230f9f"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Watford_F.C.",
+        "revision": 1389861805,
+        "rows": 28,
+        "sha256": "072499912c05779d7959e0e0ff3c972c283c40dadf084a5ff029d0e932ed1d3c"
+      },
+      "supplemental": [
+        {
+          "registerRow": 6,
+          "name": "James Clarridge",
+          "role": "DEF",
+          "sources": [
+            "https://www.sofascore.com/football/player/james-clarridge/1144960",
+            "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/395/roster?season=2026"
+          ]
+        },
+        {
+          "registerRow": 8,
+          "name": "Jack Grieves",
+          "role": "MID",
+          "sources": [
+            "https://www.watfordfc.com/teams/",
+            "https://en.wikipedia.org/wiki/Watford_F.C.#Players"
+          ]
+        }
+      ],
+      "withheld": [
+        {
+          "registerRow": 13,
+          "registeredName": "Marriott, Alfie Simon Rodney",
+          "reason": "out-on-loan",
+          "comparison": [
+            "https://www.watfordfc.com/teams/",
+            "https://chelmsfordcityfc.com/player/alfie-marriott/"
+          ]
+        },
+        {
+          "registerRow": 18,
+          "registeredName": "Pollock, Mattie William",
+          "reason": "role-missing",
+          "comparison": [
+            "Matthew Pollock",
+            "DEF",
+            null
+          ]
+        }
+      ]
+    },
+    "West Brom": {
+      "registered": 23,
+      "verified": 22,
+      "registerPage": 42,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/383/roster?season=2026",
+        "sha256": "23fe6cf5c5a79e96845ad8d0dfb4a2e7ddc17b92adab328493a4555200ced763"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/West_Bromwich_Albion_F.C.",
+        "revision": 1389250621,
+        "rows": 22,
+        "sha256": "19f9429b59b2f0658e9e65a66448672465e60d8f60f5a2dd992de4962d16e125"
+      },
+      "supplemental": [],
+      "withheld": [
+        {
+          "registerRow": 23,
+          "registeredName": "Williams, Alexander David",
+          "reason": "identity-missing",
+          "comparison": []
+        }
+      ]
+    },
+    "West Ham": {
+      "registered": 24,
+      "verified": 24,
+      "registerPage": 44,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/371/roster?season=2026",
+        "sha256": "1d9d1a331f63685559ddc68950ff0872cedf63c77a1f8fe28dd8b868818f3fe0"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/West_Ham_United_F.C.",
+        "revision": 1390975712,
+        "rows": 28,
+        "sha256": "d9d56730fccdf3dfd5f2c55b95e83a7557541493266493f587bf7e0d6fa904d8"
+      },
+      "supplemental": [
+        {
+          "registerRow": 19,
+          "name": "Morato",
+          "role": "DEF",
+          "sources": [
+            "https://cdn.whufc.com/en/teams/mens-team/morato",
+            "https://en.wikipedia.org/wiki/Morato_(footballer,_born_2001)"
+          ]
+        }
+      ],
+      "withheld": []
+    },
+    "Wolves": {
+      "registered": 24,
+      "verified": 24,
+      "registerPage": 46,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/380/roster?season=2026",
+        "sha256": "8a918dcf04c11285044af049918686a9df76398a80ae3d846a7ec11edfff644c"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Wolverhampton_Wanderers_F.C.",
+        "revision": 1390649746,
+        "rows": 28,
+        "sha256": "34bd380afc9ae0be4933dbfb16457f0e6e3eea3677cd27c3b54ee38111a240f2"
+      },
+      "supplemental": [],
+      "withheld": []
+    },
+    "Wrexham": {
+      "registered": 21,
+      "verified": 21,
+      "registerPage": 48,
+      "espn": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/teams/352/roster?season=2026",
+        "sha256": "140ea0e6464e3ec2e395cfc75f1b274f840fa108532656de6a74041fbef3f56f"
+      },
+      "wiki": {
+        "url": "https://en.wikipedia.org/wiki/Wrexham_A.F.C.",
+        "revision": 1390129511,
+        "rows": 29,
+        "sha256": "5881c826c2e75f6e9fff3647e1ec8f8878373eee8827e906562320a5467e95ba"
+      },
+      "supplemental": [],
+      "withheld": []
+    }
+  },
+  "totals": {
+    "registered": 572,
+    "verified": 533
+  },
+  "verifiedDataSha256": "a9d15a2d4f57120d7089fb73fe8eb2b15db337741d69b771eed99c67ad930177"
+}

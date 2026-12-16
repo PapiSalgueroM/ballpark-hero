@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
 import { SAVE_KEY, startCareer, trimCareer, type CareerState } from '@/lib/clubManager';
+import { SLOTS_INDEX_KEY } from '@/lib/clubManagerSaveKeys';
 import { simToWeek } from '@/lib/clubManagerCalendar';
 import { CONTINUE_SAVES } from '@/data/continueSaves';
 import { backupKeysOf, offeredBackup, type ListableStorage } from '@/lib/brokenSaveRecovery';
@@ -168,6 +169,29 @@ describe('a store that refuses', () => {
 });
 
 describe('restore', () => {
+  it('stages a named point for its confirmed manager slot and keeps the exact point bytes', () => {
+    const selected = JSON.stringify({ v: 1, active: 2 });
+    const { api, m } = store({ [SLOTS_INDEX_KEY]: selected, [SAVE_KEY]: pointText(c3) });
+    const made = createPoint(2, c0, 'At the start', api, T0);
+    if (!made.ok) throw new Error('create refused');
+    const staged = (game: typeof entry, text: string, slot: number) => stageCopy(game, text, api, T0, slot);
+    expect(restorePoint(2, made.meta.id, c3, api, staged)).toEqual({ ok: true });
+    expect(JSON.parse(m.get(PENDING_RESTORE_KEY)!)).toMatchObject({ path: '/club-manager', backupKey: PENDING_COPY_KEY, slot: 2 });
+    expect(m.get(PENDING_COPY_KEY)).toBe(pointText(c0));
+    expect(m.get(SAVE_KEY)).toBe(pointText(c3));
+  });
+
+  it('refuses a named point after another slot became active, before marking the season', () => {
+    const selected = JSON.stringify({ v: 1, active: 3 });
+    const { api, m } = store({ [SLOTS_INDEX_KEY]: selected, [SAVE_KEY]: pointText(c3) });
+    const made = createPoint(2, c0, 'At the start', api, T0);
+    if (!made.ok) throw new Error('create refused');
+    const before = snapshot(m);
+    expect(restorePoint(2, made.meta.id, c3, api, stageWith(api))).toEqual({ ok: false, why: 'moved' });
+    expect(snapshot(m)).toBe(before);
+    expect(seasonPosts(2, c0.season, api)).toBe(true);
+  });
+
   it('after three matches puts the point back byte for byte through the staged put back, the career he had kept aside and offered', () => {
     const later = JSON.stringify(trimCareer(c3));
     const { m, api } = store();

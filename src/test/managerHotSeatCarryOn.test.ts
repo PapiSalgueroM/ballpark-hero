@@ -93,6 +93,10 @@ describe('Manager Hot Seat: carry on in Club Manager', () => {
     expect(loaded!.calendar.length).toBe(run.state.calendar.length);
     expect(loaded!.boardConfidence).toBe(run.state.boardConfidence);
     expect(loaded!.table.map(r => [r.club, r.pts])).toEqual(run.state.table.map(r => [r.club, r.pts]));
+    expect(loaded!.worldId).toMatch(/^[0-9a-f]{32}$/);
+    expect(loaded!.worldSeed).toBe(run.state.worldSeed);
+    expect(run.state).not.toHaveProperty('worldId');
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toHaveProperty('worldId', loaded!.worldId);
   });
 
   it('report fe949903: a career in slot 1 stays, the job goes into empty slot 2', () => {
@@ -137,8 +141,10 @@ describe('Manager Hot Seat: carry on in Club Manager', () => {
   it('with all three slots full nothing is written until a career is picked', () => {
     fillThree();
     const before = snap();
+    const random = vi.spyOn(crypto, 'getRandomValues');
     expect(carry(withVerdict('survived'))).toBe('full');
     expect(snap()).toBe(before);
+    expect(random).not.toHaveBeenCalled();
   }, 90000);
 
   it('a picked career is kept aside first, its points go, the others stay byte for byte', () => {

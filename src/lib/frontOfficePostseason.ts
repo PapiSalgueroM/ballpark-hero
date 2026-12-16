@@ -26,7 +26,7 @@
    reads them. */
 import { REGULAR_WEEKS, conferenceOf, conferenceSeeds, simGame, type GmTeamState, type LeagueState, type PlayoffRound } from './frontOffice';
 import { nflTell } from './frontOfficeGameDay';
-import { bracketRounds, type BracketFormat, type GmBracketSave, type PlayTie } from './gmBracket';
+import { bracketChampion, bracketProblems, bracketRounds, isGmBracketSave, openBracket, type BracketFormat, type GmBracketSave, type PlayedTie, type PlayTie } from './gmBracket';
 import type { GmLastGame } from './gmGameScore';
 import type { GmPostseasonSport } from './gmPostseason';
 import { nflBracketFor } from '../data/gmBrackets/nfl';
@@ -76,4 +76,43 @@ export function nflRoundsOf(format: BracketFormat, save: GmBracketSave): Playoff
     name: r.name,
     games: r.games.map(g => ({ week: 0, home: g.home, away: g.away, homeScore: g.homeScore, awayScore: g.awayScore, winner: g.winner })),
   }));
+}
+
+/** Earlier results must still replay as a whole saved bracket and agree with the season's champion. */
+export function readNflSettledPlayoffs(league: LeagueState, season: number, value: unknown): GmBracketSave | null {
+  const format = NFL_POSTSEASON.formatFor(season);
+  const isClub = NFL_POSTSEASON.isClub(league);
+  if (!format || !isGmBracketSave(value, isClub) || value.season !== season || value.played.length !== format.ties.length
+    || !NFL_POSTSEASON.seedsOk(value.seeds, league) || bracketProblems(format, value, isClub).length > 0) return null;
+  const recorded = league.champions.filter(row => row.season === season);
+  return recorded.length === 1 && bracketChampion(format, value) === recorded[0].team ? value : null;
+}
+
+/** Copy a completed recap into its bracket slots. The draft may already have changed roster strength. */
+export function archiveNflPlayoffBook(league: LeagueState, recap: { rounds: PlayoffRound[]; champion: string }): GmBracketSave | null {
+  const format = NFL_POSTSEASON.formatFor(league.season);
+  if (!format) return null;
+  const roundSizes = new Map<string, number>();
+  for (const tie of format.ties) roundSizes.set(tie.round, (roundSizes.get(tie.round) ?? 0) + 1);
+  if (recap.rounds.length !== roundSizes.size || [...roundSizes].some(([name, games], index) =>
+    recap.rounds[index].name !== name || recap.rounds[index].games.length !== games)) return null;
+
+  const rounds = new Map(recap.rounds.map(round => [round.name, round.games]));
+  const offsets = new Map<string, number>();
+  const seedSlots = new Map<number, string>();
+  const played: PlayedTie[] = [];
+  for (const tie of format.ties) {
+    const offset = offsets.get(tie.round) ?? 0;
+    const { week, home, away, homeScore, awayScore, winner } = rounds.get(tie.round)![offset];
+    if (week !== 0) return null;
+    offsets.set(tie.round, offset + 1);
+    if ('seed' in tie.home) seedSlots.set(tie.home.seed, home);
+    if ('seed' in tie.away) seedSlots.set(tie.away.seed, away);
+    played.push({ id: tie.id, home, away, games: [{ homeScore, awayScore, winner }] });
+  }
+  if (seedSlots.size !== format.qualifiers) return null;
+  const seeds = Array.from({ length: format.qualifiers }, (_, index) => seedSlots.get(index + 1)!);
+  const saved = { ...openBracket(format, league.season, seeds), played };
+  const admitted = readNflSettledPlayoffs(league, league.season, saved);
+  return admitted && bracketChampion(format, admitted) === recap.champion ? admitted : null;
 }

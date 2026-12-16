@@ -3,13 +3,16 @@ import { Button } from "@/components/ui/button";
 import { escapeCloses, focusDialogOnMount } from "@/lib/dialogA11y";
 import { reloadToRetryChunk } from "@/lib/freshBuild";
 import { readCompletedRecords, type CompletedRecordsRead } from "@/lib/soccerCareerCompletedRecords";
+import { safeSetItem } from "@/lib/safeStorage";
 
 const PastCareersSheet = lazy(() => import("@/components/soccer-career/PastCareersSheet"));
 export const SaveMovedNotice = lazy(() => import('@/components/SaveMovedNotice').catch(() => { reloadToRetryChunk(); return new Promise<never>(() => undefined); }));
 
 export const completedRecordsStorage = {
   getItem: (key: string) => localStorage.getItem(key),
-  setItem: (key: string, value: string) => localStorage.setItem(key, value),
+  setItem: (key: string, value: string) => {
+    if (!safeSetItem(key, value)) throw new Error('Career record write refused');
+  },
 };
 
 /* Round 1045: a boundary inside the lazy chunk cannot catch the chunk failing

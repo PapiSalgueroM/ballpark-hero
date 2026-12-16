@@ -498,12 +498,13 @@ export function nbaDeskAfterRound(desk: GmDesk, league: NbaLeague, team: string)
  * young men. Every other club, and everything else in the summer, is the
  * engine's exactly: the growth hook draws nothing, so no club's stream moves.
  */
-export function nbaDeskHost(block: GmStaffBlock<NbaStaffPost>, team: string, season: number): GmContractHost<NbaLeague, string[]> {
+export function nbaDeskHost(block: GmStaffBlock<NbaStaffPost>, team: string, season: number, mintReserveId?: () => string): GmContractHost<NbaLeague, string[]> {
   return {
     ...nbaContractHost,
     /* Round 1556: through the host's summer, so a man who let a sheet stand stays at the club that tabled it. */
     runOffseason: (league, rng, my, arrivals) => nbaSummerKeepingSheets(league, rng, my, arrivals, {
       growth: (abbr, p, step) => (abbr === team ? nbaGrowthStep(block, team, season, p.id, step) : step),
+      mintReserveId,
     }),
   };
 }
@@ -533,13 +534,13 @@ export interface NbaDeskSummer {
  * An offer sheet in this league pays no picks, so none move for one.
  * Mutates the league handed in, like the engine's own offseason.
  */
-export function nbaDeskOffseason(league: NbaLeague, desk: GmDesk, team: string, rng: () => number): NbaDeskSummer {
+export function nbaDeskOffseason(league: NbaLeague, desk: GmDesk, team: string, rng: () => number, mintReserveId?: () => string): NbaDeskSummer {
   const closed = league.season;
   const ids = Object.keys(league.teams);
   const picksBefore = nbaPicksOf(desk, league);
   const staffBefore = nbaStaffOf(desk, league, team);
   const ledger = deskCopy(nbaContractsOf(desk, league, team));
-  const host = nbaDeskHost(staffBefore.block, team, closed);
+  const host = nbaDeskHost(staffBefore.block, team, closed, mintReserveId);
   const autoSettled = autoDecide(host, league, ledger);
   const run = runDeskOffseason(host, league, ledger, rng);
   if (run.ok === false) return { ok: false, desk, notes: [], lines: [`Still waiting on: ${run.undecided.map(u => u.name).join(', ')}.`], autoSettled: [], applied: [] };

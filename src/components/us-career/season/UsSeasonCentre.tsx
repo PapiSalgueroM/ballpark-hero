@@ -44,7 +44,7 @@ export function pathStepText(step: UsPlayoffPath['steps'][number], unnamed: stri
 }
 
 /** The viewer's model for one derived US season. */
-export function buildUsModel(sport: UsCareerSport, bind: UsSeasonSource, career: UsCareerCore, row: UsRow, ctx: UsSeasonCtx, s: DerivedSeason, key: string): CentreModel {
+export function buildUsModel(sport: UsCareerSport, bind: UsSeasonSource, career: UsCareerCore, row: UsRow, ctx: UsSeasonCtx, s: DerivedSeason, key: string, savedReplay = false): CentreModel {
   const view = bind.view;
   const pos = ctx.pos;
   const named = !!ctx.shape;
@@ -88,7 +88,7 @@ export function buildUsModel(sport: UsCareerSport, bind: UsSeasonSource, career:
     names: s.labels.map(lb => lb.name),
     occasion: {},
     header: { club: ctx.teamLabel, seasonLabel: bind.seasonLabel(row.year), league: bind.league, loanFrom: null },
-    frameLine: `${s.games.length} games · ${homes} home, ${s.games.length - homes} away · ${bind.slug === 'nhl'
+    frameLine: `${s.games.length} games · ${homes} home, ${s.games.length - homes} away · ${savedReplay ? 'saved simulated fixtures and results' : bind.slug === 'nhl'
       ? named ? 'verified league matchups, simulated schedule and results' : 'simulated schedule and results'
       : named ? "the league's schedule formula, this career's own draw" : "this career's own draw"}`,
     lastSeason: prev ? `Last season: ${prev.teamResult === 'SUSPENDED' ? 'suspended' : prev.teamResult}` : null,
@@ -140,6 +140,7 @@ export function buildUsModel(sport: UsCareerSport, bind: UsSeasonSource, career:
     copy: view.copy,
     helpKey: `seasonCentre:help:${bind.slug}`,
     groups: named ? [{ label: view.groupWords?.[0] ?? 'Division', slots: range(ctx.divSlots) }, { label: view.groupWords?.[1] ?? 'Conference', slots: range(ctx.confSlots) }] : undefined,
+    ...(savedReplay && bind.slug === 'nfl' && named ? { recordedOpponents: true } : {}),
     /* the worked example names a team of THIS season that is not his (his first division rival), or nobody */
     help: development ? {
       ...help,
@@ -181,16 +182,20 @@ function CentreBody({ sport, career, row, playoffsOnly, onClose }: UsSeasonCentr
     load().then(b => { if (live) setBind(b); }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [sport, tries]);
-  const built = useMemo(() => (bind && !playoffsOnly && !('prepare' in bind) ? buildUsSeason(bind, career, row as UsRow, sport.teamLabelOf) : null), [bind, career, row, sport, playoffsOnly]);
+  const saved = useMemo(() => (
+    bind && !playoffsOnly && !('prepare' in bind) ? bind.readSavedSeason?.(row as UsRow, career.worldId) : undefined
+  ), [bind, row, career.worldId, playoffsOnly]);
+  const built = useMemo(() => (bind && !playoffsOnly && !('prepare' in bind) && saved === undefined ? buildUsSeason(bind, career, row as UsRow, sport.teamLabelOf) : null), [bind, career, row, sport, playoffsOnly, saved]);
   const season = useMemo(() => (built && built.ok === true ? deriveSeason(built.sport, row as UsRow, built.ctx) : null), [built, row]);
   const model = useMemo(() => {
     if (!bind || playoffsOnly) return null;
+    if (saved) return buildUsModel(sport, bind, career, row as UsRow, saved.ctx, saved.season, saved.season.key, true);
     if ('prepare' in bind) {
       const prepared = bind.prepare(career, row as UsRow, sport.teamLabelOf);
       return prepared ? buildUsModel(sport, bind, career, row as UsRow, prepared.ctx, prepared.season, prepared.season.key) : null;
     }
     return built?.ok === true && season ? buildUsModel(sport, bind, career, row as UsRow, built.ctx, season, built.key) : null;
-  }, [bind, built, season, sport, career, row, playoffsOnly]);
+  }, [bind, built, season, sport, career, row, playoffsOnly, saved]);
   const replay = useMemo(() => {
     if (!bind || 'prepare' in bind) return null;
     if (built?.ok === true) return buildMlbPlayoffReplay(bind, row as UsRow, built.ctx, built.key);
@@ -211,6 +216,7 @@ function CentreBody({ sport, career, row, playoffsOnly, onClose }: UsSeasonCentr
   if (playoffsOnly) return replay
     ? <MlbPlayoffReplay replay={replay} club={sport.teamLabelOf(row.team, career.eraId)} year={row.year} onClose={onClose} />
     : <CentreTile title={TITLE} text="The saved team playoffs cannot be replayed." exitLabel={EXIT} onClose={onClose} />;
+  if (saved === null) return <CentreTile title={TITLE} text="The saved game replay could not be opened. Your season totals are still in Career Log." exitLabel={EXIT} onClose={onClose} />;
   if (!model) return <CentreTile title={TITLE} text={built?.ok === false && built.why === 'held' ? built.line : CANNOT} exitLabel={EXIT} onClose={onClose} />;
   const backToRegular = () => {
     setPart('regular');

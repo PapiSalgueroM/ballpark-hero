@@ -22,6 +22,7 @@
 import { PACKS, TIERS, TIER_IDS, GUARANTEED_TIERS, cleanPackKid, MAX_BOOT_LEVEL } from '@/lib/wonderkidFactory';
 import type { PackId, Pack, TierId, Prospect } from '@/lib/wonderkidFactory';
 import { BOOT_IDS } from '@/lib/soccerBootIds';
+import { holdPendingSave } from '@/lib/safeStorage';
 export { MAX_BOOT_LEVEL } from '@/lib/wonderkidFactory';
 
 export const REWARDS_KEY = 'tycoonRewardsV1';
@@ -279,8 +280,29 @@ export function openPack(
 
 const listeners = new Set<() => void>();
 let cached: { raw: string | null; ledger: RewardsLedger } | null = null;
-/** Set when storage refuses a write, so gems at least last for this visit. */
 let memoryOnly = false;
+let missingLedgerBase = false;
+let refusedFullTimes: FullTime[] = [];
+let refusedDismissal: string | null = null;
+let releaseLedgerHold: (() => void) | undefined;
+
+function parseLedger(raw: string | null): Partial<RewardsLedger> | null {
+  try {
+    const parsed = raw ? JSON.parse(raw) as Partial<RewardsLedger> | null : null;
+    return parsed?.v === 1 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function releaseLedgerRetry(): void {
+  releaseLedgerHold?.();
+  releaseLedgerHold = undefined;
+}
+
+function packReceipt(pack: PendingPack | null): string | null {
+  return pack && JSON.stringify([pack.seq, pack.pack, pack.tier, cleanPackKid(pack.kid, pack.tier)]);
+}
 
 /** The ledger as stored. The same object comes back until storage changes, so a
  *  React store can subscribe to it. */
@@ -288,16 +310,23 @@ export function loadLedger(): RewardsLedger {
   if (memoryOnly && cached) {
     try {
       const raw = localStorage.getItem(REWARDS_KEY);
-      let parsed: unknown = null;
-      try { parsed = raw ? JSON.parse(raw) : null; } catch { parsed = null; }
-      const stored = cleanLedger(parsed);
-      const gearKeys = ['gearUnlocked', 'gearLevel', 'kitUpgrades', 'gearTitles'] as const;
-      if (gearKeys.some(key => JSON.stringify(cached!.ledger[key]) !== JSON.stringify(stored[key]))) {
-        // Keep visit-only gems, but a deleted ledger cannot leave equipment behind.
+      if (cached.raw === raw) return cached.ledger;
+      if (raw === null) {
+        missingLedgerBase = true;
         const ledger = { ...cached.ledger };
-        for (const key of gearKeys) delete ledger[key];
-        Object.assign(ledger, Object.fromEntries(gearKeys.filter(key => stored[key] !== undefined).map(key => [key, stored[key]])));
-        cached = { ...cached, ledger };
+        for (const key of ['gearUnlocked', 'gearLevel', 'kitUpgrades', 'gearTitles'] as const) delete ledger[key];
+        cached = { raw, ledger };
+      } else {
+        const parsed = parseLedger(raw);
+        if (!parsed) return cached.ledger;
+        const stored = cleanLedger(parsed);
+        missingLedgerBase = false;
+        refusedFullTimes = refusedFullTimes.filter(ft => ft.totalMatches > stored.lastMatch);
+        if (refusedDismissal !== packReceipt(stored.pending)) refusedDismissal = null;
+        memoryOnly = refusedFullTimes.length > 0 || refusedDismissal !== null;
+        const ledger = creditFullTimes(stored, refusedFullTimes, false);
+        cached = { raw, ledger: refusedDismissal === null ? ledger : { ...ledger, pending: null } };
+        if (!memoryOnly) releaseLedgerRetry();
       }
     } catch { /* a blocked read keeps only the previously saved gear */ }
     return cached.ledger;
@@ -305,22 +334,37 @@ export function loadLedger(): RewardsLedger {
   let raw: string | null = null;
   try { raw = localStorage.getItem(REWARDS_KEY); } catch { raw = null; }
   if (cached && cached.raw === raw) return cached.ledger;
-  let parsed: unknown = null;
-  try { parsed = raw ? JSON.parse(raw) : null; } catch { parsed = null; }
-  cached = { raw, ledger: cleanLedger(parsed) };
+  cached = { raw, ledger: cleanLedger(parseLedger(raw)) };
   return cached.ledger;
 }
 
-function saveLedger(l: RewardsLedger, mustPersist = false): void {
+function retryLedgerSave(): boolean {
+  const ledger = loadLedger();
+  if (!memoryOnly) return true;
+  const raw = localStorage.getItem(REWARDS_KEY);
+  // A replacement must first pass the ledger reader. Leave a removed base absent.
+  if (raw !== cached?.raw || (raw === null && missingLedgerBase)) return false;
+  saveLedger(ledger, true);
+  return true;
+}
+
+function saveLedger(l: RewardsLedger, mustPersist = false, retainRefusal?: () => void): void {
   const raw = JSON.stringify(l);
   try {
     localStorage.setItem(REWARDS_KEY, raw);
+    if (localStorage.getItem(REWARDS_KEY) !== raw) throw new Error('Rewards ledger write refused');
     memoryOnly = false;
+    missingLedgerBase = false;
+    refusedFullTimes = [];
+    refusedDismissal = null;
+    releaseLedgerRetry();
   } catch (error) {
     if (mustPersist) throw error;
-    memoryOnly = true; /* storage blocked: gems last for this visit only */
+    memoryOnly = true;
+    retainRefusal?.();
+    releaseLedgerHold = holdPendingSave(retryLedgerSave);
   }
-  cached = { raw, ledger: l };
+  cached = { raw: memoryOnly ? cached?.raw ?? null : raw, ledger: l };
   for (const fn of listeners) fn();
 }
 
@@ -340,16 +384,24 @@ export function subscribeLedger(fn: () => void): () => void {
 /** Credit full times to the stored ledger. Returns the gems they paid. */
 export function recordFullTimes(list: FullTime[], allowGear = true, onGearSaveFailure?: () => void): number {
   const before = ledgerToWrite();
+  const retainCredits = () => {
+    let lastMatch = before.lastMatch;
+    for (const ft of list) {
+      if (!Number.isSafeInteger(ft.totalMatches) || ft.totalMatches <= lastMatch) continue;
+      refusedFullTimes.push({ ...ft });
+      lastMatch = ft.totalMatches;
+    }
+  };
   let after = creditFullTimes(before, list, allowGear);
   if (after !== before) {
     if (after.gearTitles !== before.gearTitles) {
       try { saveLedger(after, true); } catch {
-        // Gems keep their visit-only fallback; unsaved gear never reaches the UI.
+        // Hold the gem receipt for retry. Unsaved gear stays off the ledger.
         after = creditFullTimes(before, list, false);
-        saveLedger(after);
+        saveLedger(after, false, retainCredits);
         onGearSaveFailure?.();
       }
-    } else saveLedger(after);
+    } else saveLedger(after, false, retainCredits);
   }
   return after.earned - before.earned;
 }
@@ -381,6 +433,6 @@ export function commitOpenPack(
 export function clearPendingPack(deliveredUpTo: number): boolean {
   const l = loadLedger();
   if (!l.pending || deliveredUpTo < l.pending.seq) return false;
-  saveLedger({ ...l, pending: null });
+  saveLedger({ ...l, pending: null }, false, () => { refusedDismissal = packReceipt(l.pending); });
   return true;
 }

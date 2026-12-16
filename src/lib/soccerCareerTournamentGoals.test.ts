@@ -114,6 +114,68 @@ it('keeps the same international bracket and restricts tournament minutes for a 
   expect(reserveGoals / reserveApps).toBeLessThan(0.65 * starterGoals / starts);
 });
 
+it('settles the World Cup third-place match between the two semi-final losers', () => {
+  const nation = 'France';
+  const form = { overall: 89, position: 'ST', age: 27, lastRating: 7.8, lastGoals: 22, isCaptain: false };
+  const qualifying = { confederation: 'UEFA' as const, table: [], myPosition: 1, through: 1, qualified: true, automatic: true };
+  const random = vi.spyOn(Math, 'random');
+  let lossesInTheSemis = 0;
+  for (const year of [2002, 2022, 2026]) {
+    for (const seed of seeds.slice(0, 75)) {
+      random.mockImplementation(rngFrom(seed));
+      const cup = simulateTournament(nation, tournamentForYear(nation, year)!, year, qualifying, squad, form);
+      const losers = cup.bracket.filter(tie => tie.round === 'SF').map(tie => tie.winner === tie.home ? tie.away : tie.home);
+      expect(losers).toHaveLength(2);
+      expect([cup.thirdPlace?.home, cup.thirdPlace?.away]).toEqual(losers);
+      expect(losers).toContain(cup.thirdPlace?.winner);
+      expect(losers).not.toContain(cup.champion);
+      const myPlayoff = cup.matches.filter(match => match.round === 'Third-place match');
+      if (losers.includes(nation)) {
+        lossesInTheSemis++;
+        expect(myPlayoff).toHaveLength(1);
+        expect(cup.myResult).toBe(cup.thirdPlace?.winner === nation ? 'Third place' : 'Fourth place');
+      } else {
+        expect(myPlayoff).toHaveLength(0);
+      }
+      expect(cup.playerApps).toBe(cup.matches.length);
+      expect(cup.playerGoals).toBe(cup.matches.reduce((sum, match) => sum + match.playerGoals, 0));
+    }
+  }
+  expect(lossesInTheSemis).toBeGreaterThan(0);
+  random.mockImplementation(rngFrom(seeds[0]));
+  const euros = simulateTournament(nation, tournamentForYear(nation, 2024)!, 2024, qualifying, squad, form);
+  expect(euros.thirdPlace).toBeUndefined();
+});
+
+it.each([2000, 2016, 2024])('settles the Copa América placement match in %i', year => {
+  const nation = 'Brazil';
+  const qualifying = { confederation: 'CONMEBOL' as const, table: [], myPosition: 1, through: 1, qualified: true, automatic: true };
+  const format = tournamentForYear(nation, year)!;
+  vi.spyOn(Math, 'random').mockImplementation(rngFrom(seeds[0]));
+  const cup = simulateTournament(nation, format, year, qualifying, null, null);
+  const losers = cup.bracket.filter(tie => tie.round === 'SF').map(tie => tie.winner === tie.home ? tie.away : tie.home);
+  expect([cup.thirdPlace?.home, cup.thirdPlace?.away]).toEqual(losers);
+  expect(losers).toContain(cup.thirdPlace?.winner);
+  expect(cup.myResult).toBe('Not Selected');
+});
+
+it.each([
+  ['Nigeria', 1992, 'CAF', true], ['Nigeria', 2000, 'CAF', true], ['Nigeria', 2024, 'CAF', true],
+  ['Japan', 1992, 'AFC', true], ['Japan', 2016, 'AFC', true], ['Japan', 2020, 'AFC', false],
+  ['New Zealand', 2000, 'OFC', true], ['New Zealand', 2012, 'OFC', true], ['New Zealand', 2024, 'OFC', true],
+  ['New Zealand', 2004, 'OFC', false], ['New Zealand', 2016, 'OFC', false], ['New Zealand', 2020, 'OFC', false],
+  ['Mexico', 1992, 'CONCACAF', true], ['Mexico', 1996, 'CONCACAF', true], ['Mexico', 2024, 'CONCACAF', false],
+] as const)('respects the placement-match rule for %s in %i', (nation, year, confederation, hasPlayoff) => {
+  const qualifying = { confederation, table: [], myPosition: 1, through: 1, qualified: true, automatic: true };
+  vi.spyOn(Math, 'random').mockImplementation(rngFrom(seeds[1]));
+  const cup = simulateTournament(nation, tournamentForYear(nation, year)!, year, qualifying, null, null);
+  expect(Boolean(cup.thirdPlace)).toBe(hasPlayoff);
+  if (hasPlayoff) {
+    const eliminated = cup.bracket.filter(tie => tie.round === 'SF').map(tie => tie.winner === tie.home ? tie.away : tie.home);
+    expect([cup.thirdPlace?.home, cup.thirdPlace?.away]).toEqual(eliminated);
+  }
+});
+
 it('only records an international debut after the season produces a cap', () => {
   const club = 'Real Madrid', country = 'Spain', year = 2025;
   const random = vi.spyOn(Math, 'random');
@@ -162,6 +224,29 @@ it('lets exceptional sustained scoring help in Europe without making the title r
   expect(strongTen / seeds.length).toBeLessThan(0.48);
   expect((strongTitles - ordinaryTitles) / seeds.length).toBeGreaterThan(0.015);
   expect(strongTitles / seeds.length).toBeLessThan(0.35);
+});
+
+it('rewards a sustained scoring season at 87 overall without changing club results', () => {
+  const state = career('Real Madrid', 'Spain', 2012, 87, 'ST');
+  const season = { type: 'playing', year: 2012, club: 'Real Madrid', apps: 46, leagueApps: 34, ovr: 87, rating: 7.9 } as SeasonRecord;
+  const random = vi.spyOn(Math, 'random');
+  let strongGoals = 0;
+  let ordinaryGoals = 0;
+  const teamScores = (cup: ReturnType<typeof simulateUCL>) =>
+    [...(cup.firstStage?.stages.flatMap(stage => stage.games) ?? []), ...cup.matches]
+      .map(game => [game.opponent, game.goalsFor, game.goalsAgainst]);
+  for (const seed of seeds) {
+    random.mockImplementation(rngFrom(seed));
+    const strong = simulateUCL(state, { ...season, goals: 41 });
+    random.mockImplementation(rngFrom(seed));
+    const ordinary = simulateUCL(state, { ...season, goals: 14 });
+    expect(strong.result).toBe(ordinary.result);
+    expect(teamScores(strong)).toEqual(teamScores(ordinary));
+    strongGoals += strong.playerGoals;
+    ordinaryGoals += ordinary.playerGoals;
+  }
+  expect(ordinaryGoals).toBeGreaterThan(0);
+  expect(strongGoals).toBeGreaterThan(ordinaryGoals * 1.035);
 });
 
 it('lets an exceptional scoring run win the European Golden Boot after a group exit', () => {

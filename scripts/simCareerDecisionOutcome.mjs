@@ -30,11 +30,11 @@ const controls = {
   choice: { file: board, from: 'choice: pendingEvent.options[idx].label,', to: 'choice: pendingEvent.title,', test: titles.capped },
   apply: { file: board, from: 'const outcome = pendingEvent.options[idx].apply(c, Math.random);', to: "const outcome = 'Choice skipped';", test: titles.capped },
   rapid: { file: board, from: ' || consumedEvent.current === pendingEvent', to: '', test: titles.rapid },
-  drawOrder: { file: board, from: 'const outcome = pendingEvent.options[idx].apply(c, Math.random);', to: 'const earlyQuality = sport.rollTeamQuality(teamQuality, Math.random); const outcome = pendingEvent.options[idx].apply(c, Math.random);',
-    also: [{ from: 'const tq = sport.rollTeamQuality(teamQuality, Math.random);', to: 'const tq = earlyQuality;' }], test: titles.rapid },
-  tradeDrawOrder: { file: board, from: 'const outcome = pendingEvent.options[idx].apply(c, Math.random);', to: 'const earlyQuality = sport.rollTeamQuality(teamQuality, Math.random); const outcome = pendingEvent.options[idx].apply(c, Math.random);',
-    also: [{ from: 'const tq = sport.rollTeamQuality(teamQuality, Math.random);', to: 'const tq = earlyQuality;' }], test: titles.trade },
-  tradeTeam: { file: board, from: 'const tq = sport.rollTeamQuality(teamQuality, Math.random);', to: 'const tq = sport.rollTeamQuality(teamQuality, Math.random); c.team = career.team;', test: titles.trade },
+  drawOrder: { file: board, from: 'const outcome = pendingEvent.options[idx].apply(c, Math.random);', to: 'const earlyQuality = sport.rollTeamQuality(teamQuality, Math.random, c); const outcome = pendingEvent.options[idx].apply(c, Math.random);',
+    also: [{ from: 'const tq = sport.rollTeamQuality(teamQuality, Math.random, c);', to: 'const tq = earlyQuality;' }], test: titles.rapid },
+  tradeDrawOrder: { file: board, from: 'const outcome = pendingEvent.options[idx].apply(c, Math.random);', to: 'const earlyQuality = sport.rollTeamQuality(teamQuality, Math.random, c); const outcome = pendingEvent.options[idx].apply(c, Math.random);',
+    also: [{ from: 'const tq = sport.rollTeamQuality(teamQuality, Math.random, c);', to: 'const tq = earlyQuality;' }], test: titles.trade },
+  tradeTeam: { file: board, from: 'const tq = sport.rollTeamQuality(teamQuality, Math.random, c);', to: 'const tq = sport.rollTeamQuality(teamQuality, Math.random, c); c.team = career.team;', test: titles.trade },
   persist: { file: board, from: 'setFeed(f => [outcome, ...f].slice(0, 6));', to: 'setFeed(f => [outcome, ...f].slice(0, 6)); c.earnings = career.earnings;', test: titles.reload },
   continueDraw: { file: board, from: 'decisionReturn.current = true;', to: 'decisionReturn.current = true; Math.random();', test: titles.continue },
   continueWrite: { file: board, from: 'decisionReturn.current = true;', to: "decisionReturn.current = true; persist(career, 'season', teamQuality);", test: titles.continue },
@@ -95,6 +95,9 @@ try {
       const prior = changed; changed = changed.replace(edit.from, edit.to); assert.notEqual(changed, prior);
     }
     changed = source.slice(0, start) + changed + source.slice(end);
+    if (spec.file === board) {
+      changed = changed.replace("from './RotationCampContext'", "from '@/components/us-career/RotationCampContext'");
+    }
     await mkdir(path.join(root, '.sim-control'), { recursive: true });
     folder = await mkdtemp(path.join(root, '.sim-control/career-decision-outcome-'));
     const copy = path.join(folder, path.basename(spec.file)); await writeFile(copy, changed);

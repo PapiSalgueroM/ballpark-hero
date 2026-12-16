@@ -6,11 +6,13 @@
  * a tick that lands hours late did not measure hours of play, it measured a tab
  * that was hidden, frozen or asleep, so tick pays that gap as away time (half
  * rate, eight hours an absence) exactly as a closed tab is paid. The save is
- * written every five seconds and on unload, and the load path runs the same
- * away rule against the timestamp the last session wrote.
+ * written for each player action, every five seconds, and on close when the
+ * slot is available. The load path pays elapsed time since the saved tick.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useOwnedTimeouts } from '@/hooks/useOwnedTimeouts';
+import { useLocalCareerSave } from '@/hooks/useLocalCareerSave';
+import { localCareerSaveLockName } from '@/lib/careerSaveLock';
 import { recordCompletion } from '@/lib/completions';
 import {
   SAVE_KEY, TICK_MS, type ArenaState,
@@ -26,15 +28,21 @@ export interface Floater { id: number; text: string; x: number; y: number }
 export interface LiftResult { lifted: number; total: number; seq: number }
 
 const SAVE_EVERY_MS = 5000;
+const SAVE_LOCK = localCareerSaveLockName(SAVE_KEY);
 
-function readState(): { state: ArenaState; offline: { earned: number; seconds: number } | null; fresh: boolean } {
+type ArenaAction = {
+  apply: (state: ArenaState) => ArenaState;
+  onSaved?: (previous: ArenaState, next: ArenaState) => void;
+};
+
+function readState() {
   const now = Date.now();
   let raw: string | null = null;
   try { raw = localStorage.getItem(SAVE_KEY); } catch { /* storage blocked: a fresh arena every visit */ }
   const loaded = loadSave(raw, now);
-  if (!loaded) return { state: newState(now), offline: null, fresh: true };
+  if (!loaded) return { raw, state: newState(now), offline: null, fresh: true };
   const { state, earned, seconds } = applyOffline(loaded, now);
-  return { state, offline: earned > 0 ? { earned, seconds } : null, fresh: false };
+  return { raw, state, offline: earned > 0 ? { earned, seconds } : null, fresh: false };
 }
 
 export function useIdleArena() {
@@ -44,31 +52,100 @@ export function useIdleArena() {
   const [floaters, setFloaters] = useState<Floater[]>([]);
   const [lastLift, setLastLift] = useState<LiftResult | null>(null);
   const stateRef = useRef(state);
-  stateRef.current = state;
   const floaterId = useRef(0);
   const liftSeq = useRef(0);
+  const { confirmed, status, retry, write } = useLocalCareerSave(SAVE_KEY);
+  if (confirmed.current === undefined) confirmed.current = boot.raw;
+  const writing = useRef(false);
+  const stale = useRef(false);
+  const actions = useRef<ArenaAction[]>([]);
+  const publish = useCallback((next: ArenaState) => {
+    stateRef.current = next;
+    setState(next);
+  }, []);
 
-  /* the clock */
+  const save = useCallback(function save() {
+    if (writing.current || stale.current) return;
+    const previous = stateRef.current;
+    const queued = actions.current.splice(0);
+    const received: (() => void)[] = [];
+    let next = previous;
+    for (const action of queued) {
+      const before = next;
+      const after = action.apply(before);
+      if (after !== before && action.onSaved) received.push(() => action.onSaved?.(before, after));
+      next = after;
+    }
+    const foreground = next !== previous;
+    const bytes = serialize(next);
+    if (bytes === confirmed.current) return;
+    writing.current = true;
+    write(bytes, {
+      retry: foreground,
+      finish: result => {
+        if (foreground && result === 'failed') return;
+        writing.current = false;
+        if (result === 'moved') {
+          stale.current = true;
+          actions.current = [];
+          return;
+        }
+        if (result === 'written' && foreground) {
+          publish(next);
+          received.forEach(accept => accept());
+        }
+        if (actions.current.length) save();
+      },
+    });
+  }, [confirmed, publish, write]);
+
+  const play = useCallback((apply: ArenaAction['apply'], onSaved?: ArenaAction['onSaved']) => {
+    if (stale.current || status === 'failed') return;
+    actions.current.push({ apply, onSaved });
+    save();
+  }, [save, status]);
+
+  // A pending snapshot owns its exact state. The next tick still uses elapsed time.
   useEffect(() => {
     const t = window.setInterval(() => {
-      setState(s => tick(s, Date.now()).state);
+      if (!writing.current && !stale.current) publish(tick(stateRef.current, Date.now()).state);
     }, TICK_MS);
     return () => window.clearInterval(t);
-  }, []);
+  }, [publish]);
 
-  /* the save */
   useEffect(() => {
-    const write = () => { try { localStorage.setItem(SAVE_KEY, serialize(stateRef.current)); } catch { /* storage blocked */ } };
-    const t = window.setInterval(write, SAVE_EVERY_MS);
-    window.addEventListener('beforeunload', write);
-    document.addEventListener('visibilitychange', write);
+    // Closing may end the document before a queued lock is granted.
+    const close = () => {
+      if (writing.current || stale.current) return;
+      const expected = confirmed.current;
+      const bytes = serialize(stateRef.current);
+      const flush = () => {
+        if (writing.current || stale.current || confirmed.current !== expected) return;
+        try {
+          const active = localStorage.getItem(SAVE_KEY);
+          if (active !== expected || active === bytes) return;
+          localStorage.setItem(SAVE_KEY, bytes);
+          if (localStorage.getItem(SAVE_KEY) === bytes) confirmed.current = bytes;
+        } catch { /* The active writer handles storage trouble. */ }
+      };
+      const locks = navigator.locks;
+      if (typeof locks?.request !== 'function') { flush(); return; }
+      void locks.request(SAVE_LOCK, { mode: 'exclusive', ifAvailable: true }, lock => {
+        if (lock) flush();
+      }).catch(() => undefined);
+    };
+    const t = window.setInterval(save, SAVE_EVERY_MS);
+    window.addEventListener('beforeunload', close);
+    window.addEventListener('pagehide', close);
+    document.addEventListener('visibilitychange', close);
     return () => {
       window.clearInterval(t);
-      window.removeEventListener('beforeunload', write);
-      document.removeEventListener('visibilitychange', write);
-      write();
+      window.removeEventListener('beforeunload', close);
+      window.removeEventListener('pagehide', close);
+      document.removeEventListener('visibilitychange', close);
+      close();
     };
-  }, []);
+  }, [confirmed, save]);
 
   /* Round 195's rule, the tycoon shape (see useHallOfChampions): one unscored
      mark per sitting, on the first signing, behind a ref so marking never
@@ -84,42 +161,35 @@ export function useIdleArena() {
   const later = useOwnedTimeouts();
 
   const doTap = useCallback((x: number, y: number) => {
-    setState(s => {
-      const next = tap(s);
-      const gained = next.points - s.points;
+    play(tap, (previous, next) => {
+      const gained = next.points - previous.points;
       const id = ++floaterId.current;
       setFloaters(f => [...f.slice(-11), { id, text: `+${gained < 10 ? gained.toFixed(1) : Math.floor(gained)}`, x, y }]);
       later(() => setFloaters(f => f.filter(fl => fl.id !== id)), 700);
-      return next;
     });
-  }, [later]);
+  }, [later, play]);
 
   const doBuy = useCallback((genId: string, mode: 1 | 10 | 'max') => {
-    markSessionPlay();
-    setState(s => {
+    play(s => {
       const g = GENERATORS.find(x => x.id === genId);
       if (!g) return s;
       const n = mode === 'max' ? affordable(g, s.owned[g.id] ?? 0, s.points, growthOf(s, g.id)) : mode;
       return n > 0 ? buyGen(s, genId, n) : s;
-    });
-  }, [markSessionPlay]);
+    }, markSessionPlay);
+  }, [markSessionPlay, play]);
 
-  const doUpgrade = useCallback((id: string) => setState(s => buyUpgrade(s, id)), []);
-  /* Round 530: the lift records what it produced (the doTap shape, a side
-     state set inside the updater) so the page can show the moment without
-     working the trophy maths out a second time. A lift the engine refuses
-     records nothing. */
-  const doLift = useCallback(() => setState(s => {
-    const next = lift(s, Date.now());
-    if (next === s) return s;
-    setLastLift({ lifted: next.trophies - s.trophies, total: next.trophies, seq: ++liftSeq.current });
-    return next;
-  }), []);
+  const doUpgrade = useCallback((id: string) => play(s => buyUpgrade(s, id)), [play]);
+  const doLift = useCallback(() => play(s => lift(s, Date.now()), (previous, next) => {
+    setLastLift({ lifted: next.trophies - previous.trophies, total: next.trophies, seq: ++liftSeq.current });
+  }), [play]);
   const dismissLift = useCallback(() => setLastLift(null), []);
   const dismissOffline = useCallback(() => setOffline(null), []);
   /* Round 957: the trophy room. The engine refuses a level the cabinet cannot
      cover and hands the same state back, so a double tap cannot overspend. */
-  const doPerk = useCallback((id: Perk['id']) => setState(s => buyPerk(s, id)), []);
+  const doPerk = useCallback((id: Perk['id']) => play(s => buyPerk(s, id)), [play]);
 
-  return { state, fresh: boot.fresh, offline, dismissOffline, floaters, doTap, doBuy, doUpgrade, doLift, lastLift, dismissLift, doPerk };
+  return {
+    state, fresh: boot.fresh, offline, dismissOffline, floaters, doTap, doBuy, doUpgrade, doLift, lastLift, dismissLift, doPerk,
+    saveStatus: status, retrySave: retry,
+  };
 }

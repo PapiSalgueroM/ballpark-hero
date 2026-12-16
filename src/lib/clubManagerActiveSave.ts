@@ -59,7 +59,9 @@ export function writeActivePairSave(career: CareerState, plain: string, receipt?
         if (!unchanged() || (kept !== null && storage.getItem(kept) !== initial)) return false;
         if (receipt && !receipt.ownsClaim()) return false;
         storage.setItem(SAVE_KEY, packed);
-        return true;
+        const after = storage.getItem(SAVE_KEY);
+        // A changed value must still fence off old tabs. Acknowledge only the intended save below.
+        return after === packed || after !== initial;
       } catch {
         return false;
       }

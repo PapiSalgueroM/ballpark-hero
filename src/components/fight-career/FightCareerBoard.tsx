@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Swords, Dumbbell, Trophy, RotateCcw, ChevronLeft, Flame, HeartPulse } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';
+import { CareerSaveGate } from '@/components/CareerSaveGate';
+import { useLocalCareerSave, type LocalCareerSave } from '@/hooks/useLocalCareerSave';
+import { hasCareerSaveLock, localCareerSaveLockName, withCareerSaveLock } from '@/lib/careerSaveLock';
 import { useGameCompletion } from '@/hooks/useGameCompletion';
 import { useRevealScroll } from '@/hooks/useRevealScroll';
 import { markRestoredFinish } from '@/lib/restoredFinish';
@@ -60,6 +63,15 @@ function Bar({ label, value, max = 99, tone = 'bg-primary' }: {
 }
 
 export default function FightCareerBoard() {
+  const save = useLocalCareerSave(SAVE_KEY);
+  if (save.status === 'moved') return <div className="space-y-3 rounded-lg border bg-card p-4">
+    <p role="status">This career changed in another tab. Reload to see your latest offer, agreement and bank.</p>
+    <button onClick={() => window.location.reload()} className="min-h-11 rounded-md border px-4">Reload career</button>
+  </div>;
+  return <CareerSaveGate save={save} subject="career"><FightCareer save={save} /></CareerSaveGate>;
+}
+
+function FightCareer({ save: { confirmed, write } }: { save: LocalCareerSave }) {
   const [phase, setPhase] = useState<Phase>('setup');
   const [st, setSt] = useState<LiveState | null>(null);
   const [name, setName] = useState('');
@@ -69,8 +81,6 @@ export default function FightCareerBoard() {
   const [manager, setManager] = useState<ManagerId>('family');
   /* Which hub panel is open. Not saved: a reload lands on the hub itself. */
   const [view, setView] = useState<LifeView>('main');
-  const lastSave = useRef<string | null>(null);
-  const [staleSave, setStaleSave] = useState(false);
   const [signWinBonus, setSignWinBonus] = useState(false);
   const [takeHome, setTakeHome] = useState(0);
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -102,7 +112,7 @@ export default function FightCareerBoard() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      lastSave.current = raw;
+      confirmed.current = raw;
       if (!raw) return;
       const s = JSON.parse(raw) as SaveShape;
       if (!s?.st?.fighter?.name) return;
@@ -127,7 +137,7 @@ export default function FightCareerBoard() {
       if (s.phase === 'plan' && !kept && !s.st.retired) setCampDone(true);
       setPhase(s.st.retired ? 'retired' : s.phase === 'plan' && kept ? 'plan' : s.phase === 'setup' ? 'setup' : 'hub');
     } catch { /* a fresh career is the right fallback */ }
-  }, []);
+  }, [confirmed]);
 
   /* Round 1546: the past fighters, read once after mount (storage is never
      read during render, so the saved page and the first paint agree). */
@@ -138,46 +148,46 @@ export default function FightCareerBoard() {
     } catch { /* an empty list is the right fallback */ }
   }, []);
 
-  /* Round 1546: a finished career goes on the list however it ended, and a
-     finished save read back from storage adds nothing it has not already
-     added (archiveCareer keys each career), so a reload cannot list it twice. */
-  useEffect(() => {
-    if (!st?.retired) return;
+  const keepPastFighter = useCallback((fighter: LiveState): boolean => {
     try {
       const raw = localStorage.getItem(PAST_KEY);
       const was = raw ? sanitizePastFighters(JSON.parse(raw)) : [];
-      const now = archiveCareer(was, st);
-      if (now !== was) localStorage.setItem(PAST_KEY, JSON.stringify(now));
-      setPast(now);
-    } catch { /* the career itself is still on its save */ }
-  }, [st]);
-
-  const currentSave = () => {
-    try {
-      if (localStorage.getItem(SAVE_KEY) !== lastSave.current) {
-        setStaleSave(true);
-        return false;
+      const next = archiveCareer(was, fighter);
+      if (next !== was) {
+        const bytes = JSON.stringify(next);
+        localStorage.setItem(PAST_KEY, bytes);
+        if (localStorage.getItem(PAST_KEY) !== bytes) return false;
       }
-    } catch { /* The career can still run in memory. */ }
-    return true;
+      setPast(next);
+      return true;
+    } catch { return false; }
+  }, []);
+
+  /* An accepted retirement can be archived again on load without adding it twice. */
+  useEffect(() => {
+    if (!st?.retired) return;
+    if (hasCareerSaveLock()) {
+      void withCareerSaveLock(localCareerSaveLockName(SAVE_KEY), () => keepPastFighter(st)).catch(() => {});
+    } else {
+      keepPastFighter(st);
+    }
+  }, [st, keepPastFighter]);
+
+  const writeSave = (save: SaveShape, accepted: () => void) => {
+    write(JSON.stringify(save), { finish: result => {
+      if (result === 'written') accepted();
+    } });
   };
 
-  const writeSave = (save: SaveShape) => {
-    try {
-      const raw = JSON.stringify(save);
-      localStorage.setItem(SAVE_KEY, raw);
-      lastSave.current = raw;
-    } catch { /* The career can still run in memory. */ }
-  };
-
-  const persist = (next: LiveState, ph: Phase, offerId?: string) => {
-    if (!currentSave()) return;
-    setSt(next);
-    setPhase(ph);
+  const persist = (next: LiveState, ph: Phase, offerId?: string, accepted?: () => void) => {
     /* While a restored camp is waiting for its fight, the save keeps saying
        "plan" so a second reload still knows the camp was run. */
     const stored = ph === 'hub' && campDoneRef.current ? 'plan' : ph;
-    writeSave({ st: next, phase: stored, offerId });
+    writeSave({ st: next, phase: stored, offerId }, () => {
+      accepted?.();
+      setSt(next);
+      setPhase(ph);
+    });
   };
 
   /* ── the bout reveal, beat by beat, and always skippable ── */
@@ -219,17 +229,17 @@ export default function FightCareerBoard() {
   };
 
   const chooseOffer = (o: Offer) => {
-    /* Round 1546 review: leaving the hub disarms a Retire or Start again that
-       was waiting on its second tap, as Fight Gym does when a fight is picked. */
-    setConfirmExit(null);
-    setOffer(o);
-    setSignWinBonus(false);
+    /* Leaving the hub disarms a Retire or Start again waiting on a second tap. */
+    const choose = () => {
+      setConfirmExit(null);
+      setOffer(o);
+      setSignWinBonus(false);
+    };
     if (campDone && st) {
-      setCampDone(false);
-      campDoneRef.current = false;
-      persist(st, 'plan', o.id);
+      persist(st, 'plan', o.id, () => { choose(); setCampDone(false); });
       return;
     }
+    choose();
     setPhase('camp');
   };
 
@@ -240,17 +250,18 @@ export default function FightCareerBoard() {
   };
 
   const fight = () => {
-    if (!st || !offer || !currentSave()) return;
+    if (!st || !offer) return;
     const res = lifeTakeFight(st, offer.id, tactics);
     if (!res) return;
-    setOffer(res.offer);
-    setTakeHome(res.takeHome);
-    setResult(res.result);
-    setShown(animate ? 0 : res.result.rounds.length);
-    setPaused(false);
-    setSt(res.state);
-    setPhase('fight');
-    writeSave({ st: res.state, phase: 'hub' });
+    writeSave({ st: res.state, phase: 'hub' }, () => {
+      setOffer(res.offer);
+      setTakeHome(res.takeHome);
+      setResult(res.result);
+      setShown(animate ? 0 : res.result.rounds.length);
+      setPaused(false);
+      setSt(res.state);
+      setPhase('fight');
+    });
   };
 
   const backToHub = () => {
@@ -265,10 +276,15 @@ export default function FightCareerBoard() {
   };
 
   const reset = () => {
-    if (!currentSave()) return;
-    try { localStorage.removeItem(SAVE_KEY); lastSave.current = null; } catch { /* ignore */ }
-    setSt(null); setResult(null); setOffer(null); setShown(0); setView('main'); setPhase('setup'); setCampDone(false);
-    setConfirmExit(null);
+    write(null, {
+      prepare: st?.retired ? () => keepPastFighter(st) : undefined,
+      failureMessage: 'Starting over could not be saved. Keep this page open and retry.',
+      finish: result => {
+        if (result !== 'written') return;
+        setSt(null); setResult(null); setOffer(null); setShown(0); setView('main'); setPhase('setup'); setCampDone(false);
+        setConfirmExit(null);
+      },
+    });
   };
 
   /* Round 1546: hanging them up. The save keeps the finished career, so a
@@ -276,19 +292,15 @@ export default function FightCareerBoard() {
   const retireNow = () => {
     if (!st) return;
     const next = lifeRetire(st);
-    setConfirmExit(null);
-    if (!next) return;
-    setOffer(null); setView('main'); setCampDone(false);
-    persist(next, 'retired');
+    if (!next) { setConfirmExit(null); return; }
+    persist(next, 'retired', undefined, () => {
+      setConfirmExit(null); setOffer(null); setView('main'); setCampDone(false);
+    });
   };
 
   const campTotal = camp.conditioning + camp.power + camp.defence + camp.speed;
 
   /* ═══════════════ setup ═══════════════ */
-  if (staleSave) return <div className="space-y-3 rounded-lg border bg-card p-4">
-    <p role="status">This career changed in another tab. Reload to see your latest offer, agreement and bank.</p>
-    <button onClick={() => window.location.reload()} className="min-h-11 rounded-md border px-4">Reload career</button>
-  </div>;
   if (phase === 'setup' || !st) {
     return (
       <div className="space-y-4">

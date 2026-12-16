@@ -112,19 +112,22 @@ export function createSaveFence(source: FenceStore | (() => FenceStore | null | 
     write(saveKey, doWrite, requireGeneration = false) {
       if (moved(saveKey)) return 'moved';
       const mine = held.get(saveKey);
-      let next = requireGeneration ? 0 : Math.max(mine ?? 0, stored(saveKey) ?? 0) + 1;
+      const fenceKey = fenceKeyOf(saveKey);
+      let next = 0;
       const s = store();
       let before: string | null = null;
       let fenced = false;
       try {
         if (s) {
-          before = s.getItem(fenceKeyOf(saveKey));
-          if (requireGeneration) {
-            next = Math.max(mine ?? 0, generationOf(before) ?? 0) + 1;
-            if (!Number.isSafeInteger(next)) return 'failed';
-          }
-          s.setItem(fenceKeyOf(saveKey), String(next));
-          fenced = true;
+          before = s.getItem(fenceKey);
+          const current = generationOf(before);
+          if (mine !== undefined && current !== null && mine !== current) return 'moved';
+          next = Math.max(mine ?? 0, current ?? 0) + 1;
+          if (requireGeneration && !Number.isSafeInteger(next)) return 'failed';
+          s.setItem(fenceKey, String(next));
+          const observed = s.getItem(fenceKey);
+          fenced = observed === String(next);
+          if (!fenced && observed !== before && generationOf(observed) !== null) return 'moved';
         }
       } catch {
         /* Ordinary saves still write when the fence is unavailable. */
@@ -142,10 +145,10 @@ export function createSaveFence(source: FenceStore | (() => FenceStore | null | 
       let at = fenced ? next : mine;
       if (fenced && !ok && s) {
         try {
-          if (requireGeneration && s.getItem(fenceKeyOf(saveKey)) !== String(next)) return 'failed';
-          if (before === null) s.removeItem(fenceKeyOf(saveKey));
-          else s.setItem(fenceKeyOf(saveKey), before);
-          at = mine;
+          if (s.getItem(fenceKey) !== String(next)) return 'failed';
+          if (before === null) s.removeItem(fenceKey);
+          else s.setItem(fenceKey, before);
+          if (s.getItem(fenceKey) === before) at = mine;
         } catch {
           /* left moved: a reload in the other tab, nothing lost */
         }

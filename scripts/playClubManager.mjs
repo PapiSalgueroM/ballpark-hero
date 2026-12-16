@@ -97,18 +97,26 @@
  *                          "doctored board did not land" finding fires.
  *   CM_CONTROL=nosave      the save is looked for under a key the game never
  *                          writes: exactly "the save was not there" fires.
+ * CM_GOLDEN_PATH=1 follows the review into the next season and its first match,
+ * verifies the completed table and player credits, and switches to and from a
+ * preserved older slot. The score control must make the table verifier fail.
  * nodoctor and nosave stop right after the check (about half a minute). A
  * control that FIRED exits 1 with "control: green" as its last line (a run with
  * findings fails); one that did not fire as designed, refused to start, or
  * crashed exits 2 (last line "control: RED" or "control: CRASHED"). Before the
  * fix review a RED or a crash under nobusiness exited 1 as well.
  */
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pw from './lib/playwrightLoader.mjs';
 import { answerConsent } from './lib/answerConsent.mjs';
+import { fixtureFlagImages } from './lib/fixtureFlagImages.mjs';
 import { pageSeedOf, seedPages, pageDraws } from './lib/pageSeed.mjs';
+import {
+  decodeManager, finishGoldenPath, LEGACY_SLOT_KEY, managerRaw, managerScoreboard, readManagedReport, signingReceipt,
+} from './lib/clubManagerGoldenPath.mjs';
 const { chromium } = pw;
 
 /* Round 1314: the page plays on a seeded stream (scripts/lib/pageSeed.mjs). PLAY_CM_SEED is the one
@@ -123,6 +131,12 @@ const BASE = process.env.SWEEP_BASE || 'http://127.0.0.1:4173';
    Watch Live merged into one live flow, so the season needs more steps. */
 const MAX_STEPS = Number(process.env.MAX_STEPS || 420);
 const V = !!process.env.VERBOSE;
+const GOLDEN = process.env.CM_GOLDEN_PATH === '1';
+if (GOLDEN) {
+  assert.ok(!process.env.CM_CONTROL, 'the golden path and the older controls run separately');
+  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(BASE).hostname), 'the golden path only runs on a loopback build');
+}
+const legacyRaw = GOLDEN ? fs.readFileSync(new URL('./data/cmOldSave1052Fixture.json', import.meta.url), 'utf8') : null;
 
 const findings = [];
 const note = (kind, detail) => { findings.push({ kind, detail }); console.log(`  ${kind}  ${detail}`); };
@@ -146,7 +160,12 @@ const browser = await chromium.launch({
    mobile depth walk; 430 stays the default baseline. */
 const ctx = await browser.newContext({ viewport: { width: Number(process.env.WIDTH || 430), height: Number(process.env.HEIGHT || 900) }, ignoreHTTPSErrors: true });
 /* Round 1314: no walk reaches the live database, and every page draws from the walk's seed. */
-await ctx.route(/supabase\.co/, r => r.abort());
+if (GOLDEN) {
+  await ctx.route('**/*', route => new URL(route.request().url()).origin === new URL(BASE).origin ? route.continue() : route.abort());
+} else {
+  await ctx.route(/supabase\.co/, route => route.abort());
+}
+await fixtureFlagImages(ctx);
 await seedPages(ctx, SEED);
 
 /* Round 672: CM_CONTROL=nobusiness, the negative control for the season
@@ -219,6 +238,8 @@ if (CONTROL === 'nobusiness') {
 }
 
 const page = await ctx.newPage();
+const reports = [];
+const completedSignings = [];
 
 const errs = [];
 page.on('pageerror', e => errs.push(String(e).split('\n')[0].slice(0, 160)));
@@ -314,6 +335,7 @@ async function signSomebody() {
     try { return JSON.parse(localStorage.getItem('dukb-club-manager-save') || 'null').squad.some(p => p.name === name); } catch { return false; }
   }, who).catch(() => false);
   if (!signed) { say(`the clause press for ${who} did not complete a deal`); return false; }
+  if (GOLDEN) completedSignings.push(signingReceipt(decodeManager(await managerRaw(page)), who));
   say(`signed ${who} through his release clause`);
   return true;
 }
@@ -408,6 +430,10 @@ if (myClub) {
   await page.goto(BASE + '/robots.txt', { waitUntil: 'domcontentloaded', timeout: 20000 });
   /* The nosave control looks under a key the game never writes; the nodoctor control reads the save
      and leaves it as it was. Neither changes anything else the walk does up to the check. */
+  if (GOLDEN) {
+    await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [LEGACY_SLOT_KEY, legacyRaw]);
+    assert.equal(await managerRaw(page, LEGACY_SLOT_KEY), legacyRaw, 'the legacy slot must hold the original fixture bytes');
+  }
   const SAVE_KEY = CONTROL === 'nosave' ? 'dukb-club-manager-save-control-nosave' : 'dukb-club-manager-save';
   if (CONTROL === 'nodoctor' || CONTROL === 'nosave') console.log(`  control  ${CONTROL}: ${CONTROL === 'nosave' ? `the save is looked for under "${SAVE_KEY}"` : 'the save is read but the doctored value is never written'}`);
   const was = await page.evaluate(([v, key, write]) => {
@@ -572,14 +598,14 @@ for (let step = 0; step < MAX_STEPS; step++) {
     // The verdict card can also contain the shootout and aggregate. Only the scoreboard
     // has two club names flanking a standalone score.
     const verdict = page.getByRole('heading', { level: 2, name: /^(VICTORY|DRAW|DEFEAT|THROUGH|OUT)( \((PENS|AET)\))?$/i });
-    const scoreboard = verdict.locator('..').getByText(/^\d+ - \d+$/).locator('..');
-    const sides = await scoreboard.locator(':scope > *').allInnerTexts();
+    const sides = await managerScoreboard(page);
     const [homeName, score, awayName] = sides;
     if (sides.length !== 3 || !homeName || !awayName || !/^\d+ - \d+$/.test(score)) {
       note('BROKEN ', 'the full time scoreboard is missing a club name or the match score');
     } else if (myClub !== homeName && myClub !== awayName) {
       note('BROKEN ', `the full time report does not name my club: "${sides.join(' ')}"`);
     } else {
+      if (GOLDEN) reports.push(await readManagedReport(page, myClub, sides));
       if (/\bon penalties\b/i.test(t) && /\(PENS\)/.test(await verdict.innerText())) {
         console.log(`   shootout report: ${sides.join(' ')}, ${(t.match(/(?:Through|Out) \d+-\d+ on penalties/i) || ['decided on penalties'])[0]}`);
       }
@@ -818,6 +844,13 @@ for (let step = 0; step < MAX_STEPS; step++) {
       }
     }
   }
+}
+
+if (GOLDEN && reviewSeen) {
+  try { await finishGoldenPath(page, reports, completedSignings, legacyRaw); }
+  catch (error) { note('BROKEN ', 'golden path: ' + error.message); }
+} else if (GOLDEN) {
+  note('SHALLOW', 'the golden path did not reach a completed season review');
 }
 
 const ending = seasonEnd ? 'played the season out' : sacked ? 'was sacked, which is a real ending' : 'ran out of steps';

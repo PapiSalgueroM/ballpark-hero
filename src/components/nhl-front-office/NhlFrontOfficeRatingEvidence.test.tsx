@@ -181,8 +181,8 @@ describe('NHL actual opening ratings and readable saved evidence', () => {
     expect(localStorage.getItem(SENTINEL)).toBe('exact unrelated payload');
   });
 
-  it('refuses an invalid opening version without overwriting another save and retries cleanly', async () => {
-    render(<NhlFrontOfficeBoard />); const old = engine.initNhlLeague(rng(86)), raw = seed(old, 'BOS');
+  it('preserves another tab’s save during a failed opening and stale retry, then starts cleanly from an empty slot', async () => {
+    const view = render(<NhlFrontOfficeBoard />); const old = engine.initNhlLeague(rng(86)), raw = seed(old, 'BOS');
     const first = NHL_FO_ROSTERS.ANA[0], rating = NHL_OPENING_RATINGS.ANA[`${first.name}|${first.pos}`];
     const version = rating.evidence.modelVersion, writes = vi.spyOn(Storage.prototype, 'setItem');
     try {
@@ -193,6 +193,13 @@ describe('NHL actual opening ratings and readable saved evidence', () => {
       expect(writes.mock.calls.filter(([key]) => key === KEY)).toHaveLength(0);
       expect(teamButton('ANA')).toBeEnabled();
     } finally { rating.evidence.modelVersion = version; }
+    await act(async () => { fireEvent.click(teamButton('ANA')); });
+    expect(screen.getByText('This franchise changed in another tab. Reload to continue.')).toBeVisible();
+    expect(localStorage.getItem(KEY)).toBe(raw);
+    expect(writes.mock.calls.filter(([key]) => key === KEY)).toHaveLength(0);
+    view.unmount();
+    localStorage.removeItem(KEY);
+    render(<NhlFrontOfficeBoard />);
     await start();
     expect(saved().league.teams.ANA.players[0].openingRatingEvidence!.modelVersion).toBe(version);
     expect(writes.mock.calls.filter(([key]) => key === KEY)).toHaveLength(1);

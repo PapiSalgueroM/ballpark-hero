@@ -1,0 +1,7 @@
+# MLB My Career injury history
+
+The pitcher season can end with 13 starts after either an injury or healthy backup duty. Career Log now preserves the ordinary injury branch from the accepted season. Spot-start fatigue and healthy backup workload keep their own existing outcomes. The optional receipt records the presence of an injury. Reconstructed games still use the saved season totals and do not assign the injury to specific starts. [Season engine](../../src/lib/mlbMyCareer.ts) · [Career Log reader](../../src/lib/usCareerSeasonReview.ts)
+
+Both browser widths on `index-DZUvHVIm.js` played the starter's 2027 season through the normal hub, reopened the injury and 13 starts, and kept the earlier year exact. The healthy backup also reopened 13 starts without the recorded injury. The earlier year and an invalid optional value kept their stats and exact saved bytes. The prior app produced the live injury but omitted the archive row. The current build with only the receipt removed failed the same assertion. [Browser proof](../../scripts/qa/playMlbCareerInjuryHistory.mjs)
+
+All 52 scoped cases passed. Ninety paired engine results held all 1,522 draws, player outcomes, notes and programme decisions after excluding only the added field. The pairs included 44 injuries, two accepted fatigue cases and 45 shortened-year fixtures. [Mounted cases](../../src/test/mlbCareerAvailability.test.tsx)

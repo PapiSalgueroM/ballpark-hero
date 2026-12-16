@@ -26,6 +26,7 @@
    seeds do not open one (a doctored league with too few clubs in a
    conference). No clock, no randomness, no storage. */
 import { repairGmBracket, type BracketFormat, type BracketRepair, type GmBracketSave } from './gmBracket';
+import type { MatchCompletedV1 } from './simulationMatchArchive';
 
 /** What a sport hands the postseason, so no board retypes it. */
 export interface GmPostseasonSport<L> {
@@ -90,6 +91,8 @@ export function loadGmPostseason<L>(sport: GmPostseasonSport<L>, league: L, seas
 export interface GmBracketMount {
   format: BracketFormat;
   save: GmBracketSave;
+  /** Optional verified scores for the single-game ties this card shows. */
+  completedMatches?: ReadonlyMap<string, MatchCompletedV1>;
   /** His club, and a club's name as a sentence and a row use it. */
   my: string;
   name(id: string): string;

@@ -1,0 +1,93 @@
+{
+  "recordedFrom": "67346e9710434ddd92e5482f25cb0f37f1de2d67",
+  "screens": {
+    "nba|desktop|help": {
+      "sha1": "455ec72d6cfb4a312d4dc4a90ac8d9715c653fbb",
+      "length": 39302
+    },
+    "nba|desktop|start": {
+      "sha1": "01d749d12b9c360c96da7709197f0a5168f222ec",
+      "length": 36400
+    },
+    "nba|desktop|game": {
+      "sha1": "a754041a7d531a1d767f595be9c8e0add7cc149b",
+      "length": 38833
+    },
+    "nba|desktop|poster": {
+      "sha1": "fd27407eaaa38bf7d70f63469cbddc5336453198",
+      "length": 56396
+    },
+    "nba|desktop|review": {
+      "sha1": "7f1bfbf2d3c565b73d3b56dda2389c0b9905a508",
+      "length": 77609
+    },
+    "nba|phone|help": {
+      "sha1": "9a84dc9d503298aa487dd9dac3ad013900c101a8",
+      "length": 39220
+    },
+    "nba|phone|start": {
+      "sha1": "10274e17a27a7e2dcc4c33dc59ee10ed7f51b4b1",
+      "length": 36318
+    },
+    "nba|phone|game": {
+      "sha1": "3b5a746a868dc1caa530873a5bd99ab0ae06c240",
+      "length": 38437
+    },
+    "nba|phone|log": {
+      "sha1": "8975330720fb6906b40c014f10b20296bdec6f8b",
+      "length": 38218
+    },
+    "nba|phone|poster": {
+      "sha1": "b96c2e37184fc2dce8832e35214323bb6fc64bc5",
+      "length": 55076
+    },
+    "nba|phone|review": {
+      "sha1": "49658659df55ac45e685a1b687325879720afc1b",
+      "length": 76279
+    },
+    "nfl|desktop|help": {
+      "sha1": "7ede4a7720d775fb63cdc273145271e978bfc227",
+      "length": 16814
+    },
+    "nfl|desktop|start": {
+      "sha1": "a2c59ff33b1642cf63e9340c6d9eff983b5128b3",
+      "length": 13353
+    },
+    "nfl|desktop|game": {
+      "sha1": "c7fc1e7379a203a9377020b402bd0499c0c45834",
+      "length": 15578
+    },
+    "nfl|desktop|poster": {
+      "sha1": "ddea8f3fca15f2847fb245e52c8fc312db0760f6",
+      "length": 17315
+    },
+    "nfl|desktop|review": {
+      "sha1": "c6136e2c6cb742a35fbaa8f57e9ca1ecdfa5b597",
+      "length": 23202
+    },
+    "nfl|phone|help": {
+      "sha1": "b569c14a8b34f63edc4f9f93f41e678481a55055",
+      "length": 16732
+    },
+    "nfl|phone|start": {
+      "sha1": "2c0eef3cb034a876b557bbfd9822b802dcccb9f4",
+      "length": 13271
+    },
+    "nfl|phone|game": {
+      "sha1": "27644a753fd6541f6e86a7e1e5992e4367d40bca",
+      "length": 15176
+    },
+    "nfl|phone|log": {
+      "sha1": "ddf256fb777aa1e2bd319944102de62b7ae23e0c",
+      "length": 14955
+    },
+    "nfl|phone|poster": {
+      "sha1": "7b77e3d2c5e7418983e27964c1d6d28070e79399",
+      "length": 16156
+    },
+    "nfl|phone|review": {
+      "sha1": "dbfae65add41399d313c6e903c92fcc13d17f402",
+      "length": 21897
+    }
+  }
+}

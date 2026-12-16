@@ -1,3 +1,4 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useState } from 'react';
 import { minuteLabel, type CareerState } from '@/lib/clubManager';
 import { majorInjuryLabel, matchInjuryLabel } from '@/lib/clubManagerInjuries';
@@ -79,7 +80,7 @@ export function ReturnToPlayReport({ receipt }: { receipt: unknown }) {
 
 export function ReturnToPlayDeskCard({ career, onCommit }: {
   career: CareerState;
-  onCommit: (work: (career: CareerState) => CareerState | null) => boolean;
+  onCommit: (work: (career: CareerState) => CareerState | null) => ClubManagerSaveResult;
 }) {
   const [playerId, setPlayerId] = useState('');
   const [plan, setPlan] = useState<ReturnPlan>('late-cameo');
@@ -90,7 +91,7 @@ export function ReturnToPlayDeskCard({ career, onCommit }: {
   const planned = !active && !locked && player ? bookReturnToPlay(career, player.id, plan) : null;
   const forecast = planned && returnToPlayDesk(planned).active?.forecast;
   const commit = (work: (career: CareerState) => CareerState | null) =>
-    setFailed(!onCommit(current => current === career ? work(current) : null));
+    void afterClubManagerSave(onCommit(current => current === career ? work(current) : null), saved => setFailed(!saved));
   return <section aria-label="Plan a return from injury" className="space-y-2 rounded-xl border border-border bg-card p-3 text-xs">
     <h3 className="text-sm font-bold">Plan a return from injury</h3>
     {locked ? <p>The return plan is unavailable for changes right now.</p> : active ? <>

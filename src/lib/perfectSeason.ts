@@ -311,24 +311,30 @@ export interface DailyAttemptRecord {
   spins: number;
   teamNames: string[];   // squads landed on, for the result recap
   themeId?: string;      // R6 Wave 13: theme applied to this daily run, if any
+  receiptId?: string;
 }
 
 /** Namespaced localStorage key: `perfect-season-{sport}-daily-{date}`. */
-function dailyStorageKey(sportKey: string, dateStr: string): string {
+export function dailyStorageKey(sportKey: string, dateStr: string): string {
   return `perfect-season-${sportKey}-daily-${dateStr}`;
+}
+
+export function readDailyAttemptBytes(raw: string | null, date: string): DailyAttemptRecord | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as DailyAttemptRecord;
+    return parsed.v === DAILY_SCHEMA_VERSION && parsed.date === date ? parsed : null;
+  } catch { return null; }
 }
 
 /** Reads today's stored attempt for a sport, if one exists and matches today. */
 export function loadDailyAttempt(sportKey: string, dateStr: string = getDailyDateET()): DailyAttemptRecord | null {
-  try {
-    const raw = localStorage.getItem(dailyStorageKey(sportKey, dateStr));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as DailyAttemptRecord;
-    if (parsed.v !== DAILY_SCHEMA_VERSION || parsed.date !== dateStr) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
+  try { return readDailyAttemptBytes(localStorage.getItem(dailyStorageKey(sportKey, dateStr)), dateStr); }
+  catch { return null; }
+}
+
+export function encodeDailyAttempt(record: Omit<DailyAttemptRecord, 'v'>): string {
+  return JSON.stringify({ v: DAILY_SCHEMA_VERSION, ...record });
 }
 
 /** Persists the single daily attempt for a sport. Overwrites any prior entry
@@ -338,8 +344,7 @@ export function saveDailyAttempt(
   record: Omit<DailyAttemptRecord, 'v'>,
 ): void {
   try {
-    const payload: DailyAttemptRecord = { v: DAILY_SCHEMA_VERSION, ...record };
-    localStorage.setItem(dailyStorageKey(sportKey, record.date), JSON.stringify(payload));
+    localStorage.setItem(dailyStorageKey(sportKey, record.date), encodeDailyAttempt(record));
   } catch {
     // localStorage unavailable, so daily mode still plays, it just won't lock.
   }

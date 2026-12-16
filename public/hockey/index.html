@@ -3,6 +3,17 @@
 <head>
 
     
+    <script data-dukb-host-analytics-default="">
+      // Lovable reads Consent Mode before the app mounts. Queue its default without loading a tag.
+      (function () {
+        window.dataLayer = window.dataLayer || [];
+        function gtag() {
+          window.__DUKB_HOST_ANALYTICS_DEFAULT__ = arguments;
+          window.dataLayer.push(arguments);
+        }
+        gtag('consent', 'default', { analytics_storage: 'denied' });
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Round 90: index.html must never be cached. The hashed asset files
          under /assets are immutable and still cache normally; only this
@@ -238,6 +249,27 @@
        moment the app appears. The cap on the copy stays so the document
        cannot scroll during the wait. -->
   
+  <script data-dukb-home-boot="">
+    (function () {
+      var page = document.documentElement;
+      page.classList.add('dukb-js');
+      if (location.pathname !== '/' || window.__DUKB_PRERENDER__) return;
+
+      function revealGuide() {
+        window.clearTimeout(deadline);
+        window.removeEventListener('error', onEntryError, true);
+        if (document.getElementById('dukb-boot')) page.classList.add('dukb-home-boot-failed');
+      }
+
+      function onEntryError(event) {
+        if (event.target === document.querySelector('script[type="module"][src]')) revealGuide();
+      }
+
+      // Entry errors and a stalled mount both leave the original guide available.
+      var deadline = window.setTimeout(revealGuide, 12000);
+      window.addEventListener('error', onEntryError, true);
+    })();
+  </script>
   <noscript></noscript>
   
   
@@ -312,7 +344,7 @@
 <h3>Which of these use this season's players and which go all the way back?</h3>
 <p>Puck Detective takes its team and jersey clues from a stored roster snapshot, and NHL Front Office starts you on the real 2026-27 rosters. NHL Career Path, NHL Franchise Grid, NHL Higher or Lower and Perfect Lineup: NHL pull from an all-era career database instead, so a 1970s winger turns up as readily as anyone playing tonight.</p>
 <h3>Are goalies actually in these, or is it skaters only?</h3>
-<p>Goalies are in. 82-0 NHL Perfect Season gives them their own slot and weights it heaviest of the six, Perfect Lineup: NHL has a G slot, and NHL My Career lets you play one, with wins and save percentage instead of points, usually opening as the backup, though come in rated two clear of the incumbent and the crease is yours out of camp. In Puck Detective goalies sit in the standard pool and turn up in the daily puzzle like anybody else; the Easy, Normal and Hard tiers only change practice play, where Easy leaves goalies out and Hard is thick with them. NHL Connect 4 has a goalies board, but goalies are missing from the name suggestions, so type the full name and press Enter.</p>
+<p>Goalies are in. 82-0 NHL Perfect Season gives them their own slot and weights it heaviest of the six, Perfect Lineup: NHL has a G slot, and NHL My Career lets you play one, with wins and save percentage instead of points, usually opening as the backup, though come in rated two clear of the incumbent and the crease is yours out of camp. In Puck Detective goalies sit in the standard pool and turn up in the daily puzzle like anybody else; the Easy, Normal and Hard tiers only change practice play, where Easy leaves goalies out and Hard is thick with them. NHL Connect 4 suggests roster goalies and lets you type any missing player’s full name and press Enter.</p>
 <h3>Do relocated franchises count as the same club?</h3>
 <p>In NHL Connect 4 yes, and the rules say so outright: Nordiques answers count for the Avalanche, Whalers for the Hurricanes, Thrashers for the Jets. NHL My Career goes the other way with its 2006-07 throwback, a sealed thirty team league where the Thrashers are still in Atlanta and the Coyotes are still in Phoenix, and where you never meet a club that did not exist yet.</p>
 <h3>What is the difference between 82-0 NHL Perfect Season and Perfect Lineup: NHL?</h3>
@@ -333,19 +365,18 @@
 <li>Want something deeper: the front office sim runs a full season under a hard cap, and the career sim runs one player from the draft onward.</li>
 <li>Every game explains itself before you play, and the "?" button reopens the rules at any point.</li>
 <div data-site-chrome>
-<p>All team names, competition names, logos and trademarks are property of their respective owners. DoUKnowBall is an independent fan project and is not affiliated with, endorsed by or sponsored by the NFL, NBA, UFC, NHL, MLB, FIFA, UEFA, the Premier League, the English Football League, LaLiga, Serie A, the Bundesliga, Ligue 1, the Eredivisie, MLS, the Saudi Pro League, the IOC, the NCAA, F1, the PGA Tour, NASCAR, the ATP or the WTA. Player names and statistics are used for identification and commentary only. © 2026 DoUKnowBall</p>
-<a href="/search">Search Games</a>
 <a href="/about">About</a>
 <a href="/contact">Contact</a>
-<a href="/whats-new">What's New</a>
-<a href="/records">Record Books</a>
-<a href="/leaderboard">Leaderboard</a>
 <a href="/privacy">Privacy Policy</a>
-<a href="/cookie-policy">Cookie Policy</a>
 <a href="/terms">Terms of Service</a>
+<a href="/search">Search Games</a>
+<a href="/records">Record Books</a>
+<a href="/whats-new">What's New</a>
+<a href="/leaderboard">Leaderboard</a>
+<a href="/cookie-policy">Cookie Policy</a>
 <a href="/accessibility">Accessibility</a>
-<p>Essential storage keeps games working. Advertising is optional. We ask again in 180 days. <a href="/privacy">Learn more</a></p>
-<p>Analytics is paused. Google Analytics is off while we check its privacy settings.</p>
+<p>All team names, competition names, logos and trademarks are property of their respective owners. DoUKnowBall is an independent fan project and is not affiliated with, endorsed by or sponsored by the NFL, NBA, UFC, NHL, MLB, FIFA, UEFA, the Premier League, the English Football League, LaLiga, Serie A, the Bundesliga, Ligue 1, the Eredivisie, MLS, the Saudi Pro League, the IOC, the NCAA, F1, the PGA Tour, NASCAR, the ATP or the WTA. Player names and statistics are used for identification and commentary only. © 2026 DoUKnowBall</p>
+<p>Ads help keep the games free. Choose whether Google AdSense may use cookies for non-personalized ads. Google Analytics measures page visits. You can play with either or both off. Where we ask first, advertising permission lasts 30 days and we remember a refusal for 180 days. Google Analytics has its own 180-day choice. <a href="/privacy">Learn more</a></p>
 </div>
 </div>
 </div>

@@ -28,6 +28,7 @@
 import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
 import { SAVE_KEY, trimCareer, type CareerState } from '@/lib/clubManager';
 import { summarize } from '@/lib/clubManagerSlots';
+import { readClubManagerResumeSlot, SLOTS_INDEX_KEY } from '@/lib/clubManagerSaveKeys';
 import { CONTINUE_SAVES, type ContinueSave } from '@/data/continueSaves';
 import { browserStorage, type ListableStorage } from '@/lib/brokenSaveRecovery';
 import { PENDING_COPY_KEY, PENDING_RESTORE_KEY, sumOf, type KeeperRefusal } from '@/lib/saveKeeper';
@@ -36,7 +37,7 @@ import {
   POINTS_CAP, POINT_NAME_MAX, pointKey, pointsIndexKey, readPointsIndex, writePointsIndex, type PointMeta, type PointsIndex,
 } from '@/lib/cmSavePointsStore';
 
-export type PointRefusal = 'full' | 'no-room' | 'blocked' | 'gone' | 'damaged';
+export type PointRefusal = 'full' | 'no-room' | 'blocked' | 'gone' | 'damaged' | 'moved';
 export type PointResult = { ok: true; meta: PointMeta } | { ok: false; why: PointRefusal };
 
 /** The text a point holds: what saveCareer writes for this career. */
@@ -163,9 +164,22 @@ export function deletePoint(slot: number, id: string, storage: ListableStorage |
  * missing, which the next load forgets ('gone'), and never a large copy
  * nothing points at. A refused step removes what this wrote. Never throws.
  */
-export function stageCopy(entry: ContinueSave, text: string, storage: ListableStorage | null, now: Date = new Date()): { ok: true } | { ok: false; why: KeeperRefusal } {
+export function stageCopy(
+  entry: ContinueSave, text: string, storage: ListableStorage | null, now: Date = new Date(), confirmedSlot?: number,
+): { ok: true } | { ok: false; why: KeeperRefusal } {
   if (!storage) return { ok: false, why: 'blocked' };
-  const journal = JSON.stringify({ v: 1, path: entry.path, backupKey: PENDING_COPY_KEY, at: now.getTime(), len: text.length, sum: sumOf(text) });
+  let slot: number | undefined;
+  if (entry.saveKey === SAVE_KEY) {
+    try {
+      const current = readClubManagerResumeSlot(storage.getItem(SLOTS_INDEX_KEY));
+      if (current === null || (confirmedSlot !== undefined && confirmedSlot !== current)) return { ok: false, why: 'moved' };
+      slot = current;
+    } catch { return { ok: false, why: 'blocked' }; }
+  }
+  const journal = JSON.stringify({
+    v: 1, path: entry.path, backupKey: PENDING_COPY_KEY, at: now.getTime(), len: text.length, sum: sumOf(text),
+    ...(slot === undefined ? {} : { slot }),
+  });
   try {
     storage.setItem(PENDING_RESTORE_KEY, journal);
     if (storage.getItem(PENDING_RESTORE_KEY) !== journal) throw new Error('journal did not read back');
@@ -195,13 +209,13 @@ export function dropStrayCopy(storage: ListableStorage | null = browserStorage()
 }
 
 /** restoreNow (src/lib/saveKeeper.ts) for a point: a save the page still holds is retried first. The caller then calls reopenGame. */
-function restoreCopyNow(entry: ContinueSave, text: string): { ok: true } | { ok: false; why: KeeperRefusal } {
+function restoreCopyNow(entry: ContinueSave, text: string, slot: number): { ok: true } | { ok: false; why: KeeperRefusal } {
   if (getStorageTrouble() === 'blocked') return { ok: false, why: 'blocked' };
   if (!settlePendingSaves()) return { ok: false, why: 'no-room' };
-  return stageCopy(entry, text, browserStorage());
+  return stageCopy(entry, text, browserStorage(), undefined, slot);
 }
 
-type Stage = (entry: ContinueSave, text: string) => { ok: true } | { ok: false; why: KeeperRefusal };
+type Stage = (entry: ContinueSave, text: string, slot: number) => { ok: true } | { ok: false; why: KeeperRefusal };
 
 /**
  * Restore a point: checked first, then the season it lands in is marked as
@@ -213,13 +227,17 @@ export function restorePoint(slot: number, id: string, career: CareerState, stor
   if (!storage) return { ok: false, why: 'blocked' };
   const entry = CONTINUE_SAVES.find(e => e.saveKey === SAVE_KEY);
   if (!entry) return { ok: false, why: 'blocked' };
+  try {
+    if (readClubManagerResumeSlot(storage.getItem(SLOTS_INDEX_KEY)) !== slot) return { ok: false, why: 'moved' };
+  } catch { return { ok: false, why: 'blocked' }; }
   const opened = openPoint(slot, id, storage, typeof career.eraId === 'string' ? career.eraId : null);
   if (!opened.ok) return opened;
   const idx = indexOf(slot, storage);
   const marked = idx.blocked.includes(opened.meta.season);
   if (!marked && !writePointsIndex(slot, { ...idx, blocked: [...idx.blocked, opened.meta.season] }, storage)) return { ok: false, why: 'no-room' };
-  const staged = stage(entry, opened.text);
+  const staged = stage(entry, opened.text, slot);
   if (staged.ok) return { ok: true };
   if (!marked) writePointsIndex(slot, idx, storage);
-  return { ok: false, why: 'why' in staged && staged.why === 'blocked' ? 'blocked' : 'no-room' };
+  const why = 'why' in staged ? staged.why : 'no-room';
+  return { ok: false, why: why === 'blocked' || why === 'moved' ? why : 'no-room' };
 }

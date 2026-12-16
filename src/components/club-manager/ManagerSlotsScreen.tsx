@@ -30,6 +30,9 @@ export default function ManagerSlotsScreen({ slots, activeDetail, note, onContin
       <header className="text-center mb-6">
         <h1 className="text-4xl md:text-6xl font-bold tracking-[0.1em] text-primary font-display mb-1">CLUB MANAGER</h1>
         <p className="text-muted-foreground text-sm">Your managers on this device. Up to three careers, each one saved on its own.</p>
+        {slots.some(slot => !slot.summary && !slot.damaged) && (
+          <p className="text-muted-foreground text-sm">Choose New manager in an empty slot to start another career and keep your current one.</p>
+        )}
         <ManagerSaveFilesButton onImported={onImported}>Save files</ManagerSaveFilesButton>
       </header>
       {note && (

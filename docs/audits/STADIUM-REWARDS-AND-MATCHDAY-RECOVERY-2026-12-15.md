@@ -1,0 +1,7 @@
+# Stadium rewards and Matchday Director recovery
+
+A silently refused gem write stays in the existing open-tab ledger and blocks an app-triggered refresh until retry. The retry keeps the same prospective receipt when its original balance still owns storage. A newer valid ledger contributes its own paid pack and records. The retry adds only newer uncredited match receipts and applies a pending dismissal only to the same delivered pack. An unknown replacement or deleted ledger remains untouched. Title gear still requires its checked original award. [Reward ledger](../../src/lib/tycoonRewards.ts)
+
+Matchday Director keeps its prepared shift or season result through a refused write. The player can retry the same bytes from the visible result, and the update check retries before reloading. If another tab has accepted a different result, the current tab opens the newer fixture and leaves those bytes in place. [Matchday Director](../../src/components/tycoon/MatchdayDirector.tsx)
+
+The reward group passed 42 focused cases covering the ledger, Academy delivery, packs, title equipment, quota and application reload. The earlier reward source failed the three focused controls for a lost first receipt, a newer paid ledger and an unrecognized replacement. The Matchday Director group passed all nine cases. Both failures on the earlier source exposed the missing save hold, even though the tab showed the final contract or the latest fixture. [Ledger tests](../../src/test/tycoonLedgerRetention.test.ts) · [Director tests](../../src/test/matchdayDirector.test.tsx)

@@ -4,15 +4,15 @@
  "country": "Spain",
  "tierNames": [
   {
-   "from": "1990-91",
+   "from": "1989-90",
    "to": "2025-26",
    "name": "La Liga"
   }
  ],
- "tierNote": "The competition is officially the Primera División in every season 1990-91 to 2025-26 (each season row carries tier \"Primera División\"); \"La Liga\" is the label the career world uses (CAREER_CLUB_POOL league field). Sponsor names were not researched and are not recorded.",
+ "tierNote": "The competition is officially the Primera División in every season 1989-90 to 2025-26 (each season row carries tier \"Primera División\"); \"La Liga\" is the label the career world uses (CAREER_CLUB_POOL league field). Sponsor names were not researched and are not recorded.",
  "sizes": [
   {
-   "from": "1990-91",
+   "from": "1989-90",
    "to": "1994-95",
    "size": 20
   },
@@ -33,7 +33,7 @@
   "Merida (1995-96 and 1997-98) is printed \"Mérida CP\" by RSSSF and \"Mérida AD\" by worldfootball.net (which files the old CP Mérida under the later club); one Merida club per table, keyed merida. canon null.",
   "Lleida (1993-94) is printed \"UE Lleida\" by RSSSF and \"Lleida CF\" by worldfootball.net; keyed lleida. canon null.",
   "Deportivo (canon \"Deportivo\") is RC Deportivo de La Coruña only. Deportivo Alavés is a different club, keyed alaves, canon \"Alaves\". ESPN prints the first as \"Deportivo\" and the second as \"Alavés\".",
-  "Malaga (canon \"Malaga\") is Málaga CF, in the top flight from 1999-2000. The older CD Málaga (dissolved 1992) is not in any season 1990-91 to 2025-26 here.",
+  "Malaga (canon \"Malaga\") is Málaga CF, in the top flight from 1999-2000. The Club Deportivo Málaga that played in 1989-90 dissolved in 1992. Its full name keeps its historical identity distinct from Málaga CF.",
   "Sporting de Gijón (keyed sporting, canon null) is not Sporting CP. Real Sociedad, Real Betis, Real Valladolid, Real Zaragoza, Real Oviedo, Real Murcia, Real Burgos are separate clubs, none merged on \"Real\".",
   "Atlético Osasuna (RSSSF 1990s) and CA Osasuna are the same club; RCD Español (RSSSF to 1994-95) and RCD Espanyol are the same club."
  ],
@@ -133,6 +133,9 @@
   "malaga": [
    "Málaga CF",
    "Málaga"
+  ],
+  "cd-malaga": [
+   "Club Deportivo Málaga"
   ],
   "merida": [
    "Mérida CP",
@@ -253,6 +256,211 @@
  },
  "generated": "2026-10-06",
  "seasons": [
+  {
+   "season": "1989-90",
+   "startYear": 1989,
+   "size": 20,
+   "tier": "Primera División",
+   "clubs": [
+    {
+     "printed": [
+      "Real Madrid",
+      "Real Madrid"
+     ],
+     "canon": "Real Madrid",
+     "key": "real-madrid",
+     "pos": 1
+    },
+    {
+     "printed": [
+      "Valencia CF",
+      "Valencia"
+     ],
+     "canon": "Valencia",
+     "key": "valencia",
+     "pos": 2
+    },
+    {
+     "printed": [
+      "FC Barcelona",
+      "Barcelona"
+     ],
+     "canon": "Barcelona",
+     "key": "barcelona",
+     "pos": 3
+    },
+    {
+     "printed": [
+      "Atlético de Madrid",
+      "Atlético de Madrid"
+     ],
+     "canon": "Atletico Madrid",
+     "key": "atletico-madrid",
+     "pos": 4
+    },
+    {
+     "printed": [
+      "Real Sociedad",
+      "Real Sociedad"
+     ],
+     "canon": "Real Sociedad",
+     "key": "real-sociedad",
+     "pos": 5
+    },
+    {
+     "printed": [
+      "Sevilla FC",
+      "Sevilla"
+     ],
+     "canon": "Sevilla",
+     "key": "sevilla",
+     "pos": 6
+    },
+    {
+     "printed": [
+      "CD Logroñés",
+      "Logroñés"
+     ],
+     "canon": null,
+     "key": "logrones",
+     "pos": 7
+    },
+    {
+     "printed": [
+      "Atlético Osasuna",
+      "Osasuna"
+     ],
+     "canon": "Osasuna",
+     "key": "osasuna",
+     "pos": 8
+    },
+    {
+     "printed": [
+      "Real Zaragoza",
+      "Zaragoza"
+     ],
+     "canon": null,
+     "key": "zaragoza",
+     "pos": 9
+    },
+    {
+     "printed": [
+      "RCD Mallorca",
+      "Mallorca"
+     ],
+     "canon": null,
+     "key": "mallorca",
+     "pos": 10
+    },
+    {
+     "printed": [
+      "Real Oviedo",
+      "Oviedo"
+     ],
+     "canon": null,
+     "key": "oviedo",
+     "pos": 11
+    },
+    {
+     "printed": [
+      "Athletic de Bilbao",
+      "Athletic Club"
+     ],
+     "canon": "Athletic Bilbao",
+     "key": "athletic",
+     "pos": 12
+    },
+    {
+     "printed": [
+      "Sporting de Gijón",
+      "Sporting de Gijón"
+     ],
+     "canon": null,
+     "key": "sporting",
+     "pos": 13
+    },
+    {
+     "printed": [
+      "CD Castellón",
+      "Castellón"
+     ],
+     "canon": null,
+     "key": "castellon",
+     "pos": 14
+    },
+    {
+     "printed": [
+      "Cádiz CF",
+      "Cádiz"
+     ],
+     "canon": null,
+     "key": "cadiz",
+     "pos": 15
+    },
+    {
+     "printed": [
+      "Real Valladolid",
+      "Valladolid"
+     ],
+     "canon": null,
+     "key": "valladolid",
+     "pos": 16
+    },
+    {
+     "printed": [
+      "Club Deportivo Málaga",
+      "Club Deportivo Málaga"
+     ],
+     "canon": null,
+     "key": "cd-malaga",
+     "pos": 17
+    },
+    {
+     "printed": [
+      "CD Tenerife",
+      "Tenerife"
+     ],
+     "canon": null,
+     "key": "tenerife",
+     "pos": 18
+    },
+    {
+     "printed": [
+      "RC Celta",
+      "Celta de Vigo"
+     ],
+     "canon": "Celta Vigo",
+     "key": "celta",
+     "pos": 19
+    },
+    {
+     "printed": [
+      "Rayo Vallecano",
+      "Rayo Vallecano"
+     ],
+     "canon": "Rayo Vallecano",
+     "key": "rayo",
+     "pos": 20
+    }
+   ],
+   "sources": [
+    {
+     "host": "rsssf.org",
+     "url": "https://www.rsssf.org/tabless/spanhist8999.html#8990",
+     "read": "2026-12-15"
+    },
+    {
+     "host": "bdfutbol.com",
+     "url": "https://www.bdfutbol.com/es/t/t1989-90.html",
+     "read": "2026-12-15"
+    }
+   ],
+   "verified": true,
+   "notes": [
+    "Both final tables agree on all 20 clubs, positions and 38 matches per club. LaLiga's official historical table independently confirms the membership: https://assets.laliga.com/assets/2019/12/17/originals/9a0f7782c1b200e81776eeb7be0ee540.pdf#page=73",
+    "The two tables abbreviate Club Deportivo Málaga as CD Málaga. BDFutbol's club profile and the contemporary Mundo Deportivo dossier verify the full name: https://www.bdfutbol.com/es/e/e175.html and https://hemeroteca-paginas.mundodeportivo.com/EMD01/HEM/1990/09/01/MD19900901-035.pdf#page=1. The full name avoids matching the modern Málaga CF."
+   ]
+  },
   {
    "season": "1990-91",
    "startYear": 1990,
@@ -8536,11 +8744,26 @@
   }
  ],
  "selfCheck": {
-  "seasons": 36,
-  "verified": 36,
-  "sizeCheck": "PASS: every season has exactly size clubs in every source (20 for 1990-91 to 1994-95, 22 for 1995-96 and 1996-97, 20 from 1997-98), no club twice",
-  "controls": "CONTROL=membership in build.js swaps Hércules CF for Real Valladolid in worldfootball.net 2010-11: verified falls from 36 to 35 and the season names both clubs. CONTROL=dupe in check.js copies a club over another in 2010-11: the check reports a duplicate club. Both run in memory and never write the ledger.",
+  "seasons": 37,
+  "verified": 37,
+  "sizeCheck": "PASS: every season has exactly size clubs in every source (20 for 1989-90 to 1994-95, 22 for 1995-96 and 1996-97, 20 from 1997-98), no club twice",
+  "controls": "In the original 36-season ledger, CONTROL=membership in build.js swaps Hércules CF for Real Valladolid in worldfootball.net 2010-11: verified falls from 36 to 35 and the season names both clubs. CONTROL=dupe in check.js copies a club over another in 2010-11: the check reports a duplicate club. Both run in memory and never write the ledger.",
   "churn": [
+   {
+    "from": "1989-90",
+    "to": "1990-91",
+    "out": [
+     "cd-malaga",
+     "celta",
+     "rayo"
+    ],
+    "in": [
+     "burgos",
+     "betis",
+     "espanyol"
+    ],
+    "balanced": true
+   },
    {
     "from": "1990-91",
     "to": "1991-92",

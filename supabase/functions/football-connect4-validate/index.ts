@@ -468,6 +468,28 @@ async function confirmClubAttribute(
   } catch { return null; }
 }
 
+async function confirmRecordedAttribute(playerName: string, attribute: string): Promise<string | null> {
+  // Both independent sources put Isak above the euro threshold. The fee
+  // and the annual USD values used by other games are different figures.
+  // https://www.transfermarkt.co.uk/alexander-isak/transfers/spieler/349066/transfer_id/5911786
+  // https://footballbenchmark.com/documents/d/guest/football-benchmark-footbal-clubs-valuation-the-european-elite-2026_digital-version#page=21
+  if (foldName(playerName) === "alexander isak" && norm(attribute) === "market value has exceeded €100m") {
+    return "Alexander Isak";
+  }
+  const clue = norm(attribute);
+  if (clue === "won the ballon d'or" || clue === "ballon d'or winner/nominee") {
+    const folded = foldName(playerName);
+    try {
+      // A win also satisfies the nominee clue. The archive can confirm winners
+      // but its coverage of other nominees does not support a refusal.
+      const { data, error } = await sb.from("ballon_dor").select("player_name")
+        .eq("award_type", "Men").eq("rank", 1);
+      if (error || !folded) return null;
+      return data?.find(row => foldName(row.player_name) === folded)?.player_name ?? null;
+    } catch { return null; }
+  }
+  return confirmClubAttribute(playerName, attribute);
+}
 
 const allowedOrigins = [
   "https://douknowball.com",
@@ -578,7 +600,7 @@ serve(async (req) => {
 
     const playerName = person?.name ?? enteredName;
     const cacheGame = person ? NAMESAKE_CACHE_GAME : CACHE_GAME;
-    const recordReason = person ? "Verified from our player records." : "Verified from our club records.";
+    const recordReason = "Verified from our player records.";
     const cacheKey = cacheKeyOf(playerName, rowAttribute, columnAttribute);
     const rowKey = attrKeyOf(playerName, rowAttribute);
     const colKey = attrKeyOf(playerName, columnAttribute);
@@ -606,8 +628,8 @@ serve(async (req) => {
       if (hit?.verdict) {
         const v = hit.verdict as Record<string, unknown>;
         if (v.valid === false) {
-          if (v.matchesRow !== true) provedRow = await confirmClubAttribute(playerName, rowAttribute);
-          if (v.matchesColumn !== true) provedCol = await confirmClubAttribute(playerName, columnAttribute);
+          if (v.matchesRow !== true) provedRow = await confirmRecordedAttribute(playerName, rowAttribute);
+          if (v.matchesColumn !== true) provedCol = await confirmRecordedAttribute(playerName, columnAttribute);
         }
         if (!provedRow && !provedCol) {
           return new Response(JSON.stringify({ ...v, cached: true }), {
@@ -633,8 +655,8 @@ serve(async (req) => {
       if (colFact) colKnown = colFact.match === true;
       /* Round 707: a stored no on a club half is worked out again the same way,
          once, and the corrected half replaces it in the fact cache below. */
-      if (rowKnown === false && !provedRow) provedRow = await confirmClubAttribute(playerName, rowAttribute);
-      if (colKnown === false && !provedCol) provedCol = await confirmClubAttribute(playerName, columnAttribute);
+      if (rowKnown === false && !provedRow) provedRow = await confirmRecordedAttribute(playerName, rowAttribute);
+      if (colKnown === false && !provedCol) provedCol = await confirmRecordedAttribute(playerName, columnAttribute);
       if (provedRow) rowKnown = true;
       if (provedCol) colKnown = true;
       knownFullName = provedRow || provedCol || (rowFact?.fullName as string) || (colFact?.fullName as string) || playerName;
@@ -665,7 +687,7 @@ serve(async (req) => {
     if (provedRow) determined.push({ game: cacheGame, cache_key: rowKey, verdict: { match: true, fullName: provedRow } });
     if (provedCol) determined.push({ game: cacheGame, cache_key: colKey, verdict: { match: true, fullName: provedCol } });
     if (rowKnown === null) {
-      const proved = await confirmClubAttribute(playerName, rowAttribute);
+      const proved = await confirmRecordedAttribute(playerName, rowAttribute);
       if (proved) {
         rowKnown = true;
         knownFullName = proved;
@@ -674,7 +696,7 @@ serve(async (req) => {
       }
     }
     if (colKnown === null) {
-      const proved = await confirmClubAttribute(playerName, columnAttribute);
+      const proved = await confirmRecordedAttribute(playerName, columnAttribute);
       if (proved) {
         colKnown = true;
         knownFullName = proved;

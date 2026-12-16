@@ -19,8 +19,9 @@
      2) The four fast forwards ARE taps. For every save at three points of
         the season, each button's week must equal the week the tap rule
         gives its day, and running the button and running the tap must
-        produce identical saves under the same seed, compared as JSON with
-        the engine's generated id serials masked (the inbox, press question,
+        produce identical simulation state under the same seed. The exact
+        date tap carries one separately checked receipt. JSON comparison
+        masks the engine's generated id serials (the inbox, press question,
         youth and scout ids carry a module level counter and a clock stamp,
         so two runs of the same draws differ in nothing else; the clock is
         frozen here and the serials are masked, everything else is byte for
@@ -372,7 +373,7 @@ console.log('1) Sim to a day: the week pointer lands on the target, never past i
 }
 
 /* ---------- 2. The four fast forwards are taps ---------- */
-console.log('2) Fast forwards: each button equals the tap on its day, save for save, and Next match equals the engine\'s own single step');
+console.log('2) Fast forwards: each button and date tap share simulation results, and the tap records its accepted date');
 {
   let pairs = 0, compares = 0;
   const points = (pick, seed) => {
@@ -404,7 +405,21 @@ console.log('2) Fast forwards: each button equals the tap on its day, save for s
         reseed(seed);
         const viaTap = simToDate(clone(state), t.date);
         compares += 1;
-        if (!viaTap || !same(viaButton.state, viaTap.state) || viaButton.halt !== viaTap.halt) fail(`${pick[0]} point ${p}: ${name} button and tap produced different saves`);
+        if (!viaTap) {
+          fail(pick[0] + ' point ' + p + ': ' + name + ' tap did not run');
+          continue;
+        }
+        const { calendarAdvance, ...tapGameState } = viaTap.state;
+        if (!same(viaButton.state, tapGameState) || viaButton.halt !== viaTap.halt)
+          fail(pick[0] + ' point ' + p + ': ' + name + ' button and tap produced different game state');
+        const afterDates = entryDatesOf(viaTap.state);
+        const previous = afterDates[tapGameState.week - 1], next = afterDates[tapGameState.week];
+        const landed = viaTap.halt === null && tapGameState.week === tapWeek && !tapGameState.live && previous
+          && daysBetween(previous, t.date) >= 0
+          && (next ? daysBetween(t.date, next) > 0 : daysBetween(previous, t.date) === 0);
+        const expected = landed ? { club: tapGameState.clubName, season: tapGameState.season, week: tapGameState.week, date: fmt(t.date) } : undefined;
+        if (JSON.stringify(calendarAdvance) !== JSON.stringify(expected))
+          fail(pick[0] + ' point ' + p + ': ' + name + ' tap saved the wrong date boundary');
         if (name === 'nextMatch') {
           reseed(seed);
           const single = playNextEntry(clone(state), { skipHalftime: true });

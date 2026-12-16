@@ -162,12 +162,12 @@ describe('MLB bench development start', () => {
     open();
     const line = 'NYY fixture 9 played in place of NYY fixture 7 and gained 1 OVR (62 to 63).';
     expect(saved.roundHistory.rounds[0]).toMatchObject({ round: 1, wins: 0, losses: 6, changes: expect.arrayContaining([['NYY fixture 9', 1, 63]]), reports: [line] });
-    expect(history().getByRole('listitem')).toHaveTextContent('NYY fixture 9 +1 OVR to 63');
+    expect(within(history().getByRole('list', { name: 'Rating changes' })).getByRole('listitem')).toHaveTextContent('NYY fixture 9 +1 OVR to 63');
     fireEvent.click(screen.getByRole('button', { name: 'Play Round 2' }));
     pickRound(1);
     expect(history().getByText('Won 0 · Lost 6')).toBeInTheDocument();
     expect(history().getByText(line)).toBeInTheDocument();
-    expect(history().getByRole('listitem')).toHaveTextContent('NYY fixture 9 +1 OVR to 63');
+    expect(within(history().getByRole('list', { name: 'Rating changes' })).getByRole('listitem')).toHaveTextContent('NYY fixture 9 +1 OVR to 63');
     view.unmount();
   });
 

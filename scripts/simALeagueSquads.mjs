@@ -232,7 +232,9 @@ for (const [s, ms] of [...bySec].sort((x, y) => x[0] - y[0])) {
   for (const m of ms.slice(0, 8)) console.log(`    ${m}`);
 }
 const pct = (k) => (got[k] * 100).toFixed(1);
-console.log(`  ${live.length} clubs, ${all.length} rows, birth date ${pct('birthDate')} percent, group ${pct('group')}, minutes on two hosts ${pct('minutes')}`);
+console.log(`  ${live.length} clubs and ${all.length} player rows`);
+console.log(`  Birth date coverage ${pct('birthDate')} percent. Position group coverage ${pct('group')} percent`);
+console.log(`  Minutes confirmed on two hosts for ${pct('minutes')} percent of rows`);
 if (CONTROL) {
   const sec = CONTROLS[CONTROL][0];
   if (bySec.has(sec)) { console.log(`simALeagueSquads: control ${CONTROL} fired in section ${sec} (red, as it must be).`); process.exit(1); }

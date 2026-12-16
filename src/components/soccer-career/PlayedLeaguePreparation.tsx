@@ -80,12 +80,12 @@ function playAssessment(moment: Moment, outcome: 'positive' | 'negative'): strin
   return situations[moment.situation][outcome];
 }
 
-export function PreparationReceipt({ receipt }: { receipt: Receipt }) {
+export function PreparationReceipt({ receipt, roundLimit = PLAYER_PREPARATION_ROUNDS }: { receipt: Receipt; roundLimit?: number }) {
   return (
     <div data-played-league-preparation-receipt={receipt.round} className="space-y-1 rounded-lg border border-border p-3 text-sm">
       <h3 className="font-bold">Preparation report · Matchday {receipt.round}</h3>
       <p data-played-league-preparation-minutes={receipt.minutes}>
-        {receipt.choice === 'train' ? 'Role training' : 'Recovery'} · {receipt.minutes} minutes played
+        {receipt.choice === 'skip' ? 'Usual preparation' : receipt.choice === 'train' ? 'Role training' : 'Recovery'} · {receipt.minutes} minutes played
       </p>
       <p className="text-muted-foreground">{lineupText(receipt.selection)}. {reasons[receipt.selection.reason]}</p>
       {receipt.moment && receipt.decision && <p data-played-league-preparation-outcome={receipt.decision.outcome}>
@@ -93,7 +93,7 @@ export function PreparationReceipt({ receipt }: { receipt: Receipt }) {
       </p>}
       <p className="text-muted-foreground" data-played-league-preparation-trust={receipt.trustAfter}>
         Coach trust {trustText(receipt.trustBefore)} to {trustText(receipt.trustAfter)}.
-        {receipt.round < PLAYER_PREPARATION_ROUNDS ? ' This carries into your next selection.' : ' The preparation chapter is complete.'}
+        {receipt.round < roundLimit ? ' This carries into your next selection.' : ' The preparation chapter is complete.'}
       </p>
     </div>
   );
@@ -105,7 +105,7 @@ export function PreparationChapter({ preparation, disabled, onPrepare, onDecisio
   onPrepare?: (choice: PlayerPreparationChoice) => void;
   onDecision?: (id: string, choice: PlayedLeaguePreparationChoice) => void;
 }) {
-  const { current, phase, previousMinutes, trust, round, available } = preparation;
+  const { current, phase, previousMinutes, trust, round, available, canSkip } = preparation;
   const moment = current?.moment;
   const heading = useRef<HTMLHeadingElement>(null);
   const previousPhase = useRef<Preparation['phase'] | null>(null);
@@ -123,7 +123,8 @@ export function PreparationChapter({ preparation, disabled, onPrepare, onDecisio
         <p className="text-muted-foreground">
           {round > 1 && `${previousMinutes} minutes last match · `}Coach trust {trustText(trust)}
         </p>
-        <p className="text-muted-foreground">{available ? 'Work on your role while fresh, or recover before the coach picks the squad.' : 'You’re unavailable for this match. Recover to continue.'}</p>
+        <p className="text-muted-foreground">{available ? 'Work on your role while fresh, or recover before the coach picks the squad.'
+          : canSkip ? 'You’re unavailable for this match. You can recover or play the matchday.' : 'You’re unavailable for this match. Recover to continue.'}</p>
         <div className={`grid gap-2 ${available ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {available && <Button type="button" variant="outline" className="min-h-11 whitespace-normal px-2" data-played-league-prepare="train"
             disabled={disabled || !onPrepare} onClick={() => onPrepare?.('train')}>Train your role</Button>}

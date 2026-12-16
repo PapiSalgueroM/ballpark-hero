@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import NrlCareerSlots from '@/components/nrl-manager/NrlCareerSlots';
 import { createNrlCareer, NRL_SAVE_MAX_CHARS, readNrlCareerSave, reduceNrlCareer, type NrlCareerState } from '@/lib/nrlCareer';
 import { createNrlSeason, NRL_DOMESTIC_SCORING_MODEL } from '@/lib/nrlManager';
+import { nrlCareerDownload } from '@/lib/nrlPortable';
 import { NRL_SAVE_SLOTS, nrlCheckpointKey, nrlSeasonCanCredit, writeNrlSaveSlot } from '@/lib/nrlSaveSlots';
 import { fenceKeyOf } from '@/lib/saveFence';
 import { backupKeysOf } from '@/lib/brokenSaveRecovery';
@@ -86,7 +87,8 @@ describe('NRL career file import', () => {
 
   it('previews and only imports an exact 12-season career into the chosen empty slot as local play', async () => {
     const career = twelveSeasons();
-    const source = { ...career, savedNote: 'Māori 🏉' };
+    const worldId = '2'.repeat(32);
+    const source = { ...career, worldId, savedNote: 'Māori 🏉' };
     const raw = ' \n' + JSON.stringify(source) + '\r\n ';
     const peer = neighboring();
     localStorage.setItem(first, peer);
@@ -95,7 +97,7 @@ describe('NRL career file import', () => {
     localStorage.setItem(secondFence, '6');
     const opened = open();
     const before = storage();
-    await stage(bytes(raw));
+    await stage(new File([nrlCareerDownload(raw)], 'nrl-team-manager-save.json'));
     expect(storage()).toEqual(before);
     expect(screen.getByRole('heading', { name: 'Import career into slot 2' })).toBeVisible();
     expect(screen.getByText(/Imported careers are for local play/)).toBeVisible();
@@ -114,7 +116,7 @@ describe('NRL career file import', () => {
     expect(nrlSeasonCanCredit(revived, null)).toBe(false);
     const next = reduceNrlCareer(revived, { type: 'startNextSeason' });
     expect(next.season.year).toBe(2038);
-    expect(readNrlCareerSave(JSON.stringify(next))?.importedFromFile).toBe(true);
+    expect(readNrlCareerSave(JSON.stringify(next))).toMatchObject({ importedFromFile: true, worldId });
     expect(nrlSeasonCanCredit(next, null)).toBe(false);
     expect(nrlSeasonCanCredit(career, null)).toBe(true);
     const untouched = storage();
@@ -133,6 +135,7 @@ describe('NRL career file import', () => {
     expect(JSON.parse(disk)).toEqual({ ...legacy, importedFromFile: true });
     const loaded = readNrlCareerSave(disk)!;
     expect(loaded.importedFromFile).toBe(true);
+    expect(loaded).not.toHaveProperty('worldId');
     expect(nrlSeasonCanCredit(loaded, null)).toBe(false);
     const changed = reduceNrlCareer(loaded, { type: 'advance' });
     expect(changed).not.toBe(loaded);

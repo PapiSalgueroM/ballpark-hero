@@ -141,6 +141,35 @@ describe('Soccer Career save chooser', () => {
     expect(localStorage.getItem(firstSlotKey)).toBe(other);
   });
 
+  it('rechecks the selected checkpoint slot after its browser write lock becomes available', async () => {
+    const originalLocks = Object.getOwnPropertyDescriptor(navigator, 'locks');
+    let grant: (() => void) | undefined;
+    const request = vi.fn((_name, _options, run: () => string) => new Promise(resolve => {
+      grant = () => resolve(run());
+    }));
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } });
+    try {
+      const { active, held, dialog } = showCheckpoint();
+      fireEvent.click(dialog.getByRole('button', { name: 'Restore checkpoint' }));
+
+      expect(request).toHaveBeenCalledExactlyOnceWith(
+        `dukb-soccer-save:${checkpointSlotKey}`, { mode: 'exclusive' }, expect.any(Function),
+      );
+      expect(localStorage.getItem(checkpointSlotKey)).toBe(active);
+      const newer = careerBytes('Another Tab Forward', 2024);
+      localStorage.setItem(checkpointSlotKey, newer);
+      await act(async () => { grant!(); });
+
+      expect(await screen.findByText('This slot changed. Review the saves and try again.')).toBeVisible();
+      expect(localStorage.getItem(checkpointSlotKey)).toBe(newer);
+      expect(localStorage.getItem(checkpointKey)).toBe(held);
+      expect(recoveryBytes(checkpointSlotKey)).toEqual([]);
+    } finally {
+      if (originalLocks) Object.defineProperty(navigator, 'locks', originalLocks);
+      else Reflect.deleteProperty(navigator, 'locks');
+    }
+  });
+
   it.each([
     ['the active save', checkpointSlotKey],
     ['the checkpoint', checkpointKey],
@@ -296,6 +325,55 @@ describe('Soccer Career save chooser', () => {
       readers[0].dispatchEvent(new ProgressEvent('load'));
     });
     expect(localStorage.getItem(SLOTS[1].saveKey)).toBeNull();
+  });
+
+  it('keeps the first file when two choosers import into the same empty slot', async () => {
+    const grants: (() => void)[] = [];
+    const request = vi.fn((_name: string, _options: LockOptions, run: () => string) => new Promise<string>(resolve => {
+      grants.push(() => resolve(run()));
+    }));
+    vi.stubGlobal('navigator', { locks: { request } });
+    const first = within(showSlots().container);
+    const second = within(showSlots().container);
+    const incoming = [
+      careerBytes('First File', 2020),
+      careerBytes('Second File', 2021),
+    ];
+
+    for (const [index, chooser] of [first, second].entries()) {
+      const file = new File([fileContents(incoming[index])], `career-${index}.json`);
+      fireEvent.change(chooser.getByLabelText('Choose a save file for slot 2'), { target: { files: [file] } });
+      await waitFor(() => expect(request).toHaveBeenCalledTimes(index + 1));
+    }
+    expect(localStorage.getItem(checkpointSlotKey)).toBeNull();
+    for (const [name, options] of request.mock.calls) {
+      expect(name).toBe(`dukb-soccer-save:${checkpointSlotKey}`);
+      expect(options).toEqual({ mode: 'exclusive' });
+    }
+
+    await act(async () => { grants[0](); });
+    expect(await first.findByText('Career imported into slot 2.')).toBeVisible();
+    const firstImport = localStorage.getItem(checkpointSlotKey)!;
+    expect(parseSoccerCareerSave(firstImport)).toMatchObject({ playerName: 'First File', importedFromFile: true });
+
+    await act(async () => { grants[1](); });
+    expect(await second.findByText('This slot already holds a save. Choose an empty slot.')).toBeVisible();
+    expect(localStorage.getItem(checkpointSlotKey)).toBe(firstImport);
+    expect(localStorage.getItem(`dukb-fence:${checkpointSlotKey}`)).toBe('1');
+  });
+
+  it('leaves the slot empty when the browser rejects the import lock', async () => {
+    const request = vi.fn().mockRejectedValue(new DOMException('Lock denied', 'SecurityError'));
+    vi.stubGlobal('navigator', { locks: { request } });
+    showSlots();
+
+    chooseFile(2, new File([fileContents(careerBytes('Pending File', 2020))], 'save.json'));
+    expect(await screen.findByText('Could not save this career in this browser. Keep the file and try again.')).toBeVisible();
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      `dukb-soccer-save:${checkpointSlotKey}`, { mode: 'exclusive' }, expect.any(Function),
+    );
+    expect(localStorage.getItem(checkpointSlotKey)).toBeNull();
+    expect(localStorage.getItem(`dukb-fence:${checkpointSlotKey}`)).toBeNull();
   });
 
   it('refuses a competing write that fills the slot during import', async () => {

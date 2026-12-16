@@ -191,7 +191,7 @@ export const HOME_COPY: HomeCopy = {
           [a('/soccer', 'Soccer'), ', grids, transfer chains, career and management sims'],
           [a('/pro-football', 'Pro football'), ' and ', a('/college', 'college sports'), ', rarity scored grids, a GM job and two dynasty sims'],
           [a('/pro-basketball', 'Pro basketball'), ', ', a('/baseball', 'baseball'), ' and ', a('/hockey', 'hockey'), ', franchise grids, career paths and front offices'],
-          ['Formula 1: ', a('/f1-driver', 'Guess the Driver'), ', ', a('/f1-constructor', 'Constructor'), ' and ', a('/f1-higher-lower', 'Higher or Lower')],
+          ['Formula 1: ', a('/f1-driver', 'Guess the Driver'), ', ', a('/f1-constructor', 'Constructor'), ', ', a('/f1-higher-lower', 'Higher or Lower'), ' and ', a('/f1-bingo', 'Formula 1 Bingo')],
           ['Tennis: ', a('/guess-tennis-player', 'Guess the Player'), ', ', a('/tennis-chain', 'Tennis Chain'), ' and ', a('/tennis-higher-lower', 'Higher or Lower')],
           ['Golf: ', a('/guess-the-golfer', 'Guess the Golfer'), ' and ', a('/golf-higher-lower', 'Higher or Lower')],
           ['Aussie rules: ', a('/aussie-rules-manager', 'Aussie Rules Manager'), ', an AFL club season with made up players, and ', a('/afl-higher-lower', 'AFL Higher or Lower')],

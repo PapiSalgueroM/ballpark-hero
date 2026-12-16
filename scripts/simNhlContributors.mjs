@@ -29,7 +29,7 @@ const controls = {
   trade: { test: 'repairs both successful trade routes', anchor: 'if (sweeten && my.picks.length) { their.picks.push(my.picks.pop()!); }\n  repairNhlContributors(my); repairNhlContributors(their);', replacement: 'if (sweeten && my.picks.length) { their.picks.push(my.picks.pop()!); }' },
   talks: { test: 'repairs both successful trade routes', anchor: 'if (addPick) { their.picks.push(my.picks.pop()!); }\n  repairNhlContributors(my); repairNhlContributors(their);', replacement: 'if (addPick) { their.picks.push(my.picks.pop()!); }' },
   injury: { test: 'keeps the preferred goalie through an actual injury tick', anchor: 'const preferred = resolveNhlContributors(t.contributors, t.players);', replacement: 'const preferred = nhlContributors(t);' },
-  offseason: { test: 'repairs retired and departed offseason contributors', anchor: 'replenishNhlRoster(t, rng, taken);\n    repairNhlContributors(t);', replacement: 'replenishNhlRoster(t, rng, taken);' },
+  offseason: { test: 'repairs retired and departed offseason contributors', anchor: 'replenishNhlRoster(t, rng, taken, league.ratingModelVersion, opts?.mintReserveId);\n    repairNhlContributors(t);', replacement: 'replenishNhlRoster(t, rng, taken, league.ratingModelVersion, opts?.mintReserveId);' },
 };
 assert.ok(!control || Object.hasOwn(controls, control), 'Unknown NHL contributors control');
 const normalize = source => source.replace(/\r\n/g, '\n');

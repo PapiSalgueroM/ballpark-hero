@@ -1,11 +1,12 @@
+import { afterClubManagerSave, type ClubManagerSaveResult } from '@/lib/clubManagerSaveResult';
 import { useState } from 'react';
 import { canOfferPlayingTimeAgreement, canRevisePlayingTimeAgreement, type CareerState } from '@/lib/clubManager';
 import { listPlayingTimeAgreements, playingTimeAgreementTarget, type PlayingTimeAgreement } from '@/lib/clubManagerPlayingTimeAgreement';
 
 interface PlayingTimeAgreementsProps {
   career: CareerState;
-  onOffer: (playerId: string) => boolean;
-  onRevise: (agreementId: string) => boolean;
+  onOffer: (playerId: string) => ClubManagerSaveResult;
+  onRevise: (agreementId: string) => ClubManagerSaveResult;
 }
 
 const fixtureOutcomes = {
@@ -106,9 +107,9 @@ export function PlayingTimeAgreements({ career, onOffer, onRevise }: PlayingTime
       </>}
       {canRevise && <div className="space-y-1.5">
         <p>An absence interrupted this agreement. Offer one start over the next two league matches. Your earlier fixtures stay in the record.</p>
-        <button type="button" className={buttonClass} onClick={() => setNotice(onRevise(active.id) ? 'Revised terms saved.' : 'Could not save revised terms. Reopen the desk and check the current agreement.')}>Offer revised terms</button>
+        <button type="button" className={buttonClass} onClick={() => afterClubManagerSave(onRevise(active.id), saved => setNotice(saved ? 'Revised terms saved.' : 'Could not save revised terms. Reopen the desk and check the current agreement.'))}>Offer revised terms</button>
       </div>}
-      {canOffer && <button type="button" className={buttonClass} onClick={() => setNotice(onOffer(selected) ? 'Agreement saved.' : 'Could not save the agreement. Reopen the desk and check the player’s availability.')}>Agree two starts</button>}
+      {canOffer && <button type="button" className={buttonClass} onClick={() => afterClubManagerSave(onOffer(selected), saved => setNotice(saved ? 'Agreement saved.' : 'Could not save the agreement. Reopen the desk and check the player’s availability.'))}>Agree two starts</button>}
       {notice && <p role="status">{notice}</p>}
       {history.length > 0 && <details open={active ? undefined : true}>
         <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-foreground">Past decisions ({history.length})</summary>

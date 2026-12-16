@@ -115,8 +115,8 @@ const controls = {
   ],
   "sign": [
     "src/lib/nbaFrontOffice.ts",
-    "  t.players.push(p);\n  nbaReconcileRotation(t);",
-    "  t.players.push(p);",
+    "  t.players.push(terms === 'minimum-exception' ? { ...p, years: 1 } : p);\n  nbaReconcileRotation(t);",
+    "  t.players.push(terms === 'minimum-exception' ? { ...p, years: 1 } : p);",
     [
       9
     ]

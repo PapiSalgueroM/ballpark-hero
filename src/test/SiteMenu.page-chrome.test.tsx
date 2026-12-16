@@ -53,7 +53,7 @@ const nation: ReturnType<typeof useGuessTheNation> = {
     revealedClues: 1, guesses: [], gameStatus: 'playing', score: 0,
   },
   streak: 0, currentBadge: null, pointsForCurrentClue: 1200,
-  startGame: async () => {}, makeGuess: noop, giveUp: noop, revealHint: noop, resetGame: noop,
+  startGame: async () => {}, makeGuess: () => false, giveUp: () => false, revealHint: () => false, resetGame: noop,
 };
 
 beforeEach(() => {

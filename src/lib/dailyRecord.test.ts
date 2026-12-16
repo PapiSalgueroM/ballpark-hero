@@ -86,4 +86,25 @@ describe('dailyRecord', () => {
     expect(raw.date).toBe(TODAY);
     expect(readDailyRecord(SLUG, TODAY, validate)).toEqual({ score: 1, guesses: [] });
   });
+
+  it('prunes only older records of the same game', () => {
+    const futureKey = dailyRecordKey(SLUG, '2027-01-01');
+    const otherKey = dailyRecordKey('other-game', YESTERDAY);
+    const otherFields = { score: 7, guesses: ['other'] };
+    writeDailyRecord('other-game', YESTERDAY, otherFields);
+    const otherBytes = localStorage.getItem(otherKey);
+    writeDailyRecord(SLUG, '2027-01-01', { score: 13, guesses: ['future'] });
+    const futureBytes = localStorage.getItem(futureKey);
+    expect(futureBytes).not.toBeNull();
+    expect(otherBytes).not.toBeNull();
+    writeDailyRecord(SLUG, YESTERDAY, { score: 1, guesses: [] });
+    expect(localStorage.getItem(dailyRecordKey(SLUG, YESTERDAY))).not.toBeNull();
+
+    writeDailyRecord(SLUG, TODAY, { score: 2, guesses: ['current'] });
+
+    expect(localStorage.getItem(dailyRecordKey(SLUG, YESTERDAY))).toBeNull();
+    expect(readDailyRecord(SLUG, TODAY, validate)).toEqual({ score: 2, guesses: ['current'] });
+    expect(localStorage.getItem(futureKey)).toBe(futureBytes);
+    expect(localStorage.getItem(otherKey)).toBe(otherBytes);
+  });
 });

@@ -1,0 +1,9 @@
+# MLB Inherited Runners scorecard saves
+
+Inherited Runners already let a player retry a refused scorecard inside the open drill. The refused scorecard never registered with the page's save check. In a different tab, a player could save a new card and then lose it when the stale tab closed its drill. The old close handler treated the just-read peer bytes as its starting point and immediately replaced them.
+
+The drill now compares every pitch, next inning, replay, close and retry against its own last accepted card under the per-save browser lock. It keeps the prepared bytes for Retry and registers a refused scorecard with the existing reload fence. A peer's accepted scorecard is reopened without a save over it. The official career bytes are independent. [Inherited Runners](../../src/components/mlb-my-career/MlbInheritedRunners.tsx)
+
+Both focused controls failed before the change. One let a page update proceed despite an ignored scorecard. The other wrote the stale sinker and closed flag over a peer's accepted fastball. Both passed on the fix. Retry wrote the exact prepared scorecard and remount reopened the inning result. Closing the stale dialog kept the peer's bytes and issued no extra write. Both checks retained the original career bytes. [Mounted controls](../../src/components/mlb-my-career/MlbInheritedRunnersSave.test.tsx)
+
+Native Chromium on the exact L entry index-Dh4eLqt1.js passed at 390 and 1280 pixels. A real second tab threw the accepted pitch through the career drill. The stale tab closed its unconfirmed scorecard without any extra write, then reloaded the second tab's full count. Both widths also held and retried identical refused bytes in the separate recovery check. The exact build entry SHA256 was 70c98489c87faff775b122c3d48a032cb6e5f40dd3f946e17fd030f239806d59. [Native drill runner](../../scripts/qa/playCareerDrillWriteReadback.mjs)

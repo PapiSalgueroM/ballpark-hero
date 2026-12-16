@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { HomePracticeResume } from '@/components/game/HomePracticeResume';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { withBingoLock } from '@/lib/playerBingoRecall';
+import { holdPendingSave, safeSetItem } from '@/lib/safeStorage';
 import { advanceShortlist, canBuyClue, dealShortlist, playShortlist, readShortlist, scoutBudget, scoutCosts, scoutCredits, scoutField, shortlistSaveKey, unfinishedShortlist, type ScoutFacts, type ScoutPlayer, type ScoutRun } from '@/lib/careerShortlist';
 
 const button = 'min-h-11 rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:border-primary focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50';
@@ -19,7 +20,8 @@ export function CareerShortlist({ sport, labels, players, resumedFromHome }: Pro
   const key = shortlistSaveKey(sport);
   const [raw, setRaw] = useState(() => readRaw(key));
   const latest = useRef(raw);
-  const inMemory = useRef(false);
+  const unsaved = useRef<{ base: string | null } | null>(null);
+  const retrying = useRef(false);
   const run = readShortlist(raw);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
@@ -36,6 +38,7 @@ export function CareerShortlist({ sport, labels, players, resumedFromHome }: Pro
   const complete = run?.stage === 3;
   const started = Boolean(run);
   const picked = card?.pick !== undefined;
+  const [saveRefused, setSaveRefused] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -45,7 +48,7 @@ export function CareerShortlist({ sport, labels, players, resumedFromHome }: Pro
 
   useEffect(() => {
     function sync(event: StorageEvent) {
-      if (inMemory.current || (event.key !== key && event.key !== null)) return;
+      if (unsaved.current || (event.key !== key && event.key !== null)) return;
       latest.current = readRaw(key);
       setRaw(latest.current);
       setSelected(null);
@@ -54,31 +57,52 @@ export function CareerShortlist({ sport, labels, players, resumedFromHome }: Pro
     return () => window.removeEventListener('storage', sync);
   }, [key]);
 
+  const commit = useCallback((written: string, expected: string | null, clearSelected: boolean) => {
+    let stored: string | null | undefined;
+    try { stored = localStorage.getItem(key); } catch { /* Keep the in-tab choices until storage can be read. */ }
+    if (stored !== undefined && stored !== expected) {
+      unsaved.current = null;
+      setSaveRefused(false);
+      latest.current = stored;
+      setRaw(stored);
+      setSelected(null);
+      setNotice('Your shortlist changed in another tab. The latest case is open.');
+      return;
+    }
+    unsaved.current = stored !== undefined && safeSetItem(key, written) ? null : { base: expected };
+    latest.current = written;
+    setRaw(written);
+    if (clearSelected) setSelected(null);
+    setSaveRefused(unsaved.current !== null);
+    setNotice('');
+  }, [key]);
+
+  const retrySave = useCallback(() => {
+    const pending = unsaved.current;
+    const written = latest.current;
+    if (!pending || written === null) return true;
+    if (retrying.current) return false;
+    retrying.current = true;
+    withBingoLock(key, () => {
+      retrying.current = false;
+      if (unsaved.current === pending && latest.current === written) commit(written, pending.base, false);
+    });
+    return unsaved.current === null;
+  }, [commit, key]);
+
+  useEffect(() => {
+    if (saveRefused) return holdPendingSave(retrySave);
+  }, [saveRefused, retrySave]);
+
   function save(next: ScoutRun) {
     if (next === run) return;
     withBingoLock(key, () => {
-      const stored = inMemory.current ? latest.current : readRaw(key);
-      if (stored !== raw) {
-        latest.current = stored;
-        setRaw(stored);
-        setSelected(null);
-        setNotice('Your shortlist changed in another tab. The latest case is open.');
-        return;
-      }
-      const written = JSON.stringify(next);
-      if (!inMemory.current) {
-        try { localStorage.setItem(key, written); }
-        catch { inMemory.current = true; }
-      }
-      latest.current = written;
-      setRaw(written);
-      setSelected(null);
-      setNotice(inMemory.current ? 'Playing in this tab. Your browser could not save these choices for your next visit.' : '');
+      if (latest.current === raw) commit(JSON.stringify(next), unsaved.current ? unsaved.current.base : raw, true);
     });
   }
   const newRun = () => save(dealShortlist(players(), Math.floor(Math.random() * 0x100000000), run));
   return <Dialog open={open} onOpenChange={value => {
-    if (value && !inMemory.current) { latest.current = readRaw(key); setRaw(latest.current); setSelected(null); setNotice(''); }
+    if (value && !unsaved.current) { latest.current = readRaw(key); setRaw(latest.current); setSelected(null); setNotice(''); }
     setOpen(value);
   }}>
     <HomePracticeResume mode="shortlist" eligible={unfinishedShortlist(run)} resumedFromHome={resumedFromHome} setOpen={setOpen} />
@@ -125,6 +149,8 @@ export function CareerShortlist({ sport, labels, players, resumedFromHome }: Pro
       </>}
       {run && <details><summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">? Rules and example</summary>{rules}</details>}
       {notice && <p role="status" className="text-sm">{notice}</p>}
+      {saveRefused && <p role="status" className="text-sm text-muted-foreground">Playing in this tab. Your browser could not save these choices for your next visit.</p>}
+      {saveRefused && <button type="button" className={button} onClick={retrySave}>Retry save</button>}
       </div>
     </DialogContent>
   </Dialog>;

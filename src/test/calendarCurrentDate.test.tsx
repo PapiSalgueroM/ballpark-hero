@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CalendarScreen } from '@/components/club-manager/CalendarScreen';
-import { startCareer, type CareerState } from '@/lib/clubManager';
+import { loadCareer, playPreseasonFriendly, startCareer, type CareerState } from '@/lib/clubManager';
 import { seasonDays, fastForwardTargets, shortDate, MONTH_NAMES } from '@/lib/clubManagerCalendar';
 
 const fixture = () => startCareer('Brentford');
@@ -28,6 +28,39 @@ function expectCurrent(view: View, career: CareerState) {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('Club Manager calendar current date', () => {
+  it('invites a different league club and reopens the separate exhibition result', () => {
+    const career = fixture();
+    const before = JSON.stringify(career);
+    const onFriendly = vi.fn(() => true);
+    const view = render(<CalendarScreen career={career} onFriendly={onFriendly} onSimTo={vi.fn()} onSetTraining={vi.fn()} />);
+    fireEvent.click(view.getByText('Preseason friendlies'));
+    const opponent = view.getByLabelText('Friendly opponent');
+    expect(within(opponent).getByRole('option', { name: 'Barcelona' })).toBeVisible();
+    expect(within(opponent).queryByRole('option', { name: 'Arsenal' })).toBeNull();
+    fireEvent.change(opponent, { target: { value: 'Barcelona' } });
+    fireEvent.click(view.getByRole('button', { name: 'Invite and play friendly' }));
+    expect(onFriendly).toHaveBeenCalledExactlyOnceWith('Barcelona');
+
+    const roll = vi.spyOn(Math, 'random');
+    const after = playPreseasonFriendly(career, 'Barcelona')!;
+    expect(roll).not.toHaveBeenCalled();
+    expect(after).toMatchObject({ week: career.week, budget: career.budget, table: career.table, squad: career.squad, calendar: career.calendar });
+    expect(JSON.stringify(career)).toBe(before);
+    const result = after.preseasonFriendlies!.results[0];
+    const loaded = loadCareer(JSON.stringify(after))!;
+    expect(loaded.preseasonFriendlies).toEqual(after.preseasonFriendlies);
+    view.rerender(<CalendarScreen career={loaded} onFriendly={onFriendly} onSimTo={vi.fn()} onSetTraining={vi.fn()} />);
+    expect(view.getByText(`Brentford ${result.homeGoals}-${result.awayGoals} Barcelona`)).toBeVisible();
+    expect(within(opponent).queryByRole('option', { name: 'Barcelona' })).toBeNull();
+    expect(playPreseasonFriendly(loaded, 'Barcelona')).toBeNull();
+    expect(playPreseasonFriendly(loaded, 'Arsenal')).toBeNull();
+    expect(playPreseasonFriendly({ ...loaded, week: 1 }, 'Real Madrid')).toBeNull();
+    const third = playPreseasonFriendly(playPreseasonFriendly(loaded, 'Real Madrid')!, 'Inter Milan')!;
+    expect(third.preseasonFriendlies?.results).toHaveLength(3);
+    expect(playPreseasonFriendly(third, 'Barcelona')).toBeNull();
+    expect(playPreseasonFriendly(third, 'Atletico Madrid')).toBeNull();
+  });
+
   it('preserves bounded month browsing and day inspection without simulating', () => {
     const career = fixture(), before = JSON.stringify(career), view = mount(career);
     expect(view.getByRole('button', { name: 'Previous month' })).toBeDisabled();
