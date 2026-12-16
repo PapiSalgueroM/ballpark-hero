@@ -84,6 +84,12 @@ A friend, professional contact and sponsor can each ask once per season. Keep th
 
 The season log holds the original people, replies and scores. The career reads each season once. Personal and sponsor relationships follow the player through a move. Staff, teammates and clients are tied to the organization. A return to the same contact restores the relationship. Older saves have no invented history.
 
+## Practice room
+
+Both jobs in the ten fictional circuits can compare all strategies in the [event planner](../../src/components/career-world/PracticeRoom.tsx). The [simulation](../../src/lib/careerWorld/practice.ts) uses the regular competition adapter, projected lineup and effective skills. Each strategy plays the entire event on the same 48 practice seeds. The real event uses a different stream. Results are estimates for this setup, with no effect on XP, finances, bookings, promises or season history.
+
+Each card shows mean performance, the middle half of scores, event wins, bonus hits and applicable points. Managers in racing see the second car separately. Stock car points exclude playoff reseeding. Change preparation to update the comparison or choose a strategy directly.
+
 ## Life outside competition and team operations
 
 [Bookings](../../src/lib/careerWorld/bookings.ts) cover up to three consecutive calendar events. A short end-of-season booking charges only for the dates left. Each has a single prepaid [statement entry](../../src/components/career-world/Finances.tsx) that also determines when it ends. Byes and simulated events count once. In an event with multiple rounds, only the final result uses the booking.
@@ -126,6 +132,6 @@ npm run build
 node_modules/.bin/vite preview --host 127.0.0.1 --port 45904 --strictPort
 ```
 
-The team scenarios also verify lineup edits, scouting, cancellation, signing, assignment history and statistics filters. In a second terminal, run `node scripts/playCareerWorld.mjs`. Set `CHROME_PATH` to the installed Chromium binary if Playwright has no bundled browser. The harness blocks external requests, uses an isolated browser profile, checks 20 new starts, advances events, reloads saves and checks a transfer and contract renewal at mobile width.
+The browser checks cover practice selection and return to a saved job from the home page. The team scenarios also verify lineup edits, scouting, cancellation, signing, assignment history and statistics filters. In a second terminal, run `node scripts/playCareerWorld.mjs`. Set `CHROME_PATH` to the installed Chromium binary if Playwright has no bundled browser. The harness blocks external requests, uses an isolated browser profile, checks 20 new starts, advances events, reloads saves and checks a transfer and contract renewal at mobile width.
 
 The sweep plays 25 two-season careers per role and circuit and independently replays each one. It rotates prepaid routines, alternates standard funding and each amendment, reconciles opening and closing balances, verifies event pay and checks the record book count. It checks 1,000 seasons and 14,200 events. It verifies replayability and accounting. Sampling a fixed rotation of strategies cannot establish real-world title odds or historical accuracy.

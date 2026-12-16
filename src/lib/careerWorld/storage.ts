@@ -10,7 +10,8 @@ import { createSaveFence, type FenceStore } from '../saveFence';
 import type { Job, SportFormat } from './format';
 import { previewPlan, seasonLimit, type World } from './engine';
 
-export const saveKey = (sport: string, job: Job) => 'dukb:career-world:' + sport + ':' + job;
+import { saveKey } from './directory';
+export { saveKey };
 const bounded = (n: number, max: number) => Number.isInteger(n) && n >= 0 && n <= max;
 const label = (v: unknown) => typeof v === 'string' && v.length > 0;
 const list = (v: unknown, size: number) => Array.isArray(v) && v.length === size;

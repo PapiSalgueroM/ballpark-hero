@@ -275,16 +275,27 @@ export const STAFF_FEE = 4300;
 export const RETRAIN_COST = 90;
 const addNote = (w: World, message: string) => [`S${w.season} · ${message}`, ...w.ledger].slice(0, 60);
 
-function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTactics?: number[], finish = false): World {
-  if (p?.promise !== undefined && w.events.length + 1 >= f.calendar.length) return w;
+// Both the practice room and the real contest use this exact lineup and
+// validation. Only compete can settle a result or use the live contest seed.
+export function prepareEvent(f: SportFormat, w: World, p: Plan) {
+  if (w.retired || f.id !== w.sport || endOfSeason(f, w)) return null;
+  if (p?.promise !== undefined && w.events.length + 1 >= f.calendar.length) return null;
   if (p?.unit !== undefined) {
-    if (w.job !== 'manager' || f.field[0].name !== f.field[0].team || !f.roles.includes(p.unit)) return w;
+    if (w.job !== 'manager' || f.field[0].name !== f.field[0].team || !f.roles.includes(p.unit)) return null;
   }
   const quote = previewPlan(w, p);
-  if (!quote || w.resources + quote.cost < 0) return w;
-  const { a, b, trust, energy, morale, effective, risk } = quote;
+  if (!quote || w.resources + quote.cost < 0) return null;
   const role = p.unit ?? w.role;
-  const result = f.play({ ...eventContext(w), stageTactics, opportunity: quote.battle?.usage, role, field: [effective, ...w.field.slice(1)], tactic: p.tactic, rng: keyedRng(key(w, 'contest')) });
+  const context = { ...eventContext(w), opportunity: quote.battle?.usage, role, field: [quote.effective, ...w.field.slice(1)], tactic: p.tactic };
+  return { quote, role, play: (rng: () => number, stageTactics?: number[]) => f.play({ ...context, stageTactics, rng }) };
+}
+
+function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTactics?: number[], finish = false): World {
+  const prepared = prepareEvent(f, w, p);
+  if (!prepared) return w;
+  const { quote, role } = prepared;
+  const { a, b, trust, energy, morale, effective, risk } = quote;
+  const result = prepared.play(keyedRng(key(w, 'contest')), stageTactics);
   // A step replays the same seeded contest with the committed choices. Only
   // completed rounds leave the adapter until the player exits or wins.
   if (stageTactics && result.stages) {

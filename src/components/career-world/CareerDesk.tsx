@@ -1,3 +1,4 @@
+import { PracticeRoom } from './PracticeRoom';
 import { Rivals, RivalStatus } from './Rivals';
 import { Paths, PlanBenefits, Specialist } from './DevelopmentPaths';
 import { DestinationReport } from './DestinationReport';
@@ -69,6 +70,7 @@ function Planner({ f, w, send, plan, setPlan, open, finances }: Screen & { finan
         options={manual ? leadStrategies(f.id) : f.plans[w.job]}
         selected={plan.tactic} onPick={tactic => setPlan({ ...plan, tactic })} />
       {isRace(f.id) && <StrategySummary f={f} w={w} plan={plan} />}
+      {valid && <PracticeRoom f={f} w={w} plan={plan} pick={tactic => setPlan({ ...plan, tactic })} />}
     </section>
     <aside className={panel + ' space-y-4 lg:sticky lg:top-20'}>
       <h3 className={title}>Before the event</h3>

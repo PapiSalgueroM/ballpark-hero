@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BriefcaseBusiness, ChevronRight, CirclePlay, Search, Trophy, UserRound } from 'lucide-react';
 import { GameHelp } from '@/components/game/GameHelp';
@@ -9,30 +9,18 @@ import PageSeo from '@/components/seo/PageSeo';
 import GameSeoContent from '@/components/seo/GameSeoContent';
 import { CareerSlot } from '@/components/career-world/CareerSlot';
 import { careers, formats, worldPath } from '@/lib/careerWorld/catalog';
-import { endOfSeason, seasonLimit } from '@/lib/careerWorld/engine';
-import { readWorld, saveKey } from '@/lib/careerWorld/storage';
-import type { Job } from '@/lib/careerWorld/format';
+import { jobs, modes, careerKeys } from '@/lib/careerWorld/directory';
+import { activeCareers } from '@/lib/careerWorld/resume';
+import { useHomeSaveRefresh, homeSaveStorage } from '@/components/home/homeSaveRefresh';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 const description = 'Play My Career or Manager across 16 sports and competitions. Compare rivals, develop skills and make the decisions that shape your next season.';
-const modes: Job[] = ['athlete', 'manager'];
-const jobs = { athlete: 'My Career', manager: 'Manager' };
-
-function findSaves() {
-  return formats.flatMap(f => modes.flatMap(job => {
-    try {
-      const data = window.localStorage.getItem(saveKey(f.id, job));
-      const w = data && readWorld(data, f, job);
-      if (!w || w.retired || (endOfSeason(f, w) && w.season === seasonLimit(w))) return [];
-      return [{ id: f.id, sport: f.name, job, name: w.name, season: w.season, progress: w.events.length + '/' + f.calendar.length }];
-    } catch { return []; }
-  }));
-}
-
 function Directory() {
   const [query, setQuery] = useState('');
-  const [saves] = useState(findSaves);
+  const [saves, setSaves] = useState(() => activeCareers(homeSaveStorage()));
+  const refresh = useCallback((storage: Storage | null) => setSaves(activeCareers(storage)), []);
+  useHomeSaveRefresh(careerKeys, refresh);
   const filtered = careers.filter(game => {
     const f = formats.find(item => item.id === game.id);
     const paths = [game.icon, game.title, game.athlete, game.manager, game.note, game.icon === 'football' ? 'NFL' : '', game.id, f?.name, f?.manager, f?.athlete];
@@ -56,7 +44,7 @@ function Directory() {
           <Link key={save.id + save.job} to={worldPath(save.id, save.job)} className="flex items-center gap-3 rounded-xl border border-primary/40 bg-primary/5 p-3 hover:bg-primary/10">
             <CirclePlay className="shrink-0 text-primary" />
             <div className="min-w-0 text-sm"><strong>{save.sport} · {jobs[save.job]}</strong>
-              <p className="break-words text-muted-foreground">{save.name} · Season {save.season} · {save.progress}</p></div>
+              <p className="break-words text-muted-foreground">{save.name} · Season {save.season} · {save.progress} · {save.next}</p></div>
           </Link>)}</div>
       </section>}
       <div className="mb-4 mt-7 flex flex-wrap items-center justify-between gap-3">

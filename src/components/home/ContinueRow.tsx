@@ -4,7 +4,8 @@ import { ArrowRight, ChevronLeft, ChevronRight, History } from 'lucide-react';
 import { CONTINUE_SAVES, continueSaveEntries, describeSave, savedGames, type SavedGame } from '@/data/continueSaves';
 import { ALL_GAMES } from '@/data/gameRegistry';
 import { homePracticeSaves, practiceSaveKeys } from '@/data/homePracticeSaves';
-import { sportOf } from '@/data/homeFront';
+import { careerKeys, jobs } from '@/lib/careerWorld/directory';
+import { sportOf, type SportKey } from '@/data/homeFront';
 import { BUILD_XI_DRAFT_KEY, readBuildXiDraft } from '@/lib/buildXiDraft';
 import { readWhoAmIRound, readWhoAmIRoundBytes, WHO_AM_I_ROUND_KEY } from '@/lib/whoAmIRoundSave';
 import { FIGHT_PROMOTER_MODE_KEY } from '@/lib/fightPromoterRoutes';
@@ -66,8 +67,36 @@ function homeSavedGames(storage: Storage | null): SavedGame[] {
  * one of those keys or a return to the page refreshes the links and labels.
  * The card holds its height as details load.
  */
+type HomeSave = SavedGame & { icon?: SportKey };
+
+function useCareerCards() {
+  const [cards, setCards] = useState<HomeSave[]>([]);
+  const revision = useRef(0);
+  const refresh = useCallback((storage: Storage | null) => {
+    const request = ++revision.current;
+    const hub = ALL_GAMES.find(game => game.path === '/career-hub');
+    // Keep all game engines out of the initial home bundle. A player with
+    // no circuit saves never needs to download their simulation code.
+    const any = storage && Array.from(careerKeys).some(key => {
+      try { return Boolean(storage.getItem(key)); } catch { return false; }
+    });
+    if (!any || !hub) { setCards(previous => previous.length ? [] : previous); return; }
+    void import('@/lib/careerWorld/resume').then(({ activeCareers }) => {
+      if (request !== revision.current) return;
+      setCards(activeCareers(storage).map(save => ({
+        entry: { path: save.path, saveKey: save.key },
+        game: { ...hub, label: save.sport + ' · ' + jobs[save.job] },
+        icon: save.icon, description: 'Season ' + save.season + ' · ' + save.next,
+      })));
+    }).catch(() => { if (request === revision.current) setCards([]); });
+  }, []);
+  useHomeSaveRefresh(careerKeys, refresh);
+  return cards;
+}
+
 export function ContinueRow() {
-  const [{ saved, lines }, setResume] = useState<{ saved: SavedGame[]; lines: Record<string, string> }>(
+  const careerCards = useCareerCards();
+  const [{ saved: regular, lines }, setResume] = useState<{ saved: SavedGame[]; lines: Record<string, string> }>(
     () => ({ saved: homeSavedGames(homeSaveStorage()), lines: {} }),
   );
   const refresh = useCallback((storage: Storage | null) => {
@@ -88,6 +117,7 @@ export function ContinueRow() {
       ? previous : { saved: current, lines: descriptions });
   }, []);
   useHomeSaveRefresh(continueKeys, refresh);
+  const saved: HomeSave[] = [...regular, ...careerCards];
   const rail = useRef<HTMLDivElement>(null);
   const [ends, setEnds] = useState({ previous: false, next: false });
   const measure = useCallback(() => {
@@ -132,8 +162,8 @@ export function ContinueRow() {
       </div>
       <div ref={rail} onScroll={measure} data-home-shelf-rail="" className={styles.continueRail}>
         <ul className={styles.continueList}>
-          {saved.map(({ entry, game, slot, description: savedDescription, resumeState }) => {
-            const sport = sportOf(game.path);
+          {saved.map(({ entry, game, slot, description: savedDescription, resumeState, icon }) => {
+            const sport = icon ?? sportOf(game.path);
             const line = savedDescription ?? lines[entry.path];
             const description = slot === undefined ? line ?? SAVED_FALLBACK : [`Slot ${slot}`, line].filter(Boolean).join(' · ');
             return (

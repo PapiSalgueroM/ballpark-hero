@@ -2,6 +2,14 @@
 
 The following notes cover two independent pull requests. Check [player feedback fixes](https://github.com/PapiSalgueroM/ballpark-hero/pull/1255) and [career games](https://github.com/PapiSalgueroM/ballpark-hero/pull/1256) for their current release status.
 
+### December 16, 2026. Classic view, practice and saved games
+
+Soccer Career on #1255 offers Dashboard and Classic. Classic puts the club card, attributes, recorded totals and trophies together in their original order. Season tools and Timeline jump to the other controls. Pending choices still come first. The preference belongs to the browser and leaves every save slot unchanged.
+
+On #1256, each of the ten Career Hub circuits supports free practice for both roles. In **Practice room**, compare three strategies across 48 scenarios per strategy, then pick one for the event. Practice includes current preparation, staff, bookings, lineup and equipment. Each strategy uses the same set of practice seeds. No practice result goes into the season record.
+
+**Continue playing** on Home links directly to each valid ongoing circuit, including an event saved between rounds. Career Hub shows the next event or season review and updates when another tab changes a slot.
+
 ### December 16, 2026. Finishing duties and career spending
 
 In Club Manager on #1255, open **Tactics → Chance distribution** to see each outfield starter’s share of open-play shots. Select a striker, wide player or attacking midfielder and compare duties. Primary finisher directs more opportunities to that spot in exchange for fewer assists and less defensive cover. Substitutes inherit the duty. The estimate uses the selected lineup and does not predict a goal total.

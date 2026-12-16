@@ -59,6 +59,18 @@ try {
     await noOverflow(path + ' plan');
     if (i === 0 || i === 7) { await page.evaluate(() => window.scrollTo(0,0)); await snapshot('plan-' + width); }
     const entry = await resume(path);
+    await btn('Compare strategies').click();
+    const practice = career.getByRole('group', { name: 'Practice results' });
+    await practice.waitFor();
+    const options = practice.getByRole('button');
+    assert.equal(await options.count(), 3);
+    await noOverflow(path + ' practice');
+    await options.first().click();
+    assert(await career.locator('input[name="tactic"]').first().isChecked());
+    await options.last().click();
+    assert(await career.locator('input[name="tactic"]').last().isChecked());
+    assert.deepEqual(await resume(path), entry);
+    await btn('Close comparison').click();
     await btn('Finances').click();
     await career.getByLabel('Requested terms').selectOption('2');
     await career.getByText('Counteroffer · Enhanced').waitFor();
@@ -346,6 +358,18 @@ try {
     await page.getByRole('link', { name: 'Career Hub', exact: true }).first().click();
     await cards.first().waitFor();
   }
+  await page.setViewportSize({ width: 320, height: 915 });
+  await page.goto(origin, { waitUntil: 'domcontentloaded' });
+  const resumeLinks = page.locator('[data-home-continue] a[href^="/career-hub?"]');
+  await resumeLinks.first().waitFor();
+  assert.deepEqual((await resumeLinks.evaluateAll(nodes => nodes.map(a => a.getAttribute('href')))).sort(), [...urls].sort());
+  await noOverflow('home resumes');
+  const destination = urls.at(-1);
+  const previous = await resume(destination);
+  await page.locator('[data-home-continue] a[href="' + destination + '"]').click();
+  await btn('Play event').waitFor();
+  assert.equal(page.url(), origin + destination);
+  assert.deepEqual(await resume(destination), previous);
   assert.deepEqual(errors, []);
   console.log('20 career starts, reports, standings, logs and resumes plus season rollover passed.');
 } catch (error) {
