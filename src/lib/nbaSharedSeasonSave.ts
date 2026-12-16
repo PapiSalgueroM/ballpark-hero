@@ -1,5 +1,6 @@
 import { NBA_ROSTER_MAX, NBA_TIPOFF_MIN, nbaMinContract, type NbaLeague } from './nbaFrontOffice';
-import { signNbaSharedMinimum } from './nbaSharedSigning';
+import { signNbaSharedCapRoom, signNbaSharedMinimum } from './nbaSharedSigning';
+import { askYears } from './gmContracts';
 import type { NbaSharedDraftReceipt } from './nbaSharedDraft';
 import { readNbaSharedStarterCover } from './nbaSharedStarterCover';
 import { hasNbaSharedClubs, isNbaSharedSlate, nbaSharedStandings, startNextNbaSharedSeasonWithStaffDraft, tradeNbaSharedPlayers, NBA_SHARED_ROUNDS, NBA_SHARED_TRAINING_LIMIT, trainNbaSharedAthlete, type NbaSharedGame, type NbaSharedSeason, type NbaSharedSeasonArchive, type NbaSharedSeasonRecord } from './nbaSharedSeason';
@@ -189,6 +190,23 @@ function validStagedPostseason(value: unknown, phase: unknown): boolean {
     && (turn.role === 'career' || turn.role === 'front-office'));
 }
 
+function validOpeningSigningTerms(
+  signing: Record<string, unknown>, cap: number, teams: Record<string, unknown>, market: unknown[],
+): boolean {
+  const minimum = nbaMinContract(cap);
+  if (signing.terms === undefined) return signing.years === 1 && signing.salary === minimum;
+  if (signing.terms !== 'cap-room' || typeof signing.marketAge !== 'number' || !Number.isSafeInteger(signing.marketAge)
+    || signing.marketAge < 1 || typeof signing.years !== 'number' || signing.years < 2 || signing.years !== askYears(signing.marketAge)
+    || typeof signing.salary !== 'number' || signing.salary < minimum || typeof signing.capRoomBefore !== 'number'
+    || !Number.isFinite(signing.capRoomBefore) || signing.capRoomBefore < signing.salary || signing.capRoomBefore > cap
+    || market.some(player => isRecord(player) && player.id === signing.playerId)) return false;
+  const players = Object.values(teams).flatMap(team => isRecord(team) && Array.isArray(team.players) ? team.players : []);
+  const matches = players.filter(player => isRecord(player) && player.id === signing.playerId);
+  const [signed] = matches;
+  return matches.length === 1 && signed.name === signing.name && signed.pos === signing.position && signed.age === signing.marketAge
+    && signed.salary === signing.salary && signed.years === signing.years;
+}
+
 function validSeasonRecord(value: Record<string, unknown>, phase: unknown): boolean {
   if (typeof value.team !== 'string' || typeof value.athleteId !== 'string'
     || !isRecord(value.league) || !isRecord(value.league.teams)
@@ -207,8 +225,9 @@ function validSeasonRecord(value: Record<string, unknown>, phase: unknown): bool
   if (signing !== undefined && (!isRecord(signing) || signing.season !== value.league.season || signing.team !== value.team
     || typeof signing.playerId !== 'string' || !signing.playerId || signing.playerId === value.athleteId
     || typeof signing.name !== 'string' || !signing.name || typeof signing.position !== 'string' || !['G', 'F', 'C'].includes(signing.position)
-    || signing.years !== 1 || typeof value.league.cap !== 'number' || !Number.isFinite(value.league.cap)
-    || typeof signing.salary !== 'number' || signing.salary <= 0 || signing.salary !== nbaMinContract(value.league.cap))) return false;
+    || typeof value.league.cap !== 'number' || !Number.isFinite(value.league.cap)
+    || typeof signing.salary !== 'number' || !Number.isFinite(signing.salary) || signing.salary <= 0
+    || !validOpeningSigningTerms(signing, value.league.cap, value.league.teams, value.league.freeAgents))) return false;
   const featured = readFeaturedResults(value.results, value.league.teams, value.league.schedule,
     value.league.season, Number(value.league.round), phase, value.team, value.stagedPostseason !== undefined);
   const club = value.league.teams[value.team];
@@ -475,7 +494,10 @@ function keepsOpeningSigning(current: NbaSharedSeason, next: NbaSharedSeason): b
   if (current.openingSigning) return current.openingSigning === next.openingSigning
     || JSON.stringify(current.openingSigning) === JSON.stringify(next.openingSigning);
   if (!next.openingSigning) return true;
-  const accepted = signNbaSharedMinimum(current, next.openingSigning.playerId);
+  const { playerId, terms } = next.openingSigning;
+  const accepted = terms === 'cap-room' ? signNbaSharedCapRoom(current, {
+    worldId: current.id, season: current.league.season, round: current.league.round, role: 'front-office', playerId,
+  }) : signNbaSharedMinimum(current, playerId);
   return accepted !== current && JSON.stringify({ ...accepted, revision: next.revision }) === JSON.stringify(next);
 }
 

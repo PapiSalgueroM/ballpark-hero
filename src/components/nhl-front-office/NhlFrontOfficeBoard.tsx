@@ -21,8 +21,10 @@ import {
 } from '@/lib/nhlFrontOffice';
 import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, readFoRoundInjuryReceipt, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
 import { archiveNhlFoRounds, readNhlFoPostseason, readNhlFoRoundArchive } from '@/lib/nhlFoRoundArchive';
+import { appendNhlDraftArchive, readNhlDraftArchive, recordNhlDraftSignings, snapshotNhlDraftRights, type NhlDraftSigning } from '@/lib/nhlFoDraftArchive';
 import { readNhlRoundScoredMatches } from '@/lib/nhlFoRoundGoals';
 import { NhlPlayoffScores } from '@/components/nhl-front-office/NhlPlayoffScores';
+import { NhlDraftHistory } from '@/components/nhl-front-office/NhlDraftHistory';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
 import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
 import { createFoRegularCalendar, foRegularRoundWindow, readFoRegularCalendar } from '@/lib/foRegularCalendar';
@@ -385,6 +387,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
   const [myTeam, setMyTeam] = useState('');
   const [league, setLeague] = useState<NhlLeague | null>(null);
   const archivedRounds = useMemo(() => league ? readNhlFoRoundArchive(league) : [], [league]);
+  const archivedDrafts = useMemo(() => league ? readNhlDraftArchive(league, worldId.current) : [], [league]);
   const [starting, setStarting] = useState(false), [startError, setStartError] = useState('');
   const startPending = useRef(false), alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -884,15 +887,17 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     if (!pr) return;
     const mine = lg.teams[myTeam];
     if (draftBatchesLeft === null && mine.picks.length > picksLeft) mine.picks = mine.picks.slice(-picksLeft);
+    const scope = winterScope(lg, worldId.current);
+    const ownRights = scope ? snapshotNhlDraftRights(lg, [myTeam]) : undefined;
     const pickRound = mine.picks[0];
     if (!nhlConsumeDraftPick(mine)) return;
     draftAction.current = true;
-    const scope = winterScope(lg, worldId.current);
     const sign = draftSigner(lg, scope);
     const drafted = sign ? sign(pr) : nhlProspectToPlayer(pr, Math.random, lg.ratingModelVersion);
     /* Round 987: with the desk on he signs the rules' entry level deal. */
     if (gm) nhlSignDraftee(drafted);
     mine.players.push(drafted);
+    const signings = ownRights ? recordNhlDraftSignings(lg, [{ team: myTeam, prospect: pr, player: drafted }], ownRights) : undefined;
     /* Round 987: the re-sign desk learns he is a draft pick on an entry level
        deal, so he comes up restricted when it runs out. */
     const deskNow = gm ? nhlNoteArrivals(gm, lg, myTeam, [drafted.id], 'draft', pickRound) : null;
@@ -908,12 +913,15 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     let aiRemaining = remaining;
     for (let batch = 0; batch < batchCount; batch++) {
       const order = nhlFoStandings(lg).map(t => t.abbr).reverse().filter(a => a !== myTeam);
+      const rights = signings ? snapshotNhlDraftRights(lg, order) : undefined;
       const aiDraft = nhlAiDraftPicks(lg, aiRemaining, order, Math.random, sign);
       aiRemaining = aiDraft.remaining;
+      if (signings && rights) signings.push(...recordNhlDraftSignings(lg, aiDraft.picks, rights));
       for (const { team, prospect } of aiDraft.picks) {
         rivalPicks.push({ team, playerName: prospect.name, pos: String(prospect.pos), grade: gradeOf(prospect) });
       }
     }
+    if (signings) appendNhlDraftArchive(lg, worldId.current, signings);
     const nextClass = aiRemaining;
     /* Round 530: every pick builds its reveal, the last one included. Round
        519 had named the final pick as not narrated: it left for the hub in
@@ -1014,14 +1022,18 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     const batches = draftBatchesLeft ?? Math.min(2, picksLeft);
     const scope = winterScope(lg, worldId.current);
     const sign = draftSigner(lg, scope);
+    const signings: NhlDraftSigning[] | undefined = scope ? [] : undefined;
     let remaining = draftClass;
     const rivalPicks: { team: string; playerName: string; pos: string; grade: number }[] = [];
     for (let batch = 0; batch < batches; batch++) {
       const order = nhlFoStandings(lg).map(t => t.abbr).reverse().filter(a => a !== myTeam);
+      const rights = signings ? snapshotNhlDraftRights(lg, order) : undefined;
       const resolved = nhlAiDraftPicks(lg, remaining, order, Math.random, sign);
       remaining = resolved.remaining;
+      if (signings && rights) signings.push(...recordNhlDraftSignings(lg, resolved.picks, rights));
       rivalPicks.push(...resolved.picks.map(({ team, prospect }) => ({ team, playerName: prospect.name, pos: String(prospect.pos), grade: gradeOf(prospect) })));
     }
+    if (signings) appendNhlDraftArchive(lg, worldId.current, signings);
     const night = buildDraftNight(null, rivalPicks);
     const showDraft = () => { setDraftClass(remaining); setDraftNight(night); };
     if (!scope) showDraft();
@@ -2044,6 +2056,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
             ))}
           </div>
           <p className="mt-2 text-center text-[10px] text-muted-foreground">Top three per division are in; the next two by points in each conference grab the wild cards.</p>
+          <NhlDraftHistory entries={archivedDrafts} clubName={label} />
         </div>
       )}
 

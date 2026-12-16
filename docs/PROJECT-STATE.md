@@ -1,3 +1,7 @@
+### December 16, 2026. Linked NBA contracts and NHL draft history
+
+Exact `index-BSoCHUj1.js` passed at 390 and 1280 pixels. Both NBA roles reopened Cleveland's three-year signing at $27.3M per season and $29.8M remaining cap room. The next opening retained two contract years and the original receipt. NHL Standings reopened 12 accepted signings twice with the exact used rights, including both managed picks. Earlier playoff results and exact retries held in both sports. Application types, Vite, 142 focused cases, all 15 site-output checks, search and guide checks passed. [NBA terms](audits/NBA-SHARED-CAP-ROOM-SIGNING-2026-12-16.md) · [NHL draft](audits/NHL-FRONT-OFFICE-DRAFT-HISTORY-2026-12-16.md)
+
 ### December 16, 2026. Third 1950 Spanish matchday and Front Office recovery
 
 The exact `index-D4GbypvA.js` build opened eight September 24 replays at 320, 390 and 1280 pixels. The Barcelona and Madrid replay reopened its exact retry after an ignored write and kept the recorded 7-2, the first two replay rounds and the ordinary career. Application types, standard Vite, 52 historical tests, all 15 site-output checks, search and guide checks passed. The separate Front Office recovery gate passed 56 mounted cases and both disposable reader controls. The prior deal and payroll candidate also finished 756 route checks with zero findings. [Third matchday](audits/CLUB-MANAGER-SPAIN-1950-THIRD-ROUND-2026-12-16.md) · [Recovery checks](audits/OFFLINE-REGRESSION-BATCHES-2026-12-12.md#december-16-front-office-recovery)

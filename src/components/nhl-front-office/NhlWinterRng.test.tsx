@@ -1,12 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { NHL_TEAM_MAP } from '@/data/conquestDataNhl';
 import { createFoRegularCalendar } from '@/lib/foRegularCalendar';
 import { keyedRng } from '@/lib/keyedRng';
 import { archiveNhlFoRounds } from '@/lib/nhlFoRoundArchive';
+import type { NhlDraftSigning } from '@/lib/nhlFoDraftArchive';
 import { initNhlLeague, runNhlFoPlayoffs, NHL_FO_ROUNDS, type NhlLeague, type NhlProspect } from '@/lib/nhlFrontOffice';
 import { openNhlDesk } from '@/lib/nhlGmDesk';
 import { hasPendingSaves } from '@/lib/safeStorage';
-import NhlFrontOfficeBoard from './NhlFrontOfficeBoard';
+import NhlFrontOfficeBoard from '@/components/nhl-front-office/NhlFrontOfficeBoard';
 
 vi.mock('@/hooks/useGameCompletion', () => ({ useGameCompletion: () => undefined }));
 vi.mock('@/lib/completions', () => ({ recordActivity: () => undefined }));
@@ -23,6 +25,21 @@ const openDraft = () => fireEvent.click(screen.getByRole('button', { name: 'Go t
 const prospects = () => within(screen.getByRole('region', { name: 'Draft prospects' }));
 const pick = (prospect: NhlProspect) => prospects().getByText(prospect.name, { exact: true }).closest('button')!;
 const idsFor = (league: NhlLeague) => [...Object.values(league.teams).flatMap(club => club.players), ...league.freeAgents].map(player => player.id);
+
+function expectSignedClass(before: NhlLeague, after: NhlLeague, draft: NhlProspect[], signings: NhlDraftSigning[]) {
+  const original = new Set(idsFor(before));
+  const draftId = new Map(draft.map(prospect => [`nhl-rookie-${prospect.id}`, prospect]));
+  const rosterSignings = Object.values(after.teams).flatMap(club => club.players
+    .filter(player => !original.has(player.id) && draftId.has(player.id))
+    .map(player => [club.abbr, draftId.get(player.id)!.id, player.id, player.name, player.pos]));
+  expect(signings.map(row => [row.team, row.prospectId, row.playerId, row.name, row.position]).sort()).toEqual(rosterSignings.sort());
+  const spent = new Map<string, number>();
+  for (const row of signings) {
+    const index = spent.get(row.team) ?? 0;
+    expect(row.rightRound).toBe(before.teams[row.team].picks[index]);
+    spent.set(row.team, index + 1);
+  }
+}
 
 function reopen(raw: string) {
   cleanup();
@@ -112,6 +129,11 @@ it('commits draft setup, each selection and the final winter with stable prospec
   expect(idsFor(signed.league)).toContain(`nhl-rookie-${first.id}`);
   expect(Object.values(signed.league.teams as NhlLeague['teams']).filter(club => club.abbr !== team)
     .flatMap(club => club.players).some(player => player.id.startsWith(`nhl-rookie-${scope}`))).toBe(true);
+  expect(signed.league.draftArchive).toHaveLength(1);
+  const firstBatch = signed.league.draftArchive[0].signings as NhlDraftSigning[];
+  expect(firstBatch[0]).toMatchObject({ team, rightRound: 1, prospectId: first.id });
+  expect(firstBatch.some(row => row.team !== team)).toBe(true);
+  expectSignedClass(JSON.parse(opened).league, signed.league, cls, firstBatch);
   const next = visibleProspect();
   const button = pick(next);
   act(() => { fireEvent.click(button); fireEvent.click(button); });
@@ -125,6 +147,12 @@ it('commits draft setup, each selection and the final winter with stable prospec
   expect(winter.league.roundArchive[0]).toEqual(priorArchive[0]);
   expect(winter.league.roundArchive[1].postseason).toEqual({ champion: signed.postseason.champion, series: signed.postseason.series });
   expect(winter.league.roundArchive[1].roundGoals).toEqual(signed.league.roundGoals);
+  const [edition] = winter.league.draftArchive;
+  const finalBatch = edition.signings.slice(firstBatch.length) as NhlDraftSigning[];
+  expect(edition).toMatchObject({ v: 1, draftYear: 2028 });
+  expect(edition.signings.slice(0, firstBatch.length)).toEqual(firstBatch);
+  expect(finalBatch[0]).toMatchObject({ team, rightRound: 2, prospectId: next.id });
+  expectSignedClass(signed.league, winter.league, signed.draftClass, finalBatch);
   expect(ambient).not.toHaveBeenCalled();
 
   reopen(recap);
@@ -136,7 +164,25 @@ it('commits draft setup, each selection and the final winter with stable prospec
   expect(ambient).not.toHaveBeenCalled();
   reopen(rolled);
   expect(screen.getByText('Play', { exact: true })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Standings/ }));
+  const history = within(screen.getByRole('region', { name: 'Draft history' }));
+  expect(history.getByText(`Partial record. ${edition.signings.length} recorded signings.`)).toBeVisible();
+  const listed = within(history.getByRole('list', { name: '2028 draft signings' })).getAllByRole('listitem');
+  expect(listed).toHaveLength(edition.signings.length);
+  for (const [index, row] of (edition.signings as NhlDraftSigning[]).entries()) {
+    const club = NHL_TEAM_MAP.get(row.team)!;
+    expect(listed[index]).toHaveTextContent(`${row.name} · ${row.position}`);
+    expect(listed[index]).toHaveTextContent(`${club.city} ${club.name} · Round ${row.rightRound} right`);
+    expect(listed[index]).not.toHaveTextContent(/#\d/);
+  }
   expect(bytes()).toBe(rolled);
+
+  const fromBeforeHistory = JSON.parse(checkpoint);
+  delete fromBeforeHistory.league.draftArchive;
+  reopen(JSON.stringify(fromBeforeHistory));
+  fireEvent.click(pick(next));
+  expect(read().league.draftArchive).toEqual([{ v: 1, draftYear: 2028, signings: finalBatch }]);
+  expect(ambient).not.toHaveBeenCalled();
 });
 
 it('rebuilds an empty board exactly and respects the peer that saved first', async () => {
@@ -190,6 +236,10 @@ it('finishes a no-pick draft with stable rival signings and preserves the earlie
   expect(read()).toMatchObject({ phase: 'hub', league: { season: 2028, winterRngVersion: 1 } });
   expect((read().league as NhlLeague).teams[team].players.some(player => player.id.startsWith('nhl-rookie-'))).toBe(false);
   expect(idsFor(read().league).some(id => id.startsWith(`nhl-rookie-${scope}`))).toBe(true);
+  expect(read().league.draftArchive).toHaveLength(1);
+  const onlyRivals = read().league.draftArchive[0].signings as NhlDraftSigning[];
+  expect(onlyRivals.every(row => row.team !== team)).toBe(true);
+  expectSignedClass(JSON.parse(opened).league, read().league, JSON.parse(opened).draftClass, onlyRivals);
   expect(ambient).not.toHaveBeenCalled();
   reopen(opened);
   ambient.mockReturnValue(.13).mockClear();
@@ -207,6 +257,7 @@ it('finishes a no-pick draft with stable rival signings and preserves the earlie
   expect(earlier.league.postseasonRngVersion).toBe(1);
   expect(earlier.league.regularRngVersion).toBe(1);
   expect(earlier.league.roundArchive[1].postseason.series).toHaveLength(15);
+  expect(earlier.league.draftArchive).toBeUndefined();
   expect(idsFor(earlier.league).some(id => id.startsWith('nhl-winter-v1'))).toBe(false);
   expect(ambient.mock.calls.length).toBeGreaterThan(100);
 });

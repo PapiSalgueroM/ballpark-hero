@@ -10,6 +10,7 @@ import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
 import { FO_MAX_INJURY_ROUNDS, type FoRoundGameOutcome, type FoRoundInjury, type FoRoundInjuryReceipt } from './foRoundHistory';
 import type { FoRegularCalendar } from './foRegularCalendar';
 import type { NhlArchivedRoundSeason } from './nhlFoRoundArchive';
+import type { NhlDraftEdition } from './nhlFoDraftArchive';
 import { nhlSeasonGoals, settleNhlFixtureGoals, type NhlSeasonGoals } from './nhlFoRoundGoals';
 import { settleNhlPlayoffGoals, type NhlPlayoffScorebook } from './nhlFoPlayoffGoals';
 import { FRONT_OFFICE_COMPETITION_RULES, NHL_FRONT_OFFICE_PLAYOFF_SCORED_RULES } from './simulationCompetitionRules';
@@ -105,6 +106,7 @@ export interface NhlLeague {
   regularRngVersion?: 1;
   postseasonRngVersion?: 1;
   winterRngVersion?: 1;
+  draftArchive?: NhlDraftEdition[];
   roundArchive?: NhlArchivedRoundSeason[];
   roundGoals?: NhlSeasonGoals;
   playoffGoalScoring?: 1;

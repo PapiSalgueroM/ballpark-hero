@@ -11,7 +11,8 @@ const predecessor = process.argv.includes('--predecessor');
 const fixtureOnly = process.argv.includes('--fixture-only');
 const useSeeded = process.argv.includes('--seeded-rounds');
 const usePlayoffs = process.argv.includes('--seeded-playoffs');
-const useWinter = process.argv.includes('--seeded-winter');
+const useDraftHistory = process.argv.includes('--draft-history');
+const useWinter = useDraftHistory || process.argv.includes('--seeded-winter');
 assert([useSeeded, usePlayoffs, useWinter].filter(Boolean).length <= 1, 'Choose one random stream witness.');
 assert(fixtureOnly || /^index-[\w-]+\.js$/.test(bundle), 'Pin the exact built asset.');
 const key = 'nhl-front-office-save-v1';
@@ -89,7 +90,6 @@ const harness = buildSync({ stdin: { resolveDir: process.cwd(), contents: `
   ${usePlayoffs ? `
     import { runNhlFoPlayoffs, setNhlGoalieTrial as bookTrial } from './src/lib/nhlFrontOffice';
     import { nhlDeskEdges } from './src/lib/nhlGmDesk';
-    export { NHL_TEAM_MAP } from './src/data/conquestDataNhl';
     function regularRound(source, team, desk, rng) {
       const league = structuredClone(source);
       const report = simNhlRound(league, team, rng, {
@@ -127,6 +127,34 @@ const harness = buildSync({ stdin: { resolveDir: process.cwd(), contents: `
       throw new Error('The native witness needs an actual completed goalie trial.');
     }
   ` : ''}
+  ${usePlayoffs || useDraftHistory ? "export { NHL_TEAM_MAP } from './src/data/conquestDataNhl';" : ''}
+  ${useDraftHistory ? `
+    import { nhlAiDraftPicks, nhlFoStandings, nhlProspectToPlayer } from './src/lib/nhlFrontOffice';
+    import { nhlSignDraftee } from './src/lib/nhlGmDesk';
+    export function expectedDraftBatch(saved, choice) {
+      const league = structuredClone(saved.league);
+      const mine = league.teams[saved.myTeam];
+      const scope = 'nhl-winter-v1-' + saved.worldId + '-' + (league.season + 1);
+      const sign = prospect => nhlProspectToPlayer(prospect, keyedRng(JSON.stringify([scope, 'sign', prospect.id])),
+        league.ratingModelVersion, 'nhl-rookie-' + prospect.id);
+      const expected = (team, prospect, player, rightRound) => ({
+        team, prospectId: prospect.id, playerId: player.id, name: player.name, position: player.pos, rightRound,
+      });
+      const own = sign(choice);
+      if (saved.gm) nhlSignDraftee(own);
+      const mineRound = mine.picks.shift();
+      mine.players.push(own);
+      const rights = new Map(Object.entries(league.teams).map(([team, club]) => [team, club.picks.slice()]));
+      const order = nhlFoStandings(league).map(team => team.abbr).reverse().filter(team => team !== saved.myTeam);
+      const refuseAmbient = () => { throw new Error('Draft replay consumed an ambient draw.'); };
+      const rivals = nhlAiDraftPicks(league, saved.draftClass.filter(row => row.id !== choice.id), order, refuseAmbient, sign);
+      return [expected(saved.myTeam, choice, own, mineRound), ...rivals.picks.map(({ team, prospect, player }) => {
+        const held = rights.get(team);
+        if (JSON.stringify(league.teams[team].picks) !== JSON.stringify(held.slice(1))) throw new Error('Rival did not use its recorded right.');
+        return expected(team, prospect, player, held[0]);
+      })];
+    }
+  ` : ''}
   ${useWinter ? `
     import { runNhlFoPlayoffs as prepareBracket } from './src/lib/nhlFrontOffice';
     import { openNhlDesk as winterDesk } from './src/lib/nhlGmDesk';
@@ -150,7 +178,7 @@ const harness = buildSync({ stdin: { resolveDir: process.cwd(), contents: `
     }
   ` : ''}
 `, loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', write: false, tsconfig: 'tsconfig.app.json' });
-const { labelFor, tapeFor, worldFor, nhlTradeWindow, NHL_FO_ROUNDS, fixture, playoffOpening, finalExpectation, NHL_TEAM_MAP, winterOpening } = await import(
+const { labelFor, tapeFor, worldFor, nhlTradeWindow, NHL_FO_ROUNDS, fixture, playoffOpening, finalExpectation, NHL_TEAM_MAP, winterOpening, expectedDraftBatch } = await import(
   'data:text/javascript;base64,' + Buffer.from(harness.outputFiles[0].contents).toString('base64'));
 if (fixtureOnly) {
   const { league, team, desk } = fixture();
@@ -352,6 +380,12 @@ async function checkSeededWinter(width, minted) {
   const draft = page => page.getByRole('region', { name: 'Draft prospects' });
   const enterDraft = page => page.getByRole('button', { name: 'Go to the draft', exact: true });
   const pick = page => draft(page).getByRole('button', { name: /· age \d+/ }).first();
+  const identify = async (page, raw) => {
+    const labels = await pick(page).locator('span').allTextContents();
+    const chosen = JSON.parse(raw).draftClass.filter(prospect => labels.includes(prospect.name));
+    assert.equal(chosen.length, 1, 'The displayed selection identifies one saved prospect.');
+    return chosen[0];
+  };
   const waitDraft = (page, picks) => page.waitForFunction(({ key, picks }) => {
     const raw = JSON.parse(localStorage.getItem(key));
     return raw?.phase === 'draft' && raw.picksLeft === picks;
@@ -359,6 +393,8 @@ async function checkSeededWinter(width, minted) {
   const zeroDraws = async page => assert.equal(await page.evaluate(() => window.dateAdvanceProbe.draws), 0);
   let opened;
   let checkpoint;
+  let first;
+  let second;
   const rolled = await visit(width, async page => {
     await enterDraft(page).waitFor();
     await setTape(page, [], .26);
@@ -366,9 +402,11 @@ async function checkSeededWinter(width, minted) {
     await waitDraft(page, 2);
     opened = await read(page);
     assert(JSON.parse(opened).draftClass.every(player => player.id.startsWith(scope + '-class-opening-')));
+    if (useDraftHistory) first = await identify(page, opened);
     await pick(page).click();
     await waitDraft(page, 1);
     checkpoint = await read(page);
+    if (useDraftHistory) second = await identify(page, checkpoint);
     await pick(page).click();
     await page.waitForFunction(({ key, year }) => JSON.parse(localStorage.getItem(key))?.league.season === year,
       { key, year: closed.league.season + 1 });
@@ -387,6 +425,33 @@ async function checkSeededWinter(width, minted) {
   assert(reserves > 0);
   assert.equal(ownRookies.length, 2);
   assert.equal(new Set(ids).size, ids.length);
+
+  const openDraftHistory = async page => {
+    await page.getByRole('button', { name: /Standings/ }).click();
+    await page.getByText(/Top three per division are in/).waitFor();
+    return page.getByRole('region', { name: 'Draft history', exact: true });
+  };
+  if (useDraftHistory && predecessor) {
+    await visit(width, async page => {
+      const history = await openDraftHistory(page);
+      assert.equal(await read(page), rolled, 'Opening the earlier Standings keeps the accepted winter exact.');
+      assert.ok(winter.league.draftArchive?.length && await history.count() === 1,
+        'NHL_DRAFT_HISTORY_REQUIRED: two real managed signings reached Standings after rollover, but there was no saved history.');
+    }, rolled);
+  }
+  const edition = winter.league.draftArchive?.[0];
+  if (useDraftHistory) {
+    const firstBatch = expectedDraftBatch(JSON.parse(opened), first);
+    const secondBatch = expectedDraftBatch(JSON.parse(checkpoint), second);
+    assert.equal(firstBatch[0].rightRound, 1);
+    assert.equal(secondBatch[0].rightRound, 2);
+    assert(firstBatch.length > 1 && secondBatch.length > 1, 'Both accepted batches include rival signings.');
+    assert.deepEqual(JSON.parse(checkpoint).league.draftArchive,
+      [{ v: 1, draftYear: winter.league.season, signings: firstBatch }]);
+    assert.deepEqual(winter.league.draftArchive,
+      [{ v: 1, draftYear: winter.league.season, signings: [...firstBatch, ...secondBatch] }]);
+    for (const prospect of [first, second]) assert(ownRookies.some(player => player.id === 'nhl-rookie-' + prospect.id));
+  }
 
   const retryExact = async (page, before, expected, button) => {
     await page.evaluate(() => { window.dateAdvanceProbe.hold = true; window.dateAdvanceProbe.writes = []; });
@@ -415,6 +480,27 @@ async function checkSeededWinter(width, minted) {
     await play(page);
     await roundButton(page, 1).waitFor();
     assert.equal(await read(page), rolled);
+    if (useDraftHistory) {
+      for (let visit = 0; visit < 2; visit++) {
+        await page.reload();
+        const history = await openDraftHistory(page);
+        await history.getByText(`Partial record. ${edition.signings.length} recorded signings.`, { exact: true }).waitFor();
+        const year = history.getByRole('combobox', { name: 'Draft year', exact: true });
+        assert.equal(await year.inputValue(), String(edition.draftYear));
+        const rows = history.getByRole('list', { name: edition.draftYear + ' draft signings' }).getByRole('listitem');
+        assert.equal(await rows.count(), edition.signings.length);
+        for (const [index, row] of edition.signings.entries()) {
+          const club = NHL_TEAM_MAP.get(row.team);
+          assert(club);
+          assert.equal(await rows.nth(index).getByText(`${row.name} · ${row.position}`, { exact: true }).count(), 1);
+          assert.equal(await rows.nth(index).getByText(`${club.city} ${club.name} · Round ${row.rightRound} right`, { exact: true }).count(), 1);
+          assert(!/#\d/.test(await rows.nth(index).textContent()));
+        }
+        assert.equal(await read(page), rolled, 'Reading the history never writes a draft or season.');
+        assert.deepEqual(await page.evaluate(() => window.dateAdvanceProbe.writes), []);
+      }
+      console.log(`${width}px NHL: ${edition.signings.length} exact partial draft signings and consumed rights reopened twice without writes.`);
+    }
   }, checkpoint);
   console.log(`${width}px NHL: exact draft opening and two pick retries, ${reserves} stable reserves, two 15-series archives and exact winter reload with zero ambient simulation draws.`);
 }

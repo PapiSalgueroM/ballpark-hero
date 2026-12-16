@@ -15,7 +15,7 @@ import { advanceNbaSharedSeasonWithEvents, type NbaSharedTurnAction } from '@/li
 import { GM_LEAGUE_YEARS } from '@/lib/gmCalendar';
 import { createNbaSharedCalendar, nbaSharedLastTradeRound, nbaSharedPostseasonStageWindow, nbaSharedRoundWindows, type NbaSharedDateAdvanceV1, type NbaSharedRoundWindow } from '@/lib/nbaSharedCalendar';
 import { NBA_SHARED_POSTSEASON_STAGES, nextNbaSharedPostseasonStage } from '@/lib/nbaSharedPostseason';
-import { nbaSharedMinimumAgents, signNbaSharedMinimum, type NbaSharedSigningReceipt } from '@/lib/nbaSharedSigning';
+import { nbaSharedCapRoomOffers, nbaSharedMinimumAgents, signNbaSharedCapRoom, signNbaSharedMinimum, type NbaSharedSigningReceipt } from '@/lib/nbaSharedSigning';
 import { availableNbaSharedRehab, rehabNbaSharedAthlete, type NbaSharedRehabReceipt } from '@/lib/nbaSharedRehab';
 import { nbaSharedAthleteProfile } from '@/lib/simulationAthleteProfile';
 import { formatSimulationTeamRecord, nbaSharedTeamProfile } from '@/lib/simulationTeamProfile';
@@ -512,7 +512,7 @@ function SeasonArchive({ world }: { world: NbaSharedSeason }) {
 
 function SigningReceipt({ signing }: { signing: NbaSharedSigningReceipt }) {
   return <p className="text-sm" data-shared-opening-signing={signing.playerId}>
-    Signed {signing.name} · {signing.position} · 1 year · ${signing.salary.toFixed(1)}M
+    Signed {signing.name} · {signing.position} · {signing.years} {signing.years === 1 ? 'year' : 'years'} · ${signing.salary.toFixed(1)}M{signing.terms === 'cap-room' && ' per year'}
   </p>;
 }
 
@@ -520,24 +520,29 @@ function rehabSummary({ round, from, to }: NbaSharedRehabReceipt): string {
   return `Round ${round} rehab cut recovery from ${from} rounds to ${to}.`;
 }
 
-function FreeAgents({ world, pending, onSign }: {
+function FreeAgents({ world, pending, onSign, onSignCapRoom }: {
   world: NbaSharedSeason;
   pending: boolean;
   onSign: (playerId: string) => void;
+  onSignCapRoom: (playerId: string) => void;
 }) {
   const [choice, setChoice] = useState('');
-  const agents = nbaSharedMinimumAgents(world);
   if (world.openingSigning) return <SigningReceipt signing={world.openingSigning} />;
+  const minimums = nbaSharedMinimumAgents(world);
+  const offers = nbaSharedCapRoomOffers(world);
+  const agents = [...new Map([...minimums, ...offers.map(offer => offer.player)].map(player => [player.id, player])).values()];
   if (!agents.length) return <p className="text-sm">{world.league.teams[world.team].players.length >= NBA_ROSTER_MAX
-    ? 'Your roster is full.' : 'No free agent is asking for the minimum.'}</p>;
+    ? 'Your roster is full.' : 'No available free agent fits your cap room or the one-year minimum.'}</p>;
   const selected = agents.find(player => player.id === choice);
+  const minimum = minimums.some(player => player.id === choice);
+  const capRoomOffer = offers.find(offer => offer.player.id === choice);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (selected && !pending) onSign(selected.id);
+    if (selected && minimum && !pending) onSign(selected.id);
   };
   return (
     <form className="space-y-3" onSubmit={submit}>
-      <p className="text-sm">Fill the last roster spot before the first round. These players are asking for the game's one-year minimum.</p>
+      <p className="text-sm">Fill the last roster spot before the first round with a minimum or cap-room deal.</p>
       <label className="block min-w-0 text-sm font-semibold">
         Free agent
         <select className={`mt-1 ${fieldClass}`} value={selected?.id ?? ''} onChange={event => setChoice(event.target.value)} disabled={pending}>
@@ -545,7 +550,12 @@ function FreeAgents({ world, pending, onSign }: {
           {agents.map(player => <option key={player.id} value={player.id}>{player.name} · {player.pos} · {player.ovr} OVR · ${player.salary.toFixed(1)}M</option>)}
         </select>
       </label>
-      <button type="submit" className={primaryButtonClass} disabled={pending || !selected}>Sign for one year</button>
+      {capRoomOffer && <p className="text-sm">{capRoomOffer.years} years at ${capRoomOffer.player.salary.toFixed(1)}M per year · Cap room after signing ${(capRoomOffer.capRoomBefore - capRoomOffer.player.salary).toFixed(1)}M</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className={primaryButtonClass} disabled={pending || !minimum}>Sign for one year</button>
+        {capRoomOffer && <button type="button" className={primaryButtonClass} disabled={pending}
+          onClick={() => onSignCapRoom(capRoomOffer.player.id)}>Sign for {capRoomOffer.years} years</button>}
+      </div>
     </form>
   );
 }
@@ -758,7 +768,7 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
       { id: 'trades', label: 'Trades', note: 'One-for-one offers' },
     ] as const : []),
     ...(!career && world?.phase === 'regular' && world.league.round === 1
-      ? [{ id: 'free-agents', label: 'Free agents', note: 'One-year minimum deals' }] as const : []),
+      ? [{ id: 'free-agents', label: 'Free agents', note: 'Opening contract offers' }] as const : []),
     ...(!career && world?.phase === 'complete' ? [{ id: 'draft', label: 'Draft a player', note: 'Choose a first-round prospect' }] as const : []),
   ] as const;
   const activePanel = panels.find(item => item.id === panel);
@@ -880,9 +890,13 @@ export default function NbaSharedSeasonBoard({ role, slot = NBA_SHARED_DEFAULT_S
           {activePanel.id === 'trades' && (
             <Trades world={world} pending={pending} error={error} onOffer={offerTrade} />
           )}
-          {activePanel.id === 'free-agents' && <FreeAgents world={world} pending={pending} onSign={id => {
-            void perform(current => signNbaSharedMinimum(current, id));
-          }} />}
+          {activePanel.id === 'free-agents' && <FreeAgents world={world} pending={pending}
+            onSign={id => { void perform(current => signNbaSharedMinimum(current, id)); }}
+            onSignCapRoom={playerId => {
+              const command = { worldId: world.id, season: world.league.season, round: world.league.round, role, playerId };
+              void perform(current => signNbaSharedCapRoom(current, command));
+            }} />}
+
         </div>
       )}
 

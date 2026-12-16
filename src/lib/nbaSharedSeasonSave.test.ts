@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { advanceNbaSharedSeason, createNbaSharedSeason, NBA_SHARED_ROUNDS, previewNbaSharedDraft, resolveNbaSharedTrade, setNbaSharedRotation, startNextNbaSharedSeason, tradeNbaSharedPlayers, trainNbaSharedAthlete, type NbaSharedResult, type NbaSharedSeason, type NbaSharedSeasonRecord } from './nbaSharedSeason';
 import { commitNbaSharedSeason, loadNbaSharedSeason, NbaSharedSeasonConflict } from './nbaSharedSeasonSave';
 import { NBA_ROSTER_MAX, nbaCapRoom, nbaCapUsed, nbaMinContract, nbaSign, nbaTrade } from './nbaFrontOffice';
-import { nbaSharedMinimumAgents, signNbaSharedMinimum } from './nbaSharedSigning';
+import { nbaSharedCapRoomOffers, nbaSharedMinimumAgents, signNbaSharedCapRoom, signNbaSharedMinimum } from './nbaSharedSigning';
 import { advanceNbaSharedDateBatch, advanceNbaSharedSeasonWithEvents } from './nbaSharedSeasonEvents';
 import { nbaSharedAthleteProfile } from './simulationAthleteProfile';
 import { rehabNbaSharedAthlete } from './nbaSharedRehab';
@@ -158,6 +158,127 @@ it('commits each shared postseason round once, including after a failed write an
   expect(await loadNbaSharedSeason()).toEqual(next);
 }, 20_000);
 
+
+
+it('uses Cleveland cap room for the genuine three-year opening deal and keeps its terms through rollover', async () => {
+  const base = createNbaSharedSeason({ ...options, team: 'CLE', slot: 2, stagedPostseason: true });
+  const finish = (opening: NbaSharedSeason) => [1, 2, 3, 4, 5].reduce(
+    (world, stage) => playStage(world, stage), advanceNbaSharedSeason(opening, NBA_SHARED_ROUNDS),
+  );
+  const completed = finish(base);
+  const sibling = createNbaSharedSeason(options);
+  const storage = storedWorld(sibling, { 'slot-2': completed });
+  const heldSibling = storage.bytes();
+  const office = await linkedRoutes('/nba-front-office?season=shared&slot=2');
+  fireEvent.click(await office.findByRole('button', { name: 'Start next season' }));
+  await office.findByText('2027 season');
+  const opening = (await loadNbaSharedSeason(2))!;
+  const before = storage.bytes('slot-2');
+  const marketRow = opening.league.freeAgents.find(player => player.id === 'LAC-8')!;
+  expect(marketRow).toMatchObject({ name: 'Marquis Jarreau', age: 27, years: 1, salary: 27.3 });
+  expect(nbaCapUsed(opening.league.teams.CLE)).toBe(119.9);
+  expect(nbaCapRoom(opening.league.teams.CLE, opening.league.cap)).toBe(57.1);
+  expect(nbaSharedCapRoomOffers(opening)).toContainEqual({ player: marketRow, years: 3, capRoomBefore: 57.1 });
+
+  const command = { worldId: opening.id, season: 2027, round: 1, role: 'front-office', playerId: marketRow.id } as const;
+  const expected = signNbaSharedCapRoom(opening, command);
+  expect(expected).not.toBe(opening);
+  expect(signNbaSharedCapRoom(opening, { ...command, role: 'career' })).toBe(opening);
+  expect(signNbaSharedCapRoom(opening, { ...command, season: 2026 })).toBe(opening);
+  const late = advanceNbaSharedSeason(opening);
+  expect(signNbaSharedCapRoom(late, { ...command, round: 2 })).toBe(late);
+  const taxHeld = structuredClone(opening);
+  taxHeld.league.teams.CLE.taxDue = 40;
+  expect(signNbaSharedCapRoom(taxHeld, command)).toBe(taxHeld);
+  expect(signNbaSharedMinimum(opening, marketRow.id)).toBe(opening);
+
+  const forged = structuredClone(expected);
+  const forgedReceipt = forged.openingSigning;
+  if (!forgedReceipt || !('capRoomBefore' in forgedReceipt)) throw new Error('Missing cap-room fixture');
+  forgedReceipt.capRoomBefore = 56.1;
+  await expect(commitNbaSharedSeason(opening, () => forged, 2)).rejects.toThrow('signing must match the opening roster');
+  expect(storage.bytes('slot-2')).toBe(before);
+  expect(storage.put).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(office.getByRole('button', { name: 'Free agents' }));
+  fireEvent.change(office.getByLabelText('Free agent'), { target: { value: marketRow.id } });
+  expect(office.getByRole('button', { name: 'Sign for one year' })).toBeDisabled();
+  expect(office.getByText('3 years at $27.3M per year · Cap room after signing $29.8M')).toBeVisible();
+  const approve = office.getByRole('button', { name: 'Sign for 3 years' });
+  storage.refuse(true);
+  fireEvent.click(approve);
+  expect(await office.findByRole('alert')).toHaveTextContent('The change could not be saved');
+  expect(storage.bytes('slot-2')).toBe(before);
+  expect(storage.bytes()).toBe(heldSibling);
+  expect(storage.put.mock.calls[1][0]).toEqual({ ...expected, revision: opening.revision + 1 });
+  storage.refuse(false);
+  fireEvent.click(approve);
+  expect(await office.findByText('Signed Marquis Jarreau · C · 3 years · $27.3M per year')).toBeVisible();
+  expect(storage.put.mock.calls[2][0]).toEqual(storage.put.mock.calls[1][0]);
+  const signed = (await loadNbaSharedSeason(2))!;
+  const signedBytes = storage.bytes('slot-2');
+  expect(nbaCapUsed(signed.league.teams.CLE)).toBe(147.2);
+  expect(nbaCapRoom(signed.league.teams.CLE, signed.league.cap)).toBe(29.8);
+  expect(signed.league.freeAgents.some(player => player.id === marketRow.id)).toBe(false);
+  expect(signed.league.teams.CLE.players.find(player => player.id === marketRow.id)).toEqual({ ...marketRow, years: 3 });
+  expect(signed.seasonArchive).toEqual(opening.seasonArchive);
+  expect(signNbaSharedCapRoom(signed, command)).toBe(signed);
+  await expect(commitNbaSharedSeason(opening, world => world && signNbaSharedCapRoom(world, command), 2))
+    .rejects.toBeInstanceOf(NbaSharedSeasonConflict);
+  office.unmount();
+
+  const player = await linkedRoutes('/nba-my-career?season=shared&slot=2');
+  expect(await player.findByText('Signed Marquis Jarreau · C · 3 years · $27.3M per year')).toBeVisible();
+  expect(player.queryByRole('button', { name: 'Free agents' })).toBeNull();
+  expect(player.queryByRole('button', { name: 'Sign for 3 years' })).toBeNull();
+  expect(storage.bytes('slot-2')).toBe(signedBytes);
+  expect(storage.put).toHaveBeenCalledTimes(3);
+  player.unmount();
+
+  const tradeStorage = storedWorld(sibling, { 'slot-2': signed });
+  const trader = await linkedRoutes('/nba-front-office?season=shared&slot=2');
+  fireEvent.click(await trader.findByRole('button', { name: 'Trades' }));
+  fireEvent.change(trader.getByLabelText('Trade partner'), { target: { value: 'ATL' } });
+  fireEvent.change(trader.getByLabelText('Offer player'), { target: { value: marketRow.id } });
+  fireEvent.change(trader.getByLabelText('Request player'), { target: { value: 'ATL-3' } });
+  fireEvent.click(trader.getByRole('button', { name: 'Offer trade' }));
+  await trader.findByText(/^Trade complete/);
+  const traded = (await loadNbaSharedSeason(2))!;
+  expect(traded.league.teams.ATL.players.find(row => row.id === marketRow.id)).toMatchObject({ years: 3, salary: 27.3 });
+  expect(traded.openingSigning).toEqual(signed.openingSigning);
+  expect(tradeStorage.bytes()).toBe(heldSibling);
+  expect(tradeStorage.put).toHaveBeenCalledTimes(1);
+  trader.unmount();
+
+  const shortened = structuredClone(signed);
+  shortened.league.teams.CLE.players.find(row => row.id === marketRow.id)!.years = 1;
+  const damaged = storedWorld(sibling, { 'slot-2': shortened });
+  const damagedBytes = damaged.bytes('slot-2');
+  await expect(loadNbaSharedSeason(2)).rejects.toThrow(unreadable);
+  expect(damaged.bytes('slot-2')).toBe(damagedBytes);
+  expect(damaged.put).not.toHaveBeenCalled();
+
+  const done = finish(signed);
+  const following = storedWorld(sibling, { 'slot-2': done });
+  const manager = await linkedRoutes('/nba-front-office?season=shared&slot=2');
+  fireEvent.click(await manager.findByRole('button', { name: 'Start next season' }));
+  await manager.findByText('2028 season');
+  const rolled = (await loadNbaSharedSeason(2))!;
+  expect(rolled.league.teams.CLE.players.find(row => row.id === 'LAC-8')).toMatchObject({ age: 28, salary: 27.3, years: 2 });
+  expect(rolled.openingSigning).toBeUndefined();
+  expect(rolled.seasonArchive?.at(-1)?.openingSigning).toEqual(signed.openingSigning);
+  expect(rolled.seasonArchive?.at(-1)?.results).toEqual(done.results);
+  const rolledBytes = following.bytes('slot-2');
+  manager.unmount();
+
+  const archive = await linkedRoutes('/nba-my-career?season=shared&slot=2');
+  fireEvent.click(await archive.findByRole('button', { name: 'Season archive' }));
+  expect(archive.getByRole('combobox', { name: 'Archived season' })).toHaveValue('2027');
+  expect(archive.getByText('Signed Marquis Jarreau · C · 3 years · $27.3M per year')).toBeVisible();
+  expect(following.bytes('slot-2')).toBe(rolledBytes);
+  expect(following.bytes()).toBe(heldSibling);
+  expect(following.put).toHaveBeenCalledTimes(1);
+}, 20_000);
 
 it('saves the actual opening payroll once, reopens it in both roles and keeps it distinct from a later signing', async () => {
   const opening = createNbaSharedSeason({ ...options, team: 'MIN', slot: 2, stagedPostseason: true });

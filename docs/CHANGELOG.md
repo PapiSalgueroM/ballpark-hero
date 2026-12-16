@@ -2,6 +2,11 @@
 
 The [project state](PROJECT-STATE.md) records released rounds and qualification evidence. This file lists changes tied to the Word master specification. The working checklist includes individual reports, scoped verification and open work. A change listed here can still be awaiting release. [Master specification progress](PRODUCT_STATUS.md)
 
+## December 16, 2026 linked NBA contracts and NHL draft history
+
+- The linked NBA Front Office can offer eligible free agents multi-year contracts using cap room. Both roles can reopen the original terms after the next rollover. [Terms and browser checks](audits/NBA-SHARED-CAP-ROOM-SIGNING-2026-12-16.md)
+- NHL Front Office Standings reopens the saved draft signings and the round each club used. [Draft checks](audits/NHL-FRONT-OFFICE-DRAFT-HISTORY-2026-12-16.md)
+
 ## December 16, 2026 historical replay and recovery
 
 - Club Manager now opens all eight September 24, 1950 Spanish fixtures as independent replays alongside the recorded results. [Starting lineups and replay checks](audits/CLUB-MANAGER-SPAIN-1950-THIRD-ROUND-2026-12-16.md)
