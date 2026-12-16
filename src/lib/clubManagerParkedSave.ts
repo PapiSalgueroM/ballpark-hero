@@ -21,7 +21,12 @@ export function packCareerPairs(career: CareerState): string | null {
 export function serializeParkedCareer(career: CareerState): string {
   const plain = JSON.stringify(career);
   const packed = packCareerPairs(career);
-  return packed && packed.length < plain.length ? packed : plain;
+  // A new season clears the results. Switching slots in that window used to
+  // drop compression because an empty ledger saves no space. On resume the
+  // entire next season would then fill up in plain text. Keep the established
+  // compact format across rollover just as writeActivePairSave does.
+  const rollover = career.season > 1 && career.week === 0;
+  return packed && (rollover || packed.length < plain.length) ? packed : plain;
 }
 
 export function isPackedParkedCareer(value: unknown): value is Record<string, unknown> {

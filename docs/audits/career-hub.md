@@ -38,6 +38,8 @@ Rank three unlocks a permanent contest bonus. At that rank, the event planner ca
 
 [Local storage](../../src/lib/careerWorld/storage.ts) holds one versioned slot per sport and job. It checks the generation and bytes before writes, verifies stored data and returns an error on a stale tab, denied storage or quota failure. Saves over 65,536 JSON characters use UTF-16 compression. Browser storage still has a finite quota and clearing site data removes the careers. A stale tab should reload. A damaged slot stays intact until a confirmed clear. The soccer save paths are described in the [foundation audit](soccer-simulation-foundation.md).
 
+Club Manager keeps using the existing compressed match ledger when a slot is parked in the opening week of a later season. The empty summer ledger previously switched the save back to plain text. In the default `node scripts/simClubManagerSlots.mjs` run, three season-15 careers took 596,948 characters across the active save, two parked saves and index. The same run on the base commit took 624,690. The budget remains 603,000. All 20 compared season outcomes stayed identical and all six refused swaps left the saved careers unchanged.
+
 ## Reproducible checks
 
 Run the following from the repository root.
