@@ -1,7 +1,9 @@
+import { pending } from '@/lib/careerWorld/life';
+import { PromisePlan, Relationships } from './Relationships';
 import { isTour, stageName } from '@/lib/careerWorld/tourRounds';
 import { TourDesk, TourPreview } from './TourDesk';
 import { useState } from 'react';
-import { Wrench, Flag, ListOrdered, ArrowRight, CalendarDays, ChartNoAxesColumn, CirclePlay, GitBranch, Trophy, Users } from 'lucide-react';
+import { MessagesSquare, Wrench, Flag, ListOrdered, ArrowRight, CalendarDays, ChartNoAxesColumn, CirclePlay, GitBranch, Trophy, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { offers, move } from '@/lib/careerWorld/market';
@@ -31,7 +33,7 @@ function Deal({ w, index }: { w: World; index: number }) {
   </div>;
 }
 
-function Planner({ f, w, send, plan, setPlan }: Screen & { plan: Plan; setPlan: (p: Plan) => void }) {
+function Planner({ f, w, send, plan, setPlan, open }: Screen & { open: () => void; plan: Plan; setPlan: (p: Plan) => void }) {
   const unit = w.job === 'manager' && clubSport(f) ? teamManagerRole(f.id, plan.unit ?? w.role) : undefined;
   const incident = dilemma(w);
   const quote = previewPlan(w, plan)!;
@@ -47,6 +49,7 @@ function Planner({ f, w, send, plan, setPlan }: Screen & { plan: Plan; setPlan: 
         {isTour(f.id) && <TourPreview w={w} f={f} />}
       </header>
       <Pick group="choice" legend={incident.prompt} options={incident.options.map(option)} selected={plan.choice} onPick={choice => setPlan({ ...plan, choice })} />
+      <PromisePlan w={w} f={f} plan={plan} setPlan={setPlan} open={open} />
       <Pick group="prep" legend="Preparation" options={training(w).map(option)} selected={plan.prep} onPick={prep => setPlan({ ...plan, prep })} />
       {unit && <div>
         <label className="font-display text-base font-bold">Starting unit
@@ -89,6 +92,12 @@ function Planner({ f, w, send, plan, setPlan }: Screen & { plan: Plan; setPlan: 
           </option>)}
         </select>
       </label>}
+      {!!(quote.life.home || quote.life.coach || quote.life.sponsor) && <div className="space-y-1 border-t pt-3 text-sm">
+        <p className={label}>Relationship benefits</p>
+        {!!quote.life.home && <p>Friend · +{quote.life.home} morale included</p>}
+        {!!quote.life.coach && <p>Staff support · +{quote.life.coach} XP included</p>}
+        {!!quote.life.sponsor && <p>Sponsor · {money(quote.life.sponsor)} extra if you hit the performance target</p>}
+      </div>}
       {w.recovery > 0 && <p role="status" className="text-sm font-medium">Recovery penalty · -6 to skills for {w.recovery} more {w.recovery === 1 ? 'event' : 'events'}.</p>}
       <p className={subtle}>Each event costs 6 energy. Below 70, skills drop. Below 60, you risk a two-event setback.</p>
       {!valid && <p role="alert" className="text-sm font-medium">Choose a lower-cost plan to stay within budget.</p>}
@@ -102,7 +111,7 @@ function Planner({ f, w, send, plan, setPlan }: Screen & { plan: Plan; setPlan: 
       <Button className="min-h-12 w-full" disabled={!valid} onClick={() => send({ type: 'compete', plan })}>Play event <ArrowRight /></Button>
       {f.calendar.length - round > 1 && <details className="text-sm">
         <summary className="cursor-pointer py-1 font-semibold text-primary">Quick sim options</summary>
-        <p className={subtle + ' my-2'}>Play this plan first, then keep the same tactic. Later events choose free options, rest below 80 energy and leave XP unspent.{w.depth && ' After the first match, the higher match grade starts at each position.'} Stop at a setback or the end of the season.</p>
+        <p className={subtle + ' my-2'}>Play this plan first, then keep the same tactic. Later events choose free options, rest below 80 energy and leave XP unspent.{w.depth && ' After the first match, the higher match grade starts at each position.'} Stop when a promise needs a reply, at a setback or at the end of the season.</p>
         {f.calendar.length - round > 3 && <Button variant="outline" className="mb-2 w-full" disabled={!valid} onClick={() => send({ type: 'simulate', plan, until: 'three' })}>
           Sim next 3 events</Button>}
         <Button variant="outline" className="w-full" disabled={!valid} onClick={() => send({ type: 'simulate', plan, until: 'season' })}>
@@ -170,6 +179,7 @@ function Offseason({ f, w, send }: Screen) {
       <h3 className={title}>Offseason offers</h3>
       <p className={subtle}>Your finish and trust determine who approaches you. Choose a destination, then sign a funding deal to confirm both decisions.</p>
       {isRace(f.id) && <p className={subtle}>Setups reset. Stay to carry one rank of each fully developed project into next season. A new team starts with its own base car.</p>}
+      {w.events.some(e => e.memory) && <p className={subtle}>A move changes your professional contact. Your friend and sponsor carry over.</p>}
       {w.depth && <p className={subtle}>Stay to keep returning players and refill vacant spots. Moving gives you a new depth chart.</p>}
       <Pick group="destination" legend="Next season" selected={destination ? options.findIndex(o => o.index === destination) + 1 : 0}
         onPick={i => setDestination(i === 0 ? 0 : options[i - 1].index)}
@@ -201,7 +211,7 @@ export function CareerDesk(props: Screen) {
 }
 
 function EventDesk({ f, w, send }: Screen) {
-  const [plan, setPlan] = useState<Plan>({ prep: w.energy < 66 ? 2 : 0, choice: 0, tactic: 0 });
+  const [plan, setPlan] = useState<Plan>({ prep: w.energy < 66 ? 2 : 0, choice: 0, tactic: 0, reply: pending(w) ? 0 : undefined });
   const [tab, setTab] = useState(0);
   const last = w.events[w.events.length - 1];
   const ended = endOfSeason(f, w);
@@ -225,6 +235,9 @@ function EventDesk({ f, w, send }: Screen) {
         </div>
         <div className="text-sm font-semibold">
           <p>{money(w.resources)} available · {w.xp} XP</p>
+          <Button className="mt-2" variant={tab === 6 ? 'default' : 'secondary'} aria-pressed={tab === 6} onClick={() => setTab(tab === 6 ? 0 : 6)}>
+            <MessagesSquare />Relationships
+          </Button>
           <details className="mt-1 max-w-md"><summary className="cursor-pointer py-1 text-primary">Competition format</summary>
             <p className={subtle}>Fictional circuit. {f.rules}</p>
           </details>
@@ -247,8 +260,9 @@ function EventDesk({ f, w, send }: Screen) {
         <p className={subtle}>Every decision and result is in the season log.</p>
       </details>}
       {last && <EventReport f={f} w={w} event={last} round={w.events.length - 1} key={w.events.length} />}
-      {ended ? <Offseason f={f} w={w} send={send} /> : <Planner plan={plan} setPlan={setPlan} f={f} w={w} send={send} />}
+      {ended ? <Offseason f={f} w={w} send={send} /> : <Planner open={() => setTab(6)} plan={plan} setPlan={setPlan} f={f} w={w} send={send} />}
     </div>
+    {tab === 6 && <Relationships w={w} f={f} plan={plan} setPlan={setPlan} back={() => setTab(0)} />}
     {tab === 1 && <Development f={f} w={w} send={send} />}
     {tab === 2 && <Standings f={f} w={w} />}
     {tab === 3 && <SeasonLog f={f} w={w} />}

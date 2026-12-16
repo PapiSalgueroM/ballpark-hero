@@ -1,3 +1,4 @@
+import { lifePlan, pending, type Memory, type Person } from './life';
 import { isTour, type TourAction, type TourStage } from './tourRounds';
 import { calls, finishProject, garageAction, nextGarage, projects, type Garage, type GarageAction } from './garage';
 import { afterGame, changeSquad, createDepth, hasSquad, lineup, renewDepth, rotate, selection, type Depth, type SquadAction } from './depth';
@@ -6,6 +7,8 @@ import { keyedRng } from '../keyedRng';
 import type { Discipline, Entrant, EventResult, Job, SportFormat, Triple } from './format';
 
 type Award = Omit<EventResult, 'results'> & {
+  memory?: Memory;
+  partnerBonus?: number;
   selection?: string;
   assignment?: 'Starter' | 'Rotation' | 'Reserve';
   marks: string[];
@@ -66,7 +69,7 @@ export interface World {
   ledger: string[];
 }
 type Option = { title: string; reason: string; energy?: number; morale?: number; trust?: number; cash?: number; xp?: number; boost?: number };
-export type Plan = { tactic: number; prep: number; choice: number; unit?: string; peak?: number };
+export type Plan = { tactic: number; prep: number; choice: number; unit?: string; peak?: number; promise?: Person; reply?: number };
 export type Action = TourAction | GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number } | { type: 'retire' };
 const meter = (n: number) => Math.min(100, Math.max(0, n));
 const rating = (n: number) => Math.min(99, Math.max(40, Math.round(n)));
@@ -216,11 +219,13 @@ export function contracts(w: World) {
 export function previewPlan(w: World, p: Plan) {
   if (!p || !indexOfThree(p.tactic) || !Number.isInteger(p.prep) || ![0, 1].includes(p.choice)) return null;
   const a = training(w)[p.prep], b = dilemma(w).options[p.choice];
-  if (!a) return null;
-  const cost = (a.cash ?? 0) + (b.cash ?? 0);
-  const energy = meter(w.energy + (a.energy ?? 0) + (b.energy ?? 0));
-  const morale = meter(w.morale + (a.morale ?? 0) + (b.morale ?? 0));
-  const trust = meter(w.trust + (a.trust ?? 0) + (b.trust ?? 0));
+  const life = lifePlan(w, p);
+  if (!a || !life) return null;
+  const extra = life.action;
+  const cost = (a.cash ?? 0) + (b.cash ?? 0) + (extra?.cash ?? 0);
+  const energy = meter(w.energy + (a.energy ?? 0) + (b.energy ?? 0) + (extra?.energy ?? 0));
+  const morale = meter(w.morale + (a.morale ?? 0) + (b.morale ?? 0) + (extra?.morale ?? 0) + life.home);
+  const trust = meter(w.trust + (a.trust ?? 0) + (b.trust ?? 0) + (extra?.trust ?? 0));
   const risk = Math.max(0, Math.ceil((60 - energy) / 2));
   const availability = (energy < 70 ? Math.ceil((70 - energy) / 5) : 0) + (w.recovery ? 6 : 0);
   const boost = (a.boost ?? 0) + (b.boost ?? 0) + Math.round((morale - 65) / 12) + (trust >= 75 ? 1 : 0) - availability;
@@ -236,7 +241,7 @@ export function previewPlan(w: World, p: Plan) {
   const squad = w.depth ? lineup(w.depth, p.unit ?? w.role, strength(skills)) : null;
   const battle = w.job === 'athlete' && hasSquad(w) ? selection(w, strength(skills), trust) : null;
   const effective = { ...base, skills, drawRating: base.rating, rating: rating(strength(skills) + (squad?.boost ?? 0)) };
-  return { squad, battle, energy, morale, trust, risk, cost, effective, gains, peak, xp: (a.xp ?? 0) + (b.xp ?? 0), a, b };
+  return { squad, battle, life, energy, morale, trust, risk, cost, effective, gains, peak, xp: (a.xp ?? 0) + (b.xp ?? 0) + (extra?.xp ?? 0) + life.coach, a, b };
 }
 
 export function eventContext(w: World) {
@@ -249,6 +254,7 @@ export const STAFF_FEE = 4300;
 const addNote = (w: World, message: string) => [`S${w.season} · ${message}`, ...w.ledger].slice(0, 60);
 
 function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTactics?: number[], finish = false): World {
+  if (p?.promise !== undefined && w.events.length + 1 >= f.calendar.length) return w;
   if (p?.unit !== undefined) {
     if (w.job !== 'manager' || f.field[0].name !== f.field[0].team || !f.roles.includes(p.unit)) return w;
   }
@@ -279,7 +285,8 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTact
   const rank = table.findIndex(row => row.id === 0) + 1;
   const contract = contracts(w)[w.contract];
   const score = meter(Math.round(result.performance));
-  const income = contract.base + (score >= contract.target ? contract.bonus : 0);
+  const partnerBonus = score >= contract.target ? quote.life.sponsor : 0;
+  const income = contract.base + (score >= contract.target ? contract.bonus : 0) + partnerBonus;
   const earned = quote.xp + 12 + Math.round(score / 5) - (quote.peak === null ? 0 : PEAK_COST);
   const setback = keyedRng(key(w, 'recovery'))() * 100 < risk;
   const cash = quote.cost + income;
@@ -303,7 +310,8 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTact
     const i = w.garage.project.index;
     receipt.highlights = [...receipt.highlights, projects(w.sport)[i] + ' ready. Both cars gain 3 in ' + f.skills[i] + ' from the next race.'];
   }
-  const event: Award = { ...receipt, report, role, income, automatic,
+  const event: Award = { ...receipt, report, role, income, automatic, memory: quote.life.memory,
+    partnerBonus: partnerBonus || undefined,
     assignment: played ? quote.battle?.status : undefined,
     selection: played ? quote.squad?.note ?? quote.battle?.note : undefined,
     peak: quote.peak === null ? null : f.traits[quote.peak] + ' +' + quote.gains[quote.peak], rating: effective.rating, readiness: energy,
@@ -346,7 +354,7 @@ export function act(f: SportFormat, w: World, action: Action): World {
     let next = compete(f, w, action.plan);
     if (next === w) return w;
     const stop = action.until === 'three' ? w.events.length + 3 : f.calendar.length;
-    while (!endOfSeason(f, next) && next.events.length < stop && !next.events[next.events.length - 1].setback) {
+    while (!endOfSeason(f, next) && !pending(next) && next.events.length < stop && !next.events[next.events.length - 1].setback) {
       const options = dilemma(next).options;
       const value = (option: Option) => (option.cash ?? 0) < 0 ? -Infinity :
         (option.energy ?? 0) + (option.morale ?? 0) + (option.trust ?? 0) + 2 * (option.boost ?? 0);

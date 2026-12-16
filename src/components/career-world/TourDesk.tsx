@@ -105,6 +105,7 @@ export function TourDesk({ w, f, send }: Screen) {
       <details className="text-sm">
         <summary className="cursor-pointer py-1 font-semibold">Event decisions and rules</summary>
         <p className="mt-2">{quote.a.title} · {quote.b.title} · {money(quote.cost)} net before event pay{quote.peak !== null && ' · ' + f.traits[quote.peak]}</p>
+        {quote.life.memory && <p className="mt-2">{quote.life.memory.name} · {quote.life.memory.activity}</p>}
         <p className={subtle + ' mt-2'}>{f.rules}</p>
       </details>
     </section>

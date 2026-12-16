@@ -225,6 +225,39 @@ try {
       await career.getByRole('button', { name: /Upgrade/ }).first().click();
       assert.equal((await resume(path)).levels[0], 1);
     }
+    if ([0, 5, 10, 19].includes(i)) {
+      const before = await resume(path);
+      await btn('Next event').click();
+      await btn('View invitations').click();
+      await career.getByRole('heading', { name: 'Relationships', exact: true }).waitFor();
+      await noOverflow(path + ' relationships');
+      await career.getByRole('heading', { name: 'Relationships', exact: true }).evaluate(el => el.scrollIntoView({ block: 'start' }));
+      await snapshot('contacts-' + width);
+      const invite = career.getByRole('button', { name: /^Plan with / });
+      await invite.nth(2).click();
+      await btn('Change plan').click();
+      await btn('Remove from plan').click();
+      assert.deepEqual(await resume(path), before);
+      await btn('View invitations').click();
+      await invite.nth(2).click();
+      await career.getByText('Quick sim options').click();
+      await btn('Sim next 3 events').click();
+      const agreed = await resume(path);
+      assert.equal(agreed.events.length, before.events.length + 1);
+      assert.equal(agreed.events.at(-1).memory.state, 'agreed');
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await career.getByText('Attend in person', { exact: true }).waitFor();
+      await career.getByText('Record a short message', { exact: true }).click();
+      await noOverflow(path + ' promise due');
+      await career.getByText('Attend in person', { exact: true }).click();
+      await btn('Play event').click();
+      const resolved = await resume(path);
+      assert.equal(resolved.events.at(-1).memory.state, 'kept');
+      assert.equal(resolved.events.at(-1).memory.after, 65);
+      await btn('Relationships').click();
+      await career.getByText('Active · +$200 on each performance bonus', { exact: true }).waitFor();
+      await noOverflow(path + ' relationship history');
+    }
     console.log('OK', width, path);
     await page.getByRole('link', { name: 'Career Hub', exact: true }).first().click();
     await cards.first().waitFor();

@@ -61,6 +61,14 @@ Tennis, golf, athletics and mixed martial arts support stepping through one roun
 
 The [event engine](../../src/lib/careerWorld/engine.ts) locks preparation, off-field choices and spending during play. It saves completed rounds locally and replays the contest from its original seed with the committed tactics at each step. The engine publishes results, applies costs and awards XP once, on settlement. A stale round action cannot advance the next round or a different event. Older completed events keep their original summaries without invented round details.
 
+## Relationships
+
+Each new circuit uses the [relationship rules](../../src/lib/careerWorld/life.ts) in both jobs. Open Relationships or View invitations to plan an optional commitment. Choosing an invitation does not charge the save. Playing the event confirms the plan. Quick sim stops when the next reply is due. In a staged event the choice locks at the start and settles after the last round played.
+
+A friend, professional contact and sponsor can each ask once per season. Keep the commitment for 15 relationship points, compromise for 3 or cancel for a loss of 18. The score stays between 0 and 100. From 65 onward a friend adds 4 morale on a recovery day, a professional contact adds 6 XP on the first training option and a sponsor adds $200 when the performance target is met. These benefits start at the next event. The sponsor adjusts the next rehearsal fee based on past delivery.
+
+The season log holds the original people, replies and scores. The career reads each season once. Personal and sponsor relationships follow the player through a move. Staff, teammates and clients are tied to the organization. A return to the same contact restores the relationship. Older saves have no invented history.
+
 ## Simulation and storage
 
 The [shared engine](../../src/lib/careerWorld/engine.ts) computes readiness and financial effects before handing an immutable field to a [sport adapter](../../src/lib/careerWorld/format.ts). The adapter returns one result per entrant. The engine rejects incomplete classifications and records the awards, table, decisions, net XP and net funds. A seed, season, event number and purpose determine each draw. Quick sim uses the chosen first plan, keeps its tactic, avoids later cash spending, rests below 80 energy and stops at setbacks. It does not accept a new deal or spend additional XP.

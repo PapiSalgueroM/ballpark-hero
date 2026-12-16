@@ -1,3 +1,4 @@
+import { validMemories } from './life';
 import { validStages } from './tourRounds';
 import { validGarage, validRaceReport } from './garage';
 import { createDepth, hasSquad, validDepth } from './depth';
@@ -32,9 +33,11 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
       if (complete || !w.live || !validStages(w.live.stages, w.sport, true)) return null;
       const quote = previewPlan(w, w.live.plan);
       if (!quote || w.resources + quote.cost < 0 || w.live.plan.unit !== undefined
+        || (w.live.plan.promise !== undefined && w.events.length + 1 >= f.calendar.length)
         || w.live.plan.tactic !== w.live.stages[0].tactic) return null;
     }
     const eventOK = (e: World['events'][number]) => label(e.headline) && (e.selection === undefined || label(e.selection)) && typeof e.detail === 'string'
+      && (e.partnerBonus === undefined || e.partnerBonus === 200)
       && (e.assignment === undefined || (job === 'athlete' && hasSquad(w) && ['Starter', 'Rotation', 'Reserve'].includes(e.assignment)))
       && f.roles.includes(e.role) && label(e.report) && bounded(e.income, 1e7) && bounded(e.rating, 99) && e.rating >= 40 && bounded(e.readiness, 100)
       && (e.peak === null || label(e.peak)) && typeof e.automatic === 'boolean' && typeof e.setback === 'boolean' && [e.trustChange, e.moraleChange].every(n => bounded(Math.abs(n), 100) && typeof n === 'number')
@@ -54,6 +57,7 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
         && bounded(h.wins, f.calendar.length) && list(h.standings, f.field.length)
         && h.standings.every(r => label(r.name) && label(r.team) && Number.isFinite(r.points) && bounded(r.wins, f.calendar.length))
         && list(h.events, f.calendar.length) && h.events.every(eventOK))) return null;
+    if (!validMemories(w, f.calendar.length)) return null;
     if (job === 'manager' && hasSquad(w)) {
       if (w.depth === undefined) w.depth = createDepth(f, w);
       else if (!validDepth(w, f, w.depth)) return null;
