@@ -2,6 +2,10 @@
 
 The [project state](PROJECT-STATE.md) records released rounds and qualification evidence. This file lists changes tied to the Word master specification. The working checklist includes individual reports, scoped verification and open work. A change listed here can still be awaiting release. [Master specification progress](PRODUCT_STATUS.md)
 
+## December 16, 2026 historical replay and recovery
+
+- Club Manager now opens all eight September 24, 1950 Spanish fixtures as independent replays alongside the recorded results. [Starting lineups and replay checks](audits/CLUB-MANAGER-SPAIN-1950-THIRD-ROUND-2026-12-16.md)
+
 ## December 15, 2026 calendars and save receipts
 
 - Soccer Career plays Mexico 2011 under-17. New NHL franchises can repeat the postseason, and new MLB franchises can repeat the draft and winter rollover from the same accepted save. [Mexico 2011](audits/SOCCER-YOUTH-WORLD-CUP-U17-2011-2026-12-16.md) · [NHL postseason](audits/NHL-FRONT-OFFICE-POSTSEASON-RNG-2026-12-15.md) · [MLB winter](audits/MLB-FRONT-OFFICE-WINTER-RNG-2026-12-16.md)

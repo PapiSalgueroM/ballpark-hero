@@ -1,6 +1,7 @@
 import { SPAIN_1950_OPENING } from '@/data/clubManagerSpain1950Opening';
 import { SPAIN_1950_LEAGUE_CALENDAR } from '@/data/clubManagerSpain1950Calendar';
 import { SPAIN_1950_SECOND_ROUND_LINEUPS } from '@/data/clubManagerSpain1950SecondRoundLineups';
+import { SPAIN_1950_THIRD_ROUND_LINEUPS } from '@/data/clubManagerSpain1950ThirdRoundLineups';
 import { EUROPEAN_CUP_1960_FINAL } from '@/data/clubManagerEuropeanCup1960Final';
 import { EUROPEAN_CUP_1974_FINAL } from '@/data/clubManagerEuropeanCup1974Final';
 import { EUROPEAN_CUP_1984_FINAL } from '@/data/clubManagerEuropeanCup1984Final';
@@ -43,6 +44,10 @@ export const SPAIN_1950_MATCHES = SPAIN_1950_OPENING.fixtures.map(fixture => spa
 export const SPAIN_1950_SECOND_ROUND_MATCHES = SPAIN_1950_LEAGUE_CALENDAR.filter(day => day.round === 2)
   .flatMap(({ date, round, fixtures }) => fixtures
     .filter(fixture => SPAIN_1950_SECOND_ROUND_LINEUPS.some(lineup => lineup.home === fixture.home && lineup.away === fixture.away))
+    .map(fixture => spanishFixture(fixture, date, round)));
+export const SPAIN_1950_THIRD_ROUND_MATCHES = SPAIN_1950_LEAGUE_CALENDAR.filter(day => day.round === 3)
+  .flatMap(({ date, round, fixtures }) => fixtures
+    .filter(fixture => SPAIN_1950_THIRD_ROUND_LINEUPS.some(lineup => lineup.home === fixture.home && lineup.away === fixture.away))
     .map(fixture => spanishFixture(fixture, date, round)));
 export const SPAIN_1950_MATCH = SPAIN_1950_MATCHES.find(fixture => fixture.id === bilbaoId)!;
 export const EUROPEAN_CUP_1960_MATCH: HistoricalFixture = {
@@ -99,7 +104,7 @@ export const EUROPEAN_CUP_1992_MATCH: HistoricalFixture = {
   start: { minute: EUROPEAN_CUP_1992_FINAL.takeoverMinute, ...EUROPEAN_CUP_1992_FINAL.halfTime },
 };
 export const HISTORICAL_CUP_FINALS = [EUROPEAN_CUP_1960_MATCH, EUROPEAN_CUP_1974_MATCH, EUROPEAN_CUP_1984_MATCH, EUROPEAN_CUP_1992_MATCH];
-const fixtures = [...SPAIN_1950_MATCHES, ...SPAIN_1950_SECOND_ROUND_MATCHES, ...HISTORICAL_CUP_FINALS];
+const fixtures = [...SPAIN_1950_MATCHES, ...SPAIN_1950_SECOND_ROUND_MATCHES, ...SPAIN_1950_THIRD_ROUND_MATCHES, ...HISTORICAL_CUP_FINALS];
 
 export const SPAIN_1950_MATCH_SAVE = 'dukb-cm-historical-match-v1';
 export function historicalMatchSaveKey(fixture: HistoricalFixture): string {

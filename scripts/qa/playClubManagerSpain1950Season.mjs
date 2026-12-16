@@ -27,13 +27,22 @@ const roundTwoLineups = [
   ['Atlético de Bilbao', ['Lezama · Goalkeeper', 'Celaya', 'Areta I', 'Canito', 'Manolín', 'Nando', 'Iriondo', 'Venancio',
     'Zarra', 'Panizo', 'Gainza']],
 ];
+const verifyThirdRound = process.argv.includes('--third-round');
+const checkThirdRoundEntry = process.argv.includes('--check-third-round-entry');
+const roundThreeMenu = [
+  'Atlético de Madrid vs Real Murcia', 'Atlético de Bilbao vs Real Valladolid Deportivo', 'Sevilla FC vs Real Santander',
+  'Deportivo de La Coruña vs Celta de Vigo', 'CD Alcoyano vs CD Málaga', 'UD Lérida vs RCD Español',
+  'Valencia CF vs Real Sociedad', 'CF Barcelona vs Real Madrid',
+];
+const barcelonaWords = [0x19500924, 0x42415243, 0x4d414452, 3];
+const barcelonaSeed = barcelonaWords.map(word => word.toString(16).padStart(8, '0')).join('');
 const murciaWords = [0x19500917, 0x4d555243, 0x42494c42, 1];
 const murciaSeed = murciaWords.map(word => word.toString(16).padStart(8, '0')).join('');
 const source = buildSync({
   stdin: { resolveDir: fileURLToPath(new URL('../../', import.meta.url)), contents: `
     import { leanCareer, startCareer } from './src/lib/clubManager';
     import { beginHistoricalMatch, historicalMatchProgress, historicalMatchSaveKey, playHistoricalPeriod, readHistoricalMatch,
-      SPAIN_1950_MATCH, SPAIN_1950_MATCH_SAVE, SPAIN_1950_SECOND_ROUND_MATCHES } from './src/lib/clubManagerHistoricalMatch';
+      SPAIN_1950_MATCH, SPAIN_1950_MATCH_SAVE, SPAIN_1950_SECOND_ROUND_MATCHES, SPAIN_1950_THIRD_ROUND_MATCHES } from './src/lib/clubManagerHistoricalMatch';
     import { readableClubManagerSave, SAVE_KEY, SLOTS_INDEX_KEY } from './src/lib/clubManagerSaveKeys';
     const first = beginHistoricalMatch('1950091042494c424d41445200000001', 'away');
     const half = playHistoricalPeriod(first, 0, 'attack');
@@ -49,17 +58,23 @@ const source = buildSync({
     const murcia = SPAIN_1950_SECOND_ROUND_MATCHES.find(match => match.id === 'spain-1950-round-2-real-murcia');
     export const murciaKey = historicalMatchSaveKey(murcia);
     const kickoff = beginHistoricalMatch(${JSON.stringify(murciaSeed)}, 'away', murcia);
-    const halftime = playHistoricalPeriod(kickoff, 0, 'attack');
-    const full = playHistoricalPeriod(halftime, 1, 'defend');
-    export const murciaStages = [kickoff, halftime, full].map(match => {
-      const bytes = JSON.stringify(match);
-      return { bytes, valid: !!readHistoricalMatch(bytes, murcia), ...historicalMatchProgress(match, murcia) };
-    });
+    function stages(first, fixture) {
+      const halftime = playHistoricalPeriod(first, 0, 'attack');
+      const full = playHistoricalPeriod(halftime, 1, 'defend');
+      return [first, halftime, full].map(match => {
+        const bytes = JSON.stringify(match);
+        return { bytes, valid: !!readHistoricalMatch(bytes, fixture), ...historicalMatchProgress(match, fixture) };
+      });
+    }
+    export const murciaStages = stages(kickoff, murcia);
+    const barcelona = SPAIN_1950_THIRD_ROUND_MATCHES.find(match => match.id === 'spain-1950-round-3-cf-barcelona');
+    export const barcelonaKey = historicalMatchSaveKey(barcelona);
+    export const barcelonaStages = stages(beginHistoricalMatch(${JSON.stringify(barcelonaSeed)}, 'away', barcelona), barcelona);
   ` },
   bundle: true, platform: 'node', format: 'esm', write: false,
   tsconfig: fileURLToPath(new URL('../../tsconfig.app.json', import.meta.url)),
 });
-const { careerKey, historicalKey, saves, valid, progress, murciaKey, murciaStages } = await import(
+const { careerKey, historicalKey, saves, valid, progress, murciaKey, murciaStages, barcelonaKey, barcelonaStages } = await import(
   'data:text/javascript;base64,' + Buffer.from(source.outputFiles[0].contents).toString('base64'));
 assert(valid);
 assert.deepEqual(progress, { home: 1, away: 0, label: 'Half-time', next: 'Play second half' });
@@ -67,14 +82,20 @@ assert.equal(murciaKey, historicalKey + ':spain-1950-round-2-real-murcia');
 const murciaStageLabels = murciaStages.map(stage => stage.home + '-' + stage.away + ' · ' + stage.label);
 assert.deepEqual(murciaStageLabels, ['0-0 · Kickoff', '1-0 · Half-time', '4-1 · Full-time']);
 assert(murciaStages.every(stage => stage.valid));
+assert.equal(barcelonaKey, historicalKey + ':spain-1950-round-3-cf-barcelona');
+const barcelonaStageLabels = barcelonaStages.map(stage => stage.home + '-' + stage.away + ' · ' + stage.label);
+assert.equal(barcelonaStageLabels[0], '0-0 · Kickoff');
+assert.notEqual(barcelonaStageLabels[2], '7-2 · Full-time');
+assert(barcelonaStages.every(stage => stage.valid));
+const widths = (process.env.WIDTHS ?? '320,390,1280').split(',').map(Number);
 if (process.argv.includes('--fixture-only')) {
-  console.log('PASS season archive fixture check. Readable Everton and Bilbao saves, isolated Murcia 0-0, 1-0 and 4-1 stages.');
+  console.log('PASS season archive fixture check. Readable Everton and Bilbao saves, isolated Murcia 0-0, 1-0 and 4-1 stages, and Barcelona ' + barcelonaStageLabels.join(' / ') + '.');
   process.exit(0);
 }
 
 const browser = await chromium.launch({ args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
 try {
-  for (const width of [320, 390, 1280]) {
+  for (const width of widths) {
     const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: width < 500,
       reducedMotion: 'reduce', serviceWorkers: 'block', storageState: { cookies: [], origins: [
         { origin: site.origin, localStorage: [{ name: 'cookie-consent', value: 'essential' }] },
@@ -158,6 +179,12 @@ try {
       await requestDate('1950-09-10', '10 September 1950', 8, 8);
       await score('Atlético de Bilbao 4-0 Atlético de Madrid');
       await button('Back to historical matches').click();
+      if (checkThirdRoundEntry) {
+        await page.getByText('Spanish First Division round 2 · 17 September 1950', { exact: true }).waitFor();
+        const third = page.getByText('Spanish First Division round 3 · 24 September 1950', { exact: true });
+        assert.equal(await third.count(), 1, 'CM_1950_ROUND_3_ENTRY_MISSING');
+        continue;
+      }
       await button('Back to Club Manager').click();
 
       await page.evaluate(entries => { for (const [key, bytes] of entries) localStorage.setItem(key, bytes); }, saves);
@@ -222,7 +249,7 @@ try {
         + '159 to 160 (Jan 28/30), 232 to 233 to 240 (Apr 15/21/22), Atlético 40 points, Valladolid 6th and Bilbao 7th, '
         + 'zero career or historical storage writes and exact save bytes preserved.');
 
-      if (width !== 320) {
+      if (width !== 320 || verifyThirdRound) {
         const matchup = 'Real Murcia vs Atlético de Bilbao';
         const disclosure = page.getByText('Spanish First Division round 2 · 17 September 1950', { exact: true });
         const openRoundTwo = async () => {
@@ -270,6 +297,73 @@ try {
         assert.deepEqual(await data(), warmed);
         console.log('PASS Spanish 1950-51 round 2 ' + width + 'px ' + asset + '. Eight choices and both original XIs, '
           + 'Gómez and Lezama in goal, 0-0/1-0/4-1 reloads, archived 3-6 separate, earlier save bytes preserved.');
+      }
+
+      if (verifyThirdRound) {
+        const matchup = 'CF Barcelona vs Real Madrid';
+        const disclosure = page.getByText('Spanish First Division round 3 · 24 September 1950', { exact: true });
+        const read = key => page.evaluate(name => localStorage.getItem(name), key);
+        const openThirdRound = async () => {
+          await openMenu();
+          await disclosure.click();
+          assert.deepEqual(await disclosure.locator('..').getByRole('button').allTextContents(), roundThreeMenu);
+          await button(matchup).click();
+          await page.getByRole('heading', { name: matchup, exact: true }).waitFor();
+        };
+        const checkStage = async index => {
+          await page.getByText(barcelonaStageLabels[index], { exact: true }).waitFor();
+          assert.equal(await read(barcelonaKey), barcelonaStages[index].bytes);
+        };
+
+        await openThirdRound();
+        await page.getByText('24 September 1950 · Spanish First Division', { exact: true }).waitFor();
+        await page.getByText('Original starting lineups', { exact: true }).click();
+        const barcelona = page.getByRole('list', { name: 'CF Barcelona starting XI', exact: true });
+        const madrid = page.getByRole('list', { name: 'Real Madrid starting XI', exact: true });
+        assert.equal(await barcelona.getByRole('listitem').count(), 11);
+        assert.equal(await madrid.getByRole('listitem').count(), 11);
+        await barcelona.getByText('Szegedi', { exact: true }).waitFor();
+        await madrid.getByText('Hon', { exact: true }).waitFor();
+        assert.equal(await madrid.getByText('Pont', { exact: true }).count(), 0);
+        assert.equal(await read(barcelonaKey), null);
+        await page.evaluate(words => { window.seasonArchiveWrites.words = words; }, barcelonaWords);
+        await button('Manage Real Madrid').click();
+        await checkStage(0);
+        await page.evaluate(key => {
+          const put = Storage.prototype.setItem;
+          window.acceptHistoricalHalf = false;
+          Storage.prototype.setItem = function(name, value) {
+            if (this === localStorage && name === key && !window.acceptHistoricalHalf && JSON.parse(value).halves.length === 1) {
+              window.refusedHistoricalHalf = value;
+              return;
+            }
+            return put.call(this, name, value);
+          };
+        }, barcelonaKey);
+        await button('Attack').click();
+        await button('Play first half').click();
+        await page.getByRole('status').filter({ hasText: 'This action could not be saved. Try again.' }).waitFor();
+        await checkStage(0);
+        assert.equal(await page.evaluate(() => window.refusedHistoricalHalf), barcelonaStages[1].bytes);
+        await page.evaluate(() => { window.acceptHistoricalHalf = true; });
+        await button('Play first half').click();
+        await checkStage(1);
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await openThirdRound();
+        await checkStage(1);
+        await button('Defend').click();
+        await button('Play second half').click();
+        await checkStage(2);
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await openThirdRound();
+        await checkStage(2);
+        await page.getByText(/^Recorded result CF Barcelona 7-2 Real Madrid/).waitFor();
+        assert.equal(await read(murciaKey), murciaStages[2].bytes);
+        assert.deepEqual(await data(), warmed);
+        await button('Back to historical matches').click();
+        await button('Back to Club Manager').click();
+        console.log('PASS Spanish 1950-51 round 3 ' + width + 'px ' + asset + '. Eight replay choices, verified Hon and Szegedi, '
+          + 'exact first-half refusal and retry, ' + barcelonaStageLabels.join(' / ') + ', archived 7-2 and earlier saves kept.');
       }
 
       await career.getByRole('button', { name: 'Resume Career', exact: true }).click();
