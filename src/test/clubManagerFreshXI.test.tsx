@@ -266,6 +266,35 @@ describe('Club Manager finishing duties', () => {
     expect(draws.length).toBe(start);
   });
 
+  it('directs more goals to a 98-rated winger in paired fixtures without changing the squad', async () => {
+    const { E, c } = await fixture();
+    const winger = E.resolveXI(c)[8]!;
+    winger.rating = winger.potential = 98;
+    const focused = E.setDuty(c, 8, 'primaryFinisher')!;
+    const play = (career: CareerState, seed: number) => {
+      next = stream(seed);
+      const match = E.playNextEntry(career, { skipHalftime: true, noCoach: true });
+      if (match.kind !== 'match') throw new Error('Expected a full fixture');
+      const goals = match.report.myScorers;
+      return [goals.filter(g => g.name === winger.name).length, goals.length];
+    };
+    const results = [c, focused].map(career => {
+      let player = 0, team = 0;
+      for (let i = 0; i < 160; i++) {
+        draws.length = 0;
+        const [goals, total] = play(career, 970000 + i * 7919);
+        player += goals;
+        team += total;
+      }
+      return { player, team, share: player / team };
+    });
+    raw('primary-finisher', results);
+    expect(results[0].team).toBeGreaterThan(100);
+    expect(results[1].team).toBeGreaterThan(100);
+    expect(results[1].share).toBeGreaterThan(results[0].share + 0.05);
+    expect(E.resolveXI(c)[8]!.seasonGoals).toBe(0);
+  }, 60000);
+
   it('shows projected shares in the duty sheet and saves the choice through the real hook', async () => {
     const { E, c } = await fixture();
     const f = await mountTactics(c, E);
