@@ -2,7 +2,7 @@ import type { YouthWorldCupId, YouthWorldCupStage } from '@/data/soccerYouthWorl
 import { keyedRng } from '@/lib/keyedRng';
 import { eligibleYouthWorldCups, findYouthWorldCupEdition, readYouthWorldCupEntry, youthWorldCupEditionCount, youthWorldCupGroupFixtures } from '@/lib/soccerYouthWorldCup';
 import { drawHistoricalYouthWorldCupKnockout, drawYouthWorldCupKnockout2025 } from '@/lib/soccerYouthWorldCupKnockout';
-import { drawU17WorldCupKnockout2025 } from '@/lib/soccerYouthWorldCupU17Knockout';
+import { drawU17WorldCupKnockout } from '@/lib/soccerYouthWorldCupU17Knockout';
 import { settleYouthWorldCupGroups } from '@/lib/soccerYouthWorldCupStandings';
 import type { CareerState } from '@/lib/soccerCareerEngine';
 
@@ -12,7 +12,7 @@ type Fixture = ReturnType<typeof youthWorldCupGroupFixtures>[number];
 type YouthEntry = NonNullable<ReturnType<typeof readYouthWorldCupEntry>>;
 type YouthCareer = Pick<CareerState, 'playedMatchArchive' | 'playerName' | 'nationality' | 'position' | 'overall' | 'phase' | 'seasons'>;
 type KnockoutStage = Exclude<YouthWorldCupStage, 'group'>;
-type KnockoutFixture = NonNullable<ReturnType<typeof drawYouthWorldCupKnockout2025> | ReturnType<typeof drawU17WorldCupKnockout2025>>[number];
+type KnockoutFixture = NonNullable<ReturnType<typeof drawYouthWorldCupKnockout2025> | ReturnType<typeof drawU17WorldCupKnockout>>[number];
 type KnockoutWinners = Readonly<Partial<Record<number, string>>>;
 const knockoutStages: KnockoutStage[] = ['round-of-32', 'round-of-16', 'quarterfinal', 'semifinal', 'third-place', 'final'];
 
@@ -109,7 +109,7 @@ function knockoutFixtures(run: YouthInternationalRun) {
   const edition = findYouthWorldCupEdition(run.editionId);
   if (!group || !edition) return null;
   const draw = (winners: KnockoutWinners): readonly KnockoutFixture[] | null => {
-    if (group.editionId === 'u17-2025') return drawU17WorldCupKnockout2025(group, winners);
+    if (group.editionId === 'u17-2025' || group.editionId === 'u17-2026') return drawU17WorldCupKnockout(group, winners);
     if (group.editionId === 'u20-2015' || group.editionId === 'u17-2015' || group.editionId === 'u20-2017' || group.editionId === 'u17-2017' || group.editionId === 'u20-2019'
       || group.editionId === 'u17-2019' || group.editionId === 'u20-2023' || group.editionId === 'u17-2023') {
       return drawHistoricalYouthWorldCupKnockout(group.editionId, group.groupFinishes, group.bestThirdGroups, winners);

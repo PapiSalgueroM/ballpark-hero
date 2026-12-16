@@ -3,8 +3,9 @@ import { FO_HISTORY_CAP } from './foSeasonClose';
 import { readFoRegularCalendar, type FoRegularCalendar } from './foRegularCalendar';
 import { readNflGameInjuries, REGULAR_WEEKS, settledNflGame,
   type GmGame, type LeagueState, type NflWeekInjuryReceipt } from './frontOffice';
-import { archiveNflPlayoffBook, nflRoundsOf, NFL_POSTSEASON, readNflSettledPlayoffs } from './frontOfficePostseason';
+import { archiveNflPlayoffBook, readNflSettledPlayoffs } from './frontOfficePostseason';
 import type { GmBracketSave } from './gmBracket';
+import { readNflPlayoffMatchRounds } from './nflPlayoffMatches';
 import { indexCompletedMatches, type MatchCompletedV1 } from './simulationMatchArchive';
 import { isSimulationWorldId } from './simulationWorldId';
 
@@ -110,10 +111,9 @@ export function readNflRegularSeasonArchive(league: LeagueState): NflArchivedReg
     .sort((a, b) => a.season - b.season);
 }
 
-export function readNflArchivedPlayoffRounds(league: LeagueState, edition: NflArchivedRegularSeason) {
-  const format = NFL_POSTSEASON.formatFor(edition.season);
+export function readNflArchivedPlayoffRounds(league: LeagueState, edition: NflArchivedRegularSeason, worldId?: string) {
   const book = readNflSettledPlayoffs(league, edition.season, edition.playoffs);
-  return format && book ? nflRoundsOf(format, book) : [];
+  return book ? readNflPlayoffMatchRounds(league, edition.season, book, worldId) : [];
 }
 
 /** The selected week's recorded disposition, if it belongs to the archived fixture. */

@@ -1,4 +1,5 @@
-import { YOUTH_WORLD_CUPS_2025, type YouthWorldCupGroupId, type YouthWorldCupId, type YouthWorldCupStage } from '@/data/soccerYouthWorldCup2025';
+import { YOUTH_WORLD_CUPS_2025, type YouthWorldCupEdition, type YouthWorldCupGroupId, type YouthWorldCupId, type YouthWorldCupStage } from '@/data/soccerYouthWorldCup2025';
+import { YOUTH_WORLD_CUP_U17_2026 } from '@/data/soccerYouthWorldCupU172026';
 
 interface Seed {
   readonly group: YouthWorldCupGroupId;
@@ -16,7 +17,7 @@ interface U17KnockoutMatch {
   readonly id: string;
   readonly number: number;
   readonly stage: Exclude<YouthWorldCupStage, 'group'>;
-  readonly date: `2025-11-${number}`;
+  readonly date: YouthWorldCupEdition['calendar'][number]['from'];
   readonly home: string;
   readonly away: string;
 }
@@ -26,7 +27,9 @@ interface U17KnockoutMatch {
 // https://digitalhub.fifa.com/m/5c308779ec05eb77/original/FU17WC25-regulations_EN-1.pdf#page=23
 // https://digitalhub.fifa.com/m/414541883e7c2c3b/original/Match-Schedule-FIFA-U-17-World-Cup-Qatar-2025.pdf
 // https://www.rsssf.org/tablesw/wc-u17-2025.html
-const OPENING_NIGHT = new Set([73, 76, 77, 80, 81, 84, 85, 88]);
+const FIRST_ROUND_OF_32_2025 = new Set([73, 76, 77, 80, 81, 84, 85, 88]);
+const FIRST_ROUND_OF_32_2026 = new Set([73, 75, 78, 80, 81, 83, 86, 88]);
+const FIRST_ROUND_OF_16_2026 = new Set([89, 91, 94, 96]);
 
 /** Keep the next opponent in seed order when it permits a complete draw without a group rematch. */
 function noGroupRematch(winners: readonly Seed[], rankedOpponents: readonly Seed[]): Seed[] | null {
@@ -40,12 +43,16 @@ function noGroupRematch(winners: readonly Seed[], rankedOpponents: readonly Seed
   return null;
 }
 
-export function drawU17WorldCupKnockout2025(
+export function drawU17WorldCupKnockout(
   { editionId, rankedWinners, rankedRunnersUp, rankedThirds }: U17KnockoutRanks,
   winners: Readonly<Partial<Record<number, string>>> = {},
 ): readonly U17KnockoutMatch[] | null {
-  if (editionId !== 'u17-2025') return null;
-  const edition = YOUTH_WORLD_CUPS_2025.find(edition => edition.id === editionId)!;
+  if (editionId !== 'u17-2025' && editionId !== 'u17-2026') return null;
+  const edition: YouthWorldCupEdition = editionId === 'u17-2026'
+    ? YOUTH_WORLD_CUP_U17_2026
+    : YOUTH_WORLD_CUPS_2025.find(edition => edition.id === 'u17-2025')!;
+  const [, roundOf32, roundOf16, quarterfinal, semifinal, bronze, final] = edition.calendar;
+  const firstRoundOf32 = editionId === 'u17-2026' ? FIRST_ROUND_OF_32_2026 : FIRST_ROUND_OF_32_2025;
   const groups = new Map(edition.groups.map(group => [group.id, group.teams]));
   const seeds = [...rankedWinners, ...rankedRunnersUp, ...rankedThirds];
   const complete = (pool: readonly Seed[], count: number) => pool.length === count
@@ -65,7 +72,7 @@ export function drawU17WorldCupKnockout2025(
   };
   for (const [index, seed] of homeSeeds.entries()) {
     const number = 73 + index;
-    add(number, 'round-of-32', OPENING_NIGHT.has(number) ? '2025-11-14' : '2025-11-15', seed.nation, opponents[index].nation);
+    add(number, 'round-of-32', firstRoundOf32.has(number) ? roundOf32.from : roundOf32.through, seed.nation, opponents[index].nation);
   }
 
   const won = (number: number) => {
@@ -78,14 +85,25 @@ export function drawU17WorldCupKnockout2025(
     const match = matches.get(number);
     return match && winner ? (winner === match.home ? match.away : match.home) : undefined;
   };
-  for (let slot = 0; slot < 8; slot++) add(89 + slot, 'round-of-16', '2025-11-18', won(73 + slot), won(88 - slot));
-  for (let slot = 0; slot < 4; slot++) add(97 + slot, 'quarterfinal', '2025-11-21', won(89 + slot), won(96 - slot));
-  add(101, 'semifinal', '2025-11-24', won(97), won(100));
-  add(102, 'semifinal', '2025-11-24', won(98), won(99));
-  add(103, 'third-place', '2025-11-27', lost(101), lost(102));
-  add(104, 'final', '2025-11-27', won(101), won(102));
+  for (let slot = 0; slot < 8; slot++) {
+    const number = 89 + slot;
+    const date = editionId === 'u17-2026' && FIRST_ROUND_OF_16_2026.has(number) ? roundOf16.from : roundOf16.through;
+    add(number, 'round-of-16', date, won(73 + slot), won(88 - slot));
+  }
+  for (let slot = 0; slot < 4; slot++) add(97 + slot, 'quarterfinal', quarterfinal.from, won(89 + slot), won(96 - slot));
+  add(101, 'semifinal', semifinal.from, won(97), won(100));
+  add(102, 'semifinal', semifinal.from, won(98), won(99));
+  add(103, 'third-place', bronze.from, lost(101), lost(102));
+  add(104, 'final', final.from, won(101), won(102));
   for (const [number, winner] of Object.entries(winners)) {
     if (winner === undefined || won(Number(number)) !== winner) return null;
   }
   return [...matches.values()];
+}
+
+export function drawU17WorldCupKnockout2025(
+  ranks: U17KnockoutRanks,
+  winners: Readonly<Partial<Record<number, string>>> = {},
+): readonly U17KnockoutMatch[] | null {
+  return ranks.editionId === 'u17-2025' ? drawU17WorldCupKnockout(ranks, winners) : null;
 }

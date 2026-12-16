@@ -12,10 +12,20 @@ import { YOUTH_WORLD_CUP_2019 } from '@/data/soccerYouthWorldCup2019';
 import { YOUTH_WORLD_CUP_U17_2019, YOUTH_WORLD_CUP_U17_2019_GROUP_FIXTURES } from '@/data/soccerYouthWorldCupU172019';
 import { YOUTH_WORLD_CUP_2023, YOUTH_WORLD_CUP_2023_GROUP_FIXTURES } from '@/data/soccerYouthWorldCup2023';
 import { YOUTH_WORLD_CUP_U17_2023, YOUTH_WORLD_CUP_U17_2023_GROUP_FIXTURES } from '@/data/soccerYouthWorldCupU172023';
+import { YOUTH_WORLD_CUP_U17_2026, YOUTH_WORLD_CUP_U17_2026_GROUP_FIXTURES } from '@/data/soccerYouthWorldCupU172026';
+
+interface GroupFixture {
+  readonly id: string;
+  readonly group: YouthWorldCupGroup['id'];
+  readonly round: number;
+  readonly date: YouthWorldCupGroup['matchdays'][number];
+  readonly home: string;
+  readonly away: string;
+}
 
 const YOUTH_WORLD_CUP_EDITIONS = [
   YOUTH_WORLD_CUP_2015, YOUTH_WORLD_CUP_U17_2015, YOUTH_WORLD_CUP_2017, YOUTH_WORLD_CUP_U17_2017, YOUTH_WORLD_CUP_2019, YOUTH_WORLD_CUP_U17_2019,
-  YOUTH_WORLD_CUP_2023, YOUTH_WORLD_CUP_U17_2023, ...YOUTH_WORLD_CUPS_2025,
+  YOUTH_WORLD_CUP_2023, YOUTH_WORLD_CUP_U17_2023, ...YOUTH_WORLD_CUPS_2025, YOUTH_WORLD_CUP_U17_2026,
 ];
 export const youthWorldCupEditionCount = YOUTH_WORLD_CUP_EDITIONS.length;
 const NUMBERED_GROUP_FIXTURES = {
@@ -26,6 +36,7 @@ const NUMBERED_GROUP_FIXTURES = {
   'u17-2019': YOUTH_WORLD_CUP_U17_2019_GROUP_FIXTURES,
   'u20-2023': YOUTH_WORLD_CUP_2023_GROUP_FIXTURES,
   'u17-2023': YOUTH_WORLD_CUP_U17_2023_GROUP_FIXTURES,
+  'u17-2026': YOUTH_WORLD_CUP_U17_2026_GROUP_FIXTURES,
 };
 
 export function findYouthWorldCupEdition(id: unknown) {
@@ -39,6 +50,7 @@ const GROUP_MATCHUPS = [
 ] as const;
 
 const NATION_ALIASES = new Map([
+  ['china pr', 'china'],
   ['côte d’ivoire', 'ivory coast'],
   ["côte d'ivoire", 'ivory coast'],
   ['czechia', 'czech republic'],
@@ -59,10 +71,11 @@ function groupFixtures(editionId: YouthWorldCupId, { id: group, matchdays, teams
   })));
 }
 
-export function youthWorldCupGroupFixtures(edition: YouthWorldCupEdition) {
+export function youthWorldCupGroupFixtures(edition: YouthWorldCupEdition): GroupFixture[] {
   if (edition.id === 'u20-2015' || edition.id === 'u17-2015' || edition.id === 'u20-2017' || edition.id === 'u17-2017' || edition.id === 'u17-2019'
-    || edition.id === 'u20-2023' || edition.id === 'u17-2023') {
-    return NUMBERED_GROUP_FIXTURES[edition.id].map(({ number, ...fixture }) => ({
+    || edition.id === 'u20-2023' || edition.id === 'u17-2023' || edition.id === 'u17-2026') {
+    const numbered: readonly (Omit<GroupFixture, 'id'> & { readonly number: number })[] = NUMBERED_GROUP_FIXTURES[edition.id];
+    return numbered.map(({ number, ...fixture }) => ({
       id: `${edition.id}:group:${number}`, ...fixture,
     }));
   }

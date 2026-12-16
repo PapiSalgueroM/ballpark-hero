@@ -22,7 +22,7 @@ export function NflWeekResults({ league, team, calendar, worldId, compact = fals
   const [seasonPick, setSeasonPick] = useState<{ current: number; period: number; year: number } | null>(null);
   const pickedYear = seasonPick?.current === league.season && seasonPick.period === league.week ? seasonPick.year : null;
   const archive = history.find(row => row.season === pickedYear) ?? (current.length ? null : history[0]);
-  const playoffs = archive ? readNflArchivedPlayoffRounds(league, archive) : [];
+  const playoffs = archive ? readNflArchivedPlayoffRounds(league, archive, worldId) : [];
   const season = archive?.season ?? league.season;
   const resultCalendar = archive?.v === 2 ? undefined : readFoRegularCalendar(archive ? archive.calendar : calendar, 'nfl', season);
   const weeks = useMemo(() => archive ? archive.weeks.flatMap((scores, index) =>
@@ -129,10 +129,10 @@ export function NflWeekResults({ league, team, calendar, worldId, compact = fals
                 <h4 className="font-semibold">{round.name}</h4>
                 <ul className="space-y-1">
                   {round.games.map(game => (
-                    <li key={game.home} className="flex items-center justify-between gap-2 text-muted-foreground">
-                      <span className={game.winner === game.home ? 'font-bold text-foreground' : undefined}>{game.home} {game.homeScore}</span>
+                    <li key={game.id} className="flex items-center justify-between gap-2 text-muted-foreground">
+                      <span className={game.homeScore > game.awayScore ? 'font-bold text-foreground' : undefined}>{game.home} {game.homeScore}</span>
                       <span aria-hidden="true">·</span>
-                      <span className={game.winner === game.away ? 'font-bold text-foreground' : undefined}>{game.awayScore} {game.away}</span>
+                      <span className={game.awayScore > game.homeScore ? 'font-bold text-foreground' : undefined}>{game.awayScore} {game.away}</span>
                     </li>
                   ))}
                 </ul>

@@ -88,7 +88,7 @@ function tally(group: YouthWorldCupGroupId, nations: readonly string[], fixtures
 }
 
 /**
- * The 2025 editions use the tied-sides mini-table before all-group scoring.
+ * The Qatar U-17 editions and 2025 U-20 use the tied-sides mini-table before all-group scoring.
  * Earlier editions use overall goal difference and goals before the mini-table.
  * The 2015 U-20 edition uses lots without a conduct tiebreak.
  * U-17 also ranks each seed pool across groups.
@@ -148,7 +148,7 @@ export function settleYouthWorldCupGroups(
     edition.bestThirdPlaces, edition.roundOf === 16);
   if (!rankedThirds) return null;
   const bestThirdGroups = rankedThirds.map(row => row.group);
-  if (editionId !== 'u17-2025') return { editionId, tables, groupFinishes, bestThirdGroups };
+  if (editionId !== 'u17-2025' && editionId !== 'u17-2026') return { editionId, tables, groupFinishes, bestThirdGroups };
 
   const rankedWinners = rank(tables.map(table => table.rows[0]), byPerformance, lots);
   const rankedRunnersUp = rank(tables.map(table => table.rows[1]), byPerformance, lots);

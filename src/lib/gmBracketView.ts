@@ -13,6 +13,7 @@
    No clock, no randomness, no storage. */
 import { bracketChampion, bracketOut, bracketOutcomes, bracketPairings, bracketWeek, type BracketFormat, type BracketTie, type GmBracketSave } from './gmBracket';
 import { finalTie, finalsWeeks, resolveSlot } from './finalsBracket';
+import type { GmBracketMount } from './gmPostseason';
 
 /** Where his club stands, the one line the card prints above the ties, and the tie it is about (null: none). */
 export interface GmBracketPlace { kind: 'bye' | 'next' | 'through' | 'out' | 'champion' | 'missed'; line: string; tie: string | null }
@@ -70,7 +71,8 @@ export interface GmBracketSide { club: string | null; wins: number; score: numbe
 /** One tie of a week as the card draws it, the first slot first (`neutral`: a site picked beforehand, said by the "?"). */
 export interface GmBracketRow { id: string; round: string; neutral: boolean; series: boolean; played: number; decided: boolean; mine: boolean; sides: [GmBracketSide, GmBracketSide] }
 
-export function gmBracketRows(format: BracketFormat, save: GmBracketSave, week: number, club: string): GmBracketRow[] {
+export function gmBracketRows(format: BracketFormat, save: GmBracketSave, week: number, club: string,
+  completedMatches?: GmBracketMount['completedMatches']): GmBracketRow[] {
   const done = bracketOutcomes(format, save);
   const out = bracketOut(format, save);
   return format.ties.filter(t => t.week === week).map(t => {
@@ -80,7 +82,9 @@ export function gmBracketRows(format: BracketFormat, save: GmBracketSave, week: 
     const side = (k: 0 | 1): GmBracketSide => {
       const id = ids[k];
       const wins = p && id ? p.games.filter(g => g.winner === id).length : 0;
-      const one = !series && p && p.games.length > 0 ? p.games[p.games.length - 1] : null;
+      const one = !series && p && p.games.length > 0
+        ? completedMatches === undefined ? p.games[p.games.length - 1] : completedMatches.get(t.id)
+        : null;
       return { club: id, wins, score: one ? (k === 0 ? one.homeScore : one.awayScore) : null, won: !!id && done[t.id]?.winner === id, out: !!id && out.has(id) };
     };
     return { id: t.id, round: t.round, neutral: t.neutral === true, series, played: p ? p.games.length : 0, decided: !!done[t.id], mine: ids.includes(club), sides: [side(0), side(1)] };

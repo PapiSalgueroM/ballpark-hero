@@ -1,6 +1,7 @@
 // Add --injury-report to verify a real played diagnosis and its optional archive receipt.
 // Add --calendar to follow the saved modeled week windows through rollover and reload.
 // Add --partial to draft from the tracked earlier compact schedule with one missing fixture.
+// Add --playoff-projection to play out a live bracket before reopening those same scores after the draft.
 import '../lib/offlineTransport.cjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -16,7 +17,9 @@ const withPersonnel = process.argv.includes('--personnel');
 const withInjuries = process.argv.includes('--injury-report');
 const withCalendar = process.argv.includes('--calendar');
 const withPartial = process.argv.includes('--partial') || process.argv.includes('--partial-control');
+const withPlayoffProjection = process.argv.includes('--playoff-projection');
 assert(!(withPartial && (withCalendar || withInjuries || withPersonnel)), 'Use the older partial fixture on its own.');
+assert(!(withPlayoffProjection && (withPartial || withInjuries || withPersonnel)), 'Use the playoff projection with a complete regular schedule.');
 const port = Number(process.env.NFL_WEEK_ARCHIVE_PORT || 45341);
 const dist = process.env.NFL_WEEK_ARCHIVE_DIST || 'dist';
 const base = 'http://127.0.0.1:' + port;
@@ -26,6 +29,7 @@ const { outputFiles } = await build({
     import { initLeague, injuryPass, aiWeeklyMoves, simGame, reviewNflWeekRatings, settleNflWeekResults, runPlayoffs, REGULAR_WEEKS, withPracticeElevations, setTwoTightEndPlan } from './src/lib/frontOffice';
     import { nflTell, nflWhere } from './src/lib/frontOfficeGameDay';
     import { isFrontOfficeSave } from './src/lib/frontOfficeSave';
+    ${withPlayoffProjection ? "import { archiveNflPlayoffBook } from './src/lib/frontOfficePostseason'; import { readNflPlayoffMatches } from './src/lib/nflPlayoffMatches';" : ''}
     import { keyedRng } from './src/lib/keyedRng';
     import { createFoRegularCalendar } from './src/lib/foRegularCalendar';
     ${withPartial ? "import earlier from './scripts/data/nflLegacyRecapFixture.json';" : ''}
@@ -57,10 +61,20 @@ const { outputFiles } = await build({
     export const fixture = { league, myTeam, phase: 'recap', titles: Number(myTeam === champion), seasonsPlayed: 1,
       trust: 100, draftClass: null, picksLeft: 0, postseason: { rounds: told, champion, gradeLine: 'Saved season verdict' } };
     export const admitted = isFrontOfficeSave(fixture, 'NFL', REGULAR_WEEKS);
+    ${withPlayoffProjection ? `
+      const book = archiveNflPlayoffBook(league, fixture.postseason);
+      if (!book || readNflPlayoffMatches(league, league.season, book)?.size !== 13) throw new Error('The full playoff fixture could not be projected.');
+      const active = { ...league, week: REGULAR_WEEKS + 1, champions: league.champions.filter(row => row.season !== league.season) };
+      const playoffs = { ...book, played: book.played.slice(0, 6) };
+      if (readNflPlayoffMatches(active, league.season, playoffs)?.size !== 6) throw new Error('The first playoff slate could not be projected.');
+      export const liveFixture = { ...fixture, league: active, worldId: 'd'.repeat(32), phase: 'hub', titles: 0, seasonsPlayed: 0,
+        postseason: null, playoffs };
+      if (!isFrontOfficeSave(liveFixture, 'NFL', REGULAR_WEEKS)) throw new Error('The real live bracket fixture must be loadable.');
+    ` : ''}
   `, loader: 'ts', resolveDir: process.cwd() },
   tsconfig: 'tsconfig.app.json', platform: 'node', bundle: true, write: false, format: 'esm',
 });
-const { fixture, admitted, kickoff, openingDraws } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+const { fixture, admitted, kickoff, openingDraws, liveFixture } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
 const { season, schedule } = fixture.league;
 const calendar = { v: 1, sport: 'nfl', opening: '2026-09-09', finalDay: '2027-01-10' };
 const nextCalendar = { ...calendar, opening: '2027-09-09', finalDay: '2028-01-10' };
@@ -112,7 +126,7 @@ try {
   for (const width of process.argv.includes('--partial-control') ? [390] : [390, 1280]) {
     const context = await browser.newContext({
       viewport: { width, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block',
-      storageState: { cookies: [], origins: [{ origin: base, localStorage: [{ name: key, value: JSON.stringify(fixture) }, { name: 'cookie-consent', value: 'essential' }] }] },
+      storageState: { cookies: [], origins: [{ origin: base, localStorage: [{ name: key, value: JSON.stringify(liveFixture ?? fixture) }, { name: 'cookie-consent', value: 'essential' }] }] },
     });
     try {
       await context.route('**/*', request => new URL(request.request().url()).origin === base ? request.continue() : request.abort());
@@ -150,6 +164,33 @@ try {
       };
 
       await page.goto(base + route, { waitUntil: 'domcontentloaded' });
+      let recap = fixture.postseason;
+      if (withPlayoffProjection) {
+        await thisWeek().click();
+        const bracket = page.getByRole('group', { name: 'Playoff rounds' });
+        await bracket.getByRole('button', { name: 'Wild Card', exact: true }).click();
+        const earlier = await raw();
+        assert.equal(earlier, JSON.stringify(liveFixture));
+        for (const tie of liveFixture.playoffs.played) {
+          const row = page.locator(`[data-bracket-tie="${tie.id}"]`);
+          assert.deepEqual(await row.locator('[data-bracket-score]').allTextContents(),
+            [String(tie.games[0].homeScore), String(tie.games[0].awayScore)]);
+        }
+        await bracket.getByRole('button', { name: 'Divisional', exact: true }).click();
+        assert((await page.locator('[data-bracket-score]').allTextContents()).every(score => score === ''));
+        assert.equal(await raw(), earlier);
+        await page.getByRole('button', { name: 'Sim the rest of the playoffs', exact: true }).click();
+        await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).phase === 'recap', key);
+        const recapBytes = await raw();
+        recap = JSON.parse(recapBytes).postseason;
+        assert.equal(recap.rounds.flatMap(round => round.games).length, 13);
+        const final = recap.rounds.at(-1);
+        assert.equal(final.name, 'Super Bowl');
+        const [game] = final.games;
+        await page.getByText(new RegExp(`Super Bowl:.*${Math.max(game.homeScore, game.awayScore)}-${Math.min(game.homeScore, game.awayScore)}`)).waitFor();
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        assert.equal(await raw(), recapBytes);
+      }
       if (withCalendar) {
         await page.getByText('Regular-season results', { exact: true }).click();
         await expectWindow(weekWindow, '2027-01-04', '2027-01-10');
@@ -157,7 +198,7 @@ try {
       await page.getByRole('button', { name: 'Go to the draft', exact: true }).click();
       await page.waitForFunction(id => JSON.parse(localStorage.getItem(id)).phase === 'draft', key);
       const draft = JSON.parse(await raw());
-      assert.deepEqual(draft.postseason, fixture.postseason);
+      assert.deepEqual(draft.postseason, recap);
       assert.deepEqual(draft.league.schedule, schedule);
       await page.evaluate(() => { window.archiveProbe.hold = true; });
       let prior;
@@ -183,7 +224,9 @@ try {
       assert(playoffs, 'The retry payload must also preserve the scored playoff bracket.');
       assert.equal(playoffs.season, season);
       assert.equal(playoffs.played.length, 13);
-      assert.deepEqual(playoffs.played.flatMap(tie => tie.games.map(game => ({ home: tie.home, away: tie.away, ...game }))), postseason);
+      const recapGames = recap.rounds.flatMap(round => round.games.map(({ home, away, homeScore, awayScore, winner }) =>
+        ({ home, away, homeScore, awayScore, winner })));
+      assert.deepEqual(playoffs.played.flatMap(tie => tie.games.map(game => ({ home: tie.home, away: tie.away, ...game }))), recapGames);
       await page.evaluate(() => { window.archiveProbe.hold = false; window.archiveProbe.accepted = []; });
       await page.getByRole('button', { name: 'Retry save', exact: true }).click();
       await page.waitForFunction(({ key, value }) => localStorage.getItem(key) === value, { key, value: refused[0] });
@@ -212,7 +255,7 @@ try {
       }
       const expectPlayoffScores = async () => {
         await page.getByText('Playoff results', { exact: true }).click();
-        for (const round of fixture.postseason.rounds) {
+        for (const round of recap.rounds) {
           const rows = page.getByRole('region', { name: round.name, exact: true }).getByRole('listitem');
           assert.deepEqual(await rows.evaluateAll(items => items.map(row => [row.firstElementChild.textContent, row.lastElementChild.textContent])),
             round.games.map(game => [`${game.home} ${game.homeScore}`, `${game.awayScore} ${game.away}`]));
@@ -320,6 +363,7 @@ try {
       assert.equal(await page.getByRole('combobox', { name: 'Played week' }).count(), 0);
       assert.equal(await raw(), damaged);
       console.log(`NFL ${width}px: exact draft refusal and retry, ${scoreCount} regular and 13 playoff archived scores, and isolated tied-score controls`);
+      if (withPlayoffProjection) console.log(`NFL ${width}px: six exact selected Wild Card scores, an unplayed Divisional slate, 13 accepted playoff scores and the same 13 results after rollover.`);
       if (withInjuries || withCalendar) {
         await page.evaluate(({ key, kickoff }) => localStorage.setItem(key, JSON.stringify(kickoff)), { key, kickoff });
         await page.reload({ waitUntil: 'domcontentloaded' });

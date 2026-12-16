@@ -4,6 +4,7 @@ The [project state](PROJECT-STATE.md) records released rounds and qualification 
 
 ## December 15, 2026 calendars and save receipts
 
+- Soccer Career plays Qatar 2026 under-17, including a separate earlier result for an eligible returning player. NFL Front Office uses shared completed matches for its live playoff bracket and saved recaps. [Qatar 2026](audits/SOCCER-YOUTH-WORLD-CUP-U17-2026-2026-12-16.md) · [NFL playoffs](audits/NFL-FRONT-OFFICE-PLAYOFF-MATCHES-2026-12-15.md)
 - Soccer Career plays Chile 2015 under-17. New NHL Front Office seasons can reopen every played playoff score. Classic NBA Standings keeps the known ordinary draft signings with their round and selecting club. [Chile 2015](audits/SOCCER-YOUTH-WORLD-CUP-U17-2015-2026-12-15.md) · [NHL playoffs](audits/NHL-FRONT-OFFICE-PLAYOFF-GOALS-2026-12-15.md) · [NBA ordinary draft](audits/NBA-ORDINARY-DRAFT-HISTORY-2026-12-15.md)
 - Soccer Perfect Season and Closing Time retain refused active play for retry. The full storage scanner now classifies all of the detected refusal keys. [Storage verification](audits/STORAGE-REFUSAL-CLASSIFICATION-2026-12-15.md)
 - Soccer Career plays both dated 2023 youth World Cup editions. NFL Front Office saves each modeled week window with its scorebook. [Under-17 edition](audits/SOCCER-YOUTH-WORLD-CUP-U17-2023-2026-12-15.md) · [NFL weeks](audits/NFL-FRONT-OFFICE-WEEK-CALENDAR-2026-12-15.md)

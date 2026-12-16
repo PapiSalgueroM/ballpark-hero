@@ -24,7 +24,7 @@ it('offers both published draws only to a player in the eligible cohort and a li
   expect(youthInternationalOptions(youngest)).toEqual([]);
   expect(youthInternationalOptions({ ...career, nationality: 'Scotland' })).toEqual([]);
   const dated = { ...career, seasons: [{ ...career.seasons[0], year: 2026 }] };
-  expect(youthInternationalOptions(dated)).toEqual([]);
+  expect(youthInternationalOptions(dated).map(entry => entry.edition.id)).toEqual(['u17-2026']);
 });
 
 it('commits published matchdays deterministically and refuses duplicates and altered scores', () => {

@@ -33,6 +33,7 @@ import {
 import { NflWeekResults } from '@/components/front-office/NflWeekResults';
 import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
 import { archiveNflRegularSeason, readNflRegularSeasonCalendar } from '@/lib/nflRegularSeasonArchive';
+import { readNflPlayoffMatches, readNflPlayoffMatchRounds } from '@/lib/nflPlayoffMatches';
 import { createFoRegularCalendar } from '@/lib/foRegularCalendar';
 /* Round 631: a cut costs dead money and the man cannot come back this season. */
 import { deadMoneyFor, deadCapUsed, signRefusal, cutRefusal, tradeRefusal } from '@/lib/frontOfficeCuts';
@@ -111,7 +112,7 @@ import { addToGmGameLog, lastGmGame, readGmGameLog, GM_GAME_DAY_BOX, type GmGame
    they are static; the bracket card and every word only it prints are not
    imported here (they ride with the card's lazy chunk). */
 import { inGmPostseason, loadGmPostseason, type GmBracketMount } from '@/lib/gmPostseason';
-import { NFL_POSTSEASON, nflPlayTie, nflRoundsOf } from '@/lib/frontOfficePostseason';
+import { archiveNflPlayoffBook, NFL_POSTSEASON, nflPlayTie, nflRoundsOf } from '@/lib/frontOfficePostseason';
 import {
   bracketChampion, bracketPairings, bracketWeek, openBracket, playBracketAll, playBracketWeek, type BracketFormat, type GmBracketSave,
 } from '@/lib/gmBracket';
@@ -1662,6 +1663,9 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
         </div>
       );
     }
+    const book = champion ? archiveNflPlayoffBook(league, { champion, rounds: playoffRounds }) : null;
+    const scoredRounds = book ? readNflPlayoffMatchRounds(league, league.season, book, worldId.current) : [];
+    const displayedRounds = scoredRounds.length ? scoredRounds : playoffRounds;
     return (
       <div className="space-y-4">
         <div
@@ -1698,10 +1702,13 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
             <p data-gm-xp-recap className="cm-rise mt-1 text-[11px] font-semibold text-gold" style={{ animationDelay: '0.75s' }}>{xpLine}</p>
           )}
           <div className="mt-3 space-y-1 text-xs text-muted-foreground">
-            {playoffRounds.map((r, i) => (
+            {displayedRounds.map((r, i) => (
               <p key={i} className="cm-tick-in" style={{ animationDelay: revealDelay(i, 0.8, 0.15) }}>
                 <b className="text-foreground">{r.name}:</b>{' '}
-                {r.games.map(g => `${label(g.winner)} beat ${label(g.winner === g.home ? g.away : g.home)} ${Math.max(g.homeScore, g.awayScore)}-${Math.min(g.homeScore, g.awayScore)}`).join(' · ')}
+                {r.games.map(g => {
+                  const winner = 'winner' in g ? g.winner : g.homeScore > g.awayScore ? g.home : g.away;
+                  return `${label(winner)} beat ${label(winner === g.home ? g.away : g.home)} ${Math.max(g.homeScore, g.awayScore)}-${Math.min(g.homeScore, g.awayScore)}`;
+                }).join(' · ')}
               </p>
             ))}
           </div>
@@ -2852,6 +2859,7 @@ function NflFranchise({ save }: { save: LocalCareerSave }) {
                 <NflBracket
                   format={bracketFormat}
                   save={seenPlayoffs}
+                  completedMatches={readNflPlayoffMatches(seen, seen.season, seenPlayoffs, worldId.current) ?? new Map()}
                   my={myTeam}
                   name={nickname}
                   onOpenGame={tieId => setBoxGame(tieId)}

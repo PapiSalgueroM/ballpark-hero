@@ -1,4 +1,5 @@
 import { US_FULL_SEASON, usSeasonLength } from '@/data/usSeasonLengths';
+import { NFL_BRACKET_SEASONS } from '@/data/gmBrackets/nfl';
 
 export const NBA_SHARED_ROUNDS = 41;
 export const NBA_SHARED_GAMES_PER_ROUND = 2;
@@ -38,6 +39,15 @@ const NFL_CAREER_COMPETITION_RULES = {
 const NFL_FRONT_OFFICE_COMPETITION_RULES = {
   sport: 'american-football', competition: 'nfl-front-office', version: 'nfl-front-office-v1',
   firstSeason: 1, requiresWorld: false, allowsDraw: false, regularRounds: 17,
+} as const;
+
+export const NFL_FRONT_OFFICE_PLAYOFF_RULES = {
+  ...NFL_FRONT_OFFICE_COMPETITION_RULES, competition: 'nfl-front-office-playoff-scores', version: 'nfl-front-office-playoff-scores-v1',
+  firstSeason: NFL_BRACKET_SEASONS.from, regularRounds: 0,
+  postseason: {
+    firstRound: NFL_FRONT_OFFICE_COMPETITION_RULES.regularRounds + 1,
+    lastRound: NFL_FRONT_OFFICE_COMPETITION_RULES.regularRounds + 4,
+  },
 } as const;
 
 const CBB_DYNASTY_REGULAR_ROUNDS = 10;
@@ -99,6 +109,7 @@ const competitions = {
   nba: NBA_SHARED_COMPETITION_RULES,
   'nfl-my-career': NFL_CAREER_COMPETITION_RULES,
   'nfl-front-office': NFL_FRONT_OFFICE_COMPETITION_RULES,
+  [NFL_FRONT_OFFICE_PLAYOFF_RULES.competition]: NFL_FRONT_OFFICE_PLAYOFF_RULES,
   'cbb-dynasty': CBB_DYNASTY_COMPETITION_RULES,
   'mlb-front-office': FRONT_OFFICE_COMPETITION_RULES.mlb,
   [MLB_FRONT_OFFICE_SCORED_RULES.competition]: MLB_FRONT_OFFICE_SCORED_RULES,
