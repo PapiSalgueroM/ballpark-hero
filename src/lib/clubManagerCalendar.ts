@@ -1293,6 +1293,7 @@ export function joinClubNow(career: CareerState): CareerState | null {
     ...(career.annualIntercontinental ? { annualIntercontinental: plainCopy(career.annualIntercontinental) } : {}),
     startOptions: career.startOptions,
     h2h: career.h2h,
+    ...(career.managedLeagueArchive !== undefined ? { managedLeagueArchive: career.managedLeagueArchive } : {}),
     retiredNames: career.retiredNames,
     /* Round 1344, the lead's ruling (brief decision 3): the run in started from the departed career's ledger and
        wrote every deal it played (the new club's opening window and any January between other clubs, a sale through

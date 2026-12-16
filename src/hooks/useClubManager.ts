@@ -40,6 +40,7 @@ import type { Position } from '@/types/game';
 import { readCustomShape, type CustomShapePoint } from '@/lib/clubManagerPositions';
 import type { TransferStatus, FacilityKind, TrainingPlan, SquadRole, TalkTone, DealExtras } from '@/lib/clubManager';
 import type { NextFixtureInfo, TableRow, CustomClubSpec, ManagerSpec, ManagerEdit, BoardObjective } from '@/lib/clubManager';
+import { usesClubManagerLeagueReceipts } from '@/lib/clubManagerLeagueReceipt';
 import { simToDate as runSimToDate, simToWeek as runSimToWeek, startMidSeason, joinClubNow } from '@/lib/clubManagerCalendar';
 import type { CalDate } from '@/lib/calDate';
 import { CM_VAR_LIVE } from '@/lib/clubManagerVarLive';
@@ -503,10 +504,47 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     queued.current = { career: c, outcome };
     return outcome;
   }, [holdsActiveSlot, lockWrite, movedOn, persist, releaseOrdinaryHold]);
+  const managedMatchDraft = useRef<{
+    source: CareerState;
+    next: CareerState;
+    publish: () => void;
+    release?: () => void;
+  } | null>(null);
+  const clearManagedMatchDraft = useCallback(() => {
+    managedMatchDraft.current?.release?.();
+    managedMatchDraft.current = null;
+  }, []);
+  const writeManagedMatch = useCallback((draft: NonNullable<typeof managedMatchDraft.current>) => {
+    if (careerRef.current !== draft.source || !holdsActiveSlot() || movedOn()) return false;
+    if (!persist(draft.next)) {
+      if (!managedMatchDraft.current && !movedOn()) {
+        managedMatchDraft.current = { ...draft, release: holdPendingSave(() => false) };
+      }
+      return false;
+    }
+    clearManagedMatchDraft();
+    careerRef.current = draft.next;
+    draft.publish();
+    return true;
+  }, [clearManagedMatchDraft, holdsActiveSlot, movedOn, persist]);
+  const publishMatchAdvance = useCallback((source: CareerState, next: CareerState, publish: () => void) => {
+    if (usesClubManagerLeagueReceipts(source) && next.resultLog?.some(result =>
+      result.competition === 'league' && result.week >= source.week && result.week < next.week)) {
+      return writeManagedMatch({ source, next, publish });
+    }
+    publish();
+    return true;
+  }, [writeManagedMatch]);
   const retrySave = useCallback(() => {
+    const draft = managedMatchDraft.current;
+    if (draft) return actionWrite(() => writeManagedMatch(draft), false);
     const current = careerRef.current;
     return !current || !holdsActiveSlot() || movedOn() || queueCareerSave(current);
-  }, [holdsActiveSlot, movedOn, queueCareerSave]);
+  }, [actionWrite, holdsActiveSlot, movedOn, queueCareerSave, writeManagedMatch]);
+  useEffect(() => {
+    if (managedMatchDraft.current && (saveMoved || managedMatchDraft.current.source !== career)) clearManagedMatchDraft();
+  }, [career, clearManagedMatchDraft, saveMoved]);
+  useEffect(() => clearManagedMatchDraft, [clearManagedMatchDraft]);
   useEffect(() => {
     // Rollover holds its checkpoint immediately. Ordinary writes use the same reload protection while refused.
     if (saveFailed && !saveMoved && !rollover.current?.release && !hasCareerSaveLock()) return holdPendingSave(() => retrySave() === true);
@@ -594,7 +632,10 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     /* Round 1323: and never once another tab has played this career on since
        (the fence inside saveCareer refuses it), which is the clobber that
        wiped three matches when an old tab was closed. */
-    const write = () => { const c = careerRef.current; if (c && holdsActiveSlot() && !hasCareerSaveLock()) persist(c); };
+    const write = () => {
+      const c = careerRef.current;
+      if (c && !managedMatchDraft.current && holdsActiveSlot() && !hasCareerSaveLock()) persist(c);
+    };
     const onHidden = () => { if (document.visibilityState === 'hidden') write(); };
     window.addEventListener('pagehide', write);
     document.addEventListener('visibilitychange', onHidden);
@@ -1218,20 +1259,30 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
 
   /* ---------- season progression ---------- */
   const canSettle = useCallback((source: CareerState) =>
-    careerRef.current === source && holdsActiveSlot() && !movedOn(), [holdsActiveSlot, movedOn]);
+    !managedMatchDraft.current && careerRef.current === source && holdsActiveSlot() && !movedOn(), [holdsActiveSlot, movedOn]);
 
   const settleSeason = useCallback((source: CareerState, finished: CareerState) => {
     if (!canSettle(source)) return;
     const { state, summary: review } = finishSeason(finished);
-    // Claim this transition before a second press can reach the same handler.
-    careerRef.current = state;
-    if (postsScore(state)) recordCompletion('/club-manager', review.seasonScore);
-    else recordCompletion('/club-manager');
-    creditSeason(state);
-    setCareer(state);
-    setSummary(review);
-    setPhase('seasonEnd');
-  }, [canSettle]);
+    publishMatchAdvance(source, state, () => {
+      careerRef.current = state;
+      if (postsScore(state)) recordCompletion('/club-manager', review.seasonScore);
+      else recordCompletion('/club-manager');
+      creditSeason(state);
+      setCareer(state);
+      setSummary(review);
+      setPhase('seasonEnd');
+    });
+  }, [canSettle, publishMatchAdvance]);
+
+  const showMatchResult = useCallback((state: CareerState, result: MatchWeekReport) => {
+    // A played match counts toward today. Only the season review posts a completion.
+    if (postsScore(state)) recordActivity('/club-manager', currentSeasonScore(state));
+    else recordActivity('/club-manager');
+    recordStreakDay('/club-manager');
+    setReport(result);
+    setPhase('matchResult');
+  }, []);
 
   const runEntry = useCallback((skipHalftime: boolean, benchOrder?: BenchOrder, flankPlan?: FlankPlan, phaseOrder?: PhaseOrder,
     analystMode?: AnalystMode, defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan,
@@ -1239,71 +1290,55 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     if (!career || !canSettle(career)) return;
     if (heldForTactics(() => { runEntry(skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan); },
       !!(flankPlan || phaseOrder || analystMode || dismissalPlan || fitnessBenchPlan || lateEqualizerPlan) && !career.live)) return;
-    const res = playNextEntry(career, { skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan, ...cmVarGameAsk(CM_VAR_LIVE) });
-    if (res.blocked === 'position-state-invalid') { setPositionBlock({ career }); return; }
-    if (res.blocked === 'ucl-registration-cover') {
-      setCareer(res.state);
-      setPositionBlock({ career: res.state, message: UCL_COVER_NOTICE });
-      return;
-    }
-    if (res.blocked === 'phase-order-unavailable') {
-      setPositionBlock({ career, message: 'Your phase shapes could not start with this lineup. Check the team sheet, then choose a shape order again in Match Centre.' });
-      return;
-    }
-    if (res.blocked === 'dismissal-plan-unavailable') {
-      setPositionBlock({ career, message: 'Your red-card response needs an available starting attacker and, for a defensive change, a fit defender on the bench. Check the team sheet and try again.' });
-      return;
-    }
-    if (res.blocked === 'fitness-bench-unavailable') {
-      setPositionBlock({ career, message: 'Check your fitness substitution. It needs a starter and an eligible substitute for his position. Use one bench order per match.' });
-      return;
-    }
-    if (res.blocked === 'late-equalizer-unavailable') {
-      setPositionBlock({ career, message: 'This response needs the upcoming first-team match. Reopen Match Centre and try again.' });
-      return;
-    }
-    if (res.blocked === 'defensive-corner-unavailable') {
-      setPositionBlock({ career, message: 'Your corner assignment needs an available outfielder in the starting eleven. Reopen Match Centre to choose again.' });
-      return;
-    }
-    if (res.blocked === 'analyst-unavailable') {
-      setPositionBlock({ career, message: 'The analyst could not start a watch for this fixture. Reopen Match Centre for the current opponent.' });
-      return;
-    }
-    if (res.kind === 'seasonOver') {
-      settleSeason(career, res.state);
-      return;
-    }
-    careerRef.current = res.state;
-    setCareer(res.state);
-    /* Round 119: the match stops at the interval now. Everything this game has
-       built for eleven rounds happens between fixtures; this is the one moment
-       inside one where the manager gets to manage. Round 157: unless you asked
-       for the quick sim, which plays it in one shot and shows the report. */
-    if (res.kind === 'halftime') {
-      setPhase('halftime');
-    } else if (res.kind === 'window') {
-      setActiveTab('transfers');
-      setPhase('hub');
-    } else if (res.kind === 'match' && res.report) {
-      /* Round 157: a played match counts as playing the game TODAY, not only
-         at the end of a 50-fixture season. This is what feeds the header's
-         games-played, points and rank, which sat at zero all session for
-         anyone mid-season (his screenshot, 2026-08-18). */
-      /* Round 392: as ACTIVITY, the shape Round 301 gave the other sims. A
-         completion here fed the signed in save on every match, so a season
-         was fifty ranked rows and the running season score was added to the
-         player's points fifty times over. Measured 2026-09-01: the top of
-         the points table held 80,246 of its 87,800 from 1,586 Club Manager
-         rows. The finished season below is the completion. */
-      /* Round 1342: a No sacking career pings with no score, so it never ranks. */
-      if (postsScore(res.state)) recordActivity('/club-manager', currentSeasonScore(res.state));
-      else recordActivity('/club-manager');
-      recordStreakDay('/club-manager');
-      setReport(res.report);
-      setPhase('matchResult');
-    }
-  }, [career, canSettle, heldForTactics, settleSeason]);
+    const advance = () => {
+      if (!canSettle(career)) return;
+      const res = playNextEntry(career, { skipHalftime, benchOrder, flankPlan, phaseOrder, analystMode, defensiveCorner, dismissalPlan, fitnessBenchPlan, lateEqualizerPlan, ...cmVarGameAsk(CM_VAR_LIVE) });
+      if (res.blocked === 'position-state-invalid') { setPositionBlock({ career }); return; }
+      if (res.blocked === 'ucl-registration-cover') {
+        setCareer(res.state);
+        setPositionBlock({ career: res.state, message: UCL_COVER_NOTICE });
+        return;
+      }
+      if (res.blocked === 'phase-order-unavailable') {
+        setPositionBlock({ career, message: 'Your phase shapes could not start with this lineup. Check the team sheet, then choose a shape order again in Match Centre.' });
+        return;
+      }
+      if (res.blocked === 'dismissal-plan-unavailable') {
+        setPositionBlock({ career, message: 'Your red-card response needs an available starting attacker and, for a defensive change, a fit defender on the bench. Check the team sheet and try again.' });
+        return;
+      }
+      if (res.blocked === 'fitness-bench-unavailable') {
+        setPositionBlock({ career, message: 'Check your fitness substitution. It needs a starter and an eligible substitute for his position. Use one bench order per match.' });
+        return;
+      }
+      if (res.blocked === 'late-equalizer-unavailable') {
+        setPositionBlock({ career, message: 'This response needs the upcoming first-team match. Reopen Match Centre and try again.' });
+        return;
+      }
+      if (res.blocked === 'defensive-corner-unavailable') {
+        setPositionBlock({ career, message: 'Your corner assignment needs an available outfielder in the starting eleven. Reopen Match Centre to choose again.' });
+        return;
+      }
+      if (res.blocked === 'analyst-unavailable') {
+        setPositionBlock({ career, message: 'The analyst could not start a watch for this fixture. Reopen Match Centre for the current opponent.' });
+        return;
+      }
+      if (res.kind === 'seasonOver') {
+        settleSeason(career, res.state);
+        return;
+      }
+      publishMatchAdvance(career, res.state, () => {
+        careerRef.current = res.state;
+        setCareer(res.state);
+        if (res.kind === 'halftime') setPhase('halftime');
+        else if (res.kind === 'window') {
+          setActiveTab('transfers');
+          setPhase('hub');
+        } else if (res.kind === 'match' && res.report) showMatchResult(res.state, res.report);
+      });
+    };
+    return skipHalftime && usesClubManagerLeagueReceipts(career) ? actionWrite(advance, undefined) : advance();
+  }, [actionWrite, career, canSettle, heldForTactics, publishMatchAdvance, settleSeason, showMatchResult]);
 
   const play = useCallback((flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode,
     defensiveCorner?: DefensiveCornerOrder, dismissalPlan?: DismissalPlan, fitnessBenchPlan?: FitnessBenchPlan, lateEqualizerPlan?: LateEqualizerPlan) =>
@@ -1327,37 +1362,31 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   const simToWeek = useCallback((targetWeek: number, date?: CalDate) => {
     if (!career) return;
     if (heldForTactics(() => { simToWeek(targetWeek, date); })) return;
-    const options = cmVarGameAsk(CM_VAR_LIVE);
-    const run = date ? runSimToDate(career, date, options) : runSimToWeek(career, targetWeek, options);
-    if (!run) return;
-    if (run.halt === 'position-state-invalid') { setPositionBlock({ career }); return; }
-    if (run.halt === 'ucl-registration-cover') {
-      setCareer(run.state);
-      setPositionBlock({ career: run.state, message: UCL_COVER_NOTICE });
-      setActiveTab('overview');
-      setPhase('hub');
-      return;
-    }
-    if (run.halt === 'window') {
-      setCareer(run.state);
-      setActiveTab('transfers');
-      setPhase('hub');
-      return;
-    }
-    if (run.halt === 'seasonOver') {
-      settleSeason(career, run.state);
-      return;
-    }
-    setCareer(run.state);
-    if (run.lastReport) {
-      // Round 157: a fast-forwarded run still counts as playing today.
-      if (postsScore(run.state)) recordActivity('/club-manager', currentSeasonScore(run.state));
-      else recordActivity('/club-manager');
-      recordStreakDay('/club-manager');
-      setReport(run.lastReport);
-      setPhase('matchResult');
-    }
-  }, [career, settleSeason]);
+    const fenced = usesClubManagerLeagueReceipts(career);
+    const advance = () => {
+      if (managedMatchDraft.current || (fenced && !canSettle(career))) return;
+      const options = cmVarGameAsk(CM_VAR_LIVE);
+      const run = date ? runSimToDate(career, date, options) : runSimToWeek(career, targetWeek, options);
+      if (!run) return;
+      if (run.halt === 'position-state-invalid') { setPositionBlock({ career }); return; }
+      if (run.halt === 'seasonOver') {
+        settleSeason(career, run.state);
+        return;
+      }
+      publishMatchAdvance(career, run.state, () => {
+        setCareer(run.state);
+        if (run.halt === 'ucl-registration-cover') {
+          setPositionBlock({ career: run.state, message: UCL_COVER_NOTICE });
+          setActiveTab('overview');
+          setPhase('hub');
+        } else if (run.halt === 'window') {
+          setActiveTab('transfers');
+          setPhase('hub');
+        } else if (run.lastReport) showMatchResult(run.state, run.lastReport);
+      });
+    };
+    return fenced ? actionWrite(advance, undefined) : advance();
+  }, [actionWrite, career, canSettle, heldForTactics, publishMatchAdvance, settleSeason, showMatchResult]);
 
   const continueFromReport = useCallback(() => {
     if (!career) return;
@@ -1824,7 +1853,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   const choosePenaltyTaker = (id: string) => actionWrite(() => commitLivePenalty(c => callLivePenalty(c, id)), false);
 
   const secondHalf = useCallback((finishPenalties = false) => actionWrite(() => {
-    if (!career) return;
+    if (!career || managedMatchDraft.current || (usesClubManagerLeagueReceipts(career) && !canSettle(career))) return;
     if (heldForTactics(() => { secondHalf(finishPenalties); })) return;
     const live = career.live;
     if (finishPenalties && !live?.penaltyCalls) return;
@@ -1842,18 +1871,12 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
       if (!persist(res.state)) return;
       careerRef.current = res.state;
     }
-    setCareer(res.state);
-    if (res.report) {
-      // Round 157: a finished match counts toward today, mid-season included.
-      if (postsScore(res.state)) recordActivity('/club-manager', currentSeasonScore(res.state));
-      else recordActivity('/club-manager');
-      recordStreakDay('/club-manager');
-      setReport(res.report);
-      setPhase('matchResult');
-    } else {
-      setPhase('hub');
-    }
-  }, undefined), [actionWrite, career, canSettle, commitLivePenalty, persist]);
+    publishMatchAdvance(career, res.state, () => {
+      setCareer(res.state);
+      if (res.report) showMatchResult(res.state, res.report);
+      else setPhase('hub');
+    });
+  }, undefined), [actionWrite, career, canSettle, commitLivePenalty, persist, publishMatchAdvance, showMatchResult]);
 
   /* Round 504: the second half is drawn when you send them back out, so the
      viewer walks football that is already decided and a change in the 70th
@@ -1925,7 +1948,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
      active save and a separate receipt preserves the clock during teardown. */
   const markMinute = useCallback((minute: number, plus?: number) => {
     const now = careerRef.current;
-    if (!now) return;
+    if (!now || managedMatchDraft.current) return;
     const next = markLiveMinute(now, minute, plus);
     if (next === now) return;
     careerRef.current = next;

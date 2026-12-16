@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { ChevronRight, ChevronDown } from 'lucide-react';
 import { minuteLabel } from '@/lib/clubManager';
 import { majorInjuryLabel, matchInjuryLabel } from '@/lib/clubManagerInjuries';
-import { shortDate } from '@/lib/calDate';
+import { parseIsoDate, shortDate } from '@/lib/calDate';
 import { scorerLine } from '@/lib/clubManagerScorerLine';
 import type { CareerState, MatchWeekReport, MatchStats } from '@/lib/clubManager';
 import { MatchGoldenBoot } from '@/components/club-manager/CupScorersCard';
@@ -376,6 +376,9 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
       )}>
         {verdict && r.trophyWon && <ConfettiBurst seed={r.homeGoals * 7 + r.awayGoals * 3 + 1} count={34} />}
         <div className="text-[10px] text-muted-foreground uppercase tracking-widest mb-1">{r.compLabel}</div>
+        {r.leagueMatchEvent?.payload.date && <time className="text-xs text-muted-foreground" data-cm-match-receipt={r.leagueMatchEvent.id} dateTime={r.leagueMatchEvent.payload.date}>
+          Played {shortDate(parseIsoDate(r.leagueMatchEvent.payload.date))} in your career
+        </time>}
         {/* Round 169: the venue line his match app models lead with. */}
         {detail?.attendance !== undefined && (
           <div className="text-[9px] text-muted-foreground mb-1">

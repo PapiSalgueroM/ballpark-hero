@@ -68,9 +68,9 @@ const SEO = path.join(ROOT, 'src/components/seo/GameSeoContent.tsx');
 /* Raise this in the round that converts another guide. */
 const CONVERTED_FLOOR = 132;
 
-/* Round 1031 adds these verified instructions without rewriting the frozen
-   pre-conversion record. Only these exact parts on these four routes extend it. */
-const CAREER_GUIDE_ROUTES = new Set(['/nba-my-career', '/nfl-my-career', '/mlb-my-career', '/nhl-my-career']);
+/* Round 1031 adds these verified instructions to career guides whose frozen
+   records predate them. The refreshed MLB guide already carries the lines. */
+const CAREER_GUIDE_ROUTES = new Set(['/nba-my-career', '/nfl-my-career', '/nhl-my-career']);
 /* Round 1038: the two receipt lines reworded for the summer (Continue opens
    the next card until the last one), in all four guides. */
 const CAREER_GUIDE_ADDITIONS = {
@@ -155,11 +155,11 @@ const games = ALL_GAMES.filter((g, i, a) => a.findIndex(x => x.path === g.path) 
 const content = new Map();
 for (const g of games) content.set(g.path, await loadGameContent(g.path));
 const fixture = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
-/* Round 1188: only the training button location changed. The remaining frozen
-   sentence, every other sentence, all parts and the conversion floor stay held. */
+/* The control still reverts the current Training location to the original
+   desktop location. Only that precise phrase can change in this sentence. */
 const SOCCER_TRAINING_LOCATION = {
   before: 'Open the training ground (the dumbbell button, bottom right)',
-  after: 'Open the training ground (the dumbbell button, above your player on phones or bottom right on desktop)',
+  after: 'Open the training ground (the dumbbell button beside Phone)',
 };
 function reviewedGuideSentences(route, part, sentences) {
   if (route === '/front-office' && part === 'howToPlay') return sentences.flatMap(line =>
@@ -170,8 +170,6 @@ function reviewedGuideSentences(route, part, sentences) {
     'The Giants open at 54, because a starter on injured reserve still counts, so a Giants GM owes one cut before Week 1.',
     'The Giants start at 54 because the opening snapshot includes a reserve-listed starter on the game roster. A Giants GM needs one preseason cut before Week 1.',
   ));
-  if (route === '/club-manager' && part === 'rules') return [...sentences,
-    'In Training, give one player Light or Double for the next paid week. Compare the fitness estimate before you choose how hard he trains.'];
   if (route === '/nba-my-career' && part === 'howToPlay') return [...sentences.map(line => line.replace(
     'Either request has a 50% chance of approval, and a decline costs up to four morale points.',
     "Any team trade requests and releases have a 50% chance of approval. Pick a preferred destination for a lower chance shown alongside that team's roster quality. A decline costs up to four morale points.",
@@ -190,8 +188,6 @@ function reviewedGuideSentences(route, part, sentences) {
     "In League, use Graduate in attack to move one promoted forward's defensive contribution to your scoring chance for the next known fixture. The forward must still be available at kickoff, and the result records the choice in watched and away matches.",
     "Before the first league result, open Season tickets in League to reserve up to a quarter of the ground for existing supporters. Their gate rate stays 20 percent below the Standard rate at booking for this season. Compare the crowd and gate income before reserving. The choice can fill empty seats under Premium and reduces gate money on seats you would already fill. Match results show season-ticket holders and walk-ups."];
   if (route !== '/soccer-career') return sentences;
-  if (part === 'rules') return [...sentences,
-    'Nations League appearances show the season overall used for that match and any change since your previous appearance.'];
   if (part !== 'howToPlay') return sentences;
   const instructions = sentences.filter(line => line.startsWith(`${SOCCER_TRAINING_LOCATION.before} once a season.`)
     || line.startsWith(`${SOCCER_TRAINING_LOCATION.after} once a season.`));

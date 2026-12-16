@@ -4,6 +4,8 @@ import { recordMentoringMatch, restoreMentoring, type AcademyMentoring } from '@
 import { closeSeniorSeason, type SeniorClub } from '@/lib/clubManagerSecondClub';
 import { foldSpecialLatin } from '@/lib/nameFold';
 import { nameModerationError } from '@/lib/nameModeration';
+import { recordClubManagerLeagueMatch, usesClubManagerLeagueReceipts, type ClubManagerLeagueArchive } from '@/lib/clubManagerLeagueReceipt';
+import type { MatchCompletedEventV1 } from '@/lib/simulationMatchArchive';
 import { realLeagueFixtureKeyForStart, realLeagueFixturePairs, realLeagueFixtureCoverage } from '@/lib/clubManagerFixtures';
 import { clubWorldCup2025TeamCampaign } from '@/lib/soccerClubWorldCup';
 import { CLUB_MANAGER_HISTORICAL_DEBUTS, HISTORICAL_DEBUT_EDITION, type HistoricalDebutIntake } from '@/data/clubManagerHistoricalDebuts';
@@ -2751,6 +2753,7 @@ export interface RivalTeamReport {
 }
 
 export interface MatchWeekReport {
+  leagueMatchEvent?: MatchCompletedEventV1;
   rivalTeams?: RivalTeamReport[];
   shortTurnaroundRecovery?: ShortTurnaroundRecoveryReceipt;
   competition: Competition;
@@ -3679,6 +3682,7 @@ export interface SeasonSummary {
 }
 
 export interface CareerState {
+  managedLeagueArchive?: ClubManagerLeagueArchive;
   buybackOptions?: BuybackOption[];
   uclRegistration?: UclRegistration;
   analystNotebook?: AnalystNotebook;
@@ -26301,6 +26305,11 @@ export function resumeMatch(career: CareerState, finishPenalties = false): PlayR
   const report = playMyMatch(state, entry, live);
   state.week = live.week + 1;
   delete state.calendarAdvance;
+  if (entry.type === 'league' && usesClubManagerLeagueReceipts(state)) {
+    const date = entryDatesOf(state)[live.week];
+    const event = date && recordClubManagerLeagueMatch(state, live.week, isoDate(date));
+    if (event) report.leagueMatchEvent = event;
+  }
   advanceContinentalScorers(state);
   if (entry.type === 'league' && entry.round === leagueRounds(state.leagueClubs.length) - 1) {
     prepareChampionshipPlayoffs(state);

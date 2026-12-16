@@ -344,24 +344,26 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
     [g.career],
   );
 
-  const shell = (inner: ReactNode) => (
+  /* Round 634: the save was refused and the player is told, in plain
+      words, once per phase screen and only while it stays refused.
+      Before this a full or blocked browser store dropped the career
+      silently, which is the first live report of 2026-09-13. */
+  const saveNotice = g.saveFailed && (
+    <div role="alert" data-testid="cm-save-failed" className="mb-4 rounded-xl border border-destructive/60 bg-destructive/10 px-4 py-3 text-sm text-foreground">
+      <div className="font-bold">Your career is not being saved right now.</div>
+      <div className="mt-1 text-muted-foreground">
+        Keep this tab open. Make space or allow site storage in this browser, then retry here to keep your progress.
+        Clearing this site's data deletes its saved careers.
+      </div>
+      <button type="button" className="mt-2 min-h-11 rounded-lg border border-current px-3 font-semibold" onClick={g.retrySave}>
+        Retry saving
+      </button>
+    </div>
+  );
+
+  const shell = (inner: ReactNode, showSaveNotice = true) => (
     <>
-      {/* Round 634: the save was refused and the player is told, in plain
-          words, once per phase screen and only while it stays refused.
-          Before this a full or blocked browser store dropped the career
-          silently, which is the first live report of 2026-09-13. */}
-      {g.saveFailed && (
-        <div role="alert" data-testid="cm-save-failed" className="mb-4 rounded-xl border border-destructive/60 bg-destructive/10 px-4 py-3 text-sm text-foreground">
-          <div className="font-bold">Your career is not being saved right now.</div>
-          <div className="mt-1 text-muted-foreground">
-            Keep this tab open. Make space or allow site storage in this browser, then retry here to keep your progress.
-            Clearing this site's data deletes its saved careers.
-          </div>
-          <button type="button" className="mt-2 min-h-11 rounded-lg border border-current px-3 font-semibold" onClick={g.retrySave}>
-            Retry saving
-          </button>
-        </div>
-      )}
+      {showSaveNotice && saveNotice}
       {/* Round 1522 review: this career's tactics did not load (a dropped connection, or a deploy since the
           page opened), so no match of it can be played until the page loads them again. */}
       {g.tacticsFailed && (
@@ -735,6 +737,7 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           live={g.career.live ?? null}
           report={g.phase === 'matchResult' ? g.report : null}
           positionNotice={g.positionNotice}
+          saveNotice={saveNotice}
           clubColor={liveClub.color}
           onSub={g.subAtHalftime}
           onShape={g.shapeAtHalftime}
@@ -750,7 +753,8 @@ const ClubManager = ({ initialEra, requestedSlot }: { initialEra?: string | null
           onMark={g.markMinute}
           onExit={() => setWatchMode(false)}
         /></ScreenLoading>
-      </div>
+      </div>,
+      false,
     );
   }
 

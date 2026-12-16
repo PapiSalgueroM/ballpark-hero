@@ -9,6 +9,8 @@ import {
   MONTH_NAMES,
 } from '@/lib/clubManagerCalendar';
 import type { CalDate, CalendarDay, FastForward as FastForwardTarget } from '@/lib/clubManagerCalendar';
+import { isoDate } from '@/lib/calDate';
+import { readClubManagerLeagueEvents } from '@/lib/clubManagerLeagueReceipt';
 import { domesticCupShootoutAt } from '@/lib/clubManagerDomesticCalendarResult';
 import { bannerClearance } from './deskCue';
 /* Round 978: the international breaks on the grid. */
@@ -112,6 +114,11 @@ export function CalendarScreen({ career, onSimTo, onSetTraining, onFriendly }: C
     () => (selectedKey === null ? null : grid.find(cell => cell !== null && cell.key === selectedKey) ?? null),
     [grid, selectedKey],
   );
+  const selectedMatch = selected?.competition === 'league' && selected.res && c.season === 1
+    ? readClubManagerLeagueEvents(c).find(({ payload }) => payload.date === isoDate(selected.date)
+      && (selected.home === true ? payload.home === c.clubName && payload.away === selected.opponent
+        : selected.home === false && payload.away === c.clubName && payload.home === selected.opponent))
+    : undefined;
   const selectedTarget = selected ? targetWeekForCalendarDate(c, days.entryDates, selected.date) : null;
   /* What a sim to the selected day would play. A run stops at a transfer
      window on the way (simToWeek halts on one, because a window needs the
@@ -328,7 +335,7 @@ export function CalendarScreen({ career, onSimTo, onSetTraining, onFriendly }: C
           <div ref={stripRef} className="sticky bottom-3 z-10 mt-2 rounded-lg bg-card" data-testid="cm-calendar-day">
             <div className="rounded-lg border border-primary/40 bg-primary/5 p-2">
               <div className="text-xs font-bold text-foreground">{shortDate(selected.date)}{selected.isToday ? ' · today' : ''}</div>
-              <div className="text-xs text-foreground/90">{dayEmoji(selected) ? `${dayEmoji(selected)} ` : ''}{dayLine(selected, onPenalties(selected))}</div>
+              <div className="text-xs text-foreground/90" data-cm-match-receipt={selectedMatch?.id}>{dayEmoji(selected) ? `${dayEmoji(selected)} ` : ''}{dayLine(selected, onPenalties(selected))}</div>
               {selected.kind === 'match' && selected.competition === 'league' && selected.res && (
                 <div className="mt-1 text-xs text-muted-foreground" data-testid="cm-calendar-rating-review">
                   {selected.ratingChanges === undefined ? 'Squad OVR review was not recorded.'

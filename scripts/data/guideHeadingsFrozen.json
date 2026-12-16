@@ -10,6 +10,9 @@
         "Stack correct answers for streak bonuses."
       ],
       "rules": [
+        "Pick the player who kicked more career goals across the VFL and AFL. The pool covers retired players and each reveal names the final season.",
+        "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+        "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
         "10 rounds, 10 points per correct answer, plus a streak bonus growing by 5 with each straight correct after the first. A perfect game is 325.",
         "Exact ties score as correct on either side, and this pool has real ones: Wayne Carey and Peter Hudson both finished on 727.",
         "Hard mode lives in Unlimited only and pairs players with close goal counts.",
@@ -275,8 +278,9 @@
         "The rivalry winner carries 0.5 to 1.5 points of extra strength into the conference tournament and March, the loser drops the same, and a margin of 25 or more swings the full 1.5.",
         "Finish top four in your league table, which goes by league record, for the conference tournament; win it and you dance automatically.",
         "Survive March: 32 teams, single elimination, five rounds from the Round of 32 to the title game.",
-        "Recruit each spring from a 14-player high school board and a 7-player portal, then run it back.",
-        "A prospect can have a specialty badge. It changes offense or defense when they make your eight-player rotation. Starters count more than the bench. The badge stays visible on the roster after signing.",
+        "Use Offseason for quick signings or choose Open full recruiting office in the season recap. Filter the full board by position or minimum stars and plan eight high school recruiting weeks of evaluations, contacts, pitches, visits and NIL offers.",
+        "Up to three high school players can sign in the last week. Review the receipts, use up to two retention meetings and spend your remaining NIL during the two-week transfer portal.",
+        "Keep evaluating until the rating range is four points wide to reveal any player trait. It carries to the roster after signing and affects offense or defense if the player cracks the eight-player rotation. Career badges track milestones such as your first signing and national title.",
         "The same offseason screen holds your two assistant coaches, one for the offense and one for the defense. Each moves his end of the floor by up to 3 rating points either way: 70 is neutral, 95 is the full plus 3, 45 the full minus 3, and an empty chair is covered by a grad assistant who counts as a 50.",
         "In a game each side scores 1.5 more points for every point its offensive assistant's edge beats the other side's defensive assistant's.",
         "Keep your assistants, let one go and get his pay back, or shop three candidates per chair, one rated below your program's level, one around it and one above it. A hire costs the difference between his pay and the pay of the man he replaces, and is refused if the pot cannot cover it.",
@@ -288,7 +292,7 @@
         "The field is 32 teams: six tournament champions plus 26 at-larges, seeded 1 through 32 by record first, strength second.",
         "The committee also reads strength of schedule, the average strength of every regular season opponent you actually played, and weighs it the same as the eye test, so on the same record and the same strength the tougher schedule ranks higher. The 26 at-large bids and the seeds come off that ranking, and the Schedule tab shows your number and where it ranks.",
         "Freshmen rated 88 or higher go one-and-done almost every time, upperclassmen rated 90 or higher often declare, and seniors graduate.",
-        "High school grades can be off by up to 4 points either way; portal players show true ratings and arrive as sophomores.",
+        "High school grades can be off by up to four points on the quick board. Evaluation narrows the full office's rating ranges. Portal players show true ratings and arrive as sophomores.",
         "A Cinderella flag fires when a 10 seed or worse crashes the Final Four. Saves are automatic in your browser."
       ],
       "example": [
@@ -341,7 +345,10 @@
         "Finish top two in your conference to reach its title game; win it for an automatic Playoff bid.",
         "The conference table goes by conference winning percentage, not raw wins, because not everyone plays the same number of league games: a program whose rival is in another conference spends week 12 outside the league.",
         "The bracket is single elimination. For example, in the expanded field the No. 1 seed skips the first round and hosts the winner of No. 16 versus No. 17.",
-        "Spend NIL points across an 18-player high school board and an 8-player portal, then start the next season.",
+        "Use Offseason for quick signings or choose Open full recruiting office in the season recap. The full office has ten high school recruiting weeks, retention meetings and a two-week transfer portal.",
+        "Filter by position or minimum stars. Evaluate players to narrow their ratings, contact them to learn what matters, then queue pitches, visits and NIL offers. Run the week to see results and any rival commitments.",
+        "Up to five high school players can sign on the last week. Check the signing receipt, meet with up to three potential transfers, then spend what's left of the same NIL budget in the portal.",
+        "Career badges record milestones like your first five-star signing, ten signings and back-to-back national titles at one school.",
         "The same offseason screen holds your two coordinators, one for the offense and one for the defense. Each moves his side of the ball by up to 3 rating points either way: 70 is neutral, 95 is the full plus 3, 45 the full minus 3, and an empty chair is called by a grad assistant who counts as a 50.",
         "In a game each side scores 1.5 more points for every point its offensive coordinator's edge beats the other side's defensive coordinator's.",
         "Keep your coordinators, let one go and get his pay back, or shop three candidates per chair, one rated below your program's level, one around it and one above it. A hire costs the difference between his pay and the pay of the man he replaces, and is refused if the pot cannot cover it.",
@@ -352,7 +359,7 @@
         "From 2027 the game uses the 24-team bracket with five automatic spots and 19 at-large spots. The top eight get a first-round bye. The higher seed hosts round one and round two, with neutral sites from the quarterfinals onward.",
         "Notre Dame plays as an independent, the way it really does, so it has no conference title game; here it meets five ACC teams a season, the average its real ACC deal sets. The four Group of Five schools are not one conference, so they play no title game either.",
         "On the same record the better resume ranks higher: strength of schedule, the average strength of every opponent actually played, title game included, plus the team's own strength. The at-large spots and the seeds come off that ranking, and the Schedule tab shows your number and where it ranks.",
-        "High school grades carry scouting error of up to 4 points either way. Portal transfers show true ratings and arrive as sophomores.",
+        "High school grades can be off by up to four points on the quick board. The full office starts with a rating range and narrows it when you evaluate. Portal players show true ratings and arrive as sophomores.",
         "NIL resets each offseason from prestige plus wins, and every signing spends against it.",
         "Rivalry week moves that budget: a win adds 3 to 8 points and a loss takes 3 to 8 away, with a margin of 21 or more swinging the full 8.",
         "Your two coordinators are paid first out of the same budget, from 3 points a season for a 45 to 16 for a 95, and what is left is your NIL money. If the budget cannot cover them, the dearest walks until it can.",
@@ -378,6 +385,9 @@
         "Daily gives everyone the same 10 pairs. Unlimited deals random pairs; its Hard toggle picks close-gap pairs."
       ],
       "rules": [
+        "Compare FBS career passing yards from the checked quarterback pool. Each total and final season agrees with the NCAA record book.",
+        "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+        "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
         "10 rounds, 10 points per correct answer.",
         "Streaks pay a growing bonus: the second straight correct adds 5 extra, the third 10, the fourth 15, and so on. A miss resets the ladder.",
         "A perfect 10 for 10 scores 325, the max.",
@@ -423,11 +433,35 @@
     "/club-manager": {
       "howToPlay": [
         "Pick your era (today, 2020-21, 2015-16, 2010-11 or 2005-06), then your nation, your league, and your club. Every tile quotes what that board will actually demand.",
+        "Open Historical matches to replay any of the eight 1950 Spanish opening fixtures. Start from the published lineups, choose tactics for each half and save the result separately from your club career.",
+        "The 1950-51 Spanish season archive has the 240 recorded scores and a league table for every played date. A postponed match counts when it was played.",
+        "Open the second round to play any of the eight matches from September 17 using verified starting lineups. Those games keep their own saves beside the opening fixtures.",
+        "In the 1960 European Cup final, take over either club at half-time. Real Madrid leads Eintracht Frankfurt 3-1. A level score after 90 minutes goes to extra time.",
+        "Start at 0-0 in the 1974 final between Bayern Munich and Atletico Madrid, or at 1-1 in Liverpool's 1984 final against Roma. If extra time ends level, the 1974 match requires a replay and the 1984 match goes to penalties.",
+        "In the 1992 final, take over Barcelona or Sampdoria with the match level at halftime. Try to find a winner before penalties. The real final was decided in extra time.",
         "You pick how hard Club Manager plays when you start, from Very Easy through Easy, Medium and Hard to Impossible, and you can change it in Options any time between matches. A change counts from your next match and your next cheque (the market's prices to you change straight away), and nothing you have already played changes. Easy and Very Easy give you a kinder board, more money, cheaper signings and weaker opponents, but a career that is ever on either posts no leaderboard scores from then on.",
         "Or tap Create your own club: your name, your crest (shape, pattern, colors, initials), your stadium, and one of three budgets. Your club takes the league place of the division's weakest side.",
         "Choose Edit starting squad to set a generated player's name, age or secondary position before founding the club. For example, give your right back a fictional name, make them 20 and add right wing back as a second position.",
         "In today's world, the World editor tile on the nation step lets you rebuild the map before you pick: tap a club, then tap the club in another league it swaps with. Every move is a swap, so every league keeps its real size, its fixtures and its places, and you can make as many as you like, from one club to a whole super league.",
         "Example: swap Celtic with Brentford and take Celtic. You play a full Premier League season and the FA Cup, Brentford play in Scotland, and both boards judge their club against its new league, so Brentford are asked to win the Scottish Premiership and Celtic are asked to stay up. Your first season's Europe goes to the clubs who really qualified last season, wherever they play now; after that your edited tables decide it, and the edited leagues promote and relegate where that is played. Reset puts the real world back.",
+        "Open the Penalty Room in Tactics to call each taker from your starting eleven. Both keepers and the player taking each kick affect the odds. Take over after two takers to manage the run-in, replay the same draw with a different order, or use your tested list in competitive shootouts.",
+        "In Play Live, tick Choose my takers if it goes to penalties before the final whistle of a knockout decider. If the tie stays level, send up one player at a time from the team that finished. You can reload between kicks or hand the rest to your coach. Finish the match to settle the cup tie.",
+        "In Transfers, open Shortlist and write a scouting brief. Choose a position, a job and the share of your transfer budget you can spend now. Compare the asking fee, wages, contract cost and competition for minutes. Save a player to keep the brief that found him, then open Find in Buy to make an offer.",
+        "On an eligible incoming transfer bid, compare the full cash offer with a buyback option. A 10m bid could pay 8m now before any sell-on and reserve a 12.5m return fee for next summer. In Transfers, open Buyback options to offer personal terms if the player still belongs to that buyer. The club pays the fee only if the return deal goes through.",
+        "In Shortlist, open Squad succession to review deals ending over the next two summers. If your starting centre-back has one year left, check which reserves have longer deals at CB. Renew on plain terms to keep him or scout his position and negotiate with a replacement.",
+        "In the Match Centre, open Quick Sim bench order to name a starter and his replacement. Choose when the coach should check the score. For example, bring on a fresh striker around the hour only if you are level or behind. Sim with this order plays the fixture and the match report explains the decision.",
+        "In the Match Centre, open Kickoff buildup to see the fullback and winger on each side. Pick a route before Play Live or Quick Sim. In the live tactics sheet, open Flank buildup to send a fullback beyond the winger or hold him back to cover. Three successful entries down one side draw extra cover there. Try the other flank, then open the full report to see which passes got through and which turnovers led to a shot.",
+        "In Training, open Corner routines. Rehearse a far-post run or a short return pass with the taker for one flag and a different starting outfielder. Both players spend fitness in the next paid training week. In the following fixture, the report names the intended target, shows when the defence read the routine and records any resulting shot.",
+        "Open Red-card response in the Match Centre before kickoff. Choose whether to give up an attacker for a defender or keep a forward high if you go down to ten. In Play Live you can ask the game to pause for you. Quick Sim uses the prepared response when the players and changes are available.",
+        "Open Playing-time agreements in the dressing room to offer a player two starts over four league matches. If he misses two through injury, one start in the two he could play keeps the agreement. You can offer shorter terms after an absence, then see the actual fixtures and the morale change in the review.",
+        "Open Fitness substitution in Match Centre to set a limit between 55 and 75 percent for one named starter and a substitute who fits his position. For example, set 70 percent and let Quick Sim act when he reaches it. Play Live can make the change or pause and ask you. The report shows the choice and the amount of match load the rest saved.",
+        "Open Training and switch on Light training for short turnarounds to ease the workload when two confirmed matches are four days apart or less. A paid session in that gap counts as Light toward development. Before kickoff, open Starter fitness in Match Centre to see the next confirmed fixture and compare starting a player with resting him.",
+        "Open Defend their corners in the Match Centre or live Tactics. Pick an outfielder and one of the opposition’s flags. Contest the second ball for extra cover by your goal or choose Stay high to leave an outlet for a counter. If you are one up late, try putting an extra player back. The match report shows what happened at those corners.",
+        "In a live match, open Tactics from here and choose Press the return pass. At halftime, the same choice is in Tactics. Target an opposing fullback or wing-back on the pitch. Your nearest available player in an advanced wide position challenges if a short throw comes back. Winning it high can lead to your shot. A missed challenge leaves space for theirs. Every jump costs up to one fitness point. Stand the press down when your presser tires and review the recorded throws after the match.",
+        "Open Shapes by phase in the Match Centre or in live tactics. Pick 3-2-5 or 2-3-5 with the ball, then 4-1-4-1 or 4-4-2 without it. A short outlet after your keeper saves can help you keep the ball. Stepping up when their keeper plays out can win it back higher or leave a lane open behind the player. Check Recovery runs before kickoff, then open How the shapes played in the match report to see the actual pass, cover and any shot it led to.",
+        "Open Opponent notebook in the Match Centre to watch their throw-ins, or their throw-ins and shots. The notebook files the actions it saw from the time you started watching. When you meet that club again, check the earlier sample and how many starters returned. Two watched throws from the same wide defender can make him a target for your return-pass press. Your analyst names the player and the presser in live tactics. The call is yours.",
+        "Open the Treatment room while a player is injured to book a late cameo or a managed start for his first match back. Wait for his normal clearance, then check the team sheet. Quick Sim can make the planned change if both players are available. In Play Live, use your substitutions to manage the minutes. The report records when he went on or off, his training and any simulated setback.",
+        "Open Tactics and choose Rehearse the next match. Coach your selected eleven against the next opponent from 60 minutes. Protect a one-goal lead or chase an equalizer. At 75 minutes you can change the instructions. After full time, choose whether to use the final call at the actual kickoff.",
         "Before each match set formation, mentality and your starting XI, or use auto pick, and give a team talk when it matters.",
         "Open a player in Squad to set an in-game shirt number from 1 to 99. If a teammate wears it, Swap numbers shows what each player will get. Your assignments stay with the players at this club and appear in Play Live.",
         "Play the match one of two ways: Play Live puts it on the pitch with the dressing room at the break, and Quick Sim goes straight to the report with the coach making your subs. Then read the report, answer the press, and manage the dressing room between games.",
@@ -455,6 +489,9 @@
         "Your inbox is not just the dressing room. The board chase an ask you have not met and you can take their money, give them your word or tell them no; an agent writes about a player of yours with a year left; your assistant argues about the training plan when it is wrong for the squad; the supporters trust write when the tickets are on premium; and a reporter wants a line on whether the squad is good enough. Each answer moves something with a screen behind it: the kitty, the board meter, a contract, the plan, the ticket price or the press mood. A word given to the board settles in the summer, three points of next season's opening confidence either way.",
         "League length and competition coverage follow the rules stated here: 38 rounds in the Premier League, 46 in the Championship, 34 in the Bundesliga, with the domestic cup from a round of 16 to the final and a full Champions League on top for qualified clubs.",
         "Open the Cups panel to follow the whole Champions League, even when your club is not in it: table or groups, matchdays, knockouts and final. Tap a club to read its run. These are your game's simulated results.",
+        "Browse all recorded league scorers under Stats and Top scorers. The first page shows ten players. Choose My squad to check individual league ranks and see when a player scored in other competitions. For example, eight cup goals and zero league goals leave a player unranked in the league.",
+        "A league Golden Boot is confirmed when the recorded goals settle the race. If unnamed goals could change the winner, Season Review leaves the award unconfirmed. When the winner is clear but some of their club's goals lack a name, the award shows at least their recorded tally.",
+        "Choose Top scorers in a new Champions League edition to track the simulated Golden Boot, even when your club is watching from outside the field or has been eliminated. Regular play and extra time count. Players tied on eight goals can share the award if the scorer record supports it. Older watched editions keep their scores and tables.",
         "In England every season opens with the FA Community Shield, the league champions against the FA Cup winners (the league runners up when one club wins both): you play it from your second summer in charge if your club earns a place, and follow it from the Cups panel if not. Germany's Supercup and France's Trophée des Champions open the season the same way, Italy's Supercoppa is in for 2026-27, and the UEFA Super Cup has its own tile in Cups from the start (a new career follows the 2026 one, PSG against Aston Villa): win the Champions League or the Europa League and you play it.",
         "Serie B (20 clubs), Ligue 2 (18) and the Segunda División (20) sit under Serie A, Ligue 1 and La Liga, so the bottom three of Serie A and La Liga and the bottom two of Ligue 1 really go down and swap with the top of the division below every summer. The Segunda plays 20 of its real 22 clubs: Real Sociedad B and Celta Fortuna are reserve sides that don't play the Copa del Rey, so they're left out. The promotion playoffs, Serie B's playout and the French barrages aren't played, so it's a straight swap. Most second division squads are thin in the game's data (only Pisa and Verona in Serie B, Nantes, Saint-Étienne and Reims in Ligue 2, and Girona and Mallorca in the Segunda have eight or more real players), so the rest get topped up with made up youth players, marked as made up. These squads are last season's players that each club's 2026-27 squad list still names, so summer signings at these clubs aren't in yet.",
         "Brazil's Serie A is 20 clubs over 38 rounds with four going down and the Copa do Brasil as its cup. Three simplifications: it plays on the game's August to May calendar like MLS does rather than Brazil's own January to December one, the Copa Libertadores is not modelled, so a Brazilian club's season is the league and the cup, and clubs level on points are split by goal difference then goals scored, where the real table looks at wins first.",
@@ -474,6 +511,7 @@
         "Players carry contracts, wages, form, fitness and opinions. They retire, walk on expired deals unless you re-sign them at the contracts desk, and your academy feeds the first team if you invest in it. A renewal can trade 12 percent of the wage for a release clause at 1.5 times his value that day: any club can pay it, it cannot be refused, and only a later full price renewal deletes it.",
         "Before the first league match, Contracts expired on the club home screen lists the players who left when their deals ended.",
         "The club has four facilities, stadium, training ground, medical and dressing room, each level 1 to 10 and each starting where the club's stature puts it: the giants on 8 to 10, most clubs on 1 or 2. Level 1 does nothing. Each level up is a small real lift (faster growth for players with room under their ceiling, shorter injury spells, quicker morale recovery, more food and drink money a head) paid from the transfer kitty at a price that climbs every level.",
+        "In Training, give one player Light or Double for the next paid week. Compare the fitness estimate before you choose how hard he trains.",
         "The finances desk sets ticket and food prices the fans and the board react to, takes one of four shirt sponsors (three honest shapes marked local or global, or a bad brand that pays 1.35 times the safe cheque and takes 6 off the fan meter for as long as the shirt carries it), lets you push any offer for six percent more until the brand walks, and projects the season's books to the last day: tickets, food, paid net shirt sales, sponsor and player sales in, player wages, staff wages, travel, signings, facilities and staff fees out. Wages and travel are running costs the board covers and never leave the transfer kitty.",
         "Need more wage room? In Finances, pick how much transfer money to offer the board. Each 520,000 adds 10,000 to your weekly wage ceiling until the season ends. Check the new budgets before you confirm. The purchase appears in the ledger.",
         "Simulated shirt sales are separate from the sponsor. Club stature and your shown fan meter set the demand each club week. The desk shows gross sales, production cost, net earned, net paid and pending net, all to the smallest displayed money unit. Only net paid enters the kitty: 10,000 at a time (0.01m in your chosen display currency), with production already deducted. For example, two weeks earning 6,000 net each gives 10,000 paid and 2,000 pending. Pending carries into next season at the same club and stays behind if you leave. There is no extra midweek payment, no income just for opening or loading, and no backpay for older saves. Future shirt-sales estimates use today's demand and the club weeks left; missing or unavailable saved totals are labelled on the desk.",
@@ -516,7 +554,7 @@
     },
     "/college-grid": {
       "howToPlay": [
-        "Tap an empty cell. The game spells out both requirements, like Alabama plus Heisman Winner.",
+        "Tap an empty square to see the full clue. For LSU plus Quarterback plus picks 1 to 10, find a quarterback with LSU on his record and a best overall NFL draft pick from 1 through 10.",
         "Start typing a name and pick him from the list. The list only offers players in our records, and when two players share a name it adds his school or his years so you get the right guy.",
         "A pick that fits locks in green with a rarity percentage. A pick the records say doesn't fit flashes red and costs a guess.",
         "After the last guess, open Review missed cells to see verified examples for any open spots.",
@@ -525,9 +563,9 @@
         "Come back tomorrow. A new grid arrives at midnight Eastern."
       ],
       "rules": [
-        "You get 15 guesses to fill 9 cells, and correct answers use a guess too.",
+        "Draft Windows gives you nine guesses for nine cells. Classic gives you 15. Correct answers use a guess too.",
         "A cell only takes a player who matches its row and its column at the same time.",
-        "A guess costs a turn only when the records say no. If they can't tell, it's free.",
+        "A verified answer uses one guess whether it fits or misses. A pick the records cannot settle is free.",
         "Each player goes on the board once. Pick someone who's already on your grid and you just get a reminder.",
         "Rows are schools. Columns are one of eight positions (Quarterback, Running Back, Wide Receiver, Tight End, Offensive Lineman, Defensive Lineman, Linebacker, Defensive Back), Heisman Winner, or a draft column: First Round Pick, Top 10 Pick or Top 5 Pick.",
         "Draft columns go by overall pick number. A player drafted twice counts his best pick, and First Round Pick means that pick came inside that year's first round.",
@@ -725,7 +763,7 @@
       "howToPlay": [
         "Pick a mode: Current Stars, World Cup 2026 where only qualified nations count, or All Time with legends.",
         "Choose which of the 11 slots in your 4-3-3 to throw for.",
-        "Lock the sweeping line twice, left to right then top to bottom. Tap or press space.",
+        "Lock the sweeping line twice, left to right then top to bottom. Tap the map or press Space or Enter on the aim button.",
         "Hit a country and pick from up to 8 of its players at your position: its best four every time, plus others from deeper in the squad that change from dart to dart.",
         "Fill all eleven, then play The Machine over three legs."
       ],
@@ -734,7 +772,8 @@
         "Accuracy points: 12 to 55 for a country, smaller ones paying more, 40 for a gold zone, 0 for water and red zones.",
         "Gold zones offer legends, under 21 wonderkids, a free pick or a mystery gamble. Red zone sharks and storms punish greed.",
         "Use your one lifeboat re-throw on a shark, open water or a non-qualifying country in World Cup mode. The re-throw keeps the same position.",
-        "Final score is accuracy plus XI rating plus 120 for a series win or 60 for a draw. Grades run S at 85 down to F below 54."
+        "Final score is accuracy plus XI rating plus 120 for a series win or 60 for a draw. Grades run S at 85 down to F below 54.",
+        "League chemistry needs a recorded league. Players with an unknown league can still build chemistry through their nationality."
       ],
       "example": [
         "First throw, striker slot, world map. You lock the vertical line late, stick France, and take a proven forward.",
@@ -887,6 +926,9 @@
         "String correct answers together to grow the streak bonus."
       ],
       "rules": [
+        "Compare Grand Prix wins across drivers. The challenge uses the same race cutoff for every driver in the deal.",
+        "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+        "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
         "10 rounds per game, 10 points per correct answer.",
         "Streaks pay rising bonuses: the second straight correct adds 5 points, the third adds 10, and so on. A perfect 10 for 10 run maxes out at 325.",
         "Exact ties count as correct no matter which driver you picked.",
@@ -1113,18 +1155,18 @@
     },
     "/football-grid": {
       "howToPlay": [
-        "Read the three row and three column criteria. A cell crossing Played for Packers with Won Super Bowl needs a player who did both.",
+        "Read every part of the column clue, then check the franchise in its row. For a Colts square with 1,000 rushing yards in a season and Round 6 or later, find a player who played for the Colts, hit that rushing total in a qualifying season and was picked in Round 6 or later.",
         "Tap a cell, start typing a name, and pick the player from the suggestions.",
-        "Correct answers lock in green with a rarity percentage. Wrong ones flash red.",
-        "Budget carefully: you get 15 guesses for all 9 cells, and every submission counts, so you can only afford 6 misses.",
+        "Correct answers show a check mark and rarity percentage. A wrong answer flashes and uses one guess.",
+        "Deep Cuts gives you nine guesses. Classic gives you 15 or lets you switch on unlimited guesses. A valid player pick uses one guess, right or wrong. A name the game does not recognise or one you already used costs nothing.",
         "Fill all nine cells to complete the grid, then share the emoji board and your rarity score."
       ],
       "rules": [
-        "Every answer must match its row and its column at the same time.",
-        "You get 15 total guesses, right or wrong. An unlimited guesses toggle exists for stress-free practice.",
+        "The franchise, yardage season and other career fact can come from different years. If a clue asks for multiple seasons, the player has to hit the stated yardage in each of them. Deep Cuts includes NFL regular-season yardage from 1999 to 2024.",
+        "A full Deep Cuts board takes nine correct guesses. Classic has a 15-guess budget and an unlimited practice option.",
         "Each correct pick shows what percent of players chose that same name for that cell. Your Rarity Score is the average across your correct cells, and lower is better.",
         "Every answer is checked against a career record of 22,000 players going back to 1970, right in your browser, so a guess is judged the instant you pick it.",
-        "One shared puzzle per day, with your progress saved if you leave and come back."
+        "Everyone gets the same puzzle each day in each mode. You can leave and come back to the progress you saved in either one."
       ],
       "example": [
         "Suppose one player fits both a franchise plus Quarterback cell and that franchise plus Undrafted. If you know another quarterback for the same franchise, use that second name for Quarterback and save the flexible answer for Undrafted. You cannot use the same name in two cells.",
@@ -1134,8 +1176,8 @@
       "tips": [
         "Scan all nine crossings before spending a guess. Save a player who fits several cells for the hardest crossing, then fill easier cells with other names.",
         "A player who has played for several franchises can give you more options. Check both criteria and keep a short list, because a name already filled on your board cannot be used again.",
-        "After a miss, check both criteria and use the player list before trying again. In standard mode, 15 guesses must cover 9 correct entries, leaving room for 6 misses.",
-        "Aim to fill the board before chasing a smaller rarity score. A familiar correct answer uses one guess; an uncertain pick can spend one of your six allowed misses."
+        "After a miss, check the player’s full clue and use the player list before trying again. In Classic, 15 guesses leave room for six misses on a complete board.",
+        "Aim to fill the board before chasing a smaller rarity score. In Deep Cuts, check the draft or Super Bowl clue as carefully as the yardage."
       ]
     },
     "/footle": {
@@ -1259,6 +1301,9 @@
         "Stack correct answers for streak bonuses."
       ],
       "rules": [
+        "Pick the golfer who won more men's major championships. The totals cover all four majors through the 2026 season.",
+        "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+        "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
         "10 rounds, 10 points per correct answer, plus a streak bonus growing by 5 with each straight correct after the first. A perfect game is 325.",
         "Exact ties score as correct on either side.",
         "Hard mode lives in Unlimited only and pairs golfers with close major counts.",
@@ -1493,6 +1538,9 @@
         "A wrong pick ends the game. Share the streak and go again."
       ],
       "rules": [
+        "Pick the player with more senior international caps. This edition only deals players whose cap totals matched in two sources.",
+        "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+        "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
         "All three stats are career totals.",
         "Ties count for you: a pick is correct when your number is higher than or equal to the opponent's.",
         "One wrong pick ends the run. There are no lives and no timer.",
@@ -1571,6 +1619,9 @@
         "After round 10, open Review matchups to see the pairs, their career point totals and the rounds you missed."
       ],
       "rules": [
+        "Pick the higher NHL regular-season career points total. Goals and assists both count, and the reveal shows the season each player's total runs through.",
+        "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+        "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
         "10 rounds per game and 10 points per correct answer.",
         "The streak bonus grows: your second straight correct adds 5, the third adds 10, and so on.",
         "A perfect 10 with an unbroken streak scores exactly 325.",
@@ -1821,6 +1872,7 @@
       "howToPlay": [
         "Read the match card: competition, score line, venue, formation and whose XI you are looking at.",
         "Study the pitch. Ten tiles carry names, one shows only a position and a question mark.",
+        "In Full XI, the optional Scouting Challenge gives you one report. Select an empty shirt and open its report to see three candidates. Get the pick right to fill the shirt with an assist, or miss and lock that shirt. Three and six unaided recalls each earn another report.",
         "Search the player database and lock in your guess for the missing man.",
         "Each miss unlocks a new hint before the next try. Three misses reveals the answer.",
         "Play the shared daily lineup, then raid the archive in Unlimited.",
@@ -1967,6 +2019,9 @@
         "Play Daily for the same 10 pairs as everyone else, or Unlimited for random pairs."
       ],
       "rules": [
+        "Pick the slugger with more MLB regular-season home runs. Each reveal includes the last season covered by the total.",
+        "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+        "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
         "10 rounds per game and 10 points for every correct answer.",
         "Streaks pay extra: the second straight correct adds 5 bonus points, the third adds 10, and so on. A perfect 10 for 10 scores exactly 325.",
         "Exact ties count as correct no matter which side you pick.",
@@ -1996,6 +2051,7 @@
         "Answer your phone. Texts from your agent, the manager, the GM, a teammate or your mom land on the beats of the baseball year: draft day, spring training, the All-Star break, the trade deadline, September, October if you get there, the offseason, an arbitration winter and the winter you hit free agency. Every text says which beat and which year it came in on, and how you answer moves your karma, morale, fanbase or bank.",
         "Some seasons your rival puts a decision on your plate instead of a story: benches clearing that you can answer or calm down, a debate show offering real money, a youth clinic his foundation wants you to co-host, an All-Star vote his club is buying ads for. Every button prints exactly what it moves, and a gamble prints its odds.",
         "Enter the draft, land on a real club, and play seasons for full stat lines: average, homers and RBI, or wins, ERA and strikeouts.",
+        "On the Training diamond, pitchers can play Inherited Runners. Work out of three one-run jams. A sinker can get two outs with one pitch, while a chase pitch can finish a hitter you set up earlier. Replay the innings to try a different sequence.",
         "Your overall can rise or fall during the season. The sim rolls the full season in one go, then the result and Career Log show the rating at each stage.",
         "For seasons supported by Week by week, Season Center shows your overall before and after each game if the season has saved rating checkpoints. Review its change by opening a finished game in the game log.",
         "Pitchers can open Week by week in supported seasons and reopen earlier years from Career Log. The simulated game reports show starts or relief appearances, strikeouts and any recorded pitching decision. The season review keeps your saved ERA.",
@@ -2289,6 +2345,9 @@
         "Play the Daily, then switch to Unlimited if you want more."
       ],
       "rules": [
+        "Compare NBA regular-season career points. Both point totals and the final season each covers appear after your pick.",
+        "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+        "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
         "Each game is 10 rounds, and every correct answer is worth 10 points.",
         "Consecutive correct answers earn a growing streak bonus. A perfect 10 for 10 run scores 325.",
         "Exact ties count as correct no matter which side you pick.",
@@ -2422,14 +2481,14 @@
       "howToPlay": [
         "Read clue one: the round and year the mystery player was drafted.",
         "Type a guess in the search box whenever you feel sure.",
-        "Every wrong guess reveals the next clue, in a fixed order: draft, college, first team, career stat, team history, jersey numbers.",
+        "Choose Reveal next clue or guess a player. A miss or a request moves you one step along the same path from draft to college, first team, career stat, team history and jersey numbers.",
         "Solve early for more points. A first clue solve scores 6, and each extra clue costs one.",
         "A wrong guess after the sixth clue ends the game and reveals the player."
       ],
       "rules": [
-        "There are 6 clues and 6 guesses, one wrong answer per clue.",
+        "Each extra clue costs 1 point, whether you request it or miss a guess. Only names you enter go in your guess history. The sixth clue leaves one final guess worth 1 point.",
         "Scoring runs from 6 points for a first clue solve down to 1 on the last.",
-        "Daily serves everyone the same mystery player, fresh at midnight Eastern. Your Daily guesses stay in this browser so you can finish later. Unlimited deals random players back to back.",
+        "Daily serves everyone the same mystery player, fresh at midnight Eastern. Your Daily clues and guesses stay in this browser so you can finish later. Unlimited deals random players back to back.",
         "Hard mode hides the earliest clues once new ones arrive, so you cannot lean on the whole stack."
       ],
       "example": [
@@ -2520,6 +2579,9 @@
         "Finish all 10 rounds and post your score."
       ],
       "rules": [
+        "Choose who scored more regular-season touchdowns. A quarterback's passing touchdowns do not count as touchdowns he scored.",
+        "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+        "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
         "Each correct answer scores 10 points, and consecutive correct answers stack a growing streak bonus of 5 points per extra step.",
         "A perfect 10 for 10 with an unbroken streak maxes out at 325.",
         "The pool was built from play by play data that starts in 1999, so it uses careers that started in 2000 or later, and every number is the official regular season total through the last finished season.",
@@ -2615,7 +2677,7 @@
       "tips": [
         "Think one row ahead. The stack height decides which row your answer must satisfy, so a column's question changes with every drop.",
         "Ration your universal legends. A name that answers many cells is gone for the whole game once played.",
-        "Goalies are missing from the suggestion list; type the full name and press Enter.",
+        "Suggestions include skaters and roster goalies. If a player is missing, type the full name and press Enter.",
         "Block like it is real Connect 4. Sometimes the right move is claiming a cell just to deny the row."
       ]
     },
@@ -3313,9 +3375,11 @@
         "An active international player can promise to win their country's next scheduled tournament. Even after a club move, an appearance and a national title keep that promise.",
         "For a 2024/25 season at a club in the verified 2025 Club World Cup field, open the cup in the season viewer. For example, Chelsea starts in Group D with Flamengo, Esperance and LAFC. The top two advance, and a winning campaign goes in your trophy cabinet if you appeared.",
         "Up to three times a season the clock stops and the moment is yours to play on your training ground board (look for 🎯 on the fixtures): a YOUR CALL decides how that match went, with the return game taking the other side so your final table and season totals never move, and a RECREATE replays what the record says you did, for stars that bank into next season's growth.",
-        "Open the training ground (the dumbbell button, above your player on phones or bottom right on desktop) once a season. Your position picks a drill you actually play: keepers hold and drag a glove save dive, centre backs, full backs and defensive midfielders time a tackle on a moving ball, central and attacking midfielders thread a through ball onto a runner before he is offside, and everyone else times a wall shot through a gap that opens and closes. Today's ten rounds are the same for everyone at your position and count once; practice is unlimited and banks nothing.",
+        "Open the training ground (the dumbbell button beside Phone) once a season. Your position picks a drill you actually play: keepers hold and drag a glove save dive, centre backs, full backs and defensive midfielders time a tackle on a moving ball, central and attacking midfielders thread a through ball onto a runner before he is offside, and everyone else times a wall shot through a gap that opens and closes. Today's ten rounds are the same for everyone at your position and count once; practice is unlimited and banks nothing.",
         "Work the transfer windows: stay, extend, request a move, or weigh rival offers and dream club pay cuts.",
         "When the window offers it, open Set transfer priority, choose minutes, club level or home country, save the brief, then use Request transfer. Saving the brief alone does not request a move, and No Agent can use it too.",
+        "If your club breaks its 26-appearance starting promise, an eligible transfer window lets you give the coach one more season. Agree an 18-game target and get more planned chances, or keep the guaranteed response to a transfer request. The season review uses actual league appearances.",
+        "If you're fighting for minutes, open Squad, then Your place and Cup-first rotation. The plan can exchange up to two league places for domestic cup appearances. An opening-round exit can leave only one place to exchange, and the season review names the ties you played.",
         "After a settled senior season, open Review representation to compare agent terms or choose No Agent before a later deal.",
         "Spend the money in 8 shop aisles: property, vehicles, investments, lifestyle, performance, flex, family, and a shady aisle that only appears once you have something to hide.",
         "Retire, on your terms or your body's, collect the legacy verdict, then carry on as a manager, pundit, or owner if you want.",
@@ -3342,7 +3406,7 @@
         "Morale runs 0 to 100, moves with events and choices, and counts: 89 and up adds a league game and a tenth on your rating, 73 and under costs the same, 58 and under two of each, never more than three games together with the dressing room. Scandals feed an integrity ledger worth minus 30 to plus 20 legacy points at the end.",
         "A statistically dominant season cannot be snubbed at the Ballon d'Or. Outscore the whole shortlist while winning a major and the trophy is yours, and any 45 goal or 55 goal involvement season finishes on the podium at worst.",
         "After a settled senior season, ages 19 to 44 can change representation once per recorded season. Agents and No Agent affect future signings and income fees; your current wage, savings and already-paid fees stay the same.",
-        "A transfer priority searches the clubs already eligible for your age and rating. The usual response chance is 50%; a broken appearance promise guarantees a response, but not an offer. The response is saved for that window and cannot be rerolled by reloading. Projected minutes are not guaranteed starts, and club-arranged sales and loans keep their own flow.",
+        "A transfer priority searches the clubs already eligible for your age and rating. The usual response chance is 50%. A broken appearance promise guarantees a response unless you accept the one-season repair. Offers depend on eligible clubs. The response is saved for that window and cannot be rerolled by reloading. Projected minutes are estimates, and club-arranged sales and loans keep their own flow.",
         "Corruption heat runs 0 to 100 and cools 8 a year when you stay clean. Past 70 the financial crimes unit can raid you, and past 90 comes a conviction, seized money, and a season in prison that wrecks your stats.",
         "Unexplained money keeps generating heat every season until you wash it through a shady business or declare it and eat the tax.",
         "Derbies: if your club has a real rival in the same league, you meet them twice a season in the league. We only count a rivalry two separate sources back, in leagues and years where we checked how often the clubs meet, so some clubs have none yet.",
@@ -3350,7 +3414,8 @@
         "Score the goal that puts you ahead for good in a derby win and the season counts as a Derby Hero season, worth 2 more popularity. Example: at Arsenal you beat Tottenham 2-1 at home with the winner and draw 1-1 away, so that is +4 popularity, +2 morale and a Derby Hero.",
         "A season can include a simulated domestic cup run, from the early rounds to the final, and the cup carries its real name (the FA Cup, the Copa del Rey, the DFB-Pokal) wherever two sources back it; a cup that was not played that season cannot be won.",
         "Go out early and your season summary names the round and the club that knocked you out. Win it and the celebration walks you through the run, and your trophy chip names the cup.",
-        "The Community Shield and German Supercup can open your next season once the game has recorded a qualifying league and cup finish. The league and cup winners meet, with the league runner-up taking the second spot after a double. Play for the winner to earn the trophy."
+        "The Community Shield and German Supercup can open your next season once the game has recorded a qualifying league and cup finish. The league and cup winners meet, with the league runner-up taking the second spot after a double. Play for the winner to earn the trophy.",
+        "Choose Play the Shield to take a penalty if you’re selected and the shootout reaches your turn. Read the scout’s tip, pick a target and take the kick or simulate it. Your choice can change who wins the Shield. Shootout kicks count separately from match goals."
       ],
       "example": [
         "Take a Nigerian striker rolled at 63, a Gifted start. Two academy years push him past 70, and at 18 a bidding war breaks out. He takes minutes over money, bags 20 league goals, and the papers crown him the next superstar.",
@@ -3398,8 +3463,8 @@
     },
     "/soccer-grid": {
       "howToPlay": [
-        "Pick a difficulty tier and optional timer; your first guess locks both for the day.",
-        "Tap a cell to see its two requirements, like a club crossed with a nationality.",
+        "In Classic, pick a difficulty tier and optional timer. Your first guess locks both for the day.",
+        "Tap a cell to see the whole clue. In Starting XIs, a World Cup start and a Champions League final start can be in separate matches.",
         "Search a player and submit. Correct answers turn green with a rarity percentage.",
         "Budget carefully: 15 guesses for 9 cells, and every submission spends one.",
         "Finish, or run out of guesses or clock, then share the emoji board."
@@ -3531,12 +3596,15 @@
       "howToPlay": [
         "Watch the money counter climb. Every fan in the ground pays you every second.",
         "Tap the stadium for instant cash. The Megaphone track makes every tap stronger.",
+        "In Matchday Director, open Gate Control to staff four entrances over three fixtures. If North has ten fans and East is empty, a second scanner at North seats seven. Sending four fans East seats eight. Look ahead before choosing a permanent turnstile. You can hold kickoff once across the three matches.",
         "Buy upgrades from the nine tiles: Stands add seats, Ticket Office, Snack Bar and Club Shop raise what each fan spends, Parking pays flat money, Floodlights and Academy grow the fanbase, Squad wins matches, Megaphone boosts taps.",
         "Schedule one Stands level for 20% less. Pay upfront and use the old capacity for two more matches. The new seats open after the second full-time, including matches played while you are away.",
         "Follow the match at the top of the pitch. Goals and wins pay bonuses counted in seconds of your own income, wins extend your streak, and the streak multiplies income and pulls in new fans.",
         "From halftime until 75 minutes in a watched league match, you can choose one second-half plan. Protect lowers both clubs' scoring chances by 20 percent for the rest of the match. Push raises both by 20 percent. Choose Protect to hold a one-goal lead or keep playing to stay balanced. In League, open Results this season to see each recorded score, crowd and second-half plan.",
         "In League, book scouting for the next known opponent. Pay the quoted fee upfront to cut that opponent's scoring chance by 10 percent for one match, including a match played while you're away. Its result records the scouting fee.",
+        "In League, use Graduate in attack to move one promoted forward's defensive contribution to your scoring chance for the next known fixture. The forward must still be available at kickoff, and the result records the choice in watched and away matches.",
         "Win your league to climb the divisions. Each division is a small league of named rival clubs with a table on the League tab, and only the champion goes up. Every division multiplies all income up to five and a half times, each promotion pays a bonus on the spot, and higher divisions send tougher opponents.",
+        "Before the first league result, open Season tickets in League to reserve up to a quarter of the ground for existing supporters. Their gate rate stays 20 percent below the Standard rate at booking for this season. Compare the crowd and gate income before reserving. The choice can fill empty seats under Premium and reduces gate money on seats you would already fill. Match results show season-ticket holders and walk-ups.",
         "Before your first league match finishes, open Season sponsorship in League. Pick the fixed fee or earn cash for each watched or away matchday that reaches the crowd target at full time. The match result shows if you reached the target. A small crowd makes the fixed fee safer, while regular sellouts can make the crowd deal pay more. Both pay when the season ends.",
         "Open Latest season in the League tab and choose a completed season. The report keeps its final table, recorded match scores and sponsorship payout. If you win the Muddy Meadows League, for example, you can reopen its table while playing in Gravel Lane. Recorded seasons stay with this ground until you sell up.",
         "Hire from the payroll: eight staff from a Turnstile Steward to a Club Legend Ambassador, each level adding steady income of its own before the multipliers touch it.",
@@ -3666,6 +3734,9 @@
         "Chain correct answers to build the streak bonus."
       ],
       "rules": [
+        "Pick the player with more Grand Slam singles titles. Men's and women's champions share the deal, using the same tournament cutoff.",
+        "Save the two boosts for matchups you know. A regular pick earns 10 or 0. A boost earns 20 for a correct pick or costs 10 for a miss. Equal totals earn 10 for either side and return the boost.",
+        "The unranked challenge saves in your browser after each choice. On a rematch, each player faces a different opponent from the previous deal.",
         "10 rounds, 10 points per correct pick.",
         "Streaks add 5 extra points on the second straight correct answer, 10 on the third, and so on. A flawless game is worth 325.",
         "Ties are common with slam counts and score as correct for either pick.",
