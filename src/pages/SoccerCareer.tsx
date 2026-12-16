@@ -4136,7 +4136,6 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
           )}
           {career.phase === "playing" && onCareerPatch && <SeasonAmbitionTile career={career} onCareer={onCareerPatch} />}
           {career.phase === "playing" && onCareerPatch && <PreseasonPlanTile career={career} onCareer={onCareerPatch} />}
-          {career.phase === "playing" && onCareerPatch && <PlayerDevelopmentTile career={career} onCareer={onCareerPatch} />}
           {(career.phase === "playing" || career.phase === "retired") && <CareerMentorTile career={career} onCareer={onCareerPatch} />}
           {career.phase === "playing" && <ReducedRolePlanNote career={career} />}
           {career.phase === "playing" && hasFirstTeamPlacement(career) && (
@@ -4199,6 +4198,8 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
               {!nightHeld && <ChevronRight className="w-4 h-4 shrink-0 opacity-60" />}
             </button>
           </div>
+
+          {career.phase === "playing" && onCareerPatch && <PlayerDevelopmentTile career={career} onCareer={onCareerPatch} />}
 
           {/* Career totals, position-specific */}
           <CareerStatsCard career={career} totals={totals} onDerbyHistory={() => setDerbyHistoryOpen(true)} />
