@@ -382,8 +382,7 @@ const RarityRound = () => {
                   {modeEmoji} You're in {modeLabel}. {objectiveLine(rarityMode)}
                 </p>
                 <p className="text-muted-foreground">
-                  Pick an answer from the search results. Club, country, position and price rounds use players
-                  with recorded market values. The Ballon d'Or round uses the winners list.
+                  Pick an answer from the search results. Club and position rounds can include historic players alongside the market archive. Price rounds require a recorded value. The Ballon d'Or round uses the winners list.
                 </p>
               </section>
               {/* The two ends of this example were checked against the live
@@ -503,7 +502,7 @@ const RarityRound = () => {
                 {currentCategory.prompt}
               </p>
               <p className="text-sm text-muted-foreground">
-                {currentCategory.hint}{usesMarketValues && !currentCategory.sourceConfig.local && ' Choose a player with a recorded market value.'}
+                {currentCategory.hint}{usesMarketValues && !currentCategory.sourceConfig.local && !currentCategory.sourceConfig.fallbackRows && ' Choose a player with a recorded market value.'}
               </p>
               {/* Round 319 did put the goal on the board here, as a 12px line
                   under the hint and the smallest text in the card, and Round

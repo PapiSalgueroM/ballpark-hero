@@ -7062,6 +7062,7 @@ export interface CustomClubSpec {
 }
 
 export interface CustomFounderEdit {
+  nation?: string;
   name?: string;
   age?: number;
   secondary?: Position;
@@ -7655,6 +7656,7 @@ export function buildCustomSquad(spec: CustomClubSpec, eraId?: string): CMPlayer
     /* Round 1600: the same man at the ceiling is the same age, so his price there reads the same age too. */
     const saleRatio = customFounderSaleRatio(founder.value as number, customFounderValue(ceilingRating, eraId, age));
     if (aboveCeiling && saleRatio < 1) founder.founderSaleRatio = saleRatio;
+    if (edit?.nation && managerHomelands().includes(edit.nation)) founder.nation = edit.nation;
     const secondary = edit?.secondary;
     if (secondary && slot.pos !== 'GK' && secondary !== 'GK' && secondary !== slot.pos && ALL_POSITIONS.includes(secondary)) {
       founder.secondaryPositions = [secondary];

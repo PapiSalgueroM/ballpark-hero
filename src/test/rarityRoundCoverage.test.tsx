@@ -18,6 +18,7 @@ vi.mock('@/integrations/supabase/client', () => {
       { player_name: 'Portugal Fixture', nationality: 'Portugal', peak_value_usd: 30_000_000 },
     ],
     player_position_peaks: [
+      { player_name: 'Striker Fixture', position: 'Centre-Forward', peak_value_usd: 15_000_000 },
       { player_name: 'Left Fixture', position: 'Left Winger', peak_value_usd: 20_000_000 },
       { player_name: 'Oleksandr Pikhalyonok', position: 'Central Midfield', peak_value_usd: 5_000_000 },
     ],
@@ -109,6 +110,8 @@ describe('Rarity Round pool coverage', () => {
   it.each([
     ['nationality-portugal', 'varela', 'Cardoso Varela'],
     ['position-left-winger', 'cardoso', 'Cardoso Varela'],
+    ['club-liverpool', 'dalglish', 'Kenny Dalglish'],
+    ['position-forward', 'kenny', 'Kenny Dalglish'],
     ['club-ac-milan', 'vieri', 'Christian Vieri'],
     ['position-central-midfielder', 'pikhalyonok', 'Oleksandr Pikhalyonok'],
     ['elite-100m', 'enzo fernandez', 'Enzo Fernández'],

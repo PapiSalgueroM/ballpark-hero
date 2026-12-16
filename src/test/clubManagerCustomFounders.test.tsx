@@ -14,10 +14,10 @@ const spec: CustomClubSpec = {
 describe('Club Manager founding squad editor', () => {
   it('keeps the same 24 IDs, ratings and primary roles, then saves the edited player', () => {
     const deck = engine.buildCustomSquad(spec);
-    const edited = { ...spec, founders: { 4: { name: 'Rémi Tallfern', age: 20, secondary: 'RWB' as const } } };
+    const edited = { ...spec, founders: { 4: { name: 'Rémi Tallfern', age: 20, nation: 'Japan', secondary: 'RWB' as const } } };
     const founders = engine.buildCustomSquad(edited);
     expect(founders).toHaveLength(24);
-    expect(founders[4]).toMatchObject({ id: deck[4].id, name: 'Rémi Tallfern', age: 20, position: 'RB', secondaryPositions: ['RWB'], generated: true });
+    expect(founders[4]).toMatchObject({ id: deck[4].id, name: 'Rémi Tallfern', age: 20, nation: 'Japan', position: 'RB', secondaryPositions: ['RWB'], generated: true });
     expect(founders[4].value).not.toBe(deck[4].value);
     expect(founders.filter((_, i) => i !== 4)).toEqual(deck.filter((_, i) => i !== 4));
     const state = engine.startCareer(edited.name, engine.DEFAULT_ERA_ID, edited);
@@ -31,7 +31,7 @@ describe('Club Manager founding squad editor', () => {
   it('holds duplicate names, real roster names, invalid ages and goalkeeper swaps to their defaults', () => {
     const deck = engine.buildCustomSquad(spec);
     const edited = engine.buildCustomSquad({ ...spec, founders: {
-      0: { name: 'Mohamed Salah', age: 9, secondary: 'ST' },
+      0: { name: 'Mohamed Salah', age: 9, nation: '__proto__', secondary: 'ST' },
       1: { name: deck[7].name, age: 250, secondary: 'GK' },
       2: { name: '<div>', age: 25.5 },
     } });
@@ -50,11 +50,12 @@ describe('Club Manager founding squad editor', () => {
     fireEvent.change(picker, { target: { value: '4' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'Player name' }), { target: { value: 'Rémi Tallfern' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Starting age' }), { target: { value: '20' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Player nationality' }), { target: { value: 'Japan' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Secondary position' }), { target: { value: 'RWB' } });
     fireEvent.change(picker, { target: { value: '23' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'Player name' }), { target: { value: 'Teo Groverbend' } });
     fireEvent.click(screen.getByRole('button', { name: 'Reset this player' }));
     fireEvent.click(screen.getByRole('button', { name: 'Found the club' }));
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ founders: { 4: { name: 'Rémi Tallfern', age: 20, secondary: 'RWB' } } }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ founders: { 4: { name: 'Rémi Tallfern', age: 20, nation: 'Japan', secondary: 'RWB' } } }));
   });
 });

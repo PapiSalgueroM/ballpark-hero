@@ -414,6 +414,25 @@ function withMarketRecord(
   return { id, fetchPool, sourceConfig };
 }
 
+// Dalglish played up front for Liverpool from 1977 to 1990, before the
+// valuation archive. Use the pool midpoint for scoring and never invent a
+// price, display a valuation, or include the row in a money challenge.
+function historicalForward(id: string, field: 'position' | 'club') {
+  const row = { player_name: 'Kenny Dalglish', club: 'Liverpool FC', position: 'Centre-Forward', nationality: 'Scotland' };
+  const value = row[field];
+  const query = field === 'club' ? fetchClubPool(value) : fetchPositionPool(value);
+  return {
+    id,
+    fetchPool: cachedPool(id, async () => {
+      const pool = await query();
+      if (!pool.length || pool.some(entry => entry.key === normalizeName(row.player_name))) return pool;
+      return rankPool([...pool, { name: row.player_name, prominence: pool[Math.floor(pool.length / 2)].prominence }]);
+    }),
+    sourceConfig: { ...SOCCER_MARKET_VALUE_SOURCE, filters: [{ column: field, op: 'eq', value }], fallbackRows: [row] } satisfies PlayerSourceConfig,
+    hint: 'Includes historic players. Players without recorded values start at the middle of the ranking.',
+  };
+}
+
 // Search value rounds from the same ranked entries used to score them. A
 // search of the whole market table offered players below the value floor.
 function valueCategory(millions: 50 | 100): RarityCategory {
@@ -535,14 +554,8 @@ export const CATEGORIES: RarityCategory[] = [
     },
   },
   {
-    id: 'position-forward',
     prompt: 'Name a centre-forward',
-    hint: 'Any club, any era in our records.',
-    fetchPool: cachedPool('position-forward', fetchPositionPool('Centre-Forward')),
-    sourceConfig: {
-      ...SOCCER_MARKET_VALUE_SOURCE,
-      filters: [{ column: 'position', op: 'eq', value: 'Centre-Forward' }],
-    },
+    ...historicalForward('position-forward', 'position'),
   },
   {
     id: 'position-goalkeeper',
@@ -619,14 +632,8 @@ export const CATEGORIES: RarityCategory[] = [
   // Round 463: the twenty below. See the ROUND 463 EXPANSION note at the top
   // of this file for the pool sizes measured on the day and what was rejected.
   {
-    id: 'club-liverpool',
     prompt: 'Name a player who has played for Liverpool',
-    hint: 'Any season in our records counts.',
-    fetchPool: cachedPool('club-liverpool', fetchClubPool('Liverpool FC')),
-    sourceConfig: {
-      ...SOCCER_MARKET_VALUE_SOURCE,
-      filters: [{ column: 'club', op: 'eq', value: 'Liverpool FC' }],
-    },
+    ...historicalForward('club-liverpool', 'club'),
   },
   {
     id: 'club-man-united',
