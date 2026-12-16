@@ -91,3 +91,5 @@ The optional NHL Front Office playoff scorebook records goal totals in each seri
 NFL Front Office now projects its saved single-game playoff ties into shared completed matches. The reader uses the same tie IDs, original home and away scores, and logical rounds 18 through 21. The existing bracket and earlier save format remain the authority. [NFL playoff matches](audits/NFL-FRONT-OFFICE-PLAYOFF-MATCHES-2026-12-15.md)
 
 Club Manager records an optional appointment fee on a newly hired staff member. The same save commits the new holder and the charge. Older staff and generated opening roles have no fee to display. Staying at the club carries the appointment through summer. [Club Manager appointment record](audits/CLUB-MANAGER-STAFF-APPOINTMENTS-2026-12-15.md)
+
+New dated MLB Front Office franchises persist `regularRngVersion: 1`. The regular-round stream uses the saved world ID, season and round. Earlier calendar saves keep their ambient stream. The combined final stretch and October use the existing draw path. [MLB saved stream](audits/MLB-FRONT-OFFICE-REGULAR-RNG-2026-12-16.md)

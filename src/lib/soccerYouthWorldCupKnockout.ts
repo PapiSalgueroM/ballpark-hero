@@ -5,6 +5,7 @@ import {
   type YouthWorldCupId,
   type YouthWorldCupStage,
 } from '@/data/soccerYouthWorldCup2025';
+import { YOUTH_WORLD_CUP_2013, YOUTH_WORLD_CUP_2013_KNOCKOUT } from '@/data/soccerYouthWorldCup2013';
 import { YOUTH_WORLD_CUP_2015, YOUTH_WORLD_CUP_2015_KNOCKOUT } from '@/data/soccerYouthWorldCup2015';
 import { YOUTH_WORLD_CUP_U17_2015, YOUTH_WORLD_CUP_U17_2015_KNOCKOUT } from '@/data/soccerYouthWorldCupU172015';
 import { YOUTH_WORLD_CUP_2017, YOUTH_WORLD_CUP_2017_KNOCKOUT } from '@/data/soccerYouthWorldCup2017';
@@ -109,6 +110,7 @@ export function drawYouthWorldCupKnockout2025(
 }
 
 const HISTORICAL_YOUTH_WORLDS = {
+  'u20-2013': { edition: YOUTH_WORLD_CUP_2013, bracket: YOUTH_WORLD_CUP_2013_KNOCKOUT },
   'u20-2015': { edition: YOUTH_WORLD_CUP_2015, bracket: YOUTH_WORLD_CUP_2015_KNOCKOUT },
   'u17-2015': { edition: YOUTH_WORLD_CUP_U17_2015, bracket: YOUTH_WORLD_CUP_U17_2015_KNOCKOUT },
   'u20-2017': { edition: YOUTH_WORLD_CUP_2017, bracket: YOUTH_WORLD_CUP_2017_KNOCKOUT },

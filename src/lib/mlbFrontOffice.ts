@@ -117,6 +117,7 @@ export interface MlbLeague {
       way and is booked at its next summer. */
   schedule?: FoSchedule;
   regularCalendar?: FoRegularCalendar;
+  regularRngVersion?: 1;
   roundArchive?: MlbArchivedRoundSeason[];
   roundRuns?: MlbSeasonRuns;
   octoberScoring?: 1;

@@ -16,6 +16,7 @@ vi.mock('@/hooks/useRevealScroll', () => ({ useRevealScroll: () => ({ current: n
 
 const key = 'mlb-front-office-save-v1';
 const team = 'BOS';
+const world = '00000000000000000000000000000009';
 const bytes = () => localStorage.getItem(key)!;
 const read = () => JSON.parse(bytes());
 const picker = () => screen.getByRole('combobox', { name: 'Advance through date' });
@@ -23,12 +24,36 @@ const pick = (round: number) => fireEvent.change(picker(), { target: { value: St
 const advance = () => fireEvent.click(screen.getByRole('button', { name: 'Play through date' }));
 const play = (round: number) => fireEvent.click(screen.getByRole('button', { name: `Play Round ${round}` }));
 
-function open(raw: string) {
+function restore(raw: string) {
   cleanup();
   localStorage.setItem(key, raw);
   render(<MlbFrontOfficeBoard />);
-  fireEvent.click(screen.getByText('Play', { exact: true }));
   expect(bytes()).toBe(raw);
+}
+
+function open(raw: string) {
+  restore(raw);
+  fireEvent.click(screen.getByText('Play', { exact: true }));
+}
+
+function bookOpeningPlans() {
+  render(<MlbFrontOfficeBoard />);
+  fireEvent.click(screen.getByRole('button', { name: /Boston Red Sox/ }));
+  const opening: { league: MlbLeague } = read();
+  const usualLineup = mlbDevelopmentChoices(opening.league, team)!.bats;
+  const bench = mlbActivePlayers(opening.league.teams[team]).find(player => !isPitcher(player) && !usualLineup.includes(player) && player.ovr < 99)!;
+  // Make the test bench player eligible for a development start in the fixture.
+  bench.age = 23;
+  bench.pot = Math.max(bench.pot, bench.ovr + 1);
+  open(JSON.stringify(opening));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Pitching plan for Round 1' }), { target: { value: 'protect' } });
+  fireEvent.click(screen.getByText('Bullpen matchup card'));
+  fireEvent.change(screen.getByRole('combobox', { name: /^Games 1 and 2/ }), { target: { value: 'first' } });
+  const development = screen.getByRole('combobox', { name: 'Development start' });
+  const [usual, prospect] = within(development).getAllByRole<HTMLOptionElement>('option');
+  expect(usual.value).toBe('');
+  fireEvent.change(development, { target: { value: prospect.value } });
+  return bytes();
 }
 
 function fixture(firstRound = 1, season = 2026) {
@@ -66,29 +91,18 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
 
 it('prepares the same saved run scores, pitching receipts and draws as three ordinary rounds and retries exactly', () => {
   const random = vi.spyOn(Math, 'random').mockImplementation(keyedRng('MLB date creator'));
-  render(<MlbFrontOfficeBoard />);
-  fireEvent.click(screen.getByRole('button', { name: /Boston Red Sox/ }));
-  const opening: { league: MlbLeague } = read();
-  const usualLineup = mlbDevelopmentChoices(opening.league, team)!.bats;
-  const bench = mlbActivePlayers(opening.league.teams[team]).find(player => !isPitcher(player) && !usualLineup.includes(player) && player.ovr < 99)!;
-  // Make the test bench player eligible for a development start in the fixture.
-  bench.age = 23;
-  bench.pot = Math.max(bench.pot, bench.ovr + 1);
-  open(JSON.stringify(opening));
-  fireEvent.change(screen.getByRole('combobox', { name: 'Pitching plan for Round 1' }), { target: { value: 'protect' } });
-  fireEvent.click(screen.getByText('Bullpen matchup card'));
-  fireEvent.change(screen.getByRole('combobox', { name: /^Games 1 and 2/ }), { target: { value: 'first' } });
-  const development = screen.getByRole('combobox', { name: 'Development start' });
-  const [usual, prospect] = within(development).getAllByRole<HTMLOptionElement>('option');
-  expect(usual.value).toBe('');
-  fireEvent.change(development, { target: { value: prospect.value } });
-  const before = bytes();
+  const older = JSON.parse(bookOpeningPlans());
+  delete older.league.regularRngVersion;
+  const before = JSON.stringify(older);
+  open(before);
   const seed = streamFor(read().league, [false, false, false]);
   random.mockImplementation(keyedRng(seed)).mockClear();
   play(1); play(2); play(3);
   const expected = bytes();
   const expectedDraws = random.mock.results.map(draw => draw.value);
+  expect(expectedDraws.length).toBeGreaterThan(300);
   const accepted = read();
+  expect(accepted.league.regularRngVersion).toBeUndefined();
   expect(accepted.league.roundRuns.rounds.map((entry: { games: unknown[] }) => entry.games.length)).toEqual([6, 6, 6]);
   expect(accepted.roundHistory.rounds[0].reports).toEqual([
     expect.stringMatching(/played in place of.+Protected rotation/), expect.stringContaining('Bullpen card.'),
@@ -123,6 +137,53 @@ it('prepares the same saved run scores, pitching receipts and draws as three ord
   expect(bytes()).toBe(expected);
 });
 
+it('preserves the marked stream through accepted checkpoints, two openings and an exact dated retry', () => {
+  const random = vi.spyOn(Math, 'random').mockImplementation(keyedRng('MLB regular world creator'));
+  const mint = vi.spyOn(crypto, 'getRandomValues').mockImplementation(values => {
+    if (values instanceof Uint32Array && values.length === 4) values.set([0, 0, 0, 9]);
+    return values;
+  });
+  const before = bookOpeningPlans();
+  mint.mockRestore();
+  expect(read()).toMatchObject({ worldId: world, league: { regularRngVersion: 1, regularCalendar: { sport: 'mlb' } } });
+
+  random.mockReturnValue(.12).mockClear();
+  play(1);
+  const checkpoint = bytes();
+  const earlier = read().roundHistory.rounds[0];
+  expect(earlier.reports).toEqual([
+    expect.stringMatching(/played in place of.+Protected rotation/), expect.stringContaining('Bullpen card.'),
+  ]);
+  play(2); play(3);
+  const expected = bytes();
+  expect(read().league.roundRuns.rounds).toHaveLength(3);
+  expect(read().roundHistory.rounds[0]).toEqual(earlier);
+  expect(random).not.toHaveBeenCalled();
+
+  open(checkpoint);
+  random.mockReturnValue(.93).mockClear();
+  play(2); play(3);
+  expect(bytes() === expected).toBe(true);
+  expect(random).not.toHaveBeenCalled();
+
+  open(before);
+  random.mockReturnValue(.41).mockClear();
+  const set = Storage.prototype.setItem;
+  const attempts: string[] = [];
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, name, value) {
+    if (name === key && attempts.push(value) === 1) return;
+    set.call(this, name, value);
+  });
+  pick(3);
+  advance();
+  expect(screen.getByRole('alert')).toHaveTextContent('Franchise progress is not saved');
+  expect(bytes() === before && attempts[0] === expected).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
+  expect(attempts.length === 2 && attempts[1] === expected && bytes() === expected).toBe(true);
+  expect(random).not.toHaveBeenCalled();
+  expect(read().roundHistory.rounds[0]).toEqual(earlier);
+});
+
 it('stops at a new injury and reopens the exact round and injury receipt', () => {
   const league = fixture();
   open(saveFixture(league));
@@ -150,10 +211,61 @@ it('holds the trade window and final October boundary and keeps an undated save 
   expect(screen.getByRole('button', { name: 'Final stretch + October' })).toBeVisible();
   open(saveFixture({ ...league, regularCalendar: undefined }));
   expect(screen.queryByRole('combobox', { name: 'Advance through date' })).toBeNull();
+  const ambient = vi.spyOn(Math, 'random').mockReturnValue(.61);
   play(1);
   expect(read().league.round).toBe(2);
   expect(read().league.regularCalendar).toBeUndefined();
+  expect(read().league.regularRngVersion).toBeUndefined();
+  expect(ambient).toHaveBeenCalled();
 });
+
+it('keeps every final-round and October draw ambient and carries the marker through the normal winter', () => {
+  const league = fixture(MLB_ROUNDS);
+  league.octoberScoring = 1;
+  const older = JSON.stringify({ ...JSON.parse(saveFixture(league)), worldId: world });
+  const marked = JSON.stringify({ ...JSON.parse(older), league: { ...league, regularRngVersion: 1 } });
+  const random = vi.spyOn(Math, 'random');
+  const finish = (input: string) => {
+    open(input);
+    random.mockImplementation(keyedRng('MLB combined final round and October')).mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Final stretch + October' }));
+    expect(read().phase).toBe('recap');
+    expect(read().postseason.series).toHaveLength(11);
+    return { raw: bytes(), draws: random.mock.results.map(draw => draw.value) };
+  };
+  const previous = finish(older);
+  const current = finish(marked);
+  expect(previous.draws.length).toBeGreaterThan(120);
+  expect(current.draws).toEqual(previous.draws);
+  const comparison = JSON.parse(current.raw);
+  delete comparison.league.regularRngVersion;
+  expect(JSON.stringify(comparison) === previous.raw).toBe(true);
+
+  for (const [raw, version] of [[current.raw, 1], [previous.raw, undefined]] as const) {
+    restore(raw);
+    random.mockImplementation(keyedRng('MLB regular policy winter'));
+    fireEvent.click(screen.getByRole('button', { name: 'Go to the draft' }));
+    expect(read().picksLeft).toBe(2);
+    for (let pick = 0; pick < 2; pick++) {
+      const prospect = read().draftClass[0];
+      fireEvent.click(screen.getByText(prospect.name, { exact: true }).closest('button')!);
+    }
+    expect(read()).toMatchObject({ phase: 'hub', worldId: world, league: { season: 2027, round: 1 } });
+    expect(read().league.regularRngVersion).toBe(version);
+    expect(read().league.roundArchive).toHaveLength(1);
+  }
+});
+
+it.each([{ version: 2, worldId: world }, { version: 1, worldId: undefined }])(
+  'leaves the exact stored franchise in place for a stream without an admitted version or identity ($version)', ({ version, worldId }) => {
+    const league = fixture();
+    const raw = JSON.stringify({ ...JSON.parse(saveFixture(league)), worldId, league: { ...league, regularRngVersion: version } });
+    restore(raw);
+    expect(screen.getByRole('alert')).toHaveTextContent('This save uses an unsupported regular-season format. It is still stored.');
+    expect(screen.queryByText('Play', { exact: true })).toBeNull();
+    expect(bytes()).toBe(raw);
+  },
+);
 
 it('stops at a saved staff offer before the selected window ends', () => {
   const league = fixture();

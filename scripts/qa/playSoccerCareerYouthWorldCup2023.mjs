@@ -14,15 +14,17 @@ assert(['', 'accept-refused-write'].includes(control));
 const poland = process.argv.includes('--poland-2019');
 const korea = process.argv.includes('--korea-2017');
 const zealand = process.argv.includes('--new-zealand-2015');
-assert([poland, korea, zealand].filter(Boolean).length <= 1);
+const turkey = process.argv.includes('--turkey-2013');
+assert([poland, korea, zealand, turkey].filter(Boolean).length <= 1);
 const route = '/soccer-career';
 const careerUrl = new URL(route, site).href;
 const key = 'soccerCareerSave';
 const otherSlot = key + '-slot-2';
 const fenceKey = 'dukb-fence:' + key;
-const [startYear, cupYear, nation, host, group, era, seed, winner] = zealand
-  ? [2015, 2015, 'USA', 'New Zealand', 'A', 'Late 2010s (2015 start)', 0x199, 'Austria']
-  : korea ? [2015, 2017, 'South Korea', 'South Korea', 'A', 'Late 2010s (2015 start)', 0x161, 'Iran']
+const [startYear, cupYear, nation, host, group, era, seed, winner] = turkey
+  ? [2010, 2013, 'Turkey', 'Turkey', 'C', 'Early 2010s (2010 start)', 0x647, 'Croatia']
+  : zealand ? [2015, 2015, 'USA', 'New Zealand', 'A', 'Late 2010s (2015 start)', 0x199, 'Austria']
+    : korea ? [2015, 2017, 'South Korea', 'South Korea', 'A', 'Late 2010s (2015 start)', 0x161, 'Iran']
     : poland ? [2015, 2019, 'Ecuador', 'Poland', 'B', 'Late 2010s (2015 start)', 0x69, 'Italy']
       : [2020, 2023, 'Argentina', 'Argentina', 'A', '2020s (2020 start)', 0x16, 'Slovakia'];
 const years = Array.from({ length: cupYear - startYear + 1 }, (_, index) => startYear + index);
@@ -32,7 +34,11 @@ const player = host + ' ' + cupYear + ' Youth Run';
 const worldId = seed.toString(16).padStart(32, '0');
 const admitted = '[data-soccer-admitted]';
 
-const groups = zealand ? [
+const groups = turkey ? [
+  [7, '2013-06-22', 'Turkey', 'El Salvador', '4-0', 'balanced'],
+  [19, '2013-06-25', 'Turkey', 'Colombia', '4-1', 'balanced'],
+  [31, '2013-06-28', 'Australia', 'Turkey', '2-0', 'balanced'],
+] : zealand ? [
   [2, '2015-05-30', 'USA', 'Myanmar', '0-0', 'balanced'],
   [13, '2015-06-02', 'New Zealand', 'USA', '2-0', 'balanced'],
   [26, '2015-06-05', 'Ukraine', 'USA', '0-1', 'balanced'],
@@ -49,7 +55,13 @@ const groups = zealand ? [
   [14, '2023-05-23', 'Argentina', 'Guatemala', '1-0', 'attack'],
   [28, '2023-05-26', 'New Zealand', 'Argentina', '2-0', 'balanced'],
 ];
-const bracket = zealand ? [
+const bracket = turkey ? [
+  ['round-of-16', 'round of 16', [37, 38, 39, 40, 41, 42, 43, 44], [43, '2013-07-03', 'Turkey', 'Nigeria', '4-1']],
+  ['quarterfinal', 'quarterfinals', [45, 46, 47, 48], [47, '2013-07-07', 'Mexico', 'Turkey', '3-3', '4-5 on penalties']],
+  ['semifinal', 'semifinals', [49, 50], [50, '2013-07-10', 'Turkey', 'Croatia', '0-3']],
+  ['third-place', 'third-place match', [51], [51, '2013-07-13', 'Uruguay', 'Turkey', '0-0', '5-4 on penalties']],
+  ['final', 'final', [52]],
+] : zealand ? [
   ['round-of-16', 'round of 16', [37, 38, 39, 40, 41, 42, 43, 44], [37, '2015-06-10', 'Argentina', 'USA', '0-1']],
   ['quarterfinal', 'quarterfinals', [45, 46, 47, 48], [46, '2015-06-14', 'USA', 'Nigeria', '4-1']],
   ['semifinal', 'semifinals', [49, 50], [50, '2015-06-17', 'Myanmar', 'USA', '1-0']],
@@ -330,7 +342,7 @@ async function playCup(page, initial) {
     await verifyResult(recorded, own[0], match.slice(0, 5));
     assert.equal(await recorded.getByRole('listitem').count(), index + 1);
   }
-  await details.getByText('Group finish ' + (zealand ? 3 : 2) + ' · Qualified', { exact: true }).waitFor();
+  await details.getByText('Group finish ' + (turkey ? 1 : zealand ? 3 : 2) + ' · Qualified', { exact: true }).waitFor();
 
   for (const [index, [stage, label, numbers, match]] of bracket.entries()) {
     if (match) {
@@ -349,18 +361,22 @@ async function playCup(page, initial) {
       if (korea && stage === 'round-of-16') {
         assert.deepEqual([own[0].homeRegulation, own[0].awayRegulation, own[0].extraTime], [0, 0, true]);
       }
+      if (turkey && stage === 'quarterfinal') {
+        assert.deepEqual([own[0].homeRegulation, own[0].awayRegulation, own[0].extraTime], [2, 2, true]);
+      }
       if (stage === 'third-place') {
         assert.equal(own[0].homeRegulation, own[0].awayRegulation);
         assert.deepEqual([own[0].extraTime, own[0].homePenalties, own[0].awayPenalties], [poland ? true : undefined, 5, 4]);
-        if (korea || zealand) assert.deepEqual([own[0].homeRegulation, own[0].awayRegulation], [0, 0]);
+        if (korea || zealand || turkey) assert.deepEqual([own[0].homeRegulation, own[0].awayRegulation], [0, 0]);
       }
     } else {
       const [final] = round.results;
       const regulationGoals = zealand ? 2 : 0;
       assert.deepEqual([final.homeRegulation, final.awayRegulation, final.extraTime, final.homePenalties, final.awayPenalties],
         [regulationGoals, regulationGoals, true, undefined, undefined]);
-      const fixture = zealand
-        ? [52, '2015-06-20', 'Austria', 'Myanmar', '3-2', 'after extra time']
+      const fixture = turkey
+        ? [52, '2013-07-13', 'New Zealand', 'Croatia', '0-1', 'after extra time']
+        : zealand ? [52, '2015-06-20', 'Austria', 'Myanmar', '3-2', 'after extra time']
         : korea ? [52, '2017-06-11', 'Argentina', 'Iran', '0-1', 'after extra time']
           : poland ? [52, '2019-06-15', 'Italy', 'Colombia', '1-0', 'after extra time']
             : [52, '2023-06-11', 'South Korea', 'Slovakia', '0-1', 'after extra time'];
@@ -424,7 +440,7 @@ async function reachNextEdition(page, previous) {
 
 const browser = await chromium.launch({ args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
 try {
-  const widths = process.env.SOCCER_YOUTH_WIDTHS?.split(',').map(Number) ?? (korea || zealand ? [320, 390, 1280] : [390, 1280]);
+  const widths = process.env.SOCCER_YOUTH_WIDTHS?.split(',').map(Number) ?? (korea || zealand || turkey ? [320, 390, 1280] : [390, 1280]);
   assert(widths.length > 0 && widths.every(width => [320, 390, 1280].includes(width)));
   for (const width of widths) {
     const context = await browser.newContext({
@@ -456,7 +472,12 @@ try {
       assert.equal(await storage(page, otherSlot), 'other slot held');
       assert.deepEqual(errors, []);
       const hash = createHash('sha256').update(closing.raw).digest('hex');
-      if (zealand) {
+      if (turkey) {
+        console.log('PASS 2013 U-20 ' + width + 'px ' + bundle + '. Normal 2010 age-16 Turkey academy to 2013, 52 results. '
+          + 'Mexico needed extra time before quarterfinal penalties, Uruguay went straight to bronze penalties, '
+          + 'and Croatia won the final after extra time. Seven youth appearances, unchanged senior records, '
+          + 'exact save refusal, retry and reload ' + hash);
+      } else if (zealand) {
         console.log('PASS 2015 U-20 ' + width + 'px ' + bundle + '. Normal 2015 age-16 USA creator, 52 results retained through Korea 2017. '
           + 'Simulated bronze at 90 minutes and final after extra time. Exact save refusal, retry and reload ' + hash);
       } else if (korea) {

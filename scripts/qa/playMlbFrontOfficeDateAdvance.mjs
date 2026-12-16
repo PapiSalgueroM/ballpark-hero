@@ -9,6 +9,7 @@ assert(base.protocol === 'http:' && base.hostname === '127.0.0.1');
 const bundle = process.env.MLB_DATE_ADVANCE_BUNDLE;
 assert(/^index-[\w-]+\.js$/.test(bundle), 'Pin the exact built asset.');
 const predecessor = process.argv.includes('--predecessor');
+const regularRng = process.argv.includes('--regular-rng');
 const key = 'mlb-front-office-save-v1';
 const read = page => page.evaluate(key => localStorage.getItem(key), key);
 const digest = raw => createHash('sha256').update(raw).digest('hex');
@@ -52,7 +53,15 @@ async function visit(width, exercise, raw) {
   try {
     await context.route('**/*', route => new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort());
     await context.routeWebSocket('**/*', socket => socket.close());
-    await context.addInitScript(key => {
+    await context.addInitScript(({ key, regularRng }) => {
+      if (regularRng) {
+        const randomBytes = crypto.getRandomValues.bind(crypto);
+        crypto.getRandomValues = values => {
+          if (!(values instanceof Uint32Array) || values.length !== 4) return randomBytes(values);
+          values.set([0, 0, 0, 9]);
+          return values;
+        };
+      }
       const set = Storage.prototype.setItem;
       window.dateAdvanceProbe = { hold: false, writes: [], draws: 0 };
       Storage.prototype.setItem = function (name, value) {
@@ -62,7 +71,7 @@ async function visit(width, exercise, raw) {
         }
         return set.call(this, name, value);
       };
-    }, key);
+    }, { key, regularRng });
     const page = await context.newPage();
     await page.goto(new URL('/mlb-front-office', base).href);
     assert.equal(await page.locator('script[type="module"][src^="/assets/index-"]').getAttribute('src'), '/assets/' + bundle);
@@ -72,21 +81,73 @@ async function visit(width, exercise, raw) {
   }
 }
 
-const setTape = (page, tape) => page.evaluate(tape => {
+const setTape = (page, tape, fallback = .73) => page.evaluate(({ tape, fallback }) => {
   window.dateAdvanceProbe.draws = 0;
   const ambient = Math.random;
   Math.random = () => {
     const caller = new Error().stack?.split('\n')[2] ?? '';
     // Supabase's lazy client names a browser storage probe with two ambient draws.
     if (/\/assets\/client-[\w-]+\.js/.test(caller)) return ambient();
-    return tape[window.dateAdvanceProbe.draws++] ?? .73;
+    return tape[window.dateAdvanceProbe.draws++] ?? fallback;
   };
-}, tape);
+}, { tape, fallback });
 const waitRound = (page, round) => page.waitForFunction(({ key, round }) => JSON.parse(localStorage.getItem(key))?.league.round === round, { key, round });
+
+async function verifyRegularRng(width, opening) {
+  const start = JSON.parse(opening);
+  assert.equal(start.league.regularRngVersion, 1, 'MLB_REGULAR_RNG_REQUIRED on a newly saved dated franchise.');
+  assert.equal(start.worldId, '00000000000000000000000000000009');
+  const ordinary = async (page, from) => {
+    for (let round = from; round <= 3; round++) {
+      await page.getByRole('button', { name: `Play Round ${round}`, exact: true }).click();
+      await waitRound(page, round + 1);
+    }
+  };
+  const { checkpoint, accepted } = await visit(width, async page => {
+    await play(page);
+    await setTape(page, [], .15);
+    await page.getByRole('button', { name: 'Play Round 1', exact: true }).click();
+    await waitRound(page, 2);
+    const checkpoint = await read(page);
+    await ordinary(page, 2);
+    assert.equal(await page.evaluate(() => window.dateAdvanceProbe.draws), 0);
+    return { checkpoint, accepted: await read(page) };
+  }, opening);
+  const scored = JSON.parse(accepted);
+  assert.equal(scored.league.roundRuns.rounds.flatMap(row => row.games).length, 18);
+  assert.deepEqual(scored.roundHistory.rounds[0], JSON.parse(checkpoint).roundHistory.rounds[0]);
+  assert.match(scored.roundHistory.rounds[0].reports[0], /Protected rotation/);
+
+  await visit(width, async page => {
+    await play(page);
+    await setTape(page, [], .77);
+    await ordinary(page, 2);
+    assert.equal(digest(await read(page)), digest(accepted));
+    assert.equal(await page.evaluate(() => window.dateAdvanceProbe.draws), 0);
+  }, checkpoint);
+
+  await visit(width, async page => {
+    await play(page);
+    await selectDate(page, 3);
+    await setTape(page, [], .94);
+    await page.evaluate(() => { window.dateAdvanceProbe.hold = true; window.dateAdvanceProbe.writes = []; });
+    await dateButton(page).click();
+    await page.getByRole('alert').getByText(/Franchise progress is not saved/).waitFor();
+    assert.equal(digest(await read(page)), digest(opening));
+    assert.deepEqual((await page.evaluate(() => window.dateAdvanceProbe.writes)).map(digest), [digest(accepted)]);
+    await page.evaluate(() => { window.dateAdvanceProbe.hold = false; });
+    await page.getByRole('button', { name: 'Retry save', exact: true }).click();
+    await waitRound(page, 4);
+    assert.equal(digest(await read(page)), digest(accepted));
+    assert.deepEqual((await page.evaluate(() => window.dateAdvanceProbe.writes)).map(digest), [digest(accepted), digest(accepted)]);
+    assert.equal(await page.evaluate(() => window.dateAdvanceProbe.draws), 0);
+  }, opening);
+  console.log(`${width}px: 18 regular scores and a protected rotation matched across saved checkpoints, ambient streams and an exact dated retry ${digest(accepted)}.`);
+}
 
 try {
   for (const width of [390, 1280]) {
-    const opening = await visit(width, async page => {
+    const created = await visit(width, async page => {
       await page.getByRole('button', { name: /Boston Red Sox/ }).click();
       await waitRound(page, 1);
       await play(page);
@@ -94,7 +155,14 @@ try {
       await page.waitForFunction(key => !!JSON.parse(localStorage.getItem(key))?.league.rotationPlan, key);
       return read(page);
     });
-    const start = JSON.parse(opening);
+    if (regularRng) {
+      await verifyRegularRng(width, created);
+      continue;
+    }
+    const start = JSON.parse(created);
+    // This mode verifies the earlier ambient date advance from an existing P-shaped save.
+    delete start.league.regularRngVersion;
+    const opening = JSON.stringify(start);
     const tape = tapeFor(start.league, start.myTeam, [false, false, false]);
     const ordinary = await visit(width, async page => {
       await play(page);

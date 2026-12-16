@@ -85,6 +85,8 @@
        reads 1.05 at level 1. Section 4 must go red.
      CM_STAFF_CONTROL=freewage bundles a copy of the books whose weekly
        staff wage forgets the four men. Section 2 must go red.
+     CM_STAFF_CONTROL=nightwage charges payroll after a played midweek fixture.
+       Only the season wage reconciliation must fail.
      Every control refuses to run if its rewrite did not find its text.
 
    Bands, measured on this harness's own seeded stream on 2026-09-06:
@@ -141,7 +143,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT_URL = ROOT.replaceAll('\\', '/');
 const TMP = os.tmpdir().replaceAll('\\', '/');
 const CONTROL = process.env.CM_STAFF_CONTROL || '';
-if (CONTROL && !['nolift', 'nogrowth', 'nocard', 'seasonsofar', 'oldlegs', 'tax', 'freewage'].includes(CONTROL)) {
+if (CONTROL && !['nolift', 'nogrowth', 'nocard', 'seasonsofar', 'oldlegs', 'tax', 'freewage', 'nightwage'].includes(CONTROL)) {
   console.error(`CM_STAFF_CONTROL=${CONTROL} is not a control this harness knows`);
   process.exit(1);
 }
@@ -209,6 +211,15 @@ if (CONTROL === 'freewage') {
   booksPath = `${TMP}/clubManagerStaff.freewage.ts`;
   fs.writeFileSync(booksPath, src.replace(fixed, broken));
   console.log('NEGATIVE CONTROL ON: the four men work for nothing in the ledger');
+}
+if (CONTROL === 'nightwage') {
+  const src = lf(fs.readFileSync(path.join(ROOT, 'src/lib/clubManager.ts'), 'utf8'));
+  const fixed = 'if (entry.night) nightSquadTick(state, new Set(xi.map(p => p.id)), fitnessBenchRelief, !!shortTurnaroundRecovery);';
+  if (src.split(fixed).length !== 2) { console.error('The played night must have one wage control anchor.'); process.exit(1); }
+  const broken = fixed.replace('if (entry.night) ', 'if (entry.night) { ') + ' tickBooks(state); }';
+  enginePath = `${TMP}/clubManagerStaff.nightwage.ts`;
+  fs.writeFileSync(enginePath, src.replace(fixed, broken));
+  console.log('NEGATIVE CONTROL ON: played midweek fixtures also charge a week of wages');
 }
 if (CONTROL === 'nogrowth') {
   const src = lf(fs.readFileSync(path.join(ROOT, 'src/lib/clubManager.ts'), 'utf8'));
@@ -394,37 +405,44 @@ console.log('2) The staff wage reaches the ledger and the fees leave the kitty f
     const gap = staffWagesWeekly(s) - without;
     if (gap !== sum) fail(`${club}: the weekly staff wage rises ${gap}k when the four are on the books, they earn ${sum}k`);
   }
-  /* A whole season: what the ledger charged is what the desk was owed for
-     every calendar week it played. One entry can carry more than one week
-     (a match plus the free week after it), so the owed figure counts the
-     weeks the entry actually advanced rather than the entries. */
+  /* A call can consume a batch of calendar entries. A midweek fixture only
+     carries match costs. Charge wages for ordinary weeks, including a bye
+     or transfer window, and for a promotion fixture the club actually plays. */
   let seasons = 0;
+  let midweekEntries = 0;
   for (const [i, club] of ['Everton', 'Napoli', 'Brentford'].entries()) {
-    const { end, owed, weeks } = withStream(30 + i, () => {
+    const { end, owed, weeks, nights } = withStream(30 + i, () => {
       let s = startCareer(club);
-      let owedM = 0, guard = 0, wk = 0;
+      let owedM = 0, guard = 0, wk = 0, nights = 0;
       while (guard < 120 && s.week < s.calendar.length && !s.sacked) {
         guard++;
         const rate = staffWagesWeekly(s) / 1000;
         const before = s.week;
         const r = playNextEntry(s, { skipHalftime: true });
         s = r.state;
-        owedM += rate * Math.max(0, s.week - before);
-        wk += Math.max(0, s.week - before);
+        const settled = s.calendar.slice(before, s.week);
+        const charged = settled.filter((entry, offset) => {
+          if (entry.type === 'window') return true;
+          if (entry.night) return false;
+          return entry.type !== 'promotion' || (r.kind === 'match' && offset === settled.length - 1);
+        }).length;
+        nights += settled.filter(entry => entry.night).length;
+        owedM += rate * charged;
+        wk += charged;
         if (r.kind === 'seasonOver') break;
       }
-      return { end: s, owed: owedM, weeks: wk };
+      return { end: s, owed: owedM, weeks: wk, nights };
     });
     const ledger = closeLedger(end);
-    if (weeks !== ledger.weeks) fail(`${club}: the calendar advanced ${weeks} weeks and the ledger charged ${ledger.weeks}`);
+    if (weeks !== ledger.weeks) fail(`${club}: the calendar settled ${weeks} wage weeks and the ledger charged ${ledger.weeks}`);
     if (!near(ledger.staffWages, owed, 0.03)) fail(`${club}: the ledger charged ${ledger.staffWages}m of staff wages over ${ledger.weeks} weeks, the desk was owed ${owed.toFixed(3)}m`);
     if (!(ledger.staffWages > 0)) fail(`${club}: no staff wages in the ledger at all`);
     seasons++;
-    if (i === 0) {
-      console.log(`   ${club}: ${staffPayrollWeekly(end)}k a week on the four inside a ${staffWagesWeekly(end)}k staff line, ledger ${ledger.staffWages.toFixed(2)}m over ${ledger.weeks} weeks against ${owed.toFixed(2)}m owed`);
-    }
+    midweekEntries += nights;
+    console.log(`   ${club}: ledger ${ledger.staffWages.toFixed(3)}m over ${ledger.weeks} weeks against ${owed.toFixed(3)}m owed, ${nights} midweek entries`);
   }
   if (seasons < 3) fail(`only ${seasons} seasons measured`);
+  if (midweekEntries === 0) fail('the payroll comparison did not cover a midweek entry');
   /* The fee and the severance: exactly what was quoted, on the books. */
   const base = { ...startCareer('Everton'), budget: 400 };
   const pay = severanceFor(base, 'attack');

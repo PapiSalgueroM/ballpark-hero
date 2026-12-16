@@ -32,6 +32,7 @@ import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults'
 import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
 import { createFoRegularCalendar, foRegularRoundWindow, readFoRegularCalendar } from '@/lib/foRegularCalendar';
 import { shortDate } from '@/lib/calDate';
+import { keyedRng } from '@/lib/keyedRng';
 import { FoRoundOpponents } from '@/components/front-office-shared/FoRoundOpponents';
 /* Round 631: a DFA costs dead money and the man cannot come back this season. */
 import { deadMoneyFor, deadCapUsed, signRefusal, cutRefusal, rosterFullRefusal, tradeRefusal } from '@/lib/frontOfficeCuts';
@@ -249,7 +250,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
   const [picksLeft, setPicksLeft] = useState(0);
   const [draftBatchesLeft, setDraftBatchesLeft] = useState<number | null>(null);
   const [draftCompleted, setDraftCompleted] = useState(false);
-  const [saveError, setSaveError] = useState<'draft' | 'postseason' | null>(null);
+  const [saveError, setSaveError] = useState<'draft' | 'postseason' | 'regular-rng' | null>(null);
   const legacyRecap = useRef<string | null>(null);
   const draftAction = useRef(false);
   useEffect(() => { draftAction.current = false; }, [league, draftClass, picksLeft, draftBatchesLeft]);
@@ -306,6 +307,9 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
       const s = JSON.parse(raw) as SaveShape;
       if (!s.league || !s.myTeam) return;
       if (s.worldId !== undefined && !isSimulationWorldId(s.worldId)) { setSaveError('draft'); return; }
+      if (s.league.regularRngVersion !== undefined && (s.league.regularRngVersion !== 1 || !s.worldId)) {
+        setSaveError('regular-rng'); return;
+      }
       if (!isSavedFrontOfficePostseason(s.postseason, s.league, 'MLB')) { setSaveError('postseason'); return; }
       const mine = s.league.teams?.[s.myTeam];
       const oldFinished = s.phase === 'draft' && s.draftBatchesLeft === undefined && (s.picksLeft ?? 0) === 0
@@ -407,6 +411,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
     lg.roundRuns = { v: 1, season: lg.season, team: abbr, rounds: [] };
     lg.octoberScoring = 1;
     worldId.current = newSimulationWorldId();
+    if (lg.regularCalendar) lg.regularRngVersion = 1;
     lg.inSeasonRatings = true;
     const m = mandateFor(lg, abbr, false);
     setLeague(lg); setMyTeam(abbr); setPhase('hub'); setTab(null);
@@ -497,6 +502,10 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
     setOctoberSaveError(false);
     const lg: MlbLeague = JSON.parse(JSON.stringify(league));
     const regular = lg.round < MLB_ROUNDS;
+    const seededWorld = regular && lg.regularRngVersion === 1 ? worldId.current : undefined;
+    const roundRng = () => seededWorld
+      ? keyedRng(JSON.stringify(['mlb-front-office', 'regular-round', 1, seededWorld, lg.season, lg.round]))
+      : Math.random;
     let nextGm = gm;
     /* Round 1020: with the desk on, the staff's edge and the trainer ride on
        the round; with it off the round is called exactly as before. */
@@ -524,7 +533,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
         { ...result, reports: roundPlanReports(result) }, changes,
       ) };
     };
-    let played = prepareRound(Math.random, lastRound.current, roundHistory.current);
+    let played = prepareRound(roundRng(), lastRound.current, roundHistory.current);
     const rememberRound = (snapshot: PlayedRounds) => {
       lastRound.current = snapshot.result;
       roundHistory.current = snapshot.history;
@@ -532,7 +541,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
     if (target !== undefined) {
       const staffOffer = () => nextGm && mlbStaffOf(nextGm, lg, myTeam).block.poach;
       while (lg.round <= target && !played.result.injuryReport && !staffOffer()) {
-        played = prepareRound(Math.random, played.result, played.history);
+        played = prepareRound(roundRng(), played.result, played.history);
       }
       persist(nextGm ? { gm: nextGm } : {}, lg, myTeam, saved => {
         if (!saved) return;
@@ -938,7 +947,8 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
     <div role="alert" className="rounded-2xl border border-border bg-card p-4 text-center space-y-3">
       <p className="text-sm text-foreground">{saveError === 'postseason'
         ? 'This save has inconsistent postseason results. It is still stored.'
-        : 'This save has invalid draft information. It is still stored.'}</p>
+        : saveError === 'regular-rng' ? 'This save uses an unsupported regular-season format. It is still stored.'
+          : 'This save has invalid draft information. It is still stored.'}</p>
       <button type="button" onClick={reset} className="min-h-[44px] rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Delete this save and choose a team</button>
     </div>
   );

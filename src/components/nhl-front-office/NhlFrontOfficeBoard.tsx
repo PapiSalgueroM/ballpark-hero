@@ -25,7 +25,9 @@ import { readNhlRoundScoredMatches } from '@/lib/nhlFoRoundGoals';
 import { NhlPlayoffScores } from './NhlPlayoffScores';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
 import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
-import { createFoRegularCalendar, readFoRegularCalendar } from '@/lib/foRegularCalendar';
+import { createFoRegularCalendar, foRegularRoundWindow, readFoRegularCalendar } from '@/lib/foRegularCalendar';
+import { shortDate } from '@/lib/calDate';
+import { foRoundOpponentProfiles } from '@/lib/foRoundOpponentProfiles';
 import { FoRoundOpponents } from '@/components/front-office-shared/FoRoundOpponents';
 /* Round 631: waiving a man costs dead money and he cannot come back this season. */
 import { deadMoneyFor, deadCapUsed, signRefusal, cutRefusal, rosterFullRefusal, tradeRefusal } from '@/lib/frontOfficeCuts';
@@ -125,6 +127,19 @@ const NHL_WORDS: FoSportWords = { title: 'the Stanley Cup', playoffs: 'the playo
 
 type Postseason = { series: NhlSeriesResult[]; champion: string; gradeLine: string | null };
 type LastRound = FoRoundRecord & { team: string; season: number; otLosses: number; notes: string[] };
+type PlayedRounds = { result: LastRound; history: FoRoundHistory };
+
+function lastDateAdvanceRound(league: NhlLeague, team: string, desk: GmDesk | null) {
+  if (desk && nhlStaffOf(desk, league, team).block.poach) return league.round;
+  const market = desk ? nhlTradeWindow(league) : null;
+  const limit = market?.open ? market.deadlineAfter : NHL_FO_ROUNDS - 1;
+  const fixtureCount = Object.keys(league.teams).length * NHL_GAMES_PER_ROUND / 2;
+  for (let round = league.round; round <= limit; round += 1) {
+    if (league.schedule?.[round - 1]?.length !== fixtureCount
+      || !foRoundOpponentProfiles({ ...league, round }, team, 'NHL', NHL_GAMES_PER_ROUND, id => id)) return round - 1;
+  }
+  return limit;
+}
 
 function readLastRound(value: unknown, league: NhlLeague, team: string): LastRound | null {
   if (!value || typeof value !== 'object') return null;
@@ -346,6 +361,8 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
      tab key means you have opened that box. Club Manager's Round 74 rule,
      brought to the four GM games. */
   const [tab, setTab] = useState<Tab | null>(null);
+  const [throughRound, setThroughRound] = useState<number | null>(null);
+  const [dateAdvanceNote, setDateAdvanceNote] = useState<string | null>(null);
   const [myTeam, setMyTeam] = useState('');
   const [league, setLeague] = useState<NhlLeague | null>(null);
   const archivedRounds = useMemo(() => league ? readNhlFoRoundArchive(league) : [], [league]);
@@ -518,11 +535,12 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const persist = useCallback((patch: Partial<SaveShape>, lg: NhlLeague | null, team: string, finish?: (saved: boolean) => void) => {
+  const persist = useCallback((patch: Partial<SaveShape>, lg: NhlLeague | null, team: string,
+    finish?: (saved: boolean) => void, played?: PlayedRounds) => {
     try {
       if (!lg) { finish?.(false); return; }
-      const result = readLastRound(lastRound.current, lg, team);
-      const history = readFoRoundHistory(roundHistory.current, lg, team, NHL_FO_ROUNDS, 'overtime', 'nhl');
+      const result = readLastRound(played?.result ?? lastRound.current, lg, team);
+      const history = readFoRoundHistory(played?.history ?? roundHistory.current, lg, team, NHL_FO_ROUNDS, 'overtime', 'nhl');
       const canPin = (patch.phase ?? phase) === 'draft' && (patch.picksLeft ?? picksLeft) > 0;
       const shortlist = canPin ? validDraftShortlist(patch.draftShortlist ?? draftShortlist, patch.draftClass === undefined ? draftClass : patch.draftClass) : [];
       const bytes = JSON.stringify({
@@ -539,7 +557,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
         ...(legacy !== null ? {
           prepare: current => keepFrontOfficeRecap('/nhl-front-office', legacy, current),
           failureMessage: 'Your season recap is still saved. Keep this page open and retry saving the draft.',
-        } : { retry: !finish }),
+        } : { retry: played !== undefined || !finish }),
         finish: result => {
           if (result === 'written') legacyRecap.current = null;
           finish?.(result === 'written');
@@ -572,6 +590,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     setSaveError(false);
     const m = mandateFor(lg, abbr, false);
     setLeague(lg); setMyTeam(abbr); setPhase('hub'); setTab(null);
+    setThroughRound(null); setDateAdvanceNote(null);
     lastRound.current = null;
     roundHistory.current = null;
     setWaiverReceipt(null);
@@ -655,12 +674,15 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     ? nhlScoutRead(pr, myTeam, league.season, scoutLevel)
     : pr.grade;
 
-  const playRound = () => {
+  const playRounds = (target?: number) => {
     if (!league || !my || my.players.length > NHL_ROSTER_MAX) return;
+    if (target !== undefined && (save.status !== 'idle' || !Number.isInteger(target) || target <= league.round
+      || target > lastDateAdvanceRound(league, myTeam, gm)
+      || !readFoRegularCalendar(league.regularCalendar, 'nhl', league.season))) return;
     /* Round 195: a played round counts as playing TODAY, the same per-session mark
        Club Manager has had since Round 157. Unscored on purpose: the
        scored completion stays the title. */
-    recordActivity('/nhl-front-office');
+    if (target === undefined) recordActivity('/nhl-front-office');
     /* Round 431: a season's postseason runs once. The record carries an entry
        for this season the moment its playoffs are played, so a league that
        already has one is a closed season being clicked again, and the answer
@@ -670,33 +692,60 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
        belt: nothing is copied or drawn until it is here. */
     if (league.round >= NHL_FO_ROUNDS && !kit) return;
     const lg: NhlLeague = JSON.parse(JSON.stringify(league));
+    const regular = lg.round < NHL_FO_ROUNDS;
+    let nextGm = gm;
     /* Round 987: with the desk on, the staff's edge and the trainer ride on
        the round; with it off the round is called exactly as before. */
-    const openingRatings = new Map(lg.teams[myTeam].players.map(player => [player.id, player.ovr]));
-    const report = simNhlRound(lg, myTeam, Math.random, {
-      ...(gm ? nhlDeskRoundOptions(gm, lg, myTeam) : undefined), recordGameOutcomes: true, recordInjuries: true,
-    });
-    const changes = foRatingChanges(lg.teams[myTeam].players, openingRatings);
-    nhlAiMoves(lg, myTeam, Math.random);
-    let nextGm = gm;
-    const deskLines: string[] = [];
-    if (gm) {
-      const tick = nhlDeskAfterRound(gm, lg, myTeam);
-      nextGm = tick.desk;
-      if (tick.line) deskLines.push(tick.line);
-    }
-    const news = [...deskLines, ...report.notes];
-    const result: LastRound = { team: myTeam, season: lg.season, round: lg.round, wins: report.myWins,
-      losses: report.myLosses, otLosses: report.myOtLosses, notes: roundNotes(news),
-      ...(report.gameOutcomes ? { gameOutcomes: report.gameOutcomes } : {}),
-      ...(report.injuryReport ? { injuryReport: report.injuryReport } : {}),
-      ...(report.goalieTrialLine ? { reports: [report.goalieTrialLine] } : {}) };
-    const keepRound = () => {
-      roundHistory.current = appendFoRoundHistory(roundHistory.current, lastRound.current, result, changes);
-      lastRound.current = result;
+    const prepareRound = (prior: LastRound | null, history: FoRoundHistory | null): PlayedRounds => {
+      const marketWasOpen = regular && nextGm && nhlTradeWindow(lg).open;
+      const openingRatings = new Map(lg.teams[myTeam].players.map(player => [player.id, player.ovr]));
+      const report = simNhlRound(lg, myTeam, Math.random, {
+        ...(nextGm ? nhlDeskRoundOptions(nextGm, lg, myTeam) : undefined), recordGameOutcomes: true, recordInjuries: true,
+      });
+      const changes = foRatingChanges(lg.teams[myTeam].players, openingRatings);
+      nhlAiMoves(lg, myTeam, Math.random);
+      const tick = nextGm ? nhlDeskAfterRound(nextGm, lg, myTeam) : null;
+      if (tick) nextGm = tick.desk;
+      const news = [...(tick?.line ? [tick.line] : []), ...report.notes];
+      const result: LastRound = { team: myTeam, season: lg.season, round: lg.round, wins: report.myWins,
+        losses: report.myLosses, otLosses: report.myOtLosses, notes: roundNotes(news),
+        ...(report.gameOutcomes ? { gameOutcomes: report.gameOutcomes } : {}),
+        ...(report.injuryReport ? { injuryReport: report.injuryReport } : {}),
+        ...(report.goalieTrialLine ? { reports: [report.goalieTrialLine] } : {}) };
+      if (regular) lg.round += 1;
+      if (marketWasOpen && !nhlTradeWindow(lg).open) {
+        result.notes = roundNotes(['🔒 The trade deadline has passed. Deals open again once the season is over.', ...news]);
+      }
+      return { result, history: appendFoRoundHistory(history, prior, result, changes) };
     };
+    let played = prepareRound(lastRound.current, roundHistory.current);
+    const keepRound = () => {
+      lastRound.current = played.result;
+      roundHistory.current = played.history;
+    };
+    if (target !== undefined) {
+      const staffOffer = () => nextGm && nhlStaffOf(nextGm, lg, myTeam).block.poach;
+      while (lg.round <= target && !played.result.injuryReport && !staffOffer()) {
+        played = prepareRound(played.result, played.history);
+      }
+      persist(nextGm ? { gm: nextGm } : {}, lg, myTeam, saved => {
+        if (!saved) return;
+        keepRound();
+        if (nextGm !== gm) setGm(nextGm);
+        setLeague(lg);
+        setFeed(roundHeadlines(played.result)); setFeedSlam(null);
+        setThroughRound(null);
+        setDateAdvanceNote(played.result.round < target
+          ? `Stopped after Round ${played.result.round} for ${staffOffer() ? 'a staff offer' : 'an injury'}.` : null);
+        recordActivity('/nhl-front-office');
+      }, played);
+      return;
+    }
+    setThroughRound(null);
+    setDateAdvanceNote(null);
+    const { result } = played;
     if (nextGm !== gm) setGm(nextGm);
-    if (lg.round >= NHL_FO_ROUNDS) {
+    if (!regular) {
       const { series: sr, champion: champ } = runNhlFoPlayoffs(lg, Math.random, nextGm ? nhlDeskEdges(nextGm, lg, myTeam) : undefined);
       lg.champions.push({ season: lg.season, team: champ });
       setSeries(sr);
@@ -742,11 +791,6 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
       setFeed(roundHeadlines(result)); setFeedSlam(null);
       persist({ phase: nowFired ? 'fired' : 'recap', titles: nt, seasonsPlayed: ns, trust: newTrust, fired: nowFired, postseason: { series: sr, champion: champ, gradeLine: gradeVerdict } }, lg, myTeam);
       return;
-    }
-    lg.round += 1;
-    /* Round 987: the round the deadline shuts says so in the feed. */
-    if (nextGm && nhlTradeWindow(league).open && !nhlTradeWindow(lg).open) {
-      result.notes = roundNotes(['🔒 The trade deadline has passed. Deals open again once the season is over.', ...news]);
     }
     keepRound();
     setLeague(lg);
@@ -1303,6 +1347,14 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     return postseason ? <NhlPlayoffScores rows={postseason.series} season={league.season} worldId={worldId.current} label={label} /> : null;
   };
   const regularCalendar = readFoRegularCalendar(league.regularCalendar, 'nhl', league.season);
+  const dateChoices = regularCalendar && tab === 'round'
+    ? Array.from({ length: Math.max(0, lastDateAdvanceRound(league, myTeam, gm) - league.round) }, (_, index) => league.round + index + 1)
+      .flatMap(round => {
+        const window = foRegularRoundWindow(regularCalendar, round);
+        return window ? [{ round, label: `${shortDate(window.end)} ${window.end.y}` }] : [];
+      })
+    : [];
+  const selectedDate = dateChoices.find(option => option.round === throughRound);
   const roundResults = <FoRoundResults completed={foCompletedRounds(league, NHL_FO_ROUNDS)} history={roundHistory.current} lastRound={lastRound.current}
     gameClubs={{ edition: {
       sport: 'ice-hockey', competition: 'nhl-front-office', startYear: league.season,
@@ -1878,9 +1930,25 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
         <>
           <div className="rounded-2xl border border-gold/40 bg-card p-4 text-center">
             <p className="mb-2 text-sm text-foreground">Each round simulates a stretch of games across the league. OT losses still earn a point.</p>
-            <button onClick={playRound} disabled={overLimit > 0 || closeWaits} className="inline-flex items-center gap-2 rounded-full bg-primary px-8 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90 disabled:opacity-40">
+            <button onClick={() => playRounds()} disabled={overLimit > 0 || closeWaits} className="inline-flex items-center gap-2 rounded-full bg-primary px-8 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90 disabled:opacity-40">
               <ShieldHalf className="h-4 w-4" /> {league.round >= NHL_FO_ROUNDS ? 'Final stretch + playoffs' : `Play Round ${league.round}`}
             </button>
+            {dateChoices.length > 0 && <div className="mx-auto mt-3 max-w-sm space-y-2 text-left">
+              <label className="block text-xs font-semibold">
+                Advance through date
+                <select value={selectedDate?.round ?? ''} onChange={event => setThroughRound(Number(event.target.value) || null)}
+                  disabled={overLimit > 0 || save.status !== 'idle'}
+                  className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm">
+                  <option value="">Choose a modeled date</option>
+                  {dateChoices.map(option => <option key={option.round} value={option.round}>{option.label} · Round {option.round}</option>)}
+                </select>
+              </label>
+              <p className="text-xs text-muted-foreground">Stops after a new injury or staff offer.</p>
+              <button type="button" disabled={!selectedDate || overLimit > 0 || save.status !== 'idle'}
+                onClick={() => { if (selectedDate) playRounds(selectedDate.round); }}
+                className="min-h-11 rounded-lg border border-border px-3 text-sm font-semibold disabled:opacity-50">Play through date</button>
+            </div>}
+            {dateAdvanceNote && <p role="status" className="mt-2 text-xs text-muted-foreground">{dateAdvanceNote}</p>}
             <p className="mt-2 text-[10px] text-muted-foreground">Top three per division plus two wild cards per conference make the divisional bracket. Every round is best-of-7.</p>
           </div>
           <FoRoundOpponents league={league} club={myTeam} competition="NHL" games={NHL_GAMES_PER_ROUND} label={label} worldId={worldId.current} />
