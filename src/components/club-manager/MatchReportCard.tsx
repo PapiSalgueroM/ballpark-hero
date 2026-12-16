@@ -365,6 +365,7 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
       ))}
     </div>) : [null, null];
 
+  const matchEvent = r.leagueMatchEvent ?? r.cupMatchEvent;
   return (
     <div className="max-w-md mx-auto space-y-4">
       <CelebrationStyles />
@@ -376,8 +377,8 @@ export function MatchReportCard({ report, career, clubName, onContinue, noSack =
       )}>
         {verdict && r.trophyWon && <ConfettiBurst seed={r.homeGoals * 7 + r.awayGoals * 3 + 1} count={34} />}
         <div className="text-[10px] text-muted-foreground uppercase tracking-widest mb-1">{r.compLabel}</div>
-        {r.leagueMatchEvent?.payload.date && <time className="text-xs text-muted-foreground" data-cm-match-receipt={r.leagueMatchEvent.id} dateTime={r.leagueMatchEvent.payload.date}>
-          Played {shortDate(parseIsoDate(r.leagueMatchEvent.payload.date))} in your career
+        {matchEvent?.payload.date && <time className="text-xs text-muted-foreground" data-cm-match-receipt={matchEvent.id} dateTime={matchEvent.payload.date}>
+          Played {shortDate(parseIsoDate(matchEvent.payload.date))} in your career
         </time>}
         {/* Round 169: the venue line his match app models lead with. */}
         {detail?.attendance !== undefined && (

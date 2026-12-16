@@ -41,6 +41,7 @@ import { readCustomShape, type CustomShapePoint } from '@/lib/clubManagerPositio
 import type { TransferStatus, FacilityKind, TrainingPlan, SquadRole, TalkTone, DealExtras } from '@/lib/clubManager';
 import type { NextFixtureInfo, TableRow, CustomClubSpec, ManagerSpec, ManagerEdit, BoardObjective } from '@/lib/clubManager';
 import { usesClubManagerLeagueReceipts } from '@/lib/clubManagerLeagueReceipt';
+import { clubManagerCupReceiptInRange } from '@/lib/clubManagerCupReceipt';
 import { simToDate as runSimToDate, simToWeek as runSimToWeek, startMidSeason, joinClubNow } from '@/lib/clubManagerCalendar';
 import type { CalDate } from '@/lib/calDate';
 import { CM_VAR_LIVE } from '@/lib/clubManagerVarLive';
@@ -528,8 +529,11 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     return true;
   }, [clearManagedMatchDraft, holdsActiveSlot, movedOn, persist]);
   const publishMatchAdvance = useCallback((source: CareerState, next: CareerState, publish: () => void) => {
-    if (usesClubManagerLeagueReceipts(source) && next.resultLog?.some(result =>
-      result.competition === 'league' && result.week >= source.week && result.week < next.week)) {
+    const fencedLeague = usesClubManagerLeagueReceipts(source);
+    const fencedCup = clubManagerCupReceiptInRange(source, next.week);
+    const cupWeek = fencedCup ? source.calendar.findIndex(entry => entry.type === 'cup' && entry.cupRound === 'R16') : -1;
+    if ((fencedLeague || fencedCup) && next.resultLog?.some(result => result.week >= source.week && result.week < next.week
+      && ((fencedLeague && result.competition === 'league') || (fencedCup && result.competition === 'cup' && result.week === cupWeek)))) {
       return writeManagedMatch({ source, next, publish });
     }
     publish();
@@ -1337,7 +1341,8 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
         } else if (res.kind === 'match' && res.report) showMatchResult(res.state, res.report);
       });
     };
-    return skipHalftime && usesClubManagerLeagueReceipts(career) ? actionWrite(advance, undefined) : advance();
+    const fenced = usesClubManagerLeagueReceipts(career) || clubManagerCupReceiptInRange(career);
+    return skipHalftime && fenced ? actionWrite(advance, undefined) : advance();
   }, [actionWrite, career, canSettle, heldForTactics, publishMatchAdvance, settleSeason, showMatchResult]);
 
   const play = useCallback((flankPlan?: FlankPlan, phaseOrder?: PhaseOrder, analystMode?: AnalystMode,
@@ -1362,7 +1367,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   const simToWeek = useCallback((targetWeek: number, date?: CalDate) => {
     if (!career) return;
     if (heldForTactics(() => { simToWeek(targetWeek, date); })) return;
-    const fenced = usesClubManagerLeagueReceipts(career);
+    const fenced = usesClubManagerLeagueReceipts(career) || clubManagerCupReceiptInRange(career, targetWeek);
     const advance = () => {
       if (managedMatchDraft.current || (fenced && !canSettle(career))) return;
       const options = cmVarGameAsk(CM_VAR_LIVE);
@@ -1853,7 +1858,9 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
   const choosePenaltyTaker = (id: string) => actionWrite(() => commitLivePenalty(c => callLivePenalty(c, id)), false);
 
   const secondHalf = useCallback((finishPenalties = false) => actionWrite(() => {
-    if (!career || managedMatchDraft.current || (usesClubManagerLeagueReceipts(career) && !canSettle(career))) return;
+    if (!career || managedMatchDraft.current) return;
+    const fencedCup = clubManagerCupReceiptInRange(career, career.week + 1);
+    if ((usesClubManagerLeagueReceipts(career) || fencedCup) && !canSettle(career)) return;
     if (heldForTactics(() => { secondHalf(finishPenalties); })) return;
     const live = career.live;
     if (finishPenalties && !live?.penaltyCalls) return;
@@ -1867,7 +1874,7 @@ export function useClubManager(requestedSlot?: ClubManagerSlotRequest) {
     }
     const res = resumeMatch(career, finishPenalties);
     if (res.blocked === 'position-state-invalid') { setPositionBlock({ career }); return; }
-    if (live?.callPenalties || live?.penaltyCalls) {
+    if ((live?.callPenalties || live?.penaltyCalls) && !fencedCup) {
       if (!persist(res.state)) return;
       careerRef.current = res.state;
     }

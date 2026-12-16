@@ -127,6 +127,26 @@ describe('shared completed match archive', () => {
     expect(() => indexCompletedMatches(unknownCompetition, [])).toThrow(/competition edition/i);
   });
 
+
+  it('keeps a decisive cup shootout tied on the scoreboard without accepting impossible winners', () => {
+    const edition = { sport: 'soccer', competition: 'club-manager-copa-del-rey', startYear: 2026, worldId: 'a'.repeat(32) } as const;
+    const row = {
+      id: 'copa-r16', stage: 'postseason', round: 1, home: 'Real Madrid', away: 'Atlético Madrid',
+      date: '2026-09-23', homeScore: 1, awayScore: 1, decision: { method: 'penalties', winner: 'Real Madrid' },
+    } as const;
+    expect(indexCompletedMatches(edition, [row]).get(row.id)).toMatchObject({
+      edition, homeScore: 1, awayScore: 1, decision: row.decision, date: row.date,
+    });
+    expect(() => indexCompletedMatches(edition, [{ ...row, decision: undefined }])).toThrow(/score/i);
+    expect(() => indexCompletedMatches(edition, [{ ...row, awayScore: 0 }])).toThrow(/score/i);
+    expect(() => indexCompletedMatches(edition, [{ ...row, decision: { ...row.decision, winner: 'Barcelona' } }])).toThrow(/score/i);
+    expect(() => indexCompletedMatches(edition, [{ ...row, homeScore: null, awayScore: null }])).toThrow(/score/i);
+    expect(() => indexCompletedMatches(edition, [{ ...row, round: 2 }])).toThrow(/fixture/i);
+    expect(() => indexCompletedMatches({ ...edition, startYear: 2027 }, [row])).toThrow(/edition/i);
+    expect(() => indexCompletedMatches({ ...edition, competition: 'premier-league' }, [{ ...row, stage: 'regular' }])).toThrow(/score/i);
+    expect(indexCompletedMatches(edition, [{ ...row, homeScore: 2, decision: undefined }]).get(row.id)?.homeScore).toBe(2);
+  });
+
   it('uses the NFL career’s supported 17-game editions and accepts regular-season ties', () => {
     const edition = { sport: 'american-football', competition: 'nfl-my-career', startYear: 2021 } as const;
     const row = { id: 'game-17', stage: 'regular', round: 17, home: 'CIN', away: 'KC', homeScore: 24, awayScore: 24 } as const;

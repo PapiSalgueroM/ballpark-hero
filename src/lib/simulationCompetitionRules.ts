@@ -24,6 +24,12 @@ export const PLAYED_SOCCER_FORMAT = {
   },
 } as const;
 
+export const CLUB_MANAGER_COPA_DEL_REY_RULES = {
+  sport: 'soccer', competition: 'club-manager-copa-del-rey', version: 'club-manager-copa-r16-2026-v1',
+  firstSeason: 2026, lastSeason: 2026, requiresWorld: true, allowsDraw: false, decidingPenalties: true, regularRounds: 0,
+  postseason: { firstRound: 1, lastRound: 1 },
+} as const;
+
 export const NBA_SHARED_COMPETITION_RULES = {
   sport: 'basketball', competition: 'nba', version: 'nba-linked-2026-v1', firstSeason: 2026,
   requiresWorld: true, allowsDraw: false, regularRounds: NBA_SHARED_ROUNDS,
@@ -99,6 +105,7 @@ interface SimulationCompetitionRules {
   supportsSeason?: (year: number) => boolean;
   requiresWorld: boolean;
   allowsDraw: boolean;
+  decidingPenalties?: true;
   regularRounds: number;
   postseason?: { firstRound: number; lastRound: number; season?: number };
 }
@@ -106,6 +113,7 @@ interface SimulationCompetitionRules {
 const competitions = {
   'premier-league': PLAYED_SOCCER_FORMAT['Premier League'],
   championship: PLAYED_SOCCER_FORMAT.Championship,
+  [CLUB_MANAGER_COPA_DEL_REY_RULES.competition]: CLUB_MANAGER_COPA_DEL_REY_RULES,
   nba: NBA_SHARED_COMPETITION_RULES,
   'nfl-my-career': NFL_CAREER_COMPETITION_RULES,
   'nfl-front-office': NFL_FRONT_OFFICE_COMPETITION_RULES,

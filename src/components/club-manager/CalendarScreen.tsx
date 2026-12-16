@@ -12,6 +12,7 @@ import type { CalDate, CalendarDay, FastForward as FastForwardTarget } from '@/l
 import { isoDate } from '@/lib/calDate';
 import { readClubManagerLeagueEvents } from '@/lib/clubManagerLeagueReceipt';
 import { domesticCupShootoutAt } from '@/lib/clubManagerDomesticCalendarResult';
+import { readClubManagerCupMatch, usesClubManagerCupReceipts } from '@/lib/clubManagerCupReceipt';
 import { bannerClearance } from './deskCue';
 /* Round 978: the international breaks on the grid. */
 import { intlMarks, intlMarkLine } from '@/lib/clubManagerInternationals';
@@ -114,11 +115,15 @@ export function CalendarScreen({ career, onSimTo, onSetTraining, onFriendly }: C
     () => (selectedKey === null ? null : grid.find(cell => cell !== null && cell.key === selectedKey) ?? null),
     [grid, selectedKey],
   );
+  const cupMatch = selected?.competition === 'cup' && selected.res && usesClubManagerCupReceipts(c)
+    ? readClubManagerCupMatch(c) : undefined;
+  const selectedCup = cupMatch && selected && cupMatch.payload.date === isoDate(selected.date)
+    && cupMatch.payload.home === c.clubName && cupMatch.payload.away === selected.opponent ? cupMatch : undefined;
   const selectedMatch = selected?.competition === 'league' && selected.res && c.season === 1
     ? readClubManagerLeagueEvents(c).find(({ payload }) => payload.date === isoDate(selected.date)
       && (selected.home === true ? payload.home === c.clubName && payload.away === selected.opponent
         : selected.home === false && payload.away === c.clubName && payload.home === selected.opponent))
-    : undefined;
+    : selectedCup;
   const selectedTarget = selected ? targetWeekForCalendarDate(c, days.entryDates, selected.date) : null;
   /* What a sim to the selected day would play. A run stops at a transfer
      window on the way (simToWeek halts on one, because a window needs the

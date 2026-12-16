@@ -18,6 +18,7 @@ interface MatchFixture {
 interface MatchRow extends MatchFixture {
   homeScore: number | null;
   awayScore: number | null;
+  decision?: { method: 'penalties'; winner: string };
 }
 
 type ScoredCompetitionEdition = Exclude<SimulationCompetitionEdition, FrontOfficeCompetitionEdition>;
@@ -94,9 +95,13 @@ export function indexCompletedMatches(edition: ScoredCompetitionEdition, rows: r
       throw new Error(`Invalid fixture coordinates for ${row.id}.`);
     }
     seen.add(row.id);
-    const { homeScore, awayScore } = row;
-    if (homeScore === null && awayScore === null) continue;
-    if (!isScore(homeScore) || !isScore(awayScore) || (!rules.allowsDraw && homeScore === awayScore)) {
+    const { homeScore, awayScore, decision } = row;
+    if (homeScore === null && awayScore === null && decision === undefined) continue;
+    const tied = homeScore === awayScore;
+    const validDecision = decision === undefined ? rules.allowsDraw || !tied
+      : rules.decidingPenalties === true && tied && decision?.method === 'penalties'
+        && (decision.winner === row.home || decision.winner === row.away);
+    if (!isScore(homeScore) || !isScore(awayScore) || !validDecision) {
       throw new Error(`Incomplete or invalid score for ${row.id}.`);
     }
     completed.set(row.id, { ...row, kind: 'MatchCompleted', version: 1, edition, homeScore, awayScore });

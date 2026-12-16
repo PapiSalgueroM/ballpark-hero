@@ -61,6 +61,8 @@ The first write integration saves the player's club's settled regular-season mat
 
 Club Manager uses the same completed-match event for its managed 2026/27 Premier League fixtures. Quick Sim, Live and calendar advance commit the compact receipt with the same controlling save. The results viewer and Calendar read that receipt after confirmation. [Club Manager match receipts](audits/CLUB-MANAGER-MANAGED-LEAGUE-RECEIPTS-2026-12-16.md)
 
+The modeled 2026/27 Copa del Rey round of 16 also uses that acknowledgement before the full-time report. Competition rules admit a tied score with a named penalty winner for that edition. The match event keeps the date booked for the fixture, including when calendar advance reaches a later date. [Copa del Rey receipt](audits/CLUB-MANAGER-COPA-R16-RESULT-RECEIPT-2026-12-16.md)
+
 Soccer Career and both NBA Shared Season roles use a read-only athlete profile for name, age, position and overall rating. The source save owns those values. The adapter includes actor and world identifiers when they exist, and earlier Soccer Career saves display without either field. [Athlete profile evidence](audits/SHARED-ATHLETE-READ-PROFILE-2026-12-12.md)
 
 The four classic US athlete routes use the same read boundary in My Player. Classic creator catalogs supply the label for an admitted sport and position style. The selected season and the existing local career remain the owners of saved outcomes. [Classic profile evidence](audits/CLASSIC-CAREER-ATHLETE-PROFILES-2026-12-13.md)

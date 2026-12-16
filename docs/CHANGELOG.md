@@ -2,6 +2,10 @@
 
 The [project state](PROJECT-STATE.md) records released rounds and qualification evidence. This file lists changes tied to the Word master specification. The working checklist includes individual reports, scoped verification and open work. A change listed here can still be awaiting release. [Master specification progress](PRODUCT_STATUS.md)
 
+## December 16, 2026 Copa del Rey match receipt
+
+- Club Manager confirms the first eligible modeled Copa del Rey round of 16 after the save succeeds. The report and Calendar share its original booked date and any penalty decision. [Copa del Rey receipt](audits/CLUB-MANAGER-COPA-R16-RESULT-RECEIPT-2026-12-16.md)
+
 ## December 16, 2026 October replays and career practice
 
 - Club Manager opens all 16 Spanish league replays from October 1 and 8, 1950 and shows the two recorded October 8 goalkeeper changes. [October 1](audits/CLUB-MANAGER-SPAIN-1950-FOURTH-ROUND-2026-12-16.md) · [October 8](audits/CLUB-MANAGER-SPAIN-1950-FIFTH-ROUND-2026-12-16.md)

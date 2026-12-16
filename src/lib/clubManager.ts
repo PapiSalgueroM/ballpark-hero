@@ -5,6 +5,7 @@ import { closeSeniorSeason, type SeniorClub } from '@/lib/clubManagerSecondClub'
 import { foldSpecialLatin } from '@/lib/nameFold';
 import { nameModerationError } from '@/lib/nameModeration';
 import { recordClubManagerLeagueMatch, usesClubManagerLeagueReceipts, type ClubManagerLeagueArchive } from '@/lib/clubManagerLeagueReceipt';
+import { recordClubManagerCupMatch, usesClubManagerCupReceipts, type ClubManagerCupReceipt } from '@/lib/clubManagerCupReceipt';
 import type { MatchCompletedEventV1 } from '@/lib/simulationMatchArchive';
 import { realLeagueFixtureKeyForStart, realLeagueFixturePairs, realLeagueFixtureCoverage } from '@/lib/clubManagerFixtures';
 import { clubWorldCup2025TeamCampaign } from '@/lib/soccerClubWorldCup';
@@ -2754,6 +2755,7 @@ export interface RivalTeamReport {
 
 export interface MatchWeekReport {
   leagueMatchEvent?: MatchCompletedEventV1;
+  cupMatchEvent?: MatchCompletedEventV1;
   rivalTeams?: RivalTeamReport[];
   shortTurnaroundRecovery?: ShortTurnaroundRecoveryReceipt;
   competition: Competition;
@@ -3683,6 +3685,7 @@ export interface SeasonSummary {
 
 export interface CareerState {
   managedLeagueArchive?: ClubManagerLeagueArchive;
+  managedCupReceipt?: ClubManagerCupReceipt;
   buybackOptions?: BuybackOption[];
   uclRegistration?: UclRegistration;
   analystNotebook?: AnalystNotebook;
@@ -26301,6 +26304,8 @@ export function resumeMatch(career: CareerState, finishPenalties = false): PlayR
   const live = state.live;
   if (!live) return playNextEntry(state);
   const entry = state.calendar[live.week];
+  const cupDate = entry?.type === 'cup' && entry.cupRound === 'R16' && usesClubManagerCupReceipts(career)
+    ? entryDatesOf(career)[live.week] : undefined;
   state.live = null;
   const report = playMyMatch(state, entry, live);
   state.week = live.week + 1;
@@ -26309,6 +26314,10 @@ export function resumeMatch(career: CareerState, finishPenalties = false): PlayR
     const date = entryDatesOf(state)[live.week];
     const event = date && recordClubManagerLeagueMatch(state, live.week, isoDate(date));
     if (event) report.leagueMatchEvent = event;
+  }
+  if (cupDate) {
+    const event = recordClubManagerCupMatch(state, live.week, isoDate(cupDate), report);
+    if (event) report.cupMatchEvent = event;
   }
   advanceContinentalScorers(state);
   if (entry.type === 'league' && entry.round === leagueRounds(state.leagueClubs.length) - 1) {
