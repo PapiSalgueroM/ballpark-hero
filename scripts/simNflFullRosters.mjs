@@ -1098,7 +1098,7 @@ if (CONTROL) {
     const line = summary ? summary[1].trim() : 'no summary line';
     console.log(`   vitest exit ${r.status}, ${line}`);
     ok(8, 'vitest exited zero', r.status === 0, out.split('\n').filter(l => /×|FAIL|AssertionError|Unable to find/.test(l)).slice(0, 8).join(' | '));
-    ok(8, 'all six board tests ran and passed', /\b6 passed\b/.test(line) && !/failed/.test(line), line);
+    ok(8, 'all eight board tests ran and passed', /\b8 passed\b/.test(line) && !/failed/.test(line), line);
   }
 }
 

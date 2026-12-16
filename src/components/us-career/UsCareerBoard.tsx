@@ -27,6 +27,7 @@ import { acknowledgeMarketWheel, declineMarketExtension, extensionMarketProbabil
 import ExtensionCard from '@/components/us-career/ExtensionCard';
 // Round 186: the season curtain, shared engine and shared card.
 import { buildSeasonReveal, draftPressureLine, type SeasonReveal } from '@/lib/usCareerReveal';
+import { settleUsCareerChampion, usCareerChampionLabel } from '@/lib/usCareerChampion';
 import { SeasonRevealCard } from '@/components/us-career/SeasonRevealCard';
 import { UsSeasonCentreEntry } from '@/components/us-career/season/UsSeasonCentreEntry';
 import { holdPendingSave } from '@/lib/safeStorage';
@@ -930,6 +931,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
     const campNote = rotation?.held(c) ? rotation.annual(c, teamQuality, Math.random) : sport.campBattle(c, teamQuality, Math.random);
     const programmePreparation = prepareUsCareerProgramme(c, sport.slug);
     const { line, notes } = sport.simSeason(c, teamQuality, Math.random, inSeasonRating, programmePreparation);
+    settleUsCareerChampion(sport, c, line);
     playedRef.current = c;
     restoreUsCareerProgramme(c, programmePreparation);
     const progressNotes = sport.progress(c, Math.random, line.seasonRating);
@@ -947,6 +949,7 @@ export default function UsCareerBoard({ sport, entry, inSeasonRating = false }: 
       year: line.year,
       subHeader: `${sport.teamLabelOf(line.team, c.eraId)} · age ${line.age} · ${c.pos}`,
       teamResult: line.teamResult, statLine: statLine(line, c.pos),
+      champion: usCareerChampionLabel(sport, c.eraId, line),
       seasonRating: line.seasonRating,
       /* Round 1039: the last season of an announced farewell says so. */
       campNote, notes: isFarewellSeason(c.retirement, line.year) ? ['Farewell season', ...notes] : notes,

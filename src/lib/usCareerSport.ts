@@ -64,6 +64,8 @@ export interface UsCareerSeason {
   teamResult: string;
   salary: number;
   seasonRating?: UsSeasonRating;
+  /** The franchise that won the title in this saved season. Older rows may omit it. */
+  championTeam?: string;
 }
 
 /** The part of a career every sport keeps, which is all the board reads by name. */

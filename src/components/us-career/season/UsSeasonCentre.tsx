@@ -23,6 +23,7 @@ import { MiniBasketballCourt } from '@/components/us-career/season/MiniBasketbal
 import MlbPlayoffReplay from '@/components/us-career/season/MlbPlayoffReplay';
 import { buildMlbPlayoffReplay } from '@/lib/season/mlbPlayoffReplay';
 import { readUsSeasonRating } from '@/lib/usInSeasonRating';
+import { usCareerChampionLabel } from '@/lib/usCareerChampion';
 import type { ClockStageAt } from '@/components/season-centre/MatchClock';
 
 export interface UsSeasonCentreProps {
@@ -57,6 +58,7 @@ export function buildUsModel(sport: UsCareerSport, bind: UsSeasonSource, career:
   const prev = at > 0 ? career.seasons[at - 1] : null;
   const review = sport.reviewStats(row, pos);
   const title = bind.results.length > 0 && row.teamResult === bind.results[bind.results.length - 1];
+  const champion = row.championTeam ? usCareerChampionLabel(sport, career.eraId, row) : null;
   const path = 'prepare' in bind ? null : usPlayoffPath(bind, row, ctx, key);
   const noPath = !path && view.noPathNote ? view.noPathNote(row) : null;
   /* Round 1147: the NFL saves its playoff line as a sentence ("512 yds, 4 TD, 1 INT"), printed as it is, and one game is "1 game" */
@@ -99,7 +101,7 @@ export function buildUsModel(sport: UsCareerSport, bind: UsSeasonSource, career:
     review: {
       tiles: [[pitcher ? review.gamesLabel : bind.slug === 'nhl' && pos === 'G' ? 'Starts' : 'Games', String(row.games)], ...reviewStats.map((x): [string, string] => [view.tileLabels[x.label] ?? x.label, view.tileText ? view.tileText(x.label, x.value) : x.value])],
       finishLine: `${record} · ${row.teamResult}`,
-      championLine: null,
+      championLine: champion ? `Champion in this career: ${champion}` : null,
       /* no trophy emoji here: the title card draws its own */
       trophies: [...(title ? [`${bind.league} champions`] : []), ...(Array.isArray(row.awards) ? row.awards : [])],
       title,
@@ -197,6 +199,7 @@ function CentreBody({ sport, career, row, playoffsOnly, onClose }: UsSeasonCentr
     if (!playoffsOnly || !sport.canReplayPlayoffs?.(career, row)) return null;
     return buildMlbPlayoffReplay(bind, row as UsRow, null, usSeasonKey(bind, career, row as UsRow));
   }, [bind, built, row, career, sport, playoffsOnly]);
+  const replayChampion = replay ? usCareerChampionLabel(sport, career.eraId, row) : null;
   if (failed) return <CentreTile title={TITLE} text="The season could not be loaded. Your career is safe." exitLabel={EXIT} onClose={onClose} onRetry={() => setTries(n => n + 1)} />;
   if (!bind) {
     return (
@@ -209,7 +212,7 @@ function CentreBody({ sport, career, row, playoffsOnly, onClose }: UsSeasonCentr
     );
   }
   if (playoffsOnly) return replay
-    ? <MlbPlayoffReplay replay={replay} club={sport.teamLabelOf(row.team, career.eraId)} year={row.year} onClose={onClose} />
+    ? <MlbPlayoffReplay replay={replay} club={sport.teamLabelOf(row.team, career.eraId)} year={row.year} champion={replayChampion} onClose={onClose} />
     : <CentreTile title={TITLE} text="The saved team playoffs cannot be replayed." exitLabel={EXIT} onClose={onClose} />;
   if (!model) return <CentreTile title={TITLE} text={built?.ok === false && built.why === 'held' ? built.line : CANNOT} exitLabel={EXIT} onClose={onClose} />;
   const backToRegular = () => {
@@ -224,7 +227,7 @@ function CentreBody({ sport, career, row, playoffsOnly, onClose }: UsSeasonCentr
           <button type="button" ref={replayOpener} onClick={() => setPart('playoffs')} className="min-h-11 rounded-lg border border-border px-3 py-2 text-xs font-bold">Replay playoffs</button>
         </div>
       ) : undefined} />
-      {part === 'playoffs' && replay && <MlbPlayoffReplay replay={replay} club={model.header.club} year={row.year} onBack={backToRegular} onClose={onClose} />}
+      {part === 'playoffs' && replay && <MlbPlayoffReplay replay={replay} club={model.header.club} year={row.year} champion={replayChampion} onBack={backToRegular} onClose={onClose} />}
     </>
   );
 }
