@@ -1,3 +1,11 @@
+### December 16, 2026. Admin feedback from the last two weeks
+
+Club Manager now supports applying to your home federation after three completed seasons at 55 standing, inviting up to four opponents to preseason friendlies, reviewing a player's recorded totals at your club and choosing eligible contract lengths. The scout explains willingness to move. Teams can protect valuable young players from primary rivals. The signing screen separates a buyout fee from its signing bonus and lets a player trade a wage concession for a release clause.
+
+Soccer Career offers an age-13 academy start with U17 and U20 friendlies and an optional points-based Ballon d'Or vote. Players can request a raise at their current club and become an agent after retirement. The agency represents fictional clients and tracks its own fees. Other changes cover creation retries, historical award candidates, third-place matches and displayed goal totals backed by competition records. Existing saves retain their original award rules.
+
+MLB, NBA, NFL and NHL My Career show the champion for supported seasons. New NFL Front Office saves include the Jacksonville roster correction. Player Bingo and Rarity Round now share dated valuations while keeping current and peak clues separate. NFL Connect 4 protects pending turns. Football Connect 4 and NBA Chain use additional verified player records in their validators.
+
 ### December 16, 2026. Recent admin report fixes
 
 NBA Connect 4 checks verified first-overall draft records even when an older cache rejects the clue. NHL Connect 4 suggests verified goalies alongside skaters. Transfer Path excludes the nonoverlapping Barcelona stints of Gerard Piqué and Lamine Yamal and keeps a valid route through Sergio Busquets. UFC Division opens with eligible fighter suggestions when the search field receives focus.
