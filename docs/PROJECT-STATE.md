@@ -10,6 +10,8 @@ Tennis, golf, athletics and MMA now allow tactical changes between rounds. Openi
 
 All ten new circuits support optional two-event commitments. Promises affect relationships, preparation and sponsor pay. Quick sim stops for a pending reply. The relationship history survives transfers and renewals.
 
+The new circuits include preseason funding negotiations, season targets, itemized statements and a record book linked to original events. Offseason previews show the incoming roster or competition. Team athletes can retrain for a new position when they renew. The static homepage and related games link to the hub, and site search includes its guide.
+
 Soccer Career and the four US pro careers gained optional development choices. Club Manager previews squad rotation against upcoming fixtures. The four US front offices can filter offers and inspect the consequences for both clubs. The new competition sweep completed 1,000 seasons and 14,200 events with independent replays. All 20 new sport and role combinations passed a production browser check.
 
 ### December 16, 2026. Soccer save integrity and master specification baseline

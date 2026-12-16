@@ -1,9 +1,12 @@
+import { DestinationReport } from './DestinationReport';
+import { RecordBook } from './RecordBook';
+import { CurrentDeal, Finances } from './Finances';
 import { pending } from '@/lib/careerWorld/life';
 import { PromisePlan, Relationships } from './Relationships';
 import { isTour, stageName } from '@/lib/careerWorld/tourRounds';
 import { TourDesk, TourPreview } from './TourDesk';
 import { useState } from 'react';
-import { MessagesSquare, Wrench, Flag, ListOrdered, ArrowRight, CalendarDays, ChartNoAxesColumn, CirclePlay, GitBranch, Trophy, Users } from 'lucide-react';
+import { Wallet, MessagesSquare, Wrench, Flag, ListOrdered, ArrowRight, CalendarDays, ChartNoAxesColumn, CirclePlay, GitBranch, Trophy, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { offers, move } from '@/lib/careerWorld/market';
@@ -33,7 +36,7 @@ function Deal({ w, index }: { w: World; index: number }) {
   </div>;
 }
 
-function Planner({ f, w, send, plan, setPlan, open }: Screen & { open: () => void; plan: Plan; setPlan: (p: Plan) => void }) {
+function Planner({ f, w, send, plan, setPlan, open, finances }: Screen & { finances: () => void; open: () => void; plan: Plan; setPlan: (p: Plan) => void }) {
   const unit = w.job === 'manager' && clubSport(f) ? teamManagerRole(f.id, plan.unit ?? w.role) : undefined;
   const incident = dilemma(w);
   const quote = previewPlan(w, plan)!;
@@ -117,7 +120,10 @@ function Planner({ f, w, send, plan, setPlan, open }: Screen & { open: () => voi
         <Button variant="outline" className="w-full" disabled={!valid} onClick={() => send({ type: 'simulate', plan, until: 'season' })}>
           Sim remaining {f.calendar.length - round} events</Button>
       </details>}
-      <div className="border-t pt-3"><Deal w={w} index={w.contract} /></div>
+      <div className="space-y-2 border-t pt-3">
+        <CurrentDeal f={f} w={w} />
+        <Button variant="outline" className="w-full" onClick={finances}>{!round && !w.agreement ? 'Negotiate terms' : 'View statement'}</Button>
+      </div>
     </aside>
   </div>;
 }
@@ -162,6 +168,7 @@ function Development({ f, w, send }: Screen) {
 function Offseason({ f, w, send }: Screen) {
   const last = w.history[w.history.length - 1];
   const [confirm, setConfirm] = useState(false);
+  const [position, setPosition] = useState(w.role);
   const [destination, setDestination] = useState(0);
   const options = offers(w);
   const selected = destination ? move(w, destination) : w;
@@ -186,14 +193,16 @@ function Offseason({ f, w, send }: Screen) {
         options={[{ name: 'Stay at ' + w.field[0].team, description: 'Keep your current team, trust and funds.' },
           ...options.map(o => ({ name: o.team, description: o.description }))]} />
       <p aria-live="polite" className="text-sm font-semibold">After the decision · {money(selected.resources)} · {selected.trust} trust · {selected.morale} morale</p>
+      <DestinationReport f={f} w={w} destination={destination} position={position} onPosition={setPosition} />
       <h3 className={title}>Choose your funding for season {w.season + 1}</h3>
       <p className={subtle}>Energy resets to 95, morale settles at {55 + Math.round(selected.morale / 3)} and the specialist contract expires. Rivals develop between seasons.
         {w.season >= 7 && ' Each of your base skills will decline by 2.'}</p>
       <div className="grid gap-3 md:grid-cols-3">
         {contracts(w).map((deal, i) => <section key={deal.name} className="flex flex-col gap-3 rounded-xl border p-4">
           <Deal w={w} index={i} />
+          <p className={subtle}>After signing · {money(selected.resources + deal.upfront)} available</p>
           <p className={subtle + ' mt-auto'}>{deal.trust ? deal.trust + ' trust required' : 'Open to everyone'}</p>
-          <Button disabled={selected.trust < deal.trust} onClick={() => send({ type: 'renew', index: i, destination: destination || undefined })}>Sign · +{money(deal.upfront)}</Button>
+          <Button disabled={selected.trust < deal.trust} onClick={() => send({ type: 'renew', index: i, destination: destination || undefined, position: position === w.role ? undefined : position })}>Sign · +{money(deal.upfront)}</Button>
         </section>)}
       </div>
       {confirm ? <div className="flex flex-wrap items-center gap-2">
@@ -235,9 +244,6 @@ function EventDesk({ f, w, send }: Screen) {
         </div>
         <div className="text-sm font-semibold">
           <p>{money(w.resources)} available · {w.xp} XP</p>
-          <Button className="mt-2" variant={tab === 6 ? 'default' : 'secondary'} aria-pressed={tab === 6} onClick={() => setTab(tab === 6 ? 0 : 6)}>
-            <MessagesSquare />Relationships
-          </Button>
           <details className="mt-1 max-w-md"><summary className="cursor-pointer py-1 text-primary">Competition format</summary>
             <p className={subtle}>Fictional circuit. {f.rules}</p>
           </details>
@@ -252,6 +258,11 @@ function EventDesk({ f, w, send }: Screen) {
       {tabs.map(({ name, Icon }, i) => <Button key={i} className="min-h-11 gap-1 px-1 text-xs sm:gap-2 sm:text-sm" variant={tab === i ? 'default' : 'ghost'}
         aria-pressed={tab === i} onClick={() => setTab(i)}><Icon />{name}</Button>)}
     </nav>
+    <nav aria-label="Career history and contacts" className="flex flex-wrap gap-2">
+      {[{ name: 'Finances', Icon: Wallet, id: 7 }, { name: 'Relationships', Icon: MessagesSquare, id: 6 }, { name: 'Records', Icon: Trophy, id: 8 }].map(({ name, Icon, id }) =>
+        <Button key={id} variant={tab === id ? 'default' : 'outline'} className="min-h-11 flex-1 gap-1 px-1.5 text-xs sm:gap-2 sm:text-sm"
+          aria-pressed={tab === id} onClick={() => setTab(tab === id ? 0 : id)}><Icon className="hidden min-[375px]:block" />{name}</Button>)}
+    </nav>
     <div hidden={tab !== 0} className="space-y-4">
       {batch.length > 1 && <details className={panel}>
         <summary className="cursor-pointer font-display font-bold">Quick sim · {batch.length} events · {signed(batch.reduce((sum, e) => sum + e.earned, 0))} XP · {money(batch.reduce((sum, e) => sum + e.cash, 0))} net</summary>
@@ -260,8 +271,11 @@ function EventDesk({ f, w, send }: Screen) {
         <p className={subtle}>Every decision and result is in the season log.</p>
       </details>}
       {last && <EventReport f={f} w={w} event={last} round={w.events.length - 1} key={w.events.length} />}
-      {ended ? <Offseason f={f} w={w} send={send} /> : <Planner open={() => setTab(6)} plan={plan} setPlan={setPlan} f={f} w={w} send={send} />}
+      {ended ? <Offseason f={f} w={w} send={send} /> : <Planner finances={() => { setTab(7); window.scrollTo(0, 0); }} open={() => setTab(6)} plan={plan} setPlan={setPlan} f={f} w={w} send={send} />}
     </div>
+    {tab === 8 && <RecordBook f={f} w={w} report={m => <EventReport w={w} f={f} round={m.round} event={m.event}
+      entries={w.history[m.season - 1]?.entries ?? w.field} />} />}
+    {tab === 7 && <Finances f={f} w={w} send={send} back={() => setTab(0)} />}
     {tab === 6 && <Relationships w={w} f={f} plan={plan} setPlan={setPlan} back={() => setTab(0)} />}
     {tab === 1 && <Development f={f} w={w} send={send} />}
     {tab === 2 && <Standings f={f} w={w} />}

@@ -59,6 +59,21 @@ try {
     await noOverflow(path + ' plan');
     if (i === 0 || i === 7) { await page.evaluate(() => window.scrollTo(0,0)); await snapshot('plan-' + width); }
     const entry = await resume(path);
+    await btn('Finances').click();
+    await career.getByLabel('Requested terms').selectOption('2');
+    await career.getByText('Counteroffer · Enhanced').waitFor();
+    await btn('Review terms').click();
+    await btn('Revise').click();
+    await btn(['Final standings', 'Steady income', 'Consistent form'][i % 3]).click();
+    await btn('Review terms').click();
+    await noOverflow(path + ' offer');
+    if (i < 4) {
+      await career.getByLabel('Requested terms').evaluate(el => el.scrollIntoView({ block: 'center' }));
+      await snapshot('terms-' + width);
+    }
+    await btn('Confirm terms').click();
+    assert.equal((await resume(path)).agreement.ask, 2);
+    await btn('Back to event').click();
     const race = entry.sport === 'f1' || entry.sport === 'nascar';
     const team = ['cfb', 'cbb', 'afl', 'nrl'].includes(entry.sport);
     if (race) {
@@ -124,6 +139,15 @@ try {
     if (i === 1) assert.equal(w.role, 'Cornerback');
     await noOverflow(path + ' event');
     if (i === 4 || i === 11) { await page.evaluate(() => window.scrollTo(0,0)); await snapshot('result-' + width); }
+    await btn('Records').click();
+    await career.getByRole('button', { name: /^Debut/ }).click();
+    await career.getByText('Decisions, highlights and all results', { exact: true }).filter({ visible: true }).waitFor();
+    await btn('Back to records').click();
+    await noOverflow(path + ' records');
+    await btn('Finances').click();
+    await career.getByText('Specialist', { exact: true }).waitFor();
+    assert.equal(await btn('Review terms').count(), 0);
+    await noOverflow(path + ' statement');
     await btn('Standings').click();
     await career.getByText('Open a row', { exact: false }).waitFor();
     await noOverflow(path + ' standings');
@@ -211,14 +235,25 @@ try {
       await btn('Season review').waitFor();
       const final = await resume(path);
       assert.equal(final.history[0].events.length, 7);
+      assert.equal(final.events[6].settlement.met, final.history[0].finish <= final.agreement.target);
       await noOverflow('offseason');
       await career.locator('fieldset label').last().click();
+      await career.getByRole('button', { name: /^Running back/ }).click();
+      await career.getByText(/Sign as Running back/).waitFor();
+      await noOverflow('change position');
       await snapshot('market');
       await career.getByRole('button', { name: /Sign ·/ }).first().click();
       const next = await resume(path);
       assert.equal(next.season, 2);
+      assert.equal(next.role, 'Running back');
+      assert.equal(next.xp, final.xp - 90);
       assert.equal(next.events.length, 0);
       assert.equal(next.staff, null);
+      assert.equal(next.agreement, undefined);
+      await btn('Finances').click();
+      await career.getByLabel('Statement season').selectOption('1');
+      await career.getByText('Specialist', { exact: true }).waitFor();
+      await noOverflow('previous statement');
       assert.notEqual(next.field[0].team, final.field[0].team);
       assert.equal(next.history[0].entries[0].team, final.field[0].team);
       await btn('Development').click();

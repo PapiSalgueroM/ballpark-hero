@@ -1,8 +1,9 @@
+import { validAccounts } from './agreements';
 import { validMemories } from './life';
 import { validStages } from './tourRounds';
 import { validGarage, validRaceReport } from './garage';
 import { createDepth, hasSquad, validDepth } from './depth';
-import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
+import LZString from 'lz-string';
 import { createSaveFence, type FenceStore } from '../saveFence';
 import type { Job, SportFormat } from './format';
 import { previewPlan, seasonLimit, type World } from './engine';
@@ -15,7 +16,7 @@ const list = (v: unknown, size: number) => Array.isArray(v) && v.length === size
 // Full snapshots preserve the exact results and finances even as future formats change.
 export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
   try {
-    const w: World = JSON.parse(raw.startsWith('lz1:') ? decompressFromUTF16(raw.slice(4)) : raw);
+    const w: World = JSON.parse(raw.startsWith('lz1:') ? LZString.decompressFromUTF16(raw.slice(4)) : raw);
     if (w.version !== 1 || w.job !== job || w.sport !== f.id || !label(w.name) || w.name.length > 28
       || !label(w.seed) || !f.roles.includes(w.role) || typeof w.retired !== 'boolean'
       || !bounded(w.season, seasonLimit(w)) || !w.season || !bounded(w.resources, 1e9) || !bounded(w.xp, 1e7)
@@ -57,7 +58,7 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
         && bounded(h.wins, f.calendar.length) && list(h.standings, f.field.length)
         && h.standings.every(r => label(r.name) && label(r.team) && Number.isFinite(r.points) && bounded(r.wins, f.calendar.length))
         && list(h.events, f.calendar.length) && h.events.every(eventOK))) return null;
-    if (!validMemories(w, f.calendar.length)) return null;
+    if (!validMemories(w, f.calendar.length) || !validAccounts(w, f.calendar.length)) return null;
     if (job === 'manager' && hasSquad(w)) {
       if (w.depth === undefined) w.depth = createDepth(f, w);
       else if (!validDepth(w, f, w.depth)) return null;
@@ -86,7 +87,7 @@ export function openSlot(f: SportFormat, job: Job, readStorage: () => FenceStore
           const json = JSON.stringify(next);
           // Keep short careers cheap to update. Long schedules share a storage
           // quota with other sports and benefit from the repeated event keys.
-          data = json.length > 65536 ? 'lz1:' + compressToUTF16(json) : json;
+          data = json.length > 65536 ? 'lz1:' + LZString.compressToUTF16(json) : json;
           if (!readWorld(data, f, job)) return 'failed';
         }
       } catch { return 'failed'; }

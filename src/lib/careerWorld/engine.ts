@@ -1,3 +1,4 @@
+import { eventDeal, funding, journal, packageNames, propose, settle, type Agreement, type Negotiation, type Settlement, type Transaction } from './agreements';
 import { lifePlan, pending, type Memory, type Person } from './life';
 import { isTour, type TourAction, type TourStage } from './tourRounds';
 import { calls, finishProject, garageAction, nextGarage, projects, type Garage, type GarageAction } from './garage';
@@ -7,6 +8,7 @@ import { keyedRng } from '../keyedRng';
 import type { Discipline, Entrant, EventResult, Job, SportFormat, Triple } from './format';
 
 type Award = Omit<EventResult, 'results'> & {
+  settlement?: Settlement;
   memory?: Memory;
   partnerBonus?: number;
   selection?: string;
@@ -31,6 +33,7 @@ type Award = Omit<EventResult, 'results'> & {
   moraleChange: number;
 };
 interface Archive {
+  agreement?: Agreement;
   season: number;
   finish: number;
   winner: string;
@@ -44,6 +47,9 @@ interface Archive {
 }
 export interface World {
   version: 1;
+  agreement?: Agreement;
+  transactions?: Transaction[];
+  accountsFrom?: number;
   depth?: Depth;
   garage?: Garage;
   live?: { plan: Plan; stages: TourStage[] };
@@ -70,7 +76,7 @@ export interface World {
 }
 type Option = { title: string; reason: string; energy?: number; morale?: number; trust?: number; cash?: number; xp?: number; boost?: number };
 export type Plan = { tactic: number; prep: number; choice: number; unit?: string; peak?: number; promise?: Person; reply?: number };
-export type Action = TourAction | GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number } | { type: 'retire' };
+export type Action = Negotiation | TourAction | GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number; position?: string } | { type: 'retire' };
 const meter = (n: number) => Math.min(100, Math.max(0, n));
 const rating = (n: number) => Math.min(99, Math.max(40, Math.round(n)));
 const indexOfThree = (i: number) => Number.isInteger(i) && i >= 0 && i <= 2;
@@ -97,7 +103,7 @@ export function createWorld(f: SportFormat, job: Job, name: string, role: string
       id, rating: id === 0 ? strength(skills) : base.rating, skills, starts: 0, points: 0, wins: 0, log: [] };
   });
   const w: World = { version: 1, sport: f.id, job, name: name.trim(), role, seed, season: 1, field,
-    events: [], history: [], levels: [0, 0, 0], resources: 8000, xp: 0,
+    events: [], history: [], accountsFrom: 1, levels: [0, 0, 0], resources: 8000, xp: 0,
     trust: 50, energy: 94, morale: 70, recovery: 0, retired: false, contract: 0, staff: null, ledger: [] };
   if (job === 'manager' && hasSquad(w)) w.depth = createDepth(f, w);
   return w;
@@ -208,12 +214,7 @@ export function dilemma(w: World): Dilemma {
 }
 
 export function contracts(w: World) {
-  const mgr = w.job === 'manager';
-  return [
-    { name: mgr ? 'Operating grant' : 'Local partner', trust: 0, upfront: 2400, base: 600, bonus: 200, target: 65 },
-    { name: mgr ? 'Win incentive' : 'Performance partner', trust: 40, upfront: 1200, base: 250, bonus: 1400, target: 63 },
-    { name: mgr ? 'Title programme' : 'Premier partner', trust: 70, upfront: 4500, base: 700, bonus: 1700, target: 78 },
-  ];
+  return funding(w.job);
 }
 
 export function previewPlan(w: World, p: Plan) {
@@ -251,6 +252,7 @@ export function eventContext(w: World) {
 export function skillCost(level: number) { return [70, 130, 215][level] ?? Infinity; }
 export const PEAK_COST = 110;
 export const STAFF_FEE = 4300;
+export const RETRAIN_COST = 90;
 const addNote = (w: World, message: string) => [`S${w.season} · ${message}`, ...w.ledger].slice(0, 60);
 
 function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTactics?: number[], finish = false): World {
@@ -283,10 +285,16 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTact
   });
   const table = standings(f, { ...w, field });
   const rank = table.findIndex(row => row.id === 0) + 1;
-  const contract = contracts(w)[w.contract];
+  const contract = eventDeal(w.job, w.contract, w.agreement);
   const score = meter(Math.round(result.performance));
   const partnerBonus = score >= contract.target ? quote.life.sponsor : 0;
-  const income = contract.base + (score >= contract.target ? contract.bonus : 0) + partnerBonus;
+  const trustAfter = meter(trust + Math.round((score - 50) / 12));
+  const last = w.events.length + 1 === f.calendar.length;
+  const standardTrust = !last ? trustAfter : meter(trustAfter + (rank === 1 ? 12 : rank <= field.length / 2 ? 5 : -8));
+  const settlement = last && w.agreement && w.agreement.option !== 'guarantee'
+    ? settle(w.agreement, [...w.events, { rank, performance: score }], contract.target, standardTrust) : undefined;
+  const trustFinal = standardTrust + (settlement?.trust ?? 0);
+  const income = (settlement?.paid ?? 0) + contract.base + (score >= contract.target ? contract.bonus : 0) + partnerBonus;
   const earned = quote.xp + 12 + Math.round(score / 5) - (quote.peak === null ? 0 : PEAK_COST);
   const setback = keyedRng(key(w, 'recovery'))() * 100 < risk;
   const cash = quote.cost + income;
@@ -299,9 +307,6 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTact
     : `${leader.name} leads the standings. `)
     + (gap === 0 ? `${closest.name} is level on ${leader.points}. The tiebreak separates them.`
       : `${closest.name} trails by ${gap} ${f.pointsLabel === 'Wins' ? (gap === 1 ? 'win' : 'wins') : (gap === 1 ? 'point' : 'points')}.`);
-  const trustAfter = meter(trust + Math.round((score - 50) / 12));
-  const trustFinal = w.events.length + 1 !== f.calendar.length ? trustAfter :
-    meter(trustAfter + (rank === 1 ? 12 : rank <= field.length / 2 ? 5 : -8));
   const moraleFinal = meter(morale + Math.round((score - 50) / 11) - 1);
   const played = !byId.get(0)!.bye;
   if (played && quote.squad) receipt.highlights = [...receipt.highlights, quote.squad.starters];
@@ -310,7 +315,7 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTact
     const i = w.garage.project.index;
     receipt.highlights = [...receipt.highlights, projects(w.sport)[i] + ' ready. Both cars gain 3 in ' + f.skills[i] + ' from the next race.'];
   }
-  const event: Award = { ...receipt, report, role, income, automatic, memory: quote.life.memory,
+  const event: Award = { ...receipt, report, role, income, settlement, automatic, memory: quote.life.memory,
     partnerBonus: partnerBonus || undefined,
     assignment: played ? quote.battle?.status : undefined,
     selection: played ? quote.squad?.note ?? quote.battle?.note : undefined,
@@ -325,7 +330,7 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTact
     recovery: setback ? 2 : Math.max(0, w.recovery - 1) };
   if (!endOfSeason(f, next)) return next;
   const review = rank === 1 ? 'Champion' : rank <= Math.ceil(field.length / 3) ? 'Top third' : rank > field.length / 2 ? 'Outside the top half' : 'Top half';
-  const archive = { season: w.season, finish: rank, winner: table[0].name, points: field[0].points,
+  const archive = { agreement: w.agreement, season: w.season, finish: rank, winner: table[0].name, points: field[0].points,
     wins: field[0].wins, contract: contract.name, review, events,
     entries: field.map(({ name, team }) => ({ name, team })),
     standings: table.map(({ name, team, points, wins }) => ({ name, team, points, wins })) };
@@ -333,6 +338,12 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTact
 }
 
 export function act(f: SportFormat, w: World, action: Action): World {
+  const next = resolveAction(f, w, action);
+  if (next === w || next.resources > 1e9) return w;
+  return journal(f, w, next, action);
+}
+
+function resolveAction(f: SportFormat, w: World, action: Action): World {
   if (!action || w.retired || f.id !== w.sport) return w;
   if (action.type === 'beginTour' || action.type === 'continueTour') {
     if (!isTour(w.sport) || endOfSeason(f, w) || action.season !== w.season || action.round !== w.events.length) return w;
@@ -346,6 +357,11 @@ export function act(f: SportFormat, w: World, action: Action): World {
     return compete(f, w, w.live.plan, false, choices, action.finish);
   }
   if (w.live) return w;
+  if (action.type === 'negotiate') {
+    if (action.season !== w.season) return w;
+    const agreement = propose(f, w, action.option, action.ask);
+    return agreement ? { ...w, agreement, ledger: addNote(w, 'Signed amendment · ' + packageNames[agreement.option]) } : w;
+  }
   if (action.type === 'compete') return endOfSeason(f, w) ? w : compete(f, w, action.plan);
   if (action.type === 'simulate') {
     if (endOfSeason(f, w) || !['three', 'season'].includes(action.until)) return w;
@@ -377,6 +393,9 @@ export function act(f: SportFormat, w: World, action: Action): World {
   if (action.type === 'renew') {
     if (!endOfSeason(f, w) || w.season >= seasonLimit(w)) return w;
     const closing = w;
+    if (action.position !== undefined && (w.job !== 'athlete' || !hasSquad(w) || !f.roles.includes(action.position))) return closing;
+    const change = action.position !== undefined && action.position !== w.role;
+    if (change && w.xp < RETRAIN_COST) return closing;
     if (action.destination !== undefined) {
       w = move(closing, action.destination);
       if (w === closing) return closing;
@@ -389,9 +408,14 @@ export function act(f: SportFormat, w: World, action: Action): World {
       const skills = copy3(j => rating(row.skills[j] + change));
       return nextSeason({ ...row, rating: rating(row.rating + change), skills });
     });
-    const next = { ...w, field, season: w.season + 1, events: [], contract: i, staff: null, resources: w.resources + deal.upfront,
+    const next = { ...w, field, season: w.season + 1, events: [], agreement: undefined, accountsFrom: w.accountsFrom ?? w.season + 1, contract: i, staff: null, resources: w.resources + deal.upfront,
       energy: 95, morale: meter(55 + Math.round(w.morale / 3)), recovery: 0,
       ledger: addNote(w, `Signed ${deal.name} for season ${w.season + 1}. +$${deal.upfront.toLocaleString('en-US')}`) };
+    if (change) {
+      next.role = action.position!;
+      next.xp -= RETRAIN_COST;
+      next.ledger = addNote(next, 'Retrained from ' + w.role + ' to ' + next.role + ' · -' + RETRAIN_COST + ' XP');
+    }
     if (w.garage) next.garage = w === closing ? nextGarage(w.garage) : undefined;
     if (w.depth) next.depth = w === closing ? renewDepth(next, w.depth) : createDepth(f, next);
     return next;

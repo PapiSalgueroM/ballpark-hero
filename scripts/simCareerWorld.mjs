@@ -18,6 +18,8 @@ try {
     absWorkingDir: root,
     stdin: {
       contents: [
+        "export { statement, packages, eventDeal } from './src/lib/careerWorld/agreements';",
+        "export { recordBook } from './src/lib/careerWorld/records';",
         "export { formats } from './src/lib/careerWorld/catalog';",
         "export * from './src/lib/careerWorld/engine';",
         "export { readWorld } from './src/lib/careerWorld/storage';",
@@ -26,7 +28,7 @@ try {
     },
     outfile: output, platform: 'node', format: 'esm', bundle: true, logLevel: 'error',
   });
-  const { formats, createWorld, act, contracts, endOfSeason, eventContext, previewPlan, readWorld, skillCost, STAFF_FEE, standings } =
+  const { statement, packages, eventDeal, recordBook, formats, createWorld, act, contracts, endOfSeason, eventContext, previewPlan, readWorld, skillCost, STAFF_FEE, standings } =
     await import(pathToFileURL(output));
   assert.equal(new Set(formats.map(format => format.id)).size, 10);
   assert.equal(formats.length, 10);
@@ -35,9 +37,16 @@ try {
     const role = format.roles[sample % format.roles.length];
     const seed = 'career-hub-sweep-v1/' + format.id + '/' + job + '/' + sample;
     let state = createWorld(format, job, 'Cameron Vale ' + (sample + 1), role, sample % 3, seed);
+    let opening = state.resources;
     for (let season = 1; season <= seasonsPerSave; season++) {
       const initialHistory = JSON.stringify(state.history);
       const startingBytes = JSON.stringify(state);
+      const option = packages[(sample + season) % 4];
+      if (option) {
+        state = act(format, state, { type: 'negotiate', option, season, ask: sample % 3 });
+        assert.equal(state.agreement.option, option);
+      }
+      const deal = eventDeal(job, state.contract, state.agreement);
       if ((sample + season) % 3 !== 0 && state.resources >= STAFF_FEE + 2400) {
         const index = (sample + season) % 3;
         state = act(format, state, { type: 'staff', index });
@@ -73,6 +82,7 @@ try {
         assert.ok(event.marks.every(mark => typeof mark === 'string' && mark.trim().length));
         assert.ok(event.headline.trim() && event.performance >= 0 && event.performance <= 100);
         assert.equal(state.resources, before.resources + event.cash);
+        assert.equal(event.income, deal.base + (event.performance >= deal.target ? deal.bonus : 0) + (event.settlement?.paid ?? 0));
         assert.equal(state.xp, before.xp + event.earned);
         assert.equal(state.field[0].points, event.points);
         for (const [id, entrant] of state.field.entries()) {
@@ -93,6 +103,11 @@ try {
         }
       }
       assert.ok(endOfSeason(format, state));
+      const ledger = statement(state, season);
+      assert.equal(ledger.opening, opening);
+      assert.equal(ledger.closing, state.resources);
+      assert.equal(recordBook(state).count, format.calendar.length * season);
+      opening = state.resources;
       assert.equal(JSON.stringify(state.history.slice(0, -1)), initialHistory);
       const table = standings(format, state);
       const archive = state.history.at(-1);

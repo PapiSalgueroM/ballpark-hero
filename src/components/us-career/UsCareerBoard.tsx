@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { RotationCampContext } from './RotationCampContext';
+import { RotationCampContext } from '@/components/us-career/RotationCampContext';
 import { toast } from 'sonner';
 import { Crown, Dumbbell, RotateCcw, Sparkles } from 'lucide-react';
 import ShareButtons from '@/components/game/ShareButtons';

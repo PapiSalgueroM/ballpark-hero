@@ -57,7 +57,7 @@ function Create({ f, job, start }: SlotProps & { start: (w: World) => void }) {
         <p className={subtle + ' mt-2'}>Your entry starts at 73 overall. Your chosen skill starts ten points higher than the other two.</p>
       </div>
       <Button size="lg" type="submit" className="w-full" disabled={!name.trim()}>Start career <ArrowRight /></Button>
-      <p className={subtle}>In Relationships, plan a commitment and reply at your next event. Keeping promises unlocks support across seasons.</p>
+      <p className={subtle}>Open Finances before your first event to negotiate guaranteed pay or a season target. In Relationships, plan a commitment and reply at your next event. Keeping promises unlocks support across seasons.</p>
       <p className={subtle}>One local save for this sport and role. Each confirmed decision saves automatically on this browser.</p>
     </form>
     <aside className={panel + ' space-y-4 self-start'}>

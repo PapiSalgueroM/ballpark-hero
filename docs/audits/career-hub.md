@@ -69,6 +69,16 @@ A friend, professional contact and sponsor can each ask once per season. Keep th
 
 The season log holds the original people, replies and scores. The career reads each season once. Personal and sponsor relationships follow the player through a move. Staff, teammates and clients are tied to the organization. A return to the same contact restores the relationship. Older saves have no invented history.
 
+## Contracts, statements and records
+
+Both roles in all ten new circuits can [negotiate funding](../../src/lib/careerWorld/agreements.ts) once before the first event of each season. Playing without a change keeps the original pay schedule. Athletes deal with a sponsor and managers with their board. The simulated offers are one-season amendments to the circuit funding deal.
+
+* Trust contributes up to 50 points of bargaining power, sponsor reliability up to 30 and the previous finish up to 20. A debut starts with 10 points for reputation. Enhanced terms require 45 and maximum terms require 75. Requests above that limit receive a counteroffer.
+* A guarantee raises base pay and reduces performance pay. A target reduces base pay by $100 per event. Higher target payments come with higher performance thresholds. A form target requires hitting the performance threshold in at least 55% of events. A standings target reflects the destination's previous finish. The last event settles the award and trust adjustment once.
+* The [statement](../../src/components/career-world/Finances.tsx) combines event receipts with an itemized journal for specialists, scouting, signings, engineering, relocation and advances. It separates remaining base pay from available funds. Seasons begun before the journal was introduced show only known transactions. Complete statements resume with the next season.
+* The [offseason preview](../../src/components/career-world/DestinationReport.tsx) runs the same renewal as signing, without saving. It shows the new professional contact and target. Team managers can review the opening depth chart. Team athletes can spend 90 XP to change positions at renewal. Their projected role uses the opening technical session and first life option.
+* The [record book](../../src/lib/careerWorld/records.ts) links each personal best and milestone to its original event, including the roster at that time. Ties keep the earliest result. Golf compares full tournaments separately from rounds. Athletics excludes wind-assisted results. Two-car totals use on-track points.
+
 ## Simulation and storage
 
 The [shared engine](../../src/lib/careerWorld/engine.ts) computes readiness and financial effects before handing an immutable field to a [sport adapter](../../src/lib/careerWorld/format.ts). The adapter returns one result per entrant. The engine rejects incomplete classifications and records the awards, table, decisions, net XP and net funds. A seed, season, event number and purpose determine each draw. Quick sim uses the chosen first plan, keeps its tactic, avoids later cash spending, rests below 80 energy and stops at setbacks. It does not accept a new deal or spend additional XP.
@@ -93,4 +103,4 @@ node_modules/.bin/vite preview --host 127.0.0.1 --port 45904 --strictPort
 
 The team scenarios also verify lineup edits, scouting, cancellation, signing, assignment history and statistics filters. In a second terminal, run `node scripts/playCareerWorld.mjs`. Set `CHROME_PATH` to the installed Chromium binary if Playwright has no bundled browser. The harness blocks external requests, uses an isolated browser profile, checks 20 new starts, advances events, reloads saves and checks a transfer and contract renewal at mobile width.
 
-The sweep plays 25 two-season careers per role and circuit and independently replays each one. It checks 1,000 seasons and 14,200 events. It verifies replayability and accounting. Sampling a fixed rotation of strategies cannot establish real-world title odds or historical accuracy.
+The sweep plays 25 two-season careers per role and circuit and independently replays each one. It alternates standard funding and each amendment, reconciles opening and closing balances, verifies event pay and checks the record book count. It checks 1,000 seasons and 14,200 events. It verifies replayability and accounting. Sampling a fixed rotation of strategies cannot establish real-world title odds or historical accuracy.

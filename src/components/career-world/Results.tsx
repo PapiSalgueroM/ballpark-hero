@@ -1,3 +1,4 @@
+import { packageNames } from '@/lib/careerWorld/agreements';
 import { MemoryNote } from './Relationships';
 import { StageLog } from './TourDesk';
 import { RaceReport } from './RaceDesk';
@@ -18,6 +19,9 @@ export function EventReport({ f, w, event, round, entries = w.field }: Info & { 
       {event.stats.map((stat, index) => <Metric key={index} name={stat.label} value={stat.value} />)}
     </dl>
     <p className="text-sm font-semibold tabular-nums">Performance {event.performance}/100 · {signed(event.earned)} XP · {event.cash >= 0 && '+'}{money(event.cash)} net · Rank #{event.rank}</p>
+    {event.settlement && <p className="rounded-lg bg-primary/10 p-3 text-sm font-semibold">
+      Season target {event.settlement.met ? 'met' : 'missed'} · {money(event.settlement.paid)} included in pay · {signed(event.settlement.trust)} trust from the agreement
+    </p>}
     {event.memory && <MemoryNote m={event.memory} />}
     {event.partnerBonus && <p className="text-sm font-semibold">Event pay includes a {money(event.partnerBonus)} sponsor bonus.</p>}
     {event.setback && <p className="text-sm font-semibold">Setback · Skills drop by 6 for the next two events this season.</p>}
@@ -92,7 +96,7 @@ export function SeasonLog({ f, w }: Info) {
       <summary className="cursor-pointer font-display text-lg font-bold">Season {season.season}
         {'finish' in season ? ' · #' + season.finish + ' · ' + season.review : ' · In progress'}</summary>
       {'finish' in season && <>
-        <p className={subtle}>{season.entries[0].team} · {season.contract} · {season.wins} wins · Champion {season.winner}</p>
+        <p className={subtle}>{season.entries[0].team} · {season.contract}{season.agreement && ' · ' + packageNames[season.agreement.option]} · {season.wins} wins · Champion {season.winner}</p>
         <details className="py-3 text-sm"><summary className="cursor-pointer font-medium text-primary">Final table</summary>
           <ol className="divide-y">{season.standings.map((p, i) => <li key={i} className="flex justify-between gap-2 py-1.5">
             <span>{i + 1}. {p.name}</span><strong>{p.points} {f.pointsLabel.toLowerCase()}</strong></li>)}</ol>

@@ -10,15 +10,18 @@ export const WORLD_CONTENT: GameContentMap = {
     howToPlay: [
       'Choose My Career or Manager under your sport. Existing games open with their own rules and saved careers.',
       'In a new circuit, name your character and pick a role and starting strength. Check the competition format before starting.',
+      'Before the first event, open Finances to compare guaranteed pay with a season target. Review the offer and confirm the terms, or start playing to keep your existing deal.',
       'Choose a training plan, an off-field decision and a strategy. Check your projected rating and energy before competing.',
-      'Open Development to spend experience or bring in a specialist. Review results in the season log and compare rivals in Standings.',
-      'Open Quick sim options to play a stretch of events with the same tactic. It uses your first plan, then chooses free options, rests below 80 energy and stops for setbacks.',
-      'In the offseason, you can stay or accept an offer from another team. Check the changes to trust and funding before you sign. Signing a funding agreement confirms your destination and starts next season.',
+      'Open Development to spend experience or bring in a specialist. Review results in the season log and compare rivals in Standings. In Records, open a personal best or milestone to revisit the original event.',
+      'Use Relationships to plan time with a friend, your staff or a sponsor. Answer at the next event. The relationship can change your training, recovery or performance pay.',
+      'Open Quick sim options to play a stretch of events with the same tactic. It uses your first plan, then chooses free options, rests below 80 energy and stops for setbacks or a promise that needs a reply.',
+      'In the offseason, preview the destination and check trust and funding. Athletes in the four new team circuits can spend 90 XP to change position. Signing an agreement confirms your choices and starts next season.',
     ],
     rules: [
       'Each fictional circuit has its own scoring, schedule and tie breaks. The setup shows them before you play.',
       'Readiness below 70 reduces effective ratings. Below 60, a setback can reduce performance for the next two events. Recovery days help restore energy.',
       'One specialist works for the rest of the season. Permanent skills have three ranks. At rank three a trait adds four more points to that skill during competition. Spend 110 XP on a peak to add up to six more for one event. Skills cap at 99.',
+      'You can amend funding once per season before play starts. Trust, sponsor reliability and last season’s finish determine your bargaining power. A season target pays only at the final event. Missing the target costs trust.',
       'Athletes in the college circuits play up to four seasons. Other new careers last up to twelve seasons. Each sport and role has a separate save in this browser.',
     ],
     example: [

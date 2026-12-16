@@ -93,6 +93,7 @@ export const HOME_COPY: HomeCopy = {
       blocks: [
         p('Play a whole career out season by season: contracts, transfers, injuries, international call-ups, the lot.'),
         list(
+          [a('/career-hub', 'Career Hub'), ', choose an athlete or management role across 16 competitions'],
           [a('/soccer-career', 'Soccer Career'), ', the biggest one here: start at 16 and play until you hang them up'],
           [a('/club-manager', 'Club Manager'), ', run a club, shape the squad and balance the budget'],
           [a('/nba-my-career', 'NBA My Career'), ' and ', a('/nfl-my-career', 'NFL My Career'), ', create a prospect and play from draft night to retirement'],
