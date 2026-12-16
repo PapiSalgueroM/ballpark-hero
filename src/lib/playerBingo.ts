@@ -5,6 +5,7 @@ import type { PositionGroup } from '@/lib/whoAmI';
 import { applyClubAdditions, careerClubs, type CareerClubRules, type ClubAddition } from '@/lib/clubCareerAdditions';
 import clubAdditions from '@/data/bingoClubAdditions.json';
 import { BINGO_REPORTED_CLUB_SPELLS } from '@/data/bingoReportedClubSpells';
+import { triviaMarketValues } from '@/data/triviaMarketValues';
 
 /* Round 668: isSameMan moved out of this file so Who Am I's club history (and,
    since the re-review, the search's namesake line) shares the one rule. It
@@ -797,12 +798,25 @@ const EXACT_POSITION_TILES: { position: string; label: string; icon: string }[] 
 
 type RawCriterion = Omit<BingoCriterion, 'support'>;
 
+// Keep the fetched snapshot for the draw, history and identity checks. Only
+// replace an exact stale row when judging price bands, including deck support.
+function pricedForBingo(p: BingoPlayer): BingoPlayer {
+  if (p.year !== 2026) return p;
+  const updated = triviaMarketValues.find(row =>
+    row.name === p.name && row.age === p.age && row.nationality === p.nationality &&
+    row.position === p.position && row.club === p.club && row.previousUsd === p.value);
+  return updated ? { ...p, value: updated.usd } : p;
+}
+
 function withSupport(data: BingoData, raw: RawCriterion): BingoCriterion {
+  const test: BingoCriterion['test'] = raw.kind === 'value'
+    ? (player, d) => raw.test(pricedForBingo(player), d)
+    : raw.test;
   const support: string[] = [];
   for (const p of data.pool) {
-    if (raw.test(p, data)) support.push(p.name);
+    if (test(p, data)) support.push(p.name);
   }
-  return { ...raw, support };
+  return { ...raw, test, support };
 }
 
 /* Keep the market row's January 1 estimate when a squad birth date cannot confirm the year. */
@@ -898,7 +912,7 @@ export function buildCriteria(data: BingoData): BingoCriterion[] {
       id: 'value-100m',
       kind: 'value',
       group: 'value-up',
-      label: 'Valued $100M+',
+      label: 'Latest $100M+',
       icon: '💰',
       test: p => p.value >= 100_000_000,
     }),

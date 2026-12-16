@@ -2,6 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { fetchAllRows } from '@/lib/fetchAllRows';
 import { normalizeName, displayName, SOCCER_MARKET_VALUE_SOURCE, type PlayerSourceConfig } from '@/lib/playerSearch';
 import { dailyPrngSeed, dateSeed, getTodayET } from '@/lib/dateUtils';
+import { triviaMarketValues } from '@/data/triviaMarketValues';
 
 /**
  * Rarity Round: name the most obscure valid answer you can (Mode 1), with a
@@ -392,37 +393,72 @@ function fetchPositionPool(position: string) {
   };
 }
 
-/** Category 6: players ever worth $100M+. Verified pool size: exactly 50 players peaked at or above $100,000,000. */
-async function fetchElitePool(): Promise<PoolEntry[]> {
-  const { data, error } = await fetchAllRows<{ player_name: string; peak_value_usd: number }>(
-    (from, to) => supabase
-      .from('player_peak_values' as never)
-      .select('player_name, peak_value_usd')
-      .gte('peak_value_usd', 100_000_000)
-      .order('peak_value_usd', { ascending: false })
-      .order('player_name', { ascending: true })
-      .range(from, to),
-  );
-  if (error || !data) return [];
-  const rows = data.map(r => ({ name: r.player_name, prominence: r.peak_value_usd }));
-  return rankPool(rows);
+// Add a verified historical record to both sides of a filtered question.
+// A failed or empty archive must still offer a retry.
+function withMarketRecord(
+  id: string,
+  field: 'position' | 'nationality' | 'club',
+  record: { player_name: string; market_value_usd: number; club: string; nationality: string; position: string },
+) {
+  const query = { position: fetchPositionPool, nationality: fetchNationalityPool, club: fetchClubPool }[field](record[field]);
+  const fetchPool = cachedPool(id, async () => {
+    const pool = await query();
+    if (!pool.length) return [];
+    return rankPool([...pool, { name: record.player_name, prominence: record.market_value_usd }]);
+  });
+  const sourceConfig: PlayerSourceConfig = {
+    ...SOCCER_MARKET_VALUE_SOURCE,
+    filters: [{ column: field, op: 'eq', value: record[field] }],
+    fallbackRows: [record],
+  };
+  return { id, fetchPool, sourceConfig };
 }
 
-/** Category: players ever worth $50M+ (a wider net than the $100M+ elite category). Verified pool size: 341 distinct players peaked at or above $50,000,000. */
-async function fetchFiftyMillionPool(): Promise<PoolEntry[]> {
-  const { data, error } = await fetchAllRows<{ player_name: string; peak_value_usd: number }>(
-    (from, to) => supabase
-      .from('player_peak_values' as never)
-      .select('player_name, peak_value_usd')
-      .gte('peak_value_usd', 50_000_000)
-      .order('peak_value_usd', { ascending: false })
-      .order('player_name', { ascending: true })
-      .range(from, to),
-  );
-  if (error || !data) return [];
-  const rows = data.map(r => ({ name: r.player_name, prominence: r.peak_value_usd }));
-  return rankPool(rows);
+// Search value rounds from the same ranked entries used to score them. A
+// search of the whole market table offered players below the value floor.
+function valueCategory(millions: 50 | 100): RarityCategory {
+  const id = `elite-${millions}m`;
+  const floor = millions * 1_000_000;
+  const fetchPool = cachedPool(id, async () => {
+    const { data, error } = await fetchAllRows<{ player_name: string; peak_value_usd: number }>(
+      (from, to) => supabase
+        .from('player_peak_values' as never)
+        .select('player_name, peak_value_usd')
+        .gte('peak_value_usd', floor)
+        .order('peak_value_usd', { ascending: false })
+        .order('player_name', { ascending: true })
+        .range(from, to),
+    );
+    if (error || !data?.length) return [];
+    const rows = data.map(r => ({ name: r.player_name, prominence: r.peak_value_usd }));
+    for (const r of triviaMarketValues) {
+      const prominence = r.peakUsd ?? r.usd;
+      if (prominence >= floor) rows.push({ name: r.name, prominence });
+    }
+    return rankPool(rows);
+  });
+  return {
+    id,
+    prompt: `Name a player who has been worth $${millions}M or more`,
+    hint: 'Use the highest recorded market value in US dollars. Transfer fees do not count.',
+    fetchPool,
+    sourceConfig: {
+      ...SOCCER_MARKET_VALUE_SOURCE,
+      local: async () => {
+        const entries = await fetchPool();
+        return entries.length ? entries.map(p => ({ player_name: p.name, market_value_usd: p.prominence })) : null;
+      },
+    },
+  };
 }
+
+// Cardoso Varela, player 1134201. Portugal player database (jpamies/wc-fantasy-draft
+// f7f5f898) and Dinamo Zagreb 2025/26 squad (CrispyChicken2, 6a7a0e0d) agree
+// on Portugal, left wing and €1M. His Dinamo team log records 25 appearances.
+const varela = {
+  player_name: 'Cardoso Varela', nationality: 'Portugal', position: 'Left Winger',
+  club: 'GNK Dinamo Zagreb', market_value_usd: 1_080_000,
+};
 
 // ---------------------------------------------------------------------------
 // Category catalog
@@ -518,30 +554,8 @@ export const CATEGORIES: RarityCategory[] = [
       filters: [{ column: 'position', op: 'eq', value: 'Goalkeeper' }],
     },
   },
-  {
-    id: 'elite-100m',
-    prompt: 'Name a player who has been worth $100M or more',
-    hint: 'Peak market value, any year.',
-    fetchPool: cachedPool('elite-100m', fetchElitePool),
-    // No exact-match filter exists for "gte" in PlayerSourceFilter (only eq
-    // and ilike), so this category's autocomplete searches the full soccer
-    // pool. Validation still enforces the $100M threshold: the pool from
-    // fetchPool above is the single source of truth for whether a submitted
-    // pick actually counts, same as every other category, so RarityRound.tsx's
-    // submitGuess (which only scores a pick found in this pool) rejects a
-    // sub-$100M player even if the dropdown offered it as a suggestion.
-    sourceConfig: SOCCER_MARKET_VALUE_SOURCE,
-  },
-  {
-    id: 'elite-50m',
-    prompt: 'Name a player who has been worth $50M or more',
-    hint: 'Peak market value, any year. A wider net than the $100M category.',
-    fetchPool: cachedPool('elite-50m', fetchFiftyMillionPool),
-    // Same reasoning as elite-100m above: no "gte" PlayerSourceFilter exists,
-    // so the autocomplete searches the full soccer pool and fetchPool's
-    // pool remains the single source of truth for scoring.
-    sourceConfig: SOCCER_MARKET_VALUE_SOURCE,
-  },
+  valueCategory(100),
+  valueCategory(50),
   {
     id: 'club-chelsea',
     prompt: 'Name a player who has played for Chelsea',
@@ -635,14 +649,15 @@ export const CATEGORIES: RarityCategory[] = [
     },
   },
   {
-    id: 'club-ac-milan',
     prompt: 'Name a player who has played for AC Milan',
     hint: 'Any season in our records counts.',
-    fetchPool: cachedPool('club-ac-milan', fetchClubPool('AC Milan')),
-    sourceConfig: {
-      ...SOCCER_MARKET_VALUE_SOURCE,
-      filters: [{ column: 'club', op: 'eq', value: 'AC Milan' }],
-    },
+    // The 2005/06 season ended at Monaco. The earlier Milan spell is in
+    // transferPathPull/careers.txt, valued at €10M on July 28 2005
+    // (salimt/football-datasets da9227e1, player 5797).
+    ...withMarketRecord('club-ac-milan', 'club', {
+      player_name: 'Christian Vieri', nationality: 'Italy', position: 'Centre-Forward',
+      club: 'AC Milan', market_value_usd: 10_800_000,
+    }),
   },
   {
     id: 'club-dortmund',
@@ -715,14 +730,9 @@ export const CATEGORIES: RarityCategory[] = [
     },
   },
   {
-    id: 'nationality-portugal',
     prompt: 'Name a Portuguese footballer',
     hint: 'Current or former, any club.',
-    fetchPool: cachedPool('nationality-portugal', fetchNationalityPool('Portugal')),
-    sourceConfig: {
-      ...SOCCER_MARKET_VALUE_SOURCE,
-      filters: [{ column: 'nationality', op: 'eq', value: 'Portugal' }],
-    },
+    ...withMarketRecord('nationality-portugal', 'nationality', varela),
   },
   {
     id: 'nationality-belgium',
@@ -795,14 +805,9 @@ export const CATEGORIES: RarityCategory[] = [
     },
   },
   {
-    id: 'position-left-winger',
     prompt: 'Name a left winger',
     hint: 'Any club, any era in our records.',
-    fetchPool: cachedPool('position-left-winger', fetchPositionPool('Left Winger')),
-    sourceConfig: {
-      ...SOCCER_MARKET_VALUE_SOURCE,
-      filters: [{ column: 'position', op: 'eq', value: 'Left Winger' }],
-    },
+    ...withMarketRecord('position-left-winger', 'position', varela),
   },
 ];
 

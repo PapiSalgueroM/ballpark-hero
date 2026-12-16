@@ -110,7 +110,8 @@ const NflConnect4 = () => {
             </span>
             <button
               onClick={skipTurn}
-              className="ml-2 inline-flex items-center gap-1 text-xs px-3 py-2 rounded-lg bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+              disabled={isValidating}
+              className="ml-2 inline-flex items-center gap-1 text-xs px-3 py-2 rounded-lg bg-secondary text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
             >
               <SkipForward className="w-3 h-3" />
               Skip
@@ -135,7 +136,7 @@ const NflConnect4 = () => {
               {board.columnAttributes.map((attr, c) => (
                 <button
                   key={c}
-                  disabled={phase !== 'playing' || getTargetRow(c) === null}
+                  disabled={phase !== 'playing' || isValidating || getTargetRow(c) === null}
                   onClick={() => selectColumn(c)}
                   className={cn(
                     'text-[10px] md:text-xs font-bold text-center px-1 py-2.5 rounded-lg transition-all leading-tight',
@@ -186,7 +187,7 @@ const NflConnect4 = () => {
                         onClick={() => {
                           if (phase === 'playing' && !cell) selectColumn(c);
                         }}
-                        disabled={phase !== 'playing' || !!cell}
+                        disabled={phase !== 'playing' || isValidating || !!cell}
                         /* Round 306: the Round 215 rule reaches this board. An
                            empty square has no text, so a screen reader heard
                            nothing and a keyboard could not reach it; the label
@@ -260,7 +261,7 @@ const NflConnect4 = () => {
               Suggestions cover the 2002-today era, type any older legend's full name and hit Enter.
             </p>
             {validationError && (
-              <div className="flex items-center gap-2 text-destructive text-sm bg-destructive/10 rounded-lg px-3 py-2 animate-fade-in">
+              <div role="alert" className="flex items-center gap-2 text-destructive text-sm bg-destructive/10 rounded-lg px-3 py-2 animate-fade-in">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{validationError}</span>
               </div>
