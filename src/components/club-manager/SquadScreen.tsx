@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { FlagImg } from '@/components/FlagImg';
 import {
   ROLE_INFO, roleOf, promiseMood, playingShare, windowWords, deservedRole, standingGap,
-  sellValue, renewalTerms, moneyIn, shownNation, careerHasKLeagueWorld,
+  sellValue, renewalTerms, moneyIn, shownNation, careerHasKLeagueWorld, heldPositions,
 } from '@/lib/clubManager';
 import type { CMPlayer, CareerState, IncomingBid } from '@/lib/clubManager';
 import { kLeagueMember } from '@/data/kLeague2026';
@@ -51,9 +51,9 @@ export function isRealPlayer(p: CMPlayer): boolean {
   return !p.generated && !p.isYouth && !p.academyGrad;
 }
 
-/** Round 505: the positions a man has learned on top of his own, as small chips. Only ever earned in this save. */
+/** Verified and learned positions beyond the player's primary position. */
 export function SecondPositionChips({ p, className }: { p: CMPlayer; className?: string }) {
-  const extra = p.secondaryPositions ?? [];
+  const extra = heldPositions(p).slice(1);
   if (!extra.length) return null;
   return (
     <>
@@ -61,7 +61,7 @@ export function SecondPositionChips({ p, className }: { p: CMPlayer; className?:
         <span
           key={pos}
           data-cm-second-position={pos}
-          title="Learned in this save through retraining"
+          title={p.secondaryPositions?.includes(pos) ? 'Learned in this save through retraining' : 'Verified natural position'}
           className={cn('text-[8px] font-bold text-sky-300 border border-sky-400/50 rounded px-1 shrink-0', className)}
         >
           {pos}

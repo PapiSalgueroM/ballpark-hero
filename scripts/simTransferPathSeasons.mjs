@@ -62,6 +62,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
+import { hasKnownTransferPathNonOverlap } from '../src/lib/transferPathStintEvidence.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTROLS = ['exactonly', 'overlap', 'page', 'pageshare'];
@@ -88,7 +89,8 @@ if (CONTROL === 'exactonly' || CONTROL === 'overlap') {
     ? patched(src, 'transferPathHints.mjs', '    const spanned = at.span.get(key);', '    const spanned = null;')
     : patched(src, 'transferPathHints.mjs', '  for (const [key, names] of at.calendar) {', '  for (const [key, names] of at.span) {');
   const tmp = path.join(os.tmpdir(), `tps-control-${CONTROL}.mjs`);
-  fs.writeFileSync(tmp, out);
+  fs.writeFileSync(tmp, out.replace('../../src/lib/transferPathStintEvidence.mjs',
+    pathToFileURL(path.join(ROOT, 'src/lib/transferPathStintEvidence.mjs')).href));
   libHref = pathToFileURL(tmp).href;
   console.log(CONTROL === 'exactonly'
     ? '   NEGATIVE CONTROL ON: the generator links only equal season strings again, the shape that refused the report'
@@ -104,7 +106,7 @@ if (CONTROL === 'page' || CONTROL === 'pageshare') {
   const src = read(GRAPH_TS);
   const out = CONTROL === 'page'
     ? patched(src, 'transferPathGraph.ts', '    [keys.span, index.calendar],', '    [keys.span, index.span],')
-    : patched(src, 'transferPathGraph.ts', '  for (const key of ka.span) if (kb.calendar.has(key)) return clubOfKey(key);', '');
+    : patched(src, 'transferPathGraph.ts', '    [ka.span, kb.calendar],', '');
   graphTsPath = path.join(os.tmpdir(), 'tps-control-transferPathGraph.ts');
   fs.writeFileSync(graphTsPath, out);
   console.log(CONTROL === 'page'
@@ -138,7 +140,7 @@ function everySeasonStringGraph(list) {
     if (names.length < 2) continue;
     const club = k.slice(0, k.indexOf('::'));
     for (const a of names) for (const b of names) {
-      if (a === b) continue;
+      if (a === b || hasKnownTransferPathNonOverlap(a, b, club)) continue;
       const row = adj.get(a) ?? adj.set(a, new Map()).get(a);
       (row.get(b) ?? row.set(b, new Set()).get(b)).add(club);
     }
@@ -308,7 +310,7 @@ console.log('4) the page\'s graph and the generator\'s graph, player for player'
     for (const name of gen.names) {
       const want = new Set(neighbours(gen, name));
       const got = new Set();
-      for (const { name: nb, club } of page.linkedFrom(index, keys.get(name))) {
+      for (const { name: nb, club } of page.linkedFrom(index, keys.get(name), name)) {
         if (nb === name) continue;
         got.add(nb);
         // the club the give up path would print has to be one the pair really shared
@@ -361,8 +363,8 @@ if (!CONTROL) {
   const lampard = 'Frank Lampard';
   const villa = 'David Villa';
   const messi = 'Lionel Messi';
-  const oldNeighbours = new Set([...page.linkedFrom(beforeIndex, beforeKeys.get(lampard))].map(step => step.name));
-  const gained = [...new Set([...page.linkedFrom(afterIndex, afterKeys.get(lampard))].map(step => step.name))]
+  const oldNeighbours = new Set([...page.linkedFrom(beforeIndex, beforeKeys.get(lampard), lampard)].map(step => step.name));
+  const gained = [...new Set([...page.linkedFrom(afterIndex, afterKeys.get(lampard), lampard)].map(step => step.name))]
     .filter(name => !oldNeighbours.has(name)).sort();
   if (gained.join('|') !== 'Andrea Pirlo|David Villa'
     || page.shareClub(afterKeys, lampard, villa) !== 'New York City FC'
@@ -378,7 +380,7 @@ if (!CONTROL) {
     const queue = [start];
     for (let i = 0; i < queue.length; i++) {
       const current = queue[i];
-      for (const { name } of page.linkedFrom(index, keys.get(current))) {
+      for (const { name } of page.linkedFrom(index, keys.get(current), current)) {
         if (result.has(name)) continue;
         result.set(name, result.get(current) + 1);
         queue.push(name);

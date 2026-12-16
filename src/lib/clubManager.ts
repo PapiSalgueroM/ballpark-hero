@@ -1977,12 +1977,9 @@ export interface CMPlayer {
    * them, off the top.
    */
   sellOnOwed?: { club: string; pct: number };
-  /**
-   * Round 505: positions he has learned on top of his own, through
-   * retraining (at most two, oldest dropped). A real footballer starts with
-   * NONE: the data carries one verified position per man and this game does
-   * not add a second one it cannot source. Absent until he earns one.
-   */
+  /** Additional natural roles verified for the player's original roster. */
+  verifiedPositions?: Position[];
+  /** Positions learned through retraining, at most two. */
   secondaryPositions?: Position[];
   /** Round 505: the position he is learning right now, and how far along
    *  he is. One at a time. Absent when he is not learning one. */
@@ -8116,6 +8113,19 @@ export function customBoardPreview(spec: Omit<CustomClubSpec, 'replacedClub'>, e
   return { label: demand.label, replaced };
 }
 
+// StatsBomb: Barcelona v Málaga, 29 Aug 2015 (event 267422), Neymar at left wing.
+// ESPN: Barcelona v Bayern Munich, 6 May 2015 (game 419900), Neymar at left forward in a 4-3-3.
+// Keep the original position in the ownership key, including after a transfer.
+const NEYMAR_BARCELONA_ORIGIN = JSON.stringify(['era2015', 'Barcelona', 'Neymar', 'CAM', 1993, 0]);
+
+function withVerifiedBarcelonaPositions(player: CMPlayer, eraId: string | undefined, club: string, years: number): CMPlayer {
+  if (eraId !== 'era2015' || club !== 'Barcelona' || player.name !== 'Neymar' || player.position !== 'CAM'
+    || player.generated || player.isYouth || player.age !== 22 + years
+    || (player.worldRosterKey && player.worldRosterKey !== NEYMAR_BARCELONA_ORIGIN)) return player;
+  const verified = Array.isArray(player.verifiedPositions) ? player.verifiedPositions : [];
+  return verified.includes('LW') ? player : { ...player, verifiedPositions: [...verified, 'LW'] };
+}
+
 function buildSquad(clubName: string, yearsOnNow = 0, eraId: string = 'now', career?: CareerState,
   opening?: { loan: boolean; verifiedContracts: boolean; roster?: WorldRosterContext },
 ): CMPlayer[] {
@@ -8130,7 +8140,7 @@ function buildSquad(clubName: string, yearsOnNow = 0, eraId: string = 'now', car
   const baked = modelOnly ? asianSquadRoster(clubName, yearsOnNow, career ? worldSeedOf(career) : undefined)
     : withoutRetiredMessi(projectedRoster(clubName, yearsOnNow, eraId, career ? worldSeedOf(career) : undefined), clubName, career);
   const real = baked.length
-    ? baked.slice(0, 26).map(bakedToCMPlayer)
+    ? baked.slice(0, 26).map(row => withVerifiedBarcelonaPositions(bakedToCMPlayer(row), eraId, clubName, yearsOnNow))
     : getPool().filter(p => p.club === clubName).map(toCMPlayer);
   const ledger = career ? refreshWorldRoster(career) : opening?.roster;
   const year = CM_BASE_YEAR + yearsOnNow;
@@ -8194,9 +8204,13 @@ export function isAvailable(p: CMPlayer): boolean {
 export type { FitGrade };
 export { FIT_PENALTY };
 
-/** Every position he can call his own: the one he plays plus any he has learned. */
+/** The player's primary, verified and learned positions. */
 export function heldPositions(p: CMPlayer): Position[] {
-  return [p.position, ...(p.secondaryPositions ?? [])];
+  const held = [p.position, ...(p.secondaryPositions ?? [])];
+  const verified = Array.isArray(p.verifiedPositions) ? p.verifiedPositions
+    : p.worldRosterKey === NEYMAR_BARCELONA_ORIGIN ? ['LW'] as const : [];
+  for (const position of verified) if (!held.includes(position)) held.push(position);
+  return held;
 }
 
 export function fitGrade(p: CMPlayer, slot: FormationSlot): FitGrade {
@@ -11811,7 +11825,7 @@ function completeSigning(
     }
   }
   const reserve = reserveRecord(career, mp.worldRosterKey)?.player.openingReserve;
-  const player: CMPlayer = {
+  const player = withVerifiedBarcelonaPositions({
     ...(reserve ? { openingReserve: { birthDate: reserve.birthDate, kind: reserve.kind, calledUp: true } } : {}),
     /* Round 567: unique inside THIS squad, see freeSquadId. Two real players
        whose names slug to one string are both signable and stay two men. */
@@ -11839,7 +11853,7 @@ function completeSigning(
     // Round 105: a signing arrives on a real deal.
     contractYears: loan ? 1 : (terms ? terms.years : (mp.age >= 31 ? 2 : 4)),
     wage: 0,
-  };
+  }, career.eraId, mp.club, yearsOn(career));
   Object.assign(player, incomingRivalInjury(career, player, undefined, mp.club));
   player.wage = terms ? terms.wage : wageFor(player);
   if (terms && !loan) {
@@ -28722,6 +28736,12 @@ export function loadCareer(slotSave?: string): CareerState | null {
        in playNextEntry because a save can be opened on its summary and rolled
        straight into the summer without a ball being kicked. */
     ensureOneOfEach(parsed);
+    if (parsed.eraId === 'era2015' && parsed.clubName === 'Barcelona') {
+      const years = yearsOn(parsed);
+      parsed.squad = parsed.squad.map(player => player.id === 'p-neymar'
+        ? withVerifiedBarcelonaPositions(player, parsed.eraId, parsed.clubName, years)
+        : player);
+    }
     /* Round 1323: three repairs for states this engine never writes, so a
        save edited by hand or damaged in storage opens playable instead of
        showing "NaN" money, kicking off with five men or reading "your XI avg

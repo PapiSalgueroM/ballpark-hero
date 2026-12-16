@@ -1,5 +1,6 @@
 import type { CareerPlayer } from '@/types/career';
 import { isActivePlayer, seasonSpan, type TransferPathRule } from '@/lib/transferPathModes';
+import { hasKnownTransferPathNonOverlap } from '@/lib/transferPathStintEvidence.mjs';
 
 /* Round 475: the link rule, in one place the page can be read from.
    -------------------------------------------------------------------------
@@ -16,8 +17,9 @@ import { isActivePlayer, seasonSpan, type TransferPathRule } from '@/lib/transfe
 
    THE RULE, and it is asymmetric on purpose. Two spells at the same club link
    when their season strings are EQUAL, or when one is a calendar year Y and
-   the other is a split season whose range runs through Y. It never links two
-   split seasons that merely share a year: at a European club that would put a
+   the other is a split season whose range runs through Y. Verified spells
+   that did not overlap are excluded even within the same season. It never
+   links two split seasons that merely share a year: at a European club that would put a
    man who left in the summer of 2020 in the same dressing room as one who
    arrived in it, which invents teammates and is worse than the refusal it
    fixes. So a plain set of strings cannot carry this. Each spell contributes
@@ -132,9 +134,18 @@ export function shareClub(keys: Map<string, ClubSeasonKeys>, a: string, b: strin
   const ka = keys.get(a);
   const kb = keys.get(b);
   if (!ka || !kb) return null;
-  for (const key of ka.exact) if (kb.exact.has(key)) return clubOfKey(key);
-  for (const key of ka.calendar) if (kb.span.has(key)) return clubOfKey(key);
-  for (const key of ka.span) if (kb.calendar.has(key)) return clubOfKey(key);
+  const meets = [
+    [ka.exact, kb.exact],
+    [ka.calendar, kb.span],
+    [ka.span, kb.calendar],
+  ];
+  for (const [held, other] of meets) {
+    for (const key of held) {
+      if (!other.has(key)) continue;
+      const club = clubOfKey(key);
+      if (!hasKnownTransferPathNonOverlap(a, b, club)) return club;
+    }
+  }
   return null;
 }
 
@@ -164,7 +175,7 @@ export function buildSeasonIndex(keys: Map<string, ClubSeasonKeys>): SeasonIndex
  * player himself comes back too (he holds his own keys); a search that has
  * already seen him drops him.
  */
-export function* linkedFrom(index: SeasonIndex, keys: ClubSeasonKeys): Generator<{ name: string; club: string }> {
+export function* linkedFrom(index: SeasonIndex, keys: ClubSeasonKeys, from: string): Generator<{ name: string; club: string }> {
   const meets: [Set<string>, Map<string, string[]>][] = [
     [keys.exact, index.exact],
     [keys.calendar, index.span],
@@ -173,7 +184,9 @@ export function* linkedFrom(index: SeasonIndex, keys: ClubSeasonKeys): Generator
   for (const [held, others] of meets) {
     for (const key of held) {
       const club = clubOfKey(key);
-      for (const name of others.get(key) ?? []) yield { name, club };
+      for (const name of others.get(key) ?? []) {
+        if (!hasKnownTransferPathNonOverlap(from, name, club)) yield { name, club };
+      }
     }
   }
 }
@@ -196,9 +209,10 @@ const byPlayersThenClub = (x: { club: string; players: number }, y: { club: stri
   y.players - x.players || x.club.localeCompare(y.club);
 
 /** Linked players with every club the link runs through, the man himself and `skip` left out. */
-function doorMap(index: SeasonIndex, keys: ClubSeasonKeys, self: string, skip: ReadonlySet<string>, identityOf: (name: string) => string): Map<string, Set<string>> {
+function doorMap(index: SeasonIndex, keys: ClubSeasonKeys, from: string, skip: ReadonlySet<string>, identityOf: (name: string) => string): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
-  for (const { name, club } of linkedFrom(index, keys)) {
+  const self = identityOf(from);
+  for (const { name, club } of linkedFrom(index, keys, from)) {
     const identity = identityOf(name);
     if (identity === self || skip.has(identity)) continue;
     const clubs = out.get(identity);
@@ -249,7 +263,7 @@ export function doorsFrom(
     const cur = queue[i];
     const curKeys = keys.get(cur);
     if (!curKeys) continue;
-    for (const { name } of linkedFrom(index, curKeys)) {
+    for (const { name } of linkedFrom(index, curKeys, cur)) {
       const identity = identityOf(name);
       if (dist.has(identity) || skip.has(identity) || (identity === headIdentity && name !== head)) continue;
       dist.set(identity, dist.get(identityOf(cur))! + 1);
@@ -259,7 +273,7 @@ export function doorsFrom(
   const headDist = dist.get(headIdentity);
   if (headDist === undefined) return null;
 
-  const out = doorMap(index, headKeys, headIdentity, playedSet, identityOf);
+  const out = doorMap(index, headKeys, head, playedSet, identityOf);
   const clubs = new Map<string, { club: string; players: number; onRoute: number }>();
   let onRoute = 0;
   for (const [name, via] of out) {
@@ -273,7 +287,7 @@ export function doorsFrom(
     }
   }
 
-  const inward = doorMap(index, targetKeys, targetIdentity, playedSet, identityOf);
+  const inward = doorMap(index, targetKeys, target, playedSet, identityOf);
   const intoClubs = new Map<string, number>();
   for (const via of inward.values()) for (const club of via) intoClubs.set(club, (intoClubs.get(club) ?? 0) + 1);
 

@@ -20,12 +20,15 @@
  * and calendar years ("2020") in South and North America, and where they met
  * real teammates never linked. Two spells link when their season strings are
  * EQUAL, or when one is a calendar year Y and the other is a split season
- * running through Y; two split seasons that merely share a year never link,
+ * running through Y. Verified spells that did not overlap are excluded
+ * even within the same season. Two split seasons that merely share a year never link,
  * because at a European club that would invent teammates out of a summer
  * transfer. src/lib/transferPathGraph.ts carries the same rule for the page,
  * and scripts/simTransferPathSeasons.mjs fails if the two graphs disagree
  * about a single player.
  */
+
+import { hasKnownTransferPathNonOverlap } from '../../src/lib/transferPathStintEvidence.mjs';
 
 const CALENDAR_SEASON = /^\d{4}$/;
 
@@ -58,7 +61,7 @@ export function buildGraph(players, verifiedStints = []) {
   for (const [name, k] of keys) for (const bucket of ['exact', 'calendar', 'span']) for (const key of k[bucket]) (at[bucket].get(key) ?? at[bucket].set(key, []).get(key)).push(name);
   const adj = new Map();
   const link = (a, b, club, season) => {
-    if (a === b) return;
+    if (a === b || hasKnownTransferPathNonOverlap(a, b, club)) return;
     const row = adj.get(a) ?? adj.set(a, new Map()).get(a);
     const shared = row.get(b) ?? row.set(b, []).get(b);
     if (!shared.some(s => s.club === club && s.season === season)) shared.push({ club, season });

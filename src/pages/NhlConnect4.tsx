@@ -6,6 +6,7 @@ import { NhlConnect4HowToPlay } from '@/components/nhl-connect4/NhlConnect4HowTo
 import { PlayerAutocomplete } from '@/components/game/PlayerAutocomplete';
 import { type PlayerEntity } from '@/lib/playerSearch';
 import { NHL_STATS_PLAYER_SOURCE } from '@/lib/hockeyGrid';
+import { NHL_CONNECT4_GOALIE_NAMES } from '@/data/nhlConnect4Goalies';
 import { cn } from '@/lib/utils';
 import { Loader2, AlertCircle, HelpCircle, SkipForward, ArrowDown } from 'lucide-react';
 import { Connect4Finish, Connect4FinishStatus } from '@/components/connect4/Connect4Finish';
@@ -14,13 +15,8 @@ import ReportQuestion from '@/components/game/ReportQuestion';
 import PageSeo from '@/components/seo/PageSeo';
 import GameSeoContent from '@/components/seo/GameSeoContent';
 
-/**
- * NHL Connect 4, final Connect 4 port (task #22 follow-on). Autocomplete
- * pool is nhl_player_stats (all-era SKATERS, goalies are absent from that
- * table), so free-text submission is ENABLED: goalie answers like Patrick
- * Roy are typed directly and judged by the AI validator, which covers
- * everyone. Keep the connect-4 pages in lockstep if the mechanic changes.
- */
+// Historical skater search is supplemented by a verified goalie name list.
+// A full typed name can still be submitted for any NHL player.
 
 const ROWS = 6;
 const COLS = 7;
@@ -236,6 +232,7 @@ const NhlConnect4 = () => {
                   onSelect={handleSelectPlayer}
                   onSubmitFreeText={handleFreeText}
                   searchOptions={{ source: NHL_STATS_PLAYER_SOURCE, exclude: usedPlayers }}
+                  localNames={NHL_CONNECT4_GOALIE_NAMES}
                   placeholder="Enter any NHL player (any era)..."
                   disabled={isValidating}
                   autoFocus
@@ -248,7 +245,7 @@ const NhlConnect4 = () => {
               )}
             </div>
             <p className="text-[11px] text-center text-muted-foreground">
-              Suggestions cover skaters, type a goalie's full name and hit Enter.
+              Suggestions include skaters and goalies. You can also type a full name and press Enter.
             </p>
             {validationError && (
               <div className="flex items-center gap-2 text-destructive text-sm bg-destructive/10 rounded-lg px-3 py-2 animate-fade-in">

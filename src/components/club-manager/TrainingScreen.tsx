@@ -98,7 +98,7 @@ function RetrainCard({ career, onRetrain, onStopRetrain }: { career: CareerState
     .filter(p => p.position !== 'GK' && !p.retraining)
     .sort((a, b) => b.rating - a.rating);
   const picked = pool.find(p => p.id === pickId) ?? null;
-  const secondaries = picked ? heldPositions(picked).filter(pos => pos !== picked.position) : [];
+  const secondaries = picked?.secondaryPositions ?? [];
   const targets: Position[] = picked
     ? ALL_POSITIONS.filter(pos => pos !== 'GK' && !heldPositions(picked).includes(pos))
     : [];

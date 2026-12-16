@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { careerPlayers } from '@/data/careerPlayers';
-import type { TransferPathPuzzle } from '@/data/transferPathPuzzles';
+import fallbackPuzzles, { type TransferPathPuzzle } from '@/data/transferPathPuzzles';
 import { useTransferPath } from '@/hooks/useTransferPath';
 import { fetchCareerPlayers } from '@/lib/fetchCareerPlayers';
 import { fetchTransferPathPuzzles } from '@/lib/fetchTransferPathPuzzles';
@@ -77,5 +77,39 @@ describe('Transfer Path verified 2025-26 teammates', () => {
     const active = playersUnderRule(careerPlayers, 'active');
     expect(active.some(player => player.name === trent)).toBe(false);
     expect(shareClub(clubSeasonsOf(active, 'active'), trent, mbappe)).toBeNull();
+  });
+});
+
+describe('Transfer Path Barcelona senior appearances', () => {
+  const pique = 'Gerard Piqué';
+  const yamal = 'Lamine Yamal';
+  const busquets = 'Sergio Busquets';
+  const toure = 'Yaya Touré';
+  const puzzle = fallbackPuzzles.find(p => p.id === 'tp-19')!;
+
+  it.each(['classic', 'europe'] as const)('rejects a shared season without senior overlap under %s', async rule => {
+    const result = await opened(puzzle, true);
+    act(() => result.current.setRule(rule));
+    act(() => expect(result.current.addPlayer(pique)).toEqual({ ok: true, club: 'Barcelona' }));
+    expect(result.current.chain).toEqual([toure, pique]);
+    act(() => expect(result.current.addPlayer(yamal)).toEqual({ ok: false, club: null }));
+    expect(result.current.chain).toEqual([toure, pique]);
+    expect(result.current.status).toBe('building');
+    act(() => expect(result.current.addPlayer(busquets)).toEqual({ ok: true, club: 'Barcelona' }));
+    expect(result.current.chain).toEqual([toure, pique, busquets, yamal]);
+    expect(result.current.status).toBe('won');
+  });
+
+  it('keeps the fallback two-step answer and reveal legal', async () => {
+    const result = await opened(puzzle, false);
+    expect(result.current.optimal).toBe(2);
+    act(() => result.current.giveUp());
+    expect(result.current.revealPath).toEqual([
+      { player: toure, club: null },
+      { player: busquets, club: 'Barcelona' },
+      { player: yamal, club: 'Barcelona' },
+    ]);
+    const keys = clubSeasonsOf(careerPlayers, 'classic');
+    expect(shareClub(keys, yamal, pique)).toBeNull();
   });
 });

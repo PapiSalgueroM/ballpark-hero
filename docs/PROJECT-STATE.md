@@ -1,3 +1,9 @@
+### December 16, 2026. Recent admin report fixes
+
+NBA Connect 4 checks verified first-overall draft records even when an older cache rejects the clue. NHL Connect 4 suggests verified goalies alongside skaters. Transfer Path excludes the nonoverlapping Barcelona stints of Gerard Piqué and Lamine Yamal and keeps a valid route through Sergio Busquets. UFC Division opens with eligible fighter suggestions when the search field receives focus.
+
+Club Manager brings focus to the manager name when the dugout form needs it and announces the validation message. The 2015 Barcelona roster recognizes Neymar's verified left-wing role using his existing saved identity. [StatsBomb lineup](https://github.com/statsbomb/open-data/blob/master/data/events/267422.json) · [Archived Barcelona lineup](../scripts/data/missingXiVerified2026-10/shard-3.json)
+
 ### December 9, 2026. Soccer Career Premier League club strength
 
 New modern played careers pin `played-premier-club-strength-2026-v1`. Matchday shows how your club and the next opponent compare with the league's attack and defensive averages. The estimate combines verified results through 2025/26 with modeled preseason form or a pooled promoted-team baseline. Both sides' estimates now affect the six-interval score and carry through save reloads and the finished season. The next Premier League field uses the committed promotion result, including a simulated eighth-place play-off winner. [Strength and source audit](audits/SOCCER-CAREER-PREMIER-STRENGTH-2026-12-09.md)
