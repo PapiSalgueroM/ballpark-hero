@@ -8030,7 +8030,16 @@ export function simulateUCL(state: CareerState, season: SeasonRecord): UCLResult
   let legacyPlayerGoals = 0;
   const usedOpponents = new Set<string>([state.currentClub]);
   const isAttacker = ["ST", "CAM", "LW", "RW"].includes(state.position);
-  const playerShare = tournamentGoalShare(state.position, state.overall) * (1 + scoringForm * 0.25);
+  // Finishing and team progression are distinct. A regular scorer below the
+  // elite bracket can take a larger share of the same team goals. Do not draw
+  // new scores, change qualification or award a proportion of annual goals.
+  const finishingForm = formOverall !== undefined && isAttacker && season.apps > 0
+    && Number.isFinite(season.goals) && Number.isFinite(season.rating)
+    ? clamp((season.goals / season.apps - 0.4) / 0.65, 0, 1)
+      * (0.6 + 0.4 * clamp((season.rating - 6.5) / 1.5, 0, 1))
+    : 0;
+  const playerShare = tournamentGoalShare(state.position, state.overall)
+    * (1 + Math.max(scoringForm, finishingForm) * 0.25);
 
   // Draw the binomial share of the actual goals with the original match roll.
   const playerGoalsFromScore = (goalsFor: number, roll: number) => {

@@ -1,3 +1,4 @@
+import { CupScoringReport } from '@/components/soccer-career/CupScoringReport';
 import { SoccerTransferNoticeTarget } from "@/components/BrokenSaveRestore";
 import { SoccerCareerFrame } from "@/components/soccer-career/SoccerCareerFrame";
 import { CentreMountBoundary, keepTabInside, completedRecordsStorage, SaveMovedNotice, useSoccerPastCareers } from "@/components/soccer-career/SoccerCareerOverlays";
@@ -4347,6 +4348,7 @@ function GameScreen({ career, clubs, resumeGame, onNextSeason, onPlayShieldKick,
                   Simulated leading rival · {career.lastUCLResult.leadingRivalGoals} goal{career.lastUCLResult.leadingRivalGoals === 1 ? "" : "s"}
                 </div>
               )}
+              <CupScoringReport career={career} />
               {career.lastUCLResult.simplified && (
                 <div className="text-[10px] text-muted-foreground">{career.lastUCLResult.simplified}</div>
               )}

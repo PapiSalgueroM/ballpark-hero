@@ -195,3 +195,25 @@ it('decides the modern European Golden Boot on the rival tally and keeps it rare
   expect(strongAwards / strongRuns).toBeGreaterThan(0.5);
   expect(awards / seeds.length).toBeLessThan(0.25);
 });
+
+it('rewards a high-scoring regular below 88 overall without changing the tournament draw', () => {
+  const state = career('Arsenal', 'England', 2026, 83, 'ST');
+  const profile = { type: 'playing', year: 2026, club: 'Arsenal', apps: 42, leagueApps: 33, ovr: 83, rating: 7.3 } as SeasonRecord;
+  const random = vi.spyOn(Math, 'random');
+  let extra = 0;
+  for (const seed of seeds.slice(0, 180)) {
+    const play = (goals: number) => {
+      random.mockImplementation(rngFrom(seed));
+      const cup = simulateUCL(state, { ...profile, goals });
+      const games = [...(cup.firstStage?.stages.flatMap(s => s.games) ?? []), ...cup.matches];
+      return { next: Math.random(), goals: cup.playerGoals, games };
+    };
+    const before = play(14), after = play(41);
+    expect(before.next).toBe(after.next);
+    expect(after.games.map(g => [g.opponent, g.goalsFor, g.goalsAgainst]))
+      .toEqual(before.games.map(g => [g.opponent, g.goalsFor, g.goalsAgainst]));
+    expect(after.games.every((g, i) => g.playerGoals >= before.games[i].playerGoals && g.playerGoals <= g.goalsFor)).toBe(true);
+    extra += after.goals - before.goals;
+  }
+  expect(extra).toBeGreaterThan(50);
+});
