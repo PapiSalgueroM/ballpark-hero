@@ -37,6 +37,7 @@ import type { CentreMoments } from '@/components/season-centre/MomentHost';
 import { useSoccerMoments } from './useSoccerMoments';
 import SeasonCompetitionPanel, { CompetitionNavigation, type CentreScreen } from './SeasonCompetitionPanel';
 import { savedSeasonCompetitions } from '@/lib/soccerSeasonCompetitions';
+import { recordedClubGoals } from '@/lib/soccerCareerClubGoals';
 import { wonNationsLeague } from '@/lib/soccerNationsLeague';
 import { wonClubWorldCup } from '@/lib/soccerClubWorldCup';
 import { readCommunityShield, communityShieldWinningSeasons, readGermanSupercup, germanSupercupWinningSeasons } from '@/lib/soccerCareerExtraCups';
@@ -145,7 +146,7 @@ function eventWords(e: SeasonEvent, us: string, them: string): string {
   return '🔁 You come off';
 }
 
-function soccerSport(keepsSheets: boolean, color: string, role: Exclude<PitchRole, null>, ratingRange: [number, number] | null): CentreSport {
+function soccerSport(keepsSheets: boolean, color: string, role: Exclude<PitchRole, null>, ratingRange: [number, number] | null, additionalCupGoals: number): CentreSport {
   return {
     form: ratingRange ? { head: 'Your season, game by game', label: 'Your match rating in each league game', range: ratingRange } : undefined,
     /* the minutes he was on the pitch are the events file's own window (pitchWindow in soccerEvents.ts) */
@@ -181,7 +182,8 @@ function soccerSport(keepsSheets: boolean, color: string, role: Exclude<PitchRol
     half: so => `First half: ${so.apps} games, ${so.goals ?? 0} goals, ${so.assists ?? 0} assists`,
     bucket: b => {
       const cards = soccerCardLine(b.line.yellow ?? 0, b.line.red ?? 0);
-      return `Cups and other games: ${b.apps} apps, ${b.line.goals ?? 0} goals, ${b.line.assists ?? 0} assists${cards ? `, ${cards}` : ''}`;
+      const goals = (b.line.goals ?? 0) + additionalCupGoals;
+      return `Cups and other games: ${b.apps} apps, ${goals} ${goals === 1 ? 'goal' : 'goals'}, ${b.line.assists ?? 0} assists${cards ? `, ${cards}` : ''}`;
     },
   };
 }
@@ -191,7 +193,7 @@ const RESUME_GAME = 'soccer';
 
 const RESULTS_WORDS = 'Results only: the game does not have a verified table for this league that season.';
 
-function buildModel(row: SeasonRecord, ctx: SoccerSeasonCtx, s: DerivedSeason, moments: CentreMoments | null, color: string, shieldWin: boolean, germanSupercupWin: boolean,
+function buildModel(row: SeasonRecord, goals: number, ctx: SoccerSeasonCtx, s: DerivedSeason, moments: CentreMoments | null, color: string, shieldWin: boolean, germanSupercupWin: boolean,
   promotion: ReturnType<typeof readChampionshipPromotion>): CentreModel {
   const historical = historicalOpponentLabels(row, ctx, s);
   const display = historical ?? belgian2025OpponentLabels(row, s);
@@ -214,7 +216,7 @@ function buildModel(row: SeasonRecord, ctx: SoccerSeasonCtx, s: DerivedSeason, m
     if (world.simulation === 'simulated-partial') notes.push('The Spanish lower division uses the available first-team club pool. Reserve sides are not included.');
     if (world.movement) notes.push(`${world.movement.club} ${world.movement.kind} to ${world.movement.to}.`);
   }
-  if (ctx.goldenBoot) notes.push(`👟 League Golden Boot: ${row.goals} goals in all competitions.`);
+  if (ctx.goldenBoot) notes.push('👟 League Golden Boot.');
   if (ctx.keepsSheets && ctx.position !== 'GK') notes.push(`🧤 ${row.cleanSheets} clean sheets in all competitions.`);
   const cards = soccerCardLine(row.yellowCards, row.redCards);
   if (cards) notes.push(`Discipline: ${cards} in all competitions.`);
@@ -223,7 +225,8 @@ function buildModel(row: SeasonRecord, ctx: SoccerSeasonCtx, s: DerivedSeason, m
   /* the match rating's own lowest and highest value: the two numbers the season was derived with, not a copy of them */
   const rating = SOCCER.totals(row, ctx).find(t => t.key === 'rating');
   const ratingRange: [number, number] | null = rating && rating.kind === 'mean' ? [rating.min, rating.max] : null;
-  const sport = soccerSport(ctx.keepsSheets, color, roleOf(ctx.position), ratingRange);
+  const additionalCupGoals = goals > row.goals ? goals - row.goals : 0;
+  const sport = soccerSport(ctx.keepsSheets, color, roleOf(ctx.position), ratingRange, additionalCupGoals);
   const development = readSeasonRatingPath(row.ratingPath);
   sport.developmentOverall = development ? round => seasonOverallAtRound(development, round, s.games.length) : null;
   return {
@@ -239,7 +242,7 @@ function buildModel(row: SeasonRecord, ctx: SoccerSeasonCtx, s: DerivedSeason, m
     review: {
       tiles: [
         ['Apps', String(row.apps)],
-        ctx.position === 'GK' ? ['Clean sheets', String(row.cleanSheets)] : ['Goals', String(row.goals)],
+        ctx.position === 'GK' ? ['Clean sheets', String(row.cleanSheets)] : ['Goals', String(goals)],
         ['Assists', String(row.assists)],
         ['Avg rating', row.rating.toFixed(1)],
       ],
@@ -313,7 +316,7 @@ function Replays({ career, clubs, onPick, onClose }: { career: CareerState; club
       const ctx = buildSoccerSeasonCtx(career, clubs, row);
       const finish = readLeagueFinish(row);
       const place = finish ? `${ordinal(finish.finish)}${finish.size ? ` of ${finish.size}` : ''}` : null;
-      const tally = career.position === 'GK' ? `${row.cleanSheets} clean sheets` : `${row.goals} goals`;
+      const tally = career.position === 'GK' ? `${row.cleanSheets} clean sheets` : `${recordedClubGoals(career, row)} goals`;
       return {
         id: String(at),
         label: `${row.year}/${String(row.year + 1).slice(-2)} · ${row.club}`,
@@ -366,7 +369,7 @@ function CentreBody({ career, clubs, row, mode, onClose, onCareer, offer, resume
     if (!season) return null;
     const shieldWin = readCommunityShield(row)?.player.title === true && communityShieldWinningSeasons(career.seasons).some(win => win.year === row.year);
     const germanWin = readGermanSupercup(row)?.player.title === true && germanSupercupWinningSeasons(career.seasons).some(win => win.year === row.year);
-    const base = buildModel(ballonDorSeasonForDisplay(career, row), ctx, season, moments, color, shieldWin, germanWin, promotion);
+    const base = buildModel(ballonDorSeasonForDisplay(career, row), recordedClubGoals(career, row), ctx, season, moments, color, shieldWin, germanWin, promotion);
     return calendar.length ? { ...base, calendar: { games: calendar, note: CUP_CALENDAR_NOTE, onCompetition: select } } : base;
   }, [season, career, row, ctx, moments, color, calendar, select, promotion]);
   /* Round 1046: his place in this season. Read once when the season opens; a

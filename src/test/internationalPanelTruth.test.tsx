@@ -66,6 +66,28 @@ describe('the card', () => {
       cleanup();
     }
   });
+
+  it('shows third place and the scored placement match without offering a winner speech', () => {
+    const t = edition(2006, 'Third place');
+    t.bracket.unshift({
+      round: 'TP', slot: 0, home: 'England', away: 'France', homeGoals: 1, awayGoals: 1,
+      pens: true, winner: 'England', mine: true,
+    });
+    t.matches.push({
+      round: 'Third-place match', home: 'England', away: 'France', homeGoals: 1, awayGoals: 1,
+      pens: true, playerGoals: 1, playerAssists: 0, playerRating: 7.2,
+    });
+    const { getByRole, getByText } = card(t);
+    expect(getByText('Third place')).toBeInTheDocument();
+    expect(getByRole('button', { name: /Continue/ })).toBeInTheDocument();
+    fireEvent.click(getByRole('button', { name: /Bracket/ }));
+    expect(getByText('Third-place match')).toBeInTheDocument();
+    expect(getByText('pens')).toBeInTheDocument();
+    fireEvent.click(getByRole('button', { name: /Back/ }));
+    fireEvent.click(getByRole('button', { name: /Your Games/ }));
+    expect(getByText('Third-place match')).toBeInTheDocument();
+    expect(getByText('1G 0A, rated 7.2 · penalties decided it')).toBeInTheDocument();
+  });
 });
 
 describe('the history tile', () => {

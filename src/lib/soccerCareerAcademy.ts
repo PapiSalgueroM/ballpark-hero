@@ -44,7 +44,7 @@ export function hasFirstTeamPlacement(state: CareerState): boolean {
 }
 
 export function withFirstTeamTraining(state: CareerState, booked: boolean): CareerState {
-  if (state.phase !== 'youth' || state.retired) return state;
+  if (state.phase !== 'youth' || state.retired || state.age < 16) return state;
   const next = { ...state };
   if (booked) next.academyPlacementBooked = true;
   else delete next.academyPlacementBooked;
@@ -173,6 +173,7 @@ export function academyHash(text: string): number {
 
 type ReportSave = StatBlock & AcademyFields & {
   position: string; overall: number; playerName: string; age: number; currentClub: string;
+  academyStartAge?: 13;
   seasons: {
     year: number; apps: number; goals: number; assists: number; cleanSheets: number; type?: string;
     age?: number; club?: string; ratingPath?: readonly number[]; academyReport?: AcademyReportReceipt;
@@ -290,14 +291,19 @@ export function buildAcademyReport(before: ReportSave, after: ReportSave, potent
   const naturalAfter = allocOverall(focus ? { ...after, [focus.key]: after[focus.key] - focus.added } : after, after.position);
   const tier = perSkill >= VERDICT_BIG ? "big" : perSkill >= VERDICT_SOLID ? "solid" : perSkill >= VERDICT_QUIET ? "quiet"
     : naturalAfter >= potential - ACADEMY_FOCUS_NEAR ? "flatCeiling" : "flat";
+  const earlyYear = after.academyStartAge === 13 && after.age < 17;
+  const group = after.age <= 14 ? 'under 14s' : 'under 16s';
+  const youthVerdict = perSkill >= VERDICT_SOLID
+    ? "Your academy coach sees good progress in your age group."
+    : "Your academy coach wants to see another year of development.";
   return {
     year: row.year, age: after.age, club: after.currentClub, lines,
     overallBefore, overallAfter: after.overall, focus,
     ...(ratingPath ? { ratingPath } : {}),
     apps: row.apps, goals: row.goals, assists: row.assists, cleanSheets: row.cleanSheets,
     keeper: after.position === "GK",
-    cupStage, cupLine: ACADEMY_CUP_STAGES[cupStage],
-    verdict: VERDICTS[tier][(h >>> 8) & 1],
+    cupStage, cupLine: earlyYear ? ACADEMY_CUP_STAGES[cupStage].replace('under 18s', group) : ACADEMY_CUP_STAGES[cupStage],
+    verdict: earlyYear ? youthVerdict : VERDICTS[tier][(h >>> 8) & 1],
   };
 }
 

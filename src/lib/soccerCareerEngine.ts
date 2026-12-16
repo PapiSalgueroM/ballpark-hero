@@ -187,6 +187,8 @@ import { getBootEvents } from "./soccerCareerBoot";
    here, so this is a one way edge. */
 import { academyCohortPreview, bookedAcademyCohort, settleAcademyCohort, type AcademyCohortCancellation, type AcademyCohortChoice, type AcademyCohortPreview, type AcademyCohortReceipt } from './soccerCareerAcademyCohort';
 import { academyPlacementOf, academyReportReceipt, applyAcademyFocus, hasFirstTeamPlacement, PLACEMENT_SENIOR_GAMES, PLACEMENT_YOUTH_GAMES, type AcademyReportReceipt } from "./soccerCareerAcademy";
+import { agencyClients, type AgencyState } from './soccerAgencyMarket';
+import { earlyAcademyRating, type YouthInternational } from "./soccerCareerYouth";
 /* Round 1047: the Season Centre's moments ledger. momentsSave imports
    nothing, so this is a one way edge too. */
 import { readSeasonMoments, type SeasonMomentsSave } from "./season/momentsSave";
@@ -540,7 +542,7 @@ export interface LegacyResult {
   breakdown: { label: string; points: number }[];
 }
 
-export type PostRetirementChoice = "retire" | "manager" | "pundit" | "owner";
+export type PostRetirementChoice = "retire" | "agent" | "manager" | "pundit" | "owner";
 
 /* ─── Pundit System ─── */
 export interface PunditState {
@@ -1006,6 +1008,13 @@ export interface CareerState {
   programme?: SoccerProgrammeState;
   cupFirstRotation?: CupFirstRotationPlan;
   loyaltyContracts?: SoccerLoyaltyState;
+  wageReview?: {
+    year: number;
+    club: string;
+    previous: number;
+    asked: number;
+    response: 'accepted' | 'minutes' | 'form' | 'budget';
+  };
   chanceWheel?: CareerChanceWheelReceipt;
   transferBrief?: SoccerTransferBrief;
   playerName: string;
@@ -1063,7 +1072,7 @@ export interface CareerState {
   frozenOut?: number;
   /** Consecutive seasons that finished below the club's bar. */
   badSeasonStreak?: number;
-  phase: "youth" | "contract_offer" | "playing" | "shield_kick" | "continental_final" | "played_league" | "newspaper" | "season_summary" | "transfer_window" | "random_events" | "international_debut" | "world_cup" | "rivalry_event" | "ballon_dor" | "retirement_ceremony" | "retirement_suggestion" | "post_retirement" | "manager_season" | "pundit_season" | "owner_season" | "social_media_action" | "moral_dilemma" | "red_card_appeal_result" | "rehab_choice" | "retired";
+  phase: "youth" | "contract_offer" | "playing" | "shield_kick" | "continental_final" | "played_league" | "newspaper" | "season_summary" | "transfer_window" | "random_events" | "international_debut" | "world_cup" | "rivalry_event" | "ballon_dor" | "retirement_ceremony" | "retirement_suggestion" | "post_retirement" | "manager_season" | "pundit_season" | "agent_season" | "owner_season" | "social_media_action" | "moral_dilemma" | "red_card_appeal_result" | "rehab_choice" | "retired";
   pendingAppealResult: { success: boolean; banLength: number } | null;
   /** Unserved club match bans. Absent on old saves and when no ban is pending. */
   pendingSuspensionMatches?: number;
@@ -1152,6 +1161,7 @@ export interface CareerState {
   // Retirement & Legacy
   legacy: LegacyResult | null;
   postRetirementChoice: PostRetirementChoice | null;
+  agentState?: AgencyState;
   managerState: ManagerState | null;
   punditState: PunditState | null;
   ownerState: OwnerState | null;
@@ -1239,6 +1249,9 @@ export interface CareerState {
   dirtyMoney?: number;       // millions of unexplained income. Spends like cash, feeds heat every season
   prisonSeasons?: number;    // >0 = doing time. Season is skipped, stats rot, papers feast
   academyClubName?: string;  // parent club of the academy you came up at (no " Youth" suffix)
+  academyStartAge?: 13;
+  competitiveAwards?: true;
+  youthInternationals?: YouthInternational[];
   academyPlacementBooked?: true;
   academyCohortChoice?: AcademyCohortChoice;
   academyCohortBooking?: AcademyCohortPreview;
@@ -1358,7 +1371,7 @@ export function trainingStatFor(position: string, drill: TrainingDrill): { stat:
 
 export function trainingAvailable(s: CareerState): boolean {
   if (s.retired) return false;
-  if (["retired", "post_retirement", "manager_season", "pundit_season", "owner_season", "retirement_ceremony"].includes(s.phase)) return false;
+  if (["retired", "post_retirement", "manager_season", "pundit_season", "agent_season", "owner_season", "retirement_ceremony"].includes(s.phase)) return false;
   const year = s.seasons[s.seasons.length - 1]?.year ?? 0;
   return s.trainingSeasonYear !== year;
 }
@@ -2924,13 +2937,13 @@ export function archiveSeasonStory(s: CareerState): CareerStorySeason[] {
  * suggestion or played out a farewell he announced, and all 720 were alive at
  * 26 and 27; bans, drug test bans, trials and prison years all played on.
  */
-const POST_CAREER_PHASES: CareerState["phase"][] = ["retirement_ceremony", "post_retirement", "retired", "manager_season", "pundit_season", "owner_season"];
+const POST_CAREER_PHASES: CareerState["phase"][] = ["retirement_ceremony", "post_retirement", "retired", "manager_season", "pundit_season", "agent_season", "owner_season"];
 function reconcileRetirement(s: CareerState): boolean {
   /* A state with no flag at all (a hand built harness fixture; the loader refuses a save like that) says
      nothing about the pair, so it is left alone. */
   if (typeof s.retired !== "boolean") return false;
   const post = POST_CAREER_PHASES.includes(s.phase);
-  const backed = !!(s.legacy || s.postRetirementChoice || s.managerState || s.punditState || s.ownerState
+  const backed = !!(s.legacy || s.postRetirementChoice || s.managerState || s.punditState || s.agentState || s.ownerState
     || s.seasons?.some(row => row?.type === "retired"));
   /* The old summary hop wrote the flag AND the retired screen, a pair that agrees. Every real road to that
      screen leaves a legacy or a chosen after career, so the screen with nothing behind it is the stray flag's
@@ -4569,6 +4582,14 @@ function wageForTier(tier: number, overall: number, draw = rand): number {
   return draw(500, 5000);
 }
 
+/** Use the same bands as transfer offers without consuming an offer draw. */
+export function clubWeeklyPayRange(tier: number, overall: number) {
+  return {
+    low: wageForTier(tier, overall, low => low),
+    high: wageForTier(tier, overall, (_, high) => high),
+  };
+}
+
 export function formatWage(wage: number): string {
   /* Round 258: same trick as formatNetWorth. Build in euros, convert on the
      way out, so the wage slip follows the player's chosen currency and the
@@ -5139,14 +5160,25 @@ export function initCareer(
      only when that club is in the start year's list; without it the draw
      below runs exactly as it always has. */
   academyName?: string | null,
+  academyStartAge?: 13,
 ): CareerState {
   const yearClubs = adjustClubsForYear(clubs, startYear).filter(club => careerClubAllowed(club));
   const academyClub = (academyName ? yearClubs.find(c => c.name === academyName) : undefined)
     ?? getYouthAcademyClub(yearClubs, nationality, overall);
   // Round 80: one text waiting on day one so the phone is alive immediately
-  const seedTexts = pickPhoneTexts(16, "youth", [], 1);
+  const age = academyStartAge === 13 ? 13 : 16;
+  const seedTexts = pickPhoneTexts(age, "youth", [], 1);
+  if (age === 13) {
+    stats = {
+      pace: earlyAcademyRating(stats.pace), shooting: earlyAcademyRating(stats.shooting), passing: earlyAcademyRating(stats.passing),
+      dribbling: earlyAcademyRating(stats.dribbling), defending: earlyAcademyRating(stats.defending), physical: earlyAcademyRating(stats.physical),
+      reflexes: earlyAcademyRating(stats.reflexes),
+    };
+    overall = earlyAcademyRating(overall);
+  }
   const created: CareerState = {
-    playerName, nationality, position, era, age: 16,
+    playerName, nationality, position, era, age,
+    ...(age === 13 && { academyStartAge: 13 as const }),
     // Round 78: the hidden ceiling this career will fight to reach.
     // Round 79: clamped above the final overall, since the point-spend build
     // editor can nudge a keeper's overall a few points past the roll.
@@ -5169,14 +5201,14 @@ export function initCareer(
     })),
     currentClub: `${academyClub.name} Youth`, currentClubCountry: academyClub.country,
     currentClubTier: academyClub.tier, currentClubColor: academyClub.color, currentLeague: academyClub.league,
-    contractYearsLeft: 2, weeklyWage: 500, marketValue: 0.1, ...stats, overall,
+    contractYearsLeft: age === 13 ? 0 : 2, weeklyWage: age === 13 ? 0 : 500, marketValue: 0.1, ...stats, overall,
     seasons: [{
-      year: startYear, age: 16, club: `${academyClub.name} Youth`, clubCountry: academyClub.country, clubTier: academyClub.tier,
+      year: startYear, age, club: `${academyClub.name} Youth`, clubCountry: academyClub.country, clubTier: academyClub.tier,
       apps: 0, goals: 0, assists: 0, cleanSheets: 0, yellowCards: 0, redCards: 0, rating: 0,
       leagueTitle: false, domesticCup: false, championsLeague: false, worldCup: false, ballonDor: false, ballonDorRank: null, type: "youth",
       intApps: 0, intGoals: 0, intAssists: 0, intRating: 0, tournament: null, tournamentResult: null,
     }],
-    events: [`📋 Joined ${academyClub.name} Youth Academy aged 16`],
+    events: [`📋 Joined ${academyClub.name} Youth Academy aged ${age}`],
     retired: false, phase: "youth", pendingOffers: [], pendingSummary: null, transferSituation: null, loan: null, pendingLoanOffers: null,
     pendingEvents: [], lastEventId: null, statBoostNextSeason: {}, pendingNews: [],
     internationalCareer: false, sponsorDeal: null, totalEarnings: 0,
@@ -6748,8 +6780,9 @@ function settleProSeason(
   if (poyCoin + puskasCoin + bootCoin + gloveCoin + youngCoin + uefaCoin + comebackCoin + fairCoin < 0) s.events.push("");
 
 
-  const totalGoals = s.seasons.reduce((sum, ss) => sum + ss.goals, 0) + season.goals;
-  const totalApps = s.seasons.reduce((sum, ss) => sum + ss.apps, 0) + season.apps;
+  const careerRows = careerTotalSeasons(s.seasons);
+  const totalGoals = careerRows.reduce((sum, ss) => sum + ss.goals, 0) + season.goals;
+  const totalApps = careerRows.reduce((sum, ss) => sum + ss.apps, 0) + season.apps;
   const openingPlayer = germanMatch?.player ?? shieldMatch?.player;
   const recordedGoals = totalGoals + (openingPlayer?.goals ?? 0) + (clubWorldCup?.goals ?? 0);
   const recordedApps = totalApps + (openingPlayer?.apps ?? 0) + (clubWorldCup?.apps ?? 0);
@@ -8476,6 +8509,7 @@ let lastJudged: { year: number; names: string[] } | null = null;
 export function lastBallonDorJudged(): { year: number; names: string[] } | null { return lastJudged; }
 
 function calculateBallonDor(state: CareerState, season: SeasonRecord, year: number, world?: WorldSeason): BallonDorResult {
+  const competitive = state.competitiveAwards === true;
   const eraTopClubs = getEraTopClubs(year);
   const eraLeagues = getEraLeagueClubs(year);
 
@@ -8595,8 +8629,14 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
     for (const star of eraStars.slice(0, eraCount)) {
       if (usedNames.has(star.name)) continue;
       usedNames.add(star.name);
-      const goals = rand(star.baseGoals[0], star.baseGoals[1]);
-      const assistRoll = Math.random();
+      // Added season-specific entries compete under the same points rules,
+      // without shifting the seeded draws of the established contenders.
+      const random = star.seasonOnly
+        ? keyedRng(`${soccerDeckIdentity(state)}|${year}|${star.name}|season-contender`)
+        : Math.random;
+      const draw = (min: number, max: number) => Math.floor(random() * (max - min + 1)) + min;
+      const goals = draw(star.baseGoals[0], star.baseGoals[1]);
+      const assistRoll = random();
       /* Round 130: if the sim has moved him, he is at the club the sim moved
          him to. One truth, shared with the phone's transfer feed. */
       const starClub = worldClubOf(state, star.name) ?? star.club;
@@ -8606,9 +8646,9 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
       const starIntl = intlHonour(star.nationality);
       if (starIntl) trophies.push(starIntl);
 
-      const overall = clamp(82 + star.power + rand(-2, 2), 78, 96);
+      const overall = clamp(82 + star.power + draw(-2, 2), 78, 96);
       const { assists, performance } = simulatedBallotLine(`${soccerDeckIdentity(state)}|${year}|${star.name}|ballot`, star.position, overall, 1, goals, assistRoll);
-      const pts = calcBdorPoints(goals, assists, overall, 1, trophies, starClub, eraTopClubs, ballotRolePoints(star.position, 1, assists, performance)) + star.power * rand(1, 3);
+      const pts = calcBdorPoints(goals, assists, overall, 1, trophies, starClub, eraTopClubs, ballotRolePoints(star.position, 1, assists, performance)) + (competitive ? 0 : star.power) * draw(1, 3);
       allNomineeData.push({
         name: star.name, nationality: star.nationality, position: star.position,
         club: starClub, points: pts, goals, assists, trophies, performance, isPlayer: false,
@@ -8751,7 +8791,7 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
 
   // DIFFICULTY: Boost top NPC so there's always a strong rival for the award,
   // but never against a dominant player season (that was the snub machine).
-  if (allNomineeData.length >= 2 && !playerDominant) {
+  if (!competitive && allNomineeData.length >= 2 && !playerDominant) {
     // Give the top NPC a random bonus to make winning harder
     allNomineeData[0].points += rand(5, 15);
     if (allNomineeData[1]) allNomineeData[1].points += rand(2, 8);
@@ -8762,7 +8802,11 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
   // nomination gate (points > 45) could not be cleared by goals alone, because
   // goals are capped at 28 points, so a 45-goal trophyless season was not even
   // NOMINATED. That was the purest form of the snub the owner reported.
-  const playerInTop10 = playerCanContend && (playerNominated || playerDominant || statMonster);
+  // The optional competitive ballot uses the same point formula for every
+  // candidate. Ties at the cutoff keep the incumbent, like the shared sort.
+  const playerInTop10 = competitive
+    ? playerCanContend && playerPoints > (allNomineeData[SOCCER_BALLON_DOR.award.shortlistSize - 1]?.points ?? 0)
+    : playerCanContend && (playerNominated || playerDominant || statMonster);
 
   /* Round 834: the shortlist, the seating, the ranking after every rule and the
      wider top 30 are the shared awards night's (careerAwardsNight.ts). What
@@ -8793,7 +8837,7 @@ function calculateBallonDor(state: CareerState, season: SeasonRecord, year: numb
         });
       }
     },
-    verdicts: [
+    verdicts: competitive ? [] : [
       // Round 54: a dominant season is untouchable. If the raw numbers say the
       // player owned the year, they lift the trophy, even if a filler nominee
       // landed above them on a technicality.
@@ -9595,8 +9639,17 @@ export function generateRivalrySummary(state: CareerState): RivalrySummary | nul
 }
 
 /* ─── Totals ─── */
+/** Both starts count the final academy year. Earlier development stays in the timeline. */
+function careerTotalSeasons(seasons: SeasonRecord[]) {
+  const opening = seasons[0];
+  return opening?.type === "youth" && opening.age === 13
+    ? seasons.filter(season => season.type !== "youth" || season.age >= 17)
+    : seasons;
+}
+
 export function getCareerTotals(seasons: SeasonRecord[]) {
-  const totals = seasons.reduce((t, s) => ({
+  const rows = careerTotalSeasons(seasons);
+  const totals = rows.reduce((t, s) => ({
     apps: t.apps + s.apps, goals: t.goals + s.goals, assists: t.assists + s.assists,
     cleanSheets: t.cleanSheets + s.cleanSheets, yellowCards: t.yellowCards + s.yellowCards, redCards: t.redCards + s.redCards,
     leagueTitles: t.leagueTitles + (s.leagueTitle ? 1 : 0), domesticCups: t.domesticCups + (s.domesticCup ? 1 : 0),
@@ -9609,7 +9662,7 @@ export function getCareerTotals(seasons: SeasonRecord[]) {
     // Round 972: a continental club cup outside UEFA, never a Champions League.
     clubCups: t.clubCups + (s.clubCupTitle ? 1 : 0),
   }), { apps: 0, goals: 0, assists: 0, cleanSheets: 0, yellowCards: 0, redCards: 0, leagueTitles: 0, domesticCups: 0, championsLeagues: 0, worldCups: 0, ballonDors: 0, continentalCups: 0, clubCups: 0, nationsLeagues: 0 });
-  return { ...totals, communityShields: countCommunityShields(seasons), germanSupercups: countGermanSupercups(seasons), clubWorldCups: Number(seasons.some(wonClubWorldCup)) };
+  return { ...totals, communityShields: countCommunityShields(rows), germanSupercups: countGermanSupercups(rows), clubWorldCups: Number(rows.some(wonClubWorldCup)) };
 }
 
 /* ─── Legacy Calculation ─── */
@@ -9857,6 +9910,13 @@ export function choosePostRetirement(prev: CareerState, choice: PostRetirementCh
     return s;
   }
   
+  if (choice === "agent") {
+    if (!prev.retired || (prev.phase !== "retirement_ceremony" && prev.phase !== "post_retirement") || prev.postRetirementChoice) return prev;
+    s.phase = "agent_season";
+    s.agentState = { season: 1, reputation: 50, completed: 0, fees: 0, clients: agencyClients(prev, 1, 50) };
+    return s;
+  }
+
   if (choice === "pundit") {
     s.isPundit = true;
     s.punditState = {
@@ -9926,7 +9986,7 @@ export function choosePostRetirement(prev: CareerState, choice: PostRetirementCh
  * So every season in the dugout, the studio or the boardroom runs one season of
  * market, on the same calendar the manager's awards already use.
  */
-function applyRetirementMoneySeason(s: CareerState, seasonsSinceRetiring: number): void {
+export function applyRetirementMoneySeason(s: CareerState, seasonsSinceRetiring: number): void {
   const year = (s.seasons[s.seasons.length - 1]?.year ?? 2024) + Math.max(1, seasonsSinceRetiring);
   recordSoccerHistoricalArrivals(s, year);
   const tick = moneySeasonTick(s, year);

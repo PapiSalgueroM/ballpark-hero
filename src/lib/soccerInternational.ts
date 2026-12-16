@@ -271,7 +271,7 @@ export interface TournamentFormat {
    *  from, the knockout round it opens with, and, for a World Cup, who fills
    *  it. Absent on a format built before the history existed. */
   periodId?: string;
-  firstRound?: IntlRound;
+  firstRound?: ChampionshipRound;
   fieldMix?: { places: Record<Confederation, number>; open: number };
   /** Copa America only: where the invited guests come from. */
   guestsFrom?: Confederation;
@@ -438,7 +438,8 @@ export function poissonGoals(mean: number, random: () => number): number {
 
 /* ─── Types the rest of the game sees ────────────────────────────────────── */
 
-export type IntlRound = 'R32' | 'R16' | 'QF' | 'SF' | 'F';
+type ChampionshipRound = 'R32' | 'R16' | 'QF' | 'SF' | 'F';
+export type IntlRound = ChampionshipRound | 'TP';
 
 export interface IntlTie {
   round: IntlRound;
@@ -585,7 +586,8 @@ export interface IntlTournament {
   champion: string;
   runnerUp: string;
   /** "Did Not Qualify" | "Not Selected" | "Group Stage" | "Round of 32" |
-      "Round of 16" | "Quarter-final" | "Semi-final" | "Runner-up" | "Winner" */
+      "Round of 16" | "Quarter-final" | "Semi-final" | "Third place" |
+      "Fourth place" | "Runner-up" | "Winner" */
   myResult: string;
   matches: IntlMatch[];
   playerApps: number;
@@ -933,18 +935,35 @@ function buildField(fmt: TournamentFormat, nation: string, qualified: boolean, r
 
 /* ─── The tournament ─────────────────────────────────────────────────────── */
 
-const KO_ORDER: IntlRound[] = ['R32', 'R16', 'QF', 'SF', 'F'];
+const KO_ORDER: ChampionshipRound[] = ['R32', 'R16', 'QF', 'SF', 'F'];
 
-const EXIT_LABEL: Record<IntlRound, string> = {
+const EXIT_LABEL: Record<ChampionshipRound, string> = {
   R32: 'Round of 32', R16: 'Round of 16', QF: 'Quarter-final', SF: 'Semi-final', F: 'Runner-up',
 };
 
 /** The knockout round a field of n teams starts in. */
-function firstRoundFor(n: number): IntlRound {
+function firstRoundFor(n: number): ChampionshipRound {
   if (n >= 32) return 'R32';
   if (n >= 16) return 'R16';
   if (n >= 8) return 'QF';
   return 'SF';
+}
+
+// Read the semifinal losers' fixtures in the edition results and the
+// competition histories cited in intlFormatHistory.ts. Select the recent
+// real edition for tournaments played in a shifted summer in-game.
+// https://github.com/martj42/international_results/blob/master/results.csv
+// https://github.com/openfootball/worldcup/blob/master/2022--qatar/cup_finals.txt
+function playsThirdPlaceMatch(fmt: TournamentFormat, year: number): boolean {
+  if (fmt.kind === 'World Cup') return true;
+  switch (fmt.confederation) {
+    case 'CONMEBOL': return year >= 1993;
+    case 'CAF': return true;
+    case 'AFC': return year < 2019;
+    case 'CONCACAF': return year === 1992 || year === 1996 || year === 2004 || year === 2016;
+    case 'OFC': return year === 2000 || year === 2012 || year >= 2024;
+    default: return false;
+  }
 }
 
 function leadingTournamentRival(
@@ -996,13 +1015,14 @@ export function simulateTournament(
 
   const matches: IntlMatch[] = [];
   const lift = playerLift(myForm);
-  const recordPlayerMatch = (round: string, home: string, away: string, score: ReturnType<typeof simMatch>) => {
+  const recordPlayerMatch = (round: string, home: string, away: string, score: ReturnType<typeof simMatch>, placementRandom?: () => number) => {
     if (!myForm) return;
     const reserve = squad?.role === 'Squad player';
     const keeper = myForm.position === 'GK';
     const appearance = !reserve || keyedRng(`international-appearance|${year}|${nation}|${home}|${away}|${round}`)() < (keeper ? 0.18 : 0.5);
     // Keep the existing stats draws even when a reserve stays on the bench.
-    const stats = playerMatchStats(myForm, home === nation ? score.a : score.b, Math.random, false, internationalShareOfMatch(myForm, squad?.role ?? null));
+    const stats = playerMatchStats(myForm, home === nation ? score.a : score.b, placementRandom ?? Math.random,
+      placementRandom !== undefined, internationalShareOfMatch(myForm, squad?.role ?? null));
     if (appearance) matches.push({
       round, home, away, homeGoals: score.a, awayGoals: score.b, pens: score.pens,
       playerGoals: stats.goals, playerAssists: stats.assists, playerRating: stats.rating,
@@ -1105,6 +1125,24 @@ export function simulateTournament(
     ? (finalTie.winner === finalTie.home ? finalTie.away : finalTie.home)
     : '';
 
+  // World finals and Club Manager replays keep their original draw sequence.
+  if (!managerFixtures && finalTie && playsThirdPlaceMatch(fmt, year)) {
+    const semifinalists = bracket.filter(tie => tie.round === 'SF');
+    if (semifinalists.length === 2) {
+      const [home, away] = semifinalists.map(tie => tie.winner === tie.home ? tie.away : tie.home);
+      const seed = semifinalists.map(tie => `${tie.winner}|${tie.homeGoals}|${tie.awayGoals}`).join('|');
+      const random = keyedRng(`international-third-place|${fmt.name}|${year}|${home}|${away}|${seed}`);
+      const score = simMatch(strength[home] ?? 70, strength[away] ?? 70, true,
+        home === nation ? lift : 0, away === nation ? lift : 0, random);
+      const mine = home === nation || away === nation;
+      bracket.splice(bracket.indexOf(finalTie), 0, {
+        round: 'TP', slot: 0, home, away, homeGoals: score.a, awayGoals: score.b,
+        pens: score.pens, winner: score.aWins ? home : away, mine,
+      });
+      if (mine) recordPlayerMatch('Third-place match', home, away, score, random);
+    }
+  }
+
   /* Where I finished. */
   let myResult: string;
   if (!qualified) myResult = 'Did Not Qualify';
@@ -1115,7 +1153,9 @@ export function simulateTournament(
     if (!myTies.length) myResult = 'Group Stage';
     else {
       const last = myTies[myTies.length - 1];
-      myResult = last.winner === nation ? 'Runner-up' : EXIT_LABEL[last.round];
+      const wonLastMatch = last.winner === nation;
+      if (last.round === 'TP') myResult = wonLastMatch ? 'Third place' : 'Fourth place';
+      else myResult = wonLastMatch ? 'Runner-up' : EXIT_LABEL[last.round];
     }
   }
 
@@ -1128,7 +1168,8 @@ export function simulateTournament(
   const leadingRivalGoals = playerApps ? leadingTournamentRival(tables, bracket, nation, playerGoals, year) : undefined;
   const goldenBoot = leadingRivalGoals !== undefined && playerGoals > leadingRivalGoals;
   const bestPlayer = playerApps >= 4 && playerAvgRating >= 7.6
-    && (myResult === 'Winner' || myResult === 'Runner-up' || myResult === 'Semi-final');
+    && (myResult === 'Winner' || myResult === 'Runner-up' || myResult === 'Semi-final'
+      || myResult === 'Third place' || myResult === 'Fourth place');
 
   return {
     year, name: fmt.name, short: fmt.short, kind: fmt.kind,

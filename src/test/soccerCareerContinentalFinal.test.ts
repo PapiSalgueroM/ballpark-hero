@@ -8,6 +8,7 @@ import {
 } from '@/lib/soccerCareerEngine';
 import { previewContinentalFinal } from '@/lib/soccerCareerContinentalShootout';
 import { playedLeagueView } from '@/lib/soccerCareerPlayedLeague';
+import { recordedClubGoals } from '@/lib/soccerCareerClubGoals';
 import { isSoccerCareerSave, parseSoccerCareerSave, serializeSoccerCareerSave } from '@/lib/soccerCareerSave';
 
 const clubs = FALLBACK_CLUBS;
@@ -150,6 +151,42 @@ it('carries a late goal from its league fixture into the archive and the followi
     return [final.receipt?.finalScore, row.leagueFinish, row.goals, next.qualified];
   });
   expect(outcomes).toEqual([[[2, 1], 4, 20, true], [[1, 1], 5, 19, false]]);
+});
+
+it('combines verified league and European goals without changing the archived match or season', () => {
+  const { result } = seeded(3, () => {
+    const stats = { pace: 79, shooting: 79, passing: 79, dribbling: 79, defending: 79, physical: 79, reflexes: 79 };
+    const academy = initCareer('Goal consistency witness', 'England', 'CB', '2026', stats, 79, 2026, clubs, null, 86, null, null, 'Arsenal');
+    const offers = advanceYouthYear(academy, clubs, true);
+    const offer = offers.pendingOffers.find(item => item.isHomegrown)!;
+    let career = advanceProSeason(acceptOffer(offers, offer), clubs, true, false, false, true);
+    const prior = career.seasons;
+    for (let step = 0; step < 12; step++) {
+      const view = readPendingPlayedLeague(career)!;
+      if (view.state === 'finished') {
+        return { career: advanceCareerPlayedLeague(career, clubs, { kind: 'finish' }), prior, leagueGoals: view.stats.goals };
+      }
+      if (view.pending) career = advanceCareerPlayedLeague(career, clubs, { kind: 'goal', id: view.pending.id, choice: 'fast' });
+      else if (view.defensePending) career = advanceCareerPlayedLeague(career, clubs, { kind: 'defense', id: view.defensePending.id, choice: 'fast' });
+      else if (view.tiebreak) career = advanceCareerPlayedLeague(career, clubs, { kind: 'tiebreak', id: view.tiebreak.id });
+      else career = advanceCareerPlayedLeague(career, clubs, { kind: 'next-decision' });
+    }
+    throw new Error('Seeded Premier League season did not finish');
+  });
+  const career = reload(result.career);
+  const season = last(career);
+  expect(season).toMatchObject({ goals: 5, clubCupRun: { playerGoals: 3 } });
+  expect(result.leagueGoals).toBe(4);
+  expect(playedLeagueView(readCareerPlayedLeague(season)!)).toMatchObject({ stats: { goals: 4 } });
+  expect(career.seasons.slice(0, -1)).toEqual(result.prior);
+  const before = serializeSoccerCareerSave(career, 1);
+  const draws = vi.spyOn(Math, 'random');
+  try {
+    expect(recordedClubGoals(career, season)).toBe(7);
+    expect(recordedClubGoals(career, { ...season, playedLeagueStrengthSeal: 'damaged' })).toBe(5);
+    expect(serializeSoccerCareerSave(career, 1)).toBe(before);
+    expect(draws).not.toHaveBeenCalled();
+  } finally { draws.mockRestore(); }
 });
 
 it('moves the club to the Championship only if its completed table puts it in the bottom three', () => {

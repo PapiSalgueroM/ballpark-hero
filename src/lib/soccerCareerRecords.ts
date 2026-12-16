@@ -1,6 +1,7 @@
 import type { CareerState, SeasonRecord } from './soccerCareerEngine';
 import { readCupRun } from './soccerCareerCup';
-import { savedClubCampaign } from './soccerSeasonCompetitions';
+import { savedClubCampaign, savedClubCampaignScoring } from './soccerSeasonCompetitions';
+import { recordedClubGoals } from './soccerCareerClubGoals';
 import { readClubWorldCup } from './soccerClubWorldCup';
 import { readNationsLeagueCampaign } from './soccerNationsLeague';
 
@@ -15,6 +16,7 @@ interface CareerRecordSeason {
   season: SeasonRecord;
   index: number;
 }
+type ClubRecordSeason = CareerRecordSeason & { goals: number };
 export interface ClubStint {
   club: string;
   parent: string | null;
@@ -24,7 +26,7 @@ export interface ClubStint {
   goals: number;
   assists: number;
   cleanSheets: number;
-  rows: CareerRecordSeason[];
+  rows: ClubRecordSeason[];
 }
 
 function savedLeagueApps(season: SeasonRecord) {
@@ -48,9 +50,10 @@ export function careerRecordAppearances(season: SeasonRecord, seniorSeasons: rea
 }
 
 /** Only the senior club record, never academy or post-retirement work. */
-export function careerRecordBook(career: Pick<CareerState, 'seasons' | 'position'>) {
+export function careerRecordBook(career: Pick<CareerState, 'seasons' | 'position'> & Partial<Pick<CareerState, 'lastUCLResult'>>) {
   const rows = career.seasons.map((season, index) => ({ season, index })).filter(r => r.season.type === 'playing')
-    .filter(r => !(r.season.clubTier === 99 && r.season.apps === 0 && !r.season.clubCountry));
+    .filter(r => !(r.season.clubTier === 99 && r.season.apps === 0 && !r.season.clubCountry))
+    .map(row => ({ ...row, goals: recordedClubGoals(career, row.season) }));
   const stints: ClubStint[] = [];
   for (const row of rows) {
     const season = row.season;
@@ -61,7 +64,8 @@ export function careerRecordBook(career: Pick<CareerState, 'seasons' | 'position
       stints.push(stint);
     }
     stint.lastYear = season.year;
-    for (const stat of ['apps', 'goals', 'assists', 'cleanSheets'] as const) stint[stat] += season[stat];
+    for (const stat of ['apps', 'assists', 'cleanSheets'] as const) stint[stat] += season[stat];
+    stint.goals += row.goals;
     stint.rows.push(row);
   }
   const bests: CareerBest[] = [];
@@ -74,10 +78,11 @@ export function careerRecordBook(career: Pick<CareerState, 'seasons' | 'position
     { stat: 'rating', label: 'Best season rating', minApps: 10 },
   ];
   for (const { stat, label, minApps } of stats) {
-    const eligible = rows.filter(r => r.season.apps >= minApps && r.season[stat] > 0);
+    const statValue = (row: ClubRecordSeason) => stat === 'goals' ? row.goals : row.season[stat];
+    const eligible = rows.filter(r => r.season.apps >= minApps && statValue(r) > 0);
     if (!eligible.length) continue;
-    const value = Math.max(...eligible.map(r => r.season[stat]));
-    const tied = eligible.filter(r => r.season[stat] === value);
+    const value = Math.max(...eligible.map(statValue));
+    const tied = eligible.filter(r => statValue(r) === value);
     bests.push({ label, value, season: tied[0].season, index: tied[0].index, ties: tied.length });
   }
   const totals = stints.reduce((sum, s) => ({ apps: sum.apps + s.apps, goals: sum.goals + s.goals, assists: sum.assists + s.assists, cleanSheets: sum.cleanSheets + s.cleanSheets }), { apps: 0, goals: 0, assists: 0, cleanSheets: 0 });
@@ -136,14 +141,12 @@ export function careerCompetitionRecords(career: Pick<CareerState, 'seasons' | '
       });
     }
     const run = savedClubCampaign(career, season);
-    if (run) {
-      const matches = [...(run.firstStage?.stages ?? []).flatMap(stage => stage.games), ...run.matches];
-      const savedGoals = matches.reduce((sum, match) => sum + match.playerGoals, 0);
-      const maxAssists = matches.reduce((sum, match) => sum + match.goalsFor - match.playerGoals, 0);
-      const assists = count(run.playerAssists) && run.playerAssists <= maxAssists && run.playerAssists <= season.assists ? run.playerAssists : null;
-      if (matches.length && savedGoals === run.playerGoals) add(club, run.competition ?? 'Champions League', {
+    const scoring = run && savedClubCampaignScoring(run);
+    if (run && scoring) {
+      const assists = count(run.playerAssists) && run.playerAssists <= scoring.maxAssists && run.playerAssists <= season.assists ? run.playerAssists : null;
+      add(club, run.competition ?? 'Champions League', {
         year: season.year, season: true, team: season.club, result: run.result, topScorer: run.isTopScorer,
-        goals: savedGoals, apps: null, assists,
+        goals: scoring.goals, apps: null, assists,
       });
     }
     const worldCup = readClubWorldCup(season);
