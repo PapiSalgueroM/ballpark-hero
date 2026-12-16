@@ -121,8 +121,10 @@ try {
       await snapshot('role-' + width);
     }
     await btn('Development').click();
+    await noOverflow(path + ' staff candidates');
     await career.getByRole('button', { name: /Hire specialist/ }).first().click();
     assert.equal((await resume(path)).staff, 0);
+    await career.getByText('Specialist active · 0 sessions').waitFor();
     await btn('Next event').click();
     if (i === 1) await career.getByLabel('Starting unit').selectOption({ index: 4 });
     // Scouting, recruiting and hiring can leave too little for a paid dilemma.
@@ -259,6 +261,15 @@ try {
       await btn('Development').click();
       await career.getByRole('button', { name: /Upgrade/ }).first().click();
       assert.equal((await resume(path)).levels[0], 1);
+      if (next.xp >= 200) {
+        await career.getByRole('button', { name: /Upgrade/ }).first().click();
+        await noOverflow('season focus');
+        await btn('Choose Resilience for Technique').click();
+        assert.deepEqual((await resume(path)).focus, { index: 0, path: 'resilience' });
+        await btn('Next event').click();
+        await career.getByText('Development effects').waitFor();
+        await noOverflow('season focus projection');
+      }
     }
     if ([0, 5, 10, 19].includes(i)) {
       const before = await resume(path);

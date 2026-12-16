@@ -30,6 +30,13 @@ The schedules, competitors, prize amounts and funding contracts below are fictio
 
 A circuit is a self-contained competition. Athlete and manager timelines advance independently. The college circuits cover conference play and allow four player seasons. Pro careers, tour careers and management roles allow twelve seasons. The new circuits model entry-level decisions at the event and season scale. Full recruiting offices, payroll negotiations and roster-wide trades remain in the established games.
 
+## Skill paths and staff
+
+Both jobs in every new circuit use the [development rules](../../src/lib/careerWorld/development.ts). The three base skills and permanent rank rewards follow you between seasons. Two choices last until the season ends.
+
+* At rank two in any skill, choose one focus across the three skills. Game plan adds four to that skill when the opening tactic matches. Resilience adds five below 80 energy or while recovering and halves setback risk, rounded up. Rank three adds two more to the active bonus. The forecast shows the actual gain after the 99 cap, before any one-event peak.
+* Each season has three named candidates. One hire costs $4,300 and adds four to their skill. Matching the specialist's preparation earns eight extra XP. Starting with the third match between preparation and specialty, that session adds another two to the skill in competition. Only settled events count. Saves with an earlier hire retain the original four-point bonus until renewal.
+
 ## Team selection and records
 
 College football, college basketball, Aussie Rules and rugby league model four or five key positions each. The [selection rules](../../src/lib/careerWorld/depth.ts) affect actual match opportunities and team strength.

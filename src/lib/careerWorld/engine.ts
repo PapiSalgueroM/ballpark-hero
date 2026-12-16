@@ -1,3 +1,4 @@
+import { candidate, focusEffect, focusName, mentoring, type Focus, type FocusAction } from './development';
 import { eventDeal, funding, journal, packageNames, propose, settle, type Agreement, type Negotiation, type Settlement, type Transaction } from './agreements';
 import { lifePlan, pending, type Memory, type Person } from './life';
 import { isTour, type TourAction, type TourStage } from './tourRounds';
@@ -8,6 +9,7 @@ import { keyedRng } from '../keyedRng';
 import type { Discipline, Entrant, EventResult, Job, SportFormat, Triple } from './format';
 
 type Award = Omit<EventResult, 'results'> & {
+  mentored?: true;
   settlement?: Settlement;
   memory?: Memory;
   partnerBonus?: number;
@@ -72,11 +74,13 @@ export interface World {
   retired: boolean;
   contract: number;
   staff: number | null;
+  hiredAt?: number;
+  focus?: Focus;
   ledger: string[];
 }
 type Option = { title: string; reason: string; energy?: number; morale?: number; trust?: number; cash?: number; xp?: number; boost?: number };
 export type Plan = { tactic: number; prep: number; choice: number; unit?: string; peak?: number; promise?: Person; reply?: number };
-export type Action = Negotiation | TourAction | GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number; position?: string } | { type: 'retire' };
+export type Action = FocusAction | Negotiation | TourAction | GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number; position?: string } | { type: 'retire' };
 const meter = (n: number) => Math.min(100, Math.max(0, n));
 const rating = (n: number) => Math.min(99, Math.max(40, Math.round(n)));
 const indexOfThree = (i: number) => Number.isInteger(i) && i >= 0 && i <= 2;
@@ -227,12 +231,19 @@ export function previewPlan(w: World, p: Plan) {
   const energy = meter(w.energy + (a.energy ?? 0) + (b.energy ?? 0) + (extra?.energy ?? 0));
   const morale = meter(w.morale + (a.morale ?? 0) + (b.morale ?? 0) + (extra?.morale ?? 0) + life.home);
   const trust = meter(w.trust + (a.trust ?? 0) + (b.trust ?? 0) + (extra?.trust ?? 0));
-  const risk = Math.max(0, Math.ceil((60 - energy) / 2));
+  const mentor = mentoring(w, p.prep);
+  const focus = focusEffect(w, p.tactic, energy);
+  const normalRisk = Math.max(0, Math.ceil((60 - energy) / 2));
+  const risk = focus?.active && focus.path === 'resilience' ? Math.ceil(normalRisk / 2) : normalRisk;
   const availability = (energy < 70 ? Math.ceil((70 - energy) / 5) : 0) + (w.recovery ? 6 : 0);
   const boost = (a.boost ?? 0) + (b.boost ?? 0) + Math.round((morale - 65) / 12) + (trust >= 75 ? 1 : 0) - availability;
   const base = w.field[0];
   const skills = copy3(i => rating(base.skills[i] + boost + (w.staff === i ? 4 : 0)
     + (w.levels[i] === 3 ? 4 : 0)));
+  const staffGain = w.staff === null ? 0 : Math.min(99 - skills[w.staff], mentor?.bonus ?? 0);
+  if (w.staff !== null) skills[w.staff] += staffGain;
+  const focusGain = focus?.active ? Math.min(99 - skills[focus.index], focus.bonus) : 0;
+  if (focus) skills[focus.index] += focusGain;
   const gains = skills.map((n, i) => w.levels[i] === 3 && w.xp >= PEAK_COST ? Math.min(6, 99 - n) : 0);
   // Charge only if a skill actually improves. Changing the plan or spending
   // development points in another tab of the desk can remove the benefit.
@@ -242,7 +253,7 @@ export function previewPlan(w: World, p: Plan) {
   const squad = w.depth ? lineup(w.depth, p.unit ?? w.role, strength(skills)) : null;
   const battle = w.job === 'athlete' && hasSquad(w) ? selection(w, strength(skills), trust) : null;
   const effective = { ...base, skills, drawRating: base.rating, rating: rating(strength(skills) + (squad?.boost ?? 0)) };
-  return { squad, battle, life, energy, morale, trust, risk, cost, effective, gains, peak, xp: (a.xp ?? 0) + (b.xp ?? 0) + (extra?.xp ?? 0) + life.coach, a, b };
+  return { focus, focusGain, staffGain, mentor, squad, battle, life, energy, morale, trust, risk, cost, effective, gains, peak, xp: (a.xp ?? 0) + (b.xp ?? 0) + (extra?.xp ?? 0) + life.coach + (mentor?.xp ?? 0), a, b };
 }
 
 export function eventContext(w: World) {
@@ -315,7 +326,15 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTact
     const i = w.garage.project.index;
     receipt.highlights = [...receipt.highlights, projects(w.sport)[i] + ' ready. Both cars gain 3 in ' + f.skills[i] + ' from the next race.'];
   }
-  const event: Award = { ...receipt, report, role, income, settlement, automatic, memory: quote.life.memory,
+  if (quote.mentor?.active) {
+    const gain = quote.staffGain ? ' and +' + quote.staffGain + ' ' + f.skills[w.staff!] : '';
+    receipt.highlights = [...receipt.highlights, quote.mentor.name + ' · Session ' + (quote.mentor.sessions + 1) + ' · +' + quote.mentor.xp + ' XP' + gain];
+  }
+  if (quote.focus?.active) {
+    receipt.highlights = [...receipt.highlights, focusName(f, w, quote.focus) + ' · +' + quote.focusGain + ' ' + f.skills[quote.focus.index]
+      + (quote.focus.path === 'resilience' ? ' · Setback risk ' + risk + '%' : '')];
+  }
+  const event: Award = { ...receipt, mentored: quote.mentor?.active || undefined, report, role, income, settlement, automatic, memory: quote.life.memory,
     partnerBonus: partnerBonus || undefined,
     assignment: played ? quote.battle?.status : undefined,
     selection: played ? quote.squad?.note ?? quote.battle?.note : undefined,
@@ -408,7 +427,7 @@ function resolveAction(f: SportFormat, w: World, action: Action): World {
       const skills = copy3(j => rating(row.skills[j] + change));
       return nextSeason({ ...row, rating: rating(row.rating + change), skills });
     });
-    const next = { ...w, field, season: w.season + 1, events: [], agreement: undefined, accountsFrom: w.accountsFrom ?? w.season + 1, contract: i, staff: null, resources: w.resources + deal.upfront,
+    const next = { ...w, field, season: w.season + 1, events: [], agreement: undefined, accountsFrom: w.accountsFrom ?? w.season + 1, contract: i, staff: null, hiredAt: undefined, focus: undefined, resources: w.resources + deal.upfront,
       energy: 95, morale: meter(55 + Math.round(w.morale / 3)), recovery: 0,
       ledger: addNote(w, `Signed ${deal.name} for season ${w.season + 1}. +$${deal.upfront.toLocaleString('en-US')}`) };
     if (change) {
@@ -421,10 +440,15 @@ function resolveAction(f: SportFormat, w: World, action: Action): World {
     return next;
   }
   if (endOfSeason(f, w)) return w;
+  if (action.type === 'specialize') {
+    if (action.season !== w.season || w.focus || w.levels[i] < 2 || !['strategy', 'resilience'].includes(action.path)) return w;
+    const focus = { index: i, path: action.path };
+    return { ...w, focus, ledger: addNote(w, f.skills[i] + ' · ' + focusName(f, w, focus) + ' selected for this season.') };
+  }
   if (action.type === 'staff') {
     if (w.staff !== null || w.resources < STAFF_FEE) return w;
-    return { ...w, staff: i, resources: w.resources - STAFF_FEE,
-      ledger: addNote(w, `${f.skills[i]} specialist hired for this season.`) };
+    return { ...w, staff: i, hiredAt: w.events.length, resources: w.resources - STAFF_FEE,
+      ledger: addNote(w, `${candidate(w, i).name} hired for ${f.skills[i]} this season.`) };
   }
   if (action.type !== 'improve') return w;
   const cost = skillCost(w.levels[i]);

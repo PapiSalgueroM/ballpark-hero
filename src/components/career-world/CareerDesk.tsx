@@ -1,3 +1,4 @@
+import { Paths, PlanBenefits, Specialist } from './DevelopmentPaths';
 import { DestinationReport } from './DestinationReport';
 import { RecordBook } from './RecordBook';
 import { CurrentDeal, Finances } from './Finances';
@@ -11,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { offers, move } from '@/lib/careerWorld/market';
 import { teamManagerRole } from '@/lib/careerWorld/teamSports';
-import { contracts, dilemma, endOfSeason, eventContext, previewPlan, seasonLimit, skillCost, STAFF_FEE, PEAK_COST, training, type Plan, type World } from '@/lib/careerWorld/engine';
+import { contracts, dilemma, endOfSeason, eventContext, previewPlan, seasonLimit, skillCost, PEAK_COST, training, type Plan, type World } from '@/lib/careerWorld/engine';
 import { leadStrategies, isRace } from '@/lib/careerWorld/garage';
 import { GarageDesk, StrategySummary, Teammates } from './RaceDesk';
 import { TeamStats } from './TeamStats';
@@ -95,6 +96,7 @@ function Planner({ f, w, send, plan, setPlan, open, finances }: Screen & { finan
           </option>)}
         </select>
       </label>}
+      <PlanBenefits f={f} w={w} quote={quote} />
       {!!(quote.life.home || quote.life.coach || quote.life.sponsor) && <div className="space-y-1 border-t pt-3 text-sm">
         <p className={label}>Relationship benefits</p>
         {!!quote.life.home && <p>Friend · +{quote.life.home} morale included</p>}
@@ -133,7 +135,7 @@ function Development({ f, w, send }: Screen) {
   return <section className="space-y-4">
     <div>
       <h2 className={title}>Development · {w.xp} XP</h2>
-      <p className={subtle}>Each rank adds 3 to the base skill. Rank 3 unlocks a permanent trait worth 4 more in competition. All skills cap at 99.</p>
+      <p className={subtle}>Each rank adds 3 to the base skill. At rank 2, pick one focus across all skills for the rest of the season. Rank 3 increases the focus bonus by 2 and unlocks a permanent trait worth 4 more in competition. All skills cap at 99.</p>
       {closed && !w.retired && w.season < seasonLimit(w) && <p className={subtle}>Sign a new deal to resume training.</p>}
     </div>
     <div className="grid gap-3 md:grid-cols-3">
@@ -153,9 +155,8 @@ function Development({ f, w, send }: Screen) {
           </ol>
           {level < 3 && !closed && <Button variant="secondary" disabled={w.xp < cost} onClick={() => send({ type: 'improve', index: i })}>
             Upgrade · {cost} XP</Button>}
-          {!closed && w.staff === i ? <p className="text-sm font-bold text-primary">Specialist active · +4</p> :
-            w.staff === null && !closed && <Button variant="outline" disabled={w.resources < STAFF_FEE} className="px-1" onClick={() => send({ type: 'staff', index: i })}>
-              Hire specialist · {money(STAFF_FEE)}</Button>}
+          {!closed && <Paths f={f} w={w} send={send} index={i} />}
+          {!closed && <Specialist f={f} w={w} send={send} index={i} />}
         </section>;
       })}
     </div>

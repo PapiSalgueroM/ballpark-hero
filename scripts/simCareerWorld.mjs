@@ -59,6 +59,12 @@ try {
           state = act(format, state, { type: 'improve', index: upgrade });
           assert.equal(state.levels[upgrade], level + 1);
         }
+        const focus = state.levels.findIndex(level => level >= 2);
+        if (!state.focus && focus >= 0 && sample % 3 !== 0) {
+          const path = sample % 3 === 1 ? 'strategy' : 'resilience';
+          state = act(format, state, { type: 'specialize', index: focus, path, season });
+          assert.deepEqual(state.focus, { index: focus, path });
+        }
         const before = state;
         const beforeBytes = JSON.stringify(before);
         assert.equal(typeof format.preview(eventContext(before)), 'string');
@@ -77,6 +83,8 @@ try {
         assert.equal(state.history.length, round + 1 === format.calendar.length ? season : season - 1);
 
         const event = state.events[round];
+        assert.equal(event.rating, finalQuote.effective.rating);
+        assert.equal(!!event.mentored, !!finalQuote.mentor?.active);
         assert.equal(event.plan, format.plans[job][plan.tactic].name);
         assert.equal(event.marks.length, format.field.length);
         assert.ok(event.marks.every(mark => typeof mark === 'string' && mark.trim().length));

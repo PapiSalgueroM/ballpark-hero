@@ -1,3 +1,4 @@
+import { validDevelopment } from './development';
 import { validAccounts } from './agreements';
 import { validMemories } from './life';
 import { validStages } from './tourRounds';
@@ -28,6 +29,7 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
       && p.drawRating === undefined && bounded(p.starts, w.events.length) && bounded(p.wins, p.starts) && bounded(p.rating, 99) && p.rating >= 40
       && list(p.skills, 3) && p.skills.every(n => bounded(n, 99) && n >= 40)
       && Array.isArray(p.log) && p.log.every(Number.isFinite))) return null;
+    if (!validDevelopment(w)) return null;
     if (w.garage !== undefined && !validGarage(w.garage, f, job, w.events.length)) return null;
     const complete = w.events.length === f.calendar.length;
     if (w.live !== undefined) {
@@ -37,7 +39,7 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
         || (w.live.plan.promise !== undefined && w.events.length + 1 >= f.calendar.length)
         || w.live.plan.tactic !== w.live.stages[0].tactic) return null;
     }
-    const eventOK = (e: World['events'][number]) => label(e.headline) && (e.selection === undefined || label(e.selection)) && typeof e.detail === 'string'
+    const eventOK = (e: World['events'][number]) => label(e.headline) && (e.mentored === undefined || e.mentored === true) && (e.selection === undefined || label(e.selection)) && typeof e.detail === 'string'
       && (e.partnerBonus === undefined || e.partnerBonus === 200)
       && (e.assignment === undefined || (job === 'athlete' && hasSquad(w) && ['Starter', 'Rotation', 'Reserve'].includes(e.assignment)))
       && f.roles.includes(e.role) && label(e.report) && bounded(e.income, 1e7) && bounded(e.rating, 99) && e.rating >= 40 && bounded(e.readiness, 100)
