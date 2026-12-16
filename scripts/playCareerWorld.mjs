@@ -58,11 +58,45 @@ try {
     await career.locator('fieldset').last().locator('label').last().click();
     await noOverflow(path + ' plan');
     if (i === 0 || i === 7) { await page.evaluate(() => window.scrollTo(0,0)); await snapshot('plan-' + width); }
+    const entry = await resume(path);
+    const team = ['cfb', 'cbb', 'afl', 'nrl'].includes(entry.sport);
+    if (entry.depth) {
+      await btn('Squad').click();
+      await career.getByRole('button', { name: /^Start / }).click();
+      assert.equal((await resume(path)).depth.units[0].starter, 1);
+      await btn('Scout · $400').first().click();
+      assert.equal((await resume(path)).resources, 7600);
+      await career.getByRole('button', { name: /^Sign ·/ }).click();
+      await btn('Cancel').click();
+      assert.equal((await resume(path)).depth.signing, null);
+      await career.getByRole('button', { name: /^Sign ·/ }).click();
+      await noOverflow(path + ' squad');
+      await career.getByRole('heading', { name: 'Depth chart' }).evaluate(el => el.scrollIntoView({ block: 'start' }));
+      await snapshot('depth-' + width);
+      await btn('Confirm signing').click();
+      const saved = await resume(path);
+      assert.equal(saved.depth.units[0].players[0].id, saved.depth.signing);
+      assert.equal(saved.depth.signing, 10);
+      await btn('Next event').click();
+      await career.getByText(saved.depth.units[0].players[1].name, { exact: false }).first().waitFor();
+    } else if (team) {
+      await btn('My role').click();
+      await career.getByText('Start target', { exact: true }).waitFor();
+      await noOverflow(path + ' position');
+      await career.getByRole('heading', { name: /^Projected role/ }).evaluate(el => el.scrollIntoView({ block: 'start' }));
+      await snapshot('role-' + width);
+    }
     await btn('Development').click();
     await career.getByRole('button', { name: /Hire specialist/ }).first().click();
     assert.equal((await resume(path)).staff, 0);
     await btn('Next event').click();
     if (i === 1) await career.getByLabel('Starting unit').selectOption({ index: 4 });
+    // Scouting, recruiting and hiring can leave too little for a paid dilemma.
+    if (await btn('Play event').isDisabled()) {
+      await career.getByText('Choose a lower-cost plan to stay within budget.').waitFor();
+      await career.locator('fieldset').first().locator('label').last().click();
+      assert.equal(await btn('Play event').isEnabled(), true);
+    }
     await btn('Play event').click();
     await career.getByText('Decisions, highlights and all results').click();
     const w = await resume(path);
@@ -80,6 +114,26 @@ try {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await btn('Play event').waitFor();
     assert.deepEqual(await resume(path), w);
+    if (team) {
+      await btn('Stats').click();
+      await career.getByText('Avg. performance', { exact: true }).waitFor();
+      await career.getByLabel('Period').selectOption('0');
+      await career.getByRole('combobox').last().selectOption(w.events[0].assignment ?? w.events[0].role);
+      await career.getByText('Avg. performance', { exact: true }).waitFor();
+      await noOverflow(path + ' stats');
+      await career.getByRole('heading', { name: /statistics$/ }).evaluate(el => el.scrollIntoView({ block: 'start' }));
+      await snapshot('stats-' + width);
+      await btn('Next event').click();
+      assert(w.events[0].selection);
+      await career.getByText(w.events[0].selection, { exact: true }).first().waitFor();
+      if (!w.depth) {
+        await btn('My role').click();
+        await career.getByText(w.events[0].selection, { exact: true }).filter({ visible: true }).waitFor();
+        await btn('Next event').click();
+      } else {
+        assert.equal(w.depth.units[0].players[1].starts, 1);
+      }
+    }
     if (i === 0) {
       await career.getByText('Quick sim options').click();
       await btn('Sim next 3 events').click();

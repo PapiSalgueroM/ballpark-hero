@@ -1,8 +1,11 @@
+import { afterGame, changeSquad, createDepth, hasSquad, lineup, renewDepth, rotate, selection, type Depth, type SquadAction } from './depth';
 import { move } from './market';
 import { keyedRng } from '../keyedRng';
 import type { Discipline, Entrant, EventResult, Job, SportFormat, Triple } from './format';
 
 type Award = Omit<EventResult, 'results'> & {
+  selection?: string;
+  assignment?: 'Starter' | 'Rotation' | 'Reserve';
   marks: string[];
   rank: number;
   points: number;
@@ -36,6 +39,7 @@ interface Archive {
 }
 export interface World {
   version: 1;
+  depth?: Depth;
   sport: Discipline;
   job: Job;
   name: string;
@@ -59,7 +63,7 @@ export interface World {
 }
 type Option = { title: string; reason: string; energy?: number; morale?: number; trust?: number; cash?: number; xp?: number; boost?: number };
 export type Plan = { tactic: number; prep: number; choice: number; unit?: string; peak?: number };
-export type Action = { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number } | { type: 'retire' };
+export type Action = SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number } | { type: 'retire' };
 const meter = (n: number) => Math.min(100, Math.max(0, n));
 const rating = (n: number) => Math.min(99, Math.max(40, Math.round(n)));
 const indexOfThree = (i: number) => Number.isInteger(i) && i >= 0 && i <= 2;
@@ -85,9 +89,11 @@ export function createWorld(f: SportFormat, job: Job, name: string, role: string
     return { ...base, name: id === 0 && job === 'athlete' && base.name !== base.team ? name.trim() : base.name,
       id, rating: id === 0 ? strength(skills) : base.rating, skills, starts: 0, points: 0, wins: 0, log: [] };
   });
-  return { version: 1, sport: f.id, job, name: name.trim(), role, seed, season: 1, field,
+  const w: World = { version: 1, sport: f.id, job, name: name.trim(), role, seed, season: 1, field,
     events: [], history: [], levels: [0, 0, 0], resources: 8000, xp: 0,
     trust: 50, energy: 94, morale: 70, recovery: 0, retired: false, contract: 0, staff: null, ledger: [] };
+  if (job === 'manager' && hasSquad(w)) w.depth = createDepth(f, w);
+  return w;
 }
 
 export function standings(f: SportFormat, w: World) {
@@ -223,8 +229,10 @@ export function previewPlan(w: World, p: Plan) {
   if (p.peak !== undefined && !indexOfThree(p.peak)) return null;
   const peak = p.peak !== undefined && gains[p.peak] > 0 ? p.peak : null;
   if (peak !== null) skills[peak] += gains[peak];
-  const effective = { ...base, skills, drawRating: base.rating, rating: strength(skills) };
-  return { energy, morale, trust, risk, cost, effective, gains, peak, xp: (a.xp ?? 0) + (b.xp ?? 0), a, b };
+  const squad = w.depth ? lineup(w.depth, p.unit ?? w.role, strength(skills)) : null;
+  const battle = w.job === 'athlete' && hasSquad(w) ? selection(w, strength(skills), trust) : null;
+  const effective = { ...base, skills, drawRating: base.rating, rating: rating(strength(skills) + (squad?.boost ?? 0)) };
+  return { squad, battle, energy, morale, trust, risk, cost, effective, gains, peak, xp: (a.xp ?? 0) + (b.xp ?? 0), a, b };
 }
 
 export function eventContext(w: World) {
@@ -244,7 +252,7 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false): World {
   if (!quote || w.resources + quote.cost < 0) return w;
   const { a, b, trust, energy, morale, effective, risk } = quote;
   const role = p.unit ?? w.role;
-  const result = f.play({ ...eventContext(w), role, field: [effective, ...w.field.slice(1)], tactic: p.tactic, rng: keyedRng(key(w, 'contest')) });
+  const result = f.play({ ...eventContext(w), opportunity: quote.battle?.usage, role, field: [effective, ...w.field.slice(1)], tactic: p.tactic, rng: keyedRng(key(w, 'contest')) });
   const { results, ...receipt } = result;
   const byId = new Map(results.map(r => [r.id, r]));
   if (results.length !== w.field.length || byId.size !== results.length || !Number.isFinite(result.performance)
@@ -276,12 +284,16 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false): World {
   const trustFinal = w.events.length + 1 !== f.calendar.length ? trustAfter :
     meter(trustAfter + (rank === 1 ? 12 : rank <= field.length / 2 ? 5 : -8));
   const moraleFinal = meter(morale + Math.round((score - 50) / 11) - 1);
+  const played = !byId.get(0)!.bye;
+  if (played && quote.squad) receipt.highlights = [...receipt.highlights, quote.squad.starters];
   const event: Award = { ...receipt, report, role, income, automatic,
+    assignment: played ? quote.battle?.status : undefined,
+    selection: played ? quote.squad?.note ?? quote.battle?.note : undefined,
     peak: quote.peak === null ? null : f.traits[quote.peak] + ' +' + quote.gains[quote.peak], rating: effective.rating, readiness: energy,
     trustChange: trustFinal - w.trust, moraleChange: moraleFinal - w.morale, performance: score, marks: field.map(row => byId.get(row.id)!.mark),
     rank, points: field[0].points, prep: a.title, choice: b.title, plan: f.plans[w.job][p.tactic].name, cash, earned, setback };
   const events = [...w.events, event];
-  const next = { ...w, role, field, events, xp: w.xp + earned, resources: w.resources + cash, energy: meter(energy - 6),
+  const next = { ...w, role, field, events, depth: played && w.depth ? afterGame(w.depth) : w.depth, xp: w.xp + earned, resources: w.resources + cash, energy: meter(energy - 6),
     morale: moraleFinal, trust: trustFinal,
     recovery: setback ? 2 : Math.max(0, w.recovery - 1) };
   if (!endOfSeason(f, next)) return next;
@@ -309,13 +321,15 @@ export function act(f: SportFormat, w: World, action: Action): World {
         (option.energy ?? 0) + (option.morale ?? 0) + (option.trust ?? 0) + 2 * (option.boost ?? 0);
       const choice = value(options[0]) >= value(options[1]) ? 0 : 1;
       const plan = { tactic: action.plan.tactic, prep: next.energy < 80 ? 2 : 0, choice };
-      const played = compete(f, next, plan, true);
-      if (played === next) break;
+      const ready = next.depth ? { ...next, depth: rotate(next.depth) } : next;
+      const played = compete(f, ready, plan, true);
+      if (played === ready) break;
       next = played;
     }
     return next;
   }
   if (action.type === 'retire') return endOfSeason(f, w) ? { ...w, retired: true } : w;
+  if (action.type === 'squad') return endOfSeason(f, w) ? w : changeSquad(w, action);
   const i = action.index;
   if (!indexOfThree(i)) return w;
   if (action.type === 'renew') {
@@ -333,9 +347,11 @@ export function act(f: SportFormat, w: World, action: Action): World {
       const skills = copy3(j => rating(row.skills[j] + change));
       return nextSeason({ ...row, rating: rating(row.rating + change), skills });
     });
-    return { ...w, field, season: w.season + 1, events: [], contract: i, staff: null, resources: w.resources + deal.upfront,
+    const next = { ...w, field, season: w.season + 1, events: [], contract: i, staff: null, resources: w.resources + deal.upfront,
       energy: 95, morale: meter(55 + Math.round(w.morale / 3)), recovery: 0,
       ledger: addNote(w, `Signed ${deal.name} for season ${w.season + 1}. +$${deal.upfront.toLocaleString('en-US')}`) };
+    if (w.depth) next.depth = w === closing ? renewDepth(next, w.depth) : createDepth(f, next);
+    return next;
   }
   if (endOfSeason(f, w)) return w;
   if (action.type === 'staff') {

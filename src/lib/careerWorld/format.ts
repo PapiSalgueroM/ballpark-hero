@@ -25,6 +25,7 @@ export interface EventContext {
   season: number; // one based
   job: Job;
   role: string; // athlete role selected at start
+  opportunity?: number; // athlete usage relative to a starting assignment
   tactic: number; // index in plans[job], 0..2
   rng: () => number; // seeded, fresh for each event
 }

@@ -13,6 +13,7 @@ export type TeamPlans = Record<EventContext['job'], Triple<GamePlan>>;
 export interface Side {
   entrant: Entrant;
   role?: string;
+  opportunity?: number;
   coachRole?: string;
   plan: GamePlan;
   strength: number;
@@ -43,7 +44,8 @@ export const hit = (rng: () => number, chance: number) => rng() < clamp(chance, 
 export const stat = (label: string, value: number | string) => ({ label, value: String(value) });
 export const quality = (rating: number) => (rating - 70) / 100;
 export const gap = (a: Side, b: Side) => a.strength - b.strength + a.plan.attack - b.plan.defence;
-export const involvement = (side: Side, share: number) => clamp(share + side.plan.usage + side.execution * 0.14, 0.04, 0.95);
+export const onFieldShare = (side: Side, share: number) => clamp(share + side.plan.usage + side.execution * 0.14, 0.04, 0.95);
+export const involvement = (side: Side, share: number) => onFieldShare(side, share) * (side.opportunity ?? 1);
 export const graded = (value: number) => clamp(Math.round(value), 0, 100);
 
 export const balanced = (name: string, description: string): GamePlan => ({
@@ -58,6 +60,7 @@ export function matchSide(entrant: Entrant, ctx: EventContext, plans: TeamPlans,
   const mine = entrant.id === 0;
   const plan = mine ? plans[ctx.job][ctx.tactic] ?? plans[ctx.job][0] : opponentPlan(entrant, plans);
   return {
+    opportunity: mine && ctx.job === 'athlete' ? ctx.opportunity : undefined,
     entrant, plan, role: mine && ctx.job === 'athlete' ? ctx.role : undefined,
     coachRole: mine && ctx.job === 'manager' ? ctx.role : undefined,
     strength: quality(entrant.rating) + (home ? 0.033 : 0),

@@ -1,4 +1,4 @@
-import { gap, graded, hit, involvement, roll, stat, type BoxScore, type MatchEngine, type Side } from './teamMatch';
+import { gap, graded, hit, involvement, onFieldShare, roll, stat, type BoxScore, type MatchEngine, type Side } from './teamMatch';
 import type { Strategy } from './format';
 
 type FootballLine = ReturnType<typeof emptyLine>;
@@ -42,8 +42,8 @@ function footballDrive(side: Side, other: Side, line: FootballLine, defence: Foo
     }
     const passing = hit(rng, 0.50 + (toGo - 6) * 0.022 + side.plan.tempo * 0.06 + (unit?.pass ?? 0));
     const qb = onField && side.role === 'Quarterback';
-    const runner = onField && side.role === 'Running back' && !passing && hit(rng, involvement(side, 0.75));
-    const target = onField && side.role === 'Wide receiver' && passing && hit(rng, involvement(side, 0.3));
+    const runner = onField && side.role === 'Running back' && !passing && hit(rng, onFieldShare(side, 0.75));
+    const target = onField && side.role === 'Wide receiver' && passing && hit(rng, onFieldShare(side, 0.3));
     const defended = defender && hit(rng, involvement(other, other.role === 'Linebacker' ? 0.22 : 0.13));
     if (onField) line.snaps++;
     if (defended) defence.snaps++;

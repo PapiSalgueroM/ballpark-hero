@@ -30,6 +30,17 @@ The schedules, competitors, prize amounts and funding contracts below are fictio
 
 A circuit is a self-contained competition. Athlete and manager timelines advance independently. The college circuits cover conference play and allow four player seasons. Pro careers, tour careers and management roles allow twelve seasons. The new circuits model entry-level decisions at the event and season scale. Full recruiting offices, payroll negotiations and roster-wide trades remain in the established games.
 
+## Team selection and records
+
+College football, college basketball, Aussie Rules and rugby league model four or five key positions each. The [selection rules](../../src/lib/careerWorld/depth.ts) affect actual match opportunities and team strength.
+
+* Athletes can open My role to compare their projected score with a named rival. Event OVR, trust and the last three performance grades determine selection. Starters get normal opportunities, rotation players 75% and reserves 45%. These are probability factors. The actual count depends on the plays in the match. The event report keeps the decision after a transfer.
+* Managers pick one of two players at each modeled position. A start costs 14 fitness and a game on the bench restores 32. Each third start in a season earns one rating point up to the player's ceiling. Fitness below 85 reduces the match grade. The lineup adjustment uses 60% average grade and 40% focal player grade, with a neutral grade of 74. Quick sim respects the selected lineup for the first game and chooses by match grade after that.
+* Scouting costs $400 per report. A manager can recruit once per season from the operating budget. The confirmation identifies the reserve who would leave and shows the remaining funds. College players graduate after year four and senior players retire after age 34. Returning players recover between seasons. A manager who moves inherits a new group.
+* Stats aggregates the [saved box scores](../../src/lib/careerWorld/teamStats.ts) by season or across a career. Filter by athlete assignment or manager focus. Rates use combined attempts and each stat counts only the games in which it was tracked. Older saves receive a roster on load and retain historical results without inventing selections for past matches.
+
+These are simplified rules for the fictional competitions. A depth chart covers key positions. It does not model every roster slot, scholarship rule, registration window or league salary cap.
+
 ## Simulation and storage
 
 The [shared engine](../../src/lib/careerWorld/engine.ts) computes readiness and financial effects before handing an immutable field to a [sport adapter](../../src/lib/careerWorld/format.ts). The adapter returns one result per entrant. The engine rejects incomplete classifications and records the awards, table, decisions, net XP and net funds. A seed, season, event number and purpose determine each draw. Quick sim uses the chosen first plan, keeps its tactic, avoids later cash spending, rests below 80 energy and stops at setbacks. It does not accept a new deal or spend additional XP.
@@ -52,6 +63,6 @@ npm run build
 node_modules/.bin/vite preview --host 127.0.0.1 --port 45904 --strictPort
 ```
 
-In a second terminal, run `node scripts/playCareerWorld.mjs`. Set `CHROME_PATH` to the installed Chromium binary if Playwright has no bundled browser. The harness blocks external requests, uses an isolated browser profile, checks 20 new starts, advances events, reloads saves and checks a transfer and contract renewal at mobile width.
+The team scenarios also verify lineup edits, scouting, cancellation, signing, assignment history and statistics filters. In a second terminal, run `node scripts/playCareerWorld.mjs`. Set `CHROME_PATH` to the installed Chromium binary if Playwright has no bundled browser. The harness blocks external requests, uses an isolated browser profile, checks 20 new starts, advances events, reloads saves and checks a transfer and contract renewal at mobile width.
 
 The sweep plays 25 two-season careers per role and circuit and independently replays each one. It checks 1,000 seasons and 14,200 events. It verifies replayability and accounting. Sampling a fixed rotation of strategies cannot establish real-world title odds or historical accuracy.

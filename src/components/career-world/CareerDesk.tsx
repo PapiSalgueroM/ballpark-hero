@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { ArrowRight, CalendarDays, ChartNoAxesColumn, CirclePlay, GitBranch, Trophy } from 'lucide-react';
+import { ListOrdered, ArrowRight, CalendarDays, ChartNoAxesColumn, CirclePlay, GitBranch, Trophy, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { offers, move } from '@/lib/careerWorld/market';
 import { teamManagerRole } from '@/lib/careerWorld/teamSports';
 import { contracts, dilemma, endOfSeason, eventContext, previewPlan, seasonLimit, skillCost, STAFF_FEE, PEAK_COST, training, type Plan, type World } from '@/lib/careerWorld/engine';
+import { TeamStats } from './TeamStats';
+import { PositionBattle, Squad } from './TeamDesk';
 import { EventReport, SeasonLog, Standings } from './Results';
 import { clubSport, label, Metric, money, panel, Pick, type Screen, showsRole, signed, subtle, title } from './shared';
 
@@ -25,8 +27,7 @@ function Deal({ w, index }: { w: World; index: number }) {
   </div>;
 }
 
-function Planner({ f, w, send }: Screen) {
-  const [plan, setPlan] = useState<Plan>({ prep: w.energy < 66 ? 2 : 0, choice: 0, tactic: 0 });
+function Planner({ f, w, send, plan, setPlan }: Screen & { plan: Plan; setPlan: (p: Plan) => void }) {
   const unit = w.job === 'manager' && clubSport(f) ? teamManagerRole(f.id, plan.unit ?? w.role) : undefined;
   const incident = dilemma(w);
   const quote = previewPlan(w, plan)!;
@@ -55,6 +56,11 @@ function Planner({ f, w, send }: Screen) {
     </section>
     <aside className={panel + ' space-y-4 lg:sticky lg:top-20'}>
       <h3 className={title}>Before the event</h3>
+      {(quote.squad || quote.battle) && <div aria-live="polite" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
+        <p className={label}>{quote.squad ? 'Starting unit' : 'Projected role'}</p>
+        <p className="mt-1 font-semibold">{quote.squad?.note ?? quote.battle?.note}</p>
+        <p className="mt-1 text-xs">{quote.squad ? 'Edit starters in Squad.' : 'See the score breakdown in My role.'}</p>
+      </div>}
       <dl aria-live="polite" className="grid grid-cols-2 gap-2">
         <Metric name="Effective OVR" value={quote.effective.rating} />
         <Metric name="Setback risk" value={quote.risk + '%'} />
@@ -81,7 +87,7 @@ function Planner({ f, w, send }: Screen) {
       <Button className="min-h-12 w-full" disabled={!valid} onClick={() => send({ type: 'compete', plan })}>Play event <ArrowRight /></Button>
       {f.calendar.length - round > 1 && <details className="text-sm">
         <summary className="cursor-pointer py-1 font-semibold text-primary">Quick sim options</summary>
-        <p className={subtle + ' my-2'}>Play this plan first, then keep the same tactic. Later events choose free options, rest below 80 energy and leave XP unspent. Stop at a setback or the end of the season.</p>
+        <p className={subtle + ' my-2'}>Play this plan first, then keep the same tactic. Later events choose free options, rest below 80 energy and leave XP unspent.{w.depth && ' After the first match, the higher match grade starts at each position.'} Stop at a setback or the end of the season.</p>
         {f.calendar.length - round > 3 && <Button variant="outline" className="mb-2 w-full" disabled={!valid} onClick={() => send({ type: 'simulate', plan, until: 'three' })}>
           Sim next 3 events</Button>}
         <Button variant="outline" className="w-full" disabled={!valid} onClick={() => send({ type: 'simulate', plan, until: 'season' })}>
@@ -148,6 +154,7 @@ function Offseason({ f, w, send }: Screen) {
     </div> : <>
       <h3 className={title}>Offseason offers</h3>
       <p className={subtle}>Your finish and trust determine who approaches you. Choose a destination, then sign a funding deal to confirm both decisions.</p>
+      {w.depth && <p className={subtle}>Stay to keep returning players and refill vacant spots. Moving gives you a new depth chart.</p>}
       <Pick group="destination" legend="Next season" selected={destination ? options.findIndex(o => o.index === destination) + 1 : 0}
         onPick={i => setDestination(i === 0 ? 0 : options[i - 1].index)}
         options={[{ name: 'Stay at ' + w.field[0].team, description: 'Keep your current team, trust and funds.' },
@@ -172,7 +179,12 @@ function Offseason({ f, w, send }: Screen) {
   </div>;
 }
 
-export function CareerDesk({ f, w, send }: Screen) {
+export function CareerDesk(props: Screen) {
+  return <EventDesk key={props.w.season + '-' + props.w.events.length} {...props} />;
+}
+
+function EventDesk({ f, w, send }: Screen) {
+  const [plan, setPlan] = useState<Plan>({ prep: w.energy < 66 ? 2 : 0, choice: 0, tactic: 0 });
   const [tab, setTab] = useState(0);
   const last = w.events[w.events.length - 1];
   const ended = endOfSeason(f, w);
@@ -183,6 +195,7 @@ export function CareerDesk({ f, w, send }: Screen) {
   const tabs = [
     { name: ended ? 'Season review' : 'Next event', Icon: CirclePlay },
     { name: 'Development', Icon: GitBranch }, { name: 'Standings', Icon: ChartNoAxesColumn }, { name: 'Season log', Icon: CalendarDays },
+    ...(clubSport(f) ? [{ name: w.depth ? 'Squad' : 'My role', Icon: Users }, { name: 'Stats', Icon: ListOrdered }] : []),
   ];
   return <>
     <div className={panel + ' space-y-4'}>
@@ -204,7 +217,7 @@ export function CareerDesk({ f, w, send }: Screen) {
         <Metric name="Base OVR" value={entry.rating} /><Metric name="Energy" value={w.energy} /><Metric name="Morale" value={w.morale} /><Metric name="Trust" value={w.trust} />
       </dl>
     </div>
-    <nav aria-label="Career sections" className="grid grid-cols-2 gap-1.5 rounded-xl bg-secondary/50 p-1.5 sm:grid-cols-4">
+    <nav aria-label="Career sections" className={cn('grid grid-cols-2 gap-1.5 rounded-xl bg-secondary/50 p-1.5', clubSport(f) ? 'sm:grid-cols-3 lg:grid-cols-6' : 'sm:grid-cols-4')}>
       {tabs.map(({ name, Icon }, i) => <Button key={i} className="min-h-11 gap-1 px-1 text-xs sm:gap-2 sm:text-sm" variant={tab === i ? 'default' : 'ghost'}
         aria-pressed={tab === i} onClick={() => setTab(i)}><Icon />{name}</Button>)}
     </nav>
@@ -216,10 +229,12 @@ export function CareerDesk({ f, w, send }: Screen) {
         <p className={subtle}>Every decision and result is in the season log.</p>
       </details>}
       {last && <EventReport f={f} w={w} event={last} round={w.events.length - 1} key={w.events.length} />}
-      {ended ? <Offseason f={f} w={w} send={send} /> : <Planner key={w.season + '-' + w.events.length} f={f} w={w} send={send} />}
+      {ended ? <Offseason f={f} w={w} send={send} /> : <Planner plan={plan} setPlan={setPlan} f={f} w={w} send={send} />}
     </div>
     {tab === 1 && <Development f={f} w={w} send={send} />}
     {tab === 2 && <Standings f={f} w={w} />}
     {tab === 3 && <SeasonLog f={f} w={w} />}
+    {tab === 5 && <TeamStats f={f} w={w} />}
+    {tab === 4 && (w.depth ? <Squad f={f} w={w} send={send} plan={plan} /> : <PositionBattle f={f} w={w} plan={plan} />)}
   </>;
 }

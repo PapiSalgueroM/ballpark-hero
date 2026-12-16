@@ -8,6 +8,7 @@ export function EventReport({ f, w, event, round, entries = w.field }: Info & { 
       <p className={label}>{event.automatic ? 'Quick sim' : 'Result'} · {f.calendar[round]}</p>
       <h3 className="mt-1 font-display text-2xl font-bold">{event.headline}</h3>
       <p className={subtle}>{event.detail}</p>
+      {event.selection && <p className="mt-2 text-sm font-semibold text-primary">{event.selection}</p>}
       <p className="mt-2 text-sm">{event.report}</p>
     </div>
     <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">

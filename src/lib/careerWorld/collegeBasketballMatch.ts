@@ -1,4 +1,4 @@
-import { gap, graded, hit, involvement, roll, stat, type BoxScore, type MatchEngine, type Side } from './teamMatch';
+import { gap, graded, hit, involvement, onFieldShare, roll, stat, type BoxScore, type MatchEngine, type Side } from './teamMatch';
 import type { Strategy } from './format';
 
 type CourtLine = ReturnType<typeof emptyLine>;
@@ -28,7 +28,7 @@ function basketballPossession(side: Side, other: Side, line: CourtLine, defence:
   const defendingBig = other.role === 'Center' || other.role === 'Power forward';
   const creator = side.role === 'Point guard';
   if (player) line.minutes++;
-  const shotByPlayer = player && hit(rng, involvement(side, side.role === 'Shooting guard' || creator ? 0.29 : 0.23));
+  const shotByPlayer = player && hit(rng, onFieldShare(side, side.role === 'Shooting guard' || creator ? 0.29 : 0.23));
   if (hit(rng, 0.18 + side.plan.risk * 0.27 - advantage * 0.19 - side.composure * 0.12 - (unit?.security ?? 0) + (opposingUnit?.pressure ?? 0))) {
     line.teamTurnovers++;
     if (shotByPlayer) line.turnovers++;

@@ -63,6 +63,9 @@ function Create({ f, job, start }: SlotProps & { start: (w: World) => void }) {
       <h2 className={title}>{f.competition}</h2>
       <div className="flex items-center gap-2 text-sm font-medium text-primary"><CalendarDays size={17} />{f.calendar.length} events per season · Up to {student ? 4 : 12} seasons</div>
       <p className="text-sm leading-relaxed">{f.rules}</p>
+      {clubSport(f) && <p className={subtle}>{manager
+        ? 'In Squad, pick starters at key positions, rotate tired players and scout prospects for one addition per season.'
+        : 'Compete for your spot in My role. Your event rating, trust and recent form decide how often you play.'}</p>}
       <details className="border-t pt-3 text-sm"><summary className="cursor-pointer py-2 font-semibold">Season schedule</summary>
         <ol className="ml-5 list-decimal space-y-2 text-muted-foreground">{f.calendar.map((event, i) => <li key={i}>{event}</li>)}</ol>
       </details>

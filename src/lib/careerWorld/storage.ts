@@ -1,3 +1,4 @@
+import { createDepth, hasSquad, validDepth } from './depth';
 import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
 import { createSaveFence, type FenceStore } from '../saveFence';
 import type { Job, SportFormat } from './format';
@@ -24,7 +25,8 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
       && list(p.skills, 3) && p.skills.every(n => bounded(n, 99) && n >= 40)
       && Array.isArray(p.log) && p.log.every(Number.isFinite))) return null;
     const complete = w.events.length === f.calendar.length;
-    const eventOK = (e: World['events'][number]) => label(e.headline) && typeof e.detail === 'string'
+    const eventOK = (e: World['events'][number]) => label(e.headline) && (e.selection === undefined || label(e.selection)) && typeof e.detail === 'string'
+      && (e.assignment === undefined || (job === 'athlete' && hasSquad(w) && ['Starter', 'Rotation', 'Reserve'].includes(e.assignment)))
       && f.roles.includes(e.role) && label(e.report) && bounded(e.income, 1e7) && bounded(e.rating, 99) && e.rating >= 40 && bounded(e.readiness, 100)
       && (e.peak === null || label(e.peak)) && typeof e.automatic === 'boolean' && typeof e.setback === 'boolean' && [e.trustChange, e.moraleChange].every(n => bounded(Math.abs(n), 100) && typeof n === 'number')
       && list(e.marks, f.field.length) && e.marks.every(label) && Array.isArray(e.stats)
@@ -39,6 +41,10 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
         && bounded(h.wins, f.calendar.length) && list(h.standings, f.field.length)
         && h.standings.every(r => label(r.name) && label(r.team) && Number.isFinite(r.points) && bounded(r.wins, f.calendar.length))
         && list(h.events, f.calendar.length) && h.events.every(eventOK))) return null;
+    if (job === 'manager' && hasSquad(w)) {
+      if (w.depth === undefined) w.depth = createDepth(f, w);
+      else if (!validDepth(w, f, w.depth)) return null;
+    } else if (w.depth !== undefined) return null;
     return w;
   } catch { return null; }
 }
