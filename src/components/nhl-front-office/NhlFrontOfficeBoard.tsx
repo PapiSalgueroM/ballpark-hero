@@ -22,7 +22,7 @@ import {
 import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, readFoRoundInjuryReceipt, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
 import { archiveNhlFoRounds, readNhlFoPostseason, readNhlFoRoundArchive } from '@/lib/nhlFoRoundArchive';
 import { readNhlRoundScoredMatches } from '@/lib/nhlFoRoundGoals';
-import { NhlPlayoffScores } from './NhlPlayoffScores';
+import { NhlPlayoffScores } from '@/components/nhl-front-office/NhlPlayoffScores';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
 import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
 import { createFoRegularCalendar, foRegularRoundWindow, readFoRegularCalendar } from '@/lib/foRegularCalendar';
@@ -129,6 +129,24 @@ const NHL_WORDS: FoSportWords = { title: 'the Stanley Cup', playoffs: 'the playo
 type Postseason = { series: NhlSeriesResult[]; champion: string; gradeLine: string | null };
 type LastRound = FoRoundRecord & { team: string; season: number; otLosses: number; notes: string[] };
 type PlayedRounds = { result: LastRound; history: FoRoundHistory };
+
+function winterScope(league: NhlLeague, world: string | undefined) {
+  return league.winterRngVersion === 1 && world ? `nhl-winter-v1-${world}-${league.season + 1}` : undefined;
+}
+
+function draftClassFor(league: NhlLeague, world: string | undefined, size: number, command: string) {
+  const scope = winterScope(league, world);
+  const taken = leagueNames(league);
+  if (!scope) return nhlDraftClass(Math.random, size, taken);
+  const classKey = `${scope}-class-${command}`;
+  let next = 0;
+  return nhlDraftClass(keyedRng(classKey), size, taken, () => `${classKey}-${++next}`);
+}
+
+function draftSigner(league: NhlLeague, scope: string | undefined) {
+  if (scope) return (prospect: NhlProspect) => nhlProspectToPlayer(prospect,
+    keyedRng(JSON.stringify([scope, 'sign', prospect.id])), league.ratingModelVersion, `nhl-rookie-${prospect.id}`);
+}
 
 function lastDateAdvanceRound(league: NhlLeague, team: string, desk: GmDesk | null) {
   if (desk && nhlStaffOf(desk, league, team).block.poach) return league.round;
@@ -483,7 +501,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
       const parsed: unknown = JSON.parse(raw);
       if (!isFrontOfficeSave(parsed, 'NHL', NHL_FO_ROUNDS)) { setSaveError(true); return; }
       const s = parsed as SaveShape;
-      if ([s.league.regularRngVersion, s.league.postseasonRngVersion].some(version => version !== undefined
+      if ([s.league.regularRngVersion, s.league.postseasonRngVersion, s.league.winterRngVersion].some(version => version !== undefined
         && (version !== 1 || !s.worldId))) {
         setSaveError(true);
         return;
@@ -542,7 +560,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
   }, []);
 
   const persist = useCallback((patch: Partial<SaveShape>, lg: NhlLeague | null, team: string,
-    finish?: (saved: boolean) => void, played?: PlayedRounds) => {
+    finish?: (saved: boolean) => void, played?: PlayedRounds, retainOnFailure = false) => {
     try {
       if (!lg) { finish?.(false); return; }
       const result = readLastRound(played?.result ?? lastRound.current, lg, team);
@@ -563,7 +581,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
         ...(legacy !== null ? {
           prepare: current => keepFrontOfficeRecap('/nhl-front-office', legacy, current),
           failureMessage: 'Your season recap is still saved. Keep this page open and retry saving the draft.',
-        } : { retry: played !== undefined || !finish }),
+        } : { retry: played !== undefined || retainOnFailure || !finish }),
         finish: result => {
           if (result === 'written') legacyRecap.current = null;
           finish?.(result === 'written');
@@ -595,6 +613,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     if (lg.regularCalendar) {
       lg.regularRngVersion = 1;
       lg.postseasonRngVersion = 1;
+      lg.winterRngVersion = 1;
     }
     lg.inSeasonRatings = true;
     setSaveError(false);
@@ -815,6 +834,15 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     persist({}, lg, myTeam);
   };
 
+  const commitDraft = (patch: Partial<SaveShape>, lg: NhlLeague, team: string, show: () => void) => {
+    if (winterScope(lg, worldId.current)) {
+      persist(patch, lg, team, saved => { if (saved) show(); }, undefined, true);
+    } else {
+      show();
+      persist(patch, lg, team);
+    }
+  };
+
   /* Round 431: the step after the recap, a draft class for the season just
      closed. Shared by the recap's button and by the restore of an older save
      written on the recap screen, which has no postseason to draw. That restore
@@ -825,13 +853,11 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     const count = nhlDraftCapital(lg.teams[team]);
     if (count == null) { setSaveError(true); return; }
     draftAction.current = true;
-    const cls = /* Round 211: the class is drawn against every name already in the
-       league, so a prospect cannot arrive sharing a name with a man on a
-       roster or in the market. */
-    nhlDraftClass(Math.random, Math.max(24, count + 10), leagueNames(lg));
-    setDraftClass(cls); setPicksLeft(count); setDraftBatchesLeft(2); setDraftNight(null); setPhase('draft');
-    setDraftFilter('all'); setDraftPage(0); setDraftShortlist([]); setShortlistSaveFailed(false);
-    persist({ ...patch, phase: 'draft', draftClass: cls, picksLeft: count, draftBatchesLeft: 2, draftShortlist: [] }, lg, team);
+    const cls = draftClassFor(lg, worldId.current, Math.max(24, count + 10), 'opening');
+    commitDraft({ ...patch, phase: 'draft', draftClass: cls, picksLeft: count, draftBatchesLeft: 2, draftShortlist: [] }, lg, team, () => {
+      setDraftClass(cls); setPicksLeft(count); setDraftBatchesLeft(2); setDraftNight(null); setPhase('draft');
+      setDraftFilter('all'); setDraftPage(0); setDraftShortlist([]); setShortlistSaveFailed(false);
+    });
   };
 
   const startDraft = () => {
@@ -861,14 +887,16 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     const pickRound = mine.picks[0];
     if (!nhlConsumeDraftPick(mine)) return;
     draftAction.current = true;
-    const drafted = nhlProspectToPlayer(pr, Math.random, lg.ratingModelVersion);
+    const scope = winterScope(lg, worldId.current);
+    const sign = draftSigner(lg, scope);
+    const drafted = sign ? sign(pr) : nhlProspectToPlayer(pr, Math.random, lg.ratingModelVersion);
     /* Round 987: with the desk on he signs the rules' entry level deal. */
     if (gm) nhlSignDraftee(drafted);
     mine.players.push(drafted);
     /* Round 987: the re-sign desk learns he is a draft pick on an entry level
        deal, so he comes up restricted when it runs out. */
     const deskNow = gm ? nhlNoteArrivals(gm, lg, myTeam, [drafted.id], 'draft', pickRound) : null;
-    if (deskNow) setGm(deskNow);
+    if (deskNow && !scope) setGm(deskNow);
     const remaining = draftClass.filter(p => p.id !== id);
     /* Round 515: the rival picks were applied and thrown away, so real
        decisions the engine made happened where nobody could see them.
@@ -880,7 +908,7 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     let aiRemaining = remaining;
     for (let batch = 0; batch < batchCount; batch++) {
       const order = nhlFoStandings(lg).map(t => t.abbr).reverse().filter(a => a !== myTeam);
-      const aiDraft = nhlAiDraftPicks(lg, aiRemaining, order, Math.random);
+      const aiDraft = nhlAiDraftPicks(lg, aiRemaining, order, Math.random, sign);
       aiRemaining = aiDraft.remaining;
       for (const { team, prospect } of aiDraft.picks) {
         rivalPicks.push({ team, playerName: prospect.name, pos: String(prospect.pos), grade: gradeOf(prospect) });
@@ -893,39 +921,53 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
        stays on the draft after the last pick (no setPhase below) and leaves
        when the player presses Continue under the card. The offseason still
        runs right here, in the same order, drawing the same randomness. */
-    setDraftNight(buildDraftNight(
+    const night = buildDraftNight(
       { team: myTeam, playerName: pr.name, pos: String(pr.pos), grade: gradeOf(pr) },
       rivalPicks,
-    ));
+    );
     const shortlist = validDraftShortlist(draftShortlist, nextClass);
-    setDraftShortlist(shortlist);
-    setDraftClass(nextClass); setPicksLeft(nextPicks); setDraftBatchesLeft(beforeBatches - batchCount);
-    setFeed(f => [`📥 Drafted ${pr.name} (${pr.pos}), true rating ${pr.trueOvr} vs scouted ${gradeOf(pr)}.`, ...f].slice(0, 6));
+    const showPick = () => {
+      setDraftNight(night);
+      setDraftShortlist(shortlist);
+      setDraftClass(nextClass); setPicksLeft(nextPicks); setDraftBatchesLeft(beforeBatches - batchCount);
+      setFeed(f => [`📥 Drafted ${pr.name} (${pr.pos}), true rating ${pr.trueOvr} vs scouted ${gradeOf(pr)}.`, ...f].slice(0, 6));
+    };
     if (nextPicks <= 0) {
-      finishDraft(lg, deskNow);
+      if (!scope) showPick();
+      finishDraft(lg, deskNow, scope ? showPick : undefined);
       return;
     }
-    setLeague(lg);
-    persist({ draftClass: nextClass, picksLeft: nextPicks, draftBatchesLeft: beforeBatches - batchCount, draftShortlist: shortlist }, lg, myTeam);
+    commitDraft({ draftClass: nextClass, picksLeft: nextPicks, draftBatchesLeft: beforeBatches - batchCount, draftShortlist: shortlist,
+      ...(deskNow ? { gm: deskNow } : {}) }, lg, myTeam, () => {
+      showPick();
+      if (deskNow && scope) setGm(deskNow);
+      setLeague(lg);
+    });
   };
 
-  const finishDraft = (lg: NhlLeague, deskNow: GmDesk | null = gm) => {
+  const finishDraft = (lg: NhlLeague, deskNow: GmDesk | null = gm, showPick?: () => void) => {
       /* Round 987: with the desk on, the summer runs through the re-sign
          desk: nobody of yours leaves on the engine's coin flip. */
       const roundArchive = archiveNhlFoRounds(lg, myTeam, roundHistory.current, lastRound.current, champion ? { series, champion } : undefined);
+      const scope = winterScope(lg, worldId.current);
+      const rng = scope ? keyedRng(`${scope}-rollover`) : Math.random;
+      let reserve = 0;
+      const mintReserveId = scope ? () => `${scope}-reserve-${++reserve}` : undefined;
       let notes: string[];
       let deskAfter = deskNow;
       if (deskNow) {
-        const summer = nhlDeskOffseason(lg, deskNow, myTeam, Math.random);
-        if (!summer.ok) { setFeed(f => [...summer.lines, ...f].slice(0, 6)); return; }
+        const summer = nhlDeskOffseason(lg, deskNow, myTeam, rng, mintReserveId);
+        if (!summer.ok) {
+          if (scope) draftAction.current = false;
+          setFeed(f => [...summer.lines, ...f].slice(0, 6));
+          return;
+        }
         deskAfter = summer.desk;
         notes = [...summer.lines, ...summer.notes];
-        setGm(deskAfter);
-      } else notes = nhlOffseason(lg, Math.random, myTeam);
+      } else notes = nhlOffseason(lg, rng, myTeam, mintReserveId ? { mintReserveId } : undefined);
       lg.regularCalendar = createFoRegularCalendar('nhl', lg.season);
       if (lg.roundGoals?.v === 1) lg.roundGoals = { v: 1, season: lg.season, team: myTeam, rounds: [] };
       if (roundArchive) lg.roundArchive = roundArchive;
-      setWaiverReceipt(null);
       /* Round 180: ownership re-reads the roster and sets next season's ask. */
       /* Round 192: what you said at the podium tilts the ask, then the
          tilt is spent. */
@@ -933,24 +975,29 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
          keeps the offer's ask (built for this new season); on every other path the stored one is a season old and the
          ask built here stands, as before. */
       const m = hostSummerMandate(mandate, mandateFor(lg, myTeam, champion === myTeam, pressTilt), lg.season);
-      setMandate(m);
-      setFeed([
+      const news = [
         `🏛️ The new mandate: ${m.text}`,
         ...(pressTilt === 1 ? ['🎙️ Your season-end answer raised the bar upstairs.']
           : pressTilt === -1 ? ['🎙️ Your ask for patience was heard. The bar sits softer.'] : []),
         ...notes,
-      ].slice(0, 6));
-      setPressTilt(0); setSeasonTradeLine(null);
-      lastRound.current = null;
-      roundHistory.current = null;
-      setSeries([]); setChampion(''); setWonNow(false);
+      ].slice(0, 6);
       /* Round 530: the phase stays 'draft' so the last pick's card is seen;
          leaveDraft moves it on. The save says 'hub' as it always did, so a
          reload skips the reveal and opens where it opened before. */
-      setFeedSlam(null); setTab(null);
-      setLeague(lg);
-      setPicksLeft(0); setDraftBatchesLeft(0); setDraftShortlist([]);
-      persist({ phase: 'hub', draftClass: null, picksLeft: 0, draftBatchesLeft: 0, mandate: m, pressTilt: 0, seasonTradeLine: null, postseason: null }, lg, myTeam);
+      commitDraft({ phase: 'hub', draftClass: null, picksLeft: 0, draftBatchesLeft: 0, mandate: m, pressTilt: 0,
+        seasonTradeLine: null, postseason: null, ...(deskAfter ? { gm: deskAfter } : {}) }, lg, myTeam, () => {
+        showPick?.();
+        if (deskAfter) setGm(deskAfter);
+        setWaiverReceipt(null);
+        setMandate(m); setFeed(news);
+        setPressTilt(0); setSeasonTradeLine(null);
+        lastRound.current = null;
+        roundHistory.current = null;
+        setSeries([]); setChampion(''); setWonNow(false);
+        setFeedSlam(null); setTab(null);
+        setLeague(lg);
+        setPicksLeft(0); setDraftBatchesLeft(0); setDraftShortlist([]);
+      });
   };
 
   const draftWithoutPicks = () => {
@@ -965,24 +1012,30 @@ function NhlFranchise({ save }: { save: LocalCareerSave }) {
     }
     if (draftBatchesLeft === null && picksLeft === 0) lg.teams[myTeam].picks = [];
     const batches = draftBatchesLeft ?? Math.min(2, picksLeft);
+    const scope = winterScope(lg, worldId.current);
+    const sign = draftSigner(lg, scope);
     let remaining = draftClass;
     const rivalPicks: { team: string; playerName: string; pos: string; grade: number }[] = [];
     for (let batch = 0; batch < batches; batch++) {
       const order = nhlFoStandings(lg).map(t => t.abbr).reverse().filter(a => a !== myTeam);
-      const resolved = nhlAiDraftPicks(lg, remaining, order, Math.random);
+      const resolved = nhlAiDraftPicks(lg, remaining, order, Math.random, sign);
       remaining = resolved.remaining;
       rivalPicks.push(...resolved.picks.map(({ team, prospect }) => ({ team, playerName: prospect.name, pos: String(prospect.pos), grade: gradeOf(prospect) })));
     }
-    setDraftClass(remaining); setDraftNight(buildDraftNight(null, rivalPicks));
-    finishDraft(lg);
+    const night = buildDraftNight(null, rivalPicks);
+    const showDraft = () => { setDraftClass(remaining); setDraftNight(night); };
+    if (!scope) showDraft();
+    finishDraft(lg, gm, scope ? showDraft : undefined);
   };
 
   const replaceDraftBoard = () => {
     if (!league || !draftClass || draftClass.length > 0 || picksLeft <= 0 || draftAction.current) return;
     draftAction.current = true;
-    const cls = nhlDraftClass(Math.random, Math.max(24, picksLeft + 10), leagueNames(league));
-    setDraftClass(cls); setDraftFilter('all'); setDraftPage(0); setDraftShortlist([]);
-    persist({ draftClass: cls, draftShortlist: [] }, league, myTeam);
+    const batches = draftBatchesLeft ?? Math.min(2, picksLeft);
+    const cls = draftClassFor(league, worldId.current, Math.max(24, picksLeft + 10), `replacement-${picksLeft}-${batches}`);
+    commitDraft({ draftClass: cls, draftShortlist: [] }, league, myTeam, () => {
+      setDraftClass(cls); setDraftFilter('all'); setDraftPage(0); setDraftShortlist([]);
+    });
   };
 
   /* Round 530: the Continue button under the final pick's card. Nothing to

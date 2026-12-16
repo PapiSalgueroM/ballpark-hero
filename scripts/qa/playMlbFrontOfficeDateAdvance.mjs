@@ -11,7 +11,8 @@ assert(/^index-[\w-]+\.js$/.test(bundle), 'Pin the exact built asset.');
 const predecessor = process.argv.includes('--predecessor');
 const regularRng = process.argv.includes('--regular-rng');
 const octoberRng = process.argv.includes('--october-rng');
-const winterRng = process.argv.includes('--winter-rng');
+const draftHistory = process.argv.includes('--draft-history');
+const winterRng = draftHistory || process.argv.includes('--winter-rng');
 const key = 'mlb-front-office-save-v1';
 const read = page => page.evaluate(key => localStorage.getItem(key), key);
 const digest = raw => createHash('sha256').update(raw).digest('hex');
@@ -278,6 +279,16 @@ async function verifyWinterRng(width, created) {
     const checkpoint = await read(page);
     const beforeIds = new Set(ids(JSON.parse(opened).league));
     assert.equal(ids(JSON.parse(checkpoint).league).filter(id => !beforeIds.has(id)).length, 6);
+    if (draftHistory) {
+      const accepted = JSON.parse(checkpoint).league;
+      const firstEdition = accepted.draftArchive?.[0];
+      assert(firstEdition, 'MLB_DRAFT_HISTORY_REQUIRED after an accepted first draft pick.');
+      assert.equal(firstEdition.draftYear, 2028);
+      assert.equal(firstEdition.signings.length, 6);
+      const newPlayers = Object.values(accepted.teams).flatMap(club => club.players
+        .filter(player => !beforeIds.has(player.id)).map(player => [club.abbr, player.id, player.name, player.pos]));
+      assert.deepEqual(firstEdition.signings.map(pick => [pick.team, pick.playerId, pick.name, pick.position]).sort(), newPlayers.sort());
+    }
     const second = JSON.parse(checkpoint).draftClass[0];
     await pick(page, second).click();
     await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.league.season === 2028, key);
@@ -320,6 +331,20 @@ async function verifyWinterRng(width, created) {
     await page.reload();
     await page.getByText('Play', { exact: true }).waitFor();
     assert.equal(digest(await read(page)), digest(witness.winter));
+    if (draftHistory) {
+      const [edition] = JSON.parse(witness.winter).league.draftArchive;
+      assert.equal(edition.signings.length, 12);
+      assert.deepEqual(edition.signings.slice(0, 6), JSON.parse(witness.checkpoint).league.draftArchive[0].signings);
+      await page.getByRole('button', { name: /Standings/ }).click();
+      const history = page.getByRole('region', { name: 'Draft history', exact: true });
+      await history.getByText('Partial record. 12 recorded signings.', { exact: true }).waitFor();
+      const labels = await history.getByRole('listitem').allTextContents();
+      assert.equal(labels.length, 12);
+      assert(labels[0].includes(witness.first.name) && labels[0].includes('Boston Red Sox · Round 1 right'));
+      assert(labels[6].includes(witness.second.name) && labels[6].includes('Boston Red Sox · Round 2 right'));
+      assert(labels.every(label => !/#\d/.test(label)));
+      console.log(`${width}px: MLB partial draft history retained all 12 accepted signings in Standings.`);
+    }
   }, witness.checkpoint);
   console.log(`${width}px: MLB winter class, accepted draft checkpoint, stable reserve IDs and archived October matched exact retries ${digest(witness.winter)}.`);
 }

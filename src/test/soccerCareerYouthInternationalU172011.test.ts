@@ -28,7 +28,8 @@ it('registers the draw, played fixture date and all published knockout feeders',
     ['Uruguay', 'Canada', 'Rwanda', 'England'], ['USA', 'Czech Republic', 'Uzbekistan', 'New Zealand'],
     ['Burkina Faso', 'Panama', 'Germany', 'Ecuador'], ['Australia', 'Ivory Coast', 'Brazil', 'Denmark'],
   ]);
-  const entries = (nation: string, birthYear: number) => eligibleYouthWorldCups(2011, nation, birthYear);
+  const entries = (nation: string, birthYear: number) => eligibleYouthWorldCups(2011, nation, birthYear)
+    .filter(({ edition }) => edition.id === 'u17-2011');
   expect(entries('Mexico', 1993)).toEqual([]);
   expect(entries('Mexico', 1994).map(({ edition }) => edition.id)).toEqual(['u17-2011']);
   expect(entries('Mexico', 1997)).toHaveLength(1);
@@ -98,7 +99,8 @@ it('opens after the normal first contract, then keeps all 2011 results when Turk
   expect(youthInternationalOptions(offer)).toEqual([]);
   const signed = acceptOffer(offer, offer.pendingOffers[0]);
   expect(signed.phase).toBe('playing');
-  expect(youthInternationalOptions(signed).map(({ edition, birthYear }) => [edition.id, birthYear])).toEqual([['u17-2011', 1994]]);
+  expect(youthInternationalOptions(signed).map(({ edition, birthYear }) => [edition.id, birthYear]))
+    .toEqual([['u17-2011', 1994], ['u20-2011', 1994]]);
   let mexico: YouthInternationalRun[] = [];
   for (const [index, tactic] of tactics.entries()) {
     mexico = playYouthInternationalRound(signed, mexico, 'u17-2011', index + 1, tactic)!;

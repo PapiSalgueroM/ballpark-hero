@@ -39,8 +39,8 @@ const definitions = {
   release: { anchor: 'nhlRelease(team, lg.freeAgents, pid, lg.ratingModelVersion)', replacement: 'nhlRelease(team, lg.freeAgents, pid)', failed: [8] },
   market: { anchor: 'const ask = league.ratingModelVersion === NHL_RATING_MODEL_VERSION ? nhlSalaryFor(p.ovr, league.ratingModelVersion) : p.salary;', replacement: 'const ask = p.salary;', failed: [8] },
   sign: { anchor: 'nhlSign(lg.teams[myTeam], lg.freeAgents, pid, lg.cap, lg.ratingModelVersion)', replacement: 'nhlSign(lg.teams[myTeam], lg.freeAgents, pid, lg.cap)', failed: [8] },
-  gmDraft: { anchor: 'nhlProspectToPlayer(pr, Math.random, lg.ratingModelVersion)', replacement: 'nhlProspectToPlayer(pr, Math.random)', failed: [9] },
-  aiDraft: { anchor: 'const aiDraft = nhlAiDraftPicks(lg, aiRemaining, order, Math.random);', replacement: 'const aiDraft = nhlAiDraftPicks({ ...lg, draftAffordabilityVersion: undefined }, aiRemaining, order, Math.random);', failed: [9] },
+  gmDraft: { anchor: '    const sign = draftSigner(lg, scope);\n    const drafted = sign ? sign(pr) : nhlProspectToPlayer(pr, Math.random, lg.ratingModelVersion);', replacement: '    const sign = draftSigner(lg, scope);\n    const rookie = draftSigner({ ...lg, ratingModelVersion: undefined }, scope);\n    const drafted = rookie ? rookie(pr) : nhlProspectToPlayer(pr, Math.random);', failed: [9] },
+  aiDraft: { anchor: 'const aiDraft = nhlAiDraftPicks(lg, aiRemaining, order, Math.random, sign);', replacement: 'const aiDraft = nhlAiDraftPicks({ ...lg, draftAffordabilityVersion: undefined }, aiRemaining, order, Math.random, sign);', failed: [9] },
 };
 const mode = process.env.NHL_RATING_EVIDENCE_CONTROL || '';
 assert.ok(mode === '' || mode === 'original' || Object.hasOwn(definitions, mode), 'Known evidence control');

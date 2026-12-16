@@ -12,6 +12,7 @@ import { type FoSchedule, buildFoSchedule, foPlayRound } from './foSchedule';
 import { FO_MAX_INJURY_ROUNDS, type FoRoundGameOutcome, type FoRoundInjury, type FoRoundInjuryReceipt } from './foRoundHistory';
 import type { FoRegularCalendar } from './foRegularCalendar';
 import type { MlbArchivedRoundSeason } from './mlbFoRoundArchive';
+import type { MlbDraftEdition, MlbDraftSigning } from './mlbFoDraftArchive';
 import { mlbSeasonRuns, settleMlbFixtureRuns, type MlbFixtureRuns, type MlbSeasonRuns } from './mlbFoRoundRuns';
 import type { MlbOctoberScorebook } from './mlbFoOctoberRuns';
 import { FRONT_OFFICE_COMPETITION_RULES } from './simulationCompetitionRules';
@@ -58,6 +59,7 @@ export const MLB_DIVISIONS: { name: string; teams: string[] }[] = [
 ];
 
 export type MlbPos = string; // C 1B 2B 3B SS LF CF RF OF DH SP RP CL
+export const MLB_PLAYER_POSITIONS: readonly string[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'OF', 'DH', 'SP', 'RP', 'CL'];
 
 export interface MlbGmPlayer {
   id: string;
@@ -120,6 +122,7 @@ export interface MlbLeague {
   regularRngVersion?: 1;
   postseasonRngVersion?: 1;
   winterRngVersion?: 1;
+  draftArchive?: MlbDraftEdition[];
   roundArchive?: MlbArchivedRoundSeason[];
   roundRuns?: MlbSeasonRuns;
   octoberScoring?: 1;
@@ -953,7 +956,7 @@ export function mlbConsumeDraftPick(t: Pick<MlbGmTeam, 'picks'>): boolean {
 
 /** The existing abbreviated league draft uses at most five eligible rivals per batch. */
 export function mlbAiDraftPicks(league: MlbLeague, remaining: MlbProspect[], order: string[], rng: () => number,
-  sign?: (prospect: MlbProspect) => MlbGmPlayer) {
+  sign?: (prospect: MlbProspect) => MlbGmPlayer, signings?: MlbDraftSigning[]) {
   const rest = remaining.slice();
   const picks: { team: string; playerName: string; pos: string; grade: number }[] = [];
   const seen = new Set<string>();
@@ -962,9 +965,12 @@ export function mlbAiDraftPicks(league: MlbLeague, remaining: MlbProspect[], ord
     const team = league.teams[abbr];
     if (seen.has(abbr) || !team) continue;
     seen.add(abbr);
+    const rightRound = team.picks?.[0];
     if (!mlbConsumeDraftPick(team)) continue;
     const prospect = rest.shift()!;
-    team.players.push(sign ? sign(prospect) : mlbProspectToPlayer(prospect, rng));
+    const player = sign ? sign(prospect) : mlbProspectToPlayer(prospect, rng);
+    team.players.push(player);
+    signings?.push({ team: abbr, prospectId: prospect.id, playerId: player.id, name: player.name, position: player.pos, rightRound });
     picks.push({ team: abbr, playerName: prospect.name, pos: String(prospect.pos), grade: prospect.grade });
   }
   return { remaining: rest, picks };

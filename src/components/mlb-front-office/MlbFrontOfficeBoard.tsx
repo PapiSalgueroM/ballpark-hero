@@ -12,7 +12,7 @@ import { MLB_TEAMS, MLB_TEAM_MAP } from '@/data/conquestDataMlb';
 import {
   initMlbLeague, simMlbRound, mlbStandings, runMlbPlayoffs, mlbOffseason,
   mlbDraftClass, mlbProspectToPlayer, mlbStrength, mlbCapUsed, mlbCapRoom,
-  mlbRelease, mlbSign, mlbTrade, mlbTradeValue, mlbAiMoves, AL, NL, MLB_DIVISIONS,
+  mlbRelease, mlbSign, mlbTrade, mlbTradeValue, mlbAiMoves, AL, NL, MLB_DIVISIONS, MLB_PLAYER_POSITIONS,
   MLB_ROUNDS, MLB_GAMES_PER_ROUND, MLB_PROTECTED_STARTERS, MLB_ROTATION_RISK_REDUCTION, mlbRotationChoices, mlbRotationPlanned, setMlbRotationPlan,
   MLB_OCTOBER_REST_GAMES, mlbOctoberPlanMode, mlbOctoberRotationPlanned, mlbOctoberShortRestRating,
   mlbStrengthUnits, readMlbOctoberReceipt, setMlbOctoberRotation,
@@ -26,8 +26,10 @@ import {
 } from '@/lib/mlbFrontOffice';
 import { appendFoRoundHistory, foCompletedRounds, foRatingChanges, readFoRoundGameOutcomes, readFoRoundHistory, readFoRoundInjuryReceipt, type FoRoundHistory, type FoRoundRecord } from '@/lib/foRoundHistory';
 import { archiveMlbFoRounds, readMlbFoRoundArchive } from '@/lib/mlbFoRoundArchive';
+import { appendMlbDraftArchive, readMlbDraftArchive, type MlbDraftSigning } from '@/lib/mlbFoDraftArchive';
 import { mlbSeasonRuns, readMlbRoundScoredMatches } from '@/lib/mlbFoRoundRuns';
 import { MlbOctoberScores } from './MlbOctoberScores';
+import { MlbDraftHistory } from './MlbDraftHistory';
 import { FoRoundResults } from '@/components/front-office-shared/FoRoundResults';
 import { FoRoundWindow } from '@/components/front-office-shared/FoRoundWindow';
 import { createFoRegularCalendar, foRegularRoundWindow, readFoRegularCalendar } from '@/lib/foRegularCalendar';
@@ -243,6 +245,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
   const [myTeam, setMyTeam] = useState('');
   const [league, setLeague] = useState<MlbLeague | null>(null);
   const archivedRounds = useMemo(() => league ? readMlbFoRoundArchive(league) : [], [league]);
+  const archivedDrafts = useMemo(() => league ? readMlbDraftArchive(league) : [], [league]);
   const [rotationSaveError, setRotationSaveError] = useState(false);
   const [farmSaveError, setFarmSaveError] = useState(false);
   const [developmentSaveError, setDevelopmentSaveError] = useState(false);
@@ -344,7 +347,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
         || (s.draftBatchesLeft !== undefined && (!Number.isInteger(s.draftBatchesLeft) || s.draftBatchesLeft < 0 || s.draftBatchesLeft > 2))
         || (s.phase === 'draft' && !oldFinished && (s.league.round !== MLB_ROUNDS || (s.draftBatchesLeft === 0 && (s.picksLeft ?? 0) <= 0)))
         || (s.draftClass != null && (!Array.isArray(s.draftClass) || !s.draftClass.every(p => p && typeof p.id === 'string'
-          && typeof p.name === 'string' && ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'OF', 'DH', 'SP', 'RP', 'CL'].includes(p.pos) && Number.isFinite(p.age)
+          && typeof p.name === 'string' && MLB_PLAYER_POSITIONS.includes(p.pos) && Number.isFinite(p.age)
           && Number.isFinite(p.grade) && Number.isFinite(p.trueOvr))))) { setSaveError('draft'); return; }
       const scope = winterScope(s.league, s.worldId);
       if (scope && s.phase === 'draft' && s.draftClass?.length
@@ -687,6 +690,9 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
     const drafted = sign ? sign(pr) : mlbProspectToPlayer(pr, Math.random);
     if (lg.teams[myTeam].depth) drafted.draftedBy = { team: myTeam, season: lg.season };
     lg.teams[myTeam].players.push(drafted);
+    const signings: MlbDraftSigning[] | undefined = scope ? [{
+      team: myTeam, prospectId: pr.id, playerId: drafted.id, name: drafted.name, position: drafted.pos, rightRound: pickRound,
+    }] : undefined;
     /* Round 1020: the re-sign desk learns he is a draft pick, so his club
        control is counted from tonight. */
     const deskNow = gm ? mlbNoteArrivals(gm, lg, myTeam, [drafted.id], 'draft', pickRound) : null;
@@ -702,11 +708,12 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
     for (let i = 0; i < batches; i++) {
       const order = mlbStandings(lg).map(t => t.abbr).reverse().filter(a => a !== myTeam);
       const byName = new Map(nextClass.map(p => [p.name, p]));
-      const resolved = mlbAiDraftPicks(lg, nextClass, order, Math.random, sign);
+      const resolved = mlbAiDraftPicks(lg, nextClass, order, Math.random, sign, signings);
       nextClass = resolved.remaining;
       /* Round 1020: with the desk on, the card shows your scout's read of every pick. */
       rivalPicks.push(...resolved.picks.map(r => { const at = byName.get(r.playerName); return at ? { ...r, grade: gradeOf(at) } : r; }));
     }
+    if (signings) appendMlbDraftArchive(lg, signings);
     /* Round 530: every pick builds its reveal, the last one included. Round
        519 had named the final pick as not narrated: it left for the hub in
        this same handler, so its card never reached a render. The screen now
@@ -799,12 +806,14 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
     if (draftBatchesLeft === null && picksLeft === 0) lg.teams[myTeam].picks = [];
     const scope = winterScope(lg, worldId.current);
     const sign = draftSigner(scope);
+    const signings: MlbDraftSigning[] | undefined = scope ? [] : undefined;
     let remaining = draftClass, rivals = 0;
     for (let i = 0; i < (draftBatchesLeft ?? Math.min(2, picksLeft)); i++) {
       const order = mlbStandings(lg).map(t => t.abbr).reverse().filter(a => a !== myTeam);
-      const resolved = mlbAiDraftPicks(lg, remaining, order, Math.random, sign);
+      const resolved = mlbAiDraftPicks(lg, remaining, order, Math.random, sign, signings);
       remaining = resolved.remaining; rivals += resolved.picks.length;
     }
+    if (signings) appendMlbDraftArchive(lg, signings);
     const showDraft = () => { setDraftClass(remaining); setDraftNight(null); };
     if (!scope) showDraft();
     finishDraft(lg, `📥 Your draft is finished. The remaining rival draft added ${rivals} players.`, gmLive.current, scope ? showDraft : undefined);
@@ -1846,6 +1855,7 @@ function MlbFranchise({ save }: { save: LocalCareerSave }) {
             ))}
           </div>
           <p className="mt-2 text-center text-[10px] text-muted-foreground">Win the division to lock a top-3 seed; three wild cards per league.</p>
+          <MlbDraftHistory entries={archivedDrafts} clubName={label} />
         </div>
       )}
 

@@ -104,6 +104,7 @@ export interface NhlLeague {
   regularCalendar?: FoRegularCalendar;
   regularRngVersion?: 1;
   postseasonRngVersion?: 1;
+  winterRngVersion?: 1;
   roundArchive?: NhlArchivedRoundSeason[];
   roundGoals?: NhlSeasonGoals;
   playoffGoalScoring?: 1;
@@ -724,13 +725,13 @@ export function nhlExecuteTalksTrade(
 
 export interface NhlProspect { id: string; name: string; pos: NhlPos; age: number; grade: number; trueOvr: number }
 
-export function nhlDraftClass(rng: () => number, size = 24, taken: Set<string> = new Set()): NhlProspect[] {
+export function nhlDraftClass(rng: () => number, size = 24, taken: Set<string> = new Set(), mintId = fid): NhlProspect[] {
   const POS: NhlPos[] = ['C', 'W', 'W', 'D', 'D', 'G'];
   const out: NhlProspect[] = [];
   for (let i = 0; i < size; i++) {
     const trueOvr = 69 + Math.floor(rng() * 18);
     out.push({
-      id: fid(), name: nhlGenName(rng, taken), pos: POS[Math.floor(rng() * POS.length)],
+      id: mintId(), name: nhlGenName(rng, taken), pos: POS[Math.floor(rng() * POS.length)],
       age: 18 + Math.floor(rng() * 3),
       grade: Math.max(65, Math.min(93, trueOvr + Math.floor(rng() * 9) - 4)),
       trueOvr,
@@ -739,9 +740,9 @@ export function nhlDraftClass(rng: () => number, size = 24, taken: Set<string> =
   return out.sort((a, b) => b.grade - a.grade);
 }
 
-export function nhlProspectToPlayer(pr: NhlProspect, rng: () => number, version?: string): NhlGmPlayer {
+export function nhlProspectToPlayer(pr: NhlProspect, rng: () => number, version?: string, playerId?: string): NhlGmPlayer {
   return {
-    id: fid(), name: pr.name, pos: pr.pos, age: pr.age, ovr: pr.trueOvr,
+    id: playerId ?? fid(), name: pr.name, pos: pr.pos, age: pr.age, ovr: pr.trueOvr,
     salary: version === NHL_RATING_MODEL_VERSION ? nhlSalaryFor(pr.trueOvr, version) : Math.max(0.8, Math.round((pr.trueOvr - 66) * 0.15 * 10) / 10),
     years: 3, out: 0,
     pot: Math.min(99, pr.trueOvr + 4 + Math.floor(rng() * 9)),
@@ -762,13 +763,15 @@ export function nhlConsumeDraftPick(team: Pick<NhlGmTeam, 'picks'>): boolean {
 }
 
 /** Existing scouting order with a known-version next-cap commitment check. */
-export function nhlAiDraftPicks(league: NhlLeague, remaining: NhlProspect[], order: string[], rng: () => number) {
+export function nhlAiDraftPicks(league: NhlLeague, remaining: NhlProspect[], order: string[], rng: () => number,
+  sign?: (prospect: NhlProspect) => NhlGmPlayer) {
   const guarded = league.ratingModelVersion === NHL_RATING_MODEL_VERSION && league.draftAffordabilityVersion === NHL_DRAFT_AFFORDABILITY_VERSION;
   const eligible = [...new Set(order)].filter(abbr => league.teams[abbr] && (nhlDraftCapital(league.teams[abbr]) ?? 0) > 0).slice(0, 5);
+  const draft = sign ?? (prospect => nhlProspectToPlayer(prospect, rng, league.ratingModelVersion));
   if (!guarded) {
     const aiTakes = remaining.slice(0, eligible.length);
     const picks = aiTakes.map((prospect, i) => {
-      const team = league.teams[eligible[i]], player = nhlProspectToPlayer(prospect, rng, league.ratingModelVersion);
+      const team = league.teams[eligible[i]], player = draft(prospect);
       nhlConsumeDraftPick(team);
       team.players.push(player);
       return { team: team.abbr, prospect, player };
@@ -783,7 +786,7 @@ export function nhlAiDraftPicks(league: NhlLeague, remaining: NhlProspect[], ord
     const team = league.teams[abbr];
     const index = available.findIndex(p => nhlSalaryFor(p.trueOvr, league.ratingModelVersion) <= nhlCapRoom(team, nextCap));
     if (index < 0) { skipped++; continue; }
-    const prospect = available[index], player = nhlProspectToPlayer(prospect, rng, league.ratingModelVersion);
+    const prospect = available[index], player = draft(prospect);
     if (index > 0) substituted++;
     nhlConsumeDraftPick(team);
     team.players.push(player); available.splice(index, 1); picks.push({ team: team.abbr, prospect, player });
@@ -799,6 +802,7 @@ export function nhlAiDraftPicks(league: NhlLeague, remaining: NhlProspect[], ord
  */
 export interface NhlOffseasonOptions {
   noUserClub?: boolean;
+  mintReserveId?: () => string;
 }
 
 export function nhlOffseason(league: NhlLeague, rng: () => number, userTeam?: string, opts?: NhlOffseasonOptions): string[] {
@@ -833,7 +837,7 @@ export function nhlOffseason(league: NhlLeague, rng: () => number, userTeam?: st
     t.players = keep;
     t.wins = 0; t.losses = 0; t.otLosses = 0; t.picks = [1, 2];
     rollDeadCap(t);
-    replenishNhlRoster(t, rng, taken, league.ratingModelVersion);
+    replenishNhlRoster(t, rng, taken, league.ratingModelVersion, opts?.mintReserveId);
     repairNhlContributors(t);
   }
   league.freeAgents = league.freeAgents.sort((a, b) => b.ovr - a.ovr).slice(0, 30);
@@ -870,11 +874,11 @@ export function nhlOffseason(league: NhlLeague, rng: () => number, userTeam?: st
 }
 
 /** Keep every club playable: at least 5 forwards, 3 D, 1 goalie, 10 players. */
-export function replenishNhlRoster(t: NhlGmTeam, rng: () => number, taken: Set<string> = new Set(), version?: string): void {
+export function replenishNhlRoster(t: NhlGmTeam, rng: () => number, taken: Set<string> = new Set(), version?: string, mintId = fid): void {
   const add = (pos: NhlPos) => {
     const ovr = 69 + Math.floor(rng() * 7);
     t.players.push({
-      id: fid(), name: nhlGenName(rng, taken), pos,
+      id: mintId(), name: nhlGenName(rng, taken), pos,
       age: 23 + Math.floor(rng() * 8), ovr, salary: nhlSalaryFor(ovr, version),
       years: 1 + Math.floor(rng() * 2), out: 0, pot: ovr,
     });

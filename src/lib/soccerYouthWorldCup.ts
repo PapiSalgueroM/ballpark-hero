@@ -4,6 +4,7 @@ import {
   type YouthWorldCupGroup,
   type YouthWorldCupId,
 } from '@/data/soccerYouthWorldCup2025';
+import { YOUTH_WORLD_CUP_2011, YOUTH_WORLD_CUP_2011_GROUP_FIXTURES } from '@/data/soccerYouthWorldCup2011';
 import { YOUTH_WORLD_CUP_U17_2011, YOUTH_WORLD_CUP_U17_2011_GROUP_FIXTURES } from '@/data/soccerYouthWorldCupU172011';
 import { YOUTH_WORLD_CUP_2013, YOUTH_WORLD_CUP_2013_GROUP_FIXTURES } from '@/data/soccerYouthWorldCup2013';
 import { YOUTH_WORLD_CUP_U17_2013, YOUTH_WORLD_CUP_U17_2013_GROUP_FIXTURES } from '@/data/soccerYouthWorldCupU172013';
@@ -27,7 +28,7 @@ interface GroupFixture {
 }
 
 const YOUTH_WORLD_CUP_EDITIONS = [
-  YOUTH_WORLD_CUP_U17_2011, YOUTH_WORLD_CUP_2013, YOUTH_WORLD_CUP_U17_2013,
+  YOUTH_WORLD_CUP_U17_2011, YOUTH_WORLD_CUP_2011, YOUTH_WORLD_CUP_2013, YOUTH_WORLD_CUP_U17_2013,
   YOUTH_WORLD_CUP_2015, YOUTH_WORLD_CUP_U17_2015, YOUTH_WORLD_CUP_2017, YOUTH_WORLD_CUP_U17_2017,
   YOUTH_WORLD_CUP_2019, YOUTH_WORLD_CUP_U17_2019,
   YOUTH_WORLD_CUP_2023, YOUTH_WORLD_CUP_U17_2023, ...YOUTH_WORLD_CUPS_2025, YOUTH_WORLD_CUP_U17_2026,
@@ -35,6 +36,7 @@ const YOUTH_WORLD_CUP_EDITIONS = [
 export const youthWorldCupEditionCount = YOUTH_WORLD_CUP_EDITIONS.length;
 const NUMBERED_GROUP_FIXTURES = {
   'u17-2011': YOUTH_WORLD_CUP_U17_2011_GROUP_FIXTURES,
+  'u20-2011': YOUTH_WORLD_CUP_2011_GROUP_FIXTURES,
   'u20-2013': YOUTH_WORLD_CUP_2013_GROUP_FIXTURES,
   'u17-2013': YOUTH_WORLD_CUP_U17_2013_GROUP_FIXTURES,
   'u20-2015': YOUTH_WORLD_CUP_2015_GROUP_FIXTURES,
@@ -80,9 +82,9 @@ function groupFixtures(editionId: YouthWorldCupId, { id: group, matchdays, teams
 }
 
 export function youthWorldCupGroupFixtures(edition: YouthWorldCupEdition): GroupFixture[] {
-  if (edition.id === 'u17-2011' || edition.id === 'u20-2013' || edition.id === 'u17-2013' || edition.id === 'u20-2015'
-    || edition.id === 'u17-2015' || edition.id === 'u20-2017' || edition.id === 'u17-2017' || edition.id === 'u17-2019'
-    || edition.id === 'u20-2023' || edition.id === 'u17-2023' || edition.id === 'u17-2026') {
+  if (edition.id === 'u17-2011' || edition.id === 'u20-2011' || edition.id === 'u20-2013' || edition.id === 'u17-2013'
+    || edition.id === 'u20-2015' || edition.id === 'u17-2015' || edition.id === 'u20-2017' || edition.id === 'u17-2017'
+    || edition.id === 'u17-2019' || edition.id === 'u20-2023' || edition.id === 'u17-2023' || edition.id === 'u17-2026') {
     const numbered: readonly (Omit<GroupFixture, 'id'> & { readonly number: number })[] = NUMBERED_GROUP_FIXTURES[edition.id];
     return numbered.map(({ number, ...fixture }) => ({
       id: `${edition.id}:group:${number}`, ...fixture,

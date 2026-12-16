@@ -13,7 +13,8 @@ assert(site.protocol === 'http:' && site.hostname === '127.0.0.1');
 const brazil2019 = process.argv.includes('--brazil-2019');
 const india2017 = process.argv.includes('--india-2017');
 const chile2015 = process.argv.includes('--chile-2015');
-const mexico2011 = process.argv.includes('--mexico-2011');
+const colombia2011 = process.argv.includes('--colombia-2011');
+const mexico2011 = process.argv.includes('--mexico-2011') || colombia2011;
 const uaeBlocked = process.argv.includes('--uae-2013-blocked');
 const uae2013 = process.argv.includes('--uae-2013') || uaeBlocked;
 const qatarReturn = process.argv.includes('--qatar-2026-return');
@@ -23,7 +24,8 @@ const startYear = mexico2011 || uae2013 ? 2010 : qatar2026 ? (qatarReturn ? 2025
 const tournamentYear = mexico2011 ? 2011 : uae2013 ? 2013 : qatar2026 ? 2026 : chile2015 ? 2015 : india2017 ? 2017 : brazil2019 ? 2019 : 2023;
 const startAge = mexico2011 || chile2015 || qatar2026 ? 16 : 13;
 const nation = mexico2011 || uae2013 ? 'Mexico' : qatar2026 ? 'Italy' : chile2015 ? 'Chile' : 'Japan';
-const control = process.env['SOCCER_YOUTH_U17_' + tournamentYear + '_CONTROL'] ?? '';
+const youthEnv = colombia2011 ? 'SOCCER_YOUTH_U20_2011' : 'SOCCER_YOUTH_U17_' + tournamentYear;
+const control = process.env[youthEnv + '_CONTROL'] ?? '';
 assert(['', 'accept-refused-write'].includes(control));
 const route = '/soccer-career';
 const careerUrl = new URL(route, site).href;
@@ -33,7 +35,8 @@ const fenceKey = 'dukb-fence:' + key;
 const edition = 'u17-' + tournamentYear;
 const title = tournamentYear + ' U-17 World Cup';
 const earlierTitle = tournamentYear + ' U-20 World Cup';
-const worldSeed = mexico2011 ? 0x2e : uae2013 ? 0x77 : qatar2026 ? 0x156 : chile2015 ? 0x173 : india2017 ? 0x56 : 0x15;
+const worldSeed = colombia2011 ? 0xce : mexico2011 ? 0x2e : uae2013 ? 0x77
+  : qatar2026 ? 0x156 : chile2015 ? 0x173 : india2017 ? 0x56 : 0x15;
 const worldId = worldSeed.toString(16).padStart(32, '0');
 const player = mexico2011 ? 'Mexico 2011 Youth Run' : uae2013 ? 'Mexico UAE Youth Run'
   : qatar2026 ? 'Italy Qatar Youth Run' : chile2015 ? 'Chile 2015 Youth Run' : india2017 ? 'Japan India Youth Run'
@@ -43,10 +46,16 @@ const tournamentHost = mexico2011 ? 'Mexico' : uae2013 ? 'United Arab Emirates'
   : qatar2026 ? 'Qatar' : chile2015 ? 'Chile' : india2017 ? 'India' : 'Indonesia';
 const tournamentWinner = mexico2011 ? 'Mexico' : uae2013 ? 'Tunisia'
   : qatar2026 ? 'Tajikistan' : chile2015 ? 'North Korea' : india2017 ? 'Ghana' : 'Burkina Faso';
+const colombiaTitle = '2011 U-20 World Cup';
+const colombiaFinal = [52, '2011-08-20', 'Egypt', 'Nigeria', 0, 1];
 const admitted = '[data-soccer-admitted]';
 
 // Published group fixtures and a witnessed simulated bracket for this world identity.
-const groups = mexico2011 ? [
+const groups = colombia2011 ? [
+  [2, '2011-06-18', 'Mexico', 'North Korea', 0, 0, 'defend'],
+  [14, '2011-06-21', 'Mexico', 'Congo', 5, 1, 'attack'],
+  [26, '2011-06-24', 'Mexico', 'Netherlands', 3, 0, 'balanced'],
+] : mexico2011 ? [
   [2, '2011-06-18', 'Mexico', 'North Korea', 0, 0, 'defend'],
   [14, '2011-06-21', 'Mexico', 'Congo', 3, 1, 'attack'],
   [26, '2011-06-24', 'Mexico', 'Netherlands', 2, 1, 'balanced'],
@@ -71,7 +80,30 @@ const groups = mexico2011 ? [
   [19, '2023-11-14', 'Japan', 'Argentina', 3, 1, 'attack'],
   [31, '2023-11-17', 'Senegal', 'Japan', 0, 3, 'balanced'],
 ];
-const bracket = mexico2011 ? [
+const bracket = colombia2011 ? [
+  ['round-of-16', 'round of 16', [
+    [37, '2011-06-29', 'USA', 'Ecuador', 1, 0],
+    [38, '2011-06-29', 'Australia', 'Burkina Faso', 2, 4],
+    [39, '2011-06-29', 'North Korea', 'England', 0, 1],
+    [40, '2011-06-29', 'France', 'Netherlands', 1, 0],
+    [41, '2011-06-30', 'Germany', 'New Zealand', 2, 0],
+    [42, '2011-06-30', 'Canada', 'Argentina', 2, 0],
+    [43, '2011-06-30', 'Japan', 'Brazil', 1, 2],
+    [44, '2011-06-30', 'Mexico', 'Czech Republic', 2, 2, 5, 4],
+  ]],
+  ['quarterfinal', 'quarterfinals', [
+    [45, '2011-07-03', 'England', 'USA', 1, 1, 5, 4],
+    [46, '2011-07-03', 'France', 'Burkina Faso', 2, 1],
+    [47, '2011-07-04', 'Germany', 'Canada', 0, 0, 5, 4],
+    [48, '2011-07-04', 'Brazil', 'Mexico', 2, 3],
+  ]],
+  ['semifinal', 'semifinals', [
+    [49, '2011-07-07', 'England', 'France', 0, 1],
+    [50, '2011-07-07', 'Germany', 'Mexico', 0, 0, 4, 5],
+  ]],
+  ['third-place', 'third-place match', [[51, '2011-07-10', 'England', 'Germany', 2, 2, 5, 4]]],
+  ['final', 'final', [[52, '2011-07-10', 'France', 'Mexico', 0, 1]]],
+] : mexico2011 ? [
   ['round-of-16', 'round of 16', [
     [37, '2011-06-29', 'USA', 'Denmark', 4, 3],
     [38, '2011-06-29', 'Brazil', 'Panama', 1, 0],
@@ -398,7 +430,7 @@ async function advanceFromQatar2025(page, opening) {
   return signed;
 }
 
-async function refusedGroup(page, action, before) {
+async function refusedGroup(page, action, before, marker = 'U17_' + tournamentYear + '_REFUSAL') {
   const fence = await storage(page, fenceKey);
   await page.evaluate(({ key, allow }) => {
     const set = Storage.prototype.setItem;
@@ -413,7 +445,7 @@ async function refusedGroup(page, action, before) {
   }, { key, allow: !!control });
   await action.click();
   await page.waitForFunction(() => window.u17Probe.attempts.length > 0);
-  assert((await storage(page)) === before.raw, 'U17_' + tournamentYear + '_REFUSAL must preserve the prior accepted save.');
+  assert((await storage(page)) === before.raw, marker + ' must preserve the prior accepted save.');
   assert.equal(await storage(page, fenceKey), fence);
   const retry = button(page.locator('[data-soccer-save-status="failed"]'), 'Retry save');
   await retry.waitFor();
@@ -435,8 +467,8 @@ async function verifyUpcoming(details, [, date, home, away]) {
   assert.equal(await row.locator('time').getAttribute('datetime'), date);
 }
 
-async function verifyResult(container, [, date, home, away, homeGoals, awayGoals, homePenalties, awayPenalties]) {
-  const suffix = homePenalties === undefined ? '' : ` (${homePenalties}-${awayPenalties} on penalties)`;
+async function verifyResult(container, [, date, home, away, homeGoals, awayGoals, homePenalties, awayPenalties], afterExtraTime = false) {
+  const suffix = homePenalties === undefined ? (afterExtraTime ? ' (after extra time)' : '') : ` (${homePenalties}-${awayPenalties} on penalties)`;
   const row = container.getByText(`${date} · ${home} ${homeGoals}-${awayGoals} ${away}${suffix}`, { exact: true });
   await row.waitFor();
   assert.equal(await row.locator('time').getAttribute('datetime'), date);
@@ -461,6 +493,10 @@ async function playCup(page, opening) {
     const earlier = await openCup(page, earlierTitle, earlierGroup, earlierHost);
     await button(earlier, 'Play group match 1').waitFor();
   } else if (!mexico2011) assert.equal(await cupDetails(page, earlierTitle).count(), 0);
+  const colombia = colombia2011 ? await openCup(page, colombiaTitle, 'F', 'Colombia') : undefined;
+  if (colombia) {
+    await colombia.getByText('Start the earlier cup first if you want to play both.', { exact: true }).waitFor();
+  }
   let details = await openCup(page, title, groupId, tournamentHost);
   if (hasEarlierCup) {
     const note = uae2013 ? 'Choose one 2013 youth cup. Playing the U-20 World Cup makes you ineligible for the U-17 World Cup.'
@@ -473,7 +509,7 @@ async function playCup(page, opening) {
     await verifyUpcoming(details, match);
     await details.getByRole('combobox', { name: 'Match approach' }).selectOption(tactic);
     const action = button(details, 'Play group match ' + (index + 1));
-    if (index === 0) {
+    if (index === 0 && !colombia2011) {
       save = await refusedGroup(page, action, save);
       await exactReload(page, save);
       details = await openCup(page, title, groupId, tournamentHost);
@@ -485,6 +521,7 @@ async function playCup(page, opening) {
       await action.click();
       save = await savedChange(page, save.raw);
     }
+    if (colombia) assert.equal(await button(colombia, /^(Play|Simulate) /).count(), 0);
     const { rounds } = receipt(save, opening.career);
     assert.equal(rounds.length, index + 1);
     const result = rounds.at(-1);
@@ -517,6 +554,7 @@ async function playCup(page, opening) {
     const own = round.results.filter(result => result.playerGoals !== undefined);
     assert.deepEqual(own.map(result => result.number), ownMatch ? [ownMatch[0]] : []);
     if (ownMatch) await verifyResult(details.getByRole('list', { name: 'U-17 World Cup knockout results' }), ownMatch);
+    if (colombia && stage !== 'final') assert.equal(await button(colombia, /^(Play|Simulate) /).count(), 0);
   }
 
   const run = receipt(save, opening.career);
@@ -534,6 +572,67 @@ async function playCup(page, opening) {
   await details.getByText(tournamentWinner + ' won the cup.', { exact: true }).waitFor();
   await verifyResult(details, bracket.at(-1)[2][0]);
   return save;
+}
+
+async function playColombia2011(page, previous) {
+  const { youthInternationals: earlier, ...baseline } = previous.career;
+  let save = previous;
+  let details = await openCup(page, colombiaTitle, 'F', 'Colombia');
+  const groupMatches = [
+    [4, '2011-07-29', 'Argentina', 'Mexico', 0, 4],
+    [15, '2011-08-01', 'Mexico', 'North Korea', 0, 4],
+    [26, '2011-08-04', 'Mexico', 'England', 1, 0],
+  ];
+  for (const [index, match] of groupMatches.entries()) {
+    await verifyUpcoming(details, match);
+    const action = button(details, 'Play group match ' + (index + 1));
+    if (index === 0) {
+      save = await refusedGroup(page, action, save, 'U20_2011_REFUSAL');
+      await exactReload(page, save);
+      details = await openCup(page, colombiaTitle, 'F', 'Colombia');
+    } else {
+      await action.click();
+      save = await savedChange(page, save.raw);
+    }
+    const run = save.career.youthInternationals[1];
+    const round = run.rounds[index];
+    assert.deepEqual([run.editionId, run.birthYear, round.results.length, round.tactic], ['u20-2011', 1994, 12, 'balanced']);
+    assert.deepEqual(round.results.filter(row => row.playerGoals !== undefined)
+      .map(row => [row.id, row.homeGoals, row.awayGoals]), [['u20-2011:group:' + match[0], match[4], match[5]]]);
+    await verifyResult(details, match);
+  }
+  const ownKnockout = [40, '2011-08-09', 'Mexico', 'Panama', 1, 3];
+  const numbers = [[37, 38, 39, 40, 41, 42, 43, 44], [45, 46, 47, 48], [49, 50], [51], [52]];
+  for (const [index, [stage, label]] of bracket.entries()) {
+    if (index === 0) await verifyUpcoming(details, ownKnockout);
+    await button(details, (index === 0 ? 'Play ' : 'Simulate ') + label).click();
+    save = await savedChange(page, save.raw);
+    const round = save.career.youthInternationals[1].knockout[index];
+    assert.deepEqual([round.stage, round.tactic, round.results.map(result => result.number)], [stage, 'balanced', numbers[index]]);
+    for (const result of round.results) {
+      const tied = result.homeRegulation === result.awayRegulation;
+      assert.equal(result.id, 'u20-2011:knockout:' + result.number);
+      assert.equal(result.extraTime, tied && result.number !== 51 ? true : undefined);
+    }
+    if (index === 0) await verifyResult(details, ownKnockout);
+  }
+  const run = save.career.youthInternationals[1];
+  const all = [...run.rounds, ...run.knockout].flatMap(round => round.results);
+  assert.equal(new Set(all.map(result => result.id)).size, 52);
+  const score = number => {
+    const result = all.find(row => row.number === number);
+    return [result.homeRegulation, result.awayRegulation, result.homeGoals, result.awayGoals,
+      result.extraTime, result.homePenalties, result.awayPenalties];
+  };
+  assert.deepEqual(score(39), [1, 1, 2, 1, true, undefined, undefined]);
+  assert.deepEqual(score(51), [0, 0, 0, 0, undefined, 4, 5]);
+  assert.deepEqual(score(52), [0, 0, 0, 1, true, undefined, undefined]);
+  await details.getByText('Nigeria won the cup.', { exact: true }).waitFor();
+  await verifyResult(details, colombiaFinal, true);
+  const { youthInternationals, ...other } = save.career;
+  assert.deepEqual(other, baseline);
+  assert.deepEqual(youthInternationals.slice(0, 1), earlier);
+  return exactReload(page, save);
 }
 
 async function advanceUaeCareer(page, previous) {
@@ -565,18 +664,20 @@ async function advanceMexicoCareer(page, previous) {
   assert.equal(await button(archived, /^(Play|Simulate) /).count(), 0);
   assert.equal(await cupDetails(page, '2013 U-17 World Cup').count(), 0);
   const next = await openCup(page, nextTitle, 'D', 'Turkey');
-  const match = [6, '2013-06-22', 'Mexico', 'Greece', 1, 0];
+  const match = [6, '2013-06-22', 'Mexico', 'Greece', ...(colombia2011 ? [0, 1] : [1, 0])];
   await verifyUpcoming(next, match);
   await button(next, 'Play group match 1').click();
   const played = await savedChange(page, save.raw);
   const { youthInternationals, ...other } = played.career;
   const { youthInternationals: earlier, ...baseline } = save.career;
   assert.deepEqual(other, baseline);
-  assert.deepEqual(youthInternationals.slice(0, 1), earlier);
-  assert.deepEqual(youthInternationals.map(run => [run.editionId, run.birthYear]), [['u17-2011', 1994], ['u20-2013', 1994]]);
+  assert.deepEqual(youthInternationals.slice(0, earlier.length), earlier);
+  const order = colombia2011 ? ['u17-2011', 'u20-2011', 'u20-2013'] : ['u17-2011', 'u20-2013'];
+  assert.deepEqual(youthInternationals.map(run => [run.editionId, run.birthYear]), order.map(id => [id, 1994]));
   await exactReload(page, played);
   await verifyResult(await openCup(page, nextTitle, 'D', 'Turkey'), match);
   await verifyResult(await openCup(page, title, groupId, tournamentHost), bracket.at(-1)[2][0]);
+  if (colombia2011) await verifyResult(await openCup(page, colombiaTitle, 'F', 'Colombia'), colombiaFinal, true);
   return played;
 }
 
@@ -709,19 +810,21 @@ try {
       await page.goto(careerUrl, { waitUntil: 'domcontentloaded' });
       const bundle = await page.locator('script[type="module"][src^="/assets/index-"]').getAttribute('src');
       assert(bundle);
-      const pin = process.env['SOCCER_YOUTH_U17_' + tournamentYear + '_BUNDLE'];
+      const pin = process.env[youthEnv + '_BUNDLE'];
       if (pin) assert.equal(bundle, '/assets/' + pin);
       const opening = await createCareer(page);
       const first = uaeBlocked ? await checkUaeExclusion(page, opening)
         : brazil2019 ? await play2019Cups(page, opening) : await playCup(page, opening);
       assert.deepEqual(first.career.intStats, opening.career.intStats);
-      const closing = mexico2011 ? await advanceMexicoCareer(page, first)
+      const closing = mexico2011 ? await advanceMexicoCareer(page, colombia2011 ? await playColombia2011(page, first) : first)
         : india2017 ? await play2019Cups(page, await advanceIndiaCareer(page, first))
         : uae2013 && !uaeBlocked ? await advanceUaeCareer(page, first) : first;
       assert.equal(await storage(page, otherSlot), 'other slot held');
       assert.deepEqual(errors, []);
       const hash = createHash('sha256').update(closing.raw).digest('hex');
-      if (mexico2011) {
+      if (colombia2011) {
+        console.log(`PASS 2011 U-20 ${width}px ${bundle}. Normal 2010 age-16 Mexico career completed both 2011 cups in order, 104 numbered results, a direct bronze shootout and extra-time final. Exact refusal, retry and both archives reopened after the 2013 Turkey opener ${hash}.`);
+      } else if (mexico2011) {
         console.log(`PASS 2011 U-17 ${width}px ${bundle}. Normal 2010 age-16 Mexico career, first contract, 52 numbered results, and Brazil 2-2 Mexico (4-5 on penalties) directly from 90 minutes. Exact save refusal, retry and reload preserved through the 2013 Turkey opener ${hash}.`);
       } else if (uae2013) {
         const outcome = uaeBlocked ? 'earlier Turkey U-20 acceptance blocked October and reopened byte-for-byte'

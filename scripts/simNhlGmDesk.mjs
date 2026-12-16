@@ -123,8 +123,8 @@ const FILES = {
   board: path.join(ROOT, 'src', 'components', 'nhl-front-office', 'NhlFrontOfficeBoard.tsx'),
 };
 const EDITS = {
-  coinflip: ['desk', '  const run = runDeskOffseason(nhlContractHost, league, ledger, rng);',
-    '  const run = { ok: true as const, engine: nhlContractHost.runOffseason(league, rng, team), applied: [] as GmDecision[], picksAdded: [] as number[] };'],
+  coinflip: ['desk', '  const run = runDeskOffseason(host, league, ledger, rng);',
+    '  const run = { ok: true as const, engine: host.runOffseason(league, rng, team), applied: [] as GmDecision[], picksAdded: [] as number[] };'],
   latetrade: ['desk', 'periodsPlayed: nhlPeriodsPlayed(league), seasonClosed: false },', 'periodsPlayed: 0, seasonClosed: false },'],
   droppick: ['desk', '  let next = withGmBlock(desk, NHL_DESK_KEYS.picks, out.ledger);',
     '  let next = withGmBlock(desk, NHL_DESK_KEYS.picks, { v: 1, picks: out.ledger.picks.filter(p => !pkg.give.some(a => a.kind === \'pick\' && a.key === pickKey(p))) });'],

@@ -49,7 +49,7 @@ import { NHL_ENTRY_LEVEL_YEARS } from './gmContractRules';
 import { NHL_STAFF_PACK, type NhlStaffPost } from '@/data/gmStaff/packs';
 import {
   EASTERN, NHL_FO_ROUNDS, NHL_ROSTER_MAX, NHL_ROSTER_MIN, type NhlGmPlayer, type NhlLeague, type NhlProspect,
-  type NhlRoundOptions, nhlCapUsed, nhlStrength, nhlTradeValue, repairNhlContributors,
+  type NhlRoundOptions, nhlCapUsed, nhlOffseason, nhlStrength, nhlTradeValue, repairNhlContributors,
 } from './nhlFrontOffice';
 /* Round 1559: the GM's career lists (types only, so this desk evaluates nothing of the host or of gmXp). */
 import type { HostXpSource } from './gmDeskHost';
@@ -477,7 +477,7 @@ export interface NhlDeskSummer {
  * its full figure for the season ahead, and the staff roll over.
  * Mutates the league handed in, like the engine's own offseason.
  */
-export function nhlDeskOffseason(league: NhlLeague, desk: GmDesk, team: string, rng: () => number): NhlDeskSummer {
+export function nhlDeskOffseason(league: NhlLeague, desk: GmDesk, team: string, rng: () => number, mintReserveId?: () => string): NhlDeskSummer {
   const closed = league.season;
   const ids = Object.keys(league.teams);
   const picksBefore = nhlPicksOf(desk, league);
@@ -485,7 +485,11 @@ export function nhlDeskOffseason(league: NhlLeague, desk: GmDesk, team: string, 
   const retainedBefore = nhlRetainedOf(desk);
   const ledger = deskCopy(nhlContractsOf(desk, league, team));
   const autoSettled = autoDecide(nhlContractHost, league, ledger);
-  const run = runDeskOffseason(nhlContractHost, league, ledger, rng);
+  const host = mintReserveId ? {
+    ...nhlContractHost,
+    runOffseason: (lg: NhlLeague, random: () => number, club: string) => nhlOffseason(lg, random, club, { mintReserveId }),
+  } : nhlContractHost;
+  const run = runDeskOffseason(host, league, ledger, rng);
   if (run.ok === false) return { ok: false, desk, notes: [], lines: [`Still waiting on: ${run.undecided.map(u => u.name).join(', ')}.`], autoSettled: [], applied: [], sheetPicks: [] };
 
   let picks = rollLedger(picksBefore, ids, closed, nhlGamePickRules());
