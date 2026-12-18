@@ -61,19 +61,19 @@ function traded() {
 type Trace = { ai: { order: string[]; picks: string[] }[]; summers: E.NhlLeague[]; drafts: number[]; clear: () => void };
 function canonical(value: unknown) {
   const ids = new Map<string, string>();
-  const collect = (v: any) => {
+  const collect = (v: unknown) => {
     if (!v || typeof v !== 'object') return;
-    if (typeof v.id === 'string' && typeof v.name === 'string') ids.set(v.id, `entity:${v.name}`);
+    if ('id' in v && 'name' in v && typeof v.id === 'string' && typeof v.name === 'string') ids.set(v.id, `entity:${v.name}`);
     Object.values(v).forEach(collect);
   };
   collect(value);
-  const replace = (v: any): any => typeof v === 'string' ? (ids.get(v) ?? v) : Array.isArray(v) ? v.map(replace)
+  const replace = (v: unknown): unknown => typeof v === 'string' ? (ids.get(v) ?? v) : Array.isArray(v) ? v.map(replace)
     : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, item]) => [k, replace(item)])) : v;
   return replace(value);
 }
 
 export async function run(reference: typeof E, trace: Trace) {
-  const originalRandom = Math.random, rows: any[] = [];
+  const originalRandom = Math.random, rows: { title: string; status: string; error?: Pick<Error, 'name' | 'message' | 'stack'> }[] = [];
   const cases: [string, () => Promise<void>][] = [
     ['holds a restored hub save and unrelated payload without draft writes', async () => {
       const lg = fresh(), team = Object.keys(lg.teams)[0], state = { ...recap(lg, team), phase: 'hub', league: lg };
@@ -123,7 +123,10 @@ export async function run(reference: typeof E, trace: Trace) {
         const empty = clone(lg); Object.values(empty.teams).forEach(t => { t.picks = []; }); const noRng = random(41);
         const none = E.nhlAiDraftPicks(empty, cls, order, noRng); assert.equal(none.picks.length, 0); assert.equal(noRng.draws(), 0); assert.deepEqual(none.remaining, cls);
       }
-      assert.equal(E.nhlDraftCapital({ picks: [1, , 2] as number[] }), null, 'A sparse token array is invalid');
+      const sparse = [1, 2];
+      sparse[2] = 2;
+      delete sparse[1];
+      assert.equal(E.nhlDraftCapital({ picks: sparse }), null, 'A sparse token array is invalid');
     }],
     ['legacy partial draft counts restrict stale tokens and preserve one remaining rival batch', async () => {
       const p = traded(); await mount(draft(p.zero, p.theirs, 2)); await click(options()[0]);
@@ -185,13 +188,13 @@ export async function run(reference: typeof E, trace: Trace) {
       assert.deepEqual(trace.summers[0].teams[team].picks, []); assert.equal(saved().league.season, lg.season + 1); await reload();
     }],
     ['damaged tokens counters and unfinished rounds preserve raw saves until explicit deletion', async () => {
-      const lg = fresh(), team = Object.keys(lg.teams)[0], inputs: any[] = [];
+      const lg = fresh(), team = Object.keys(lg.teams)[0], inputs: unknown[] = [];
       for (const picks of [[0], [3], [1.5], Array(65).fill(1)]) { const s = draft(lg, team, 1, 1); s.league.teams[team].picks = picks; inputs.push(s); }
       for (const batches of [-1, 3, 0.5]) inputs.push(draft(lg, team, 1, batches));
       inputs.push(draft(lg, team, 0, 0)); const mid = draft(lg, team, 1, 1); mid.league.round = 2; inputs.push(mid);
       const unfinished = draft(lg, team, 0); unfinished.league.round = 1; inputs.push(unfinished);
-      const missing: any = draft(lg, team, 1, 0); delete missing.picksLeft; inputs.push(missing);
-      const absent: any = draft(lg, team, 1, 0); absent.picksLeft = null; inputs.push(absent);
+      const missing: Partial<ReturnType<typeof draft>> = draft(lg, team, 1, 0); delete missing.picksLeft; inputs.push(missing);
+      inputs.push({ ...draft(lg, team, 1, 0), picksLeft: null });
       for (const state of inputs) {
         const raw = await mount(state); assert.ok(document.querySelector('[role="alert"]'), 'Damaged draft save requires recovery');
         assert.equal(localStorage.getItem(KEY), raw); assert.equal(trace.summers.length, 0); assert.equal(trace.ai.length, 0);
@@ -239,7 +242,7 @@ export async function run(reference: typeof E, trace: Trace) {
     for (const [title, test] of cases) {
       cleanup(); trace.clear(); Math.random = random(739);
       try { await test(); rows.push({ title, status: 'passed' }); }
-      catch (error: any) { rows.push({ title, status: 'failed', error: { name: error.name, message: error.message, stack: error.stack } }); }
+      catch (error) { if (!(error instanceof Error)) throw error; rows.push({ title, status: 'failed', error: { name: error.name, message: error.message, stack: error.stack } }); }
       finally { cleanup(); }
     }
     return { total: rows.length, passed: rows.filter(row => row.status === 'passed').length, failed: rows.filter(row => row.status === 'failed').length, rows };

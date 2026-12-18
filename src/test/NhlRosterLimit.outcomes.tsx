@@ -43,7 +43,7 @@ async function waive(pid:string, expected:E.NhlLeague, team:string){
  await reload();
 }
 export async function run(){
- const original=Math.random, rows:any[]=[];
+ const original=Math.random, rows: { id: number; title: string; status: string; error?: Pick<Error, 'name' | 'message' | 'stack'> }[] = [];
  const cases:[string,()=>Promise<void>][]=[
  ['actual overage restore retains all players and names the required roster decision',async()=>{
   const state=overage(),raw=await mount(state);const rng=random(968);Math.random=rng;
@@ -56,7 +56,7 @@ export async function run(){
   const state=overage(),raw=await mount(state),rng=random(969);Math.random=rng;const play=await openPlay();assert.equal(play.disabled,true);
   await click(play);assert.equal(localStorage.getItem(KEY),raw);assert.equal(rng.calls(),0);
   const key=Object.keys(play).find(k=>k.startsWith('__reactProps$'));assert.ok(key,'Actual rendered handler');
-  await act(async()=>{(play as any)[key].onClick();});assert.equal(localStorage.getItem(KEY),raw);assert.equal(rng.calls(),0);await reload();
+  await act(async()=>{(play as unknown as Record<string, { onClick(): void }>)[key].onClick();});assert.equal(localStorage.getItem(KEY),raw);assert.equal(rng.calls(),0);await reload();
  }],
  ['two deliberate waivers keep their real costs and allow the next round at fifteen',async()=>{
   const state=overage();await mount(state);const expected=clone(state.league),ids=state.league.teams[state.myTeam].players.slice(-2).map(p=>p.id);
@@ -80,5 +80,5 @@ export async function run(){
   const play=await openPlay();assert.equal(play.disabled,false);await click(play);assert.equal(rng.calls(),baseline.calls());assert.deepEqual(normalize(save().league),normalize(before));await reload();
  }]
  ];
- try{for(let i=0;i<cases.length;i++){const [title,test]=cases[i];try{await test();rows.push({id:i,title,status:'PASS'});}catch(error:any){rows.push({id:i,title,status:'FAIL',error:{name:error.name,message:error.message,stack:error.stack}});}finally{cleanup();localStorage.clear();Math.random=original;}}return {total:rows.length,rows,passed:rows.filter(r=>r.status==='PASS').length,failed:rows.filter(r=>r.status==='FAIL').length};}finally{Math.random=original;cleanup();localStorage.clear();}
+ try{for(let i=0;i<cases.length;i++){const [title,test]=cases[i];try{await test();rows.push({id:i,title,status:'PASS'});}catch(error){if (!(error instanceof Error)) throw error; rows.push({id:i,title,status:'FAIL',error:{name:error.name,message:error.message,stack:error.stack}});}finally{cleanup();localStorage.clear();Math.random=original;}}return {total:rows.length,rows,passed:rows.filter(r=>r.status==='PASS').length,failed:rows.filter(r=>r.status==='FAIL').length};}finally{Math.random=original;cleanup();localStorage.clear();}
 }
