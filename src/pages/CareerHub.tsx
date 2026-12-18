@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BriefcaseBusiness, ChevronRight, CirclePlay, Search, Trophy, UserRound } from 'lucide-react';
 import { GameHelp } from '@/components/game/GameHelp';
@@ -15,6 +15,8 @@ import { useHomeSaveRefresh, homeSaveStorage } from '@/components/home/homeSaveR
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
+const ClassicCup = lazy(() => import('@/components/classic-cup/ClassicCup'));
+
 const description = 'Play My Career or Manager across 16 sports and competitions. Compare rivals, develop skills and make the decisions that shape your next season.';
 function Directory() {
   const [query, setQuery] = useState('');
@@ -23,7 +25,7 @@ function Directory() {
   useHomeSaveRefresh(careerKeys, refresh);
   const filtered = careers.filter(game => {
     const f = formats.find(item => item.id === game.id);
-    const paths = [game.icon, game.title, game.athlete, game.manager, game.note, game.icon === 'football' ? 'NFL' : '', game.id, f?.name, f?.manager, f?.athlete];
+    const paths = [game.icon, game.icon === 'soccer' ? 'World Cup Years historical international 1950 1954 1958 1962 1966 1970 1974 1978 1982 1986 1990' : '', game.title, game.athlete, game.manager, game.note, game.icon === 'football' ? 'NFL' : '', game.id, f?.name, f?.manager, f?.athlete];
     return paths.join(' ').replace(/-/g, ' ').toLowerCase().includes(query.trim().toLowerCase());
   });
   return (
@@ -72,6 +74,14 @@ function Directory() {
                 </Button>;
               })}
             </div>
+            {game.icon === 'soccer' && <div className="mt-3 border-t pt-3">
+              <p className="flex items-center gap-2 text-xs font-bold"><Trophy size={14} className="text-primary" />World Cup Years · 1950–1990</p>
+              <div className="grid grid-cols-2 gap-2">
+                {modes.map(mode => <Link key={mode} to={'/career-hub?sport=classic&job=' + mode}
+                  className="inline-flex min-h-11 items-center justify-between text-sm font-semibold text-primary hover:underline"
+                  aria-label={'World Cup Years ' + jobs[mode]}>{jobs[mode]} <ChevronRight size={16} /></Link>)}
+              </div>
+            </div>}
             {game.id && game.manager && <Link to={game.manager} className="mt-2 inline-flex min-h-9 items-center justify-between gap-2 text-sm font-semibold text-primary hover:underline">
               {game.id === 'cfb' || game.id === 'cbb' ? 'Play Dynasty' : 'Play Team Manager'} <ChevronRight size={16} /></Link>}
           </article>
@@ -86,13 +96,16 @@ export default function CareerHub() {
   const [params] = useSearchParams();
   const format = formats.find(f => f.id === params.get('sport'));
   const job = params.get('job');
-  useEffect(() => { window.scrollTo(0, 0); }, [format, job]);
+  const classic = params.get('sport') === 'classic';
+  useEffect(() => { window.scrollTo(0, 0); }, [format, job, classic]);
   return (
     <>
       <PageSeo title="Career Hub - My Career and Manager | DoUKnowBall" path="/career-hub" description={description} />
       <GameNavbar />
       <main id="dukb-main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-3 pb-24 pt-4 sm:px-6">
-        {format && (job === 'athlete' || job === 'manager') ? (
+        {classic && (job === 'athlete' || job === 'manager') ? (
+          <Suspense fallback={<p role="status">Opening World Cup Years…</p>}><ClassicCup key={job} job={job} /></Suspense>
+        ) : format && (job === 'athlete' || job === 'manager') ? (
           <>
             <div className="mb-3 flex items-center justify-between gap-2">
               <Link to="/career-hub" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft size={16} /> Career Hub</Link>

@@ -11,6 +11,14 @@ Soccer Career, Club Manager, the four US pro career and front office pairs, Figh
 * US careers give each supported position two ranked skill paths. A player may take one capstone trait. Yearly off-field decisions affect training, health or income. Training is optional. A career with no development choices retains its original simulation path.
 * The four US front offices can search trades by age, annual salary, full remaining salary, contract length, rating, position and offered picks where permitted. The salary comparison uses the current annual amount until expiry and adds exercised NFL fifth-year options at their own rate. It excludes future extensions and replacement salaries. Projections include roster depth and both clubs' budgets. The NFL desk includes dead charges. NBA search checks future first-round availability. Each game applies its existing transaction rules when the player accepts an offer.
 
+### World Cup Years
+
+Choose Soccer → World Cup Years in Career Hub or follow the link on either soccer setup screen. The [international mode](../../src/components/classic-cup/ClassicCup.tsx) offers 197 team campaigns in 11 editions from 1950 through 1990. Each year and role has an independent browser save. Switching editions preserves the last committed decision. Unsaved team selection changes take effect at kickoff.
+
+The [match records](../../src/data/classicCup) are derived from the public-domain [OpenFootball World Cup archive](https://github.com/openfootball/worldcup.json). Each file includes its source path and upstream blob ID. The 411 matches use recorded starters, captains, scores including extra time where applicable, penalty results and credited goals matched by name. South Korea against Turkey in 1954 has ten listed starters. The picker flags the missing name. The archive does not supply a full club database or a complete substitute pool.
+
+The simulation uses original ratings and a fixed historical schedule. Six decisions, halftime tactics, the captain, training, energy and momentum affect scoring opportunities. In the challenge standings every win earns two points and a draw earns one. Goal difference breaks ties with the historical campaign. Tied knockout games use a simplified simulated shootout regardless of era. The match engine reconstructs the campaign from the saved seed and choices.
+
 ### More career decisions
 
 * In Soccer Career, open **Player development** after claiming your first branch. Equip one of three position-specific signature moves. Playing a senior club season earns one mastery point, with one more at 20 appearances and another at 35. Each move ranks up at two and six points. Goalkeepers and defenders get a form boost where clean sheets depend on the team.
