@@ -32,7 +32,8 @@ import { deadMoneyFor, deadCapUsed, signRefusal, cutRefusal, rosterFullRefusal, 
 import { capNote } from '@/lib/leagueCaps';
 import { leagueNames } from '@/lib/foNames';
 import { foldName } from '@/lib/careerGuess';
-import { findTrades, hasFinderFilters, type FinderFilters, type FinderOffer } from '@/lib/tradeFinder';
+import { findTrades, hasFinderFilters, type FinderFilters, type FinderOffer, type FinderTarget } from '@/lib/tradeFinder';
+import TradeTargetFinder from '@/components/front-office-shared/TradeTargetFinder';
 import { TradeFinderFilters, TradeFinderOfferDetails } from '@/components/front-office-shared/TradeFinderFilters';
 /* Round 190: true negotiations, shared engine and shared card. The direct
    propose is a phone call now, not a coin flip. */
@@ -824,24 +825,29 @@ export default function MlbFrontOfficeBoard() {
     setShopOffers([]);
     setShopTried(false);
   };
-  const doShop = () => {
-    if (!league || !myTradePiece || deadlineBlock()) return;
+  const quoteTrades = (piece: string, filters: FinderFilters, target?: FinderTarget) => {
+    if (!league) return [];
     /* Round 1020: with the desk on, a sweetened offer is off the table (ordinary MLB picks cannot be traded). */
-    const offers = findTrades(league.teams, myTeam, myTradePiece, league.cap, gm ? mlbDeskFinderTrade : mlbTrade, mlbTradeValue, {
-      filters: shopFilters,
+    return findTrades(league.teams, myTeam, piece, league.cap, gm ? mlbDeskFinderTrade : mlbTrade, mlbTradeValue, {
+      filters, target,
       depthSlots: TRADE_DEPTH_SLOTS,
       roster: mlbActivePlayers,
       finances: team => ({ payroll: mlbCapUsed(team), room: mlbCapRoom(team, league.cap) }),
     });
+  };
+  const doShop = () => {
+    if (!league || !myTradePiece || deadlineBlock()) return;
+    const offers = quoteTrades(myTradePiece, shopFilters);
     shopQuoteContext.current = { league, desk: gm };
     setShopOffers(offers); setShopTried(true);
   };
   const shopNeedsRefresh = shopTried && (shopQuoteContext.current?.league !== league || shopQuoteContext.current?.desk !== gm);
-  const acceptShopOffer = (o: FinderOffer) => {
-    if (shopNeedsRefresh) return;
-    if (!league || !myTradePiece || deadlineBlock()) return;
+  const acceptShopOffer = (o: FinderOffer, targetedPiece?: string) => {
+    if (!targetedPiece && shopNeedsRefresh) return false;
+    const piece = targetedPiece ?? myTradePiece;
+    if (!league || !piece || deadlineBlock()) return false;
     const lg: MlbLeague = JSON.parse(JSON.stringify(league));
-    const res = (gm ? mlbDeskFinderTrade : mlbTrade)(lg.teams[myTeam], lg.teams[o.teamId], myTradePiece, o.playerId, o.sweeten, lg.cap);
+    const res = (gm ? mlbDeskFinderTrade : mlbTrade)(lg.teams[myTeam], lg.teams[o.teamId], piece, o.playerId, o.sweeten, lg.cap);
     if (res === 'accepted') {
       slamFeed(`🤝 Trade finder deal done with ${label(o.teamId)}: ${o.playerName} arrives.`);
       setMyTradePiece(''); setShopOffers([]); setShopTried(false);
@@ -851,10 +857,13 @@ export default function MlbFrontOfficeBoard() {
       const deskNow = deskAfterTrade(lg, o.playerId);
       if (deskNow) setGm(deskNow);
       setLeague(lg); persist({ seasonTradeLine: line }, lg, myTeam);
+      setTalks(null);
+      return true;
     } else {
       setFeed(f => ['❌ That offer went stale, shop him again.', ...f].slice(0, 6));
       setShopOffers([]); setShopTried(false);
     }
+    return false;
   };
 
   const reset = () => {
@@ -1433,6 +1442,9 @@ export default function MlbFrontOfficeBoard() {
 
       {tab === 'trade' && (
         <div className="rounded-2xl border border-border bg-card p-3 space-y-2">
+          <TradeTargetFinder league={league} desk={gm} myTeam={myTeam} saveKey={SAVE_KEY}
+            label={label} roster={mlbActivePlayers} blocked={deadlineBlock} budgetLabel="Payroll room"
+            quote={(piece, target) => quoteTrades(piece, {}, target)} accept={acceptShopOffer} />
           {/* Round 82: Trade Finder, shop a player and let the league bid */}
           <div className="rounded-xl border border-gold/30 bg-gold/5 p-2.5 space-y-2" data-mlb-trade-roster="finder">
             <p className="text-center text-[11px] font-bold text-foreground">🔍 Trade Finder</p>

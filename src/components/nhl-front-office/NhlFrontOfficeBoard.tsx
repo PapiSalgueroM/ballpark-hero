@@ -26,7 +26,8 @@ import { deadMoneyFor, deadCapUsed, signRefusal, cutRefusal, rosterFullRefusal, 
 /* Round 531: the cap on screen says which day its figure was read. */
 import { capNote } from '@/lib/leagueCaps';
 import { leagueNames } from '@/lib/foNames';
-import { findTrades, hasFinderFilters, type FinderFilters, type FinderOffer } from '@/lib/tradeFinder';
+import { findTrades, hasFinderFilters, type FinderFilters, type FinderOffer, type FinderTarget } from '@/lib/tradeFinder';
+import TradeTargetFinder from '@/components/front-office-shared/TradeTargetFinder';
 import { TradeFinderFilters, TradeFinderOfferDetails } from '@/components/front-office-shared/TradeFinderFilters';
 /* Round 190: true negotiations, shared engine and shared card. The direct
    propose is a phone call now, not a coin flip. */
@@ -1068,23 +1069,28 @@ export default function NhlFrontOfficeBoard() {
     setShopOffers([]);
     setShopTried(false);
   };
-  const doShop = () => {
-    if (!league || !myTradePiece || deadlineBlock()) return;
-    const offers = findTrades(league.teams, myTeam, myTradePiece, league.cap, nhlTrade, nhlTradeValue, {
-      filters: shopFilters,
+  const quoteTrades = (piece: string, filters: FinderFilters, target?: FinderTarget) => {
+    if (!league) return [];
+    return findTrades(league.teams, myTeam, piece, league.cap, nhlTrade, nhlTradeValue, {
+      filters, target,
       depthSlots: TRADE_DEPTH_SLOTS,
       finances: team => ({ payroll: nhlCapUsed(team), room: nhlCapRoom(team, league.cap) }),
     });
+  };
+  const doShop = () => {
+    if (!league || !myTradePiece || deadlineBlock()) return;
+    const offers = quoteTrades(myTradePiece, shopFilters);
     shopQuoteContext.current = { league, desk: gm };
     setShopOffers(offers); setShopTried(true);
   };
   const shopNeedsRefresh = shopTried && (shopQuoteContext.current?.league !== league || shopQuoteContext.current?.desk !== gm);
-  const acceptShopOffer = (o: FinderOffer) => {
-    if (shopNeedsRefresh) return;
-    if (!league || !myTradePiece || deadlineBlock()) return;
+  const acceptShopOffer = (o: FinderOffer, targetedPiece?: string) => {
+    if (!targetedPiece && shopNeedsRefresh) return false;
+    const piece = targetedPiece ?? myTradePiece;
+    if (!league || !piece || deadlineBlock()) return false;
     const lg: NhlLeague = JSON.parse(JSON.stringify(league));
     const pickRound = lastPickRound(lg, o.sweeten);
-    const res = nhlTrade(lg.teams[myTeam], lg.teams[o.teamId], myTradePiece, o.playerId, o.sweeten, lg.cap);
+    const res = nhlTrade(lg.teams[myTeam], lg.teams[o.teamId], piece, o.playerId, o.sweeten, lg.cap);
     if (res === 'accepted') {
       slamFeed(`🤝 Trade finder deal done with ${label(o.teamId)}: ${o.playerName} arrives.`);
       setMyTradePiece(''); setShopOffers([]); setShopTried(false);
@@ -1094,10 +1100,13 @@ export default function NhlFrontOfficeBoard() {
       const deskNow = deskAfterTrade(lg, o.teamId, o.playerId, pickRound);
       if (deskNow) setGm(deskNow);
       setLeague(lg); persist({ seasonTradeLine: line }, lg, myTeam);
+      setTalks(null);
+      return true;
     } else {
       setFeed(f => ['❌ That offer went stale, shop him again.', ...f].slice(0, 6));
       setShopOffers([]); setShopTried(false);
     }
+    return false;
   };
 
   const reset = () => {
@@ -1743,6 +1752,13 @@ export default function NhlFrontOfficeBoard() {
           {/* Round 987: with the desk on, the deadline shuts this screen too. */}
           {gm && nhlDeadlineRefusal(league) && <p data-nhl-deadline className="rounded-lg border border-destructive/40 bg-destructive/5 p-2 text-center text-xs font-semibold">🔒 {nhlDeadlineRefusal(league)}</p>}
           {gm && !nhlDeadlineRefusal(league) && <p data-nhl-deadline className="text-center text-[11px] text-muted-foreground">Trade deadline: the break after round {nhlTradeWindow(league).deadlineAfter} is the last chance, and deals shut once round {nhlTradeWindow(league).deadlineAfter + 1} is played. Packages with picks and retained salary are on the Trade desk box.</p>}
+          <TradeTargetFinder league={league} desk={gm} myTeam={myTeam} saveKey={SAVE_KEY}
+            label={label} roster={team => team.players} blocked={deadlineBlock}
+            ratingMark={(team, id) => {
+              const player = league.teams[team]?.players.find(p => p.id === id);
+              return player && ratingMarker(player);
+            }}
+            quote={(piece, target) => quoteTrades(piece, {}, target)} accept={acceptShopOffer} />
           {/* Round 82: Trade Finder, shop a player and let the league bid */}
           <div className="rounded-xl border border-gold/30 bg-gold/5 p-2.5 space-y-2">
             <p className="text-center text-[11px] font-bold text-foreground">🔍 Trade Finder</p>

@@ -118,6 +118,7 @@ interface OfferProps {
   budgetLabel?: string;
   incomingRatingMark?: ReactNode;
   onAccept: () => void;
+  confirmAtEnd?: boolean;
 }
 
 function ContractComparison({ offer, outgoing, season }: Pick<OfferProps, 'offer' | 'outgoing' | 'season'>) {
@@ -153,7 +154,7 @@ function ContractComparison({ offer, outgoing, season }: Pick<OfferProps, 'offer
 }
 
 export function TradeFinderOfferDetails({
-  offer, outgoing, teamLabel, partnerLabel, season, budgetLabel = 'Cap room', incomingRatingMark, onAccept,
+  offer, outgoing, teamLabel, partnerLabel, season, budgetLabel = 'Cap room', incomingRatingMark, onAccept, confirmAtEnd,
 }: OfferProps) {
   const salaryChange = Math.round((offer.playerSalary - outgoing.salary) * 100) / 100;
   const depthLabel = (ratings: number[], slots: number) => (
@@ -164,9 +165,9 @@ export function TradeFinderOfferDetails({
     <article data-trade-offer={offer.teamId} className="space-y-3 rounded-xl border border-border bg-background p-3 text-xs">
       <div className="flex items-center justify-between gap-2">
         <p className="font-semibold text-foreground">{partnerLabel} offer</p>
-        <button type="button" onClick={onAccept} className="min-h-9 shrink-0 rounded-full bg-primary px-3 font-semibold text-primary-foreground">
+        {!confirmAtEnd && <button type="button" onClick={onAccept} className="min-h-9 shrink-0 rounded-full bg-primary px-3 font-semibold text-primary-foreground">
           Accept
-        </button>
+        </button>}
       </div>
       <div className="grid grid-cols-2 gap-2">
         {[
@@ -220,6 +221,10 @@ export function TradeFinderOfferDetails({
           {salaryChange === 0 ? 'Same annual salary' : `${money(Math.abs(salaryChange))} ${salaryChange > 0 ? 'more' : 'less'} per year`}
         </p>
       </div>
+      {confirmAtEnd && <button type="button" onClick={onAccept}
+        className="min-h-11 w-full rounded-lg bg-primary px-3 font-bold text-primary-foreground">
+        Confirm trade
+      </button>}
     </article>
   );
 }

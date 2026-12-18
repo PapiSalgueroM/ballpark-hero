@@ -7,6 +7,8 @@
    screen, a listed offer can never be rejected when you accept it on the
    same league state. */
 
+export interface FinderTarget { teamId: string; playerId: string }
+
 export interface FinderFilters {
   position?: string;
   noSalaryIncrease?: boolean;
@@ -95,14 +97,16 @@ export function finderRosterNeeds(players: readonly FinderPlayer[], positions: r
   }).sort((a, b) => b.openSlots - a.openSlots || a.rating - b.rating || a.position.localeCompare(b.position)).slice(0, 3);
 }
 
+export function lineupImpact(offer: FinderOffer) {
+  const total = (ratings: number[]) => ratings.reduce((sum, value) => sum + value, 0);
+  return (offer.depth ?? []).reduce((sum, line) => sum + total(line.after) - total(line.before), 0);
+}
+
 function compareOffers(a: FinderOffer, b: FinderOffer, sort: FinderFilters['sort']): number {
   const role = { Core: 2, Depth: 1, Unavailable: 0 };
-  const fit = (offer: FinderOffer) => (offer.depth ?? []).reduce((sum, line) => (
-    sum + line.after.reduce((n, rating) => n + rating, 0) - line.before.reduce((n, rating) => n + rating, 0)
-  ), 0);
   if (sort === 'commitment') return remaining(a) - remaining(b) || b.gain - a.gain;
   if (sort === 'role') return role[b.role ?? 'Depth'] - role[a.role ?? 'Depth'] || b.playerOvr - a.playerOvr || b.gain - a.gain;
-  if (sort === 'fit') return fit(b) - fit(a) || b.gain - a.gain;
+  if (sort === 'fit') return lineupImpact(b) - lineupImpact(a) || b.gain - a.gain;
   if (sort === 'upside') return a.playerAge - b.playerAge || b.playerOvr - a.playerOvr || b.gain - a.gain;
   return b.gain - a.gain;
 }
@@ -128,6 +132,7 @@ export function findTrades<T extends FinderTeam>(
     pickPenalty?: number;
     cloneTeam?: (t: T) => T;
     filters?: FinderFilters;
+    target?: FinderTarget;
     isEligible?: (teamId: string, playerId: string, sweeten: boolean) => boolean;
     depthSlots?: FinderDepthSlots;
     roster?: (team: T) => readonly FinderPlayer[];
@@ -159,11 +164,15 @@ export function findTrades<T extends FinderTeam>(
   const myJson = cheap ? null : JSON.stringify(myTeam);
 
   for (const [teamId, theirTeam] of Object.entries(teams)) {
-    if (teamId === myTeamId) continue;
+    if (teamId === myTeamId || (opts?.target && teamId !== opts.target.teamId)) continue;
     // Probe their roster, best players first, and keep only this team's
     // single best accepted deal so the list spans several franchises.
     let best: typeof offers[number] | null = null;
-    const sorted = [...theirTeam.players].sort((a, b) => b.ovr - a.ovr);
+    const wanted = opts?.target;
+    const sorted = wanted
+      ? theirTeam.players.filter(p => p.id === wanted.playerId)
+      : [...theirTeam.players].sort((a, b) => b.ovr - a.ovr);
+    if (!sorted.length) continue;
     const theirJson = cheap ? null : JSON.stringify(theirTeam);
     for (const target of sorted) {
       if (filters?.position && target.pos !== filters.position) continue;

@@ -11,6 +11,16 @@ Soccer Career, Club Manager, the four US pro career and front office pairs, Figh
 * US careers give each supported position two ranked skill paths. A player may take one capstone trait. Yearly off-field decisions affect training, health or income. Training is optional. A career with no development choices retains its original simulation path.
 * The four US front offices can search trades by age, annual salary, full remaining salary, contract length, rating, position and offered picks where permitted. The salary comparison uses the current annual amount until expiry and adds exercised NFL fifth-year options at their own rate. It excludes future extensions and replacement salaries. Projections include roster depth and both clubs' budgets. The NFL desk includes dead charges. NBA search checks future first-round availability. Each game applies its existing transaction rules when the player accepts an offer.
 
+### Targeting a player in Front Office
+
+Open **Trades → Target a player** in NFL, NBA, MLB or NHL Front Office. Search the other active rosters by name, team or position. Sort by overall rating, age or annual salary. Choose a player to test each member of your active roster in a swap. The other GM must accept under that league's current trade rules. The search tries the player alone first, then adds a pick if required and allowed.
+
+* Rank packages by trade value, core lineup change or room left after the swap. **Keep all picks** hides packages that require a pick. **No new lineup gaps** keeps the number of filled core slots at each affected position at or above its previous count.
+* Core change measures the difference in the sum of available starter ratings across the affected positions, with vacant slots worth zero. This preview uses ratings and availability. You still decide the lineup.
+* Choose a package to review both clubs' finances, salary by season, draft compensation and projected depth before pressing **Confirm trade**. Returning to the list leaves the save untouched. A league or GM desk change invalidates the preview. If a second tab updates the save while you review the deal, reload to see the current roster.
+
+Run `node scripts/simTradeFinder.mjs` to compare offers against direct trades on fresh league copies. Run `node scripts/playTradeTargets.mjs` against the local preview below for touch, keyboard, reload and two-tab checks.
+
 ## New circuits
 
 The schedules, competitors, prize amounts and funding contracts below are fictional. A player sees the actual format and tiebreaks in setup and can reopen them during play. Results are simulations. No new league data feed, account requirement, shared cloud world or paid transaction is involved.
