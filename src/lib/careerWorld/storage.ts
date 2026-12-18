@@ -1,3 +1,4 @@
+import { validRadio } from './raceOrders';
 import { validAppointment } from './appointments';
 import { specialties } from './specialties';
 import { validStories } from './stories';
@@ -13,7 +14,7 @@ import { createDepth, hasSquad, validDepth } from './depth';
 import LZString from 'lz-string';
 import { createSaveFence, type FenceStore } from '../saveFence';
 import type { Job, SportFormat } from './format';
-import { openingHalf, previewPlan, seasonLimit, type World } from './engine';
+import { openingHalf, prepareEvent, previewPlan, seasonLimit, type World } from './engine';
 
 import { saveKey } from './directory';
 export { saveKey };
@@ -39,7 +40,9 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
     if (!validAppointment(w, f) || !validStories(w, f.calendar.length) || !validDevelopment(w)) return null;
     if (w.garage !== undefined && !validGarage(w.garage, f, job, w.events.length)) return null;
     const complete = w.events.length === f.calendar.length;
-    if (w.live !== undefined && w.live?.halftime === undefined) {
+    if (w.live?.race !== undefined) {
+      if (complete || !validRadio(w) || !list(w.live.stages, 0) || !prepareEvent(f,w,w.live.plan)) return null;
+    } else if (w.live !== undefined && w.live?.halftime === undefined) {
       if (complete || !w.live || !validStages(w.live.stages, w.sport, true)) return null;
       const quote = previewPlan(w, w.live.plan);
       if (!quote || w.resources + quote.cost < 0 || w.live.plan.unit !== undefined

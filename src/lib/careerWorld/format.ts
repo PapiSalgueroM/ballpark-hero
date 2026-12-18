@@ -1,3 +1,4 @@
+import type { RaceOrder } from './raceOrders';
 import type { Halves, Restart } from './halftime';
 import type { TourStage } from './tourRounds';
 import type { CarReport, Garage } from './garage';
@@ -31,6 +32,7 @@ export interface EventContext {
   role: string; // athlete role selected at start
   garage?: Garage;
   restart?: Restart;
+  raceOrders?: RaceOrder[];
   stageTactics?: readonly number[];
   opportunity?: number; // athlete usage relative to a starting assignment
   tactic: number; // index in plans[job], 0..2

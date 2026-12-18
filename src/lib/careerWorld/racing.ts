@@ -1,3 +1,4 @@
+import { venue } from './raceOrders';
 import { carAttributes, secondCall, type CarReport } from './garage';
 import type { Entrant, EventContext, EventResult, ResultLine, SportFormat } from './format';
 import { grandPrixGrid, grandPrixTour, stockGrid, stockTour, type Track } from './racingCalendar';
@@ -127,7 +128,15 @@ function startGrid(track: Track, ctx: EventContext, c: ReturnType<typeof conditi
   return cars;
 }
 
-function grandPrix(cars: Car[], track: Track, ctx: EventContext, c: ReturnType<typeof conditions>) {
+function applyOrders(cars: Car[], ctx: EventContext, step: number) {
+  const next = ctx.raceOrders?.[step];
+  if (!next) return;
+  if (!cars[0].out) cars[0].call = next.lead;
+  if (ctx.job === 'manager' && !cars[1].out && next.second !== undefined) cars[1].call = next.second;
+}
+
+function grandPrix(cars: Car[], track: Track, ctx: EventContext, c: ReturnType<typeof conditions>, atWindow = false) {
+  applyOrders(cars, ctx, 0);
   const { rng } = ctx;
   if (track.sprint) {
     // Separate Sprint shootout and short run. GP grid remains the independent
@@ -179,13 +188,31 @@ function grandPrix(cars: Car[], track: Track, ctx: EventContext, c: ReturnType<t
     const weatherCost = c.rain ? (long ? 4 : 0) + (86 - car.craft) * .6 : 0;
     const speed = car.pace * .38 + car.craft * .35 + car.care * .27;
     const gap = (car.grid - 1) * (c.traffic ? .78 : .32);
-    const noise = (rng() + rng() - 1) * 24;
-    const penalty = rng() < .04 ? 5 : 0;
+    const opening = rng(), closing = rng();
+    const noise = (opening + closing - 1) * 24;
+    const radio = ctx.raceOrders?.[1];
+    const instruction = car.driver.id === 0 ? radio?.lead : car.driver.id === 1 ? radio?.second : undefined;
+    const attack = instruction === 0;
+    const save = instruction === 2;
+    const penalty = rng() < (attack ? .21 : .04) ? 5 : 0;
+    const serviceTime = rng() * 1.8;
+    // Time at the radio call includes the first noise draw only. No later
+    // failures, stops or penalties are visible in the timing tower.
+    if (atWindow) {
+      if (car.out > Math.floor(track.laps * .30)) car.out = 0;
+      car.time = gap + (90 - speed) * .525 + charge * .5 + degradation * .25 + (opening - .5) * 24;
+      continue;
+    }
+    if (attack && madeStop) car.stop += ', hot out-lap';
+    if (save && madeStop) car.stop += ', managed tyre wear';
+    const adjustment = !madeStop ? 0 : attack ? (c.traffic ? -4 : -2) + (c.wear - 1) * 1.4
+      : save ? 3 - degradation * .55 : 0;
     if (penalty && !car.out) car.stop += ', 5s track limits penalty';
     car.time = gap + (90 - speed) * 1.75 + charge + degradation + weatherCost + noise + deployment * (driving ? 1 : .65)
-      + pitLoss + (rebox ? (yellow ? 12 : 20) : 0) + rng() * 1.8 + penalty;
+      + pitLoss + (rebox ? (yellow ? 12 : 20) : 0) + serviceTime + penalty + adjustment;
   }
 
+  if (atWindow) return '';
   // One pit box per constructor. The second car can lose time in a double stack.
   for (let i = 0; i < cars.length; i += 2) {
     const [first, second] = [cars[i], cars[i + 1]].sort((a, b) => a.grid - b.grid);
@@ -199,7 +226,7 @@ function grandPrix(cars: Car[], track: Track, ctx: EventContext, c: ReturnType<t
     ? `Showers reached the circuit on lap ${windowLap}.` : 'Dry to the flag.'}`;
 }
 
-function stockRace(cars: Car[], track: Track, ctx: EventContext, c: ReturnType<typeof conditions>) {
+function stockRace(cars: Car[], track: Track, ctx: EventContext, c: ReturnType<typeof conditions>, stopAfter?: number) {
   const { rng } = ctx;
   const stages = track.stages!;
   const road = track.kind === 'road course';
@@ -209,6 +236,7 @@ function stockRace(cars: Car[], track: Track, ctx: EventContext, c: ReturnType<t
   const response = cars.map(() => rng()); // same incident draw for a replay with a different tactic
   for (const car of cars) car.time = car.grid * .17;
   for (let stage = 1; stage <= stages; stage++) {
+    applyOrders(cars, ctx, stage - 1);
     const last = stage === stages;
     const endLap = Math.round(track.laps * stage / stages);
     const previousLap = Math.round(track.laps * (stage - 1) / stages);
@@ -273,12 +301,32 @@ function stockRace(cars: Car[], track: Track, ctx: EventContext, c: ReturnType<t
       car.bonus += Math.max(0, 10 - i);
       car.splits.push(i + 1);
       // Oval stage caution regroups the pack. Road courses stay green.
-      car.time = (road ? .55 : .18) * i;
+      if (stage !== stopAfter) car.time = (road ? .55 : .18) * i;
     });
+    if (stage === stopAfter) return '';
   }
   const crossover = c.rain ? 'The field changed to wet tyres at halfway. ' : '';
   return crossover + (yellow ? `Late caution with ${Math.ceil(track.laps * .04)} laps left. The field bunched for the restart.`
     : 'The last run stayed green. Fuel mileage mattered.');
+}
+
+// Checkpoints store only the calls. Rebuild timing from the contest seed so
+// replaying a race cannot produce a different grid or award stage points twice.
+export function timingTower(sport: 'f1' | 'nascar', ctx: EventContext) {
+  const track = venue(sport, ctx.round);
+  const step = ctx.raceOrders!.length;
+  const c = conditions(track, ctx);
+  const cars = startGrid(track, ctx, c);
+  if (step && track.stages) stockRace(cars, track, ctx, c, step);
+  else if (step) grandPrix(cars, track, ctx, c, true);
+  const sorted = order(cars);
+  const lap = !step ? 0 : track.stages ? Math.round(track.laps * step / track.stages) : Math.floor(track.laps * .30);
+  const rows = sorted.map((car, i) => ({
+    id: car.driver.id, name: car.driver.name, team: car.driver.team, position: i + 1, grid: car.grid,
+    out: car.out, gap: step && !car.out ? car.time - sorted[0].time : 0, points: car.bonus,
+    startCall: car.call,
+  }));
+  return { rows, lap, step, track, brief: c.brief };
 }
 
 function classify(cars: Car[], stock: boolean, round: number): ResultLine[] {

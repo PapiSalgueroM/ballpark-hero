@@ -1,3 +1,5 @@
+import { decisions, radioLog, validOrder, type RaceAction, type RaceOrder } from './raceOrders';
+import { timingTower } from './racing';
 import type { Appointment } from './appointments';
 import { specialties, type Specialty, type SpecialtyAction } from './specialties';
 import { legacyRanks, playStory, type Episode, type StoryAction } from './stories';
@@ -9,7 +11,7 @@ import { candidate, focusEffect, focusName, mentoring, type Focus, type FocusAct
 import { eventDeal, funding, journal, packageNames, propose, settle, type Agreement, type Negotiation, type Settlement, type Transaction } from './agreements';
 import { lifePlan, pending, type Memory, type Person } from './life';
 import { isTour, type TourAction, type TourStage } from './tourRounds';
-import { calls, finishProject, garageAction, nextGarage, projects, type Garage, type GarageAction } from './garage';
+import { isRace, calls, finishProject, garageAction, nextGarage, projects, type Garage, type GarageAction } from './garage';
 import { afterGame, changeSquad, createDepth, hasSquad, lineup, renewDepth, rotate, selection, type Depth, type SquadAction } from './depth';
 import { move } from './market';
 import { keyedRng } from '../keyedRng';
@@ -68,7 +70,7 @@ export interface World {
   accountsFrom?: number;
   depth?: Depth;
   garage?: Garage;
-  live?: { plan: Plan; stages: TourStage[]; halftime?: Interval };
+  live?: { plan: Plan; stages: TourStage[]; race?: RaceOrder[]; halftime?: Interval };
   sport: Discipline;
   job: Job;
   name: string;
@@ -94,7 +96,7 @@ export interface World {
 }
 type Option = { title: string; reason: string; energy?: number; morale?: number; trust?: number; cash?: number; xp?: number; boost?: number };
 export type Plan = { tactic: number; prep: number; choice: number; unit?: string; peak?: number; promise?: Person; reply?: number };
-export type Action = SpecialtyAction | StoryAction | MatchAction | TraitAction | BookingAction | ChallengeAction | FocusAction | Negotiation | TourAction | GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number; position?: string } | { type: 'retire' };
+export type Action = RaceAction | SpecialtyAction | StoryAction | MatchAction | TraitAction | BookingAction | ChallengeAction | FocusAction | Negotiation | TourAction | GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number; position?: string } | { type: 'retire' };
 const meter = (n: number) => Math.min(100, Math.max(0, n));
 const rating = (n: number) => Math.min(99, Math.max(40, Math.round(n)));
 const indexOfThree = (i: number) => Number.isInteger(i) && i >= 0 && i <= 2;
@@ -310,7 +312,8 @@ export function prepareEvent(f: SportFormat, w: World, p: Plan) {
   if (!quote || w.resources + quote.cost < 0) return null;
   const role = p.unit ?? w.role;
   const context = { ...eventContext(w), opportunity: quote.battle?.usage, role, field: [quote.effective, ...w.field.slice(1)], tactic: p.tactic };
-  return { quote, role, play: (rng: () => number, stageTactics?: number[], restart?: Restart) => f.play({ ...context, stageTactics, restart, rng }) };
+  return { quote, role, context, play: (rng: () => number, stageTactics?: number[], restart?: Restart, raceOrders?: RaceOrder[]) =>
+    f.play({ ...context, stageTactics, restart, rng, raceOrders }) };
 }
 
 // The first half is replayed from the same contest seed on resume. The
@@ -333,12 +336,18 @@ export function restartPlan(f: SportFormat, w: World, tactic: number, unit?: str
   return prepared && { tactic, role: prepared.role, rating: prepared.quote.effective.rating };
 }
 
-function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTactics?: number[], finish = false, restart?: Restart): World {
+export function currentRace(f: SportFormat, w: World) {
+  if (!w.live?.race || (f.id !== 'nascar' && f.id !== 'f1')) return null;
+  const prep = prepareEvent(f, w, w.live.plan);
+  return prep ? timingTower(f.id, { ...prep.context, raceOrders: w.live.race, rng: keyedRng(key(w, 'contest')) }) : null;
+}
+
+function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTactics?: number[], finish = false, restart?: Restart, raceOrders?: RaceOrder[]): World {
   const prepared = prepareEvent(f, w, p);
   if (!prepared) return w;
   const { quote, role } = prepared;
   const { a, b, trust, energy, morale, effective, risk } = quote;
-  const result = prepared.play(keyedRng(key(w, 'contest')), stageTactics, restart);
+  const result = prepared.play(keyedRng(key(w, 'contest')), stageTactics, restart, raceOrders);
   if (restart && (!result.halves || JSON.stringify(result.halves.interval) !== JSON.stringify(w.live?.halftime))) return w;
   // A step replays the same seeded contest with the committed choices. Only
   // completed rounds leave the adapter until the player exits or wins.
@@ -423,7 +432,7 @@ function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTact
     selection: played ? quote.squad?.note ?? quote.battle?.note : undefined,
     peak: quote.peak === null ? null : f.traits[quote.peak] + ' +' + quote.gains[quote.peak], rating: effective.rating, readiness: energy,
     trustChange: trustFinal - w.trust, moraleChange: moraleFinal - w.morale, performance: score, marks: field.map(row => byId.get(row.id)!.mark),
-    rank, points: field[0].points, prep: a.title, choice: b.title, plan: w.garage?.secondCall != null
+    rank, points: field[0].points, prep: a.title, choice: b.title, plan: raceOrders ? radioLog(f.id, raceOrders) : w.garage?.secondCall != null
       ? 'Lead car · ' + calls(f.id)[p.tactic] + ' / Second car · ' + calls(f.id)[w.garage.secondCall]
       : f.plans[w.job][p.tactic].name, cash, earned, setback };
   const events = [...w.events, event];
@@ -447,6 +456,17 @@ export function act(f: SportFormat, w: World, action: Action): World {
 
 function resolveAction(f: SportFormat, w: World, action: Action): World {
   if (!action || w.retired || f.id !== w.sport) return w;
+  if (action.type === 'qualify' || action.type === 'radio') {
+    if (!isRace(f.id) || action.round !== w.events.length || action.season !== w.season || endOfSeason(f,w)) return w;
+    if (action.type === 'qualify') {
+      if (w.live || !action.plan || !prepareEvent(f,w,action.plan)) return w;
+      return { ...w, live: { plan: { ...action.plan }, stages: [], race: [] } };
+    }
+    if (!w.live?.race || w.live.race.length !== action.step || !validOrder(w.job, action.order)) return w;
+    const race = [...w.live.race, { ...action.order }];
+    if (race.length < decisions(w)) return { ...w, live: { ...w.live, race } };
+    return compete(f, w, w.live.plan, false, undefined, true, undefined, race);
+  }
   if (action.type === 'playHalf' || action.type === 'finishMatch') {
     if (action.season !== w.season || action.round !== w.events.length || !hasSquad(w)) return w;
     if (action.type === 'playHalf') {

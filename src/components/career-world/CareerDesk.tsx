@@ -1,3 +1,4 @@
+import { RaceRadio } from './RaceRadio';
 import { ManagerLink, PlayingRecord } from './AppointmentDesk';
 import { Specialties } from './Specialties';
 import { StoryDesk } from './StoryDesk';
@@ -138,6 +139,11 @@ function Planner({ f, w, send, plan, setPlan, open, finances }: Screen & { finan
         </Button>
         <p className={subtle}>Pause at halftime to review stats and adjust tactics. Play event keeps your plan through the final whistle.</p>
       </div>}
+      {isRace(f.id) && <div className="space-y-2 border-t pt-3">
+        <Button className="min-h-12 w-full" variant="secondary" disabled={!valid}
+          onClick={() => send({ type: 'qualify', season: w.season, round, plan })}>Run qualifying <ArrowRight /></Button>
+        <p className={subtle}>Lock in preparation and setup. See the grid, then make calls {f.id === 'f1' ? 'at the start and before the first stops' : 'before each stage'}.</p>
+      </div>}
       {isTour(f.id) && <div className="space-y-2 border-t pt-3">
         <Button className="min-h-12 w-full" variant="secondary" disabled={!valid}
           onClick={() => send({ type: 'beginTour', season: w.season, round, plan })}>
@@ -273,6 +279,7 @@ function Offseason({ f, w, send }: Screen) {
 }
 
 export function CareerDesk(props: Screen) {
+  if (props.w.live?.race) return <RaceRadio key={props.w.live.race.length} {...props} />;
   if (props.w.live?.halftime) return <HalftimeDesk {...props} />;
   if (props.w.live) return <TourDesk key={props.w.live.stages.length} {...props} />;
   return <EventDesk key={props.w.season + '-' + props.w.events.length} {...props} />;
