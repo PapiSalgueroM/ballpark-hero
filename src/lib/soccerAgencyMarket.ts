@@ -4,14 +4,17 @@ import type { CareerState } from './soccerCareerEngine';
 
 const priorities = ['Starts', 'Salary', 'Security'] as const;
 type Priority = typeof priorities[number];
-interface Offer {
+export type Request = 'wage' | 'role' | 'term';
+export interface Offer {
+  request?: Request;
   club: string;
   wage: number;
   years: number;
   starts: number;
   counter?: 'accepted' | 'declined';
 }
-interface Client {
+export interface Client {
+  returningFrom?: string;
   name: string;
   age: number;
   position: string;
@@ -19,7 +22,24 @@ interface Client {
   priority: Priority;
   offers: Offer[];
 }
+export interface Representation {
+  signed: number;
+  name: string;
+  club: string;
+  position: string;
+  age: number;
+  rating: number;
+  years: number;
+  wage: number;
+  projection: number;
+  fee: number;
+  retained: boolean;
+  support?: number;
+  reviews: { starts: number; rating: number }[];
+}
 export interface AgencyState {
+  portfolio?: Representation[];
+  invested?: number;
   season: number;
   reputation: number;
   fees: number;

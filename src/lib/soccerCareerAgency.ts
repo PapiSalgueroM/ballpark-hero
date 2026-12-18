@@ -1,8 +1,10 @@
-import { agencyClients, type AgencyState } from './soccerAgencyMarket';
+import { canSupport, nextWindow, proposal, supportPrice, validPortfolio } from './soccerAgencyPortfolio';
+import { agencyClients, type AgencyState, type Request } from './soccerAgencyMarket';
 import { applyRetirementMoneySeason, type CareerState } from './soccerCareerEngine';
 import { keyedRng } from './keyedRng';
 
-type AgentAction = { type: 'represent'; client: number } | { type: 'counter' | 'sign'; offer: number } | { type: 'end' };
+type AgentAction = { type: 'represent'; client: number } | { type: 'sign'; offer: number } | { type: 'counter'; offer: number; request?: Request }
+  | { type: 'support'; signed: number; season: number } | { type: 'end' };
 const pairIndex = (n: number) => n === 0 || n === 1;
 const integer = (n: number, low: number, high = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(n) && n >= low && n <= high;
 const priorityKey = { Starts: 'starts', Salary: 'wage', Security: 'years' } as const;
@@ -11,6 +13,7 @@ const validPriority = (v: unknown) => v === 'Starts' || v === 'Salary' || v === 
 function readableOffer(o: AgencyState['clients'][number]['offers'][number]) {
   return o && typeof o.club === 'string' && o.club.length > 0 && integer(o.wage, 1, 1_000_000)
     && integer(o.years, 1, 5) && integer(o.starts, 0, 38)
+    && (o.request === undefined || (o.counter && ['term','role'].includes(o.request)))
     && (o.counter === undefined || o.counter === 'accepted' || o.counter === 'declined');
 }
 
@@ -18,9 +21,10 @@ export function agentWindow(career: CareerState): AgencyState | null {
   const state = career.agentState;
   if (!career.retired || career.phase !== 'agent_season' || career.postRetirementChoice !== 'agent' || !state
     || !integer(state.season, 1) || !integer(state.reputation, 0, 100) || !integer(state.fees, 0)
-    || state.completed !== state.season - 1 || (state.selected !== undefined && !pairIndex(state.selected))
+    || !validPortfolio(state) || state.completed !== state.season - 1 || (state.selected !== undefined && !pairIndex(state.selected))
     || !Array.isArray(state.clients) || state.clients.length !== 2
     || !state.clients.every((c, i) => c && typeof c.name === 'string' && typeof c.position === 'string'
+      && (c.returningFrom === undefined || typeof c.returningFrom === 'string')
       && validPriority(c.priority) && integer(c.age, 18, 40) && integer(c.overall, 1, 99)
       && Array.isArray(c.offers) && c.offers.length === 2 && c.offers.every(readableOffer)
       && c.offers[0].club !== c.offers[1].club
@@ -37,6 +41,12 @@ export function actAsAgent(career: CareerState, action: AgentAction): CareerStat
   // A damaged optional agency record must still let the player finish.
   if (action.type === 'end') return { ...career, phase: 'retired', agentState: state ?? undefined };
   if (!state) return career;
+  if (action.type === 'support') {
+    const row = state.portfolio?.find(r => r.signed === action.signed);
+    if (!row || state.season !== action.season || !canSupport(state, row)) return career;
+    return { ...career, agentState: { ...state, invested: (state.invested ?? 0) + supportPrice,
+      portfolio: state.portfolio!.map(r => r === row ? { ...r, support: state.season } : r) } };
+  }
   if (action.type === 'represent') {
     if (state.selected !== undefined || !pairIndex(action.client)) return career;
     return { ...career, agentState: { ...state, selected: action.client } };
@@ -47,12 +57,15 @@ export function actAsAgent(career: CareerState, action: AgentAction): CareerStat
   if (action.type === 'counter') {
     if (client.offers.some(o => o.counter)) return career;
     const rng = keyedRng(`agency-counter-v1|${state.season}|${client.name}|${offer.club}`);
-    const accepted = rng() < 0.25 + state.reputation / 200;
+    const request = action.request ?? 'wage';
+    if (!['wage','term','role'].includes(request)) return career;
+    const { chance, terms, available } = proposal(offer, request, state.reputation);
+    if (!available) return career;
+    const accepted = rng() < chance;
     const clients = state.clients.slice();
     const offers = client.offers.slice();
-    offers[action.offer] = accepted
-      ? { ...offer, counter: 'accepted', wage: Math.round(offer.wage * 1.1) }
-      : { ...offer, counter: 'declined' };
+    offers[action.offer] = { ...offer, ...(request !== 'wage' && { request }),
+      ...(accepted && terms), counter: accepted ? 'accepted' : 'declined' };
     clients[state.selected] = { ...client, offers };
     return { ...career, agentState: { ...state, clients } };
   }
@@ -67,7 +80,7 @@ export function actAsAgent(career: CareerState, action: AgentAction): CareerStat
     ...career,
     agentState: {
       season, reputation, completed: state.completed + 1, fees: state.fees + fee,
-      clients: agencyClients(career, season, reputation),
+      ...nextWindow(state, client, offer, fee, metPriority, agencyClients(career, season, reputation)),
       last: { name: client.name, priority: client.priority, club, wage, years, starts, fee, metPriority },
     },
     events: [...career.events, `Represented ${client.name} in a ${years}-year deal with ${club}.`],
