@@ -1,3 +1,4 @@
+import { regulation } from './halftime';
 import { gap, graded, hit, involvement, onFieldShare, roll, stat, type BoxScore, type MatchEngine, type Side } from './teamMatch';
 import type { Strategy } from './format';
 
@@ -126,18 +127,18 @@ function footballBox(side: Side, line: FootballLine, opponent: FootballLine): Bo
   };
 }
 
-export const playCollegeFootball: MatchEngine = (home, away, rng) => {
+export const playCollegeFootball: MatchEngine = (home, away, rng, restart) => {
   const h = emptyLine(), a = emptyLine();
   const drives = roll(rng, 10, 13) + Math.round(home.plan.tempo + away.plan.tempo);
-  for (let i = 0; i < drives; i++) {
-    footballDrive(home, away, h, a, rng, false);
-    footballDrive(away, home, a, h, rng, false);
-  }
+  const game = regulation(home, away, drives, 1, restart, (host, visitor) => {
+    footballDrive(host, visitor, h, a, rng, false);
+    footballDrive(visitor, host, a, h, rng, false);
+  }, () => [h.score, a.score], () => [footballBox(home, h, a), footballBox(away, a, h)]);
   const overtime = h.score === a.score;
   for (let i = 0; i < 3 && h.score === a.score; i++) {
-    footballDrive(home, away, h, a, rng, true);
-    footballDrive(away, home, a, h, rng, true);
+    footballDrive(game.home, game.away, h, a, rng, true);
+    footballDrive(game.away, game.home, a, h, rng, true);
   }
-  if (h.score === a.score) (hit(rng, 0.5 + (home.strength - away.strength) * 0.5) ? h : a).score += 2;
-  return { home: footballBox(home, h, a), away: footballBox(away, a, h), ...(overtime && { finish: 'Overtime' }) };
+  if (h.score === a.score) (hit(rng, 0.5 + (game.home.strength - game.away.strength) * 0.5) ? h : a).score += 2;
+  return { ...(game.interval && { interval: game.interval }), home: footballBox(home, h, a), away: footballBox(away, a, h), ...(overtime && { finish: 'Overtime' }) };
 };

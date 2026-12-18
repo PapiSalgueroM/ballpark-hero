@@ -1,3 +1,4 @@
+import { validHalves } from './halftime';
 import { careerTraits } from './traits';
 import { validChallenges } from './rivals';
 import { validDevelopment } from './development';
@@ -9,7 +10,7 @@ import { createDepth, hasSquad, validDepth } from './depth';
 import LZString from 'lz-string';
 import { createSaveFence, type FenceStore } from '../saveFence';
 import type { Job, SportFormat } from './format';
-import { previewPlan, seasonLimit, type World } from './engine';
+import { openingHalf, previewPlan, seasonLimit, type World } from './engine';
 
 import { saveKey } from './directory';
 export { saveKey };
@@ -35,7 +36,7 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
     if (!validDevelopment(w)) return null;
     if (w.garage !== undefined && !validGarage(w.garage, f, job, w.events.length)) return null;
     const complete = w.events.length === f.calendar.length;
-    if (w.live !== undefined) {
+    if (w.live !== undefined && w.live?.halftime === undefined) {
       if (complete || !w.live || !validStages(w.live.stages, w.sport, true)) return null;
       const quote = previewPlan(w, w.live.plan);
       if (!quote || w.resources + quote.cost < 0 || w.live.plan.unit !== undefined
@@ -49,6 +50,7 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
       && (e.peak === null || label(e.peak)) && typeof e.automatic === 'boolean' && typeof e.setback === 'boolean' && [e.trustChange, e.moraleChange].every(n => bounded(Math.abs(n), 100) && typeof n === 'number')
       && list(e.marks, f.field.length) && e.marks.every(label) && Array.isArray(e.stats)
       && e.stats.every(s => label(s.label) && typeof s.value === 'string')
+      && validHalves(e, f, job)
       && (e.stages === undefined || validStages(e.stages, w.sport, false))
       && (e.cars === undefined || (validRaceReport(e.cars, f) && e.cars.every((c, i) =>
         new RegExp('^' + (c.out ? 'DNF ' : '') + 'P[1-9][0-9]?$').test(e.marks[i])
@@ -69,6 +71,11 @@ export function readWorld(raw: string, f: SportFormat, job: Job): World | null {
       else if (!validDepth(w, f, w.depth)) return null;
     } else if (w.depth !== undefined) return null;
     if (w.trait !== undefined && !careerTraits(w).some(t => t.id === w.trait && t.unlocked)) return null;
+    if (w.live?.halftime !== undefined) {
+      if (complete || !w.live.halftime || !list(w.live.stages, 0)) return null;
+      const played = openingHalf(f, w, w.live.plan);
+      if (!played || JSON.stringify(played) !== JSON.stringify(w.live.halftime)) return null;
+    }
     return w;
   } catch { return null; }
 }

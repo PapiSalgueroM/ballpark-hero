@@ -1,3 +1,5 @@
+import { OpponentReport } from './FixtureDesk';
+import { HalftimeDesk } from './HalftimeDesk';
 import { careerTraits } from '@/lib/careerWorld/traits';
 import { PracticeRoom } from './PracticeRoom';
 import { Rivals, RivalStatus } from './Rivals';
@@ -53,6 +55,7 @@ function Planner({ f, w, send, plan, setPlan, open, finances }: Screen & { finan
         <p className={label}>Up next · {round + 1} / {f.calendar.length}</p>
         <h2 className="font-display text-2xl font-bold text-primary">{f.calendar[round]}</h2>
         <p className="text-sm leading-relaxed">{f.preview({ ...eventContext(w), role: plan.unit ?? w.role })}</p>
+        {f.fixtures && <OpponentReport f={f} w={w} />}
         {isTour(f.id) && <TourPreview w={w} f={f} />}
       </header>
       <Pick group="choice" legend={incident.prompt} options={incident.options.map(option)} selected={plan.choice} onPick={choice => setPlan({ ...plan, choice })} />
@@ -119,6 +122,13 @@ function Planner({ f, w, send, plan, setPlan, open, finances }: Screen & { finan
       {w.recovery > 0 && <p role="status" className="text-sm font-medium">Recovery penalty · -6 to skills for {w.recovery} more {w.recovery === 1 ? 'event' : 'events'}.</p>}
       <p className={subtle}>Each event costs 6 energy. Below 70, skills drop. Below 60, you risk a two-event setback.</p>
       {!valid && <p role="alert" className="text-sm font-medium">Choose a lower-cost plan to stay within budget.</p>}
+      {clubSport(f) && <div className="space-y-2 border-t pt-3">
+        <Button className="min-h-12 w-full" variant="secondary" disabled={!valid}
+          onClick={() => send({ type: 'playHalf', season: w.season, round, plan })}>
+          Play first half <ArrowRight />
+        </Button>
+        <p className={subtle}>Pause at halftime to review stats and adjust tactics. Play event keeps your plan through the final whistle.</p>
+      </div>}
       {isTour(f.id) && <div className="space-y-2 border-t pt-3">
         <Button className="min-h-12 w-full" variant="secondary" disabled={!valid}
           onClick={() => send({ type: 'beginTour', season: w.season, round, plan })}>
@@ -252,6 +262,7 @@ function Offseason({ f, w, send }: Screen) {
 }
 
 export function CareerDesk(props: Screen) {
+  if (props.w.live?.halftime) return <HalftimeDesk {...props} />;
   if (props.w.live) return <TourDesk key={props.w.live.stages.length} {...props} />;
   return <EventDesk key={props.w.season + '-' + props.w.events.length} {...props} />;
 }

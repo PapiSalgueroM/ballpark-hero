@@ -67,7 +67,7 @@ export function CareerBackup({ f, job, world, restore }: {
       <p className="font-semibold">{preview.name} · {preview.field[0].team}</p>
       <p className={subtle}>{f[job]} · Season {preview.season} · {preview.events.length}/{f.calendar.length} events</p>
       <p className="text-sm">{preview.retired ? 'Retired' : f.calendar[preview.events.length] ?? 'Season review'}
-        {preview.live && ' · In progress after ' + preview.live.stages.at(-1)?.title}</p>
+        {preview.live?.halftime ? ' · Halftime ' + preview.live.halftime.us + '–' + preview.live.halftime.them : preview.live && ' · In progress after ' + preview.live.stages.at(-1)?.title}</p>
       <div className="flex flex-wrap gap-2">
         <Button className="min-h-11" onClick={() => restore(preview)}>Restore career</Button>
         <Button className="min-h-11" variant="outline" onClick={() => setPreview(null)}>Cancel</Button>

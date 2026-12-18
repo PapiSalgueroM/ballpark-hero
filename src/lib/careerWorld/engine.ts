@@ -1,3 +1,4 @@
+import type { Interval, MatchAction, Restart } from './halftime';
 import { careerTraits, traitEffect, type Trait, type TraitAction } from './traits';
 import { bookingEffect, offerBooking, type BookingAction } from './bookings';
 import { challengeOffer, challengeResult, fieldName, type Challenge, type ChallengeAction, type Duel } from './rivals';
@@ -61,7 +62,7 @@ export interface World {
   accountsFrom?: number;
   depth?: Depth;
   garage?: Garage;
-  live?: { plan: Plan; stages: TourStage[] };
+  live?: { plan: Plan; stages: TourStage[]; halftime?: Interval };
   sport: Discipline;
   job: Job;
   name: string;
@@ -87,7 +88,7 @@ export interface World {
 }
 type Option = { title: string; reason: string; energy?: number; morale?: number; trust?: number; cash?: number; xp?: number; boost?: number };
 export type Plan = { tactic: number; prep: number; choice: number; unit?: string; peak?: number; promise?: Person; reply?: number };
-export type Action = TraitAction | BookingAction | ChallengeAction | FocusAction | Negotiation | TourAction | GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number; position?: string } | { type: 'retire' };
+export type Action = MatchAction | TraitAction | BookingAction | ChallengeAction | FocusAction | Negotiation | TourAction | GarageAction | SquadAction | { type: 'compete'; plan: Plan } | { type: 'simulate'; plan: Plan; until: 'three' | 'season' } | { type: 'improve' | 'staff'; index: number } | { type: 'renew'; index: number; destination?: number; position?: string } | { type: 'retire' };
 const meter = (n: number) => Math.min(100, Math.max(0, n));
 const rating = (n: number) => Math.min(99, Math.max(40, Math.round(n)));
 const indexOfThree = (i: number) => Number.isInteger(i) && i >= 0 && i <= 2;
@@ -98,15 +99,20 @@ const key = (w: World, purpose: string) => [w.version, w.seed, w.sport, w.season
 export function seasonLimit(w: World) {
   return w.job === 'athlete' && (w.sport === 'cfb' || w.sport === 'cbb') ? 4 : 12;
 }
-export function createWorld(f: SportFormat, job: Job, name: string, role: string, focus: number, seed: string, start = 0): World {
-  if (!f.roles.includes(role) || !name.trim() || name.trim().length > 28 || !indexOfThree(focus)
-    || !['athlete', 'manager'].includes(job) || !seed) throw new Error('Invalid career setup');
-  const rng = keyedRng(seed + '|' + f.id);
+export function startingField(f: SportFormat, role: string, start: number) {
   const size = f.id === 'f1' || f.id === 'nascar' ? 2 : 1;
   if (!Number.isInteger(start) || start < 0 || start % size || start + size > f.field.length) throw new Error('Invalid entry');
   // Keep teammates together and give the selected entry a stable id in the schedule.
   const entries = [...(f.fieldForRole?.(role) ?? f.field)];
   for (let n = 0; n < size; n++) [entries[n], entries[start + n]] = [entries[start + n], entries[n]];
+  return entries;
+}
+
+export function createWorld(f: SportFormat, job: Job, name: string, role: string, focus: number, seed: string, start = 0): World {
+  if (!f.roles.includes(role) || !name.trim() || name.trim().length > 28 || !indexOfThree(focus)
+    || !['athlete', 'manager'].includes(job) || !seed) throw new Error('Invalid career setup');
+  const rng = keyedRng(seed + '|' + f.id);
+  const entries = startingField(f, role, start);
   const field = entries.map((base, id): Entrant => {
     const skills = copy3(i => id === 0
       ? (focus === i ? 80 : 70) : rating(base.rating + Math.floor(rng() * 13) - 6));
@@ -292,15 +298,36 @@ export function prepareEvent(f: SportFormat, w: World, p: Plan) {
   if (!quote || w.resources + quote.cost < 0) return null;
   const role = p.unit ?? w.role;
   const context = { ...eventContext(w), opportunity: quote.battle?.usage, role, field: [quote.effective, ...w.field.slice(1)], tactic: p.tactic };
-  return { quote, role, play: (rng: () => number, stageTactics?: number[]) => f.play({ ...context, stageTactics, rng }) };
+  return { quote, role, play: (rng: () => number, stageTactics?: number[], restart?: Restart) => f.play({ ...context, stageTactics, restart, rng }) };
 }
 
-function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTactics?: number[], finish = false): World {
+// The first half is replayed from the same contest seed on resume. The
+// checkpoint contains no future scores or decisions. Settlement only runs
+// after the final whistle, including for the last fixture of a season.
+export function openingHalf(f: SportFormat, w: World, plan: Plan) {
+  if (!hasSquad(w)) return null;
+  const prepared = prepareEvent(f, w, plan);
+  if (!prepared) return null;
+  const restart = { tactic: plan.tactic, role: prepared.role, rating: prepared.quote.effective.rating };
+  return prepared.play(keyedRng(key(w, 'contest')), undefined, restart).halves?.interval ?? null;
+}
+
+export function restartPlan(f: SportFormat, w: World, tactic: number, unit?: string): Restart | null {
+  if (!w.live?.halftime || !hasSquad(w) || !indexOfThree(tactic)) return null;
+  const plan = w.live.plan;
+  // Preparation, player assignments, skill bonuses and spending are locked.
+  // Managers can emphasise a different starter for the rest of this game.
+  const prepared = prepareEvent(f, w, unit === undefined ? plan : { ...plan, unit });
+  return prepared && { tactic, role: prepared.role, rating: prepared.quote.effective.rating };
+}
+
+function compete(f: SportFormat, w: World, p: Plan, automatic = false, stageTactics?: number[], finish = false, restart?: Restart): World {
   const prepared = prepareEvent(f, w, p);
   if (!prepared) return w;
   const { quote, role } = prepared;
   const { a, b, trust, energy, morale, effective, risk } = quote;
-  const result = prepared.play(keyedRng(key(w, 'contest')), stageTactics);
+  const result = prepared.play(keyedRng(key(w, 'contest')), stageTactics, restart);
+  if (restart && (!result.halves || JSON.stringify(result.halves.interval) !== JSON.stringify(w.live?.halftime))) return w;
   // A step replays the same seeded contest with the committed choices. Only
   // completed rounds leave the adapter until the player exits or wins.
   if (stageTactics && result.stages) {
@@ -403,6 +430,16 @@ export function act(f: SportFormat, w: World, action: Action): World {
 
 function resolveAction(f: SportFormat, w: World, action: Action): World {
   if (!action || w.retired || f.id !== w.sport) return w;
+  if (action.type === 'playHalf' || action.type === 'finishMatch') {
+    if (action.season !== w.season || action.round !== w.events.length || !hasSquad(w)) return w;
+    if (action.type === 'playHalf') {
+      if (w.live) return w;
+      const halftime = openingHalf(f, w, action.plan);
+      return halftime ? { ...w, live: { plan: { ...action.plan }, stages: [], halftime } } : w;
+    }
+    const call = restartPlan(f, w, action.tactic, action.unit);
+    return call && w.live ? compete(f, w, w.live.plan, false, undefined, true, call) : w;
+  }
   if (action.type === 'beginTour' || action.type === 'continueTour') {
     if (!isTour(w.sport) || endOfSeason(f, w) || action.season !== w.season || action.round !== w.events.length) return w;
     if (action.type === 'beginTour') {

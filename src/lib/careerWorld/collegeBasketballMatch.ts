@@ -1,3 +1,4 @@
+import { regulation } from './halftime';
 import { gap, graded, hit, involvement, onFieldShare, roll, stat, type BoxScore, type MatchEngine, type Side } from './teamMatch';
 import type { Strategy } from './format';
 
@@ -96,28 +97,29 @@ function basketballBox(side: Side, line: CourtLine, opponent: CourtLine, elapsed
   };
 }
 
-export const playCollegeBasketball: MatchEngine = (home, away, rng) => {
+export const playCollegeBasketball: MatchEngine = (home, away, rng, restart) => {
   const h = emptyLine(), a = emptyLine();
   let possessions = roll(rng, 64, 72) + Math.round((home.plan.tempo + away.plan.tempo) * 4);
   let elapsed = 40;
-  const play = (count: number) => {
-    for (let i = 0; i < count; i++) {
-      basketballPossession(home, away, h, a, rng);
-      basketballPossession(away, home, a, h, rng);
-    }
+  const play = (host: Side, visitor: Side) => {
+    basketballPossession(host, visitor, h, a, rng);
+    basketballPossession(visitor, host, a, h, rng);
   };
-  play(possessions);
+  const game = regulation(home, away, possessions, 4, restart, play, () => [h.score, a.score],
+    count => [basketballBox(home, h, a, 20, count), basketballBox(away, a, h, 20, count)]);
+  possessions = game.count;
   while (h.score === a.score && elapsed < 55) {
-    play(8);
+    for (let i = 0; i < 8; i++) play(game.home, game.away);
     possessions += 8;
     elapsed += 5;
   }
   if (h.score === a.score) {
-    const winner = hit(rng, 0.5 + (home.strength - away.strength) * 0.4) ? h : a;
+    const winner = hit(rng, 0.5 + (game.home.strength - game.away.strength) * 0.4) ? h : a;
     winner.made++;
     winner.score += 2;
   }
   return {
+    ...(game.interval && { interval: game.interval }),
     home: basketballBox(home, h, a, elapsed, possessions), away: basketballBox(away, a, h, elapsed, possessions),
     ...(elapsed > 40 && { finish: 'Overtime' }),
   };

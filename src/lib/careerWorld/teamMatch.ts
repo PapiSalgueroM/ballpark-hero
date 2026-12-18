@@ -1,3 +1,4 @@
+import type { Interval, SecondHalf } from './halftime';
 import type { Entrant, EventContext, EventResult, Strategy, Triple } from './format';
 
 export interface GamePlan extends Strategy {
@@ -31,12 +32,13 @@ export interface BoxScore {
 }
 
 export interface TeamMatch {
+  interval?: Interval;
   home: BoxScore;
   away: BoxScore;
   finish?: string;
 }
 
-export type MatchEngine = (home: Side, away: Side, rng: () => number) => TeamMatch;
+export type MatchEngine = (home: Side, away: Side, rng: () => number, restart?: SecondHalf) => TeamMatch;
 
 export const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 export const roll = (rng: () => number, min: number, max: number) => Math.floor(rng() * (max - min + 1)) + min;

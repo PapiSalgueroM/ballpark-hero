@@ -1,3 +1,4 @@
+import { regulation } from './halftime';
 import { gap, graded, hit, involvement, roll, stat, type BoxScore, type MatchEngine, type Side } from './teamMatch';
 import type { Strategy } from './format';
 
@@ -103,16 +104,16 @@ function nrlBox(side: Side, line: LeagueLine, rival: LeagueLine, sets: number): 
   };
 }
 
-export const playRugbyLeague: MatchEngine = (home, away, rng) => {
+export const playRugbyLeague: MatchEngine = (home, away, rng, restart) => {
   const h = emptyLine(), a = emptyLine();
   const sets = roll(rng, 34, 42) + Math.round((home.plan.tempo + away.plan.tempo) * 3);
-  for (let i = 0; i < sets; i++) {
-    rugbySet(home, away, h, a, rng);
-    rugbySet(away, home, a, h, rng);
-  }
+  const game = regulation(home, away, sets, 3, restart, (host, visitor) => {
+    rugbySet(host, visitor, h, a, rng);
+    rugbySet(visitor, host, a, h, rng);
+  }, () => [h.score, a.score], count => [nrlBox(home, h, a, count), nrlBox(away, a, h, count)]);
   let finish: string | undefined;
   if (h.score === a.score) {
-    const attacks = [[home, away, h], [away, home, a]] as const;
+    const attacks = [[game.home, game.away, h], [game.away, game.home, a]] as const;
     for (const [side, rival, line] of hit(rng, 0.5) ? attacks : [attacks[1], attacks[0]]) {
       if (!hit(rng, 0.32 + gap(side, rival) * 0.25 + side.composure * 0.18)) continue;
       line.fieldGoals++;
@@ -121,5 +122,5 @@ export const playRugbyLeague: MatchEngine = (home, away, rng) => {
       break;
     }
   }
-  return { home: nrlBox(home, h, a, sets), away: nrlBox(away, a, h, sets), finish };
+  return { ...(game.interval && { interval: game.interval }), home: nrlBox(home, h, a, game.count), away: nrlBox(away, a, h, game.count), finish };
 };

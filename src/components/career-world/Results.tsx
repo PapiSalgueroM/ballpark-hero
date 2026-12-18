@@ -1,3 +1,5 @@
+import { FixtureDesk } from './FixtureDesk';
+import { HalftimeReport } from './HalftimeDesk';
 import { packageNames } from '@/lib/careerWorld/agreements';
 import { MemoryNote } from './Relationships';
 import { StageLog } from './TourDesk';
@@ -25,6 +27,7 @@ export function EventReport({ f, w, event, round, entries = w.field }: Info & { 
     {event.memory && <MemoryNote m={event.memory} />}
     {event.partnerBonus && <p className="text-sm font-semibold">Event pay includes a {money(event.partnerBonus)} sponsor bonus.</p>}
     {event.setback && <p className="text-sm font-semibold">Setback · Skills drop by 6 for the next two events this season.</p>}
+    {event.halves && <HalftimeReport f={f} w={w} event={event} report={event.halves} />}
     {event.stages && <StageLog f={f} w={w} stages={event.stages} />}
     {event.cars && <RaceReport event={event} f={f} entries={entries} />}
     <details className="border-t text-sm">
@@ -78,6 +81,7 @@ export function Standings({ f, w }: Info) {
         </div>
       </details>)}
     </section>
+    {f.fixtures && <FixtureDesk f={f} w={w} />}
     {constructors.size > 0 && <section className={panel}>
       <h3 className={title}>Team totals</h3>
       <p className={subtle}>Both cars contribute. Your career rank follows the lead car.</p>

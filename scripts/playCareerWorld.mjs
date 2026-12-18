@@ -50,6 +50,17 @@ try {
     await input.fill('Taylor River');
     await career.locator('select').first().selectOption({ index: 1 });
     await career.locator('fieldset label').nth(1).click();
+    const team = ['cfb', 'cbb', 'afl', 'nrl'].includes(new URL(path, origin).searchParams.get('sport'));
+    let firstGame;
+    if (team) {
+      await career.getByText('Season schedule', { exact: true }).click();
+      const games = career.getByRole('list', { name: 'Opening season fixtures' }).getByRole('listitem');
+      firstGame = await games.first().innerText();
+      const selected = await career.locator('select').first().locator('option:checked').innerText();
+      assert.ok((await games.allInnerTexts()).every(game => !game.includes(selected)));
+      await noOverflow(path + ' opening schedule');
+      await career.getByText('Season schedule', { exact: true }).click();
+    }
     await noOverflow(path + ' setup');
     if (i === 1 || i === 3) { await page.evaluate(() => window.scrollTo(0,0)); await snapshot('setup-' + width); }
     await btn('Start career').click();
@@ -87,7 +98,6 @@ try {
     assert.equal((await resume(path)).agreement.ask, 2);
     await btn('Back to event').click();
     const race = entry.sport === 'f1' || entry.sport === 'nascar';
-    const team = ['cfb', 'cbb', 'afl', 'nrl'].includes(entry.sport);
     if (race) {
       await btn('Garage').click();
       await career.getByLabel('Car 1 setup').selectOption('1');
@@ -158,7 +168,38 @@ try {
       await career.locator('fieldset').first().locator('label').last().click();
       assert.equal(await btn('Play event').isEnabled(), true);
     }
-    await btn('Play event').click();
+    if (team) {
+      await career.getByText('Scout next opponent').click();
+      await career.getByText('First meeting in this career.').waitFor();
+      await noOverflow(path + ' scouting');
+      const before = await resume(path);
+      await btn('Play first half').click();
+      await btn('Play second half').waitFor();
+      const pause = await resume(path);
+      assert.deepEqual(pause.events, []);
+      assert.equal(pause.resources, before.resources);
+      assert.equal(pause.xp, before.xp);
+      const half = pause.live.halftime;
+      const opponent = pause.field.find(p => p.team === half.rival);
+      assert.ok(firstGame.includes(half.rival));
+      assert.ok(firstGame.includes((half.home ? 'Home' : 'Away') + ' · ' + opponent.rating + ' OVR'));
+      assert.deepEqual(half.scores.at(-1), [half.us, half.them]);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await btn('Play second half').waitFor();
+      assert.deepEqual(await resume(path), pause);
+      await career.locator('fieldset label').nth(1).click();
+      if (entry.job === 'manager') await career.getByLabel('Second-half emphasis').selectOption({ index: 1 });
+      await noOverflow(path + ' halftime');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await snapshot('halftime-' + entry.sport + '-' + width);
+      await btn('Play second half').click();
+      await career.getByText(/^Halftime breakdown/).click();
+      const report = (await resume(path)).events[0].halves;
+      assert.deepEqual(report.interval, half);
+      assert.equal(report.restart.tactic, 1);
+      if (entry.job === 'manager') assert.equal(report.restart.role, pause.depth.units[1].role);
+      await noOverflow(path + ' final breakdown');
+    } else await btn('Play event').click();
     await career.getByText('Decisions, highlights and all results').click();
     const w = await resume(path);
     assert.equal(w.events.length, 1);
@@ -198,6 +239,17 @@ try {
     await noOverflow(path + ' statement');
     await btn('Standings').click();
     await career.getByText('Open a row', { exact: false }).waitFor();
+    if (team) {
+      const fixtures = career.getByRole('region', { name: 'League fixtures' });
+      await fixtures.getByRole('button', { name: 'Previous round' }).click();
+      const score = w.events[0].marks[0].split(' ')[1].split('-');
+      if (!w.events[0].halves.interval.home) score.reverse();
+      assert((await fixtures.locator('button[aria-pressed=true]').innerText()).includes(score.join('–')));
+      await fixtures.getByRole('button', { name: 'Next round' }).click();
+      await fixtures.locator('button[aria-pressed=false]').first().click();
+      await noOverflow(path + ' fixtures');
+      assert.deepEqual(await resume(path), w);
+    }
     await noOverflow(path + ' standings');
     await btn('Season log').click();
     await career.getByText('Open a completed event', { exact: false }).waitFor();

@@ -1,3 +1,4 @@
+import { regulation } from './halftime';
 import { gap, graded, hit, involvement, roll, stat, type BoxScore, type MatchEngine, type Side } from './teamMatch';
 import type { Strategy } from './format';
 
@@ -94,12 +95,12 @@ function aflBox(side: Side, line: FieldLine, rivalPoints: number): BoxScore {
   };
 }
 
-export const playAussieRules: MatchEngine = (home, away, rng) => {
+export const playAussieRules: MatchEngine = (home, away, rng, restart) => {
   const h = emptyLine(), a = emptyLine();
   const visits = roll(rng, 55, 70) + Math.round((home.plan.tempo + away.plan.tempo) * 4);
-  for (let i = 0; i < visits; i++) {
-    insideFifty(home, away, h, a, rng);
-    insideFifty(away, home, a, h, rng);
-  }
-  return { home: aflBox(home, h, points(a)), away: aflBox(away, a, points(h)) };
+  const game = regulation(home, away, visits, 4, restart, (host, visitor) => {
+    insideFifty(host, visitor, h, a, rng);
+    insideFifty(visitor, host, a, h, rng);
+  }, () => [points(h), points(a)], () => [aflBox(home, h, points(a)), aflBox(away, a, points(h))]);
+  return { ...(game.interval && { interval: game.interval }), home: aflBox(home, h, points(a)), away: aflBox(away, a, points(h)) };
 };

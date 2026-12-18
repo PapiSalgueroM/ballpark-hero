@@ -1,3 +1,4 @@
+import type { Halves, Restart } from './halftime';
 import type { TourStage } from './tourRounds';
 import type { CarReport, Garage } from './garage';
 
@@ -29,6 +30,7 @@ export interface EventContext {
   job: Job;
   role: string; // athlete role selected at start
   garage?: Garage;
+  restart?: Restart;
   stageTactics?: readonly number[];
   opportunity?: number; // athlete usage relative to a starting assignment
   tactic: number; // index in plans[job], 0..2
@@ -44,6 +46,7 @@ export interface ResultLine {
   bye?: boolean;
 }
 export interface EventResult {
+  halves?: Halves;
   cars?: [CarReport, CarReport];
   stages?: TourStage[];
   results: ResultLine[]; // exactly one per entrant, including byes
@@ -64,6 +67,7 @@ export interface SportFormat {
   skills: Triple<string>; // attribute labels
   traits: Triple<string>; // corresponding skill tree capstone names
   plans: Record<Job, Triple<Strategy>>; // distinct athlete/manager tactics, explain effects
+  fixtures?: (round: number, season: number) => [home: number, away: number][];
   calendar: string[]; // event names for a season
   field: { name: string; team: string; rating: number }[]; // fictional starters, index 0 replaced by user in athlete mode
   fieldForRole?: (role: string) => SportFormat['field'];

@@ -52,7 +52,7 @@ function teamFormat({ teams, doubleRound, ladder, percentage, match, ...format }
   const roundAt = (round: number, season: number) => (schedule[round] ?? []).map(([home, away]): Fixture =>
     season % 2 === 0 ? [away, home] : [home, away]);
   return {
-    ...format, field, calendar, pointsLabel: ladder[0] === 1 ? 'Wins' : 'Ladder points',
+    ...format, field, calendar, fixtures: (round, season) => roundAt(round, season).map(([h, a]) => [h, a]), pointsLabel: ladder[0] === 1 ? 'Wins' : 'Ladder points',
     preview: ({ field, round, season, job, role }) => {
       const fixture = roundAt(round, season).find(([home, away]) => home === 0 || away === 0);
       if (!fixture) return 'The regular season is complete.';
@@ -72,7 +72,14 @@ function teamFormat({ teams, doubleRound, ladder, percentage, match, ...format }
         const seed = Math.floor(ctx.rng() * 0x100000000);
         if (!home || !away) continue;
         const fixtureRng = keyedRng(`${format.id}|${ctx.season}|${ctx.round}|${homeId}|${awayId}|${seed}`);
-        const game = match(matchSide(home, ctx, format.plans, true), matchSide(away, ctx, format.plans, false), fixtureRng);
+        const first = matchSide(home, ctx, format.plans, true), second = matchSide(away, ctx, format.plans, false);
+        const call = ctx.restart;
+        const closing = call && (homeId === 0 || awayId === 0)
+          ? matchSide({ ...(homeId === 0 ? home : away), rating: call.rating },
+            { ...ctx, tactic: call.tactic, role: call.role }, format.plans, homeId === 0)
+          : undefined;
+        const game = match(first, second, fixtureRng, closing
+          ? { home: homeId === 0 ? closing : first, away: awayId === 0 ? closing : second } : undefined);
         for (const [team, rival, own, other] of [[home, away, game.home, game.away], [away, home, game.away, game.home]] as const) {
           const win = own.score > other.score, draw = own.score === other.score;
           const mark = `${win ? 'W' : draw ? 'D' : 'L'} ${own.score}-${other.score}`;
@@ -82,6 +89,7 @@ function teamFormat({ teams, doubleRound, ladder, percentage, match, ...format }
             const score = `${team.team} ${own.mark ?? own.score}, ${rival.team} ${other.mark ?? other.score}`;
             const unit = ctx.job === 'manager' ? teamManagerRole(format.id, ctx.role) : undefined;
             user = {
+              ...(game.interval && call && { halves: { interval: game.interval, opening: ctx.tactic, restart: call } }),
               headline: `${mark} ${team === home ? 'vs' : 'at'} ${rival.team}`,
               detail: `${score}. ${game.finish ? `${game.finish}. ` : ''}${own.note}${unit ? ` Starting emphasis: ${unit.name.toLowerCase()}.` : ''}`,
               stats: own.stats, highlights: [own.note, other.note], performance: own.performance,

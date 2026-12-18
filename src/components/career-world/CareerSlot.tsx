@@ -4,7 +4,7 @@ import { ArrowRight, CalendarDays, Check, RotateCcw, Trash2 } from 'lucide-react
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SportGlyph, sportStyle } from '@/components/home/SportGlyph';
-import { act, createWorld, type Action, type World } from '@/lib/careerWorld/engine';
+import { act, createWorld, startingField, type Action, type World } from '@/lib/careerWorld/engine';
 import { teamManagerRole } from '@/lib/careerWorld/teamSports';
 import { careers } from '@/lib/careerWorld/catalog';
 import type { Job, SportFormat } from '@/lib/careerWorld/format';
@@ -23,7 +23,8 @@ function Create({ f, job, start }: SlotProps & { start: (w: World) => void }) {
   const manager = job === 'manager';
   const paired = f.id === 'f1' || f.id === 'nascar';
   const student = !manager && ['cfb', 'cbb'].includes(f.id);
-  const lead = (f.fieldForRole?.(role) ?? f.field)[index];
+  const field = startingField(f, role, index);
+  const lead = field[0];
   const unit = manager ? teamManagerRole(f.id, role) : undefined;
   return <div className="grid gap-4 lg:grid-cols-[1.65fr_1fr]">
     <form className={panel + ' space-y-5'} onSubmit={e => {
@@ -74,7 +75,18 @@ function Create({ f, job, start }: SlotProps & { start: (w: World) => void }) {
         ? 'In Squad, pick starters at key positions, rotate tired players and scout prospects for one addition per season.'
         : 'Compete for your spot in My role. Your event rating, trust and recent form decide how often you play.'}</p>}
       <details className="border-t pt-3 text-sm"><summary className="cursor-pointer py-2 font-semibold">Season schedule</summary>
-        <ol className="ml-5 list-decimal space-y-2 text-muted-foreground">{f.calendar.map((event, i) => <li key={i}>{event}</li>)}</ol>
+        {f.fixtures ? <>
+          <p className={subtle}>Scout your next opponent before each game and adjust your tactics at halftime.</p>
+          <ol className="mt-2 divide-y" aria-label="Opening season fixtures">{f.calendar.map((event, i) => {
+            const pair = f.fixtures?.(i, 1).find(([home, away]) => home === 0 || away === 0);
+            if (!pair) return <li key={i} className="py-2">{event} · Bye</li>;
+            const opponent = field[pair[0] === 0 ? pair[1] : pair[0]];
+            return <li key={i} className="py-2">
+              <p className={subtle}>{event} · {pair[0] === 0 ? 'Home' : 'Away'} · {opponent.rating} OVR</p>
+              <p className="font-semibold">{opponent.team}</p>
+            </li>;
+          })}</ol>
+        </> : <ol className="ml-5 list-decimal space-y-2 text-muted-foreground">{f.calendar.map((event, i) => <li key={i}>{event}</li>)}</ol>}
       </details>
     </aside>
   </div>;

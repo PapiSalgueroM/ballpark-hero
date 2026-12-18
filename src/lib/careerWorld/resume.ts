@@ -14,7 +14,9 @@ export function activeCareers(storage: Pick<Storage, 'getItem'> | null) {
       const w = data && readWorld(data, f, job);
       if (!w || w.retired || (endOfSeason(f, w) && w.season === seasonLimit(w))) return [];
       const upcoming = f.calendar[w.events.length];
-      const next = w.live ? upcoming + ' in progress' : upcoming ?? 'Season review';
+      const half = w.live?.halftime;
+      const next = half ? `${upcoming} · Halftime ${half.us}–${half.them} vs ${half.rival}`
+        : w.live ? upcoming + ' in progress' : upcoming ?? 'Season review';
       return [{ id: f.id, sport: f.name, job, name: w.name, season: w.season,
         progress: w.events.length + '/' + f.calendar.length, next, key,
         icon: careers.find(game => game.id === f.id)?.icon, path: worldPath(f.id, job) }];

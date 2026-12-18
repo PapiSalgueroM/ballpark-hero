@@ -95,7 +95,18 @@ try {
         }
         const finalQuote = previewPlan(before, plan);
         assert.ok(finalQuote && before.resources + finalQuote.cost >= 0);
-        state = act(format, before, { type: 'compete', plan });
+        if (format.fixtures && (sample + round) % 3 === 0) {
+          const middle = act(format, before, { type: 'playHalf', season, round, plan });
+          const checked = readWorld(JSON.stringify(middle), format, job);
+          assert.ok(checked?.live?.halftime);
+          assert.equal(checked.resources, before.resources);
+          assert.equal(checked.xp, before.xp);
+          const tactic = (plan.tactic + 1) % 3;
+          const unit = job === 'manager' ? format.roles[(sample + round + 1) % format.roles.length] : undefined;
+          state = act(format, checked, { type: 'finishMatch', season, round, tactic, unit });
+          assert.deepEqual(state.events[round].halves.interval, checked.live.halftime);
+          assert.equal(state.events[round].halves.restart.tactic, tactic);
+        } else state = act(format, before, { type: 'compete', plan });
         assert.equal(JSON.stringify(before), beforeBytes, 'settling an event mutated the input');
         assert.equal(state.events.length, round + 1, 'an event failed to settle');
         assert.equal(state.history.length, round + 1 === format.calendar.length ? season : season - 1);

@@ -45,6 +45,16 @@ Both jobs can open [Rivals](../../src/components/career-world/Rivals.tsx) and co
 * A private target pays 30 XP for winning against an opponent within four rating points. The reward rises to 45 against a stronger opponent and falls to 15 against a weaker one. Going public doubles the reward and puts six trust points at stake. A draw has no effect.
 * Only complete events count. A multi-round event can be paused, but a challenge cannot be started or replaced mid-event. The final receipt includes XP and trust changes once. Previous seasons keep the competitors' original names even after a transfer.
 
+## Opponent scouting and halftime
+
+College football, college basketball, Aussie Rules and rugby league share these options in both careers.
+
+* Open **Season schedule** during setup to see the first season's home and away dates, opponents and ratings for the selected team. Before each game, **Scout next opponent** shows the season record, points scored and allowed per game, the last five results and previous meetings. The head-to-head record follows the clubs when you move.
+* Open **Standings → League fixtures** to compare any two teams scheduled to play each other. Choose a round and select a matchup. Form includes all completed rounds this season. Future scores stay hidden.
+* Select **Play first half** to pause with the score, changes in the lead and both sides' statistics. You can keep your tactics or adjust them for the rest of the game. Managers can also switch which starter they build around. Preparation, spending and the lineup are locked at the break.
+* Resume a halftime save in the same browser or restore a downloaded backup. The game checks the opening score and statistics against the saved simulation seed. Keeping the same plan reproduces uninterrupted play. Your decision affects the remaining action in your game, including extra time. Other fixtures use independent seeds.
+* **Play second half** settles the result, pay and progression once. Open **Halftime breakdown** in the report to review your decision. **Play event** and quick simulation remain available for uninterrupted games.
+
 ## Team selection and records
 
 College football, college basketball, Aussie Rules and rugby league model four or five key positions each. The [selection rules](../../src/lib/careerWorld/depth.ts) affect actual match opportunities and team strength.
@@ -145,6 +155,6 @@ npm run build
 node_modules/.bin/vite preview --host 127.0.0.1 --port 45904 --strictPort
 ```
 
-The browser checks cover practice selection and return to a saved job from the home page. The team scenarios also verify lineup edits, scouting, cancellation, signing, assignment history and statistics filters. In a second terminal, run `node scripts/playCareerWorld.mjs`. Set `CHROME_PATH` to the installed Chromium binary if Playwright has no bundled browser. The harness blocks external requests, uses an isolated browser profile, checks 20 new starts, advances events, reloads saves and checks a transfer and contract renewal at mobile width.
+The browser checks cover practice selection and return to a saved job from the home page. The team scenarios compare the opening fixture with the match, resume at halftime and verify the final report, league fixtures, lineup edits, scouting, cancellation, signing, assignment history and statistics filters. In a second terminal, run `node scripts/playCareerWorld.mjs`. Set `CHROME_PATH` to the installed Chromium binary if Playwright has no bundled browser. The harness blocks external requests, uses an isolated browser profile, checks 20 new starts, advances events, reloads saves and checks a transfer and contract renewal at mobile width.
 
 The sweep plays 25 two-season careers per role and circuit and independently replays each one. It rotates prepaid routines, alternates standard funding and each amendment, reconciles opening and closing balances, verifies event pay and checks the record book count. It checks 1,000 seasons and 14,200 events. It verifies replayability and accounting. Sampling a fixed rotation of strategies cannot establish real-world title odds or historical accuracy.
